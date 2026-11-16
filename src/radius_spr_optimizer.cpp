@@ -1,0 +1,310 @@
+#include "radius_spr_optimizer_internal.hpp"
+#include "working_fitch_search_internal.hpp"
+#include "spr_publication.hpp"
+#include "radius_spr_internal.hpp"
+#include <ogi_phylo/sampling_spr.hpp>
+#include <ogi/sort.hpp>
+
+namespace ogi_phylo::radius_spr_optimizer_detail {
+namespace {
+bool add(uint64_t& out,uint64_t value,error& err) noexcept {
+  return checked_add(out,value,out)||fail(err,errc::overflow,value,"productive SPR accounting overflows");
+}
+template<class T> bool put(buffer<T>& out,const T& value,memory_budget& memory,error& err) noexcept {
+  if(!out.push(value,err))return false;
+  memory.note_copy(sizeof(T));return true;
+}
+bool merge(working_fitch_index_metrics& out,const working_fitch_index_metrics& in,error& err) noexcept {
+  uint64_t* targets[]{&out.query_attempts,&out.queries,&out.affected_nodes,&out.node_site_cells,&out.edge_site_cells,
+    &out.scratch_allocations,&out.scratch_initialized_entries,&out.scratch_reset_entries,
+    &out.support_cache_query_cells,&out.support_cache_delta_cells,&out.query_ns};
+  const uint64_t values[]{in.query_attempts,in.queries,in.affected_nodes,in.node_site_cells,in.edge_site_cells,
+    in.scratch_allocations,in.scratch_initialized_entries,in.scratch_reset_entries,
+    in.support_cache_query_cells,in.support_cache_delta_cells,in.query_ns};
+  for(size_t i=0;i<sizeof(values)/sizeof(*values);++i)if(!add(*targets[i],values[i],err))return false;
+  if(in.query_workspace_bytes>out.query_workspace_bytes)out.query_workspace_bytes=in.query_workspace_bytes;
+  if(in.workspace_bytes>out.workspace_bytes)out.workspace_bytes=in.workspace_bytes;
+  return working_fitch_detail::accumulate_sparse_metrics(out,in,err);
+}
+bool merge(working_fitch_index_promotion_metrics& out,const working_fitch_index_promotion_metrics& in,error& err) noexcept {
+  if(!merge(out.work,in.work,err))return false;
+  uint64_t* targets[]{&out.mask_write_bytes,&out.parent_writes,&out.appended_rows,&out.reused_rows,
+    &out.support_cache_old_mask_bytes,&out.support_cache_write_cells,&out.support_cache_evicted_rows,
+    &out.sparse_rows_replaced,&out.sparse_records_written};
+  const uint64_t values[]{in.mask_write_bytes,in.parent_writes,in.appended_rows,in.reused_rows,
+    in.support_cache_old_mask_bytes,in.support_cache_write_cells,in.support_cache_evicted_rows,
+    in.sparse_rows_replaced,in.sparse_records_written};
+  for(size_t i=0;i<sizeof(values)/sizeof(*values);++i)if(!add(*targets[i],values[i],err))return false;
+  return true;
+}
+bool overlap(const void* a,uint64_t n,const void* b,uint64_t m) noexcept {
+  if(!n||!m)return false;
+  const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
+  return x<=y?y-x<n:x-y<m;
+}
+bool preflight(radius_spr_optimizer_job& job,memory_budget& controller,uint64_t aggregate,size_t capacity,
+    uint64_t& reservation,error& err) noexcept {
+  err={};
+  const auto& options=job.operation;
+  const auto finite=[](uint64_t n) noexcept{return n&&n!=__UINT64_MAX__;};
+  if(!job.working||!job.output||!job.output_options.memory||!job.lanes||!job.lane_count||
+     job.lane_count>capacity||job.lane_count>64||job.status!=sampling_job_status::pending||
+     !finite(options.radius)||!finite(options.max_passes)||!finite(options.max_commits)||
+     !finite(options.source_batch)||!finite(options.max_source_visits)||!finite(options.max_pairs)||
+     !finite(options.max_publication_work)||(options.event_baseline&&!job.algorithm.direct_sparse_build)||!job.algorithm.numeric_source_removal||
+     !radius_spr_detail::numeric_policy(job.algorithm,working_fitch_scoring::affected_ancestors,err,0))
+    return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"productive SPR needs finite limits and indexed numeric source lanes");
+  if(reinterpret_cast<uintptr_t>(job.working)%alignof(working_tree)||
+     reinterpret_cast<uintptr_t>(job.output)%alignof(graph)||
+     reinterpret_cast<uintptr_t>(job.lanes)%alignof(radius_spr_optimizer_lane))
+    return fail(err,errc::invalid_graph,0,"productive SPR descriptors are misaligned");
+  uint64_t span{};if(!checked_mul(job.lane_count,sizeof(radius_spr_optimizer_lane),span)||span>__SIZE_MAX__)
+    return fail(err,errc::overflow,0,"productive SPR lane span overflows");
+  if(overlap(job.working,sizeof(working_tree),job.output,sizeof(graph))||
+     overlap(&job,sizeof(job),job.working,sizeof(working_tree))||
+     overlap(&job,sizeof(job),job.output,sizeof(graph))||overlap(job.lanes,span,&job,sizeof(job)))
+    return fail(err,errc::invalid_graph,0,"productive SPR records overlap owners");
+  if(!job.working->usable()||job.working->trial_pending()||!job.working->source()||
+     !job.working->source()->finalized||!job.working->source()->memory||!job.working->memory())
+    return fail(err,errc::invalid_graph,0,"productive SPR needs a restored private MAIN");
+  const auto* source=job.working->source();auto* main=job.working->memory();auto* output=job.output_options.memory;
+  if(main==source->memory||main==&controller||output==main||output==source->memory||output==&controller||
+     job.output==source||job.output->memory||job.output->finalized||job.output->nodes.size()||job.output->edges.size())
+    return fail(err,errc::invalid_graph,0,"productive SPR requires fresh output and disjoint SOURCE/MAIN/output/controller");
+  reservation=controller.limit();
+  if(!add(reservation,source->memory->current(),err)||!add(reservation,main->limit(),err)||!add(reservation,output->limit(),err))return false;
+  for(size_t i=0;i<job.lane_count;++i){auto* memory=job.lanes[i].memory;
+    if(!memory||reinterpret_cast<uintptr_t>(memory)%alignof(memory_budget)||memory==main||
+       memory==source->memory||memory==output||memory==&controller)
+      return fail(err,errc::invalid_graph,i,"productive SPR lanes need private SCORE budgets");
+    for(size_t j=0;j<i;++j)if(job.lanes[j].memory==memory)
+      return fail(err,errc::invalid_graph,i,"productive SPR lanes share SCORE");
+    if(!add(reservation,memory->limit(),err))return false;
+  }
+  return reservation<=aggregate||fail(err,errc::resource_limit,0,"productive SPR private reservations exceed aggregate");
+}
+struct ancestor_mark {uint64_t generation{},depth{};};
+struct visit {uint64_t id{},depth{};};
+}
+bool access::dispatch(sampling_executor& executor,source_job* jobs,size_t count,
+    sampling_spr_batch_metrics& report,error& err) noexcept {
+  return executor.run_optimizer_sources(jobs,count,report,err);
+}
+bool run_source_job(source_job& job,ogi::stop_token stop) noexcept {
+  job.okay=false;
+  for(uint64_t i=job.begin;i<job.end;++i){
+    if(stop.stop_requested()){job.cancelled=true;return fail(job.problem,errc::unsupported,i,"productive SPR source range cancelled");}
+    working_fitch_detail::source_search_result result{};
+    ++job.visited;
+    const auto remaining=job.pairs<=job.max_pairs?job.max_pairs-job.pairs:0;
+    const bool okay=job.query->search_source(*job.working,job.sources[size_t(i)],job.algorithm,
+      {.radius=job.radius,.max_pairs=remaining,.strict_upper=job.strict_upper},job.metrics,result,job.problem,stop);
+    if(!add(job.pairs,result.pairs_considered,job.problem)||!add(job.exact,result.pairs_exact,job.problem)||
+       !add(job.cutoffs,result.pairs_pruned,job.problem)||!add(job.invalid,result.pairs_invalid,job.problem))return false;
+    job.pruned+=result.source_pruned;job.cancelled|=result.cancelled;
+    auto& out=job.candidates[size_t(i)];out={result.src,result.dst,result.lca,result.total,job.epoch,result.found,result.completed};
+    if(!okay)return false;
+    if(result.limit_reached){job.limited=true;job.okay=true;return true;}
+  }
+  job.completed=job.okay=true;return true;
+}
+bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregate,size_t capacity,
+    ogi::stop_token stop,radius_spr_optimizer_job& job,error& err) noexcept {
+  uint64_t reservation{};if(!preflight(job,controller,aggregate,capacity,reservation,err))return false;
+  job.report={};job.problem={};job.status=sampling_job_status::running;auto& report=job.report;
+  report.attempted=true;report.reserved_bytes=reservation;const auto started=clock_ns();
+  struct elapsed {radius_spr_optimizer_report& r;uint64_t began;~elapsed(){r.total_ns=clock_ns()-began;}} total{report,started};
+  auto& main=*job.working;const auto options=job.operation;
+  const auto failure=[&]() noexcept {job.problem=err;job.status=stop.stop_requested()?sampling_job_status::cancelled:sampling_job_status::failed;
+    report.cancelled=stop.stop_requested();report.stop=report.cancelled?radius_spr_optimizer_stop::cancelled:
+      err.code==errc::resource_limit?radius_spr_optimizer_stop::resource_limit:radius_spr_optimizer_stop::invalid;
+    report.stop_error=err;return false;};
+  auto before=clock_ns();if(!spr_publication_detail::admit_source(*main.source(),err,stop))return failure();
+  working_fitch_detail::scan_index index{*job.lanes[0].memory,options.max_commits};
+  working_fitch_detail::scan_index::query_lane queries[64]{},coordinator{};
+  const bool prepared=options.event_baseline?
+    index.prepare_sparse_events(main,job.algorithm,working_fitch_leaf_access::stream,report.preparation,err,stop):
+    index.prepare(main,job.algorithm,working_fitch_leaf_access::stream,report.preparation,err,nullptr,stop);
+  if(!prepared)return failure();
+  report.prepare_ns=clock_ns()-before;report.score_known=true;
+  report.initial_score=report.score=index.baseline_score();report.initial_ua_score=report.ua_score=index.baseline_ua_score();
+  for(size_t i=0;i<job.lane_count;++i)if(!index.bind_lane(main,*job.lanes[i].memory,queries[i],err))return failure();
+  if(!index.bind_lane(main,*job.lanes[0].memory,coordinator,err))return failure();
+  buffer<uint64_t> sources{controller,true},changed_path{controller,true};
+  buffer<candidate> candidates{controller,true};buffer<uint8_t> active{controller,true},next{controller,true};
+  buffer<ancestor_mark> ancestors{controller,true};buffer<uint64_t> visited{controller,true};buffer<visit> queue{controller,true};
+  uint64_t generation{},visit_generation{};bool full=true,finished{};
+  const auto boundary=[&](bool traversal=true) noexcept {
+    if(stop.stop_requested()){fail(err,errc::unsupported,report.accepted_moves,"productive SPR cancelled at a joined boundary");return true;}
+    if(report.accepted_moves==options.max_commits){report.stop=radius_spr_optimizer_stop::commit_limit;return true;}
+    if(traversal&&report.sources_visited==options.max_source_visits){report.stop=radius_spr_optimizer_stop::source_limit;return true;}
+    if(traversal&&report.pairs_considered==options.max_pairs){report.stop=radius_spr_optimizer_stop::pair_limit;return true;}
+    if(options.max_scan_ns&&clock_ns()-started>=options.max_scan_ns){report.stop=radius_spr_optimizer_stop::time_limit;return true;}
+    return false;
+  };
+  const auto parent=[&](uint64_t id) noexcept {const auto edge=main.node_at(id).parent_edge;
+    return edge==spr_no_id?spr_no_id:main.edge_at(edge).parent;};
+  const auto current_pair=[&](candidate& value) noexcept {
+    changed_path.clear();
+    if(value.src>=main.node_slots()||value.dst>=main.node_slots()||!main.node_at(value.src).active||
+       !main.node_at(value.dst).active||value.src==main.root()||value.dst==main.root()||value.src==main.tree_root()||value.src==value.dst)return false;
+    if(generation==__UINT64_MAX__){fail(err,errc::overflow,0,"productive SPR ancestor generation exhausted");return false;}
+    ++generation;if(!ancestors.resize(size_t(main.node_slots()),err))return false;
+    uint64_t depth{};
+    for(auto id=value.src;id!=spr_no_id;id=parent(id)){
+      if(depth>main.live_node_count()){fail(err,errc::invalid_graph,id,"productive SPR MAIN ancestor cycle");return false;}
+      ancestors[size_t(id)]={generation,depth++};
+    }
+    depth=0;uint64_t lca=spr_no_id;
+    for(auto id=value.dst;id!=spr_no_id;id=parent(id)){
+      if(depth>main.live_node_count()){fail(err,errc::invalid_graph,id,"productive SPR destination ancestor cycle");return false;}
+      if(ancestors[size_t(id)].generation==generation){lca=id;break;}++depth;
+    }
+    if(lca==spr_no_id||lca==value.src||lca==value.dst)return false;
+    const auto distance=ancestors[size_t(lca)].depth+depth;
+    if(distance>options.radius+1)return false;
+    value.lca=lca;
+    for(auto id=value.src;id!=lca;id=parent(id))if(!put(changed_path,id,controller,err))return false;
+    for(auto id=value.dst;id!=lca;id=parent(id))if(!put(changed_path,id,controller,err))return false;
+    return put(changed_path,lca,controller,err);
+  };
+  const auto mark_changed=[&](const spr_result& move) noexcept {
+    if(!next.resize(size_t(main.node_slots()),err)||!visited.resize(size_t(main.node_slots()),err))return false;
+    if(visit_generation==__UINT64_MAX__)return fail(err,errc::overflow,0,"productive SPR neighborhood generation exhausted");
+    ++visit_generation;queue.clear();
+    const auto enqueue=[&](uint64_t id,uint64_t depth) noexcept {
+      if(id==spr_no_id||id>=main.node_slots()||!main.node_at(id).active||visited[size_t(id)]==visit_generation)return true;
+      visited[size_t(id)]=visit_generation;if(!next[size_t(id)]){next[size_t(id)]=1;++report.changed_nodes;}
+      return put(queue,visit{id,depth},controller,err);
+    };
+    for(const auto id:changed_path)if(!enqueue(id,0))return false;
+    if(!enqueue(move.new_parent,0))return false;
+    for(size_t at=0;at<queue.size();++at){
+      if(stop.stop_requested())return fail(err,errc::unsupported,at,"productive SPR changed-neighborhood marking cancelled");
+      const auto point=queue[at];++report.neighborhood_visits;
+      if(point.depth==options.radius+1)continue;
+      if(!enqueue(parent(point.id),point.depth+1))return false;
+      for(auto edge=main.node_at(point.id).first_child;edge!=spr_no_id;edge=main.edge_at(edge).next)
+        if(!enqueue(main.edge_at(edge).child,point.depth+1))return false;
+    }
+    return true;
+  };
+  const auto accept=[&](candidate& value) noexcept ->int {
+    err={};if(!current_pair(value)){if(err.code!=errc::none)return -1;++report.candidates_invalid;return 0;}
+    spr_result move{};spr_trial_token token{};before=clock_ns();
+    if(!main.begin_trial(value.src,value.dst,move,token,err)){
+      report.revalidation_ns+=clock_ns()-before;
+      if(err.code==errc::invalid_graph){err={};++report.candidates_invalid;return 0;}return -1;
+    }
+    uint64_t score{},ua{};working_fitch_index_metrics observed{};++report.candidates_revalidated;
+    const bool scored=coordinator.score_trial(main,move,job.algorithm,observed,score,ua,err,stop);
+    report.revalidation_ns+=clock_ns()-before;
+    if(!merge(report.revalidation,observed,err)){error ignored{};(void)main.rollback_scratch_trial(token,ignored);return -1;}
+    if(!scored||(value.epoch==index.epoch()&&score!=value.total)){
+      if(scored)fail(err,errc::invalid_graph,value.src,"productive SPR current source TOTAL differs from exact pending revalidation");
+      error ignored{};(void)main.rollback_scratch_trial(token,ignored);return -1;
+    }
+    if(score>=report.score){if(!main.rollback_scratch_trial(token,err))return -1;++report.candidates_rejected;return 0;}
+    coordinator.retire_binding();working_fitch_index_promotion_metrics promoted{};before=clock_ns();
+    if(!index.promote_trial(main,move,job.algorithm,score,ua,promoted,err,&coordinator,stop)){
+      report.promotion_ns+=clock_ns()-before;error original=err,ignored{};(void)main.rollback_scratch_trial(token,ignored);
+      (void)merge(report.maintenance,promoted,ignored);err=original;return -1;
+    }
+    report.promotion_ns+=clock_ns()-before;
+    if(!main.commit_trial(token,err))return -1;
+    ++report.accepted_moves;++report.promotions;report.last_move=move;report.score=score;report.ua_score=ua;
+    if(!merge(report.maintenance,promoted,err))return -1;
+    for(size_t i=0;i<job.lane_count;++i)if(!index.rebind_promoted_lane(main,queries[i],err))return -1;
+    if(!index.bind_lane(main,*job.lanes[0].memory,coordinator,err)||!mark_changed(move))return -1;
+    return 1;
+  };
+  for(uint64_t pass=0;pass<options.max_passes&&!finished;++pass){
+    if(boundary()){if(stop.stop_requested())return failure();break;}
+    ++report.passes_started;if(full)++report.full_passes;else ++report.filtered_passes;
+    sources.clear();if(!next.resize(size_t(main.node_slots()),err))return failure();
+    for(auto& bit:next)bit=0;
+    for(uint64_t id=0;id<main.node_slots();++id){
+      if(!main.node_at(id).active||id==main.root()||id==main.tree_root())continue;
+      if(!full&&(id>=active.size()||!active[size_t(id)])){++report.sources_skipped;continue;}
+      if(!put(sources,id,controller,err))return failure();
+    }
+    if(!full)report.changed_sources+=sources.size();
+    if(!candidates.resize(sources.size(),err))return failure();
+    const auto accepts_before=report.accepted_moves;bool pass_complete=true;
+    for(uint64_t begin=0;begin<sources.size();){
+      if(boundary()){if(stop.stop_requested())return failure();pass_complete=false;break;}
+      uint64_t end=begin;const auto remaining_sources=options.max_source_visits-report.sources_visited;
+      while(end<sources.size()&&end-begin<options.source_batch&&end-begin<remaining_sources)++end;
+      if(end==begin){report.stop=radius_spr_optimizer_stop::source_limit;pass_complete=false;break;}
+      // Previously suppressed source IDs can disappear after an earlier batch.
+      uint64_t used{};for(auto at=begin;at<end;++at){const auto id=sources[size_t(at)];
+        if(main.node_at(id).active&&id!=main.tree_root())sources[size_t(begin+used++)]=id;else ++report.sources_skipped;}
+      if(!used){begin=end;continue;}
+      const auto count=used<job.lane_count?size_t(used):job.lane_count;
+      source_job jobs[64]{};uint64_t offset{},remaining_pairs=options.max_pairs-report.pairs_considered;
+      for(size_t i=0;i<count;++i){auto& task=jobs[i];const auto width=used/count+uint64_t(i<used%count);
+        task.working=&main;task.index=&index;task.query=&queries[i];task.sources=sources.data();task.candidates=candidates.data();
+        task.begin=begin+offset;task.end=task.begin+width;offset+=width;task.radius=options.radius;
+        task.max_pairs=remaining_pairs/count+uint64_t(i<remaining_pairs%count);task.strict_upper=report.score;task.epoch=index.epoch();task.algorithm=job.algorithm;
+        for(auto at=task.begin;at<task.end;++at)candidates[size_t(at)]={};
+      }
+      sampling_spr_batch_metrics batch{};before=clock_ns();const bool searched=access::dispatch(executor,jobs,count,batch,err);
+      report.search_ns+=clock_ns()-before;++report.source_batches;report.source_jobs+=batch.submitted;
+      if(batch.started){++report.joins;++report.drains;}
+      bool limited{};
+      for(size_t i=0;i<count;++i){const auto& task=jobs[i];
+        if(!add(report.sources_visited,task.visited,err)||!add(report.sources_pruned,task.pruned,err)||
+           !add(report.pairs_considered,task.pairs,err)||!add(report.pairs_exact,task.exact,err)||
+           !add(report.pairs_pruned,task.cutoffs,err)||!add(report.pairs_invalid,task.invalid,err)||!merge(report.search,task.metrics,err))return failure();
+        limited|=task.limited;
+      }
+      if(!searched)return failure();
+      ogi::sort_in_place(candidates.data()+size_t(begin),candidates.data()+size_t(begin+used),
+        [](const candidate& a,const candidate& b) noexcept {
+          if(a.found!=b.found)return a.found;
+          return a.total<b.total||(a.total==b.total&&(a.src<b.src||(a.src==b.src&&a.dst<b.dst)));
+        });
+      for(auto at=begin;at<begin+used;++at){auto& value=candidates[size_t(at)];if(!value.found)continue;
+        ++report.candidates_retained;
+        if(boundary(false)){if(stop.stop_requested())return failure();pass_complete=false;finished=true;break;}
+        const auto accepted=accept(value);if(accepted<0)return failure();
+        if(!accepted&&value.epoch!=index.epoch()&&value.src<main.node_slots()&&main.node_at(value.src).active&&
+           report.sources_visited<options.max_source_visits&&report.pairs_considered<options.max_pairs){
+          ++report.candidates_recycled;source_job retry{};candidate current{};const uint64_t source=value.src;
+          retry.working=&main;retry.index=&index;retry.query=&coordinator;retry.sources=&source;retry.candidates=&current;
+          retry.end=1;retry.radius=options.radius;retry.max_pairs=options.max_pairs-report.pairs_considered;
+          retry.strict_upper=report.score;retry.epoch=index.epoch();retry.algorithm=job.algorithm;
+          before=clock_ns();const bool recycled=run_source_job(retry,stop);report.search_ns+=clock_ns()-before;
+          if(!add(report.sources_visited,retry.visited,err)||!add(report.sources_pruned,retry.pruned,err)||
+             !add(report.pairs_considered,retry.pairs,err)||!add(report.pairs_exact,retry.exact,err)||
+             !add(report.pairs_pruned,retry.cutoffs,err)||!add(report.pairs_invalid,retry.invalid,err)||!merge(report.search,retry.metrics,err))return failure();
+          if(!recycled)return failure();
+          limited|=retry.limited;
+          if(current.found){const auto result=accept(current);if(result<0)return failure();}
+        }
+      }
+      begin=end;
+      if(limited){report.stop=radius_spr_optimizer_stop::pair_limit;pass_complete=false;finished=true;break;}
+      if(finished)break;
+    }
+    if(pass_complete)++report.passes_completed;
+    if(!pass_complete)break;
+    if(report.accepted_moves==accepts_before){
+      if(full){report.completed=report.converged=true;report.stop=radius_spr_optimizer_stop::full_plateau;finished=true;}
+      else full=true;
+    }else{full=!options.changed_neighborhood;auto swap=ogi::move(active);active=ogi::move(next);next=ogi::move(swap);}
+  }
+  if(stop.stop_requested())return failure();
+  if(report.stop==radius_spr_optimizer_stop::none)report.stop=radius_spr_optimizer_stop::pass_limit;
+  for(size_t i=0;i<job.lane_count;++i)queries[i].retire_binding();
+  coordinator.retire_binding();
+  working_fitch_detail::sparse_publication_view view{};
+  if(!index.publication_view(main,view,err))return failure();
+  spr_publication_detail::metrics publication{};before=clock_ns();
+  const bool published=spr_publication_detail::publish(main,view,*job.output,job.output_options,controller,
+    options.max_publication_work,publication,err,stop);
+  report.publication_ns=clock_ns()-before;report.assignment=publication.assignment;report.verification=publication.verification;
+  if(!published)return failure();
+  report.published=true;report.improved=report.score<report.initial_score;job.status=sampling_job_status::succeeded;err={};return true;
+}
+} // namespace ogi_phylo::radius_spr_optimizer_detail

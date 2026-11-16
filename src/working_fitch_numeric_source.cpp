@@ -150,8 +150,9 @@ bool scan_index::prepare_numeric_source(const fitch_options& options,memory_budg
       if(at==first){old_mask=sparse_.value(size_t(out.suppressed?parent_row:source_row),site).mask;
         if(out.suppressed)new_mask=sparse_.value(size_t(bridge_row),site).mask;
       }else{old_mask=previous[pos].old_mask;new_mask=previous[pos].new_mask;}
-      if(!add(observed.numeric_source_lookups,at==first?(out.suppressed?3:2):1,err)||
-         !sparse_replace(cell.counts,old_mask,new_mask,err)||
+      if(!add(observed.numeric_source_lookups,at==first?(out.suppressed?3:2):1,err))return false;
+      if(out.direct_cut&&out.suppressed&&at==first&&old_mask==new_mask)continue;
+      if(!sparse_replace(cell.counts,old_mask,new_mask,err)||
          !sparse_reduce(cell.counts,degree,row==0?old.mask:uint8_t{},cell.mask,cell.cost,err)||
          !replace(out.numeric_total,old.cost,cell.cost,err)||
          (row==0&&!replace(out.numeric_ua,old.cost,cell.cost,err))||

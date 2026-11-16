@@ -614,6 +614,8 @@ struct radius_spr_walk_uniform_packet_metrics;
 struct radius_spr_walk_retained_packet_metrics;
 enum class radius_spr_walk_cache_policy : uint8_t;
 struct radius_spr_walk_job;
+struct radius_spr_optimizer_job;
+namespace radius_spr_optimizer_detail {struct source_job;struct access;}
 struct scored_spr_job;
 struct scored_spr_batch_metrics;
 struct merge_preparation_job;
@@ -627,8 +629,11 @@ struct anchored_extraction_batch_metrics;
 // destruction before returning. Source, controller budget and cancellation
 // owner outlive active calls; independent output graphs remain caller-owned.
 class sampling_executor {
+  friend struct radius_spr_optimizer_detail::access;
   memory_budget* memory_{};
   sampling_executor_impl* impl_{};
+  bool run_optimizer_sources(radius_spr_optimizer_detail::source_job*,size_t,
+      sampling_spr_batch_metrics&,error&) noexcept;
   bool run_working_fitch_stage(working_fitch_job*, size_t count, tree_fitch* retained,
                                sampling_spr_batch_metrics&, error&, bool source_only = false) noexcept;
  public:
@@ -639,6 +644,9 @@ class sampling_executor {
   static bool requirements(size_t capacity, const sampling_batch_options&,
                            sampling_executor_plan&, error&) noexcept;
   bool initialize(size_t capacity, const sampling_batch_options&, error&) noexcept;
+  // Productive ordinary SPR: exact source winners, fresh CURRENT acceptance,
+  // incremental promotion and one final owned publication. Distinct from K1.
+  bool run_radius_spr_optimizer(radius_spr_optimizer_job&,error&) noexcept;
   // Concrete synchronous chart-column jobs. Caller preallocates all lane
   // scratch and holds narrowed grammar/source views until join and drain.
   // Accepted kernels finish their bounded tile without sibling cancellation.

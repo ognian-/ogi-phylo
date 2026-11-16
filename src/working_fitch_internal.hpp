@@ -1,6 +1,7 @@
 #pragma once
 #include <ogi_phylo/working_fitch.hpp>
 #include "working_fitch_sparse_internal.hpp"
+#include "working_fitch_search_internal.hpp"
 
 namespace ogi_phylo::working_fitch_detail {
 // Lexical input only; prepare maps and copies selected runtime node IDs.
@@ -33,7 +34,7 @@ class scan_index {
   bool initialize_sparse(working_fitch_index_metrics&,error&,ogi::stop_token={}) noexcept;
   void refresh_sparse_metrics() noexcept;
   bool prepare_common(const working_tree&,const fitch_options&,working_fitch_leaf_access,
-                      working_fitch_index_metrics&,error&,const support_row_plan*,bool,ogi::stop_token) noexcept;
+                      working_fitch_index_metrics&,error&,const support_row_plan*,bool,ogi::stop_token,bool event_sparse=false) noexcept;
   struct support_patch {uint64_t child{};uint8_t mode{};}; // remove/add/change
   struct sparse_delta {uint64_t next{spr_no_id};uint8_t old_mask{},new_mask{};};
   struct numeric_row {uint64_t row{},begin{},count{},degree{};};
@@ -50,7 +51,7 @@ class scan_index {
     const graph* source{};
     uint64_t epoch{},src{spr_no_id},parent{spr_no_id},cut_edge{spr_no_id},bridge{spr_no_id};
     uint64_t seed_rows[4]{};size_t seed_count{};
-    bool suppressed{},ready{};
+    bool suppressed{},ready{},direct_cut{};
     buffer<uint64_t> ancestors,parent_rows,sites;
     buffer<numeric_row> numeric_rows;
     buffer<numeric_slot> numeric_map;
@@ -61,7 +62,7 @@ class scan_index {
     explicit source_cohort(memory_budget& memory) noexcept
       :ancestors{memory,true},parent_rows{memory,true},sites{memory,true},
        numeric_rows{memory,true},numeric_map{memory,true},numeric_cells{memory,true} {}
-    void retire() noexcept {ready=numeric_ready=false;index=nullptr;tree=nullptr;source=nullptr;
+    void retire() noexcept {ready=numeric_ready=direct_cut=false;index=nullptr;tree=nullptr;source=nullptr;
       ancestors.clear();parent_rows.clear();sites.clear();seed_count=0;
       numeric_rows.clear();numeric_cells.clear();numeric_absent=spr_no_id;numeric_total=numeric_ua=0;}
     uint64_t payload_bytes() const noexcept;
@@ -94,7 +95,7 @@ class scan_index {
       uint64_t&,uint64_t&,error&,scan_index*,working_fitch_index_promotion_metrics*,query_scratch&,
       uint64_t expected_score,uint64_t expected_ua,ogi::stop_token,const source_cohort*,bool) const noexcept;
   bool prepare_source(const working_tree&,const spr_result&,const fitch_options&,memory_budget&,
-      source_cohort&,working_fitch_index_metrics&,error&,ogi::stop_token) const noexcept;
+      source_cohort&,working_fitch_index_metrics&,error&,ogi::stop_token,bool baseline_cut=false) const noexcept;
   bool prepare_numeric_source(const fitch_options&,memory_budget&,source_cohort&,numeric_allowance&,
       working_fitch_index_metrics&,error&,ogi::stop_token) const noexcept;
   const numeric_row* numeric_row_at(const source_cohort&,uint64_t) const noexcept;
@@ -140,12 +141,18 @@ class scan_index {
     // The pending move supplies exact cut/suppression identity; the retained
     // baseline arrays, not recycled graft IDs, supply removal preparation.
     bool begin_source(const working_tree&,const spr_result&,const fitch_options&,
-                     working_fitch_index_metrics&,error&,ogi::stop_token={}) const noexcept;
+                     working_fitch_index_metrics&,error&,ogi::stop_token={},bool baseline_cut=false) const noexcept;
     void end_source() const noexcept { scratch_.cohort.retire(); }
     bool score_destination(const working_tree&,const spr_result&,const fitch_options&,
                      working_fitch_index_metrics&,uint64_t&,uint64_t&,error&,ogi::stop_token={}) const noexcept;
     bool score_trial(const working_tree&,const spr_result&,const fitch_options&,
                      working_fitch_index_metrics&,uint64_t&,uint64_t&,error&,ogi::stop_token={}) const noexcept;
+    // Reads the unmodified, current MAIN and immutable index concurrently with
+    // other lanes; only this lane's private scratch mutates. Requires sparse
+    // source_removal_reuse+numeric_source_removal. No WORK proposal is made.
+    bool search_source(const working_tree&,uint64_t src,const fitch_options&,
+                     source_search_limits,working_fitch_index_metrics&,
+                     source_search_result&,error&,ogi::stop_token={}) const noexcept;
   };
   explicit scan_index(memory_budget& memory,uint64_t growth_rows=0) noexcept : memory_{memory},
     dense_{memory,true},order_{memory,true},parents_{memory,true},costs_{memory,true},
@@ -154,6 +161,10 @@ class scan_index {
   scan_index& operator=(const scan_index&)=delete;
   bool prepare(const working_tree&,const fitch_options&,working_fitch_leaf_access,
                working_fitch_index_metrics&,error&,const support_row_plan* =nullptr,ogi::stop_token={}) noexcept;
+  // Dedicated optimizer baseline: sparse genome/output events only, no full
+  // node/site DP. Its caller admits original concrete observations explicitly.
+  bool prepare_sparse_events(const working_tree&,const fitch_options&,working_fitch_leaf_access,
+               working_fitch_index_metrics&,error&,ogi::stop_token={}) noexcept;
   bool prepare_begin(const working_tree&,const fitch_options&,working_fitch_leaf_access,
                      working_fitch_index_metrics&,error&,const support_row_plan* =nullptr,ogi::stop_token={}) noexcept;
   uint64_t preparation_sites() const noexcept {return preparing_?sites_.size():0;}
@@ -175,6 +186,13 @@ class scan_index {
   bool score_trial(const working_tree&,const spr_result&,const fitch_options&,
                    working_fitch_index_metrics&,uint64_t& score,uint64_t& ua,error&,ogi::stop_token={}) const noexcept;
   bool bind_lane(const working_tree&,memory_budget& scratch,query_lane&,error&) const noexcept;
+  // Joined lanes may advance only from this exact owning MAIN's immediately
+  // preceding promoted epoch. No fork equivalence/checksum or new allocation.
+  bool rebind_promoted_lane(const working_tree&,query_lane&,error&) const noexcept;
+  uint64_t epoch() const noexcept {return ready_?epoch_:0;}
+  // Coordinator only, with all query lanes joined. The view is allocation-free
+  // and current-epoch bound; every borrow ends before promotion/release/edit.
+  bool publication_view(const working_tree&,sparse_publication_view&,error&) const noexcept;
   uint64_t retained_payload_bytes() const noexcept;
   uint64_t baseline_score() const noexcept { return score_; }
   uint64_t baseline_ua_score() const noexcept { return ua_score_; }

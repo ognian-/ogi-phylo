@@ -1,0 +1,39 @@
+#pragma once
+
+#include <ogi_phylo/spr.hpp>
+#include "working_fitch_sparse_internal.hpp"
+
+namespace ogi_phylo::working_fitch_detail {
+
+// NEW strict-TOTAL optimizer only. Limits are caller-owned remaining traversal
+// allowance, never replenished by a source change or an index promotion.
+// The owner admits original concrete A/C/G/T leaf observations before using
+// this ordinary index. Internal optimum masks remain1..15; this interface does
+// not silently project ambiguous original observations to chosen labels.
+struct source_search_limits {
+  uint64_t radius{2},max_pairs{__UINT64_MAX__},strict_upper{};
+};
+struct source_search_result {
+  uint64_t src{spr_no_id},dst{spr_no_id},lca{spr_no_id},total{};
+  uint64_t forest_total{},pairs_considered{},pairs_invalid{},pairs_exact{},pairs_pruned{};
+  // FOUND is one exact TOTAL, not UA or a committed/current witness. A partial
+  // source may retain it; every acceptance requires fresh current revalidation.
+  bool found{},forest_ready{},source_pruned{},completed{},cancelled{},limit_reached{};
+};
+
+// Borrow only until the synchronous publication helper returns. No ordering of
+// row_to_node is promised after promotion; traverse TREE for parent-first work.
+// node_to_row stores row+1, or0 for an absent/inactive stable node ID. Cell.site
+// is an index in sites, not an original genomic position. Hidden support cells
+// whose output mask equals the reference are not an output mutation.
+struct sparse_publication_view {
+  const working_tree* tree{};
+  const graph* source{};
+  const void* owner{};
+  uint64_t epoch{},total{},ua_score{};
+  ogi::span<const uint64_t> row_to_node{},node_to_row{};
+  ogi::span<const int32_t> sites{};
+  const sparse_support* support{};
+};
+
+} // namespace ogi_phylo::working_fitch_detail

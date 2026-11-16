@@ -1,0 +1,62 @@
+#pragma once
+
+#include <ogi_phylo/radius_spr.hpp>
+
+namespace ogi_phylo {
+// A productive pass has a different selection policy from K1 ranked prefix:
+// frozen per-source candidates, serial exact CURRENT revalidation and several
+// strict commits before one owned publication. No stale score authorizes a move.
+enum class radius_spr_optimizer_stop : uint8_t {
+  none,full_plateau,pass_limit,commit_limit,source_limit,pair_limit,time_limit,cancelled,resource_limit,invalid
+};
+struct radius_spr_optimizer_options {
+  uint64_t radius{2},max_passes{8},max_commits{1000},source_batch{256};
+  uint64_t max_source_visits{1000000},max_pairs{100000000};
+  uint64_t max_publication_work{1000000000};
+  uint64_t max_scan_ns{}; // Soft joined/coordinator boundary; zero disables.
+  // Filtered rounds revisit the radius neighborhood of actual move paths.
+  // This is scheduling, not a bound. A filtered no-gain pass cannot converge;
+  // the next pass is full, and only a completed full no-gain pass is plateau.
+  bool changed_neighborhood{true};
+  bool event_baseline{true}; // False retains the dense/tiled preparation control.
+};
+struct radius_spr_optimizer_lane {
+  // Read-only source searches share the immutable current index/topology.
+  // Each lane alone allocates/writes this SCORE budget until join. Lane0
+  // also owns the shared index; the coordinator mutates it only after join.
+  memory_budget* memory{};
+};
+struct radius_spr_optimizer_report {
+  bool attempted{},score_known{},completed{},converged{},cancelled{},published{},improved{};
+  radius_spr_optimizer_stop stop{radius_spr_optimizer_stop::none};
+  error stop_error{};
+  uint64_t initial_score{},initial_ua_score{},score{},ua_score{};
+  uint64_t passes_started{},passes_completed{},full_passes{},filtered_passes{},source_batches{};
+  uint64_t sources_visited{},sources_skipped{},sources_pruned{};
+  uint64_t pairs_considered{},pairs_exact{},pairs_pruned{},pairs_invalid{};
+  uint64_t candidates_retained{},candidates_revalidated{},candidates_invalid{},candidates_rejected{},candidates_recycled{};
+  uint64_t accepted_moves{},promotions{},changed_nodes{},changed_sources{};
+  uint64_t neighborhood_visits{};
+  uint64_t source_jobs{},joins{},drains{},reserved_bytes{};
+  uint64_t prepare_ns{},search_ns{},revalidation_ns{},promotion_ns{},publication_ns{},total_ns{};
+  working_fitch_index_metrics preparation{},search{},revalidation{};
+  working_fitch_index_promotion_metrics maintenance{};
+  fitch_metrics assignment{};
+  fitch_validation_metrics verification{};
+  spr_result last_move{};
+};
+struct radius_spr_optimizer_job {
+  // MAIN is a usable nonpending private working topology over an immutable
+  // original SOURCE. All owners/budgets survive this synchronous call.
+  working_tree* working{};
+  fitch_options algorithm{};
+  radius_spr_optimizer_options operation{};
+  radius_spr_optimizer_lane* lanes{};size_t lane_count{};
+  // Fresh independently owned output. Publication occurs after all source
+  // jobs join and all query borrows retire, while the exact final index lives.
+  graph* output{};load_options output_options{};
+  sampling_job_status status{sampling_job_status::pending};
+  error problem{};
+  radius_spr_optimizer_report report{};
+};
+} // namespace ogi_phylo

@@ -1,0 +1,30 @@
+#pragma once
+#include <ogi_phylo/radius_spr_optimizer.hpp>
+#include "working_fitch_internal.hpp"
+
+namespace ogi_phylo::radius_spr_optimizer_detail {
+struct candidate {
+  uint64_t src{spr_no_id},dst{spr_no_id},lca{spr_no_id},total{},epoch{};
+  bool found{},complete{};
+};
+// Concrete source-range job on the existing sampling executor, not another
+// pool or callback runtime. MAIN/index are immutable through the joined scope.
+struct source_job {
+  const working_tree* working{};
+  const working_fitch_detail::scan_index* index{};
+  working_fitch_detail::scan_index::query_lane* query{};
+  const uint64_t* sources{};candidate* candidates{};
+  uint64_t begin{},end{},radius{},max_pairs{},strict_upper{},epoch{};
+  fitch_options algorithm{};
+  working_fitch_index_metrics metrics{};
+  uint64_t visited{},pruned{},pairs{},exact{},cutoffs{},invalid{};
+  bool completed{},limited{},cancelled{},okay{};
+  error problem{};
+};
+bool run_source_job(source_job&,ogi::stop_token) noexcept;
+struct access {
+  static bool dispatch(sampling_executor&,source_job*,size_t,sampling_spr_batch_metrics&,error&) noexcept;
+};
+bool run(sampling_executor&,memory_budget& controller,uint64_t aggregate,size_t capacity,ogi::stop_token,
+         radius_spr_optimizer_job&,error&) noexcept;
+} // namespace ogi_phylo::radius_spr_optimizer_detail

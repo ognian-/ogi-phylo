@@ -1,6 +1,7 @@
 #include <ogi_phylo/working_fitch.hpp>
 #include "working_fitch_internal.hpp"
 #include "working_fitch_sparse_build_internal.hpp"
+#include "ordinary_fitch_sparse_build_internal.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -469,14 +470,16 @@ bool scan_index::bind_lane(const working_tree& tree,memory_budget& scratch,query
   const auto left=tree.boundary(),right=tree_->boundary();
   if (left.storage!=right.storage || left.genome.id!=right.genome.id || left.genome.count!=right.genome.count)
     return fail(err,errc::invalid_graph,0,"scan Fitch lane fixed boundary differs");
-  for (uint64_t id=0;id<tree.node_slots();++id) {
+  // The optimizer's joined lanes borrow MAIN itself. Exact pointer identity
+  // needs no fork-table comparison; actual promotion advances its epoch.
+  if(&tree!=tree_)for (uint64_t id=0;id<tree.node_slots();++id) {
     const auto& a=tree.node_at(id); const auto& b=tree_->node_at(id);
     if (a.active!=b.active || a.source_node!=b.source_node ||
         a.parent_edge!=b.parent_edge || a.first_child!=b.first_child || a.last_child!=b.last_child ||
         a.child_count!=b.child_count || a.genome.id!=b.genome.id || a.genome.count!=b.genome.count || a.kind!=b.kind)
       return fail(err,errc::invalid_graph,id,"scan Fitch lane node differs from prepared baseline");
   }
-  for (uint64_t id=0;id<tree.edge_slots();++id) {
+  if(&tree!=tree_)for (uint64_t id=0;id<tree.edge_slots();++id) {
     const auto& a=tree.edge_at(id); const auto& b=tree_->edge_at(id);
     if (a.active!=b.active || a.parent!=b.parent || a.child!=b.child || a.previous!=b.previous ||
         a.next!=b.next || memcmp(&a.weight,&b.weight,sizeof(a.weight)))
@@ -527,7 +530,7 @@ bool scan_index::initialize_sparse(working_fitch_index_metrics& observed,error& 
 }
 bool scan_index::prepare_common(const working_tree& tree,const fitch_options& algorithm,
     working_fitch_leaf_access access,working_fitch_index_metrics& observed,error& err,
-    const support_row_plan* requested_rows,bool parallel,ogi::stop_token cancellation) noexcept {
+    const support_row_plan* requested_rows,bool parallel,ogi::stop_token cancellation,bool event_sparse) noexcept {
   release(); observed={};timer elapsed{observed.prepare_ns};preparation_started_=clock_ns();
   if(!epoch_)return fail(err,errc::overflow,0,"scan Fitch baseline epoch is exhausted");
   auto& build=preparation_work_;
@@ -539,6 +542,8 @@ bool scan_index::prepare_common(const working_tree& tree,const fitch_options& al
     return fail(err,errc::invalid_graph,0,"scan Fitch support cache rows must be 0..16");
   if(algorithm.trial_scoring!=fitch_trial_scoring::sparse&&algorithm.trial_scoring!=fitch_trial_scoring::dense_control)
     return fail(err,errc::invalid_graph,0,"scan Fitch trial scoring mode is invalid");
+  if(event_sparse&&(parallel||algorithm.trial_scoring!=fitch_trial_scoring::sparse||!algorithm.direct_sparse_build))
+    return fail(err,errc::invalid_graph,0,"event baseline requires the direct serial sparse route");
   if(cancellation.stop_requested())return fail(err,errc::unsupported,0,"scan Fitch preparation cancelled");
   if(requested_rows&&(requested_rows->count>algorithm.support_cache_rows||
       (requested_rows->count&&(!requested_rows->node_ids||
@@ -613,7 +618,7 @@ bool scan_index::prepare_common(const working_tree& tree,const fitch_options& al
     parents_[i]=edge==spr_no_id?spr_no_id:tree.edge_at(edge).parent;
   }
   buffer<sparse_entry> captured{memory_,true};
-  if(direct_sparse&&!parallel){
+  if(direct_sparse&&!parallel&&!event_sparse){
     auto capacity=costs_.capacity();if(capacity<=scratch.order.size()){
       if(scratch.order.size()==__SIZE_MAX__)return fail(err,errc::overflow,0,"direct sparse virtual row overflows");
       capacity=scratch.order.size()+1;
@@ -621,7 +626,16 @@ bool scan_index::prepare_common(const working_tree& tree,const fitch_options& al
     if(!initialize_sparse_direct(sparse_,tree,{scratch.order.data(),scratch.order.size()},
         {scratch.sites.data(),scratch.sites.size()},capacity,memory_,observed,err,cancellation))return false;
   }
-  if(!parallel){timer dp_time{build.score_ns};
+  if(event_sparse){timer dp_time{build.score_ns};
+    auto capacity=costs_.capacity();
+    if(capacity<=scratch.order.size()){
+      if(scratch.order.size()==__SIZE_MAX__)return fail(err,errc::overflow,0,"event sparse virtual row overflows");
+      capacity=scratch.order.size()+1;
+    }
+    if(!build_sparse_event_baseline(sparse_,tree,{scratch.order.data(),scratch.order.size()},
+        {scratch.dense.data(),scratch.dense.size()},{scratch.sites.data(),scratch.sites.size()},
+        capacity,memory_,costs_,build,observed,err,cancellation))return false;
+  }else if(!parallel){timer dp_time{build.score_ns};
     if(!scratch.score<true>(tree,*source,err,direct_sparse?nullptr:&masks_,&costs_,&support_rows_,&support_cache_,&observed,
         0,__UINT64_MAX__,cancellation,!direct_sparse&&algorithm.trial_scoring==fitch_trial_scoring::sparse?&captured:nullptr,
         direct_sparse?&sparse_:nullptr))return false;}
@@ -644,6 +658,10 @@ bool scan_index::prepare(const working_tree& tree,const fitch_options& algorithm
     working_fitch_leaf_access access,working_fitch_index_metrics& observed,error& err,
     const support_row_plan* rows,ogi::stop_token cancellation) noexcept {
   return prepare_common(tree,algorithm,access,observed,err,rows,false,cancellation);
+}
+bool scan_index::prepare_sparse_events(const working_tree& tree,const fitch_options& algorithm,
+    working_fitch_leaf_access access,working_fitch_index_metrics& observed,error& err,ogi::stop_token cancellation) noexcept {
+  return prepare_common(tree,algorithm,access,observed,err,nullptr,false,cancellation,true);
 }
 bool scan_index::prepare_begin(const working_tree& tree,const fitch_options& algorithm,
     working_fitch_leaf_access access,working_fitch_index_metrics& observed,error& err,

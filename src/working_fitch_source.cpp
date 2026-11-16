@@ -20,7 +20,7 @@ uint64_t scan_index::source_cohort::payload_bytes() const noexcept {
 }
 bool scan_index::prepare_source(const working_tree& tree,const spr_result& move,const fitch_options& algorithm,
     memory_budget& memory,source_cohort& out,working_fitch_index_metrics& observed,error& err,
-    ogi::stop_token stop) const noexcept {
+    ogi::stop_token stop,bool baseline_cut) const noexcept {
   if(!algorithm.source_removal_reuse||algorithm.trial_scoring!=fitch_trial_scoring::sparse){out.retire();return true;}
   const auto started=now();
   struct account {
@@ -31,7 +31,7 @@ bool scan_index::prepare_source(const working_tree& tree,const spr_result& move,
       const auto ended=now();if(ended>=started){const auto elapsed=ended-started;
         metrics.source_prepare_ns=elapsed>__UINT64_MAX__-metrics.source_prepare_ns?__UINT64_MAX__:metrics.source_prepare_ns+elapsed;}}
   } accounting{out,observed,memory,memory.allocation_count(),started};
-  if(!ready_||!epoch_||!source_||tree.source()!=source_||!tree.usable()||!tree.trial_pending()||
+  if(!ready_||!epoch_||!source_||tree.source()!=source_||!tree.usable()||tree.trial_pending()==baseline_cut||
      preparation_algorithm_.trial_scoring!=fitch_trial_scoring::sparse||!sparse_.initialized()||
      sparse_.site_count()!=sites_.size()||move.removed_count>4||move.new_count>4)
     return fail(err,errc::invalid_graph,move.src,"source cohort needs its exact prepared sparse pending baseline");
@@ -52,7 +52,8 @@ bool scan_index::prepare_source(const working_tree& tree,const spr_result& move,
     if(id>=tree.edge_slots())return fail(err,errc::invalid_graph,id,"source cohort removed edge exceeds WORK");
     const auto& edge=tree.edge_at(id);
     if(edge.parent==move.old_parent&&edge.child==move.src){
-      if(cut!=spr_no_id||edge.active)return fail(err,errc::invalid_graph,id,"source cohort cut edge is not uniquely removed");
+      if(cut!=spr_no_id||edge.active!=baseline_cut)
+        return fail(err,errc::invalid_graph,id,"source cohort cut edge has invalid unique lifetime");
       cut=id;
     }
   }
@@ -63,7 +64,7 @@ bool scan_index::prepare_source(const working_tree& tree,const spr_result& move,
   observed.source_epoch=epoch_;
   if(out.ready&&out.index==this&&out.tree==&tree&&out.source==source_&&out.epoch==epoch_&&
      out.src==move.src&&out.parent==move.old_parent&&out.cut_edge==cut&&out.suppressed==move.suppressed&&
-     out.bridge==move.bridge_child){
+     out.bridge==move.bridge_child&&out.direct_cut==baseline_cut){
     return add(observed.source_cohort_hits,1,err);
   }
   if(out.ready&&!add(observed.source_cohort_rebinds,1,err))return false;
@@ -71,6 +72,7 @@ bool scan_index::prepare_source(const working_tree& tree,const spr_result& move,
   if(!add(observed.source_cohort_builds,1,err))return false;
   out.index=this;out.tree=&tree;out.source=source_;out.epoch=epoch_;out.src=move.src;
   out.parent=move.old_parent;out.cut_edge=cut;out.bridge=move.bridge_child;out.suppressed=move.suppressed;
+  out.direct_cut=baseline_cut;
   const auto stopped=[&]() noexcept {
     if(!stop.stop_requested())return false;observed.query_cancelled=true;
     fail(err,errc::unsupported,move.src,"source removal preparation cancelled");return true;
@@ -104,9 +106,13 @@ bool scan_index::prepare_source(const working_tree& tree,const spr_result& move,
     out.seed_rows[out.seed_count++]=row;memory.note_copy(sizeof(uint64_t));
     return add(observed.source_seed_rows,1,err)&&add(observed.source_copy_bytes,sizeof(uint64_t),err);
   };
-  if(!seed(move.src)||!seed(move.old_parent))return false;
-  if(move.suppressed){
-    if(!seed(move.bridge_child)||!seed(parents_[size_t(parent_row)]))return false;
+  if(baseline_cut&&move.suppressed){
+    // The suppressed local scalar is removed as a complete row sum. Only a
+    // changed old-parent→bridge message can affect the surviving ancestors.
+    if(!seed(move.old_parent)||!seed(move.bridge_child))return false;
+  }else{
+    if(!seed(move.src)||!seed(move.old_parent))return false;
+    if(move.suppressed&&(!seed(move.bridge_child)||!seed(parents_[size_t(parent_row)])))return false;
   }
   size_t cursors[4]{};
   for(;;){
@@ -124,13 +130,13 @@ bool scan_index::prepare_source(const working_tree& tree,const spr_result& move,
 }
 
 bool scan_index::query_lane::begin_source(const working_tree& tree,const spr_result& move,const fitch_options& algorithm,
-    working_fitch_index_metrics& observed,error& err,ogi::stop_token stop) const noexcept {
+    working_fitch_index_metrics& observed,error& err,ogi::stop_token stop,bool baseline_cut) const noexcept {
   if(!index_||tree_!=&tree||!memory_||epoch_!=index_->epoch_)return fail(err,errc::invalid_graph,0,"source cohort lane binding is unavailable or stale");
   if(algorithm.numeric_source_removal&&(!algorithm.source_removal_reuse||algorithm.trial_scoring!=fitch_trial_scoring::sparse))
     return fail(err,errc::invalid_graph,0,"numeric source reuse requires sparse structural cohorts");
   const auto all=scratch_.payload_bytes(),part=scratch_.cohort.payload_bytes();
   const auto other=all==__UINT64_MAX__||all<part?__UINT64_MAX__:all-part;
-  bool okay=index_->prepare_source(tree,move,algorithm,*memory_,scratch_.cohort,observed,err,stop);
+  bool okay=index_->prepare_source(tree,move,algorithm,*memory_,scratch_.cohort,observed,err,stop,baseline_cut);
   if(okay&&algorithm.numeric_source_removal)okay=index_->prepare_numeric_source(algorithm,*memory_,scratch_.cohort,
     scratch_.numeric_budget,observed,err,stop);
   if(!okay)scratch_.cohort.ready=scratch_.cohort.numeric_ready=false;
