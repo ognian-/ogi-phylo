@@ -88,6 +88,9 @@ bool scan_index::prepare_source(const working_tree& tree,const spr_result& move,
     if(!values.push(value,err))return false;
     memory.note_copy(sizeof(uint64_t));return add(observed.source_copy_bytes,sizeof(uint64_t),err);
   };
+  // Virtual/direct cuts consume a lazy numerical path. Generic begin_source
+  // (baseline_cut=false) still builds the complete parallel closure below.
+  if(!baseline_cut){
   // This is the removal-side closure in the IMMUTABLE baseline. The current
   // pending graft never supplies cached ancestor IDs or numerical responses.
   for(uint64_t id=move.old_parent;id!=spr_no_id;){
@@ -99,6 +102,7 @@ bool scan_index::prepare_source(const working_tree& tree,const spr_result& move,
   }
   if(out.ancestors.empty()||out.ancestors[out.ancestors.size()-1]!=0)
     return fail(err,errc::invalid_graph,move.src,"source removal closure misses fixed UA");
+  }
   const auto seed=[&](uint64_t id) noexcept {
     uint64_t row{};if(!key(id,row))return false;
     for(size_t i=0;i<out.seed_count;++i)if(out.seed_rows[i]==row)return true;
@@ -155,6 +159,9 @@ bool scan_index::query_lane::score_destination(const working_tree& tree,const sp
   const auto* cohort=algorithm.source_removal_reuse&&algorithm.trial_scoring==fitch_trial_scoring::sparse?&scratch_.cohort:nullptr;
   if(cohort&&(!cohort->ready||cohort->index!=index_||cohort->tree!=&tree||cohort->epoch!=index_->epoch_||cohort->src!=move.src))
     return fail(err,errc::invalid_graph,move.src,"source destination has no current exact removal cohort");
+  // Virtual/direct cohorts omit the eager closure and have their own scorer.
+  if(cohort&&cohort->direct_cut)
+    return fail(err,errc::invalid_graph,move.src,"generic pending scoring needs its full structural cohort");
   if(algorithm.numeric_source_removal&&(!cohort||!cohort->numeric_ready))
     return fail(err,errc::invalid_graph,move.src,"source destination has no current numerical removal forest");
   return index_->evaluate(tree,move,algorithm,*memory_,memory_==&index_->memory_,observed,score,ua,err,

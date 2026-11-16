@@ -150,13 +150,40 @@ bool scan_index::prepare_numeric_source(const fitch_options& options,memory_budg
     memory.note_copy(2*sizeof(uint64_t));return true;
   };
   uint64_t source_row{},bridge_row{};
-  if(out.src>=dense_.size()||!dense_[size_t(out.src)]||out.ancestors.empty())
+  const bool direct=out.direct_cut;
+  if(out.src>=dense_.size()||!dense_[size_t(out.src)]||(!direct&&out.ancestors.empty()))
     return fail(err,errc::invalid_graph,out.src,"numeric source removal endpoints are absent");
   source_row=dense_[size_t(out.src)]-1;
-  const auto parent_row=out.ancestors[0];
-  if(out.suppressed){if(out.bridge>=dense_.size()||!dense_[size_t(out.bridge)]||out.ancestors.size()<2)
+  uint64_t parent_row{},direct_row{spr_no_id};
+  if(direct){
+    if(!tree_||out.tree!=tree_||!tree_->usable()||tree_->trial_pending()||order_.empty()||
+       parents_.size()<order_.size()||order_[0]!=tree_->root()||parents_[0]!=spr_no_id||
+       tree_->root()>=dense_.size()||dense_[size_t(tree_->root())]!=1)
+      return fail(err,errc::invalid_graph,out.src,"numeric direct path has no current fixed-UA basis");
+    if(!take(2)||!add(observed.source_ancestor_visits,1,err))return false;
+    if(source_row>=order_.size()||source_row>=parents_.size()||out.parent>=dense_.size()||
+       !dense_[size_t(out.parent)]||parents_[size_t(source_row)]!=out.parent)
+      return fail(err,errc::invalid_graph,out.parent,"numeric direct parent is absent from baseline");
+    parent_row=dense_[size_t(out.parent)]-1;
+    if(parent_row>=order_.size()||order_[size_t(parent_row)]!=out.parent||!parent_row)
+      return fail(err,errc::invalid_graph,out.parent,"numeric direct parent row is invalid");
+    direct_row=parent_row;
+  }else parent_row=out.ancestors[0];
+  const auto direct_parent=[&](uint64_t row,uint64_t& next_row) noexcept {
+    if(!take(2)||!add(observed.source_ancestor_visits,1,err))return false;
+    if(!row||row>=order_.size()||row>=parents_.size())
+      return fail(err,errc::invalid_graph,row,"numeric lazy parent step is outside baseline");
+    const auto id=parents_[size_t(row)];
+    if(id==spr_no_id||id>=dense_.size()||!dense_[size_t(id)])
+      return fail(err,errc::invalid_graph,id,"numeric lazy parent is absent from baseline");
+    next_row=dense_[size_t(id)]-1;
+    return (next_row<order_.size()&&next_row!=row&&order_[size_t(next_row)]==id)||
+      fail(err,errc::invalid_graph,id,"numeric lazy parent row is invalid");
+  };
+  if(out.suppressed){if(out.bridge>=dense_.size()||!dense_[size_t(out.bridge)]||(!direct&&out.ancestors.size()<2))
       return fail(err,errc::invalid_graph,out.bridge,"numeric suppressed bridge is absent");
     bridge_row=dense_[size_t(out.bridge)]-1;out.numeric_absent=parent_row;
+    if(direct&&!direct_parent(parent_row,direct_row))return false;
   }else out.numeric_absent=spr_no_id;
   out.numeric_total=score_;out.numeric_ua=ua_score_;
   if(out.suppressed&&(!take()||!replace(out.numeric_total,costs_[size_t(parent_row)],0,err)))return false;
@@ -183,10 +210,12 @@ bool scan_index::prepare_numeric_source(const fitch_options& options,memory_budg
     return add(observed.numeric_source_lookups,1,err);
   };
   const size_t first=out.suppressed?1:0;
-  for(size_t at=first;at<out.ancestors.size();++at){
+  for(size_t at=first;direct?direct_row!=spr_no_id:at<out.ancestors.size();++at){
     if(at>first&&previous.empty())break;
+    if(direct&&at-first>=order_.size())
+      return fail(err,errc::invalid_graph,direct_row,"numeric lazy ancestor step limit exhausted");
     if(!take())return false;
-    const auto row=out.ancestors[at];const auto* owner=sparse_.row_at(size_t(row));
+    const auto row=direct?direct_row:out.ancestors[at];const auto* owner=sparse_.row_at(size_t(row));
     if(!owner||owner->leaf||(!out.suppressed&&at==first&&!owner->degree))
       return fail(err,errc::invalid_graph,row,"numeric removal ancestor has invalid degree");
     const auto degree=owner->degree-uint64_t(!out.suppressed&&at==first);
@@ -249,6 +278,11 @@ bool scan_index::prepare_numeric_source(const fitch_options& options,memory_budg
     }
     out.numeric_rows[ordinal].count=out.numeric_cells.size()-begin;memory.note_copy(sizeof(uint64_t));
     auto swap=ogi::move(previous);previous=ogi::move(next);next=ogi::move(swap);
+    if(direct){
+      // Scalar and actual-UA changes above are complete before propagation stops.
+      if(!row||previous.empty())direct_row=spr_no_id;
+      else if(!direct_parent(row,direct_row))return false;
+    }
   }
   if(out.direct_cut){
     size_t retained{};
