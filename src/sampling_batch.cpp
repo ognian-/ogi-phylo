@@ -20,6 +20,7 @@
 #include "rs_chart_execution_internal.hpp"
 #include "rs_spr_execution_internal.hpp"
 #include "rs_local_spr_execution_internal.hpp"
+#include "radius_spr_optimizer_internal.hpp"
 
 #include <ogi/coro/task_scope.hpp>
 #include <ogi/thread_pool.hpp>
@@ -271,6 +272,12 @@ ogi::task<void, job_traits> run_radius_spr_walk_job(radius_spr_walk_job* job, og
     job->status = sampling_job_status::cancelled; job->report.cancelled = true; co_return;
   }
   (void)ogi_phylo::run_radius_spr_walk(*job, token);
+}
+ogi::task<void,job_traits> run_optimizer_source_job(radius_spr_optimizer_detail::source_job* job,ogi::stop_token token) {
+  if(co_await ogi::cancel_point{}){
+    job->cancelled=true;job->problem={errc::unsupported,job->begin,"productive SPR source job cancelled before execution"};co_return;
+  }
+  job->okay=radius_spr_optimizer_detail::run_source_job(*job,token);
 }
 ogi::task<void,job_traits> run_scored_spr_job(scored_spr_job* job,ogi::stop_token token) {
   if(co_await ogi::cancel_point{}){job->status=scored_spr_status::cancelled;
@@ -1108,6 +1115,50 @@ bool sampling_executor::run_rs_chart_tiles(rs_chart_execution_detail::job* jobs,
   if(admission.code!=errc::none){err=admission;return false;}
   if(s.options.cancellation.stop_requested())report.cancelled=true;
   return true;
+}
+bool sampling_executor::run_optimizer_sources(radius_spr_optimizer_detail::source_job* jobs,size_t count,
+    sampling_spr_batch_metrics& report,error& err) noexcept {
+  if(!impl_||!impl_->ready||!jobs||!count||count>impl_->capacity||count>64)
+    return fail(err,errc::invalid_graph,0,"productive SPR executor needs prepared source lanes");
+  auto& s=*impl_;report={};report.workers_requested=s.options.workers;
+  report.workers_used=count<s.options.workers?uint32_t(count):s.options.workers;
+  for(size_t i=0;i<count;++i){const auto& job=jobs[i];
+    if(!job.working||!job.index||!job.query||!job.sources||!job.candidates||job.begin>=job.end)
+      return fail(err,errc::invalid_graph,i,"productive SPR source lane is incomplete");
+    for(size_t j=0;j<i;++j)if(jobs[j].query==job.query||
+        (jobs[j].candidates==job.candidates&&jobs[j].begin<job.end&&job.begin<jobs[j].end))
+      return fail(err,errc::invalid_graph,i,"productive SPR source lanes overlap mutable state");
+  }
+  const auto started=clock_ns();
+  if(s.options.cancellation.stop_requested())return fail(err,errc::unsupported,0,"productive SPR cancelled before source dispatch");
+  auto reservation=s.domain.try_reserve(count,size_t(s.options.maximum_frame_bytes));
+  const auto region=ogi::borrowed_region<scope_type::storage_tag>::try_make(
+    s.scope_root.data(),s.plan.scope.backing_bytes,s.plan.scope.alignment);
+  if(!reservation||!region)return fail(err,errc::resource_limit,0,"productive SPR source scope reservation failed");
+  auto scope=scope_type::try_prepare(*region,ogi::executor_ref{*s.pool},ogi::move(*reservation),count);
+  if(!scope)return fail(err,errc::resource_limit,0,"productive SPR source scope preparation failed");
+  report.started=true;error admission{};
+  for(size_t i=0;i<count;++i){
+    if(!scope->try_spawn([job=jobs+i,token=s.options.cancellation](){return run_optimizer_source_job(job,token);})){
+      admission={errc::resource_limit,i,"productive SPR source admission failed"};break;
+    }
+    ++report.submitted;
+  }
+  scope->join();while(s.pool->drain_destroy(s.capacity)){}
+  report.total_ns=clock_ns()-started;size_t earliest=count;
+  for(size_t i=0;i<report.submitted;++i){const auto& job=jobs[i];
+    if(job.okay)++report.succeeded;
+    else if(job.cancelled){++report.cancelled;if(earliest==count)earliest=i;}
+    else{++report.failed;if(earliest==count)earliest=i;}
+  }
+  if(admission.code!=errc::none){err=admission;return false;}
+  if(earliest!=count){err=jobs[earliest].problem;return false;}
+  return true;
+}
+bool sampling_executor::run_radius_spr_optimizer(radius_spr_optimizer_job& job,error& err) noexcept {
+  if(!impl_||!impl_->ready)return fail(err,errc::invalid_graph,0,"productive SPR executor is unprepared");
+  return radius_spr_optimizer_detail::run(*this,*impl_->options.memory,impl_->options.aggregate_owned_bytes,
+    impl_->capacity,impl_->options.cancellation,job,err);
 }
 bool sampling_executor::run_rs_spr_tiles(rs_spr_execution_detail::job* jobs,size_t count,
     rs_spr_execution_metrics& report,error& err) noexcept {
