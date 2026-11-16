@@ -235,6 +235,147 @@ bool scan_index::query_lane::region_outside(uint64_t destination,uint64_t site,
   out_mask=message;guarded.okay=true;return true;
 }
 
+bool scan_index::query_lane::whole_radius2_bound(const working_tree& tree,source_search_limits limits,
+    working_fitch_index_metrics& observed,bool& pruned,error& err,ogi::stop_token stop) const noexcept {
+  pruned=false;
+  if(limits.radius!=2||limits.max_pairs<64)return true;
+  auto& data=scratch_.cohort;auto& allowance=scratch_.numeric_budget;
+  if(!index_||!memory_||tree_!=&tree||index_->tree_!=&tree||epoch_!=index_->epoch_||!index_->ready_||tree.trial_pending()||
+      data.index!=index_||data.tree!=&tree||data.epoch!=epoch_||!data.ready||!data.numeric_ready||
+      !data.direct_cut||!data.numeric_priority_ready||!allowance.bound)
+    return fail(err,errc::invalid_graph,data.src,"whole radius2 bound needs its current removal forest");
+  if(index_->order_.size()<64||data.numeric_savings.empty())return true;
+  auto& siblings=data.radius2_siblings;siblings.clear();
+  struct retired_list {buffer<uint64_t>& values;~retired_list(){values.clear();}} retire{siblings};
+  const auto take=[&](uint64_t count=1) noexcept {
+    if(stop.stop_requested()){observed.query_cancelled=true;
+      return fail(err,errc::unsupported,allowance.spent,"whole radius2 bound cancelled");}
+    if(allowance.spent>allowance.work||count>allowance.work-allowance.spent)
+      return fail(err,errc::resource_limit,allowance.spent,"whole radius2 cumulative numerical work exhausted");
+    allowance.spent+=count;return add(observed.numeric_source_work,count,err);
+  };
+  const auto append=[&](uint64_t id) noexcept {
+    const auto bound=index_->order_.size();
+    if(siblings.size()>=bound)return fail(err,errc::invalid_graph,id,"whole radius2 sibling extent exceeds its tree");
+    if(siblings.size()==siblings.capacity()){
+      const auto old=siblings.capacity(),capacity=old?(old>bound-old?bound:old*2):(bound<16?bound:size_t{16});
+      uint64_t extra{},overlap{};
+      if(!checked_mul(capacity,sizeof(uint64_t),extra)||!checked_add(data.numeric_payload_bytes(),extra,overlap))
+        return fail(err,errc::overflow,id,"whole radius2 sibling storage overflows");
+      if(overlap>allowance.bytes)return fail(err,errc::resource_limit,overlap,"whole radius2 sibling growth exceeds numerical bytes");
+      if(!take()||!siblings.reserve(capacity,err))return false;
+      if(overlap>observed.numeric_source_workspace_bytes)observed.numeric_source_workspace_bytes=overlap;
+      const auto held=data.payload_bytes(),numeric=data.numeric_payload_bytes(),all=scratch_.payload_bytes();
+      const auto structural=held==__UINT64_MAX__||held<numeric?__UINT64_MAX__:held-numeric;
+      const auto other=all==__UINT64_MAX__||all<held?__UINT64_MAX__:all-held;
+      const auto source=structural>__UINT64_MAX__-overlap?__UINT64_MAX__:structural+overlap;
+      const auto query=other>__UINT64_MAX__-source?__UINT64_MAX__:other+source;
+      if(source>observed.source_workspace_bytes)observed.source_workspace_bytes=source;
+      if(query>observed.query_workspace_bytes)observed.query_workspace_bytes=query;
+    }
+    if(!take()||!siblings.push(id,err))return false;
+    memory_->note_copy(sizeof(uint64_t));return true;
+  };
+  const auto row_for=[&](uint64_t id,uint64_t& row) noexcept {
+    if(id>=index_->dense_.size()||!index_->dense_[size_t(id)]||!tree.node_at(id).active||id==tree.root())
+      return fail(err,errc::invalid_graph,id,"whole radius2 component is absent or UA");
+    row=index_->dense_[size_t(id)]-1;
+    return row!=data.numeric_absent||fail(err,errc::invalid_graph,id,"whole radius2 used its suppressed parent");
+  };
+  if(data.parent>=tree.node_slots()||!tree.node_at(data.parent).active||tree.node_at(data.parent).child_count<2)
+    return fail(err,errc::invalid_graph,data.parent,"whole radius2 source parent is absent");
+  const auto degree=tree.node_at(data.parent).child_count;
+  if(data.suppressed!=(degree==2))return fail(err,errc::invalid_graph,data.parent,"whole radius2 suppression differs");
+  uint64_t seen{},child_degrees{};bool source_seen{};
+  for(auto edge=tree.node_at(data.parent).first_child;edge!=spr_no_id;edge=tree.edge_at(edge).next){
+    if(!take())return false;
+    if(edge>=tree.edge_slots()||seen>=degree||seen>=index_->order_.size())
+      return fail(err,errc::invalid_graph,data.parent,"whole radius2 source child list exceeds its degree");
+    ++seen;const auto& child=tree.edge_at(edge);
+    if(!add(observed.topology_edge_visits,1,err))return false;
+    if(!child.active||child.parent!=data.parent||child.child>=tree.node_slots()||
+        !tree.node_at(child.child).active||tree.node_at(child.child).parent_edge!=edge)
+      return fail(err,errc::invalid_graph,edge,"whole radius2 source child association differs");
+    if(!add(child_degrees,tree.node_at(child.child).child_count,err))return false;
+    if(child.child==data.src){
+      if(source_seen||edge!=data.cut_edge)return fail(err,errc::invalid_graph,edge,"whole radius2 source child repeats/differs");
+      source_seen=true;
+    }else{
+      if(data.suppressed&&child.child!=data.bridge)return fail(err,errc::invalid_graph,edge,"whole radius2 bridge differs");
+      if(!data.suppressed&&tree.node_at(child.child).kind!=node_kind::leaf&&!append(child.child))return false;
+    }
+  }
+  if(seen!=degree||!source_seen||data.src>=tree.node_slots()||child_degrees<tree.node_at(data.src).child_count)
+    return fail(err,errc::invalid_graph,data.parent,"whole radius2 raw source domain differs");
+  uint64_t raw=degree-1;
+  if(!add(raw,child_degrees-tree.node_at(data.src).child_count,err))return false;
+  const auto near=data.suppressed?data.bridge:data.parent;auto boundary=near;
+  if(data.parent!=tree.tree_root()){
+    if(!take())return false;
+    const auto edge=tree.node_at(data.parent).parent_edge;
+    if(edge>=tree.edge_slots()||!tree.edge_at(edge).active||tree.edge_at(edge).child!=data.parent)
+      return fail(err,errc::invalid_graph,data.parent,"whole radius2 grandparent edge is absent");
+    boundary=tree.edge_at(edge).parent;
+    if(!add(observed.topology_edge_visits,1,err))return false;
+    if(boundary>=tree.node_slots()||!tree.node_at(boundary).active||boundary==tree.root()||!tree.node_at(boundary).child_count)
+      return fail(err,errc::invalid_graph,boundary,"whole radius2 grandparent is absent");
+    if(!add(raw,tree.node_at(boundary).child_count-1,err))return false;
+    if(limits.include_ancestors){
+      if(!data.suppressed&&!add(raw,1,err))return false;
+      if(boundary!=tree.tree_root()&&!add(raw,1,err))return false;
+    }
+  }
+  if(raw>index_->order_.size())return fail(err,errc::invalid_graph,data.src,"whole radius2 raw domain exceeds its tree");
+  if(raw<64||raw>limits.max_pairs)return true; // Never reinterpret a partial pair prefix.
+  uint64_t source_row{},boundary_row{};
+  if(!row_for(data.src,source_row)||!row_for(boundary,boundary_row))return false;
+  auto lower=data.numeric_total;
+  for(const auto site:data.numeric_savings){
+    if(!take())return false;
+    if(site>=data.numeric_site_map.size())return fail(err,errc::invalid_graph,site,"whole radius2 saving is absent");
+    const auto& saving=data.numeric_site_map[size_t(site)];
+    if(saving.generation!=data.numeric_generation||saving.removed_cost<=saving.added_cost)
+      return fail(err,errc::invalid_graph,site,"whole radius2 coordinate is not a current cut saving");
+    sparse_cell source{};if(!index_->numeric_value(data,source_row,site,source,err)||
+        !add(observed.numeric_source_lookups,1,err))return false;
+    if(!source.mask||source.mask>15)return fail(err,errc::invalid_graph,site,"whole radius2 source mask is invalid");
+    uint8_t reachable{},boundary_mask{};
+    const auto extend=[&](uint64_t id,uint8_t& mask) noexcept {
+      uint64_t row{};if(!row_for(id,row)||!take())return false;
+      sparse_cell cell{};if(!index_->numeric_value(data,row,site,cell,err)||!add(observed.numeric_source_lookups,1,err))return false;
+      if(!cell.mask||cell.mask>15)return fail(err,errc::invalid_graph,site,"whole radius2 inside mask is invalid");
+      mask=cell.mask;reachable=uint8_t(reachable|cell.mask);
+      if(reachable&source.mask)return true; // An intersecting prefix already disproves this coordinate.
+      const auto* owner=index_->sparse_.row_at(size_t(row));const auto* patch=index_->numeric_row_at(data,row);
+      if(!owner)return fail(err,errc::invalid_graph,row,"whole radius2 support row is absent");
+      const auto current_degree=patch?patch->degree:owner->degree;
+      if(cell.cost>current_degree)return fail(err,errc::invalid_graph,row,"whole radius2 scalar exceeds its degree");
+      if(!take(4))return false;
+      for(unsigned state=0;state<4;++state){
+        if(cell.counts[state]>current_degree)return fail(err,errc::invalid_graph,row,"whole radius2 support exceeds its degree");
+        if(cell.counts[state])reachable=uint8_t(reachable|(1U<<state));
+      }
+      return true;
+    };
+    uint8_t near_mask{};if(!extend(near,near_mask))return false;
+    if(reachable&source.mask)continue;
+    for(const auto sibling:siblings){
+      uint8_t ignored{};if(!extend(sibling,ignored))return false;
+      if(reachable&source.mask)break;
+    }
+    if(reachable&source.mask)continue;
+    if(boundary==near)boundary_mask=near_mask;
+    else if(!extend(boundary,boundary_mask))return false;
+    if(reachable&source.mask)continue;
+    uint8_t outside{};if(!region_outside(boundary_row,site,boundary_mask,observed,outside,err,stop))return false;
+    if(!outside||outside>15)return fail(err,errc::invalid_graph,site,"whole radius2 outside mask is invalid");
+    if(outside&source.mask)continue;
+    if(!add(lower,1,err))return false;
+    if(lower>=limits.strict_upper){if(!take(0))return false;pruned=true;return true;}
+  }
+  return true;
+}
+
 bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tree,uint64_t dst,
     const uint64_t* max_total,working_fitch_index_metrics& observed,uint64_t& out_total,uint64_t& out_ua,
     bool& completed,error& err,ogi::stop_token stop,bool ancestor,source_search_result* responses) const noexcept {
@@ -604,6 +745,9 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
       observed.scratch_allocations=allocated>__UINT64_MAX__-observed.scratch_allocations?
         __UINT64_MAX__:observed.scratch_allocations+allocated;}
   } region_observation{cohort,*memory_,observed,memory_->tracked_copy_bytes(),memory_->allocation_count()};
+  bool whole_pruned{};
+  if(!whole_radius2_bound(tree,limits,observed,whole_pruned,err,stop)){out.cancelled=observed.query_cancelled;return false;}
+  if(whole_pruned){out.source_pruned=out.completed=true;return true;}
   const auto cannot_win=[&](uint64_t total,uint64_t dst) noexcept {
     return total>=limits.strict_upper||(out.found&&(total>out.total||(total==out.total&&dst>=out.dst)));
   };

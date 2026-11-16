@@ -86,6 +86,7 @@ class scan_index {
     buffer<region_support_slot> region_support;
     buffer<uint64_t> region_path;
     buffer<site_response_slot> site_responses;
+    buffer<uint64_t> radius2_siblings; // Current-call nonleaf residual siblings only.
     uint64_t numeric_generation{},numeric_absent{spr_no_id},numeric_total{},numeric_ua{};
     bool numeric_ready{},numeric_priority_ready{},region_failed{},response_failed{};
     source_cohort() noexcept=default;
@@ -93,11 +94,11 @@ class scan_index {
       :ancestors{memory,true},parent_rows{memory,true},sites{memory,true},
        numeric_rows{memory,true},numeric_map{memory,true},numeric_cells{memory,true},
        numeric_previous{memory,true},numeric_next{memory,true},numeric_site_map{memory,true},numeric_savings{memory,true},
-       region_support{memory,true},region_path{memory,true},site_responses{memory,true} {}
+       region_support{memory,true},region_path{memory,true},site_responses{memory,true},radius2_siblings{memory,true} {}
     void retire() noexcept {ready=numeric_ready=numeric_priority_ready=direct_cut=region_failed=response_failed=false;index=nullptr;tree=nullptr;source=nullptr;
       ancestors.clear();parent_rows.clear();sites.clear();seed_count=0;
       numeric_rows.clear();numeric_cells.clear();numeric_previous.clear();numeric_next.clear();
-      numeric_savings.clear();region_path.clear(); // Live map/cache tags and capacity survive.
+      numeric_savings.clear();region_path.clear();radius2_siblings.clear(); // Live map/cache tags and capacity survive.
       numeric_absent=spr_no_id;numeric_total=numeric_ua=0;}
     uint64_t payload_bytes() const noexcept;
     uint64_t numeric_payload_bytes() const noexcept;
@@ -164,6 +165,8 @@ class scan_index {
                      working_fitch_index_metrics&,error&,ogi::stop_token) const noexcept;
     bool region_outside(uint64_t region_row,uint64_t saving_site,uint8_t actual_region_mask,
                      working_fitch_index_metrics&,uint8_t& outside,error&,ogi::stop_token) const noexcept;
+    bool whole_radius2_bound(const working_tree&,source_search_limits,working_fitch_index_metrics&,
+                     bool& pruned,error&,ogi::stop_token) const noexcept;
     bool evaluate_virtual_destination(const working_tree&,uint64_t,const uint64_t* max_total,
                      working_fitch_index_metrics&,uint64_t&,uint64_t&,bool& completed,
                      error&,ogi::stop_token,bool ancestor=false,source_search_result* responses=nullptr) const noexcept;
