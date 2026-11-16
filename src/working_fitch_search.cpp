@@ -1,10 +1,14 @@
 #include "working_fitch_internal.hpp"
+#include <ogi/hash.hpp>
 #include <time.h>
 
 namespace ogi_phylo::working_fitch_detail {
 namespace {
 bool add(uint64_t& total,uint64_t amount,error& err) noexcept {
   return checked_add(total,amount,total)||fail(err,errc::overflow,amount,"direct graft accounting overflows");
+}
+bool upper_excludes(const source_search_limits& limits,uint64_t lower) noexcept {
+  return limits.allow_equal?lower>limits.strict_upper:lower>=limits.strict_upper;
 }
 uint64_t now() noexcept {
   timespec value{};return !::clock_gettime(CLOCK_MONOTONIC,&value)?
@@ -244,7 +248,8 @@ bool scan_index::query_lane::whole_radius2_bound(const working_tree& tree,source
       data.index!=index_||data.tree!=&tree||data.epoch!=epoch_||!data.ready||!data.numeric_ready||
       !data.direct_cut||!data.numeric_priority_ready||!allowance.bound)
     return fail(err,errc::invalid_graph,data.src,"whole radius2 bound needs its current removal forest");
-  if(index_->order_.size()<64||data.numeric_savings.empty())return true;
+  if(index_->order_.size()<64||data.numeric_savings.empty()||
+      (limits.allow_equal&&limits.strict_upper>=index_->score_))return true;
   auto& siblings=data.radius2_siblings;siblings.clear();
   struct retired_list {buffer<uint64_t>& values;~retired_list(){values.clear();}} retire{siblings};
   const auto take=[&](uint64_t count=1) noexcept {
@@ -371,7 +376,7 @@ bool scan_index::query_lane::whole_radius2_bound(const working_tree& tree,source
     if(!outside||outside>15)return fail(err,errc::invalid_graph,site,"whole radius2 outside mask is invalid");
     if(outside&source.mask)continue;
     if(!add(lower,1,err))return false;
-    if(lower>=limits.strict_upper){if(!take(0))return false;pruned=true;return true;}
+    if(upper_excludes(limits,lower)){if(!take(0))return false;pruned=true;return true;}
   }
   return true;
 }
@@ -686,9 +691,10 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
   // Removing the attachment relaxes exactly one connection. The detached
   // source's intrinsic costs remain in numeric_total, including suppressed
   // parent retirement and the residual fixed-UA closure. Every graft adds0/1
-  // per coordinate; an equal lower bound cannot strictly improve TOTAL.
-  if(cohort.numeric_total>=limits.strict_upper){out.source_pruned=out.completed=true;return true;}
-  if(index_->leaf_allele_counts_ready_){
+  // per coordinate. Equality excludes strict search, but not a neutral pulse.
+  if(upper_excludes(limits,cohort.numeric_total)){out.source_pruned=out.completed=true;return true;}
+  const bool informative_source_bounds=!limits.allow_equal||limits.strict_upper<index_->score_;
+  if(informative_source_bounds&&index_->leaf_allele_counts_ready_){
     uint64_t extent{};
     if(!cohort.numeric_priority_ready||!checked_mul(index_->sites_.size(),4,extent)||
         extent!=index_->leaf_allele_counts_.size()||extent!=index_->allele_hulls_.size()||
@@ -728,7 +734,7 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
       // subset of src (or the exact single leaf), and is absent from fixed UA.
       // Every reattachment must restore one change at this distinct site.
       if(!add(lower,1,err))return false;
-      if(lower>=limits.strict_upper){
+      if(upper_excludes(limits,lower)){
         if(stopped())return false;
         out.source_pruned=out.completed=true;return true;
       }
@@ -748,24 +754,37 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
   bool whole_pruned{};
   if(!whole_radius2_bound(tree,limits,observed,whole_pruned,err,stop)){out.cancelled=observed.query_cancelled;return false;}
   if(whole_pruned){out.source_pruned=out.completed=true;return true;}
+  const auto salt=limits.allow_equal?ogi::hash<uint64_t>{}(limits.selection_seed^ogi::hash<uint64_t>{}(src)):uint64_t{};
+  uint64_t incumbent_rank{};
+  const auto rank=[&](uint64_t dst) noexcept {return ogi::hash<uint64_t>{}(salt^dst);};
+  const auto tie_better=[&](uint64_t dst) noexcept {
+    if(!limits.allow_equal||out.total!=limits.strict_upper)return dst<out.dst;
+    const auto candidate_rank=rank(dst);
+    return candidate_rank<incumbent_rank||(candidate_rank==incumbent_rank&&dst<out.dst);
+  };
   const auto cannot_win=[&](uint64_t total,uint64_t dst) noexcept {
-    return total>=limits.strict_upper||(out.found&&(total>out.total||(total==out.total&&dst>=out.dst)));
+    return upper_excludes(limits,total)||(out.found&&
+      (total>out.total||(total==out.total&&!tie_better(dst))));
   };
   const auto score_destination=[&](uint64_t dst,uint64_t lca,bool ancestor=false) noexcept {
     if(stopped())return false;
     if(out.pairs_considered==limits.max_pairs){out.limit_reached=true;return true;}
     if(!add(out.pairs_considered,1,err))return false;
     if(cohort.suppressed&&dst==cohort.bridge)return add(out.pairs_invalid,1,err);
-    if(out.found&&!out.total&&dst>=out.dst)return add(out.pairs_pruned,1,err);
-    auto cutoff=limits.strict_upper-1;
-    if(out.found){const auto tied=out.total-uint64_t(dst>=out.dst);if(tied<cutoff)cutoff=tied;}
+    const bool wins_tie=out.found&&tie_better(dst);
+    if(out.found&&!out.total&&!wins_tie)return add(out.pairs_pruned,1,err);
+    auto cutoff=limits.allow_equal?limits.strict_upper:limits.strict_upper-1;
+    if(out.found){const auto tied=out.total-uint64_t(!wins_tie);if(tied<cutoff)cutoff=tied;}
     uint64_t total{},ua{};bool completed{};
     if(!evaluate_virtual_destination(tree,dst,&cutoff,observed,total,ua,completed,err,stop,ancestor,&out)){
       out.cancelled=observed.query_cancelled;return false;
     }
     if(!completed)return add(out.pairs_pruned,1,err);
     if(!add(out.pairs_exact,1,err))return false;
-    if(!cannot_win(total,dst)){out.found=true;out.dst=dst;out.lca=lca;out.total=total;}
+    if(!cannot_win(total,dst)){
+      out.found=true;out.dst=dst;out.lca=lca;out.total=total;
+      if(limits.allow_equal&&total==limits.strict_upper)incumbent_rank=rank(dst);
+    }
     return true;
   };
   const auto skip_region=[&](uint64_t region,uint64_t remaining,bool& skipped) noexcept {
@@ -777,8 +796,11 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
     if(out.pairs_considered>limits.max_pairs)
       return fail(err,errc::invalid_graph,region,"direct destination pair prefix exceeds its allowance");
     if(raw_count>limits.max_pairs-out.pairs_considered)return true; // Exact legacy prefix instead.
-    auto cutoff=limits.strict_upper-1;
-    if(out.found&&out.total<cutoff)cutoff=out.total; // Keep EVERY potentially winning ID tie.
+    auto cutoff=limits.allow_equal?limits.strict_upper:limits.strict_upper-1;
+    if(out.found&&out.total<cutoff)cutoff=out.total; // Keep EVERY potentially winning tie, including seeded ties.
+    // Every K-only bound is at most the prepared objective. It cannot reject
+    // this inclusive cutoff; do not build dead regional outside responses.
+    if(limits.allow_equal&&cutoff>=index_->score_)return true;
     if(!cohort.numeric_priority_ready||cohort.region_failed||region>=index_->dense_.size()||
         !index_->dense_[size_t(region)]||region==tree.root()||region==src)
       return fail(err,errc::invalid_graph,region,"direct region needs its current lateral removal forest");

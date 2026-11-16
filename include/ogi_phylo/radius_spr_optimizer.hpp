@@ -7,7 +7,7 @@ namespace ogi_phylo {
 // frozen per-source candidates, serial exact CURRENT revalidation and several
 // strict commits before one owned publication. No stale score authorizes a move.
 enum class radius_spr_optimizer_stop : uint8_t {
-  none,full_plateau,pass_limit,commit_limit,source_limit,pair_limit,time_limit,cancelled,resource_limit,invalid
+  none,full_plateau,pass_limit,commit_limit,source_limit,pair_limit,time_limit,cancelled,resource_limit,invalid,neutral_pulse_limit,neutral_pair_limit
 };
 struct radius_spr_optimizer_options {
   uint64_t radius{2},max_passes{8},max_commits{1000},source_batch{256};
@@ -28,6 +28,17 @@ struct radius_spr_optimizer_options {
   // Ordinary unconstrained profile only: initial boundary0 and pass boundaries.
   // Trace/splice and final publication share max_publication_work cumulatively.
   bool normalize_zero_edges{};
+  // Zero pulses preserves strict selection. Enabled pulses sample a seeded
+  // proper-source snapshot without replacement, at most one source per lane
+  // per cohort. Seeded per-source equal-TOTAL representatives are NOT uniform
+  // over all neutral pairs. No positive worsening is admitted. ALL edits use
+  // existing commit/growth/work limits. Steps limits equal edits per pulse;
+  // pairs is cumulative across ALL pulses AND also consumes max_pairs.
+  // Enabled pulse/step/pair counts must be positive finite (<UINT64_MAX).
+  uint64_t neutral_pulses{},neutral_steps{1},neutral_pairs{1000000},neutral_seed{2718};
+  // Zero fixes radius. Otherwise grow by bounded doubling at strict FULL
+  // plateaus, only BEFORE the first pulse. Growth never refills other caps.
+  uint64_t max_radius{};
 };
 struct radius_spr_optimizer_lane {
   // Read-only source searches share the immutable current index/topology.
@@ -50,7 +61,14 @@ struct radius_spr_optimizer_report {
   // Skipped pairs also count as pruned, with no exact/query credit.
   uint64_t regions_pruned{},pairs_region_skipped{};
   uint64_t candidates_retained{},candidates_revalidated{},candidates_invalid{},candidates_rejected{},candidates_recycled{};
+  // Inclusive of EVERY real SPR edit, including equal-TOTAL edits.
   uint64_t accepted_moves{},promotions{},changed_nodes{},changed_sources{};
+  uint64_t strict_improvements{},neutral_commits{},strict_plateaus{};
+  uint64_t effective_radius{},radius_growths{};
+  uint64_t neutral_pulses_started{},neutral_pulses_completed{};
+  uint64_t neutral_sources_visited{},neutral_pairs_considered{},neutral_escapes{};
+  // Coordinator SplitMix64 state/draws; no draws when pulses are disabled.
+  uint64_t neutral_rng_state{},neutral_rng_draws{};
   uint64_t neighborhood_visits{};
   uint64_t ancestor_revalidated{},ancestor_accepted_moves{};
   uint64_t normalization_attempts{},normalization_completed{},normalization_planned_edges{};
@@ -79,6 +97,9 @@ struct radius_spr_optimizer_accepted_event {
   // new_parent is the appended graft slot. No node/edge borrow escapes the call.
   spr_result move{};
   uint64_t ordinal{},before_score{},before_ua_score{},score{},ua_score{},elapsed_ns{};
+  // TOTAL-neutral may change UA. pulse0 is strict descent; otherwise pulse
+  // is the attempted pulse ordinal, including an opportunistic strict gain.
+  bool neutral{};uint64_t pulse{};
 };
 using radius_spr_optimizer_accepted_observer =
   void (*)(void*,const radius_spr_optimizer_accepted_event&) noexcept;
@@ -97,7 +118,7 @@ struct radius_spr_optimizer_job {
   // Fresh independently owned output. Publication occurs after all source
   // jobs join and all query borrows retire, while the exact final index lives.
   graph* output{};load_options output_options{};
-  // Optional synchronous observation immediately after an actual strict commit,
+  // Optional synchronous observation immediately after an actual SPR commit,
   // with all source jobs joined. Caller-owned context/storage must outlive run.
   // The callback cannot mutate/reenter the optimizer or influence its decisions;
   // it has no graph publication, ownership or output-verification authority.

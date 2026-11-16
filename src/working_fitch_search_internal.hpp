@@ -5,7 +5,7 @@
 
 namespace ogi_phylo::working_fitch_detail {
 
-// NEW strict-TOTAL optimizer only. Limits are caller-owned remaining traversal
+// Ordinary TOTAL optimizer. Limits are caller-owned remaining traversal
 // allowance, never replenished by a source change or an index promotion.
 // The owner admits original concrete A/C/G/T leaf observations before using
 // this ordinary index. Internal optimum masks remain1..15; this interface does
@@ -16,6 +16,12 @@ struct source_search_limits {
   // d(src,B)<=radius, and its incoming edge is split. Excludes the real root,
   // UA and the removed binary parent. Lateral d<=radius+1 is unchanged.
   bool include_ancestors{};
+  // Default eligibility is TOTAL<strict_upper. A bounded pulse instead admits
+  // TOTAL<=strict_upper; it must not reuse a strict no-gain source proof.
+  bool allow_equal{};
+  // Equal-current-score representatives use a deterministic seeded rank of
+  // (source,destination), then ID. Strict improvements retain TOTAL/ID order.
+  uint64_t selection_seed{};
 };
 struct source_search_result {
   uint64_t src{spr_no_id},dst{spr_no_id},lca{spr_no_id},total{};
@@ -27,6 +33,8 @@ struct source_search_result {
   uint64_t site_response_hits{},site_response_misses{};
   // FOUND is one exact TOTAL, not UA or a committed/current witness. A partial
   // source may retain it; every acceptance requires fresh current revalidation.
+  // In allow_equal mode an equal-ceiling result is one seeded representative
+  // of this visited source domain/prefix, never a uniform global neutral draw.
   bool found{},forest_ready{},source_pruned{},completed{},cancelled{},limit_reached{};
 };
 

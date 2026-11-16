@@ -78,7 +78,10 @@ bool preflight(radius_spr_optimizer_job& job,memory_budget& controller,uint64_t 
      job.lane_count>capacity||job.lane_count>64||job.status!=sampling_job_status::pending||
      !finite(options.radius)||!finite(options.max_passes)||!finite(options.max_commits)||
      !finite(options.source_batch)||!finite(options.max_source_visits)||!finite(options.max_pairs)||
-     !finite(options.max_publication_work)||(options.event_baseline&&!job.algorithm.direct_sparse_build)||!job.algorithm.numeric_source_removal||
+     !finite(options.max_publication_work)||(options.neutral_pulses&&
+      (!finite(options.neutral_pulses)||!finite(options.neutral_steps)||!finite(options.neutral_pairs)))||
+     (options.max_radius&&(!finite(options.max_radius)||options.max_radius<options.radius))||
+     (options.event_baseline&&!job.algorithm.direct_sparse_build)||!job.algorithm.numeric_source_removal||
      !radius_spr_detail::numeric_policy(job.algorithm,working_fitch_scoring::affected_ancestors,err,0))
     return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"productive SPR needs finite limits and indexed numeric source lanes");
   if(reinterpret_cast<uintptr_t>(job.working)%alignof(working_tree)||
@@ -115,6 +118,11 @@ bool preflight(radius_spr_optimizer_job& job,memory_budget& controller,uint64_t 
 struct ancestor_mark {uint64_t generation{},depth{};};
 struct visit {uint64_t id{},depth{};};
 struct cohort_parent {uint64_t id{},child_degrees{};};
+uint64_t neutral_mix(uint64_t value) noexcept {
+  value=(value^(value>>30))*0xbf58476d1ce4e5b9ULL;
+  value=(value^(value>>27))*0x94d049bb133111ebULL;
+  return value^(value>>31);
+}
 }
 bool access::dispatch(sampling_executor& executor,source_job* jobs,size_t count,
     sampling_spr_batch_metrics& report,error& err) noexcept {
@@ -128,7 +136,8 @@ bool run_source_job(source_job& job,ogi::stop_token stop) noexcept {
     ++job.visited;
     const auto remaining=job.pairs<=job.max_pairs?job.max_pairs-job.pairs:0;
     const bool okay=job.query->search_source(*job.working,job.sources[size_t(i)],job.algorithm,
-      {.radius=job.radius,.max_pairs=remaining,.strict_upper=job.strict_upper,.include_ancestors=job.include_ancestors},job.metrics,result,job.problem,stop);
+      {.radius=job.radius,.max_pairs=remaining,.strict_upper=job.strict_upper,.include_ancestors=job.include_ancestors,.allow_equal=job.allow_equal,
+       .selection_seed=job.selection_seed},job.metrics,result,job.problem,stop);
     if(!add(job.pairs,result.pairs_considered,job.problem)||!add(job.exact,result.pairs_exact,job.problem)||
        !add(job.cutoffs,result.pairs_pruned,job.problem)||!add(job.invalid,result.pairs_invalid,job.problem)||
        !add(job.regions_pruned,result.regions_pruned,job.problem)||
@@ -146,7 +155,8 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
   job.report={};job.problem={};job.status=sampling_job_status::running;auto& report=job.report;
   report.attempted=true;report.reserved_bytes=reservation;const auto started=clock_ns();
   struct elapsed {radius_spr_optimizer_report& r;uint64_t began;~elapsed(){r.total_ns=clock_ns()-began;}} total{report,started};
-  auto& main=*job.working;const auto options=job.operation;
+  auto& main=*job.working;auto options=job.operation;
+  report.effective_radius=options.radius;
   const auto failure=[&]() noexcept {job.problem=err;job.status=stop.stop_requested()?sampling_job_status::cancelled:sampling_job_status::failed;
     report.cancelled=stop.stop_requested();report.stop=report.cancelled?radius_spr_optimizer_stop::cancelled:
       err.code==errc::resource_limit?radius_spr_optimizer_stop::resource_limit:radius_spr_optimizer_stop::invalid;
@@ -163,11 +173,14 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
   for(size_t i=0;i<job.lane_count;++i)if(!index.bind_lane(main,*job.lanes[i].memory,queries[i],err))return failure();
   if(!index.bind_lane(main,*job.lanes[0].memory,coordinator,err))return failure();
   buffer<uint64_t> sources{controller,true},changed_path{controller,true},tail_sources{controller,true};
+  buffer<uint64_t> neutral_sources{controller,true},neutral_cohort{controller,true};
   buffer<uint64_t> zero_children{controller,true},interleaved_sources{controller,true},normalization_parents{controller,true};
   buffer<cohort_parent> cohort_parents{controller,true};
   buffer<candidate> candidates{controller,true};buffer<uint8_t> active{controller,true},next{controller,true},no_gain_sources{controller,true};
   buffer<ancestor_mark> ancestors{controller,true};buffer<uint64_t> visited{controller,true};buffer<visit> queue{controller,true};
   uint64_t generation{},visit_generation{};bool full=true,finished{};
+  bool neutral_phase{},escape_pending{};
+  if(options.neutral_pulses)report.neutral_rng_state=options.neutral_seed;
   // Only committed SPR edits change MAIN outside normalize(). Its finite
   // accepted-move ordinal is an exact version token, independent of scores/IDs.
   uint64_t normalized_version{spr_no_id};
@@ -255,7 +268,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       if(scored)fail(err,errc::invalid_graph,value.src,"productive SPR current source TOTAL differs from exact virtual revalidation");
       return -1;
     }
-    if(score>=report.score){++report.candidates_rejected;return 0;}
+    if(score>report.score||(!neutral_phase&&score==report.score)){++report.candidates_rejected;return 0;}
     spr_result move{};spr_trial_token token{};before=clock_ns();
     const bool began=main.begin_trial(value.src,value.dst,move,token,err);
     report.revalidation_ns+=clock_ns()-before;
@@ -270,8 +283,15 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     invalidate_no_gain();
     const auto previous_score=report.score,previous_ua=report.ua_score;
     ++report.accepted_moves;++report.promotions;report.last_move=move;report.score=score;report.ua_score=ua;
+    const bool neutral=score==previous_score;
+    if(neutral){++report.neutral_commits;escape_pending=true;}
+    else{
+      ++report.strict_improvements;
+      if(escape_pending){++report.neutral_escapes;escape_pending=false;}
+    }
     if(ancestor)++report.ancestor_accepted_moves;
-    if(job.accepted)job.accepted(job.accepted_context,{move,report.accepted_moves,previous_score,previous_ua,score,ua,clock_ns()-started});
+    if(job.accepted)job.accepted(job.accepted_context,{move,report.accepted_moves,previous_score,previous_ua,score,ua,clock_ns()-started,
+      neutral,neutral_phase?report.neutral_pulses_started:0});
     if(!merge(report.maintenance,promoted,err))return -1;
     for(size_t i=0;i<job.lane_count;++i)if(!index.rebind_promoted_lane(main,queries[i],err))return -1;
     if(!index.bind_lane(main,*job.lanes[0].memory,coordinator,err)||!mark_neighborhood(move.new_parent))return -1;
@@ -382,6 +402,125 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       if(!mark_neighborhood(spr_no_id))return false;
     }
     changed=true;return true;
+  };
+  const auto random_below=[&](uint64_t bound,uint64_t& result) noexcept {
+    if(!bound)return fail(err,errc::invalid_graph,0,"neutral SPR draw has empty domain");
+    if(bound==1){result=0;return true;}
+    const auto threshold=(uint64_t{0}-bound)%bound;
+    for(;;){
+      if(stop.stop_requested())return fail(err,errc::unsupported,report.accepted_moves,"neutral SPR draw cancelled");
+      if(report.neutral_rng_draws==__UINT64_MAX__)
+        return fail(err,errc::overflow,0,"neutral SPR RNG draw count overflows");
+      report.neutral_rng_state+=0x9e3779b97f4a7c15ULL; // Defined unsigned wrap.
+      ++report.neutral_rng_draws;const auto value=neutral_mix(report.neutral_rng_state);
+      if(value>=threshold){result=value%bound;return true;}
+    }
+  };
+  const auto pulse=[&](uint64_t boundary_id) noexcept {
+    invalidate_no_gain();report.completed=report.converged=false;
+    if(report.neutral_pulses_started==options.neutral_pulses){
+      report.stop=radius_spr_optimizer_stop::neutral_pulse_limit;finished=true;return true;
+    }
+    if(report.neutral_pairs_considered==options.neutral_pairs){
+      report.stop=radius_spr_optimizer_stop::neutral_pair_limit;finished=true;return true;
+    }
+    neutral_phase=true;++report.neutral_pulses_started;
+    struct phase_exit {bool& phase;~phase_exit(){phase=false;}} leave{neutral_phase};
+    neutral_sources.clear();
+    // Fixed once per pulse. Later grafts wait for strict descent or a later
+    // pulse. Eligibility is rechecked before each current-source cohort.
+    for(uint64_t id=0;id<main.node_slots();++id){
+      if(stop.stop_requested())return fail(err,errc::unsupported,id,"neutral SPR source snapshot cancelled");
+      if(main.node_at(id).active&&id!=main.root()&&id!=main.tree_root()&&
+         !put(neutral_sources,id,controller,err))return false;
+    }
+    for(size_t remaining=neutral_sources.size();remaining>1;--remaining){
+      uint64_t chosen{};if(!random_below(remaining,chosen))return false;
+      const auto tail=remaining-1;
+      if(chosen!=tail){const auto id=neutral_sources[size_t(chosen)];
+        neutral_sources[size_t(chosen)]=neutral_sources[tail];neutral_sources[tail]=id;
+        controller.note_copy(2*sizeof(uint64_t));}
+    }
+    uint64_t equal_steps{};size_t cursor{};
+    while(cursor<neutral_sources.size()&&equal_steps<options.neutral_steps){
+      if(boundary()){if(stop.stop_requested())return false;finished=true;return true;}
+      if(report.neutral_pairs_considered==options.neutral_pairs){
+        report.stop=radius_spr_optimizer_stop::neutral_pair_limit;finished=true;return true;
+      }
+      auto remaining_pairs=options.max_pairs-report.pairs_considered;
+      const auto neutral_remaining=options.neutral_pairs-report.neutral_pairs_considered;
+      if(neutral_remaining<remaining_pairs)remaining_pairs=neutral_remaining;
+      const auto remaining_sources=options.max_source_visits-report.sources_visited;
+      neutral_cohort.clear();
+      while(cursor<neutral_sources.size()&&neutral_cohort.size()<job.lane_count&&
+            neutral_cohort.size()<remaining_sources&&neutral_cohort.size()<remaining_pairs){
+        const auto id=neutral_sources[cursor++];
+        if(!main.node_at(id).active||id==main.root()||id==main.tree_root()){
+          ++report.sources_skipped;continue;
+        }
+        if(!put(neutral_cohort,id,controller,err))return false;
+      }
+      if(neutral_cohort.empty())continue;
+      const auto count=neutral_cohort.size();
+      if(!candidates.resize(count,err))return false;
+      source_job jobs[64]{};
+      for(size_t i=0;i<count;++i){
+        uint64_t seed{};if(!random_below(__UINT64_MAX__,seed))return false;
+        auto& task=jobs[i];task.working=&main;task.index=&index;task.query=&queries[i];
+        task.sources=neutral_cohort.data();task.candidates=candidates.data();task.begin=i;task.end=i+1;
+        task.radius=options.radius;task.max_pairs=remaining_pairs/count+uint64_t(i<remaining_pairs%count);
+        task.strict_upper=report.score;task.epoch=index.epoch();task.algorithm=job.algorithm;
+        task.include_ancestors=options.include_ancestors;task.allow_equal=true;task.selection_seed=seed;
+        candidates[i]={};
+      }
+      sampling_spr_batch_metrics batch{};before=clock_ns();
+      const bool searched=access::dispatch(executor,jobs,count,batch,err);
+      report.search_ns+=clock_ns()-before;++report.source_batches;report.source_jobs+=batch.submitted;
+      if(batch.started){++report.joins;++report.drains;}
+      bool limited{};
+      for(size_t i=0;i<count;++i){const auto& task=jobs[i];
+        if(!add(report.sources_visited,task.visited,err)||!add(report.neutral_sources_visited,task.visited,err)||
+           !add(report.sources_pruned,task.pruned,err)||!add(report.pairs_considered,task.pairs,err)||
+           !add(report.neutral_pairs_considered,task.pairs,err)||!add(report.pairs_exact,task.exact,err)||
+           !add(report.pairs_pruned,task.cutoffs,err)||!add(report.pairs_invalid,task.invalid,err)||
+           !add(report.regions_pruned,task.regions_pruned,err)||!add(report.pairs_region_skipped,task.pairs_region_skipped,err)||
+           !merge(report.search,task.metrics,err))return false;
+        limited|=task.limited;
+      }
+      if(!searched)return false;
+      // Strict representatives retain TOTAL/src/dst priority. Otherwise choose
+      // among seeded per-source neutrals, not among all eligible neutral pairs.
+      size_t chosen=count;uint64_t equal_count{};
+      for(size_t i=0;i<count;++i){const auto& value=candidates[i];if(!value.found)continue;
+        if(!add(report.candidates_retained,1,err))return false;
+        if(value.total<report.score){
+          if(chosen==count||candidates[chosen].total>=report.score||value.total<candidates[chosen].total||
+             (value.total==candidates[chosen].total&&(value.src<candidates[chosen].src||
+              (value.src==candidates[chosen].src&&value.dst<candidates[chosen].dst))))chosen=i;
+        }else if(value.total==report.score)++equal_count;
+      }
+      if(chosen==count&&equal_count){
+        uint64_t selected{};if(!random_below(equal_count,selected))return false;
+        for(size_t i=0;i<count;++i)if(candidates[i].found&&candidates[i].total==report.score){
+          if(!selected){chosen=i;break;}--selected;
+        }
+      }
+      bool strict_gain{};
+      if(chosen<count){
+        if(boundary(false)){if(stop.stop_requested())return false;finished=true;return true;}
+        const auto previous=report.score;const auto accepted=accept(candidates[chosen]);
+        if(accepted<0)return false;
+        if(accepted){strict_gain=report.score<previous;if(!strict_gain)++equal_steps;}
+      }
+      // Partition exhaustion is a censored prefix even if other lanes leave
+      // allowance unused. Actual paid prefixes survive; no retry/refill.
+      if(strict_gain)break;
+      if(limited){report.stop=radius_spr_optimizer_stop::neutral_pair_limit;finished=true;return true;}
+    }
+    ++report.neutral_pulses_completed;
+    bool normalized{};if(!normalize(boundary_id,normalized))return false;
+    // Pulse scans never certify strict no-gain and never seed its reuse bits.
+    invalidate_no_gain();full=true;active.clear();return true;
   };
   bool initially_normalized{};
   if(!normalize(0,initially_normalized))return failure();
@@ -647,7 +786,16 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       continue;
     }
     if(report.accepted_moves==accepts_before){
-      if(full){report.completed=report.converged=true;report.stop=radius_spr_optimizer_stop::full_plateau;finished=true;}
+      if(full){
+        ++report.strict_plateaus;
+        if(options.max_radius&&!report.neutral_pulses_started&&options.radius<options.max_radius){
+          // Index responses are radius-independent. Only eligibility changes.
+          options.radius=options.radius>options.max_radius/2?options.max_radius:options.radius*2;
+          report.effective_radius=options.radius;++report.radius_growths;
+          invalidate_no_gain();full=true;active.clear();
+        }else if(!options.neutral_pulses){report.completed=report.converged=true;report.stop=radius_spr_optimizer_stop::full_plateau;finished=true;}
+        else if(!pulse(pass+1))return failure();
+      }
       else full=true;
     }else{full=!options.changed_neighborhood;auto swap=ogi::move(active);active=ogi::move(next);next=ogi::move(swap);}
   }

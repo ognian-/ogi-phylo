@@ -1286,8 +1286,9 @@ struct spr_checkpoint_options {
   uint64_t radius{},pair_cap{},packet_pairs{},max_completed_packets{};
   uint64_t support_cache_rows{}; // 0..16; positive requires affected_ancestors.
   uint64_t max_scan_ns{}; // Soft native scan budget; zero disables it.
-  // Typed opt-in only: >1 keeps a strict prefix cohort for bounded commits.
-  // Requires indexed scoring; a soft budget covers the whole retained call.
+  // All accepted topology edits share this ceiling. The legacy retained
+  // prefix is strict; productive pulses count both strict and neutral edits.
+  // Requires indexed scoring above 1; one soft budget covers the whole call.
   uint64_t max_commits{1};
   // Process-local indexed query policy, captured in the returned operation.
   // Authored commands use sparse; dense_control is a native qualification lane.
@@ -3051,6 +3052,11 @@ struct workspace_options {
   bool spr_productive_optimizer{};
   radius_spr_optimizer_options spr_optimizer{};
   spr_whole_consumer spr_publications{};
+  // Optional synchronous productive private-commit diagnostics, after joined exact
+  // acceptance. No ownership/verification authority, reentry or feedback;
+  // context outlives the call. Final owned publication remains separate.
+  radius_spr_optimizer_accepted_observer spr_optimizer_accepted{};
+  void* spr_optimizer_accepted_context{};
 };
 // Copied observations of a synchronous named import. input_count is the
 // requested owner count; each input preserves reached open/decode metrics.

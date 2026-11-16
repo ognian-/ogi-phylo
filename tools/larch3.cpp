@@ -55,6 +55,22 @@ struct publication_sink {
     }
   }
 };
+struct optimizer_progress_sink {
+  uint64_t every{};
+  static void receive(void* context,const radius_spr_optimizer_accepted_event& event) noexcept {
+    const auto& self=*static_cast<const optimizer_progress_sink*>(context);
+    if(!self.every||!event.ordinal||event.ordinal%self.every)return;
+    // Best-effort diagnostics only. No return/error feeds optimizer decisions.
+    (void)fprintf(stderr,"spr_progress kind=%s phase=%s pulse=%llu committed_moves=%llu src_work=%llu dst_work=%llu before_score=%llu before_ua_score=%llu score=%llu ua_score=%llu elapsed_ns=%llu scope=private_commit_not_owned_checkpoint\n",
+      event.neutral?"neutral":"strict",event.pulse?"pulse":"strict",
+      (unsigned long long)event.pulse,(unsigned long long)event.ordinal,
+      (unsigned long long)event.move.src,(unsigned long long)event.move.dst,
+      (unsigned long long)event.before_score,(unsigned long long)event.before_ua_score,
+      (unsigned long long)event.score,(unsigned long long)event.ua_score,
+      (unsigned long long)event.elapsed_ns);
+    (void)fflush(stderr);
+  }
+};
 bool number(const char* input, uint64_t& value) {
   if (!input || !*input) return false;
   return ogi::parse_decimal_u64(ogi::string_view{input}, value);
@@ -94,6 +110,11 @@ void usage(FILE* out) {
     "  --spr-scoring MODE   ordinary radius scans and inner walks: full|index (default full)\n"
     "  --spr-optimizer prefix|productive   old ranked prefix or productive source passes (default prefix)\n"
     "  --spr-optimizer-passes N --spr-source-batch N --spr-source-visits N --spr-pairs N\n"
+    "  --spr-max-radius N   productive local radius growth before first pulse; 0/default keeps the declared radius fixed.\n"
+    "  --spr-neutral-pulses N --spr-neutral-steps N --spr-neutral-pairs N --spr-neutral-seed N\n"
+    "    productive only; pulses=0 keeps strict defaults, steps=1 equal-TOTAL edit/pulse, pairs=1000000 cumulative, seed=2718.\n"
+    "    Seeds admit all uint64 values. Strict pulse gains resume full strict scans; all edits share retain(COMMITS), source/pair/work/time caps.\n"
+    "  --spr-progress-every N   stderr after each N actual productive commits; 0/default disables. Final owned PB capture stays separate.\n"
     "  --spr-optimizer-baseline events|tiled --spr-optimizer-neighborhood changed|full\n"
     "  --spr-new-graft-tail on|off   one frozen new-graft generation after each pass (default off)\n"
     "  --spr-ancestor-targets on|off   canonical ancestor child edges at distance<=radius (default off)\n"
@@ -419,7 +440,7 @@ int main(int argc, char** argv) {
   uint64_t memory_bytes = uint64_t{512} << 20;
   larch3::workspace_options options{}; larch3::frontend_options parser{};
   const char* script{}; script_mode mode{script_mode::lines}; bool mode_seen{}, check_only{}, stay{};
-  const char* publication_prefix{};uint64_t publication_bytes{},publication_count{};
+  const char* publication_prefix{};uint64_t publication_bytes{},publication_count{},progress_every{};
   for (int i = 1; i < argc; ++i) {
     if (!strcmp(argv[i], "--help")) { usage(stdout); return 0; }
     if (!strcmp(argv[i], "--check")) {
@@ -495,6 +516,18 @@ int main(int argc, char** argv) {
       if (!strcmp(value, "two-pass")) options.emission = fitch_emission::two_pass;
       else if (!strcmp(value, "journal")) options.emission = fitch_emission::transition_journal;
       else { usage(stderr); return 2; }
+    } else if (!strcmp(key,"--spr-max-radius")) {
+      if(!number(value,numeric)||numeric==__UINT64_MAX__){usage(stderr);return 2;}
+      options.spr_optimizer.max_radius=numeric;
+    } else if (!strcmp(key,"--spr-neutral-pulses")) {
+      if(!number(value,numeric)||numeric==__UINT64_MAX__){usage(stderr);return 2;}
+      options.spr_optimizer.neutral_pulses=numeric;
+    } else if (!strcmp(key,"--spr-neutral-seed")) {
+      if(!number(value,numeric)){usage(stderr);return 2;}
+      options.spr_optimizer.neutral_seed=numeric;
+    } else if (!strcmp(key,"--spr-progress-every")) {
+      if(!number(value,numeric)||numeric==__UINT64_MAX__){usage(stderr);return 2;}
+      progress_every=numeric;
     } else if (!strcmp(key, "--donor-bytes")) {
       if (!number(value, numeric)) { usage(stderr); return 2; }
       options.merge_donor_bytes = numeric;
@@ -508,6 +541,8 @@ int main(int argc, char** argv) {
       else if (!strcmp(key,"--spr-publication-bytes")&&numeric!=__UINT64_MAX__&&!publication_bytes) publication_bytes=numeric;
       else if (!strcmp(key,"--spr-publication-count")&&numeric!=__UINT64_MAX__&&!publication_count) publication_count=numeric;
       else if (!strcmp(key,"--spr-optimizer-passes")&&numeric!=__UINT64_MAX__) options.spr_optimizer.max_passes=numeric;
+      else if (!strcmp(key,"--spr-neutral-steps")&&numeric!=__UINT64_MAX__) options.spr_optimizer.neutral_steps=numeric;
+      else if (!strcmp(key,"--spr-neutral-pairs")&&numeric!=__UINT64_MAX__) options.spr_optimizer.neutral_pairs=numeric;
       else if (!strcmp(key,"--spr-source-batch")&&numeric!=__UINT64_MAX__) options.spr_optimizer.source_batch=numeric;
       else if (!strcmp(key,"--spr-source-visits")&&numeric!=__UINT64_MAX__) options.spr_optimizer.max_source_visits=numeric;
       else if (!strcmp(key,"--spr-pairs")&&numeric!=__UINT64_MAX__) options.spr_optimizer.max_pairs=numeric;
@@ -538,6 +573,9 @@ int main(int argc, char** argv) {
       else { usage(stderr); return 2; }
     }
   }
+  if((options.spr_optimizer.max_radius||options.spr_optimizer.neutral_pulses||progress_every)&&!options.spr_productive_optimizer){
+    usage(stderr);return 2;
+  }
   if(bool(publication_prefix)!=bool(publication_bytes)||bool(publication_prefix)!=bool(publication_count)){
     usage(stderr);return 2;
   }
@@ -554,6 +592,9 @@ int main(int argc, char** argv) {
   memory_budget memory{memory_bytes}; error err{};
   publication_sink publications{publication_prefix,publication_bytes,publication_count};
   if(publication_prefix)options.spr_publications={publication_sink::receive,&publications};
+  optimizer_progress_sink progress{progress_every};
+  if(progress_every){options.spr_optimizer_accepted=optimizer_progress_sink::receive;
+    options.spr_optimizer_accepted_context=&progress;}
   bool okay{}; char message[256]{};
   {
     larch3::workspace workspace{memory, options}; larch3::command_frontend frontend{memory, parser};

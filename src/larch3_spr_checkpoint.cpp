@@ -83,6 +83,13 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       narrow(operation.optimizer.max_source_visits,options_.spr_optimizer.max_source_visits);
       narrow(operation.optimizer.max_pairs,options_.spr_optimizer.max_pairs);
       narrow(operation.optimizer.max_publication_work,options_.spr_optimizer.max_publication_work);
+      narrow(operation.optimizer.max_radius,options_.spr_optimizer.max_radius);
+      narrow(operation.optimizer.neutral_pulses,options_.spr_optimizer.neutral_pulses);
+      narrow(operation.optimizer.neutral_steps,options_.spr_optimizer.neutral_steps);
+      narrow(operation.optimizer.neutral_pairs,options_.spr_optimizer.neutral_pairs);
+      // A seed selects the declared policy; it is not a resource ceiling.
+      // Typed productive requests retain their own seed. Authored requests
+      // inherited the complete process options above.
       operation.optimizer.changed_neighborhood&=options_.spr_optimizer.changed_neighborhood;
       operation.optimizer.event_baseline&=options_.spr_optimizer.event_baseline;
       operation.optimizer.new_graft_tail&=options_.spr_optimizer.new_graft_tail;
@@ -109,6 +116,8 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     return fail(err,errc::invalid_graph,0,"SPR checkpoint needs positive radius/CAP/PACKET and a packet limit or soft budget");
   if(!operation.max_commits)
     return fail(err,errc::invalid_graph,0,"SPR checkpoint max_commits must be positive");
+  if(!operation.productive&&(operation.optimizer.neutral_pulses||operation.optimizer.max_radius))
+    return fail(err,errc::invalid_graph,0,"SPR neutral pulses or radius growth require the productive optimizer");
   if(operation.max_commits>1&&options_.radius_scoring!=working_fitch_scoring::affected_ancestors)
     return fail(err,errc::invalid_graph,0,"multi-commit SPR checkpoint requires indexed scoring");
   if(operation.productive&&(options_.radius_scoring!=working_fitch_scoring::affected_ancestors||
@@ -210,6 +219,8 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       radius_spr_optimizer_job productive{};productive.working=&main;productive.algorithm=job.algorithm;
       productive.operation=operation.optimizer;productive.lanes=source_lanes;productive.lane_count=options_.workers;
       productive.output=staged.value();productive.output_options=graph_options(staged.budget(),*source,options_);
+      productive.accepted=options_.spr_optimizer_accepted;
+      productive.accepted_context=options_.spr_optimizer_accepted_context;
       const bool optimized=executor.run_radius_spr_optimizer(productive,err);
       report.optimizer=productive.report;report.assignment=productive.report.assignment;report.verification=productive.report.verification;
       report.baseline_score=productive.report.initial_score;report.baseline_ua_score=productive.report.initial_ua_score;
