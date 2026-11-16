@@ -238,7 +238,7 @@ bool scan_index::query_lane::region_outside(uint64_t destination,uint64_t site,
 bool scan_index::query_lane::whole_radius2_bound(const working_tree& tree,source_search_limits limits,
     working_fitch_index_metrics& observed,bool& pruned,error& err,ogi::stop_token stop) const noexcept {
   pruned=false;
-  if(limits.radius!=2||limits.max_pairs<64)return true;
+  if(limits.radius!=2||limits.max_pairs<8)return true;
   auto& data=scratch_.cohort;auto& allowance=scratch_.numeric_budget;
   if(!index_||!memory_||tree_!=&tree||index_->tree_!=&tree||epoch_!=index_->epoch_||!index_->ready_||tree.trial_pending()||
       data.index!=index_||data.tree!=&tree||data.epoch!=epoch_||!data.ready||!data.numeric_ready||
@@ -326,7 +326,7 @@ bool scan_index::query_lane::whole_radius2_bound(const working_tree& tree,source
     }
   }
   if(raw>index_->order_.size())return fail(err,errc::invalid_graph,data.src,"whole radius2 raw domain exceeds its tree");
-  if(raw<64||raw>limits.max_pairs)return true; // Never reinterpret a partial pair prefix.
+  if(raw<8||raw>limits.max_pairs)return true; // Never reinterpret a partial pair prefix.
   uint64_t source_row{},boundary_row{};
   if(!row_for(data.src,source_row)||!row_for(boundary,boundary_row))return false;
   auto lower=data.numeric_total;
