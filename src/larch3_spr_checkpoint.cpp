@@ -85,6 +85,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       narrow(operation.optimizer.max_publication_work,options_.spr_optimizer.max_publication_work);
       operation.optimizer.changed_neighborhood&=options_.spr_optimizer.changed_neighborhood;
       operation.optimizer.event_baseline&=options_.spr_optimizer.event_baseline;
+      operation.optimizer.new_graft_tail&=options_.spr_optimizer.new_graft_tail;
     }
     operation.productive=true;
   }

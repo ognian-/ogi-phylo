@@ -458,9 +458,6 @@ uint64_t scan_index::retained_payload_bytes() const noexcept {
   return bytes;
 }
 bool scan_index::bind_lane(const working_tree& tree,memory_budget& scratch,query_lane& out,error& err) const noexcept {
-  // An address/epoch pair may recur after a stack lifetime; cache validity
-  // never survives an explicit binding operation, even to the same basis.
-  out.scratch_.outside.invalidate();
   if (!ready_ || !tree_ || !source_ || !tree_->usable() || tree_->trial_pending() ||
       !tree.usable() || tree.trial_pending() || tree.source()!=source_ || tree_->source()!=source_ ||
       !source_->finalized || &scratch==tree.memory() || &scratch==source_->memory || !scratch.limit())
@@ -945,8 +942,6 @@ uint64_t scan_index::query_scratch::payload_bytes() const noexcept {
   bytes=payload_bound(bytes,sparse_values.capacity(),sizeof(sparse_cell));
   bytes=payload_bound(bytes,sparse_deltas.capacity(),sizeof(sparse_delta));
   bytes=payload_bound(bytes,sparse_updates.capacity(),sizeof(sparse_entry));
-  bytes=payload_bound(bytes,outside.payload_bytes(),1);
-  bytes=payload_bound(bytes,cone_path.capacity(),sizeof(uint64_t));
   bytes=payload_bound(bytes,cohort.payload_bytes(),1);
   return bytes;
 }

@@ -130,7 +130,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
   report.initial_score=report.score=index.baseline_score();report.initial_ua_score=report.ua_score=index.baseline_ua_score();
   for(size_t i=0;i<job.lane_count;++i)if(!index.bind_lane(main,*job.lanes[i].memory,queries[i],err))return failure();
   if(!index.bind_lane(main,*job.lanes[0].memory,coordinator,err))return failure();
-  buffer<uint64_t> sources{controller,true},changed_path{controller,true};
+  buffer<uint64_t> sources{controller,true},changed_path{controller,true},tail_sources{controller,true};
   buffer<candidate> candidates{controller,true};buffer<uint8_t> active{controller,true},next{controller,true};
   buffer<ancestor_mark> ancestors{controller,true};buffer<uint64_t> visited{controller,true};buffer<visit> queue{controller,true};
   uint64_t generation{},visit_generation{};bool full=true,finished{};
@@ -225,6 +225,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
   for(uint64_t pass=0;pass<options.max_passes&&!finished;++pass){
     if(boundary()){if(stop.stop_requested())return failure();break;}
     ++report.passes_started;if(full)++report.full_passes;else ++report.filtered_passes;
+    const auto first_new_slot=main.node_slots();
     sources.clear();if(!next.resize(size_t(main.node_slots()),err))return failure();
     for(auto& bit:next)bit=0;
     for(uint64_t id=0;id<main.node_slots();++id){
@@ -233,63 +234,88 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       if(!put(sources,id,controller,err))return failure();
     }
     if(!full)report.changed_sources+=sources.size();
-    if(!candidates.resize(sources.size(),err))return failure();
     const auto accepts_before=report.accepted_moves;bool pass_complete=true;
-    for(uint64_t begin=0;begin<sources.size();){
-      if(boundary()){if(stop.stop_requested())return failure();pass_complete=false;break;}
-      uint64_t end=begin;const auto remaining_sources=options.max_source_visits-report.sources_visited;
-      while(end<sources.size()&&end-begin<options.source_batch&&end-begin<remaining_sources)++end;
-      if(end==begin){report.stop=radius_spr_optimizer_stop::source_limit;pass_complete=false;break;}
-      // Previously suppressed source IDs can disappear after an earlier batch.
-      uint64_t used{};for(auto at=begin;at<end;++at){const auto id=sources[size_t(at)];
-        if(main.node_at(id).active&&id!=main.tree_root())sources[size_t(begin+used++)]=id;else ++report.sources_skipped;}
-      if(!used){begin=end;continue;}
-      const auto count=used<job.lane_count?size_t(used):job.lane_count;
-      source_job jobs[64]{};uint64_t offset{},remaining_pairs=options.max_pairs-report.pairs_considered;
-      for(size_t i=0;i<count;++i){auto& task=jobs[i];const auto width=used/count+uint64_t(i<used%count);
-        task.working=&main;task.index=&index;task.query=&queries[i];task.sources=sources.data();task.candidates=candidates.data();
-        task.begin=begin+offset;task.end=task.begin+width;offset+=width;task.radius=options.radius;
-        task.max_pairs=remaining_pairs/count+uint64_t(i<remaining_pairs%count);task.strict_upper=report.score;task.epoch=index.epoch();task.algorithm=job.algorithm;
-        for(auto at=task.begin;at<task.end;++at)candidates[size_t(at)]={};
-      }
-      sampling_spr_batch_metrics batch{};before=clock_ns();const bool searched=access::dispatch(executor,jobs,count,batch,err);
-      report.search_ns+=clock_ns()-before;++report.source_batches;report.source_jobs+=batch.submitted;
-      if(batch.started){++report.joins;++report.drains;}
-      bool limited{};
-      for(size_t i=0;i<count;++i){const auto& task=jobs[i];
-        if(!add(report.sources_visited,task.visited,err)||!add(report.sources_pruned,task.pruned,err)||
-           !add(report.pairs_considered,task.pairs,err)||!add(report.pairs_exact,task.exact,err)||
-           !add(report.pairs_pruned,task.cutoffs,err)||!add(report.pairs_invalid,task.invalid,err)||!merge(report.search,task.metrics,err))return failure();
-        limited|=task.limited;
-      }
-      if(!searched)return failure();
-      ogi::sort_in_place(candidates.data()+size_t(begin),candidates.data()+size_t(begin+used),
-        [](const candidate& a,const candidate& b) noexcept {
-          if(a.found!=b.found)return a.found;
-          return a.total<b.total||(a.total==b.total&&(a.src<b.src||(a.src==b.src&&a.dst<b.dst)));
-        });
-      for(auto at=begin;at<begin+used;++at){auto& value=candidates[size_t(at)];if(!value.found)continue;
-        ++report.candidates_retained;
-        if(boundary(false)){if(stop.stop_requested())return failure();pass_complete=false;finished=true;break;}
-        const auto accepted=accept(value);if(accepted<0)return failure();
-        if(!accepted&&value.epoch!=index.epoch()&&value.src<main.node_slots()&&main.node_at(value.src).active&&
-           report.sources_visited<options.max_source_visits&&report.pairs_considered<options.max_pairs){
-          ++report.candidates_recycled;source_job retry{};candidate current{};const uint64_t source=value.src;
-          retry.working=&main;retry.index=&index;retry.query=&coordinator;retry.sources=&source;retry.candidates=&current;
-          retry.end=1;retry.radius=options.radius;retry.max_pairs=options.max_pairs-report.pairs_considered;
-          retry.strict_upper=report.score;retry.epoch=index.epoch();retry.algorithm=job.algorithm;
-          before=clock_ns();const bool recycled=run_source_job(retry,stop);report.search_ns+=clock_ns()-before;
-          if(!add(report.sources_visited,retry.visited,err)||!add(report.sources_pruned,retry.pruned,err)||
-             !add(report.pairs_considered,retry.pairs,err)||!add(report.pairs_exact,retry.exact,err)||
-             !add(report.pairs_pruned,retry.cutoffs,err)||!add(report.pairs_invalid,retry.invalid,err)||!merge(report.search,retry.metrics,err))return failure();
-          if(!recycled)return failure();
-          limited|=retry.limited;
-          if(current.found){const auto result=accept(current);if(result<0)return failure();}
+    const auto scan_sources=[&](buffer<uint64_t>& pass_sources) noexcept {
+      if(!candidates.resize(pass_sources.size(),err))return false;
+      for(uint64_t begin=0;begin<pass_sources.size();){
+        if(boundary()){if(stop.stop_requested())return false;pass_complete=false;break;}
+        uint64_t end=begin;const auto remaining_sources=options.max_source_visits-report.sources_visited;
+        while(end<pass_sources.size()&&end-begin<options.source_batch&&end-begin<remaining_sources)++end;
+        if(end==begin){report.stop=radius_spr_optimizer_stop::source_limit;pass_complete=false;break;}
+        // Previously suppressed source IDs can disappear after an earlier batch.
+        uint64_t used{};for(auto at=begin;at<end;++at){const auto id=pass_sources[size_t(at)];
+          if(main.node_at(id).active&&id!=main.tree_root())pass_sources[size_t(begin+used++)]=id;else ++report.sources_skipped;}
+        if(!used){begin=end;continue;}
+        const auto count=used<job.lane_count?size_t(used):job.lane_count;
+        source_job jobs[64]{};uint64_t offset{},remaining_pairs=options.max_pairs-report.pairs_considered;
+        for(size_t i=0;i<count;++i){auto& task=jobs[i];const auto width=used/count+uint64_t(i<used%count);
+          task.working=&main;task.index=&index;task.query=&queries[i];task.sources=pass_sources.data();task.candidates=candidates.data();
+          task.begin=begin+offset;task.end=task.begin+width;offset+=width;task.radius=options.radius;
+          task.max_pairs=remaining_pairs/count+uint64_t(i<remaining_pairs%count);task.strict_upper=report.score;task.epoch=index.epoch();task.algorithm=job.algorithm;
+          for(auto at=task.begin;at<task.end;++at)candidates[size_t(at)]={};
         }
+        sampling_spr_batch_metrics batch{};before=clock_ns();const bool searched=access::dispatch(executor,jobs,count,batch,err);
+        report.search_ns+=clock_ns()-before;++report.source_batches;report.source_jobs+=batch.submitted;
+        if(batch.started){++report.joins;++report.drains;}
+        bool limited{};
+        for(size_t i=0;i<count;++i){const auto& task=jobs[i];
+          if(!add(report.sources_visited,task.visited,err)||!add(report.sources_pruned,task.pruned,err)||
+             !add(report.pairs_considered,task.pairs,err)||!add(report.pairs_exact,task.exact,err)||
+             !add(report.pairs_pruned,task.cutoffs,err)||!add(report.pairs_invalid,task.invalid,err)||!merge(report.search,task.metrics,err))return false;
+          limited|=task.limited;
+        }
+        if(!searched)return false;
+        ogi::sort_in_place(candidates.data()+size_t(begin),candidates.data()+size_t(begin+used),
+          [](const candidate& a,const candidate& b) noexcept {
+            if(a.found!=b.found)return a.found;
+            return a.total<b.total||(a.total==b.total&&(a.src<b.src||(a.src==b.src&&a.dst<b.dst)));
+          });
+        for(auto at=begin;at<begin+used;++at){auto& value=candidates[size_t(at)];if(!value.found)continue;
+          ++report.candidates_retained;
+          if(boundary(false)){if(stop.stop_requested())return false;pass_complete=false;finished=true;break;}
+          const auto accepted=accept(value);if(accepted<0)return false;
+          if(!accepted&&value.epoch!=index.epoch()&&value.src<main.node_slots()&&main.node_at(value.src).active&&
+             report.sources_visited<options.max_source_visits&&report.pairs_considered<options.max_pairs){
+            ++report.candidates_recycled;source_job retry{};candidate current{};const uint64_t source=value.src;
+            retry.working=&main;retry.index=&index;retry.query=&coordinator;retry.sources=&source;retry.candidates=&current;
+            retry.end=1;retry.radius=options.radius;retry.max_pairs=options.max_pairs-report.pairs_considered;
+            retry.strict_upper=report.score;retry.epoch=index.epoch();retry.algorithm=job.algorithm;
+            before=clock_ns();const bool recycled=run_source_job(retry,stop);report.search_ns+=clock_ns()-before;
+            if(!add(report.sources_visited,retry.visited,err)||!add(report.sources_pruned,retry.pruned,err)||
+               !add(report.pairs_considered,retry.pairs,err)||!add(report.pairs_exact,retry.exact,err)||
+               !add(report.pairs_pruned,retry.cutoffs,err)||!add(report.pairs_invalid,retry.invalid,err)||!merge(report.search,retry.metrics,err))return false;
+            if(!recycled)return false;
+            limited|=retry.limited;
+            if(current.found){const auto result=accept(current);if(result<0)return false;}
+          }
+        }
+        begin=end;
+        if(limited){report.stop=radius_spr_optimizer_stop::pair_limit;pass_complete=false;finished=true;break;}
+        if(finished)break;
       }
-      begin=end;
-      if(limited){report.stop=radius_spr_optimizer_stop::pair_limit;pass_complete=false;finished=true;break;}
-      if(finished)break;
+      return true;
+    };
+    if(!scan_sources(sources))return failure();
+    if(pass_complete&&options.new_graft_tail){
+      tail_sources.clear();
+      if(!add(report.graft_tail_snapshots,1,err))return failure();
+      // Snapshot once after the original source list and all joined work. New
+      // nodes appended while consuming this tail cannot extend its generation.
+      const auto last_new_slot=main.node_slots();
+      for(auto id=first_new_slot;id<last_new_slot;++id){
+        if(stop.stop_requested()){
+          fail(err,errc::unsupported,id,"productive SPR graft-tail snapshot cancelled");return failure();
+        }
+        if(!main.node_at(id).active||id==main.root()||id==main.tree_root())continue;
+        if(!put(tail_sources,id,controller,err)||!add(report.graft_tail_sources,1,err))return failure();
+      }
+      const auto prior_sources=report.sources_visited,prior_pairs=report.pairs_considered,prior_accepts=report.accepted_moves;
+      const bool tail_okay=scan_sources(tail_sources);
+      if(!add(report.graft_tail_sources_visited,report.sources_visited-prior_sources,err)||
+         !add(report.graft_tail_pairs,report.pairs_considered-prior_pairs,err)||
+         !add(report.graft_tail_accepted_moves,report.accepted_moves-prior_accepts,err))return failure();
+      if(!tail_okay)return failure();
+      if(pass_complete&&!add(report.graft_tail_completed,1,err))return failure();
     }
     if(pass_complete)++report.passes_completed;
     if(!pass_complete)break;

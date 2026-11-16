@@ -2,7 +2,6 @@
 #include <ogi_phylo/working_fitch.hpp>
 #include "working_fitch_sparse_internal.hpp"
 #include "working_fitch_search_internal.hpp"
-#include "ordinary_fitch_outside_internal.hpp"
 
 namespace ogi_phylo::working_fitch_detail {
 // Lexical input only; prepare maps and copies selected runtime node IDs.
@@ -41,6 +40,7 @@ class scan_index {
   struct numeric_row {uint64_t row{},begin{},count{},degree{};};
   struct numeric_slot {uint64_t generation{},ordinal{};};
   struct numeric_delta {uint64_t site{};uint8_t old_mask{},new_mask{};};
+  struct numeric_site_slot {uint64_t generation{},removed_cost{},added_cost{};};
   // Kept OUTSIDE source_cohort/reset. First opt-in binds finite ceilings;
   // later requests can only narrow, and spent work survives rebind/promotion.
   struct numeric_allowance {
@@ -59,16 +59,19 @@ class scan_index {
     buffer<numeric_slot> numeric_map;
     buffer<sparse_cell> numeric_cells;
     buffer<numeric_delta> numeric_previous,numeric_next;
+    buffer<numeric_site_slot> numeric_site_map;
+    buffer<uint64_t> numeric_savings;
     uint64_t numeric_generation{},numeric_absent{spr_no_id},numeric_total{},numeric_ua{};
-    bool numeric_ready{};
+    bool numeric_ready{},numeric_priority_ready{};
     source_cohort() noexcept=default;
     explicit source_cohort(memory_budget& memory) noexcept
       :ancestors{memory,true},parent_rows{memory,true},sites{memory,true},
        numeric_rows{memory,true},numeric_map{memory,true},numeric_cells{memory,true},
-       numeric_previous{memory,true},numeric_next{memory,true} {}
-    void retire() noexcept {ready=numeric_ready=direct_cut=false;index=nullptr;tree=nullptr;source=nullptr;
+       numeric_previous{memory,true},numeric_next{memory,true},numeric_site_map{memory,true},numeric_savings{memory,true} {}
+    void retire() noexcept {ready=numeric_ready=numeric_priority_ready=direct_cut=false;index=nullptr;tree=nullptr;source=nullptr;
       ancestors.clear();parent_rows.clear();sites.clear();seed_count=0;
       numeric_rows.clear();numeric_cells.clear();numeric_previous.clear();numeric_next.clear();
+      numeric_savings.clear(); // Site-map live size/generation storage survives.
       numeric_absent=spr_no_id;numeric_total=numeric_ua=0;}
     uint64_t payload_bytes() const noexcept;
     uint64_t numeric_payload_bytes() const noexcept;
@@ -82,16 +85,13 @@ class scan_index {
     buffer<sparse_cell> sparse_values;
     buffer<sparse_delta> sparse_deltas;
     buffer<sparse_entry> sparse_updates;
-    baseline_outside_cache outside;
-    buffer<uint64_t> cone_path;
     numeric_allowance numeric_budget;
     source_cohort cohort;
     query_scratch() noexcept=default;
     explicit query_scratch(memory_budget& memory) noexcept : marked{memory,true},cells{memory,true},old_patch_masks{memory,true},
       pending{memory,true},touched{memory,true},queue{memory,true},support{memory,true},row_costs{memory,true},patches{memory,true},
       sparse_state{memory,true},sparse_heap{memory,true},sparse_visited{memory,true},sparse_heads{memory,true},
-      sparse_values{memory,true},sparse_deltas{memory,true},sparse_updates{memory,true},outside{memory},
-      cone_path{memory,true},cohort{memory} {}
+      sparse_values{memory,true},sparse_deltas{memory,true},sparse_updates{memory,true},cohort{memory} {}
     uint64_t payload_bytes() const noexcept;
   };
   bool evaluate(const working_tree&,const spr_result&,const fitch_options&,memory_budget&,
@@ -139,8 +139,6 @@ class scan_index {
     bool evaluate_virtual_destination(const working_tree&,uint64_t,const uint64_t* max_total,
                      working_fitch_index_metrics&,uint64_t&,uint64_t&,bool& completed,
                      error&,ogi::stop_token) const noexcept;
-    bool evaluate_edge_destination(const working_tree&,uint64_t,uint64_t lca,uint64_t max_total,
-                     working_fitch_index_metrics&,uint64_t&,bool& completed,error&,ogi::stop_token) const noexcept;
     query_lane(const scan_index& index,const working_tree& tree,memory_budget& memory) noexcept
       :index_{&index},tree_{&tree},memory_{&memory},epoch_{index.epoch_},scratch_{memory} {}
    public:
@@ -151,8 +149,7 @@ class scan_index {
     query_lane& operator=(const query_lane&)=delete;
     // Joined queries have ended. Keep only SCORE-owned capacity, with no
     // WORK/index borrow across coordinator promotion or exact rebinding.
-    void retire_binding() noexcept { scratch_.cohort.retire();scratch_.outside.invalidate();
-      index_=nullptr;tree_=nullptr;epoch_=0; }
+    void retire_binding() noexcept { scratch_.cohort.retire();index_=nullptr;tree_=nullptr;epoch_=0; }
     // Lazy first-valid-trial preparation preserves invalid-pair behavior.
     // The pending move supplies exact cut/suppression identity; the retained
     // baseline arrays, not recycled graft IDs, supply removal preparation.

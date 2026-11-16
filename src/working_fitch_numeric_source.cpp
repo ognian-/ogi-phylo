@@ -20,7 +20,9 @@ uint64_t scan_index::source_cohort::numeric_payload_bytes() const noexcept {
   auto bytes=payload(payload(payload(0,numeric_map.capacity(),sizeof(numeric_slot)),
     numeric_rows.capacity(),sizeof(numeric_row)),numeric_cells.capacity(),sizeof(sparse_cell));
   bytes=payload(bytes,numeric_previous.capacity(),sizeof(numeric_delta));
-  return payload(bytes,numeric_next.capacity(),sizeof(numeric_delta));
+  bytes=payload(bytes,numeric_next.capacity(),sizeof(numeric_delta));
+  bytes=payload(bytes,numeric_site_map.capacity(),sizeof(numeric_site_slot));
+  return payload(bytes,numeric_savings.capacity(),sizeof(uint64_t));
 }
 const scan_index::numeric_row* scan_index::numeric_row_at(const source_cohort& data,uint64_t row) const noexcept {
   if(row>=data.numeric_map.size())return nullptr;
@@ -52,7 +54,7 @@ bool scan_index::numeric_value(const source_cohort& data,uint64_t row,uint64_t s
 }
 bool scan_index::prepare_numeric_source(const fitch_options& options,memory_budget& memory,source_cohort& out,
     numeric_allowance& allowance,working_fitch_index_metrics& observed,error& err,ogi::stop_token stop) const noexcept {
-  if(!options.numeric_source_removal){out.numeric_ready=false;return true;}
+  if(!options.numeric_source_removal){out.numeric_ready=out.numeric_priority_ready=false;return true;}
   const auto finite=[](uint64_t value) noexcept {return value&&value!=__UINT64_MAX__;};
   if(!options.source_removal_reuse||options.trial_scoring!=fitch_trial_scoring::sparse||
      !finite(options.numeric_source_records)||!finite(options.numeric_source_bytes)||!finite(options.numeric_source_work))
@@ -113,7 +115,8 @@ bool scan_index::prepare_numeric_source(const fitch_options& options,memory_budg
   if(out.numeric_cells.size()>allowance.records||allowance.spent>allowance.work)
     return fail(err,errc::resource_limit,allowance.spent,"numeric source narrowed allowance is exhausted");
   if(out.numeric_ready)return take()&&add(observed.numeric_source_hits,1,err);
-  out.numeric_ready=false;out.numeric_rows.clear();out.numeric_cells.clear();
+  out.numeric_ready=out.numeric_priority_ready=false;
+  out.numeric_rows.clear();out.numeric_cells.clear();out.numeric_savings.clear();
   if(!take()||!add(observed.numeric_source_builds,1,err))return false;
   if(allowance.generation==__UINT64_MAX__)return fail(err,errc::overflow,0,"numeric source generation exhausted");
   out.numeric_generation=++allowance.generation;
@@ -124,6 +127,24 @@ bool scan_index::prepare_numeric_source(const fitch_options& options,memory_budg
   const auto before=out.numeric_map.size();
   if(before<order_.size()&&(!reserve(out.numeric_map,planned_rows)||!take(order_.size()-before)||
      !out.numeric_map.resize(order_.size(),err)||!add(observed.numeric_source_map_initializations,order_.size()-before,err)))return false;
+  if(out.direct_cut){
+    const auto site_before=out.numeric_site_map.size();
+    if(site_before<sites_.size()&&(!reserve(out.numeric_site_map,sites_.size())||!take(sites_.size()-site_before)||
+       !out.numeric_site_map.resize(sites_.size(),err)||
+       !add(observed.numeric_source_map_initializations,sites_.size()-site_before,err)))return false;
+  }
+  const auto delta=[&](uint64_t site,uint64_t removed,uint64_t added) noexcept {
+    if(!out.direct_cut||removed==added)return true;
+    if(site>=out.numeric_site_map.size())return fail(err,errc::invalid_graph,site,"numeric source cost coordinate is absent");
+    if(!take())return false;
+    auto& value=out.numeric_site_map[size_t(site)];
+    if(value.generation!=out.numeric_generation){
+      if(!append(out.numeric_savings,site,sites_.size()))return false;
+      value={out.numeric_generation,removed,added};memory.note_copy(sizeof(numeric_site_slot));return true;
+    }
+    if(!add(value.removed_cost,removed,err)||!add(value.added_cost,added,err))return false;
+    memory.note_copy(2*sizeof(uint64_t));return true;
+  };
   uint64_t source_row{},bridge_row{};
   if(out.src>=dense_.size()||!dense_[size_t(out.src)]||out.ancestors.empty())
     return fail(err,errc::invalid_graph,out.src,"numeric source removal endpoints are absent");
@@ -153,7 +174,11 @@ bool scan_index::prepare_numeric_source(const fitch_options& options,memory_budg
       const auto site=at==first?out.sites[pos]:previous[pos].site;
       auto cell=sparse_.value(size_t(row),site);const auto old=cell;
       uint8_t old_mask{},new_mask{};
-      if(at==first){old_mask=sparse_.value(size_t(out.suppressed?parent_row:source_row),site).mask;
+      if(at==first){const auto removed=sparse_.value(size_t(out.suppressed?parent_row:source_row),site);
+        old_mask=removed.mask;
+        // Retiring the binary parent removes its whole local scalar, even
+        // when an unchanged outgoing mask skips all later propagation.
+        if(out.suppressed&&!delta(site,removed.cost,0))return false;
         if(out.suppressed)new_mask=sparse_.value(size_t(bridge_row),site).mask;
       }else{old_mask=previous[pos].old_mask;new_mask=previous[pos].new_mask;}
       if(!add(observed.numeric_source_lookups,at==first?(out.suppressed?3:2):1,err))return false;
@@ -162,6 +187,7 @@ bool scan_index::prepare_numeric_source(const fitch_options& options,memory_budg
          !sparse_reduce(cell.counts,degree,row==0?old.mask:uint8_t{},cell.mask,cell.cost,err)||
          !replace(out.numeric_total,old.cost,cell.cost,err)||
          (row==0&&!replace(out.numeric_ua,old.cost,cell.cost,err))||
+         !delta(site,old.cost,cell.cost)||
          !add(observed.numeric_source_node_site_cells,1,err)||
          !add(observed.numeric_source_edge_site_cells,new_mask?2:1,err))return false;
       if(!append(out.numeric_cells,cell,size_t(allowance.records<__SIZE_MAX__?allowance.records:__SIZE_MAX__))||
@@ -174,7 +200,23 @@ bool scan_index::prepare_numeric_source(const fitch_options& options,memory_budg
     out.numeric_rows[ordinal].count=out.numeric_cells.size()-begin;memory.note_copy(sizeof(uint64_t));
     auto swap=ogi::move(previous);previous=ogi::move(next);next=ogi::move(swap);
   }
+  if(out.direct_cut){
+    size_t retained{};
+    for(const auto site:out.numeric_savings){
+      if(!take())return false;
+      const auto value=out.numeric_site_map[size_t(site)];
+      if(value.generation!=out.numeric_generation||value.removed_cost<value.added_cost||
+          value.removed_cost-value.added_cost>1)
+        return fail(err,errc::invalid_graph,site,"numeric cut site is not a zero/unit saving");
+      if(value.removed_cost>value.added_cost){
+        out.numeric_savings[retained++]=site;memory.note_copy(sizeof(uint64_t));
+      }
+    }
+    if(out.numeric_total>score_||score_-out.numeric_total!=retained)
+      return fail(err,errc::invalid_graph,0,"numeric cut-saving sites disagree with forest TOTAL");
+    if(!out.numeric_savings.resize(retained,err))return false;
+  }
   if(!take()||!admit(0)||!add(observed.numeric_source_completed,1,err))return false;
-  out.numeric_ready=true;return true;
+  out.numeric_priority_ready=out.direct_cut;out.numeric_ready=true;return true;
 }
 } // namespace ogi_phylo::working_fitch_detail

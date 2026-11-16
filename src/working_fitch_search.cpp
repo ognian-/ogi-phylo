@@ -13,7 +13,6 @@ uint64_t now() noexcept {
 }
 
 bool scan_index::rebind_promoted_lane(const working_tree& tree,query_lane& lane,error& err) const noexcept {
-  lane.scratch_.outside.invalidate();
   if(!ready_||tree_!=&tree||!tree.usable()||tree.trial_pending()||tree.source()!=source_||
       lane.index_!=this||lane.tree_!=&tree||!lane.memory_||!lane.epoch_||
       epoch_<=lane.epoch_||epoch_-lane.epoch_!=1||
@@ -88,7 +87,8 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
   completed=false;const auto& cohort=scratch_.cohort;
   if(!index_||tree_!=&tree||index_->tree_!=&tree||epoch_!=index_->epoch_||!index_->ready_||
       tree.trial_pending()||!cohort.ready||!cohort.numeric_ready||!cohort.direct_cut||
-      cohort.index!=index_||cohort.tree!=&tree||cohort.epoch!=index_->epoch_)
+      cohort.index!=index_||cohort.tree!=&tree||cohort.epoch!=index_->epoch_||
+      (max_total&&!cohort.numeric_priority_ready))
     return fail(err,errc::invalid_graph,dst,"virtual graft has no current exact removal forest");
   const auto stopped=[&]() noexcept {
     if(!stop.stop_requested())return false;
@@ -112,6 +112,7 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
   uint64_t destination{},destination_parent{};
   if(!key(dst,destination)||!residual_parent(destination,destination_parent)||destination_parent==spr_no_id)
     return fail(err,errc::invalid_graph,dst,"direct graft has no residual incoming edge");
+  if(max_total&&cohort.numeric_total>*max_total)return true;
   // Only source/destination OUTPUT deviations seed a graft. Parent hidden
   // support still participates in propagation, but cannot change an equal
   // child message at a coordinate absent from both output streams.
@@ -120,26 +121,50 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
   if(!source_cells||!destination_cells)return fail(err,errc::invalid_graph,dst,"direct graft baseline row is absent");
   const auto* source_patch=index_->numeric_row_at(cohort,source_row);
   const auto* destination_patch=index_->numeric_row_at(cohort,destination);
+  if(max_total&&(source_patch||destination_patch))
+    return fail(err,errc::invalid_graph,dst,"direct search endpoint is not lateral to its source");
   const sparse_cell* cells[4]{source_cells->cells.data(),destination_cells->cells.data(),
     source_patch&&source_patch->count?cohort.numeric_cells.data()+size_t(source_patch->begin):nullptr,
     destination_patch&&destination_patch->count?cohort.numeric_cells.data()+size_t(destination_patch->begin):nullptr};
   const size_t counts[4]{source_cells->cells.size(),destination_cells->cells.size(),
     source_patch?size_t(source_patch->count):0,destination_patch?size_t(destination_patch->count):0};
-  size_t cursors[4]{};uint64_t total=cohort.numeric_total,ua=cohort.numeric_ua;
+  size_t cursors[4]{},priority{};uint64_t total=cohort.numeric_total,ua=cohort.numeric_ua;
+  const unsigned streams=max_total?2:4;
+  const auto saving=[&](uint64_t site) noexcept {
+    if(site>=cohort.numeric_site_map.size())return false;
+    const auto& value=cohort.numeric_site_map[size_t(site)];
+    return value.generation==cohort.numeric_generation&&value.removed_cost>value.added_cost;
+  };
   for(;;){
     if(stopped())return false;
     uint64_t site=spr_no_id;
-    for(unsigned i=0;i<4;++i){
-      while(cursors[i]<counts[i]&&cells[i][cursors[i]].mask==index_->sparse_.reference(size_t(cells[i][cursors[i]].site)))++cursors[i];
-      if(cursors[i]<counts[i]&&cells[i][cursors[i]].site<site)site=cells[i][cursors[i]].site;
+    if(max_total&&priority<cohort.numeric_savings.size()){
+      site=cohort.numeric_savings[priority++];
+      if(site>=index_->sites_.size()||!saving(site))
+        return fail(err,errc::invalid_graph,site,"direct search priority is not a current cut saving");
+    }else for(;;){
+      site=spr_no_id;
+      for(unsigned i=0;i<streams;++i){
+        while(cursors[i]<counts[i]&&cells[i][cursors[i]].mask==index_->sparse_.reference(size_t(cells[i][cursors[i]].site)))++cursors[i];
+        if(cursors[i]<counts[i]&&cells[i][cursors[i]].site<site)site=cells[i][cursors[i]].site;
+      }
+      if(site==spr_no_id)break;
+      for(unsigned i=0;i<streams;++i)if(cursors[i]<counts[i]&&cells[i][cursors[i]].site==site)++cursors[i];
+      // Gain-zero accumulator entries were NOT evaluated by the priority
+      // pass. Only the fully validated emitted saving set is skipped here.
+      if(!max_total||!saving(site))break;
     }
     if(site==spr_no_id)break;
-    for(unsigned i=0;i<4;++i)if(cursors[i]<counts[i]&&cells[i][cursors[i]].site==site)++cursors[i];
     if(!add(observed.sparse_seed_sites,1,err))return false;
     sparse_cell a{},b{};
-    if(!index_->numeric_value(cohort,source_row,site,a,err)||!index_->numeric_value(cohort,destination,site,b,err)||
-        !add(observed.sparse_support_lookups,2,err))return false;
+    if(max_total){a=index_->sparse_.value(size_t(source_row),site);b=index_->sparse_.value(size_t(destination),site);}
+    else if(!index_->numeric_value(cohort,source_row,site,a,err)||!index_->numeric_value(cohort,destination,site,b,err))return false;
+    if(!add(observed.sparse_support_lookups,2,err))return false;
     const auto intersection=uint8_t(a.mask&b.mask);
+    // D subset S makes the graft message exactly D with zero local cost;
+    // there is no changed child message to propagate. The prescribed-current
+    // nullptr path retains its original complete TOTAL/UA reduction order.
+    if(max_total&&intersection==b.mask)continue;
     auto message=intersection?intersection:uint8_t(a.mask|b.mask);
     uint64_t old_sum{},new_sum=intersection?0:1;
     if(!add(observed.node_site_cells,1,err)||!add(observed.edge_site_cells,2,err)||!add(observed.sparse_row_sites,1,err))return false;
@@ -205,123 +230,6 @@ bool scan_index::query_lane::score_virtual_destination(const working_tree& tree,
   return evaluate_virtual_destination(tree,dst,nullptr,observed,total,ua,completed,err,stop);
 }
 
-bool scan_index::query_lane::evaluate_edge_destination(const working_tree& tree,uint64_t dst,uint64_t lca,
-    uint64_t max_total,working_fitch_index_metrics& observed,uint64_t& out_total,
-    bool& completed,error& err,ogi::stop_token stop) const noexcept {
-  completed=false;const auto& cohort=scratch_.cohort;
-  if(!index_||tree_!=&tree||index_->tree_!=&tree||epoch_!=index_->epoch_||!index_->ready_||
-      tree.trial_pending()||!cohort.ready||!cohort.numeric_ready||!cohort.direct_cut||
-      cohort.index!=index_||cohort.tree!=&tree||cohort.epoch!=index_->epoch_)
-    return fail(err,errc::invalid_graph,dst,"edge attachment needs its current exact removal forest");
-  const auto stopped=[&]() noexcept {
-    if(!stop.stop_requested())return false;
-    observed.query_cancelled=true;
-    fail(err,errc::unsupported,dst,"edge attachment cancelled at a coordinate boundary");return true;
-  };
-  if(stopped()||!add(observed.query_attempts,1,err))return false;
-  if(cohort.numeric_total>max_total)return true;
-  const auto key=[&](uint64_t id,uint64_t& row) noexcept {
-    if(id>=index_->dense_.size()||!index_->dense_[size_t(id)])
-      return fail(err,errc::invalid_graph,id,"edge attachment endpoint is absent");
-    row=index_->dense_[size_t(id)]-1;return true;
-  };
-  const auto parent=[&](uint64_t row,uint64_t& next) noexcept {
-    auto id=index_->parents_[size_t(row)];
-    if(cohort.suppressed&&id==cohort.parent)id=index_->parents_[size_t(cohort.numeric_absent)];
-    if(id==spr_no_id){next=spr_no_id;return true;}
-    return key(id,next);
-  };
-  uint64_t source_row{},destination{},ancestor{};
-  if(!key(cohort.src,source_row)||!key(dst,destination)||!key(lca,ancestor))return false;
-  // The original source ancestor's outside component excludes the source
-  // already. Suppressing that ancestor exposes its own parent instead.
-  if(ancestor==cohort.numeric_absent&&!parent(ancestor,ancestor))return false;
-  if(ancestor==spr_no_id||destination==cohort.numeric_absent)
-    return fail(err,errc::invalid_graph,dst,"edge attachment residual ancestor is absent");
-  auto& path=scratch_.cone_path;path.clear();
-  for(auto row=destination;row!=ancestor;){
-    if(stopped())return false;
-    if(row==spr_no_id||row>=index_->order_.size()||path.size()>=index_->order_.size())
-      return fail(err,errc::invalid_graph,dst,"edge attachment radius path misses its source ancestor");
-    if(path.size()==path.capacity()){
-      const auto previous=path.capacity(),allocations=memory_->allocation_count();
-      const auto okay=path.push(row,err);
-      if(!add(observed.scratch_allocations,memory_->allocation_count()-allocations,err))return false;
-      auto overlap=scratch_.payload_bytes();uint64_t old_bytes{};
-      if(path.capacity()>previous&&(!checked_mul(previous,sizeof(uint64_t),old_bytes)||!checked_add(overlap,old_bytes,overlap)))
-        return fail(err,errc::overflow,dst,"edge attachment path overlap overflows");
-      if(overlap>observed.query_workspace_bytes)observed.query_workspace_bytes=overlap;
-      if(!okay)return false;
-    }else if(!path.push(row,err))return false;
-    if(!add(observed.topology_edge_visits,1,err))return false;
-    memory_->note_copy(sizeof(row));
-    if(!parent(row,row))return false;
-  }
-  if(path.empty())return fail(err,errc::invalid_graph,dst,"edge attachment has no residual incoming edge");
-  const auto* source_cells=index_->sparse_.row_at(size_t(source_row));
-  const auto* destination_cells=index_->sparse_.row_at(size_t(destination));
-  if(!source_cells||!destination_cells)return fail(err,errc::invalid_graph,dst,"edge attachment support row is absent");
-  const auto* source_patch=index_->numeric_row_at(cohort,source_row);
-  const auto* destination_patch=index_->numeric_row_at(cohort,destination);
-  const sparse_cell* cells[4]{source_cells->cells.data(),destination_cells->cells.data(),
-    source_patch&&source_patch->count?cohort.numeric_cells.data()+size_t(source_patch->begin):nullptr,
-    destination_patch&&destination_patch->count?cohort.numeric_cells.data()+size_t(destination_patch->begin):nullptr};
-  const size_t counts[4]{source_cells->cells.size(),destination_cells->cells.size(),
-    source_patch?size_t(source_patch->count):0,destination_patch?size_t(destination_patch->count):0};
-  size_t cursors[4]{};auto total=cohort.numeric_total;
-  for(;;){
-    if(stopped())return false;
-    if(total>max_total)return true;
-    uint64_t site=spr_no_id;
-    for(unsigned i=0;i<4;++i){
-      while(cursors[i]<counts[i]&&cells[i][cursors[i]].mask==index_->sparse_.reference(size_t(cells[i][cursors[i]].site)))++cursors[i];
-      if(cursors[i]<counts[i]&&cells[i][cursors[i]].site<site)site=cells[i][cursors[i]].site;
-    }
-    if(site==spr_no_id)break;
-    for(unsigned i=0;i<4;++i)if(cursors[i]<counts[i]&&cells[i][cursors[i]].site==site)++cursors[i];
-    if(!add(observed.sparse_seed_sites,1,err))return false;
-    sparse_cell source{},destination_value{};
-    if(!index_->numeric_value(cohort,source_row,site,source,err)||
-       !index_->numeric_value(cohort,destination,site,destination_value,err)||
-       !add(observed.sparse_support_lookups,2,err))return false;
-    uint8_t outside{};
-    if(!scratch_.outside.mask(index_->sparse_,{index_->parents_.data(),index_->parents_.size()},
-          {index_->dense_.data(),index_->dense_.size()},ancestor,site,observed,outside,err,stop))return false;
-    auto previous=ancestor;
-    for(size_t at=path.size();at;--at){
-      if(stopped())return false;
-      const auto child=path[at-1];
-      if(!previous){
-        // UA is an actual fixed boundary, not the default reference template.
-        outside=index_->sparse_.value(0,site).mask;
-        if(!add(observed.sparse_support_lookups,1,err))return false;
-      }else{
-        sparse_cell row{},child_value{};
-        if(!index_->numeric_value(cohort,previous,site,row,err)||
-           !index_->numeric_value(cohort,child,site,child_value,err))return false;
-        const auto* owner=index_->sparse_.row_at(size_t(previous));
-        const auto* patch=index_->numeric_row_at(cohort,previous);
-        if(!owner)return fail(err,errc::invalid_graph,previous,"edge attachment cone support is absent");
-        const auto degree=patch?patch->degree:owner->degree;uint64_t ignored_cost{};
-        if(!degree||!sparse_replace(row.counts,child_value.mask,outside,err)||
-           !sparse_reduce(row.counts,degree,0,outside,ignored_cost,err)||
-           !add(observed.sparse_support_lookups,2,err)||!add(observed.sparse_edge_deltas,1,err)||
-           !add(observed.node_site_cells,1,err)||!add(observed.edge_site_cells,2,err)||
-           !add(observed.sparse_row_sites,1,err))return false;
-      }
-      previous=child;
-    }
-    const auto common=uint8_t(destination_value.mask&outside);
-    const auto optimum=common?common:uint8_t(destination_value.mask|outside);
-    if(!add(total,(optimum&source.mask)?0:1,err)||!add(observed.node_site_cells,1,err)||
-       !add(observed.edge_site_cells,2,err)||!add(observed.sparse_row_sites,1,err))return false;
-  }
-  if(!add(observed.sparse_trial_objectives,1,err)||stopped()||!add(observed.queries,1,err))return false;
-  // Search exposes only TOTAL. Selected-current full propagation separately
-  // recovers the exact root-local UA and promotion verifies both values.
-  out_total=total;completed=true;err={};return true;
-}
-
 bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src,
     const fitch_options& algorithm,source_search_limits limits,working_fitch_index_metrics& observed,
     source_search_result& out,error& err,ogi::stop_token stop) const noexcept {
@@ -335,9 +243,7 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
   const auto started=now();
   struct accounting {
     const query_scratch& scratch;working_fitch_index_metrics& observed;uint64_t started;
-    ~accounting(){auto bytes=scratch.payload_bytes();
-      const auto outside=scratch.outside.payload_bytes(),peak=scratch.outside.workspace_bytes();
-      if(peak>outside){const auto extra=peak-outside;bytes=extra>__UINT64_MAX__-bytes?__UINT64_MAX__:bytes+extra;}
+    ~accounting(){const auto bytes=scratch.payload_bytes();
       if(bytes>observed.query_workspace_bytes)observed.query_workspace_bytes=bytes;
       const auto ended=now();if(ended>=started){const auto elapsed=ended-started;
         observed.query_ns=elapsed>__UINT64_MAX__-observed.query_ns?__UINT64_MAX__:observed.query_ns+elapsed;}}
@@ -370,8 +276,8 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
     if(out.found&&!out.total&&dst>=out.dst)return add(out.pairs_pruned,1,err);
     auto cutoff=limits.strict_upper-1;
     if(out.found){const auto tied=out.total-uint64_t(dst>=out.dst);if(tied<cutoff)cutoff=tied;}
-    uint64_t total{};bool completed{};
-    if(!evaluate_edge_destination(tree,dst,lca,cutoff,observed,total,completed,err,stop)){
+    uint64_t total{},ua{};bool completed{};
+    if(!evaluate_virtual_destination(tree,dst,&cutoff,observed,total,ua,completed,err,stop)){
       out.cancelled=observed.query_cancelled;return false;
     }
     if(!completed)return add(out.pairs_pruned,1,err);

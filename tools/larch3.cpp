@@ -95,6 +95,7 @@ void usage(FILE* out) {
     "  --spr-optimizer prefix|productive   old ranked prefix or productive source passes (default prefix)\n"
     "  --spr-optimizer-passes N --spr-source-batch N --spr-source-visits N --spr-pairs N\n"
     "  --spr-optimizer-baseline events|tiled --spr-optimizer-neighborhood changed|full\n"
+    "  --spr-new-graft-tail on|off   one frozen new-graft generation after each pass (default off)\n"
     "  --spr-publication-work N   finite direct owned-publication work cap\n"
     "  --spr-source-removal on|off   checkpoint sparse source preparation (default on)\n"
     "  --spr-numeric-source on|off  exact numeric removal forest (default off; requires index+sparse+source on)\n"
@@ -454,6 +455,10 @@ int main(int argc, char** argv) {
     } else if (!strcmp(key,"--spr-optimizer-neighborhood")) {
       if(!strcmp(value,"changed"))options.spr_optimizer.changed_neighborhood=true;
       else if(!strcmp(value,"full"))options.spr_optimizer.changed_neighborhood=false;
+      else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--spr-new-graft-tail")) {
+      if(!strcmp(value,"on"))options.spr_optimizer.new_graft_tail=true;
+      else if(!strcmp(value,"off"))options.spr_optimizer.new_graft_tail=false;
       else{usage(stderr);return 2;}
     } else if (!strcmp(key,"--spr-source-removal")) {
       if(!strcmp(value,"on"))options.spr_source_removal_reuse=true;
