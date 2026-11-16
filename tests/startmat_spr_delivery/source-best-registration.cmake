@@ -1,0 +1,10 @@
+# Root-owned suggested registration after the exact Original packet is installed.
+add_executable(startmat_spr_source_best_original
+  tests/startmat_spr_delivery/test_optimizer_source_best_original.cpp)
+target_link_libraries(startmat_spr_source_best_original PRIVATE ogi_phylo)
+add_test(NAME StartmatSPR_Original_source_best
+  COMMAND startmat_spr_source_best_original)
+set_tests_properties(StartmatSPR_Original_source_best PROPERTIES TIMEOUT 180)
+
+target_compile_options(startmat_spr_source_best_original PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
+set_tests_properties(StartmatSPR_Original_source_best PROPERTIES RUN_SERIAL TRUE)

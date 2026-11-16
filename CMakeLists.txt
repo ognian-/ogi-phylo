@@ -2172,3 +2172,7 @@ endif()
 if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND OGI_PHYLO_WITH_ZLIB)
   include(tests/startmat_spr_delivery/mat-ingress-registration.cmake)
 endif()
+
+if(BUILD_TESTING)
+  include(tests/startmat_spr_delivery/source-best-registration.cmake)
+endif()
