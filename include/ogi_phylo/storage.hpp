@@ -72,6 +72,20 @@ template<class T> class table {
     values_ = chain_type{*allocator_};
     auto reserved = values_.try_reserve(size_t(count));
     if (!reserved) return fail(err, errc::resource_limit, 0, "chain backing exhausted");
+    if constexpr (ogi::is_same_v<T, uint8_t>) {
+      // Constant private input cannot alias this graph's acquired arena. The
+      // chain bulk API constructs its own pieces without a contiguous promise.
+      static constexpr uint8_t zero[4096]{};
+      for (uint64_t initialized = 0; initialized < count;) {
+        const auto remaining = count - initialized;
+        const auto chunk = remaining < sizeof(zero) ? size_t(remaining) : sizeof(zero);
+        if (!values_.try_append_range_no_grow_noalias(zero, chunk))
+          return fail(err, errc::resource_limit, 0, "planned chain construction failed");
+        initialized += chunk;
+      }
+      (void)values_.at(0); // Flush the index before disjoint worker writes.
+      return true;
+    }
     for (uint64_t i = 0; i < count; ++i)
       if (!values_.try_emplace_back_no_grow())
         return fail(err, errc::resource_limit, 0, "planned chain construction failed");
