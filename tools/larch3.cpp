@@ -92,6 +92,10 @@ void usage(FILE* out) {
     "  --fitch-generate-lanes N  CURRENT/refresh journal generation lanes, 1..64 (default 1)\n"
     "  Saved drift fanout(K,B,WORK,OUTPUT[,scan(P,all_nodes|identical_sibling_leaves)]): P0 full journal, positive P bounded uniform WALK/strict endpoint; opt-ins require B2..4.\n"
     "  --spr-scoring MODE   ordinary radius scans and inner walks: full|index (default full)\n"
+    "  --spr-optimizer prefix|productive   old ranked prefix or productive source passes (default prefix)\n"
+    "  --spr-optimizer-passes N --spr-source-batch N --spr-source-visits N --spr-pairs N\n"
+    "  --spr-optimizer-baseline events|tiled --spr-optimizer-neighborhood changed|full\n"
+    "  --spr-publication-work N   finite direct owned-publication work cap\n"
     "  --spr-source-removal on|off   checkpoint sparse source preparation (default on)\n"
     "  --spr-numeric-source on|off  exact numeric removal forest (default off; requires index+sparse+source on)\n"
     "  --spr-numeric-records N     cached row/site limit (default 1000000; positive finite)\n"
@@ -439,6 +443,18 @@ int main(int argc, char** argv) {
       if (!strcmp(value, "full")) options.radius_scoring = working_fitch_scoring::full_tree;
       else if (!strcmp(value, "index")) options.radius_scoring = working_fitch_scoring::affected_ancestors;
       else { usage(stderr); return 2; }
+    } else if (!strcmp(key,"--spr-optimizer")) {
+      if(!strcmp(value,"prefix"))options.spr_productive_optimizer=false;
+      else if(!strcmp(value,"productive"))options.spr_productive_optimizer=true;
+      else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--spr-optimizer-baseline")) {
+      if(!strcmp(value,"events"))options.spr_optimizer.event_baseline=true;
+      else if(!strcmp(value,"tiled"))options.spr_optimizer.event_baseline=false;
+      else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--spr-optimizer-neighborhood")) {
+      if(!strcmp(value,"changed"))options.spr_optimizer.changed_neighborhood=true;
+      else if(!strcmp(value,"full"))options.spr_optimizer.changed_neighborhood=false;
+      else{usage(stderr);return 2;}
     } else if (!strcmp(key,"--spr-source-removal")) {
       if(!strcmp(value,"on"))options.spr_source_removal_reuse=true;
       else if(!strcmp(value,"off"))options.spr_source_removal_reuse=false;
@@ -475,6 +491,11 @@ int main(int argc, char** argv) {
       if (!strcmp(key, "--memory-bytes")) memory_bytes = numeric;
       else if (!strcmp(key,"--spr-publication-bytes")&&numeric!=__UINT64_MAX__&&!publication_bytes) publication_bytes=numeric;
       else if (!strcmp(key,"--spr-publication-count")&&numeric!=__UINT64_MAX__&&!publication_count) publication_count=numeric;
+      else if (!strcmp(key,"--spr-optimizer-passes")&&numeric!=__UINT64_MAX__) options.spr_optimizer.max_passes=numeric;
+      else if (!strcmp(key,"--spr-source-batch")&&numeric!=__UINT64_MAX__) options.spr_optimizer.source_batch=numeric;
+      else if (!strcmp(key,"--spr-source-visits")&&numeric!=__UINT64_MAX__) options.spr_optimizer.max_source_visits=numeric;
+      else if (!strcmp(key,"--spr-pairs")&&numeric!=__UINT64_MAX__) options.spr_optimizer.max_pairs=numeric;
+      else if (!strcmp(key,"--spr-publication-work")&&numeric!=__UINT64_MAX__) options.spr_optimizer.max_publication_work=numeric;
       else if (!strcmp(key,"--spr-numeric-records")&&numeric!=__UINT64_MAX__) options.spr_numeric_source_records=numeric;
       else if (!strcmp(key,"--spr-numeric-bytes")&&numeric!=__UINT64_MAX__) options.spr_numeric_source_bytes=numeric;
       else if (!strcmp(key,"--spr-numeric-work")&&numeric!=__UINT64_MAX__) options.spr_numeric_source_work=numeric;

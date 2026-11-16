@@ -74,6 +74,23 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       if(options_.spr_numeric_source_work<operation.numeric_source_work)operation.numeric_source_work=options_.spr_numeric_source_work;}
     operation.numeric_source_removal=true;
   }
+  if(options_.spr_productive_optimizer){
+    if(!operation.productive)operation.optimizer=options_.spr_optimizer;
+    else{
+      const auto narrow=[](uint64_t& value,uint64_t cap) noexcept {if(cap<value)value=cap;};
+      narrow(operation.optimizer.max_passes,options_.spr_optimizer.max_passes);
+      narrow(operation.optimizer.source_batch,options_.spr_optimizer.source_batch);
+      narrow(operation.optimizer.max_source_visits,options_.spr_optimizer.max_source_visits);
+      narrow(operation.optimizer.max_pairs,options_.spr_optimizer.max_pairs);
+      narrow(operation.optimizer.max_publication_work,options_.spr_optimizer.max_publication_work);
+      operation.optimizer.changed_neighborhood&=options_.spr_optimizer.changed_neighborhood;
+      operation.optimizer.event_baseline&=options_.spr_optimizer.event_baseline;
+    }
+    operation.productive=true;
+  }
+  if(operation.productive){operation.optimizer.radius=operation.radius;operation.optimizer.max_commits=operation.max_commits;
+    operation.optimizer.max_scan_ns=operation.max_scan_ns;
+    if(operation.pair_cap<operation.optimizer.max_pairs)operation.optimizer.max_pairs=operation.pair_cap;}
   report={};timer elapsed{report.total_ns};report.source=source_handle;report.operation=operation;
   uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
   char name[64]{};memcpy(name,destination,strlen(destination)+1);
@@ -84,12 +101,16 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     return fail(err,errc::invalid_graph,0,"SPR checkpoint requires a complete eligible TREE");
   if(!source->finalized||!source->memory||source->root>=source->nodes.size())
     return fail(err,errc::invalid_graph,0,"SPR checkpoint source is not finalized");
-  if(!operation.radius||!operation.pair_cap||!operation.packet_pairs||(!operation.max_completed_packets&&!operation.max_scan_ns))
+  if(!operation.radius||!operation.pair_cap||!operation.packet_pairs||
+     (!operation.productive&&!operation.max_completed_packets&&!operation.max_scan_ns))
     return fail(err,errc::invalid_graph,0,"SPR checkpoint needs positive radius/CAP/PACKET and a packet limit or soft budget");
   if(!operation.max_commits)
     return fail(err,errc::invalid_graph,0,"SPR checkpoint max_commits must be positive");
   if(operation.max_commits>1&&options_.radius_scoring!=working_fitch_scoring::affected_ancestors)
     return fail(err,errc::invalid_graph,0,"multi-commit SPR checkpoint requires indexed scoring");
+  if(operation.productive&&(options_.radius_scoring!=working_fitch_scoring::affected_ancestors||
+      !operation.numeric_source_removal||operation.trial_scoring!=fitch_trial_scoring::sparse))
+    return fail(err,errc::invalid_graph,0,"productive SPR requires indexed sparse numeric-source policy");
   uint64_t main_slots{};
   if(!checked_add(operation.max_commits,1,main_slots))
     return fail(err,errc::overflow,0,"SPR checkpoint commit plan overflows");
@@ -117,7 +138,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
      !options_.fitch_verify_lanes||options_.fitch_verify_lanes>64||
      (options_.fitch_generate_lanes>1&&options_.emission!=fitch_emission::transition_journal))
     return fail(err,errc::invalid_graph,0,"invalid SPR checkpoint final Fitch lane/emission plan");
-  const auto final_count=options_.fitch_generate_lanes>options_.fitch_verify_lanes
+  const auto final_count=operation.productive?uint64_t{1}:options_.fitch_generate_lanes>options_.fitch_verify_lanes
     ?options_.fitch_generate_lanes:options_.fitch_verify_lanes;
   report.extra_score_lanes=final_count>options_.workers?final_count-options_.workers:0;
   uint64_t leaves{};
@@ -148,6 +169,12 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     {options_.working_bytes,options_.score_bytes}};
   detail::staged_graph_output staged{*memory_,{&report,observe_output}};report.output.limit_bytes=options_.output_bytes;
   const bool completed=[&]() noexcept {
+    const auto publish=[&]() noexcept {
+      auto& object=objects_[slot];memcpy(object.name,name,strlen(name)+1);
+      object.value=staged.value();object.private_budget=staged.budget();object.kind=object_kind::fitch_tree;object.load_number=0;
+      const object_handle published{slot,object.generation,this};(void)staged.detach();
+      report.result=published;report.published=true;result=published;return true;
+    };
     working_tree workers[4]{};radius_spr_parallel_lane lanes[4]{};
     for(uint32_t i=0;i<options_.workers;++i)
       lanes[i]={.working=&workers[i],.working_memory=&memories[i].work,.memory=&memories[i].score};
@@ -156,7 +183,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     if(!executor.initialize(size_t(capacity),{.memory=&controller,.workers=options_.workers,
          .aggregate_owned_bytes=options_.aggregate_bytes,.cancellation=options_.cancellation},err))return false;
     buffer<radius_spr_candidate> candidates{controller};
-    if(!candidates.resize(size_t(operation.packet_pairs),err))return false;
+    if(!operation.productive&&!candidates.resize(size_t(operation.packet_pairs),err))return false;
     radius_spr_rank rank{};radius_spr_ranked_packet_job packet{};auto& job=packet.scan;
     job.source=source;job.options=graph_options(nullptr,*source,options_);
     job.algorithm={.tile_sites=options_.tile_sites,.max_active_sites=options_.max_active_sites,
@@ -172,6 +199,30 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     job.candidate_capacity=candidates.size();job.ranks=&rank;job.rank_capacity=1;
     job.leaf_access=working_fitch_leaf_access::stream;job.trial_history=spr_trial_history::reuse_scratch;
     sampling_spr_batch_metrics batch{};report.attempted=true;working_tree main{};bool scanned{};
+    if(operation.productive){
+      if(!main.initialize(*source,graph_options(&main_memory,*source,options_),err,{main_slots})||
+         !staged.create(options_.output_bytes,err))return false;
+      radius_spr_optimizer_lane source_lanes[4]{};
+      for(uint32_t i=0;i<options_.workers;++i)source_lanes[i].memory=&memories[i].score;
+      radius_spr_optimizer_job productive{};productive.working=&main;productive.algorithm=job.algorithm;
+      productive.operation=operation.optimizer;productive.lanes=source_lanes;productive.lane_count=options_.workers;
+      productive.output=staged.value();productive.output_options=graph_options(staged.budget(),*source,options_);
+      const bool optimized=executor.run_radius_spr_optimizer(productive,err);
+      report.optimizer=productive.report;report.assignment=productive.report.assignment;report.verification=productive.report.verification;
+      report.baseline_score=productive.report.initial_score;report.baseline_ua_score=productive.report.initial_ua_score;
+      report.score=productive.report.score;report.ua_score=productive.report.ua_score;report.move=productive.report.last_move;
+      report.scanned=productive.report.score_known;report.cancelled=productive.report.cancelled;
+      if(!optimized){if(productive.problem.code!=errc::none)err=productive.problem;return false;}
+      if(!productive.report.published||!staged.value()->finalized||
+         report.assignment.score!=report.score||report.assignment.ua_score!=report.ua_score||
+         report.verification.score!=report.score||report.verification.ua_score!=report.ua_score)
+        return fail(err,errc::invalid_graph,0,"productive SPR owned publication differs from current endpoint");
+      report.verified=true;report.improved=productive.report.improved;
+      if(options_.cancellation.stop_requested()){
+        report.cancelled=true;return fail(err,errc::unsupported,0,"SPR checkpoint cancelled before publication");
+      }
+      return publish();
+    }
     if(operation.max_commits>1){
       if(!main.initialize(*source,graph_options(&main_memory,*source,options_),err,{main_slots}))return false;
       job.logical_work=&main;
@@ -236,10 +287,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     if(options_.cancellation.stop_requested()){
       report.cancelled=true;return fail(err,errc::unsupported,0,"SPR checkpoint cancelled before publication");
     }
-    auto& object=objects_[slot];memcpy(object.name,name,strlen(name)+1);
-    object.value=staged.value();object.private_budget=staged.budget();object.kind=object_kind::fitch_tree;object.load_number=0;
-    const object_handle published{slot,object.generation,this};(void)staged.detach();
-    report.result=published;report.published=true;result=published;return true;
+    return publish();
   }();
   staged.clear();report.controller=metrics(controller);report.main_working=metrics(main_memory);
   for(uint32_t i=0;i<options_.workers;++i){report.lane_working[i]=metrics(memories[i].work);report.lane_scoring[i]=metrics(memories[i].score);}

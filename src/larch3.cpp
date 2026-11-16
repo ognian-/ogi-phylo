@@ -6754,7 +6754,57 @@ bool histogram_response(FILE* output,const char* name,const resident_record_hist
   };
   return fprintf(output,"score_histogram %s",name)>=0&&response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
 }
+bool productive_checkpoint_response(FILE* output,const char* name,const resident_spr_checkpoint_report& r) noexcept {
+  const auto& p=r.optimizer;const auto& o=r.operation.optimizer;
+  const response_number fields[]{
+    {"productive",1},{"radius",r.operation.radius},{"pair_cap",r.operation.pair_cap},
+    {"packet_pairs",r.operation.packet_pairs},{"max_completed_packets",r.operation.max_completed_packets},
+    {"max_scan_ns",r.operation.max_scan_ns},{"max_commits",r.operation.max_commits},
+    {"support_cache_rows_requested",r.operation.support_cache_rows},
+    {"optimizer_pass_limit",o.max_passes},{"optimizer_source_batch",o.source_batch},
+    {"optimizer_source_limit",o.max_source_visits},{"optimizer_pair_limit",o.max_pairs},
+    {"optimizer_publication_work_limit",o.max_publication_work},
+    {"optimizer_changed_neighborhood",o.changed_neighborhood},{"optimizer_event_baseline",o.event_baseline},
+    {"optimizer_stop",uint64_t(p.stop)},{"optimizer_completed",p.completed},
+    {"attempted",r.attempted},{"scanned",r.scanned},{"score_known",p.score_known},
+    {"published",r.published},{"verified",r.verified},{"improved",r.improved},{"cancelled",r.cancelled},
+    {"baseline_score",r.baseline_score},{"baseline_ua_score",r.baseline_ua_score},
+    {"score",r.score},{"ua_score",r.ua_score},{"committed_moves",p.accepted_moves},
+    {"converged",p.converged},{"prefix_no_improvement",!p.converged&&!p.improved},
+    {"commit_limit_reached",p.stop==radius_spr_optimizer_stop::commit_limit},
+    {"budget_exhausted",p.stop==radius_spr_optimizer_stop::time_limit},
+    {"passes_started",p.passes_started},{"passes_completed",p.passes_completed},
+    {"full_passes",p.full_passes},{"filtered_passes",p.filtered_passes},{"source_batches",p.source_batches},
+    {"sources_visited",p.sources_visited},{"sources_skipped",p.sources_skipped},{"sources_pruned",p.sources_pruned},
+    {"pairs_considered",p.pairs_considered},{"pairs_exact",p.pairs_exact},{"pairs_pruned",p.pairs_pruned},
+    {"invalid_pairs",p.pairs_invalid},{"candidates_retained",p.candidates_retained},
+    {"candidates_revalidated",p.candidates_revalidated},{"candidates_invalid",p.candidates_invalid},
+    {"candidates_rejected",p.candidates_rejected},{"candidates_recycled",p.candidates_recycled},
+    {"promotions",p.promotions},{"changed_nodes",p.changed_nodes},{"changed_sources",p.changed_sources},
+    {"neighborhood_visits",p.neighborhood_visits},{"source_jobs",p.source_jobs},{"joins",p.joins},{"drains",p.drains},
+    {"prepare_ns",p.prepare_ns},{"search_ns",p.search_ns},{"revalidation_ns",p.revalidation_ns},
+    {"promotion_ns",p.promotion_ns},{"publication_ns",p.publication_ns},{"optimizer_total_ns",p.total_ns},
+    {"sparse_bytes",p.preparation.sparse_bytes},{"sparse_records",p.preparation.sparse_records},
+    {"baseline_node_site_cells",p.preparation.baseline_node_site_cells},
+    {"numeric_source_work",p.search.numeric_source_work},{"numeric_source_builds",p.search.numeric_source_builds},
+    {"numeric_source_hits",p.search.numeric_source_hits},{"numeric_source_node_site_cells",p.search.numeric_source_node_site_cells},
+    {"numeric_source_copy_bytes",p.search.numeric_source_copy_bytes},
+    {"search_node_site_cells",p.search.node_site_cells},{"search_edge_site_cells",p.search.edge_site_cells},
+    {"revalidation_node_site_cells",p.revalidation.node_site_cells},
+    {"maintenance_node_site_cells",p.maintenance.work.node_site_cells},
+    {"maintenance_sparse_records_written",p.maintenance.sparse_records_written},
+    {"assigned_score",r.assignment.score},{"assigned_ua_score",r.assignment.ua_score},
+    {"verified_score",r.verification.score},{"verified_ua_score",r.verification.ua_score},
+    {"output_mutation_records",r.assignment.mutations},{"assignment_ns",r.assignment.total_ns},
+    {"verification_ns",r.verification.total_ns},{"reserved_bytes",r.reserved_bytes},{"total_ns",r.total_ns},
+    {"controller_current_bytes",r.controller.current_bytes},{"controller_peak_bytes",r.controller.peak_bytes},
+    {"main_current_bytes",r.main_working.current_bytes},{"main_peak_bytes",r.main_working.peak_bytes},
+    {"output_current_bytes",r.output.current_bytes},{"output_peak_bytes",r.output.peak_bytes}
+  };
+  return fprintf(output,"spr_checkpoint %s",name)>=0&&response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
+}
 bool spr_checkpoint_response(FILE* output,const char* name,const resident_spr_checkpoint_report& r) noexcept {
+  if(r.operation.productive)return productive_checkpoint_response(output,name,r);
   const auto& c=r.checkpoint;const auto& s=r.scan.scan;const auto& p=r.packets;
   const auto& t=r.retained;const bool multi=r.operation.max_commits>1;
   const auto& initial=t.cohort.cache_preparation;const auto& maintenance=t.cohort.cache_maintenance;

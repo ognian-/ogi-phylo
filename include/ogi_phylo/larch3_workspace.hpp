@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ogi_phylo/graph.hpp>
+#include <ogi_phylo/radius_spr_optimizer.hpp>
 #include <ogi_phylo/rs_tree.hpp>
 #include <ogi_phylo/rs_fold.hpp>
 #include <ogi_phylo/rs_spr.hpp>
@@ -1294,6 +1295,8 @@ struct spr_checkpoint_options {
   bool source_removal_reuse{true},direct_sparse_build{true};
   bool numeric_source_removal{};
   uint64_t numeric_source_records{1000000},numeric_source_bytes{uint64_t{64}<<20},numeric_source_work{1000000000};
+  bool productive{};
+  radius_spr_optimizer_options optimizer{};
 };
 struct resident_spr_checkpoint_report {
   object_handle source{},result{};
@@ -1307,6 +1310,7 @@ struct resident_spr_checkpoint_report {
   radius_spr_ranked_packet_report packets{};
   radius_spr_ranked_checkpoint checkpoint{};
   radius_spr_retained_prefix_report retained{};
+  radius_spr_optimizer_report optimizer{};
   spr_result move{};
   compact_snapshot_metrics projection{};
   fitch_metrics assignment{};
@@ -3044,6 +3048,8 @@ struct workspace_options {
   bool spr_source_removal_reuse{true},spr_direct_sparse_build{true};
   bool spr_numeric_source_removal{};
   uint64_t spr_numeric_source_records{1000000},spr_numeric_source_bytes{uint64_t{64}<<20},spr_numeric_source_work{1000000000};
+  bool spr_productive_optimizer{};
+  radius_spr_optimizer_options spr_optimizer{};
   spr_whole_consumer spr_publications{};
 };
 // Copied observations of a synchronous named import. input_count is the
