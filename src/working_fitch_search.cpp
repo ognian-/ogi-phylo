@@ -185,18 +185,31 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
       if(stopped())return false;
       if(++depth>index_->order_.size())return fail(err,errc::invalid_graph,dst,"direct graft ancestor cycle");
       sparse_cell old{};if(!index_->numeric_value(cohort,row,site,old,err))return false;
-      // At the exact residual first parent, P subset S preserves P. Either
-      // no maximal support changes, or every maximum gains one vote and its
-      // cost drops by the graft's one unit. Non-UA SEARCH therefore has zero
-      // complete attachment cost without a parent reduction or propagation.
-      if(max_total&&depth==1&&row&&old.mask&&(old.mask&source_mask)==old.mask){
+      // Removing D\S cannot change a maximum P outside that removed set.
+      // In the disjoint case P subset S gains one support everywhere, whose
+      // cost reduction cancels the new graft. Both preserve the exact P.
+      const bool first_parent=max_total&&depth==1&&row&&old.mask&&old.mask<=15;
+      const auto removed=uint8_t(destination_mask&uint8_t(~source_mask));
+      if(first_parent&&((intersection&&!(old.mask&removed))||
+          (!intersection&&(old.mask&source_mask)==old.mask))){
         if(!add(observed.sparse_support_lookups,1,err)||!add(observed.ancestor_visits,1,err))return false;
         old_sum=new_sum=0;break;
       }
-      auto current=old;
       const auto* owner=index_->sparse_.row_at(size_t(row));const auto* patch=index_->numeric_row_at(cohort,row);
       if(!owner)return fail(err,errc::invalid_graph,row,"direct graft ancestor support is absent");
       const auto degree=patch?patch->degree:owner->degree;
+      if(first_parent&&!intersection&&!(old.mask&source_mask)){
+        if(old.cost>=degree)
+          return fail(err,errc::invalid_graph,row,"direct graft parent has no positive maximum support");
+        const auto maximum=degree-old.cost;bool unchanged=true;
+        // count+1 < maximum, expressed without an overflowing addition.
+        for(unsigned state=0;state<4;++state)if((source_mask&(1U<<state))&&old.counts[state]>=maximum-1){unchanged=false;break;}
+        if(unchanged){
+          if(!add(observed.sparse_support_lookups,1,err)||!add(observed.ancestor_visits,1,err))return false;
+          old_sum=0;new_sum=1;break;
+        }
+      }
+      auto current=old;
       const auto fixed=row==0?index_->sparse_.value(0,site).mask:uint8_t{};
       if(!sparse_replace(current.counts,old_message,message,err)||
           !sparse_reduce(current.counts,degree,fixed,current.mask,current.cost,err)||
