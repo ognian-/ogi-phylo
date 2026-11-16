@@ -28,7 +28,10 @@ The [registration](../ogi-phylo-results/startmat-spr-delivery.bdptj4e4/matched32
 preassigned all six alternating pairs before execution, using the same original
 compressed MAT/reference, affinity0,2,4,6,48GiB address-space ceiling and four
 workers. Both native windows include process launch, input, optimization, fully
-saved output and normal exit. All arms are retained. The roughly32% one-pass
+saved output and normal exit. Scheduling/stopping policies and saved formats
+differ: this compares complete endpoint quality/time, not identical candidate
+work. Endpoint walls bound time to the reported common quality; no exact
+intermediate time-to-score curve was acquired. All arms are retained. The roughly32% one-pass
 median reduction is useful; sustained samples overlap variation, so report
 strict parity under the declared median gate. There is no claim of a broad or
 portable sustained speed advantage. [All timings and paired quality checks](../ogi-phylo-results/startmat-spr-delivery.bdptj4e4/matched32-qualification.json).
