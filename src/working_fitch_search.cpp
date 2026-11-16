@@ -83,7 +83,7 @@ bool scan_index::query_lane::begin_virtual_source(const working_tree& tree,uint6
 
 bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tree,uint64_t dst,
     const uint64_t* max_total,working_fitch_index_metrics& observed,uint64_t& out_total,uint64_t& out_ua,
-    bool& completed,error& err,ogi::stop_token stop) const noexcept {
+    bool& completed,error& err,ogi::stop_token stop,bool ancestor) const noexcept {
   completed=false;const auto& cohort=scratch_.cohort;
   if(!index_||tree_!=&tree||index_->tree_!=&tree||epoch_!=index_->epoch_||!index_->ready_||
       tree.trial_pending()||!cohort.ready||!cohort.numeric_ready||!cohort.direct_cut||
@@ -121,7 +121,8 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
   if(!source_cells||!destination_cells)return fail(err,errc::invalid_graph,dst,"direct graft baseline row is absent");
   const auto* source_patch=index_->numeric_row_at(cohort,source_row);
   const auto* destination_patch=index_->numeric_row_at(cohort,destination);
-  if(max_total&&(source_patch||destination_patch))
+  const bool lateral_search=max_total&&!ancestor;
+  if(max_total&&(source_patch||(lateral_search&&destination_patch)))
     return fail(err,errc::invalid_graph,dst,"direct search endpoint is not lateral to its source");
   const sparse_cell* cells[4]{source_cells->cells.data(),destination_cells->cells.data(),
     source_patch&&source_patch->count?cohort.numeric_cells.data()+size_t(source_patch->begin):nullptr,
@@ -129,7 +130,9 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
   const size_t counts[4]{source_cells->cells.size(),destination_cells->cells.size(),
     source_patch?size_t(source_patch->count):0,destination_patch?size_t(destination_patch->count):0};
   size_t cursors[4]{},priority{};uint64_t total=cohort.numeric_total,ua=cohort.numeric_ua;
-  const unsigned streams=max_total?2:4;
+  // A source ancestor's residual subtree can have changed masks/degree after
+  // removal. Include its numeric patch stream and read the exact forest D.
+  const unsigned streams=lateral_search?2:4;
   const auto saving=[&](uint64_t site) noexcept {
     if(site>=cohort.numeric_site_map.size())return false;
     const auto& value=cohort.numeric_site_map[size_t(site)];
@@ -157,7 +160,7 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
     if(site==spr_no_id)break;
     if(!add(observed.sparse_seed_sites,1,err))return false;
     sparse_cell a{},b{};
-    if(max_total){a=index_->sparse_.value(size_t(source_row),site);b=index_->sparse_.value(size_t(destination),site);}
+    if(lateral_search){a=index_->sparse_.value(size_t(source_row),site);b=index_->sparse_.value(size_t(destination),site);}
     else if(!index_->numeric_value(cohort,source_row,site,a,err)||!index_->numeric_value(cohort,destination,site,b,err))return false;
     if(!add(observed.sparse_support_lookups,2,err))return false;
     const auto intersection=uint8_t(a.mask&b.mask);
@@ -203,7 +206,7 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
 
 bool scan_index::query_lane::score_virtual_destination(const working_tree& tree,uint64_t src,uint64_t dst,
     const fitch_options& algorithm,working_fitch_index_metrics& observed,uint64_t& total,uint64_t& ua,
-    error& err,ogi::stop_token stop) const noexcept {
+    error& err,ogi::stop_token stop,bool include_ancestors) const noexcept {
   err={};const auto started=now();
   struct elapsed {
     working_fitch_index_metrics& observed;uint64_t started;
@@ -212,22 +215,27 @@ bool scan_index::query_lane::score_virtual_destination(const working_tree& tree,
   } timing{observed,started};
   if(!begin_virtual_source(tree,src,algorithm,observed,err,stop))return false;
   if(dst>=index_->dense_.size()||!index_->dense_[size_t(dst)]||dst==tree.root()||
-      dst==src||(scratch_.cohort.suppressed&&dst==scratch_.cohort.bridge))
-    return fail(err,errc::invalid_graph,dst,"selected virtual graft is not a proper lateral destination");
-  // This prescribed-current entry point validates the same lateral relation
-  // that the source-best cursor constructs, before granting an exact result.
+      dst==src||(scratch_.cohort.suppressed&&(dst==scratch_.cohort.bridge||dst==scratch_.cohort.parent)))
+    return fail(err,errc::invalid_graph,dst,"selected virtual graft is not a proper destination");
+  // Prove the actual CURRENT relation. A destination inside the source stays
+  // invalid; only the opposite ancestor relation has explicit opt-in authority.
+  bool ancestor{};
   for(unsigned side=0;side<2;++side){
     auto id=side?src:dst;const auto forbidden=side?dst:src;uint64_t visits{};
     while(id!=spr_no_id){
       if(++visits>index_->order_.size()||id>=index_->dense_.size()||!index_->dense_[size_t(id)])
         return fail(err,errc::invalid_graph,id,"selected virtual graft ancestor relation is invalid");
-      if(id==forbidden)return fail(err,errc::invalid_graph,dst,"selected virtual graft endpoints are nested");
+      if(id==forbidden){
+        if(!side||!include_ancestors||dst==tree.tree_root())
+          return fail(err,errc::invalid_graph,dst,"selected virtual graft endpoints are outside its declared domain");
+        ancestor=true;
+      }
       if(!add(observed.topology_edge_visits,1,err))return false;
       id=index_->parents_[size_t(index_->dense_[size_t(id)]-1)];
     }
   }
   bool completed{};
-  return evaluate_virtual_destination(tree,dst,nullptr,observed,total,ua,completed,err,stop);
+  return evaluate_virtual_destination(tree,dst,nullptr,observed,total,ua,completed,err,stop,ancestor);
 }
 
 bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src,
@@ -268,7 +276,7 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
   const auto cannot_win=[&](uint64_t total,uint64_t dst) noexcept {
     return total>=limits.strict_upper||(out.found&&(total>out.total||(total==out.total&&dst>=out.dst)));
   };
-  const auto score_destination=[&](uint64_t dst,uint64_t lca) noexcept {
+  const auto score_destination=[&](uint64_t dst,uint64_t lca,bool ancestor=false) noexcept {
     if(stopped())return false;
     if(out.pairs_considered==limits.max_pairs){out.limit_reached=true;return true;}
     if(!add(out.pairs_considered,1,err))return false;
@@ -277,7 +285,7 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
     auto cutoff=limits.strict_upper-1;
     if(out.found){const auto tied=out.total-uint64_t(dst>=out.dst);if(tied<cutoff)cutoff=tied;}
     uint64_t total{},ua{};bool completed{};
-    if(!evaluate_virtual_destination(tree,dst,&cutoff,observed,total,ua,completed,err,stop)){
+    if(!evaluate_virtual_destination(tree,dst,&cutoff,observed,total,ua,completed,err,stop,ancestor)){
       out.cancelled=observed.query_cancelled;return false;
     }
     if(!completed)return add(out.pairs_pruned,1,err);
@@ -291,6 +299,14 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
   uint64_t previous=src,lca=parent,ascent=1;
   for(;;){
     if(stopped())return false;
+    // MAT's named ancestor L placement splits the branch toward src, whose
+    // canonical Larch child endpoint is B=lca here, not L=parent(B). The
+    // current B is ascent edges above src; the real-root incoming edge is
+    // outside this mapped-MAT domain, and a suppressed parent is absent.
+    if(limits.include_ancestors&&lca!=tree.tree_root()&&!(cohort.suppressed&&lca==parent)){
+      if(!score_destination(lca,lca,true))return false;
+      if(out.limit_reached)return true;
+    }
     auto edge=tree.node_at(lca).first_child;uint64_t siblings{};
     while(edge!=spr_no_id){
       if(edge>=tree.edge_slots()||++siblings>tree.node_at(lca).child_count)

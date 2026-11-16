@@ -139,6 +139,15 @@ def validate_report(row, args):
                               ("assigned_ua_score", row["ua_score"]), ("verified_ua_score", row["ua_score"])):
             require(row.get(key) == expected, "productive score disagreement: " + key)
         require(isinstance(row.get("output_mutation_records"), int), "productive output record count missing")
+        if args.spr_ancestor_targets is not None:
+            require(row.get("optimizer_include_ancestors") == int(args.spr_ancestor_targets == "on"), "ancestor policy disagrees")
+        if "optimizer_include_ancestors" in row:
+            for key in ("ancestor_revalidated", "ancestor_accepted_moves"):
+                require(isinstance(row.get(key), int) and 0 <= row[key] <= U64, "invalid ancestor count")
+            require(row["ancestor_revalidated"] <= row["candidates_revalidated"] and
+                    row["ancestor_accepted_moves"] <= row["committed_moves"], "ancestor counts exceed inclusive totals")
+            if not row["optimizer_include_ancestors"]:
+                require(not row["ancestor_revalidated"] and not row["ancestor_accepted_moves"], "disabled ancestor reports work")
         if args.spr_new_graft_tail is not None:
             require(row.get("optimizer_new_graft_tail") == int(args.spr_new_graft_tail == "on"), "graft-tail policy disagrees")
         if "optimizer_new_graft_tail" in row:
@@ -186,6 +195,7 @@ def arguments(argv=None):
     parser.add_argument("--spr-optimizer-baseline", choices=("events", "tiled"), default=None)
     parser.add_argument("--spr-optimizer-neighborhood", choices=("changed", "full"), default=None)
     parser.add_argument("--spr-new-graft-tail", choices=("on", "off"), default=None)
+    parser.add_argument("--spr-ancestor-targets", choices=("on", "off"), default=None)
     for flag in ("spr-optimizer-passes", "spr-source-batch", "spr-source-visits", "spr-pairs", "spr-publication-work"):
         parser.add_argument("--" + flag, type=positive, default=None)
     parser.add_argument("--spr-source-removal", choices=("on", "off"), default=None)
@@ -293,7 +303,7 @@ def measure(args, defaults):
             argv.extend(("--" + flag, str(value)))
     for flag in ("spr-source-removal", "spr-sparse-build", "spr-numeric-source",
                  "spr-numeric-records", "spr-numeric-bytes", "spr-numeric-work", "spr-optimizer",
-                 "spr-optimizer-baseline", "spr-optimizer-neighborhood", "spr-new-graft-tail", "spr-optimizer-passes",
+                 "spr-optimizer-baseline", "spr-optimizer-neighborhood", "spr-new-graft-tail", "spr-ancestor-targets", "spr-optimizer-passes",
                  "spr-source-batch", "spr-source-visits", "spr-pairs", "spr-publication-work"):
         value = getattr(args, flag.replace("-", "_"))
         if value is not None:
@@ -315,7 +325,7 @@ def measure(args, defaults):
                   "spr_numeric_source": args.spr_numeric_source, "spr_numeric_records": args.spr_numeric_records,
                   "spr_numeric_bytes": args.spr_numeric_bytes, "spr_numeric_work": args.spr_numeric_work,
                   "spr_optimizer": args.spr_optimizer, "spr_optimizer_baseline": args.spr_optimizer_baseline,
-                  "spr_optimizer_neighborhood": args.spr_optimizer_neighborhood, "spr_new_graft_tail": args.spr_new_graft_tail,
+                  "spr_optimizer_neighborhood": args.spr_optimizer_neighborhood, "spr_new_graft_tail": args.spr_new_graft_tail, "spr_ancestor_targets": args.spr_ancestor_targets,
                   "spr_optimizer_passes": args.spr_optimizer_passes, "spr_source_batch": args.spr_source_batch,
                   "spr_source_visits": args.spr_source_visits, "spr_pairs": args.spr_pairs,
                   "spr_publication_work": args.spr_publication_work, "reload_mode": args.reload_mode,

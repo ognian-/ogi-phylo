@@ -12,6 +12,10 @@ namespace ogi_phylo::working_fitch_detail {
 // not silently project ambiguous original observations to chosen labels.
 struct source_search_limits {
   uint64_t radius{2},max_pairs{__UINT64_MAX__},strict_upper{};
+  // Explicit domain extension: canonical B is a proper source ancestor,
+  // d(src,B)<=radius, and its incoming edge is split. Excludes the real root,
+  // UA and the removed binary parent. Lateral d<=radius+1 is unchanged.
+  bool include_ancestors{};
 };
 struct source_search_result {
   uint64_t src{spr_no_id},dst{spr_no_id},lca{spr_no_id},total{};

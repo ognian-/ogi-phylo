@@ -16,6 +16,7 @@ struct source_job {
   const uint64_t* sources{};candidate* candidates{};
   uint64_t begin{},end{},radius{},max_pairs{},strict_upper{},epoch{};
   fitch_options algorithm{};
+  bool include_ancestors{};
   working_fitch_index_metrics metrics{};
   uint64_t visited{},pruned{},pairs{},exact{},cutoffs{},invalid{};
   bool completed{},limited{},cancelled{},okay{};

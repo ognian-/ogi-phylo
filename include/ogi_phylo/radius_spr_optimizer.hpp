@@ -22,6 +22,9 @@ struct radius_spr_optimizer_options {
   // After a pass snapshot, search one frozen generation of its new active grafts.
   // Tail-born grafts wait for a later pass; all ordinary limits remain inclusive.
   bool new_graft_tail{};
+  // Canonical ancestor child B is at source distance1..radius; names L=parent(B).
+  // UA/whole-root and removed binary-parent destinations remain excluded.
+  bool include_ancestors{};
 };
 struct radius_spr_optimizer_lane {
   // Read-only source searches share the immutable current index/topology.
@@ -40,6 +43,7 @@ struct radius_spr_optimizer_report {
   uint64_t candidates_retained{},candidates_revalidated{},candidates_invalid{},candidates_rejected{},candidates_recycled{};
   uint64_t accepted_moves{},promotions{},changed_nodes{},changed_sources{};
   uint64_t neighborhood_visits{};
+  uint64_t ancestor_revalidated{},ancestor_accepted_moves{};
   // Subsets of the inclusive source/pair/accept counts. Empty snapshots complete.
   uint64_t graft_tail_snapshots{},graft_tail_sources{},graft_tail_sources_visited{};
   uint64_t graft_tail_pairs{},graft_tail_accepted_moves{},graft_tail_completed{};

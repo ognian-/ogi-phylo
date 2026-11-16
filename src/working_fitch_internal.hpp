@@ -138,7 +138,7 @@ class scan_index {
                      working_fitch_index_metrics&,error&,ogi::stop_token) const noexcept;
     bool evaluate_virtual_destination(const working_tree&,uint64_t,const uint64_t* max_total,
                      working_fitch_index_metrics&,uint64_t&,uint64_t&,bool& completed,
-                     error&,ogi::stop_token) const noexcept;
+                     error&,ogi::stop_token,bool ancestor=false) const noexcept;
     query_lane(const scan_index& index,const working_tree& tree,memory_budget& memory) noexcept
       :index_{&index},tree_{&tree},memory_{&memory},epoch_{index.epoch_},scratch_{memory} {}
    public:
@@ -166,11 +166,14 @@ class scan_index {
     bool search_source(const working_tree&,uint64_t src,const fitch_options&,
                      source_search_limits,working_fitch_index_metrics&,
                      source_search_result&,error&,ogi::stop_token={}) const noexcept;
-    // Complete exact prescribed lateral graft on current UNPENDING MAIN.
+    // Complete exact prescribed graft on current UNPENDING MAIN. The default
+    // domain is lateral; opt-in also permits proper nonroot source ancestors.
+    // Radius admission belongs to the coordinator's CURRENT relation check.
     // TOTAL and UA are staged until all coordinates and cancellation finish;
     // no cutoff, WORK edit or witness publication occurs.
     bool score_virtual_destination(const working_tree&,uint64_t src,uint64_t dst,const fitch_options&,
-                     working_fitch_index_metrics&,uint64_t&,uint64_t&,error&,ogi::stop_token={}) const noexcept;
+                     working_fitch_index_metrics&,uint64_t&,uint64_t&,error&,ogi::stop_token={},
+                     bool include_ancestors=false) const noexcept;
   };
   explicit scan_index(memory_budget& memory,uint64_t growth_rows=0) noexcept : memory_{memory},
     dense_{memory,true},order_{memory,true},parents_{memory,true},costs_{memory,true},

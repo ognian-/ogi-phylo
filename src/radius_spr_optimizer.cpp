@@ -98,7 +98,7 @@ bool run_source_job(source_job& job,ogi::stop_token stop) noexcept {
     ++job.visited;
     const auto remaining=job.pairs<=job.max_pairs?job.max_pairs-job.pairs:0;
     const bool okay=job.query->search_source(*job.working,job.sources[size_t(i)],job.algorithm,
-      {.radius=job.radius,.max_pairs=remaining,.strict_upper=job.strict_upper},job.metrics,result,job.problem,stop);
+      {.radius=job.radius,.max_pairs=remaining,.strict_upper=job.strict_upper,.include_ancestors=job.include_ancestors},job.metrics,result,job.problem,stop);
     if(!add(job.pairs,result.pairs_considered,job.problem)||!add(job.exact,result.pairs_exact,job.problem)||
        !add(job.cutoffs,result.pairs_pruned,job.problem)||!add(job.invalid,result.pairs_invalid,job.problem))return false;
     job.pruned+=result.source_pruned;job.cancelled|=result.cancelled;
@@ -162,9 +162,17 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       if(depth>main.live_node_count()){fail(err,errc::invalid_graph,id,"productive SPR destination ancestor cycle");return false;}
       if(ancestors[size_t(id)].generation==generation){lca=id;break;}++depth;
     }
-    if(lca==spr_no_id||lca==value.src||lca==value.dst)return false;
-    const auto distance=ancestors[size_t(lca)].depth+depth;
-    if(distance>options.radius+1)return false;
+    if(lca==spr_no_id||lca==value.src)return false;
+    if(lca==value.dst){
+      // MAT names L=parent(B), but the canonical edited branch ends at B.
+      // A real-root B would name the synthetic UA, outside this mapped family.
+      if(!options.include_ancestors||value.dst==main.tree_root()||
+         (value.dst==source_parent&&main.node_at(source_parent).child_count==2)||
+         ancestors[size_t(lca)].depth>options.radius)return false;
+    }else{
+      const auto distance=ancestors[size_t(lca)].depth+depth;
+      if(distance>options.radius+1)return false;
+    }
     value.lca=lca;
     for(auto id=value.src;id!=lca;id=parent(id))if(!put(changed_path,id,controller,err))return false;
     for(auto id=value.dst;id!=lca;id=parent(id))if(!put(changed_path,id,controller,err))return false;
@@ -195,7 +203,8 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     err={};if(!current_pair(value)){if(err.code!=errc::none)return -1;++report.candidates_invalid;return 0;}
     before=clock_ns();
     uint64_t score{},ua{};working_fitch_index_metrics observed{};++report.candidates_revalidated;
-    const bool scored=coordinator.score_virtual_destination(main,value.src,value.dst,job.algorithm,observed,score,ua,err,stop);
+    const bool ancestor=value.lca==value.dst;if(ancestor)++report.ancestor_revalidated;
+    const bool scored=coordinator.score_virtual_destination(main,value.src,value.dst,job.algorithm,observed,score,ua,err,stop,options.include_ancestors);
     report.revalidation_ns+=clock_ns()-before;
     if(!merge(report.revalidation,observed,err))return -1;
     if(!scored||(value.epoch==index.epoch()&&score!=value.total)){
@@ -216,6 +225,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     if(!main.commit_trial(token,err))return -1;
     const auto previous_score=report.score,previous_ua=report.ua_score;
     ++report.accepted_moves;++report.promotions;report.last_move=move;report.score=score;report.ua_score=ua;
+    if(ancestor)++report.ancestor_accepted_moves;
     if(job.accepted)job.accepted(job.accepted_context,{move,report.accepted_moves,previous_score,previous_ua,score,ua,clock_ns()-started});
     if(!merge(report.maintenance,promoted,err))return -1;
     for(size_t i=0;i<job.lane_count;++i)if(!index.rebind_promoted_lane(main,queries[i],err))return -1;
@@ -251,7 +261,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
         for(size_t i=0;i<count;++i){auto& task=jobs[i];const auto width=used/count+uint64_t(i<used%count);
           task.working=&main;task.index=&index;task.query=&queries[i];task.sources=pass_sources.data();task.candidates=candidates.data();
           task.begin=begin+offset;task.end=task.begin+width;offset+=width;task.radius=options.radius;
-          task.max_pairs=remaining_pairs/count+uint64_t(i<remaining_pairs%count);task.strict_upper=report.score;task.epoch=index.epoch();task.algorithm=job.algorithm;
+          task.max_pairs=remaining_pairs/count+uint64_t(i<remaining_pairs%count);task.strict_upper=report.score;task.epoch=index.epoch();task.algorithm=job.algorithm;task.include_ancestors=options.include_ancestors;
           for(auto at=task.begin;at<task.end;++at)candidates[size_t(at)]={};
         }
         sampling_spr_batch_metrics batch{};before=clock_ns();const bool searched=access::dispatch(executor,jobs,count,batch,err);
@@ -279,7 +289,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
             ++report.candidates_recycled;source_job retry{};candidate current{};const uint64_t source=value.src;
             retry.working=&main;retry.index=&index;retry.query=&coordinator;retry.sources=&source;retry.candidates=&current;
             retry.end=1;retry.radius=options.radius;retry.max_pairs=options.max_pairs-report.pairs_considered;
-            retry.strict_upper=report.score;retry.epoch=index.epoch();retry.algorithm=job.algorithm;
+            retry.strict_upper=report.score;retry.epoch=index.epoch();retry.algorithm=job.algorithm;retry.include_ancestors=options.include_ancestors;
             before=clock_ns();const bool recycled=run_source_job(retry,stop);report.search_ns+=clock_ns()-before;
             if(!add(report.sources_visited,retry.visited,err)||!add(report.sources_pruned,retry.pruned,err)||
                !add(report.pairs_considered,retry.pairs,err)||!add(report.pairs_exact,retry.exact,err)||
