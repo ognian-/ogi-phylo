@@ -42,6 +42,9 @@ struct radius_spr_optimizer_report {
   uint64_t initial_score{},initial_ua_score{},score{},ua_score{};
   uint64_t passes_started{},passes_completed{},full_passes{},filtered_passes{},source_batches{};
   uint64_t sources_visited{},sources_skipped{},sources_pruned{};
+  // Complete no-gain FILTERED scans reused only by the immediate FULL fallback
+  // on the exact same MAIN/index basis; excluded from fresh query/work counts.
+  uint64_t sources_reused{};
   uint64_t pairs_considered{},pairs_exact{},pairs_pruned{},pairs_invalid{};
   uint64_t candidates_retained{},candidates_revalidated{},candidates_invalid{},candidates_rejected{},candidates_recycled{};
   uint64_t accepted_moves{},promotions{},changed_nodes{},changed_sources{};

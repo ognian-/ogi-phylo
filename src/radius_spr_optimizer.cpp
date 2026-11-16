@@ -160,13 +160,19 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
   for(size_t i=0;i<job.lane_count;++i)if(!index.bind_lane(main,*job.lanes[i].memory,queries[i],err))return failure();
   if(!index.bind_lane(main,*job.lanes[0].memory,coordinator,err))return failure();
   buffer<uint64_t> sources{controller,true},changed_path{controller,true},tail_sources{controller,true};
-  buffer<uint64_t> zero_children{controller,true},interleaved_sources{controller,true};
-  buffer<candidate> candidates{controller,true};buffer<uint8_t> active{controller,true},next{controller,true};
+  buffer<uint64_t> zero_children{controller,true},interleaved_sources{controller,true},normalization_parents{controller,true};
+  buffer<candidate> candidates{controller,true};buffer<uint8_t> active{controller,true},next{controller,true},no_gain_sources{controller,true};
   buffer<ancestor_mark> ancestors{controller,true};buffer<uint64_t> visited{controller,true};buffer<visit> queue{controller,true};
   uint64_t generation{},visit_generation{};bool full=true,finished{};
   // Only committed SPR edits change MAIN outside normalize(). Its finite
   // accepted-move ordinal is an exact version token, independent of scores/IDs.
   uint64_t normalized_version{spr_no_id};
+  // Call-local reuse of completed no-gain source scans, never a topology or
+  // assignment cache. Only an unchanged immediate FULL fallback may consume it.
+  struct no_gain_basis {
+    const graph* source{};uint64_t epoch{},slots{},live{},root{},tree_root{};bool ready{};
+  } no_gain{};
+  const auto invalidate_no_gain=[&]() noexcept {no_gain={};};
   const auto boundary=[&](bool traversal=true) noexcept {
     if(stop.stop_requested()){fail(err,errc::unsupported,report.accepted_moves,"productive SPR cancelled at a joined boundary");return true;}
     if(report.accepted_moves==options.max_commits){report.stop=radius_spr_optimizer_stop::commit_limit;return true;}
@@ -211,7 +217,8 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     for(auto id=value.dst;id!=lca;id=parent(id))if(!put(changed_path,id,controller,err))return false;
     return put(changed_path,lca,controller,err);
   };
-  const auto mark_changed=[&](const spr_result& move) noexcept {
+  const auto mark_neighborhood=[&](uint64_t extra_seed) noexcept {
+    if(!options.changed_neighborhood)return true;
     if(!next.resize(size_t(main.node_slots()),err)||!visited.resize(size_t(main.node_slots()),err))return false;
     if(visit_generation==__UINT64_MAX__)return fail(err,errc::overflow,0,"productive SPR neighborhood generation exhausted");
     ++visit_generation;queue.clear();
@@ -221,7 +228,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       return put(queue,visit{id,depth},controller,err);
     };
     for(const auto id:changed_path)if(!enqueue(id,0))return false;
-    if(!enqueue(move.new_parent,0))return false;
+    if(!enqueue(extra_seed,0))return false;
     for(size_t at=0;at<queue.size();++at){
       if(stop.stop_requested())return fail(err,errc::unsupported,at,"productive SPR changed-neighborhood marking cancelled");
       const auto point=queue[at];++report.neighborhood_visits;
@@ -256,13 +263,14 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     }
     report.promotion_ns+=clock_ns()-before;
     if(!main.commit_trial(token,err))return -1;
+    invalidate_no_gain();
     const auto previous_score=report.score,previous_ua=report.ua_score;
     ++report.accepted_moves;++report.promotions;report.last_move=move;report.score=score;report.ua_score=ua;
     if(ancestor)++report.ancestor_accepted_moves;
     if(job.accepted)job.accepted(job.accepted_context,{move,report.accepted_moves,previous_score,previous_ua,score,ua,clock_ns()-started});
     if(!merge(report.maintenance,promoted,err))return -1;
     for(size_t i=0;i<job.lane_count;++i)if(!index.rebind_promoted_lane(main,queries[i],err))return -1;
-    if(!index.bind_lane(main,*job.lanes[0].memory,coordinator,err)||!mark_changed(move))return -1;
+    if(!index.bind_lane(main,*job.lanes[0].memory,coordinator,err)||!mark_neighborhood(move.new_parent))return -1;
     return 1;
   };
   const auto normalize=[&](uint64_t boundary_id,bool& changed) noexcept {
@@ -301,8 +309,15 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       ++report.normalization_completed;normalized_version=report.accepted_moves;return true;
     }
     for(size_t i=0;i<job.lane_count;++i)queries[i].retire_binding();
-    coordinator.retire_binding();index.release();report.score_known=false;
+    coordinator.retire_binding();invalidate_no_gain();index.release();report.score_known=false;
+    normalization_parents.clear();
     for(const auto child:zero_children){
+      if(boundary_id&&options.changed_neighborhood){
+        const auto incoming=main.node_at(child).parent_edge;
+        if(incoming==spr_no_id||incoming>=main.edge_slots())
+          return fail(err,errc::invalid_graph,child,"normalization frontier incoming edge is absent");
+        if(!put(normalization_parents,main.edge_at(incoming).parent,controller,err))return false;
+      }
       spr_contraction_metrics contraction{};
       const bool contracted=main.contract_internal(child,options.max_publication_work-report.normalization_work,contraction,err,stop);
       if(contraction.completed){
@@ -331,21 +346,60 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     if(!index.bind_lane(main,*job.lanes[0].memory,coordinator,err))return false;
     report.score_known=true;report.normalization_after_score=preserved_score;report.normalization_after_ua=preserved_ua;
     ++report.normalization_reprepares;++report.normalization_completed;
-    normalized_version=report.accepted_moves;changed=true;return true;
+    normalized_version=report.accepted_moves;
+    if(boundary_id&&options.changed_neighborhood){
+      // Scheduling only: seed surviving splice parents and all their current
+      // children (including adopted children), then expand on the rebound tree.
+      // This union is deliberately heuristic; it never certifies completeness.
+      changed_path.clear();
+      if(normalization_parents.size()>1)ogi::sort_in_place(normalization_parents.data(),
+        normalization_parents.data()+normalization_parents.size(),[](uint64_t a,uint64_t b) noexcept{return a<b;});
+      uint64_t previous=spr_no_id;
+      for(const auto id:normalization_parents){
+        if(stop.stop_requested())return fail(err,errc::unsupported,id,"normalization frontier cancelled");
+        if(id==previous)continue;previous=id;
+        if(id>=main.node_slots()||!main.node_at(id).active)continue;
+        if(!put(changed_path,id,controller,err))return false;
+        for(auto edge=main.node_at(id).first_child;edge!=spr_no_id;edge=main.edge_at(edge).next){
+          if(stop.stop_requested())return fail(err,errc::unsupported,id,"normalization child frontier cancelled");
+          if(!put(changed_path,main.edge_at(edge).child,controller,err))return false;
+        }
+      }
+      if(!mark_neighborhood(spr_no_id))return false;
+    }
+    changed=true;return true;
   };
   bool initially_normalized{};
   if(!normalize(0,initially_normalized))return failure();
   for(uint64_t pass=0;pass<options.max_passes&&!finished;++pass){
     if(boundary()){if(stop.stop_requested())return failure();break;}
     ++report.passes_started;if(full)++report.full_passes;else ++report.filtered_passes;
-    const auto first_new_slot=main.node_slots();
+    const auto first_new_slot=main.node_slots(),pass_epoch=index.epoch();
+    const auto* pass_source=main.source();const auto pass_live=main.live_node_count();
+    const auto pass_root=main.root(),pass_tree_root=main.tree_root();
+    const bool reuse_no_gain=full&&options.changed_neighborhood&&no_gain.ready&&
+      no_gain.source==pass_source&&no_gain.epoch==pass_epoch&&no_gain.slots==first_new_slot&&
+      no_gain.live==pass_live&&no_gain.root==pass_root&&no_gain.tree_root==pass_tree_root&&
+      no_gain_sources.size()==first_new_slot;
+    if(!reuse_no_gain)invalidate_no_gain();
+    if(!full){
+      // Provisional bits have no authority until this entire filtered pass and
+      // its tail finish with no commit/rebase/cutoff on the same basis.
+      no_gain_sources.clear();if(!no_gain_sources.resize(size_t(first_new_slot),err))return failure();
+    }
     sources.clear();if(!next.resize(size_t(main.node_slots()),err))return failure();
     for(auto& bit:next)bit=0;
     for(uint64_t id=0;id<main.node_slots();++id){
       if(!main.node_at(id).active||id==main.root()||id==main.tree_root())continue;
+      if(reuse_no_gain&&no_gain_sources[size_t(id)]){
+        if(!add(report.sources_reused,1,err))return failure();
+        continue;
+      }
       if(!full&&(id>=active.size()||!active[size_t(id)])){++report.sources_skipped;continue;}
       if(!put(sources,id,controller,err))return failure();
     }
+    // One-shot consumption: any later pass must establish a new exact basis.
+    invalidate_no_gain();
     if(!full)report.changed_sources+=sources.size();
     const auto accepts_before=report.accepted_moves;bool pass_complete=true;
     const auto scan_sources=[&](buffer<uint64_t>& pass_sources) noexcept {
@@ -398,6 +452,23 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
           limited|=task.limited;
         }
         if(!searched)return false;
+        if(!full&&report.accepted_moves==accepts_before&&index.epoch()==pass_epoch){
+          // Mark only complete scans with NO improving candidate, before the
+          // candidate array is sorted. A rejected/invalid found move is not a
+          // no-gain proof and will be freshly searched by the full fallback.
+          for(size_t i=0;i<count;++i){const auto& task=jobs[i];
+            if(task.visited>task.end-task.begin)
+              return fail(err,errc::invalid_graph,task.visited,"no-gain source coverage exceeds its joined range");
+            for(auto at=task.begin;at<task.begin+task.visited;++at){
+              const auto& value=candidates[size_t(at)];const auto id=pass_sources[size_t(at)];
+              if(value.complete&&!value.found){
+                if(id>=no_gain_sources.size())
+                  return fail(err,errc::invalid_graph,id,"no-gain source coverage exceeds its basis");
+                if(!no_gain_sources[size_t(id)]){no_gain_sources[size_t(id)]=1;controller.note_copy(sizeof(uint8_t));}
+              }
+            }
+          }
+        }
         ogi::sort_in_place(candidates.data()+size_t(begin),candidates.data()+size_t(begin+used),
           [](const candidate& a,const candidate& b) noexcept {
             if(a.found!=b.found)return a.found;
@@ -454,8 +525,20 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     if(pass_complete&&!normalize(pass+1,normalized))return failure();
     if(finished)pass_complete=false;
     if(pass_complete)++report.passes_completed;
-    if(!pass_complete)break;
-    if(normalized){full=true;active.clear();continue;}
+    if(!pass_complete){invalidate_no_gain();break;}
+    if(!full&&report.accepted_moves==accepts_before&&!normalized&&
+       pass_source==main.source()&&pass_epoch==index.epoch()&&first_new_slot==main.node_slots()&&
+       pass_live==main.live_node_count()&&pass_root==main.root()&&pass_tree_root==main.tree_root()){
+      no_gain={pass_source,pass_epoch,first_new_slot,pass_live,pass_root,pass_tree_root,true};
+    }else invalidate_no_gain();
+    if(normalized){
+      // A filtered frontier is a heuristic, not an unaffected-source proof.
+      // A no-gain filtered pass ALWAYS returns to FULL before convergence.
+      full=!options.changed_neighborhood||report.accepted_moves==accepts_before;
+      if(full)active.clear();
+      else{auto swap=ogi::move(active);active=ogi::move(next);next=ogi::move(swap);}
+      continue;
+    }
     if(report.accepted_moves==accepts_before){
       if(full){report.completed=report.converged=true;report.stop=radius_spr_optimizer_stop::full_plateau;finished=true;}
       else full=true;

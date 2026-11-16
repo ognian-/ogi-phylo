@@ -6779,6 +6779,7 @@ bool productive_checkpoint_response(FILE* output,const char* name,const resident
     {"passes_started",p.passes_started},{"passes_completed",p.passes_completed},
     {"full_passes",p.full_passes},{"filtered_passes",p.filtered_passes},{"source_batches",p.source_batches},
     {"sources_visited",p.sources_visited},{"sources_skipped",p.sources_skipped},{"sources_pruned",p.sources_pruned},
+    {"sources_reused",p.sources_reused},
     {"pairs_considered",p.pairs_considered},{"pairs_exact",p.pairs_exact},{"pairs_pruned",p.pairs_pruned},
     {"invalid_pairs",p.pairs_invalid},{"candidates_retained",p.candidates_retained},
     {"candidates_revalidated",p.candidates_revalidated},{"candidates_invalid",p.candidates_invalid},
