@@ -9,18 +9,21 @@ struct candidate {
 };
 // Concrete source-range job on the existing sampling executor, not another
 // pool or callback runtime. MAIN/index are immutable through the joined scope.
+// Caller clears the ENTIRE candidate range before dispatch; a time-limited
+// unvisited suffix therefore has no stale FOUND/completion authority.
 struct source_job {
   const working_tree* working{};
   const working_fitch_detail::scan_index* index{};
   working_fitch_detail::scan_index::query_lane* query{};
   const uint64_t* sources{};candidate* candidates{};
   uint64_t begin{},end{},radius{},max_pairs{},strict_upper{},epoch{};
+  uint64_t scan_started_ns{},max_scan_ns{}; // Same call origin/soft allowance.
   fitch_options algorithm{};
   bool include_ancestors{},allow_equal{};uint64_t selection_seed{};
   working_fitch_index_metrics metrics{};
   uint64_t visited{},pruned{},pairs{},exact{},cutoffs{},invalid{};
   uint64_t regions_pruned{},pairs_region_skipped{};
-  bool completed{},limited{},cancelled{},okay{};
+  bool completed{},limited{},time_limited{},cancelled{},okay{};
   error problem{};
 };
 bool run_source_job(source_job&,ogi::stop_token) noexcept;

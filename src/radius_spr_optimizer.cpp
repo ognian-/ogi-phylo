@@ -132,6 +132,11 @@ bool run_source_job(source_job& job,ogi::stop_token stop) noexcept {
   job.okay=false;
   for(uint64_t i=job.begin;i<job.end;++i){
     if(stop.stop_requested()){job.cancelled=true;return fail(job.problem,errc::unsupported,i,"productive SPR source range cancelled");}
+    // Check before beginning the next whole source, not only after the range.
+    // This is a normal paid prefix, distinct from pair exhaustion/cancellation.
+    if(job.max_scan_ns&&clock_ns()-job.scan_started_ns>=job.max_scan_ns){
+      job.time_limited=job.okay=true;return true;
+    }
     working_fitch_detail::source_search_result result{};
     ++job.visited;
     const auto remaining=job.pairs<=job.max_pairs?job.max_pairs-job.pairs:0;
@@ -471,13 +476,14 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
         task.radius=options.radius;task.max_pairs=remaining_pairs/count+uint64_t(i<remaining_pairs%count);
         task.strict_upper=report.score;task.epoch=index.epoch();task.algorithm=job.algorithm;
         task.include_ancestors=options.include_ancestors;task.allow_equal=true;task.selection_seed=seed;
+        task.scan_started_ns=started;task.max_scan_ns=options.max_scan_ns;
         candidates[i]={};
       }
       sampling_spr_batch_metrics batch{};before=clock_ns();
       const bool searched=access::dispatch(executor,jobs,count,batch,err);
       report.search_ns+=clock_ns()-before;++report.source_batches;report.source_jobs+=batch.submitted;
       if(batch.started){++report.joins;++report.drains;}
-      bool limited{};
+      bool limited{},time_limited{};
       for(size_t i=0;i<count;++i){const auto& task=jobs[i];
         if(!add(report.sources_visited,task.visited,err)||!add(report.neutral_sources_visited,task.visited,err)||
            !add(report.sources_pruned,task.pruned,err)||!add(report.pairs_considered,task.pairs,err)||
@@ -485,9 +491,12 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
            !add(report.pairs_pruned,task.cutoffs,err)||!add(report.pairs_invalid,task.invalid,err)||
            !add(report.regions_pruned,task.regions_pruned,err)||!add(report.pairs_region_skipped,task.pairs_region_skipped,err)||
            !merge(report.search,task.metrics,err))return false;
-        limited|=task.limited;
+        limited|=task.limited;time_limited|=task.time_limited;
       }
       if(!searched)return false;
+      if(time_limited||(options.max_scan_ns&&clock_ns()-started>=options.max_scan_ns)){
+        report.stop=radius_spr_optimizer_stop::time_limit;finished=true;return true;
+      }
       // Strict representatives retain TOTAL/src/dst priority. Otherwise choose
       // among seeded per-source neutrals, not among all eligible neutral pairs.
       size_t chosen=count;uint64_t equal_count{};
@@ -681,21 +690,25 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
           task.working=&main;task.index=&index;task.query=&queries[i];task.sources=pass_sources.data();task.candidates=candidates.data();
           task.begin=begin+offset;task.end=task.begin+width;offset+=width;task.radius=options.radius;
           task.max_pairs=remaining_pairs/count+uint64_t(i<remaining_pairs%count);task.strict_upper=report.score;task.epoch=index.epoch();task.algorithm=job.algorithm;task.include_ancestors=options.include_ancestors;
+          task.scan_started_ns=started;task.max_scan_ns=options.max_scan_ns;
           for(auto at=task.begin;at<task.end;++at)candidates[size_t(at)]={};
         }
         sampling_spr_batch_metrics batch{};before=clock_ns();const bool searched=access::dispatch(executor,jobs,count,batch,err);
         report.search_ns+=clock_ns()-before;++report.source_batches;report.source_jobs+=batch.submitted;
         if(batch.started){++report.joins;++report.drains;}
-        bool limited{};
+        bool limited{},time_limited{};
         for(size_t i=0;i<count;++i){const auto& task=jobs[i];
           if(!add(report.sources_visited,task.visited,err)||!add(report.sources_pruned,task.pruned,err)||
              !add(report.pairs_considered,task.pairs,err)||!add(report.pairs_exact,task.exact,err)||
              !add(report.pairs_pruned,task.cutoffs,err)||!add(report.pairs_invalid,task.invalid,err)||
              !add(report.regions_pruned,task.regions_pruned,err)||!add(report.pairs_region_skipped,task.pairs_region_skipped,err)||
              !merge(report.search,task.metrics,err))return false;
-          limited|=task.limited;
+          limited|=task.limited;time_limited|=task.time_limited;
         }
         if(!searched)return false;
+        if(time_limited||(options.max_scan_ns&&clock_ns()-started>=options.max_scan_ns)){
+          report.stop=radius_spr_optimizer_stop::time_limit;pass_complete=false;finished=true;return true;
+        }
         if(!full&&report.accepted_moves==accepts_before&&index.epoch()==pass_epoch){
           // Mark only complete scans with NO improving candidate, before the
           // candidate array is sorted. A rejected/invalid found move is not a
@@ -728,6 +741,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
             retry.working=&main;retry.index=&index;retry.query=&coordinator;retry.sources=&source;retry.candidates=&current;
             retry.end=1;retry.radius=options.radius;retry.max_pairs=options.max_pairs-report.pairs_considered;
             retry.strict_upper=report.score;retry.epoch=index.epoch();retry.algorithm=job.algorithm;retry.include_ancestors=options.include_ancestors;
+            retry.scan_started_ns=started;retry.max_scan_ns=options.max_scan_ns;
             before=clock_ns();const bool recycled=run_source_job(retry,stop);report.search_ns+=clock_ns()-before;
             if(!add(report.sources_visited,retry.visited,err)||!add(report.sources_pruned,retry.pruned,err)||
                !add(report.pairs_considered,retry.pairs,err)||!add(report.pairs_exact,retry.exact,err)||
@@ -735,6 +749,9 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
              !add(report.regions_pruned,retry.regions_pruned,err)||!add(report.pairs_region_skipped,retry.pairs_region_skipped,err)||
              !merge(report.search,retry.metrics,err))return false;
             if(!recycled)return false;
+            if(retry.time_limited||(options.max_scan_ns&&clock_ns()-started>=options.max_scan_ns)){
+              report.stop=radius_spr_optimizer_stop::time_limit;pass_complete=false;finished=true;return true;
+            }
             limited|=retry.limited;
             if(current.found){const auto result=accept(current);if(result<0)return false;}
           }

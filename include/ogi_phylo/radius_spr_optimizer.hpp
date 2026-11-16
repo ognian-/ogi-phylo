@@ -5,7 +5,7 @@
 namespace ogi_phylo {
 // A productive pass has a different selection policy from K1 ranked prefix:
 // frozen per-source candidates, serial exact CURRENT revalidation and several
-// strict commits before one owned publication. No stale score authorizes a move.
+// committed SPR edits before one owned publication. No stale score authorizes a move.
 enum class radius_spr_optimizer_stop : uint8_t {
   none,full_plateau,pass_limit,commit_limit,source_limit,pair_limit,time_limit,cancelled,resource_limit,invalid,neutral_pulse_limit,neutral_pair_limit
 };
@@ -73,7 +73,8 @@ struct radius_spr_optimizer_report {
   uint64_t ancestor_revalidated{},ancestor_accepted_moves{};
   uint64_t normalization_attempts{},normalization_completed{},normalization_planned_edges{};
   uint64_t normalization_contractions{},normalization_initial_contractions{},normalization_reparented_edges{};
-  // Disjoint actual work prefixes: normalization_work is trace+splice only;
+  // Disjoint actual work prefixes: normalization_work includes trace, splice
+  // and event-leaf detach/reattach metadata;
   // materialization_work is final owned publication only, including failures.
   // Their sum shares max_publication_work; reprepare has separate metrics.
   uint64_t normalization_work{},materialization_work{},normalization_trace_copy_bytes{},normalization_copy_bytes{};
