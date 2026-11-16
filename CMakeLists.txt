@@ -2161,3 +2161,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   set_tests_properties(StartmatSPR_Original_frontend_fresh PROPERTIES FIXTURES_REQUIRED StartmatSPROriginalFrontend)
   set_tests_properties(StartmatSPR_Original_frontend StartmatSPR_Original_frontend_fresh PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
 endif()
+
+if(BUILD_TESTING)
+  include(tests/startmat_spr_delivery/ancestor-registration.cmake)
+endif()
