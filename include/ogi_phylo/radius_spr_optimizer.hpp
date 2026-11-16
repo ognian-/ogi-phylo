@@ -45,6 +45,14 @@ struct radius_spr_optimizer_report {
   fitch_validation_metrics verification{};
   spr_result last_move{};
 };
+struct radius_spr_optimizer_accepted_event {
+  // Stable WORK slot IDs, not SOURCE graph IDs. old_parent can become inactive;
+  // new_parent is the appended graft slot. No node/edge borrow escapes the call.
+  spr_result move{};
+  uint64_t ordinal{},before_score{},before_ua_score{},score{},ua_score{},elapsed_ns{};
+};
+using radius_spr_optimizer_accepted_observer =
+  void (*)(void*,const radius_spr_optimizer_accepted_event&) noexcept;
 struct radius_spr_optimizer_job {
   // MAIN is a usable nonpending private working topology over an immutable
   // original SOURCE. All owners/budgets survive this synchronous call.
@@ -55,6 +63,11 @@ struct radius_spr_optimizer_job {
   // Fresh independently owned output. Publication occurs after all source
   // jobs join and all query borrows retire, while the exact final index lives.
   graph* output{};load_options output_options{};
+  // Optional synchronous observation immediately after an actual strict commit,
+  // with all source jobs joined. Caller-owned context/storage must outlive run.
+  // The callback cannot mutate/reenter the optimizer or influence its decisions;
+  // it has no graph publication, ownership or output-verification authority.
+  radius_spr_optimizer_accepted_observer accepted{};void* accepted_context{};
   sampling_job_status status{sampling_job_status::pending};
   error problem{};
   radius_spr_optimizer_report report{};

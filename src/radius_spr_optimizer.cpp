@@ -212,7 +212,9 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     }
     report.promotion_ns+=clock_ns()-before;
     if(!main.commit_trial(token,err))return -1;
+    const auto previous_score=report.score,previous_ua=report.ua_score;
     ++report.accepted_moves;++report.promotions;report.last_move=move;report.score=score;report.ua_score=ua;
+    if(job.accepted)job.accepted(job.accepted_context,{move,report.accepted_moves,previous_score,previous_ua,score,ua,clock_ns()-started});
     if(!merge(report.maintenance,promoted,err))return -1;
     for(size_t i=0;i<job.lane_count;++i)if(!index.rebind_promoted_lane(main,queries[i],err))return -1;
     if(!index.bind_lane(main,*job.lanes[0].memory,coordinator,err)||!mark_changed(move))return -1;
