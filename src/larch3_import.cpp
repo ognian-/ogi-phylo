@@ -37,7 +37,7 @@ bool workspace::load_usher(const char* name,const char* mat,const char* referenc
   if(!admission(options_.output_bytes,false,err))return false;
   const auto stopped=[&]() noexcept {
     if(!options_.cancellation.stop_requested())return false;
-    report.cancelled=true;return fail(err,errc::unsupported,0,"UShER import cancelled");
+    report.cancelled=true;(void)fail(err,errc::unsupported,0,"UShER import cancelled");return true;
   };
   if(stopped())return false;
   detail::staged_graph_output owner{*memory_,{&report,observe_usher_output}};
