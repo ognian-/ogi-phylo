@@ -39,6 +39,7 @@ class scan_index {
   struct sparse_delta {uint64_t next{spr_no_id};uint8_t old_mask{},new_mask{};};
   struct numeric_row {uint64_t row{},begin{},count{},degree{};};
   struct numeric_slot {uint64_t generation{},ordinal{};};
+  struct numeric_delta {uint64_t site{};uint8_t old_mask{},new_mask{};};
   // Kept OUTSIDE source_cohort/reset. First opt-in binds finite ceilings;
   // later requests can only narrow, and spent work survives rebind/promotion.
   struct numeric_allowance {
@@ -56,15 +57,18 @@ class scan_index {
     buffer<numeric_row> numeric_rows;
     buffer<numeric_slot> numeric_map;
     buffer<sparse_cell> numeric_cells;
+    buffer<numeric_delta> numeric_previous,numeric_next;
     uint64_t numeric_generation{},numeric_absent{spr_no_id},numeric_total{},numeric_ua{};
     bool numeric_ready{};
     source_cohort() noexcept=default;
     explicit source_cohort(memory_budget& memory) noexcept
       :ancestors{memory,true},parent_rows{memory,true},sites{memory,true},
-       numeric_rows{memory,true},numeric_map{memory,true},numeric_cells{memory,true} {}
+       numeric_rows{memory,true},numeric_map{memory,true},numeric_cells{memory,true},
+       numeric_previous{memory,true},numeric_next{memory,true} {}
     void retire() noexcept {ready=numeric_ready=direct_cut=false;index=nullptr;tree=nullptr;source=nullptr;
       ancestors.clear();parent_rows.clear();sites.clear();seed_count=0;
-      numeric_rows.clear();numeric_cells.clear();numeric_absent=spr_no_id;numeric_total=numeric_ua=0;}
+      numeric_rows.clear();numeric_cells.clear();numeric_previous.clear();numeric_next.clear();
+      numeric_absent=spr_no_id;numeric_total=numeric_ua=0;}
     uint64_t payload_bytes() const noexcept;
     uint64_t numeric_payload_bytes() const noexcept;
   };
@@ -126,6 +130,11 @@ class scan_index {
     // One worker exclusively uses this binding until its task joins. Only
     // these private buffers mutate; shared index arrays remain immutable.
     mutable query_scratch scratch_{};
+    bool begin_virtual_source(const working_tree&,uint64_t,const fitch_options&,
+                     working_fitch_index_metrics&,error&,ogi::stop_token) const noexcept;
+    bool evaluate_virtual_destination(const working_tree&,uint64_t,const uint64_t* max_total,
+                     working_fitch_index_metrics&,uint64_t&,uint64_t&,bool& completed,
+                     error&,ogi::stop_token) const noexcept;
     query_lane(const scan_index& index,const working_tree& tree,memory_budget& memory) noexcept
       :index_{&index},tree_{&tree},memory_{&memory},epoch_{index.epoch_},scratch_{memory} {}
    public:
@@ -153,6 +162,11 @@ class scan_index {
     bool search_source(const working_tree&,uint64_t src,const fitch_options&,
                      source_search_limits,working_fitch_index_metrics&,
                      source_search_result&,error&,ogi::stop_token={}) const noexcept;
+    // Complete exact prescribed lateral graft on current UNPENDING MAIN.
+    // TOTAL and UA are staged until all coordinates and cancellation finish;
+    // no cutoff, WORK edit or witness publication occurs.
+    bool score_virtual_destination(const working_tree&,uint64_t src,uint64_t dst,const fitch_options&,
+                     working_fitch_index_metrics&,uint64_t&,uint64_t&,error&,ogi::stop_token={}) const noexcept;
   };
   explicit scan_index(memory_budget& memory,uint64_t growth_rows=0) noexcept : memory_{memory},
     dense_{memory,true},order_{memory,true},parents_{memory,true},costs_{memory,true},

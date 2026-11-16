@@ -15,11 +15,12 @@ bool replace(uint64_t& total,uint64_t old,uint64_t next,error& err) noexcept {
   if(old>total)return fail(err,errc::invalid_graph,old,"numeric source scalar exceeds TOTAL");
   return checked_add(total-old,next,total)||fail(err,errc::overflow,next,"numeric source TOTAL overflows");
 }
-struct mask_delta {uint64_t site{};uint8_t old_mask{},new_mask{};};
 }
 uint64_t scan_index::source_cohort::numeric_payload_bytes() const noexcept {
-  return payload(payload(payload(0,numeric_map.capacity(),sizeof(numeric_slot)),
+  auto bytes=payload(payload(payload(0,numeric_map.capacity(),sizeof(numeric_slot)),
     numeric_rows.capacity(),sizeof(numeric_row)),numeric_cells.capacity(),sizeof(sparse_cell));
+  bytes=payload(bytes,numeric_previous.capacity(),sizeof(numeric_delta));
+  return payload(bytes,numeric_next.capacity(),sizeof(numeric_delta));
 }
 const scan_index::numeric_row* scan_index::numeric_row_at(const source_cohort& data,uint64_t row) const noexcept {
   if(row>=data.numeric_map.size())return nullptr;
@@ -64,7 +65,8 @@ bool scan_index::prepare_numeric_source(const fitch_options& options,memory_budg
     if(options.numeric_source_bytes<allowance.bytes)allowance.bytes=options.numeric_source_bytes;
     if(options.numeric_source_work<allowance.work)allowance.work=options.numeric_source_work;}
   const auto started=now(),copies=memory.tracked_copy_bytes(),allocations=memory.allocation_count();
-  buffer<mask_delta> previous{memory,true},next{memory,true};
+  auto& previous=out.numeric_previous;auto& next=out.numeric_next;
+  previous.clear();next.clear();
   struct account {
     source_cohort& data;working_fitch_index_metrics& m;memory_budget& memory;
     uint64_t started,copies,allocations;
@@ -81,7 +83,7 @@ bool scan_index::prepare_numeric_source(const fitch_options& options,memory_budg
       return fail(err,errc::resource_limit,allowance.spent,"numeric source cumulative construction work exhausted");
     allowance.spent+=count;return add(observed.numeric_source_work,count,err);
   };
-  const auto live=[&]() noexcept {return payload(payload(out.numeric_payload_bytes(),previous.capacity(),sizeof(mask_delta)),next.capacity(),sizeof(mask_delta));};
+  const auto live=[&]() noexcept {return out.numeric_payload_bytes();};
   const auto admit=[&](uint64_t extra,bool observe=true) noexcept {
     const auto bytes=live();uint64_t overlap{};
     if(!checked_add(bytes,extra,overlap)||overlap>allowance.bytes)
@@ -163,7 +165,7 @@ bool scan_index::prepare_numeric_source(const fitch_options& options,memory_budg
       if(out.numeric_cells.size()>observed.numeric_source_peak_records)observed.numeric_source_peak_records=out.numeric_cells.size();
       // A stable normalized mask can still change the scalar above. Only
       // outgoing-mask changes cause the next ancestor's response to change.
-      if(cell.mask!=old.mask&&!append(next,mask_delta{site,old.mask,cell.mask},sites_.size()))return false;
+      if(cell.mask!=old.mask&&!append(next,numeric_delta{site,old.mask,cell.mask},sites_.size()))return false;
     }
     out.numeric_rows[ordinal].count=out.numeric_cells.size()-begin;memory.note_copy(sizeof(uint64_t));
     auto swap=ogi::move(previous);previous=ogi::move(next);next=ogi::move(swap);

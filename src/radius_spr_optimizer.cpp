@@ -148,6 +148,8 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     changed_path.clear();
     if(value.src>=main.node_slots()||value.dst>=main.node_slots()||!main.node_at(value.src).active||
        !main.node_at(value.dst).active||value.src==main.root()||value.dst==main.root()||value.src==main.tree_root()||value.src==value.dst)return false;
+    const auto source_parent=parent(value.src);
+    if(source_parent==parent(value.dst)&&main.node_at(source_parent).child_count==2)return false;
     if(generation==__UINT64_MAX__){fail(err,errc::overflow,0,"productive SPR ancestor generation exhausted");return false;}
     ++generation;if(!ancestors.resize(size_t(main.node_slots()),err))return false;
     uint64_t depth{};
@@ -191,20 +193,20 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
   };
   const auto accept=[&](candidate& value) noexcept ->int {
     err={};if(!current_pair(value)){if(err.code!=errc::none)return -1;++report.candidates_invalid;return 0;}
-    spr_result move{};spr_trial_token token{};before=clock_ns();
-    if(!main.begin_trial(value.src,value.dst,move,token,err)){
-      report.revalidation_ns+=clock_ns()-before;
-      if(err.code==errc::invalid_graph){err={};++report.candidates_invalid;return 0;}return -1;
-    }
+    before=clock_ns();
     uint64_t score{},ua{};working_fitch_index_metrics observed{};++report.candidates_revalidated;
-    const bool scored=coordinator.score_trial(main,move,job.algorithm,observed,score,ua,err,stop);
+    const bool scored=coordinator.score_virtual_destination(main,value.src,value.dst,job.algorithm,observed,score,ua,err,stop);
     report.revalidation_ns+=clock_ns()-before;
-    if(!merge(report.revalidation,observed,err)){error ignored{};(void)main.rollback_scratch_trial(token,ignored);return -1;}
+    if(!merge(report.revalidation,observed,err))return -1;
     if(!scored||(value.epoch==index.epoch()&&score!=value.total)){
-      if(scored)fail(err,errc::invalid_graph,value.src,"productive SPR current source TOTAL differs from exact pending revalidation");
-      error ignored{};(void)main.rollback_scratch_trial(token,ignored);return -1;
+      if(scored)fail(err,errc::invalid_graph,value.src,"productive SPR current source TOTAL differs from exact virtual revalidation");
+      return -1;
     }
-    if(score>=report.score){if(!main.rollback_scratch_trial(token,err))return -1;++report.candidates_rejected;return 0;}
+    if(score>=report.score){++report.candidates_rejected;return 0;}
+    spr_result move{};spr_trial_token token{};before=clock_ns();
+    const bool began=main.begin_trial(value.src,value.dst,move,token,err);
+    report.revalidation_ns+=clock_ns()-before;
+    if(!began){if(err.code==errc::invalid_graph){err={};++report.candidates_invalid;return 0;}return -1;}
     coordinator.retire_binding();working_fitch_index_promotion_metrics promoted{};before=clock_ns();
     if(!index.promote_trial(main,move,job.algorithm,score,ua,promoted,err,&coordinator,stop)){
       report.promotion_ns+=clock_ns()-before;error original=err,ignored{};(void)main.rollback_scratch_trial(token,ignored);

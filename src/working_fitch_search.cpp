@@ -45,31 +45,14 @@ bool scan_index::publication_view(const working_tree& tree,sparse_publication_vi
   out=staged;err={};return true;
 }
 
-bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src,
-    const fitch_options& algorithm,source_search_limits limits,working_fitch_index_metrics& observed,
-    source_search_result& out,error& err,ogi::stop_token stop) const noexcept {
-  out={};out.src=src;err={};
+bool scan_index::query_lane::begin_virtual_source(const working_tree& tree,uint64_t src,
+    const fitch_options& algorithm,working_fitch_index_metrics& observed,error& err,ogi::stop_token stop) const noexcept {
   if(!index_||!memory_||tree_!=&tree||index_->tree_!=&tree||epoch_!=index_->epoch_||!index_->ready_||
-      !tree.usable()||tree.trial_pending()||tree.source()!=index_->source_||!limits.radius||
+      !tree.usable()||tree.trial_pending()||tree.source()!=index_->source_||
       algorithm.trial_scoring!=fitch_trial_scoring::sparse||!algorithm.source_removal_reuse||
       !algorithm.numeric_source_removal||!index_->sparse_.initialized()||
       tree.node_slots()!=index_->dense_.size()||tree.live_node_count()!=index_->order_.size())
-    return fail(err,errc::invalid_graph,src,"direct source search needs its current unmodified sparse MAIN");
-  const auto started=now();
-  struct accounting {
-    const query_scratch& scratch;working_fitch_index_metrics& observed;uint64_t started;
-    ~accounting(){const auto bytes=scratch.payload_bytes();
-      if(bytes>observed.query_workspace_bytes)observed.query_workspace_bytes=bytes;
-      const auto ended=now();if(ended>=started){const auto elapsed=ended-started;
-        observed.query_ns=elapsed>__UINT64_MAX__-observed.query_ns?__UINT64_MAX__:observed.query_ns+elapsed;}}
-  } account{scratch_,observed,started};
-  const auto stopped=[&]() noexcept {
-    if(!stop.stop_requested())return false;
-    out.cancelled=observed.query_cancelled=true;
-    fail(err,errc::unsupported,out.pairs_considered,"direct source search cancelled");return true;
-  };
-  if(stopped())return false;
-  if(!limits.max_pairs){out.limit_reached=true;return true;}
+    return fail(err,errc::invalid_graph,src,"virtual source needs its current unmodified sparse MAIN");
   if(src>=index_->dense_.size()||!index_->dense_[size_t(src)]||src==tree.root()||src==tree.tree_root())
     return fail(err,errc::invalid_graph,src,"direct source search needs a proper nonroot source");
   const auto source_row=index_->dense_[size_t(src)]-1;
@@ -95,17 +78,24 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
     }
     if(visits!=2||removal.bridge_child==spr_no_id)return fail(err,errc::invalid_graph,parent,"direct source bridge is absent");
   }
-  auto& cohort=scratch_.cohort;
-  if(!begin_source(tree,removal,algorithm,observed,err,stop,true)){
-    if(stop.stop_requested())(void)stopped();
-    return false;
-  }
-  out.forest_ready=true;out.forest_total=cohort.numeric_total;
-  // Removing the attachment relaxes exactly one connection. The detached
-  // source's intrinsic costs remain in numeric_total, including suppressed
-  // parent retirement and the residual fixed-UA closure. Every graft adds0/1
-  // per coordinate; an equal lower bound cannot strictly improve TOTAL.
-  if(cohort.numeric_total>=limits.strict_upper){out.source_pruned=out.completed=true;return true;}
+  return begin_source(tree,removal,algorithm,observed,err,stop,true);
+}
+
+bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tree,uint64_t dst,
+    const uint64_t* max_total,working_fitch_index_metrics& observed,uint64_t& out_total,uint64_t& out_ua,
+    bool& completed,error& err,ogi::stop_token stop) const noexcept {
+  completed=false;const auto& cohort=scratch_.cohort;
+  if(!index_||tree_!=&tree||index_->tree_!=&tree||epoch_!=index_->epoch_||!index_->ready_||
+      tree.trial_pending()||!cohort.ready||!cohort.numeric_ready||!cohort.direct_cut||
+      cohort.index!=index_||cohort.tree!=&tree||cohort.epoch!=index_->epoch_)
+    return fail(err,errc::invalid_graph,dst,"virtual graft has no current exact removal forest");
+  const auto stopped=[&]() noexcept {
+    if(!stop.stop_requested())return false;
+    observed.query_cancelled=true;
+    fail(err,errc::unsupported,dst,"virtual graft cancelled at a coordinate boundary");return true;
+  };
+  if(stopped()||!add(observed.query_attempts,1,err))return false;
+  const auto source_row=index_->dense_[size_t(cohort.src)]-1;
   const auto key=[&](uint64_t id,uint64_t& row) noexcept {
     if(id>=index_->dense_.size()||!index_->dense_[size_t(id)])
       return fail(err,errc::invalid_graph,id,"direct graft endpoint is absent");
@@ -118,6 +108,137 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
     if(id==spr_no_id){next=spr_no_id;return true;}
     return key(id,next);
   };
+  uint64_t destination{},destination_parent{};
+  if(!key(dst,destination)||!residual_parent(destination,destination_parent)||destination_parent==spr_no_id)
+    return fail(err,errc::invalid_graph,dst,"direct graft has no residual incoming edge");
+  // Only source/destination OUTPUT deviations seed a graft. Parent hidden
+  // support still participates in propagation, but cannot change an equal
+  // child message at a coordinate absent from both output streams.
+  const auto* source_cells=index_->sparse_.row_at(size_t(source_row));
+  const auto* destination_cells=index_->sparse_.row_at(size_t(destination));
+  if(!source_cells||!destination_cells)return fail(err,errc::invalid_graph,dst,"direct graft baseline row is absent");
+  const auto* source_patch=index_->numeric_row_at(cohort,source_row);
+  const auto* destination_patch=index_->numeric_row_at(cohort,destination);
+  const sparse_cell* cells[4]{source_cells->cells.data(),destination_cells->cells.data(),
+    source_patch&&source_patch->count?cohort.numeric_cells.data()+size_t(source_patch->begin):nullptr,
+    destination_patch&&destination_patch->count?cohort.numeric_cells.data()+size_t(destination_patch->begin):nullptr};
+  const size_t counts[4]{source_cells->cells.size(),destination_cells->cells.size(),
+    source_patch?size_t(source_patch->count):0,destination_patch?size_t(destination_patch->count):0};
+  size_t cursors[4]{};uint64_t total=cohort.numeric_total,ua=cohort.numeric_ua;
+  for(;;){
+    if(stopped())return false;
+    uint64_t site=spr_no_id;
+    for(unsigned i=0;i<4;++i){
+      while(cursors[i]<counts[i]&&cells[i][cursors[i]].mask==index_->sparse_.reference(size_t(cells[i][cursors[i]].site)))++cursors[i];
+      if(cursors[i]<counts[i]&&cells[i][cursors[i]].site<site)site=cells[i][cursors[i]].site;
+    }
+    if(site==spr_no_id)break;
+    for(unsigned i=0;i<4;++i)if(cursors[i]<counts[i]&&cells[i][cursors[i]].site==site)++cursors[i];
+    if(!add(observed.sparse_seed_sites,1,err))return false;
+    sparse_cell a{},b{};
+    if(!index_->numeric_value(cohort,source_row,site,a,err)||!index_->numeric_value(cohort,destination,site,b,err)||
+        !add(observed.sparse_support_lookups,2,err))return false;
+    const auto intersection=uint8_t(a.mask&b.mask);
+    auto message=intersection?intersection:uint8_t(a.mask|b.mask);
+    uint64_t old_sum{},new_sum=intersection?0:1;
+    if(!add(observed.node_site_cells,1,err)||!add(observed.edge_site_cells,2,err)||!add(observed.sparse_row_sites,1,err))return false;
+    auto old_message=b.mask;auto row=destination_parent;uint64_t depth{};
+    while(message!=old_message&&row!=spr_no_id){
+      if(stopped())return false;
+      if(++depth>index_->order_.size())return fail(err,errc::invalid_graph,dst,"direct graft ancestor cycle");
+      sparse_cell old{};if(!index_->numeric_value(cohort,row,site,old,err))return false;
+      auto current=old;
+      const auto* owner=index_->sparse_.row_at(size_t(row));const auto* patch=index_->numeric_row_at(cohort,row);
+      if(!owner)return fail(err,errc::invalid_graph,row,"direct graft ancestor support is absent");
+      const auto degree=patch?patch->degree:owner->degree;
+      const auto fixed=row==0?index_->sparse_.value(0,site).mask:uint8_t{};
+      if(!sparse_replace(current.counts,old_message,message,err)||
+          !sparse_reduce(current.counts,degree,fixed,current.mask,current.cost,err)||
+          !add(old_sum,old.cost,err)||!add(new_sum,current.cost,err)||
+          !add(observed.sparse_support_lookups,1,err)||!add(observed.sparse_edge_deltas,1,err)||
+          !add(observed.node_site_cells,1,err)||!add(observed.edge_site_cells,2,err)||
+          !add(observed.sparse_row_sites,1,err)||!add(observed.ancestor_visits,1,err))return false;
+      if(!row){
+        if(old.cost>ua)return fail(err,errc::invalid_graph,site,"virtual graft UA local cost exceeds its sum");
+        if(!checked_add(ua-old.cost,current.cost,ua))
+          return fail(err,errc::overflow,site,"virtual graft UA sum overflows");
+      }
+      old_message=old.mask;message=current.mask;
+      if(!residual_parent(row,row))return false;
+    }
+    if(new_sum<old_sum||new_sum-old_sum>1)
+      return fail(err,errc::invalid_graph,site,"direct graft attachment is not a unit forest increment");
+    if(!add(total,new_sum-old_sum,err))return false;
+    if(max_total&&total>*max_total)return true;
+  }
+  if(!add(observed.sparse_trial_objectives,1,err)||stopped()||!add(observed.queries,1,err))return false;
+  out_total=total;out_ua=ua;completed=true;err={};return true;
+}
+
+bool scan_index::query_lane::score_virtual_destination(const working_tree& tree,uint64_t src,uint64_t dst,
+    const fitch_options& algorithm,working_fitch_index_metrics& observed,uint64_t& total,uint64_t& ua,
+    error& err,ogi::stop_token stop) const noexcept {
+  err={};const auto started=now();
+  struct elapsed {
+    working_fitch_index_metrics& observed;uint64_t started;
+    ~elapsed(){const auto ended=now();if(ended>=started){const auto duration=ended-started;
+      observed.query_ns=duration>__UINT64_MAX__-observed.query_ns?__UINT64_MAX__:observed.query_ns+duration;}}
+  } timing{observed,started};
+  if(!begin_virtual_source(tree,src,algorithm,observed,err,stop))return false;
+  if(dst>=index_->dense_.size()||!index_->dense_[size_t(dst)]||dst==tree.root()||
+      dst==src||(scratch_.cohort.suppressed&&dst==scratch_.cohort.bridge))
+    return fail(err,errc::invalid_graph,dst,"selected virtual graft is not a proper lateral destination");
+  // This prescribed-current entry point validates the same lateral relation
+  // that the source-best cursor constructs, before granting an exact result.
+  for(unsigned side=0;side<2;++side){
+    auto id=side?src:dst;const auto forbidden=side?dst:src;uint64_t visits{};
+    while(id!=spr_no_id){
+      if(++visits>index_->order_.size()||id>=index_->dense_.size()||!index_->dense_[size_t(id)])
+        return fail(err,errc::invalid_graph,id,"selected virtual graft ancestor relation is invalid");
+      if(id==forbidden)return fail(err,errc::invalid_graph,dst,"selected virtual graft endpoints are nested");
+      if(!add(observed.topology_edge_visits,1,err))return false;
+      id=index_->parents_[size_t(index_->dense_[size_t(id)]-1)];
+    }
+  }
+  bool completed{};
+  return evaluate_virtual_destination(tree,dst,nullptr,observed,total,ua,completed,err,stop);
+}
+
+bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src,
+    const fitch_options& algorithm,source_search_limits limits,working_fitch_index_metrics& observed,
+    source_search_result& out,error& err,ogi::stop_token stop) const noexcept {
+  out={};out.src=src;err={};
+  if(!index_||!memory_||tree_!=&tree||index_->tree_!=&tree||epoch_!=index_->epoch_||!index_->ready_||
+      !tree.usable()||tree.trial_pending()||tree.source()!=index_->source_||!limits.radius||
+      algorithm.trial_scoring!=fitch_trial_scoring::sparse||!algorithm.source_removal_reuse||
+      !algorithm.numeric_source_removal||!index_->sparse_.initialized()||
+      tree.node_slots()!=index_->dense_.size()||tree.live_node_count()!=index_->order_.size())
+    return fail(err,errc::invalid_graph,src,"direct source search needs its current unmodified sparse MAIN");
+  const auto started=now();
+  struct accounting {
+    const query_scratch& scratch;working_fitch_index_metrics& observed;uint64_t started;
+    ~accounting(){const auto bytes=scratch.payload_bytes();
+      if(bytes>observed.query_workspace_bytes)observed.query_workspace_bytes=bytes;
+      const auto ended=now();if(ended>=started){const auto elapsed=ended-started;
+        observed.query_ns=elapsed>__UINT64_MAX__-observed.query_ns?__UINT64_MAX__:observed.query_ns+elapsed;}}
+  } account{scratch_,observed,started};
+  const auto stopped=[&]() noexcept {
+    if(!stop.stop_requested())return false;
+    out.cancelled=observed.query_cancelled=true;
+    fail(err,errc::unsupported,out.pairs_considered,"direct source search cancelled");return true;
+  };
+  if(stopped())return false;
+  if(!limits.max_pairs){out.limit_reached=true;return true;}
+  if(!begin_virtual_source(tree,src,algorithm,observed,err,stop)){
+    out.cancelled=observed.query_cancelled;return false;
+  }
+  auto& cohort=scratch_.cohort;const auto parent=cohort.parent;
+  out.forest_ready=true;out.forest_total=cohort.numeric_total;
+  // Removing the attachment relaxes exactly one connection. The detached
+  // source's intrinsic costs remain in numeric_total, including suppressed
+  // parent retirement and the residual fixed-UA closure. Every graft adds0/1
+  // per coordinate; an equal lower bound cannot strictly improve TOTAL.
+  if(cohort.numeric_total>=limits.strict_upper){out.source_pruned=out.completed=true;return true;}
   const auto cannot_win=[&](uint64_t total,uint64_t dst) noexcept {
     return total>=limits.strict_upper||(out.found&&(total>out.total||(total==out.total&&dst>=out.dst)));
   };
@@ -125,67 +246,16 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
     if(stopped())return false;
     if(out.pairs_considered==limits.max_pairs){out.limit_reached=true;return true;}
     if(!add(out.pairs_considered,1,err))return false;
-    if(cohort.suppressed&&dst==cohort.bridge){return add(out.pairs_invalid,1,err);}
-    if(!add(observed.query_attempts,1,err))return false;
-    uint64_t destination{},destination_parent{};
-    if(!key(dst,destination)||!residual_parent(destination,destination_parent)||destination_parent==spr_no_id)
-      return fail(err,errc::invalid_graph,dst,"direct graft has no residual incoming edge");
-    // Only source/destination OUTPUT deviations seed a graft. Parent hidden
-    // support still participates in propagation, but cannot change an equal
-    // child message at a coordinate absent from both output streams.
-    const auto* source_cells=index_->sparse_.row_at(size_t(source_row));
-    const auto* destination_cells=index_->sparse_.row_at(size_t(destination));
-    if(!source_cells||!destination_cells)return fail(err,errc::invalid_graph,dst,"direct graft baseline row is absent");
-    const auto* source_patch=index_->numeric_row_at(cohort,source_row);
-    const auto* destination_patch=index_->numeric_row_at(cohort,destination);
-    const sparse_cell* cells[4]{source_cells->cells.data(),destination_cells->cells.data(),
-      source_patch&&source_patch->count?cohort.numeric_cells.data()+size_t(source_patch->begin):nullptr,
-      destination_patch&&destination_patch->count?cohort.numeric_cells.data()+size_t(destination_patch->begin):nullptr};
-    const size_t counts[4]{source_cells->cells.size(),destination_cells->cells.size(),
-      source_patch?size_t(source_patch->count):0,destination_patch?size_t(destination_patch->count):0};
-    size_t cursors[4]{};uint64_t total=cohort.numeric_total;
-    for(;;){
-      if(stopped())return false;
-      uint64_t site=spr_no_id;
-      for(unsigned i=0;i<4;++i){
-        while(cursors[i]<counts[i]&&cells[i][cursors[i]].mask==index_->sparse_.reference(size_t(cells[i][cursors[i]].site)))++cursors[i];
-        if(cursors[i]<counts[i]&&cells[i][cursors[i]].site<site)site=cells[i][cursors[i]].site;
-      }
-      if(site==spr_no_id)break;
-      for(unsigned i=0;i<4;++i)if(cursors[i]<counts[i]&&cells[i][cursors[i]].site==site)++cursors[i];
-      if(!add(observed.sparse_seed_sites,1,err))return false;
-      sparse_cell a{},b{};
-      if(!index_->numeric_value(cohort,source_row,site,a,err)||!index_->numeric_value(cohort,destination,site,b,err)||
-          !add(observed.sparse_support_lookups,2,err))return false;
-      const auto intersection=uint8_t(a.mask&b.mask);
-      auto message=intersection?intersection:uint8_t(a.mask|b.mask);
-      uint64_t old_sum{},new_sum=intersection?0:1;
-      if(!add(observed.node_site_cells,1,err)||!add(observed.edge_site_cells,2,err)||!add(observed.sparse_row_sites,1,err))return false;
-      auto old_message=b.mask;auto row=destination_parent;uint64_t depth{};
-      while(message!=old_message&&row!=spr_no_id){
-        if(stopped())return false;
-        if(++depth>index_->order_.size())return fail(err,errc::invalid_graph,dst,"direct graft ancestor cycle");
-        sparse_cell old{};if(!index_->numeric_value(cohort,row,site,old,err))return false;
-        auto current=old;
-        const auto* owner=index_->sparse_.row_at(size_t(row));const auto* patch=index_->numeric_row_at(cohort,row);
-        if(!owner)return fail(err,errc::invalid_graph,row,"direct graft ancestor support is absent");
-        const auto degree=patch?patch->degree:owner->degree;
-        const auto fixed=row==0?index_->sparse_.value(0,site).mask:uint8_t{};
-        if(!sparse_replace(current.counts,old_message,message,err)||
-            !sparse_reduce(current.counts,degree,fixed,current.mask,current.cost,err)||
-            !add(old_sum,old.cost,err)||!add(new_sum,current.cost,err)||
-            !add(observed.sparse_support_lookups,1,err)||!add(observed.sparse_edge_deltas,1,err)||
-            !add(observed.node_site_cells,1,err)||!add(observed.edge_site_cells,2,err)||
-            !add(observed.sparse_row_sites,1,err)||!add(observed.ancestor_visits,1,err))return false;
-        old_message=old.mask;message=current.mask;
-        if(!residual_parent(row,row))return false;
-      }
-      if(new_sum<old_sum||new_sum-old_sum>1)
-        return fail(err,errc::invalid_graph,site,"direct graft attachment is not a unit forest increment");
-      if(!add(total,new_sum-old_sum,err))return false;
-      if(cannot_win(total,dst))return add(out.pairs_pruned,1,err);
+    if(cohort.suppressed&&dst==cohort.bridge)return add(out.pairs_invalid,1,err);
+    if(out.found&&!out.total&&dst>=out.dst)return add(out.pairs_pruned,1,err);
+    auto cutoff=limits.strict_upper-1;
+    if(out.found){const auto tied=out.total-uint64_t(dst>=out.dst);if(tied<cutoff)cutoff=tied;}
+    uint64_t total{},ua{};bool completed{};
+    if(!evaluate_virtual_destination(tree,dst,&cutoff,observed,total,ua,completed,err,stop)){
+      out.cancelled=observed.query_cancelled;return false;
     }
-    if(!add(out.pairs_exact,1,err)||!add(observed.queries,1,err)||!add(observed.sparse_trial_objectives,1,err))return false;
+    if(!completed)return add(out.pairs_pruned,1,err);
+    if(!add(out.pairs_exact,1,err))return false;
     if(!cannot_win(total,dst)){out.found=true;out.dst=dst;out.lca=lca;out.total=total;}
     return true;
   };
