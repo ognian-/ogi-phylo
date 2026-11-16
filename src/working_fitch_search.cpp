@@ -273,6 +273,35 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
   // parent retirement and the residual fixed-UA closure. Every graft adds0/1
   // per coordinate; an equal lower bound cannot strictly improve TOTAL.
   if(cohort.numeric_total>=limits.strict_upper){out.source_pruned=out.completed=true;return true;}
+  if(index_->leaf_allele_counts_ready_&&tree.node_at(src).kind==node_kind::leaf){
+    uint64_t extent{};
+    if(!cohort.numeric_priority_ready||!checked_mul(index_->sites_.size(),4,extent)||
+        extent!=index_->leaf_allele_counts_.size())
+      return fail(err,errc::invalid_graph,src,"private-leaf source bound has no complete current counts");
+    const auto row=index_->dense_[size_t(src)]-1;auto lower=cohort.numeric_total;
+    for(const auto site:cohort.numeric_savings){
+      if(stopped())return false;
+      if(site>=index_->sites_.size())return fail(err,errc::invalid_graph,site,"private-leaf priority coordinate is absent");
+      if(!add(observed.sparse_support_lookups,1,err))return false;
+      const auto source_mask=index_->sparse_.value(size_t(row),site).mask;
+      unsigned allele{};while(allele<4&&source_mask!=uint8_t(1U<<allele))++allele;
+      if(allele==4)continue;
+      const auto count=index_->leaf_allele_counts_[size_t(site)*4+allele];
+      if(!count)return fail(err,errc::invalid_graph,site,"private-leaf counts omit the actual source allele");
+      if(count!=1)continue;
+      if(!add(observed.sparse_support_lookups,1,err))return false;
+      const auto fixed_ua=index_->sparse_.value(0,site).mask;
+      if(!fixed_ua||fixed_ua>15)return fail(err,errc::invalid_graph,site,"private-leaf source bound has no actual UA mask");
+      if(fixed_ua&source_mask)continue;
+      // This state occurs in no residual observation or fixed UA. Reattaching
+      // it anywhere costs one, independently at each distinct saving site.
+      if(!add(lower,1,err))return false;
+      if(lower>=limits.strict_upper){
+        if(stopped())return false;
+        out.source_pruned=out.completed=true;return true;
+      }
+    }
+  }
   const auto cannot_win=[&](uint64_t total,uint64_t dst) noexcept {
     return total>=limits.strict_upper||(out.found&&(total>out.total||(total==out.total&&dst>=out.dst)));
   };

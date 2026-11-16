@@ -18,6 +18,10 @@ class scan_index {
   buffer<int32_t> sites_;
   buffer<uint8_t> masks_;
   buffer<uint64_t> support_rows_,support_cache_;
+  // Shared immutable physical-leaf allele counts, four entries per active
+  // site. Present only on the dedicated event-baseline optimizer route.
+  buffer<uint64_t> leaf_allele_counts_;
+  bool leaf_allele_counts_ready_{};
   sparse_support sparse_;
   uint64_t sparse_payload_{},sparse_records_{}; // diagnostic cache, refreshed only at owned publication
   uint8_t support_planes_[fitch_support_cache_capacity]{};
@@ -35,6 +39,7 @@ class scan_index {
   void observe_preparation(working_fitch_index_metrics&) const noexcept;
   bool initialize_sparse(working_fitch_index_metrics&,error&,ogi::stop_token={}) noexcept;
   void refresh_sparse_metrics() noexcept;
+  bool initialize_leaf_allele_counts(const working_tree&,error&,ogi::stop_token) noexcept;
   bool prepare_common(const working_tree&,const fitch_options&,working_fitch_leaf_access,
                       working_fitch_index_metrics&,error&,const support_row_plan*,bool,ogi::stop_token,bool event_sparse=false) noexcept;
   struct support_patch {uint64_t child{};uint8_t mode{};}; // remove/add/change
@@ -179,7 +184,8 @@ class scan_index {
   };
   explicit scan_index(memory_budget& memory,uint64_t growth_rows=0) noexcept : memory_{memory},
     dense_{memory,true},order_{memory,true},parents_{memory,true},costs_{memory,true},
-    sites_{memory,true},masks_{memory,true},support_rows_{memory,true},support_cache_{memory,true},sparse_{memory},
+    sites_{memory,true},masks_{memory,true},support_rows_{memory,true},support_cache_{memory,true},
+    leaf_allele_counts_{memory,true},sparse_{memory},
     growth_rows_{growth_rows},growth_remaining_{growth_rows} {}
   scan_index(const scan_index&)=delete;
   scan_index& operator=(const scan_index&)=delete;

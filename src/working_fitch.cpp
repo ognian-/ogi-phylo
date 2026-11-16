@@ -446,6 +446,7 @@ void scan_index::release() noexcept {
   parents_=buffer<uint64_t>{memory_,true}; costs_=buffer<uint64_t>{memory_,true};
   sites_=buffer<int32_t>{memory_,true}; masks_=buffer<uint8_t>{memory_,true};
   support_rows_=buffer<uint64_t>{memory_,true};support_cache_=buffer<uint64_t>{memory_,true};
+  leaf_allele_counts_=buffer<uint64_t>{memory_,true};leaf_allele_counts_ready_=false;
   sparse_.reset();
   sparse_payload_=sparse_records_=0;
 }
@@ -458,7 +459,7 @@ bool scan_index::narrow_growth_plan(uint64_t remaining,error& err) noexcept {
 uint64_t scan_index::retained_payload_bytes() const noexcept {
   auto bytes=payload_bound(masks_.capacity(),sites_.capacity(),sizeof(int32_t));
   const uint64_t counts[]{dense_.capacity(),order_.capacity(),parents_.capacity(),costs_.capacity(),
-    support_rows_.capacity(),support_cache_.capacity()};
+    support_rows_.capacity(),support_cache_.capacity(),leaf_allele_counts_.capacity()};
   for (const auto count:counts) bytes=payload_bound(bytes,count,sizeof(uint64_t));
   bytes=payload_bound(bytes,sparse_payload_,1);
   return bytes;
@@ -517,12 +518,76 @@ void scan_index::observe_preparation(working_fitch_index_metrics& out) const noe
   for(size_t row=0;row<sparse_.row_capacity();++row)
     out.sparse_records=payload_bound(out.sparse_records,sparse_.row_at(row)->cells.size(),1);
   out.workspace_bytes=payload_bound(out.workspace_bytes,out.sparse_bytes,1);
+  out.workspace_bytes=payload_bound(out.workspace_bytes,leaf_allele_counts_.capacity(),sizeof(uint64_t));
   if(previous_workspace>out.workspace_bytes)out.workspace_bytes=previous_workspace;
 }
 void scan_index::refresh_sparse_metrics() noexcept {
   sparse_payload_=sparse_.payload_bytes();sparse_records_=0;
   for(size_t row=0;row<sparse_.row_capacity();++row)
     sparse_records_=payload_bound(sparse_records_,sparse_.row_at(row)->cells.size(),1);
+}
+bool scan_index::initialize_leaf_allele_counts(const working_tree& tree,error& err,ogi::stop_token stop) noexcept {
+  leaf_allele_counts_ready_=false;
+  if(!sparse_.initialized()||sparse_.site_count()!=sites_.size()||order_.size()>sparse_.row_capacity()||
+      !leaf_allele_counts_.empty())
+    return fail(err,errc::invalid_graph,0,"private-leaf counts need the completed fresh sparse baseline");
+  const auto stopped=[&](uint64_t at) noexcept {
+    return !stop.stop_requested()||fail(err,errc::unsupported,at,"private-leaf count preparation cancelled");
+  };
+  const auto base=[](uint8_t mask) noexcept {
+    unsigned result{};while(result<4&&mask!=uint8_t(1U<<result))++result;return result;
+  };
+  uint64_t leaves{},extent{};
+  for(size_t row=0;row<order_.size();++row){
+    if(!stopped(row))return false;
+    const auto* value=sparse_.row_at(row);const auto& node=tree.node_at(order_[row]);
+    if(!value||value->leaf!=(node.kind==node_kind::leaf)||(value->leaf&&value->degree))
+      return fail(err,errc::invalid_graph,row,"private-leaf row kind or degree differs");
+    if(value->leaf&&!checked_add(leaves,1,leaves))return fail(err,errc::overflow,row,"private-leaf count overflows");
+  }
+  if(!checked_mul(sites_.size(),4,extent)||extent>__SIZE_MAX__/sizeof(uint64_t))
+    return fail(err,errc::overflow,0,"private-leaf count extent overflows");
+  if(!leaf_allele_counts_.resize(size_t(extent),err))return false;
+  for(size_t site=0;site<sites_.size();++site){
+    if(!stopped(site))return false;
+    const auto reference=base(sparse_.reference(site));
+    if(reference==4)return fail(err,errc::invalid_graph,site,"private-leaf reference is not concrete");
+    leaf_allele_counts_[site*4+reference]=leaves;memory_.note_copy(sizeof(uint64_t));
+  }
+  // The event baseline already consumed each actual leaf genome through its
+  // checked EOF/count gate. Its sparse leaf cells are the complete nondefault
+  // stream, so reference complements require no dense leaf-by-site scan.
+  for(size_t row=0;row<order_.size();++row){
+    if(!stopped(row))return false;
+    const auto* value=sparse_.row_at(row);if(!value->leaf)continue;
+    if(value->cells.size()>tree.node_at(order_[row]).genome.count)
+      return fail(err,errc::invalid_graph,row,"private-leaf sparse events exceed their checked genome stream");
+    uint64_t previous=spr_no_id;
+    for(const auto& cell:value->cells){
+      if(!stopped(cell.site))return false;
+      if(cell.site>=sites_.size()||(previous!=spr_no_id&&cell.site<=previous)||cell.cost)
+        return fail(err,errc::invalid_graph,cell.site,"private-leaf event coordinates or cost differ");
+      previous=cell.site;const auto allele=base(cell.mask),reference=base(sparse_.reference(size_t(cell.site)));
+      if(allele==4||reference==4)return fail(err,errc::invalid_graph,cell.site,"private-leaf event is not concrete");
+      for(const auto count:cell.counts)if(count)
+        return fail(err,errc::invalid_graph,cell.site,"private-leaf event has internal child support");
+      if(allele==reference)continue;
+      auto& old=leaf_allele_counts_[size_t(cell.site)*4+reference];
+      auto& next=leaf_allele_counts_[size_t(cell.site)*4+allele];
+      if(!old)return fail(err,errc::invalid_graph,cell.site,"private-leaf reference complement underflows");
+      uint64_t added{};if(!checked_add(next,1,added))return fail(err,errc::overflow,cell.site,"private-leaf allele count overflows");
+      --old;next=added;memory_.note_copy(2*sizeof(uint64_t));
+    }
+  }
+  for(size_t site=0;site<sites_.size();++site){
+    if(!stopped(site))return false;
+    uint64_t sum{};for(unsigned allele=0;allele<4;++allele)
+      if(!checked_add(sum,leaf_allele_counts_[site*4+allele],sum))
+        return fail(err,errc::overflow,site,"private-leaf allele sum overflows");
+    if(sum!=leaves)return fail(err,errc::invalid_graph,site,"private-leaf allele counts do not cover every physical leaf");
+  }
+  if(!stopped(order_.size()))return false;
+  leaf_allele_counts_ready_=true;return true;
 }
 bool scan_index::initialize_sparse(working_fitch_index_metrics& observed,error& err,ogi::stop_token stop) noexcept {
   if(preparation_algorithm_.trial_scoring!=fitch_trial_scoring::sparse)return true;
@@ -658,6 +723,7 @@ bool scan_index::prepare_common(const working_tree& tree,const fitch_options& al
     if(algorithm.trial_scoring==fitch_trial_scoring::sparse)masks_=buffer<uint8_t>{memory_,true};
     refresh_sparse_metrics();
   }
+  if(event_sparse&&!initialize_leaf_allele_counts(tree,err,cancellation))return false;
   preparing_=parallel;ready_=observed.prepared=!parallel;err={};return true;
 }
 bool scan_index::prepare(const working_tree& tree,const fitch_options& algorithm,
