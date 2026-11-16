@@ -275,7 +275,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     const auto preserved_score=report.score,preserved_ua=report.ua_score;
     report.normalization_before_score=preserved_score;report.normalization_before_ua=preserved_ua;
     report.normalization_after_score=report.normalization_after_ua=0;
-    if(report.materialization_work>options.max_publication_work)
+    if(report.normalization_work>options.max_publication_work)
       return fail(err,errc::overflow,0,"normalization materialization allowance is invalid");
     ordinary_zero_traceback_detail::trace_metrics traced{};
     bool traced_okay{};
@@ -283,9 +283,9 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       working_fitch_detail::sparse_publication_view view{};
       if(!index.publication_view(main,view,err))return false;
       traced_okay=ordinary_zero_traceback_detail::collect_zero_internal_children(main,view,controller,
-        options.max_publication_work-report.materialization_work,zero_children,traced,err,stop);
+        options.max_publication_work-report.normalization_work,zero_children,traced,err,stop);
     }
-    if(!add(report.materialization_work,traced.work,err)||!add(report.normalization_work,traced.work,err)||
+    if(!add(report.normalization_work,traced.work,err)||
        !add(report.normalization_trace_copy_bytes,traced.copy_bytes,err)||
        !add(report.normalization_genome.branch_visits,traced.genome.branch_visits,err)||
        !add(report.normalization_genome.leaf_visits,traced.genome.leaf_visits,err)||
@@ -304,13 +304,13 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     coordinator.retire_binding();index.release();report.score_known=false;
     for(const auto child:zero_children){
       spr_contraction_metrics contraction{};
-      const bool contracted=main.contract_internal(child,options.max_publication_work-report.materialization_work,contraction,err,stop);
+      const bool contracted=main.contract_internal(child,options.max_publication_work-report.normalization_work,contraction,err,stop);
       if(contraction.completed){
         ++report.normalization_contractions;if(!boundary_id)++report.normalization_initial_contractions;
         if(job.normalized)job.normalized(job.accepted_context,{child,report.normalization_contractions,boundary_id,
           preserved_score,preserved_ua,preserved_score,preserved_ua});
       }
-      if(!add(report.materialization_work,contraction.work,err)||!add(report.normalization_work,contraction.work,err)||
+      if(!add(report.normalization_work,contraction.work,err)||
          !add(report.normalization_reparented_edges,contraction.child_edges_reparented,err)||
          !add(report.normalization_splice_ns,contraction.total_ns,err))return false;
       if(!contracted)return false;
@@ -467,12 +467,12 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
   coordinator.retire_binding();
   working_fitch_detail::sparse_publication_view view{};
   if(!index.publication_view(main,view,err))return failure();
-  if(report.materialization_work>options.max_publication_work){
+  if(report.normalization_work>options.max_publication_work){
     fail(err,errc::overflow,0,"final materialization allowance is invalid");return failure();
   }
   spr_publication_detail::metrics publication{};before=clock_ns();
   const bool published=spr_publication_detail::publish(main,view,*job.output,job.output_options,controller,
-    options.max_publication_work-report.materialization_work,publication,err,stop);
+    options.max_publication_work-report.normalization_work,publication,err,stop);
   report.publication_ns=clock_ns()-before;report.assignment=publication.assignment;report.verification=publication.verification;
   if(!add(report.materialization_work,publication.work,err))return failure();
   if(!published)return failure();

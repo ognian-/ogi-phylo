@@ -49,6 +49,9 @@ struct radius_spr_optimizer_report {
   uint64_t ancestor_revalidated{},ancestor_accepted_moves{};
   uint64_t normalization_attempts{},normalization_completed{},normalization_planned_edges{};
   uint64_t normalization_contractions{},normalization_initial_contractions{},normalization_reparented_edges{};
+  // Disjoint actual work prefixes: normalization_work is trace+splice only;
+  // materialization_work is final owned publication only, including failures.
+  // Their sum shares max_publication_work; reprepare has separate metrics.
   uint64_t normalization_work{},materialization_work{},normalization_trace_copy_bytes{},normalization_copy_bytes{};
   uint64_t normalization_ns{},normalization_splice_ns{},normalization_reprepare_attempts{},normalization_reprepares{},normalization_reprepare_ns{};
   uint64_t normalization_before_score{},normalization_before_ua{},normalization_after_score{},normalization_after_ua{};

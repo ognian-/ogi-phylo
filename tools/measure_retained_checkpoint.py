@@ -150,8 +150,8 @@ def validate_report(row, args):
                     row["normalization_contractions"] <= row["normalization_planned_edges"] and
                     row["normalization_initial_contractions"] <= row["normalization_contractions"] and
                     row["normalization_reprepares"] <= row["normalization_reprepare_attempts"] and
-                    row["normalization_work"] <= row["materialization_work"] <= row["optimizer_publication_work_limit"],
-                    "normalization counts exceed their inclusive bounds")
+                    row["normalization_work"] + row["materialization_work"] <= row["optimizer_publication_work_limit"],
+                    "normalization counts or disjoint work exceed their bounds")
             if not row["optimizer_normalize_zero_edges"]:
                 require(not any(row[key] for key in fields if key != "materialization_work"), "disabled normalization reports work")
         if args.spr_ancestor_targets is not None:
