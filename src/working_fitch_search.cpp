@@ -13,6 +13,7 @@ uint64_t now() noexcept {
 }
 
 bool scan_index::rebind_promoted_lane(const working_tree& tree,query_lane& lane,error& err) const noexcept {
+  lane.scratch_.cohort.region_failed=true;
   if(!ready_||tree_!=&tree||!tree.usable()||tree.trial_pending()||tree.source()!=source_||
       lane.index_!=this||lane.tree_!=&tree||!lane.memory_||!lane.epoch_||
       epoch_<=lane.epoch_||epoch_-lane.epoch_!=1||
@@ -81,6 +82,158 @@ bool scan_index::query_lane::begin_virtual_source(const working_tree& tree,uint6
   return begin_source(tree,removal,algorithm,observed,err,stop,true);
 }
 
+bool scan_index::query_lane::region_outside(uint64_t destination,uint64_t site,
+    uint8_t destination_mask,working_fitch_index_metrics& observed,
+    uint8_t& out_mask,error& err,ogi::stop_token stop) const noexcept {
+  auto& data=scratch_.cohort;auto& allowance=scratch_.numeric_budget;
+  struct completion {
+    source_cohort& data;bool okay{};
+    ~completion(){if(!okay)data.region_failed=true;}
+  } guarded{data};
+  if(!index_||!tree_||!memory_||index_->tree_!=tree_||!index_->ready_||epoch_!=index_->epoch_||data.index!=index_||
+      data.tree!=tree_||data.epoch!=epoch_||!data.ready||!data.numeric_ready||
+      !data.direct_cut||!data.numeric_priority_ready||!data.numeric_generation||!allowance.bound||data.region_failed||
+      data.src>=index_->dense_.size()||!index_->dense_[size_t(data.src)]||site>=index_->sites_.size()||
+      site>=data.numeric_site_map.size()||!destination_mask||destination_mask>15)
+    return fail(err,errc::invalid_graph,site,"region outside needs its current saving-coordinate forest");
+  const auto root=tree_->root();
+  if(index_->order_.empty()||index_->order_[0]!=root||root>=index_->dense_.size()||
+      index_->dense_[size_t(root)]!=1||index_->parents_.empty()||index_->parents_[0]!=spr_no_id)
+    return fail(err,errc::invalid_graph,root,"region outside row0 is not its prepared actual UA");
+  const auto& saving=data.numeric_site_map[size_t(site)];
+  if(saving.generation!=data.numeric_generation||saving.removed_cost<=saving.added_cost)
+    return fail(err,errc::invalid_graph,site,"region outside coordinate is not a current cut saving");
+  const auto take=[&](uint64_t count=1) noexcept {
+    if(stop.stop_requested()){observed.query_cancelled=true;
+      return fail(err,errc::unsupported,allowance.spent,"region outside cancelled");}
+    if(allowance.spent>allowance.work||count>allowance.work-allowance.spent)
+      return fail(err,errc::resource_limit,allowance.spent,"region outside cumulative numerical work exhausted");
+    allowance.spent+=count;return add(observed.numeric_source_work,count,err);
+  };
+  const auto peak=[&](uint64_t numeric) noexcept {
+    if(numeric>observed.numeric_source_workspace_bytes)observed.numeric_source_workspace_bytes=numeric;
+    const auto held=data.payload_bytes(),part=data.numeric_payload_bytes(),all=scratch_.payload_bytes();
+    const auto structural=held==__UINT64_MAX__||held<part?__UINT64_MAX__:held-part;
+    const auto other=all==__UINT64_MAX__||all<held?__UINT64_MAX__:all-held;
+    const auto source=structural>__UINT64_MAX__-numeric?__UINT64_MAX__:structural+numeric;
+    const auto query=other>__UINT64_MAX__-source?__UINT64_MAX__:other+source;
+    if(source>observed.source_workspace_bytes)observed.source_workspace_bytes=source;
+    if(query>observed.query_workspace_bytes)observed.query_workspace_bytes=query;
+  };
+  const auto reserve=[&](auto& values,size_t count) noexcept {
+    if(count<=values.capacity())return true;
+    uint64_t extra{},overlap{};const auto live=data.numeric_payload_bytes();
+    if(!checked_mul(count,sizeof(values[0]),extra)||!checked_add(live,extra,overlap))
+      return fail(err,errc::overflow,count,"region outside storage extent overflows");
+    if(overlap>allowance.bytes)return fail(err,errc::resource_limit,overlap,"region outside payload/growth overlap exceeds limit");
+    if(!take()||!values.reserve(count,err))return false;
+    peak(overlap);return true;
+  };
+  if(!take())return false;
+  if(data.numeric_payload_bytes()>allowance.bytes)
+    return fail(err,errc::resource_limit,site,"region outside retained payload exceeds limit");
+  constexpr size_t cache_slots=1024;
+  if(data.region_support.empty()){
+    if(!reserve(data.region_support,cache_slots)||!take(cache_slots)||!data.region_support.resize(cache_slots,err)||
+        !add(observed.numeric_source_map_initializations,cache_slots,err))return false;
+    memory_->note_copy(cache_slots*sizeof(region_support_slot));
+  }
+  if(data.region_support.size()!=cache_slots)
+    return fail(err,errc::invalid_graph,site,"region outside cache extent differs");
+  const auto source_row=index_->dense_[size_t(data.src)]-1;
+  const auto parent=[&](uint64_t row,uint64_t& next) noexcept {
+    if(row>=index_->parents_.size()||row==data.numeric_absent||row==source_row)
+      return fail(err,errc::invalid_graph,row,"region outside row is outside its residual component");
+    auto id=index_->parents_[size_t(row)];
+    if(data.suppressed&&id==data.parent){
+      if(data.numeric_absent>=index_->parents_.size())
+        return fail(err,errc::invalid_graph,data.parent,"region outside suppressed parent is absent");
+      id=index_->parents_[size_t(data.numeric_absent)];
+    }
+    if(id==spr_no_id){next=spr_no_id;return true;}
+    if(id>=index_->dense_.size()||!index_->dense_[size_t(id)])
+      return fail(err,errc::invalid_graph,id,"region outside residual parent is absent");
+    next=index_->dense_[size_t(id)]-1;
+    if(!add(observed.parent_dependency_visits,1,err))return false;
+    return true;
+  };
+  const auto slot=[&](uint64_t row) noexcept -> region_support_slot& {
+    const auto hash=(row*0x9e3779b97f4a7c15ULL)^(site*0xbf58476d1ce4e5b9ULL);
+    return data.region_support[size_t(hash&(cache_slots-1))];
+  };
+  const auto matches=[&](const region_support_slot& value,uint64_t row) noexcept {
+    return value.generation==data.numeric_generation&&value.epoch==epoch_&&value.row==row&&value.site==site;
+  };
+  // Removing this child from the parent-side support leaves exactly the
+  // residual component's optimum message at that parent. No scalar/UA output
+  // is inferred from this mask; only the unit attachment TOTAL is used.
+  const auto outside=[&](const region_support_slot& support,uint8_t child,uint8_t& result) noexcept {
+    if(!take(4))return false;
+    uint64_t maximum{};uint8_t mask{};
+    for(unsigned state=0;state<4;++state){
+      const auto remove=uint64_t((child&(1U<<state))!=0);
+      if(support.counts[state]<remove)return fail(err,errc::invalid_graph,site,"region outside child support underflows");
+      const auto count=support.counts[state]-remove;
+      if(count>maximum){maximum=count;mask=uint8_t(1U<<state);}
+      else if(count==maximum)mask=uint8_t(mask|(1U<<state));
+    }
+    if(!maximum||!mask)return fail(err,errc::invalid_graph,site,"region outside outside component is empty");
+    result=mask;return true;
+  };
+  uint64_t target{};if(!parent(destination,target))return false;
+  if(target==spr_no_id)return fail(err,errc::invalid_graph,destination,"region outside has no residual incoming edge");
+  auto& path=data.region_path;path.clear();auto current=target;uint64_t visits{};
+  region_support_slot anchor{};
+  while(current){
+    if(!take())return false;
+    if(++visits>index_->order_.size())return fail(err,errc::invalid_graph,current,"region outside ancestor cycle");
+    const auto cached=slot(current);
+    if(matches(cached,current)){anchor=cached;break;}
+    if(path.size()==path.capacity()){
+      const auto bound=index_->order_.size(),old=path.capacity();
+      if(path.size()>=bound)return fail(err,errc::invalid_graph,current,"region outside ancestor extent exceeds tree");
+      const auto capacity=old?(old>bound-old?bound:old*2):(bound<16?bound:size_t{16});
+      if(!reserve(path,capacity))return false;
+    }
+    if(!path.push(current,err))return false;
+    memory_->note_copy(sizeof(uint64_t));
+    if(!parent(current,current))return false;
+    if(current==spr_no_id)return fail(err,errc::invalid_graph,target,"region outside path missed its UA");
+  }
+  uint8_t fixed{};
+  if(!current){
+    if(!take()||!add(observed.numeric_source_lookups,1,err))return false;
+    fixed=index_->sparse_.value(0,site).mask;
+    if(!fixed||fixed>15||(fixed&(fixed-1)))return fail(err,errc::invalid_graph,site,"region outside UA is not its actual fixed singleton");
+  }
+  while(!path.empty()){
+    const auto row=path[path.size()-1];
+    if(!take()||!path.resize(path.size()-1,err))return false;
+    sparse_cell value{};if(!index_->numeric_value(data,row,site,value,err)||
+        !add(observed.numeric_source_lookups,1,err))return false;
+    const auto* owner=index_->sparse_.row_at(size_t(row));const auto* patch=index_->numeric_row_at(data,row);
+    const auto degree=patch?patch->degree:(owner?owner->degree:0);
+    if(!owner||owner->leaf||!degree||!value.mask||value.mask>15)
+      return fail(err,errc::invalid_graph,row,"region outside parent has no residual child support");
+    uint8_t incoming=fixed;
+    if(current&&!outside(anchor,value.mask,incoming))return false;
+    region_support_slot next{};next.generation=data.numeric_generation;next.epoch=epoch_;next.row=row;next.site=site;next.outside=incoming;
+    for(unsigned state=0;state<4;++state){
+      if(value.counts[state]>degree||!checked_add(value.counts[state],uint64_t((incoming&(1U<<state))!=0),next.counts[state]))
+        return fail(err,errc::invalid_graph,row,"region outside parent support exceeds degree");
+    }
+    if(!take(4)||!add(observed.numeric_source_node_site_cells,1,err)||
+        !add(observed.numeric_source_edge_site_cells,2,err))return false;
+    slot(row)=next;memory_->note_copy(sizeof(region_support_slot));anchor=next;current=row;
+  }
+  uint8_t message=fixed;
+  if(target&&!outside(anchor,destination_mask,message))return false;
+  if(!take())return false;
+  if(target&&(!add(observed.numeric_source_node_site_cells,1,err)||
+      !add(observed.numeric_source_edge_site_cells,1,err)))return false;
+  out_mask=message;guarded.okay=true;return true;
+}
+
 bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tree,uint64_t dst,
     const uint64_t* max_total,working_fitch_index_metrics& observed,uint64_t& out_total,uint64_t& out_ua,
     bool& completed,error& err,ogi::stop_token stop,bool ancestor) const noexcept {
@@ -92,6 +245,7 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
     return fail(err,errc::invalid_graph,dst,"virtual graft has no current exact removal forest");
   const auto stopped=[&]() noexcept {
     if(!stop.stop_requested())return false;
+    scratch_.cohort.region_failed=true;
     observed.query_cancelled=true;
     fail(err,errc::unsupported,dst,"virtual graft cancelled at a coordinate boundary");return true;
   };
@@ -280,12 +434,13 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
     return fail(err,errc::invalid_graph,src,"direct source search needs its current unmodified sparse MAIN");
   const auto started=now();
   struct accounting {
-    const query_scratch& scratch;working_fitch_index_metrics& observed;uint64_t started;
+    query_scratch& scratch;working_fitch_index_metrics& observed;error& problem;uint64_t started;
     ~accounting(){const auto bytes=scratch.payload_bytes();
+      if(problem.code!=errc::none)scratch.cohort.region_failed=true;
       if(bytes>observed.query_workspace_bytes)observed.query_workspace_bytes=bytes;
       const auto ended=now();if(ended>=started){const auto elapsed=ended-started;
         observed.query_ns=elapsed>__UINT64_MAX__-observed.query_ns?__UINT64_MAX__:observed.query_ns+elapsed;}}
-  } account{scratch_,observed,started};
+  } account{scratch_,observed,err,started};
   const auto stopped=[&]() noexcept {
     if(!stop.stop_requested())return false;
     out.cancelled=observed.query_cancelled=true;
@@ -349,6 +504,17 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
       }
     }
   }
+  struct region_account {
+    const source_cohort& data;memory_budget& memory;working_fitch_index_metrics& observed;
+    uint64_t copies,allocations;
+    ~region_account(){const auto bytes=data.numeric_payload_bytes();
+      if(bytes>observed.numeric_source_payload_bytes)observed.numeric_source_payload_bytes=bytes;
+      const auto moved=memory.tracked_copy_bytes()-copies,allocated=memory.allocation_count()-allocations;
+      observed.numeric_source_copy_bytes=moved>__UINT64_MAX__-observed.numeric_source_copy_bytes?
+        __UINT64_MAX__:observed.numeric_source_copy_bytes+moved;
+      observed.scratch_allocations=allocated>__UINT64_MAX__-observed.scratch_allocations?
+        __UINT64_MAX__:observed.scratch_allocations+allocated;}
+  } region_observation{cohort,*memory_,observed,memory_->tracked_copy_bytes(),memory_->allocation_count()};
   const auto cannot_win=[&](uint64_t total,uint64_t dst) noexcept {
     return total>=limits.strict_upper||(out.found&&(total>out.total||(total==out.total&&dst>=out.dst)));
   };
@@ -368,6 +534,67 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
     if(!add(out.pairs_exact,1,err))return false;
     if(!cannot_win(total,dst)){out.found=true;out.dst=dst;out.lca=lca;out.total=total;}
     return true;
+  };
+  const auto skip_region=[&](uint64_t region,uint64_t remaining,bool& skipped) noexcept {
+    skipped=false;
+    if(limits.radius!=2||remaining!=1||tree.node_at(region).child_count<15)return true;
+    uint64_t raw_count{};
+    if(!checked_add(tree.node_at(region).child_count,1,raw_count))
+      return fail(err,errc::overflow,region,"direct destination region extent overflows");
+    if(out.pairs_considered>limits.max_pairs)
+      return fail(err,errc::invalid_graph,region,"direct destination pair prefix exceeds its allowance");
+    if(raw_count>limits.max_pairs-out.pairs_considered)return true; // Exact legacy prefix instead.
+    auto cutoff=limits.strict_upper-1;
+    if(out.found&&out.total<cutoff)cutoff=out.total; // Keep EVERY potentially winning ID tie.
+    if(!cohort.numeric_priority_ready||cohort.region_failed||region>=index_->dense_.size()||
+        !index_->dense_[size_t(region)]||region==tree.root()||region==src)
+      return fail(err,errc::invalid_graph,region,"direct region needs its current lateral removal forest");
+    const auto row=index_->dense_[size_t(region)]-1,source_row=index_->dense_[size_t(src)]-1;
+    const auto* owner=index_->sparse_.row_at(size_t(row));
+    if(!owner||owner->leaf||owner->degree!=tree.node_at(region).child_count||index_->numeric_row_at(cohort,row))
+      return fail(err,errc::invalid_graph,region,"direct destination region is not an unchanged lateral subtree");
+    auto& allowance=scratch_.numeric_budget;
+    const auto take=[&](uint64_t count) noexcept {
+      if(stopped())return false;
+      if(!allowance.bound||allowance.spent>allowance.work||count>allowance.work-allowance.spent)
+        return fail(err,errc::resource_limit,allowance.spent,"destination region cumulative numerical work exhausted");
+      allowance.spent+=count;return add(observed.numeric_source_work,count,err);
+    };
+    auto lower=cohort.numeric_total;
+    for(const auto site:cohort.numeric_savings){
+      if(!take(2))return false;
+      if(site>=cohort.numeric_site_map.size())return fail(err,errc::invalid_graph,site,"destination region saving is absent");
+      const auto& saving=cohort.numeric_site_map[size_t(site)];
+      if(saving.generation!=cohort.numeric_generation||saving.removed_cost<=saving.added_cost)
+        return fail(err,errc::invalid_graph,site,"destination region coordinate is not a current cut saving");
+      sparse_cell source{},inside{};
+      if(!index_->numeric_value(cohort,source_row,site,source,err)||!add(observed.numeric_source_lookups,1,err))return false;
+      if(!index_->numeric_value(cohort,row,site,inside,err)||!add(observed.numeric_source_lookups,1,err))return false;
+      if(!source.mask||source.mask>15||!inside.mask||inside.mask>15)
+        return fail(err,errc::invalid_graph,site,"destination region component mask is invalid");
+      if(source.mask&inside.mask)continue;
+      auto candidate_union=inside.mask;
+      if(!take(4))return false;
+      for(unsigned state=0;state<4;++state){
+        if(inside.counts[state]>owner->degree)
+          return fail(err,errc::invalid_graph,site,"destination region child support exceeds its degree");
+        if(inside.counts[state])candidate_union=uint8_t(candidate_union|(1U<<state));
+      }
+      if(source.mask&candidate_union)continue;
+      uint8_t outside{};
+      // U is only a union bound. Subtract the ACTUAL R mask when obtaining O_R.
+      if(!region_outside(row,site,inside.mask,observed,outside,err,stop))return false;
+      if(!outside||outside>15)return fail(err,errc::invalid_graph,site,"destination region outside mask is invalid");
+      if(source.mask&outside)continue;
+      if(!add(lower,1,err))return false;
+      if(lower>cutoff)break;
+    }
+    if(lower<=cutoff)return true;
+    if(stopped())return false;
+    const auto invalid=uint64_t(cohort.suppressed&&region==cohort.bridge),legal=raw_count-invalid;
+    if(!add(out.pairs_considered,raw_count,err)||!add(out.pairs_invalid,invalid,err)||
+        !add(out.pairs_pruned,legal,err)||!add(out.pairs_region_skipped,legal,err)||!add(out.regions_pruned,1,err))return false;
+    skipped=true;return true;
   };
   // Same lateral-radius geometry as the ordinary cursor, but no pending WORK
   // or per-destination structural buffers. The binary sibling edge is an
@@ -392,7 +619,9 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
       if(sibling.child!=previous){
         const auto subtree=sibling.child;auto destination=subtree;uint64_t depth{},visits{};
         const auto remaining=limits.radius-ascent;
-        for(;;){
+        bool region_skipped{};
+        if(!skip_region(subtree,remaining,region_skipped)){out.cancelled=observed.query_cancelled;return false;}
+        if(!region_skipped)for(;;){
           if(++visits>index_->order_.size())return fail(err,errc::invalid_graph,destination,"direct destination traversal cycle");
           if(!score_destination(destination,lca))return false;
           if(out.limit_reached)return true;

@@ -46,6 +46,9 @@ struct radius_spr_optimizer_report {
   // on the exact same MAIN/index basis; excluded from fresh query/work counts.
   uint64_t sources_reused{};
   uint64_t pairs_considered{},pairs_exact{},pairs_pruned{},pairs_invalid{};
+  // Whole destination regions proven and legal pairs not individually visited.
+  // Skipped pairs also count as pruned, with no exact/query credit.
+  uint64_t regions_pruned{},pairs_region_skipped{};
   uint64_t candidates_retained{},candidates_revalidated{},candidates_invalid{},candidates_rejected{},candidates_recycled{};
   uint64_t accepted_moves{},promotions{},changed_nodes{},changed_sources{};
   uint64_t neighborhood_visits{};

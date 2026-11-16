@@ -129,7 +129,9 @@ bool run_source_job(source_job& job,ogi::stop_token stop) noexcept {
     const bool okay=job.query->search_source(*job.working,job.sources[size_t(i)],job.algorithm,
       {.radius=job.radius,.max_pairs=remaining,.strict_upper=job.strict_upper,.include_ancestors=job.include_ancestors},job.metrics,result,job.problem,stop);
     if(!add(job.pairs,result.pairs_considered,job.problem)||!add(job.exact,result.pairs_exact,job.problem)||
-       !add(job.cutoffs,result.pairs_pruned,job.problem)||!add(job.invalid,result.pairs_invalid,job.problem))return false;
+       !add(job.cutoffs,result.pairs_pruned,job.problem)||!add(job.invalid,result.pairs_invalid,job.problem)||
+       !add(job.regions_pruned,result.regions_pruned,job.problem)||
+       !add(job.pairs_region_skipped,result.pairs_region_skipped,job.problem))return false;
     job.pruned+=result.source_pruned;job.cancelled|=result.cancelled;
     auto& out=job.candidates[size_t(i)];out={result.src,result.dst,result.lca,result.total,job.epoch,result.found,result.completed};
     if(!okay)return false;
@@ -448,7 +450,9 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
         for(size_t i=0;i<count;++i){const auto& task=jobs[i];
           if(!add(report.sources_visited,task.visited,err)||!add(report.sources_pruned,task.pruned,err)||
              !add(report.pairs_considered,task.pairs,err)||!add(report.pairs_exact,task.exact,err)||
-             !add(report.pairs_pruned,task.cutoffs,err)||!add(report.pairs_invalid,task.invalid,err)||!merge(report.search,task.metrics,err))return false;
+             !add(report.pairs_pruned,task.cutoffs,err)||!add(report.pairs_invalid,task.invalid,err)||
+             !add(report.regions_pruned,task.regions_pruned,err)||!add(report.pairs_region_skipped,task.pairs_region_skipped,err)||
+             !merge(report.search,task.metrics,err))return false;
           limited|=task.limited;
         }
         if(!searched)return false;
@@ -487,7 +491,9 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
             before=clock_ns();const bool recycled=run_source_job(retry,stop);report.search_ns+=clock_ns()-before;
             if(!add(report.sources_visited,retry.visited,err)||!add(report.sources_pruned,retry.pruned,err)||
                !add(report.pairs_considered,retry.pairs,err)||!add(report.pairs_exact,retry.exact,err)||
-               !add(report.pairs_pruned,retry.cutoffs,err)||!add(report.pairs_invalid,retry.invalid,err)||!merge(report.search,retry.metrics,err))return false;
+               !add(report.pairs_pruned,retry.cutoffs,err)||!add(report.pairs_invalid,retry.invalid,err)||
+             !add(report.regions_pruned,retry.regions_pruned,err)||!add(report.pairs_region_skipped,retry.pairs_region_skipped,err)||
+             !merge(report.search,retry.metrics,err))return false;
             if(!recycled)return false;
             limited|=retry.limited;
             if(current.found){const auto result=accept(current);if(result<0)return false;}

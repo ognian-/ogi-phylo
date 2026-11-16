@@ -468,6 +468,7 @@ uint64_t scan_index::retained_payload_bytes() const noexcept {
   return bytes;
 }
 bool scan_index::bind_lane(const working_tree& tree,memory_budget& scratch,query_lane& out,error& err) const noexcept {
+  out.scratch_.cohort.region_failed=true;
   if (!ready_ || !tree_ || !source_ || !tree_->usable() || tree_->trial_pending() ||
       !tree.usable() || tree.trial_pending() || tree.source()!=source_ || tree_->source()!=source_ ||
       !source_->finalized || &scratch==tree.memory() || &scratch==source_->memory || !scratch.limit())

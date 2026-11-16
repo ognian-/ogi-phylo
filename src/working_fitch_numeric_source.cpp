@@ -22,7 +22,9 @@ uint64_t scan_index::source_cohort::numeric_payload_bytes() const noexcept {
   bytes=payload(bytes,numeric_previous.capacity(),sizeof(numeric_delta));
   bytes=payload(bytes,numeric_next.capacity(),sizeof(numeric_delta));
   bytes=payload(bytes,numeric_site_map.capacity(),sizeof(numeric_site_slot));
-  return payload(bytes,numeric_savings.capacity(),sizeof(uint64_t));
+  bytes=payload(bytes,numeric_savings.capacity(),sizeof(uint64_t));
+  bytes=payload(bytes,region_support.capacity(),sizeof(region_support_slot));
+  return payload(bytes,region_path.capacity(),sizeof(uint64_t));
 }
 const scan_index::numeric_row* scan_index::numeric_row_at(const source_cohort& data,uint64_t row) const noexcept {
   if(row>=data.numeric_map.size())return nullptr;

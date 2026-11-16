@@ -19,6 +19,7 @@ struct source_job {
   bool include_ancestors{};
   working_fitch_index_metrics metrics{};
   uint64_t visited{},pruned{},pairs{},exact{},cutoffs{},invalid{};
+  uint64_t regions_pruned{},pairs_region_skipped{};
   bool completed{},limited{},cancelled{},okay{};
   error problem{};
 };

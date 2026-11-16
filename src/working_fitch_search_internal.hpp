@@ -20,6 +20,9 @@ struct source_search_limits {
 struct source_search_result {
   uint64_t src{spr_no_id},dst{spr_no_id},lca{spr_no_id},total{};
   uint64_t forest_total{},pairs_considered{},pairs_invalid{},pairs_exact{},pairs_pruned{};
+  // Logical pairs include collectively proved regions. These expose actual
+  // skipped legal destination scoring separately from invalid bridge roots.
+  uint64_t regions_pruned{},pairs_region_skipped{};
   // FOUND is one exact TOTAL, not UA or a committed/current witness. A partial
   // source may retain it; every acceptance requires fresh current revalidation.
   bool found{},forest_ready{},source_pruned{},completed{},cancelled{},limit_reached{};

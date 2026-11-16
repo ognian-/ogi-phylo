@@ -52,6 +52,11 @@ class scan_index {
   struct numeric_slot {uint64_t generation{},ordinal{};};
   struct numeric_delta {uint64_t site{};uint8_t old_mask{},new_mask{};};
   struct numeric_site_slot {uint64_t generation{},removed_cost{},added_cost{};};
+  // Lazy radius2 REGION/K only: no ordinary destination or all-site cache.
+  struct region_support_slot {
+    uint64_t generation{},epoch{},row{},site{},counts[4]{};
+    uint8_t outside{};
+  };
   // Kept OUTSIDE source_cohort/reset. First opt-in binds finite ceilings;
   // later requests can only narrow, and spent work survives rebind/promotion.
   struct numeric_allowance {
@@ -72,17 +77,20 @@ class scan_index {
     buffer<numeric_delta> numeric_previous,numeric_next;
     buffer<numeric_site_slot> numeric_site_map;
     buffer<uint64_t> numeric_savings;
+    buffer<region_support_slot> region_support;
+    buffer<uint64_t> region_path;
     uint64_t numeric_generation{},numeric_absent{spr_no_id},numeric_total{},numeric_ua{};
-    bool numeric_ready{},numeric_priority_ready{};
+    bool numeric_ready{},numeric_priority_ready{},region_failed{};
     source_cohort() noexcept=default;
     explicit source_cohort(memory_budget& memory) noexcept
       :ancestors{memory,true},parent_rows{memory,true},sites{memory,true},
        numeric_rows{memory,true},numeric_map{memory,true},numeric_cells{memory,true},
-       numeric_previous{memory,true},numeric_next{memory,true},numeric_site_map{memory,true},numeric_savings{memory,true} {}
-    void retire() noexcept {ready=numeric_ready=numeric_priority_ready=direct_cut=false;index=nullptr;tree=nullptr;source=nullptr;
+       numeric_previous{memory,true},numeric_next{memory,true},numeric_site_map{memory,true},numeric_savings{memory,true},
+       region_support{memory,true},region_path{memory,true} {}
+    void retire() noexcept {ready=numeric_ready=numeric_priority_ready=direct_cut=region_failed=false;index=nullptr;tree=nullptr;source=nullptr;
       ancestors.clear();parent_rows.clear();sites.clear();seed_count=0;
       numeric_rows.clear();numeric_cells.clear();numeric_previous.clear();numeric_next.clear();
-      numeric_savings.clear(); // Site-map live size/generation storage survives.
+      numeric_savings.clear();region_path.clear(); // Live map/cache tags and capacity survive.
       numeric_absent=spr_no_id;numeric_total=numeric_ua=0;}
     uint64_t payload_bytes() const noexcept;
     uint64_t numeric_payload_bytes() const noexcept;
@@ -147,6 +155,8 @@ class scan_index {
     mutable query_scratch scratch_{};
     bool begin_virtual_source(const working_tree&,uint64_t,const fitch_options&,
                      working_fitch_index_metrics&,error&,ogi::stop_token) const noexcept;
+    bool region_outside(uint64_t region_row,uint64_t saving_site,uint8_t actual_region_mask,
+                     working_fitch_index_metrics&,uint8_t& outside,error&,ogi::stop_token) const noexcept;
     bool evaluate_virtual_destination(const working_tree&,uint64_t,const uint64_t* max_total,
                      working_fitch_index_metrics&,uint64_t&,uint64_t&,bool& completed,
                      error&,ogi::stop_token,bool ancestor=false) const noexcept;
