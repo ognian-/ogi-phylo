@@ -70,6 +70,20 @@ struct workspace {
         seen_edges{budget, true}, bitmap{budget, true}, cells{budget, true},
         references{budget, true}, sites{budget, true}, support{budget, true}, cursors{budget, true} {}
 
+  // Diagnostic only: safe even on a failed partial reserve, and never changes
+  // the original failure. Unlike observe(), overflow saturates this bound.
+  uint64_t payload_bytes() const noexcept {
+    auto bytes=payload_bound(0,dense.capacity(),sizeof(uint64_t));
+    bytes=payload_bound(bytes,order.capacity(),sizeof(uint64_t));
+    bytes=payload_bound(bytes,seen_edges.capacity(),sizeof(uint8_t));
+    bytes=payload_bound(bytes,bitmap.capacity(),sizeof(uint8_t));
+    bytes=payload_bound(bytes,cells.capacity(),sizeof(uint8_t));
+    bytes=payload_bound(bytes,references.capacity(),sizeof(uint8_t));
+    bytes=payload_bound(bytes,sites.capacity(),sizeof(int32_t));
+    bytes=payload_bound(bytes,support.capacity(),sizeof(uint64_t));
+    return payload_bound(bytes,cursors.capacity(),sizeof(leaf_cursor));
+  }
+
   bool observe(error& err) noexcept {
     uint64_t bytes{}, amount{};
     auto add = [&](uint64_t count, uint64_t size) noexcept {
@@ -438,6 +452,104 @@ bool score_working_tree(const working_tree& tree, memory_budget& memory,
 }
 
 namespace working_fitch_detail {
+void* scan_index::event_leaf_reuse::acquire(void* context,size_t bytes) noexcept {
+  auto& self=*static_cast<event_leaf_reuse*>(context);
+  return self.memory_.allocate(bytes,self.allocation_error_);
+}
+void scan_index::event_leaf_reuse::deallocate(void* context,void* data) noexcept {
+  static_cast<event_leaf_reuse*>(context)->memory_.deallocate(data);
+}
+bool scan_index::event_leaf_reuse::take(error& err,ogi::stop_token stop) noexcept {
+  if(stop.stop_requested())return fail(err,errc::unsupported,work_,"zero-rebase leaf metadata cancelled");
+  if(work_>=limit_)return fail(err,errc::resource_limit,work_,"zero-rebase leaf metadata work limit reached");
+  ++work_;return true;
+}
+uint64_t scan_index::event_leaf_reuse::payload_bytes() const noexcept {
+  const auto allocated=ogi::owned_object_array<leaf>::allocation_bytes(leaves_.capacity());
+  uint64_t bytes=allocated?uint64_t(*allocated):__UINT64_MAX__;
+  bytes=payload_bound(bytes,by_slot_.capacity(),sizeof(uint64_t));
+  bytes=payload_bound(bytes,sites_.capacity(),sizeof(int32_t));
+  bytes=payload_bound(bytes,references_.capacity(),sizeof(uint8_t));
+  for(size_t i=0;i<leaves_.size();++i)bytes=payload_bound(bytes,leaves_[i].cells.capacity(),sizeof(sparse_cell));
+  return bytes;
+}
+bool scan_index::detach_event_leaves(const working_tree& tree,event_leaf_reuse& saved,
+    uint64_t max_work,uint64_t& work,error& err,ogi::stop_token stop) noexcept {
+  work=0;err={};
+  if(saved.attempted_){release();return fail(err,errc::invalid_graph,0,"zero-rebase leaf owner is single-use");}
+  saved.attempted_=true;saved.work_=0;saved.limit_=max_work;
+  struct account {uint64_t& out;event_leaf_reuse& saved;~account(){out=saved.work_;}} accounting{work,saved};
+  const bool done=[&]() noexcept {
+    if(&saved.memory_!=&memory_||!ready_||preparing_||tree_!=&tree||!source_||tree.source()!=source_||
+        !tree.usable()||tree.trial_pending()||!source_->finalized||!source_->memory||!tree.memory()||
+        &memory_==source_->memory||&memory_==tree.memory()||!leaf_allele_counts_ready_||
+        !sparse_.initialized()||sparse_.site_count()!=sites_.size()||order_.size()!=tree.live_node_count()||
+        dense_.size()!=tree.node_slots()||order_.size()>sparse_.row_capacity()||!physical_leaves_)
+      return fail(err,errc::invalid_graph,0,"zero-rebase leaf detach needs the current complete event index and same SCORE");
+    ready_=false; // All borrows have ended; no partial capture remains queryable.
+    if(tree.root()>=tree.node_slots()||order_.empty()||order_[0]!=tree.root())
+      return fail(err,errc::invalid_graph,0,"zero-rebase leaf detach root differs");
+    const auto boundary=tree.boundary();
+    if(boundary.storage!=&source_->genome_storage||tree.node_at(tree.root()).genome.id!=boundary.genome.id||
+        tree.node_at(tree.root()).genome.count!=boundary.genome.count||
+        source_->reference_sequence.offset>source_->strings.size()||
+        source_->reference_sequence.size>source_->strings.size()-source_->reference_sequence.offset)
+      return fail(err,errc::invalid_graph,0,"zero-rebase fixed boundary or reference differs");
+    if(physical_leaves_>__SIZE_MAX__||dense_.size()>__SIZE_MAX__/sizeof(uint64_t)||
+        !ogi::owned_object_array<event_leaf_reuse::leaf>::allocation_bytes(size_t(physical_leaves_)))
+      return fail(err,errc::overflow,physical_leaves_,"zero-rebase leaf metadata extent overflows");
+    if(!saved.take(err,stop)||!saved.by_slot_.reserve(dense_.size(),err))return false;
+    for(size_t i=0;i<dense_.size();++i){
+      if(!saved.take(err,stop)||!saved.by_slot_.push(uint64_t{0},err))return false;
+      memory_.note_copy(sizeof(uint64_t));
+    }
+    saved.allocation_error_={};
+    const auto allocated=saved.leaves_.try_allocate(size_t(physical_leaves_),
+      {&saved,event_leaf_reuse::acquire,event_leaf_reuse::deallocate});
+    if(!allocated){
+      if(saved.allocation_error_.code!=errc::none){err=saved.allocation_error_;return false;}
+      return fail(err,allocated.error()==ogi::resource_errc::arithmetic_overflow?errc::overflow:errc::resource_limit,
+        physical_leaves_,"zero-rebase leaf owner allocation failed");
+    }
+    for(size_t row=0;row<order_.size();++row){
+      if(!saved.take(err,stop))return false;
+      const auto id=order_[row];
+      if(id>=dense_.size()||dense_[size_t(id)]!=row+1||!tree.node_at(id).active)
+        return fail(err,errc::invalid_graph,id,"zero-rebase leaf capture row map differs");
+      const auto& node=tree.node_at(id);const auto* value=sparse_.row_at(row);
+      if(!value||value->degree!=node.child_count||value->leaf!=(node.kind==node_kind::leaf))
+        return fail(err,errc::invalid_graph,id,"zero-rebase leaf capture row kind differs");
+      if(!value->leaf)continue;
+      if(saved.by_slot_[size_t(id)]||node.source_node>=source_->nodes.size()||
+          source_->nodes[node.source_node].kind!=node_kind::leaf||saved.leaves_.size()>=physical_leaves_)
+        return fail(err,errc::invalid_graph,id,"zero-rebase leaf capture identity is not unique and concrete");
+      if(!saved.take(err,stop))return false;
+      const auto placed=saved.leaves_.try_emplace_back(memory_);
+      if(!placed)return fail(err,errc::invalid_graph,id,"zero-rebase leaf capture exceeded admitted objects");
+      auto& leaf=saved.leaves_[saved.leaves_.size()-1];
+      leaf.work=id;leaf.source_node=node.source_node;leaf.genome=node.genome;
+      leaf.source_genome=source_->nodes[node.source_node].genome;
+      saved.by_slot_[size_t(id)]=saved.leaves_.size();
+      memory_.note_copy(3*sizeof(uint64_t)+2*sizeof(genome_handle));
+      if(!sparse_.detach_leaf_cells(row,leaf.cells,leaf.append_site,err))return false;
+    }
+    if(saved.leaves_.size()!=physical_leaves_||!saved.take(err,stop))
+      return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"zero-rebase leaf capture omitted a physical leaf");
+    saved.issuer_=this;saved.tree_=&tree;saved.source_=source_;saved.source_memory_=source_->memory;
+    saved.work_memory_=tree.memory();
+    saved.source_nodes_=source_->nodes.size();saved.source_root_=source_->root;
+    saved.reference_offset_=source_->reference_sequence.offset;saved.reference_size_=source_->reference_sequence.size;
+    saved.root_=tree.root();saved.boundary_=boundary.genome;
+    if(!sparse_.detach_reference_masks(saved.references_,err))return false;
+    saved.sites_=ogi::move(sites_);
+    memory_.note_copy(5*sizeof(void*)+5*sizeof(uint64_t)+sizeof(genome_handle)+sizeof(buffer<int32_t>));
+    return true;
+  }();
+  release();
+  if(!done)return false;
+  if(!epoch_)return fail(err,errc::overflow,0,"zero-rebase leaf release exhausted the index epoch");
+  saved.released_epoch_=epoch_;saved.captured_=true;err={};return true;
+}
 void scan_index::release() noexcept {
   if(epoch_)++epoch_; // unsigned wrap to zero permanently exhausts this owner
   ready_=preparing_=false;released_=true; tree_=nullptr; source_=nullptr; score_=ua_score_=0;
@@ -502,7 +614,7 @@ bool scan_index::bind_lane(const working_tree& tree,memory_budget& scratch,query
     result.scratch_.numeric_budget=paid;out=ogi::move(result);}
   err={}; return true;
 }
-void scan_index::observe_preparation(working_fitch_index_metrics& out) const noexcept {
+void scan_index::observe_preparation(working_fitch_index_metrics& out,uint64_t concurrent_payload) const noexcept {
   const auto& build=preparation_work_;
   out.active_nodes=build.nodes;out.active_sites=build.active_sites;
   out.baseline_node_site_cells=build.node_site_cells;out.baseline_edge_site_cells=build.edge_site_cells;
@@ -526,6 +638,10 @@ void scan_index::observe_preparation(working_fitch_index_metrics& out) const noe
   out.workspace_bytes=payload_bound(out.workspace_bytes,leaf_allele_counts_.capacity(),sizeof(uint64_t));
   out.workspace_bytes=payload_bound(out.workspace_bytes,leaf_cores_.capacity(),sizeof(leaf_interval));
   out.workspace_bytes=payload_bound(out.workspace_bytes,allele_hulls_.capacity(),sizeof(leaf_interval));
+  // Combine CURRENT external leases with this phase, then take the maximum.
+  // Adding them to an already-combined historical peak would count cells twice
+  // after they have moved from the saved owner into this sparse index.
+  out.workspace_bytes=payload_bound(out.workspace_bytes,concurrent_payload,1);
   if(previous_workspace>out.workspace_bytes)out.workspace_bytes=previous_workspace;
 }
 void scan_index::refresh_sparse_metrics() noexcept {
@@ -716,14 +832,14 @@ bool scan_index::initialize_sparse(working_fitch_index_metrics& observed,error& 
 }
 bool scan_index::prepare_common(const working_tree& tree,const fitch_options& algorithm,
     working_fitch_leaf_access access,working_fitch_index_metrics& observed,error& err,
-    const support_row_plan* requested_rows,bool parallel,ogi::stop_token cancellation,bool event_sparse) noexcept {
+    const support_row_plan* requested_rows,bool parallel,ogi::stop_token cancellation,bool event_sparse,event_leaf_reuse* reused) noexcept {
   release();released_=false; observed={};timer elapsed{observed.prepare_ns};preparation_started_=clock_ns();
-  if(!epoch_)return fail(err,errc::overflow,0,"scan Fitch baseline epoch is exhausted");
   auto& build=preparation_work_;
   struct account {
-    const scan_index& owner;working_fitch_index_metrics& out;
-    ~account(){owner.observe_preparation(out);}
-  } accounting{*this,observed};
+    const scan_index& owner;working_fitch_index_metrics& out;const event_leaf_reuse* reused;
+    ~account(){owner.observe_preparation(out,reused?reused->payload_bytes():0);}
+  } accounting{*this,observed,reused};
+  if(!epoch_)return fail(err,errc::overflow,0,"scan Fitch baseline epoch is exhausted");
   if(algorithm.support_cache_rows>fitch_support_cache_capacity)
     return fail(err,errc::invalid_graph,0,"scan Fitch support cache rows must be 0..16");
   if(algorithm.trial_scoring!=fitch_trial_scoring::sparse&&algorithm.trial_scoring!=fitch_trial_scoring::dense_control)
@@ -744,7 +860,27 @@ bool scan_index::prepare_common(const working_tree& tree,const fitch_options& al
   if (!checked_add(source->reference_sequence.offset,source->reference_sequence.size,reference_end) ||
       reference_end>source->strings.size() || source->root>=source->nodes.size())
     return fail(err,errc::invalid_graph,0,"scan Fitch frozen reference or UA bounds changed");
+  if(reused){
+    if(!event_sparse||&reused->memory_!=&memory_||!reused->captured_||reused->consumed_||
+        reused->issuer_!=this||reused->tree_!=&tree||reused->source_!=source||reused->source_memory_!=source->memory||
+        reused->work_memory_!=tree.memory()||
+        reused->released_epoch_==__UINT64_MAX__||epoch_!=reused->released_epoch_+1||
+        reused->source_nodes_!=source->nodes.size()||reused->source_root_!=source->root||
+        reused->reference_offset_!=source->reference_sequence.offset||reused->reference_size_!=source->reference_sequence.size||
+        reused->root_!=tree.root()||reused->by_slot_.size()!=tree.node_slots()||
+        reused->boundary_.id!=tree.boundary().genome.id||reused->boundary_.count!=tree.boundary().genome.count||
+        tree.boundary().storage!=&source->genome_storage)
+      return fail(err,errc::invalid_graph,0,"zero-rebase captured leaf identity or same-provider lease differs");
+    reused->consumed_=true;
+  }
   workspace scratch{memory_,build,access};
+  struct scratch_account {
+    const workspace& scratch;working_fitch_metrics& build;bool reused;
+    ~scratch_account(){
+      if(reused){const auto bytes=scratch.payload_bytes();
+        if(bytes>build.workspace_bytes)build.workspace_bytes=bytes;}
+    }
+  } scratch_accounting{scratch,build,reused!=nullptr};
   uint64_t planned_slots{},planned_rows{},planned_cells{};
   if(growth_remaining_){
     if(!checked_add(tree.node_slots(),growth_remaining_,planned_slots)||
@@ -754,7 +890,24 @@ bool scan_index::prepare_common(const working_tree& tree,const fitch_options& al
     if(!scratch.dense.reserve(size_t(planned_slots),err)||!scratch.order.reserve(size_t(planned_slots),err))return false;
   }
   {timer topology_time{build.topology_ns};if(!scratch.topology(tree,*source,err,cancellation))return false;}
-  {timer discovery_time{build.discovery_ns};if(!scratch.discover(tree,*source,algorithm,err,!parallel&&!event_sparse,cancellation))return false;}
+  {timer discovery_time{build.discovery_ns};
+    if(!reused){if(!scratch.discover(tree,*source,algorithm,err,!parallel&&!event_sparse,cancellation))return false;}
+    else{
+      if(!reused->take(err,cancellation))return false;
+      if(build.leaves!=reused->leaves_.size()||reused->sites_.size()!=reused->references_.size())
+        return fail(err,errc::invalid_graph,0,"zero-rebase leaf/site coverage differs");
+      build.active_sites=reused->sites_.size();uint64_t admitted{};
+      if(build.active_sites>algorithm.max_active_sites)
+        return fail(err,errc::resource_limit,0,"working Fitch active-site limit exceeded");
+      if(!checked_mul(build.nodes,build.active_sites,admitted))
+        return fail(err,errc::overflow,0,"working Fitch one-pass node-site work overflow");
+      if(admitted>algorithm.max_node_site_work)
+        return fail(err,errc::resource_limit,0,"working Fitch one-pass node-site work limit exceeded");
+      scratch.sites=ogi::move(reused->sites_);
+      scratch.width=algorithm.tile_sites<build.active_sites?algorithm.tile_sites:build.active_sites;
+      memory_.note_copy(sizeof(buffer<int32_t>));if(!scratch.observe(err))return false;
+    }
+  }
   if (!checked_mul(build.nodes,build.active_sites,observed.mask_cells) || observed.mask_cells>__SIZE_MAX__)
     return fail(err,errc::overflow,0,"scan Fitch mask cell range overflows");
   uint64_t rows[fitch_support_cache_capacity]{},degrees[fitch_support_cache_capacity]{};size_t count{};
@@ -818,9 +971,59 @@ bool scan_index::prepare_common(const working_tree& tree,const fitch_options& al
       if(scratch.order.size()==__SIZE_MAX__)return fail(err,errc::overflow,0,"event sparse virtual row overflows");
       capacity=scratch.order.size()+1;
     }
+    if(reused){
+      // This local observer retains the initializer's degree/reference and
+      // partial sparse-row peak even if it resets support before returning
+      // false. Add the concurrently live scratch/lease envelope on BOTH paths.
+      working_fitch_index_metrics initialized{};
+      const bool initialized_ok=initialize_sparse_direct(sparse_,tree,{scratch.order.data(),scratch.order.size()},
+          {scratch.sites.data(),scratch.sites.size()},capacity,memory_,initialized,err,cancellation);
+      observed.sparse_bytes=initialized.sparse_bytes;observed.sparse_prepared=initialized.sparse_prepared;
+      auto outer=payload_bound(build.workspace_bytes,reused->payload_bytes(),1);
+      outer=payload_bound(outer,masks_.capacity(),sizeof(uint8_t));
+      outer=payload_bound(outer,costs_.capacity(),sizeof(uint64_t));
+      outer=payload_bound(outer,parents_.capacity(),sizeof(uint64_t));
+      outer=payload_bound(outer,support_rows_.capacity(),sizeof(uint64_t));
+      outer=payload_bound(outer,support_cache_.capacity(),sizeof(uint64_t));
+      const auto simultaneous=payload_bound(outer,initialized.workspace_bytes,1);
+      if(simultaneous>observed.workspace_bytes)observed.workspace_bytes=simultaneous;
+      if(!initialized_ok)return false;
+      for(size_t site=0;site<scratch.sites.size();++site){
+        if(!reused->take(err,cancellation))return false;
+        if(reused->references_[site]!=sparse_.reference(site))
+          return fail(err,errc::invalid_graph,site,"zero-rebase exact reference-mask basis differs");
+      }
+      uint64_t matched{};
+      for(size_t row=0;row<scratch.order.size();++row){
+        if(!reused->take(err,cancellation))return false;
+        const auto id=scratch.order[row];const auto& node=tree.node_at(id);
+        if(node.kind!=node_kind::leaf)continue;
+        const auto encoded=reused->by_slot_[size_t(id)];
+        if(!encoded||encoded>reused->leaves_.size())
+          return fail(err,errc::invalid_graph,id,"zero-rebase current leaf is absent or repeated");
+        auto& leaf=reused->leaves_[size_t(encoded-1)];
+        if(leaf.work!=id||leaf.source_node!=node.source_node||leaf.genome.id!=node.genome.id||
+            leaf.genome.count!=node.genome.count||node.source_node>=source->nodes.size()||
+            source->nodes[node.source_node].kind!=node_kind::leaf||
+            leaf.source_genome.id!=source->nodes[node.source_node].genome.id||
+            leaf.source_genome.count!=source->nodes[node.source_node].genome.count)
+          return fail(err,errc::invalid_graph,id,"zero-rebase current leaf or Source genome differs");
+        if(!sparse_.attach_leaf_cells(row,leaf.cells,leaf.append_site,err))return false;
+        reused->by_slot_[size_t(id)]=0;memory_.note_copy(sizeof(uint64_t));++matched;
+      }
+      if(matched!=reused->leaves_.size())
+        return fail(err,errc::invalid_graph,matched,"zero-rebase current leaves do not biject to captured leaves");
+      // Leaf buffers moved, not copied. Retire their now-empty temporary owner
+      // and identity map before internal growth; the earlier simultaneous
+      // observation includes this real allocation overlap.
+      if(!reused->take(err,cancellation))return false;
+      reused->leaves_.reset();reused->by_slot_=buffer<uint64_t>{memory_,true};
+      reused->references_=buffer<uint8_t>{memory_};
+      memory_.note_copy(sizeof(buffer<uint64_t>)+sizeof(buffer<uint8_t>));
+    }
     if(!build_sparse_event_baseline(sparse_,tree,{scratch.order.data(),scratch.order.size()},
         {scratch.dense.data(),scratch.dense.size()},{scratch.sites.data(),scratch.sites.size()},
-        capacity,memory_,costs_,build,observed,err,cancellation))return false;
+        capacity,memory_,costs_,build,observed,err,cancellation,reused!=nullptr))return false;
   }else if(!parallel){timer dp_time{build.score_ns};
     if(!scratch.score<true>(tree,*source,err,direct_sparse?nullptr:&masks_,&costs_,&support_rows_,&support_cache_,&observed,
         0,__UINT64_MAX__,cancellation,!direct_sparse&&algorithm.trial_scoring==fitch_trial_scoring::sparse?&captured:nullptr,
@@ -849,6 +1052,15 @@ bool scan_index::prepare(const working_tree& tree,const fitch_options& algorithm
 bool scan_index::prepare_sparse_events(const working_tree& tree,const fitch_options& algorithm,
     working_fitch_leaf_access access,working_fitch_index_metrics& observed,error& err,ogi::stop_token cancellation) noexcept {
   return prepare_common(tree,algorithm,access,observed,err,nullptr,false,cancellation,true);
+}
+bool scan_index::prepare_sparse_events_reusing(const working_tree& tree,const fitch_options& algorithm,
+    working_fitch_leaf_access access,event_leaf_reuse& saved,uint64_t max_work,uint64_t& work,
+    working_fitch_index_metrics& observed,error& err,ogi::stop_token stop) noexcept {
+  saved.work_=0;saved.limit_=max_work;work=0;
+  const bool done=prepare_common(tree,algorithm,access,observed,err,nullptr,false,stop,true,&saved);
+  work=saved.work_;
+  if(!done)release();
+  return done;
 }
 bool scan_index::prepare_begin(const working_tree& tree,const fitch_options& algorithm,
     working_fitch_leaf_access access,working_fitch_index_metrics& observed,error& err,

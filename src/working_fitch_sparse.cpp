@@ -1,4 +1,5 @@
 #include "working_fitch_sparse_internal.hpp"
+#include <ogi/utility.hpp>
 
 namespace ogi_phylo::working_fitch_detail {
 namespace {
@@ -91,6 +92,29 @@ sparse_cell sparse_support::value(size_t row,uint64_t site) const noexcept {
   if(!current->leaf)for(unsigned base=0;base<4;++base)
     if(result.mask&(1U<<base))result.counts[base]=current->degree;
   return result;
+}
+bool sparse_support::detach_leaf_cells(size_t row,buffer<sparse_cell>& out,uint64_t& append_site,error& err) noexcept {
+  auto* value=row_at(row);
+  if(!value||!value->leaf||value->degree||out.capacity()||!out.empty())
+    return fail(err,errc::invalid_graph,row,"sparse leaf detach needs a ready leaf and empty same-provider buffer");
+  append_site=last_append_[row];out=ogi::move(value->cells);value->cells=buffer<sparse_cell>{memory_};
+  last_append_[row]=no_site;memory_.note_copy(2*sizeof(buffer<sparse_cell>)+2*sizeof(uint64_t));return true;
+}
+bool sparse_support::attach_leaf_cells(size_t row,buffer<sparse_cell>& in,uint64_t append_site,error& err) noexcept {
+  auto* value=row_at(row);
+  if(!value||!value->leaf||value->degree||value->cells.capacity()||!value->cells.empty()||
+      (append_site!=no_site&&append_site>=references_.size())||
+      (!in.empty()&&(append_site==no_site||in[in.size()-1].site>append_site)))
+    return fail(err,errc::invalid_graph,row,"sparse leaf attach needs a fresh leaf and exact captured coordinate basis");
+  value->cells=ogi::move(in);in=buffer<sparse_cell>{memory_};
+  last_append_[row]=append_site;
+  memory_.note_copy(2*sizeof(buffer<sparse_cell>)+sizeof(uint64_t));return true;
+}
+bool sparse_support::detach_reference_masks(buffer<uint8_t>& out,error& err) noexcept {
+  if(!ready_||out.capacity()||!out.empty())
+    return fail(err,errc::invalid_graph,0,"sparse reference detach needs a ready owner and empty same-provider buffer");
+  out=ogi::move(references_);references_=buffer<uint8_t>{memory_};ready_=false;
+  memory_.note_copy(2*sizeof(buffer<uint8_t>));return true;
 }
 bool sparse_support::append(const sparse_entry& entry,error& err) noexcept {
   auto* current=entry.row<rows_.size()?row_at(size_t(entry.row)):nullptr;

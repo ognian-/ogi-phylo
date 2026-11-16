@@ -11,6 +11,45 @@ struct support_row_plan {const uint64_t* node_ids{};size_t count{};};
 // pending trial results are queried/promoted; no source lifetime or reusable
 // cache capability escapes the enclosing native call.
 class scan_index {
+ public:
+  // One zero-contraction rebase, with all query borrows ended. This same-SCORE
+  // owner moves immutable leaf cells, never ancestral responses or authority.
+  class event_leaf_reuse {
+    friend class scan_index;
+    struct leaf {
+      uint64_t work{},source_node{},append_site{spr_no_id};
+      genome_handle genome{},source_genome{};
+      buffer<sparse_cell> cells;
+      explicit leaf(memory_budget& memory) noexcept:cells{memory}{}
+    };
+    memory_budget& memory_;
+    error allocation_error_{};
+    ogi::owned_object_array<leaf> leaves_;
+    buffer<uint64_t> by_slot_;
+    buffer<int32_t> sites_;
+    buffer<uint8_t> references_;
+    const scan_index* issuer_{};
+    const working_tree* tree_{};
+    const graph* source_{};
+    memory_budget* source_memory_{};
+    memory_budget* work_memory_{};
+    uint64_t source_nodes_{},source_root_{},reference_offset_{},reference_size_{};
+    uint64_t root_{},released_epoch_{},work_{},limit_{};
+    genome_handle boundary_{};
+    bool attempted_{},captured_{},consumed_{};
+    static void* acquire(void*,size_t) noexcept;
+    static void deallocate(void*,void*) noexcept;
+    bool take(error&,ogi::stop_token) noexcept;
+   public:
+    explicit event_leaf_reuse(memory_budget& memory) noexcept
+      :memory_{memory},by_slot_{memory,true},sites_{memory,true},references_{memory}{}
+    event_leaf_reuse(const event_leaf_reuse&)=delete;
+    event_leaf_reuse& operator=(const event_leaf_reuse&)=delete;
+    event_leaf_reuse(event_leaf_reuse&&)=delete;
+    event_leaf_reuse& operator=(event_leaf_reuse&&)=delete;
+    uint64_t payload_bytes() const noexcept;
+  };
+ private:
   memory_budget& memory_;
   const working_tree* tree_{};
   const graph* source_{};
@@ -39,13 +78,13 @@ class scan_index {
   uint64_t epoch_{1}; // zero is exhausted; a released/promoted basis never reuses an epoch
   const uint64_t growth_rows_{};
   uint64_t growth_remaining_{};
-  void observe_preparation(working_fitch_index_metrics&) const noexcept;
+  void observe_preparation(working_fitch_index_metrics&,uint64_t concurrent_payload=0) const noexcept;
   bool initialize_sparse(working_fitch_index_metrics&,error&,ogi::stop_token={}) noexcept;
   void refresh_sparse_metrics() noexcept;
   bool initialize_leaf_allele_counts(const working_tree&,error&,ogi::stop_token) noexcept;
   bool invalidate_leaf_cores(const working_tree&,const spr_result&,error&,ogi::stop_token) noexcept;
   bool prepare_common(const working_tree&,const fitch_options&,working_fitch_leaf_access,
-                      working_fitch_index_metrics&,error&,const support_row_plan*,bool,ogi::stop_token,bool event_sparse=false) noexcept;
+                      working_fitch_index_metrics&,error&,const support_row_plan*,bool,ogi::stop_token,bool event_sparse=false,event_leaf_reuse* =nullptr) noexcept;
   struct support_patch {uint64_t child{};uint8_t mode{};}; // remove/add/change
   struct sparse_delta {uint64_t next{spr_no_id};uint8_t old_mask{},new_mask{};};
   struct numeric_row {uint64_t row{},begin{},count{},degree{};};
@@ -221,6 +260,14 @@ class scan_index {
   // Dedicated optimizer baseline: sparse genome/output events only, no full
   // node/site DP. Its caller admits original concrete observations explicitly.
   bool prepare_sparse_events(const working_tree&,const fitch_options&,working_fitch_leaf_access,
+               working_fitch_index_metrics&,error&,ogi::stop_token={}) noexcept;
+  // Specific zero-rebase handoff. Failure releases current index authority;
+  // partial moved leases stay destructible. Capture/preparation metadata work
+  // is returned even on failure and charged by the cumulative caller.
+  bool detach_event_leaves(const working_tree&,event_leaf_reuse&,uint64_t max_work,
+               uint64_t& work,error&,ogi::stop_token={}) noexcept;
+  bool prepare_sparse_events_reusing(const working_tree&,const fitch_options&,working_fitch_leaf_access,
+               event_leaf_reuse&,uint64_t max_work,uint64_t& work,
                working_fitch_index_metrics&,error&,ogi::stop_token={}) noexcept;
   bool prepare_begin(const working_tree&,const fitch_options&,working_fitch_leaf_access,
                      working_fitch_index_metrics&,error&,const support_row_plan* =nullptr,ogi::stop_token={}) noexcept;

@@ -313,7 +313,14 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       ++report.normalization_completed;normalized_version=report.accepted_moves;return true;
     }
     for(size_t i=0;i<job.lane_count;++i)queries[i].retire_binding();
-    coordinator.retire_binding();invalidate_no_gain();index.release();report.score_known=false;
+    coordinator.retire_binding();invalidate_no_gain();report.score_known=false;
+    working_fitch_detail::scan_index::event_leaf_reuse saved_leaves{*job.lanes[0].memory};
+    if(options.event_baseline){
+      uint64_t metadata_work{};
+      const bool detached=index.detach_event_leaves(main,saved_leaves,
+        options.max_publication_work-report.normalization_work,metadata_work,err,stop);
+      if(!add(report.normalization_work,metadata_work,err)||!detached)return false;
+    }else index.release();
     normalization_parents.clear();
     for(const auto child:zero_children){
       if(boundary_id&&options.changed_neighborhood){
@@ -338,10 +345,13 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       return fail(err,errc::overflow,boundary_id,"normalization accepted-move count exceeds its growth plan");
     if(!index.narrow_growth_plan(options.max_commits-report.accepted_moves,err))return false;
     working_fitch_index_metrics rebuilt{};++report.normalization_reprepare_attempts;const auto began=clock_ns();
+    uint64_t metadata_work{};
     const bool prepared_again=options.event_baseline?
-      index.prepare_sparse_events(main,job.algorithm,working_fitch_leaf_access::stream,rebuilt,err,stop):
+      index.prepare_sparse_events_reusing(main,job.algorithm,working_fitch_leaf_access::stream,saved_leaves,
+        options.max_publication_work-report.normalization_work,metadata_work,rebuilt,err,stop):
       index.prepare(main,job.algorithm,working_fitch_leaf_access::stream,rebuilt,err,nullptr,stop);
-    if(!add(report.normalization_reprepare_ns,clock_ns()-began,err)||
+    if(!add(report.normalization_work,metadata_work,err)||
+       !add(report.normalization_reprepare_ns,clock_ns()-began,err)||
        !merge_preparation(report.normalization_preparation,rebuilt,err))return false;
     if(!prepared_again)return false;
     if(index.baseline_score()!=preserved_score||index.baseline_ua_score()!=preserved_ua)

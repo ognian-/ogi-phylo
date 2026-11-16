@@ -34,12 +34,15 @@ bool build_sparse_event_baseline(sparse_support& support,const working_tree& tre
     ogi::span<const uint64_t> order,ogi::span<const uint64_t> dense,
     ogi::span<const int32_t> sites,size_t row_capacity,memory_budget& memory,
     buffer<uint64_t>& row_costs,working_fitch_metrics& work,
-    working_fitch_index_metrics& observed,error& err,ogi::stop_token cancellation) noexcept {
+    working_fitch_index_metrics& observed,error& err,ogi::stop_token cancellation,bool retained_leaves) noexcept {
   if(row_costs.size()<order.size()||dense.size()!=tree.node_slots()||(dense.size()&&!dense.data))
     return fail(err,errc::invalid_graph,0,"sparse event Fitch borrowed row geometry is invalid");
   if(sites.size()>__SIZE_MAX__/sizeof(site_state))
     return fail(err,errc::overflow,0,"sparse event Fitch accumulator extent overflows");
-  if(!initialize_sparse_direct(support,tree,order,sites,row_capacity,memory,observed,err,cancellation))return false;
+  if(!retained_leaves){
+    if(!initialize_sparse_direct(support,tree,order,sites,row_capacity,memory,observed,err,cancellation))return false;
+  }else if(!support.initialized()||support.site_count()!=sites.size()||support.row_capacity()!=row_capacity)
+    return fail(err,errc::invalid_graph,0,"sparse event retained leaves need fresh current row metadata");
   const auto& source=*tree.source();
   buffer<site_state> states{memory,true};buffer<uint64_t> touched{memory,true};
   const auto earlier_workspace=work.workspace_bytes;
@@ -81,6 +84,10 @@ bool build_sparse_event_baseline(sparse_support& support,const working_tree& tre
       if(!check_cancel(row))return false;
       const auto id=order[row];const auto& node=tree.node_at(id);
       if(node.kind==node_kind::leaf){
+        // Same-SCORE captured cells already passed the original cursor/count/
+        // EOF gates and exact current WORK/Source identity checks. No new leaf
+        // reduction, capture write or genome cursor work is claimed here.
+        if(retained_leaves)continue;
         auto cursor=source.genome_storage.begin(node.genome);genome_entry entry{};uint64_t entries{};
         int32_t previous{};
         if(!increase(work.leaf_cursor_initializations,1,err))return false;

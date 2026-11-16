@@ -29,12 +29,16 @@ namespace working_fitch_detail {
 // sparse work. Failure resets this private support, retaining paid counters and
 // provider history; row-cost prefixes are then unconsumable. No index epoch or
 // ready/publication flag is acquired. Caller owns those final gates.
+// RETAINED_LEAVES is only the zero-rebase path: caller has freshly initialized
+// current row metadata and transferred complete immutable leaf buffers under
+// the exact same site/reference basis. Internal/UA rows remain empty and use
+// the identical recurrence below; no original genome cursor is replayed.
 bool build_sparse_event_baseline(sparse_support&,const working_tree&,
     ogi::span<const uint64_t> parent_before_child_order,
     ogi::span<const uint64_t> stable_id_to_row_plus_one,
     ogi::span<const int32_t> sorted_active_sites,size_t row_capacity,
     memory_budget&,buffer<uint64_t>& row_costs,working_fitch_metrics&,
-    working_fitch_index_metrics&,error&,ogi::stop_token={}) noexcept;
+    working_fitch_index_metrics&,error&,ogi::stop_token={},bool retained_leaves=false) noexcept;
 
 } // namespace working_fitch_detail
 } // namespace ogi_phylo

@@ -49,6 +49,13 @@ class sparse_support {
   size_t site_count() const noexcept {return ready_?references_.size():0;}
   size_t row_capacity() const noexcept {return ready_?rows_.size():0;}
   sparse_cell value(size_t row,uint64_t site) const noexcept;
+  // Synchronous zero-rebase transfer only, between buffers in this SAME
+  // provider. No row borrow may survive. Cells came from this ready owner and
+  // are immutable while detached; exact site/reference/leaf identities are
+  // checked by scan_index before attachment. These methods allocate nothing.
+  bool detach_leaf_cells(size_t,buffer<sparse_cell>&,uint64_t& append_site,error&) noexcept;
+  bool attach_leaf_cells(size_t,buffer<sparse_cell>&,uint64_t append_site,error&) noexcept;
+  bool detach_reference_masks(buffer<uint8_t>&,error&) noexcept;
   // Input sites strictly increase per row, including skipped defaults. A
   // failed append leaves that row and its append cursor unchanged.
   bool append(const sparse_entry&,error&) noexcept;
