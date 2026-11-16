@@ -1,5 +1,6 @@
 #include "source_best_fixture.hpp"
 #include "../../src/working_fitch_internal.hpp"
+#include "source_best_regions_original.hpp"
 namespace t=app388;namespace d=delivery_fixture;namespace f=source_best_fixture;
 namespace wf=ogi_phylo::working_fitch_detail;using namespace ogi_phylo;
 namespace {
@@ -53,6 +54,6 @@ void unary_refusal(){
 }
 } // namespace
 int main(){
- t::phase="Source-best Original independently fixed complete radius2 domains";f::literal_proofs();counts total{};for(unsigned which=0;which<3;++which)search_case(which,total);A388(total.cases==3&&total.sources==56&&total.winners&&total.no_winner&&total.ties&&total.ua_tie_no_winner&&total.ancestor_only&&total.prescribed&&total.nonreference_ua==2);unary_refusal();
+ t::phase="Source-best Original independently fixed complete radius2 domains";f::literal_proofs();counts total{};for(unsigned which=0;which<3;++which)search_case(which,total);A388(total.cases==3&&total.sources==56&&total.winners&&total.no_winner&&total.ties&&total.ua_tie_no_winner&&total.ancestor_only&&total.prescribed&&total.nonreference_ua==2);unary_refusal();source_best_regions::run();
  ::printf("Source-best Original complete radius2: cases=%llu per_source=%llu winners=%llu no_winner=%llu tied_best=%llu different_UA_tie_no_winner=%llu ancestor_only=%llu prescribed_pair_TOTAL_UA=%llu nonreference_UA=%llu actual_source_pruned=%llu actual_pairs_pruned=%llu\n",(unsigned long long)total.cases,(unsigned long long)total.sources,(unsigned long long)total.winners,(unsigned long long)total.no_winner,(unsigned long long)total.ties,(unsigned long long)total.ua_tie_no_winner,(unsigned long long)total.ancestor_only,(unsigned long long)total.prescribed,(unsigned long long)total.nonreference_ua,(unsigned long long)total.source_pruned,(unsigned long long)total.pairs_pruned);return 0;
 }
