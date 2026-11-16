@@ -140,7 +140,7 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
   };
   for(;;){
     if(stopped())return false;
-    uint64_t site=spr_no_id;
+    uint64_t site=spr_no_id;uint8_t source_mask{},destination_mask{};bool cursor_masks{};
     if(max_total&&priority<cohort.numeric_savings.size()){
       site=cohort.numeric_savings[priority++];
       if(site>=index_->sites_.size()||!saving(site))
@@ -152,6 +152,12 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
         if(cursors[i]<counts[i]&&cells[i][cursors[i]].site<site)site=cells[i][cursors[i]].site;
       }
       if(site==spr_no_id)break;
+      if(lateral_search){
+        source_mask=destination_mask=index_->sparse_.reference(size_t(site));
+        if(cursors[0]<counts[0]&&cells[0][cursors[0]].site==site)source_mask=cells[0][cursors[0]].mask;
+        if(cursors[1]<counts[1]&&cells[1][cursors[1]].site==site)destination_mask=cells[1][cursors[1]].mask;
+        cursor_masks=true; // Capture before advancing the actual matching records.
+      }
       for(unsigned i=0;i<streams;++i)if(cursors[i]<counts[i]&&cells[i][cursors[i]].site==site)++cursors[i];
       // Gain-zero accumulator entries were NOT evaluated by the priority
       // pass. Only the fully validated emitted saving set is skipped here.
@@ -159,23 +165,34 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
     }
     if(site==spr_no_id)break;
     if(!add(observed.sparse_seed_sites,1,err))return false;
-    sparse_cell a{},b{};
-    if(lateral_search){a=index_->sparse_.value(size_t(source_row),site);b=index_->sparse_.value(size_t(destination),site);}
-    else if(!index_->numeric_value(cohort,source_row,site,a,err)||!index_->numeric_value(cohort,destination,site,b,err))return false;
-    if(!add(observed.sparse_support_lookups,2,err))return false;
-    const auto intersection=uint8_t(a.mask&b.mask);
+    if(!cursor_masks){
+      sparse_cell a{},b{};
+      if(lateral_search){a=index_->sparse_.value(size_t(source_row),site);b=index_->sparse_.value(size_t(destination),site);}
+      else if(!index_->numeric_value(cohort,source_row,site,a,err)||!index_->numeric_value(cohort,destination,site,b,err))return false;
+      if(!add(observed.sparse_support_lookups,2,err))return false;
+      source_mask=a.mask;destination_mask=b.mask;
+    }
+    const auto intersection=uint8_t(source_mask&destination_mask);
     // D subset S makes the graft message exactly D with zero local cost;
     // there is no changed child message to propagate. The prescribed-current
     // nullptr path retains its original complete TOTAL/UA reduction order.
-    if(max_total&&intersection==b.mask)continue;
-    auto message=intersection?intersection:uint8_t(a.mask|b.mask);
+    if(max_total&&intersection==destination_mask)continue;
+    auto message=intersection?intersection:uint8_t(source_mask|destination_mask);
     uint64_t old_sum{},new_sum=intersection?0:1;
     if(!add(observed.node_site_cells,1,err)||!add(observed.edge_site_cells,2,err)||!add(observed.sparse_row_sites,1,err))return false;
-    auto old_message=b.mask;auto row=destination_parent;uint64_t depth{};
+    auto old_message=destination_mask;auto row=destination_parent;uint64_t depth{};
     while(message!=old_message&&row!=spr_no_id){
       if(stopped())return false;
       if(++depth>index_->order_.size())return fail(err,errc::invalid_graph,dst,"direct graft ancestor cycle");
       sparse_cell old{};if(!index_->numeric_value(cohort,row,site,old,err))return false;
+      // At the exact residual first parent, P subset S preserves P. Either
+      // no maximal support changes, or every maximum gains one vote and its
+      // cost drops by the graft's one unit. Non-UA SEARCH therefore has zero
+      // complete attachment cost without a parent reduction or propagation.
+      if(max_total&&depth==1&&row&&old.mask&&(old.mask&source_mask)==old.mask){
+        if(!add(observed.sparse_support_lookups,1,err)||!add(observed.ancestor_visits,1,err))return false;
+        old_sum=new_sum=0;break;
+      }
       auto current=old;
       const auto* owner=index_->sparse_.row_at(size_t(row));const auto* patch=index_->numeric_row_at(cohort,row);
       if(!owner)return fail(err,errc::invalid_graph,row,"direct graft ancestor support is absent");
