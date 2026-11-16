@@ -114,6 +114,7 @@ bool preflight(radius_spr_optimizer_job& job,memory_budget& controller,uint64_t 
 }
 struct ancestor_mark {uint64_t generation{},depth{};};
 struct visit {uint64_t id{},depth{};};
+struct cohort_parent {uint64_t id{},child_degrees{};};
 }
 bool access::dispatch(sampling_executor& executor,source_job* jobs,size_t count,
     sampling_spr_batch_metrics& report,error& err) noexcept {
@@ -163,6 +164,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
   if(!index.bind_lane(main,*job.lanes[0].memory,coordinator,err))return failure();
   buffer<uint64_t> sources{controller,true},changed_path{controller,true},tail_sources{controller,true};
   buffer<uint64_t> zero_children{controller,true},interleaved_sources{controller,true},normalization_parents{controller,true};
+  buffer<cohort_parent> cohort_parents{controller,true};
   buffer<candidate> candidates{controller,true};buffer<uint8_t> active{controller,true},next{controller,true},no_gain_sources{controller,true};
   buffer<ancestor_mark> ancestors{controller,true};buffer<uint64_t> visited{controller,true};buffer<visit> queue{controller,true};
   uint64_t generation{},visit_generation{};bool full=true,finished{};
@@ -427,6 +429,95 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
           const auto width=used/count+uint64_t(i<used%count);
           const auto quota=remaining_pairs/count+uint64_t(i<remaining_pairs%count);uint64_t lane_pairs{};
           interleave=checked_mul(width,live_nodes,lane_pairs)&&lane_pairs<=quota;
+        }
+        // A failed loose proof need not disable an otherwise fully admitted
+        // radius2 cohort. Count its exact RAW domain on this frozen topology,
+        // including the invalid binary bridge. No pruning success is assumed.
+        if(!interleave&&count>1&&options.radius==2){
+          uint64_t bytes{};
+          if(!checked_mul(used,sizeof(cohort_parent),bytes)||bytes>__SIZE_MAX__)
+            return fail(err,errc::overflow,used,"productive SPR cohort parent extent overflows");
+          cohort_parents.clear();if(!cohort_parents.reserve(size_t(used),err))return false;
+          bool exact=true;
+          for(uint64_t at=0;at<used;++at){
+            const auto id=pass_sources[size_t(begin+at)];
+            if(stop.stop_requested())return fail(err,errc::unsupported,id,"productive SPR cohort admission cancelled");
+            if(id>=main.node_slots()||!main.node_at(id).active||id==main.root()||id==main.tree_root())
+              return fail(err,errc::invalid_graph,id,"productive SPR cohort source is not current/proper");
+            const auto edge=main.node_at(id).parent_edge;
+            if(edge>=main.edge_slots()||!main.edge_at(edge).active||main.edge_at(edge).child!=id)
+              return fail(err,errc::invalid_graph,id,"productive SPR cohort source parent edge is absent");
+            const auto p=main.edge_at(edge).parent;
+            if(p>=main.node_slots()||!main.node_at(p).active||p==main.root())
+              return fail(err,errc::invalid_graph,id,"productive SPR cohort source parent is not proper");
+            if(main.node_at(p).child_count<2){exact=false;break;} // Keep the old layout/error route.
+            if(!put(cohort_parents,cohort_parent{p,0},controller,err))return false;
+          }
+          if(exact){
+            if(stop.stop_requested())return fail(err,errc::unsupported,begin,"productive SPR cohort sort cancelled");
+            ogi::sort_in_place(cohort_parents.data(),cohort_parents.data()+cohort_parents.size(),
+              [](const cohort_parent& a,const cohort_parent& b) noexcept{return a.id<b.id;});
+            if(stop.stop_requested())return fail(err,errc::unsupported,begin,"productive SPR cohort sort cancelled");
+            size_t distinct{};
+            for(size_t at=0;at<cohort_parents.size();++at){
+              if(stop.stop_requested())return fail(err,errc::unsupported,at,"productive SPR cohort deduplication cancelled");
+              if(distinct&&cohort_parents[distinct-1].id==cohort_parents[at].id)continue;
+              if(distinct!=at){cohort_parents[distinct]=cohort_parents[at];controller.note_copy(sizeof(cohort_parent));}
+              ++distinct;
+            }
+            if(!cohort_parents.resize(distinct,err))return false;
+            for(auto& entry:cohort_parents){
+              uint64_t seen{},sum{};
+              for(auto edge=main.node_at(entry.id).first_child;edge!=spr_no_id;edge=main.edge_at(edge).next){
+                if(stop.stop_requested())return fail(err,errc::unsupported,entry.id,"productive SPR cohort degree sum cancelled");
+                if(edge>=main.edge_slots()||++seen>main.node_at(entry.id).child_count)
+                  return fail(err,errc::invalid_graph,entry.id,"productive SPR cohort child list exceeds its degree");
+                const auto& child=main.edge_at(edge);
+                if(!child.active||child.parent!=entry.id||child.child>=main.node_slots()||
+                    !main.node_at(child.child).active||main.node_at(child.child).parent_edge!=edge)
+                  return fail(err,errc::invalid_graph,edge,"productive SPR cohort child association differs");
+                if(!add(sum,main.node_at(child.child).child_count,err))return false;
+              }
+              if(seen!=main.node_at(entry.id).child_count)
+                return fail(err,errc::invalid_graph,entry.id,"productive SPR cohort child count differs");
+              entry.child_degrees=sum;controller.note_copy(sizeof(uint64_t));
+            }
+            uint64_t lane_bounds[64]{};cohort_pairs=0;
+            for(uint64_t at=0;at<used;++at){
+              const auto id=pass_sources[size_t(begin+at)],p=parent(id);
+              if(stop.stop_requested())return fail(err,errc::unsupported,id,"productive SPR cohort bound cancelled");
+              size_t low{},high=cohort_parents.size();
+              while(low<high){const auto middle=low+(high-low)/2;
+                if(cohort_parents[middle].id<p)low=middle+1;else high=middle;}
+              if(low==cohort_parents.size()||cohort_parents[low].id!=p||
+                  cohort_parents[low].child_degrees<main.node_at(id).child_count)
+                return fail(err,errc::invalid_graph,id,"productive SPR cohort parent sum is absent/too small");
+              const auto degree=main.node_at(p).child_count;
+              uint64_t bound=degree-1;
+              if(!add(bound,cohort_parents[low].child_degrees-main.node_at(id).child_count,err))return false;
+              if(p!=main.tree_root()){
+                const auto edge=main.node_at(p).parent_edge;
+                if(edge>=main.edge_slots()||!main.edge_at(edge).active||main.edge_at(edge).child!=p)
+                  return fail(err,errc::invalid_graph,p,"productive SPR cohort grandparent edge is absent");
+                const auto grand=main.edge_at(edge).parent;
+                if(grand>=main.node_slots()||!main.node_at(grand).active||grand==main.root()||!main.node_at(grand).child_count)
+                  return fail(err,errc::invalid_graph,p,"productive SPR cohort grandparent is absent");
+                if(!add(bound,main.node_at(grand).child_count-1,err))return false;
+                if(options.include_ancestors){
+                  if(degree!=2&&!add(bound,1,err))return false;
+                  if(grand!=main.tree_root()&&!add(bound,1,err))return false;
+                }
+              }
+              if(bound>live_nodes)return fail(err,errc::invalid_graph,id,"productive SPR radius2 domain exceeds its tree");
+              if(!add(cohort_pairs,bound,err)||!add(lane_bounds[size_t(at%count)],bound,err))return false;
+            }
+            interleave=cohort_pairs<=remaining_pairs;
+            for(size_t i=0;i<count&&interleave;++i){
+              const auto quota=remaining_pairs/count+uint64_t(i<remaining_pairs%count);
+              interleave=lane_bounds[i]<=quota;
+            }
+          }
+          cohort_parents.clear(); // Capacity only survives; no cross-basis count authority.
         }
         if(interleave){
           uint64_t copied{};if(!checked_mul(used,sizeof(uint64_t),copied))
