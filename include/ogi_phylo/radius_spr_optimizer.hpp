@@ -39,6 +39,10 @@ struct radius_spr_optimizer_options {
   // Zero fixes radius. Otherwise grow by bounded doubling at strict FULL
   // plateaus, only BEFORE the first pulse. Growth never refills other caps.
   uint64_t max_radius{};
+  // Optional O(N) exact-subtree shape metadata for wider destination-region
+  // bounds. Default false preserves the existing preparation/memory profile.
+  // Only current, fully depth-covered clades with admitted raw pair caps skip.
+  bool wide_regions{};
 };
 struct radius_spr_optimizer_lane {
   // Read-only source searches share the immutable current index/topology.

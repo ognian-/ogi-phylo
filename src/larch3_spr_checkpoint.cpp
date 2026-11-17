@@ -95,6 +95,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       operation.optimizer.new_graft_tail&=options_.spr_optimizer.new_graft_tail;
       operation.optimizer.include_ancestors&=options_.spr_optimizer.include_ancestors;
       operation.optimizer.normalize_zero_edges&=options_.spr_optimizer.normalize_zero_edges;
+      operation.optimizer.wide_regions&=options_.spr_optimizer.wide_regions;
     }
     operation.productive=true;
   }
@@ -116,8 +117,8 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     return fail(err,errc::invalid_graph,0,"SPR checkpoint needs positive radius/CAP/PACKET and a packet limit or soft budget");
   if(!operation.max_commits)
     return fail(err,errc::invalid_graph,0,"SPR checkpoint max_commits must be positive");
-  if(!operation.productive&&(operation.optimizer.neutral_pulses||operation.optimizer.max_radius))
-    return fail(err,errc::invalid_graph,0,"SPR neutral pulses or radius growth require the productive optimizer");
+  if(!operation.productive&&(operation.optimizer.neutral_pulses||operation.optimizer.max_radius||operation.optimizer.wide_regions))
+    return fail(err,errc::invalid_graph,0,"SPR neutral pulses, radius growth and wide regions require the productive optimizer");
   if(operation.max_commits>1&&options_.radius_scoring!=working_fitch_scoring::affected_ancestors)
     return fail(err,errc::invalid_graph,0,"multi-commit SPR checkpoint requires indexed scoring");
   if(operation.productive&&(options_.radius_scoring!=working_fitch_scoring::affected_ancestors||

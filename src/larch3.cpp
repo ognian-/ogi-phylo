@@ -6770,7 +6770,7 @@ bool productive_checkpoint_response(FILE* output,const char* name,const resident
     {"optimizer_changed_neighborhood",o.changed_neighborhood},{"optimizer_event_baseline",o.event_baseline},
     {"optimizer_new_graft_tail",o.new_graft_tail},
     {"optimizer_include_ancestors",o.include_ancestors},
-    {"optimizer_normalize_zero_edges",o.normalize_zero_edges},
+    {"optimizer_normalize_zero_edges",o.normalize_zero_edges},{"optimizer_wide_regions",o.wide_regions},
     {"optimizer_stop",uint64_t(p.stop)},{"optimizer_completed",p.completed},
     {"attempted",r.attempted},{"scanned",r.scanned},{"score_known",p.score_known},
     {"published",r.published},{"verified",r.verified},{"improved",r.improved},{"cancelled",r.cancelled},

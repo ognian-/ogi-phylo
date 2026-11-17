@@ -167,7 +167,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       err.code==errc::resource_limit?radius_spr_optimizer_stop::resource_limit:radius_spr_optimizer_stop::invalid;
     report.stop_error=err;return false;};
   auto before=clock_ns();if(!spr_publication_detail::admit_source(*main.source(),err,stop))return failure();
-  working_fitch_detail::scan_index index{*job.lanes[0].memory,options.max_commits};
+  working_fitch_detail::scan_index index{*job.lanes[0].memory,options.max_commits,options.wide_regions};
   working_fitch_detail::scan_index::query_lane queries[64]{},coordinator{};
   const bool prepared=options.event_baseline?
     index.prepare_sparse_events(main,job.algorithm,working_fitch_leaf_access::stream,report.preparation,err,stop):

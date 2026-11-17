@@ -851,6 +851,81 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
         !add(out.pairs_pruned,legal,err)||!add(out.pairs_region_skipped,legal,err)||!add(out.regions_pruned,1,err))return false;
     skipped=true;return true;
   };
+  const bool wide_regions=index_->wide_regions_&&limits.radius>2&&index_->leaf_allele_counts_ready_&&
+    !index_->subtree_shapes_.empty();
+  const auto skip_subtree=[&](uint64_t region,uint64_t remaining,bool& skipped) noexcept {
+    skipped=false;
+    if(region>=tree.node_slots()||!tree.node_at(region).active||region==src||region==tree.root()||region==tree.tree_root())
+      return fail(err,errc::invalid_graph,region,"wide destination region is not a current proper lateral node");
+    if(!tree.node_at(region).child_count||region>=index_->subtree_shapes_.size()||region>=index_->leaf_cores_.size())return true;
+    const auto core=index_->leaf_cores_[size_t(region)];
+    const auto shape=index_->subtree_shapes_[size_t(region)];
+    // Empty/invalidated cores and new IDs have no shape authority. A retained
+    // core certifies the whole induced topology, not only a leaf-set subset.
+    if(core.first>=core.last||core.last>index_->physical_leaves_||shape.nodes<16||
+        shape.nodes>index_->order_.size()||shape.nodes<core.last-core.first||shape.height>=shape.nodes||
+        shape.height>remaining)return true;
+    if(out.pairs_considered>limits.max_pairs)
+      return fail(err,errc::invalid_graph,region,"wide destination prefix exceeds its pair allowance");
+    if(shape.nodes>limits.max_pairs-out.pairs_considered)return true;
+    auto cutoff=limits.allow_equal?limits.strict_upper:limits.strict_upper-1;
+    if(out.found&&out.total<cutoff)cutoff=out.total; // Weak bound retains ALL endpoint-ID/seed ties.
+    if(limits.allow_equal&&cutoff>=index_->score_)return true;
+    uint64_t extent{};
+    if(!cohort.numeric_priority_ready||!checked_mul(index_->sites_.size(),4,extent)||
+        extent!=index_->leaf_allele_counts_.size()||extent!=index_->allele_hulls_.size()||
+        region>=index_->dense_.size()||!index_->dense_[size_t(region)])
+      return fail(err,errc::invalid_graph,region,"wide region needs its complete current leaf/forest basis");
+    const auto row=index_->dense_[size_t(region)]-1,source_row=index_->dense_[size_t(src)]-1;
+    if(index_->numeric_row_at(cohort,row))
+      return fail(err,errc::invalid_graph,region,"wide lateral region overlaps the source-removal path");
+    auto& allowance=scratch_.numeric_budget;
+    const auto take=[&](uint64_t count=1) noexcept {
+      if(stopped())return false;
+      if(!allowance.bound||allowance.spent>allowance.work||count>allowance.work-allowance.spent)
+        return fail(err,errc::resource_limit,allowance.spent,"wide region cumulative numerical work exhausted");
+      allowance.spent+=count;return add(observed.numeric_source_work,count,err);
+    };
+    auto lower=cohort.numeric_total;
+    for(const auto site:cohort.numeric_savings){
+      if(!take())return false;
+      if(site>=index_->sites_.size()||site>=cohort.numeric_site_map.size())
+        return fail(err,errc::invalid_graph,site,"wide region saving is absent");
+      const auto& saving=cohort.numeric_site_map[size_t(site)];
+      if(saving.generation!=cohort.numeric_generation||saving.removed_cost<=saving.added_cost)
+        return fail(err,errc::invalid_graph,site,"wide region coordinate is not a current cut saving");
+      sparse_cell source{};
+      if(!index_->numeric_value(cohort,source_row,site,source,err)||!add(observed.numeric_source_lookups,1,err))return false;
+      if(!source.mask||source.mask>15)return fail(err,errc::invalid_graph,site,"wide region source mask is invalid");
+      bool absent=true;
+      for(unsigned state=0;state<4;++state)if(source.mask&(1U<<state)){
+        if(!take())return false;
+        const auto at=size_t(site)*4+state;
+        if(!index_->leaf_allele_counts_[at])continue;
+        const auto hull=index_->allele_hulls_[at];
+        if(hull.first>=hull.last||hull.last>index_->physical_leaves_)
+          return fail(err,errc::invalid_graph,site,"wide region positive allele hull is invalid");
+        if(hull.first<core.last&&core.first<hull.last){absent=false;break;}
+      }
+      if(!absent)continue;
+      sparse_cell inside{};
+      if(!take()||!index_->numeric_value(cohort,row,site,inside,err)||!add(observed.numeric_source_lookups,1,err))return false;
+      if(!inside.mask||inside.mask>15)return fail(err,errc::invalid_graph,site,"wide region actual inside mask is invalid");
+      if(inside.mask&source.mask)continue;
+      uint8_t outside{};
+      if(!region_outside(row,site,inside.mask,observed,outside,err,stop))return false;
+      if(!outside||outside>15)return fail(err,errc::invalid_graph,site,"wide region outside mask is invalid");
+      if(outside&source.mask)continue;
+      if(!add(lower,1,err))return false;
+      if(lower>cutoff)break;
+    }
+    if(lower<=cutoff)return true;
+    if(stopped())return false;
+    const auto invalid=uint64_t(cohort.suppressed&&region==cohort.bridge),legal=shape.nodes-invalid;
+    if(!add(out.pairs_considered,shape.nodes,err)||!add(out.pairs_invalid,invalid,err)||
+        !add(out.pairs_pruned,legal,err)||!add(out.pairs_region_skipped,legal,err)||!add(out.regions_pruned,1,err))return false;
+    skipped=true;return true;
+  };
   // Same lateral-radius geometry as the ordinary cursor, but no pending WORK
   // or per-destination structural buffers. The binary sibling edge is an
   // identity no-op; its proper descendants remain legitimate destinations.
@@ -878,10 +953,17 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
         if(!skip_region(subtree,remaining,region_skipped)){out.cancelled=observed.query_cancelled;return false;}
         if(!region_skipped)for(;;){
           if(++visits>index_->order_.size())return fail(err,errc::invalid_graph,destination,"direct destination traversal cycle");
-          if(!score_destination(destination,lca))return false;
-          if(out.limit_reached)return true;
-          if(depth<remaining&&tree.node_at(destination).first_child!=spr_no_id){
-            destination=tree.edge_at(tree.node_at(destination).first_child).child;++depth;continue;
+          bool subtree_skipped{};
+          if(wide_regions){
+            if(depth>remaining)return fail(err,errc::invalid_graph,destination,"wide destination depth exceeds its radius");
+            if(!skip_subtree(destination,remaining-depth,subtree_skipped)){out.cancelled=observed.query_cancelled;return false;}
+          }
+          if(!subtree_skipped){
+            if(!score_destination(destination,lca))return false;
+            if(out.limit_reached)return true;
+            if(depth<remaining&&tree.node_at(destination).first_child!=spr_no_id){
+              destination=tree.edge_at(tree.node_at(destination).first_child).child;++depth;continue;
+            }
           }
           while(destination!=subtree){
             const auto& incoming=tree.edge_at(tree.node_at(destination).parent_edge);

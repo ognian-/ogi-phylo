@@ -62,6 +62,10 @@ class scan_index {
   buffer<uint64_t> leaf_allele_counts_;
   struct leaf_interval {uint64_t first{},last{};}; // half-open fixed DFS leaf ranks
   buffer<leaf_interval> leaf_cores_,allele_hulls_;
+  struct subtree_shape {uint64_t nodes{},height{};};
+  // Immutable preparation snapshot. A retained nonempty Core certifies that
+  // this clade's INDUCED topology has not changed; its incoming edge may move.
+  buffer<subtree_shape> subtree_shapes_;
   uint64_t physical_leaves_{};
   bool leaf_allele_counts_ready_{};
   sparse_support sparse_;
@@ -78,10 +82,11 @@ class scan_index {
   uint64_t epoch_{1}; // zero is exhausted; a released/promoted basis never reuses an epoch
   const uint64_t growth_rows_{};
   uint64_t growth_remaining_{};
+  const bool wide_regions_{};
   void observe_preparation(working_fitch_index_metrics&,uint64_t concurrent_payload=0) const noexcept;
   bool initialize_sparse(working_fitch_index_metrics&,error&,ogi::stop_token={}) noexcept;
   void refresh_sparse_metrics() noexcept;
-  bool initialize_leaf_allele_counts(const working_tree&,error&,ogi::stop_token) noexcept;
+  bool initialize_leaf_allele_counts(const working_tree&,working_fitch_index_metrics&,error&,ogi::stop_token) noexcept;
   bool invalidate_leaf_cores(const working_tree&,const spr_result&,error&,ogi::stop_token) noexcept;
   bool prepare_common(const working_tree&,const fitch_options&,working_fitch_leaf_access,
                       working_fitch_index_metrics&,error&,const support_row_plan*,bool,ogi::stop_token,bool event_sparse=false,event_leaf_reuse* =nullptr) noexcept;
@@ -245,11 +250,11 @@ class scan_index {
                      working_fitch_index_metrics&,uint64_t&,uint64_t&,error&,ogi::stop_token={},
                      bool include_ancestors=false) const noexcept;
   };
-  explicit scan_index(memory_budget& memory,uint64_t growth_rows=0) noexcept : memory_{memory},
+  explicit scan_index(memory_budget& memory,uint64_t growth_rows=0,bool enable_wide_regions=false) noexcept : memory_{memory},
     dense_{memory,true},order_{memory,true},parents_{memory,true},costs_{memory,true},
     sites_{memory,true},masks_{memory,true},support_rows_{memory,true},support_cache_{memory,true},
-    leaf_allele_counts_{memory,true},leaf_cores_{memory,true},allele_hulls_{memory,true},sparse_{memory},
-    growth_rows_{growth_rows},growth_remaining_{growth_rows} {}
+    leaf_allele_counts_{memory,true},leaf_cores_{memory,true},allele_hulls_{memory,true},subtree_shapes_{memory,true},sparse_{memory},
+    growth_rows_{growth_rows},growth_remaining_{growth_rows},wide_regions_{enable_wide_regions} {}
   scan_index(const scan_index&)=delete;
   scan_index& operator=(const scan_index&)=delete;
   // Storage hint only, on a released index. The coordinator supplies the
