@@ -1,13 +1,14 @@
 {
-  "packet": "independent-rs-controller-original-v2",
-  "predecessor": "frozen original-rs-controller-v1 preserved unchanged",
-  "predecessor_clean_review": "rs-controller-original-v1-clean-review.json SHA256 c80874abf9085837125ca986e6e967fb35c5f48efbee23ae315530193a5012a9: Original guards H1/H2/H3 HOLD, no Source claim",
+  "packet": "independent-rs-controller-original-v4",
+  "predecessor": "frozen original-rs-controller-v3 and runtime artifacts preserved unchanged",
+  "predecessor_clean_review": "rs-controller-original-v3-clean-review.json SHA256 5fe8d416975eef6de8f974ac1d5fc757d80850dab39942ada663f37fb74ce295: HOLD only H4 unsupported ordinary-only first-step J equality, no Source claim",
+  "caller_premise_delta": "authored post-restore J is nondecreasing from actual bootstrap J within the same held ceiling; snapshot actual post-restore trial accounting and require pure advance0/discard preserve it; separate native exact saved-J archive roundtrip and all13/UA6 gates held",
   "guard_delta": ["H1 exact cancelled catalog/full word-score/current carrier preservation", "H2 external seam carrier full original-observation reread", "H3 actual bootstrap13/UA6 and later output<=13/UA6", "positive saved ordinary attempts/finished/work assertion"],
   "source_gate": "Parent-attested integrated Release 7f5c5ba build PASS before executable body authoring",
   "author_execution": "none: no project-native configure/build/test/scorer process",
   "source_blind": "public declarations/operator contracts and released independent fixture helpers only",
   "clean_review": "pending Root-arranged independent clean peer",
-  "advisory_static_review": "predecessor mathematical/API scope accepted; v2 guard changes await clean review",
+  "advisory_static_review": "predecessor mathematical/API/guard scope carried except H4; v4 narrow actual-J observation awaits clean review",
   "native_runtime_pass": false,
   "root_only_actions": ["register", "build", "run", "sanitize", "commit"],
   "entry_points": [

@@ -1,0 +1,14 @@
+{
+  "predecessor": "original-rs-controller-v3",
+  "predecessor_clean_review": "rs-controller-original-v3-clean-review.json",
+  "predecessor_clean_review_sha256": "5fe8d416975eef6de8f974ac1d5fc757d80850dab39942ada663f37fb74ce295",
+  "finding": "H4: no public ordinary-only guarantee for first session step; generic local-prepared fallback can legitimately charge J",
+  "changed_code": "test_authored_controller_original.cpp captures actual bootstrap J and ceiling; postrestore J must be>=bootstrap and<=same ceiling; actual postrestore acquisition/refinement-candidate/refinement-seed/J/ceiling counters must all survive pureadvance0 anddiscard",
+  "scope": "authored accounting bounds/pure-observer preservation, not an exact precheckpoint J receipt; separate native exact checkpoint/J roundtrip remains unchanged",
+  "held": ["v3 directory and runtime artifacts", "actual bootstrap13/UA6 and later<=13/UA6", "H1/H2/H3 guards and positive saved ordinary history", "single-start depth0", "all literal science and independently scored domains", "all other limits and scheduler expectations", "native controller and fast/seam CPP bodies", "controller_fixture.hpp and all copied helper math", "public pins/contracts", "registration.cmake", "V2-DELTA.json", "V3-DELTA.json"],
+  "metadata_changes": ["README.md", "FREEZE.json", "MANIFEST.sha256", "V4-DELTA.json"],
+  "exact_pair": ["../original-rs-controller-v3-to-v4.patch", "../original-rs-controller-v4-to-v3.patch"],
+  "author_project_native_execution": 0,
+  "author_Producer_private_Source_raw_ELF_reads": 0,
+  "source_bug_claim": false
+}

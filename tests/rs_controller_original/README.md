@@ -1,4 +1,38 @@
-# Complete RS controller: independent Original v2
+# Complete RS controller: independent Original v4
+
+V4 addresses only H4 from the v3 clean review
+E/rs-controller-original-v3-clean-review.json (SHA256
+5fe8d416975eef6de8f974ac1d5fc757d80850dab39942ada663f37fb74ce295).
+Root confirms the first logical step has no blanket ordinary-only guarantee:
+a legal generic local-prepared fallback can charge J. The authored test now
+requires post-restore J to be nondecreasing from its actual bootstrap value,
+within the same held ceiling. It snapshots the actual five trial-accounting
+fields after restore and requires advance0 and discard to preserve all five.
+The separate native test retains exact saved-J archive roundtrip checks.
+No new local operation or execution-profile guarantee is introduced. V3 and
+runtime artifacts remain frozen; actual bootstrap13/UA6, later<=13/UA6, H1-H3,
+science, all limits, scheduler expectations, helper math and native bodies
+remain held. This is an Original caller-premise correction, no Source claim.
+
+V3 corrects two caller premises reported by Root. The released validation rule
+requires perturbation_depth0 for starts1, and depth1..64 for starts>1, also for
+nested repartition policy. The shared single unperturbed-start fixture now
+selects starts1/depth0. Its nested repartition policy remains the valid default
+starts2/depth2; authored commands retain native defaults2/2. No other explicit
+single-start override exists in this packet.
+
+The public J law counts acquisition/local-candidate/generated-seed evaluations;
+chart queries use W/prefix/witness ceilings and do not establish positive J.
+V3 recorded the authored bootstrap's actual J (possibly0), but its additional
+post-step equality assumed an ordinary-only path. V4 supersedes that assumption
+as described above. Actual13/UA6 bootstrap and later <=13/UA6 whole gates remain.
+No new local operation is added to manufacture positive J. The separate native
+fresh continuation preserves literal saved J without requiring it positive.
+
+V2 and its runtime artifacts remain frozen. Literal science, schedule intent,
+guard expectations, every other limit, copied math/helpers, public pins and
+registration are held. These are caller-premise corrections, with no Source bug
+claim or Source/private/raw/ELF inspection and no author-native execution.
 
 V2 is a narrow guard successor to frozen v1. Clean review
 E/rs-controller-original-v1-clean-review.json (SHA256
@@ -111,7 +145,11 @@ Actual commands cover restore, session begin/advance0/status, recoverable invali
 MAX-step request, advance1, checkpoint, discard, finish/drop, normal whole score,
 active-session restore and quit. Exact per-request committed prefixes are
 5/0/3/4/3/1; a mutating discard after quit must not execute. Native public
-inspection verifies actual workspace effects, including retained nonzero old J.
+inspection verifies actual workspace effects, including nondecreasing J within
+its held ceiling and exact preservation of the actual post-restore trial
+accounting across pure advance0 and discard. The first step may legally pay J
+through generic fallback; this authored test claims no exact pre-checkpoint J
+receipt. The separate native test supplies the exact saved-J roundtrip.
 A named
 owned result survives source/domain retirement, supplies a fresh complete PLAN
 using every proper current internal clade, and retires as a source after a new

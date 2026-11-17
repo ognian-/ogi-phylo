@@ -1,0 +1,17 @@
+{
+  "predecessor": "original-rs-controller-v2",
+  "predecessor_clean_review": "rs-controller-original-v2-clean-review.json",
+  "predecessor_clean_review_sha256": "2c3297b9b588e39525b6af94507fcee9630dec42f56b1b07b099da2230869412",
+  "public_caller_premises": ["Root confirms session starts==1 requires perturbation_depth==0; starts>1 requires depth1..64; same relation for nested repartition starts/depth", "J counts acquisition/local-candidate/generated-seed evaluations; chart queries use W/prefix/witness ceilings and do not imply positive J; ordinary enrichment adds no J"],
+  "changed_code": {
+    "controller_fixture.hpp": "limits(): starts1 remains, perturbation_depth1 becomes0 for its existing single unperturbed start",
+    "test_authored_controller_original.cpp": "remove positive-J assumptions attached to bootstrap chart adoption; record literal actual bootstrap J and compare it after ordinary-only advance/restore; exact bootstrap13/UA6 and later output<=13/UA6 gates remain"
+  },
+  "other_single_start_audit": "No other explicit single-start override in the selected bodies or copied fixture headers. Nested repartition remains default starts2/depth2. Authored session syntax exposes no starts/depth override and retains native defaults2/2. Separate acquisition search.starts10/perturbations0 is unchanged.",
+  "held": ["v2 directory and runtime artifacts", "native controller and fast/seam CPP bodies", "all literal science and independently scored domains", "schedule and H1/H2/H3 guard expectations", "all other workload limits", "all copied helper headers and math", "all public pins/contracts", "registration.cmake", "V2-DELTA.json"],
+  "metadata_changes": ["README.md", "FREEZE.json", "MANIFEST.sha256", "V3-DELTA.json"],
+  "exact_pair": ["../original-rs-controller-v2-to-v3.patch", "../original-rs-controller-v3-to-v2.patch"],
+  "author_project_native_execution": 0,
+  "author_Producer_private_Source_raw_ELF_reads": 0,
+  "source_bug_claim": false
+}
