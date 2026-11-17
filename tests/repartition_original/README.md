@@ -112,3 +112,21 @@ cap/failure/current-carrier/history/fresh semantics and exact scores are held.
 The correction uses Root's public contract clarification and public header
 comments, not Producer code, observed structures or hidden values. No native run
 or private failure/ELF was acquired by this author.
+
+## V4 complete-choice transport boundary
+
+V3 and Root's failed execution are preserved. A complete independent semantic
+word may use DFS row order; that is not the public display argument order when
+fresh child ports were appended beyond an existing mandatory sibling. Root's
+public contract requires the active canonical initial segment in declared port
+ordinal order. Before display, a LOCAL adapter deep-copies the complete word,
+sorts ONLY its rows by port, and validates complete mandatory/optional/direct-
+parent semantics both before and after sorting. It changes no selected port,
+partition, left or right choice. The independent expected whole still emits
+from the original semantic word, while the public call uses the sorted copy.
+The existing exact oriented topology, full observations, original weighted DP,
+paired TOTAL/UA, complete language/count, correlation and output-role checks all
+remain. No missing or inactive choices are filled in, no word/prefix is truncated,
+and no callback, Producer implementation or observed numerical result supplies
+an expected value. All six older helper files remain byte-exact; only the two
+new Original files and this boundary note change. Root alone builds/runs it.
