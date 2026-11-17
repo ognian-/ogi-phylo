@@ -80,7 +80,7 @@ void usage(FILE* out) {
     "  --script-mode lines|submission  per-line execution (default) or one whole file\n"
     "  --check              refine a submission file without executing commands\n"
     "  --stay               continue a successful submission in the same workspace on stdin\n"
-    "  --machine-session    Linux/glibc framed stdin/stdout session, with increasing request IDs and recovery\n"
+    "  --machine-session    framed stdin/stdout session, with increasing request IDs and recovery\n"
     "    Exclusive with script/check/stay and publication capture; diagnostics/progress stay on separate stderr.\n"
     "    See MACHINE-SESSION.md: byte-length request/data frames and one flushed completion per request.\n"
     "  --memory-bytes N      owned application budget (default 512 MiB, not RSS)\n"

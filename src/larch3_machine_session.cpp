@@ -7,7 +7,7 @@
 #include <sys/types.h>
 
 namespace ogi_phylo::larch3 {
-#if defined(__linux__) && defined(__GLIBC__)
+#if defined(OGI_PHYLO_HAVE_FOPENCOOKIE) && OGI_PHYLO_HAVE_FOPENCOOKIE
 namespace {
 constexpr size_t header_bytes=64,data_bytes=4096;
 enum class header_status { ready,end,failed };
@@ -188,7 +188,7 @@ bool run_machine_session(FILE* input,FILE* output,FILE* diagnostics,workspace& w
 }
 #else
 bool run_machine_session(FILE*,FILE*,FILE*,workspace&,command_frontend&,uint32_t,error& err) noexcept {
-  return fail(err,errc::unsupported,0,"machine sessions require Linux GNU libc fopencookie");
+  return fail(err,errc::unsupported,0,"machine sessions require build-detected compatible fopencookie support");
 }
 #endif
 }  // namespace ogi_phylo::larch3

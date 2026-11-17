@@ -2,8 +2,10 @@
 
 `larch3 --machine-session` keeps one workspace alive while a harness submits
 bounded requests. It uses the same command grammar, refinement and typed
-dispatcher as the REPL. This opt-in mode currently requires Linux with GNU libc;
-ordinary CLI modes are unchanged. No socket or daemon is involved.
+dispatcher as the REPL. This opt-in mode requires a build with compatible
+`fopencookie`/`cookie_io_functions_t` support detected for the target libc; the
+libc's name does not select the backend. Ordinary CLI modes are unchanged. No
+socket or daemon is involved.
 
 The option excludes `--script`, `--script-mode`, `--check`, `--stay` and
 `--spr-publication-prefix`. Publication capture writes directly to stdout and is
