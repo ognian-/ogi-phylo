@@ -1,0 +1,11 @@
+# Independent closed default-loop consumer; Root-owned build integration.
+add_executable(productive_loop_original tests/startmat_loop_delivery/test_productive_loop_original.cpp)
+target_link_libraries(productive_loop_original PRIVATE ogi_larch3 ogi_phylo)
+target_compile_options(productive_loop_original PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
+set(PRODUCTIVE_LOOP_ORIGINAL_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/productive-loop-original-owned" CACHE PATH "Fresh independent default-loop owned outputs")
+file(MAKE_DIRECTORY "${PRODUCTIVE_LOOP_ORIGINAL_OUTPUT_DIR}")
+add_test(NAME ProductiveLoop_Original_default COMMAND productive_loop_original "${PRODUCTIVE_LOOP_ORIGINAL_OUTPUT_DIR}")
+add_test(NAME ProductiveLoop_Original_fresh COMMAND productive_loop_original "${PRODUCTIVE_LOOP_ORIGINAL_OUTPUT_DIR}" fresh)
+set_tests_properties(ProductiveLoop_Original_default PROPERTIES FIXTURES_SETUP ProductiveLoop_Original_owned)
+set_tests_properties(ProductiveLoop_Original_fresh PROPERTIES FIXTURES_REQUIRED ProductiveLoop_Original_owned)
+set_tests_properties(ProductiveLoop_Original_default ProductiveLoop_Original_fresh PROPERTIES RUN_SERIAL TRUE TIMEOUT 180)

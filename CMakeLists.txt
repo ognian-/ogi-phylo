@@ -2180,3 +2180,7 @@ endif()
 if(BUILD_TESTING)
   include(tests/startmat_spr_delivery/drift-registration.cmake)
 endif()
+
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/startmat_loop_delivery/registration.cmake)
+endif()
