@@ -474,6 +474,12 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
   // A source ancestor's residual subtree can have changed masks/degree after
   // removal. Include its numeric patch stream and read the exact forest D.
   const unsigned streams=lateral_search?2:4;
+  // Reuse only an already complete current nonreference/NON-K source list.
+  // Leaf/equal-size rows retain cheap direct cursor masks; no hidden scan wins.
+  const bool compact_source=lateral_search&&index_->wide_regions_&&!source_cells->leaf&&
+    cohort.wide_source_ready&&cohort.wide_source_generation==cohort.numeric_generation&&
+    scratch_.numeric_budget.bound&&cohort.wide_source_sites.size()<=scratch_.numeric_budget.records&&
+    cohort.wide_source_sites.size()<source_cells->cells.size();
   const auto saving=[&](uint64_t site) noexcept {
     if(site>=cohort.numeric_site_map.size())return false;
     const auto& value=cohort.numeric_site_map[size_t(site)];
@@ -529,6 +535,28 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
       if(site>=index_->sites_.size()||!saving(site))
         return fail(err,errc::invalid_graph,site,"direct search priority is not a current cut saving");
     }else for(;;){
+      if(compact_source){
+        // Destination traffic is unchanged. The existing source list already
+        // omitted hidden reference masks and current priority-K coordinates.
+        while(cursors[1]<counts[1]&&cells[1][cursors[1]].mask==
+            index_->sparse_.reference(size_t(cells[1][cursors[1]].site)))++cursors[1];
+        const auto source_site=cursors[0]<cohort.wide_source_sites.size()?
+          cohort.wide_source_sites[cursors[0]]:spr_no_id;
+        const auto destination_site=cursors[1]<counts[1]?cells[1][cursors[1]].site:spr_no_id;
+        site=source_site<destination_site?source_site:destination_site;
+        if(site==spr_no_id)break;
+        source_mask=destination_mask=index_->sparse_.reference(size_t(site));
+        if(source_site==site){
+          source_mask=index_->sparse_.value(size_t(source_row),site).mask;
+          if(!add(observed.sparse_support_lookups,1,err))return false;
+        }
+        if(destination_site==site)destination_mask=cells[1][cursors[1]].mask;
+        cursor_masks=true;
+        if(source_site==site)++cursors[0];
+        if(destination_site==site)++cursors[1];
+        // A destination-only K coordinate may have placeholder Sref: the held
+        // saving skip below discards it BEFORE any seed/scalar/cache work.
+      }else{
       site=spr_no_id;
       for(unsigned i=0;i<streams;++i){
         while(cursors[i]<counts[i]&&cells[i][cursors[i]].mask==index_->sparse_.reference(size_t(cells[i][cursors[i]].site)))++cursors[i];
@@ -542,6 +570,7 @@ bool scan_index::query_lane::evaluate_virtual_destination(const working_tree& tr
         cursor_masks=true; // Capture before advancing the actual matching records.
       }
       for(unsigned i=0;i<streams;++i)if(cursors[i]<counts[i]&&cells[i][cursors[i]].site==site)++cursors[i];
+      }
       // Gain-zero accumulator entries were NOT evaluated by the priority
       // pass. Only the fully validated emitted saving set is skipped here.
       if(!max_total||!saving(site))break;
