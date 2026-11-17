@@ -14,6 +14,9 @@ boundary parent and merge independent variants of the same frozen source.
 The broader
 direction is recorded in [PLAN.md](PLAN.md). Campaign checks,
 measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.md).
+The [RS optimizer guide](RS-OPTIMIZER.md) describes the owned multi-tier controller
+and durable continuation. [Machine sessions](MACHINE-SESSION.md) provide framed
+requests over stdin/stdout in one resident workspace.
 
 Native serial radius-best and ranked/ALL collection can opt into
 `job.operation.scoring = working_fitch_scoring::affected_ancestors`.

@@ -2611,3 +2611,31 @@ The table compares deterministic work with the exact equivalent Run6 rows; it do
 [Run7 completion checkpoint](../ogi-phylo-results/campaign235-larch267.xohhb0zo/run7-completion-checkpoint.json), [current native qualification](../ogi-phylo-results/campaign235-larch267.xohhb0zo/root-native-audit.json), [actual costs](../ogi-phylo-results/campaign235-larch267.xohhb0zo/root-cost-observations.json).
 
 No successor scope is selected here.
+
+
+### Implemented owned controller and harness boundary (2026-11-17)
+
+The construction tiers now share one owned multi-round controller: enrichment,
+paid two-child diagnostic splits, whole-root seams, diverse inside-optimal pools,
+coherent one-away/part/family adoption and fresh current-grammar verification.
+Use exact logical member/role keys across rebase and optional retirement. Preserve
+the accumulated language and W/P/J; restored numerical preparation and derived
+bound authority remain cold. Finite stops stay incomplete. Pool envelopes do
+not certify the full grammar or a possibly excluded incumbent.
+
+Use [RS-OPTIMIZER.md](RS-OPTIMIZER.md) for the typed/native and authored session
+interfaces and [MACHINE-SESSION.md](MACHINE-SESSION.md) for resident framed stdio.
+The latter keeps the normal grammar/interpreter path and needs no socket.
+[Qualification](../ogi-phylo-results/rs-session-completion.ddfrtov5/RESULTS.md)
+contains strict independent coupled/whole-root/lifetime/continuation fixtures,
+all affected sanitizer checks and honest real-data limits.
+
+Nested optional retirement requiring reparenting remains unsupported; preserve
+its atomic refusals until that profile is implemented and independently checked.
+
+Steer subsequent work toward the measured generic child/part enrichment, repeated
+private copying and large-checkpoint verification costs, alongside unfinished
+non-ML parity. Do not recount this implementation or previous standalone SPR/drift
+performance as new campaigns, or turn a finite current-family bracket into
+unrestricted phylogenetic convergence. This entry does not declare full RS
+performance/release qualification or broader larch2 parity complete.

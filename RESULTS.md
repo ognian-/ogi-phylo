@@ -22597,3 +22597,51 @@ See [operator guide](STARTMAT-DRIFT.md),
 [closed consumer](tests/startmat_loop_delivery/README.md),
 [integration evidence](../ogi-phylo-results/productive-loop-integration.cg1_tzsc/RESULTS.md)
 and [final sanitizer checkpoint](../ogi-phylo-results/productive-loop-integration.cg1_tzsc/integrated-v6-final1-sanitizer-checkpoint.json).
+
+
+### Standalone RS construction tiers and framed sessions (2026-11-17)
+
+Reviewed production connects a durable all-key RS controller to source-free
+protected ordinary proposals, exact optional reification, privately enriched
+two-child repartition, whole-root seam placement, weighted diverse pools,
+coherent tuple/part/family adoption and fresh current-grammar identity/brackets.
+The accumulated language and paid history survive adoption and cold restore.
+The whole-root outside fragment is an owned zero-node alias to an existing
+root; it adds no topology edge or UA cost.
+
+`--machine-session` uses the existing syntax/semantic grammar and workspace.
+Bounded byte-framed requests/results, increasing IDs, request-local committed
+prefixes, recoverable errors and fail-stop broken transports are qualified on
+the actual musl host through capability-detected `fopencookie`. No response-sized
+spool, socket or alternate parser is needed.
+
+The independent cohort passes Release, ASan with leaks1, nonrecovering UBSan
+and TSan. It observes all18 keys in43 logical steps/36 visits and preserves
+policy/W/P/J across fresh continuation. Literal four-state fixtures verify the
+coupled14/15/15/13 family with actualUA6/LB12, later pool6→3, whole-root30→22/UA14,
+two optional retirements and complete old-language preservation. Six real
+framed requests recover correctly and finish13/UA6 after creating a fresh
+complete eight-port Legacy domain and retiring caller wrappers.
+Optional numeric pool brackets are explicitly unavailable/omitted, never
+substituted for the full-grammar bracket. Resident/fresh optional-domain,
+repartition and existing native/workspace controls also pass R/AS/UB; full
+machine protocol and focused worker-group TSan controls pass.
+
+The real seedtree cost probe retains29-step useful output and[1606,1606]/UA0
+current-grammar identity but remains pool-limited. Its ordinary enrichment takes
+about2.76s; later stages about380.64s, with116.27GB cumulative copy accounting,
+not peak memory. This probe precedes the seam alias repair and is not final
+seam-performance qualification. Owned export, all original observations, raw
+Sankoff and a fresh stopped-policy restore pass.
+
+A separate older59863/UA2 startmat control exhausts10B WORK and publishes its
+domain archive, then reaches a300-second supervisor deadline during final native
+publication. The unpromoted temporary artifact independently verifies33,039
+leaves/29,903 sites/all987,965,217 masks and59863/UA2. No native-publication,
+new biological improvement or throughput success is claimed. Generic child
+enrichment/copying and large verification remain the performance frontier.
+Nested optional retirement/reparenting remains outside the admitted profile.
+See [full external evidence and preserved failures](../ogi-phylo-results/rs-session-completion.ddfrtov5/RESULTS.md),
+[RS use](RS-OPTIMIZER.md) and [machine protocol](MACHINE-SESSION.md). No campaign
+count, push, unrestricted optimum, full non-ML parity or release qualification
+is added by this standalone integration.

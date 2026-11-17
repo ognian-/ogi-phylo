@@ -20510,3 +20510,37 @@ inner-pulse controls. Canonical merged reference labels/archive annotations are
 outside the concrete genomic projection guarantee. Full RS/non-ML parity and
 release qualification remain unfinished; this task adds no campaign or batch
 completion count and no universal drift budget. Local commits only, no push.
+
+
+### Standalone RS controller and machine sessions (2026-11-17)
+
+The owned RS controller now joins ordinary enrichment, transactional diagnostic
+repartition with both children enriched, whole-root seams, diverse optimal pools,
+coherent tuple sweeps, per-part rounds, optional joint search and fresh
+current-grammar verification. Exact member/role keys cover the full captured
+roster, rather than the old sixteen-row report window. Adoption/optional
+retirement preserve accumulated alternatives; logical policy/cursor and paid
+W/P/J persist while numerical caches restore cold.
+
+The four session verbs use the existing authored grammar and dispatcher.
+`larch3 --machine-session` adds bounded framed stdio requests, streamed results,
+committed-prefix counts and error recovery in one workspace. No socket or
+separate command parser is introduced. See [RS operator guide](RS-OPTIMIZER.md),
+[machine protocol](MACHINE-SESSION.md) and
+[qualified results](../ogi-phylo-results/rs-session-completion.ddfrtov5/RESULTS.md).
+
+Independent Release/ASan(leaks1)/nonrecovering UBSan/TSan cases pass, including
+eighteen logical keys and cold continuation, weighted coupled13/UA6, whole-root
+30→22/UA14 with two optional retirements, fast/fallback paths and actual framed
+commands through a fresh complete owned language. Existing affected controls
+and the full protocol harness pass.
+
+Real seedtree retains a verified[1606,1606]/UA0 current-grammar bracket but stops
+on a pool limit; this is not overall RS completion. The bounded startmat probe
+hits WORK then a native-publication deadline; its published domain archive and
+independently checked temporary tree remain evidence, without completed-native
+publication or performance credit. Prior standalone matOptimize achievements
+are not recounted. Follow the measured child-enrichment/copy and large-checkpoint
+cost frontier next. Nested optional retirement with selected descendants is still refused safely.
+Full non-ML parity/release qualification remain unfinished.
+This standalone task adds no campaign/batch count; local commits only, no push.
