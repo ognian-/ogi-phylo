@@ -12,6 +12,7 @@ struct resident_merger_random_rounds_report;
 struct resident_merger_random_chunk_report;
 struct resident_merger_random_status_report;
 struct resident_spr_budget;
+struct resident_productive_loop_report;
 // Appends fields ONLY when copied index/SERIAL-budget observations exist.
 // Index work is ONE scan (query SUM, including worker SUM for parallel scans).
 // SERIAL budget histories cover the whole factory; they are not LAST-scan work.
@@ -31,6 +32,9 @@ bool validate_optimizer_execution(const automatic_round_options&,ogi::magic::uin
     const resident_merger_auto_best_report* last=nullptr) noexcept;
 bool write_optimizer_execution_fields(FILE*,const automatic_round_options&,
     bool include_scan=true) noexcept;
+// Whole-call usage and actual LAST generation, appended to the existing row.
+bool write_productive_loop_fields(FILE*,const resident_productive_loop_report&,
+    ogi::magic::uint64_t count) noexcept;
 bool write_candidate_wave_fields(FILE*,const automatic_round_options&,
     const resident_merger_auto_best_report&) noexcept;
 // Copied whole-call summary and attempted iteration traces. Initial/refresh/

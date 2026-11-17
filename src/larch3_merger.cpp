@@ -33,6 +33,46 @@ bool rf_patience_improvement(tree_sampling_domain domain, int64_t current, int64
 bool valid_radius_scoring(working_fitch_scoring scoring) noexcept {
   return scoring == working_fitch_scoring::full_tree || scoring == working_fitch_scoring::affected_ancestors;
 }
+bool productive_policy(automatic_move_policy value) noexcept {
+  return value==automatic_move_policy::automatic_default||value==automatic_move_policy::productive_endpoint;
+}
+bool same_productive_options(const radius_spr_optimizer_options& a,const radius_spr_optimizer_options& b) noexcept {
+  return a.radius==b.radius&&a.max_passes==b.max_passes&&a.max_commits==b.max_commits&&a.source_batch==b.source_batch&&
+    a.max_source_visits==b.max_source_visits&&a.max_pairs==b.max_pairs&&a.max_publication_work==b.max_publication_work&&
+    a.max_scan_ns==b.max_scan_ns&&a.changed_neighborhood==b.changed_neighborhood&&a.event_baseline==b.event_baseline&&
+    a.new_graft_tail==b.new_graft_tail&&a.include_ancestors==b.include_ancestors&&a.normalize_zero_edges==b.normalize_zero_edges&&
+    a.neutral_pulses==b.neutral_pulses&&a.neutral_steps==b.neutral_steps&&a.neutral_pairs==b.neutral_pairs&&
+    a.neutral_seed==b.neutral_seed&&a.max_radius==b.max_radius&&a.wide_regions==b.wide_regions&&
+    a.neutral_cohort_reuse==b.neutral_cohort_reuse;
+}
+bool ordinary_productive_semantics(const automatic_round_options& operation,uint64_t workers) noexcept {
+  const auto& s=operation.radii.scoring;
+  return productive_policy(operation.move_policy)&&operation.sampling_domain==tree_sampling_domain::minimum_records&&
+    (operation.move_policy==automatic_move_policy::productive_endpoint||!operation.explicit_scoring)&&
+    !operation.selection.novelty.novelty_penalty&&s.parsimony_coefficient==1&&!s.novelty_coefficient&&
+    s.cost_policy==weighted_cost_policy::explicit_coefficients&&!s.all_scored&&s.delta_ceiling==-1&&s.max_moves==1&&
+    s.evaluation_lanes==1&&(s.scan_lanes==workers||(!operation.explicit_scan_lanes&&s.scan_lanes==1));
+}
+void resolve_productive_options(automatic_round_options& operation,const workspace_options& workspace) noexcept {
+  if(!productive_policy(operation.move_policy))return;
+  if(!operation.explicit_productive)operation.productive=workspace.spr_optimizer;
+  if(!ordinary_productive_semantics(operation,workspace.workers))return;
+  auto& policy=operation.productive;
+  if(operation.selection.radius)policy.radius=operation.selection.radius;
+  else operation.selection.radius=policy.radius;
+  if(operation.selection.pair_cap){if(operation.selection.pair_cap<policy.max_pairs)policy.max_pairs=operation.selection.pair_cap;}
+  else operation.selection.pair_cap=policy.max_pairs;
+}
+bool add_productive_usage(sampled_productive_usage& total,const sampled_productive_usage& part,error& err) noexcept {
+  auto staged=total;
+  const auto add=[&](uint64_t& a,uint64_t b) noexcept {return checked_add(a,b,a)||
+    fail(err,errc::overflow,0,"productive loop observation overflows");};
+  if(!add(staged.commits,part.commits)||!add(staged.strict_improvements,part.strict_improvements)||
+     !add(staged.neutral_commits,part.neutral_commits)||!add(staged.source_visits,part.source_visits)||!add(staged.pairs,part.pairs)||
+     !add(staged.publication_work,part.publication_work)||!add(staged.neutral_pulses,part.neutral_pulses)||
+     !add(staged.neutral_pairs,part.neutral_pairs)||!add(staged.numeric_work,part.numeric_work)||!add(staged.optimizer_ns,part.optimizer_ns))return false;
+  total=staged;return true;
+}
 bool same_run_operation(const automatic_run_options& a, const automatic_run_options& b) noexcept {
   const auto& x = a.rounds; const auto& y = b.rounds;
   const auto& c = x.selection; const auto& d = y.selection;
@@ -43,6 +83,7 @@ bool same_run_operation(const automatic_run_options& a, const automatic_run_opti
       x.sampling_policy != y.sampling_policy || x.sampling_domain != y.sampling_domain || x.root_policy != y.root_policy ||
       x.move_policy != y.move_policy || x.explicit_scan_lanes != y.explicit_scan_lanes ||
       x.explicit_scoring != y.explicit_scoring ||
+      (productive_policy(x.move_policy)&&(x.explicit_productive!=y.explicit_productive||!same_productive_options(x.productive,y.productive))) ||
       c.iteration != d.iteration || c.switch_after != d.switch_after || c.min_leaves != d.min_leaves ||
       c.max_leaves != d.max_leaves || c.selection_seed != d.selection_seed || c.radius != d.radius ||
       c.pair_cap != d.pair_cap || c.novelty.novelty_penalty != d.novelty.novelty_penalty ||
@@ -726,7 +767,8 @@ bool workspace::collect_merger_auto_chunk(merger_handle handle, uint64_t start, 
   if (ogi::address_ranges_overlap(error_range,state_range) || ogi::address_ranges_overlap(error_range,report_range)) return false;
   if (ogi::address_ranges_overlap(state_range,report_range))
     return fail(err,errc::invalid_graph,0,"automatic run state overlaps its chunk report");
-  const auto copied = operation; const auto previous = state;
+  auto copied = operation; const auto previous = state;
+  if(!copied.drift.enabled)resolve_productive_options(copied.rounds,options_);
   report = {}; err = {}; report.operation = copied; report.start = start; report.count = count;
   report.before = previous.progress; report.after = previous.progress; report.caller_report_bytes = sizeof(report);
   const auto reject = [&](errc code, const char* message) noexcept {
@@ -753,6 +795,16 @@ bool workspace::collect_merger_auto_chunk(merger_handle handle, uint64_t start, 
       return reject(errc::invalid_graph,"automatic run RF observations are inconsistent with their saved objective");
     if (p.mutation_revision != merger_->native.mutation_revision())
       return reject(errc::invalid_graph,"retained merger mutated outside this automatic run");
+    const auto& productive=p.productive;uint64_t moves{};
+    if(!checked_add(productive.strict_improvements,productive.neutral_commits,moves)||moves!=productive.commits||
+        productive.commits>productive.source_visits||productive.commits>productive.pairs||
+        (productive.neutral_commits&&!productive.neutral_pulses))
+      return reject(errc::invalid_graph,"automatic productive observations are inconsistent");
+    if((!ordinary_productive_semantics(copied.rounds,options_.workers)||copied.drift.enabled)&&
+        (productive.commits||productive.strict_improvements||productive.neutral_commits||productive.source_visits||
+         productive.pairs||productive.publication_work||productive.neutral_pulses||productive.neutral_pairs||
+         productive.numeric_work||productive.optimizer_ns))
+      return reject(errc::invalid_graph,"legacy automatic run has productive observations");
     first = p.next_iteration;
   }
   report.first_iteration = first;
@@ -783,6 +835,11 @@ bool workspace::collect_merger_auto_chunk(merger_handle handle, uint64_t start, 
   progress.attempted_iterations = context.prior.attempted_iterations+normal.attempted_iterations;
   progress.completed_iterations = context.prior.completed_iterations+normal.completed_iterations;
   progress.public_add_attempts = context.prior.public_add_attempts+report.work.public_add_attempts;
+  progress.productive=context.prior.productive;
+  if(!add_productive_usage(progress.productive,normal.productive.spent,err)){
+    succeeded=false;progress.failed=true;report.completed=false;
+    report.problem=err.code;report.problem_offset=err.offset;
+  }
   progress.patience_triggered = normal.patience_triggered;
   progress.iteration_limit_reached = succeeded && !normal.patience_triggered && progress.next_iteration == copied.total_iterations;
   progress.terminal = progress.failed || progress.patience_triggered || progress.iteration_limit_reached;
@@ -1207,7 +1264,8 @@ bool workspace::collect_merger_random_rounds_impl(merger_handle handle,uint64_t 
 bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t start, size_t count,
     const automatic_round_options& operation, resident_merger_auto_rounds_report& report,
     error& err, resident_merger_auto_drift_report* drift, automatic_chunk_context* chunk) noexcept {
-  const auto copied = operation;
+  auto copied = operation;
+  if(!drift||!drift->operation.enabled)resolve_productive_options(copied,options_);
   report = {}; err = {}; report.operation = copied; report.start = start; report.count = count;
   report.caller_report_bytes = chunk ? chunk->caller_report_bytes : sizeof(report); operation_timer elapsed{report.total_ns};
   if (!valid_merger(handle,err)) {
@@ -1243,11 +1301,17 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
   if (copied.move_policy != automatic_move_policy::weighted_best &&
       copied.move_policy != automatic_move_policy::all_profitable &&
       copied.move_policy != automatic_move_policy::exhaustive_weighted &&
-      copied.move_policy != automatic_move_policy::reference_weighted_best) {
+      copied.move_policy != automatic_move_policy::reference_weighted_best &&
+      copied.move_policy != automatic_move_policy::automatic_default &&
+      copied.move_policy != automatic_move_policy::productive_endpoint) {
     fail(err,errc::invalid_graph,0,"invalid automatic move policy"); return finish(false);
   }
   const bool all_moves = copied.move_policy == automatic_move_policy::all_profitable;
   const bool reference = copied.move_policy == automatic_move_policy::reference_weighted_best;
+  const bool productive_ordinary=ordinary_productive_semantics(copied,options_.workers)&&(!drift||!drift->operation.enabled);
+  if(copied.move_policy==automatic_move_policy::productive_endpoint&&!productive_ordinary){
+    fail(err,errc::invalid_graph,0,"productive endpoint requires ordinary K1/NC0 sampling and no legacy drift policy");return finish(false);
+  }
   if ((scoring.cost_policy!=weighted_cost_policy::explicit_coefficients &&
        scoring.cost_policy!=weighted_cost_policy::reference_nodes) ||
       reference!=(scoring.cost_policy==weighted_cost_policy::reference_nodes) ||
@@ -1306,7 +1370,8 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
   }
   if (!count || count > 4 || !copied.max_iterations || copied.max_iterations > 4 ||
       (!chunk && (!copied.patience || copied.patience > 4)) || !radii.max_stages || radii.max_stages > 64 ||
-      selection.radius != 2 || !selection.pair_cap || !selection.min_leaves || selection.max_leaves < selection.min_leaves ||
+      (productive_ordinary ? (!selection.radius||selection.radius==__UINT64_MAX__) : selection.radius!=2) ||
+      !selection.pair_cap || !selection.min_leaves || selection.max_leaves < selection.min_leaves ||
       (!all_moves && (!scoring.max_moves || scoring.max_moves > weighted_move_capacity)) || !copied.source_bytes || !copied.initial_tree_bytes ||
       !scoring.scan_lanes || scoring.scan_lanes > 64 || (scoring.scan_lanes > 1 && !options_.score_bytes) ||
       !scoring.evaluation_lanes || scoring.evaluation_lanes > 4 ||
@@ -1328,11 +1393,32 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
   uint64_t block{}, identities{}, last_id{}, last_iteration{}, history{}, edges{}, cells{}, candidate_bytes{}, rank_bytes{}, bytes{};
   if (!checked_mul(radii.max_stages,count,block) || !checked_mul(block,total,identities) ||
       !checked_add(start,identities-1,last_id) || !checked_add(selection.iteration,total-1,last_iteration) ||
-      !checked_mul(selection.pair_cap,2,history) || (!all_moves && !checked_add(history,scoring.max_moves,history)) ||
+      !identities) {
+    fail(err,errc::overflow,0,"automatic rounds full ID/selection plan overflows");return finish(false);
+  }
+  const bool only_productive=productive_ordinary&&last_iteration<selection.switch_after;
+  if(productive_ordinary&&selection.iteration<selection.switch_after){
+    const auto& p=copied.productive;
+    const auto finite=[](uint64_t value) noexcept {return value&&value!=__UINT64_MAX__;};
+    if(!finite(p.radius)||!finite(p.max_passes)||!finite(p.max_commits)||!finite(p.source_batch)||
+        !finite(p.max_source_visits)||!finite(p.max_pairs)||!finite(p.max_publication_work)||
+        (p.max_radius&&(!finite(p.max_radius)||p.max_radius<p.radius))||
+        (p.neutral_pulses&&(!finite(p.neutral_pulses)||!finite(p.neutral_steps)||!finite(p.neutral_pairs)))||
+        !options_.score_bytes){
+      fail(err,errc::resource_limit,0,"productive automatic TREE needs finite core caps, compatible radius bounds and SCORE");return finish(false);
+    }
+  }
+  if(copied.move_policy==automatic_move_policy::productive_endpoint&&!only_productive){
+    fail(err,errc::invalid_graph,0,"explicit productive endpoint requires a whole-tree selection window");return finish(false);
+  }
+  if(!only_productive&&selection.radius!=2){
+    fail(err,errc::invalid_graph,0,"legacy automatic clade/specialized phases require radius2");return finish(false);
+  }
+  if (!only_productive&&(!checked_mul(selection.pair_cap,2,history) || (!all_moves && !checked_add(history,scoring.max_moves,history)) ||
       !checked_mul(history,radii.max_stages,history) || !checked_mul(history,4,edges) || edges > uint64_t(__INT64_MAX__) ||
       history > __SIZE_MAX__/(2*sizeof(uint64_t)) || !checked_mul(count,selection.pair_cap,cells) ||
       !checked_mul(cells,sizeof(radius_spr_candidate),candidate_bytes) || !checked_mul(cells,sizeof(radius_spr_rank),rank_bytes) ||
-      !checked_add(candidate_bytes,rank_bytes,bytes) || bytes > __SIZE_MAX__) {
+      !checked_add(candidate_bytes,rank_bytes,bytes) || bytes > __SIZE_MAX__)) {
     fail(err,errc::overflow,0,"automatic rounds full ID/selection/history/journal plan overflows"); return finish(false);
   }
   uint64_t drift_start{};
@@ -1395,7 +1481,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
       fail(err,errc::overflow,0,"automatic drift full ID/history/journal plan overflows"); return finish(false);
     }
   }
-  if (chunk || (drift && drift->operation.enabled)) {
+  if (!only_productive&&(chunk || (drift && drift->operation.enabled))) {
     workspace_snapshot inventory{}; if (!list_objects(inventory,err)) return finish(false);
     uint64_t per_row{}, limits{}, normal{}, walking{}, probe{}, lane_limits{}, verify_limits{}, evaluation_limits{}, materialization_limits{};
     if (!options_.fitch_generate_lanes || options_.fitch_generate_lanes>64 ||
@@ -1485,7 +1571,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     // Reserve the largest possible counter advance in THIS bounded call, not
     // TOTAL-sized storage. No post-import overflow fence can lose a prefix.
     uint64_t normal_adds{}, drift_adds{}, maximum{}, advanced{};
-    if (!checked_add(all_moves ? selection.pair_cap : scoring.max_moves,1,normal_adds) ||
+    if (!checked_add(productive_ordinary ? uint64_t{1} : all_moves ? selection.pair_cap : scoring.max_moves,1,normal_adds) ||
         !checked_mul(normal_adds,radii.max_stages,normal_adds)) {
       fail(err,errc::overflow,0,"automatic run progress counters overflow"); return finish(false);
     }
@@ -1514,7 +1600,9 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
   };
   if (chunk) {
     if (cancelled()) return finish(false); // Pre-stopped requests do not bind state.
-    chunk->admitted = true;
+    // The productive adapter owns its exact phase reservation. A rejection
+    // before CURRENT preparation must preserve an existing saved cursor.
+    chunk->admitted = !productive_ordinary;
     report.objective_observed = chunk->prior.objective_observed;
     report.best_observed_objective = chunk->prior.best_observed_objective;
     report.observed_sampled_edge_weight = chunk->prior.observed_sampled_edge_weight;
@@ -1548,10 +1636,13 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     auto& common = last.last.common; common.operation = selection; common.operation.iteration = trace.selection_iteration;
     common.count = count; common.start = trace.start; common.caller_report_bytes = report.caller_report_bytes;
     const auto began = clock_ns();
+    const bool productive_iteration=productive_ordinary&&trace.selection_iteration<selection.switch_after;
     const bool succeeded = produce_merger_impl(handle,0,0,trace.start,count,selection.radius,selection.pair_cap,0,
       radius_spr_collect_acceptance::strict_profitable,nullptr,nullptr,err,nullptr,nullptr,nullptr,nullptr,
-      &common,&last.last,&last,&report);
-    last.completed = succeeded; last.cancelled = common.cancelled; last.total_ns = clock_ns()-began;
+      &common,&last.last,&last,&report,copied.sampling_policy,copied.root_policy,true,productive_iteration);
+    if(chunk&&productive_ordinary&&(succeeded||report.initial.attempted))chunk->admitted=true;
+    if(!productive_iteration)last.completed = succeeded;
+    last.cancelled = common.cancelled; last.total_ns = clock_ns()-began;
     trace.prepared = report.initial.complete; trace.completed = succeeded; trace.cancelled = common.cancelled || report.initial.cancelled;
     if (weight_domain) {
       const auto& preparation = report.initial.weight_preparation;
@@ -1577,32 +1668,67 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     trace.baseline_added = last.baseline_added; trace.alternatives_added = last.alternatives_added;
     trace.completed_stages = last.completed_stages; trace.refresh_completed = last.refresh_completed;
     trace.reserved_bytes = common.reserved_bytes; trace.total_ns = last.total_ns;
+    bool observations_ok=true;
+    const auto account_values = [&](uint64_t allocations,uint64_t copies) noexcept {
+      if(!productive_iteration){
+        trace.temporary_allocations+=allocations;trace.temporary_tracked_copy_bytes+=copies;return;
+      }
+      if(!observations_ok)return;
+      uint64_t ta{},tc{},ra{},rc{};
+      if(!checked_add(trace.temporary_allocations,allocations,ta)||
+          !checked_add(trace.temporary_tracked_copy_bytes,copies,tc)||
+          !checked_add(report.temporary_allocations,allocations,ra)||
+          !checked_add(report.temporary_tracked_copy_bytes,copies,rc)){
+        observations_ok=false;
+        if(err.code==errc::none)fail(err,errc::overflow,0,"productive temporary observations overflow");
+        return;
+      }
+      trace.temporary_allocations=ta;trace.temporary_tracked_copy_bytes=tc;
+      report.temporary_allocations=ra;report.temporary_tracked_copy_bytes=rc;
+    };
     const auto account = [&](const resident_spr_budget& budget) noexcept {
-      trace.temporary_allocations += budget.allocations;
-      trace.temporary_tracked_copy_bytes += budget.tracked_copy_bytes;
+      account_values(budget.allocations,budget.tracked_copy_bytes);
     };
     account(report.initial_source); account(common.controller); account(last.refresh_source);
-    trace.temporary_allocations += last.last.parallel.working.allocations + last.last.parallel.scoring.allocations;
-    trace.temporary_allocations += last.last.verification.scoring.allocations;
-    trace.temporary_allocations += last.last.generation.scoring.allocations;
-    trace.temporary_allocations += last.last.evaluation_waves.working.allocations + last.last.evaluation_waves.assigned.allocations;
-    trace.temporary_tracked_copy_bytes += last.last.parallel.working.tracked_copy_bytes +
-      last.last.parallel.scoring.tracked_copy_bytes;
-    trace.temporary_tracked_copy_bytes += last.last.verification.scoring.tracked_copy_bytes;
-    trace.temporary_tracked_copy_bytes += last.last.generation.scoring.tracked_copy_bytes;
-    trace.temporary_tracked_copy_bytes += last.last.evaluation_waves.working.tracked_copy_bytes +
-      last.last.evaluation_waves.assigned.tracked_copy_bytes;
+    if(productive_iteration){
+      account_values(last.last.parallel.working.allocations,last.last.parallel.working.tracked_copy_bytes);
+      account_values(last.last.parallel.scoring.allocations,last.last.parallel.scoring.tracked_copy_bytes);
+      account_values(last.last.verification.scoring.allocations,last.last.verification.scoring.tracked_copy_bytes);
+      account_values(last.last.generation.scoring.allocations,last.last.generation.scoring.tracked_copy_bytes);
+      account_values(last.last.evaluation_waves.working.allocations,last.last.evaluation_waves.working.tracked_copy_bytes);
+      account_values(last.last.evaluation_waves.assigned.allocations,last.last.evaluation_waves.assigned.tracked_copy_bytes);
+    }else{
+      trace.temporary_allocations += last.last.parallel.working.allocations + last.last.parallel.scoring.allocations;
+      trace.temporary_allocations += last.last.verification.scoring.allocations;
+      trace.temporary_allocations += last.last.generation.scoring.allocations;
+      trace.temporary_allocations += last.last.evaluation_waves.working.allocations + last.last.evaluation_waves.assigned.allocations;
+      trace.temporary_tracked_copy_bytes += last.last.parallel.working.tracked_copy_bytes +
+        last.last.parallel.scoring.tracked_copy_bytes;
+      trace.temporary_tracked_copy_bytes += last.last.verification.scoring.tracked_copy_bytes;
+      trace.temporary_tracked_copy_bytes += last.last.generation.scoring.tracked_copy_bytes;
+      trace.temporary_tracked_copy_bytes += last.last.evaluation_waves.working.tracked_copy_bytes +
+        last.last.evaluation_waves.assigned.tracked_copy_bytes;
+    }
     for (size_t i = 0; i < count; ++i) {
       account(report.initial_trees[i]); account(common.extracted[i]); account(common.working[i]);
       account(common.assigned[i]); account(common.phase.jobs[i].scoring_budget); account(last.last.query[i]);
+    }
+    if(productive_iteration){
+      if(report.productive.score_count>64){
+        fail(err,errc::invalid_graph,0,"productive SCORE observation exceeds its worker group");return finish(false);
+      }
+      for(size_t i=0;i<size_t(report.productive.score_count);++i)account(report.productive.score[i]);
     }
     if (trace.reserved_bytes > report.reserved_bytes) report.reserved_bytes = trace.reserved_bytes;
     report.public_add_attempts += trace.public_add_attempts;
     report.baseline_added += trace.baseline_added; report.alternatives_added += trace.alternatives_added;
     report.completed_stages += trace.completed_stages; report.refresh_completed += trace.refresh_completed;
-    report.temporary_allocations += trace.temporary_allocations;
-    report.temporary_tracked_copy_bytes += trace.temporary_tracked_copy_bytes;
+    if(!productive_iteration){
+      report.temporary_allocations += trace.temporary_allocations;
+      report.temporary_tracked_copy_bytes += trace.temporary_tracked_copy_bytes;
+    }
     report.iterations_ns += trace.total_ns; report.cancelled = report.cancelled || trace.cancelled;
+    if(!observations_ok)return finish(false);
     if (!succeeded) return finish(false);
     if (weight_domain) {
       // Batched observation uses ORIGINAL whole samples. It never substitutes
@@ -2118,7 +2244,7 @@ bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, 
                                      resident_merger_auto_rounds_report* rounds,
                                      minimum_sampling_policy sampling_policy,
                                      mutation_record_root_policy root_policy,
-                                     bool emit_walk_baseline) noexcept {
+                                     bool emit_walk_baseline,bool productive_endpoint) noexcept {
   auto report = automatic ? producer_observation{*automatic} : fragments ? producer_observation{*fragments} : all ? producer_observation{*all} : checkpoints ? producer_observation{*checkpoints}
               : walk ? producer_observation{*walk} : producer_observation{*collect};
   operation_timer elapsed{report.total_ns};
@@ -2159,7 +2285,13 @@ bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, 
     // The helper owns scalar/journal/LIMIT/stop admission before its initial
     // snapshot. It borrows this SAME merger; no owner, source or slot is added.
     entered = true;
-    if (automatic) return collect_merger_auto_impl(owner.native,*automatic,err,weighted,radii,rounds);
+    if (automatic) {
+      if(productive_endpoint){
+        if(!radii||!rounds)return fail(err,errc::invalid_graph,0,"productive automatic endpoint lacks its typed round report");
+        return collect_merger_productive_impl(owner.native,*radii,*rounds,err);
+      }
+      return collect_merger_auto_impl(owner.native,*automatic,err,weighted,radii,rounds);
+    }
     if (fragments) return collect_merger_fragments_impl(owner.native,*fragments,err);
     return produce_merger_trees_impl(owner.native, sample_seed, move_seed, start, count,
       radius, pair_cap, bound, acceptance, collect, walk, err, checkpoints, fanout, all,sampling_policy,root_policy,

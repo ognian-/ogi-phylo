@@ -12,7 +12,9 @@ struct all_fields {
 };
 bool valid_moves(const automatic_round_options& operation) noexcept {
   if (operation.move_policy==automatic_move_policy::weighted_best ||
-      operation.move_policy==automatic_move_policy::exhaustive_weighted) return true;
+      operation.move_policy==automatic_move_policy::exhaustive_weighted ||
+      operation.move_policy==automatic_move_policy::automatic_default ||
+      operation.move_policy==automatic_move_policy::productive_endpoint) return true;
   const auto& scoring=operation.radii.scoring;
   if (operation.move_policy==automatic_move_policy::reference_weighted_best)
     return scoring.cost_policy==weighted_cost_policy::reference_nodes &&
@@ -140,7 +142,8 @@ bool valid_label(const char* name) noexcept {
 bool row(FILE* output,const char* tag,const char* builder,const number* fields,size_t count,
          const resident_merger_auto_best_report* last=nullptr,
          const weight_fields* weight=nullptr,const rf_fields* rf=nullptr,const ua_fields* ua=nullptr,
-         const all_fields* all=nullptr,const automatic_round_options* execution=nullptr) noexcept {
+         const all_fields* all=nullptr,const automatic_round_options* execution=nullptr,
+         const resident_productive_loop_report* productive=nullptr,uint64_t productive_count=0) noexcept {
   ogi::io::stdio_row writer{output};
   if (!writer.begin(tag,builder)) return false;
   for (size_t i=0;i<count;++i)
@@ -149,7 +152,8 @@ bool row(FILE* output,const char* tag,const char* builder,const number* fields,s
     (!weight||write_weight_fields(output,*weight)) && (!rf||write_rf_fields(output,*rf)) &&
     (!ua||write_ua_fields(output,*ua)) && (!all||write_all_fields(output,*all)) &&
     (!execution||write_optimizer_execution_fields(output,*execution)) &&
-    (!execution||!last||write_candidate_wave_fields(output,*execution,*last)) && writer.finish();
+    (!execution||!last||write_candidate_wave_fields(output,*execution,*last)) &&
+    (!productive||write_productive_loop_fields(output,*productive,productive_count)) && writer.finish();
 }
 }
 namespace {
@@ -401,6 +405,14 @@ bool validate_candidate_wave(const automatic_round_options& o,uint64_t count,
 }
 bool validate_optimizer_execution(const automatic_round_options& o,uint64_t count,
     const resident_merger_auto_best_report* report) noexcept {
+  // These requests may use either concrete productive work or the preserved
+  // weighted representation. Validate the old copied LAST without selecting
+  // the scientific route; actual productive observations are reported apart.
+  if(o.move_policy==automatic_move_policy::automatic_default ||
+     o.move_policy==automatic_move_policy::productive_endpoint){
+    auto legacy=o;legacy.move_policy=automatic_move_policy::weighted_best;
+    return validate_optimizer_execution(legacy,count,report);
+  }
   const auto& s=o.radii.scoring;
   const bool reference=o.move_policy==automatic_move_policy::reference_weighted_best;
   if (reference ? !valid_moves(o) : s.cost_policy!=weighted_cost_policy::explicit_coefficients) return false;
@@ -449,6 +461,22 @@ bool validate_optimizer_execution(const automatic_round_options& o,uint64_t coun
 
 bool write_optimizer_execution_fields(FILE* output,const automatic_round_options& o,bool include_scan) noexcept {
   const auto& s=o.radii.scoring;
+  if(o.move_policy==automatic_move_policy::automatic_default ||
+     o.move_policy==automatic_move_policy::productive_endpoint){
+    if(fprintf(output," move_policy=%u productive_explicit=%u",unsigned(o.move_policy),unsigned(o.explicit_productive))<0)return false;
+    const auto& p=o.productive;
+    const number fields[]{
+      {"productive_max_passes",p.max_passes},{"productive_max_commits",p.max_commits},
+      {"productive_source_batch",p.source_batch},{"productive_max_source_visits",p.max_source_visits},
+      {"productive_max_pairs",p.max_pairs},{"productive_max_publication_work",p.max_publication_work},
+      {"productive_max_scan_ns",p.max_scan_ns},{"productive_max_radius",p.max_radius},
+      {"productive_neutral_pulses",p.neutral_pulses},{"productive_neutral_steps",p.neutral_steps},
+      {"productive_neutral_pairs",p.neutral_pairs},{"productive_neutral_seed",p.neutral_seed},
+      {"productive_wide_regions",p.wide_regions},{"productive_neutral_cohort_reuse",p.neutral_cohort_reuse}
+    };
+    for(const auto& field:fields)
+      if(fprintf(output," %s=%llu",field.name,static_cast<unsigned long long>(field.value))<0)return false;
+  }
   if(fprintf(output," switch_after=%llu min_leaves=%llu max_leaves=%llu refresh_enabled=%u refresh_source_limit_bytes=%llu",
       static_cast<unsigned long long>(o.selection.switch_after),static_cast<unsigned long long>(o.selection.min_leaves),
       static_cast<unsigned long long>(o.selection.max_leaves),unsigned(o.radii.refresh_whole),
@@ -467,8 +495,85 @@ bool write_optimizer_execution_fields(FILE* output,const automatic_round_options
     int(s.parsimony_coefficient),int(s.novelty_coefficient),static_cast<long long>(s.delta_ceiling),
     static_cast<unsigned long long>(s.query_bytes))>=0;
 }
+bool write_productive_loop_fields(FILE* output,const resident_productive_loop_report& p,uint64_t count) noexcept {
+  if(!output||ferror(output)||!count||count>4||p.score_count>64||p.stages_completed>p.stages_started)return false;
+  if(!p.attempted)return fprintf(output," productive_attempted=0")>=0;
+  const auto& u=p.spent;
+  const number summary[]{
+    {"productive_attempted",p.attempted},{"productive_completed",p.completed},
+    {"productive_cancelled",p.cancelled},{"productive_stop",uint64_t(p.stop)},
+    {"productive_stages_started",p.stages_started},{"productive_stages_completed",p.stages_completed},
+    {"productive_commits",u.commits},{"productive_strict_improvements",u.strict_improvements},
+    {"productive_neutral_commits",u.neutral_commits},{"productive_source_visits",u.source_visits},
+    {"productive_pairs",u.pairs},{"productive_publication_work",u.publication_work},
+    {"productive_neutral_pulses_started",u.neutral_pulses},{"productive_neutral_pairs",u.neutral_pairs},
+    {"productive_numeric_work",u.numeric_work},{"productive_optimizer_ns",u.optimizer_ns}
+  };
+  for(const auto& field:summary)
+    if(fprintf(output," %s=%llu",field.name,static_cast<unsigned long long>(field.value))<0)return false;
+  const number effective[]{
+    {"last_productive_radius",p.operation.radius},{"last_productive_max_radius",p.operation.max_radius},
+    {"last_productive_max_passes",p.operation.max_passes},{"last_productive_max_commits",p.operation.max_commits},
+    {"last_productive_max_pairs",p.operation.max_pairs},{"last_productive_max_scan_ns",p.operation.max_scan_ns},
+    {"last_productive_neutral_pulses",p.operation.neutral_pulses},{"last_productive_neutral_steps",p.operation.neutral_steps},
+    {"last_productive_neutral_pairs",p.operation.neutral_pairs},
+    {"last_productive_wide_regions",p.operation.wide_regions},
+    {"last_productive_neutral_cohort_reuse",p.operation.neutral_cohort_reuse}
+  };
+  if(p.attempted)for(const auto& field:effective)
+    if(fprintf(output," %s=%llu",field.name,static_cast<unsigned long long>(field.value))<0)return false;
+  uint64_t owners{},limit{},current{},peak{},scratch{},allocations{},copies{};
+  for(uint64_t i=0;i<p.score_count;++i){
+    const auto& b=p.score[i];
+    owners+=b.limit_bytes!=0;
+    if(!checked_add(limit,b.limit_bytes,limit)||!checked_add(current,b.current_bytes,current)||
+       !checked_add(peak,b.peak_bytes,peak)||!checked_add(scratch,b.scratch_peak_bytes,scratch)||
+       !checked_add(allocations,b.allocations,allocations)||!checked_add(copies,b.tracked_copy_bytes,copies))return false;
+  }
+  const number score[]{
+    {"last_productive_score_slots",p.score_count},{"last_productive_score_owners",owners},{"last_productive_score_limit_bytes",limit},
+    {"last_productive_score_current_bytes",current},{"last_productive_score_peak_upper_bound_bytes",peak},
+    {"last_productive_score_scratch_peak_upper_bound_bytes",scratch},
+    {"last_productive_score_allocations",allocations},{"last_productive_score_tracked_copy_bytes",copies}
+  };
+  for(const auto& field:score)
+    if(fprintf(output," %s=%llu",field.name,static_cast<unsigned long long>(field.value))<0)return false;
+  for(uint64_t i=0;i<count;++i){
+    const auto& r=p.rows[i];uint64_t commits{},work{};
+    if(!checked_add(r.strict_improvements,r.neutral_commits,commits)||commits!=r.accepted_moves||
+       !checked_add(r.normalization_work,r.materialization_work,work))return false;
+    const number fields[]{
+      {"sample_id",p.sample_ids[i]},{"neutral_seed",p.neutral_seeds[i]},
+      {"attempted",r.attempted},{"score_known",r.score_known},{"completed",r.completed},{"converged",r.converged},
+      {"cancelled",r.cancelled},{"published",r.published},{"improved",r.improved},{"stop",uint64_t(r.stop)},
+      {"initial_score",r.initial_score},{"initial_ua_score",r.initial_ua_score},{"score",r.score},{"ua_score",r.ua_score},
+      {"commits",r.accepted_moves},{"strict_improvements",r.strict_improvements},{"neutral_commits",r.neutral_commits},
+      {"topology_changed",r.accepted_moves!=0||r.normalization_contractions!=0},
+      {"normalization_contractions",r.normalization_contractions},
+      {"strict_plateaus",r.strict_plateaus},{"effective_radius",r.effective_radius},{"radius_growths",r.radius_growths},
+      {"neutral_pulses_started",r.neutral_pulses_started},{"neutral_pulses_completed",r.neutral_pulses_completed},
+      {"neutral_escapes",r.neutral_escapes},{"neutral_rng_state",r.neutral_rng_state},{"neutral_rng_draws",r.neutral_rng_draws},
+      {"neutral_cohort_reuse_attempts",r.neutral_cohort_reuse_attempts},
+      {"neutral_cohort_reuse_commits",r.neutral_cohort_reuse_commits},
+      {"passes_started",r.passes_started},{"passes_completed",r.passes_completed},
+      {"sources_visited",r.sources_visited},{"pairs_considered",r.pairs_considered},
+      {"pairs_exact",r.pairs_exact},{"pairs_pruned",r.pairs_pruned},{"publication_work",work},
+      {"assignment_score",r.assignment.score},{"assignment_ua_score",r.assignment.ua_score},
+      {"verification_score",r.verification.score},{"verification_ua_score",r.verification.ua_score},{"total_ns",r.total_ns}
+    };
+    for(const auto& field:fields)
+      if(fprintf(output," last_productive_row%llu_%s=%llu",static_cast<unsigned long long>(i),field.name,
+                 static_cast<unsigned long long>(field.value))<0)return false;
+  }
+  return true;
+}
 bool write_candidate_wave_fields(FILE* output,const automatic_round_options& o,
     const resident_merger_auto_best_report& report) noexcept {
+  if(o.move_policy==automatic_move_policy::automatic_default ||
+     o.move_policy==automatic_move_policy::productive_endpoint){
+    auto legacy=o;legacy.move_policy=automatic_move_policy::weighted_best;
+    return write_candidate_wave_fields(output,legacy,report);
+  }
   if ((o.move_policy==automatic_move_policy::weighted_best ||
       o.move_policy==automatic_move_policy::reference_weighted_best) && !o.radii.scoring.novelty_coefficient) {
     if (fprintf(output," last_native_cost_attempted=%llu last_native_cost_completed=%llu",
@@ -750,7 +855,7 @@ bool write_merger_optimize_response(FILE* output,const char* builder,
   const ua_fields summary_ua{&r.initial.preparation,&refresh.preparation};
   if (!row(output,"merger_optimize",builder,summary,sizeof(summary)/sizeof(*summary),&ladder.last,
            weight_mode?&summary_weight:nullptr,rf_enabled?&summary_rf:nullptr,ua_mode?&summary_ua:nullptr,
-           all_moves?&summary_all:nullptr,&o)) return false;
+           all_moves?&summary_all:nullptr,&o,&r.productive,r.count)) return false;
   for (size_t i=0;i<r.attempted_iterations;++i) {
     const auto& t=r.iterations[i];
     const number fields[]{

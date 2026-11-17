@@ -2363,7 +2363,8 @@ struct resident_current_tree_report {
   rf_sampling_report rf_preparation{}; // Exact self-reference RF, RF modes only.
 };
 enum class automatic_move_policy : uint8_t {
-  weighted_best = 0, all_profitable = 1, exhaustive_weighted = 2, reference_weighted_best = 3
+  weighted_best = 0, all_profitable = 1, exhaustive_weighted = 2, reference_weighted_best = 3,
+  automatic_default = 4, productive_endpoint = 5
 };
 struct automatic_round_options {
   automatic_clade_options selection{};
@@ -2412,7 +2413,7 @@ struct automatic_round_options {
   // cost<=0 with a raw K/3K shortlist and the checked named TREE novelty metric.
   // It preserves larch3's stable ties; full reference trajectory parity is not
   // claimed. Existing weighted_best/exhaustive/ALL policy meanings are unchanged.
-  automatic_move_policy move_policy{automatic_move_policy::weighted_best};
+  automatic_move_policy move_policy{automatic_move_policy::automatic_default};
   // Owned begin otherwise chooses scan_lanes=workers. Opt-in preserves the
   // caller's configured scan lanes; continuation binds this choice and policy.
   bool explicit_scan_lanes{};
@@ -2421,6 +2422,28 @@ struct automatic_round_options {
   // additionally admits raw-neutral moves when NC>0. Native explicit
   // coefficients retain their broader signed domain.
   bool explicit_scoring{};
+  // Automatic ordinary whole/K1/NC0 requests use productive endpoints. Actual
+  // specialized values retain their legacy meaning regardless of provenance.
+  // False inherits workspace.spr_optimizer independently of checkpoint mode.
+  // Caps belong to each fresh verified TREE and span all its core phases.
+  radius_spr_optimizer_options productive{};
+  bool explicit_productive{};
+};
+// Exact outer observations only: fresh TREEs are new bounded owners. This
+// aggregate grants no allowance and is never an optimizer carry registry.
+struct sampled_productive_usage {
+  uint64_t commits{},strict_improvements{},neutral_commits{},source_visits{},pairs{},publication_work{};
+  uint64_t neutral_pulses{},neutral_pairs{},numeric_work{},optimizer_ns{};
+};
+struct resident_productive_loop_report {
+  radius_spr_optimizer_options operation{}; // Effective LAST TREE policy.
+  radius_spr_optimizer_report rows[4]{}; // LAST entered generation, logical order.
+  resident_spr_budget score[64]{}; // One shared sequential-row group, observed once.
+  uint64_t score_count{},stages_started{},stages_completed{};
+  uint64_t sample_ids[4]{},neutral_seeds[4]{}; // Actual LAST-generation inputs.
+  sampled_productive_usage spent{};
+  bool attempted{},completed{},cancelled{};
+  radius_spr_optimizer_stop stop{radius_spr_optimizer_stop::none}; // LAST row.
 };
 struct resident_auto_round_trace {
   uint64_t iteration{}, start{}, selection_iteration{};
@@ -2468,6 +2491,7 @@ struct resident_merger_auto_rounds_report {
   double observed_sampled_edge_weight{}, best_sampled_edge_weight{};
   // Natural signed RF values. Only patience uses the reference double conversion.
   int64_t observed_sampled_rf_sum{}, best_sampled_rf_sum{};
+  resident_productive_loop_report productive{};
 };
 // One total pair budget; independent native-valid regrafts (including binary
 // siblings) from one frozen CURRENT tree include ties/worse/duplicates, before
@@ -2807,8 +2831,8 @@ struct resident_merger_auto_drift_report {
 };
 struct automatic_run_options {
   automatic_round_options rounds{}; // max_iterations is this call's chunk cap1..4.
-  // Saved controllers allow patience0 to disable stopping/drift triggers while
-  // still observing best/idle through TOTAL. One-shot limits/defaults stay put.
+  // Saved controllers allow patience0 to disable outer stopping/legacy drift
+  // triggers while still observing best/idle through TOTAL. One-shot limits/defaults stay put.
   automatic_drift_options drift{};
   // Fixed global window. No TOTAL-sized storage/reservation; checked uint64
   // IDs reserve TOTAL*COUNT*(STAGES+enabled ATTEMPTS) before first work.
@@ -2824,6 +2848,7 @@ struct automatic_run_progress {
   // record-only best_observed_objective remains0 for this domain.
   double observed_sampled_edge_weight{}, best_sampled_edge_weight{};
   int64_t observed_sampled_rf_sum{}, best_sampled_rf_sum{};
+  sampled_productive_usage productive{}; // Cumulative observation, no allowance.
 };
 struct automatic_run_state {
   merger_handle merger{}; // Identity only, never extends any owner lifetime.
@@ -3345,12 +3370,14 @@ class workspace {
                             resident_merger_auto_rounds_report* = nullptr,
                             minimum_sampling_policy = minimum_sampling_policy::local_edges,
                             mutation_record_root_policy = mutation_record_root_policy::include_ua,
-                            bool emit_walk_baseline = true) noexcept;
+                            bool emit_walk_baseline = true,bool productive_endpoint = false) noexcept;
   bool collect_merger_fragments_impl(merge_dag&, resident_merger_fragments_all_report&, error&) noexcept;
   bool collect_merger_auto_impl(merge_dag&, resident_merger_auto_all_report&, error&,
                                 resident_merger_auto_best_report* = nullptr,
                                 resident_merger_auto_radii_report* = nullptr,
                                 resident_merger_auto_rounds_report* = nullptr) noexcept;
+  bool collect_merger_productive_impl(merge_dag&,resident_merger_auto_radii_report&,
+                                     resident_merger_auto_rounds_report&,error&) noexcept;
   bool build_current_trees(merge_dag&, sampling_executor&, memory_budget& controller,
                           memory_budget& source, memory_budget* working_memory,
                           memory_budget* tree_memory, working_tree** working, graph* trees,
@@ -3360,7 +3387,8 @@ class workspace {
                           minimum_sampling_policy = minimum_sampling_policy::local_edges,
                           tree_sampling_domain = tree_sampling_domain::minimum_records,
                           fitch_verification_group* = nullptr,
-                          mutation_record_root_policy = mutation_record_root_policy::include_ua) noexcept;
+                          mutation_record_root_policy = mutation_record_root_policy::include_ua,
+                          bool require_concrete = false) noexcept;
   bool observe_merger_objective(merge_dag&, uint64_t source_bytes,
                                  resident_current_objective_report&, error&) noexcept;
   bool collect_merger_random_iteration_impl(merge_dag&, uint64_t sample_id,

@@ -5,6 +5,7 @@
 #include <ogi/owned_object_array.hpp>
 #include <ogi/sort.hpp>
 #include "larch3_workspace_detail.hpp"
+#include "spr_publication.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -2480,7 +2481,7 @@ bool workspace::build_current_trees(merge_dag& merger, sampling_executor& execut
     size_t size, uint64_t seed, uint64_t start, size_t count, uint64_t generation,
     resident_current_tree_report& observed, error& err, minimum_sampling_policy sampling_policy,
     tree_sampling_domain sampling_domain, fitch_verification_group* verification,
-    mutation_record_root_policy root_policy) noexcept {
+    mutation_record_root_policy root_policy,bool require_concrete) noexcept {
   observed = {}; observed.attempted = true; observed.count = size;
   for (size_t j = 0; j < size; ++j) {
     const auto i = rows[j]; auto& row = observed.rows[i]; row.active = true;
@@ -2502,6 +2503,9 @@ bool workspace::build_current_trees(merge_dag& merger, sampling_executor& execut
     if (!prepare_current_source(merger,current,plan,options_,source_memory,controller,
           observed.snapshot,observed.preparation,observed.cancelled,err,message,sampling_policy,sampling_domain,
           &weight_plan,&observed.weight_preparation,&rf_plan,&observed.rf_preparation,root_policy)) return false;
+    // Check the retained CURRENT representation before local assignment.
+    // This is not evidence about broader observations on original donors.
+    if(require_concrete&&!spr_publication_detail::admit_source(current,err,options_.cancellation))return false;
     tree_sampler sampler{};
     const bool bound = sampling_domain == tree_sampling_domain::minimum_edge_weight
       ? sampler.initialize(weight_plan,err) :
@@ -2847,6 +2851,282 @@ bool workspace::collect_merger_random_iteration_impl(merge_dag& merger,uint64_t 
   if (!completed) { report.problem=err.code; report.problem_offset=err.offset; }
   return completed;
 }
+bool workspace::collect_merger_productive_impl(merge_dag& merger,
+    resident_merger_auto_radii_report& report,resident_merger_auto_rounds_report& rounds,error& err) noexcept {
+  auto& common=report.last.common;auto& observed=rounds.productive;
+  const auto& operation=rounds.operation;const auto count=size_t(common.count);const auto start=common.start;
+  const auto& ladder=operation.radii;auto policy=operation.productive;
+  policy.radius=operation.selection.radius;
+  if(operation.selection.pair_cap<policy.max_pairs)policy.max_pairs=operation.selection.pair_cap;
+  observed.operation=policy;observed.attempted=true;observed.completed=false;observed.cancelled=false;
+  observed.stop=radius_spr_optimizer_stop::none;observed.score_count=options_.workers;
+  for(auto& row:observed.rows)row={};
+  for(auto& budget:observed.score)budget={};
+  const auto finite=[](uint64_t n) noexcept{return n&&n!=__UINT64_MAX__;};
+  if(!count||count>4||!options_.workers||options_.workers>64||!finite(policy.radius)||
+     !finite(policy.max_passes)||!finite(policy.max_commits)||!finite(policy.source_batch)||
+     !finite(policy.max_source_visits)||!finite(policy.max_pairs)||!finite(policy.max_publication_work)||
+     !ladder.max_stages||ladder.max_stages>64||(ladder.refresh_whole&&!ladder.refresh_source_bytes)||
+     !options_.controller_bytes||!options_.working_bytes||
+     !options_.score_bytes||!options_.output_bytes||!operation.source_bytes||!operation.initial_tree_bytes||
+     !options_.max_search_nodes||!options_.max_search_leaves||!options_.tile_sites||
+     !options_.max_active_sites||!options_.max_node_site_work||!options_.spr_numeric_source_records||
+     !options_.spr_numeric_source_bytes||!options_.spr_numeric_source_work)
+    return fail(err,errc::resource_limit,0,"productive sampled loop needs finite TREE limits and a bounded radius ladder");
+  if((policy.neutral_pulses&&(!finite(policy.neutral_pulses)||!finite(policy.neutral_steps)||!finite(policy.neutral_pairs)))||
+     (policy.max_radius&&(!finite(policy.max_radius)||policy.max_radius<policy.radius)))
+    return fail(err,errc::invalid_graph,0,"productive sampled loop neutral/radius policy is invalid");
+  if(!valid_genome_access(options_.genome_access)||!valid_emission(options_.emission))
+    return fail(err,errc::invalid_graph,0,"productive sampled loop Fitch policy is invalid");
+  const auto generation_lanes=options_.fitch_generate_lanes,verification_lanes=options_.fitch_verify_lanes;
+  if(!generation_lanes||generation_lanes>64||!verification_lanes||verification_lanes>64||
+     (generation_lanes>1&&options_.emission!=fitch_emission::transition_journal))
+    return fail(err,errc::invalid_graph,0,"productive sampled loop generation/verification lanes are invalid");
+  uint64_t last_id{},identities{},main_slots{};
+  if(!checked_mul(count,ladder.max_stages,identities)||!checked_add(start,identities-1,last_id)||
+     !checked_add(policy.max_commits,1,main_slots))
+    return fail(err,errc::overflow,0,"productive sampled loop identity/growth window overflows");
+  workspace_snapshot inventory{};if(!list_objects(inventory,err))return false;
+  const auto fitch_lanes=generation_lanes>verification_lanes?generation_lanes:verification_lanes;
+  const auto peak_lanes=fitch_lanes>options_.workers?fitch_lanes:options_.workers;
+  uint64_t per_row{},row_limits{},score_limits{},reservation{};
+  // These SCORE groups never overlap; all sampled TREEs remain alive through
+  // ordered baseline and endpoint additions, including inactive siblings.
+  if(!checked_add(options_.working_bytes,operation.initial_tree_bytes,per_row)||
+     !checked_add(per_row,options_.output_bytes,per_row)||!checked_mul(count,per_row,row_limits)||
+     !checked_mul(peak_lanes,options_.score_bytes,score_limits)||
+     !checked_add(inventory.reserved_bytes,options_.controller_bytes,reservation)||
+     !checked_add(reservation,ladder.refresh_whole&&ladder.refresh_source_bytes>operation.source_bytes
+       ?ladder.refresh_source_bytes:operation.source_bytes,reservation)||
+     !checked_add(reservation,row_limits,reservation)||!checked_add(reservation,score_limits,reservation))
+    return fail(err,errc::overflow,0,"productive sampled loop aggregate reservation overflows");
+  common.reserved_bytes=reservation;
+  if(reservation>options_.aggregate_bytes)
+    return fail(err,errc::resource_limit,0,"productive sampled loop held/private LIMITs exceed aggregate capacity");
+  const auto cancelled=[&]() noexcept {
+    if(!options_.cancellation.stop_requested())return false;
+    common.cancelled=report.cancelled=observed.cancelled=true;
+    fail(err,errc::unsupported,0,"productive sampled loop cancelled; accepted merge prefix is retained");return true;
+  };
+  if(cancelled())return false;
+  memory_budget controller{options_.controller_bytes},source_memory{operation.source_bytes},
+    refresh_memory{ladder.refresh_source_bytes};
+  memory_budget working_memory[4]{memory_budget{options_.working_bytes},memory_budget{options_.working_bytes},
+    memory_budget{options_.working_bytes},memory_budget{options_.working_bytes}};
+  memory_budget tree_memory[4]{memory_budget{operation.initial_tree_bytes},memory_budget{operation.initial_tree_bytes},
+    memory_budget{operation.initial_tree_bytes},memory_budget{operation.initial_tree_bytes}};
+  memory_budget assigned_memory[4]{memory_budget{options_.output_bytes},memory_budget{options_.output_bytes},
+    memory_budget{options_.output_bytes},memory_budget{options_.output_bytes}};
+  const auto accumulate=[&](const radius_spr_optimizer_report& value) noexcept {
+    auto next=observed.spent;auto& out=next;uint64_t publication{},numeric{};
+    if(!checked_add(value.normalization_work,value.materialization_work,publication)||
+       !checked_add(value.search.numeric_source_work,value.revalidation.numeric_source_work,numeric)||
+       !checked_add(numeric,value.preparation.numeric_source_work,numeric)||
+       !checked_add(numeric,value.normalization_preparation.numeric_source_work,numeric)||
+       !checked_add(numeric,value.maintenance.work.numeric_source_work,numeric))
+      return fail(err,errc::overflow,0,"productive sampled loop work observations overflow");
+    uint64_t* targets[]{&out.commits,&out.strict_improvements,&out.neutral_commits,&out.source_visits,&out.pairs,
+      &out.publication_work,&out.neutral_pulses,&out.neutral_pairs,&out.numeric_work,&out.optimizer_ns};
+    const uint64_t values[]{value.accepted_moves,value.strict_improvements,value.neutral_commits,value.sources_visited,
+      value.pairs_considered,publication,value.neutral_pulses_started,value.neutral_pairs_considered,numeric,value.total_ns};
+    for(size_t i=0;i<sizeof(values)/sizeof(*values);++i)
+      if(!checked_add(*targets[i],values[i],*targets[i]))return fail(err,errc::overflow,i,"productive sampled loop observations overflow");
+    observed.spent=next;return true;
+  };
+  bool succeeded{};
+  {
+    graph trees[4]{};working_tree temporary[4]{};
+    working_tree* pointers[4]{temporary,temporary+1,temporary+2,temporary+3};
+    bool active[4]{true,true,true,true},domain_complete[4]{},window_complete[4]{};
+    bool score_overflow{};uint64_t radius=policy.radius;
+    sampling_executor executor{};
+    const auto capacity=peak_lanes>count?size_t(peak_lanes):count;
+    succeeded=[&]() noexcept {
+      if(!executor.initialize(capacity,{.memory=&controller,.workers=options_.workers,
+          .aggregate_owned_bytes=options_.aggregate_bytes,.cancellation=options_.cancellation},err))return false;
+      common.phase.runtime=executor.metrics();common.attempted=true;
+      common.phase.sample_seed=operation.sample_seed;common.phase.start=start;common.phase.count=count;
+      common.phase.radius=policy.radius;common.phase.pair_cap=policy.max_pairs;
+      for(uint64_t stage=0;stage<ladder.max_stages;++stage){
+        if(score_overflow||cancelled())return false;
+        size_t rows[4]{},size{};for(size_t i=0;i<count;++i)if(active[i])rows[size++]=i;
+        if(!size)break;
+        auto& trace=report.stages[stage];trace.index=stage;trace.radius=radius;trace.active_count=size;
+        trace.attempted=true;const auto stage_started=clock_ns();++report.attempted_stages;++observed.stages_started;
+        struct stage_observation {
+          resident_weighted_radius_trace& trace;const error& err;ogi::stop_token stop;uint64_t began;
+          ~stage_observation(){trace.total_ns=clock_ns()-began;if(!trace.completed){
+            trace.cancelled=stop.stop_requested();trace.problem=err.code;trace.problem_offset=err.offset;}}
+        } stage_history{trace,err,options_.cancellation,stage_started};
+        common.last={};observed.stop=radius_spr_optimizer_stop::none;
+        for(size_t i=0;i<count;++i){observed.rows[i]={};observed.sample_ids[i]=observed.neutral_seeds[i]=0;
+          common.baseline[i]={};common.phase.jobs[i]={};}
+        for(size_t j=0;j<size;++j){const auto i=rows[j];trace.active[i]=true;
+          domain_complete[i]=window_complete[i]=false;
+          if(stage){trees[i].~graph();::new(static_cast<void*>(trees+i))graph{};}
+        }
+        resident_current_tree_report fresh{};auto& preparation=stage?fresh:rounds.initial;
+        bool prepared{};
+        {
+          fitch_verification_group verification{controller,options_,verification_lanes>1?&report.last.verification:nullptr,
+            generation_lanes>1?&report.last.generation:nullptr};
+          prepared=build_current_trees(merger,executor,controller,stage?refresh_memory:source_memory,working_memory,tree_memory,pointers,
+            trees,rows,size,stage?ladder.refresh_seed:operation.sample_seed,start,count,stage,preparation,err,operation.sampling_policy,
+            operation.sampling_domain,fitch_lanes>1?&verification:nullptr,operation.root_policy,true);
+        }
+        common.cancelled=report.cancelled=observed.cancelled=preparation.cancelled;
+        if(stage){
+          auto& refresh=report.last_refresh;refresh={};refresh.attempted=true;refresh.complete=prepared;
+          refresh.cancelled=preparation.cancelled;refresh.problem=preparation.problem;refresh.problem_offset=preparation.problem_offset;
+          refresh.generation=stage;refresh.count=size;refresh.next_radius=radius;
+          refresh.snapshot=preparation.snapshot;refresh.preparation=preparation.preparation;
+          refresh.sampling=preparation.sampling;refresh.assignment=preparation.assignment;
+          refresh.total_ns=preparation.total_ns;++report.refresh_attempts;if(prepared)++report.refresh_completed;
+          for(size_t j=0;j<size;++j){const auto i=rows[j];const auto& from=preparation.rows[i];auto& to=refresh.rows[i];
+            to.active=true;to.id=from.id;to.generation=stage;to.assigned=from.assigned;to.sample_status=from.sample_status;
+            to.score=from.score;to.ua_score=from.ua_score;to.nodes=from.nodes;to.edges=from.edges;to.mutations=from.mutations;
+            to.sampling=from.sampling;to.sample_validation=from.sample_validation;to.reassignment=from.reassignment;
+            to.validation=from.validation;to.compact=from.compact;
+          }
+        }
+        if(!prepared||cancelled())return false;
+        // Defensive final-TREE admission before any irreversible stage add.
+        for(size_t j=0;j<size;++j){const auto i=rows[j];
+          if(!spr_publication_detail::admit_source(trees[i],err,options_.cancellation))return false;
+          if(!stage){
+            if(!selected_depth(trees[i],controller,report.depth[i],err))return false;
+            if(!checked_mul(report.depth[i],2,report.radius_bound[i]))
+              return fail(err,errc::overflow,i,"productive TREE radius bound overflows");
+            if(policy.max_radius&&policy.max_radius<report.radius_bound[i])report.radius_bound[i]=policy.max_radius;
+          }
+        }
+        worker_bank_provider provider{controller};ogi::owned_object_array<memory_budget> scores;
+        buffer<radius_spr_optimizer_lane> lanes{controller,true};
+        if(!provider.prepare(scores,options_.workers,err)||!lanes.resize(options_.workers,err))return false;
+        for(size_t lane=0;lane<options_.workers;++lane){
+          if(!provider.construct(scores,err,options_.score_bytes))return false;
+          lanes[lane].memory=&scores[lane];
+        }
+        struct score_history {
+          ogi::owned_object_array<memory_budget>& scores;resident_productive_loop_report& report;
+          bool& failed;error& err;
+          ~score_history(){for(size_t i=0;i<scores.size();++i){const auto value=spr_budget(scores[i]);auto& out=report.score[i];
+            out.limit_bytes=value.limit_bytes;out.current_bytes=value.current_bytes;
+            if(value.peak_bytes>out.peak_bytes)out.peak_bytes=value.peak_bytes;
+            if(value.scratch_peak_bytes>out.scratch_peak_bytes)out.scratch_peak_bytes=value.scratch_peak_bytes;
+            uint64_t allocations{},copies{};
+            if(!checked_add(out.allocations,value.allocations,allocations)||!checked_add(out.tracked_copy_bytes,value.tracked_copy_bytes,copies)){
+              failed=true;fail(err,errc::overflow,i,"productive sampled SCORE observations overflow");return;}
+            out.allocations=allocations;out.tracked_copy_bytes=copies;
+          }}
+        } score_observation{scores,observed,score_overflow,err};
+        // All baselines import first, then final endpoints in logical row order.
+        for(size_t j=0;j<size;++j){const auto i=rows[j];auto& baseline=common.baseline[i];baseline={};
+          if(cancelled())return false;
+          const auto& source=trees[i];const auto& from=preparation.rows[i];
+          baseline.attempted=baseline.verified=true;baseline.status=sampling_job_status::succeeded;
+          baseline.score=from.score;baseline.ua_score=from.ua_score;baseline.compact_mutations=from.compact.mutations;
+          baseline.nodes=source.nodes.size();baseline.edges=source.edges.size();
+          baseline.mutations=source.mutations.size();baseline.alleles=source.alleles.size();
+          baseline.add_attempted=true;++report.public_add_attempts;++trace.public_add_attempts;
+          const auto began=clock_ns();baseline.added=merger.add(source,err);baseline.add_ns=clock_ns()-began;
+          if(!baseline.added){baseline.problem=err.code;baseline.problem_offset=err.offset;return false;}
+          ++common.baseline_added;++common.whole_baselines_added;++report.baseline_added;++trace.baseline_added;
+        }
+        bool any_next{},stage_changed{};
+        for(size_t j=0;j<size;++j){const auto i=rows[j];auto& row=common.phase.jobs[i];auto& native=observed.rows[i];
+          native={};row.id=start+stage*count+i;common.rows[i].whole=true;
+          report.source_generation[i]=stage;trace.source_generation[i]=stage;
+          if(cancelled())return false;
+          working_tree main{};graph endpoint{};
+          load_options source_options{.memory=&working_memory[i],.storage=options_.storage,.workers=1,
+            .max_nodes=options_.max_search_nodes,.max_edges=options_.max_edges,
+            .root_boundary={&trees[i].genome_storage,trees[i].nodes[trees[i].root].genome}};
+          const auto began=clock_ns();row.initialized=main.initialize(trees[i],source_options,err,{main_slots});
+          row.prepare_ns=clock_ns()-began;
+          if(!row.initialized){row.working=main.metrics;row.status=row.search_status=sampling_job_status::failed;
+            row.problem=err.code;row.problem_offset=err.offset;return false;}
+          ++report.working_initializations[i];trace.initial_node_slots[i]=main.node_slots();
+          auto current=policy;current.radius=radius;current.max_radius=radius;
+          // ONE core owner searches the REMAINING authored radius window,
+          // including wider unchanged domains, without a fresh allowance.
+          for(uint64_t step=1;step<ladder.max_stages-stage&&current.max_radius<=report.radius_bound[i]/2;++step)
+            current.max_radius*=2;
+          uint64_t domain_radius=policy.radius;
+          while(domain_radius<=report.radius_bound[i]/2)domain_radius*=2;
+          const auto mix=[](uint64_t value) noexcept {value=(value^(value>>30))*0xbf58476d1ce4e5b9ULL;
+            value=(value^(value>>27))*0x94d049bb133111ebULL;return value^(value>>31);};
+          current.neutral_seed=mix(policy.neutral_seed^mix(row.id+0x9e3779b97f4a7c15ULL));
+          observed.sample_ids[i]=row.id;observed.neutral_seeds[i]=current.neutral_seed;
+          observed.operation=current;
+          radius_spr_optimizer_job job{};job.working=&main;job.operation=current;
+          job.algorithm={.tile_sites=options_.tile_sites,.max_active_sites=options_.max_active_sites,
+            .max_node_site_work=options_.max_node_site_work,.genome_access=options_.genome_access,
+            .emission=options_.emission,.max_journal_entries=options_.max_journal_entries,
+            .trial_scoring=fitch_trial_scoring::sparse,.source_removal_reuse=true,.direct_sparse_build=true,
+            .numeric_source_removal=true,.numeric_source_records=options_.spr_numeric_source_records,
+            .numeric_source_bytes=options_.spr_numeric_source_bytes,.numeric_source_work=options_.spr_numeric_source_work};
+          job.lanes=lanes.data();job.lane_count=options_.workers;job.output=&endpoint;
+          job.output_options=source_options;job.output_options.memory=&assigned_memory[i];
+          job.output_options.max_nodes=options_.max_nodes;
+          job.accepted=options_.spr_optimizer_accepted;job.accepted_context=options_.spr_optimizer_accepted_context;
+          const bool optimized=executor.run_radius_spr_optimizer(job,err);native=job.report;observed.stop=native.stop;
+          row.status=row.search_status=job.status;row.problem=job.problem.code;row.problem_offset=job.problem.offset;
+          row.search_ns=native.total_ns;row.reassignment=native.assignment;row.validation=native.verification;
+          row.publication_ns=native.publication_ns;row.working=main.metrics;trace.final_node_slots[i]=main.node_slots();
+          if(!accumulate(native))return false;
+          common.cancelled=report.cancelled=observed.cancelled=native.cancelled;
+          if(!optimized){if(job.problem.code!=errc::none)err=job.problem;return false;}
+          if(!native.published||!native.score_known||!endpoint.finalized||native.initial_score!=preparation.rows[i].score||
+             native.initial_ua_score!=preparation.rows[i].ua_score||native.assignment.score!=native.score||
+             native.assignment.ua_score!=native.ua_score||native.verification.score!=native.score||native.verification.ua_score!=native.ua_score)
+            return fail(err,errc::invalid_graph,i,"productive sampled endpoint differs from verified baseline/current TOTAL+UA");
+          row.publication_status=sampling_job_status::succeeded;
+          if(cancelled())return false;
+          const bool changed=native.accepted_moves||native.normalization_contractions;
+          if(changed){auto& record=common.last.jobs[i].assignment;record={};common.last.jobs[i].eligible=true;
+            record.attempted=record.verified=true;record.status=sampling_job_status::succeeded;
+            record.score=native.score;record.ua_score=native.ua_score;record.nodes=endpoint.nodes.size();record.edges=endpoint.edges.size();
+            record.mutations=endpoint.mutations.size();record.alleles=endpoint.alleles.size();record.assignment_ns=native.publication_ns;
+            record.add_attempted=true;++report.public_add_attempts;++trace.public_add_attempts;
+            const auto added_at=clock_ns();record.added=merger.add(endpoint,err);record.add_ns=clock_ns()-added_at;
+            if(!record.added){record.problem=err.code;record.problem_offset=err.offset;return false;}
+            ++common.last.added;++common.alternatives_added;++common.alternatives_added_per_row[i];
+            ++common.whole_alternatives_added;++report.alternatives_added;++trace.alternatives_added;
+          }
+          ++report.completed_per_row[i];
+          domain_complete[i]=native.converged&&native.effective_radius>=domain_radius;
+          window_complete[i]=native.converged&&native.effective_radius>=current.max_radius&&!domain_complete[i];
+          stage_changed|=changed;active[i]=radius<=report.radius_bound[i]/2;
+        }
+        // A stage-level qualifying change refreshes ALL next-active whole
+        // rows, preserving the declared COUNT rather than only winning rows.
+        for(size_t j=0;j<size;++j){const auto i=rows[j];
+          active[i]&=ladder.refresh_whole&&stage_changed;
+          report.row_complete[i]=!active[i]&&observed.rows[i].converged;any_next|=active[i];}
+        trace.completed=true;trace.total_ns=clock_ns()-stage_started;
+        ++report.completed_stages;++observed.stages_completed;
+        if(!any_next){
+          bool all_bound=true,any_window{};
+          for(size_t i=0;i<count;++i){all_bound&=domain_complete[i];any_window|=window_complete[i];}
+          report.radius_bound_reached=all_bound;report.stage_limit_reached=any_window&&!all_bound;break;
+        }
+        if(stage+1==ladder.max_stages){report.stage_limit_reached=true;break;}
+        if(!checked_mul(radius,2,radius))return fail(err,errc::overflow,stage,"productive sampled ladder radius overflows");
+      }
+      if(score_overflow)return false;
+      observed.completed=true;return true;
+    }();
+  }
+  report.completed=common.completed=succeeded;
+  common.controller=spr_budget(controller);rounds.initial_source=spr_budget(source_memory);
+  if(ladder.refresh_whole)report.refresh_source=spr_budget(refresh_memory);
+  for(size_t i=0;i<count;++i){rounds.initial_trees[i]=spr_budget(tree_memory[i]);
+    common.working[i]=spr_budget(working_memory[i]);common.assigned[i]=spr_budget(assigned_memory[i]);}
+  if(!succeeded&&options_.cancellation.stop_requested())common.cancelled=report.cancelled=observed.cancelled=true;
+  return succeeded;
+}
+
 bool workspace::collect_merger_auto_impl(merge_dag& merger,
     resident_merger_auto_all_report& report, error& err, resident_merger_auto_best_report* weighted,
     resident_merger_auto_radii_report* radii, resident_merger_auto_rounds_report* rounds) noexcept {
@@ -3094,6 +3374,7 @@ bool workspace::collect_merger_auto_impl(merge_dag& merger,
       step.all = &collection; step.fragment_sources = sources; step.automatic = &report; step.proper_sources = proper;
       step.weighted = ranked;
       step.shortlist = rounds && ranked && (rounds->operation.move_policy==automatic_move_policy::weighted_best ||
+        rounds->operation.move_policy==automatic_move_policy::automatic_default ||
         rounds->operation.move_policy==automatic_move_policy::reference_weighted_best);
       step.baseline_last = rounds != nullptr;
       if (scan_lanes > 1) step.parallel = &parallel;

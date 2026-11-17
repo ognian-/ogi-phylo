@@ -108,14 +108,17 @@ void usage(FILE* out) {
     "  --fitch-generate-lanes N  CURRENT/refresh journal generation lanes, 1..64 (default 1)\n"
     "  Saved drift fanout(K,B,WORK,OUTPUT[,scan(P,all_nodes|identical_sibling_leaves)]): P0 full journal, positive P bounded uniform WALK/strict endpoint; opt-ins require B2..4.\n"
     "  --spr-scoring MODE   ordinary radius scans and inner walks: full|index (default full)\n"
-    "  --spr-optimizer prefix|productive   old ranked prefix or productive source passes (default prefix)\n"
-    "  --spr-optimizer-passes N --spr-source-batch N --spr-source-visits N --spr-pairs N\n"
-    "  --spr-max-radius N   productive local radius growth before first pulse; 0/default keeps the declared radius fixed.\n"
+    "  --spr-optimizer prefix|productive   spr_checkpoint selection only (default prefix)\n"
+    "    Ordinary minimum-record whole-tree K1 optimization uses productive strict passes by default; explicit weighted/ALL/fanout policies stay separate.\n"
+    "    The productive options below configure that loop and productive spr_checkpoint calls.\n"
+    "  --spr-optimizer-passes N --spr-optimizer-commits N --spr-source-batch N --spr-source-visits N --spr-pairs N\n"
+    "  --spr-optimizer-time-ms N   per-tree productive soft scan budget; 0/default disables (checkpoint scan/retain stay authoritative).\n"
+    "  --spr-max-radius N   automatic outer-radius ceiling (0 adds none); checkpoint inner growth ceiling (0 fixes radius).\n"
     "  --spr-wide-regions on|off   opt-in region bounds for productive wider-radius search (default off).\n"
     "  --spr-neutral-pulses N --spr-neutral-steps N --spr-neutral-pairs N --spr-neutral-seed N\n"
     "  --spr-neutral-cohort-reuse on|off   productive opt-in: after the seeded first choice, try eligible remaining cohort representatives once in cohort index order; changes trajectory (default off).\n"
-    "    productive only; pulses=0 keeps strict defaults, steps=1 equal-TOTAL edit/pulse, pairs=1000000 cumulative, seed=2718.\n"
-    "    Seeds admit all uint64 values. Strict pulse gains resume full strict scans; all edits share retain(COMMITS), source/pair/work/time caps.\n"
+    "    pulses=0 keeps strict defaults, steps=1 equal-TOTAL edit/pulse, pairs=1000000 cumulative, seed=2718.\n"
+    "    Seeds admit all uint64 values. Strict pulse gains resume full strict scans; all edits share commit/source/pair/work/time caps.\n"
     "  --spr-progress-every N   stderr after each N actual productive commits; 0/default disables. Final owned PB capture stays separate.\n"
     "  --spr-optimizer-baseline events|tiled --spr-optimizer-neighborhood changed|full\n"
     "  --spr-new-graft-tail on|off   one frozen new-graft generation after each pass (default off)\n"
@@ -201,6 +204,10 @@ void usage(FILE* out) {
     "  merger_optimize_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX));\n"
     "  merger_optimize_drift_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX),drift(SELECT,EMIT,STEPS,THRESHOLD,BUDGET,TEMP_MILLI,COOL_PPM,ATTEMPTS));\n"
     "  merger_optimize_step(M,CHUNK); merger_optimize_status(M);\n"
+    "  Ordinary minimum-record whole-tree unweighted K1 rounds use productive strict optimization by default. --spr-neutral-pulses opts into inner drift.\n"
+    "  K>1 retention, weighted/ALL, anchored, fanout/checkpoint and random policies keep specialized output contracts.\n"
+    "  Authored drift(...) keeps its legacy WALK law; use --spr-neutral-* on ordinary rounds for the new inner pulse policy.\n"
+    "  Productive caps are cumulative within each fresh sampled/refresh TREE; outer iteration and sample bounds stay separate.\n"
     "  sampling MODE: minimum|minimum_uniform|all_local|all_uniform|edge_weight|edge_weight_uniform|rf_minsum|rf_minsum_uniform|rf_maxsum|rf_maxsum_uniform|minimum_ua_free|minimum_ua_free_uniform.\n"
     "  edge_weight modes support COUNT=1..4 in merger_optimize; merger_optimize_begin uses one sample and drift stays disabled.\n"
     "  They minimize stored edge weights including UA; patience takes MIN actual original whole-sample sum across rows.\n"
@@ -535,6 +542,9 @@ int main(int argc, char** argv) {
     } else if (!strcmp(key,"--spr-neutral-seed")) {
       if(!number(value,numeric)){usage(stderr);return 2;}
       options.spr_optimizer.neutral_seed=numeric;
+    } else if (!strcmp(key,"--spr-optimizer-time-ms")) {
+      if(!number(value,numeric)||numeric>__UINT64_MAX__/1000000){usage(stderr);return 2;}
+      options.spr_optimizer.max_scan_ns=numeric*1000000;
     } else if (!strcmp(key,"--spr-progress-every")) {
       if(!number(value,numeric)||numeric==__UINT64_MAX__){usage(stderr);return 2;}
       progress_every=numeric;
@@ -551,6 +561,7 @@ int main(int argc, char** argv) {
       else if (!strcmp(key,"--spr-publication-bytes")&&numeric!=__UINT64_MAX__&&!publication_bytes) publication_bytes=numeric;
       else if (!strcmp(key,"--spr-publication-count")&&numeric!=__UINT64_MAX__&&!publication_count) publication_count=numeric;
       else if (!strcmp(key,"--spr-optimizer-passes")&&numeric!=__UINT64_MAX__) options.spr_optimizer.max_passes=numeric;
+      else if (!strcmp(key,"--spr-optimizer-commits")&&numeric!=__UINT64_MAX__) options.spr_optimizer.max_commits=numeric;
       else if (!strcmp(key,"--spr-neutral-steps")&&numeric!=__UINT64_MAX__) options.spr_optimizer.neutral_steps=numeric;
       else if (!strcmp(key,"--spr-neutral-pairs")&&numeric!=__UINT64_MAX__) options.spr_optimizer.neutral_pairs=numeric;
       else if (!strcmp(key,"--spr-source-batch")&&numeric!=__UINT64_MAX__) options.spr_optimizer.source_batch=numeric;
@@ -582,10 +593,6 @@ int main(int argc, char** argv) {
       else if (!strcmp(key, "--max-node-site-work")) options.max_node_site_work = numeric;
       else { usage(stderr); return 2; }
     }
-  }
-  if((options.spr_optimizer.max_radius||options.spr_optimizer.neutral_pulses||options.spr_optimizer.wide_regions||
-      options.spr_optimizer.neutral_cohort_reuse||progress_every)&&!options.spr_productive_optimizer){
-    usage(stderr);return 2;
   }
   if(bool(publication_prefix)!=bool(publication_bytes)||bool(publication_prefix)!=bool(publication_count)){
     usage(stderr);return 2;

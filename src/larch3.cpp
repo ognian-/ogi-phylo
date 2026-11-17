@@ -774,7 +774,9 @@ bool apply_optimizer_execution(const ckit::graph& graph,ckit::region_handle owne
   bool valid=p.words[0]==kind && p.words[1]>=1 && p.words[1]<=64 && p.words[2]>=1 && p.words[2]<=4;
   const bool exhaustive=p.words[5]==uint64_t(automatic_move_policy::exhaustive_weighted);
   const bool reference=p.words[5]==uint64_t(automatic_move_policy::reference_weighted_best);
-  valid=valid && (!p.words[5] || (operation.move_policy==automatic_move_policy::weighted_best && operation.explicit_scoring &&
+  const bool ordinary=operation.move_policy==automatic_move_policy::weighted_best ||
+    operation.move_policy==automatic_move_policy::automatic_default;
+  valid=valid && (!p.words[5] || (ordinary && operation.explicit_scoring &&
     ((exhaustive && operation.radii.scoring.novelty_coefficient>0) ||
      (reference && operation.radii.scoring.cost_policy==weighted_cost_policy::reference_nodes))));
   valid=valid && (!p.words[6] || (kind==grammar_detail::merger_optimize_begin_kind &&
@@ -12189,11 +12191,13 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "merger_optimize_random_begin(M,SAMPLE_SEED,MOVE_SEED,START,sampling(MODE,SOURCE,TREE),random(TOTAL,PATIENCE,A,T));\n"
         "  Executes one iteration; TOTAL positive, PATIENCE0 disables early stopping. Generic step/status follow the most recent admitted begin.\n"
         "  One source tree per iteration; I/P1..4, A1..10, T1..100 total pair attempts. Native-valid alternatives include ties/worse/duplicates, then baseline LAST.\n"
-        "MODE=minimum|minimum_uniform|all_local|all_uniform|edge_weight|edge_weight_uniform|rf_minsum|rf_minsum_uniform|rf_maxsum|rf_maxsum_uniform|minimum_ua_free|minimum_ua_free_uniform; strict parsimony best-K, doubling radii and conditional refresh.\n"
+        "MODE=minimum|minimum_uniform|all_local|all_uniform|edge_weight|edge_weight_uniform|rf_minsum|rf_minsum_uniform|rf_maxsum|rf_maxsum_uniform|minimum_ua_free|minimum_ua_free_uniform.\n"
+        "Ordinary minimum-record unweighted whole-tree K1 optimization defaults to productive strict passes and verified endpoint ingestion; --spr-neutral-pulses explicitly enables inner drift.\n"
+        "Explicit K>1, weighted/ALL, anchored, checkpoint/fanout and random policies retain their specialized routes; productive caps apply per fresh sampled/refresh TREE.\n"
         "rounds(all_profitable,ITERATIONS,PATIENCE,STAGES,PAIR_CAP,0) selects every strict profitable directed move; sampling MODE independently selects source trees.\n"
         "rounds(exhaustive_weighted,I,P,STAGES,CAP,K,execution(SCAN,B,WORK,OUTPUT,scoring(PC,NC,QUERY))) evaluates all eligible candidates; NC>0, K1..50.\n"
         "rounds(reference_weighted_best,I,P,STAGES,CAP,K,execution(SCAN,B,WORK,OUTPUT,scoring(PC,NC,QUERY))) uses PC*delta-NC*novel_nodes<=0; raw delta<=0 if NC>0, otherwise strict; K1..50.\n"
-        "Begin accepts the same selector and execution/scoring policy with rounds(TOTAL,PATIENCE,STAGES,CAP,MAX); default saved weighted K is1 and MAX is the clade limit.\n"
+        "Begin accepts the same selector and execution/scoring policy with rounds(TOTAL,PATIENCE,STAGES,CAP,MAX); default K is1 and MAX is the clade limit.\n"
         "Begin also accepts rounds(all_profitable,TOTAL,PATIENCE,STAGES,CAP,MAX); saved max_moves=0; minimum-record source modes also support drift.\n"
         "Edge-weight modes support COUNT1..4 with disabled drift; patience takes MIN actual original whole-sample edge-weight sum.\n"
         "Exact weight ties retain the first logical sample ID; strict preparation minima print separately.\n"
@@ -12203,7 +12207,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "Drift samples follow that policy, but entry/post gates use full parsimony; reports distinguish these costs.\n"
         "SOURCE_BYTES admits distinct initial/refresh owners; TREE_BYTES limits initial TREEs. Publish/trim/save remain explicit.\n"
         "merger_optimize_begin(M,SEED,START,MIN,sampling(MODE,SOURCE,TREE),rounds(TOTAL,PATIENCE,STAGES,CAP,MAX[,execution(...)[,K]])[,COUNT]);\n"
-        "Ordinary saved begin accepts K=1..50 after execution; omitted K stays1, ALL stays0. MAX is the leaf bound.\n"
+        "Saved begin accepts K=1..50 after execution; omitted K stays1, ALL stays0. K>1 requests retained alternatives; MAX is the leaf bound.\n"
         "  Executes chunk1 and saves progress; MIN/MAX0/0 whole, else2<=MIN<=MAX enables clade selection with actual whole fallback.\n"
         "  Saved begin execution(SCAN,B,WORK,OUTPUT[,scoring(PC,NC,QUERY)][,routing(SWITCH_AFTER,REFRESH)]) optionally delays clade selection and sets whole-radius refresh0/1.\n"
         "  SWITCH_AFTER uses global iterations across chunks; MIN0 requires SWITCH_AFTER0 and stays whole-only. Omitted routing keeps immediate clades and refresh1.\n"
@@ -12215,6 +12219,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "  Optional fanout uses K1..50 and B1..4; B2..4 requires COUNT1..4 and positive per-lane WORK/OUTPUT limits, for final or checkpoint emission. Omitted fanout stays K1/B1; radius follows endpoint depth.\n"
         "  fanout(K,B,WORK,OUTPUT,scan(P,all_nodes|identical_sibling_leaves)): P0 retains full journals; positive P bounds candidate storage for uniform WALK and strict endpoint scans. Opt-ins require B2..4. Sibling condensation changes source multiplicity, retaining all destinations/payloads.\n"
         "  Weighted T=TEMP_MILLI/1000, cooling=COOL_PPM/1000000; outer SEED/SOURCE/CAP also configure drift.\n"
+        "  Authored drift(...) retains its legacy stochastic law; ordinary --spr-neutral-* pulses use a distinct bounded per-source policy.\n"
         "merger_optimize_step(M,CHUNK); CHUNK1..4 continues fixed TOTAL/IDs/config; status is read-only and counts0 effects.\n"
         "merger_optimize_status(M); saved cursor retires with MERGE; external mutation stales it; begin explicitly restarts.\n"
         "merger_add(BUILDER, SOURCE); ingests one complete compatible ordinary DAG without publishing an output.\n"

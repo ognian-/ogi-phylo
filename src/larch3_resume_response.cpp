@@ -14,7 +14,9 @@ struct all_fields {
 };
 bool valid_moves(const automatic_round_options& operation) noexcept {
   if (operation.move_policy==automatic_move_policy::weighted_best ||
-      operation.move_policy==automatic_move_policy::exhaustive_weighted) return true;
+      operation.move_policy==automatic_move_policy::exhaustive_weighted ||
+      operation.move_policy==automatic_move_policy::automatic_default ||
+      operation.move_policy==automatic_move_policy::productive_endpoint) return true;
   const auto& scoring=operation.radii.scoring;
   if (operation.move_policy==automatic_move_policy::reference_weighted_best)
     return scoring.cost_policy==weighted_cost_policy::reference_nodes &&
@@ -169,7 +171,8 @@ bool row(FILE* output,const char* tag,const char* builder,const number* fields,s
          const resident_merger_auto_chunk_report* drift=nullptr,
          const weight_fields* weight=nullptr,const rf_fields* rf=nullptr,const ua_fields* ua=nullptr,
          const all_fields* all=nullptr,const automatic_round_options* execution=nullptr,
-         bool include_scan=true,const automatic_drift_options* drift_policy=nullptr) noexcept {
+         bool include_scan=true,const automatic_drift_options* drift_policy=nullptr,
+         const resident_productive_loop_report* productive=nullptr,uint64_t productive_count=0) noexcept {
   ogi::io::stdio_row writer{output};
   if (!writer.begin(tag,builder)) return false;
   for (size_t i=0;i<count;++i)
@@ -197,7 +200,8 @@ bool row(FILE* output,const char* tag,const char* builder,const number* fields,s
     (!execution||write_optimizer_execution_fields(output,*execution,include_scan)) &&
     (!execution||!last||write_candidate_wave_fields(output,*execution,*last)) &&
     (!drift_policy||!materialization_active(*drift_policy)||
-      write_fanout_materialization_options(output,drift_policy->materialization)) && writer.finish();
+      write_fanout_materialization_options(output,drift_policy->materialization)) &&
+    (!productive||write_productive_loop_fields(output,*productive,productive_count)) && writer.finish();
 }
 bool progress(FILE* output,const char* builder,const automatic_run_options& operation,
               const automatic_run_progress& p) noexcept {
@@ -211,7 +215,13 @@ bool progress(FILE* output,const char* builder,const automatic_run_options& oper
     {"patience_triggered",p.patience_triggered},{"iteration_limit_reached",p.iteration_limit_reached},
     {"pending_resume",p.pending_resume},{"attempted_iterations",p.attempted_iterations},
     {"completed_iterations",p.completed_iterations},{"public_add_attempts",p.public_add_attempts},
-    {"scan_lanes",operation.rounds.radii.scoring.scan_lanes}
+    {"scan_lanes",operation.rounds.radii.scoring.scan_lanes},
+    {"productive_commits",p.productive.commits},{"productive_strict_improvements",p.productive.strict_improvements},
+    {"productive_neutral_commits",p.productive.neutral_commits},{"productive_source_visits",p.productive.source_visits},
+    {"productive_pairs",p.productive.pairs},{"productive_publication_work",p.productive.publication_work},
+    {"productive_neutral_pulses_started",p.productive.neutral_pulses},
+    {"productive_neutral_pairs",p.productive.neutral_pairs},{"productive_numeric_work",p.productive.numeric_work},
+    {"productive_optimizer_ns",p.productive.optimizer_ns}
   };
   const weight_fields weight{p.objective_observed,p.observed_sampled_edge_weight,p.best_sampled_edge_weight};
   const rf_fields rf{p.objective_observed,p.observed_sampled_rf_sum,p.best_sampled_rf_sum};
@@ -406,7 +416,8 @@ bool write_merger_optimize_chunk_response(FILE* output,const char* builder,bool 
   const ua_fields summary_ua{&work.initial.preparation,&work.last.last_refresh.preparation};
   if (!row(output,tag,builder,
            summary,sizeof(summary)/sizeof(*summary),&work.last.last,nullptr,weight_mode?&summary_weight:nullptr,
-           rf_enabled?&summary_rf:nullptr,ua_mode?&summary_ua:nullptr,all_moves?&summary_all:nullptr,&r.operation.rounds) ||
+           rf_enabled?&summary_rf:nullptr,ua_mode?&summary_ua:nullptr,all_moves?&summary_all:nullptr,&r.operation.rounds,
+           true,nullptr,&work.productive,r.count) ||
       !progress(output,builder,r.operation,r.after)) return false;
   for (uint64_t i=0;i<work.attempted_iterations;++i) {
     const auto& t=work.iterations[i];
