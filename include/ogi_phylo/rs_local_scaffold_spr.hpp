@@ -39,6 +39,8 @@ struct rs_scaffold_spr_metrics {
 // providers and expanded endpoint format are shared; atom IDs stay private.
 // Scalar bounds match the NNI route, but a neighborhood is all legal rooted
 // cut/target pairs. No warm or numerical archive continuation is implied.
+// spec.whole_envelope explicitly includes every logical leaf and closes only
+// the fixed reference-UA boundary; the default remains a proper envelope.
 // Noncancelled resource stops may expose only prior complete retained keys;
 // they prove no plateau. Every completed objective remains charged on failure.
 class rs_scaffold_spr {

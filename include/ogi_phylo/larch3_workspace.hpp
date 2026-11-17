@@ -16,6 +16,7 @@
 #include <ogi_phylo/rs_local_contributors.hpp>
 #include <ogi_phylo/rs_local_rich_sweep.hpp>
 #include <ogi_phylo/rs_local_part_round.hpp>
+#include <ogi_phylo/rs_local_session.hpp>
 #include <ogi_phylo/rs_local_scaffold_domain.hpp>
 #include <ogi_phylo/rs_locus_trajectory.hpp>
 #include <ogi_phylo/rs_part_types.hpp>
@@ -303,6 +304,12 @@ struct resident_rs_local_split_report {
   rs_local_trial_accounting before_trials{},after_trials{};
   uint64_t max_work{},max_classes{},tile_classes{};
   bool before_trials_available{},after_trials_available{};
+};
+struct resident_rs_local_session_report {
+  resident_rs_local_domain_report common{};rs_local_session_metrics session{};
+  rs_scaffold_outcome outcome{rs_scaffold_outcome::unavailable};
+  uint64_t expected_revision{},max_steps{};
+  bool begun{},advanced{},discarded{};
 };
 struct resident_rs_local_scaffold_report {
   resident_rs_local_domain_report common{};rs_local_scaffold_metrics scaffold{};
@@ -3801,6 +3808,14 @@ class workspace {
       rs_local_part_round_limits,resident_rs_local_part_round_report&,error&,ogi::stop_token={}) noexcept;
   bool diagnose_rs_local_domain_parts(rs_local_domain_handle,uint64_t expected_revision,
       rs_context_limits,resident_rs_local_split_report&,error&,ogi::stop_token={}) noexcept;
+  // Capture one native finite policy. Subsequent advances never re-clamp or
+  // refill it; status/advance0 only observe, discard removes scheduling only.
+  bool begin_rs_local_session(rs_local_domain_handle,uint64_t expected_revision,
+      rs_local_session_limits,resident_rs_local_session_report&,error&,ogi::stop_token={}) noexcept;
+  rs_scaffold_outcome advance_rs_local_session(rs_local_domain_handle,uint64_t max_steps,
+      resident_rs_local_session_report&,error&,ogi::stop_token={}) noexcept;
+  bool inspect_rs_local_session(rs_local_domain_handle,resident_rs_local_session_report&,error&) const noexcept;
+  bool discard_rs_local_session(rs_local_domain_handle,resident_rs_local_session_report&,error&) noexcept;
   bool continue_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,uint64_t expected_query,
       uint64_t expected_joint,uint64_t expected_old_ceiling,uint64_t new_joint_ceiling,uint64_t operation_work,
       resident_rs_local_continuation_report&,error&) noexcept;

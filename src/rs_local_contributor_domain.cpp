@@ -94,6 +94,7 @@ void rs_local_domain_access::exchange_epoch(local::epoch& a,local::epoch& b) noe
   exchange_buffer(a.rows,b.rows);exchange_buffer(a.history_members,b.history_members);exchange_buffer(a.part_members,b.part_members);
   exchange_buffer(a.changed_parts,b.changed_parts);exchange_buffer(a.part_keys,b.part_keys);
   exchange_buffer(a.part_roles,b.part_roles);
+  local::exchange_session(a.session,b.session);
 }
 void rs_local_domain_access::refresh(rs_local_domain::state& s) noexcept {
   auto& p=s.progress;const auto& model=s.model;const auto& epoch=s.cursor;

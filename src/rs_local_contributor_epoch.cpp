@@ -1,5 +1,6 @@
 #include "rs_local_contributor_epoch.hpp"
 #include "rs_local_experiment_internal.hpp"
+#include "rs_local_seam_factor_internal.hpp"
 
 namespace ogi_phylo::rs_local_contributor_detail {
 namespace {
@@ -19,7 +20,8 @@ bool allowance_valid(work_allowance value,rs_locus_experiment_kind kind) noexcep
 }
 bool empty(const epoch& value) noexcept {
   return value.rows.empty()&&value.history_members.empty()&&value.part_members.empty()&&
-    value.changed_parts.empty()&&value.part_keys.empty()&&value.part_roles.empty()&&!value.acquisition.limit&&!value.persistence.limit;
+    value.changed_parts.empty()&&value.part_keys.empty()&&value.part_roles.empty()&&!value.acquisition.limit&&!value.persistence.limit&&
+    !value.session.initialized&&value.session.tasks.empty();
 }
 void publish(epoch& out,epoch& staged) noexcept {
   out.policy=staged.policy;out.policy.search.local.kernel.cancellation={};
@@ -32,6 +34,7 @@ void publish(epoch& out,epoch& staged) noexcept {
   out.changed_parts=static_cast<buffer<uint64_t>&&>(staged.changed_parts);
   out.part_keys=static_cast<buffer<range>&&>(staged.part_keys);
   out.part_roles=static_cast<buffer<uint8_t>&&>(staged.part_roles);
+  exchange_session(out.session,staged.session);
 }
 bool dimensions(const rs_locus_trajectory_limits& policy,uint64_t part_count,uint64_t& history,
     uint64_t& changes,error& err) noexcept {
@@ -374,6 +377,9 @@ bool validate_epoch(const epoch& value,uint64_t original_leaves,rs_context_limit
      moves!=value.moves||starts!=value.starts||adoptions!=value.adoptions||moves>value.policy.search.local.max_trials)
     return fail(err,errc::invalid_graph,0,"local epoch committed aggregates differ");
   if(!work.take(0))return false;
+  auto remaining=limits;remaining.work.max_work-=report.work;metrics scheduling{};
+  const bool valid=validate_session(value.session,value,nullptr,remaining,scheduling,err);
+  if(!absorb_metrics(report,scheduling,limits,err)||!valid)return false;
   observations(value,report);report.completed=true;return true;
 }
 
@@ -381,20 +387,21 @@ bool validate_epoch_model(const values& model,const epoch& cursor,rs_context_lim
     metrics& report,error& err) noexcept {
   report={};meter work{limits,report.work,report.cancelled,err};
   if(!work.take())return false;
+  const bool whole=has_whole_envelope(model);
   if(!model.leaves||model.leaves!=cursor.original_leaves||!model.sites||!model.classes||model.classes>model.sites||
      cursor.part_roles.size()!=cursor.part_keys.size()||
-     model.ports.size()>cursor.part_keys.size()||
+     model.ports.size()-uint64_t(whole)>cursor.part_keys.size()||
      (cursor.policy.experiment==rs_locus_experiment_kind::scaffold&&
-       (model.band.min_leaves<2||model.band.min_leaves>model.band.max_leaves||model.band.max_leaves>=model.leaves))||
+       (model.band.min_leaves<2||model.band.min_leaves>model.band.max_leaves||(!whole&&model.band.max_leaves>=model.leaves)))||
      (experiment_profile(cursor.policy.experiment).large&&cursor.policy.experiment!=rs_locus_experiment_kind::scaffold&&
-       (model.band.min_leaves<101||model.band.min_leaves>model.band.max_leaves||model.band.max_leaves>1300)))
+       (model.band.min_leaves<101||model.band.min_leaves>model.band.max_leaves||(!whole&&model.band.max_leaves>1300))))
     return fail(err,errc::invalid_graph,0,"local epoch/model dimensions or PLAN counts differ");
   size_t initial{};
   const auto members_checked=[&](ogi::span<const uint64_t> members) noexcept {
     const auto before=report.work;const bool valid=members_valid(members,model.leaves,work);
     return add(report.member_work,report.work-before,err)&&valid;
   };
-  for(size_t current=0;current<model.ports.size();++current){
+  for(size_t current=size_t(whole);current<model.ports.size();++current){
     ogi::span<const uint64_t> wanted{};
     if(!work.take())return false;
     const auto current_role=uint8_t(model.ports[current].role);
@@ -425,6 +432,9 @@ bool validate_epoch_model(const values& model,const epoch& cursor,rs_context_lim
       return fail(err,errc::invalid_graph,initial-1,"local model PLAN omits an initial mandatory epoch key or role is invalid");
   }
   if(!work.take(0))return false;
+  auto remaining=limits;remaining.work.max_work-=report.work;metrics scheduling{};
+  const bool valid=validate_session(cursor.session,cursor,&model,remaining,scheduling,err);
+  if(!absorb_metrics(report,scheduling,limits,err)||!valid)return false;
   report.ports=model.ports.size();report.members=model.members.size();report.references=cursor.part_keys.size();
   report.completed=true;return true;
 }
@@ -447,6 +457,9 @@ bool copy_epoch(epoch& out,const epoch& source,rs_context_limits limits,metrics&
      !copy_bank(staged.changed_parts,source.changed_parts,out.memory,work,report.copy_bytes)||
      !copy_bank(staged.part_keys,source.part_keys,out.memory,work,report.copy_bytes)||
      !copy_bank(staged.part_roles,source.part_roles,out.memory,work,report.copy_bytes)||!work.take(0))return false;
+  auto remaining=limits;remaining.work.max_work-=report.work;metrics scheduling{};
+  const bool copied=copy_session(staged.session,source.session,remaining,scheduling,err);
+  if(!absorb_metrics(report,scheduling,limits,err)||!copied)return false;
   publish(out,staged);observations(out,report);report.completed=true;return true;
 }
 
@@ -571,11 +584,14 @@ bool body(stream& io,epoch& value,metrics& report) noexcept {
 }
 } // namespace
 
-bool epoch_payload(codec io,epoch& value,uint64_t leaves,rs_context_limits limits,metrics& report,error& err) noexcept {
+bool epoch_payload(codec io,epoch& value,uint64_t leaves,rs_context_limits limits,metrics& report,error& err,
+    bool with_session) noexcept {
   report={};
   if(!io.number||!io.complete||(io.reading&&!io.remaining)||!leaves)
     return fail(err,errc::invalid_graph,0,"local epoch payload codec or original leaf domain is invalid");
   if(io.reading&&!empty(value))return fail(err,errc::invalid_graph,0,"local epoch payload requires an empty private owner");
+  if(!io.reading&&!with_session&&value.session.initialized)
+    return fail(err,errc::unsupported,0,"old local epoch payload cannot omit active scheduling");
   meter work{limits,report.work,report.cancelled,err};stream transport{io,work,err};if(!work.take(0))return false;
   if(!io.reading&&!validate_remaining(value,leaves,limits,report,err))return false;
   header h=io.reading?header{}:describe(value);
@@ -596,10 +612,23 @@ bool epoch_payload(codec io,epoch& value,uint64_t leaves,rs_context_limits limit
        !staged.rows.resize(size_t(h.count[row_count]),err)||!staged.history_members.resize(size_t(h.count[history_count]),err)||
        !staged.part_members.resize(size_t(h.count[part_member_count]),err)||!staged.changed_parts.resize(size_t(h.count[change_count]),err)||
        !staged.part_keys.resize(size_t(h.count[key_count]),err)||!staged.part_roles.resize(size_t(h.count[key_count]),err)||
-       !body(transport,staged,report)||!transport.finish()||
-       !validate_remaining(staged,leaves,limits,report,err)||!work.take(0))return false;
+       !body(transport,staged,report))return false;
+    if(with_session){
+      auto remaining=limits;remaining.work.max_work-=report.work;metrics scheduling{};
+      const bool decoded=session_payload(io,staged.session,staged,remaining,scheduling,err);
+      if(!absorb_metrics(report,scheduling,limits,err)||!decoded)return false;
+    }
+    if(!transport.finish()||!validate_remaining(staged,leaves,limits,report,err)||!work.take(0))return false;
     publish(value,staged);
-  }else if(!body(transport,value,report)||!transport.finish()||!work.take(0))return false;
+  }else{
+    if(!body(transport,value,report))return false;
+    if(with_session){
+      auto remaining=limits;remaining.work.max_work-=report.work;metrics scheduling{};
+      const bool encoded=session_payload(io,value.session,value,remaining,scheduling,err);
+      if(!absorb_metrics(report,scheduling,limits,err)||!encoded)return false;
+    }
+    if(!transport.finish()||!work.take(0))return false;
+  }
   observations(value,report);report.completed=true;return true;
 }
 } // namespace ogi_phylo::rs_local_contributor_detail

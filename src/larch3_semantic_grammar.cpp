@@ -505,6 +505,19 @@ constexpr clause local_enrichment_clauses[]{
   {local_enrichment_matches[2],4,2,0,{},false,true,0},{local_enrichment_matches[3],4,3,0,{},false,true,0},
   {local_enrichment_matches[4],4,4,0,{},false,true,0},{local_enrichment_matches[5],4,5,0,{},false,true,0}};
 constexpr semantic_description local_enrichment_meaning{inputs,2,local_enrichment_clauses,6,command_key,ckit::fact_domain::semantic};
+constexpr predicate local_session_matches[][4]{
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_session_begin)},
+    {0,local_domain_count_word,__UINT64_MAX__,7},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_session_advance)},
+    {0,local_domain_count_word,__UINT64_MAX__,1},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_session_status)},
+    {0,local_domain_count_word,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_session_discard)},
+    {0,local_domain_count_word,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}}};
+constexpr clause local_session_clauses[]{
+  {local_session_matches[0],4,0,0,{},false,true,0},{local_session_matches[1],4,1,0,{},false,true,0},
+  {local_session_matches[2],4,2,0,{},false,true,0},{local_session_matches[3],4,3,0,{},false,true,0}};
+constexpr semantic_description local_session_meaning{inputs,2,local_session_clauses,4,command_key,ckit::fact_domain::semantic};
 constexpr predicate local_experiment_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},
   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_experiment)},
@@ -1653,6 +1666,7 @@ const ckit::grammar::semantic_description& local_domain_semantics() noexcept {re
 const ckit::grammar::semantic_description& local_refinement_semantics() noexcept {return local_refinement_meaning;}
 const ckit::grammar::semantic_description& local_continued_semantics() noexcept {return local_continued_meaning;}
 const ckit::grammar::semantic_description& local_enrichment_semantics() noexcept {return local_enrichment_meaning;}
+const ckit::grammar::semantic_description& local_session_semantics() noexcept {return local_session_meaning;}
 const ckit::grammar::semantic_description& local_experiment_semantics() noexcept {return local_experiment_meaning;}
 const char* local_domain_number_error(object_query query,size_t source_order,uint64_t value) noexcept {
   constexpr uint64_t maximum_work=600000000000ULL;
@@ -1682,6 +1696,15 @@ const char* local_domain_number_error(object_query query,size_t source_order,uin
   }else if(query==object_query::rs_local_refine_publish){
     if(source_order==0&&!value)return "RS local prepared publication REV must be positive";
     if(source_order==1&&(!value||value>maximum_work))return "RS local prepared publication WORK must be1..600000000000";
+  }else if(query==object_query::rs_local_domain_session_begin){
+    if(source_order==0&&!value)return "RS session REV must be positive";
+    if(source_order==1&&(!value||value>maximum_work))return "RS session WORK must be1..600000000000";
+    if(source_order==2&&(!value||value==__UINT64_MAX__))return "RS session TRIALS must be positive finite";
+    if(source_order==3&&(!value||value>4))return "RS session ROUNDS must be1..4";
+    if(source_order==4&&(!value||value>4096))return "RS session QUANTA must be1..4096";
+    if(source_order==6&&value>7)return "RS session TIERS must be0..7";
+  }else if(query==object_query::rs_local_domain_session_advance){
+    if(value==__UINT64_MAX__)return "RS session STEPS must be zero or positive finite";
   }else if(query==object_query::rs_local_domain_fork){
     if(source_order==0&&(!value||value>maximum_work))return "RS local fork ADDED_W must be 1..600000000000";
     if(source_order==1&&value>12672320)return "RS local fork INHERITED_TRIALS exceeds12672320";

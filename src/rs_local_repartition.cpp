@@ -324,6 +324,17 @@ bool rs_local_domain::repartition_part(rs_local_query_basis expected,uint64_t pa
     next.cursor.acquisition.spent=live.cursor.acquisition.spent;
     next.refinement.acquisition_trials=live.refinement.acquisition_trials;initialized=true;
     operation op{next,requested.kernel,report.cancelled,err,entry};
+    const auto trial_quota=[&](uint64_t& remaining) noexcept {
+      remaining=0;
+      if(next.refinement.acquisition_trials<initial_trials)
+        return fail(err,errc::overflow,0,"repartition actual trial history regressed");
+      const auto used=next.refinement.acquisition_trials-initial_trials;
+      if(!requested.max_trials)return true;
+      if(used>requested.max_trials)
+        return fail(err,errc::overflow,used,"repartition actual trials exceed its operation allowance");
+      if(used>=requested.max_trials){report.stop=rs_local_repartition_stop::trial_limit;return false;}
+      remaining=requested.max_trials-used;return true;
+    };
     if(!clone_history(next,live,op,report.staging_work)||!op.take(report.control_work)||
        !next.carrier().share_from(live.carrier(),err))return false;
     next.budgets.controller->note_copy(sizeof(rs_fold));
@@ -346,6 +357,7 @@ bool rs_local_domain::repartition_part(rs_local_query_basis expected,uint64_t pa
     next.verification=report.source;
     for(unsigned side=0;side<2;++side){auto& child=report.child[side];
       for(uint64_t round=0;round<requested.max_enrichment_rounds;++round){
+        uint64_t available_trials{};if(!trial_quota(available_trials))return false;
         ++child.rounds;const auto before=next.cursor.acquisition.spent;const auto contexts_before=next.model.contexts.size();
         rs_local_prepared_start starts[8]{};uint64_t attempt{};
         if(!checked_add(next.refinement.prepared.attempts,1,attempt))return fail(err,errc::overflow,0,"repartition enrichment attempt is exhausted");
@@ -359,17 +371,24 @@ bool rs_local_domain::repartition_part(rs_local_query_basis expected,uint64_t pa
         bool began=staged.begin_prepared_refinement({&staged,staged.generation_,next.model.revision},child.port,starts,size_t(requested.starts),limits,child.last,err,linked.get_token());
         if(began){
           for(uint64_t q=0;q<requested.max_quanta&&!child.last.completed&&child.last.open;++q){
+            if(!trial_quota(available_trials))break;
             const auto result=staged.advance_prepared_refinement({&staged,staged.generation_,next.model.revision},
-              rs_local_prepared_quantum{1,requested.spr_cuts},op.remaining(),child.last,err,linked.get_token());
+              rs_local_prepared_quantum{1,requested.spr_cuts,available_trials},op.remaining(),child.last,err,linked.get_token());
             if(result==rs_local_refinement_outcome::unavailable)break;
+            const auto active=child.last.active_start;
+            if(active<8){const auto stop=child.last.start[active].stop;
+              if(stop==rs_local_refinement_stop::trial_limit){report.stop=rs_local_repartition_stop::trial_limit;break;}
+              if(stop==rs_local_refinement_stop::work_limit||stop==rs_local_refinement_stop::key_limit)break;}
           }
+          const bool quota_open=trial_quota(available_trials);
           bool chain_complete=child.last.completed;
           for(uint64_t i=0;i<requested.starts;++i){const auto& start=child.last.start[i];
+            if(start.stop==rs_local_refinement_stop::trial_limit)report.stop=rs_local_repartition_stop::trial_limit;
             if(!start.duplicate_starts&&(!start.finished||start.outcome!=rs_local_refinement_outcome::complete))chain_complete=false;}
-          if(child.last.open&&chain_complete){
+          if(child.last.open&&chain_complete&&quota_open){
             const auto published=staged.publish_prepared_refinement({&staged,staged.generation_,next.model.revision},op.remaining(),child.last,err,linked.get_token());
             began=published!=rs_local_refinement_outcome::unavailable&&child.last.published;
-          }else{report.stop=rs_local_repartition_stop::quantum_limit;began=false;}
+          }else{if(report.stop!=rs_local_repartition_stop::trial_limit)report.stop=rs_local_repartition_stop::quantum_limit;began=false;}
         }
         if(next.prepared){const auto original=err;error cleanup{};rs_local_prepared_metrics retired{};
           if(!staged.discard_prepared_refinement(retired,cleanup)){err=cleanup;return false;}
@@ -386,6 +405,7 @@ bool rs_local_domain::repartition_part(rs_local_query_basis expected,uint64_t pa
       }
       if(!child.enriched){report.stop=rs_local_repartition_stop::enrichment_limit;return false;}
     }
+    uint64_t available_trials{};if(!trial_quota(available_trials))return false;
     const bool final_scored=next.carrier().score({op.remaining().work.max_work},report.final,err,next.budgets.scratch);
     if(!op.absorb(report.final.work,report.verification_work)||!final_scored)return false;
     if(report.final.score!=next.verification.score||report.final.ua_score!=next.verification.ua_score||report.final.score>report.before_total)
@@ -424,9 +444,11 @@ bool rs_local_domain::repartition_part(rs_local_query_basis expected,uint64_t pa
     else if(err.code==errc::unsupported)report.stop=rs_local_repartition_stop::unsupported;
     else if(err.code==errc::resource_limit){
       rs_local_trial_accounting trials{};error inspected{};
-      report.stop=inspect_trials(trials,inspected)&&trials.joint_trials>=trials.joint_ceiling?rs_local_repartition_stop::trial_limit:
+      report.stop=report.stop==rs_local_repartition_stop::trial_limit||
+        (inspect_trials(trials,inspected)&&trials.joint_trials>=trials.joint_ceiling)?rs_local_repartition_stop::trial_limit:
         !live_op.remaining().work.max_work?rs_local_repartition_stop::work_limit:rs_local_repartition_stop::resource_limit;
-    }else if(err.code!=errc::none||(report.stop!=rs_local_repartition_stop::enrichment_limit&&report.stop!=rs_local_repartition_stop::quantum_limit))
+    }else if(err.code!=errc::none||(report.stop!=rs_local_repartition_stop::enrichment_limit&&report.stop!=rs_local_repartition_stop::quantum_limit&&
+        report.stop!=rs_local_repartition_stop::trial_limit))
       report.stop=rs_local_repartition_stop::invalid;
     if(err.code==errc::none&&report.stop==rs_local_repartition_stop::invalid)
       fail(err,errc::invalid_graph,0,"repartition private construction did not complete");

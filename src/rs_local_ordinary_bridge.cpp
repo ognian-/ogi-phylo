@@ -358,6 +358,15 @@ bool ordinary_bridge::initialize(const rs_fold& carrier,const values& model,uint
   return published;
 }
 
+bool ordinary_bridge::source_eligible(uint64_t src) const noexcept {
+  return ready_&&src<ranks_.size()&&src!=part_&&inside(enter_,leave_,part_,src);
+}
+bool ordinary_bridge::context_baseline(uint64_t& total,uint64_t& ua,error& err) const noexcept {
+  rs_context_metrics context{};
+  if(!ready_||!active_context_||!active_context_->context.inspect(context,err)||!context.prepared)
+    return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"ordinary bridge context is unavailable");
+  total=context.identity_total;ua=context.baseline_ua;return true;
+}
 bool ordinary_bridge::legal(uint64_t src,uint64_t dst) const noexcept {
   if(!ready_||src>=ranks_.size()||dst>=ranks_.size()||src==part_||!inside(enter_,leave_,part_,src)||
      !inside(enter_,leave_,part_,dst)||inside(enter_,leave_,src,dst))return false;

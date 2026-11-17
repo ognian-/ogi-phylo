@@ -21,6 +21,7 @@
 #include "larch3_automatic_response.hpp"
 #include "larch3_subdags_prepared_response.hpp"
 #include "larch3_resume_response.hpp"
+#include "larch3_rs_session_response.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -1997,9 +1998,11 @@ ckit::grammar::native_result prepare_local_domain_command(ckit::context& context
   const bool experiment=grammar_detail::local_experiment_query(query);
   const bool continued=grammar_detail::local_continued_query(query);
   const bool enrichment=grammar_detail::local_enrichment_query(query);
+  const bool session=grammar_detail::local_session_query(query);
   const bool refinement=query>=grammar_detail::object_query::rs_local_domain_fork&&
     query<=grammar_detail::object_query::rs_local_refine_prepared_status;
-  if(!policy.names||(experiment?action!=0:enrichment?
+  if(!policy.names||(session?
+      (action>=4||size_t(query)-size_t(grammar_detail::object_query::rs_local_domain_session_begin)!=action):experiment?action!=0:enrichment?
       (action>=6||size_t(query)-size_t(grammar_detail::object_query::rs_local_domain_enrich_begin)!=action):continued?
       action!=(query==grammar_detail::object_query::rs_local_domain_continue?0u:
         query==grammar_detail::object_query::rs_local_prepare_first?1u:
@@ -2079,11 +2082,12 @@ void resolve_local_domain_command(ckit::context& context,ckit::delta& delta) noe
   const auto fact=context.owner().fact(context.subject().handle,syntax_key);
   const bool continued=fact.present&&grammar_detail::local_continued_query(grammar_detail::object_query(fact.value.words[grammar_detail::object_query_word]));
   const bool enrichment=fact.present&&grammar_detail::local_enrichment_query(grammar_detail::object_query(fact.value.words[grammar_detail::object_query_word]));
+  const bool session=fact.present&&grammar_detail::local_session_query(grammar_detail::object_query(fact.value.words[grammar_detail::object_query_word]));
   const bool experiment=fact.present&&grammar_detail::local_experiment_query(grammar_detail::object_query(fact.value.words[grammar_detail::object_query_word]));
   const bool refinement=fact.present&&fact.value.words[grammar_detail::object_query_word]>=uint64_t(grammar_detail::object_query::rs_local_domain_fork)&&
     fact.value.words[grammar_detail::object_query_word]<=uint64_t(grammar_detail::object_query::rs_local_refine_prepared_status);
-  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_local_domain_command,&native,enrichment?6u:continued?5u:experiment?1u:8u};
-  const auto& semantics=enrichment?grammar_detail::local_enrichment_semantics():continued?grammar_detail::local_continued_semantics():experiment?grammar_detail::local_experiment_semantics():
+  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_local_domain_command,&native,session?4u:enrichment?6u:continued?5u:experiment?1u:8u};
+  const auto& semantics=session?grammar_detail::local_session_semantics():enrichment?grammar_detail::local_enrichment_semantics():continued?grammar_detail::local_continued_semantics():experiment?grammar_detail::local_experiment_semantics():
     refinement?grammar_detail::local_refinement_semantics():grammar_detail::local_domain_semantics();
   const auto status=ckit::grammar::apply(semantics,bindings,context,delta);
   if(status!=ckit::grammar::status::matched&&status!=ckit::grammar::status::blocked&&status!=ckit::grammar::status::native_error)
@@ -8862,7 +8866,28 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         const auto bytes=impl_->graph.bytes(owner);const auto begin=value.words[9],end=value.words[10];
         if(begin>end||end>bytes.size||!decode_path({bytes.data+size_t(begin),size_t(end-begin)},path,err,false))return failed();
       }
-      if((query>=q::rs_local_prepare&&query<=q::rs_local_refine_prepared_status)||query==q::rs_local_prepare_first||
+      if(grammar_detail::local_session_query(query)){
+        if(!workspace.lookup_rs_local_domain(names[0],handle,err))return failed();
+        resident_rs_local_session_report session{};bool accepted{};
+        if(query==q::rs_local_domain_session_begin){
+          rs_local_session_limits limits{};limits.kernel.work.max_work=numbers[1];limits.max_trials=numbers[2];
+          limits.max_part_rounds=numbers[3];limits.max_quanta=numbers[4];limits.seed=numbers[5];
+          limits.repartition_enabled=(numbers[6]&1)!=0;limits.seams_enabled=(numbers[6]&2)!=0;
+          limits.joint_search=(numbers[6]&4)!=0;
+          accepted=workspace.begin_rs_local_session(handle,numbers[0],limits,session,err);
+        }else if(query==q::rs_local_domain_session_advance){
+          const auto outcome=workspace.advance_rs_local_session(handle,numbers[0],session,err);
+          accepted=outcome!=rs_scaffold_outcome::unavailable;
+        }else if(query==q::rs_local_domain_session_status)
+          accepted=workspace.inspect_rs_local_session(handle,session,err);
+        else accepted=workspace.discard_rs_local_session(handle,session,err);
+        // Successful observations are consumed commands too. Also retain an
+        // admitted paid prefix when a native step fails; it must not replay.
+        if(accepted||session.common.attempted||session.begun||session.discarded)++impl_->committed;
+        if(output&&!write_rs_local_session_response(output,verb,names[0],session,accepted,err))written=-1;
+        if(!accepted)return failed();
+        err={};
+      }else if((query>=q::rs_local_prepare&&query<=q::rs_local_refine_prepared_status)||query==q::rs_local_prepare_first||
           query==q::rs_local_refine_next_cuts){
         if(!workspace.lookup_rs_local_domain(names[0],handle,err))return failed();
         resident_rs_local_prepared_report prepared{};bool completed{};
@@ -12000,6 +12025,14 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "rs_local_domain_enrich_begin(NAME,SOURCE,REV,WORK); retain an owned exact ordinary preparation. rs_local_domain_enrich_part(NAME,REV,PORT,RADIUS,CAP,NEUTRAL,IMPROVING,WORK); enrich from retained preparation after source retirement. rs_local_domain_enrich_end(NAME,REV); retire preparation without allowance refill.\n"
         "rs_local_domain_sweep(NAME,REV,POOL,SWEEPS,WORK); true whole-objective one-away sweeps over bounded per-port coherent pools, with fresh strict-witness verification and whole-family adoption. Closure is limited to the declared pools.\n"
         "rs_local_domain_optimize(NAME,REV,STARTS,DEPTH,QUANTA,CUTS,POOL,WORK); refine all current PLAN parts in fixed order using current/perturbed starts with exact duplicate checks and paid cut continuation, then bounded one-away pool closure. Owner W/J remain cumulative; at most16 parts.\n"
+        "rs_local_domain_session_begin(NAME,REV,WORK,TRIALS,ROUNDS,QUANTA,SEED,TIERS); capture one finite native session policy on an existing current local domain.\n"
+        "  WORK1..600000000000, TRIALS positive finite below uint64 maximum, ROUNDS1..4, QUANTA1..4096; SEED accepts every uint64. TIERS0..7 combines mask1=repartition,2=seams,4=joint chart.\n"
+        "  Native typed defaults govern starts/depth/cuts/pools and finite enrichment passes. Limits narrow against held owner history once; begin never grants/refills W/P/J.\n"
+        "rs_local_domain_session_advance(NAME,STEPS); zero is pure inspection, positive finite STEPS bounds completed logical attempts in this call.\n"
+        "rs_local_domain_session_status(NAME); pure cursor/policy/paid-work/stop inspection. rs_local_domain_session_discard(NAME); drop scheduling only, preserving grammar and paid history.\n"
+        "  Discard an initialized controller before beginning a replacement policy. Revisions and native stop/currentness checks remain authoritative; unsupported tiers refuse.\n"
+        "  Existing domain finish/checkpoint/restore remain in use. Only closed logical scheduling is durable; numerical state is rebuilt and paid on continuation.\n"
+        "  Session completion is scoped to its recorded grammar/placement/retained pools/proposals, never global convergence. Full-grammar and retained-pool brackets report separate domains/revisions and availability.\n"
         "rs_local_domain_split(NAME,REV,WORK); inside-only part/child scores minus a four-state hitting-set floor. Attachment is excluded; diagnostics never prune or choose part order.\n"
         "rs_fold_stats(FOLD); rs_drop(FOLD); owned folds retain original raw TREE observations.\n"
         "rs_share(DEST,FOLD); share immutable fold storage; rs_compatible(LEFT,RIGHT); exact observation/reference/policy comparison.\n"

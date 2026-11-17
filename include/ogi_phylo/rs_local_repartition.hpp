@@ -13,6 +13,11 @@ struct rs_local_repartition_limits {
   // child threshold is a caller policy, never a lower bound/pruning rule.
   uint64_t minimum_child_residual{1},max_enrichment_rounds{16};
   uint64_t starts{2},perturbation_depth{2},max_quanta{64},spr_cuts{64};
+  // One operation-local objective allowance shared by both children and all
+  // chains, including seed and failed-prefix evaluations. Zero preserves the
+  // held global J policy. An exhausted positive quota withdraws publication;
+  // it never becomes a zero-valued legacy prepared-advance allowance.
+  uint64_t max_trials{};
 };
 struct rs_local_repartition_child {
   uint64_t port{__UINT64_MAX__},epoch_key{__UINT64_MAX__},cut{},members{};

@@ -160,7 +160,9 @@ bool rs_scaffold_nni::state::prepare(rs_scaffold_nni_spec spec,error& err) noexc
   envelope=spec.envelope;
   if(!work.take(2)||!source.usable())return false;
   const auto* root=source.node(envelope);
-  if(!root||envelope==source.root()||root->clade.count<2||root->clade.count>=source.observations().leaf_count())
+  if(!root||root->clade.count<2||
+     (spec.whole_envelope?(envelope!=source.root()||root->clade.count!=source.observations().leaf_count()):
+       (envelope==source.root()||root->clade.count>=source.observations().leaf_count())))
     return fail(err,errc::invalid_graph,envelope,"scaffold needs a proper fixed envelope");
   rs_context_detail::fixed_tree full{*budgets.scratch};
   if(!rs_context_detail::prepare_tree(source,envelope,envelope,full,work))return false;
@@ -674,7 +676,9 @@ bool rs_scaffold_nni::initialize_selected(const rs_fold& source,rs_scaffold_nni_
      !limits.kernel.tile_classes||limits.kernel.tile_classes>64||!source.observations().class_count()||source.observations().class_count()>limits.kernel.max_classes)
     return fail(err,errc::invalid_graph,0,"scaffold NNI needs bounded explicit fixed inputs");
   const auto* envelope=source.node(spec.envelope);uint64_t nodes{},response_cells{},key_words{};
-  if(!envelope||spec.envelope==source.root()||envelope->clade.count>=source.observations().leaf_count()||
+  if(!envelope||
+     (spec.whole_envelope?(spec.envelope!=source.root()||envelope->clade.count!=source.observations().leaf_count()):
+       (spec.envelope==source.root()||envelope->clade.count>=source.observations().leaf_count()))||
      spec.atom_count>envelope->clade.count)
     return fail(err,errc::invalid_graph,spec.envelope,"scaffold atoms exceed the proper envelope geometry");
   if(!checked_mul(spec.atom_count,2,nodes)||!nodes||nodes-1>source.node_count()||

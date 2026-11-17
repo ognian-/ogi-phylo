@@ -122,7 +122,12 @@ enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats
   rs_local_domain_large_experiment_from_fold,rs_local_refine_next_cuts,rs_local_domain_scaffold,rs_local_domain_scaffold_spr,
   rs_local_domain_enrich,rs_local_domain_enrich_status,
   rs_local_domain_enrich_begin,rs_local_domain_enrich_part,rs_local_domain_enrich_end,rs_local_domain_sweep,
-  rs_local_domain_optimize,rs_local_domain_split };
+  rs_local_domain_optimize,rs_local_domain_split,
+  rs_local_domain_session_begin,rs_local_domain_session_advance,
+  rs_local_domain_session_status,rs_local_domain_session_discard };
+inline constexpr bool local_session_query(object_query q) noexcept {
+  return q>=object_query::rs_local_domain_session_begin&&q<=object_query::rs_local_domain_session_discard;
+}
 inline constexpr bool local_scaffold_query(object_query q) noexcept {
   return q==object_query::rs_local_domain_scaffold||q==object_query::rs_local_domain_scaffold_spr;
 }
@@ -192,6 +197,7 @@ ckit::grammar::status recognize_local_domain_command(ckit::context&,size_t,size_
 const ckit::grammar::semantic_description& local_domain_semantics() noexcept;
 const ckit::grammar::semantic_description& local_refinement_semantics() noexcept;
 const ckit::grammar::semantic_description& local_continued_semantics() noexcept;
+const ckit::grammar::semantic_description& local_session_semantics() noexcept;
 const ckit::grammar::semantic_description& local_enrichment_semantics() noexcept;
 const ckit::grammar::semantic_description& local_experiment_semantics() noexcept;
 const char* local_domain_number_error(object_query,size_t source_order,uint64_t) noexcept;

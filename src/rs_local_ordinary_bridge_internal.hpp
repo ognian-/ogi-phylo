@@ -35,6 +35,10 @@ class ordinary_bridge {
       rs_context_limits,ordinary_bridge_metrics&,error&,bool prepare_context=true) noexcept;
   bool select_part(const rs_fold&,const values&,uint64_t,rs_context_limits,ordinary_bridge_metrics&,error&) noexcept;
   uint64_t prepared_contexts() const noexcept;
+  // Successful binding already proves original singleton mask/genome equality
+  // and the full unit-site/class-multiplicity domain. No projected ambiguity.
+  bool source_eligible(uint64_t src) const noexcept;
+  bool context_baseline(uint64_t& total,uint64_t& ua,error&) const noexcept;
   bool legal(uint64_t src,uint64_t dst) const noexcept;
   uint64_t cut() const noexcept {return ready_?cut_:none;}
   uint64_t part() const noexcept {return ready_?part_:none;}

@@ -1,5 +1,6 @@
 #include "rs_local_contributor_internal.hpp"
 #include "rs_local_endpoint_decode_internal.hpp"
+#include "rs_local_seam_factor_internal.hpp"
 #include <ogi/fallible_sort_u64.hpp>
 
 namespace ogi_phylo::rs_local_contributor_detail {
@@ -195,7 +196,7 @@ bool validate(const values& v,memory_budget& query,rs_context_limits limits,metr
     for(size_t p=0;p<v.ports.size();++p){
       if(!work.take())return false;
       const auto& row=v.ports[p];
-      if(!sorted_members(v,row.members,work)||row.members.count==v.leaves||
+      if(!sorted_members(v,row.members,work)||(row.members.count==v.leaves&&!(p==0&&has_whole_envelope(v)))||
          row.members.count<v.band.min_leaves||row.members.count>v.band.max_leaves||
          !row.partitions.count||row.partitions.first!=next_partition||!valid_range(row.partitions,v.partitions.size())||
          (row.role!=rs_conditional_port_role::mandatory&&row.role!=rs_conditional_port_role::optional)||

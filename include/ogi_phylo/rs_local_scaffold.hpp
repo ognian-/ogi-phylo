@@ -9,6 +9,10 @@ struct rs_scaffold_nni_spec {
   uint64_t envelope{};
   const uint64_t* atoms{};size_t atom_count{};
   const uint64_t* required{};size_t required_count{};
+  // Explicit full-universe route. The default retains the proper-envelope
+  // contract. True requires envelope==source.root(); the fixed reference-UA
+  // boundary is closed exactly once outside the root response.
+  bool whole_envelope{};
 };
 struct rs_scaffold_nni_limits {
   rs_context_limits kernel{.tile_classes=64};

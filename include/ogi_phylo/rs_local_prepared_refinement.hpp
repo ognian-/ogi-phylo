@@ -17,9 +17,13 @@ struct rs_local_prepared_limits {
 };
 // Per-call soft boundaries only. Zero spr_cuts keeps the legacy unlimited-cut
 // behavior; positive values1..100000 yield after complete all-pattern cuts.
-// Neither field replenishes captured session WORK, owner WORK or joint trials.
+// None of these fields replenishes captured session WORK, owner WORK or trials.
 struct rs_local_prepared_quantum {
   uint64_t neighborhoods{1},spr_cuts{};
+  // Optional complete-objective quota for this advance. Zero preserves the
+  // global remaining-J behavior; callers with no fair share must not advance.
+  // Exhausting a positive quota retains a finite prefix, never a plateau.
+  uint64_t trials{};
 };
 struct rs_local_prepared_record {
   // PART names the original epoch's owned exact member key. UINT64_MAX is

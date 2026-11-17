@@ -4,6 +4,7 @@
 #include "rs_local_experiment_internal.hpp"
 #include "rs_local_selected_context_internal.hpp"
 #include "rs_selected_contexts_internal.hpp"
+#include "rs_local_seam_factor_internal.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -83,6 +84,7 @@ template<class S,class O> bool prepare_cache(S& s,selected_cache& cache,O& op,ui
   for(size_t p=0;p<s.model.ports.size();++p){
     if(!op.take(phase))return false;
     cache.reached[p]=false;cache.port_cut[p]=cache.child[p][0]=cache.child[p][1]=none;
+    if(p==0&&local::has_whole_envelope(s.model))continue;
     const auto& port=s.model.ports[p];ogi::span<const uint64_t> members{};
     if(!local::member_view(s.model,port.members,members,op.err)||!exact_cut(s,members,cache.port_cut[p],op,phase))return false;
     const auto cut=cache.port_cut[p];
@@ -268,6 +270,7 @@ rs_scaffold_outcome rs_local_domain::optimize_parts(rs_local_query_basis expecte
         auto& part=report.part[input];part.input_port=input;part.members=keys[input].count;
         part.input_revision=s.model.revision;part.before_total=s.verification.score;part.before_ua=s.verification.ua_score;
         if(!op.take(report.control_work))return false;
+        if(input==0&&local::has_whole_envelope(s.model))continue;
         const ogi::span<const uint64_t> exact{members.data()+size_t(keys[input].first),size_t(keys[input].count)};
         uint64_t port=none;
         for(size_t p=0;p<s.model.ports.size();++p){if(!op.take(report.control_work))return false;

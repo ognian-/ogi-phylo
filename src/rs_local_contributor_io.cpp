@@ -115,7 +115,11 @@ bool admission(const header& h,const values& destination,const rs_context_limits
      !checked_mul(h.leaves,2,binary)||!binary)
     return malformed(err,"local contributor payload leaf geometry is invalid");
   --binary;
-  const auto port_limit=h.leaves>=2?h.leaves-2:0;
+  // One additional grammar-only root can be admitted by the explicit full
+  // header shape. validate() still proves its mandatory root0/full-members /
+  // sole outside-ref structure after decoding; old proper headers keep L-2.
+  const bool whole_header=h.band.max_leaves==h.leaves&&h.count[outside]==1;
+  const auto port_limit=h.leaves>=2?h.leaves-(whole_header?1:2):0;
   if(!checked_mul(h.count[partitions],2,min_contexts))
     return fail(err,errc::overflow,h.count[partitions],"local contributor partition-side extent overflows");
   if(h.count[ports]>port_limit||h.count[protections]>binary||!h.count[outside]||h.count[outside]>binary||

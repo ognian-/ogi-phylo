@@ -2,6 +2,8 @@
 #include <ogi_phylo/rs_local_ordinary_enrichment.hpp>
 #include "rs_local_contributor_domain_internal.hpp"
 #include "rs_local_experiment_internal.hpp"
+#include "rs_local_optimal_pool_internal.hpp"
+#include "rs_local_seam_factor_internal.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -28,10 +30,12 @@ rs_scaffold_outcome rs_local_domain::sweep_one_away(rs_local_query_basis expecte
     report.stale=true;fail(err,errc::invalid_graph,expected.revision,"rich sweep basis is stale");return rs_scaffold_outcome::unavailable;
   }
   report.input_generation=expected.generation;report.input_revision=expected.revision;
-  report.pool_per_port=requested.pool_per_port;
-  if(s.prepared||!s.verification.completed||!s.refinement.trials_known||!requested.pool_per_port||
+  report.pool_per_port=requested.optimal_pools?requested.pool.retain_per_port:requested.pool_per_port;
+  report.optimal_pool_mode=requested.optimal_pools;
+  if(s.prepared||!s.verification.completed||!s.refinement.trials_known||(!requested.optimal_pools&&!requested.pool_per_port)||
      !requested.max_sweeps||!requested.max_candidates||!requested.kernel.work.max_work||
-     !requested.kernel.tile_classes||requested.kernel.tile_classes>64||!requested.kernel.max_classes){
+     !requested.kernel.tile_classes||requested.kernel.tile_classes>64||!requested.kernel.max_classes||
+     (requested.optimal_pools&&(!requested.pool.max_words_per_port||!requested.pool.retain_per_port||!requested.pool.max_displays))){
     fail(err,errc::invalid_graph,0,"rich sweep needs closed ownership, known trials and explicit finite limits");
     return rs_scaffold_outcome::unavailable;
   }
@@ -56,7 +60,7 @@ rs_scaffold_outcome rs_local_domain::sweep_one_away(rs_local_query_basis expecte
   // One noncancellable store journals completed objectives, including a last
   // full reduction followed by cancellation. It is reserved, not prepaid.
   constexpr uint64_t terminal=1;
-  if(operation<=terminal||!candidate_limit){report.stop=candidate_limit?
+  if(operation<=terminal||!candidate_limit||(requested.optimal_pools&&candidate_limit<2)){report.stop=candidate_limit&&operation<=terminal?
     rs_local_rich_sweep_stop::work_limit:rs_local_rich_sweep_stop::candidate_limit;
     fail(err,errc::resource_limit,0,"rich sweep lacks objective/control allowance");return rs_scaffold_outcome::retained_incomplete;}
   ogi::stop_source linked;const auto stop=[&]() noexcept{(void)linked.request_stop();};
@@ -76,6 +80,8 @@ rs_scaffold_outcome rs_local_domain::sweep_one_away(rs_local_query_basis expecte
   const auto take=[&](uint64_t count=1) noexcept {uint64_t paid{};bool cancelled{};local::meter work{remaining(),paid,cancelled,err};
     const bool okay=work.take(count);return absorb(paid,report.control_work,cancelled)&&okay;};
   buffer<uint64_t> selectors{*s.budgets.controller,true},pools{*s.budgets.controller,true};
+  buffer<uint64_t> trial_selectors{*s.budgets.controller,true},best_selectors{*s.budgets.controller,true};
+  local::optimal_display_pools optimal{*s.budgets.controller};
   buffer<rs_conditional_chart_choice> word{*s.budgets.scratch,true},trial_word{*s.budgets.scratch,true};
   uint64_t upper=s.verification.score,upper_ua=s.verification.ua_score;
   bool limited{},closed{};
@@ -89,12 +95,26 @@ rs_scaffold_outcome rs_local_domain::sweep_one_away(rs_local_query_basis expecte
     conditional::builder_view view{};
     if(!conditional::configuration_access::view(s.language,view,err)||!selectors.resize(size_t(report.ports),err)||
        !pools.resize(size_t(report.ports),err))return false;
+    if(requested.optimal_pools){
+      auto policy=requested.pool;policy.max_displays=minimum(policy.max_displays,candidate_limit-1);
+      bool built{};
+      {phase_timer elapsed{report.prepare_ns};built=local::build_optimal_display_pools(s.model,s.carrier(),optimal,*s.budgets.scratch,
+        remaining(),policy,report.pools,err);}
+      if(!absorb(report.pools.work,report.prepare_work,report.pools.cancelled)||!built)return false;
+      if(optimal.ports.size()!=report.ports||report.pools.displays_scored>=candidate_limit)
+        return fail(err,errc::invalid_graph,0,"optimal pool objective or port domain differs");
+      if(!trial_selectors.resize(size_t(report.ports),err)||!best_selectors.resize(size_t(report.ports),err))return false;
+    }
     for(uint64_t p=0;p<report.ports;++p){
       if(!take())return false;
       rs_conditional_port_metrics info{};if(!conditional::port(*view.model,p,info,err))return false;
-      pools[size_t(p)]=minimum(info.local_selectors,requested.pool_per_port);
-      if(!pools[size_t(p)])return fail(err,errc::invalid_graph,p,"rich sweep port has no coherent pool member");
-      if(pools[size_t(p)]<info.local_selectors)++report.pool_truncated_ports;
+      const bool grammar_root=p==0&&local::has_whole_envelope(s.model);
+      pools[size_t(p)]=grammar_root?0:requested.optimal_pools?optimal.ports[size_t(p)].members.count:minimum(info.local_selectors,requested.pool_per_port);
+      if(!pools[size_t(p)]&&!grammar_root)
+        return fail(err,errc::invalid_graph,p,"rich sweep port has no coherent pool member");
+      if(requested.optimal_pools){const auto& pool=optimal.ports[size_t(p)];
+        if(pools[size_t(p)]&&(!pool.optimal||pool.diversity_capped))++report.pool_truncated_ports;
+      }else if(!grammar_root&&pools[size_t(p)]<info.local_selectors)++report.pool_truncated_ports;
       if(!add(report.pool_choices,pools[size_t(p)],err))return false;
       s.budgets.controller->note_copy(2*sizeof(uint64_t));
     }
@@ -105,10 +125,10 @@ rs_scaffold_outcome rs_local_domain::sweep_one_away(rs_local_query_basis expecte
     {phase_timer elapsed{report.prepare_ns};ready=numerical.initialize(s.language,remaining(),prepared,err);}
     report.compact=prepared.compact;
     if(!absorb(prepared.work,report.prepare_work,prepared.cancelled)||!ready)return false;
-    const auto canonical=[&](buffer<rs_conditional_chart_choice>& out) noexcept {
+    const auto canonical=[&](buffer<rs_conditional_chart_choice>& out,const buffer<uint64_t>& choices) noexcept {
       phase_timer elapsed{report.selection_ns};
       conditional::coherent_query_metrics measured{};
-      const bool okay=numerical.canonical(selectors.data(),selectors.size(),out,remaining(),measured,err);
+      const bool okay=numerical.canonical(choices.data(),choices.size(),out,remaining(),measured,err);
       return absorb(measured.work,report.selection_work,measured.cancelled)&&okay;
     };
     const auto normalize_inactive=[&]() noexcept {
@@ -134,7 +154,7 @@ rs_scaffold_outcome rs_local_domain::sweep_one_away(rs_local_query_basis expecte
       total=measured.total;return true;
     };
     uint64_t identity{};
-    if(!canonical(word)||!score(word,identity))return false;
+    if(!canonical(word,selectors)||!score(word,identity))return false;
     if(identity!=upper)return fail(err,errc::invalid_graph,0,"rich sweep cash-carrying identity differs");
     report.prepared=true;
     for(uint64_t sweep=0;sweep<requested.max_sweeps;++sweep){
@@ -142,19 +162,70 @@ rs_scaffold_outcome rs_local_domain::sweep_one_away(rs_local_query_basis expecte
       bool changed{};
       for(uint64_t p=0;p<report.ports;++p){
         if(!take())return false;
+        if(p==0&&local::has_whole_envelope(s.model))continue;
         bool reached{};for(const auto& active:word){if(!take())return false;if(active.port==p)reached=true;}
         if(!reached)continue;
         if(!add(report.port_visits,1,err))return false;
+        if(requested.optimal_pools){
+          const auto copy_choices=[&](buffer<uint64_t>& to,const buffer<uint64_t>& from) noexcept {
+            if(to.size()!=from.size())return fail(err,errc::invalid_graph,p,"pool selector dimensions differ");
+            for(size_t i=0;i<from.size();++i){if(!take())return false;to[i]=from[i];
+              s.budgets.controller->note_copy(sizeof(uint64_t));}
+            return true;
+          };
+          if(!copy_choices(best_selectors,selectors))return false;
+          auto best_total=upper,best_ua=upper_ua;bool found{};
+          const auto install=[&]() noexcept {
+            if(found){if(!copy_choices(selectors,best_selectors)||!add(report.improvements,1,err))return false;
+              upper=best_total;upper_ua=best_ua;changed=true;}
+            return canonical(word,selectors)&&normalize_inactive();
+          };
+          for(uint64_t option=0;option<pools[size_t(p)];++option){
+            if(!copy_choices(trial_selectors,selectors))return false;
+            local::metrics applied{};const auto member=optimal.ports[size_t(p)].members.first+option;
+            const bool selected=local::apply_optimal_pool_member(s.model,optimal,p,member,trial_selectors,remaining(),applied,err);
+            s.budgets.controller->note_copy(applied.copy_bytes);
+            if(!absorb(applied.work,report.selection_work,applied.cancelled)||!selected||
+               !canonical(trial_word,trial_selectors))return false;
+            bool same=trial_word.size()==word.size();
+            if(same)for(size_t i=0;i<word.size();++i){if(!take(4))return false;
+              const auto& a=word[i];const auto& b=trial_word[i];
+              if(a.port!=b.port||a.partition!=b.partition||a.left!=b.left||a.right!=b.right){same=false;break;}}
+            if(same)continue;
+            if(report.candidates_scored>=candidate_limit-report.pools.displays_scored){
+              if(!install())return false;
+              report.stop=rs_local_rich_sweep_stop::candidate_limit;limited=true;return true;
+            }
+            uint64_t total{};if(!score(trial_word,total))return false;
+            if(total>=best_total)continue;
+            if(!add(report.strict_candidates,1,err))return false;
+            const auto target=1-s.active;auto* output_memory=target?s.budgets.alternate:s.budgets.primary;
+            const auto baseline=output_memory->current();rs_conditional_chart_query_metrics verified{};bool valid{},charged{};
+            {
+              phase_timer elapsed{report.verification_ns};rs_fold temporary;auto output=s.output;output.memory=output_memory;
+              valid=s.language.display(trial_word.data(),trial_word.size(),temporary,output,*s.budgets.scratch,remaining(),verified,err);
+              charged=absorb(verified.work,report.verification_work,verified.cancelled);
+            }
+            if(output_memory->current()!=baseline)return fail(err,errc::invalid_graph,p,"pool temporary output baseline differs");
+            if(!charged||!valid)return false;
+            if(!verified.verified||verified.total!=total)
+              return fail(err,errc::invalid_graph,p,"pool tuple and independent whole TOTAL differ");
+            if(!add(report.strict_verified,1,err)||!copy_choices(best_selectors,trial_selectors))return false;
+            best_total=verified.total;best_ua=verified.ua;found=true;
+          }
+          if(!install())return false;
+          continue;
+        }
         const auto original=selectors[size_t(p)];auto best=original;auto best_total=upper,best_ua=upper_ua;
         for(uint64_t option=0;option<pools[size_t(p)];++option){
           if(option==original)continue;
-          if(report.candidates_scored>=candidate_limit){selectors[size_t(p)]=best;
+          if(report.candidates_scored>=candidate_limit-report.pools.displays_scored){selectors[size_t(p)]=best;
             if(best!=original){upper=best_total;upper_ua=best_ua;if(!add(report.improvements,1,err))return false;}
-            if(!canonical(word)||!normalize_inactive())return false;
+            if(!canonical(word,selectors)||!normalize_inactive())return false;
             report.stop=rs_local_rich_sweep_stop::candidate_limit;limited=true;return true;
           }
           selectors[size_t(p)]=option;
-          if(!canonical(trial_word))return false;
+          if(!canonical(trial_word,selectors))return false;
           uint64_t total{};if(!score(trial_word,total))return false;
           if(total>=best_total)continue;
           if(!add(report.strict_candidates,1,err))return false;
@@ -175,22 +246,30 @@ rs_scaffold_outcome rs_local_domain::sweep_one_away(rs_local_query_basis expecte
         }
         selectors[size_t(p)]=best;
         if(best!=original){upper=best_total;upper_ua=best_ua;changed=true;if(!add(report.improvements,1,err))return false;}
-        if(!canonical(word)||!normalize_inactive())return false;
+        if(!canonical(word,selectors)||!normalize_inactive())return false;
       }
       if(!add(report.sweeps_completed,1,err))return false;
       if(!changed){closed=true;report.stop=rs_local_rich_sweep_stop::one_away_optimal;return true;}
     }
     report.stop=rs_local_rich_sweep_stop::sweep_limit;limited=true;return true;
   }();
-  // All compact cache/projection owners have retired before whole adoption.
-  uint64_t trial_total{};const bool counted=checked_add(s.refinement.acquisition_trials,report.candidates_scored,trial_total)&&
-    trial_total<=trials.joint_ceiling-trials.refinement_candidates-trials.refinement_seed_evaluations;
+  // Numerical projection owners have retired. Retire the frozen pool response
+  // rows and private selector banks too; only the complete chosen word is
+  // needed by the following owned whole transaction.
+  selectors=buffer<uint64_t>{*s.budgets.controller,true};pools=buffer<uint64_t>{*s.budgets.controller,true};
+  trial_selectors=buffer<uint64_t>{*s.budgets.controller,true};
+  best_selectors=buffer<uint64_t>{*s.budgets.controller,true};
+  optimal.~optimal_display_pools();::new(static_cast<void*>(&optimal)) local::optimal_display_pools{*s.budgets.controller};
+  trial_word=buffer<rs_conditional_chart_choice>{*s.budgets.scratch,true};
+  uint64_t objectives{},trial_total{};const bool counted=checked_add(report.candidates_scored,report.pools.displays_scored,objectives)&&
+    objectives<=candidate_limit&&checked_add(s.refinement.acquisition_trials,objectives,trial_total);
   if(!counted){fail(err,errc::overflow,0,"rich sweep objective journal exceeds its held ceiling");closed=limited=false;}
-  if(!s.cursor.absorb(local::work_role::acquisition,terminal,err))return rs_scaffold_outcome::unavailable;
-  ++report.control_work;
-  if(counted){s.refinement.acquisition_trials=trial_total;s.budgets.controller->note_copy(sizeof(uint64_t));}
+  const bool journaled=s.cursor.absorb(local::work_role::acquisition,terminal,err);
+  if(journaled){++report.control_work;
+    if(counted){s.refinement.acquisition_trials=trial_total;s.budgets.controller->note_copy(sizeof(uint64_t));}}
+  else closed=limited=false;
   report.cancelled|=linked.stop_requested();
-  if(searched&&counted&&!report.cancelled){
+  if(searched&&counted&&journaled&&!report.cancelled){
     auto policy=rs_chart_session_limits{};policy.family=s.model.limits;
     const auto used=s.cursor.acquisition.spent-entry;
     policy.family.kernel=kernel;policy.family.kernel.work.max_work=used<=operation?operation-used:0;
@@ -210,9 +289,10 @@ rs_scaffold_outcome rs_local_domain::sweep_one_away(rs_local_query_basis expecte
   else if(!searched||(!closed&&!limited))report.stop=err.code==errc::resource_limit?
     rs_local_rich_sweep_stop::work_limit:rs_local_rich_sweep_stop::invalid;
   report.work=s.cursor.acquisition.spent-entry;
-  selectors=buffer<uint64_t>{*s.budgets.controller,true};pools=buffer<uint64_t>{*s.budgets.controller,true};
   word=buffer<rs_conditional_chart_choice>{*s.budgets.scratch,true};
-  trial_word=buffer<rs_conditional_chart_choice>{*s.budgets.scratch,true};
+  // The nested query's separate temporary provider is outside the eight
+  // existing owner roles; include it once, including a failed display prefix.
+  report.copy_bytes=report.adoption.secondary.copy_bytes;
   for(unsigned i=0;i<8;++i){const auto now=providers[i]->tracked_copy_bytes();
     if(now<before_copy[i]||!add(report.copy_bytes,now-before_copy[i],err))return rs_scaffold_outcome::unavailable;}
   expose();

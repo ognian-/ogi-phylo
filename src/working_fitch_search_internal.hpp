@@ -10,6 +10,13 @@ namespace ogi_phylo::working_fitch_detail {
 // The owner admits original concrete A/C/G/T leaf observations before using
 // this ordinary index. Internal optimum masks remain1..15; this interface does
 // not silently project ambiguous original observations to chosen labels.
+// Synchronous, nonmutating eligibility on this exact CURRENT tree. No borrow
+// escapes search_source. False return is an actual error, not an excluded pair.
+// A mutable caller WORK meter requires serial invocation or disjoint lanes.
+struct source_search_domain {
+  void* context{};
+  bool (*admit)(void*,uint64_t source,uint64_t destination,bool& eligible,error&) noexcept{};
+};
 struct source_search_limits {
   uint64_t radius{2},max_pairs{__UINT64_MAX__},strict_upper{};
   // Explicit domain extension: canonical B is a proper source ancestor,
@@ -22,6 +29,12 @@ struct source_search_limits {
   // Equal-current-score representatives use a deterministic seeded rank of
   // (source,destination), then ID. Strict improvements retain TOTAL/ID order.
   uint64_t selection_seed{};
+  // Explicit deterministic endpoint-generation policy; ordinary pulses keep
+  // their seeded equal-ceiling representatives unless this is requested.
+  bool equal_ties_by_id{};
+  // With a domain, max_pairs counts admitted pairs; excluded traversal still
+  // invokes/charges the caller's predicate. Bulk region credits are disabled.
+  source_search_domain domain{};
 };
 struct source_search_result {
   uint64_t src{spr_no_id},dst{spr_no_id},lca{spr_no_id},total{};
@@ -31,6 +44,7 @@ struct source_search_result {
   uint64_t regions_pruned{},pairs_region_skipped{};
   // Actual key probes after the existing D-subset-S shortcut, SEARCH only.
   uint64_t site_response_hits{},site_response_misses{};
+  uint64_t domain_checks{},pairs_filtered{};
   // FOUND is one exact TOTAL, not UA or a committed/current witness. A partial
   // source may retain it; every acceptance requires fresh current revalidation.
   // In allow_equal mode an equal-ceiling result is one seeded representative

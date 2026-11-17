@@ -792,7 +792,7 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
   uint64_t incumbent_rank{};
   const auto rank=[&](uint64_t dst) noexcept {return ogi::hash<uint64_t>{}(salt^dst);};
   const auto tie_better=[&](uint64_t dst) noexcept {
-    if(!limits.allow_equal||out.total!=limits.strict_upper)return dst<out.dst;
+    if(!limits.allow_equal||limits.equal_ties_by_id||out.total!=limits.strict_upper)return dst<out.dst;
     const auto candidate_rank=rank(dst);
     return candidate_rank<incumbent_rank||(candidate_rank==incumbent_rank&&dst<out.dst);
   };
@@ -802,6 +802,12 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
   };
   const auto score_destination=[&](uint64_t dst,uint64_t lca,bool ancestor=false) noexcept {
     if(stopped())return false;
+    if(limits.domain.admit){bool eligible{};
+      if(!add(out.domain_checks,1,err))return false;
+      if(!limits.domain.admit(limits.domain.context,src,dst,eligible,err))
+        return err.code!=errc::none?false:fail(err,errc::invalid_graph,dst,"source eligibility failed without a cause");
+      if(!eligible)return add(out.pairs_filtered,1,err);
+    }
     if(out.pairs_considered==limits.max_pairs){out.limit_reached=true;return true;}
     if(!add(out.pairs_considered,1,err))return false;
     if(cohort.suppressed&&dst==cohort.bridge)return add(out.pairs_invalid,1,err);
@@ -823,6 +829,7 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
   };
   const auto skip_region=[&](uint64_t region,uint64_t remaining,bool& skipped) noexcept {
     skipped=false;
+    if(limits.domain.admit)return true; // No exact protected-domain bulk count.
     if(limits.radius!=2||remaining!=1||tree.node_at(region).child_count<15)return true;
     uint64_t raw_count{};
     if(!checked_add(tree.node_at(region).child_count,1,raw_count))
@@ -889,6 +896,7 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
     !index_->subtree_shapes_.empty();
   const auto skip_subtree=[&](uint64_t region,uint64_t remaining,bool& skipped) noexcept {
     skipped=false;
+    if(limits.domain.admit)return true; // Superset shape is not a legal count.
     if(region>=tree.node_slots()||!tree.node_at(region).active||region==src||region==tree.root()||region==tree.tree_root())
       return fail(err,errc::invalid_graph,region,"wide destination region is not a current proper lateral node");
     if(!tree.node_at(region).child_count||region>=index_->subtree_shapes_.size()||region>=index_->leaf_cores_.size()||

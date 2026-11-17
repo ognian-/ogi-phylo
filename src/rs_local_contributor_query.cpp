@@ -56,6 +56,12 @@ struct copy_observation {
 rs_local_query_budget_metrics observe(const memory_budget& b) noexcept {
   return {b.limit(),b.current(),b.peak(),b.scratch_peak(),b.allocation_count(),b.tracked_copy_bytes()};
 }
+struct secondary_snapshot {
+  const memory_budget& memory;rs_local_query_budget_metrics& report;
+  // Declared before transient folds/sessions, so their owners drain first on
+  // every success/failure return and the complete paid copy prefix is visible.
+  ~secondary_snapshot(){report=observe(memory);}
+};
 bool retained_budget_stop(const rs_conditional_chart_session_metrics& p,const error& problem) noexcept {
   const auto& r=p.search;
   return problem.code==errc::resource_limit&&p.phase==rs_chart_session_phase::stopped&&
@@ -341,6 +347,7 @@ rs_scaffold_outcome rs_local_domain::query_selected_word(rs_local_query_basis ex
         // Nonidentity words retain independent whole materialization before
         // the unchanged strict-adoption tail. A tied score is not identity.
         memory_budget secondary{minimum(s.budgets.context->limit(),minimum(s.budgets.primary->limit(),s.budgets.alternate->limit()))};
+        secondary_snapshot observed_secondary{secondary,report.secondary};
         {
         rs_fold temporary;auto output=s.output;output.memory=&secondary;
         rs_conditional_chart_query_metrics displayed{};
@@ -366,7 +373,6 @@ rs_scaffold_outcome rs_local_domain::query_selected_word(rs_local_query_basis ex
         report.search.phase=rs_chart_session_phase::stopped;report.search.version=expected.revision;
         report.search.work=displayed.work;
         }
-        report.secondary=observe(secondary);
         if(secondary.current())return fail(err,errc::invalid_graph,0,"selected-word temporary provider did not drain");
       }
       const auto gates=identity_current?s.verification.work:
@@ -377,6 +383,7 @@ rs_scaffold_outcome rs_local_domain::query_selected_word(rs_local_query_basis ex
       // This provider substitutes only the exclusive empty CONTEXT funding
       // slot. No fold or borrowed session view may outlive this scope.
       memory_budget secondary{minimum(s.budgets.context->limit(),minimum(s.budgets.primary->limit(),s.budgets.alternate->limit()))};
+      secondary_snapshot observed_secondary{secondary,report.secondary};
       {
         rs_conditional_chart_session session;
         auto output=s.output;output.memory=canonical;
@@ -451,7 +458,6 @@ rs_scaffold_outcome rs_local_domain::query_selected_word(rs_local_query_basis ex
         }
         session.reset();
       }
-      report.secondary=observe(secondary);
       if(secondary.current())searched=fail(err,errc::invalid_graph,0,"local query secondary provider did not drain");
     }
     if(!searched)return false;

@@ -1,5 +1,6 @@
 #pragma once
 #include "rs_local_contributor_internal.hpp"
+#include "rs_local_session_internal.hpp"
 #include <ogi_phylo/rs_locus_trajectory.hpp>
 #include <ogi_phylo/rs_locus_round.hpp>
 
@@ -24,9 +25,10 @@ struct epoch {
   buffer<uint64_t> history_members,part_members,changed_parts;
   buffer<range> part_keys;
   buffer<uint8_t> part_roles;
+  session_cursor session;
   explicit epoch(memory_budget& m) noexcept
     :memory{m},rows{m,true},history_members{m,true},part_members{m,true},
-     changed_parts{m,true},part_keys{m,true},part_roles{m,true}{}
+     changed_parts{m,true},part_keys{m,true},part_roles{m,true},session{m}{}
   epoch(const epoch&)=delete;epoch& operator=(const epoch&)=delete;
   uint64_t remaining(work_role,uint64_t operation_limit) const noexcept;
   bool absorb(work_role,uint64_t,error&) noexcept;
@@ -51,5 +53,6 @@ bool validate_epoch(const epoch&,uint64_t original_leaves,rs_context_limits,metr
 bool validate_epoch_model(const values&,const epoch&,rs_context_limits,metrics&,error&) noexcept;
 // Separate additive section, under the same fixed-u64 codec contract. Exact
 // original data identity and fresh whole verification remain outer obligations.
-bool epoch_payload(codec,epoch&,uint64_t original_leaves,rs_context_limits,metrics&,error&) noexcept;
+bool epoch_payload(codec,epoch&,uint64_t original_leaves,rs_context_limits,metrics&,error&,
+                   bool with_session=false) noexcept;
 } // namespace ogi_phylo::rs_local_contributor_detail

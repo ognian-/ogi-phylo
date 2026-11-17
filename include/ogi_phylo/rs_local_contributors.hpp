@@ -81,6 +81,8 @@ struct rs_scaffold_spr_limits;
 struct rs_local_rich_sweep_limits;struct rs_local_rich_sweep_metrics;
 struct rs_local_part_round_limits;struct rs_local_part_round_metrics;struct rs_local_split_metrics;
 struct rs_local_repartition_limits;struct rs_local_repartition_metrics;
+struct rs_local_seam_round_limits;struct rs_local_seam_round_metrics;
+struct rs_local_session_limits;struct rs_local_session_metrics;
 struct rs_local_enrichment_limits;struct rs_local_enrichment_metrics;struct rs_local_enrichment_summary;
 enum class rs_local_refinement_outcome : uint8_t;
 // Process-local guard, valid only within this native owner's C++ lifetime.
@@ -134,6 +136,8 @@ struct rs_local_continuation_metrics {
 // is a currentness guard, not synchronization for concurrent owner access.
 class rs_local_domain {
   struct state;state* data_{};memory_budget* memory_{};
+  bool begin_ordinary_enrichment_impl(rs_local_query_basis,const graph*,rs_local_enrichment_limits,
+      rs_local_enrichment_metrics&,error&,ogi::stop_token) noexcept;
   // Outside resettable state. Zero denotes exhausted process-local generation.
   uint64_t generation_{1};
   friend struct rs_local_domain_access;
@@ -185,6 +189,9 @@ class rs_local_domain {
   // index. Caller graph/provider may retire. Language-only unions reuse it;
   // close before other acquisition/checkpoint operations. No budget is refilled.
   bool begin_ordinary_enrichment(rs_local_query_basis,const graph&,rs_local_enrichment_limits,
+      rs_local_enrichment_metrics&,error&,ogi::stop_token={}) noexcept;
+  // Own an exact concrete current-carrier source; broader masks stay on RS.
+  bool begin_ordinary_enrichment(rs_local_query_basis,rs_local_enrichment_limits,
       rs_local_enrichment_metrics&,error&,ogi::stop_token={}) noexcept;
   bool enrich_prepared_part(rs_local_query_basis,uint64_t,rs_local_enrichment_limits,
       rs_local_enrichment_metrics&,error&,ogi::stop_token={}) noexcept;
@@ -238,6 +245,16 @@ class rs_local_domain {
   // Exact current-carrier child domains retain the parent's old alternatives.
   bool repartition_part(rs_local_query_basis,uint64_t port,rs_local_repartition_limits,
       rs_local_repartition_metrics&,error&,ogi::stop_token={}) noexcept;
+  // Repeated fixed-atom seam search on the current accumulated owner.
+  rs_scaffold_outcome sweep_seams(rs_local_query_basis,rs_scaffold_nni_spec,
+      rs_local_seam_round_limits,rs_local_seam_round_metrics&,error&,ogi::stop_token={}) noexcept;
+  // A durable logical schedule; numerical preparation is rebuilt and paid.
+  bool begin_session(rs_local_query_basis,rs_local_session_limits,
+      rs_local_session_metrics&,error&,ogi::stop_token={}) noexcept;
+  rs_scaffold_outcome advance_session(uint64_t max_steps,rs_local_session_metrics&,
+      error&,ogi::stop_token={}) noexcept;
+  bool inspect_session(rs_local_session_metrics&,error&) const noexcept;
+  bool discard_session(rs_local_session_metrics&,error&) noexcept;
   // Inside-only residual minus the actual mask hitting-set floor. Diagnostic,
   // never a pruning rule or a heuristic part-selection authority.
   bool diagnose_parts(rs_local_query_basis,rs_context_limits,rs_local_split_metrics&,

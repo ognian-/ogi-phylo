@@ -856,6 +856,65 @@ bool workspace::diagnose_rs_local_domain_parts(rs_local_domain_handle handle,uin
   report.common.attempted=report.split.attempted;report.common.published=false;
   report.common.cancelled=report.split.cancelled;return result&&inspected;
 }
+bool workspace::begin_rs_local_session(rs_local_domain_handle handle,uint64_t revision,
+    rs_local_session_limits limits,resident_rs_local_session_report& report,error& err,ogi::stop_token caller) noexcept {
+  report=resident_rs_local_session_report{};err={};timer elapsed{report.common.total_ns};report.expected_revision=revision;
+  if(!valid_rs_local_domain(handle,err)||!describe_rs_local_domain(report.common,err))return false;
+  rs_local_query_basis basis{};if(!local_domain_->value.query_basis(basis,err))return false;
+  if(basis.revision!=revision){error observed{};(void)local_domain_->value.inspect_session(report.session,observed);
+    return fail(err,errc::invalid_graph,revision,"workspace RS session expected revision is stale");}
+  if(!admission(0,false,err))return false;
+  report.common.reserved_bytes=reserved_bytes();clamp_kernel(limits.kernel,options_);
+  limits.ordinary.ordinary.tile_sites=minimum(limits.ordinary.ordinary.tile_sites,options_.tile_sites);
+  limits.ordinary.ordinary.max_active_sites=minimum(limits.ordinary.ordinary.max_active_sites,options_.max_active_sites);
+  limits.ordinary.ordinary.max_node_site_work=minimum(limits.ordinary.ordinary.max_node_site_work,options_.max_node_site_work);
+  const auto before=report.common.domain.revision;
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept{(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{caller,stop},request_stop{limits.kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  // Native begin links request tokens for this call, then strips cancellation
+  // borrows from its durable policy. Never store this local token in limits.
+  report.begun=local_domain_->value.begin_session(basis,limits,report.session,err,cancellation.get_token());
+  error observed{};const bool inspected=local_domain_->value.inspect(report.common.domain,observed);
+  if(!inspected&&err.code==errc::none)err=observed;
+  report.session.domain=report.common.domain;observe_roles(*local_domain_,report.common);
+  report.common.attempted=report.session.attempted;report.common.cancelled=report.session.cancelled;
+  report.common.published=report.common.domain.revision!=before;
+  return report.begun&&inspected;
+}
+rs_scaffold_outcome workspace::advance_rs_local_session(rs_local_domain_handle handle,uint64_t max_steps,
+    resident_rs_local_session_report& report,error& err,ogi::stop_token caller) noexcept {
+  report=resident_rs_local_session_report{};err={};timer elapsed{report.common.total_ns};report.max_steps=max_steps;
+  if(!valid_rs_local_domain(handle,err)||!describe_rs_local_domain(report.common,err))return rs_scaffold_outcome::unavailable;
+  if(max_steps&&!admission(0,false,err))return rs_scaffold_outcome::unavailable;
+  report.common.reserved_bytes=reserved_bytes();const auto before=report.common.domain.revision;
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept{(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{caller,stop},workspace_stop{options_.cancellation,stop};
+  report.advanced=true;
+  report.outcome=local_domain_->value.advance_session(max_steps,report.session,err,cancellation.get_token());
+  error observed{};const bool inspected=local_domain_->value.inspect(report.common.domain,observed);
+  if(!inspected){if(err.code==errc::none)err=observed;report.outcome=rs_scaffold_outcome::unavailable;}
+  report.session.domain=report.common.domain;observe_roles(*local_domain_,report.common);
+  report.common.attempted=max_steps&&report.session.attempted;report.common.cancelled=report.session.cancelled;
+  report.common.published=report.common.domain.revision!=before;return report.outcome;
+}
+bool workspace::inspect_rs_local_session(rs_local_domain_handle handle,resident_rs_local_session_report& report,error& err) const noexcept {
+  report=resident_rs_local_session_report{};err={};timer elapsed{report.common.total_ns};
+  if(!valid_rs_local_domain(handle,err)||!describe_rs_local_domain(report.common,err))return false;
+  const bool result=local_domain_->value.inspect_session(report.session,err);
+  report.session.domain=report.common.domain;observe_roles(*local_domain_,report.common);
+  report.common.cancelled=report.session.cancelled;return result;
+}
+bool workspace::discard_rs_local_session(rs_local_domain_handle handle,resident_rs_local_session_report& report,error& err) noexcept {
+  report=resident_rs_local_session_report{};err={};timer elapsed{report.common.total_ns};
+  if(!valid_rs_local_domain(handle,err)||!describe_rs_local_domain(report.common,err))return false;
+  // Cleanup acquires no new role and remains possible under resource pressure.
+  report.discarded=local_domain_->value.discard_session(report.session,err);
+  error observed{};const bool inspected=local_domain_->value.inspect(report.common.domain,observed);
+  if(!inspected&&err.code==errc::none)err=observed;
+  report.session.domain=report.common.domain;observe_roles(*local_domain_,report.common);
+  report.common.attempted=report.session.attempted;report.common.cancelled=report.session.cancelled;
+  return report.discarded&&inspected;
+}
 bool workspace::continue_rs_local_domain(rs_local_domain_handle handle,uint64_t revision,uint64_t expected_query,
     uint64_t expected_joint,uint64_t expected_old_ceiling,uint64_t new_joint_ceiling,uint64_t operation_work,
     resident_rs_local_continuation_report& report,error& err) noexcept {

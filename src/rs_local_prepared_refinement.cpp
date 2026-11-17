@@ -337,7 +337,9 @@ rs_local_refinement_outcome rs_local_domain::advance_prepared_refinement(rs_loca
     fail(err,errc::resource_limit,0,"prepared quantum cannot admit terminal capture accounting");expose(s,report);return rs_local_refinement_outcome::unavailable;}
   numerical::prepared_search_metrics numeric{};
   const auto trial_limit=local::experiment_joint_ceiling(s.cursor.policy);
-  const bool advanced=numerical::access::advance_prepared(*p.search,quantum,trial_limit-joint,limits,numeric,err);
+  const auto remaining_trials=trial_limit-joint;
+  const auto allowed_trials=quantum.trials?minimum(quantum.trials,remaining_trials):remaining_trials;
+  const bool advanced=numerical::access::advance_prepared(*p.search,quantum,allowed_trials,limits,numeric,err);
   const bool charged=charge_numeric(s,p,numeric,err);p.progress.cancelled|=linked.stop_requested();
   if(!charged||p.progress.cancelled||(!advanced&&err.code!=errc::resource_limit)){
     if(err.code==errc::none)fail(err,errc::resource_limit,0,"prepared quantum cancelled");

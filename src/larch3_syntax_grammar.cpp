@@ -2560,6 +2560,38 @@ const local_domain_operation* local_enrichment_operation(object_query query) noe
   for(const auto& operation:local_enrichment_operations)if(operation.query==query)return &operation;
   return nullptr;
 }
+constexpr atom local_session_begin_keyword{atom_kind::literal,{"rs_local_domain_session_begin",sizeof("rs_local_domain_session_begin")-1}};
+constexpr atom local_session_advance_keyword{atom_kind::literal,{"rs_local_domain_session_advance",sizeof("rs_local_domain_session_advance")-1}};
+constexpr atom local_session_status_keyword{atom_kind::literal,{"rs_local_domain_session_status",sizeof("rs_local_domain_session_status")-1}};
+constexpr atom local_session_discard_keyword{atom_kind::literal,{"rs_local_domain_session_discard",sizeof("rs_local_domain_session_discard")-1}};
+constexpr atom local_session_begin_shape[]{local_session_begin_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},1,1},comma,
+  {atom_kind::native_terminal,{},{},1,2},comma,{atom_kind::native_terminal,{},{},1,3},comma,
+  {atom_kind::native_terminal,{},{},1,4},comma,{atom_kind::native_terminal,{},{},1,5},comma,
+  {atom_kind::native_terminal,{},{},1,6},comma,{atom_kind::native_terminal,{},{},1,7},closing};
+constexpr atom local_session_advance_shape[]{local_session_advance_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},1,1},closing};
+constexpr atom local_session_status_shape[]{local_session_status_keyword,opening,{atom_kind::native_terminal,{},{},0,0},closing};
+constexpr atom local_session_discard_shape[]{local_session_discard_keyword,opening,{atom_kind::native_terminal,{},{},0,0},closing};
+constexpr production local_session_productions[]{
+  {1,uint64_t{1}<<(stats_kind-1),local_session_begin_shape,sizeof(local_session_begin_shape)/sizeof(*local_session_begin_shape)},
+  {2,uint64_t{1}<<(stats_kind-1),local_session_advance_shape,sizeof(local_session_advance_shape)/sizeof(*local_session_advance_shape)},
+  {3,uint64_t{1}<<(stats_kind-1),local_session_status_shape,sizeof(local_session_status_shape)/sizeof(*local_session_status_shape)},
+  {4,uint64_t{1}<<(stats_kind-1),local_session_discard_shape,sizeof(local_session_discard_shape)/sizeof(*local_session_discard_shape)}};
+constexpr production local_session_prefixes[]{
+  {1,0,&local_session_begin_keyword,1},{2,0,&local_session_advance_keyword,1},
+  {3,0,&local_session_status_keyword,1},{4,0,&local_session_discard_keyword,1}};
+constexpr syntax_description local_session_keywords{local_session_prefixes,4,false};
+constexpr local_domain_operation local_session_operations[]{
+  {object_query::rs_local_domain_session_begin,{1,7,0},"rs_local_domain_session_begin","expected rs_local_domain_session_begin(NAME, REV, WORK, TRIALS, ROUNDS, QUANTA, SEED, TIERS)"},
+  {object_query::rs_local_domain_session_advance,{1,1,0},"rs_local_domain_session_advance","expected rs_local_domain_session_advance(NAME, STEPS)"},
+  {object_query::rs_local_domain_session_status,{1,0,0},"rs_local_domain_session_status","expected rs_local_domain_session_status(NAME)"},
+  {object_query::rs_local_domain_session_discard,{1,0,0},"rs_local_domain_session_discard","expected rs_local_domain_session_discard(NAME)"}};
+const local_domain_operation* local_session_operation(object_query query) noexcept {
+  for(const auto& operation:local_session_operations)if(operation.query==query)return &operation;
+  return nullptr;
+}
+static_assert(sizeof(local_session_begin_shape)/sizeof(*local_session_begin_shape)<=max_atoms&&8<=max_captures&&4<=max_alternatives);
 static_assert(sizeof(local_enrich_part_shape)/sizeof(*local_enrich_part_shape)<=max_atoms&&8<=max_captures&&4<=max_alternatives);
 static_assert(sizeof(local_optimize_shape)/sizeof(*local_optimize_shape)<=max_atoms&&8<=max_captures&&6<=max_alternatives);
 static_assert(sizeof(local_prepare_shape)/sizeof(*local_prepare_shape)<=max_atoms&&8<=max_captures&&8<=max_alternatives);
@@ -2719,9 +2751,10 @@ bool diagnostic_ranges(lexical_input const& input, token_stream const& stream,
 
 bool local_domain_query(object_query q) noexcept {
   return (q>=object_query::rs_local_domain_begin&&q<=object_query::rs_local_refine_prepared_status)||
-    local_experiment_query(q)||local_continued_query(q)||local_enrichment_query(q);
+    local_experiment_query(q)||local_continued_query(q)||local_enrichment_query(q)||local_session_query(q);
 }
 local_domain_policy local_domain_command_policy(object_query q) noexcept {
+  if(const auto* operation=local_session_operation(q))return operation->policy;
   if(const auto* operation=local_enrichment_operation(q))return operation->policy;
   if(const auto* operation=local_continued_operation(q))return operation->policy;
   if(q>=object_query::rs_local_domain_fork&&q<=object_query::rs_local_refine_prepared_status)
@@ -2731,6 +2764,7 @@ local_domain_policy local_domain_command_policy(object_query q) noexcept {
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].policy:local_domain_policy{};
 }
 const char* local_domain_command_name(object_query q) noexcept {
+  if(const auto* operation=local_session_operation(q))return operation->name;
   if(const auto* operation=local_enrichment_operation(q))return operation->name;
   if(const auto* operation=local_continued_operation(q))return operation->name;
   if(q>=object_query::rs_local_domain_fork&&q<=object_query::rs_local_refine_prepared_status)
@@ -2743,6 +2777,7 @@ const char* local_domain_command_name(object_query q) noexcept {
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].name:"invalid_local_domain_command";
 }
 const char* local_domain_command_signature(object_query q) noexcept {
+  if(const auto* operation=local_session_operation(q))return operation->signature;
   if(const auto* operation=local_enrichment_operation(q))return operation->signature;
   if(const auto* operation=local_continued_operation(q))return operation->signature;
   if(q>=object_query::rs_local_domain_fork&&q<=object_query::rs_local_refine_prepared_status)
@@ -2759,7 +2794,7 @@ ckit::grammar::status recognize_local_domain_command(ckit::context& context,size
   lexical_input lexical{&context,begin,end};size_t count{};
   for(size_t i=begin;i<end;++i)if(context.token_at(i).kind!=ckit::token_kind::newline)++count;
   const token_stream words{&lexical,count,token_at};syntax_matches prefixes{};
-  auto refinement_status=match(local_refinement_keywords,words,0,count,prefixes);bool continued{},enrichment{};
+  auto refinement_status=match(local_refinement_keywords,words,0,count,prefixes);bool continued{},enrichment{},session{};
   if(refinement_status==status::no_match){
     prefixes={};refinement_status=match(local_continued_keywords,words,0,count,prefixes);
     continued=refinement_status==status::matched;
@@ -2768,10 +2803,14 @@ ckit::grammar::status recognize_local_domain_command(ckit::context& context,size
     prefixes={};refinement_status=match(local_enrichment_keywords,words,0,count,prefixes);
     enrichment=refinement_status==status::matched;
   }
+  if(refinement_status==status::no_match){
+    prefixes={};refinement_status=match(local_session_keywords,words,0,count,prefixes);
+    session=refinement_status==status::matched;
+  }
   if(refinement_status==status::matched){
-    if(prefixes.count!=1||!prefixes.matches[0].id||prefixes.matches[0].id>(enrichment?6u:continued?5u:8u))return status::invalid;
+    if(prefixes.count!=1||!prefixes.matches[0].id||prefixes.matches[0].id>(session?4u:enrichment?6u:continued?5u:8u))return status::invalid;
     const auto which=size_t(prefixes.matches[0].id-1);
-    const auto& op=enrichment?local_enrichment_operations[which]:continued?local_continued_operations[which]:local_refinement_operations[which];
+    const auto& op=session?local_session_operations[which]:enrichment?local_enrichment_operations[which]:continued?local_continued_operations[which]:local_refinement_operations[which];
     out={};out.query=op.query;out.problem=context.subject().source;
     original_arguments arguments{};
     const auto composed=op.query==object_query::rs_local_domain_enrich?
@@ -2780,7 +2819,7 @@ ckit::grammar::status recognize_local_domain_command(ckit::context& context,size
     const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
     argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
     const token_stream stream{&input,input.count(),argument_token};syntax_matches matches{};
-    const syntax_description description{(enrichment?local_enrichment_productions:continued?local_continued_productions:local_refinement_productions)+which,1,true};
+    const syntax_description description{(session?local_session_productions:enrichment?local_enrichment_productions:continued?local_continued_productions:local_refinement_productions)+which,1,true};
     const auto matched=match(description,stream,0,stream.count,matches,{local_experiment_role,&input,3});
     if(matched!=status::matched)return matched==status::invalid||matched==status::exhausted?matched:status::native_error;
     const auto p=op.policy;if(matches.count!=1||arguments.count!=size_t(p.names+p.numbers+p.strings))return status::invalid;
@@ -4508,6 +4547,10 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_local_domain_sweep:
     case object_query::rs_local_domain_optimize:
     case object_query::rs_local_domain_split:
+    case object_query::rs_local_domain_session_begin:
+    case object_query::rs_local_domain_session_advance:
+    case object_query::rs_local_domain_session_status:
+    case object_query::rs_local_domain_session_discard:
     case object_query::rs_local_domain_fork:
     case object_query::rs_local_domain_refine:
     case object_query::rs_local_domain_refine_status:

@@ -3,6 +3,7 @@
 #include <ogi_phylo/graph.hpp>
 
 namespace ogi_phylo {
+namespace rs_local_ordinary_detail {struct source_access;}
 
 enum class rs_status : uint8_t { unavailable, ready, complete, incomplete, invalid, unsupported };
 // Stage 1 scores the original multiway display. Canonical binary resolution
@@ -74,6 +75,7 @@ struct rs_site_class {
 // The private budget must outlive this owner; no source graph/view is retained.
 class rs_tree {
   friend class rs_fold;
+  friend struct rs_local_ordinary_detail::source_access;
   struct tree_node { uint64_t children_begin{}, children_count{}, payload{__UINT64_MAX__}, names{}; };
   struct mask_entry { uint64_t site{}; uint8_t mask{}; };
   struct observation_payload { uint64_t begin{}, count{}, hash{}; };

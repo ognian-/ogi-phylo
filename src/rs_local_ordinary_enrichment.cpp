@@ -1,6 +1,7 @@
 #include <ogi_phylo/rs_local_ordinary_enrichment.hpp>
 #include "rs_local_contributor_domain_internal.hpp"
 #include "rs_local_ordinary_bridge_internal.hpp"
+#include "rs_local_ordinary_source_internal.hpp"
 #include "rs_local_endpoint_stage_internal.hpp"
 #include "radius_spr_internal.hpp"
 #include <ogi/owned_object_array.hpp>
@@ -14,8 +15,11 @@ struct preparation {
   working_tree tree;
   working_fitch_detail::scan_index index;
   rs_local_contributor_detail::ordinary_bridge bridge;
+  working_fitch_detail::scan_index::query_lane fast_query;
   fitch_options algorithm{};
-  uint64_t work{},copies{},current{},peak{},controller_baseline{},observation_baseline{};
+  rs_local_enrichment_proposal_policy proposal_policy{rs_local_enrichment_proposal_policy::all_pairs};
+  bool fast{};
+  uint64_t work{},copies{},current{},peak{},controller_baseline{},observation_baseline{},numeric_work{};
   rs_local_domain_budgets budgets{};
   explicit preparation(rs_local_domain_budgets b) noexcept
     :memory{b.controller},index{*b.context},bridge{*b.controller,*b.context,*b.scratch},budgets{b}{}
@@ -44,12 +48,30 @@ uint64_t minimum(uint64_t a,uint64_t b) noexcept {return a<b?a:b;}
 bool add(uint64_t& a,uint64_t b,error& err) noexcept {
   return checked_add(a,b,a)||fail(err,errc::overflow,a,"ordinary enrichment accounting overflows");
 }
-uint64_t cells(const radius_spr_report& p) noexcept {
+uint64_t cells(const radius_spr_report& p,bool fast=false) noexcept {
   const auto& q=p.index;uint64_t result{};
   const uint64_t values[]{q.baseline_node_site_cells,q.baseline_edge_site_cells,q.node_site_cells,q.edge_site_cells};
   for(const auto n:values)
     if(!checked_add(result,n,result))return __UINT64_MAX__;
+  if(fast){
+    if(!checked_add(result,q.numeric_source_node_site_cells,result)||
+       !checked_add(result,q.numeric_source_edge_site_cells,result))return __UINT64_MAX__;
+    if(!q.baseline_node_site_cells&&!q.baseline_edge_site_cells&&
+       !checked_add(result,q.sparse_capture_cells,result))return __UINT64_MAX__;
+  }
   return result;
+}
+bool valid(rs_local_enrichment_proposal_policy p) noexcept {
+  return p==rs_local_enrichment_proposal_policy::all_pairs||p==rs_local_enrichment_proposal_policy::source_best;
+}
+bool fast_policy(rs_local_enrichment_proposal_policy p,const fitch_options& f) noexcept {
+  return p==rs_local_enrichment_proposal_policy::source_best&&f.trial_scoring==fitch_trial_scoring::sparse&&
+    f.source_removal_reuse&&f.numeric_source_removal;
+}
+bool valid_numeric(const fitch_options& f) noexcept {
+  return f.numeric_source_records&&f.numeric_source_records!=__UINT64_MAX__&&
+    f.numeric_source_bytes&&f.numeric_source_bytes!=__UINT64_MAX__&&
+    f.numeric_source_work&&f.numeric_source_work!=__UINT64_MAX__;
 }
 bool valid(rs_local_enrichment_policy p) noexcept {
   return p.max_rounds&&p.max_objectives&&p.max_cells&&p.max_retained;
@@ -126,7 +148,7 @@ struct collector {
   }
   bool capture(const working_tree& tree,const spr_result& move,const radius_spr_candidate& candidate,
       const radius_spr_report& scan,error& err) noexcept {
-    if(cells(scan)>cell_room)return fail(err,errc::resource_limit,cells(scan),"ordinary enrichment cumulative cell limit reached");
+    if(cells(scan,report.fast_used)>cell_room)return fail(err,errc::resource_limit,cells(scan,report.fast_used),"ordinary enrichment cumulative cell limit reached");
     if(candidate.score>scan.baseline_score)return true;
     const rank proposed{candidate.score,candidate.src,candidate.dst,candidate.score<scan.baseline_score};
     const auto quota=proposed.improving?improving:neutral;if(!quota)return true;
@@ -221,15 +243,26 @@ bool rs_local_domain::discard_ordinary_enrichment(rs_local_enrichment_metrics& r
 }
 bool rs_local_domain::begin_ordinary_enrichment(rs_local_query_basis expected,const graph& ordinary,
     rs_local_enrichment_limits requested,rs_local_enrichment_metrics& report,error& err,ogi::stop_token caller) noexcept {
+  return begin_ordinary_enrichment_impl(expected,&ordinary,requested,report,err,caller);
+}
+bool rs_local_domain::begin_ordinary_enrichment(rs_local_query_basis expected,
+    rs_local_enrichment_limits requested,rs_local_enrichment_metrics& report,error& err,ogi::stop_token caller) noexcept {
+  return begin_ordinary_enrichment_impl(expected,nullptr,requested,report,err,caller);
+}
+bool rs_local_domain::begin_ordinary_enrichment_impl(rs_local_query_basis expected,const graph* input,
+    rs_local_enrichment_limits requested,rs_local_enrichment_metrics& report,error& err,ogi::stop_token caller) noexcept {
+  const graph empty{};const auto& ordinary=input?*input:empty;
   report={};err={};phase_time preparation_time{report.preparation_ns};
   if(!data_||!generation_)return fail(err,errc::invalid_graph,0,"ordinary preparation needs a ready owner");
   auto& s=*data_;rs_local_domain_access::refresh(s);report.domain=s.progress;report.summary=s.refinement.enrichment;
   if(expected.owner!=this||expected.generation!=generation_||!expected.revision||expected.revision!=s.model.revision){report.stale=true;
     return fail(err,errc::invalid_graph,expected.revision,"ordinary preparation basis is stale");}
-  if(s.prepared||s.ordinary||!s.verification.completed||s.model.ports.empty()||!valid(requested.cumulative)||
+  if(s.prepared||s.ordinary||!s.verification.completed||s.model.ports.empty()||!valid(requested.cumulative)||!valid(requested.proposal_policy)||
      !requested.kernel.work.max_work||!requested.kernel.max_classes||!requested.kernel.tile_classes||requested.kernel.tile_classes>64||
      requested.ordinary.trial_scoring!=fitch_trial_scoring::sparse||!requested.ordinary.tile_sites)
     return fail(err,errc::invalid_graph,0,"ordinary preparation needs closed owned roles and explicit sparse limits");
+  if(fast_policy(requested.proposal_policy,requested.ordinary)&&!valid_numeric(requested.ordinary))
+    return fail(err,errc::invalid_graph,0,"ordinary fast preparation needs finite positive numerical limits");
   memory_budget* roles[]{s.budgets.controller,s.budgets.domain,s.budgets.observations,s.budgets.context,
     s.budgets.local_owner,s.budgets.scratch,s.budgets.primary,s.budgets.alternate};
   for(auto* role:roles)if(role==ordinary.memory)return fail(err,errc::invalid_graph,0,"ordinary source aliases an owned role");
@@ -262,8 +295,10 @@ bool rs_local_domain::begin_ordinary_enrichment(rs_local_query_basis expected,co
     staged->controller_baseline=controller_before;staged->observation_baseline=observation_before;
     if(linked.stop_requested()){report.cancelled=true;return fail(err,errc::resource_limit,0,"ordinary preparation cancelled before input capture");}
     if(!staged->carrier.share_from(s.carrier(),err))return false;
+    auto options=s.output;
+    if(input){
     // Validate raw observations BEFORE any ordinary concrete-genome projection.
-    rs_tree incoming;auto options=s.output;options.memory=s.budgets.controller;rs_score_metrics observed{};
+    rs_tree incoming;options.memory=s.budgets.controller;rs_score_metrics observed{};
     const bool observed_ok=incoming.initialize(ordinary,options,remaining().work,observed,err);
     if(!absorb(observed.work,report.observation_work)||!observed_ok)return false;
     if(linked.stop_requested()){report.cancelled=true;return fail(err,errc::resource_limit,0,"ordinary preparation cancelled after input capture");}
@@ -303,6 +338,13 @@ bool rs_local_domain::begin_ordinary_enrichment(rs_local_query_basis expected,co
     options.native_clade_cancellation=linked.get_token();options.max_native_clade_work=remaining().work.max_work;
     const bool cloned_ok=own_source(ordinary,staged->source,options,remaining(),cloned,cancelled,err);
     if(!absorb(cloned,report.preparation_work,cancelled)||!cloned_ok)return false;
+    }else{
+      options.memory=s.budgets.observations;rs_local_ordinary_detail::source_metrics projected{};
+      const bool made=rs_local_ordinary_detail::source_access::build(s.carrier(),staged->source,options,
+        *s.budgets.scratch,remaining(),projected,err);
+      report.fast_eligible=projected.supported;
+      if(!absorb(projected.work,report.preparation_work,projected.cancelled)||!made)return false;
+    }
     options.memory=s.budgets.local_owner;
     if(linked.stop_requested())return fail(err,errc::resource_limit,0,"ordinary preparation cancelled before WORK");
     if(!staged->tree.initialize(staged->source,options,err,{1}))return false;
@@ -312,14 +354,25 @@ bool rs_local_domain::begin_ordinary_enrichment(rs_local_query_basis expected,co
     report.bridge_ns+=clock_ns()-bridge_start;
     if(!absorb(binding.work,report.bridge_work,binding.cancelled)||!bound_ok)return false;
     staged->algorithm=requested.ordinary;
-    const bool indexed=staged->index.prepare(staged->tree,requested.ordinary,working_fitch_leaf_access::stream,index,err,nullptr,linked.get_token());
+    staged->proposal_policy=requested.proposal_policy;staged->fast=fast_policy(requested.proposal_policy,requested.ordinary);
+    report.fast_eligible=true;report.fast_used=staged->fast;
+    report.fast_fallback=requested.proposal_policy==rs_local_enrichment_proposal_policy::source_best&&!staged->fast;
+    report.proposal_policy=staged->fast?requested.proposal_policy:rs_local_enrichment_proposal_policy::all_pairs;
+    const bool indexed=staged->fast&&requested.ordinary.direct_sparse_build?
+      staged->index.prepare_sparse_events(staged->tree,requested.ordinary,working_fitch_leaf_access::stream,index,err,linked.get_token()):
+      staged->index.prepare(staged->tree,requested.ordinary,working_fitch_leaf_access::stream,index,err,nullptr,linked.get_token());
     report.ordinary.index=index;
+    if(staged->fast){report.ordinary.baseline_scored=indexed;
+      if(indexed){report.ordinary.baseline_score=report.ordinary.score=staged->index.baseline_score();
+        report.ordinary.baseline_ua_score=report.ordinary.ua_score=staged->index.baseline_ua_score();}
+      if(indexed&&!staged->index.bind_lane(staged->tree,*s.budgets.context,staged->fast_query,err))return false;}
     if(!indexed||linked.stop_requested())return false;
-    if(cells(report.ordinary)>policy.max_cells-old.ordinary_cells)
+    if(cells(report.ordinary,staged->fast)>policy.max_cells-old.ordinary_cells)
       return fail(err,errc::resource_limit,0,"ordinary preparation baseline exceeds cumulative cell limit");
     return true;
   }();
   report.cancelled|=linked.stop_requested();const bool publish=ready&&!report.cancelled;
+  if(!input&&!publish&&!report.cancelled&&!report.fast_eligible&&err.code==errc::unsupported)report.fast_fallback=true;
   if(!publish&&err.code==errc::none)fail(err,report.cancelled?errc::resource_limit:errc::invalid_graph,0,
     report.cancelled?"ordinary preparation cancelled before publication":"ordinary preparation failed before publication");
   // As with enrichment, retain paid prefix history even when preparation fails.
@@ -328,9 +381,9 @@ bool rs_local_domain::begin_ordinary_enrichment(rs_local_query_basis expected,co
   auto summary=old;summary.bound=true;summary.policy=policy;summary.last_port=0;summary.input_revision=summary.result_revision=expected.revision;
   summary.stop=publish?rs_local_enrichment_stop::complete:report.cancelled?rs_local_enrichment_stop::cancelled:
     err.code==errc::resource_limit?rs_local_enrichment_stop::work_limit:rs_local_enrichment_stop::invalid;
-  const auto numerical=cells(report.ordinary);
+  const auto numerical=cells(report.ordinary,report.fast_used);
   if(!add(summary.attempts,1,err)||!add(publish?summary.finished:summary.failures,1,err)||!add(summary.work,report.work,err)||
-     !add(summary.ordinary_objectives,uint64_t(index.serial_baseline_objective),err)||!add(summary.ordinary_cells,numerical,err)){
+    !add(summary.ordinary_objectives,uint64_t(index.serial_baseline_objective||report.ordinary.baseline_scored),err)||!add(summary.ordinary_cells,numerical,err)){
     rs_local_ordinary_detail::destroy(staged);return false;}
   s.refinement.enrichment=summary;s.budgets.controller->note_copy(sizeof(summary));
   if(publish){
@@ -371,11 +424,22 @@ bool rs_local_domain::enrich_ordinary_part(rs_local_query_basis expected,const g
     return fail(err,errc::invalid_graph,0,"ordinary enrichment needs a closed verified carrier");
   const bool warm=s.ordinary&& &ordinary==&s.ordinary->source;
   if(s.ordinary&&!warm)return fail(err,errc::invalid_graph,0,"use the source-free warm enrichment on an owned preparation");
-  if(port>=s.model.ports.size()||s.model.ports.empty()||!valid(requested.cumulative)||!requested.radius||!requested.pair_cap||
+  if(port>=s.model.ports.size()||s.model.ports.empty()||!valid(requested.cumulative)||!valid(requested.proposal_policy)||!requested.radius||!requested.pair_cap||
      (!requested.neutral&&!requested.improving)||!requested.kernel.work.max_work||!requested.kernel.max_classes||
      !requested.kernel.tile_classes||requested.kernel.tile_classes>64||!requested.ordinary.tile_sites||
      requested.ordinary.trial_scoring!=fitch_trial_scoring::sparse)
     return fail(err,errc::invalid_graph,port,"ordinary enrichment needs a current PLAN envelope and explicit sparse bounded limits");
+  if(fast_policy(requested.proposal_policy,requested.ordinary)&&!valid_numeric(requested.ordinary))
+    return fail(err,errc::invalid_graph,port,"ordinary fast enrichment needs finite positive numerical limits");
+  if(warm&&(requested.proposal_policy!=s.ordinary->proposal_policy||
+      fast_policy(requested.proposal_policy,requested.ordinary)!=s.ordinary->fast))
+    return fail(err,errc::invalid_graph,port,"ordinary prepared proposal policy cannot change behind its bound lane");
+  // The fast lifetime is the owned preparation. A cold external input retains
+  // the legacy route rather than silently refilling a temporary numeric lane.
+  const bool use_fast=warm&&s.ordinary->fast;
+  report.fast_used=use_fast;
+  report.fast_fallback=requested.proposal_policy==rs_local_enrichment_proposal_policy::source_best&&!use_fast;
+  report.proposal_policy=use_fast?requested.proposal_policy:rs_local_enrichment_proposal_policy::all_pairs;
   memory_budget* roles[]{s.budgets.controller,s.budgets.domain,s.budgets.observations,s.budgets.context,
       s.budgets.local_owner,s.budgets.scratch,s.budgets.primary,s.budgets.alternate};
   for(auto* role:roles)
@@ -397,7 +461,14 @@ bool rs_local_domain::enrich_ordinary_part(rs_local_query_basis expected,const g
   // diagnostic headroom for the baseline plus one query crossing the soft
   // cell boundary; no arithmetic wrap may erase a paid numerical prefix.
   uint64_t cell_tail{},cell_ceiling{};
-  if(!checked_mul(requested.ordinary.max_node_site_work,32,cell_tail)||
+  if(!checked_mul(requested.ordinary.max_node_site_work,32,cell_tail))
+    return refuse(rs_local_enrichment_stop::work_limit,"ordinary enrichment cell counters lack query-tail headroom");
+  // Numerical removal precedes the first destination callback. Its entire
+  // finite lane allowance bounds these extra cells independently of the
+  // legacy one-pass plane: at most three reported cells per paid native unit.
+  uint64_t numeric_tail{};
+  if((use_fast&&(!checked_mul(requested.ordinary.numeric_source_work,3,numeric_tail)||
+       !checked_add(cell_tail,numeric_tail,cell_tail)))||
      !checked_add(policy.max_cells,cell_tail,cell_ceiling))
     return refuse(rs_local_enrichment_stop::work_limit,"ordinary enrichment cell counters lack query-tail headroom");
   if(old.captured>=policy.max_retained)return refuse(rs_local_enrichment_stop::retention_limit,"ordinary enrichment retention limit reached");
@@ -441,7 +512,7 @@ bool rs_local_domain::enrich_ordinary_part(rs_local_query_basis expected,const g
     struct observe_topology {working_tree& tree;rs_local_enrichment_metrics& report;
       ~observe_topology(){report.topology=tree.metrics;}} topology{work,report};
     const auto cap=minimum(requested.pair_cap,policy.max_objectives-old.ordinary_objectives-baseline_objectives);
-    uint64_t extra{};if(!checked_add(cap,1,extra))return fail(err,errc::overflow,cap,"ordinary enrichment trial plan overflows");
+    uint64_t extra{1};if(!use_fast&&!checked_add(cap,1,extra))return fail(err,errc::overflow,cap,"ordinary enrichment trial plan overflows");
     if(!warm&&!work.initialize(ordinary,options,err,{extra}))return false;
     local::ordinary_bridge cold_bridge{*s.budgets.controller,*s.budgets.context,*s.budgets.scratch};
     auto& bridge=warm?s.ordinary->bridge:cold_bridge;
@@ -455,13 +526,16 @@ bool rs_local_domain::enrich_ordinary_part(rs_local_query_basis expected,const g
     report.context_prepare_work=prepared.context_work;report.observation_work=prepared.observation_work;
     if(!add(report.context_objectives,prepared.context_identity_objectives,err)||
        !budget.absorb(prepared.work,report.bridge_work,prepared.cancelled)||!prepared_ok)return false;
-    collector bank{*s.budgets.controller,bridge,report};bank.cell_room=policy.max_cells-old.ordinary_cells;bank.descriptor_first=warm;
+    report.fast_eligible=true;
+    collector bank{*s.budgets.controller,bridge,report};bank.cell_room=policy.max_cells-old.ordinary_cells;bank.descriptor_first=warm||use_fast;
     bank.budget=&budget;bank.remaining=[](void* b) noexcept {return static_cast<budget_binding*>(b)->remaining();};
     bank.absorb=[](void* b,uint64_t n,uint64_t& p,bool c) noexcept {return static_cast<budget_binding*>(b)->absorb(n,p,c);};
     if(!budget.take(3)||!bank.prepare(requested.neutral,requested.improving,err))return false;
     buffer<radius_spr_candidate> candidates{*s.budgets.controller,true};
-    if(cap>__SIZE_MAX__/sizeof(radius_spr_candidate))return fail(err,errc::resource_limit,cap,"ordinary enrichment candidate journal exceeds address space");
-    if(!budget.take(cap)||!candidates.resize(size_t(cap),err))return false;
+    if(!use_fast){
+      if(cap>__SIZE_MAX__/sizeof(radius_spr_candidate))return fail(err,errc::resource_limit,cap,"ordinary enrichment candidate journal exceeds address space");
+      if(!budget.take(cap)||!candidates.resize(size_t(cap),err))return false;
+    }
     radius_spr_job scan{};scan.working=&work;scan.memory=s.budgets.scratch;scan.options=s.output;scan.options.memory=scan.memory;
     scan.algorithm=requested.ordinary;scan.operation={requested.radius,cap,working_fitch_scoring::affected_ancestors};
     scan.candidates=candidates.data();scan.candidate_capacity=candidates.size();
@@ -469,7 +543,82 @@ bool rs_local_domain::enrich_ordinary_part(rs_local_query_basis expected,const g
       [](void* b,const radius_spr_detail::lateral_pair& p) noexcept {return static_cast<collector*>(b)->bridge.legal(p.src,p.dst);},
       [](void* b,const working_tree& w,const spr_result& m,const radius_spr_candidate& p,const radius_spr_report& r,error& e) noexcept {
         return static_cast<collector*>(b)->capture(w,m,p,r,e);}};
-    const bool scanned=radius_spr_detail::run_scan(scan,linked.get_token(),&capture,warm?&s.ordinary->index:nullptr);
+    const bool scanned=use_fast?[&]() noexcept {
+      // One immutable full carrier, one persistent numerical allowance. Legal
+      // filtering is serial and precedes every cutoff/tie update in SEARCH.
+      auto& owner=*s.ordinary;auto& query=owner.fast_query;auto& measured=scan.report;
+      struct retire_source {working_fitch_detail::scan_index::query_lane& lane;
+        ~retire_source(){lane.end_source();}} retire{query};
+      measured.attempted=true;
+      if(!budget.take(work.live_node_count()))return false;
+      working_fitch_detail::sparse_publication_view current{};
+      if(!owner.index.publication_view(work,current,err))return false;
+      uint64_t context_total{},context_ua{};
+      if(!budget.take(1)||!bridge.context_baseline(context_total,context_ua,err))return false;
+      if(context_total!=current.total||context_ua!=current.ua_score)
+        return fail(err,errc::invalid_graph,port,"ordinary baseline differs from the exact RS context TOTAL/UA");
+      measured.baseline_scored=true;
+      measured.baseline_score=measured.score=current.total;
+      measured.baseline_ua_score=measured.ua_score=current.ua_score;
+      struct filter {budget_binding& budget;local::ordinary_bridge& bridge;
+        const radius_spr_report& measured;uint64_t cell_room;} domain{budget,bridge,measured,bank.cell_room};
+      for(uint64_t src=0;src<work.node_slots();++src){
+        if(!budget.take(1))return false;
+        if(!work.node_at(src).active||src==work.root()||src==work.tree_root()||!bridge.source_eligible(src))continue;
+        if(measured.pairs==cap){measured.incomplete=true;return true;}
+        // At most one eligibility callback per CURRENT destination. Reserve
+        // its full possible span, but charge only actual calls. Numeric work
+        // cannot consume this reservation while callbacks debit the same W.
+        const auto room=budget.remaining().work.max_work,callbacks=work.live_node_count();
+        if(room<=callbacks)return fail(err,errc::resource_limit,room,"ordinary fast query lacks numerical/callback WORK");
+        auto algorithm=requested.ordinary;
+        const auto numerical=room-callbacks;
+        const auto ceiling=numerical>__UINT64_MAX__-owner.numeric_work?__UINT64_MAX__:owner.numeric_work+numerical;
+        algorithm.numeric_source_work=minimum(algorithm.numeric_source_work,ceiling);
+        if(algorithm.numeric_source_work<=owner.numeric_work)
+          return fail(err,errc::resource_limit,owner.numeric_work,"ordinary fast lifetime numerical allowance exhausted");
+        working_fitch_detail::source_search_limits limits{};
+        limits.radius=requested.radius;limits.max_pairs=cap-measured.pairs;
+        limits.strict_upper=current.total;limits.allow_equal=true;limits.equal_ties_by_id=true;
+        limits.domain={&domain,[](void* p,uint64_t source,uint64_t destination,bool& eligible,error& problem) noexcept {
+          auto& binding=*static_cast<filter*>(p);
+          if(!binding.budget.take(1))return false;
+          // Source preparation and the preceding completed point have paid
+          // their cells. Stop before admitting another destination, retaining
+          // the existing one-query tail rather than a whole-source overrun.
+          const auto used=cells(binding.measured,true);
+          if(used>binding.cell_room)
+            return fail(problem,errc::resource_limit,used,"ordinary fast candidate crossed cumulative cell limit");
+          eligible=binding.bridge.legal(source,destination);return true;
+        }};
+        working_fitch_detail::source_search_result result{};
+        const auto before=measured.index.numeric_source_work;
+        if(!add(report.source_searches,1,err))return false;
+        const bool searched=query.search_source(work,src,algorithm,limits,measured.index,result,err,linked.get_token());
+        const auto after=measured.index.numeric_source_work;
+        if(after<before)return fail(err,errc::overflow,src,"ordinary numerical prefix counter decreased");
+        const auto spent=after-before;
+        // Retain paid failed prefixes before propagating the original error.
+        if(!add(owner.numeric_work,spent,err)||!budget.absorb(spent,report.ordinary_work,result.cancelled)||
+           !add(report.legal_checks,result.domain_checks,err)||!add(report.filtered_pairs,result.pairs_filtered,err)||
+           !add(report.source_prunes,uint64_t(result.source_pruned),err)||
+           !add(measured.pairs,result.pairs_considered,err)||!add(measured.invalid_pairs,result.pairs_invalid,err)||
+           !add(measured.scored_pairs,result.pairs_exact,err))return false;
+        measured.query_count=measured.index.queries;measured.cancelled|=result.cancelled;
+        if(!searched)return false;
+        if(cells(measured,true)>bank.cell_room)
+          return fail(err,errc::resource_limit,cells(measured,true),"ordinary fast query crossed cumulative cell limit");
+        if(result.found){
+          // Compact ranking descriptor only; it is deliberately not a pending
+          // trial/UA receipt. Capture_retained later recreates and rolls back
+          // just the bounded retained endpoint keys before RS F/G evaluation.
+          radius_spr_candidate endpoint{};endpoint.src=src;endpoint.dst=result.dst;endpoint.score=result.total;
+          if(!bank.capture(work,{},endpoint,measured,err))return false;
+        }
+        if(result.limit_reached||!result.completed){measured.incomplete=true;return true;}
+      }
+      report.fast_complete=true;return true;
+    }():radius_spr_detail::run_scan(scan,linked.get_token(),&capture,warm?&s.ordinary->index:nullptr);
     report.ordinary=scan.report;report.cancelled|=scan.report.cancelled;
     ordinary_objectives=uint64_t(scan.report.index.serial_baseline_objective)+
       scan.report.index.sparse_trial_objectives;
@@ -479,7 +628,7 @@ bool rs_local_domain::enrich_ordinary_part(rs_local_query_basis expected,const g
     if(!scanned&&!scan.report.incomplete){if(scan.problem.code!=errc::none||err.code==errc::none)err=scan.problem;
       if(err.code==errc::none)fail(err,errc::invalid_graph,0,"ordinary enrichment scan failed without a cause");
       return false;}
-    if(cells(scan.report)>bank.cell_room)return fail(err,errc::resource_limit,cells(scan.report),"ordinary enrichment baseline crossed cumulative cell limit");
+    if(cells(scan.report,use_fast)>bank.cell_room)return fail(err,errc::resource_limit,cells(scan.report,use_fast),"ordinary enrichment baseline crossed cumulative cell limit");
     if(!scanned)err={};
     const bool captured=bank.capture_retained(work,err);report.captured=bank.endpoints.size();
     if(!captured)return false;
@@ -560,7 +709,7 @@ bool rs_local_domain::enrich_ordinary_part(rs_local_query_basis expected,const g
   report.control_work+=terminal_cells;report.work=s.cursor.acquisition.spent-entry;
   const bool counted=add(summary.attempts,1,err)&&add(publish?summary.finished:summary.failures,1,err)&&
     add(summary.work,report.work,err)&&add(summary.ordinary_objectives,ordinary_objectives,err)&&
-    add(summary.ordinary_cells,cells(report.ordinary),err)&&add(summary.context_objectives,report.context_objectives,err)&&
+    add(summary.ordinary_cells,cells(report.ordinary,use_fast),err)&&add(summary.context_objectives,report.context_objectives,err)&&
     add(summary.captured,report.captured,err)&&add(summary.admitted,report.admitted,err)&&add(summary.new_contexts,report.new_contexts,err);
   if(!counted)return false;
   if(publish&&report.admitted){
