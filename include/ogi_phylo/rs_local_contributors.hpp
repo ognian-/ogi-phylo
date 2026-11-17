@@ -80,6 +80,7 @@ struct rs_scaffold_nni_spec;struct rs_scaffold_nni_limits;struct rs_local_scaffo
 struct rs_scaffold_spr_limits;
 struct rs_local_rich_sweep_limits;struct rs_local_rich_sweep_metrics;
 struct rs_local_part_round_limits;struct rs_local_part_round_metrics;struct rs_local_split_metrics;
+struct rs_local_repartition_limits;struct rs_local_repartition_metrics;
 struct rs_local_enrichment_limits;struct rs_local_enrichment_metrics;struct rs_local_enrichment_summary;
 enum class rs_local_refinement_outcome : uint8_t;
 // Process-local guard, valid only within this native owner's C++ lifetime.
@@ -234,6 +235,9 @@ class rs_local_domain {
   // Every native phase shares existing cumulative W/J; normal resume is cold.
   rs_scaffold_outcome optimize_parts(rs_local_query_basis,rs_local_part_round_limits,
       rs_local_part_round_metrics&,error&,ogi::stop_token={}) noexcept;
+  // Exact current-carrier child domains retain the parent's old alternatives.
+  bool repartition_part(rs_local_query_basis,uint64_t port,rs_local_repartition_limits,
+      rs_local_repartition_metrics&,error&,ogi::stop_token={}) noexcept;
   // Inside-only residual minus the actual mask hitting-set floor. Diagnostic,
   // never a pruning rule or a heuristic part-selection authority.
   bool diagnose_parts(rs_local_query_basis,rs_context_limits,rs_local_split_metrics&,
