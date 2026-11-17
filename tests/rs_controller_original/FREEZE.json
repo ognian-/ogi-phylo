@@ -1,0 +1,21 @@
+{
+  "packet": "independent-rs-controller-original-v2",
+  "predecessor": "frozen original-rs-controller-v1 preserved unchanged",
+  "predecessor_clean_review": "rs-controller-original-v1-clean-review.json SHA256 c80874abf9085837125ca986e6e967fb35c5f48efbee23ae315530193a5012a9: Original guards H1/H2/H3 HOLD, no Source claim",
+  "guard_delta": ["H1 exact cancelled catalog/full word-score/current carrier preservation", "H2 external seam carrier full original-observation reread", "H3 actual bootstrap13/UA6 and later output<=13/UA6", "positive saved ordinary attempts/finished/work assertion"],
+  "source_gate": "Parent-attested integrated Release 7f5c5ba build PASS before executable body authoring",
+  "author_execution": "none: no project-native configure/build/test/scorer process",
+  "source_blind": "public declarations/operator contracts and released independent fixture helpers only",
+  "clean_review": "pending Root-arranged independent clean peer",
+  "advisory_static_review": "predecessor mathematical/API scope accepted; v2 guard changes await clean review",
+  "native_runtime_pass": false,
+  "root_only_actions": ["register", "build", "run", "sanitize", "commit"],
+  "entry_points": [
+    "rs_controller_original produce FRESH_DIRECTORY",
+    "rs_controller_original restore SAME_DIRECTORY_IN_NEW_PROCESS",
+    "rs_fast_seam_original",
+    "rs_authored_controller_original FRESH_DIRECTORY"
+  ],
+  "known_conditional_obligation": "unequal full-grammar12 versus retained-pool14 bracket assertion runs only when both public bracket results are available; otherwise runtime output explicitly reports omission",
+  "copied_helper_delta": "app386_original/fixture.hpp transport port guard only: <16 becomes <=32; math/word enumeration unchanged"
+}

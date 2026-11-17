@@ -1,0 +1,19 @@
+{
+  "predecessor": "original-rs-controller-v1",
+  "review_receipt": "rs-controller-original-v1-clean-review.json",
+  "review_receipt_sha256": "c80874abf9085837125ca986e6e967fb35c5f48efbee23ae315530193a5012a9",
+  "changes": {
+    "test_controller_original.cpp": "H1 deep pre-call public catalog, complete independent topology/paired-TOTAL/actual-UA relation and actual oriented carrier snapshot must survive both cancelled zero and positive advance; saved enrichment attempts/finished/work must be positive",
+    "test_fast_seam_original.cpp": "H2 re-read external carrier complete full-name/reference/mask/class observations after seam, retaining all prior exact topology and donor checks",
+    "test_authored_controller_original.cpp": "H3 full-observation/protection actual carrier13/UA6 check before bootstrap checkpoint, later whole output<=13/UA6",
+    "README.md": "document narrow guard successor and positive ordinary history",
+    "FREEZE.json": "v2 identity and predecessor Original-review guards",
+    "MANIFEST.sha256": "new coherent packet pins"
+  },
+  "unchanged": ["v1 directory", "all public pins/contracts", "all literal science and independently scored domains", "all workload limits", "all mathematical generators", "all copied helper headers", "controller_fixture.hpp", "registration.cmake"],
+  "exact_pair": ["../original-rs-controller-v1-to-v2.patch", "../original-rs-controller-v2-to-v1.patch"],
+  "exact_pair_scope": "complete packet snapshots, with pair artifacts outside both snapshots to avoid self-reference",
+  "author_project_native_execution": 0,
+  "author_Producer_private_Source_raw_ELF_reads": 0,
+  "source_claim": false
+}
