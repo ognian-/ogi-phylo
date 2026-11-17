@@ -70,7 +70,7 @@ void successful(const larch3::resident_merger_auto_rounds_report& n,tree_samplin
 void chunk(const larch3::resident_merger_auto_chunk_report& r,tree_sampling_domain domain,uint64_t iteration){const auto next=iteration+1;const bool terminal=next==stop(domain);
   CHECK(r.admitted&&r.completed&&!r.cancelled&&r.problem==errc::none&&r.start==12&&r.count==1&&r.first_iteration==iteration&&r.before.next_iteration==iteration&&
     r.operation.total_iterations==4&&r.operation.rounds.sampling_domain==domain&&r.operation.rounds.patience==1&&r.run_completed==terminal&&r.chunk_limit_reached==!terminal&&
-    !r.resumed_previous&&r.after.initialized&&!r.after.failed&&r.after.terminal==terminal&&r.after.next_iteration==next&&r.after.objective_observed&&
+    r.resumed_previous==(iteration!=0)&&r.after.initialized&&!r.after.failed&&r.after.terminal==terminal&&r.after.next_iteration==next&&r.after.objective_observed&&
     r.after.best_observed_objective==objective(domain,iteration)&&r.after.idle_iterations==uint64_t(terminal)&&r.after.public_add_attempts==next&&
     r.after.attempted_iterations==next&&r.after.completed_iterations==next&&r.after.patience_triggered==terminal&&!r.after.iteration_limit_reached&&!r.after.pending_resume);
   successful(r.work.rounds,domain,iteration,1);}

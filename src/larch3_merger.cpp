@@ -217,7 +217,7 @@ struct staged_merger_output {
 struct workspace::automatic_chunk_context {
   uint64_t first{}, total{}, caller_report_bytes{};
   automatic_run_progress prior{};
-  bool admitted{}, pending_resume{}, resumed_previous{};
+  bool admitted{}, pending_resume{};
 };
 struct workspace::random_chunk_context {
   uint64_t first{}, total{}, caller_report_bytes{};
@@ -819,7 +819,8 @@ bool workspace::collect_merger_auto_chunk(merger_handle handle, uint64_t start, 
     succeeded = collect_merger_auto_rounds_impl(handle,start,count,copied.rounds,report.work.rounds,err,&report.work,&context);
   }
   report.admitted = context.admitted; report.completed = succeeded;
-  report.cancelled = report.work.rounds.cancelled; report.resumed_previous = context.resumed_previous;
+  report.cancelled = report.work.rounds.cancelled;
+  report.resumed_previous = context.admitted && previous.progress.initialized;
   if (!succeeded) { report.problem = err.code; report.problem_offset = err.offset; }
   if (!context.admitted) return false;
   automatic_run_state next{}; next.merger = handle; next.operation = copied; next.start = start; next.count = count;
@@ -1615,7 +1616,6 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     if (cancelled()) return finish(false);
     const uint64_t global_iteration = first+iteration;
     if (chunk && chunk->pending_resume) {
-      if (!iteration) chunk->resumed_previous = true;
       chunk->pending_resume = false;
     }
     if (drift && iteration && drift->drift[iteration-1].escaped) {
