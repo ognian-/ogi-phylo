@@ -173,7 +173,9 @@ template<class S> bool atom_cover(S& s,buffer<uint64_t>& atoms,rs_context_limits
     if(selected||!node->partition_count){
       if(atoms.size()>=s.cursor.session.progress.operation.seam.search.max_atoms)
         return fail(err,errc::resource_limit,id,"session exact atom cover exceeds max_atoms");
-      if(!pay()||!atoms.push(id,err))return false;s.budgets.controller->note_copy(sizeof(uint64_t));continue;
+      if(!pay()||!atoms.push(id,err))return false;
+      s.budgets.controller->note_copy(sizeof(uint64_t));
+      continue;
     }
     const auto* partition=node->partition_count==1?s.carrier().partition(node->partitions_begin):nullptr;
     if(!partition||partition->slot_count!=2)return fail(err,errc::invalid_graph,id,"session atom carrier is not fixed binary");
@@ -199,7 +201,10 @@ template<class S> bool full_bracket(S& s,rs_context_limits cap,rs_local_session_
   if(!selectors.resize(s.model.ports.size(),err))return false;
   for(auto& value:selectors){
     if(!limits().work.max_work)return fail(err,errc::resource_limit,0,"session identity selection exhausted its WORK share");
-    if(!take(s,1,err,cap.cancellation))return false;value=0;s.budgets.controller->note_copy(sizeof(uint64_t));}
+    if(!take(s,1,err,cap.cancellation))return false;
+    value=0;
+    s.budgets.controller->note_copy(sizeof(uint64_t));
+  }
   {
     rs_conditional_chart_detail::coherent_query query{*s.budgets.local_owner,*s.budgets.scratch};
     rs_conditional_chart_detail::coherent_query_metrics measured{};

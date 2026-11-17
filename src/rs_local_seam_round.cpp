@@ -71,14 +71,16 @@ rs_scaffold_outcome rs_local_domain::sweep_seams(rs_local_query_basis expected,r
       return fail(err,errc::unsupported,spec.envelope,"live seam envelope does not match its explicit proper/whole route");
     uint64_t port=local::none;
     for(uint64_t p=0;p<s.model.ports.size();++p){if(!take())return false;const auto members=s.model.ports[size_t(p)].members;
-      if(members.count!=envelope->clade.count)continue;auto cursor=s.carrier().begin_clade(spec.envelope);uint64_t leaf{};bool same=true;
+      if(members.count!=envelope->clade.count)continue;
+      auto cursor=s.carrier().begin_clade(spec.envelope);uint64_t leaf{};bool same=true;
       for(uint64_t m=0;m<members.count;++m){if(!take())return false;if(!s.carrier().next_clade(cursor,leaf)||leaf!=s.model.members[size_t(members.first+m)]){same=false;break;}}
       if(same){if(port!=local::none)return fail(err,errc::invalid_graph,p,"live seam envelope PLAN binding is ambiguous");port=p;}}
     if(port==local::none&&!spec.whole_envelope)return fail(err,errc::unsupported,spec.envelope,"live seam envelope is absent from retained PLAN");
     report.envelope=spec.envelope;report.envelope_leaves=envelope->clade.count;report.outside_leaves=s.model.leaves-envelope->clade.count;
     buffer<uint64_t> protection{*s.budgets.controller,true};
     const auto put=[&](uint64_t cut) noexcept {for(const auto old:protection){if(!take())return false;if(old==cut)return true;}
-      if(!take()||!protection.push(cut,err))return false;s.budgets.controller->note_copy(sizeof(uint64_t));return true;};
+      if(!take()||!protection.push(cut,err))return false;
+      s.budgets.controller->note_copy(sizeof(uint64_t));return true;};
     for(size_t i=0;i<spec.required_count;++i)if(!put(spec.required[i]))return false;
     const auto protect=[&](local::range members) noexcept {uint64_t found=local::none;
       if(!local::valid_range(members,s.model.members.size()))return fail(err,errc::invalid_graph,0,"live seam protected member span is invalid");
@@ -86,7 +88,8 @@ rs_scaffold_outcome rs_local_domain::sweep_seams(rs_local_query_basis expected,r
         auto cursor=s.carrier().begin_clade(id);uint64_t leaf{};bool same=true;
         for(uint64_t m=0;m<members.count;++m){if(!take())return false;if(!s.carrier().next_clade(cursor,leaf)||leaf!=s.model.members[size_t(members.first+m)]){same=false;break;}}
         if(same){if(found!=local::none)return fail(err,errc::invalid_graph,id,"live seam required clade is ambiguous");found=id;}}
-      if(found==local::none)return fail(err,errc::invalid_graph,0,"live seam required clade is absent");return put(found);};
+      if(found==local::none)return fail(err,errc::invalid_graph,0,"live seam required clade is absent");
+      return put(found);};
     if(!protect(s.model.primary))return false;
     for(const auto members:s.model.protected_members)if(!protect(members))return false;
     for(const auto& row:s.model.ports)if(row.role==rs_conditional_port_role::mandatory&&!protect(row.members))return false;
@@ -157,7 +160,8 @@ rs_scaffold_outcome rs_local_domain::sweep_seams(rs_local_query_basis expected,r
     if(!score(selected,report.round)||report.round.score!=total||report.round.ua_score!=ua)return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"live seam round whole verification differs");
     const rs_fold* roots[]{&selected};buffer<local::backing_record> owners{*s.budgets.scratch,true};uint64_t cost{};bool cancelled{};
     const bool observed=rs_locus_trajectory_detail::access::observe_backings(roots,1,*s.budgets.scratch,owners,remaining(),cost,cancelled,err);
-    if(!absorb(cost,report.staging_work,cancelled)||!observed)return false;backings=0;
+    if(!absorb(cost,report.staging_work,cancelled)||!observed)return false;
+    backings=0;
     for(const auto& owner:owners){if(!take()||!add(backings,uint64_t(owner.topology_bearing),err))return false;}
     if(!score(selected,report.final)||report.final.score!=total||report.final.ua_score!=ua)return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"live seam final whole verification differs");
     return take(0);

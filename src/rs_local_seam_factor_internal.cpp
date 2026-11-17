@@ -11,7 +11,8 @@ bool has_whole_envelope(const values& model) noexcept {
 namespace {
 bool add(uint64_t& total,uint64_t value,error& err) noexcept {return checked_add(total,value,total)||fail(err,errc::overflow,0,"whole seam factor counter overflows");}
 template<class T> bool put(buffer<T>& out,const T& value,memory_budget& memory,meter& work) noexcept {
-  if(!work.take()||!out.push(value,work.err))return false;memory.note_copy(sizeof(T));return true;
+  if(!work.take()||!out.push(value,work.err))return false;
+  memory.note_copy(sizeof(T));return true;
 }
 bool shift(rs_conditional_annotation& node,meter& work) noexcept {
   if(node.kind==rs_conditional_annotation_kind::selected_reference){if(!work.take()||node.value==none)return false;++node.value;}return true;
@@ -46,7 +47,8 @@ bool factor_whole_envelope(const values& source,const rs_fold& carrier,values& o
     for(auto& entry:reached){if(!work.take())return false;entry=0;scratch.note_copy(1);}pending.clear();members.clear();
     if(!put(pending,side?top.right:top.left,scratch,work))return false;
     while(!pending.empty()){
-      if(!work.take())return false;const auto id=pending[pending.size()-1];pending.pop();
+      if(!work.take())return false;
+      const auto id=pending[pending.size()-1];pending.pop();
       if(id>=root||reached[size_t(id)])return fail(err,errc::invalid_graph,id,"whole seam factor outside repeats an annotation");
       reached[size_t(id)]=1;scratch.note_copy(1);const auto& node=source.outside[size_t(id)];
       if(node.kind==rs_conditional_annotation_kind::binary){if(node.left>=id||node.right>=id||node.left==node.right)return fail(err,errc::invalid_graph,id,"whole seam factor outside dependencies differ");

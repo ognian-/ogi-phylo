@@ -71,7 +71,8 @@ bool canonical_key(const rs_materialize_detail::tree& tree,buffer<uint64_t>& key
   buffer<uint64_t> minimum{scratch,true},pending{scratch,true};key.clear();
   if(tree.nodes.empty()||!minimum.resize(tree.nodes.size(),work.err))return false;
   for(size_t id=tree.nodes.size();id-- >0;){
-    if(!work.take())return false;const auto& node=tree.nodes[id];
+    if(!work.take())return false;
+    const auto& node=tree.nodes[id];
     if(node.logical_leaf!=none)minimum[id]=node.logical_leaf;
     else {if(node.child_count!=2||node.children_begin>=tree.children.size()||tree.children.size()-node.children_begin<2)return fail(work.err,errc::invalid_graph,id,"optimal pool decoded binary geometry differs");
       const auto a=tree.children[size_t(node.children_begin)],b=tree.children[size_t(node.children_begin+1)];
@@ -79,15 +80,21 @@ bool canonical_key(const rs_materialize_detail::tree& tree,buffer<uint64_t>& key
       minimum[id]=minimum[size_t(a)]<minimum[size_t(b)]?minimum[size_t(a)]:minimum[size_t(b)];}
     scratch.note_copy(sizeof(uint64_t));
   }
-  if(!work.take()||!pending.push(0,work.err))return false;scratch.note_copy(sizeof(uint64_t));
+  if(!work.take()||!pending.push(0,work.err))return false;
+  scratch.note_copy(sizeof(uint64_t));
   while(!pending.empty()){
-    if(!work.take())return false;const auto id=pending[pending.size()-1];pending.pop();const auto& node=tree.nodes[size_t(id)];
-    if(!key.push(uint64_t(node.logical_leaf==none),work.err))return false;scratch.note_copy(sizeof(uint64_t));
-    if(!key.push(node.logical_leaf==none?0:node.logical_leaf,work.err))return false;scratch.note_copy(sizeof(uint64_t));
+    if(!work.take())return false;
+    const auto id=pending[pending.size()-1];pending.pop();const auto& node=tree.nodes[size_t(id)];
+    if(!key.push(uint64_t(node.logical_leaf==none),work.err))return false;
+    scratch.note_copy(sizeof(uint64_t));
+    if(!key.push(node.logical_leaf==none?0:node.logical_leaf,work.err))return false;
+    scratch.note_copy(sizeof(uint64_t));
     if(node.logical_leaf==none){auto a=tree.children[size_t(node.children_begin)],b=tree.children[size_t(node.children_begin+1)];
       if(minimum[size_t(b)]<minimum[size_t(a)]){const auto tmp=a;a=b;b=tmp;}
-      if(!pending.push(b,work.err))return false;scratch.note_copy(sizeof(uint64_t));
-      if(!pending.push(a,work.err))return false;scratch.note_copy(sizeof(uint64_t));}
+      if(!pending.push(b,work.err))return false;
+      scratch.note_copy(sizeof(uint64_t));
+      if(!pending.push(a,work.err))return false;
+      scratch.note_copy(sizeof(uint64_t));}
   }
   return true;
 }
@@ -96,10 +103,12 @@ bool inside_rows(const rs_tree& observations,const rs_materialize_detail::tree& 
   using rs_context_detail::cost_row;buffer<cost_row> plane{scratch,true};total=0;
   if(!plane.resize(tree.nodes.size(),work.err)||!rows.resize(size_t(observations.class_count()),work.err))return false;
   for(uint64_t cls=0;cls<observations.class_count();++cls){
-    if(!work.take())return false;const auto* info=observations.class_info(cls);
+    if(!work.take())return false;
+    const auto* info=observations.class_info(cls);
     if(!info||!info->weight)return fail(work.err,errc::invalid_graph,cls,"optimal pool class is unavailable");
     for(size_t id=tree.nodes.size();id-- >0;){
-      if(!work.take())return false;const auto& node=tree.nodes[id];auto& out=plane[id];
+      if(!work.take())return false;
+      const auto& node=tree.nodes[id];auto& out=plane[id];
       if(node.logical_leaf!=none){uint8_t mask{};
         if(!work.take()||!observations.mask(node.logical_leaf,info->representative_site,mask,work.err))return false;
         for(unsigned a=0;a<4;++a){if(!work.take())return false;out.cost[a]=(mask&(1u<<a))?0:none;}
@@ -145,16 +154,20 @@ bool build_optimal_display_pools(const values& model,const rs_fold& carrier,opti
   if(!selectors.resize(model.ports.size(),err)||!radices.resize(model.ports.size(),err))return finish(false);
   if(whole){if(!work.take()||!out.ports.push({},err))return finish(false);out.memory.note_copy(sizeof(optimal_pool_port));}
   for(uint64_t root=uint64_t(whole);root<model.ports.size();++root){
-    if(!work.take())return finish(false);digits.clear();optimal_pool_port port{};port.members.first=out.members.size();port.envelope.first=out.envelopes.size();port.inside_total=none;
+    if(!work.take())return finish(false);
+    digits.clear();optimal_pool_port port{};port.members.first=out.members.size();port.envelope.first=out.envelopes.size();port.inside_total=none;
     const auto words_begin=out.words.size(),keys_begin=out.keys.size(),rows_begin=out.rows.size();uint64_t product=1;bool product_available=true;
     for(uint64_t p=0;p<model.ports.size();++p){bool inside{};if(!descendant(model,p,root,inside,work)||!work.take(2))return finish(false);selectors[size_t(p)]=0;radices[size_t(p)]=0;scratch.note_copy(2*sizeof(uint64_t));
-      if(!inside)continue;const auto span=model.ports[size_t(p)].partitions;uint64_t count{};
+      if(!inside)continue;
+      const auto span=model.ports[size_t(p)].partitions;uint64_t count{};
       if(!valid_range(span,model.partitions.size()))return finish(fail(err,errc::invalid_graph,p,"optimal pool partitions escape model"));
       for(uint64_t i=0;i<span.count;++i){if(!work.take())return finish(false);const auto& part=model.partitions[size_t(span.first+i)];uint64_t count_here{};
         if(!checked_mul(part.contexts[0].count,part.contexts[1].count,count_here)||!add(count,count_here,err))return finish(false);}
       if(!count)return finish(fail(err,errc::invalid_graph,p,"optimal pool port has no selectors"));
-      if(!work.take(2))return finish(false);radices[size_t(p)]=count;scratch.note_copy(sizeof(uint64_t));
-      if(!digits.push(p,err))return finish(false);scratch.note_copy(sizeof(uint64_t));
+      if(!work.take(2))return finish(false);
+      radices[size_t(p)]=count;scratch.note_copy(sizeof(uint64_t));
+      if(!digits.push(p,err))return finish(false);
+      scratch.note_copy(sizeof(uint64_t));
       if(product_available&&!checked_mul(product,count,product))product_available=false;
     }
     port.domain_words_available=product_available;port.domain_words=product_available?product:0;bool exhausted{};
@@ -196,8 +209,10 @@ bool build_optimal_display_pools(const values& model,const rs_fold& carrier,opti
     for(uint64_t cls=0;cls<model.classes;++cls){rs_context_detail::cost_row envelope{};for(auto& cost:envelope.cost)cost=none;
       for(uint64_t i=0;i<port.members.count;++i){const auto& member=out.members[size_t(port.members.first+i)];const auto& response=out.rows[size_t(member.rows.first+cls)];
         for(unsigned state=0;state<4;++state){if(!work.take())return finish(false);if(response.cost[state]<envelope.cost[state])envelope.cost[state]=response.cost[state];}}
-      if(!out.envelopes.push(envelope,err))return finish(false);out.memory.note_copy(sizeof(envelope));}
-    if(!work.take()||!out.ports.push(port,err))return finish(false);out.memory.note_copy(sizeof(port));uint64_t response_rows{};
+      if(!out.envelopes.push(envelope,err))return finish(false);
+      out.memory.note_copy(sizeof(envelope));}
+    if(!work.take()||!out.ports.push(port,err))return finish(false);
+    out.memory.note_copy(sizeof(port));uint64_t response_rows{};
     if(!checked_mul(port.members.count,model.classes,response_rows)||!add(report.retained_displays,port.members.count,err)||!add(report.response_rows,response_rows,err)||
        !add(port.optimal?report.complete_ports:report.capped_ports,1,err)||(port.diversity_capped&&!add(report.diversity_capped_ports,1,err)))return finish(false);
   }
@@ -223,6 +238,7 @@ bool apply_optimal_pool_member(const values& model,const optimal_display_pools& 
     if(next.left>=part.contexts[0].count||next.right>=part.contexts[1].count||!checked_mul(next.left,part.contexts[1].count,local)||!add(local,next.right,err)||!add(ordinal,local,err))return err.code!=errc::none?false:fail(err,errc::invalid_graph,next.port,"optimal pool context is stale");
     selectors[size_t(next.port)]=ordinal;if(!add(report.copy_bytes,sizeof(uint64_t),err))return false;
   }
-  if(!work.take(0))return false;report.completed=true;return true;
+  if(!work.take(0))return false;
+  report.completed=true;return true;
 }
 } // namespace ogi_phylo::rs_local_contributor_detail

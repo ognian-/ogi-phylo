@@ -20,15 +20,18 @@ struct stream {
     auto encoded=n;
     if(!work.take()||!io.number(io.context,encoded))return err.code!=errc::none?false:
       fail(err,io.reading?errc::malformed:errc::io,0,"local session transport failed");
-    if(io.reading)n=encoded;return true;
+    if(io.reading)n=encoded;
+    return true;
   }
   bool flag(bool& b) noexcept {
     uint64_t n=b;if(!number(n))return false;
-    if(n>1)return fail(err,errc::malformed,n,"local session flag is invalid");b=n!=0;return true;
+    if(n>1)return fail(err,errc::malformed,n,"local session flag is invalid");
+    b=n!=0;return true;
   }
   template<class T> bool tag(T& value,T last) noexcept {
     auto n=uint64_t(value);if(!number(n))return false;
-    if(n>uint64_t(last))return fail(err,errc::malformed,n,"local session enum is invalid");value=T(n);return true;
+    if(n>uint64_t(last))return fail(err,errc::malformed,n,"local session enum is invalid");
+    value=T(n);return true;
   }
   bool kernel(rs_context_limits& k) noexcept {
     return number(k.work.max_work)&&number(k.max_classes)&&number(k.tile_classes);
@@ -155,7 +158,8 @@ bool copy_session(session_cursor& out,const session_cursor& source,rs_context_li
   out.memory.note_copy(scalar_bytes);
   if(!add(report.copy_bytes,scalar_bytes,err))return false;
   for(size_t i=0;i<source.tasks.size();++i){
-    if(!work.take())return false;staged.tasks[i]=source.tasks[i];out.memory.note_copy(sizeof(session_task));
+    if(!work.take())return false;
+    staged.tasks[i]=source.tasks[i];out.memory.note_copy(sizeof(session_task));
     if(!add(report.copy_bytes,sizeof(session_task),err))return false;
   }
   if(!work.take(0))return false;
@@ -191,7 +195,8 @@ bool validate_session(const session_cursor& s,const epoch& e,const values* model
      (model&&(p.revision>model->revision||s.pass_revision>model->revision)))
     return fail(err,errc::invalid_graph,0,"local session scheduling boundary is inconsistent");
   for(size_t i=0;i<s.tasks.size();++i){
-    if(!work.take())return false;const auto& t=s.tasks[i];
+    if(!work.take())return false;
+    const auto& t=s.tasks[i];
     if(t.key!=i||t.key>=e.part_roles.size()||t.attempts>p.attempts||(t.attempts&&!t.last_attempt)||t.last_attempt>p.attempts||
        t.enrichment_chains>chains||t.part_rounds>o.max_part_rounds||
        (t.retired&&e.part_roles[i]!=uint8_t(rs_conditional_port_role::optional)))
