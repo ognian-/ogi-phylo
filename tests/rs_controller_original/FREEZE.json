@@ -1,14 +1,14 @@
 {
-  "packet": "independent-rs-controller-original-v4",
-  "predecessor": "frozen original-rs-controller-v3 and runtime artifacts preserved unchanged",
-  "predecessor_clean_review": "rs-controller-original-v3-clean-review.json SHA256 5fe8d416975eef6de8f974ac1d5fc757d80850dab39942ada663f37fb74ce295: HOLD only H4 unsupported ordinary-only first-step J equality, no Source claim",
-  "caller_premise_delta": "authored post-restore J is nondecreasing from actual bootstrap J within the same held ceiling; snapshot actual post-restore trial accounting and require pure advance0/discard preserve it; separate native exact saved-J archive roundtrip and all13/UA6 gates held",
+  "packet": "independent-rs-controller-original-v5",
+  "predecessor": "frozen original-rs-controller-v4 and runtime artifacts preserved unchanged",
+  "predecessor_clean_review": "rs-controller-original-v4-clean-review.json SHA256 9d7fcf18b2153eab09ac390925963eb0095a890bf1ee0428264727b1ef586ffa: PASS_STATIC_SCOPED_CONTROLLER, no Source claim",
+  "caller_premise_delta": "completed fair roster does not guarantee numeric retained-pool bracket availability; when both numeric flags are true exact current retained-pool domain/revision/0/0 remains required, otherwise explicit OMITTED; all mandatory18-key/fullgrammar0/0/identity/language/coldhistory gates held",
   "guard_delta": ["H1 exact cancelled catalog/full word-score/current carrier preservation", "H2 external seam carrier full original-observation reread", "H3 actual bootstrap13/UA6 and later output<=13/UA6", "positive saved ordinary attempts/finished/work assertion"],
   "source_gate": "Parent-attested integrated Release 7f5c5ba build PASS before executable body authoring",
   "author_execution": "none: no project-native configure/build/test/scorer process",
   "source_blind": "public declarations/operator contracts and released independent fixture helpers only",
   "clean_review": "pending Root-arranged independent clean peer",
-  "advisory_static_review": "predecessor mathematical/API/guard scope carried except H4; v4 narrow actual-J observation awaits clean review",
+  "advisory_static_review": "predecessor scope carried; v5 optional retained-pool observation awaits clean review",
   "native_runtime_pass": false,
   "root_only_actions": ["register", "build", "run", "sanitize", "commit"],
   "entry_points": [
@@ -17,6 +17,6 @@
     "rs_fast_seam_original",
     "rs_authored_controller_original FRESH_DIRECTORY"
   ],
-  "known_conditional_obligation": "unequal full-grammar12 versus retained-pool14 bracket assertion runs only when both public bracket results are available; otherwise runtime output explicitly reports omission",
+  "known_conditional_obligation": "unequal grammar12/pool14 diagnostic and fair retained-pool0/0 numeric check are conditional on their public availability flags, with explicit OMITTED output; fair fullgrammar0/0 and18keys remain mandatory",
   "copied_helper_delta": "app386_original/fixture.hpp transport port guard only: <16 becomes <=32; math/word enumeration unchanged"
 }

@@ -1,0 +1,13 @@
+{
+  "predecessor": "original-rs-controller-v4",
+  "predecessor_clean_review": "rs-controller-original-v4-clean-review.json",
+  "predecessor_clean_review_sha256": "9d7fcf18b2153eab09ac390925963eb0095a890bf1ee0428264727b1ef586ffa",
+  "public_caller_premise": "completed schedule/full-grammar identity does not guarantee numeric retained-pool bracket; availability is optional and no synthetic bracket is published",
+  "changed_code": "finish_fair(): numeric pool check runs only if lower_available and upper_verified. If available, retain exact retained_pool domain/current revision/LB0/UB0 and LB<=pool-specificUB. Otherwise print explicit OMITTED. Mandatory fullgrammar revision and0/0,18keys/completion/identity/exactlanguage/coldhistory remain.",
+  "held": ["v4 directory and runtime artifacts", "actual optimum pools and later6-to3 control", "coupled14-to13/UA6 and fullgrammarLB12", "full18-key roster/schedule/identity/completion", "fullgrammar0/0 and current revision", "all language/accounting/cold continuation/H1-H4/13UA6 guards", "authored and fast/seam CPP bodies", "controller_fixture.hpp and all math/helpers", "all limits/public pins/contracts", "registration.cmake", "prior DELTA files"],
+  "metadata_changes": ["README.md", "FREEZE.json", "MANIFEST.sha256", "V5-DELTA.json"],
+  "exact_pair": ["../original-rs-controller-v4-to-v5.patch", "../original-rs-controller-v5-to-v4.patch"],
+  "author_project_native_execution": 0,
+  "author_Producer_private_Source_raw_ELF_reads": 0,
+  "source_bug_claim": false
+}

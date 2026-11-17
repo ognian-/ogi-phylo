@@ -1,4 +1,15 @@
-# Complete RS controller: independent Original v4
+# Complete RS controller: independent Original v5
+
+V5 scopes the fair-roster retained-pool bracket to its actual public availability.
+Root confirms a completed schedule can retain a verified full-grammar bracket
+and identity without publishing a numerical retained-pool bracket. If both pool
+numeric availability flags are true, the constant-zero fixture still requires
+the exact current retained-pool domain/revision and LB0/UB0. Otherwise it prints
+an explicit OMITTED record. Eighteen distinct task keys, completion, verified
+full-grammar0/0, identity, exact language, paid prefixes and cold-history checks
+remain mandatory. The actual optimum-pool controls6→3 and coupled14→13 remain
+unchanged. V4 and its runtime artifacts are preserved. No new phase/profile or
+synthetic bound is required, and no Source change or claim is made.
 
 V4 addresses only H4 from the v3 clean review
 E/rs-controller-original-v3-clean-review.json (SHA256
