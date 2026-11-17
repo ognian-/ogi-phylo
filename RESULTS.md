@@ -22560,3 +22560,40 @@ See [operator guide](STARTMAT-DRIFT.md),
 [delivery report](../ogi-phylo-results/startmat-drift-delivery.sph8fovk/DELIVERY-RESULTS.md),
 [matched records](../ogi-phylo-results/startmat-drift-delivery.sph8fovk/final-drift-s2000-comparison.json)
 and [sanitizer checkpoint](../ogi-phylo-results/startmat-drift-delivery.sph8fovk/final-drift-s2000-sanitizer-checkpoint.json).
+
+
+### Productive SPR in the ordinary sample/optimize/merge loop (2026-11-17)
+
+Ordinary concrete whole-tree minimum-record K1 optimization now uses the shared
+productive native core by default. Fresh sampled TREEs own cumulative finite
+strict/radius/neutral allowances; baselines and changed verified endpoints are
+ingested in order, including equal-TOTAL endpoints. Original sampled objectives,
+refresh seeds/all next-active rows, logical IDs and saved policy binding remain
+explicit. Specialized policies and legacy drift retain their contracts. Shared
+workers cover admitted Fitch lanes without nested worker multiplication.
+
+Closed independent default/native/authored tests exhaust complete tiny-DAG display
+languages, distinguishing actual assigned TOTAL/UA from topology optima and raw
+objectives. They cover strict2→1 and refreshed-basis1, neutral retention, G8/V8
+with workers4/count1, node-growth bounds, caps/refusals/cancellation, continuation,
+ownership and normal fresh reload. They exposed two repaired production defects:
+input node limits leaking into MAIN growth and the ordinary continuation marker.
+All failures and narrowly reviewed Source/Oracle repairs remain external.
+
+Release and final ASan(leaks enabled), nonrecovering UBSan and TSan each pass12
+affected controls. Final bounded real loops independently validate seedtree
+strict1609/UA1 (30commits), pulses1607/UA1 (59neutral/75total commits), and
+startmat59805/UA2 (132commits,17.816s). These are finite R2/R4 integration runs,
+not a new matched reference comparison or global-convergence claim. Original
+full observations, independent all-coordinate scores, actual assigned net wire
+counts, native reload and host MAT/matOptimize-r0 score/topology checks pass.
+
+Canonical merged projection does not promise original optional reference labels
+or archival donor annotations; exact sequence/fixed boundary and concrete named
+observations remain checked. No campaign count, full RS/parity, production/release
+certification or other-track completion is added. No push.
+
+See [operator guide](STARTMAT-DRIFT.md),
+[closed consumer](tests/startmat_loop_delivery/README.md),
+[integration evidence](../ogi-phylo-results/productive-loop-integration.cg1_tzsc/RESULTS.md)
+and [final sanitizer checkpoint](../ogi-phylo-results/productive-loop-integration.cg1_tzsc/integrated-v6-final1-sanitizer-checkpoint.json).

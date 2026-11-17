@@ -20487,3 +20487,26 @@ existing broader RS and non-ML parity directions; this is a standalone completed
 subgoal, without a new campaign/goal or a full RS/parity/release claim. The
 profile-guided typed K-mask proposal remains external and unselected; no new
 implementation is admitted by this completion note.
+
+
+### Completed standalone ordinary productive-loop integration (2026-11-17)
+
+The concrete whole-tree minimum-record K1 automatic route now defaults to the
+shared productive SPR core. It retains ordered baseline/neutral endpoint
+ingestion, original-objective patience, bounded refresh and source logical IDs;
+strict/radius/pulse caps belong to one fresh TREE, with one shared worker group.
+Explicit specialized policies and legacy drift keep their own semantics.
+
+Reviewed production and closed independent consumers are committed. Input search
+bounds are separate from MAIN/output growth limits; admitted continuation markers
+match the public contract. Twelve affected Release controls and the final
+ASan(leaks1)/nonrecovering UBSan/TSan checkpoint pass. Real seedtree/startmat
+loops, full concrete observations, actual TOTAL/UA, owned native reload and host
+MAT cross-checks are recorded in [RESULTS](RESULTS.md) and
+[external integration evidence](../ogi-phylo-results/productive-loop-integration.cg1_tzsc/RESULTS.md).
+
+Follow [STARTMAT-DRIFT](STARTMAT-DRIFT.md) for the ordinary default and explicit
+inner-pulse controls. Canonical merged reference labels/archive annotations are
+outside the concrete genomic projection guarantee. Full RS/non-ML parity and
+release qualification remain unfinished; this task adds no campaign or batch
+completion count and no universal drift budget. Local commits only, no push.
