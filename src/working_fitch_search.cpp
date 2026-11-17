@@ -871,9 +871,11 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
     auto cutoff=limits.allow_equal?limits.strict_upper:limits.strict_upper-1;
     if(out.found&&out.total<cutoff)cutoff=out.total; // Weak bound retains ALL endpoint-ID/seed ties.
     if(limits.allow_equal&&cutoff>=index_->score_)return true;
-    uint64_t extent{};
+    uint64_t extent{},posting_extent{};
     if(!cohort.numeric_priority_ready||!checked_mul(index_->sites_.size(),4,extent)||
         extent!=index_->leaf_allele_counts_.size()||extent!=index_->allele_hulls_.size()||
+        !checked_add(extent,1,posting_extent)||posting_extent!=index_->leaf_posting_offsets_.size()||
+        index_->leaf_posting_offsets_[0]!=0||index_->leaf_posting_offsets_[size_t(extent)]!=index_->leaf_posting_ranks_.size()||
         region>=index_->dense_.size()||!index_->dense_[size_t(region)])
       return fail(err,errc::invalid_graph,region,"wide region needs its complete current leaf/forest basis");
     const auto row=index_->dense_[size_t(region)]-1,source_row=index_->dense_[size_t(src)]-1;
@@ -897,6 +899,37 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
       sparse_cell source{};
       if(!index_->numeric_value(cohort,source_row,site,source,err)||!add(observed.numeric_source_lookups,1,err))return false;
       if(!source.mask||source.mask>15)return fail(err,errc::invalid_graph,site,"wide region source mask is invalid");
+      const auto reference=index_->sparse_.reference(size_t(site));
+      if(!reference||reference>8||(reference&(reference-1)))
+        return fail(err,errc::invalid_graph,site,"wide region posting reference is not concrete");
+      const auto count_nonreference=[&](unsigned state,uint64_t& count) noexcept {
+        count=0;if(!take())return false;
+        const auto at=size_t(site)*4+state;
+        if(!index_->leaf_allele_counts_[at])return true;
+        const auto hull=index_->allele_hulls_[at];
+        if(hull.first>=hull.last||hull.last>index_->physical_leaves_)
+          return fail(err,errc::invalid_graph,site,"wide region positive posting hull is invalid");
+        if(hull.first>=core.last||hull.last<=core.first)return true;
+        const auto first=index_->leaf_posting_offsets_[at],last=index_->leaf_posting_offsets_[at+1];
+        if(first>last||last>index_->leaf_posting_ranks_.size()||last-first!=index_->leaf_allele_counts_[at])
+          return fail(err,errc::invalid_graph,site,"wide region posting slice differs from its leaf count");
+        const auto lower_bound=[&](uint64_t target,uint64_t& result) noexcept {
+          auto lo=first,hi=last;
+          while(lo<hi){
+            if(!take())return false;
+            const auto mid=lo+(hi-lo)/2,rank=index_->leaf_posting_ranks_[size_t(mid)];
+            if(rank>=index_->physical_leaves_)
+              return fail(err,errc::invalid_graph,site,"wide region posting rank is outside its leaf universe");
+            if(rank<target)lo=mid+1;else hi=mid;
+          }
+          result=lo;return true;
+        };
+        uint64_t lo{},hi{};
+        if(!lower_bound(core.first,lo)||!lower_bound(core.last,hi))return false;
+        if(hi<lo||hi-lo>core.last-core.first)
+          return fail(err,errc::invalid_graph,site,"wide region posting range count is invalid");
+        count=hi-lo;return true;
+      };
       bool absent=true;
       for(unsigned state=0;state<4;++state)if(source.mask&(1U<<state)){
         if(!take())return false;
@@ -905,7 +938,20 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
         const auto hull=index_->allele_hulls_[at];
         if(hull.first>=hull.last||hull.last>index_->physical_leaves_)
           return fail(err,errc::invalid_graph,site,"wide region positive allele hull is invalid");
-        if(hull.first<core.last&&core.first<hull.last){absent=false;break;}
+        if(hull.first>=core.last||hull.last<=core.first)continue;
+        uint64_t count{};
+        if(reference==uint8_t(1U<<state)){
+          uint64_t nonreference{};
+          for(unsigned other=0;other<4;++other)if(other!=state){
+            if(!count_nonreference(other,count))return false;
+            if(!checked_add(nonreference,count,nonreference))
+              return fail(err,errc::overflow,site,"wide region nonreference range sum overflows");
+          }
+          if(nonreference>core.last-core.first)
+            return fail(err,errc::invalid_graph,site,"wide region reference complement underflows");
+          count=(core.last-core.first)-nonreference;
+        }else if(!count_nonreference(state,count))return false;
+        if(count){absent=false;break;}
       }
       if(!absent)continue;
       sparse_cell inside{};

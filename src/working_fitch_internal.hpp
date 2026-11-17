@@ -66,6 +66,9 @@ class scan_index {
   // Immutable preparation snapshot. A retained nonempty Core certifies that
   // this clade's INDUCED topology has not changed; its incoming edge may move.
   buffer<subtree_shape> subtree_shapes_;
+  // ON-only immutable CSR: concrete NONreference physical-leaf DFS ranks.
+  // Four slices per site; the reference slice is empty (queried by complement).
+  buffer<uint64_t> leaf_posting_offsets_,leaf_posting_ranks_;
   uint64_t physical_leaves_{};
   bool leaf_allele_counts_ready_{};
   sparse_support sparse_;
@@ -86,7 +89,7 @@ class scan_index {
   void observe_preparation(working_fitch_index_metrics&,uint64_t concurrent_payload=0) const noexcept;
   bool initialize_sparse(working_fitch_index_metrics&,error&,ogi::stop_token={}) noexcept;
   void refresh_sparse_metrics() noexcept;
-  bool initialize_leaf_allele_counts(const working_tree&,working_fitch_index_metrics&,error&,ogi::stop_token) noexcept;
+  bool initialize_leaf_allele_counts(const working_tree&,working_fitch_index_metrics&,error&,ogi::stop_token,uint64_t concurrent_payload) noexcept;
   bool invalidate_leaf_cores(const working_tree&,const spr_result&,error&,ogi::stop_token) noexcept;
   bool prepare_common(const working_tree&,const fitch_options&,working_fitch_leaf_access,
                       working_fitch_index_metrics&,error&,const support_row_plan*,bool,ogi::stop_token,bool event_sparse=false,event_leaf_reuse* =nullptr) noexcept;
@@ -253,7 +256,8 @@ class scan_index {
   explicit scan_index(memory_budget& memory,uint64_t growth_rows=0,bool enable_wide_regions=false) noexcept : memory_{memory},
     dense_{memory,true},order_{memory,true},parents_{memory,true},costs_{memory,true},
     sites_{memory,true},masks_{memory,true},support_rows_{memory,true},support_cache_{memory,true},
-    leaf_allele_counts_{memory,true},leaf_cores_{memory,true},allele_hulls_{memory,true},subtree_shapes_{memory,true},sparse_{memory},
+    leaf_allele_counts_{memory,true},leaf_cores_{memory,true},allele_hulls_{memory,true},subtree_shapes_{memory,true},
+    leaf_posting_offsets_{memory,true},leaf_posting_ranks_{memory,true},sparse_{memory},
     growth_rows_{growth_rows},growth_remaining_{growth_rows},wide_regions_{enable_wide_regions} {}
   scan_index(const scan_index&)=delete;
   scan_index& operator=(const scan_index&)=delete;
