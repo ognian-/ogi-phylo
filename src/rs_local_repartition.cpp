@@ -36,17 +36,20 @@ template<class S> struct operation {
   }
 };
 template<class T,class O> bool append(buffer<T>& bank,const T& value,memory_budget& memory,O& op,uint64_t& phase) noexcept {
-  if(!op.take(phase)||!bank.push(value,op.err))return false;memory.note_copy(sizeof(T));return true;
+  if(!op.take(phase)||!bank.push(value,op.err))return false;
+  memory.note_copy(sizeof(T));return true;
 }
 template<class T,class O> bool copy_bank(buffer<T>& out,const buffer<T>& in,memory_budget& memory,O& op,uint64_t& phase) noexcept {
   if(!out.reserve(in.size(),op.err))return false;
-  for(const auto& value:in)if(!append(out,value,memory,op,phase))return false;return true;
+  for(const auto& value:in)if(!append(out,value,memory,op,phase))return false;
+  return true;
 }
 bool valid_kernel(rs_context_limits k) noexcept {
   return k.work.max_work&&k.max_classes&&k.tile_classes&&k.tile_classes<=64;
 }
 template<class O> bool children(const rs_fold& source,uint64_t cut,uint64_t (&out)[2],O& op,uint64_t& phase) noexcept {
-  if(!op.take(phase))return false;const auto* node=source.node(cut);
+  if(!op.take(phase))return false;
+  const auto* node=source.node(cut);
   if(!node||node->logical_leaf!=none||node->partition_count!=1)
     return fail(op.err,errc::unsupported,cut,"repartition requires an exact fixed binary internal clade");
   const auto* part=source.partition(node->partitions_begin);
@@ -64,7 +67,8 @@ template<class O> bool clade_members(const rs_fold& source,uint64_t cut,local::v
   for(uint64_t i=0;i<range.count;++i){if(!op.take(phase))return false;
     if(!source.next_clade(cursor,member)||(i&&member<=previous)||member>=out.leaves)
       return fail(op.err,errc::invalid_graph,cut,"repartition clade membership is not exact and canonical");
-    if(!append(out.members,member,out.memory,op,phase))return false;previous=member;
+    if(!append(out.members,member,out.memory,op,phase))return false;
+    previous=member;
   }
   if(!op.take(phase))return false;
   return !source.next_clade(cursor,member)||fail(op.err,errc::invalid_graph,cut,"repartition clade membership exceeds its extent");
@@ -77,7 +81,8 @@ template<class O> bool fixed_context(const rs_fold& source,uint64_t cut,local::v
   if(!append(stack,frame{cut},scratch,op,phase))return false;
   uint64_t result{};
   while(!stack.empty()){
-    if(!op.take(phase))return false;auto& current=stack[stack.size()-1];const auto* node=source.node(current.cut);
+    if(!op.take(phase))return false;
+    auto& current=stack[stack.size()-1];const auto* node=source.node(current.cut);
     if(!node)return fail(op.err,errc::invalid_graph,current.cut,"repartition subtree node is absent");
     if(node->logical_leaf!=none){
       result=out.nodes.size()-context.nodes.first;
@@ -94,7 +99,8 @@ template<class O> bool fixed_context(const rs_fold& source,uint64_t cut,local::v
     }else{
       const rs_conditional_annotation binary{rs_conditional_annotation_kind::binary,0,current.left,result};
       result=out.nodes.size()-context.nodes.first;
-      if(!append(out.nodes,binary,out.memory,op,phase))return false;stack.pop();
+      if(!append(out.nodes,binary,out.memory,op,phase))return false;
+      stack.pop();
     }
   }
   context.nodes.count=out.nodes.size()-context.nodes.first;
@@ -104,7 +110,8 @@ template<class O> bool old_partition(const local::values& old,const local::parti
   auto copied=part;
   for(unsigned side=0;side<2;++side){copied.contexts[side]={out.contexts.size(),part.contexts[side].count};
     for(uint64_t i=0;i<part.contexts[side].count;++i){
-      if(!op.take(phase))return false;auto context=old.contexts[size_t(part.contexts[side].first+i)];
+      if(!op.take(phase))return false;
+      auto context=old.contexts[size_t(part.contexts[side].first+i)];
       const auto input=context.nodes;context.nodes.first=out.nodes.size();
       for(uint64_t n=0;n<input.count;++n)
         if(!append(out.nodes,old.nodes[size_t(input.first+n)],out.memory,op,phase))return false;
@@ -268,7 +275,8 @@ struct copy_observer {
 } // namespace
 bool rs_local_domain::repartition_part(rs_local_query_basis expected,uint64_t parent,rs_local_repartition_limits requested,
     rs_local_repartition_metrics& report,error& err,ogi::stop_token caller) noexcept {
-  report={};err={};if(!data_||!generation_)return fail(err,errc::invalid_graph,0,"repartition requires a current owner");
+  report=rs_local_repartition_metrics{};err={};
+  if(!data_||!generation_)return fail(err,errc::invalid_graph,0,"repartition requires a current owner");
   auto& live=*data_;rs_local_domain_access::refresh(live);report.domain=live.progress;report.retained=live.verification.completed;
   if(expected.owner!=this||expected.generation!=generation_||expected.revision!=live.model.revision){report.stale=true;
     return fail(err,errc::invalid_graph,expected.revision,"repartition basis is stale");}
