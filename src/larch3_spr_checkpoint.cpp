@@ -96,6 +96,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       operation.optimizer.include_ancestors&=options_.spr_optimizer.include_ancestors;
       operation.optimizer.normalize_zero_edges&=options_.spr_optimizer.normalize_zero_edges;
       operation.optimizer.wide_regions&=options_.spr_optimizer.wide_regions;
+      operation.optimizer.neutral_cohort_reuse&=options_.spr_optimizer.neutral_cohort_reuse;
     }
     operation.productive=true;
   }
@@ -119,6 +120,8 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     return fail(err,errc::invalid_graph,0,"SPR checkpoint max_commits must be positive");
   if(!operation.productive&&(operation.optimizer.neutral_pulses||operation.optimizer.max_radius||operation.optimizer.wide_regions))
     return fail(err,errc::invalid_graph,0,"SPR neutral pulses, radius growth and wide regions require the productive optimizer");
+  if(!operation.productive&&operation.optimizer.neutral_cohort_reuse)
+    return fail(err,errc::invalid_graph,0,"SPR neutral cohort reuse requires the productive optimizer");
   if(operation.max_commits>1&&options_.radius_scoring!=working_fitch_scoring::affected_ancestors)
     return fail(err,errc::invalid_graph,0,"multi-commit SPR checkpoint requires indexed scoring");
   if(operation.productive&&(options_.radius_scoring!=working_fitch_scoring::affected_ancestors||

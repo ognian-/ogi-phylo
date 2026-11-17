@@ -113,6 +113,7 @@ void usage(FILE* out) {
     "  --spr-max-radius N   productive local radius growth before first pulse; 0/default keeps the declared radius fixed.\n"
     "  --spr-wide-regions on|off   opt-in region bounds for productive wider-radius search (default off).\n"
     "  --spr-neutral-pulses N --spr-neutral-steps N --spr-neutral-pairs N --spr-neutral-seed N\n"
+    "  --spr-neutral-cohort-reuse on|off   productive opt-in: after the seeded first choice, try eligible remaining cohort representatives once in cohort index order; changes trajectory (default off).\n"
     "    productive only; pulses=0 keeps strict defaults, steps=1 equal-TOTAL edit/pulse, pairs=1000000 cumulative, seed=2718.\n"
     "    Seeds admit all uint64 values. Strict pulse gains resume full strict scans; all edits share retain(COMMITS), source/pair/work/time caps.\n"
     "  --spr-progress-every N   stderr after each N actual productive commits; 0/default disables. Final owned PB capture stays separate.\n"
@@ -493,6 +494,10 @@ int main(int argc, char** argv) {
       if(!strcmp(value,"on"))options.spr_optimizer.normalize_zero_edges=true;
       else if(!strcmp(value,"off"))options.spr_optimizer.normalize_zero_edges=false;
       else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--spr-neutral-cohort-reuse")) {
+      if(!strcmp(value,"on"))options.spr_optimizer.neutral_cohort_reuse=true;
+      else if(!strcmp(value,"off"))options.spr_optimizer.neutral_cohort_reuse=false;
+      else{usage(stderr);return 2;}
     } else if (!strcmp(key,"--spr-wide-regions")) {
       if(!strcmp(value,"on"))options.spr_optimizer.wide_regions=true;
       else if(!strcmp(value,"off"))options.spr_optimizer.wide_regions=false;
@@ -578,7 +583,8 @@ int main(int argc, char** argv) {
       else { usage(stderr); return 2; }
     }
   }
-  if((options.spr_optimizer.max_radius||options.spr_optimizer.neutral_pulses||options.spr_optimizer.wide_regions||progress_every)&&!options.spr_productive_optimizer){
+  if((options.spr_optimizer.max_radius||options.spr_optimizer.neutral_pulses||options.spr_optimizer.wide_regions||
+      options.spr_optimizer.neutral_cohort_reuse||progress_every)&&!options.spr_productive_optimizer){
     usage(stderr);return 2;
   }
   if(bool(publication_prefix)!=bool(publication_bytes)||bool(publication_prefix)!=bool(publication_count)){

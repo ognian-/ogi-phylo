@@ -421,7 +421,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       if(value>=threshold){result=value%bound;return true;}
     }
   };
-  const auto pulse=[&](uint64_t) noexcept {
+  const auto pulse=[&](uint64_t boundary_id) noexcept {
     invalidate_no_gain();report.completed=report.converged=false;
     if(report.neutral_pulses_started==options.neutral_pulses){
       report.stop=radius_spr_optimizer_stop::neutral_pulse_limit;finished=true;return true;
@@ -529,17 +529,31 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
         if(stop.stop_requested())return false;
         finished=true;return true;
       }
+      if(options.neutral_cohort_reuse&&!strict_gain&&!limited&&chosen<count&&equal_steps<options.neutral_steps){
+        bool complete_cohort=true;
+        for(size_t i=0;i<count;++i)complete_cohort&=jobs[i].completed&&candidates[i].complete;
+        if(complete_cohort)for(size_t i=0;i<count;++i){
+          if(i==chosen||!candidates[i].found)continue;
+          if(equal_steps==options.neutral_steps)break;
+          // Extra representatives have no one-paid-prefix exception. Their
+          // old scores/radius relations are stale after each committed edit.
+          if(boundary()){if(stop.stop_requested())return false;finished=true;return true;}
+          if(!add(report.neutral_cohort_reuse_attempts,1,err))return false;
+          const auto previous=report.score;const auto accepted=accept(candidates[i]);
+          if(accepted<0)return false;
+          if(accepted){
+            if(!add(report.neutral_cohort_reuse_commits,1,err))return false;
+            strict_gain=report.score<previous;if(!strict_gain)++equal_steps;
+          }
+          if(boundary()){if(stop.stop_requested())return false;finished=true;return true;}
+          if(strict_gain)break;
+        }
+      }
       if(strict_gain)break;
       if(limited){report.stop=radius_spr_optimizer_stop::neutral_pair_limit;finished=true;return true;}
     }
     ++report.neutral_pulses_completed;
-    // Alternative policy: let the next FULL strict pass examine pulse-born
-    // refinements before ordinary pass-end normalization. Preserve the same
-    // joined stop gate that normalize() would run when normalization is ON.
-    if(options.normalize_zero_edges&&boundary()){
-      if(stop.stop_requested())return false;
-      finished=true;return true;
-    }
+    bool normalized{};if(!normalize(boundary_id,normalized))return false;
     // Pulse scans never certify strict no-gain and never seed its reuse bits.
     invalidate_no_gain();full=true;active.clear();return true;
   };

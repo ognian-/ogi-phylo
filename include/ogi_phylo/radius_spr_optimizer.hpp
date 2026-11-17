@@ -43,6 +43,12 @@ struct radius_spr_optimizer_options {
   // bounds. Default false preserves the existing preparation/memory profile.
   // Only current, fully depth-covered clades with admitted raw pair caps skip.
   bool wide_regions{};
+  // Optional bounded reuse of a COMPLETE neutral cohort that hit no limit.
+  // Keep its first winner/draw, then try each other found representative once
+  // in ascending cohort index, with fresh current TOTAL/UA and no new draws or
+  // source searches. A fresh strict gain exits immediately to FULL descent.
+  // This changes the seeded trajectory; it is not uniform over neutral pairs.
+  bool neutral_cohort_reuse{};
 };
 struct radius_spr_optimizer_lane {
   // Read-only source searches share the immutable current index/topology.
@@ -96,6 +102,10 @@ struct radius_spr_optimizer_report {
   fitch_metrics assignment{};
   fitch_validation_metrics verification{};
   spr_result last_move{};
+  // Extra representatives actually submitted to current accept(), after its
+  // boundary gate; commits counts returned1, including a newly strict gain.
+  // Both are zero with neutral_cohort_reuse OFF; failed prefixes are retained.
+  uint64_t neutral_cohort_reuse_attempts{},neutral_cohort_reuse_commits{};
 };
 struct radius_spr_optimizer_accepted_event {
   // Stable WORK slot IDs, not SOURCE graph IDs. old_parent can become inactive;
