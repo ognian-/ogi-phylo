@@ -562,6 +562,7 @@ void scan_index::release() noexcept {
   leaf_cores_=buffer<leaf_interval>{memory_,true};allele_hulls_=buffer<leaf_interval>{memory_,true};physical_leaves_=0;
   subtree_shapes_=buffer<subtree_shape>{memory_,true};
   leaf_posting_offsets_=buffer<uint64_t>{memory_,true};leaf_posting_ranks_=buffer<uint64_t>{memory_,true};
+  region_site_offsets_=buffer<uint64_t>{memory_,true};region_mask_sites_=buffer<uint64_t>{memory_,true};
   sparse_.reset();
   sparse_payload_=sparse_records_=0;
 }
@@ -575,7 +576,7 @@ uint64_t scan_index::retained_payload_bytes() const noexcept {
   auto bytes=payload_bound(masks_.capacity(),sites_.capacity(),sizeof(int32_t));
   const uint64_t counts[]{dense_.capacity(),order_.capacity(),parents_.capacity(),costs_.capacity(),
     support_rows_.capacity(),support_cache_.capacity(),leaf_allele_counts_.capacity(),
-    leaf_posting_offsets_.capacity(),leaf_posting_ranks_.capacity()};
+    leaf_posting_offsets_.capacity(),leaf_posting_ranks_.capacity(),region_site_offsets_.capacity(),region_mask_sites_.capacity()};
   for (const auto count:counts) bytes=payload_bound(bytes,count,sizeof(uint64_t));
   bytes=payload_bound(bytes,leaf_cores_.capacity(),sizeof(leaf_interval));
   bytes=payload_bound(bytes,allele_hulls_.capacity(),sizeof(leaf_interval));
@@ -645,6 +646,8 @@ void scan_index::observe_preparation(working_fitch_index_metrics& out,uint64_t c
   out.workspace_bytes=payload_bound(out.workspace_bytes,subtree_shapes_.capacity(),sizeof(subtree_shape));
   out.workspace_bytes=payload_bound(out.workspace_bytes,leaf_posting_offsets_.capacity(),sizeof(uint64_t));
   out.workspace_bytes=payload_bound(out.workspace_bytes,leaf_posting_ranks_.capacity(),sizeof(uint64_t));
+  out.workspace_bytes=payload_bound(out.workspace_bytes,region_site_offsets_.capacity(),sizeof(uint64_t));
+  out.workspace_bytes=payload_bound(out.workspace_bytes,region_mask_sites_.capacity(),sizeof(uint64_t));
   // Combine CURRENT external leases with this phase, then take the maximum.
   // Adding them to an already-combined historical peak would count cells twice
   // after they have moved from the saved owner into this sparse index.
@@ -661,7 +664,7 @@ bool scan_index::initialize_leaf_allele_counts(const working_tree& tree,working_
   leaf_allele_counts_ready_=false;
   if(!sparse_.initialized()||sparse_.site_count()!=sites_.size()||order_.size()>sparse_.row_capacity()||
       tree.node_slots()!=dense_.size()||!leaf_allele_counts_.empty()||!leaf_cores_.empty()||!allele_hulls_.empty()||!subtree_shapes_.empty()||
-      !leaf_posting_offsets_.empty()||!leaf_posting_ranks_.empty())
+      !leaf_posting_offsets_.empty()||!leaf_posting_ranks_.empty()||!region_site_offsets_.empty()||!region_mask_sites_.empty())
     return fail(err,errc::invalid_graph,0,"private-leaf counts need the completed fresh sparse baseline");
   const auto stopped=[&](uint64_t at) noexcept {
     return !stop.stop_requested()||fail(err,errc::unsupported,at,"private-leaf count preparation cancelled");
@@ -872,6 +875,50 @@ bool scan_index::initialize_leaf_allele_counts(const working_tree& tree,working_
       if(!stopped(at))return false;
       if(posting_next[at]!=leaf_posting_offsets_[at+1])
         return fail(err,errc::invalid_graph,at,"wide leaf posting slice is incomplete");
+    }
+    uint64_t region_offsets{};
+    if(!checked_add(dense_.size(),1,region_offsets)||!checked_mul(region_offsets,sizeof(uint64_t),bytes)||bytes>__SIZE_MAX__)
+      return fail(err,errc::overflow,0,"wide region site offsets overflow");
+    if(!region_site_offsets_.resize(size_t(region_offsets),err))return false;
+    memory_.note_copy(bytes);total=0;
+    // Stable NodeIDs can differ from parent-before-child row ordinals. Empty
+    // historical slots get empty slices; newly appended IDs have no slice.
+    for(size_t id=0;id<dense_.size();++id){
+      if(!stopped(id))return false;
+      region_site_offsets_[id]=total;memory_.note_copy(sizeof(uint64_t));
+      if(!dense_[id])continue;
+      const auto row=dense_[id]-1;
+      if(row>=order_.size()||order_[size_t(row)]!=id)
+        return fail(err,errc::invalid_graph,id,"wide region site row identity differs");
+      const auto* value=sparse_.row_at(size_t(row));
+      if(!value)return fail(err,errc::invalid_graph,id,"wide region site row is absent");
+      uint64_t previous=spr_no_id;
+      for(const auto& cell:value->cells){
+        if(!stopped(cell.site))return false;
+        if(cell.site>=sites_.size()||(previous!=spr_no_id&&cell.site<=previous)||!cell.mask||cell.mask>15)
+          return fail(err,errc::invalid_graph,cell.site,"wide region site stream is not ordered or has an invalid mask");
+        previous=cell.site;
+        if(cell.mask!=sparse_.reference(size_t(cell.site))&&!checked_add(total,1,total))
+          return fail(err,errc::overflow,cell.site,"wide region site count overflows");
+      }
+    }
+    region_site_offsets_[dense_.size()]=total;memory_.note_copy(sizeof(uint64_t));
+    if(!checked_mul(total,sizeof(uint64_t),bytes)||bytes>__SIZE_MAX__)
+      return fail(err,errc::overflow,total,"wide region site pool overflows");
+    if(!region_mask_sites_.resize(size_t(total),err))return false;
+    memory_.note_copy(bytes);
+    for(size_t id=0;id<dense_.size();++id){
+      if(!stopped(id))return false;
+      auto next=region_site_offsets_[id];const auto last=region_site_offsets_[id+1];
+      if(next>last||last>region_mask_sites_.size())
+        return fail(err,errc::invalid_graph,id,"wide region site slice exceeds its pool");
+      if(dense_[id])for(const auto& cell:sparse_.row_at(size_t(dense_[id]-1))->cells){
+        if(!stopped(cell.site))return false;
+        if(cell.mask==sparse_.reference(size_t(cell.site)))continue;
+        if(next>=last)return fail(err,errc::invalid_graph,id,"wide region site slice overfills");
+        region_mask_sites_[size_t(next++)]=cell.site;memory_.note_copy(sizeof(uint64_t));
+      }
+      if(next!=last)return fail(err,errc::invalid_graph,id,"wide region site slice is incomplete");
     }
   }
   if(!stopped(order_.size()))return false;

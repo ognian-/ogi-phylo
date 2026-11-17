@@ -69,6 +69,9 @@ class scan_index {
   // ON-only immutable CSR: concrete NONreference physical-leaf DFS ranks.
   // Four slices per site; the reference slice is empty (queried by complement).
   buffer<uint64_t> leaf_posting_offsets_,leaf_posting_ranks_;
+  // ON-only CSR of intrinsic output-mask sites != reference, by ORIGINAL
+  // stable NodeID. Retained Core/shape authority is required before use.
+  buffer<uint64_t> region_site_offsets_,region_mask_sites_;
   uint64_t physical_leaves_{};
   bool leaf_allele_counts_ready_{};
   sparse_support sparse_;
@@ -214,7 +217,8 @@ class scan_index {
     bool begin_virtual_source(const working_tree&,uint64_t,const fitch_options&,
                      working_fitch_index_metrics&,error&,ogi::stop_token) const noexcept;
     bool region_outside(uint64_t region_row,uint64_t saving_site,uint8_t actual_region_mask,
-                     working_fitch_index_metrics&,uint8_t& outside,error&,ogi::stop_token,bool source_coordinate=false) const noexcept;
+                     working_fitch_index_metrics&,uint8_t& outside,error&,ogi::stop_token,bool wide_coordinate=false,
+                     uint64_t region_id=spr_no_id) const noexcept;
     bool whole_radius2_bound(const working_tree&,source_search_limits,working_fitch_index_metrics&,
                      bool& pruned,error&,ogi::stop_token) const noexcept;
     bool evaluate_virtual_destination(const working_tree&,uint64_t,const uint64_t* max_total,
@@ -260,7 +264,8 @@ class scan_index {
     dense_{memory,true},order_{memory,true},parents_{memory,true},costs_{memory,true},
     sites_{memory,true},masks_{memory,true},support_rows_{memory,true},support_cache_{memory,true},
     leaf_allele_counts_{memory,true},leaf_cores_{memory,true},allele_hulls_{memory,true},subtree_shapes_{memory,true},
-    leaf_posting_offsets_{memory,true},leaf_posting_ranks_{memory,true},sparse_{memory},
+    leaf_posting_offsets_{memory,true},leaf_posting_ranks_{memory,true},
+    region_site_offsets_{memory,true},region_mask_sites_{memory,true},sparse_{memory},
     growth_rows_{growth_rows},growth_remaining_{growth_rows},wide_regions_{enable_wide_regions} {}
   scan_index(const scan_index&)=delete;
   scan_index& operator=(const scan_index&)=delete;
