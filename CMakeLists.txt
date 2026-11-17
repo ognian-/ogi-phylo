@@ -2176,3 +2176,7 @@ endif()
 if(BUILD_TESTING)
   include(tests/startmat_spr_delivery/source-best-registration.cmake)
 endif()
+
+if(BUILD_TESTING)
+  include(tests/startmat_spr_delivery/drift-registration.cmake)
+endif()
