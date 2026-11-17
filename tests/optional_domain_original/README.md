@@ -109,7 +109,9 @@ after external wrappers retire. A separate fresh process constructs only literal
 observations/expected value algebra, no original graph/donor folds. It restores
 the exact reduced inventory, complete25-word language, original masks/weights/UA
 and saved W/P/J/RNG/history (plus explicit restore persistence work). A new cold
-query pays fresh work and retains identity without resurrecting optional ports.
+query completes without adoption and pays fresh work without resurrecting optional
+ports. The process-local identity_completion shortcut flag is not a promise for
+an automatic completed no-adoption query and is not required.
 Final owned output survives domain reset. No version-byte, archival annotation,
 global tree optimum, new timing or biological improvement claim is made.
 
