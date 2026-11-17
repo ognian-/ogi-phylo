@@ -9,6 +9,7 @@
 #include "rs_conditional_baseline_internal.hpp"
 #include "rs_conditional_compact_internal.hpp"
 #include "rs_local_contributor_internal.hpp"
+#include "rs_local_seam_factor_internal.hpp"
 #include "rs_clade_remap_internal.hpp"
 #include <ogi/intrusive_ref_count.hpp>
 #include <ogi/utility.hpp>
@@ -495,8 +496,19 @@ struct fragment_owner {
   buffer<fragment_owner*> dependencies;
   explicit fragment_owner(memory_budget& m,uint64_t r) noexcept:memory{m},revision{r},data{m},dependencies{m,true}{}
 };
-bool validate_fragment(const fragment_owner& owner,uint64_t ports,bool outside,meter& work) noexcept {
+bool validate_fragment(const fragment_owner& owner,uint64_t ports,bool outside,meter& work,
+    bool whole_root_alias=false) noexcept {
   const auto& data=owner.data;const auto& grammar=data.grammar;
+  if(whole_root_alias&&(data.root&external_port)){
+    if(!work.take())return false;
+    if(!outside||!data.fragment_mode||!ports||data.external_count!=ports||data.root!=external_port||
+       !grammar.nodes.empty()||!grammar.partitions.empty()||!grammar.slots.empty()||!grammar.children.empty()||
+       !grammar.order.empty()||!grammar.index.empty()||!grammar.members.empty()||!grammar.seeds.empty()||
+       !data.port_nodes.empty()||!data.option_roots.empty()||!data.option_maps.empty()||
+       owner.dependencies.size()!=1||!owner.dependencies[0])
+      return fail(work.err,errc::invalid_graph,0,"retained whole-root outside alias is invalid");
+    return true;
+  }
   if(data.root>=grammar.nodes.size()||grammar.order.size()!=grammar.nodes.size())
     return fail(work.err,errc::invalid_graph,0,"retained chart fragment root/order is invalid");
   buffer<uint8_t> reached{owner.memory,true};if(!reached.resize(grammar.nodes.size(),work.err))return false;
@@ -3281,7 +3293,8 @@ bool compile_annotations(const buffer<rs_conditional_annotation>& nodes,chart_qu
   }
   return !nodes.empty()||fail(work.err,errc::invalid_graph,0,"conditional annotation is empty");
 }
-bool compile_fragment(version& v,uint64_t p,meter& work,copy_scope& copies) noexcept {
+bool compile_fragment(version& v,uint64_t p,meter& work,copy_scope& copies,
+    bool whole_root_alias=false) noexcept {
   if(!work.take(2))return false;
   void* raw=v.memory.allocate(sizeof(fragment_owner),work.err);
   if(!raw)return false;
@@ -3293,8 +3306,10 @@ bool compile_fragment(version& v,uint64_t p,meter& work,copy_scope& copies) noex
   data.external_count=v.ports.size();
   rs_chart_metrics report{};
   if(p==none){if(!compile_annotations(v.outside_tree,data,data.root,work,report))return false;
-    if(data.root&external_port)return fail(work.err,errc::invalid_graph,0,"conditional outside root is selected");
-    data.grammar.nodes[size_t(data.root)].output_root=true;
+    if(data.root&external_port){
+      if(!whole_root_alias||!v.local_mode||data.root!=external_port||v.outside_tree.size()!=1)
+        return fail(work.err,errc::invalid_graph,0,"conditional outside root is selected");
+    }else data.grammar.nodes[size_t(data.root)].output_root=true;
   }else{
     domain local{v.memory};
     rs_scaffold_detail::port row{};
@@ -3312,8 +3327,8 @@ bool compile_fragment(version& v,uint64_t p,meter& work,copy_scope& copies) noex
     if(!compile_port_choices(local,data,0,data.root,work,report))return false;
   }
   if(!copies.nested(report.bounds.source_copy_bytes,work.err))return false;
-  for(const auto child:data.grammar.children){if(!(child&external_port))continue;
-  if(!work.take())return false;
+  const auto retain_dependency=[&](uint64_t child) noexcept {
+    if(!work.take())return false;
     const auto ordinal=child&~external_port;
     if(ordinal>=v.fragments.size()||!v.fragments[size_t(ordinal)])
       return fail(work.err,errc::invalid_graph,ordinal,"conditional child fragment is unavailable");
@@ -3323,14 +3338,19 @@ bool compile_fragment(version& v,uint64_t p,meter& work,copy_scope& copies) noex
     if(old==dependency){seen=true;
     break;
     }}
-    if(seen)continue;
+    if(seen)return true;
     if(!ogi::confined_ref_count_ops::try_retain(dependency->refs))return fail(work.err,errc::resource_limit,ordinal,"conditional fragment reference limit reached");
     if(!f->dependencies.push(dependency,work.err)){rs_chart_builder_detail::drop_fragment(dependency);
     return false;
     }
     if(!copies.note(v.memory,sizeof(dependency),work.err))return false;
-  }
-  if(!rs_chart_builder_detail::validate_fragment(*f,v.ports.size(),p==none,work))return false;
+    return true;
+  };
+  // A zero-node outside alias owns its root fragment just as an ordinary
+  // outside node owns every external child fragment. It adds no tree edge.
+  if((data.root&external_port)&&!retain_dependency(data.root))return false;
+  for(const auto child:data.grammar.children)if((child&external_port)&&!retain_dependency(child))return false;
+  if(!rs_chart_builder_detail::validate_fragment(*f,v.ports.size(),p==none,work,whole_root_alias))return false;
   data.option_roots=buffer<uint64_t>{v.memory,true};
   return true;
 }
@@ -3763,7 +3783,16 @@ bool project(const version& v,projection& out,meter& work,uint64_t& copy_bytes) 
     row.children_begin+=child_base;
       if(!target.nodes.push(row,work.err)||!target.order.push(node_base+i,work.err)||!record(sizeof(row)+sizeof(uint64_t)))return false;
       }
-    if(p==none)data.root=node_base+f.data.root;
+    if(p==none&&(f.data.root&external_port)){
+      if(!work.take(2))return false;
+      const auto index=f.data.root&~external_port;
+      if(index>=data.port_nodes.size()||data.port_nodes[size_t(index)]==none||
+         data.port_nodes[size_t(index)]>=target.nodes.size())
+        return fail(work.err,errc::invalid_graph,index,"conditional outside root alias is unavailable");
+      data.root=data.port_nodes[size_t(index)];
+      target.nodes[size_t(data.root)].output_root=true;
+      if(!record(sizeof(uint64_t)+sizeof(bool)))return false;
+    }else if(p==none)data.root=node_base+f.data.root;
     else data.port_nodes[size_t(p)]=node_base+f.data.root;
     return true;
   };
@@ -4935,7 +4964,7 @@ bool rs_conditional_chart_detail::configuration_access::initialize_local(rs_cond
         return fail(err,errc::resource_limit,0,"local conditional outside reference limit reached");
       v.outside=fragment;report.update.compiled_nodes_shared+=fragment->data.grammar.nodes.size();
     }else{
-      if(!compile_fragment(v,none,work,copies))return false;
+      if(!compile_fragment(v,none,work,copies,local::has_whole_envelope(model)))return false;
       report.update.root_rebuilt=true;report.update.compiled_nodes_new+=v.outside->data.grammar.nodes.size();
     }
     return summarize(v,work)&&work.take(0);}
