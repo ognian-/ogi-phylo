@@ -2992,6 +2992,12 @@ bool workspace::collect_merger_productive_impl(merge_dag& merger,
         if(!prepared||cancelled())return false;
         // Defensive final-TREE admission before any irreversible stage add.
         for(size_t j=0;j<size;++j){const auto i=rows[j];
+          if(trees[i].nodes.size()>options_.max_search_nodes)
+            return fail(err,errc::resource_limit,i,"productive sampled TREE exceeds input search node bound");
+          uint64_t leaves{};
+          for(uint64_t n=0;n<trees[i].nodes.size();++n)
+            if(trees[i].nodes[n].kind==node_kind::leaf&&++leaves>options_.max_search_leaves)
+              return fail(err,errc::resource_limit,i,"productive sampled TREE exceeds input search leaf bound");
           if(!spr_publication_detail::admit_source(trees[i],err,options_.cancellation))return false;
           if(!stage){
             if(!selected_depth(trees[i],controller,report.depth[i],err))return false;
@@ -3040,7 +3046,7 @@ bool workspace::collect_merger_productive_impl(merge_dag& merger,
           if(cancelled())return false;
           working_tree main{};graph endpoint{};
           load_options source_options{.memory=&working_memory[i],.storage=options_.storage,.workers=1,
-            .max_nodes=options_.max_search_nodes,.max_edges=options_.max_edges,
+            .max_nodes=options_.max_nodes,.max_edges=options_.max_edges,
             .root_boundary={&trees[i].genome_storage,trees[i].nodes[trees[i].root].genome}};
           const auto began=clock_ns();row.initialized=main.initialize(trees[i],source_options,err,{main_slots});
           row.prepare_ns=clock_ns()-began;
