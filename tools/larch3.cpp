@@ -80,6 +80,9 @@ void usage(FILE* out) {
     "  --script-mode lines|submission  per-line execution (default) or one whole file\n"
     "  --check              refine a submission file without executing commands\n"
     "  --stay               continue a successful submission in the same workspace on stdin\n"
+    "  --machine-session    Linux/glibc framed stdin/stdout session, with increasing request IDs and recovery\n"
+    "    Exclusive with script/check/stay and publication capture; diagnostics/progress stay on separate stderr.\n"
+    "    See MACHINE-SESSION.md: byte-length request/data frames and one flushed completion per request.\n"
     "  --memory-bytes N      owned application budget (default 512 MiB, not RSS)\n"
     "  --parser-bytes N      ckit owned-memory budget (default 16 MiB)\n"
     "  --max-source-bytes N  command-submission cap (default 1 MiB)\n"
@@ -448,10 +451,14 @@ bool run_submission(FILE* input, FILE* output, FILE* diagnostics,
 int main(int argc, char** argv) {
   uint64_t memory_bytes = uint64_t{512} << 20;
   larch3::workspace_options options{}; larch3::frontend_options parser{};
-  const char* script{}; script_mode mode{script_mode::lines}; bool mode_seen{}, check_only{}, stay{};
+  const char* script{}; script_mode mode{script_mode::lines}; bool mode_seen{}, check_only{}, stay{},machine_session{};
   const char* publication_prefix{};uint64_t publication_bytes{},publication_count{},progress_every{};
   for (int i = 1; i < argc; ++i) {
-    if (!strcmp(argv[i], "--help")) { usage(stdout); return 0; }
+    if (!strcmp(argv[i], "--help")) { usage(machine_session?stderr:stdout); return machine_session?2:0; }
+    if (!strcmp(argv[i],"--machine-session")) {
+      if(machine_session){usage(stderr);return 2;}
+      machine_session=true;continue;
+    }
     if (!strcmp(argv[i], "--check")) {
       if (check_only) { usage(stderr); return 2; }
       check_only = true; continue;
@@ -597,6 +604,9 @@ int main(int argc, char** argv) {
   if(bool(publication_prefix)!=bool(publication_bytes)||bool(publication_prefix)!=bool(publication_count)){
     usage(stderr);return 2;
   }
+  if(machine_session&&(script||mode_seen||check_only||stay||publication_prefix)){
+    usage(stderr);return 2;
+  }
   if (((check_only || stay) && (!mode_seen || mode != script_mode::submission)) ||
       (check_only && stay) ||
       (mode == script_mode::submission && (!script || !*script || !strcmp(script, "-")))) {
@@ -616,7 +626,9 @@ int main(int argc, char** argv) {
   bool okay{}; char message[256]{};
   {
     larch3::workspace workspace{memory, options}; larch3::command_frontend frontend{memory, parser};
-    if (mode == script_mode::submission) {
+    if(machine_session){
+      okay=larch3::run_machine_session(stdin,stdout,stderr,workspace,frontend,options.workers,err);
+    }else if (mode == script_mode::submission) {
       larch3::dispatch_result setup{};
       okay = run_submission(input, stdout, stderr, workspace, frontend, options.workers, check_only, setup, err);
       if (stay) {

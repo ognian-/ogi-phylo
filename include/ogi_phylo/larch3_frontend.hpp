@@ -56,6 +56,7 @@ class command_frontend {
   frontend_refinement refine_slice(uint32_t workers, uint32_t maximum_rounds,
                                    error&) noexcept;
   bool dispatch(workspace&, FILE* output, dispatch_result&, error&) noexcept;
+  frontend_options options() const noexcept { return options_; }
   frontend_metrics metrics() const noexcept;
 };
 
@@ -68,5 +69,17 @@ class command_frontend {
 bool run_stream(FILE* input, FILE* output, FILE* diagnostics, bool interactive,
                 workspace&, command_frontend&, uint32_t workers, error&,
                 uint64_t committed_prefix = 0) noexcept;
+
+// Linux GNU libc opt-in machine protocol, version1. Borrowed distinct streams;
+// stdout data is length-framed, diagnostics are separate. Each request is
+// "request ID BYTES\n" followed by exactly BYTES source bytes; IDs increase
+// strictly (including0/MAX), with no replay cache. Source/command limits come
+// from frontend.options(). A missing final LF is counted against that cap.
+// Complete request errors emit one done record and permit the next request;
+// committed workspace effects are retained. Malformed/truncated transport or
+// output failure ends the session; broken output cannot promise a done record.
+// True means clean EOF/quit, not that every acknowledged request succeeded.
+bool run_machine_session(FILE* input, FILE* output, FILE* diagnostics,
+    workspace&, command_frontend&, uint32_t workers, error&) noexcept;
 
 }  // namespace ogi_phylo::larch3
