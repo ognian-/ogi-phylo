@@ -488,31 +488,13 @@ rs_scaffold_outcome rs_local_domain::query_selected_word(rs_local_query_basis ex
       const bool projected=local::identity_from_carrier(s.model,s.carriers[target],identity,*s.budgets.scratch,
         remaining(two+terminal),extracted,err);
       if(!nested(extracted,report.identity_work)||!projected)return false;
-      if(supplied){
-        // The rich route promises to retain its entire old language. Legacy
-        // query adoption may retire absent optional definitions; that policy
-        // is deliberately unavailable for a rich supplied-word transaction.
-        if(identity.ports.size()!=s.model.ports.size())
-          return fail(err,errc::unsupported,0,"rich adoption would remove an old optional PLAN definition");
-        for(size_t p=0;p<s.model.ports.size();++p){
-          ogi::span<const uint64_t> before{},after{};
-          if(!local::member_view(s.model,s.model.ports[p].members,before,err)||
-             !local::member_view(identity,identity.ports[p].members,after,err))return false;
-          if(before.size()!=after.size())
-            return fail(err,errc::unsupported,p,"rich adoption would change an old exact PLAN member set");
-          for(size_t i=0;i<before.size();++i){
-            if(!take(1,two+terminal))return false;
-            if(before[i]!=after[i])
-              return fail(err,errc::unsupported,p,"rich adoption would change an old exact PLAN member set");
-          }
-        }
-      }
+      // Missing optional definitions are reified into surviving contexts by
+      // rebase; their represented displays remain in the accumulated model.
+      // Mandatory/primary/protected membership was checked by projection.
       local::metrics rebased_cost{};
       const bool changed=local::rebase(s.model,identity,rebased,*s.budgets.scratch,remaining(two+terminal),rebased_cost,
         report.retired_ports,report.retired_contexts,err);
       if(!nested(rebased_cost,report.rebase_work)||!changed)return false;
-      if(supplied&&(report.retired_ports||report.retired_contexts))
-        return fail(err,errc::unsupported,0,"rich adoption would retire old PLAN definitions or contexts");
       if(!checked_add(s.progress.retired_ports,report.retired_ports,after_retired_ports)||
          !checked_add(s.progress.retired_contexts,report.retired_contexts,after_retired_contexts))
         return fail(err,errc::overflow,0,"local query retirement aggregate overflows");
