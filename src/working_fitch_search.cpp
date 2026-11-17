@@ -89,7 +89,7 @@ bool scan_index::query_lane::begin_virtual_source(const working_tree& tree,uint6
 
 bool scan_index::query_lane::region_outside(uint64_t destination,uint64_t site,
     uint8_t destination_mask,working_fitch_index_metrics& observed,
-    uint8_t& out_mask,error& err,ogi::stop_token stop) const noexcept {
+    uint8_t& out_mask,error& err,ogi::stop_token stop,bool source_coordinate) const noexcept {
   auto& data=scratch_.cohort;auto& allowance=scratch_.numeric_budget;
   struct completion {
     source_cohort& data;bool okay{};
@@ -106,7 +106,7 @@ bool scan_index::query_lane::region_outside(uint64_t destination,uint64_t site,
       index_->dense_[size_t(root)]!=1||index_->parents_.empty()||index_->parents_[0]!=spr_no_id)
     return fail(err,errc::invalid_graph,root,"region outside row0 is not its prepared actual UA");
   const auto& saving=data.numeric_site_map[size_t(site)];
-  if(saving.generation!=data.numeric_generation||saving.removed_cost<=saving.added_cost)
+  if(!source_coordinate&&(saving.generation!=data.numeric_generation||saving.removed_cost<=saving.added_cost))
     return fail(err,errc::invalid_graph,site,"region outside coordinate is not a current cut saving");
   const auto take=[&](uint64_t count=1) noexcept {
     if(stop.stop_requested()){observed.query_cancelled=true;
@@ -115,6 +115,19 @@ bool scan_index::query_lane::region_outside(uint64_t destination,uint64_t site,
       return fail(err,errc::resource_limit,allowance.spent,"region outside cumulative numerical work exhausted");
     allowance.spent+=count;return add(observed.numeric_source_work,count,err);
   };
+  if(source_coordinate){
+    if(!index_->wide_regions_||!data.wide_source_ready||data.wide_source_generation!=data.numeric_generation)
+      return fail(err,errc::invalid_graph,site,"wide outside coordinate has no current source-site authority");
+    size_t lo{},hi=data.wide_source_sites.size();
+    while(lo<hi){
+      if(!take())return false;
+      const auto mid=lo+(hi-lo)/2;
+      if(data.wide_source_sites[mid]<site)lo=mid+1;else hi=mid;
+    }
+    if(lo==data.wide_source_sites.size()||data.wide_source_sites[lo]!=site||
+        (saving.generation==data.numeric_generation&&saving.removed_cost>saving.added_cost))
+      return fail(err,errc::invalid_graph,site,"wide outside coordinate is not an additional source site");
+  }
   const auto peak=[&](uint64_t numeric) noexcept {
     if(numeric>observed.numeric_source_workspace_bytes)observed.numeric_source_workspace_bytes=numeric;
     const auto held=data.payload_bytes(),part=data.numeric_payload_bytes(),all=scratch_.payload_bytes();
@@ -671,7 +684,7 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
   struct accounting {
     query_scratch& scratch;working_fitch_index_metrics& observed;error& problem;uint64_t started;
     ~accounting(){const auto bytes=scratch.payload_bytes();
-      if(problem.code!=errc::none){scratch.cohort.region_failed=true;scratch.cohort.response_failed=true;}
+      if(problem.code!=errc::none){scratch.cohort.region_failed=true;scratch.cohort.response_failed=true;scratch.cohort.wide_source_ready=false;}
       if(bytes>observed.query_workspace_bytes)observed.query_workspace_bytes=bytes;
       const auto ended=now();if(ended>=started){const auto elapsed=ended-started;
         observed.query_ns=elapsed>__UINT64_MAX__-observed.query_ns?__UINT64_MAX__:observed.query_ns+elapsed;}}
@@ -870,7 +883,6 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
     if(shape.nodes>limits.max_pairs-out.pairs_considered)return true;
     auto cutoff=limits.allow_equal?limits.strict_upper:limits.strict_upper-1;
     if(out.found&&out.total<cutoff)cutoff=out.total; // Weak bound retains ALL endpoint-ID/seed ties.
-    if(limits.allow_equal&&cutoff>=index_->score_)return true;
     uint64_t extent{},posting_extent{};
     if(!cohort.numeric_priority_ready||!checked_mul(index_->sites_.size(),4,extent)||
         extent!=index_->leaf_allele_counts_.size()||extent!=index_->allele_hulls_.size()||
@@ -888,14 +900,67 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
         return fail(err,errc::resource_limit,allowance.spent,"wide region cumulative numerical work exhausted");
       allowance.spent+=count;return add(observed.numeric_source_work,count,err);
     };
+    if(cohort.numeric_payload_bytes()>allowance.bytes)
+      return fail(err,errc::resource_limit,region,"wide retained numerical payload exceeds its allowance");
+    if(cohort.wide_source_ready&&cohort.wide_source_sites.size()>allowance.records)
+      return fail(err,errc::resource_limit,cohort.wide_source_sites.size(),"wide retained source coordinates exceed the narrowed record limit");
+    if(!cohort.wide_source_ready||cohort.wide_source_generation!=cohort.numeric_generation){
+      cohort.wide_source_ready=false;cohort.wide_source_sites.clear();
+      const auto* source=index_->sparse_.row_at(size_t(source_row));
+      if(!source||index_->numeric_row_at(cohort,source_row))
+        return fail(err,errc::invalid_graph,src,"wide source output row is not its unchanged detached component");
+      const auto peak=[&](uint64_t numeric) noexcept {
+        if(numeric>observed.numeric_source_workspace_bytes)observed.numeric_source_workspace_bytes=numeric;
+        const auto held=cohort.payload_bytes(),part=cohort.numeric_payload_bytes(),all=scratch_.payload_bytes();
+        const auto structural=held==__UINT64_MAX__||held<part?__UINT64_MAX__:held-part;
+        const auto other=all==__UINT64_MAX__||all<held?__UINT64_MAX__:all-held;
+        const auto source_bytes=structural>__UINT64_MAX__-numeric?__UINT64_MAX__:structural+numeric;
+        const auto query=other>__UINT64_MAX__-source_bytes?__UINT64_MAX__:other+source_bytes;
+        if(source_bytes>observed.source_workspace_bytes)observed.source_workspace_bytes=source_bytes;
+        if(query>observed.query_workspace_bytes)observed.query_workspace_bytes=query;
+      };
+      auto& sites=cohort.wide_source_sites;uint64_t previous=spr_no_id;
+      const auto bound=allowance.records<index_->sites_.size()?size_t(allowance.records):index_->sites_.size();
+      for(const auto& cell:source->cells){
+        if(!take())return false;
+        if(cell.site>=index_->sites_.size()||cell.site>=cohort.numeric_site_map.size()||
+            (previous!=spr_no_id&&cell.site<=previous)||!cell.mask||cell.mask>15)
+          return fail(err,errc::invalid_graph,cell.site,"wide source output coordinates or mask differ");
+        previous=cell.site;
+        if(cell.mask==index_->sparse_.reference(size_t(cell.site)))continue;
+        const auto& saving=cohort.numeric_site_map[size_t(cell.site)];
+        if(saving.generation==cohort.numeric_generation&&saving.removed_cost>saving.added_cost)continue;
+        if(sites.size()>=bound)return fail(err,errc::resource_limit,sites.size(),"wide source coordinate limit exhausted");
+        if(sites.size()==sites.capacity()){
+          const auto old=sites.capacity(),capacity=old?(old>bound-old?bound:old*2):(bound<16?bound:size_t{16});
+          uint64_t extra{},overlap{};
+          if(!checked_mul(capacity,sizeof(uint64_t),extra)||!checked_add(cohort.numeric_payload_bytes(),extra,overlap))
+            return fail(err,errc::overflow,capacity,"wide source coordinate extent overflows");
+          if(overlap>allowance.bytes)
+            return fail(err,errc::resource_limit,overlap,"wide source coordinate payload/growth overlap exceeds limit");
+          if(!take()||!sites.reserve(capacity,err))return false;
+          peak(overlap);
+        }
+        if(!take()||!sites.push(cell.site,err))return false;
+        memory_->note_copy(sizeof(uint64_t));
+      }
+      if(stopped())return false;
+      cohort.wide_source_generation=cohort.numeric_generation;cohort.wide_source_ready=true;
+    }
+    uint64_t coordinate_count{};
+    if(!checked_add(cohort.numeric_savings.size(),cohort.wide_source_sites.size(),coordinate_count)||coordinate_count>index_->sites_.size())
+      return fail(err,errc::invalid_graph,region,"wide distinct coordinate union exceeds its site domain");
     auto lower=cohort.numeric_total;
-    for(const auto site:cohort.numeric_savings){
+    for(size_t ordinal=0;ordinal<size_t(coordinate_count);++ordinal){
+      const bool saving_coordinate=ordinal<cohort.numeric_savings.size();
+      const auto site=saving_coordinate?cohort.numeric_savings[ordinal]:cohort.wide_source_sites[ordinal-cohort.numeric_savings.size()];
       if(!take())return false;
       if(site>=index_->sites_.size()||site>=cohort.numeric_site_map.size())
-        return fail(err,errc::invalid_graph,site,"wide region saving is absent");
+        return fail(err,errc::invalid_graph,site,"wide region coordinate is absent");
       const auto& saving=cohort.numeric_site_map[size_t(site)];
-      if(saving.generation!=cohort.numeric_generation||saving.removed_cost<=saving.added_cost)
-        return fail(err,errc::invalid_graph,site,"wide region coordinate is not a current cut saving");
+      const bool current_saving=saving.generation==cohort.numeric_generation&&saving.removed_cost>saving.added_cost;
+      if(current_saving!=saving_coordinate)
+        return fail(err,errc::invalid_graph,site,"wide region coordinate membership differs from its current union");
       sparse_cell source{};
       if(!index_->numeric_value(cohort,source_row,site,source,err)||!add(observed.numeric_source_lookups,1,err))return false;
       if(!source.mask||source.mask>15)return fail(err,errc::invalid_graph,site,"wide region source mask is invalid");
@@ -959,7 +1024,7 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
       if(!inside.mask||inside.mask>15)return fail(err,errc::invalid_graph,site,"wide region actual inside mask is invalid");
       if(inside.mask&source.mask)continue;
       uint8_t outside{};
-      if(!region_outside(row,site,inside.mask,observed,outside,err,stop))return false;
+      if(!region_outside(row,site,inside.mask,observed,outside,err,stop,!saving_coordinate))return false;
       if(!outside||outside>15)return fail(err,errc::invalid_graph,site,"wide region outside mask is invalid");
       if(outside&source.mask)continue;
       if(!add(lower,1,err))return false;

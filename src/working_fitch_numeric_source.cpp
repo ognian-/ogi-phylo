@@ -26,6 +26,7 @@ uint64_t scan_index::source_cohort::numeric_payload_bytes() const noexcept {
   bytes=payload(bytes,region_support.capacity(),sizeof(region_support_slot));
   bytes=payload(bytes,region_path.capacity(),sizeof(uint64_t));
   bytes=payload(bytes,site_responses.capacity(),sizeof(site_response_slot));
+  bytes=payload(bytes,wide_source_sites.capacity(),sizeof(uint64_t));
   return payload(bytes,radius2_siblings.capacity(),sizeof(uint64_t));
 }
 const scan_index::numeric_row* scan_index::numeric_row_at(const source_cohort& data,uint64_t row) const noexcept {

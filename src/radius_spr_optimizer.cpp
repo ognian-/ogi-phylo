@@ -523,6 +523,12 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       }
       // Partition exhaustion is a censored prefix even if other lanes leave
       // allowance unused. Actual paid prefixes survive; no retry/refill.
+      // A paid candidate may consume the last GLOBAL allowance. Preserve that
+      // boundary's stop reason before either a strict restart or pulse stop.
+      if(limited&&boundary()){
+        if(stop.stop_requested())return false;
+        finished=true;return true;
+      }
       if(strict_gain)break;
       if(limited){report.stop=radius_spr_optimizer_stop::neutral_pair_limit;finished=true;return true;}
     }
