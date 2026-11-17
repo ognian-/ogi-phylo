@@ -421,7 +421,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       if(value>=threshold){result=value%bound;return true;}
     }
   };
-  const auto pulse=[&](uint64_t boundary_id) noexcept {
+  const auto pulse=[&](uint64_t) noexcept {
     invalidate_no_gain();report.completed=report.converged=false;
     if(report.neutral_pulses_started==options.neutral_pulses){
       report.stop=radius_spr_optimizer_stop::neutral_pulse_limit;finished=true;return true;
@@ -533,7 +533,13 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       if(limited){report.stop=radius_spr_optimizer_stop::neutral_pair_limit;finished=true;return true;}
     }
     ++report.neutral_pulses_completed;
-    bool normalized{};if(!normalize(boundary_id,normalized))return false;
+    // Alternative policy: let the next FULL strict pass examine pulse-born
+    // refinements before ordinary pass-end normalization. Preserve the same
+    // joined stop gate that normalize() would run when normalization is ON.
+    if(options.normalize_zero_edges&&boundary()){
+      if(stop.stop_requested())return false;
+      finished=true;return true;
+    }
     // Pulse scans never certify strict no-gain and never seed its reuse bits.
     invalidate_no_gain();full=true;active.clear();return true;
   };

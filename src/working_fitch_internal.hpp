@@ -102,8 +102,7 @@ class scan_index {
   struct numeric_slot {uint64_t generation{},ordinal{};};
   struct numeric_delta {uint64_t site{};uint8_t old_mask{},new_mask{};};
   struct numeric_site_slot {uint64_t generation{},removed_cost{},added_cost{};};
-  // Lazy residual outside rows. Wider lateral SEARCH may reuse admitted
-  // REGION/K capacity on actual point sites; no all-site construction.
+  // Lazy radius2 REGION/K only: no ordinary destination or all-site cache.
   struct region_support_slot {
     uint64_t generation{},epoch{},row{},site{},counts[4]{};
     uint8_t outside{};
@@ -219,15 +218,12 @@ class scan_index {
                      working_fitch_index_metrics&,error&,ogi::stop_token) const noexcept;
     bool region_outside(uint64_t region_row,uint64_t saving_site,uint8_t actual_region_mask,
                      working_fitch_index_metrics&,uint8_t& outside,error&,ogi::stop_token,bool wide_coordinate=false,
-                     uint64_t region_id=spr_no_id,bool* point_ready=nullptr) const noexcept;
+                     uint64_t region_id=spr_no_id) const noexcept;
     bool whole_radius2_bound(const working_tree&,source_search_limits,working_fitch_index_metrics&,
                      bool& pruned,error&,ogi::stop_token) const noexcept;
-    // SEARCH max_total exposes TOTAL only; its auxiliary UA may be hybrid.
-    // Actual selected nullptr scoring always keeps full TOTAL/actual-UA work.
     bool evaluate_virtual_destination(const working_tree&,uint64_t,const uint64_t* max_total,
                      working_fitch_index_metrics&,uint64_t&,uint64_t&,bool& completed,
-                     error&,ogi::stop_token,bool ancestor=false,source_search_result* responses=nullptr,
-                     bool wide_point=false) const noexcept;
+                     error&,ogi::stop_token,bool ancestor=false,source_search_result* responses=nullptr) const noexcept;
     query_lane(const scan_index& index,const working_tree& tree,memory_budget& memory) noexcept
       :index_{&index},tree_{&tree},memory_{&memory},epoch_{index.epoch_},scratch_{memory} {}
    public:
