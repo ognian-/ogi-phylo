@@ -1,0 +1,13 @@
+{
+  "mat": {
+    "path": "/home/ogi-agent/matsen/larch2-vcf-bug/data/seedtree/seedtree.pb.gz",
+    "sha256": "2a1059432188123629169118a3cf72ec4ad377f3c8479794990e10bb7da38153",
+    "bytes": 11235
+  },
+  "reference": {
+    "path": "/home/ogi-agent/matsen/larch2-vcf-bug/data/seedtree/refseq.txt.gz",
+    "sha256": "088f7d8ebcf6277f1a971961ccaa9e797bd6e5269656e14bc782ba7fb4ec742c",
+    "bytes": 8882
+  },
+  "scope": "Root-authorized existing seedtree inputs, hashed only by Original author; no decoding, scoring or native run. Protocol/workspace qualification, not a scientific-score oracle."
+}

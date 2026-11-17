@@ -1,0 +1,44 @@
+{
+  "scope": "Released public contracts/declarations and Root-authorized readonly seedtree identity; no Producer CPP/private Source/raw/ELF acquisition",
+  "public_snapshots": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-session-completion.ddfrtov5/original-machine-v3/public/MACHINE-SESSION.md": {
+      "sha256": "552af79bad486a043d626c2f2d740af1f0f38122d2078bc683e39db547ac1340",
+      "bytes": 6311,
+      "public_origin": "/home/ogi-agent/github/ogi-phylo-app376/MACHINE-SESSION.md"
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-session-completion.ddfrtov5/original-machine-v3/public/larch3_frontend.hpp": {
+      "sha256": "c5e397b937cadd586954b53f323c138592c000a48659d4b7a37889e1f3ea32f4",
+      "bytes": 4140,
+      "public_origin": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/larch3_frontend.hpp"
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-session-completion.ddfrtov5/original-machine-v3/public/base.hpp": {
+      "sha256": "4dbdbdfd5679ef9c6c32c2959d18a2d6c967bcdf994a152e5d913d04bf7c2d79",
+      "bytes": 7750,
+      "public_origin": "/home/ogi-agent/github/ogi-phylo-app376/include/ogi_phylo/base.hpp"
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-session-completion.ddfrtov5/original-machine-v3/public/cli-help.txt": {
+      "sha256": "a3945a08a16224217fad6135529f10668a55a1e944936d12b797ab7ba60e1bdd",
+      "bytes": 32850,
+      "public_origin": "/home/ogi-agent/github/ogi-phylo-results/rs-session-completion.ddfrtov5/public-cli-help.txt"
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-session-completion.ddfrtov5/original-machine-v3/public/machine-clarifications.md": {
+      "sha256": "4d2e04f14b3b1379f066917cc85280a9adf10a57bd09a1700f2a3b4797ff9b7a",
+      "bytes": 563,
+      "public_origin": "/home/ogi-agent/github/ogi-phylo-results/rs-session-completion.ddfrtov5/public-machine-clarifications.md"
+    }
+  },
+  "declared_input_hashes_only": {
+    "mat": {
+      "path": "/home/ogi-agent/matsen/larch2-vcf-bug/data/seedtree/seedtree.pb.gz",
+      "sha256": "2a1059432188123629169118a3cf72ec4ad377f3c8479794990e10bb7da38153",
+      "bytes": 11235
+    },
+    "reference": {
+      "path": "/home/ogi-agent/matsen/larch2-vcf-bug/data/seedtree/refseq.txt.gz",
+      "sha256": "088f7d8ebcf6277f1a971961ccaa9e797bd6e5269656e14bc782ba7fb4ec742c",
+      "bytes": 8882
+    },
+    "scope": "Root-authorized existing seedtree inputs, hashed only by Original author; no decoding, scoring or native run. Protocol/workspace qualification, not a scientific-score oracle."
+  },
+  "Root_Source_first_attestation": "c17853b reviewed and Release built before body authorship; author did not acquire Source gate packet"
+}
