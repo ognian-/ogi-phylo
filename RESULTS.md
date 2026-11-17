@@ -22527,3 +22527,36 @@ The 577-value donor-free language now supports synchronous owner/workspace/autho
 
 [Verified campaign](../ckit/CAMPAIGN-337.md) records the production changes, exact evidence, preserved failures, partial test reuse, scientific no-gain result and limits. Actual batch completion is4/10; the fifth and final accumulated sanitizer checkpoints remain pending.
 <!-- C337-App369-results:end -->
+
+
+### Standalone startmat productive SPR and drift delivery (2026-11-17)
+
+The bounded ≤59456 target and the preregistered matched comparison passed.
+A fresh exploratory run independently reached **TOTAL 59450 / UA 2** in
+420.459 s. The frozen production executable reached **59454 / UA 2 in both
+fresh matched runs**, versus matOptimize's **59463 / 2** and **59465 / 2**.
+Median actual wall time was **420.503 s versus 425.704 s**, including normal
+stop/publication; median peak RSS was 164738 versus 299228 KiB. Both tools used
+the original startmat MAT/reference, four pinned CPUs and the same 48 GiB cap
+with a 420 s declared budget. These endpoints are budget stops, not convergence.
+
+The working profile combines wide region bounds, source batch 32768, radius
+2→128 growth and cohort reuse with neutral steps 2000/seed 2718. Exact current
+TOTAL/actual-UA revalidation and promotion remain mandatory. All four outputs
+passed independent full four-state scoring, all 33039 named leaves, 29903 sites,
+987965217 implied allowed masks, reference identity and fresh reload; Larch
+Source retirement and reference rooted MAT/native conversion were checked.
+The exploratory witness used v9; final matched results used frozen v12
+`2013cb1b…` (the same scoring plus two existing timer fields).
+
+Release controls passed, including the additive four-lane reuse/cap/current-UA/
+reproducibility/owned-fresh fixtures; final ASan, non-recovering UBSan and TSan
+each passed all 15 controls. Slower/unhelpful point, deferral, lazy-parent and
+source-stream trials are retired. The typed K-mask proposal remains external,
+unselected, unbuilt and unmeasured. No campaign count, full RS, non-ML parity,
+release qualification or other-track completion is added by this standalone task.
+
+See [operator guide](STARTMAT-DRIFT.md),
+[delivery report](../ogi-phylo-results/startmat-drift-delivery.sph8fovk/DELIVERY-RESULTS.md),
+[matched records](../ogi-phylo-results/startmat-drift-delivery.sph8fovk/final-drift-s2000-comparison.json)
+and [sanitizer checkpoint](../ogi-phylo-results/startmat-drift-delivery.sph8fovk/final-drift-s2000-sanitizer-checkpoint.json).

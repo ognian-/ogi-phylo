@@ -20473,3 +20473,17 @@ deferred.
 Success means a correct and useful application, measured improvements in work
 or resource use where they exist, and clearly documented tradeoffs where they
 do not. It does not require every workload to favor CDRA.
+
+
+### Standalone startmat drift target completed (2026-11-17)
+
+The original-input ≤59456 target and bounded matched matOptimize drift control
+are complete: best qualified exploratory TOTAL59450/UA2; frozen production
+TOTAL59454/UA2 twice, versus reference59463/59465, with median actual wall
+420.503s versus425.704s on four pinned CPUs under the 420s protocol. Independent
+full observations/scores/owned reload and final ASan/UBSan/TSan controls passed.
+See [results](RESULTS.md) and [operator guide](STARTMAT-DRIFT.md). Retain the
+existing broader RS and non-ML parity directions; this is a standalone completed
+subgoal, without a new campaign/goal or a full RS/parity/release claim. The
+profile-guided typed K-mask proposal remains external and unselected; no new
+implementation is admitted by this completion note.
