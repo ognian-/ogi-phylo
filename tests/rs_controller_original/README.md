@@ -1,4 +1,41 @@
-# Complete RS controller: independent Original v5
+# Complete RS controller: independent Original v7
+
+V7 addresses only H5 from the v6 clean review
+E/rs-controller-original-v6-clean-review.json (SHA256
+e4cc13a19208799943b3634de790dc009623f23bcfb92da9e514210bce8a4dc6).
+Each expected grammar row must fit one actual row of the same ordered
+bipartition with its complete left AND right context sets. Additional same-split
+arrival rows are allowed. Factors are never pooled across rows, and no injective
+row match is required for inclusion. Literal topology controls accept preserved
+A×B plus separate C×D and reject crossed A×D plus C×B. The exact synthetic-root
+production, four ordered inventory records and all whole-language/DP/22UA14/
+retirement/owned/fresh guards remain strict. V6 and all earlier/runtime artifacts
+are preserved. Root and the clean reviewer confirmed this scope without a
+Source guarantee or author-native execution.
+
+V6 composes v5 with two public caller-premise repairs. Whole-root seam factoring
+adds a synthetic mandatory root definition at ordinal0; its exact original
+outside production references the former top-level ports. root_factoring.hpp
+constructs this catalog from the independent original literal and old catalog,
+proves its complete old topology/paired-score relation before any seam result,
+then applies correlated retirement reification and current identity union.
+Exactly four ordered active member/role/parent records and the exact synthetic
+root production are checked, with all reified-old/current grammar represented
+through complete-product containment in one actual row per expected row.
+Full current language is independently emitted/scored. Extra retained-arrival
+exclusion remains explicitly outside scope. TOTAL22/UA14, two retirements,
+whole observations, atom interiors and biological node count stay mandatory.
+
+The small Legacy fresh-owner path uses the supported public partitioned BANK,
+complete conditional PLAN builder, and begin_rs_local_domain with SOURCE{}.
+Reported BANK and builder preparation work is added once to carried W spent;
+P is held. Builder, BANK and named source fold retire before the fresh owner
+finishes. Named experiment_from_fold is reserved for its supported named profiles.
+All13/UA6, explicit-new-history/J, complete one-word PLAN and final-owned-value
+guards remain. Public choice-array transport now sorts copied rows by active
+ordinal; independent word enumeration and four-state mathematics are unchanged.
+The released contract is recorded in PUBLIC-V6-CONTRACT.md. V5 and all prior
+artifacts remain frozen; no Source/private/raw/ELF or author-native access occurs.
 
 V5 scopes the fair-roster retained-pool bracket to its actual public availability.
 Root confirms a completed schedule can retain a verified full-grammar bracket
@@ -143,9 +180,11 @@ complete atoms: protected cherries, a fixed outside cherry and singleton leaves.
 Mandatory/PRIMARY/protected groups remain exact. Independent class floors prove
 22 is the topology-free minimum, and reaching22 removes both optional active
 clades. Fresh winner/round/final whole receipts, exact atom interiors, all old
-displays and complete current language are checked. The old grammar is reified
-with independent same-partition Cartesian inlining and new identity union.
-That expected language is required as a subset because retain2 may admit
+displays and complete current language are checked. The old grammar is first
+factored under the exact original outside root production, then reified with
+same-partition Cartesian inlining and new identity union. The exact four-port
+inventory/root production and that expected language are checked; expected
+language is a subset because retain2 may admit
 additional legitimate arrivals. Extra-arrival **exclusion** is not claimed.
 Original external chart/carrier/seven donor words are checked unchanged, then
 wrappers retire and a whole output remains usable after the native owner resets.
@@ -162,9 +201,11 @@ accounting across pure advance0 and discard. The first step may legally pay J
 through generic fallback; this authored test claims no exact pre-checkpoint J
 receipt. The separate native test supplies the exact saved-J roundtrip.
 A named
-owned result survives source/domain retirement, supplies a fresh complete PLAN
-using every proper current internal clade, and retires as a source after a new
-owner holds its backing. The new domain explicitly carries the prior paid W/P;
+owned result survives source/domain retirement and supplies a fresh complete PLAN
+using every proper current internal clade. A carrier-only partitioned BANK and
+conditional builder supply the new Legacy owned domain; these caller wrappers
+and the output fold then retire. The new domain explicitly carries prior paid
+W/P plus the reported BANK/builder preparation W;
 its language/history/trials are fresh and its final whole tree/observations match
 the prior output exactly. This is an explicit new history, never a continuation
 refill or inherited numerical authority.
@@ -172,9 +213,11 @@ refill or inherited numerical authority.
 ## Released dependencies and bounded omissions
 
 domain_fixture.hpp and the app386/app385 headers come from the released
-E/original-domain-v3 packet. The dense Sankoff oracle is unchanged. The only
-copied-helper edit changes its public-catalog transport port guard from <16 to
-<=32; the balanced test still uses its unchanged depth16 and4096-word bounds.
+E/original-domain-v3 packet. The dense Sankoff oracle is unchanged. Copied-helper
+transport edits change the catalog port guard from <16 to <=32 and sort copied
+complete choice spans into public active-ordinal order. Independent semantic
+enumeration/emission and dense mathematics are unchanged; the balanced test
+still uses unchanged depth16 and4096-word bounds.
 Unused malloc-hook copies are excluded. Public machine grammar is Q's committed
 MACHINE-SESSION.md and E/public-rs-help.txt; no old machine implementation or
 checker code is used. Public epoch-ordinal clarification came from Parent as

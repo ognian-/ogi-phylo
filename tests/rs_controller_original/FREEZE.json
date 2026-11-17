@@ -1,14 +1,14 @@
 {
-  "packet": "independent-rs-controller-original-v5",
-  "predecessor": "frozen original-rs-controller-v4 and runtime artifacts preserved unchanged",
-  "predecessor_clean_review": "rs-controller-original-v4-clean-review.json SHA256 9d7fcf18b2153eab09ac390925963eb0095a890bf1ee0428264727b1ef586ffa: PASS_STATIC_SCOPED_CONTROLLER, no Source claim",
-  "caller_premise_delta": "completed fair roster does not guarantee numeric retained-pool bracket availability; when both numeric flags are true exact current retained-pool domain/revision/0/0 remains required, otherwise explicit OMITTED; all mandatory18-key/fullgrammar0/0/identity/language/coldhistory gates held",
+  "packet": "independent-rs-controller-original-v7",
+  "predecessor": "frozen original-rs-controller-v6 and all earlier/runtime artifacts preserved unchanged",
+  "predecessor_clean_review": "rs-controller-original-v6-clean-review.json SHA256 e4cc13a19208799943b3634de790dc009623f23bcfb92da9e514210bce8a4dc6: HOLD only H5 universal same-bipartition row matcher; remaining coherent v6 scoped review accepted",
+  "caller_premise_delta": "existential complete-product containment: each expected row's ALL left and right contexts must occur together in one same-bipartition actual row; additional rows allowed, no rectangular factor union or injective matching requirement",
   "guard_delta": ["H1 exact cancelled catalog/full word-score/current carrier preservation", "H2 external seam carrier full original-observation reread", "H3 actual bootstrap13/UA6 and later output<=13/UA6", "positive saved ordinary attempts/finished/work assertion"],
   "source_gate": "Parent-attested integrated Release 7f5c5ba build PASS before executable body authoring",
   "author_execution": "none: no project-native configure/build/test/scorer process",
   "source_blind": "public declarations/operator contracts and released independent fixture helpers only",
   "clean_review": "pending Root-arranged independent clean peer",
-  "advisory_static_review": "predecessor scope carried; v5 optional retained-pool observation awaits clean review",
+  "advisory_static_review": "v6 coherent scope carried except H5; Root/cleanpeer confirmed v7 matcher concept; frozen body awaits clean follow-up",
   "native_runtime_pass": false,
   "root_only_actions": ["register", "build", "run", "sanitize", "commit"],
   "entry_points": [
@@ -18,5 +18,5 @@
     "rs_authored_controller_original FRESH_DIRECTORY"
   ],
   "known_conditional_obligation": "unequal grammar12/pool14 diagnostic and fair retained-pool0/0 numeric check are conditional on their public availability flags, with explicit OMITTED output; fair fullgrammar0/0 and18keys remain mandatory",
-  "copied_helper_delta": "app386_original/fixture.hpp transport port guard only: <16 becomes <=32; math/word enumeration unchanged"
+  "copied_helper_delta": "catalog transport port guard<16 becomes<=32; copied complete-choice display spans sorted by active ordinal via public_rows; semantic enumerator/emitter/dense math unchanged"
 }

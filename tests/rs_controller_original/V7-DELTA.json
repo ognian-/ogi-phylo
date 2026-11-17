@@ -1,0 +1,18 @@
+{
+  "predecessor": "original-rs-controller-v6",
+  "predecessor_clean_review": "rs-controller-original-v6-clean-review.json",
+  "predecessor_clean_review_sha256": "e4cc13a19208799943b3634de790dc009623f23bcfb92da9e514210bce8a4dc6",
+  "finding": "H5: b::subset universally applies each expected product to every same-bipartition actual row; legitimate separate arrivals require existential correlated complete-row inclusion",
+  "changes": {
+    "root_factoring.hpp": "pure includes_correlated_catalog predicate: exact port members/role/parent, per expectedrow EXISTS one actualrow with sameordered masks and ALL expectedleft AND ALL expectedright contexts in thatSAMErow; no across-row union, no injective matcher; literal positiveA×B+C×D/negativeA×D+C×B controls",
+    "test_fast_seam_original.cpp": "run bounded correlation controls; replaceonlythe nonroot/grammar b::subset guard with existential correlated predicate; exactroot value comparison and four ordered inventory records remain",
+    "README.md": "document correlation-preserving guard scope",
+    "FREEZE.json": "v7 coherent Original guard successor"
+  },
+  "held": ["v6 and all earlier/runtime artifacts", "exact synthetic root production and four ordered members/roles/parents", "independent original-factor proof and reification/current union", "every wholeDP/oldlanguage/current22UA14/retire2/observation/atom/owned/fresh guard", "native controller and authored CPP bodies", "all literals/DP/semantic enumeration and numerical limits", "all helper transport/public pins/contracts", "registration.cmake", "prior DELTA files"],
+  "retained_scope": "full expected grammar inclusion, all actual complete words independently scored; extra retained-arrival exclusion remains unclaimed",
+  "exact_pair": ["../original-rs-controller-v6-to-v7.patch", "../original-rs-controller-v7-to-v6.patch"],
+  "author_project_native_execution": 0,
+  "author_Producer_private_Source_raw_ELF_reads": 0,
+  "source_bug_claim": false
+}

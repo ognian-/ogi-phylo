@@ -1,0 +1,24 @@
+{
+  "predecessor": "original-rs-controller-v5",
+  "predecessor_clean_review": "rs-controller-original-v5-clean-review.json",
+  "predecessor_clean_review_sha256": "91b05b397c5d60994c393e20c063b3d85c53b0f4b042aaf6bf0c9eddbfbab1e8",
+  "public_contract": "PUBLIC-V6-CONTRACT.md; Root-released declarations/value contracts only, no Producer bodies or raw execution input",
+  "changes": {
+    "root_factoring.hpp": "independently factor original outside over old top member refs at newmandatoryroot0, preserve oldrole/order/semanticparents; exact value comparator for original-plus-verified-current identity root production",
+    "test_fast_seam_original.cpp": "prove factored oldlanguage equality before seam/newcatalog observation; reify2lostoptionals and currentunion; exact4 ordered inventory/parents/rootproduction, no biotree node added, expectedfullgrammar inclusion/alloldpairedvalues/22UA14/retire2",
+    "test_authored_controller_original.cpp": "replace unsupported named from_fold Legacy call with public partitioned carrier-only BANK, complete PLAN builder, begin_local_domain SOURCE{}; carry oldspent plus reportedpreparationW; retirebuilder/BANK/sourcefold before ownedfinish, retain science/J/history/RNG/completePLAN guards",
+    "app386_original/fixture.hpp": "public_rows copies and sorts complete choice spans by activeordinal; used at public display only",
+    "domain_fixture.hpp": "public display uses copied ordinal-ordered rows",
+    "controller_fixture.hpp": "public display uses copied ordinal-ordered rows",
+    "PUBLIC-PINS.sha256": "hold16 prior public pins and add public rs_chart_builder.hpp/rs_part_types.hpp declarations",
+    "README.md": "coherent factoring/Legacy route/transport scope and unchanged retained-arrival exclusion",
+    "FREEZE.json": "v6 coherent caller-premise identity"
+  },
+  "held": ["v5 and all earlier/runtime artifacts", "all literal observations/science/DP recurrence", "semantic word enumeration/emission", "all schedule and numerical limits", "controller CPP including optional fair pool bracket scope", "all actual optimum-pool6-to3/coupled14-to13/UA6/LB12 guards", "H1/H2/H3/H4, fullgrammar0/0/18keys/identity/exactlanguage/coldhistory", "registration.cmake", "prior DELTA files"],
+  "retained_scope": "expected reifiedold/current grammar included and exact root/inventory checked; all extra retained-arrival exclusion remains unclaimed under retain2",
+  "preparatory_work": "bank_report.work + builder_report.update.update.work carried once in new explicit Wspent; oldP held and nativebegin pays its own actual initializationW",
+  "exact_pair": ["../original-rs-controller-v5-to-v6.patch", "../original-rs-controller-v6-to-v5.patch"],
+  "author_project_native_execution": 0,
+  "author_Producer_private_Source_raw_ELF_reads": 0,
+  "source_bug_claim": false
+}
