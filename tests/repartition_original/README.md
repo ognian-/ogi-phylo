@@ -42,9 +42,16 @@ one of the15 protected canonical shapes. No latent selected child reference is
 allowed. Publicly declared child annotations are inputs to the PRODUCT oracle,
 never its expected scores. Every score comes from original four-state DP.
 
-Expected post-construction grammar is rebuilt from exact OLD alternatives, the
-two validated declared child grammars, and public identity-union/product algebra.
-It must match the full catalog. Every semantic word, including conditional
+Expected post-construction grammar is rebuilt from exact OLD alternatives and
+the two validated declared child grammars. Append ONE separate identity product
+at the requested parent, with its L/R references to the actual current children.
+Do not merge its factors into an old row merely because both rows share member
+masks: that would invent cross-products. Partition identity includes its complete
+L/R context sets. Old rows have existential complete-row matches; complete catalog
+comparison is bijective over row records (including multiplicity), so another
+same-mask row cannot stand for a missing correlated product. Context order is not
+used as an identity promise; every ordered context and its side are kept exactly.
+The resulting full catalog must match. Every semantic word, including conditional
 optional activation, mandatory-exactly-once and direct-parent membership, is
 independently reified/materialized. Complete oriented topology and paired
 TOTAL/UA must match that independent product; all old words remain. A scalar
@@ -91,3 +98,17 @@ is static-only as Root accepted. Four malloc positions are not all paths. This
 finite protected domain is not all RS trees. No timing, biological gain, data run
 or runtime PASS is claimed. Use a NEW directory/cache for each profile/repeat;
 exclusive archives and receipts preserve prior failures.
+
+## V3 correlated-row boundary correction
+
+V2 and its actual failure are preserved by Root. The old CLOSED subset helper
+assumed one product per member split; that assumption is not the public
+repartition contract. A same-mask row may be a distinct correlated L/R product.
+Only the two NEW Original files change their local matching/expected-union logic;
+all six older dependency helpers remain byte-exact. The initial literal donor
+union is unchanged: it intentionally varies only one side of one declared
+product, as before. All weights, shapes, exhaustive DP, positive child chains,
+cap/failure/current-carrier/history/fresh semantics and exact scores are held.
+The correction uses Root's public contract clarification and public header
+comments, not Producer code, observed structures or hidden values. No native run
+or private failure/ELF was acquired by this author.
