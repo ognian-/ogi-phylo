@@ -6833,6 +6833,8 @@ bool productive_checkpoint_response(FILE* output,const char* name,const resident
     {"numeric_source_work",p.search.numeric_source_work},{"numeric_source_builds",p.search.numeric_source_builds},
     {"numeric_source_hits",p.search.numeric_source_hits},{"numeric_source_node_site_cells",p.search.numeric_source_node_site_cells},
     {"numeric_source_copy_bytes",p.search.numeric_source_copy_bytes},
+    {"source_prepare_ns",p.search.source_prepare_ns},
+    {"numeric_source_prepare_ns",p.search.numeric_source_prepare_ns},
     {"search_node_site_cells",p.search.node_site_cells},{"search_edge_site_cells",p.search.edge_site_cells},
     {"revalidation_node_site_cells",p.revalidation.node_site_cells},
     {"maintenance_node_site_cells",p.maintenance.work.node_site_cells},

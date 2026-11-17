@@ -48,8 +48,31 @@ bool scan_index::numeric_value(const source_cohort& data,uint64_t row,uint64_t s
     const auto* original=sparse_.row_at(size_t(row));
     if(!original)return fail(err,errc::invalid_graph,row,"numeric forest baseline row is absent");
     if(original->degree!=patch->degree){
-      // This changed-degree row patches EVERY old support deviation. Absence
-      // therefore means the NEW default, never a fallthrough to old counts.
+      if(data.direct_cut&&!data.suppressed&&data.parent<dense_.size()&&
+          dense_[size_t(data.parent)]&&dense_[size_t(data.parent)]-1==row){
+        // Only DIRECT's exact non-suppressed P may omit unchanged mask/cost
+        // cells. Their COUNTS still changed: reconstruct the actual removal,
+        // never old counts or a reference default inferred from absence.
+        if(!ready_||!data.ready||!data.numeric_ready||data.index!=this||data.tree!=tree_||
+            data.source!=source_||data.epoch!=epoch_||data.src>=dense_.size()||
+            !dense_[size_t(data.src)]||original->leaf||original->degree<3||
+            patch->degree!=original->degree-1||order_[size_t(row)]!=data.parent)
+          return fail(err,errc::invalid_graph,row,"lazy numeric parent has no exact current removal basis");
+        const auto source_row=dense_[size_t(data.src)]-1;
+        if(source_row>=order_.size()||source_row>=parents_.size()||
+            order_[size_t(source_row)]!=data.src||parents_[size_t(source_row)]!=data.parent)
+          return fail(err,errc::invalid_graph,data.src,"lazy numeric source parent differs from its baseline");
+        auto current=sparse_.value(size_t(row),site);
+        const auto old_mask=current.mask;const auto old_cost=current.cost;
+        const auto removed=sparse_.value(size_t(source_row),site);
+        if(!sparse_replace(current.counts,removed.mask,0,err)||
+            !sparse_reduce(current.counts,patch->degree,row==0?old_mask:uint8_t{},current.mask,current.cost,err))return false;
+        if(current.mask!=old_mask||current.cost!=old_cost)
+          return fail(err,errc::invalid_graph,site,"lazy numeric parent omitted a changed mask or scalar");
+        result=current;return true;
+      }
+      // Every OTHER changed-degree row still patches all old deviations.
+      // Absence means the NEW default, never fallthrough to old counts.
       result={};result.site=site;result.mask=sparse_.reference(size_t(site));
       for(unsigned base=0;base<4;++base)if(result.mask&(1U<<base))result.counts[base]=patch->degree;
       return true;
@@ -270,8 +293,12 @@ bool scan_index::prepare_numeric_source(const fitch_options& options,memory_budg
          !delta(site,old.cost,cell.cost)||
          !add(observed.numeric_source_node_site_cells,1,err)||
          !add(observed.numeric_source_edge_site_cells,new_mask?2:1,err))return false;
-      if(!append(out.numeric_cells,cell,size_t(allowance.records<__SIZE_MAX__?allowance.records:__SIZE_MAX__))||
-         !add(observed.numeric_source_record_writes,1,err))return false;
+      // Preserve every reduction/scalar/K effect above. Only DIRECT's first
+      // non-suppressed P defers unchanged mask/cost COUNTS to numeric_value.
+      if(!(direct&&!out.suppressed&&at==first&&row==parent_row&&cell.mask==old.mask&&cell.cost==old.cost)){
+        if(!append(out.numeric_cells,cell,size_t(allowance.records<__SIZE_MAX__?allowance.records:__SIZE_MAX__))||
+           !add(observed.numeric_source_record_writes,1,err))return false;
+      }
       if(out.numeric_cells.size()>observed.numeric_source_peak_records)observed.numeric_source_peak_records=out.numeric_cells.size();
       // A stable normalized mask can still change the scalar above. Only
       // outgoing-mask changes cause the next ancestor's response to change.
