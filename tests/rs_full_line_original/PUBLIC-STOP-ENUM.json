@@ -1,0 +1,21 @@
+{
+  "public_header": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/public-sdk-used-inspection/include/ogi_phylo/rs_local_session.hpp",
+  "sha256": "62c187caa59a28eda9ac6d12a40241009ecc5a5849755e41cb45cb04ef9ebac9",
+  "declared_values": {
+    "none": 0,
+    "complete": 1,
+    "step_limit": 2,
+    "work_limit": 3,
+    "trial_limit": 4,
+    "enrichment_limit": 5,
+    "round_limit": 6,
+    "neighborhood_limit": 7,
+    "pool_limit": 8,
+    "prefix_limit": 9,
+    "resource_limit": 10,
+    "cancelled": 11,
+    "stale": 12,
+    "invalid": 13
+  },
+  "correction": "Root previous diagnostic label for numeric5 was mistaken; public typed enrichment_limit5 is retained, round_limit is6."
+}

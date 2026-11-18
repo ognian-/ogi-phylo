@@ -1,0 +1,53 @@
+{
+  "version": 13,
+  "supersedes": "../successor-v12/BODY-FREEZE.json; all prior packets held",
+  "source_blind": true,
+  "native_operations": 0,
+  "repo_mutations": 0,
+  "exact_native_delta": "One bounded no-loci typed stop round_limit\u2192enrichment_limit, bound to public enum numeric5. Reverse yields byte-exact reviewedv12. No other native source changes.",
+  "public_pin": "PUBLIC-STOP-ENUM.json records exact public headerhash and enum map; numeric6 is round_limit",
+  "parent_body_sha256": "790b1b394d55d0c0fddd2254971b9f281416bd3091c7ecb043e25f3bdf853156",
+  "test_body": [
+    {
+      "path": "full_line_original.cpp",
+      "sha256": "d855e171ed755a93d263984570156e0ad78d054a8bba4f95cd646338230febc7",
+      "bytes": 73162
+    },
+    {
+      "path": "README.md",
+      "sha256": "b76ca1ade0a6857fb2f93309976dec4004331f78bf26ff62730d0bc103f15925",
+      "bytes": 18526
+    },
+    {
+      "path": "PUBLIC-INPUTS.json",
+      "sha256": "8f8a88ec588932ea53270f32b3b4f9e92e17e8b0941de5e4df737a678dc83c4c",
+      "bytes": 21252
+    },
+    {
+      "path": "closed/app386_original/fixture.hpp",
+      "sha256": "3dc4f07074db50c6d61eb41352446901685ef1337473507a26d008ce8deabfa5",
+      "bytes": 31183
+    },
+    {
+      "path": "closed/app385_enrichment/fixture.hpp",
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
+      "bytes": 17542
+    },
+    {
+      "path": "closed/app385_enrichment/original_oracle.hpp",
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
+      "bytes": 7987
+    },
+    {
+      "path": "PUBLIC-STOP-ENUM.patch",
+      "sha256": "9c65ec56eec44c3269a08bc9f9e830945f2079a2d6c684f40e01e6af901e5629",
+      "bytes": 5316
+    },
+    {
+      "path": "PUBLIC-STOP-ENUM.json",
+      "sha256": "1753f098c0611ea40ef4c3e8cec2c17a9c135ead6f2ae244ef089793b8c37207",
+      "bytes": 705
+    }
+  ],
+  "qualification": "NOT RUN by author. Rootv12 reattainedprimary7/11/26 perworker then typedstop predicatefailed due Root prior reduced diagnostic mislabel. Source unchanged; independent narrow peer pending."
+}

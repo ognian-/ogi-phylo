@@ -1,0 +1,24 @@
+{
+  "kind": "Independent Source-blind narrow v13 successor review",
+  "decision": "ACCEPT",
+  "blocking_findings": [],
+  "manifest_sha256": "ca150f1faaae96292386c5d2f1c7fced4bebf7da136b19be7f27394d0fc58a23",
+  "body_sha256": "d855e171ed755a93d263984570156e0ad78d054a8bba4f95cd646338230febc7",
+  "patch_sha256": "9c65ec56eec44c3269a08bc9f9e830945f2079a2d6c684f40e01e6af901e5629",
+  "prior_review": "../successor-v12/PEER-REVIEW.json",
+  "prior_review_sha256": "006874f91e3dc97329c46932477e558c0720700ee8fa921eb38aac3e7774037c",
+  "checks": {
+    "all_v12_and_v13_manifest_hashes_match": true,
+    "one_typed_stop_change_only": true,
+    "exact_reversal_recovers_reviewed_v12_body": true,
+    "public_header_hash_and_entire_declared_enum_map_verified": true,
+    "enrichment_limit_is5_round_limit_is6": true,
+    "all_remaining_native_predicates_math_cases_policy_cold_and_positive_guards_held": true
+  },
+  "scope": "Corrects the typed stop name for the existing bounded no-loci regression. The four-round configured boundary, unfinished enrichment, absent loci, schedule closure and unexhausted W/J predicates remain. This does not weaken required completed schedule or neighborhood controls. The old human-readable puts string still says round-limit; authoritative assertion and new README correctly say enrichment_limit.",
+  "qualification": "Static acceptance only. Root final full Release/ASan/UBSan qualification remains required; diagnostic selector results do not replace it.",
+  "native_operations": 0,
+  "production_source_access": false,
+  "private_Source_or_raw_runtime_access": false,
+  "body_edits": false
+}

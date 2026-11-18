@@ -264,3 +264,10 @@ The complete-atlas positive now additionally requires final USED count1 and
 exact mask28={2,3,4}, and once present that row cannot disappear. All existing
 row/key/revision/member, completed-refutation/fallback, actual neighborhood,
 policy, budget and mathematical guards remain. No fixture or scoring changes.
+
+Version13 corrects only the bounded control's typed stop: the public enum maps
+numeric5 to enrichment_limit and numeric6 to round_limit. Root's earlier reduced
+trace mislabeled5. Actual observed four rounds, unfinished enrichment, no loci,
+parts schedule closure and unexhausted W/J remain unchanged. The assertion now
+requires enrichment_limit; all other predicates, fixtures, policies, mathematics,
+positive guards and completion/cold obligations are held byte-for-byte.
