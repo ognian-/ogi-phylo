@@ -1,0 +1,178 @@
+{
+  "packet": "closed-App387-optional-retired-schedule-original-successor-v1",
+  "Root_authorization": "Root explicitly released authoring/freeze against public appended POD law; Source peer gate PASS c1599d167d8c45e94c03d60dd1db24466e5afa9d3b4d377e43c81be37fa593fd and local commit d3b40e8 attested by Root. Integrated Release compile was Root-running at freeze; no author acquisition of implementation/gate body/review. Root owns qualification before new Original native.",
+  "files": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/test_rs_local_parts_original.cpp": {
+      "sha256": "7f839cbb95b745de30960c5ab193355716afeaaf7676b4103556544fc343ff6b",
+      "bytes": 38448
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/app387_original/retirement_original.hpp": {
+      "sha256": "656e77ab126a367f30f3a9173caf5d39995cb847d3d48ecd16e7e570b7bc8e85",
+      "bytes": 11213
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/app387_original/README.md": {
+      "sha256": "26ac6abf1fda49511cd0d98019fb3baac2d907a00aad9a86d08a3750aaacd0fd",
+      "bytes": 9817
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/INSTALL.md": {
+      "sha256": "2ae1b5723c6502a3ce066d5532fdd6f62c9c4f445f4d1f49de770fa8b7772c82",
+      "bytes": 642
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/app387_original/registration.cmake": {
+      "sha256": "8013c12ca91908662ef222ad89abdd0f8fa8328be09d7723559af344cf280bbe",
+      "bytes": 2077
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/app387_original/fixture.hpp": {
+      "sha256": "ca2fcfe703f41e6eb0125981a76350e2f6d06d80fa8d943b0e079b0504a82ece",
+      "bytes": 11824
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/app386_original/fixture.hpp": {
+      "sha256": "22deb84fb294452f55c7af19fa95b99aaedc1ba24d2d4c891a0622e29a3b2558",
+      "bytes": 30518
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/app385_enrichment/malloc_fault.hpp": {
+      "sha256": "1af513271ff21ab63260a107d9be8875717cf413d2c4f044c8a055800076f1b5",
+      "bytes": 164
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/app385_enrichment/original_oracle.hpp": {
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
+      "bytes": 7987
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/app385_enrichment/fixture.hpp": {
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
+      "bytes": 17542
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/app385_enrichment/malloc_fault.cpp": {
+      "sha256": "a5f2dcabaaae1054e93e347f8b6e4d608cebf85437be2df60eaa5fb171b803d0",
+      "bytes": 599
+    }
+  },
+  "before_original_files": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/before-original/test_rs_local_parts_original.cpp": {
+      "sha256": "c2909fc7a35d3fcb53bdefc1cef49646fbf4605055ca533d353d88f4531796ab",
+      "bytes": 35947
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/before-original/app387_original/README.md": {
+      "sha256": "70b6663bd5fa46330a2b0ec62c98ee80c8aa467a4bb1b73a9dc2657eb71d0244",
+      "bytes": 8378
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/before-original/app387_original/registration.cmake": {
+      "sha256": "8013c12ca91908662ef222ad89abdd0f8fa8328be09d7723559af344cf280bbe",
+      "bytes": 2077
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/before-original/app387_original/fixture.hpp": {
+      "sha256": "ca2fcfe703f41e6eb0125981a76350e2f6d06d80fa8d943b0e079b0504a82ece",
+      "bytes": 11824
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/before-original/app386_original/fixture.hpp": {
+      "sha256": "22deb84fb294452f55c7af19fa95b99aaedc1ba24d2d4c891a0622e29a3b2558",
+      "bytes": 30518
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/before-original/app385_enrichment/malloc_fault.hpp": {
+      "sha256": "1af513271ff21ab63260a107d9be8875717cf413d2c4f044c8a055800076f1b5",
+      "bytes": 164
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/before-original/app385_enrichment/original_oracle.hpp": {
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
+      "bytes": 7987
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/before-original/app385_enrichment/fixture.hpp": {
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
+      "bytes": 17542
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/before-original/app385_enrichment/malloc_fault.cpp": {
+      "sha256": "a5f2dcabaaae1054e93e347f8b6e4d608cebf85437be2df60eaa5fb171b803d0",
+      "bytes": 599
+    }
+  },
+  "public_snapshots": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/public/rs_local_part_round.hpp": {
+      "sha256": "db3267320bd4f7c96afaef2d8cbca6a3f0d962e948885f4579cd54f0f7a947da",
+      "bytes": 4114
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/public/PUBLIC-CONTRACT.md": {
+      "sha256": "7df8585e068e7e04b40d79ab26c7d4dbab716d2d5b063106ce52f28c03f10833",
+      "bytes": 2396
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/public/manifest.json": {
+      "sha256": "646b742dee9094fda0c80eaefc9c0358c1aef6a5931bf4f71fd443a2b1e93db5",
+      "bytes": 266
+    }
+  },
+  "additional_public_declarations": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/public-sdk-full-line/include/ogi_phylo/rs_part_types.hpp": {
+      "file": {
+        "sha256": "81edad09d51925df03b5b75de5a5f471d396ceb267586c6002f0e3613a8113c1",
+        "bytes": 27318
+      },
+      "lines": [
+        156,
+        156
+      ],
+      "scope": "rs_scaffold_outcome declaration only"
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/public-sdk-full-line/include/ogi_phylo/rs_local_refinement.hpp": {
+      "file": {
+        "sha256": "49bff8a16d38ecb58e98f0b70d703206389a7255c51fc9d0f73b66bb3c692b33",
+        "bytes": 3958
+      },
+      "lines": [
+        27,
+        43
+      ],
+      "scope": "public refinement-record POD only"
+    }
+  },
+  "public_precedents": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/FREEZE.json": {
+      "sha256": "516c304a0c0646647c9536a081fa310d57c6325e6406b4666fb67f8d146b4104",
+      "bytes": 9654
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/nested_fixture.hpp": {
+      "sha256": "c1b485b558a29db14018148047324df6a59019fa2e2bed506be2572b8488e597",
+      "bytes": 10887
+    }
+  },
+  "delta": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/DELTA.json": {
+      "sha256": "f059c4bbc5972c1fe0bfc521e33040019e76b29d89244304891ce51d25c3105d",
+      "bytes": 4501
+    }
+  },
+  "patches": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/forward.patch": {
+      "sha256": "f8b5d1ea5b1d3a4eb450888c60b95384d64f88f2d9526a4d456a8acd564460d1",
+      "bytes": 25083
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-native387-retirement-v1/inverse.patch": {
+      "sha256": "cfa3e3cc27cefd0c9ee923b0aceedb5a9bd45fd6a919daa3ce0634a471ce1342",
+      "bytes": 25083
+    }
+  },
+  "acceptance": [
+    "Unchanged literal protected-X Q-losing35/UA6 proof; unchanged independent135-tree domain/minimum23/UA6, original masks/references/weights.",
+    "Every complete old and post-call semantic word materialized and independently rescored. Same-partition recursive reification exactly preserves old whole scored language; actual post language includes it and every new word is in independently derived domain.",
+    "Actual strict adopted carrier belongs to current represented language, original mandatory/protected/outside/full-name/mask structure and independently scored TOTAL/actualUA; no chosen move or forced final score.",
+    "Actual missing optional Q is explicitly discharged with public retired bool/counter and zero local/refinement/start/cut/objective costs; exact preserved survivors and later mandatory execution; honest finite-prefix stops, complete only with schedule discharge and closure.",
+    "Actual W/P/J/sampler and zero transient roles; external original carrier/donor observation+canonical topology reread; committed owned identity/TOTAL/UA survives wrapper retirement/domain reset."
+  ],
+  "bounds": [
+    "No arbitrary cap growth, forced timing/data win, hidden-key observer, private currentness hook or Source-scoring oracle.",
+    "Retired boundary stamps checked for scope/monotonicity and an independently admitted TOTAL/UA pair; no unavailable intermediate whole reconstructed.",
+    "Complete whole language is canonical rooted topology/paired objective, not archival sibling/table order; multiple intermediate published contexts are allowed.",
+    "All other App387 functions, old fixtures, registration, hooks and existing separate fresh controls held. Constructor/full-line/nested Originals unchanged."
+  ],
+  "author_native_configure_build_preprocess_probe_scorer_test_import_AST": 0,
+  "author_W_edits_commits": 0,
+  "author_Producer_CPP_private_Source_packets_diffs_ELFs_reads": 0,
+  "allowed_Original_private_evidence": "Only Root-authorized old common-plan native log and print-only diagnostic run log; no Producer raw.",
+  "target": "app387_native_original",
+  "CTests": [
+    "App387Original_native",
+    "App387Original_native_fresh"
+  ],
+  "registration": "Reuse unchanged existing target/registration/hook; INSTALL.md gives exact3 install paths. Fresh dedicated output directory/cache required.",
+  "runtime_credit": false,
+  "clean_peer": "nested_original_review",
+  "Root_owns_install_commit_build_runtime_sanitizers_failure_preservation": true
+}

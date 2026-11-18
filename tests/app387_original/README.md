@@ -71,7 +71,7 @@ protected whole arrangement represented by the tiny topology domain; it is not
 a production pruning certificate or a full-language optimality assertion.
 
 Limits cover starts/depth, zero work, stale revision, PLAN cap, actual J ceiling,
-quanta, pre-cancel, optional-definition retirement Unsupported, sampled allocation
+quanta, pre-cancel, supported optional-definition retirement, sampled allocation
 failures and deterministic allocation-triggered cancellation. W/P/J, prepared
 attempts and sampler state are inspected through public APIs. Actual W includes
 failed prefixes. The hook measures wrapped malloc calls only; it does not claim
@@ -83,12 +83,31 @@ Admitted rounds must close their actual internal prepared owner and release
 CONTEXT/LOCAL plus SCRATCH to their entry baseline. A separate caller-open session
 refusal must preserve that caller's live session and allocations. These are the
 explicit public lifecycle clarification, not an inference from round.last.
-Optional-retiring adoption remains a supported refusal/gap and may retain earlier
-completed part publications; the whole round is not assumed atomic.
-The optional-retirement negative independently constructs the legal protected-X
-NNI which loses Q={1,2,3}, proves35/UA6 against the original37/UA6 masks, and
-requires an actual reached, paid seed/candidate part prefix before Unsupported.
-A blanket optional-PLAN refusal with zero search work cannot satisfy it.
+The optional-retirement successor keeps the literal protected-X NNI which loses
+Q={1,2,3}, proves35/UA6 against original37/UA6, and retains the complete independent
+135-tree domain/minimum23/UA6. It materializes and independently scores EVERY old
+and post-call semantic word. Lost optional annotations are recursively reified
+within their original correlated partition products; the reified old language
+must equal the entire old canonical tree/paired-score set. Every old display
+must remain in the actual new language, while every new display retains original
+names/masks/reference/weights, mandatory/protected/fixed-outside structure and
+belongs to the independent domain. Actual current-carrier membership, score and
+UA are verified; no particular final score or chosen topology is prescribed.
+
+The public fixed schedule must explicitly discharge Q with retired=true,
+current_port=MAX, local no_eligible and zero refinement/start/cut/objective work.
+Its current retained boundary stamps are bounded against independently admitted
+whole pairs and final monotone score; this does not reconstruct an unavailable
+intermediate whole. Other mandatory tasks, including a real later survivor, are
+visited honestly. Aggregate retirement discharges are distinct from model
+retirement counts; neither reinvokes retirement nor refills W/P/J/RNG. Complete
+means all original tasks were visited/completed or explicitly retired and closure
+completed. Honest finite-limit retained prefixes may remain incomplete, but this
+positive case must witness actual retirement and continued survivor execution.
+All paid-prefix and actual-outcome laws remain. External source/donor canonical
+topology and full observations are rechecked; an exact committed owned whole
+survives source-wrapper retirement and domain reset. The shared closed fixtures,
+all other App387 cases and their existing fresh controls remain unchanged.
 
 The workspace executable exercises the actual resident methods and authored
 command frontend, checked expressions, dispatch and replay. It covers valid
