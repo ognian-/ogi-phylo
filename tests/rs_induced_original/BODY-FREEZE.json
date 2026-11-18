@@ -1,9 +1,46 @@
 {
-  "packet": "original-induced-v1",
+  "packet": "original-induced-v2",
   "state": "FROZEN FOR INDEPENDENT ORIGINAL REVIEW; NOT NATIVELY RUN",
+  "parent": {
+    "body": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced/induced_original.cpp",
+      "bytes": 33342,
+      "sha256": "69ed964946aeca1f88b543939a8b001c0b6645e916e03070092684a59d5d5b5e"
+    },
+    "freeze": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced/BODY-FREEZE.json",
+      "bytes": 1974,
+      "sha256": "7c87f6547a71436fce7e4578d468560197d940736309779d56d129ada8bee600"
+    },
+    "review": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced/PEER-REVIEW-kernel.json",
+      "bytes": 10118,
+      "sha256": "8bfb98532daac0adff03b2e2196fc1a63dd6efc8c2d1182811ebfa1dcd8ff0af"
+    }
+  },
   "source_blind": true,
-  "scope": "Exact arbitrary-global-set image language and independent four-state math",
+  "scope": "Test-only proper selected clades via last-rank all-15 frozen outside leaf; independent full ambient reconstruction; same projected oracles/controls plus full-ambient9 positive",
+  "held_literal_specimen_functions": [
+    "crossed",
+    "unary",
+    "optional",
+    "coupled",
+    "singleton",
+    "marginals",
+    "high_rank"
+  ],
+  "held_closed_helpers_and_registration": true,
   "files": [
+    {
+      "path": "CORRECTION.md",
+      "bytes": 3057,
+      "sha256": "0b55dfe29df227a68c716ecc81956f3ffe2ad4f08b0ed7ee952130dfebe4919d"
+    },
+    {
+      "path": "PROPER-CLADES.patch",
+      "bytes": 29374,
+      "sha256": "443630c4a027a24518731a8d9ddbc8ae174403df6a977ae61e6107bee211fad9"
+    },
     {
       "path": "PROVENANCE.json",
       "bytes": 1672,
@@ -11,18 +48,18 @@
     },
     {
       "path": "PUBLIC-CONTRACT-RECEIPT.md",
-      "bytes": 1784,
-      "sha256": "6ddc24d195b72f8e7d503dd0c359613981cf0fb9f00938c3454fcb48ac90caef"
+      "bytes": 2183,
+      "sha256": "b814f2543de66bdba4ad0023bd46becd3d14fac9d0000b30572817d303b196f9"
     },
     {
       "path": "PUBLIC-INPUTS.json",
-      "bytes": 22739,
-      "sha256": "78b71f3c762b69f30f5d95b7aefaf56e3b4065495f607a9b2cec9447b0d00a51"
+      "bytes": 23076,
+      "sha256": "7ef7b19fd3b190effdb5e51bcb343e501c339a455f5975d27609fb294eb56d76"
     },
     {
       "path": "README.md",
-      "bytes": 5516,
-      "sha256": "da34bc381e0af0500a5b77bd9d868a36c71a69862d06671b9d8c7a632099c27d"
+      "bytes": 6101,
+      "sha256": "b433413e8e0d73fae0af6972a9b3c6b95f9ecf9195e785c4ad1015a4e4343573"
     },
     {
       "path": "closed/app385_enrichment/fixture.hpp",
@@ -41,8 +78,8 @@
     },
     {
       "path": "induced_original.cpp",
-      "bytes": 33342,
-      "sha256": "69ed964946aeca1f88b543939a8b001c0b6645e916e03070092684a59d5d5b5e"
+      "bytes": 36678,
+      "sha256": "8eb67ac29dea7688151cd02afacdd46666e48036399107c3cde35d44dc26af6c"
     },
     {
       "path": "registration.cmake",
@@ -50,7 +87,7 @@
       "sha256": "c2ac2814bbb18f0713cfcc8b10c8ab2235b9ceabab10800e56c9c07c4d840f2a"
     }
   ],
-  "native_registration": "proposal only; Root integrates",
-  "prohibited_acquisition": "No production CPP/private Source packets/raw/binaries/agent metadata; no Original native builds/runs/commits",
-  "held_public_header_sha256": "60defca8a5932ae2460688803d9640312ebbce7d3bc94ccaf428c3a3d78324b8"
+  "public_induced_header_sha256": "60defca8a5932ae2460688803d9640312ebbce7d3bc94ccaf428c3a3d78324b8",
+  "public_dependency_changes": 0,
+  "native": "Root only after peer seal; no author build/run/commit or Source/private acquisition"
 }

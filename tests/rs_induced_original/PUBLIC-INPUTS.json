@@ -525,15 +525,21 @@
     }
   ],
   "clarification_receipt": {
-    "path": "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced/PUBLIC-CONTRACT-RECEIPT.md",
-    "bytes": 1784,
-    "sha256": "6ddc24d195b72f8e7d503dd0c359613981cf0fb9f00938c3454fcb48ac90caef"
+    "path": "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-v2/PUBLIC-CONTRACT-RECEIPT.md",
+    "bytes": 2183,
+    "sha256": "b814f2543de66bdba4ad0023bd46becd3d14fac9d0000b30572817d303b196f9"
   },
   "production_external_receipt": {
     "reported_by": "Root",
-    "reviewed_commit": "eb6bd44",
-    "affected_Release_larch3_build": "PASS",
-    "Original_native": "NOT_RUN",
-    "formatting_only_cleanup": "pending; no API/semantic delta reported"
-  }
+    "unchanged_production_commit": "437c382",
+    "v1_native": "Source-chart setup refusal before induced API: proper internal clades required",
+    "v2_native": "NOT_RUN",
+    "scope": "Original test-only valid finite fixture correction"
+  },
+  "parent": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced/PUBLIC-INPUTS.json",
+    "bytes": 22739,
+    "sha256": "78b71f3c762b69f30f5d95b7aefaf56e3b4065495f607a9b2cec9447b0d00a51"
+  },
+  "public_changes_since_parent": []
 }

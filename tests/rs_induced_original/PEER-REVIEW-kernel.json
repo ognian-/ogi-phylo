@@ -1,20 +1,194 @@
 {
-  "packet": "original-induced-v1",
-  "review": "independent-source-blind-kernel-Original-static-review",
-  "reviewed_at_utc": "2026-11-18T13:42:05.766970+00:00",
+  "packet": "original-induced-v2",
+  "review": "independent-source-blind-kernel-proper-PLAN-successor-review",
+  "reviewed_at_utc": "2026-11-18T13:59:49.483029+00:00",
   "verdict": "PASS",
-  "qualification": "Kernel Original/public-contract/oracle review only. Combined frontend review remains pending its released freeze. Root owns all native integration and qualification; no Original runtime PASS is claimed.",
-  "body_freeze_sha256": "7c87f6547a71436fce7e4578d468560197d940736309779d56d129ada8bee600",
-  "body_sha256": "69ed964946aeca1f88b543939a8b001c0b6645e916e03070092684a59d5d5b5e",
+  "admissible_for_Root_retry": true,
+  "qualification": "Static actual successor review. Root owns native retry; v1 actual source-chart setup refusal remains a distinct preserved attempt. No induced-kernel runtime PASS or production failure is inferred.",
+  "body_freeze_sha256": "884f22056412abb96b1156e383531459cd91bf481a879db35fc21b588735c608",
+  "body_sha256": "8eb67ac29dea7688151cd02afacdd46666e48036399107c3cde35d44dc26af6c",
   "public_header_sha256": "60defca8a5932ae2460688803d9640312ebbce7d3bc94ccaf428c3a3d78324b8",
-  "provenance": {
-    "all_9_frozen_files_hash_and_size_verified": true,
-    "all_105_public_input_pin_records_match": true,
-    "all_3_local_closed_helper_origin_hashes_match": true,
-    "prior_helpers_used": "Closed runtime sequence, graph/class transport and independent four-state unit-change recurrence. Old bit-mask/32-rank catalog or whole-tree scoring wrappers do not drive the new projection oracle.",
-    "Source_first_premise": "Root separately attests reviewed production437c382 compiled Release/ASan/UBSan before Original integration and existing R7 regression PASS. No implementation, Source gate body, raw result or ELF acquired."
+  "prior": {
+    "freeze_sha256": "7c87f6547a71436fce7e4578d468560197d940736309779d56d129ada8bee600",
+    "body_sha256": "69ed964946aeca1f88b543939a8b001c0b6645e916e03070092684a59d5d5b5e",
+    "static_review_sha256": "8bfb98532daac0adff03b2e2196fc1a63dd6efc8c2d1182811ebfa1dcd8ff0af",
+    "Root_filtered_setup_fact": "V1 whole-ambient PLAN root was rejected by the existing proper internal-clade admission before induced API execution. No raw/native/Source evidence was acquired by reviewer."
   },
-  "mathematical_acceptance": [
+  "checks": {
+    "all_11_v2_packet_pins_match": true,
+    "all_3_v1_parent_pins_match": true,
+    "all_106_public_input_pin_records_match": true,
+    "all_7_old_literal_generators_byte_held": true,
+    "all_3_closed_helpers_and_registration_byte_held": true,
+    "exact_supplied_CPP_diff_reproduces_whole_v2_in_memory": true
+  },
+  "successor_findings": [
+    "Every old literal specimen remains unchanged, then is wrapped exactly once with a new LAST global all15 leaf. Existing observation arrays/reference/weights and PLAN member lists are copied rather than regenerated, and ambient class equivalence is checked unchanged. Every selected PLAN node has at least2 members and is now proper within unchanged band2..100; old70 fixture becomes ambient71 while selected1,64,69 retain their identities.",
+    "outside_tree reserves the expanded ambient leaf indices before rebuilding old internal nodes. Each full native carrier/donor fold is independently decoded through public fixed-fold accessors and must match the complete expanded literal canonical tree.",
+    "The full SOURCE decoder discovers the unique parentless selected port and its public carrier_cut, expands that port coherently, and substitutes it exactly once into the independently decoded fixed carrier exterior. Full reconstructed source words must equal the expanded ambient literal language before any projection. It does not treat a proper port as an ambient whole or assume port ordinal0.",
+    "For old row I and unit-edge operator E, the new all15 sister gives I_new=E(I). E is idempotent, preserves the unrestricted minimum and preserves fixed-reference closure. Therefore TOTAL and coherent UA are unchanged. The correction checks every original class/state, E(E(I))=E(I), min, closure, paired score, exact prune-back identity and unchanged class equivalence using test-side mathematics.",
+    "The prior selected projections and all raw/message/DAG/ordering/provider/WORK0/WORK1/retirement controls remain held. An actual full-ambient0..8 positive is added, while old0..7 remains a primary-only selection. The third append donor is expanded into the same full universe; the unknown-rank refusal uses new ambient count instead of newly valid outside rank8."
+  ],
+  "independent_math": {
+    "analytical_identity": "E(E(I))(s)=min_t I(t)+[s!=t], since the four-state unit-change metric satisfies triangle inequality and equality is attained by choosing the intermediate endpoint. min(E(I))=min(I), and min_s E(I)(s)+[s!=reference]=min_t I(t)+[t!=reference]. The all15 leaf contributes zero to every parent state.",
+    "additional_host_check": "624 non-all-infinite four-entry rows over0,1,2,3,infinity independently check edge idempotence, unrestricted minima and all4 fixed-reference closures. No project module/native code executed.",
+    "held_literal_projection_math": {
+      "method": "Standalone Python literal tuple trees, per-display pruning and explicit four-state unit-change DP; standard library only, no project import or native execution.",
+      "default_weights": [
+        2,
+        3,
+        6,
+        5,
+        7,
+        2,
+        11
+      ],
+      "default_references": [
+        0,
+        1,
+        3,
+        0,
+        0,
+        1,
+        1
+      ],
+      "default_sites": 36,
+      "cases": [
+        {
+          "case": "crossed selected0..5",
+          "images": 2,
+          "coherent_score_pairs": [
+            [
+              78,
+              18
+            ]
+          ],
+          "inside_relaxation": 60,
+          "reference_relaxation": 78
+        },
+        {
+          "case": "crossed full0..7",
+          "images": 2,
+          "coherent_score_pairs": [
+            [
+              125,
+              18
+            ],
+            [
+              125,
+              32
+            ]
+          ],
+          "inside_relaxation": 93,
+          "reference_relaxation": 125
+        },
+        {
+          "case": "crossed selected0,1",
+          "images": 1,
+          "coherent_score_pairs": [
+            [
+              34,
+              18
+            ]
+          ],
+          "inside_relaxation": 16,
+          "reference_relaxation": 34
+        },
+        {
+          "case": "unary selected0,1,2",
+          "images": 2,
+          "coherent_score_pairs": [
+            [
+              48,
+              18
+            ]
+          ],
+          "inside_relaxation": 30,
+          "reference_relaxation": 48
+        },
+        {
+          "case": "optional selected0,1,2",
+          "images": 2,
+          "coherent_score_pairs": [
+            [
+              48,
+              18
+            ]
+          ],
+          "inside_relaxation": 30,
+          "reference_relaxation": 48
+        },
+        {
+          "case": "high selected1,64,69",
+          "images": 2,
+          "coherent_score_pairs": [
+            [
+              46,
+              20
+            ]
+          ],
+          "inside_relaxation": 26,
+          "reference_relaxation": 46
+        },
+        {
+          "case": "high nonclade0,64,69",
+          "images": 1,
+          "coherent_score_pairs": [
+            [
+              58,
+              32
+            ]
+          ],
+          "inside_relaxation": 26,
+          "reference_relaxation": 58
+        }
+      ],
+      "coupled_rows_T0": [
+        [
+          1,
+          1,
+          2,
+          2
+        ],
+        [
+          2,
+          2,
+          4,
+          4
+        ]
+      ],
+      "coupled_rows_T1": [
+        [
+          2,
+          2,
+          4,
+          4
+        ],
+        [
+          1,
+          1,
+          2,
+          2
+        ]
+      ],
+      "coupled_coherent_scores": [
+        3,
+        3
+      ],
+      "coupled_class_envelope_relaxation": 2,
+      "singleton_C_weight5_referenceA_TOTAL_UA": [
+        5,
+        5
+      ],
+      "epsilon_TOTAL_UA": [
+        0,
+        0
+      ],
+      "marginal_counterexample": "Previously independently calculated explicit selected/exterior crossed rows both give coherent3; independently joined marginal envelopes yield phantom2."
+    },
+    "note": "The prior per-selection table remains valid for selections excluding the added leaf. Full expanded whole displays keep paired TOTAL/UA, while inside rows gain exactly one unit-edge transform as independently checked."
+  },
+  "inherited_acceptance": [
     "Source fixture declarations are complete original whole trees. A separate public-source decoder expands one partition/context product at a time, follows selected references only when reached, discovers context roots and the unique whole root from public structure, and must equal the complete literal whole language before restriction.",
     "Expected R_S is obtained by pruning EACH coherent whole literal tree first, suppressing empty/unary nodes including root, preserving original GLOBAL labels, canonicalizing only child order and deduplicating complete projected words. Native DAG products/choices are separately enumerated and compared as an exact set; source counts or native minima are never used as expected language.",
     "Crossed source root rows have different full child memberships but the same projected split. Exact induced image contains2 products, so merging left/right marginals into4 is detected. Nested mandatory/optional references and two outer unary-root suppressions preserve both retained alternatives. Optional active/inactive source rows, duplicate images, full selection and OR-all-vanished epsilon are exercised.",
@@ -23,163 +197,7 @@
     "All ambient names/masks, reference identity/states and original site-class mapping remain checked, including deleted names. Independent grouping of literal full ambient mask/reference patterns determines class weights; distinct ambient classes that coincide after deletion remain distinct.",
     "An independent selected-key decoder evaluates the released four-state recurrence directly against original global observation columns. For every original class and fixed root state it checks raw inside minima over complete images and separately checks one-edge messages. Epsilon gives four zero rows; singleton C has raw0/infinity and message0/1. Weighting and reference closure occur once.",
     "First display must belong to the complete expected language, equal the first public induced path AND the independently saved first coherent SOURCE display after pruning, retain global ranks and node/key counts, and match fresh independent paired TOTAL/UA. The source key is saved before source retirement; UA is calculated from that coherent tree, not by subtracting relaxed aggregates.",
-    "AACC/ACAC two-tree fixture proves both coherent scores3 while classwise envelopes sum2. Separate selected/exterior images give marginal1+1=2 but their phantom join is absent from the complete coherent induced image, whose trees score3. Neither bound is given original-whole/graft/UB authority."
-  ],
-  "independent_host_math": {
-    "method": "Standalone Python literal tuple trees, per-display pruning and explicit four-state unit-change DP; standard library only, no project import or native execution.",
-    "default_weights": [
-      2,
-      3,
-      6,
-      5,
-      7,
-      2,
-      11
-    ],
-    "default_references": [
-      0,
-      1,
-      3,
-      0,
-      0,
-      1,
-      1
-    ],
-    "default_sites": 36,
-    "cases": [
-      {
-        "case": "crossed selected0..5",
-        "images": 2,
-        "coherent_score_pairs": [
-          [
-            78,
-            18
-          ]
-        ],
-        "inside_relaxation": 60,
-        "reference_relaxation": 78
-      },
-      {
-        "case": "crossed full0..7",
-        "images": 2,
-        "coherent_score_pairs": [
-          [
-            125,
-            18
-          ],
-          [
-            125,
-            32
-          ]
-        ],
-        "inside_relaxation": 93,
-        "reference_relaxation": 125
-      },
-      {
-        "case": "crossed selected0,1",
-        "images": 1,
-        "coherent_score_pairs": [
-          [
-            34,
-            18
-          ]
-        ],
-        "inside_relaxation": 16,
-        "reference_relaxation": 34
-      },
-      {
-        "case": "unary selected0,1,2",
-        "images": 2,
-        "coherent_score_pairs": [
-          [
-            48,
-            18
-          ]
-        ],
-        "inside_relaxation": 30,
-        "reference_relaxation": 48
-      },
-      {
-        "case": "optional selected0,1,2",
-        "images": 2,
-        "coherent_score_pairs": [
-          [
-            48,
-            18
-          ]
-        ],
-        "inside_relaxation": 30,
-        "reference_relaxation": 48
-      },
-      {
-        "case": "high selected1,64,69",
-        "images": 2,
-        "coherent_score_pairs": [
-          [
-            46,
-            20
-          ]
-        ],
-        "inside_relaxation": 26,
-        "reference_relaxation": 46
-      },
-      {
-        "case": "high nonclade0,64,69",
-        "images": 1,
-        "coherent_score_pairs": [
-          [
-            58,
-            32
-          ]
-        ],
-        "inside_relaxation": 26,
-        "reference_relaxation": 58
-      }
-    ],
-    "coupled_rows_T0": [
-      [
-        1,
-        1,
-        2,
-        2
-      ],
-      [
-        2,
-        2,
-        4,
-        4
-      ]
-    ],
-    "coupled_rows_T1": [
-      [
-        2,
-        2,
-        4,
-        4
-      ],
-      [
-        1,
-        1,
-        2,
-        2
-      ]
-    ],
-    "coupled_coherent_scores": [
-      3,
-      3
-    ],
-    "coupled_class_envelope_relaxation": 2,
-    "singleton_C_weight5_referenceA_TOTAL_UA": [
-      5,
-      5
-    ],
-    "epsilon_TOTAL_UA": [
-      0,
-      0
-    ],
-    "marginal_counterexample": "Previously independently calculated explicit selected/exterior crossed rows both give coherent3; independently joined marginal envelopes yield phantom2."
-  },
-  "ownership_and_control_acceptance": [
+    "AACC/ACAC two-tree fixture proves both coherent scores3 while classwise envelopes sum2. Separate selected/exterior images give marginal1+1=2 but their phantom join is absent from the complete coherent induced image, whose trees score3. Neither bound is given original-whole/graft/UB authority.",
     "Caller rank storage is released immediately after initialization. Wrapper retirement is followed by complete observers, rows and first display while legitimate full observation providers live. Chart structural allocation current must drain on reset with the induced owner still live; the chart budget OBJECT lifetime is not claimed to end.",
     "A source append changes a later restriction from2 to3 images while the earlier owner retains its exact2-image snapshot. Both remain valid after source and extra donor wrappers retire. Final budget/provider lifetimes are valid and measured allocations drain.",
     "Pure observers preserve owner allocation count/current and every construction metric. Repeated evaluations preserve construction metrics and exact image language.",
@@ -195,14 +213,14 @@
   "blocking_findings": [],
   "boundary": {
     "frozen_bodies_modified": false,
-    "native_configure_compile_preprocess_probe_scorer_test_ELF": 0,
-    "Producer_CPP_private_Source_packets_raw_runtime_files": 0,
-    "realdata_or_caller_files": 0,
+    "native_build_run_preprocess_scorer_ELF": 0,
+    "Producer_CPP_private_Source_packets_raw": 0,
+    "realdata_caller_files": 0,
     "agent_metadata_status_tree_thread": 0,
-    "Source_agent_contact": 0,
+    "Source_contact": 0,
     "spawn": 0,
-    "project_module_imports": 0,
-    "permitted_reads": "Exact frozen kernel Original/public pins/closed helpers and public headers/docs; host-only literal mathematics, text and hash checks."
+    "project_imports": 0,
+    "allowed_reads": "Exact v2 frozen Original, v1 frozen predecessor/review, public pins and exact Original-only delta. Root conveyed the setup error as a filtered fact."
   },
-  "combined_frontend_verdict": "PENDING exact frontend freeze/review"
+  "combined_frontend_verdict": "Pending exact cursor-only frontend successor freeze/review; kernel retry independently admitted after this seal."
 }
