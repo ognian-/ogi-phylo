@@ -49,6 +49,9 @@ static bool prepare_contributions(rs_local_domain::state&,rs_local_spr&,uint64_t
 static bool verify_boundary(rs_local_domain::state&,uint64_t,uint64_t,
     const rs_local_contributor_detail::refinement_call_budget*,rs_local_contributor_detail::contribution_stage&,
     error&,ogi::stop_token) noexcept;
+static bool line_round(rs_local_domain::state&,uint64_t key,uint64_t port,uint64_t cut,
+    rs_context_limits,uint64_t trial_quota,buffer<rs_conditional_chart_choice>& winner,
+    rs_local_line_round_metrics&,error&) noexcept;
 static bool valid_budgets(rs_local_domain_budgets,const load_options&,error&) noexcept;
 static void destroy(rs_local_domain::state*&,memory_budget&) noexcept;
 static bool generation_available(const rs_local_domain&,error&) noexcept;

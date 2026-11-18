@@ -94,7 +94,8 @@ target_sources(ogi_phylo PRIVATE src/rs_local_prepared_refinement.cpp src/rs_loc
 target_sources(ogi_phylo PRIVATE src/rs_local_repartition.cpp src/rs_local_construction.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_local_ordinary_source.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_local_seam_round.cpp src/rs_local_optimal_pool.cpp src/rs_local_seam_factor_internal.cpp)
-target_sources(ogi_phylo PRIVATE src/rs_local_session.cpp src/rs_local_session_state.cpp)
+target_sources(ogi_phylo PRIVATE src/rs_local_session.cpp src/rs_local_session_state.cpp
+  src/rs_local_line_probe.cpp src/rs_local_line_round.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_local_scaffold.cpp src/rs_local_scaffold_retention.cpp src/rs_local_scaffold_binding.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_local_scaffold_response.cpp src/rs_local_scaffold_spr.cpp src/rs_local_scaffold_spr_geometry.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_local_scaffold_domain.cpp src/rs_local_scaffold_materialize.cpp src/rs_local_endpoint_graft.cpp)

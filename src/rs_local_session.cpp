@@ -4,6 +4,7 @@
 #include "rs_local_experiment_internal.hpp"
 #include "rs_local_seam_factor_internal.hpp"
 #include "rs_conditional_chart_internal.hpp"
+#include "rs_local_line_internal.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -68,16 +69,17 @@ template<class S> void expose(S& s,rs_local_session_metrics& out,bool attempted=
   rs_local_domain_access::refresh(s);const auto& r=s.cursor.session;
   out=r.initialized?r.progress:rs_local_session_metrics{};out.domain=s.progress;
   out.attempted=attempted;out.retained=s.verification.completed;out.cancelled=false;
+  if(!out.completed)out.completion=rs_local_session_completion::none;
   if(!r.initialized)return;
   out.stale=r.progress.revision!=s.model.revision;
-  if(out.stale){out.active=out.completed=false;out.stop=rs_local_session_stop::stale;
+  if(out.stale){out.active=out.completed=false;out.completion=rs_local_session_completion::none;out.stop=rs_local_session_stop::stale;
     out.grammar.lower_available=out.pool.lower_available=out.grammar.upper_verified=out.pool.upper_verified=false;
     out.enriched=out.repartition_complete=out.placement_terminal=out.pool_one_away_terminal=out.parts_terminal=out.identity_verified=false;return;}
   if(out.grammar.revision!=s.model.revision)out.grammar.lower_available=out.grammar.upper_verified=false;
   if(out.pool.revision!=s.model.revision)out.pool.lower_available=out.pool.upper_verified=false;
   if(!out.grammar.upper_verified)out.identity_verified=false;
   if(r.pass_revision!=s.model.revision)out.repartition_complete=false;
-  if(out.completed&&!out.grammar.lower_available){out.completed=false;out.active=true;
+  if(out.completed&&!out.grammar.lower_available){out.completed=false;out.completion=rs_local_session_completion::none;out.active=true;
     out.phase=rs_local_session_phase::bracket;out.identity_verified=false;}
 }
 template<class S> bool synchronize(S& s,error& err,ogi::stop_token stop={}) noexcept {
@@ -114,6 +116,7 @@ template<class S> bool bind_part(S& s,uint64_t key,uint64_t& port,uint64_t& cut,
   if(range.first>s.cursor.part_members.size()||range.count>s.cursor.part_members.size()-range.first)
     return fail(err,errc::invalid_graph,key,"session epoch members are invalid");
   const ogi::span<const uint64_t> wanted{s.cursor.part_members.data()+size_t(range.first),size_t(range.count)};
+  if(wanted.size()==s.cursor.original_leaves&&local::has_whole_envelope(s.model)){port=0;return pay();}
   for(size_t p=0;p<s.model.ports.size();++p){
     if(!pay())return false;
     if(p==0&&local::has_whole_envelope(s.model))continue;
@@ -235,7 +238,7 @@ bool rs_local_domain::discard_session(rs_local_session_metrics& report,error& er
   if(!data_)return fail(err,errc::invalid_graph,0,"session discard needs a ready domain");
   expose(*data_,report,data_->cursor.session.initialized);
   local::clear_session(data_->cursor.session);
-  report.active=report.completed=false;report.phase=rs_local_session_phase::none;report.stop=rs_local_session_stop::none;
+  report.active=report.completed=false;report.completion=rs_local_session_completion::none;report.phase=rs_local_session_phase::none;report.stop=rs_local_session_stop::none;
   report.grammar=report.pool=rs_local_session_bracket{};report.identity_verified=false;return true;
 }
 bool rs_local_domain::begin_session(rs_local_query_basis expected,rs_local_session_limits requested,
@@ -263,7 +266,7 @@ bool rs_local_domain::begin_session(rs_local_query_basis expected,rs_local_sessi
   r.progress.operation=policy;r.progress.work_limit=s.cursor.remaining(local::work_role::acquisition,policy.kernel.work.max_work);
   r.progress.trial_limit=minimum(policy.max_trials,trial.joint_ceiling-trial.joint_trials);
   r.progress.input_revision=r.progress.revision=s.model.revision;
-  r.progress.phase=rs_local_session_phase::enrichment;r.progress.active=true;r.pass_revision=s.model.revision;
+  r.progress.phase=rs_local_session_phase::enrichment;r.progress.active=true;r.line_rng=policy.seed;r.pass_revision=s.model.revision;
   const bool initialized=r.progress.work_limit&&synchronize(s,err,linked.get_token());
   r.progress.work=s.cursor.acquisition.spent-r.work_entry;
   const bool observed=copied.finish(r.progress.copy_bytes,err);
@@ -307,6 +310,75 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
     switch(phase){
       case rs_local_session_phase::enrichment:
       case rs_local_session_phase::parts:{
+        if(phase==rs_local_session_phase::parts&&data_->cursor.session.progress.operation.profile==rs_local_session_profile::full_line){
+          if(data_->ordinary){rs_local_enrichment_metrics retired{};if(!discard_ordinary_enrichment(retired,err)){okay=false;break;}}
+          auto& r=data_->cursor.session;
+          if(r.progress.next_part>=r.tasks.size()){
+            fresh_parts=true;
+            for(const auto& task:r.tasks){if(!take(*data_,1,err,caller)){okay=false;break;}if(!task.retired&&(!task.terminal||task.line_revision!=data_->model.revision))fresh_parts=false;}
+            r.progress.phase=rs_local_session_phase::family;r.progress.next_part=0;if(!add(r.progress.part_rounds,1,err))okay=false;break;
+          }
+          const auto index=r.progress.next_part,key=r.tasks[size_t(index)].key;
+          r.tasks[size_t(index)].terminal=false;
+          auto cap=share(*data_,r.tasks.size()-index,caller);const auto quota=trial_share(*data_,before_trials.joint_trials,r.tasks.size()-index);
+          if(!cap.work.max_work||!quota){r.censored=true;r.tasks[size_t(index)].line_stop=quota?rs_local_line_part_stop::work_limit:rs_local_line_part_stop::trial_limit;
+            r.progress.stop=quota?rs_local_session_stop::work_limit:rs_local_session_stop::trial_limit;++r.progress.next_part;break;}
+          if(data_->cursor.part_keys[size_t(key)].count==data_->cursor.original_leaves){
+            r.tasks[size_t(index)].terminal=true;r.tasks[size_t(index)].line_revision=data_->model.revision;++r.progress.next_part;break;}
+          const auto entry=data_->cursor.acquisition.spent;const auto visit_cap=cap.work.max_work;uint64_t port{},cut{};
+          if(!bind_part(*data_,key,port,cut,cap.work.max_work,err,caller)){okay=false;break;}
+          if(port==none||cut==none){if(port==none&&!r.tasks[size_t(index)].retired){r.tasks[size_t(index)].retired=true;if(!add(r.progress.retired_parts,1,err)){okay=false;break;}}
+            r.tasks[size_t(index)].terminal=port==none;r.tasks[size_t(index)].line_revision=data_->model.revision;
+            if(port!=none){r.censored=true;r.tasks[size_t(index)].line_stop=rs_local_line_part_stop::search_censored;}++r.progress.next_part;break;}
+          if(r.tasks[size_t(index)].line_rounds>=r.progress.operation.max_part_rounds){r.tasks[size_t(index)].line_stop=rs_local_line_part_stop::round_limit;r.censored=true;
+            r.progress.stop=rs_local_session_stop::round_limit;++r.progress.next_part;break;}
+          buffer<rs_conditional_chart_choice> winner{*data_->budgets.controller,true};rs_local_line_round_metrics measured{};
+          const auto used=data_->cursor.acquisition.spent-entry;cap.work.max_work=used<cap.work.max_work?cap.work.max_work-used:0;
+          auto searching=cap;searching.work.max_work/=2;
+          const bool rounded=rs_local_domain_access::line_round(*data_,key,port,cut,searching,quota,winner,measured,err);
+          if(!add(data_->cursor.session.progress.copy_bytes,measured.temporary_copy_bytes,err)){okay=false;break;}
+          if(!rounded){
+            auto& failed=data_->cursor.session;auto& task=failed.tasks[size_t(index)];
+            measured.stop=caller.stop_requested()?rs_local_line_part_stop::cancelled:
+              err.code==errc::resource_limit?rs_local_line_part_stop::work_limit:rs_local_line_part_stop::invalid;
+            measured.next_rng=failed.line_rng;measured.result_revision=data_->model.revision;
+            measured.after_total=data_->verification.score;measured.after_ua=data_->verification.ua_score;
+            failed.progress.line=measured;task.line_stop=measured.stop;
+            if(!add(failed.progress.attempts,1,err)||!add(task.attempts,1,err)){okay=false;break;}
+            task.last_attempt=failed.progress.attempts;
+            if(err.code==errc::resource_limit&&!caller.stop_requested()){
+              data_->cursor.session.censored=true;data_->cursor.session.progress.stop=rs_local_session_stop::resource_limit;
+              data_->cursor.session.tasks[size_t(index)].line_stop=rs_local_line_part_stop::work_limit;++data_->cursor.session.progress.next_part;err={};break;}
+            okay=false;break;}
+          {
+          auto& after=data_->cursor.session;auto& task=after.tasks[size_t(index)];after.progress.line=measured;
+          after.progress.line.after_total=data_->verification.score;after.progress.line.after_ua=data_->verification.ua_score;++task.line_rounds;task.line_stop=measured.stop;task.line_revision=data_->model.revision;
+          if(!add(after.progress.attempts,1,err)||!add(after.progress.parts_visited,1,err)||!add(task.attempts,1,err)||
+             !add(after.progress.loci_drawn,measured.loci,err)||!add(after.progress.grafts,measured.grafts,err)||!add(after.progress.new_contexts,measured.new_contexts,err)||!add(after.progress.collective_probes,1,err)||
+             !add(after.progress.collective_refutations,measured.collective==rs_local_line_probe_result::uncensored_refutation,err)||
+             !add(after.progress.collective_censors,measured.collective_unresolved,err)||!add(after.progress.fallback_probes,measured.fallback_probes,err)||
+             !add(after.progress.fallback_completed,measured.fallback_completed,err)){okay=false;break;}
+          task.last_attempt=after.progress.attempts;
+          }
+          if(measured.after_total<measured.before_total){
+            auto policy=data_->cursor.session.progress.operation.family;const auto consumed=data_->cursor.acquisition.spent-entry;
+            auto left=share(*data_,data_->cursor.session.tasks.size()-index,caller);left.work.max_work=consumed<visit_cap?minimum(left.work.max_work,visit_cap-consumed):0;
+            policy.family.kernel=intersect(left,policy.family.kernel);rs_local_query_basis basis{};rs_local_query_metrics adopted{};
+            if(!query_basis(basis,err)){okay=false;break;}
+            const auto outcome=query_selected_word(basis,policy,winner.data(),winner.size(),measured.after_total,measured.after_ua,adopted,err,caller);
+            measured.adopted=adopted.adopted;live_adopted|=adopted.adopted;measured.result_revision=data_->model.revision;
+            if(outcome==rs_scaffold_outcome::unavailable){if(err.code==errc::resource_limit&&!caller.stop_requested()){
+                measured.stop=rs_local_line_part_stop::work_limit;measured.after_total=data_->verification.score;measured.after_ua=data_->verification.ua_score;err={};}
+              else{okay=false;break;}}
+          }
+          auto& after=data_->cursor.session;auto& task=after.tasks[size_t(index)];
+          after.progress.line=measured;task.line_stop=measured.stop;task.line_revision=data_->model.revision;
+          task.terminal=measured.stop==rs_local_line_part_stop::no_loci||
+            measured.stop==rs_local_line_part_stop::draw_terminal||measured.stop==rs_local_line_part_stop::neighborhood_terminal;
+          if(measured.collective_unresolved||measured.search_censored)after.censored=true;
+          if(!measured.adopted){if(!task.terminal){after.censored=true;after.progress.stop=rs_local_session_stop::neighborhood_limit;}++after.progress.next_part;}
+          break;
+        }
         auto& r=data_->cursor.session;const auto count=r.tasks.size();uint64_t total{};
         if(!count||!checked_mul(count,r.progress.operation.starts,total)){okay=fail(err,errc::overflow,0,"session visit schedule overflows");break;}
         if(phase==rs_local_session_phase::enrichment&&r.enrichment_pass>=r.progress.operation.max_enrichment_passes){
@@ -637,7 +709,12 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
           (!r.progress.operation.seams_enabled||r.progress.placement_terminal)&&
           r.progress.pool_one_away_terminal&&r.progress.parts_terminal;
         if(terminal){r.progress.completed=true;r.progress.active=false;
-          r.progress.phase=rs_local_session_phase::complete;r.progress.stop=rs_local_session_stop::complete;}
+          r.progress.phase=rs_local_session_phase::complete;r.progress.stop=rs_local_session_stop::complete;
+          r.progress.completion=rs_local_session_completion::scoped_schedule;
+          if(r.progress.operation.profile==rs_local_session_profile::full_line){
+            bool neighborhood=true;for(const auto& task:r.tasks)if(!task.retired&&data_->cursor.part_keys[size_t(task.key)].count!=data_->cursor.original_leaves&&
+                (task.line_revision!=data_->model.revision||task.line_stop!=rs_local_line_part_stop::neighborhood_terminal))neighborhood=false;
+            r.progress.completion=neighborhood?rs_local_session_completion::full_line_neighborhood:rs_local_session_completion::full_line_schedule;}}
         else if(r.cycle+1<r.progress.operation.max_part_rounds){
           ++r.cycle;r.enrichment_pass=r.pass_visits=0;r.pass_growth=r.pass_gain=r.pass_incomplete=false;
           r.censored=r.cycle_changed=false;r.progress.stop=rs_local_session_stop::none;
@@ -651,6 +728,7 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
     // A helper can replace the entire domain state. Reacquire every reference.
     auto& s=*data_;auto& r=s.cursor.session;
     if(s.model.revision!=old_revision){
+      r.progress.completion=rs_local_session_completion::none;
       r.progress.grammar.lower_available=r.progress.pool.lower_available=
         r.progress.grammar.upper_verified=r.progress.pool.upper_verified=false;r.progress.identity_verified=false;
       r.progress.enriched=r.progress.repartition_complete=r.progress.placement_terminal=

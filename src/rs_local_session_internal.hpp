@@ -8,17 +8,23 @@ bool valid_session_policy(const rs_local_session_limits&,error&) noexcept;
 struct session_task {
   uint64_t key{},attempts{},last_attempt{},enrichment_chains{},part_rounds{};
   bool retired{},enriched{},terminal{};
+  uint64_t line_rounds{},line_revision{};
+  rs_local_line_part_stop line_stop{rs_local_line_part_stop::none};
 };
+struct session_locus {uint64_t part_key{},revision{},first{},count{};};
 // Owned logical scheduling only. All member identities refer to the enclosing
 // epoch's immutable append-only keys; model port ordinals are rebound each step.
 struct session_cursor {
   memory_budget& memory;
   rs_local_session_metrics progress{};
   buffer<session_task> tasks;
+  buffer<session_locus> used_loci;
+  buffer<uint64_t> used_members;
+  uint64_t line_rng{};
   uint64_t work_entry{},trial_entry{},pass_revision{},pass_visits{},split_end{};
   uint64_t enrichment_pass{},cycle{},task_work_entry{},task_trial_entry{};
   bool initialized{},pass_growth{},pass_gain{},pass_incomplete{},cycle_changed{},censored{};
-  explicit session_cursor(memory_budget& m) noexcept:memory{m},tasks{m,true}{}
+  explicit session_cursor(memory_budget& m) noexcept:memory{m},tasks{m,true},used_loci{m,true},used_members{m,true}{}
   session_cursor(const session_cursor&)=delete;
   session_cursor& operator=(const session_cursor&)=delete;
 };

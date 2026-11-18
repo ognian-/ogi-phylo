@@ -5,6 +5,21 @@
 #include <ogi_phylo/rs_local_ordinary_enrichment.hpp>
 
 namespace ogi_phylo {
+enum class rs_local_session_profile : uint8_t {scoped_controller,full_line};
+enum class rs_local_session_completion : uint8_t {none,scoped_schedule,full_line_schedule,full_line_neighborhood};
+enum class rs_local_line_probe_result : uint8_t {none,improved,uncensored_refutation,censored};
+enum class rs_local_line_part_stop : uint8_t {
+  none,improved,no_loci,draw_terminal,neighborhood_terminal,round_limit,
+  work_limit,trial_limit,search_censored,collective_censored,fallback_censored,cancelled,invalid
+};
+struct rs_local_line_round_metrics {
+  uint64_t part_key{},ordinal{},input_revision{},result_revision{},initial_rng{},next_rng{};
+  uint64_t before_total{},before_ua{},after_total{},after_ua{},restart0_baseline{};
+  uint64_t loci{},grafts{},strict_grafts{},collective_prefixes{},fallback_probes{},fallback_completed{},temporary_copy_bytes{},new_contexts{};
+  rs_local_line_probe_result collective{rs_local_line_probe_result::none};
+  rs_local_line_part_stop stop{rs_local_line_part_stop::none};
+  bool attempted{},closed{},cash_verified{},search_censored{},collective_unresolved{},adopted{};
+};
 enum class rs_local_session_phase : uint8_t {
   none,enrichment,repartition,seams,pools,parts,family,bracket,complete,stopped
 };
@@ -26,6 +41,8 @@ struct rs_local_session_limits {
   uint64_t max_trials{1000000},starts{2},perturbation_depth{2};
   uint64_t max_enrichment_passes{16},max_part_rounds{4},max_quanta{64},spr_cuts{64},seed{2718};
   bool repartition_enabled{true},seams_enabled{true},joint_search{};
+  rs_local_session_profile profile{rs_local_session_profile::scoped_controller};
+  uint64_t loci_per_round{8},locus_min_leaves{13},locus_max_leaves{100};
 };
 enum class rs_local_session_bound_domain : uint8_t {none,full_grammar,retained_pool};
 struct rs_local_session_bracket {
@@ -46,6 +63,9 @@ struct rs_local_session_metrics {
   uint64_t new_contexts{},adoptions{},splits{},seam_rounds{},pool_sweeps{},family_queries{};
   bool attempted{},active{},completed{},retained{},cancelled{},stale{};
   bool enriched{},repartition_complete{},placement_terminal{},pool_one_away_terminal{},parts_terminal{},identity_verified{};
+  rs_local_session_completion completion{rs_local_session_completion::none};
+  rs_local_line_round_metrics line{};
+  uint64_t loci_drawn{},grafts{},collective_probes{},collective_refutations{},collective_censors{},fallback_probes{},fallback_completed{};
 };
 // The cursor belongs to the existing local-domain epoch. Only closed logical
 // boundaries are durable; numerical prepared owners never enter an archive.
@@ -59,4 +79,21 @@ struct rs_local_session_metrics {
 // zero share yields an incomplete visit rather than a legacy unlimited quota.
 // External revision changes fence advancement until explicit discard/begin.
 // Stored policies contain no cancellation tokens; cancellation is per call.
+// FULL_LINE locus perturbations, sweeps, keys, donors, workers and factoring
+// inherit the frozen domain trajectory.search policy. Session starts overrides
+// restart count; shared remaining WORK/J narrow each call. Session perturbation_depth,
+// max_quanta and spr_cuts govern the prepared/enrichment/repartition tiers.
+// FULL_LINE uses serial per-part closed rounds, exact member-set USED-LOCI and
+// the existing contextual multistart/conditional chart engines. Best legal
+// endpoints enrich the grammar even when neutral/worse; strict absorption is
+// measured against each search's own unperturbed restart0 context. Cash verifies
+// the represented current witness and grants no rich-grammar optimum claim. The collective
+// domain is the full accumulated part grammar with current exterior topology;
+// exterior labels remain free. A censored collective remains unresolved after
+// a successful base-plus-single-graft fallback. Neither completion kind claims
+// an unrestricted phylogenetic or exact whole-grammar optimum. FULL_LINE_SCHEDULE
+// includes used-locus exhaustion and identical draws; FULL_LINE_NEIGHBORHOOD
+// additionally requires every live part's current-revision collective refutation
+// and completed single-graft confirmation. Used member identities survive adoption;
+// no-loci never claims a fresh sweep of prior loci under a changed exterior.
 } // namespace ogi_phylo
