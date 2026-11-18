@@ -2745,3 +2745,34 @@ Original unresolved construction serialization, non-ML parity and release
 qualification remain separate unfinished work.
 [Guide](docs/RS-INDUCED-OPTIMIZE.md),
 [evidence](../ogi-phylo-results/rs-rich-carriers.l6qhkqhs/RESULTS.md).
+
+
+### Automatic rich scheduling — current implemented direction (2026-11-18)
+
+The rich induced lane now participates in automatic FULL_LINE parts visits
+after closed legacy work. New policies capture induced_rich; old session
+payloads1–3 retain frozen_plan. Inner payload4 stores captured policy/history
+without widening old completion scope or refilling paid W/P/J. Internal rich
+publication synchronizes the owned revision; explicit external publication
+keeps the old session revision and stale fence. Both use one transaction.
+
+The declared family is current identity plus exact R_S(L_input) in one actual
+current exterior with free labels. Completed coherent endpoints can enrich,
+but only fresh strict whole TOTAL improves the carrier. Earlier ordinary work
+may already improve; rich attribution uses its own part/input/result record.
+Every live proper internal part needs an unchanged uncensored current-revision
+rich refutation for rich schedule completion; neighborhood additionally keeps
+the legacy clean evidence. Cold history is retained while numerical/current
+authority waits for fresh verification. No aggregate or last record certifies
+an unrestricted whole-tree optimum.
+
+Bounded qualification passes22 calls per Release/ASan/UBSan profile, actual
+old-version archives, novel automatic rich2→1/UA0 and paid cold continuation.
+Real full-pattern seedtree work retains1637/UA1 with original observations
+verified, remains incomplete and establishes no new timing/biological win.
+See [operator guide](docs/RS-AUTOMATIC-RICH.md) and
+[evidence](../ogi-phylo-results/rs-auto-rich.ivroiphp/RESULTS.md).
+
+Prioritize repeated context/whole-gate reuse and scalable real-RS work next.
+Unresolved original-construction provenance serialization, broader non-ML
+parity and release qualification remain separate unfinished work.

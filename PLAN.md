@@ -20617,3 +20617,29 @@ Next integrate this explicit lane into automatic full-line scheduling with
 truthful changed-family/current-revision terminal scope, then improve context/
 whole-gate reuse and real-RS throughput. Original-construction serialization,
 broader non-ML parity and release qualification remain unfinished.
+
+
+### Automatic rich FULL_LINE integration (2026-11-18)
+
+New FULL_LINE sessions now capture induced-rich per-part optimization through
+the existing begin/advance interface. One shared publication transaction keeps
+owned scheduling live, preserves old alternatives and adopts only fresh strict
+whole TOTAL improvement. Original fair W/J shares and single copy accounting
+remain binding; old payloads retain frozen-plan policy and completion scope.
+Current-revision rich schedule/neighborhood certificates and cold numerical
+authority are distinct.
+
+All22 affected calls pass in each Release/ASan/UBSan profile. Independent native
+and authored checks attain an actual novel rich2→1/UA0 gain, preserve the exact
+old/new language and continue without self-stale. Actual old-version archives,
+paid cold history and owned retirement qualify. Real597-leaf/1110-pattern
+continuation reaches4 cumulative completed rich queries, retaining1637/UA1
+with all original masks independently verified; it remains active/incomplete.
+Two preserved Original assumptions were corrected narrowly; production stayed
+unchanged after its Source-first implementation/token-identical warning cleanup.
+See [guide](docs/RS-AUTOMATIC-RICH.md) and
+[qualification](../ogi-phylo-results/rs-auto-rich.ivroiphp/RESULTS.md).
+
+Next: context/restriction/whole-gate reuse, real-RS scaling and unresolved
+original-construction provenance serialization. Non-ML parity/release remain
+unfinished. No campaign credit, new goal or push is inferred.

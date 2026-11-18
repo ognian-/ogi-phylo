@@ -22741,3 +22741,30 @@ not full RS, unrestricted optimum, new biological gain or matched timing claims.
 [Bounded results/evidence](../ogi-phylo-results/rs-rich-carriers.l6qhkqhs/RESULTS.md).
 Next: automatic rich scheduling, context/whole-gate reuse and scaling; original
 construction serialization and non-ML parity remain unfinished. No campaign credit.
+
+
+### Automatic rich FULL_LINE integration — bounded target
+
+Production2e2ad7d with token-identical warning cleanup043effe integrates the
+rich induced family into ordinary positive FULL_LINE scheduling. Captured old
+policies remain frozen-plan; internal publication stays live, current-revision
+rich proof gates completion, and existing W/P/J/copy accounting remains binding.
+
+All22 affected calls pass in each Release/ASan/leaks1/nonrecovering UBSan
+profile, including actual old archives and four fresh frontend checkpoints.
+Independent checks bind an actual novel rich S/key/input-revision2→1/UA0, exact
+pre/post language, copy-once and next-step continuation. Two actual Original
+assertion failures were preserved and narrowed: full-controller enrichment was
+incorrectly confined to one standalone family, and later inspection was expected
+to remember a cancelled-call diagnostic. Source production did not change.
+
+Real full-pattern seedtree runs reach2 then4 cumulative rich queries without
+refill and publish owned1637/UA1 output after source retirement. All597 names,
+29903 sites,1110 weights/patterns and17,852,091 original masks per output match
+independent Sankoff/source checks. The bounded sessions remain active/incomplete;
+no full RS, throughput or new biological improvement is claimed.
+
+[Qualification and preserved evidence](../ogi-phylo-results/rs-auto-rich.ivroiphp/RESULTS.md).
+Next: restriction/context/whole-gate reuse, real scaling and original-construction
+provenance serialization; non-ML parity/release remain unfinished. No campaign
+credit/new goal/push.

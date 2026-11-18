@@ -1,8 +1,8 @@
 # Automatic induced-rich FULL_LINE sessions
 
-This is the operator behavior contract. Qualification is pending; this guide records no runtime, performance or scientific result.
+This is the operator behavior contract. The bounded integration passes22 affected calls in each Release/ASan/UBSan profile and real full-pattern continuation; see [qualification](../../ogi-phylo-results/rs-auto-rich.ivroiphp/RESULTS.md). It does not establish full RS scaling or overall parity.
 
-New FULL_LINE sessions automatically run coherent induced-rich optimization alongside the existing per-part line work. The authored interface is unchanged:
+New FULL_LINE sessions automatically run coherent induced-rich optimization alongside the existing per-part line work. Earlier ordinary/enrichment phases can already improve or enrich the grammar. Attribute rich gains to their recorded input/result and part, rather than to a whole-session score change alone. The authored interface is unchanged:
 
 ```text
 rs_local_domain_line_begin(NAME,REV,WORK,TRIALS,ROUNDS,QUANTA,SEED,TIERS)
@@ -42,4 +42,6 @@ The new completion labels are `full_line_rich_schedule` and `full_line_rich_neig
 
 Cold restore preserves logical rich stamps, paid counters and the last summary, like old line history. It temporarily withholds fresh numerical/current-refutation and completion authority until the existing fresh whole bracket/identity gate. It does not clear history, replay the same paid rich proof or refill budgets merely to reread an unchanged archive. Read captured language, revision/currentness, availability and completion fields together.
 
-The policy and report types are public in [rs_local_session.hpp](../include/ogi_phylo/rs_local_session.hpp). This guide describes that bounded contract; qualification evidence belongs in the campaign results when available.
+Cancellation belongs to the returned operation report. Later status/inspection is a fresh observation and does not retain that cancelled-call flag. Session copy diagnostics include the outer held-provider increment once plus existing detached temporary contributions; they are not W/P/J authority.
+
+The policy and report types are public in [rs_local_session.hpp](../include/ogi_phylo/rs_local_session.hpp). This guide describes the bounded contract; the linked results distinguish actual completion, censoring and retained regression coverage.
