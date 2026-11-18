@@ -267,7 +267,7 @@ struct update {
     return true;
   }
   bool stage_partition(uint64_t source,uint64_t ordinal,bool preserve,bool retire_missing,
-      uint64_t& retired,bool& changed) noexcept {
+      uint64_t& retired,bool& changed,bool keep_row=false) noexcept {
     if(source>1||ordinal>=sources[source]->partitions.size())
       return fail(work.err,errc::invalid_graph,ordinal,"local value update input partition is unavailable");
     const auto& input=sources[source]->partitions[size_t(ordinal)];
@@ -291,7 +291,9 @@ struct update {
     }
     if(!add(retired,missing,work.err))return false;
     uint64_t selected=none;
-    if(!preserve)for(size_t p=0;p<parts.size();++p){bool same{};
+    // Rebase preserves complete product rows. Equal side member sets alone
+    // do not authorize mixing their left and right alternatives.
+    if(!preserve&&!keep_row)for(size_t p=0;p<parts.size();++p){bool same{};
       if(!same_partition(parts[p],source,ordinal,same))return false;
       if(same){selected=p;break;}
     }
@@ -306,12 +308,13 @@ struct update {
       if(!append_context(selected,side,candidate,!preserve,changed))return false;
     return true;
   }
-  bool stage_port(uint64_t source,uint64_t ordinal,bool preserve,bool retire_missing,uint64_t& retired,bool& changed) noexcept {
+  bool stage_port(uint64_t source,uint64_t ordinal,bool preserve,bool retire_missing,uint64_t& retired,bool& changed,
+      bool keep_rows=false) noexcept {
     if(source>1||ordinal>=sources[source]->ports.size())
       return fail(work.err,errc::invalid_graph,ordinal,"local value update input port is unavailable");
     const auto span=sources[source]->ports[size_t(ordinal)].partitions;
     for(uint64_t i=0;i<span.count;++i)
-      if(!stage_partition(source,span.first+i,preserve,retire_missing,retired,changed))return false;
+      if(!stage_partition(source,span.first+i,preserve,retire_missing,retired,changed,keep_rows))return false;
     return true;
   }
   bool copy_annotations(uint64_t source,ogi::span<const rs_conditional_annotation> input,
@@ -379,9 +382,8 @@ struct update {
     }
     return true;
   }
-  // A disappearing OPTIONAL is a leaf of the PLAN, not a discarded language.
-  // Inline its finite displays into its surviving parent's side contexts so
-  // the ordinary value codec retains every old whole display without a pin.
+  // Substitute disappearing definitions as correlated tree values. Surviving
+  // descendants remain symbolic refs under their nearest surviving ancestor.
   bool reify_retired(values& retained) noexcept {
     const auto& old=*sources[0];const auto& identity=*sources[1];
     retained.clear();
@@ -403,29 +405,93 @@ struct update {
       if(!copy_set(input,result)||!take(report.member_work)||!retained.protected_members.push(result,work.err))return false;
       retained.memory.note_copy(sizeof(result));
     }
-    struct reference_choice {uint64_t node{},port{},partition{},left{},right{};};
+    struct reference_choice {uint64_t port{},partition{},left{},right{};};
+    struct frame {range nodes{};uint64_t node{},phase{},ready[2]{none,none},choice{none};};
     buffer<reference_choice> choices{query,true};
-    buffer<uint64_t> roots{query,true};
+    buffer<frame> stack{query,true};
     buffer<rs_conditional_annotation> expanded{query,true};
     const auto emit=[&](rs_conditional_annotation node) noexcept {
       if(!take(report.annotation_work)||!expanded.push(node,work.err))return false;
       query.note_copy(sizeof(node));return true;
     };
-    const auto inline_side=[&](range span,uint64_t& root) noexcept {
-      ogi::span<const rs_conditional_annotation> nodes{};
-      if(!node_view(old,span,nodes,work.err))return false;
-      if(nodes.empty())return fail(work.err,errc::invalid_graph,span.first,"local reification side is empty");
-      const auto first=uint64_t(expanded.size());
-      for(const auto& input:nodes){
-        auto node=input;
-        if(node.kind==rs_conditional_annotation_kind::selected_reference)
-          return fail(work.err,errc::invalid_graph,node.value,"local reification optional port has a selected descendant");
-        if(node.kind==rs_conditional_annotation_kind::binary&&
-           (!checked_add(first,node.left,node.left)||!checked_add(first,node.right,node.right)))
-          return fail(work.err,errc::overflow,first,"local reification child index overflows");
-        if(!emit(node))return false;
+    const auto push=[&](range nodes,uint64_t node) noexcept {
+      if(!valid_range(nodes,old.nodes.size())||!nodes.count||node>=nodes.count||stack.size()>=old.nodes.size())
+        return fail(work.err,errc::invalid_graph,node,"local reification traversal range or depth is invalid");
+      if(!take(report.annotation_work)||!stack.push({nodes,node},work.err))return false;
+      query.note_copy(sizeof(frame));return true;
+    };
+    const auto finish=[&](uint64_t root) noexcept {
+      stack.pop();
+      if(!stack.empty()){
+        auto& parent=stack[stack.size()-1];
+        if(!parent.phase||parent.phase>2)return fail(work.err,errc::invalid_graph,root,"local reification return edge is invalid");
+        if(!take(report.annotation_work))return false;
+        parent.ready[parent.phase-1]=root;query.note_copy(sizeof(uint64_t));
       }
-      root=expanded.size()-1;return true;
+      return true;
+    };
+    const auto expand=[&](range input,size_t& used) noexcept {
+      expanded.clear();stack.clear();used=0;
+      if(!input.count)return fail(work.err,errc::invalid_graph,input.first,"local reification context is empty");
+      if(!push(input,input.count-1))return false;
+      while(!stack.empty()){
+        if(!work.take())return false;
+        auto& current=stack[stack.size()-1];const auto node=old.nodes[size_t(current.nodes.first+current.node)];
+        if(node.kind==rs_conditional_annotation_kind::logical_leaf){
+          if(!emit(node)||!finish(expanded.size()-1))return false;
+          continue;
+        }
+        if(node.kind==rs_conditional_annotation_kind::selected_reference){
+          if(node.value>=mapping[0].size())return fail(work.err,errc::invalid_graph,node.value,"local reification reference is invalid");
+          const auto mapped=mapping[0][size_t(node.value)];
+          if(mapped!=none){
+            auto rebound=node;rebound.value=mapped;
+            if(!emit(rebound)||!finish(expanded.size()-1))return false;
+            continue;
+          }
+          if(!current.phase){
+            const auto& lost=old.ports[size_t(node.value)];
+            if(lost.role!=rs_conditional_port_role::optional||!lost.partitions.count)
+              return fail(work.err,errc::invalid_graph,node.value,"local reification cannot retire a required port");
+            // A different ancestor row may reach a different descendant.
+            // Retain only the currently reached prefix of the odometer.
+            if(used<choices.size()&&choices[used].port!=node.value){
+              while(choices.size()>used){
+                if(!work.take())return false;
+                choices.pop();
+              }
+            }
+            if(used==choices.size()){
+              if(!take(report.annotation_work)||!choices.push({node.value,lost.partitions.first,0,0},work.err))return false;
+              query.note_copy(sizeof(reference_choice));
+            }
+            current.choice=used++;query.note_copy(sizeof(uint64_t));
+          }
+        }else if(node.kind!=rs_conditional_annotation_kind::binary)
+          return fail(work.err,errc::invalid_graph,current.node,"local reification annotation kind is invalid");
+        if(current.phase<2){
+          const auto side=current.phase++;query.note_copy(sizeof(uint64_t));
+          range child=current.nodes;uint64_t at=side?node.right:node.left;
+          if(node.kind==rs_conditional_annotation_kind::selected_reference){
+            if(current.choice>=choices.size())return fail(work.err,errc::invalid_graph,current.choice,"local reification choice is missing");
+            const auto choice=choices[size_t(current.choice)];const auto& part=old.partitions[size_t(choice.partition)];
+            const auto ordinal=side?choice.right:choice.left;
+            child=old.contexts[size_t(part.contexts[side].first+ordinal)].nodes;
+            if(!child.count)return fail(work.err,errc::invalid_graph,ordinal,"local reification side is empty");
+            at=child.count-1;
+          }
+          if(!push(child,at))return false;
+        }else{
+          const auto left=current.ready[0],right=current.ready[1];
+          if(left==none||right==none)return fail(work.err,errc::invalid_graph,current.node,"local reification child is missing");
+          if(!emit({rs_conditional_annotation_kind::binary,0,left,right})||!finish(expanded.size()-1))return false;
+        }
+      }
+      while(choices.size()>used){
+        if(!work.take())return false;
+        choices.pop();
+      }
+      return work.take(0);
     };
     for(size_t p=0;p<old.ports.size();++p){
       if(!work.take())return false;
@@ -444,48 +510,9 @@ struct update {
           result.contexts[side]={retained.contexts.size(),0};
           for(uint64_t c=0;c<input.contexts[side].count;++c){
             const auto& context=old.contexts[size_t(input.contexts[side].first+c)];
-            ogi::span<const rs_conditional_annotation> nodes{};
-            if(!node_view(old,context.nodes,nodes,work.err))return false;
-            choices.clear();
-            for(size_t n=0;n<nodes.size();++n){
-              if(!take(report.annotation_work))return false;
-              const auto& node=nodes[n];
-              if(node.kind!=rs_conditional_annotation_kind::selected_reference||mapping[0][size_t(node.value)]!=none)continue;
-              const auto& lost=old.ports[size_t(node.value)];
-              if(lost.role!=rs_conditional_port_role::optional||!lost.partitions.count)
-                return fail(work.err,errc::invalid_graph,node.value,"local reification cannot retire a required port");
-              if(!choices.push({n,node.value,lost.partitions.first,0,0},work.err))return false;
-              query.note_copy(sizeof(reference_choice));
-            }
-            bool finished{};
+            choices.clear();bool finished{};
             while(!finished){
-              if(!work.take())return false;
-              expanded.clear();roots.clear();size_t selected{};
-              for(size_t n=0;n<nodes.size();++n){
-                auto node=nodes[n];
-                if(node.kind==rs_conditional_annotation_kind::selected_reference){
-                  const auto next=mapping[0][size_t(node.value)];
-                  if(next!=none){node.value=next;if(!emit(node))return false;}
-                  else{
-                    if(selected>=choices.size()||choices[selected].node!=n)
-                      return fail(work.err,errc::invalid_graph,n,"local reification reference choice is missing");
-                    const auto choice=choices[selected++];const auto& part=old.partitions[size_t(choice.partition)];
-                    uint64_t left{},right{};
-                    if(!inline_side(old.contexts[size_t(part.contexts[0].first+choice.left)].nodes,left)||
-                       !inline_side(old.contexts[size_t(part.contexts[1].first+choice.right)].nodes,right)||
-                       !emit({rs_conditional_annotation_kind::binary,0,left,right}))return false;
-                  }
-                }else{
-                  if(node.kind==rs_conditional_annotation_kind::binary){
-                    if(node.left>=roots.size()||node.right>=roots.size())
-                      return fail(work.err,errc::invalid_graph,n,"local reification annotation dependency is invalid");
-                    node.left=roots[size_t(node.left)];node.right=roots[size_t(node.right)];
-                  }
-                  if(!emit(node))return false;
-                }
-                if(!take(report.annotation_work)||!roots.push(expanded.size()-1,work.err))return false;
-                query.note_copy(sizeof(uint64_t));
-              }
+              size_t used{};if(!expand(context.nodes,used))return false;
               bool duplicate{};
               for(uint64_t i=0;i<result.contexts[side].count&&!duplicate;++i){
                 const auto span=retained.contexts[size_t(result.contexts[side].first+i)].nodes;
@@ -723,7 +750,7 @@ bool rebase(const values& previous,const values& identity,values& out,memory_bud
     call.parts.clear();call.contexts.clear();bool seeded{},survived{};uint64_t identity_retirements{};
     if(!call.stage_port(1,p,true,false,identity_retirements,seeded))return false;
     if(identity_retirements)return fail(err,errc::invalid_graph,p,"local rebase retired part of its current identity");
-    if(!call.stage_port(0,old_port[p],false,true,contexts_retired,survived)||!call.emit_port(1,p,true,true))return false;
+    if(!call.stage_port(0,old_port[p],false,true,contexts_retired,survived,true)||!call.emit_port(1,p,true,true))return false;
   }
   if(!call.copy_annotations(1,{identity.outside.data(),identity.outside.size()},out.outside)||
      !call.validate_source(out)||!call.work.take(0))return false;

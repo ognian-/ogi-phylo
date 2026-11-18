@@ -331,14 +331,12 @@ bool validate_epoch(const epoch& value,uint64_t original_leaves,rs_context_limit
       if(ancestor){
         if(!work.take())return false;
         parent=previous;
-        if(value.part_roles[previous]==uint8_t(rs_conditional_port_role::optional))
-          return fail(err,errc::invalid_graph,previous,"local epoch initial optional PLAN key has a selected descendant");
       }
     }
     if(value.part_roles[p]==uint8_t(rs_conditional_port_role::optional)){
       if(!work.take())return false;
-      if(parent==none||value.part_roles[size_t(parent)]!=uint8_t(rs_conditional_port_role::mandatory))
-        return fail(err,errc::invalid_graph,p,"local epoch initial optional PLAN key needs a nearest mandatory parent");
+      if(parent==none)
+        return fail(err,errc::invalid_graph,p,"local epoch initial optional PLAN key needs a selected parent");
     }
   }
   if(part_end!=value.part_members.size())return fail(err,errc::invalid_graph,part_end,"local epoch initial part bank has unused members");

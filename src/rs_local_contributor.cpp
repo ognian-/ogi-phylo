@@ -61,8 +61,28 @@ bool collect_members(const rs_fold& source,uint64_t cut,values& out,range& resul
   if(!work.take())return false;
   return !source.next_clade(cursor,rank)||fail(work.err,errc::invalid_graph,cut,"local contributor member traversal exceeds extent");
 }
+// Mandatory means global reachability. Optional ancestors keep their literal
+// role, but their references are required links while that definition exists.
+bool required_references(const values& v,buffer<uint8_t>& required,memory_budget& query,meter& work) noexcept {
+  if(!required.resize(v.ports.size(),work.err))return false;
+  for(size_t p=0;p<v.ports.size();++p){
+    if(!work.take())return false;
+    const auto& row=v.ports[p];
+    if((row.role!=rs_conditional_port_role::mandatory&&row.role!=rs_conditional_port_role::optional)||
+       (row.parent!=none&&row.parent>=p))
+      return fail(work.err,errc::invalid_graph,p,"local contributor required-reference ancestry is invalid");
+  }
+  for(size_t p=v.ports.size();p;--p){
+    if(!work.take())return false;
+    const auto at=p-1;const auto& row=v.ports[at];
+    if(row.role==rs_conditional_port_role::mandatory){required[at]=1;query.note_copy(sizeof(uint8_t));}
+    if(required[at]&&row.parent!=none){required[size_t(row.parent)]=1;query.note_copy(sizeof(uint8_t));}
+  }
+  return true;
+}
 bool annotation(const values& v,ogi::span<const rs_conditional_annotation> nodes,
-    uint64_t owner,range expected,bool outside,memory_budget& query,meter& work,metrics& report) noexcept {
+    uint64_t owner,range expected,bool outside,const buffer<uint8_t>& required,
+    memory_budget& query,meter& work,metrics& report) noexcept {
   if(nodes.empty()||!nodes.data)return fail(work.err,errc::invalid_graph,owner,"local contributor annotation is empty");
   buffer<uint8_t> parents{query,true},referenced{query,true};buffer<uint64_t> expanded{query,true};
   if(!parents.resize(nodes.size(),work.err)||!referenced.resize(v.ports.size(),work.err))return false;
@@ -109,11 +129,11 @@ bool annotation(const values& v,ogi::span<const rs_conditional_annotation> nodes
   }
   for(size_t p=0;p<v.ports.size();++p){
     if(!work.take())return false;
-    if(v.ports[p].parent!=owner||v.ports[p].role!=rs_conditional_port_role::mandatory)continue;
+    if(v.ports[p].parent!=owner||!required[p])continue;
     bool inside=outside,overlap=outside;
     if(!outside&&!relation(v,v.ports[p].members,expected,inside,overlap,work))return false;
     if(overlap&&(!inside||!referenced[p]))
-      return fail(work.err,errc::invalid_graph,p,"local contributor annotation removes a mandatory child");
+      return fail(work.err,errc::invalid_graph,p,"local contributor annotation removes a global mandatory reference path");
   }
   return true;
 }
@@ -192,6 +212,8 @@ bool validate(const values& v,memory_budget& query,rs_context_limits limits,metr
     // before inspecting any annotation so malformed future spans cannot read
     // outside the owned bank.
     for(const auto& row:v.ports)if(!sorted_members(v,row.members,work))return false;
+    buffer<uint8_t> required{query,true};
+    if(!required_references(v,required,query,work))return false;
     uint64_t next_partition{},next_context{},next_node{};
     for(size_t p=0;p<v.ports.size();++p){
       if(!work.take())return false;
@@ -215,11 +237,8 @@ bool validate(const values& v,memory_budget& query,rs_context_limits limits,metr
       }
       if(closest!=row.parent||row.depth!=(closest==none?1:v.ports[size_t(closest)].depth+1))
         return fail(err,errc::invalid_graph,p,"local contributor PLAN parent/depth differs from exact members");
-      if(row.role==rs_conditional_port_role::optional&&
-         (row.parent==none||v.ports[size_t(row.parent)].role!=rs_conditional_port_role::mandatory))
-        return fail(err,errc::invalid_graph,p,"local contributor optional port needs a mandatory parent");
-      if(row.parent!=none&&v.ports[size_t(row.parent)].role==rs_conditional_port_role::optional)
-        return fail(err,errc::invalid_graph,p,"local contributor optional port has a selected descendant");
+      if(row.role==rs_conditional_port_role::optional&&row.parent==none)
+        return fail(err,errc::invalid_graph,p,"local contributor optional port needs a selected parent");
       uint64_t products{};
       for(uint64_t at=0;at<row.partitions.count;++at){
         if(!work.take())return false;
@@ -236,7 +255,7 @@ bool validate(const values& v,memory_budget& query,rs_context_limits limits,metr
             if(context.nodes.first!=next_node||!valid_range(context.nodes,v.nodes.size()))
               return fail(err,errc::invalid_graph,c,"local contributor context node ranges are not complete and ordered");
             ogi::span<const rs_conditional_annotation> nodes{};
-            if(!node_view(v,context.nodes,nodes,err)||!annotation(v,nodes,p,part.members[side],false,query,work,report))return false;
+            if(!node_view(v,context.nodes,nodes,err)||!annotation(v,nodes,p,part.members[side],false,required,query,work,report))return false;
             next_node+=context.nodes.count;
           }
           next_context+=span.count;
@@ -252,7 +271,7 @@ bool validate(const values& v,memory_budget& query,rs_context_limits limits,metr
     }
     if(next_partition!=v.partitions.size()||next_context!=v.contexts.size()||next_node!=v.nodes.size())
       return fail(err,errc::invalid_graph,0,"local contributor value banks have unused or missing records");
-    if(!annotation(v,{v.outside.data(),v.outside.size()},none,{},true,query,work,report))return false;
+    if(!annotation(v,{v.outside.data(),v.outside.size()},none,{},true,required,query,work,report))return false;
     return work.take(0);
   }();
   observe(v,report);report.completed=done;return done;

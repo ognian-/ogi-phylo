@@ -3012,15 +3012,8 @@ bool make_plan(version& v,const rs_conditional_port_spec* input,size_t n,meter& 
   for(size_t p=0;p<n;++p){if(!work.take())return false;
     if(v.ports[p].role!=rs_conditional_port_role::optional)continue;
     const auto parent=v.ports[p].parent;
-    if(parent==none||v.ports[size_t(parent)].role!=rs_conditional_port_role::mandatory)
-      return fail(work.err,errc::invalid_graph,p,"optional chart clade needs an immediate mandatory parent");
-    for(size_t q=p+1;q<n;++q){if(!work.take())return false;
-      auto a=v.ports[q].parent;
-      while(a!=none){if(!work.take())return false;
-        if(a==p)
-          return fail(work.err,errc::invalid_graph,p,"optional chart clade cannot have selected descendants");
-        a=v.ports[size_t(a)].parent;
-      }}
+    if(parent==none)
+      return fail(work.err,errc::invalid_graph,p,"optional chart clade needs a selected parent");
   }
   return true;
 }
