@@ -22713,3 +22713,31 @@ overall RS completion.
 Next: rich restricted-carrier integration into split/per-part families; original
 construction serialization and full-RS scaling. No campaign credit or new goal.
 [Results/evidence](../ogi-phylo-results/rs-induced-restriction.m7br48qa/RESULTS.md).
+
+
+### Rich induced contextual optimization — standalone target
+
+Production24b7d4e implements direct coherent search over exact induced DAGs,
+atomic part endpoint union/fresh whole adoption, and normal authored/workspace
+dispatch. F(S,E0) is explicitly separate from old joint grammar. Rich input is
+not replaced by a best-tree seed; all prior alternatives survive publication.
+
+All15 affected calls pass in each Release/ASan/leaks1/nonrecovering UBSan profile.
+Independent Source-blind tests cover rich-only2→1, rejection of a local-only gain
+under true context, weighted49→46, crossed products, high72 ranks,14-name37→30
+vs inadmissibleglobal23, tie33 vs relaxation32/global21, mandatory lineage, actual
+eight-provider copy deltas, paid/cancelled failures, stale scheduling, exact
+pre/post/fresh checkpoint identity, owned retirement and authored replay. One
+actual Original frontend status assumption failed; source/ELF/raw were preserved
+before an independently reviewed status-only successor. Production was unchanged.
+
+Two fresh Release processes and ASan use the real597-leaf/29903-site/1110-pattern
+grammar. The15-member part's two coherent displays complete exactly, verifying
+a neutral nonidentity endpoint at1637/UA1 with no new contexts/adoption. Each pays
+59,877,571 W,2 objectives and37,739,959 tracked copy bytes; paid cold continuation
+grants no refill. The domain retires before owned checkpoint/reload. These are
+not full RS, unrestricted optimum, new biological gain or matched timing claims.
+
+[Bounded results/evidence](../ogi-phylo-results/rs-rich-carriers.l6qhkqhs/RESULTS.md).
+Next: automatic rich scheduling, context/whole-gate reuse and scaling; original
+construction serialization and non-ML parity remain unfinished. No campaign credit.

@@ -20594,3 +20594,26 @@ without inventing independent products of correlated marginals. Keep old
 frozen-context/clade paths until replacement consumers actually cover them,
 then retire displaced conversions promptly. Original-construction serialization,
 full real-RS scaling and broader non-ML parity/release remain unfinished.
+
+
+### Rich induced carriers drive explicit part optimization (2026-11-18)
+
+The bounded `optimize_induced_part` lane consumes exact R_S(L) through coherent
+reached-choice search under one actual current exterior. The normal authored
+`rs_local_domain_induced_optimize(NAME,REV,PORT,WORK,PREFIXES)` exposes it.
+Completed neutral/worse endpoints can enrich without adoption; fresh whole
+TOTAL/actual-UA/identity gates strict adoption while prior alternatives survive.
+Exact mandatory members/roles/relative ancestry stay authoritative when physical
+PLAN IDs or immediate parents change through synthetic whole factoring.
+
+Qualification passes15 calls in each Release/ASan/UBSan profile. Real full-pattern
+seedtree search, owned retirement/output and paid cold continuation retain1637/UA1
+without forced gain. One Original stale-session status assumption was preserved
+and narrowly corrected; production stayed unchanged. No campaign credit inferred.
+See [results](../ogi-phylo-results/rs-rich-carriers.l6qhkqhs/RESULTS.md)
+and [guide](docs/RS-INDUCED-OPTIMIZE.md).
+
+Next integrate this explicit lane into automatic full-line scheduling with
+truthful changed-family/current-revision terminal scope, then improve context/
+whole-gate reuse and real-RS throughput. Original-construction serialization,
+broader non-ML parity and release qualification remain unfinished.

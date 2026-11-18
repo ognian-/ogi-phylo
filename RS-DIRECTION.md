@@ -2713,3 +2713,35 @@ is inferred here.
 
 [Operator guide](docs/RS-INDUCED-GRAMMAR.md),
 [bounded results](../ogi-phylo-results/rs-induced-restriction.m7br48qa/RESULTS.md).
+
+
+### Explicit optimization consumes rich restricted carriers (2026-11-18)
+
+Search the owned AND/OR restriction directly, branching only reached choices and
+preserving correlated rows. The declared family is current identity plus coherent
+R_S(L_input) displays at one actual proper current cut under ONE fixed exterior
+with free labels. It can contain new wholes; it is not the old joint language or
+a selected/exterior marginal product. Completed coherent objectives are distinct
+from partial classwise bounds.
+
+The native/workspace/authored induced optimizer stages whole endpoints into the
+accumulated grammar, preserving old alternatives and useful neutral/worse unions.
+Fresh whole identity/original observations/TOTAL/actual-UA precede publication;
+only strict TOTAL improvement adopts. Adoption never replaces rich language with
+a bare witness. Censoring, closed operation, publication and adoption are separate.
+
+One W cap and remaining owner/session J cover failed prefixes. P/RNG/USED and old
+logical scheduling are neither refilled nor restarted. External publication keeps
+the old session revision but fences inspection/advance as stale/inactive, without
+fresh numeric completion. Closed stale state remains saveable. Domain copy
+diagnostics are per owner; retained-session copy totals survive cold restore.
+Mandatory exact members/roles/relative ancestry survive synthetic enclosing
+factors that can change physical parents.
+
+Automatic full-line scheduling still has its old frozen-PLAN semantics. Next
+integrate the rich lane without silently widening completion scope or resetting
+paid state; then reduce repeated context/whole gates and establish real scaling.
+Original unresolved construction serialization, non-ML parity and release
+qualification remain separate unfinished work.
+[Guide](docs/RS-INDUCED-OPTIMIZE.md),
+[evidence](../ogi-phylo-results/rs-rich-carriers.l6qhkqhs/RESULTS.md).

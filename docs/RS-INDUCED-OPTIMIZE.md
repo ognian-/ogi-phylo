@@ -47,6 +47,13 @@ from that language. A successful external revision fences an older retained
 session as stale. It does not discard or restart that session or return spent
 allowance.
 
+Stale inspection reports `active=0`, `completed=0` and `stop=stale`; the old
+revision, keys, schedule, history and paid limits remain retained. Such a closed
+cursor can be saved under the ordinary checkpoint guards. The operation's copy
+count is measured against this owner's immediate baseline. `domain.copy_bytes`
+is a live diagnostic that may reset on restore; the retained session's copy
+accumulator survives. Neither copy field is W/P/J authority.
+
 The full-line controller retains its existing frozen-PLAN search semantics.
 This explicit induced operation supplies a distinct rich-carrier optimization
 lane; bounded completion does not establish full RS completion, whole-topology
