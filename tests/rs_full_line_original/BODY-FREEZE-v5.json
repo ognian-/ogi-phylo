@@ -1,0 +1,48 @@
+{
+  "version": 5,
+  "supersedes": "../successor-v4/BODY-FREEZE.json; all v4 frozen files held",
+  "source_blind": true,
+  "native_operations": 0,
+  "repo_mutations": 0,
+  "exact_delta": "Insert32 additional finite-policy cases (same16 seeds x2 collective caps) using existing tuples.optimal_pools=false,pool_per_port1; preserve original matrix text and all675math/fixtures/observations/control/budget/strict/censor obligations. New delta positives additionally required; removing inserted case block reproduces byte-exact v4 native body. README explains public finite-domain policy.",
+  "parent_body_sha256": "67fea43b8488a6ae8432372910be0b10b4e182a5176b04a3e1cf175b89ab87e9",
+  "public_policy_source": "public-sdk-used-inspection/include/ogi_phylo/rs_local_rich_sweep.hpp: optimal_pools=false uses first original local selectors including identity0; pool_per_port defines explicit smaller tuple neighborhood only. Full accumulated grammar remains separate.",
+  "test_body": [
+    {
+      "path": "full_line_original.cpp",
+      "sha256": "ab3ca87b630f5ff7d5af5aea77232c542814803a0ec2dd5e8f82d592eedc19d8",
+      "bytes": 45341
+    },
+    {
+      "path": "README.md",
+      "sha256": "d2947be0590e974c3b5c63fcb5ee7a56ff468d0321df9af16de303cfcf30462c",
+      "bytes": 6092
+    },
+    {
+      "path": "PUBLIC-INPUTS.json",
+      "sha256": "3b1dec38b5fee00c7ba2fc4ca82d8dd0eefb9443b0b1f1016af93d8e264f1552",
+      "bytes": 12622
+    },
+    {
+      "path": "closed/app386_original/fixture.hpp",
+      "sha256": "3dc4f07074db50c6d61eb41352446901685ef1337473507a26d008ce8deabfa5",
+      "bytes": 31183
+    },
+    {
+      "path": "closed/app385_enrichment/fixture.hpp",
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
+      "bytes": 17542
+    },
+    {
+      "path": "closed/app385_enrichment/original_oracle.hpp",
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
+      "bytes": 7987
+    },
+    {
+      "path": "PREFIX-TUPLE-CASES.patch",
+      "sha256": "a815ab4487ebda12cfef0fea66ad69f3ae926de034f941dd41170650fb5ef8bc",
+      "bytes": 3321
+    }
+  ],
+  "qualification": "NOT RUN. Root reduced v4 report: all substantive lines already at oracle12 before parts; no numerical/semantic error, strict/censor positives unmet. Root authorized additional legitimate earlier-stage finite policy; independent peer pending."
+}

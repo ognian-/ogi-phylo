@@ -1,0 +1,35 @@
+{
+  "kind": "independent Source-blind full-line revision6 bounded earlier-stage matrix seal",
+  "decision": "ACCEPT FOR ROOT AFFECTED NATIVE QUALIFICATION",
+  "blocking_findings": [],
+  "manifest_sha256": "619b485eebca9e09fea8e1fea14487e974d3039ecf9770d16dfcf168b971e55c",
+  "patch_sha256": "c690e62147a81b1458c346a07cfb6b3f46dca4c6c87f2bb7dc5a0ea9fe358fbf",
+  "insert_sha256": "a755ac1694689badbcc568c9c955e165fb266956372d16ac55654c6c217cdb9a",
+  "body_sha256": "ceb288eb31a13f21c9fbcec9061e8761ba457dbe789cc7a014060eff2e0ad2f5",
+  "prior_review": "../successor-v5/PEER-REVIEW.json",
+  "checks": {
+    "all_current_and_v5_manifest_hashes_match": true,
+    "removing_exact_inserted_block_restores_full_v5_body": true,
+    "all_prior64_case_inputs_and_scientific_semantic_budget_assertions_held": true,
+    "exact32_new_cases_same16_seeds_times_two_caps": true,
+    "only_added_case_policy_changes_are_declared_earlier_stage_finite_controls": true,
+    "FULL_LINE_domain_trajectory_search_policy_held": true,
+    "bounded_controls_captured_before_and_after_advance": true,
+    "actual_new_bounded_case_strict_censor_completed_fallback_deltas_required": true,
+    "delta_diagnostics_precede_hard_assertion": true,
+    "complete_grammar_and675_oracle_held": true
+  },
+  "rationale": "The public session header explicitly separates session perturbation_depth/max_quanta/spr_cuts prepared/enrichment/repartition controls from FULL_LINE inherited domain trajectory.search. Positive local neighborhood/SPR escape caps1 and session depth0 are legitimate finite earlier-stage inputs. The new cases bound that earlier work while leaving domain search perturbations1/sweeps3/moves39601, proper-locus band, requested starts and workers unchanged. Complete accumulated grammar enumeration, original observations, protected domain and freshly whole-verified strict publication expectations remain unchanged. The hypothesis can be tested without supplying a score, changing a kernel or weakening a biological oracle. Independent host enumeration confirms that changing either AACC locus alone against the other T0 has minimum14, while the already accepted two-locus floor is12.",
+  "positive_scope_note": "The retained v5 aggregate assertion is located after the inserted v6 block, so it now ranges over v5+v6 prefix cases. This does not independently prove that the v5-only cases reached their previously unmet strict/censor positives. Their original cases and failed evidence remain preserved. The separate bounded_prior snapshot requires actual strict/censor/completed-fallback increments from v6 cases specifically; no prior reported event can discharge that new obligation.",
+  "reported_prior_attempt": "Root reduced v5 report: old strict/censor/fallback0/0/16 versus combined0/0/32. Reviewer did not read any Original or Producer runtime log. The new policy hypothesis and actual attainment remain unproven until Root runs it.",
+  "limits": [
+    "Native reachability and completed positive observations remain required. Missing positives remain coverage failures, with no inferred science error or altered golden score.",
+    "Retained earlier-stage neighborhoods never grant full accumulated grammar authority.",
+    "Prior receipt/enumerator bounds and getter current-byte measurement scope limitations remain applicable."
+  ],
+  "host_checks": "PEER-HOST-CHECKS.json",
+  "native_operations": 0,
+  "production_source_access": false,
+  "private_Source_or_raw_runtime_access": false,
+  "body_edits": false
+}

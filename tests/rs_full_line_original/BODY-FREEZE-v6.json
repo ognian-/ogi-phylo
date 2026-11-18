@@ -1,0 +1,59 @@
+{
+  "version": 6,
+  "supersedes": "../successor-v5/BODY-FREEZE.json; all v5 frozen files preserved",
+  "source_blind": true,
+  "native_operations": 0,
+  "repo_mutations": 0,
+  "exact_delta": "Insert32 bounded earlier-prepared cases with tuple prefix1, sessiondepth0/maxquanta1/sprcuts1/localneighborhoods1/localspr1. Full-line domain search controls and every prior case/assertion/mathematical body held; remove exact INSERTED-BLOCK.txt to reproduce byte-exact v5 native body. Added positive delta diagnostic and stricter new-case attainment requirement. README records scope/hypothesis.",
+  "parent_body_sha256": "ab3ca87b630f5ff7d5af5aea77232c542814803a0ec2dd5e8f82d592eedc19d8",
+  "public_policy": "rs_local_session.hpp FULL_LINE comments explicitly separate session perturbation_depth/max_quanta/spr_cuts prepared/enrichment/repartition controls from frozen domain trajectory.search; positive local bounds1 and depth0 are finite test policy.",
+  "hypothesis": "Earlier generated whole-part seeds may cash two-locus combination before full-line. Bounded no-edit earlier work can leave room; actual attainment remains mandatory and unproven until Root native run.",
+  "original_private_inputs": [
+    "Root reduced v4/v5 public outcome reports, including v5 old0/0/16 vs combined0/0/32 strict/censor/fallback",
+    "E/full-line-R-v5-runtime1.log (authorized Original-private log; conjunction failure only)",
+    "E/full-line-R4 (authorized directory; empty)"
+  ],
+  "test_body": [
+    {
+      "path": "full_line_original.cpp",
+      "sha256": "ceb288eb31a13f21c9fbcec9061e8761ba457dbe789cc7a014060eff2e0ad2f5",
+      "bytes": 47770
+    },
+    {
+      "path": "README.md",
+      "sha256": "61361958a9a01065e77bb30b5a0086e3dab5ff9bdd3d037e1ae16b76999797b4",
+      "bytes": 7639
+    },
+    {
+      "path": "PUBLIC-INPUTS.json",
+      "sha256": "3b1dec38b5fee00c7ba2fc4ca82d8dd0eefb9443b0b1f1016af93d8e264f1552",
+      "bytes": 12622
+    },
+    {
+      "path": "closed/app386_original/fixture.hpp",
+      "sha256": "3dc4f07074db50c6d61eb41352446901685ef1337473507a26d008ce8deabfa5",
+      "bytes": 31183
+    },
+    {
+      "path": "closed/app385_enrichment/fixture.hpp",
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
+      "bytes": 17542
+    },
+    {
+      "path": "closed/app385_enrichment/original_oracle.hpp",
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
+      "bytes": 7987
+    },
+    {
+      "path": "EARLIER-REFINEMENT-CASES.patch",
+      "sha256": "c690e62147a81b1458c346a07cfb6b3f46dca4c6c87f2bb7dc5a0ea9fe358fbf",
+      "bytes": 4478
+    },
+    {
+      "path": "INSERTED-BLOCK.txt",
+      "sha256": "a755ac1694689badbcc568c9c955e165fb266956372d16ac55654c6c217cdb9a",
+      "bytes": 2429
+    }
+  ],
+  "qualification": "NOT RUN. Root owns native and Source; author no Production/private Source/raw Source/ELF access. Independent Original peer pending."
+}

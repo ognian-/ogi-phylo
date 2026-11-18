@@ -76,3 +76,41 @@ RNG and cursor. Every prior part-key/revision/exact-member row survives later
 positive steps and adoption. A separate saved-complete flat0 archive checks
 active1/bracket/completed0/completionnone/identity0, retained stop and historical
 line, pure advance0, then paid positive revalidation of the current0/0 bracket.
+
+Version5 keeps every prior optimal-pool matrix case and adds the same fixed
+seeds1..16 and collective caps100000/1 with the existing explicit legacy tuple
+prefix policy: `tuples.optimal_pools=false`, `tuples.pool_per_port=1`. The public
+`rs_local_rich_sweep.hpp` defines this as the first original local selectors,
+including identity0; the cap controls a smaller declared tuple neighborhood.
+It changes neither accumulated grammar membership nor the FULL_LINE collective
+domain. Each new case still independently scores the complete actual grammar,
+keeps the675-display protected-domain floor, original observations, strict whole
+adoption and honest censor/fallback semantics. Captured tuple policy is checked
+before and after advancement. New-case deltas must include an actual strict line
+adoption, a collective censor and an actual completed fallback. The existing
+aggregate positive obligations remain in place. This exposes grammar alternatives
+that earlier one-selector tuple sweeps have legitimately not adopted; it is not
+a Production bypass or a forced winner, and no full-grammar conclusion follows
+from the finite earlier tuple prefix.
+
+Version6 preserves all prior cases and adds32 fixed seed/cap cases with the same
+one-selector earlier tuple neighborhood and explicitly bounded earlier prepared
+work: session `perturbation_depth=0`, `max_quanta=1`, `spr_cuts=1`,
+`local.max_neighborhoods=1`, `local.max_spr_escapes=1`. These are finite earlier
+prepared/enrichment controls. The public full-line contract explicitly keeps
+them separate from the frozen domain trajectory search: its perturbations1,
+max_sweeps3, max_moves39601, four requested starts and proper-locus band remain
+unchanged. No search/publication tier is bypassed and no score is supplied.
+Captured bounded controls are checked both before and after advancement.
+
+The policy hypothesis is explicit: earlier depth2 generated whole-part seeds
+can change both neutral AACC loci and cash the12 optimum before full-line parts.
+A no-edit earlier start with one quantum/cut may leave that neutral-combination
+opportunity for the full-line accumulated-grammar probe. With the other locus
+at T0, optimizing either four-name locus alone has minimum whole TOTAL14;
+the balanced/balanced combination has12. This hypothesis is not a guaranteed
+native outcome. New cases must actually increase strict-line, censored-collective
+and completed-fallback counts; those deltas print before their hard assertions.
+All prior aggregate obligations remain, and all675 mathematics, whole-language
+scoring, observations, controls and accounting are held. Failure to reach a
+positive remains a coverage failure, never a fabricated improvement.

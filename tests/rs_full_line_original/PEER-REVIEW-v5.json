@@ -1,0 +1,37 @@
+{
+  "kind": "independent Source-blind full-line revision5 additive public-policy matrix seal",
+  "decision": "ACCEPT FOR ROOT AFFECTED NATIVE QUALIFICATION",
+  "blocking_findings": [],
+  "manifest_sha256": "b5985bd6b13193d3f5e16ce27e36878c9203a94d3388b1f4fab3e11b803da916",
+  "patch_sha256": "a815ab4487ebda12cfef0fea66ad69f3ae926de034f941dd41170650fb5ef8bc",
+  "body_sha256": "ab3ca87b630f5ff7d5af5aea77232c542814803a0ec2dd5e8f82d592eedc19d8",
+  "prior_reviews": [
+    "../successor-v2/PEER-REVIEW.json",
+    "../successor-v3/PEER-REVIEW.json",
+    "../successor-v4/PEER-REVIEW.json"
+  ],
+  "checks": {
+    "every_current_and_v4_frozen_file_hash_matches": true,
+    "removing_only_additional_case_block_restores_full_v4_body": true,
+    "all_original32_cases_byte_exact": true,
+    "675_math_fixtures_scientific_oracle_and_all_prior_controls_held": true,
+    "exact32_new_cases_use_same16_seeds_times_two_collective_caps": true,
+    "only_new_input_policy_fields_are_tuple_optimal_pools_false_and_pool_per_port_one": true,
+    "tuple_policy_capture_checked_before_and_after_advance": true,
+    "new_case_actual_strict_line_censor_and_completed_fallback_deltas_required": true,
+    "old_aggregate_positive_obligations_held": true,
+    "README_only_appends_accurate_policy_scope": true
+  },
+  "rationale": "The frozen public rs_local_rich_sweep.hpp explicitly defines optimal_pools=false as the first original local selectors including identity0, and pool_per_port as a smaller declared tuple neighborhood. Setting its cap1 is a legitimate existing earlier-tier input policy. It does not narrow the independent accumulated conditional grammar or FULL_LINE collective domain. The new cases continue to enumerate and independently full-score every actual grammar word, preserve all prior displays, enforce the same protected675-domain floor/TOTAL/UA, and accept strict adoption only through actual new line metrics. Positive counter deltas from the new cases are required in addition to all unchanged prior aggregate obligations. The earlier optimal-pool cases are retained, so their successful scientific behavior and any unmet positive coverage remain visible.",
+  "public_basis": "public-sdk-used-inspection/include/ogi_phylo/rs_local_rich_sweep.hpp, frozen SDK from reviewed56fba53 gate",
+  "reported_prior_attempt": "Root reduced v4 observation: all part rounds already at independently verified floor12 before FULL_LINE; strict/censor positives unmet, with no reported science error. Reviewer did not inspect raw native evidence.",
+  "limits": [
+    "Native positive attainment remains required; this static review does not assert that the extended matrix reaches those events.",
+    "A retained-pool singleton/one-away conclusion is not treated as full-grammar authority. Complete grammar/fresh whole verification stays independent.",
+    "All prior receipt/enumerator test-bound and getter current-byte measurement scope limitations remain applicable."
+  ],
+  "native_operations": 0,
+  "production_source_access": false,
+  "raw_runtime_access": false,
+  "body_edits": false
+}
