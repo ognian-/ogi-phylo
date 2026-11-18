@@ -22,6 +22,36 @@ bool source_access::build(const rs_fold& carrier,graph& out,const load_options& 
       return fail(err,errc::resource_limit,plan.nodes,"ordinary current source topology exceeds output bounds");
     if(!checked_add(observations.reference_identity_.size(),observations.reference_.size(),plan.strings))
       return fail(err,errc::overflow,0,"ordinary current source reference extent overflows");
+    // Fixed-fold leaf IDs are canonical full-name ranks; RS_TREE payload
+    // ordinals retain observation order. Join those domains once, without
+    // changing the carrier's input-order topology or scanning dense masks.
+    buffer<uint64_t> observation_for_rank{scratch,true};
+    if(!work.take()||!observation_for_rank.resize(observations.leaves_.size(),err))return false;
+    for(auto& leaf:observation_for_rank){if(!work.take())return false;leaf=__UINT64_MAX__;scratch.note_copy(sizeof(uint64_t));}
+    const auto compare_name=[&](byte_view a,byte_view b,int& order) noexcept {
+      if(!work.take())return false;
+      if(!a.size||!b.size||!a.data||!b.data)return fail(err,errc::invalid_graph,0,"ordinary current source full leaf name is unavailable");
+      const auto count=a.size<b.size?a.size:b.size;
+      for(size_t i=0;i<count;++i){if(!work.take())return false;
+        if(a.data[i]!=b.data[i]){order=a.data[i]<b.data[i]?-1:1;return true;}}
+      order=a.size<b.size?-1:a.size>b.size?1:0;return true;
+    };
+    for(size_t leaf=0;leaf<observations.leaves_.size();++leaf){
+      if(!work.take())return false;
+      const auto text=observations.leaves_[leaf].name;
+      if(!text.size||text.offset>observations.names_.size()||text.size>observations.names_.size()-text.offset)
+        return fail(err,errc::invalid_graph,leaf,"ordinary current source leaf name range escapes observations");
+      const auto name=observations.name(leaf);size_t first{},end=observations.leaves_.size();
+      while(first<end){const auto middle=first+(end-first)/2;int order{};
+        if(!compare_name(carrier.name(middle),name,order))return false;
+        if(order<0)first=middle+1;else end=middle;
+      }
+      if(first==observations.leaves_.size())return fail(err,errc::invalid_graph,leaf,"ordinary current source canonical leaf name differs");
+      int order{};if(!compare_name(carrier.name(first),name,order))return false;
+      if(order||observation_for_rank[first]!=__UINT64_MAX__)
+        return fail(err,errc::invalid_graph,leaf,"ordinary current source canonical leaf names are not bijective");
+      observation_for_rank[first]=leaf;scratch.note_copy(sizeof(uint64_t));
+    }
     buffer<uint8_t> seen{scratch,true};if(!work.take()||!seen.resize(observations.leaves_.size(),err))return false;
     uint64_t leaves{};
     for(const auto state:observations.reference_){if(!work.take())return false;
@@ -35,9 +65,11 @@ bool source_access::build(const rs_fold& carrier,graph& out,const load_options& 
       if(leaf>=observations.leaves_.size()||seen[size_t(leaf)]||node.child_count)
         return fail(err,errc::invalid_graph,leaf,"ordinary current source repeats or changes a logical leaf");
       seen[size_t(leaf)]=1;++leaves;scratch.note_copy(sizeof(uint8_t));
-      const auto& logical=observations.leaves_[size_t(leaf)];
+      const auto observation=observation_for_rank[size_t(leaf)];
+      if(observation>=observations.leaves_.size())return fail(err,errc::invalid_graph,leaf,"ordinary current source canonical leaf mapping is incomplete");
+      const auto& logical=observations.leaves_[size_t(observation)];
       if(logical.payload>=observations.payloads_.size())return fail(err,errc::invalid_graph,leaf,"ordinary observation payload is absent");
-      const auto& payload=observations.payloads_[size_t(logical.payload)];const auto name=observations.name(leaf);
+      const auto& payload=observations.payloads_[size_t(logical.payload)];const auto name=carrier.name(leaf);
       if(!name.size||payload.begin>observations.entries_.size()||payload.count>observations.entries_.size()-payload.begin||
          !checked_add(plan.strings,name.size,plan.strings)||!checked_add(plan.mutations,payload.count,plan.mutations))
         return fail(err,errc::overflow,leaf,"ordinary current source payload extent is invalid");
@@ -72,7 +104,7 @@ bool source_access::build(const rs_fold& carrier,graph& out,const load_options& 
       const auto& from=topology.nodes[at];node target{};target.source_id=int64_t(at+1);
       target.kind=from.logical_leaf==__UINT64_MAX__?node_kind::inner:node_kind::leaf;
       if(target.kind==node_kind::leaf){text_ref name{};
-        if(!copy_text(observations.name(from.logical_leaf),name))return false;
+        if(!copy_text(carrier.name(from.logical_leaf),name))return false;
         target.samples_begin=sample;target.sample_count=1;target.compat_sample=name;target.compat_sample_present=true;
         out.samples[sample++]=name;requested.memory->note_copy(sizeof(text_ref));
       }
@@ -85,7 +117,7 @@ bool source_access::build(const rs_fold& carrier,graph& out,const load_options& 
       edge link{};link.source_id=int64_t(edge_at);link.parent=parent;link.child=child;link.clade=clade;
       link.mutation_begin=mutation_at;
       const auto logical=topology.nodes[size_t(child-1)].logical_leaf;
-      if(logical!=__UINT64_MAX__){const auto payload_id=observations.leaves_[size_t(logical)].payload;
+      if(logical!=__UINT64_MAX__){const auto payload_id=observations.leaves_[size_t(observation_for_rank[size_t(logical)])].payload;
         const auto& payload=observations.payloads_[size_t(payload_id)];link.mutation_count=payload.count;
         for(uint64_t i=0;i<payload.count;++i){if(!work.take())return false;
           const auto& entry=observations.entries_[size_t(payload.begin+i)];unsigned state{};
