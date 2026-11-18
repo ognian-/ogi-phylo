@@ -271,3 +271,30 @@ trace mislabeled5. Actual observed four rounds, unfinished enrichment, no loci,
 parts schedule closure and unexhausted W/J remain unchanged. The assertion now
 requires enrichment_limit; all other predicates, fixtures, policies, mathematics,
 positive guards and completion/cold obligations are held byte-for-byte.
+
+Version14 corrects the atlas input to the released builder limits, which each
+admit max_sources/max_options only1..64. max_sources is cumulative across adds;
+128 is invalid even for carrier-only initialization. The failed120-input packet
+is preserved and remains unqualified; no production cap is raised.
+
+The atlas now explicitly protects the original three-leaf clade28={2,3,4}
+INSIDE the four-leaf primaryA4. It is not an extra selected PLAN part, so there
+is one live part and no additional child no-loci task. Every allowed four-leaf
+binary display must join leaf1 with that complete three-leaf clade at its root.
+The clade has12 ordered rooted displays and the root has two orientations, so
+the complete declared ordered language contains24 whole trees. The original
+ordered4 enumeration120 is retained as test-side mathematics, filtered by exact
+clade presence; a second direct12-by2 annotation construction independently
+proves the same complete24-tree language. All original flat observations score
+TOTAL0/UA0. The full public builder/display language must agree initially and
+after every controller step. Carrier plus23 finite public adds are within the
+unchanged source/options64 limits. Search still draws the proper protected
+three-leaf locus and may vary its interior under the public clade rule.
+
+All actual neighborhood/graft-processing/refutation/completed-fallback/current
+bracket obligations remain mandatory, as do final USED count1/mask28/persistence,
+all generic math and previously attained PRIMARY positives, actual schedule and
+cold certificates. The source tree and input language change only in this new
+atlas fixture; every other native function is byte-exact v13. Builder/union/owner
+admission failures now print their existing public typed diagnostics before the
+unchanged hard assertion. Actual construction and certificate are not yet run.
