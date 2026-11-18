@@ -9,12 +9,10 @@ if(NOT EXISTS "${_rs_original_std}/vector")
 endif()
 set(_rs_original_source tests/rs_construction_original/test_rs_local_construction_original.cpp)
 add_executable(rs_construction_original "${_rs_original_source}")
-# CMake elides implicit compiler directories even under inherited -nostdinc++.
-# A build-local alias keeps hosted headers explicit and ahead of cppmagic.
-set(_rs_original_std_alias "${CMAKE_CURRENT_BINARY_DIR}/rs-original-host-std")
-file(CREATE_LINK "${_rs_original_std}" "${_rs_original_std_alias}" SYMBOLIC)
-target_include_directories(rs_construction_original BEFORE PRIVATE
-  "${_rs_original_std_alias}" "${_rs_original_std_alias}/${_rs_original_machine}")
+# CMake removes implicit standard include paths even under -nostdinc++.
+# Prepend them at invocation, before the inherited cppmagic include directory.
+set_property(TARGET rs_construction_original PROPERTY CXX_COMPILER_LAUNCHER
+  "/bin/sh;${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_construction_original/hosted-compiler.sh;${_rs_original_std};${_rs_original_std}/${_rs_original_machine}")
 # Source options follow the inherited strict interface options.
 set_source_files_properties("${_rs_original_source}" PROPERTIES COMPILE_OPTIONS "-fexceptions;-frtti")
 target_link_libraries(rs_construction_original PRIVATE ogi_phylo stdc++ gcc_s)
