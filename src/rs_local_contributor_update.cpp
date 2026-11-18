@@ -1,4 +1,4 @@
-#include "rs_local_contributor_internal.hpp"
+#include "rs_local_endpoint_stage_internal.hpp"
 
 namespace ogi_phylo::rs_local_contributor_detail {
 namespace {
@@ -29,7 +29,6 @@ struct update {
   buffer<uint64_t> mapping[2];
   buffer<staged_partition> parts;buffer<borrowed_context> contexts;
   buffer<borrowed_context> candidates[2];
-  rs_conditional_chart_choice* capture{};
   update(const values& a,const values& b,values& result,memory_budget& scratch,const rs_context_limits& requested,metrics& r,error& err) noexcept
     :sources{&a,&b},out{result},query{scratch},report{r},limits{requested},work{limits,r.work,r.cancelled,err},
      mapping{buffer<uint64_t>{scratch,true},buffer<uint64_t>{scratch,true}},parts{scratch,true},contexts{scratch,true},
@@ -242,11 +241,7 @@ struct update {
         if(!work.take()||at>=contexts.size()||++seen>row.count[side])
           return work.err.code!=errc::none?false:fail(work.err,errc::invalid_graph,at,"local value update context chain is invalid");
         bool same{};if(!same_context(contexts[size_t(at)],input,same))return false;
-        if(same){if(capture&&input.source==1){
-            if(!work.take())return false;
-            if(side)capture->right=seen-1;else capture->left=seen-1;
-            query.note_copy(sizeof(uint64_t));
-          }return true;}
+        if(same)return true;
         at=contexts[size_t(at)].next;
       }
       if(seen!=row.count[side])return fail(work.err,errc::invalid_graph,part,"local value update context chain is incomplete");
@@ -254,11 +249,6 @@ struct update {
     if(row.count[side]>=out.limits.max_options)
       return fail(work.err,errc::resource_limit,part,"local value update side option limit reached");
     const auto next=uint64_t(contexts.size());input.next=none;
-    if(capture&&input.source==1){
-      if(!work.take())return false;
-      if(side)capture->right=row.count[side];else capture->left=row.count[side];
-      query.note_copy(sizeof(uint64_t));
-    }
     if(!take(report.annotation_work)||!contexts.push(input,work.err))return false;
     query.note_copy(sizeof(input));
     if(row.last[side]!=none){contexts[size_t(row.last[side])].next=next;query.note_copy(sizeof(uint64_t));}
@@ -297,13 +287,32 @@ struct update {
       if(!same_partition(parts[p],source,ordinal,same))return false;
       if(same){selected=p;break;}
     }
+    if(!preserve&&keep_row&&source==1){
+      for(size_t p=0;p<parts.size();++p){bool same{};
+        if(!same_partition(parts[p],source,ordinal,same))return false;
+        if(!same)continue;
+        bool contained=true;
+        for(unsigned side=0;side<2&&contained;++side)for(const auto& candidate:candidates[side]){
+          bool found{};auto at=parts[p].first[side];uint64_t seen{};
+          while(at!=none){
+            if(!work.take())return false;
+            if(at>=contexts.size()||++seen>parts[p].count[side])
+              return fail(work.err,errc::invalid_graph,at,"local value update row containment chain is invalid");
+            if(!same_context(contexts[size_t(at)],candidate,found))return false;
+            if(found)break;
+            at=contexts[size_t(at)].next;
+          }
+          if(!found){contained=false;break;}
+        }
+        if(contained)return true;
+      }
+    }
     const bool fresh=selected==none;
     if(fresh){
       selected=parts.size();
       if(!work.take()||!parts.push({source,ordinal},work.err))return false;
       query.note_copy(sizeof(staged_partition));changed=true;
     }
-    if(capture&&source==1){if(!work.take())return false;capture->partition=selected;query.note_copy(sizeof(uint64_t));}
     for(unsigned side=0;side<2;++side)for(const auto& candidate:candidates[side])
       if(!append_context(selected,side,candidate,!preserve,changed))return false;
     return true;
@@ -384,8 +393,8 @@ struct update {
   }
   // Substitute disappearing definitions as correlated tree values. Surviving
   // descendants remain symbolic refs under their nearest surviving ancestor.
-  bool reify_retired(values& retained) noexcept {
-    const auto& old=*sources[0];const auto& identity=*sources[1];
+  bool reify_retired(values& retained,uint64_t source=0) noexcept {
+    const auto& old=*sources[source];const auto& map=mapping[source];
     retained.clear();
     if(!work.take())return false;
     retained.band=old.band;retained.limits=old.limits;retained.revision=old.revision;
@@ -442,8 +451,8 @@ struct update {
           continue;
         }
         if(node.kind==rs_conditional_annotation_kind::selected_reference){
-          if(node.value>=mapping[0].size())return fail(work.err,errc::invalid_graph,node.value,"local reification reference is invalid");
-          const auto mapped=mapping[0][size_t(node.value)];
+          if(node.value>=map.size())return fail(work.err,errc::invalid_graph,node.value,"local reification reference is invalid");
+          const auto mapped=map[size_t(node.value)];
           if(mapped!=none){
             auto rebound=node;rebound.value=mapped;
             if(!emit(rebound)||!finish(expanded.size()-1))return false;
@@ -495,11 +504,16 @@ struct update {
     };
     for(size_t p=0;p<old.ports.size();++p){
       if(!work.take())return false;
-      const auto mapped=mapping[0][p];if(mapped==none)continue;
-      if(mapped!=retained.ports.size()||mapped>=identity.ports.size())
+      const auto mapped=map[p];if(mapped==none)continue;
+      if(mapped!=retained.ports.size())
         return fail(work.err,errc::invalid_graph,p,"local reification surviving PLAN order differs");
-      auto row=old.ports[p];row.parent=identity.ports[size_t(mapped)].parent;
-      row.depth=identity.ports[size_t(mapped)].depth;
+      auto row=old.ports[p];auto parent=row.parent;size_t steps{};
+      while(parent!=none&&map[size_t(parent)]==none){
+        if(!work.take()||++steps>old.ports.size())return false;
+        parent=old.ports[size_t(parent)].parent;
+      }
+      row.parent=parent==none?none:map[size_t(parent)];
+      row.depth=row.parent==none?1:retained.ports[size_t(row.parent)].depth+1;
       if(!copy_set(row.members,row.members))return false;
       const auto partitions=old.ports[p].partitions;
       row.partitions={retained.partitions.size(),partitions.count};uint64_t products{};
@@ -566,7 +580,7 @@ struct update {
     }
     for(auto node:old.outside){
       if(node.kind==rs_conditional_annotation_kind::selected_reference){
-        const auto next=mapping[0][size_t(node.value)];
+        const auto next=map[size_t(node.value)];
         if(next==none)return fail(work.err,errc::invalid_graph,node.value,"local reification outside references a retired port");
         node.value=next;
       }
@@ -584,18 +598,14 @@ bool preflight(const values& old,const values& next,values& out,memory_budget& q
 }
 }
 
-static bool merge_selected(const values& previous,const values& incoming,values& out,memory_budget& query,
-    rs_context_limits limits,metrics& report,buffer<uint64_t>& changed_ports,bool& outside_changed,error& err,
-    buffer<rs_conditional_chart_choice>* selected=nullptr) noexcept {
+static bool merge_aligned(const values& previous,const values& incoming,values& out,memory_budget& query,
+    rs_context_limits limits,metrics& report,buffer<uint64_t>& changed_ports,bool& outside_changed,error& err) noexcept {
   report={};changed_ports.clear();outside_changed=false;
   if(!preflight(previous,incoming,out,query,err))return false;
   out.clear();observer observation{out,query,report};update call{previous,incoming,out,query,limits,report,err};
   uint64_t unused{};
   if(!call.work.take(0)||!call.validate_source(previous)||!call.validate_source(incoming)||!call.bindings()||
      !call.map_ports(false,unused)||!call.initialize_output(false))return false;
-  if(selected){selected->clear();if(!selected->reserve(previous.ports.size(),err))return false;
-    for(size_t p=0;p<previous.ports.size();++p){if(!call.work.take()||!selected->push({p,none,none,none},err))return false;
-      query.note_copy(sizeof(rs_conditional_chart_choice));}}
   bool outside_same{};
   if(!call.same_annotations(0,{previous.outside.data(),previous.outside.size()},
       1,{incoming.outside.data(),incoming.outside.size()},outside_same))return false;
@@ -610,9 +620,7 @@ static bool merge_selected(const values& previous,const values& incoming,values&
   for(size_t p=0;p<previous.ports.size();++p){
     call.parts.clear();call.contexts.clear();bool baseline{},added{};
     if(!call.stage_port(0,p,true,false,unused,baseline))return false;
-    if(selected)call.capture=&(*selected)[p];
-    if(incoming_port[p]!=none&&!call.stage_port(1,incoming_port[p],false,false,unused,added))return false;
-    call.capture=nullptr;
+    if(incoming_port[p]!=none&&!call.stage_port(1,incoming_port[p],false,false,unused,added,true))return false;
     if(!call.emit_port(0,p,added,false))return false;
     if(added){
       changed[p]=1;query.note_copy(sizeof(uint8_t));auto ancestor=uint64_t(p);size_t steps{};
@@ -638,10 +646,142 @@ static bool merge_selected(const values& previous,const values& incoming,values&
   outside_changed=!outside_same;report.completed=true;return true;
 }
 
+bool identity_word(const values&,uint64_t,buffer<rs_conditional_chart_choice>&,
+    memory_budget&,memory_budget&,rs_context_limits,metrics&,error&,const rs_conditional_chart_choice*) noexcept;
+bool merge_endpoint_values(const values& previous,const values& incoming,values& out,memory_budget& query,
+    rs_context_limits limits,metrics& report,buffer<uint64_t>& changed_ports,bool& outside_changed,
+    uint64_t& new_contexts,uint64_t& retired_ports,uint64_t& retired_contexts,error& err,
+    endpoint_stage_selection selection) noexcept {
+  report={};changed_ports.clear();outside_changed=false;new_contexts=retired_ports=retired_contexts=0;
+  if(!preflight(previous,incoming,out,query,err))return false;
+  out.clear();observer observation{out,query,report};update call{previous,incoming,out,query,limits,report,err};
+  if(!call.work.take(0)||!call.validate_source(previous)||!call.validate_source(incoming)||!call.bindings())return false;
+  buffer<uint8_t> retire{query,true};
+  if(!call.work.take()||!call.mapping[0].resize(previous.ports.size(),err)||
+     !call.mapping[1].resize(incoming.ports.size(),err)||!retire.resize(previous.ports.size(),err))return false;
+  for(auto& p:call.mapping[0]){if(!call.work.take())return false;p=none;query.note_copy(sizeof(p));}
+  for(auto& p:call.mapping[1]){if(!call.work.take())return false;p=none;query.note_copy(sizeof(p));}
+  uint64_t last=none,extra{};
+  for(size_t p=0;p<incoming.ports.size();++p){
+    uint64_t found=none;
+    for(size_t q=0;q<previous.ports.size();++q){bool same{};
+      if(!call.same_members(incoming,incoming.ports[p].members,previous,previous.ports[q].members,same))return false;
+      if(same){if(found!=none)return fail(err,errc::invalid_graph,p,"endpoint PLAN repeats a membership");found=q;}
+    }
+    if(found==none){
+      if(incoming.ports[p].role!=rs_conditional_port_role::optional)
+        return fail(err,errc::unsupported,p,"endpoint introduces a missing mandatory definition");
+      if(!add(extra,1,err))return false;
+      continue;
+    }
+    if((last!=none&&found<=last)||previous.ports[size_t(found)].role!=incoming.ports[p].role||
+       previous.ports[size_t(found)].preorder!=incoming.ports[p].preorder)
+      return fail(err,errc::invalid_graph,p,"endpoint PLAN order or role differs");
+    last=found;call.mapping[0][size_t(found)]=p;call.mapping[1][p]=found;query.note_copy(2*sizeof(uint64_t));
+  }
+  for(size_t p=0;p<previous.ports.size();++p){
+    if(!call.work.take())return false;
+    if(call.mapping[0][p]==none&&previous.ports[p].role!=rs_conditional_port_role::optional)
+      return fail(err,errc::unsupported,p,"endpoint removes a mandatory definition");
+  }
+  // Missing childless optionals remain inactive choices. Only a surviving
+  // reference bypassing an absent ancestor needs that ancestor inlined.
+  const auto mark=[&](ogi::span<const rs_conditional_annotation> nodes) noexcept {
+    for(const auto& node:nodes){
+      if(!call.take(report.annotation_work))return false;
+      if(node.kind!=rs_conditional_annotation_kind::selected_reference)continue;
+      auto target=call.mapping[1][size_t(node.value)];
+      if(target==none)continue;
+      auto parent=previous.ports[size_t(target)].parent;size_t steps{};
+      while(parent!=none&&call.mapping[0][size_t(parent)]==none){
+        if(!call.work.take()||++steps>previous.ports.size())return false;
+        if(previous.ports[size_t(parent)].role!=rs_conditional_port_role::optional)
+          return fail(err,errc::unsupported,parent,"endpoint bypasses a mandatory definition");
+        retire[size_t(parent)]=1;query.note_copy(1);parent=previous.ports[size_t(parent)].parent;
+      }
+    }
+    return true;
+  };
+  if(!mark({incoming.nodes.data(),incoming.nodes.size()})||!mark({incoming.outside.data(),incoming.outside.size()}))return false;
+  uint64_t ports{},contexts{},next{};
+  for(size_t p=0;p<previous.ports.size();++p){
+    if(!call.work.take())return false;
+    if(retire[p]){
+      call.mapping[0][p]=none;
+      if(!add(ports,1,err)||!call.count_retired_port(p,contexts))return false;
+    }else call.mapping[0][p]=next++;
+    query.note_copy(sizeof(uint64_t));
+  }
+  next=0;
+  for(auto& p:call.mapping[1]){
+    if(!call.work.take())return false;
+    if(p!=none)p=next++;
+    query.note_copy(sizeof(uint64_t));
+  }
+  values old_normal{out.memory},incoming_normal{out.memory};
+  if(ports&&!call.reify_retired(old_normal))return false;
+  if(extra&&!call.reify_retired(incoming_normal,1))return false;
+  const auto& base=ports?old_normal:previous;
+  const auto& proposal=extra?incoming_normal:incoming;
+  metrics merged{};buffer<uint64_t> changed{query,true};bool outside{};
+  const bool done=merge_aligned(base,proposal,out,query,call.remaining(),merged,changed,outside,err);
+  if(!call.absorb(merged)||!done)return false;
+  if(out.contexts.size()<base.contexts.size())return fail(err,errc::invalid_graph,0,"endpoint merge lost a normalized context");
+  const auto added=out.contexts.size()-base.contexts.size();
+  for(size_t p=0;p<previous.ports.size();++p){
+    if(!call.work.take())return false;
+    bool affected=retire[p]||(previous.ports[p].parent!=none&&retire[size_t(previous.ports[p].parent)]);
+    if(ports&&!affected){
+      const auto rows=previous.ports[p].partitions;
+      for(uint64_t q=0;q<rows.count&&!affected;++q){const auto& row=previous.partitions[size_t(rows.first+q)];
+        for(unsigned n=0;n<2&&!affected;++n)for(uint64_t c=0;c<row.contexts[n].count&&!affected;++c){
+          const auto span=previous.contexts[size_t(row.contexts[n].first+c)].nodes;
+          for(uint64_t a=0;a<span.count;++a){
+            if(!call.take(report.annotation_work))return false;
+            const auto node=previous.nodes[size_t(span.first+a)];
+            if(node.kind==rs_conditional_annotation_kind::selected_reference&&retire[size_t(node.value)]){affected=true;break;}
+          }
+        }
+      }
+    }
+    if(!affected)for(const auto q:changed){
+      if(!call.work.take())return false;
+      if(call.mapping[0][p]==q){affected=true;break;}
+    }
+    if(affected){if(!changed_ports.push(p,err))return false;query.note_copy(sizeof(uint64_t));}
+  }
+  if(ports)for(auto& row:out.ports){
+    if(!call.work.take())return false;
+    row.family_revision=row.compiled_revision=out.revision;out.memory.note_copy(2*sizeof(uint64_t));
+  }
+  if(selection.root!=none){
+    if(selection.root>=previous.ports.size()||!selection.word||!selection.owner)
+      return fail(err,errc::invalid_graph,selection.root,"endpoint selection root or storage is unavailable");
+    uint64_t root=none;
+    for(size_t p=0;p<incoming.ports.size();++p){bool same{};
+      if(!call.same_members(previous,previous.ports[size_t(selection.root)].members,incoming,incoming.ports[p].members,same))return false;
+      if(same){root=p;break;}
+    }
+    if(root==none)return fail(err,errc::unsupported,selection.root,"endpoint selection root disappeared");
+    buffer<rs_conditional_chart_choice> word{query,true};metrics selected{};
+    const bool keyed=identity_word(incoming,root,word,query,query,call.remaining(),selected,err,nullptr);
+    if(!call.absorb(selected)||!keyed)return false;
+    metrics rebound{};
+    const bool kept=rebind_selected_word(incoming,root,{word.data(),word.size()},out,*selection.word,
+      *selection.owner,query,call.remaining(),rebound,err);
+    if(!call.absorb(rebound)||!kept)return false;
+  }
+  if(!call.work.take(0))return false;
+  new_contexts=added;retired_ports=ports;retired_contexts=contexts;outside_changed=outside;report.completed=true;return true;
+}
+
 bool merge(const values& previous,const values& incoming,values& out,memory_budget& query,
     rs_context_limits limits,metrics& report,buffer<uint64_t>& changed_ports,bool& outside_changed,error& err) noexcept {
-  return merge_selected(previous,incoming,out,query,limits,report,changed_ports,outside_changed,err);
+  uint64_t added{},ports{},contexts{};
+  return merge_endpoint_values(previous,incoming,out,query,limits,report,changed_ports,outside_changed,
+    added,ports,contexts,err);
 }
+
 namespace {
 bool selected_word(const values& model,uint64_t root,const buffer<rs_conditional_chart_choice>* selections,
     buffer<rs_conditional_chart_choice>& out,memory_budget& word_owner,memory_budget& scratch,rs_context_limits limits,metrics& report,error& err,
@@ -690,16 +830,173 @@ bool identity_word(const values& model,uint64_t root,buffer<rs_conditional_chart
   report={};const auto before=out.size();(void)before;
   const bool done=selected_word(model,root,nullptr,out,word_owner,scratch,limits,report,err,root_choice);report.completed=done;return done;
 }
+bool rebind_selected_word(const values& previous,uint64_t root,ogi::span<const rs_conditional_chart_choice> word,
+    const values& next,buffer<rs_conditional_chart_choice>& out,memory_budget& word_owner,memory_budget& query,
+    rs_context_limits limits,metrics& report,error& err) noexcept {
+  report={};values unused{word_owner};observer observation{unused,query,report};
+  update call{previous,next,unused,query,limits,report,err};
+  if(!call.validate_source(previous)||!call.validate_source(next))return false;
+  if(previous.leaves!=next.leaves||previous.sites!=next.sites||previous.classes!=next.classes||
+     (root!=none&&root>=previous.ports.size()))
+    return fail(err,errc::invalid_graph,root,"selected tree domain or root differs");
+  buffer<uint64_t> pick{query,true};buffer<uint8_t> seen{query,true};
+  if(!call.work.take()||!pick.resize(previous.ports.size(),err)||!seen.resize(previous.ports.size(),err))return false;
+  for(auto& p:pick){if(!call.work.take())return false;p=none;query.note_copy(sizeof(p));}
+  for(size_t i=0;i<word.size();++i){
+    if(!call.work.take())return false;
+    const auto c=word[i];
+    if(c.port>=previous.ports.size()||pick[size_t(c.port)]!=none)
+      return fail(err,errc::invalid_graph,c.port,"selected tree repeats or escapes its PLAN");
+    const auto& row=previous.ports[size_t(c.port)];
+    if(c.partition>=row.partitions.count)return fail(err,errc::invalid_graph,c.port,"selected tree partition is invalid");
+    const auto& part=previous.partitions[size_t(row.partitions.first+c.partition)];
+    if(c.left>=part.contexts[0].count||c.right>=part.contexts[1].count)
+      return fail(err,errc::invalid_graph,c.port,"selected tree context is invalid");
+    pick[size_t(c.port)]=i;query.note_copy(sizeof(uint64_t));
+  }
+  struct frame {range nodes{};uint64_t node{},phase{},child[2]{none,none};bool outside{},port{};};
+  buffer<frame> stack{query,true};buffer<rs_conditional_annotation> tree{query,true};
+  const auto push=[&](frame f) noexcept {if(!call.take(report.annotation_work)||!stack.push(f,err))return false;query.note_copy(sizeof(f));return true;};
+  if(root==none){if(previous.outside.empty()||!push({{0,previous.outside.size()},previous.outside.size()-1,0,{none,none},true,false}))return false;}
+  else if(!push({{},root,0,{none,none},false,true}))return false;
+  while(!stack.empty()){
+    if(!call.work.take())return false;
+    auto& f=stack[stack.size()-1];
+    const auto node=f.port?rs_conditional_annotation{rs_conditional_annotation_kind::selected_reference,f.node,0,0}:
+      (f.outside?previous.outside[size_t(f.node)]:previous.nodes[size_t(f.nodes.first+f.node)]);
+    if(node.kind==rs_conditional_annotation_kind::selected_reference&&!f.phase){
+      if(node.value>=pick.size()||pick[size_t(node.value)]==none||seen[size_t(node.value)])
+        return fail(err,errc::invalid_graph,node.value,"selected tree is missing or repeats a reached choice");
+      seen[size_t(node.value)]=1;query.note_copy(1);
+    }
+    if(node.kind!=rs_conditional_annotation_kind::logical_leaf&&f.phase<2){
+      const auto n=f.phase++;query.note_copy(sizeof(uint64_t));
+      auto span=f.nodes;auto child=n?node.right:node.left;bool exterior=f.outside;
+      if(node.kind==rs_conditional_annotation_kind::selected_reference){
+        const auto c=word[size_t(pick[size_t(node.value)])];const auto& row=previous.ports[size_t(node.value)];
+        const auto& part=previous.partitions[size_t(row.partitions.first+c.partition)];
+        span=previous.contexts[size_t(part.contexts[n].first+(n?c.right:c.left))].nodes;child=span.count-1;exterior=false;
+      }
+      if(!push({span,child,0,{none,none},exterior,false}))return false;
+      continue;
+    }
+    const auto emitted=node.kind==rs_conditional_annotation_kind::logical_leaf?node:
+      rs_conditional_annotation{rs_conditional_annotation_kind::binary,0,f.child[0],f.child[1]};
+    if(!call.take(report.annotation_work)||!tree.push(emitted,err))return false;
+    query.note_copy(sizeof(emitted));const auto at=tree.size()-1;stack.pop();
+    if(!stack.empty()){auto& parent=stack[stack.size()-1];parent.child[parent.phase-1]=at;query.note_copy(sizeof(uint64_t));}
+  }
+  for(size_t p=0;p<pick.size();++p){if(!call.work.take())return false;
+    if(pick[p]!=none&&!seen[p])return fail(err,errc::invalid_graph,p,"selected tree contains an unreached choice");}
+  struct stats {uint64_t count{},minimum{};};buffer<stats> sizes{query,true};
+  for(const auto node:tree){
+    if(!call.work.take())return false;
+    stats value{1,node.value};
+    if(node.kind==rs_conditional_annotation_kind::binary){
+      if(node.left>=sizes.size()||node.right>=sizes.size()||
+         !checked_add(sizes[size_t(node.left)].count,sizes[size_t(node.right)].count,value.count))
+        return fail(err,errc::overflow,0,"selected tree clade extent overflows");
+      value.minimum=sizes[size_t(node.left)].minimum<sizes[size_t(node.right)].minimum?
+        sizes[size_t(node.left)].minimum:sizes[size_t(node.right)].minimum;
+    }
+    if(!sizes.push(value,err))return false;
+    query.note_copy(sizeof(value));
+  }
+  buffer<uint64_t> bound{query,true},nodes{query,true};buffer<rs_conditional_chart_choice> chosen{query,true};
+  if(!call.work.take()||!bound.resize(next.ports.size(),err)||!chosen.resize(next.ports.size(),err))return false;
+  for(size_t p=0;p<next.ports.size();++p){if(!call.work.take())return false;
+    bound[p]=none;chosen[p]={p,none,none,none};query.note_copy(sizeof(uint64_t)+sizeof(rs_conditional_chart_choice));}
+  struct pair {uint64_t concrete{},annotation{};};buffer<pair> compare{query,true};
+  const auto match=[&](uint64_t concrete,range span,bool exterior,bool& same) noexcept {
+    same=false;compare.clear();if(!span.count)return fail(err,errc::invalid_graph,0,"selected target context is empty");
+    const auto put=[&](pair p) noexcept {if(!call.take(report.comparison_work)||!compare.push(p,err))return false;query.note_copy(sizeof(p));return true;};
+    if(!put({concrete,span.count-1}))return false;
+    while(!compare.empty()){
+      if(!call.take(report.comparison_work))return false;
+      const auto p=compare[compare.size()-1];compare.pop();
+      const auto a=tree[size_t(p.concrete)];const auto b=exterior?next.outside[size_t(p.annotation)]:next.nodes[size_t(span.first+p.annotation)];
+      if(b.kind==rs_conditional_annotation_kind::selected_reference){
+        if(bound[size_t(b.value)]!=p.concrete||chosen[size_t(b.value)].partition==none)return true;
+      }else if(a.kind!=b.kind||(b.kind==rs_conditional_annotation_kind::logical_leaf&&a.value!=b.value))return true;
+      else if(b.kind==rs_conditional_annotation_kind::binary&&
+        (!put({a.right,b.right})||!put({a.left,b.left})))return false;
+    }
+    same=true;return true;
+  };
+  uint64_t target_root=none;
+  for(size_t ordinal=next.ports.size();ordinal;--ordinal){
+    const auto p=ordinal-1;const auto& row=next.ports[p];
+    for(size_t n=0;n<tree.size();++n){
+      if(!call.take(report.comparison_work))return false;
+      if(sizes[n].count!=row.members.count||!row.members.count||sizes[n].minimum!=next.members[size_t(row.members.first)])continue;
+      nodes.clear();if(!nodes.push(n,err))return false;query.note_copy(sizeof(uint64_t));bool same=true;
+      while(!nodes.empty()&&same){
+        if(!call.take(report.comparison_work))return false;
+        const auto id=nodes[nodes.size()-1];nodes.pop();const auto node=tree[size_t(id)];
+        if(node.kind==rs_conditional_annotation_kind::logical_leaf){
+          uint64_t lo{},hi=row.members.count;
+          while(lo<hi){if(!call.take(report.comparison_work))return false;const auto middle=lo+(hi-lo)/2;
+            if(next.members[size_t(row.members.first+middle)]<node.value)lo=middle+1;else hi=middle;}
+          same=lo<row.members.count&&next.members[size_t(row.members.first+lo)]==node.value;
+        }else {if(!nodes.push(node.right,err)||!nodes.push(node.left,err))return false;query.note_copy(2*sizeof(uint64_t));}
+      }
+      if(same){bound[p]=n;query.note_copy(sizeof(uint64_t));break;}
+    }
+    if(bound[p]==none||tree[size_t(bound[p])].kind!=rs_conditional_annotation_kind::binary)continue;
+    const auto split=tree[size_t(bound[p])];
+    for(uint64_t q=0;q<row.partitions.count&&chosen[p].partition==none;++q){
+      if(!call.work.take())return false;
+      const auto& part=next.partitions[size_t(row.partitions.first+q)];uint64_t options[2]{none,none};
+      for(unsigned side=0;side<2;++side)for(uint64_t c=0;c<part.contexts[side].count;++c){bool same{};
+        if(!match(side?split.right:split.left,next.contexts[size_t(part.contexts[side].first+c)].nodes,false,same))return false;
+        if(same){options[side]=c;break;}
+      }
+      if(options[0]!=none&&options[1]!=none){chosen[p]={p,q,options[0],options[1]};query.note_copy(sizeof(rs_conditional_chart_choice));}
+    }
+    if(root!=none){bool same{};
+      if(!call.same_members(previous,previous.ports[size_t(root)].members,next,row.members,same))return false;
+      if(same){
+        if(previous.ports[size_t(root)].role!=row.role)return fail(err,errc::invalid_graph,p,"selected target root role differs");
+        target_root=p;
+      }
+    }
+  }
+  if(root==none){bool same{};if(!match(tree.size()-1,{0,next.outside.size()},true,same))return false;
+    if(!same)return fail(err,errc::unsupported,0,"selected whole tree is absent from target grammar");}
+  else if(target_root==none||bound[size_t(target_root)]!=tree.size()-1||chosen[size_t(target_root)].partition==none)
+    return fail(err,errc::unsupported,root,"selected subtree is absent from target grammar");
+  buffer<uint8_t> used{query,true};if(!call.work.take()||!used.resize(next.ports.size(),err))return false;
+  struct action {range nodes{};uint64_t node{};bool port{},outside{};};buffer<action> pending{query,true};
+  const auto put=[&](action a) noexcept {if(!call.take(report.annotation_work)||!pending.push(a,err))return false;query.note_copy(sizeof(a));return true;};
+  if(root==none){if(!put({{0,next.outside.size()},next.outside.size()-1,false,true}))return false;}
+  else if(!put({{},target_root,true,false}))return false;
+  while(!pending.empty()){
+    if(!call.work.take())return false;
+    const auto a=pending[pending.size()-1];pending.pop();
+    if(a.port){
+      if(used[size_t(a.node)]||chosen[size_t(a.node)].partition==none)return fail(err,errc::invalid_graph,a.node,"selected target word is incoherent");
+      used[size_t(a.node)]=1;query.note_copy(1);const auto c=chosen[size_t(a.node)];
+      const auto& row=next.ports[size_t(a.node)];const auto& part=next.partitions[size_t(row.partitions.first+c.partition)];
+      const auto l=next.contexts[size_t(part.contexts[0].first+c.left)].nodes,r=next.contexts[size_t(part.contexts[1].first+c.right)].nodes;
+      if(!put({r,r.count-1,false,false})||!put({l,l.count-1,false,false}))return false;
+    }else {const auto node=a.outside?next.outside[size_t(a.node)]:next.nodes[size_t(a.nodes.first+a.node)];
+      if(node.kind==rs_conditional_annotation_kind::selected_reference){if(!put({{},node.value,true,false}))return false;}
+      else if(node.kind==rs_conditional_annotation_kind::binary&&(!put({a.nodes,node.right,false,a.outside})||!put({a.nodes,node.left,false,a.outside})))return false;}
+  }
+  buffer<rs_conditional_chart_choice> staged{word_owner,true};
+  for(size_t p=0;p<used.size();++p){if(!call.work.take())return false;if(used[p]){
+    if(!staged.push(chosen[p],err))return false;
+    word_owner.note_copy(sizeof(rs_conditional_chart_choice));}}
+  if(!call.work.take(0))return false;
+  out=static_cast<buffer<rs_conditional_chart_choice>&&>(staged);report.completed=true;return true;
+}
+
 bool merge_with_selection(const values& previous,const values& incoming,values& out,memory_budget& query,
     rs_context_limits limits,metrics& report,buffer<uint64_t>& changed,bool& outside,uint64_t root,
     buffer<rs_conditional_chart_choice>& word,memory_budget& word_owner,error& err) noexcept {
-  buffer<rs_conditional_chart_choice> selected{query,true};
-  if(!merge_selected(previous,incoming,out,query,limits,report,changed,outside,err,&selected))return false;
-  auto remaining=limits;remaining.work.max_work=report.work<=limits.work.max_work?limits.work.max_work-report.work:0;
-  metrics expanded{};const bool done=selected_word(out,root,&selected,word,word_owner,query,remaining,expanded,err);
-  report.cancelled|=expanded.cancelled;
-  report.completed=done;
-  return add(report.work,expanded.work,err)&&done;
+  uint64_t added{},ports{},contexts{};
+  return merge_endpoint_values(previous,incoming,out,query,limits,report,changed,outside,
+    added,ports,contexts,err,{root,&word,&word_owner});
 }
 
 bool rebase(const values& previous,const values& identity,values& out,memory_budget& query,

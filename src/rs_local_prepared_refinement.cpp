@@ -402,12 +402,9 @@ rs_local_refinement_outcome rs_local_domain::publish_prepared_refinement(rs_loca
     const auto before_final=s.cursor.acquisition.spent;
     const bool verified=rs_local_domain_access::verify_boundary(s,p.whole_work,terminal,&call,stage,err,linked.get_token());
     p.progress.verification_work+=s.cursor.acquisition.spent-before_final;if(!verified)return false;
-    // The rich round is additive. A local strict winner whose rebase would
-    // retire an old optional definition/context is a paid Unsupported result,
-    // before either carrier/language commit. Legacy prepared callers retain
-    // their original policy; the private selected route opts into preservation.
-    if(p.preserve_language&&(stage.retired_ports||stage.retired_contexts))
-      return fail(err,errc::unsupported,p.root,"part round adoption would retire retained optional language");
+    // Optional definition retirement is an exact grammar reification, not
+    // display loss. Prepare/rebase already refuse unrepresentable transport;
+    // mandatory/outside/observation checks and whole gates remain required.
     if(linked.stop_requested())return fail(err,errc::resource_limit,0,"prepared publication cancelled before commit");
     const auto used=s.cursor.acquisition.spent-entry;
     const auto install_work=continued?22+s.refinement.terminals.count+terminals.count:0;

@@ -1,11 +1,6 @@
 #include "rs_local_endpoint_stage_internal.hpp"
 
 namespace ogi_phylo::rs_local_contributor_detail {
-// The selection-producing merge is the existing compiled value operation;
-// avoid importing domain/search ownership into this structural staging leaf.
-bool merge_with_selection(const values&,const values&,values&,memory_budget&,rs_context_limits,
-    metrics&,buffer<uint64_t>&,bool&,uint64_t,buffer<rs_conditional_chart_choice>&,memory_budget&,error&) noexcept;
-
 bool stage_endpoint(const values& model,const rs_fold& carrier,uint64_t cut,const endpoint& endpoint,
     values& out,memory_budget& query,buffer<uint64_t>& changed,bool& outside,
     endpoint_stage_control control,endpoint_stage_metrics& report,error& err,
@@ -40,10 +35,8 @@ bool stage_endpoint(const values& model,const rs_fold& carrier,uint64_t cut,cons
   at(endpoint_stage_phase::projection,true);
 
   at(endpoint_stage_phase::merge);
-  const bool merged=selection.root==none?
-    merge(model,proposal,out,query,control.limits(control.context),report.merge,changed,outside,err):
-    merge_with_selection(model,proposal,out,query,control.limits(control.context),report.merge,changed,outside,
-      selection.root,*selection.word,*selection.owner,err);
+  const bool merged=merge_endpoint_values(model,proposal,out,query,control.limits(control.context),report.merge,changed,outside,
+    report.new_contexts,report.retired_ports,report.retired_contexts,err,selection);
   if(!absorb(report.merge.work,report.merge.cancelled)||!merged)return false;
   at(endpoint_stage_phase::merge,true);report.completed=true;return true;
 }

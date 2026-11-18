@@ -65,45 +65,51 @@ template<class O> bool append_members(const rs_fold& carrier,uint64_t cut,buffer
     op.s.budgets.controller->note_copy(sizeof(uint64_t));}
   return true;
 }
-// Structural coordinates, rather than scores or hashes, lift fallback words.
-template<class O> bool lift_word(const local::values& from,const local::values& to,
-    const buffer<rs_conditional_chart_choice>& source,buffer<rs_conditional_chart_choice>& out,O& op) noexcept {
-  out.clear();
-  const auto same_members=[&](local::range a,local::range b,bool& equal) noexcept {
-    equal=false;if(a.count!=b.count)return true;
-    if(!local::valid_range(a,from.members.size())||!local::valid_range(b,to.members.size()))
-      return fail(op.err,errc::invalid_graph,0,"fallback member span is invalid");
-    for(uint64_t i=0;i<a.count;++i){if(!op.take())return false;
-      if(from.members[size_t(a.first+i)]!=to.members[size_t(b.first+i)])return true;}
-    equal=true;return true;
-  };
-  for(const auto& original:source){
-    if(original.port>=from.ports.size()||original.port>=to.ports.size())return fail(op.err,errc::invalid_graph,original.port,"fallback port is absent");
-    const auto a=from.ports[size_t(original.port)].partitions,b=to.ports[size_t(original.port)].partitions;
-    if(original.partition>=a.count)return fail(op.err,errc::invalid_graph,original.port,"fallback partition is absent");
-    const auto& wanted=from.partitions[size_t(a.first+original.partition)];rs_conditional_chart_choice lifted{};bool found{};
-    for(uint64_t p=0;p<b.count&&!found;++p){const auto& part=to.partitions[size_t(b.first+p)];bool same[2]{};
-      if(!same_members(wanted.members[0],part.members[0],same[0])||!same_members(wanted.members[1],part.members[1],same[1]))return false;
-      if(!same[0]||!same[1])continue;
-      uint64_t contexts[2]{none,none};
-      for(unsigned side=0;side<2;++side){const auto selected=side?original.right:original.left;
-        if(selected>=wanted.contexts[side].count)return fail(op.err,errc::invalid_graph,original.port,"fallback context is absent");
-        const auto nodes=from.contexts[size_t(wanted.contexts[side].first+selected)].nodes;
-        for(uint64_t c=0;c<part.contexts[side].count;++c){
-          const auto actual=to.contexts[size_t(part.contexts[side].first+c)].nodes;if(nodes.count!=actual.count)continue;
-          bool equal=true;for(uint64_t n=0;n<nodes.count;++n){if(!op.take(4))return false;
-            const auto& x=from.nodes[size_t(nodes.first+n)];const auto& y=to.nodes[size_t(actual.first+n)];
-            if(x.kind!=y.kind||x.value!=y.value||x.left!=y.left||x.right!=y.right){equal=false;break;}}
-          if(equal){contexts[side]=c;break;}
-        }
-      }
-      if(contexts[0]!=none&&contexts[1]!=none){lifted={original.port,p,contexts[0],contexts[1]};found=true;}
-    }
-    if(!found)return fail(op.err,errc::invalid_graph,original.port,"fallback word is absent from accumulated grammar");
-    if(!op.take()||!out.push(lifted,op.err))return false;op.s.budgets.controller->note_copy(sizeof(lifted));
+// Member/role identity survives optional retirement and storage compaction.
+template<class O> bool exact_port(const local::values& model,ogi::span<const uint64_t> members,
+    rs_conditional_port_role role,uint64_t& found,O& op) noexcept {
+  found=none;
+  for(size_t p=0;p<model.ports.size();++p){
+    if(!op.take())return false;
+    const auto& row=model.ports[p];if(row.role!=role||row.members.count!=members.size())continue;
+    ogi::span<const uint64_t> actual{};if(!local::member_view(model,row.members,actual,op.err))return false;
+    bool same=true;for(size_t i=0;i<members.size();++i){if(!op.take())return false;if(actual[i]!=members[i]){same=false;break;}}
+    if(same){if(found!=none)return fail(op.err,errc::invalid_graph,p,"part loop PLAN member identity is ambiguous");found=p;}
   }
   return true;
 }
+// Carrier-only identities may omit inactive childless optional definitions.
+// Small unions may retain only this subset; they cannot reintroduce definitions
+// removed by the collective, and every mandatory member identity must survive.
+template<class O> bool within_plan(const local::values& expected,const local::values& actual,O& op) noexcept {
+  if(!op.take())return false;
+  if(actual.ports.size()>expected.ports.size())return fail(op.err,errc::invalid_graph,0,"fallback introduced a definition outside the final PLAN");
+  for(const auto& row:actual.ports){
+    ogi::span<const uint64_t> members{};uint64_t found{};
+    if(!local::member_view(actual,row.members,members,op.err)||!exact_port(expected,members,row.role,found,op))return false;
+    if(found==none)return fail(op.err,errc::invalid_graph,0,"fallback reintroduced a retired PLAN definition");
+  }
+  for(const auto& row:expected.ports)if(row.role==rs_conditional_port_role::mandatory){
+    ogi::span<const uint64_t> members{};uint64_t found{};
+    if(!local::member_view(expected,row.members,members,op.err)||!exact_port(actual,members,row.role,found,op))return false;
+    if(found==none)return fail(op.err,errc::invalid_graph,0,"fallback lost a mandatory PLAN definition");
+  }
+  return true;
+}
+template<class O> bool input_changes(const local::values& source,const buffer<uint64_t>& changed,
+    buffer<uint64_t>& input_ports,O& op) noexcept {
+  for(const auto port:changed){
+    if(!op.take())return false;
+    if(port>=source.ports.size())return fail(op.err,errc::invalid_graph,port,"staged change is outside its INPUT PLAN");
+    const auto& row=source.ports[size_t(port)];ogi::span<const uint64_t> members{};uint64_t input{};
+    if(!local::member_view(source,row.members,members,op.err)||!exact_port(op.s.model,members,row.role,input,op))return false;
+    if(input==none)return fail(op.err,errc::invalid_graph,port,"staged change has no frozen INPUT member identity");
+    bool seen{};for(const auto old:input_ports){if(!op.take())return false;if(old==input){seen=true;break;}}
+    if(!seen){if(!op.take()||!input_ports.push(input,op.err))return false;op.s.budgets.controller->note_copy(sizeof(uint64_t));}
+  }
+  return true;
+}
+
 }
 bool rs_local_domain_access::line_round(rs_local_domain::state& s,uint64_t key,uint64_t port,uint64_t cut,
     rs_context_limits kernel,uint64_t trial_quota,buffer<rs_conditional_chart_choice>& winner,
@@ -120,10 +126,15 @@ bool rs_local_domain_access::line_round(rs_local_domain::state& s,uint64_t key,u
   if(!trial_quota){report.stop=rs_local_line_part_stop::trial_limit;return true;}
   if(port>=s.model.ports.size()||cut==none||key>=s.cursor.session.tasks.size())
     return fail(err,errc::invalid_graph,key,"part loop current part binding is absent");
+  ogi::span<const uint64_t> part_members{};
+  if(!local::member_view(s.model,s.model.ports[size_t(port)].members,part_members,err))return false;
+  const auto part_role=s.model.ports[size_t(port)].role;
   const auto probe=[&](const local::values& model,buffer<rs_conditional_chart_choice>& word,
       local::line_probe_metrics& measured,uint64_t divisor=1) noexcept {
+    uint64_t root{};if(!exact_port(model,part_members,part_role,root,op))return false;
+    if(root==none)return fail(err,errc::invalid_graph,key,"part probe lost its frozen INPUT member identity");
     auto policy=options.family;policy.family.kernel=op.remaining(divisor);
-    const bool searched=local::line_probe(model,s.carrier(),port,s.budgets,s.output,1-s.active,policy,word,measured,err);
+    const bool searched=local::line_probe(model,s.carrier(),root,s.budgets,s.output,1-s.active,policy,word,measured,err);
     if(!op.absorb(measured.work,measured.cancelled)||!add(report.temporary_copy_bytes,measured.copy_bytes,err))return false;
     if(!searched&&err.code==errc::resource_limit&&!kernel.cancellation.stop_requested()){
       measured.censored=true;err={};return true;}
@@ -159,8 +170,6 @@ bool rs_local_domain_access::line_round(rs_local_domain::state& s,uint64_t key,u
   buffer<local::range> excluded{*s.budgets.controller,true},pending{*s.budgets.controller,true};
   buffer<uint64_t> protection{*s.budgets.controller,true};
   buffer<rs_locus_member_view> views{*s.budgets.controller,true};
-  ogi::span<const uint64_t> part_members{};
-  if(!local::member_view(s.model,s.model.ports[size_t(port)].members,part_members,err))return false;
   for(uint64_t id=0;id<s.carrier().node_count();++id){
     if(!op.take())return false;
     const auto* node=s.carrier().node(id);
@@ -190,19 +199,22 @@ bool rs_local_domain_access::line_round(rs_local_domain::state& s,uint64_t key,u
     local::endpoint{*s.budgets.controller},local::endpoint{*s.budgets.controller},local::endpoint{*s.budgets.controller},
     local::endpoint{*s.budgets.controller},local::endpoint{*s.budgets.controller},local::endpoint{*s.budgets.controller}};
   uint64_t graft_cuts[8]{},rng=s.cursor.session.line_rng;
+  uint64_t admitted_contexts{},retired_ports{},retired_contexts{};
+  buffer<uint64_t> changed_input_ports{*s.budgets.controller,true};
   bool changed{},no_loci{};
-  const auto stage=[&](const local::values& model,uint64_t locus,const local::endpoint& endpoint,local::values& out) noexcept {
+  const auto stage=[&](const local::values& model,uint64_t locus,const local::endpoint& endpoint,local::values& out,
+      buffer<uint64_t>& ports,bool& outside,local::endpoint_stage_metrics& measured) noexcept {
     struct bridge {decltype(op)& operation;};bridge context{op};
     const local::endpoint_stage_control control{&context,[](void* raw) noexcept {
       return static_cast<bridge*>(raw)->operation.remaining();
     },[](void* raw,uint64_t work,bool cancelled) noexcept {
       return static_cast<bridge*>(raw)->operation.absorb(work,cancelled);
     },nullptr};
-    buffer<uint64_t> ports{*s.budgets.scratch,true};bool outside{};local::endpoint_stage_metrics measured{};
     return local::stage_endpoint(model,s.carrier(),locus,endpoint,out,*s.budgets.scratch,ports,outside,control,measured,err);
   };
   for(uint64_t draw=0;draw<options.loci_per_round;++draw){
-    const auto prior_rows=pending.size(),prior_members=pending_members.size(),prior_loci=report.loci,prior_strict=report.strict_grafts,prior_rng=report.next_rng;
+    const auto prior_rows=pending.size(),prior_members=pending_members.size(),prior_loci=report.loci,
+      prior_strict=report.strict_grafts,prior_rng=report.next_rng,prior_changes=changed_input_ports.size();
     if(kernel.cancellation.stop_requested())return fail(err,errc::resource_limit,0,"part loop cancelled");
     if(op.trials>=trial_quota){report.search_censored=true;report.stop=rs_local_line_part_stop::trial_limit;break;}
     const bool locus_completed=[&]() noexcept {
@@ -259,14 +271,20 @@ bool rs_local_domain_access::line_round(rs_local_domain::state& s,uint64_t key,u
         const bool stored=retained.assign({best->words.data(),best->words.size()},{best->members.data(),best->members.size()},
           best->contextual_total,best->contextual_ua,op.remaining(),paid,cancelled,err);
         if(!op.absorb(paid,cancelled)||!stored)return false;
-        local::values updated{*s.budgets.domain};if(!stage(accumulated,locus,retained,updated))return false;
-        changed|=updated.contexts.size()!=accumulated.contexts.size()||updated.partitions.size()!=accumulated.partitions.size();
+        local::values updated{*s.budgets.domain};buffer<uint64_t> ports{*s.budgets.scratch,true};
+        bool outside{};local::endpoint_stage_metrics staged{};
+        if(!stage(accumulated,locus,retained,updated,ports,outside,staged)||
+           !input_changes(accumulated,ports,changed_input_ports,op))return false;
+        if(!add(admitted_contexts,staged.new_contexts,err)||!add(retired_ports,staged.retired_ports,err)||
+           !add(retired_contexts,staged.retired_contexts,err))return false;
+        changed|=!changed_input_ports.empty()||outside||staged.new_contexts||staged.retired_ports||staged.retired_contexts;
         rs_local_domain_access::exchange_values(accumulated,updated);graft_cuts[report.grafts++]=locus;
       }
       return true;
     }();
     if(!locus_completed){
       while(pending.size()>prior_rows)pending.pop();while(pending_members.size()>prior_members)pending_members.pop();
+      while(changed_input_ports.size()>prior_changes)changed_input_ports.pop();
       report.loci=prior_loci;report.strict_grafts=prior_strict;report.next_rng=rng=prior_rng;
       if(err.code==errc::resource_limit&&!kernel.cancellation.stop_requested()){
         report.search_censored=true;report.stop=rs_local_line_part_stop::search_censored;err={};break;}
@@ -286,22 +304,39 @@ bool rs_local_domain_access::line_round(rs_local_domain::state& s,uint64_t key,u
   // union completes. A clean collective refutation makes this confirmatory.
   if(!collective.completed||report.after_total==report.before_total){
     local::values identity{*s.budgets.domain};local::metrics projected{};
-    const bool based=local::identity_from_carrier(s.model,s.carrier(),identity,*s.budgets.scratch,
+    // Derive every independent small union from the FINAL collective PLAN.
+    // Its frozen-carrier identity fixes exterior topology with labels free;
+    // inactive optional definitions may be absent from this small language.
+    bool based=local::identity_from_carrier(accumulated,s.carrier(),identity,*s.budgets.scratch,
       op.remaining(),projected,err);
-    if(!op.absorb(projected.work,projected.cancelled)||!based){
+    if(!op.absorb(projected.work,projected.cancelled))return false;
+    if(based)based=within_plan(accumulated,identity,op);
+    if(!based){
       if(err.code!=errc::resource_limit||kernel.cancellation.stop_requested())return false;
       err={};report.stop=rs_local_line_part_stop::fallback_censored;
     }else for(uint64_t i=0;i<report.grafts;++i){
       local::values single{*s.budgets.domain};buffer<rs_conditional_chart_choice> single_word{*s.budgets.controller,true};
       local::line_probe_metrics measured{};++report.fallback_probes;
-      bool queried=stage(identity,graft_cuts[i],saved[i],single)&&probe(single,single_word,measured);
+      buffer<uint64_t> ports{*s.budgets.scratch,true};bool outside{};local::endpoint_stage_metrics staged{};
+      bool queried=stage(identity,graft_cuts[i],saved[i],single,ports,outside,staged)&&
+        within_plan(accumulated,single,op)&&probe(single,single_word,measured);
       if(!queried){
         if(err.code!=errc::resource_limit||kernel.cancellation.stop_requested())return false;
         err={};report.stop=rs_local_line_part_stop::fallback_censored;break;
       }
+      if(collective.completed&&measured.verified&&measured.total<collective.total)
+        return fail(err,errc::invalid_graph,key,"single graft contradicts the completed collective optimum");
       report.fallback_completed+=measured.completed;
       if(measured.verified&&measured.total<report.after_total){
-        if(!lift_word(single,accumulated,single_word,winner,op))return false;
+        buffer<rs_conditional_chart_choice> lifted{*s.budgets.controller,true};local::metrics rebound{};
+        const bool selected=local::rebind_selected_word(single,none,{single_word.data(),single_word.size()},accumulated,
+          lifted,*s.budgets.controller,*s.budgets.scratch,op.remaining(),rebound,err);
+        if(!op.absorb(rebound.work,rebound.cancelled))return false;
+        if(!selected){
+          if(err.code!=errc::resource_limit||kernel.cancellation.stop_requested())return false;
+          err={};report.stop=rs_local_line_part_stop::fallback_censored;break;
+        }
+        winner=static_cast<buffer<rs_conditional_chart_choice>&&>(lifted);
         report.after_total=measured.total;report.after_ua=measured.ua;
       }
       if(!measured.completed)report.stop=rs_local_line_part_stop::fallback_censored;
@@ -319,7 +354,11 @@ bool rs_local_domain_access::line_round(rs_local_domain::state& s,uint64_t key,u
       *s.budgets.domain,*s.budgets.scratch,op.remaining(),compiled,err,&s.language);
     if(!op.absorb(compiled.update.work,compiled.update.cancelled)||!ready)return false;
   }
-  uint64_t terminal{};if(!checked_add(pending_members.size(),pending.size(),terminal)||!op.take(terminal))return false;
+  uint64_t after_retired_ports=s.progress.retired_ports,after_retired_contexts=s.progress.retired_contexts;
+  if(!add(after_retired_ports,retired_ports,err)||!add(after_retired_contexts,retired_contexts,err))return false;
+  uint64_t terminal{};
+  if(!checked_add(pending_members.size(),pending.size(),terminal)||
+     (changed&&!checked_add(terminal,2,terminal))||!op.take(terminal))return false;
   if(kernel.cancellation.stop_requested())return fail(err,errc::resource_limit,0,"part round cancelled before publication");
   const auto member_base=cursor.used_members.size();
   // All capacities and WORK are held. These stores cannot allocate or fail.
@@ -327,9 +366,11 @@ bool rs_local_domain_access::line_round(rs_local_domain::state& s,uint64_t key,u
   for(const auto range:pending){(void)cursor.used_loci.push({key,report.input_revision,member_base+range.first,range.count},err);
     s.budgets.controller->note_copy(sizeof(local::session_locus));}
   cursor.line_rng=rng;s.budgets.controller->note_copy(sizeof(uint64_t));
-  if(changed){report.new_contexts=accumulated.contexts.size()-s.model.contexts.size();
+  if(changed){report.new_contexts=admitted_contexts;
     conditional::configuration_access::exchange(s.language,language);
     rs_local_domain_access::exchange_values(s.model,accumulated);report.result_revision=s.model.revision;
+    s.progress.retired_ports=after_retired_ports;s.progress.retired_contexts=after_retired_contexts;
+    s.budgets.controller->note_copy(2*sizeof(uint64_t));
     // The next owner transaction validates this already published closed
     // round. Synchronize logical revision and withdraw old numerical/tier
     // authority here, before selected-word adoption can copy the epoch.

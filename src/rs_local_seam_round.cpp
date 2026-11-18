@@ -129,7 +129,8 @@ rs_scaffold_outcome rs_local_domain::sweep_seams(rs_local_query_basis expected,r
       if(!local::stage_endpoint(staged,s.carrier(),spec.envelope,local_tree,merged,*s.budgets.scratch,changed_ports,outside,stage_control,measured,err))return false;
       if(outside)return fail(err,errc::unsupported,spec.envelope,"live seam cannot replace the fixed outside grammar");
       if(!changed_ports.empty()){
-        if(merged.contexts.size()<staged.contexts.size()||!add(report.new_contexts,merged.contexts.size()-staged.contexts.size(),err))return false;
+        if(!add(report.new_contexts,measured.new_contexts,err)||!add(report.retired_ports,measured.retired_ports,err)||
+           !add(report.retired_contexts,measured.retired_contexts,err))return false;
         rs_local_domain_access::exchange_values(staged,merged);changed=true;}
     }
     adopted=best!=local::none;
@@ -145,11 +146,15 @@ rs_scaffold_outcome rs_local_domain::sweep_seams(rs_local_query_basis expected,r
       local::values identity{*s.budgets.domain},rebased{*s.budgets.domain};local::metrics extracted{},rebase{};
       const bool identified=local::identity_from_carrier(staged,s.carriers[target],identity,*s.budgets.scratch,remaining(),extracted,err);
       if(!absorb(extracted.work,report.staging_work,extracted.cancelled)||!identified)return false;
-      const bool refreshed=local::rebase(staged,identity,rebased,*s.budgets.scratch,remaining(),rebase,report.retired_ports,report.retired_contexts,err);
-      if(!absorb(rebase.work,report.staging_work,rebase.cancelled)||!refreshed)return false;
-      if(!checked_add(after_retired_ports,report.retired_ports,after_retired_ports)||!checked_add(after_retired_contexts,report.retired_contexts,after_retired_contexts))return fail(err,errc::overflow,0,"live seam retired metadata overflows");
+      uint64_t ports{},contexts{};
+      const bool refreshed=local::rebase(staged,identity,rebased,*s.budgets.scratch,remaining(),rebase,ports,contexts,err);
+      if(!absorb(rebase.work,report.staging_work,rebase.cancelled)||!refreshed||
+         !add(report.retired_ports,ports,err)||!add(report.retired_contexts,contexts,err))return false;
       rs_local_domain_access::exchange_values(staged,rebased);changed=true;
     }
+    if(!checked_add(after_retired_ports,report.retired_ports,after_retired_ports)||
+       !checked_add(after_retired_contexts,report.retired_contexts,after_retired_contexts))
+      return fail(err,errc::overflow,0,"live seam retired metadata overflows");
     if(changed){local::metrics compatible{};const bool valid=local::validate_epoch_model(staged,s.cursor,remaining(),compatible,err);
       if(!absorb(compatible.work,report.staging_work,compatible.cancelled)||!valid)return false;
       rs_conditional_chart_update_metrics measured{};const bool built=control::initialize_local(compiled,adopted?s.carriers[target]:s.carrier(),staged,

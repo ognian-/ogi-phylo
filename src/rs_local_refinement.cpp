@@ -307,9 +307,9 @@ rs_local_refinement_outcome rs_local_domain::refine_part(rs_local_query_basis ex
     if(!rs_local_domain_access::prepare_contributions(s,problem,cut,endpoints,whole_work,local::refinement_terminal_cells,&call,stage,err,cancellation)){
       report.staging_work=s.cursor.acquisition.spent-before_stage;return false;}
     report.staging_work=s.cursor.acquisition.spent-before_stage;
-    uint64_t result_root=root;
-    if(stage.adopted){
-      result_root=local::none;
+    // Nonadopting admission can also compact PLAN ordinals.
+    uint64_t result_root=local::none;
+    {
       for(size_t p=0;p<stage.model.ports.size();++p){if(!take(1,whole_work+local::refinement_terminal_cells))return false;const auto set=stage.model.ports[p].members;
         if(set.count!=payload.members.size())continue;
         bool same=true;
@@ -317,6 +317,8 @@ rs_local_refinement_outcome rs_local_domain::refine_part(rs_local_query_basis ex
           if(payload.members[i]!=stage.model.members[size_t(set.first+i)]){same=false;break;}}
         if(same){result_root=p;break;}}
       if(result_root==local::none)return fail(err,errc::invalid_graph,0,"refinement root disappeared after rebase");
+    }
+    if(stage.adopted){
       local::metrics worded{};const bool ready=local::identity_word(stage.model,result_root,payload.endpoint_word,*s.budgets.controller,*s.budgets.scratch,
         remaining(whole_work+local::refinement_terminal_cells),worded,err);
       if(!nested(worded,report.staging_work)||!ready)return false;

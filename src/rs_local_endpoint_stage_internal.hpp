@@ -20,10 +20,25 @@ struct endpoint_stage_selection {
 };
 struct endpoint_stage_metrics {
   uint64_t work{},splice_work{};
+  uint64_t new_contexts{},retired_ports{},retired_contexts{};
   metrics projection{},merge{};
   endpoint_stage_phase phase{endpoint_stage_phase::endpoint_binding};
   bool phase_completed{},completed{},cancelled{};
 };
+// Ordered enrichment after exact optional-ancestor reification. CHANGED uses the
+// INPUT model's port ordinals. Counts describe additions above the normalized
+// input and retired active definitions; retirement does not discard displays.
+bool merge_endpoint_values(const values&,const values&,values&,memory_budget&,rs_context_limits,
+    metrics&,buffer<uint64_t>&,bool&,uint64_t& new_contexts,uint64_t& retired_ports,
+    uint64_t& retired_contexts,error&,endpoint_stage_selection selection={}) noexcept;
+// Transport one fixed reached selector tree, without enumerating its grammar.
+// ROOT names the old input port; NONE means the whole fixed outside. Exact
+// concrete subtree membership binds target references, even where the input
+// omitted an inactive optional definition. Each choice matches one complete
+// target product row. OUT is increasing by target port and changes on success.
+bool rebind_selected_word(const values&,uint64_t root,ogi::span<const rs_conditional_chart_choice>,
+    const values&,buffer<rs_conditional_chart_choice>&,memory_budget& word_owner,
+    memory_budget& query,rs_context_limits,metrics&,error&) noexcept;
 // Stage one complete endpoint contribution into fresh OUT under OUT.memory.
 // MODEL/CARRIER/ENDPOINT remain immutable; QUERY owns the lexical splice and
 // projection scratch. OUT, CHANGED_PORTS and optional selected WORD remain

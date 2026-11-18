@@ -138,9 +138,12 @@ bool rs_local_domain::initialize_scaffold_selected(const rs_fold& source,rs_scaf
           endpoint_control,staged,err))return false;
       if(outside)return fail(err,errc::invalid_graph,spec.envelope,"scaffold result escapes retained envelope");
       if(!changed.empty()){
-        if(merged.contexts.size()>s.model.contexts.size()&&
-           !checked_add(report.new_contexts,merged.contexts.size()-s.model.contexts.size(),report.new_contexts))
-          return fail(err,errc::overflow,0,"scaffold context count overflows");
+        uint64_t ports{},contexts{};
+        if(!checked_add(report.new_contexts,staged.new_contexts,report.new_contexts)||
+           !checked_add(s.progress.retired_ports,staged.retired_ports,ports)||
+           !checked_add(s.progress.retired_contexts,staged.retired_contexts,contexts))
+          return fail(err,errc::overflow,0,"scaffold definition accounting overflows");
+        s.progress.retired_ports=ports;s.progress.retired_contexts=contexts;
         rs_local_domain_access::exchange_values(s.model,merged);
       }
     }
@@ -165,7 +168,10 @@ bool rs_local_domain::initialize_scaffold_selected(const rs_fold& source,rs_scaf
       const bool refreshed=local::rebase(s.model,identity,rebased,*budgets.scratch,remaining(),measured,ports,contexts,err);
       if(!consume(measured.work)||!refreshed)return false;
       rs_local_domain_access::exchange_values(s.model,rebased);s.active=1;
-      s.progress.retired_ports=ports;s.progress.retired_contexts=contexts;report.adopted=true;
+      if(!checked_add(s.progress.retired_ports,ports,s.progress.retired_ports)||
+         !checked_add(s.progress.retired_contexts,contexts,s.progress.retired_contexts))
+        return fail(err,errc::overflow,0,"scaffold rebase retirement counters overflow");
+      report.adopted=true;
     }
     rs_conditional_chart_builder compiled;rs_conditional_chart_update_metrics compilation{};
     const bool built=control::initialize_local(compiled,s.carrier(),s.model,*budgets.domain,*budgets.scratch,

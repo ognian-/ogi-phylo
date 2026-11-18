@@ -41,6 +41,8 @@ struct rs_local_session_limits {
   rs_local_seam_round_limits seam{.search={.kernel={.work={600000000000ULL},.tile_classes=64}}};
   rs_local_rich_sweep_limits tuples{.kernel={.work={600000000000ULL},.tile_classes=64},.optimal_pools=true};
   rs_chart_session_limits family{.family={.kernel={.work={600000000000ULL},.tile_classes=64}}};
+  // starts1 requires depth0; starts2..8 requires depth1..64. This admission
+  // rule also applies when FULL_LINE uses its separate domain search policy.
   uint64_t max_trials{1000000},starts{2},perturbation_depth{2};
   uint64_t max_enrichment_passes{16},max_part_rounds{4},max_quanta{64},spr_cuts{64},seed{2718};
   bool repartition_enabled{true},seams_enabled{true},joint_search{};

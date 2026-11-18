@@ -85,18 +85,46 @@ bool rs_local_domain_access::prepare_contributions(rs_local_domain::state& s,rs_
         const auto* endpoint=endpoints.at(n,err);if(!endpoint)return false;
         local::values updated{*s.budgets.domain};buffer<uint64_t> changed{*s.budgets.scratch,true};bool outside{};
         local::endpoint_stage_metrics staged{};
-        const local::endpoint_stage_selection selection{stage.capture_root,&stage.words[n],s.budgets.controller};
+        uint64_t capture=local::none;
+        if(stage.capture_root!=local::none){
+          if(stage.capture_root>=s.model.ports.size())return fail(err,errc::invalid_graph,stage.capture_root,"local capture root is outside input PLAN");
+          const auto original=s.model.ports[size_t(stage.capture_root)].members;
+          for(size_t p=0;p<staged_model.ports.size();++p){const auto set=staged_model.ports[p].members;
+            if(!take(1,round_reserve))return false;
+            if(set.count!=original.count)continue;
+            bool same=true;for(uint64_t i=0;i<set.count;++i){if(!take(1,round_reserve))return false;
+              if(staged_model.members[size_t(set.first+i)]!=s.model.members[size_t(original.first+i)]){same=false;break;}}
+            if(same){capture=p;break;}
+          }
+          if(capture==local::none)return fail(err,errc::unsupported,stage.capture_root,"local capture root disappeared");
+        }
+        const local::endpoint_stage_selection selection{capture,&stage.words[n],s.budgets.controller};
         if(!local::stage_endpoint(staged_model,s.carrier(),cut,*endpoint,updated,*s.budgets.scratch,
             changed,outside,endpoint_control,staged,err,selection))return false;
         outside_changed|=outside;
         if(!changed.empty()){
-          if(updated.contexts.size()<staged_model.contexts.size())return fail(err,errc::invalid_graph,0,"local merge unexpectedly removed contexts");
-          if(!add(admitted_contexts,updated.contexts.size()-staged_model.contexts.size(),err))return false;
+          if(!add(admitted_contexts,staged.new_contexts,err)||!add(stage.retired_ports,staged.retired_ports,err)||
+             !add(stage.retired_contexts,staged.retired_contexts,err))return false;
+          if(capture!=local::none)for(uint64_t i=0;i<n;++i){
+            local::metrics rebound{};buffer<rs_conditional_chart_choice> word{*s.budgets.controller,true};
+            const bool kept=local::rebind_selected_word(staged_model,capture,{stage.words[i].data(),stage.words[i].size()},updated,
+              word,*s.budgets.controller,*s.budgets.scratch,limits_for(round_reserve),rebound,err);
+            if(!absorb_values(rebound)||!kept)return false;
+            stage.words[i]=static_cast<buffer<rs_conditional_chart_choice>&&>(word);
+          }
           for(const auto p:changed){
-            // Existing PLAN membership/order is stable during nonadopting
-            // merges. Keep one coverage coordinate per genuinely changed part.
-            bool seen{};for(const auto old:changed_keys){if(!take(1,round_reserve))return false;if(old==p){seen=true;break;}}
-            if(!seen){if(!take(1,round_reserve)||!changed_keys.push(p,err))return false;s.budgets.scratch->note_copy(sizeof(uint64_t));}
+            if(p>=staged_model.ports.size())return fail(err,errc::invalid_graph,p,"local changed part escapes input PLAN");
+            const auto set=staged_model.ports[size_t(p)].members;uint64_t original=local::none;
+            for(size_t q=0;q<s.model.ports.size();++q){const auto old=s.model.ports[q].members;
+              if(!take(1,round_reserve))return false;
+              if(set.count!=old.count)continue;
+              bool same=true;for(uint64_t i=0;i<set.count;++i){if(!take(1,round_reserve))return false;
+                if(staged_model.members[size_t(set.first+i)]!=s.model.members[size_t(old.first+i)]){same=false;break;}}
+              if(same){original=q;break;}
+            }
+            if(original==local::none)return fail(err,errc::invalid_graph,p,"local changed membership has no original key");
+            bool seen{};for(const auto old:changed_keys){if(!take(1,round_reserve))return false;if(old==original){seen=true;break;}}
+            if(!seen){if(!take(1,round_reserve)||!changed_keys.push(original,err))return false;s.budgets.scratch->note_copy(sizeof(uint64_t));}
           }
           rs_local_domain_access::exchange_values(staged_model,updated);any_change=true;
         }
@@ -128,9 +156,19 @@ bool rs_local_domain_access::prepare_contributions(rs_local_domain::state& s,rs_
         const bool normalized=local::project(staged_model,replacement,identity,*s.budgets.scratch,limits_for(2*final_reserve),projected,err);
         if(!absorb_values(projected)||!normalized)return false;
         completed();at(phase::rebase);
+        uint64_t ports{},contexts{};
         const bool refreshed=local::rebase(staged_model,identity,rebased,*s.budgets.scratch,limits_for(2*final_reserve),rebuilt,
-          retired_ports,retired_contexts,err);
-        if(!absorb_values(rebuilt)||!refreshed)return false;
+          ports,contexts,err);
+        if(!absorb_values(rebuilt)||!refreshed||!add(retired_ports,ports,err)||!add(retired_contexts,contexts,err))return false;
+        if(stage.capture_root!=local::none)for(uint64_t i=0;i<endpoints.count();++i){
+          if(stage.words[i].empty())return fail(err,errc::invalid_graph,i,"local captured word is empty before rebase");
+          local::metrics rebound{};buffer<rs_conditional_chart_choice> word{*s.budgets.controller,true};
+          const bool kept=local::rebind_selected_word(staged_model,stage.words[i][0].port,
+            {stage.words[i].data(),stage.words[i].size()},rebased,word,*s.budgets.controller,*s.budgets.scratch,
+            limits_for(2*final_reserve),rebound,err);
+          if(!absorb_values(rebound)||!kept)return false;
+          stage.words[i]=static_cast<buffer<rs_conditional_chart_choice>&&>(word);
+        }
         rs_local_domain_access::exchange_values(staged_model,rebased);any_change=true;
 
         completed();

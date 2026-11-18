@@ -504,7 +504,7 @@ bool rs_local_domain::enrich_ordinary_part(rs_local_query_basis expected,const g
   } budget{s.cursor,entry,operation,kernel,report,err};
   copy_scope copies{s.budgets,report};report.attempted=true;
   rs_local_enrichment_stop outcome=rs_local_enrichment_stop::invalid;
-  uint64_t ordinary_objectives{};bool completed{};
+  uint64_t ordinary_objectives{},retired_ports{},retired_contexts{},result_port{port};bool completed{};
   local::values staged{*s.budgets.domain};rs_conditional_chart_builder compiled;
   const bool done=[&]() noexcept {
     working_tree cold_work;auto& work=warm?s.ordinary->tree:cold_work;
@@ -656,7 +656,17 @@ bool rs_local_domain::enrich_ordinary_part(rs_local_query_basis expected,const g
       if(!add(report.membership_work,measured.work,err)||!staged_ok)return false;
       if(outside)return fail(err,errc::invalid_graph,port,"ordinary enrichment endpoint changes the outside seam");
       for(auto changed_port:changed){
-        auto ancestor=changed_port;
+        if(changed_port>=staged.ports.size())return fail(err,errc::invalid_graph,changed_port,"ordinary change escapes its input PLAN");
+        const auto set=staged.ports[size_t(changed_port)].members;uint64_t input=local::none;
+        for(size_t p=0;p<s.model.ports.size();++p){const auto original=s.model.ports[p].members;
+          if(!budget.take(1))return false;
+          if(set.count!=original.count)continue;
+          bool same=true;for(uint64_t i=0;i<set.count;++i){if(!budget.take(1))return false;
+            if(staged.members[size_t(set.first+i)]!=s.model.members[size_t(original.first+i)]){same=false;break;}}
+          if(same){input=p;break;}
+        }
+        if(input==local::none)return fail(err,errc::invalid_graph,changed_port,"ordinary change has no input member key");
+        auto ancestor=input;
         for(size_t depth=0;ancestor!=port&&ancestor!=local::none&&depth<s.model.ports.size();++depth){
           if(!budget.take(1))return false;
           if(ancestor>=s.model.ports.size())return fail(err,errc::invalid_graph,ancestor,"ordinary enrichment descendant escapes PLAN");
@@ -668,8 +678,9 @@ bool rs_local_domain::enrich_ordinary_part(rs_local_query_basis expected,const g
         if(!add(report.membership_hits,1,err)||!add(report.duplicates,1,err))return false;
         continue;
       }
-      // Only a genuinely new structural contribution needs a fresh context
-      // objective. The already represented member creates no J or objective.
+      // A changed grammar, including exact definition transport, has no
+      // cached current-context score receipt for this endpoint. Structural
+      // containment alone does not establish its contextual objective.
       local::ordinary_bridge_metrics scored{};
       const auto context_start=clock_ns();const bool score_ok=bridge.score(endpoint,budget.remaining(),scored,err);
       report.context_ns+=clock_ns()-context_start;
@@ -677,11 +688,21 @@ bool rs_local_domain::enrich_ordinary_part(rs_local_query_basis expected,const g
          !budget.absorb(scored.work,report.context_work,scored.cancelled)||!score_ok)return false;
       if(endpoint.contextual_total!=bank.ranks[i].score||endpoint.contextual_total>scan.report.baseline_score)
         return fail(err,errc::invalid_graph,i,"ordinary nonworsening endpoint disagrees with its exact RS context");
-      if(merged.contexts.size()<staged.contexts.size()||
-         !add(report.new_contexts,merged.contexts.size()-staged.contexts.size(),err))return false;
+      if(!add(report.new_contexts,measured.new_contexts,err)||!add(retired_ports,measured.retired_ports,err)||
+         !add(retired_contexts,measured.retired_contexts,err))return false;
       rs_local_domain_access::exchange_values(staged,merged);++report.admitted;
     }
-    if(report.admitted){rs_conditional_chart_update_metrics measured{};
+    if(report.admitted){
+      result_port=local::none;const auto input=s.model.ports[size_t(port)].members;
+      for(size_t p=0;p<staged.ports.size();++p){const auto set=staged.ports[p].members;
+        if(!budget.take(1))return false;
+        if(set.count!=input.count||staged.ports[p].role!=s.model.ports[size_t(port)].role)continue;
+        bool same=true;for(uint64_t i=0;i<set.count;++i){if(!budget.take(1))return false;
+          if(staged.members[size_t(set.first+i)]!=s.model.members[size_t(input.first+i)]){same=false;break;}}
+        if(same){result_port=p;break;}
+      }
+      if(result_port==local::none)return fail(err,errc::invalid_graph,port,"ordinary selected envelope disappeared during admission");
+      rs_conditional_chart_update_metrics measured{};
       const auto compile_start=clock_ns();
       const bool built=control::initialize_local(compiled,s.carrier(),staged,*s.budgets.domain,*s.budgets.scratch,
         budget.remaining(),measured,err,&s.language);
@@ -703,7 +724,7 @@ bool rs_local_domain::enrich_ordinary_part(rs_local_query_basis expected,const g
   // This reserved noncancellable terminal charge retains the exact paid prefix
   // even on failure. All arithmetic is checked before the no-fail publication.
   auto summary=old;summary.bound=true;summary.policy=policy;
-  summary.last_port=port;summary.input_revision=expected.revision;
+  summary.last_port=publish&&report.admitted?result_port:port;summary.input_revision=expected.revision;
   summary.result_revision=publish&&report.admitted?staged.revision:s.model.revision;summary.stop=outcome;
   if(!s.cursor.absorb(local::work_role::acquisition,terminal_cells,err))return false;
   report.control_work+=terminal_cells;report.work=s.cursor.acquisition.spent-entry;
@@ -713,8 +734,16 @@ bool rs_local_domain::enrich_ordinary_part(rs_local_query_basis expected,const g
     add(summary.captured,report.captured,err)&&add(summary.admitted,report.admitted,err)&&add(summary.new_contexts,report.new_contexts,err);
   if(!counted)return false;
   if(publish&&report.admitted){
+    uint64_t ports{},contexts{};
+    if(!checked_add(s.progress.retired_ports,retired_ports,ports)||
+       !checked_add(s.progress.retired_contexts,retired_contexts,contexts))
+      return fail(err,errc::overflow,0,"ordinary retired-definition counters overflow");
     rs_local_domain_access::exchange_values(s.model,staged);
     control::exchange(s.language,compiled);
+    s.progress.retired_ports=ports;s.progress.retired_contexts=contexts;
+    // The old warm bridge binds exact PLAN parents/ordinals. Its observations
+    // may be rebuilt later, but no numerical preparation crosses this change.
+    if(retired_ports)rs_local_ordinary_detail::destroy(s.ordinary);
   }
   s.refinement.enrichment=summary;s.budgets.controller->note_copy(sizeof(summary));
   // Retire the displaced/private model and compiled prefix before observing
