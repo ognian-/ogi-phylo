@@ -1,0 +1,49 @@
+{
+  "packet": "independent-nested-retirement-original-v3",
+  "review": "source-blind-independent-original-compile-successor-review-v3",
+  "reviewed_at_utc": "2026-11-18T06:56:58.171864+00:00",
+  "verdict": "PASS",
+  "qualification": "Exact static compile-repair review only; native build/runtime remain Root-owned and no runtime PASS is claimed.",
+  "admissible_for_root_install_compile_runtime": true,
+  "runtime_pass": false,
+  "freeze_sha256": "516c304a0c0646647c9536a081fa310d57c6325e6406b4666fb67f8d146b4104",
+  "changed_helper_sha256": "c1b485b558a29db14018148047324df6a59019fa2e2bed506be2572b8488e597",
+  "prior_review": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/REVIEW-v2.json",
+    "sha256": "b35ffad929607333f774f52863857500d2d5f33142a1f5c147461f1cc04d7d3c",
+    "verdict": "PASS for static Original/API/oracle review; first native compile failure remains preserved separately by Root"
+  },
+  "filtered_failure_premise": "Root-authorized task states the first v2 native compile found unqualified verify ADL ambiguity. No compiler raw log or ELF was acquired by this reviewer.",
+  "change": {
+    "file": "nested_fixture.hpp",
+    "line": 18,
+    "occurrences": 1,
+    "before": "const auto score=verify(whole,source);",
+    "after": "const auto score=::nested_original::verify(whole,source);",
+    "scope": "Only qualified name lookup; entire remaining helper byte-identical after exact inverse replacement."
+  },
+  "reasoning": "The second argument is app386::literal, whose associated namespace brings app386::verify into argument-dependent lookup. Its default third parameter makes it callable with two arguments beside the intended nested_original::verify. Fully qualifying the nested verifier suppresses ADL and selects the already-reviewed 16-leaf nested observation/protection/Sankoff oracle. The verifier body, inputs, topology, masks, weights, expected scores, all assertions, language enumeration, roles/parents, limits, W/P/J, ownership, persistence receipt and fresh-process pin remain held.",
+  "verification": {
+    "body_public_pins_verified": 13,
+    "successor_metadata_pins_verified": 5,
+    "preserved_v2_files_verified": 37,
+    "other_body_recipe_members_held": 7,
+    "public_snapshots_held": 5,
+    "exact_single_substitution_verified": true,
+    "whole_helper_exact_inverse_recovery": true,
+    "exact_forward_patch_in_memory_no_fuzz": true,
+    "exact_inverse_patch_in_memory_no_fuzz": true,
+    "v2_test_CPP_held_sha256": "34d22cb91a1a6e7096c2deec9e03b58330ba29a9c424a2d63808fe36c3f21c5a"
+  },
+  "inherited_acceptance": "V2 static PASS, resolved independent pre-checkpoint adopted-tree/language pin and typed WORK1 reason, and the held independent literal/recursive-language/four-state mathematics all remain applicable without rerunning unchanged symbolic cases.",
+  "boundary": {
+    "frozen_bodies_modified": false,
+    "native_compile_configure_preprocess_run_scorer_ELF": 0,
+    "producer_CPP_private_implementation_Source_packet_raw_logs": 0,
+    "source_agent_contact": 0,
+    "project_module_imports": 0,
+    "reads": "Frozen Original-only v3 manifests/diff/helper plus held prior Original files and review; host text/hash/patch checks only."
+  },
+  "blocking_findings": [],
+  "root_next_steps": "Install exact frozen v3 qualification, retain v2 compile failure separately, then run Root-owned build/runtime/sanitizer checks. No Source repair or runtime outcome is inferred."
+}

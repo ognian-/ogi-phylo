@@ -1,58 +1,58 @@
 {
-  "packet": "independent-nested-retirement-original-v2",
+  "packet": "independent-nested-retirement-original-v3",
   "Root_Source_first_attestation": "Production9322642 independently Source PASS + Release compile PASS, current61a46a7 reviewed/committed/Release compiled; Root explicitly released bodies. No Source gate body/review/implementation acquired.",
   "files": {
-    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/test_nested_original.cpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/test_nested_original.cpp": {
       "sha256": "34d22cb91a1a6e7096c2deec9e03b58330ba29a9c424a2d63808fe36c3f21c5a",
       "bytes": 12023
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/nested_fixture.hpp": {
-      "sha256": "eab9ba673c4904d2e80042ee13b59d5151131120aa9e1f876e1e23a24c41949f",
-      "bytes": 10868
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/nested_fixture.hpp": {
+      "sha256": "c1b485b558a29db14018148047324df6a59019fa2e2bed506be2572b8488e597",
+      "bytes": 10887
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/domain_fixture.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/domain_fixture.hpp": {
       "sha256": "7858fcf5a17045aaed1ba25afba880e749d76e2276bb2fb17bdb067bc450aa1f",
       "bytes": 14239
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/app386_original/fixture.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/app386_original/fixture.hpp": {
       "sha256": "850d14520d3b778c4dea7751bb83e84aa57b88e3e8c7e9529c147fc8fb8d1517",
       "bytes": 28161
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/app385_enrichment/fixture.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/app385_enrichment/fixture.hpp": {
       "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
       "bytes": 17542
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/app385_enrichment/original_oracle.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/app385_enrichment/original_oracle.hpp": {
       "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
       "bytes": 7987
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/README.md": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/README.md": {
       "sha256": "a8f2d24c610f6303e5934694c296f0eb7940286f80a54fd9c15f1cf9ca8b2ee0",
       "bytes": 7438
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/registration.cmake": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/registration.cmake": {
       "sha256": "dfc6ab8f1ef5e31aea72494e606454beab7a12117ae4ee8bc44adfe58491a022",
       "bytes": 839
     }
   },
   "public_snapshots": {
-    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/public/rs_checkpoint.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/public/rs_checkpoint.hpp": {
       "sha256": "5c0acd8c55ef11d059802f8a6c636cfcf6cb700ae3818b50bce896791bc4c12a",
       "bytes": 2541
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/public/rs_local_contributors.hpp.declarations.txt": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/public/rs_local_contributors.hpp.declarations.txt": {
       "sha256": "8eb92ca5017d46f8e1e41e65d1a7094964471c2567ab23aba42b9fb5217e2eba",
       "bytes": 14200
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/public/rs_local_scaffold.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/public/rs_local_scaffold.hpp": {
       "sha256": "73a5d905bb286c620fa17bddecb9c554a3a2002369bd7adf8e1fe7de9324d08f",
       "bytes": 4976
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/public/rs_local_scaffold_spr.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/public/rs_local_scaffold_spr.hpp": {
       "sha256": "cb158f04b1f866d73d0d4cce879054bf515a5de6a0f6efe69d4a4c72634d0455",
       "bytes": 3081
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/public/rs_local_seam_round.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/public/rs_local_seam_round.hpp": {
       "sha256": "45994b30880ddeea8dc4ea0141d282b0f3f2593b854698784be0d8b5fe296492",
       "bytes": 1253
     }
@@ -147,51 +147,48 @@
   "Root_owns_install_registration_original_commit_build_runtime_and_failure_preservation": true,
   "successor": {
     "prior_freeze": {
-      "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested/FREEZE.json": {
-        "sha256": "64e4d8af341c896fabbadc5a2874db1af5b6120027859795147206e0af2ac454",
-        "bytes": 7145
+      "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/FREEZE.json": {
+        "sha256": "b1646e4349d2f020813b7db74cdb269c9ac44d2b7c75b41772926d3f1379f88f",
+        "bytes": 9598
       }
     },
-    "preserved_before_v1": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/before-v1",
+    "prior_static_review": {
+      "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/REVIEW-v2.json": {
+        "sha256": "b35ffad929607333f774f52863857500d2d5f33142a1f5c147461f1cc04d7d3c",
+        "bytes": 7853
+      }
+    },
+    "preserved_before_v2": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/before-v2",
     "delta": {
-      "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/DELTA.json": {
-        "sha256": "ceddfb6ea3ee345b0347acbded86fdef0c73efabb27aaed7e1ecb8093d5e631b",
-        "bytes": 5667
+      "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/DELTA.json": {
+        "sha256": "75e9b6b62f57ae34898aaa992d7fe07c8f9735529e6b7348dcc1e231b4f5b11c",
+        "bytes": 10737
       }
     },
     "patches": {
-      "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/forward.patch": {
-        "sha256": "17db09f4711a428baec0eddb8ff7386e3f68c91bfeafa55c83e3106de2ec8c4d",
-        "bytes": 15390
+      "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/forward.patch": {
+        "sha256": "b4f77ed5d8f07230e0715a19655985a3da0112314cbdc9abff7e9ad2c3099d94",
+        "bytes": 5963
       },
-      "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v2/inverse.patch": {
-        "sha256": "f2a67404a1e484afe4e296b84cb9ba002b525fea9ce2f7e118a9768c90553db2",
-        "bytes": 15390
+      "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested-v3/inverse.patch": {
+        "sha256": "02326e462866757ac3b59f580f42f5ade33912e8a068f1c8f1cbaaf7aa548af2",
+        "bytes": 5963
       }
     },
     "changed_files": [
-      "test_nested_original.cpp",
-      "README.md"
+      "nested_fixture.hpp"
     ],
     "held_body_recipe_dependency_files": [
-      "nested_fixture.hpp",
+      "test_nested_original.cpp",
       "domain_fixture.hpp",
       "app386_original/fixture.hpp",
       "app385_enrichment/fixture.hpp",
       "app385_enrichment/original_oracle.hpp",
+      "README.md",
       "registration.cmake"
     ],
-    "scope": [
-      "Store actual committed adopted tree in nested.history BEFORE checkpoint, alongside post-checkpoint accounting; fresh independently validates saved9/UA6 tree, canonical restored identity, complete expected identity language derived from saved tree.",
-      "Require valid tinyWORK1 typed work_limit stop and resource_limit error; retain all prior failure/language/budget/ownership/math predicates."
-    ],
-    "additional_public_declaration": {
-      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/public-sdk-full-line/include/ogi_phylo/base.hpp",
-      "range": [
-        14,
-        19
-      ],
-      "scope": "errc resource_limit and public error POD only; transitive public declaration, no algorithm premise."
-    }
+    "held_public_snapshots": 5,
+    "scope": "Qualify exactly the nested fixture verify(whole,source) call as ::nested_original::verify, avoiding ADL with held app386::verify. No inputs, expected mathematics, topology, limits, predicates, accounting, language, ownership, persistence, or other code changes.",
+    "Root_filtered_compile_fact": "First actual nested v2 native compile refused the unqualified helper call because ADL also found the closed app386::verify; no Production error established. Author did not read Source/raw/ELFs or run native tools."
   }
 }
