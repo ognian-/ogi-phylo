@@ -248,8 +248,16 @@ bool workspace::begin_rs_local_carved_experiment(const char* name,object_handle 
     return fail(err,errc::overflow,0,"workspace local domain generation exhausted");
   uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
   const auto* source=graph_view(original,err);if(!source)return false;
-  if(objects_[original.slot].kind!=object_kind::loaded_dag)
-    return fail(err,errc::unsupported,0,"carved experiment requires directly loaded original raw observations");
+  // Native loads and raw MAT/text imports use different owned object kinds.
+  // Neither kind proves original-observation provenance: the caller still
+  // supplies its selected original TREE, before Fitch/merge/sample rewriting.
+  const auto source_kind=objects_[original.slot].kind;
+  if(source_kind!=object_kind::loaded_dag&&source_kind!=object_kind::imported_tree)
+    return fail(err,errc::unsupported,0,"carved experiment requires an original native-load or raw tree-import source");
+  // Explicit-binary currently restores validated saved checkpoint provenance;
+  // it is not a raw-import normalization path in rs_local_construction.
+  if(normalization==rs_normalization::explicit_binary)
+    return fail(err,errc::unsupported,0,"carved experiment raw construction needs comb normalization; explicit-binary graph intake uses validated checkpoint restoration");
   if(normalization!=rs_normalization::lexical_left_comb&&normalization!=rs_normalization::input_order_left_comb)
     return fail(err,errc::unsupported,0,"carved experiment normalization is unsupported");
   const auto profile=rs_local_contributor_detail::experiment_profile(policy.experiment);
