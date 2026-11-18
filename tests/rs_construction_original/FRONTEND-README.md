@@ -56,8 +56,11 @@ improvement. Timings and fixed implementation work/copy counts are not asserted.
 Rejected submissions have explicit expected admitted-command counts. Completed
 no-port construction and the admitted WORK-limit attempt each consume one
 command while preserving the previous owner. Semantic-invalid arguments and
-blocked expressions consume zero. The WORK-limit case requires actual attempted
-construction or positive WORK evidence. Rejection diagnostics include the exact
+blocked expressions consume zero. Indivisible WORK admission may refuse before
+the constructor starts or any work is charged: the WORK-limit case requires a
+resource-limit error, no publication, incomplete construction, and actual
+construction WORK and new-history W spent each within zero through one.
+Rejection diagnostics include the exact
 command, expected/actual count, refinement/status, error and output observations;
 committed command count does not imply owner publication or mutation.
 

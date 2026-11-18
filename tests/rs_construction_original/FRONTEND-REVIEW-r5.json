@@ -1,0 +1,32 @@
+{
+  "kind": "narrow independent Source-blind FRONTEND revision5 workspace-admission seal",
+  "decision": "ACCEPT FOR ROOT AFFECTED NATIVE QUALIFICATION",
+  "blocking_findings": [],
+  "manifest_sha256": "ad86564bbde12c68081a19c47931e077f82fc556b708c77ae56dce44315e59fc",
+  "delta_sha256": "1cf53b378ee10ec64865f9eb46ab3a66471031d92c968bf6214b9bb76a28e5b1",
+  "public_clarification_sha256": "953567d470bd24725b29d5bc4cc0c3b89a1d34616fc45ffbd8ef042f7b2b2e5a",
+  "body_sha256": "24db0139577ac0cf2564eb46a033640ac1253e1a76f9a7854d2ae6d7e0afb145",
+  "prior_reviews": [
+    "FRONTEND-REVIEW-r2.json",
+    "FRONTEND-REVIEW-r3.json",
+    "FRONTEND-REVIEW-r4.json"
+  ],
+  "checks": {
+    "all_current_manifest_files_exact": true,
+    "sole_cpp_behavior_delta_is_failed_W1_admission_evidence": true,
+    "consumed_command_count_one_held": true,
+    "resource_limit_error_required": true,
+    "accepted_and_publication_false_required": true,
+    "constructor_completed_false_required": true,
+    "requested_W_limit_one_and_actual_constructor_work_owner_spent_zero_through_one_required": true,
+    "prior_owner_W_P_J_RNG_revision_language_and_usable_output_checks_held": true,
+    "all_independent_fixture_math_cases_and_advance0_scope_held": true,
+    "README_accurately_explains_zero_work_early_admission": true
+  },
+  "rationale": "Root public clarification permits an indivisible workspace-stage resource admission refusal before the constructor starts or any kernel WORK is charged. A consumed dispatcher command is not evidence of positive work or owner publication. The successor retains exact committed1 and strengthens the relevant resource/no-publication/incomplete/bounded-W observations while admitting attempted0/work0. Complete prior-owner atomicity and every independent scientific expectation remain held. This corrects the evidence category rather than weakening construction correctness.",
+  "reported_prior_attempts": "Root reports three preserved frontend runtime failures; reviewer did not inspect raw evidence.",
+  "native_operations": 0,
+  "production_source_access": false,
+  "raw_runtime_access": false,
+  "body_edits": false
+}

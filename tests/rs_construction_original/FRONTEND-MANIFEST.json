@@ -1,7 +1,7 @@
 {
   "kind": "frozen SOURCE-BLIND Original workspace/authored/machine construction integration packet",
-  "revision": 4,
-  "frozen_utc": "2026-11-18T06:32:59.875097+00:00",
+  "revision": 5,
+  "frozen_utc": "2026-11-18T06:41:52.629382+00:00",
   "public_production_gate": "61a46a7 reviewed Release larch3/authored compiled PASS",
   "native_parent": {
     "source": "test_rs_construction_frontend_original.cpp",
@@ -12,17 +12,17 @@
     "framed_requests": 5,
     "positive_search_advances": 0
   },
-  "runtime_status": "Root reported frontendr3 typed native portion passes; actual frontend runtime2 then failed authored rejected() helper assumption that every failed publication has committed0. Public admitted paid attempts can consume committed1 without mutating the prior owner. Revision4 awaits narrow independent seal and Root affected qualification. No Production change established; Original author did not compile/run or inspect Source/private/raw native logs.",
+  "runtime_status": "Root reported frontendr4 runtime3 passed typed/native carve and all preceding authored checks, then failed only the test assumption that consumed WORK-limit command requires constructor attempt/positive WORK. Revision5 awaits narrow independent seal and Root affected qualification. No Production error established; Original author did not compile/run or inspect Source/private/raw native logs.",
   "files": [
     {
       "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/test_rs_construction_frontend_original.cpp",
-      "bytes": 54309,
-      "sha256": "898a86ddc90e835e7ebd410ad5f9fee74ae0bb57e3e45e70e98424297c28e545"
+      "bytes": 54597,
+      "sha256": "24db0139577ac0cf2564eb46a033640ac1253e1a76f9a7854d2ae6d7e0afb145"
     },
     {
       "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/FRONTEND-README.md",
-      "bytes": 4229,
-      "sha256": "35f1eaafaf736591d06a01496787a5f0e5516adc4caea3f2b164ff72e73c00d9"
+      "bytes": 4412,
+      "sha256": "5dda3fe28545925f77aa258717b2a7609e8f56814b6a4e66e04257ce518e2c03"
     },
     {
       "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/original_tree_oracle.hpp",
@@ -43,6 +43,11 @@
       "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/FRONTEND-schema-public-extension.json",
       "bytes": 470,
       "sha256": "2f90595108a1a684e51d50d61848d107f04285be5828e081356f13c0bd9d982d"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/FRONTEND-admission-public-extension-r5.json",
+      "bytes": 769,
+      "sha256": "953567d470bd24725b29d5bc4cc0c3b89a1d34616fc45ffbd8ef042f7b2b2e5a"
     }
   ],
   "preserved_r1": [
@@ -88,10 +93,10 @@
     "all_core_manifest_files_match": true
   },
   "supersedes": {
-    "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/FRONTEND-MANIFEST-r3.json",
-    "sha256": "d5ba095fa8b2e42f2fd7c11d5ccc08b65b0659be177d62dc0808e925ff44818e"
+    "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/FRONTEND-MANIFEST-r4.json",
+    "sha256": "bbcc371e2dc814312faebad48d352625f48654b7582c064b3d209d8c621cf19a"
   },
-  "authorized_delta": "Root-authorized TEST-only rejection accounting correction: explicit expected admitted-command count; no_ports1 and admitted failed_work1 with actual attempted/WORK evidence; semantic-invalid and blocked0. Exact command/status/error/count diagnostics added. Owner W/P/J/RNG/language preservation, all independent fixture math and five-frame/advance0 scope held.",
+  "authorized_delta": "Root-authorized TEST-only WORK-admission evidence correction: preserve consumed1; require resource_limit, no owner publication, constructor incomplete and actual constructor WORK/new-history W_spent each<=1 at requested W_limit1. Do not force constructor attempted or positive work; indivisible admission may refuse before charging a unit. All other expected math/cases/owner preservation held.",
   "preserved_r2_body": {
     "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/frontend-r2/test_rs_construction_frontend_original.cpp",
     "sha256": "f55202794430fadd21e15e513ec31dbf26de07ea1f38b1025c3df3fe6b728b44"
@@ -106,6 +111,18 @@
       "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/frontend-r3/FRONTEND-README.md",
       "bytes": 3687,
       "sha256": "7155799d2fb21ef47df94259743f257976bb5a2975bb88fcc5e9b62bdc0175dd"
+    }
+  ],
+  "preserved_r4": [
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/frontend-r4/test_rs_construction_frontend_original.cpp",
+      "bytes": 54309,
+      "sha256": "898a86ddc90e835e7ebd410ad5f9fee74ae0bb57e3e45e70e98424297c28e545"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/frontend-r4/FRONTEND-README.md",
+      "bytes": 4229,
+      "sha256": "35f1eaafaf736591d06a01496787a5f0e5516adc4caea3f2b164ff72e73c00d9"
     }
   ]
 }

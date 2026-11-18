@@ -792,9 +792,12 @@ void authored_vertical(const std::string& directory,const std::string& saved,con
       rejected(failure,paid_work?1:0,command);no_old_rows(failure,item.first,"held_previous_owner");
       if(paid_work) {
         const auto attempt=row(failure.output,std::string("rs_local_domain_carve_construction ")+item.first);
-        check(number(attempt,"accepted")==0&&
-            (number(attempt,"attempted")==1||number(attempt,"work")>0),
-            "committed WORK-limit attempt has actual attempt/WORK evidence: "+command+failure.output);
+        const auto refused=row(failure.output,std::string("rs_local_domain_carve ")+item.first);
+        check(failure.code==errc::resource_limit&&number(attempt,"accepted")==0&&
+            number(attempt,"completed")==0&&number(attempt,"work")<=1&&
+            number(refused,"workspace_published")==0&&number(refused,"W_limit")==1&&
+            number(refused,"W_spent")<=1,
+            "consumed WORK-limit admission has bounded work, no construction completion or publication: "+command+failure.output);
       }
       check(owner_key(w,lookup(w,"held_previous_owner"))==before_failures,"authored failed replacement holds W/P/J/RNG/domain: "+command);
     }
