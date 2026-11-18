@@ -1,0 +1,56 @@
+{
+  "packet": "original-induced-v1",
+  "state": "FROZEN FOR INDEPENDENT ORIGINAL REVIEW; NOT NATIVELY RUN",
+  "source_blind": true,
+  "scope": "Exact arbitrary-global-set image language and independent four-state math",
+  "files": [
+    {
+      "path": "PROVENANCE.json",
+      "bytes": 1672,
+      "sha256": "90bab8b38312746e69c25248e5f7790849e892f66f43a527d35961d8332b4afb"
+    },
+    {
+      "path": "PUBLIC-CONTRACT-RECEIPT.md",
+      "bytes": 1784,
+      "sha256": "6ddc24d195b72f8e7d503dd0c359613981cf0fb9f00938c3454fcb48ac90caef"
+    },
+    {
+      "path": "PUBLIC-INPUTS.json",
+      "bytes": 22739,
+      "sha256": "78b71f3c762b69f30f5d95b7aefaf56e3b4065495f607a9b2cec9447b0d00a51"
+    },
+    {
+      "path": "README.md",
+      "bytes": 5516,
+      "sha256": "da34bc381e0af0500a5b77bd9d868a36c71a69862d06671b9d8c7a632099c27d"
+    },
+    {
+      "path": "closed/app385_enrichment/fixture.hpp",
+      "bytes": 17542,
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d"
+    },
+    {
+      "path": "closed/app385_enrichment/original_oracle.hpp",
+      "bytes": 7987,
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842"
+    },
+    {
+      "path": "closed/app386_original/fixture.hpp",
+      "bytes": 31183,
+      "sha256": "3dc4f07074db50c6d61eb41352446901685ef1337473507a26d008ce8deabfa5"
+    },
+    {
+      "path": "induced_original.cpp",
+      "bytes": 33342,
+      "sha256": "69ed964946aeca1f88b543939a8b001c0b6645e916e03070092684a59d5d5b5e"
+    },
+    {
+      "path": "registration.cmake",
+      "bytes": 358,
+      "sha256": "c2ac2814bbb18f0713cfcc8b10c8ab2235b9ceabab10800e56c9c07c4d840f2a"
+    }
+  ],
+  "native_registration": "proposal only; Root integrates",
+  "prohibited_acquisition": "No production CPP/private Source packets/raw/binaries/agent metadata; no Original native builds/runs/commits",
+  "held_public_header_sha256": "60defca8a5932ae2460688803d9640312ebbce7d3bc94ccaf428c3a3d78324b8"
+}

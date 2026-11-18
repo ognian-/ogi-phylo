@@ -1,0 +1,36 @@
+{
+  "role": "Source-blind Original kernel test author",
+  "closed_helpers": [
+    {
+      "local": "closed/app386_original/fixture.hpp",
+      "source": {
+        "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-full-line/successor-v14/closed/app386_original/fixture.hpp",
+        "bytes": 31183,
+        "sha256": "3dc4f07074db50c6d61eb41352446901685ef1337473507a26d008ce8deabfa5"
+      },
+      "local_sha256": "3dc4f07074db50c6d61eb41352446901685ef1337473507a26d008ce8deabfa5",
+      "byte_identical": true
+    },
+    {
+      "local": "closed/app385_enrichment/fixture.hpp",
+      "source": {
+        "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-full-line/successor-v14/closed/app385_enrichment/fixture.hpp",
+        "bytes": 17542,
+        "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d"
+      },
+      "local_sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
+      "byte_identical": true
+    },
+    {
+      "local": "closed/app385_enrichment/original_oracle.hpp",
+      "source": {
+        "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-full-line/successor-v14/closed/app385_enrichment/original_oracle.hpp",
+        "bytes": 7987,
+        "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842"
+      },
+      "local_sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
+      "byte_identical": true
+    }
+  ],
+  "new_oracle": "Dynamic global-rank canonical projection and independent dense four-state evaluation; old small-rank catalog helpers unused."
+}
