@@ -1,0 +1,133 @@
+PUBLIC DECLARATIONS larch3_workspace.hpp:223..226
+223: struct resident_sample_budget {
+224:   uint64_t limit_bytes{}, current_bytes{}, peak_bytes{}, scratch_peak_bytes{};
+225:   uint64_t allocations{}, tracked_copy_bytes{};
+226: };
+PUBLIC DECLARATIONS larch3_workspace.hpp:254..328
+254: struct resident_rs_local_domain_report {
+255:   rs_local_domain_handle handle{};rs_fold_handle source{},result{};
+256:   // Original-graph provenance is diagnostic; its source handle may already
+257:   // be retired. The retained construction owns its original display/bindings.
+258:   object_handle experiment_original{};
+259:   // Experiment begin reports the full new-W delta in domain.work, including
+260:   // PLAN mapping. Later native inspection retains its own last-event WORK.
+261:   // Source-builder provenance; this is not an alias for the current owned
+262:   // language. Inspect that language through the local-domain handle below.
+263:   rs_conditional_chart_builder_handle builder{};rs_local_domain_metrics domain{};
+264:   resident_sample_budget budgets[8]{};
+265:   uint64_t source_preparation_work{},reserved_bytes{},total_ns{};
+266:   input_metrics experiment_input{};
+267:   rs_fold_metrics experiment_preparation{};rs_score_metrics experiment_verification{};
+268:   // Writer, reload graph, reload fold, held SCRATCH alias and IO. The alias
+269:   // at index3 adds no reservation or second provider/copy charge.
+270:   resident_sample_budget experiment_temporary[5]{};
+271:   // P includes loader/finalizer phase boundaries and actual checkpoint/score
+272:   // WORK. Native clade repair has its own separately bounded counter.
+273:   uint64_t experiment_persistence_work{},experiment_plan_work{},experiment_copy_bytes{};
+274:   // In-memory bootstrap inventories actual transitive backing providers and
+275:   // retains their leases. No PB I/O or persistence WORK is performed.
+276:   uint64_t experiment_source_backings{},experiment_source_providers{};
+277:   uint64_t native_clade_repair_work{},native_clade_repair_limit{};
+278:   bool experiment_input_opened{},experiment_loaded{},experiment_finalized{};
+279:   bool experiment_from_fold{},experiment_replaced_owner{};
+280:   // Restoration does not reconstruct the original unresolved display from
+281:   // the saved normalized carrier; construction_available then remains false.
+282:   bool experiment_from_original{},construction_available{};
+283:   bool attempted{},published{},cancelled{};
+284: };
+285: struct resident_rs_local_persistence_report {
+286:   resident_rs_local_domain_report common{};rs_local_domain_persistence_metrics persistence{};
+287:   // Writer, native reload graph, native reload fold, native query and IO.
+288:   // Native query borrows the owner's scratch role; this array is not additive.
+289:   resident_sample_budget temporary[5]{};
+290:   uint64_t extra_persistence_work{};
+291: };
+292: struct resident_rs_local_query_report {
+293:   resident_rs_local_domain_report common{};rs_local_query_metrics query{};
+294:   // QUERY.secondary is the actual synchronous provider funded by the empty
+295:   // CONTEXT reservation. It is observed separately, not an added reservation.
+296: };
+297: struct resident_rs_local_rich_sweep_report {
+298:   resident_rs_local_domain_report common{};rs_local_rich_sweep_metrics sweep{};
+299:   uint64_t pool_per_port{},max_sweeps{},max_candidates{},max_work{},max_classes{},tile_classes{};
+300: };
+301: struct resident_rs_local_part_round_report {
+302:   resident_rs_local_domain_report common{};rs_local_part_round_metrics round{};
+303:   rs_local_trial_accounting before_trials{},after_trials{};
+304:   uint64_t max_parts{},starts{},perturbation_depth{},max_quanta{},spr_cuts{},pool_per_port{};
+305:   uint64_t max_neighborhoods{},max_spr_escapes{},retain{},closure_sweeps{},closure_candidates{};
+306:   uint64_t max_work{},max_classes{},tile_classes{};
+307:   bool before_trials_available{},after_trials_available{};
+308: };
+309: struct resident_rs_local_split_report {
+310:   resident_rs_local_domain_report common{};rs_local_split_metrics split{};
+311:   rs_local_trial_accounting before_trials{},after_trials{};
+312:   uint64_t max_work{},max_classes{},tile_classes{};
+313:   bool before_trials_available{},after_trials_available{};
+314: };
+315: struct resident_rs_local_session_report {
+316:   resident_rs_local_domain_report common{};rs_local_session_metrics session{};
+317:   rs_scaffold_outcome outcome{rs_scaffold_outcome::unavailable};
+318:   uint64_t expected_revision{},max_steps{};
+319:   bool begun{},advanced{},discarded{};
+320: };
+321: struct resident_rs_local_scaffold_report {
+322:   resident_rs_local_domain_report common{};rs_local_scaffold_metrics scaffold{};
+323: };
+324: struct resident_rs_local_refinement_report;struct resident_rs_local_fork_report;
+325: struct resident_rs_local_prepared_report;
+326: struct resident_rs_local_continuation_report;
+327: struct resident_rs_local_enrichment_report;
+328: struct resident_rs_local_induced_report;
+PUBLIC DECLARATIONS larch3_workspace.hpp:3803..3820
+3803:   // that callback: no pointer retention, reentry, concurrent workspace mutation,
+3804:   // or mutation/control of the owner, sources or providers is permitted. No
+3805:   // allocation/debit or resident-builder alias is created. True means only that
+3806:   // observation ran, not semantic acceptance; refusals never invoke callback.
+3807:   bool inspect_rs_local_domain_language_view(rs_local_domain_handle,void* context,
+3808:       void (*inspect)(void*,const rs_conditional_chart_builder&) noexcept,error&) const noexcept;
+3809:   // Synchronous read-only ORIGINAL construction view under the same callback
+3810:   // lifetime/reentry restrictions as the language observer. Its carrier and
+3811:   // bindings describe initial construction, not the possibly adopted current
+3812:   // carrier. Use only construction inspect/accessors and carrier structural,
+3813:   // name or mask observers; no scoring/query/search/persistence or alias
+3814:   // acquisition is permitted. No allocation/debit occurs in this wrapper.
+3815:   // Old/noncarved/restored owners return
+3816:   // unsupported without invoking the callback; no provenance is invented.
+3817:   bool inspect_rs_local_domain_construction_view(rs_local_domain_handle,void* context,
+3818:       void (*inspect)(void*,const rs_local_construction&) noexcept,error&) const noexcept;
+3819:   rs_local_spr_outcome advance_rs_local_domain(rs_local_domain_handle,uint64_t max_loci,
+3820:       resident_rs_local_domain_report&,error&,ogi::stop_token={}) noexcept;
+PUBLIC DECLARATIONS larch3_workspace.hpp:3824..3855
+3824:   // SOURCE is an explicit current whole ordinary carrier. No bridge is
+3825:   // inferred from a fold handle; native exact matching/refusals apply.
+3826:   bool enrich_rs_local_domain(rs_local_domain_handle,object_handle source,uint64_t expected_revision,uint64_t port,
+3827:       rs_local_enrichment_limits,resident_rs_local_enrichment_report&,error&,ogi::stop_token={}) noexcept;
+3828:   // Retained preparation owns its exact ordinary source; warm part calls need
+3829:   // no graph handle and remain guarded by the current domain revision.
+3830:   bool begin_rs_local_enrichment(rs_local_domain_handle,object_handle source,uint64_t expected_revision,
+3831:       rs_local_enrichment_limits,resident_rs_local_enrichment_report&,error&,ogi::stop_token={}) noexcept;
+3832:   bool enrich_prepared_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,uint64_t port,
+3833:       rs_local_enrichment_limits,resident_rs_local_enrichment_report&,error&,ogi::stop_token={}) noexcept;
+3834:   bool end_rs_local_enrichment(rs_local_domain_handle,uint64_t expected_revision,
+3835:       resident_rs_local_enrichment_report&,error&) noexcept;
+3836:   bool inspect_rs_local_enrichment(rs_local_domain_handle,rs_local_enrichment_summary&,error&) const noexcept;
+3837:   rs_scaffold_outcome sweep_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,
+3838:       rs_local_rich_sweep_limits,resident_rs_local_rich_sweep_report&,error&,ogi::stop_token={}) noexcept;
+3839:   rs_scaffold_outcome optimize_rs_local_domain_parts(rs_local_domain_handle,uint64_t expected_revision,
+3840:       rs_local_part_round_limits,resident_rs_local_part_round_report&,error&,ogi::stop_token={}) noexcept;
+3841:   bool diagnose_rs_local_domain_parts(rs_local_domain_handle,uint64_t expected_revision,
+3842:       rs_context_limits,resident_rs_local_split_report&,error&,ogi::stop_token={}) noexcept;
+3843:   // CSV payload contains sorted unique canonical ranks; empty means epsilon.
+3844:   bool induced_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,
+3845:       const char* csv,size_t,rs_induced_limits,resident_rs_local_induced_report&,
+3846:       error&,ogi::stop_token={},const rs_local_induced_observer* =nullptr) noexcept;
+3847:   // Capture one native finite policy. Subsequent advances never re-clamp or
+3848:   // refill it; status/advance0 only observe, discard removes scheduling only.
+3849:   bool begin_rs_local_session(rs_local_domain_handle,uint64_t expected_revision,
+3850:       rs_local_session_limits,resident_rs_local_session_report&,error&,ogi::stop_token={}) noexcept;
+3851:   rs_scaffold_outcome advance_rs_local_session(rs_local_domain_handle,uint64_t max_steps,
+3852:       resident_rs_local_session_report&,error&,ogi::stop_token={}) noexcept;
+3853:   bool inspect_rs_local_session(rs_local_domain_handle,resident_rs_local_session_report&,error&) const noexcept;
+3854:   bool discard_rs_local_session(rs_local_domain_handle,resident_rs_local_session_report&,error&) noexcept;
+3855:   bool continue_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,uint64_t expected_query,
