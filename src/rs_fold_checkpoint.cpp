@@ -166,6 +166,141 @@ bool rs_fold::checkpoint_native_impl(const char* path,rs_checkpoint_budgets budg
     if(count>limits.work.max_work-report.work)return fail(err,errc::resource_limit,report.work,"RS checkpoint work limit reached");
     report.work+=count;phase+=count;return true;
   };
+  // Fresh fixed-tree verification on each independent observation owner. The
+  // binary Fitch recurrence is the unit-cost four-state recurrence reduced to
+  // one mask intersection/union; general fixed nodes keep the full recurrence.
+  // Cursor state belongs only to this invocation and never supplies a score.
+  const auto score_fresh=[&](const rs_fold& tree,rs_score_metrics& result) noexcept {
+    result={};result.resolution=tree.metrics().normalization!=rs_normalization::lexical_left_comb?
+      rs_resolution::fixed_binary:rs_resolution::canonical_left_comb;
+    if(!tree.fixed_storage()||!tree.storage_->observation_owner_){result.status=rs_status::invalid;
+      return fail(err,errc::invalid_graph,0,"RS checkpoint fresh score needs a ready fixed owner");}
+    const auto* backing=tree.storage_.get();const auto* observation=backing->observation_owner_;
+    const auto& data=observation->observations_;const auto& names=observation->canonical_to_observation_;
+    result.prepared=true;result.nodes=backing->nodes_.size();result.edges=backing->alternatives_.size();
+    result.logical_leaves=data.leaf_count();result.physical_leaves=data.physical_leaf_count();
+    result.payloads=data.payload_count();result.sites=data.site_count();result.classes=data.class_count();
+    result.observation_entries=tree.metrics().observations.observation_entries;
+    const auto available=limits.work.max_work-report.work;
+    const auto charge=[&](uint64_t count=1) noexcept {
+      if(result.work>available||count>available-result.work)
+        return fail(err,errc::resource_limit,result.work,"RS checkpoint fresh score work limit reached");
+      result.work+=count;return true;
+    };
+    const auto current=[&]() noexcept {
+      if(limits.cancellation.stop_requested()){
+        report.cancelled=true;return fail(err,errc::resource_limit,result.work,"RS checkpoint fresh score cancelled");}
+      return charge(0);
+    };
+    struct message {uint64_t baseline{};uint8_t states{};};
+    struct payload_cursor {uint64_t next{},site{},class_id{__UINT64_MAX__};uint8_t mask{};};
+    const bool done=[&]() noexcept {
+      if(!current()||!data.usable()||names.size()!=data.leaves_.size()||backing->root_>=backing->nodes_.size())
+        return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"RS checkpoint observation owner is invalid");
+      buffer<message> messages{query,true};buffer<payload_cursor> cursors{query,true};
+      if(!messages.resize(backing->nodes_.size(),err)||!cursors.resize(data.payloads_.size(),err))return false;
+      for(size_t id=0;id<data.payloads_.size();++id){
+        if(!current()||!charge())return false;const auto& row=data.payloads_[id];
+        if(row.begin>data.entries_.size()||row.count>data.entries_.size()-row.begin)
+          return fail(err,errc::invalid_graph,id,"RS checkpoint observation payload span is invalid");
+        uint64_t previous{};
+        for(uint64_t at=0;at<row.count;++at){
+          if(!charge())return false;const auto& entry=data.entries_[size_t(row.begin+at)];
+          if(!entry.site||entry.site<=previous||entry.site>data.reference_.size()||!entry.mask||entry.mask>15)
+            return fail(err,errc::invalid_graph,entry.site,"RS checkpoint observation payload entry is invalid");
+          previous=entry.site;
+        }
+        cursors[id]={row.begin,0,__UINT64_MAX__,0};query.note_copy(sizeof(payload_cursor));
+      }
+      // Validate immutable topology/name geometry once, outside every class.
+      for(size_t id=0;id<backing->nodes_.size();++id){
+        if(!current()||!charge())return false;const auto& form=backing->nodes_[id];
+        if(form.logical_leaf!=__UINT64_MAX__){
+          if(form.logical_leaf>=names.size()||names[size_t(form.logical_leaf)]>=data.leaves_.size()||
+             data.leaves_[size_t(names[size_t(form.logical_leaf)])].payload>=cursors.size())
+            return fail(err,errc::invalid_graph,id,"RS checkpoint logical observation binding is invalid");
+          continue;
+        }
+        if(form.partition_count!=1||form.partitions_begin>=backing->partitions_.size())
+          return fail(err,errc::unsupported,id,"RS checkpoint fresh score needs fixed partitions");
+        const auto& part=backing->partitions_[size_t(form.partitions_begin)];
+        if(part.slots_begin>backing->slots_.size()||part.slot_count>backing->slots_.size()-part.slots_begin)
+          return fail(err,errc::invalid_graph,id,"RS checkpoint fixed slot span is invalid");
+        for(uint64_t s=0;s<part.slot_count;++s){
+          if(!charge())return false;const auto& slot=backing->slots_[size_t(part.slots_begin+s)];
+          if(slot.alternative_count!=1||slot.alternatives_begin>=backing->alternatives_.size())
+            return fail(err,errc::unsupported,id,"RS checkpoint fresh score needs fixed alternatives");
+          if(backing->alternatives_[size_t(slot.alternatives_begin)]>=id)
+            return fail(err,errc::invalid_graph,id,"RS checkpoint score topology is not child-before-parent");
+        }
+      }
+      uint64_t class_sites{};
+      for(size_t cls=0;cls<data.classes_.size();++cls){
+        if(!current()||!charge())return false;const auto& site_class=data.classes_[cls];const auto site=site_class.representative_site;
+        if(!site||site>data.reference_.size()||site_class.reference>3||
+           site_class.reference!=data.reference_[size_t(site-1)]||!site_class.weight||
+           !checked_add(class_sites,site_class.weight,class_sites))
+          return fail(err,errc::invalid_graph,site,"RS checkpoint weighted class is invalid");
+        for(size_t id=0;id<backing->nodes_.size();++id){
+          const auto& form=backing->nodes_[id];auto& output=messages[id];
+          if(form.logical_leaf!=__UINT64_MAX__){
+            if(!charge())return false;
+            const auto payload=data.leaves_[size_t(names[size_t(form.logical_leaf)])].payload;
+            auto& cursor=cursors[size_t(payload)];
+            if(cursor.class_id!=cls){
+              if(!charge())return false;const auto& row=data.payloads_[size_t(payload)];
+              // Ordinary classes have increasing representatives. Resetting
+              // also keeps the decoder exact for any other class ordering.
+              if(site<cursor.site)cursor.next=row.begin;
+              const auto end=row.begin+row.count;
+              while(cursor.next<end&&data.entries_[size_t(cursor.next)].site<site){
+                if(!charge())return false;++cursor.next;
+              }
+              cursor.mask=cursor.next<end&&data.entries_[size_t(cursor.next)].site==site?
+                data.entries_[size_t(cursor.next)].mask:uint8_t(1u<<site_class.reference);
+              cursor.site=site;cursor.class_id=cls;
+            }
+            output={0,cursor.mask};continue;
+          }
+          const auto& part=backing->partitions_[size_t(form.partitions_begin)];
+          if(part.slot_count==2){
+            if(!charge(2))return false;
+            const auto& left=messages[size_t(backing->alternatives_[size_t(backing->slots_[size_t(part.slots_begin)].alternatives_begin)])];
+            const auto& right=messages[size_t(backing->alternatives_[size_t(backing->slots_[size_t(part.slots_begin+1)].alternatives_begin)])];
+            const auto common=uint8_t(left.states&right.states);uint64_t baseline{};
+            if(!checked_add(left.baseline,right.baseline,baseline)||!checked_add(baseline,uint64_t(!common),baseline))
+              return fail(err,errc::overflow,id,"RS checkpoint binary inside cost overflows");
+            output={baseline,common?common:uint8_t(left.states|right.states)};
+          }else{
+            uint64_t inside[4]{};
+            for(unsigned state=0;state<4;++state)for(uint64_t s=0;s<part.slot_count;++s){
+              if(!charge())return false;
+              const auto child=backing->alternatives_[size_t(backing->slots_[size_t(part.slots_begin+s)].alternatives_begin)];
+              const auto& value=messages[size_t(child)];uint64_t cost{};
+              if(!checked_add(value.baseline,uint64_t(!(value.states&(1u<<state))),cost)||
+                 !checked_add(inside[state],cost,inside[state]))
+                return fail(err,errc::overflow,id,"RS checkpoint general inside cost overflows");
+            }
+            auto minimum=inside[0];for(unsigned state=1;state<4;++state)if(inside[state]<minimum)minimum=inside[state];
+            uint8_t states{};for(unsigned state=0;state<4;++state)if(inside[state]==minimum)states|=uint8_t(1u<<state);
+            output={minimum,states};
+          }
+        }
+        if(!charge())return false;const auto& root=messages[size_t(backing->root_)];
+        const uint64_t ua=!(root.states&(1u<<site_class.reference));uint64_t total{},weighted{},weighted_ua{};
+        if(!checked_add(root.baseline,ua,total)||!checked_mul(total,site_class.weight,weighted)||
+           !checked_mul(ua,site_class.weight,weighted_ua)||!checked_add(result.score,weighted,result.score)||
+           !checked_add(result.ua_score,weighted_ua,result.ua_score))
+          return fail(err,errc::overflow,site,"RS checkpoint weighted TOTAL/UA overflows");
+      }
+      if(class_sites!=data.reference_.size())return fail(err,errc::invalid_graph,class_sites,"RS checkpoint classes do not cover all sites");
+      return current();
+    }();
+    if(!done)result.score=result.ua_score=0;
+    result.completed=done;result.status=done?rs_status::complete:err.code==errc::resource_limit?rs_status::incomplete:
+      err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
+    return done;
+  };
   native_detail::owned_native_file file{query};
   rs_fold receipt_pin{};
   const bool completed=[&]() noexcept {
@@ -190,7 +325,7 @@ bool rs_fold::checkpoint_native_impl(const char* path,rs_checkpoint_budgets budg
     }
     bool scored=true;
     if(!report.source_score_reused){
-      scored=score({limits.work.max_work-report.work},report.source_score,err,&query);
+      scored=score_fresh(*this,report.source_score);
       report.work+=report.source_score.work;report.verification_work+=report.source_score.work;
     }
     if(limits.cancellation.stop_requested())report.cancelled=true;
@@ -378,7 +513,7 @@ bool rs_fold::checkpoint_native_impl(const char* path,rs_checkpoint_budgets budg
       }
     }
     if(compared!=node_count())return fail(err,errc::invalid_graph,compared,"RS checkpoint topology comparison is incomplete");
-    const bool rescored=restored.score({limits.work.max_work-report.work},report.reload_score,err,&query);
+    const bool rescored=score_fresh(restored,report.reload_score);
     report.work+=report.reload_score.work;report.verification_work+=report.reload_score.work;
     if(limits.cancellation.stop_requested())report.cancelled=true;
     if(!rescored||!take(0,report.verification_work))return false;
