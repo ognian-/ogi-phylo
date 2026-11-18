@@ -2639,3 +2639,43 @@ non-ML parity. Do not recount this implementation or previous standalone SPR/dri
 performance as new campaigns, or turn a finite current-family bracket into
 unrestricted phylogenetic convergence. This entry does not declare full RS
 performance/release qualification or broader larch2 parity complete.
+
+
+### Exact construction, language transport and scoped completion (2026-11-18)
+
+Original-tree construction now selects maximal eligible original proper clades
+before comb normalization and preserves exact members/frozen complement. Native
+loads and direct imported MAT/FASTA-Newick/VCF trees are admitted under the
+original/raw caller precondition. Raw carving supports normalization0/1; mode2
+remains a finalized-checkpoint operation. Fresh construction provenance survives
+source retirement but is not serialized as an original construction object.
+
+Nested optional retirement must preserve every old display, whole correlated
+product rows and mandatory reach. Transport retained selections through changed
+PLAN geometry by exact members; keep inactive childless definitions where the
+legacy semantics requires them. Definition retirement is distinct from display
+loss, schedule discharge and newly appended contexts. Do not infer those counts
+from unsigned total-size differences or stable physical ordinals.
+
+The full-line controller searches per-part USED loci against frozen context,
+unions best legal endpoint languages and probes the accumulated grammar. A
+censored collective stays unresolved after single-graft fallback. An existing
+represented improvement may adopt even with no newly drawn locus. Use the
+completion enum: parts_terminal includes visit-schedule closure; only the
+stronger current-revision evidence grants full_line_neighborhood. Neither is
+unrestricted topology convergence. Cold archives retain paid/logical history
+while withdrawing numeric authority until fresh validation.
+
+Selected child definitions and opposite context slots provide independent
+choices; two changes inside one fixed context do not automatically recombine.
+General arbitrary induced-set restriction remains the main functional frontier.
+Do not flatten correlated rows or count a global protected-tree minimum as the
+minimum of a smaller represented grammar. Future conversion code must distinguish
+canonical member ranks, observation ordinals and physical node IDs explicitly;
+translate by exact identity and retain observation/topology gates.
+
+Use [operator guidance](RS-OPTIMIZER.md), [machine sessions](MACHINE-SESSION.md)
+and the [bounded qualification](../ogi-phylo-results/rs-parity-batch.b4z3qcly/RESULTS.md).
+The real597-name full-pattern prefix and owned continuation are useful incomplete
+1637/UA1 evidence, not completed RS/SPR convergence or a performance comparison.
+Full real-RS scaling, non-ML parity and release qualification remain separate.

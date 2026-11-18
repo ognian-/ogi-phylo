@@ -20544,3 +20544,28 @@ are not recounted. Follow the measured child-enrichment/copy and large-checkpoin
 cost frontier next. Nested optional retirement with selected descendants is still refused safely.
 Full non-ML parity/release qualification remain unfinished.
 This standalone task adds no campaign/batch count; local commits only, no push.
+
+
+### Original-tree RS construction and full per-part integration (2026-11-18)
+
+Reviewed production adds pre-normalization closed-clade carving with retained
+original bindings, full-line exact USED-loci/collective/censored-fallback control,
+nested optional retirement and structural word transport. Legacy bounded part
+rounds now discharge retired optional visits truthfully. Native key inspection
+resolves exact logical members without work or mutation. Direct MAT import and
+canonical-to-raw leaf identity conversion are integrated; derived source fences
+and complete observation/TOTAL/UA checks remain. See [RS use](RS-OPTIMIZER.md).
+
+Independent checks attain primary strict gains and censored fallback on both
+worker paths, distinguish schedule closure from current-neighborhood completion,
+and restore both unfinished and completed policies with cold numeric authority.
+Release and final sanitizer qualification are recorded in the
+[external result](../ogi-phylo-results/rs-parity-batch.b4z3qcly/RESULTS.md).
+
+The bounded full-pattern seedtree workflow retains1637/UA1 with all597 names,
+29903 sites and17852091 original leaf masks, useful owned native output and
+fresh-process continuation. It remains active/incomplete; no improvement or
+matched throughput win is claimed. General induced-set grammar restriction,
+original-construction provenance serialization, full RS scaling and broader
+non-ML parity/release remain unfinished. No campaign count or new /goal is
+inferred; local commits only, no push.

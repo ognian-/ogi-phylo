@@ -126,3 +126,19 @@ continue with another increasing ID without reloading the workspace. Relaunch
 after rebuilding: an existing resident process keeps its original executable.
 Reload supported saved inputs/checkpoints under their normal compatibility
 rules; in-memory handles and request IDs do not transfer to the new process.
+
+## RS construction and full-line requests
+
+The authored `rs_local_domain_carve` and `rs_local_domain_line_begin` commands
+use this same transport and dispatcher. See [RS-OPTIMIZER.md](RS-OPTIMIZER.md)
+for arguments and completion scope. Carve emits construction and owner rows
+inside one request. Failed construction preserves any previous owner and does
+not print its language as the attempted new result.
+
+Inspect the committed prefix after failure. It counts consumed commands,
+including admitted attempts that fail before publication. Refusing an indivisible
+kernel step may leave actual WORK at zero; inspect the counters separately.
+Replay starts another operation. Full-line policy, exact used-member history,
+RNG and paid limits persist in the
+domain archive. Cold restore withdraws numerical completion authority; a
+historical `stop=complete` label alone does not establish fresh completion.

@@ -151,9 +151,12 @@ Inside-optimal pools minimize the weighted subtree inside-only score, excluding
 incoming/outside and UA contributions; enumeration and diversity caps remain
 separate from that objective.
 
-Optional reification currently admits disappearing definitions without selected
-descendants. More complex nested retirement refuses publication and preserves
-the old owner; it is not an unrestricted reparenting implementation.
+Optional retirement expands vanished nested references and reparents surviving
+definitions to their nearest surviving owner. It preserves complete correlated
+left/right product rows. Optional ancestors containing mandatory content must
+remain referenced in every owner context while present; unproved bypasses
+refuse atomically. Retirement preserves the old display language; explicit
+identity-row additions are separate grammar enlargement.
 
 The fast ordinary bridge supports its explicitly admitted concrete profile and
 preserves protection and contextual score checks. Unsupported concrete
@@ -165,3 +168,101 @@ alternatives remain owned by the domain.
 
 For repeated scripted requests in one workspace, use the framed stdio interface
 documented in [MACHINE-SESSION.md](MACHINE-SESSION.md).
+
+## Carve an original unresolved tree
+
+A named raw-observation TREE can create a fresh closed-clade domain:
+
+```text
+rs_local_domain_carve(run,raw,1,30,1300,2718,600000000000,600000000000,1000000);
+```
+
+Arguments after the names are normalization, minimum/maximum logical part size,
+seed, cumulative WORK, persistence WORK and trials. Normalization is0 for lexical
+comb and1 for input-order comb. Mode2 belongs to finalized native checkpoint
+restoration and is unsupported for original carving. The caller supplies original
+observations and the selected original topology. Parts are maximal eligible
+disjoint proper clades selected before normalization. Condensed names count
+individually; parts sort by decreasing logical size then lexical members, and
+the first is primary. The exact frozen complement is retained. No eligible part
+reports `no_ports` and leaves any previous owner unchanged.
+
+The fresh owner retains original topology, exact members and normalized clade
+bindings after source retirement. Native callers can inspect this provenance
+through the read-only construction callback. Existing domain archives do not
+serialize that original construction object; restore does not fabricate it.
+They retain the actual grammar, observations and current carrier. General
+induced-set grammar restriction remains unfinished; this command supplies
+closed-clade parts.
+
+## Use the full per-part loop
+
+After reading the actual current revision, replace session begin with:
+
+```text
+rs_local_domain_line_begin(run,1,600000000000,1000000,4,64,2718,3);
+```
+
+This selects `profile=full_line`; existing advance, status, discard and checkpoint
+commands apply. It replaces the per-part rounds phase. Ordinary enrichment,
+enabled splits/seams, pools/family and final verification remain scheduled.
+Native options additionally configure up to eight loci per round and their
+size band; command defaults are8 and13–100 logical leaves.
+Eligible loci are strict proper member subsets of the visited part. A part
+with as many logical leaves as the band's minimum has no eligible locus.
+
+Each closed round retains exact used-member identities and RNG, searches loci
+against one frozen context, unions best legal endpoints into the accumulated
+grammar, and probes that collective language with the existing chart. Neutral
+endpoints can enrich it; only a freshly verified strict TOTAL gain adopts.
+Cash verifies that the current witness is represented and correctly scored;
+it does not assert that a rich grammar's optimum equals that witness.
+Even without a new locus, the collective query can adopt an improvement
+already represented in the retained grammar.
+A censored collective may use base-plus-single-graft fallbacks. Their results
+cannot refute unresolved collective recombinations.
+
+The selected PLAN determines which choices can recombine. Left and right
+contexts within one partition choose independently, as do reached selected-child
+references. Inside one context, ordinary annotation nodes form a fixed tree.
+Two grafts inside that same context remain alternatives unless a selected-child
+boundary separates their choices. Full-line search does not turn every sampled
+locus into a new grammar definition or flatten correlated rows.
+
+Read `completion` alongside `completed`. `full_line_schedule` includes used-locus
+exhaustion and identical draws. `full_line_neighborhood` additionally requires
+current-revision uncensored collective refutation and completed single-graft
+confirmation for every live part. Neither establishes unrestricted topology
+optimality or an exact whole-grammar optimum. Optional joint search retains its
+own scope. Last-round `line_*` and aggregate probe/graft counters explain the
+attempt; WORK, persistence and trials never refill on yield or restore.
+`parts_terminal` records visit-schedule closure, including no-locus entries;
+read the completion enum for the stronger neighborhood claim.
+
+Native owners expose retained session history through
+`inspect_session_used_locus_count`, `inspect_session_used_locus` and
+`inspect_session_used_locus_member`. These read exact canonical global member
+ranks and durable part/revision keys without allocation, WORK or mutation.
+Stopped/restored full-line policies remain readable. These are distinct from
+older acquisition-history inspection. Discarded or scoped policies report
+unsupported; failed getters preserve the caller's output.
+
+Resolve a reported `part_key` with native `inspect_part_key_count`,
+`inspect_part_key_size` and `inspect_part_key_member`. These read the retained
+owner key bank and canonical global member ranks, including historical keys
+after retirement. They do not identify current physical port ordinals. Rebase
+and archives retain the key namespace; inspection neither refreshes numerical
+state nor allocates or debits WORK. Invalid key/member requests preserve outputs.
+
+The legacy bounded part-round operation reports `parts_retired` and each
+record's `retired` flag when prior adoption removes an optional definition.
+Such an entry discharges the fixed visit schedule without an executed local
+search. Its current-port sentinel is unavailable, and its execution counters
+remain empty. Mandatory disappearance still refuses; finite limits and closure
+requirements retain their existing scope.
+
+A native Legacy whole-locus policy uses3–100 logical leaves, at most16 loci,
+1–10 starts,1–3 sweeps and0–1 restart perturbations. Its cut batch is1 and raw
+move ceiling is39,601. Configure those bounds explicitly when supplying a
+native policy; the authored carve command supplies its valid bounded policy.
+The constructor's PLAN band is independent of the local-search band.

@@ -22645,3 +22645,35 @@ See [full external evidence and preserved failures](../ogi-phylo-results/rs-sess
 [RS use](RS-OPTIMIZER.md) and [machine protocol](MACHINE-SESSION.md). No campaign
 count, push, unrestricted optimum, full non-ML parity or release qualification
 is added by this standalone integration.
+
+
+### Original-tree RS integration and exact scoped control (2026-11-18)
+
+Reviewed Source connects original pre-normalization closed-clade construction,
+owned provenance, full per-part USED-loci search/union/collective/fallback, exact
+nested optional reparenting and two-way selected-word transport. Pure retained
+key inspection exposes member scope. Retired legacy schedule entries no longer
+abort surviving work or fabricate execution. Direct-import admission and exact
+canonical/raw name binding fix the real MAT path. Packed outside responses and
+fresh checkpoint verification address concrete scoring/publication costs.
+
+Independent source-blind oracles retain675 protected topology math, exact
+single-context versus nested-choice languages, primary7 strict gains/11censors/
+26completed fallbacks per worker configuration, actual schedule and protected
+24-display neighborhood certificates, full old-language preservation and both
+cold archive continuations. Constructor math covers159 cases/87885 checks/
+1592328 assignments. The external record preserves all failed builds/runs,
+public-admission and scope corrections and affected retries.
+
+The final real single-worker prefix takes1.580s with22668KiB peak child RSS;
+fresh continuation takes0.480s with11548KiB. Both preserve597 names/all29903sites/
+17852091 original masks/reference and independently score1637/UA1. Session copies
+are326708006 then388310022 cumulative bytes, not peak RAM. Raw sources and domains
+retire before owned native output/reload; policy/W/P/J/RNG survive restore. The
+checkpoint remains active, without biological gain or matched timing credit.
+
+See [complete evidence and qualification](../ogi-phylo-results/rs-parity-batch.b4z3qcly/RESULTS.md),
+[RS operator guide](RS-OPTIMIZER.md) and [framed transport](MACHINE-SESSION.md).
+General induced-set restriction, original construction archive provenance, full
+real-RS scaling and non-ML parity/release remain unfinished. No campaign count,
+new /goal, push or earlier performance achievement is added by this task.
