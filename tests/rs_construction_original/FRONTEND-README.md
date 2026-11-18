@@ -53,6 +53,14 @@ qualifies configuration, observation and transport behavior, and makes no claim
 about an enriched search domain, full-line neighborhood completion or biological
 improvement. Timings and fixed implementation work/copy counts are not asserted.
 
+Rejected submissions have explicit expected admitted-command counts. Completed
+no-port construction and the admitted WORK-limit attempt each consume one
+command while preserving the previous owner. Semantic-invalid arguments and
+blocked expressions consume zero. The WORK-limit case requires actual attempted
+construction or positive WORK evidence. Rejection diagnostics include the exact
+command, expected/actual count, refinement/status, error and output observations;
+committed command count does not imply owner publication or mutation.
+
 The exact first frontend body and README are retained under `frontend-r1/`.
 This followup changes only early-begin failure handling, the restored-owner
 provenance refusal control, explicit small persistence/export caps, declared

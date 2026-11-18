@@ -471,8 +471,13 @@ void success(const Submission& result,uint64_t commits) {
   check(result.refined&&result.ok&&result.code==errc::none&&result.committed==commits,
       "authored success prefix "+result.message+" output="+result.output);
 }
-void rejected(const Submission& result) {
-  check(!result.ok&&result.committed==0,"invalid authored operation committed scientific work");
+void rejected(const Submission& result,uint64_t expected_commits,const std::string& command) {
+  check(!result.ok&&result.committed==expected_commits,
+      "rejected command="+command+" expected_committed="+std::to_string(expected_commits)+
+      " actual_committed="+std::to_string(result.committed)+" ok="+std::to_string(result.ok)+
+      " refined="+std::to_string(result.refined)+" parse_status="+std::to_string(unsigned(result.status))+
+      " code="+std::to_string(unsigned(result.code))+" offset="+std::to_string(result.offset)+
+      " message="+result.message+" output="+result.output);
 }
 using Row=std::map<std::string,std::string>;
 Row row(const std::string& text,const std::string& prefix) {
@@ -721,24 +726,28 @@ void authored_vertical(const std::string& directory,const std::string& saved,con
     // one unresolved use blocks refinement of the complete submission.
     for(unsigned position=0;position<7;++position) {
       auto values=numeric;values[position]="missing_numeric_dependency+1";
-      const auto failure=submit(w,frontend,line_call("held_previous_owner",values));
-      rejected(failure);check(!failure.refined&&failure.output.empty(),"blocked numeric dependency has no dispatch/output");
-      check(owner_key(w,owner)==held&&cursor_key(w,owner)==inactive,"blocked line field preserves owner/session");
+      const auto command=line_call("held_previous_owner",values);
+      const auto failure=submit(w,frontend,command);
+      rejected(failure,0,command);check(!failure.refined&&failure.output.empty(),"blocked numeric dependency has no dispatch/output: "+command);
+      check(owner_key(w,owner)==held&&cursor_key(w,owner)==inactive,"blocked line field preserves owner/session: "+command);
     }
     const std::vector<std::string> bad={"0","600000000001","0","5","4097","18446744073709551615+1","8"};
     for(unsigned position=0;position<7;++position) {
       auto values=numeric;values[position]=bad[position];
-      rejected(submit(w,frontend,line_call("held_previous_owner",values)));
-      check(owner_key(w,owner)==held&&cursor_key(w,owner)==inactive,"invalid numeric field has no scientific effects");
+      const auto command=line_call("held_previous_owner",values);
+      rejected(submit(w,frontend,command),0,command);
+      check(owner_key(w,owner)==held&&cursor_key(w,owner)==inactive,"invalid numeric field has no scientific effects: "+command);
     }
     for(const char* invalid:{"0-1","1/(2-2)","1.5","18446744073709551616"}) {
-      auto values=numeric;values[5]=invalid;rejected(submit(w,frontend,line_call("held_previous_owner",values)));
-      check(owner_key(w,owner)==held&&cursor_key(w,owner)==inactive,"invalid u64 expression preserves history");
+      auto values=numeric;values[5]=invalid;const auto command=line_call("held_previous_owner",values);
+      rejected(submit(w,frontend,command),0,command);
+      check(owner_key(w,owner)==held&&cursor_key(w,owner)==inactive,"invalid u64 expression preserves history: "+command);
     }
     {
       auto values=numeric;values[1]="not_numeric";
-      rejected(submit(w,frontend,"const not_numeric = \"path-only\";"+line_call("held_previous_owner",values)));
-      check(owner_key(w,owner)==held&&cursor_key(w,owner)==inactive,"quoted path has no numeric coercion");
+      const auto command="const not_numeric = \"path-only\";"+line_call("held_previous_owner",values);
+      rejected(submit(w,frontend,command),0,command);
+      check(owner_key(w,owner)==held&&cursor_key(w,owner)==inactive,"quoted path has no numeric coercion: "+command);
     }
     auto boundary=numeric;boundary[2]="1";boundary[3]="4";boundary[4]="4096";boundary[5]="18446744073709551615";boundary[6]="7";
     success(submit(w,frontend,line_call("held_previous_owner",boundary)),1);
@@ -754,8 +763,9 @@ void authored_vertical(const std::string& directory,const std::string& saved,con
 
     success(submit(w,frontend,"load(raw_second,"+quoted(saved)+");\n"),1);
     const auto before_failures=owner_key(w,owner);
-    auto noports=submit(w,frontend,"rs_local_domain_carve(failed_noport_owner,raw_second,0,4,4,23,500000000,500000000,511);\n");
-    rejected(noports);check(noports.refined,"no-port carve reaches typed dispatcher");
+    const std::string noports_command="rs_local_domain_carve(failed_noport_owner,raw_second,0,4,4,23,500000000,500000000,511);\n";
+    auto noports=submit(w,frontend,noports_command);
+    rejected(noports,1,noports_command);check(noports.refined,"no-port carve reaches typed dispatcher: "+noports_command);
     const auto nr=row(noports.output,"rs_local_domain_carve_construction failed_noport_owner");
     check(number(nr,"accepted")==0&&number(nr,"attempted")==1&&number(nr,"completed")==1&&
         number(nr,"no_ports")==1&&number(nr,"parts")==0&&number(nr,"identity_verified")==1&&
@@ -776,9 +786,17 @@ void authored_vertical(const std::string& directory,const std::string& saved,con
       {"failed_joint","0,2,3,23,500000000,500000000,0"}
     };
     for(const auto& item:failed_carves) {
-      auto failure=submit(w,frontend,std::string("rs_local_domain_carve(")+item.first+",raw_second,"+item.second+");\n");
-      rejected(failure);no_old_rows(failure,item.first,"held_previous_owner");
-      check(owner_key(w,lookup(w,"held_previous_owner"))==before_failures,"authored failed replacement holds W/P/J/RNG/domain");
+      const auto command=std::string("rs_local_domain_carve(")+item.first+",raw_second,"+item.second+");\n";
+      auto failure=submit(w,frontend,command);
+      const bool paid_work=::strcmp(item.first,"failed_work")==0;
+      rejected(failure,paid_work?1:0,command);no_old_rows(failure,item.first,"held_previous_owner");
+      if(paid_work) {
+        const auto attempt=row(failure.output,std::string("rs_local_domain_carve_construction ")+item.first);
+        check(number(attempt,"accepted")==0&&
+            (number(attempt,"attempted")==1||number(attempt,"work")>0),
+            "committed WORK-limit attempt has actual attempt/WORK evidence: "+command+failure.output);
+      }
+      check(owner_key(w,lookup(w,"held_previous_owner"))==before_failures,"authored failed replacement holds W/P/J/RNG/domain: "+command);
     }
     e={};rs_fold_handle failure_control{};resident_rs_local_domain_report failure_finished{};
     good(w.finish_rs_local_domain("authored_after_failures",owner,failure_control,failure_finished,e),e,

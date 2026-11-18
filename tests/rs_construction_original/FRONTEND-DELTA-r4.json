@@ -1,0 +1,18 @@
+{
+  "revision": 4,
+  "authorization": "Root narrow TEST-only successor after actual frontend runtime2 commit-count helper failure",
+  "body_deltas": [
+    "rejected requires explicit expected_commits and exact command text, reporting complete rejection result state",
+    "blocked/semantic-invalid calls explicitly expect0",
+    "completed no_ports attempt explicitly expects1",
+    "failed_work explicitly expects1 with actual attempted construction or positive WORK evidence",
+    "existing owner/session preservation checks retained and receive command diagnostics"
+  ],
+  "scientific_math_cases_language_and_advance0_scope_held": true,
+  "admitted_command_does_not_imply_owner_publication_or_mutation": true,
+  "root_reported_frontend_runtime_failures_retained": 2,
+  "native_compile_run_by_original_author": false,
+  "source_private_or_raw_native_log_read_by_original_author": false,
+  "production_change": false,
+  "manifest_sha256": "bbcc371e2dc814312faebad48d352625f48654b7582c064b3d209d8c621cf19a"
+}

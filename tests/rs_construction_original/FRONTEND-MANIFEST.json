@@ -1,7 +1,7 @@
 {
   "kind": "frozen SOURCE-BLIND Original workspace/authored/machine construction integration packet",
-  "revision": 3,
-  "frozen_utc": "2026-11-18T06:24:10.174163+00:00",
+  "revision": 4,
+  "frozen_utc": "2026-11-18T06:32:59.875097+00:00",
   "public_production_gate": "61a46a7 reviewed Release larch3/authored compiled PASS",
   "native_parent": {
     "source": "test_rs_construction_frontend_original.cpp",
@@ -12,17 +12,17 @@
     "framed_requests": 5,
     "positive_search_advances": 0
   },
-  "runtime_status": "Root reported first frontend native run failed typed fresh-carve policy admission: local experiment policy exceeds its bounded route. Public Legacy minimumlocus3 excludes test value2. Revision3 awaits narrow independent seal and Root affected qualification. Original author did not compile/run or inspect raw native logs; no Production change established.",
+  "runtime_status": "Root reported frontendr3 typed native portion passes; actual frontend runtime2 then failed authored rejected() helper assumption that every failed publication has committed0. Public admitted paid attempts can consume committed1 without mutating the prior owner. Revision4 awaits narrow independent seal and Root affected qualification. No Production change established; Original author did not compile/run or inspect Source/private/raw native logs.",
   "files": [
     {
       "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/test_rs_construction_frontend_original.cpp",
-      "bytes": 53040,
-      "sha256": "c76b17ec82db64fa1502954763362ff091b08caf14d969e15dfa5bfbe1469407"
+      "bytes": 54309,
+      "sha256": "898a86ddc90e835e7ebd410ad5f9fee74ae0bb57e3e45e70e98424297c28e545"
     },
     {
       "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/FRONTEND-README.md",
-      "bytes": 3687,
-      "sha256": "7155799d2fb21ef47df94259743f257976bb5a2975bb88fcc5e9b62bdc0175dd"
+      "bytes": 4229,
+      "sha256": "35f1eaafaf736591d06a01496787a5f0e5516adc4caea3f2b164ff72e73c00d9"
     },
     {
       "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/original_tree_oracle.hpp",
@@ -88,12 +88,24 @@
     "all_core_manifest_files_match": true
   },
   "supersedes": {
-    "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/FRONTEND-MANIFEST-r2.json",
-    "sha256": "2434ef91582430e9970495d6cb47e2d75461cba45d4934559ec31dce316b3692"
+    "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/FRONTEND-MANIFEST-r3.json",
+    "sha256": "d5ba095fa8b2e42f2fd7c11d5ccc08b65b0659be177d62dc0808e925ff44818e"
   },
-  "authorized_delta": "Root-authorized TEST-only native Legacy policy correction: trajectory().whole.min_leaves2\u21923, maximum3 and retain2 unchanged. Constructor band2..3, six-name data, expected math, authored defaults and every other case held.",
+  "authorized_delta": "Root-authorized TEST-only rejection accounting correction: explicit expected admitted-command count; no_ports1 and admitted failed_work1 with actual attempted/WORK evidence; semantic-invalid and blocked0. Exact command/status/error/count diagnostics added. Owner W/P/J/RNG/language preservation, all independent fixture math and five-frame/advance0 scope held.",
   "preserved_r2_body": {
     "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/frontend-r2/test_rs_construction_frontend_original.cpp",
     "sha256": "f55202794430fadd21e15e513ec31dbf26de07ea1f38b1025c3df3fe6b728b44"
-  }
+  },
+  "preserved_r3": [
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/frontend-r3/test_rs_construction_frontend_original.cpp",
+      "bytes": 53040,
+      "sha256": "c76b17ec82db64fa1502954763362ff091b08caf14d969e15dfa5bfbe1469407"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/frontend-r3/FRONTEND-README.md",
+      "bytes": 3687,
+      "sha256": "7155799d2fb21ef47df94259743f257976bb5a2975bb88fcc5e9b62bdc0175dd"
+    }
+  ]
 }

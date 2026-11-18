@@ -1,0 +1,29 @@
+{
+  "kind": "narrow independent Source-blind FRONTEND revision4 committed-prefix seal",
+  "decision": "ACCEPT FOR ROOT AFFECTED NATIVE QUALIFICATION",
+  "blocking_findings": [],
+  "manifest_sha256": "bbcc371e2dc814312faebad48d352625f48654b7582c064b3d209d8c621cf19a",
+  "delta_sha256": "d8d54578ef3e57eef244daeb0d64174daac6ee7f17f5d28a7d4a739ea2af8ed0",
+  "body_sha256": "898a86ddc90e835e7ebd410ad5f9fee74ae0bb57e3e45e70e98424297c28e545",
+  "prior_reviews": [
+    "FRONTEND-REVIEW-r2.json",
+    "FRONTEND-REVIEW-r3.json"
+  ],
+  "checks": {
+    "every_current_manifest_file_matches": true,
+    "only_frontend_cpp_and_scoped_readme_explanation_advance": true,
+    "independent_fixture_math_constructor_topology_observations_and_cases_held": true,
+    "every_rejected_call_has_explicit_expected_commit_count": true,
+    "all_blocked_and_semantically_invalid_inputs_expect_zero": true,
+    "only_declared_no_ports_and_W1_paid_attempts_expect_one": true,
+    "failed_W1_requires_attempted_or_positive_work_evidence": true,
+    "all_prior_owner_W_P_J_RNG_revision_language_and_usable_carrier_checks_held": true,
+    "added_cpp_changes_otherwise_command_and_complete_result_diagnostics_only": true
+  },
+  "rationale": "An admitted command can consume its dispatcher prefix while failing to publish a new proper-domain owner. Root publicly clarified that the completed no_ports/full-identity attempt and the one-unit WORK failed prefix each consume one command; parser-blocked and semantic-invalid inputs consume none. Explicit per-case expected counts preserve this distinction. The no_ports control still requires completed independently scored identity and no publication; failed_work now additionally proves actual attempt/work. Prior owner/science preservation remains unchanged. This corrects command-accounting scope without relaxing atomic publication or any independent scientific expectation. The README adds only the corresponding accurate scope/diagnostic explanation.",
+  "reported_prior_attempts": "Root reports two preserved frontend runtime failures; typed native vertical control passed before the second rejected-helper failure. Reviewer did not inspect raw evidence.",
+  "native_operations": 0,
+  "production_source_access": false,
+  "raw_runtime_access": false,
+  "body_edits": false
+}

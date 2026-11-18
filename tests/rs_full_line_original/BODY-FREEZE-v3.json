@@ -1,0 +1,47 @@
+{
+  "version": 3,
+  "supersedes": "../successor-v2/BODY-FREEZE.json; all prior frozen files preserved",
+  "source_blind": true,
+  "native_operations": 0,
+  "repo_mutations": 0,
+  "exact_delta": "Exactly four call-site namespace qualifiers ::full_line_original::verify; removing those four qualifiers reproduces byte-exact v2 body. No mathematical, fixture, control, limit, or output changes.",
+  "parent_body_sha256": "10fbafa0808789f20cc59aef8c4d5cef136485f6a0bec3bc96ff69c5449204fa",
+  "test_body": [
+    {
+      "path": "full_line_original.cpp",
+      "sha256": "7df3241b8a0bd1d6fdb800b1b5baa6355d3ca003350bbe4c33e9beef6dd025b0",
+      "bytes": 43710
+    },
+    {
+      "path": "README.md",
+      "sha256": "7a5e1d746c49ed77191754284fa4849ed5a3781ca2c8c40302229e2b041c1468",
+      "bytes": 4944
+    },
+    {
+      "path": "PUBLIC-INPUTS.json",
+      "sha256": "3b1dec38b5fee00c7ba2fc4ca82d8dd0eefb9443b0b1f1016af93d8e264f1552",
+      "bytes": 12622
+    },
+    {
+      "path": "closed/app386_original/fixture.hpp",
+      "sha256": "3dc4f07074db50c6d61eb41352446901685ef1337473507a26d008ce8deabfa5",
+      "bytes": 31183
+    },
+    {
+      "path": "closed/app385_enrichment/fixture.hpp",
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
+      "bytes": 17542
+    },
+    {
+      "path": "closed/app385_enrichment/original_oracle.hpp",
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
+      "bytes": 7987
+    },
+    {
+      "path": "ADL-QUALIFICATION.patch",
+      "sha256": "49b8374cc108e3645ae6e307b14ee142223854905b4313338505dbb181b8f768",
+      "bytes": 8178
+    }
+  ],
+  "qualification": "Root reported first v2 compile ADL ambiguity only; author did not inspect raw logs/build/native/Source. Independent narrow peer pending."
+}

@@ -1,20 +1,23 @@
 {
-  "kind": "narrow independent Source-blind full-line revision3 ADL compile-repair seal",
+  "kind": "narrow independent Source-blind full-line revision4 Legacy policy seal",
   "decision": "ACCEPT FOR ROOT AFFECTED NATIVE QUALIFICATION",
   "blocking_findings": [],
-  "manifest_sha256": "ff7132f566ccb8cd4894512e4952e95e77983707ab443bf66c0e3aa1bc1b404c",
-  "patch_sha256": "49b8374cc108e3645ae6e307b14ee142223854905b4313338505dbb181b8f768",
-  "new_body_sha256": "7df3241b8a0bd1d6fdb800b1b5baa6355d3ca003350bbe4c33e9beef6dd025b0",
-  "prior_review": "../successor-v2/PEER-REVIEW.json",
+  "manifest_sha256": "5bf0313a11ffd96036de7a6ee9ff6a39dc31bd813698793fc493a3fa92b5eb10",
+  "patch_sha256": "fa13c018e8ee178c12d3bc578a195dc5f07f4d80199454ac11921b3296dde749",
+  "body_sha256": "67fea43b8488a6ae8432372910be0b10b4e182a5176b04a3e1cf175b89ab87e9",
+  "prior_reviews": [
+    "../successor-v2/PEER-REVIEW.json",
+    "../successor-v3/PEER-REVIEW.json"
+  ],
   "checks": {
-    "every_current_manifest_file_exact": true,
-    "all_v2_manifest_files_still_exact": true,
-    "exactly_four_callsite_namespace_qualifiers": true,
-    "removing_four_prefixes_restores_entire_reviewed_v2_body": true,
-    "mathematics_fixtures_policies_controls_and_output_expectations_held": true
+    "all_current_and_v3_manifest_hashes_match": true,
+    "only_trajectory_search_perturbations_2_to_1": true,
+    "exact_reverse_restores_full_reviewed_v3_body": true,
+    "session_perturbation_depth_and_all_other_limits_held": true,
+    "675_math_fixtures_controls_and_actual_line_strict_obligation_held": true
   },
-  "rationale": "The calls pass an App386 literal, so argument-dependent lookup can also find the closed helper app386::verify. Qualifying the four intended full_line_original::verify calls selects the already reviewed eleven-name verifier and removes that lookup ambiguity. It changes no verifier implementation, scientific expectation, operation or control flow. The complete v2 static review remains applicable.",
-  "reported_failure": "Root reports first v2 compile ADL ambiguity; reviewer did not read native/raw evidence",
+  "rationale": "Under Root public clarification the Legacy whole-locus trajectory admits at most one local search perturbation. Correcting that trajectory field to1 admits the declared profile; it is distinct from the session perturbation_depth field used by other tiers, which remains held. This changes a valid input-policy parameter without altering any independent scientific expectation or required actual strict/non-strict/censor/fallback observation. Prior complete v2 review remains applicable, with native reachability still required.",
+  "reported_prior_attempt": "Root reports v3 compile and675 mathematics pass followed by owner policy-admission rejection; reviewer did not inspect raw evidence",
   "native_operations": 0,
   "production_source_access": false,
   "raw_runtime_access": false,

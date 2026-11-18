@@ -1,15 +1,16 @@
 {
-  "version": 3,
-  "supersedes": "../successor-v2/BODY-FREEZE.json; all prior frozen files preserved",
+  "version": 4,
+  "supersedes": "../successor-v3/BODY-FREEZE.json; v3 preserved byte-exact",
   "source_blind": true,
   "native_operations": 0,
   "repo_mutations": 0,
-  "exact_delta": "Exactly four call-site namespace qualifiers ::full_line_original::verify; removing those four qualifiers reproduces byte-exact v2 body. No mathematical, fixture, control, limit, or output changes.",
-  "parent_body_sha256": "10fbafa0808789f20cc59aef8c4d5cef136485f6a0bec3bc96ff69c5449204fa",
+  "exact_delta": "Only trajectory.search.perturbations changes2 to1 for admitted public Legacy whole-locus profile. Session perturbation_depth remains distinct and held. Reversing this one field reproduces byte-exact reviewedv3 body.675oracle, observations, fixtures, controls, W/P/J and strict actual-line positives held.",
+  "public_clarification": "Root: Legacy whole-locus route permits perturbations<=1; remaining typed trajectory fields valid. No Production error established.",
+  "parent_body_sha256": "7df3241b8a0bd1d6fdb800b1b5baa6355d3ca003350bbe4c33e9beef6dd025b0",
   "test_body": [
     {
       "path": "full_line_original.cpp",
-      "sha256": "7df3241b8a0bd1d6fdb800b1b5baa6355d3ca003350bbe4c33e9beef6dd025b0",
+      "sha256": "67fea43b8488a6ae8432372910be0b10b4e182a5176b04a3e1cf175b89ab87e9",
       "bytes": 43710
     },
     {
@@ -38,10 +39,10 @@
       "bytes": 7987
     },
     {
-      "path": "ADL-QUALIFICATION.patch",
-      "sha256": "49b8374cc108e3645ae6e307b14ee142223854905b4313338505dbb181b8f768",
-      "bytes": 8178
+      "path": "LEGACY-PERTURBATION.patch",
+      "sha256": "fa13c018e8ee178c12d3bc578a195dc5f07f4d80199454ac11921b3296dde749",
+      "bytes": 2730
     }
   ],
-  "qualification": "Root reported first v2 compile ADL ambiguity only; author did not inspect raw logs/build/native/Source. Independent narrow peer pending."
+  "qualification": "Root reported v3 compile PASS and675 math runtime PASS; owner-init policy rejection preserved. Author no native,raw or Source/private access. Independent narrow peer pending."
 }

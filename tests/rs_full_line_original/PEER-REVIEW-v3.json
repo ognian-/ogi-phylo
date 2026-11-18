@@ -1,0 +1,22 @@
+{
+  "kind": "narrow independent Source-blind full-line revision3 ADL compile-repair seal",
+  "decision": "ACCEPT FOR ROOT AFFECTED NATIVE QUALIFICATION",
+  "blocking_findings": [],
+  "manifest_sha256": "ff7132f566ccb8cd4894512e4952e95e77983707ab443bf66c0e3aa1bc1b404c",
+  "patch_sha256": "49b8374cc108e3645ae6e307b14ee142223854905b4313338505dbb181b8f768",
+  "new_body_sha256": "7df3241b8a0bd1d6fdb800b1b5baa6355d3ca003350bbe4c33e9beef6dd025b0",
+  "prior_review": "../successor-v2/PEER-REVIEW.json",
+  "checks": {
+    "every_current_manifest_file_exact": true,
+    "all_v2_manifest_files_still_exact": true,
+    "exactly_four_callsite_namespace_qualifiers": true,
+    "removing_four_prefixes_restores_entire_reviewed_v2_body": true,
+    "mathematics_fixtures_policies_controls_and_output_expectations_held": true
+  },
+  "rationale": "The calls pass an App386 literal, so argument-dependent lookup can also find the closed helper app386::verify. Qualifying the four intended full_line_original::verify calls selects the already reviewed eleven-name verifier and removes that lookup ambiguity. It changes no verifier implementation, scientific expectation, operation or control flow. The complete v2 static review remains applicable.",
+  "reported_failure": "Root reports first v2 compile ADL ambiguity; reviewer did not read native/raw evidence",
+  "native_operations": 0,
+  "production_source_access": false,
+  "raw_runtime_access": false,
+  "body_edits": false
+}
