@@ -1,0 +1,13 @@
+# Frozen nested Original v2 successor review
+
+Verdict: **PASS for static Original/API/oracle review**. Root may install this exact frozen successor and perform native qualification. `FREEZE.json` is `b1646e4349d2f020813b7db74cdb269c9ac44d2b7c75b41772926d3f1379f88f`; test CPP is `34d22cb91a1a6e7096c2deec9e03b58330ba29a9c424a2d63808fe36c3f21c5a`. No runtime PASS is claimed.
+
+V1's required persistence fix is complete. The new receipt owns a deep adopted-tree value captured before checkpointing. Fresh restart independently validates the saved tree at 9/UA6, requires the restored carrier's canonical rooted identity to equal that pre-checkpoint tree, and reconstructs the entire reified-plus-identity expected language from the saved tree. Restore output no longer supplies its own expected identity rows. Either legal strict winner remains admissible, while substituting the other winner or its distinct language after serialization is detected.
+
+The WORK=1 strengthening is also complete: the valid tiny-work arm requires public `work_limit` and `resource_limit` classifications, retaining its previous rollback, observation, language and paid-prefix checks. The change adds no private-phase charge requirement.
+
+All 13 v2 body/public-snapshot pins, 5 successor metadata pins and 16 preserved-v1 file pins match. Only CPP and README change. Six helper/recipe files and five public snapshots remain byte-identical. An independent in-memory, zero-fuzz application of the forward patch reproduces v2 exactly; the inverse reproduces v1 exactly. The prior frozen review remains `CHANGES_REQUIRED` at JSON hash `0bced98811236539d61a2eac3150a8790c81bdba1c09d8f6ee1820c3ecce7454` and MD hash `0a74f7e9857c9e274aef10aa67d255185ef5d580a7bc39821387da97eaf8a98b`. Its copies in v2 were left untouched; this REVIEW-v2 receipt is the successor decision.
+
+The held independent math and full v1 static review remain applicable: eight original trees at 12/UA6, exact recursive same-row reification, attainable 9/UA6 floor, O/L retirement with surviving K/G reparented to PRIMARY, mandatory reachability/direct-parent validation, exact canonical scored language, sorted public display choices, original observations/protections, rollback, ownership/reset/export and paid cold continuation. No new blockers remain within the declared finite scope.
+
+This review used only frozen Originals, public contracts and host text/hash/patch checks. No Producer implementation, private Source packet, raw log, ELF, native compile/preprocess/scorer/test or project-module import was acquired or executed. Root owns installation, commit, build, runtime/sanitizer qualification and preservation of every actual failure.

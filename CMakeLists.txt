@@ -2238,3 +2238,8 @@ endif()
 if(BUILD_TESTING)
   include(tests/rs_full_line_original/registration.cmake)
 endif()
+
+if(BUILD_TESTING)
+  include(tests/rs_nested_original/registration.cmake)
+  set_tests_properties(RS_Original_nested_retirement RS_Original_nested_retirement_fresh PROPERTIES RUN_SERIAL TRUE)
+endif()

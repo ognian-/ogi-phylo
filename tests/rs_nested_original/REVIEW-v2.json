@@ -1,0 +1,118 @@
+{
+  "packet": "independent-nested-retirement-original-v2",
+  "review": "source-blind-independent-original-successor-review-v2",
+  "reviewed_at_utc": "2026-11-18T06:46:11.887395+00:00",
+  "verdict": "PASS",
+  "qualification": "Static Original/API/oracle/provenance review only; Root owns install, commit, Release compile, runtime and required sanitizers.",
+  "admissible_for_root_install_compile_runtime": true,
+  "runtime_pass": false,
+  "frozen_original_sha256": "b1646e4349d2f020813b7db74cdb269c9ac44d2b7c75b41772926d3f1379f88f",
+  "test_CPP_sha256": "34d22cb91a1a6e7096c2deec9e03b58330ba29a9c424a2d63808fe36c3f21c5a",
+  "prior_original": {
+    "freeze_path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested/FREEZE.json",
+    "freeze_sha256": "64e4d8af341c896fabbadc5a2874db1af5b6120027859795147206e0af2ac454",
+    "review_json_path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested/REVIEW.json",
+    "review_json_sha256": "0bced98811236539d61a2eac3150a8790c81bdba1c09d8f6ee1820c3ecce7454",
+    "review_md_path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-nested/REVIEW.md",
+    "review_md_sha256": "0a74f7e9857c9e274aef10aa67d255185ef5d580a7bc39821387da97eaf8a98b",
+    "prior_verdict_preserved": "CHANGES_REQUIRED"
+  },
+  "boundary": {
+    "frozen_bodies_modified": false,
+    "native_compile_configure_preprocess_run_ELF": 0,
+    "producer_CPP_private_implementation_Source_packet_raw_logs": 0,
+    "source_agent_contact": 0,
+    "project_module_imports": 0,
+    "allowed_reads": "Frozen v2 bodies, README, public snapshots and exact Original-only successor patches/manifests; held v1 frozen materials and prior review; allowed public SDK declarations. No new Source evidence acquired.",
+    "root_Source_attestation": "Root states reviewed committed nested Source 9569ddb plus harmless public-inspection additions and Release compile PASS. No Source gate body read."
+  },
+  "verification": {
+    "requested_v2_freeze_pin_matches": true,
+    "v2_body_public_pins_verified": 13,
+    "successor_metadata_pins_verified": 5,
+    "preserved_v1_files_verified": 16,
+    "held_helper_recipe_files_verified": 6,
+    "held_public_snapshots_verified": 5,
+    "only_CPP_and_README_change": true,
+    "exact_forward_patch_in_memory_no_fuzz": true,
+    "exact_inverse_patch_in_memory_no_fuzz": true,
+    "prior_review_copy_unchanged": true
+  },
+  "resolved_findings": [
+    {
+      "id": "NESTED-ORIGINAL-1",
+      "status": "RESOLVED",
+      "location": "test_nested_original.cpp:13-17",
+      "evidence": "checkpoint_receipt owns history accounting and an ordinary deep b::tree value. persist snapshots current adopted whole BEFORE b::checkpoint; the receipt stores that original snapshot alongside post-checkpoint accounting. fresh independently validates saved tree dimensions and full four-state 9/UA6 score, requires canonical restored carrier equality to saved committed tree, and calls identity_union(wanted,committed) plus language(wanted,committed,source). Expected identity rows and outside shell are therefore pre-checkpoint premises rather than restore output. The actual complete public language is independently materialized, scored and compared against that fixed algebra."
+    },
+    {
+      "id": "NESTED-ORIGINAL-2",
+      "status": "RESOLVED",
+      "location": "test_nested_original.cpp:10",
+      "evidence": "The valid WORK=1 arm now requires q.stop == rs_local_seam_round_stop::work_limit and e.code == errc::resource_limit, in addition to noncompletion/no publication/no adoption and the retained rollback/accounting checks. Both types are existing public declarations, and no private-phase cost promise was added."
+    }
+  ],
+  "held_independent_math": {
+    "method": "Standalone Python standard-library tuple trees, full four-state unit-change Sankoff with separately closed reference edge; literal original members/masks/weights and independent selected-member grammar projection/recursive expansion. No native or project module execution.",
+    "leaves": 16,
+    "patterns": 2,
+    "weights": [
+      3,
+      6
+    ],
+    "references": [
+      "A",
+      "T"
+    ],
+    "sites": 9,
+    "old_canonical_trees": 8,
+    "old_score_pairs": [
+      [
+        12,
+        6
+      ]
+    ],
+    "reified_canonical_trees": 8,
+    "reified_language_equals_old": true,
+    "removed": [
+      "O 1..10",
+      "L 6..9"
+    ],
+    "nearest_surviving_parent_of_K_and_G": "PRIMARY 1..12",
+    "literal_SPR_9_to_11_score": [
+      9,
+      6
+    ],
+    "first_compact_neighborhood_unique_trees_including_identity": 85,
+    "first_neighborhood_floor_winners": 2,
+    "all_floor_winners_lose_O_L_keep_K_G": true,
+    "two_literal_floor_moves": [
+      [
+        9,
+        11
+      ],
+      [
+        11,
+        9
+      ]
+    ],
+    "post_identity_language_size_for_each_of_those_moves": 10,
+    "symmetric_difference_between_those_languages": 4,
+    "score_floor_reason": "The C-only leaves 9 and 11 need at least one change at weight 3; all-G with fixed T reference needs exactly one reference change at weight 6. A one-change C character requires the {9,11} clade, incompatible with both O and L."
+  },
+  "held_static_acceptance": [
+    "Initial grammar is authored independently from four literal whole trees, with two O partitions and independently shared K/L definitions yielding 8 complete old words.",
+    "Lost-reference expansion recursively enumerates each selected partition row before Cartesian combination; it does not merge alternative product rows into a rectangle. Pure 2-versus-4 correlated control is mathematically nonvacuous.",
+    "Word traversal validates mandatory global reachability exactly once and selected-reference direct-parent binding; actual-language checks additionally require surviving optional K exactly once.",
+    "Rewritten surviving parents follow the original ancestor chain to PRIMARY; identity contributions are separately projected from a whole that is independently rescored and observation/protection checked.",
+    "Display choices are deep-copied and sorted by current public port ordinal. Semantic identities bind by full logical member sets, and comparisons use canonical rooted topology plus independently calculated TOTAL/UA.",
+    "Positive tiles 1 and 2 require actual adopted/published proper-context TOTAL 12 to 9, winner/round/final whole verification, exactly two retired optionals and exact post-transition semantic language.",
+    "Failure controls preserve oriented actual carrier, complete canonical old tree/score relation, public role/parent inventory, durable revision/RNG counts and W accounting; J is monotonic under the unchanged ceiling.",
+    "External carrier and all three donor observations/topology are reread; wrappers retire before continued language use/checkpoint, backing providers remain alive, detached whole is verified after owner reset, and budgets must drain.",
+    "Fresh restore checks W/P/J/RNG/revision and member/parent/role inventory, explicitly adds paid restore persistence work, performs a paid cold complete no-adoption query at the floor, and verifies detached export math after reset."
+  ],
+  "retained_scope": "Finite proper PRIMARY context and fixed 8-atom rooted-SPR test; canonical rooted scientific semantics and full scored language, without archival sibling-order, arbitrary metadata, unrestricted topology, real-data improvement, timing or release qualification claims.",
+  "blocking_findings": [],
+  "new_nonblocking_findings": [],
+  "root_next_steps": "Install exactly frozen v2 test CPP/README and held helpers/recipe as intended, preserve every actual native failure before any repair, and run the Root-owned qualification. Keep v1 review and copied v1 REVIEW files immutable; this REVIEW-v2 file is the current successor decision."
+}
