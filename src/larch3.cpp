@@ -1,6 +1,7 @@
 #include <ogi_phylo/larch3.hpp>
 #include <ogi_phylo/larch3_rs_refinement.hpp>
 #include <ogi_phylo/larch3_rs_induced.hpp>
+#include <ogi_phylo/larch3_rs_induced_optimize.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/radius_spr.hpp>
 #include <ogi_phylo/radius_spr_descent.hpp>
@@ -2006,9 +2007,10 @@ ckit::grammar::native_result prepare_local_domain_command(ckit::context& context
   const bool session=grammar_detail::local_session_query(query);
   const bool carve=query==grammar_detail::object_query::rs_local_domain_carve;
   const bool induced=query==grammar_detail::object_query::rs_local_domain_induced;
+  const bool induced_optimize=query==grammar_detail::object_query::rs_local_domain_induced_optimize;
   const bool refinement=query>=grammar_detail::object_query::rs_local_domain_fork&&
     query<=grammar_detail::object_query::rs_local_refine_prepared_status;
-  if(!policy.names||((carve||induced)?action!=0:session?
+  if(!policy.names||((carve||induced||induced_optimize)?action!=0:session?
       (action>=5||size_t(query)-size_t(grammar_detail::object_query::rs_local_domain_session_begin)!=action):experiment?action!=0:enrichment?
       (action>=6||size_t(query)-size_t(grammar_detail::object_query::rs_local_domain_enrich_begin)!=action):continued?
       action!=(query==grammar_detail::object_query::rs_local_domain_continue?0u:
@@ -2099,11 +2101,12 @@ void resolve_local_domain_command(ckit::context& context,ckit::delta& delta) noe
   const bool session=fact.present&&grammar_detail::local_session_query(grammar_detail::object_query(fact.value.words[grammar_detail::object_query_word]));
   const bool carve=fact.present&&fact.value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_local_domain_carve);
   const bool induced=fact.present&&fact.value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_local_domain_induced);
+  const bool induced_optimize=fact.present&&fact.value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_local_domain_induced_optimize);
   const bool experiment=fact.present&&grammar_detail::local_experiment_query(grammar_detail::object_query(fact.value.words[grammar_detail::object_query_word]));
   const bool refinement=fact.present&&fact.value.words[grammar_detail::object_query_word]>=uint64_t(grammar_detail::object_query::rs_local_domain_fork)&&
     fact.value.words[grammar_detail::object_query_word]<=uint64_t(grammar_detail::object_query::rs_local_refine_prepared_status);
-  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_local_domain_command,&native,(carve||induced)?1u:session?5u:enrichment?6u:continued?5u:experiment?1u:8u};
-  const auto& semantics=induced?grammar_detail::local_induced_semantics():carve?grammar_detail::local_carve_semantics():session?grammar_detail::local_session_semantics():enrichment?grammar_detail::local_enrichment_semantics():continued?grammar_detail::local_continued_semantics():experiment?grammar_detail::local_experiment_semantics():
+  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_local_domain_command,&native,(carve||induced||induced_optimize)?1u:session?5u:enrichment?6u:continued?5u:experiment?1u:8u};
+  const auto& semantics=induced_optimize?grammar_detail::local_induced_optimize_semantics():induced?grammar_detail::local_induced_semantics():carve?grammar_detail::local_carve_semantics():session?grammar_detail::local_session_semantics():enrichment?grammar_detail::local_enrichment_semantics():continued?grammar_detail::local_continued_semantics():experiment?grammar_detail::local_experiment_semantics():
     refinement?grammar_detail::local_refinement_semantics():grammar_detail::local_domain_semantics();
   const auto status=ckit::grammar::apply(semantics,bindings,context,delta);
   if(status!=ckit::grammar::status::matched&&status!=ckit::grammar::status::blocked&&status!=ckit::grammar::status::native_error)
@@ -5142,6 +5145,81 @@ bool local_induced_response(FILE* output,const char* name,const resident_rs_loca
   if(m.lower_bound_available){const response_number values[]{
       {"inside_relaxation",r.inside_relaxation},{"reference_relaxation",r.reference_relaxation}};
     if(!response_numbers(output,values,sizeof(values)/sizeof(*values),false))return false;}
+  return fputc('\n',output)!=EOF;
+}
+bool local_induced_optimize_response(FILE* output,const char* name,
+    const resident_rs_local_induced_optimize_report& report,bool succeeded,const error& problem) noexcept {
+  const auto& m=report.optimization;const auto& common=report.common;const auto& domain=common.domain;
+  static constexpr const char* stops[]{"none","complete","no_endpoint","prefix_limit","objective_limit","work_limit",
+    "trial_limit","resource_limit","cancelled","unsupported","invalid"};
+  const auto stop=uint64_t(m.stop);if(stop>=sizeof(stops)/sizeof(*stops))return false;
+  if(fprintf(output,"rs_local_domain_induced_optimize %s stop=%s scope=input_revision_induced_in_fixed_exterior global_optimum=0 stop_error=%s",
+      name,stops[stop],conditional_error_name(problem.code))<0)return false;
+  const response_number fields[]{
+    {"stop_error_offset",problem.offset},{"operation_succeeded",succeeded},{"expected_revision",report.expected_revision},
+    {"requested_port",report.port},{"input_generation",m.input_generation},{"input_revision",m.input_revision},
+    {"result_revision",m.result_revision},{"part",m.part},{"part_key",m.part_key},{"cut",m.cut},{"members",m.members},
+    {"attempted",m.attempted},{"finished",m.finished},{"completed",m.completed},{"search_censored",m.search_censored},
+    {"published",m.published},{"adopted",m.adopted},{"retained",m.retained},{"candidate_verified",m.candidate_verified},
+    {"cancelled",m.cancelled},{"stale",m.stale},{"session_stale",m.session_stale},{"domain_inspected",report.domain_inspected},
+    {"new_contexts",m.new_contexts},{"retired_ports",m.retired_ports},{"retired_contexts",m.retired_contexts},
+    {"max_work",report.max_work},{"admitted_work",m.work_limit},{"max_classes",report.max_classes},{"tile_classes",report.tile_classes},
+    {"max_nodes",report.max_nodes},{"max_edges",report.max_edges},{"max_prefixes",report.max_prefixes},
+    {"max_objectives",report.max_objectives},{"admitted_objectives",m.objective_limit},{"actual_objectives",m.actual_objectives},
+    {"W_limit",domain.allowances.work_limit},{"W_spent",domain.allowances.work_spent},
+    {"P_limit",domain.allowances.persistence_limit},{"P_spent",domain.allowances.persistence_spent},
+    {"handle",common.handle.generation},{"reserved_bytes",common.reserved_bytes},{"total_ns",common.total_ns}};
+  if(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||
+      !local_part_trial_fields(output,report.before_trials,report.after_trials,
+        report.before_trials_available,report.after_trials_available)||fputc('\n',output)==EOF)return false;
+  if(fprintf(output,"rs_local_domain_induced_optimize_work %s",name)<0)return false;
+  const response_number work[]{
+    {"work",m.work},{"copy_bytes",m.copy_bytes},{"restriction_work",m.restriction_work},{"search_work",m.search_work},
+    {"materialize_work",m.materialize_work},{"staging_work",m.staging_work},{"rebase_work",m.rebase_work},
+    {"compile_work",m.compile_work},{"identity_work",m.identity_work},{"verification_work",m.verification_work},
+    {"inventory_work",m.inventory_work},{"control_work",m.control_work}};
+  if(!response_numbers(output,work,sizeof(work)/sizeof(*work)))return false;
+  const auto& g=m.restriction;
+  if(fprintf(output,"rs_local_domain_induced_optimize_grammar %s language=exact_induced",name)<0)return false;
+  const response_number grammar[]{
+    {"attempted",g.attempted},{"completed",g.completed},{"cancelled",g.cancelled},{"empty",g.empty},
+    {"source_leaves",g.source_leaves},{"members",g.members},{"classes",g.classes},{"sites",g.sites},
+    {"built_nodes",g.built_nodes},{"built_edges",g.built_edges},{"nodes",g.nodes},{"edges",g.edges}};
+  if(!response_numbers(output,grammar,sizeof(grammar)/sizeof(*grammar)))return false;
+  const auto& s=m.search;
+  static constexpr const char* search_stops[]{"none","prefix_limit","objective_limit"};
+  const auto search_stop=uint64_t(s.stop);if(search_stop>=sizeof(search_stops)/sizeof(*search_stops))return false;
+  const bool optimum_available=m.finished&&m.completed&&s.optimal;
+  if(fprintf(output,"rs_local_domain_induced_optimize_search %s stop=%s optimum_scope=input_revision_induced_in_fixed_exterior",
+      name,search_stops[search_stop])<0)return false;
+  const response_number search[]{
+    {"attempted",s.attempted},{"completed",s.completed},{"optimal",s.optimal},{"censored",s.censored},
+    {"candidate_available",s.candidate_available},{"improved",s.improved},{"cancelled",s.cancelled},
+    {"scoped_optimum_available",optimum_available},{"prefixes",s.prefixes},{"objectives",s.objectives},
+    {"objectives_completed",s.objectives_completed},{"pruned",s.pruned},{"branches",s.branches},{"identities",s.identities},
+    {"classes_completed",s.classes_completed},{"mask_lookups",s.mask_lookups},{"node_class_cells",s.node_class_cells},
+    {"word_count",s.word_count},{"work",s.work},{"compatibility_work",s.compatibility_work},
+    {"context_work",s.context_work},{"search_work",s.search_work},{"copy_bytes",s.copy_bytes}};
+  if(!response_numbers(output,search,sizeof(search)/sizeof(*search),false))return false;
+  if(s.candidate_available){const response_number candidate[]{ {"candidate_contextual_total",s.candidate_total} };
+    if(!response_numbers(output,candidate,1,false))return false;}
+  if(optimum_available){const response_number optimum[]{ {"scoped_minimum_total",s.best_total} };
+    if(!response_numbers(output,optimum,1,false))return false;}
+  if(fputc('\n',output)==EOF)return false;
+  const bool candidate_available=m.candidate_verified&&m.candidate.completed;
+  const bool current_available=report.domain_inspected&&m.retained;
+  if(fprintf(output,"rs_local_domain_induced_optimize_scores %s",name)<0)return false;
+  const response_number available[]{
+    {"source_available",m.source.completed},{"candidate_available",candidate_available},{"current_available",current_available},
+    {"source_verification_completed",m.source.completed},{"candidate_verification_completed",m.candidate.completed},
+    {"round_verification_completed",m.round.completed},{"final_verification_completed",m.final.completed}};
+  if(!response_numbers(output,available,sizeof(available)/sizeof(*available),false))return false;
+  if(m.source.completed){const response_number source[]{ {"source_total",m.source.score},{"source_ua",m.source.ua_score} };
+    if(!response_numbers(output,source,2,false))return false;}
+  if(candidate_available){const response_number candidate[]{ {"candidate_total",m.candidate.score},{"candidate_ua",m.candidate.ua_score} };
+    if(!response_numbers(output,candidate,2,false))return false;}
+  if(current_available){const response_number current[]{ {"current_total",m.score},{"current_ua",m.ua} };
+    if(!response_numbers(output,current,2,false))return false;}
   return fputc('\n',output)!=EOF;
 }
 bool local_split_response(FILE* output,const char* name,const resident_rs_local_split_report& report,
@@ -8945,7 +9023,15 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         const auto bytes=impl_->graph.bytes(owner);const auto begin=value.words[9],end=value.words[10];
         if(begin>end||end>bytes.size||!decode_path({bytes.data+size_t(begin),size_t(end-begin)},path,err,false))return failed();
       }
-      if(query==q::rs_local_domain_induced){
+      if(query==q::rs_local_domain_induced_optimize){
+        if(!workspace.lookup_rs_local_domain(names[0],handle,err))return failed();
+        rs_local_induced_optimize_limits limits{};limits.kernel.work.max_work=numbers[2];limits.max_prefixes=numbers[3];
+        resident_rs_local_induced_optimize_report optimized{};
+        const bool accepted=workspace.optimize_induced_rs_local_domain(handle,numbers[0],numbers[1],limits,optimized,err);
+        if(accepted||optimized.optimization.attempted||optimized.optimization.published)++impl_->committed;
+        if(output&&!local_induced_optimize_response(output,names[0],optimized,accepted,err))written=-1;
+        if(!accepted)return failed();
+      }else if(query==q::rs_local_domain_induced){
         if(choice_text.size<2||choice_text.data[0]!='"'||choice_text.data[choice_text.size-1]!='"'){
           fail(err,errc::malformed,0,"RS induced MEMBERS must be a quoted literal");return failed();}
         if(!workspace.lookup_rs_local_domain(names[0],handle,err))return failed();
@@ -12144,6 +12230,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "  Session completion is scoped to its recorded grammar/placement/retained pools/proposals, never global convergence. Full-grammar and retained-pool brackets report separate domains/revisions and availability.\n"
         "rs_local_domain_split(NAME,REV,WORK); inside-only part/child scores minus a four-state hitting-set floor. Attachment is excluded; diagnostics never prune or choose part order.\n"
         "rs_local_domain_induced(NAME,REV,\"MEMBERS\",WORK); exact arbitrary induced-set grammar and classwise root-inside relaxation over sorted comma-separated canonical leaf ranks; empty string selects the empty set. Diagnostic work debits cumulative W; no full witness or upper bound.\n"
+        "rs_local_domain_induced_optimize(NAME,REV,PORT,WORK,PREFIXES); search coherent induced displays at a proper current-clade PLAN part against its fixed exterior, stage completed endpoints, and adopt fresh verified strict whole TOTAL improvements. WORK/PREFIXES bound the search; censored search and publication report separately.\n"
         "rs_fold_stats(FOLD); rs_drop(FOLD); owned folds retain original raw TREE observations.\n"
         "rs_share(DEST,FOLD); share immutable fold storage; rs_compatible(LEFT,RIGHT); exact observation/reference/policy comparison.\n"
         "rs_union(DEST,LEFT,RIGHT); bounded root union of compatible folds; fixed-display rs_score rejects choices.\n"

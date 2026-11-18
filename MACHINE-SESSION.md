@@ -148,3 +148,10 @@ framed transport. Its three compact rows distinguish native `attempted`,
 completion, classwise-bound availability and paid costs. An admitted failed
 diagnostic is consumed once. An unadmitted report supplies no effective-cap
 authority. See [induced grammar semantics](docs/RS-INDUCED-GRAMMAR.md).
+
+`rs_local_domain_induced_optimize(NAME,REV,PORT,WORK,PREFIXES)` uses the same
+request path for rich-carrier optimization. Inspect search completion,
+publication, strict adoption and paid costs separately. An admitted failed
+attempt is consumed once; a new request starts another operation.
+Successful external revision can fence a retained session as stale. See
+[induced optimization](docs/RS-INDUCED-OPTIMIZE.md).

@@ -197,6 +197,21 @@ binary grammar is separately available through
 [the induced-grammar interface](docs/RS-INDUCED-GRAMMAR.md); it does not reconstruct
 the original unresolved construction object.
 
+## Search rich induced part carriers
+
+```text
+rs_local_domain_induced_optimize(run, revision, port, work_limit, prefix_limit);
+```
+
+This explicit operation searches coherent displays of the accumulated grammar
+restricted to the requested current PLAN part, under its actual fixed exterior.
+It can recover alternatives inherited from parent displays that omit an optional
+split child. The searched fixed-scaffold family is explicitly different from
+the old joint language. Complete endpoints enrich the retained grammar; only a
+freshly verified strict whole TOTAL gain adopts. Censoring, publication and
+adoption have separate flags. See [the induced optimizer guide](docs/RS-INDUCED-OPTIMIZE.md)
+for identity, budgets, failure and retained-session revision fences.
+
 ## Use the full per-part loop
 
 After reading the actual current revision, replace session begin with:

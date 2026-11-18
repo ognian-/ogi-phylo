@@ -1,6 +1,7 @@
 #pragma once
 #include <ogi_phylo/rs_conditional_chart.hpp>
 namespace ogi_phylo {
+namespace rs_induced_search_detail {struct access;}
 enum class rs_induced_node_kind : uint8_t {empty,leaf,product,choice};
 struct rs_induced_node {rs_induced_node_kind kind{};uint64_t logical_leaf{__UINT64_MAX__},children_begin{},child_count{},members{},minimum_rank{__UINT64_MAX__};};
 struct rs_induced_budgets {memory_budget* owner{};memory_budget* scratch{};};
@@ -40,6 +41,7 @@ struct rs_induced_display_metrics {
 // Allocation/zero-fill and bounded internal radix probes are outside WORK.
 // No subset rs_fold, graft/lift, exterior product or original-whole UB claim.
 class rs_induced_grammar {
+ friend struct rs_induced_search_detail::access;
  struct state;state* data_{};memory_budget* memory_{};bool attempted_{};
  public:
  rs_induced_grammar() noexcept=default;~rs_induced_grammar();

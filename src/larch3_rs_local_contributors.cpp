@@ -1,6 +1,7 @@
 #include <ogi_phylo/larch3_workspace.hpp>
 #include <ogi_phylo/larch3_rs_refinement.hpp>
 #include <ogi_phylo/larch3_rs_induced.hpp>
+#include <ogi_phylo/larch3_rs_induced_optimize.hpp>
 #include "rs_local_contributor_domain_internal.hpp"
 #include "rs_local_contributor_ownership.hpp"
 #include "rs_locus_trajectory_internal.hpp"
@@ -1043,6 +1044,34 @@ bool workspace::induced_rs_local_domain(rs_local_domain_handle handle,uint64_t r
   report.induced.domain=report.common.domain;observe_roles(*local_domain_,report.common);
   report.common.attempted=report.induced.attempted;report.common.published=false;
   report.common.cancelled=report.induced.cancelled;return result&&inspected;
+}
+bool workspace::optimize_induced_rs_local_domain(rs_local_domain_handle handle,uint64_t revision,uint64_t port,
+    rs_local_induced_optimize_limits limits,resident_rs_local_induced_optimize_report& report,
+    error& err,ogi::stop_token caller) noexcept {
+  report={};err={};timer elapsed{report.common.total_ns};report.expected_revision=revision;report.port=port;
+  report.max_nodes=limits.max_nodes;report.max_edges=limits.max_edges;
+  report.max_prefixes=limits.max_prefixes;report.max_objectives=limits.max_objectives;
+  if(!valid_rs_local_domain(handle,err)||!describe_rs_local_domain(report.common,err))return false;
+  report.domain_inspected=true;
+  report.optimization.domain=report.common.domain;
+  rs_local_query_basis basis{};if(!local_domain_->value.query_basis(basis,err))return false;
+  if(basis.revision!=revision){report.optimization.stale=true;
+    return fail(err,errc::invalid_graph,revision,"workspace induced optimization expected revision is stale");}
+  if(!admission(0,false,err))return false;
+  report.common.reserved_bytes=reserved_bytes();clamp_kernel(limits.kernel,options_);
+  report.max_work=limits.kernel.work.max_work;report.max_classes=limits.kernel.max_classes;report.tile_classes=limits.kernel.tile_classes;
+  error observed{};report.before_trials_available=local_domain_->value.inspect_trials(report.before_trials,observed);
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept{(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{caller,stop},request_stop{limits.kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  limits.kernel.cancellation=cancellation.get_token();
+  const bool result=local_domain_->value.optimize_induced_part(basis,port,limits,report.optimization,err,cancellation.get_token());
+  observed={};report.after_trials_available=local_domain_->value.inspect_trials(report.after_trials,observed);
+  observed={};const bool inspected=local_domain_->value.inspect(report.common.domain,observed);
+  report.domain_inspected=inspected;
+  if(!inspected&&err.code==errc::none)err=observed;
+  report.optimization.domain=report.common.domain;observe_roles(*local_domain_,report.common);
+  report.common.attempted=report.optimization.attempted;report.common.published=report.optimization.published;
+  report.common.cancelled=report.optimization.cancelled;return result&&inspected;
 }
 bool workspace::begin_rs_local_session(rs_local_domain_handle handle,uint64_t revision,
     rs_local_session_limits limits,resident_rs_local_session_report& report,error& err,ogi::stop_token caller) noexcept {

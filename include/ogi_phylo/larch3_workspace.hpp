@@ -50,7 +50,7 @@ namespace detail {struct conditional_preorder_spec;struct conditional_plan_acces
 
 class workspace;
 }
-namespace ogi_phylo { class anchored_retained_session; }
+namespace ogi_phylo { class anchored_retained_session;struct rs_local_induced_optimize_limits; }
 namespace ogi_phylo::larch3 {
 
 // Application owners are independent of the command source/refinement graph.
@@ -327,6 +327,7 @@ struct resident_rs_local_prepared_report;
 struct resident_rs_local_continuation_report;
 struct resident_rs_local_enrichment_report;
 struct resident_rs_local_induced_report;
+struct resident_rs_local_induced_optimize_report;
 struct resident_rs_local_retirement_report {
   rs_local_domain_handle handle{};
   uint64_t current_root_topologies{},all_root_topologies{},extra_topologies{},root_handles{};
@@ -3845,6 +3846,10 @@ class workspace {
   bool induced_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,
       const char* csv,size_t,rs_induced_limits,resident_rs_local_induced_report&,
       error&,ogi::stop_token={},const rs_local_induced_observer* =nullptr) noexcept;
+  // Optimize coherent induced displays against a proper current part's fixed
+  // exterior, staging completed endpoints under native publication rules.
+  bool optimize_induced_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,uint64_t port,
+      rs_local_induced_optimize_limits,resident_rs_local_induced_optimize_report&,error&,ogi::stop_token={}) noexcept;
   // Capture one native finite policy. Subsequent advances never re-clamp or
   // refill it; status/advance0 only observe, discard removes scheduling only.
   bool begin_rs_local_session(rs_local_domain_handle,uint64_t expected_revision,

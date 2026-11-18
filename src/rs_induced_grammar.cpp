@@ -1,4 +1,5 @@
 #include <ogi_phylo/rs_induced_grammar.hpp>
+#include "rs_induced_grammar_internal.hpp"
 #include "rs_conditional_chart_internal.hpp"
 #include "rs_context_internal.hpp"
 namespace ogi_phylo {
@@ -23,6 +24,12 @@ struct rs_induced_grammar::state {
  uint64_t root{none};rs_induced_metrics metrics{};
  explicit state(memory_budget& m) noexcept:memory{m},nodes{m},keys{m},children{m},members{m}{}
 };
+const rs_fold* rs_induced_search_detail::access::observations(const rs_induced_grammar& owner) noexcept {
+ return owner.data_?&owner.data_->observations:nullptr;
+}
+const memory_budget* rs_induced_search_detail::access::owner(const rs_induced_grammar& owner) noexcept {
+ return owner.data_?&owner.data_->memory:nullptr;
+}
 namespace {
 template<class S> bool private_query(const S& s,memory_budget& query,error& err) noexcept {
  if(&query==&s.memory)return fail(err,errc::invalid_graph,0,"induced query aliases owner");

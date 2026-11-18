@@ -84,6 +84,7 @@ struct rs_local_repartition_limits;struct rs_local_repartition_metrics;
 struct rs_local_seam_round_limits;struct rs_local_seam_round_metrics;
 struct rs_local_session_limits;struct rs_local_session_metrics;
 struct rs_induced_limits;struct rs_local_induced_metrics;struct rs_local_induced_observer;
+struct rs_local_induced_optimize_limits;struct rs_local_induced_optimize_metrics;
 struct rs_local_session_used_locus;
 struct rs_local_enrichment_limits;struct rs_local_enrichment_metrics;struct rs_local_enrichment_summary;
 enum class rs_local_refinement_outcome : uint8_t;
@@ -291,6 +292,8 @@ class rs_local_domain {
   bool induced_response_csv(rs_local_query_basis,const char*,size_t,rs_induced_limits,
       rs_local_induced_metrics&,error&,ogi::stop_token={},
       const rs_local_induced_observer* =nullptr) noexcept;
+  bool optimize_induced_part(rs_local_query_basis,uint64_t current_port,rs_local_induced_optimize_limits,
+      rs_local_induced_optimize_metrics&,error&,ogi::stop_token={}) noexcept;
   rs_local_refinement_outcome refine_part(rs_local_query_basis,uint64_t,
       rs_local_refinement_seed,rs_local_refinement_limits,rs_local_refinement_metrics&,error&,ogi::stop_token={}) noexcept;
   bool inspect_refinement(rs_local_refinement_summary&,error&) const noexcept;
