@@ -1,0 +1,71 @@
+{
+  "kind": "independent Source-blind FRONTEND Original revision2 static review",
+  "decision": "ACCEPT FOR ROOT NATIVE QUALIFICATION",
+  "blocking_findings": [],
+  "manifest_sha256": "2434ef91582430e9970495d6cb47e2d75461cba45d4934559ec31dce316b3692",
+  "reviewed_files": [
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/test_rs_construction_frontend_original.cpp",
+      "bytes": 53040,
+      "sha256": "f55202794430fadd21e15e513ec31dbf26de07ea1f38b1025c3df3fe6b728b44"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/FRONTEND-README.md",
+      "bytes": 3687,
+      "sha256": "7155799d2fb21ef47df94259743f257976bb5a2975bb88fcc5e9b62bdc0175dd"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/original_tree_oracle.hpp",
+      "bytes": 21704,
+      "sha256": "922034fb31b8352f453fd7017a2e9da44dd90376848191eda7ced65cb608c393"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/FRONTEND-entry-public-inputs.json",
+      "bytes": 21438,
+      "sha256": "fd5595dc9a112cc57dd82de9d2c0ba90d08d6ce2f7a625736b85ac5ec4936a0f"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/FRONTEND-expression-public-extension.json",
+      "bytes": 1696,
+      "sha256": "c7331da4814ab71a29e2d9e7a525b3ebd8d91511f8e71b2bbda476d7cfd3e62a"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/FRONTEND-schema-public-extension.json",
+      "bytes": 470,
+      "sha256": "2f90595108a1a684e51d50d61848d107f04285be5828e081356f13c0bd9d982d"
+    }
+  ],
+  "public_gate": "Root-released61a46a7 reviewed Release larch3/authored compile PASS; no reviewer inspection of producer evidence",
+  "pin_checks": {
+    "all_frozen_body_bytes_and_hashes_match": true,
+    "public_sdk_header_pins_exact": 78,
+    "initial_public_contract_prefix_bytes_and_hash_exact": true,
+    "schema_extension_public_contract_prefix_bytes_and_hash_exact": true,
+    "current_contract_only_adds_later_USED_cold_observation_text": true,
+    "CORE_oracle_held_sha256": "922034fb31b8352f453fd7017a2e9da44dd90376848191eda7ced65cb608c393"
+  },
+  "accepted_findings": [
+    "The six concrete FASTA rows, explicit reference and unresolved Newick are independent literals. The separate raw edge-allele walker inherits observations and applies complete mutation allele lists; it verifies all original names/masks/reference and unresolved rooted child/name shape before and after Native save/reload. Chosen ancestral genomes do not provide expected scores.",
+    "Constructor truth reuses the independently reviewed CORE original-tree set oracle. Band2..3 selects P={amber,cedar,zulu},Q={birch,delta},with moss frozen; band4..4 has no proper original clade. Lexical and input-order comb clade inventories are independently reconstructed. Host corroboration gives TOTAL28/UA2 under each policy.",
+    "The callback copies plain original records and only declared nonempty child/member ranges, plan/frozen values and carrier structural/name/mask views. It makes no score/query/search/persistence/share/workspace-reentry call and retains no borrowed pointer. All scientific enumeration and validation run after return. Exact original source-ID/kind/parent/child/member bindings and mandatory constructor PLAN/frozen complement are checked without assuming conditional builder order.",
+    "Read-only callback observation requires unchanged MAIN and eight owner-provider current bytes/allocation/copy counters plus W/P. Source graph retirement precedes a second independent copy/verification; successful replacement invalidates the old callback handle. Restored owners must return unsupported without callback invocation or invented original provenance, with owner history/MAIN observations held.",
+    "Typed no-port, invalid band/norm and tiny-W staging failures preserve the complete prior owner key and usable carrier; successful input-order replacement is separately checked. Authored no-port/failure rows refer to the actual attempted construction and suppress old-owner policy/language rows. Finite Legacy whole-locus owned-local J511 is explicitly inspected.",
+    "All seven line-begin fields use independently evaluated numeric expressions. Each missing dependency position blocks before dispatch/output, each invalid/domain/overflow position preserves owner/cursor, numeric/path coercion is rejected, and inclusive limits are exercised. Full_line and legacy scoped profiles are distinguished. Advance0/status/discard preserve science and logical cursor as scoped.",
+    "Five real run_machine_session requests use exact source-byte framing and increasing IDs0,1,2,3,UINT64_MAX; parser checks readiness, every data frame, terminal flags/phases, committed prefixes2/0/3/3/1, recoverable blocked refinement, separate diagnostics and quit. This uses the public dispatcher path rather than a simulated transport result.",
+    "Actual native/authored finished output is freshly whole-scored, exported with explicit small byte/record/node/edge caps, then retired before fresh Native reload. Complete masks/names/reference and exact normalized rooted clade topology survive; a separate exhaustive free-state whole/TOTAL/UA oracle validates both output and reload. No timing or fixed implementation counter is an expected scientific result.",
+    "Provider/output/parser lifetimes and destruction order are sound, source/provider retirement is explicit, and final budget drains are checked. Files are exclusively created in the required fresh temporary directory. Same-host native export/reload is distinct from any cross-platform receipt/format claim."
+  ],
+  "scope_limits": [
+    "This is constructor/configuration/observation/transport/identity coverage only. It makes zero positive full_line advances and establishes no endpoint search, enriched domain, neighborhood completion, gain, global optimum or actual workers result.",
+    "Native behavior and exact public text/command integration still require Root first build/runtime and relevant sanitizer qualification; static acceptance is not a runtime PASS.",
+    "Later additive public USED/cold-observation contract text was not used to invent new frontend assertions or alter frozen body expectations."
+  ],
+  "host_corroboration": "FRONTEND-REVIEW-HOST.json",
+  "independence": {
+    "production_implementation_read": false,
+    "private_Source_packet_or_raw_native_artifacts_read": false,
+    "ELF_or_native_operation": false,
+    "repo_mutation": false,
+    "test_body_edits": false
+  }
+}

@@ -18,3 +18,17 @@ set_source_files_properties("${_rs_original_source}" PROPERTIES COMPILE_OPTIONS 
 target_link_libraries(rs_construction_original PRIVATE ogi_phylo stdc++ gcc_s)
 add_test(NAME RS_Original_construction COMMAND rs_construction_original)
 set_tests_properties(RS_Original_construction PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+
+if(OGI_PHYLO_BUILD_LARCH3)
+  set(_rs_original_frontend tests/rs_construction_original/test_rs_construction_frontend_original.cpp)
+  add_executable(rs_construction_frontend_original "${_rs_original_frontend}")
+  get_target_property(_rs_original_launcher rs_construction_original CXX_COMPILER_LAUNCHER)
+  set_property(TARGET rs_construction_frontend_original PROPERTY CXX_COMPILER_LAUNCHER "${_rs_original_launcher}")
+  set_source_files_properties("${_rs_original_frontend}" PROPERTIES COMPILE_OPTIONS "-fexceptions;-frtti")
+  target_link_libraries(rs_construction_frontend_original PRIVATE ogi_larch3 stdc++ gcc_s)
+  set(_rs_original_frontend_dir "${CMAKE_CURRENT_BINARY_DIR}/rs-construction-frontend-original-owned")
+  file(MAKE_DIRECTORY "${_rs_original_frontend_dir}")
+  add_test(NAME RS_Original_construction_frontend
+    COMMAND rs_construction_frontend_original "${_rs_original_frontend_dir}")
+  set_tests_properties(RS_Original_construction_frontend PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+endif()
