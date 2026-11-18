@@ -1,0 +1,25 @@
+{
+  "kind": "narrow independent Source-blind CORE revision3 successor seal",
+  "decision": "ACCEPT FOR ROOT AFFECTED NATIVE QUALIFICATION",
+  "blocking_findings": [],
+  "manifest_sha256": "20c43da383a5fd10f243d71a40833d2c5da2c13bfe609e489ad19c285612dca9",
+  "delta_sha256": "d0b94bae580ac88d2c63a46a28424d40696c446cfa6e86a2b3b8dfd2e1ca497f",
+  "prior_reviews": [
+    "CORE-REVIEW.json",
+    "CORE-REVIEW-r2.json"
+  ],
+  "checks": {
+    "every_current_frozen_file_matches_manifest": true,
+    "only_cpp_change_inside_identity_graft_port_matching_block": true,
+    "all_bytes_outside_matching_block_equal_r2": true,
+    "other_oracle_readme_public_input_bytes_held": true,
+    "all159_cases_and_exhaustive_math_held": true,
+    "defensive_logical_leaf_guard_from_r2_held": true
+  },
+  "rationale": "Conditional builder port ordinals need not retain the constructor selected-part ordering. The successor independently retrieves each complete builder member set and establishes a bijection to exact independently selected Original sets, rejects duplicate/missing matches, then checks that matched constructor cut and mandatory role. Choices remain in actual builder ordinal order. This removes an unsupported ordinal-coupling assumption without weakening exact member/cut/liveness/identity scoring expectations.",
+  "reported_prior_native_failure": "Root reports one preserved runtime1 test-order failure; reviewer did not read raw evidence",
+  "native_operations": 0,
+  "production_source_access": false,
+  "raw_runtime_access": false,
+  "body_edits": false
+}

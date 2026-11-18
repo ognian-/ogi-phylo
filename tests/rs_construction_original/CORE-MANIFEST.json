@@ -1,13 +1,13 @@
 {
   "kind": "frozen independent Original CORE construction packet",
-  "frozen_utc": "2026-11-18T05:48:18.199971+00:00",
+  "frozen_utc": "2026-11-18T05:58:04.260740+00:00",
   "production_public_gate": "fd2d4c2 Release compile PASS",
-  "runtime_status": "NOT BUILT / NOT RUN by Original authors; Root owns independent review and native qualification",
+  "runtime_status": "Root reported hosted compilation success and first CORE runtime1 failure at invalid test assumption that builder port order equals constructor PLAN order. Original authors did not compile/run or inspect raw runtime logs. Revision3 awaits narrow independent seal and Root qualification; failed runtime remains retained by Root.",
   "files": [
     {
       "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/test_rs_local_construction_original.cpp",
-      "bytes": 21530,
-      "sha256": "28fed55938b03f26e8cfd08a892969e6f358960ffbcedd563c7c29ed74ccda9c"
+      "bytes": 21882,
+      "sha256": "fc529d1e723675fcd7376aa3b3e2a2b78acf15931de2eccf836f6db967a88f2f"
     },
     {
       "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/original_tree_oracle.hpp",
@@ -92,10 +92,14 @@
     "repository_test_cmake_edits": false
   },
   "separate_frontend_work": "authorized public frontend integration Original is separate body and not part of this CORE freeze",
-  "revision": 2,
+  "revision": 3,
   "supersedes": {
-    "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/CORE-MANIFEST-r1.json",
-    "sha256": "91d371f31ba1cbeec40a1466dbd87074b0d0c39ba01807989346c86e397cc730"
+    "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/CORE-MANIFEST-r2.json",
+    "sha256": "6995568b8be399bcbd6883de0efbade723d99e51fc52b3ba32b0979acb7a89b9"
   },
-  "authorized_delta": "Root-approved defensive carrier logical-leaf rank guard before test-side 64-bit shift; no expected math/case or other semantics changed; no native build/run yet."
+  "authorized_delta": "Root-authorized public-contract repair: identity_graft bijectively matches canonical builder ports to selected original parts by exact member sets, then checks matched cut/role; choices remain in builder ordinal order. Expected math, 159 construction attempts and all fixture cases held.",
+  "preserved_predecessor_body": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/test_rs_local_construction_original.r2.cpp",
+    "sha256": "28fed55938b03f26e8cfd08a892969e6f358960ffbcedd563c7c29ed74ccda9c"
+  }
 }

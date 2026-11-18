@@ -127,12 +127,17 @@ void identity_graft(const rs_local_construction& c,const Tree& t,const Facts& fa
   error err{};memory_budget domain{roomy},query{roomy},output{roomy};rs_conditional_chart_builder builder;
   rs_conditional_chart_update_metrics built{};
   API(builder.initialize(*c.carrier_view(),nullptr,0,c.plan(),c.plan_count(),c.band(),domain,query,{},built,err));
-  std::vector<rs_conditional_chart_choice> choices;
+  std::vector<rs_conditional_chart_choice> choices;std::vector<bool> matched(c.plan_count());
   for(size_t i=0;i<c.plan_count();++i){rs_conditional_port_metrics p{};API(builder.inspect_port(i,p,err));
-    REQUIRE(p.carrier_cut==c.plan()[i].carrier_cut&&p.role==rs_conditional_port_role::mandatory);
-    auto expected=facts.members[size_t(c.selected_original_node(i))];std::sort(expected.begin(),expected.end());std::vector<uint64_t> actual;
+    std::vector<uint64_t> actual;
     for(uint64_t k=0;k<p.leaves;++k){uint64_t rank{};API(builder.inspect_member(i,k,rank,err));actual.push_back(rank);}
-    std::sort(actual.begin(),actual.end());REQUIRE(actual==expected);choices.push_back({i,0,0,0});}
+    std::sort(actual.begin(),actual.end());size_t selected=c.plan_count();
+    for(size_t part=0;part<c.plan_count();++part){auto expected=facts.members[size_t(c.selected_original_node(part))];std::sort(expected.begin(),expected.end());
+      if(actual==expected){REQUIRE(selected==c.plan_count());selected=part;}}
+    REQUIRE(selected<c.plan_count()&&!matched[selected]);matched[selected]=true;
+    REQUIRE(p.carrier_cut==c.plan()[selected].carrier_cut&&p.role==rs_conditional_port_role::mandatory);
+    choices.push_back({i,0,0,0});}
+  REQUIRE(std::count(matched.begin(),matched.end(),true)==int(c.plan_count()));
   rs_conditional_chart_query_metrics bound{};
   API(builder.bound_prefix(choices.data(),choices.size(),query,{},bound,err));
   REQUIRE(bound.completed&&bound.prefix.present&&bound.prefix.lower_bound==score.total);
