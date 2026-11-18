@@ -83,6 +83,7 @@ struct rs_local_part_round_limits;struct rs_local_part_round_metrics;struct rs_l
 struct rs_local_repartition_limits;struct rs_local_repartition_metrics;
 struct rs_local_seam_round_limits;struct rs_local_seam_round_metrics;
 struct rs_local_session_limits;struct rs_local_session_metrics;
+struct rs_local_session_used_locus;
 struct rs_local_enrichment_limits;struct rs_local_enrichment_metrics;struct rs_local_enrichment_summary;
 enum class rs_local_refinement_outcome : uint8_t;
 // Process-local guard, valid only within this native owner's C++ lifetime.
@@ -254,6 +255,13 @@ class rs_local_domain {
   rs_scaffold_outcome advance_session(uint64_t max_steps,rs_local_session_metrics&,
       error&,ogi::stop_token={}) noexcept;
   bool inspect_session(rs_local_session_metrics&,error&) const noexcept;
+  // Read the retained full-line session's USED bank, distinct from acquisition
+  // inspect_locus history. Active, stopped and completed policies are readable;
+  // no/scoped/discarded policy is unsupported. These getters allocate nothing,
+  // spend no W/P/J, mutate no owner state and preserve outputs on failure.
+  bool inspect_session_used_locus_count(uint64_t&,error&) const noexcept;
+  bool inspect_session_used_locus(uint64_t,rs_local_session_used_locus&,error&) const noexcept;
+  bool inspect_session_used_locus_member(uint64_t locus,uint64_t ordinal,uint64_t&,error&) const noexcept;
   bool discard_session(rs_local_session_metrics&,error&) noexcept;
   // Inside-only residual minus the actual mask hitting-set floor. Diagnostic,
   // never a pruning rule or a heuristic part-selection authority.

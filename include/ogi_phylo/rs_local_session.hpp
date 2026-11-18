@@ -6,6 +6,9 @@
 
 namespace ogi_phylo {
 enum class rs_local_session_profile : uint8_t {scoped_controller,full_line};
+// One durable USED row. MEMBERS is its exact stored member count; the separate
+// member getter returns canonical global logical ranks in ascending order.
+struct rs_local_session_used_locus {uint64_t part_key{},revision{},members{};};
 enum class rs_local_session_completion : uint8_t {none,scoped_schedule,full_line_schedule,full_line_neighborhood};
 enum class rs_local_line_probe_result : uint8_t {none,improved,uncensored_refutation,censored};
 enum class rs_local_line_part_stop : uint8_t {

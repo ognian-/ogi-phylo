@@ -771,4 +771,37 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
   if(!okay&&!cancelled)return rs_scaffold_outcome::unavailable;
   return report.completed?rs_scaffold_outcome::complete:rs_scaffold_outcome::retained_incomplete;
 }
+bool rs_local_domain::inspect_session_used_locus_count(uint64_t& out,error& err) const noexcept {
+  err={};
+  if(!data_)return fail(err,errc::invalid_graph,0,"session USED history needs a ready domain");
+  const auto& session=data_->cursor.session;
+  if(!session.initialized||session.progress.operation.profile!=rs_local_session_profile::full_line)
+    return fail(err,errc::unsupported,0,"session USED history needs a retained full-line policy");
+  out=session.used_loci.size();return true;
+}
+bool rs_local_domain::inspect_session_used_locus(uint64_t index,rs_local_session_used_locus& out,error& err) const noexcept {
+  err={};
+  if(!data_)return fail(err,errc::invalid_graph,0,"session USED history needs a ready domain");
+  const auto& session=data_->cursor.session;
+  if(!session.initialized||session.progress.operation.profile!=rs_local_session_profile::full_line)
+    return fail(err,errc::unsupported,0,"session USED history needs a retained full-line policy");
+  if(index>=session.used_loci.size())return fail(err,errc::invalid_graph,index,"session USED locus is absent");
+  const auto& row=session.used_loci[size_t(index)];
+  if(row.first>session.used_members.size()||row.count>session.used_members.size()-row.first)
+    return fail(err,errc::invalid_graph,index,"session USED member span is invalid");
+  out={row.part_key,row.revision,row.count};return true;
+}
+bool rs_local_domain::inspect_session_used_locus_member(uint64_t locus,uint64_t ordinal,uint64_t& out,error& err) const noexcept {
+  err={};
+  if(!data_)return fail(err,errc::invalid_graph,0,"session USED history needs a ready domain");
+  const auto& session=data_->cursor.session;
+  if(!session.initialized||session.progress.operation.profile!=rs_local_session_profile::full_line)
+    return fail(err,errc::unsupported,0,"session USED history needs a retained full-line policy");
+  if(locus>=session.used_loci.size())return fail(err,errc::invalid_graph,locus,"session USED locus is absent");
+  const auto& row=session.used_loci[size_t(locus)];
+  if(row.first>session.used_members.size()||row.count>session.used_members.size()-row.first)
+    return fail(err,errc::invalid_graph,locus,"session USED member span is invalid");
+  if(ordinal>=row.count)return fail(err,errc::invalid_graph,ordinal,"session USED member is absent");
+  out=session.used_members[size_t(row.first+ordinal)];return true;
+}
 } // namespace ogi_phylo
