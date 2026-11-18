@@ -1,0 +1,134 @@
+PUBLIC DECLARATIONS rs_local_contributors.hpp:1..94
+1: #pragma once
+2: #include <ogi_phylo/rs_conditional_chart.hpp>
+3: #include <ogi_phylo/rs_locus_trajectory.hpp>
+4: #include <ogi_phylo/rs_locus_round.hpp>
+5: #include <ogi_phylo/rs_checkpoint.hpp>
+6: 
+7: namespace ogi_phylo {
+8: namespace rs_context_detail {struct selected_context_view;}
+9: // Every role is distinct and survives the owner. Existing caller/workspace
+10: // limits apply; this interface creates no larger default memory allowance.
+11: struct rs_local_domain_budgets {
+12:   memory_budget* controller{};memory_budget* domain{};memory_budget* observations{};
+13:   memory_budget* context{};memory_budget* local_owner{};memory_budget* scratch{};
+14:   memory_budget* primary{};memory_budget* alternate{};
+15: };
+16: struct rs_local_domain_allowances {
+17:   uint64_t work_limit{},work_spent{},persistence_limit{},persistence_spent{};
+18: };
+19: // Read-only actual owner accounting. Scaffold/prepared objectives already
+20: // belong to acquisition_trials and must not be counted a second time.
+21: struct rs_local_trial_accounting {
+22:   uint64_t acquisition_trials{},refinement_candidates{},refinement_seed_evaluations{};
+23:   uint64_t joint_trials{},joint_ceiling{};
+24: };
+25: enum class rs_local_attempt_phase : uint8_t {
+26:   none,source_verification,round_admission,selection_index,selection,member_binding,protection,
+27:   context,preparation,seed_binding,search,model_copy,endpoint_binding,projection,merge,
+28:   materialization,winner_verification,rebase,compile,round_verification,epoch_copy,epoch_append,
+29:   inventory,final_verification,reporting,committed
+30: };
+31: // Latest admitted acquisition attempt, process-local and diagnostic only.
+32: // Retries may share locus_ordinal. No members/keys/receipts are borrowed or
+33: // persisted; reset/new initialization/fresh-owner restore leave this empty.
+34: struct rs_local_attempt_metrics {
+35:   rs_local_attempt_phase phase{rs_local_attempt_phase::none};
+36:   rs_local_spr_outcome search_outcome{rs_local_spr_outcome::unavailable};
+37:   rs_local_spr_search_stop search_stop{rs_local_spr_search_stop::none};
+38:   errc source_error{errc::none},search_error{errc::none},failure_code{errc::none};
+39:   uint64_t locus_ordinal{},input_revision{},work_before_spent{},work_after_spent{};
+40:   uint64_t source_work{},context_work{},preparation_work{},search_work{};
+41:   uint64_t member_count{},local_nodes{},classes{},active_classes{},invariant_classes{};
+42:   uint64_t starts_attempted{},starts_finished{},start_duplicates{},sweeps_attempted{},sweeps_completed{},moves_scored{};
+43:   uint64_t local_endpoints{},selected_endpoints{};
+44:   // Partial preparation counters are observations, not a complete partition
+45:   // unless profile_complete. Search retention is not a committed locus.
+46:   bool present{},phase_completed{},selected{},context_entered{},context_complete{};
+47:   bool preparation_entered{},preparation_complete{},profile_complete{};
+48:   bool search_entered{},search_returned{},search_retained{},committed{},cancelled{};
+49: };
+50: struct rs_local_domain_metrics {
+51:   rs_local_spr_outcome outcome{rs_local_spr_outcome::unavailable};
+52:   rs_locus_trajectory_stop stop{rs_locus_trajectory_stop::none};error stop_error{};
+53:   rs_local_domain_allowances allowances{};
+54:   uint64_t revision{},leaves{},sites{},classes{},ports{},partitions{},contexts{};
+55:   uint64_t logical_local_entries{},legacy_donors{},carrier_handles{},whole_backings{};
+56:   uint64_t loci{},moves{},starts{},adoptions{},next_rng{},score{},ua{};
+57:   uint64_t changed_parts{},new_contexts{},no_change{},outside_projections{},retired_ports{},retired_contexts{};
+58:   uint64_t work{},copy_bytes{},domain_current_bytes{},domain_peak_bytes{},controller_current_bytes{};
+59:   bool ready{},completed{},retained{},published{},cancelled{};
+60:   rs_local_attempt_metrics attempt{};
+61: };
+62: struct rs_local_locus_metrics {
+63:   rs_locus_selection_metrics selection{};
+64:   rs_local_spr_search_metrics search{};
+65:   uint64_t initial_rng{},next_rng{},moves{},starts{},new_contexts{},changed_parts{},member_count{},score{},ua{};
+66:   bool committed{},adopted{},outside_changed{},no_change{},detail_available{};
+67: };
+68: struct rs_local_domain_persistence_metrics {
+69:   rs_local_domain_metrics domain{};
+70:   rs_checkpoint_metrics carrier{};
+71:   uint64_t work{},bytes{},identity_work{},value_work{},epoch_work{},rebuild_work{},copy_bytes{};
+72:   bool attempted{},completed{},published{},restored{},cancelled{},temporary_created{},temporary_cleaned{};
+73: };
+74: class rs_local_domain;
+75: struct rs_local_refinement_seed;struct rs_local_refinement_limits;struct rs_local_refinement_metrics;
+76: struct rs_local_refinement_summary;struct rs_local_fork_request;struct rs_local_fork_metrics;
+77: struct rs_local_prepared_start;struct rs_local_prepared_limits;struct rs_local_prepared_metrics;
+78: struct rs_local_prepared_quantum;
+79: struct rs_scaffold_nni_spec;struct rs_scaffold_nni_limits;struct rs_local_scaffold_metrics;
+80: struct rs_scaffold_spr_limits;
+81: struct rs_local_rich_sweep_limits;struct rs_local_rich_sweep_metrics;
+82: struct rs_local_part_round_limits;struct rs_local_part_round_metrics;struct rs_local_split_metrics;
+83: struct rs_local_repartition_limits;struct rs_local_repartition_metrics;
+84: struct rs_local_seam_round_limits;struct rs_local_seam_round_metrics;
+85: struct rs_local_session_limits;struct rs_local_session_metrics;
+86: struct rs_induced_limits;struct rs_local_induced_metrics;struct rs_local_induced_observer;
+87: struct rs_local_session_used_locus;
+88: struct rs_local_enrichment_limits;struct rs_local_enrichment_metrics;struct rs_local_enrichment_summary;
+89: enum class rs_local_refinement_outcome : uint8_t;
+90: // Process-local guard, valid only within this native owner's C++ lifetime.
+91: // It is neither a version pin nor saved query authority.
+92: struct rs_local_query_basis {
+93:   const rs_local_domain* owner{};uint64_t generation{},revision{};
+94: };
+PUBLIC DECLARATIONS rs_local_contributors.hpp:264..301
+264:       rs_local_seam_round_limits,rs_local_seam_round_metrics&,error&,ogi::stop_token={}) noexcept;
+265:   // A durable logical schedule; numerical preparation is rebuilt and paid.
+266:   bool begin_session(rs_local_query_basis,rs_local_session_limits,
+267:       rs_local_session_metrics&,error&,ogi::stop_token={}) noexcept;
+268:   rs_scaffold_outcome advance_session(uint64_t max_steps,rs_local_session_metrics&,
+269:       error&,ogi::stop_token={}) noexcept;
+270:   bool inspect_session(rs_local_session_metrics&,error&) const noexcept;
+271:   // Read the retained full-line session's USED bank, distinct from acquisition
+272:   // inspect_locus history. Active, stopped and completed policies are readable;
+273:   // no/scoped/discarded policy is unsupported. These getters allocate nothing,
+274:   // spend no W/P/J, mutate no owner state and preserve outputs on failure.
+275:   bool inspect_session_used_locus_count(uint64_t&,error&) const noexcept;
+276:   bool inspect_session_used_locus(uint64_t,rs_local_session_used_locus&,error&) const noexcept;
+277:   bool inspect_session_used_locus_member(uint64_t locus,uint64_t ordinal,uint64_t&,error&) const noexcept;
+278:   bool discard_session(rs_local_session_metrics&,error&) noexcept;
+279:   // Inside-only residual minus the actual mask hitting-set floor. Diagnostic,
+280:   // never a pruning rule or a heuristic part-selection authority.
+281:   bool diagnose_parts(rs_local_query_basis,rs_context_limits,rs_local_split_metrics&,
+282:       error&,ogi::stop_token={}) noexcept;
+283:   // Exact arbitrary-member image of the current accumulated grammar. Rows are
+284:   // classwise relaxations; they confer no coherent whole-witness authority.
+285:   // Synchronous temporary storage retires on return. Actual WORK remains paid;
+286:   // the carrier, grammar, revision, RNG and objective history stay unchanged.
+287:   bool induced_response(rs_local_query_basis,const uint64_t*,size_t,rs_induced_limits,
+288:       rs_local_induced_metrics&,error&,ogi::stop_token={},
+289:       const rs_local_induced_observer* =nullptr) noexcept;
+290:   // Decimal CSV payload, parsed under the same operation/cumulative WORK cap.
+291:   bool induced_response_csv(rs_local_query_basis,const char*,size_t,rs_induced_limits,
+292:       rs_local_induced_metrics&,error&,ogi::stop_token={},
+293:       const rs_local_induced_observer* =nullptr) noexcept;
+294:   rs_local_refinement_outcome refine_part(rs_local_query_basis,uint64_t,
+295:       rs_local_refinement_seed,rs_local_refinement_limits,rs_local_refinement_metrics&,error&,ogi::stop_token={}) noexcept;
+296:   bool inspect_refinement(rs_local_refinement_summary&,error&) const noexcept;
+297:   // One prepared owner pins an unchanged carrier, exact part and protection.
+298:   // Advance preserves the actual next neighborhood and cumulative work/trials.
+299:   // Publish stages its complete bounded union once, then retires preparation.
+300:   // Query, acquisition and checkpoint are fenced until publish or discard.
+301:   bool begin_prepared_refinement(rs_local_query_basis,uint64_t,const rs_local_prepared_start*,size_t,
