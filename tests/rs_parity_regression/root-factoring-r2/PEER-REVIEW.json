@@ -1,0 +1,21 @@
+{
+  "status": "PASS independent Source-blind static review",
+  "reviewer": "full_line_original",
+  "patch_sha256": "54bb3bfed5f1d7d36be13fec314b3cc0f709cab5ea2d631ff9f0ef6d660893a7",
+  "reviewed": [
+    "RATIONALE.md",
+    "root-factoring.patch",
+    "BODY-FREEZE.json",
+    "frozen original and candidate body hashes"
+  ],
+  "findings": [
+    "Exact root production now uses prefix-decodable ordered annotation keys with distinct logical-leaf0, binary1 and selected-reference2 member atoms. Child language growth does not alter a reference atom.",
+    "Each actual row contributes only its complete correlated L/R product before exact-key set union; equal-size plus inclusion proves exact annotation-language equality without imposing row factorization.",
+    "Expanded displayed-language inclusion separately preserves all expected trees while allowing legitimate child arrivals. Exact member/role/immediate-parent checks remain.",
+    "The patch changes one closed Original header only; original caller and independent factor/correlation example bodies are held by the freeze. No numerical, budget, observation or lifetime control is replaced."
+  ],
+  "superseded_concern": "r1 expanded-child equality issue is resolved by opaque exact-production reference atoms.",
+  "native_operations": 0,
+  "repository_mutations": 0,
+  "production_private_source_or_raw_access": false
+}

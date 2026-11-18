@@ -8,16 +8,20 @@ inline b::catalog factor_original_whole(const b::catalog& old,const b::tree& ori
  for(const auto& p:old.ports){ACONT(p.mask!=universe);auto copy=p;if(copy.parent==b::none)copy.parent=universe;out.ports.push_back(static_cast<b::port&&>(copy));}
  const auto& n=original.nodes[original.root];ACONT(n.leaf<0);b::partition partition{};partition.mask[0]=b::members(original,n.left);partition.mask[1]=b::members(original,n.right);partition.side[0].push_back(domain_original::project(original,n.left,out,0));partition.side[1].push_back(domain_original::project(original,n.right,out,0));out.ports[0].partitions.push_back(static_cast<b::partition&&>(partition));out.words_available=false;b::validate_catalog_references(out);return out;
 }
+// The synthetic root production is exact while child families may grow.
+// Preserve logical leaves and selected-reference MEMBER keys as distinct atoms;
+// compare each complete correlated row's annotated displays before their union.
+inline bool includes_display_keys(const b::sequence<b::key>& expected,const b::sequence<b::key>& actual){for(const auto& wanted:expected){bool found{};for(const auto& observed:actual)found=found||b::equal(wanted,observed);if(!found)return false;}return true;}
+inline b::key annotated_context_key(const b::context& value,size_t at){ACONT(at<value.nodes.size());const auto& n=value.nodes[at];if(n.kind==rs_conditional_annotation_kind::binary){ACONT(n.left<at&&n.right<at);return b::binary_key(annotated_context_key(value,size_t(n.left)),annotated_context_key(value,size_t(n.right)));}ACONT(n.kind==rs_conditional_annotation_kind::logical_leaf||n.kind==rs_conditional_annotation_kind::selected_reference);b::key out{};out.words[out.count++]=n.kind==rs_conditional_annotation_kind::logical_leaf?0:2;out.words[out.count++]=n.value;return out;}
+inline b::sequence<b::key> annotated_port_keys(const b::port& port){b::sequence<b::key> out{};for(const auto& part:port.partitions)for(const auto& left:part.side[0])for(const auto& right:part.side[1]){ACONT(left.nodes.size()&&right.nodes.size());b::unique_key(out,b::binary_key(annotated_context_key(left,left.nodes.size()-1),annotated_context_key(right,right.nodes.size()-1)));}return out;}
 inline void exact_port_value(const b::port& expected,const b::port& actual){
- ACONT(expected.mask==actual.mask&&expected.parent==actual.parent&&expected.role==actual.role&&expected.partitions.size()==actual.partitions.size());
- for(const auto& part:expected.partitions){unsigned matches{};for(const auto& observed:actual.partitions)if(part.mask[0]==observed.mask[0]&&part.mask[1]==observed.mask[1]){++matches;for(unsigned side=0;side<2;++side){ACONT(part.side[side].size()==observed.side[side].size());for(const auto& context:part.side[side]){unsigned contexts{};for(const auto& value:observed.side[side])contexts+=unsigned(b::same_context(context,value));ACONT(contexts==1);}}}ACONT(matches==1);}
+ ACONT(expected.mask==actual.mask&&expected.parent==actual.parent&&expected.role==actual.role);const auto left=annotated_port_keys(expected),right=annotated_port_keys(actual);ACONT(left.size()==right.size()&&includes_display_keys(left,right));
 }
-inline bool includes_contexts(const b::sequence<b::context>& expected,const b::sequence<b::context>& actual){for(const auto& context:expected){bool found{};for(const auto& value:actual)found=found||b::same_context(context,value);if(!found)return false;}return true;}
-// Every old rectangle must fit one complete actual row. Separate arrival rows
-// may share the bipartition; their left/right factors are never unioned here.
+// Complete displayed-language inclusion expands child definitions. One expected
+// rectangle may be covered by several actual rows and new child arrivals.
 inline bool includes_correlated_catalog(const b::catalog& expected,const b::catalog& actual){
- for(const auto& port:expected.ports){const b::port* observed{};for(const auto& value:actual.ports)if(value.mask==port.mask){if(observed)return false;observed=&value;}if(!observed||observed->role!=port.role||observed->parent!=port.parent)return false;
-  for(const auto& row:port.partitions){bool complete_row{};for(const auto& candidate:observed->partitions)if(row.mask[0]==candidate.mask[0]&&row.mask[1]==candidate.mask[1]&&includes_contexts(row.side[0],candidate.side[0])&&includes_contexts(row.side[1],candidate.side[1])){complete_row=true;break;}if(!complete_row)return false;}
+ for(size_t p=0;p<expected.ports.size();++p){const auto& port=expected.ports[p];size_t q=actual.ports.size();for(size_t n=0;n<actual.ports.size();++n)if(actual.ports[n].mask==port.mask){if(q!=actual.ports.size())return false;q=n;}if(q==actual.ports.size()||actual.ports[q].role!=port.role||actual.ports[q].parent!=port.parent)return false;
+  if(!includes_display_keys(b::displayed_port_keys(expected,p),b::displayed_port_keys(actual,q)))return false;
  }return true;
 }
 inline void correlated_matcher_examples(){

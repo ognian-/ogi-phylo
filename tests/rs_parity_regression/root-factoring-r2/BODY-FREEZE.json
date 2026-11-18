@@ -1,0 +1,33 @@
+{
+  "kind": "narrow Original root-factoring comparator successor",
+  "version": 2,
+  "supersedes": "../root-factoring-r1/BODY-FREEZE.json",
+  "superseded_reason": "r1 expanded child families when checking exact root production; legitimate child arrivals must remain admitted",
+  "source_root": "/home/ogi-agent/github/ogi-phylo-app376",
+  "native_operations": 0,
+  "repo_mutations": 0,
+  "files": [
+    {
+      "path": "tests/rs_controller_original/root_factoring.hpp",
+      "before_sha256": "b76736e66871269f2349cb4a8fd9c18764ae7f767acbb2e6e311aa1a2d86cf87",
+      "candidate_sha256": "e35fb07c191e8de8da758a3782814328cf0068ee4727c6e277ca229d7d3f1f82",
+      "before_bytes": 4199,
+      "candidate_bytes": 4888
+    }
+  ],
+  "patch_sha256": "54bb3bfed5f1d7d36be13fec314b3cc0f709cab5ea2d631ff9f0ef6d660893a7",
+  "held_helpers": [
+    {
+      "name": "factor_original_whole",
+      "sha256": "0c6b8b668da60c91049865dbebab73b196f9e1d4917bdb7ae0383df3924a3bcd"
+    },
+    {
+      "name": "correlated_matcher_examples",
+      "sha256": "03c8542453664439606a367c69e0e21a3240fdc876673237cc7d8561b0a23274"
+    }
+  ],
+  "held_single_caller": {
+    "path": "tests/rs_controller_original/test_fast_seam_original.cpp",
+    "sha256": "76e5e43881985dc9a7cb619a6451c4c6f35840584bd354c2a997cca22b00a8a2"
+  }
+}
