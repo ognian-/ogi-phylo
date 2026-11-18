@@ -1,0 +1,24 @@
+{
+  "kind": "narrow independent Source-blind FRONTEND revision3 successor seal",
+  "decision": "ACCEPT FOR ROOT AFFECTED NATIVE QUALIFICATION",
+  "blocking_findings": [],
+  "manifest_sha256": "d5ba095fa8b2e42f2fd7c11d5ccc08b65b0659be177d62dc0808e925ff44818e",
+  "delta_sha256": "3defb3ba3ab87ccc385eaa939370e8c9204dd53423955df086b71083af5e2019",
+  "new_body_sha256": "c76b17ec82db64fa1502954763362ff091b08caf14d969e15dfa5bfbe1469407",
+  "prior_review": "FRONTEND-REVIEW-r2.json",
+  "checks": {
+    "all_current_manifest_file_hashes_match": true,
+    "only_cpp_delta_is_trajectory_whole_minimum_2_to_3": true,
+    "exact_reverse_replacement_restores_full_r2_body_bytes": true,
+    "constructor_band_2_3_held": true,
+    "maximum_locus3_retain2_and_all_other_policy_fields_held": true,
+    "six_name_fixture_independent_TOTAL28_UA2_and_all_cases_held": true,
+    "other_manifest_files_held": true
+  },
+  "rationale": "The native Legacy local-search locus admission minimum is3 under Root public clarification. This trajectory limit is distinct from the constructor carve band2..3: both exact original P3 and Q2 parts remain selected and checked, while the acquisition policy validly admits only size3 loci. The frontend campaign performs advance0 only, so this corrects initial typed-policy admission without altering any independent construction, observation, topology, scoring, expression, framing, failure or lifetime expectation.",
+  "prior_failure": "Root reports one preserved first frontend native admission failure; reviewer did not inspect raw evidence",
+  "native_operations": 0,
+  "production_source_access": false,
+  "raw_runtime_access": false,
+  "body_edits": false
+}

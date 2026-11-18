@@ -84,7 +84,7 @@ rs_locus_trajectory_limits trajectory() {
   result.max_loci=4;
   result.domain=rs_locus_search_domain::whole_locus;
   result.endpoint_storage=rs_locus_endpoint_storage::owned_local;
-  result.whole={2,3,2};
+  result.whole={3,3,2};
   result.search.local.kernel.work.max_work=work;
   result.search.local.kernel.tile_classes=4;
   result.search.local.max_trials=trials;

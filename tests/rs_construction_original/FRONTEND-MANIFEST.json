@@ -1,7 +1,7 @@
 {
   "kind": "frozen SOURCE-BLIND Original workspace/authored/machine construction integration packet",
-  "revision": 2,
-  "frozen_utc": "2026-11-18T06:12:38.701486+00:00",
+  "revision": 3,
+  "frozen_utc": "2026-11-18T06:24:10.174163+00:00",
   "public_production_gate": "61a46a7 reviewed Release larch3/authored compiled PASS",
   "native_parent": {
     "source": "test_rs_construction_frontend_original.cpp",
@@ -12,12 +12,12 @@
     "framed_requests": 5,
     "positive_search_advances": 0
   },
-  "runtime_status": "NOT BUILT / NOT RUN by Original authors; Root owns separate independent review, registration, builds, native runs and sanitizers",
+  "runtime_status": "Root reported first frontend native run failed typed fresh-carve policy admission: local experiment policy exceeds its bounded route. Public Legacy minimumlocus3 excludes test value2. Revision3 awaits narrow independent seal and Root affected qualification. Original author did not compile/run or inspect raw native logs; no Production change established.",
   "files": [
     {
       "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/test_rs_construction_frontend_original.cpp",
       "bytes": 53040,
-      "sha256": "f55202794430fadd21e15e513ec31dbf26de07ea1f38b1025c3df3fe6b728b44"
+      "sha256": "c76b17ec82db64fa1502954763362ff091b08caf14d969e15dfa5bfbe1469407"
     },
     {
       "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/FRONTEND-README.md",
@@ -86,5 +86,14 @@
     "revision": 3,
     "manifest_sha256": "20c43da383a5fd10f243d71a40833d2c5da2c13bfe609e489ad19c285612dca9",
     "all_core_manifest_files_match": true
+  },
+  "supersedes": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/FRONTEND-MANIFEST-r2.json",
+    "sha256": "2434ef91582430e9970495d6cb47e2d75461cba45d4934559ec31dce316b3692"
+  },
+  "authorized_delta": "Root-authorized TEST-only native Legacy policy correction: trajectory().whole.min_leaves2\u21923, maximum3 and retain2 unchanged. Constructor band2..3, six-name data, expected math, authored defaults and every other case held.",
+  "preserved_r2_body": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/frontend-r2/test_rs_construction_frontend_original.cpp",
+    "sha256": "f55202794430fadd21e15e513ec31dbf26de07ea1f38b1025c3df3fe6b728b44"
   }
 }

@@ -1,0 +1,19 @@
+{
+  "revision": 3,
+  "authorization": "Root narrow TEST-only valid minimum-locus policy successor after actual frontend native runtime1 admission failure",
+  "only_body_change": "trajectory().whole={2,3,2} becomes {3,3,2}",
+  "preserved": {
+    "constructor_band": [
+      2,
+      3
+    ],
+    "six_name_fixture_and_expected_math": true,
+    "all_other_cases_and_authored_defaults": true,
+    "max_locus": 3,
+    "retain_per_locus": 2
+  },
+  "native_compile_run_by_original_author": false,
+  "raw_native_logs_or_source_read_by_original_author": false,
+  "production_change": false,
+  "manifest_sha256": "d5ba095fa8b2e42f2fd7c11d5ccc08b65b0659be177d62dc0808e925ff44818e"
+}
