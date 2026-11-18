@@ -1,0 +1,19 @@
+{
+  "reviewer": "full_line_original; independent Source-blind Original peer",
+  "status": "PASS static semantic review",
+  "patch_sha256": "cd71f85445b55bbf1a9c61a716ac23b83bd07b4e719490393ee02da0072d452a",
+  "reviewed": [
+    "RATIONALE.md",
+    "catalog-language.patch",
+    "BODY-FREEZE.json",
+    "all eight original/candidate body hashes"
+  ],
+  "findings": [
+    "Each partition contributes its own correlated left-by-right product. Row products are unioned only after complete ordered binary keys are built; the helper never independently unions factors across rows.",
+    "Prefix keys retain leaf rank and both child positions. Selected references recursively expand the exact referenced port language under the existing direct-parent membership check; depth/key/sequence bounds fail explicitly.",
+    "Set inclusion is checked for each retained exact member-set port while role and immediate-parent member keys remain equal. Equality is two-way inclusion; equivalent split/overlap factorization is admitted without adding crossed displays.",
+    "The patch is restricted to semantic comparison/helpers and removes representation-specific unique-equal-mask/count assumptions. Literal construction, donor data, word enumeration/emission, independent scoring, budgets, numeric expectations and test entry points are held.",
+    "Existing public capture and semantic-word checks still validate masks, active mandatory definitions, optional activation and direct references; the new helper is not a substitute for these validity checks."
+  ],
+  "execution": "No native build, probe, scorer or test. No production implementation, private Source packet, raw runtime log, ELF or agent metadata inspected."
+}

@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "artifacts": {
+    "catalog-language.patch": "cd71f85445b55bbf1a9c61a716ac23b83bd07b4e719490393ee02da0072d452a",
+    "BODY-FREEZE.json": "6d71ab8962e03df3c34bd3f5572ab04dc48e5e43fd4a2c8dd60856e191c3b15c",
+    "RATIONALE.md": "eb8c0e638c60eeb520d0366a1fdec427f1efbcfac962a27c728c5aca8ef23708",
+    "semantic-controls.py": "47b1ac47e5c0e18135141c1b70376843c7b2e5358e05870d4efc3fb904695085",
+    "semantic-controls.json": "b734de57c57e045af295415ad2c507622afbe89d372c2059520045d871ed5232"
+  },
+  "all_original_bodies_still_held": true,
+  "native_operations": 0,
+  "repo_mutations": 0
+}

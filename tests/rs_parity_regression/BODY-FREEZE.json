@@ -1,0 +1,64 @@
+{
+  "version": 2,
+  "scope": "Original test helpers only; no repository mutation or native operation",
+  "source_root": "/home/ogi-agent/github/ogi-phylo-app376",
+  "body_files": [
+    {
+      "path": "tests/app386_original/fixture.hpp",
+      "before_sha256": "850d14520d3b778c4dea7751bb83e84aa57b88e3e8c7e9529c147fc8fb8d1517",
+      "candidate_sha256": "22deb84fb294452f55c7af19fa95b99aaedc1ba24d2d4c891a0622e29a3b2558",
+      "before_bytes": 28161,
+      "candidate_bytes": 30518
+    },
+    {
+      "path": "tests/optional_domain_original/app386_original/fixture.hpp",
+      "before_sha256": "850d14520d3b778c4dea7751bb83e84aa57b88e3e8c7e9529c147fc8fb8d1517",
+      "candidate_sha256": "22deb84fb294452f55c7af19fa95b99aaedc1ba24d2d4c891a0622e29a3b2558",
+      "before_bytes": 28161,
+      "candidate_bytes": 30518
+    },
+    {
+      "path": "tests/repartition_original/app386_original/fixture.hpp",
+      "before_sha256": "850d14520d3b778c4dea7751bb83e84aa57b88e3e8c7e9529c147fc8fb8d1517",
+      "candidate_sha256": "22deb84fb294452f55c7af19fa95b99aaedc1ba24d2d4c891a0622e29a3b2558",
+      "before_bytes": 28161,
+      "candidate_bytes": 30518
+    },
+    {
+      "path": "tests/rs_controller_original/app386_original/fixture.hpp",
+      "before_sha256": "e25c279c61c19bd2b333972166e0353326aa0fe262cc546bf1c429af7157530a",
+      "candidate_sha256": "3dc4f07074db50c6d61eb41352446901685ef1337473507a26d008ce8deabfa5",
+      "before_bytes": 28826,
+      "candidate_bytes": 31183
+    },
+    {
+      "path": "tests/optional_domain_original/domain_fixture.hpp",
+      "before_sha256": "7858fcf5a17045aaed1ba25afba880e749d76e2276bb2fb17bdb067bc450aa1f",
+      "candidate_sha256": "e6928101cc5a39b6eb637a16b815d32c1ed4c72c1acf61c5e283f7786d1d0a9e",
+      "before_bytes": 14239,
+      "candidate_bytes": 13910
+    },
+    {
+      "path": "tests/repartition_original/domain_fixture.hpp",
+      "before_sha256": "7858fcf5a17045aaed1ba25afba880e749d76e2276bb2fb17bdb067bc450aa1f",
+      "candidate_sha256": "e6928101cc5a39b6eb637a16b815d32c1ed4c72c1acf61c5e283f7786d1d0a9e",
+      "before_bytes": 14239,
+      "candidate_bytes": 13910
+    },
+    {
+      "path": "tests/rs_controller_original/domain_fixture.hpp",
+      "before_sha256": "e1938788b180011022ad282fe9f31159930eeae1e8c7a5e6bf733564bfedd55f",
+      "candidate_sha256": "1ef87a24c9799939784eb040f5318f2fa71e26779aaadce3675d9194a72e698a",
+      "before_bytes": 14266,
+      "candidate_bytes": 13937
+    },
+    {
+      "path": "tests/repartition_original/repartition_fixture.hpp",
+      "before_sha256": "33fd21ffca6826c26f5504552c44b4465bf198933900e53bb82a179601fee8e3",
+      "candidate_sha256": "3b1407eec0b1866131fea032023ac05f1a4c12d8fd102e6f33b72396d070cd56",
+      "before_bytes": 12873,
+      "candidate_bytes": 11955
+    }
+  ],
+  "patch_sha256": "cd71f85445b55bbf1a9c61a716ac23b83bd07b4e719490393ee02da0072d452a"
+}

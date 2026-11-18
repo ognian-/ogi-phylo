@@ -1,0 +1,17 @@
+{
+  "kind": "host-only symbolic set-algebra controls",
+  "controls": {
+    "old_helper_false_negative": true,
+    "retained_tree_is_subset_of_added_union": true,
+    "diagonal_union_has_exactly_two_displays": true,
+    "merging_correlated_factors_adds_two_crossed_displays": true,
+    "diagonal_and_merged_product_are_unequal": true,
+    "rectangular_product_equals_split_row_union": true,
+    "overlapping_row_union_ignores_multiplicity": true,
+    "row_and_option_order_do_not_change_set": true,
+    "left_and_right_orientation_is_preserved": true,
+    "missing_old_correlated_pair_is_detected": true,
+    "selected_reference_expands_to_same_inline_tree": true
+  },
+  "passed": 11
+}
