@@ -592,8 +592,8 @@ struct rs_local_spr::state {
     const bool scanned=scan(limits,best,chosen_cut,chosen_target,report,err,trial_limited,nullptr,completed_trials,
       rs_local_prepared_spr_policy::first_improving_cut,&scope,&outside,cursor,cut_quota);
     if(outside.serial.capacity()){
-      report.work+=2;outside.serial=buffer<cost_row>{*scratch,true};scratch->note_copy(sizeof(buffer<cost_row>));
-      if(!add(report.batch.copy_bytes,sizeof(buffer<cost_row>),err))return decision::invalid;
+      report.work+=2;outside.serial=buffer<rs_context_detail::message>{*scratch,true};scratch->note_copy(sizeof(buffer<rs_context_detail::message>));
+      if(!add(report.batch.copy_bytes,sizeof(buffer<rs_context_detail::message>),err))return decision::invalid;
     }
     if(scanned)return cursor&&cursor->yielded?decision::yielded:scope;
     return err.code==errc::resource_limit?decision::interrupted:decision::invalid;

@@ -5,6 +5,7 @@ namespace ogi_phylo::rs_local_spr_execution_detail {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 using rs_context_detail::cost_row;
+using rs_context_detail::message;
 using rs_context_detail::meter;
 using rs_context_detail::sum_cost;
 bool add(uint64_t& value,uint64_t amount,error& err) noexcept {
@@ -62,7 +63,7 @@ bool freeze(const cut_plan& plan,uint64_t offset,uint64_t columns,numeric_buffer
         compact,raw,work,report.frozen_cells);
     if(!loaded)return false;
     // Existing fixed-inside leaves calculate exact unit-edge responses. Expand
-    // those into four full-width costs; outside rows are never compressed.
+    // those into four full-width costs for the existing frozen/prune banks.
     for(size_t id=0;id<tree.nodes.size();++id)for(uint64_t col=0;col<columns;++col){
       const auto& message=compact[size_t(id*stride+col)];
       if(!message.states||message.states>15||message.minimum==none)
@@ -154,13 +155,56 @@ bool residual_member(const batch_plan& batch,const cut_plan& cut,uint64_t id) no
     !(batch.enter[size_t(cut.cut)]<=batch.enter[size_t(id)]&&
       batch.enter[size_t(id)]<batch.leave[size_t(cut.cut)]);
 }
-bool publish_outside(cost_row* destination,const cost_row& value,meter& work,
+bool expand_outside(const message& value,cost_row& out,meter& work) noexcept {
+  if(!work.take())return false;
+  if(!value.states||value.states>15||value.minimum==none)
+    return fail(work.err,errc::invalid_graph,0,"RS local packed outside response is invalid");
+  for(unsigned state=0;state<4;++state)
+    if(!work.take()||!sum_cost(value.minimum,uint64_t(!(value.states&(1u<<state))),out.cost[state],work.err))return false;
+  return true;
+}
+bool pack_outside(const cost_row& value,message& out,meter& work) noexcept {
+  auto minimum=none;uint8_t states{};
+  for(unsigned state=0;state<4;++state){
+    if(!work.take())return false;
+    const auto cost=value.cost[state];
+    if(cost<minimum){minimum=cost;states=uint8_t(1u<<state);}
+    else if(cost==minimum)states=uint8_t(states|(1u<<state));
+  }
+  if(minimum==none)return fail(work.err,errc::invalid_graph,0,"RS local outside response has no finite state");
+  // Root D is itself a unit-edge transform, including the reference-UA
+  // attachment. Check the full row; no arbitrary boundary is projected.
+  for(unsigned state=0;state<4;++state){uint64_t exact{};
+    if(!work.take()||!sum_cost(minimum,uint64_t(!(states&(1u<<state))),exact,work.err))return false;
+    if(value.cost[state]!=exact)
+      return fail(work.err,errc::invalid_graph,0,"RS local outside response is not a unit-edge message");
+  }
+  out={minimum,states};return true;
+}
+bool combine_outside(const message& left,const cost_row& right,message& out,meter& work) noexcept {
+  cost_row full{};if(!expand_outside(left,full,work))return false;
+  uint64_t joined[4]{};auto minimum=none;uint8_t states{};
+  for(unsigned state=0;state<4;++state){
+    if(!work.take()||!sum_cost(full.cost[state],right.cost[state],joined[state],work.err))return false;
+    if(joined[state]<minimum){minimum=joined[state];states=uint8_t(1u<<state);}
+    else if(joined[state]==minimum)states=uint8_t(states|(1u<<state));
+  }
+  // min_t(joined[t]+[a!=t]) is exactly minimum+[a not in states].
+  // The old sixteen-state transform also checked joined[t]+1 for every t,
+  // including losing colors. Preserve those overflow guards once per state.
+  for(unsigned state=0;state<4;++state){uint64_t finite{};
+    if(!work.take()||!sum_cost(joined[state],1,finite,work.err))return false;
+  }
+  if(minimum==none)return fail(work.err,errc::invalid_graph,0,"RS local outside response has no finite state");
+  out={minimum,states};return true;
+}
+bool publish_outside(message* destination,const message& value,meter& work,
     rs_local_spr_score_metrics& report) noexcept {
-  if(!work.take(4))return false;
+  if(!work.take(2))return false;
   uint64_t copies{};
-  if(!checked_add(report.batch.copy_bytes,sizeof(cost_row),copies))
+  if(!checked_add(report.batch.copy_bytes,sizeof(message),copies))
     return fail(work.err,errc::overflow,0,"RS local outside copy count overflows");
-  ::new(static_cast<void*>(destination)) cost_row{value};
+  ::new(static_cast<void*>(destination)) message{value};
   report.batch.copy_bytes=copies;return true;
 }
 }
@@ -208,10 +252,11 @@ bool prepare_outside(const batch_plan& batch,const cut_plan& cut,uint64_t offset
            batch.leave[size_t(id)]>batch.leave[size_t(node.parent)])))
         return fail(work.err,errc::invalid_graph,id,"RS local outside rooted interval is invalid");
       if(!residual_member(batch,cut,id))continue;
-      cost_row value{};
+      message value{};
       if(id==root){
-        for(unsigned state=0;state<4;++state)value.cost[state]=context->incoming[state];
-        if(!add(report.reused_rows,1,work.err))return false;
+        cost_row incoming{};
+        for(unsigned state=0;state<4;++state)incoming.cost[state]=context->incoming[state];
+        if(!add(report.reused_rows,1,work.err)||!pack_outside(incoming,value,work))return false;
       }else{
         auto parent=node.parent;if(parent==suppressed)parent=grand;
         if(parent>=id||!residual_member(batch,cut,parent))
@@ -227,7 +272,7 @@ bool prepare_outside(const batch_plan& batch,const cut_plan& cut,uint64_t offset
         if(other<=parent||!residual_member(batch,cut,other))
           return fail(work.err,errc::invalid_graph,id,"RS local outside sibling is not residual");
         if(!add(report.reused_rows,2,work.err)||
-           !combine(batch.outside[size_t(parent*rows.stride+col)],residual(other,col),value,work))return false;
+           !combine_outside(batch.outside[size_t(parent*rows.stride+col)],residual(other,col),value,work))return false;
       }
       if(!publish_outside(batch.outside.data+size_t(id*rows.stride+col),value,work,report)||
          !add(report.patched_cells,1,work.err))return false;
@@ -243,12 +288,13 @@ bool target_prepared(const batch_plan& batch,const cut_plan& cut,uint64_t target
   const auto col=column-rows.offset;
   const auto& f=rows.frozen[size_t(cut.cut*rows.stride+col)];
   const auto& m=cut.patched[size_t(target)]?rows.prune[size_t(target*rows.stride+col)]:rows.frozen[size_t(target*rows.stride+col)];
-  const auto& h=batch.outside[size_t(target*rows.stride+col)];
+  const auto& packed=batch.outside[size_t(target*rows.stride+col)];
   if(!work.take()||!add(report.patched_cells,1,work.err)||!add(report.reused_rows,3,work.err))return false;
   // Preserve the old combine's checked F+M prefix, even for a losing color.
   uint64_t pair[4]{};
   for(unsigned state=0;state<4;++state)
     if(!work.take()||!sum_cost(f.cost[state],m.cost[state],pair[state],work.err))return false;
+  cost_row h{};if(!expand_outside(packed,h,work))return false;
   auto best=none;
   for(unsigned state=0;state<4;++state){
     uint64_t value{};
@@ -305,7 +351,7 @@ bool scratch_plan(uint64_t nodes,uint64_t width,size_t lanes,uint64_t targets,ui
   uint64_t jobs{};bytes=0;
   if(!bank||!checked_mul(lanes,sizeof(job),jobs)||!charge(*bank,bytes)||!charge(jobs,bytes))return false;
   if(outside){
-    const auto owners=ogi::owned_object_array<buffer<cost_row>>::allocation_bytes(lanes);
+    const auto owners=ogi::owned_object_array<buffer<message>>::allocation_bytes(lanes);
     const auto views=ogi::owned_object_array<batch_plan>::allocation_bytes(lanes);
     if(!owners||!views||!charge(*owners,bytes)||!charge(*views,bytes))return false;
   }
@@ -316,7 +362,7 @@ bool scratch_plan(uint64_t nodes,uint64_t width,size_t lanes,uint64_t targets,ui
        !checked_mul(targets,sizeof(uint64_t),totals)||compact>__SIZE_MAX__||plane>__SIZE_MAX__||
        raw>__SIZE_MAX__||totals>__SIZE_MAX__||!charge(compact,bytes)||!charge(raw,bytes)||
        !charge(plane,bytes)||!charge(plane,bytes)||!charge(totals,bytes)||
-       (outside&&!charge(plane,bytes)))return false;
+       (outside&&!charge(compact,bytes)))return false;
   }
   return true;
 }
@@ -348,7 +394,7 @@ bool preparation_token(context& owner,batch_preparation* batch) noexcept {
 }
 bool outside_metadata(batch_scratch& storage,error& err) noexcept {
   uint64_t owners{},views{},bytes{};
-  if(!checked_mul(storage.outside.capacity(),sizeof(buffer<cost_row>),owners)||
+  if(!checked_mul(storage.outside.capacity(),sizeof(buffer<message>),owners)||
      !checked_mul(storage.views.capacity(),sizeof(batch_plan),views)||!checked_add(owners,views,bytes))
     return fail(err,errc::overflow,0,"RS local outside metadata capacity overflows");
   if(bytes>storage.metadata_capacity_bytes)storage.metadata_capacity_bytes=bytes;
@@ -533,9 +579,9 @@ bool execute_batch(context* execution,const batch_plan& plan,numeric_buffers ser
     batch_scratch& storage;rs_local_spr_batch_metrics& report;error& problem;
     ~outside_capacity_observation(){
       uint64_t bytes{};
-      bool valid=checked_mul(storage.serial.capacity(),sizeof(cost_row),bytes);
+      bool valid=checked_mul(storage.serial.capacity(),sizeof(message),bytes);
       for(size_t i=0;i<storage.outside.size();++i){const auto& plane=storage.outside[i];uint64_t part{};
-        valid=checked_mul(plane.capacity(),sizeof(cost_row),part)&&checked_add(bytes,part,bytes)&&valid;}
+        valid=checked_mul(plane.capacity(),sizeof(message),part)&&checked_add(bytes,part,bytes)&&valid;}
       if(!valid){if(problem.code==errc::none)fail(problem,errc::overflow,0,"RS local outside capacity overflows");return;}
       if(bytes>report.outside_capacity_bytes)report.outside_capacity_bytes=bytes;
     }
@@ -609,8 +655,9 @@ bool execute_batch(context* execution,const batch_plan& plan,numeric_buffers ser
   if(active<2)return scalar();
   if(!work.take()||!add(runtime.planning_work,1,work.err))return false;
   // Freeze once per lease, patch ancestors, then scan/prepare H once per cut.
-  // N+4+24*(R-1)+indexed <=25N+indexed. Grafts cost 10+indexed
-  // including their scalar subtotal store; no target-height factor remains.
+  // Packed H costs at most16N+indexed: one geometry visit, full4 parent
+  // expansion, four joined sums/overflow guards, and two-field publication.
+  // Grafts cost15+indexed including full4 H expansion and subtotal store.
   uint64_t inside{},paths{},outside{},target{},per_class{},kernel{},controls{},initialization{},reduction{},metadata{},required{};
   const auto n=uint64_t(plan.tree.nodes.size()),t=plan.target_count,cut_count=uint64_t(plan.cuts.size());
   bool bounded=checked_mul(n,plan.indexed?14:13,inside);
@@ -619,8 +666,8 @@ bool execute_batch(context* execution,const batch_plan& plan,numeric_buffers ser
     uint64_t part{};
     bounded=checked_mul(cut.path.size(),21,part)&&checked_add(paths,part,paths)&&bounded;
   }
-  bounded=checked_mul(n,25,outside)&&checked_add(outside,uint64_t(plan.indexed),outside)&&
-    checked_mul(cut_count,outside,outside)&&checked_mul(t,plan.indexed?11:10,target)&&
+  bounded=checked_mul(n,16,outside)&&checked_add(outside,uint64_t(plan.indexed),outside)&&
+    checked_mul(cut_count,outside,outside)&&checked_mul(t,plan.indexed?16:15,target)&&
     checked_add(inside,paths,per_class)&&checked_add(per_class,outside,per_class)&&checked_add(per_class,target,per_class)&&
     checked_mul(plan.columns,per_class,kernel)&&checked_add(t,cut_count,controls)&&
     checked_mul(controls,active,initialization)&&checked_mul(t,active,reduction)&&

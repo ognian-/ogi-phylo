@@ -74,6 +74,8 @@ bool numeric_batch(const batch_plan& plan,uint64_t offset,uint64_t columns,numer
   for(const auto& cut:plan.cuts) {
     cut_plan selected{plan.source,plan.context,plan.tree,cut.path,cut.patched,cut.targets,
       cut.cut,plan.first,plan.columns,plan.global_classes,plan.indexed};
+    // H is current-cut min+mask storage, not a projected optimum state. Its
+    // scalar and all four conditional costs are restored by target_prepared.
     if(!add(report.batch.cut_replays,1,work.err)||!patch(selected,offset,columns,rows,work,report)||
        !prepare_outside(plan,selected,offset,columns,rows,work,report))return false;
     for(uint64_t target=0;target<cut.targets.size();++target) {
