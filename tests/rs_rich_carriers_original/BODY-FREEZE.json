@@ -1,0 +1,112 @@
+{
+  "packet": "original-rich-carriers-v2",
+  "state": "FROZEN FOR INDEPENDENT ORIGINAL SUCCESSOR REVIEW; NOT NATIVELY RUN",
+  "parent": {
+    "freeze": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-carriers-v1/BODY-FREEZE.json",
+      "bytes": 2869,
+      "sha256": "ef4b43ce25a7c206a3f642c219c5c7431e201870a1f90dcbdd60680c2b0c8e59"
+    },
+    "kernel": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-carriers-v1/rich_kernel.cpp",
+      "bytes": 10426,
+      "sha256": "2a08855e5afe4d76fa7ea8023b39649f9cb385447162f1cb5b28d01966d6e171"
+    },
+    "native": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-carriers-v1/rich_domain.cpp",
+      "bytes": 23852,
+      "sha256": "f80f2f243333adb04c929633b7e559dd0aa325d24cfd5c64e8b53829abdb666e"
+    },
+    "kernel_review": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-carriers-v1/PEER-REVIEW-kernel.json",
+      "bytes": 5669,
+      "sha256": "cc1a5850573a8e41000d31502fdc19c7ec6b0c891c405cadbfe19efb2569bcd0"
+    },
+    "native_hold": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-carriers-v1/PEER-REVIEW-native-v1.json",
+      "bytes": 4352,
+      "sha256": "695feaea5f4506f45ef2802fb55e8ecfebf33978ee14cb27ca38aa9263507ec2"
+    }
+  },
+  "exact_reverse": "Three authorized inspection/receipt/assertion fixes reverse to byte-exact parent native; eight optimize call sites held",
+  "held": "Kernel/helpers/math/inputs/goldens/registration/caps/search calls; every other science/control guard",
+  "files": [
+    {
+      "path": "CORRECTION.md",
+      "bytes": 1783,
+      "sha256": "0dd504906198949a4a223b3ab2a418665eb1053763f765cb7ea9dc0d8ecbf840"
+    },
+    {
+      "path": "NARROW-SUCCESSOR.patch",
+      "bytes": 34610,
+      "sha256": "b4a7ead21e7baae89d9f1c016b8e1c4294a6d15f5140fd24820eed3681f516b3"
+    },
+    {
+      "path": "PROVENANCE.json",
+      "bytes": 3494,
+      "sha256": "e4f185d68b8e81fc16a496f6b7e6f19ced909c8f6fd6c0b5658ee0ba875ff006"
+    },
+    {
+      "path": "PUBLIC-CONTRACT-RECEIPT.md",
+      "bytes": 2247,
+      "sha256": "9ea770082e81ef728c914f4a963b02e0acea32e4a6a1171acce2243c7e4ef0f9"
+    },
+    {
+      "path": "PUBLIC-INPUTS.json",
+      "bytes": 27399,
+      "sha256": "b7ace3c3c7144e7118197ec43182018d327f636463a999e1777f84bbca8bb9c5"
+    },
+    {
+      "path": "README.md",
+      "bytes": 7505,
+      "sha256": "92f80cb03aa25d447453ded41a65b77de73b12b63bbce2393d44d4cfb3cc76f3"
+    },
+    {
+      "path": "closed/app385_enrichment/fixture.hpp",
+      "bytes": 17542,
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d"
+    },
+    {
+      "path": "closed/app385_enrichment/original_oracle.hpp",
+      "bytes": 7987,
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842"
+    },
+    {
+      "path": "closed/app386_original/fixture.hpp",
+      "bytes": 31183,
+      "sha256": "3dc4f07074db50c6d61eb41352446901685ef1337473507a26d008ce8deabfa5"
+    },
+    {
+      "path": "registration.cmake",
+      "bytes": 1222,
+      "sha256": "5412a42372076057353953ae0394da47f19e6021e73f5e299b2a46a2241721ad"
+    },
+    {
+      "path": "rich_domain.cpp",
+      "bytes": 25655,
+      "sha256": "97a69876373fabc9146be33b02ba88bdf70652cc16c7d7df34322e4b51dfadad"
+    },
+    {
+      "path": "rich_fixtures.hpp",
+      "bytes": 9199,
+      "sha256": "88bc3944e1ab31fa2612d2a45011a111620ef6f620dca4e5563c3797a5136fe1"
+    },
+    {
+      "path": "rich_kernel.cpp",
+      "bytes": 10426,
+      "sha256": "2a08855e5afe4d76fa7ea8023b39649f9cb385447162f1cb5b28d01966d6e171"
+    },
+    {
+      "path": "rich_oracle.hpp",
+      "bytes": 5863,
+      "sha256": "d7b3c1088e2fb8bacb687b2112bb16d0b51a92968c6c507d32515cdfd4bfe245"
+    },
+    {
+      "path": "rich_setup.hpp",
+      "bytes": 10303,
+      "sha256": "751b9310843fa15bdae2d8cfc899c155edb39615c68d2b38c5392b9702eb29d1"
+    }
+  ],
+  "source_blind": true,
+  "native": "Root only after peer seal; no author Source/private/raw/ELF/metadata/native acquisition"
+}

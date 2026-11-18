@@ -1,0 +1,63 @@
+{
+  "state": "FROZEN for independent Original review; no native execution",
+  "closed_helpers": [
+    {
+      "local": "closed/app386_original/fixture.hpp",
+      "source": "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-v2/closed/app386_original/fixture.hpp",
+      "bytes": 31183,
+      "sha256": "3dc4f07074db50c6d61eb41352446901685ef1337473507a26d008ce8deabfa5"
+    },
+    {
+      "local": "closed/app385_enrichment/fixture.hpp",
+      "source": "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-v2/closed/app385_enrichment/fixture.hpp",
+      "bytes": 17542,
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d"
+    },
+    {
+      "local": "closed/app385_enrichment/original_oracle.hpp",
+      "source": "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-v2/closed/app385_enrichment/original_oracle.hpp",
+      "bytes": 7987,
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842"
+    }
+  ],
+  "derived_core": {
+    "source": "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-v2/induced_original.cpp",
+    "sha256": "8eb67ac29dea7688151cd02afacdd46666e48036399107c3cde35d44dc26af6c",
+    "scope": "Dynamic canonical keys, prune-all-source image sets, direct dense four-state evaluation; namespace/diagnostic renamed."
+  },
+  "authority": "Public headers/docs and independent prior Original fixtures only; no Source CPP/private/raw/ELFs/agent metadata.",
+  "derived_setup": {
+    "source": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-v2/induced_original.cpp",
+      "bytes": 36678,
+      "sha256": "8eb67ac29dea7688151cd02afacdd46666e48036399107c3cde35d44dc26af6c"
+    },
+    "scope": "Independent fixed fold/source/DAG enumeration; constructor uses explicit proper PLAN; exterior decoder generalized to exact semantic member roots."
+  },
+  "restore_convention": {
+    "source": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-full-line/successor-v14/full_line_original.cpp",
+      "bytes": 74111,
+      "sha256": "50efde7626cb689743a07f08377e48cd7053c0229ec7f1d1c74146042131e491"
+    },
+    "scope": "Prior reviewed post-checkpoint logical snapshot; W/J exact and P plus reported cold cost; no producer scores as expected values."
+  },
+  "successor_parent": {
+    "freeze": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-carriers-v1/BODY-FREEZE.json",
+      "bytes": 2869,
+      "sha256": "ef4b43ce25a7c206a3f642c219c5c7431e201870a1f90dcbdd60680c2b0c8e59"
+    },
+    "kernel_review": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-carriers-v1/PEER-REVIEW-kernel.json",
+      "bytes": 5669,
+      "sha256": "cc1a5850573a8e41000d31502fdc19c7ec6b0c891c405cadbfe19efb2569bcd0"
+    },
+    "native_hold_review": {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-carriers-v1/PEER-REVIEW-native-v1.json",
+      "bytes": 4352,
+      "sha256": "695feaea5f4506f45ef2802fb55e8ecfebf33978ee14cb27ca38aa9263507ec2"
+    }
+  },
+  "authorized_successor": "Three narrow static-review fixes; exact authorized reverse reproduces parent native bytes; every existing optimize call wrapped only in pure actual-copy observations."
+}

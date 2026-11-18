@@ -1,0 +1,105 @@
+{
+  "scope": "Root-authorized additive Original-only mandatory-role/parent and4 public availability formulas; no new actual operation, input, cap, numerical golden or private phase positivity",
+  "prior_freeze": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-frontend-v2/before-v1/FREEZE.json": {
+      "sha256": "9f497491e1f98af46d2c95c6d78c34a705667649577f2116f76ce7db6b2be074",
+      "bytes": 10810
+    }
+  },
+  "changed": {
+    "rich_frontend_fixture.hpp": {
+      "before": {
+        "sha256": "5a946ca3c4527229182f8f8d391c25df4d5c1eb0610403462a7a5e3eaadfbd18",
+        "bytes": 16194
+      },
+      "after": {
+        "sha256": "d2d1941521fe0e8558daab5bd8cbfc0874a6223ea07dd3c386c1841637954042",
+        "bytes": 16919
+      }
+    },
+    "test_rs_rich_frontend_original.cpp": {
+      "before": {
+        "sha256": "b876580b9e5f1813a4ef4f897205cbf9e62353029a67e6c7ea1f95fceaa1f45c",
+        "bytes": 21877
+      },
+      "after": {
+        "sha256": "37dfb05e32f251083b0459e606cad1321577fbeb64fb6f8cf2bb0ed6900440f6",
+        "bytes": 22491
+      }
+    },
+    "README.md": {
+      "before": {
+        "sha256": "59322a3c43fdb9dac64d300d8eb323a0a52194219814af27f020b2e6bfa2b1a5",
+        "bytes": 8265
+      },
+      "after": {
+        "sha256": "6f71eb403e24d1cdd47bd1a0856562e8b4ea216ae79bf097feddd2497b5e4b04",
+        "bytes": 9233
+      }
+    }
+  },
+  "held_payload_count": 12,
+  "held_payload": {
+    "registration.cmake": {
+      "sha256": "3939b4f159c8183ea4b7ce0da2338a0d7e4cbf01a1e537648a390d7318bbb48d",
+      "bytes": 1244
+    },
+    "READLIST.json": {
+      "sha256": "9caa60b4eddbbc12e858097dcc50fd44853ee402b307d9e9c3d80f970d280b9f",
+      "bytes": 4281
+    },
+    "PLAN.md": {
+      "sha256": "11b0bd6316312e3c2eb56f48d3bd7e36f13c5127c1b7ac562ef07984fcf8b9b4",
+      "bytes": 7309
+    },
+    "app387_original/fixture.hpp": {
+      "sha256": "ca2fcfe703f41e6eb0125981a76350e2f6d06d80fa8d943b0e079b0504a82ece",
+      "bytes": 11824
+    },
+    "public/larch3_rs_refinement.hpp": {
+      "sha256": "ebdee175c59578f17fa12ddc36fbb69cfb0522ccb3c355a8a59f6d1c76a731b4",
+      "bytes": 923
+    },
+    "public/larch3_frontend.hpp": {
+      "sha256": "f2cdce6e032c4eca55d82c1fc6db6e2a9bd7367abaa7fe24faddaedc07a9b0c6",
+      "bytes": 4171
+    },
+    "public/rs_local_session.hpp": {
+      "sha256": "bd547641f0a1661752c0da5d1e7b408f035c6e30cd966fcb6f61af8b5e6e7b1d",
+      "bytes": 7753
+    },
+    "public/ROOT-INSPECTION-WORK-CLARIFICATION.md": {
+      "sha256": "624f07de19669a5a48a5741d2f097aeb1c2e4ec9c20aedbbcdbf74768d0a8811",
+      "bytes": 853
+    },
+    "public/rs_tree.hpp.score-POD-lines28-42.txt": {
+      "sha256": "fe295e90576764571c0813d311b16b7189e5e8387704018bc1edbe506742fa86",
+      "bytes": 1058
+    },
+    "app386_original/fixture.hpp": {
+      "sha256": "22deb84fb294452f55c7af19fa95b99aaedc1ba24d2d4c891a0622e29a3b2558",
+      "bytes": 30518
+    },
+    "app385_enrichment/original_oracle.hpp": {
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
+      "bytes": 7987
+    },
+    "app385_enrichment/fixture.hpp": {
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
+      "bytes": 17542
+    }
+  },
+  "patches": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-frontend-v2/forward.patch": {
+      "sha256": "3909c21c43905b1d0f241718b29eb6e0ce7d35e0c868d7dd269063b59835f8d0",
+      "bytes": 27310
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-frontend-v2/inverse.patch": {
+      "sha256": "e72c0fda14e373b60d0f1ec3cf43cddfb1b858f07c4993888d7633e28c727dbd",
+      "bytes": 27310
+    }
+  },
+  "reverse_additions_recreate_entire_v1_CPP_and_helper": true,
+  "README_is_v1_plus_additive_review_scope": true,
+  "Root_grant": "Proceed with narrowly additive v2: preserve immutable v1 fully, add exact mandatory role/parent identity checks and four documented availability formulas, no input/call/math/golden/cap/phase-positivity changes. Need whole v1 audit completed plus exact v1\u2192v2 delta peer review/freeze before Root integration."
+}

@@ -1,0 +1,77 @@
+{
+  "scope": "Root-authorized public parent law only: exact key/role and old mandatory ancestry; current nearest strict superset admits synthetic enclosing factors. All scientific/protocol/call/cap/phase assertions held.",
+  "prior_freeze": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-frontend-v3/before-v2/FREEZE.json": {
+      "sha256": "6226c78b1327fd18892f281c5373bbd34fccf079be76bbc59b6c82f57f403308",
+      "bytes": 17094
+    }
+  },
+  "changed": {
+    "rich_frontend_fixture.hpp": {
+      "before": {
+        "sha256": "d2d1941521fe0e8558daab5bd8cbfc0874a6223ea07dd3c386c1841637954042",
+        "bytes": 16919
+      },
+      "after": {
+        "sha256": "44ddd9c012b730cc1a1af2b3032bfb2c2a10edb2536ff3bc46592af69d97e13b",
+        "bytes": 17708
+      }
+    },
+    "README.md": {
+      "before": {
+        "sha256": "6f71eb403e24d1cdd47bd1a0856562e8b4ea216ae79bf097feddd2497b5e4b04",
+        "bytes": 9233
+      },
+      "after": {
+        "sha256": "be5d9e33a653c8cf650f9e53c1009e3b3432c138b5c46a9093b35fbada8e3703",
+        "bytes": 10366
+      }
+    }
+  },
+  "held_current_files": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-frontend-v3/test_rs_rich_frontend_original.cpp": {
+      "sha256": "37dfb05e32f251083b0459e606cad1321577fbeb64fb6f8cf2bb0ed6900440f6",
+      "bytes": 22491
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-frontend-v3/registration.cmake": {
+      "sha256": "3939b4f159c8183ea4b7ce0da2338a0d7e4cbf01a1e537648a390d7318bbb48d",
+      "bytes": 1244
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-frontend-v3/READLIST.json": {
+      "sha256": "9caa60b4eddbbc12e858097dcc50fd44853ee402b307d9e9c3d80f970d280b9f",
+      "bytes": 4281
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-frontend-v3/PLAN.md": {
+      "sha256": "11b0bd6316312e3c2eb56f48d3bd7e36f13c5127c1b7ac562ef07984fcf8b9b4",
+      "bytes": 7309
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-frontend-v3/app387_original/fixture.hpp": {
+      "sha256": "ca2fcfe703f41e6eb0125981a76350e2f6d06d80fa8d943b0e079b0504a82ece",
+      "bytes": 11824
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-frontend-v3/app386_original/fixture.hpp": {
+      "sha256": "22deb84fb294452f55c7af19fa95b99aaedc1ba24d2d4c891a0622e29a3b2558",
+      "bytes": 30518
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-frontend-v3/app385_enrichment/fixture.hpp": {
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
+      "bytes": 17542
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-frontend-v3/app385_enrichment/original_oracle.hpp": {
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
+      "bytes": 7987
+    }
+  },
+  "patches": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-frontend-v3/forward.patch": {
+      "sha256": "2b34bda955910bd5f27a7ec8216737eea6543878d34b901439c9e3f6b56fe713",
+      "bytes": 6387
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-frontend-v3/inverse.patch": {
+      "sha256": "4d8e11db4720688cb7f2d408d37dcec930b22976e5a9f58f3a8f21eb836d856f",
+      "bytes": 6387
+    }
+  },
+  "inverse_predicate_replacement_recovers_entire_v2_helper": true,
+  "README_retains_entire_v2_prefix": true
+}

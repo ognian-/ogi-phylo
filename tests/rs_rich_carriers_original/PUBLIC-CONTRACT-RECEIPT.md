@@ -1,0 +1,11 @@
+# Public contract boundary
+
+Root released public-kernel-v1/v2, public-domain-v1/v2 and public-accounting-v1.md. Only assigned manifests/declaration headers/accounting notes were read. Exact hashes are pinned in PUBLIC-INPUTS.json. Entry7507ef581cc07b80dd00bdacc3a1e3eba9b3cfd4 comes from the public manifests, without acquiring production/git metadata.
+
+Kernel family is current identity union coherent induced displays spliced at one actual proper cut. OUT contains only the induced S-tree's GLOBAL ranks; candidate_total scores its whole fixed-exterior splice with free labels. Return the minimum completed NONIDENTITY endpoint, neutral/worse allowed. best_total separately includes baseline. Prefix/objective censor may return true without an endpoint; WORK/cancel returns false, clears key/totals/flags and retains actual prefixes. No UA, whole verified bound, adoption or J credit follows from the kernel.
+
+Native endpoint union preserves all old alternatives. Publication and strict TOTAL adoption are separate. W delta equals metrics.work and ten phase fields. actual_objectives equals search.objectives and both acquisition/joint trial deltas; administrative whole verification is W-only. Refinement categories are unchanged. Actual eight-provider copy deltas accumulate once in domain/initialized session, including failures. Bad port/stale basis/zero/nonfinite limits are unadmitted. Owner/session ceilings remain binding; scheduling/RNG/USED do not restart or refill. External publication fences the old session.
+
+Independent Original peer supplied mathematical checks only, including both-old-wholes2/new-lift1 and the3-member context-tie2/2 with whole UA1. No producer numeric result is an expected value; the C++ oracle derives scores from authored full masks/weights/reference/tree words.
+
+Root externally reported independently reviewed committed production24b7d4ea95dc0ceb4e4275f8986cc091fd7104f8 with source-first Release/ASan/UBSan builds PASS and ten existing Release affected regressions PASS before new Original integration. This is an external gate receipt, not a new Original test result. The author accessed no production CPP/private Source packet/raw log/ELF/agent metadata and performed no native build/run/data/commit.

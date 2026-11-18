@@ -1,0 +1,73 @@
+{
+  "role": "Independent Original frontend/workspace author; Producer-blind",
+  "assigned_public_inputs": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/public-workspace-v1/MANIFEST.json": {
+      "sha256": "6cafd21ed9dbb5d7160292883c553d274b16aad802098f6a178f91a1c7ed320d",
+      "bytes": 868
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/public-workspace-v1/larch3_rs_induced_optimize.hpp": {
+      "sha256": "c363d9bfa13c4cf4e70675d27de13712758c5360e6e53e1339fa02515dd814a7",
+      "bytes": 605
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/public-workspace-v1/larch3_workspace.hpp": {
+      "sha256": "1ee5289ad64157efa2c1055fdd30146096ad980cdf58d050ac0808369947569f",
+      "bytes": 310649
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/public-domain-v1/MANIFEST.json": {
+      "sha256": "1c506b681eadf5b14eae4f197bd7a1b704aee7685f14ae3ce636c27d04f8ecff",
+      "bytes": 548
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/public-domain-v1/rs_local_induced_optimize.hpp": {
+      "sha256": "f0d03b17c5a4b04a2651d8c24a793a18d7ac17ab9079ffa531e17e13b1f1a846",
+      "bytes": 2982
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/public-domain-v1/rs_local_contributors.hpp": {
+      "sha256": "778396ca6acebcde95cad021bebc959bf4d1ba38501e83632b4b05bd9dab137f",
+      "bytes": 22851
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/public-domain-v2/MANIFEST.json": {
+      "sha256": "b89a24d4578e8867da19a8f5bc73da4ff4ad594db295c6c1866e8e5c5665fef9",
+      "bytes": 306
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/public-domain-v2/rs_local_induced_optimize.hpp": {
+      "sha256": "6d6e986faab573171fcecc1f7f045b8904015f69d5c47d5ab8d43cd0fbf04a7f",
+      "bytes": 4158
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/public-kernel-v2/MANIFEST.json": {
+      "sha256": "5819e5fdf3faa6772590956e9dfb5662b56db54617c3ad7bf502108f060fa184",
+      "bytes": 395
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/public-kernel-v2/rs_induced_search.hpp": {
+      "sha256": "4636d26c74a30ca519dd97116e51d519b0a5965f02eec61f6ec3ed6e6c4ccdb1",
+      "bytes": 3087
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/public-accounting-v1.md": {
+      "sha256": "25df7c11b44bfd6164431e47d80e08a8a1d4cfc551d30c0efeb46d099ac5400c",
+      "bytes": 1573
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/public-authored-response-v1.md": {
+      "sha256": "3bfc814fbb3326507e471b131b7b19e76cf800f186654ee5d1919d5919fc06a0",
+      "bytes": 12300
+    }
+  },
+  "semantic_exposure": {
+    "larch3_workspace.hpp": [
+      "forward public declarations48..61 and325..338",
+      "public method/comment declarations3790..3896, including language callback inspect-only restriction"
+    ],
+    "rs_local_contributors.hpp": [
+      "public forward declarations81..95",
+      "public methods289..304"
+    ],
+    "public_packet_POD_headers": "full designated public declarations/contracts only",
+    "additional_public_transitive_POD": "rs_tree.hpp28..42 only: rs_score_metrics completed scientific fields are score/ua_score, not total/ua; captured excerpt in public/",
+    "closed_Original_inputs": [
+      "app385/386/387 four released helper files",
+      "previous original-induced-frontend-v5/main, helper, FREEZE and frontend/session/POD/Root public notes; earlier diagnostic math is not reused for this new optimizer"
+    ]
+  },
+  "prohibited_selected_producer_CPP_private_implementation_Source_packets_diffs_reviews_private_runtime_raw_ELF_agent_metadata": 0,
+  "author_native_configure_build_preprocess_probe_scorer_test_execution_import_AST": 0,
+  "author_W_edits_commits_spawn": 0,
+  "private_declaration_exposure": "No selected private class or algorithm body was read. Full public snapshot bytes may be hashed opaquely for exact pins; semantic acquisition is confined to declarations/ranges above. Included headers are compiled later only by Root. Closed independent helper algorithms are Original oracles, not Producer sources."
+}
