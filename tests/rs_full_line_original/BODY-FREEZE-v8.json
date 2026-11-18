@@ -1,0 +1,72 @@
+{
+  "version": 8,
+  "supersedes": "../successor-v7/BODY-FREEZE.json; all prior frozen packets held",
+  "source_blind": true,
+  "native_operations": 0,
+  "repo_mutations": 0,
+  "held_mathematics": [
+    {
+      "body": "b::literal literal(",
+      "sha256": "581447de58a901cef1275b33fc6109d4e5e30e494d2d7d149c652bed532ace7c"
+    },
+    {
+      "body": "b::sequence<shape> shapes(",
+      "sha256": "768a866996db766ba680c8c1816f32314264987aa460e6aeba71b12ebcb838a1"
+    },
+    {
+      "body": "b::tree joined(",
+      "sha256": "25a746a610103a37db8ac2a9ab10025692bbfaf33b3094f676e2e5aeb200d837"
+    },
+    {
+      "body": "void mathematical_spine(",
+      "sha256": "c2911b5b7b697b9f8322e6d8dc5dbba3a9f3369203db5f3520187541104b10db"
+    }
+  ],
+  "preserved_cases": "All96 prior single-primary matrix case bodies exact; default setup still original1port. All old scientific, budget, strict/censor/fallback aggregate guards retained cumulatively.",
+  "new_cases": "Explicit nested mandatory primary9,A4,B4 language; independent declared3trees14 vs4trees14/14/14/12 public builder/display control;64 nested seed/cap/worker cases with separate per-worker actual strict/censor/fallback guards and matched scientific trajectories.",
+  "other_delta": [
+    "Optional nested setup PLAN extension; old defaults held",
+    "Closed-line identity uses part_key+ordinal, preserving single-part behavior",
+    "Delta diagnostics stderr before assertion"
+  ],
+  "public_root_outcome": "Unchanged v7 first line14\u219214,loci2,grafts2, actual6words/6trees/min14,single14, uncensoredrefutation. Global675 floor12 was not represented in that single-port grammar. This confirms legitimate scope gap, not a Producer numerical failure.",
+  "archived_preparation": "../archived-unfrozen-v8-ordinary-caps; no frozen/runtime credit",
+  "test_body": [
+    {
+      "path": "full_line_original.cpp",
+      "sha256": "9486b0092a13c9617c744ee0193d92e01be3d5219f45c56149577e21f82bafa0",
+      "bytes": 57421
+    },
+    {
+      "path": "README.md",
+      "sha256": "20bc81f3ef0cc6e399adae30be3e7e478d1bf2e934e19e81faa195183fb36a95",
+      "bytes": 10825
+    },
+    {
+      "path": "PUBLIC-INPUTS.json",
+      "sha256": "3b1dec38b5fee00c7ba2fc4ca82d8dd0eefb9443b0b1f1016af93d8e264f1552",
+      "bytes": 12622
+    },
+    {
+      "path": "closed/app386_original/fixture.hpp",
+      "sha256": "3dc4f07074db50c6d61eb41352446901685ef1337473507a26d008ce8deabfa5",
+      "bytes": 31183
+    },
+    {
+      "path": "closed/app385_enrichment/fixture.hpp",
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
+      "bytes": 17542
+    },
+    {
+      "path": "closed/app385_enrichment/original_oracle.hpp",
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
+      "bytes": 7987
+    },
+    {
+      "path": "NESTED-PLAN-CASES.patch",
+      "sha256": "59fd1ed2468ee1ec63acfce6a706e9ae763494369f2ebd456623de657e7d388c",
+      "bytes": 21279
+    }
+  ],
+  "qualification": "NOT RUN. Root authorized additive nested-language positive cases; independent Original peer required. Author no Source/private Source/native access."
+}

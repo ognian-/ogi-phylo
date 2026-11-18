@@ -1,0 +1,49 @@
+{
+  "kind": "substantive independent Source-blind full-line revision8 nested-language review",
+  "decision": "ACCEPT FOR ROOT NATIVE QUALIFICATION UNDER CLARIFIED PROPER-LOCUS CONTRACT",
+  "blocking_findings": [],
+  "manifest_sha256": "c6592efeb78071ca9aab9e88c6b0113eb600e9176256e88a01eb15059ca14a4f",
+  "patch_sha256": "59fd1ed2468ee1ec63acfce6a706e9ae763494369f2ebd456623de657e7d388c",
+  "body_sha256": "9486b0092a13c9617c744ee0193d92e01be3d5219f45c56149577e21f82bafa0",
+  "prior_review": "../successor-v7/PEER-REVIEW.json",
+  "checks": {
+    "v8_and_v7_frozen_hashes_match": true,
+    "all_three_original_32_case_loop_bodies_exact": true,
+    "setup_default_one_port_semantics_held": true,
+    "original675_literal_shape_joined_spine_functions_exact": true,
+    "new_expected_catalog_authored_only_from_literal_annotation_algebra": true,
+    "independent_host_single3trees14_vs_nested4trees_14_14_14_12_allUA6": true,
+    "actual_public_builder_and_every_display_must_match_independent_sets_and_scores": true,
+    "nested_plan_exact_member_role_parent_and_single_references_required": true,
+    "closed_line_identity_corrected_to_part_key_plus_ordinal": true,
+    "64_nested_cases_same16_seeds_times_two_caps_times_two_requested_workers": true,
+    "nested_only_per_worker_actual_strict_censor_completed_fallback_required": true,
+    "matched_workers_require_equal_complete_language_carrier_USED_RNG_and_science": true,
+    "all_scientific_budget_lifetime_and_cold_controls_held": true
+  },
+  "public_contract_clarification": {
+    "source": "Root public clarification, now recorded in RS-OPTIMIZER.md; reviewer received no Source body",
+    "meaning": "FULL_LINE eligible loci are strict proper MEMBER subsets of the visited part; full-member loci are excluded. Therefore a four-leaf child part with locus band4 has no eligible locus. In this declared PLAN, only the nine-leaf parent can execute a nonzero-locus round.",
+    "effect_on_review": "The held check_round full-grammar minimum assertion for uncensored_refutation is sound here: nonzero-locus rounds belong only to P9, which spans every variable grammar definition with fixed exterior. Child4 rounds have loci0 and return before that assertion. This would need a part-scoped oracle if later fixtures admit nonzero child rounds."
+  },
+  "findings": [
+    "The single-primary representation has one monolithic left context containing both A/B subtrees. Union of T0A/T0B,balancedA/T0B,T0A/balancedB is exactly three complete trees; no annotation rule permits extracting the two internal changes into a new balancedA/balancedB tree. The global675 protected-tree lower floor12 is not the actual grammar optimum in that representation.",
+    "Explicit mandatory A4/B4 child definitions replace their occurrences by selected member-key references in P9. Each child has its own alternative set, so the parent binary reference pair takes their Cartesian product. The declared annotation oracle preserves correlated rows, expands complete selected references and deduplicates complete ordered trees; repeated source rows add derivations without adding trees.",
+    "Independent host set enumeration and four-state DP confirm single3 trees all14/UA6, nested4 trees14/14/14/12 allUA6. Balanced/balanced is absent from the single union and present in nested AND. Public chart initialization and every actual display must independently reproduce those complete sets/topologies/scores, rather than supplying their own expected language.",
+    "New setup selects exactly P9,A4,B4 when nested=true while all old default callers still pass one PLAN entry. Initial nested reference use and mandatory member/parent keys are checked. Post-search checks allow only the documented optional synthetic whole-envelope parent, keeping A/B immediate children of P9 and exact one-per-context selected references.",
+    "The part_key+ordinal pair prevents a new closed round on another live part from being skipped when its ordinal equals the prior part-local ordinal. Single-part behavior is retained. Actual current whole scores, strict publication, grammar inclusion, censor/unresolved semantics, USED preservation and budget ceilings remain independently checked for every step.",
+    "Separate counters snapshot each requested worker path and require actual nested-only strict line adoption, collective censors and completed fallback. Matched worker1/2 paths must retain equal full display-language sets, current carrier, exact USED/RNG history and scientific result while real WORK can differ. No executed per-start trace is claimed."
+  ],
+  "positive_scope_note": "The old aggregate guards now execute after nested_positive_cases and are explicitly cumulative across all declared cases. They do not retroactively certify v5/v6/v7 single-primary positive attainment. Those96 old case inputs and per-case semantic checks remain exact regressions, and their reported unmet evidence remains held. The new nested-only per-worker guard independently requires actual positives from the new64 cases.",
+  "native_limits": [
+    "Native positive reachability remains unverified; an admissible decomposable fixture does not itself prove the runtime schedule visits a useful alternative before earlier tiers absorb it.",
+    "The direct three-versus-four construction proves represented recombination independently. A generic strict runtime counter alone is not an additional claim of a particular coupled trajectory or per-start execution.",
+    "Prior getter current-byte measurement and receipt/enumerator test-bound scope limitations remain applicable."
+  ],
+  "host_corroboration": "PEER-HOST-CHECKS.json",
+  "reported_public_observation": "Root reports unchanged v7 first line14to14 with actual six-tree grammar minimum14 and valid uncensored refutation. This is a representability/coverage distinction, not evidence of producer numerical failure. Reviewer read no runtime artifact.",
+  "native_operations": 0,
+  "production_source_access": false,
+  "private_Source_or_raw_runtime_access": false,
+  "body_edits": false
+}

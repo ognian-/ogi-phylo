@@ -1,0 +1,41 @@
+{
+  "v8_v7_manifest_hashes_exact": true,
+  "single_port_complete_trees": 3,
+  "single_port_TOTAL_UA": [
+    [
+      14,
+      6
+    ],
+    [
+      14,
+      6
+    ],
+    [
+      14,
+      6
+    ]
+  ],
+  "nested_independent_reference_trees": 4,
+  "nested_TOTAL_UA": [
+    [
+      12,
+      6
+    ],
+    [
+      14,
+      6
+    ],
+    [
+      14,
+      6
+    ],
+    [
+      14,
+      6
+    ]
+  ],
+  "crossed_completion_absent_from_single_union": true,
+  "crossed_completion_present_in_nested_AND": true,
+  "original675_math_functions_exact": true,
+  "native_operations": 0
+}

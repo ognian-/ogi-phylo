@@ -126,3 +126,37 @@ limits earlier refinement. Actual strict line adoption, collective censorship
 and completed fallback remain mandatory. Domain search perturbations1 and all
 675 mathematics, fixtures, observed languages, W/P/J and prior cases are held.
 The rejected depth0/starts4 version6 packet is preserved intact.
+
+Version8 adds explicit nested mandatory PLAN definitions {primary9,A4,B4}; all
+prior single-primary cases remain unchanged regressions. The previously prepared
+unfrozen ordinary-cap experiment is archived separately and is not used here.
+
+The fixture correction is grammatical, not numerical. With only primary9,
+both A/B edits are alternatives in the SAME fixed left context. The union
+{T0A,T0B} OR {balancedA,T0B} OR {T0A,balancedB} contains3 complete trees, all14.
+It does not authorize balancedA/balancedB. Explicit nested A/B definitions are
+independent selected references in their parent, producing4 complete trees,
+14/14/14/12, all UA6. A new expected catalog is built solely from the original
+literal trees and declared annotation algebra. Each correlated L/R row is kept
+before union, selected references expand independently, and complete ordered
+keys are deduplicated. A direct public builder/display control must agree exactly
+with the declared3-tree versus4-tree languages. No Producer row supplies a
+numerical expected value. Existing675 topology/mask/weight/ref mathematics is held.
+
+New cases verify the actual initial3-port member/role/parent PLAN, continued
+nested reference use and complete actual language, including possible documented
+synthetic whole-envelope factoring. They use the admitted bounded earlier-tier
+policy from version7: tuple prefix1, session depth1, quanta/cut/local caps1;
+the full-line domain search remains unchanged. Seeds1..16 and collective caps
+100000/1 run through requested workers1 and2. Matched paths must retain the same
+complete language, carrier, USED/RNG history and scientific result; WORK can
+differ. Separate nested-only per-worker guards require actual strict line
+adoption, collective censorship and completed fallback. Counts print to stderr
+before assertions. Original aggregate guards now cover all declared cases and
+must not be cited as attainment by the old single-primary cases alone.
+
+A closed line is identified by (part_key,ordinal), so changing live parts cannot
+hide a new round that reuses a part-local ordinal. The held single-part cases
+retain their prior behavior. The same original whole-tree scorer, strict-only
+adoption, grammar-scoped refutation, honest censoring, all budgets/lifetime and
+fresh restore controls remain. Native positive attainment remains unverified.
