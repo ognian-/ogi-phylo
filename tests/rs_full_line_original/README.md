@@ -211,3 +211,56 @@ public header1b9e9eb3 unchanged. Root's version9 run reached actual PRIMARY
 positives for both requested workers: strict7/censors11/completed-fallback26 each,
 then stopped at the old schedule predicate. These are partial runtime observations,
 not a complete qualification result. This author ran no native process.
+
+Version11 replaces the false overall-completion assumption on the variable-data
+no-loci control with its actual finite result: schedule parts close, no loci are
+drawn, overall completion remains unavailable because enrichment reaches the
+configured four-round limit before terminality. The test requires that explicit
+round-limit reason with unexhausted W/J and keeps every whole/scoped score check.
+Root's print-only diagnostic observed this result; no Source flag is forced.
+
+A separate REQUIRED full_line_schedule control uses the unchanged flat11-name
+observations (every mask equals its reference), valid starts1/depth0 and positive
+strict-only ordinary retention neutral0/improving1. All topology costs and UA
+are independently0, so neutral grammar growth is outside that earlier retention
+policy; no generated earlier seed edits occur. Band10 draws no proper loci.
+Actual completion, schedule enum, current0/0 bracket and identity remain hard
+requirements. Captured policy is checked before/after work and fresh restore.
+The saved-complete archive now uses this constructive schedule case, retaining
+all exact cold-history/USED/key/RNG/W/P/J and positive revalidation requirements.
+
+The old flat4-start case remains a bounded regression with its original inputs;
+it must report either actual completion or an honest finite stop, never invalid,
+cancelled, stale or an unfinished step cursor. It no longer supplies the required
+neighborhood certificate. That obligation is NOT removed: a new independent
+complete-atlas case requires it explicitly, with actual graft processing/retention, uncensored
+refutations, completed fallback and fresh current-revision0/0 bracket.
+
+The atlas varies ONLY the original four-name A region. The other seven named
+leaves and outside topology remain fixed. Ordered rooted binary trees number
+Catalan(3)*4! =120; the new recursion enumerates every nonempty ordered root
+bipartition and its ordered children, not only the15 nonplane representatives.
+The expected120 whole trees are independently emitted/scored from the same flat
+observations. Carrier-only public initialization followed by119 finite add/union
+sources, under explicit max_sources/max_options128, must represent exactly that
+ordered language. The controller uses single primary=A4 and proper3-leaf loci,
+with four starts/depth1 and unchanged domain search. No new display can exist
+outside the exhaustive120-tree region language. The full public language must
+remain exactly equal at every step. This prevents enrichment churn from being
+mistaken for a closure proof. Three-member USED history is inspected separately,
+without weakening the old four-member assertions. Actual full_line_neighborhood,
+actual graft processing/retention and completed fallback are mandatory, not inferred from the
+input atlas. Source/provider and output retirement are still checked.
+
+All675 mathematics,3-versus4 correlated language proof,96 old primary matrices,
+64 nested requested-worker cases and PRIMARY-only strict/censor/fallback guards
+are byte-held. Prior Root evidence strict7/censors11/fallback26 per worker remains
+partial evidence; version11 has not run. Completion state diagnostics precede
+assertions so finite stop versus label mismatch is visible without oracle edits.
+
+Version12 narrows graft evidence to its measured public counter scope: actual
+graft processing/retention, not an independently observed endpoint topology.
+The complete-atlas positive now additionally requires final USED count1 and
+exact mask28={2,3,4}, and once present that row cannot disappear. All existing
+row/key/revision/member, completed-refutation/fallback, actual neighborhood,
+policy, budget and mathematical guards remain. No fixture or scoring changes.

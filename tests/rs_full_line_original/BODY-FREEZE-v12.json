@@ -1,0 +1,49 @@
+{
+  "version": 12,
+  "supersedes": "../successor-v11/BODY-FREEZE.json; v11 immutable",
+  "source_blind": true,
+  "native_operations": 0,
+  "repo_mutations": 0,
+  "exact_native_delta": "Complete-atlas custom3member USED: once saved_members is nonzero require count1; after loop require actual final gettercount1 and saved_members28. These two stronger presence/persistence assertions are the ONLY native source changes; reversing them gives exactv11 body9d21c0f94418fd305a46b43fe29c22832e54dd9be984ab07ce3fcdb9ed1a06ca.",
+  "doc_delta": "Two unsupported nonidentity-grafts phrases narrow to actual graft processing/retention; existing completion/probe/graft counters unchanged.",
+  "root_authorized": "Explicit Root approval for docs and stronger actual USED presence/persistence; nofixture/policy/math change",
+  "parent_body_sha256": "9d21c0f94418fd305a46b43fe29c22832e54dd9be984ab07ce3fcdb9ed1a06ca",
+  "test_body": [
+    {
+      "path": "full_line_original.cpp",
+      "sha256": "790b1b394d55d0c0fddd2254971b9f281416bd3091c7ecb043e25f3bdf853156",
+      "bytes": 73157
+    },
+    {
+      "path": "README.md",
+      "sha256": "ceb1dbe22c4d495341b7e13661ed38f3015290b2f0166d17af24ce4277a88e42",
+      "bytes": 18052
+    },
+    {
+      "path": "PUBLIC-INPUTS.json",
+      "sha256": "8f8a88ec588932ea53270f32b3b4f9e92e17e8b0941de5e4df737a678dc83c4c",
+      "bytes": 21252
+    },
+    {
+      "path": "closed/app386_original/fixture.hpp",
+      "sha256": "3dc4f07074db50c6d61eb41352446901685ef1337473507a26d008ce8deabfa5",
+      "bytes": 31183
+    },
+    {
+      "path": "closed/app385_enrichment/fixture.hpp",
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
+      "bytes": 17542
+    },
+    {
+      "path": "closed/app385_enrichment/original_oracle.hpp",
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
+      "bytes": 7987
+    },
+    {
+      "path": "USED-PRESENCE.patch",
+      "sha256": "caa7566c33e7e43255a3bebee736247c56dcdbf26c568afb15875c8e5db015d4",
+      "bytes": 5353
+    }
+  ],
+  "qualification": "NOT RUN. v11 substantive mathematics/atlas/closure review otherwise complete; narrow v12 peer seal and Root actual final qualification required."
+}

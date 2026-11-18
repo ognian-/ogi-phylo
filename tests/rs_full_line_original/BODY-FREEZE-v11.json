@@ -1,0 +1,79 @@
+{
+  "version": 11,
+  "supersedes": "../successor-v10/BODY-FREEZE.json; v10 and diagnostic held",
+  "source_blind": true,
+  "native_operations": 0,
+  "repo_mutations": 0,
+  "held_mathematics_and_positives": [
+    {
+      "body": "b::literal literal(",
+      "sha256": "581447de58a901cef1275b33fc6109d4e5e30e494d2d7d149c652bed532ace7c"
+    },
+    {
+      "body": "b::sequence<shape> shapes(",
+      "sha256": "768a866996db766ba680c8c1816f32314264987aa460e6aeba71b12ebcb838a1"
+    },
+    {
+      "body": "b::tree joined(",
+      "sha256": "25a746a610103a37db8ac2a9ab10025692bbfaf33b3094f676e2e5aeb200d837"
+    },
+    {
+      "body": "void mathematical_spine(",
+      "sha256": "c2911b5b7b697b9f8322e6d8dc5dbba3a9f3369203db5f3520187541104b10db"
+    },
+    {
+      "body": "b::context annotation_leaf(",
+      "sha256": "641f345e28a9e0f41dee928d19c00daaef430636392e85ecb2c59f1ccc3c84ff"
+    },
+    {
+      "body": "void nested_positive_cases(",
+      "sha256": "a8a29cbbed3fcbc602dcf1a561621f47dfa59f8dc326e4ec52a3cd9fc75d0101"
+    }
+  ],
+  "retained_cases": "All96 variable single-primary matrix lines and nested64 worker cases/policies/PRIMARY guard logic held. Old flat4start inputs retained as bounded regression.",
+  "cohesive_changes": [
+    "Variable no-loci actual incomplete roundlimit control with exact closure distinction and unexhausted W/J",
+    "Required constructive flat schedule starts1/depth0, ordinaryneutral0/improving1, band10; actual current0/0 identity and cold certificate mandatory",
+    "Separate required complete120 ORDERED A4 atlas neighborhood: carrier-only+119 publicaddsources, explicit finite128 source/options cap, full independent language equality eachstep, actualgraft/refute/fallback/currentrevisionneighborhood flags mandatory",
+    "Custom3member USED checks do not relaxold4member laws; allsource/outputretirement retained",
+    "Closure diagnostics stderr before assertions; existing exact cold tier/history/W/P/J/USED/keys/RNG checks held"
+  ],
+  "test_body": [
+    {
+      "path": "full_line_original.cpp",
+      "sha256": "9d21c0f94418fd305a46b43fe29c22832e54dd9be984ab07ce3fcdb9ed1a06ca",
+      "bytes": 72994
+    },
+    {
+      "path": "README.md",
+      "sha256": "499fa1ba84457763d0abcce031740fdb34b95c76d1422828238027a0bf2fd779",
+      "bytes": 17556
+    },
+    {
+      "path": "PUBLIC-INPUTS.json",
+      "sha256": "8f8a88ec588932ea53270f32b3b4f9e92e17e8b0941de5e4df737a678dc83c4c",
+      "bytes": 21252
+    },
+    {
+      "path": "closed/app386_original/fixture.hpp",
+      "sha256": "3dc4f07074db50c6d61eb41352446901685ef1337473507a26d008ce8deabfa5",
+      "bytes": 31183
+    },
+    {
+      "path": "closed/app385_enrichment/fixture.hpp",
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
+      "bytes": 17542
+    },
+    {
+      "path": "closed/app385_enrichment/original_oracle.hpp",
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
+      "bytes": 7987
+    },
+    {
+      "path": "CONSTRUCTIVE-COMPLETION.patch",
+      "sha256": "258a725cb56e920ac27bfadfe784512ba7998c62c2bb3722b77b4ec23e0e918b",
+      "bytes": 27449
+    }
+  ],
+  "qualification": "NOT RUN. Root v10 print-only establishes finite4cycle enrichment stop, not completion. New constructive policy/atlas use only public interfaces and independent math; independent Original review and actual Root attainment remain required."
+}

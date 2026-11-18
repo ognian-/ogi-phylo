@@ -1,0 +1,56 @@
+{
+  "kind": "substantive independent Source-blind constructive completion review with narrow revision12 successor seal",
+  "decision": "ACCEPT FOR ROOT FINAL RELEASE/ASAN/UBSAN QUALIFICATION; FOCUSED TSAN ENTRY REMAINS SEPARATE",
+  "blocking_findings": [],
+  "manifest_sha256": "a6aa06f1ed5fa95fa629ef524afc73e6c63198c5eed49e0ed4081b6d4206f794",
+  "patch_sha256": "caa7566c33e7e43255a3bebee736247c56dcdbf26c568afb15875c8e5db015d4",
+  "body_sha256": "790b1b394d55d0c0fddd2254971b9f281416bd3091c7ecb043e25f3bdf853156",
+  "substantive_base": "../successor-v11/BODY-FREEZE.json and ../successor-v11/PEER-HOST-CHECKS.json",
+  "prior_accepted_review": "../successor-v10/PEER-REVIEW.json",
+  "narrow_successor_checks": {
+    "all_v12_and_v11_manifest_hashes_match": true,
+    "only_two_stronger_native_USED_presence_persistence_assertions_added": true,
+    "exact_assertion_reversal_restores_full_v11_body": true,
+    "final_actual_USED_count_one_and_exact_mask28_mandatory": true,
+    "once_present_USED_row_cannot_disappear": true,
+    "existing_row_key_revision_member_identity_checks_held": true,
+    "unsupported_nonidentity_endpoint_claim_removed_from_README": true
+  },
+  "constructive_completion_review": [
+    "The variable-data no-loci input remains a fixed bounded regression, now requiring its observed round_limit at configured4 rounds with no draws, schedule-part closure, enrichment unfinished and W/J not exhausted. This records honest finite incompletion; it is not a mathematical guarantee that every future policy implementation must take the same number of cycles.",
+    "A separate required flat schedule uses all original terminal masks equal to reference, starts1/depth0, ordinary neutral0/improving1 and locus band10. These are valid public admission/retention settings. Every topology has independent TOTAL0/UA0, so strict-only ordinary retention admits no neutral grammar growth. Actual full_line_schedule, identity and current-revision0/0 bracket remain mandatory, with policy checked before/after and on fresh restore.",
+    "The old flat four-start input remains an honest bounded regression. Its former neighborhood obligation is not discarded: complete_atlas_neighborhood now hard-requires actual full_line_neighborhood, current identity/current-revision0/0 bracket, one drawn proper locus, actual graft counter, uncensored refutations and completed fallback.",
+    "The ordered A4 atlas enumerates every nonempty ordered root bipartition recursively. Independent host checks give120 unique trees=Catalan3 times4!,15 nonplane labeled trees with8 orientations each,14 ordered root splits and128 distinct root-slot context options. All other seven named terminals and exterior topology are fixed. The exact original carrier appears once, so119 public adds plus carrier construct120 whole displays.",
+    "For the flat observations, assigning the reference to every free internal node realizes TOTAL0 and UA0; nonnegative edge costs prove this for every atlas topology independently of production scoring. The expected120 complete ordered keys and raw observations are independently emitted/scored. Public builder materialization must equal that set initially and after EVERY positive controller step. No extra biological display is inferred from row/derivation multiplicity.",
+    "The public finite max_sources/max_options128 requests cover120 distinct source trees and the128 distinct root-slot context inventory. Actual representation admission and completion must be demonstrated by Root native execution; no unique-product-row or minimum physical-size promise is assumed.",
+    "The atlas primary is A4 with proper size3 locus band, four starts/depth1 and unchanged domain search. Under the unchanged T0 current carrier, the only proper three-member clade is{2,3,4}=mask28. Strict adoption is impossible at0, and the atlas requires no line adoption. The new custom three-member history checks are separate; the existing generic four-member USED function remains byte-exact.",
+    "Revision12 now makes the three-member history genuinely constructive: final public USED count must be1, exact saved mask28 must exist, the row cannot disappear once observed, and its mapped primary key/revision/member identities stay exact.",
+    "Source chart/carrier/all119 donor owners retire before final owned output use. The output is independently verified after local owner reset, and all Source provider budgets must drain. Public identity, complete language, historical records and no-refill checks remain active."
+  ],
+  "held_evidence": {
+    "original675_functions_and_three_vs_four_representation": true,
+    "all96_variable_single_primary_matrix_lines": true,
+    "all64_nested_requested_worker_cases_and_PRIMARY_only_positive_guards": true,
+    "scoped_before_exterior_Sankoff_oracle": true,
+    "generic_four_member_USED_and_exact_key_mapping": true,
+    "complete_cold_compare_record_and_five_tier_flags": true,
+    "worker_control_body": true,
+    "old_golden_TOTAL_UA_and_W_P_J_RNG_policies": true
+  },
+  "cold_schedule_review": [
+    "The completed archive now comes from the required constructive flat schedule, with no new sampled locus. Warm and cold captured policy checks require starts1/depth0/ordinary0,1/band10.",
+    "All exact W/P/J, saved cursor/counters, historical line, USED, part-key ranks and RNG comparisons remain unchanged. Former completion/numerical authority withdraws explicitly on cold restore; advance0 stays pure; positive revalidation must pay new W and recover the saved completion kind with fresh current0/0 bracket."
+  ],
+  "claim_scope": "The public graft counter proves actual graft processing/retention. This packet does not independently observe endpoint-topology nonidentity or infer novelty from new_contexts in an already complete atlas. Completion/refutation/fallback and full grammar equality are hard observed obligations, not inferred from the input set.",
+  "native_qualification_limits": [
+    "This review and host enumeration are not runtime PASS. Both constructive schedule and atlas neighborhood must actually complete under final Source and retained caps.",
+    "Previously reported PRIMARY7/11/26 per worker remains partial prior evidence until full final produce/restore qualification succeeds.",
+    "All older aggregate-counter scope and test receipt/enumerator bound caveats remain; no old failed epoch is reclassified as a pass.",
+    "Focused TSan selects only the separately pinned existing worker_control case. It does not qualify the160-case matrix or these completion controls under TSan."
+  ],
+  "host_corroboration": "../successor-v11/PEER-HOST-CHECKS.json",
+  "native_operations": 0,
+  "production_source_access": false,
+  "private_Source_or_raw_runtime_access": false,
+  "body_edits": false
+}

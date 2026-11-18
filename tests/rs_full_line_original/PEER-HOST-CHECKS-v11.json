@@ -1,0 +1,27 @@
+{
+  "all_v11_v10_manifest_hashes_match": true,
+  "held_functions_exact": [
+    "b::literal literal(",
+    "b::sequence<shape> shapes(",
+    "b::tree joined(",
+    "void mathematical_spine(",
+    "void representability_control(",
+    "void nested_positive_cases(",
+    "void worker_control(",
+    "history used(",
+    "void compare_record("
+  ],
+  "old96_matrix_lines_exact": true,
+  "ordered_atlas_unique_trees": 120,
+  "unlabeled_plane_shapes_Catalan3": 5,
+  "distinct_label_permutations": 24,
+  "nonplane_labeled_topologies": 15,
+  "orientations_per_nonplane_topology": 8,
+  "ordered_root_partitions": 14,
+  "distinct_root_slot_options_total": 128,
+  "sources_carrier_plus_public_adds": 120,
+  "public_adds_excluding_identity": 119,
+  "current_carrier_proper3_member_mask": 28,
+  "flat_objective_proof": "Every terminal mask equals reference at every site; assigning that reference to all free nodes realizes TOTAL0/UA0, and nonnegative costs prove optimality for every atlas tree.",
+  "native_operations": 0
+}
