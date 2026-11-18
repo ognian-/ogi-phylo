@@ -1,0 +1,19 @@
+{
+  "kind": "narrow independent Source-blind CORE revision2 successor seal",
+  "decision": "ACCEPT FOR ROOT NATIVE QUALIFICATION",
+  "blocking_findings": [],
+  "manifest_sha256": "6995568b8be399bcbd6883de0efbade723d99e51fc52b3ba32b0979acb7a89b9",
+  "delta_sha256": "3c0747ce95f13a1ab51862b0323644af0c55b4fe527de7657595570b052f6aac",
+  "prior_review": "CORE-REVIEW.json",
+  "checks": {
+    "every_current_frozen_file_matches_manifest": true,
+    "only_cpp_change_is_one_defensive_logical_leaf_guard": true,
+    "deleting_exact_new_guard_restores_r1_cpp_sha256": true,
+    "other_oracle_readme_public_input_file_bytes_held": true,
+    "mathematical_expectations_and_test_cases_held": true
+  },
+  "rationale": "The new check bounds the public logical-leaf rank by the exact independent roster and 64-bit shift width before the test computes 1<<rank. This prevents undefined test-side shift behavior on malformed production output while retaining every positive expectation and diagnostic refusal. Prior complete static CORE review remains applicable.",
+  "native_operations": 0,
+  "production_source_access": false,
+  "body_edits": false
+}

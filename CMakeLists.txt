@@ -2230,3 +2230,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   include(tests/machine_session_original/registration.cmake)
   set_tests_properties(Larch3_MachineSession_Original PROPERTIES RUN_SERIAL TRUE)
 endif()
+
+if(BUILD_TESTING)
+  include(tests/rs_construction_original/registration.cmake)
+endif()

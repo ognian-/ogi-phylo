@@ -1,0 +1,58 @@
+{
+  "kind": "independent Source-blind Original CORE construction static review",
+  "decision": "ACCEPT FOR ROOT NATIVE QUALIFICATION",
+  "blocking_findings": [],
+  "reviewed_manifest_sha256": "91d371f31ba1cbeec40a1466dbd87074b0d0c39ba01807989346c86e397cc730",
+  "reviewed_bodies": [
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/test_rs_local_construction_original.cpp",
+      "bytes": 21466,
+      "sha256": "e10fcfc8c368ea49a0717e169902ae50d0522940ed49d27f076eb176150a2c2a"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/original_tree_oracle.hpp",
+      "bytes": 21704,
+      "sha256": "922034fb31b8352f453fd7017a2e9da44dd90376848191eda7ced65cb608c393"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/README.md",
+      "bytes": 4417,
+      "sha256": "5528cce611e2b38c800da484a61ef98eca568f5becdaeef43646af39d52bb2d7"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/entry-public-inputs.json",
+      "bytes": 21597,
+      "sha256": "c03145216b220520bb22ba026dd40fdb82e4e46d245e0460d8f31fc9f2adbc36"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/public-dependency-extension.json",
+      "bytes": 817,
+      "sha256": "96c4399d4fc83d4ec92caccbce91448945c66271c04e899f750de8d0a69adea6"
+    }
+  ],
+  "independence": {
+    "production_implementation_read": false,
+    "private_Source_packets_read": false,
+    "raw_logs_or_ELFs_read": false,
+    "native_compile_run_or_commit": false,
+    "body_edits": false
+  },
+  "findings": [
+    "Carve truth is derived from original independently authored parent/member sets before normalization: inclusion-maximal proper eligible clades, highest equal-member unary, cardinality then complete lexical-member order. Condensed full-name lists count as independent terminals; compatibility fallback is independently distinguished.",
+    "Explicit literal selection controls establish alias nodes [8,7] for band [2,4], [7,11] for [3,3], and no original size-two clade; small-tree controls establish [3,6] for [2,3] and [1,6] for [2,2]. Auxiliary comb clades and full-universe/unary-root candidates cannot supply selection truth.",
+    "Public original records are checked for external IDs/kinds, parent and child order, original logical name order, complete exact live normalized clade binding, and real-root binding. Selected mandatory plan and primary use those exact bindings; frozen keys are unique, disjoint, and the exact uncovered complement.",
+    "Whole normalized rooted binary topology is determined independently by exact member-clade multiset; sibling rotations are intentionally equivalent in this topology check. Original ordered children and input-order comb membership are checked separately. No private/native form numbering is an expected oracle input.",
+    "Observations compare every full name, embedded-NUL reference identity, physical versus logical counts, every raw mask, complete reference/mask class grouping, and weights. Exhaustive free-state enumeration uses all original sites and independently derives root-argmin UA; host review independently corroborates all six frozen TOTAL/UA literals with a separate four-state DP.",
+    "Identity graft initializes a true zero-donor exact carrier language, retrieves each complete part member set, fixes its only selector, requires exact full bound, and verifies displayed whole topology, observations, TOTAL/UA. No donor scoring or production selector is used to author expected parts.",
+    "Source graph and provider are destroyed before construction reinspection/rescore. Owning fold alias and conditional builder survive construction wrapper retirement under a longer-lived distinct output budget; joined output is rescored after builder reset. Budget destruction order is sound.",
+    "Resource cases separately exercise zero and one-below/exact observed completed WORK, zero/tiny output memory and sufficient observed peak, zero class admission, and precancel. Every failure rejects completion/views and drains charges at destruction; exact peak is used only as a sufficient deterministic rerun cap, not a mathematical minimum.",
+    "The separate public FASTA/Newick intake retains two genuine three-way original nodes, admits successful no-port construction, retires graph storage, and verifies independently authored observation/tree/score truth.",
+    "Planned construction count 159 and exhaustive inner-state assignment count 1592328 independently reconcile with loops, fixture sizes, retirement control and loader control."
+  ],
+  "scope_limits": [
+    "Static review and host-only mathematical corroboration do not establish any native runtime pass; Root must build/run affected Release and sanitizer targets.",
+    "Positive bands intentionally cover min>=2. Invalid graphs/bands, already-normalized checkpoint intake and arbitrary DAG display selection are outside this CORE claim.",
+    "The authored/workspace/frontend body is separate and was not included in this CORE review."
+  ],
+  "host_corroboration": "CORE-REVIEW-HOST.json"
+}

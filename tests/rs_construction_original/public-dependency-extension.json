@@ -1,0 +1,14 @@
+{
+  "authorization": "Root extended public-dependency access to /home/ogi-agent/github/libogi/common/include/ogi (public headers only)",
+  "public_dependency_read": {
+    "path": "/home/ogi-agent/github/libogi/common/include/ogi/coro/stop_token.hpp",
+    "bytes": 11744,
+    "sha256": "664f0639ee9a9a03addc5d01b2c6cb552ff61d68bde770cef35e0f6242c8f498"
+  },
+  "public_clarifications": [
+    "graph root is UA; finalize derives unique incoming-zero root",
+    "nucleotide codes A,C,G,T=0,1,2,3; explicit allele list is raw mask; absence inherits; list4 is missing",
+    "UA at each site is 0 iff reference belongs to unconstrained inside-root argmin states, else1; TOTAL=inside minimum+UA",
+    "condensed names are independent free-star terminals with shared original payload; score declared normalized display"
+  ]
+}

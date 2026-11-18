@@ -1,0 +1,9 @@
+{
+  "revision": 2,
+  "authorization": "Root explicit narrow defensive test-only repair before installation/compilation",
+  "only_body_change": "carrier(): REQUIRE(n->logical_leaf<facts.names.size()&&n->logical_leaf<64) precedes shift",
+  "unchanged_expected_math_and_cases": true,
+  "native_compile_run": false,
+  "successor_manifest": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/CORE-MANIFEST.json",
+  "successor_manifest_sha256": "6995568b8be399bcbd6883de0efbade723d99e51fc52b3ba32b0979acb7a89b9"
+}

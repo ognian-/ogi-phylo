@@ -1,0 +1,95 @@
+{
+  "kind": "frozen independent Original CORE construction packet",
+  "frozen_utc": "2026-11-18T05:43:53.312536+00:00",
+  "production_public_gate": "fd2d4c2 Release compile PASS",
+  "runtime_status": "NOT BUILT / NOT RUN by Original authors; Root owns independent review and native qualification",
+  "files": [
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/test_rs_local_construction_original.cpp",
+      "bytes": 21466,
+      "sha256": "e10fcfc8c368ea49a0717e169902ae50d0522940ed49d27f076eb176150a2c2a"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/original_tree_oracle.hpp",
+      "bytes": 21704,
+      "sha256": "922034fb31b8352f453fd7017a2e9da44dd90376848191eda7ced65cb608c393"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/README.md",
+      "bytes": 4417,
+      "sha256": "5528cce611e2b38c800da484a61ef98eca568f5becdaeef43646af39d52bb2d7"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/entry-public-inputs.json",
+      "bytes": 21597,
+      "sha256": "c03145216b220520bb22ba026dd40fdb82e4e46d245e0460d8f31fc9f2adbc36"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/original-construction/public-dependency-extension.json",
+      "bytes": 817,
+      "sha256": "96c4399d4fc83d4ec92caccbce91448945c66271c04e899f750de8d0a69adea6"
+    }
+  ],
+  "planned_native_parent": "test_rs_local_construction_original.cpp, no arguments",
+  "planned_construction_attempts": 159,
+  "planned_exhaustive_state_assignments": 1592328,
+  "oracle_literals": [
+    {
+      "fixture": "alias_tree",
+      "lexical_TOTAL_UA": [
+        22,
+        0
+      ],
+      "input_TOTAL_UA": [
+        20,
+        0
+      ]
+    },
+    {
+      "fixture": "small_tree",
+      "lexical_TOTAL_UA": [
+        22,
+        2
+      ],
+      "input_TOTAL_UA": [
+        22,
+        2
+      ]
+    },
+    {
+      "fixture": "binary_tree",
+      "lexical_TOTAL_UA": [
+        16,
+        0
+      ]
+    },
+    {
+      "fixture": "singleton_tree",
+      "lexical_TOTAL_UA": [
+        2,
+        2
+      ]
+    }
+  ],
+  "coverage": [
+    "all positive min>=2 inclusive bands through N+1 on authored originals",
+    "unresolved before comb and non-clade packing traps",
+    "logical aliases/full-list precedence and physical counts",
+    "highest equal-member unary, oversize descent and deterministic lexical ties",
+    "exact original records/order plus reachable normalized member bindings",
+    "frozen complement and no_ports successful owned carrier",
+    "identity conditional retrieval, unchanged graft full rooted topology and bound",
+    "independent raw observations/reference/class keys+weights/TOTAL/UA",
+    "WORK zero/late/exact, tiny output byte caps/sufficient peak, class cap, pre-cancel atomic no-view failure",
+    "source graph/provider retirement; owning carrier alias/domain after construction wrapper; joined output after domain reset",
+    "unresolved FASTA/Newick loader control with independent whole/tree state score"
+  ],
+  "independence": {
+    "read_production_implementation": false,
+    "read_private_source_packet_or_raw_log": false,
+    "inspected_or_executed_elf": false,
+    "native_compile_or_run": false,
+    "repository_test_cmake_edits": false
+  },
+  "separate_frontend_work": "authorized public frontend integration Original is separate body and not part of this CORE freeze"
+}

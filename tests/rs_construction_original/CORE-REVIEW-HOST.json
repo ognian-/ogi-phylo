@@ -1,0 +1,34 @@
+{
+  "kind": "Source-blind CORE independent host review corroboration",
+  "frozen_bodies_match": true,
+  "independent_four_state_host_DP_literals": {
+    "alias_lexical": [
+      22,
+      0
+    ],
+    "alias_input": [
+      20,
+      0
+    ],
+    "small_lexical": [
+      22,
+      2
+    ],
+    "small_input": [
+      22,
+      2
+    ],
+    "binary_lexical": [
+      16,
+      0
+    ],
+    "singleton_lexical": [
+      2,
+      2
+    ]
+  },
+  "planned_constructions_independently_counted": 159,
+  "planned_assignment_count_independently_counted": 1592328,
+  "native_operations": 0,
+  "production_source_access": false
+}
