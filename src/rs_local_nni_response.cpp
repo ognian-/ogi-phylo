@@ -211,8 +211,9 @@ bool responses::evaluate(const rs_fold& source,const rs_context& context,
     // Exact raw reservations: every numerical object starts its lifetime in a
     // charged publication below, not in an unmetered resize-zero loop.
     if(cells){
-      if(!work.take()||!inside_.reserve(size_t(cells),err)||!work.take()||!fixed_.reserve(size_t(cells),err)||
-         !work.take()||!free_.reserve(size_t(cells),err))return false;
+      if(!work.take()||!inside_.reserve(size_t(cells),err))return false;
+      if(candidates&&(!work.take()||!fixed_.reserve(size_t(cells),err)||
+         !work.take()||!free_.reserve(size_t(cells),err)))return false;
     }
     if(candidates&&(!work.take()||!totals_.reserve(size_t(candidates),err)))return false;
     for(uint64_t at=0;at<candidates;++at){
@@ -254,6 +255,10 @@ bool responses::evaluate(const rs_fold& source,const rs_context& context,
            bound->representative_site!=cls->representative_site||bound->weight!=cls->weight||bound->reference!=cls->reference)
           return fail(err,errc::invalid_graph,id,"NNI global class/outside binding differs");
         if(!upward(source,tree,cls->representative_site,col,width,inside_.data(),memory_,work,report))return false;
+        // A prescribed identity-only realization still reduces every inside
+        // class against the exact fixed/free boundary below. No candidate
+        // consumes the per-node outside planes in this route.
+        if(candidates){
         cost_row root_fixed{},root_free{};
         if(!visit(work,report.node_class_cells))return false;
         for(unsigned state=0;state<4;++state)root_fixed.cost[state]=bound->incoming[state];
@@ -271,6 +276,7 @@ bool responses::evaluate(const rs_fold& source,const rs_context& context,
              !visit(work,report.node_class_cells)||
              !descend(free_.data()[size_t(parent*width+col)],inside_.data()[size_t(sibling*width+col)],free,work)||
              !store_row(free_.data()+size_t(node*width+col),free,memory_,work,report))return false;
+        }
         }
         uint64_t total{},ua{};
         if(!identity(inside_.data()[size_t(col)],*bound,*open,total,ua,work)||
