@@ -193,3 +193,21 @@ W/P/J, revision and RNG; no allocation-count measurement is claimed. Test-side
 records include complete epoch-key snapshots. Scientific persistence formats
 are unchanged. The public header is pinned; its Source review/native gate was
 pending when this Original body froze. Root alone may compile/run after that gate.
+
+Version10 corrects one schedule-status predicate: successful no-loci schedule
+closure requires parts_terminal=true. The completed/full_line_schedule/no_loci/
+zero-drawn predicates remain, so no neighborhood authority is inferred.
+parts_terminal is shared scheduling closure; the completion enum gives the
+stronger neighborhood distinction. Same-revision cold restore retains enriched,
+repartition_complete, placement_terminal, pool_one_away_terminal and parts_terminal
+as exact saved scheduling flags. All five warm/cold comparisons remain unchanged.
+Only the previously specified derived brackets, identity and overall completion/
+phase-active authority are withdrawn. Logical cursor, all paid counters, full
+historical line, USED, exact epoch ranks and RNG equality remain exact.
+
+The external Source getter gate cleared after version9 froze: committed f272353,
+review c8f25e9329c15e6bed5fe297b1196d5f0900f6439686ff4f1dd2912eae1aa315,
+public header1b9e9eb3 unchanged. Root's version9 run reached actual PRIMARY
+positives for both requested workers: strict7/censors11/completed-fallback26 each,
+then stopped at the old schedule predicate. These are partial runtime observations,
+not a complete qualification result. This author ran no native process.

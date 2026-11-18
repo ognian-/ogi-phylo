@@ -1,0 +1,30 @@
+{
+  "kind": "narrow independent Source-blind full-line revision10 schedule-closure seal",
+  "decision": "ACCEPT FOR ROOT AFFECTED NATIVE QUALIFICATION",
+  "blocking_findings": [],
+  "manifest_sha256": "3b815f3a69fd15a75a68aa85e28d56961367bc6373da04d66e6cba21e329333c",
+  "patch_sha256": "c8a5276cc0ffb6e9ac302ff5cdd5049978d45b3f6ed25536aa240c40bad0fca2",
+  "body_sha256": "02629f29791efcc849b6d0ae294d301460504bc2e44391af1203a3532a8fa12f",
+  "prior_review": "../successor-v9/PEER-REVIEW.json",
+  "source_gate_binding": {
+    "status": "Root externally reports Source review/commit/Release gate PASS",
+    "commit": "f272353",
+    "public_header_sha256": "1b9e9eb3d35b0877b4af03d076273f3bd4cddc843f4650f8e1b2ee8e3040c30b",
+    "reviewer_read_Source_body_or_private_gate_evidence": false
+  },
+  "checks": {
+    "all_current_and_v9_manifest_hashes_match": true,
+    "single_exact_no_loci_parts_terminal_predicate_delta": true,
+    "reversing_predicate_restores_entire_reviewed_v9_body": true,
+    "completed_schedule_no_loci_zero_drawn_conditions_held": true,
+    "all_five_cold_tier_scheduling_flags_remain_exact": true,
+    "all_W_P_J_cursor_historical_line_USED_epoch_key_rank_RNG_checks_held": true,
+    "675_math_representation_and_actual_PRIMARY_positive_obligations_held": true
+  },
+  "rationale": "Root publicly clarified that parts_terminal denotes shared schedule closure, not the stronger current-context neighborhood authority. A completed full_line_schedule/no_loci/zero-drawn control therefore requires parts_terminal=true. The completion enum remains the explicit distinction from full_line_neighborhood. This one-predicate correction leaves all scientific proofs, scoped language/refutation/gain logic, native positive obligations and exact cold same-revision flag comparisons unchanged. The unchanged key header now has the external Source gate required by the v9 review.",
+  "reported_partial_runtime": "Root reports v9 PRIMARY per requested worker strict7/censors11/completedfallback26, with mathematical/scoped/getter/matched-worker controls reached before the later schedule assertion. This is partial evidence only; no full runtime qualification is claimed by this review.",
+  "native_operations": 0,
+  "production_source_access": false,
+  "private_Source_or_raw_runtime_access": false,
+  "body_edits": false
+}

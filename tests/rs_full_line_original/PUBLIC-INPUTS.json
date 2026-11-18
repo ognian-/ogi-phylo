@@ -2,7 +2,7 @@
   "base_public_sdk": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/public-sdk-used-inspection/include",
   "override_public_header": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/public-sdk-part-keys/rs_local_contributors.hpp",
   "override_mount": "ogi_phylo/rs_local_contributors.hpp",
-  "source_gate": "pending Source peer review/commit/Release; public signatures frozen by Root",
+  "source_gate": "External Root receipt PASS: committedf272353, Sourcemanifest09fe6c40, immutable reviewc8f25e9329c15e6bed5fe297b1196d5f0900f6439686ff4f1dd2912eae1aa315; publicheaderexact1b9e9eb3d35b0877b4af03d076273f3bd4cddc843f4650f8e1b2ee8e3040c30b; original SDKmanifest immutable.",
   "inputs": [
     {
       "path": "/home/ogi-agent/github/ogi-phylo-results/rs-parity-batch.b4z3qcly/public-sdk-used-inspection/include/ogi_phylo/anchored.hpp",
@@ -329,6 +329,8 @@
     "No-loci can probe/adopt existing accumulated grammar without newly sampled grafts.",
     "Exact epoch keys do not imply current physical PLAN ordinals; pure getter members determine visited scope.",
     "All refutation/gain minima use keyed part with independent frozen current exterior; full whole grammar still independently checked.",
-    "Earlier completed cursor cold authority withdrawal and per-start instrumentation unavailability remain as reviewed."
+    "Earlier completed cursor cold authority withdrawal and per-start instrumentation unavailability remain as reviewed.",
+    "parts_terminal is shared schedule closure, not exclusive neighborhood authority.",
+    "Same-revision cold restore keeps enriched,repartition_complete,placement_terminal,pool_one_away_terminal,parts_terminal exact; no reset solely for cold numeric preparation."
   ]
 }

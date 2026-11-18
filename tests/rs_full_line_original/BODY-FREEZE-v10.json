@@ -1,0 +1,49 @@
+{
+  "version": 10,
+  "supersedes": "../successor-v9/BODY-FREEZE.json; v9 failed predicate packet held byte-exact",
+  "source_blind": true,
+  "native_operations": 0,
+  "repo_mutations": 0,
+  "exact_native_delta": "One no-loci schedule predicate !parts_terminal\u2192parts_terminal; all completed/full_line_schedule/no_loci/zero-drawn predicates and all other native source bytes held. Reverse this predicate reproduces exact reviewedv9 body.",
+  "cold_checks": "No native change: all five saved tier scheduling flags stay exact, as do W/P/J/cursor/history/USED/keys/memberordinals/RNG; existing authority withdrawal exceptions remain.",
+  "parent_body_sha256": "a6d0c9e01c882cf5a7a417ef73049818865047fc4a71fdd1b52994bfd4af0966",
+  "source_gate": "External Root receipt f272353 gatePASS; publicheader1b9e9eb3 unchanged",
+  "test_body": [
+    {
+      "path": "full_line_original.cpp",
+      "sha256": "02629f29791efcc849b6d0ae294d301460504bc2e44391af1203a3532a8fa12f",
+      "bytes": 64205
+    },
+    {
+      "path": "README.md",
+      "sha256": "9fba4a44ac66c580241c3ad0e1a6e341702bf415bb752ed1d3b59b1abae0158d",
+      "bytes": 14316
+    },
+    {
+      "path": "PUBLIC-INPUTS.json",
+      "sha256": "0a9e2b1b37406e0b5f8d91e936deb72e90d9f82d28cc8312ebdaae7f51f2b0e6",
+      "bytes": 20769
+    },
+    {
+      "path": "closed/app386_original/fixture.hpp",
+      "sha256": "3dc4f07074db50c6d61eb41352446901685ef1337473507a26d008ce8deabfa5",
+      "bytes": 31183
+    },
+    {
+      "path": "closed/app385_enrichment/fixture.hpp",
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
+      "bytes": 17542
+    },
+    {
+      "path": "closed/app385_enrichment/original_oracle.hpp",
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
+      "bytes": 7987
+    },
+    {
+      "path": "SCHEDULE-CLOSURE.patch",
+      "sha256": "c8a5276cc0ffb6e9ac302ff5cdd5049978d45b3f6ed25536aa240c40bad0fca2",
+      "bytes": 3626
+    }
+  ],
+  "qualification": "NOT RUN by author. Rootv9 partial actualPRIMARY strict7/censors11/completedfallback26 perworker,675/3vs4/scoped/getter/matchedworker checks reached schedule assertion. Full qualification pending independent narrow peer and Root runtime."
+}
