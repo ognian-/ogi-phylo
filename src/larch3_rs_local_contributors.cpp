@@ -64,6 +64,8 @@ template<class Owner> rs_local_domain_budgets budgets(Owner& owner) noexcept {
 }
 template<class Owner> void observe_roles(const Owner& owner,resident_rs_local_domain_report& report) noexcept {
   for(unsigned i=0;i<role_count;++i)if(owner.providers[i])report.budgets[i]=observe(owner.providers[i]->budget);
+  report.experiment_original=owner.original;report.construction_available=owner.construction.usable();
+  report.experiment_from_original=report.construction_available;
 }
 bool prepared_basis(rs_local_domain& domain,uint64_t revision,rs_local_prepared_metrics& report,
     rs_local_query_basis& basis,error& err) noexcept {
@@ -136,12 +138,15 @@ bool map_experiment_preorder(const rs_fold& carrier,const detail::conditional_pr
 
 struct workspace::rs_local_domain_owner {
   char name[64]{};rs_fold_handle source{};rs_conditional_chart_builder_handle builder{};
+  object_handle original{};
   rs_budget_holder* providers[role_count]{};
   buffer<rs_budget_holder*> source_providers;
+  rs_local_construction construction;
   rs_local_domain value;
   ~rs_local_domain_owner(){
     // Native backing/observation release callbacks run before their external
-    // providers can become reclaimable. The metadata buffer uses CONTROLLER.
+    // providers can become reclaimable. Retained construction is destroyed
+    // after VALUE and before the workspace can reclaim any provider.
     value.reset();
     for(auto* provider:source_providers)--provider->leases;
   }
@@ -218,9 +223,149 @@ bool workspace::inspect_rs_local_domain_language_view(rs_local_domain_handle han
   if(!language||!language->inspect(staged,err))return false;
   inspect(context,*language);return true;
 }
+bool workspace::inspect_rs_local_domain_construction_view(rs_local_domain_handle handle,void* context,
+    void (*inspect)(void*,const rs_local_construction&) noexcept,error& err) const noexcept {
+  err={};if(!valid_rs_local_domain(handle,err))return false;
+  if(!inspect)return fail(err,errc::invalid_graph,0,"local construction inspection needs a callback");
+  if(!local_domain_->construction.usable())
+    return fail(err,errc::unsupported,0,"original local construction provenance is unavailable");
+  inspect(context,local_domain_->construction);return true;
+}
 bool workspace::inspect_rs_local_domain_policy(rs_local_domain_handle handle,rs_locus_trajectory_limits& policy,
     rs_local_experiment_geometry& geometry,error& err) const noexcept {
   policy={};geometry={};return valid_rs_local_domain(handle,err)&&local_domain_->value.inspect_policy(policy,geometry,err);
+}
+
+bool workspace::begin_rs_local_carved_experiment(const char* name,object_handle original,
+    rs_normalization normalization,rs_chart_band band,uint64_t seed,rs_locus_trajectory_limits policy,
+    rs_local_domain_allowances allowances,rs_local_domain_handle& result,
+    rs_local_construction_metrics& construction_report,resident_rs_local_domain_report& report,error& err) noexcept {
+  construction_report={};construction_report.band=band;construction_report.normalization.normalization=normalization;
+  report={};result={};err={};report.experiment_original=original;report.experiment_from_original=true;
+  report.domain.allowances=allowances;timer elapsed{report.total_ns};reclaim_rs_budgets();
+  const auto entry_work=allowances.work_spent;
+  if(local_domain_generation_==none||(local_domain_&&local_domain_generation_==none-1))
+    return fail(err,errc::overflow,0,"workspace local domain generation exhausted");
+  uint32_t unused{};if(!graph_slot(name,unused,err,false))return false;
+  const auto* source=graph_view(original,err);if(!source)return false;
+  if(objects_[original.slot].kind!=object_kind::loaded_dag)
+    return fail(err,errc::unsupported,0,"carved experiment requires directly loaded original raw observations");
+  if(normalization!=rs_normalization::lexical_left_comb&&normalization!=rs_normalization::input_order_left_comb)
+    return fail(err,errc::unsupported,0,"carved experiment normalization is unsupported");
+  const auto profile=rs_local_contributor_detail::experiment_profile(policy.experiment);
+  if(!profile.known||(policy.experiment!=rs_locus_experiment_kind::legacy&&!profile.fresh))
+    return fail(err,errc::unsupported,0,"carved experiment needs a legacy or named fresh policy");
+  if(!allowances.work_limit||allowances.work_limit>profile.cumulative_work||allowances.work_spent>allowances.work_limit||
+     !allowances.persistence_limit||allowances.persistence_limit>profile.cumulative_work||allowances.persistence_spent>allowances.persistence_limit)
+    return fail(err,errc::invalid_graph,0,"carved experiment needs explicit cumulative W/P allowances");
+  clamp_kernel(policy.search.local.kernel,options_);
+  if(policy.search.local.max_nodes>options_.max_search_nodes)policy.search.local.max_nodes=options_.max_search_nodes;
+  if(policy.whole.max_leaves>options_.max_search_leaves)policy.whole.max_leaves=options_.max_search_leaves;
+  rs_local_experiment_geometry geometry{};
+  if(!rs_local_contributor_detail::policy_geometry(policy,geometry,err))return false;
+  uint64_t extra{},reservation{};
+  if(!role_reservation(options_,extra,err)||!checked_add(reserved_bytes(),extra,reservation))
+    return err.code!=errc::none?false:fail(err,errc::overflow,0,"carved experiment overlap reservation overflows");
+  report.reserved_bytes=reservation;if(!admission(extra,false,err))return false;
+  rs_local_domain_owner* staged{};if(!allocate_rs_local_domain_owner(name,staged,err))return false;
+  staged->original=original;const auto owned=budgets(*staged);report.attempted=true;
+  ogi::stop_source cancellation{};const auto stop=[&]() noexcept {(void)cancellation.request_stop();};
+  ogi::stop_callback caller_stop{policy.search.local.kernel.cancellation,stop},workspace_stop{options_.cancellation,stop};
+  policy.search.local.kernel.cancellation=cancellation.get_token();bool cancelled{};
+  // Each bounded phase uses the held kernel ceiling. The complete new-owner
+  // operation additionally fits the native 600-billion ceiling and existing W.
+  const auto operation_limit=rs_local_contributor_detail::experiment_work_ceiling;
+  const auto remaining=[&]() noexcept {
+    auto kernel=policy.search.local.kernel;
+    const auto used=allowances.work_spent-entry_work;
+    kernel.work.max_work=minimum(kernel.work.max_work,allowances.work_limit-allowances.work_spent);
+    kernel.work.max_work=minimum(kernel.work.max_work,used<=operation_limit?operation_limit-used:0);
+    return kernel;
+  };
+  const auto absorb=[&](uint64_t amount) noexcept {
+    const auto used=allowances.work_spent-entry_work;
+    if(used>operation_limit||amount>operation_limit-used||amount>allowances.work_limit-allowances.work_spent)
+      return fail(err,errc::overflow,amount,"carved experiment phase exceeded paid W");
+    allowances.work_spent+=amount;report.domain.allowances=allowances;return true;
+  };
+  const bool begun=[&]() noexcept {
+    // Publication/retirement control is paid before fallible construction.
+    uint64_t control{};auto kernel=remaining();rs_context_detail::meter work{kernel,control,cancelled,err};
+    const bool controlled=work.take(2);if(!absorb(control)||!controlled)return false;
+    const load_options observation_options{.memory=owned.observations,.storage=options_.storage,.workers=1,
+      .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    const bool constructed=staged->construction.initialize(*source,observation_options,normalization,band,
+      remaining(),construction_report,err);
+    report.source_preparation_work=construction_report.work;report.experiment_preparation=construction_report.normalization;
+    report.experiment_verification=construction_report.identity;cancelled|=construction_report.cancelled;
+    if(!absorb(construction_report.work)||!constructed)return false;
+    if(construction_report.no_ports)
+      return fail(err,errc::unsupported,0,"original closed-clade carve has no eligible proper PLAN part");
+    const auto* carrier=staged->construction.carrier_view();
+    if(!carrier||carrier->node_count()>policy.search.local.max_nodes)
+      return fail(err,errc::resource_limit,carrier?carrier->node_count():0,"carved experiment exceeds held source-node policy");
+    const load_options output{.memory=owned.primary,.storage=options_.storage,.workers=1,
+      .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+    rs_local_domain_metrics initialized{};bool converted{};
+    if(policy.experiment==rs_locus_experiment_kind::legacy){
+      // The existing legacy converter consumes a whole-source conditional
+      // language. Zero donors retain exactly this carrier and its carved PLAN.
+      rs_conditional_chart_builder bootstrap;rs_part_family_limits limits{};limits.kernel=remaining();
+      rs_conditional_chart_update_metrics built{};
+      const bool ready=bootstrap.initialize(*carrier,nullptr,0,staged->construction.plan(),staged->construction.plan_count(),
+        band,*owned.domain,*owned.scratch,limits,built,err);
+      cancelled|=built.update.cancelled;
+      const bool charged=absorb(built.update.work);
+      if(ready&&charged){
+        // Legacy cumulative W itself is at most the operation ceiling. Keep
+        // the requested held phase policy for future operations; initialization
+        // already clips each phase against its actual remaining cumulative W.
+        converted=staged->value.initialize(bootstrap,*carrier,staged->construction.primary_cut(),nullptr,0,seed,
+          policy,allowances,owned,output,initialized,err);
+      }
+      bootstrap.reset();
+      if(!ready||!charged)return false;
+    }else converted=rs_local_domain_access::initialize_experiment(staged->value,*carrier,
+      staged->construction.plan(),staged->construction.plan_count(),band,staged->construction.primary_cut(),nullptr,0,
+      seed,policy,allowances,owned,output,initialized,err,entry_work,operation_limit);
+    if(!initialized.allowances.work_limit)initialized.allowances=allowances;
+    report.domain=initialized;cancelled|=initialized.cancelled;
+    if(initialized.allowances.work_limit!=allowances.work_limit||initialized.allowances.persistence_limit!=allowances.persistence_limit||
+       initialized.allowances.work_spent<allowances.work_spent||initialized.allowances.work_spent>allowances.work_limit||
+       initialized.allowances.work_spent-entry_work>operation_limit||initialized.allowances.persistence_spent!=allowances.persistence_spent)
+      return fail(err,errc::overflow,0,"carved experiment initializer changed cumulative allowances");
+    allowances=initialized.allowances;
+    if(!converted)return false;
+    if(cancellation.stop_requested()){
+      cancelled=true;return fail(err,errc::resource_limit,allowances.work_spent,"carved experiment cancelled before publication");
+    }
+    return true;
+  }();
+  report.domain.allowances=allowances;report.domain.work=allowances.work_spent-entry_work;
+  memory_budget* roles[]{owned.controller,owned.domain,owned.observations,owned.context,owned.local_owner,
+    owned.scratch,owned.primary,owned.alternate};
+  uint64_t copies{};bool copies_ok=true;
+  for(auto* provider:roles)if(!add(copies,provider->tracked_copy_bytes(),err)){copies_ok=false;break;}
+  report.experiment_copy_bytes=copies;report.cancelled=cancelled||cancellation.stop_requested();
+  if(report.cancelled&&err.code==errc::none)
+    fail(err,errc::resource_limit,allowances.work_spent,"carved experiment cancelled before publication");
+  if(begun&&owned.scratch->current())fail(err,errc::invalid_graph,0,"carved experiment scratch did not drain");
+  if(!begun||!copies_ok||err.code!=errc::none||report.cancelled){
+    staged->~rs_local_domain_owner();memory_->deallocate(staged);
+    for(unsigned i=0;i<role_count;++i)report.budgets[i]=observe(*roles[i]);
+    report.experiment_temporary[3]=observe(*owned.scratch);
+    report.domain.controller_current_bytes=report.budgets[controller].current_bytes;
+    report.domain.domain_current_bytes=report.budgets[domain].current_bytes;
+    report.domain.outcome=rs_local_spr_outcome::unavailable;report.domain.stop_error=err;
+    report.domain.cancelled=report.cancelled;report.domain.ready=report.domain.retained=report.domain.published=false;
+    reclaim_rs_budgets();return false;
+  }
+  auto* previous=local_domain_;local_domain_=staged;
+  if(previous){++local_domain_generation_;previous->~rs_local_domain_owner();memory_->deallocate(previous);
+    report.experiment_replaced_owner=true;}
+  result={local_domain_generation_,this};report.handle=result;report.published=report.domain.published=true;
+  report.construction_available=true;observe_roles(*staged,report);report.experiment_temporary[3]=observe(*owned.scratch);
+  reclaim_rs_budgets();return true;
 }
 
 bool workspace::begin_rs_local_experiment(const char* name,const char* pb_path,const rs_conditional_port_spec* plan,
@@ -1193,6 +1338,10 @@ bool workspace::inspect_rs_local_domain_retirement(rs_local_domain_handle handle
     rs_context_detail::meter work{limits,report.work,report.cancelled,err};
     if(!work.take()||!roots.push(carrier,err))return false;
     query.note_copy(sizeof(rs_fold*));
+    if(const auto* original=local_domain_->construction.carrier_view()){
+      if(!work.take()||!roots.push(original,err))return false;
+      query.note_copy(sizeof(rs_fold*));
+    }
     if(!collect_rs_local_retirement_roots(roots,query,limits,report.work,report.cancelled,err))return false;
     report.root_handles=roots.size();
     if(!rs_locus_trajectory_detail::access::observe_backings(roots.data(),roots.size(),query,all,limits,report.work,report.cancelled,err))return false;

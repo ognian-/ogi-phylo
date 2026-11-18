@@ -14,6 +14,7 @@
 #include <ogi_phylo/rs_local_spr_search.hpp>
 #include <ogi_phylo/rs_local_spr_session.hpp>
 #include <ogi_phylo/rs_local_contributors.hpp>
+#include <ogi_phylo/rs_local_construction.hpp>
 #include <ogi_phylo/rs_local_rich_sweep.hpp>
 #include <ogi_phylo/rs_local_part_round.hpp>
 #include <ogi_phylo/rs_local_session.hpp>
@@ -252,6 +253,9 @@ struct resident_rs_share_report {
 // once in aggregate inventory, including empty roles reserved by the owner.
 struct resident_rs_local_domain_report {
   rs_local_domain_handle handle{};rs_fold_handle source{},result{};
+  // Original-graph provenance is diagnostic; its source handle may already
+  // be retired. The retained construction owns its original display/bindings.
+  object_handle experiment_original{};
   // Experiment begin reports the full new-W delta in domain.work, including
   // PLAN mapping. Later native inspection retains its own last-event WORK.
   // Source-builder provenance; this is not an alias for the current owned
@@ -273,6 +277,9 @@ struct resident_rs_local_domain_report {
   uint64_t native_clade_repair_work{},native_clade_repair_limit{};
   bool experiment_input_opened{},experiment_loaded{},experiment_finalized{};
   bool experiment_from_fold{},experiment_replaced_owner{};
+  // Restoration does not reconstruct the original unresolved display from
+  // the saved normalized carrier; construction_available then remains false.
+  bool experiment_from_original{},construction_available{};
   bool attempted{},published{},cancelled{};
 };
 struct resident_rs_local_persistence_report {
@@ -3730,6 +3737,20 @@ class workspace {
   bool begin_rs_local_domain(const char*,rs_conditional_chart_builder_handle,rs_fold_handle,uint64_t seed,
       rs_locus_trajectory_limits,rs_local_domain_allowances,rs_local_domain_handle&,
       resident_rs_local_domain_report&,error&) noexcept;
+  // Fresh closed-clade PLAN from a directly loaded original raw TREE, carved
+  // before its declared binary normalization. Legacy small and named fresh
+  // policies retain their existing geometry and explicit cumulative W/P/J.
+  // Construction/normalization/bootstrap/whole checks are charged to new W;
+  // no file or persistence work is introduced. No eligible proper part is an
+  // honest completed no_ports construction and refuses domain publication.
+  // The staged construction and domain own every source observation and the
+  // original display/clade binding. The source graph may retire after success.
+  // A prior owner stays live until successful atomic replacement; failed
+  // staging preserves it and reports actual spent work on the new history.
+  bool begin_rs_local_carved_experiment(const char* name,object_handle original,
+      rs_normalization,rs_chart_band,uint64_t seed,rs_locus_trajectory_limits policy,
+      rs_local_domain_allowances,rs_local_domain_handle&,rs_local_construction_metrics&,
+      resident_rs_local_domain_report&,error&) noexcept;
   // A separately admitted moderate experiment, bootstrapped from a fixed PB.
   // PRIMARY is an actual freshly loaded carrier node ID, never a preorder.
   bool begin_rs_local_experiment(const char* name,const char* pb_path,const rs_conditional_port_spec* plan,
@@ -3784,6 +3805,16 @@ class workspace {
   // observation ran, not semantic acceptance; refusals never invoke callback.
   bool inspect_rs_local_domain_language_view(rs_local_domain_handle,void* context,
       void (*inspect)(void*,const rs_conditional_chart_builder&) noexcept,error&) const noexcept;
+  // Synchronous read-only ORIGINAL construction view under the same callback
+  // lifetime/reentry restrictions as the language observer. Its carrier and
+  // bindings describe initial construction, not the possibly adopted current
+  // carrier. Use only construction inspect/accessors and carrier structural,
+  // name or mask observers; no scoring/query/search/persistence or alias
+  // acquisition is permitted. No allocation/debit occurs in this wrapper.
+  // Old/noncarved/restored owners return
+  // unsupported without invoking the callback; no provenance is invented.
+  bool inspect_rs_local_domain_construction_view(rs_local_domain_handle,void* context,
+      void (*inspect)(void*,const rs_local_construction&) noexcept,error&) const noexcept;
   rs_local_spr_outcome advance_rs_local_domain(rs_local_domain_handle,uint64_t max_loci,
       resident_rs_local_domain_report&,error&,ogi::stop_token={}) noexcept;
   rs_scaffold_outcome query_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,
