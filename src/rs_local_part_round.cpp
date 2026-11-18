@@ -274,12 +274,27 @@ rs_scaffold_outcome rs_local_domain::optimize_parts(rs_local_query_basis expecte
         const ogi::span<const uint64_t> exact{members.data()+size_t(keys[input].first),size_t(keys[input].count)};
         uint64_t port=none;
         for(size_t p=0;p<s.model.ports.size();++p){if(!op.take(report.control_work))return false;
-          const auto& current=s.model.ports[p];if(current.members.count!=exact.size()||current.role!=roles[input])continue;
+          const auto& current=s.model.ports[p];if(current.members.count!=exact.size())continue;
           bool equal=true;for(size_t j=0;j<exact.size();++j){if(!op.take(report.control_work))return false;
             if(s.model.members[size_t(current.members.first+j)]!=exact[j]){equal=false;break;}}
-          if(equal){if(port!=none)return fail(err,errc::invalid_graph,input,"part round member/role binding is ambiguous");port=p;}
+          if(equal){
+            if(current.role!=roles[input])return fail(err,errc::invalid_graph,input,"part round surviving PLAN role changed");
+            if(port!=none)return fail(err,errc::invalid_graph,input,"part round member/role binding is ambiguous");
+            port=p;
+          }
         }
-        if(port==none)return fail(err,errc::unsupported,input,"part round input PLAN definition disappeared");
+        if(port==none){
+          if(roles[input]!=rs_conditional_port_role::optional)
+            return fail(err,errc::unsupported,input,"part round mandatory input PLAN definition disappeared");
+          // Earlier successful adoption can inline an optional definition.
+          // Discharge its fixed input slot without claiming a prepared visit.
+          if(!op.take(report.control_work,0))return false;
+          part.current_port=none;part.result_revision=s.model.revision;
+          part.after_total=s.verification.score;part.after_ua=s.verification.ua_score;
+          part.stop=rs_local_refinement_stop::no_eligible;part.retired=true;
+          if(!add(report.parts_retired,1,err))return false;
+          continue;
+        }
         part.current_port=port;uint64_t cut{};
         if(!exact_cut(s,exact,cut,op,report.control_work))return false;
         if(cut==none){

@@ -41,12 +41,15 @@ struct rs_local_part_round_record {
   // Exact actual per-start provenance, including paid duplicate/failed starts.
   // Unreached declarations stay empty. These are measurements, not score pins.
   rs_local_refinement_record start[8]{};
-  bool reached{},completed{},published{},adopted{},cancelled{},quantum_limited{};
+  // A retired OPTIONAL input definition is discharged without execution:
+  // current_port==UINT64_MAX, completed/reached remain false, starts/cuts/
+  // objectives stay zero and stop is no_eligible.
+  bool reached{},completed{},published{},adopted{},cancelled{},quantum_limited{},retired{};
 };
 struct rs_local_part_round_metrics {
   rs_local_domain_metrics domain{};rs_local_split_metrics split{};
   rs_local_rich_sweep_metrics closure{};rs_local_prepared_metrics last{};
-  uint64_t input_generation{},input_revision{},ports{},parts_attempted{},parts_published{},parts_completed{};
+  uint64_t input_generation{},input_revision{},ports{},parts_attempted{},parts_published{},parts_completed{},parts_retired{};
   uint64_t work{},preparation_work{},diagnostic_work{},part_work{},closure_work{},control_work{},copy_bytes{};
   uint64_t context_builds{},context_rebuilds{},candidates_scored{},seed_evaluations{},quanta{},cuts_completed{};
   uint64_t starts_started{},starts_completed{},duplicate_starts{},accepted_nni{},accepted_spr{},new_contexts{},adoptions{};
@@ -55,8 +58,10 @@ struct rs_local_part_round_metrics {
   uint64_t sampler_rng{},prepared_attempt_before{},prepared_attempt_after{};
   rs_local_part_round_record part[rs_local_part_round_capacity]{};
   rs_local_part_round_stop stop{rs_local_part_round_stop::none};
-  // Completion covers this fixed PLAN visit schedule. Each local result uses
-  // its recorded input revision; a later adoption can change earlier context.
+  // Completion covers this fixed proper-PLAN visit schedule, including
+  // explicit retired OPTIONAL entries (parts_retired, not parts_completed).
+  // Each local result uses its recorded input revision; a later adoption can
+  // change earlier context. The grammar-only whole envelope is not a visit.
   // Closure certifies its own frozen input-prefix pools, not newly rebased
   // current pools. Neither flag certifies a global or final-carrier plateau.
   bool attempted{},completed{},retained{},cancelled{},stale{},part_limited{};

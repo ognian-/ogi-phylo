@@ -5137,7 +5137,7 @@ bool local_part_round_response(FILE* output,const char* name,rs_scaffold_outcome
     {"stop_error_offset",problem.offset},{"input_generation",m.input_generation},{"input_revision",m.input_revision},
     {"attempted",m.attempted},{"completed",m.completed},{"retained",m.retained},{"cancelled",m.cancelled},
     {"stale",m.stale},{"part_limited",m.part_limited},{"ports",m.ports},{"parts_attempted",m.parts_attempted},
-    {"parts_published",m.parts_published},{"parts_completed",m.parts_completed},{"report_capacity",rs_local_part_round_capacity},
+    {"parts_published",m.parts_published},{"parts_completed",m.parts_completed},{"parts_retired",m.parts_retired},{"report_capacity",rs_local_part_round_capacity},
     {"max_parts",report.max_parts},{"starts",report.starts},{"perturbation_depth",report.perturbation_depth},
     {"max_quanta",report.max_quanta},{"spr_cuts",report.spr_cuts},{"pool_per_port",report.pool_per_port},
     {"max_neighborhoods",report.max_neighborhoods},{"max_spr_escapes",report.max_spr_escapes},{"retain",report.retain},
@@ -5165,7 +5165,7 @@ bool local_part_round_response(FILE* output,const char* name,rs_scaffold_outcome
       {"generator_draws",p.generator_draws},{"generator_edits",p.generator_edits},{"first_perturbed_seed",p.first_perturbed_seed},
       {"accepted_nni",p.accepted_nni},{"accepted_spr",p.accepted_spr},{"retained",p.retained},{"new_contexts",p.new_contexts},
       {"before_total",p.before_total},{"before_ua",p.before_ua},{"after_total",p.after_total},{"after_ua",p.after_ua},
-      {"reached",p.reached},{"completed",p.completed},{"published",p.published},{"adopted",p.adopted},
+      {"reached",p.reached},{"completed",p.completed},{"retired",p.retired},{"published",p.published},{"adopted",p.adopted},
       {"cancelled",p.cancelled},{"quantum_limited",p.quantum_limited}};
     if(!response_numbers(output,part,sizeof(part)/sizeof(*part)))return false;
     for(size_t j=0;j<report.starts&&j<8;++j){const auto& r=p.start[j];
