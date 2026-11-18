@@ -12,7 +12,8 @@ bool plus(uint64_t a,uint64_t b,uint64_t& out,error& err) noexcept {
  return (checked_add(a,b,out)&&out!=none)||fail(err,errc::overflow,0,"induced finite cost overflows");
 }
 template<class T> bool append(buffer<T>& into,const T& value,memory_budget& memory,meter& work) noexcept {
- if(!work.take()||!into.push(value,work.err))return false;memory.note_copy(sizeof(T));return true;
+ if(!work.take()||!into.push(value,work.err))return false;
+ memory.note_copy(sizeof(T));return true;
 }
 struct cell {uint64_t inside[4]{},message[4]{};};
 }
@@ -71,9 +72,11 @@ template<class S> struct construction {
   for(uint64_t i=0;i<count;++i){if(!work.take())return false;
    rs_conditional_annotation node{};if(!read(i,node))return false;++report.source_annotations;uint64_t id{};
    if(node.kind==rs_conditional_annotation_kind::logical_leaf){
-    if(node.value>=leaves.size())return fail(work.err,errc::invalid_graph,node.value,"induced logical rank is invalid");id=leaves[size_t(node.value)];
+    if(node.value>=leaves.size())return fail(work.err,errc::invalid_graph,node.value,"induced logical rank is invalid");
+    id=leaves[size_t(node.value)];
    }else if(node.kind==rs_conditional_annotation_kind::selected_reference){
-    if(node.value>=ports.size()||ports[size_t(node.value)]==none)return fail(work.err,errc::invalid_graph,node.value,"induced reference is not a completed descendant");id=ports[size_t(node.value)];
+    if(node.value>=ports.size()||ports[size_t(node.value)]==none)return fail(work.err,errc::invalid_graph,node.value,"induced reference is not a completed descendant");
+    id=ports[size_t(node.value)];
    }else if(node.kind==rs_conditional_annotation_kind::binary){
     if(node.left>=i||node.right>=i)return fail(work.err,errc::invalid_graph,i,"induced annotation child order is invalid");
     if(!product(ids[size_t(node.left)],ids[size_t(node.right)],id))return false;
@@ -120,7 +123,8 @@ template<class S> struct construction {
   for(auto& id:mapped){if(!work.take())return false;id=none;}
   while(!pending.empty()){if(!work.take())return false;const auto id=pending[pending.size()-1];pending.pop();
    if(id>=out.nodes.size())return fail(work.err,errc::invalid_graph,id,"induced reachable node is absent");
-   if(reached[size_t(id)])continue;reached[size_t(id)]=1;
+   if(reached[size_t(id)])continue;
+   reached[size_t(id)]=1;
    const auto node=out.nodes[size_t(id)];for(uint64_t j=0;j<node.child_count;++j)if(!append(pending,out.children[size_t(node.children_begin+j)],scratch,work))return false;
   }
   buffer<rs_induced_node> nodes{out.memory};buffer<leaf_set_handle> keys{out.memory};buffer<uint64_t> children{out.memory};
@@ -141,7 +145,8 @@ rs_induced_grammar::~rs_induced_grammar(){if(data_){data_->~state();memory_->dea
 bool rs_induced_grammar::initialize(const rs_conditional_chart_builder& source,const uint64_t* input,size_t count,
  rs_induced_budgets budgets,rs_induced_limits limits,rs_induced_metrics& report,error& err) noexcept {
  report={};report.attempted=true;report.members=count;report.empty=!count;
- if(attempted_)return fail(err,errc::invalid_graph,0,"induced owner initialized twice");attempted_=true;
+ if(attempted_)return fail(err,errc::invalid_graph,0,"induced owner initialized twice");
+ attempted_=true;
  if(!budgets.owner||!budgets.scratch||budgets.owner==budgets.scratch||(count&&!input)||
     !finite(limits.max_nodes)||!finite(limits.max_edges)||!limits.kernel.work.max_work||!limits.kernel.max_classes||
     !limits.kernel.tile_classes||limits.kernel.tile_classes>64)
@@ -161,8 +166,12 @@ bool rs_induced_grammar::initialize(const rs_conditional_chart_builder& source,c
  const auto owner_before=owner.tracked_copy_bytes(),scratch_before=scratch.tracked_copy_bytes();
  meter work{limits.kernel,report.work,report.cancelled,err};state* staged{};
  const bool completed=[&]() noexcept {
-  if(!work.take())return false;void* raw=owner.allocate(sizeof(state),err);if(!raw)return false;staged=::new(raw) state{owner};
-  if(!staged->observations.share_from(observations,err))return false;owner.note_copy(sizeof(void*));
+  if(!work.take())return false;
+  void* raw=owner.allocate(sizeof(state),err);
+  if(!raw)return false;
+  staged=::new(raw) state{owner};
+  if(!staged->observations.share_from(observations,err))return false;
+  owner.note_copy(sizeof(void*));
   if(!staged->pool.initialize(owner,storage_backend::chain,err)||!staged->sets.initialize(owner,staged->pool,err)||!staged->members.reserve(count,err))return false;
   for(size_t i=0;i<count;++i){if(!work.take())return false;
    if(input[i]>=report.source_leaves||(i&&input[i-1]>=input[i]))return fail(err,errc::invalid_graph,i,"induced members must be sorted unique global ranks");
@@ -202,10 +211,12 @@ byte_view rs_induced_grammar::reference_identity() const noexcept {return data_?
 uint64_t rs_induced_grammar::site_class(uint64_t site) const noexcept {return data_?data_->observations.observations().site_class(site):none;}
 bool rs_induced_grammar::site_reference(uint64_t site,uint8_t& out,error& err) const noexcept {
  const auto id=site_class(site);const auto* info=data_?data_->observations.observations().class_info(id):nullptr;
- if(!info)return fail(err,errc::invalid_graph,site,"induced reference site unavailable");out=info->reference;return true;
+ if(!info)return fail(err,errc::invalid_graph,site,"induced reference site unavailable");
+ out=info->reference;return true;
 }
 bool rs_induced_grammar::inspect(rs_induced_metrics& out,error& err) const noexcept {
- if(!data_)return fail(err,errc::invalid_graph,0,"induced owner unavailable");out=data_->metrics;return true;
+ if(!data_)return fail(err,errc::invalid_graph,0,"induced owner unavailable");
+ out=data_->metrics;return true;
 }
 namespace {
 template<class S> bool evaluate(const S& s,uint64_t c,buffer<cell>& plane,meter& work,rs_induced_response_metrics& report,error& err) noexcept {
@@ -215,7 +226,8 @@ template<class S> bool evaluate(const S& s,uint64_t c,buffer<cell>& plane,meter&
   const auto& node=s.nodes[id];auto& out=plane[id];
   if(node.kind==rs_induced_node_kind::empty){for(auto& cost:out.inside)cost=0;}
   else if(node.kind==rs_induced_node_kind::leaf){uint8_t mask{};
-   if(!work.take()||!s.observations.mask(node.logical_leaf,info->representative_site,mask,err))return false;++report.mask_lookups;
+   if(!work.take()||!s.observations.mask(node.logical_leaf,info->representative_site,mask,err))return false;
+   ++report.mask_lookups;
    if(!mask||mask>15)return fail(err,errc::invalid_graph,node.logical_leaf,"induced mask invalid");
    for(unsigned a=0;a<4;++a){if(!work.take())return false;out.inside[a]=(mask&(1u<<a))?0:none;}
   }else if(node.kind==rs_induced_node_kind::product){
@@ -253,7 +265,8 @@ bool rs_induced_grammar::envelopes(memory_budget& query,memory_budget& output,rs
  const auto before=query.tracked_copy_bytes(),output_before=output.tracked_copy_bytes();meter work{limits,report.work,report.cancelled,err};
  const bool completed=[&]() noexcept {
   if(report.classes>limits.max_classes)return fail(err,errc::resource_limit,report.classes,"induced class limit reached");
-  if(!work.take(0))return false;buffer<cell> plane{query,true};
+  if(!work.take(0))return false;
+  buffer<cell> plane{query,true};
   if(!plane.resize(data_->nodes.size(),err)||!out.reserve(size_t(report.classes),err))return false;
   for(uint64_t c=0;c<report.classes;++c){if(!work.take()||!evaluate(*data_,c,plane,work,report,err))return false;
    const auto* info=data_->observations.observations().class_info(c);rs_induced_row row{};
@@ -264,7 +277,8 @@ bool rs_induced_grammar::envelopes(memory_budget& query,memory_budget& output,rs
    if(minimum==none||!checked_mul(minimum,row.weight,inside)||!checked_mul(root.message[info->reference],row.weight,reference)||
     !checked_add(report.inside_relaxation,inside,report.inside_relaxation)||!checked_add(report.reference_relaxation,reference,report.reference_relaxation))
     return fail(err,errc::overflow,c,"induced weighted relaxation overflows");
-   if(!append(out,row,output,work))return false;++report.classes_completed;
+   if(!append(out,row,output,work))return false;
+   ++report.classes_completed;
   }
   return work.take(0);
  }();
@@ -284,7 +298,8 @@ bool rs_induced_grammar::first_display(memory_budget& query,rs_context_limits li
  struct message {uint64_t baseline{};uint8_t states{};};
  const bool completed=[&]() noexcept {
   if(report.classes>limits.max_classes)return fail(err,errc::resource_limit,report.classes,"induced display class limit reached");
-  if(!work.take(0))return false;uint64_t doubled{},expected{},words{};
+  if(!work.take(0))return false;
+  uint64_t doubled{},expected{},words{};
   if(report.members&&(!checked_mul(report.members,2,doubled)||!checked_mul(doubled-1,2,words)||words>__SIZE_MAX__))
    return fail(err,errc::overflow,report.members,"induced display size overflows");
   expected=report.members?doubled-1:0;
@@ -294,10 +309,12 @@ bool rs_induced_grammar::first_display(memory_budget& query,rs_context_limits li
   while(!pending.empty()){if(!work.take())return false;auto next=pending[pending.size()-1];pending.pop();
    if(next.source>=data_->nodes.size())return fail(err,errc::invalid_graph,next.source,"induced selected node absent");
    while(data_->nodes[size_t(next.source)].kind==rs_induced_node_kind::choice){
-    if(!work.take())return false;const auto& node=data_->nodes[size_t(next.source)];
+    if(!work.take())return false;
+    const auto& node=data_->nodes[size_t(next.source)];
     if(!node.child_count)return fail(err,errc::invalid_graph,next.source,"induced selected choice is empty");
     const auto child=data_->children[size_t(node.children_begin)];
-    if(child>=next.source)return fail(err,errc::invalid_graph,next.source,"induced selected choice cycles");next.source=child;
+    if(child>=next.source)return fail(err,errc::invalid_graph,next.source,"induced selected choice cycles");
+    next.source=child;
    }
    const auto node=data_->nodes[size_t(next.source)];const auto id=tree.size();
    if(id>=expected)return fail(err,errc::invalid_graph,id,"induced selected display has extra nodes");
