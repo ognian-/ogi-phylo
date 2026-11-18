@@ -34,7 +34,29 @@ const char* completion_name(rs_local_session_completion c) noexcept {
   switch(c){case rs_local_session_completion::none:return "none";
     case rs_local_session_completion::scoped_schedule:return "scoped_schedule";
     case rs_local_session_completion::full_line_schedule:return "full_line_schedule";
-    case rs_local_session_completion::full_line_neighborhood:return "full_line_neighborhood";}
+    case rs_local_session_completion::full_line_neighborhood:return "full_line_neighborhood";
+    case rs_local_session_completion::full_line_rich_schedule:return "full_line_rich_schedule";
+    case rs_local_session_completion::full_line_rich_neighborhood:return "full_line_rich_neighborhood";}
+  return "invalid";
+}
+const char* language_name(rs_local_full_line_language language) noexcept {
+  switch(language){case rs_local_full_line_language::frozen_plan:return "frozen_plan";
+    case rs_local_full_line_language::induced_rich:return "induced_rich";}
+  return "invalid";
+}
+const char* rich_stop_name(rs_local_session_rich_stop stop) noexcept {
+  switch(stop){case rs_local_session_rich_stop::none:return "none";
+    case rs_local_session_rich_stop::complete:return "complete";
+    case rs_local_session_rich_stop::no_endpoint:return "no_endpoint";
+    case rs_local_session_rich_stop::prefix_limit:return "prefix_limit";
+    case rs_local_session_rich_stop::objective_limit:return "objective_limit";
+    case rs_local_session_rich_stop::work_limit:return "work_limit";
+    case rs_local_session_rich_stop::trial_limit:return "trial_limit";
+    case rs_local_session_rich_stop::resource_limit:return "resource_limit";
+    case rs_local_session_rich_stop::cancelled:return "cancelled";
+    case rs_local_session_rich_stop::unsupported:return "unsupported";
+    case rs_local_session_rich_stop::invalid:return "invalid";
+    case rs_local_session_rich_stop::round_limit:return "round_limit";}
   return "invalid";
 }
 struct field {const char* name;uint64_t value;};
@@ -42,14 +64,21 @@ struct field {const char* name;uint64_t value;};
 bool write_rs_local_session_response(FILE* output,const char* verb,const char* name,
     const resident_rs_local_session_report& report,bool accepted,const error& problem) noexcept {
   const auto& m=report.session;const auto& o=m.operation;const auto& d=report.common.domain;
+  const bool policy_available=m.phase!=rs_local_session_phase::none||(report.discarded&&m.attempted);
+  const bool rich_enabled=policy_available&&o.profile==rs_local_session_profile::full_line&&
+    o.full_line_language==rs_local_full_line_language::induced_rich;
   ogi::io::stdio_row row{output};
   if(!row.begin(verb,name)||fprintf(output," phase=%s stop=%s grammar_bound_domain=%s pool_bound_domain=%s",
        phase_name(m.phase),stop_name(m.stop),bound_name(m.grammar.domain),bound_name(m.pool.domain))<0)return false;
   if(fprintf(output," profile=%s completion=%s",m.operation.profile==rs_local_session_profile::full_line?"full_line":"scoped_controller",
        completion_name(m.completion))<0)return false;
+  if(fprintf(output," captured_language=%s rich_last_scope=%s rich_last_stop=%s",
+       policy_available?language_name(o.full_line_language):"unavailable",
+       m.rich.attempted?"input_revision_induced_in_fixed_exterior":"none",rich_stop_name(m.rich.stop))<0)return false;
   if(m.phase==rs_local_session_phase::none&&!m.attempted){
     const field absent[]{
-      {"accepted",accepted},{"policy_available",0},{"request_attempted",report.common.attempted},
+      {"accepted",accepted},{"policy_available",0},{"captured_language_available",0},{"automatic_rich_enabled",0},
+      {"request_attempted",report.common.attempted},
       {"code",uint64_t(problem.code)},{"offset",problem.offset},{"expected_revision",report.expected_revision},
       {"owner_revision",d.revision},{"owner_W_limit",d.allowances.work_limit},{"owner_W",d.allowances.work_spent},
       {"owner_P_limit",d.allowances.persistence_limit},{"owner_P",d.allowances.persistence_spent},
@@ -59,7 +88,7 @@ bool write_rs_local_session_response(FILE* output,const char* verb,const char* n
     return row.finish();
   }
   const field fields[]{
-    {"accepted",accepted},{"policy_available",m.phase!=rs_local_session_phase::none||(report.discarded&&m.attempted)},
+    {"accepted",accepted},{"policy_available",policy_available},
     {"request_attempted",report.common.attempted},{"code",uint64_t(problem.code)},{"offset",problem.offset},
     {"expected_revision",report.expected_revision},{"max_steps",report.max_steps},
     {"begun",report.begun},{"advanced",report.advanced},{"discarded",report.discarded},
@@ -116,6 +145,32 @@ bool write_rs_local_session_response(FILE* output,const char* verb,const char* n
     {"reserved_bytes",report.common.reserved_bytes},{"total_ns",report.common.total_ns}
   };
   for(const auto& f:fields)if(!row.u64(f.name,f.value))return false;
+  const auto& r=m.rich;
+  const bool current_refutation=rich_enabled&&r.attempted&&r.refuted&&r.completed&&r.optimal&&!r.censored&&
+    !r.published&&!r.adopted&&!m.stale&&m.identity_verified&&r.input_revision==r.result_revision&&
+    r.input_revision==m.revision&&m.revision==d.revision;
+  const bool totals_available=r.attempted&&r.finished&&m.retained;
+  const field rich[]{
+    {"captured_language_available",policy_available},{"captured_language_id",uint64_t(o.full_line_language)},
+    {"automatic_rich_enabled",rich_enabled},{"rich_policy_work_limit",o.rich.kernel.work.max_work},
+    {"rich_max_classes",o.rich.kernel.max_classes},{"rich_tile_classes",o.rich.kernel.tile_classes},
+    {"rich_max_nodes",o.rich.max_nodes},{"rich_max_edges",o.rich.max_edges},
+    {"rich_prefix_limit",o.rich.max_prefixes},{"rich_objective_limit",o.rich.max_objectives},{"rich_round_limit",o.max_part_rounds},
+    {"rich_queries",m.rich_queries},{"rich_completed",m.rich_completed},{"rich_censors",m.rich_censors},
+    {"rich_publications",m.rich_publications},{"rich_adoptions",m.rich_adoptions},
+    {"rich_work",m.rich_work},{"rich_objectives",m.rich_objectives},
+    {"rich_last_attempted",r.attempted},{"rich_last_finished",r.finished},{"rich_last_completed",r.completed},
+    {"rich_last_optimal",r.optimal},{"rich_last_candidate_available",r.candidate_available},
+    {"rich_last_published",r.published},{"rich_last_adopted",r.adopted},{"rich_last_refuted",r.refuted},
+    {"rich_last_censored",r.censored},{"rich_last_current_refutation",current_refutation},
+    {"rich_last_part_key",r.part_key},{"rich_last_input_revision",r.input_revision},
+    {"rich_last_result_revision",r.result_revision},{"rich_last_work",r.work},{"rich_last_objectives",r.objectives},
+    {"rich_last_prefixes",r.prefixes},{"rich_last_new_contexts",r.new_contexts},{"rich_last_stop_id",uint64_t(r.stop)},
+    {"rich_last_totals_available",totals_available}
+  };
+  for(const auto& f:rich)if(!row.u64(f.name,f.value))return false;
+  if(r.candidate_available&&!row.u64("rich_last_candidate_contextual_total",r.candidate_total))return false;
+  if(totals_available&&(!row.u64("rich_last_before_total",r.before_total)||!row.u64("rich_last_after_total",r.after_total)))return false;
   return row.finish();
 }
 } // namespace ogi_phylo::larch3

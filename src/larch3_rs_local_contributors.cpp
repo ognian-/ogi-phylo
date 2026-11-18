@@ -1082,6 +1082,7 @@ bool workspace::begin_rs_local_session(rs_local_domain_handle handle,uint64_t re
     return fail(err,errc::invalid_graph,revision,"workspace RS session expected revision is stale");}
   if(!admission(0,false,err))return false;
   report.common.reserved_bytes=reserved_bytes();clamp_kernel(limits.kernel,options_);
+  clamp_kernel(limits.rich.kernel,options_);
   limits.ordinary.ordinary.tile_sites=minimum(limits.ordinary.ordinary.tile_sites,options_.tile_sites);
   limits.ordinary.ordinary.max_active_sites=minimum(limits.ordinary.ordinary.max_active_sites,options_.max_active_sites);
   limits.ordinary.ordinary.max_node_site_work=minimum(limits.ordinary.ordinary.max_node_site_work,options_.max_node_site_work);

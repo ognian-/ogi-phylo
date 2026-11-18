@@ -3,13 +3,18 @@
 #include <ogi_phylo/rs_local_repartition.hpp>
 #include <ogi_phylo/rs_local_seam_round.hpp>
 #include <ogi_phylo/rs_local_ordinary_enrichment.hpp>
+#include <ogi_phylo/rs_local_induced_optimize.hpp>
 
 namespace ogi_phylo {
 enum class rs_local_session_profile : uint8_t {scoped_controller,full_line};
+enum class rs_local_full_line_language : uint8_t {frozen_plan,induced_rich};
 // One durable USED row. MEMBERS is its exact stored member count; the separate
 // member getter returns canonical global logical ranks in ascending order.
 struct rs_local_session_used_locus {uint64_t part_key{},revision{},members{};};
-enum class rs_local_session_completion : uint8_t {none,scoped_schedule,full_line_schedule,full_line_neighborhood};
+enum class rs_local_session_completion : uint8_t {
+  none,scoped_schedule,full_line_schedule,full_line_neighborhood,
+  full_line_rich_schedule,full_line_rich_neighborhood
+};
 enum class rs_local_line_probe_result : uint8_t {none,improved,uncensored_refutation,censored};
 enum class rs_local_line_part_stop : uint8_t {
   none,improved,no_loci,draw_terminal,neighborhood_terminal,round_limit,
@@ -22,6 +27,20 @@ struct rs_local_line_round_metrics {
   rs_local_line_probe_result collective{rs_local_line_probe_result::none};
   rs_local_line_part_stop stop{rs_local_line_part_stop::none};
   bool attempted{},closed{},cash_verified{},search_censored{},collective_unresolved{},adopted{};
+};
+// One closed rich-lane attempt. Refutation belongs to INPUT_REVISION only;
+// publication/adoption changes the family or exterior and prevents that stamp
+// from certifying RESULT_REVISION. Candidate TOTAL is contextual, not a UA or
+// whole verification receipt. Paid work/objectives include failed prefixes.
+enum class rs_local_session_rich_stop : uint8_t {
+  none,complete,no_endpoint,prefix_limit,objective_limit,work_limit,trial_limit,
+  resource_limit,cancelled,unsupported,invalid,round_limit
+};
+struct rs_local_session_rich_metrics {
+  uint64_t part_key{__UINT64_MAX__},input_revision{},result_revision{},work{},objectives{},prefixes{},new_contexts{};
+  uint64_t before_total{},candidate_total{},after_total{};
+  rs_local_session_rich_stop stop{rs_local_session_rich_stop::none};
+  bool attempted{},finished{},completed{},optimal{},candidate_available{},published{},adopted{},refuted{},censored{};
 };
 enum class rs_local_session_phase : uint8_t {
   none,enrichment,repartition,seams,pools,parts,family,bracket,complete,stopped
@@ -48,6 +67,10 @@ struct rs_local_session_limits {
   bool repartition_enabled{true},seams_enabled{true},joint_search{};
   rs_local_session_profile profile{rs_local_session_profile::scoped_controller};
   uint64_t loci_per_round{8},locus_min_leaves{13},locus_max_leaves{100};
+  // New FULL_LINE begins use the rich induced family automatically. Archives
+  // before inner session payload4 decode FROZEN_PLAN with their old semantics.
+  rs_local_full_line_language full_line_language{rs_local_full_line_language::induced_rich};
+  rs_local_induced_optimize_limits rich{.kernel={.work={600000000000ULL},.tile_classes=64}};
 };
 enum class rs_local_session_bound_domain : uint8_t {none,full_grammar,retained_pool};
 struct rs_local_session_bracket {
@@ -71,6 +94,8 @@ struct rs_local_session_metrics {
   rs_local_session_completion completion{rs_local_session_completion::none};
   rs_local_line_round_metrics line{};
   uint64_t loci_drawn{},grafts{},collective_probes{},collective_refutations{},collective_censors{},fallback_probes{},fallback_completed{};
+  rs_local_session_rich_metrics rich{};
+  uint64_t rich_queries{},rich_completed{},rich_censors{},rich_publications{},rich_adoptions{},rich_work{},rich_objectives{};
 };
 // The cursor belongs to the existing local-domain epoch. Only closed logical
 // boundaries are durable; numerical prepared owners never enter an archive.
@@ -108,4 +133,12 @@ struct rs_local_session_metrics {
 // additionally requires every live part's current-revision collective refutation
 // and completed single-graft confirmation. Used member identities survive adoption;
 // no-loci never claims a fresh sweep of prior loci under a changed exterior.
+// INDUCED_RICH additionally searches the exact rich restriction at the current
+// proper part with one actual frozen exterior and free exterior labels. The
+// declared family may enlarge the old language. Neutral/worse coherent
+// endpoints may enrich it; strict verified whole TOTAL alone adopts a carrier.
+// Rich schedule completion requires an unchanged, uncensored current-revision
+// rich refutation for every live proper internal part. Rich neighborhood also
+// requires the legacy clean neighborhood proof. Publication/adoption invalidates
+// earlier revision stamps. FROZEN_PLAN completion keeps its historical scope.
 } // namespace ogi_phylo

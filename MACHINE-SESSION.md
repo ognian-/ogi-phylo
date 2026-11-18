@@ -131,7 +131,8 @@ rules; in-memory handles and request IDs do not transfer to the new process.
 
 The authored `rs_local_domain_carve` and `rs_local_domain_line_begin` commands
 use this same transport and dispatcher. See [RS-OPTIMIZER.md](RS-OPTIMIZER.md)
-for arguments and completion scope. Carve emits construction and owner rows
+for arguments and [automatic rich scheduling](docs/RS-AUTOMATIC-RICH.md) for
+captured policy, cold authority and completion scope. Carve emits construction and owner rows
 inside one request. Failed construction preserves any previous owner and does
 not print its language as the attempted new result.
 

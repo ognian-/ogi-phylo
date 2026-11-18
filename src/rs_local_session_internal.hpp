@@ -10,6 +10,9 @@ struct session_task {
   bool retired{},enriched{},terminal{};
   uint64_t line_rounds{},line_revision{};
   rs_local_line_part_stop line_stop{rs_local_line_part_stop::none};
+  uint64_t rich_queries{},rich_completed{},rich_censors{};
+  uint64_t rich_attempt_revision{},rich_result_revision{},rich_refuted_revision{};
+  rs_local_session_rich_stop rich_stop{rs_local_session_rich_stop::none};
 };
 struct session_locus {uint64_t part_key{},revision{},first{},count{};};
 // Owned logical scheduling only. All member identities refer to the enclosing
@@ -32,6 +35,7 @@ bool copy_session(session_cursor&,const session_cursor&,rs_context_limits,metric
 void exchange_session(session_cursor&,session_cursor&) noexcept;
 void clear_session(session_cursor&) noexcept;
 bool validate_session(const session_cursor&,const epoch&,const values*,rs_context_limits,metrics&,error&) noexcept;
-// Appended only in archive v4. Older epoch sections have no cursor payload.
+// Appended only in archive v4. Inner payload4 adds rich policy/evidence;
+// payload1..3 retain frozen-PLAN semantics and have no rich evidence.
 bool session_payload(codec,session_cursor&,const epoch&,rs_context_limits,metrics&,error&) noexcept;
 } // namespace ogi_phylo::rs_local_contributor_detail

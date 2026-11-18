@@ -12,6 +12,7 @@ void clear_stops(rs_local_session_limits& p) noexcept {
   p.kernel.cancellation={};p.local.kernel.cancellation={};p.ordinary.kernel.cancellation={};
   p.repartition.kernel.cancellation={};p.repartition.enrichment.kernel.cancellation={};
   p.seam.search.kernel.cancellation={};p.tuples.kernel.cancellation={};p.family.family.kernel.cancellation={};
+  p.rich.kernel.cancellation={};
 }
 template<class T> void exchange(T& a,T& b) noexcept {auto old=a;a=b;b=old;}
 struct stream {
@@ -65,6 +66,21 @@ struct stream {
       number(p.max_part_rounds)&&number(p.max_quanta)&&number(p.spr_cuts)&&number(p.seed)&&
       flag(p.repartition_enabled)&&flag(p.seams_enabled)&&flag(p.joint_search);
   }
+  bool rich_policy(rs_local_session_limits& p) noexcept {
+    auto& r=p.rich;
+    return tag(p.full_line_language,rs_local_full_line_language::induced_rich)&&kernel(r.kernel)&&
+      number(r.max_nodes)&&number(r.max_edges)&&number(r.max_prefixes)&&number(r.max_objectives);
+  }
+  bool rich_progress(rs_local_session_metrics& p) noexcept {
+    auto& r=p.rich;
+    uint64_t* fields[]{&p.rich_queries,&p.rich_completed,&p.rich_censors,&p.rich_publications,&p.rich_adoptions,
+      &p.rich_work,&p.rich_objectives,&r.part_key,&r.input_revision,&r.result_revision,&r.work,&r.objectives,
+      &r.prefixes,&r.new_contexts,&r.before_total,&r.candidate_total,&r.after_total};
+    for(auto* n:fields)if(!number(*n))return false;
+    return tag(r.stop,rs_local_session_rich_stop::round_limit)&&flag(r.attempted)&&flag(r.finished)&&
+      flag(r.completed)&&flag(r.optimal)&&flag(r.candidate_available)&&flag(r.published)&&flag(r.adopted)&&
+      flag(r.refuted)&&flag(r.censored);
+  }
   bool progress(rs_local_session_metrics& p) noexcept {
     if(!tag(p.phase,rs_local_session_phase::stopped)||!tag(p.stop,rs_local_session_stop::invalid))return false;
     uint64_t* fields[]{&p.input_revision,&p.revision,&p.next_part,&p.next_start,&p.parts,&p.steps,
@@ -82,6 +98,41 @@ struct stream {
 };
 bool add(uint64_t& n,uint64_t v,error& err) noexcept {
   return checked_add(n,v,n)||fail(err,errc::overflow,0,"local session accounting overflows");
+}
+bool no_rich_summary(const rs_local_session_rich_metrics& r) noexcept {
+  return r.part_key==none&&!r.input_revision&&!r.result_revision&&!r.work&&!r.objectives&&!r.prefixes&&!r.new_contexts&&
+    !r.before_total&&!r.candidate_total&&!r.after_total&&r.stop==rs_local_session_rich_stop::none&&
+    !r.attempted&&!r.finished&&!r.completed&&!r.optimal&&!r.candidate_available&&!r.published&&!r.adopted&&!r.refuted&&!r.censored;
+}
+bool no_rich_progress(const rs_local_session_metrics& p) noexcept {
+  return !p.rich_queries&&!p.rich_completed&&!p.rich_censors&&!p.rich_publications&&!p.rich_adoptions&&
+    !p.rich_work&&!p.rich_objectives&&no_rich_summary(p.rich);
+}
+bool refutation_stop(rs_local_session_rich_stop stop) noexcept {
+  return stop==rs_local_session_rich_stop::complete||stop==rs_local_session_rich_stop::no_endpoint;
+}
+bool rich_enabled(const rs_local_session_limits& o) noexcept {
+  return o.profile==rs_local_session_profile::full_line&&o.full_line_language==rs_local_full_line_language::induced_rich;
+}
+bool present_key(const values& model,const epoch& e,uint64_t key,meter& work,bool& present) noexcept {
+  present=false;const auto wanted=e.part_keys[size_t(key)];
+  if(!valid_range(wanted,e.part_members.size()))return fail(work.err,errc::invalid_graph,key,"session rich epoch members are invalid");
+  for(const auto& port:model.ports){
+    if(!work.take())return false;
+    if(port.members.count!=wanted.count)continue;
+    if(!valid_range(port.members,model.members.size()))return fail(work.err,errc::invalid_graph,key,"session rich PLAN members are invalid");
+    bool same=true;
+    for(uint64_t i=0;i<wanted.count;++i){
+      if(!work.take())return false;
+      if(model.members[size_t(port.members.first+i)]!=e.part_members[size_t(wanted.first+i)]){same=false;break;}
+    }
+    if(same){
+      if(present||uint8_t(port.role)!=e.part_roles[size_t(key)])
+        return fail(work.err,errc::invalid_graph,key,"session rich live epoch identity is ambiguous");
+      present=true;
+    }
+  }
+  return true;
 }
 }
 
@@ -116,6 +167,9 @@ bool valid_session_policy(const rs_local_session_limits& p,error& err) noexcept 
     finite(p.max_trials)&&p.starts&&p.starts<=8&&
     ((p.starts==1&&!p.perturbation_depth)||(p.starts>1&&p.perturbation_depth&&p.perturbation_depth<=64))&&
     uint64_t(p.profile)<=uint64_t(rs_local_session_profile::full_line)&&
+    uint64_t(p.full_line_language)<=uint64_t(rs_local_full_line_language::induced_rich)&&
+    kernel_valid(p.rich.kernel)&&finite(p.rich.max_nodes)&&finite(p.rich.max_edges)&&
+    finite(p.rich.max_prefixes)&&finite(p.rich.max_objectives)&&
     p.loci_per_round&&p.loci_per_round<=8&&p.locus_min_leaves>=3&&p.locus_min_leaves<=p.locus_max_leaves&&
     p.locus_max_leaves<=1300&&finite(p.max_enrichment_passes)&&p.max_part_rounds&&p.max_part_rounds<=4&&p.max_quanta&&p.max_quanta<=4096&&
     p.spr_cuts&&p.spr_cuts<=100000;
@@ -183,6 +237,7 @@ bool validate_session(const session_cursor& s,const epoch& e,const values* model
        s.task_work_entry||s.task_trial_entry||s.pass_growth||s.pass_gain||s.pass_incomplete||s.cycle_changed||s.censored||
        p.input_revision||p.revision||p.parts||p.steps||p.work_limit||p.work||p.trial_limit||p.trials||p.active||p.completed)
       return fail(err,errc::invalid_graph,0,"inactive local session has hidden scheduling state");
+    if(!no_rich_progress(p))return fail(err,errc::invalid_graph,0,"inactive local session has rich evidence");
     report.completed=true;return true;
   }
   if(!work.take()||!valid_session_policy(o,err))return false;
@@ -203,6 +258,7 @@ bool validate_session(const session_cursor& s,const epoch& e,const values* model
      (p.completed&&(p.phase!=rs_local_session_phase::complete||s.censored))||
      (model&&(p.revision>model->revision||s.pass_revision>model->revision)))
     return fail(err,errc::invalid_graph,0,"local session scheduling boundary is inconsistent");
+  uint64_t rich_queries{},rich_completed{},rich_censors{};
   for(size_t i=0;i<s.tasks.size();++i){
     if(!work.take())return false;
     const auto& t=s.tasks[i];
@@ -211,6 +267,37 @@ bool validate_session(const session_cursor& s,const epoch& e,const values* model
        t.line_revision>p.revision||uint64_t(t.line_stop)>uint64_t(rs_local_line_part_stop::invalid)||
        (t.retired&&e.part_roles[i]!=uint8_t(rs_conditional_port_role::optional)))
       return fail(err,errc::invalid_graph,i,"local session task key or paid ordinal is inconsistent");
+    uint64_t closed{};
+    if(t.rich_queries>o.max_part_rounds||t.rich_completed>t.rich_queries||t.rich_censors>t.rich_queries||
+       !checked_add(t.rich_completed,t.rich_censors,closed)||closed>t.rich_queries||
+       t.rich_attempt_revision>t.rich_result_revision||t.rich_result_revision>p.revision||
+       t.rich_refuted_revision>t.rich_result_revision||uint64_t(t.rich_stop)>uint64_t(rs_local_session_rich_stop::round_limit)||
+       (t.rich_queries&&!t.rich_attempt_revision)||(t.rich_refuted_revision&&!t.rich_completed)||
+       (t.rich_refuted_revision==p.revision&&(!t.rich_queries||t.rich_attempt_revision!=p.revision||
+         t.rich_result_revision!=p.revision||!refutation_stop(t.rich_stop))))
+      return fail(err,errc::invalid_graph,i,"session rich task evidence is inconsistent");
+    if(!rich_enabled(o)&&(t.rich_queries||t.rich_completed||t.rich_censors||t.rich_attempt_revision||
+        t.rich_result_revision||t.rich_refuted_revision||t.rich_stop!=rs_local_session_rich_stop::none))
+      return fail(err,errc::invalid_graph,i,"frozen session has rich task evidence");
+    if(!add(rich_queries,t.rich_queries,err)||!add(rich_completed,t.rich_completed,err)||!add(rich_censors,t.rich_censors,err))return false;
+    if(rich_enabled(o)){
+      bool present=!t.retired;
+      // Active retirement may lag publication until the next exact rebind. A
+      // staged newer model also leaves this old certificate historical until
+      // its coordinator withdraws it. Only an equal-revision completion is live.
+      const bool current_completion=p.completed&&model&&model->revision==p.revision;
+      if(current_completion&&!present_key(*model,e,t.key,work,present))return false;
+      if(current_completion&&present==t.retired)
+        return fail(err,errc::invalid_graph,i,"session rich task retirement differs from current PLAN");
+      const auto count=e.part_keys[i].count;
+      if(p.completed&&present&&count>=2&&count<e.original_leaves&&t.rich_refuted_revision!=p.revision)
+        return fail(err,errc::invalid_graph,i,"session rich completion lacks a current part refutation");
+      if(p.completed&&present&&count>=2&&count<e.original_leaves&&
+         (!t.terminal||t.line_revision!=p.revision||
+          (p.completion==rs_local_session_completion::full_line_rich_neighborhood&&
+           t.line_stop!=rs_local_line_part_stop::neighborhood_terminal)))
+        return fail(err,errc::invalid_graph,i,"session rich completion lacks its line schedule proof");
+    }
   }
   if((o.profile==rs_local_session_profile::scoped_controller&&(!s.used_loci.empty()||!s.used_members.empty()))||
      (p.completed&&p.completion==rs_local_session_completion::none)||
@@ -221,7 +308,33 @@ bool validate_session(const session_cursor& s,const epoch& e,const values* model
      p.line.loci>o.loci_per_round||p.line.grafts>p.line.loci||p.line.strict_grafts>p.line.grafts)
     return fail(err,errc::invalid_graph,0,"session line completion or counters are inconsistent");
   uint64_t next_member{};
-  if(uint64_t(p.completion)>uint64_t(rs_local_session_completion::full_line_neighborhood))return fail(err,errc::invalid_graph,0,"session completion kind is invalid");
+  if(uint64_t(p.completion)>uint64_t(rs_local_session_completion::full_line_rich_neighborhood))
+    return fail(err,errc::invalid_graph,0,"session completion kind is invalid");
+  const bool rich_completion=p.completion==rs_local_session_completion::full_line_rich_schedule||
+    p.completion==rs_local_session_completion::full_line_rich_neighborhood;
+  if((p.completed&&o.profile==rs_local_session_profile::full_line&&rich_completion!=rich_enabled(o))||
+     (p.completed&&rich_enabled(o)&&(!model||model->revision==p.revision)&&s.tasks.size()!=e.part_keys.size())||
+     rich_queries!=p.rich_queries||rich_completed!=p.rich_completed||rich_censors!=p.rich_censors||
+     p.rich_completed>p.rich_queries||p.rich_censors>p.rich_queries||
+     p.rich_publications>p.rich_queries||p.rich_adoptions>p.rich_publications||p.rich_work>p.work||p.rich_objectives>p.trials)
+    return fail(err,errc::invalid_graph,0,"session rich policy, completion or paid counters are inconsistent");
+  uint64_t rich_closed{};
+  if(!checked_add(p.rich_completed,p.rich_censors,rich_closed)||rich_closed>p.rich_queries)
+    return fail(err,errc::invalid_graph,0,"session rich completed/censored counts overlap");
+  if(!rich_enabled(o)&&!no_rich_progress(p))return fail(err,errc::invalid_graph,0,"frozen session has rich progress");
+  const auto& rich=p.rich;
+  if(!no_rich_summary(rich)){
+    if(rich.part_key>=s.tasks.size()||!rich.input_revision||rich.input_revision>rich.result_revision||
+       rich.result_revision>p.revision||rich.work>p.rich_work||rich.objectives>p.rich_objectives||
+       uint64_t(rich.stop)>uint64_t(rs_local_session_rich_stop::round_limit)||
+       (rich.attempted&&!p.rich_queries)||(rich.finished&&!rich.attempted)||
+       (rich.completed&&(!rich.finished||!rich.optimal||rich.censored))||
+       (rich.published&&(!rich.finished||!rich.candidate_available))||(rich.adopted&&!rich.published)||
+       (rich.refuted&&(!rich.attempted||!rich.finished||!rich.completed||!rich.optimal||rich.published||
+         rich.adopted||rich.censored||rich.input_revision!=rich.result_revision||rich.before_total!=rich.after_total||
+         (rich.candidate_available&&rich.candidate_total<rich.before_total)||!refutation_stop(rich.stop))))
+      return fail(err,errc::invalid_graph,0,"session last rich attempt is inconsistent");
+  }
   for(const auto& row:s.used_loci){
     if(!work.take()||row.part_key>=s.tasks.size()||!row.revision||row.revision>p.revision||row.first!=next_member||!row.count||row.count>o.locus_max_leaves||row.count<o.locus_min_leaves||row.count>=e.part_keys[size_t(row.part_key)].count||next_member>s.used_members.size()||row.count>s.used_members.size()-next_member)
       return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"session used-locus row is invalid");
@@ -242,8 +355,9 @@ bool session_payload(codec io,session_cursor& value,const epoch& e,rs_context_li
     return fail(err,errc::invalid_graph,0,"local session codec or private destination is invalid");
   meter work{limits,report.work,report.cancelled,err};stream wire{io,work,err};
   session_cursor staged{value.memory};auto* s=io.reading?&staged:&value;
-  uint64_t version=3;if(!wire.number(version)||(version<1||version>3)||!wire.flag(s->initialized))
+  uint64_t version=4;if(!wire.number(version)||(version<1||version>4)||!wire.flag(s->initialized))
     return err.code!=errc::none?false:fail(err,errc::malformed,0,"local session payload version is unsupported");
+  if(io.reading&&version<4)s->progress.operation.full_line_language=rs_local_full_line_language::frozen_plan;
   if(s->initialized){
     if(!wire.policy(s->progress.operation,version>=2)||!wire.progress(s->progress))return false;
     uint64_t* fields[]{&s->work_entry,&s->trial_entry,&s->pass_revision,&s->pass_visits,&s->split_end,
@@ -268,7 +382,8 @@ bool session_payload(codec io,session_cursor& value,const epoch& e,rs_context_li
     auto& p=s->progress;auto& o=p.operation;auto& l=p.line;
     if(!wire.tag(o.profile,rs_local_session_profile::full_line)||!wire.number(o.loci_per_round)||
        !wire.number(o.locus_min_leaves)||!wire.number(o.locus_max_leaves)||
-       !wire.tag(p.completion,rs_local_session_completion::full_line_neighborhood)||!wire.number(s->line_rng))return false;
+       !wire.tag(p.completion,version>=4?rs_local_session_completion::full_line_rich_neighborhood:
+         rs_local_session_completion::full_line_neighborhood)||!wire.number(s->line_rng))return false;
     if(!valid_session_policy(o,err))return false;
     uint64_t* counters[]{&p.loci_drawn,&p.grafts,&p.collective_probes,&p.collective_refutations,&p.collective_censors,
       &p.fallback_probes,&p.fallback_completed,&l.part_key,&l.ordinal,&l.input_revision,&l.result_revision,
@@ -296,6 +411,20 @@ bool session_payload(codec io,session_cursor& value,const epoch& e,rs_context_li
     }
     for(auto& member:s->used_members){if(!wire.number(member))return false;
       if(io.reading){value.memory.note_copy(sizeof(member));if(!add(report.copy_bytes,sizeof(member),err))return false;}}
+  }
+  if(s->initialized&&version>=4){
+    uint64_t words{},bytes{};
+    if(!checked_mul(s->tasks.size(),7,words)||!checked_add(words,35,words)||!checked_mul(words,sizeof(uint64_t),bytes))
+      return fail(err,errc::overflow,0,"session rich extension extent overflows");
+    if(io.reading&&bytes>io.remaining(io.context))return fail(err,errc::malformed,0,"session rich extension is truncated");
+    if(!wire.rich_policy(s->progress.operation)||!wire.rich_progress(s->progress))return false;
+    for(auto& task:s->tasks){
+      if(!wire.number(task.rich_queries)||!wire.number(task.rich_completed)||!wire.number(task.rich_censors)||
+         !wire.number(task.rich_attempt_revision)||!wire.number(task.rich_result_revision)||!wire.number(task.rich_refuted_revision)||
+         !wire.tag(task.rich_stop,rs_local_session_rich_stop::round_limit))return false;
+      if(io.reading){value.memory.note_copy(6*sizeof(uint64_t)+sizeof(rs_local_session_rich_stop));
+        if(!add(report.copy_bytes,6*sizeof(uint64_t)+sizeof(rs_local_session_rich_stop),err))return false;}
+    }
   }
   if(io.reading&&s->initialized&&version<3&&s->progress.completed)
     s->progress.completion=rs_local_session_completion::scoped_schedule;

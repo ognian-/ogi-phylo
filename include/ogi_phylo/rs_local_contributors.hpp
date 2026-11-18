@@ -141,6 +141,10 @@ class rs_local_domain {
   struct state;state* data_{};memory_budget* memory_{};
   bool begin_ordinary_enrichment_impl(rs_local_query_basis,const graph*,rs_local_enrichment_limits,
       rs_local_enrichment_metrics&,error&,ogi::stop_token) noexcept;
+  bool optimize_induced_part_selected(rs_local_query_basis,uint64_t,rs_local_induced_optimize_limits,
+      rs_local_induced_optimize_metrics&,error&,ogi::stop_token,bool controller_owned) noexcept;
+  bool automatic_induced_part(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,
+      bool&,error&,ogi::stop_token) noexcept;
   // Outside resettable state. Zero denotes exhausted process-local generation.
   uint64_t generation_{1};
   friend struct rs_local_domain_access;

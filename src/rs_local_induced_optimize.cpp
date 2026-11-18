@@ -127,18 +127,24 @@ template<class S,class O> bool verify_identity(S& s,const local::values& model,
     return fail(op.err,errc::invalid_graph,0,"induced optimizer whole identity TOTAL/UA differs");
   return op.take(op.report.control_work,0);
 }
-template<class S> void withdraw_session(S& s) noexcept {
+template<class S> void withdraw_session(S& s,bool controller_owned) noexcept {
   auto& session=s.cursor.session;if(!session.initialized)return;
-  auto& p=session.progress;p.stale=true;p.completed=false;p.completion=rs_local_session_completion::none;
+  auto& p=session.progress;p.stale=!controller_owned;p.completed=false;p.completion=rs_local_session_completion::none;
   p.grammar.lower_available=p.grammar.upper_verified=p.pool.lower_available=p.pool.upper_verified=false;
   p.identity_verified=p.enriched=p.repartition_complete=p.placement_terminal=p.pool_one_away_terminal=p.parts_terminal=false;
-  // Keep its old revision, exact keys, RNG and schedule: external changes fence
-  // the next advance, rather than granting a fresh operation allowance.
+  if(controller_owned){p.revision=s.model.revision;session.cycle_changed=true;}
+  // External changes retain the old revision and fence advancement. Owned
+  // publication preserves exact keys, RNG, USED, schedule and paid horizons.
 }
 } // namespace
 bool rs_local_domain::optimize_induced_part(rs_local_query_basis expected,uint64_t part,
     rs_local_induced_optimize_limits requested,rs_local_induced_optimize_metrics& report,error& err,
     ogi::stop_token caller) noexcept {
+  return optimize_induced_part_selected(expected,part,requested,report,err,caller,false);
+}
+bool rs_local_domain::optimize_induced_part_selected(rs_local_query_basis expected,uint64_t part,
+    rs_local_induced_optimize_limits requested,rs_local_induced_optimize_metrics& report,error& err,
+    ogi::stop_token caller,bool controller_owned) noexcept {
   report={};err={};
   if(!data_||!generation_)return fail(err,errc::invalid_graph,0,"induced optimizer needs a ready owner");
   auto& s=*data_;rs_local_domain_access::refresh(s);report.domain=s.progress;report.retained=s.verification.completed;
@@ -146,6 +152,15 @@ bool rs_local_domain::optimize_induced_part(rs_local_query_basis expected,uint64
   report.before_total=report.score=s.verification.score;report.before_ua=report.ua=s.verification.ua_score;
   if(expected.owner!=this||expected.generation!=generation_||expected.revision!=s.model.revision){report.stale=true;
     return fail(err,errc::invalid_graph,expected.revision,"induced optimizer basis is stale");}
+  if(controller_owned){const auto& p=s.cursor.session.progress;
+    if(!s.cursor.session.initialized||!p.active||p.stale||p.phase!=rs_local_session_phase::parts||
+        p.operation.profile!=rs_local_session_profile::full_line||
+        p.operation.full_line_language!=rs_local_full_line_language::induced_rich||p.revision>s.model.revision)
+      return fail(err,errc::invalid_graph,0,"automatic induced optimizer needs its owned parts boundary");
+    // An earlier old-round/query in this SAME step may already have published.
+    // Synchronize that owned revision before any epoch validation below.
+    if(p.revision!=s.model.revision)withdraw_session(s,true);
+  }
   if(s.prepared||s.ordinary||!s.verification.completed||!s.refinement.trials_known||
       s.budgets.context->current()||s.budgets.local_owner->current()||s.carriers[1-s.active].usable()||
       part>=s.model.ports.size()||!valid(requested.kernel)||!requested.max_nodes||requested.max_nodes==none||
@@ -297,7 +312,7 @@ bool rs_local_domain::optimize_induced_part(rs_local_query_basis expected,uint64
       if(!copies.total(before_publication,err)||
           !checked_add(before_publication,publish?sizeof(rs_score_metrics):uint64_t{0},planned)||
           planned>none-s.progress.copy_bytes||
-          (s.cursor.session.initialized&&planned>none-s.cursor.session.progress.copy_bytes)){
+          (!controller_owned&&s.cursor.session.initialized&&planned>none-s.cursor.session.progress.copy_bytes)){
         done=false;fail(err,errc::overflow,0,"induced optimizer publication copy accounting overflows");
       }
     }
@@ -308,7 +323,7 @@ bool rs_local_domain::optimize_induced_part(rs_local_query_basis expected,uint64
       s.verification=report.final;s.budgets.controller->note_copy(sizeof(rs_score_metrics));
       s.progress.retired_ports=retired_ports;s.progress.retired_contexts=retired_contexts;
       s.progress.whole_backings=whole_backings;s.progress.published=true;
-      withdraw_session(s);
+      withdraw_session(s,controller_owned);
       report.published=true;report.adopted=adopt;report.result_revision=s.model.revision;
     }
   }
@@ -320,7 +335,9 @@ bool rs_local_domain::optimize_induced_part(rs_local_query_basis expected,uint64
   if(session.initialized){
     session.progress.work=s.cursor.acquisition.spent-session.work_entry;
     session.progress.trials=trials.joint_trials+report.actual_objectives-session.trial_entry;
-    if(!add(session.progress.copy_bytes,report.copy_bytes,err))done=false;
+    // Automatic calls are inside advance_session's eight-provider observer;
+    // only standalone calls add their own session-copy increment here.
+    if(!controller_owned&&!add(session.progress.copy_bytes,report.copy_bytes,err))done=false;
     if(session.progress.work>session.progress.work_limit||session.progress.trials>session.progress.trial_limit){
       fail(err,errc::overflow,0,"induced optimizer exceeded its retained session allowance");done=false;
     }

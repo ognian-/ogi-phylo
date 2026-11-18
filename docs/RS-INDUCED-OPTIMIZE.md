@@ -54,10 +54,12 @@ count is measured against this owner's immediate baseline. `domain.copy_bytes`
 is a live diagnostic that may reset on restore; the retained session's copy
 accumulator survives. Neither copy field is W/P/J authority.
 
-The full-line controller retains its existing frozen-PLAN search semantics.
-This explicit induced operation supplies a distinct rich-carrier optimization
-lane; bounded completion does not establish full RS completion, whole-topology
-convergence or a matched performance win.
+Captured frozen-plan policies retain their original search semantics. New
+FULL_LINE sessions also use this rich-carrier lane through
+[automatic scheduling](RS-AUTOMATIC-RICH.md). The explicit operation remains
+available with its external-publication stale fence. Bounded completion does
+not establish full RS completion, whole-topology convergence or a matched
+performance win.
 
 See [restriction semantics](RS-INDUCED-GRAMMAR.md),
 [RS operator guidance](../RS-OPTIMIZER.md) and

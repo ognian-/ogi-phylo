@@ -220,8 +220,10 @@ After reading the actual current revision, replace session begin with:
 rs_local_domain_line_begin(run,1,600000000000,1000000,4,64,2718,3);
 ```
 
-This selects `profile=full_line`; existing advance, status, discard and checkpoint
-commands apply. It replaces the per-part rounds phase. Ordinary enrichment,
+This selects `profile=full_line` with the captured `induced_rich` language for
+new sessions; existing advance, status, discard and checkpoint commands apply.
+Old saved policies retain `frozen_plan`. See [automatic rich scheduling](docs/RS-AUTOMATIC-RICH.md).
+It replaces the per-part rounds phase. Ordinary enrichment,
 enabled splits/seams, pools/family and final verification remain scheduled.
 Native options additionally configure up to eight loci per round and their
 size band; command defaults are8 and13–100 logical leaves.
@@ -246,7 +248,8 @@ Two grafts inside that same context remain alternatives unless a selected-child
 boundary separates their choices. Full-line search does not turn every sampled
 locus into a new grammar definition or flatten correlated rows.
 
-Read `completion` alongside `completed`. `full_line_schedule` includes used-locus
+Read `completion` alongside `completed`. For captured frozen-plan policies,
+`full_line_schedule` includes used-locus
 exhaustion and identical draws. `full_line_neighborhood` additionally requires
 current-revision uncensored collective refutation and completed single-graft
 confirmation for every live part. Neither establishes unrestricted topology
@@ -255,6 +258,16 @@ own scope. Last-round `line_*` and aggregate probe/graft counters explain the
 attempt; WORK, persistence and trials never refill on yield or restore.
 `parts_terminal` records visit-schedule closure, including no-locus entries;
 read the completion enum for the stronger neighborhood claim.
+
+New induced-rich policies also search exact restricted carriers in one actual
+current exterior after the closed legacy round, sharing its original visit
+allowance. Their `full_line_rich_schedule` requires unchanged uncensored
+current-revision rich refutations for every live proper internal part;
+`full_line_rich_neighborhood` additionally requires the legacy neighborhood
+proof. Publication invalidates earlier revision stamps. Rich counters and the
+last input-revision record remain distinct from whole-grammar bounds. Cold
+restore retains logical history while withholding numerical/current completion
+authority until fresh verification; see the automatic guide for exact gates.
 
 Native owners expose retained session history through
 `inspect_session_used_locus_count`, `inspect_session_used_locus` and
