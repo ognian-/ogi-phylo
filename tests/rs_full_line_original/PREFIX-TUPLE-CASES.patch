@@ -1,0 +1,16 @@
+--- successor-v4/full_line_original.cpp
++++ successor-v5/full_line_original.cpp
+@@ -115,6 +115,13 @@
+ void endpoint_collective_and_censor(){
+  phase="full-line actual proper loci non-strict grammar collective and fallback";observations complete{},censored{};
+  for(uint64_t seed=1;seed<=16;++seed)for(unsigned cap=0;cap<2;++cap){setup x{};error e{};auto operation=limits(seed,cap!=0);rs_local_session_metrics cursor{};FL(x.owner.begin_session(b::basis(x.owner),operation,cursor,e));const auto before=complete_language(x.owner,x.source);auto& observations=cap?censored:complete;cursor=drive(x.owner,x.source,observations);subset(before,complete_language(x.owner,x.source));FL(!cursor.completed||cursor.completion!=rs_local_session_completion::scoped_schedule);const auto score=verify_owner(x.owner,x.source);FL(score.total>=12&&score.total<=14&&score.ua==6);if(cursor.completed&&cursor.completion==rs_local_session_completion::full_line_neighborhood){FL(cursor.parts_terminal&&!cursor.line.collective_unresolved&&cursor.collective_refutations>0&&complete_language(x.owner,x.source).minimum==score.total);}if(cursor.line.collective_unresolved)FL(cursor.completion!=rs_local_session_completion::full_line_neighborhood);}
++ // Additional legitimate finite neighborhood: earlier tuple sweeps see only
++ // original selector0, while FULL_LINE still probes the accumulated grammar.
++ // The old optimal-pool matrix above is retained without alteration.
++ const auto prior_strict=complete.strict,prior_censors=censored.censors,prior_fallback=censored.fallback;
++ for(uint64_t seed=1;seed<=16;++seed)for(unsigned cap=0;cap<2;++cap){setup x{};error e{};auto operation=limits(seed,cap!=0);operation.tuples.optimal_pools=false;operation.tuples.pool_per_port=1;rs_local_session_metrics cursor{};FL(x.owner.begin_session(b::basis(x.owner),operation,cursor,e));FL(!cursor.operation.tuples.optimal_pools&&cursor.operation.tuples.pool_per_port==1);const auto before=complete_language(x.owner,x.source);auto& observations=cap?censored:complete;cursor=drive(x.owner,x.source,observations);FL(!cursor.operation.tuples.optimal_pools&&cursor.operation.tuples.pool_per_port==1);subset(before,complete_language(x.owner,x.source));FL(!cursor.completed||cursor.completion!=rs_local_session_completion::scoped_schedule);const auto score=verify_owner(x.owner,x.source);FL(score.total>=12&&score.total<=14&&score.ua==6);if(cursor.completed&&cursor.completion==rs_local_session_completion::full_line_neighborhood){FL(cursor.parts_terminal&&!cursor.line.collective_unresolved&&cursor.collective_refutations>0&&complete_language(x.owner,x.source).minimum==score.total);}if(cursor.line.collective_unresolved)FL(cursor.completion!=rs_local_session_completion::full_line_neighborhood);}
++ FL(complete.strict>prior_strict&&censored.censors>prior_censors&&censored.fallback>prior_fallback);
++
+  FL(complete.rounds&&complete.non_strict&&complete.strict);FL(censored.censors&&censored.fallback);::fprintf(stdout,"full_line_original native rounds complete=%llu non_strict=%llu strict=%llu; censored=%llu actual_fallback=%llu; per-start instrumentation unavailable\n",(unsigned long long)complete.rounds,(unsigned long long)complete.non_strict,(unsigned long long)complete.strict,(unsigned long long)censored.censors,(unsigned long long)censored.fallback);
+ }
+ 

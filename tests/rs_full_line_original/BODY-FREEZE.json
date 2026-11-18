@@ -1,22 +1,22 @@
 {
-  "version": 4,
-  "supersedes": "../successor-v3/BODY-FREEZE.json; v3 preserved byte-exact",
+  "version": 5,
+  "supersedes": "../successor-v4/BODY-FREEZE.json; all v4 frozen files held",
   "source_blind": true,
   "native_operations": 0,
   "repo_mutations": 0,
-  "exact_delta": "Only trajectory.search.perturbations changes2 to1 for admitted public Legacy whole-locus profile. Session perturbation_depth remains distinct and held. Reversing this one field reproduces byte-exact reviewedv3 body.675oracle, observations, fixtures, controls, W/P/J and strict actual-line positives held.",
-  "public_clarification": "Root: Legacy whole-locus route permits perturbations<=1; remaining typed trajectory fields valid. No Production error established.",
-  "parent_body_sha256": "7df3241b8a0bd1d6fdb800b1b5baa6355d3ca003350bbe4c33e9beef6dd025b0",
+  "exact_delta": "Insert32 additional finite-policy cases (same16 seeds x2 collective caps) using existing tuples.optimal_pools=false,pool_per_port1; preserve original matrix text and all675math/fixtures/observations/control/budget/strict/censor obligations. New delta positives additionally required; removing inserted case block reproduces byte-exact v4 native body. README explains public finite-domain policy.",
+  "parent_body_sha256": "67fea43b8488a6ae8432372910be0b10b4e182a5176b04a3e1cf175b89ab87e9",
+  "public_policy_source": "public-sdk-used-inspection/include/ogi_phylo/rs_local_rich_sweep.hpp: optimal_pools=false uses first original local selectors including identity0; pool_per_port defines explicit smaller tuple neighborhood only. Full accumulated grammar remains separate.",
   "test_body": [
     {
       "path": "full_line_original.cpp",
-      "sha256": "67fea43b8488a6ae8432372910be0b10b4e182a5176b04a3e1cf175b89ab87e9",
-      "bytes": 43710
+      "sha256": "ab3ca87b630f5ff7d5af5aea77232c542814803a0ec2dd5e8f82d592eedc19d8",
+      "bytes": 45341
     },
     {
       "path": "README.md",
-      "sha256": "7a5e1d746c49ed77191754284fa4849ed5a3781ca2c8c40302229e2b041c1468",
-      "bytes": 4944
+      "sha256": "d2947be0590e974c3b5c63fcb5ee7a56ff468d0321df9af16de303cfcf30462c",
+      "bytes": 6092
     },
     {
       "path": "PUBLIC-INPUTS.json",
@@ -39,10 +39,10 @@
       "bytes": 7987
     },
     {
-      "path": "LEGACY-PERTURBATION.patch",
-      "sha256": "fa13c018e8ee178c12d3bc578a195dc5f07f4d80199454ac11921b3296dde749",
-      "bytes": 2730
+      "path": "PREFIX-TUPLE-CASES.patch",
+      "sha256": "a815ab4487ebda12cfef0fea66ad69f3ae926de034f941dd41170650fb5ef8bc",
+      "bytes": 3321
     }
   ],
-  "qualification": "Root reported v3 compile PASS and675 math runtime PASS; owner-init policy rejection preserved. Author no native,raw or Source/private access. Independent narrow peer pending."
+  "qualification": "NOT RUN. Root reduced v4 report: all substantive lines already at oracle12 before parts; no numerical/semantic error, strict/censor positives unmet. Root authorized additional legitimate earlier-stage finite policy; independent peer pending."
 }

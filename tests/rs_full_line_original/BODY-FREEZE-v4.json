@@ -1,0 +1,48 @@
+{
+  "version": 4,
+  "supersedes": "../successor-v3/BODY-FREEZE.json; v3 preserved byte-exact",
+  "source_blind": true,
+  "native_operations": 0,
+  "repo_mutations": 0,
+  "exact_delta": "Only trajectory.search.perturbations changes2 to1 for admitted public Legacy whole-locus profile. Session perturbation_depth remains distinct and held. Reversing this one field reproduces byte-exact reviewedv3 body.675oracle, observations, fixtures, controls, W/P/J and strict actual-line positives held.",
+  "public_clarification": "Root: Legacy whole-locus route permits perturbations<=1; remaining typed trajectory fields valid. No Production error established.",
+  "parent_body_sha256": "7df3241b8a0bd1d6fdb800b1b5baa6355d3ca003350bbe4c33e9beef6dd025b0",
+  "test_body": [
+    {
+      "path": "full_line_original.cpp",
+      "sha256": "67fea43b8488a6ae8432372910be0b10b4e182a5176b04a3e1cf175b89ab87e9",
+      "bytes": 43710
+    },
+    {
+      "path": "README.md",
+      "sha256": "7a5e1d746c49ed77191754284fa4849ed5a3781ca2c8c40302229e2b041c1468",
+      "bytes": 4944
+    },
+    {
+      "path": "PUBLIC-INPUTS.json",
+      "sha256": "3b1dec38b5fee00c7ba2fc4ca82d8dd0eefb9443b0b1f1016af93d8e264f1552",
+      "bytes": 12622
+    },
+    {
+      "path": "closed/app386_original/fixture.hpp",
+      "sha256": "3dc4f07074db50c6d61eb41352446901685ef1337473507a26d008ce8deabfa5",
+      "bytes": 31183
+    },
+    {
+      "path": "closed/app385_enrichment/fixture.hpp",
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
+      "bytes": 17542
+    },
+    {
+      "path": "closed/app385_enrichment/original_oracle.hpp",
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
+      "bytes": 7987
+    },
+    {
+      "path": "LEGACY-PERTURBATION.patch",
+      "sha256": "fa13c018e8ee178c12d3bc578a195dc5f07f4d80199454ac11921b3296dde749",
+      "bytes": 2730
+    }
+  ],
+  "qualification": "Root reported v3 compile PASS and675 math runtime PASS; owner-init policy rejection preserved. Author no native,raw or Source/private access. Independent narrow peer pending."
+}

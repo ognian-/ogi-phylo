@@ -1,0 +1,25 @@
+{
+  "kind": "narrow independent Source-blind full-line revision4 Legacy policy seal",
+  "decision": "ACCEPT FOR ROOT AFFECTED NATIVE QUALIFICATION",
+  "blocking_findings": [],
+  "manifest_sha256": "5bf0313a11ffd96036de7a6ee9ff6a39dc31bd813698793fc493a3fa92b5eb10",
+  "patch_sha256": "fa13c018e8ee178c12d3bc578a195dc5f07f4d80199454ac11921b3296dde749",
+  "body_sha256": "67fea43b8488a6ae8432372910be0b10b4e182a5176b04a3e1cf175b89ab87e9",
+  "prior_reviews": [
+    "../successor-v2/PEER-REVIEW.json",
+    "../successor-v3/PEER-REVIEW.json"
+  ],
+  "checks": {
+    "all_current_and_v3_manifest_hashes_match": true,
+    "only_trajectory_search_perturbations_2_to_1": true,
+    "exact_reverse_restores_full_reviewed_v3_body": true,
+    "session_perturbation_depth_and_all_other_limits_held": true,
+    "675_math_fixtures_controls_and_actual_line_strict_obligation_held": true
+  },
+  "rationale": "Under Root public clarification the Legacy whole-locus trajectory admits at most one local search perturbation. Correcting that trajectory field to1 admits the declared profile; it is distinct from the session perturbation_depth field used by other tiers, which remains held. This changes a valid input-policy parameter without altering any independent scientific expectation or required actual strict/non-strict/censor/fallback observation. Prior complete v2 review remains applicable, with native reachability still required.",
+  "reported_prior_attempt": "Root reports v3 compile and675 mathematics pass followed by owner policy-admission rejection; reviewer did not inspect raw evidence",
+  "native_operations": 0,
+  "production_source_access": false,
+  "raw_runtime_access": false,
+  "body_edits": false
+}
