@@ -1,0 +1,48 @@
+{
+  "version": 7,
+  "supersedes": "../successor-v6/BODY-FREEZE.json; failed v6 packet held byte-exact",
+  "source_blind": true,
+  "native_operations": 0,
+  "repo_mutations": 0,
+  "exact_delta": "Additional earlier-tier case session perturbation_depth0\u21921 plus its two captured-policy checks and accurate one-edit comment; no other native body change. README records public admission correction. Reverse named replacements yields byte-exact reviewedv6 body.",
+  "public_admission": "Root: session depth0 supported only with starts1; starts>1 requires positive depth<=64. Prefer fourstarts/depth1 so FULL_LINE requested restart count is held.",
+  "parent_body_sha256": "ceb288eb31a13f21c9fbcec9061e8761ba457dbe789cc7a014060eff2e0ad2f5",
+  "test_body": [
+    {
+      "path": "full_line_original.cpp",
+      "sha256": "d9763572824f6006739b72e4ee5870960dc2ff433f83ca344f3a3d8ed0a29655",
+      "bytes": 47770
+    },
+    {
+      "path": "README.md",
+      "sha256": "1c231b3c57ad935d45739ca6a2153514b232f4e4103179520ae27cbc34ef359a",
+      "bytes": 8476
+    },
+    {
+      "path": "PUBLIC-INPUTS.json",
+      "sha256": "3b1dec38b5fee00c7ba2fc4ca82d8dd0eefb9443b0b1f1016af93d8e264f1552",
+      "bytes": 12622
+    },
+    {
+      "path": "closed/app386_original/fixture.hpp",
+      "sha256": "3dc4f07074db50c6d61eb41352446901685ef1337473507a26d008ce8deabfa5",
+      "bytes": 31183
+    },
+    {
+      "path": "closed/app385_enrichment/fixture.hpp",
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
+      "bytes": 17542
+    },
+    {
+      "path": "closed/app385_enrichment/original_oracle.hpp",
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
+      "bytes": 7987
+    },
+    {
+      "path": "ADMITTED-SESSION-DEPTH.patch",
+      "sha256": "0730ff76a9e3e7e998fee9540199fb6c7a418bb380892c2223b3812491be3012",
+      "bytes": 5717
+    }
+  ],
+  "qualification": "Root reported v6 Release build PASS and public begin policy rejection before numerical advance. No Production error established. Author no Source/private/native access. Independent peer pending."
+}

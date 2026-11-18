@@ -1,0 +1,26 @@
+{
+  "kind": "narrow independent Source-blind full-line revision7 session admission seal",
+  "decision": "ACCEPT FOR ROOT AFFECTED NATIVE QUALIFICATION",
+  "blocking_findings": [],
+  "manifest_sha256": "57a6d91debf57b2be8e2ef643ff9279d2365a90e5bb19c1fd46db4b5daae01be",
+  "patch_sha256": "0730ff76a9e3e7e998fee9540199fb6c7a418bb380892c2223b3812491be3012",
+  "body_sha256": "d9763572824f6006739b72e4ee5870960dc2ff433f83ca344f3a3d8ed0a29655",
+  "prior_review": "../successor-v6/PEER-REVIEW.json",
+  "checks": {
+    "all_current_and_v6_manifest_hashes_match": true,
+    "exact_named_field_check_comment_reversal_restores_full_v6_body": true,
+    "only_added_case_session_depth0_to1_and_two_capture_checks_change": true,
+    "four_requested_starts_held": true,
+    "bounded_earlier_work_tuple_prefix_and_domain_search_controls_held": true,
+    "all675_math_fixtures_semantic_budget_checks_and_actual_positive_obligations_held": true,
+    "rejected_v6_packet_preserved": true,
+    "README_only_appends_admission_correction_and_bounded_hypothesis": true
+  },
+  "rationale": "Root publicly clarified that depth0 is admitted only for starts1, while multiple starts require positive session depth<=64. Choosing depth1 preserves four requested restarts and makes this bounded earlier-stage policy admissible. It remains distinct from the unchanged FULL_LINE domain trajectory.search perturbations1 policy. No complete grammar, score expectation, strict adoption criterion, censor/fallback requirement or W/P/J allowance changes. The earlier-tier effect remains a hypothesis; actual new positive deltas are still mandatory.",
+  "reported_prior_attempt": "Root reports v6 Release build pass and session-policy rejection before numerical advance. No production error follows; reviewer did not inspect raw evidence.",
+  "scope_note": "The prior v6 review cumulative-counter scope note remains applicable: preserved v5 aggregate text includes later inserted cases, while bounded-case snapshots independently require actual new events. No earlier failed matrix is retrospectively credited.",
+  "native_operations": 0,
+  "production_source_access": false,
+  "private_Source_or_raw_runtime_access": false,
+  "body_edits": false
+}

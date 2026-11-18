@@ -114,3 +114,15 @@ and completed-fallback counts; those deltas print before their hard assertions.
 All prior aggregate obligations remain, and all675 mathematics, whole-language
 scoring, observations, controls and accounting are held. Failure to reach a
 positive remains a coverage failure, never a fabricated improvement.
+
+Version7 corrects the additional case's public session admission policy: four
+starts require positive session perturbation_depth, while depth0 is admitted
+only for starts1. The bounded earlier-tier cases now use depth1 and retain
+max_quanta1, spr_cuts1, local neighborhood/spr caps1, tuple prefix1 and four
+requested FULL_LINE starts. Its two captured-policy checks require depth1.
+The earlier-tier hypothesis remains bounded rather than guaranteed: one edit
+cannot itself perform both neutral locus changes, and the one-quantum budget
+limits earlier refinement. Actual strict line adoption, collective censorship
+and completed fallback remain mandatory. Domain search perturbations1 and all
+675 mathematics, fixtures, observed languages, W/P/J and prior cases are held.
+The rejected depth0/starts4 version6 packet is preserved intact.
