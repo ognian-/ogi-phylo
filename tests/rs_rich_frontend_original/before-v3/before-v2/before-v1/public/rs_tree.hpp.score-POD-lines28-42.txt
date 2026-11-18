@@ -1,0 +1,15 @@
+struct rs_score_metrics {
+  rs_status status{rs_status::unavailable};
+  rs_resolution resolution{rs_resolution::native_multiway};
+  uint64_t nodes{}, edges{}, physical_leaves{}, logical_leaves{}, payloads{};
+  // Scores are valid only when completed; failure clears both totals.
+  uint64_t sites{}, classes{}, observation_entries{}, work{}, score{}, ua_score{};
+  // Initialization-only phase observations; score-only calls leave these zero.
+  // row_scan_work counts dense physical-leaf/site scan cells; sparse rows leave
+  // it zero. row_prepare_work includes current-reference setup, traversal,
+  // mutation/undo, active maintenance, snapshots/sort and payload interning.
+  // row_active_entries counts terminal deviations before payload dedup;
+  // row_state_updates counts successful forward/undo calls, including no-ops.
+  // The row byte fields record individual capacity charges observed during
+  // the phase, including headers, not phase peaks. All row scratch retires
+  // before classes; overall budget peaks include growth overlap/stack/undo.

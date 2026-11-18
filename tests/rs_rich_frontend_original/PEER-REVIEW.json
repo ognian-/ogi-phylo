@@ -1,15 +1,16 @@
 {
   "status": "PASS",
-  "review_kind": "Independent Source-blind static whole-Original frontend review; no native qualification credit",
+  "review_kind": "Independent Source-blind static whole-Original frontend review through v4; no native qualification credit",
   "reviewer": "rich_frontend_peer",
   "reviewed_freezes": {
     "v1": "9f497491e1f98af46d2c95c6d78c34a705667649577f2116f76ce7db6b2be074",
     "v2": "6226c78b1327fd18892f281c5373bbd34fccf079be76bbc59b6c82f57f403308",
-    "v3": "860fb886d18085f43edb830fa125232379be4a70ea562fcb2037d714066807ad"
+    "v3": "860fb886d18085f43edb830fa125232379be4a70ea562fcb2037d714066807ad",
+    "v4": "d11835844c344a8c514fcac2b83bd18d4b198909c30a9c4f56527fdbf6239435"
   },
-  "accepted_packet": "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-frontend-v3",
+  "accepted_packet": "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-frontend-v4",
   "accepted_main_sha256": "37dfb05e32f251083b0459e606cad1321577fbeb64fb6f8cf2bb0ed6900440f6",
-  "accepted_helper_sha256": "44ddd9c012b730cc1a1af2b3032bfb2c2a10edb2536ff3bc46592af69d97e13b",
+  "accepted_helper_sha256": "3b50c41dd469264d81543d394916349d646f8f113a5d590c6bc365c654174f67",
   "scope": {
     "whole_v1_review": true,
     "exact_v1_to_v2_delta_review": true,
@@ -21,7 +22,8 @@
       "public-accounting-v1.md",
       "public-authored-response-v1.md",
       "public-lineage-checkpoint-v1.md",
-      "Original public frontend/session/score-POD/inspection-work copies"
+      "Original public frontend/session/score-POD/inspection-work copies",
+      "public-session-status-v1.md"
     ],
     "Original_dependency_copies_reviewed": [
       "app385_enrichment/fixture.hpp",
@@ -34,7 +36,10 @@
     "agent_metadata_status_tree_thread_or_list_agents_acquired": false,
     "native_compile_preprocess_or_execution": false,
     "host_math": "Independent Python tuple-tree four-state unit-edge dynamic program manually reconstructed from the frozen Original literals; no import or execution of C++ oracle/production.",
-    "incidental_scope_deviation": "Initial unrelated libogi pwd/git status --short returned its directory and one untracked filename, changed_nodes. No file content, selected production Source, runtime, or agent metadata was acquired. Root was informed."
+    "incidental_scope_deviation": "Initial unrelated libogi pwd/git status --short returned its directory and one untracked filename, changed_nodes. No file content, selected production Source, runtime, or agent metadata was acquired. Root was informed.",
+    "whole_v3_review_revalidated_against_v4": true,
+    "exact_v3_to_v4_delta_review": true,
+    "new_private_failed_run_Source_raw_ELF_access": false
   },
   "pin_and_delta_validation": {
     "v1_payload_public_pin_checks": 27,
@@ -50,7 +55,13 @@
     "both_versions_forward_inverse_patches_reconstruct_every_changed_file_exactly_in_memory": true,
     "v3_reversing_only_parent_predicate_additions_and_replacement_reconstructs_entire_v2_helper": true,
     "v3_main_and_all_other_payloads_held": true,
-    "unchanged_inputs_operation_invocations_math_goldens_caps_and_phase_positivity": true
+    "unchanged_inputs_operation_invocations_math_goldens_caps_and_phase_positivity": true,
+    "v4_hash_delta_checks": 124,
+    "complete_v3_freeze_review_and_all_history_preserved_byte_identically": true,
+    "v4_forward_inverse_each_reconstruct_all_2_changed_files_exactly_in_memory": true,
+    "v4_sole_status_line_reversal_reconstructs_entire_v3_helper": true,
+    "v4_helper_only_byte_insertions": 420,
+    "v4_main_all_science_input_calls_caps_registration_and_other_payload_held": true
   },
   "independent_mathematics": {
     "names": 14,
@@ -171,7 +182,22 @@
     "source_wrapper_provider_retirement_and_owned_detached_whole_after_owner_retirement": true,
     "workspace_and_eight_native_budget_roles_drain": true,
     "current_member_key_unique_roles_nearest_containing_parent_and_old_mandatory_ancestry": true,
-    "retained_Q_unique_optional_under_P0_or_permitted_exact_retirement": true
+    "retained_Q_unique_optional_under_P0_or_permitted_exact_retirement": true,
+    "published_session_inspection_status": "When the prior session is active and q.published, require stale && !active && !completed && stop==stale && completion==none.",
+    "nonpublished_session_inspection_status": "When the prior session is active and q is not published, require exact prior active/completed/stale/stop/completion status.",
+    "v4_preserves_exact_session_logical_and_paid_guards": [
+      "input_revision",
+      "revision",
+      "next_part",
+      "next_start",
+      "attempts",
+      "parts_visited",
+      "work_limit",
+      "trial_limit",
+      "work += q.work",
+      "copy_bytes += q.copy_bytes",
+      "trials += q.actual_objectives"
+    ]
   },
   "resolved_review_findings": [
     {
@@ -183,6 +209,11 @@
       "version": "v2",
       "finding": "Literal top parent==none was stronger than the public lineage law and could reject legal synthetic enclosing factors.",
       "resolution": "Root released public-lineage-checkpoint-v1.md; v3 derives nearest strict containing CURRENT member key and preserves exact old mandatory keys/roles/ancestry, while keeping all four availability formulas and scientific/protocol assertions."
+    },
+    {
+      "version": "v3",
+      "finding": "The unconditional after.session.active assertion conflated retained logical schedule with current-revision eligibility. The earlier static review missed this unsupported premise; Root reported the native frontend failure and released a public status clarification.",
+      "resolution": "Public-session-status-v1.md explicitly withdraws active/completion authority on a stale revision. V4 adds exact conditional inspected status while retaining every original logical scheduling, ceiling and paid accounting assertion. Complete failed v3/freeze/prior review remain immutable."
     }
   ],
   "remaining_blockers": [],
@@ -191,5 +222,10 @@
     "No timed late cancel, allocator-injection, renderer IO failure or private verification-mismatch execution; no forced phase positivity or producer traversal/minimal representation.",
     "The frontend fixture is a bounded closed8-word family; broader exact-image/new-whole and direct kernel-key coverage belongs to the separately assigned core Original packet."
   ],
-  "runtime_credit": false
+  "runtime_credit": false,
+  "prior_review": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/rs-rich-carriers.l6qhkqhs/original-rich-frontend-v4/before-v3/PEER-REVIEW.json",
+    "sha256": "eff81ed1ce3054139a73cef5485c2c58e8b494aa9149a89a9ec8a5fea749363d",
+    "status": "Historical v3 static review, superseded by this v4 review after correction of an unsupported inspected-active premise."
+  }
 }

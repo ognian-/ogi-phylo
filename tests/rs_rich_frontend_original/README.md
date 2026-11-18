@@ -157,3 +157,18 @@ expectations, protocol gates, operation count, caps and remaining payload hold.
 The same new public note explicitly confirms closed stale-session checkpoint
 eligibility and no-refill history; no body change is needed for that already
 existing test. The manifest adds this one assigned public read/pin.
+
+## Narrow v4 retained-session status correction
+
+The complete v3 packet/freeze/review are preserved in before-v3. A retained
+logical schedule is not an active current-revision execution authority after an
+external publication. The frozen public-session-status-v1.md clarifies the
+existing inspected stale convention: stale=true, active=false, completed=false,
+stop=stale and completion=none. V4 replaces only the unconditional after.active
+requirement with this exact publication-fence status. A nonpublishing operation
+must retain the prior current-revision active/completed/stale/stop/completion
+status. Every existing revision/next-part/next-start/attempt/visited counter,
+W/J limit and exact paid W/J/copy predicate remains byte-held, as do all inputs,
+operations, phase sums, numeric optima, language and owned/fresh controls.
+No Producer behavior change, private failure/raw/ELF acquisition or author
+runtime is involved. Root preserves and reruns the actual qualification.
