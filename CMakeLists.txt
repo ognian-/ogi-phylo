@@ -2261,3 +2261,7 @@ endif()
 if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   include(tests/rs_rich_frontend_original/registration.cmake)
 endif()
+
+if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+  include(tests/rs_auto_rich_frontend_original/registration.cmake)
+endif()
