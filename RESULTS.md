@@ -22677,3 +22677,39 @@ See [complete evidence and qualification](../ogi-phylo-results/rs-parity-batch.b
 General induced-set restriction, original construction archive provenance, full
 real-RS scaling and non-ML parity/release remain unfinished. No campaign count,
 new /goal, push or earlier performance achievement is added by this task.
+
+
+### Exact arbitrary induced grammar and paid response interface — standalone
+
+Production eb6bd44 plus token-identical warning cleanup437c382 implements an
+owned exact R_S(L) product/choice DAG, canonical global members, epsilon/unary
+suppression, correlated source alternatives, original observations and four-state
+classwise inside/message rows. A canonical first display has separate coherent
+TOTAL/UA scoring. The native/domain/workspace and normal authored command paths
+are implemented; no subset-fold, whole graft or marginal-product authority is
+introduced.
+
+All10 affected Release calls and matching10 ASan/leaks1 and10 nonrecovering UBSan
+calls pass. Independent Original oracles compare complete coherent source words
+before pruning, exact projected sets, four-state rows, scalar/UA distinctions,
+high ranks, snapshot append/retirement and failure cleanup. Typed/authored/fresh
+checks verify exact W/copy conservation, held preparation, no refill, replay,
+consumed failed attempts, original observations and owned output retirement.
+The existing machine-session harness also passes. Original fixture admission,
+unpromised cursor/cap/count assumptions and a helper ADL compile collision were
+repaired narrowly with independent review; all failed epochs/raw/executables
+remain preserved. No production runtime repair followed the reviewed source.
+
+Two real fresh processes restore597 names/1110 patterns/29903 sites and complete
+nonclade2/3-member and full-universe diagnostics, save paid continuation and
+publish identical owned1637/UA1 trees after domain retirement. Independent
+checks cover all6660 response rows, original class weights and17,852,091 allowed
+masks per output; full-site Sankoff agrees. Each process pays37,689,801 W and
+927,824 cumulative copy bytes without moving the active incomplete schedule.
+The same path passes ASan/leaks1 with scientific exports byte-identical.
+These bounded unchanged-score diagnostics establish no timing/biological win or
+overall RS completion.
+
+Next: rich restricted-carrier integration into split/per-part families; original
+construction serialization and full-RS scaling. No campaign credit or new goal.
+[Results/evidence](../ogi-phylo-results/rs-induced-restriction.m7br48qa/RESULTS.md).

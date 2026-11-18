@@ -19,6 +19,12 @@ IDs, observation-array ordinals, compact subset positions or bit positions in a
 64-bit mask. The original masks, reference, weighted classes and names remain
 authoritative. Source wrappers may retire after construction; any externally
 supplied backing providers must outlive the restricted owner.
+During construction, OWNER and SCRATCH must also differ from the source chart
+provider and every source backing provider. Copying the grammar permits the
+chart wrapper/provider to retire afterwards; the retained observation backing
+providers still outlive the new owner. Member cursors belong to the owner that
+created them; interpret their contents as sets unless ordering is promised by
+the relevant interface.
 
 For each original pattern, an inside row gives the minimum induced-tree cost
 for each fixed state at the induced root. A message row adds one unit edge to a
@@ -91,3 +97,21 @@ For this operation, the returned domain's `work` mirrors cumulative acquisition
 WORK spent. Its older `copy_bytes` field is not a cumulative diagnostic-copy
 ledger and stays unchanged by restriction. Use the operation's `copy_bytes` and
 the retained session's cumulative `copy_bytes` delta for this diagnostic.
+Fresh native/workspace domain inspection reports
+`domain.work == domain.allowances.work_spent` before the first diagnostic and
+after checkpoint/cold restore too. Do not generalize this to every operation's
+event-return work field. Unadmitted reports have no effective-cap authority;
+the phase sum and no-charge checks still apply.
+
+The dispatcher counts consumed commands. An admitted induced request counts
+once even when parsing, a budget stop or an observer later refuses completion.
+Syntax rejection or stale revision refusal before admission does not count an
+induced operation. Inspect actual WORK separately: an indivisible admission or
+pre-cancellation may consume an attempt with zero kernel work. A second dispatch
+of the same frontend submission repeats neither output nor debit, including
+after sticky failure. A new machine request is another operation, subject to
+the transport's request-ID rules.
+When an operation row is emitted, its `attempted=1` identifies native admission;
+`attempted=0` identifies a refusal before admission. Syntax/name/type rejection
+can occur before any operation row is emitted. Availability, error, consumed
+count and paid-prefix fields therefore answer distinct questions.

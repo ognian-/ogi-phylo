@@ -191,9 +191,11 @@ The fresh owner retains original topology, exact members and normalized clade
 bindings after source retirement. Native callers can inspect this provenance
 through the read-only construction callback. Existing domain archives do not
 serialize that original construction object; restore does not fabricate it.
-They retain the actual grammar, observations and current carrier. General
-induced-set grammar restriction remains unfinished; this command supplies
-closed-clade parts.
+They retain the actual grammar, observations and current carrier. This command
+supplies closed-clade parts. Exact arbitrary-set restriction of the accumulated
+binary grammar is separately available through
+[the induced-grammar interface](docs/RS-INDUCED-GRAMMAR.md); it does not reconstruct
+the original unresolved construction object.
 
 ## Use the full per-part loop
 

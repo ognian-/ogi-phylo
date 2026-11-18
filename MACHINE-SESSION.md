@@ -142,3 +142,9 @@ Replay starts another operation. Full-line policy, exact used-member history,
 RNG and paid limits persist in the
 domain archive. Cold restore withdraws numerical completion authority; a
 historical `stop=complete` label alone does not establish fresh completion.
+
+`rs_local_domain_induced(NAME,REV,"MEMBERS",WORK)` uses the same dispatcher and
+framed transport. Its three compact rows distinguish native `attempted`,
+completion, classwise-bound availability and paid costs. An admitted failed
+diagnostic is consumed once. An unadmitted report supplies no effective-cap
+authority. See [induced grammar semantics](docs/RS-INDUCED-GRAMMAR.md).

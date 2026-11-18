@@ -2679,3 +2679,37 @@ and the [bounded qualification](../ogi-phylo-results/rs-parity-batch.b4z3qcly/RE
 The real597-name full-pattern prefix and owned continuation are useful incomplete
 1637/UA1 evidence, not completed RS/SPR convergence or a performance comparison.
 Full real-RS scaling, non-ML parity and release qualification remain separate.
+
+
+### Implemented induced language; next rich-carrier integration (2026-11-18)
+
+Arbitrary-set structural restriction and response extraction are now implemented
+as the owned `rs_induced_grammar`. Transform the complete conditional language
+through explicit product/choice nodes; suppress empty/free-unary structure
+without turning correlated rows into a rectangle. Preserve canonical GLOBAL
+member ranks and original full observations/classes/reference. An empty set
+denotes one epsilon display. Standalone owners copy structure and pin original
+observations; synchronous domain adapters retire their temporary owners.
+
+Use exact raw inside rows and separate unit-edge messages. Weighted classwise
+minima remain relaxations; a canonical first display is a coherent separately
+scored witness only for the induced language. Arbitrary sets need not define a
+graft seam. The independent selected/exterior marginal product can contain
+phantom trees; do not grant whole-tree UB, cash or convergence authority.
+
+Next connect these rich carriers to actual split-child/per-part construction,
+keeping prior alternatives, declaring changed family domains and requiring
+fresh whole identity/adoption gates. A bare best tree does not replace the
+accumulated grammar. Keep the existing clade/frozen-context path for its distinct
+semantics; retire superseded expansion/conversion code when verified consumers
+replace it. Original unresolved construction serialization and full real-RS
+throughput/scaling remain separate work, alongside unfinished non-ML parity.
+
+Diagnostics debit actual existing W, including failed prefixes, and respect the
+retained session's original remaining W. They preserve J/P/RNG/USED and schedule
+state. Fresh inspection reports cumulative W. A consumed admitted failed command
+counts once; unavailable bounds stay unavailable. No new goal or campaign count
+is inferred here.
+
+[Operator guide](docs/RS-INDUCED-GRAMMAR.md),
+[bounded results](../ogi-phylo-results/rs-induced-restriction.m7br48qa/RESULTS.md).

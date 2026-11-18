@@ -257,7 +257,8 @@ struct resident_rs_local_domain_report {
   // be retired. The retained construction owns its original display/bindings.
   object_handle experiment_original{};
   // Experiment begin reports the full new-W delta in domain.work, including
-  // PLAN mapping. Later native inspection retains its own last-event WORK.
+  // PLAN mapping. Fresh native inspection reports cumulative acquisition WORK
+  // in domain.work, equal to domain.allowances.work_spent.
   // Source-builder provenance; this is not an alias for the current owned
   // language. Inspect that language through the local-domain handle below.
   rs_conditional_chart_builder_handle builder{};rs_local_domain_metrics domain{};

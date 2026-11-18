@@ -20569,3 +20569,28 @@ matched throughput win is claimed. General induced-set grammar restriction,
 original-construction provenance serialization, full RS scaling and broader
 non-ML parity/release remain unfinished. No campaign count or new /goal is
 inferred; local commits only, no push.
+
+
+### Exact arbitrary-set RS carriers — standalone implementation (2026-11-18)
+
+The owned `rs_induced_grammar` now computes the exact rooted image R_S(L) of
+the accumulated conditional grammar for arbitrary sorted global leaf ranks.
+Empty/unary suppression, complete correlated alternatives, original full
+observations and classwise four-state rows are implemented, with a separately
+scored canonical first display. Native/domain/workspace interfaces and
+`rs_local_domain_induced(NAME,REV,"MEMBERS",WORK)` are working. Diagnostics
+charge existing W and retained-session copies without changing scientific
+history, policy or schedule.
+
+All10 affected calls pass in each Release/ASan/UBSan profile. The retained
+seedtree grammar completes scattered nonclade and full-universe diagnostics,
+owned publication and fresh paid continuation; independent rows, original
+masks and1637/UA1 agree. This standalone task creates no campaign credit.
+See [qualification](../ogi-phylo-results/rs-induced-restriction.m7br48qa/RESULTS.md)
+and [operator semantics](docs/RS-INDUCED-GRAMMAR.md).
+
+Next integrate rich restricted carriers into split/per-part family construction
+without inventing independent products of correlated marginals. Keep old
+frozen-context/clade paths until replacement consumers actually cover them,
+then retire displaced conversions promptly. Original-construction serialization,
+full real-RS scaling and broader non-ML parity/release remain unfinished.
