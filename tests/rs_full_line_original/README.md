@@ -160,3 +160,36 @@ hide a new round that reuses a part-local ordinal. The held single-part cases
 retain their prior behavior. The same original whole-tree scorer, strict-only
 adoption, grammar-scoped refutation, honest censoring, all budgets/lifetime and
 fresh restore controls remain. Native positive attainment remains unverified.
+
+Version9 corrects the no-new-locus assertion and independently scopes each
+collective query. A line with loci0 must add no newly sampled grafts, but it can
+probe and strictly adopt an already represented part display. Such adoption is
+required to match the original full-tree Sankoff objective, strict TOTAL drop,
+and an actual grammar member with the before-round exterior held fixed.
+
+The public retained-epoch key count/size/member getters bind line.part_key to
+its exact member ranks. No current PLAN ordinal/order equivalence is inferred.
+For every complete public grammar word, the oracle extracts only that keyed
+part and substitutes it into the independent before-round tree. It then runs
+four-state Sankoff over original observations, weights, references and one UA.
+Deduplicated complete joined trees give the exact visited-part/current-exterior
+language. Reported refutations and gains use this scoped minimum. The actual
+published carrier must be in that language, preserving the exterior topology;
+the larger whole-grammar minimum cannot falsely reject a child-only refutation.
+
+All whole-grammar materialization/score checks still run, even when early
+historical line fields carry no score authority. A restart0 assertion requires
+an actual nonzero-locus search. Separate PRIMARY-only counters must satisfy
+nested strict/censor/fallback guards for each requested worker path; child gains
+cannot discharge those obligations. Requested-worker paths also compare the
+historical line RNG. Every held675 function, single-primary matrix case and
+independent3-versus4 representation proof remains exact.
+
+Key getters are checked before any session, after advance0/discard, across
+positive rebase, and at fresh/cold archive boundaries. Canonical ascending
+ranks and each exact per-ordinal value are retained. Invalid owner/key/member
+indices preserve sentinel outputs. Reads preserve observed current owner bytes,
+W/P/J, revision and RNG; no allocation-count measurement is claimed. Test-side
+records include complete epoch-key snapshots. Scientific persistence formats
+are unchanged. The public header is pinned; its Source review/native gate was
+pending when this Original body froze. Root alone may compile/run after that gate.

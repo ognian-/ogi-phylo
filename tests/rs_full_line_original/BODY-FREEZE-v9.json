@@ -1,0 +1,76 @@
+{
+  "version": 9,
+  "supersedes": "../successor-v8/BODY-FREEZE.json; all old packets byte-held",
+  "source_blind": true,
+  "native_operations": 0,
+  "repo_mutations": 0,
+  "source_gate": "pending; public part-key signatures/header frozen, no Original native run authorized here",
+  "held_mathematics_and_representation": [
+    {
+      "body": "b::literal literal(",
+      "sha256": "581447de58a901cef1275b33fc6109d4e5e30e494d2d7d149c652bed532ace7c"
+    },
+    {
+      "body": "b::sequence<shape> shapes(",
+      "sha256": "768a866996db766ba680c8c1816f32314264987aa460e6aeba71b12ebcb838a1"
+    },
+    {
+      "body": "b::tree joined(",
+      "sha256": "25a746a610103a37db8ac2a9ab10025692bbfaf33b3094f676e2e5aeb200d837"
+    },
+    {
+      "body": "void mathematical_spine(",
+      "sha256": "c2911b5b7b697b9f8322e6d8dc5dbba3a9f3369203db5f3520187541104b10db"
+    },
+    {
+      "body": "b::context annotation_leaf(",
+      "sha256": "641f345e28a9e0f41dee928d19c00daaef430636392e85ecb2c59f1ccc3c84ff"
+    }
+  ],
+  "retained_cases": "All96 single-primary matrix case lines and all675/3vs4 expected algebra exact;64 nested worker cases retained. No policy/budget/oracle winner change.",
+  "delta": [
+    "No-loci requires grafts0 but permits independently verified existing-language strict adoption",
+    "Exact retained key\u2192members getter map, independent keyed subtree substitution into BEFORE exterior and scoped Sankoff language",
+    "Actual carrier must be in scoped frozen-exterior language; global grammar independently materialized/scored",
+    "Separate PRIMARY strict/censor/fallback guard deltas for each worker; line RNG comparison",
+    "Pure/failure/adv0/discard/rebase/cold archive key controls; exact key snapshots in test record version3"
+  ],
+  "test_body": [
+    {
+      "path": "full_line_original.cpp",
+      "sha256": "a6d0c9e01c882cf5a7a417ef73049818865047fc4a71fdd1b52994bfd4af0966",
+      "bytes": 64206
+    },
+    {
+      "path": "README.md",
+      "sha256": "27208ccf5dfb46e1b6dd8f934a5d8312db043ca7f72ddebe6ad46df25b4bbdfa",
+      "bytes": 13063
+    },
+    {
+      "path": "PUBLIC-INPUTS.json",
+      "sha256": "e079bc69ea887c2d2887eda352efb361e76f842e82b4b043b6ce278530e09385",
+      "bytes": 20310
+    },
+    {
+      "path": "closed/app386_original/fixture.hpp",
+      "sha256": "3dc4f07074db50c6d61eb41352446901685ef1337473507a26d008ce8deabfa5",
+      "bytes": 31183
+    },
+    {
+      "path": "closed/app385_enrichment/fixture.hpp",
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
+      "bytes": 17542
+    },
+    {
+      "path": "closed/app385_enrichment/original_oracle.hpp",
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
+      "bytes": 7987
+    },
+    {
+      "path": "SCOPED-EXISTING-GRAMMAR.patch",
+      "sha256": "ac452b6f5f6cf69fe0f794642e6a6e2a7f5275d1a171e4f26e02a35a7525cee6",
+      "bytes": 48665
+    }
+  ],
+  "qualification": "NOT RUN. Root v8 proof3vs4 PASS; no-loci assertion rejected allowed existing-language adoption. Narrow scope repair independently peer-reviewed next; Source gate pending. No Source implementation/private packet read."
+}

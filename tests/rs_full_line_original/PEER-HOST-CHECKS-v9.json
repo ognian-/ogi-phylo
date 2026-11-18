@@ -1,0 +1,43 @@
+{
+  "v9_v8_manifest_hashes_exact": true,
+  "public_header_pins_exact": 78,
+  "held_original_math_and_representation_functions_exact": [
+    "b::literal literal(",
+    "b::sequence<shape> shapes(",
+    "b::tree joined(",
+    "void mathematical_spine(",
+    "b::context annotation_leaf(",
+    "b::context annotation_reference(",
+    "b::context annotation_binary(",
+    "b::context annotation_project(",
+    "b::catalog declared_union(",
+    "language expand_declared(",
+    "void representability_control("
+  ],
+  "old96_case_lines_exact": true,
+  "global_nested_minimum": 12,
+  "scoped_A_B_P9_cardinalities": [
+    2,
+    2,
+    4
+  ],
+  "scoped_A_B_P9_minima_with_T0_exterior": [
+    14,
+    14,
+    12
+  ],
+  "existing_grammar_no_new_locus_A_gain_with_balanced_B_exterior": {
+    "before": [
+      14,
+      6
+    ],
+    "after": [
+      12,
+      6
+    ],
+    "winner_in_scoped_A": true
+  },
+  "same_winner_rejected_when_frozen_B_is_T0": true,
+  "source_gate": "pending as frozen; no native qualification implied",
+  "native_operations": 0
+}

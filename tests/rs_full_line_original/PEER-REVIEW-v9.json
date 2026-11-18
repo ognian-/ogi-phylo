@@ -1,0 +1,73 @@
+{
+  "kind": "substantive independent Source-blind full-line revision9 scoped-existing-grammar review",
+  "decision": "ACCEPT ORIGINAL PACKET; SOURCE REVIEW/COMMIT/RELEASE GATE REQUIRED BEFORE NATIVE QUALIFICATION",
+  "blocking_original_findings": [],
+  "required_external_gate": "The part-key public header was frozen before its Source peer/commit/Release gate. This review does not certify its implementation or authorize native execution before Root records that gate.",
+  "manifest_sha256": "aabdf565af9b6e0c0c6ecb01c9a99134e96119061bef9fa2bd13b60aeca65bd9",
+  "patch_sha256": "ac452b6f5f6cf69fe0f794642e6a6e2a7f5275d1a171e4f26e02a35a7525cee6",
+  "body_sha256": "a6d0c9e01c882cf5a7a417ef73049818865047fc4a71fdd1b52994bfd4af0966",
+  "override_header_sha256": "1b9e9eb3d35b0877b4af03d076273f3bd4cddc843f4650f8e1b2ee8e3040c30b",
+  "prior_review": "../successor-v8/PEER-REVIEW.json",
+  "checks": {
+    "v9_and_v8_frozen_hashes_match": true,
+    "78_base_plus_override_public_header_pins_exact": true,
+    "old96_matrix_case_lines_exact": true,
+    "all675_and_three_vs_four_representation_functions_exact": true,
+    "new_key_getters_used_without_physical_PLAN_ordinal_inference": true,
+    "part_substitution_uses_BEFORE_exterior_topology_and_original_observations": true,
+    "actual_after_carrier_required_in_exact_scoped_display_set": true,
+    "no_loci_allows_verified_existing_grammar_adoption_but_requires_zero_new_grafts": true,
+    "restart0_assertion_only_when_loci_nonzero": true,
+    "nested_per_worker_positive_guards_only_count_primary_member_scope": true,
+    "key_snapshots_bounds_failure_outputs_purity_rebase_discard_adv0_cold_checked": true
+  },
+  "resolved_scope_findings": [
+    "Strict proper-subset locus eligibility can imply no new sampled locus, but it does not suppress probing/adoption of already accumulated part grammar. Removing the no-loci no-adoption assertion is correct; graft and strict-graft counts must remain zero in that case.",
+    "A full whole-grammar minimum is not the bound for a child-only/current-exterior collective. New epoch-key members identify the actual visited scope. Every complete public word supplies a part subtree which is substituted into the independent BEFORE carrier; exact ordered whole keys and original Sankoff score then define that part/current-exterior language.",
+    "The actual published carrier must belong to that scoped set, so exterior topology changes cannot hide behind correct TOTAL. Outside ancestral labels remain free because the independent oracle scores complete original masks rather than fixing chosen labels; the attachment edge and UA closure occur exactly once.",
+    "Scientific line fields are checked when the public report indicates cash verification, adoption or a collective result. Unavailable early historical numeric fields are not treated as scores, but complete whole-grammar display/score checks, current whole verification and frozen-exterior scoped membership still run on every closed round.",
+    "Child gains cannot satisfy parent collective coverage: primary_strict/censors/fallback counters require mapped member maskP9 and separate deltas for each requested worker. Per-worker exact language/carrier/USED/key maps plus historical line RNG remain compared."
+  ],
+  "independent_host_corroboration": {
+    "global_nested_minimum": 12,
+    "A_B_P9_scoped_cardinalities_against_T0_exterior": [
+      2,
+      2,
+      4
+    ],
+    "A_B_P9_scoped_minima": [
+      14,
+      14,
+      12
+    ],
+    "existing_A_only_grammar_gain_with_balanced_B_exterior": {
+      "before_TOTAL_UA": [
+        14,
+        6
+      ],
+      "after_TOTAL_UA": [
+        12,
+        6
+      ]
+    },
+    "same_balanced_balanced_winner_rejected_by_A_scope_with_frozen_T0_B": true
+  },
+  "key_contract_review": [
+    "The public getters describe dense retained epoch keys and canonical ascending original global ranks, independent of current physical PLAN position and continued presence. The test enumerates exact per-key/per-ordinal sets, records namespace-local identities and preserves their prefixes across positive steps/rebase.",
+    "Initial nested keys must be exactly the independently selectedP9,A4,B4 member sets without assuming their order. Missing owner, bad key=count/MAX and member=count/MAX must preserve sentinels; reads must preserve observed W/P/J/current bytes/revision/RNG. No allocation-count measurement is claimed.",
+    "The key mapping remains readable with no session, after advance0/discard and through fresh/cold restore. Receipt version3 stores complete exact key/rank snapshots and compares them at actual saved boundaries. This tests the public mapping rather than borrowing private epoch/source records."
+  ],
+  "positive_scope_note": "All older case inputs and scientific golden expectations remain held; aggregate guards are cumulative and do not retroactively qualify earlier single-primary positive coverage. New nested guards specifically require actual PRIMARY strict/censor/completed-fallback events per worker. Their attainment remains unverified until Root native runs after the Source gate.",
+  "limits": [
+    "The scoped projection proof applies because all visited parts in this fixture are mandatory and appear in every complete word. It is not a general oracle for a retired/inactive optional part; the test rejects a closed-line key outside the declared liveP9/A4/B4 set.",
+    "Pure getters directly observe current-byte/debit/revision/RNG effects, not total allocation_count. Source implementation purity requires its independent gate.",
+    "Existing512-key receipts and4096-word enumerator bounds remain test-side storage limits; no grammar clipping is permitted.",
+    "No executed per-start trace, biological improvement, unrestricted convergence or runtime PASS is claimed."
+  ],
+  "host_checks": "PEER-HOST-CHECKS.json",
+  "reported_prior_attempt": "Root reports v8 three-versus-four representation proof passed before a no-loci-adoption assertion failed. Reviewer read no runtime log or Source body.",
+  "native_operations": 0,
+  "production_source_access": false,
+  "private_Source_or_raw_runtime_access": false,
+  "body_edits": false
+}
