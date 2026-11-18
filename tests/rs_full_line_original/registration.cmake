@@ -1,0 +1,8 @@
+add_executable(rs_full_line_original tests/rs_full_line_original/full_line_original.cpp)
+target_link_libraries(rs_full_line_original PRIVATE ogi_phylo)
+set(rs_full_line_original_dir "${CMAKE_CURRENT_BINARY_DIR}/rs-full-line-original-owned")
+file(MAKE_DIRECTORY "${rs_full_line_original_dir}")
+add_test(NAME RS_Original_full_line COMMAND rs_full_line_original produce "${rs_full_line_original_dir}")
+add_test(NAME RS_Original_full_line_fresh COMMAND rs_full_line_original restore "${rs_full_line_original_dir}")
+set_tests_properties(RS_Original_full_line PROPERTIES RUN_SERIAL TRUE TIMEOUT 300 FIXTURES_SETUP RS_full_line_owned)
+set_tests_properties(RS_Original_full_line_fresh PROPERTIES RUN_SERIAL TRUE TIMEOUT 300 FIXTURES_REQUIRED RS_full_line_owned)

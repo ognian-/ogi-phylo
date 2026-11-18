@@ -2234,3 +2234,7 @@ endif()
 if(BUILD_TESTING)
   include(tests/rs_construction_original/registration.cmake)
 endif()
+
+if(BUILD_TESTING)
+  include(tests/rs_full_line_original/registration.cmake)
+endif()

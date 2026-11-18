@@ -1,0 +1,42 @@
+{
+  "v2_manifest_files_match": true,
+  "v1_manifest_files_still_match": true,
+  "held_math_functions_exact": [
+    {
+      "body": "b::literal literal(",
+      "v1_v2_exact": true,
+      "declared_hash_matching_suffix": [
+        "\n\n"
+      ],
+      "extracted_sha256": "9b2990867d11ac119ff26f3b6b0d16954327fd4ffd05de38b801528709315b67"
+    },
+    {
+      "body": "b::sequence<shape> shapes(",
+      "v1_v2_exact": true,
+      "declared_hash_matching_suffix": [
+        "\n"
+      ],
+      "extracted_sha256": "ab1b6751e8aeb9eb982372dadbc580ca6aed723c370b4e64c2f03178a412147d"
+    },
+    {
+      "body": "b::tree joined(",
+      "v1_v2_exact": true,
+      "declared_hash_matching_suffix": [
+        "\n"
+      ],
+      "extracted_sha256": "23f0e5bd77e7403fec1683c1d17be53cfc09061fc07297f436d63c30df1a5fb9"
+    },
+    {
+      "body": "void mathematical_spine(",
+      "v1_v2_exact": true,
+      "declared_hash_matching_suffix": [
+        "\n\n"
+      ],
+      "extracted_sha256": "d90bfb7447c3bfd0d2dc44ecd8e99fcb7bab3d2b806ebb87ba54caa4f410ca42"
+    }
+  ],
+  "public_SDK_pins_exact": 78,
+  "independently_accepted_675_oracle": "../PEER-HOST-CORROBORATION.json",
+  "acquisition_history_getter_calls_present": false,
+  "native_operations": 0
+}
