@@ -221,6 +221,18 @@ class rs_local_domain {
   bool inspect(rs_local_domain_metrics&,error&) const noexcept;
   bool inspect_locus(uint64_t,rs_local_locus_metrics&,error&) const noexcept;
   bool inspect_locus_member(uint64_t locus,uint64_t ordinal,uint64_t&,error&) const noexcept;
+  // Retained epoch keys used by line.part_key and historical part records.
+  // Keys append exact member identities in this epoch's namespace; they survive
+  // current PLAN compaction/optional retirement, session discard and archive
+  // restore. They imply no current physical port ordinal or continued presence
+  // in the PLAN. Fresh initialization starts a different namespace; restored
+  // copies retain the archived keys. Members are ascending canonical global
+  // logical ranks in the epoch's original observation domain. These inspections
+  // allocate nothing, debit no W/P/J, refresh/mutate no owner state and preserve
+  // value outputs on every failure. No session policy is required.
+  bool inspect_part_key_count(uint64_t&,error&) const noexcept;
+  bool inspect_part_key_size(uint64_t key,uint64_t&,error&) const noexcept;
+  bool inspect_part_key_member(uint64_t key,uint64_t ordinal,uint64_t&,error&) const noexcept;
   bool inspect_changed_member(uint64_t locus,uint64_t part,uint64_t ordinal,uint64_t&,error&) const noexcept;
   bool changed_member_count(uint64_t locus,uint64_t part,uint64_t&,error&) const noexcept;
   const rs_fold* carrier_view(error&) const noexcept;

@@ -522,6 +522,32 @@ bool rs_local_domain::inspect_locus_member(uint64_t locus,uint64_t ordinal,uint6
     return fail(err,errc::invalid_graph,ordinal,"local domain locus member is unavailable");
   out=data_->cursor.history_members[size_t(members.first+ordinal)];return true;
 }
+bool rs_local_domain::inspect_part_key_count(uint64_t& out,error& err) const noexcept {
+  err={};
+  if(!data_)return fail(err,errc::invalid_graph,0,"retained part keys need a ready domain");
+  out=data_->cursor.part_keys.size();return true;
+}
+bool rs_local_domain::inspect_part_key_size(uint64_t key,uint64_t& out,error& err) const noexcept {
+  err={};
+  if(!data_)return fail(err,errc::invalid_graph,key,"retained part keys need a ready domain");
+  const auto& cursor=data_->cursor;
+  if(key>=cursor.part_keys.size())return fail(err,errc::invalid_graph,key,"retained part key is unavailable");
+  const auto members=cursor.part_keys[size_t(key)];
+  if(!local::valid_range(members,cursor.part_members.size()))
+    return fail(err,errc::invalid_graph,key,"retained part member range is invalid");
+  out=members.count;return true;
+}
+bool rs_local_domain::inspect_part_key_member(uint64_t key,uint64_t ordinal,uint64_t& out,error& err) const noexcept {
+  err={};
+  if(!data_)return fail(err,errc::invalid_graph,key,"retained part keys need a ready domain");
+  const auto& cursor=data_->cursor;
+  if(key>=cursor.part_keys.size())return fail(err,errc::invalid_graph,key,"retained part key is unavailable");
+  const auto members=cursor.part_keys[size_t(key)];
+  if(!local::valid_range(members,cursor.part_members.size()))
+    return fail(err,errc::invalid_graph,key,"retained part member range is invalid");
+  if(ordinal>=members.count)return fail(err,errc::invalid_graph,ordinal,"retained part member is unavailable");
+  out=cursor.part_members[size_t(members.first+ordinal)];return true;
+}
 bool rs_local_domain::changed_member_count(uint64_t locus,uint64_t part,uint64_t& out,error& err) const noexcept {
   if(!data_||locus>=data_->cursor.rows.size())return fail(err,errc::invalid_graph,locus,"local domain locus is unavailable");
   const auto changes=data_->cursor.rows[size_t(locus)].changed_parts;
