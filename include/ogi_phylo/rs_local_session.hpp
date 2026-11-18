@@ -86,6 +86,13 @@ struct rs_local_session_metrics {
 // inherit the frozen domain trajectory.search policy. Session starts overrides
 // restart count; shared remaining WORK/J narrow each call. Session perturbation_depth,
 // max_quanta and spr_cuts govern the prepared/enrichment/repartition tiers.
+// The mask-aware prepared fallback declares one CURRENT start on restart0 and
+// one PERTURBED start on later visits, using session perturbation_depth and seed
+// schedule. Its operation.local policy is narrowed by the fair remaining WORK/J
+// and held domain limits; prepared numerical workers are serial. Only a positive
+// prepared.retained count permits publication. Completed duplicate-only visits
+// close as no-change scheduling completions without inventing an endpoint;
+// pre-seed WORK/J/quantum stops close as incomplete, preserving their paid prefix.
 // FULL_LINE uses serial per-part closed rounds, exact member-set USED-LOCI and
 // the existing contextual multistart/conditional chart engines. Best legal
 // endpoints enrich the grammar even when neutral/worse; strict absorption is

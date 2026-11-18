@@ -150,6 +150,30 @@ bool complete_chain(const rs_local_prepared_metrics& p) noexcept {
       (!p.start[i].finished||p.start[i].outcome!=rs_local_refinement_outcome::complete))return false;
   return true;
 }
+enum class prepared_admission : uint8_t {publish,duplicate_only,incomplete,invalid};
+prepared_admission admit_prepared(const rs_local_prepared_metrics& p) noexcept {
+  if(!p.open||!p.starts||p.starts>8)return prepared_admission::invalid;
+  if(p.retained)return prepared_admission::publish;
+  bool duplicates=p.completed&&p.starts_started==p.starts&&!p.starts_completed&&
+    p.active_start==p.starts&&!p.candidates_scored&&!p.seed_evaluations;
+  for(uint64_t i=0;i<p.starts;++i){const auto& start=p.start[i];
+    // A completed retained arrival cannot disappear from the global bank.
+    if(start.seed_ready||start.prefix_ready||start.selected_endpoints||
+       start.stop==rs_local_refinement_stop::invalid)return prepared_admission::invalid;
+    duplicates&=start.duplicate_starts!=0;
+  }
+  if(p.completed)return duplicates?prepared_admission::duplicate_only:prepared_admission::invalid;
+  return prepared_admission::incomplete;
+}
+rs_local_session_stop prepared_censor(const rs_local_prepared_metrics& p) noexcept {
+  for(uint64_t i=0;i<p.starts&&i<8;++i)switch(p.start[i].stop){
+    case rs_local_refinement_stop::trial_limit:return rs_local_session_stop::trial_limit;
+    case rs_local_refinement_stop::work_limit:return rs_local_session_stop::work_limit;
+    case rs_local_refinement_stop::key_limit:return rs_local_session_stop::resource_limit;
+    default:break;
+  }
+  return rs_local_session_stop::neighborhood_limit;
+}
 // Maximal reached real PLAN clades are atoms; the remaining fixed leaves fill
 // the exact whole cover. Required clades are independently protected by seam.
 template<class S> bool atom_cover(S& s,buffer<uint64_t>& atoms,rs_context_limits cap,error& err) noexcept {
@@ -497,15 +521,17 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
               declaration.generator_depth=data_->cursor.session.progress.operation.perturbation_depth;
             }
             rs_local_query_basis basis{};if(!query_basis(basis,err)){okay=false;break;}
+            bool duplicate_only_complete{};
+            auto prepared_stop=rs_local_session_stop::none;
             bool began=begin_prepared_refinement(basis,port,&declaration,1,policy,last,err,caller);
             for(uint64_t q=0;began&&data_->prepared&&!last.completed&&
                 q<data_->cursor.session.progress.operation.max_quanta;++q){
               rs_local_trial_accounting now{};if(!inspect_trials(now,err)){began=false;break;}
               const auto used=now.joint_trials-trial_entry;
-              if(used>=quota)break;
+              if(used>=quota){prepared_stop=rs_local_session_stop::trial_limit;break;}
               const auto work_used=data_->cursor.acquisition.spent-task_entry;
               auto quantum=policy.kernel;quantum.work.max_work=work_used<policy.kernel.work.max_work?policy.kernel.work.max_work-work_used:0;
-              if(!quantum.work.max_work)break;
+              if(!quantum.work.max_work){prepared_stop=rs_local_session_stop::work_limit;break;}
               if(!query_basis(basis,err)){began=false;break;}
               const auto outcome=advance_prepared_refinement(basis,
                 rs_local_prepared_quantum{1,data_->cursor.session.progress.operation.spr_cuts,quota-used},quantum,last,err,caller);
@@ -513,25 +539,55 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
               if(!last.open)break;
               if(last.active_start<8&&(last.start[last.active_start].stop==rs_local_refinement_stop::trial_limit||
                   last.start[last.active_start].stop==rs_local_refinement_stop::work_limit||
-                  last.start[last.active_start].stop==rs_local_refinement_stop::key_limit))break;
+                  last.start[last.active_start].stop==rs_local_refinement_stop::key_limit)){
+                prepared_stop=prepared_censor(last);break;
+              }
             }
-            if(data_->prepared&&(began||err.code==errc::resource_limit)&&!caller.stop_requested()){
-              const auto used=data_->cursor.acquisition.spent-task_entry;auto publication=policy.kernel;
-              publication.work.max_work=used<policy.kernel.work.max_work?policy.kernel.work.max_work-used:0;
-              if(!query_basis(basis,err)||!publication.work.max_work)began=false;
-              else began=publish_prepared_refinement(basis,publication,last,err,caller)!=rs_local_refinement_outcome::unavailable;
+            if(data_->prepared&&((began&&err.code==errc::none)||err.code==errc::resource_limit)&&!caller.stop_requested()){
+              // A successful retained-prefix publication resets ERR. Preserve
+              // the numerical refusal separately for an incomplete chain.
+              if(err.code==errc::resource_limit&&prepared_stop==rs_local_session_stop::none){
+                prepared_stop=prepared_censor(last);
+                if(prepared_stop==rs_local_session_stop::neighborhood_limit)prepared_stop=rs_local_session_stop::resource_limit;
+              }
+              const auto admission=admit_prepared(last);
+              if(admission==prepared_admission::publish){
+                const auto used=data_->cursor.acquisition.spent-task_entry;auto publication=policy.kernel;
+                publication.work.max_work=used<policy.kernel.work.max_work?policy.kernel.work.max_work-used:0;
+                if(!publication.work.max_work){began=false;prepared_stop=rs_local_session_stop::work_limit;}
+                else if(!query_basis(basis,err))began=false;
+                else began=publish_prepared_refinement(basis,publication,last,err,caller)!=rs_local_refinement_outcome::unavailable;
+              }else if(admission==prepared_admission::duplicate_only&&began&&err.code==errc::none){
+                // All declared starts were exact duplicates before numerical
+                // evaluation. There is no endpoint to publish or invent.
+                duplicate_only_complete=true;
+              }else if(admission==prepared_admission::invalid){
+                began=false;fail(err,errc::invalid_graph,port,"session prepared endpoint status is inconsistent");
+              }else{
+                // Begin, a pre-seed cap or a yielded finite prefix may own no
+                // complete endpoint. Close that paid prefix without exporting.
+                began=false;
+                if(prepared_stop==rs_local_session_stop::none)prepared_stop=prepared_censor(last);
+                if(prepared_stop==rs_local_session_stop::neighborhood_limit&&err.code==errc::resource_limit)
+                  prepared_stop=rs_local_session_stop::resource_limit;
+              }
             }
             if(data_->prepared){const auto original=err;error cleanup{};rs_local_prepared_metrics retired{};
               if(!discard_prepared_refinement(retired,cleanup)){err=cleanup;okay=false;break;}
               last=retired;err=original;began=false;}
             handled=true;const bool published=last.published&&last.summary.last.ordinal>prepared_before;
-            chain_complete=began&&published&&complete_chain(last);adopted=published&&last.adopted;
+            chain_complete=duplicate_only_complete||(began&&published&&complete_chain(last));adopted=published&&last.adopted;
             live_adopted|=adopted;
             const auto added=published?last.summary.last.new_contexts:0;growth=added!=0;
             if(!add(data_->cursor.session.progress.new_contexts,added,err)){okay=false;break;}
+            if(!chain_complete&&prepared_stop!=rs_local_session_stop::none){
+              data_->cursor.session.censored=true;data_->cursor.session.progress.stop=prepared_stop;
+            }
             if(!began&&err.code!=errc::none){
               if(err.code==errc::resource_limit&&!caller.stop_requested()){
-                data_->cursor.session.censored=true;data_->cursor.session.progress.stop=rs_local_session_stop::resource_limit;err={};
+                data_->cursor.session.censored=true;
+                data_->cursor.session.progress.stop=prepared_stop!=rs_local_session_stop::none?prepared_stop:rs_local_session_stop::resource_limit;
+                err={};
               }else okay=false;
             }
           }

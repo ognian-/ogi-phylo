@@ -78,6 +78,12 @@ struct rs_local_prepared_metrics {
   rs_local_refinement_record start[8]{};
   // Session-total actual counters since begin, including earlier quanta.
   uint64_t work{},preparation_work{},search_work{},staging_work{},verification_work{},control_work{},copy_bytes{};
+  // RETAINED counts complete exact endpoints eligible for publication. Zero is
+  // normal before a seed completes, after a pre-seed cap, or when every declared
+  // start completes as an exact duplicate without numerical evaluation. Such a
+  // duplicate-only completion has completed=true and per-start duplicate_starts,
+  // with no seed_ready/prefix_ready or objective trials. Publish requires a
+  // positive retained count; discard closes a no-endpoint paid prefix.
   uint64_t starts{},starts_started{},starts_completed{},active_start{},candidates_scored{},seed_evaluations{},accepted_nni{},accepted_spr{},retained{};
   uint64_t node_class_cells{},edge_class_cells{},active_classes{},invariant_classes{},tiles{};
   uint64_t spr_improving_prefixes{},terminal_attempt{},terminal_part{},terminal_count{};
