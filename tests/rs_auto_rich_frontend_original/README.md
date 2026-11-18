@@ -1,4 +1,4 @@
-# Automatic induced-rich FULL_LINE frontend/workspace Original v4
+# Automatic induced-rich FULL_LINE frontend/workspace Original v5
 
 This E-only packet is an independent Source-blind Original. Root owns Source
 qualification, installation, CMake, commits and all native execution. The author
@@ -164,3 +164,11 @@ may retire, so it is not a global score certificate. Controlled actual2to1 and
 every independent whole/language score assertion remain unchanged. Completion
 labels, fresh identity, currentness and censor checks remain strict. V3 and its
 prior histories are preserved before this narrow successor.
+
+V5 distinguishes the immediate cancellation receipt from later inspection.
+The direct advance outcome/report still must be incomplete, available,
+cancelled and stop=cancelled. A subsequent inspection is a new call with
+per-call diagnostic flags, so it need not remember the previous cancelled bit.
+The inspected !completed, exact unchanged rich query/work/objective/J counts,
+paid limits, complete language/current carrier and resource retirement guards
+remain strict. This is the sole executable change from preserved v4.
