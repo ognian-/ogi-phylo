@@ -513,7 +513,8 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
           };
           if(rich_visit&&line_terminal(r.tasks[size_t(index)].line_stop)&&
               r.tasks[size_t(index)].line_revision==data_->model.revision){
-            if(!finish_rich(true,false))okay=false;break;
+            if(!finish_rich(true,false))okay=false;
+            break;
           }
           if(rich_visit&&(!legacy_cap||!quota)){
             r.tasks[size_t(index)].line_stop=quota?rs_local_line_part_stop::work_limit:rs_local_line_part_stop::trial_limit;
@@ -523,7 +524,8 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
           if(!bind_part(*data_,key,port,cut,cap.work.max_work,err,caller)){
             if(automatic&&err.code==errc::resource_limit&&!caller.stop_requested()){
               err={};r.censored=true;r.tasks[size_t(index)].line_stop=rs_local_line_part_stop::work_limit;
-              if(!finish_rich(false,false))okay=false;break;
+              if(!finish_rich(false,false))okay=false;
+              break;
             }
             okay=false;break;
           }
