@@ -124,7 +124,8 @@ enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats
   rs_local_domain_enrich_begin,rs_local_domain_enrich_part,rs_local_domain_enrich_end,rs_local_domain_sweep,
   rs_local_domain_optimize,rs_local_domain_split,
   rs_local_domain_session_begin,rs_local_domain_session_advance,
-  rs_local_domain_session_status,rs_local_domain_session_discard,rs_local_domain_line_begin,rs_local_domain_carve };
+  rs_local_domain_session_status,rs_local_domain_session_discard,rs_local_domain_line_begin,rs_local_domain_carve,
+  rs_local_domain_induced };
 inline constexpr bool local_session_query(object_query q) noexcept {
   return q>=object_query::rs_local_domain_session_begin&&q<=object_query::rs_local_domain_line_begin;
 }
@@ -169,7 +170,8 @@ ckit::grammar::semantic_description const& conditional_chart_semantics(object_qu
 // quoted/named tag; semantic word8 is the captured original literal owner.
 // BEGIN owns word8 as its third number. Experiment packs two quoted spans in
 // words3/4; fork/refine pack one in word3. Packed spans are offset32/length32,
-// with exact current command owner15; all other legacy forms keep word15zero.
+// with exact current command owner15. INDUCED packs its quoted member list in
+// word3 with the same exact owner15; all other legacy forms keep word15zero.
 // FROM_FOLD packs its two names in words1/2 and PLAN in word3, leaving word4
 // zero. This preserves seven numeric expressions and the same owner/environment.
 inline ckit::span local_domain_name_span(object_query q,const ckit::fact_value& value,size_t index) noexcept {
@@ -199,6 +201,7 @@ const ckit::grammar::semantic_description& local_refinement_semantics() noexcept
 const ckit::grammar::semantic_description& local_continued_semantics() noexcept;
 const ckit::grammar::semantic_description& local_session_semantics() noexcept;
 const ckit::grammar::semantic_description& local_carve_semantics() noexcept;
+const ckit::grammar::semantic_description& local_induced_semantics() noexcept;
 const ckit::grammar::semantic_description& local_enrichment_semantics() noexcept;
 const ckit::grammar::semantic_description& local_experiment_semantics() noexcept;
 const char* local_domain_number_error(object_query,size_t source_order,uint64_t) noexcept;

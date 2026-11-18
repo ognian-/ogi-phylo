@@ -2604,6 +2604,19 @@ constexpr syntax_description local_carve_keywords{local_carve_prefixes,1,false};
 constexpr local_domain_operation local_carve_operation{object_query::rs_local_domain_carve,{2,7,0},
   "rs_local_domain_carve","expected rs_local_domain_carve(NAME, ORIGINAL, NORM, MIN, MAX, SEED, W_LIMIT, P_LIMIT, J_LIMIT)"};
 static_assert(sizeof(local_carve_shape)/sizeof(*local_carve_shape)<=max_atoms&&8<=max_captures&&1<=max_alternatives);
+// Arbitrary induced restrictions use one independent production, preserving
+// the existing bounded command families and their native action identities.
+constexpr atom local_induced_keyword{atom_kind::literal,{"rs_local_domain_induced",sizeof("rs_local_domain_induced")-1}};
+constexpr atom local_induced_shape[]{local_induced_keyword,opening,
+  {atom_kind::native_terminal,{},{},0,0},comma,{atom_kind::native_terminal,{},{},1,1},comma,
+  {atom_kind::native_terminal,{},{},2,2},comma,{atom_kind::native_terminal,{},{},1,3},closing};
+constexpr production local_induced_productions[]{
+  {1,uint64_t{1}<<(stats_kind-1),local_induced_shape,sizeof(local_induced_shape)/sizeof(*local_induced_shape)}};
+constexpr production local_induced_prefixes[]{{1,0,&local_induced_keyword,1}};
+constexpr syntax_description local_induced_keywords{local_induced_prefixes,1,false};
+constexpr local_domain_operation local_induced_operation{object_query::rs_local_domain_induced,{1,2,1},
+  "rs_local_domain_induced","expected rs_local_domain_induced(NAME, REV, \"MEMBERS\", WORK)"};
+static_assert(sizeof(local_induced_shape)/sizeof(*local_induced_shape)<=max_atoms&&4<=max_captures&&1<=max_alternatives);
 constexpr local_domain_operation local_session_operations[]{
   {object_query::rs_local_domain_session_begin,{1,7,0},"rs_local_domain_session_begin","expected rs_local_domain_session_begin(NAME, REV, WORK, TRIALS, ROUNDS, QUANTA, SEED, TIERS)"},
   {object_query::rs_local_domain_session_advance,{1,1,0},"rs_local_domain_session_advance","expected rs_local_domain_session_advance(NAME, STEPS)"},
@@ -2774,9 +2787,11 @@ bool diagnostic_ranges(lexical_input const& input, token_stream const& stream,
 
 bool local_domain_query(object_query q) noexcept {
   return (q>=object_query::rs_local_domain_begin&&q<=object_query::rs_local_refine_prepared_status)||
-    local_experiment_query(q)||local_continued_query(q)||local_enrichment_query(q)||local_session_query(q)||q==object_query::rs_local_domain_carve;
+    local_experiment_query(q)||local_continued_query(q)||local_enrichment_query(q)||local_session_query(q)||
+    q==object_query::rs_local_domain_carve||q==object_query::rs_local_domain_induced;
 }
 local_domain_policy local_domain_command_policy(object_query q) noexcept {
+  if(q==object_query::rs_local_domain_induced)return local_induced_operation.policy;
   if(q==object_query::rs_local_domain_carve)return local_carve_operation.policy;
   if(const auto* operation=local_session_operation(q))return operation->policy;
   if(const auto* operation=local_enrichment_operation(q))return operation->policy;
@@ -2788,6 +2803,7 @@ local_domain_policy local_domain_command_policy(object_query q) noexcept {
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].policy:local_domain_policy{};
 }
 const char* local_domain_command_name(object_query q) noexcept {
+  if(q==object_query::rs_local_domain_induced)return local_induced_operation.name;
   if(q==object_query::rs_local_domain_carve)return local_carve_operation.name;
   if(const auto* operation=local_session_operation(q))return operation->name;
   if(const auto* operation=local_enrichment_operation(q))return operation->name;
@@ -2802,6 +2818,7 @@ const char* local_domain_command_name(object_query q) noexcept {
   return local_domain_query(q)?local_domain_operations[size_t(q)-size_t(object_query::rs_local_domain_begin)].name:"invalid_local_domain_command";
 }
 const char* local_domain_command_signature(object_query q) noexcept {
+  if(q==object_query::rs_local_domain_induced)return local_induced_operation.signature;
   if(q==object_query::rs_local_domain_carve)return local_carve_operation.signature;
   if(const auto* operation=local_session_operation(q))return operation->signature;
   if(const auto* operation=local_enrichment_operation(q))return operation->signature;
@@ -2820,6 +2837,27 @@ ckit::grammar::status recognize_local_domain_command(ckit::context& context,size
   lexical_input lexical{&context,begin,end};size_t count{};
   for(size_t i=begin;i<end;++i)if(context.token_at(i).kind!=ckit::token_kind::newline)++count;
   const token_stream words{&lexical,count,token_at};syntax_matches prefixes{};
+  const auto induced=match(local_induced_keywords,words,0,count,prefixes);
+  if(induced==status::matched){
+    out={};out.query=object_query::rs_local_domain_induced;out.problem=context.subject().source;
+    if(prefixes.count!=1||prefixes.matches[0].id!=1)return status::invalid;
+    original_arguments arguments{};const auto composed=compose_original_arguments(context,begin,end,arguments);
+    if(composed!=status::matched){out.problem=arguments.problem;return composed;}
+    const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+    argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
+    const token_stream stream{&input,input.count(),argument_token};syntax_matches matches{};
+    const syntax_description description{local_induced_productions,1,true};
+    const auto matched=match(description,stream,0,stream.count,matches,{local_experiment_role,&input,3});
+    if(matched!=status::matched)return matched==status::invalid||matched==status::exhausted?matched:status::native_error;
+    if(matches.count!=1||matches.matches[0].id!=1||arguments.count!=4)return status::invalid;
+    for(size_t i=0;i<arguments.count;++i){const auto& capture=matches.matches[0].captures[i];
+      if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;}
+    out.names=1;out.numbers=2;out.strings=1;out.name_ranges[0]=arguments.ranges[0];
+    out.expressions[0]=arguments.ranges[1];out.literal=arguments.ranges[2];out.expressions[1]=arguments.ranges[3];
+    return status::matched;
+  }
+  if(induced!=status::no_match)return induced;
+  prefixes={};
   const auto carve=match(local_carve_keywords,words,0,count,prefixes);
   if(carve==status::matched){
     out={};out.query=object_query::rs_local_domain_carve;out.problem=context.subject().source;
@@ -4576,6 +4614,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_locus_trajectory_whole:return "expected rs_locus_trajectory_whole(OUT, BUILDER, SEED, MIN, MAX, LOCI, STARTS, WORK)";
     case object_query::rs_local_domain_begin:
     case object_query::rs_local_domain_carve:
+    case object_query::rs_local_domain_induced:
     case object_query::rs_local_domain_advance:
     case object_query::rs_local_domain_status:
     case object_query::rs_local_domain_finish:

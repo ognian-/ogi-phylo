@@ -1,5 +1,6 @@
 #include <ogi_phylo/larch3.hpp>
 #include <ogi_phylo/larch3_rs_refinement.hpp>
+#include <ogi_phylo/larch3_rs_induced.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/radius_spr.hpp>
 #include <ogi_phylo/radius_spr_descent.hpp>
@@ -1274,11 +1275,13 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     }
     if(local_domain.query==grammar_detail::object_query::rs_local_domain_fork||
         local_domain.query==grammar_detail::object_query::rs_local_domain_refine||
+        local_domain.query==grammar_detail::object_query::rs_local_domain_induced||
         grammar_detail::local_preparation_query(local_domain.query)){
       const auto token=context.token_at(local_domain.literal.begin);
       const auto offset=token.source.begin-origin,length=token.source.end-token.source.begin;
       if(token.kind!=ckit::token_kind::quoted||offset>__UINT32_MAX__||length>__UINT32_MAX__){
-        delta.fail("local refinement quoted literal extent exceeds uint32",token.source);return;}
+        delta.fail(local_domain.query==grammar_detail::object_query::rs_local_domain_induced?
+          "RS induced MEMBERS literal extent exceeds uint32":"local refinement quoted literal extent exceeds uint32",token.source);return;}
       syntax.words[3]=uint64_t(offset)|(uint64_t(length)<<32);
     }else if(grammar_detail::local_experiment_query(local_domain.query)){
       const ckit::grammar::token_range literals[]{local_domain.literal,local_domain.experiment_plan};
@@ -2002,9 +2005,10 @@ ckit::grammar::native_result prepare_local_domain_command(ckit::context& context
   const bool enrichment=grammar_detail::local_enrichment_query(query);
   const bool session=grammar_detail::local_session_query(query);
   const bool carve=query==grammar_detail::object_query::rs_local_domain_carve;
+  const bool induced=query==grammar_detail::object_query::rs_local_domain_induced;
   const bool refinement=query>=grammar_detail::object_query::rs_local_domain_fork&&
     query<=grammar_detail::object_query::rs_local_refine_prepared_status;
-  if(!policy.names||(carve?action!=0:session?
+  if(!policy.names||((carve||induced)?action!=0:session?
       (action>=5||size_t(query)-size_t(grammar_detail::object_query::rs_local_domain_session_begin)!=action):experiment?action!=0:enrichment?
       (action>=6||size_t(query)-size_t(grammar_detail::object_query::rs_local_domain_enrich_begin)!=action):continued?
       action!=(query==grammar_detail::object_query::rs_local_domain_continue?0u:
@@ -2031,7 +2035,14 @@ ckit::grammar::native_result prepare_local_domain_command(ckit::context& context
   if(query==grammar_detail::object_query::rs_local_domain_optimize&&
       value.words[numeric_word+1]==1&&value.words[numeric_word+2]!=0){
     diagnostics.fail("RS part optimization STARTS1 requires DEPTH0",context.subject().source);return failed();}
-  if((refinement||continued)&&policy.strings){
+  if(induced){
+    const auto bytes=context.bytes();const auto packed=value.words[3];
+    const auto begin=uint64_t(uint32_t(packed)),length=uint64_t(uint32_t(packed>>32));uint64_t end{};
+    if(!checked_add(begin,length,end)||end>bytes.size||length<2||
+       bytes.data[size_t(begin)]!='"'||bytes.data[size_t(end-1)]!='"'){
+      diagnostics.fail("RS induced MEMBERS must be a quoted literal",context.subject().source);return failed();}
+    value.words[15]=pack_owner(context.subject().handle);
+  }else if((refinement||continued)&&policy.strings){
     const auto bytes=context.bytes();const auto packed=value.words[3];
     const auto begin=uint64_t(uint32_t(packed)),length=uint64_t(uint32_t(packed>>32));uint64_t end{};
     if(!checked_add(begin,length,end)||end>bytes.size){
@@ -2087,11 +2098,12 @@ void resolve_local_domain_command(ckit::context& context,ckit::delta& delta) noe
   const bool enrichment=fact.present&&grammar_detail::local_enrichment_query(grammar_detail::object_query(fact.value.words[grammar_detail::object_query_word]));
   const bool session=fact.present&&grammar_detail::local_session_query(grammar_detail::object_query(fact.value.words[grammar_detail::object_query_word]));
   const bool carve=fact.present&&fact.value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_local_domain_carve);
+  const bool induced=fact.present&&fact.value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_local_domain_induced);
   const bool experiment=fact.present&&grammar_detail::local_experiment_query(grammar_detail::object_query(fact.value.words[grammar_detail::object_query_word]));
   const bool refinement=fact.present&&fact.value.words[grammar_detail::object_query_word]>=uint64_t(grammar_detail::object_query::rs_local_domain_fork)&&
     fact.value.words[grammar_detail::object_query_word]<=uint64_t(grammar_detail::object_query::rs_local_refine_prepared_status);
-  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_local_domain_command,&native,carve?1u:session?5u:enrichment?6u:continued?5u:experiment?1u:8u};
-  const auto& semantics=carve?grammar_detail::local_carve_semantics():session?grammar_detail::local_session_semantics():enrichment?grammar_detail::local_enrichment_semantics():continued?grammar_detail::local_continued_semantics():experiment?grammar_detail::local_experiment_semantics():
+  const ckit::grammar::semantic_bindings bindings{inputs,2,{},prepare_local_domain_command,&native,(carve||induced)?1u:session?5u:enrichment?6u:continued?5u:experiment?1u:8u};
+  const auto& semantics=induced?grammar_detail::local_induced_semantics():carve?grammar_detail::local_carve_semantics():session?grammar_detail::local_session_semantics():enrichment?grammar_detail::local_enrichment_semantics():continued?grammar_detail::local_continued_semantics():experiment?grammar_detail::local_experiment_semantics():
     refinement?grammar_detail::local_refinement_semantics():grammar_detail::local_domain_semantics();
   const auto status=ckit::grammar::apply(semantics,bindings,context,delta);
   if(status!=ckit::grammar::status::matched&&status!=ckit::grammar::status::blocked&&status!=ckit::grammar::status::native_error)
@@ -5088,6 +5100,49 @@ bool local_part_trial_fields(FILE* output,const rs_local_trial_accounting& befor
     {"before_J",before.joint_trials},{"after_J",after.joint_trials},
     {"before_J_limit",before.joint_ceiling},{"after_J_limit",after.joint_ceiling}};
   return response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false);
+}
+bool local_induced_response(FILE* output,const char* name,const resident_rs_local_induced_report& report,
+    bool succeeded,const error& problem) noexcept {
+  const auto& m=report.induced;const auto& common=report.common;const auto& domain=common.domain;
+  if(fprintf(output,"rs_local_domain_induced %s status=%s language=exact_induced bound=classwise_relaxation class_rows=not_requested full_witness=0 full_UB=0 adoption=0 pruning=0 stop_error=%s",
+      name,conditional_status_name(m.status),conditional_error_name(problem.code))<0)return false;
+  const response_number fields[]{
+    {"stop_error_offset",problem.offset},{"operation_succeeded",succeeded},
+    {"input_generation",m.input_generation},{"input_revision",m.input_revision},{"expected_revision",report.expected_revision},
+    {"attempted",m.attempted},{"completed",m.completed},{"lower_bound_available",m.lower_bound_available},
+    {"observed",m.observed},{"cancelled",m.cancelled},{"stale",m.stale},{"members",m.members},
+    {"work",m.work},{"parse_work",m.parse_work},{"restriction_work",m.restriction_work},
+    {"response_work",m.response_work},{"observer_work",m.observer_work},{"copy_bytes",m.copy_bytes},
+    {"work_limit",m.work_limit},{"max_work",report.max_work},{"max_classes",report.max_classes},
+    {"tile_classes",report.tile_classes},{"max_nodes",report.max_nodes},{"max_edges",report.max_edges},
+    {"W_limit",domain.allowances.work_limit},{"W_spent",domain.allowances.work_spent},
+    {"P_limit",domain.allowances.persistence_limit},{"P_spent",domain.allowances.persistence_spent},
+    {"handle",common.handle.generation},{"total_ns",common.total_ns}};
+  if(!response_numbers(output,fields,sizeof(fields)/sizeof(*fields),false)||
+      !local_part_trial_fields(output,report.before_trials,report.after_trials,
+        report.before_trials_available,report.after_trials_available)||fputc('\n',output)==EOF)return false;
+  const auto& g=m.restriction;
+  if(fprintf(output,"rs_local_domain_induced_grammar %s",name)<0)return false;
+  const response_number grammar[]{
+    {"attempted",g.attempted},{"completed",g.completed},{"cancelled",g.cancelled},{"empty",g.empty},
+    {"source_ports",g.source_ports},{"source_partitions",g.source_partitions},{"source_contexts",g.source_contexts},
+    {"source_annotations",g.source_annotations},{"source_leaves",g.source_leaves},{"members",g.members},
+    {"sites",g.sites},{"classes",g.classes},{"built_nodes",g.built_nodes},{"built_edges",g.built_edges},
+    {"nodes",g.nodes},{"edges",g.edges},{"empty_products",g.empty_products},{"unary_products",g.unary_products},
+    {"collapsed_choices",g.collapsed_choices},{"work",g.work},{"copy_bytes",g.copy_bytes}};
+  if(!response_numbers(output,grammar,sizeof(grammar)/sizeof(*grammar)))return false;
+  const auto& r=m.response;
+  if(fprintf(output,"rs_local_domain_induced_response %s bound=classwise_relaxation",name)<0)return false;
+  const response_number response[]{
+    {"completed",r.completed},{"cancelled",r.cancelled},{"values_available",m.lower_bound_available},
+    {"empty",r.empty},{"members",r.members},{"classes",r.classes},{"classes_completed",r.classes_completed},
+    {"rows_retained",r.rows_retained},{"work",r.work},{"mask_lookups",r.mask_lookups},
+    {"node_class_cells",r.node_class_cells},{"copy_bytes",r.copy_bytes}};
+  if(!response_numbers(output,response,sizeof(response)/sizeof(*response),false))return false;
+  if(m.lower_bound_available){const response_number values[]{
+      {"inside_relaxation",r.inside_relaxation},{"reference_relaxation",r.reference_relaxation}};
+    if(!response_numbers(output,values,sizeof(values)/sizeof(*values),false))return false;}
+  return fputc('\n',output)!=EOF;
 }
 bool local_split_response(FILE* output,const char* name,const resident_rs_local_split_report& report,
     bool succeeded,const error& problem,const char* verb="rs_local_domain_split") noexcept {
@@ -8872,14 +8927,17 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       rs_local_domain_handle handle{};resident_rs_local_domain_report report{};
       const bool refinement_literal=query==q::rs_local_domain_fork||query==q::rs_local_domain_refine||
         grammar_detail::local_preparation_query(query);
+      const bool induced_literal=query==q::rs_local_domain_induced;
       ckit::text_view choice_text{};
-      if(refinement_literal){const auto owner=unpack_owner(value.words[15]);
+      if(refinement_literal||induced_literal){const auto owner=unpack_owner(value.words[15]);
         if(!owner||!(owner==region.handle)||!impl_->graph.contains(owner)){
-          fail(err,errc::malformed,0,"local refinement literal needs its exact current command owner");return failed();}
+          fail(err,errc::malformed,0,induced_literal?"RS induced MEMBERS literal needs its exact current command owner":
+            "local refinement literal needs its exact current command owner");return failed();}
         const auto bytes=impl_->graph.bytes(owner);const auto packed=value.words[3];
         const auto begin=uint64_t(uint32_t(packed)),length=uint64_t(uint32_t(packed>>32));uint64_t end{};
         if(!checked_add(begin,length,end)||end>bytes.size){
-          fail(err,errc::malformed,0,"local refinement literal range is invalid");return failed();}
+          fail(err,errc::malformed,0,induced_literal?"RS induced MEMBERS literal range is invalid":
+            "local refinement literal range is invalid");return failed();}
         choice_text={bytes.data+size_t(begin),size_t(length)};
         if(query==q::rs_local_domain_fork&&!decode_path(choice_text,path,err,false))return failed();
       }else if(policy.strings&&!grammar_detail::local_experiment_query(query)){const auto owner=unpack_owner(value.words[8]);
@@ -8887,7 +8945,18 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         const auto bytes=impl_->graph.bytes(owner);const auto begin=value.words[9],end=value.words[10];
         if(begin>end||end>bytes.size||!decode_path({bytes.data+size_t(begin),size_t(end-begin)},path,err,false))return failed();
       }
-      if(query==q::rs_local_domain_carve){
+      if(query==q::rs_local_domain_induced){
+        if(choice_text.size<2||choice_text.data[0]!='"'||choice_text.data[choice_text.size-1]!='"'){
+          fail(err,errc::malformed,0,"RS induced MEMBERS must be a quoted literal");return failed();}
+        if(!workspace.lookup_rs_local_domain(names[0],handle,err))return failed();
+        rs_induced_limits limits{};limits.kernel.work.max_work=numbers[1];
+        resident_rs_local_induced_report induced{};
+        const bool completed=workspace.induced_rs_local_domain(handle,numbers[0],choice_text.data+1,
+          choice_text.size-2,limits,induced,err);
+        if(completed||induced.induced.attempted)++impl_->committed;
+        if(output&&!local_induced_response(output,names[0],induced,completed,err))written=-1;
+        if(!completed)return failed();
+      }else if(query==q::rs_local_domain_carve){
         object_handle original{};if(!workspace.lookup(names[1],original,err))return failed();
         const auto normalization=numbers[0]==0?rs_normalization::lexical_left_comb:
           numbers[0]==1?rs_normalization::input_order_left_comb:rs_normalization::explicit_binary;
@@ -12074,6 +12143,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "  Existing domain finish/checkpoint/restore remain in use. Only closed logical scheduling is durable; numerical state is rebuilt and paid on continuation.\n"
         "  Session completion is scoped to its recorded grammar/placement/retained pools/proposals, never global convergence. Full-grammar and retained-pool brackets report separate domains/revisions and availability.\n"
         "rs_local_domain_split(NAME,REV,WORK); inside-only part/child scores minus a four-state hitting-set floor. Attachment is excluded; diagnostics never prune or choose part order.\n"
+        "rs_local_domain_induced(NAME,REV,\"MEMBERS\",WORK); exact arbitrary induced-set grammar and classwise root-inside relaxation over sorted comma-separated canonical leaf ranks; empty string selects the empty set. Diagnostic work debits cumulative W; no full witness or upper bound.\n"
         "rs_fold_stats(FOLD); rs_drop(FOLD); owned folds retain original raw TREE observations.\n"
         "rs_share(DEST,FOLD); share immutable fold storage; rs_compatible(LEFT,RIGHT); exact observation/reference/policy comparison.\n"
         "rs_union(DEST,LEFT,RIGHT); bounded root union of compatible folds; fixed-display rs_score rejects choices.\n"

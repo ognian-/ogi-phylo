@@ -325,6 +325,7 @@ struct resident_rs_local_refinement_report;struct resident_rs_local_fork_report;
 struct resident_rs_local_prepared_report;
 struct resident_rs_local_continuation_report;
 struct resident_rs_local_enrichment_report;
+struct resident_rs_local_induced_report;
 struct resident_rs_local_retirement_report {
   rs_local_domain_handle handle{};
   uint64_t current_root_topologies{},all_root_topologies{},extra_topologies{},root_handles{};
@@ -3839,6 +3840,10 @@ class workspace {
       rs_local_part_round_limits,resident_rs_local_part_round_report&,error&,ogi::stop_token={}) noexcept;
   bool diagnose_rs_local_domain_parts(rs_local_domain_handle,uint64_t expected_revision,
       rs_context_limits,resident_rs_local_split_report&,error&,ogi::stop_token={}) noexcept;
+  // CSV payload contains sorted unique canonical ranks; empty means epsilon.
+  bool induced_rs_local_domain(rs_local_domain_handle,uint64_t expected_revision,
+      const char* csv,size_t,rs_induced_limits,resident_rs_local_induced_report&,
+      error&,ogi::stop_token={},const rs_local_induced_observer* =nullptr) noexcept;
   // Capture one native finite policy. Subsequent advances never re-clamp or
   // refill it; status/advance0 only observe, discard removes scheduling only.
   bool begin_rs_local_session(rs_local_domain_handle,uint64_t expected_revision,

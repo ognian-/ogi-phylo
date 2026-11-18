@@ -527,6 +527,12 @@ constexpr predicate local_carve_matches[]{
   {0,local_domain_count_word,__UINT64_MAX__,7},{0,15,__UINT64_MAX__,0}};
 constexpr clause local_carve_clauses[]{{local_carve_matches,4,0,0,{},false,true,0}};
 constexpr semantic_description local_carve_meaning{inputs,2,local_carve_clauses,1,command_key,ckit::fact_domain::semantic};
+constexpr predicate local_induced_matches[]{
+  {0,0,__UINT64_MAX__,stats_kind},
+  {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_induced)},
+  {0,local_domain_count_word,__UINT64_MAX__,2},{0,15,__UINT64_MAX__,0}};
+constexpr clause local_induced_clauses[]{{local_induced_matches,4,0,0,{},false,true,0}};
+constexpr semantic_description local_induced_meaning{inputs,2,local_induced_clauses,1,command_key,ckit::fact_domain::semantic};
 constexpr predicate local_experiment_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},
   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_experiment)},
@@ -1677,9 +1683,15 @@ const ckit::grammar::semantic_description& local_continued_semantics() noexcept 
 const ckit::grammar::semantic_description& local_enrichment_semantics() noexcept {return local_enrichment_meaning;}
 const ckit::grammar::semantic_description& local_session_semantics() noexcept {return local_session_meaning;}
 const ckit::grammar::semantic_description& local_carve_semantics() noexcept {return local_carve_meaning;}
+const ckit::grammar::semantic_description& local_induced_semantics() noexcept {return local_induced_meaning;}
 const ckit::grammar::semantic_description& local_experiment_semantics() noexcept {return local_experiment_meaning;}
 const char* local_domain_number_error(object_query query,size_t source_order,uint64_t value) noexcept {
   constexpr uint64_t maximum_work=600000000000ULL;
+  if(query==object_query::rs_local_domain_induced){
+    if(source_order==0&&!value)return "RS induced restriction REV must be positive";
+    if(source_order==1&&(!value||value>maximum_work))return "RS induced restriction WORK must be1..600000000000";
+    return nullptr;
+  }
   if(query==object_query::rs_local_domain_carve){
     if(source_order==0&&value>2)return "RS carve NORM must be0..2";
     if((source_order==1||source_order==2)&&!value)return "RS carve MIN and MAX must be positive";
