@@ -1,33 +1,16 @@
 {
-  "version": 2,
-  "supersedes": "../BODY-FREEZE.json; v1 preserved byte-exact",
+  "version": 3,
+  "supersedes": "../successor-v2/BODY-FREEZE.json; all prior frozen files preserved",
   "source_blind": true,
-  "source_gate": "56fba53 reviewed/committed, Root Release ogi_phylo compile PASS",
   "native_operations": 0,
   "repo_mutations": 0,
-  "held_mathematics": [
-    {
-      "body": "b::literal literal(",
-      "sha256": "581447de58a901cef1275b33fc6109d4e5e30e494d2d7d149c652bed532ace7c"
-    },
-    {
-      "body": "b::sequence<shape> shapes(",
-      "sha256": "768a866996db766ba680c8c1816f32314264987aa460e6aeba71b12ebcb838a1"
-    },
-    {
-      "body": "b::tree joined(",
-      "sha256": "25a746a610103a37db8ac2a9ab10025692bbfaf33b3094f676e2e5aeb200d837"
-    },
-    {
-      "body": "void mathematical_spine(",
-      "sha256": "c2911b5b7b697b9f8322e6d8dc5dbba3a9f3369203db5f3520187541104b10db"
-    }
-  ],
+  "exact_delta": "Exactly four call-site namespace qualifiers ::full_line_original::verify; removing those four qualifiers reproduces byte-exact v2 body. No mathematical, fixture, control, limit, or output changes.",
+  "parent_body_sha256": "10fbafa0808789f20cc59aef8c4d5cef136485f6a0bec3bc96ff69c5449204fa",
   "test_body": [
     {
       "path": "full_line_original.cpp",
-      "sha256": "10fbafa0808789f20cc59aef8c4d5cef136485f6a0bec3bc96ff69c5449204fa",
-      "bytes": 43622
+      "sha256": "7df3241b8a0bd1d6fdb800b1b5baa6355d3ca003350bbe4c33e9beef6dd025b0",
+      "bytes": 43710
     },
     {
       "path": "README.md",
@@ -53,14 +36,12 @@
       "path": "closed/app385_enrichment/original_oracle.hpp",
       "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
       "bytes": 7987
+    },
+    {
+      "path": "ADL-QUALIFICATION.patch",
+      "sha256": "49b8374cc108e3645ae6e307b14ee142223854905b4313338505dbb181b8f768",
+      "bytes": 8178
     }
   ],
-  "qualification": "NOT RUN; independent Original peer review required before Root native actions",
-  "changes": [
-    "Gated actual session USED count/row/member, duplicate-free exact keys and canonical members; failure output preservation and pure accounting",
-    "Per-start tracing unavailable; non_strict retention named accurately",
-    "Exact same-boundary history/RNG/W/P/J and complete historical last-line comparison",
-    "Cold formerly-complete authority withdrawn explicitly; second completed archive verifies paid positive revalidation",
-    "675 numerical/topology and actual strict line adoption obligations held"
-  ]
+  "qualification": "Root reported first v2 compile ADL ambiguity only; author did not inspect raw logs/build/native/Source. Independent narrow peer pending."
 }

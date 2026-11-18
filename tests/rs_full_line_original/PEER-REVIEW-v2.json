@@ -1,0 +1,69 @@
+{
+  "kind": "independent Source-blind full-line Original revision2 static successor review",
+  "decision": "ACCEPT FOR ROOT NATIVE QUALIFICATION",
+  "blocking_findings": [],
+  "reviewed_freeze_sha256": "08e0fd47d51e16a17661e7d6528260c06cd9be01c4b1e0d75b64728caab46bcf",
+  "reviewed_files": [
+    {
+      "path": "full_line_original.cpp",
+      "sha256": "10fbafa0808789f20cc59aef8c4d5cef136485f6a0bec3bc96ff69c5449204fa",
+      "bytes": 43622
+    },
+    {
+      "path": "README.md",
+      "sha256": "7a5e1d746c49ed77191754284fa4849ed5a3781ca2c8c40302229e2b041c1468",
+      "bytes": 4944
+    },
+    {
+      "path": "PUBLIC-INPUTS.json",
+      "sha256": "3b1dec38b5fee00c7ba2fc4ca82d8dd0eefb9443b0b1f1016af93d8e264f1552",
+      "bytes": 12622
+    },
+    {
+      "path": "closed/app386_original/fixture.hpp",
+      "sha256": "3dc4f07074db50c6d61eb41352446901685ef1337473507a26d008ce8deabfa5",
+      "bytes": 31183
+    },
+    {
+      "path": "closed/app385_enrichment/fixture.hpp",
+      "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
+      "bytes": 17542
+    },
+    {
+      "path": "closed/app385_enrichment/original_oracle.hpp",
+      "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
+      "bytes": 7987
+    }
+  ],
+  "public_gate": "56fba53 Root-released reviewed committed Release compile PASS; no reviewer producer-body/raw-evidence access",
+  "resolved_v1_findings": {
+    "USED-API": "The packet now exclusively calls gated inspect_session_used_locus_count/row/member for actual session-owned USED. No legacy acquisition inspect_locus/member call or per-start instrumentation claim remains.",
+    "ORDER-RNG": "Ascending member order is now explicitly promised by the public USED seam; exact part-key/revision/count/member rows are saved. Owner RNG/moves/starts are separate observations, with no cross-row/last-locus equivalence. Saved historical line RNG and owner RNG are compared at the same actual saved/restored boundary.",
+    "NEUTRAL-SCOPE": "The positive obligation and text accurately call grafts>strict_grafts non_strict. It does not claim equal-score neutral retention. Executed/qualified per-start coverage is explicitly outside this integrated report surface.",
+    "COLD-LOGICAL-CURSOR": "The receipt now records and compares all durable scheduling counters/flags plus every rs_local_line_round_metrics field. Cold formerly-completed restore explicitly exposes active/bracket/completed0/completionnone/identity0 while retaining historical stop/lastline. Incomplete/stopped logical labels remain exact. Only derived numerical authority withdraws."
+  },
+  "accepted_findings": [
+    "All version2 frozen body hashes and78 new public SDK pins match. Version1 bodies remain byte-exact. Four literal/topology/mathematical-spine functions are exactly unchanged, including declared trailing-newline hashes. Prior independent675-tree host corroboration remains applicable: minimum12, allUA6, literals14/15/15/13/12/17 and exact four-state T0/T1 rows.",
+    "The getter matrix tests empty/missing owner invalid_graph, no/scoped/discarded policy unsupported, zero-used success, actual rows, bad row=count/MAX and member=count/MAX, exact sentinel output preservation, canonical duplicate-free logical keys, and unchanged current owner bytes, W/P/J/revision/RNG and full current cursor.",
+    "Every positive drive step retains the complete prefix of prior USED part-key/revision/count/member rows. The same current carrier/grammar and independently whole-scored display-language inclusion checks remain active across strict line adoption and all other scheduled tiers.",
+    "The original finite16-seed/two-prefix matrix remains fixed. Mandatory strict coverage uses actual newly closed line.adopted and strict afterTOTAL<beforeTOTAL; non_strict coverage names its exact counter meaning. Censor observations forbid refutation/neighborhood credit and require actual completed fallback coverage. Ordinary/pools/family phases remain under public scheduling with protected numerical scope.",
+    "Prefix restore compares exact same-boundary logical history, paid W/P/J, owner RNG, USED and historical line before resumption; it separately compares final logical/scientific trajectory while allowing actual cold preparation costs. Pure advance0 leaves the restored cold boundary unchanged.",
+    "A second flat all-reference completed archive independently has currentTOTAL0/UA0. Its fresh restore must withdraw completed authority, retain exact historical line/USED/counters, and remain pure on advance0. One positive advance must pay new W, freshly recover verified current0/0 grammar bracket and the saved completion kind, and retain historical line/USED.",
+    "Source retirement, detached owned output after reset, worker1/2 language/history/scientific agreement, cancellation and external stale fences, fixed budget ceilings and no refill remain meaningful independent controls. No per-start trace, unrestricted optimum or biological-gain claim is introduced."
+  ],
+  "scope_limits": [
+    "Static acceptance does not prove the finite matrix actually reaches required strict/non_strict/censor/fallback positives, actual worker execution or successful fresh-process continuation. Root must preserve initial failures and report any unattained positive as uncovered behavior.",
+    "Getter purity directly observes no net current-byte/debit/revision/RNG/cursor effects. This body does not directly compare provider allocation_count around each read; the no-allocation implementation contract is separately covered by Source review. The README states the measured current-byte scope accurately.",
+    "The512-key receipt cap and4096-word helper cap are test-side bounds, not language restrictions. If a legitimate fixed-input grammar exceeds them, repair receipt/enumerator storage rather than clipping the language or changing independent science.",
+    "The scientific675 universe quotients sibling rotations; complete language comparisons retain exact ordered trees. Neither is a global phylogenetic search space or convergence claim."
+  ],
+  "host_checks": "PEER-HOST-CHECKS.json",
+  "prior_numeric_corroboration": "../PEER-HOST-CORROBORATION.json",
+  "independence": {
+    "production_implementation_read": false,
+    "private_Source_packet_or_raw_runtime_read": false,
+    "ELF_or_native_operation": false,
+    "repo_mutation": false,
+    "test_body_edits": false
+  }
+}
