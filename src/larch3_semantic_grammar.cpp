@@ -513,11 +513,20 @@ constexpr predicate local_session_matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_session_status)},
     {0,local_domain_count_word,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_session_discard)},
-    {0,local_domain_count_word,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}}};
+    {0,local_domain_count_word,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_line_begin)},
+    {0,local_domain_count_word,__UINT64_MAX__,7},{0,15,__UINT64_MAX__,0}}};
 constexpr clause local_session_clauses[]{
   {local_session_matches[0],4,0,0,{},false,true,0},{local_session_matches[1],4,1,0,{},false,true,0},
-  {local_session_matches[2],4,2,0,{},false,true,0},{local_session_matches[3],4,3,0,{},false,true,0}};
-constexpr semantic_description local_session_meaning{inputs,2,local_session_clauses,4,command_key,ckit::fact_domain::semantic};
+  {local_session_matches[2],4,2,0,{},false,true,0},{local_session_matches[3],4,3,0,{},false,true,0},
+  {local_session_matches[4],4,4,0,{},false,true,0}};
+constexpr semantic_description local_session_meaning{inputs,2,local_session_clauses,5,command_key,ckit::fact_domain::semantic};
+constexpr predicate local_carve_matches[]{
+  {0,0,__UINT64_MAX__,stats_kind},
+  {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_carve)},
+  {0,local_domain_count_word,__UINT64_MAX__,7},{0,15,__UINT64_MAX__,0}};
+constexpr clause local_carve_clauses[]{{local_carve_matches,4,0,0,{},false,true,0}};
+constexpr semantic_description local_carve_meaning{inputs,2,local_carve_clauses,1,command_key,ckit::fact_domain::semantic};
 constexpr predicate local_experiment_matches[]{
   {0,0,__UINT64_MAX__,stats_kind},
   {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_local_domain_experiment)},
@@ -1667,9 +1676,17 @@ const ckit::grammar::semantic_description& local_refinement_semantics() noexcept
 const ckit::grammar::semantic_description& local_continued_semantics() noexcept {return local_continued_meaning;}
 const ckit::grammar::semantic_description& local_enrichment_semantics() noexcept {return local_enrichment_meaning;}
 const ckit::grammar::semantic_description& local_session_semantics() noexcept {return local_session_meaning;}
+const ckit::grammar::semantic_description& local_carve_semantics() noexcept {return local_carve_meaning;}
 const ckit::grammar::semantic_description& local_experiment_semantics() noexcept {return local_experiment_meaning;}
 const char* local_domain_number_error(object_query query,size_t source_order,uint64_t value) noexcept {
   constexpr uint64_t maximum_work=600000000000ULL;
+  if(query==object_query::rs_local_domain_carve){
+    if(source_order==0&&value>2)return "RS carve NORM must be0..2";
+    if((source_order==1||source_order==2)&&!value)return "RS carve MIN and MAX must be positive";
+    if((source_order==4||source_order==5)&&(!value||value>maximum_work))return "RS carve W_LIMIT and P_LIMIT must be1..600000000000";
+    if(source_order==6&&(!value||value==__UINT64_MAX__))return "RS carve J_LIMIT must be positive finite";
+    return nullptr;
+  }
   if(local_preparation_query(query)){
     if(source_order==0&&!value)return "RS local preparation REV must be positive";
     if(source_order==2&&(!value||value>512))return "RS local preparation NEIGHBORHOODS must be1..512";
@@ -1696,7 +1713,7 @@ const char* local_domain_number_error(object_query query,size_t source_order,uin
   }else if(query==object_query::rs_local_refine_publish){
     if(source_order==0&&!value)return "RS local prepared publication REV must be positive";
     if(source_order==1&&(!value||value>maximum_work))return "RS local prepared publication WORK must be1..600000000000";
-  }else if(query==object_query::rs_local_domain_session_begin){
+  }else if(query==object_query::rs_local_domain_session_begin||query==object_query::rs_local_domain_line_begin){
     if(source_order==0&&!value)return "RS session REV must be positive";
     if(source_order==1&&(!value||value>maximum_work))return "RS session WORK must be1..600000000000";
     if(source_order==2&&(!value||value==__UINT64_MAX__))return "RS session TRIALS must be positive finite";
@@ -1777,6 +1794,7 @@ const char* local_domain_numbers_error(object_query query,const uint64_t* number
   const auto policy=local_domain_command_policy(query);
   if(count!=policy.numbers||(count&&!numbers))return "invalid RS local domain numeric grammar binding";
   for(size_t i=0;i<count;++i)if(const auto* problem=local_domain_number_error(query,i,numbers[i]))return problem;
+  if(query==object_query::rs_local_domain_carve&&numbers[1]>numbers[2])return "RS carve MIN must not exceed MAX";
   if(query==object_query::rs_local_domain_continue){
     if(numbers[2]!=numbers[3])return "RS continuation JOINT must equal exhausted OLD_CAP";
     if(numbers[4]<=numbers[3])return "RS continuation NEW_CAP must exceed OLD_CAP";

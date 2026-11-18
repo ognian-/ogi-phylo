@@ -30,6 +30,13 @@ const char* bound_name(rs_local_session_bound_domain domain) noexcept {
     case rs_local_session_bound_domain::retained_pool:return "retained_pool";
   }return "invalid";
 }
+const char* completion_name(rs_local_session_completion c) noexcept {
+  switch(c){case rs_local_session_completion::none:return "none";
+    case rs_local_session_completion::scoped_schedule:return "scoped_schedule";
+    case rs_local_session_completion::full_line_schedule:return "full_line_schedule";
+    case rs_local_session_completion::full_line_neighborhood:return "full_line_neighborhood";}
+  return "invalid";
+}
 struct field {const char* name;uint64_t value;};
 }
 bool write_rs_local_session_response(FILE* output,const char* verb,const char* name,
@@ -38,6 +45,8 @@ bool write_rs_local_session_response(FILE* output,const char* verb,const char* n
   ogi::io::stdio_row row{output};
   if(!row.begin(verb,name)||fprintf(output," phase=%s stop=%s grammar_bound_domain=%s pool_bound_domain=%s",
        phase_name(m.phase),stop_name(m.stop),bound_name(m.grammar.domain),bound_name(m.pool.domain))<0)return false;
+  if(fprintf(output," profile=%s completion=%s",m.operation.profile==rs_local_session_profile::full_line?"full_line":"scoped_controller",
+       completion_name(m.completion))<0)return false;
   if(m.phase==rs_local_session_phase::none&&!m.attempted){
     const field absent[]{
       {"accepted",accepted},{"policy_available",0},{"request_attempted",report.common.attempted},
@@ -63,6 +72,23 @@ bool write_rs_local_session_response(FILE* output,const char* verb,const char* n
     {"enrichment_passes",m.enrichment_passes},{"part_rounds",m.part_rounds},{"attempts",m.attempts},
     {"parts_visited",m.parts_visited},{"retired_parts",m.retired_parts},{"new_contexts",m.new_contexts},
     {"adoptions",m.adoptions},{"splits",m.splits},{"seam_rounds",m.seam_rounds},{"pool_sweeps",m.pool_sweeps},
+    {"profile_id",uint64_t(o.profile)},{"completion_id",uint64_t(m.completion)},
+    {"loci_per_round",o.loci_per_round},{"locus_min_leaves",o.locus_min_leaves},{"locus_max_leaves",o.locus_max_leaves},
+    {"loci_drawn",m.loci_drawn},{"grafts",m.grafts},{"collective_probes",m.collective_probes},
+    {"collective_refutations",m.collective_refutations},{"collective_censors",m.collective_censors},
+    {"fallback_probes",m.fallback_probes},{"fallback_completed",m.fallback_completed},
+    {"line_attempted",m.line.attempted},{"line_part_key",m.line.part_key},{"line_round",m.line.ordinal},
+    {"line_input_revision",m.line.input_revision},{"line_result_revision",m.line.result_revision},
+    {"line_rng_initial",m.line.initial_rng},{"line_rng_next",m.line.next_rng},
+    {"line_before_total",m.line.before_total},{"line_before_ua",m.line.before_ua},
+    {"line_after_total",m.line.after_total},{"line_after_ua",m.line.after_ua},
+    {"line_restart0_baseline",m.line.restart0_baseline},{"line_loci",m.line.loci},{"line_grafts",m.line.grafts},
+    {"line_strict_grafts",m.line.strict_grafts},{"line_collective",uint64_t(m.line.collective)},
+    {"line_collective_prefixes",m.line.collective_prefixes},{"line_fallback_probes",m.line.fallback_probes},
+    {"line_fallback_completed",m.line.fallback_completed},{"line_temporary_copy_bytes",m.line.temporary_copy_bytes},
+    {"line_new_contexts",m.line.new_contexts},{"line_stop",uint64_t(m.line.stop)},
+    {"line_cash_verified",m.line.cash_verified},{"line_search_censored",m.line.search_censored},
+    {"line_collective_unresolved",m.line.collective_unresolved},{"line_adopted",m.line.adopted},
     {"family_queries",m.family_queries},{"enriched",m.enriched},{"repartition_complete",m.repartition_complete},
     {"placement_terminal",m.placement_terminal},{"pool_one_away_terminal",m.pool_one_away_terminal},
     {"parts_terminal",m.parts_terminal},{"identity_verified",m.identity_verified},
