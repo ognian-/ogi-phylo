@@ -1,88 +1,96 @@
 {
-  "packet": "independent-induced-native-adapter-and-frontend-original-v4",
+  "packet": "independent-induced-native-adapter-and-frontend-original-v5",
   "Source_first": "Root attested reviewed Release-compiled production eb6bd44; authors acquired only current public contract/declarations and released Original helpers. Root alone integrates/builds/runs after independent review.",
   "files": {
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/test_rs_induced_frontend_original.cpp": {
-      "sha256": "aaa31f34f91d15c7c3efd9f0de590e3127b69351a9ce8009366a4c5ab3c7fa21",
-      "bytes": 28649
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/test_rs_induced_frontend_original.cpp": {
+      "sha256": "caecc1870f48e05e410c48fedb638c9aa6be44053014b8a3a324081fa1eca36f",
+      "bytes": 29749
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/induced_frontend_fixture.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/induced_frontend_fixture.hpp": {
       "sha256": "53cd87df906402ea369ce47bcae53b3b1869a818784fe751d005b40216e84ecd",
       "bytes": 19950
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/README.md": {
-      "sha256": "75aa2c511493217d1cfd5b947817242bb0ac4e83c981b00d4fc3e0bca83b44ee",
-      "bytes": 8630
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/README.md": {
+      "sha256": "de21acb173534d0e2b09f29268d64e9ce44e8df4a5b4d3350f6190f28afeff4d",
+      "bytes": 9420
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/registration.cmake": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/registration.cmake": {
       "sha256": "10c8705a05af3322095b21da93906ed7f841b66c0774c5f2fb22d7c3dc0c319d",
       "bytes": 1033
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/READLIST.json": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/READLIST.json": {
       "sha256": "e6203ef41992f81b6f7b04464ef035d3ff909008a74bddff39d15ba3cca6133e",
       "bytes": 4682
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/app387_original/fixture.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/app387_original/fixture.hpp": {
       "sha256": "ca2fcfe703f41e6eb0125981a76350e2f6d06d80fa8d943b0e079b0504a82ece",
       "bytes": 11824
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/app386_original/fixture.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/app386_original/fixture.hpp": {
       "sha256": "22deb84fb294452f55c7af19fa95b99aaedc1ba24d2d4c891a0622e29a3b2558",
       "bytes": 30518
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/app385_enrichment/fixture.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/app385_enrichment/fixture.hpp": {
       "sha256": "2e2daaeabd62773e45a2d340856ae918439b6f97100c561574416c04f46f246d",
       "bytes": 17542
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/app385_enrichment/original_oracle.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/app385_enrichment/original_oracle.hpp": {
       "sha256": "e47001be086cb921bf1ad5d61985a1ec7b525867323e3543b17b29ab58d61842",
       "bytes": 7987
     }
   },
   "public_snapshots": {
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/public/RS-INDUCED-GRAMMAR.md": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/public/RS-INDUCED-GRAMMAR.md": {
       "sha256": "c53f500e5f50b1793999436376e04ad3a737bc0fcaf43a191b70330373b78f69",
       "bytes": 6035
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/public/larch3.hpp.declarations.txt": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/public/larch3.hpp.declarations.txt": {
       "sha256": "0e9d262f379b986197f7396157aea1c04a6ddeccb945b3d00b5a2b5b333c7229",
       "bytes": 145
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/public/larch3_frontend.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/public/larch3_frontend.hpp": {
       "sha256": "f2cdce6e032c4eca55d82c1fc6db6e2a9bd7367abaa7fe24faddaedc07a9b0c6",
       "bytes": 4171
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/public/larch3_rs_induced.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/public/larch3_rs_induced.hpp": {
       "sha256": "8f29a58c5bd0494efec211b98583da8f2175af94ba6bc4a8038df05c58210919",
       "bytes": 503
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/public/larch3_rs_refinement.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/public/larch3_rs_refinement.hpp": {
       "sha256": "ebdee175c59578f17fa12ddc36fbb69cfb0522ccb3c355a8a59f6d1c76a731b4",
       "bytes": 923
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/public/larch3_workspace.hpp.declarations.txt": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/public/larch3_workspace.hpp.declarations.txt": {
       "sha256": "3d4009df0adff01e80118b2b51a42f9108184a8ff0fbf1286d253f035f070861",
       "bytes": 9770
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/public/rs_induced_grammar.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/public/rs_induced_grammar.hpp": {
       "sha256": "60defca8a5932ae2460688803d9640312ebbce7d3bc94ccaf428c3a3d78324b8",
       "bytes": 5606
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/public/rs_local_contributors.hpp.declarations.txt": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/public/rs_local_contributors.hpp.declarations.txt": {
       "sha256": "8e32e06cebe0c73266f4729b2edc49f3567925417cc94730ccdeac9d995be033",
       "bytes": 9243
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/public/rs_local_induced.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/public/rs_local_induced.hpp": {
       "sha256": "8554e295859c6d55e6d3fd52365e1ec5c4c84838f839ba304079450bf9bc7108",
       "bytes": 2513
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/public/rs_local_session.hpp": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/public/rs_local_session.hpp": {
       "sha256": "bd547641f0a1661752c0da5d1e7b408f035c6e30cd966fcb6f61af8b5e6e7b1d",
       "bytes": 7753
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/public/ROOT-INSPECTION-WORK-CLARIFICATION.md": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/public/ROOT-INSPECTION-WORK-CLARIFICATION.md": {
       "sha256": "624f07de19669a5a48a5741d2f097aeb1c2e4ec9c20aedbbcdbf74768d0a8811",
       "bytes": 853
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/public/MACHINE-SESSION-consumed-contract.txt": {
+      "sha256": "af97f5275ee7716da410a230e390d17028c4a110dbb67d5af366065298897ed7",
+      "bytes": 1843
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/public/ROOT-CONSUMED-PREFIX-CLARIFICATION.md": {
+      "sha256": "77704b005e351ad18399c2ebd43e4f3bcec36d58538cfb05f22976dbd4921bfd",
+      "bytes": 1234
     }
   },
   "closed_dependency_provenance": {
@@ -153,24 +161,24 @@
   "Root_owns_install_commit_native_sanitizers_failures": true,
   "successor": {
     "prior_freeze": {
-      "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v3/FREEZE.json": {
-        "sha256": "9e75811b43e92498a0828308261e4acffee080ab302e0b12f205e3992ef1be08",
-        "bytes": 11986
+      "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/FREEZE.json": {
+        "sha256": "f0b7089932679555d572966d94265c0562174f714e281a162d85a70dde3c8ce4",
+        "bytes": 12140
       }
     },
     "prior_review": {
-      "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v3/PEER-REVIEW-frontend-v3.json": {
-        "sha256": "17e93bf29ab9172c3076bc59614928925d378b2ac26f77e15d2cc735bce80cee",
-        "bytes": 4003
+      "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/PEER-REVIEW-frontend-v4.json": {
+        "sha256": "808e5b5954fcb63750c445aabe9b879209ac14e165bf7188201094b618213f62",
+        "bytes": 4641
       }
     },
-    "preserved_before_v3": "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/before-v3",
+    "preserved_before_v4": "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/before-v4",
     "changed_files": [
-      "induced_frontend_fixture.hpp"
+      "test_rs_induced_frontend_original.cpp",
+      "README.md"
     ],
     "held_files": [
-      "test_rs_induced_frontend_original.cpp",
-      "README.md",
+      "induced_frontend_fixture.hpp",
       "registration.cmake",
       "READLIST.json",
       "app387_original/fixture.hpp",
@@ -180,22 +188,22 @@
     ],
     "held_public_snapshots": 11,
     "delta": {
-      "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/DELTA.json": {
-        "sha256": "57678771bf7de998800b7672abefe45943ec25a21009c7d27e8dcdf55cfd0191",
-        "bytes": 3152
+      "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/DELTA.json": {
+        "sha256": "fd6f8eb95ba7abfe8b6cf0f5063d6d253035c3d18d719cca9481968f0173a5fd",
+        "bytes": 3157
       }
     },
     "patches": {
-      "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/forward.patch": {
-        "sha256": "74eb7709cc8f45c1a9f92faac1ddde639ddc5b07266176fca710e8367f7c62fe",
-        "bytes": 3124
+      "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/forward.patch": {
+        "sha256": "22f1e9dbf0a31cb40c2fa4844c084d811150f4854bcb7a11b14dc291e4832739",
+        "bytes": 18770
       },
-      "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/inverse.patch": {
-        "sha256": "cdd77603627a92eb10dadb9be801067d49037aec09ba3cf0a9f4ab3cd3360230",
-        "bytes": 3124
+      "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/inverse.patch": {
+        "sha256": "153e0b3fb47b6ec9dd327da5e47ee3cd407571db987d89ef6fa0f006b7abbdfc",
+        "bytes": 18770
       }
     },
-    "scope": "Only guard the work_limit==effective.work.max_work comparison by q.attempted for admitted reports. Preserve unconditional phase sum and work ceiling, all nocharge/withdrawal/live-preparation/positive-cap controls, every other input/limit/assertion/math and recipe.",
-    "Root_preserved_failure": "First actual frontend R runtime and failed ELF preserved by Root outside this packet. Author read only the explicitly authorized Own-Original print-only diagnostic log; no failed ELF, Producer Source/private/raw acquired."
+    "scope": "Count-only authored fixture successor: distinguish consumed admitted commands from publications and syntax/stale/pre-admission failures. Preserve exact replay/count stability, error/suppression, phase/work/copy/no-refill/state/math/ownership and all positive controls. No new command invocation or changed literal input.",
+    "public_contract": "S/MACHINE-SESSION.md115..146 captured plus Root explicit emitted attempted admission schema. Event-return semantics of unrelated operations unchanged."
   }
 }

@@ -1,0 +1,53 @@
+{
+  "scope": "Root-authorized cursor order-only successor; public member cursor is a set, without an iteration-order promise.",
+  "prior_freeze": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend/FREEZE.json": {
+      "sha256": "6d3566fdd68c8f5ebb98f7683009fc35d6494dac8f79bab6be544790b2128361",
+      "bytes": 9384
+    }
+  },
+  "before_v1": "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v2/before-v1",
+  "changed": {
+    "induced_frontend_fixture.hpp": {
+      "before": {
+        "sha256": "c0ee8f2f0249b2f35a2190b8d9ba12b07f7ebb34a37cd3957e7b0722fef9f356",
+        "bytes": 19944
+      },
+      "after": {
+        "sha256": "0ad848f500d7501bcfa3724be71363eff5766be245a88721ef3c6842cb6e1e2c",
+        "bytes": 19876
+      }
+    }
+  },
+  "removed_assumption": "rank>previous plus its dead previous/any tracking only",
+  "retained": "rank bounds, duplicate detection, exact member-set equality, canonical complete selected-key checks; all rows/costs/accounting/history/cancel/ownership runtime code held",
+  "whole_helper_exact_inverse": true,
+  "held_members": [
+    "test_rs_induced_frontend_original.cpp",
+    "README.md",
+    "registration.cmake",
+    "READLIST.json",
+    "app387_original/fixture.hpp",
+    "app386_original/fixture.hpp",
+    "app385_enrichment/fixture.hpp",
+    "app385_enrichment/original_oracle.hpp"
+  ],
+  "held_public_snapshots": 10,
+  "Root_public_work_clarification": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v2/public/ROOT-INSPECTION-WORK-CLARIFICATION.md": {
+      "sha256": "624f07de19669a5a48a5741d2f097aeb1c2e4ec9c20aedbbcdbf74768d0a8811",
+      "bytes": 853
+    }
+  },
+  "patches": {
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v2/forward.patch": {
+      "sha256": "2c51a175300d44cf2ab696005bc84b57d75a213d05a9e8410429d04b8cad66b7",
+      "bytes": 4257
+    },
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v2/inverse.patch": {
+      "sha256": "309e6375c4e477db72819104665d95af19f12b49eeca63f57d1bda08d9788f8e",
+      "bytes": 4257
+    }
+  },
+  "author_native_Source_private_raw_ELF_W_changes": 0
+}

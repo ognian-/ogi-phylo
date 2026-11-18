@@ -1,0 +1,31 @@
+PUBLIC MACHINE-SESSION.md:115..146
+115: python3 - <<'PY' | larch3 --machine-session >session.frames 2>session.log
+116: import sys
+117: for request_id, payload in [(0, b"objects;\nobjects;\n"), (1, b"quit;\n")]:
+118:     sys.stdout.buffer.write(f"request {request_id} {len(payload)}\n".encode("ascii"))
+119:     sys.stdout.buffer.write(payload)
+120: PY
+121: ```
+122: 
+123: A live harness launches one process, validates its readiness header, writes and
+124: flushes a request, then decodes data frames until its `done` record. It can
+125: continue with another increasing ID without reloading the workspace. Relaunch
+126: after rebuilding: an existing resident process keeps its original executable.
+127: Reload supported saved inputs/checkpoints under their normal compatibility
+128: rules; in-memory handles and request IDs do not transfer to the new process.
+129: 
+130: ## RS construction and full-line requests
+131: 
+132: The authored `rs_local_domain_carve` and `rs_local_domain_line_begin` commands
+133: use this same transport and dispatcher. See [RS-OPTIMIZER.md](RS-OPTIMIZER.md)
+134: for arguments and completion scope. Carve emits construction and owner rows
+135: inside one request. Failed construction preserves any previous owner and does
+136: not print its language as the attempted new result.
+137: 
+138: Inspect the committed prefix after failure. It counts consumed commands,
+139: including admitted attempts that fail before publication. Refusing an indivisible
+140: kernel step may leave actual WORK at zero; inspect the counters separately.
+141: Replay starts another operation. Full-line policy, exact used-member history,
+142: RNG and paid limits persist in the
+143: domain archive. Cold restore withdraws numerical completion authority; a
+144: historical `stop=complete` label alone does not establish fresh completion.

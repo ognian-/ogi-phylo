@@ -112,10 +112,20 @@ dispatch, but cannot execute effects or advertise available scientific totals.
 
 Authored negatives include CSV escaping/NUL, checked REV and WORK overflow,
 arity/type errors and unknown names. Replay preserves both success and sticky
-failure: no second output or owner/session debit. A successful first query and
-failing second query retain exactly one committed command and its paid prefix.
-Constants are not counted as dispatched commands. Raw-source parse phase is not
-guessed from missing diagnostics. These assertions test only the public summary
+failure: no second output or owner/session debit. The committed prefix counts
+CONSUMED commands, not successful publications. Known valid-owner/current-revision
+malformed native CSV and WORK1 attempts explicitly require attempted=1 and count1,
+even if an indivisible failure bills zero work. A successful query followed by
+an admitted malformed query therefore retains count2, only the first available
+response and every actual paid prefix. Syntax/stale/name/type pre-admission
+refusals stay count0. Escape/raw-NUL phase varies legitimately: the emitted
+native attempted flag plus readiness and exact no-charge/paid conservation
+classifies its consumed count; the test does not merely permit either count.
+Constants are not counted as dispatched commands. Re-dispatching the SAME
+command_frontend submission is sticky and effect-free. Sending source as a NEW
+machine request/new frontend submission starts a new operation under the public
+transport contract; it is not this same-submission replay. Raw-source parse
+phase is not guessed from missing diagnostics. These assertions test only the public summary
 protocol; complete individual rows are inspected natively, not printed.
 
 Four dependency files are byte-held released Original code, using libogi runtime

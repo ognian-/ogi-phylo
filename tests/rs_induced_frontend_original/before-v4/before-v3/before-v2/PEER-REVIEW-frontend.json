@@ -1,0 +1,188 @@
+{
+  "packet": "independent-induced-native-adapter-and-frontend-original-v2",
+  "review": "independent-source-blind-whole-frontend-Original-review-plus-exact-cursor-successor",
+  "reviewed_at_utc": "2026-11-18T14:03:50.659236+00:00",
+  "verdict": "PASS",
+  "runtime_pass": false,
+  "qualification": "Complete actual Original/public-contract static review and independent host math. Root owns all compilation, runtime, sanitizers, installation and failure preservation.",
+  "freeze_sha256": "85b0c03f373817ec283d3d94385ffc7a3ce224ecbd46d08c2c18b0c9d5abfd6c",
+  "main_sha256": "aaa31f34f91d15c7c3efd9f0de590e3127b69351a9ce8009366a4c5ab3c7fa21",
+  "helper_sha256": "0ad848f500d7501bcfa3724be71363eff5766be245a88721ef3c6842cb6e1e2c",
+  "prior": {
+    "freeze_sha256": "6d3566fdd68c8f5ebb98f7683009fc35d6494dac8f79bab6be544790b2128361",
+    "main_sha256": "aaa31f34f91d15c7c3efd9f0de590e3127b69351a9ce8009366a4c5ab3c7fa21",
+    "helper_sha256": "c0ee8f2f0249b2f35a2190b8d9ba12b07f7ebb34a37cd3957e7b0722fef9f356",
+    "whole_audit": "Completed v1 mathematical/API/accounting/frontend/lifetime audit; only concrete blocker was unpromised ascending member-cursor order."
+  },
+  "resolved_finding": {
+    "id": "INDUCED-FRONTEND-1",
+    "reason": "Pinned public doc states member cursors are sets unless ordering is promised. No induced cursor-order promise exists. V1 rank>previous assertion overconstrained the API.",
+    "resolution": "Only ascending-order assertion and dead previous/any variables removed. Rank bounds, duplicate detection, exact member-set equality, canonical selected keys and all scientific/cost/state predicates remain unchanged. Exact inverse restores the entire v1 helper."
+  },
+  "public_WORK_clarification": {
+    "path": "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v2/public/ROOT-INSPECTION-WORK-CLARIFICATION.md",
+    "sha256": "624f07de19669a5a48a5741d2f097aeb1c2e4ec9c20aedbbcdbf74768d0a8811",
+    "authority": "Root explicit public message: fresh native/workspace inspect domain.work equals cumulative allowances.work_spent before first induced call and after checkpoint/cold restore. Induced q.domain.work also cumulative; other event-return work fields are not generalized. This resolves stale old workspace last-event prose without runtime changes."
+  },
+  "verification": {
+    "all_19_v1_body_public_pins_match": true,
+    "all_20_v2_body_public_pins_match": true,
+    "all_5_successor_metadata_pins_match": true,
+    "all_20_preserved_v1_payload_and_freeze_pins_match": true,
+    "all_4_local_closed_origin_pins_match": true,
+    "eight_other_files_and_ten_public_snapshots_byte_held": true,
+    "exact_forward_and_inverse_patch_no_fuzz_in_memory": true,
+    "exact_whole_helper_inverse_substitution": true
+  },
+  "independent_host_math": {
+    "method": "Standalone literal tuple-tree pruning and explicit four-state Sankoff; standard library only, no project import or native execution.",
+    "source_leaves": 14,
+    "patterns": 6,
+    "weights": [
+      3,
+      5,
+      7,
+      1,
+      2,
+      4
+    ],
+    "references": [
+      0,
+      0,
+      0,
+      0,
+      3,
+      1
+    ],
+    "sites": 22,
+    "eight_literal_TOTAL_UA_pairs_in_bit_order": [
+      [
+        34,
+        6
+      ],
+      [
+        35,
+        6
+      ],
+      [
+        29,
+        6
+      ],
+      [
+        30,
+        6
+      ],
+      [
+        27,
+        6
+      ],
+      [
+        28,
+        6
+      ],
+      [
+        22,
+        6
+      ],
+      [
+        23,
+        6
+      ]
+    ],
+    "unchanged_current_TOTAL_UA": [
+      34,
+      6
+    ],
+    "all_eight_nonclade_images": "(0,(3,5))",
+    "nonclade_inside_rows": [
+      [
+        0,
+        2,
+        2,
+        2
+      ],
+      [
+        1,
+        2,
+        3,
+        3
+      ],
+      [
+        0,
+        2,
+        2,
+        2
+      ],
+      [
+        1,
+        2,
+        3,
+        3
+      ],
+      [
+        2,
+        2,
+        0,
+        2
+      ],
+      [
+        0,
+        2,
+        2,
+        2
+      ]
+    ],
+    "nonclade_inside_reference_bounds": [
+      6,
+      12
+    ],
+    "ambiguous_singleton3_inside_reference_bounds": [
+      0,
+      7
+    ],
+    "ambiguous_singleton3_TOTAL_UA": [
+      7,
+      7
+    ],
+    "epsilon_rows": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "epsilon_TOTAL_UA": [
+      0,
+      0
+    ]
+  },
+  "accepted_findings": [
+    "Complete source grammar is independently checked against all8 literal whole displays and paired scores. Every diagnostic preserves exact per-owner public catalog including roles/parents/correlated rows/contexts, unchanged whole topology and full original mask/reference/class data.",
+    "The small frontend oracle derives one fixed nonclade image from mandatory/exterior relationships and separately enumerates the complete public induced product/choice DAG. Ambiguous singleton and epsilon cover raw0/infinity versus one-edge response and zero attachment semantics. This14-rank fixture does not replace the separate broad/high-rank kernel oracle.",
+    "The synchronous callback obeys its public borrows: only induced accessors/inspect, no envelopes/first_display or domain/workspace reentry. It validates full ambient names/masks and all original class rows, deriving exact four-state inside/messages and weighted bounds from original literals; only POD/value data are retained.",
+    "Native array/strict CSV, typed workspace and the actual command_frontend are exercised. Strict failures cover duplicates/order/bounds, signs/space/separators, overflow, escapes/quotes and length-bearing NUL; refusals may occur at parse or dispatch without guessed message text.",
+    "Stale no-charge, valid positive WORK1 exhaustion, precancel and complete-paid observer rejection all withdraw completion/bound authority while preserving actual prefix costs and scientific state. An externally open numerical preparation is left open with its live budgets and prepared summary unchanged.",
+    "Every call checks exact phase closure and initially admitted min(requested,owner remaining,retained-session remaining). Fresh cumulative inspect laws check exact owner W deltas, retained-session W/copy deltas and unchanged domain copy bytes; J/P/RNG/acquisition/prepared history, schedule/status/whole brackets and role current-charge baselines remain unchanged. Repeated requests expose exact session-cap decrement.",
+    "A real retained-cursor cancellation boundary is followed by another admitted diagnostic, preserving the actual inspected stopped/retained state rather than fabricating completion. The test does not claim every stopped/complete state or late-cancel phase.",
+    "Authored calls use numeric REV/WORK expressions and literal owner NAME despite a same-spelled numeric constant. Documented summary prefixes/availability/non-witness/non-UB/adoption/pruning flags and independent scalar bounds are checked; unavailable summaries omit bound totals.",
+    "Actual dispatch/refine replay is effect-free on both success and sticky failure, with no second output/debit. A successful first and failing second query preserve exactly one committed command and its paid prefix; constants are not counted as graph commands.",
+    "Native and workspace checkpoints use exclusive fresh paths and independent tiny receipts. A separate fresh invocation constructs only literal oracle data, restores actual durable session/work/copy/prepared/J/P/RNG history with explicit restore-P adjustment, rebinds class IDs independently, pays new diagnostics and verifies unchanged8-tree language/current whole. Detached outputs retain canonical topology and independently scored TOTAL/UA after source/domain retirement."
+  ],
+  "coverage_limits": [
+    "Broad correlation/unary/high-rank image qualification is in the independently reviewed kernel packet; frontend uses a bounded14-rank fixed image and does not assert an API64-rank ceiling.",
+    "No private allocation coefficient, minimal DAG size, historical physical table/class order, optional archive reference-ID label, arbitrary hidden-key identity, original-whole UB, timed biological/performance win or full dataset qualification is claimed.",
+    "Normal archive/fresh tests retain actual cursor state; they do not independently generate every possible controller state or inject every allocation/cancellation phase."
+  ],
+  "boundary": {
+    "frozen_bodies_modified": false,
+    "native_build_run_preprocess_probe_scorer_ELF": 0,
+    "Producer_CPP_private_Source_packets_raw_logs": 0,
+    "realdata_caller_files": 0,
+    "agent_metadata_status_tree_thread": 0,
+    "Source_agent_contact": 0,
+    "spawn": 0,
+    "project_imports": 0,
+    "reads": "Only exact frozen frontend v1/v2 Original packets, closed copied helpers, public declarations/docs and Root public clarification; host text/hash/delta and literal DP checks."
+  },
+  "blocking_findings": [],
+  "Root_next_steps": "Integrate exact v2 main/helper/held dependencies/registration, use new exclusive output directories per profile/retry, run Root-owned native and sanitizer qualification, preserve every actual failure before any successor."
+}

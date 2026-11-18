@@ -1,0 +1,5 @@
+PUBLIC DECLARATIONS larch3.hpp:1..4
+1: #pragma once
+2: 
+3: #include <ogi_phylo/larch3_workspace.hpp>
+4: #include <ogi_phylo/larch3_frontend.hpp>

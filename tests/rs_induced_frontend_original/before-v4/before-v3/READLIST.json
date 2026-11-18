@@ -1,0 +1,117 @@
+{
+  "role": "Source-blind independent native-domain adapter/workspace/authored frontend Original",
+  "public_full_headers": {
+    "/home/ogi-agent/github/ogi-phylo-rs-restriction/include/ogi_phylo/rs_induced_grammar.hpp": {
+      "sha256": "60defca8a5932ae2460688803d9640312ebbce7d3bc94ccaf428c3a3d78324b8",
+      "bytes": 5606
+    },
+    "/home/ogi-agent/github/ogi-phylo-rs-restriction/include/ogi_phylo/rs_local_induced.hpp": {
+      "sha256": "8554e295859c6d55e6d3fd52365e1ec5c4c84838f839ba304079450bf9bc7108",
+      "bytes": 2513
+    },
+    "/home/ogi-agent/github/ogi-phylo-rs-restriction/include/ogi_phylo/larch3_rs_induced.hpp": {
+      "sha256": "8f29a58c5bd0494efec211b98583da8f2175af94ba6bc4a8038df05c58210919",
+      "bytes": 503
+    },
+    "/home/ogi-agent/github/ogi-phylo-rs-restriction/include/ogi_phylo/rs_local_session.hpp": {
+      "sha256": "bd547641f0a1661752c0da5d1e7b408f035c6e30cd966fcb6f61af8b5e6e7b1d",
+      "bytes": 7753
+    },
+    "/home/ogi-agent/github/ogi-phylo-rs-restriction/include/ogi_phylo/larch3_frontend.hpp": {
+      "sha256": "f2cdce6e032c4eca55d82c1fc6db6e2a9bd7367abaa7fe24faddaedc07a9b0c6",
+      "bytes": 4171
+    },
+    "/home/ogi-agent/github/ogi-phylo-rs-restriction/include/ogi_phylo/larch3_rs_refinement.hpp": {
+      "sha256": "ebdee175c59578f17fa12ddc36fbb69cfb0522ccb3c355a8a59f6d1c76a731b4",
+      "bytes": 923
+    }
+  },
+  "public_declaration_ranges": {
+    "/home/ogi-agent/github/ogi-phylo-rs-restriction/include/ogi_phylo/larch3_workspace.hpp": {
+      "file": {
+        "sha256": "ceec59929c4aedc56d71449bdf46a84c4698ec58049e6a984def885ba9b5d515",
+        "bytes": 310119
+      },
+      "ranges": [
+        [
+          223,
+          226
+        ],
+        [
+          254,
+          328
+        ],
+        [
+          3803,
+          3820
+        ],
+        [
+          3824,
+          3855
+        ]
+      ]
+    },
+    "/home/ogi-agent/github/ogi-phylo-rs-restriction/include/ogi_phylo/rs_local_contributors.hpp": {
+      "file": {
+        "sha256": "8fa1e7027dfa6dcd40be1ebfbb807f666f1400cf7d3b85f70b20db5a0970bed5",
+        "bytes": 22585
+      },
+      "ranges": [
+        [
+          1,
+          94
+        ],
+        [
+          264,
+          301
+        ]
+      ]
+    },
+    "/home/ogi-agent/github/ogi-phylo-rs-restriction/include/ogi_phylo/larch3.hpp": {
+      "file": {
+        "sha256": "bfc433cc6c5cb1bb5b11061e640e501ed12d8645ff047e85fc23c06e261e9a94",
+        "bytes": 97
+      },
+      "ranges": [
+        [
+          1,
+          4
+        ]
+      ]
+    }
+  },
+  "normative_public_doc": {
+    "/home/ogi-agent/github/ogi-phylo-rs-restriction/docs/RS-INDUCED-GRAMMAR.md": {
+      "sha256": "c53f500e5f50b1793999436376e04ad3a737bc0fcaf43a191b70330373b78f69",
+      "bytes": 6035
+    }
+  },
+  "public_direction_context_only": [
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-rs-restriction/RS-OPTIMIZER.md",
+      "view": "grep induced paragraphs191..196; historical unfinished-frontier wording is superseded by the new public API/doc, not a refusal premise"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-rs-restriction/RS-DIRECTION.md",
+      "view": "grep induced paragraphs2136..2148 and2667..2679 only"
+    },
+    {
+      "path": "/home/ogi-agent/github/ogi-phylo-rs-restriction/MACHINE-SESSION.md",
+      "view": "scoped grep induced returned no matches; no machine implementation read"
+    }
+  ],
+  "closed_originals": [
+    "/home/ogi-agent/github/ogi-phylo-app376/tests/test_larch3_rs_local_parts_original.cpp selected usage sections1..125,205..250,250..360",
+    "/home/ogi-agent/github/ogi-phylo-app376/tests/app387_original/fixture.hpp",
+    "/home/ogi-agent/github/ogi-phylo-app376/tests/app387_original/closed-dependency-pins.json",
+    "/home/ogi-agent/github/ogi-phylo-app376/tests/app385_enrichment/fixture.hpp selected transport/class-binding/role ranges73..103,115..140"
+  ],
+  "incidental_private_declarations": "Private state/storage forward declarations and trivial accessors appeared inside approved public SDK headers; none is an expected numerical/algorithmic premise. No private implementation header or selected Producer body was read.",
+  "forbidden_exposure": {
+    "selected_Producer_CPP_private_Source_packets_diffs_reviews_raw_ELFs": 0,
+    "agent_metadata_tree_thread_status": 0,
+    "author_native_build_configure_preprocess_probe_scorer_execution_import_AST": 0,
+    "author_W_edits_commits_spawn": 0
+  },
+  "Root_Source_first_attestation": "Root reported production eb6bd44 reviewed and Release library compiled before Original integration/runtime. Source formatting-only warning cleanup is Root-owned; no Source gate/review packet/body acquired."
+}

@@ -1,39 +1,42 @@
 {
-  "scope": "Root-authorized narrow admitted-report cap-agreement guard. No phase-work sum or W ceiling weakened.",
+  "scope": "Root-authorized authored consumed-command count correction only, plus explicit public admission/count checks. No native/kernel/science/policy/budget invocation changed.",
   "prior_freeze": {
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v3/FREEZE.json": {
-      "sha256": "9e75811b43e92498a0828308261e4acffee080ab302e0b12f205e3992ef1be08",
-      "bytes": 11986
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/FREEZE.json": {
+      "sha256": "f0b7089932679555d572966d94265c0562174f714e281a162d85a70dde3c8ce4",
+      "bytes": 12140
     }
   },
   "prior_review": {
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v3/PEER-REVIEW-frontend-v3.json": {
-      "sha256": "17e93bf29ab9172c3076bc59614928925d378b2ac26f77e15d2cc735bce80cee",
-      "bytes": 4003
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/PEER-REVIEW-frontend-v4.json": {
+      "sha256": "808e5b5954fcb63750c445aabe9b879209ac14e165bf7188201094b618213f62",
+      "bytes": 4641
     }
   },
-  "preserved_before_v3": "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/before-v3",
+  "preserved_before_v4": "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/before-v4",
   "changed": {
-    "induced_frontend_fixture.hpp": {
+    "test_rs_induced_frontend_original.cpp": {
       "before": {
-        "sha256": "b2597505c75e427be39c73877cc32ca4005ecef42955f8c7798a9c7957455767",
-        "bytes": 19934
+        "sha256": "aaa31f34f91d15c7c3efd9f0de590e3127b69351a9ce8009366a4c5ab3c7fa21",
+        "bytes": 28649
       },
       "after": {
-        "sha256": "53cd87df906402ea369ce47bcae53b3b1869a818784fe751d005b40216e84ecd",
-        "bytes": 19950
+        "sha256": "caecc1870f48e05e410c48fedb638c9aa6be44053014b8a3a324081fa1eca36f",
+        "bytes": 29749
+      }
+    },
+    "README.md": {
+      "before": {
+        "sha256": "75aa2c511493217d1cfd5b947817242bb0ac4e83c981b00d4fc3e0bca83b44ee",
+        "bytes": 8630
+      },
+      "after": {
+        "sha256": "de21acb173534d0e2b09f29268d64e9ce44e8df4a5b4d3350f6190f28afeff4d",
+        "bytes": 9420
       }
     }
   },
-  "exact_replacement": {
-    "before": "&&q.work<=q.work_limit&&q.work_limit==q.effective.work.max_work);",
-    "after": "&&q.work<=q.work_limit&&(!q.attempted||q.work_limit==q.effective.work.max_work));",
-    "count": 1
-  },
-  "whole_helper_exact_inverse": true,
   "held_files": [
-    "test_rs_induced_frontend_original.cpp",
-    "README.md",
+    "induced_frontend_fixture.hpp",
     "registration.cmake",
     "READLIST.json",
     "app387_original/fixture.hpp",
@@ -43,22 +46,19 @@
   ],
   "held_public_snapshots": 11,
   "patches": {
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/forward.patch": {
-      "sha256": "74eb7709cc8f45c1a9f92faac1ddde639ddc5b07266176fca710e8367f7c62fe",
-      "bytes": 3124
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/forward.patch": {
+      "sha256": "22f1e9dbf0a31cb40c2fa4844c084d811150f4854bcb7a11b14dc291e4832739",
+      "bytes": 18770
     },
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v4/inverse.patch": {
-      "sha256": "cdd77603627a92eb10dadb9be801067d49037aec09ba3cf0a9f4ab3cd3360230",
-      "bytes": 3124
+    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/original-induced-frontend-v5/inverse.patch": {
+      "sha256": "153e0b3fb47b6ec9dd327da5e47ee3cd407571db987d89ef6fa0f006b7abbdfc",
+      "bytes": 18770
     }
   },
-  "Own_Original_diagnostic": {
-    "/home/ogi-agent/github/ogi-phylo-results/rs-induced-restriction.m7br48qa/diagnostic-frontend1.log": {
-      "sha256": "e653c19af54b85c8bb52824e82489803246c2164ce74ea8b556f063b3b3d442a",
-      "bytes": 917
-    }
-  },
-  "identified_callsite": "Main line22: the induced diagnostic called while the caller owns an open numerical prepared refinement, after three successful native calls. This is a real unadmitted precondition refusal, not a constructed zero event.",
-  "public_contract": "The pinned public doc constrains initially admitted work_limit/effective agreement. attempted=false default kernel fields have no admitted-cap authority. Guard only that equality by q.attempted; phase sum and work<=work_limit remain unconditional. Existing held-case nocharge, no observer, live preparation, withdrawn certificate and all positive cap checks remain exact.",
-  "author_native_Production_private_Source_ELF_W_actions": 0
+  "whole_non_authored_CPP_exact_recovery": true,
+  "preserved_literal_inputs_and_summary_accounting_predicate_counts": true,
+  "additional_nocharge_classifier_predicate": true,
+  "admission_law": "Known valid-owner/current-revision/positive-limit malformed CSV and WORK1 require attempted1/C1. Variable escape/NUL classify using actual readiness/emitted attempted flag, exact C matching and nocharge if pre-admission. Success then admitted malformed query requires C2. Syntax/stale/type/name/numeric pre-admission remain C0. Same-submission sticky redispatch versus NEW machine requests explicitly separate.",
+  "failure_preservation": "Root owns failed-R-frontend2 ELF/raw capsule. Author did not acquire it or any Producer Source/private raw; only own frozen Original/public MACHINE contract/Root public clarification used.",
+  "author_native_Source_private_ELF_W_actions": 0
 }
