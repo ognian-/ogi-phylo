@@ -26,6 +26,38 @@ struct native_context_event {
   bool root_changed{};
 };
 using native_context_observer=void(*)(void*,const native_context_event&) noexcept;
+inline constexpr uint64_t native_context_max_outcomes=16;
+struct native_context_outcome_limits {
+  // Count includes the mandatory primary output. Zero/one disables extras.
+  // Regret is checked again against the FINAL exact primary score.
+  uint64_t max_count{4},max_regret{8},max_bytes{uint64_t{32}<<20},max_work{10000000};
+  // Aggregate allowance for all EXTRA whole publications; the primary keeps
+  // its existing independent max_publication_work allowance.
+  uint64_t max_publication_work{600000000000ULL};
+};
+struct native_context_outcome {
+  // Additional outcomes are numbered from one; primary is ordinary output.
+  // Origin is an accepted arrival or a restart's finished state. Completion
+  // flags retain the full/sampled/capped distinction from that restart.
+  uint64_t index{},start{},step{},generator_seed{},score{},ua_score{},separation{};
+  native_context_event_kind origin{};native_context_stop stop{native_context_stop::none};
+  bool completed{},complete_neighborhood{},sampled_no_gain{};
+  uint64_t publication_work{},publication_ns{},copy_bytes{};
+  fitch_metrics assignment{};fitch_validation_metrics verification{};
+};
+// Each additional graph is freshly whole-Fitch assigned and verified. This is
+// a synchronous read-only lease, destroyed after return. It shares the primary
+// output provider, so it must not be moved, retained, or used to mutate any
+// invocation provider/input. Saving or cloning into a distinct caller-owned
+// provider is permitted. False stops extras and records SINK_ERROR; primary
+// success and its published/whole_verified authority are preserved.
+using native_context_outcome_sink=bool(*)(void*,const graph&,const native_context_outcome&,error&) noexcept;
+struct native_context_outcome_report {
+  uint64_t candidates{},admitted{},duplicates{},regret_rejected{},capacity_rejected{},retired{};
+  uint64_t retained{},published{},sink_calls{},work{},copy_bytes{},peak_bytes{},retired_bytes{},retention_ns{},publication_work{},publication_ns{},sink_ns{};
+  error retention_error{},publication_error{},sink_error{};
+  bool enabled{},refused{};
+};
 struct native_context_limits {
   native_context_engine engine{native_context_engine::automatic};
   // Zero selects8/20 for <=50 leaves or5/12 above. Counts include identity.
@@ -37,6 +69,8 @@ struct native_context_limits {
   // numerical cap; it never refills the local search allowance.
   uint64_t max_publication_work{600000000000ULL};
   native_context_observer observer{};void* observer_context{};
+  native_context_outcome_limits outcomes{};
+  native_context_outcome_sink outcome_sink{};void* outcome_context{};
 };
 struct native_context_start_report {
   uint64_t seed{},initial_score{},final_score{},rounds{},trials{},accepted{},nni_accepted{},spr_accepted{};
@@ -52,6 +86,7 @@ struct native_context_report {
   uint64_t trials{},accepted{},nni_accepted{},spr_accepted{},root_changes{},work{},preparation_work{},search_work{};
   uint64_t baseline_constant{},copy_bytes{},cache_hits{},publication_work{},prepare_ns{},search_ns{},publication_ns{},total_ns{};
   fitch_metrics assignment{};fitch_validation_metrics verification{};
+  native_context_outcome_report outcomes{};
   bool attempted{},prepared{},completed{},published{},improved{},cancelled{},whole_verified{};
 };
 // One native ordinary TREE, exact immutable exterior and original terminal
@@ -88,6 +123,19 @@ struct native_context_report {
 // independently bounded whole publication are outside that numerical counter.
 // Fresh output is independently whole-Fitch assigned and verified, preserving
 // exact leaf/reference observations and collapsed exterior topology.
+// Optional bounded retention samples accepted arrivals and finished states,
+// using a separate capped local provider/work allowance, never whole trees per
+// move. Exact unordered rooted keys preserve unary/n-ary shape and stable leaf
+// identities. A rooted-clade multiset distance ranks structural diversity (a
+// heuristic, not a score bound). Primary best is always represented separately.
+// No sink, or max_count<=1, has the old best-only behavior. Optional invalid
+// limits, exhausted retention, extra publication, or sink errors are reported
+// under OUTCOMES without changing descent, primary error, or the return value.
+// SEARCH_NS excludes retention; primary PUBLICATION_NS excludes extras. The
+// outcome report times retention, extra publication and sink calls separately.
+// Retention refusal discards optional snapshots; RETAINED includes primary on
+// primary success, PUBLISHED counts only successful extra whole publications,
+// and SINK_CALLS counts callback invocations (including a refused callback).
 bool search_native_context(const graph& witness,uint64_t target,memory_budget& owner,memory_budget& scratch,
     graph& output,const load_options& output_options,native_context_limits,
     native_context_report&,error&,ogi::stop_token={}) noexcept;

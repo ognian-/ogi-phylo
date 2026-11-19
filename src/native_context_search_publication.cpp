@@ -26,38 +26,40 @@ int reference_base(const graph& source,int32_t position) noexcept {
 }
 }
 
-bool state::publish(graph& output,const load_options& requested) noexcept {
+bool state::publish_local(const local_node* local_nodes,size_t local_count,uint64_t local_root,uint64_t expected_score,
+    graph& output,const load_options& requested,uint64_t work_limit,publication_result& publication,error& problem) noexcept {
+  error& err=problem;
   const auto started=clock_ns();
-  struct elapsed {uint64_t& result;uint64_t start;~elapsed(){result=clock_ns()-start;}} timed{report.publication_ns,started};
-  report.published=report.whole_verified=false;
-  publication_meter work{limits.max_publication_work,0,err,cancellation};
+  struct elapsed {uint64_t& result;uint64_t start;~elapsed(){result=clock_ns()-start;}} timed{publication.ns,started};
+  publication={};
+  publication_meter work{work_limit,0,err,cancellation};
   struct spent_footer {
     uint64_t& result;const publication_meter& work;~spent_footer(){result=work.spent;}
-  } observed_work{report.publication_work,work};
+  } observed_work{publication.work,work};
   if(!requested.memory||requested.memory==witness.memory||requested.memory==&owner||requested.memory==&scratch||
      &owner==&scratch||&owner==witness.memory||&scratch==witness.memory||
      requested.root_boundary.storage||requested.root_boundary.genome.id||requested.root_boundary.genome.count||
      &output==&witness||output.memory||output.finalized||output.nodes.size()||output.edges.size()||
-     !limits.max_publication_work||limits.max_publication_work==none||
+     !work_limit||work_limit==none||
      !witness.finalized||target>=witness.nodes.size()||target==witness.root||
      member.size()!=witness.nodes.size()||!member[size_t(target)]||
-     best_nodes.size()!=slots||best_root>=slots||!best_nodes[size_t(best_root)].active||
-     best_nodes[size_t(best_root)].parent!=none)
+     !local_nodes||local_count!=slots||local_root>=slots||!local_nodes[size_t(local_root)].active||
+     local_nodes[size_t(local_root)].parent!=none)
     return fail(err,errc::invalid_graph,target,"native context publication needs a retained local tree and fresh distinct output");
 
   if(!work.take(0))return false;
   buffer<uint8_t> local_seen{scratch,true},leaf_seen{scratch,true};
   buffer<uint64_t> local_order{scratch,true};
   if(!local_seen.resize(size_t(slots),err)||!leaf_seen.resize(witness.nodes.size(),err)||
-     !local_order.reserve(size_t(slots),err)||!local_order.push(best_root,err))return false;
+     !local_order.reserve(size_t(slots),err)||!local_order.push(local_root,err))return false;
   uint64_t local_leaves{},local_inners{},initial_members{},absolute_leaf_records{};
   int64_t maximum_source_id{-1};
   for(size_t at=0;at<local_order.size();++at){
     if(!work.take())return false;
     const auto id=local_order[at];
-    if(id>=slots||local_seen[size_t(id)]||!best_nodes[size_t(id)].active)
+    if(id>=slots||local_seen[size_t(id)]||!local_nodes[size_t(id)].active)
       return fail(err,errc::invalid_graph,id,"native context retained topology repeats an inactive node");
-    local_seen[size_t(id)]=1;const auto& node=best_nodes[size_t(id)];
+    local_seen[size_t(id)]=1;const auto& node=local_nodes[size_t(id)];
     if(node.witness_leaf!=none){
       if(node.witness_leaf>=witness.nodes.size()||!member[size_t(node.witness_leaf)]||
          witness.nodes[node.witness_leaf].kind!=node_kind::leaf||leaf_seen[size_t(node.witness_leaf)]||
@@ -68,10 +70,10 @@ bool state::publish(graph& output,const load_options& requested) noexcept {
       if(!node.children||node.first==none||node.last==none)
         return fail(err,errc::invalid_graph,id,"native context retained inner node has no children");
       ++local_inners;uint64_t previous=none,count{};
-      for(auto child=node.first;child!=none;child=best_nodes[size_t(child)].next){
+      for(auto child=node.first;child!=none;child=local_nodes[size_t(child)].next){
         if(!work.take())return false;
-        if(child>=slots||++count>node.children||!best_nodes[size_t(child)].active||
-           best_nodes[size_t(child)].parent!=id||best_nodes[size_t(child)].previous!=previous)
+        if(child>=slots||++count>node.children||!local_nodes[size_t(child)].active||
+           local_nodes[size_t(child)].parent!=id||local_nodes[size_t(child)].previous!=previous)
           return fail(err,errc::invalid_graph,id,"native context retained child chain is invalid");
         if(!local_order.push(child,err))return false;previous=child;
       }
@@ -81,7 +83,7 @@ bool state::publish(graph& output,const load_options& requested) noexcept {
   }
   for(uint64_t id=0;id<slots;++id){
     if(!work.take())return false;
-    if(best_nodes[size_t(id)].active&&!local_seen[size_t(id)])
+    if(local_nodes[size_t(id)].active&&!local_seen[size_t(id)])
       return fail(err,errc::invalid_graph,id,"native context retained topology has an unreachable node");
   }
   for(uint64_t id=0;id<witness.nodes.size();++id){
@@ -133,9 +135,9 @@ bool state::publish(graph& output,const load_options& requested) noexcept {
     if(item.local){
       if(item.id>=slots||!local_seen[size_t(item.id)])
         return fail(err,errc::invalid_graph,item.id,"native context whole walk lost a local node");
-      const auto& node=best_nodes[size_t(item.id)];
+      const auto& node=local_nodes[size_t(item.id)];
       uint64_t clade{};
-      for(auto child=node.first;child!=none;child=best_nodes[size_t(child)].next){
+      for(auto child=node.first;child!=none;child=local_nodes[size_t(child)].next){
         if(!work.take()||!order.push({child,at,1,true,clade++},err))return false;
       }
     }else{
@@ -150,7 +152,7 @@ bool state::publish(graph& output,const load_options& requested) noexcept {
         if(eid>=witness.edges.size()||witness.edges[eid].parent!=item.id)
           return fail(err,errc::invalid_graph,item.id,"native context source child edge is invalid");
         const auto& edge=witness.edges[eid];
-        if(edge.child==target){if(!order.push({best_root,at,edge.weight,true,edge.clade},err))return false;}
+        if(edge.child==target){if(!order.push({local_root,at,edge.weight,true,edge.clade},err))return false;}
         else if(!order.push({edge.child,at,edge.weight,false,edge.clade},err))return false;
       }
     }
@@ -173,7 +175,7 @@ bool state::publish(graph& output,const load_options& requested) noexcept {
     if(!work.take())return false;
     const auto item=order[at];uint64_t leaf=none;
     if(item.local){
-      const auto& local=best_nodes[size_t(item.id)];leaf=local.witness_leaf;
+      const auto& local=local_nodes[size_t(item.id)];leaf=local.witness_leaf;
       if(leaf!=none)raw.nodes[at]=witness.nodes[leaf];
       else{raw.nodes[at]={};raw.nodes[at].source_id=int64_t(fresh++);raw.nodes[at].kind=node_kind::inner;}
     }else{raw.nodes[at]=witness.nodes[item.id];if(raw.nodes[at].kind==node_kind::leaf)leaf=item.id;}
@@ -213,7 +215,7 @@ bool state::publish(graph& output,const load_options& requested) noexcept {
     return fail(err,errc::resource_limit,work.spent,"native context publication assembly exhausted numerical reservation");
   if(!work.take(0)||!finalize_graph(raw,raw_options,err))return false;
   for(size_t at=0;at<order.size();++at){
-    const auto item=order[at];const auto leaf=item.local?best_nodes[size_t(item.id)].witness_leaf:
+    const auto item=order[at];const auto leaf=item.local?local_nodes[size_t(item.id)].witness_leaf:
       witness.nodes[item.id].kind==node_kind::leaf?item.id:none;
     if(leaf==none)continue;
     int compare{};if(!work.take()||!raw.genome_storage.compare(raw.nodes[at].genome,witness.genome_storage,
@@ -230,19 +232,33 @@ bool state::publish(graph& output,const load_options& requested) noexcept {
     .emission=fitch_emission::transition_journal,.max_journal_entries=plan.mutations?plan.mutations:1};
   tree_fitch independent;
   if(!work.take(0)||!independent.initialize(raw,query_options,err))return false;
-  const bool assigned=independent.reassign(output,requested,algorithm,report.assignment,err);
+  const bool assigned=independent.reassign(output,requested,algorithm,publication.assignment,err);
   // These cells have already executed, including a failed pass's prefix.
   // Account them before observing a new cancellation or returning its error.
-  if(!work.account(report.assignment.node_site_cells)||!assigned||!work.take(0))return false;
-  const bool verified=independent.verify(output,query_options,algorithm,err,&report.verification);
-  if(!work.account(report.verification.node_site_cells)||!verified||!work.take(0))return false;
-  if(report.assignment.score!=best_score||report.verification.score!=best_score||
-     report.assignment.ua_score!=report.verification.ua_score||
-     output.mutations.size()!=best_score||output.alleles.size()!=best_score)
-    return fail(err,errc::invalid_graph,best_score,"native context score and independent whole Fitch disagree");
-  if(!plus(report.copy_bytes,copied,err)||!plus(report.copy_bytes,report.assignment.payload_copied_bytes,err))return false;
-  report.score=report.verification.score;report.ua_score=report.verification.ua_score;
-  report.improved=report.score<report.initial_score;report.published=report.whole_verified=true;
+  if(!work.account(publication.assignment.node_site_cells)||!assigned||!work.take(0))return false;
+  const bool verified=independent.verify(output,query_options,algorithm,err,&publication.verification);
+  if(!work.account(publication.verification.node_site_cells)||!verified||!work.take(0))return false;
+  if(publication.assignment.score!=expected_score||publication.verification.score!=expected_score||
+     publication.assignment.ua_score!=publication.verification.ua_score||
+     output.mutations.size()!=expected_score||output.alleles.size()!=expected_score)
+    return fail(err,errc::invalid_graph,expected_score,"native context score and independent whole Fitch disagree");
+  if(!plus(publication.copy_bytes,copied,err)||!plus(publication.copy_bytes,publication.assignment.payload_copied_bytes,err))return false;
+  publication.score=publication.verification.score;publication.ua_score=publication.verification.ua_score;
+  publication.published=publication.whole_verified=true;
   err={};return true;
+}
+bool state::publish(graph& output,const load_options& requested) noexcept {
+  publication_result publication{};
+  const bool success=publish_local(best_nodes.data(),best_nodes.size(),best_root,best_score,
+    output,requested,limits.max_publication_work,publication,err);
+  report.publication_ns=publication.ns;report.publication_work=publication.work;
+  report.assignment=publication.assignment;report.verification=publication.verification;
+  report.published=publication.published;report.whole_verified=publication.whole_verified;
+  if(!success)return false;
+  if(!arithmetic(report.copy_bytes,publication.copy_bytes)){
+    report.published=report.whole_verified=false;return false;
+  }
+  report.score=publication.score;report.ua_score=publication.ua_score;
+  report.improved=report.score<report.initial_score;return true;
 }
 }

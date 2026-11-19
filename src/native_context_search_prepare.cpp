@@ -14,7 +14,7 @@ state::state(const graph& w,uint64_t t,memory_budget& o,memory_budget& s,native_
   member{o,true},raw_masks{o,true},raw_outside{o,true},raw_weights{o,true},active_rows{o,true},patterns{o,true},words{o,true},
   leaf_planes{o,true},outside_planes{o,true},column_weights{o,true},identity{o,true},nodes{o,true},best_nodes{o,true},
   masks{o,true},trial_masks{o,true},costs{o,true},trial_costs{o,true},dirty{o,true},done{o,true},dirty_list{o,true},
-  remaining{o,true},queue{o,true},pool{o,true},key{o,true},keys{o,true},key_offsets{o,true},key_counts{o,true},minimum{o,true},sort_children{o,true},began{clock_ns()}{}
+  remaining{o,true},queue{o,true},pool{o,true},key{o,true},keys{o,true},key_offsets{o,true},key_counts{o,true},minimum{o,true},sort_children{o,true},outcomes{l.outcomes},began{clock_ns()}{}
 bool state::arithmetic(uint64_t& a,uint64_t b) noexcept {return checked_add(a,b,a)||fail(err,errc::overflow,a,"native context sum overflows");}
 bool state::take(uint64_t n) noexcept {
   if(halted)return false;

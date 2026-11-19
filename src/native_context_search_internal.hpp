@@ -10,6 +10,32 @@ struct pattern {uint64_t row{},weight{};};
 struct word {uint64_t valid{},uniform{};};
 struct saved_node {uint64_t id{};local_node value{};};
 struct edit {saved_node saved[16]{};size_t count{};uint64_t root{},old_changed{none},graft{none};bool active{};};
+struct publication_result {
+  uint64_t score{},ua_score{},copy_bytes{},work{},ns{};
+  fitch_metrics assignment{};fitch_validation_metrics verification{};
+  bool published{},whole_verified{};
+};
+struct state;
+struct retained_outcome {
+  native_context_outcome provenance{};uint64_t root{},key_count{},clade_count{};bool active{};
+};
+struct outcome_store {
+  memory_budget memory;
+  buffer<local_node> topologies;
+  buffer<uint64_t> keys,clades,order,minimum,stack,children,key,bits,clade_ids,signature;
+  retained_outcome records[native_context_max_outcomes]{};
+  uint64_t selected[native_context_max_outcomes]{},selected_count{},slots{},leaf_words{},key_stride{},clade_stride{},count{},key_count{},clade_count{};
+  bool active{};
+  explicit outcome_store(native_context_outcome_limits) noexcept;
+  bool take(state&,uint64_t=1) noexcept;void refuse(state&,error) noexcept;
+  void release(state&) noexcept;
+  void initialize(state&) noexcept;bool describe(state&,const local_node*,uint64_t) noexcept;
+  bool compare_rows(state&,const uint64_t*,const uint64_t*,int&) noexcept;
+  bool distance(state&,const uint64_t*,uint64_t,const uint64_t*,uint64_t,uint64_t&) noexcept;
+  bool equal_key(state&,uint64_t,bool&) noexcept;
+  void observe(state&,native_context_event_kind,uint64_t,uint64_t) noexcept;
+  void finish(state&) noexcept;void publish(state&,const load_options&) noexcept;
+};
 struct state {
   const graph& witness;uint64_t target;memory_budget& owner;memory_budget& scratch;
   native_context_limits limits;native_context_report& report;error& err;ogi::stop_token cancellation;
@@ -22,6 +48,7 @@ struct state {
   buffer<local_node> identity,nodes,best_nodes;
   buffer<uint64_t> masks,trial_masks,costs,trial_costs,dirty,done,dirty_list,remaining,queue,pool;
   buffer<uint64_t> key,keys,key_offsets,key_counts,minimum,sort_children;
+  outcome_store outcomes;
   uint64_t root{},identity_root{},best_root{},slots{},word_count{},base_internal{},current_score{},best_score{},generation{},rng{},began{};
   bool halted{},preparing{true};
   state(const graph&,uint64_t,memory_budget&,memory_budget&,native_context_limits,native_context_report&,error&,ogi::stop_token) noexcept;
@@ -36,6 +63,8 @@ struct state {
   bool query(uint64_t,uint64_t,bool,uint64_t&,bool&) noexcept;
   bool accept_pair(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,bool) noexcept;
   bool full_round(uint64_t,uint64_t,bool&) noexcept;bool nni_round(uint64_t,uint64_t,bool&) noexcept;bool sampled_round(uint64_t,uint64_t,bool&) noexcept;
-  bool search() noexcept;bool publish(graph&,const load_options&) noexcept;uint64_t draw(uint64_t) noexcept;
+  bool search() noexcept;bool publish(graph&,const load_options&) noexcept;
+  bool publish_local(const local_node*,size_t,uint64_t,uint64_t,graph&,const load_options&,uint64_t,publication_result&,error&) noexcept;
+  uint64_t draw(uint64_t) noexcept;
 };
 }

@@ -151,8 +151,8 @@ bool compute_dag_witness_tension(const dag_fitch_chart& pattern_basis,
      observations.edges.size()>limits.max_source_edges||wn>limits.max_witness_nodes||wn>limits.max_rows)
     return fail(err,errc::resource_limit,0,"witness tension input exceeds caps");
   if(!pattern_basis.inspect(basis,err))return false;
-  if(!basis.initialized||!basis.completed||!basis.optimal||!basis.relaxation_complete||basis.nodes!=sn||basis.edges!=se||basis.sites!=observations.reference_sequence.size)
-    return fail(err,errc::invalid_graph,0,"witness tension requires complete matching pattern basis");
+  if(!basis.pattern_descriptors_ready||!pattern_basis.is_pattern_basis_for(source,observations)||basis.nodes!=sn||basis.edges!=se||basis.sites!=observations.reference_sequence.size)
+    return fail(err,errc::invalid_graph,0,"witness tension requires complete original descriptors for these captured graphs");
   if(basis.patterns>limits.max_patterns)return fail(err,errc::resource_limit,0,"witness tension pattern cap exhausted");
   rows.clear();m={};err={};m.attempted=true;m.source_nodes=sn;m.source_edges=se;m.witness_nodes=wn;m.witness_edges=we;
   m.checked_witness_total=checked_total;m.sites=basis.sites;m.patterns=basis.patterns;const auto began=clock_ns();
@@ -169,13 +169,13 @@ bool compute_dag_witness_tension(const dag_fitch_chart& pattern_basis,
       return fail(err,errc::invalid_graph,0,"witness tension requires ordinary complete TREE");
     buffer<uint64_t> source_leaves{query,true},observation_leaves{query,true},witness_leaves{query,true};
     buffer<uint64_t> reverse{query,true},position{query,true},parents{query,true};buffer<uint8_t> selected{query,true};
-    buffer<frame> stack{query,true};buffer<costs> plane{query,true};buffer<dag_fitch_chart_profile_cell> patterns{query,true};
+    buffer<frame> stack{query,true};buffer<costs> plane{query,true};buffer<dag_fitch_chart_pattern_descriptor> patterns{query,true};
     struct payload_observer {
       dag_witness_tension_metrics& m;const buffer<uint64_t>& a;const buffer<uint64_t>& b;const buffer<uint64_t>& c;
       const buffer<uint64_t>& d;const buffer<uint64_t>& e;const buffer<uint64_t>& f;const buffer<uint8_t>& g;
-      const buffer<frame>& h;const buffer<costs>& i;const buffer<dag_fitch_chart_profile_cell>& j;
+      const buffer<frame>& h;const buffer<costs>& i;const buffer<dag_fitch_chart_pattern_descriptor>& j;
       ~payload_observer(){m.scratch_payload_bytes=(a.capacity()+b.capacity()+c.capacity()+d.capacity()+e.capacity()+f.capacity())*sizeof(uint64_t)+
-        g.capacity()+h.capacity()*sizeof(frame)+i.capacity()*sizeof(costs)+j.capacity()*sizeof(dag_fitch_chart_profile_cell);}
+        g.capacity()+h.capacity()*sizeof(frame)+i.capacity()*sizeof(costs)+j.capacity()*sizeof(dag_fitch_chart_pattern_descriptor);}
     } payload{m,source_leaves,observation_leaves,witness_leaves,reverse,position,parents,selected,stack,plane,patterns};
     if(!profile(source,source_leaves,work)||!profile(observations,observation_leaves,work)||!profile(witness,witness_leaves,work)||
        !same_reference(source,observations,work)||!same_reference(source,witness,work))return false;
@@ -229,7 +229,7 @@ bool compute_dag_witness_tension(const dag_fitch_chart& pattern_basis,
     }
     if(rows.size()!=wn)return fail(err,errc::invalid_graph,0,"witness tension preorder misses nodes");m.rows=rows.size();
     if(!work.initialize(patterns,size_t(m.patterns),m.patterns,m.preparation_work))return false;
-    size_t copied{};if(!pattern_basis.copy_profile(source_leaves[0],0,0,patterns.data(),patterns.size(),copied,err))return false;
+    size_t copied{};if(!pattern_basis.copy_patterns(0,patterns.data(),patterns.size(),copied,err))return false;
     if(copied!=patterns.size())return fail(err,errc::invalid_graph,0,"witness tension pattern descriptors incomplete");
     uint64_t weight_sum{},previous_site{};
     for(size_t i=0;i<patterns.size();++i){if(!work.take(1,m.preparation_work))return false;const auto& p=patterns[i];
@@ -267,12 +267,13 @@ bool compute_dag_witness_tension(const dag_fitch_chart& pattern_basis,
         return err.code!=errc::none?false:fail(err,errc::overflow,pi,"witness tension weighted final total overflows");
       ++m.patterns_completed;
     }
-    if(m.initial_lower_bound!=basis.relaxed_lower_bound||m.final_clamped_total!=checked_total||m.initial_lower_bound>checked_total)
-      return fail(err,errc::invalid_graph,0,"witness tension original/final bound disagrees with checked basis");
+    if((basis.relaxation_complete&&m.initial_lower_bound!=basis.relaxed_lower_bound)||m.final_clamped_total!=checked_total||m.initial_lower_bound>checked_total)
+      return fail(err,errc::invalid_graph,0,"witness tension relaxed/final bound disagrees with checked witness or available relaxation");
     for(const auto& row:rows)if(!work.take(1,m.output_work)||!sum(m.tau_sum,row.tau,err))return false;
     if(m.tau_sum!=checked_total-m.initial_lower_bound)return fail(err,errc::invalid_graph,0,"witness tension does not telescope");
     if(!work.take(wn,m.output_work))return false;
     for(auto& row:rows)row.complete=true;
+    m.pattern_basis_relaxation_checked=basis.relaxation_complete;
     m.witness_total_verified=m.telescoping_verified=m.completed=true;return true;
   }();
   m.total_ns=clock_ns()-began;m.rows=rows.size();m.copy_bytes=query.tracked_copy_bytes()-copied_before;

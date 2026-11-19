@@ -23,6 +23,12 @@ struct dag_fitch_chart_metrics {
   uint64_t seeded_nodes{},completed_nodes{},current_node{__UINT64_MAX__},current_pattern{__UINT64_MAX__};
   uint64_t lower_bound{},relaxed_lower_bound{};
   bool paused{},terminal{},quota_reached{},lower_bound_available{},relaxation_complete{};
+  // Preparation observations, available before seed/frontier enumeration.
+  // Structural counts include UA. Payload sizes exclude allocation capacity,
+  // growth overlap, indexes and backpointers; they are not memory admission.
+  uint64_t source_child_groups{},source_alternative_groups{},max_group_alternatives{},max_node_child_groups{};
+  uint64_t pattern_payload_bytes{},sparse_pattern_payload_bytes{},seed_mask_payload_upper{},relaxed_plane_payload_bytes{};
+  bool pattern_descriptors_ready{},structural_metadata_ready{},seed_mask_payload_upper_available{},relaxed_plane_payload_available{};
 };
 struct dag_fitch_chart_node_metrics {
   // Same SOURCE-qualified subtree domain. Coherent/relaxed INSIDE values
@@ -38,6 +44,10 @@ struct dag_fitch_chart_frontier_row {uint64_t source_node{},ordinal{},state_id{}
 // including constant/all-reference sites. Reference A/C/G/T=0/1/2/3; mask bits
 // A/C/G/T=1/2/4/8. No per-pattern baseline is implied.
 struct dag_fitch_chart_profile_cell {uint64_t pattern{},representative_site{},weight{};uint8_t reference{},mask{};};
+// ORIGINAL observation descriptor, independent of any coherent frontier row.
+// Every original column contributes once to these positive weights, including
+// invariant/all-reference columns. No state mask or per-pattern cost is implied.
+struct dag_fitch_chart_pattern_descriptor {uint64_t pattern{},representative_site{},weight{};uint8_t reference{};};
 struct dag_fitch_chart_choice_row {uint64_t ordinal{},source_edge{},child_source_node{},child_state{};};
 struct dag_fitch_chart_witness_metrics {
   dag_fitch_chart_stop stop{dag_fitch_chart_stop::none};
@@ -90,10 +100,22 @@ class dag_fitch_chart {
   bool initialize(const graph& source,const graph& original_observations,memory_budget& owner,
       memory_budget& scratch,dag_fitch_chart_limits,dag_fitch_chart_metrics&,error&) noexcept;
   bool solve(memory_budget& scratch,dag_fitch_chart_metrics&,error&,ogi::stop_token={}) noexcept;
+  // Advance only the remaining seed events, stopping at the first coherent
+  // SOURCE parse before relaxed DP/frontier enumeration. An existing witness
+  // is a pure observation. Shares captured caps/counters and may return true
+  // incomplete without a witness. A seed is an upper bound, never a span optimum.
+  bool seed_witness(memory_budget& scratch,dag_fitch_chart_metrics&,error&,ogi::stop_token={}) noexcept;
   // Zero is pure observation. Positive quota is finite; solve drains this SAME
   // retained machine. No mid-pattern/candidate continuation is claimed.
   bool advance(uint64_t quota,memory_budget& scratch,dag_fitch_chart_metrics&,error&,ogi::stop_token={}) noexcept;
   bool inspect(dag_fitch_chart_metrics&,error&) const noexcept;
+  // Exact captured graph-object identities, not a mutation/generation check.
+  // Callers keep both borrowed graphs immutable until reset/destruction.
+  bool is_pattern_basis_for(const graph& source,const graph& original_observations) const noexcept;
+  // Available iff pattern_descriptors_ready, even with zero sites/patterns or
+  // after later enumeration stops. A partial/capped initialization is not ready.
+  // Pure bounded copy; first==end is valid, failure preserves cells/count.
+  bool copy_patterns(uint64_t first_pattern,dag_fitch_chart_pattern_descriptor*,size_t capacity,size_t& copied,error&) const noexcept;
   // Pure bounded copies: no allocation, WORK/copy debit, source refresh or
   // borrowed buffer. Failure preserves cells/count. Partial-node rows can have
   // baseline/backpointer improvements after advance; IDs are owner-local.

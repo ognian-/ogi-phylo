@@ -2,6 +2,7 @@
 #include <ogi_phylo/dag_witness_tension.hpp>
 #include <ogi_phylo/native_context_search.hpp>
 #include <ogi_phylo/dag_fitch_chart.hpp>
+#include <ogi_phylo/context_target_plan.hpp>
 #include <ogi_phylo/fitch.hpp>
 #include <ogi_phylo/input.hpp>
 #include <ogi_phylo/save_native.hpp>
@@ -130,23 +131,39 @@ bool compose_map(const graph& raw,const graph& fresh,const buffer<uint64_t>& raw
   }
   return queue.size()==raw.nodes.size()||fail(err,errc::invalid_graph,queue.size(),"node-map proof does not cover every node");
 }
-bool save(const graph& g,const char* prefix,const char* suffix,memory_budget& writer,error& err) noexcept {
+bool save(const graph& g,const char* prefix,const char* suffix,memory_budget& writer,error& err,uint64_t* bytes=nullptr) noexcept {
   char name[4096]{};if(!path(name,prefix,suffix,err))return false;
   native_save_metrics metrics{};const bool okay=save_native(g,name,writer,err,metrics);
+  if(bytes)*bytes=metrics.bytes_written;
   BEGIN("save",suffix);U("completed",okay);F(metrics.nodes);F(metrics.edges);F(metrics.mutations);F(metrics.bytes_written);F(metrics.total_ns);END();return okay;
 }
 struct cli_options {
   uint64_t rank{none},target{none},top{8},seed{3907},min_leaves{4},max_leaves{512};
+  uint64_t auto_min_leaves{32},auto_max_leaves{96},auto_hot_carriers{8},auto_targets{8},auto_coverage_targets{4},plan_work{100000000};
+  uint64_t retain{3},retain_regret{8},retain_bytes{uint64_t{32}<<20},retain_work{10000000};
   uint64_t small_starts{8},large_starts{5},full_sweeps{20},inc_phases{12},sample_destinations{40};
   uint64_t max_work{work_cap},max_trials{10000000},scan_ns{120000000000ULL},role_bytes{uint64_t{512}<<20},aggregate_bytes{uint64_t{16}<<30};
-  native_context_engine engine{native_context_engine::automatic};bool tension_only{},selection_set{};
+  native_context_engine engine{native_context_engine::automatic};bool tension_only{},price_only{},selection_set{},seed_basis{};
 };
 void usage(FILE* out) noexcept {
   fputs("usage: larch3-context-search INPUT PREFIX [options]\n"
-    "  --top N                 first N positive-tau proper clades (default 8; max 64)\n"
+    "  default selection: hot carriers -> affordable descendant contexts\n"
+    "  --auto-min-leaves N     automatic target band minimum (default 32)\n"
+    "  --auto-max-leaves N     automatic target band maximum (default 96)\n"
+    "  --auto-targets N        automatic target cap (default 8; max 64)\n"
+    "  --auto-hot-carriers N   positive-tau carrier cap (default 8; max 64)\n"
+    "  --auto-coverage-targets N maximal descendant coverage slots (default 4)\n"
+    "  --plan-work N           automatic planner work cap (default 100000000)\n"
+    "  --top N                 tau-only control: first N positive-tau clades (max 64)\n"
     "  --rank N                one zero-based rank in that same eligible tau order\n"
     "  --target N              one explicit current witness runtime node (tau may be zero)\n"
-    "  --tension-only          chart/verify/tension without context descent\n"
+    "  --basis exact|seed      exact family optimum or coherent seed UB (default exact)\n"
+    "  --price-only            bounded initialization/structural price; no solve/search\n"
+    "  --tension-only          verify/tension/plan without context descent\n"
+    "  --retain N              outcomes including primary (default 3; range 1..16)\n"
+    "  --retain-regret N       whole-score allowance above current best (default 8)\n"
+    "  --retain-bytes N        local retention byte cap (default 32 MiB)\n"
+    "  --retain-work N         local retention work cap (default 10000000)\n"
     "  --engine auto|full|incremental (auto: full through 50 leaves)\n"
     "  --min-leaves N          eligible target leaf minimum (default 4)\n"
     "  --max-leaves N          eligible target leaf maximum (default 512)\n"
@@ -160,7 +177,7 @@ void usage(FILE* out) noexcept {
     "  --max-trials N          finite context candidate cap per target (default 10000000)\n"
     "  --scan-seconds N        soft scan time cap per target (default 120; 0 disables)\n"
     "  --memory-bytes N        EACH owned role limit (default 512 MiB; 13 roles)\n"
-    "  --aggregate-bytes N     conservative role-limit sum cap (default 16 GiB)\n"
+    "  --aggregate-bytes N     role limits + retention cap (default 16 GiB)\n"
     "Outputs are exclusive files under PREFIX. Contexts share one fixed witness,\n"
     "may overlap, and receive separately declared budgets. Individual endpoints\n"
     "do not establish merged-family or global optimality.\n",out);
@@ -169,7 +186,15 @@ bool parse(int argc,char** argv,cli_options& out) noexcept {
   if(argc<3)return false;
   for(int i=3;i<argc;++i){
     const auto* arg=argv[i];if(!strcmp(arg,"--tension-only")){out.tension_only=true;continue;}
+    if(!strcmp(arg,"--price-only")){out.price_only=true;continue;}
     if(i+1==argc)return false;
+    if(!strcmp(arg,"--basis")){
+      const auto* value=argv[++i];
+      if(!strcmp(value,"exact"))out.seed_basis=false;
+      else if(!strcmp(value,"seed"))out.seed_basis=true;
+      else return false;
+      continue;
+    }
     if(!strcmp(arg,"--engine")){
       const auto* value=argv[++i];
       if(!strcmp(value,"auto"))out.engine=native_context_engine::automatic;
@@ -187,6 +212,16 @@ bool parse(int argc,char** argv,cli_options& out) noexcept {
       else if(!strcmp(arg,"--target"))out.target=value;
       else out.top=value;
     }else if(!strcmp(arg,"--seed"))out.seed=value;
+    else if(!strcmp(arg,"--auto-min-leaves"))out.auto_min_leaves=value;
+    else if(!strcmp(arg,"--auto-max-leaves"))out.auto_max_leaves=value;
+    else if(!strcmp(arg,"--auto-targets"))out.auto_targets=value;
+    else if(!strcmp(arg,"--auto-hot-carriers"))out.auto_hot_carriers=value;
+    else if(!strcmp(arg,"--auto-coverage-targets"))out.auto_coverage_targets=value;
+    else if(!strcmp(arg,"--plan-work"))out.plan_work=value;
+    else if(!strcmp(arg,"--retain"))out.retain=value;
+    else if(!strcmp(arg,"--retain-regret"))out.retain_regret=value;
+    else if(!strcmp(arg,"--retain-bytes"))out.retain_bytes=value;
+    else if(!strcmp(arg,"--retain-work"))out.retain_work=value;
     else if(!strcmp(arg,"--min-leaves"))out.min_leaves=value;
     else if(!strcmp(arg,"--max-leaves"))out.max_leaves=value;
     else if(!strcmp(arg,"--small-starts"))out.small_starts=value;
@@ -203,10 +238,15 @@ bool parse(int argc,char** argv,cli_options& out) noexcept {
   }
   const auto finite=[](uint64_t n) noexcept{return n&&n!=none;};uint64_t reserved{};
   return finite(out.top)&&out.top<=64&&finite(out.min_leaves)&&out.min_leaves<=out.max_leaves&&out.max_leaves<=max_nodes&&
+    finite(out.auto_min_leaves)&&out.auto_min_leaves<=out.auto_max_leaves&&out.auto_max_leaves<=max_nodes&&
+    finite(out.auto_targets)&&out.auto_targets<=64&&finite(out.auto_hot_carriers)&&out.auto_hot_carriers<=64&&
+    out.auto_coverage_targets<=out.auto_targets&&finite(out.plan_work)&&out.retain&&out.retain<=native_context_max_outcomes&&out.retain_regret!=none&&
+    finite(out.retain_bytes)&&finite(out.retain_work)&&
     finite(out.small_starts)&&out.small_starts<=native_context_max_starts&&finite(out.large_starts)&&out.large_starts<=native_context_max_starts&&
     finite(out.full_sweeps)&&out.full_sweeps<=100000&&finite(out.inc_phases)&&out.inc_phases<=100000&&
     finite(out.sample_destinations)&&out.sample_destinations<=100000&&finite(out.max_work)&&finite(out.max_trials)&&
-    finite(out.role_bytes)&&finite(out.aggregate_bytes)&&checked_mul(13,out.role_bytes,reserved)&&reserved<=out.aggregate_bytes;
+    finite(out.role_bytes)&&finite(out.aggregate_bytes)&&checked_mul(13,out.role_bytes,reserved)&&
+    checked_add(reserved,out.retain_bytes,reserved)&&reserved<=out.aggregate_bytes;
 }
 struct table_file {
   FILE* stream{};
@@ -298,13 +338,18 @@ bool rank_targets(const buffer<dag_witness_tension_row>& rows,const cli_options&
   return true;
 }
 bool selection_table(const char* prefix,const buffer<dag_witness_tension_row>& rows,
-    const buffer<uint64_t>& ranked,const buffer<uint64_t>& selected,error& err) noexcept {
+    const buffer<uint64_t>& ranked,const buffer<uint64_t>& selected,const buffer<context_target>& planned,error& err) noexcept {
   table_file file;if(!file.open(prefix,".selected.tsv",err))return false;
-  bool okay=fputs("ordinal\teligible_rank\twitness_runtime\tgrammar_source\tsubtree_leaves\ttau\n",file.stream)>=0;
+  bool okay=fputs("ordinal\teligible_rank\twitness_runtime\tgrammar_source\tsubtree_leaves\ttau\tautomatic\tcarrier_row\tcarrier_witness\tinherited_pressure\tdescendant_distance\testimated_structural_work\testimate_saturated\torigin\n",file.stream)>=0;
   for(size_t i=0;okay&&i<selected.size();++i){const auto id=selected[i];const auto& r=rows[size_t(id)];uint64_t rank=none;
     for(size_t j=0;j<ranked.size();++j)if(ranked[j]==id){rank=j;break;}
-    okay=fprintf(file.stream,"%llu\t%llu\t%llu\t%llu\t%llu\t%llu\n",(unsigned long long)i,(unsigned long long)rank,
-      (unsigned long long)r.witness_node,(unsigned long long)r.source_node,(unsigned long long)r.subtree_leaves,(unsigned long long)r.tau)>=0;
+    const auto* p=i<planned.size()?&planned[i]:nullptr;
+    okay=fprintf(file.stream,"%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t%u\t%llu\t%llu\t%llu\t%llu\t%llu\t%u\t%u\n",
+      (unsigned long long)i,(unsigned long long)rank,(unsigned long long)r.witness_node,(unsigned long long)r.source_node,
+      (unsigned long long)r.subtree_leaves,(unsigned long long)r.tau,unsigned(p!=nullptr),
+      (unsigned long long)(p?p->carrier_row:none),(unsigned long long)(p?p->carrier_witness:none),
+      (unsigned long long)(p?p->inherited_pressure:0),(unsigned long long)(p?p->descendant_distance:0),
+      (unsigned long long)(p?p->estimated_structural_work:0),unsigned(p&&p->estimate_saturated),unsigned(p?p->origin:context_target_origin::coverage))>=0;
   }
   if(!okay)return fail(err,errc::io,0,"context selection table write failed");
   return file.finish(err);
@@ -313,22 +358,49 @@ void chart_report(const dag_fitch_chart_metrics& p) noexcept {
   BEGIN("chart","actual");F(p.status);F(p.stop);F(p.phase);F(p.initialized);F(p.completed);F(p.optimal);F(p.witness_available);
   F(p.nodes);F(p.edges);F(p.leaves);F(p.sites);F(p.patterns);F(p.work);F(p.combinations);F(p.states);F(p.best_score);
   F(p.lower_bound_available);F(p.lower_bound);F(p.relaxed_lower_bound);F(p.relaxation_complete);F(p.owner_current_bytes);F(p.owner_peak_bytes);
+  F(p.preparation_work);F(p.search_work);F(p.materialization_work);F(p.copy_bytes);F(p.validation_ns);F(p.seed_work);F(p.bound_work);F(p.frontier_work);
+  U("family_optimum_available",p.completed&&p.optimal);U("seed_upper_bound_available",p.witness_available);
   U("bound_scope_current_native_grammar",1);U("unrestricted_lower_bound_claim",0);END();
+}
+void price_report(const dag_fitch_chart_metrics& p,uint64_t preparation_ns) noexcept {
+  BEGIN("price","prepared");F(p.initialized);F(p.pattern_descriptors_ready);F(p.structural_metadata_ready);
+  F(p.nodes);F(p.edges);F(p.leaves);F(p.sites);F(p.patterns);F(p.source_child_groups);F(p.source_alternative_groups);
+  F(p.max_group_alternatives);F(p.max_node_child_groups);F(p.pattern_payload_bytes);F(p.sparse_pattern_payload_bytes);
+  F(p.seed_mask_payload_upper_available);F(p.seed_mask_payload_upper);F(p.relaxed_plane_payload_available);F(p.relaxed_plane_payload_bytes);
+  F(p.preparation_work);F(p.work);F(p.copy_bytes);F(p.owner_current_bytes);F(p.owner_peak_bytes);F(p.validation_ns);
+  U("frontier_width_prediction_available",0);U("whole_owner_peak_prediction_available",0);U("payload_estimate_excludes_growth_and_indexes",1);
+  U("observed_states",p.states);U("observed_combinations",p.combinations);U("source_current",p.initialized);U("preparation_ns",preparation_ns);END();
+}
+void planner_report(const context_target_report& p) noexcept {
+  BEGIN("planner","actual");F(p.stop);F(p.attempted);F(p.completed);F(p.cancelled);F(p.truncated);
+  F(p.rows);F(p.eligible_rows);F(p.hot_carriers_available);F(p.hot_carriers_selected);F(p.hot_carriers_omitted);
+  F(p.coverage_candidates);F(p.exploration_candidates);F(p.candidate_rows);F(p.selected);F(p.coverage_selected);F(p.exploration_selected);
+  F(p.zero_tau_selected);F(p.represented_carriers);F(p.overlapping_pairs);F(p.unselected_candidates);F(p.unselected_frontier);
+  F(p.work);F(p.validation_work);F(p.carrier_work);F(p.expansion_work);F(p.selection_work);F(p.output_work);
+  F(p.scratch_payload_bytes);F(p.output_payload_bytes);F(p.scratch_copy_bytes);F(p.output_row_bytes);F(p.total_ns);
+  U("estimated_work_is_pruning_bound",0);U("disjoint_leaf_coverage_claim",0);END();
 }
 void tension_report(const dag_witness_tension_metrics& p) noexcept {
   BEGIN("tension","actual");F(p.stop);F(p.attempted);F(p.initialized);F(p.completed);F(p.cancelled);F(p.telescoping_verified);F(p.witness_total_verified);
   F(p.source_nodes);F(p.source_edges);F(p.witness_nodes);F(p.witness_edges);F(p.leaves);F(p.sites);F(p.patterns);F(p.patterns_completed);
   F(p.work);F(p.preparation_work);F(p.initial_dp_work);F(p.clamp_work);F(p.output_work);F(p.clamps);F(p.pattern_clamps);F(p.ancestor_updates);F(p.rows);
   F(p.initial_lower_bound);F(p.final_clamped_total);F(p.checked_witness_total);F(p.tau_sum);F(p.scratch_payload_bytes);F(p.copy_bytes);F(p.total_ns);F(p.validation_ns);
+  F(p.pattern_basis_relaxation_checked);
   U("bound_scope_current_native_grammar",1);U("unrestricted_lower_bound_claim",0);END();
 }
 void context_report(uint64_t ordinal,const native_context_report& p) noexcept {
-  BEGIN("context","actual");U("ordinal",ordinal);F(p.engine);F(p.stop);F(p.attempted);F(p.prepared);F(p.completed);F(p.published);F(p.improved);F(p.cancelled);F(p.whole_verified);
+  {BEGIN("context","actual");U("ordinal",ordinal);F(p.engine);F(p.stop);F(p.attempted);F(p.prepared);F(p.completed);F(p.published);F(p.improved);F(p.cancelled);F(p.whole_verified);
   F(p.target);F(p.target_leaves);F(p.target_nodes);F(p.classes);F(p.active_patterns);F(p.pattern_words);F(p.requested_starts);F(p.started);F(p.distinct_starts);F(p.completed_starts);
   F(p.initial_score);F(p.score);F(p.ua_score);F(p.trials);F(p.accepted);F(p.nni_accepted);F(p.spr_accepted);F(p.root_changes);F(p.work);F(p.preparation_work);F(p.search_work);
   F(p.baseline_constant);F(p.copy_bytes);F(p.cache_hits);F(p.publication_work);F(p.stop_error.code);F(p.stop_error.offset);
   F(p.prepare_ns);F(p.search_ns);F(p.publication_ns);F(p.total_ns);
-  F(p.assignment.score);F(p.assignment.ua_score);F(p.verification.score);F(p.verification.ua_score);END();
+  F(p.assignment.score);F(p.assignment.ua_score);F(p.verification.score);F(p.verification.ua_score);END();}
+  const auto& o=p.outcomes;
+  BEGIN("retention","actual");U("ordinal",ordinal);F(o.enabled);F(o.refused);F(o.candidates);F(o.admitted);F(o.duplicates);F(o.regret_rejected);
+  F(o.capacity_rejected);F(o.retired);F(o.retained);F(o.published);F(o.sink_calls);F(o.work);F(o.copy_bytes);F(o.peak_bytes);
+  F(o.retired_bytes);F(o.retention_ns);F(o.publication_work);F(o.publication_ns);F(o.sink_ns);F(o.retention_error.code);F(o.retention_error.offset);
+  F(o.publication_error.code);F(o.publication_error.offset);F(o.sink_error.code);F(o.sink_error.offset);
+  U("primary_preserved",p.published&&p.whole_verified);END();
 }
 struct event_table {
   table_file file;bool okay{true};uint64_t events{};
@@ -367,8 +439,79 @@ bool start_table(const char* prefix,const native_context_report& report,error& e
   if(!okay)return fail(err,errc::io,0,"context start table write failed");
   return file.finish(err);
 }
+bool verify_endpoint(const graph& baseline,const graph& endpoint,uint64_t expected_total,uint64_t expected_ua,
+    graph& canonical,roles& memory,fitch_metrics& assigned,fitch_validation_metrics& verified,error& err) noexcept {
+  uint64_t raw_total{},raw_ua{},total{},ua{};
+  if(!records(endpoint,raw_total,raw_ua,err)||!observations(baseline,endpoint,memory.verification,err))return false;
+  tree_fitch final_check;
+  if(!final_check.initialize(endpoint,native(memory.verification),err)||
+     !final_check.reassign(canonical,native(memory.canonical),algorithm(),assigned,err)||
+     !final_check.verify(canonical,native(memory.verification),algorithm(),err,&verified)||
+     !observations(baseline,canonical,memory.verification,err)||!records(canonical,total,ua,err))return false;
+  if(total!=expected_total||ua!=expected_ua||total!=assigned.score||ua!=assigned.ua_score||total!=verified.score||ua!=verified.ua_score||
+     raw_total!=total||raw_ua!=ua||canonical.nodes.size()!=endpoint.nodes.size()||canonical.edges.size()!=endpoint.edges.size())
+    return fail(err,errc::invalid_graph,0,"context endpoint and independent whole-Fitch totals differ");
+  for(uint64_t e=0;e<endpoint.edges.size();++e){const auto& a=endpoint.edges[e];const auto& b=canonical.edges[e];
+    if(a.parent!=b.parent||a.child!=b.child||a.clade!=b.clade||memcmp(&a.weight,&b.weight,sizeof(float)))
+      return fail(err,errc::invalid_graph,e,"whole-Fitch assignment changed endpoint topology/weight");
+  }
+  return true;
+}
+struct batch_outputs {
+  uint64_t primary_best{},exploratory_best{none},primary_outputs{},exploratory_outputs{},bytes{};
+  bool account(bool primary_output,uint64_t score,uint64_t written,error& err) noexcept {
+    auto& count=primary_output?primary_outputs:exploratory_outputs;
+    auto& best=primary_output?primary_best:exploratory_best;
+    if(score<best)best=score;
+    return (checked_add(count,1,count)&&checked_add(bytes,written,bytes))||fail(err,errc::overflow,0,"context output accounting overflows");
+  }
+};
+struct outcome_files {
+  const graph& baseline;roles& memory;batch_outputs& outputs;const char* prefix;uint64_t ordinal,max_count;
+  table_file file;uint64_t received{};error failure{};
+  bool open(error& err) noexcept {
+    if(!file.open(prefix,".outcomes.tsv",err))return false;
+    return fputs("index\tprimary\texploratory\ttotal\tactual_ua\tstart\tstep\tseed\torigin\tstop\tcompleted\tcomplete_neighborhood\tsampled_no_gain\tseparation\tcore_publication_work\tcore_publication_ns\tcaller_assignment_ns\tcaller_verification_ns\tbytes\twhole_verified\n",file.stream)>=0||
+      fail(err,errc::io,0,"context outcome header failed");
+  }
+  bool append(uint64_t index,bool primary_output,uint64_t total,uint64_t ua,uint64_t start,uint64_t step,uint64_t seed,
+      native_context_event_kind origin,native_context_stop stop,bool completed,bool complete_neighborhood,bool sampled_no_gain,
+      uint64_t separation,uint64_t pubwork,uint64_t pubns,const fitch_metrics& assigned,const fitch_validation_metrics& verified,
+      uint64_t bytes,error& err) noexcept {
+    return fprintf(file.stream,"%llu\t%u\t%u\t%llu\t%llu\t%llu\t%llu\t%llu\t%u\t%u\t%u\t%u\t%u\t%llu\t%llu\t%llu\t%llu\t%llu\t%llu\t1\n",
+      (unsigned long long)index,unsigned(primary_output),unsigned(!primary_output),(unsigned long long)total,(unsigned long long)ua,
+      (unsigned long long)start,(unsigned long long)step,(unsigned long long)seed,unsigned(origin),unsigned(stop),unsigned(completed),
+      unsigned(complete_neighborhood),unsigned(sampled_no_gain),(unsigned long long)separation,(unsigned long long)pubwork,
+      (unsigned long long)pubns,(unsigned long long)assigned.total_ns,(unsigned long long)verified.total_ns,(unsigned long long)bytes)>=0||
+      fail(err,errc::io,index,"context outcome row failed");
+  }
+  bool receive_graph(const graph& graph,const native_context_outcome& outcome,error& err) noexcept {
+    if(!outcome.index||outcome.index>=max_count||outcome.index<=received||outcome.score!=outcome.assignment.score||
+       outcome.ua_score!=outcome.assignment.ua_score||outcome.score!=outcome.verification.score||outcome.ua_score!=outcome.verification.ua_score)
+      return fail(err,errc::invalid_graph,outcome.index,"retained outcome descriptor is not a distinct whole-verified slot");
+    ogi_phylo::graph canonical;fitch_metrics assigned{};fitch_validation_metrics verified{};
+    if(!verify_endpoint(baseline,graph,outcome.score,outcome.ua_score,canonical,memory,assigned,verified,err))return false;
+    char suffix[64]{};const auto n=snprintf(suffix,sizeof(suffix),".outcome-%03llu.pb",(unsigned long long)outcome.index);
+    if(n<0||size_t(n)>=sizeof(suffix))return fail(err,errc::overflow,outcome.index,"retained outcome suffix too long");
+    uint64_t bytes{};
+    if(!save(canonical,prefix,suffix,memory.writer,err,&bytes)||!outputs.account(false,outcome.score,bytes,err)||
+       !append(outcome.index,false,outcome.score,outcome.ua_score,outcome.start,outcome.step,outcome.generator_seed,outcome.origin,
+         outcome.stop,outcome.completed,outcome.complete_neighborhood,outcome.sampled_no_gain,outcome.separation,outcome.publication_work,
+         outcome.publication_ns,assigned,verified,bytes,err))return false;
+    received=outcome.index;
+    BEGIN("outcome","verified");U("ordinal",ordinal);F(outcome.index);F(outcome.score);F(outcome.ua_score);F(outcome.start);F(outcome.step);
+    F(outcome.generator_seed);F(outcome.origin);F(outcome.stop);F(outcome.completed);F(outcome.complete_neighborhood);F(outcome.sampled_no_gain);
+    F(outcome.separation);F(outcome.publication_work);F(outcome.publication_ns);F(outcome.copy_bytes);F(assigned.total_ns);F(verified.total_ns);
+    U("primary",0);U("exploratory",1);U("whole_verified",1);U("bytes",bytes);END();return true;
+  }
+  static bool receive(void* context,const graph& graph,const native_context_outcome& outcome,error& err) noexcept {
+    auto& self=*static_cast<outcome_files*>(context);
+    if(self.receive_graph(graph,outcome,err))return true;
+    self.failure=err;return false;
+  }
+};
 bool run_target(const graph& baseline,const dag_witness_tension_row& selected,uint64_t ordinal,const char* prefix,
-    const cli_options& options,roles& memory,uint64_t baseline_total,uint64_t& best,error& err) noexcept {
+    const cli_options& options,roles& memory,uint64_t baseline_total,batch_outputs& outputs,error& err) noexcept {
   char target_prefix[4096]{};const auto written=snprintf(target_prefix,sizeof(target_prefix),"%s.target-%03llu",prefix,(unsigned long long)ordinal);
   if(written<0||size_t(written)>=sizeof(target_prefix))return fail(err,errc::overflow,ordinal,"context target prefix too long");
   if(!target_leaf_table(baseline,selected.witness_node,target_prefix,memory.query,err))return false;
@@ -376,13 +519,19 @@ bool run_target(const graph& baseline,const dag_witness_tension_row& selected,ui
   const bool full=engine==native_context_engine::full;
   native_context_limits limits{};limits.engine=engine;limits.starts=full?options.small_starts:options.large_starts;
   limits.rounds=full?options.full_sweeps:options.inc_phases;limits.seed=options.seed;limits.sampled_targets=options.sample_destinations;
-  limits.max_target_leaves=options.max_leaves;limits.max_nodes=max_nodes;limits.max_classes=1000000;
+  limits.max_target_leaves=options.selection_set?options.max_leaves:options.auto_max_leaves;limits.max_nodes=max_nodes;limits.max_classes=1000000;
   limits.max_work=options.max_work;limits.max_trials=options.max_trials;limits.max_scan_ns=options.scan_ns;limits.max_publication_work=options.max_work;
+  limits.outcomes={.max_count=options.retain,.max_regret=options.retain_regret,.max_bytes=options.retain_bytes,
+    .max_work=options.retain_work,.max_publication_work=options.max_work};
+  outcome_files outcomes{baseline,memory,outputs,target_prefix,ordinal,options.retain};
+  if(!outcomes.open(err))return false;
+  limits.outcome_sink=&outcome_files::receive;limits.outcome_context=&outcomes;
   event_table trace;if(!trace.open(target_prefix,err))return false;
   limits.observer=&event_table::receive;limits.observer_context=&trace;
   {BEGIN("context","policy");U("ordinal",ordinal);F(selected.witness_node);F(selected.source_node);F(selected.preorder);F(selected.subtree_leaves);F(selected.tau);
     F(limits.engine);F(limits.starts);F(limits.rounds);F(limits.seed);F(limits.sampled_targets);F(limits.max_target_leaves);F(limits.max_nodes);F(limits.max_classes);
     F(limits.max_work);F(limits.max_trials);F(limits.max_accepts);F(limits.max_nni_steps);F(limits.max_scan_ns);F(limits.max_publication_work);
+    F(limits.outcomes.max_count);F(limits.outcomes.max_regret);F(limits.outcomes.max_bytes);F(limits.outcomes.max_work);F(limits.outcomes.max_publication_work);
     U("fixed_original_witness_exterior",1);U("independent_target_budget",1);U("overlap_permitted",1);U("whole_tree_per_candidate",0);END();}
   graph endpoint,canonical;native_context_report report{};
   const bool okay=search_native_context(baseline,selected.witness_node,memory.context,memory.query,endpoint,native(memory.output),limits,report,err);
@@ -395,25 +544,17 @@ bool run_target(const graph& baseline,const dag_witness_tension_row& selected,ui
      report.trials>limits.max_trials||report.accepted>limits.max_accepts||report.work>limits.max_work||
      report.publication_work>limits.max_publication_work)
     return fail(err,errc::invalid_graph,ordinal,"context published result differs from declared target/caps");
-  uint64_t raw_total{},raw_ua{},total{},ua{};
-  if(!records(endpoint,raw_total,raw_ua,err)||!observations(baseline,endpoint,memory.verification,err))return false;
-  tree_fitch final_check;fitch_metrics assigned{};fitch_validation_metrics verified{};
-  if(!final_check.initialize(endpoint,native(memory.verification),err)||
-     !final_check.reassign(canonical,native(memory.canonical),algorithm(),assigned,err)||
-     !final_check.verify(canonical,native(memory.verification),algorithm(),err,&verified)||
-     !observations(baseline,canonical,memory.verification,err)||!records(canonical,total,ua,err))return false;
-  if(total!=report.score||ua!=report.ua_score||total!=assigned.score||ua!=assigned.ua_score||total!=verified.score||ua!=verified.ua_score||
-     raw_total!=total||raw_ua!=ua||canonical.nodes.size()!=endpoint.nodes.size()||canonical.edges.size()!=endpoint.edges.size())
-    return fail(err,errc::invalid_graph,ordinal,"context endpoint and independent whole-Fitch totals differ");
-  for(uint64_t e=0;e<endpoint.edges.size();++e){const auto& a=endpoint.edges[e];const auto& b=canonical.edges[e];
-    if(a.parent!=b.parent||a.child!=b.child||a.clade!=b.clade||memcmp(&a.weight,&b.weight,sizeof(float)))
-      return fail(err,errc::invalid_graph,e,"whole-Fitch assignment changed endpoint topology/weight");
-  }
-  if(total<best)best=total;
-  {BEGIN("endpoint","verified");U("ordinal",ordinal);U("target",selected.witness_node);U("total",total);U("actual_ua",ua);U("verified",1);
-    U("nodes",canonical.nodes.size());U("edges",canonical.edges.size());F(assigned.total_ns);F(verified.total_ns);U("best_total",best);
+  fitch_metrics assigned{};fitch_validation_metrics verified{};
+  if(!verify_endpoint(baseline,endpoint,report.score,report.ua_score,canonical,memory,assigned,verified,err))return false;
+  uint64_t bytes{};if(!save(canonical,target_prefix,".endpoint.pb",memory.writer,err,&bytes)||!outputs.account(true,report.score,bytes,err))return false;
+  {BEGIN("endpoint","verified");U("ordinal",ordinal);U("target",selected.witness_node);U("total",report.score);U("actual_ua",report.ua_score);U("verified",1);
+    U("nodes",canonical.nodes.size());U("edges",canonical.edges.size());F(assigned.total_ns);F(verified.total_ns);U("best_total",outputs.primary_best);
+    U("primary",1);U("exploratory",0);U("bytes",bytes);
     U("global_optimum_claim",0);U("composed_gain_claim",0);END();}
-  return save(canonical,target_prefix,".endpoint.pb",memory.writer,err);
+  if(!outcomes.append(0,true,report.score,report.ua_score,none,none,none,native_context_event_kind::finished,report.stop,report.completed,false,false,
+       0,report.publication_work,report.publication_ns,assigned,verified,bytes,err)||!outcomes.file.finish(err))return false;
+  if(outcomes.failure.code!=errc::none){err=outcomes.failure;return false;}
+  return true;
 }
 bool execute(const char* input,const char* prefix,const cli_options& options,roles& memory,error& err) noexcept {
   graph source,raw,baseline;buffer<uint64_t> raw_to_source{memory.raw},fresh_to_raw{memory.maps},fresh_to_source{memory.maps};
@@ -424,12 +565,26 @@ bool execute(const char* input,const char* prefix,const cli_options& options,rol
   dag_fitch_chart chart;dag_fitch_chart_metrics charted{};
   const dag_fitch_chart_limits chart_limits{.max_work=options.max_work,.max_combinations=1000000,.max_states=1000000,.max_patterns=1000000,.max_nodes=max_nodes,.max_edges=max_edges};
   {BEGIN("chart","policy");F(chart_limits.max_work);F(chart_limits.max_combinations);F(chart_limits.max_states);F(chart_limits.max_patterns);F(chart_limits.max_nodes);F(chart_limits.max_edges);END();}
-  if(!chart.initialize(source,source,memory.chart,memory.scratch,chart_limits,charted,err))return false;
-  if(!charted.initialized)return fail(err,errc::resource_limit,0,"native chart initialization did not complete");
-  if(!chart.solve(memory.scratch,charted,err))return false;
+  {BEGIN("basis","policy");U("seed_only",options.seed_basis);U("exact",!options.seed_basis);U("price_only",options.price_only);END();}
+  const auto preparation_begin=clock_ns();
+  const bool initialized=chart.initialize(source,source,memory.chart,memory.scratch,chart_limits,charted,err);
+  price_report(charted,clock_ns()-preparation_begin);
+  if(!initialized){chart_report(charted);return false;}
+  if(!charted.initialized){chart_report(charted);return fail(err,errc::resource_limit,0,"native chart initialization did not complete");}
+  if(options.price_only){
+    chart_report(charted);
+    BEGIN("batch","result");U("completed",1);U("price_only",1);U("chart_solve_requested",0);U("tension_requested",0);U("search_requested",0);
+    U("family_optimum_available",0);U("frontier_prediction_available",0);END();return true;
+  }
+  const auto basis_begin=clock_ns();
+  const bool basis=options.seed_basis?chart.seed_witness(memory.scratch,charted,err):chart.solve(memory.scratch,charted,err);
+  {BEGIN("basis","actual");U("seed_only",options.seed_basis);U("succeeded",basis);U("wall_ns",clock_ns()-basis_begin);
+    U("family_optimum_available",charted.completed&&charted.optimal);U("whole_witness_upper_bound_available",charted.witness_available);END();}
   chart_report(charted);
-  if(!charted.completed||!charted.optimal||!charted.witness_available||!charted.relaxation_complete)
-    return fail(err,errc::resource_limit,0,"context steering requires complete exact chart and relaxed coverage");
+  if(!basis)return false;
+  if(!charted.pattern_descriptors_ready||!chart.is_pattern_basis_for(source,source)||!charted.witness_available||
+     (!options.seed_basis&&(!charted.completed||!charted.optimal||!charted.relaxation_complete)))
+    return fail(err,errc::resource_limit,0,"requested chart basis did not produce its declared coherent witness scope");
   dag_fitch_chart_witness_metrics emitted{};
   if(!chart.materialize_source_witness(raw,native(memory.raw),memory.scratch,emitted,err,&raw_to_source))return false;
   {BEGIN("chart","emission");F(emitted.completed);F(emitted.nodes);F(emitted.edges);F(emitted.work);F(emitted.validation_ns);END();}
@@ -455,24 +610,49 @@ bool execute(const char* input,const char* prefix,const cli_options& options,rol
   }
   tension_report(tension);
   if(!tension.completed||!tension.telescoping_verified||!tension.witness_total_verified||tension.final_clamped_total!=total||
-     tension.initial_lower_bound!=charted.relaxed_lower_bound||tension.initial_lower_bound>total||tension.tau_sum!=total-tension.initial_lower_bound)
+     (charted.relaxation_complete&&tension.initial_lower_bound!=charted.relaxed_lower_bound)||
+     tension.initial_lower_bound>total||tension.tau_sum!=total-tension.initial_lower_bound)
     return fail(err,errc::invalid_graph,0,"native tension does not close the checked chart witness gap");
+  if(!chart.inspect(charted,err))return false;
+  chart_report(charted);
   chart.reset();
   if(!map_table(prefix,fresh_to_raw,fresh_to_source,err)||!tension_table(prefix,rows,err)||!save(baseline,prefix,".baseline.pb",memory.writer,err))return false;
-  buffer<uint64_t> ranked{memory.maps},selected{memory.maps};
-  if(!rank_targets(rows,options,ranked,selected,err)||!selection_table(prefix,rows,ranked,selected,err))return false;
+  buffer<uint64_t> ranked{memory.maps},selected{memory.maps};buffer<context_target> planned{memory.maps};
+  if(options.selection_set){if(!rank_targets(rows,options,ranked,selected,err))return false;}
+  else {
+    const context_target_limits plan_limits{.min_leaves=options.auto_min_leaves,.max_leaves=options.auto_max_leaves,
+      .max_hot_carriers=options.auto_hot_carriers,.max_targets=options.auto_targets,.coverage_targets=options.auto_coverage_targets,
+      .max_witness_nodes=max_nodes,.max_work=options.plan_work};
+    {BEGIN("planner","policy");F(plan_limits.min_leaves);F(plan_limits.max_leaves);F(plan_limits.max_hot_carriers);F(plan_limits.max_targets);
+      F(plan_limits.coverage_targets);F(plan_limits.max_witness_nodes);F(plan_limits.max_work);END();}
+    context_target_report plan{};
+    const bool okay=plan_context_targets(baseline,rows.data(),rows.size(),memory.query,plan_limits,planned,plan,err);
+    planner_report(plan);if(!okay)return false;
+    if(!plan.completed||plan.selected!=planned.size())return fail(err,errc::resource_limit,0,"automatic context plan did not complete");
+    for(const auto& target:planned){
+      if(target.tension_row>=rows.size()||rows[size_t(target.tension_row)].witness_node!=target.witness_node)
+        return fail(err,errc::invalid_graph,target.tension_row,"automatic context plan names a different tension generation");
+      if(!selected.push(target.tension_row,err))return false;
+    }
+  }
+  if(!selection_table(prefix,rows,ranked,selected,planned,err))return false;
   {BEGIN("selection","policy");F(options.top);F(options.rank);F(options.target);F(options.min_leaves);F(options.max_leaves);F(options.tension_only);
-    U("eligible_positive_tau",ranked.size());U("selected",selected.size());U("rank_by_tau",1);U("overlap_permitted",1);U("disjoint_filter",0);END();}
+    U("automatic",!options.selection_set);U("eligible_positive_tau",ranked.size());U("selected",selected.size());U("rank_by_tau",options.selection_set&&options.target==none);
+    U("overlap_permitted",1);U("disjoint_filter",0);END();}
   if(!output_ok||fflush(stdout))return fail(err,errc::io,0,"context preparation report flush failed");
-  uint64_t best=total;
+  batch_outputs outputs{.primary_best=total};
   if(!options.tension_only)for(size_t i=0;i<selected.size();++i){
-    if(!run_target(baseline,rows[size_t(selected[i])],i,prefix,options,memory,total,best,err))return false;
+    if(!run_target(baseline,rows[size_t(selected[i])],i,prefix,options,memory,total,outputs,err))return false;
     if(memory.context.current()||memory.query.current()||memory.output.current()||memory.canonical.current()||memory.verification.current())
       return fail(err,errc::invalid_graph,i,"context target operation did not retire its private roles");
     if(!output_ok||fflush(stdout))return fail(err,errc::io,i,"context target report flush failed");
   }
   {BEGIN("batch","result");U("completed",1);U("tension_only",options.tension_only);U("selected",selected.size());U("baseline_total",total);U("baseline_actual_ua",ua);
-    U("best_total",best);U("strict_improvement",best<total);U("contexts_share_fixed_witness",1);U("merged_family_solved",0);U("global_optimum_claim",0);END();}
+    U("best_total",outputs.primary_best);U("strict_improvement",outputs.primary_best<total);U("primary_context_gain",total-outputs.primary_best);
+    U("exploratory_best_available",outputs.exploratory_outputs!=0);U("exploratory_best_total",outputs.exploratory_best);
+    U("primary_outputs",outputs.primary_outputs);U("exploratory_outputs",outputs.exploratory_outputs);
+    U("published_bytes",outputs.bytes);U("seed_basis",options.seed_basis);U("baseline_is_exact_family_optimum",charted.completed&&charted.optimal);
+    U("contexts_share_fixed_witness",1);U("merged_family_solved",0);U("additional_chart_gain_available",0);U("global_optimum_claim",0);END();}
   return true;
 }
 } // namespace
@@ -486,7 +666,8 @@ int main(int argc,char** argv) {
   const char* labels[]{"source","chart","scratch","raw","baseline","maps","tension","context","query","output","canonical","writer","verification"};
   bool retired=true;for(size_t i=0;i<sizeof(budgets)/sizeof(*budgets);++i){budget(labels[i],*budgets[i]);retired=retired&&!budgets[i]->current();}
   {BEGIN("run","result");U("completed",okay&&retired);U("error",err.code);U("offset",err.offset);U("retired",retired);U("wall_ns",clock_ns()-before);
-    F(options.role_bytes);F(options.aggregate_bytes);U("reserved_role_limits",13*options.role_bytes);U("output_ok",output_ok);END();}
+    F(options.role_bytes);F(options.aggregate_bytes);U("reserved_role_limits",13*options.role_bytes);U("reserved_retention_limit",options.retain_bytes);
+    U("reserved_total_limits",13*options.role_bytes+options.retain_bytes);U("output_ok",output_ok);END();}
   if(fflush(stdout)||!output_ok){fputs("larch3-context-search: report output failed; created prefix files may remain\n",stderr);return 1;}
   if(!okay||!retired){fprintf(stderr,"larch3-context-search: code=%u offset=%llu message=%s retired=%u\n",unsigned(err.code),
       (unsigned long long)err.offset,err.message,unsigned(retired));return 1;}

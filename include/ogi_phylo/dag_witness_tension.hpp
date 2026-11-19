@@ -20,11 +20,14 @@ struct dag_witness_tension_metrics {
   // copy_bytes is QUERY's observed buffer-growth copy delta; arithmetic row
   // writes and caller-output construction are covered by WORK, not this field.
   uint64_t scratch_payload_bytes{},copy_bytes{},total_ns{},validation_ns{};
-  bool attempted{},initialized{},completed{},cancelled{},telescoping_verified{},witness_total_verified{};
+  bool attempted{},initialized{},completed{},cancelled{},telescoping_verified{},witness_total_verified{},pattern_basis_relaxation_checked{};
 };
-// PATTERN_BASIS is a completed+optimal chart for exactly SOURCE/OBSERVATIONS; caller
-// pins their common generation. Only representative-site/weight/reference
-// descriptors are copied: chart mask/aggregate baselines are not pattern costs.
+// PATTERN_BASIS has complete original descriptors for these exact captured
+// SOURCE/OBSERVATIONS objects; caller pins their common immutable generation.
+// Neither a coherent frontier nor an optimal chart is required. Only copied
+// representative-site/weight/reference descriptors are used: chart masks and
+// aggregate baselines are not pattern costs. This call computes its own relaxed
+// DP; a completed chart relaxation, when available, is an extra equality check.
 // WITNESS is an independently whole-Fitch checked ordinary TREE, explicitly
 // embedded by runtime->SOURCE IDs. Original leaves/reference/UA, complete TREE
 // geometry and one selected edge per SOURCE child-group are checked here.
@@ -33,6 +36,8 @@ struct dag_witness_tension_metrics {
 // clamps in stable stored-child preorder (including UA), never mutates SOURCE.
 // Already-clamped witness ancestors propagate each root-bound increment. Tau
 // is nonnegative, sum(tau)=U-L0, and final clamped TOTAL equals supplied U.
+// U may exceed the current span minimum; neither U nor this decomposition
+// certifies a coherent span optimum or an unrestricted-tree lower bound.
 // Literal unary/n-ary joins retain SOURCE group scope. All witness rows include
 // the actual UA/root increments and zero-valued leaves; PROPER marks inner
 // clades strictly below the real root.

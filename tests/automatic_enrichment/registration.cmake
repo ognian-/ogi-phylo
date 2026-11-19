@@ -1,0 +1,9 @@
+add_executable(test_automatic_enrichment_original tests/automatic_enrichment/original.cpp)
+target_link_libraries(test_automatic_enrichment_original PRIVATE ogi_phylo)
+add_test(NAME AutomaticEnrichment_Original COMMAND test_automatic_enrichment_original)
+set_tests_properties(AutomaticEnrichment_Original PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE)
+
+add_executable(test_automatic_enrichment_patterns tests/automatic_enrichment/patterns.cpp)
+target_link_libraries(test_automatic_enrichment_patterns PRIVATE ogi_phylo)
+add_test(NAME AutomaticEnrichment_Patterns COMMAND test_automatic_enrichment_patterns)
+set_tests_properties(AutomaticEnrichment_Patterns PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE)

@@ -117,6 +117,7 @@ bool state::query(uint64_t source,uint64_t destination,bool root_edge,uint64_t& 
   const bool scored=evaluate(move,score);bool retained=false;if(scored)retained=retain_best(score);rollback(move);if(!scored||!retained)return false;eligible=true;return true;
 }
 void state::notify(native_context_event_kind kind,uint64_t start,uint64_t step,uint64_t previous,uint64_t cut,uint64_t destination,bool changed) noexcept {
+  outcomes.observe(*this,kind,start,step);
   if(!limits.observer)return;
   const native_context_event event{.kind=kind,.start=start,.step=step,.generator_seed=report.starts[start].seed,.root=root,.score=current_score,.previous_score=previous,.best_score=best_score,.cut=cut,.target=destination,.nodes=nodes.data(),.node_count=nodes.size(),.root_changed=changed};limits.observer(limits.observer_context,event);
 }
@@ -179,6 +180,7 @@ bool state::sampled_round(uint64_t start,uint64_t step,bool& improved) noexcept 
   return true;
 }
 bool state::search() noexcept {
+  outcomes.initialize(*this);
   bool all_complete=true;uint64_t nni_scans{};
   for(uint64_t s=0;s<limits.starts;++s){
     if(!boundary()){all_complete=false;break;}if(!seed(s)||!retain_best(current_score)){all_complete=false;break;}
@@ -229,13 +231,15 @@ bool search_native_context(const graph& witness,uint64_t target,memory_budget& o
   struct footer {native_context_report& r;error& e;uint64_t began;~footer(){r.total_ns=clock_ns()-began;if(!r.published&&r.stop==native_context_stop::none)r.stop=e.code==errc::resource_limit?native_context_stop::memory_limit:native_context_stop::invalid;}} finish{report,err,began};
   native_context_detail::state state{witness,target,owner,scratch,limits,report,err,stop};
   auto before=clock_ns();if(!state.prepare()){report.prepare_ns=clock_ns()-before;report.stop_error=err;return false;}report.prepare_ns=clock_ns()-before;
-  before=clock_ns();const bool searched=state.search();report.search_ns=clock_ns()-before;report.stop_error=err;
+  before=clock_ns();const bool searched=state.search();const auto searched_ns=clock_ns()-before;
+  report.search_ns=searched_ns>=report.outcomes.retention_ns?searched_ns-report.outcomes.retention_ns:0;report.stop_error=err;
   if(!searched||report.cancelled)return false;if(err.code!=errc::none&&!state.halted)return false;
   err={};if(!state.publish(output,output_options)){
     report.stop_error=err;
     if(stop.stop_requested()){report.cancelled=true;report.stop=native_context_stop::cancelled;}
     else report.stop=native_context_stop::publication_failure;
     return false;
-  }return true;
+  }
+  state.outcomes.finish(state);state.outcomes.publish(state,output_options);return true;
 }
 }
