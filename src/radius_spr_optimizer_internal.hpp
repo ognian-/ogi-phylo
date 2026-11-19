@@ -18,6 +18,7 @@ struct source_job {
   const uint64_t* sources{};candidate* candidates{};
   uint64_t begin{},end{},radius{},max_pairs{},strict_upper{},epoch{};
   uint64_t scan_started_ns{},max_scan_ns{}; // Same call origin/soft allowance.
+  uint64_t inside_root{spr_no_id}; // Current regional carrier, excluded endpoint.
   fitch_options algorithm{};
   bool include_ancestors{},allow_equal{};uint64_t selection_seed{};
   working_fitch_index_metrics metrics{};

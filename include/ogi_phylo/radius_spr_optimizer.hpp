@@ -7,7 +7,7 @@ namespace ogi_phylo {
 // frozen per-source candidates, serial exact CURRENT revalidation and several
 // committed SPR edits before one owned publication. No stale score authorizes a move.
 enum class radius_spr_optimizer_stop : uint8_t {
-  none,full_plateau,pass_limit,commit_limit,source_limit,pair_limit,time_limit,cancelled,resource_limit,invalid,neutral_pulse_limit,neutral_pair_limit
+  none,full_plateau,pass_limit,commit_limit,source_limit,pair_limit,time_limit,cancelled,resource_limit,invalid,neutral_pulse_limit,neutral_pair_limit,regional_plateau
 };
 struct radius_spr_optimizer_options {
   uint64_t radius{2},max_passes{8},max_commits{1000},source_batch{256};
@@ -110,6 +110,11 @@ struct radius_spr_optimizer_report {
   // ordinary tail, not source visits, numerical objectives or certified gain.
   bool initial_priority_applied{};
   uint64_t initial_priority_sources{};
+  // A regional plateau certifies only the requested inside domain. CONVERGED
+  // stays false; original whole TOTAL/UA and publication remain exact.
+  // Node/leaf counts describe the initial frozen subtree, including carrier.
+  bool regional{},regional_converged{};
+  uint64_t initial_region_root{spr_no_id},region_root{spr_no_id},region_nodes{},region_leaves{},region_rebases{};
 };
 struct radius_spr_optimizer_accepted_event {
   // Stable WORK slot IDs, not SOURCE graph IDs. old_parent can become inactive;
@@ -161,5 +166,20 @@ struct radius_spr_optimizer_job {
   const graph* priority_source{};
   const uint64_t* initial_priority_sources{};
   size_t initial_priority_count{};
+  // Optional INSIDE domain on the same fresh direct whole SOURCE basis as
+  // priority guidance. spr_no_id disables it and ignores region_source; otherwise
+  // root is a proper active INNER clade and normalization must be disabled.
+  // Sources and destination incoming edges stay strictly under its current
+  // carrier. Initial subtree members plus subsequent inside grafts retain
+  // exact membership; binary carrier suppression rebinds to its bridge child.
+  // The collapsed exterior topology/attachment parent stay fixed. A replaced
+  // incoming edge receives ordinary SPR's unit weight. Ancestral states and
+  // actual UA may reassign globally: acceptance uses whole exact CURRENT
+  // TOTAL/UA. Supplied priorities must also be inside. Neutral pulses shuffle
+  // only regional proper sources with the same seeded per-source law and
+  // nonworsening gate; no global neutral law/plateau is claimed. All job caps
+  // remain shared across strict/neutral/tail work.
+  const graph* region_source{};
+  uint64_t region_root{spr_no_id};
 };
 } // namespace ogi_phylo

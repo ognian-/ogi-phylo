@@ -721,6 +721,26 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
     out.cancelled=observed.query_cancelled;return false;
   }
   auto& cohort=scratch_.cohort;const auto parent=cohort.parent;
+  if(limits.inside_root!=spr_no_id){
+    const auto root=limits.inside_root;
+    if(root>=tree.node_slots()||!tree.node_at(root).active||root==src||root==tree.root()||root==tree.tree_root()||
+       tree.node_at(root).kind!=node_kind::inner)
+      return fail(err,errc::invalid_graph,root,"inside source search needs a proper current inner carrier");
+    auto& allowance=scratch_.numeric_budget;auto id=parent;uint64_t depth{};
+    for(;;){
+      if(stopped())return false;
+      if(!allowance.bound||allowance.spent>=allowance.work)
+        return fail(err,errc::resource_limit,allowance.spent,"inside source ancestry exhausted numerical work");
+      ++allowance.spent;if(!add(observed.numeric_source_work,1,err))return false;
+      if(id==root)break;
+      if(id==spr_no_id||id>=tree.node_slots()||!tree.node_at(id).active||id==tree.root()||++depth>tree.live_node_count())
+        return fail(err,errc::invalid_graph,src,"inside source is not below its current carrier");
+      const auto incoming=tree.node_at(id).parent_edge;
+      if(incoming>=tree.edge_slots()||!tree.edge_at(incoming).active||tree.edge_at(incoming).child!=id)
+        return fail(err,errc::invalid_graph,id,"inside source ancestry has no current incoming edge");
+      id=tree.edge_at(incoming).parent;
+    }
+  }
   out.forest_ready=true;out.forest_total=cohort.numeric_total;
   // Removing the attachment relaxes exactly one connection. The detached
   // source's intrinsic costs remain in numeric_total, including suppressed
@@ -1094,7 +1114,7 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
     // canonical Larch child endpoint is B=lca here, not L=parent(B). The
     // current B is ascent edges above src; the real-root incoming edge is
     // outside this mapped-MAT domain, and a suppressed parent is absent.
-    if(limits.include_ancestors&&lca!=tree.tree_root()&&!(cohort.suppressed&&lca==parent)){
+    if(limits.include_ancestors&&lca!=tree.tree_root()&&lca!=limits.inside_root&&!(cohort.suppressed&&lca==parent)){
       if(!score_destination(lca,lca,true))return false;
       if(out.limit_reached)return true;
     }
@@ -1133,7 +1153,7 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
       }
       edge=next;
     }
-    if(lca==tree.tree_root()||ascent==limits.radius)break;
+    if(lca==tree.tree_root()||lca==limits.inside_root||ascent==limits.radius)break;
     previous=lca;const auto incoming=tree.node_at(lca).parent_edge;
     if(incoming>=tree.edge_slots())return fail(err,errc::invalid_graph,lca,"direct source ascent is absent");
     lca=tree.edge_at(incoming).parent;++ascent;

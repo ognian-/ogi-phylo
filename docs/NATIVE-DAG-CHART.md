@@ -193,3 +193,81 @@ finish, with identical independent embedding, original observations, TOTAL
 including UA and actual UA checks. The one-shot command drains the same core
 state machine. These commands use the ordinary authored grammar in scripts,
 submissions and machine sessions.
+
+## Steering SPR inside hot clades
+
+`rank_chart_hot_clades` consumes copied complete node summaries and an explicit
+current, independently verified witness-to-chart SOURCE map. It selects proper
+inner clades with positive local coherent-inside versus relaxed-inside gaps,
+subject to leaf and portfolio limits. Ranking divides the gap by a structural
+internal-pair envelope, then uses internal stored-record pressure and stable
+ties. Disjoint DFS intervals form the bounded portfolio. This is a search
+heuristic; the gap and pair estimate neither predict yield nor prune SPR.
+
+The ordinary synchronous C++ job accepts the selected region directly:
+
+```cpp
+job.region_source = &verified_witness;
+job.region_root = portfolio.work_roots[rank];
+```
+
+The WORK must be a fresh direct topology over that same immutable whole TREE;
+normalization must be disabled. Cut sources and destination incoming edges stay
+strictly below the current carrier. A carrier suppressed by an accepted binary
+SPR is rebound to its surviving bridge child before later candidates are used.
+Initial subtree members and accepted grafts define the region, and storage is
+admitted before a trial can mutate the topology.
+
+The exterior topology with the clade collapsed to one slot and its attachment
+parent remain fixed. A replaced incoming edge follows ordinary SPR's unit-weight
+rule. Ancestor character states and actual UA may change: scoring and acceptance
+retain the exact whole-tree objective and original leaf/reference observations.
+Neutral moves require equal whole TOTAL; strict moves require a lower TOTAL.
+
+Strict, neutral, ancestor and new-graft searches share the same region and
+existing cumulative source, pair, pass, commit, time and publication caps.
+`regional`, `regional_converged`, `initial_region_root`, `region_root` and
+`region_rebases` expose that scope. A regional plateau uses `regional_plateau`
+and leaves global `converged` false. It certifies only the declared regional
+neighborhood. The unbound job retains its ordinary whole-tree behavior.
+
+Each retained endpoint needs fresh whole-Fitch assignment and verification.
+Adding it to a grammar creates an explicitly enriched family: recompute its
+chart bounds and source mapping. The old family's lower bound cannot prune the
+new SPR proposals or be copied to the enriched family. The current hot-clade
+selection and inside job are C++ interfaces; the retained chart commands above
+remain available through the interpreter and machine transport.
+
+### Bounded d1 enrichment control
+
+The first inside-clade experiment started from the preceding enriched family
+(1,161 nodes, 2,123 edges), whose checked optimum was 11,875 including UA, with
+actual UA 0. Every job used the same verified witness, a 10,000-source / 5-million
+pair ceiling and one neutral pulse of at most 16 steps. Different regional and
+whole-tree domains are not a same-domain performance comparison.
+
+| Job | Clade leaves | Local gap | Sources / pairs | Neutral moves | Optimizer time |
+|---|---:|---:|---:|---:|---:|
+| Whole-tree control | all 244 | — | 4,830 / 1,653,597 | 16 | 7.123 s |
+| Small rank 0 | 5 | 7 | 87 / 416 | 3 | 0.106 s |
+| Small rank 1 | 7 | 2 | 132 / 1,166 | 3 | 0.111 s |
+| Wide rank 0, seed 3907 | 162 | 136 | 3,329 / 828,398 | 16 | 5.914 s |
+| Wide rank 0, seed 2718 | 162 | 136 | 3,297 / 819,098 | 16 | 5.817 s |
+
+Every endpoint independently checked at TOTAL 11,875 / UA 0; no strict gain
+occurred. All jobs stopped at the declared neutral-pulse limit, without a global
+or regional convergence claim. The caller repeated chart/witness preparation
+for each process; its roughly one-second fixed cost is outside optimizer time.
+Root independently replayed the accepted topology edits, checked regional
+containment and exterior invariance, and checked original observations and
+whole-tree scores with the frozen independent four-state oracle.
+
+Merging the five distinct endpoint files once each added one node and four
+edges. All five topologies embed in the resulting family. Native and independent
+exact charts agree on 11,875; the relaxed 11,733 remains family-scoped. The
+11,870 target is still open. Positive inside gaps alone did not produce useful
+new combinations in these two small clades; subsequent enrichment should
+measure new grammar structure per paid work alongside its local pressure.
+
+The [external trial and verification evidence](../../ogi-phylo-results/hot-clade-spr.0cbbl3of/RESULTS.json)
+retains the actual budgets, endpoints, merge, independent checks and failures.

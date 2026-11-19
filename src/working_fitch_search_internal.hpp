@@ -35,6 +35,10 @@ struct source_search_limits {
   // With a domain, max_pairs counts admitted pairs; excluded traversal still
   // invokes/charges the caller's predicate. Bulk region credits are disabled.
   source_search_domain domain{};
+  // Optional exact current proper ancestor of src. Stop lateral ascent here
+  // and exclude its incoming edge from ancestor destinations. All descendants
+  // keep ordinary radius/pair bounds; no exterior destination is enumerated.
+  uint64_t inside_root{spr_no_id};
 };
 struct source_search_result {
   uint64_t src{spr_no_id},dst{spr_no_id},lca{spr_no_id},total{};

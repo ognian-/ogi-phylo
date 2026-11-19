@@ -69,12 +69,13 @@ bool overlap(const void* a,uint64_t n,const void* b,uint64_t m) noexcept {
   const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
   return x<=y?y-x<n:x-y<m;
 }
-bool initial_priority_basis(const radius_spr_optimizer_job& job,uint64_t lane_bytes,
-    ogi::stop_token stop,error& err) noexcept {
+bool initial_basis(const radius_spr_optimizer_job& job,uint64_t lane_bytes,
+    ogi::stop_token stop,bool& cancelled,error& err) noexcept {
   const auto& options=job.operation;
-  if(!job.initial_priority_count)return true;
-  if(job.initial_priority_count>64||!job.priority_source||!job.initial_priority_sources||
-     reinterpret_cast<uintptr_t>(job.initial_priority_sources)%alignof(uint64_t))
+  const bool regional=job.region_root!=spr_no_id;
+  if(!job.initial_priority_count&&!regional)return true;
+  if(job.initial_priority_count&&(job.initial_priority_count>64||!job.priority_source||!job.initial_priority_sources||
+     reinterpret_cast<uintptr_t>(job.initial_priority_sources)%alignof(uint64_t)))
     return fail(err,errc::invalid_graph,0,"productive SPR initial priority needs an aligned bounded source list");
   const auto bytes=uint64_t(job.initial_priority_count)*sizeof(uint64_t);
   if(bytes>__UINTPTR_MAX__-reinterpret_cast<uintptr_t>(job.initial_priority_sources))
@@ -85,48 +86,52 @@ bool initial_priority_basis(const radius_spr_optimizer_job& job,uint64_t lane_by
      overlap(job.initial_priority_sources,bytes,job.lanes,lane_bytes))
     return fail(err,errc::invalid_graph,0,"productive SPR initial priority overlaps mutable descriptors");
   const auto& main=*job.working;const auto* source=main.source();
-  if(options.normalize_zero_edges||main.anchor_provenance()||job.priority_source!=source||
+  if(options.normalize_zero_edges||main.anchor_provenance()||(job.initial_priority_count&&job.priority_source!=source)||
+     (regional&&job.region_source!=source)||
      source->root>=source->nodes.size()||main.root()!=source->root||
      main.node_slots()!=source->nodes.size()||main.edge_slots()!=source->edges.size()||
      main.live_node_count()!=source->nodes.size()||main.live_edge_count()!=source->edges.size())
-    return fail(err,errc::invalid_graph,0,"productive SPR initial priority needs the unnormalized complete source basis");
+    return fail(err,errc::invalid_graph,0,"productive SPR frozen guidance needs the unnormalized complete source basis");
+  if(regional&&(job.region_root>=main.node_slots()||job.region_root==main.root()||job.region_root==main.tree_root()||
+      !main.node_at(job.region_root).active||main.node_at(job.region_root).kind!=node_kind::inner))
+    return fail(err,errc::invalid_graph,job.region_root,"productive SPR inside region needs a proper active inner carrier");
   const auto boundary=main.boundary();const auto& ua=source->nodes[source->root];
   if(ua.kind!=node_kind::ua||ua.outgoing_count!=1||boundary.storage!=&source->genome_storage||
      boundary.genome.id!=ua.genome.id||boundary.genome.count!=ua.genome.count)
-    return fail(err,errc::invalid_graph,0,"productive SPR initial priority source boundary differs");
+    return fail(err,errc::invalid_graph,0,"productive SPR frozen guidance source boundary differs");
   for(uint64_t id=0;id<main.node_slots();++id){
-    if(stop.stop_requested())return fail(err,errc::unsupported,id,"productive SPR initial priority validation cancelled");
+    if(stop.stop_requested()){cancelled=true;return fail(err,errc::unsupported,id,"productive SPR frozen basis validation cancelled");}
     const auto& actual=main.node_at(id);const auto& expected=source->nodes[id];
     if(!actual.active||actual.source_node!=id||actual.kind!=expected.kind||
        actual.genome.id!=expected.genome.id||actual.genome.count!=expected.genome.count||
        actual.child_count!=expected.outgoing_count||expected.outgoing_begin>source->outgoing.size()||
        expected.outgoing_count>source->outgoing.size()-expected.outgoing_begin||
        expected.incoming_begin>source->incoming.size()||expected.incoming_count>source->incoming.size()-expected.incoming_begin)
-      return fail(err,errc::invalid_graph,id,"productive SPR initial priority node provenance differs");
+      return fail(err,errc::invalid_graph,id,"productive SPR frozen basis node provenance differs");
     if(id==source->root){
       if(expected.incoming_count||actual.parent_edge!=spr_no_id)
-        return fail(err,errc::invalid_graph,id,"productive SPR initial priority UA parent differs");
+        return fail(err,errc::invalid_graph,id,"productive SPR frozen basis UA parent differs");
     }else if(expected.incoming_count!=1||actual.parent_edge!=source->incoming[expected.incoming_begin])
-      return fail(err,errc::invalid_graph,id,"productive SPR initial priority source parent differs");
+      return fail(err,errc::invalid_graph,id,"productive SPR frozen basis source parent differs");
     const auto first=expected.outgoing_count?source->outgoing[expected.outgoing_begin]:spr_no_id;
     const auto last=expected.outgoing_count?source->outgoing[expected.outgoing_begin+expected.outgoing_count-1]:spr_no_id;
     if(actual.first_child!=first||actual.last_child!=last)
-      return fail(err,errc::invalid_graph,id,"productive SPR initial priority source adjacency differs");
+      return fail(err,errc::invalid_graph,id,"productive SPR frozen basis source adjacency differs");
     for(uint64_t at=0;at<expected.outgoing_count;++at){
-      if(stop.stop_requested())return fail(err,errc::unsupported,id,"productive SPR initial priority validation cancelled");
+      if(stop.stop_requested()){cancelled=true;return fail(err,errc::unsupported,id,"productive SPR frozen basis validation cancelled");}
       const auto edge=source->outgoing[expected.outgoing_begin+at];
       const auto previous=at?source->outgoing[expected.outgoing_begin+at-1]:spr_no_id;
       const auto next=at+1<expected.outgoing_count?source->outgoing[expected.outgoing_begin+at+1]:spr_no_id;
       if(edge>=main.edge_slots()||main.edge_at(edge).previous!=previous||main.edge_at(edge).next!=next)
-        return fail(err,errc::invalid_graph,id,"productive SPR initial priority source child order differs");
+        return fail(err,errc::invalid_graph,id,"productive SPR frozen basis source child order differs");
     }
   }
   for(uint64_t id=0;id<main.edge_slots();++id){
-    if(stop.stop_requested())return fail(err,errc::unsupported,id,"productive SPR initial priority validation cancelled");
+    if(stop.stop_requested()){cancelled=true;return fail(err,errc::unsupported,id,"productive SPR frozen basis validation cancelled");}
     const auto& actual=main.edge_at(id);const auto& expected=source->edges[id];
     if(!actual.active||actual.parent!=expected.parent||actual.child!=expected.child||
        memcmp(&actual.weight,&expected.weight,sizeof(float)))
-      return fail(err,errc::invalid_graph,id,"productive SPR initial priority edge basis differs");
+      return fail(err,errc::invalid_graph,id,"productive SPR frozen basis edge differs");
   }
   for(size_t at=0;at<job.initial_priority_count;++at){
     const auto id=job.initial_priority_sources[at];
@@ -134,12 +139,24 @@ bool initial_priority_basis(const radius_spr_optimizer_job& job,uint64_t lane_by
       return fail(err,errc::invalid_graph,at,"productive SPR initial priority source is not current and proper");
     for(size_t previous=0;previous<at;++previous)if(job.initial_priority_sources[previous]==id)
       return fail(err,errc::invalid_graph,at,"productive SPR initial priority source is repeated");
+    if(regional){
+      auto ancestor=id;uint64_t depth{};
+      while(ancestor!=job.region_root&&ancestor!=main.root()){
+        if(stop.stop_requested()){cancelled=true;return fail(err,errc::unsupported,at,"productive SPR regional priority validation cancelled");}
+        if(++depth>main.live_node_count())return fail(err,errc::invalid_graph,id,"productive SPR regional priority ancestry cycles");
+        const auto edge=main.node_at(ancestor).parent_edge;
+        if(edge>=main.edge_slots())return fail(err,errc::invalid_graph,id,"productive SPR regional priority parent is absent");
+        ancestor=main.edge_at(edge).parent;
+      }
+      if(id==job.region_root||ancestor!=job.region_root)
+        return fail(err,errc::invalid_graph,at,"productive SPR initial priority is outside its inside region");
+    }
   }
   return true;
 }
 bool preflight(radius_spr_optimizer_job& job,memory_budget& controller,uint64_t aggregate,size_t capacity,
-    uint64_t& reservation,ogi::stop_token stop,error& err) noexcept {
-  err={};
+    uint64_t& reservation,ogi::stop_token stop,bool& cancelled,error& err) noexcept {
+  err={};cancelled=false;
   const auto& options=job.operation;
   const auto finite=[](uint64_t n) noexcept{return n&&n!=__UINT64_MAX__;};
   if(!job.working||!job.output||!job.output_options.memory||!job.lanes||!job.lane_count||
@@ -171,7 +188,7 @@ bool preflight(radius_spr_optimizer_job& job,memory_budget& controller,uint64_t 
   if(main==source->memory||main==&controller||output==main||output==source->memory||output==&controller||
      job.output==source||job.output->memory||job.output->finalized||job.output->nodes.size()||job.output->edges.size())
     return fail(err,errc::invalid_graph,0,"productive SPR requires fresh output and disjoint SOURCE/MAIN/output/controller");
-  if(!initial_priority_basis(job,span,stop,err))return false;
+  if(!initial_basis(job,span,stop,cancelled,err))return false;
   reservation=controller.limit();
   if(!add(reservation,source->memory->current(),err)||!add(reservation,main->limit(),err)||!add(reservation,output->limit(),err))return false;
   for(size_t i=0;i<job.lane_count;++i){auto* memory=job.lanes[i].memory;
@@ -211,7 +228,7 @@ bool run_source_job(source_job& job,ogi::stop_token stop) noexcept {
     const auto remaining=job.pairs<=job.max_pairs?job.max_pairs-job.pairs:0;
     const bool okay=job.query->search_source(*job.working,job.sources[size_t(i)],job.algorithm,
       {.radius=job.radius,.max_pairs=remaining,.strict_upper=job.strict_upper,.include_ancestors=job.include_ancestors,.allow_equal=job.allow_equal,
-       .selection_seed=job.selection_seed},job.metrics,result,job.problem,stop);
+       .selection_seed=job.selection_seed,.inside_root=job.inside_root},job.metrics,result,job.problem,stop);
     if(!add(job.pairs,result.pairs_considered,job.problem)||!add(job.exact,result.pairs_exact,job.problem)||
        !add(job.cutoffs,result.pairs_pruned,job.problem)||!add(job.invalid,result.pairs_invalid,job.problem)||
        !add(job.regions_pruned,result.regions_pruned,job.problem)||
@@ -225,8 +242,17 @@ bool run_source_job(source_job& job,ogi::stop_token stop) noexcept {
 }
 bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregate,size_t capacity,
     ogi::stop_token stop,radius_spr_optimizer_job& job,error& err) noexcept {
-  const auto priority_started=job.initial_priority_count?clock_ns():0;
-  uint64_t reservation{};if(!preflight(job,controller,aggregate,capacity,reservation,stop,err))return false;
+  const auto priority_started=(job.initial_priority_count||job.region_root!=spr_no_id)?clock_ns():0;
+  uint64_t reservation{};bool preflight_cancelled{};
+  if(!preflight(job,controller,aggregate,capacity,reservation,stop,preflight_cancelled,err)){
+    if(preflight_cancelled&&job.status==sampling_job_status::pending){
+      // Explicit validation cancellation precedes optimizer admission. Keep
+      // its receipt without claiming an attempt, score or publication.
+      job.report={};job.problem=err;job.status=sampling_job_status::cancelled;
+      job.report.cancelled=true;job.report.stop=radius_spr_optimizer_stop::cancelled;job.report.stop_error=err;
+    }
+    return false;
+  }
   const auto priority_preflight_ns=priority_started?clock_ns()-priority_started:0;
   job.report={};job.problem={};job.status=sampling_job_status::running;auto& report=job.report;
   report.attempted=true;report.reserved_bytes=reservation;const auto started=priority_started?priority_started:clock_ns();
@@ -238,6 +264,42 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       err.code==errc::resource_limit?radius_spr_optimizer_stop::resource_limit:radius_spr_optimizer_stop::invalid;
     report.stop_error=err;return false;};
   auto before=clock_ns();if(!spr_publication_detail::admit_source(*main.source(),err,stop))return failure();
+  const bool regional=job.region_root!=spr_no_id;
+  uint64_t inside_root=job.region_root,outside_parent=spr_no_id;
+  buffer<uint8_t> region_members{controller,true};
+  buffer<uint64_t> region_ids{controller,true};
+  if(regional){
+    report.regional=true;report.initial_region_root=report.region_root=inside_root;
+    outside_parent=main.edge_at(main.node_at(inside_root).parent_edge).parent;
+    if(!region_members.resize(size_t(main.node_slots()),err))return failure();
+    buffer<uint64_t> pending{controller,true};
+    region_members[size_t(inside_root)]=1;controller.note_copy(sizeof(uint8_t));
+    if(!put(pending,inside_root,controller,err))return failure();
+    for(size_t at=0;at<pending.size();++at){
+      if(stop.stop_requested()){fail(err,errc::unsupported,at,"productive SPR inside membership cancelled");return failure();}
+      const auto id=pending[at];++report.region_nodes;
+      if(main.node_at(id).kind==node_kind::leaf)++report.region_leaves;
+      uint64_t seen{};
+      for(auto edge=main.node_at(id).first_child;edge!=spr_no_id;edge=main.edge_at(edge).next){
+        if(stop.stop_requested()){fail(err,errc::unsupported,edge,"productive SPR inside membership cancelled");return failure();}
+        if(edge>=main.edge_slots()||++seen>main.node_at(id).child_count){
+          fail(err,errc::invalid_graph,id,"productive SPR inside child list differs");return failure();}
+        const auto child=main.edge_at(edge).child;
+        if(!main.edge_at(edge).active||main.edge_at(edge).parent!=id||child>=main.node_slots()||
+           !main.node_at(child).active||main.node_at(child).parent_edge!=edge||region_members[size_t(child)]){
+          fail(err,errc::invalid_graph,edge,"productive SPR inside membership repeats or is stale");return failure();}
+        region_members[size_t(child)]=1;controller.note_copy(sizeof(uint8_t));
+        if(!put(pending,child,controller,err))return failure();
+      }
+      if(seen!=main.node_at(id).child_count){fail(err,errc::invalid_graph,id,"productive SPR inside degree differs");return failure();}
+    }
+    // One admission scan establishes the ordinary stable-ID source order.
+    // Later passes visit only these members plus monotonically appended grafts.
+    for(uint64_t id=0;id<main.node_slots();++id){
+      if(stop.stop_requested()){fail(err,errc::unsupported,id,"productive SPR inside source order cancelled");return failure();}
+      if(region_members[size_t(id)]&&!put(region_ids,id,controller,err))return failure();
+    }
+  }
   working_fitch_detail::scan_index index{*job.lanes[0].memory,options.max_commits,options.wide_regions};
   working_fitch_detail::scan_index::query_lane queries[64]{},coordinator{};
   const bool prepared=options.event_baseline?
@@ -276,10 +338,15 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
   };
   const auto parent=[&](uint64_t id) noexcept {const auto edge=main.node_at(id).parent_edge;
     return edge==spr_no_id?spr_no_id:main.edge_at(edge).parent;};
+  const auto proper_source=[&](uint64_t id) noexcept {
+    return id<main.node_slots()&&main.node_at(id).active&&id!=main.root()&&id!=main.tree_root()&&
+      (!regional||(id<region_members.size()&&region_members[size_t(id)]&&id!=inside_root));
+  };
   const auto current_pair=[&](candidate& value) noexcept {
     changed_path.clear();
     if(value.src>=main.node_slots()||value.dst>=main.node_slots()||!main.node_at(value.src).active||
        !main.node_at(value.dst).active||value.src==main.root()||value.dst==main.root()||value.src==main.tree_root()||value.src==value.dst)return false;
+    if(regional&&(!proper_source(value.src)||!proper_source(value.dst)))return false;
     const auto source_parent=parent(value.src);
     if(source_parent==parent(value.dst)&&main.node_at(source_parent).child_count==2)return false;
     if(generation==__UINT64_MAX__){fail(err,errc::overflow,0,"productive SPR ancestor generation exhausted");return false;}
@@ -317,6 +384,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     ++visit_generation;queue.clear();
     const auto enqueue=[&](uint64_t id,uint64_t depth) noexcept {
       if(id==spr_no_id||id>=main.node_slots()||!main.node_at(id).active||visited[size_t(id)]==visit_generation)return true;
+      if(regional&&(id>=region_members.size()||!region_members[size_t(id)]))return true;
       visited[size_t(id)]=visit_generation;if(!next[size_t(id)]){next[size_t(id)]=1;++report.changed_nodes;}
       return put(queue,visit{id,depth},controller,err);
     };
@@ -345,10 +413,44 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       return -1;
     }
     if(score>report.score||(!neutral_phase&&score==report.score)){++report.candidates_rejected;return 0;}
+    // Stage the one appended graft's membership before publishing a trial.
+    // A failed allocation cannot leave committed topology outside this bank.
+    if(regional){
+      if(main.node_slots()>=__SIZE_MAX__||region_ids.size()==__SIZE_MAX__){
+        fail(err,errc::overflow,main.node_slots(),"productive SPR inside membership extent overflows");return -1;}
+      const auto remaining=options.max_commits-report.accepted_moves;
+      if(main.node_slots()+1>region_members.capacity()){
+        const auto old=uint64_t(region_members.capacity()),extra=old<remaining?old:remaining;
+        uint64_t capacity{};
+        if(!checked_add(old,extra,capacity)||capacity>__SIZE_MAX__){
+          fail(err,errc::overflow,old,"productive SPR inside membership growth overflows");return -1;}
+        if(capacity<main.node_slots()+1)capacity=main.node_slots()+1;
+        if(!region_members.reserve(size_t(capacity),err))return -1;
+      }
+      if(region_ids.size()==region_ids.capacity()){
+        const auto old=uint64_t(region_ids.capacity()),extra=old<remaining?old:remaining;
+        uint64_t capacity{};
+        if(!checked_add(old,extra,capacity)||capacity>__SIZE_MAX__){
+          fail(err,errc::overflow,old,"productive SPR inside source growth overflows");return -1;}
+        if(capacity<=region_ids.size())capacity=region_ids.size()+1;
+        if(!region_ids.reserve(size_t(capacity),err))return -1;
+      }
+      if(!region_members.resize(size_t(main.node_slots()+1),err))return -1;
+    }
     spr_result move{};spr_trial_token token{};before=clock_ns();
     const bool began=main.begin_trial(value.src,value.dst,move,token,err);
     report.revalidation_ns+=clock_ns()-before;
     if(!began){if(err.code==errc::invalid_graph){err={};++report.candidates_invalid;return 0;}return -1;}
+    auto next_inside_root=inside_root;
+    if(regional){
+      if(move.suppressed&&move.old_parent==inside_root)next_inside_root=move.bridge_child;
+      if(move.new_parent>=region_members.size()||next_inside_root>=main.node_slots()||
+         !main.node_at(next_inside_root).active||!region_members[size_t(next_inside_root)]||
+         parent(next_inside_root)!=outside_parent||!main.node_at(outside_parent).active){
+        error ignored{};fail(err,errc::invalid_graph,inside_root,"productive SPR trial crossed its inside boundary");
+        const auto original=err;(void)main.rollback_scratch_trial(token,ignored);err=original;return -1;
+      }
+    }
     coordinator.retire_binding();working_fitch_index_promotion_metrics promoted{};before=clock_ns();
     if(!index.promote_trial(main,move,job.algorithm,score,ua,promoted,err,&coordinator,stop)){
       report.promotion_ns+=clock_ns()-before;error original=err,ignored{};(void)main.rollback_scratch_trial(token,ignored);
@@ -356,6 +458,13 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     }
     report.promotion_ns+=clock_ns()-before;
     if(!main.commit_trial(token,err))return -1;
+    if(regional){
+      region_members[size_t(move.new_parent)]=1;controller.note_copy(sizeof(uint8_t));
+      (void)region_ids.push(move.new_parent,err); // Capacity admitted before begin_trial.
+      controller.note_copy(sizeof(uint64_t));
+      if(next_inside_root!=inside_root)++report.region_rebases;
+      inside_root=report.region_root=next_inside_root;
+    }
     invalidate_no_gain();
     const auto previous_score=report.score,previous_ua=report.ua_score;
     ++report.accepted_moves;++report.promotions;report.last_move=move;report.score=score;report.ua_score=ua;
@@ -493,7 +602,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     }
   };
   const auto pulse=[&](uint64_t boundary_id) noexcept {
-    invalidate_no_gain();report.completed=report.converged=false;
+    invalidate_no_gain();report.completed=report.converged=report.regional_converged=false;
     if(report.neutral_pulses_started==options.neutral_pulses){
       report.stop=radius_spr_optimizer_stop::neutral_pulse_limit;finished=true;return true;
     }
@@ -505,9 +614,11 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     neutral_sources.clear();
     // Fixed once per pulse. Later grafts wait for strict descent or a later
     // pulse. Eligibility is rechecked before each current-source cohort.
-    for(uint64_t id=0;id<main.node_slots();++id){
+    const auto source_count=regional?uint64_t(region_ids.size()):main.node_slots();
+    for(uint64_t at=0;at<source_count;++at){
+      const auto id=regional?region_ids[size_t(at)]:at;
       if(stop.stop_requested())return fail(err,errc::unsupported,id,"neutral SPR source snapshot cancelled");
-      if(main.node_at(id).active&&id!=main.root()&&id!=main.tree_root()&&
+      if(proper_source(id)&&
          !put(neutral_sources,id,controller,err))return false;
     }
     for(size_t remaining=neutral_sources.size();remaining>1;--remaining){
@@ -531,7 +642,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       while(cursor<neutral_sources.size()&&neutral_cohort.size()<job.lane_count&&
             neutral_cohort.size()<remaining_sources&&neutral_cohort.size()<remaining_pairs){
         const auto id=neutral_sources[cursor++];
-        if(!main.node_at(id).active||id==main.root()||id==main.tree_root()){
+        if(!proper_source(id)){
           ++report.sources_skipped;continue;
         }
         if(!put(neutral_cohort,id,controller,err))return false;
@@ -547,6 +658,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
         task.radius=options.radius;task.max_pairs=remaining_pairs/count+uint64_t(i<remaining_pairs%count);
         task.strict_upper=report.score;task.epoch=index.epoch();task.algorithm=job.algorithm;
         task.include_ancestors=options.include_ancestors;task.allow_equal=true;task.selection_seed=seed;
+        task.inside_root=inside_root;
         task.scan_started_ns=started;task.max_scan_ns=options.max_scan_ns;
         candidates[i]={};
       }
@@ -633,7 +745,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
   for(uint64_t pass=0;pass<options.max_passes&&!finished;++pass){
     if(boundary()){if(stop.stop_requested())return failure();break;}
     ++report.passes_started;if(full)++report.full_passes;else ++report.filtered_passes;
-    const auto first_new_slot=main.node_slots(),pass_epoch=index.epoch();
+    const auto first_new_slot=main.node_slots(),first_new_region=uint64_t(region_ids.size()),pass_epoch=index.epoch();
     const auto* pass_source=main.source();const auto pass_live=main.live_node_count();
     const auto pass_root=main.root(),pass_tree_root=main.tree_root();
     const bool reuse_no_gain=full&&options.changed_neighborhood&&no_gain.ready&&
@@ -651,8 +763,10 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     const auto priority_count=pass==0?job.initial_priority_count:size_t{0};
     for(size_t at=0;at<priority_count;++at)
       if(!put(sources,job.initial_priority_sources[at],controller,err))return failure();
-    for(uint64_t id=0;id<main.node_slots();++id){
-      if(!main.node_at(id).active||id==main.root()||id==main.tree_root())continue;
+    const auto source_count=regional?uint64_t(region_ids.size()):main.node_slots();
+    for(uint64_t at=0;at<source_count;++at){
+      const auto id=regional?region_ids[size_t(at)]:at;
+      if(!proper_source(id))continue;
       if(reuse_no_gain&&no_gain_sources[size_t(id)]){
         if(!add(report.sources_reused,1,err))return failure();
         continue;
@@ -682,7 +796,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
         if(end==begin){report.stop=radius_spr_optimizer_stop::source_limit;pass_complete=false;break;}
         // Previously suppressed source IDs can disappear after an earlier batch.
         uint64_t used{};for(auto at=begin;at<end;++at){const auto id=pass_sources[size_t(at)];
-          if(main.node_at(id).active&&id!=main.tree_root())pass_sources[size_t(begin+used++)]=id;else ++report.sources_skipped;}
+          if(proper_source(id))pass_sources[size_t(begin+used++)]=id;else ++report.sources_skipped;}
         if(!used){begin=end;continue;}
         const auto count=used<job.lane_count?size_t(used):job.lane_count;
         source_job jobs[64]{};uint64_t offset{},remaining_pairs=options.max_pairs-report.pairs_considered;
@@ -799,6 +913,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
           task.working=&main;task.index=&index;task.query=&queries[i];task.sources=pass_sources.data();task.candidates=candidates.data();
           task.begin=begin+offset;task.end=task.begin+width;offset+=width;task.radius=options.radius;
           task.max_pairs=remaining_pairs/count+uint64_t(i<remaining_pairs%count);task.strict_upper=report.score;task.epoch=index.epoch();task.algorithm=job.algorithm;task.include_ancestors=options.include_ancestors;
+          task.inside_root=inside_root;
           task.scan_started_ns=started;task.max_scan_ns=options.max_scan_ns;
           for(auto at=task.begin;at<task.end;++at)candidates[size_t(at)]={};
         }
@@ -844,12 +959,13 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
           ++report.candidates_retained;
           if(boundary(false)){if(stop.stop_requested())return false;pass_complete=false;finished=true;break;}
           const auto accepted=accept(value);if(accepted<0)return false;
-          if(!accepted&&value.epoch!=index.epoch()&&value.src<main.node_slots()&&main.node_at(value.src).active&&
+          if(!accepted&&value.epoch!=index.epoch()&&proper_source(value.src)&&
              report.sources_visited<options.max_source_visits&&report.pairs_considered<options.max_pairs){
             ++report.candidates_recycled;source_job retry{};candidate current{};const uint64_t source=value.src;
             retry.working=&main;retry.index=&index;retry.query=&coordinator;retry.sources=&source;retry.candidates=&current;
             retry.end=1;retry.radius=options.radius;retry.max_pairs=options.max_pairs-report.pairs_considered;
             retry.strict_upper=report.score;retry.epoch=index.epoch();retry.algorithm=job.algorithm;retry.include_ancestors=options.include_ancestors;
+            retry.inside_root=inside_root;
             retry.scan_started_ns=started;retry.max_scan_ns=options.max_scan_ns;
             before=clock_ns();const bool recycled=run_source_job(retry,stop);report.search_ns+=clock_ns()-before;
             if(!add(report.sources_visited,retry.visited,err)||!add(report.sources_pruned,retry.pruned,err)||
@@ -877,12 +993,13 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       if(!add(report.graft_tail_snapshots,1,err))return failure();
       // Snapshot once after the original source list and all joined work. New
       // nodes appended while consuming this tail cannot extend its generation.
-      const auto last_new_slot=main.node_slots();
-      for(auto id=first_new_slot;id<last_new_slot;++id){
+      const auto last_new_slot=regional?uint64_t(region_ids.size()):main.node_slots();
+      for(auto at=regional?uint64_t(first_new_region):first_new_slot;at<last_new_slot;++at){
+        const auto id=regional?region_ids[size_t(at)]:at;
         if(stop.stop_requested()){
           fail(err,errc::unsupported,id,"productive SPR graft-tail snapshot cancelled");return failure();
         }
-        if(!main.node_at(id).active||id==main.root()||id==main.tree_root())continue;
+        if(!proper_source(id))continue;
         if(!put(tail_sources,id,controller,err)||!add(report.graft_tail_sources,1,err))return failure();
       }
       const auto prior_sources=report.sources_visited,prior_pairs=report.pairs_considered,prior_accepts=report.accepted_moves;
@@ -919,7 +1036,10 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
           options.radius=options.radius>options.max_radius/2?options.max_radius:options.radius*2;
           report.effective_radius=options.radius;++report.radius_growths;
           invalidate_no_gain();full=true;active.clear();
-        }else if(!options.neutral_pulses){report.completed=report.converged=true;report.stop=radius_spr_optimizer_stop::full_plateau;finished=true;}
+        }else if(!options.neutral_pulses){
+          report.completed=true;report.converged=!regional;report.regional_converged=regional;
+          report.stop=regional?radius_spr_optimizer_stop::regional_plateau:radius_spr_optimizer_stop::full_plateau;finished=true;
+        }
         else if(!pulse(pass+1))return failure();
       }
       else full=true;
