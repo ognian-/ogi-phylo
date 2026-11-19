@@ -104,6 +104,10 @@ void usage(FILE* out) {
     "  --tile-sites N       Fitch site tile (default 16)\n"
     "  --max-active-sites N Fitch active-site bound\n"
     "  --max-node-site-work N Fitch/RS kernel work bound\n"
+    "  --chart-work N       native chart cumulative work cap (default 100000000)\n"
+    "  --chart-combinations N --chart-states N --chart-patterns N (default 100000 each)\n"
+    "  --chart-max-nodes N --chart-max-edges N source caps (default 1000000/4000000)\n"
+    "  --chart-outputs 0|1  score-only or one freshly verified owned winner (default 1)\n"
     "  --fitch-genome-access point|stream|stream-events|stream-bulk  assigned-tree projection/verification (default point)\n"
     "  --fitch-emission two-pass|journal  assigned-tree emission (default two-pass)\n"
     "  --max-fitch-journal-entries N  journal transition cap, zero allowed (default 1000000)\n"
@@ -558,6 +562,9 @@ int main(int argc, char** argv) {
     } else if (!strcmp(key, "--donor-bytes")) {
       if (!number(value, numeric)) { usage(stderr); return 2; }
       options.merge_donor_bytes = numeric;
+    } else if (!strcmp(key,"--chart-outputs")) {
+      if(!number(value,numeric)||numeric>1){usage(stderr);return 2;}
+      options.native_chart.max_outputs=numeric;
     } else if (!strcmp(key, "--max-fitch-journal-entries")) {
       // Unlike resource LIMIT flags below, this generation-only cap admits 0.
       if (!number(value, numeric)) { usage(stderr); return 2; }
@@ -598,6 +605,12 @@ int main(int argc, char** argv) {
       else if (!strcmp(key, "--tile-sites")) options.tile_sites = numeric;
       else if (!strcmp(key, "--max-active-sites")) options.max_active_sites = numeric;
       else if (!strcmp(key, "--max-node-site-work")) options.max_node_site_work = numeric;
+      else if (!strcmp(key,"--chart-work")) options.native_chart.limits.max_work=numeric;
+      else if (!strcmp(key,"--chart-combinations")) options.native_chart.limits.max_combinations=numeric;
+      else if (!strcmp(key,"--chart-states")) options.native_chart.limits.max_states=numeric;
+      else if (!strcmp(key,"--chart-patterns")) options.native_chart.limits.max_patterns=numeric;
+      else if (!strcmp(key,"--chart-max-nodes")) options.native_chart.limits.max_nodes=numeric;
+      else if (!strcmp(key,"--chart-max-edges")) options.native_chart.limits.max_edges=numeric;
       else { usage(stderr); return 2; }
     }
   }

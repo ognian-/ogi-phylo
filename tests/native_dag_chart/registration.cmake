@@ -1,0 +1,12 @@
+add_executable(test_native_dag_chart_core tests/native_dag_chart/core.cpp)
+target_link_libraries(test_native_dag_chart_core PRIVATE ogi_phylo)
+add_test(NAME NativeDagChart_Core COMMAND test_native_dag_chart_core)
+set_tests_properties(NativeDagChart_Core PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+if(OGI_PHYLO_BUILD_LARCH3)
+  add_executable(test_native_dag_chart_workspace tests/native_dag_chart/workspace.cpp)
+  target_link_libraries(test_native_dag_chart_workspace PRIVATE ogi_larch3 ogi_phylo)
+  target_compile_definitions(test_native_dag_chart_workspace PRIVATE
+    OGI_PHYLO_HAVE_FOPENCOOKIE=$<BOOL:${OGI_PHYLO_HAVE_FOPENCOOKIE}>)
+  add_test(NAME NativeDagChart_Workspace COMMAND test_native_dag_chart_workspace)
+  set_tests_properties(NativeDagChart_Workspace PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
+endif()

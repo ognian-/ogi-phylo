@@ -76,7 +76,8 @@ class GraphCommandsCli(unittest.TestCase):
                 first, second = root / f"first-{workers}.pb", root / f"second-{workers}.pb"
                 # Constants and graph names intentionally share spellings. Both
                 # path productions and comments/newlines exercise real staging.
-                program = (f"const graph={quoted(source)}; const input=graph;\n"
+                program = ("objects;\n"
+                           f"const graph={quoted(source)}; const input=graph;\n"
                            f"const output={quoted(second)}; const target=output;\n"
                            "load(\n graph, /* argument gap */ input\n); stats(graph);\n"
                            f"save(graph,{quoted(first)}); load(copy,{quoted(first)});\n"
@@ -103,11 +104,16 @@ class GraphCommandsCli(unittest.TestCase):
                 self.assertEqual(len(jobs), 11)
                 self.assertTrue(all(row["nodes_checked"] == "23" and row["edges_checked"] == "30"
                                     and row["scratch_current_bytes"] == "0" for row in jobs))
-                final = self.rows(actual, "objects")[-1]
-                # The CLI retains its 176-byte frontend + 16-byte budget header;
-                # graph owners are gone, but that wrapper retires at CLI exit.
-                self.assertEqual((final["graphs"], final["loads"], final["inspections"], final["main_owned_bytes"]),
-                                 ("0", "2", "2", "192"))
+                inventories = self.rows(actual, "objects")
+                self.assertEqual(len(inventories), 2)
+                baseline, final = inventories
+                self.assertEqual((baseline["graphs"], baseline["loads"], baseline["inspections"]),
+                                 ("0", "0", "0"))
+                self.assertEqual((final["graphs"], final["loads"], final["inspections"]),
+                                 ("0", "2", "2"))
+                # Only the invocation's initial frontend owner remains after
+                # all graph owners retire; its implementation size may change.
+                self.assertEqual(final["main_owned_bytes"], baseline["main_owned_bytes"])
                 self.assertEqual(first.read_bytes(), second.read_bytes())
                 graph = parse_native(second)
                 self.assertEqual((len(graph["nodes"]), len(graph["edges"]), graph["reference"]), (23, 30, b"AAA"))
@@ -197,14 +203,19 @@ class GraphCommandsCli(unittest.TestCase):
             process = subprocess.Popen([str(OPTIONS.larch3), *LIMITS], stdin=subprocess.PIPE,
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             try:
-                process.stdin.write("load(graph,\n")
+                process.stdin.write("objects;\nload(graph,\n")
                 process.stdin.flush()
                 output, error = process.communicate(f"{quoted(source)}); stats(graph); validate(graph); drop(graph); objects; quit;\n", timeout=30)
                 actual = subprocess.CompletedProcess(process.args, process.returncode, output, error)
                 self.success(actual)
                 for tag in ("loaded", "stats", "validated", "dropped"):
                     self.assertEqual(len(self.rows(actual, tag)), 1)
-                self.assertEqual(self.rows(actual, "objects")[-1]["main_owned_bytes"], "192")
+                inventories = self.rows(actual, "objects")
+                self.assertEqual(len(inventories), 2)
+                baseline, final = inventories
+                self.assertEqual((baseline["graphs"], baseline["loads"], baseline["inspections"]),
+                                 ("0", "0", "0"))
+                self.assertEqual(final["main_owned_bytes"], baseline["main_owned_bytes"])
             finally:
                 if process.poll() is None:
                     process.kill()

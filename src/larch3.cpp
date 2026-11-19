@@ -24,6 +24,7 @@
 #include "larch3_subdags_prepared_response.hpp"
 #include "larch3_resume_response.hpp"
 #include "larch3_rs_session_response.hpp"
+#include "larch3_native_dag_chart_response.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -8482,7 +8483,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     const bool part3=query==grammar_detail::object_query::rs_part_joint3||query==grammar_detail::object_query::rs_part_bnb_cached_early3||
       query==grammar_detail::object_query::rs_part_bnb3||query==grammar_detail::object_query::rs_part_bnb_cached3;
     if(query==grammar_detail::object_query::rs_score)expected.numbers=uint8_t(value.words[numeric_count_word]);
-    if(query==grammar_detail::object_query::rs_fold||query==grammar_detail::object_query::rs_fold_input||query==grammar_detail::object_query::rs_share||
+    if(query==grammar_detail::object_query::chart_free||query==grammar_detail::object_query::rs_fold||query==grammar_detail::object_query::rs_fold_input||query==grammar_detail::object_query::rs_share||
         query==grammar_detail::object_query::rs_compatible||query==grammar_detail::object_query::rs_optimize||
         query==grammar_detail::object_query::rs_spr_sweep)expected.names=2;
     if(query==grammar_detail::object_query::rs_union)expected.names=3;
@@ -8687,6 +8688,16 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           !workspace.load(names[0], path, handle, err)) return failed();
       ++impl_->committed;
       if (output) written = fprintf(output, "loaded %s handle=%u:%llu loads=%llu\n", names[0], handle.slot, (unsigned long long)handle.generation, (unsigned long long)workspace.load_count());
+    } else if (kind==command_kind::stats&&query==grammar_detail::object_query::chart_free) {
+      resident_native_dag_chart_report report{};
+      const bool located=workspace.lookup(names[1],source_handle,err);
+      if(!located)report.outcome=native_dag_chart_outcome::invalid;
+      const bool accepted=located&&workspace.chart_free(names[0],source_handle,handle,report,err);
+      if(accepted)++impl_->committed;
+      const auto problem=err;
+      if(output&&!write_native_dag_chart_response(output,names[0],report,accepted,problem))
+        return fail(err,errc::io,0,"native chart response output failed"),failed();
+      if(!accepted)return failed();
     } else if (kind==command_kind::stats&&(query==grammar_detail::object_query::rs_fold||query==grammar_detail::object_query::rs_fold_input)) {
       rs_fold_handle fold{};resident_rs_fold_report report{};
       const bool input=query==grammar_detail::object_query::rs_fold_input;
@@ -12214,6 +12225,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       ++impl_->committed;
       if (output) written = fprintf(output,
         "load(NAME, \"PATH\"); save(NAME, \"PATH\"[, newick]); stats(NAME); rs_score(TREE_OR_FOLD[, WORK]); sample(TREE, DAG, SEED, ID);\n"
+        "chart_free(DEST,SOURCE); coherent FREE-label native-DAG chart; optional owned source-verified, freshly Fitch-verified TREE. Captured finite chart limits; output cap0 is score-only.\n"
         "rs_fold(DEST,SOURCE); lexical-clade left comb. rs_fold_input(DEST,SOURCE); explicit input-child-order left comb.\n"
         "rs_local_domain_enrich(NAME,SOURCE,REV,PORT,RADIUS,CAP,NEUTRAL,IMPROVING,WORK); exact ordinary sparse proposals enrich a current laminar PLAN envelope; no adoption. Finite cumulative defaults survive restore. rs_local_domain_enrich_status(NAME); paid ordinary and conditional-only objectives/history.\n"
         "rs_local_domain_enrich_begin(NAME,SOURCE,REV,WORK); retain an owned exact ordinary preparation. rs_local_domain_enrich_part(NAME,REV,PORT,RADIUS,CAP,NEUTRAL,IMPROVING,WORK); enrich from retained preparation after source retirement. rs_local_domain_enrich_end(NAME,REV); retire preparation without allowance refill.\n"

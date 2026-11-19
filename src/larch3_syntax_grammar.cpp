@@ -74,6 +74,7 @@ constexpr atom stats_keyword{atom_kind::literal, {"stats", 5}};
 constexpr atom rs_score_keyword{atom_kind::literal, {"rs_score", 8}};
 constexpr atom rs_fold_keyword{atom_kind::literal, {"rs_fold", 7}};
 constexpr atom rs_fold_input_keyword{atom_kind::literal, {"rs_fold_input", 13}};
+constexpr atom chart_free_keyword{atom_kind::literal, {"chart_free", 10}};
 constexpr atom rs_spr_sweep_keyword{atom_kind::literal, {"rs_spr_sweep", 12}};
 constexpr atom rs_spr_descent_keyword{atom_kind::literal, {"rs_spr_descent", 14}};
 constexpr atom rs_spr_descent_reuse_keyword{atom_kind::literal, {"rs_spr_descent_reuse", 20}};
@@ -184,6 +185,7 @@ constexpr atom stats_named[]{stats_keyword, opening, name, closing};
 constexpr atom rs_score_named[]{rs_score_keyword, opening, name, closing};
 constexpr atom rs_fold_named[]{rs_fold_keyword, opening, name, comma, base_name, closing};
 constexpr atom rs_fold_input_named[]{rs_fold_input_keyword, opening, name, comma, base_name, closing};
+constexpr atom chart_free_named[]{chart_free_keyword, opening, name, comma, base_name, closing};
 constexpr atom rs_spr_sweep_named[]{rs_spr_sweep_keyword, opening, name, comma, base_name, closing};
 constexpr atom rs_fold_stats_named[]{rs_fold_stats_keyword, opening, name, closing};
 constexpr atom rs_drop_named[]{rs_drop_keyword, opening, name, closing};
@@ -287,6 +289,8 @@ constexpr syntax_description rs_syntax{rs_alternatives,11,true};
 // The explicit selector has its own bounded authored row, sharing signatures.
 constexpr production rs_input_alternative{12,uint64_t{1}<<(stats_kind-1),rs_fold_input_named,6};
 constexpr syntax_description rs_input_syntax{&rs_input_alternative,1,true};
+constexpr production chart_free_alternative{46,uint64_t{1}<<(stats_kind-1),chart_free_named,6};
+constexpr syntax_description chart_free_syntax{&chart_free_alternative,1,true};
 constexpr production rs_spr_alternative{13,uint64_t{1}<<(stats_kind-1),rs_spr_sweep_named,6};
 constexpr syntax_description rs_spr_syntax{&rs_spr_alternative,1,true};
 constexpr production rs_bank_file_alternatives[]{
@@ -399,7 +403,8 @@ constexpr object_signature rs_signatures[]{
   {stats_kind,1,object_path::quoted,save_format::native,object_query::rs_locus_search_checkpoint},
   {stats_kind,1,object_path::named,save_format::native,object_query::rs_locus_search_checkpoint},
   {stats_kind,2,object_path::quoted,save_format::native,object_query::rs_locus_search_restore,2,9,11},
-  {stats_kind,2,object_path::named,save_format::native,object_query::rs_locus_search_restore,2,9,11}
+  {stats_kind,2,object_path::named,save_format::native,object_query::rs_locus_search_restore,2,9,11},
+  {stats_kind,2,object_path::none,save_format::native,object_query::chart_free}
 };
 constexpr production rs_prefix[]{
   {1,0,rs_score_named,1},{2,0,rs_fold_named,1},
@@ -408,9 +413,9 @@ constexpr production rs_prefix[]{
   {7,0,rs_union_named,1},{8,0,rs_envelopes_named,1},{9,0,rs_optimize_named,1},
   {10,0,rs_checkpoint_quoted,1},{12,0,rs_fold_input_named,1},{13,0,rs_spr_sweep_named,1},
   {14,0,rs_part_bank_checkpoint_quoted,1},{16,0,rs_part_bank_restore_quoted,1},
-  {22,0,rs_search_restore_quoted,1}
+  {22,0,rs_search_restore_quoted,1},{46,0,chart_free_named,1}
 };
-constexpr syntax_description rs_keywords{rs_prefix,15,false};
+constexpr syntax_description rs_keywords{rs_prefix,16,false};
 constexpr production rs_spr_file_prefix[]{
   {26,0,rs_spr_checkpoint_quoted,1},{28,0,rs_spr_restore_quoted,1},
   {30,0,rs_descent_checkpoint_quoted,1},{32,0,rs_descent_restore_quoted,1},
@@ -4419,7 +4424,8 @@ ckit::grammar::status recognize_object_command(ckit::context& context,
   const bool chart_file=output.query==object_query::rs_chart_checkpoint||output.query==object_query::rs_chart_restore;
   const bool builder_file=output.query==object_query::rs_chart_builder_checkpoint||output.query==object_query::rs_chart_builder_restore;
   const bool local_search_file=output.query==object_query::rs_locus_search_checkpoint||output.query==object_query::rs_locus_search_restore;
-  const auto& description = rs ? (output.query==object_query::rs_fold_input?rs_input_syntax:
+  const auto& description = rs ? (output.query==object_query::chart_free?chart_free_syntax:
+                                 output.query==object_query::rs_fold_input?rs_input_syntax:
                                  output.query==object_query::rs_spr_sweep?rs_spr_syntax:bank_file?rs_bank_file_syntax:
                                  search_file?rs_search_file_syntax:chart_file?rs_chart_file_syntax:builder_file?builder_file_syntax:local_search_file?local_search_file_syntax:
                                  spr_file?rs_spr_file_syntax:rs_syntax)
@@ -4633,6 +4639,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::rs_score:return "expected rs_score(NAME[, WORK])";
     case object_query::rs_fold:return "expected rs_fold(DEST, SOURCE)";
     case object_query::rs_fold_input:return "expected rs_fold_input(DEST, SOURCE)";
+    case object_query::chart_free:return "expected chart_free(DEST, SOURCE)";
     case object_query::rs_spr_sweep:return "expected rs_spr_sweep(DEST, CARRIER)";
     case object_query::rs_spr_descent:return "expected rs_spr_descent(DEST, CARRIER, MAX_SWEEPS)";
     case object_query::rs_spr_descent_reuse:return "expected rs_spr_descent_reuse(DEST, CARRIER, MAX_SWEEPS, CUT_BATCH)";

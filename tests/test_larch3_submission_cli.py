@@ -392,7 +392,7 @@ class SubmissionCli(unittest.TestCase):
             fixture.write_bytes(feedback_fixture())
             separate_lines = self.invoke(source=f"const path={self.path_literal(fixture)}; help;\nload(x,path);\n")
             self.rejected(separate_lines, "unknown constant name", committed=1)
-            self.assertNotIn("loaded ", separate_lines.stdout)
+            self.assertEqual(self.rows(separate_lines, "loaded "), [])
             for storage in ("chain", "cdra"):
                 for workers in ("1", "4"):
                     literal = root / f'literal-{storage}-{workers}"\\result.pb'

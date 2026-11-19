@@ -29,6 +29,7 @@
 #include <ogi_phylo/fasta_newick.hpp>
 #include <ogi_phylo/vcf.hpp>
 #include <ogi_phylo/fitch.hpp>
+#include <ogi_phylo/larch3_native_dag_chart.hpp>
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/merge_prepare.hpp>
 #include <ogi_phylo/sampling.hpp>
@@ -3099,6 +3100,8 @@ struct workspace_options {
   // context outlives the call. Final owned publication remains separate.
   radius_spr_optimizer_accepted_observer spr_optimizer_accepted{};
   void* spr_optimizer_accepted_context{};
+  // One captured synchronous ordinary native-DAG chart policy.
+  native_dag_chart_policy native_chart{};
 };
 // Copied observations of a synchronous named import. input_count is the
 // requested owner count; each input preserves reached open/decode metrics.
@@ -3473,6 +3476,12 @@ class workspace {
                         object_handle&,resident_text_import_report&,error&) noexcept;
   bool apply_vcf_snps(const char* name,object_handle source,const char* vcf,byte_view contig,
                       object_handle&,resident_text_import_report&,error&) noexcept;
+  // Coherent FREE-label native DAG optimum, then optional original-CG parse,
+  // independent source embedding and fresh whole Fitch assignment/verification.
+  // Only published=true changes RESULT. Exact value survives output failure in
+  // REPORT; incomplete/score-only queries can succeed without publishing a tree.
+  bool chart_free(const char* name,object_handle source,object_handle& result,
+                  resident_native_dag_chart_report&,error&) noexcept;
   bool lookup(const char* name, object_handle&, error&) const noexcept;
   bool inspect(object_handle, object_stats&, error&) noexcept;
   // Fixed-capacity copied inventory, ordered by occupied physical object slot.
