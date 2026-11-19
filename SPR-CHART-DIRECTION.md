@@ -32,6 +32,19 @@ This document authorizes no campaign count or new goal by itself. The main
 thread should use it to select substantive deliveries. Do not modify unrelated
 C/frontend/backend directions as part of adopting it.
 
+The active scientific suite is **startmat and d1–d4**. Retire seedtree from
+optimization campaigns and benchmark targets; retain only useful cheap
+regression fixtures and historical evidence. Apparent saturation is a research
+priority decision, not an unrestricted optimality claim.
+
+The clean-room d1 context-restart delivery reached a checked 11,870 / UA 0 from
+11,875, with only 16 new grammar nodes and 34 edges after union. Both exact
+charts certified the enriched span; additional chart score gain was zero.
+Initial tau-only selection missed the productive zero-tau smaller contexts.
+The next delivery therefore prioritizes automatic affordable descendant
+coverage, bounded complementary outcomes, and measured gain/cost accounting;
+see [automatic enrichment](AUTOMATIC-ENRICHMENT-PLAN.md).
+
 ## Terminology and representation contracts
 
 ### Grammar objects
@@ -522,10 +535,11 @@ additional chart yield remains and what SPR steering buys that yield affordably.
 2. **Price before chart.** Ship the cheap probe, bounded preparation fallback,
    realistic work/peak prediction and hard admission limits in the normal API and
    scripting path. Compare predictions with actual affordable runs.
-3. **Demonstrate the objective.** On seedtree first, show how multi-trajectory
-   merge changes downstream chart yield relative to corrected SPR endpoints and
-   intermediates. Independently verify an attained winner when there is one;
-   honest zero-yield results should steer the next scope.
+3. **Demonstrate the objective.** Use d1–d4 to show how automatic context and
+   trajectory enrichment changes downstream chart yield relative to corrected
+   SPR endpoints and retained intermediates. Use startmat for scaling and cost
+   controls. Independently verify attained winners; honest zero-yield results
+   should steer the next scope.
 4. **Steering and persistent edits.** Add branch-level dedup/dominance, the
    fragment-in-context yield oracle, tension/diversity targeting and bounded
    neutral exploration. Add collapse only with a proved regret contract and
