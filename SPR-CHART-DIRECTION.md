@@ -41,9 +41,22 @@ The clean-room d1 context-restart delivery reached a checked 11,870 / UA 0 from
 11,875, with only 16 new grammar nodes and 34 edges after union. Both exact
 charts certified the enriched span; additional chart score gain was zero.
 Initial tau-only selection missed the productive zero-tau smaller contexts.
-The next delivery therefore prioritizes automatic affordable descendant
-coverage, bounded complementary outcomes, and measured gain/cost accounting;
-see [automatic enrichment](AUTOMATIC-ENRICHMENT-PLAN.md).
+The [automatic enrichment delivery](AUTOMATIC-ENRICHMENT-PLAN.md) now finds
+11,870 without supplied target IDs, retains bounded structurally diverse
+outcomes, and exposes pattern preparation plus seed-only witnesses before a
+full chart. Its seed-basis arm obtains a one-unit chart gain, 11,871 to 11,870;
+primary-only outputs also obtain it. Extra retention gives no further gain in
+the matched exact-basis control. d2–d4 retain 493, 9,371 and 14,247 under the
+declared bounded searches.
+
+Startmat's frozen whole-tree preparation costs 0.32 seconds without seed or
+frontier work; a rich merged grammar and future frontier widths are not yet
+priced by that result. Next join the native seams into a bounded
+script/machine-session enrichment round, refresh steering after actual union,
+and calibrate price/admission on multi-alternative grammars. Improve measured
+conditional complementarity and publication cost before widening caps.
+Persistent dominance, proved-regret restriction and automatic re-carving remain
+unfinished. Seedtree remains retired from active scientific targeting.
 
 ## Terminology and representation contracts
 

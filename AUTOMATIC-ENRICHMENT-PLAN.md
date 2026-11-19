@@ -121,3 +121,92 @@ actual numerical outcomes and the next measured frontier. Store commands,
 hashes, checkpoints and independent evidence outside git in ogi-phylo-results.
 Commit reviewed implementation locally and integrate it without pushing.
 Preserve the six existing protected user files and all original datasets.
+
+## Delivered and measured, 2026-11-19
+
+The native planner, bounded outcome publisher and prechart pattern/seed
+interfaces are implemented. The ordinary context caller defaults to the generic
+automatic policy: 32..96 leaves, eight hot carriers, four coverage slots, eight
+targets, seed 3907, and at most three retained outcomes with regret eight.
+Policy was pinned before these runs; no node ID, leaf set or dataset-specific
+target size was supplied. Each context retained its original fixed exterior.
+
+| Arm | Baseline TOTAL | Best individual TOTAL | Enriched span minimum | Distinct published trees | Caller wall seconds |
+|---|---:|---:|---:|---:|---:|
+| d1, exact basis, best only | 11,875 | 11,870 | 11,870 | 5 | 16.55 |
+| d1, exact basis, retain three | 11,875 | 11,870 | 11,870 | 9 | 18.36 |
+| d1, seed basis, retain three | 11,876 | 11,871 | 11,870 | 9 | 17.86 |
+| d2, exact basis, retain three | 493 | 493 | 493 | 9 | 8.68 |
+| d3, exact basis, retain three | 9,371 | 9,371 | Not rerun | 1 | 10.79 |
+| d4, exact basis, retain three | 14,247 | 14,247 | Not rerun | 1 | 5.58 |
+
+All published observations, reference identity, literal mutations, TOTAL and
+actual UA were independently checked; UA was zero throughout. Collapsing each
+searched context preserved the original exterior. The two exact-basis d1 arms
+had identical selected targets, start counters, scalar event tables and primary
+scores. Automatic selection included productive zero-own-tau descendants with
+70, 66, 61, 53 and 52 leaves; four reached 11,870 and the 61-leaf context reached
+11,871. Some restarts hit round caps; these bounded runs do not certify exhausted
+neighborhoods or unrestricted optima.
+
+Normal union plus native exact chart and the frozen independent chart agreed
+on every reported enriched minimum. The d1 best-only union added 16 nodes and
+34 edges; retain-three added 20 nodes and 43 edges. Native merge, chart,
+materialization and validation together took 0.97 and 1.07 seconds respectively.
+Extra retention increased diversity but bought no further score in the matched
+exact-basis comparison. Local retention itself took about 0.011 seconds, peaked
+at 104,704 bytes, and had no refusal; extra whole publication and caller
+verification dominated the added cost. No whole tree was emitted per proposal.
+
+The seed-basis union gives a real one-unit chart gain over its best published
+individual: 11,871 to 11,870. A primary-only ablation also reaches 11,870, so the
+gain demonstrates recombination with the existing grammar, without establishing
+that extra retained alternatives were necessary. It does not beat the
+exact-basis arm. The d2 union is a genuine multi-outcome control with zero chart
+gain; d3 and d4 admitted no extra topology within this regret/search policy.
+Their unchanged best scores are bounded outcomes, not global stop certificates.
+
+Startmat's frozen native tree prepared original descriptors in 0.32 seconds
+end to end: 46,369 nodes, 33,039 leaves and 14,966 patterns. Chart-owner peak was
+18,391,104 bytes; measured process peak was 46,692 KiB. No seed, relaxation,
+frontier or tension work ran, and no prefix output was created. The 199,481,814
+byte seed-mask payload estimate excludes growth and indexes. Future frontier
+width and whole-owner peak remain explicitly unavailable. This input has zero
+alternative groups: the result prices preparation of a whole tree, not a rich
+merged startmat grammar or a completed chart.
+
+Focused Release, ASan and UBSan checks passed for the two independent new tests
+and five affected existing tests. Source and independent mathematical reviews
+were separate. The first build's test member-name typo and the first Release
+test's invalid empty-reference fixture were preserved before narrow repairs;
+the final invariant fixture covers zero active sites with one original column,
+not empty-original-column input. Full release qualification remains deferred.
+
+Commands, pinned inputs, verified outputs, chart certificates, counters and
+reviews are retained in
+`../ogi-phylo-results/auto-chart-enrichment.wjszqlsr/RESULTS.json` and adjacent
+evidence. See [the caller guide](docs/CONTEXT-SEARCH.md) for the supported options.
+
+## Next measured frontier
+
+1. Join these APIs to one bounded scripting/machine-session round: prepare or
+   seed, tension, automatic descendants, context outcomes, normal union/chart,
+   fresh whole verification, then recompute steering on the new family. Preserve
+   the global incumbent and distinguish current-span completion from sampled or
+   capped context results. Retire the standalone orchestration wrapper when its
+   consumer is replaced; reuse the native kernels.
+2. Price actual multi-alternative startmat grammars and calibrate structural and
+   available profile metadata against admitted chart work. This delivery does
+   not predict frontier widths or prove a safe whole-chart peak. Select natural
+   contexts/partitions where price requires them, retaining exact exterior
+   coupling and fresh family scope.
+3. Improve yield per retained byte and whole-publication cost. The present
+   structural diversity heuristic is useful coverage, not demonstrated
+   conditional complementarity. Test affordable complementary branch content
+   and revised restart/retention allocation on d1–d4, with matched controls;
+   d3/d4's failure to supply extra outcomes identifies a concrete limitation.
+   Do not respond merely by widening every regret, restart or grammar cap.
+
+Persistent dominance, proved-regret restriction, automatic re-carving and the
+full ordinary-loop integration remain subsequent work. Their interfaces or
+scientific gains are not implied by this delivery.
