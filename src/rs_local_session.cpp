@@ -953,6 +953,12 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
           okay=false;break;
         }
         if(atoms.size()<2){fresh_seam=true;r.progress.phase=rs_local_session_phase::pools;break;}
+        // This dispatch always requests the whole universe. A smaller captured
+        // staging extent censors this neighborhood before helper admission.
+        if(data_->model.leaves>data_->cursor.policy.whole.max_leaves){
+          r.censored=true;r.progress.placement_terminal=false;r.progress.stop=rs_local_session_stop::neighborhood_limit;
+          r.progress.phase=rs_local_session_phase::pools;break;
+        }
         auto p=r.progress.operation.seam;p.search.kernel=intersect(cap,p.search.kernel);
         const auto used=data_->cursor.acquisition.spent-entry;
         p.search.kernel.work.max_work=used<cap.work.max_work?cap.work.max_work-used:0;
