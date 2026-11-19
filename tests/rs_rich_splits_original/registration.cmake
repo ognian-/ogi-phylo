@@ -1,0 +1,4 @@
+add_executable(rs_rich_splits_original tests/rs_rich_splits_original/positive.cpp)
+target_link_libraries(rs_rich_splits_original PRIVATE ogi_phylo)
+add_test(NAME RSRichSplits_Original COMMAND rs_rich_splits_original)
+set_tests_properties(RSRichSplits_Original PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE)

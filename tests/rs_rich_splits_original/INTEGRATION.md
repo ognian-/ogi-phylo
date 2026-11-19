@@ -1,0 +1,1 @@
+Independent Source-blind Original bodies and closed helpers are copied byte-for-byte from the versioned Root evidence packets. Full author/peer seals, failures and native qualification remain in [the external results](../../../ogi-phylo-results/rs-rich-splits.zry6l6ff/RESULTS.md). Author Native0 statements describe authorship; Root results are recorded separately.

@@ -41,7 +41,7 @@ struct setup {
  ~setup(){owner.reset();retire_sources();ACONT(memory.empty()&&!carrier_memory.current()&&!chart_memory.current()&&!scratch.current());for(const auto& donor:donors)ACONT(!donor.memory.current());}
 };
 inline rs_local_session_limits limits(bool tiers=false){
- rs_local_session_limits out{};out.kernel=b::calls();out.local.kernel=b::calls();out.ordinary.kernel=b::calls();out.ordinary.ordinary.max_node_site_work=1000000;out.ordinary.ordinary.numeric_source_removal=true;out.ordinary.ordinary.numeric_source_work=b::work;
+ rs_local_session_limits out{};out.repartition.family=rs_local_repartition_family::current_tree;out.kernel=b::calls();out.local.kernel=b::calls();out.ordinary.kernel=b::calls();out.ordinary.ordinary.max_node_site_work=1000000;out.ordinary.ordinary.numeric_source_removal=true;out.ordinary.ordinary.numeric_source_work=b::work;
  out.ordinary.radius=100;out.ordinary.pair_cap=1000;out.ordinary.neutral=2;out.ordinary.improving=2;out.ordinary.cumulative.max_rounds=128;out.ordinary.cumulative.max_retained=128;
  out.repartition.kernel=b::calls();out.repartition.enrichment.kernel=b::calls();out.seam.search.kernel=b::calls();out.tuples.kernel=b::calls();out.tuples.pool={4096,16,100000};out.family.family.kernel=b::calls();
  out.starts=1;out.perturbation_depth=0;out.max_enrichment_passes=1;out.max_part_rounds=1;out.max_quanta=8;out.spr_cuts=64;out.max_trials=100000;out.seed=947;
