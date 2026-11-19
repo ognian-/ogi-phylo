@@ -1,0 +1,546 @@
+# Larch3 direction: steer SPR toward affordable chart recombination
+
+## Status and priority
+
+This is the new Larch3 research and implementation direction. It supersedes
+[RS-DIRECTION.md](RS-DIRECTION.md) wherever that document's priorities, search
+assumptions or completion gates conflict with this direction. The older document
+and results remain historical evidence. Do not continue expanding the RS line as
+an independent goal, and do not treat completion of its controller tiers as the
+scientific delivery criterion.
+
+The motivation is a correction to the research premise supplied by the user:
+the larch2 implementation underlying the RS documents rejected neutral SPR drift
+moves, so its apparent plateaus were higher than necessary. It also exhausted
+memory by materializing full trees during SPR instead of operating on fragments.
+Those implementation failures are not evidence that a broader RS architecture
+is needed to escape correctly implemented SPR.
+
+The central opportunity is **cross-tree recombination inside a shared grammar**.
+SPR explores individual trees and generates compatible shared structure; merging
+productions exposes combinations that no individual trajectory necessarily
+visited. The chart optimizes over that span. Research should find SPR steering
+that produces valuable, affordable chart inputs. Partitioning and regrafting
+make this work scale; they are not the primary source of search quality.
+
+> SPR generates shared structure; merge unions it into a grammar; the chart
+> solves and certifies over the span; tension indicates where its value may be
+> concentrated; partitioning keeps chart work affordable; and explicitly scoped
+> brackets record what the computation actually proved.
+
+This document authorizes no campaign count or new goal by itself. The main
+thread should use it to select substantive deliveries. Do not modify unrelated
+C/frontend/backend directions as part of adopting it.
+
+## Terminology and representation contracts
+
+### Grammar objects
+
+- **DAG / grammar:** a compressed set of trees. In the intended labeled grammar,
+  nodes are `(clade, cg)` pairs and productions are alternative combinations of
+  children. One complete coherent derivation is a **parse**, representing a tree;
+  all permitted parses form the **span**. SPR output collections and their
+  merges are grammars, even though each SPR step searches a particular tree.
+- **Clade:** a subtree's exact leaf set. For labeled grammar merging, identity is
+  essentially `(clade, cg)`, with exact equality and production semantics checked;
+  equal clades alone do not authorize merging incompatible labeled branches.
+- **cg:** a node's character state relative to the reference. MAT protobuf stores
+  changes along edges rather than necessarily storing the full state at each
+  node. Canonicalization and optimal-label tie handling must be explicit when
+  comparing or deduplicating grammars from different trajectories.
+- **UA:** universal ancestor, supplying the reference/root boundary state. Its
+  attachment cost is counted exactly once under the selected score convention.
+- **Witness / realization:** a concrete coherent tree with an independently
+  checked whole score. A reported witness upper bound always comes from such a
+  tree, never merely from a grammar minimum, relaxation or partial row.
+- **Comb:** a caterpillar resolution of a polytomy. Its fixed-label score is a
+  baseline for the declared normalization, not automatically the free-label
+  optimum. Preserve original clade leaf sets and provenance separately: artificial
+  comb clades must not be mistaken for natural partition boundaries. “Destroys
+  natural clades” here means obscuring natural grouping/provenance, not permission
+  to change original leaf sets silently.
+- **DAG-level binarization:** conversion to the binary productions required by the
+  relevant chart/tension kernel, handling unary and N-ary productions and the UA
+  boundary explicitly. State whether it preserves the declared span or introduces
+  binary refinements. Added nodes, edge costs and label freedom must be pinned;
+  a changed family or score convention requires a new comparison scope.
+
+Every production must remain acyclic and combine disjoint child leaf sets that
+cover its parent clade; reference, leaf observations and hard constraints stay
+unchanged. Structural sharing is never permission for inconsistent leaf coverage.
+
+The current compact RS expression representation is not automatically identical
+to this labeled `(clade, cg)` grammar. Inventory the existing representations and
+make their conversion/identity contracts explicit before reusing a kernel.
+
+**Grammar union needs a precise meaning.** Union of productions at shared nodes
+retains all input parses and may additionally permit mixed parses. That closure
+is the desired recombination opportunity; it need not equal the literal set union
+of the input tree sets. Distinguish it from a disjoint root-OR union that preserves
+exactly the input spans. Neither operation may invent per-site mosaics that have
+no coherent whole-tree derivation under its declared grammar semantics.
+
+### Scores, families and certificates
+
+- **Fixed-label score:** score of the supplied characters on the selected tree.
+- **Free-label score:** minimum over valid per-site internal placements on that
+  topology, including the specified UA boundary. Fitch/context/tension work uses
+  this freedom where declared. Pin which score a chart or comparison actually
+  optimizes; fixed and free scores can differ even for the same topology.
+- **Family `F`:** the reachable trees under a particular grammar, scaffold and
+  per-part grammars, constraints, original observations and score convention.
+- **`U_best`:** best checked witness score retained across the run. This is an
+  upper bound on the unrestricted optimum. Keep the witness available even if a
+  later family restriction excludes it. `U_best` never increases merely because
+  the current grammar is restricted.
+- **`U_F`:** best checked witness known to belong to the current family. This is
+  the upper end of a family bracket. It can worsen after restriction if its old
+  witness is excluded. Preserve the incumbent path when useful to avoid this.
+- **`LB_F`, bracket and gap:** a valid lower bound on the optimum of `F`, the
+  interval `[LB_F, U_F]`, and its width. Gap zero certifies that family's optimum
+  when both ends have the required currentness, membership and score checks.
+
+A family lower bound is **not** a lower bound on the unrestricted optimum. The
+supplied seedtree observation, family LB 1,635 while a 1,616 tree exists outside
+that family, demonstrates the distinction. In particular, `[1635, 1616]` cannot
+be called a family bracket by borrowing an outside-family witness. Report
+`U_best` and `[LB_F, U_F]` separately. Re-carving changes the family and invalidates
+bound transfer unless an explicit relation justifies it.
+
+An exact score-only chart result can certify the family optimum value without
+having emitted a checked attaining witness. It does not by itself update `U_best`
+or `U_F`. A global incumbent outside `F` may be used as a cutoff for finding
+improvements; pruning every member then establishes “no member beats this cutoff,”
+not that the family optimum equals that outside score.
+
+### Chart, frontiers and profiles
+
+- **Chart:** exact DP/branch-and-bound over the declared whole span, retaining
+  coherent tree choices across classes. It computes the minimum parse score when
+  complete and can materialize optimal topologies under explicit output caps.
+  This is within-grammar optimization, complementing SPR's trajectory search.
+- **Frontier:** live cost-vector states at a node in the relevant chart pass. In
+  the supplied terminology its width is the number of distinct live class
+  row-keys. Also record the number of coherent frontier candidates when that is
+  a separate dimension; row-class count alone must not hide a candidate explosion.
+- **Patterns / active patterns:** alignment-site patterns on which alternatives
+  actually differ. Keep their weights and the common/inactive baseline exact.
+  Full observation coverage remains required even when work uses active patterns.
+- **Classes / row-key compression:** equivalence classes of cost behavior induced
+  by patterns. Store one vector per equivalent row class where valid. Compression
+  must preserve weights, admissible states and all conditional costs needed by
+  the consumer. Class compression is a representation operation, not permission
+  to choose incompatible branch alternatives independently for different classes.
+- **B&B trim / incumbent UB:** sound pruning with a checked incumbent and valid
+  bounds. Tie pruning must match the goal: an improvement-only query can discard
+  equality, whereas collecting neutral/diverse witnesses may need equality kept.
+- **Score-only / materialize / lazy chart:** value computation, bounded witness
+  construction, and deferred construction of objects that pruning may eliminate.
+  Avoid full-tree construction for candidates or branches that will be discarded.
+- **Profile:** class-level cost/content realized by a branch or coherent choice;
+  branch granularity, not independently editable site choices.
+- **Profile dedup:** removal of genuinely equivalent alternatives for the stated
+  interfaces and objective. A hash or equal current total alone is insufficient.
+- **Profile pinning / moves:** class masks or column-choice edits. These are not
+  the primary search vocabulary: independent class surgery can amputate the joint
+  freedom that makes chart recombination useful.
+- **Dominance:** an alternative can be removed without changing the optimum when
+  another admissible same-clade alternative is no worse in every required class
+  and boundary state, with coherent replacement choices. Cross-profile dominance
+  generalizes this inside a chart. It is optimum-preserving, not necessarily
+  span-preserving, and says nothing about keeping every equivalent topology.
+
+### Tension, coupling and scalable families
+
+- **Tension `tau`:** per-node/per-class dependence of the best branch choice on its
+  surrounding state, measured as the spread between conditionally optimal and
+  forced choices under a specified definition. High-tension nodes are **carriers**.
+- **Tension map:** per-node tension and supporting scope/coverage; a steering
+  signal for low-tension cuts and high-tension enrichment, not a proof of yield.
+- **Coupling / coupling gap:** difference between the compatible joint optimum
+  and composition of independently optimized pieces. State the compared families
+  and boundary treatment rather than relying on the sign of an informal “gap.”
+- **Carve / re-carve / frozen leaves:** clade partition within `[MIN, MAX]`, changing
+  the selected parts, and leaves fixed in the scaffold because they belong to no
+  part. Retain unresolved-original provenance for natural-clade selection.
+- **Scaffold / fold / graft:** tree with parts excised; compatible reassembly of
+  part choices; and the attachment operation. Together these define the family.
+- **Seam / placement:** attachment regions between parts and reattachment of a
+  whole part. Keep these available when useful, but do not prioritize their
+  controller breadth over measured recombination value.
+- **Response rows / composite LB:** per-part conditional minima plus the frozen
+  contribution can give a cheaply and exactly evaluated family lower-bound
+  relaxation. “Exact LB evaluation” is not automatically an attainable coherent
+  whole-tree optimum. Mixed, partial or stale rows remain diagnostics only.
+
+### Search operations
+
+- **SPR / neutral drift / plateau:** prune-and-regraft, acceptance of score-neutral
+  moves to explore equal-score topologies, and a local claim under a stated move
+  neighborhood, drift policy and termination condition. A budget stop is not a
+  plateau. Do not confuse a trajectory plateau with a grammar-span optimum.
+- **Recombination:** a chart parse mixing alternatives from different trajectories,
+  potentially creating a tree no trajectory visited. Verify the resulting whole
+  witness and distinguish novelty beyond endpoints from novelty beyond all visits.
+- **Context solve:** exact optimization of a target fragment inside a specified
+  whole exterior with correct boundary coupling. It is both a scalable escape
+  mechanism and a fragment yield oracle. With a fixed exterior it certifies only
+  that context family, not all exterior alternatives of the larger grammar.
+- **Grammar price probe / frontier mass:** a preflight walk of reachable grammar
+  structure and available row-key metadata, predicting chart cost before a full
+  chart is admitted. Exactness and linearity requirements are specified below.
+- **Union / restrict / collapse:** declared enrichment of productions, restriction
+  of alternatives, and selection of a retained coherent branch/realization.
+- **Enrichment budget:** an outcome-union ceiling chosen for chart feasibility,
+  counting structure and predicted frontier work rather than only seed count.
+- **One-away swap / 2-swap / tuple / diverse candidate:** respectively one part's
+  witness replacement, paired replacement, the joint assignment space, and choices
+  drawn from diverse grammars rather than only their endpoint witnesses. These
+  remain useful tools, not reasons to rebuild Architecture-B machinery wholesale.
+
+## Correctness laws for grammar edits
+
+Every edit is explicit about whether it preserves the span, preserves only the
+optimum, or accepts bounded loss. Do not silently change an exact-union API into
+an optimum-only compressor. Existing APIs and archive readers remain usable until
+replacements have actual consumers and qualification; then remove retired paths.
+
+### Enrich by grammar union
+
+Union preserves all old derivations and can add recombinations. The true family
+optimum cannot worsen. A verified new witness may improve `U_best` and `U_F`, but
+union alone does not produce a better upper-bound witness. Recompute affected
+bounds, response rows, class compression, tension and price metadata as needed.
+
+With a fixed monotone lower-bound relaxation, union weakens or preserves `LB_F`.
+Arbitrarily different bound methods need not show this numerical monotonicity;
+correct family scope and validity matter more than an expected direction of change.
+
+### Replace by union followed by proven dominance
+
+Lift existing chart dominance to persistent edits only after mapping and validating
+its actual implementation and interface. The supplied name
+`chart_cross_profile_dominance` is a legacy/reference mechanism, not a claim that
+Larch3 already exposes a suitable persistent edit API.
+
+For a discarded coherent realization `a`, there must be an admissible retained
+replacement `b` such that its conditional costs satisfy
+
+```
+for every relevant class c and admissible boundary state s:
+    cost_b(c, s) <= cost_a(c, s)
+```
+
+For grammar-valued alternatives the required statement is: for each discarded
+realization there exists a coherent retained replacement satisfying those
+inequalities together. Selecting a different replacement independently for each
+class can be unsound. Pointwise minima that are not jointly realizable do not
+establish dominance. Include fixed constraints, reference/UA conventions and all
+permitted contexts in the interface comparison. Current-context dominance must
+not be promoted to context-independent dominance.
+
+A true dominance prune cannot change the optimum in the proven scope, although
+it can remove parses and change subsequent steering diversity. Preserve the best
+checked witness externally. Do not run an expensive all-pairs dominance pass
+unconditionally: use cheap indexing and bounded work, applying every proven prune
+available within budget without claiming untested pairs are dominated.
+
+### Collapse without dominance: prove and charge regret
+
+A cold branch may be restricted without dominance, but this is a family change,
+not a zero-risk optimization. A low current total or low tension is not a regret
+bound. Compute a bound at the same attachment interface used by the context DP.
+
+One conservative construction, when messages and constraints support it, is:
+let `m_t(c,s)` be a coherent realization's message including the attachment edge
+exactly once, let `A` be the old alternatives and `b` the retained coherent one.
+For each class compute
+
+```
+delta_c = max over admissible s of
+          max(0, m_b(c,s) - min over t in A of m_t(c,s))
+R       = sum over classes c of weight_c * delta_c
+```
+
+A proof of these message inequalities gives a uniform additive regret bound `R`
+for that replacement in any allowed exterior. The lower envelope can be an
+optimistic relaxation here because that makes the upper bound conservative; it
+must not be mistaken for a realizable dominance witness. Handle infeasibility and
+infinity explicitly; loss of an admissible interface may mean unbounded regret.
+This bound can be exact to compute without being the tightest possible regret.
+A stronger fragment DP is welcome when its actual cost is justified.
+
+For multiple edits, apply valid bounds sequentially against the then-current
+family or prove a joint bound. Do not sum stale local spreads for overlapping
+edits. Materialize and verify a feasible new family witness before publishing a
+collapse if needed; a regret number alone is not `U_F`.
+
+| Edit | Checked global `U_best` | Current-family witness `U_F` | Family optimum / comparable `LB_F` |
+|---|---|---|---|
+| Union/enrich | Unchanged until a better checked witness; then decreases | Unchanged or improves after witness checks | Optimum cannot increase; monotone-relaxation LB weakens or stays |
+| Dominance prune | Preserved | Retain or reconstruct a checked equivalent/better member | Proven optimum unchanged; bound must match the edited family |
+| Bounded-regret restriction | Preserved externally | May worsen if its witness was excluded | Optimum rises by at most proved regret; monotone-relaxation LB tightens or stays |
+
+Bracket width is the resource traded for chartability, with separate accounting
+for witness quality and family coverage. An affordable family with a five-unit
+bracket can be more useful than an unchartable family. An exact optimum value,
+an attaining checked witness and unrestricted optimality are separate claims.
+
+## First implementation target: cheap grammar price probe
+
+Before admitting a chart, walk the reachable grammar once, sharing DAG work.
+Histogram per-node class-row-key widths; report at least total mass, maximum,
+quantiles, the heavy tail and the nodes responsible. Include production counts,
+branching, active patterns/classes and coherent candidate counts where available.
+Do not enumerate parses or materialize trees to produce this report.
+Use bounded/logarithmic histogram buckets and a fixed-size heavy-node list, or
+linear selection for exact quantiles; do not add an all-node sort to the promised
+linear pre-pass. Mark approximate quantiles as approximate.
+
+The intended cheap complexity is `O(reachable grammar + inspected metadata)`.
+It is genuinely linear in grammar size when row-key/class metadata already exists
+and is bounded with that representation. Exact future frontier widths may require
+DP, antichain construction or context propagation; those cannot be conjured by a
+linear structural scan. Therefore distinguish:
+
+1. Current exact/cached widths with matching grammar, score and class-model scope.
+2. Structural estimates or safe upper bounds available without full chart work.
+3. Missing information requiring a separately metered class/profile preparation.
+
+Unknown is never reported as zero. Do not compute a full chart disguised as a
+“cheap probe.” Tension similarly needs valid conditional information; report its
+preparation cost and missing/stale coverage separately from the structural walk.
+
+Start with frontier mass `sum_v width_v`, but also estimate merge products, vector
+sizes, traversal multiplicity, concurrent live sets and scratch. Peak memory is
+not determined by the histogram alone. Include immutable input/output coexistence,
+owned observations, active charts, frontier buffers, output caps and worker
+replication. Predict both total work and peak bytes; admit with a safety margin
+and retain hard fallible allocation/work limits. Calibrate predicted versus actual
+peaks and work on real runs rather than presenting an estimate as an OOM guarantee.
+
+Invalidate/recompute affected metadata after edits, including ancestor, exterior
+or shared-node effects. Re-carving, new observations, changed score conventions
+or class models can invalidate wider scope. Reuse existing revision/dependency
+mechanisms and small typed reports; do not build a new scheduler or proof registry.
+
+## Steer SPR for useful shared structure
+
+Use the performant ordinary SPR machinery with correctly accepted neutral moves,
+source-removal reuse, destination bounds, changed-neighborhood handling and coherent
+cache/promotion maintenance. Retain fragment/delta representations through candidate
+scoring and grammar collection. Full materialization belongs at bounded witness,
+publication or independent-check boundaries, not at every proposal.
+
+First establish a correctly implemented SPR-plus-drift baseline. Record the drift
+acceptance policy, neutral move counts, revisit/duplicate controls, seeds, cutoff
+neighborhood, budgets and actual stop reasons. Neutral wandering is intentional
+but bounded. Do not silently introduce worsening trajectory moves; any such policy
+must be separately declared and budgeted. A strict-only run is a useful control,
+not the main plateau claim. Comparisons with external optimizers require matched
+inputs, score conventions, drift, stopping conditions and resource settings.
+
+Steer several short trajectories toward complementary conditional branch content,
+not merely many endpoints or independently chosen class states. Evaluate seed,
+restart, drift duration, fragment size, trajectory sampling cadence and outcome
+retention by downstream chart yield per cost. Reuse source sharing, deterministic
+canonicalization and allocator/lifetime planning. Keep accepted raw observations
+and constraints unchanged.
+
+Count clades and labeled nodes separately: many `(clade,cg)` alternatives on a few
+clades can still be expensive. Retain diverse useful intermediate states when
+justified rather than materializing every visited whole tree. Budget retained
+structure, coexistence and copying as well as trajectory CPU.
+
+## Targeting and fragment yield
+
+Pin the operational tension definition before comparing runs. One possible
+steering statistic is worst admissible-boundary regret of forcing the incumbent
+production instead of the best allowed production for that class. State which
+production is forced, which conditional costs/states are included, how weights
+aggregate classes, and whether the result uses an exact table or a relaxation.
+This is an example definition to validate, not a claim about the existing legacy
+implementation; per-class tension alone is not a coherent whole-tree gain.
+
+Rank hot regions initially by `tension * class diversity`, with price, uncertainty
+and overlap taken into account. Rank candidates for collapse by large predicted
+mass, low useful diversity and low proven regret. These are steering heuristics,
+not certificates. A production dominating all its current alternatives has no
+current choice-derived recombination opportunity at that interface; this does not
+prove future enrichment there can never help.
+
+For a hot region:
+
+1. Extract an owned or safely shared fragment with exact members and boundaries.
+2. Run short, diverse, drift-enabled fragment SPR trajectories and collect their
+   grammar structure under the enrichment ceiling.
+3. Merge at branch/production granularity; apply proven dedup/dominance.
+4. Price the proposed merged grammar, including affected outside/ancestor work.
+5. Context-solve in the full selected exterior; verify any whole witness gain.
+6. Admit useful unions under price, work and retained-memory budgets, then update
+   the affected metadata and current family records.
+
+An isolated fragment score can lose its apparent gain when grafted into context.
+Use context-verified whole gain divided by projected incremental frontier work/
+bytes as the exploitation signal. If a fragment is already a subgrammar of the
+current grammar, a successful context solve may expose an existing improvement
+without enriching at all; distinguish the operations.
+
+**Do not require immediate strict gain from every enrichment.** That repeats the
+neutral-drift mistake at grammar level. Two individually neutral changes can give
+a strict joint improvement. Reserve a small explicit exploration budget for
+context-nondominated, diverse neutral or currently worse alternatives, and test
+promising pairs/tuples or their merged span. A no-gain solve against one frozen
+exterior is not a global no-recombination proof. This reserve is bounded and
+measured; it is not permission to accumulate every trajectory outcome.
+
+Only perform class/profile manipulations that preserve complete coherent branches
+or have a separate correctness proof. Do not pin, shuffle or splice independent
+class choices as a shortcut to grammar search. Class compression and branch
+comparison remain useful internal machinery.
+
+## Partitioning and regrafting are scalability tools
+
+Prefer natural clades with low measured coupling/tension at their boundaries,
+subject to affordable chart mass. Preserve original construction provenance;
+comb artifacts are not automatically good cuts. Use re-carving when the old
+scaffold prevents useful search, but start a fresh family scope and recompute its
+bounds. A better re-carved witness is meaningful; an old family's bracket is not
+transferred by analogy.
+
+Use exact boundary responses/context solves for part evaluation, and merge
+compatible results coherently before whole verification. One-away, two-swap and
+larger tuple searches are selected tools for a measured coupling problem.
+Do not make an ever-larger tier catalogue or seam controller the delivery goal.
+
+The supplied empirical starting envelopes are roughly 3–5k clades / up to 2k
+leaves for affordable exact charting, and about one seed per 1–1.5k-leaf part at
+scale. They are starting policies, not universal limits or complexity guarantees.
+The price probe and actual execution determine admission. Predict normalization
+size and explicit source-node caps too; raising a workspace cap does not silently
+raise separately captured domain policies.
+
+## Policy loop and integration destination
+
+The ordinary sample/optimize/merge workflow, scripting/interpreter and machine
+session should reach this same implementation through small compiled interfaces:
+
+```
+correct SPR + neutral drift -> compact trajectory grammars -> merge
+    -> cheap price probe + available diversity/tension information
+    -> bounded proven dedup/dominance -> refresh price
+    -> rank hot enrichment and costly low-regret restriction candidates
+    -> extract / short fragment SPR / merge / context-solve
+    -> admit exploitation plus explicitly budgeted neutral exploration
+    -> optionally collapse with a proved, recorded regret bound
+    -> chart when projected work and peak memory fit
+    -> bounded materialization -> fresh whole score / observations checks
+    -> publish useful owned witness, update scoped bracket, repeat
+```
+
+The chart stays lazy and uses a verified SPR/context incumbent when applicable.
+Score-only, no-improving-member, exact completion, output-cap truncation, budget,
+cancellation, resource refusal and unsupported scope remain distinct outcomes.
+Stop/resume preserves actual spending, retained grammar, witness provenance and
+policy; it does not replay paid work under a refilled budget.
+
+Reuse existing working fragments, grammar/merge/restrict, context solves,
+compressed numerical kernels, buffers, machine sessions and publication tools.
+Identify missing capabilities honestly instead of assuming the legacy names are
+available in Larch3. Use libogi in shipped C++, explicit fallible ownership and
+allocation, bounded scratch and local dependency invalidation. Expose safe
+parallel units only after accounting for replicated frontiers and retained data;
+do not fix memory pressure by introducing full-tree copies across workers.
+
+Retire superseded source paths, duplicate wrappers and redundant reports as soon
+as the direct workflow replaces their real consumers. Keep active compatibility
+and historical archive support deliberate. Avoid new authority/registry layers,
+large compile-time DSLs and evidence frameworks. Follow the existing
+[verification policy](../ckit/VERIFICATION-POLICY.md): affected Release checks and
+relevant sanitizer checkpoints, not compulsory broad profile repetition per edit.
+
+## Measurements and a small honest edit record
+
+Use existing result documents and concise operation reports. For each accepted
+union, dominance prune, restriction or re-carve retain:
+
+- The before/after family identity, score convention, observations/constraints and
+  whether the span changed, the optimum is preserved, or regret was bounded.
+- `U_best` with its checked witness; current-family membership and `U_F`; `LB_F`
+  with its current scope, completeness and relaxation; invalidated quantities.
+- Any regret bound and its coverage, including how sequential edits compose.
+- Predicted and actual frontier mass/peak bytes/work, dominance removals, retained
+  structure/copies, context solves, actual budget spending and stop reason.
+
+Do not turn this into a growing proof ledger. A small typed result plus a durable
+checkpoint and concise human-readable record is enough.
+
+For scientific yield measure the best comparable trajectory endpoint `E` and best
+checked chart witness `C`. Report `E - C` as recombination yield only when the
+compared endpoints are in the chart family under the same scoring/constraints.
+Also compare with the best retained intermediate trajectory tree. Call a witness
+“never visited” only if the visit record supports it; otherwise say “better than
+retained endpoints” or the narrower actual claim. Grammar closure can create the
+novel topology; verify membership and the final original observations.
+
+Separate trajectory time, merge/price/profile preparation, dominance, context
+solve, chart score-only, materialization, whole verification and publication.
+Track frontier high-percentile/maximum/live-schedule mass, active classes,
+coherent states, whole-tree materializations avoided, peak/reserved memory,
+copying and worker count. Report chart yield per second and per retained byte
+beside absolute witness quality. Feasibility alone is not recombination success;
+zero verified yield is a valid finding, not grounds to fabricate a win.
+
+## Historical observations supplied with this direction
+
+These are motivating observations from the earlier work, not freshly reproduced
+Larch3 results. Keep their original dataset, score conventions and implementation
+limitations attached; reassess targets against the corrected SPR/drift baseline.
+
+| Supplied observation | Implication and qualification |
+|---|---|
+| Neutral SPR moves were rejected; full-tree SPR materialization OOMed | Repair drift and use fragments before inferring search limitations |
+| Startmat monolithic chart reached about 101 GB; crown about 10.8k classes | Preflight price and measure concentrated mass before admitting a chart |
+| Seedtree family LB 1,635; a 1,616 tree exists outside it | A family certificate cannot certify unrestricted search or transfer across carves |
+| Chart recombination reported a 21-unit seedtree gain | Optimize for novel mixed parses, not only endpoint improvement; re-establish the comparison after drift repair |
+| Re-carving reported about 11 units of gain | Scaffold/family caps matter; re-carve changes certificate scope |
+| Whole-part seam placement reported about one unit at at most 1,000 taxa | Keep seams available, but do not prioritize them without current measured yield |
+| Profile pinning tier at least 59,793 versus joint 59,715; roughly 79 units of reported joint freedom | Independent class surgery can lose the desired freedom; the displayed thresholds alone imply at least 78 units, so pin exact paired conventions before quoting 79 as exact |
+| Seedtree census about 575k parses but only 12 minimum topology classes | Many derivations can buy little additional useful diversity; dedup and topology caps matter |
+| Marginal recombination yield reported to decay roughly logarithmically with outcome diversity | Test a budgeted policy that trims the costly tail and enriches tension carriers; do not elevate the fit to a universal law |
+
+Do not reinstate old numerical RS/startmat milestones as evidence that current
+correct SPR has plateaued. Establish the current verified baseline, then ask what
+additional chart yield remains and what SPR steering buys that yield affordably.
+
+## Delivery order for the main thread
+
+1. **Baseline and inventory.** Confirm neutral-drift acceptance and fragment-based
+   SPR in the ordinary workflow; pin scores, grammar identity and actual chart,
+   compression, tension, context-solve and persistent-edit capabilities. Keep
+   matched controls and identify retired RS-only work without expanding it.
+2. **Price before chart.** Ship the cheap probe, bounded preparation fallback,
+   realistic work/peak prediction and hard admission limits in the normal API and
+   scripting path. Compare predictions with actual affordable runs.
+3. **Demonstrate the objective.** On seedtree first, show how multi-trajectory
+   merge changes downstream chart yield relative to corrected SPR endpoints and
+   intermediates. Independently verify an attained winner when there is one;
+   honest zero-yield results should steer the next scope.
+4. **Steering and persistent edits.** Add branch-level dedup/dominance, the
+   fragment-in-context yield oracle, tension/diversity targeting and bounded
+   neutral exploration. Add collapse only with a proved regret contract and
+   family/witness accounting; test complementary neutral alternatives together.
+5. **Scale the same loop.** Use partitioning/regrafting and re-carving where the
+   price demands it, then evaluate startmat and proportionate 20C controls with
+   realistic coexistence, node, work and worker limits. Preserve cheap probes and
+   useful checkpoints even when exact charts are refused.
+6. **Integrate and simplify.** Make the working sample -> SPR -> merge -> price ->
+   chart -> verified witness loop the supported path. Retire displaced code and
+   document remaining scientific/scale limits. Algorithmic evidence and useful
+   end-to-end behavior take precedence over RS tier-count completion.
+
+A substantive delivery should improve verified witness quality, measured chart
+recombination yield/cost, a real scalability limit, or make this direct loop
+usable and simpler. More RS reports, controller tiers or unchanged-family closure
+alone do not satisfy that purpose. Production/release qualification and broader
+non-ML parity remain separate work; do not claim them from a family optimum.
