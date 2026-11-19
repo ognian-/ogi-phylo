@@ -244,9 +244,10 @@ bool append_expression_choice(expression_bank& bank,const uint64_t* roots,size_t
 namespace {
 struct value_builder {
  const values& source;expression_bank& out;memory_budget& scratch;rs_induced_limits limits;meter& work;
- buffer<uint64_t> ports;uint64_t expression_base{};
- value_builder(const values& v,expression_bank& b,memory_budget& q,rs_induced_limits l,meter& w,uint64_t base) noexcept
-  :source{v},out{b},scratch{q},limits{l},work{w},ports{q,true},expression_base{base}{}
+ buffer<uint64_t> owned_ports;buffer<uint64_t>& ports;uint64_t expression_base{};
+ value_builder(const values& v,expression_bank& b,memory_budget& q,rs_induced_limits l,meter& w,uint64_t base,
+     buffer<uint64_t>* memo=nullptr) noexcept
+  :source{v},out{b},scratch{q},limits{l},work{w},owned_ports{q,true},ports{memo?*memo:owned_ports},expression_base{base}{}
  bool make(rs_induced_node node,const uint64_t* children,size_t count,uint64_t& root) noexcept {
   if(out.nodes.size()>=limits.max_nodes||out.edges.size()>limits.max_edges||count>limits.max_edges-out.edges.size())
    return fail(work.err,errc::resource_limit,out.nodes.size(),"value expression bank ceiling reached");
@@ -277,13 +278,18 @@ struct value_builder {
   return make(node,choices.data(),choices.size(),root);
  }
  bool annotations(range,uint64_t&) noexcept;
+ bool annotations(ogi::span<const rs_conditional_annotation>,uint64_t&) noexcept;
  bool compile(uint64_t,uint64_t&) noexcept;
 };
 bool value_builder::annotations(range input,uint64_t& root) noexcept {
  if(!valid_range(input,source.nodes.size())||!input.count)return fail(work.err,errc::invalid_graph,0,"value expression annotation range is invalid");
+ return annotations({source.nodes.data()+size_t(input.first),size_t(input.count)},root);
+}
+bool value_builder::annotations(ogi::span<const rs_conditional_annotation> input,uint64_t& root) noexcept {
+ if(input.empty()||!input.data)return fail(work.err,errc::invalid_graph,0,"value expression context is empty");
  buffer<uint64_t> ids{scratch,true};
- for(uint64_t i=0;i<input.count;++i){if(!work.take())return false;
-  const auto n=source.nodes[size_t(input.first+i)];uint64_t id{};
+ for(size_t i=0;i<input.size();++i){if(!work.take())return false;
+  const auto n=input[i];uint64_t id{};
   if(n.kind==rs_conditional_annotation_kind::logical_leaf){
    if(n.value>=source.leaves)return fail(work.err,errc::invalid_graph,n.value,"value expression global leaf is invalid");
    rs_induced_node node{};node.kind=rs_induced_node_kind::leaf;node.logical_leaf=node.minimum_rank=n.value;node.members=1;
@@ -304,9 +310,18 @@ bool value_builder::annotations(range input,uint64_t& root) noexcept {
 }
 bool value_builder::compile(uint64_t requested,uint64_t& root) noexcept {
  if(requested>=source.ports.size())return fail(work.err,errc::invalid_graph,requested,"value expression port is unavailable");
- if(!ports.resize(source.ports.size(),work.err))return false;
- for(auto& id:ports){if(!work.take())return false;id=absent;scratch.note_copy(sizeof(uint64_t));}
+ if(ports.empty()){
+  if(!ports.resize(source.ports.size(),work.err))return false;
+  for(auto& id:ports){if(!work.take())return false;id=absent;scratch.note_copy(sizeof(uint64_t));}
+ }
+ if(ports.size()!=source.ports.size())return fail(work.err,errc::invalid_graph,requested,"value expression lexical memo dimensions differ");
+ if(ports[size_t(requested)]!=absent){
+  root=ports[size_t(requested)];
+  if(root>=out.nodes.size())return fail(work.err,errc::invalid_graph,root,"value expression lexical memo root is absent");
+  return work.take(0);
+ }
  for(size_t p=source.ports.size();p-- >0;){if(!work.take())return false;
+  if(ports[p]!=absent)continue;
   uint64_t ancestor=p;size_t steps{};
   while(ancestor!=absent&&ancestor!=requested){
    if(!work.take())return false;
@@ -361,6 +376,43 @@ bool append_value_expression(const values& source,uint64_t port,expression_bank&
  root=result;report.nodes=out.nodes.size()-n;report.edges=out.edges.size()-e;report.members=out.nodes[size_t(root)].members;
  report.completed=true;return true;
 }
+bool append_context_expression(const values& source,ogi::span<const rs_conditional_annotation> input,
+ expression_bank& out,memory_budget& scratch,rs_induced_limits limits,expression_metrics& report,
+ uint64_t& root,error& err,uint64_t base,buffer<uint64_t>* compiled_ports) noexcept {
+ report={};root=absent;
+ if(input.empty()||!input.data||&scratch==&out.memory||&scratch==&source.memory||!limits_valid(limits)){
+  if(compiled_ports)compiled_ports->clear();
+  return fail(err,errc::invalid_graph,0,"context expression freeze needs complete input and private finite owners");
+ }
+ if(out.nodes.size()>limits.max_nodes||out.edges.size()>limits.max_edges){
+  if(compiled_ports)compiled_ports->clear();
+  return fail(err,errc::resource_limit,out.nodes.size(),"context expression bank exceeds held total ceiling");
+ }
+ const auto n=out.nodes.size(),e=out.edges.size(),a=out.memory.tracked_copy_bytes(),b=scratch.tracked_copy_bytes();
+ meter work{limits.kernel,report.work,report.cancelled,err};uint64_t result=absent;
+ const bool okay=[&]() noexcept {
+  if(!work.take(0))return false;
+  if(base==absent){auto remaining=limits;remaining.kernel.work.max_work-=report.work;expression_metrics copied{};
+   const bool added=append_expressions(source.expressions,out,remaining,copied,base,err);
+   if(copied.work>limits.kernel.work.max_work-report.work)return fail(err,errc::overflow,0,"context expression copy WORK exceeds cap");
+   report.work+=copied.work;report.cancelled|=copied.cancelled;if(!added)return false;
+  }
+  if(base>out.nodes.size()||source.expressions.nodes.size()>out.nodes.size()-base)
+   return fail(err,errc::invalid_graph,base,"context expression source bank base is invalid");
+  value_builder builder{source,out,scratch,limits,work,base,compiled_ports};
+  for(const auto& node:input){
+   if(!work.take())return false;
+   if(node.kind==rs_conditional_annotation_kind::selected_reference){uint64_t child{};
+    if(!builder.compile(node.value,child))return false;}
+  }
+  return builder.annotations(input,result)&&work.take(0);
+ }();
+ const auto x=out.memory.tracked_copy_bytes()-a,y=scratch.tracked_copy_bytes()-b;report.copy_bytes=y>absent-x?absent:x+y;
+ if(!okay){rollback(out,n,e);if(compiled_ports)compiled_ports->clear();return false;}
+ root=result;report.nodes=out.nodes.size()-n;report.edges=out.edges.size()-e;report.members=out.nodes[size_t(root)].members;
+ report.completed=true;return true;
+}
+
 namespace {
 struct node_pair {uint64_t a{},b{};};
 uint64_t mix(uint64_t x) noexcept {x=(x^(x>>30))*uint64_t{0xbf58476d1ce4e5b9ULL};x=(x^(x>>27))*uint64_t{0x94d049bb133111ebULL};return x^(x>>31);}

@@ -250,6 +250,39 @@ template<class S,class O> bool diagnose(S& s,uint64_t parent,uint64_t (&cuts)[2]
   row.completed=true;diagnostic.parts_completed=1;diagnostic.completed=true;
   diagnostic.work=report.diagnostic_work;diagnostic.diagnostic_work=diagnostic.work-diagnostic.preparation_work;return true;
 }
+// New sibling scopes stay laminar with all retained descendants. Existing
+// exact A/B definitions are typed unsupported, never duplicate PLAN rows.
+template<class O> bool nested_children(const local::values& model,const rs_fold& carrier,uint64_t parent,
+    const uint64_t (&cuts)[2],O& op,uint64_t& phase,bool& nested) noexcept {
+  nested=false;
+  for(size_t p=0;p<model.ports.size();++p){
+    if(!op.take(phase))return false;
+    if(p==parent)continue;
+    auto ancestor=model.ports[p].parent;bool descendant{};
+    while(ancestor!=none){if(!op.take(phase))return false;
+      if(ancestor==parent){descendant=true;break;}
+      if(ancestor>=p)return fail(op.err,errc::invalid_graph,p,"nested split input ancestry is invalid");
+      ancestor=model.ports[size_t(ancestor)].parent;}
+    if(!descendant)continue;
+    nested=true;const auto set=model.ports[p].members;bool within[2]{};
+    for(unsigned side=0;side<2;++side){if(!op.take(phase))return false;
+      const auto* node=carrier.node(cuts[side]);
+      if(!node)return fail(op.err,errc::invalid_graph,cuts[side],"nested split current child is absent");
+      if(set.count>node->clade.count)continue;
+      auto cursor=carrier.begin_clade(cuts[side]);uint64_t at{},rank{};
+      for(uint64_t i=0;i<node->clade.count&&at<set.count;++i){if(!op.take(phase))return false;
+        if(!carrier.next_clade(cursor,rank))return fail(op.err,errc::invalid_graph,cuts[side],"nested split child member extent differs");
+        const auto wanted=model.members[size_t(set.first+at)];
+        if(rank==wanted)++at;else if(rank>wanted)break;
+      }
+      within[side]=at==set.count;
+      if(within[side]&&set.count==node->clade.count)
+        return fail(op.err,errc::unsupported,p,"rich repartition child already has an exact selected definition");
+    }
+    if(!within[0]&&!within[1])return fail(op.err,errc::unsupported,p,"rich repartition child boundary crosses a selected descendant");
+  }
+  return true;
+}
 template<class S,class O> bool clone_history(S& out,const S& old,O& op,uint64_t& phase) noexcept {
   if(!op.take(phase,31))return false;
   out.queries=old.queries;out.progress=old.progress;out.verification=old.verification;out.active=old.active;
@@ -287,9 +320,11 @@ template<class S,class O> bool clone_history(S& out,const S& old,O& op,uint64_t&
   }
   return true;
 }
-template<class O> bool append_epoch_keys(local::epoch& epoch,const local::values& model,uint64_t first,O& op,
+template<class O> bool append_epoch_keys(local::epoch& epoch,const local::values& model,O& op,
     uint64_t& phase,rs_local_repartition_metrics& report) noexcept {
-  for(uint64_t p=first;p<model.ports.size();++p){const auto& port=model.ports[size_t(p)];uint64_t found=none;
+  for(unsigned side=0;side<2;++side){const auto p=report.child[side].port;
+    if(p>=model.ports.size())return fail(op.err,errc::invalid_graph,p,"repartition child PLAN binding is absent");
+    const auto& port=model.ports[size_t(p)];uint64_t found=none;
     for(size_t k=0;k<epoch.part_keys.size();++k){if(!op.take(phase))return false;
       const auto key=epoch.part_keys[k];if(key.count!=port.members.count||epoch.part_roles[k]!=uint8_t(port.role))continue;
       bool same=true;for(uint64_t i=0;i<key.count;++i){if(!op.take(phase))return false;
@@ -301,12 +336,23 @@ template<class O> bool append_epoch_keys(local::epoch& epoch,const local::values
       if(!append(epoch.part_keys,key,epoch.memory,op,phase)||
          !append(epoch.part_roles,uint8_t(port.role),epoch.memory,op,phase))return false;
     }
-    if(p-first<2)report.child[size_t(p-first)].epoch_key=found;
+    report.child[side].epoch_key=found;
   }
   uint64_t change_capacity{};
   if(!checked_mul(epoch.policy.max_loci,epoch.part_keys.size(),change_capacity)||change_capacity>__SIZE_MAX__)
     return fail(op.err,errc::overflow,epoch.part_keys.size(),"repartition epoch history geometry overflows");
   return op.take(phase)&&epoch.changed_parts.reserve(size_t(change_capacity),op.err);
+}
+template<class S,class O> bool bind_child_port(S& s,rs_local_repartition_child& child,O& op,uint64_t& phase) noexcept {
+  if(child.epoch_key>=s.cursor.part_keys.size())return fail(op.err,errc::invalid_graph,child.epoch_key,"rich child epoch key is absent");
+  const auto wanted=s.cursor.part_keys[size_t(child.epoch_key)];uint64_t rebound=none;
+  for(size_t p=0;p<s.model.ports.size();++p){if(!op.take(phase))return false;
+    const auto& row=s.model.ports[p];if(row.role!=rs_conditional_port_role::optional||row.members.count!=wanted.count)continue;
+    bool same=true;for(uint64_t i=0;i<wanted.count;++i){if(!op.take(phase))return false;
+      if(s.model.members[size_t(row.members.first+i)]!=s.cursor.part_members[size_t(wanted.first+i)]){same=false;break;}}
+    if(same){if(rebound!=none)return fail(op.err,errc::invalid_graph,child.epoch_key,"rich child identity is ambiguous");rebound=p;}}
+  if(rebound==none)return fail(op.err,errc::unsupported,child.epoch_key,"rich child retired before its closure query");
+  child.port=rebound;return true;
 }
 struct copy_observer {
   memory_budget* roles[8]{};uint64_t before[8]{};
@@ -351,9 +397,11 @@ bool rs_local_domain::repartition_part_selected(rs_local_query_basis expected,ui
      !requested.enrichment.retain||requested.enrichment.retain>16)
     return fail(err,errc::invalid_graph,parent,"repartition requires a closed owner and finite child enrichment limits");
   if(live.model.ports[size_t(parent)].role!=rs_conditional_port_role::mandatory){report.stop=rs_local_repartition_stop::unsupported;
-    return fail(err,errc::unsupported,parent,"repartition needs one mandatory leaf PLAN port");}
-  for(const auto& port:live.model.ports)if(port.parent==parent){report.stop=rs_local_repartition_stop::unsupported;
-    return fail(err,errc::unsupported,parent,"repartition parent already has selected descendants");}
+    return fail(err,errc::unsupported,parent,"repartition needs one mandatory PLAN port");}
+  bool existing_children{};
+  for(const auto& port:live.model.ports)if(port.parent==parent){existing_children=true;
+    if(requested.family==rs_local_repartition_family::current_tree){report.stop=rs_local_repartition_stop::unsupported;
+      return fail(err,errc::unsupported,parent,"current-tree repartition parent already has selected descendants");}}
   rs_local_trial_accounting prior_trials{};if(!inspect_trials(prior_trials,err))return false;
   const auto& retained=live.cursor.session;
   if(retained.initialized&&(live.cursor.acquisition.spent<retained.work_entry||prior_trials.joint_trials<retained.trial_entry))
@@ -374,7 +422,7 @@ bool rs_local_domain::repartition_part_selected(rs_local_query_basis expected,ui
   rs_local_domain staged;bool initialized{},okay{};uint64_t nested_copy_bytes{},rich_child_prefixes{};const uint64_t initial_trials=live.refinement.acquisition_trials;
   operation live_op{live,requested.kernel,report.cancelled,err,entry};
   okay=[&]() noexcept {
-    uint64_t cuts[2]{};
+    uint64_t cuts[2]{};bool nested{};
     if(!diagnose(live,parent,cuts,live_op,report))return false;
     const auto& diagnostic=report.diagnostic.part[0];
     if(diagnostic.child_residual[0]<requested.minimum_child_residual&&diagnostic.child_residual[1]<requested.minimum_child_residual){
@@ -385,6 +433,8 @@ bool rs_local_domain::repartition_part_selected(rs_local_query_basis expected,ui
       report.child[side].cut=cuts[side];report.child[side].members=members;
       report.child[side].port=live.model.ports.size()+side;report.child[side].epoch_key=live.cursor.part_keys.size()+side;
     }
+    if(requested.family==rs_local_repartition_family::rich_children&&existing_children&&
+       !nested_children(live.model,live.carrier(),parent,cuts,live_op,report.diagnostic_work,nested))return false;
     if(!live_op.take(report.control_work))return false;
     void* raw=live.budgets.controller->allocate(sizeof(state),err);if(!raw)return false;
     staged.memory_=live.budgets.controller;staged.data_=::new(raw) state{live.budgets,live.output};auto& next=*staged.data_;
@@ -406,8 +456,24 @@ bool rs_local_domain::repartition_part_selected(rs_local_query_basis expected,ui
     if(!clone_history(next,live,op,report.staging_work)||!op.take(report.control_work)||
        !next.carrier().share_from(live.carrier(),err))return false;
     next.budgets.controller->note_copy(sizeof(rs_fold));
-    if(!construct(live.model,live.carrier(),parent,cuts,live.language,requested,next.model,*next.budgets.scratch,op,report)||
-       !append_epoch_keys(next.cursor,next.model,live.model.ports.size(),op,report.staging_work,report))return false;
+    if(!construct(live.model,live.carrier(),parent,cuts,live.language,requested,next.model,*next.budgets.scratch,op,report))return false;
+    if(requested.family==rs_local_repartition_family::rich_children&&nested){
+      auto kernel=op.remaining();kernel.work.max_work=minimum(kernel.work.max_work,
+        report.rich_child_work<=requested.rich_child.kernel.work.max_work?requested.rich_child.kernel.work.max_work-report.rich_child_work:0);
+      kernel.max_classes=minimum(kernel.max_classes,requested.rich_child.kernel.max_classes);
+      kernel.tile_classes=minimum(kernel.tile_classes,requested.rich_child.kernel.tile_classes);
+      if(!kernel.work.max_work)return fail(err,errc::resource_limit,parent,"nested PLAN normalization exhausted shared child WORK");
+      buffer<uint64_t> remap{*next.budgets.scratch,true};local::metrics normalized{};
+      const bool ordered=local::normalize_nested_plan(live.model,next.model,live.model.ports.size(),*next.budgets.scratch,
+        {kernel,requested.rich_child.max_nodes,requested.rich_child.max_edges},normalized,remap,err);
+      if(!op.absorb(normalized.work,report.staging_work,normalized.cancelled)||
+         !add(report.rich_child_work,normalized.work,err)||!ordered)return false;
+      if(remap.size()!=next.model.ports.size())return fail(err,errc::invalid_graph,remap.size(),"nested PLAN map extent differs");
+      for(unsigned side=0;side<2;++side){const auto old=live.model.ports.size()+side;
+        if(remap[size_t(old)]>=next.model.ports.size())return fail(err,errc::invalid_graph,old,"nested child PLAN map is absent");
+        report.child[side].port=remap[size_t(old)];}
+    }
+    if(!append_epoch_keys(next.cursor,next.model,op,report.staging_work,report))return false;
     local::metrics checked{};
     const bool valid=local::validate(next.model,*next.budgets.scratch,op.remaining(),checked,err);
     if(!op.absorb(checked.work,report.staging_work,checked.cancelled)||!valid)return false;
@@ -427,16 +493,9 @@ bool rs_local_domain::repartition_part_selected(rs_local_query_basis expected,ui
       if(requested.family==rs_local_repartition_family::rich_children){
         for(uint64_t round=0;round<requested.max_enrichment_rounds;++round){
           uint64_t available_trials{};if(!trial_quota(available_trials))return false;
-          // Rebind immutable epoch membership after any enclosing factor or
-          // optional retirement; physical ordinals carry no durable identity.
-          const auto wanted=next.cursor.part_keys[size_t(child.epoch_key)];uint64_t rebound=none;
-          for(size_t p=0;p<next.model.ports.size();++p){if(!op.take(report.control_work))return false;
-            const auto& row=next.model.ports[p];if(row.role!=rs_conditional_port_role::optional||row.members.count!=wanted.count)continue;
-            bool same=true;for(uint64_t i=0;i<wanted.count;++i){if(!op.take(report.control_work))return false;
-              if(next.model.members[size_t(row.members.first+i)]!=next.cursor.part_members[size_t(wanted.first+i)]){same=false;break;}}
-            if(same){if(rebound!=none)return fail(err,errc::invalid_graph,child.epoch_key,"rich child identity is ambiguous");rebound=p;}}
-          if(rebound==none)return fail(err,errc::unsupported,child.epoch_key,"rich child retired before its closure query");
-          child.port=rebound;auto limits=requested.rich_child;limits.kernel=op.remaining();
+          // Ordinals may change after either child's earlier publication.
+          if(!bind_child_port(next,child,op,report.control_work))return false;
+          const auto rebound=child.port;auto limits=requested.rich_child;limits.kernel=op.remaining();
           limits.kernel.work.max_work=minimum(limits.kernel.work.max_work,report.rich_child_work<=requested.rich_child.kernel.work.max_work?
             requested.rich_child.kernel.work.max_work-report.rich_child_work:0);
           limits.kernel.max_classes=minimum(limits.kernel.max_classes,requested.rich_child.kernel.max_classes);
@@ -514,6 +573,8 @@ bool rs_local_domain::repartition_part_selected(rs_local_query_basis expected,ui
       }
       if(!child.enriched){report.stop=rs_local_repartition_stop::enrichment_limit;return false;}
     }
+    if(requested.family==rs_local_repartition_family::rich_children&&nested)
+      for(auto& child:report.child)if(!bind_child_port(next,child,op,report.control_work))return false;
     uint64_t available_trials{};
     if(requested.family==rs_local_repartition_family::current_tree&&!trial_quota(available_trials))return false;
     const bool final_scored=next.carrier().score({op.remaining().work.max_work},report.final,err,next.budgets.scratch);

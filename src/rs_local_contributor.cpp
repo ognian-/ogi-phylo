@@ -61,8 +61,9 @@ bool collect_members(const rs_fold& source,uint64_t cut,values& out,range& resul
   if(!work.take())return false;
   return !source.next_clade(cursor,rank)||fail(work.err,errc::invalid_graph,cut,"local contributor member traversal exceeds extent");
 }
-// Mandatory means global reachability. Optional ancestors keep their literal
-// role, but their references are required links while that definition exists.
+// Legacy selected paths require every ancestor link to mandatory definitions.
+// A closed rich branch may instead prove the actual mandatory descendants
+// directly; annotation validation admits that narrow optional-ancestor bypass.
 bool required_references(const values& v,buffer<uint8_t>& required,memory_budget& query,meter& work) noexcept {
   if(!required.resize(v.ports.size(),work.err))return false;
   for(size_t p=0;p<v.ports.size();++p){
@@ -90,9 +91,9 @@ bool absorb_expression(const expression_metrics& input,meter& work,metrics& repo
   return add(report.work,input.work,work.err)&&add(report.annotation_work,input.work,work.err);
 }
 // A closed rich language has no mutable selected-ref links. Required live PLAN
-// descendants therefore need a universal topological anchor in EVERY display.
+// mandatory definitions need a universal topological anchor in EVERY display.
 bool rich_members(const values& v,expression_query& expressions,uint64_t root,uint64_t owner,
-    const buffer<uint8_t>& required,buffer<uint64_t>& members,
+    buffer<uint64_t>& members,buffer<uint8_t>* anchored,
     memory_budget& query,meter& work,metrics& report) noexcept {
   expression_metrics measured{};
   const bool extracted=expressions.members(root,query,remaining(work),members,measured,work.err);
@@ -100,7 +101,7 @@ bool rich_members(const values& v,expression_query& expressions,uint64_t root,ui
   if(members.empty())return fail(work.err,errc::invalid_graph,root,"local contributor rich reference is empty");
   for(size_t p=0;p<v.ports.size();++p){
     if(!work.take())return false;
-    if(!required[p]||p==owner)continue;
+    if(v.ports[p].role!=rs_conditional_port_role::mandatory||p==owner)continue;
     // Only descendants can be implicit links. PLAN validation separately proves
     // exact laminar membership and parent-before-child relative ancestry.
     auto parent=v.ports[p].parent;bool descendant=owner==none;
@@ -123,7 +124,8 @@ bool rich_members(const values& v,expression_query& expressions,uint64_t root,ui
     const bool proved=expressions.clade_all(root,v.members.data()+size_t(set.first),
       size_t(set.count),remaining(work),checked,all,work.err);
     if(!absorb_expression(checked,work,report)||!proved)return false;
-    if(!all)return fail(work.err,errc::invalid_graph,p,"local contributor rich reference removes a required PLAN clade in some display");
+    if(!all)return fail(work.err,errc::invalid_graph,p,"local contributor rich reference removes a mandatory PLAN clade in some display");
+    if(anchored){(*anchored)[p]=1;query.note_copy(sizeof(uint8_t));}
   }
   return true;
 }
@@ -131,8 +133,9 @@ bool annotation(const values& v,expression_query& expressions,ogi::span<const rs
     uint64_t owner,range expected,bool outside,const buffer<uint8_t>& required,
     memory_budget& query,meter& work,metrics& report) noexcept {
   if(nodes.empty()||!nodes.data)return fail(work.err,errc::invalid_graph,owner,"local contributor annotation is empty");
-  buffer<uint8_t> parents{query,true},referenced{query,true};buffer<uint64_t> expanded{query,true};
-  if(!parents.resize(nodes.size(),work.err)||!referenced.resize(v.ports.size(),work.err))return false;
+  buffer<uint8_t> parents{query,true},referenced{query,true},anchored{query,true};buffer<uint64_t> expanded{query,true};
+  if(!parents.resize(nodes.size(),work.err)||!referenced.resize(v.ports.size(),work.err)||
+     (!v.expressions.nodes.empty()&&!anchored.resize(v.ports.size(),work.err)))return false;
   for(size_t i=0;i<nodes.size();++i){
     if(!work.take())return false;
     const auto& n=nodes[i];
@@ -156,13 +159,13 @@ bool annotation(const values& v,expression_query& expressions,ogi::span<const rs
     }else if(n.kind==rs_conditional_annotation_kind::rich_reference){
       if(n.left||n.right)return fail(work.err,errc::invalid_graph,i,"local contributor rich reference has annotation children");
       buffer<uint64_t> members{query,true};
-      if(!rich_members(v,expressions,n.value,owner,required,members,query,work,report))return false;
+      if(!rich_members(v,expressions,n.value,owner,members,&anchored,query,work,report))return false;
       for(const auto member:members)if(!append(expanded,member,query,work))return false;
       // The universal proof above allows closed rich fragments to carry their
-      // immediate required descendants without inventing independent choices.
+      // immediate mandatory descendants without inventing independent choices.
       for(size_t p=0;p<v.ports.size();++p){
         if(!work.take())return false;
-        if(!required[p]||v.ports[p].parent!=owner)continue;
+        if(v.ports[p].role!=rs_conditional_port_role::mandatory||v.ports[p].parent!=owner)continue;
         const auto set=v.ports[p].members;uint64_t a{},b{};
         while(a<set.count&&b<members.size()){
           if(!work.take())return false;
@@ -197,8 +200,29 @@ bool annotation(const values& v,expression_query& expressions,ogi::span<const rs
     if(v.ports[p].parent!=owner||!required[p])continue;
     bool inside=outside,overlap=outside;
     if(!outside&&!relation(v,v.ports[p].members,expected,inside,overlap,work))return false;
-    if(overlap&&(!inside||!referenced[p]))
-      return fail(work.err,errc::invalid_graph,p,"local contributor annotation removes a global mandatory reference path");
+    if(!overlap||(inside&&referenced[p]))continue;
+    if(v.ports[p].role==rs_conditional_port_role::optional&&!v.expressions.nodes.empty()){
+      // A closed old branch may bypass a new OPTIONAL ancestor. Every actual
+      // mandatory descendant reached on this side must remain one complete
+      // universally proved clade; other selected ancestor paths stay dynamic.
+      bool bypass=true;
+      for(size_t d=0;d<v.ports.size();++d){
+        if(!work.take())return false;
+        if(v.ports[d].role!=rs_conditional_port_role::mandatory)continue;
+        auto ancestor=v.ports[d].parent;bool below{};
+        while(ancestor!=none){
+          if(!work.take())return false;
+          if(ancestor==p){below=true;break;}
+          ancestor=v.ports[size_t(ancestor)].parent;
+        }
+        if(!below)continue;
+        bool contained=outside,touched=outside;
+        if(!outside&&!relation(v,v.ports[d].members,expected,contained,touched,work))return false;
+        if(touched&&(!contained||!anchored[d])){bypass=false;break;}
+      }
+      if(bypass)continue;
+    }
+    return fail(work.err,errc::invalid_graph,p,"local contributor annotation removes a global mandatory reference path");
   }
   return true;
 }
@@ -418,7 +442,7 @@ bool validate(const values& v,memory_budget& query,rs_context_limits limits,metr
       }
       if(row.expression_root!=none){
         buffer<uint64_t> members{query,true};
-        if(!rich_members(v,expressions,row.expression_root,p,required,members,query,work,report))return false;
+        if(!rich_members(v,expressions,row.expression_root,p,members,nullptr,query,work,report))return false;
         if(members.size()!=row.members.count)
           return fail(err,errc::invalid_graph,p,"local contributor complete-family expression member count differs");
         for(size_t i=0;i<members.size();++i){

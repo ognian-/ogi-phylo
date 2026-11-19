@@ -64,6 +64,13 @@ bool copy(values&,const values&,rs_context_limits,metrics&,error&) noexcept;
 // Remove unreferenced expression records and remap every owned rich root.
 // Query scratch is linear in numeric graph size; values remain valid on failure.
 bool compact_expressions(values&,memory_budget& query,rs_context_limits,metrics&,error&) noexcept;
+// Normalize appended real rich children into parent-before-descendant order.
+// ORIGINAL is validated immutable input; STAGED has its old definitions plus
+// appended children beginning at INSERTED_FIRST. Freeze bypassed old contexts
+// and new fixed seed contexts exactly before reparenting. MAP uses pre-call
+// staged ordinals and changes only on success; all graph limits are total caps.
+bool normalize_nested_plan(const values& original,values& staged,uint64_t inserted_first,
+    memory_budget& query,rs_induced_limits,metrics&,buffer<uint64_t>& map,error&) noexcept;
 // Full ordered value equality, not a hash/count/score test. Domain observation
 // identity is checked separately against the enclosing carrier snapshot.
 bool equal(const values&,const values&,rs_context_limits,metrics&,bool&,error&) noexcept;

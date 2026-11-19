@@ -9,6 +9,7 @@
 #include "rs_conditional_baseline_internal.hpp"
 #include "rs_conditional_compact_internal.hpp"
 #include "rs_local_contributor_internal.hpp"
+#include "rs_local_expression_identity_internal.hpp"
 #include "rs_local_seam_factor_internal.hpp"
 #include "rs_clade_remap_internal.hpp"
 #include <ogi/intrusive_ref_count.hpp>
@@ -3095,6 +3096,7 @@ bool annotate(const version& v,const source_map& source,uint64_t root,uint64_t o
 // child-before-parent numbering does not become an extra wire restriction.
 bool bind_current_annotation(const version& v,const rs_fold& carrier,const buffer<uint64_t>& selected,
     uint64_t root,uint64_t owner,ogi::span<const rs_conditional_annotation> nodes,
+    rs_local_expression_identity_detail::binding& rich,
     memory_budget& query,meter& work,copy_scope& copies) noexcept {
   if(nodes.empty()||!nodes.data)
     return fail(work.err,errc::invalid_graph,owner,"local current annotation is empty");
@@ -3114,6 +3116,13 @@ bool bind_current_annotation(const version& v,const rs_fold& carrier,const buffe
     const auto& node=nodes[size_t(next.annotation)];
     const auto* actual=carrier.node(next.form);
     if(!actual)return fail(work.err,errc::invalid_graph,next.form,"local current carrier form is absent");
+    if(node.kind==rs_conditional_annotation_kind::rich_reference){
+      const auto before=query.tracked_copy_bytes();bool matched{};
+      const bool checked=rich.match(node.value,next.form,matched,work);
+      if(!copies.nested(query.tracked_copy_bytes()-before,work.err)||!checked)return false;
+      if(!matched)return fail(work.err,errc::invalid_graph,owner,"local current rich annotation topology differs from carrier");
+      continue;
+    }
     const auto port=selected[size_t(next.form)];
     if(port!=none){
       if(port>=v.ports.size()||port==owner||v.ports[size_t(port)].parent!=owner||
@@ -5056,8 +5065,10 @@ bool rs_conditional_chart_detail::configuration_access::initialize_local(rs_cond
         selected[size_t(cut)]=p;
         if(!copies.note(query,sizeof(uint64_t),err))return false;
       }
+      rs_local_expression_identity_detail::binding rich{query,v.expressions,carrier,
+        current_tree.postorder.data(),current_tree.postorder.size()};
       if(!bind_current_annotation(v,carrier,selected,carrier.root(),none,
-          {model.outside.data(),model.outside.size()},query,work,copies))return false;
+          {model.outside.data(),model.outside.size()},rich,query,work,copies))return false;
       // Partition/context0 is the designated current identity. Later choices
       // retain their represented freedom and only use the ordinary validator.
       for(size_t p=0;p<model.ports.size();++p){
@@ -5077,7 +5088,7 @@ bool rs_conditional_chart_detail::configuration_access::initialize_local(rs_cond
           }
           const auto nodes=model.contexts[size_t(identity.contexts[side].first)].nodes;
           if(!bind_current_annotation(v,carrier,selected,child[side],p,
-              {model.nodes.data()+size_t(nodes.first),size_t(nodes.count)},query,work,copies))return false;
+              {model.nodes.data()+size_t(nodes.first),size_t(nodes.count)},rich,query,work,copies))return false;
         }
       }
     }

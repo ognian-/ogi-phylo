@@ -18,6 +18,13 @@ bool policy_valid(const rs_locus_trajectory_limits& policy,error& err) noexcept 
 bool allowance_valid(work_allowance value,rs_locus_experiment_kind kind) noexcept {
   return value.limit&&value.limit<=experiment_cumulative_ceiling(kind)&&value.spent<=value.limit;
 }
+bool historical_key_bound(uint64_t leaves,uint64_t paid_work,uint64_t& bound,error& err) noexcept {
+  // Initial clades coexist. Each later append-only key pays acquisition WORK
+  // before its push, even if its optional definition retires or is revived.
+  const auto initial=leaves>=2?leaves-2:0;
+  return checked_add(initial,paid_work,bound)||
+    fail(err,errc::overflow,leaves,"local epoch historical key bound overflows");
+}
 bool empty(const epoch& value) noexcept {
   return value.rows.empty()&&value.history_members.empty()&&value.part_members.empty()&&
     value.changed_parts.empty()&&value.part_keys.empty()&&value.part_roles.empty()&&!value.acquisition.limit&&!value.persistence.limit&&
@@ -81,10 +88,10 @@ bool same_members(ogi::span<const uint64_t> left,ogi::span<const uint64_t> right
   for(size_t i=0;i<left.size();++i){if(!work.take())return false;if(left[i]!=right[i])return true;}
   same=true;return true;
 }
-bool ordered_laminar(ogi::span<const uint64_t> earlier,ogi::span<const uint64_t> later,
-    meter& work,bool& earlier_contains_later) noexcept {
-  earlier_contains_later=false;
-  bool earlier_inside=true,later_inside=true,overlap{};size_t i{},j{};
+bool member_relation(ogi::span<const uint64_t> earlier,ogi::span<const uint64_t> later,
+    meter& work,bool& earlier_contains_later,bool& later_contains_earlier,bool& overlap) noexcept {
+  earlier_contains_later=later_contains_earlier=overlap=false;
+  bool earlier_inside=true,later_inside=true;size_t i{},j{};
   while(i<earlier.size()&&j<later.size()){
     if(!work.take())return false;
     if(earlier[i]==later[j]){overlap=true;++i;++j;}
@@ -93,11 +100,16 @@ bool ordered_laminar(ogi::span<const uint64_t> earlier,ogi::span<const uint64_t>
   }
   if(i<earlier.size())earlier_inside=false;
   if(j<later.size())later_inside=false;
-  // Complete fixed-tree PLAN clades are laminar and ancestors precede their
-  // selected descendants. Equality is rejected separately as a duplicate.
-  if((overlap&&!earlier_inside&&!later_inside)||earlier_inside)
+  earlier_contains_later=later_inside;later_contains_earlier=earlier_inside;return true;
+}
+bool ordered_laminar(ogi::span<const uint64_t> earlier,ogi::span<const uint64_t> later,
+    meter& work,bool& earlier_contains_later) noexcept {
+  bool later_contains_earlier{},overlap{};
+  if(!member_relation(earlier,later,work,earlier_contains_later,later_contains_earlier,overlap))return false;
+  // Initial fixed-tree PLAN clades are laminar and ancestors precede their
+  // selected descendants. Equality and a later ancestor are invalid here.
+  if((overlap&&!earlier_contains_later&&!later_contains_earlier)||later_contains_earlier)
     return fail(work.err,errc::invalid_graph,0,"local epoch initial PLAN is not ordered laminar geometry");
-  earlier_contains_later=later_inside;
   return true;
 }
 bool view(const buffer<uint64_t>& members,range span,ogi::span<const uint64_t>& out,error& err) noexcept {
@@ -178,11 +190,21 @@ bool epoch::begin(const values& language,uint64_t seed,rs_locus_trajectory_limit
   for(const auto& item:language.ports){
     ogi::span<const uint64_t> members{};
     if(!member_view(language,item.members,members,err)||!members_valid(members,language.leaves,work))return false;
+    const auto role=uint8_t(item.role);uint64_t parent=none;
+    if(role>uint8_t(rs_conditional_port_role::optional))return fail(err,errc::invalid_graph,staged.part_roles.size(),"local epoch initial PLAN role is invalid");
+    // Only the initial PLAN is physical ordered geometry. Later key ordinals
+    // are append-only identities and need not follow the current hierarchy.
+    for(size_t previous=0;previous<staged.part_keys.size();++previous){
+      ogi::span<const uint64_t> other{};bool contains{};
+      if(!view(staged.part_members,staged.part_keys[previous],other,err)||
+         !ordered_laminar(other,members,work,contains))return false;
+      if(contains)parent=previous;
+    }
+    if(role==uint8_t(rs_conditional_port_role::optional)&&parent==none)
+      return fail(err,errc::invalid_graph,staged.part_roles.size(),"local epoch initial optional PLAN key needs a selected parent");
     const range key{staged.part_members.size(),uint64_t(members.size())};
     if(!work.take()||!staged.part_keys.push(key,err))return false;
     memory.note_copy(sizeof(key));if(!add(report.copy_bytes,sizeof(key),err))return false;
-    const auto role=uint8_t(item.role);
-    if(role>uint8_t(rs_conditional_port_role::optional))return fail(err,errc::invalid_graph,staged.part_roles.size(),"local epoch initial PLAN role is invalid");
     if(!work.take()||!staged.part_roles.push(role,err))return false;
     memory.note_copy(sizeof(role));if(!add(report.copy_bytes,sizeof(role),err))return false;
     for(const auto member:members){
@@ -307,9 +329,9 @@ bool validate_epoch(const epoch& value,uint64_t original_leaves,rs_context_limit
   if(!policy_valid(value.policy,err)||!allowance_valid(value.acquisition,value.policy.experiment)||!allowance_valid(value.persistence,value.policy.experiment)||
      !original_leaves||value.original_leaves!=original_leaves||value.rows.size()>value.policy.max_loci)
     return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"local epoch header is inconsistent");
-  const auto max_parts=original_leaves>=2?original_leaves-2:0;
-  uint64_t max_history{},max_changes{};
-  if(!dimensions(value.policy,value.part_keys.size(),max_history,max_changes,err))return false;
+  uint64_t max_parts{},max_history{},max_changes{};
+  if(!historical_key_bound(original_leaves,value.acquisition.spent,max_parts,err)||
+     !dimensions(value.policy,value.part_keys.size(),max_history,max_changes,err))return false;
   if(value.part_keys.size()>max_parts||value.part_roles.size()!=value.part_keys.size()||
      value.history_members.size()>max_history||value.changed_parts.size()>max_changes)
     return fail(err,errc::invalid_graph,0,"local epoch bank counts exceed their finite geometry");
@@ -324,10 +346,17 @@ bool validate_epoch(const epoch& value,uint64_t original_leaves,rs_context_limit
     if(!members_valid(members,original_leaves,work)||!checked_add(part_end,span.count,part_end))
       return err.code!=errc::none?false:fail(err,errc::overflow,p,"local epoch initial part extent overflows");
     uint64_t parent=none;
-    for(size_t previous=0;previous<p;++previous){ogi::span<const uint64_t> other{};bool same{},ancestor{};
+    for(size_t previous=0;previous<p;++previous){
+      ogi::span<const uint64_t> other{};bool same{},ancestor{},descendant{},overlap{};
       if(!view(value.part_members,value.part_keys[previous],other,err)||!same_members(members,other,work,same))return false;
       if(same)return fail(err,errc::invalid_graph,p,"local epoch initial PLAN repeats an exact part");
-      if(!ordered_laminar(other,members,work,ancestor))return false;
+      if(!member_relation(other,members,work,ancestor,descendant,overlap))return false;
+      // Optional historical definitions need not coexist. Mandatory clades
+      // never retire, so their relation with every stored key stays laminar.
+      if(overlap&&!ancestor&&!descendant&&
+         (value.part_roles[p]==uint8_t(rs_conditional_port_role::mandatory)||
+          value.part_roles[previous]==uint8_t(rs_conditional_port_role::mandatory)))
+        return fail(err,errc::invalid_graph,p,"local epoch history crosses a mandatory clade");
       if(ancestor){
         if(!work.take())return false;
         parent=previous;
@@ -584,9 +613,9 @@ bool counts_valid(const header& h,uint64_t leaves,error& err) noexcept {
      !allowance_valid(h.W,h.policy.experiment)||!allowance_valid(h.P,h.policy.experiment)||
      !policy_valid(h.policy,err))return err.code!=errc::none?false:
     fail(err,errc::malformed,0,"local epoch payload header is invalid");
-  uint64_t history{},changes{},part_bound{},minimum_parts{},minimum_history{},maximum_history{},actual_changes{},maximum_starts{};
-  const auto keys=leaves>=2?leaves-2:0;
-  if(!dimensions(h.policy,h.count[key_count],history,changes,err)||
+  uint64_t history{},changes{},part_bound{},minimum_parts{},minimum_history{},maximum_history{},actual_changes{},maximum_starts{},keys{};
+  if(!historical_key_bound(leaves,h.W.spent,keys,err)||
+     !dimensions(h.policy,h.count[key_count],history,changes,err)||
      !checked_mul(h.count[key_count],leaves-1,part_bound)||!checked_mul(h.count[key_count],2,minimum_parts)||
      !checked_mul(h.count[row_count],h.policy.whole.min_leaves,minimum_history)||
      !checked_mul(h.count[row_count],h.policy.whole.max_leaves,maximum_history)||

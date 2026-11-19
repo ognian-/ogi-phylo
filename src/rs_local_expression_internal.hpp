@@ -66,6 +66,15 @@ bool append_expression_choice(expression_bank&,const uint64_t* roots,size_t coun
 bool append_value_expression(const values&,uint64_t port,expression_bank&,
  memory_budget& scratch,rs_induced_limits,expression_metrics&,uint64_t& root,error&,
  uint64_t expression_base=__UINT64_MAX__) noexcept;
+// Close one complete ordered annotation context against validated SOURCE.
+// Borrowed nodes may be a fixed staged seed; selected refs use SOURCE ordinals.
+// Explicit base denotes the actual already-copied SOURCE expression prefix.
+// Optional lexical memo belongs to this immutable SOURCE and append-only bank;
+// it is invalidated by compaction, cleared on failure, and retains no pointers.
+bool append_context_expression(const values&,ogi::span<const rs_conditional_annotation>,
+ expression_bank&,memory_budget& scratch,rs_induced_limits,expression_metrics&,
+ uint64_t& root,error&,uint64_t expression_base=__UINT64_MAX__,
+ buffer<uint64_t>* compiled_ports=nullptr) noexcept;
 // Ordered structural equality, not arbitrary display-language equivalence.
 bool expression_equal(const expression_bank&,uint64_t root_a,const expression_bank&,uint64_t root_b,
  memory_budget& scratch,rs_context_limits,expression_metrics&,bool& equal,error&) noexcept;

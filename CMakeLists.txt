@@ -91,9 +91,10 @@ target_sources(ogi_phylo PRIVATE src/rs_local_contributor.cpp src/rs_local_contr
 target_sources(ogi_phylo PRIVATE src/rs_local_nni_response.cpp src/rs_local_start.cpp src/rs_local_refinement.cpp
   src/rs_local_refinement_io.cpp src/rs_local_fork.cpp src/rs_local_contributor_stage.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_local_prepared_refinement.cpp src/rs_local_part_round.cpp src/rs_local_continuation.cpp)
-target_sources(ogi_phylo PRIVATE src/rs_local_repartition.cpp src/rs_local_construction.cpp)
+target_sources(ogi_phylo PRIVATE src/rs_local_repartition.cpp src/rs_local_construction.cpp
+  src/rs_local_nested_plan.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_induced_grammar.cpp src/rs_local_induced_response.cpp
-  src/rs_local_expression.cpp)
+  src/rs_local_expression.cpp src/rs_local_expression_identity.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_induced_search.cpp src/rs_local_induced_optimize.cpp
   src/rs_local_rich_whole.cpp)
 target_sources(ogi_phylo PRIVATE src/rs_local_ordinary_source.cpp)
