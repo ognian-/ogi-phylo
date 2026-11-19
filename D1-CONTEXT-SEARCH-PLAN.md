@@ -210,3 +210,80 @@ measured d1 results. Completion requires useful integrated implementation and
 an honest result for the score target; do not label 11,870 reproduced without a
 checked attaining whole tree. Preserve remaining limitations and the next
 measured frontier for subsequent work.
+
+## Delivered result
+
+Implemented the small native APIs
+`compute_dag_witness_tension` and `search_native_context`, plus the supported
+`larch3-context-search` caller. Preparation, mutable packed/local search and
+whole publication are separate compiled units. The original literal identity
+is retained, independent binary starts use their own current score, full rSPR
+includes the root slot, and incremental search uses the stated NNI/sampled-SPR
+policy. The first version rescores freely rather than excluding visited states.
+See [the caller guide](docs/CONTEXT-SEARCH.md) for commands and resource policies.
+
+The numerical target is **reproduced on our unchanged 244-leaf, 10,649-site d1**.
+All four focused contexts used five total starts, at most twelve incremental
+phases, forty sampled destinations/source and seed 3907:
+
+| Context leaves | Checked whole TOTAL / actual UA | Local search time | Search stop |
+|---|---|---:|---|
+| 70 | 11,870 / 0 | 0.826 s | All five starts reached sampled no-gain |
+| 52 | 11,870 / 0 | 0.222 s | Some starts reached the phase cap |
+| 66 | 11,870 / 0 | 0.531 s | Some starts reached the phase cap |
+| 61 | 11,871 / 0 | 0.399 s | Some starts reached the phase cap |
+
+The 70-leaf invocation took 2.820 s including repeated shared chart/tension
+preparation, output and verification; peak child RSS was 59,048 KiB. Its identity
+start stayed at 11,875. Random start 3 began at 23,917 and ended at 11,870 after
+434 strict moves (433 NNI, one SPR). This demonstrates genuine restart
+diversification rather than a change to the already exact boundary objective.
+These are local measurements, not a matched speed comparison with another tool.
+
+The frozen independent raw-observation/four-state checker verifies every
+published endpoint's whole score, original leaves/reference, actual UA, stored
+records and collapsed exterior topology. Scalar traces also verify own-current
+strict descent and the separately retained global best. Source review and
+independent mathematical test review were separate. Affected Release, ASan
+(leak detection enabled) and UBSan controls passed, including root-edge-only
+gain, unary identity, hard-polytomy identity 2 / refinement 1, above-global starts,
+weighted nested tension, caps, cancellation and owned output retirement.
+
+The four improving endpoints were unioned into the original family once each.
+The family grew from 1,162 nodes / 2,127 edges to 1,178 / 2,161. Both native and
+frozen independent exact charts certify **11,870**; the checked chart witness
+has actual UA 0. It equals the best single-context score: additional chart score
+bonus is zero. The relaxed family bound fell from 11,733 to 11,649, so its gap
+grew from 142 to 221 while U improved by 5. These bounds remain family-relative.
+
+A fresh top-eight tension round on the enriched family retained 11,870 in all
+eight outputs. Several starts reached their declared round limits; this is
+budgeted no-gain evidence, not an injection-exhaustion or unrestricted optimum
+certificate. The span optimum is the separate completed chart result.
+
+### Targeting limitation and next frontier
+
+Our initial grammar differs from the supplied run-of-record. Its initial
+positive-tau top eight selected 5/7/8-leaf and 149–213-leaf contexts and retained
+11,875. The successful 52/61/66/70-leaf contexts initially had zero local tau
+and were selected explicitly from the supplied size-band hypothesis. Thus
+`--top 8` alone did not reproduce the breakthrough on our initial family.
+Runtime IDs are generation-local; the external target leaf-name tables retain
+their exact identities.
+
+The next targeting experiment should expand expensive hot carriers into
+affordable descendant contexts, including zero-tau descendants, under explicit
+coverage/work limits. Tension measures coupling already represented in a
+grammar; it does not guarantee where absent productive topology will appear.
+Keep overlapping trials and report the benefit of descendant coverage separately
+from the original tau-only policy.
+
+The current tension interface requires a completed exact native chart to obtain
+its pattern basis. Decoupling that preparation for unchartable large families,
+broader scaling, score memoization and interpreter/machine adapters remain
+separate work. The native APIs and CLI are usable now; full RS/non-ML parity and
+production/release certification are not claimed.
+
+Full commands, hashes, checkpoints, scalar traces, independent checks and scoped
+results are retained in the
+[external results record](../ogi-phylo-results/d1-context-restarts.s7m_698p/RESULTS.json).

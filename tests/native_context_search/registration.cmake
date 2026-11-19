@@ -1,0 +1,9 @@
+add_executable(test_dag_witness_tension_original tests/native_context_search/tension.cpp)
+target_link_libraries(test_dag_witness_tension_original PRIVATE ogi_phylo)
+add_test(NAME DagWitnessTension_Original COMMAND test_dag_witness_tension_original)
+set_tests_properties(DagWitnessTension_Original PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE)
+
+add_executable(test_native_context_search_original tests/native_context_search/original.cpp)
+target_link_libraries(test_native_context_search_original PRIVATE ogi_phylo)
+add_test(NAME NativeContextSearch_Original COMMAND test_native_context_search_original)
+set_tests_properties(NativeContextSearch_Original PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE)

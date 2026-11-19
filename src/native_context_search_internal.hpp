@@ -1,0 +1,41 @@
+#pragma once
+#include <ogi_phylo/native_context_search.hpp>
+#include <ogi_phylo/rs_tree.hpp>
+#include <ogi/sort.hpp>
+
+namespace ogi_phylo::native_context_detail {
+constexpr uint64_t none=native_context_none,infinity=__UINT64_MAX__/4;
+using local_node=native_context_node;
+struct pattern {uint64_t row{},weight{};};
+struct word {uint64_t valid{},uniform{};};
+struct saved_node {uint64_t id{};local_node value{};};
+struct edit {saved_node saved[16]{};size_t count{};uint64_t root{},old_changed{none},graft{none};bool active{};};
+struct state {
+  const graph& witness;uint64_t target;memory_budget& owner;memory_budget& scratch;
+  native_context_limits limits;native_context_report& report;error& err;ogi::stop_token cancellation;
+  rs_tree observations{};
+  buffer<uint64_t> witness_logical,witness_local,local_witness,leaf_ids,leaf_ordinal,path;
+  buffer<uint8_t> member,raw_masks,raw_outside;
+  buffer<uint64_t> raw_weights,active_rows;
+  buffer<pattern> patterns;buffer<word> words;
+  buffer<uint64_t> leaf_planes,outside_planes,column_weights;
+  buffer<local_node> identity,nodes,best_nodes;
+  buffer<uint64_t> masks,trial_masks,costs,trial_costs,dirty,done,dirty_list,remaining,queue,pool;
+  buffer<uint64_t> key,keys,key_offsets,key_counts,minimum,sort_children;
+  uint64_t root{},identity_root{},best_root{},slots{},word_count{},base_internal{},current_score{},best_score{},generation{},rng{},began{};
+  bool halted{},preparing{true};
+  state(const graph&,uint64_t,memory_budget&,memory_budget&,native_context_limits,native_context_report&,error&,ogi::stop_token) noexcept;
+  bool take(uint64_t n=1) noexcept;bool boundary() noexcept;bool arithmetic(uint64_t&,uint64_t) noexcept;
+  bool prepare() noexcept;bool initialize_cache() noexcept;bool seed(uint64_t) noexcept;
+  bool canonical_key() noexcept;bool duplicate_seed(bool&) noexcept;
+  void notify(native_context_event_kind,uint64_t,uint64_t,uint64_t,uint64_t=none,uint64_t=none,bool=false) noexcept;
+  uint64_t weighted(uint64_t,uint64_t) const noexcept;uint64_t mask_at(uint64_t,uint64_t,uint64_t,bool) const noexcept;
+  bool calculate(uint64_t,bool,uint64_t&) noexcept;uint64_t attached(uint64_t,bool) const noexcept;
+  bool legal(uint64_t,uint64_t,bool) noexcept;bool begin(uint64_t,uint64_t,edit&) noexcept;void rollback(edit&) noexcept;
+  bool evaluate(edit&,uint64_t&) noexcept;bool retain_best(uint64_t) noexcept;bool commit(edit&,uint64_t) noexcept;
+  bool query(uint64_t,uint64_t,bool,uint64_t&,bool&) noexcept;
+  bool accept_pair(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,bool) noexcept;
+  bool full_round(uint64_t,uint64_t,bool&) noexcept;bool nni_round(uint64_t,uint64_t,bool&) noexcept;bool sampled_round(uint64_t,uint64_t,bool&) noexcept;
+  bool search() noexcept;bool publish(graph&,const load_options&) noexcept;uint64_t draw(uint64_t) noexcept;
+};
+}

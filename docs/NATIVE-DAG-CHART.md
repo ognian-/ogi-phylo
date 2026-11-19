@@ -196,6 +196,11 @@ submissions and machine sessions.
 
 ## Steering SPR inside hot clades
 
+The initial gap-density helper below remains a bounded comparison API. The
+direct restart-search path now uses exact witness-clamping tension and permits
+nested targets; see [native context search](CONTEXT-SEARCH.md) and its
+[implementation plan](../D1-CONTEXT-SEARCH-PLAN.md).
+
 `rank_chart_hot_clades` consumes copied complete node summaries and an explicit
 current, independently verified witness-to-chart SOURCE map. It selects proper
 inner clades with positive local coherent-inside versus relaxed-inside gaps,
