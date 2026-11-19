@@ -2776,3 +2776,40 @@ See [operator guide](docs/RS-AUTOMATIC-RICH.md) and
 Prioritize repeated context/whole-gate reuse and scalable real-RS work next.
 Unresolved original-construction provenance serialization, broader non-ML
 parity and release qualification remain separate unfinished work.
+
+
+## Rich split children and whole-language integration — 2026-11-19
+
+Rich repartition now preserves exact correlated R_A(L_input)/R_B(L_input) as
+owned compact expression DAGs, declares their independent sibling product and
+retains all old parent alternatives. Actual repeated child queries close before
+publication. Nested optional ancestors preserve mandatory anchors and historical
+member keys independently of physical PLAN order. Normal whole-L joint search
+uses fresh TOTAL/UA before strict adoption. Contributor 2/session 5 transport and
+actual old payload4 current-tree split migration are qualified.
+
+Release 27, ASan 22 and UBSan 22 affected calls pass, plus five new serial CTest
+registrations. Independent cooperative 14→12/UA 8→6, exact six-tree language,
+authored commands, bounded rollback/copy accounting and fresh-process continuation
+pass. Both sanitizers also cold-restore/export the real rich checkpoint; their
+outputs are byte-identical to the independently verified Release output.
+
+Full-pattern seedtree normal continuation publishes five rich splits, retains
+1636/UA 1 with all 597 names/29,903 sites/1,110 patterns and 17,852,091 original masks
+independently checked, and performs two budget-censored whole-L queries. This
+uses fresh geometry on an exported binary development checkpoint, not an
+unresolved-original provenance qualification or best-score claim. The saved
+session remains incomplete. The 20C control completes construction but refuses
+an RS owner: 156,193 normalized forms exceed its captured 100,000-node policy.
+
+A staged meter now reads the live held ceiling instead of an empty model's
+default; oversized bank-empty seams censor before helper admission. Existing
+expression-bank ordinary/selector/seam/pool and non-FULL_LINE censors still
+prevent full rich schedule/neighborhood completion. No full RS/parity/release,
+new campaign count, goal or push is claimed.
+
+Next: reuse unchanged current-context/restriction/whole gates and bounds; finish
+compact-expression consumers before retiring active legacy routes; retain
+unresolved-original construction provenance cold; plan explicit adequate 20C
+node/work limits. See [guide](docs/RS-AUTOMATIC-RICH.md) and
+[qualification](../ogi-phylo-results/rs-rich-splits.zry6l6ff/RESULTS.md).

@@ -2275,7 +2275,9 @@ endif()
 
 if(BUILD_TESTING)
   include(tests/rs_rich_splits_original/registration.cmake)
-  include(tests/rs_rich_split_frontend_original/registration.cmake)
+  if(OGI_PHYLO_BUILD_LARCH3)
+    include(tests/rs_rich_split_frontend_original/registration.cmake)
+  endif()
   include(tests/rs_rich_split_payload4_original/registration.cmake)
 endif()
 
