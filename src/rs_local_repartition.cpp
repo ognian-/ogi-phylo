@@ -16,11 +16,13 @@ bool add(uint64_t& out,uint64_t amount,error& err) noexcept {
 }
 template<class S> struct operation {
   S& state;rs_context_limits kernel;uint64_t entry,limit;bool& cancelled;error& err;
-  operation(S& s,rs_context_limits k,bool& c,error& e,uint64_t begin) noexcept
+  operation(S& s,rs_context_limits k,const rs_context_limits& held,bool& c,error& e,uint64_t begin) noexcept
     :state{s},kernel{k},entry{begin},limit{k.work.max_work},cancelled{c},err{e}{
-    kernel.max_classes=minimum(kernel.max_classes,minimum(s.model.limits.kernel.max_classes,s.cursor.policy.search.local.kernel.max_classes));
-    kernel.tile_classes=minimum(kernel.tile_classes,minimum(s.model.limits.kernel.tile_classes,s.cursor.policy.search.local.kernel.tile_classes));
-    limit=minimum(limit,minimum(s.model.limits.kernel.work.max_work,s.cursor.policy.search.local.kernel.work.max_work));
+    // The private staged model is not populated yet; use the live captured
+    // ceiling explicitly instead of reading that model's default limits.
+    kernel.max_classes=minimum(kernel.max_classes,minimum(held.max_classes,s.cursor.policy.search.local.kernel.max_classes));
+    kernel.tile_classes=minimum(kernel.tile_classes,minimum(held.tile_classes,s.cursor.policy.search.local.kernel.tile_classes));
+    limit=minimum(limit,minimum(held.work.max_work,s.cursor.policy.search.local.kernel.work.max_work));
     if(s.cursor.session.initialized){const auto& session=s.cursor.session;
       const auto used=entry-session.work_entry;limit=minimum(limit,session.progress.work_limit-used);}
   }
@@ -420,7 +422,7 @@ bool rs_local_domain::repartition_part_selected(rs_local_query_basis expected,ui
   if(requested.max_trials)operation_trials=minimum(operation_trials,requested.max_trials);
   if(retained.initialized)operation_trials=minimum(operation_trials,retained.progress.trial_limit-(prior_trials.joint_trials-retained.trial_entry));
   rs_local_domain staged;bool initialized{},okay{};uint64_t nested_copy_bytes{},rich_child_prefixes{};const uint64_t initial_trials=live.refinement.acquisition_trials;
-  operation live_op{live,requested.kernel,report.cancelled,err,entry};
+  operation live_op{live,requested.kernel,live.model.limits.kernel,report.cancelled,err,entry};
   okay=[&]() noexcept {
     uint64_t cuts[2]{};bool nested{};
     if(!diagnose(live,parent,cuts,live_op,report))return false;
@@ -442,7 +444,7 @@ bool rs_local_domain::repartition_part_selected(rs_local_query_basis expected,ui
     if(!live_op.absorb(copied.work,report.staging_work,copied.cancelled)||!copied_epoch)return false;
     next.cursor.acquisition.spent=live.cursor.acquisition.spent;
     next.refinement.acquisition_trials=live.refinement.acquisition_trials;initialized=true;
-    operation op{next,requested.kernel,report.cancelled,err,entry};
+    operation op{next,requested.kernel,live.model.limits.kernel,report.cancelled,err,entry};
     const auto trial_quota=[&](uint64_t& remaining) noexcept {
       remaining=0;
       if(next.refinement.acquisition_trials<initial_trials)
