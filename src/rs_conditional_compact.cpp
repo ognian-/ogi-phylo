@@ -78,6 +78,17 @@ bool prepared_query::copies(uint64_t owner,uint64_t scratch,meter& work) noexcep
 }
 
 bool prepared_query::fixed_region(uint64_t root,uint64_t& out,meter& work) noexcept {
+  if(root<source_->nodes.size()&&source_->nodes[size_t(root)].logical_leaf!=none){
+    // Rich DAG compilation gives leaves their own fixed records. Reserving
+    // a whole-grammar DFS stack for each singleton would repeat linear
+    // allocation/zero-fill traffic for every leaf.
+    const auto first=instructions_.size();
+    if(!append(instructions_,fixed_instruction{source_->nodes[size_t(root)].logical_leaf,0,0},owner_,work))return false;
+    out=regions_.size();
+    if(!append(regions_,region{first,1},owner_,work))return false;
+    if(!maximum_region_)maximum_region_=1;
+    return add(progress_.fixed_nodes,1,work.err);
+  }
   struct frame {uint64_t source{},next{},children[2]{},ready[2]{};};
   buffer<frame> stack{scratch_,true};
   const auto first=instructions_.size();
@@ -188,7 +199,7 @@ bool prepared_query::compile(const rs_envelope_detail::query& source,uint64_t ro
       if(!append(descriptions,descriptor{},scratch_,work))return false;
       auto& description=descriptions[position];
       const auto p=port_map[position];
-      if(p!=none){
+      if(!n.pure_choice&&(p!=none||(source.has_pure_choices&&n.logical_leaf==none))){
         description.dependent=true;
         operation op{};op.type=kind::port;op.first=partitions_.size();op.count=n.partition_count;op.left=p;
         if(!n.partition_count||n.partitions_begin>source.partitions.size()||n.partition_count>source.partitions.size()-n.partitions_begin)
@@ -212,7 +223,18 @@ bool prepared_query::compile(const rs_envelope_detail::query& source,uint64_t ro
         }
         description.operation=operations_.size();
         if(!append(operations_,op,owner_,work)||!work.take())return false;
-        ports_[size_t(p)]={description.operation,op.first,op.count};owner_.note_copy(sizeof(port));
+        if(p!=none){ports_[size_t(p)]={description.operation,op.first,op.count};owner_.note_copy(sizeof(port));}
+      }else if(n.pure_choice){
+        if(!source.has_pure_choices||n.logical_leaf!=none||n.partition_count||!n.child_count||
+           n.children_begin>source.children.size()||n.child_count>source.children.size()-n.children_begin)
+          return fail(work.err,errc::invalid_graph,id,"compact zero-edge choice is invalid");
+        operation op{};op.type=kind::choice;op.first=alternatives_.size();op.count=n.child_count;
+        for(uint64_t a=0;a<n.child_count;++a){uint64_t child{};
+          if(!ensure(source.children[size_t(n.children_begin+a)],child)||!append(alternatives_,child,owner_,work))return false;
+        }
+        description.dependent=true;description.operation=operations_.size();
+        if(!append(operations_,op,owner_,work))return false;
+        if(p!=none){ports_[size_t(p)]={description.operation,0,0};owner_.note_copy(sizeof(port));}
       }else if(n.logical_leaf==none){
         uint64_t children[2]{};if(!two_children(source,id,children,work))return false;
         const bool left=descriptions[size_t(children[0])].dependent,right=descriptions[size_t(children[1])].dependent;
@@ -274,7 +296,9 @@ bool prepared_query::prepare_reuse(meter& work) noexcept {
     if(op.type!=kind::fixed&&!append(cacheable,uint64_t(i),scratch_,work))return false;
     if(op.type==kind::binary){if(!edge(op.left,i)||!edge(op.right,i))return false;}
     else if(op.type==kind::path){if(!edge(op.left,i))return false;}
-    else if(op.type==kind::port){
+    else if(op.type==kind::choice){
+      for(uint64_t a=0;a<op.count;++a)if(!edge(alternatives_[size_t(op.first+a)],i))return false;
+    }else if(op.type==kind::port){
       for(uint64_t p=0;p<op.count;++p){
         if(!work.take())return false;
         const auto& part=partitions_[size_t(op.first+p)];
@@ -298,8 +322,13 @@ bool prepared_query::queue_inputs(uint64_t node,bool increase,meter& work) noexc
   const auto& op=operations_[size_t(node)];
   if(op.type==kind::binary)return queue_reference(op.left,increase,work)&&queue_reference(op.right,increase,work);
   if(op.type==kind::path)return queue_reference(op.left,increase,work);
+  if(op.type==kind::choice){
+    for(uint64_t a=0;a<op.count;++a)if(!queue_reference(alternatives_[size_t(op.first+a)],increase,work))return false;
+    return true;
+  }
   if(op.type==kind::port){
-    const auto& selection=selectors_[size_t(op.left)];
+    const selected relaxed{};
+    const auto& selection=op.left==none?relaxed:selectors_[size_t(op.left)];
     const auto first=selection.fixed?selection.partition:0,parts=selection.fixed?1:op.count;
     for(uint64_t p=0;p<parts;++p){
       if(!work.take())return false;
@@ -512,7 +541,8 @@ bool prepared_query::select_prefix(const rs_conditional_chart_choice* choices,si
 
 bool prepared_query::port_value(const operation& op,uint64_t column,uint64_t stride,uint64_t current,
     message& out,meter& work) noexcept {
-  const auto& selection=selectors_[size_t(op.left)];
+  const selected relaxed{};
+  const auto& selection=op.left==none?relaxed:selectors_[size_t(op.left)];
   const auto first=selection.fixed?selection.partition:0,parts=selection.fixed?1:op.count;
   uint64_t inside[4]{infinity,infinity,infinity,infinity};
   for(uint64_t p=0;p<parts;++p){
@@ -569,7 +599,20 @@ bool prepared_query::evaluate_tile(const void* version,const rs_fold& carrier,ui
               result,work,progress_.live_node_class_cells))return false;
         }else{
           if(!work.take()||!add(progress_.live_node_class_cells,1,work.err))return false;
-          if(op.type==kind::port){if(!port_value(op,c,width,i,result,work))return false;}
+          if(op.type==kind::choice){
+            result={infinity,0};
+            for(uint64_t a=0;a<op.count;++a){
+              if(!work.take())return false;
+              const auto child=alternatives_[size_t(op.first+a)];
+              if(child>=indices_.size()||indices_[size_t(child)]>=i)
+                return fail(work.err,errc::invalid_graph,child,"compact choice input is not ready");
+              const auto& value=plane_[size_t(indices_[size_t(child)]*width+c)];
+              if(!valid_message(value,work.err))return false;
+              if(value.minimum<result.minimum)result=value;
+              else if(value.minimum==result.minimum)result.states|=value.states;
+            }
+            if(!valid_message(result,work.err))return false;
+          }else if(op.type==kind::port){if(!port_value(op,c,width,i,result,work))return false;}
           else{
             uint64_t row{};
             if(!checked_mul(first+c,records_.size(),row)||!checked_add(row,op.record,row)||row>=rows_.size())

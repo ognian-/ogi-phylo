@@ -348,7 +348,7 @@ bool project_index(const values& plan,composed_index& tree,values& out,memory_bu
   for(size_t p=0;p<plan.ports.size();++p){
     if(located[p]==none)continue;
     if(!members.take())return false;
-    auto row=plan.ports[p];
+    auto row=plan.ports[p];row.expression_root=none;
     if(!copy_members(plan,row.members,out,row.members,members))return false;
     auto parent=row.parent;size_t steps{};
     while(parent!=none){

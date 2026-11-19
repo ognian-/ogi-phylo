@@ -80,7 +80,54 @@ bool required_references(const values& v,buffer<uint8_t>& required,memory_budget
   }
   return true;
 }
-bool annotation(const values& v,ogi::span<const rs_conditional_annotation> nodes,
+rs_context_limits remaining(const meter& work) noexcept {
+  auto result=work.limits;
+  result.work.max_work=work.work<=result.work.max_work?result.work.max_work-work.work:0;
+  return result;
+}
+bool absorb_expression(const expression_metrics& input,meter& work,metrics& report) noexcept {
+  report.cancelled|=input.cancelled;
+  return add(report.work,input.work,work.err)&&add(report.annotation_work,input.work,work.err);
+}
+// A closed rich language has no mutable selected-ref links. Required live PLAN
+// descendants therefore need a universal topological anchor in EVERY display.
+bool rich_members(const values& v,expression_query& expressions,uint64_t root,uint64_t owner,
+    const buffer<uint8_t>& required,buffer<uint64_t>& members,
+    memory_budget& query,meter& work,metrics& report) noexcept {
+  expression_metrics measured{};
+  const bool extracted=expressions.members(root,query,remaining(work),members,measured,work.err);
+  if(!absorb_expression(measured,work,report)||!extracted)return false;
+  if(members.empty())return fail(work.err,errc::invalid_graph,root,"local contributor rich reference is empty");
+  for(size_t p=0;p<v.ports.size();++p){
+    if(!work.take())return false;
+    if(!required[p]||p==owner)continue;
+    // Only descendants can be implicit links. PLAN validation separately proves
+    // exact laminar membership and parent-before-child relative ancestry.
+    auto parent=v.ports[p].parent;bool descendant=owner==none;
+    while(parent!=none&&!descendant){
+      if(!work.take())return false;
+      if(parent==owner)descendant=true;
+      else parent=v.ports[size_t(parent)].parent;
+    }
+    if(!descendant)continue;
+    const auto set=v.ports[p].members;uint64_t i{},j{};bool overlap{},inside=true;
+    while(i<set.count&&j<members.size()){
+      if(!work.take())return false;
+      const auto a=v.members[size_t(set.first+i)],b=members[size_t(j)];
+      if(a==b){overlap=true;++i;++j;}else if(a<b){inside=false;++i;}else ++j;
+    }
+    if(i<set.count)inside=false;
+    if(!overlap)continue;
+    if(!inside)return fail(work.err,errc::invalid_graph,p,"local contributor rich reference crosses a required PLAN clade");
+    expression_metrics checked{};bool all{};
+    const bool proved=expressions.clade_all(root,v.members.data()+size_t(set.first),
+      size_t(set.count),remaining(work),checked,all,work.err);
+    if(!absorb_expression(checked,work,report)||!proved)return false;
+    if(!all)return fail(work.err,errc::invalid_graph,p,"local contributor rich reference removes a required PLAN clade in some display");
+  }
+  return true;
+}
+bool annotation(const values& v,expression_query& expressions,ogi::span<const rs_conditional_annotation> nodes,
     uint64_t owner,range expected,bool outside,const buffer<uint8_t>& required,
     memory_budget& query,meter& work,metrics& report) noexcept {
   if(nodes.empty()||!nodes.data)return fail(work.err,errc::invalid_graph,owner,"local contributor annotation is empty");
@@ -106,6 +153,24 @@ bool annotation(const values& v,ogi::span<const rs_conditional_annotation> nodes
       const auto members=v.ports[size_t(n.value)].members;
       for(uint64_t at=0;at<members.count;++at)
         if(!append(expanded,v.members[size_t(members.first+at)],query,work))return false;
+    }else if(n.kind==rs_conditional_annotation_kind::rich_reference){
+      if(n.left||n.right)return fail(work.err,errc::invalid_graph,i,"local contributor rich reference has annotation children");
+      buffer<uint64_t> members{query,true};
+      if(!rich_members(v,expressions,n.value,owner,required,members,query,work,report))return false;
+      for(const auto member:members)if(!append(expanded,member,query,work))return false;
+      // The universal proof above allows closed rich fragments to carry their
+      // immediate required descendants without inventing independent choices.
+      for(size_t p=0;p<v.ports.size();++p){
+        if(!work.take())return false;
+        if(!required[p]||v.ports[p].parent!=owner)continue;
+        const auto set=v.ports[p].members;uint64_t a{},b{};
+        while(a<set.count&&b<members.size()){
+          if(!work.take())return false;
+          const auto x=v.members[size_t(set.first+a)],y=members[size_t(b)];
+          if(x==y){++a;++b;}else if(x>y)++b;else break;
+        }
+        if(a==set.count){referenced[p]=1;query.note_copy(sizeof(uint8_t));}
+      }
     }else return fail(work.err,errc::malformed,i,"local contributor annotation kind is invalid");
   }
   for(size_t i=0;i<nodes.size();++i){
@@ -168,7 +233,7 @@ void observe(const values& v,metrics& report) noexcept {
 bool valid_range(range r,uint64_t size) noexcept {return r.first<=size&&r.count<=size-r.first;}
 void values::clear() noexcept {
   band={};limits={};revision=leaves=sites=classes=legacy_origins=0;primary={};
-  protected_members.clear();ports.clear();partitions.clear();contexts.clear();nodes.clear();outside.clear();members.clear();
+  protected_members.clear();ports.clear();partitions.clear();contexts.clear();nodes.clear();outside.clear();members.clear();expressions.clear();
 }
 bool member_view(const values& v,range r,ogi::span<const uint64_t>& out,error& err) noexcept {
   if(!valid_range(r,v.members.size())||r.count>__SIZE_MAX__)
@@ -190,9 +255,88 @@ bool copy(values& out,const values& in,rs_context_limits limits,metrics& report,
     return copy_buffer(out.protected_members,in.protected_members,out.memory,work)&&
       copy_buffer(out.ports,in.ports,out.memory,work)&&copy_buffer(out.partitions,in.partitions,out.memory,work)&&
       copy_buffer(out.contexts,in.contexts,out.memory,work)&&copy_buffer(out.nodes,in.nodes,out.memory,work)&&
-      copy_buffer(out.outside,in.outside,out.memory,work)&&copy_buffer(out.members,in.members,out.memory,work)&&work.take(0);
+      copy_buffer(out.outside,in.outside,out.memory,work)&&copy_buffer(out.members,in.members,out.memory,work)&&
+      copy_buffer(out.expressions.nodes,in.expressions.nodes,out.memory,work)&&
+      copy_buffer(out.expressions.edges,in.expressions.edges,out.memory,work)&&work.take(0);
   }();
   observe(out,report);report.copy_bytes=out.memory.tracked_copy_bytes()-before;report.completed=done;return done;
+}
+
+bool compact_expressions(values& v,memory_budget& query,rs_context_limits limits,metrics& report,error& err) noexcept {
+  report={};meter work{limits,report.work,report.cancelled,err};
+  if(&query==&v.memory)return fail(err,errc::invalid_graph,0,"local expression compaction needs private scratch");
+  const auto a=v.memory.tracked_copy_bytes(),b=query.tracked_copy_bytes();
+  const bool done=[&]() noexcept {
+    const auto count=v.expressions.nodes.size();
+    if(!work.take())return false;
+    if(!count){
+      if(!v.expressions.edges.empty())return fail(err,errc::invalid_graph,0,"empty expression bank owns edges");
+    }
+    buffer<uint8_t> reached{query,true};buffer<uint64_t> mapping{query,true};
+    if(!reached.resize(count,err))return false;
+    const auto mark=[&](uint64_t root) noexcept {
+      if(root==none)return true;
+      if(!work.take())return false;
+      if(root>=count)return fail(err,errc::invalid_graph,root,"local expression compaction root is absent");
+      reached[size_t(root)]=1;query.note_copy(sizeof(uint8_t));return true;
+    };
+    for(const auto& row:v.ports){if(!work.take()||!mark(row.expression_root))return false;}
+    for(const auto& node:v.nodes){if(!work.take())return false;
+      if(node.kind==rs_conditional_annotation_kind::rich_reference&&!mark(node.value))return false;}
+    for(const auto& node:v.outside){if(!work.take())return false;
+      if(node.kind==rs_conditional_annotation_kind::rich_reference&&!mark(node.value))return false;}
+    uint64_t nodes{},edges{};
+    for(size_t id=count;id-- >0;){
+      if(!work.take())return false;
+      if(!reached[id])continue;
+      const auto& node=v.expressions.nodes[id];
+      if(node.children_begin>v.expressions.edges.size()||node.child_count>v.expressions.edges.size()-node.children_begin)
+        return fail(err,errc::invalid_graph,id,"local expression compaction edge span is invalid");
+      if(!add(nodes,1,err)||!add(edges,node.child_count,err))return false;
+      for(uint64_t c=0;c<node.child_count;++c){
+        if(!work.take())return false;
+        const auto child=v.expressions.edges[size_t(node.children_begin+c)];
+        if(child>=id)return fail(err,errc::invalid_graph,id,"local expression compaction dependency is not postorder");
+        reached[size_t(child)]=1;query.note_copy(sizeof(uint8_t));
+      }
+    }
+    if(nodes==count&&edges==v.expressions.edges.size())return work.take(0);
+    if(nodes>__SIZE_MAX__||edges>__SIZE_MAX__)
+      return fail(err,errc::overflow,nodes,"local expression compacted extent overflows");
+    expression_bank staged{v.memory};
+    if(!mapping.resize(count,err)||!staged.nodes.reserve(size_t(nodes),err)||!staged.edges.reserve(size_t(edges),err))return false;
+    for(size_t id=0;id<count;++id){
+      if(!work.take())return false;
+      mapping[id]=none;query.note_copy(sizeof(uint64_t));
+      if(!reached[id])continue;
+      auto node=v.expressions.nodes[id];const auto begin=node.children_begin;node.children_begin=staged.edges.size();
+      for(uint64_t c=0;c<node.child_count;++c){
+        if(!work.take())return false;
+        const auto child=v.expressions.edges[size_t(begin+c)];
+        if(child>=id||mapping[size_t(child)]==none)
+          return fail(err,errc::invalid_graph,id,"local expression compaction lost a dependency");
+        if(!append(staged.edges,mapping[size_t(child)],v.memory,work))return false;
+      }
+      mapping[id]=staged.nodes.size();query.note_copy(sizeof(uint64_t));
+      if(!append(staged.nodes,node,v.memory,work))return false;
+    }
+    uint64_t writes=v.ports.size();
+    if(!add(writes,v.nodes.size(),err)||!add(writes,v.outside.size(),err)||!work.take(writes))return false;
+    // All roots and dependencies were proved above. Publication below cannot
+    // allocate or fail, and every actual stored coordinate is charged.
+    for(auto& row:v.ports)if(row.expression_root!=none){
+      row.expression_root=mapping[size_t(row.expression_root)];v.memory.note_copy(sizeof(uint64_t));}
+    for(auto& node:v.nodes)if(node.kind==rs_conditional_annotation_kind::rich_reference){
+      node.value=mapping[size_t(node.value)];v.memory.note_copy(sizeof(uint64_t));}
+    for(auto& node:v.outside)if(node.kind==rs_conditional_annotation_kind::rich_reference){
+      node.value=mapping[size_t(node.value)];v.memory.note_copy(sizeof(uint64_t));}
+    v.expressions.nodes=static_cast<buffer<rs_induced_node>&&>(staged.nodes);
+    v.expressions.edges=static_cast<buffer<uint64_t>&&>(staged.edges);
+    return work.take(0);
+  }();
+  const auto x=v.memory.tracked_copy_bytes()-a,y=query.tracked_copy_bytes()-b;
+  report.copy_bytes=y>none-x?none:x+y;report.annotation_work=report.work;
+  report.completed=done;observe(v,report);return done;
 }
 
 bool validate(const values& v,memory_budget& query,rs_context_limits limits,metrics& report,error& err) noexcept {
@@ -205,6 +349,13 @@ bool validate(const values& v,memory_budget& query,rs_context_limits limits,metr
        !v.limits.max_options||v.limits.max_options>64||!v.limits.max_derivations||v.limits.max_derivations>100000||
        v.legacy_origins>64||!v.limits.kernel.work.max_work||!v.limits.kernel.max_classes||!v.limits.kernel.tile_classes||v.limits.kernel.tile_classes>64)
       return fail(err,errc::malformed,0,"local contributor dimensions or policy is invalid");
+    expression_query expressions{query};
+    if(!v.expressions.nodes.empty()){
+      expression_metrics expression_check{};
+      const bool expressions_valid=expressions.prepare(v.expressions,v.leaves,remaining(work),expression_check,err);
+      if(!absorb_expression(expression_check,work,report)||!expressions_valid)return false;
+    }else if(!v.expressions.edges.empty())
+      return fail(err,errc::invalid_graph,0,"local contributor empty expression bank owns edges");
     if(!sorted_members(v,v.primary,work)||v.primary.count==v.leaves)
       return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"local contributor primary must be proper");
     for(const auto r:v.protected_members)if(!sorted_members(v,r,work))return false;
@@ -255,7 +406,7 @@ bool validate(const values& v,memory_budget& query,rs_context_limits limits,metr
             if(context.nodes.first!=next_node||!valid_range(context.nodes,v.nodes.size()))
               return fail(err,errc::invalid_graph,c,"local contributor context node ranges are not complete and ordered");
             ogi::span<const rs_conditional_annotation> nodes{};
-            if(!node_view(v,context.nodes,nodes,err)||!annotation(v,nodes,p,part.members[side],false,required,query,work,report))return false;
+            if(!node_view(v,context.nodes,nodes,err)||!annotation(v,expressions,nodes,p,part.members[side],false,required,query,work,report))return false;
             next_node+=context.nodes.count;
           }
           next_context+=span.count;
@@ -265,13 +416,24 @@ bool validate(const values& v,memory_budget& query,rs_context_limits limits,metr
           return fail(err,errc::overflow,p,"local contributor per-partition product overflows");
         if(!add(products,product,err))return false;
       }
+      if(row.expression_root!=none){
+        buffer<uint64_t> members{query,true};
+        if(!rich_members(v,expressions,row.expression_root,p,required,members,query,work,report))return false;
+        if(members.size()!=row.members.count)
+          return fail(err,errc::invalid_graph,p,"local contributor complete-family expression member count differs");
+        for(size_t i=0;i<members.size();++i){
+          if(!work.take())return false;
+          if(members[i]!=v.members[size_t(row.members.first+i)])
+            return fail(err,errc::invalid_graph,p,"local contributor complete-family expression changes exact members");
+        }
+      }
       if(products>v.limits.max_derivations)
         return fail(err,errc::resource_limit,p,"local contributor per-port product limit reached");
       next_partition+=row.partitions.count;
     }
     if(next_partition!=v.partitions.size()||next_context!=v.contexts.size()||next_node!=v.nodes.size())
       return fail(err,errc::invalid_graph,0,"local contributor value banks have unused or missing records");
-    if(!annotation(v,{v.outside.data(),v.outside.size()},none,{},true,required,query,work,report))return false;
+    if(!annotation(v,expressions,{v.outside.data(),v.outside.size()},none,{},true,required,query,work,report))return false;
     return work.take(0);
   }();
   observe(v,report);report.completed=done;return done;
@@ -284,10 +446,23 @@ bool equal(const values& a,const values& b,rs_context_limits limits,metrics& rep
     if(a.leaves!=b.leaves||a.sites!=b.sites||a.classes!=b.classes||a.band.min_leaves!=b.band.min_leaves||
        a.band.max_leaves!=b.band.max_leaves||a.ports.size()!=b.ports.size()||a.partitions.size()!=b.partitions.size()||
        a.contexts.size()!=b.contexts.size()||a.nodes.size()!=b.nodes.size()||a.outside.size()!=b.outside.size()||
-       a.protected_members.size()!=b.protected_members.size()||a.limits.max_sources!=b.limits.max_sources||
+       a.protected_members.size()!=b.protected_members.size()||a.expressions.nodes.size()!=b.expressions.nodes.size()||
+       a.expressions.edges.size()!=b.expressions.edges.size()||a.limits.max_sources!=b.limits.max_sources||
        a.limits.max_options!=b.limits.max_options||a.limits.max_derivations!=b.limits.max_derivations||
        a.limits.kernel.work.max_work!=b.limits.kernel.work.max_work||a.limits.kernel.max_classes!=b.limits.kernel.max_classes||
        a.limits.kernel.tile_classes!=b.limits.kernel.tile_classes)return true;
+    // Numeric bank coordinates are themselves owned values. Comparing every
+    // record prevents an equal root ordinal from masking a changed language.
+    for(size_t i=0;i<a.expressions.nodes.size();++i){
+      if(!work.take())return false;
+      const auto& x=a.expressions.nodes[i];const auto& y=b.expressions.nodes[i];
+      if(x.kind!=y.kind||x.logical_leaf!=y.logical_leaf||x.children_begin!=y.children_begin||
+         x.child_count!=y.child_count||x.members!=y.members||x.minimum_rank!=y.minimum_rank)return true;
+    }
+    for(size_t i=0;i<a.expressions.edges.size();++i){
+      if(!work.take())return false;
+      if(a.expressions.edges[i]!=b.expressions.edges[i])return true;
+    }
     bool matches{};
     if(!same_range_values(a,a.primary,b,b.primary,work,matches)||!matches)return err.code==errc::none;
     for(size_t i=0;i<a.protected_members.size();++i){
@@ -296,7 +471,7 @@ bool equal(const values& a,const values& b,rs_context_limits limits,metrics& rep
     for(size_t p=0;p<a.ports.size();++p){
       if(!work.take())return false;
       const auto& x=a.ports[p];const auto& y=b.ports[p];
-      if(x.role!=y.role||x.parent!=y.parent||x.depth!=y.depth||x.preorder!=y.preorder||
+      if(x.role!=y.role||x.parent!=y.parent||x.depth!=y.depth||x.preorder!=y.preorder||x.expression_root!=y.expression_root||
          x.partitions.first!=y.partitions.first||x.partitions.count!=y.partitions.count)return true;
       if(!same_range_values(a,x.members,b,y.members,work,matches)||!matches)return err.code==errc::none;
     }
@@ -335,6 +510,10 @@ bool capture(const rs_conditional_chart_detail::builder_view& input,const rs_fol
     out.band=input.config.band;out.limits=input.config.limits;out.limits.kernel.cancellation={};out.revision=input.config.number;
     out.legacy_origins=c::legacy_origins(*input.model);out.leaves=carrier.observations().leaf_count();
     out.sites=carrier.observations().site_count();out.classes=carrier.observations().class_count();
+    if(input.expressions){
+      if(!copy_buffer(out.expressions.nodes,input.expressions->nodes,out.memory,work)||
+         !copy_buffer(out.expressions.edges,input.expressions->edges,out.memory,work))return false;
+    }
     if(!collect_members(carrier,primary_cut,out,out.primary,work))return false;
     for(const auto cut:protected_cuts){range members{};
       if(!collect_members(carrier,cut,out,members,work)||!append(out.protected_members,members,out.memory,work))return false;}
@@ -345,6 +524,7 @@ bool capture(const rs_conditional_chart_detail::builder_view& input,const rs_fol
       port owned{};owned.parent=row.parent;owned.depth=row.depth;owned.role=row.role;
       if(!c::plan_order(*input.model,p,owned.preorder,err))return false;
       owned.family_revision=row.family_revision;owned.compiled_revision=row.compiled_revision;
+      if(!c::port_expression_root(*input.model,p,owned.expression_root,err))return false;
       if(!collect_members(carrier,row.carrier_cut,out,owned.members,work))return false;
       owned.partitions={uint64_t(out.partitions.size()),row.partitions};
       for(uint64_t q=0;q<row.partitions;++q){

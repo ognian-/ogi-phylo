@@ -45,6 +45,26 @@ bool envelope_index_failure(ogi::external_id_index_errc reason,rs_envelope_detai
   return fail(work.err,overflow?errc::overflow:errc::invalid_graph,0,
     overflow?"RS envelope memo capacity overflows":"RS envelope memo index is invalid");
 }
+bool choice_inside(const rs_envelope_detail::query& data,uint64_t id,uint64_t column,uint64_t stride,
+    const rs_envelope_detail::cost_row* raw,rs_envelope_detail::cost_row& out,
+    rs_envelope_detail::meter& work) noexcept {
+  const auto& form=data.nodes[size_t(id)];
+  if(!form.pure_choice||form.logical_leaf!=__UINT64_MAX__||form.partition_count||!form.child_count||
+     form.children_begin>data.children.size()||form.child_count>data.children.size()-form.children_begin||!raw)
+    return fail(work.err,errc::invalid_graph,id,"RS zero-edge choice geometry is invalid");
+  rs_envelope_detail::cost_row staged{};
+  for(unsigned state=0;state<4;++state)staged.cost[state]=rs_envelope_infinity;
+  for(uint64_t a=0;a<form.child_count;++a){
+    const auto child=data.children[size_t(form.children_begin+a)];
+    if(child>=id)return fail(work.err,errc::invalid_graph,id,"RS zero-edge choice order is invalid");
+    for(unsigned state=0;state<4;++state){
+      if(!work.take())return false;
+      const auto value=raw[size_t(child*stride+column)].cost[state];
+      if(value<staged.cost[state])staged.cost[state]=value;
+    }
+  }
+  out=staged;return true;
+}
 }
 bool rs_fold::envelope_slot_roots(uint64_t p,uint64_t s,rs_envelope_detail::query& data,
     buffer<rs_form_ref>& roots,uint64_t& slot_leaves,rs_envelope_detail::meter& work) const noexcept {
@@ -76,7 +96,7 @@ bool rs_fold::envelope_slot_roots(uint64_t p,uint64_t s,rs_envelope_detail::quer
 bool rs_fold::prepare_envelope_query(const rs_form_ref* roots,size_t root_count,
     rs_envelope_detail::query& data,rs_envelope_detail::meter& work) const noexcept {
   data.nodes.clear();data.partitions.clear();data.slots.clear();data.children.clear();
-  data.index.clear();data.order.clear();data.members.clear();data.seeds.clear();data.metrics={};
+  data.index.clear();data.order.clear();data.members.clear();data.seeds.clear();data.metrics={};data.has_pure_choices=false;
   if(!work.take(0))return false;
   if(!usable()||!roots||!root_count)
     return fail(work.err,errc::invalid_graph,0,"RS envelope preparation needs roots in a ready fold");
@@ -237,6 +257,20 @@ bool rs_fold::envelope_inside_row(const rs_tree& global_classes,const rs_envelop
      class_id>=global_classes.class_count()||!checked_mul(data.nodes.size(),stride,cells)||cells>plane.size())
     return fail(work.err,errc::invalid_graph,id,"RS envelope raw inside inputs are invalid");
   const auto& form=data.nodes[size_t(id)];
+  if(form.pure_choice){
+    // Direct raw-row callers do not own the tile's temporary raw plane. A
+    // bounded postorder pass obtains the same exact row without recursion or
+    // treating an OR as a physical attachment edge.
+    buffer<rs_envelope_detail::cost_row> raw{data.memory,true};
+    if(!work.take()||id==__UINT64_MAX__||id+1>__SIZE_MAX__||!raw.resize(size_t(id+1),work.err))return false;
+    for(uint64_t n=0;n<=id;++n){
+      if(!work.take())return false;
+      if(data.nodes[size_t(n)].pure_choice){
+        if(!choice_inside(data,n,0,1,raw.data(),raw[size_t(n)],work))return false;
+      }else if(!envelope_inside_row(global_classes,data,n,class_id,column,stride,plane,raw[size_t(n)],work))return false;
+    }
+    inside=raw[size_t(id)];return true;
+  }
   const auto finite_sum=[&](uint64_t a,uint64_t b,uint64_t& out) noexcept {
     if(a==infinity||b==infinity||!checked_add(a,b,out)||out==infinity)
       return fail(work.err,errc::overflow,0,"RS envelope finite cost overflows");
@@ -290,6 +324,12 @@ bool rs_fold::envelope_tile(const rs_tree& global_classes,const rs_envelope_deta
     return fail(work.err,errc::overflow,0,"RS envelope tile cell span overflows");
   if(plane.size()<cells||selected_inside.size()<stride)
     return fail(work.err,errc::invalid_graph,0,"RS envelope tile buffers are too small");
+  if(data.has_pure_choices){
+    uint64_t raw_extent{};
+    if(!checked_add(cells,stride,raw_extent)||raw_extent>__SIZE_MAX__)
+      return fail(work.err,errc::overflow,0,"RS zero-edge choice raw plane overflows");
+    if(!work.take()||!selected_inside.resize(size_t(raw_extent),work.err))return false;
+  }
   for(uint64_t column=0;column<count;++column){
     if(!work.take())return false;
     for(unsigned state=0;state<4;++state)selected_inside[size_t(column)].cost[state]=infinity;
@@ -303,7 +343,11 @@ bool rs_fold::envelope_tile(const rs_tree& global_classes,const rs_envelope_deta
       if(!checked_add(node_class_cells,1,node_class_cells))
         return fail(work.err,errc::overflow,id,"RS envelope cell counter overflows");
       rs_envelope_detail::cost_row inside{};
-      if(!envelope_inside_row(global_classes,data,id,first_class+column,column,stride,plane,inside,work))return false;
+      if(form.pure_choice){
+        if(!data.has_pure_choices)return fail(work.err,errc::invalid_graph,id,"RS zero-edge choice plane is unavailable");
+        if(!choice_inside(data,id,column,stride,selected_inside.data()+size_t(stride),inside,work))return false;
+      }else if(!envelope_inside_row(global_classes,data,id,first_class+column,column,stride,plane,inside,work))return false;
+      if(data.has_pure_choices)selected_inside[size_t(stride+id*stride+column)]=inside;
       auto minimum=inside.cost[0];for(unsigned state=1;state<4;++state)if(inside.cost[state]<minimum)minimum=inside.cost[state];
       if(minimum==infinity)return fail(work.err,errc::invalid_graph,id,"RS envelope form has no allowed state");
       uint8_t states{};for(unsigned state=0;state<4;++state)if(inside.cost[state]==minimum)states|=uint8_t(1u<<state);

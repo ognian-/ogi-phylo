@@ -3800,12 +3800,16 @@ class workspace {
       rs_conditional_port_metrics&,error&) const noexcept;
   // Synchronous read-only access to the actual current owned language. After
   // the same availability/currentness checks as the metrics getter, invoke
-  // a nonnull callback once. Use only the builder's inspect* observers, with no
-  // query/search/persistence. The builder and every derived view borrow only
-  // that callback: no pointer retention, reentry, concurrent workspace mutation,
-  // or mutation/control of the owner, sources or providers is permitted. No
-  // allocation/debit or resident-builder alias is created. True means only that
-  // observation ran, not semantic acceptance; refusals never invoke callback.
+  // a nonnull callback once. Builder inspect* observers are permitted. A caller
+  // may also construct, inspect and destroy a read-only rs_induced_grammar with
+  // distinct private budgets and finite diagnostic WORK wholly inside this
+  // callback. Its WORK is separately observed outside owner acquisition and
+  // grants no adoption/bracket authority. No envelope/display evaluation,
+  // workspace query/search/persistence, reentry or concurrent mutation is
+  // permitted. The builder, derived grammar, views and pins must all retire
+  // before return; no provider/alias/pointer may escape. The wrapper creates
+  // no resident-builder alias or owner debit. True means only observation ran,
+  // not semantic acceptance; refusals never invoke callback.
   bool inspect_rs_local_domain_language_view(rs_local_domain_handle,void* context,
       void (*inspect)(void*,const rs_conditional_chart_builder&) noexcept,error&) const noexcept;
   // Synchronous read-only ORIGINAL construction view under the same callback

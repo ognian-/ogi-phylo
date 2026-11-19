@@ -2,6 +2,7 @@
 #include "rs_induced_grammar_internal.hpp"
 #include "rs_conditional_chart_internal.hpp"
 #include "rs_context_internal.hpp"
+#include "rs_local_expression_internal.hpp"
 namespace ogi_phylo {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
@@ -37,10 +38,12 @@ template<class S> bool private_query(const S& s,memory_budget& query,error& err)
 }
 template<class S> struct construction {
  S& out;memory_budget& scratch;const conditional::version& source;
+ const rs_local_contributor_detail::expression_bank* expressions;
  rs_induced_limits limits;rs_induced_metrics& report;meter& work;
- buffer<uint64_t> leaves,ports;
- construction(S& s,memory_budget& q,const conditional::version& v,rs_induced_limits l,rs_induced_metrics& r,meter& w) noexcept
-  :out{s},scratch{q},source{v},limits{l},report{r},work{w},leaves{q,true},ports{q,true}{}
+ buffer<uint64_t> leaves,ports,imported;
+ construction(S& s,memory_budget& q,const conditional::version& v,
+   const rs_local_contributor_detail::expression_bank* e,rs_induced_limits l,rs_induced_metrics& r,meter& w) noexcept
+  :out{s},scratch{q},source{v},expressions{e},limits{l},report{r},work{w},leaves{q,true},ports{q,true},imported{q,true}{}
  bool make(rs_induced_node node,leaf_set_handle key,const uint64_t* children,size_t count,uint64_t& id) noexcept {
   if(out.nodes.size()>=limits.max_nodes||out.children.size()>limits.max_edges||count>limits.max_edges-out.children.size())
    return fail(work.err,errc::resource_limit,out.nodes.size(),"induced structure limit reached");
@@ -73,6 +76,31 @@ template<class S> struct construction {
   rs_induced_node node{};node.kind=rs_induced_node_kind::choice;node.minimum_rank=out.nodes[size_t(options[0])].minimum_rank;
   return make(node,key,options.data(),options.size(),result);
  }
+ bool import_expressions() noexcept {
+  if(!expressions)return true;
+  if(!imported.reserve(expressions->nodes.size(),work.err))return false;
+  for(size_t i=0;i<expressions->nodes.size();++i){
+   if(!work.take())return false;
+   const auto node=expressions->nodes[i];uint64_t result{};
+   if(node.children_begin>expressions->edges.size()||node.child_count>expressions->edges.size()-node.children_begin)
+    return fail(work.err,errc::invalid_graph,i,"induced imported edge span invalid");
+   buffer<uint64_t> children{scratch,true};
+   for(uint64_t j=0;j<node.child_count;++j){const auto child=expressions->edges[size_t(node.children_begin+j)];
+    if(child>=i)return fail(work.err,errc::invalid_graph,i,"induced imported dependency invalid");
+    if(!append(children,imported[size_t(child)],scratch,work))return false;}
+   if(node.kind==rs_induced_node_kind::empty)result=0;
+   else if(node.kind==rs_induced_node_kind::leaf){
+    if(node.logical_leaf>=leaves.size())return fail(work.err,errc::invalid_graph,i,"induced imported rank invalid");
+    result=leaves[size_t(node.logical_leaf)];
+   }else if(node.kind==rs_induced_node_kind::product){
+    if(children.size()!=2)return fail(work.err,errc::invalid_graph,i,"induced imported product not binary");
+    if(!product(children[0],children[1],result))return false;
+   }else if(node.kind==rs_induced_node_kind::choice){if(!choice(children,result))return false;}
+   else return fail(work.err,errc::invalid_graph,i,"induced imported kind invalid");
+   if(!append(imported,result,scratch,work))return false;
+  }
+  return true;
+ }
  template<class Read> bool annotations(uint64_t count,Read read,uint64_t& result) noexcept {
   if(!count||count>__SIZE_MAX__)return fail(work.err,errc::invalid_graph,count,"induced annotation extent is invalid");
   buffer<uint64_t> ids{scratch,true};if(!ids.reserve(size_t(count),work.err))return false;
@@ -84,6 +112,9 @@ template<class S> struct construction {
    }else if(node.kind==rs_conditional_annotation_kind::selected_reference){
     if(node.value>=ports.size()||ports[size_t(node.value)]==none)return fail(work.err,errc::invalid_graph,node.value,"induced reference is not a completed descendant");
     id=ports[size_t(node.value)];
+   }else if(node.kind==rs_conditional_annotation_kind::rich_reference){
+    if(node.value>=imported.size())return fail(work.err,errc::invalid_graph,node.value,"induced imported reference invalid");
+    id=imported[size_t(node.value)];
    }else if(node.kind==rs_conditional_annotation_kind::binary){
     if(node.left>=i||node.right>=i)return fail(work.err,errc::invalid_graph,i,"induced annotation child order is invalid");
     if(!product(ids[size_t(node.left)],ids[size_t(node.right)],id))return false;
@@ -101,6 +132,7 @@ template<class S> struct construction {
    rs_induced_node node{};node.kind=rs_induced_node_kind::leaf;node.logical_leaf=node.minimum_rank=rank;
    uint64_t id{};if(!make(node,key,nullptr,0,id))return false;leaves[size_t(rank)]=id;
   }
+  if(!import_expressions())return false;
   for(uint64_t p=report.source_ports;p-- >0;){if(!work.take())return false;
    rs_conditional_port_metrics port{};if(!conditional::port(source,p,port,work.err))return false;
    if(!port.partitions)return fail(work.err,errc::invalid_graph,p,"induced source port has no partitions");
@@ -117,6 +149,12 @@ template<class S> struct construction {
      if(!choice(options,sides[side]))return false;
     }
     uint64_t root{};if(!product(sides[0],sides[1],root)||!append(rows,root,scratch,work))return false;
+   }
+   uint64_t extra{};
+   if(!conditional::port_expression_root(source,p,extra,work.err))return false;
+   if(extra!=none){
+    if(extra>=imported.size())return fail(work.err,errc::invalid_graph,p,"induced family expression root invalid");
+    if(!append(rows,imported[size_t(extra)],scratch,work))return false;
    }
    if(!choice(rows,ports[size_t(p)]))return false;
   }
@@ -184,7 +222,7 @@ bool rs_induced_grammar::initialize(const rs_conditional_chart_builder& source,c
    if(input[i]>=report.source_leaves||(i&&input[i-1]>=input[i]))return fail(err,errc::invalid_graph,i,"induced members must be sorted unique global ranks");
    if(!append(staged->members,input[i],owner,work))return false;
   }
-  construction<state> build{*staged,scratch,*view.model,limits,report,work};
+  construction<state> build{*staged,scratch,*view.model,view.expressions,limits,report,work};
   if(!build.compile())return false;
   if(staged->root>=staged->nodes.size()||staged->nodes[size_t(staged->root)].members!=count)
    return fail(err,errc::invalid_graph,0,"induced root does not cover selected members");

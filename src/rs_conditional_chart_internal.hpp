@@ -1,6 +1,6 @@
 #pragma once
 #include <ogi_phylo/rs_conditional_chart.hpp>
-namespace ogi_phylo::rs_local_contributor_detail {struct values;}
+namespace ogi_phylo::rs_local_contributor_detail {struct values;struct expression_bank;}
 #include <ogi/intrusive_owner.hpp>
 namespace ogi_phylo::larch3 {
 struct rs_conditional_accumulation_state;
@@ -40,6 +40,9 @@ struct builder_view {
   const rs_fold* const* ordered{};
   const uint64_t* aliases{};
   size_t source_count{}; // Includes carrier0.
+  // Owned by MODEL, never by mutable staging values. Borrow for this view's
+  // immutable version lease; rich_reference.value is a global bank node ID.
+  const rs_local_contributor_detail::expression_bank* expressions{};
 };
 struct session_view {
   builder_view builder{};
@@ -146,6 +149,7 @@ uint64_t outside_nodes(const version&) noexcept;
 bool outside_node(const version&,uint64_t,rs_conditional_annotation&,error&) noexcept;
 uint64_t legacy_origins(const version&) noexcept;
 bool local_model(const version&) noexcept;
+bool port_expression_root(const version&,uint64_t,uint64_t&,error&) noexcept;
 // revision,nodes,partitions,slots,alternatives; port==no_index means outside.
 bool fragment(const version&,uint64_t,uint64_t (&)[5],error&) noexcept;
 bool local_selector(const version&,const rs_conditional_chart_choice&,uint64_t&,error&) noexcept;

@@ -3,6 +3,7 @@
 #include "rs_conditional_chart_internal.hpp"
 #include "rs_context_internal.hpp"
 #include "rs_materialize_internal.hpp"
+#include "rs_local_expression_internal.hpp"
 
 namespace ogi_phylo::rs_local_contributor_detail {
 inline constexpr uint64_t none=__UINT64_MAX__;
@@ -15,6 +16,8 @@ struct port {
   range members{},partitions{};
   uint64_t parent{none},depth{},preorder{},family_revision{},compiled_revision{};
   rs_conditional_port_role role{rs_conditional_port_role::mandatory};
+  // Additive complete-family alternative; this root owns no synthetic PLAN row.
+  uint64_t expression_root{none};
 };
 struct partition {range members[2]{},contexts[2]{};};
 struct context {
@@ -46,9 +49,10 @@ struct values {
   buffer<context> contexts;
   buffer<rs_conditional_annotation> nodes,outside;
   buffer<uint64_t> members;
+  expression_bank expressions;
   explicit values(memory_budget& m) noexcept
     :memory{m},protected_members{m,true},ports{m,true},partitions{m,true},
-     contexts{m,true},nodes{m,true},outside{m,true},members{m,true}{}
+     contexts{m,true},nodes{m,true},outside{m,true},members{m,true},expressions{m}{}
   values(const values&)=delete;values& operator=(const values&)=delete;
   void clear() noexcept;
 };
@@ -57,6 +61,9 @@ bool valid_range(range,uint64_t) noexcept;
 bool member_view(const values&,range,ogi::span<const uint64_t>&,error&) noexcept;
 bool node_view(const values&,range,ogi::span<const rs_conditional_annotation>&,error&) noexcept;
 bool copy(values&,const values&,rs_context_limits,metrics&,error&) noexcept;
+// Remove unreferenced expression records and remap every owned rich root.
+// Query scratch is linear in numeric graph size; values remain valid on failure.
+bool compact_expressions(values&,memory_budget& query,rs_context_limits,metrics&,error&) noexcept;
 // Full ordered value equality, not a hash/count/score test. Domain observation
 // identity is checked separately against the enclosing carrier snapshot.
 bool equal(const values&,const values&,rs_context_limits,metrics&,bool&,error&) noexcept;

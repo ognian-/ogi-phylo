@@ -283,6 +283,11 @@ bool staging_headroom(const rs_fold& carrier,const values& model,const epoch& cu
       !experiment_profile(cursor.policy.experiment).modern)||selected_members<2||
      selected_members>cursor.policy.whole.max_leaves||&scratch==&model.memory||&scratch==&cursor.memory)
     return fail(err,errc::invalid_graph,0,"local staging admission needs a bounded current owner and private scratch");
+  // This planner supports legacy selector words. Exact rich DAG comparison can
+  // visit a Cartesian set of node pairs; the new normal rich transaction uses
+  // its actual metered path rather than this historical scalar reservation.
+  if(!model.expressions.nodes.empty())
+    return fail(err,errc::unsupported,0,"legacy staging cannot reserve closed rich-expression work");
   buffer<port_extent> ports{scratch,true};shape base{};source_extent source{};
   source.local_members=selected_members;source.protected_cuts=protected_cuts;
   uint64_t twice{},triple{},decode{},splice{};

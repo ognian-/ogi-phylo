@@ -34,6 +34,8 @@ struct rs_induced_display_metrics {
 // Exact rooted R_S(L): prune non-S leaves and suppress free unaries, including
 // root. S uses sorted unique GLOBAL canonical ranks, without a 64-rank ceiling.
 // Empty S is epsilon (one empty display). Complete correlated OR rows survive.
+// Source additive/context expression snapshots are restricted exactly too;
+// their internal choices are not synthetic PLAN ports.
 // Original full observations/classes/weights/reference remain pinned; source
 // wrappers may retire, original providers and OWNER outlive this owner.
 // OWNER/SCRATCH are distinct private providers; SCRATCH survives its call.

@@ -44,6 +44,11 @@ const char* language_name(rs_local_full_line_language language) noexcept {
     case rs_local_full_line_language::induced_rich:return "induced_rich";}
   return "invalid";
 }
+const char* split_family_name(rs_local_repartition_family family) noexcept {
+  switch(family){case rs_local_repartition_family::current_tree:return "current_tree";
+    case rs_local_repartition_family::rich_children:return "rich_children";}
+  return "invalid";
+}
 const char* rich_stop_name(rs_local_session_rich_stop stop) noexcept {
   switch(stop){case rs_local_session_rich_stop::none:return "none";
     case rs_local_session_rich_stop::complete:return "complete";
@@ -75,9 +80,17 @@ bool write_rs_local_session_response(FILE* output,const char* verb,const char* n
   if(fprintf(output," captured_language=%s rich_last_scope=%s rich_last_stop=%s",
        policy_available?language_name(o.full_line_language):"unavailable",
        m.rich.attempted?"input_revision_induced_in_fixed_exterior":"none",rich_stop_name(m.rich.stop))<0)return false;
+  if(fprintf(output," captured_split_family=%s",policy_available?split_family_name(o.repartition.family):"unavailable")<0)return false;
+  const bool split_record=m.split.parent_key!=__UINT64_MAX__;
+  if(fprintf(output," split_last_family=%s split_last_scope=%s",
+       split_record?split_family_name(m.split.family):"none",!split_record?"none":
+       m.split.family==rs_local_repartition_family::rich_children?"independent_induced_children_product":"current_tree_seeded_children")<0)return false;
+  if(fprintf(output," whole_last_scope=%s whole_last_stop=%s",m.whole.attempted?"full_accumulated_grammar":"none",
+       rich_stop_name(m.whole.stop))<0)return false;
   if(m.phase==rs_local_session_phase::none&&!m.attempted){
     const field absent[]{
       {"accepted",accepted},{"policy_available",0},{"captured_language_available",0},{"automatic_rich_enabled",0},
+      {"captured_split_family_available",0},{"rich_split_enabled",0},
       {"request_attempted",report.common.attempted},
       {"code",uint64_t(problem.code)},{"offset",problem.offset},{"expected_revision",report.expected_revision},
       {"owner_revision",d.revision},{"owner_W_limit",d.allowances.work_limit},{"owner_W",d.allowances.work_spent},
@@ -169,6 +182,56 @@ bool write_rs_local_session_response(FILE* output,const char* verb,const char* n
     {"rich_last_totals_available",totals_available}
   };
   for(const auto& f:rich)if(!row.u64(f.name,f.value))return false;
+  const auto& c=o.repartition.rich_child;
+  const field split_policy[]{
+    {"captured_split_family_available",policy_available},{"captured_split_family_id",uint64_t(o.repartition.family)},
+    {"rich_split_enabled",policy_available&&o.repartition_enabled&&o.repartition.family==rs_local_repartition_family::rich_children},
+    {"split_child_policy_work_limit",c.kernel.work.max_work},{"split_child_max_classes",c.kernel.max_classes},
+    {"split_child_tile_classes",c.kernel.tile_classes},{"split_child_max_nodes",c.max_nodes},{"split_child_max_edges",c.max_edges},
+    {"split_child_prefix_limit",c.max_prefixes},{"split_child_objective_limit",c.max_objectives},
+    {"split_child_round_limit",o.repartition.max_enrichment_rounds}
+  };
+  for(const auto& f:split_policy)if(!row.u64(f.name,f.value))return false;
+  const auto& s=m.split;
+  const field split[]{
+    {"split_queries",m.split_queries},{"split_completed",m.split_completed},{"split_censors",m.split_censors},
+    {"split_publications",m.split_publications},{"split_work",m.split_work},{"split_trials",m.split_trials},{"split_copy_bytes",m.split_copy_bytes},
+    {"split_last_attempted",s.attempted},{"split_last_completed",s.completed},{"split_last_published",s.published},{"split_last_censored",s.censored},
+    {"split_last_parent_key",s.parent_key},{"split_last_input_revision",s.input_revision},{"split_last_result_revision",s.result_revision},
+    {"split_last_work",s.work},{"split_last_trials",s.trials},{"split_last_copy_bytes",s.copy_bytes},
+    {"split_last_rich_child_work",s.rich_child_work},{"split_last_rich_child_objectives",s.rich_child_objectives},
+    {"split_last_stop_id",uint64_t(s.stop)},{"split_last_rows_require_recomputation",1},{"split_last_bracket_available",0},
+    {"split_last_child0_members",s.child_members[0]},{"split_last_child1_members",s.child_members[1]},
+    {"split_last_child0_restriction_nodes",s.child_restriction_nodes[0]},{"split_last_child1_restriction_nodes",s.child_restriction_nodes[1]},
+    {"split_last_child0_restriction_edges",s.child_restriction_edges[0]},{"split_last_child1_restriction_edges",s.child_restriction_edges[1]},
+    {"split_last_child0_import_nodes",s.child_import_nodes[0]},{"split_last_child1_import_nodes",s.child_import_nodes[1]},
+    {"split_last_child0_import_edges",s.child_import_edges[0]},{"split_last_child1_import_edges",s.child_import_edges[1]},
+    {"split_last_child0_import_work",s.child_import_work[0]},{"split_last_child1_import_work",s.child_import_work[1]},
+    {"split_last_child0_import_copy_bytes",s.child_import_copy_bytes[0]},{"split_last_child1_import_copy_bytes",s.child_import_copy_bytes[1]},
+    {"split_last_child0_closed",s.child_closed[0]},{"split_last_child1_closed",s.child_closed[1]},
+    {"split_last_child0_restriction_completed",s.child_restriction_completed[0]},
+    {"split_last_child1_restriction_completed",s.child_restriction_completed[1]},
+    {"split_last_child0_import_completed",s.child_import_completed[0]},{"split_last_child1_import_completed",s.child_import_completed[1]}
+  };
+  for(const auto& f:split)if(!row.u64(f.name,f.value))return false;
+  const auto& w=m.whole;
+  const bool whole_current=w.attempted&&w.finished&&w.completed&&w.optimal&&!w.censored&&!w.adopted&&
+    !m.stale&&m.identity_verified&&w.input_revision==w.result_revision&&w.input_revision==m.revision&&m.revision==d.revision;
+  const bool whole_totals=w.attempted&&w.finished&&m.retained;
+  const field whole[]{
+    {"whole_queries",m.whole_queries},{"whole_completed",m.whole_completed},{"whole_censors",m.whole_censors},
+    {"whole_adoptions",m.whole_adoptions},{"whole_work",m.whole_work},{"whole_objectives",m.whole_objectives},
+    {"whole_last_attempted",w.attempted},{"whole_last_finished",w.finished},{"whole_last_completed",w.completed},
+    {"whole_last_optimal",w.optimal},{"whole_last_candidate_available",w.candidate_available},
+    {"whole_last_adopted",w.adopted},{"whole_last_censored",w.censored},{"whole_last_current_optimum",whole_current},
+    {"whole_last_input_revision",w.input_revision},{"whole_last_result_revision",w.result_revision},
+    {"whole_last_members",w.members},{"whole_last_nodes",w.nodes},{"whole_last_edges",w.edges},
+    {"whole_last_work",w.work},{"whole_last_objectives",w.objectives},{"whole_last_prefixes",w.prefixes},
+    {"whole_last_stop_id",uint64_t(w.stop)},{"whole_last_totals_available",whole_totals}
+  };
+  for(const auto& f:whole)if(!row.u64(f.name,f.value))return false;
+  if(w.candidate_available&&!row.u64("whole_last_candidate_total",w.candidate_total))return false;
+  if(whole_totals&&(!row.u64("whole_last_before_total",w.before_total)||!row.u64("whole_last_after_total",w.after_total)))return false;
   if(r.candidate_available&&!row.u64("rich_last_candidate_contextual_total",r.candidate_total))return false;
   if(totals_available&&(!row.u64("rich_last_before_total",r.before_total)||!row.u64("rich_last_after_total",r.after_total)))return false;
   return row.finish();

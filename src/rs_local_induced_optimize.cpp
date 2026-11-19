@@ -99,6 +99,21 @@ template<class S,class O> bool bind_part(S& s,uint64_t port,ogi::span<const uint
 template<class S,class O> bool verify_identity(S& s,const local::values& model,
     const rs_conditional_chart_builder& language,const rs_fold& whole,const local::values& identity,
     const rs_score_metrics& expected,O& op) noexcept {
+  if(!model.expressions.nodes.empty()){
+    // initialize_local bound its designated identity annotations to this
+    // exact current carrier before publication. Its immutable carrier pin is
+    // a structural identity, while selector zero cannot resolve hidden ORs.
+    conditional::builder_view view{};
+    if(!op.take(op.report.identity_work)||!conditional::configuration_access::view(language,view,op.err))return false;
+    if(!view.model||!conditional::local_model(*view.model)||view.source_count!=1||!view.ordered||
+       !view.ordered[0]||!view.ordered[0]->shares_backing(whole))
+      return fail(op.err,errc::invalid_graph,0,"induced optimizer current carrier identity differs");
+    rs_score_metrics checked{};
+    if(!op.score(*view.ordered[0],checked))return false;
+    if(!checked.completed||checked.score!=expected.score||checked.ua_score!=expected.ua_score)
+      return fail(op.err,errc::invalid_graph,0,"induced optimizer current whole TOTAL/UA differs");
+    return op.take(op.report.control_work,0);
+  }
   buffer<uint64_t> selectors{*s.budgets.controller,true};
   buffer<rs_conditional_chart_choice> word{*s.budgets.controller,true},proved{*s.budgets.controller,true};
   if(!op.take(op.report.identity_work)||!selectors.resize(model.ports.size(),op.err))return false;
@@ -144,7 +159,7 @@ bool rs_local_domain::optimize_induced_part(rs_local_query_basis expected,uint64
 }
 bool rs_local_domain::optimize_induced_part_selected(rs_local_query_basis expected,uint64_t part,
     rs_local_induced_optimize_limits requested,rs_local_induced_optimize_metrics& report,error& err,
-    ogi::stop_token caller,bool controller_owned) noexcept {
+    ogi::stop_token caller,bool controller_owned,bool whole_scope) noexcept {
   report={};err={};
   if(!data_||!generation_)return fail(err,errc::invalid_graph,0,"induced optimizer needs a ready owner");
   auto& s=*data_;rs_local_domain_access::refresh(s);report.domain=s.progress;report.retained=s.verification.completed;
@@ -153,17 +168,21 @@ bool rs_local_domain::optimize_induced_part_selected(rs_local_query_basis expect
   if(expected.owner!=this||expected.generation!=generation_||expected.revision!=s.model.revision){report.stale=true;
     return fail(err,errc::invalid_graph,expected.revision,"induced optimizer basis is stale");}
   if(controller_owned){const auto& p=s.cursor.session.progress;
-    if(!s.cursor.session.initialized||!p.active||p.stale||p.phase!=rs_local_session_phase::parts||
-        p.operation.profile!=rs_local_session_profile::full_line||
-        p.operation.full_line_language!=rs_local_full_line_language::induced_rich||p.revision>s.model.revision)
-      return fail(err,errc::invalid_graph,0,"automatic induced optimizer needs its owned parts boundary");
+    const bool rich_child=!whole_scope&&p.phase==rs_local_session_phase::repartition&&
+      p.operation.repartition.family==rs_local_repartition_family::rich_children;
+    const bool phase=whole_scope?(p.phase==rs_local_session_phase::family||p.phase==rs_local_session_phase::bracket):
+      (rich_child||p.phase==rs_local_session_phase::parts);
+    const bool policy=whole_scope||rich_child||(p.operation.profile==rs_local_session_profile::full_line&&
+      p.operation.full_line_language==rs_local_full_line_language::induced_rich);
+    if(!s.cursor.session.initialized||!p.active||p.stale||!phase||!policy||p.revision>s.model.revision)
+      return fail(err,errc::invalid_graph,0,"automatic induced optimizer needs its owned scope boundary");
     // An earlier old-round/query in this SAME step may already have published.
     // Synchronize that owned revision before any epoch validation below.
     if(p.revision!=s.model.revision)withdraw_session(s,true);
   }
   if(s.prepared||s.ordinary||!s.verification.completed||!s.refinement.trials_known||
       s.budgets.context->current()||s.budgets.local_owner->current()||s.carriers[1-s.active].usable()||
-      part>=s.model.ports.size()||!valid(requested.kernel)||!requested.max_nodes||requested.max_nodes==none||
+      (!whole_scope&&part>=s.model.ports.size())||!valid(requested.kernel)||!requested.max_nodes||requested.max_nodes==none||
       !requested.max_edges||requested.max_edges==none||!requested.max_prefixes||requested.max_prefixes==none||
       !requested.max_objectives||requested.max_objectives==none)
     return fail(err,errc::invalid_graph,part,"induced optimizer needs closed ownership and finite limits");
@@ -192,10 +211,18 @@ bool rs_local_domain::optimize_induced_part_selected(rs_local_query_basis expect
   {
     struct retire_inactive {decltype(s)& state;~retire_inactive(){clear_fold(state.carriers[1-state.active]);}} cleanup{s};
     local::values merged{*s.budgets.domain},identity{*s.budgets.domain},rebased{*s.budgets.domain};
+    buffer<uint64_t> whole_members{*s.budgets.controller,true};
     rs_conditional_chart_builder language;
     done=[&]() noexcept {
       ogi::span<const uint64_t> members{};
-      if(!bind_part(s,part,members,report.cut,report.part_key,op))return false;
+      if(whole_scope){
+        if(s.model.leaves>__SIZE_MAX__||!op.take(report.control_work)||!whole_members.reserve(size_t(s.model.leaves),err))return false;
+        for(uint64_t rank=0;rank<s.model.leaves;++rank){
+          if(!op.take(report.control_work)||!whole_members.push(rank,err))return false;
+          s.budgets.controller->note_copy(sizeof(rank));
+        }
+        members={whole_members.data(),whole_members.size()};report.cut=s.carrier().root();
+      }else if(!bind_part(s,part,members,report.cut,report.part_key,op))return false;
       report.members=members.size();
       if(!op.score(s.carrier(),report.source))return false;
       if(report.source.score!=s.verification.score||report.source.ua_score!=s.verification.ua_score)
@@ -217,8 +244,10 @@ bool rs_local_domain::optimize_induced_part_selected(rs_local_query_basis expect
         buffer<uint64_t> key{*s.budgets.context,true};
         if(!op.ready())return false;
         const rs_induced_search_limits searching{op.remaining(),requested.max_prefixes,quota};
-        const bool searched=rs_induced_search_context(grammar,s.carrier(),report.cut,*s.budgets.context,
-          *s.budgets.scratch,searching,key,report.search,err);
+        const bool searched=whole_scope?rs_induced_search_whole(grammar,s.carrier(),*s.budgets.context,
+          *s.budgets.scratch,searching,key,report.search,err):
+          rs_induced_search_context(grammar,s.carrier(),report.cut,*s.budgets.context,
+            *s.budgets.scratch,searching,key,report.search,err);
         const bool paid=op.absorb(report.search.work,report.search_work,report.search.cancelled);
         report.actual_objectives=report.search.objectives;
         if(report.actual_objectives>quota)
@@ -250,16 +279,26 @@ bool rs_local_domain::optimize_induced_part_selected(rs_local_query_basis expect
       if(report.candidate.score!=report.search.candidate_total)
         return fail(err,errc::invalid_graph,part,"induced optimizer contextual TOTAL differs from fresh whole TOTAL");
       report.candidate_verified=true;adopt=report.candidate.score<report.source.score;
-      buffer<uint64_t> changed{*s.budgets.scratch,true};bool outside{};local::endpoint_stage_metrics staged{};
-      const local::endpoint_stage_control control{&op,
-        [](void* raw) noexcept{return static_cast<decltype(op)*>(raw)->remaining();},
-        [](void* raw,uint64_t work,bool cancelled) noexcept {
-          auto& current=*static_cast<decltype(op)*>(raw);return current.absorb(work,current.report.staging_work,cancelled);
-        },nullptr};
-      if(!local::stage_endpoint(s.model,s.carrier(),report.cut,endpoint,merged,*s.budgets.scratch,
-          changed,outside,control,staged,err))return false;
-      report.new_contexts=staged.new_contexts;report.retired_ports=staged.retired_ports;report.retired_contexts=staged.retired_contexts;
-      publish=adopt||outside||!changed.empty()||staged.retired_ports||staged.retired_contexts;
+      if(whole_scope){
+        // This endpoint is already a display of L. Neutral/worse displays add
+        // no language; a strict adoption only rebinds the current identity.
+        publish=adopt;
+        if(adopt){local::metrics copied{};
+          const bool preserved=local::copy(merged,s.model,op.remaining(),copied,err);
+          if(!op.measured(copied,report.staging_work)||!preserved)return false;
+        }
+      }else{
+        buffer<uint64_t> changed{*s.budgets.scratch,true};bool outside{};local::endpoint_stage_metrics staged{};
+        const local::endpoint_stage_control control{&op,
+          [](void* raw) noexcept{return static_cast<decltype(op)*>(raw)->remaining();},
+          [](void* raw,uint64_t work,bool cancelled) noexcept {
+            auto& current=*static_cast<decltype(op)*>(raw);return current.absorb(work,current.report.staging_work,cancelled);
+          },nullptr};
+        if(!local::stage_endpoint(s.model,s.carrier(),report.cut,endpoint,merged,*s.budgets.scratch,
+            changed,outside,control,staged,err))return false;
+        report.new_contexts=staged.new_contexts;report.retired_ports=staged.retired_ports;report.retired_contexts=staged.retired_contexts;
+        publish=adopt||outside||!changed.empty()||staged.retired_ports||staged.retired_contexts;
+      }
       if(!publish){
         if(!op.score(s.carrier(),report.final))return false;
         return (report.final.score==report.source.score&&report.final.ua_score==report.source.ua_score)||

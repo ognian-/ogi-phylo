@@ -12,7 +12,12 @@ struct rs_conditional_port_spec {
 struct rs_conditional_chart_choice {
   uint64_t port{},partition{},left{},right{};
 };
-enum class rs_conditional_annotation_kind : uint8_t { logical_leaf,binary,selected_reference };
+enum class rs_conditional_annotation_kind : uint8_t {
+  logical_leaf,binary,selected_reference,
+  // An owned compact expression root. Its alternatives retain their original
+  // correlations; this is not a selector for an independent PLAN port.
+  rich_reference
+};
 struct rs_conditional_annotation {
   rs_conditional_annotation_kind kind{};
   uint64_t value{},left{},right{};

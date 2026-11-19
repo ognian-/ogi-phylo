@@ -2,7 +2,7 @@
 
 namespace ogi_phylo::rs_local_contributor_detail {
 namespace {
-constexpr uint64_t payload_version=1;
+constexpr uint64_t payload_version=2;
 constexpr uint64_t fixed_header_words=23;
 // memory_budget currently owns the alignas(16) two-u64 allocation header.
 constexpr uint64_t allocation_header_bytes=2*sizeof(uint64_t);
@@ -21,7 +21,8 @@ bool add(uint64_t& value,uint64_t amount,error& err) noexcept {
 bool malformed(error& err,const char* text) noexcept {return fail(err,errc::malformed,0,text);}
 bool empty(const values& value) noexcept {
   return value.protected_members.empty()&&value.ports.empty()&&value.partitions.empty()&&
-    value.contexts.empty()&&value.nodes.empty()&&value.outside.empty()&&value.members.empty();
+    value.contexts.empty()&&value.nodes.empty()&&value.outside.empty()&&value.members.empty()&&
+    value.expressions.nodes.empty()&&value.expressions.edges.empty();
 }
 header describe(const values& value) noexcept {
   header h{};h.revision=value.revision;h.leaves=value.leaves;h.sites=value.sites;
@@ -34,7 +35,7 @@ header describe(const values& value) noexcept {
 }
 
 struct stream {
-  codec io;meter& work;error& err;
+  codec io;meter& work;error& err;uint64_t version{payload_version};
   bool number(uint64_t& value) noexcept {
     if(!work.take())return false;
     if(io.number(io.context,value))return true;
@@ -70,13 +71,13 @@ bool configuration(stream& io,header& h) noexcept {
 bool scalar_extent(const header& h,uint64_t& words,error& err) noexcept {
   // The fixed header is already consumed. All remaining records are fixed
   // u64 fields, including enums; no source/native IDs or raw pointers occur.
-  constexpr uint64_t widths[count_size]{2,10,8,4,4,4,1};
+  const uint64_t widths[count_size]{2,h.version>=2?11u:10u,8,4,4,4,1};
   words=0;
   for(unsigned i=0;i<count_size;++i){uint64_t part{};
     if(!checked_mul(h.count[i],widths[i],part)||!checked_add(words,part,words))
       return fail(err,errc::overflow,i,"local contributor payload record extent overflows");
   }
-  return true;
+  return h.version<2||add(words,3,err); // nested expression payload header
 }
 
 template<class T>
@@ -90,7 +91,7 @@ bool charge(uint64_t count,uint64_t& total,error& err) noexcept {
 }
 bool admission(const header& h,const values& destination,const rs_context_limits& limits,
     bool reading,error& err) noexcept {
-  if(h.version!=payload_version)return malformed(err,"local contributor payload version is unsupported");
+  if(h.version!=1&&h.version!=payload_version)return malformed(err,"local contributor payload version is unsupported");
   if(!h.revision||!h.leaves||!h.sites||!h.classes||h.classes>h.sites||h.classes>limits.max_classes||
      !h.band.min_leaves||h.band.min_leaves>h.band.max_leaves||!h.limits.kernel.work.max_work||
      !h.limits.kernel.max_classes||h.classes>h.limits.kernel.max_classes||
@@ -161,12 +162,16 @@ void publish(values& out,values& staged) noexcept {
   out.nodes=static_cast<buffer<rs_conditional_annotation>&&>(staged.nodes);
   out.outside=static_cast<buffer<rs_conditional_annotation>&&>(staged.outside);
   out.members=static_cast<buffer<uint64_t>&&>(staged.members);
+  out.expressions.nodes=static_cast<buffer<rs_induced_node>&&>(staged.expressions.nodes);
+  out.expressions.edges=static_cast<buffer<uint64_t>&&>(staged.expressions.edges);
 }
 
 bool port_record(stream& io,port& value) noexcept {
   auto role=uint64_t(value.role);
   if(!io.pair(value.members)||!io.pair(value.partitions)||!io.number(value.parent)||!io.number(value.depth)||
      !io.number(value.preorder)||!io.number(value.family_revision)||!io.number(value.compiled_revision)||!io.number(role))return false;
+  if(io.version>=2){if(!io.number(value.expression_root))return false;}
+  else if(io.io.reading)value.expression_root=none;
   if(role>uint64_t(rs_conditional_port_role::optional))
     return malformed(io.err,"local contributor payload port role is invalid");
   value.role=rs_conditional_port_role(role);return true;
@@ -181,7 +186,9 @@ bool context_record(stream& io,context& value) noexcept {
 bool annotation_record(stream& io,rs_conditional_annotation& value) noexcept {
   auto kind=uint64_t(value.kind);
   if(!io.number(kind)||!io.number(value.value)||!io.number(value.left)||!io.number(value.right))return false;
-  if(kind>uint64_t(rs_conditional_annotation_kind::selected_reference))
+  const auto maximum=io.version>=2?rs_conditional_annotation_kind::rich_reference:
+    rs_conditional_annotation_kind::selected_reference;
+  if(kind>uint64_t(maximum))
     return malformed(io.err,"local contributor payload annotation kind is invalid");
   value.kind=rs_conditional_annotation_kind(kind);return true;
 }
@@ -220,6 +227,26 @@ bool absorb(metrics& out,const metrics& input,const rs_context_limits& limits,er
     add(out.comparison_work,input.comparison_work,err)&&add(out.copy_bytes,input.copy_bytes,err)&&
     add(out.references,input.references,err);
 }
+bool expression_body(stream& io,values& value,memory_budget& query,
+    const rs_context_limits& limits,metrics& report) noexcept {
+  if(io.version<2)return true;
+  rs_induced_limits bound{};bound.kernel=limits;
+  if(report.work>bound.kernel.work.max_work)
+    return fail(io.err,errc::overflow,report.work,"local expression payload has no remaining WORK");
+  bound.kernel.work.max_work-=report.work;
+  // Outer framing bounds REMAINING. The nested decoder admits exact scalar
+  // extent, checked allocation headers and coexisting banks before resize.
+  const auto bytes=io.io.reading?io.io.remaining(io.io.context):0;
+  bound.max_nodes=io.io.reading?bytes/(6*sizeof(uint64_t)):value.expressions.nodes.size();
+  bound.max_edges=io.io.reading?bytes/sizeof(uint64_t):value.expressions.edges.size();
+  if(!bound.max_nodes)bound.max_nodes=1;
+  if(!bound.max_edges)bound.max_edges=1;
+  expression_metrics measured{};
+  const bool done=expression_payload(io.io,value.expressions,value.leaves,query,bound,measured,io.err);
+  report.cancelled|=measured.cancelled;
+  return add(report.work,measured.work,io.err)&&add(report.annotation_work,measured.work,io.err)&&
+    add(report.copy_bytes,measured.copy_bytes,io.err)&&done;
+}
 bool validate_remaining(const values& value,memory_budget& query,const rs_context_limits& limits,
     metrics& report,error& err) noexcept {
   auto remaining=limits;
@@ -243,16 +270,19 @@ bool payload(codec io,values& value,memory_budget& query,rs_context_limits limit
   if(!io.reading&&!validate_remaining(value,query,limits,report,err))return false;
   header h=io.reading?header{}:describe(value);
   if(!transport.extent(fixed_header_words)||!configuration(transport,h))return false;
+  transport.version=h.version;
   uint64_t words{},total_nodes{};
   if(!scalar_extent(h,words,err)||!transport.extent(words)||!admission(h,value,limits,io.reading,err))return false;
   if(!checked_add(h.count[nodes],h.count[outside],total_nodes))
     return fail(err,errc::overflow,0,"local contributor payload node observation overflows");
   if(io.reading){
     values staged{value.memory};install_header(staged,h);
-    if(!work.take(0)||!allocate(staged,h,err)||!body(transport,staged,report)||!transport.finish()||
+    if(!work.take(0)||!allocate(staged,h,err)||!body(transport,staged,report)||
+       !expression_body(transport,staged,query,limits,report)||!transport.finish()||
        !validate_remaining(staged,query,limits,report,err)||!work.take(0))return false;
     publish(value,staged);
-  }else if(!body(transport,value,report)||!transport.finish()||!work.take(0))return false;
+  }else if(!body(transport,value,report)||!expression_body(transport,value,query,limits,report)||
+      !transport.finish()||!work.take(0))return false;
   report.ports=h.count[ports];report.partitions=h.count[partitions];report.contexts=h.count[contexts];
   report.nodes=total_nodes;report.members=h.count[members];
   report.completed=true;return true;

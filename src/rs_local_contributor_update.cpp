@@ -27,6 +27,7 @@ struct update {
   // constructor returns. Keep that snapshot in the helper itself.
   rs_context_limits limits;meter work;
   buffer<uint64_t> mapping[2];
+  uint64_t expression_base[2]{none,none};
   buffer<staged_partition> parts;buffer<borrowed_context> contexts;
   buffer<borrowed_context> candidates[2];
   update(const values& a,const values& b,values& result,memory_budget& scratch,const rs_context_limits& requested,metrics& r,error& err) noexcept
@@ -50,6 +51,94 @@ struct update {
   bool validate_source(const values& v) noexcept {
     metrics checked{};const bool valid=validate(v,query,remaining(),checked,work.err);
     return absorb(checked)&&valid;
+  }
+  bool compact(values& value) noexcept {
+    if(value.expressions.nodes.empty())return work.take(0);
+    metrics compacted{};const bool done=compact_expressions(value,query,remaining(),compacted,work.err);
+    return absorb(compacted)&&done;
+  }
+  bool absorb_expression(const expression_metrics& nested,uint64_t& phase) noexcept {
+    report.cancelled|=nested.cancelled;
+    return add(report.work,nested.work,work.err)&&add(phase,nested.work,work.err);
+  }
+  bool expression_limit(rs_induced_limits& result,uint64_t nodes,uint64_t edges,
+      const expression_bank& target) noexcept {
+    result={};result.kernel=remaining();
+    if(!checked_add(target.nodes.size(),nodes,result.max_nodes)||
+       !checked_add(target.edges.size(),edges,result.max_edges))
+      return fail(work.err,errc::overflow,nodes,"local expression transport structure extent overflows");
+    if(!result.max_nodes)result.max_nodes=1;
+    if(!result.max_edges)result.max_edges=1;
+    return true;
+  }
+  bool copy_expressions(uint64_t source,expression_bank& target,uint64_t& base) noexcept {
+    const auto& input=sources[source]->expressions;
+    if(input.nodes.empty()&&input.edges.empty()){base=target.nodes.size();return work.take(0);}
+    rs_induced_limits bound{};
+    if(!expression_limit(bound,input.nodes.size(),input.edges.size(),target))return false;
+    expression_metrics copied{};
+    const bool done=append_expressions(input,target,bound,copied,base,work.err);
+    return absorb_expression(copied,report.annotation_work)&&done;
+  }
+  bool copy_incoming_expressions() noexcept {
+    const auto& old=sources[0]->expressions;const auto& incoming=sources[1]->expressions;
+    const bool incoming_contains=old.nodes.size()<=incoming.nodes.size()&&old.edges.size()<=incoming.edges.size();
+    const bool old_contains=incoming.nodes.size()<=old.nodes.size()&&incoming.edges.size()<=old.edges.size();
+    bool prefix=incoming_contains||old_contains;
+    if(prefix){
+      const auto n=incoming_contains?old.nodes.size():incoming.nodes.size();
+      const auto e=incoming_contains?old.edges.size():incoming.edges.size();
+      for(size_t i=0;i<n&&prefix;++i){
+        if(!take(report.comparison_work))return false;
+        const auto& a=old.nodes[i];const auto& b=incoming.nodes[i];
+        prefix=a.kind==b.kind&&a.logical_leaf==b.logical_leaf&&a.children_begin==b.children_begin&&
+          a.child_count==b.child_count&&a.members==b.members&&a.minimum_rank==b.minimum_rank;
+      }
+      for(size_t i=0;i<e&&prefix;++i){
+        if(!take(report.comparison_work))return false;
+        prefix=old.edges[i]==incoming.edges[i];
+      }
+    }
+    if(!prefix)return copy_expressions(1,out.expressions,expression_base[1]);
+    // Complete ordered records prove an exact shared numeric prefix. Reuse its
+    // IDs rather than allocate a second old bank before reachability compaction.
+    expression_base[1]=0;
+    if(!incoming_contains||(incoming.nodes.size()==old.nodes.size()&&incoming.edges.size()==old.edges.size()))return work.take(0);
+    if(!work.take()||!out.expressions.nodes.reserve(incoming.nodes.size(),work.err)||
+       !out.expressions.edges.reserve(incoming.edges.size(),work.err))return false;
+    for(size_t i=old.edges.size();i<incoming.edges.size();++i){
+      if(!take(report.annotation_work)||!out.expressions.edges.push(incoming.edges[i],work.err))return false;
+      out.memory.note_copy(sizeof(uint64_t));
+    }
+    for(size_t i=old.nodes.size();i<incoming.nodes.size();++i){
+      if(!take(report.annotation_work)||!out.expressions.nodes.push(incoming.nodes[i],work.err))return false;
+      out.memory.note_copy(sizeof(rs_induced_node));
+    }
+    return work.take(0);
+  }
+  bool same_expression(const values& a,uint64_t ar,const values& b,uint64_t br,bool& same) noexcept {
+    same=ar==none&&br==none;
+    if(ar==none||br==none)return true;
+    if(&a.expressions==&b.expressions&&ar==br){same=true;return work.take(0);}
+    expression_metrics checked{};
+    const bool done=expression_equal(a.expressions,ar,b.expressions,br,query,remaining(),checked,same,work.err);
+    return absorb_expression(checked,report.comparison_work)&&done;
+  }
+  bool family_expression(uint64_t old_port,uint64_t new_port,uint64_t& root,bool& changed) noexcept {
+    const auto a=old_port==none?none:sources[0]->ports[size_t(old_port)].expression_root;
+    const auto b=new_port==none?none:sources[1]->ports[size_t(new_port)].expression_root;
+    root=remap_expression(a,expression_base[0]);changed=false;
+    if(b==none)return true;
+    bool same{};
+    if(!same_expression(*sources[0],a,*sources[1],b,same))return false;
+    if(same)return true;
+    const auto second=remap_expression(b,expression_base[1]);changed=true;
+    if(root==none){root=second;return true;}
+    const uint64_t roots[]{root,second};rs_induced_limits bound{};
+    if(!expression_limit(bound,1,2,out.expressions))return false;
+    expression_metrics joined{};
+    const bool done=append_expression_choice(out.expressions,roots,2,query,bound,joined,root,work.err);
+    return absorb_expression(joined,report.annotation_work)&&done;
   }
   bool same_members(const values& a,range ar,const values& b,range br,bool& same) noexcept {
     same=false;if(!take(report.comparison_work))return false;
@@ -176,10 +265,15 @@ struct update {
       if(!copy_members(base,input,result)||!take(report.member_work)||!out.protected_members.push(result,work.err))return false;
       out.memory.note_copy(sizeof(result));
     }
-    return true;
+    return copy_expressions(0,out.expressions,expression_base[0])&&copy_incoming_expressions();
   }
   bool mapped_node(uint64_t source,const rs_conditional_annotation& input,rs_conditional_annotation& result,bool& present) noexcept {
     result=input;present=true;
+    if(input.kind==rs_conditional_annotation_kind::rich_reference){
+      if(source>1||input.value>=sources[source]->expressions.nodes.size()||expression_base[source]==none)
+        return fail(work.err,errc::invalid_graph,input.value,"local value update rich root is outside its expression bank");
+      result.value=remap_expression(input.value,expression_base[source]);return true;
+    }
     if(input.kind!=rs_conditional_annotation_kind::selected_reference)return true;
     if(source>1||input.value>=mapping[source].size())
       return fail(work.err,errc::invalid_graph,input.value,"local value update reference is outside its PLAN");
@@ -201,11 +295,20 @@ struct update {
     return true;
   }
   bool same_annotations(uint64_t a_source,ogi::span<const rs_conditional_annotation> a,
-      uint64_t b_source,ogi::span<const rs_conditional_annotation> b,bool& same) noexcept {
+      uint64_t b_source,ogi::span<const rs_conditional_annotation> b,bool& same,
+      const values* a_owner=nullptr,const values* b_owner=nullptr) noexcept {
     same=false;if(!take(report.comparison_work))return false;
     if(a.size()!=b.size())return true;
     for(size_t i=0;i<a.size();++i){
       if(!take(report.comparison_work))return false;
+      if(a[i].kind==rs_conditional_annotation_kind::rich_reference||b[i].kind==rs_conditional_annotation_kind::rich_reference){
+        if(a[i].kind!=b[i].kind||a[i].left!=b[i].left||a[i].right!=b[i].right)return true;
+        bool equal{};
+        if(!same_expression(a_owner?*a_owner:*sources[a_source],a[i].value,
+          b_owner?*b_owner:*sources[b_source],b[i].value,equal))return false;
+        if(!equal)return true;
+        continue;
+      }
       rs_conditional_annotation x{},y{};bool xp{},yp{};
       if(!mapped_node(a_source,a[i],x,xp)||!mapped_node(b_source,b[i],y,yp))return false;
       if(!xp||!yp)return fail(work.err,errc::invalid_graph,i,"local value update compared a retired reference");
@@ -391,9 +494,105 @@ struct update {
     }
     return true;
   }
-  // Substitute disappearing definitions as correlated tree values. Surviving
-  // descendants remain symbolic refs under their nearest surviving ancestor.
-  bool reify_retired(values& retained,uint64_t source=0) noexcept {
+  // Retire a definition by closing its COMPLETE child language into one owned
+  // expression. No display odometer or best-tree substitution occurs here.
+  bool reify_retired_rich(values& retained,uint64_t source) noexcept {
+    const auto& old=*sources[source];const auto& map=mapping[source];retained.clear();
+    if(!work.take())return false;
+    retained.band=old.band;retained.limits=old.limits;retained.revision=old.revision;
+    retained.leaves=old.leaves;retained.sites=old.sites;retained.classes=old.classes;
+    retained.legacy_origins=old.legacy_origins;
+    uint64_t base{};if(!copy_expressions(source,retained.expressions,base))return false;
+    buffer<uint64_t> frozen{query,true};
+    if(!work.take()||!frozen.resize(old.ports.size(),work.err))return false;
+    for(auto& root:frozen){if(!work.take())return false;root=none;query.note_copy(sizeof(uint64_t));}
+    const auto copy_set=[&](range input,range& result) noexcept {
+      if(!valid_range(input,old.members.size()))return fail(work.err,errc::invalid_graph,input.first,"local reification member span is invalid");
+      result={retained.members.size(),input.count};
+      for(uint64_t n=0;n<input.count;++n){
+        if(!take(report.member_work)||!retained.members.push(old.members[size_t(input.first+n)],work.err))return false;
+        retained.memory.note_copy(sizeof(uint64_t));
+      }
+      return true;
+    };
+    const auto freeze=[&](uint64_t port,uint64_t& root) noexcept {
+      if(port>=old.ports.size()||old.ports[size_t(port)].role!=rs_conditional_port_role::optional)
+        return fail(work.err,errc::invalid_graph,port,"local reification cannot retire a required definition");
+      root=frozen[size_t(port)];if(root!=none)return true;
+      // The translator visits stored annotations and complete product rows.
+      // These are structure ceilings rather than a display-count bound.
+      uint64_t nodes=old.nodes.size(),edges{};
+      if(!checked_mul(old.nodes.size(),2,edges)||!add(nodes,old.contexts.size(),work.err)||
+         !add(nodes,old.ports.size(),work.err)||!add(edges,old.contexts.size(),work.err))return false;
+      for(unsigned i=0;i<3;++i)if(!add(nodes,old.partitions.size(),work.err)||!add(edges,old.partitions.size(),work.err))return false;
+      if(!add(edges,old.ports.size(),work.err)||!add(nodes,1,work.err)||!add(edges,1,work.err))return false;
+      rs_induced_limits bound{};
+      if(!expression_limit(bound,nodes,edges,retained.expressions))return false;
+      expression_metrics closed{};
+      const bool done=append_value_expression(old,port,retained.expressions,query,bound,closed,root,work.err,base);
+      if(!absorb_expression(closed,report.annotation_work)||!done)return false;
+      frozen[size_t(port)]=root;query.note_copy(sizeof(uint64_t));return true;
+    };
+    const auto copy_annotation=[&](ogi::span<const rs_conditional_annotation> input,
+        buffer<rs_conditional_annotation>& target) noexcept {
+      for(auto node:input){
+        if(!take(report.annotation_work))return false;
+        if(node.kind==rs_conditional_annotation_kind::selected_reference){
+          if(node.value>=map.size())return fail(work.err,errc::invalid_graph,node.value,"local reification reference is invalid");
+          const auto mapped=map[size_t(node.value)];
+          if(mapped==none){
+            uint64_t root{};if(!freeze(node.value,root))return false;
+            node={rs_conditional_annotation_kind::rich_reference,root,0,0};
+          }else node.value=mapped;
+        }else if(node.kind==rs_conditional_annotation_kind::rich_reference)node.value=remap_expression(node.value,base);
+        if(!target.push(node,work.err))return false;
+        retained.memory.note_copy(sizeof(node));
+      }
+      return true;
+    };
+    if(!copy_set(old.primary,retained.primary))return false;
+    for(const auto input:old.protected_members){range result{};
+      if(!copy_set(input,result)||!take(report.member_work)||!retained.protected_members.push(result,work.err))return false;
+      retained.memory.note_copy(sizeof(result));
+    }
+    for(size_t p=0;p<old.ports.size();++p){
+      if(!work.take())return false;
+      const auto mapped=map[p];if(mapped==none)continue;
+      if(mapped!=retained.ports.size())return fail(work.err,errc::invalid_graph,p,"local reification surviving PLAN order differs");
+      auto row=old.ports[p];auto parent=row.parent;
+      while(parent!=none&&map[size_t(parent)]==none){if(!work.take())return false;parent=old.ports[size_t(parent)].parent;}
+      row.parent=parent==none?none:map[size_t(parent)];
+      row.depth=row.parent==none?1:retained.ports[size_t(row.parent)].depth+1;
+      row.expression_root=remap_expression(row.expression_root,base);
+      if(!copy_set(row.members,row.members))return false;
+      const auto partitions=old.ports[p].partitions;row.partitions={retained.partitions.size(),partitions.count};
+      for(uint64_t q=0;q<partitions.count;++q){
+        if(!work.take())return false;
+        const auto& input=old.partitions[size_t(partitions.first+q)];partition result{};
+        for(unsigned side=0;side<2;++side){
+          if(!copy_set(input.members[side],result.members[side]))return false;
+          result.contexts[side]={retained.contexts.size(),input.contexts[side].count};
+          for(uint64_t c=0;c<input.contexts[side].count;++c){
+            auto value=old.contexts[size_t(input.contexts[side].first+c)];ogi::span<const rs_conditional_annotation> nodes{};
+            if(!node_view(old,value.nodes,nodes,work.err))return false;
+            value.nodes={retained.nodes.size(),nodes.size()};
+            if(!copy_annotation(nodes,retained.nodes)||!take(report.annotation_work)||!retained.contexts.push(value,work.err))return false;
+            retained.memory.note_copy(sizeof(value));
+          }
+        }
+        if(!take(report.member_work)||!retained.partitions.push(result,work.err))return false;
+        retained.memory.note_copy(sizeof(result));
+      }
+      if(!take(report.member_work)||!retained.ports.push(row,work.err))return false;
+      retained.memory.note_copy(sizeof(row));
+    }
+    if(!copy_annotation({old.outside.data(),old.outside.size()},retained.outside))return false;
+    return compact(retained)&&validate_source(retained)&&work.take(0);
+  }
+
+  // Active bank-empty compatibility path. Legacy selector words require the
+  // historical finite side alternatives; surviving descendants stay symbolic.
+  bool reify_retired_legacy(values& retained,uint64_t source) noexcept {
     const auto& old=*sources[source];const auto& map=mapping[source];
     retained.clear();
     if(!work.take())return false;
@@ -589,6 +788,11 @@ struct update {
     }
     return validate_source(retained)&&work.take(0);
   }
+  bool reify_retired(values& retained,uint64_t source=0) noexcept {
+    return sources[source]->expressions.nodes.empty()?reify_retired_legacy(retained,source):
+      reify_retired_rich(retained,source);
+  }
+
 };
 bool preflight(const values& old,const values& next,values& out,memory_budget& query,error& err) noexcept {
   if(&out==&old||&out==&next)return fail(err,errc::invalid_graph,0,"local value update needs a separate destination");
@@ -621,7 +825,11 @@ static bool merge_aligned(const values& previous,const values& incoming,values& 
     call.parts.clear();call.contexts.clear();bool baseline{},added{};
     if(!call.stage_port(0,p,true,false,unused,baseline))return false;
     if(incoming_port[p]!=none&&!call.stage_port(1,incoming_port[p],false,false,unused,added,true))return false;
+    uint64_t expression{};bool expression_added{};
+    if(!call.family_expression(p,incoming_port[p],expression,expression_added))return false;
+    added|=expression_added;
     if(!call.emit_port(0,p,added,false))return false;
+    out.ports[p].expression_root=expression;out.memory.note_copy(sizeof(uint64_t));
     if(added){
       changed[p]=1;query.note_copy(sizeof(uint8_t));auto ancestor=uint64_t(p);size_t steps{};
       while(ancestor!=none){
@@ -635,7 +843,8 @@ static bool merge_aligned(const values& previous,const values& incoming,values& 
     if(!call.work.take())return false;
     if(closure[p]){out.ports[p].compiled_revision=out.revision;out.memory.note_copy(sizeof(uint64_t));}
   }
-  if(!call.copy_annotations(0,{previous.outside.data(),previous.outside.size()},out.outside)||!call.validate_source(out))return false;
+  if(!call.copy_annotations(0,{previous.outside.data(),previous.outside.size()},out.outside)||
+     !call.compact(out)||!call.validate_source(out))return false;
   // Only a completed ordered output publishes coverage. QUERY owns this small
   // caller result bank, so its writes and any growth share the same accounting.
   for(size_t p=0;p<changed.size();++p)if(changed[p]){
@@ -818,6 +1027,8 @@ bool selected_word(const values& model,uint64_t root,const buffer<rs_conditional
       const auto& node=model.nodes[size_t(a.nodes.first+a.id)];
       if(node.kind==rs_conditional_annotation_kind::selected_reference){if(!push({{},node.value,true}))return false;}
       else if(node.kind==rs_conditional_annotation_kind::binary){if(!push({a.nodes,node.right,false})||!push({a.nodes,node.left,false}))return false;}
+      else if(node.kind==rs_conditional_annotation_kind::rich_reference)
+        return fail(err,errc::unsupported,a.id,"legacy selected words cannot select a closed rich expression");
       else if(node.kind!=rs_conditional_annotation_kind::logical_leaf)return fail(err,errc::invalid_graph,a.id,"local selected word annotation kind is invalid");
     }
   }
@@ -864,6 +1075,8 @@ bool rebind_selected_word(const values& previous,uint64_t root,ogi::span<const r
     auto& f=stack[stack.size()-1];
     const auto node=f.port?rs_conditional_annotation{rs_conditional_annotation_kind::selected_reference,f.node,0,0}:
       (f.outside?previous.outside[size_t(f.node)]:previous.nodes[size_t(f.nodes.first+f.node)]);
+    if(node.kind==rs_conditional_annotation_kind::rich_reference)
+      return fail(err,errc::unsupported,node.value,"legacy selected tree cannot select a closed rich expression");
     if(node.kind==rs_conditional_annotation_kind::selected_reference&&!f.phase){
       if(node.value>=pick.size()||pick[size_t(node.value)]==none||seen[size_t(node.value)])
         return fail(err,errc::invalid_graph,node.value,"selected tree is missing or repeats a reached choice");
@@ -1016,7 +1229,7 @@ bool rebase(const values& previous,const values& identity,values& out,memory_bud
     if(!call.reify_retired(retained))return false;
     bool same_outside{};
     if(!call.same_annotations(1,{retained.outside.data(),retained.outside.size()},
-        1,{identity.outside.data(),identity.outside.size()},same_outside))return false;
+        1,{identity.outside.data(),identity.outside.size()},same_outside,&retained,&identity))return false;
     if(!same_outside)return fail(err,errc::unsupported,0,"local reification would change its frozen outside language");
     metrics merged{};uint64_t unexpected_ports{},unexpected_contexts{};
     const bool done=rebase(retained,identity,out,query,call.remaining(),merged,unexpected_ports,unexpected_contexts,err);
@@ -1047,10 +1260,13 @@ bool rebase(const values& previous,const values& identity,values& out,memory_bud
     call.parts.clear();call.contexts.clear();bool seeded{},survived{};uint64_t identity_retirements{};
     if(!call.stage_port(1,p,true,false,identity_retirements,seeded))return false;
     if(identity_retirements)return fail(err,errc::invalid_graph,p,"local rebase retired part of its current identity");
-    if(!call.stage_port(0,old_port[p],false,true,contexts_retired,survived,true)||!call.emit_port(1,p,true,true))return false;
+    uint64_t expression{};bool expression_added{};
+    if(!call.family_expression(old_port[p],p,expression,expression_added)||
+       !call.stage_port(0,old_port[p],false,true,contexts_retired,survived,true)||!call.emit_port(1,p,true,true))return false;
+    out.ports[p].expression_root=expression;out.memory.note_copy(sizeof(uint64_t));
   }
   if(!call.copy_annotations(1,{identity.outside.data(),identity.outside.size()},out.outside)||
-     !call.validate_source(out)||!call.work.take(0))return false;
+     !call.compact(out)||!call.validate_source(out)||!call.work.take(0))return false;
   retired_ports=ports_retired;retired_contexts=contexts_retired;report.completed=true;return true;
 }
 } // namespace ogi_phylo::rs_local_contributor_detail

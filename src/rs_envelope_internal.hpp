@@ -11,6 +11,10 @@ struct node {
   rs_form_ref ref{};uint64_t logical_leaf{__UINT64_MAX__};
   uint64_t partitions_begin{},partition_count{},children_begin{},child_count{};
   bool output_root{};
+  // Zero-edge OR of complete rooted alternatives in CHILDREN. It owns no
+  // partitions/slots. Raw inside costs are elementwise minima of child raw
+  // inside costs; the outgoing unit message is formed only after this OR.
+  bool pure_choice{};
 };
 struct slot {uint64_t children_begin{},child_count{};};
 struct counts {
@@ -23,6 +27,7 @@ struct query {
   buffer<slot> slots;
   buffer<uint64_t> children,index,order,members,seeds;
   counts metrics{};
+  bool has_pure_choices{};
   explicit query(memory_budget& owner) noexcept
     :memory{owner},nodes{owner,true},partitions{owner,true},slots{owner,true},
      children{owner,true},index{owner,true},order{owner,true},members{owner,true},seeds{owner,true}{}

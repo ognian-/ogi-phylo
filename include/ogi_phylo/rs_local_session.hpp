@@ -42,6 +42,29 @@ struct rs_local_session_rich_metrics {
   rs_local_session_rich_stop stop{rs_local_session_rich_stop::none};
   bool attempted{},finished{},completed{},optimal{},candidate_available{},published{},adopted{},refuted{},censored{};
 };
+// Compact logical last-split history only. Child counters name induced/import
+// DAGs, never PLAN port counts. Closed child chains grant no numerical rows or
+// current bracket authority; fresh result-revision gates remain separate.
+struct rs_local_session_split_metrics {
+  rs_local_repartition_family family{rs_local_repartition_family::current_tree};
+  uint64_t parent_key{__UINT64_MAX__},input_revision{},result_revision{},work{},trials{},copy_bytes{},
+           rich_child_work{},rich_child_objectives{};
+  uint64_t child_members[2]{},child_restriction_nodes[2]{},child_restriction_edges[2]{},
+           child_import_nodes[2]{},child_import_edges[2]{},child_import_work[2]{},child_import_copy_bytes[2]{};
+  rs_local_repartition_stop stop{rs_local_repartition_stop::none};
+  bool attempted{},completed{},published{},censored{},child_closed[2]{},
+       child_restriction_completed[2]{},child_import_completed[2]{};
+};
+// Whole accumulated-language query, distinct from the part/exterior rich
+// family. The candidate already belongs to L; only a strict verified adoption
+// changes the carrier, with no neutral grammar publication. Logical history
+// persists cold; current optimum authority also needs fresh identity/currentness.
+struct rs_local_session_whole_metrics {
+  uint64_t input_revision{},result_revision{},members{},nodes{},edges{},work{},objectives{},prefixes{},
+           before_total{},candidate_total{},after_total{};
+  rs_local_session_rich_stop stop{rs_local_session_rich_stop::none};
+  bool attempted{},finished{},completed{},optimal{},candidate_available{},adopted{},censored{};
+};
 enum class rs_local_session_phase : uint8_t {
   none,enrichment,repartition,seams,pools,parts,family,bracket,complete,stopped
 };
@@ -55,6 +78,8 @@ struct rs_local_session_limits {
   rs_local_enrichment_limits ordinary{.kernel={.work={600000000000ULL},.tile_classes=64},
     .ordinary={.max_node_site_work=600000000000ULL,.numeric_source_removal=true,.numeric_source_work=600000000000ULL},
     .proposal_policy=rs_local_enrichment_proposal_policy::source_best};
+  // Split-child family is captured separately from full_line_language.
+  // Inner payloads through4 restore CURRENT_TREE; new requests default rich.
   rs_local_repartition_limits repartition{.kernel={.work={600000000000ULL},.tile_classes=64},
     .enrichment={.kernel={.work={600000000000ULL},.tile_classes=64}}};
   rs_local_seam_round_limits seam{.search={.kernel={.work={600000000000ULL},.tile_classes=64}}};
@@ -96,6 +121,10 @@ struct rs_local_session_metrics {
   uint64_t loci_drawn{},grafts{},collective_probes{},collective_refutations{},collective_censors{},fallback_probes{},fallback_completed{};
   rs_local_session_rich_metrics rich{};
   uint64_t rich_queries{},rich_completed{},rich_censors{},rich_publications{},rich_adoptions{},rich_work{},rich_objectives{};
+  rs_local_session_split_metrics split{};
+  uint64_t split_queries{},split_completed{},split_censors{},split_publications{},split_work{},split_trials{},split_copy_bytes{};
+  rs_local_session_whole_metrics whole{};
+  uint64_t whole_queries{},whole_completed{},whole_censors{},whole_adoptions{},whole_work{},whole_objectives{};
 };
 // The cursor belongs to the existing local-domain epoch. Only closed logical
 // boundaries are durable; numerical prepared owners never enter an archive.

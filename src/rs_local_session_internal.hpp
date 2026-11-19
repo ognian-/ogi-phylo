@@ -35,7 +35,9 @@ bool copy_session(session_cursor&,const session_cursor&,rs_context_limits,metric
 void exchange_session(session_cursor&,session_cursor&) noexcept;
 void clear_session(session_cursor&) noexcept;
 bool validate_session(const session_cursor&,const epoch&,const values*,rs_context_limits,metrics&,error&) noexcept;
-// Appended only in archive v4. Inner payload4 adds rich policy/evidence;
-// payload1..3 retain frozen-PLAN semantics and have no rich evidence.
+// Appended only in archive v4. Inner payload4 adds rich part policy/evidence;
+// payload1..3 retain frozen-PLAN semantics and have no rich evidence. Inner5
+// captures the split-child family/caps; every older inner payload restores
+// CURRENT_TREE splits independently of its part-search language policy.
 bool session_payload(codec,session_cursor&,const epoch&,rs_context_limits,metrics&,error&) noexcept;
 } // namespace ogi_phylo::rs_local_contributor_detail

@@ -187,6 +187,21 @@ bool append_node(chart_query& data,uint64_t leaf,const uint64_t* children,size_t
   return grammar.nodes.push(node,work.err)&&grammar.order.push(id,work.err)&&
     copied(grammar.memory,sizeof(node)+sizeof(uint64_t),report,work.err);
 }
+bool append_choice_node(chart_query& data,const uint64_t* children,size_t count,uint64_t& id,
+    meter& work,rs_scaffold_metrics& report) noexcept {
+  if(!work.take())return false;
+  if(!children||!count)return fail(work.err,errc::invalid_graph,0,"RS chart zero-edge choice is empty");
+  auto& grammar=data.grammar;rs_envelope_detail::node node{};
+  node.pure_choice=true;node.children_begin=grammar.children.size();node.child_count=count;
+  for(size_t a=0;a<count;++a){
+    if(!work.take())return false;
+    if(children[a]>=grammar.nodes.size())return fail(work.err,errc::invalid_graph,a,"RS chart zero-edge choice dependency is unavailable");
+    if(!grammar.children.push(children[a],work.err)||!copied(grammar.memory,sizeof(uint64_t),report,work.err))return false;
+  }
+  id=grammar.nodes.size();grammar.has_pure_choices=true;
+  return grammar.nodes.push(node,work.err)&&grammar.order.push(id,work.err)&&
+    copied(grammar.memory,sizeof(node)+sizeof(uint64_t),report,work.err);
+}
 bool context_tree(source_map& source,uint64_t root,uint64_t owner,const buffer<rs_chart_hierarchy_metrics>& hierarchy,
     chart_query& data,uint64_t& result,meter& work,rs_chart_metrics& report) noexcept {
   struct frame {uint64_t node{},child[2]{},ready[2]{},next{};bool initialized{};};
@@ -285,7 +300,10 @@ bool validate_chart(chart_query& data,meter& work,rs_chart_metrics& report) noex
   for(size_t id=grammar.nodes.size();id-- >0;){
     if(!work.take())return false;
     const auto& node=grammar.nodes[id];roots+=uint64_t(node.output_root);
-    if(node.logical_leaf!=none){
+    if(node.pure_choice){
+      if(node.logical_leaf!=none||node.partition_count||!node.child_count||!grammar.has_pure_choices)
+        return fail(work.err,errc::invalid_graph,id,"RS chart zero-edge choice is invalid");
+    }else if(node.logical_leaf!=none){
       if(node.partition_count||node.child_count||node.logical_leaf>=report.bounds.logical_leaves)
         return fail(work.err,errc::invalid_graph,id,"RS chart compiled terminal is invalid");
     }else if(!node.partition_count||node.partitions_begin>grammar.partitions.size()||node.partition_count>grammar.partitions.size()-node.partitions_begin)
@@ -516,7 +534,10 @@ bool validate_fragment(const fragment_owner& owner,uint64_t ports,bool outside,m
   for(size_t id=grammar.nodes.size();id-- >0;){
     if(!work.take())return false;
     const auto& node=grammar.nodes[id];roots+=uint64_t(node.output_root);
-    if(node.logical_leaf!=none){
+    if(node.pure_choice){
+      if(node.logical_leaf!=none||node.partition_count||!node.child_count||!grammar.has_pure_choices)
+        return fail(work.err,errc::invalid_graph,id,"retained chart zero-edge choice is invalid");
+    }else if(node.logical_leaf!=none){
       if(node.partition_count||node.child_count)return fail(work.err,errc::invalid_graph,id,"retained chart fragment leaf has children");
     }else if(!node.partition_count||node.partitions_begin>grammar.partitions.size()||
              node.partition_count>grammar.partitions.size()-node.partitions_begin)
@@ -2883,6 +2904,10 @@ struct version {
   buffer<uint64_t> aliases;
   buffer<rs_conditional_port_metrics> ports;
   bool local_mode{};
+  bool hidden_choices{};
+  rs_local_contributor_detail::expression_bank expressions;
+  buffer<count> expression_words;
+  buffer<uint64_t> local_expression_roots;
   buffer<rs_local_contributor_detail::range> local_port_members;
   buffer<uint64_t> local_plan_order;
   buffer<uint64_t> local_members;
@@ -2894,7 +2919,7 @@ struct version {
   count total{};
   uint64_t shape[4]{};
   explicit version(memory_budget& m) noexcept:memory{m},pins{m,true},ordered{m,true},aliases{m,true},
-    ports{m,true},local_port_members{m,true},local_plan_order{m,true},local_members{m,true},families{m,true},fragments{m,true},outside_tree{m,true},words{m,true}{}
+    ports{m,true},expressions{m},expression_words{m,true},local_expression_roots{m,true},local_port_members{m,true},local_plan_order{m,true},local_members{m,true},families{m,true},fragments{m,true},outside_tree{m,true},words{m,true}{}
   ~version(){rs_chart_builder_detail::drop_fragment(outside);
     for(auto*& f:fragments)rs_chart_builder_detail::drop_fragment(f);
     for(auto*& f:families)drop_family(f);
@@ -2915,6 +2940,10 @@ bool uses_budget(const version& v,const memory_budget* m) noexcept {
 }
 uint64_t legacy_origins(const version& v) noexcept {return v.local_mode?v.local_legacy_origins:v.cfg.donors;}
 bool local_model(const version& v) noexcept {return v.local_mode;}
+bool port_expression_root(const version& v,uint64_t p,uint64_t& out,error& err) noexcept {
+  if(p>=v.ports.size())return fail(err,errc::invalid_graph,p,"conditional expression port is unavailable");
+  out=v.local_mode?v.local_expression_roots[size_t(p)]:none;return true;
+}
 bool io_sources(const rs_fold& carrier,const rs_fold* const* donors,size_t n,
     const memory_budget* const* roles,size_t role_count,error& err) noexcept {
   if(!access::fixed(carrier)||(n&&!donors)||(role_count&&!roles))
@@ -3224,8 +3253,10 @@ bool add_source_family(version& v,size_t port,uint64_t source_index,memory_budge
 }
 count context_count(const version& v,const context_record& context) noexcept {
   count result{};
-  for(const auto& n:context.nodes)if(n.kind==rs_conditional_annotation_kind::selected_reference)
-    result=product(result,v.words[size_t(n.value)]);
+  for(const auto& n:context.nodes){
+    if(n.kind==rs_conditional_annotation_kind::selected_reference)result=product(result,v.words[size_t(n.value)]);
+    else if(n.kind==rs_conditional_annotation_kind::rich_reference)result=product(result,v.expression_words[size_t(n.value)]);
+  }
   return result;
 }
 count side_count(const version& v,const partition_record& p,unsigned side) noexcept {
@@ -3245,6 +3276,8 @@ bool summarize(version& v,meter& work) noexcept {
         }}
       total=sum(total,product(side_count(v,*part,0),side_count(v,*part,1)));
       }
+    if(v.local_mode&&v.local_expression_roots[p]!=none)
+      total=sum(total,v.expression_words[size_t(v.local_expression_roots[p])]);
     if(!local_count(*v.families[p],local,work,v.cfg.limits.max_derivations))return false;
     v.words[p]=total;
     auto& row=v.ports[p];
@@ -3256,8 +3289,9 @@ bool summarize(version& v,meter& work) noexcept {
     row.compiled_revision=v.fragments[p]->revision;
   }
   v.total={};
-  for(size_t p=0;p<v.ports.size();++p){if(!work.take())return false;
-  if(v.ports[p].parent==none)v.total=product(v.total,v.words[p]);
+  for(const auto& node:v.outside_tree){if(!work.take())return false;
+    if(node.kind==rs_conditional_annotation_kind::selected_reference)v.total=product(v.total,v.words[size_t(node.value)]);
+    else if(node.kind==rs_conditional_annotation_kind::rich_reference)v.total=product(v.total,v.expression_words[size_t(node.value)]);
   }
   for(unsigned i=0;i<4;++i)v.shape[i]=0;
   for(size_t p=0;p<=v.fragments.size();++p){if(!work.take())return false;
@@ -3268,16 +3302,76 @@ bool summarize(version& v,meter& work) noexcept {
     }
   return true;
 }
+struct rich_compiler {
+  const version& model;chart_query& data;meter& work;rs_chart_metrics& report;
+  buffer<uint64_t> ids,children;
+  struct frame {uint64_t node{},next{};};
+  buffer<frame> pending;
+  rich_compiler(const version& v,chart_query& q,meter& w,rs_chart_metrics& r) noexcept
+    :model{v},data{q},work{w},report{r},ids{q.grammar.memory,true},children{q.grammar.memory,true},pending{q.grammar.memory,true}{}
+  bool compile(uint64_t root,uint64_t& out) noexcept {
+    const auto& bank=model.expressions;
+    if(root>=bank.nodes.size())return fail(work.err,errc::invalid_graph,root,"conditional rich root is unavailable");
+    if(ids.empty()){
+      if(!ids.reserve(bank.nodes.size(),work.err)||!pending.reserve(bank.nodes.size(),work.err))return false;
+      for(size_t n=0;n<bank.nodes.size();++n)
+        if(!work.take()||!ids.push(none,work.err)||!copied(data.grammar.memory,sizeof(uint64_t),report.bounds,work.err))return false;
+    }
+    const auto push=[&](uint64_t id) noexcept {
+      return work.take()&&pending.push({id,0},work.err)&&copied(data.grammar.memory,sizeof(frame),report.bounds,work.err);
+    };
+    if(!push(root))return false;
+    while(!pending.empty()){
+      if(!work.take())return false;
+      auto& f=pending[pending.size()-1];
+      if(f.node>=bank.nodes.size())return fail(work.err,errc::invalid_graph,f.node,"conditional rich node is unavailable");
+      if(ids[size_t(f.node)]!=none){pending.pop();continue;}
+      const auto& node=bank.nodes[size_t(f.node)];
+      if(node.children_begin>bank.edges.size()||node.child_count>bank.edges.size()-node.children_begin)
+        return fail(work.err,errc::invalid_graph,f.node,"conditional rich edge range is invalid");
+      if(f.next<node.child_count){
+        const auto child=bank.edges[size_t(node.children_begin+f.next++)];
+        if(child>=f.node)return fail(work.err,errc::invalid_graph,f.node,"conditional rich child order differs");
+        if(!push(child))return false;
+        continue;
+      }
+      uint64_t id{};
+      if(node.kind==rs_induced_node_kind::leaf){
+        if(node.child_count)return fail(work.err,errc::invalid_graph,f.node,"conditional rich leaf has children");
+        if(!append_node(data,node.logical_leaf,nullptr,0,id,work,report.bounds))return false;
+      }else{
+        children.clear();if(!children.reserve(size_t(node.child_count),work.err))return false;
+        for(uint64_t a=0;a<node.child_count;++a){
+          const auto child=ids[size_t(bank.edges[size_t(node.children_begin+a)])];
+          if(!work.take()||!children.push(child,work.err)||!copied(data.grammar.memory,sizeof(child),report.bounds,work.err))return false;
+        }
+        if(node.kind==rs_induced_node_kind::product){
+          if(node.child_count!=2)return fail(work.err,errc::invalid_graph,f.node,"conditional rich product is not binary");
+          if(!append_node(data,none,children.data(),children.size(),id,work,report.bounds))return false;
+        }else if(node.kind==rs_induced_node_kind::choice){
+          if(!append_choice_node(data,children.data(),children.size(),id,work,report.bounds))return false;
+        }else return fail(work.err,errc::invalid_graph,f.node,"conditional rich expression is empty");
+      }
+      ids[size_t(f.node)]=id;
+      if(!copied(data.grammar.memory,sizeof(id),report.bounds,work.err))return false;
+      pending.pop();
+    }
+    out=ids[size_t(root)];return true;
+  }
+};
 bool compile_annotations(const buffer<rs_conditional_annotation>& nodes,chart_query& data,uint64_t& root,
+    rich_compiler& rich,
     meter& work,rs_chart_metrics& report) noexcept {
   buffer<uint64_t> ids{data.grammar.memory,true};
   for(size_t i=0;i<nodes.size();++i){if(!work.take())return false;
   const auto& n=nodes[i];
   uint64_t id{};
     if(n.kind==rs_conditional_annotation_kind::selected_reference)id=external_port|n.value;
+    else if(n.kind==rs_conditional_annotation_kind::rich_reference){if(!rich.compile(n.value,id))return false;
+    }
     else if(n.kind==rs_conditional_annotation_kind::logical_leaf){if(!append_node(data,n.value,nullptr,0,id,work,report.bounds))return false;
     }
-    else{if(n.left>=i||n.right>=i)return fail(work.err,errc::invalid_graph,i,"conditional annotation child order differs");
+    else{if(n.kind!=rs_conditional_annotation_kind::binary||n.left>=i||n.right>=i)return fail(work.err,errc::invalid_graph,i,"conditional annotation child order differs");
       uint64_t children[]{ids[size_t(n.left)],ids[size_t(n.right)]};
       if(!append_node(data,none,children,2,id,work,report.bounds))return false;
       }
@@ -3298,7 +3392,8 @@ bool compile_fragment(version& v,uint64_t p,meter& work,copy_scope& copies,
   data.fragment_mode=true;
   data.external_count=v.ports.size();
   rs_chart_metrics report{};
-  if(p==none){if(!compile_annotations(v.outside_tree,data,data.root,work,report))return false;
+  rich_compiler rich{v,data,work,report};
+  if(p==none){if(!compile_annotations(v.outside_tree,data,data.root,rich,work,report))return false;
     if(data.root&external_port){
       if(!whole_root_alias||!v.local_mode||data.root!=external_port||v.outside_tree.size()!=1)
         return fail(work.err,errc::invalid_graph,0,"conditional outside root is selected");
@@ -3312,12 +3407,18 @@ bool compile_fragment(version& v,uint64_t p,meter& work,copy_scope& copies,
       for(unsigned s=0;s<2;++s){q.begin[s]=data.option_roots.size();
       q.count[s]=part->sides[s].size();
         for(const auto* c:part->sides[s]){uint64_t root{};
-        if(!compile_annotations(c->nodes,data,root,work,report)||
+        if(!compile_annotations(c->nodes,data,root,rich,work,report)||
              !data.option_roots.push(root,work.err)||!copies.note(v.memory,sizeof(root),work.err))return false;
              }}
       if(!local.partitions.push(q,work.err)||!copies.note(v.memory,sizeof(q),work.err))return false;
     }
     if(!compile_port_choices(local,data,0,data.root,work,report))return false;
+    if(v.local_mode&&v.local_expression_roots[size_t(p)]!=none){
+      uint64_t imported{};
+      if(!rich.compile(v.local_expression_roots[size_t(p)],imported))return false;
+      const uint64_t alternatives[]{data.root,imported};
+      if(!append_choice_node(data,alternatives,2,data.root,work,report.bounds))return false;
+    }
   }
   if(!copies.nested(report.bounds.source_copy_bytes,work.err))return false;
   const auto retain_dependency=[&](uint64_t child) noexcept {
@@ -3709,6 +3810,7 @@ bool fragment(const version& v,uint64_t p,uint64_t (&out)[5],error& err) noexcep
   return true;
 }
 bool local_selector(const version& v,const rs_conditional_chart_choice& c,uint64_t& out,error& err) noexcept {
+  if(v.hidden_choices)return fail(err,errc::unsupported,c.port,"conditional selector words cannot resolve rich choices");
   if(c.port>=v.families.size()||c.partition>=v.families[size_t(c.port)]->parts.size())return fail(err,errc::invalid_graph,c.port,"conditional selector partition is unavailable");
   uint64_t local{};
   const auto& family=*v.families[size_t(c.port)];
@@ -3720,6 +3822,7 @@ bool local_selector(const version& v,const rs_conditional_chart_choice& c,uint64
   return true;
 }
 bool local_choice(const version& v,uint64_t p,uint64_t local,rs_conditional_chart_choice& out,error& err) noexcept {
+  if(v.hidden_choices)return fail(err,errc::unsupported,p,"conditional selector words cannot resolve rich choices");
   if(p>=v.families.size())return fail(err,errc::invalid_graph,p,"conditional selector port is unavailable");
   const auto& f=*v.families[size_t(p)];
   for(size_t q=0;q<f.parts.size();++q){const auto& row=*f.parts[q];
@@ -3750,6 +3853,7 @@ bool project(const version& v,projection& out,meter& work,uint64_t& copy_bytes) 
   }
   const auto append=[&](const fragment_owner& f,uint64_t p) noexcept {
     const auto& input=f.data.grammar;
+    target.has_pure_choices=target.has_pure_choices||input.has_pure_choices;
     const auto node_base=target.nodes.size(),partition_base=target.partitions.size();
     const auto slot_base=target.slots.size(),child_base=target.children.size();
     for(const auto& original:input.partitions){if(!work.take())return false;
@@ -3809,6 +3913,7 @@ count choice_words(const version& v,const rs_conditional_chart_choice& choice) n
   return product(context_count(v,*p.sides[0][size_t(choice.left)]),context_count(v,*p.sides[1][size_t(choice.right)]));
 }
 bool prefix(const version& v,const rs_conditional_chart_choice* choices,size_t n,prefix_state& out,meter& work) noexcept {
+  if(v.hidden_choices)return fail(work.err,errc::unsupported,n,"conditional selector words cannot resolve rich choices");
   if((n&&!choices)||n>v.ports.size())return fail(work.err,errc::invalid_graph,n,"conditional prefix span is invalid");
   if(!out.state.resize(v.ports.size(),work.err))return false;
   for(size_t p=0;p<v.ports.size();++p){if(!work.take())return false;
@@ -4028,6 +4133,7 @@ bool coherent_query::initialize(const rs_conditional_chart_builder& builder,rs_c
   if(data_)return fail(err,errc::invalid_graph,0,"coherent query initialized twice");
   builder_view view{};
   if(!configuration_access::view(builder,view,err))return false;
+  if(view.model->hidden_choices)return fail(err,errc::unsupported,0,"coherent selector query cannot resolve rich choices");
   const memory_budget* providers[]{&owner_,&scratch_};
   if(!roles(*view.model,providers,2,err))return false;
   if(!limits.tile_classes||view.ordered[0]->observations().class_count()>limits.max_classes)
@@ -4236,6 +4342,7 @@ bool initial_copy_observation(search& s,error& err) noexcept {
 bool prepare_search(search*& out,version& v,const load_options& primary,memory_budget& alternate,memory_budget& domain,
     memory_budget& query,rs_chart_session_limits limits,rs_conditional_chart_search_metrics& report,error& err,
     ogi::stop_token token={},bool owned_serial=false) noexcept {
+  if(v.hidden_choices)return fail(err,errc::unsupported,0,"conditional selector search cannot resolve rich choices");
   if(!compatible_search_limits(v,limits.family,err))return false;
   if(limits.family.kernel.work.max_work<2)return fail(err,errc::resource_limit,0,"conditional search admission work limit reached");
   auto* raw=domain.allocate(sizeof(search),err);
@@ -4781,6 +4888,44 @@ bool rs_conditional_chart_detail::configuration_access::initialize_local(rs_cond
     auto& v=*staged->current;v.local_mode=true;v.local_legacy_origins=model.legacy_origins;
     v.cfg={model.band,model.limits,model.revision,0,0,domain_memory.limit(),0,0};
     v.cfg.limits.kernel.cancellation={};
+    // Publication owns an exact numeric snapshot. A family/fragment may be
+    // shared only when its root IDs still name the identical immutable bank.
+    bool expressions_same=old&&old->local_mode&&old->expressions.nodes.size()==model.expressions.nodes.size()&&
+      old->expressions.edges.size()==model.expressions.edges.size();
+    if(!v.expressions.nodes.reserve(model.expressions.nodes.size(),err)||
+       !v.expressions.edges.reserve(model.expressions.edges.size(),err)||
+       !v.expression_words.reserve(model.expressions.nodes.size(),err))return false;
+    for(size_t n=0;n<model.expressions.nodes.size();++n){
+      if(!work.take())return false;
+      const auto& node=model.expressions.nodes[n];count words{};
+      if(node.kind==rs_induced_node_kind::choice)words={0,true};
+      for(uint64_t a=0;a<node.child_count;++a){
+        if(!work.take())return false;
+        const auto child=model.expressions.edges[size_t(node.children_begin+a)];
+        if(child>=n)return fail(err,errc::invalid_graph,n,"local conditional expression child order differs");
+        if(node.kind==rs_induced_node_kind::choice)words=sum(words,v.expression_words[size_t(child)]);
+        else words=product(words,v.expression_words[size_t(child)]);
+      }
+      if(expressions_same){const auto& before=old->expressions.nodes[n];
+        expressions_same=node.kind==before.kind&&node.logical_leaf==before.logical_leaf&&
+          node.children_begin==before.children_begin&&node.child_count==before.child_count&&
+          node.members==before.members&&node.minimum_rank==before.minimum_rank;}
+      if(!v.expressions.nodes.push(node,err)||!v.expression_words.push(words,err)||
+         !copies.note(domain_memory,sizeof(node)+sizeof(words),err))return false;
+    }
+    for(size_t e=0;e<model.expressions.edges.size();++e){
+      if(!work.take())return false;
+      const auto child=model.expressions.edges[e];
+      if(expressions_same&&child!=old->expressions.edges[e])expressions_same=false;
+      if(!v.expressions.edges.push(child,err)||!copies.note(domain_memory,sizeof(child),err))return false;
+    }
+    for(const auto& node:model.nodes){
+      if(!work.take())return false;
+      if(node.kind==rs_conditional_annotation_kind::rich_reference){
+        const auto words=v.expression_words[size_t(node.value)];
+        if(!words.available||words.value>1)v.hidden_choices=true;
+      }
+    }
     if(!work.take()||!v.local_carrier.share_from(carrier,err)||!v.ordered.push(&v.local_carrier,err)||
        !v.aliases.push(0,err)||!copies.note(domain_memory,sizeof(rs_fold*)+sizeof(uint64_t),err))return false;
     if(!v.families.resize(model.ports.size(),err)||!v.fragments.resize(model.ports.size(),err))return false;
@@ -4799,8 +4944,9 @@ bool rs_conditional_chart_detail::configuration_access::initialize_local(rs_cond
     };
     const auto same_family=[&](size_t p,bool& equal) noexcept {
       equal=false;
-      if(!old||!old->local_mode||old->ports.size()!=model.ports.size())return true;
+      if(!old||!old->local_mode||!expressions_same||old->ports.size()!=model.ports.size())return true;
       const auto& row=model.ports[p];const auto& previous_port=old->ports[p];
+      if(row.expression_root!=old->local_expression_roots[p])return true;
       if(row.parent!=previous_port.parent||row.role!=previous_port.role||row.depth!=previous_port.depth||
          row.members.count!=previous_port.leaves||row.partitions.count!=old->families[p]->parts.size())return true;
       const auto old_members=old->local_port_members[p];
@@ -4838,6 +4984,8 @@ bool rs_conditional_chart_detail::configuration_access::initialize_local(rs_cond
     };
     for(size_t p=0;p<model.ports.size();++p){
       const auto& row=model.ports[p];rs_conditional_port_metrics current{};
+      if(!work.take()||!v.local_expression_roots.push(row.expression_root,err)||!copies.note(domain_memory,sizeof(uint64_t),err))return false;
+      if(row.expression_root!=none)v.hidden_choices=true;
       current.ordinal=p;current.parent=row.parent;current.depth=row.depth;current.leaves=row.members.count;
       current.role=row.role;current.carrier_cut=none;
       // Rebind form coordinates from complete owned members. Local geometry
@@ -4933,10 +5081,14 @@ bool rs_conditional_chart_detail::configuration_access::initialize_local(rs_cond
         }
       }
     }
-    bool outside_same=old&&old->local_mode&&old->ports.size()==model.ports.size()&&old->outside_tree.size()==model.outside.size();
+    bool outside_same=old&&old->local_mode&&expressions_same&&old->ports.size()==model.ports.size()&&old->outside_tree.size()==model.outside.size();
     for(size_t n=0;n<model.outside.size();++n){
       if(!work.take())return false;
       const auto& node=model.outside[n];
+      if(node.kind==rs_conditional_annotation_kind::rich_reference){
+        const auto words=v.expression_words[size_t(node.value)];
+        if(!words.available||words.value>1)v.hidden_choices=true;
+      }
       if(outside_same){const auto& before=old->outside_tree[n];outside_same=node.kind==before.kind&&node.value==before.value&&node.left==before.left&&node.right==before.right;}
       if(!v.outside_tree.push(node,err)||!copies.note(domain_memory,sizeof(node),err))return false;
     }
@@ -5325,7 +5477,7 @@ bool rs_conditional_chart_session::finish(rs_fold& out,rs_conditional_chart_sess
 bool rs_conditional_chart_builder::state::io_view(const state& owner,rs_conditional_chart_detail::builder_view& out,error& err) noexcept {
   if(!owner.current)return fail(err,errc::invalid_graph,0,"conditional builder view is unavailable");
   const auto& v=*owner.current;
-  out={&v,v.cfg,v.ordered.data(),v.aliases.data(),v.ordered.size()};
+  out={&v,v.cfg,v.ordered.data(),v.aliases.data(),v.ordered.size(),v.local_mode?&v.expressions:nullptr};
   return true;
 }
 bool rs_conditional_chart_session::state::io_view(const state& owner,rs_conditional_chart_detail::session_view& out,error& err) noexcept {
@@ -5334,7 +5486,7 @@ bool rs_conditional_chart_session::state::io_view(const state& owner,rs_conditio
   const auto& v=*s.model;
   if(!s.witness.usable()&&rs_chart_builder_detail::version::has_backing(s.witness))
     return fail(err,errc::unsupported,0,"conditional session has an unavailable partial witness owner");
-  out.builder={&v,v.cfg,v.ordered.data(),v.aliases.data(),v.ordered.size()};
+  out.builder={&v,v.cfg,v.ordered.data(),v.aliases.data(),v.ordered.size(),v.local_mode?&v.expressions:nullptr};
   out.witness=s.witness.usable()?&s.witness:nullptr;
   out.output=s.output;
   out.limits=s.limits;

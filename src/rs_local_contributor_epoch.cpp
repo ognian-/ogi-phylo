@@ -399,6 +399,48 @@ bool validate_epoch_model(const values& model,const epoch& cursor,rs_context_lim
     const auto before=report.work;const bool valid=members_valid(members,model.leaves,work);
     return add(report.member_work,report.work-before,err)&&valid;
   };
+  if(!model.expressions.nodes.empty()){
+    // A retired optional definition can be revived after newer surviving
+    // definitions. Historical keys retain exact members/role, not PLAN order.
+    for(size_t key=0;key<cursor.part_keys.size();++key){
+      ogi::span<const uint64_t> members{};
+      if(!work.take()||!view(cursor.part_members,cursor.part_keys[key],members,err)||!members_checked(members))return false;
+      if(cursor.part_roles[key]>uint8_t(rs_conditional_port_role::optional))
+        return fail(err,errc::invalid_graph,key,"local epoch PLAN role is invalid");
+    }
+    const auto matches=[&](ogi::span<const uint64_t> wanted,size_t key,bool& same) noexcept {
+      ogi::span<const uint64_t> candidate{};
+      if(!work.take()||!view(cursor.part_members,cursor.part_keys[key],candidate,err))return false;
+      const auto before=report.work;const bool compared=same_members(wanted,candidate,work,same);
+      return add(report.comparison_work,report.work-before,err)&&compared;
+    };
+    for(size_t current=size_t(whole);current<model.ports.size();++current){
+      ogi::span<const uint64_t> wanted{};uint64_t found{};
+      if(!work.take()||!member_view(model,model.ports[current].members,wanted,err)||!members_checked(wanted))return false;
+      const auto role=uint8_t(model.ports[current].role);
+      if(role>uint8_t(rs_conditional_port_role::optional))
+        return fail(err,errc::invalid_graph,current,"local model PLAN role is invalid");
+      for(size_t key=0;key<cursor.part_keys.size();++key){bool same{};
+        if(!matches(wanted,key,same))return false;
+        if(same){
+          if(cursor.part_roles[key]!=role||++found>1)
+            return fail(err,errc::invalid_graph,current,"local model PLAN epoch identity is ambiguous or changes role");
+        }
+      }
+      if(found!=1)return fail(err,errc::invalid_graph,current,"local model PLAN has no exact epoch key");
+    }
+    for(size_t key=0;key<cursor.part_keys.size();++key){
+      if(!work.take())return false;
+      if(cursor.part_roles[key]!=uint8_t(rs_conditional_port_role::mandatory))continue;
+      uint64_t found{};
+      for(size_t current=size_t(whole);current<model.ports.size();++current){
+        ogi::span<const uint64_t> wanted{};bool same{};
+        if(!member_view(model,model.ports[current].members,wanted,err)||!matches(wanted,key,same))return false;
+        if(same&&++found>1)return fail(err,errc::invalid_graph,key,"local epoch mandatory identity is ambiguous");
+      }
+      if(found!=1)return fail(err,errc::invalid_graph,key,"local model PLAN omits a mandatory epoch key");
+    }
+  }else{
   for(size_t current=size_t(whole);current<model.ports.size();++current){
     ogi::span<const uint64_t> wanted{};
     if(!work.take())return false;
@@ -428,6 +470,7 @@ bool validate_epoch_model(const values& model,const epoch& cursor,rs_context_lim
     const auto role=cursor.part_roles[initial++];
     if(role!=uint8_t(rs_conditional_port_role::optional))
       return fail(err,errc::invalid_graph,initial-1,"local model PLAN omits an initial mandatory epoch key or role is invalid");
+  }
   }
   if(!work.take(0))return false;
   auto remaining=limits;remaining.work.max_work-=report.work;metrics scheduling{};

@@ -13,7 +13,7 @@ struct rs_induced_search_metrics {
   uint64_t work{},compatibility_work{},context_work{},search_work{},copy_bytes{};
   uint64_t baseline_total{},candidate_total{},best_total{};
   rs_induced_search_stop stop{rs_induced_search_stop::none};
-  bool attempted{},completed{},optimal{},censored{},candidate_available{},improved{},cancelled{};
+  bool attempted{},completed{},optimal{},censored{},candidate_available{},improved{},cancelled{},root_cut{};
 };
 // Exact F(S,E0)={CURRENT} union {splice(CURRENT,CUT,T): T in GRAMMAR}.
 // CUT is an actual proper
@@ -44,5 +44,13 @@ struct rs_induced_search_metrics {
 // and independently materializes/verifies the whole.
 bool rs_induced_search_context(const rs_induced_grammar&,const rs_fold& current,
     uint64_t cut,memory_budget& output,memory_budget& scratch,rs_induced_search_limits,
+    buffer<uint64_t>& out,rs_induced_search_metrics&,error&) noexcept;
+// Full-universe counterpart: exact family {CURRENT} union GRAMMAR with its
+// original reference-UA closure once. GRAMMAR.members must be the full ambient
+// GLOBAL universe. OUT is a coherent whole-tree key. All contextual-search
+// funding, nonidentity retention, censor/failure and no-whole-receipt laws hold;
+// ROOT_CUT identifies this scope. A consumer still materializes/rescores TOTAL/UA.
+bool rs_induced_search_whole(const rs_induced_grammar&,const rs_fold& current,
+    memory_budget& output,memory_budget& scratch,rs_induced_search_limits,
     buffer<uint64_t>& out,rs_induced_search_metrics&,error&) noexcept;
 }

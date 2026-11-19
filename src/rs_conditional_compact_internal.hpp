@@ -8,7 +8,7 @@ namespace ogi_phylo::rs_conditional_chart_detail::compact {
 // Source grammar is borrowed only until prepare completes. No whole donor,
 // paused cursor or numerical authority escapes this owner.
 class prepared_query {
-  enum class kind : uint8_t {fixed,path,binary,port};
+  enum class kind : uint8_t {fixed,path,binary,port,choice};
   struct operation {kind type{};uint64_t left{},right{},first{},count{},record{};};
   struct partition {uint64_t first[2]{},count[2]{};};
   struct port {uint64_t node{},first{},count{};};

@@ -16,7 +16,7 @@ bool add(uint64_t& value,uint64_t n,error& err) noexcept {
 }
 void clear_tokens(rs_local_session_limits& p) noexcept {
   p.kernel.cancellation={};p.local.kernel.cancellation={};p.ordinary.kernel.cancellation={};
-  p.repartition.kernel.cancellation={};p.repartition.enrichment.kernel.cancellation={};
+  p.repartition.kernel.cancellation={};p.repartition.enrichment.kernel.cancellation={};p.repartition.rich_child.kernel.cancellation={};
   p.seam.search.kernel.cancellation={};p.tuples.kernel.cancellation={};p.family.family.kernel.cancellation={};
   p.rich.kernel.cancellation={};
 }
@@ -248,6 +248,39 @@ template<class S> bool full_bracket(S& s,rs_context_limits cap,rs_local_session_
   out=rs_local_session_bracket{};const auto entry=s.cursor.acquisition.spent;
   const auto limits=[&]() noexcept {auto k=intersect(remaining(s,cap.cancellation),cap);
     const auto used=s.cursor.acquisition.spent-entry;k.work.max_work=used<cap.work.max_work?cap.work.max_work-used:0;return k;};
+  if(!s.model.expressions.nodes.empty()){
+    buffer<uint64_t> members{*s.budgets.controller,true};
+    if(!members.reserve(size_t(s.model.leaves),err))return false;
+    for(uint64_t rank=0;rank<s.model.leaves;++rank){
+      if(!limits().work.max_work||!take(s,1,err,cap.cancellation)||!members.push(rank,err))return false;
+      s.budgets.controller->note_copy(sizeof(rank));
+    }
+    uint64_t lower{};
+    {
+      rs_induced_grammar grammar;rs_induced_metrics built{};
+      const auto& policy=s.cursor.session.progress.operation.rich;
+      const bool initialized=grammar.initialize(s.language,members.data(),members.size(),
+        {s.budgets.context,s.budgets.scratch},{limits(),policy.max_nodes,policy.max_edges},built,err);
+      if(!absorb(s,built.work,err)||!initialized)return false;
+      buffer<rs_induced_row> rows{*s.budgets.local_owner};rs_induced_response_metrics bound{};
+      const bool bounded=grammar.envelopes(*s.budgets.scratch,*s.budgets.local_owner,limits(),rows,bound,err);
+      if(!absorb(s,bound.work,err)||!bounded||!bound.completed)return false;
+      lower=bound.reference_relaxation;
+    }
+    rs_conditional_chart_detail::builder_view view{};
+    if(!limits().work.max_work||!take(s,1,err,cap.cancellation)||
+       !rs_conditional_chart_detail::configuration_access::view(s.language,view,err))return false;
+    if(view.source_count!=1||!view.ordered||!view.ordered[0]||!view.ordered[0]->shares_backing(s.carrier()))
+      return fail(err,errc::invalid_graph,0,"rich bracket current carrier identity differs");
+    rs_score_metrics identity{};const auto available=limits();
+    const bool scored=available.work.max_work&&s.carrier().score({available.work.max_work},identity,err,s.budgets.scratch);
+    if(!absorb(s,identity.work,err)||!scored||!identity.completed)return false;
+    if(identity.score!=s.verification.score||identity.ua_score!=s.verification.ua_score||lower>identity.score)
+      return fail(err,errc::invalid_graph,0,"rich full-language bracket differs from current whole TOTAL/UA");
+    out={rs_local_session_bound_domain::full_grammar,s.model.revision,uint64_t(s.model.ports.size()),
+      uint64_t(s.model.partitions.size()),uint64_t(s.model.contexts.size()),lower,identity.score,identity.ua_score,true,true};
+    return true;
+  }
   rs_conditional_chart_query_metrics bound{};
   const bool bounded=s.language.bound_prefix(nullptr,0,*s.budgets.scratch,limits(),bound,err);
   if(!absorb(s,bound.work,err)||!bounded||!bound.completed||!bound.prefix.present)return false;
@@ -313,7 +346,7 @@ bool rs_local_domain::begin_session(rs_local_query_basis expected,rs_local_sessi
     d{requested.ordinary.kernel.cancellation,stop},e{requested.repartition.kernel.cancellation,stop},
     f{requested.repartition.enrichment.kernel.cancellation,stop},g{requested.seam.search.kernel.cancellation,stop},
     h{requested.tuples.kernel.cancellation,stop},j{requested.family.family.kernel.cancellation,stop},
-    k{requested.rich.kernel.cancellation,stop};
+    k{requested.rich.kernel.cancellation,stop},l{requested.repartition.rich_child.kernel.cancellation,stop};
   if(linked.stop_requested()){report.cancelled=true;return fail(err,errc::resource_limit,0,"session begin cancelled");}
   auto& r=s.cursor.session;copies copied{s};r.work_entry=s.cursor.acquisition.spent;r.trial_entry=trial.joint_trials;
   r.progress.operation=policy;r.progress.work_limit=s.cursor.remaining(local::work_role::acquisition,policy.kernel.work.max_work);
@@ -447,6 +480,15 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
     switch(phase){
       case rs_local_session_phase::enrichment:
       case rs_local_session_phase::parts:{
+        if(!data_->model.expressions.nodes.empty()&&
+            (phase==rs_local_session_phase::enrichment||data_->cursor.session.progress.operation.profile!=rs_local_session_profile::full_line)){
+          auto& r=data_->cursor.session;r.censored=true;r.progress.stop=rs_local_session_stop::neighborhood_limit;
+          if(phase==rs_local_session_phase::enrichment){
+            r.split_end=r.tasks.size();r.progress.next_part=r.progress.next_start=0;r.pass_revision=data_->model.revision;
+            r.pass_growth=r.pass_incomplete=false;r.progress.phase=rs_local_session_phase::repartition;
+          }else r.progress.phase=rs_local_session_phase::family;
+          break;
+        }
         if(phase==rs_local_session_phase::parts&&data_->cursor.session.progress.operation.profile==rs_local_session_profile::full_line){
           if(data_->ordinary){rs_local_enrichment_metrics retired{};if(!discard_ordinary_enrichment(retired,err)){okay=false;break;}}
           auto& r=data_->cursor.session;
@@ -511,6 +553,15 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
             }else if(task.retired)++session.progress.next_part;
             return true;
           };
+          if(!data_->model.expressions.nodes.empty()){
+            // A PLAN word cannot resolve hidden OR choices. Keep USED/RNG
+            // history and leave the old neighborhood unresolved, then search
+            // the proper rich family and the joint whole-L family normally.
+            r.tasks[size_t(index)].line_stop=rs_local_line_part_stop::search_censored;r.censored=true;
+            if(automatic){if(!finish_rich(false,false))okay=false;}
+            else ++r.progress.next_part;
+            break;
+          }
           if(rich_visit&&line_terminal(r.tasks[size_t(index)].line_stop)&&
               r.tasks[size_t(index)].line_revision==data_->model.revision){
             if(!finish_rich(true,false))okay=false;
@@ -840,7 +891,11 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
         if(data_->ordinary){rs_local_enrichment_metrics retired{};if(!discard_ordinary_enrichment(retired,err)){okay=false;break;}}
         auto p=r.progress.operation.repartition;p.kernel=intersect(cap,p.kernel);
         const auto used=data_->cursor.acquisition.spent-entry;
-        p.kernel.work.max_work=used<cap.work.max_work?cap.work.max_work-used:0;
+        p.kernel.work.max_work=minimum(p.kernel.work.max_work,used<cap.work.max_work?cap.work.max_work-used:0);
+        if(!p.kernel.work.max_work){
+          r.censored=r.pass_incomplete=true;r.progress.stop=rs_local_session_stop::work_limit;
+          ++r.progress.next_part;break;
+        }
         p.enrichment.kernel=intersect(p.kernel,p.enrichment.kernel);
         // The helper owns its two-child transaction, including its positive J
         // quota. No session task can borrow the later tasks' trial shares.
@@ -848,8 +903,25 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
         buffer<rs_local_repartition_metrics> saved{*data_->budgets.controller,true};
         if(!saved.resize(1,err)){okay=false;break;}auto& m=saved[0];
         rs_local_query_basis basis{};if(!query_basis(basis,err)){okay=false;break;}
-        const bool applied=p.kernel.work.max_work&&repartition_part(basis,port,p,m,err,caller);
+        const bool applied=repartition_part_selected(basis,port,p,m,err,caller,true);
         auto& after=data_->cursor.session;
+        rs_local_session_split_metrics split{};split.family=m.family;split.parent_key=key;
+        split.input_revision=m.input_revision;split.result_revision=m.result_revision;split.work=m.work;
+        split.trials=m.actual_trials;split.copy_bytes=m.copy_bytes;split.rich_child_work=m.rich_child_work;
+        split.rich_child_objectives=m.rich_child_objectives;split.stop=m.stop;split.attempted=m.attempted;
+        split.completed=m.completed;split.published=m.published;split.censored=m.attempted&&!m.completed;
+        for(unsigned side=0;side<2;++side){split.child_members[side]=m.child[side].members;
+          split.child_restriction_nodes[side]=m.child_restriction[side].nodes;split.child_restriction_edges[side]=m.child_restriction[side].edges;
+          split.child_import_nodes[side]=m.child_import_nodes[side];split.child_import_edges[side]=m.child_import_edges[side];
+          split.child_import_work[side]=m.child_import_work[side];split.child_import_copy_bytes[side]=m.child_import_copy_bytes[side];
+          split.child_closed[side]=m.child[side].enriched&&m.child[side].zero_addition;
+          split.child_restriction_completed[side]=m.child_restriction[side].completed;
+          split.child_import_completed[side]=m.child_import_completed[side];}
+        after.progress.split=split;data_->budgets.controller->note_copy(sizeof(split));
+        if(m.attempted&&(!add(after.progress.split_queries,1,err)||!add(after.progress.split_completed,m.completed?1:0,err)||
+            !add(after.progress.split_censors,split.censored?1:0,err)||!add(after.progress.split_publications,m.published?1:0,err)||
+            !add(after.progress.split_work,m.work,err)||!add(after.progress.split_trials,m.actual_trials,err)||
+            !add(after.progress.split_copy_bytes,m.copy_bytes,err))){okay=false;break;}
         live_adopted|=m.published&&m.score<m.before_total;
         if(!m.completed)after.pass_incomplete=true;
         if(applied&&m.published){
@@ -866,6 +938,8 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
       case rs_local_session_phase::seams:{
         auto& r=data_->cursor.session;
         if(!r.progress.operation.seams_enabled){r.progress.phase=rs_local_session_phase::pools;break;}
+        if(!data_->model.expressions.nodes.empty()){
+          r.censored=true;r.progress.stop=rs_local_session_stop::neighborhood_limit;r.progress.phase=rs_local_session_phase::pools;break;}
         auto cap=share(*data_,0,caller);const auto quota=trial_share(*data_,before_trials.joint_trials,0);
         if(!cap.work.max_work||!quota){r.censored=true;r.progress.stop=quota?
           rs_local_session_stop::work_limit:rs_local_session_stop::trial_limit;r.progress.phase=rs_local_session_phase::pools;break;}
@@ -896,6 +970,9 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
         data_->cursor.session.progress.phase=rs_local_session_phase::pools;break;
       }
       case rs_local_session_phase::pools:{
+        if(!data_->model.expressions.nodes.empty()){
+          auto& r=data_->cursor.session;r.censored=true;r.progress.stop=rs_local_session_stop::pool_limit;
+          r.progress.pool=rs_local_session_bracket{};r.progress.phase=rs_local_session_phase::parts;break;}
         auto& r=data_->cursor.session;auto cap=share(*data_,0,caller);
         const auto quota=trial_share(*data_,before_trials.joint_trials,0);
         if(!cap.work.max_work||quota<2){r.censored=true;r.progress.stop=quota>=2?
@@ -923,6 +1000,41 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
       }
       case rs_local_session_phase::family:{
         auto& r=data_->cursor.session;
+        if(!data_->model.expressions.nodes.empty()){
+          auto cap=share(*data_,0,caller);const auto quota=trial_share(*data_,before_trials.joint_trials,0);
+          rs_local_session_whole_metrics record{};record.input_revision=record.result_revision=data_->model.revision;
+          record.before_total=record.after_total=data_->verification.score;
+          if(!cap.work.max_work||!quota){
+            record.censored=true;record.stop=quota?rs_local_session_rich_stop::work_limit:rs_local_session_rich_stop::trial_limit;
+            r.progress.whole=record;data_->budgets.controller->note_copy(sizeof(record));r.censored=true;
+            r.progress.stop=quota?rs_local_session_stop::work_limit:rs_local_session_stop::trial_limit;
+            r.progress.phase=rs_local_session_phase::bracket;break;
+          }
+          if(data_->ordinary){rs_local_enrichment_metrics retired{};if(!discard_ordinary_enrichment(retired,err)){okay=false;break;}}
+          auto p=r.progress.operation.rich;p.kernel=intersect(intersect(cap,p.kernel),r.progress.operation.family.family.kernel);
+          p.max_prefixes=minimum(p.max_prefixes,r.progress.operation.family.max_prefixes);
+          p.max_objectives=minimum(p.max_objectives,quota);
+          rs_local_query_basis basis{};if(!query_basis(basis,err)){okay=false;break;}
+          rs_local_induced_optimize_metrics m{};const bool finished=query_rich_whole_selected(basis,p,m,err,caller,true);
+          auto& after=data_->cursor.session;
+          record.input_revision=m.input_revision;record.result_revision=m.result_revision;record.members=m.members;
+          record.nodes=m.restriction.nodes;record.edges=m.restriction.edges;record.work=m.work;record.objectives=m.actual_objectives;
+          record.prefixes=m.search.prefixes;record.before_total=m.before_total;record.after_total=m.score;
+          record.candidate_available=m.search.candidate_available&&m.candidate_verified;
+          record.candidate_total=record.candidate_available?m.search.candidate_total:0;
+          record.stop=rich_stop(m.stop);record.attempted=m.attempted;record.finished=finished&&m.finished;
+          record.completed=record.finished&&m.completed;record.optimal=record.completed&&m.search.optimal;
+          record.adopted=m.adopted;record.censored=m.attempted&&(!record.completed||m.search_censored);
+          after.progress.whole=record;data_->budgets.controller->note_copy(sizeof(record));live_adopted|=record.adopted;
+          if(record.attempted&&(!add(after.progress.whole_queries,1,err)||!add(after.progress.whole_completed,record.completed?1:0,err)||
+              !add(after.progress.whole_censors,record.censored?1:0,err)||!add(after.progress.whole_adoptions,record.adopted?1:0,err)||
+              !add(after.progress.whole_work,record.work,err)||!add(after.progress.whole_objectives,record.objectives,err))){okay=false;break;}
+          if(record.censored){after.censored=true;after.progress.stop=record.stop==rs_local_session_rich_stop::prefix_limit?
+            rs_local_session_stop::prefix_limit:rs_local_session_stop::resource_limit;}
+          if(!finished){if((err.code==errc::resource_limit||err.code==errc::unsupported)&&!caller.stop_requested()){
+              after.censored=true;err={};}else okay=false;}
+          after.progress.phase=rs_local_session_phase::bracket;break;
+        }
         if(!r.progress.operation.joint_search){r.progress.phase=rs_local_session_phase::bracket;break;}
         auto cap=share(*data_,0,caller);
         if(!cap.work.max_work){r.censored=true;r.progress.stop=rs_local_session_stop::work_limit;

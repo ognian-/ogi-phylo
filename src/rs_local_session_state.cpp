@@ -11,6 +11,7 @@ bool kernel_valid(const rs_context_limits& k) noexcept {
 void clear_stops(rs_local_session_limits& p) noexcept {
   p.kernel.cancellation={};p.local.kernel.cancellation={};p.ordinary.kernel.cancellation={};
   p.repartition.kernel.cancellation={};p.repartition.enrichment.kernel.cancellation={};
+  p.repartition.rich_child.kernel.cancellation={};
   p.seam.search.kernel.cancellation={};p.tuples.kernel.cancellation={};p.family.family.kernel.cancellation={};
   p.rich.kernel.cancellation={};
 }
@@ -71,6 +72,11 @@ struct stream {
     return tag(p.full_line_language,rs_local_full_line_language::induced_rich)&&kernel(r.kernel)&&
       number(r.max_nodes)&&number(r.max_edges)&&number(r.max_prefixes)&&number(r.max_objectives);
   }
+  bool split_policy(rs_local_session_limits& p) noexcept {
+    auto& r=p.repartition;auto& c=r.rich_child;
+    return tag(r.family,rs_local_repartition_family::rich_children)&&kernel(c.kernel)&&
+      number(c.max_nodes)&&number(c.max_edges)&&number(c.max_prefixes)&&number(c.max_objectives);
+  }
   bool rich_progress(rs_local_session_metrics& p) noexcept {
     auto& r=p.rich;
     uint64_t* fields[]{&p.rich_queries,&p.rich_completed,&p.rich_censors,&p.rich_publications,&p.rich_adoptions,
@@ -80,6 +86,32 @@ struct stream {
     return tag(r.stop,rs_local_session_rich_stop::round_limit)&&flag(r.attempted)&&flag(r.finished)&&
       flag(r.completed)&&flag(r.optimal)&&flag(r.candidate_available)&&flag(r.published)&&flag(r.adopted)&&
       flag(r.refuted)&&flag(r.censored);
+  }
+  bool split_progress(rs_local_session_metrics& p) noexcept {
+    auto& r=p.split;
+    if(!tag(r.family,rs_local_repartition_family::rich_children))return false;
+    uint64_t* fields[]{&p.split_queries,&p.split_completed,&p.split_censors,&p.split_publications,
+      &p.split_work,&p.split_trials,&p.split_copy_bytes,&r.parent_key,&r.input_revision,&r.result_revision,
+      &r.work,&r.trials,&r.copy_bytes,&r.rich_child_work,&r.rich_child_objectives};
+    for(auto* n:fields)if(!number(*n))return false;
+    for(unsigned i=0;i<2;++i)
+      if(!number(r.child_members[i])||!number(r.child_restriction_nodes[i])||!number(r.child_restriction_edges[i])||
+         !number(r.child_import_nodes[i])||!number(r.child_import_edges[i])||!number(r.child_import_work[i])||
+         !number(r.child_import_copy_bytes[i]))return false;
+    if(!tag(r.stop,rs_local_repartition_stop::invalid)||!flag(r.attempted)||!flag(r.completed)||
+       !flag(r.published)||!flag(r.censored))return false;
+    for(unsigned i=0;i<2;++i)
+      if(!flag(r.child_closed[i])||!flag(r.child_restriction_completed[i])||!flag(r.child_import_completed[i]))return false;
+    return true;
+  }
+  bool whole_progress(rs_local_session_metrics& p) noexcept {
+    auto& r=p.whole;
+    uint64_t* fields[]{&p.whole_queries,&p.whole_completed,&p.whole_censors,&p.whole_adoptions,&p.whole_work,&p.whole_objectives,
+      &r.input_revision,&r.result_revision,&r.members,&r.nodes,&r.edges,&r.work,&r.objectives,&r.prefixes,
+      &r.before_total,&r.candidate_total,&r.after_total};
+    for(auto* n:fields)if(!number(*n))return false;
+    return tag(r.stop,rs_local_session_rich_stop::round_limit)&&flag(r.attempted)&&flag(r.finished)&&flag(r.completed)&&
+      flag(r.optimal)&&flag(r.candidate_available)&&flag(r.adopted)&&flag(r.censored);
   }
   bool progress(rs_local_session_metrics& p) noexcept {
     if(!tag(p.phase,rs_local_session_phase::stopped)||!tag(p.stop,rs_local_session_stop::invalid))return false;
@@ -107,6 +139,29 @@ bool no_rich_summary(const rs_local_session_rich_metrics& r) noexcept {
 bool no_rich_progress(const rs_local_session_metrics& p) noexcept {
   return !p.rich_queries&&!p.rich_completed&&!p.rich_censors&&!p.rich_publications&&!p.rich_adoptions&&
     !p.rich_work&&!p.rich_objectives&&no_rich_summary(p.rich);
+}
+bool no_split_summary(const rs_local_session_split_metrics& r) noexcept {
+  if(r.family!=rs_local_repartition_family::current_tree||r.parent_key!=none||r.input_revision||r.result_revision||
+     r.work||r.trials||r.copy_bytes||r.rich_child_work||r.rich_child_objectives||
+     r.stop!=rs_local_repartition_stop::none||r.attempted||r.completed||r.published||r.censored)return false;
+  for(unsigned i=0;i<2;++i)
+    if(r.child_members[i]||r.child_restriction_nodes[i]||r.child_restriction_edges[i]||r.child_import_nodes[i]||
+       r.child_import_edges[i]||r.child_import_work[i]||r.child_import_copy_bytes[i]||r.child_closed[i]||
+       r.child_restriction_completed[i]||r.child_import_completed[i])return false;
+  return true;
+}
+bool no_split_progress(const rs_local_session_metrics& p) noexcept {
+  return !p.split_queries&&!p.split_completed&&!p.split_censors&&!p.split_publications&&
+    !p.split_work&&!p.split_trials&&!p.split_copy_bytes&&no_split_summary(p.split);
+}
+bool no_whole_summary(const rs_local_session_whole_metrics& r) noexcept {
+  return !r.input_revision&&!r.result_revision&&!r.members&&!r.nodes&&!r.edges&&!r.work&&!r.objectives&&!r.prefixes&&
+    !r.before_total&&!r.candidate_total&&!r.after_total&&r.stop==rs_local_session_rich_stop::none&&
+    !r.attempted&&!r.finished&&!r.completed&&!r.optimal&&!r.candidate_available&&!r.adopted&&!r.censored;
+}
+bool no_whole_progress(const rs_local_session_metrics& p) noexcept {
+  return !p.whole_queries&&!p.whole_completed&&!p.whole_censors&&!p.whole_adoptions&&
+    !p.whole_work&&!p.whole_objectives&&no_whole_summary(p.whole);
 }
 bool refutation_stop(rs_local_session_rich_stop stop) noexcept {
   return stop==rs_local_session_rich_stop::complete||stop==rs_local_session_rich_stop::no_endpoint;
@@ -158,6 +213,8 @@ bool valid_session_policy(const rs_local_session_limits& p,error& err) noexcept 
     kernel_valid(r.kernel)&&prep(r.enrichment)&&finite(r.minimum_child_residual)&&finite(r.max_enrichment_rounds)&&
     r.starts&&r.starts<=8&&((r.starts==1&&!r.perturbation_depth)||(r.starts>1&&r.perturbation_depth&&r.perturbation_depth<=64))&&
     r.max_quanta&&r.max_quanta<=4096&&r.spr_cuts&&r.spr_cuts<=100000&&r.max_trials!=none&&
+    uint64_t(r.family)<=uint64_t(rs_local_repartition_family::rich_children)&&kernel_valid(r.rich_child.kernel)&&
+    finite(r.rich_child.max_nodes)&&finite(r.rich_child.max_edges)&&finite(r.rich_child.max_prefixes)&&finite(r.rich_child.max_objectives)&&
     kernel_valid(s.kernel)&&s.max_atoms>=2&&s.max_atoms!=none&&s.max_neighborhoods&&s.max_neighborhoods<=64&&
     s.max_candidates&&s.max_candidates<=1000000&&s.retain&&s.retain<=8&&
     kernel_valid(t.kernel)&&((t.optimal_pools&&!t.pool_per_port)||finite(t.pool_per_port))&&finite(t.max_sweeps)&&finite(t.max_candidates)&&
@@ -238,6 +295,8 @@ bool validate_session(const session_cursor& s,const epoch& e,const values* model
        p.input_revision||p.revision||p.parts||p.steps||p.work_limit||p.work||p.trial_limit||p.trials||p.active||p.completed)
       return fail(err,errc::invalid_graph,0,"inactive local session has hidden scheduling state");
     if(!no_rich_progress(p))return fail(err,errc::invalid_graph,0,"inactive local session has rich evidence");
+    if(!no_split_progress(p))return fail(err,errc::invalid_graph,0,"inactive local session has split evidence");
+    if(!no_whole_progress(p))return fail(err,errc::invalid_graph,0,"inactive local session has whole-language evidence");
     report.completed=true;return true;
   }
   if(!work.take()||!valid_session_policy(o,err))return false;
@@ -335,6 +394,38 @@ bool validate_session(const session_cursor& s,const epoch& e,const values* model
          (rich.candidate_available&&rich.candidate_total<rich.before_total)||!refutation_stop(rich.stop))))
       return fail(err,errc::invalid_graph,0,"session last rich attempt is inconsistent");
   }
+  uint64_t split_closed{};
+  if(!checked_add(p.split_completed,p.split_censors,split_closed)||split_closed>p.split_queries||
+     p.split_publications>p.split_completed||p.split_work>p.work||p.split_trials>p.trials||p.split_copy_bytes>p.copy_bytes)
+    return fail(err,errc::invalid_graph,0,"session split paid counters are inconsistent");
+  const auto& split=p.split;
+  if(!no_split_summary(split)){
+    if(uint64_t(split.family)>uint64_t(rs_local_repartition_family::rich_children)||split.family!=o.repartition.family||
+       split.parent_key>=e.part_keys.size()||!split.input_revision||split.input_revision>split.result_revision||
+       split.result_revision>p.revision||split.work>p.split_work||split.trials>p.split_trials||split.copy_bytes>p.split_copy_bytes||
+       split.rich_child_work>split.work||split.rich_child_objectives>split.trials||
+       uint64_t(split.stop)>uint64_t(rs_local_repartition_stop::invalid)||(split.attempted&&!p.split_queries)||
+       (split.completed&&(!split.attempted||split.censored))||
+       (split.published&&(!split.completed||!split.child_closed[0]||!split.child_closed[1])))
+      return fail(err,errc::invalid_graph,0,"session last split attempt is inconsistent");
+    if(split.published&&split.family==rs_local_repartition_family::rich_children)
+      for(unsigned i=0;i<2;++i)
+        if(!split.child_members[i]||!split.child_restriction_completed[i]||!split.child_import_completed[i])
+          return fail(err,errc::invalid_graph,i,"session completed rich child construction is inconsistent");
+  }
+  uint64_t whole_closed{};
+  if(!checked_add(p.whole_completed,p.whole_censors,whole_closed)||whole_closed>p.whole_queries||
+     p.whole_adoptions>p.whole_queries||p.whole_work>p.work||p.whole_objectives>p.trials)
+    return fail(err,errc::invalid_graph,0,"session whole-language paid counters are inconsistent");
+  const auto& whole=p.whole;
+  if(!no_whole_summary(whole)){
+    if(!whole.input_revision||whole.input_revision>whole.result_revision||whole.result_revision>p.revision||
+       whole.work>p.whole_work||whole.objectives>p.whole_objectives||
+       uint64_t(whole.stop)>uint64_t(rs_local_session_rich_stop::round_limit)||(whole.attempted&&!p.whole_queries)||
+       (whole.finished&&!whole.attempted)||(whole.completed&&(!whole.finished||!whole.optimal||whole.censored))||
+       (whole.adopted&&(!whole.finished||!whole.candidate_available||whole.after_total>=whole.before_total)))
+      return fail(err,errc::invalid_graph,0,"session last whole-language attempt is inconsistent");
+  }
   for(const auto& row:s.used_loci){
     if(!work.take()||row.part_key>=s.tasks.size()||!row.revision||row.revision>p.revision||row.first!=next_member||!row.count||row.count>o.locus_max_leaves||row.count<o.locus_min_leaves||row.count>=e.part_keys[size_t(row.part_key)].count||next_member>s.used_members.size()||row.count>s.used_members.size()-next_member)
       return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"session used-locus row is invalid");
@@ -355,9 +446,10 @@ bool session_payload(codec io,session_cursor& value,const epoch& e,rs_context_li
     return fail(err,errc::invalid_graph,0,"local session codec or private destination is invalid");
   meter work{limits,report.work,report.cancelled,err};stream wire{io,work,err};
   session_cursor staged{value.memory};auto* s=io.reading?&staged:&value;
-  uint64_t version=4;if(!wire.number(version)||(version<1||version>4)||!wire.flag(s->initialized))
+  uint64_t version=5;if(!wire.number(version)||(version<1||version>5)||!wire.flag(s->initialized))
     return err.code!=errc::none?false:fail(err,errc::malformed,0,"local session payload version is unsupported");
   if(io.reading&&version<4)s->progress.operation.full_line_language=rs_local_full_line_language::frozen_plan;
+  if(io.reading&&version<=4)s->progress.operation.repartition.family=rs_local_repartition_family::current_tree;
   if(s->initialized){
     if(!wire.policy(s->progress.operation,version>=2)||!wire.progress(s->progress))return false;
     uint64_t* fields[]{&s->work_entry,&s->trial_entry,&s->pass_revision,&s->pass_visits,&s->split_end,
@@ -425,6 +517,11 @@ bool session_payload(codec io,session_cursor& value,const epoch& e,rs_context_li
       if(io.reading){value.memory.note_copy(6*sizeof(uint64_t)+sizeof(rs_local_session_rich_stop));
         if(!add(report.copy_bytes,6*sizeof(uint64_t)+sizeof(rs_local_session_rich_stop),err))return false;}
     }
+  }
+  if(s->initialized&&version>=5){
+    constexpr uint64_t bytes=74*sizeof(uint64_t);
+    if(io.reading&&bytes>io.remaining(io.context))return fail(err,errc::malformed,0,"session split policy extension is truncated");
+    if(!wire.split_policy(s->progress.operation)||!wire.split_progress(s->progress)||!wire.whole_progress(s->progress))return false;
   }
   if(io.reading&&s->initialized&&version<3&&s->progress.completed)
     s->progress.completion=rs_local_session_completion::scoped_schedule;

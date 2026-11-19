@@ -258,10 +258,10 @@ bool search::run(uint64_t cut,rs_induced_search_limits limits) noexcept {
   report.censored=true;return work.take(0);
 }
 }
-bool rs_induced_search_context(const rs_induced_grammar& grammar,const rs_fold& current,uint64_t cut,
+static bool search_selected(const rs_induced_grammar& grammar,const rs_fold& current,uint64_t cut,bool whole,
     memory_budget& output,memory_budget& scratch,rs_induced_search_limits limits,
     buffer<uint64_t>& out,rs_induced_search_metrics& report,error& err) noexcept {
-  report={};report.attempted=true;out.clear();
+  report={};report.attempted=true;report.root_cut=whole;out.clear();
   const auto* observations=rs_induced_search_detail::access::observations(grammar);
   const auto* owner=rs_induced_search_detail::access::owner(grammar);
   if(!observations||!current.usable())return fail(err,errc::invalid_graph,cut,"induced search needs ready grammar/current owners");
@@ -275,8 +275,8 @@ bool rs_induced_search_context(const rs_induced_grammar& grammar,const rs_fold& 
   report.members=grammar.member_count();report.classes=current.observations().class_count();
   report.nodes=grammar.node_count();report.edges=grammar.edge_count();
   const auto* selected=current.node(cut);
-  if(!selected||cut==current.root()||!report.members||selected->clade.count!=report.members)
-    return fail(err,errc::unsupported,cut,"induced search needs an exact proper nonempty current clade");
+  if(!selected||((cut==current.root())!=whole)||!report.members||selected->clade.count!=report.members)
+    return fail(err,errc::unsupported,cut,"induced search needs an exact selected nonempty current clade");
   if(report.classes>limits.kernel.max_classes)
     return fail(err,errc::resource_limit,report.classes,"induced search class limit reached");
   if(!report.nodes||grammar.root()>=report.nodes||report.nodes>__SIZE_MAX__)
@@ -328,5 +328,15 @@ bool rs_induced_search_context(const rs_induced_grammar& grammar,const rs_fold& 
     report.completed=report.optimal=report.censored=report.candidate_available=report.improved=false;
   }
   return okay;
+}
+bool rs_induced_search_context(const rs_induced_grammar& grammar,const rs_fold& current,uint64_t cut,
+    memory_budget& output,memory_budget& scratch,rs_induced_search_limits limits,
+    buffer<uint64_t>& out,rs_induced_search_metrics& report,error& err) noexcept {
+  return search_selected(grammar,current,cut,false,output,scratch,limits,out,report,err);
+}
+bool rs_induced_search_whole(const rs_induced_grammar& grammar,const rs_fold& current,
+    memory_budget& output,memory_budget& scratch,rs_induced_search_limits limits,
+    buffer<uint64_t>& out,rs_induced_search_metrics& report,error& err) noexcept {
+  return search_selected(grammar,current,current.root(),true,output,scratch,limits,out,report,err);
 }
 }

@@ -86,6 +86,8 @@ void rs_local_domain_access::exchange_values(local::values& a,local::values& b) 
   exchange_buffer(a.protected_members,b.protected_members);exchange_buffer(a.ports,b.ports);
   exchange_buffer(a.partitions,b.partitions);exchange_buffer(a.contexts,b.contexts);
   exchange_buffer(a.nodes,b.nodes);exchange_buffer(a.outside,b.outside);exchange_buffer(a.members,b.members);
+  exchange_buffer(a.expressions.nodes,b.expressions.nodes);
+  exchange_buffer(a.expressions.edges,b.expressions.edges);
 }
 void rs_local_domain_access::exchange_epoch(local::epoch& a,local::epoch& b) noexcept {
   exchange_scalar(a.policy,b.policy);exchange_scalar(a.acquisition,b.acquisition);exchange_scalar(a.persistence,b.persistence);
