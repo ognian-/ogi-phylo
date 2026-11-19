@@ -106,6 +106,10 @@ struct radius_spr_optimizer_report {
   // boundary gate; commits counts returned1, including a newly strict gain.
   // Both are zero with neutral_cohort_reuse OFF; failed prefixes are retained.
   uint64_t neutral_cohort_reuse_attempts{},neutral_cohort_reuse_commits{};
+  // Initial-list ordering only; SOURCES counts entries placed before the full
+  // ordinary tail, not source visits, numerical objectives or certified gain.
+  bool initial_priority_applied{};
+  uint64_t initial_priority_sources{};
 };
 struct radius_spr_optimizer_accepted_event {
   // Stable WORK slot IDs, not SOURCE graph IDs. old_parent can become inactive;
@@ -146,5 +150,16 @@ struct radius_spr_optimizer_job {
   sampling_job_status status{sampling_job_status::pending};
   error problem{};
   radius_spr_optimizer_report report{};
+  // Optional call-borrowed source ordering, at most64 distinct proper WORK IDs.
+  // Count0 disables it and ignores both pointers. Nonempty guidance names this
+  // WORK's frozen source graph and requires its complete initial direct-ID
+  // topology/genomes/weights, with zero-edge normalization disabled. Callers
+  // keep the graph and ordered IDs immutable through the synchronous run.
+  // Only the first strict pass puts these sources before its ordinary eligible
+  // tail; later strict passes and neutral shuffles retain their normal policy.
+  // All existing caps and exact CURRENT revalidation remain in force.
+  const graph* priority_source{};
+  const uint64_t* initial_priority_sources{};
+  size_t initial_priority_count{};
 };
 } // namespace ogi_phylo

@@ -3,6 +3,7 @@
 namespace ogi_phylo {
 enum class dag_fitch_chart_status : uint8_t {unavailable,ready,optimal,incomplete,invalid,unsupported};
 enum class dag_fitch_chart_stop : uint8_t {none,work_limit,combination_limit,state_limit,pattern_limit,memory_limit,cancelled,invalid,unsupported};
+enum class dag_fitch_chart_phase : uint8_t {unavailable,seed,seed_root,relaxation,frontier,root,complete,stopped};
 struct dag_fitch_chart_limits {
   // ALL SIX numeric limits require 1..UINT64_MAX-1. Zero (or UINT64_MAX)
   // is an unsupported bound configuration, NOT exhausted search: initialize
@@ -17,7 +18,27 @@ struct dag_fitch_chart_metrics {
   uint64_t profile_bytes{},backpointer_bytes{},copy_bytes{},validation_ns{},owner_current_bytes{},owner_peak_bytes{};
   uint64_t best_score{},closure_gap{};
   bool attempted{},initialized{},completed{},optimal{},witness_available{},cancelled{};
+  dag_fitch_chart_phase phase{dag_fitch_chart_phase::unavailable};
+  uint64_t advances{},events{},seed_work{},bound_work{},frontier_work{},bound_patterns_completed{};
+  uint64_t seeded_nodes{},completed_nodes{},current_node{__UINT64_MAX__},current_pattern{__UINT64_MAX__};
+  uint64_t lower_bound{},relaxed_lower_bound{};
+  bool paused{},terminal{},quota_reached{},lower_bound_available{},relaxation_complete{};
 };
+struct dag_fitch_chart_node_metrics {
+  // Same SOURCE-qualified subtree domain. Coherent/relaxed INSIDE values
+  // are local upper/lower bounds, never whole TREE bounds. UA is explicitly
+  // fixed-reference closure instead. Seed-only upper values remain valid.
+  uint64_t source_node{},child_groups{},frontier_rows{},seed_state{__UINT64_MAX__},combinations{},deduplicated{};
+  uint64_t coherent_inside{},relaxed_inside{};
+  bool is_ua{},seed_available{},frontier_started{},frontier_complete{};
+  bool coherent_inside_available{},relaxed_inside_available{};
+};
+struct dag_fitch_chart_frontier_row {uint64_t source_node{},ordinal{},state_id{},baseline{},child_choices{};};
+// First ORIGINAL one-based representative site; all reference columns count,
+// including constant/all-reference sites. Reference A/C/G/T=0/1/2/3; mask bits
+// A/C/G/T=1/2/4/8. No per-pattern baseline is implied.
+struct dag_fitch_chart_profile_cell {uint64_t pattern{},representative_site{},weight{};uint8_t reference{},mask{};};
+struct dag_fitch_chart_choice_row {uint64_t ordinal{},source_edge{},child_source_node{},child_state{};};
 struct dag_fitch_chart_witness_metrics {
   dag_fitch_chart_stop stop{dag_fitch_chart_stop::none};
   uint64_t nodes{},edges{},mutations{},alleles{},work{},copy_bytes{},finalization_ns{},validation_ns{};bool attempted{},completed{};
@@ -33,8 +54,8 @@ struct dag_fitch_chart_witness_metrics {
 // may share a provider. All providers outlive their retained owners. Output
 // provider is also distinct. Valid zero-site graphs have exact objective zero.
 // WORK, combinations and states are GLOBAL CUMULATIVE owner counters across
-// initialize/solve/materialize, never per-node or per-call allowances/refills.
-// WORK includes all three phases; combinations/states grow during solve only.
+// initialize/advance/solve/materialize, never per-node or per-call refills.
+// WORK includes all three phases; combinations/states grow during advance/solve.
 // Combinations include seed candidates, full products and UA closures. States
 // include immutable seed records and full-frontier records (not just winners).
 // Patterns are the one retained initialization domain; none of these counters
@@ -44,11 +65,23 @@ struct dag_fitch_chart_witness_metrics {
 // comparisons/probes, coherent combinations, mask/state operations and emitted
 // bytes. Allocation/zero-fill, bounded trie traversal inside a genome cursor,
 // validate_semantics and graph finalization are outside WORK; the latter two
-// are timed separately and bounded by graph/provider caps. Numeric caps return
-// true/incomplete; actual allocation/cancel/invalid errors return false. A real
+// are timed separately and bounded by graph/provider caps. WORK/combination/
+// state/pattern exhaustion returns true/incomplete. Node/edge caps instead
+// reject oversized INPUT graphs before owner creation: false/resource_limit,
+// status/stop=unsupported. actual allocation/cancel/invalid errors return false. A real
 // seed may remain available. Only completed+optimal certifies the whole family.
 // A capped initialize may return true/incomplete with initialized=false; do not
-// call solve then. A later emission failure does not withdraw an exact solve.
+// positively advance/solve then. A later emission failure does not withdraw an exact solve.
+// advance quota bounds CLOSED EVENTS: one seed/full candidate or UA closure,
+// OR one full relaxed-pattern DP. Actual combination counts exclude relaxed
+// patterns: their two deltas sum to at most quota. Setup/control is paid WORK.
+// Seed precedes the independent-per-pattern relaxation, then full frontiers.
+// LB is unavailable until ALL relaxed patterns complete. Certified lower_bound
+// is relaxed_lower_bound until exact completion, then equals coherent best_score;
+// the original relaxed value remains separate. UB requires witness_available;
+// independent materialization/Fitch verification is a separate TREE receipt.
+// Quota yields resume; captured caps, cancellation and admitted failures in
+// advance/solve enumeration stop it terminally. No completed tuple/pattern or node setup is replayed/refilled.
 class dag_fitch_chart {
   struct state;state* state_{};memory_budget* memory_{};
  public:
@@ -57,11 +90,29 @@ class dag_fitch_chart {
   bool initialize(const graph& source,const graph& original_observations,memory_budget& owner,
       memory_budget& scratch,dag_fitch_chart_limits,dag_fitch_chart_metrics&,error&) noexcept;
   bool solve(memory_budget& scratch,dag_fitch_chart_metrics&,error&,ogi::stop_token={}) noexcept;
+  // Zero is pure observation. Positive quota is finite; solve drains this SAME
+  // retained machine. No mid-pattern/candidate continuation is claimed.
+  bool advance(uint64_t quota,memory_budget& scratch,dag_fitch_chart_metrics&,error&,ogi::stop_token={}) noexcept;
   bool inspect(dag_fitch_chart_metrics&,error&) const noexcept;
+  // Pure bounded copies: no allocation, WORK/copy debit, source refresh or
+  // borrowed buffer. Failure preserves cells/count. Partial-node rows can have
+  // baseline/backpointer improvements after advance; IDs are owner-local.
+  // Profiles expose masks+aggregate baseline, NOT per-pattern baseline costs.
+  // Success copies min(capacity,remaining); first==end is valid/empty. Bad
+  // node/row/first>end or null with positive capacity preserves cells/count.
+  // Zero capacity is pure but still validates the coordinates.
+  // UA has no free-state frontier rows; inspect_node provides its whole bounds.
+  bool inspect_node(uint64_t source_node,dag_fitch_chart_node_metrics&,error&) const noexcept;
+  bool inspect_frontier(uint64_t source_node,uint64_t row,dag_fitch_chart_frontier_row&,error&) const noexcept;
+  bool copy_frontier(uint64_t source_node,uint64_t first,dag_fitch_chart_frontier_row*,size_t capacity,size_t& copied,error&) const noexcept;
+  bool copy_profile(uint64_t source_node,uint64_t row,uint64_t first_pattern,dag_fitch_chart_profile_cell*,size_t capacity,size_t& copied,error&) const noexcept;
+  bool copy_choices(uint64_t source_node,uint64_t row,uint64_t first_choice,dag_fitch_chart_choice_row*,size_t capacity,size_t& copied,error&) const noexcept;
   // Fresh owned SOURCE-CG parse, sampler-compatible runtime source IDs. Its
   // stored cost can exceed best_score: consumer freshly Fitch-reassigns/verifies.
   // Optional runtime->SOURCE maps bind output.memory. Failed output is partial,
   // maps clear; caller destroys it. Shares captured WORK; all paid prefixes stay.
+  // This separate emission receipt preserves the enumeration cursor/solve
+  // status on failure; later advances may use remaining WORK and a fresh token.
   bool materialize_source_witness(graph&,const load_options&,memory_budget& scratch,
       dag_fitch_chart_witness_metrics&,error&,buffer<uint64_t>* source_nodes=nullptr,
       buffer<uint64_t>* source_edges=nullptr,ogi::stop_token={}) noexcept;

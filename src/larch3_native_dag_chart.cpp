@@ -20,11 +20,53 @@ void classify(resident_native_dag_chart_report& report) noexcept {
     report.outcome=native_dag_chart_outcome::unsupported;report.score_available=false;
   }
   else if(report.chart.completed&&report.chart.optimal)
-    report.outcome=report.published?native_dag_chart_outcome::exact_witness:native_dag_chart_outcome::exact_score_only;
+    report.outcome=report.published&&report.verified&&report.verification.score==report.chart.best_score?
+      native_dag_chart_outcome::exact_witness:native_dag_chart_outcome::exact_score_only;
   else if(report.attempted)
     report.outcome=report.published?native_dag_chart_outcome::incomplete_witness:native_dag_chart_outcome::incomplete_no_witness;
   report.cancelled=report.cancelled||report.chart.cancelled;
 }
+}
+
+void workspace::classify_native_chart_report(resident_native_dag_chart_report& report) noexcept {classify(report);}
+
+bool workspace::build_native_chart_witness(const graph& source,dag_fitch_chart& chart,memory_budget& scratch,
+    memory_budget& working,detail::staged_graph_output& output,resident_native_dag_chart_report& report,
+    bool retire_chart,error& err) noexcept {
+  const auto stopped=[&]() noexcept {
+    if(!options_.cancellation.stop_requested()&&!report.policy.limits.cancellation.stop_requested())return false;
+    report.cancelled=true;(void)fail(err,errc::resource_limit,0,"native chart cancelled before publication");return true;
+  };
+  graph original{};
+  const root_genome_boundary boundary{&source.genome_storage,source.nodes[source.root].genome};
+  load_options raw_options{.memory=&working,.storage=options_.storage,.workers=1,
+    .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+  const bool materialized=chart.materialize_source_witness(original,raw_options,scratch,
+    report.materialization,err,nullptr,nullptr,report.policy.limits.cancellation);
+  error inspection{};(void)chart.inspect(report.chart,inspection);classify(report);
+  if(!materialized||stopped())return false;
+  if(retire_chart)chart.reset(); // The raw owned parse now replaces frontier/backpointer storage.
+  load_options verification_options{.memory=&scratch,.storage=options_.storage,.workers=1,
+    .max_nodes=options_.max_nodes,.max_edges=options_.max_edges,.root_boundary=boundary};
+  tree_sampler embedding{};
+  if(!embedding.initialize(source,verification_options,err)||
+     !embedding.verify(original,verification_options,err,&report.embedding))return false;
+  report.source_verified=true;if(stopped())return false;
+  tree_fitch fitch{};
+  if(!fitch.initialize(original,verification_options,err)||!output.create(options_.output_bytes,err))return false;
+  load_options output_options{.memory=output.budget(),.storage=options_.storage,.workers=1,
+    .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+  fitch_options algorithm{.tile_sites=options_.tile_sites,.max_active_sites=options_.max_active_sites,
+    .max_node_site_work=options_.max_node_site_work,.genome_access=options_.genome_access,
+    .emission=options_.emission,.max_journal_entries=options_.max_journal_entries};
+  if(!fitch.reassign(*output.value(),output_options,algorithm,report.reassignment,err))return false;
+  report.reassigned=true;if(stopped())return false;
+  if(!fitch.verify(*output.value(),verification_options,algorithm,err,&report.verification))return false;
+  if(report.verification.score!=report.chart.best_score||report.verification.score!=report.reassignment.score||
+     report.verification.ua_score!=report.reassignment.ua_score)
+    return fail(err,errc::invalid_graph,0,"native chart and independent whole Fitch scores differ");
+  report.verified=true;if(stopped())return false;
+  return true;
 }
 
 bool workspace::chart_free(const char* name,object_handle source_handle,object_handle& result,
@@ -81,39 +123,8 @@ bool workspace::chart_free(const char* name,object_handle source_handle,object_h
     classify(report);
     if(!output_requested||!report.chart.witness_available)return true;
     if(stopped())return false;
-    graph original{};
-    const root_genome_boundary boundary{&source->genome_storage,source->nodes[source->root].genome};
-    load_options raw_options{.memory=&working,.storage=options_.storage,.workers=1,
-      .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
-    const bool materialized=chart.materialize_source_witness(original,raw_options,scratch,
-      report.materialization,err,nullptr,nullptr,report.policy.limits.cancellation);
-    error inspection{};(void)chart.inspect(report.chart,inspection);classify(report);
-    if(!materialized||stopped())return false;
-    chart.reset(); // The raw owned parse now replaces frontier/backpointer storage.
-    load_options verification_options{.memory=&scratch,.storage=options_.storage,.workers=1,
-      .max_nodes=options_.max_nodes,.max_edges=options_.max_edges,.root_boundary=boundary};
-    tree_sampler embedding{};
-    if(!embedding.initialize(*source,verification_options,err)||
-       !embedding.verify(original,verification_options,err,&report.embedding))return false;
-    report.source_verified=true;if(stopped())return false;
-    tree_fitch fitch{};
-    if(!fitch.initialize(original,verification_options,err)||!output.create(options_.output_bytes,err))return false;
-    load_options output_options{.memory=output.budget(),.storage=options_.storage,.workers=1,
-      .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
-    fitch_options algorithm{.tile_sites=options_.tile_sites,.max_active_sites=options_.max_active_sites,
-      .max_node_site_work=options_.max_node_site_work,.genome_access=options_.genome_access,
-      .emission=options_.emission,.max_journal_entries=options_.max_journal_entries};
-    if(!fitch.reassign(*output.value(),output_options,algorithm,report.reassignment,err))return false;
-    report.reassigned=true;if(stopped())return false;
-    if(!fitch.verify(*output.value(),verification_options,algorithm,err,&report.verification))return false;
-    if(report.verification.score!=report.chart.best_score||report.verification.score!=report.reassignment.score||
-       report.verification.ua_score!=report.reassignment.ua_score)
-      return fail(err,errc::invalid_graph,0,"native chart and independent whole Fitch scores differ");
-    report.verified=true;if(stopped())return false;
-    auto& object=objects_[slot];memcpy(object.name,name,strlen(name)+1);object.value=output.value();
-    object.private_budget=output.budget();object.kind=object_kind::fitch_tree;object.load_number=0;
-    const object_handle published{slot,object.generation,this};(void)output.detach();result=published;
-    report.output_slot=slot;report.output_generation=object.generation;report.published=true;return true;
+    if(!build_native_chart_witness(*source,chart,scratch,working,output,report,true,err)||stopped())return false;
+    publish_native_chart_output(name,slot,output,result,report);return true;
   }();
   if(!report.published)output.clear();
   report.controller=observe(controller);report.scratch=observe(scratch);report.working=observe(working);
@@ -124,5 +135,12 @@ bool workspace::chart_free(const char* name,object_handle source_handle,object_h
     report.outcome=native_dag_chart_outcome::invalid;report.score_available=false;
   }
   return accepted;
+}
+void workspace::publish_native_chart_output(const char* name,uint32_t slot,detail::staged_graph_output& output,
+    object_handle& result,resident_native_dag_chart_report& report) noexcept {
+  auto& object=objects_[slot];memcpy(object.name,name,strlen(name)+1);object.value=output.value();
+  object.private_budget=output.budget();object.kind=object_kind::fitch_tree;object.load_number=0;
+  const object_handle published{slot,object.generation,this};(void)output.detach();result=published;
+  report.output_slot=slot;report.output_generation=object.generation;report.published=true;
 }
 } // namespace ogi_phylo::larch3

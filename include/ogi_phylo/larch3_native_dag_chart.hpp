@@ -11,6 +11,7 @@ struct native_dag_chart_policy {
   dag_fitch_chart_limits limits{.max_work=100000000,.max_combinations=100000,
     .max_states=100000,.max_patterns=100000};
   // Zero computes a value only; one permits a single owned checked winner.
+  // A retained session has ONE admitted finish attempt, including failure.
   uint64_t max_outputs{1};
 };
 enum class native_dag_chart_outcome : uint8_t {

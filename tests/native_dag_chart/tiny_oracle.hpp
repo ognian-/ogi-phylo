@@ -97,3 +97,59 @@ inline fixture recombination(){fixture f{"recombination-beats-both-inputs","A",2
   const char* names[]{"a","b","c","d","e","f","g","h"};
   for(size_t i=0;i<8;++i){f.states[14+i]=(i%4<2)?"A":"C";f.names[14+i]=names[i];}return f;}
 } // namespace native_chart_test
+
+namespace native_chart_test {
+// Project whole parses onto one source subtree and enumerate its labels afresh.
+// These are realizable mask/aggregate pairs, never per-pattern cost vectors.
+struct subtree_signature {uint64_t edges{},nodes{},baseline{},site_minima[max_sites]{};uint8_t masks[max_sites]{};};
+struct subtree_oracle {subtree_signature rows[max_trees]{};size_t count{};uint64_t coherent_inside{UINT64_MAX},relaxed_inside{};};
+inline void project_subtree(const fixture& f,const topology& t,size_t root,uint64_t& edges,uint64_t& nodes){
+  NC_CHECK(!has(nodes,root));nodes|=uint64_t{1}<<root;
+  for(size_t e=0;e<f.edge_count;++e)if(has(t.edges,e)&&f.edges[e].parent==root){edges|=uint64_t{1}<<e;project_subtree(f,t,f.edges[e].child,edges,nodes);}}
+inline subtree_oracle exhaustive_subtree(const fixture& f,const oracle_result& whole,size_t root){
+  NC_CHECK(root<f.node_count);subtree_oracle result{};
+  for(size_t tree=0;tree<whole.count;++tree)if(has(whole.trees[tree].nodes,root)){
+    subtree_signature row{};project_subtree(f,whole.trees[tree],root,row.edges,row.nodes);
+    bool duplicate=false;for(size_t r=0;r<result.count;++r)duplicate|=result.rows[r].edges==row.edges;
+    if(duplicate)continue;NC_CHECK(result.count<max_trees);
+    size_t inner[max_nodes]{},inner_count{};
+    for(size_t n=1;n<f.node_count;++n)if(has(row.nodes,n)&&!f.leaf(n))inner[inner_count++]=n;
+    NC_CHECK(inner_count<=8);const uint64_t assignments=uint64_t{1}<<(2*inner_count);
+    for(size_t site=0;site<f.sites();++site){uint8_t labels[max_nodes]{};labels[0]=base(f.reference[site]);
+      for(size_t n=1;n<f.node_count;++n)if(f.leaf(n))labels[n]=base(f.sequence(n)[site]);
+      uint64_t best=UINT64_MAX;uint8_t mask{};
+      for(uint64_t code=0;code<assignments;++code){uint64_t digits=code;
+        for(size_t i=0;i<inner_count;++i){labels[inner[i]]=uint8_t(digits&3);digits>>=2;}
+        uint64_t cost{};for(size_t e=0;e<f.edge_count;++e)if(has(row.edges,e))cost+=labels[f.edges[e].parent]!=labels[f.edges[e].child];
+        if(cost<best){best=cost;mask=uint8_t(1u<<labels[root]);}else if(cost==best)mask|=uint8_t(1u<<labels[root]);}
+      row.site_minima[site]=best;row.masks[site]=mask;row.baseline+=best;}
+    result.rows[result.count++]=row;if(row.baseline<result.coherent_inside)result.coherent_inside=row.baseline;
+  }
+  NC_CHECK(result.count);
+  for(size_t site=0;site<f.sites();++site){uint64_t best=UINT64_MAX;
+    for(size_t r=0;r<result.count;++r)if(result.rows[r].site_minima[site]<best)best=result.rows[r].site_minima[site];result.relaxed_inside+=best;}
+  return result;
+}
+} // namespace native_chart_test
+
+namespace native_chart_test {
+// Two source-qualified subtrees have equal inside baseline2 but incomparable
+// optimum root masks A and C. The fixed-A UA selects whole scores2 and3.
+inline fixture frontier_profile_choices(){fixture f{"two-nondominated-frontier-masks","A",15};
+  add(f,0,1,0);add(f,1,3,0);add(f,1,2,0);
+  add(f,2,10,0);add(f,2,4,1);add(f,4,5,0);add(f,4,6,1);
+  add(f,5,11,0);add(f,5,14,1);add(f,6,12,0);add(f,6,13,1);
+  add(f,3,12,0);add(f,3,7,1);add(f,7,8,0);add(f,7,9,1);
+  add(f,8,13,0);add(f,8,14,1);add(f,9,10,0);add(f,9,11,1);
+  const char* names[]{"a","b","c","d","e"};const char* states[]{"A","A","C","C","G"};
+  for(size_t i=0;i<5;++i){f.names[10+i]=names[i];f.states[10+i]=states[i];}return f;}
+} // namespace native_chart_test
+
+namespace native_chart_test {
+// Put the original cross-pattern alternatives below a real source inner node.
+// Its complete frontier can expose aggregate3/masks(AC,AC), while its separate
+// per-pattern relaxed INSIDE lower bound is2; masks do not reveal costs1/2.
+inline fixture wrapped_cross_pattern(){const auto original=cross_pattern();fixture f{"inner-cross-pattern-coherence",original.reference,original.node_count+1};
+  add(f,0,1,0);for(size_t e=0;e<original.edge_count;++e){const auto a=original.edges[e];add(f,a.parent?size_t(a.parent)+1:1,size_t(a.child)+1,a.clade);}
+  for(size_t n=1;n<original.node_count;++n){f.states[n+1]=original.states[n];f.names[n+1]=original.names[n];}return f;}
+} // namespace native_chart_test

@@ -1161,6 +1161,7 @@ workspace::workspace(memory_budget& memory, workspace_options options) noexcept 
 workspace::~workspace() { clear(); }
 void workspace::clear() noexcept {
   // Stop/join execution and retire every borrower before its graph/budget.
+  clear_native_chart_session();
   clear_rs_local_domain();
   clear_rs_chart_session();
   clear_rs_chart_builder();
@@ -1189,6 +1190,8 @@ uint64_t workspace::object_count() const noexcept {
 }
 bool workspace::graph_slot(const char* name, uint32_t& slot, error& err,bool needs_slot) const noexcept {
   if (!valid_name(name)) return fail(err, errc::malformed, 0, "invalid object name (identifier, at most 63 bytes)");
+  if(native_chart_name_is(name))
+    return fail(err,errc::invalid_graph,0,"name is occupied by a native chart session");
   if (rs_local_domain_name() && !strcmp(rs_local_domain_name(),name)) return fail(err,errc::invalid_graph,0,"name is occupied by a local RS domain");
   if (run_ && !strcmp(run_->name, name)) return fail(err, errc::invalid_graph, 0, "name is occupied by a retained search");
   if (merger_name() && !strcmp(merger_name(), name)) return fail(err, errc::invalid_graph, 0, "name is occupied by a retained merger");
@@ -1234,6 +1237,7 @@ uint64_t workspace::reserved_bytes() const noexcept {
   if (!add(result, rs_spr_session_reserved_bytes())) return __UINT64_MAX__;
   if (!add(result, rs_descent_session_reserved_bytes())) return __UINT64_MAX__;
   if (!add(result, rs_chart_session_reserved_bytes())) return __UINT64_MAX__;
+  if (!add(result, native_chart_session_reserved_bytes())) return __UINT64_MAX__;
   return result;
 }
 bool workspace::admission(uint64_t extra, bool replacing_run, error& err) const noexcept {
@@ -1260,6 +1264,7 @@ uint64_t workspace::owned_bytes() const noexcept {
   if (!add(result, rs_spr_session_owned_bytes())) return __UINT64_MAX__;
   if (!add(result, rs_descent_session_owned_bytes())) return __UINT64_MAX__;
   if (!add(result, rs_chart_session_owned_bytes())) return __UINT64_MAX__;
+  if (!add(result, native_chart_session_owned_bytes())) return __UINT64_MAX__;
   return result;
 }
 uint64_t workspace::owned_peak_bytes() const noexcept {
@@ -1275,7 +1280,7 @@ uint64_t workspace::owned_peak_bytes() const noexcept {
   }
   return add(result, merger_peak_bytes()) && add(result, rs_part_bank_peak_bytes()) &&
     add(result, rs_spr_session_peak_bytes()) && add(result,rs_descent_session_peak_bytes()) &&
-    add(result,rs_chart_session_peak_bytes()) ? result : __UINT64_MAX__;
+    add(result,rs_chart_session_peak_bytes()) && add(result,native_chart_session_peak_bytes()) ? result : __UINT64_MAX__;
 }
 bool workspace::list_objects(workspace_snapshot& result, error& err) const noexcept {
   workspace_snapshot snapshot{};
@@ -1314,6 +1319,19 @@ bool workspace::list_objects(workspace_snapshot& result, error& err) const noexc
   if (!add(snapshot.private_owned_bytes,rs_descent_session_owned_bytes()) ||
       !add(snapshot.private_reserved_bytes,rs_descent_session_reserved_bytes()))
     return fail(err,errc::overflow,0,"workspace RS descent session inventory accounting overflow");
+  if(native_chart_session_name()){
+    resident_native_chart_session_report observed{};
+    if(!describe_native_chart_session(observed,err))return false;
+    snapshot.has_native_chart=true;auto& row=snapshot.native_chart;
+    memcpy(row.name,native_chart_session_name(),strlen(native_chart_session_name())+1);
+    row.handle=observed.session;row.source_slot=observed.operation.source_slot;
+    row.source_generation=observed.operation.source_generation;row.chart=observed.operation.chart;
+    row.controller=observed.operation.controller;row.scratch=observed.operation.scratch;
+    row.finish_attempted=observed.finish_attempted;
+    if(!add(snapshot.private_owned_bytes,native_chart_session_owned_bytes())||
+       !add(snapshot.private_reserved_bytes,native_chart_session_reserved_bytes()))
+      return fail(err,errc::overflow,0,"workspace native chart inventory accounting overflow");
+  }
   if (rs_part_bank_name()) {
     rs_part_bank_stats bank{};
     if (!inspect_rs_part_bank({part_bank_generation_,this},bank,err)) return false;
@@ -1514,6 +1532,8 @@ bool workspace::inspect(object_handle handle, object_stats& result, error& err) 
 }
 bool workspace::drop_graph(object_handle handle, error& err) noexcept {
   if (!graph_view(handle, err)) return false;
+  if(native_chart_source_is(handle))
+    return fail(err,errc::invalid_graph,0,"graph is a retained native chart source; chart_end before drop");
   if (run_ && run_->source.owner == this && run_->source.slot == handle.slot && run_->source.generation == handle.generation)
     return fail(err, errc::invalid_graph, 0, "graph is a retained search source; retire that run before drop");
   auto& object = objects_[handle.slot];
@@ -5579,6 +5599,7 @@ bool workspace::begin_run(const char* name, object_handle source_handle, const u
   if (!valid_emission(options_.emission))
     return fail(err, errc::invalid_graph, 0, "invalid Fitch emission policy");
   if (!valid_name(name)) return fail(err, errc::malformed, 0, "invalid search name (identifier, at most 63 bytes)");
+  if(native_chart_name_is(name))return fail(err,errc::invalid_graph,0,"search name is occupied by a native chart session");
   if (merger_name() && !strcmp(merger_name(), name))
     return fail(err, errc::invalid_graph, 0, "search name is occupied by a retained merger");
   if (rs_part_bank_name() && !strcmp(rs_part_bank_name(), name))

@@ -30,6 +30,7 @@
 #include <ogi_phylo/vcf.hpp>
 #include <ogi_phylo/fitch.hpp>
 #include <ogi_phylo/larch3_native_dag_chart.hpp>
+#include <ogi_phylo/larch3_native_chart_session.hpp>
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/merge_prepare.hpp>
 #include <ogi_phylo/sampling.hpp>
@@ -47,7 +48,7 @@
 #include <stdio.h>
 
 namespace ogi_phylo::larch3 {
-namespace detail {struct conditional_preorder_spec;struct conditional_plan_access;struct conditional_bank_binding;}
+namespace detail {struct conditional_preorder_spec;struct conditional_plan_access;struct conditional_bank_binding;class staged_graph_output;}
 
 class workspace;
 }
@@ -217,6 +218,7 @@ struct workspace_snapshot {
   bool has_part_bank{};
   workspace_part_bank_row part_bank{};
   bool has_local_domain{};workspace_local_domain_row local_domain{};
+  bool has_native_chart{};workspace_native_chart_row native_chart{};
   uint64_t main_owned_bytes{}, main_reserved_bytes{}, private_owned_bytes{}, private_reserved_bytes{};
   uint64_t run_owned_bytes{}, run_reserved_bytes{}, owned_bytes{}, reserved_bytes{}, aggregate_limit_bytes{};
   uint64_t load_count{}, inspection_count{};
@@ -3159,6 +3161,7 @@ class workspace {
   struct rs_local_spr_session_owner;
   struct rs_descent_session_owner;
   struct rs_chart_session_owner;
+  struct native_chart_session_owner;
   struct rs_chart_builder_owner;
   struct rs_conditional_chart_builder_owner;
   struct rs_conditional_chart_session_owner;
@@ -3178,6 +3181,8 @@ class workspace {
   uint64_t descent_session_generation_{1};
   rs_chart_session_owner* chart_session_{};
   uint64_t chart_session_generation_{1};
+  native_chart_session_owner* native_chart_session_{};
+  uint64_t native_chart_session_generation_{1};
   rs_chart_builder_owner* chart_builder_{};
   rs_conditional_chart_builder_owner* conditional_chart_builder_{};
   rs_conditional_chart_session_owner* conditional_chart_session_{};
@@ -3239,6 +3244,20 @@ class workspace {
       rs_chart_band,rs_chart_session_limits,rs_chart_session_handle&,
       resident_rs_chart_session_report&,rs_chart_builder_search_metrics&,error&) noexcept;
   void clear_rs_chart_session() noexcept;
+  void clear_native_chart_session() noexcept;
+  const char* native_chart_session_name() const noexcept;
+  bool native_chart_name_is(const char*) const noexcept;
+  bool native_chart_source_is(object_handle) const noexcept;
+  uint64_t native_chart_session_reserved_bytes() const noexcept;
+  uint64_t native_chart_session_owned_bytes() const noexcept;
+  uint64_t native_chart_session_peak_bytes() const noexcept;
+  bool valid_native_chart_session(native_chart_session_handle,error&) const noexcept;
+  bool describe_native_chart_session(resident_native_chart_session_report&,error&) const noexcept;
+  static void classify_native_chart_report(resident_native_dag_chart_report&) noexcept;
+  bool build_native_chart_witness(const graph&,dag_fitch_chart&,memory_budget&,memory_budget&,
+      detail::staged_graph_output&,resident_native_dag_chart_report&,bool retire_chart,error&) noexcept;
+  void publish_native_chart_output(const char*,uint32_t,detail::staged_graph_output&,
+      object_handle&,resident_native_dag_chart_report&) noexcept;
   const char* rs_chart_session_name() const noexcept;
   uint64_t rs_chart_session_reserved_bytes() const noexcept;
   uint64_t rs_chart_session_owned_bytes() const noexcept;
@@ -3482,6 +3501,21 @@ class workspace {
   // REPORT; incomplete/score-only queries can succeed without publishing a tree.
   bool chart_free(const char* name,object_handle source,object_handle& result,
                   resident_native_dag_chart_report&,error&) noexcept;
+  // One source-pinning retained chart. Captured numerical limits never refill;
+  // finish has one cumulative admitted attempt, including failed attempts.
+  bool begin_native_chart_session(const char*,object_handle,native_chart_session_handle&,
+                                  resident_native_chart_session_report&,error&) noexcept;
+  bool lookup_native_chart_session(const char*,native_chart_session_handle&,error&) const noexcept;
+  bool advance_native_chart_session(native_chart_session_handle,uint64_t quota,
+                                    resident_native_chart_session_report&,error&) noexcept;
+  bool inspect_native_chart_session(native_chart_session_handle,resident_native_chart_session_report&,error&) const noexcept;
+  bool inspect_native_chart_node(native_chart_session_handle,uint64_t node,
+                                 dag_fitch_chart_node_metrics&,error&) const noexcept;
+  bool inspect_native_chart_frontier(native_chart_session_handle,uint64_t node,uint64_t row_start,
+      uint64_t row_count,uint64_t pattern_start,uint64_t pattern_count,native_chart_frontier_page&,error&) const noexcept;
+  bool finish_native_chart_session(const char*,native_chart_session_handle,object_handle&,
+                                   resident_native_chart_session_report&,error&) noexcept;
+  bool end_native_chart_session(native_chart_session_handle,resident_native_chart_session_report&,error&) noexcept;
   bool lookup(const char* name, object_handle&, error&) const noexcept;
   bool inspect(object_handle, object_stats&, error&) noexcept;
   // Fixed-capacity copied inventory, ordered by occupied physical object slot.

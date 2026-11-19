@@ -11,6 +11,7 @@
 #include <ckit/artifact.hpp>
 #include <ogi/parse_decimal_u64.hpp>
 #include "larch3_grammar.hpp"
+#include "larch3_native_chart_grammar.hpp"
 #include "rs_conditional_chart_internal.hpp"
 #include "larch3_walk_response.hpp"
 #include "larch3_checkpoint_response.hpp"
@@ -25,6 +26,7 @@
 #include "larch3_resume_response.hpp"
 #include "larch3_rs_session_response.hpp"
 #include "larch3_native_dag_chart_response.hpp"
+#include "larch3_native_chart_session_response.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -1225,6 +1227,29 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     if(!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax))delta.fail("command syntax output limit");
     return;
   }
+  grammar_detail::native_chart_syntax native_chart{};
+  const auto native_chart_status=grammar_detail::recognize_native_chart_command(context,begin,end,native_chart);
+  if(native_chart_status!=ckit::grammar::status::no_match){
+    if(native_chart_status!=ckit::grammar::status::matched){
+      delta.fail(grammar_detail::native_chart_command_signature(native_chart.query),native_chart.problem);return;
+    }
+    ckit::fact_value syntax{};syntax.words[0]=grammar_detail::stats_kind;
+    syntax.words[grammar_detail::object_query_word]=uint64_t(native_chart.query);
+    syntax.words[numeric_count_word]=native_chart.numbers;
+    const auto origin=context.subject().source.begin;
+    for(size_t i=0;i<native_chart.names;++i){const auto token=context.token_at(native_chart.name_ranges[i].begin);
+      syntax.words[1+2*i]=token.source.begin-origin;syntax.words[2+2*i]=token.source.end-origin;}
+    for(size_t i=0;i<native_chart.numbers;++i){const auto capture=native_chart.expressions[i];
+      const raw_token_range range{capture.begin,capture.end};uint64_t unused{};
+      if(!numeric_expression{context,diagnostics,range,false}.read(unused))return;
+      if(capture.begin>__UINT32_MAX__||capture.end>__UINT32_MAX__){
+        delta.fail("numeric expression token range exceeds uint32",range_source(context,range));return;}
+      syntax.words[numeric_word+i]=uint64_t(capture.begin)|(uint64_t(capture.end)<<32);
+    }
+    delta.narrow(uint64_t{1}<<(grammar_detail::stats_kind-1));
+    if(!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax))delta.fail("command syntax output limit");
+    return;
+  }
   grammar_detail::conditional_chart_syntax conditional{};
   const auto conditional_status=grammar_detail::recognize_conditional_chart_command(context,begin,end,conditional);
   if(conditional_status!=ckit::grammar::status::no_match){
@@ -1793,6 +1818,8 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
      value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_local_domain_continue));
   const bool local_five=value.words[0]==grammar_detail::stats_kind&&
     ((local_spr&&number_count==5)||(local_search&&mode==expression_action::locus_parallel_names)||
+     (mode==expression_action::one_name&&number_count==5&&
+       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::chart_frontier))||
      (mode==expression_action::plain_names&&
       (value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_sampled_search)||
        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_prefix_fanout)||
@@ -3551,6 +3578,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   }
   if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_locus_spr)){
     resolve_expression_command(context,delta,grammar_detail::rs_locus_spr_semantics());return;
+  }
+  if(kind==command_kind::stats&&grammar_detail::native_chart_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))){
+    resolve_expression_command(context,delta,grammar_detail::native_chart_semantics());return;
   }
   if(kind==command_kind::stats&&grammar_detail::local_domain_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))){
     resolve_local_domain_command(context,delta);return;
@@ -8569,6 +8599,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       expected.names=policy.names;expected.numbers=policy.numbers;}
     if(grammar_detail::local_domain_query(query)){const auto policy=grammar_detail::local_domain_command_policy(query);
       expected.names=policy.names;expected.numbers=policy.numbers;}
+    if(grammar_detail::native_chart_query(query)){
+      expected.names=grammar_detail::native_chart_command_names(query);expected.numbers=uint8_t(value.words[numeric_count_word]);}
     if(expected.names>sizeof(names)/sizeof(*names)){
       fail(err,errc::malformed,region.source.begin,"invalid command object name count");return failed();
     }
@@ -8688,6 +8720,44 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           !workspace.load(names[0], path, handle, err)) return failed();
       ++impl_->committed;
       if (output) written = fprintf(output, "loaded %s handle=%u:%llu loads=%llu\n", names[0], handle.slot, (unsigned long long)handle.generation, (unsigned long long)workspace.load_count());
+    } else if(kind==command_kind::stats&&grammar_detail::native_chart_query(query)) {
+      using q=grammar_detail::object_query;
+      native_chart_session_handle session{};resident_native_chart_session_report report{};
+      const auto* verb=grammar_detail::native_chart_command_name(query);
+      const auto* session_name=query==q::chart_finish?names[1]:names[0];
+      bool accepted{};
+      if(query==q::chart_begin){
+        const bool located=workspace.lookup(names[1],source_handle,err);
+        if(!located)report.operation.outcome=native_dag_chart_outcome::invalid;
+        accepted=located&&workspace.begin_native_chart_session(names[0],source_handle,session,report,err);
+      }else{
+        const bool located=workspace.lookup_native_chart_session(session_name,session,err);
+        if(!located)report.operation.outcome=native_dag_chart_outcome::invalid;
+        if(query==q::chart_frontier){
+          native_chart_frontier_page page{};
+          if(located)accepted=value.words[numeric_count_word]==1?
+            workspace.inspect_native_chart_node(session,numbers[0],page.node,err):
+            workspace.inspect_native_chart_frontier(session,numbers[0],numbers[1],numbers[2],numbers[3],numbers[4],page,err);
+          if(accepted)++impl_->committed;
+          const auto problem=err;
+          if(output&&!write_native_chart_frontier_response(output,session_name,page,accepted,problem))
+            return fail(err,errc::io,0,"native chart frontier response output failed"),failed();
+          if(!accepted)return failed();
+          if(output&&fflush(output))return fail(err,errc::io,0,"command output failed after committed operation"),failed();
+          continue;
+        }
+        if(located){
+          if(query==q::chart_advance)accepted=workspace.advance_native_chart_session(session,numbers[0],report,err);
+          else if(query==q::chart_status)accepted=workspace.inspect_native_chart_session(session,report,err);
+          else if(query==q::chart_finish)accepted=workspace.finish_native_chart_session(names[0],session,handle,report,err);
+          else if(query==q::chart_end)accepted=workspace.end_native_chart_session(session,report,err);
+        }
+      }
+      if(accepted)++impl_->committed;
+      const auto problem=err;
+      if(output&&!write_native_chart_session_response(output,verb,query==q::chart_finish?names[0]:session_name,report,accepted,problem))
+        return fail(err,errc::io,0,"native chart session response output failed"),failed();
+      if(!accepted)return failed();
     } else if (kind==command_kind::stats&&query==grammar_detail::object_query::chart_free) {
       resident_native_dag_chart_report report{};
       const bool located=workspace.lookup(names[1],source_handle,err);
@@ -12220,12 +12290,29 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           };
           if(written>=0&&!response_numbers(output,fields,sizeof(fields)/sizeof(*fields)))written=-1;
         }
+        if(written>=0&&snapshot.has_native_chart){
+          const auto& row=snapshot.native_chart;
+          // The historical summary field set stays stable; this optional row
+          // reports the independently retained source-pinning chart owner.
+          if(written>=0)written=fprintf(output,"native_chart %s",row.name);
+          const response_number fields[]{
+            {"generation",row.handle.generation},{"source_slot",row.source_slot},{"source_generation",row.source_generation},
+            {"chart_completed",row.chart.completed},{"chart_optimal",row.chart.optimal},{"work",row.chart.work},
+            {"combinations",row.chart.combinations},{"states",row.chart.states},{"finish_attempted",row.finish_attempted},
+            {"controller_current_bytes",row.controller.current_bytes},{"controller_limit_bytes",row.controller.limit_bytes},
+            {"scratch_current_bytes",row.scratch.current_bytes},{"scratch_limit_bytes",row.scratch.limit_bytes}
+          };
+          if(written>=0&&!response_numbers(output,fields,sizeof(fields)/sizeof(*fields)))written=-1;
+        }
       }
     } else if (kind == command_kind::help) {
       ++impl_->committed;
       if (output) written = fprintf(output,
         "load(NAME, \"PATH\"); save(NAME, \"PATH\"[, newick]); stats(NAME); rs_score(TREE_OR_FOLD[, WORK]); sample(TREE, DAG, SEED, ID);\n"
         "chart_free(DEST,SOURCE); coherent FREE-label native-DAG chart; optional owned source-verified, freshly Fitch-verified TREE. Captured finite chart limits; output cap0 is score-only.\n"
+        "chart_begin(SESSION,SOURCE); retain one source-pinning FREE-label native chart with captured finite limits. chart_advance(SESSION,QUOTA); bounded continuation; zero inspects without work. chart_status(SESSION); pure retained status.\n"
+        "chart_frontier(SESSION,NODE); node metrics. chart_frontier(SESSION,NODE,ROW_START,ROW_COUNT,PATTERN_START,PATTERN_COUNT); bounded read-only page, at most16 profiles by64 patterns.\n"
+        "chart_finish(OUT,SESSION); one cumulative admitted materialization/whole-verification attempt; score-only sessions refuse. Repeats refuse without work; finish retains the owner and source pin. chart_end(SESSION); release them. Bounds/native UB apply to SOURCE family; historical checked UB and published-output currentness are separate.\n"
         "rs_fold(DEST,SOURCE); lexical-clade left comb. rs_fold_input(DEST,SOURCE); explicit input-child-order left comb.\n"
         "rs_local_domain_enrich(NAME,SOURCE,REV,PORT,RADIUS,CAP,NEUTRAL,IMPROVING,WORK); exact ordinary sparse proposals enrich a current laminar PLAN envelope; no adoption. Finite cumulative defaults survive restore. rs_local_domain_enrich_status(NAME); paid ordinary and conditional-only objectives/history.\n"
         "rs_local_domain_enrich_begin(NAME,SOURCE,REV,WORK); retain an owned exact ordinary preparation. rs_local_domain_enrich_part(NAME,REV,PORT,RADIUS,CAP,NEUTRAL,IMPROVING,WORK); enrich from retained preparation after source retirement. rs_local_domain_enrich_end(NAME,REV); retire preparation without allowance refill.\n"

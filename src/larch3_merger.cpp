@@ -279,6 +279,7 @@ bool workspace::begin_merger(const char* name, object_handle base_handle, merger
   report = {}; result = previous_result; report.source = base_handle;
   operation_timer elapsed{report.total_ns};
   if (!valid_merger_name(name)) return fail(err, errc::malformed, 0, "invalid merger name (identifier, at most 63 bytes)");
+  if(native_chart_name_is(name))return fail(err,errc::invalid_graph,0,"merger name is occupied by a native chart session");
   if (merger_) return fail(err, errc::invalid_graph, 0, "one retained merger is already present; retire it before beginning another");
   if (merger_generation_ == __UINT64_MAX__) return fail(err, errc::overflow, 0, "retained-merger generation exhausted");
   for (const auto& object : objects_) if (object.occupied() && !strcmp(object.name, name))

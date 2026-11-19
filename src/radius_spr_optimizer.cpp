@@ -69,8 +69,76 @@ bool overlap(const void* a,uint64_t n,const void* b,uint64_t m) noexcept {
   const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
   return x<=y?y-x<n:x-y<m;
 }
+bool initial_priority_basis(const radius_spr_optimizer_job& job,uint64_t lane_bytes,
+    ogi::stop_token stop,error& err) noexcept {
+  const auto& options=job.operation;
+  if(!job.initial_priority_count)return true;
+  if(job.initial_priority_count>64||!job.priority_source||!job.initial_priority_sources||
+     reinterpret_cast<uintptr_t>(job.initial_priority_sources)%alignof(uint64_t))
+    return fail(err,errc::invalid_graph,0,"productive SPR initial priority needs an aligned bounded source list");
+  const auto bytes=uint64_t(job.initial_priority_count)*sizeof(uint64_t);
+  if(bytes>__UINTPTR_MAX__-reinterpret_cast<uintptr_t>(job.initial_priority_sources))
+    return fail(err,errc::invalid_graph,0,"productive SPR initial priority span overflows");
+  if(overlap(job.initial_priority_sources,bytes,&job,sizeof(job))||
+     overlap(job.initial_priority_sources,bytes,job.working,sizeof(working_tree))||
+     overlap(job.initial_priority_sources,bytes,job.output,sizeof(graph))||
+     overlap(job.initial_priority_sources,bytes,job.lanes,lane_bytes))
+    return fail(err,errc::invalid_graph,0,"productive SPR initial priority overlaps mutable descriptors");
+  const auto& main=*job.working;const auto* source=main.source();
+  if(options.normalize_zero_edges||main.anchor_provenance()||job.priority_source!=source||
+     source->root>=source->nodes.size()||main.root()!=source->root||
+     main.node_slots()!=source->nodes.size()||main.edge_slots()!=source->edges.size()||
+     main.live_node_count()!=source->nodes.size()||main.live_edge_count()!=source->edges.size())
+    return fail(err,errc::invalid_graph,0,"productive SPR initial priority needs the unnormalized complete source basis");
+  const auto boundary=main.boundary();const auto& ua=source->nodes[source->root];
+  if(ua.kind!=node_kind::ua||ua.outgoing_count!=1||boundary.storage!=&source->genome_storage||
+     boundary.genome.id!=ua.genome.id||boundary.genome.count!=ua.genome.count)
+    return fail(err,errc::invalid_graph,0,"productive SPR initial priority source boundary differs");
+  for(uint64_t id=0;id<main.node_slots();++id){
+    if(stop.stop_requested())return fail(err,errc::unsupported,id,"productive SPR initial priority validation cancelled");
+    const auto& actual=main.node_at(id);const auto& expected=source->nodes[id];
+    if(!actual.active||actual.source_node!=id||actual.kind!=expected.kind||
+       actual.genome.id!=expected.genome.id||actual.genome.count!=expected.genome.count||
+       actual.child_count!=expected.outgoing_count||expected.outgoing_begin>source->outgoing.size()||
+       expected.outgoing_count>source->outgoing.size()-expected.outgoing_begin||
+       expected.incoming_begin>source->incoming.size()||expected.incoming_count>source->incoming.size()-expected.incoming_begin)
+      return fail(err,errc::invalid_graph,id,"productive SPR initial priority node provenance differs");
+    if(id==source->root){
+      if(expected.incoming_count||actual.parent_edge!=spr_no_id)
+        return fail(err,errc::invalid_graph,id,"productive SPR initial priority UA parent differs");
+    }else if(expected.incoming_count!=1||actual.parent_edge!=source->incoming[expected.incoming_begin])
+      return fail(err,errc::invalid_graph,id,"productive SPR initial priority source parent differs");
+    const auto first=expected.outgoing_count?source->outgoing[expected.outgoing_begin]:spr_no_id;
+    const auto last=expected.outgoing_count?source->outgoing[expected.outgoing_begin+expected.outgoing_count-1]:spr_no_id;
+    if(actual.first_child!=first||actual.last_child!=last)
+      return fail(err,errc::invalid_graph,id,"productive SPR initial priority source adjacency differs");
+    for(uint64_t at=0;at<expected.outgoing_count;++at){
+      if(stop.stop_requested())return fail(err,errc::unsupported,id,"productive SPR initial priority validation cancelled");
+      const auto edge=source->outgoing[expected.outgoing_begin+at];
+      const auto previous=at?source->outgoing[expected.outgoing_begin+at-1]:spr_no_id;
+      const auto next=at+1<expected.outgoing_count?source->outgoing[expected.outgoing_begin+at+1]:spr_no_id;
+      if(edge>=main.edge_slots()||main.edge_at(edge).previous!=previous||main.edge_at(edge).next!=next)
+        return fail(err,errc::invalid_graph,id,"productive SPR initial priority source child order differs");
+    }
+  }
+  for(uint64_t id=0;id<main.edge_slots();++id){
+    if(stop.stop_requested())return fail(err,errc::unsupported,id,"productive SPR initial priority validation cancelled");
+    const auto& actual=main.edge_at(id);const auto& expected=source->edges[id];
+    if(!actual.active||actual.parent!=expected.parent||actual.child!=expected.child||
+       memcmp(&actual.weight,&expected.weight,sizeof(float)))
+      return fail(err,errc::invalid_graph,id,"productive SPR initial priority edge basis differs");
+  }
+  for(size_t at=0;at<job.initial_priority_count;++at){
+    const auto id=job.initial_priority_sources[at];
+    if(id>=main.node_slots()||id==main.root()||id==main.tree_root()||!main.node_at(id).active)
+      return fail(err,errc::invalid_graph,at,"productive SPR initial priority source is not current and proper");
+    for(size_t previous=0;previous<at;++previous)if(job.initial_priority_sources[previous]==id)
+      return fail(err,errc::invalid_graph,at,"productive SPR initial priority source is repeated");
+  }
+  return true;
+}
 bool preflight(radius_spr_optimizer_job& job,memory_budget& controller,uint64_t aggregate,size_t capacity,
-    uint64_t& reservation,error& err) noexcept {
+    uint64_t& reservation,ogi::stop_token stop,error& err) noexcept {
   err={};
   const auto& options=job.operation;
   const auto finite=[](uint64_t n) noexcept{return n&&n!=__UINT64_MAX__;};
@@ -103,6 +171,7 @@ bool preflight(radius_spr_optimizer_job& job,memory_budget& controller,uint64_t 
   if(main==source->memory||main==&controller||output==main||output==source->memory||output==&controller||
      job.output==source||job.output->memory||job.output->finalized||job.output->nodes.size()||job.output->edges.size())
     return fail(err,errc::invalid_graph,0,"productive SPR requires fresh output and disjoint SOURCE/MAIN/output/controller");
+  if(!initial_priority_basis(job,span,stop,err))return false;
   reservation=controller.limit();
   if(!add(reservation,source->memory->current(),err)||!add(reservation,main->limit(),err)||!add(reservation,output->limit(),err))return false;
   for(size_t i=0;i<job.lane_count;++i){auto* memory=job.lanes[i].memory;
@@ -156,9 +225,11 @@ bool run_source_job(source_job& job,ogi::stop_token stop) noexcept {
 }
 bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregate,size_t capacity,
     ogi::stop_token stop,radius_spr_optimizer_job& job,error& err) noexcept {
-  uint64_t reservation{};if(!preflight(job,controller,aggregate,capacity,reservation,err))return false;
+  const auto priority_started=job.initial_priority_count?clock_ns():0;
+  uint64_t reservation{};if(!preflight(job,controller,aggregate,capacity,reservation,stop,err))return false;
+  const auto priority_preflight_ns=priority_started?clock_ns()-priority_started:0;
   job.report={};job.problem={};job.status=sampling_job_status::running;auto& report=job.report;
-  report.attempted=true;report.reserved_bytes=reservation;const auto started=clock_ns();
+  report.attempted=true;report.reserved_bytes=reservation;const auto started=priority_started?priority_started:clock_ns();
   struct elapsed {radius_spr_optimizer_report& r;uint64_t began;~elapsed(){r.total_ns=clock_ns()-began;}} total{report,started};
   auto& main=*job.working;auto options=job.operation;
   report.effective_radius=options.radius;
@@ -173,7 +244,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     index.prepare_sparse_events(main,job.algorithm,working_fitch_leaf_access::stream,report.preparation,err,stop):
     index.prepare(main,job.algorithm,working_fitch_leaf_access::stream,report.preparation,err,nullptr,stop);
   if(!prepared)return failure();
-  report.prepare_ns=clock_ns()-before;report.score_known=true;
+  report.prepare_ns=clock_ns()-before;if(!add(report.prepare_ns,priority_preflight_ns,err))return failure();report.score_known=true;
   report.initial_score=report.score=index.baseline_score();report.initial_ua_score=report.ua_score=index.baseline_ua_score();
   for(size_t i=0;i<job.lane_count;++i)if(!index.bind_lane(main,*job.lanes[i].memory,queries[i],err))return failure();
   if(!index.bind_lane(main,*job.lanes[0].memory,coordinator,err))return failure();
@@ -577,6 +648,9 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     }
     sources.clear();if(!next.resize(size_t(main.node_slots()),err))return failure();
     for(auto& bit:next)bit=0;
+    const auto priority_count=pass==0?job.initial_priority_count:size_t{0};
+    for(size_t at=0;at<priority_count;++at)
+      if(!put(sources,job.initial_priority_sources[at],controller,err))return failure();
     for(uint64_t id=0;id<main.node_slots();++id){
       if(!main.node_at(id).active||id==main.root()||id==main.tree_root())continue;
       if(reuse_no_gain&&no_gain_sources[size_t(id)]){
@@ -584,8 +658,12 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
         continue;
       }
       if(!full&&(id>=active.size()||!active[size_t(id)])){++report.sources_skipped;continue;}
+      bool prioritized{};
+      for(size_t at=0;at<priority_count;++at)if(job.initial_priority_sources[at]==id){prioritized=true;break;}
+      if(prioritized)continue;
       if(!put(sources,id,controller,err))return failure();
     }
+    if(priority_count){report.initial_priority_applied=true;report.initial_priority_sources=priority_count;}
     // One-shot consumption: any later pass must establish a new exact basis.
     invalidate_no_gain();
     if(!full)report.changed_sources+=sources.size();
@@ -594,8 +672,13 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       if(!candidates.resize(pass_sources.size(),err))return false;
       for(uint64_t begin=0;begin<pass_sources.size();){
         if(boundary()){if(stop.stop_requested())return false;pass_complete=false;break;}
+        // Finish the guided prefix before admitting the ordinary tail. Keep
+        // its supplied order rather than applying the normal lane transpose;
+        // candidate ranking and all numerical/currentness gates stay common.
+        const bool priority_cohort=priority_count&&(&pass_sources==&sources)&&begin<priority_count;
+        const auto source_end=priority_cohort?uint64_t(priority_count):uint64_t(pass_sources.size());
         uint64_t end=begin;const auto remaining_sources=options.max_source_visits-report.sources_visited;
-        while(end<pass_sources.size()&&end-begin<options.source_batch&&end-begin<remaining_sources)++end;
+        while(end<source_end&&end-begin<options.source_batch&&end-begin<remaining_sources)++end;
         if(end==begin){report.stop=radius_spr_optimizer_stop::source_limit;pass_complete=false;break;}
         // Previously suppressed source IDs can disappear after an earlier batch.
         uint64_t used{};for(auto at=begin;at<end;++at){const auto id=pass_sources[size_t(at)];
@@ -608,7 +691,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
         // destinations. Also prove each unchanged lane quota covers its width:
         // the whole-cohort bound alone is insufficient for a remainder lane.
         uint64_t cohort_pairs{};const auto live_nodes=main.live_node_count();
-        bool interleave=count>1&&checked_mul(used,live_nodes,cohort_pairs)&&cohort_pairs<=remaining_pairs;
+        bool interleave=!priority_cohort&&count>1&&checked_mul(used,live_nodes,cohort_pairs)&&cohort_pairs<=remaining_pairs;
         for(size_t i=0;i<count&&interleave;++i){
           const auto width=used/count+uint64_t(i<used%count);
           const auto quota=remaining_pairs/count+uint64_t(i<remaining_pairs%count);uint64_t lane_pairs{};
@@ -617,7 +700,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
         // A failed loose proof need not disable an otherwise fully admitted
         // radius2 cohort. Count its exact RAW domain on this frozen topology,
         // including the invalid binary bridge. No pruning success is assumed.
-        if(!interleave&&count>1&&options.radius==2){
+        if(!priority_cohort&&!interleave&&count>1&&options.radius==2){
           uint64_t bytes{};
           if(!checked_mul(used,sizeof(cohort_parent),bytes)||bytes>__SIZE_MAX__)
             return fail(err,errc::overflow,used,"productive SPR cohort parent extent overflows");

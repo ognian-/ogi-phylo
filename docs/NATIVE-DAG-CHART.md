@@ -96,3 +96,100 @@ failure can therefore leave `exact=1` and `published=0`.
 An independent semantic or whole-score contradiction instead reports
 `outcome=invalid`, `score_available=0` and `exact=0`; the literal native chart
 fields remain diagnostic observations.
+
+## Retaining and inspecting a chart
+
+The same owner can be retained between commands without copying its immutable
+source DAG or restarting completed work:
+
+```larch3
+load(grammar, "merged.pb");
+chart_begin(search, grammar);
+chart_advance(search, 1000);
+chart_status(search);
+chart_frontier(search, 0);
+chart_frontier(search, 1, 0, 4, 0, 16);
+```
+
+`chart_begin` initializes once, captures the existing finite chart policy, and
+pins the SOURCE handle. Only one native chart session is active at a time.
+`drop(grammar)` refuses while that session exists, including after successful
+finish. `chart_end(search)` retires its chart and scratch providers and releases
+the pin. Workspace cleanup retires the chart before its source graphs.
+
+`chart_advance(SESSION,QUOTA)` bounds closed events: one complete seed/frontier
+candidate or UA closure, or one complete relaxed-pattern pass. It retains the
+current candidate digits, pattern and node cursors. `events_delta` includes both
+candidate and relaxed-pattern events; `combinations_delta` excludes relaxed
+passes. An event can have variable cost. The captured WORK, combinations and
+states remain cumulative across initialization, every advance and emission;
+quota does not refill them. Quota zero, status and frontier inspection perform
+no numerical work. Enumeration quota stops resume; global caps, cancellation
+and hard errors during enumeration are terminal. No mid-candidate or
+mid-pattern continuation is claimed. A separate materialization failure retains
+the enumeration cursor and already paid WORK, with its own stop report.
+
+For identical immutable inputs and policy, successful uncensored drains without
+interleaved materialization use the same event order and cumulative event,
+combination, state, deduplication and preparation/seed/bound/frontier/search WORK
+counts, whether drained by `solve` or partitioned into positive advance quotas.
+Call counts, timing, allocation and copy observations may differ; this does not
+promise identical allocation-failure behavior or wall time across quota choices.
+
+Separate materialization attempts preserve numerical enumeration state and
+order. If enumeration still finishes uncensored, its search events, counters
+and phase WORK totals match the uninterleaved run, excluding materialization
+WORK. Emission still spends the shared allowance, so it can cause an otherwise
+successful enumeration to reach a captured cap sooner.
+
+The short `chart_frontier(SESSION,NODE)` form copies one node summary. The full
+form is `chart_frontier(SESSION,NODE,ROW_START,ROW_COUNT,PATTERN_START,PATTERN_COUNT)`.
+Each command accepts at most 16 profiles and 64 patterns per profile. Oversized
+capacities reject; starts at or beyond the available range return empty copies.
+`NODE` is a SOURCE runtime node index. UA summaries have whole-family scope;
+other summaries contain local subtree INSIDE values. A partial frontier is
+explicitly marked incomplete. Profile headers expose the aggregate weighted
+baseline and number of child choices. `chart_mask` rows expose each copied
+pattern's representative site, reference, weight and mask: A=1, C=2, G=4, T=8.
+There is no per-pattern baseline cost in this representation. These are copied
+snapshots; partial profile contents can improve after a later advance, and state
+IDs are owner-local.
+
+Status labels three different values. `family_lower_bound` is unavailable until
+every independent relaxed-pattern pass finishes. It then certifies a lower
+bound on this SOURCE family only; exact coherent completion raises it to the
+family optimum and preserves the original `relaxed_lower_bound` separately.
+`native_upper_bound` is the chart's coherent numerical incumbent, without an
+independently checked TREE receipt. `checked_upper_bound` and `checked_actual_ua`
+come only from successful source embedding and fresh whole Fitch verification.
+The checked value is historical and can exceed a later improved native
+incumbent. Its output handle is reported separately;
+`checked_witness_current` becomes false if that independently owned output is
+dropped. Dropping it does not erase the historical checked bound.
+
+After inspecting completion/cap flags and choosing whether the current
+incumbent is sufficient, publish and retire explicitly:
+
+```larch3
+chart_finish(winner, search);
+chart_end(search);
+drop(grammar);
+validate(winner);
+```
+
+**Finish has one cumulative admitted attempt per session.** Success or failure
+spends it, including an early finish with no coherent root witness. Repeated
+finish commands refuse without materialization, rescoring or budget refill.
+Invalid destination names, name collisions and aggregate-admission refusals
+occur before that attempt is spent. A score-only policy cannot finish. The
+session remains inspectable and advanceable afterward, but cannot publish a
+second checkpoint. Ending a session never solves or materializes it.
+
+Begin reserves only retained `--controller-bytes` and `--score-bytes` providers.
+Finish additionally admits one transient `--working-bytes` original-CG parse
+and `--output-bytes` result. All reservations include the workspace's existing
+owners. The same compiled witness helper serves `chart_free` and retained
+finish, with identical independent embedding, original observations, TOTAL
+including UA and actual UA checks. The one-shot command drains the same core
+state machine. These commands use the ordinary authored grammar in scripts,
+submissions and machine sessions.

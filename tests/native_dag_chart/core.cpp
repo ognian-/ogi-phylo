@@ -65,6 +65,9 @@ void oracle_controls(){
     // Root option-edge indices 1/2 select good/bad left, 3/4 good/bad right.
     if((has(mask,2)&&has(mask,3))||(has(mask,1)&&has(mask,4))){NC_CHECK(recombined.trees[t].score==3);++included;}}
   NC_CHECK(included==2);
+  const auto wrapped=wrapped_cross_pattern();const auto whole=exhaustive(wrapped);const auto inner=exhaustive_subtree(wrapped,whole,1);
+  NC_CHECK(whole.minimum==3&&inner.coherent_inside==3&&inner.relaxed_inside==2);
+  for(size_t r=0;r<inner.count;++r)NC_CHECK(inner.rows[r].baseline==3&&inner.rows[r].masks[0]==3&&inner.rows[r].masks[1]==3);
 }
 void numeric_refusals(){
   stage="positive-numeric-caps-release-every-attempt";const auto f=cross_pattern();
@@ -173,11 +176,224 @@ void source_and_output_caps(){
   }NC_CHECK(!source_memory.current());
 }
 } // namespace
-int main(){
+int existing_core_suite(){
   oracle_controls();one_success(cross_pattern(),3,2);one_success(outside_fixed_minimum(),1,2);
   one_success(star(),2,1);one_success(star(true),1,1);one_success(unary(),1,1);
-  one_success(weighted_reference_classes(),10,1);one_success(nested_shared(),3,4);one_success(recombination(),2,4);
+  one_success(weighted_reference_classes(),10,1);one_success(nested_shared(),3,4);one_success(recombination(),2,4);one_success(frontier_profile_choices(),2,2);
   auto zero=unary();zero.name="zero-active-sites";zero.states[3]="A";one_success(zero,0,1);
   numeric_refusals();allocation_and_cancellation_refusals();observation_binding_and_domain();source_and_output_caps();
   puts("native_dag_chart independent exhaustive fixtures passed");return 0;
 }
+
+namespace {
+struct progress_snapshot {
+  uint64_t work{},preparation{},search{},materialization{},combinations{},states{},deduplicated{},copies{};
+  uint64_t advances{},events{},seed{},bound{},frontier{},patterns{},seeded_nodes{},completed_nodes{},node{},pattern{},best{},lower{},relaxed{};
+  dag_fitch_chart_status status{};dag_fitch_chart_stop stop{};dag_fitch_chart_phase phase{};
+  bool completed{},optimal{},witness{},paused{},terminal{},quota{},lower_available{},relaxation_complete{},cancelled{};
+  friend bool operator==(const progress_snapshot&,const progress_snapshot&)=default;
+};
+progress_snapshot progress(const dag_fitch_chart_metrics& m){
+  return {m.work,m.preparation_work,m.search_work,m.materialization_work,m.combinations,m.states,m.deduplicated,m.copy_bytes,
+    m.advances,m.events,m.seed_work,m.bound_work,m.frontier_work,m.bound_patterns_completed,m.seeded_nodes,m.completed_nodes,
+    m.current_node,m.current_pattern,m.best_score,m.lower_bound,m.relaxed_lower_bound,m.status,m.stop,m.phase,
+    m.completed,m.optimal,m.witness_available,m.paused,m.terminal,m.quota_reached,m.lower_bound_available,m.relaxation_complete,m.cancelled};
+}
+void certified_bounds(const dag_fitch_chart_metrics& m,const oracle_result& oracle){
+  if(!m.relaxation_complete)NC_CHECK(!m.lower_bound_available);
+  if(m.lower_bound_available){NC_CHECK(m.relaxation_complete&&m.lower_bound<=oracle.minimum&&m.relaxed_lower_bound==oracle.independent_site_minimum);}
+  if(m.witness_available)NC_CHECK(m.best_score>=oracle.minimum);
+  if(m.lower_bound_available&&m.witness_available)NC_CHECK(m.lower_bound<=m.best_score);
+  if(m.completed&&m.optimal)NC_CHECK(m.witness_available&&m.lower_bound_available&&m.lower_bound==m.best_score&&m.best_score==oracle.minimum);
+}
+uint64_t verified_incumbent(dag_fitch_chart& chart,const fixture& f,const graph& source,const oracle_result& oracle,memory_budget& scratch,error& err){
+  memory_budget candidate_memory{64*mib},output_memory{64*mib},verify_memory{64*mib};uint64_t selected_mask{};
+  {graph selected,assigned;buffer<uint64_t> nodes{candidate_memory},edges{candidate_memory};dag_fitch_chart_witness_metrics wm{};
+    dag_fitch_chart_metrics m{};NC_CALL(chart.inspect(m,err));NC_CHECK(m.witness_available);
+    NC_CALL(chart.materialize_source_witness(selected,options(candidate_memory),scratch,wm,err,&nodes,&edges));
+    const auto& t=selected_topology(oracle,edges);NC_CHECK(t.score==m.best_score);selected_mask=t.edges;
+    provenance(source,selected,nodes,edges,err);tree_fitch fitch;NC_CALL(fitch.initialize(selected,options(candidate_memory),err));fitch_metrics fm{};
+    NC_CALL(fitch.reassign(assigned,options(output_memory),{},fm,err));NC_CHECK(fm.score==m.best_score);
+    NC_CALL(fitch.verify(assigned,options(verify_memory),{},err));exact_leaf_observations(f,assigned,err);
+  }NC_CHECK(!candidate_memory.current()&&!output_memory.current()&&!verify_memory.current()&&!scratch.current());return selected_mask;
+}
+bool same_column(const fixture& f,size_t a,size_t b){
+  if(f.reference[a]!=f.reference[b])return false;
+  for(size_t n=0;n<f.node_count;++n)if(f.leaf(n)&&f.sequence(n)[a]!=f.sequence(n)[b])return false;return true;
+}
+void inspected_frontiers(dag_fitch_chart& chart,const fixture& f,const oracle_result& oracle,memory_budget& owner,error& err){
+  dag_fitch_chart_metrics before{};NC_CALL(chart.inspect(before,err));const auto saved=progress(before);
+  const auto owned=owner.current(),allocations=owner.allocation_count();
+  for(size_t node=0;node<f.node_count;++node){dag_fitch_chart_node_metrics nm{};NC_CALL(chart.inspect_node(node,nm,err));
+    NC_CHECK(nm.source_node==node&&nm.is_ua==(node==0)&&nm.frontier_rows<=max_trees);
+    size_t groups{};for(size_t e=0;e<f.edge_count;++e)if(f.edges[e].parent==node&&groups<=f.edges[e].clade)groups=size_t(f.edges[e].clade)+1;
+    NC_CHECK(nm.child_groups==groups);const auto expected=exhaustive_subtree(f,oracle,node);
+    if(nm.coherent_inside_available){NC_CHECK(nm.coherent_inside>=expected.coherent_inside);bool realized=false;
+      for(size_t r=0;r<expected.count;++r)realized|=expected.rows[r].baseline==nm.coherent_inside;NC_CHECK(realized);}
+    if(nm.frontier_complete&&node)NC_CHECK(nm.coherent_inside_available&&nm.coherent_inside==expected.coherent_inside);
+    if(nm.relaxed_inside_available)NC_CHECK(before.relaxation_complete&&nm.relaxed_inside==expected.relaxed_inside);
+    if(!before.relaxation_complete)NC_CHECK(!nm.relaxed_inside_available);
+    if(node==0)NC_CHECK(!nm.frontier_rows);
+    dag_fitch_chart_frontier_row rows[max_trees]{};size_t copied=91;
+    NC_CALL(chart.copy_frontier(node,0,rows,max_trees,copied,err));NC_CHECK(copied==nm.frontier_rows);
+    size_t at_end=91;NC_CALL(chart.copy_frontier(node,nm.frontier_rows,nullptr,0,at_end,err));NC_CHECK(!at_end);
+    for(size_t r=0;r<copied;++r){const auto row=rows[r];dag_fitch_chart_frontier_row direct{};NC_CALL(chart.inspect_frontier(node,r,direct,err));
+      NC_CHECK(row.source_node==node&&row.ordinal==r&&row.state_id==direct.state_id&&row.baseline==direct.baseline&&row.child_choices==groups);
+      dag_fitch_chart_profile_cell cells[max_sites]{};size_t cell_count=91;
+      NC_CALL(chart.copy_profile(node,r,0,cells,max_sites,cell_count,err));NC_CHECK(cell_count==before.patterns&&cell_count<=f.sites());
+      uint64_t weight_sum{};bool representatives[max_sites]{};
+      for(size_t p=0;p<cell_count;++p){const auto cell=cells[p];NC_CHECK(cell.pattern==p&&cell.representative_site>0&&cell.representative_site<=f.sites()&&cell.mask&&cell.mask<16);
+        const size_t site=size_t(cell.representative_site-1);NC_CHECK(!representatives[site]);representatives[site]=true;
+        size_t first=f.sites(),weight{};for(size_t s=0;s<f.sites();++s)if(same_column(f,site,s)){if(first==f.sites())first=s;++weight;}
+        NC_CHECK(first==site&&cell.weight==weight&&cell.reference==base(f.reference[site]));weight_sum+=cell.weight;}
+      NC_CHECK(weight_sum==f.sites());bool signature_realized=false;
+      for(size_t s=0;s<expected.count;++s)if(expected.rows[s].baseline==row.baseline){bool same=true;
+        for(size_t p=0;p<cell_count;++p)same&=expected.rows[s].masks[cells[p].representative_site-1]==cells[p].mask;
+        signature_realized|=same;}
+      NC_CHECK(signature_realized);
+      dag_fitch_chart_choice_row choices[max_edges]{};size_t choice_count=91;
+      NC_CALL(chart.copy_choices(node,r,0,choices,max_edges,choice_count,err));NC_CHECK(choice_count==groups);bool chosen[max_edges]{};uint64_t chosen_edges{};
+      for(size_t c=0;c<choice_count;++c){const auto choice=choices[c];NC_CHECK(choice.ordinal==c&&choice.source_edge<f.edge_count);
+        const auto edge=f.edges[choice.source_edge];NC_CHECK(edge.parent==node&&edge.child==choice.child_source_node&&!chosen[edge.clade]);chosen[edge.clade]=true;chosen_edges|=uint64_t{1}<<choice.source_edge;}
+      for(size_t g=0;g<groups;++g)NC_CHECK(chosen[g]);
+      bool joint_signature=false;for(size_t s=0;s<expected.count;++s)if(expected.rows[s].baseline==row.baseline&&(expected.rows[s].edges&chosen_edges)==chosen_edges){bool same=true;
+        for(size_t p=0;p<cell_count;++p)same&=expected.rows[s].masks[cells[p].representative_site-1]==cells[p].mask;joint_signature|=same;}NC_CHECK(joint_signature);
+      if(cell_count){dag_fitch_chart_profile_cell one{};size_t count=91;NC_CALL(chart.copy_profile(node,r,cell_count-1,&one,1,count,err));
+        NC_CHECK(count==1&&one.pattern==cells[cell_count-1].pattern&&one.mask==cells[cell_count-1].mask&&one.weight==cells[cell_count-1].weight);
+        count=91;NC_CALL(chart.copy_profile(node,r,cell_count,nullptr,0,count,err));NC_CHECK(!count);
+        one={.pattern=71,.representative_site=72,.weight=73,.reference=2,.mask=4};const auto untouched=one;count=91;
+        NC_CHECK(!chart.copy_profile(node,r,cell_count+1,&one,1,count,err)&&count==91&&one.pattern==untouched.pattern&&one.representative_site==untouched.representative_site&&one.weight==untouched.weight&&one.reference==untouched.reference&&one.mask==untouched.mask);}
+      if(choice_count){dag_fitch_chart_choice_row one{};size_t count=91;NC_CALL(chart.copy_choices(node,r,choice_count-1,&one,1,count,err));
+        NC_CHECK(count==1&&one.source_edge==choices[choice_count-1].source_edge);
+        one={71,72,73,74};const auto untouched_choice=one;count=91;
+        NC_CHECK(!chart.copy_choices(node,r,choice_count+1,&one,1,count,err)&&count==91&&!memcmp(&one,&untouched_choice,sizeof one));
+        count=91;NC_CALL(chart.copy_choices(node,r,choice_count,nullptr,0,count,err));NC_CHECK(!count);}
+    }
+    dag_fitch_chart_frontier_row failed{71,72,73,74,75};const auto untouched=failed;size_t count=91;
+    NC_CHECK(!chart.copy_frontier(node,nm.frontier_rows+1,&failed,1,count,err)&&count==91&&!memcmp(&failed,&untouched,sizeof failed));
+    NC_CHECK(!chart.inspect_frontier(node,nm.frontier_rows,failed,err)&&!memcmp(&failed,&untouched,sizeof failed));
+  }
+  dag_fitch_chart_frontier_row cell{71,72,73,74,75};const auto untouched=cell;size_t count=91;
+  NC_CHECK(!chart.copy_frontier(f.node_count,0,&cell,1,count,err)&&count==91&&!memcmp(&cell,&untouched,sizeof cell));
+  dag_fitch_chart_metrics after{};NC_CALL(chart.inspect(after,err));NC_CHECK(progress(after)==saved&&owner.current()==owned&&owner.allocation_count()==allocations);
+}
+void no_event_observation(dag_fitch_chart& chart,memory_budget& scratch,dag_fitch_chart_metrics& m,error& err){
+  const auto before=progress(m);NC_CALL(chart.advance(0,scratch,m,err));NC_CHECK(progress(m)==before&&!scratch.current());
+}
+void quota_semantics(const dag_fitch_chart_metrics& before,const dag_fitch_chart_metrics& after,uint64_t quota){
+  if(before.witness_available)NC_CHECK(after.witness_available&&after.best_score<=before.best_score);
+  if(before.lower_bound_available)NC_CHECK(after.lower_bound_available&&after.lower_bound>=before.lower_bound);
+  NC_CHECK(after.work>=before.work&&after.combinations>=before.combinations&&after.states>=before.states&&after.events>=before.events&&after.bound_patterns_completed>=before.bound_patterns_completed);
+  const auto combinations=after.combinations-before.combinations,patterns=after.bound_patterns_completed-before.bound_patterns_completed;
+  NC_CHECK(combinations+patterns<=quota);
+}
+void refused_emission_preserves_cursor(dag_fitch_chart& chart,memory_budget& scratch,error& err){
+  for(unsigned kind=0;kind<2;++kind){dag_fitch_chart_metrics before{},after{};NC_CALL(chart.inspect(before,err));NC_CHECK(before.witness_available&&!before.completed&&!before.terminal);
+    memory_budget refused_memory{64*mib};
+    {graph refused;buffer<uint64_t> nodes{refused_memory},edges{refused_memory};dag_fitch_chart_witness_metrics wm{};auto cap=options(refused_memory);ogi::stop_source stop;
+      if(kind==0)cap.max_nodes=1;else NC_CHECK(stop.request_stop());
+      NC_CHECK(!chart.materialize_source_witness(refused,cap,scratch,wm,err,&nodes,&edges,stop.get_token()));
+      NC_CHECK(!wm.completed&&nodes.empty()&&edges.empty()&&!scratch.current());
+      if(kind==0)NC_CHECK(err.code==errc::resource_limit);else NC_CHECK(wm.stop==dag_fitch_chart_stop::cancelled);}
+    NC_CHECK(!refused_memory.current());NC_CALL(chart.inspect(after,err));
+    NC_CHECK(after.status==before.status&&after.stop==before.stop&&after.phase==before.phase&&after.terminal==before.terminal&&after.cancelled==before.cancelled);
+    NC_CHECK(after.combinations==before.combinations&&after.states==before.states&&after.events==before.events&&after.bound_patterns_completed==before.bound_patterns_completed&&after.current_node==before.current_node&&after.current_pattern==before.current_pattern);
+    NC_CHECK(after.witness_available&&after.best_score==before.best_score&&after.lower_bound_available==before.lower_bound_available&&after.lower_bound==before.lower_bound&&after.work>=before.work);
+  }
+}
+void resumed_exact(const fixture& f,bool unique_winner){
+  stage="retained-quota-monolithic-independent-oracle";const auto oracle=exhaustive(f);
+  memory_budget source_memory{64*mib},mono_owner{64*mib},step_owner{64*mib},scratch{64*mib};error err{};
+  {graph source;build_fixture(f,source_memory,source,err);const auto source_before=fingerprint(source);
+    const auto source_bytes=source_memory.current(),source_allocations=source_memory.allocation_count();
+    dag_fitch_chart_metrics monolithic{},stepped{};uint64_t mono_mask{},step_mask{};
+    {dag_fitch_chart chart;NC_CALL(chart.initialize(source,source,mono_owner,scratch,generous,monolithic,err));NC_CALL(chart.solve(scratch,monolithic,err));
+      NC_CHECK(monolithic.completed&&monolithic.optimal);certified_bounds(monolithic,oracle);inspected_frontiers(chart,f,oracle,mono_owner,err);
+      mono_mask=verified_incumbent(chart,f,source,oracle,scratch,err);chart.reset();}
+    NC_CHECK(!mono_owner.current()&&!scratch.current());
+    {dag_fitch_chart chart;NC_CALL(chart.initialize(source,source,step_owner,scratch,generous,stepped,err));
+      no_event_observation(chart,scratch,stepped,err);bool verified_partial=false,saw_relaxed_gap=false;size_t calls{};
+      while(!stepped.completed&&!stepped.terminal){NC_CHECK(++calls<100000);const auto before=stepped;
+        NC_CALL(chart.advance(1,scratch,stepped,err));quota_semantics(before,stepped,1);certified_bounds(stepped,oracle);
+        NC_CHECK(!scratch.current());no_event_observation(chart,scratch,stepped,err);
+        if(stepped.relaxation_complete&&!stepped.completed){NC_CHECK(stepped.lower_bound_available);saw_relaxed_gap|=stepped.lower_bound<oracle.minimum;
+          if(stepped.witness_available&&!verified_partial){refused_emission_preserves_cursor(chart,scratch,err);(void)verified_incumbent(chart,f,source,oracle,scratch,err);verified_partial=true;NC_CALL(chart.inspect(stepped,err));}}
+        if(stepped.witness_available||stepped.relaxation_complete)inspected_frontiers(chart,f,oracle,step_owner,err);
+      }
+      NC_CHECK(stepped.completed&&stepped.optimal&&stepped.phase==dag_fitch_chart_phase::complete);certified_bounds(stepped,oracle);
+      if(oracle.independent_site_minimum<oracle.minimum)NC_CHECK(saw_relaxed_gap&&verified_partial);
+      // Scheduling pauses and pure inspection cannot replay preparation, seed,
+      // relaxed patterns, full products, root closures or retained state work.
+      NC_CHECK(stepped.events==monolithic.events&&stepped.combinations==monolithic.combinations&&stepped.states==monolithic.states&&stepped.deduplicated==monolithic.deduplicated);
+      NC_CHECK(stepped.preparation_work==monolithic.preparation_work&&stepped.seed_work==monolithic.seed_work&&stepped.bound_work==monolithic.bound_work&&stepped.frontier_work==monolithic.frontier_work&&stepped.search_work==monolithic.search_work);
+      NC_CHECK(stepped.work-stepped.materialization_work==monolithic.work-monolithic.materialization_work);
+      inspected_frontiers(chart,f,oracle,step_owner,err);step_mask=verified_incumbent(chart,f,source,oracle,scratch,err);
+      if(unique_winner)NC_CHECK(step_mask==mono_mask);NC_CALL(chart.inspect(stepped,err));no_event_observation(chart,scratch,stepped,err);chart.reset();chart.reset();
+    }
+    NC_CHECK(!step_owner.current()&&!scratch.current()&&fingerprint(source)==source_before&&source_memory.current()==source_bytes&&source_memory.allocation_count()==source_allocations);
+  }NC_CHECK(!source_memory.current());
+}
+// Reach a certified relaxation using quota1 without materialization charges.
+// This PUBLIC prefix supplies positive hard caps which admit both certificates
+// and then stop before the complete coherent frontier; no private count formula.
+dag_fitch_chart_metrics relaxed_prefix(const graph& source,memory_budget& owner,memory_budget& scratch,error& err){
+  dag_fitch_chart chart;dag_fitch_chart_metrics m{};NC_CALL(chart.initialize(source,source,owner,scratch,generous,m,err));size_t calls{};
+  while(!m.relaxation_complete&&!m.terminal&&!m.completed){NC_CHECK(++calls<100000);const auto before=m;NC_CALL(chart.advance(1,scratch,m,err));quota_semantics(before,m,1);}
+  NC_CHECK(m.relaxation_complete&&m.lower_bound_available&&m.witness_available&&!m.completed&&!m.terminal&&m.lower_bound==2&&m.best_score==3);
+  chart.reset();NC_CHECK(!owner.current()&&!scratch.current());return m;
+}
+void retained_caps_and_cancel(){
+  stage="retained-partial-bounds-hard-caps-cancel-cleanup";const auto f=cross_pattern();const auto oracle=exhaustive(f);
+  memory_budget source_memory{64*mib},owner{64*mib},scratch{64*mib};error err{};
+  {graph source;build_fixture(f,source_memory,source,err);const auto source_before=fingerprint(source);const auto prefix=relaxed_prefix(source,owner,scratch,err);
+    dag_fitch_chart_metrics full{};{dag_fitch_chart chart;NC_CALL(chart.initialize(source,source,owner,scratch,generous,full,err));NC_CALL(chart.solve(scratch,full,err));chart.reset();}
+    NC_CHECK(full.work>prefix.work&&full.combinations>prefix.combinations&&full.states>prefix.states&&prefix.work&&prefix.combinations&&prefix.states);
+    for(unsigned round=0;round<3;++round)for(unsigned kind=0;kind<3;++kind){auto cap=generous;dag_fitch_chart_stop wanted{};
+      if(kind==0){cap.max_work=prefix.work;wanted=dag_fitch_chart_stop::work_limit;}
+      if(kind==1){cap.max_combinations=prefix.combinations;wanted=dag_fitch_chart_stop::combination_limit;}
+      if(kind==2){cap.max_states=prefix.states;wanted=dag_fitch_chart_stop::state_limit;}
+      {dag_fitch_chart chart;dag_fitch_chart_metrics m{};NC_CALL(chart.initialize(source,source,owner,scratch,cap,m,err));size_t calls{};
+        while(!m.terminal&&!m.completed){NC_CHECK(++calls<100000);const auto before=m;NC_CALL(chart.advance(1,scratch,m,err));quota_semantics(before,m,1);certified_bounds(m,oracle);}
+        NC_CHECK(m.terminal&&!m.completed&&!m.optimal&&m.stop==wanted&&m.lower_bound_available&&m.lower_bound==2&&m.relaxed_lower_bound==2&&m.witness_available&&m.best_score==3);
+        const auto stopped=m;(void)chart.advance(1,scratch,m,err);NC_CALL(chart.inspect(m,err));
+        NC_CHECK(m.terminal&&m.stop==stopped.stop&&m.work==stopped.work&&m.events==stopped.events&&m.combinations==stopped.combinations&&m.states==stopped.states&&m.bound_patterns_completed==stopped.bound_patterns_completed&&m.lower_bound==stopped.lower_bound&&m.best_score==stopped.best_score);no_event_observation(chart,scratch,m,err);
+        inspected_frontiers(chart,f,oracle,owner,err);
+        if(kind){(void)verified_incumbent(chart,f,source,oracle,scratch,err);NC_CALL(chart.inspect(m,err));NC_CHECK(m.lower_bound==2&&m.best_score==3&&m.terminal&&!m.optimal);}
+        chart.reset();chart.reset();}
+      NC_CHECK(!owner.current()&&!scratch.current()&&fingerprint(source)==source_before);}
+    for(unsigned round=0;round<3;++round){
+      {dag_fitch_chart chart;dag_fitch_chart_metrics m{};NC_CALL(chart.initialize(source,source,owner,scratch,generous,m,err));size_t calls{};
+        while(!m.relaxation_complete&&!m.terminal){NC_CHECK(++calls<100000);NC_CALL(chart.advance(1,scratch,m,err));}
+        NC_CHECK(m.lower_bound_available&&m.witness_available&&!m.completed);(void)verified_incumbent(chart,f,source,oracle,scratch,err);NC_CALL(chart.inspect(m,err));
+        ogi::stop_source stop;NC_CHECK(stop.request_stop());NC_CHECK(!chart.advance(1,scratch,m,err,stop.get_token()));
+        NC_CHECK(m.terminal&&m.cancelled&&m.stop==dag_fitch_chart_stop::cancelled&&!m.optimal&&m.lower_bound_available&&m.lower_bound==2&&m.best_score==3);
+        certified_bounds(m,oracle);no_event_observation(chart,scratch,m,err);inspected_frontiers(chart,f,oracle,owner,err);chart.reset();chart.reset();}
+      NC_CHECK(!owner.current()&&!scratch.current()&&fingerprint(source)==source_before);
+    }
+  }NC_CHECK(!source_memory.current());
+}
+void partial_owned_lifetime(){
+  stage="retained-seed-owned-materialization-retirement";const auto f=cross_pattern();const auto oracle=exhaustive(f);
+  memory_budget source_memory{64*mib},owner{64*mib},scratch{64*mib},candidate_memory{64*mib},output_memory{64*mib},verify_memory{64*mib};error err{};graph owned;
+  {graph source;build_fixture(f,source_memory,source,err);dag_fitch_chart chart;dag_fitch_chart_metrics m{};
+    NC_CALL(chart.initialize(source,source,owner,scratch,generous,m,err));size_t calls{};
+    while(!m.witness_available&&!m.terminal){NC_CHECK(++calls<100000);NC_CALL(chart.advance(1,scratch,m,err));}
+    NC_CHECK(m.witness_available&&!m.completed&&!m.optimal&&!m.lower_bound_available);
+    {graph candidate;buffer<uint64_t> nodes{candidate_memory},edges{candidate_memory};dag_fitch_chart_witness_metrics wm{};
+      NC_CALL(chart.materialize_source_witness(candidate,options(candidate_memory),scratch,wm,err,&nodes,&edges));
+      const auto& selected=selected_topology(oracle,edges);NC_CHECK(selected.score==m.best_score&&m.best_score==3);provenance(source,candidate,nodes,edges,err);
+      tree_fitch fitch;NC_CALL(fitch.initialize(candidate,options(candidate_memory),err));fitch_metrics fm{};NC_CALL(fitch.reassign(owned,options(output_memory),{},fm,err));NC_CHECK(fm.score==3);
+      NC_CALL(fitch.verify(owned,options(verify_memory),{},err));}
+    NC_CHECK(!candidate_memory.current());chart.reset();NC_CHECK(!owner.current());
+  }
+  NC_CHECK(!source_memory.current()&&!owner.current()&&!scratch.current());NC_CALL(validate_semantics(owned,options(verify_memory),err));exact_leaf_observations(f,owned,err);
+}
+void retained_suite(){
+  resumed_exact(cross_pattern(),false);resumed_exact(wrapped_cross_pattern(),false);resumed_exact(outside_fixed_minimum(),true);
+  resumed_exact(weighted_reference_classes(),true);resumed_exact(nested_shared(),false);resumed_exact(frontier_profile_choices(),true);
+  auto all_reference=weighted_reference_classes();all_reference.name="retained-all-reference-weighted-classes";
+  for(size_t n=0;n<all_reference.node_count;++n)if(all_reference.leaf(n))all_reference.states[n]=all_reference.reference;resumed_exact(all_reference,true);
+  retained_caps_and_cancel();partial_owned_lifetime();
+}
+} // namespace
+int main(){NC_CHECK(existing_core_suite()==0);retained_suite();puts("native_dag_chart retained bounds/frontier fixtures passed");return 0;}

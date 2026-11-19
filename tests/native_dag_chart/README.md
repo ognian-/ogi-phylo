@@ -48,3 +48,41 @@ borrowed providers, cancellation cleanup and index/arithmetic paths trigger both
 sanitizer scopes under `../ckit/VERIFICATION-POLICY.md`. Failures and independent
 literal expectations should be retained; no successful execution is claimed by
 this source-author note.
+
+The retained extension keeps this same independent whole-tree oracle. Quota1
+advances are compared with monolithic solve, including final cumulative work,
+closed combinations/patterns, states and deduplication. A unique optimum checks
+identical selected source-edge witnesses. Materialization work is accounted
+separately when a partial incumbent is independently Fitch-verified. Output-cap
+and requested-cancellation emission failures preserve the paused enumeration
+cursor and are followed by a successful fresh-token emission and continued
+search. Advance0
+and inspection must leave owner progress and allocation observations unchanged.
+
+For the cross-pattern fixture, the certified relaxation is 2 and a coherent
+verified incumbent is 3. After exact completion the certified lower bound is 3
+while the separately reported relaxed bound remains 2. Before every relaxed
+pattern completes, the whole-tree lower bound must be unavailable. Positive
+captured work/combination/state caps selected from a public completed-relaxation
+prefix retain the 2..3 certificate without certifying optimality or refilling on
+later calls. Cancellation after this prefix preserves the certificate and
+releases scratch; reset repeatedly releases the owner. A seed-only owned Fitch
+output is also checked after chart and provider retirement.
+
+Frontier inspection uses an additional exhaustive subtree oracle: project each
+whole parse onto a reached source node and enumerate all of that subtree's
+four-state assignments again. Each exposed mask profile and aggregate baseline
+must be realizable together with its selected source child edges. The oracle
+separately minimizes each original site over ALL subtree topologies for relaxed
+inside bounds. It never interprets aggregate frontier masks as per-pattern cost
+vectors. A wrapped cross-pattern fixture places the competing choices below a
+real inner source node: its realizable aggregate is 3 with masks (AC,AC), while
+its separately computed relaxed inside lower bound is 2. A further two-topology fixture has incomparable root masks A/C with
+inside baseline 2 in each; the fixed-A whole scores are 2 and 3. Weighted pattern
+cells are checked against the original named-leaf columns, reference state and
+first 1-based representative coordinate, including all-reference columns.
+Bounded copies exercise pagination, empty end ranges, invalid coordinates and
+preserved caller cells/counts on refusal.
+
+All author checks remain source-only. Root owns compilation, execution and
+ASan/UBSan; no new pass is claimed by these instructions or literal proofs.

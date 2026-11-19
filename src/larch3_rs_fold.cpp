@@ -2431,6 +2431,7 @@ bool workspace::begin_rs_part_bank(const char* name,rs_fold_handle carrier_handl
   if(mode!=rs_part_bank_mode::strict&&mode!=rs_part_bank_mode::partitioned)
     return fail(err,errc::invalid_graph,0,"invalid RS part bank topology mode");
   if(!valid_fold_name(name))return fail(err,errc::malformed,0,"invalid RS part bank name");
+  if(native_chart_name_is(name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by a native chart session");
   if(part_bank_)return fail(err,errc::invalid_graph,0,"one RS part bank is already present; retire it first");
   if(part_bank_generation_==__UINT64_MAX__)return fail(err,errc::overflow,0,"RS part bank generation exhausted");
   for(const auto& object:objects_)if(object.occupied()&&!strcmp(object.name,name))
@@ -5390,6 +5391,7 @@ bool workspace::restore_rs_part_bank(const char* name,const char* path,rs_checkp
     rs_part_bank_handle& result,resident_rs_part_bank_restore_report& report,error& err) noexcept {
   report={};timer elapsed{report.total_ns};reclaim_rs_budgets();
   if(!valid_fold_name(name))return fail(err,errc::malformed,0,"invalid RS part bank name");
+  if(native_chart_name_is(name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by a native chart session");
   if(part_bank_)return fail(err,errc::invalid_graph,0,"one RS part bank is already present; retire it first");
   if(part_bank_generation_==__UINT64_MAX__)return fail(err,errc::overflow,0,"RS part bank generation exhausted");
   for(const auto& object:objects_)if(object.occupied()&&!strcmp(object.name,name))return fail(err,errc::invalid_graph,0,"RS part bank name is occupied by an object");
