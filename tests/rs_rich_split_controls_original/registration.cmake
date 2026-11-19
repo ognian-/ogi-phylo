@@ -1,0 +1,9 @@
+# Proposal only; Root integrates after independent Original review.
+add_executable(rs_rich_split_controls_original tests/rs_rich_split_controls_original/controls.cpp)
+target_link_libraries(rs_rich_split_controls_original PRIVATE ogi_phylo)
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/rs-rich-split-controls-owned")
+add_test(NAME RS_Original_rich_split_controls_produce COMMAND rs_rich_split_controls_original produce "${CMAKE_CURRENT_BINARY_DIR}/rs-rich-split-controls-owned")
+add_test(NAME RS_Original_rich_split_controls_restore COMMAND rs_rich_split_controls_original restore "${CMAKE_CURRENT_BINARY_DIR}/rs-rich-split-controls-owned")
+set_tests_properties(RS_Original_rich_split_controls_produce PROPERTIES FIXTURES_SETUP RS_Original_rich_split_controls_archive)
+set_tests_properties(RS_Original_rich_split_controls_restore PROPERTIES FIXTURES_REQUIRED RS_Original_rich_split_controls_archive)
+set_tests_properties(RS_Original_rich_split_controls_produce RS_Original_rich_split_controls_restore PROPERTIES RUN_SERIAL TRUE)

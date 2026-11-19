@@ -2278,3 +2278,7 @@ if(BUILD_TESTING)
   include(tests/rs_rich_split_frontend_original/registration.cmake)
   include(tests/rs_rich_split_payload4_original/registration.cmake)
 endif()
+
+if(BUILD_TESTING)
+  include(tests/rs_rich_split_controls_original/registration.cmake)
+endif()
