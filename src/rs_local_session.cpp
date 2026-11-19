@@ -706,7 +706,7 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
             const auto used=data_->cursor.acquisition.spent-entry;
             auto p=data_->cursor.session.progress.operation.ordinary;
             p.kernel=intersect(allowed,p.kernel);
-            p.kernel.work.max_work=used<allowed.work.max_work?(allowed.work.max_work-used)/3:0;
+            p.kernel.work.max_work=minimum(p.kernel.work.max_work,used<allowed.work.max_work?(allowed.work.max_work-used)/3:0);
             if(pass)p.proposal_policy=rs_local_enrichment_proposal_policy::all_pairs;
             if(!p.kernel.work.max_work){handled=true;break;}
             rs_local_query_basis basis{};if(!query_basis(basis,err)){okay=false;break;}
@@ -722,7 +722,8 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
             prepared_policy=p.proposal_policy;
             if(!query_basis(basis,err)){okay=false;break;}
             const auto consumed=data_->cursor.acquisition.spent-entry;
-            p.kernel.work.max_work=consumed<allowed.work.max_work?(allowed.work.max_work-consumed)/2:0;
+            p.kernel.work.max_work=minimum(data_->cursor.session.progress.operation.ordinary.kernel.work.max_work,
+              consumed<allowed.work.max_work?(allowed.work.max_work-consumed)/2:0);
             if(!p.kernel.work.max_work){handled=true;break;}
             if(!enrich_prepared_part(basis,port,p,m,err,caller)){
               if(err.code==errc::unsupported){ordinary_unsupported=true;err={};break;}
@@ -872,7 +873,8 @@ rs_scaffold_outcome rs_local_domain::advance_session(uint64_t max_steps,rs_local
             return fail(err,errc::resource_limit,key,"session split eligibility exhausted its WORK share");
           return take(*data_,1,err,caller);
         };
-        for(const auto& candidate:data_->model.ports){if(!pay()){okay=false;break;}if(candidate.parent==port)eligible=false;}
+        for(const auto& candidate:data_->model.ports){if(!pay()){okay=false;break;}
+          if(r.progress.operation.repartition.family==rs_local_repartition_family::current_tree&&candidate.parent==port)eligible=false;}
         if(!okay&&err.code==errc::resource_limit&&!caller.stop_requested()){
           okay=true;r.censored=r.pass_incomplete=true;err={};++r.progress.next_part;break;}
         if(!okay)break;
