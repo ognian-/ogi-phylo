@@ -1,6 +1,7 @@
 #pragma once
 #include <ogi_phylo/native_chart_part.hpp>
 #include <ogi_phylo/native_context_boundary.hpp>
+#include <ogi_phylo/native_context_compose.hpp>
 namespace ogi_phylo {
 inline constexpr size_t native_context_chart_variant_capacity=16;
 enum class native_context_chart_stage : uint8_t {none,witness,extract,match,variants,enrichment,local_union,boundary,chart,materialization,graft,checkpoint_sink,complete};
@@ -144,5 +145,61 @@ bool native_context_portfolio_reservation(const native_context_portfolio_policy&
 bool run_native_context_chart_portfolio(const graph& source,const graph& witness,
  const uint64_t* roots,size_t count,graph& best,const load_options&,
  native_context_portfolio_policy,native_context_portfolio_report&,error&,
+ ogi::stop_token={}) noexcept;
+// Owned fixed-scaffold grammar production; no chart or whole publication.
+struct native_context_enrich_policy {
+ native_context_portfolio_policy portfolio{};
+ native_context_compose_limits composition{};
+ uint64_t local_family_bytes{uint64_t{512}<<20},local_emission_work{100000000};
+ native_context_local_capture_limits capture{};
+};
+struct native_context_enrich_report {
+ // Only checked BASELINE, shared/planning and regional preparation/search
+ // fields are used. Its best/output/whole-publication fields remain unavailable.
+ native_context_portfolio_report preparation{};
+ native_context_local_report local[native_context_portfolio_capacity]{};
+ native_context_compose_report composition{};
+ uint64_t local_families{},local_outcomes{},neutral_outcomes{},local_emission_work{},local_emission_ns{},local_emission_copy_bytes{};
+ uint64_t local_family_peak_bytes{},local_family_copy_bytes{},reserved_bytes{},private_peak_bytes{},private_copy_bytes{},total_ns{};
+ bool local_q_available[native_context_portfolio_capacity]{};
+ uint64_t local_q[native_context_portfolio_capacity]{};
+ // Contains W topology plus original terminal observations in the topology
+ // span; normalized labels need not preserve its old LABELED internal parse.
+ bool attempted{},family_published{},contains_checked_witness{},completed{},cancelled{},copy_counter_saturated{};
+ // Owned grammar grants no coherent tree, score/UA or Source-span receipt.
+ bool whole_score_available{},whole_verified{},source_bound_available{},original_source_membership_available{};
+};
+bool native_context_enrich_reservation(const native_context_enrich_policy&,
+ uint64_t output_limit,uint64_t&,error&) noexcept;
+// ROOTS1..8 is a call borrow in SOURCE runtime frame. Every requested clade
+// must match frozen original WITNESS exactly and be a distinct proper carrier;
+// duplicate/nested/overlapping requests refuse without selecting a subset.
+// Output is fresh ordinary reference-UA ownership, distinct from input owners.
+// Baseline W is freshly assigned/independently verified once. Local families
+// always normal-union its identity part, retained Source variants and available
+// local search arrivals. Neutral capture is optional/capped; strict descent and
+// proposal eligibility are unchanged. Leases become OWNED families in-call.
+// All family root alternatives are spliced into their fixed clade slots in one
+// W scaffold, preserving unary/n-ary shape, without Cartesian enumeration.
+// Internal labels may be reference; original terminal observations stay exact.
+// This edited grammar is not a parse/bound of the original SOURCE.
+// NO chart solve or whole-TOTAL/UA receipt is produced. local_q_available/Q
+// describes an actually delivered single-carrier endpoint under frozen-W
+// exterior, never a local-family optimum or joint parse. Q values do not add.
+// MODE0 (!region.enrich) retains Source+witness only, MODE1 adds random local
+// search, MODE2 warm+random. Baseline TOTAL/UA remain baseline-only.
+// Valid capped local search may produce a complete grammar, COMPLETED=false;
+// every requested identity-containing family must remain owned and sound.
+// Structural/extraction/merge/missing-family/composition failure hard-fails;
+// no partial/subset artifact is published. Failed output is destroy-only.
+// FAMILY's mutation-record count is never a score. All phase/provider bounds
+// are finite; local_family_bytes covers all retained families simultaneously.
+// local_emission_work is cumulative over all emissions, never refilled.
+// External whole checkpoint sinks are unsupported. Inputs/preparation remain
+// immutable; private owners retire before return. Output survives retirement
+// of Source/Witness/preparation and is usable by ordinary sample/merge/chart.
+bool run_native_context_enrich(const graph& source,const graph& witness,
+ const uint64_t* roots,size_t count,graph& family,const load_options&,
+ native_context_enrich_policy,native_context_enrich_report&,error&,
  ogi::stop_token={}) noexcept;
 } // namespace ogi_phylo

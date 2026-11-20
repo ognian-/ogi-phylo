@@ -676,3 +676,78 @@ All exported final bests in this delivery tie the frozen baseline topology, so
 there is no new family-union credit. See the
 [actual delivery record](../ogi-phylo-results/warm-context-portfolio.tlr_4zs0/RESULTS.md)
 for exact inputs, policies, scope limits, costs, independent checks and audits.
+
+### Local family retention and deferred whole publication
+
+The implemented path emits a plain owned ordinary grammar through
+`chart_enrich(FAMILY,SOURCE,WITNESS,"ROOTS",SEED,MODE[,STARTS[,VARIANTS]])`.
+It checks the original whole baseline once, reuses its immutable observations
+and outside responses, and searches each requested carrier locally. Local
+topology leases carry exact fixed-exterior Q but no whole-publication or actual
+UA receipt. Bounded capture may retain exact neutral/near-optimal proposals
+before rollback; strict descent still accepts only an improvement. Count, work,
+byte and graph limits remain explicit, and proposals remain eligible.
+
+Each regional normal union contains the current witness part, retained Source
+variants and bounded useful local outcomes. The final grammar uses the original
+witness scaffold with those local families at one to eight proper pairwise
+disjoint carriers. Duplicate or ancestor/descendant requests refuse the whole
+composition; no hidden subset or additive-score claim is allowed. Construction
+is linear in the admitted scaffold/family geometry, without enumerating a
+Cartesian product. Every local root alternative and literal unary/n-ary shape
+survives. Internal labels may be reference and terminal edges carry original
+absolute observations; stored grammar/sample record costs are not Fitch scores.
+
+The output owns its reference, names, observations and graph after inputs and
+private preparation retire. Success establishes a useful edited grammar with
+the baseline in its span, not a verified whole winner or original-Source bound.
+Existing `chart_free` makes the joint exact choice and freshly assigns/verifies
+a selected whole tree when the price fits. A large full chart may honestly
+refuse while the retained grammar remains useful for sampling/merging. Keep the
+old eager portfolio and its whole-output contract compatible; introduce no
+persistent controller, new joint scorer or provenance registry.
+
+Independent qualification must show local-only authority/zero repeated whole
+publication, bounded neutral diversity, owned retirement, strict overlap and
+observation refusal, and exact joint complementarity. The small two-carrier
+control has baseline 12, individually worse alternatives 13, but joint optimum
+11; scalar marginal addition would be wrong. Real comparisons use d1/d4 and
+startmat, pinning inputs/limits before execution. Report artifact retention,
+regional search, composition, downstream chart and whole publication separately;
+no forced score or timing gain. Root alone builds affected Release/ASan/UBSan,
+then drains Native before actual data. Preserve user bytes and failures; commit
+locally without a push and finish proportionate source/history/link/idle audits.
+
+This frontier is implemented and verified. The independent two-carrier grammar
+has exact joint optimum 11/actual UA 3, compared with baseline 12 and individually
+worse alternatives 13/13. It proves the need for joint choice in that provided
+family, not unrestricted tree-space optimality. Thirty affected Release/ASan/
+UBSan checks pass, including neutral capture, strict composition, ownership after
+input retirement and separate whole verification. The production Source freeze
+is unchanged after review; two narrow independent-fixture corrections are
+preserved with unchanged scientific assertions.
+
+Matched real runs retain d4 14,245/UA0, d1 11,870/UA0 and startmat 59,454/UA2.
+D4 creates a warm family in 1.880 s and charts it exactly in 0.704 s versus a
+3.000 s eager control; d1 costs 2.843 + 0.756 s versus 3.813 s. These are single
+matched observations, with no new lower score. The larger families retain six
+local outcomes each, including selected neutral alternatives. Search caps do
+not prevent complete useful grammar ownership, and exact family charts do not
+turn capped searches into exhaustion certificates.
+
+Startmat retains a 46,597-node / 47,365-edge, 6,208,323-byte warm grammar in
+55.936 s versus 116.633 s eager. It performs zero regional whole publications;
+the eager path spends 62.187 s on them. Emission/composition cost only
+0.008/0.214 s; shared preparation still costs 40.907 s and baseline checks
+9.938 s. The comparison concerns grammar creation, not a newly selected whole
+winner. A 20-million-work probe refuses during preparation with no witness;
+the owned grammar and checked baseline remain useful. Root's accepted-versus-
+published probe-runner error is preserved without a second chart attempt.
+
+Next reduce outside preparation for carrier-variable original patterns while
+preserving exact inactive constants, original multiplicities and actual UA.
+Evaluate an affordable exact joint chart over the connecting scaffold and
+retained alternatives rather than requiring a full startmat chart. Keep plain
+owned grammar outputs and explicit budgets; no new controller/authority layer.
+See [the retained-family delivery record](../ogi-phylo-results/retained-local-families.j0hgrjsq/RESULTS.md)
+for actual inputs, scope, costs, independent proofs and the final audit.

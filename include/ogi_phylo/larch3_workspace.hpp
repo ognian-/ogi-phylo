@@ -64,6 +64,7 @@ struct resident_merger_enrichment_report;
 struct resident_native_chart_part_plan_report;struct resident_native_chart_part_extraction_report;struct resident_native_chart_part_summary_report;
 struct resident_native_chart_context_report;
 struct resident_native_chart_portfolio_report;
+struct resident_native_chart_enrich_report;
 
 // Application owners are independent of the command source/refinement graph.
 // A handle never extends borrowed graph-view lifetimes and is workspace-local.
@@ -3554,6 +3555,13 @@ class workspace {
   bool chart_portfolio(const char*,object_handle source,object_handle witness,const uint64_t* roots,size_t count,
                        uint64_t seed,uint64_t mode,object_handle&,resident_native_chart_portfolio_report&,error&,
                        uint64_t starts=8,uint64_t max_source_variants=8) noexcept;
+  // Owned ordinary whole fixed-scaffold grammar only; no whole tree/score
+  // receipt. All requested original-W carriers must be proper and disjoint.
+  // MODE0 retains Source+witness families, MODE1 random local search, MODE2
+  // warm+random. Explicit chart_free selects and verifies a whole witness later.
+  bool chart_enrich(const char*,object_handle source,object_handle witness,const uint64_t* roots,size_t count,
+                    uint64_t seed,uint64_t mode,object_handle&,resident_native_chart_enrich_report&,error&,
+                    uint64_t starts=8,uint64_t max_source_variants=8) noexcept;
   // One bounded joined enrichment round with two atomic owned publications.
   // Names/slots are distinct and do not replace existing objects. Numeric caps
   // narrow against workspace graph/chart/Fitch/provider limits. Assignment

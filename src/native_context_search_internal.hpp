@@ -3,6 +3,7 @@
 #include <ogi_phylo/rs_tree.hpp>
 #include <ogi/sort.hpp>
 #include "native_context_witness_internal.hpp"
+#include <ogi_phylo/native_context_local.hpp>
 
 namespace ogi_phylo::native_context_detail {
 constexpr uint64_t none=native_context_none,infinity=__UINT64_MAX__/4;
@@ -19,6 +20,7 @@ struct publication_result {
 struct state;
 struct retained_outcome {
   native_context_outcome provenance{};uint64_t root{},key_count{},clade_count{};bool active{};
+  native_context_local_origin local_origin{native_context_local_origin::accepted};
 };
 struct outcome_store {
   memory_budget memory;
@@ -26,7 +28,7 @@ struct outcome_store {
   buffer<uint64_t> keys,clades,order,minimum,stack,children,key,bits,clade_ids,signature;
   retained_outcome records[native_context_max_outcomes]{};
   uint64_t selected[native_context_max_outcomes]{},selected_count{},slots{},leaf_words{},key_stride{},clade_stride{},count{},key_count{},clade_count{};
-  bool active{};
+  bool active{},capturing{},capture_closed{};
   explicit outcome_store(native_context_outcome_limits) noexcept;
   bool take(state&,uint64_t=1) noexcept;void refuse(state&,error) noexcept;
   void release(state&) noexcept;
@@ -35,6 +37,8 @@ struct outcome_store {
   bool distance(state&,const uint64_t*,uint64_t,const uint64_t*,uint64_t,uint64_t&) noexcept;
   bool equal_key(state&,uint64_t,bool&) noexcept;
   void observe(state&,native_context_event_kind,uint64_t,uint64_t) noexcept;
+  void consider(state&,const local_node*,uint64_t,native_context_outcome,native_context_local_origin) noexcept;
+  void capture(state&,uint64_t) noexcept;
   void finish(state&) noexcept;void publish(state&,const load_options&) noexcept;
 };
 struct state {
@@ -53,6 +57,8 @@ struct state {
   native_context_warm_starts warm_plan{};buffer<local_node> warm_nodes;
   uint64_t warm_roots[native_context_max_warm_starts]{},warm_inputs[native_context_max_warm_starts]{},warm_scores[native_context_max_warm_starts]{},warm_count{};
   outcome_store outcomes;
+  native_context_local_policy local_policy{};native_context_local_report* local_report{};
+  uint64_t active_start{},active_step{};
   uint64_t root{},identity_root{},best_root{},slots{},word_count{},base_internal{},current_score{},best_score{},generation{},rng{},began{},outside_constant{};
   bool halted{},preparing{true};
   state(const graph&,uint64_t,memory_budget&,memory_budget&,native_context_limits,native_context_report&,error&,ogi::stop_token) noexcept;
@@ -81,4 +87,8 @@ struct state {
 };
 bool prepare_context_outside(state* const*,size_t,context_work&,uint64_t& shared_work) noexcept;
 bool map_context_tree(const state&,const graph&,buffer<local_node>&,uint64_t&,uint64_t&,context_work&) noexcept;
+bool search_context_local(const state&,const native_context_boundary*,memory_budget&,memory_budget&,native_context_limits,
+    native_context_warm_starts,native_context_local_policy,native_context_local_report&,error&,ogi::stop_token) noexcept;
+bool materialize_context_local(const state&,const native_context_local_topology&,graph&,const load_options&,memory_budget&,
+    uint64_t,native_context_local_materialization_report&,error&,ogi::stop_token) noexcept;
 }

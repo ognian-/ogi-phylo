@@ -642,7 +642,7 @@ for whole publications, in addition to 41.130 s shared preparation. The shared
 20-billion-unit phase ceiling is larger than the earlier refused 2-billion cap;
 these runs do not establish an equal-cap speedup over that refusal.
 
-The next substantial frontier is useful local topology/family retention without
+Those measurements identified useful local topology/family retention without
 whole-tree materialization for every alternative. Keep exact fixed-exterior Q,
 finite ownership/work and fresh whole verification for selected arrivals. Then
 explicitly combine complementary disjoint/neutral alternatives and measure
@@ -657,3 +657,45 @@ publication retry, independent whole checks, Source/test reviews and the
 Family-optimum, whole-witness, completion and exhaustion claims remain distinct.
 Seedtree was not used; the broader scientific enrichment and parity scope remains
 unfinished.
+
+## Owned local families and explicit joint choice
+
+`chart_enrich` now retains local search outcomes and bounded neutral proposals
+without whole-tree publication per outcome. It composes all requested proper,
+pairwise-disjoint carrier families into one owned ordinary fixed-scaffold
+grammar. Exact local Q remains tied to the original witness exterior; it has no
+whole-UA or family-optimum authority. The existing `chart_free` makes the joint
+choice and independently verifies its selected whole tree when affordable.
+Raw internal labels normalize to reference, so mutation-record/sample costs
+must not be read as Fitch scores. Existing eager commands remain compatible.
+
+An independent control has baseline 12 and individually worse alternatives
+13/13, but exact joint optimum 11/actual UA 3. This demonstrates coupling through
+ancestral states even for disjoint carriers. The new composed span retains all
+four coherent parses; no scalar marginal addition or unrestricted optimum is
+claimed. Source and independent math/tests were reviewed separately, and thirty
+affected Release/ASan/UBSan checks pass.
+
+Real d4/d1 warm artifacts retain useful neutral diversity and chart exactly at
+14,245/UA0 and 11,870/UA0. Their paired creation-plus-chart costs are
+1.880 + 0.704 s and 2.843 + 0.756 s versus eager controls 3.000/3.813 s. These
+single observations establish no general speed guarantee or new lower score.
+
+Startmat creates its reusable 6.21 MB grammar in 55.936 s with zero repeated
+regional whole publications, versus 116.633 s eager. The eager control remains
+59,454/UA2. A separately capped 20-million-work chart probe produces no witness;
+there is no full-family optimum or new startmat tree. Independent raw-wire
+checks establish original observations, baseline topology membership and that
+every admitted alternative preserves the exact outside scaffold. All owned
+artifacts survive Source/witness/preparation retirement and reload.
+
+The next dominant cost is shared outside preparation (40.907 s here), followed
+by baseline checks (9.938 s); local emission/composition cost only 0.008/0.214 s.
+Target carrier-variable original patterns with sound inactive constants, and
+investigate an affordable exact joint chart over the connecting scaffold and
+retained alternatives. Preserve honest refusal, ownership and scope boundaries;
+no monolithic-chart or biological-gain gate is required.
+
+See [the delivery record](../ogi-phylo-results/retained-local-families.j0hgrjsq/RESULTS.md)
+and [caller guide](docs/NATIVE-ENRICHMENT.md). Broader scientific enrichment and
+non-ML parity remain unfinished. Seedtree was not used.

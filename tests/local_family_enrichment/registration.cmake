@@ -1,0 +1,18 @@
+add_executable(test_local_family_retention_original tests/local_family_enrichment/local.cpp)
+target_link_libraries(test_local_family_retention_original PRIVATE ogi_phylo)
+add_test(NAME LocalFamilyRetention_Original COMMAND test_local_family_retention_original)
+set_tests_properties(LocalFamilyRetention_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+add_executable(test_local_family_composition_original tests/local_family_enrichment/compose.cpp)
+target_link_libraries(test_local_family_composition_original PRIVATE ogi_phylo)
+add_test(NAME LocalFamilyComposition_Original COMMAND test_local_family_composition_original)
+set_tests_properties(LocalFamilyComposition_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+add_executable(test_local_family_enrichment_original tests/local_family_enrichment/enrich.cpp)
+target_link_libraries(test_local_family_enrichment_original PRIVATE ogi_phylo)
+add_test(NAME LocalFamilyEnrichment_Original COMMAND test_local_family_enrichment_original)
+set_tests_properties(LocalFamilyEnrichment_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+if(Python3_Interpreter_FOUND AND TARGET larch3)
+ add_test(NAME LocalFamilyEnrichment_Frontend COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/local_family_enrichment/frontend.py
+  --executable $<TARGET_FILE:larch3> --fixture-helper $<TARGET_FILE:test_local_family_enrichment_original>)
+ set_tests_properties(LocalFamilyEnrichment_Frontend PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+endif()

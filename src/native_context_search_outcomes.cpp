@@ -35,16 +35,30 @@ void outcome_store::refuse(state& s,error problem) noexcept {
 bool outcome_store::take(state& s,uint64_t amount) noexcept {
   if(!active)return false;
   auto& r=s.report.outcomes;
+  if(capturing){
+    auto& capture=s.local_report->capture;
+    if(capture_closed)return false;
+    if(amount>s.local_policy.capture.max_work-capture.work){
+      capture.work_limited=capture.refused=capture_closed=true;
+      capture.problem={errc::resource_limit,capture.work,"native context neutral capture WORK exhausted"};return false;
+    }
+  }
   if(s.cancellation.stop_requested()){refuse(s,{errc::unsupported,r.work,"native context outcome retention cancelled"});return false;}
-  if(amount>s.limits.outcomes.max_work-r.work){refuse(s,{errc::resource_limit,r.work,"native context outcome work exhausted"});return false;}
-  r.work+=amount;return true;
+  if(amount>s.limits.outcomes.max_work-r.work){
+    if(capturing){
+      auto& capture=s.local_report->capture;capture.work_limited=capture.refused=capture_closed=true;
+      capture.problem={errc::resource_limit,r.work,"native context retention WORK unavailable for neutral capture"};return false;
+    }
+    refuse(s,{errc::resource_limit,r.work,"native context outcome work exhausted"});return false;
+  }
+  r.work+=amount;if(capturing)s.local_report->capture.work+=amount;return true;
 }
 void outcome_store::initialize(state& s) noexcept {
   const auto& l=s.limits.outcomes;
-  if(!s.limits.outcome_sink||l.max_count<=1)return;
+  if((!s.limits.outcome_sink&&!s.local_report)||l.max_count<=1)return;
   auto& r=s.report.outcomes;r.enabled=true;retention_clock elapsed{r};active=true;
   if(l.max_count>native_context_max_outcomes||!l.max_bytes||l.max_bytes==none||!l.max_work||l.max_work==none||
-     l.max_regret==none||!l.max_publication_work||l.max_publication_work==none){
+     l.max_regret==none||(!s.local_report&&(!l.max_publication_work||l.max_publication_work==none))){
     refuse(s,{errc::resource_limit,0,"native context outcome limits are not finite/admissible"});return;
   }
   slots=s.slots;leaf_words=(s.leaves().size()+63)/64;
@@ -110,7 +124,8 @@ bool outcome_store::describe(state& s,const local_node* nodes,uint64_t root) noe
     if(!take(s))return false;const auto id=stack[stack.size()-1];stack.pop();const auto& node=nodes[size_t(id)];
     if(!key.push(node.children?0:1,problem)||!key.push(node.children?node.children:node.witness_leaf,problem)){refuse(s,problem);return false;}
     children.clear();for(auto child=node.first;child!=none;child=nodes[size_t(child)].next){
-      if(!take(s)||!children.push(child,problem)){if(active)refuse(s,problem);return false;}
+      if(!take(s))return false;
+      if(!children.push(child,problem)){if(active)refuse(s,problem);return false;}
     }
     for(size_t i=1;i<children.size();++i){auto j=i;while(j){if(!take(s))return false;if(minimum[size_t(children[j-1])]<minimum[size_t(children[j])])break;
       const auto saved=children[j];children[j]=children[j-1];children[j-1]=saved;--j;}}
@@ -138,18 +153,40 @@ bool outcome_store::distance(state& s,const uint64_t* a,uint64_t ac,const uint64
   if(!take(s,ac-i+bc-j))return false;result+=ac-i+bc-j;return true;
 }
 void outcome_store::observe(state& s,native_context_event_kind origin,uint64_t start,uint64_t step) noexcept {
-  if(!active||origin==native_context_event_kind::start)return;auto& r=s.report.outcomes;retention_clock elapsed{r};++r.candidates;
-  if(s.current_score>s.best_score&&s.current_score-s.best_score>s.limits.outcomes.max_regret){++r.regret_rejected;return;}
-  if(!describe(s,s.nodes.data(),s.root))return;
+  if(!active||origin==native_context_event_kind::start)return;
   const auto& run=s.report.starts[start];
   native_context_outcome candidate{.start=start,.step=step,.generator_seed=run.seed,.score=s.current_score,
     .origin=origin,.stop=run.stop,.completed=run.completed,.complete_neighborhood=run.complete_neighborhood,.sampled_no_gain=run.sampled_no_gain};
+  consider(s,s.nodes.data(),s.root,candidate,origin==native_context_event_kind::finished?native_context_local_origin::finished:native_context_local_origin::accepted);
+}
+void outcome_store::capture(state& s,uint64_t score) noexcept {
+  auto& capture=s.local_report->capture;if(!capture.enabled)return;++capture.examined;
+  if(score!=s.current_score)return;++capture.neutral;
+  if(score>s.best_score&&score-s.best_score>s.local_policy.capture.max_regret){++capture.regret_rejected;return;}
+  if(capture_closed)return;
+  if(!active){capture.refused=capture_closed=true;capture.problem=s.report.outcomes.retention_error;return;}
+  if(capture.attempted>=s.local_policy.capture.max_candidates){
+    capture.count_limited=capture.refused=capture_closed=true;
+    capture.problem={errc::resource_limit,capture.attempted,"native context neutral capture count exhausted"};return;
+  }
+  ++capture.attempted;const auto before=s.report.outcomes.admitted;capturing=true;
+  const auto& run=s.report.starts[s.active_start];
+  // Proposal provenance uses local_origin; no eager acceptance event is claimed.
+  native_context_outcome candidate{.start=s.active_start,.step=s.active_step,.generator_seed=run.seed,.score=score};
+  consider(s,s.nodes.data(),s.root,candidate,native_context_local_origin::neutral_proposal);
+  capturing=false;capture.admitted+=s.report.outcomes.admitted-before;
+  if(!active){capture.refused=capture_closed=true;capture.problem=s.report.outcomes.retention_error;}
+}
+void outcome_store::consider(state& s,const local_node* nodes,uint64_t root,native_context_outcome candidate,native_context_local_origin local_origin) noexcept {
+  if(!active)return;auto& r=s.report.outcomes;retention_clock elapsed{r};++r.candidates;
+  if(candidate.score>s.best_score&&candidate.score-s.best_score>s.limits.outcomes.max_regret){++r.regret_rejected;return;}
+  if(!describe(s,nodes,root))return;
   uint64_t destination=none;
   for(uint64_t i=0;i<s.limits.outcomes.max_count;++i){
     if(!records[i].active){if(destination==none)destination=i;continue;}bool equal{};if(!equal_key(s,i,equal))return;
     if(equal){
-      if(records[i].provenance.score!=candidate.score){refuse(s,{errc::invalid_graph,start,"native context identical retained topology changed score"});return;}
-      ++r.duplicates;if(origin==native_context_event_kind::finished)records[i].provenance=candidate;return;
+      if(records[i].provenance.score!=candidate.score){refuse(s,{errc::invalid_graph,candidate.start,"native context identical retained topology changed score"});return;}
+      ++r.duplicates;if(local_origin==native_context_local_origin::finished){records[i].provenance=candidate;records[i].local_origin=local_origin;}return;
     }
   }
   if(destination==none){
@@ -170,12 +207,12 @@ void outcome_store::observe(state& s,native_context_event_kind origin,uint64_t s
   if(!take(s,slots+key_count+clade_count*leaf_words))return;
   uint64_t copied_total{};
   if(!checked_add(r.copy_bytes,copied,copied_total)){refuse(s,{errc::overflow,r.copy_bytes,"native context outcome copy counter overflows"});return;}
-  for(uint64_t i=0;i<slots;++i)topologies[size_t(destination*slots+i)]=s.nodes[size_t(i)];
+  for(uint64_t i=0;i<slots;++i)topologies[size_t(destination*slots+i)]=nodes[size_t(i)];
   for(uint64_t i=0;i<key_count;++i)keys[size_t(destination*key_stride+i)]=key[size_t(i)];
   for(uint64_t i=0;i<clade_count*leaf_words;++i)clades[size_t(destination*clade_stride+i)]=signature[size_t(i)];
   memory.note_copy(copied);r.copy_bytes=copied_total;
   if(records[destination].active)++r.retired;else ++count;
-  records[destination]={candidate,s.root,key_count,clade_count,true};++r.admitted;
+  records[destination]={candidate,root,key_count,clade_count,true,local_origin};++r.admitted;
 }
 void outcome_store::finish(state& s) noexcept {
   auto& r=s.report.outcomes;r.retained=1;
@@ -185,7 +222,10 @@ void outcome_store::finish(state& s) noexcept {
   for(uint64_t i=0;i<s.limits.outcomes.max_count;++i)if(records[i].active){
     auto& row=records[i];bool same{};if(!equal_key(s,i,same))return;
     if(same&&row.provenance.score!=s.best_score){refuse(s,{errc::invalid_graph,i,"native context primary retained topology changed score"});return;}
-    const bool regret=row.provenance.score>s.best_score&&row.provenance.score-s.best_score>s.limits.outcomes.max_regret;
+    const bool capture_regret=s.local_report&&row.local_origin==native_context_local_origin::neutral_proposal&&
+      row.provenance.score>s.best_score&&row.provenance.score-s.best_score>s.local_policy.capture.max_regret;
+    const bool regret=capture_regret||(row.provenance.score>s.best_score&&row.provenance.score-s.best_score>s.limits.outcomes.max_regret);
+    if(capture_regret)++s.local_report->capture.regret_rejected;
     if(same||regret){if(same)++r.duplicates;else ++r.regret_rejected;row.active=false;--count;++r.retired;continue;}
     if(!distance(s,signature.data(),clade_count,clades.data()+i*clade_stride,row.clade_count,nearest[i]))return;
   }

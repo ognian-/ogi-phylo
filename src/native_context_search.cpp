@@ -114,7 +114,7 @@ bool state::query(uint64_t source,uint64_t destination,bool root_edge,uint64_t& 
   eligible=false;if(!boundary())return false;if(!legal(source,destination,root_edge))return !halted;
   if(report.trials>=limits.max_trials){halted=true;report.stop=native_context_stop::trial_limit;return fail(err,errc::resource_limit,report.trials,"native context trial allowance exhausted");}
   ++report.trials;edit move{};if(!begin(source,destination,move)){rollback(move);return false;}
-  const bool scored=evaluate(move,score);bool retained=false;if(scored)retained=retain_best(score);rollback(move);if(!scored||!retained)return false;eligible=true;return true;
+  const bool scored=evaluate(move,score);bool retained=false;if(scored){retained=retain_best(score);if(retained&&local_report)outcomes.capture(*this,score);}rollback(move);if(!scored||!retained)return false;eligible=true;return true;
 }
 void state::notify(native_context_event_kind kind,uint64_t start,uint64_t step,uint64_t previous,uint64_t cut,uint64_t destination,bool changed) noexcept {
   outcomes.observe(*this,kind,start,step);
@@ -169,17 +169,20 @@ bool state::accept_pair(uint64_t source,uint64_t destination,uint64_t expected,u
   if(changed)++report.root_changes;notify(native_context_event_kind::accepted,start,step,previous,source,destination,changed);return true;
 }
 bool state::full_round(uint64_t start,uint64_t step,bool& improved) noexcept {
+  active_start=start;active_step=step;
   improved=false;uint64_t selected_source=none,selected_target=none,selected_score=current_score;
   for(uint64_t source=0;source<slots;++source)if(nodes[size_t(source)].active&&source!=root)for(uint64_t destination=0;destination<slots;++destination){uint64_t score{};bool eligible{};if(!query(source,destination,true,score,eligible))return false;if(eligible&&score<selected_score){selected_source=source;selected_target=destination;selected_score=score;}}
   if(selected_source==none)return true;improved=true;return accept_pair(selected_source,selected_target,selected_score,start,step,false);
 }
 bool state::nni_round(uint64_t start,uint64_t step,bool& improved) noexcept {
+  active_start=start;active_step=step;
   improved=false;
   for(uint64_t child=0;child<slots;++child){const auto& c=nodes[size_t(child)];if(!c.active||c.children!=2||c.parent==none)continue;const auto parent=c.parent;const auto& p=nodes[size_t(parent)];if(p.children!=2)continue;const auto sibling=p.first==child?nodes[size_t(child)].next:p.first;
     for(auto source=c.first;source!=none;source=nodes[size_t(source)].next){uint64_t score{};bool eligible{};if(!query(source,sibling,false,score,eligible))return false;if(eligible&&score<current_score){improved=true;return accept_pair(source,sibling,score,start,step,true);}}}
   return true;
 }
 bool state::sampled_round(uint64_t start,uint64_t step,bool& improved) noexcept {
+  active_start=start;active_step=step;
   improved=false;
   for(uint64_t source=0;source<slots;++source){if(!nodes[size_t(source)].active||source==root)continue;pool.clear();
     for(uint64_t destination=0;destination<slots;++destination){if(legal(source,destination,false)){if(!pool.push(destination,err))return false;}else if(halted)return false;}

@@ -2,6 +2,7 @@
 #include <ogi_phylo/native_context_search.hpp>
 #include <ogi_phylo/dag_fitch_chart_boundary.hpp>
 #include <ogi_phylo/native_context_witness.hpp>
+#include <ogi_phylo/native_context_local.hpp>
 
 namespace ogi_phylo {
 struct native_context_boundary_limits {
@@ -81,6 +82,47 @@ class native_context_boundary {
   bool search(memory_budget& owner,memory_budget& scratch,graph& output,
       const load_options&,native_context_limits,native_context_warm_starts,
       native_context_report&,error&,ogi::stop_token={}) const noexcept;
+  // Same strict search, warm admission and independent per-call OWNER/SCRATCH
+  // as search(), with NO whole graph or whole publication per outcome. A local
+  // sink is mandatory; limits.outcome_sink must be absent. Retention's finite
+  // existing byte/work/count bounds govern selected extras; primary survives
+  // optional resource retention/capture refusal. Invalid/malformed topology or
+  // a score contradiction refuses local delivery. Neutral capture has separate
+  // finite count/work/regret diagnostics and never accepts a neutral move or
+  // suppresses any proposal's later eligibility. Capture-specific allowance
+  // refusal only stops capture and preserves previous rows. The separate
+  // overall retention allowance may still refuse its optional bank later.
+  // True means the sink accepted a complete exact primary local topology and
+  // any offered extras, possibly after a resource cap. Malformed input,
+  // cancellation or sink refusal returns false; there is no whole authority.
+  // Search/retention allocations and all leases retire before return. Earlier shared
+  // witness/outside work is excluded. Provider/callback non-reentry rules of
+  // search() apply; owned consumer storage uses separately charged providers.
+  bool search_local(memory_budget& owner,memory_budget& scratch,native_context_limits,
+      native_context_warm_starts,native_context_local_policy,native_context_local_report&,
+      error&,ogi::stop_token={}) const noexcept;
+  // Encode only the leased local topology, original target names/absolute leaf
+  // observations and reference under a fresh reference UA. Internal labels are
+  // reference and are not a scored witness. No Fitch/whole score or UA receipt
+  // is produced. SCOPE must be this boundary; exact shape/leaf set is validated.
+  // A consumer-owned immutable copy may be supplied while this same boundary,
+  // shared witness and all original providers remain alive and unchanged.
+  // Output is fresh; its provider and QUERY differ from each other, original
+  // whole, boundary/shared owners and leased-node storage. Numeric WORK is one
+  // finite call allowance. Leased-node storage separation is a caller
+  // precondition: a raw topology borrow does not identify its provider.
+  // Graph allocation/validation have separate byte and
+  // graph caps. Failure leaves output destroy-only and no materialization flag.
+  bool materialize_local_topology(const native_context_local_topology&,graph& output,
+      const load_options&,memory_budget& query,uint64_t max_work,
+      native_context_local_materialization_report&,error&,ogi::stop_token={}) const noexcept;
+  // Deferred single-choice whole publication. Exact scope/leaf set is checked,
+  // followed by the existing fresh whole assignment and independent verify.
+  // CONTEXTUAL_TOTAL must agree; only published&&whole_verified grants a whole
+  // endpoint, with its newly measured actual UA. No additive-gain promise.
+  bool publish_local_topology(const native_context_local_topology&,graph& output,
+      const load_options&,uint64_t max_work,native_context_graft_report&,
+      error&,ogi::stop_token={}) noexcept;
   bool usable() const noexcept;
   dag_fitch_chart_boundary response() const noexcept;
   uint64_t target_leaf_count() const noexcept;

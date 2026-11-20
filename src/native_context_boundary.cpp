@@ -149,6 +149,34 @@ bool native_context_boundary::search(memory_budget& owner,memory_budget& scratch
   if(searched){search.outcomes.finish(search);search.outcomes.publish(search,options);}
   return true;
 }
+bool native_context_boundary::search_local(memory_budget& owner,memory_budget& scratch,native_context_limits limits,
+    native_context_warm_starts warm,native_context_local_policy policy,native_context_local_report& report,error& err,ogi::stop_token stop) const noexcept {
+  if(!usable()){report=native_context_local_report{};return fail(err,errc::invalid_graph,0,"local context boundary is unavailable");}
+  return native_context_detail::search_context_local(state_->preparation,this,owner,scratch,limits,warm,policy,report,err,stop);
+}
+bool native_context_boundary::materialize_local_topology(const native_context_local_topology& local,graph& output,
+    const load_options& options,memory_budget& query,uint64_t max_work,native_context_local_materialization_report& report,error& err,ogi::stop_token stop) const noexcept {
+  if(!usable()||local.scope!=this){report=native_context_local_materialization_report{};return fail(err,errc::invalid_graph,0,"local topology belongs to another prepared boundary");}
+  return native_context_detail::materialize_context_local(state_->preparation,local,output,options,query,max_work,report,err,stop);
+}
+bool native_context_boundary::publish_local_topology(const native_context_local_topology& local,graph& output,
+    const load_options& options,uint64_t max_work,native_context_graft_report& report,error& err,ogi::stop_token stop) noexcept {
+  report=native_context_graft_report{};err={};
+  if(!usable()||local.scope!=this||!finite(max_work)||local.contextual_total>=native_context_detail::infinity)
+    return fail(err,errc::invalid_graph,0,"local topology whole publication needs exact prepared scope and finite bounds");
+  auto& prepared=state_->preparation;
+  if(prepared.shared_witness&&options.memory==&prepared.shared_witness->owner)
+    return fail(err,errc::invalid_graph,0,"local topology whole output aliases shared observations");
+  report.attempted=true;prepared.cancellation=stop;
+  struct footer {native_context_detail::state& state;native_context_graft_report& report;ogi::stop_token stop;~footer(){state.cancellation={};report.cancelled=stop.stop_requested();}} finish{prepared,report,stop};
+  native_context_detail::publication_result publication{};
+  const bool published=prepared.publish_local(local.nodes,local.node_count,local.root,local.contextual_total,output,options,max_work,publication,err);
+  report.local_nodes=local.node_count;report.local_leaves=prepared.leaf_ids.size();
+  report.publication_work=publication.work;report.publication_ns=publication.ns;report.copy_bytes=publication.copy_bytes;
+  report.assignment=publication.assignment;report.verification=publication.verification;report.published=publication.published;report.whole_verified=publication.whole_verified;
+  if(published){report.total=publication.score;report.ua=publication.ua_score;}
+  return published;
+}
 bool native_context_boundary::publish_local_tree(const graph& local,uint64_t expected_total,
     graph& output,const load_options& output_options,uint64_t max_work,
     native_context_graft_report& report,error& err,ogi::stop_token stop) noexcept {

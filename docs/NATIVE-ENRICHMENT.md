@@ -696,6 +696,144 @@ and warm-start admission in
 [`native_context_search.hpp`](../include/ogi_phylo/native_context_search.hpp).
 The existing single-region and reference-local chart controls remain supported.
 
+## Retained local families and explicit joint charting
+
+```larch3
+chart_enrich(FAMILY, SOURCE, WITNESS, "ROOTS", SEED, MODE);
+chart_enrich(FAMILY, SOURCE, WITNESS, "ROOTS", SEED, MODE, STARTS);
+chart_enrich(FAMILY, SOURCE, WITNESS, "ROOTS", SEED, MODE, STARTS, VARIANTS);
+```
+
+`chart_enrich` publishes **one owned ordinary whole fixed-scaffold grammar**.
+It retains bounded local alternatives without constructing and whole-verifying
+a whole tree for each outcome. It performs no chart solve and returns no
+selected whole tree, family optimum, TOTAL or actual-UA receipt. `FAMILY` is a
+fresh ordinary merged-result name, usable by existing sampling, merging and
+chart commands after publication. It needs one output allowance;
+`--chart-outputs 0` refuses this publication path before native work.
+The main response identifies `output_kind=ordinary_fixed_scaffold_family` and
+`scope=fixed_witness_scaffold_grammar`.
+
+`ROOTS` uses the quoted one-to-eight Source-runtime-ID format above. Every
+requested clade must match the original frozen whole witness exactly and map
+to a distinct proper inner carrier, containing at least two but fewer than all
+whole-witness leaves. The carriers must be pairwise disjoint. Duplicate,
+nested or overlapping requests refuse the entire operation; no hidden subset
+is selected and no target is enlarged to an ancestor. The witness stays frozen
+through all local searches and composition.
+
+| Control | Meaning for `chart_enrich` |
+|---|---|
+| `MODE=0` | Retain Source variants and the mandatory witness part only; perform no local search or chart. |
+| `MODE=1` | Add identity and random local search outcomes. |
+| `MODE=2` | Add identity, admitted warm starts and random local search outcomes. |
+| `STARTS` | Total starts per searched region, default 8, valid 1..8. |
+| `VARIANTS` | Retained same-clade Source variants, default 8, valid 1..16. |
+
+Each local family normal-unions its mandatory witness identity part, retained
+Source variants and available selected local arrivals. Strict search and warm
+admission retain the portfolio's semantics. Optional neutral capture adds
+eligible proposals whose exact Q equals that restart's own current Q and is
+within the declared regret of the best Q so far. Capture defaults to at most
+32 candidate attempts, one million work units and regret 8; existing outcome
+count, byte, work and final-regret checks also apply. This captures alternatives
+without accepting neutral trajectory moves or removing a proposal's later
+eligibility. A dedicated capture-quota refusal stops further optional capture
+while preserving strict search, the primary local best and previously retained
+rows. An overall outcome-retention-store resource refusal releases its optional
+bank while preserving strict search and the primary local best. Invalid topology
+or a score contradiction refuses local delivery.
+
+The local sink receives one synchronous immutable batch: primary first, then
+selected extras. Local node IDs carry no Source identity; terminals retain
+original whole-witness leaf IDs. Leases expire when the sink returns. A native
+consumer can copy topology into separately budgeted immutable storage or emit
+and normal-union local graphs before returning. It cannot retain the lease,
+mutate invocation providers or publish a whole-score claim from it.
+
+Composition splices every local root alternative into its fixed carrier slot
+in the witness scaffold. It preserves the unchanged unary/n-ary exterior,
+original reference, terminal names and absolute observations, with no Cartesian
+enumeration of joint trees. Internal labels are normalized to reference states;
+terminal edges encode absolute observations. These stored labels, mutation
+record counts and ordinary sample-record scores are **not Fitch scores**.
+Response fields `family_mutation_records` and `family_allele_records` are
+literal normalized record counts.
+
+Read the resulting authorities separately:
+
+| Receipt | Scope |
+|---|---|
+| `family_available` | Both native `family_published` and workspace `published` hold: a complete independently owned ordinary grammar is available. |
+| `contains_checked_witness` | The checked witness topology and original terminal observations occur in its topology span; its old labeled internal parse need not survive normalization. |
+| Checked baseline TOTAL/UA | The original whole witness was freshly assigned and independently verified once; this is baseline authority only. |
+| `local_q_available[i]`, `local_q[i]` | An actually delivered historical single-carrier endpoint was evaluated under that carrier's frozen exterior. No whole UA is available, and this is neither a local-family optimum nor a joint parse. |
+| `completed` | The declared joined work completed; a valid capped local search can still publish a sound grammar with this false. |
+
+Local Q includes the frozen exterior mathematically, but supplies no canonical
+whole-tree assignment/verification receipt. Regional Q values are nonadditive.
+The output's `whole_score_available`, `whole_verified`, `source_bound_available`
+and `original_source_membership_available` remain false. The edited grammar is
+not a labeled parse or bound of the original `SOURCE`. `local_families`,
+`local_outcomes` and `neutral_outcomes` count retained families/outcomes, not
+the number of complete parses or an enumerated Cartesian product.
+`chart_enrich_region` rows carry the historical local endpoint receipts.
+The main row has no whole `total` or `best_total`; whole-publication counts and
+`family_optimum_available` remain zero/unavailable.
+
+Local-family storage defaults to 512 MiB across all retained families at once.
+`local_emission_work` defaults to 100 million cumulative units across every
+local emission, without a per-outcome refill. Composition has separate finite
+node, edge and cumulative work caps; native defaults are one million nodes,
+four million edges and one billion work units. Shared preparation, local search,
+retention, emission, composition and final output retain separate finite
+allowances and cost fields. Admission includes all simultaneously held local
+families, shared preparation, active search/scratch and output overlap.
+The workspace narrows local search, capture and extraction work against
+`--chart-work`; local emission and composition each narrow independently
+against `--max-node-site-work`. There is no embedded chart on this path.
+
+Every requested family must actually contain its witness identity and remain
+owned and sound. A valid search cap may leave useful grammar output; structural,
+extraction, merge, missing-family or composition failure publishes no partial
+or subset artifact. Failed output is destroy-only. After success the whole
+grammar owns its bytes and genomes and survives retirement of every input and
+preparation owner. Native callers keep those providers immutable and alive
+through composition, using fresh output and separate query providers. External
+whole-checkpoint sinks are unsupported on this path.
+
+Select and verify a joint whole witness explicitly with
+[`chart_free`](NATIVE-DAG-CHART.md). For example, after selecting two disjoint
+roots reported as 12 and 27 in the current Source generation:
+
+```larch3
+chart_enrich(family, source, baseline, "12,27", 17, 2, 8, 8);
+validate(family);
+save(family, "enriched-family.pb");
+chart_free(winner, family);
+save(winner, "winner.pb");
+```
+
+The joint chart chooses among the grammar's coherent combinations, then freshly
+assigns and independently verifies a selected whole output when its separate
+finite policy permits. Its exact value, materialized parse and published whole
+witness remain separate results. A large full chart may refuse while the
+previously published grammar remains useful for later sampling, merging or a
+separately bounded chart. Keep the checked baseline independently available.
+These commands use normal script, REPL and framed-session dispatch.
+
+The native joined contract is
+[`native_context_chart.hpp`](../include/ogi_phylo/native_context_chart.hpp),
+with copied workspace reports in
+[`larch3_native_chart_enrich.hpp`](../include/ogi_phylo/larch3_native_chart_enrich.hpp).
+Local leases/capture are defined in
+[`native_context_local.hpp`](../include/ogi_phylo/native_context_local.hpp),
+local emission and deferred single-choice whole publication in
+[`native_context_boundary.hpp`](../include/ogi_phylo/native_context_boundary.hpp),
+and fixed-scaffold composition in
+[`native_context_compose.hpp`](../include/ogi_phylo/native_context_compose.hpp).
+Existing eager whole-output context and portfolio calls retain their contracts.
+
 ## Policies, ownership and native entry points
 
 The round's automatic target defaults remain a 32..96-leaf band, eight hot

@@ -3,6 +3,7 @@
 
 namespace ogi_phylo {
 namespace native_context_detail {struct witness_data;}
+struct native_context_family_part;struct native_context_compose_limits;struct native_context_compose_report;
 struct native_context_witness_limits {
   uint64_t max_nodes{1000000},max_classes{1000000},max_work{600000000000ULL};
 };
@@ -20,6 +21,8 @@ struct native_context_witness_report {
 // Failed initialization releases partial ownership and permits another attempt.
 class native_context_witness {
   friend class native_context_boundary;
+  friend bool compose_native_context_families(const native_context_witness&,const native_context_family_part*,size_t,
+      graph&,const load_options&,memory_budget&,native_context_compose_limits,native_context_compose_report&,error&,ogi::stop_token) noexcept;
   native_context_detail::witness_data* data_{};memory_budget* memory_{};
  public:
   native_context_witness() noexcept=default;
@@ -32,6 +35,13 @@ class native_context_witness {
   bool usable() const noexcept;
   // Exact borrowed graph-object identity, never payload-ID or clone equality.
   bool is_for(const graph&) const noexcept;
+  // Read-only whole-request check on this original immutable TREE:1..8 proper
+  // inner carriers, >=2 and fewer than all whole leaves, distinct and pairwise
+  // nonancestor. No subset selection or new preparation. WORK is this call's
+  // actual cumulative prefix (also on failure); positive finite MAX_WORK.
+  // IDs are copied before WORK is reset and may alias that output.
+  bool disjoint_carriers(const uint64_t*,size_t,uint64_t max_work,uint64_t& work,
+      error&,ogi::stop_token={}) const noexcept;
   // Exact reference/name/absolute-genome match and deepest complete proper
   // inner carrier. Reuses owned sorted names and ancestry/count indexes; local
   // internal labels are irrelevant. LOCAL must be a finalized bounded part.
