@@ -48,7 +48,9 @@ constexpr expression_policy expression_policies[]{
   {3,uint8_t(sampled_round_numeric_word),uint8_t(sampled_round_count_word),false},
   {3,uint8_t(sampled_round_numeric_word),uint8_t(locus_parallel_count_word),false},
   // Four names1..8 and four expressions9..12; query13/environment14/count15.
-  {4,9,15,false}
+  {4,9,15,false},
+  // Three names1..6, quoted ROOTS7, expressions8..11/count12, query13/env14.
+  {3,8,12,false}
 };
 constexpr predicate rs_context_matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_context)},

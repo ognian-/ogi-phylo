@@ -1,6 +1,7 @@
 #pragma once
 #include <ogi_phylo/native_context_search.hpp>
 #include <ogi_phylo/dag_fitch_chart_boundary.hpp>
+#include <ogi_phylo/native_context_witness.hpp>
 
 namespace ogi_phylo {
 struct native_context_boundary_limits {
@@ -17,6 +18,10 @@ struct native_context_graft_report {
   uint64_t total{},ua{},publication_ns{};
   fitch_metrics assignment{};fitch_validation_metrics verification{};
   bool attempted{},published{},whole_verified{},cancelled{};
+};
+struct native_context_boundary_batch_report {
+  uint64_t requested{},prepared{},work{},shared_dp_work{},prepare_ns{};
+  bool attempted{},completed{},cancelled{};
 };
 // Exact reusable response for a fixed proper inner carrier of one ordinary
 // whole witness. This uses the existing context-search preparation, without
@@ -48,6 +53,34 @@ class native_context_boundary {
   bool initialize(const graph& witness,uint64_t carrier,memory_budget& owner,
       memory_budget& scratch,native_context_boundary_limits,
       native_context_boundary_report&,error&,ogi::stop_token={}) noexcept;
+  // SHARED and its immutable original whole graph outlive this boundary.
+  // This single-carrier report includes its performed shared-DP work once.
+  bool initialize(const native_context_witness& shared,uint64_t carrier,memory_budget& owner,
+      memory_budget& scratch,native_context_boundary_limits,
+      native_context_boundary_report&,error&,ogi::stop_token={}) noexcept;
+  // One bounded whole-DP stream per original pattern feeds all carriers.
+  // Outputs are distinct unused owners, count1..8, and carriers are distinct.
+  // All preparation is charged to OWNER; no per-region search frontier remains.
+  // WORK is cumulative across the batch, excluding SHARED's earlier work.
+  // batch.work includes shared_dp_work once plus carrier-local report.work;
+  // individual reports exclude shared DP, and their prepare_ns stays zero.
+  // Failure resets every newly prepared output, retaining reports only.
+  static bool initialize_batch(const native_context_witness& shared,const uint64_t* carriers,
+      native_context_boundary* const* outputs,size_t count,memory_budget& owner,
+      memory_budget& scratch,native_context_boundary_limits,native_context_boundary_report* reports,
+      native_context_boundary_batch_report&,error&,ogi::stop_token={}) noexcept;
+  // New call-local mutable search state borrows this fixed prepared response.
+  // Its own finite OWNER/SCRATCH own all planes, ranked seeds and caches, which
+  // are pairwise distinct from each other, boundary/shared owners, whole input
+  // and every warm candidate provider. Output differs from all those providers.
+  // retire before return. Newly performed work is counted once; earlier shared
+  // witness/outside work is excluded and explicitly marked reused. All starts
+  // share supplied work/trial/accept allowances; rounds remain per start.
+  // Failed/capped attempts do not alter this boundary or refill another call's
+  // limits. Old whole-verified checkpoint/publication semantics apply.
+  bool search(memory_budget& owner,memory_budget& scratch,graph& output,
+      const load_options&,native_context_limits,native_context_warm_starts,
+      native_context_report&,error&,ogi::stop_token={}) const noexcept;
   bool usable() const noexcept;
   dag_fitch_chart_boundary response() const noexcept;
   uint64_t target_leaf_count() const noexcept;

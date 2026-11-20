@@ -6,6 +6,26 @@ enum class native_context_engine : uint8_t {automatic,full,incremental};
 enum class native_context_stop : uint8_t {none,plateau,sampled_no_gain,round_limit,work_limit,trial_limit,accept_limit,time_limit,cancelled,memory_limit,publication_failure,invalid};
 enum class native_context_event_kind : uint8_t {start,accepted,finished};
 inline constexpr uint64_t native_context_none=__UINT64_MAX__,native_context_max_starts=8;
+inline constexpr uint64_t native_context_max_warm_candidates=16,native_context_max_warm_starts=3;
+enum class native_context_start_kind : uint8_t {identity,warm,random};
+// Call-only immutable local ordinary TREE leases. Local internal labels/scores
+// have no authority. Every candidate is mapped by exact reference/named leaves/
+// absolute genomes and repriced under the fixed exterior. Malformed candidates
+// refuse the request. Exact rooted duplicates (including identity) and candidates
+// above the best identity/candidate Q plus MAX_REGRET are omitted before ranking
+// by score/input ordinal. At most MAX_ADMITTED (0..3) consume starts; random trees
+// fill the remainder of limits.starts TOTAL (zero retains the engine default).
+// Identity is always0. Omissions consume work/diagnostics, never start slots.
+// A complete exact pool best may publish before descent after a later resource
+// cap; a malformed later candidate still refuses the request with no output.
+// No proposal-topology score cache is introduced; proposals remain eligible.
+struct native_context_warm_starts {
+  const graph* const* candidates{};uint64_t count{},max_admitted{3},max_regret{8};
+};
+struct native_context_warm_candidate_report {
+  uint64_t score{},start{native_context_none};
+  bool mapped{},scored{},duplicate{},regret_rejected{},admitted{};
+};
 // Immediate read-only callback topology lease. witness_leaf is the original
 // witness node ID for a terminal, none otherwise. Internal IDs are local to
 // this invocation/start; no graph SOURCE identity is implied.
@@ -73,6 +93,7 @@ struct native_context_limits {
   native_context_outcome_sink outcome_sink{};void* outcome_context{};
 };
 struct native_context_start_report {
+  native_context_start_kind kind{native_context_start_kind::identity};uint64_t input{native_context_none};
   uint64_t seed{},initial_score{},final_score{},rounds{},trials{},accepted{},nni_accepted{},spr_accepted{};
   native_context_stop stop{native_context_stop::none};
   bool started{},duplicate{},completed{},complete_neighborhood{},sampled_no_gain{};
@@ -81,13 +102,17 @@ struct native_context_report {
   native_context_engine engine{native_context_engine::automatic};native_context_stop stop{native_context_stop::none};
   error stop_error{};
   native_context_start_report starts[native_context_max_starts]{};
+  native_context_warm_candidate_report warm[native_context_max_warm_candidates]{};
+  // random_starts is the scheduled fill count; starts[].kind/started expose
+  // actual execution, while starts[].duplicate distinguishes skipped descent.
+  uint64_t warm_candidates{},warm_scored{},warm_duplicates{},warm_regret_rejected{},warm_admitted{},random_starts{};
   uint64_t target{},target_leaves{},target_nodes{},classes{},active_patterns{},pattern_words{};
   uint64_t requested_starts{},started{},distinct_starts{},completed_starts{},initial_score{},score{},ua_score{};
   uint64_t trials{},accepted{},nni_accepted{},spr_accepted{},root_changes{},work{},preparation_work{},search_work{};
   uint64_t baseline_constant{},copy_bytes{},cache_hits{},publication_work{},prepare_ns{},search_ns{},publication_ns{},total_ns{};
   fitch_metrics assignment{};fitch_validation_metrics verification{};
   native_context_outcome_report outcomes{};
-  bool attempted{},prepared{},completed{},published{},improved{},cancelled{},whole_verified{};
+  bool attempted{},prepared{},completed{},published{},improved{},cancelled{},whole_verified{},reused_whole_observations{},reused_outside{};
 };
 // One native ordinary TREE, exact immutable exterior and original terminal
 // observations. Caller establishes original-observation provenance (including

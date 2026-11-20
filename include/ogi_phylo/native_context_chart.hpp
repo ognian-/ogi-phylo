@@ -12,22 +12,26 @@ using native_context_chart_sink=bool(*)(void*,const graph&,const native_context_
 struct native_context_chart_policy {
  native_chart_part_extraction_limits extraction{};dag_fitch_chart_limits chart{};native_context_boundary_limits boundary{};
  native_context_limits enrichment{.max_target_leaves=2048,.max_work=2000000000,.max_trials=1000000,.outcomes={.max_count=3}};
- fitch_options assignment{};uint64_t max_source_variants{8},matching_work{100000000},graft_work{600000000000ULL};
+ fitch_options assignment{};uint64_t warm_sample_limit{8},max_source_variants{8},matching_work{100000000},graft_work{600000000000ULL};
  uint64_t role_bytes{uint64_t{128}<<20},merge_bytes{uint64_t{512}<<20},aggregate_bytes{uint64_t{8}<<30};
- bool enrich{true};native_context_chart_sink checkpoint_sink{};void* checkpoint_context{};
+ bool enrich{true},warm_starts{};native_context_chart_sink checkpoint_sink{};void* checkpoint_context{};
 };
 struct native_context_chart_report {
- native_context_chart_stage stage{native_context_chart_stage::none};native_context_chart_producer producer{native_context_chart_producer::none};error deferred_error{},sink_error{};
+ native_context_chart_stage stage{native_context_chart_stage::none};native_context_chart_producer producer{native_context_chart_producer::none};error deferred_error{},sink_error{},warm_sampling_error{};
  native_chart_part_extraction_report initial_extraction{};native_context_boundary_report boundary{};
  dag_fitch_chart_metrics chart{};dag_fitch_chart_witness_metrics materialization{};native_context_graft_report graft{};native_context_report enrichment{};
  fitch_metrics witness_assignment{};fitch_validation_metrics witness_verification{};
  uint64_t source_root{},witness_carrier{__UINT64_MAX__},part_leaves{},baseline_total{},baseline_ua{},whole_total{},whole_ua{};
  uint64_t source_variants_available{},source_variants_retained{},source_variant_roots[native_context_chart_variant_capacity]{};
+ uint64_t warm_candidates{},warm_sampling_failures{},warm_sampling_ns{},warm_sampling_copy_bytes{};
  uint64_t local_inputs{},context_inputs{},matching_work{},extraction_work{},extraction_validation_ns{},reserved_bytes{},private_peak_bytes{},private_copy_bytes{},total_ns{};
+ // When reused, copied assignment/verification/boundary metrics describe the
+ // once-shared receipt; their timings are not newly performed regional work.
+ bool witness_check_reused{},boundary_preparation_reused{};
  bool attempted{},witness_verified{},observations_verified{},clade_matched{},variants_truncated{},local_union_complete{},local_family_contains_witness{},boundary_ready{},materialized{},whole_verified{},published{},improved{},completed{},cancelled{};
  bool graft_family_optimum_available{},source_bound_available{},original_source_membership_available{},checkpoint_sink_called{},checkpoint_sink_succeeded{},copy_counter_saturated{};
 };
-// Reserve twelve private ROLE limits, local MERGE, optional retention and output.
+// Reserve thirteen private ROLE limits, local MERGE, optional retention and output.
 // Caller charges held input ownership separately. Bad policy preserves BYTES.
 bool native_context_chart_reservation(const native_context_chart_policy&,uint64_t output_limit,uint64_t&,error&) noexcept;
 // Mandatory current whole WITNESS is freshly reassigned in the already reserved
@@ -73,4 +77,72 @@ bool native_context_chart_reservation(const native_context_chart_policy&,uint64_
 bool run_native_context_chart(const graph& source,const graph& current_witness,uint64_t source_root,
  graph& output,const load_options& output_options,native_context_chart_policy,
  native_context_chart_report&,error&,ogi::stop_token={}) noexcept;
+// One invocation, at most eight explicit Source-runtime roots and ORIGINAL
+// frozen WITNESS throughout. Shared observations/name join/outside preparation
+// is private to this call; no caller-forgeable verification receipt is accepted.
+// Regions are independent fixed-exterior searches, never implicit rebases or a
+// joint optimum. Repeated/nested/overlapping roots are legal and stay explicit.
+inline constexpr size_t native_context_portfolio_capacity=8;
+struct native_context_portfolio_policy {
+ native_context_chart_policy region{};
+ native_context_witness_limits witness{};
+ // Independent finite allowance for EACH shared phase (witness preparation
+ // and one outside batch); this never raises any regional search/chart cap.
+ // Their summed SHARED_WORK may exceed this scalar; no aggregate cap is claimed.
+ uint64_t shared_work_limit{20000000000ULL};
+ // Shared witness owner, one region, retained best and current candidate are
+ // charged simultaneously. Each regional phase keeps its own declared cap.
+ uint64_t shared_bytes{uint64_t{128}<<20},boundary_bytes{uint64_t{128}<<20},retained_bytes{uint64_t{256}<<20};
+ uint64_t aggregate_bytes{uint64_t{16}<<30};
+};
+struct native_context_portfolio_report {
+ native_context_chart_report regions[native_context_portfolio_capacity]{};
+ error region_errors[native_context_portfolio_capacity]{},deferred_error{};
+ native_context_witness_report shared_witness{};native_context_boundary_batch_report boundary_batch{};
+ fitch_metrics witness_assignment{};fitch_validation_metrics witness_verification{};
+ uint64_t requested{},attempted{},skipped{},completed_regions{},capped_regions{},published_regions{};
+ uint64_t baseline_total{},baseline_ua{},best_total{},best_ua{},best_region{__UINT64_MAX__};
+ uint64_t planning_work{},planning_extraction_work{},planning_validation_ns{},planning_ns{};
+ uint64_t shared_work_limit{},shared_work{},shared_prepare_ns{},shared_peak_bytes{},shared_copy_bytes{};
+ uint64_t metered_work{},reserved_bytes{},private_peak_bytes{},private_copy_bytes{},total_ns{};
+ bool attempted_call{},witness_verified{},observations_verified{},published{},whole_verified{},improved{},completed{},cancelled{},copy_counter_saturated{},work_counter_saturated{};
+};
+// Finite aggregate reservation includes all simultaneously held role LIMITS,
+// not just current usage. BYTES and output/report are unchanged on bad policy.
+bool native_context_portfolio_reservation(const native_context_portfolio_policy&,
+ uint64_t output_limit,uint64_t&,error&) noexcept;
+// ROOTS is a call-borrowed array of 1..8 Source-runtime node IDs. MODE is set
+// through region.enrich/warm_starts: chart only, random only, or warm+random.
+// !region.enrich ignores the nonoperative warm flag and performs no warm work.
+// Warm mode draws region.warm_sample_limit local minimum-record trees (default8,
+// valid1..16), fairly distributed over retained Source variants with seeded
+// repeated tie draws when variants are fewer than the pool, then uses
+// exact coupled WHOLE Q to rank/dedup against identity. Up to min(3,starts-1)
+// within regret8 of the BEST exact Q among identity and all scored candidates
+// are admitted; identity is restart0 and random starts fill the declared
+// total region.enrichment.starts (0 means8). Rejected/duplicate seeds consume
+// work but no restart. A failed warm sampling prepass leaves high-level
+// COMPLETED false even if all random-filled restarts finish; its cause is
+// retained separately. Malformed/incompatible seed graphs refuse that region.
+// WITNESS is freshly assigned/verified once; original runtime IDs are retained.
+// Best is min(checked baseline, every independently whole-verified region),
+// with deterministic earlier ties. Later refusal/cancellation preserves this
+// owned checked best. False grants no output authority. A true baseline-only
+// result may be incomplete. Per-region errors and caps remain visible; no
+// addition of overlapping gains or Source/global bound transfer is permitted.
+// METERED_WORK is a saturating sum of shared preparation and reported regional
+// matching/extraction/boundary/chart/search/retention/publication numerical work;
+// saturation sets WORK_COUNTER_SATURATED. It is not total CPU instructions:
+// graph validation/allocation, min-sampling and full-Fitch work have separate
+// finite graph/provider/site admission limits. No aggregate numeric work
+// hardceiling is claimed: <=8 regions and finite phase caps bound the work.
+// Source/Witness/roots remain immutable; output fresh and providers distinct.
+// All private owners retire before return. No borrowed preparation escapes.
+// Optional region sink is invoked for each successful regional whole output,
+// at most once per region; sink refusal preserves that owned candidate but
+// makes the portfolio incomplete. No implicit normal union is performed.
+bool run_native_context_chart_portfolio(const graph& source,const graph& witness,
+ const uint64_t* roots,size_t count,graph& best,const load_options&,
+ native_context_portfolio_policy,native_context_portfolio_report&,error&,
+ ogi::stop_token={}) noexcept;
 } // namespace ogi_phylo

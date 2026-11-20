@@ -12,6 +12,8 @@ adds finite gain/growth admission and a neutral reserve.
 chart cost calibration. Their scores retain their own local reference-UA scope.
 The [coupled regional chart](#exterior-coupled-regional-chart) instead keeps an
 exact frozen-exterior objective and can publish a freshly checked whole output.
+Its [bounded portfolio](#frozen-witness-regional-portfolio) shares preparation
+across regions and admits near-optimal local restart seeds.
 
 ```larch3
 grammar_price(SOURCE);
@@ -519,7 +521,7 @@ The native policy defaults to at most eight same-clade Source variants, with a
 hard capacity of sixteen. Optional enrichment is enabled with two billion local
 work units, one million trials and three outcomes; explicit native policies
 can disable it. These are finite declared controls, not a promise of a strict
-improvement. Native reservation includes twelve private role limits, the local
+improvement. Native reservation includes thirteen private role limits, the local
 merger, enabled retention and the output limit; held input ownership is charged
 separately. Defaults are 128 MiB per role, 512 MiB for local merge and an 8 GiB
 aggregate policy ceiling.
@@ -567,6 +569,133 @@ lease; a normal merger may consume it before return. It cannot retain the
 lease or mutate invocation providers. All inputs/providers remain pinned for
 the joined calls, while a published output owns its storage independently.
 
+## Frozen-witness regional portfolio
+
+```larch3
+chart_portfolio(BEST, SOURCE, WITNESS, "ROOTS", SEED, MODE);
+chart_portfolio(BEST, SOURCE, WITNESS, "ROOTS", SEED, MODE, STARTS);
+chart_portfolio(BEST, SOURCE, WITNESS, "ROOTS", SEED, MODE, STARTS, VARIANTS);
+```
+
+`ROOTS` is a quoted comma-separated list of one to eight decimal Source-runtime
+root IDs from the same current `SOURCE` generation. Whitespace around IDs is
+allowed. Each root must satisfy the proper-clade and exact witness-match
+requirements of `chart_context`. Root order, repeats, nesting and overlap
+remain explicit; the portfolio is not a disjointness claim. The remaining
+controls accept ordinary checked integer expressions. `SEED` controls
+reproducible sampling and search.
+
+| Control | Meaning |
+|---|---|
+| `MODE=0` | Chart the selected local families without context restarts. |
+| `MODE=1` | Use the witness identity start followed by random binary starts. |
+| `MODE=2` | Use identity, admitted near-optimal local seeds and remaining random starts. |
+| `STARTS` | Total starts per region, including identity and warm starts; default 8, valid 1..8. |
+| `VARIANTS` | Retained same-clade Source variants per region; default 8, valid 1..16. |
+
+Every region uses the **same original frozen `WITNESS`**, its observations and
+its carrier-specific outside response. A winner from an earlier region does
+not rebase a later region. `BEST` owns the minimum of the freshly assigned and
+independently verified baseline and all verified regional arrivals; earlier
+ties win. Retain the original baseline while inspecting receipts. A later cap,
+refusal or cancellation preserves an already available checked best, while
+completion and regional errors remain separate. A successful baseline-only
+result can therefore be incomplete; a false return grants no output authority.
+`--chart-outputs 0` refuses before native work: the command publishes one `BEST`.
+
+Warm mode draws a bounded pool of local minimum-record trees, fairly
+distributed across retained Source variants, with seeded repeated tie draws
+when there are fewer variants than pool slots. The native pool defaults to
+eight candidates and accepts a policy limit of 1..16. Each candidate is matched
+by exact reference, named leaves and absolute genomes, then repriced under the
+region's exact frozen exterior. Its stored local labels or reference-local
+score supply no whole-score authority.
+
+Exact rooted duplicates, including identity, are omitted before restart
+admission. Candidates are ranked by exact coupled whole objective and input
+order. At most `min(3, STARTS-1)` candidates within regret 8 of the best score
+among identity and all scored candidates become warm starts. Identity remains
+restart zero; random starts fill the remaining total. Rejected or duplicate
+seeds consume work but no restart slots. This deduplication does not suppress
+later search proposals. A failed warm-sampling prepass leaves the portfolio
+incomplete even if the random-filled starts finish; its error remains visible.
+Malformed or incompatible seed graphs refuse that region.
+
+Shared preparation freshly assigns and verifies the whole witness once. An
+immutable observation/name/ancestry owner uses a sorted exact name join, and
+one bounded outside batch shares whole-pattern DP across the matched carriers.
+Region reports mark `witness_check_reused` and
+`boundary_preparation_reused`: their copied assignment, verification and
+boundary metrics are receipts for shared work, not new regional timings.
+`boundary_new_work=0` identifies a reused regional boundary receipt. Count the
+batch's `shared_dp_work` once. A preparation owner by itself is not a whole
+verification receipt. Historical regional receipts do not establish ownership
+of the final `BEST`; read its publication fields separately.
+
+The native `shared_work_limit` defaults to 20 billion units and separately
+caps shared witness preparation and the single outside batch. Their summed
+`shared_work` can exceed this scalar; it is not an aggregate invocation cap.
+The workspace narrows this shared limit against `--max-node-site-work`.
+Regional chart, matching, per-extraction-attempt and search allowances retain
+their captured `--chart-work` ceilings. In `chart_portfolio`, the independent
+`enrichment.max_publication_work`, `enrichment.outcomes.max_publication_work`
+(one aggregate cap across all extras in that region, with no per-extra refill)
+and `graft_work` allowances narrow against
+`--max-node-site-work`, rather than the local chart cap. Each remains positive
+and finite. This leaves legacy
+`chart_context` caps and the single-publication semantics unchanged. The shared
+allowance does not refill another phase's budget. `metered_work` is a saturating
+sum of reported shared and
+regional numerical work, with an explicit saturation flag. Graph validation,
+allocation, minimum-record sampling and full-Fitch work retain their separate
+finite graph, provider and site-admission limits; this sum is not total CPU
+work or an aggregate hard work ceiling.
+
+Reservation charges the shared witness owner, prepared boundaries, one active
+region, retained best and current candidate together. Native defaults allow
+128 MiB for the shared owner, 128 MiB for boundaries, 256 MiB for retained best
+and a 16 GiB aggregate ceiling, subject to captured workspace limits. Shared
+preparation and all regional scratch retire before return; no prepared handle
+or borrowed Source view escapes. Native callers keep original graphs and
+providers immutable and alive through every borrowing owner and call, with
+fresh output providers distinct from inputs and preparation providers.
+
+For example, inspect a generic family and its checked whole witness first:
+
+```larch3
+load(source, "family.pb");
+load(baseline, "witness.pb");
+chart_part_plan(source, 32, 96, 8);
+```
+
+Copy chosen proper-root IDs from that same Source generation into the quoted
+list. If the selected rows report roots 12 and 27, the next submission is:
+
+```larch3
+chart_portfolio(best, source, baseline, "12,27", 17, 2, 8, 8);
+validate(best);
+save(best, "best.pb");
+```
+
+These are ordinary commands in scripts, the REPL and framed machine sessions.
+Normal adoption remains explicit, for example `merger_add(builder, best)` on
+an existing compatible merger. There is no implicit union or new incumbent
+steering within the portfolio. Each regional exact value retains its own
+fixed-exterior graft-family scope: do not add overlapping gains, treat one
+regional optimum as a joint optimum, or transfer its bound to the original
+whole Source or unrestricted tree space.
+
+The native entry point and copied reports are in
+[`native_context_chart.hpp`](../include/ogi_phylo/native_context_chart.hpp) and
+[`larch3_native_chart_portfolio.hpp`](../include/ogi_phylo/larch3_native_chart_portfolio.hpp).
+Reusable immutable preparation is defined in
+[`native_context_witness.hpp`](../include/ogi_phylo/native_context_witness.hpp),
+with boundary batching in
+[`native_context_boundary.hpp`](../include/ogi_phylo/native_context_boundary.hpp)
+and warm-start admission in
+[`native_context_search.hpp`](../include/ogi_phylo/native_context_search.hpp).
+The existing single-region and reference-local chart controls remain supported.
+
 ## Policies, ownership and native entry points
 
 The round's automatic target defaults remain a 32..96-leaf band, eight hot
@@ -585,8 +714,8 @@ publication and mapping allowances are explicit operation policies, not one
 silently refilled round counter. The default mapping allowance is ten million
 units per individual map proof; the report sums actual proof work.
 
-The native policy starts with 128 MiB per private role, 2 GiB for the merger
-and a 12 GiB aggregate ceiling. Reservation includes twelve private role limits,
+The native enrichment-round policy starts with 128 MiB per private role,
+2 GiB for the merger and a 12 GiB aggregate ceiling. Reservation includes twelve private role limits,
 the merger limit, enabled retention, and both output-provider limits. Held
 source/incumbent/workspace ownership is charged separately. The workspace
 narrows the effective policy against its controller, score, working, merger,

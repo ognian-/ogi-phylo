@@ -5,12 +5,6 @@ namespace ogi_phylo {
 namespace {
 constexpr uint64_t none=native_context_none;
 bool finite(uint64_t value) noexcept {return value&&value!=none;}
-text_ref primary(const graph& g,const node& n) noexcept {
-  return n.sample_count?g.samples[n.samples_begin]:n.compat_sample;
-}
-bool valid_text(const graph& g,text_ref t) noexcept {
-  return t.offset<=g.strings.size()&&t.size<=g.strings.size()-t.offset;
-}
 }
 struct native_context_boundary::implementation {
   native_context_report preparation_report{};
@@ -68,6 +62,93 @@ bool native_context_boundary::initialize(const graph& witness,uint64_t carrier,m
   if(!report.prepared)reset();
   return report.prepared;
 }
+bool native_context_boundary::initialize(const native_context_witness& shared,uint64_t carrier,memory_budget& owner,
+    memory_budget& scratch,native_context_boundary_limits limits,native_context_boundary_report& report,error& err,ogi::stop_token stop) noexcept {
+  native_context_boundary* outputs[]{this};native_context_boundary_batch_report batch{};
+  const bool okay=initialize_batch(shared,&carrier,outputs,1,owner,scratch,limits,&report,batch,err,stop);
+  report.work=batch.work;report.prepare_ns=batch.prepare_ns;return okay;
+}
+bool native_context_boundary::initialize_batch(const native_context_witness& shared,const uint64_t* carriers,
+    native_context_boundary* const* outputs,size_t count,memory_budget& owner,memory_budget& scratch,
+    native_context_boundary_limits limits,native_context_boundary_report* reports,native_context_boundary_batch_report& batch,
+    error& err,ogi::stop_token stop) noexcept {
+  batch={};err={};
+  if(!shared.usable()||!carriers||!outputs||!reports||!count||count>8||&owner==&scratch||&owner==shared.memory_||&scratch==shared.memory_||
+     &owner==shared.data_->whole.memory||&scratch==shared.data_->whole.memory||!finite(owner.limit())||!finite(scratch.limit())||
+     !finite(limits.max_nodes)||!finite(limits.max_target_leaves)||!finite(limits.max_classes)||!finite(limits.max_work))
+    return fail(err,errc::invalid_graph,count,"native context outside batch needs finite distinct providers and prepared whole");
+  for(size_t i=0;i<count;++i){
+    reports[i]={};if(!outputs[i]||outputs[i]->state_)return fail(err,errc::invalid_graph,i,"native context outside batch output is not unused");
+    for(size_t j=0;j<i;++j)if(outputs[i]==outputs[j]||carriers[i]==carriers[j])return fail(err,errc::invalid_graph,i,"native context outside batch repeats output or carrier");
+  }
+  batch.attempted=true;batch.requested=count;const auto began=clock_ns();native_context_detail::state* states[8]{};
+  const auto okay=[&]() noexcept {
+    for(size_t i=0;i<count;++i){
+      auto* allocation=owner.allocate(sizeof(implementation),err);if(!allocation)return false;
+      native_context_limits l{};l.max_nodes=limits.max_nodes;l.max_target_leaves=limits.max_target_leaves;l.max_classes=limits.max_classes;
+      l.max_work=limits.max_work-batch.work;l.outcomes.max_count=0;
+      auto& destination=*outputs[i];destination.memory_=&owner;destination.state_=::new(allocation)implementation{shared.data_->whole,carriers[i],owner,scratch,l,stop};
+      auto& s=destination.state_->preparation;s.shared_witness=shared.data_;states[i]=&s;
+      const bool prepared=s.prepare_target();batch.work+=s.report.work;
+      if(!prepared){err=destination.state_->preparation_error;return false;}
+    }
+    native_context_detail::context_work work{limits.max_work,batch.work,err,stop};
+    return native_context_detail::prepare_context_outside(states,count,work,batch.shared_dp_work);
+  }();
+  batch.prepare_ns=clock_ns()-began;batch.cancelled=stop.stop_requested();
+  for(size_t i=0;i<count;++i){
+    reports[i].attempted=states[i]!=nullptr;if(!states[i])continue;auto& s=*states[i];s.cancellation={};
+    auto& r=reports[i];r.target=s.report.target;r.target_nodes=s.report.target_nodes;r.target_leaves=s.report.target_leaves;
+    r.columns=shared.data_->report.columns;r.classes=shared.data_->report.classes;r.work=s.report.work;r.copy_bytes=s.report.copy_bytes;
+    r.prepared=okay&&s.report.prepared;r.cancelled=batch.cancelled;
+    if(r.prepared){r.outside_constant=s.outside_constant;r.identity_total=s.report.initial_score;++batch.prepared;}
+  }
+  if(!okay){for(size_t i=0;i<count;++i)outputs[i]->reset();return false;}
+  batch.completed=true;err={};return true;
+}
+bool native_context_boundary::search(memory_budget& owner,memory_budget& scratch,graph& output,
+    const load_options& options,native_context_limits limits,native_context_warm_starts warm,
+    native_context_report& report,error& err,ogi::stop_token stop) const noexcept {
+  report={};err={};
+  if(!usable())return fail(err,errc::invalid_graph,0,"native context search boundary is unavailable");
+  const auto& prepared=state_->preparation;const auto* shared=prepared.shared_witness;
+  if(&owner==&scratch||&owner==prepared.witness.memory||&scratch==prepared.witness.memory||
+     &owner==&prepared.owner||&scratch==&prepared.owner||(shared&&(&owner==&shared->owner||&scratch==&shared->owner))||
+     !finite(owner.limit())||!finite(scratch.limit())||!options.memory||options.memory==prepared.witness.memory||
+     options.memory==&owner||options.memory==&scratch||options.memory==&prepared.owner||(shared&&options.memory==&shared->owner)||
+     &output==&prepared.witness||output.memory||output.finalized||output.nodes.size()||output.edges.size()||
+     options.root_boundary.storage||options.root_boundary.genome.id||options.root_boundary.genome.count||
+     unsigned(limits.engine)>unsigned(native_context_engine::incremental)||limits.starts>native_context_max_starts||limits.rounds==none||
+     !finite(limits.sampled_targets)||!finite(limits.max_target_leaves)||!finite(limits.max_nodes)||!finite(limits.max_classes)||
+     !finite(limits.max_work)||!finite(limits.max_trials)||!finite(limits.max_accepts)||!finite(limits.max_nni_steps)||!finite(limits.max_publication_work)||limits.max_scan_ns==none||
+     warm.count>native_context_max_warm_candidates||warm.max_admitted>native_context_max_warm_starts||warm.max_regret==none||(warm.count&&!warm.candidates))
+    return fail(err,errc::invalid_graph,0,"prepared context search needs finite limits and distinct call ownership");
+  uint64_t extent=prepared.slots,extra{};
+  if(!checked_mul(prepared.leaf_ids.size(),2,extra))return fail(err,errc::overflow,0,"native context seed extent overflows");
+  for(uint64_t input=0;input<warm.count;++input){
+    const auto* candidate=warm.candidates[size_t(input)];uint64_t slots{};
+    if(!candidate||!candidate->finalized||!candidate->memory||candidate->memory==&owner||candidate->memory==&scratch||candidate->memory==options.memory)
+      return fail(err,errc::invalid_graph,input,"native context warm input has invalid or aliased ownership");
+    if(candidate->nodes.size()>limits.max_nodes)return fail(err,errc::resource_limit,input,"native context warm node cap exceeded");
+    if(!checked_add(candidate->nodes.size(),extra,slots)||slots>__SIZE_MAX__)return fail(err,errc::overflow,input,"native context warm storage extent overflows");
+    if(slots>extent)extent=slots;
+  }
+  report.attempted=true;report.reused_whole_observations=report.reused_outside=true;const auto began=clock_ns();
+  struct footer {native_context_report& report;error& problem;uint64_t began;~footer(){report.total_ns=clock_ns()-began;if(!report.published&&report.stop==native_context_stop::none)report.stop=problem.code==errc::resource_limit?native_context_stop::memory_limit:native_context_stop::invalid;}} elapsed{report,err,began};
+  native_context_detail::state search{prepared.witness,prepared.target,owner,scratch,limits,report,err,stop};search.prepared_source=&prepared;search.warm_plan=warm;
+  const auto prepare_began=clock_ns();
+  if(!search.prepare_search(extent)){report.prepare_ns=clock_ns()-prepare_began;report.stop_error=err;return false;}
+  search.preparing=true;const bool warmed=search.prepare_warm();search.preparing=false;
+  report.prepare_ns=clock_ns()-prepare_began;report.stop_error=err;
+  if(!warmed&&stop.stop_requested()){search.halted=report.cancelled=true;report.stop=native_context_stop::cancelled;}
+  if(!warmed&&(!search.halted||report.cancelled))return false;
+  bool searched=false;
+  if(warmed){const auto before=clock_ns();searched=search.search();const auto duration=clock_ns()-before;report.search_ns=duration>=report.outcomes.retention_ns?duration-report.outcomes.retention_ns:0;report.stop_error=err;}
+  if(report.cancelled||(!searched&&!search.halted)||(!search.halted&&err.code!=errc::none))return false;
+  err={};if(!search.publish(output,options)){report.stop_error=err;report.stop=stop.stop_requested()?native_context_stop::cancelled:native_context_stop::publication_failure;report.cancelled=stop.stop_requested();return false;}
+  if(searched){search.outcomes.finish(search);search.outcomes.publish(search,options);}
+  return true;
+}
 bool native_context_boundary::publish_local_tree(const graph& local,uint64_t expected_total,
     graph& output,const load_options& output_options,uint64_t max_work,
     native_context_graft_report& report,error& err,ogi::stop_token stop) noexcept {
@@ -75,79 +156,22 @@ bool native_context_boundary::publish_local_tree(const graph& local,uint64_t exp
   if(!usable()||!finite(max_work)||expected_total>=native_context_detail::infinity)
     return fail(err,errc::invalid_graph,0,"native boundary graft needs prepared context and finite bounds");
   auto& s=state_->preparation;const auto& witness=s.witness;
-  if(!local.finalized||!local.memory||local.memory==&s.owner||local.memory==&s.scratch||
-     !output_options.memory||!finite(output_options.memory->limit())||
-     output_options.memory==local.memory||output_options.memory==witness.memory||
-     output_options.memory==&s.owner||output_options.memory==&s.scratch||
+  if(!output_options.memory||!finite(output_options.memory->limit())||output_options.memory==local.memory||
+     output_options.memory==witness.memory||output_options.memory==&s.owner||output_options.memory==&s.scratch||
+     (s.shared_witness&&output_options.memory==&s.shared_witness->owner)||
      &output==&local||&output==&witness||output.memory||output.finalized||output.nodes.size()||output.edges.size()||
-     output_options.root_boundary.storage||output_options.root_boundary.genome.id||output_options.root_boundary.genome.count||
-     local.nodes.size()>s.limits.max_nodes||local.root>=local.nodes.size())
+     output_options.root_boundary.storage||output_options.root_boundary.genome.id||output_options.root_boundary.genome.count)
     return fail(err,errc::invalid_graph,0,"native boundary graft needs independent inputs and fresh whole output");
   report.attempted=true;s.cancellation=stop;
   struct token_footer {native_context_detail::state& value;~token_footer(){value.cancellation={};}} joined{s};
   struct cancellation_footer {native_context_graft_report& report;ogi::stop_token stop;~cancellation_footer(){report.cancelled=stop.stop_requested();}} observed{report,stop};
-  const auto take=[&](uint64_t amount=1) noexcept {
-    if(stop.stop_requested())return fail(err,errc::unsupported,report.mapping_work,"native boundary graft cancelled");
-    if(amount>max_work-report.mapping_work)return fail(err,errc::resource_limit,report.mapping_work,"native boundary graft mapping WORK exhausted");
-    report.mapping_work+=amount;return true;
-  };
-  const auto equal_text=[&](const graph& a,text_ref x,const graph& b,text_ref y,bool& equal) noexcept {
-    equal=false;
-    if(!valid_text(a,x)||!valid_text(b,y))return fail(err,errc::invalid_graph,0,"native boundary text extent is invalid");
-    if(x.size!=y.size)return true;
-    if(!take(x.size))return false;equal=true;
-    for(uint64_t i=0;i<x.size;++i)if(a.strings[x.offset+i]!=b.strings[y.offset+i]){equal=false;break;}
-    return true;
-  };
-  if(!take(0))return false;
-  auto intake=output_options;intake.memory=&s.scratch;intake.max_nodes=s.limits.max_nodes;intake.max_edges=s.limits.max_nodes;
-  validation_metrics valid{};
-  if(!validate_semantics(local,intake,err,&valid)||!valid.tree_fast_path||
-     local.nodes[local.root].kind!=node_kind::ua||local.nodes[local.root].outgoing_count!=1||
-     local.nodes[local.root].genome.id||local.nodes[local.root].genome.count)
-    return err.code!=errc::none?false:fail(err,errc::invalid_graph,local.root,"native boundary local topology needs one ordinary reference UA");
-  bool equal{};
-  if(!equal_text(witness,witness.reference_sequence,local,local.reference_sequence,equal)||!equal)
-    return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"native boundary local reference sequence differs");
-  if(!equal_text(witness,witness.reference_id,local,local.reference_id,equal)||!equal)
-    return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"native boundary local reference identity differs");
-  buffer<native_context_node> topology{s.scratch,true};buffer<uint8_t> seen{s.scratch,true};
-  if(!topology.resize(local.nodes.size(),err)||!seen.resize(s.leaf_ids.size(),err))return false;
-  const auto local_root=local.edges[local.outgoing[local.nodes[local.root].outgoing_begin]].child;
+  native_context_detail::context_work work{max_work,report.mapping_work,err,stop};
+  buffer<native_context_node> topology{s.scratch,true};uint64_t root{};
+  if(!native_context_detail::map_context_tree(s,local,topology,root,report.local_leaves,work))return false;
   report.local_nodes=local.nodes.size()-1;
-  for(uint64_t id=0;id<local.nodes.size();++id){
-    if(!take())return false;if(id==local.root)continue;
-    const auto& source=local.nodes[id];auto& destination=topology[size_t(id)];destination.active=true;
-    if(source.kind==node_kind::leaf){
-      if(source.sample_count>1||(!source.sample_count&&(!source.compat_sample_present||!source.compat_sample.size)))
-        return fail(err,errc::unsupported,id,"native boundary local terminals must be singly named");
-      const auto wanted=primary(local,source);if(!wanted.size)return fail(err,errc::invalid_graph,id,"native boundary local leaf identity is absent");
-      uint64_t found=none;
-      for(uint64_t at=0;at<s.leaf_ids.size();++at){
-        if(!take()||!equal_text(local,wanted,witness,primary(witness,witness.nodes[s.leaf_ids[size_t(at)]]),equal))return false;
-        if(equal){if(found!=none)return fail(err,errc::invalid_graph,id,"native boundary original leaf identity is ambiguous");found=at;}
-      }
-      if(found==none||seen[size_t(found)])return fail(err,errc::invalid_graph,id,"native boundary local leaf set differs from carrier");
-      const auto original=s.leaf_ids[size_t(found)];const auto& observed_leaf=witness.nodes[original];uint64_t cells{};
-      if(!checked_add(source.genome.count,observed_leaf.genome.count,cells)||!checked_add(cells,1,cells))
-        return fail(err,errc::overflow,id,"native boundary leaf comparison extent overflows");
-      int order{};
-      if(!take(cells)||!local.genome_storage.compare(source.genome,witness.genome_storage,observed_leaf.genome,order,err))return false;
-      if(order)return fail(err,errc::invalid_graph,id,"native boundary local terminal observation differs");
-      seen[size_t(found)]=1;destination.witness_leaf=original;++report.local_leaves;
-    }else if(source.kind!=node_kind::inner)return fail(err,errc::invalid_graph,id,"native boundary local subtree contains a UA");
-    for(uint64_t j=0;j<source.outgoing_count;++j){
-      if(!take())return false;
-      const auto child=local.edges[local.outgoing[source.outgoing_begin+j]].child;
-      auto& c=topology[size_t(child)];c.parent=id;c.previous=destination.last;
-      if(destination.last!=none)topology[size_t(destination.last)].next=child;else destination.first=child;
-      destination.last=child;++destination.children;
-    }
-  }
-  if(report.local_leaves!=s.leaf_ids.size())return fail(err,errc::invalid_graph,report.local_leaves,"native boundary local terminal count differs");
   if(report.mapping_work==max_work)return fail(err,errc::resource_limit,report.mapping_work,"native boundary graft publication has no remaining WORK");
   native_context_detail::publication_result publication{};
-  const bool published=s.publish_local(topology.data(),topology.size(),local_root,expected_total,
+  const bool published=s.publish_local(topology.data(),topology.size(),root,expected_total,
     output,output_options,max_work-report.mapping_work,publication,err);
   report.publication_work=publication.work;report.publication_ns=publication.ns;report.copy_bytes=publication.copy_bytes;
   report.assignment=publication.assignment;report.verification=publication.verification;

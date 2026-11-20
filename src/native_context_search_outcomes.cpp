@@ -47,7 +47,7 @@ void outcome_store::initialize(state& s) noexcept {
      l.max_regret==none||!l.max_publication_work||l.max_publication_work==none){
     refuse(s,{errc::resource_limit,0,"native context outcome limits are not finite/admissible"});return;
   }
-  slots=s.slots;leaf_words=(s.leaf_ids.size()+63)/64;
+  slots=s.slots;leaf_words=(s.leaves().size()+63)/64;
   uint64_t topology_cells{},key_cells{},clade_cells{},temporary_cells{},initialization{};
   if(!checked_mul(slots,2,key_stride)||!checked_mul(slots,leaf_words,clade_stride)||
      !checked_mul(slots,l.max_count,topology_cells)||!checked_mul(key_stride,l.max_count,key_cells)||
@@ -92,8 +92,8 @@ bool outcome_store::describe(state& s,const local_node* nodes,uint64_t root) noe
   for(size_t at=order.size();at-- >0;){
     if(!take(s))return false;const auto id=order[at];const auto& node=nodes[size_t(id)];auto* row=bits.data()+id*leaf_words;
     if(!node.children){
-      if(node.witness_leaf>=s.leaf_ordinal.size()||s.leaf_ordinal[size_t(node.witness_leaf)]==none)return invalid(id);
-      const auto ordinal=s.leaf_ordinal[size_t(node.witness_leaf)];minimum[size_t(id)]=node.witness_leaf;row[ordinal/64]|=uint64_t{1}<<(ordinal%64);
+      if(node.witness_leaf>=s.ordinals().size()||s.ordinals()[size_t(node.witness_leaf)]==none)return invalid(id);
+      const auto ordinal=s.ordinals()[size_t(node.witness_leaf)];minimum[size_t(id)]=node.witness_leaf;row[ordinal/64]|=uint64_t{1}<<(ordinal%64);
     }else{
       minimum[size_t(id)]=none;
       for(auto child=node.first;child!=none;child=nodes[size_t(child)].next){

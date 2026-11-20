@@ -12,8 +12,8 @@ uint64_t state::mask_at(uint64_t n,uint64_t s,uint64_t w,bool trial) const noexc
 bool state::calculate(uint64_t id,bool trial,uint64_t& own) noexcept {
   const auto& n=nodes[size_t(id)];auto& out=trial?trial_masks:masks;own=0;
   if(!n.children){
-    if(n.witness_leaf>=leaf_ordinal.size()||leaf_ordinal[size_t(n.witness_leaf)]==none)return fail(err,errc::invalid_graph,id,"native context empty/unobserved terminal");
-    const auto l=leaf_ordinal[size_t(n.witness_leaf)];for(unsigned s=0;s<4;++s)for(uint64_t w=0;w<word_count;++w){if(!take())return false;out[size_t((id*4+s)*word_count+w)]=leaf_planes[size_t((l*4+s)*word_count+w)];}return true;
+    if(n.witness_leaf>=ordinals().size()||ordinals()[size_t(n.witness_leaf)]==none)return fail(err,errc::invalid_graph,id,"native context empty/unobserved terminal");
+    const auto l=ordinals()[size_t(n.witness_leaf)];for(unsigned s=0;s<4;++s)for(uint64_t w=0;w<word_count;++w){if(!take())return false;out[size_t((id*4+s)*word_count+w)]=leaf_planes[size_t((l*4+s)*word_count+w)];}return true;
   }
   if(n.children==2){
     const auto a=n.first,b=nodes[size_t(a)].next;
@@ -123,9 +123,15 @@ void state::notify(native_context_event_kind kind,uint64_t start,uint64_t step,u
 }
 bool state::seed(uint64_t ordinal) noexcept {
   if(!take(slots))return false;
-  if(!ordinal){ogi::copy(identity,nodes.begin());root=identity_root;rng=limits.seed;report.starts[ordinal].seed=0;}
+  if(!ordinal){ogi::copy(identity,nodes.begin());root=identity_root;rng=limits.seed;report.starts[ordinal].seed=0;report.starts[ordinal].kind=native_context_start_kind::identity;}
+  else if(ordinal<=warm_count){
+    const auto row=ordinal-1;for(uint64_t at=0;at<slots;++at)nodes[size_t(at)]=warm_nodes[size_t(row*slots+at)];
+    root=warm_roots[row];rng=limits.seed+ordinal*0x9e3779b97f4a7c15ULL;
+    report.starts[ordinal].kind=native_context_start_kind::warm;report.starts[ordinal].input=warm_inputs[row];
+  }
   else{
-    for(auto& n:nodes)n={};pool.clear();for(const auto id:leaf_ids)if(!pool.push(id,err))return false;
+    report.starts[ordinal].kind=native_context_start_kind::random;
+    for(auto& n:nodes)n={};pool.clear();for(const auto id:leaves())if(!pool.push(id,err))return false;
     rng=limits.seed+ordinal*0x9e3779b97f4a7c15ULL;report.starts[ordinal].seed=rng;
     for(size_t n=pool.size();n>1;--n){const auto j=size_t(draw(n));const auto swap=pool[n-1];pool[n-1]=pool[j];pool[j]=swap;}
     for(size_t n=0;n<pool.size();++n){nodes[n].active=true;nodes[n].witness_leaf=pool[n];minimum[n]=pool[n];pool[n]=n;}auto fresh=uint64_t(pool.size());
@@ -135,7 +141,9 @@ bool state::seed(uint64_t ordinal) noexcept {
       auto& n=nodes[size_t(fresh)];n.active=true;n.first=left;n.last=right;n.children=2;nodes[size_t(left)].parent=nodes[size_t(right)].parent=fresh;nodes[size_t(left)].next=right;nodes[size_t(right)].previous=left;minimum[size_t(fresh)]=minimum[size_t(left)];pool[b]=fresh++;}
     root=pool[0];
   }
-  owner.note_copy(slots*sizeof(local_node));if(!arithmetic(report.copy_bytes,slots*sizeof(local_node)))return false;return initialize_cache();
+  owner.note_copy(slots*sizeof(local_node));if(!arithmetic(report.copy_bytes,slots*sizeof(local_node))||!initialize_cache())return false;
+  if(ordinal&&ordinal<=warm_count&&current_score!=warm_scores[ordinal-1])return fail(err,errc::invalid_graph,ordinal,"native context warm seed repricing changed");
+  return true;
 }
 bool state::canonical_key() noexcept {
   for(size_t at=queue.size();at-- >0;){const auto id=queue[at];const auto& n=nodes[size_t(id)];minimum[size_t(id)]=n.children?none:n.witness_leaf;for(auto c=n.first;c!=none;c=nodes[size_t(c)].next)if(minimum[size_t(c)]<minimum[size_t(id)])minimum[size_t(id)]=minimum[size_t(c)];}

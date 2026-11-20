@@ -42,7 +42,7 @@ bool state::publish_local(const local_node* local_nodes,size_t local_count,uint6
      &output==&witness||output.memory||output.finalized||output.nodes.size()||output.edges.size()||
      !work_limit||work_limit==none||
      !witness.finalized||target>=witness.nodes.size()||target==witness.root||
-     member.size()!=witness.nodes.size()||!member[size_t(target)]||
+     members().size()!=witness.nodes.size()||!members()[size_t(target)]||
      !local_nodes||!local_count||local_root>=local_count||!local_nodes[size_t(local_root)].active||
      local_nodes[size_t(local_root)].parent!=none)
     return fail(err,errc::invalid_graph,target,"native context publication needs a retained local tree and fresh distinct output");
@@ -63,7 +63,7 @@ bool state::publish_local(const local_node* local_nodes,size_t local_count,uint6
       return fail(err,errc::invalid_graph,id,"native context retained topology repeats an inactive node");
     local_seen[size_t(id)]=1;const auto& node=local_nodes[size_t(id)];
     if(node.witness_leaf!=none){
-      if(node.witness_leaf>=witness.nodes.size()||!member[size_t(node.witness_leaf)]||
+      if(node.witness_leaf>=witness.nodes.size()||!members()[size_t(node.witness_leaf)]||
          witness.nodes[node.witness_leaf].kind!=node_kind::leaf||leaf_seen[size_t(node.witness_leaf)]||
          node.children||node.first!=none||node.last!=none)
         return fail(err,errc::invalid_graph,id,"native context retained leaf differs from original clade");
@@ -92,14 +92,14 @@ bool state::publish_local(const local_node* local_nodes,size_t local_count,uint6
     if(!work.take())return false;
     const auto& node=witness.nodes[id];
     if(node.source_id>maximum_source_id)maximum_source_id=node.source_id;
-    initial_members+=member[size_t(id)]!=0;
+    initial_members+=members()[size_t(id)]!=0;
     if(node.kind==node_kind::leaf){
-      if(bool(member[size_t(id)])!=bool(leaf_seen[size_t(id)]))
+      if(bool(members()[size_t(id)])!=bool(leaf_seen[size_t(id)]))
         return fail(err,errc::invalid_graph,id,"native context retained leaf set differs from original clade");
       if(!plus(absolute_leaf_records,node.genome.count,err))return false;
     }
   }
-  if(local_leaves!=leaf_ids.size()||initial_members!=report.target_nodes||
+  if(local_leaves!=leaves().size()||initial_members!=report.target_nodes||
      initial_members>witness.nodes.size()||local_inners>uint64_t(__INT64_MAX__))
     return fail(err,errc::invalid_graph,target,"native context publication clade counts differ");
   uint64_t first_fresh{};
@@ -143,7 +143,7 @@ bool state::publish_local(const local_node* local_nodes,size_t local_count,uint6
         if(!work.take()||!order.push({child,at,1,true,clade++},err))return false;
       }
     }else{
-      if(item.id>=witness.nodes.size()||member[size_t(item.id)])
+      if(item.id>=witness.nodes.size()||members()[size_t(item.id)])
         return fail(err,errc::invalid_graph,item.id,"native context whole walk entered replaced source geometry");
       const auto& node=witness.nodes[item.id];
       if(node.outgoing_begin>witness.outgoing.size()||node.outgoing_count>witness.outgoing.size()-node.outgoing_begin)

@@ -575,9 +575,9 @@ boundary work ceiling before charting (1,999,999,965 units). The joined call cos
 0.643 s. No new coupled score or witness is available. Do not increase every cap
 to hide the quadratic observation-name/runtime-leaf join.
 
-The next substantial delivery should combine retained near-optimal local
-restart topologies with a sorted name join and shared immutable witness/
-observation/outside preparation for a bounded portfolio. Existing fallible sort
+That delivery identified a combined scope: retained near-optimal local restart
+topologies, a sorted name join, and shared immutable witness/observation/outside
+preparation for a bounded portfolio. Existing fallible sort
 and explicit budget mechanisms suffice; keep phylogenetic indexing local.
 Then test complementary disjoint outcomes and useful retained local-family
 diversity. Keep global-best ownership and finite phase allowances explicit.
@@ -592,3 +592,87 @@ qualification and broader parity remain unfinished.
 Inputs, predeclared policies, data, original checks, source/test reviews and
 qualification are in
 [the delivery record](../ogi-phylo-results/coupled-context-chart.kbzok7nq/RESULTS.md).
+
+### Retained restart seeds and one frozen-witness portfolio
+
+The implemented bounded portfolio starts from d4's checked 14,245/UA0 witness. One
+invocation accepts at most eight explicit Source roots and keeps the ORIGINAL
+whole witness frozen across all regions. Verify and retain its baseline once;
+never silently rebase later regions on an earlier improvement. The owned final
+best is the minimum of the checked baseline and every whole-verified arrival,
+with deterministic earlier ties. Overlapping regional gains are never added.
+
+Use an immutable observation/name/ancestry owner and exact fallible sort/join
+instead of quadratic logical-leaf/runtime-leaf matching. Prepare all distinct
+carrier responses in one streaming whole-pattern DP pass, retaining only the
+bounded carrier-by-pattern masks/constants. Reuse this response during context
+search. Keep one whole-node scratch plane per streamed pattern and one active
+regional search/chart; do not retain a whole node-by-pattern dense plane or
+eight simultaneous frontiers. A different witness requires new preparation.
+
+Retained Source variants supply a finite local sample pool, including repeated
+seeded draws from tied minimum subtrees when there are few root variants.
+Map each candidate by exact reference, names and absolute leaf observations,
+then score it under the frozen exterior. Local reference-UA scores do not rank
+context starts. Exact rooted topology deduplication includes identity; rank
+remaining candidates by exact Q and input order, admit at most three within
+regret eight of the best scored identity/candidate Q, then fill unused restart
+slots with random trees. Identity is restart zero and the total is at most
+eight. Duplicate/regret omissions consume work and diagnostics, not start slots.
+Malformed seed graphs refuse their region. Proposal rescoring remains allowed;
+a previously evaluated improving topology must never lose move eligibility.
+
+Expose chart-only, random-only and warm-plus-random matched controls through
+`chart_portfolio(BEST,SOURCE,WITNESS,"ROOTS",SEED,MODE[,STARTS[,VARIANTS]])`.
+The quoted list contains one to eight Source runtime IDs. Existing single-region
+and reference-UA commands remain supported. Publication retains a whole checked
+best even after later bounded failures. Exact local-family value, whole output,
+joined completion and search exhaustion remain separate observations.
+
+Finite shared preparation allowances are distinct from regional work limits.
+Count the shared observation join and outside batch once; report serial planning
+extraction/validation separately. Sum actual regional work without pretending it
+is a new aggregate hard ceiling. Memory admission includes shared owner, one
+active region, warm pool, retained best, replacement overlap and final output.
+Retire superseded duplicate prep/join code when the existing callers use the
+new common path; preserve active compatibility wrappers.
+
+Qualification uses independent tiny four-state warm eligibility, exact outside
+and repeated-column fixtures, nested/overlapping fixed-context portfolios,
+refusal/cancellation and post-retirement ownership checks. Root alone executes
+Release and relevant ASan/UBSan checks, then drains native work before bounded
+d4/d1/startmat comparisons. Pin actual inputs and policies externally before
+scientific runs; no forced gain, timing win or unrestricted-optimum claim.
+
+The delivered wrapper keeps local chart/search allowances under `--chart-work`.
+Whole primary publication, one aggregate retained-extra publication allowance,
+and final graft publication each have separate finite ceilings narrowed by
+`--max-node-site-work`. This avoids suppressing a whole checkpoint merely because
+the local chart is small. The legacy `chart_context` cap mapping remains as
+documented; use the portfolio command for the separately budgeted path.
+
+Twenty-six affected tests passed Release, ASan and UBSan. The final publication
+policy successor passed both affected portfolio tests in all three profiles. An
+independent long-invariant-reference regression fails the preserved predecessor
+and passes the repaired wrapper while requiring a checked regional whole
+fallback, rather than only the portfolio baseline. Source and test/math reviews
+remain independent; failures and exact predecessor artifacts are preserved.
+
+Matched d4/d1 controls preserve 14,245/UA0 and 11,870/UA0. Warm starts complete
+32/40 versus 8/40 descents on d4, at 19.196 s versus 14.889 s overall; on d1 they
+complete 8/10 versus 7/10, at 5.594 s versus 8.736 s in one paired run. Startmat
+now prepares two carriers, completes both scoped charts and publishes both whole
+regional outputs at 59,454/UA2. Its final chart-only/random/warm modes take
+65.262/84.979/120.485 s. Warm completes 4/10 descents versus 2/10 but incurs
+63.745 s of whole publication and 41.130 s of shared preparation. These capped
+enriched searches do not establish exhaustion, and there is no new lower score.
+
+Next retain bounded useful local topology/family outcomes without publishing a
+whole graph for every alternative. Whole-verify selected arrivals, preserve
+neutral diversity, explicitly union complementary disjoint/neutral alternatives,
+then measure chart yield. Reduce the streamed outside-DP cost independently;
+do not add a dense node-by-pattern owner or a persistent controller framework.
+All exported final bests in this delivery tie the frozen baseline topology, so
+there is no new family-union credit. See the
+[actual delivery record](../ogi-phylo-results/warm-context-portfolio.tlr_4zs0/RESULTS.md)
+for exact inputs, policies, scope limits, costs, independent checks and audits.

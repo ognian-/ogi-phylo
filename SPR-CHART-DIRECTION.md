@@ -603,7 +603,7 @@ The new regional path was then tested from 14,245 on eight clades with matched
 chart-only/enriched controls. It retained that witness; random restarts were
 round- or trial-capped. D1 retained 11,870. A matched 204-leaf startmat region
 hit the boundary-preparation work cap before chart initialization, after costly
-whole-witness assignment/verification. These outcomes identify the next work:
+whole-witness assignment/verification. These outcomes motivated the next work:
 retained near-optimal local restart seeds, a sorted observation-name join, and
 shared immutable witness/outside preparation across a bounded portfolio.
 Follow with complementary disjoint enrichment and useful retained local-family
@@ -613,3 +613,47 @@ search; widening all caps is not the remedy for avoidable preparation work.
 The [external delivery record](../ogi-phylo-results/coupled-context-chart.kbzok7nq/RESULTS.md)
 contains input hashes, policies, measured costs, independent checks and the
 22 affected Release/ASan/UBSan qualifications. Seedtree was not used.
+
+## Shared-witness portfolios and retained restart seeds
+
+The sorted observation join, immutable whole-witness/ancestry preparation,
+streamed outside-response batch and bounded warm restarts are now implemented.
+`chart_portfolio` exposes up to eight explicit regions through the native API,
+ordinary interpreter and machine session. Every region uses the original frozen
+witness. One owned best survives later refusals; overlapping gains are not added
+and no union or rebase occurs implicitly. See the
+[caller guide](docs/NATIVE-ENRICHMENT.md) and
+[implementation plan](AUTOMATIC-ENRICHMENT-PLAN.md).
+
+Matched controls preserve d4 14,245/UA0, d1 11,870/UA0 and startmat 59,454/UA2.
+D4 warm starts complete 32/40 descents versus 8/40, while costing 19.196 s versus
+14.889 s overall. D1 completes 8/10 versus 7/10 and costs 5.594 s versus 8.736 s
+in this single comparison. These are productivity/cost observations, with no new
+lower score or claim that a capped search is exhausted.
+
+Startmat now completes the shared response and both scoped charts, then publishes
+both regional whole outputs. The new portfolio separates whole-publication
+allowances from local chart/search limits: an independent long-invariant
+regression reproduces the former coupling and passes after the narrow repair.
+Legacy `chart_context` mapping remains documented. The final matched startmat
+modes cost 65.262 s chart-only, 84.979 s random-only and 120.485 s warm-plus-random;
+all retain 59,454/UA2. Warm completes 4/10 descents versus 2/10 but pays 63.745 s
+for whole publications, in addition to 41.130 s shared preparation. The shared
+20-billion-unit phase ceiling is larger than the earlier refused 2-billion cap;
+these runs do not establish an equal-cap speedup over that refusal.
+
+The next substantial frontier is useful local topology/family retention without
+whole-tree materialization for every alternative. Keep exact fixed-exterior Q,
+finite ownership/work and fresh whole verification for selected arrivals. Then
+explicitly combine complementary disjoint/neutral alternatives and measure
+downstream chart yield. A portfolio exporting only the earlier tied best can
+discard neutral diversity that a later chart needs. Reduce the measured streamed
+outside-DP cost as well, without retaining dense node-by-pattern planes.
+
+The [delivery record](../ogi-phylo-results/warm-context-portfolio.tlr_4zs0/RESULTS.md)
+contains original controls and their preserved Native artifact, the final
+publication retry, independent whole checks, Source/test reviews and the
+26 affected Release/ASan/UBSan qualifications plus focused successor checks.
+Family-optimum, whole-witness, completion and exhaustion claims remain distinct.
+Seedtree was not used; the broader scientific enrichment and parity scope remains
+unfinished.

@@ -2,6 +2,7 @@
 #include <ogi_phylo/native_context_search.hpp>
 #include <ogi_phylo/rs_tree.hpp>
 #include <ogi/sort.hpp>
+#include "native_context_witness_internal.hpp"
 
 namespace ogi_phylo::native_context_detail {
 constexpr uint64_t none=native_context_none,infinity=__UINT64_MAX__/4;
@@ -40,6 +41,7 @@ struct state {
   const graph& witness;uint64_t target;memory_budget& owner;memory_budget& scratch;
   native_context_limits limits;native_context_report& report;error& err;ogi::stop_token cancellation;
   rs_tree observations{};
+  const witness_data* shared_witness{};const state* prepared_source{};
   buffer<uint64_t> witness_logical,witness_local,local_witness,leaf_ids,leaf_ordinal,path;
   buffer<uint8_t> member,raw_masks,raw_outside,boundary_masks;
   buffer<uint64_t> raw_weights,active_rows;
@@ -48,12 +50,22 @@ struct state {
   buffer<local_node> identity,nodes,best_nodes;
   buffer<uint64_t> masks,trial_masks,costs,trial_costs,dirty,done,dirty_list,remaining,queue,pool;
   buffer<uint64_t> key,keys,key_offsets,key_counts,minimum,sort_children;
+  native_context_warm_starts warm_plan{};buffer<local_node> warm_nodes;
+  uint64_t warm_roots[native_context_max_warm_starts]{},warm_inputs[native_context_max_warm_starts]{},warm_scores[native_context_max_warm_starts]{},warm_count{};
   outcome_store outcomes;
   uint64_t root{},identity_root{},best_root{},slots{},word_count{},base_internal{},current_score{},best_score{},generation{},rng{},began{},outside_constant{};
   bool halted{},preparing{true};
   state(const graph&,uint64_t,memory_budget&,memory_budget&,native_context_limits,native_context_report&,error&,ogi::stop_token) noexcept;
   bool take(uint64_t n=1) noexcept;bool boundary() noexcept;bool arithmetic(uint64_t&,uint64_t) noexcept;
-  bool prepare(bool boundary_only=false) noexcept;bool initialize_cache() noexcept;bool seed(uint64_t) noexcept;
+  const state& basis() const noexcept {return prepared_source?*prepared_source:*this;}
+  const rs_tree& observed() const noexcept {return prepared_source?prepared_source->observed():shared_witness?shared_witness->observations:observations;}
+  uint64_t logical_leaf(uint64_t id) const noexcept {return prepared_source?prepared_source->logical_leaf(id):shared_witness?shared_witness->logical[size_t(id)]:witness_logical[size_t(id)];}
+  const buffer<uint64_t>& leaves() const noexcept {return basis().leaf_ids;}
+  const buffer<uint64_t>& ordinals() const noexcept {return basis().leaf_ordinal;}
+  const buffer<uint8_t>& members() const noexcept {return basis().member;}
+  bool prepare_target() noexcept;bool prepare(bool boundary_only=false) noexcept;
+  bool prepare_search(uint64_t extent=0) noexcept;bool prepare_warm() noexcept;
+  bool initialize_cache() noexcept;bool seed(uint64_t) noexcept;
   bool canonical_key() noexcept;bool duplicate_seed(bool&) noexcept;
   void notify(native_context_event_kind,uint64_t,uint64_t,uint64_t,uint64_t=none,uint64_t=none,bool=false) noexcept;
   uint64_t weighted(uint64_t,uint64_t) const noexcept;uint64_t mask_at(uint64_t,uint64_t,uint64_t,bool) const noexcept;
@@ -67,4 +79,6 @@ struct state {
   bool publish_local(const local_node*,size_t,uint64_t,uint64_t,graph&,const load_options&,uint64_t,publication_result&,error&) noexcept;
   uint64_t draw(uint64_t) noexcept;
 };
+bool prepare_context_outside(state* const*,size_t,context_work&,uint64_t& shared_work) noexcept;
+bool map_context_tree(const state&,const graph&,buffer<local_node>&,uint64_t&,uint64_t&,context_work&) noexcept;
 }

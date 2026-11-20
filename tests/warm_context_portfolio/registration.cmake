@@ -1,0 +1,18 @@
+add_executable(test_warm_context_original tests/warm_context_portfolio/warm.cpp)
+target_link_libraries(test_warm_context_original PRIVATE ogi_phylo)
+add_test(NAME WarmContext_Original COMMAND test_warm_context_original)
+set_tests_properties(WarmContext_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+add_executable(test_shared_context_witness_original tests/warm_context_portfolio/shared.cpp)
+target_link_libraries(test_shared_context_witness_original PRIVATE ogi_phylo)
+add_test(NAME SharedContextWitness_Original COMMAND test_shared_context_witness_original)
+set_tests_properties(SharedContextWitness_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+add_executable(test_context_portfolio_original tests/warm_context_portfolio/portfolio.cpp)
+target_link_libraries(test_context_portfolio_original PRIVATE ogi_phylo)
+add_test(NAME ContextPortfolio_Original COMMAND test_context_portfolio_original)
+set_tests_properties(ContextPortfolio_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+if(Python3_Interpreter_FOUND AND TARGET larch3)
+ add_test(NAME ContextPortfolio_Frontend COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/warm_context_portfolio/frontend.py
+  --executable $<TARGET_FILE:larch3> --fixture-helper $<TARGET_FILE:test_context_portfolio_original>)
+ set_tests_properties(ContextPortfolio_Frontend PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+endif()
