@@ -201,8 +201,9 @@ source/incumbent/workspace ownership is charged separately. The workspace
 narrows the effective policy against its controller, score, working, merger,
 graph, chart, output and aggregate ceilings before staging. Raising one CLI
 ceiling does not raise a different captured limit. Conservative reservations
-are not allocated-byte or RSS predictions; `private_peak_bytes` sums role high
-waters rather than simultaneous process memory.
+are not allocated-byte or RSS predictions. The response's
+`private_peak_bytes_upper` (native report field `private_peak_bytes`) sums role
+high waters rather than simultaneous process memory.
 
 The free native interfaces are
 [`run_native_enrichment_round`](../include/ogi_phylo/native_enrichment_round.hpp)

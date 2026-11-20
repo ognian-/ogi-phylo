@@ -49,14 +49,24 @@ primary-only outputs also obtain it. Extra retention gives no further gain in
 the matched exact-basis control. d2–d4 retain 493, 9,371 and 14,247 under the
 declared bounded searches.
 
-Startmat's frozen whole-tree preparation costs 0.32 seconds without seed or
-frontier work; a rich merged grammar and future frontier widths are not yet
-priced by that result. Next join the native seams into a bounded
-script/machine-session enrichment round, refresh steering after actual union,
-and calibrate price/admission on multi-alternative grammars. Improve measured
-conditional complementarity and publication cost before widening caps.
-Persistent dominance, proved-regret restriction and automatic re-carving remain
-unfinished. Seedtree remains retired from active scientific targeting.
+The [bounded native round](docs/NATIVE-ENRICHMENT.md) now joins those seams in
+scripts and machine sessions, publishes independently owned grammar/tree pairs,
+carries prior incumbents and refreshes targets on the edited family. Two d1
+rounds retain 11,870 with independently checked whole scores and exact charts;
+the second grows by 13 nodes / 28 edges without a score gain. Complete bounded
+rounds remain distinct from capped or sampled context convergence.
+
+Descriptor-free structural pricing now covers actual two/four-tree startmat
+grammars with 426/873 alternative groups, taking about 11/19 ms and 1.2 MiB
+scratch. Counts and histograms agree with an independent raw-wire calculation;
+raw derivation multiplicity is not a frontier prediction. Full startmat chart
+admission and whole-owner peaks remain unqualified. Next calibrate partition-
+local chart work and coexistence, measure conditional complementarity and admit
+grammar growth by verified yield/cost. The ordinary optimizer's automatic
+admission policy remains separate integration work. Persistent dominance,
+proved-regret restriction and automatic re-carving remain unfinished. The
+normal merger's degenerate-unary refusal gives an explicit source-preserving
+fallback. Seedtree remains retired from active scientific targeting.
 
 ## Terminology and representation contracts
 

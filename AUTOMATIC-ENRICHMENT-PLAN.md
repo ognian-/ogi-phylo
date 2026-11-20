@@ -189,17 +189,15 @@ evidence. See [the caller guide](docs/CONTEXT-SEARCH.md) for the supported optio
 
 ## Next measured frontier
 
-1. Join these APIs to one bounded scripting/machine-session round: prepare or
-   seed, tension, automatic descendants, context outcomes, normal union/chart,
-   fresh whole verification, then recompute steering on the new family. Preserve
-   the global incumbent and distinguish current-span completion from sampled or
-   capped context results. Retire the standalone orchestration wrapper when its
-   consumer is replaced; reuse the native kernels.
-2. Price actual multi-alternative startmat grammars and calibrate structural and
-   available profile metadata against admitted chart work. This delivery does
-   not predict frontier widths or prove a safe whole-chart peak. Select natural
-   contexts/partitions where price requires them, retaining exact exterior
-   coupling and fresh family scope.
+1. The bounded native round below now joins these APIs in scripts and machine
+   sessions. Next connect ordinary sample/SPR/merge callers to that same seam
+   with explicit admission and stop policies. Keep diagnostic controls useful
+   and retire displaced orchestration when its real consumers move.
+2. Actual multi-alternative startmat grammars now have structural price controls.
+   Next calibrate available profile metadata against admitted partition-local
+   chart work and coexistence. Future frontier widths and safe whole-chart peaks
+   remain unavailable. Retain exact exterior coupling and fresh family scope
+   when selecting natural contexts or partitions.
 3. Improve yield per retained byte and whole-publication cost. The present
    structural diversity heuristic is useful coverage, not demonstrated
    conditional complementarity. Test affordable complementary branch content
@@ -213,7 +211,7 @@ scientific gains are not implied by this delivery.
 
 ## Bounded round integration contract
 
-The next implementation joins existing native APIs through one synchronous,
+This implementation joins existing native APIs through one synchronous,
 finite round. The same interpreter command serves scripts and machine sessions;
 it adds no persistent controller or transport. Both grammar and best-tree
 outputs become named objects together only after their owned checkpoints are
@@ -254,3 +252,82 @@ checkpoints, comparing the structural walk with separately metered descriptor
 preparation. No full startmat chart or new external-optimizer score comparison
 is required. Retire displaced scientific helper implementations when the new
 native consumer replaces them; keep compatibility controls deliberate.
+
+## Bounded rounds delivered, 2026-11-20
+
+`enrich_round(FAMILY,BEST,SOURCE[,INCUMBENT],SEED,TARGETS,OUTCOMES,BASIS)`
+and `grammar_price(SOURCE)` now work through the normal interpreter and framed
+machine session. See [the native guide](docs/NATIVE-ENRICHMENT.md). They reuse
+the native algorithms and ordinary merger, with atomic paired publication,
+independently owned outputs, carried-incumbent verification, explicit partial
+checkpoints and copied fresh targets. The context diagnostic CLI now shares
+its scientific observation/record/map helpers with the native library.
+
+| Run | Checked baseline | Best individual | Exact enriched span | Fresh next targets | Family nodes / edges |
+|---|---:|---:|---:|---:|---:|
+| d1 round 1, seed basis | 11,876 | 11,871 | 11,870 | 8 | 1,182 / 2,170 |
+| d1 round 2, exact basis and prior winner | 11,870 | 11,870 | 11,870 | 8 | 1,195 / 2,198 |
+| d2 round 1, seed basis | 494 | 494 | 493 | 8 | 540 / 838 |
+
+Both d1 rounds completed in one script in 37.25 seconds, including input,
+publication and price queries; peak process RSS was 94,928 KiB. The second call
+explicitly carried the first winner. Both retained 11,870 / actual UA 0, with
+complete refreshed tension and target plans. Some context restarts hit their
+declared caps: `round_complete=1` and `next_steering_ready=1` coexist with
+`all_contexts_complete=0`. Neither a global optimum nor exhausted injection
+search is asserted.
+
+Independent whole four-state scoring, literal records, original observations
+and reference identity passed for all three saved winners. The independent
+chart agreed on every enriched span minimum. A separate bottom-up grammar
+simulation matched every original labeled production and child alternative
+through each union; saved next-target leaf counts and carrier ancestry matched
+the corresponding published BEST generation.
+
+The first d1 chart gains one unit over its retained individual tree. The second
+adds 13 nodes and 28 edges without a score gain. d2's one-unit chart difference
+recovers its already known input-span minimum, 493; it is not a new enrichment
+improvement. More retained structure or a larger tension gap is not itself
+profitable progress. These measurements support conditional complementarity,
+growth admission and publication cost as the next steering targets.
+
+The startmat control unions use two previously qualified Larch3 checkpoints,
+then those plus two previously qualified matOptimize checkpoints. Their byte
+identities and retained observation/score qualification are pinned; no new
+optimizer comparison or biological score is claimed.
+
+| Startmat source | Nodes | Edges | Alternative groups | Structural probe ms | Probe scratch bytes |
+|---|---:|---:|---:|---:|---:|
+| One tree | 46,369 | 46,368 | 0 | 7.28 | 1,159,256 |
+| Two-tree union | 47,154 | 56,462 | 426 | 11.36 | 1,188,190 |
+| Four-tree union | 49,015 | 73,383 | 873 | 18.91 | 1,249,775 |
+
+These are single native probe observations, separate from load/process wall
+times of 0.115, 0.265 and 0.365 seconds. Independent raw-wire exact-integer
+counts and histograms agree. The two unions exceed the one-million raw
+derivation cap, with exact root-count bit lengths 427 and 855. Those counts
+do not predict chart frontier widths. No pattern preparation, seed, tension or
+chart runs inside this probe. Separately metered descriptor preparation on
+the same two/four-tree families took about 182/197 ms; it also performed no
+seed or frontier work. Whole startmat chart admission remains unqualified.
+
+Ten focused tests passed in Release, ASan and UBSan, including the real proper
+carrier, complete old-span preservation, carried prior, scoped fallback,
+reference identity, ownership/retirement, overflow and script/framed-session
+controls. Failures were preserved before repairs. The native integration
+repair restores the original reference ID into owned snapshot storage before
+postchart verification. Invalid synthetic graph construction, submission mode
+and low-level load/finalize fixture assumptions were corrected with independent
+mathematical review; exact score/reference/span assertions remain strict.
+
+The existing normal merger refuses degenerate unary self-canonicalization.
+This round preserves the literal source and checked global tree through an
+explicit unsupported fallback; it does not contract unary topology to complete
+a union. Positive supported fixtures and that negative scope are both tested.
+Persistent dominance, proved-regret restriction, automatic re-carving and full
+ordinary optimizer-loop admission remain unfinished.
+
+Evidence is retained in
+`../ogi-phylo-results/bounded-enrichment-round.05lfk1cj/RESULTS.json`, with
+qualification, preserved failures, commands and audit alongside it. Commits
+remain local; original datasets and protected user changes are preserved.
