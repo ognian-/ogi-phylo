@@ -210,3 +210,47 @@ evidence. See [the caller guide](docs/CONTEXT-SEARCH.md) for the supported optio
 Persistent dominance, proved-regret restriction, automatic re-carving and the
 full ordinary-loop integration remain subsequent work. Their interfaces or
 scientific gains are not implied by this delivery.
+
+## Bounded round integration contract
+
+The next implementation joins existing native APIs through one synchronous,
+finite round. The same interpreter command serves scripts and machine sessions;
+it adds no persistent controller or transport. Both grammar and best-tree
+outputs become named objects together only after their owned checkpoints are
+valid. Inputs, any prior incumbent, and existing workspace objects remain intact
+when preflight or publication fails.
+
+An optional prior incumbent is freshly checked against the original reference
+and observations. It remains a global upper bound until family membership is
+established; explicit union inclusion is a declared family edit. A seed can be
+worse than that incumbent. Preserve the verified better tree through later
+chart, refresh or allocation limits. A valid output checkpoint, complete declared
+round, exact family optimum, full/sampled/capped context stop, and ready next
+steering are separate facts. A failed/poisoned union may return the unchanged
+source grammar and a separately checked global tree, with an explicit fallback
+and no assertion that the tree belongs to that grammar.
+
+Every target uses one immutable baseline and exterior. Bounded outcomes are
+consumed synchronously by the ordinary merger; callback graph leases are never
+retained. After an admitted chart, materialize and independently check its
+witness, then recompute tension and target selection against that actual edited
+family. Do not transfer old bounds or runtime target identities to the new
+generation. A later round consumes the published family and may carry its
+verified best tree explicitly. Initial seed steering and the global incumbent
+need not be the same witness; report that distinction.
+
+Add a descriptor-free structural price command ahead of pattern preparation.
+It walks source adjacency/topological metadata with finite work and scratch,
+reports source-alternative histograms, bounded heavy nodes and capped raw
+AND/OR derivation multiplicity. Those counts are not distinct topologies,
+frontier predictions, scientific bounds or whole-chart memory guarantees. Keep
+exact-at-cap counts distinct from genuinely capped counts and preserve explicit
+unavailability of future frontier widths and whole-owner peaks.
+
+Root qualification uses independent tiny numerical/ownership/frontend controls,
+affected Release and ASan/UBSan, two bounded d1 rounds and a d2 control. Price
+two- and four-tree startmat unions made from byte-identical previously qualified
+checkpoints, comparing the structural walk with separately metered descriptor
+preparation. No full startmat chart or new external-optimizer score comparison
+is required. Retire displaced scientific helper implementations when the new
+native consumer replaces them; keep compatibility controls deliberate.

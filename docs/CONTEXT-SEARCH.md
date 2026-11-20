@@ -4,9 +4,12 @@
 `compute_dag_witness_tension`, `plan_context_targets` and
 `search_native_context`. It follows the
 [automatic enrichment plan](../AUTOMATIC-ENRICHMENT-PLAN.md), building on the
-[d1 context-search plan](../D1-CONTEXT-SEARCH-PLAN.md). The same compiled APIs
-can serve a later interpreter/machine-session adapter; this executable does
-not add an independent search implementation or alter the ordinary optimizer.
+[d1 context-search plan](../D1-CONTEXT-SEARCH-PLAN.md).
+The [bounded native round](NATIVE-ENRICHMENT.md) now joins these APIs with normal
+union/chart and fresh steering in scripts and machine sessions. This executable
+remains the diagnostic/control caller for explicit targets and per-start files;
+witness checks and map helpers are shared native implementation. It does not
+add an independent search algorithm or alter the ordinary optimizer.
 
 ## Invocation
 

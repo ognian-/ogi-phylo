@@ -52,8 +52,12 @@ namespace detail {struct conditional_preorder_spec;struct conditional_plan_acces
 
 class workspace;
 }
-namespace ogi_phylo { class anchored_retained_session;struct rs_local_induced_optimize_limits; }
+namespace ogi_phylo {
+class anchored_retained_session;struct rs_local_induced_optimize_limits;
+struct native_enrichment_round_policy;struct native_grammar_price_limits;
+}
 namespace ogi_phylo::larch3 {
+struct resident_native_enrichment_report;struct resident_native_grammar_price_report;
 
 // Application owners are independent of the command source/refinement graph.
 // A handle never extends borrowed graph-view lifetimes and is workspace-local.
@@ -3501,6 +3505,22 @@ class workspace {
   // REPORT; incomplete/score-only queries can succeed without publishing a tree.
   bool chart_free(const char* name,object_handle source,object_handle& result,
                   resident_native_dag_chart_report&,error&) noexcept;
+  // Descriptor-free structural price; no chart/pattern/witness work. Source is
+  // borrowed synchronously. Positive finite bounds narrow against workspace
+  // graph and native-chart work caps; query uses the held score_bytes limit.
+  bool price_native_grammar(object_handle,const native_grammar_price_limits&,
+                           resident_native_grammar_price_report&,error&) noexcept;
+  // One bounded joined enrichment round with two atomic owned publications.
+  // Names/slots are distinct and do not replace existing objects. Numeric caps
+  // narrow against workspace graph/chart/Fitch/provider limits. Assignment
+  // access/emission follows the workspace policy. The optional prior tree is
+  // independently checked and explicitly union-added by the native round.
+  // True+PUBLISHED can preserve a checkpoint after a downstream cap/refusal;
+  // inspect ROUND_COMPLETE/NEXT_STEERING_READY, not only command acceptance.
+  // All callbacks are joined borrows and must not mutate/reenter this workspace.
+  bool enrich_round(const char* family_name,const char* best_name,object_handle source,
+                    const native_enrichment_round_policy&,object_handle& family,object_handle& best,
+                    resident_native_enrichment_report&,error&,const object_handle* incumbent=nullptr) noexcept;
   // One source-pinning retained chart. Captured numerical limits never refill;
   // finish has one cumulative admitted attempt, including failed attempts.
   bool begin_native_chart_session(const char*,object_handle,native_chart_session_handle&,
