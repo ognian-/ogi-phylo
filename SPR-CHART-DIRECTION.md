@@ -581,3 +581,35 @@ recombination yield/cost, a real scalability limit, or make this direct loop
 usable and simpler. More RS reports, controller tiers or unchanged-family closure
 alone do not satisfy that purpose. Production/release qualification and broader
 non-ML parity remain separate work; do not claim them from a family optimum.
+
+## Measured fixed-exterior delivery: d4 14,245
+
+The native fixed-exterior chart and whole-graft path now implement the regional
+yield interface. Exact original-column outside-mask multiplicities survive
+inside-pattern compression; current-witness clades, observations and attachment
+are checked before whole publication. The ordinary interpreter and machine
+session expose bounded same-clade Source variants and optional context
+restarts through `chart_context`. See the
+[implementation/result plan](AUTOMATIC-ENRICHMENT-PLAN.md) and
+[caller guide](docs/NATIVE-ENRICHMENT.md).
+
+D4's retained 14,247 endpoint improved to **14,245 / actual UA 0** by charting the
+union of the original grammar and three retained trajectories. Native and frozen
+independent charts agree; independent whole scoring and old-production
+retention pass. This two-unit gain is below the retained component minima,
+not evidence of a never-visited topology or unrestricted optimality.
+
+The new regional path was then tested from 14,245 on eight clades with matched
+chart-only/enriched controls. It retained that witness; random restarts were
+round- or trial-capped. D1 retained 11,870. A matched 204-leaf startmat region
+hit the boundary-preparation work cap before chart initialization, after costly
+whole-witness assignment/verification. These outcomes identify the next work:
+retained near-optimal local restart seeds, a sorted observation-name join, and
+shared immutable witness/outside preparation across a bounded portfolio.
+Follow with complementary disjoint enrichment and useful retained local-family
+diversity. Preserve the distinction between exact family closure and incomplete
+search; widening all caps is not the remedy for avoidable preparation work.
+
+The [external delivery record](../ogi-phylo-results/coupled-context-chart.kbzok7nq/RESULTS.md)
+contains input hashes, policies, measured costs, independent checks and the
+22 affected Release/ASan/UBSan qualifications. Seedtree was not used.

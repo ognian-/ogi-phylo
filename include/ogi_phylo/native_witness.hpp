@@ -1,7 +1,9 @@
 #pragma once
 #include <ogi_phylo/graph.hpp>
 namespace ogi_phylo {
-// Literal records on an independently checked ordinary TREE; no score authority.
+// Literal mutation-record counts, not score authority. They equal TOTAL/UA
+// only for an already established canonical transition-only TREE. Ordinary
+// productive endpoints can also retain unscored terminal observation tapes.
 bool native_tree_records(const graph&,uint64_t& total,uint64_t& ua,error&) noexcept;
 bool check_native_observations(const graph&,const graph&,memory_budget&,error&) noexcept;
 // Checked ordered TREE bijection after whole assignment, not payload-ID matching.

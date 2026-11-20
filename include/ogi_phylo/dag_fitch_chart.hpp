@@ -1,5 +1,6 @@
 #pragma once
 #include <ogi_phylo/graph.hpp>
+#include <ogi_phylo/dag_fitch_chart_boundary.hpp>
 namespace ogi_phylo {
 enum class dag_fitch_chart_status : uint8_t {unavailable,ready,optimal,incomplete,invalid,unsupported};
 enum class dag_fitch_chart_stop : uint8_t {none,work_limit,combination_limit,state_limit,pattern_limit,memory_limit,cancelled,invalid,unsupported};
@@ -16,6 +17,8 @@ struct dag_fitch_chart_metrics {
   uint64_t nodes{},edges{},leaves{},sites{},patterns{},observation_entries{};
   uint64_t work{},preparation_work{},search_work{},materialization_work{},combinations{},states{},deduplicated{};
   uint64_t profile_bytes{},backpointer_bytes{},copy_bytes{},validation_ns{},owner_current_bytes{},owner_peak_bytes{};
+  // CLOSURE_GAP is the nonnegative root-response penalty, excluding the fixed
+  // outside constant. It is diagnostic and never the materialized TREE's UA.
   uint64_t best_score{},closure_gap{};
   bool attempted{},initialized{},completed{},optimal{},witness_available{},cancelled{};
   dag_fitch_chart_phase phase{dag_fitch_chart_phase::unavailable};
@@ -29,11 +32,18 @@ struct dag_fitch_chart_metrics {
   uint64_t source_child_groups{},source_alternative_groups{},max_group_alternatives{},max_node_child_groups{};
   uint64_t pattern_payload_bytes{},sparse_pattern_payload_bytes{},seed_mask_payload_upper{},relaxed_plane_payload_bytes{};
   bool pattern_descriptors_ready{},structural_metadata_ready{},seed_mask_payload_upper_available{},relaxed_plane_payload_available{};
+  // Scope of BEST_SCORE/LOWER_BOUND/RELAXED_LOWER_BOUND. Fixed-exterior values
+  // include OUTSIDE_CONSTANT once and belong only to this graft grammar with
+  // its frozen exterior, never the whole original Source span or tree space.
+  dag_fitch_chart_objective objective{dag_fitch_chart_objective::reference_ua};
+  uint64_t outside_constant{},boundary_columns{},boundary_payload_bytes{};
+  bool boundary_ready{};
 };
 struct dag_fitch_chart_node_metrics {
-  // Same SOURCE-qualified subtree domain. Coherent/relaxed INSIDE values
-  // are local upper/lower bounds, never whole TREE bounds. UA is explicitly
-  // fixed-reference closure instead. Seed-only upper values remain valid.
+  // Same SOURCE-qualified subtree domain. Proper-node INSIDE values are local
+  // upper/lower bounds. UA reports closure in the captured objective instead,
+  // including the frozen outside constant in fixed-exterior mode. Seed-only
+  // upper values remain valid; no whole-Source/tree-space bound is implied.
   uint64_t source_node{},child_groups{},frontier_rows{},seed_state{__UINT64_MAX__},combinations{},deduplicated{};
   uint64_t coherent_inside{},relaxed_inside{};
   bool is_ua{},seed_available{},frontier_started{},frontier_complete{};
@@ -62,7 +72,8 @@ struct dag_fitch_chart_witness_metrics {
 // not every parse/tie or per-pattern/tension authority. closure_gap is NOT UA.
 // OWNER/SCRATCH and source graph providers are distinct; source/observations
 // may share a provider. All providers outlive their retained owners. Output
-// provider is also distinct. Valid zero-site graphs have exact objective zero.
+// provider is also distinct. Reference-UA zero-site graphs have objective zero;
+// fixed-exterior zero-site graphs retain their declared outside constant.
 // WORK, combinations and states are GLOBAL CUMULATIVE owner counters across
 // initialize/advance/solve/materialize, never per-node or per-call refills.
 // WORK includes all three phases; combinations/states grow during advance/solve.
@@ -94,11 +105,30 @@ struct dag_fitch_chart_witness_metrics {
 // advance/solve enumeration stop it terminally. No completed tuple/pattern or node setup is replayed/refilled.
 class dag_fitch_chart {
   struct state;state* state_{};memory_budget* memory_{};
+  bool initialize_impl(const graph&,const graph&,memory_budget&,memory_budget&,
+      dag_fitch_chart_limits,const dag_fitch_chart_boundary*,dag_fitch_chart_metrics&,error&) noexcept;
  public:
   dag_fitch_chart() noexcept=default;~dag_fitch_chart();
   dag_fitch_chart(const dag_fitch_chart&)=delete;dag_fitch_chart& operator=(const dag_fitch_chart&)=delete;
   bool initialize(const graph& source,const graph& original_observations,memory_budget& owner,
       memory_budget& scratch,dag_fitch_chart_limits,dag_fitch_chart_metrics&,error&) noexcept;
+  // Same ordinary local Source-CG/observations domain, with the synthetic UA
+  // edge replaced ONLY in the objective by the exact frozen exterior response.
+  // Existing reference-UA initialization is unchanged. Boundary bytes are read
+  // only during this call; no later boundary/provider borrow survives it.
+  // Coherent closure sums every original column's outside response, even when
+  // identical inside-pattern columns have different outside masks. Relaxation
+  // independently minimizes each outside-mask subpopulation before summing;
+  // both include the frozen outside constant once. Zero sites score that
+  // constant. Partial preparation exposes no boundary-ready or bound authority.
+  // Captured finite caps/cancellation/partial semantics match ordinary init.
+  // OBJECTIVE/OUTSIDE_CONSTANT/BOUNDARY_COLUMNS tag even refused/partial output
+  // metrics; only BOUNDARY_READY grants a complete consumed response.
+  // BEST_SCORE is a fixed-exterior graft objective; whole materialization and
+  // independent original-observation verification remain the caller's job.
+  bool initialize(const graph& source,const graph& original_observations,memory_budget& owner,
+      memory_budget& scratch,dag_fitch_chart_limits,dag_fitch_chart_boundary,
+      dag_fitch_chart_metrics&,error&) noexcept;
   bool solve(memory_budget& scratch,dag_fitch_chart_metrics&,error&,ogi::stop_token={}) noexcept;
   // Advance only the remaining seed events, stopping at the first coherent
   // SOURCE parse before relaxed DP/frontier enumeration. An existing witness
@@ -109,9 +139,14 @@ class dag_fitch_chart {
   // retained machine. No mid-pattern/candidate continuation is claimed.
   bool advance(uint64_t quota,memory_budget& scratch,dag_fitch_chart_metrics&,error&,ogi::stop_token={}) noexcept;
   bool inspect(dag_fitch_chart_metrics&,error&) const noexcept;
-  // Exact captured graph-object identities, not a mutation/generation check.
+  // Reference-objective pattern basis for ordinary tension consumers; false
+  // for fixed-exterior charts. Exact graph identities, not generation checks.
   // Callers keep both borrowed graphs immutable until reset/destruction.
   bool is_pattern_basis_for(const graph& source,const graph& original_observations) const noexcept;
+  // Pure captured graph-object identity for both objectives, even after a
+  // partial initialization. Grants no descriptor/readiness/score authority.
+  // Summary/materialization consumers separately inspect their needed flags.
+  bool is_graph_basis_for(const graph& source,const graph& original_observations) const noexcept;
   // Available iff pattern_descriptors_ready, even with zero sites/patterns or
   // after later enumeration stops. A partial/capped initialization is not ready.
   // Pure bounded copy; first==end is valid, failure preserves cells/count.
@@ -131,6 +166,9 @@ class dag_fitch_chart {
   bool copy_choices(uint64_t source_node,uint64_t row,uint64_t first_choice,dag_fitch_chart_choice_row*,size_t capacity,size_t& copied,error&) const noexcept;
   // Fresh owned SOURCE-CG parse, sampler-compatible runtime source IDs. Its
   // stored cost can exceed best_score: consumer freshly Fitch-reassigns/verifies.
+  // Fixed-exterior mode still emits ONLY this local Source-CG parse, with its
+  // ordinary container UA. It does not emit a whole fixed-exterior witness,
+  // and its local reference-UA reassigned score need not equal BEST_SCORE.
   // Optional runtime->SOURCE maps bind output.memory. Failed output is partial,
   // maps clear; caller destroys it. Shares captured WORK; all paid prefixes stay.
   // This separate emission receipt preserves the enumeration cursor/solve

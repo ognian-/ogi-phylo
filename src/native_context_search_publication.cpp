@@ -43,21 +43,23 @@ bool state::publish_local(const local_node* local_nodes,size_t local_count,uint6
      !work_limit||work_limit==none||
      !witness.finalized||target>=witness.nodes.size()||target==witness.root||
      member.size()!=witness.nodes.size()||!member[size_t(target)]||
-     !local_nodes||local_count!=slots||local_root>=slots||!local_nodes[size_t(local_root)].active||
+     !local_nodes||!local_count||local_root>=local_count||!local_nodes[size_t(local_root)].active||
      local_nodes[size_t(local_root)].parent!=none)
     return fail(err,errc::invalid_graph,target,"native context publication needs a retained local tree and fresh distinct output");
 
   if(!work.take(0))return false;
+  // Search snapshots and independently materialized local chart trees can have
+  // different storage extents; the reachable exact leaf set is checked below.
   buffer<uint8_t> local_seen{scratch,true},leaf_seen{scratch,true};
   buffer<uint64_t> local_order{scratch,true};
-  if(!local_seen.resize(size_t(slots),err)||!leaf_seen.resize(witness.nodes.size(),err)||
-     !local_order.reserve(size_t(slots),err)||!local_order.push(local_root,err))return false;
+  if(!local_seen.resize(local_count,err)||!leaf_seen.resize(witness.nodes.size(),err)||
+     !local_order.reserve(local_count,err)||!local_order.push(local_root,err))return false;
   uint64_t local_leaves{},local_inners{},initial_members{},absolute_leaf_records{};
   int64_t maximum_source_id{-1};
   for(size_t at=0;at<local_order.size();++at){
     if(!work.take())return false;
     const auto id=local_order[at];
-    if(id>=slots||local_seen[size_t(id)]||!local_nodes[size_t(id)].active)
+    if(id>=local_count||local_seen[size_t(id)]||!local_nodes[size_t(id)].active)
       return fail(err,errc::invalid_graph,id,"native context retained topology repeats an inactive node");
     local_seen[size_t(id)]=1;const auto& node=local_nodes[size_t(id)];
     if(node.witness_leaf!=none){
@@ -72,7 +74,7 @@ bool state::publish_local(const local_node* local_nodes,size_t local_count,uint6
       ++local_inners;uint64_t previous=none,count{};
       for(auto child=node.first;child!=none;child=local_nodes[size_t(child)].next){
         if(!work.take())return false;
-        if(child>=slots||++count>node.children||!local_nodes[size_t(child)].active||
+        if(child>=local_count||++count>node.children||!local_nodes[size_t(child)].active||
            local_nodes[size_t(child)].parent!=id||local_nodes[size_t(child)].previous!=previous)
           return fail(err,errc::invalid_graph,id,"native context retained child chain is invalid");
         if(!local_order.push(child,err))return false;previous=child;
@@ -81,7 +83,7 @@ bool state::publish_local(const local_node* local_nodes,size_t local_count,uint6
         return fail(err,errc::invalid_graph,id,"native context retained child count differs");
     }
   }
-  for(uint64_t id=0;id<slots;++id){
+  for(uint64_t id=0;id<local_count;++id){
     if(!work.take())return false;
     if(local_nodes[size_t(id)].active&&!local_seen[size_t(id)])
       return fail(err,errc::invalid_graph,id,"native context retained topology has an unreachable node");
@@ -133,7 +135,7 @@ bool state::publish_local(const local_node* local_nodes,size_t local_count,uint6
     if(!work.take())return false;
     const auto item=order[at];
     if(item.local){
-      if(item.id>=slots||!local_seen[size_t(item.id)])
+      if(item.id>=local_count||!local_seen[size_t(item.id)])
         return fail(err,errc::invalid_graph,item.id,"native context whole walk lost a local node");
       const auto& node=local_nodes[size_t(item.id)];
       uint64_t clade{};

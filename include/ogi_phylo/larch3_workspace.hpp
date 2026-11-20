@@ -62,6 +62,7 @@ namespace ogi_phylo::larch3 {
 struct resident_native_enrichment_report;struct resident_native_grammar_price_report;
 struct resident_merger_enrichment_report;
 struct resident_native_chart_part_plan_report;struct resident_native_chart_part_extraction_report;struct resident_native_chart_part_summary_report;
+struct resident_native_chart_context_report;
 
 // Application owners are independent of the command source/refinement graph.
 // A handle never extends borrowed graph-view lifetimes and is workspace-local.
@@ -3530,6 +3531,21 @@ class workspace {
   // This neither advances the chart nor transfers a part bound to its exterior.
   bool summarize_native_chart_part(object_handle,native_chart_session_handle,const native_chart_frontier_summary_limits&,
                                   resident_native_chart_part_summary_report&,error&) const noexcept;
+  // One finite chart over a proper Source-root family coupled to the exact
+  // exterior of WITNESS. ROOT is a Source runtime ID, matched by original
+  // named leaves to a proper witness carrier. A published whole graft or
+  // witness/context checkpoint owns every byte and passes fresh whole
+  // assignment/verification. Coupled bounds
+  // belong only to this fixed-exterior graft family. Normal merger adoption
+  // remains explicit. Captured chart output allowance must permit one tree.
+  bool chart_context(const char*,object_handle source,object_handle witness,uint64_t source_root,
+                     object_handle&,resident_native_chart_context_report&,error&) noexcept;
+  // Optional scientific controls: ENRICH selects bounded context additions;
+  // VARIANTS bounds retained Source root variants in 1..16. The omitted form
+  // above keeps ENRICH=true and VARIANTS=8.
+  bool chart_context(const char*,object_handle source,object_handle witness,uint64_t source_root,
+                     object_handle&,resident_native_chart_context_report&,error&,bool enrich,
+                     uint64_t max_source_variants=8) noexcept;
   // One bounded joined enrichment round with two atomic owned publications.
   // Names/slots are distinct and do not replace existing objects. Numeric caps
   // narrow against workspace graph/chart/Fitch/provider limits. Assignment

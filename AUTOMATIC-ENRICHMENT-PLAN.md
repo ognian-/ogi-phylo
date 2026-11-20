@@ -478,3 +478,117 @@ independent checks and qualification are retained in
 files. See [the caller guide](docs/NATIVE-ENRICHMENT.md). The next scientific
 interface is exact exterior-coupled local charting and checked whole graft
 publication, followed by conditional complementarity and broader cost controls.
+
+## Exact fixed-exterior regional charts: implementation contract
+
+The fixed-exterior delivery gives the native chart the same exact exterior response used
+by context SPR. For each original reference column, retain its nonempty outside
+state mask and the exterior's minimum cost. Identical inside-pattern columns can
+have different outside masks. Aggregate their exact mask multiplicities, rather
+than copying a representative's boundary penalty across the whole class. Add
+the raw exterior constant once; the SPR invariant-site baseline already contains
+local closure penalties and cannot be reused as that constant.
+
+A coherent chart profile keeps its weighted inside baseline and joint masks.
+Close it with the exact outside-mask histogram. Independent original-column
+relaxation remains a valid lower bound on this declared graft family, without
+claiming a coherent per-site mosaic. Retain the reference-UA chart as the default
+and calibration control. Prevent the old ordinary tension interface from
+mistaking a fixed-exterior owner for its original reference-bound family.
+
+Prepare the outside response in a small reusable owner with explicit witness,
+provider and call-token lifetimes. Reuse existing context preparation and whole
+graft publication. Fixed exterior means topology, observations and attachment;
+ancestral character labels may be reassigned. A local Source-CG parse supplies
+topology only. Publish whole-tree authority only after exact leaf/reference
+matching, grafting at the same carrier edge, fresh whole assignment and an
+independent whole verifier all agree with the coupled objective.
+
+The joined caller matches a Source clade to the current checked whole witness,
+using exact named leaves and observations. It may include a bounded collection
+of same-clade Source root variants and checked local context outcomes. This
+explicitly edited graft family can exceed the original whole-Source span. Its
+lower bound and optimum belong to that family only. A valid chart score, an
+attaining local parse, a whole-verified graft, a preserved context checkpoint,
+and completed bounded search are separate results. Keep the previous global
+best available when a family excludes it or a later chart/publication is capped.
+
+Expose the joined call through the normal interpreter and machine session,
+using compiled grammar rules and existing small semantic mechanisms. Reuse
+normal union for verified whole checkpoints; no new retained controller,
+transport, authority registry or resource scheduler is needed. Retire scientific
+helper duplication when its existing callers actually move.
+
+Qualification uses an independently authored repeated-column boundary trap,
+exhaustive tiny four-state coupled-family scores and relaxation checks, literal
+unary/n-ary/root changes, fixed collapsed exterior, ownership/retirement,
+original reference/leaf states, overflow/caps and script/framed controls. Root
+alone builds and executes Native work, two compiler jobs, serial profiles and
+CTest; affected Release, ASan and UBSan are required for these lifetime and
+arithmetic changes. Preserve actual failures before narrow repairs.
+
+The primary scientific control starts with the independently verified d4
+14,247 / actual UA 0 tree. Build a bounded grammar from retained trajectories,
+record its matched baseline, then test current-best context steering, coupled
+regional charts and finite outcome union. Distinguish direct context gains,
+chart recombination gains, neutral additions and budget stops. A strict gain
+below 14,247 is an objective, not permission to weaken verification or force a
+win. Keep d1 as a known coupled-enrichment control and use a bounded startmat
+outside-preparation/region control when affordable. Pin input hashes, portfolio,
+finite work/memory/search policies and any later tuning arms externally before
+data runs.
+
+### Implemented delivery and measured next frontier
+
+The coupled chart, reusable boundary/graft owner and joined native/interpreter
+call are implemented. Use
+`chart_context(OUT,SOURCE,WITNESS,ROOT[,ENRICH[,VARIANTS]])`; see the
+[caller guide](docs/NATIVE-ENRICHMENT.md). Initialization copies a 16-bin exact
+outside-mask histogram per inside pattern. Whole publication freshly assigns and
+independently verifies TOTAL and actual UA. The selected Source root, mandatory
+current witness part and bounded same-clade variants/context outcomes form an
+explicitly edited local family. Its optimum never transfers to the original
+Source or unrestricted tree space. Useful witness/context fallbacks remain
+separate from exact-value and completed-search authority.
+
+D4 now has a checked **14,245 / actual UA 0** witness. Ordinary union of the
+original grammar and three retained trajectory endpoints gives 3,262 nodes,
+5,823 edges and 642,104 encoded bytes. Native and independent charts agree on
+14,245; the component minima are 14,513, 14,247, 14,254 and 14,254. The two-unit
+yield is relative to retained components, with all old labeled productions
+independently retained. Whole four-state scoring, observations/reference,
+literal records and Source membership also pass. This is the richer grammar's
+ordinary chart gain; the new regional enrichment did not cause that gain.
+Native chart time was 1.376 s, profiles 9.39 MB and controller peak 30.56 MB.
+
+Eight d4 clades were tested with matched chart-only/enriched controls, using
+14,245 as the incumbent. All sixteen outputs retained that score and topology.
+Broad targets exhausted round caps; the three 46–48-leaf full-engine targets
+exhausted trial caps. Exact regional chart completion does not turn these
+incomplete context searches into exhaustion certificates. Two paired d1 controls
+retained 11,870. All twenty whole outputs passed independent score/actual-UA,
+reference/leaf, fixed-exterior and post-retirement ownership checks.
+
+A 204-leaf startmat query matched the retained 59,454/UA2 witness, then hit the
+boundary work ceiling before charting (1,999,999,965 units). The joined call cost
+10.40 s: fresh assignment/verification 3.92/5.48 s and boundary preparation
+0.643 s. No new coupled score or witness is available. Do not increase every cap
+to hide the quadratic observation-name/runtime-leaf join.
+
+The next substantial delivery should combine retained near-optimal local
+restart topologies with a sorted name join and shared immutable witness/
+observation/outside preparation for a bounded portfolio. Existing fallible sort
+and explicit budget mechanisms suffice; keep phylogenetic indexing local.
+Then test complementary disjoint outcomes and useful retained local-family
+diversity. Keep global-best ownership and finite phase allowances explicit.
+
+Twenty-two affected Release/ASan/UBSan checks passed. Preserved failures led to
+narrow rollback, stop-diagnostic, output-flush and terminal-observation-tape
+keeper repairs; the keeper reassigns/verifies in its existing inactive stage.
+The independent CLI work-cap expectation was corrected against the public
+per-phase policy, preserving whole-score and authority checks. Production/release
+qualification and broader parity remain unfinished.
+
+Inputs, predeclared policies, data, original checks, source/test reviews and
+qualification are in
+[the delivery record](../ogi-phylo-results/coupled-context-chart.kbzok7nq/RESULTS.md).

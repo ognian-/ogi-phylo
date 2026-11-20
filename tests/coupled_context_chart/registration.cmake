@@ -1,0 +1,18 @@
+add_executable(test_coupled_context_chart_original tests/coupled_context_chart/direct.cpp)
+target_link_libraries(test_coupled_context_chart_original PRIVATE ogi_phylo)
+add_test(NAME CoupledContextChart_Original COMMAND test_coupled_context_chart_original)
+set_tests_properties(CoupledContextChart_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+add_executable(test_native_context_boundary_original tests/coupled_context_chart/boundary.cpp)
+target_link_libraries(test_native_context_boundary_original PRIVATE ogi_phylo)
+add_test(NAME NativeContextBoundary_Original COMMAND test_native_context_boundary_original)
+set_tests_properties(NativeContextBoundary_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+add_executable(test_native_context_chart_original tests/coupled_context_chart/joined.cpp)
+target_link_libraries(test_native_context_chart_original PRIVATE ogi_phylo)
+add_test(NAME NativeContextChart_Original COMMAND test_native_context_chart_original)
+set_tests_properties(NativeContextChart_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+if(Python3_Interpreter_FOUND AND TARGET larch3)
+ add_test(NAME CoupledContextChart_Frontend COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/coupled_context_chart/frontend.py
+  --executable $<TARGET_FILE:larch3> --fixture-helper $<TARGET_FILE:test_native_context_chart_original>)
+ set_tests_properties(CoupledContextChart_Frontend PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+endif()

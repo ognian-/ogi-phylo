@@ -1,0 +1,76 @@
+#pragma once
+#include <ogi_phylo/native_chart_part.hpp>
+#include <ogi_phylo/native_context_boundary.hpp>
+namespace ogi_phylo {
+inline constexpr size_t native_context_chart_variant_capacity=16;
+enum class native_context_chart_stage : uint8_t {none,witness,extract,match,variants,enrichment,local_union,boundary,chart,materialization,graft,checkpoint_sink,complete};
+enum class native_context_chart_producer : uint8_t {none,charted_graft,context_checkpoint,witness_checkpoint};
+// chart_exact means this lease is a CHARTED_GRAFT attaining its exact scoped
+// value, never merely an exact value alongside a different fallback tree.
+struct native_context_chart_checkpoint {uint64_t source_root{},witness_carrier{},total{},ua{};bool chart_exact{},strict_improvement{};};
+using native_context_chart_sink=bool(*)(void*,const graph&,const native_context_chart_checkpoint&,error&) noexcept;
+struct native_context_chart_policy {
+ native_chart_part_extraction_limits extraction{};dag_fitch_chart_limits chart{};native_context_boundary_limits boundary{};
+ native_context_limits enrichment{.max_target_leaves=2048,.max_work=2000000000,.max_trials=1000000,.outcomes={.max_count=3}};
+ fitch_options assignment{};uint64_t max_source_variants{8},matching_work{100000000},graft_work{600000000000ULL};
+ uint64_t role_bytes{uint64_t{128}<<20},merge_bytes{uint64_t{512}<<20},aggregate_bytes{uint64_t{8}<<30};
+ bool enrich{true};native_context_chart_sink checkpoint_sink{};void* checkpoint_context{};
+};
+struct native_context_chart_report {
+ native_context_chart_stage stage{native_context_chart_stage::none};native_context_chart_producer producer{native_context_chart_producer::none};error deferred_error{},sink_error{};
+ native_chart_part_extraction_report initial_extraction{};native_context_boundary_report boundary{};
+ dag_fitch_chart_metrics chart{};dag_fitch_chart_witness_metrics materialization{};native_context_graft_report graft{};native_context_report enrichment{};
+ fitch_metrics witness_assignment{};fitch_validation_metrics witness_verification{};
+ uint64_t source_root{},witness_carrier{__UINT64_MAX__},part_leaves{},baseline_total{},baseline_ua{},whole_total{},whole_ua{};
+ uint64_t source_variants_available{},source_variants_retained{},source_variant_roots[native_context_chart_variant_capacity]{};
+ uint64_t local_inputs{},context_inputs{},matching_work{},extraction_work{},extraction_validation_ns{},reserved_bytes{},private_peak_bytes{},private_copy_bytes{},total_ns{};
+ bool attempted{},witness_verified{},observations_verified{},clade_matched{},variants_truncated{},local_union_complete{},local_family_contains_witness{},boundary_ready{},materialized{},whole_verified{},published{},improved{},completed{},cancelled{};
+ bool graft_family_optimum_available{},source_bound_available{},original_source_membership_available{},checkpoint_sink_called{},checkpoint_sink_succeeded{},copy_counter_saturated{};
+};
+// Reserve twelve private ROLE limits, local MERGE, optional retention and output.
+// Caller charges held input ownership separately. Bad policy preserves BYTES.
+bool native_context_chart_reservation(const native_context_chart_policy&,uint64_t output_limit,uint64_t&,error&) noexcept;
+// Mandatory current whole WITNESS is freshly reassigned in the already reserved
+// RAW role, independently verified, then that temporary is retired before local
+// materialization. Matching/boundary/search KEEP ORIGINAL INPUT runtime IDs.
+// The whole witness is independently rechecked against Source
+// observations; it is never replaced by a weaker Source seed for steering.
+// Match selected Source clade by exact named leaves/observations (at least two).
+// LCA's COMPLETE descendant set must equal the clade; extra leaves refuse.
+// Carrier is
+// the DEEPEST witness node containing those leaves (LCA); unary ancestors with
+// the same leafset remain in the unchanged exterior, never silently contracted.
+// Bounded Source root variants with the same exact clade (selected root first,
+// then runtime order; valid maximum1..16) and ALWAYS the witness part are
+// normal-unioned locally, even after Source variant truncation. Optional
+// bounded context restarts add checked primary/extra local topologies; no whole
+// graph per proposal. This explicitly EDITED graft family can exceed the original
+// Source span. Its exact coupled optimum is no original Source/global bound.
+// Whole materialization uses exact outside masks, fresh graft assignment and
+// independent verification; local stored labels/scores grant no whole authority.
+// Successful output is a whole verified chart graft or preserved witness/context
+// checkpoint; it may follow a chart cap and need not improve WITNESS. Caller
+// retains its baseline separately. COMPLETED includes declared enrichment and
+// exact chart completion; graft-family optimum has its own availability flag.
+// False grants no output authority; partial output is destroy-only. Input graphs
+// remain immutable. All providers outlive their graphs and joined calls; output
+// is fresh and distinct from input providers. Numeric/provider caps are finite.
+// Exact scoped graft-family VALUE may survive RESOURCE-limited emission/graft
+// failure; invalid/malformed semantic contradiction withdraws its authority.
+// Literal chart metrics remain diagnostic. A value is no whole-witness receipt.
+// After outside/witness-part preparation, chart caps attempt a checked witness/
+// context fallback through the SAME finite graft_work and output provider. If
+// that publication also refuses, false grants no output; no budget is refilled.
+// Optional sink is called at most once for the final successful owned output,
+// as a synchronous read-only whole-checkpoint lease; normal union
+// may consume it, but sink success alone establishes no Source membership. Sink
+// refusal is recorded separately, makes COMPLETED false and cannot erase a
+// valid true/published/whole_verified output. No baseline-improvement guarantee.
+// Call and policy.chart cancellation are call borrows: an absent call token
+// inherits the policy token; distinct nonempty tokens refuse before mutation.
+// The resolved token governs every joined stage. Reservation validates operative
+// assignment tile/access/emission and enrichment engine as well as numeric caps.
+bool run_native_context_chart(const graph& source,const graph& current_witness,uint64_t source_root,
+ graph& output,const load_options& output_options,native_context_chart_policy,
+ native_context_chart_report&,error&,ogi::stop_token={}) noexcept;
+} // namespace ogi_phylo

@@ -14,6 +14,7 @@
 #include "larch3_native_chart_grammar.hpp"
 #include "larch3_native_enrichment_grammar.hpp"
 #include "larch3_native_chart_part_grammar.hpp"
+#include "larch3_native_chart_context_grammar.hpp"
 #include "larch3_merger_enrichment_grammar.hpp"
 #include "rs_conditional_chart_internal.hpp"
 #include "larch3_walk_response.hpp"
@@ -34,6 +35,8 @@
 #include <ogi_phylo/larch3_native_enrichment.hpp>
 #include <ogi_phylo/larch3_native_chart_part.hpp>
 #include "larch3_native_chart_part_response.hpp"
+#include <ogi_phylo/larch3_native_chart_context.hpp>
+#include "larch3_native_chart_context_response.hpp"
 #include "larch3_merger_enrichment_response.hpp"
 #include <ogi_phylo/larch3_merger_enrichment.hpp>
 
@@ -1282,6 +1285,29 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     if(!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax))delta.fail("command syntax output limit");
     return;
   }
+  grammar_detail::native_chart_context_syntax chart_context{};
+  const auto chart_context_status=grammar_detail::recognize_native_chart_context_command(context,begin,end,chart_context);
+  if(chart_context_status!=ckit::grammar::status::no_match){
+    if(chart_context_status!=ckit::grammar::status::matched){
+      delta.fail(grammar_detail::native_chart_context_command_signature(),chart_context.problem);return;
+    }
+    ckit::fact_value syntax{};syntax.words[0]=grammar_detail::stats_kind;
+    syntax.words[grammar_detail::object_query_word]=uint64_t(grammar_detail::object_query::chart_context);
+    syntax.words[grammar_detail::rf_numeric_count_word]=chart_context.numbers;
+    const auto origin=context.subject().source.begin;
+    for(size_t i=0;i<3;++i){const auto token=context.token_at(chart_context.names[i].begin);
+      syntax.words[1+2*i]=token.source.begin-origin;syntax.words[2+2*i]=token.source.end-origin;}
+    for(size_t i=0;i<chart_context.numbers;++i){const auto capture=chart_context.expressions[i];
+      const raw_token_range range{capture.begin,capture.end};uint64_t unused{};
+      if(!numeric_expression{context,diagnostics,range,false}.read(unused))return;
+      if(capture.begin>__UINT32_MAX__||capture.end>__UINT32_MAX__){
+        delta.fail("numeric expression token range exceeds uint32",range_source(context,range));return;}
+      syntax.words[grammar_detail::rf_numeric_word+i]=uint64_t(capture.begin)|(uint64_t(capture.end)<<32);
+    }
+    delta.narrow(uint64_t{1}<<(grammar_detail::stats_kind-1));
+    if(!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax))delta.fail("command syntax output limit");
+    return;
+  }
   grammar_detail::native_chart_part_syntax native_chart_part{};
   const auto native_chart_part_status=grammar_detail::recognize_native_chart_part_command(context,begin,end,native_chart_part);
   if(native_chart_part_status!=ckit::grammar::status::no_match){
@@ -1999,6 +2025,11 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
     if(value.words[0]==grammar_detail::stats_kind)
       if(const auto message=grammar_detail::native_chart_part_number_error(
           grammar_detail::object_query(value.words[grammar_detail::object_query_word]),i,number)){
+        diagnostics.fail(message,range_source(context,range));return failed();
+      }
+    if(value.words[0]==grammar_detail::stats_kind&&
+       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::chart_context))
+      if(const auto message=grammar_detail::native_chart_context_number_error(i,number)){
         diagnostics.fail(message,range_source(context,range));return failed();
       }
     if(value.words[0]==grammar_detail::stats_kind)
@@ -3677,6 +3708,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   }
   if(kind==command_kind::stats&&grammar_detail::native_enrichment_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))){
     resolve_expression_command(context,delta,grammar_detail::native_enrichment_semantics());return;
+  }
+  if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::chart_context)){
+    resolve_expression_command(context,delta,grammar_detail::native_chart_context_semantics());return;
   }
   if(kind==command_kind::stats&&grammar_detail::native_chart_part_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))){
     resolve_expression_command(context,delta,grammar_detail::native_chart_part_semantics());return;
@@ -8707,6 +8741,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       expected.names=grammar_detail::native_enrichment_command_names(query);expected.numbers=grammar_detail::native_enrichment_command_numbers(query);}
     if(grammar_detail::native_chart_part_query(query)){
       expected.names=grammar_detail::native_chart_part_command_names(query);expected.numbers=grammar_detail::native_chart_part_command_numbers(query);}
+    if(query==grammar_detail::object_query::chart_context){
+      const auto count=value.words[grammar_detail::rf_numeric_count_word];
+      if(!count||count>3){fail(err,errc::malformed,region.source.begin,"invalid context chart numeric argument count");return failed();}
+      expected.names=3;expected.numbers=uint8_t(count);
+    }
     if(grammar_detail::merger_enrichment_query(query)){
       expected.names=grammar_detail::merger_enrichment_command_names(query);expected.numbers=grammar_detail::merger_enrichment_command_numbers(query);}
     if(expected.names>sizeof(names)/sizeof(*names)){
@@ -8719,7 +8758,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       }
       memcpy(names[i],source.data+span.begin,span.end-span.begin);
     }
-    const auto* numbers = value.words + (grammar_detail::merger_enrichment_query(query)?grammar_detail::merger_enrichment_number_word(query):grammar_detail::native_enrichment_query(query)?grammar_detail::native_enrichment_number_word(query):part3?grammar_detail::part3_numeric_word:(query==grammar_detail::object_query::rs_part_display||
+    const auto* numbers = value.words + (query==grammar_detail::object_query::chart_context?grammar_detail::rf_numeric_word:grammar_detail::merger_enrichment_query(query)?grammar_detail::merger_enrichment_number_word(query):grammar_detail::native_enrichment_query(query)?grammar_detail::native_enrichment_number_word(query):part3?grammar_detail::part3_numeric_word:(query==grammar_detail::object_query::rs_part_display||
       query==grammar_detail::object_query::rs_part_joint||query==grammar_detail::object_query::rs_part_bnb||
       query==grammar_detail::object_query::rs_part_bnb_cached||query==grammar_detail::object_query::rs_part_bnb_cached_early)?grammar_detail::part_numeric_word:
       (query==grammar_detail::object_query::rs_sampled_round||grammar_detail::rs_locus_search_query(query)||
@@ -8873,6 +8912,17 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           return fail(err,errc::io,0,"enrichment response output failed after native operation"),failed();
         if(!accepted)return failed();
       }
+    } else if(kind==command_kind::stats&&query==grammar_detail::object_query::chart_context) {
+      resident_native_chart_context_report report{};report.source_root=numbers[0];object_handle witness{};
+      const bool located=workspace.lookup(names[1],source_handle,err)&&workspace.lookup(names[2],witness,err);
+      const bool enrich=expected.numbers<2||numbers[1]!=0;
+      const uint64_t variants=expected.numbers<3?8:numbers[2];
+      report.policy.enrich=enrich;report.policy.max_source_variants=variants;
+      const bool accepted=located&&workspace.chart_context(names[0],source_handle,witness,numbers[0],handle,report,err,enrich,variants);
+      if(accepted)++impl_->committed;const auto problem=err;
+      if(output&&!write_native_chart_context_response(output,names[0],report,accepted,problem))
+        return fail(err,errc::io,0,"context chart response output failed after native operation"),failed();
+      if(!accepted)return failed();
     } else if(kind==command_kind::stats&&grammar_detail::native_chart_part_query(query)) {
       using q=grammar_detail::object_query;
       if(query==q::chart_part_plan){
@@ -12495,6 +12545,10 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "chart_part_plan(SOURCE,MIN_LEAVES,MAX_LEAVES,PARTS); bounded stored proper Source-root plan, at most8 parts.\n"
         "chart_part_extract(OUT,SOURCE,ROOT); own complete closed-DAG descendants plus a fresh reference UA, within 8192 nodes/32768 edges. This defines a local reference-UA objective; Source may retire independently.\n"
         "chart_part_summary(PART,SESSION); inspect actual retained native-chart frontier mass for that same part generation; no chart advance or exterior-bound transfer.\n"
+        "chart_context(OUT,SOURCE,WITNESS,ROOT[,ENRICH[,VARIANTS]]); bounded fixed-exterior native chart at a proper Source-runtime ROOT matched to WITNESS. ENRICH is 0 or 1 (default 1); VARIANTS is 1..16 (default 8). Numeric arguments accept checked expressions.\n"
+        "  Publish an owned whole graft only after fresh whole Fitch assignment and verification. ENRICH=0 disables context additions; VARIANTS bounds retained Source root variants independently.\n"
+        "  Coupled scores/bounds belong to this graft family with its frozen exterior. Reference-local scores and original Source-span bounds are separate. merger_add(BUILDER,OUT) explicitly adopts a published whole graft.\n"
+        "  OUT may be a charted graft or a verified witness/context checkpoint after a cap, and may be worse than WITNESS; retain the baseline separately. An exact chart value does not make a fallback its verified attainer. --chart-outputs 0 refuses this command before native work.\n"
         "enrich_round(FAMILY,BEST,SOURCE[,INCUMBENT],SEED,TARGETS,OUTCOMES,BASIS); one bounded native context/union/chart round with paired owned outputs. TARGETS1..64, OUTCOMES1..16, BASIS0=seed/1=exact; numeric expressions are supported.\n"
         "  Prior INCUMBENT is independently checked and explicitly union-added. Accepted checkpoint does not imply round_complete, complete contexts or next_steering_ready; inspect the scoped report. Repeated rounds use fresh output names and may retain BEST as the next incumbent.\n"
         "chart_begin(SESSION,SOURCE); retain one source-pinning FREE-label native chart with captured finite limits. chart_advance(SESSION,QUOTA); bounded continuation; zero inspects without work. chart_status(SESSION); pure retained status.\n"

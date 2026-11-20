@@ -2530,7 +2530,7 @@ bool workspace::merger_enrich(const char* family_name,const char* best_name,merg
     const byte_view original_id{merger_->original_reference_id.data(),merger_->original_reference_id.size()};
     const byte_view original_sequence{merger_->original_reference_sequence.data(),merger_->original_reference_sequence.size()};
     detail::ordinary_best_keeper keeper{*memory_,checkpoint_limit,options_.score_bytes,options_.storage,
-      options_.max_nodes,options_.max_edges,original_id,original_sequence,report.keeper};
+      options_.max_nodes,options_.max_edges,original_id,original_sequence,report.keeper,policy.round.assignment};
     const detail::productive_checkpoint_sink sink{detail::ordinary_best_keeper::receive,&keeper,keeper_limits};
     const auto snapshot_current=[&]() noexcept {
       snapshot.clear();if(!snapshot.create(report.snapshot_limit_bytes,err))return false;

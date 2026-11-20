@@ -10,6 +10,8 @@ The [ordinary producer handoff](#finite-admission-after-an-ordinary-producer)
 adds finite gain/growth admission and a neutral reserve.
 [Closed Source-rooted parts](#closed-source-rooted-chart-parts) provide local
 chart cost calibration. Their scores retain their own local reference-UA scope.
+The [coupled regional chart](#exterior-coupled-regional-chart) instead keeps an
+exact frozen-exterior objective and can publish a freshly checked whole output.
 
 ```larch3
 grammar_price(SOURCE);
@@ -395,8 +397,175 @@ The native contracts are in
 [`native_chart_part.hpp`](../include/ogi_phylo/native_chart_part.hpp), with
 copied workspace reports in
 [`larch3_native_chart_part.hpp`](../include/ogi_phylo/larch3_native_chart_part.hpp).
-These commands extend cost calibration; they do not implement automatic
-re-carving or exact exterior-coupled part optimization.
+These reference-local commands remain cost-calibration controls. The coupled
+operation below supplies a separate fixed-exterior objective; automatic
+re-carving remains outside the part controls' contract.
+
+## Exterior-coupled regional chart
+
+```larch3
+chart_context(OUT, SOURCE, WITNESS, ROOT);
+chart_context(OUT, SOURCE, WITNESS, ROOT, ENRICH);
+chart_context(OUT, SOURCE, WITNESS, ROOT, ENRICH, VARIANTS);
+```
+
+`ROOT` is a proper stored root's runtime ID in the current `SOURCE` generation.
+The joined operation freshly assigns the complete whole `WITNESS` and
+independently verifies it against the Source observations. Its baseline TOTAL
+and actual UA come from that checked assignment, rather than incoming labels
+or stored scores. This temporary uses the already reserved RAW role and retires
+before local materialization. Matching, boundary preparation and search retain
+the original input runtime IDs. The selected Source clade is matched by exact
+named leaves and observations. Its carrier is the deepest matching witness node
+(LCA); unary ancestors with that same leaf set remain in the unchanged exterior.
+Witness runtime IDs, extracted-part IDs and protobuf payload IDs cannot replace
+the Source root argument.
+`ENRICH` is an optional 0/1 control, default 1; `VARIANTS` is optional after it,
+in 1..16 with default 8. They accept ordinary checked integer expressions and
+invalid values refuse before native work. For example, `ENRICH=0, VARIANTS=1`
+keeps the witness-part/selected-Source union while disabling context restarts
+and additional same-clade Source variants.
+
+The operation locally unions bounded same-clade Source root variants, the
+witness part and optionally bounded context-restart topologies. The selected
+Source root comes first, followed by matching variants in runtime order. This
+is an explicitly edited graft family. It can exceed the original whole Source
+span even though each Source part came from that grammar.
+`variants_truncated` records omitted variants; exact closure still covers only
+the retained edited family. The response tags this objective as
+`objective=fixed_exterior_graft`, with
+`bound_scope=frozen_exterior_graft_family`.
+
+The chart replaces the artificial reference-UA attachment objective with the
+exact outside response for that fixed whole exterior and attachment:
+
+```text
+O_i(s) = c_i + [s is not in outside_mask_i]
+outside_constant = sum_i c_i
+```
+
+Every original reference column contributes once, including locally invariant
+columns. Identical inside patterns can have different outside masks; their
+multiplicities remain represented. The outside constant is included once.
+Exterior topology and the attachment stay fixed, while fresh whole Fitch
+assignment may change ancestral character labels.
+
+A complete coupled chart establishes an optimum only for this frozen-exterior,
+retained local graft family. It supplies no original whole-Source or unrestricted
+bound. A Source-CG local parse preserves the chosen grammar topology/labels for
+embedding checks; its stored local labels, reference-local score and the chart's
+numeric coupled value do not alone establish a whole-tree witness. Charted-graft
+publication freshly assigns and independently verifies the complete whole tree,
+preserving original observations/reference and checking TOTAL including actual
+UA against the expected coupled objective.
+
+For a whole witness over the same original observations/reference, begin with:
+
+```larch3
+load(source, "family.pb");
+load(baseline, "witness.pb");
+chart_part_plan(source, 128, 2048, 4);
+```
+
+Choose a plan root for that same Source generation whose clade is displayed by
+the witness. Replace `ROOT` in the next fragment with its numeric runtime ID:
+
+```larch3
+chart_context(candidate, source, baseline, ROOT);
+validate(candidate);
+save(candidate, "context-candidate.pb");
+```
+
+The command checks the exact clade match and refuses a root not displayed by
+the witness. Separate machine-session requests can probe roots independently
+without appending later probes to a failed submission's suffix.
+
+Keep `baseline` while inspecting the result. A successful `OUT` is a verified
+charted graft, a preserved context-search checkpoint or a freshly verified
+witness fallback after a cap. A charted graft or context checkpoint may be
+worse than the checked baseline; the witness fallback retains that baseline's
+score. Compare the published output's whole TOTAL/actual UA and `improved`
+status before choosing it as the next incumbent. The original witness remains
+the caller's separate checkpoint.
+
+Ordinary whole-grammar adoption is explicit:
+
+```larch3
+merger_begin(builder, source);
+merger_add(builder, candidate);
+```
+
+This union is a further declared family edit. It needs its own price/admission,
+snapshot and fresh whole-Source bounds; a coupled graft-family certificate does
+not certify that union. Keep finite neutral exploration deliberate when a
+verified equal-score alternative is retained for possible later recombination.
+
+Read native and workspace authority separately. Workspace `published` grants
+the independently owned whole output. Native `producer` distinguishes
+`charted_graft`, `context_checkpoint` and `witness_checkpoint`; `materialized`
+alone describes a local parse. `whole_verified`,
+`graft_family_optimum_available`, `completed` and `improved` are separate facts.
+An exact graft-family value can survive resource-limited emission or graft
+failure without a whole attaining output. The response's
+`whole_total_available` refers to an actual owned published whole tree;
+exact-value flags alone do not attest a fallback's score or its attainment of
+that value. Completion includes the declared enrichment and exact chart work,
+without an exhaustive-search or unrestricted-optimum claim. An incomplete
+chart can still leave a usable whole checkpoint. Deferred or sink errors do
+not turn a partial number into a verified tree, and sink success does not
+establish original Source membership.
+
+The native policy defaults to at most eight same-clade Source variants, with a
+hard capacity of sixteen. Optional enrichment is enabled with two billion local
+work units, one million trials and three outcomes; explicit native policies
+can disable it. These are finite declared controls, not a promise of a strict
+improvement. Native reservation includes twelve private role limits, the local
+merger, enabled retention and the output limit; held input ownership is charged
+separately. Defaults are 128 MiB per role, 512 MiB for local merge and an 8 GiB
+aggregate policy ceiling.
+
+The command narrows phase work and graph policies against captured workspace
+limits. Its private role size follows controller/score/working capacity; part
+caps request 8192 nodes and 32,768 edges including the synthetic UA/attachment,
+with leaves bounded by `max_search_leaves`. `--chart-work` supplies separate
+ceilings for each extraction attempt, matching, boundary preparation, optional
+enrichment/publication, whole graft publication and the chart itself. Bounded
+Source variants and context inputs can require multiple extraction attempts;
+`extraction_work` sums their work. Low work can refuse before chart
+initialization.
+`--chart-states` and `--chart-combinations` apply only to the chart.
+After outside/witness-part preparation, chart or emission caps may select a
+witness/context fallback. The selected charted graft or fallback uses one
+finite `graft_work` publication allowance and one output provider. A publication
+refusal starts no second fallback attempt and refills no work budget. A small
+`graft_work` cap or output refusal can therefore leave no whole output even
+when an exact graft-family value is available.
+The joined command has no paused continuation owner; a later invocation starts
+a separately declared operation.
+`chart_context` requires exactly one output allowance; `--chart-outputs 0`
+refuses this publication path before native work. Existing retained
+`chart_begin`/`chart_advance` controls remain reference-only.
+
+Native callers can use the coupled `dag_fitch_chart::initialize` overload for
+score-only work. Its boundary view is consumed into private chart storage and
+must have established whole-witness/carrier provenance. Objective and boundary
+extent tags can appear on refused or partial preparation; only readiness and
+the relevant bound flags grant numerical authority. Ordinary tension's
+reference-objective pattern-basis check rejects a fixed-exterior chart.
+The retained chart still borrows its Source and observation graphs until
+reset/destruction. The reusable outside preparer separately pins its whole
+witness and providers until reset, including for verified graft publication.
+
+The public contracts are
+[`native_context_chart.hpp`](../include/ogi_phylo/native_context_chart.hpp),
+[`native_context_boundary.hpp`](../include/ogi_phylo/native_context_boundary.hpp)
+and [`dag_fitch_chart_boundary.hpp`](../include/ogi_phylo/dag_fitch_chart_boundary.hpp),
+with copied workspace observations in
+[`larch3_native_chart_context.hpp`](../include/ogi_phylo/larch3_native_chart_context.hpp).
+The optional native sink receives a synchronous read-only whole-checkpoint
+lease; a normal merger may consume it before return. It cannot retain the
+lease or mutate invocation providers. All inputs/providers remain pinned for
+the joined calls, while a published output owns its storage independently.
 
 ## Policies, ownership and native entry points
 
@@ -445,6 +614,9 @@ are shared native implementation. Keep `enrich_round` for deliberate single
 rounds and matched controls; ordinary producers can use `merger_enrich` for the
 joined handoff and admission policy. When a consumer moves, remove its displaced
 manual round loop and duplicate checkpoint glue while retaining useful controls.
-The part commands supply local cost calibration. They do not add exact exterior
-coupling or a whole-dataset winner. Persistent dominance, proved-regret
-restriction, automatic re-carving and broader parity remain separate work.
+Reference-local part commands remain cost-calibration controls. `chart_context`
+adds exact coupling to one fixed exterior and a checked whole output, followed
+by explicit normal union when chosen. Retire duplicate scoring/graft helpers
+only after their actual consumers use the shared native path; retain the
+reference-local controls. Persistent dominance, proved-regret restriction,
+automatic re-carving and broader parity remain separate work.
