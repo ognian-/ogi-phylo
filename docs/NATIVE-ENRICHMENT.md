@@ -1,10 +1,15 @@
-# Bounded native enrichment rounds
+# Bounded native enrichment and chart cost controls
 
 `enrich_round` joins the native chart, checked witness, tension, automatic
 context targeting, context SPR, ordinary grammar union and fresh chart into
 one bounded operation. It uses the same authored command grammar and dispatcher
 in scripts, the REPL and [framed machine sessions](../MACHINE-SESSION.md).
 There is no additional transport or retained round controller.
+
+The [ordinary producer handoff](#finite-admission-after-an-ordinary-producer)
+adds finite gain/growth admission and a neutral reserve.
+[Closed Source-rooted parts](#closed-source-rooted-chart-parts) provide local
+chart cost calibration. Their scores retain their own local reference-UA scope.
 
 ```larch3
 grammar_price(SOURCE);
@@ -79,6 +84,134 @@ transport success or accepted checkpoint is not scientific completion.
 Each invocation starts a separately budgeted round. Checkpoint graphs preserve
 structure and a checked witness; they do not archive paid work or RNG state for
 continuing an interrupted invocation.
+
+## Finite admission after an ordinary producer
+
+`merger_enrich` joins one ordinary sample/productive-SPR/merge producer with a
+finite admission loop:
+
+```larch3
+merger_enrich(FAMILY, BEST, BUILDER, SEED, ROUNDS, TARGETS, OUTCOMES);
+merger_enrich(FAMILY, BEST, BUILDER, INCUMBENT, SEED, ROUNDS, TARGETS, OUTCOMES);
+```
+
+`BUILDER` is the existing ordinary merger. `ROUNDS` caps native admission rounds,
+with an upper limit of eight. The command uses one ordinary sample and one
+ordinary outer iteration under the existing workspace optimizer caps. `SEED`
+supplies ordinary sampling and native context seeds. C++ callers can configure
+producer start/count/options independently through `workspace::merger_enrich`.
+`FAMILY` and `BEST` are distinct unused names; `TARGETS` and `OUTCOMES` use the
+same per-context bounds as `enrich_round`.
+The producer must use the supported ordinary productive-endpoint policy;
+legacy producer drift modes and chunk continuation are outside this handoff.
+
+Pass the previous checked best explicitly when carrying one across calls. The
+optional incumbent is checked against the merger's owned original reference
+identity and current observations, then retained before sampling. Without it,
+the carried incumbent comes from this invocation's captured producer checkpoints.
+Only existing whole checkpoints are captured, with strict best replacements;
+the handoff does not materialize a whole tree per proposal. All producer native
+workers and borrowers drain before the snapshot/chart handoff.
+
+For example, using a prior from the same original observations and reference:
+
+```larch3
+load(input, "family.pb");
+load(previous, "previous-best.pb");
+merger_begin(builder, input);
+drop(input);
+merger_enrich(next, best, builder, previous, 3907, 3, 8, 3);
+save(next, "admitted-family.pb");
+save(best, "admitted-best.pb");
+merger_retire(builder);
+validate(best);
+```
+
+The producer mutates the existing merger under its own finite policy. Its
+committed prefix survives later producer, snapshot or handoff failure; inspect
+effects before replaying a failed command. `published` alone grants the two
+new named outputs. Their publication does not replace the builder's actual
+producer prefix. After inspecting the admission result, use explicit
+`merger_add` or a replacement builder to adopt the retained family for a later
+ordinary loop. Keep the returned best independently and carry it explicitly.
+The merger owns its original reference-ID provenance after `merger_begin` and
+input retirement; this handoff restores it in its new outputs. This does not
+change the metadata contract of every generic merger publication path.
+Read `producer_completed`, `snapshot_available`, `handoff_attempted`, named
+publication and admission completion separately. A producer endpoint or a clean
+finite admission stop does not establish optimizer convergence.
+Copied producer, keeper, admission and output observations are declared in
+[`larch3_merger_enrichment.hpp`](../include/ogi_phylo/larch3_merger_enrichment.hpp).
+Use an explicit coexistence plan such as the CLI limits above: producer
+checkpoint capture, snapshot, admission candidates and final output limits all
+participate in reservation. Small input size alone does not make their combined
+provider limits fit an aggregate ceiling.
+
+The native
+[`run_admitted_native_enrichment`](../include/ogi_phylo/native_enrichment_admission.hpp)
+handoff consumes an immutable complete Source grammar and a required carried
+whole-tree incumbent from the ordinary sample/SPR/merge path. It rechecks the
+incumbent's original observations and uses the same bounded round kernels.
+Each trial starts from the last admitted family and retained global best.
+
+Strict verified whole-score gain admits a family within the declared growth,
+payload and work caps. Equal-score grammar growth spends a finite neutral
+allowance. A complete no-gain candidate with no increase in node or edge count
+stops on a size heuristic; equal sizes do not prove an unchanged grammar span.
+Neutral admission applies to grammar
+growth and leaves the context search's move-acceptance rules unchanged. Growth
+caps are cumulative from the invocation's original Source, rather than reset
+after each admitted round.
+An incomplete postchart or steering refresh stops the invocation. A complete
+sound union with a verified strict whole-score gain may still be retained within
+the caps; this is an incomplete checkpoint, without an exact-span certificate
+or fresh-steering authority. Neutral admission requires a completed round.
+For the joined command, that Source is the post-producer snapshot. Producer
+costs and mutations precede this admission scope and have separate policies.
+Admission round, work and neutral counters belong to this invocation. Retaining
+the merger prefix does not retain an interrupted handoff's continuation state;
+a later invocation declares a fresh scope and budget.
+The builtin neutral reserve is one. Valid policies require `max_rounds` in
+1..8 and `max_neutral_rounds` in 0..`max_rounds`, including zero for a strict-only
+allowance. `OUTCOMES=1` controls per-target retention and does not
+disable this separate grammar-growth reserve.
+
+Native defaults allow three rounds, one neutral admission, at most 4096 added
+nodes and 16,384 added edges, and 256 MiB of family table payload. The round
+count is bounded by eight. Table payload excludes real genome/index allocation
+and is separate from the graph/provider limits. Admission caps do not erase an
+original Source checkpoint already above them; returning that family still
+requires sufficient output-provider capacity. Candidate family and best-tree
+providers default to 128 MiB each, with a 12 GiB aggregate policy ceiling;
+reservation includes two candidate pairs, the keeper/query roles, core private
+roles and both final output limits. Held producer/input ownership is charged
+separately.
+
+Before starting a trial, the handoff reserves its full captured metered-work
+bound against a finite cumulative allowance, then debits actual metered work
+once. The default cumulative allowance is 100 trillion units. This count sums
+chart work including emission, tension, planning, maps, context search,
+primary/extra publication and retention. Whole validation/assignment, merge and
+copy costs outside these counters have their separate finite graph/provider/Fitch
+limits and reported times.
+It is not an end-to-end CPU-time bound. Failed, incomplete or unstarted work is
+not silently retried under another allowance.
+
+A refused grammar does not erase a better checked global tree. The returned
+family and tree can therefore have different trial provenance. Inspect
+`family_from_trial`, `best_from_trial`, `source_span_preserved` and
+`best_member_verified`; an outside global tree does not acquire a family bound.
+The report's `last_round` describes the last attempted candidate, including a
+rejected one. Its next-target rows apply to the retained outputs only when
+`retained_next_steering_ready` grants that authority.
+
+Native success grants a finalized owned family plus a whole-verified best no
+worse than the carried incumbent. `completed` describes a clean finite policy
+stop, without an exhaustion or unrestricted-optimality claim. Later refusal or
+cancellation can preserve a useful pair with incomplete status and an explicit
+stop/deferred cause. Output publication and ordinary-owner adoption remain
+separate facts; callers must inspect their handoff report before replacing a
+producer's current family.
 
 ## Checkpoint and completion fields
 
@@ -176,6 +309,95 @@ that provider. Partial counts after work, memory, source or cancellation refusal
 are diagnostics, without completed-count authority. Only accepted and completed
 probes authorize consuming their histograms or heavy rows.
 
+## Closed Source-rooted chart parts
+
+The part commands select stored Source clades and extract their complete closed
+descendant DAGs for bounded local chart calibration:
+
+```larch3
+chart_part_plan(SOURCE, MIN_LEAVES, MAX_LEAVES, PARTS);
+chart_part_extract(PART, SOURCE, ROOT);
+chart_part_summary(PART, SESSION);
+```
+
+Planning excludes UA, leaves and all-taxa roots. It ranks capped raw derivation
+multiplicity, excess alternative edges, direct combinations and leaf count,
+with the Source runtime ID as the final tie break. It keeps at most eight
+choices. The native selection defaults are 128..2048 leaves and four parts;
+the command supplies its positive finite leaf band and a count in 1..8.
+Selected roots can have equal taxon sets, overlap or nest. Stored-clade selection
+does not establish natural
+or original construction provenance; that remains a caller property. The
+ranking is a cost-steering heuristic, without a yield or disjointness claim.
+
+Use a `ROOT` from the plan for the same immutable Source generation. Extraction
+retains every descendant alternative and each shared descendant once, preserving
+the selected leaf observations and full reference identity/coordinates. It
+adds a fresh ordinary reference-UA edge that reconstructs the selected root's
+absolute Source genome. The part owns its copied bytes and genomes. Native
+callers can request output-owned node/edge maps to exact runtime Source IDs;
+the synthetic UA and its attachment use the `UINT64_MAX` sentinel.
+The workspace publishes one fresh unused part name with an independent output
+provider; its source may then retire. Its copied report distinguishes the
+Source root/generation and output local root, without retaining map-array or
+Source borrows. Full maps are optional native outputs.
+
+The resulting objective is **local reference-UA parsimony**. It does not retain
+the original exterior's conditional response. A local chart minimum or winner
+therefore supplies neither a whole-context score/gain nor a transferable
+whole-Source or unrestricted lower bound. The part's leaf set is a subset of
+the original dataset; a checked local tree is not an attaining whole-dataset
+witness or a graft certificate.
+
+After extracting a chosen part, reuse the existing captured chart session:
+
+```larch3
+chart_begin(local_chart, part);
+chart_advance(local_chart, 1000000);
+chart_part_summary(part, local_chart);
+```
+
+Inspect actual chart completion, witness availability and the captured output
+allowance before requesting `chart_finish(local_winner, local_chart)`. Further
+`chart_advance` calls spend
+the same captured cumulative allowance. `chart_part_summary` only inspects the
+existing chart and requires its exact part object/generation; it performs no
+hidden seed, relaxation, frontier or materialization work. End the chart before
+retiring its pinned part or beginning the next part's chart: the workspace
+retains one native chart session. A checked `local_winner` has independent
+ownership.
+
+Summary completion means the inspection walk completed. It does not mean the
+chart completed. Likewise, `all_nonua_frontiers_complete` excludes the UA
+closure; read the chart's own completion/optimality fields for an exact local
+value. Positive observed widths use floor-log2 histogram buckets;
+unstarted and started-zero-width nodes remain separate. Leaves participate and
+UA is excluded. Up to eight heavy local nodes rank observed width descending,
+then local runtime ID ascending. Partial widths are observed prefixes. Retained
+chart work, profiles, backpointers and owner peaks remain separate measurements;
+neither width totals nor raw derivation counts predict future frontiers or
+whole-chart memory peaks.
+
+The native extraction defaults cap the Source at one million nodes/four million
+edges and the part at 100,000 nodes, 400,000 edges and 2048 leaves. The command
+uses a smaller requested part cap of 8192 nodes and 32,768 edges, retaining the
+2048-leaf ceiling. Traversal work defaults to 100 million units. The workspace
+narrows the effective graph, leaf and work limits against its captured policy.
+Selection and extraction use `score_bytes` for their query provider; extraction
+also reserves `output_bytes`. Summary observes the existing chart without new
+storage. Semantic validation is separately timed and
+graph/provider capped, outside traversal `work`. Incomplete plans, extraction
+refusals and partial summaries retain explicit stop/completion fields. Failed
+native extraction leaves any partial graph destroy-only and clears optional
+maps; only a completed owned extraction authorizes a part workload.
+
+The native contracts are in
+[`native_chart_part.hpp`](../include/ogi_phylo/native_chart_part.hpp), with
+copied workspace reports in
+[`larch3_native_chart_part.hpp`](../include/ogi_phylo/larch3_native_chart_part.hpp).
+These commands extend cost calibration; they do not implement automatic
+re-carving or exact exterior-coupled part optimization.
+
 ## Policies, ownership and native entry points
 
 The round's automatic target defaults remain a 32..96-leaf band, eight hot
@@ -183,7 +405,7 @@ carriers and four coverage slots, reduced when `TARGETS` is smaller. Zero-own-ta
 descendants may inherit carrier pressure; nested/overlapping targets remain
 eligible. Engine defaults are eight starts and twenty complete rSPR sweeps for
 at most fifty leaves, or five starts and twelve NNI/sampled-SPR phases above
-that size. The command supplies the seed/count arguments and a soft 120-second
+that size. `enrich_round` supplies the seed/count arguments and a soft 120-second
 scan limit per target. Finite work/trial limits still apply across its starts.
 The [context guide](CONTEXT-SEARCH.md) describes these neighborhoods and their
 distinct completion claims.
@@ -219,8 +441,10 @@ with `cancelled=1`, without completed-steering authority.
 
 `larch3-context-search` remains the diagnostic/control caller for explicit
 targets, tau controls and per-start files. Its witness checks and map helpers
-are shared native implementation, rather than another scientific algorithm.
-Use the interpreter round for in-memory union/chart integration; use the
-diagnostic caller when those detailed control artifacts are needed. This
-delivery does not establish persistent dominance, proved-regret restriction,
-automatic re-carving or completion of broader ordinary-loop/parity work.
+are shared native implementation. Keep `enrich_round` for deliberate single
+rounds and matched controls; ordinary producers can use `merger_enrich` for the
+joined handoff and admission policy. When a consumer moves, remove its displaced
+manual round loop and duplicate checkpoint glue while retaining useful controls.
+The part commands supply local cost calibration. They do not add exact exterior
+coupling or a whole-dataset winner. Persistent dominance, proved-regret
+restriction, automatic re-carving and broader parity remain separate work.

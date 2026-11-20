@@ -189,25 +189,29 @@ evidence. See [the caller guide](docs/CONTEXT-SEARCH.md) for the supported optio
 
 ## Next measured frontier
 
-1. The bounded native round below now joins these APIs in scripts and machine
-   sessions. Next connect ordinary sample/SPR/merge callers to that same seam
-   with explicit admission and stop policies. Keep diagnostic controls useful
-   and retire displaced orchestration when its real consumers move.
-2. Actual multi-alternative startmat grammars now have structural price controls.
-   Next calibrate available profile metadata against admitted partition-local
-   chart work and coexistence. Future frontier widths and safe whole-chart peaks
-   remain unavailable. Retain exact exterior coupling and fresh family scope
-   when selecting natural contexts or partitions.
-3. Improve yield per retained byte and whole-publication cost. The present
+1. The ordinary producer handoff and bounded part calibration below are now
+   implemented. Next expose exact outside-message coupling for a local chart,
+   materialize its topology into the same fixed whole-witness exterior, and
+   freshly whole-verify it before normal union. The reference-UA calibration
+   objective must not substitute for this coupled objective or a Source bound.
+2. Improve yield per retained byte and whole-publication cost. The present
    structural diversity heuristic is useful coverage, not demonstrated
    conditional complementarity. Test affordable complementary branch content
    and revised restart/retention allocation on d1–d4, with matched controls;
    d3/d4's failure to supply extra outcomes identifies a concrete limitation.
+   Use current checked-best steering where its family membership and generation
+   are established, rather than repeatedly spending work against a weaker seed.
    Do not respond merely by widening every regret, restart or grammar cap.
+3. Calibrate larger natural regions or genuinely broader frontiers before
+   whole-startmat chart admission. The eight selected regions below all have
+   width one. Whole-chart peaks remain unavailable. Reuse validation/index
+   work across a bounded immutable portfolio when its measured cost justifies
+   it; avoid a persistent proof registry or scheduler.
 
-Persistent dominance, proved-regret restriction, automatic re-carving and the
-full ordinary-loop integration remain subsequent work. Their interfaces or
-scientific gains are not implied by this delivery.
+Persistent dominance, proved-regret restriction, automatic re-carving and
+automatic ordinary-loop adoption remain subsequent work. The joined handoff
+uses explicit existing adoption commands; broader interfaces or scientific
+gains are not implied by this delivery.
 
 ## Bounded round integration contract
 
@@ -331,3 +335,146 @@ Evidence is retained in
 `../ogi-phylo-results/bounded-enrichment-round.05lfk1cj/RESULTS.json`, with
 qualification, preserved failures, commands and audit alongside it. Commits
 remain local; original datasets and protected user changes are preserved.
+
+## Admitted ordinary handoff and local chart calibration
+
+The next delivery connects the existing productive sample/SPR/merge path to the
+bounded native round. A call-local owned keeper retains the best freshly
+whole-verified ordinary baseline or endpoint before its temporary provider
+retires. It is not a change to the scalar observer contract or a persistent
+controller. Search jobs and their temporary owners retire before chart work.
+The actual ordinary merger supplies the grammar; no separate enrichment-only
+producer substitutes for that handoff.
+
+The joined ordinary command publishes the admitted family and global best as
+an owned pair. Its existing builder retains the actual ordinary producer prefix;
+use the existing `merger_add` or construct a replacement builder to adopt the
+published family for another sample/SPR/merge iteration. Carry the previous
+global best explicitly. Preserve original reference identity in owned merger
+metadata when the original input retires; an unverified prior cannot define it.
+
+Admit only a finite number of enrichment trials. Track verified global score,
+accepted family growth, paid work and an explicit bounded neutral-growth
+reserve. A strict score improvement can justify useful growth under the hard
+caps; a limited no-score-gain edit can explore new alternatives. Exhausted
+reserve, unacceptable yield/cost, no counted score/size growth, incomplete refresh,
+cancellation or resource refusal stops admission with its actual reason. These
+are policy stops, not span-optimum or neighborhood-exhaustion certificates.
+Equal graph sizes do not prove an unchanged grammar span after canonicalization.
+A rejected family edit must not erase a better verified whole tree: keep
+current-family membership distinct from the global incumbent and preserve the
+last accepted family. Charge simultaneous input, keeper, candidate and output
+limits; do not silently refill an operation allowance between trials.
+
+For startmat scaling, select a small finite portfolio of natural proper Source
+nodes by an explicit leaf band and structural alternative pressure. Extract
+all descendants, all their child-group alternatives and sharing under a new
+ordinary reference UA. Preserve original reference identity/coordinates and
+exact selected named-leaf observations. Copy runtime Source maps with explicit
+synthetic-UA/edge sentinels. Outputs own their storage and remain valid after
+Source retirement. Overlapping or nested selected parts are permitted and are
+not claimed to compose.
+
+This part's objective is its local reference-UA objective. It is neither an
+unchanged-exterior context score nor a whole-Source lower bound; do not graft
+its winner or transfer a local bound to the full tree. The current native chart
+has no public exterior-coupled regional interface. That separate seam remains
+future work. Reuse the native chart with declared finite admission caps to
+measure actual local pattern preparation, states, combinations, frontier
+widths, backpointer/profile bytes, work and provider peaks. Separate unstarted,
+started-empty, partial and complete frontiers. Structural price is an input to
+admission, not a prediction of these actual costs or a safe whole-chart peak.
+
+Qualification covers independent tiny admission/parse/ownership/frontend
+controls, affected Release, ASan and UBSan. Root alone builds and executes
+native code, with two compiler jobs and serial profiles/tests. Before real
+experiments pin finite policies and input hashes externally: ordinary d1/d2
+handoff and admission controls, plus a few local parts of the retained two- and
+four-tree startmat grammars. Preserve actual refusals and failed checks before
+narrow repair. No monolithic startmat chart, new forced score target, external
+optimizer comparison or release qualification is required.
+
+## Admitted handoff and local charts delivered, 2026-11-20
+
+`merger_enrich(FAMILY,BEST,BUILDER[,INCUMBENT],SEED,ROUNDS,TARGETS,OUTCOMES)`
+now invokes the actual ordinary productive sample/SPR/merge path, captures its
+checked best before temporary owners retire, and runs finite native admission.
+The command uses one ordinary sample and one ordinary outer iteration; `ROUNDS`
+controls admission trials. Explicit native/workspace policies remain available.
+The builder retains its actual ordinary prefix. A later `merger_add` or a
+replacement builder explicitly adopts the independently owned admitted family.
+No retained controller, scheduler or new transport was added.
+
+| Ordinary handoff | Checked keeper | Saved TOTAL / actual UA | Trials / admissions | Admission stop | Family nodes / edges | Admission seconds |
+|---|---:|---:|---:|---|---:|---:|
+| d1 initial | 11,875 | 11,870 / 0 | 3 / 2 | neutral limit | 1,190 / 2,188 | 54.79 |
+| d1 explicit adoption and carried BEST | 11,870 | 11,870 / 0 | 1 / 1 | round limit | 1,198 / 2,206 | 18.79 |
+| d2 | 493 | 493 / 0 | 2 / 1 | neutral limit | 540 / 838 | 17.72 |
+
+The first d1 invocation admitted one strict gain and one neutral grammar edit,
+then rejected another no-gain growth candidate. The second explicitly added the
+published family to the existing builder and carried its checked best. d2
+admitted one neutral edit without a score gain. The d1 script took 74.44 seconds
+end to end, with peak process RSS 141,240 KiB; d2 took 17.75 seconds and 16,600
+KiB. These are single bounded observations, not a new optimizer timing claim.
+All ordinary productive scans ran; their 1,291/1,310/663 considered pairs made
+zero commits on these plateau inputs. The d1 result reproduces the known
+11,870 witness byte-for-byte; neither dataset establishes a new best score.
+
+Independent four-state whole scoring, literal records, original reference and
+leaf observations, and current-family topology membership passed for all three
+saved winners. A separate exact chart agreed on every saved family minimum.
+Bottom-up labeled-production simulation retained every old node/child
+alternative through both d1 handoffs and d2. Complete finite policy stops coexist
+with capped context starts (`all_contexts_complete=0`); no exhausted injection
+family or unrestricted optimum is asserted. A rejected last candidate does not
+grant current-output bounds or steering. The second d1 output has refreshed
+steering on its actual published BEST generation.
+
+`chart_part_plan`, `chart_part_extract` and `chart_part_summary` now select and
+own closed Source-rooted DAG parts and inspect the existing retained chart.
+The fixed generic 64..256-leaf policy selected four parts from each retained
+two/four-tree startmat grammar; 427/639 proper stored roots were eligible.
+Selected roots may overlap or nest. Every part retained all descendants and
+alternatives, full original reference coordinates and exact selected leaf states
+under a fresh ordinary reference UA.
+
+| Retained startmat source | Selected leaf range | Patterns | States | Combinations | Chart-owner peak bytes | Four-part session seconds |
+|---|---:|---:|---:|---:|---:|---:|
+| Two-tree union | 204..236 | 295..327 | 389..438 | 399..447 | 224,351..259,431 | 0.589 |
+| Four-tree union | 204..241 | 271..333 | 406..455 | 427..468 | 256,831..367,397 | 0.755 |
+
+All eight local charts completed exactly with maximum frontier width one.
+Retained profile payload was 47,124..65,934 bytes; backpointers 10,432..14,048
+bytes. Measured advance requests took 8.64..12.89 ms. Independently reconstructed
+Source closures, reference-UA bridges and four-state winner scores passed; the
+independent exact chart agreed on all eight local minima. The final part in
+each process continued after Source retirement, and every winner was checked
+after its part/chart retired.
+
+These are LOCAL reference-UA objectives, not whole-startmat gains or
+unchanged-exterior context solves. The width-one results do not stress wide
+frontiers or justify a whole-chart peak prediction. Structural multiplicity and
+alternative count alone did not predict retained width. Whole-Source semantic
+validation took about 51/69 ms per extraction and dominated its 55..74 ms cost;
+its separately timed query peak was 8.37/8.74 MB. Reusing this work across a
+bounded immutable portfolio is now a measured opportunity. Source validation
+remains outside traversal WORK and within explicit graph/provider caps.
+
+Fifteen affected tests passed across Release, ASan and UBSan. Source and
+independent mathematical/test reviews were separate. The first new runtime run
+was preserved before repair: a Native-reloaded prior lacked optional canonical
+emission metadata expected by direct Fitch verification. The keeper now freshly
+assigns and verifies the carried topology in its inactive existing stage, then
+adopts it atomically; the two keeper caps and query reservation are unchanged.
+An independently reviewed test correction distinguishes useful incomplete
+strict-gain family retention from forbidden incomplete neutral admission; exact
+scores, old-span inclusion, membership and no-exact/no-steering checks remain.
+Release qualification/full conformance remain deferred.
+
+Commands, hashes, individual counters, source/test reviews, preserved failures,
+independent checks and qualification are retained in
+`../ogi-phylo-results/admitted-enrichment-parts.aj8mo9he/RESULTS.json` and adjacent
+files. See [the caller guide](docs/NATIVE-ENRICHMENT.md). The next scientific
+interface is exact exterior-coupled local charting and checked whole graft
+publication, followed by conditional complementarity and broader cost controls.
