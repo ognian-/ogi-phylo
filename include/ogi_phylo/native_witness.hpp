@@ -18,4 +18,9 @@ bool clone_native_graph(const graph&,graph&,const load_options&,error&) noexcept
 // Admitted failure can leave the unpublished snapshot destroy-only.
 bool restore_native_reference_id(graph& unpublished,const graph& original,
     memory_budget& query,error&) noexcept;
+// Same restoration with caller-owned provenance bytes. Views remain valid for
+// this call only; the destination retains its own copy. QUERY is private and
+// differs from destination provider; sequence is checked before any mutation.
+bool restore_native_reference_id(graph& unpublished,byte_view expected_id,
+    byte_view expected_sequence,memory_budget& query,error&) noexcept;
 } // namespace ogi_phylo

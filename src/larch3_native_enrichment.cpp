@@ -55,33 +55,9 @@ bool workspace::price_native_grammar(object_handle source_identity,const native_
   report.query=observed(query);return okay;
 }
 
-bool workspace::enrich_round(const char* family_name,const char* best_name,object_handle source_identity,
-    const native_enrichment_round_policy& requested,object_handle& family_result,object_handle& best_result,
-    resident_native_enrichment_report& report,error& err,const object_handle* incumbent) noexcept {
-  report={};err={};report.policy=requested;report.source_slot=source_identity.slot;
-  report.source_generation=source_identity.generation;const auto started=clock_ns();
-  struct timer {uint64_t& value;uint64_t start;~timer(){value=clock_ns()-start;}} elapsed{report.total_ns,started};
-  if(&family_result==&best_result)return fail(err,errc::invalid_graph,0,"enrichment output handles must be distinct");
-  uint32_t family_slot{},best_slot{};
-  if(!graph_slot(family_name,family_slot,err)||!graph_slot(best_name,best_slot,err))return false;
-  if(!strcmp(family_name,best_name))return fail(err,errc::invalid_graph,0,"enrichment output names must be distinct");
-  best_slot=16;
-  for(uint32_t i=0;i<16;++i)if(i!=family_slot&&!objects_[i].occupied()&&detail::graph_generation_reusable(objects_[i].generation)){
-    best_slot=i;break;
-  }
-  if(best_slot==16)return fail(err,errc::resource_limit,0,"enrichment needs two reusable workspace object slots");
-  const auto* source=graph_view(source_identity,err);if(!source)return false;
-  if(objects_[source_identity.slot].kind==object_kind::anchored_fragment)
-    return fail(err,errc::unsupported,0,"enrichment requires a complete ordinary source");
-  const graph* prior{};object_handle prior_identity{};
-  if(incumbent){
-    prior_identity=*incumbent;prior=graph_view(prior_identity,err);if(!prior)return false;
-    if(objects_[prior_identity.slot].kind==object_kind::anchored_fragment)
-      return fail(err,errc::unsupported,0,"enrichment incumbent must be a complete ordinary tree");
-    report.incumbent_supplied=true;report.incumbent_slot=prior_identity.slot;
-    report.incumbent_generation=prior_identity.generation;
-  }
-  auto& policy=report.policy;
+bool workspace::prepare_native_enrichment_policy(const native_enrichment_round_policy& requested,
+    native_enrichment_round_policy& effective,error& err) const noexcept {
+  effective=requested;auto& policy=effective;
   if(!narrow_chart(policy.initial_chart,options_.native_chart.limits,options_.max_nodes,options_.max_edges,options_.cancellation,err)||
      !narrow_chart(policy.final_chart,options_.native_chart.limits,options_.max_nodes,options_.max_edges,options_.cancellation,err)||
      !narrow(policy.role_bytes,options_.controller_bytes,err)||!narrow(policy.role_bytes,options_.score_bytes,err)||
@@ -108,6 +84,37 @@ bool workspace::enrich_round(const char* family_name,const char* best_name,objec
   policy.assignment.genome_access=options_.genome_access;policy.assignment.emission=options_.emission;
   if(policy.assignment.max_journal_entries>options_.max_journal_entries)
     policy.assignment.max_journal_entries=options_.max_journal_entries;
+  return true;
+}
+
+bool workspace::enrich_round(const char* family_name,const char* best_name,object_handle source_identity,
+    const native_enrichment_round_policy& requested,object_handle& family_result,object_handle& best_result,
+    resident_native_enrichment_report& report,error& err,const object_handle* incumbent) noexcept {
+  report={};err={};report.policy=requested;report.source_slot=source_identity.slot;
+  report.source_generation=source_identity.generation;const auto started=clock_ns();
+  struct timer {uint64_t& value;uint64_t start;~timer(){value=clock_ns()-start;}} elapsed{report.total_ns,started};
+  if(&family_result==&best_result)return fail(err,errc::invalid_graph,0,"enrichment output handles must be distinct");
+  uint32_t family_slot{},best_slot{};
+  if(!graph_slot(family_name,family_slot,err)||!graph_slot(best_name,best_slot,err))return false;
+  if(!strcmp(family_name,best_name))return fail(err,errc::invalid_graph,0,"enrichment output names must be distinct");
+  best_slot=16;
+  for(uint32_t i=0;i<16;++i)if(i!=family_slot&&!objects_[i].occupied()&&detail::graph_generation_reusable(objects_[i].generation)){
+    best_slot=i;break;
+  }
+  if(best_slot==16)return fail(err,errc::resource_limit,0,"enrichment needs two reusable workspace object slots");
+  const auto* source=graph_view(source_identity,err);if(!source)return false;
+  if(objects_[source_identity.slot].kind==object_kind::anchored_fragment)
+    return fail(err,errc::unsupported,0,"enrichment requires a complete ordinary source");
+  const graph* prior{};object_handle prior_identity{};
+  if(incumbent){
+    prior_identity=*incumbent;prior=graph_view(prior_identity,err);if(!prior)return false;
+    if(objects_[prior_identity.slot].kind==object_kind::anchored_fragment)
+      return fail(err,errc::unsupported,0,"enrichment incumbent must be a complete ordinary tree");
+    report.incumbent_supplied=true;report.incumbent_slot=prior_identity.slot;
+    report.incumbent_generation=prior_identity.generation;
+  }
+  if(!prepare_native_enrichment_policy(requested,report.policy,err))return false;
+  auto& policy=report.policy;
   const auto held=reserved_bytes();
   if(held==__UINT64_MAX__)return fail(err,errc::overflow,0,"workspace reservation overflows before enrichment");
   if(held>=options_.aggregate_bytes)return fail(err,errc::resource_limit,0,"no workspace aggregate capacity for enrichment");

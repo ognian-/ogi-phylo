@@ -48,16 +48,20 @@
 #include <stdio.h>
 
 namespace ogi_phylo::larch3 {
-namespace detail {struct conditional_preorder_spec;struct conditional_plan_access;struct conditional_bank_binding;class staged_graph_output;}
+namespace detail {struct conditional_preorder_spec;struct conditional_plan_access;struct conditional_bank_binding;class staged_graph_output;struct productive_checkpoint_sink;}
 
 class workspace;
 }
 namespace ogi_phylo {
 class anchored_retained_session;struct rs_local_induced_optimize_limits;
 struct native_enrichment_round_policy;struct native_grammar_price_limits;
+struct native_enrichment_admission_policy;
+struct native_chart_part_selection_limits;struct native_chart_part_extraction_limits;struct native_chart_frontier_summary_limits;
 }
 namespace ogi_phylo::larch3 {
 struct resident_native_enrichment_report;struct resident_native_grammar_price_report;
+struct resident_merger_enrichment_report;
+struct resident_native_chart_part_plan_report;struct resident_native_chart_part_extraction_report;struct resident_native_chart_part_summary_report;
 
 // Application owners are independent of the command source/refinement graph.
 // A handle never extends borrowed graph-view lifetimes and is workspace-local.
@@ -3262,6 +3266,8 @@ class workspace {
       detail::staged_graph_output&,resident_native_dag_chart_report&,bool retire_chart,error&) noexcept;
   void publish_native_chart_output(const char*,uint32_t,detail::staged_graph_output&,
       object_handle&,resident_native_dag_chart_report&) noexcept;
+  bool prepare_native_enrichment_policy(const native_enrichment_round_policy&,
+                                       native_enrichment_round_policy&,error&) const noexcept;
   const char* rs_chart_session_name() const noexcept;
   uint64_t rs_chart_session_reserved_bytes() const noexcept;
   uint64_t rs_chart_session_owned_bytes() const noexcept;
@@ -3413,14 +3419,16 @@ class workspace {
                             resident_merger_auto_rounds_report* = nullptr,
                             minimum_sampling_policy = minimum_sampling_policy::local_edges,
                             mutation_record_root_policy = mutation_record_root_policy::include_ua,
-                            bool emit_walk_baseline = true,bool productive_endpoint = false) noexcept;
+                            bool emit_walk_baseline = true,bool productive_endpoint = false,
+                            const detail::productive_checkpoint_sink* = nullptr) noexcept;
   bool collect_merger_fragments_impl(merge_dag&, resident_merger_fragments_all_report&, error&) noexcept;
   bool collect_merger_auto_impl(merge_dag&, resident_merger_auto_all_report&, error&,
                                 resident_merger_auto_best_report* = nullptr,
                                 resident_merger_auto_radii_report* = nullptr,
                                 resident_merger_auto_rounds_report* = nullptr) noexcept;
   bool collect_merger_productive_impl(merge_dag&,resident_merger_auto_radii_report&,
-                                     resident_merger_auto_rounds_report&,error&) noexcept;
+                                     resident_merger_auto_rounds_report&,error&,
+                                     const detail::productive_checkpoint_sink* = nullptr) noexcept;
   bool build_current_trees(merge_dag&, sampling_executor&, memory_budget& controller,
                           memory_budget& source, memory_budget* working_memory,
                           memory_budget* tree_memory, working_tree** working, graph* trees,
@@ -3446,7 +3454,8 @@ class workspace {
                                        const automatic_round_options&,
                                        resident_merger_auto_rounds_report&, error&,
                                        resident_merger_auto_drift_report* = nullptr,
-                                       automatic_chunk_context* = nullptr) noexcept;
+                                       automatic_chunk_context* = nullptr,
+                                       const detail::productive_checkpoint_sink* = nullptr) noexcept;
   bool run_auto_drift(merger_handle, uint64_t iteration, uint64_t start, size_t count,
                        resident_merger_auto_drift_report&, error&,
                        uint64_t logical_iteration = __UINT64_MAX__) noexcept;
@@ -3510,6 +3519,17 @@ class workspace {
   // graph and native-chart work caps; query uses the held score_bytes limit.
   bool price_native_grammar(object_handle,const native_grammar_price_limits&,
                            resident_native_grammar_price_report&,error&) noexcept;
+  // Bounded selection of stored proper Source roots and owned complete
+  // closed-DAG extraction. Root IDs remain qualified by the source generation;
+  // extracted parts receive their own reference UA and can outlive Source.
+  bool plan_native_chart_parts(object_handle,const native_chart_part_selection_limits&,
+                               resident_native_chart_part_plan_report&,error&) noexcept;
+  bool extract_native_chart_part(const char*,object_handle,uint64_t,const native_chart_part_extraction_limits&,
+                                object_handle&,resident_native_chart_part_extraction_report&,error&) noexcept;
+  // Copied actual frontier summary of the same part graph pinned by SESSION.
+  // This neither advances the chart nor transfers a part bound to its exterior.
+  bool summarize_native_chart_part(object_handle,native_chart_session_handle,const native_chart_frontier_summary_limits&,
+                                  resident_native_chart_part_summary_report&,error&) const noexcept;
   // One bounded joined enrichment round with two atomic owned publications.
   // Names/slots are distinct and do not replace existing objects. Numeric caps
   // narrow against workspace graph/chart/Fitch/provider limits. Assignment
@@ -3521,6 +3541,22 @@ class workspace {
   bool enrich_round(const char* family_name,const char* best_name,object_handle source,
                     const native_enrichment_round_policy&,object_handle& family,object_handle& best,
                     resident_native_enrichment_report&,error&,const object_handle* incumbent=nullptr) noexcept;
+  // Joined ordinary sample/productive-SPR/merge followed by a finite admitted
+  // enrichment loop. Capture existing whole checkpoints only, cloning strict
+  // best replacements into two separately capped providers. All native workers
+  // and producer borrowers drain before the snapshot/chart handoff. Producer
+  // policy must select ordinary productive endpoints without legacy drift or
+  // chunk continuation. No named intermediates or retained controller appear.
+  // Existing merger prefixes survive failure; two final outputs publish only
+  // together. An optional prior is checked against the producer's original
+  // owned reference identity and current observations, then retained before
+  // sampling. Explicit merger_add or a replacement builder adopts FAMILY for
+  // a later ordinary loop; this method leaves the actual producer prefix.
+  // Callbacks must not reenter/mutate this workspace or its merger.
+  bool merger_enrich(const char* family_name,const char* best_name,merger_handle,
+                     uint64_t start,size_t count,const automatic_round_options&,
+                     const native_enrichment_admission_policy&,object_handle& family,object_handle& best,
+                     resident_merger_enrichment_report&,error&,const object_handle* incumbent=nullptr) noexcept;
   // One source-pinning retained chart. Captured numerical limits never refill;
   // finish has one cumulative admitted attempt, including failed attempts.
   bool begin_native_chart_session(const char*,object_handle,native_chart_session_handle&,

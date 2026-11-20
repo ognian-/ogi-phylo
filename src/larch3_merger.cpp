@@ -1,5 +1,8 @@
 #include <ogi_phylo/larch3_workspace.hpp>
 #include <ogi/storage_geometry.hpp>
+#include "larch3_productive_checkpoint.hpp"
+#include "larch3_merger_enrichment_keeper.hpp"
+#include "larch3_workspace_detail.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -227,6 +230,9 @@ struct workspace::random_chunk_context {
 
 struct workspace::merger_owner {
   memory_budget* memory{};
+  // Owned provenance for the new checked enrichment handoff only. Ordinary
+  // scientific publication keeps its existing metadata projection contract.
+  buffer<uint8_t> original_reference_id,original_reference_sequence;
   merge_dag native{};
   char name[64]{};
   merger_phase phase{merger_phase::ready};
@@ -234,7 +240,8 @@ struct workspace::merger_owner {
   uint64_t problem_offset{};
   automatic_run_state automatic{};
   random_run_state random{};
-  explicit merger_owner(memory_budget& budget) noexcept : memory{&budget} {}
+  explicit merger_owner(memory_budget& budget) noexcept : memory{&budget},
+    original_reference_id{budget},original_reference_sequence{budget} {}
 };
 
 const char* workspace::merger_name() const noexcept { return merger_ ? merger_->name : nullptr; }
@@ -330,7 +337,16 @@ bool workspace::begin_merger(const char* name, object_handle base_handle, merger
     report.base_attempted = true; started = clock_ns();
     report.base_added = candidate->native.add(*base, err);
     report.add_ns = clock_ns() - started;
-    return report.base_added && !cancelled();
+    if(!report.base_added||cancelled())return false;
+    const auto copy_text=[&](text_ref text,buffer<uint8_t>& out) noexcept {
+      if(text.offset>base->strings.size()||text.size>base->strings.size()-text.offset||text.size>__SIZE_MAX__)
+        return fail(err,errc::invalid_graph,0,"merger reference provenance text range is invalid");
+      if(!out.resize(size_t(text.size),err))return false;
+      for(uint64_t i=0;i<text.size;++i)out[size_t(i)]=base->strings[text.offset+i];
+      budget->note_copy(text.size);return true;
+    };
+    return copy_text(base->reference_id,candidate->original_reference_id)&&
+      copy_text(base->reference_sequence,candidate->original_reference_sequence)&&!cancelled();
   }();
   if (!succeeded) {
     report.status.phase = candidate->native.usable() ? merger_phase::ready : merger_phase::failed;
@@ -1265,7 +1281,8 @@ bool workspace::collect_merger_random_rounds_impl(merger_handle handle,uint64_t 
 }
 bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t start, size_t count,
     const automatic_round_options& operation, resident_merger_auto_rounds_report& report,
-    error& err, resident_merger_auto_drift_report* drift, automatic_chunk_context* chunk) noexcept {
+    error& err, resident_merger_auto_drift_report* drift, automatic_chunk_context* chunk,
+    const detail::productive_checkpoint_sink* checkpoint_sink) noexcept {
   auto copied = operation;
   if(!drift||!drift->operation.enabled)resolve_productive_options(copied,options_);
   report = {}; err = {}; report.operation = copied; report.start = start; report.count = count;
@@ -1399,6 +1416,9 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     fail(err,errc::overflow,0,"automatic rounds full ID/selection plan overflows");return finish(false);
   }
   const bool only_productive=productive_ordinary&&last_iteration<selection.switch_after;
+  if(checkpoint_sink&&(!only_productive||drift||chunk)){
+    fail(err,errc::unsupported,0,"checkpoint capture requires a joined ordinary productive run");return finish(false);
+  }
   if(productive_ordinary&&selection.iteration<selection.switch_after){
     const auto& p=copied.productive;
     const auto finite=[](uint64_t value) noexcept {return value&&value!=__UINT64_MAX__;};
@@ -1640,7 +1660,7 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     const bool productive_iteration=productive_ordinary&&trace.selection_iteration<selection.switch_after;
     const bool succeeded = produce_merger_impl(handle,0,0,trace.start,count,selection.radius,selection.pair_cap,0,
       radius_spr_collect_acceptance::strict_profitable,nullptr,nullptr,err,nullptr,nullptr,nullptr,nullptr,
-      &common,&last.last,&last,&report,copied.sampling_policy,copied.root_policy,true,productive_iteration);
+      &common,&last.last,&last,&report,copied.sampling_policy,copied.root_policy,true,productive_iteration,checkpoint_sink);
     if(chunk&&productive_ordinary&&(succeeded||report.initial.attempted))chunk->admitted=true;
     if(!productive_iteration)last.completed = succeeded;
     last.cancelled = common.cancelled; last.total_ns = clock_ns()-began;
@@ -2245,10 +2265,15 @@ bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, 
                                      resident_merger_auto_rounds_report* rounds,
                                      minimum_sampling_policy sampling_policy,
                                      mutation_record_root_policy root_policy,
-                                     bool emit_walk_baseline,bool productive_endpoint) noexcept {
+                                     bool emit_walk_baseline,bool productive_endpoint,
+                                     const detail::productive_checkpoint_sink* checkpoint_sink) noexcept {
   auto report = automatic ? producer_observation{*automatic} : fragments ? producer_observation{*fragments} : all ? producer_observation{*all} : checkpoints ? producer_observation{*checkpoints}
               : walk ? producer_observation{*walk} : producer_observation{*collect};
   operation_timer elapsed{report.total_ns};
+  if(checkpoint_sink&&!productive_endpoint){
+    fail(err,errc::unsupported,0,"whole checkpoint capture requires productive endpoint collection");
+    report.problem=err.code;report.problem_offset=err.offset;return false;
+  }
   if (!valid_radius_scoring(options_.radius_scoring)) {
     fail(err,errc::invalid_graph,0,"invalid workspace radius scoring policy");
     report.problem = err.code; report.problem_offset = err.offset; return false;
@@ -2289,7 +2314,7 @@ bool workspace::produce_merger_impl(merger_handle handle, uint64_t sample_seed, 
     if (automatic) {
       if(productive_endpoint){
         if(!radii||!rounds)return fail(err,errc::invalid_graph,0,"productive automatic endpoint lacks its typed round report");
-        return collect_merger_productive_impl(owner.native,*radii,*rounds,err);
+        return collect_merger_productive_impl(owner.native,*radii,*rounds,err,checkpoint_sink);
       }
       return collect_merger_auto_impl(owner.native,*automatic,err,weighted,radii,rounds);
     }
@@ -2437,6 +2462,125 @@ bool workspace::publish_merger_impl(const char* name, merger_handle handle, obje
   report.merge = owner.native.metrics;
   error observation{}; inspect_merger(handle, report.status, observation);
   return succeeded;
+}
+
+bool workspace::merger_enrich(const char* family_name,const char* best_name,merger_handle handle,
+    uint64_t start,size_t count,const automatic_round_options& producer_request,
+    const native_enrichment_admission_policy& requested,object_handle& family_result,object_handle& best_result,
+    resident_merger_enrichment_report& report,error& err,const object_handle* incumbent) noexcept {
+  const auto producer_copy=producer_request;const auto policy_copy=requested;
+  report={};err={};report.producer_policy=producer_copy;report.policy=policy_copy;
+  report.start=start;report.count=count;report.merger_generation=handle.generation;
+  operation_timer elapsed{report.total_ns};
+  const auto finite=[](uint64_t value) noexcept {return value&&value!=__UINT64_MAX__;};
+  if(&family_result==&best_result)return fail(err,errc::invalid_graph,0,"merger enrichment output handles must be distinct");
+  uint32_t family_slot{},best_slot{};
+  if(!graph_slot(family_name,family_slot,err)||!graph_slot(best_name,best_slot,err))return false;
+  if(!strcmp(family_name,best_name))return fail(err,errc::invalid_graph,0,"merger enrichment output names must be distinct");
+  best_slot=16;
+  for(uint32_t i=0;i<16;++i)if(i!=family_slot&&!objects_[i].occupied()&&detail::graph_generation_reusable(objects_[i].generation)){
+    best_slot=i;break;
+  }
+  if(best_slot==16)return fail(err,errc::resource_limit,0,"merger enrichment needs two reusable output slots");
+  if(!valid_merger(handle,err))return false;
+  if(!merger_->native.usable()||merger_->native.retained_subdag_status().dirty)
+    return fail(err,errc::invalid_graph,0,"merger enrichment requires a usable ready ordinary producer");
+  const graph* prior{};
+  if(incumbent){const auto identity=*incumbent;prior=graph_view(identity,err);if(!prior)return false;
+    if(objects_[identity.slot].kind==object_kind::anchored_fragment)
+      return fail(err,errc::unsupported,0,"merger enrichment incumbent must be an ordinary whole tree");
+    report.incumbent_supplied=true;report.incumbent_slot=identity.slot;report.incumbent_generation=identity.generation;
+  }
+  auto& producer=report.producer_policy;resolve_productive_options(producer,options_);
+  if(!ordinary_productive_semantics(producer,options_.workers)||!count||count>4||
+      !finite(producer.max_iterations)||producer.max_iterations>4||!finite(producer.patience)||producer.patience>4||
+      !producer.radii.max_stages||producer.radii.max_stages>64||
+      !finite(producer.source_bytes)||!finite(producer.initial_tree_bytes)||
+      !finite(options_.score_bytes)||!finite(options_.output_bytes))
+    return fail(err,errc::invalid_graph,0,"merger enrichment requires ordinary productive checkpoints and finite owner limits");
+  auto& policy=report.policy;
+  if(!prepare_native_enrichment_policy(policy_copy.round,policy.round,err))return false;
+  if(!finite(policy.aggregate_bytes)||!finite(policy.candidate_family_bytes)||!finite(policy.candidate_best_bytes))
+    return fail(err,errc::invalid_graph,0,"merger enrichment candidate/aggregate caps must be finite");
+  if(policy.candidate_family_bytes>options_.output_bytes)policy.candidate_family_bytes=options_.output_bytes;
+  if(policy.candidate_best_bytes>options_.output_bytes)policy.candidate_best_bytes=options_.output_bytes;
+  const auto checkpoint_limit=producer.initial_tree_bytes<options_.output_bytes?producer.initial_tree_bytes:options_.output_bytes;
+  report.snapshot_limit_bytes=producer.source_bytes<options_.output_bytes?producer.source_bytes:options_.output_bytes;
+  report.original_reference_id_bytes=merger_->original_reference_id.size();
+  uint64_t keeper_limits{},caller_limits{},held{},available{},work_bound{};
+  if(!checked_mul(checkpoint_limit,2,keeper_limits)||!checked_add(keeper_limits,options_.score_bytes,keeper_limits)||
+     !checked_add(keeper_limits,report.snapshot_limit_bytes,caller_limits))
+    return fail(err,errc::overflow,0,"merger enrichment keeper/snapshot reservation overflows");
+  report.keeper.reserved_bytes=keeper_limits;held=reserved_bytes();
+  if(held==__UINT64_MAX__||!checked_add(held,caller_limits,held))
+    return fail(err,errc::overflow,0,"merger enrichment held input reservation overflows");
+  if(held>=options_.aggregate_bytes)return fail(err,errc::resource_limit,0,"merger enrichment held inputs exceed aggregate capacity");
+  available=options_.aggregate_bytes-held;if(policy.aggregate_bytes>available)policy.aggregate_bytes=available;
+  if(!native_enrichment_admission_reservation(policy,options_.output_bytes,options_.output_bytes,
+      report.private_reserved_bytes,work_bound,err))return false;
+  if(!checked_add(held,report.private_reserved_bytes,report.reserved_bytes))
+    return fail(err,errc::overflow,0,"merger enrichment final phase reservation overflows");
+  if(report.reserved_bytes>options_.aggregate_bytes)
+    return fail(err,errc::resource_limit,0,"merger enrichment final phase exceeds aggregate capacity");
+  detail::staged_graph_output snapshot{*memory_,{&report.snapshot,detail::observe_enrichment_output}};
+  detail::staged_graph_output family{*memory_,{&report.family,detail::observe_enrichment_output}};
+  detail::staged_graph_output best{*memory_,{&report.best,detail::observe_enrichment_output}};
+  bool okay{};
+  {
+    const byte_view original_id{merger_->original_reference_id.data(),merger_->original_reference_id.size()};
+    const byte_view original_sequence{merger_->original_reference_sequence.data(),merger_->original_reference_sequence.size()};
+    detail::ordinary_best_keeper keeper{*memory_,checkpoint_limit,options_.score_bytes,options_.storage,
+      options_.max_nodes,options_.max_edges,original_id,original_sequence,report.keeper};
+    const detail::productive_checkpoint_sink sink{detail::ordinary_best_keeper::receive,&keeper,keeper_limits};
+    const auto snapshot_current=[&]() noexcept {
+      snapshot.clear();if(!snapshot.create(report.snapshot_limit_bytes,err))return false;
+      const load_options options{.memory=snapshot.budget(),.storage=options_.storage,.workers=1,
+        .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+      return merger_->native.snapshot(*snapshot.value(),options,err)&&keeper.restore_snapshot(*snapshot.value(),err);
+    };
+    okay=[&]() noexcept {
+      report.attempted=true;
+      if(options_.cancellation.stop_requested())return fail(err,errc::resource_limit,0,"merger enrichment cancelled before producer");
+      if(prior){
+        if(!snapshot_current()||!keeper.seed_prior(*snapshot.value(),*prior,policy.round.assignment,err))return false;
+        // The checked prior now owns its clone. Its provenance snapshot retires
+        // before the ordinary producer begins, with no borrowed source retained.
+        snapshot.clear();
+      }
+      report.producer_completed=collect_merger_auto_rounds_impl(handle,start,count,producer,report.producer,err,nullptr,nullptr,&sink);
+      report.producer_policy=report.producer.operation;
+      if(report.producer.reserved_bytes>report.reserved_bytes)report.reserved_bytes=report.producer.reserved_bytes;
+      if(!report.producer_completed)return false;
+      if(!keeper.best()||!report.keeper.available)
+        return fail(err,errc::invalid_graph,0,"ordinary producer completed without a checked carried incumbent");
+      // All producer workers and TREE borrowers have drained before chart work.
+      if(options_.cancellation.stop_requested())return fail(err,errc::resource_limit,0,"merger enrichment cancelled before handoff");
+      if(!snapshot_current())return false;
+      report.snapshot_available=snapshot.value()->finalized;report.reference_identity_preserved=true;
+      if(!family.create(options_.output_bytes,err)||!best.create(options_.output_bytes,err))return false;
+      const load_options family_options{.memory=family.budget(),.storage=options_.storage,.workers=1,
+        .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+      const load_options best_options{.memory=best.budget(),.storage=options_.storage,.workers=1,
+        .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+      report.handoff_attempted=true;
+      if(!run_admitted_native_enrichment(*snapshot.value(),*keeper.best(),*family.value(),family_options,
+          *best.value(),best_options,policy,report.admission,err,options_.cancellation))return false;
+      if(!report.admission.checkpoint_available||!report.admission.family_available||
+         !family.value()->finalized||!best.value()->finalized||
+         report.admission.best_verification.score!=report.admission.best_total||
+         report.admission.best_verification.ua_score!=report.admission.best_ua)
+        return fail(err,errc::invalid_graph,0,"admitted enrichment lacks a checked owned checkpoint pair");
+      auto& f=objects_[family_slot];auto& b=objects_[best_slot];
+      memcpy(f.name,family_name,strlen(family_name)+1);f.value=family.value();f.private_budget=family.budget();f.kind=object_kind::merged_result;f.load_number=0;
+      memcpy(b.name,best_name,strlen(best_name)+1);b.value=best.value();b.private_budget=best.budget();b.kind=object_kind::fitch_tree;b.load_number=0;
+      (void)family.detach();(void)best.detach();
+      report.family_slot=family_slot;report.family_generation=f.generation;
+      report.best_slot=best_slot;report.best_generation=b.generation;report.published=true;
+      report.completed=report.producer_completed&&report.admission.completed;
+      family_result={family_slot,f.generation,this};best_result={best_slot,b.generation,this};return true;
+    }();
+  }
+  snapshot.clear();if(!report.published){family.clear();best.clear();}return okay;
 }
 
 bool workspace::retire_merger(merger_handle handle, resident_merger_retire_report& report, error& err) noexcept {

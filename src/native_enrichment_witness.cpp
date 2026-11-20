@@ -122,39 +122,57 @@ bool clone_native_graph(const graph& source,graph& output,const load_options& op
   return finalize_graph(output,options,err);
 }
 
-bool restore_native_reference_id(graph& unpublished,const graph& original,memory_budget& query,error& err) noexcept {
-  if(&unpublished==&original||!unpublished.finalized||!unpublished.memory||!original.finalized||!original.memory||
-     &query==unpublished.memory||&query==original.memory||unpublished.memory==original.memory||
-     !text_valid(original,original.reference_id)||!text_valid(unpublished,unpublished.reference_id)||
-     !text_valid(original,original.reference_sequence)||!text_valid(unpublished,unpublished.reference_sequence)||
-     compare(original,original.reference_sequence,unpublished,unpublished.reference_sequence))
+namespace {
+template<class ID,class Sequence>
+bool restore_reference_bytes(graph& unpublished,uint64_t id_size,uint64_t sequence_size,
+    ID id,Sequence sequence,memory_budget& query,error& err) noexcept {
+  if(!unpublished.finalized||!unpublished.memory||&query==unpublished.memory||
+     !text_valid(unpublished,unpublished.reference_id)||!text_valid(unpublished,unpublished.reference_sequence)||
+     unpublished.reference_sequence.size!=sequence_size)
     return fail(err,errc::invalid_graph,0,"reference identity restoration requires matching owned sequences and private query");
-  if(!compare(original,original.reference_id,unpublished,unpublished.reference_id))return true;
+  for(uint64_t i=0;i<sequence_size;++i)if(unpublished.strings[unpublished.reference_sequence.offset+i]!=sequence(i))
+    return fail(err,errc::invalid_graph,0,"reference identity restoration sequence differs");
+  bool equal=unpublished.reference_id.size==id_size;
+  if(equal)for(uint64_t i=0;i<id_size;++i)if(unpublished.strings[unpublished.reference_id.offset+i]!=id(i)){equal=false;break;}
+  if(equal)return true;
   if(unpublished.reference_id.size)return fail(err,errc::invalid_graph,0,"owned snapshot already has a different reference ID");
   const auto old_size=unpublished.strings.size();uint64_t size{};
-  if(!checked_add(old_size,original.reference_id.size,size)||old_size>__SIZE_MAX__)
+  if(!checked_add(old_size,id_size,size)||old_size>__SIZE_MAX__||id_size>__SIZE_MAX__)
     return fail(err,errc::overflow,0,"restored reference ID string size overflows");
-  buffer<uint8_t> prefix{query,true};
-  if(!prefix.resize(size_t(old_size),err))return false;
+  buffer<uint8_t> prefix{query,true},owned_id{query,true};
+  if(!prefix.resize(size_t(old_size),err)||!owned_id.resize(size_t(id_size),err))return false;
   for(uint64_t i=0;i<old_size;++i)prefix[size_t(i)]=unpublished.strings[i];
-  query.note_copy(old_size);
-  // No chart/consumer borrows this private unpublished table. All previous
-  // spans keep identical offsets into the restored prefix; genomes are owned
-  // sparse values, not byte-table pointers. Failure remains safe to destroy.
+  for(uint64_t i=0;i<id_size;++i)owned_id[size_t(i)]=id(i);
+  query.note_copy(size);
+  // Preserve all old offsets, and consume the expected ID before replacing the
+  // private table. Admitted failure leaves an unpublished destroy-only graph.
   unpublished.finalized=false;
   using strings_table=table<uint8_t>;
   unpublished.strings.~strings_table();::new(&unpublished.strings) strings_table{};
   if(!unpublished.strings.initialize(size,unpublished.pool,err))return false;
   for(uint64_t i=0;i<old_size;++i)unpublished.strings[i]=prefix[size_t(i)];
-  for(uint64_t i=0;i<original.reference_id.size;++i)
-    unpublished.strings[old_size+i]=original.strings[original.reference_id.offset+i];
+  for(uint64_t i=0;i<id_size;++i)unpublished.strings[old_size+i]=owned_id[size_t(i)];
   unpublished.memory->note_copy(size);
-  unpublished.reference_id={old_size,original.reference_id.size};unpublished.plan.strings=size;
+  unpublished.reference_id={old_size,id_size};unpublished.plan.strings=size;
   unpublished.metrics.planned_bytes=unpublished.pool.metrics.planned_bytes;
   unpublished.metrics.reserved_bytes=unpublished.pool.metrics.reserved_bytes;
   unpublished.metrics.metadata_bytes=unpublished.pool.metrics.metadata_bytes;
   unpublished.metrics.virtual_bytes=unpublished.pool.metrics.virtual_bytes;
   unpublished.finalized=true;return true;
+}
+} // namespace
+bool restore_native_reference_id(graph& unpublished,const graph& original,memory_budget& query,error& err) noexcept {
+  if(&unpublished==&original||!original.finalized||!original.memory||&query==original.memory||unpublished.memory==original.memory||
+     !text_valid(original,original.reference_id)||!text_valid(original,original.reference_sequence))
+    return fail(err,errc::invalid_graph,0,"reference identity restoration requires distinct owned provenance");
+  return restore_reference_bytes(unpublished,original.reference_id.size,original.reference_sequence.size,
+    [&](uint64_t i) noexcept {return original.strings[original.reference_id.offset+i];},
+    [&](uint64_t i) noexcept {return original.strings[original.reference_sequence.offset+i];},query,err);
+}
+bool restore_native_reference_id(graph& unpublished,byte_view id,byte_view sequence,memory_budget& query,error& err) noexcept {
+  if((id.size&&!id.data)||(sequence.size&&!sequence.data))return fail(err,errc::invalid_graph,0,"reference provenance bytes are missing");
+  return restore_reference_bytes(unpublished,id.size,sequence.size,[&](uint64_t i) noexcept {return id.data[i];},
+    [&](uint64_t i) noexcept {return sequence.data[i];},query,err);
 }
 
 } // namespace ogi_phylo

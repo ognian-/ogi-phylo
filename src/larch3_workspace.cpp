@@ -6,6 +6,7 @@
 #include <ogi/sort.hpp>
 #include "larch3_workspace_detail.hpp"
 #include "spr_publication.hpp"
+#include "larch3_productive_checkpoint.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -2872,7 +2873,8 @@ bool workspace::collect_merger_random_iteration_impl(merge_dag& merger,uint64_t 
   return completed;
 }
 bool workspace::collect_merger_productive_impl(merge_dag& merger,
-    resident_merger_auto_radii_report& report,resident_merger_auto_rounds_report& rounds,error& err) noexcept {
+    resident_merger_auto_radii_report& report,resident_merger_auto_rounds_report& rounds,error& err,
+    const detail::productive_checkpoint_sink* checkpoint_sink) noexcept {
   auto& common=report.last.common;auto& observed=rounds.productive;
   const auto& operation=rounds.operation;const auto count=size_t(common.count);const auto start=common.start;
   const auto& ladder=operation.radii;auto policy=operation.productive;
@@ -2883,6 +2885,8 @@ bool workspace::collect_merger_productive_impl(merge_dag& merger,
   for(auto& row:observed.rows)row={};
   for(auto& budget:observed.score)budget={};
   const auto finite=[](uint64_t n) noexcept{return n&&n!=__UINT64_MAX__;};
+  if(checkpoint_sink&&(!checkpoint_sink->accept||!finite(checkpoint_sink->reserved_bytes)))
+    return fail(err,errc::invalid_graph,0,"productive checkpoint sink needs a callback and finite held limits");
   if(!count||count>4||!options_.workers||options_.workers>64||!finite(policy.radius)||
      !finite(policy.max_passes)||!finite(policy.max_commits)||!finite(policy.source_batch)||
      !finite(policy.max_source_visits)||!finite(policy.max_pairs)||!finite(policy.max_publication_work)||
@@ -2918,7 +2922,8 @@ bool workspace::collect_merger_productive_impl(merge_dag& merger,
      !checked_add(inventory.reserved_bytes,options_.controller_bytes,reservation)||
      !checked_add(reservation,ladder.refresh_whole&&ladder.refresh_source_bytes>operation.source_bytes
        ?ladder.refresh_source_bytes:operation.source_bytes,reservation)||
-     !checked_add(reservation,row_limits,reservation)||!checked_add(reservation,score_limits,reservation))
+     !checked_add(reservation,row_limits,reservation)||!checked_add(reservation,score_limits,reservation)||
+     (checkpoint_sink&&!checked_add(reservation,checkpoint_sink->reserved_bytes,reservation)))
     return fail(err,errc::overflow,0,"productive sampled loop aggregate reservation overflows");
   common.reserved_bytes=reservation;
   if(reservation>options_.aggregate_bytes)
@@ -3058,6 +3063,11 @@ bool workspace::collect_merger_productive_impl(merge_dag& merger,
           const auto began=clock_ns();baseline.added=merger.add(source,err);baseline.add_ns=clock_ns()-began;
           if(!baseline.added){baseline.problem=err.code;baseline.problem_offset=err.offset;return false;}
           ++common.baseline_added;++common.whole_baselines_added;++report.baseline_added;++trace.baseline_added;
+          if(checkpoint_sink&&!checkpoint_sink->accept(checkpoint_sink->context,source,
+              {detail::productive_checkpoint_kind::baseline,stage,from.id,from.score,from.ua_score},err)){
+            if(err.code==errc::none)fail(err,errc::resource_limit,i,"productive baseline checkpoint capture refused");
+            return false;
+          }
         }
         bool any_next{},stage_changed{};
         for(size_t j=0;j<size;++j){const auto i=rows[j];auto& row=common.phase.jobs[i];auto& native=observed.rows[i];
@@ -3119,6 +3129,11 @@ bool workspace::collect_merger_productive_impl(merge_dag& merger,
             if(!record.added){record.problem=err.code;record.problem_offset=err.offset;return false;}
             ++common.last.added;++common.alternatives_added;++common.alternatives_added_per_row[i];
             ++common.whole_alternatives_added;++report.alternatives_added;++trace.alternatives_added;
+          }
+          if(checkpoint_sink&&!checkpoint_sink->accept(checkpoint_sink->context,endpoint,
+              {detail::productive_checkpoint_kind::endpoint,stage,row.id,native.score,native.ua_score},err)){
+            if(err.code==errc::none)fail(err,errc::resource_limit,i,"productive endpoint checkpoint capture refused");
+            return false;
           }
           ++report.completed_per_row[i];
           domain_complete[i]=native.converged&&native.effective_radius>=domain_radius;

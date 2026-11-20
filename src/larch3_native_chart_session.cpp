@@ -1,4 +1,5 @@
 #include <ogi_phylo/larch3_workspace.hpp>
+#include <ogi_phylo/larch3_native_chart_part.hpp>
 #include "staged_graph_output.hpp"
 #include <ogi/new.hpp>
 #include <string.h>
@@ -167,6 +168,30 @@ bool workspace::inspect_native_chart_node(native_chart_session_handle handle,uin
   err={};if(!valid_native_chart_session(handle,err))return false;
   if(native_chart_session_->poisoned)return fail(err,errc::invalid_graph,0,"native chart certificate is invalid");
   return native_chart_session_->value.inspect_node(node,report,err);
+}
+bool workspace::summarize_native_chart_part(object_handle part,native_chart_session_handle handle,
+    const native_chart_frontier_summary_limits& requested,resident_native_chart_part_summary_report& report,
+    error& err) const noexcept {
+  const auto policy=requested;report={};err={};report.policy=policy;
+  report.part_slot=part.slot;report.part_generation=part.generation;report.session_generation=handle.generation;
+  const auto started=clock_ns();
+  struct timer {uint64_t& value;uint64_t start;~timer(){value=clock_ns()-start;}} elapsed{report.total_ns,started};
+  const auto* source=graph_view(part,err);if(!source||!valid_native_chart_session(handle,err))return false;
+  if(!native_chart_source_is(part))
+    return fail(err,errc::invalid_graph,0,"chart part summary requires this exact retained chart source generation");
+  const auto& owner=*native_chart_session_;
+  if(owner.poisoned)return fail(err,errc::invalid_graph,0,"native chart certificate is invalid");
+  report.chart_policy=owner.policy;
+  auto& limits=report.policy;
+  if(!limits.max_nodes||limits.max_nodes==__UINT64_MAX__||!limits.max_work||limits.max_work==__UINT64_MAX__||
+     !options_.max_nodes||options_.max_nodes==__UINT64_MAX__||
+     !options_.native_chart.limits.max_work||options_.native_chart.limits.max_work==__UINT64_MAX__)
+    return fail(err,errc::invalid_graph,0,"chart part summary bounds must be positive finite values");
+  if(limits.max_nodes>options_.max_nodes)limits.max_nodes=options_.max_nodes;
+  if(limits.max_work>options_.native_chart.limits.max_work)limits.max_work=options_.native_chart.limits.max_work;
+  report.reserved_bytes=reserved_bytes();report.controller=observed(owner.controller);report.scratch=observed(owner.scratch);
+  report.attempted=true;
+  return ogi_phylo::summarize_native_chart_frontiers(*source,owner.value,limits,report.summary,err,cancellation(options_));
 }
 bool workspace::inspect_native_chart_frontier(native_chart_session_handle handle,uint64_t node,uint64_t row_start,
     uint64_t row_count,uint64_t pattern_start,uint64_t pattern_count,native_chart_frontier_page& page,error& err) const noexcept {
