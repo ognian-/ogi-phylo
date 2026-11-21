@@ -908,9 +908,10 @@ automatic re-carving and broader non-ML parity remain unfinished. See the
 
 ## Next frontier: incremental alternative insertion and repair
 
-This is planned implementation scope. The delivered first-parse/singleton reuse
-operates within one solve; the next target retains useful chart work across
-actual SPR -> merge -> chart enrichment generations.
+The scope below defines retained work across actual SPR -> merge -> chart
+enrichment generations. The first implementation is described after the
+acceptance requirements; within-solve singleton reuse remains distinct from
+these checked inter-generation updates.
 
 Initially support additive ordinary reference-UA grammars with unchanged named
 observations, reference, original columns, pattern masks/weights and objective.
@@ -951,3 +952,49 @@ and paid update cost separately from initial construction. No fresh score or
 timing win is compulsory, and an incomplete cold comparison proves no equivalence.
 Detailed delivery and acceptance requirements are in the
 [implementation frontier](AUTOMATIC-ENRICHMENT-PLAN.md#next-frontier-retained-chart-repair-across-enrichment).
+
+### Implemented: retained repair across additive Source publication
+
+Ordinary reference-UA charts now accept checked additive Source extensions through `chart_extend(SESSION,SOURCE)` and the Native extension API. The mapper verifies the reference and named leaf observations, complete child-clade partitions, and concrete images of every old node, group and production. Canonical folds may introduce new cross-products; equal counts or hashes establish no reuse.
+
+Repair retains coherent profiles and appends immutable versions when an existing profile becomes cheaper. Parent dependencies therefore preserve valid historical choices while reconsidering previously losing products. A direct leftmost-delta-group iterator visits affected products: earlier groups select old options, the pivot selects a new or cheaper option, and later groups select all options. Folded and new nodes rebuild their local products. Complete profile-to-minimum-cost equality stops coherent propagation; all current UA alternatives are closed before exact root authority returns.
+
+Coherent repair and per-pattern relaxation remain separate. Optional relaxation can be disabled without disabling exact coherent solving or verified whole export. An earlier optimum supplies an upper bound after enlargement, never a new lower bound. Pending repair cannot materialize a current witness; relaxed/tension facts require their own current computation.
+
+### Limits and next cost frontier
+
+Updates currently require a completed ordinary owner and an unchanged observation/pattern/objective basis. Profile/fixed-exterior updates, deletions and other unsupported edits require an explicit cold operation or refusal. Owned snapshots and translated choices permit old Source retirement; verified whole outputs remain independent of chart lifetime.
+
+The next cost work is mapping and snapshot copying, safe retirement of historical row versions, optional relaxation, and whole publication. Measure these costs while steering useful new productions. This implementation does not complete automatic restrictions, re-carving or broader non-ML parity.
+
+
+### Actual additive sequences and ordinary integration
+
+All nine complete warm/cold comparisons across the three d1/d4/startmat normal-
+merger generations match every proper node's full profile-to-minimum-cost result.
+Independent checks confirm original leaf/reference states, literal records,
+whole four-state TOTAL/actual UA, Source membership and preservation of all prior
+Source parses. Owned scores remain 11,870 / UA 0, 14,244 / UA 0, and 59,447 / UA 2.
+Old Source providers retire after rebinding; outputs survive merger retirement.
+
+Startmat's first update costs 1,518,164,101 chart WORK including mapping/remap/
+repair, versus 16,379,924,105 cold, and reuses 61,380 nodes. The second costs
+61,025,995 versus 16,402,955,551 cold. Its final Source has 63,249 nodes and
+128,888 edges. Optional relaxation is explicitly off: coherent exact values are
+available, while relaxed bounds/tension are unavailable. The 214.118 second
+process includes three cold controls, full semantic inspection and publication;
+it is not a standalone warm timing or a timing ratio.
+
+Actual two-call ordinary sequences also retain the checkpoint across invocations,
+with explicit family reingestion. Startmat calls take 89.971 / 64.482 seconds;
+chart-work deltas fall from 16,407,041,552 to 93,509,217. Whole publication/checking
+still consumes substantial time. Next avoid redundant publication when a checked
+owned incumbent already attains the new exact value, with current Source/basis
+proof retained; reduce mapping/snapshot copies and plan bounded retirement of
+historical row versions. Restrictions, re-carving and non-ML parity remain
+unfinished. No fresh biological win or unrestricted optimality is claimed.
+See the [delivery and qualification](../ogi-phylo-results/incremental-chart-repair.he2w9i0o/RESULTS.md).
+
+All 55 affected cases qualify per Release/ASan (leaks enabled)/nonrecovering
+UBSan profile. Source and tests have independent frozen reviews; actual reporting-
+scope failures and narrow test-only successors are preserved externally.

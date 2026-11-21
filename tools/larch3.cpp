@@ -112,11 +112,15 @@ void usage(FILE* out) {
     "  --chart-seed-mode first-parse|all-nodes  ordinary Source seed plan (default first-parse)\n"
     "  --chart-singleton-reuse on|off  deterministic inner frontier reuse (default on)\n"
     "  --chart-reductions unit|general  exact unit-cost reductions (default unit)\n"
+    "  --chart-relaxation on|off  optional relaxed bound pass; whole witness export stays supported (default on)\n"
     "  --enrich-outside-preparation active|full  chart_enrich outside preparation only (default active); MODE0 skips unused DP\n"
     "  --enrich-round-mode retained|eager  ordinary rounds with an incumbent (default retained); no-incumbent bootstrap stays eager\n"
     "  --enrich-response-diversity on|off  retained-round local response preference (default on); manual commands unchanged\n"
     "  --enrich-target-leaves MIN:MAX  positive finite ordinary-round target band (default 32:96)\n"
     "  --enrich-global-feedback off|observe|steer  admitted whole-union checkpoints (default off); enrich_round unchanged\n"
+    "  --enrich-feedback-update incremental|cold  retained repair or explicit cold reference\n"
+    "  --enrich-feedback-fallback refuse|cold  explicit unsupported-update handling\n"
+    "  --enrich-feedback-source-bytes N --enrich-feedback-session-calls N --enrich-feedback-session-work N  positive finite retained lifetime ceilings\n"
     "  --enrich-feedback-work N  per-checkpoint total metered-work cap (default 2000000000000)\n"
     "  --enrich-feedback-owner-bytes N  global chart owner, independent of local RF caps (default 2 GiB)\n"
     "  --enrich-feedback-role-bytes N  each global scratch/working role limit (default 128 MiB)\n"
@@ -550,6 +554,10 @@ int main(int argc, char** argv) {
       else{usage(stderr);return 2;}
     } else if (!strcmp(key,"--spr-publication-prefix")) {
       if(publication_prefix||!*value){usage(stderr);return 2;}publication_prefix=value;
+    } else if (!strcmp(key,"--chart-relaxation")) {
+      if(!strcmp(value,"on"))options.native_chart.limits.relaxation=true;
+      else if(!strcmp(value,"off"))options.native_chart.limits.relaxation=false;
+      else{usage(stderr);return 2;}
     } else if (!strcmp(key,"--chart-seed-mode")) {
       if(!strcmp(value,"first-parse"))options.native_chart.limits.first_parse_seed=true;
       else if(!strcmp(value,"all-nodes"))options.native_chart.limits.first_parse_seed=false;
@@ -562,6 +570,14 @@ int main(int argc, char** argv) {
       if(!strcmp(value,"unit"))options.native_chart.limits.unit_reductions=true;
       else if(!strcmp(value,"general"))options.native_chart.limits.unit_reductions=false;
       else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--enrich-feedback-update")) {
+      if(!strcmp(value,"incremental"))options.enrich_global_feedback.update=larch3::enrich_feedback_update_mode::incremental;
+      else if(!strcmp(value,"cold"))options.enrich_global_feedback.update=larch3::enrich_feedback_update_mode::cold;
+      else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--enrich-feedback-fallback")) {
+      if(!strcmp(value,"refuse"))options.enrich_global_feedback.fallback=larch3::enrich_feedback_fallback_mode::refuse;
+      else if(!strcmp(value,"cold"))options.enrich_global_feedback.fallback=larch3::enrich_feedback_fallback_mode::cold;
+      else{usage(stderr);return 2;}
     } else if (!strcmp(key,"--enrich-global-feedback")) {
       if(!strcmp(value,"off"))options.enrich_global_feedback.mode=larch3::enrich_global_feedback_mode::off;
       else if(!strcmp(value,"observe"))options.enrich_global_feedback.mode=larch3::enrich_global_feedback_mode::observe;
@@ -573,7 +589,9 @@ int main(int argc, char** argv) {
     } else if (!strcmp(key,"--enrich-feedback-work")||!strcmp(key,"--enrich-feedback-owner-bytes")||
                !strcmp(key,"--enrich-feedback-role-bytes")||!strcmp(key,"--enrich-feedback-checkpoints")||
                !strcmp(key,"--enrich-feedback-every")||!strcmp(key,"--enrich-feedback-total-work")||
-               !strcmp(key,"--enrich-feedback-soft-work")||!strcmp(key,"--enrich-feedback-soft-peak-bytes")) {
+               !strcmp(key,"--enrich-feedback-soft-work")||!strcmp(key,"--enrich-feedback-soft-peak-bytes")||
+               !strcmp(key,"--enrich-feedback-source-bytes")||!strcmp(key,"--enrich-feedback-session-calls")||
+               !strcmp(key,"--enrich-feedback-session-work")) {
       const bool count=!strcmp(key,"--enrich-feedback-checkpoints"),total=!strcmp(key,"--enrich-feedback-total-work");
       if(!number(value,numeric)||numeric==__UINT64_MAX__||(!numeric&&!count&&!total)||(count&&numeric>8)){usage(stderr);return 2;}
       auto& feedback=options.enrich_global_feedback;
@@ -584,6 +602,9 @@ int main(int argc, char** argv) {
       else if(!strcmp(key,"--enrich-feedback-every"))feedback.every_rounds={numeric,true};
       else if(total)feedback.total_work={numeric,true};
       else if(!strcmp(key,"--enrich-feedback-soft-work"))feedback.soft_work={numeric,true};
+      else if(!strcmp(key,"--enrich-feedback-source-bytes"))feedback.source_bytes={numeric,true};
+      else if(!strcmp(key,"--enrich-feedback-session-calls"))feedback.session_calls={numeric,true};
+      else if(!strcmp(key,"--enrich-feedback-session-work"))feedback.session_work={numeric,true};
       else feedback.soft_peak_bytes={numeric,true};
     } else if (!strcmp(key,"--enrich-target-leaves")) {
       const auto* separator=strchr(value,':');uint64_t minimum{},maximum{};

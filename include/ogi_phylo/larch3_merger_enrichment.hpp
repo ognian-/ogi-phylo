@@ -20,6 +20,9 @@ struct resident_merger_enrichment_report {
   resident_merger_auto_rounds_report producer{};
   resident_ordinary_best_report keeper{};
   native_enrichment_admission_report admission{};
+  native_enrichment_checkpoint_session_report checkpoint_session{};
+  uint64_t checkpoint_calls_before{},checkpoint_work_before{},checkpoint_generation_before{};
+  bool checkpoint_session_created{},checkpoint_session_supplied{},checkpoint_session_observed{};
   native_dag_chart_budget snapshot{},family{},best{};
   uint64_t start{},count{},merger_generation{},snapshot_limit_bytes{},original_reference_id_bytes{},reserved_bytes{},private_reserved_bytes{},total_ns{};
   uint32_t family_slot{__UINT32_MAX__},best_slot{__UINT32_MAX__};

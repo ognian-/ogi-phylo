@@ -52,20 +52,24 @@ uint64_t next_seed(uint64_t seed,uint64_t ordinal) noexcept {
 struct elapsed {native_enrichment_admission_report& report;uint64_t start{clock_ns()};~elapsed(){report.total_ns=clock_ns()-start;}};
 } // namespace
 bool native_enrichment_admission_reservation(const native_enrichment_admission_policy& requested,
-    uint64_t family_output_limit,uint64_t best_output_limit,uint64_t& bytes,uint64_t& bound,error& err) noexcept {
+    uint64_t family_output_limit,uint64_t best_output_limit,uint64_t& bytes,uint64_t& bound,error& err,const native_enrichment_checkpoint_session* retained_session) noexcept {
   err={};auto p=requested;
   if(!prepare_native_enrichment_round_policy(requested.round,true,p.round,err))return false;
   if(&bytes==&bound||!p.max_rounds||p.max_rounds>native_enrichment_max_rounds||p.max_neutral_rounds>p.max_rounds||
      p.max_added_nodes==none||p.max_added_edges==none||!finite(p.max_family_payload_bytes)||!finite(p.max_total_metered_work)||
      !finite(p.candidate_family_bytes)||!finite(p.candidate_best_bytes)||!finite(p.aggregate_bytes)||
      !finite(family_output_limit)||!finite(best_output_limit))return fail(err,errc::invalid_graph,0,"admitted enrichment requires finite bounded policy");
-  if(!validate_native_enrichment_feedback_policy(p.feedback,err))return false;
+  if(!validate_native_enrichment_feedback_policy(p.feedback,err)||(p.feedback.mode!=native_enrichment_feedback_mode::off&&unsigned(p.feedback.update)>unsigned(native_enrichment_feedback_update::cold)))return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"invalid feedback update mode");
+  const uint64_t held_session=retained_session?retained_session->reserved_bytes():0;
+  const bool reuse=retained_session&&retained_session->active()&&p.feedback.update==native_enrichment_feedback_update::incremental&&p.feedback.mode!=native_enrichment_feedback_mode::off&&p.feedback.max_checkpoints&&p.feedback.max_total_work;
+  if(reuse&&!retained_session->compatible(p.feedback.checkpoint))return fail(err,errc::invalid_graph,0,"admission checkpoint session policy differs");
   uint64_t total{},work{};
   if(!native_enrichment_round_reservation(p.round,p.candidate_family_bytes,p.candidate_best_bytes,total,err,true)||!work_bound(p,work,err)||
      !add(total,p.candidate_family_bytes,err)||!add(total,p.candidate_best_bytes,err)||
      !add(total,family_output_limit,err)||!add(total,best_output_limit,err))return false;
   if(p.round.eager_reference&&(!add(total,p.round.role_bytes,err)||!add(total,p.round.role_bytes,err)))return false;
   if(p.feedback.mode!=native_enrichment_feedback_mode::off&&p.feedback.max_checkpoints&&p.feedback.max_total_work){
+    if(reuse){if(!add(total,p.candidate_best_bytes,err)||!add(total,p.candidate_best_bytes,err))return false;}else{
     uint64_t probe{},phase{},session{};
     if(!native_enrichment_checkpoint_reservation(p.feedback.checkpoint,p.candidate_best_bytes,probe,err))return false;
     phase=probe-p.candidate_best_bytes;
@@ -76,15 +80,18 @@ bool native_enrichment_admission_reservation(const native_enrichment_admission_p
     if(!add(phase,session,err)||!add(phase,family_output_limit,err)||!add(phase,best_output_limit,err)||
        !add(total,p.candidate_best_bytes,err)||!add(total,p.candidate_best_bytes,err))return false;
     if(phase>total)total=phase;
+    }
   }
-  if(total>p.aggregate_bytes)return fail(err,errc::resource_limit,0,"admitted enrichment roles exceed aggregate reservation");
+  uint64_t aggregate=total;if(!add(aggregate,held_session,err))return false;
+  if(aggregate>p.aggregate_bytes)return fail(err,errc::resource_limit,0,"admitted enrichment roles exceed aggregate reservation");
   bytes=total;bound=work;return true;
 }
 bool run_admitted_native_enrichment(const graph& source,const graph& incumbent,
     graph& family,const load_options& family_options,graph& best,const load_options& best_options,
-    native_enrichment_admission_policy policy,native_enrichment_admission_report& report,error& err,ogi::stop_token stop) noexcept {
+    native_enrichment_admission_policy policy,native_enrichment_admission_report& report,error& err,ogi::stop_token stop,native_enrichment_checkpoint_session* retained_session) noexcept {
   err={};uint64_t reserved{},bound{};
-  if(&source==&family||&source==&best||&incumbent==&family||&incumbent==&best||&family==&best||!empty(family)||!empty(best)||
+  if((retained_session&&(retained_session->owns_provider(source.memory)||retained_session->owns_provider(incumbent.memory)||retained_session->owns_provider(family_options.memory)||retained_session->owns_provider(best_options.memory)))||
+     &source==&family||&source==&best||&incumbent==&family||&incumbent==&best||&family==&best||!empty(family)||!empty(best)||
      !family_options.memory||!best_options.memory||family_options.memory==best_options.memory||
      family_options.memory==source.memory||family_options.memory==incumbent.memory||
      best_options.memory==source.memory||best_options.memory==incumbent.memory||!source.memory||!incumbent.memory||
@@ -94,8 +101,9 @@ bool run_admitted_native_enrichment(const graph& source,const graph& incumbent,
      best_options.root_boundary.storage||best_options.root_boundary.genome.id||best_options.root_boundary.genome.count)
     return fail(err,errc::invalid_graph,0,"admitted enrichment requires fresh distinct ordinary graph ownership");
   if(!prepare_native_enrichment_round_policy(policy.round,true,policy.round,err))return false;
-  if(!native_enrichment_admission_reservation(policy,family_options.memory->limit(),best_options.memory->limit(),reserved,bound,err))return false;
+  if(!native_enrichment_admission_reservation(policy,family_options.memory->limit(),best_options.memory->limit(),reserved,bound,err,retained_session))return false;
   const bool retained=!policy.round.eager_reference;
+  const bool use_retained=retained_session&&retained_session->active()&&policy.feedback.update==native_enrichment_feedback_update::incremental&&policy.feedback.mode!=native_enrichment_feedback_mode::off&&policy.feedback.max_checkpoints&&policy.feedback.max_total_work;
   const auto a=retained?policy.round.retained_enrichment.portfolio.region.chart.cancellation:policy.round.initial_chart.cancellation;
   const auto b=retained?policy.round.retained_joint.chart.cancellation:policy.round.final_chart.cancellation;
   if((stop.stop_possible()&&a.stop_possible()&&stop!=a)||(stop.stop_possible()&&b.stop_possible()&&stop!=b)||
@@ -110,6 +118,8 @@ bool run_admitted_native_enrichment(const graph& source,const graph& incumbent,
   else{policy.round.initial_chart.cancellation=stop;policy.round.final_chart.cancellation=stop;}
   report=native_enrichment_admission_report{};report.attempted=true;report.reserved_bytes=reserved;report.work_bound_per_round=bound;
   report.source_nodes=source.nodes.size();report.source_edges=source.edges.size();elapsed timer{report};
+  report.retained_checkpoint_session=use_retained;
+  if(retained_session){report.retained_session_reserved_bytes=retained_session->reserved_bytes();report.retained_session_owned_bytes=retained_session->owned_bytes();report.retained_session_peak_bytes=retained_session->peak_bytes();}
   memory_budget initial_memory{retained?policy.round.retained_joint.retained_bytes:policy.round.role_bytes},query{policy.round.role_bytes};
   memory_budget initial_observations{retained?policy.round.retained_enrichment.portfolio.shared_bytes:policy.round.role_bytes};
   memory_budget f0{policy.candidate_family_bytes},f1{policy.candidate_family_bytes};
@@ -213,7 +223,8 @@ bool run_admitted_native_enrichment(const graph& source,const graph& incumbent,
           checkpoint_policy.caller_held_bytes=held_bytes;
           trial.feedback_attempted=true;++report.feedback_attempts;
           error checkpoint_error{};const auto output_options=options(*pm[ps]);
-          const bool checked=checkpoint_native_enrichment_source(families[slot],trial.candidate_generation,&probes[ps],&output_options,
+          const bool checked=use_retained?retained_session->checkpoint(families[slot],trial.candidate_generation,&probes[ps],&output_options,
+            checkpoint_policy,checkpoint,checkpoint_error,stop):checkpoint_native_enrichment_source(families[slot],trial.candidate_generation,&probes[ps],&output_options,
             checkpoint_policy,checkpoint,checkpoint_error,stop);
           if(checkpoint.metered_work>checkpoint_policy.max_work||!add(report.feedback_metered_work,checkpoint.metered_work,err)||
              !add(report.metered_work,checkpoint.metered_work,err))return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"global feedback exceeded captured WORK");
@@ -292,6 +303,7 @@ bool run_admitted_native_enrichment(const graph& source,const graph& incumbent,
   if(report.best_verification.score!=report.best_total||report.best_verification.ua_score!=report.best_ua||
      record_total!=report.best_total||record_ua!=report.best_ua)
     return fail(err,errc::invalid_graph,0,"admitted enrichment final whole checkpoint verification differs");
+  if(retained_session){report.retained_session_owned_bytes=retained_session->owned_bytes();report.retained_session_peak_bytes=retained_session->peak_bytes();}
   report.family_available=true;report.checkpoint_available=true;report.source_span_preserved=true;err={};return true;
 }
 } // namespace ogi_phylo

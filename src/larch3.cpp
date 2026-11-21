@@ -9171,7 +9171,12 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           continue;
         }
         if(located){
-          if(query==q::chart_advance)accepted=workspace.advance_native_chart_session(session,numbers[0],report,err);
+          if(query==q::chart_extend){
+            const bool source_found=workspace.lookup(names[1],source_handle,err);
+            if(source_found)accepted=workspace.extend_native_chart_session(session,source_handle,report,err);
+            else{error observation{};(void)workspace.inspect_native_chart_session(session,report,observation);}
+          }
+          else if(query==q::chart_advance)accepted=workspace.advance_native_chart_session(session,numbers[0],report,err);
           else if(query==q::chart_status)accepted=workspace.inspect_native_chart_session(session,report,err);
           else if(query==q::chart_finish)accepted=workspace.finish_native_chart_session(names[0],session,handle,report,err);
           else if(query==q::chart_end)accepted=workspace.end_native_chart_session(session,report,err);
@@ -12755,6 +12760,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "enrich_round(FAMILY,BEST,SOURCE[,INCUMBENT],SEED,TARGETS,OUTCOMES,BASIS); retained-family round with an incumbent; eager bootstrap without one or via explicit reference control. Paired owned outputs. TARGETS1..64, OUTCOMES1..16; BASIS0=seed/1=exact applies only to eager mode.\n"
         "  Prior INCUMBENT is independently checked and explicitly union-added. Accepted checkpoint does not imply round_complete, complete contexts or next_steering_ready; inspect the scoped report. Repeated rounds use fresh output names and may retain BEST as the next incumbent.\n"
         "chart_begin(SESSION,SOURCE); retain one source-pinning FREE-label native chart with captured finite limits. chart_advance(SESSION,QUOTA); bounded continuation; zero inspects without work. chart_status(SESSION); pure retained status.\n"
+        "chart_extend(SESSION,SOURCE); check an additive ordinary Source embedding, adopt its pin and repair with later chart_advance. Lifetime caps/finish allowance never refill; unsupported updates refuse without a hidden cold rebuild.\n"
         "  Chart CLI controls: --chart-seed-mode first-parse|all-nodes, --chart-singleton-reuse on|off, --chart-reductions unit|general. Defaults first-parse/on/unit; fixed-exterior/profile charts retain reference seeding. A first-parse value is a historical family upper bound, not an optimum.\n"
         "chart_frontier(SESSION,NODE); node metrics. chart_frontier(SESSION,NODE,ROW_START,ROW_COUNT,PATTERN_START,PATTERN_COUNT); bounded read-only page, at most16 profiles by64 patterns.\n"
         "chart_finish(OUT,SESSION); one cumulative admitted materialization/whole-verification attempt; score-only sessions refuse. Repeats refuse without work; finish retains the owner and source pin. chart_end(SESSION); release them. Bounds/native UB apply to SOURCE family; historical checked UB and published-output currentness are separate.\n"

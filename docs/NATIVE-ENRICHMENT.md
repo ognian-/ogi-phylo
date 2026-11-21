@@ -420,7 +420,7 @@ Availability stays scoped to the checkpoint's actual candidate generation:
 | `merger_enrich_proposal` | Actual trial seed and applied `effective_selected/effective_outcomes`, proposal score before the global checkpoint, then the admission candidate result. |
 | `merger_enrich_global` | Actual whole Source dimensions, chart value/LB, complete or censored cost, optional checked whole witness and provider/timing observations. |
 | `merger_enrich_feedback` | Heuristic next-policy decision and uncertain estimates, separate from what a later trial actually applies. |
-| `merger_enrich_global_budget` | A provider's limit/current/peak/copy charge; output scope is lifetime history because empty probe banks are reused, while owner/scratch/working/raw are checkpoint-local. |
+| `merger_enrich_global_budget` | A provider's limit/current/peak/copy charge. Output is always provider lifetime history. Owner/scratch/working/raw are provider lifetime history on retained routes, and invocation charges on cold reference/fallback routes. |
 
 `cost_scope` follows the native operation receipt, not `censored` alone:
 
@@ -1290,6 +1290,122 @@ Global policy rows expose `chart_first_parse_seed_requested`,
 `chart_singleton_reuse_requested` and `chart_unit_reductions_requested` even if
 checkpoint mode/quota leaves them unused. A global row's checkpoint status and
 cost scope remain independent of seed readiness and its historical upper bound.
+
+## Retained additive Source updates
+
+An ordinary reference-UA chart can retain its coherent frontiers across a
+checked additive Source publication:
+
+```larch3
+chart_begin(c, original);
+chart_advance(c, 1000000);
+chart_status(c);
+// After the original coherent solve is complete:
+chart_extend(c, enlarged);
+chart_advance(c, 1000000);
+chart_status(c);
+chart_finish(best, c);
+chart_end(c);
+```
+
+`chart_extend(SESSION,SOURCE)` requires the supported completed ordinary owner
+and a real production embedding. It checks original named observations,
+reference identity/sequence, child-clade partitions and every old node/group/
+production mapping. Counts, hashes, payload IDs or unchanged best scores do not
+establish reuse. Canonical folding may admit new cross-products that require
+repair. Fixed-exterior/profile updates keep their existing cold path.
+
+The proposed and old graphs stay live throughout the call. Refusal preserves
+the old Source binding and its valid certificates, while paid counters remain.
+Successful adoption rebases the graph/observation borrow and pins the new Source
+before the old pin retires. The old graph may then drop. Adoption marks current
+numerical repair pending: a prior exact value is an old-span value and an upper
+bound for the proved enlarged span, never its new lower bound or optimum.
+`chart_advance` repairs affected products, including cheaper duplicate profiles
+and previously losing products. Reuse/affected/repaired/unchanged counts are
+actual diagnostics, not a promised incremental speedup. All captured chart
+work/state/combination caps and the single admitted finish allowance remain
+cumulative; extension, pause and publication never refill them. Unsupported
+updates refuse without a hidden cold rebuild. Explicit `chart_end` followed by
+`chart_begin` is a distinct cold operation.
+
+`--chart-relaxation on|off` defaults to on and independently controls the
+optional per-pattern relaxed pass. Off still solves the complete coherent
+Source family and can export a freshly whole-verified witness. A completed
+coherent solve can grant its exact root lower bound while relaxed/per-pattern
+facts remain unavailable. Changed relaxed dependencies are not certified by
+an unchanged coherent frontier. Read each channel's current availability;
+historical payload numbers grant no current relaxed/tension authority. Native
+explicit false survives workspace default on, as with the seeding controls.
+
+Ordinary admitted `merger_enrich` now retains a checkpoint session for the
+existing merger lifetime, across rounds and successive invocations.
+`--enrich-feedback-update incremental|cold` defaults to incremental;
+`--enrich-feedback-fallback refuse|cold` defaults to refuse. Cold reference and
+explicit unsupported/nonadditive fallback are labelled separately from retained
+initialization, repair, unchanged reuse and refusal. Lifetime exhaustion never
+triggers a cold retry. Direct `enrich_round` keeps its existing workflow.
+
+Adoption into the ordinary producer remains explicit. After a successful
+`merger_enrich` publication, use `merger_add(M,FAMILY)` before retiring FAMILY
+and invoking the next call with the carried BEST. Merely keeping a session,
+equal graph counts or retaining a rejected candidate does not prove the next
+producer Source contains it. An uncarried last checkpoint may therefore refuse
+the next embedding or take only an explicitly enabled cold fallback.
+
+The session owns two immutable Source snapshots and the chart; it borrows no
+transient Source or output after a checkpoint. The positive finite controls
+`--enrich-feedback-source-bytes`, `--enrich-feedback-session-calls` and
+`--enrich-feedback-session-work` capture, by default, 512 MiB per snapshot,
+eight calls and eight trillion lifetime metered work. Snapshot memory is
+independent of ordinary RF role limits. Mapping uses its captured node/edge
+bounds and a separate positive finite per-call ceiling narrowed against
+`--max-node-site-work`; it also consumes retained chart work. Held inventory and
+the Native phase reservation charge all coexisting providers once. Changing an
+active session's captured policy refuses without resetting/replenishing it.
+Off/count-zero/total-work-zero creates no new owner; a previously retained owner
+remains charged even during off/cold calls. Merger retirement destroys it.
+
+`merger_enrich_session` reports historical retained ownership and lifetime
+calls/work before and after an invocation, independently of each trial's
+`merger_enrich_global` actual candidate receipt. Global rows expose route,
+retained generation, current Source/repair readiness, reuse and per-call
+`chart_work_delta`; `chart_work` is cumulative on retained routes. Session rows
+identify previous, proposed and actually bound Source handles. Historical
+checked outputs identify their original Source frame. The shared extension
+counters report paid mapping/metadata/remap/repair work and actual affected/
+reused/folded/repaired rows. Work subsets must not be summed again with chart
+work. Family value/LB, optional relaxed readiness and freshly verified whole
+TOTAL/actual UA retain separate availability; no unrestricted optimum follows.
+
+Provider observations retain their own time scope. Budget rows for owner,
+scratch, working and raw use `scope=provider_lifetime_history` on retained
+initialization/repair/unchanged/refused routes; cold reference and cold fallback
+use `checkpoint_invocation_provider_charge` for those four fresh providers.
+Output-bank rows always use lifetime history. The global row's
+`private_copy_scope` is `provider_lifetime_history` for retained routes and cold
+fallback: fallback combines paid persistent-session history with the fresh cold
+prefix. Cold reference uses `checkpoint_invocation_provider_charge` for that
+aggregate. These copy/provider histories are not per-call deltas;
+`metered_work` and `chart_work_delta` retain their per-call meaning. Retained
+ownership remains separately visible in `merger_enrich_session`.
+
+Public update/session contracts are
+[`dag_fitch_chart_extension.hpp`](../include/ogi_phylo/dag_fitch_chart_extension.hpp),
+[`native_enrichment_feedback.hpp`](../include/ogi_phylo/native_enrichment_feedback.hpp)
+and [`larch3_native_chart_session.hpp`](../include/ogi_phylo/larch3_native_chart_session.hpp).
+
+
+`repair_ready` describes the surviving retained chart owner: it is current,
+coherently complete and has no pending repair. A completed retained initialization
+can set it even though no extension occurred. An exact cold-reference result
+can have `current_source_ready=1` and `repair_ready=0`: no retained owner survives
+that operation. Its current completed/optimal/value flags still establish its
+own exact Source result. Readiness and occurrence of a repair are separate facts.
+A semantic `chart_extend` refusal may happen in wrapper preflight with an
+unattempted Native route, or after a Native attempt with a refused route. In both
+cases the old binding and its numerical facts must be checked separately from
+unavailable attempted-extension fields.
 
 ## Policies, ownership and native entry points
 

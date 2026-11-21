@@ -3067,10 +3067,15 @@ enum class enrich_round_mode : uint8_t {policy,retained,eager};
 enum class enrich_diversity_mode : uint8_t {policy,enabled,disabled};
 struct enrich_target_leaf_band {uint64_t minimum{},maximum{};bool supplied{};};
 enum class enrich_global_feedback_mode : uint8_t {policy,off,observe,steer};
+enum class enrich_feedback_update_mode : uint8_t {policy,incremental,cold};
+enum class enrich_feedback_fallback_mode : uint8_t {policy,refuse,cold};
 struct enrich_limit_override {uint64_t value{};bool supplied{};};
 struct enrich_feedback_options {
   enrich_global_feedback_mode mode{enrich_global_feedback_mode::policy};
+  enrich_feedback_update_mode update{enrich_feedback_update_mode::policy};
+  enrich_feedback_fallback_mode fallback{enrich_feedback_fallback_mode::policy};
   enrich_limit_override work{},owner_bytes{},role_bytes{},checkpoints{},every_rounds{},total_work{},soft_work{},soft_peak_bytes{};
+  enrich_limit_override source_bytes{},session_calls{},session_work{};
 };
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
@@ -3623,6 +3628,11 @@ class workspace {
                                   resident_native_chart_session_report&,error&) noexcept;
   bool lookup_native_chart_session(const char*,native_chart_session_handle&,error&) const noexcept;
   bool advance_native_chart_session(native_chart_session_handle,uint64_t quota,
+                                    resident_native_chart_session_report&,error&) noexcept;
+  // Checked additive ordinary Source update. False preserves the previous
+  // binding; true pins the adopted Source, with numerical readiness explicit.
+  // Existing lifetime caps and the single finish allowance never refill.
+  bool extend_native_chart_session(native_chart_session_handle,object_handle,
                                     resident_native_chart_session_report&,error&) noexcept;
   bool inspect_native_chart_session(native_chart_session_handle,resident_native_chart_session_report&,error&) const noexcept;
   bool inspect_native_chart_node(native_chart_session_handle,uint64_t node,

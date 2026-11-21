@@ -22832,3 +22832,45 @@ publication; new profitable productions guided by actual global cost. This
 Source span is certified, not unrestricted tree space or full RS/non-ML parity.
 No Source restriction, partition, seedtree, campaign credit, new goal or push.
 [Delivery/evidence](../ogi-phylo-results/source-chart-seeding.hcq3pczr/RESULTS.md).
+
+
+## Retained chart repair across additive Source publication — 2026-11-21
+
+Checked ordinary reference-UA updates now retain coherent profiles and immutable
+cheaper versions. A direct affected-product iterator repairs new and previously
+losing combinations through real parent dependencies. Independent coherent and
+optional relaxed validity, cumulative caps, Source retirement and owned outputs
+remain explicit. Ordinary enrichment retains a checkpoint across merger calls;
+chart_extend uses the existing authored grammar/machine interface. Explicit cold
+reference and unsupported-update fallback remain available.
+
+All nine complete warm/cold comparisons across the three d1/d4/startmat normal-
+merger generations match every proper node's full profile-to-minimum-cost result.
+Independent checks confirm original leaf/reference states, literal records,
+whole four-state TOTAL/actual UA, Source membership and preservation of all prior
+Source parses. Owned scores remain 11,870 / UA 0, 14,244 / UA 0, and 59,447 / UA 2.
+Old Source providers retire after rebinding; outputs survive merger retirement.
+
+Startmat's first update costs 1,518,164,101 chart WORK including mapping/remap/
+repair, versus 16,379,924,105 cold, and reuses 61,380 nodes. The second costs
+61,025,995 versus 16,402,955,551 cold. Its final Source has 63,249 nodes and
+128,888 edges. Optional relaxation is explicitly off: coherent exact values are
+available, while relaxed bounds/tension are unavailable. The 214.118 second
+process includes three cold controls, full semantic inspection and publication;
+it is not a standalone warm timing or a timing ratio.
+
+Actual two-call ordinary sequences also retain the checkpoint across invocations,
+with explicit family reingestion. Startmat calls take 89.971 / 64.482 seconds;
+chart-work deltas fall from 16,407,041,552 to 93,509,217. Whole publication/checking
+still consumes substantial time. Next avoid redundant publication when a checked
+owned incumbent already attains the new exact value, with current Source/basis
+proof retained; reduce mapping/snapshot copies and plan bounded retirement of
+historical row versions. Restrictions, re-carving and non-ML parity remain
+unfinished. No fresh biological win or unrestricted optimality is claimed.
+See the [delivery and qualification](../ogi-phylo-results/incremental-chart-repair.he2w9i0o/RESULTS.md).
+
+No new goal/campaign count, push or full RS/parity/release qualification.
+
+All 55 affected cases qualify per Release/ASan (leaks enabled)/nonrecovering
+UBSan profile. Source and tests have independent frozen reviews; actual reporting-
+scope failures and narrow test-only successors are preserved externally.

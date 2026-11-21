@@ -28,6 +28,23 @@ const char* feedback_mode(native_enrichment_feedback_mode mode) noexcept {
   switch(mode){case native_enrichment_feedback_mode::off:return "off";case native_enrichment_feedback_mode::observe:return "observe";
     case native_enrichment_feedback_mode::steer:return "steer";}return "invalid";
 }
+const char* update_mode(native_enrichment_feedback_update mode) noexcept {
+  switch(mode){case native_enrichment_feedback_update::incremental:return "incremental";
+    case native_enrichment_feedback_update::cold:return "cold";}return "invalid";
+}
+const char* fallback_mode(native_enrichment_checkpoint_fallback mode) noexcept {
+  switch(mode){case native_enrichment_checkpoint_fallback::refuse:return "refuse";
+    case native_enrichment_checkpoint_fallback::cold:return "cold";}return "invalid";
+}
+const char* checkpoint_route(native_enrichment_checkpoint_route route) noexcept {
+  switch(route){case native_enrichment_checkpoint_route::unattempted:return "unattempted";
+    case native_enrichment_checkpoint_route::cold_reference:return "cold_reference";
+    case native_enrichment_checkpoint_route::retained_initialize:return "retained_initialize";
+    case native_enrichment_checkpoint_route::retained_repair:return "retained_repair";
+    case native_enrichment_checkpoint_route::retained_unchanged:return "retained_unchanged";
+    case native_enrichment_checkpoint_route::retained_refused:return "retained_refused";
+    case native_enrichment_checkpoint_route::cold_fallback:return "cold_fallback";}return "invalid";
+}
 const char* checkpoint_status(native_enrichment_checkpoint_status status) noexcept {
   switch(status){case native_enrichment_checkpoint_status::unattempted:return "unattempted";
     case native_enrichment_checkpoint_status::refused:return "refused";case native_enrichment_checkpoint_status::incomplete:return "incomplete";
@@ -50,7 +67,8 @@ const char* feedback_reason(native_enrichment_feedback_reason reason) noexcept {
 }
 bool policy_row(FILE* output,const char* name,const native_enrichment_admission_policy& p,bool available) noexcept {
   const auto& f=p.feedback;const auto& c=f.checkpoint;ogi::io::stdio_row row{output};
-  if(!row.begin("merger_enrich_policy",name)||fprintf(output," scope=invocation_captured_policy global_feedback=%s",feedback_mode(f.mode))<0)return false;
+  if(!row.begin("merger_enrich_policy",name)||fprintf(output," scope=invocation_captured_policy global_feedback=%s checkpoint_update=%s checkpoint_fallback=%s",
+      feedback_mode(f.mode),update_mode(f.update),fallback_mode(c.fallback))<0)return false;
   const field cells[]{
     {"policy_available",available},{"round_limit",p.max_rounds},{"neutral_round_limit",p.max_neutral_rounds},
     {"eager_reference",p.round.eager_reference},{"seed",p.round.context.seed},{"response_diversity",p.round.response_diversity},
@@ -62,6 +80,9 @@ bool policy_row(FILE* output,const char* name,const native_enrichment_admission_
     {"chart_pattern_limit",c.chart.max_patterns},{"chart_node_limit",c.chart.max_nodes},{"chart_edge_limit",c.chart.max_edges},
     {"chart_first_parse_seed_requested",c.chart.first_parse_seed},{"chart_singleton_reuse_requested",c.chart.singleton_reuse},
     {"chart_unit_reductions_requested",c.chart.unit_reductions},
+    {"chart_relaxation_requested",c.chart.relaxation},{"source_snapshot_limit_bytes",c.source_snapshot_bytes},
+    {"session_call_limit",c.max_session_calls},{"session_work_limit",c.session_max_work},
+    {"extension_node_limit",c.extension.max_nodes},{"extension_edge_limit",c.extension.max_edges},{"extension_work_limit",c.extension.max_work},
     {"assignment_work_limit",c.assignment.max_node_site_work},{"publication_work_limit",c.publication_work},
     {"emission_work_limit",c.emission_work},{"map_work_limit",c.map_work},{"work_soft_limit",f.work_soft_limit},{"peak_soft_limit",f.peak_soft_limit},
     {"pressure_max_selected",f.pressure_max_selected},{"pressure_max_outcomes",f.pressure_max_outcomes},
@@ -95,6 +116,21 @@ bool checkpoint_budget_row(FILE* output,const char* name,uint64_t ordinal,const 
     {"scratch_peak_bytes",b.scratch_peak_bytes},{"copy_bytes",b.copy_bytes},{"allocations",b.allocations}};
   return fields(row,cells,sizeof(cells)/sizeof(*cells));
 }
+bool checkpoint_session_row(FILE* output,const char* name,const resident_merger_enrichment_report& r) noexcept {
+  const auto& s=r.checkpoint_session;ogi::io::stdio_row row{output};
+  if(!row.begin("merger_enrich_session",name)||fprintf(output," scope=merger_retained_checkpoint_history")<0)return false;
+  const field cells[]{
+    {"observed",r.checkpoint_session_observed},{"active",s.active},{"created",r.checkpoint_session_created},
+    {"supplied",r.checkpoint_session_supplied},{"calls_before",r.checkpoint_calls_before},{"work_before",r.checkpoint_work_before},
+    {"generation_before",r.checkpoint_generation_before},{"calls",s.calls},{"lifetime_work",s.lifetime_work},{"retained_generation",s.generation},
+    {"reserved_bytes",s.reserved_bytes},{"owned_bytes",s.owned_bytes},{"peak_bytes",s.peak_bytes},
+    {"has_source",s.has_source},{"current_source_ready",s.current_source_ready},{"owner_exhausted",s.owner_exhausted},
+    {"session_call_limit",s.policy.max_session_calls},{"session_work_limit",s.policy.session_max_work},
+    {"source_snapshot_limit_bytes",s.policy.source_snapshot_bytes},{"chart_work_limit",s.policy.chart.max_work},
+    {"chart_state_limit",s.policy.chart.max_states},{"chart_combination_limit",s.policy.chart.max_combinations}
+  };
+  return fields(row,cells,sizeof(cells)/sizeof(*cells));
+}
 bool checkpoint_row(FILE* output,const char* name,const native_enrichment_admission_trial& t,
     const dag_fitch_chart_limits& requested,bool consistent) noexcept {
   const auto& c=t.feedback;
@@ -104,13 +140,22 @@ bool checkpoint_row(FILE* output,const char* name,const native_enrichment_admiss
     c.source_nodes==t.candidate_nodes&&c.source_edges==t.candidate_edges;
   const bool value=valid&&c.family_value_available,exact=value&&c.family_value_exact;
   const bool whole=valid&&c.published&&c.whole_verified&&c.family_member_verified;
+  const bool provider_history=c.route==native_enrichment_checkpoint_route::retained_initialize||
+    c.route==native_enrichment_checkpoint_route::retained_repair||c.route==native_enrichment_checkpoint_route::retained_unchanged||
+    c.route==native_enrichment_checkpoint_route::retained_refused;
+  const bool copy_history=provider_history||c.route==native_enrichment_checkpoint_route::cold_fallback;
   ogi::io::stdio_row row{output};
   if(!row.begin("merger_enrich_global",name)||fprintf(output,
-      " scope=checkpoint_actual_whole_source generation_scope=call_local_tag publication_scope=historical_native_checkpoint status=%s stage=%s cost_scope=%s",
-      checkpoint_status(c.status),checkpoint_stage(c.stage),valid&&c.cost_complete?"complete_checkpoint":c.attempted?"censored_prefix":"unavailable")<0||
-      !detail::chart_seed_fields(row,requested,c.chart,"chart_",valid))return false;
+      " scope=checkpoint_actual_whole_source generation_scope=call_local_tag publication_scope=historical_native_checkpoint status=%s stage=%s cost_scope=%s route=%s private_copy_scope=%s",
+      checkpoint_status(c.status),checkpoint_stage(c.stage),valid&&c.cost_complete?"complete_checkpoint":c.attempted?"censored_prefix":"unavailable",checkpoint_route(c.route),
+      copy_history?"provider_lifetime_history":"checkpoint_invocation_provider_charge")<0||
+      !detail::chart_seed_fields(row,requested,c.chart,"chart_",valid&&c.current_source_ready))return false;
   const field cells[]{
     {"ordinal",t.ordinal},{"candidate_generation",t.candidate_generation},{"generation",c.generation},{"current_candidate",current},
+    {"retained_generation",c.retained_generation},{"chart_work_delta",c.chart_work_delta},
+    {"lifetime_work",c.lifetime_work},{"session_calls",c.session_calls},{"snapshot_copy_bytes",c.snapshot_copy_bytes},
+    {"current_source_ready",c.current_source_ready},{"repair_ready",c.repair_ready},{"reused_frontiers",c.reused_frontiers},
+    {"incremental_accepted",c.incremental_accepted},{"cold_fallback_used",c.cold_fallback_used},{"owner_exhausted",c.owner_exhausted},
     {"scheduled",t.feedback_scheduled},{"attempted",t.feedback_attempted},{"report_attempted",c.attempted},
     {"budget_refused",t.feedback_budget_refused},{"uninformative_skipped",t.feedback_uninformative_skipped},
     {"source_nodes",c.source_nodes},{"source_edges",c.source_edges},{"source_columns",c.source_columns},
@@ -148,8 +193,8 @@ bool checkpoint_row(FILE* output,const char* name,const native_enrichment_admiss
     {"published_family_optimum_available",0},{"unrestricted_optimum_claim",0}
   };
   if(!fields(row,cells,sizeof(cells)/sizeof(*cells)))return false;
-  return checkpoint_budget_row(output,name,t.ordinal,"owner",c.owner)&&checkpoint_budget_row(output,name,t.ordinal,"scratch",c.scratch)&&
-    checkpoint_budget_row(output,name,t.ordinal,"working",c.working)&&checkpoint_budget_row(output,name,t.ordinal,"raw",c.raw)&&
+  return checkpoint_budget_row(output,name,t.ordinal,"owner",c.owner,provider_history)&&checkpoint_budget_row(output,name,t.ordinal,"scratch",c.scratch,provider_history)&&
+    checkpoint_budget_row(output,name,t.ordinal,"working",c.working,provider_history)&&checkpoint_budget_row(output,name,t.ordinal,"raw",c.raw,provider_history)&&
     checkpoint_budget_row(output,name,t.ordinal,"output",c.output,true);
 }
 bool feedback_row(FILE* output,const char* name,const native_enrichment_admission_trial& t,
@@ -275,6 +320,7 @@ bool write_merger_enrichment_response(FILE* output,const char* family_name,const
   };
   if(!fields(row,values,sizeof(values)/sizeof(*values)))return false;
   if(!policy_row(output,family_name,r.policy,r.attempted))return false;
+  if(!checkpoint_session_row(output,family_name,r))return false;
   if(a.rounds_attempted>native_enrichment_max_rounds||p.selected>native_enrichment_max_targets||p.next_selected>native_enrichment_max_targets)return false;
   for(size_t i=0;i<a.rounds_attempted;++i){const auto& t=a.trials[i];ogi::io::stdio_row trial{output};
     if(!trial.begin("merger_enrich_trial",family_name)||fprintf(output," stop=%s scope=candidate",stop_name(t.stop))<0)return false;

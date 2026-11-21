@@ -169,10 +169,16 @@ def check_observation(observed, decision, mode, actual_attempt):
         equal(decision, "cost_available", 0)
         equal(decision, "estimate_available", 0)
     metered = sum(number(observed, name) for name in (
-        "price_work", "chart_work", "frontier_work", "map_work",
+        "price_work", "chart_work_delta", "frontier_work", "map_work",
         "assignment_node_site_cells", "assignment_edge_site_cells",
         "verification_node_site_cells", "verification_edge_site_cells"))
-    equal(observed, "metered_work", metered)
+    if observed["route"] == "cold_fallback":
+        # Fresh cold phase rows omit the refused prefix's nonchart work.
+        # Its total is not printed, so no exact decomposition is claimed here.
+        require(number(observed, "metered_work") >= number(observed, "chart_work_delta"),
+                "cold fallback omitted newly paid chart work")
+    else:
+        equal(observed, "metered_work", metered)
     if not flag(observed, "caller_held_bytes_known"):
         equal(observed, "coexistence_peak_available", 0)
     if flag(observed, "coexistence_peak_available"):
@@ -192,8 +198,15 @@ def check_budgets(body, ordinal):
                if number(record, "ordinal") == ordinal]
     require(len(budgets) == 5 and {record.get("role") for record in budgets} ==
             {"owner", "scratch", "working", "raw", "output"}, "missing distinct provider charges")
+    observed = indexed(body, "merger_enrich_global F ")[ordinal]
+    retained = observed["route"] in {"retained_initialize", "retained_repair",
+                                      "retained_unchanged", "retained_refused"}
+    equal(observed, "private_copy_scope", "provider_lifetime_history"
+          if retained or observed["route"] == "cold_fallback"
+          else "checkpoint_invocation_provider_charge")
     for budget in budgets:
-        equal(budget, "scope", "provider_lifetime_history" if budget["role"] == "output"
+        equal(budget, "scope", "provider_lifetime_history"
+              if budget["role"] == "output" or retained
               else "checkpoint_invocation_provider_charge")
         require(number(budget, "current_bytes") <= number(budget, "peak_bytes") <=
                 number(budget, "limit_bytes"), "provider accounting exceeded its own limit")

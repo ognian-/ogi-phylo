@@ -78,6 +78,6 @@ bool write_native_dag_chart_response(FILE* output,const char* name,const residen
     {"total_ns",r.total_ns}
   };
   for(const auto& field:fields)if(!row.u64(field.name,field.value))return false;
-  return row.finish();
+  return row.finish()&&(accepted||fflush(output)==0);
 }
 } // namespace ogi_phylo::larch3

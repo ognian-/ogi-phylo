@@ -234,20 +234,28 @@ struct workspace::merger_owner {
   // scientific publication keeps its existing metadata projection contract.
   buffer<uint8_t> original_reference_id,original_reference_sequence;
   merge_dag native{};
+  memory_budget checkpoint_control;
+  native_enrichment_checkpoint_session checkpoint;
   char name[64]{};
   merger_phase phase{merger_phase::ready};
   errc problem{errc::none};
   uint64_t problem_offset{};
   automatic_run_state automatic{};
   random_run_state random{};
-  explicit merger_owner(memory_budget& budget) noexcept : memory{&budget},
-    original_reference_id{budget},original_reference_sequence{budget} {}
+  explicit merger_owner(memory_budget& budget,uint64_t checkpoint_control_bytes) noexcept : memory{&budget},
+    original_reference_id{budget},original_reference_sequence{budget},checkpoint_control{checkpoint_control_bytes} {}
 };
 
 const char* workspace::merger_name() const noexcept { return merger_ ? merger_->name : nullptr; }
-uint64_t workspace::merger_owned_bytes() const noexcept { return merger_ ? merger_->memory->current() : 0; }
-uint64_t workspace::merger_reserved_bytes() const noexcept { return merger_ ? merger_->memory->limit() : 0; }
-uint64_t workspace::merger_peak_bytes() const noexcept { return merger_ ? merger_->memory->peak() : 0; }
+uint64_t workspace::merger_owned_bytes() const noexcept {
+  uint64_t total{};return !merger_?0:checked_add(merger_->memory->current(),merger_->checkpoint.owned_bytes(),total)?total:__UINT64_MAX__;
+}
+uint64_t workspace::merger_reserved_bytes() const noexcept {
+  uint64_t total{};return !merger_?0:checked_add(merger_->memory->limit(),merger_->checkpoint.reserved_bytes(),total)?total:__UINT64_MAX__;
+}
+uint64_t workspace::merger_peak_bytes() const noexcept {
+  uint64_t total{};return !merger_?0:checked_add(merger_->memory->peak(),merger_->checkpoint.peak_bytes(),total)?total:__UINT64_MAX__;
+}
 void workspace::clear_merger() noexcept {
   if (merger_) {
     auto* retired = merger_; auto* budget = retired->memory; merger_ = nullptr;
@@ -325,7 +333,7 @@ bool workspace::begin_merger(const char* name, object_handle base_handle, merger
   auto* budget = ::new (allocation) memory_budget{options_.merge_bytes};
   allocation = memory_->allocate(sizeof(merger_owner), err);
   if (!allocation) { budget->~memory_budget(); memory_->deallocate(budget); return false; }
-  auto* candidate = ::new (allocation) merger_owner{*budget};
+  auto* candidate = ::new (allocation) merger_owner{*budget,options_.controller_bytes};
   memcpy(candidate->name, name, strlen(name) + 1);
   const load_options native_options{.memory=budget, .storage=options_.storage, .workers=1,
     .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
@@ -2483,6 +2491,19 @@ bool workspace::merger_enrich(const char* family_name,const char* best_name,merg
   }
   if(best_slot==16)return fail(err,errc::resource_limit,0,"merger enrichment needs two reusable output slots");
   if(!valid_merger(handle,err))return false;
+  auto& checkpoint_session=merger_->checkpoint;
+  struct checkpoint_observation {
+    native_enrichment_checkpoint_session& session;resident_merger_enrichment_report& report;
+    ~checkpoint_observation(){
+      if(session.active()){error ignored{};report.checkpoint_session_observed=session.inspect(report.checkpoint_session,ignored);}
+    }
+  } observe_checkpoint{checkpoint_session,report};
+  if(checkpoint_session.active()){
+    native_enrichment_checkpoint_session_report before{};error observation{};
+    if(!checkpoint_session.inspect(before,observation)){err=observation;return false;}
+    report.checkpoint_calls_before=before.calls;report.checkpoint_work_before=before.lifetime_work;
+    report.checkpoint_generation_before=before.generation;
+  }
   if(!merger_->native.usable()||merger_->native.retained_subdag_status().dirty)
     return fail(err,errc::invalid_graph,0,"merger enrichment requires a usable ready ordinary producer");
   const graph* prior{};
@@ -2500,6 +2521,21 @@ bool workspace::merger_enrich(const char* family_name,const char* best_name,merg
     return fail(err,errc::invalid_graph,0,"merger enrichment requires ordinary productive checkpoints and finite owner limits");
   auto& policy=report.policy;
   if(!prepare_native_enrichment_admission_policy(policy_copy,policy,err))return false;
+  const auto& feedback=policy.feedback;
+  const bool retain_checkpoint=feedback.mode!=native_enrichment_feedback_mode::off&&feedback.max_checkpoints&&
+    feedback.max_total_work&&feedback.update==native_enrichment_feedback_update::incremental;
+  native_enrichment_checkpoint_session* retained=retain_checkpoint?&checkpoint_session:nullptr;
+  if(retained){
+    if(retained->active()){
+      if(!retained->compatible(feedback.checkpoint))
+        return fail(err,errc::invalid_graph,0,"retained checkpoint policy changed; retire the merger before recapture");
+    }else{
+      uint64_t reservation{};
+      if(!native_enrichment_checkpoint_session_reservation(feedback.checkpoint,merger_->checkpoint_control.limit(),0,reservation,err)||
+         !admission(reservation,false,err)||!retained->initialize(merger_->checkpoint_control,feedback.checkpoint,err))return false;
+      report.checkpoint_session_created=true;
+    }
+  }
   if(!finite(policy.aggregate_bytes)||!finite(policy.candidate_family_bytes)||!finite(policy.candidate_best_bytes))
     return fail(err,errc::invalid_graph,0,"merger enrichment candidate/aggregate caps must be finite");
   if(policy.candidate_family_bytes>options_.output_bytes)policy.candidate_family_bytes=options_.output_bytes;
@@ -2515,9 +2551,14 @@ bool workspace::merger_enrich(const char* family_name,const char* best_name,merg
   if(held==__UINT64_MAX__||!checked_add(held,caller_limits,held))
     return fail(err,errc::overflow,0,"merger enrichment held input reservation overflows");
   if(held>=options_.aggregate_bytes)return fail(err,errc::resource_limit,0,"merger enrichment held inputs exceed aggregate capacity");
-  available=options_.aggregate_bytes-held;if(policy.aggregate_bytes>available)policy.aggregate_bytes=available;
+  available=options_.aggregate_bytes-held;
+  // Native's aggregate includes the borrowed session, while returned EXTRA
+  // excludes it. Workspace inventory has already charged that owner once.
+  if(retained&&!checked_add(available,retained->reserved_bytes(),available))
+    return fail(err,errc::overflow,0,"merger enrichment retained-session aggregate overflows");
+  if(policy.aggregate_bytes>available)policy.aggregate_bytes=available;
   if(!native_enrichment_admission_reservation(policy,options_.output_bytes,options_.output_bytes,
-      report.private_reserved_bytes,work_bound,err))return false;
+      report.private_reserved_bytes,work_bound,err,retained))return false;
   if(!checked_add(held,report.private_reserved_bytes,report.reserved_bytes))
     return fail(err,errc::overflow,0,"merger enrichment final phase reservation overflows");
   if(report.reserved_bytes>options_.aggregate_bytes)
@@ -2563,8 +2604,9 @@ bool workspace::merger_enrich(const char* family_name,const char* best_name,merg
       const load_options best_options{.memory=best.budget(),.storage=options_.storage,.workers=1,
         .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
       report.handoff_attempted=true;
+      report.checkpoint_session_supplied=retained!=nullptr;
       if(!run_admitted_native_enrichment(*snapshot.value(),*keeper.best(),*family.value(),family_options,
-          *best.value(),best_options,policy,report.admission,err,options_.cancellation))return false;
+          *best.value(),best_options,policy,report.admission,err,options_.cancellation,retained))return false;
       if(!report.admission.checkpoint_available||!report.admission.family_available||
          !family.value()->finalized||!best.value()->finalized||
          report.admission.best_verification.score!=report.admission.best_total||

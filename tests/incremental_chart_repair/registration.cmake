@@ -1,0 +1,26 @@
+add_executable(test_incremental_chart_repair_original tests/incremental_chart_repair/repair.cpp)
+target_link_libraries(test_incremental_chart_repair_original PRIVATE ogi_phylo)
+add_test(NAME IncrementalChartRepair_Original COMMAND test_incremental_chart_repair_original)
+set_tests_properties(IncrementalChartRepair_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 600)
+add_executable(test_incremental_chart_extension_original tests/incremental_chart_repair/extension.cpp)
+target_link_libraries(test_incremental_chart_extension_original PRIVATE ogi_phylo)
+add_test(NAME IncrementalChartExtension_Original COMMAND test_incremental_chart_extension_original)
+set_tests_properties(IncrementalChartExtension_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+add_executable(test_incremental_chart_constraints_original tests/incremental_chart_repair/constraints.cpp)
+target_link_libraries(test_incremental_chart_constraints_original PRIVATE ogi_phylo)
+add_test(NAME IncrementalChartConstraints_Original COMMAND test_incremental_chart_constraints_original)
+set_tests_properties(IncrementalChartConstraints_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+add_executable(test_incremental_checkpoint_session_original tests/incremental_chart_repair/session.cpp)
+target_link_libraries(test_incremental_checkpoint_session_original PRIVATE ogi_phylo)
+add_test(NAME IncrementalCheckpointSession_Original COMMAND test_incremental_checkpoint_session_original)
+set_tests_properties(IncrementalCheckpointSession_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 600)
+add_executable(incremental_chart_repair_probe_original tests/incremental_chart_repair/probe.cpp)
+target_link_libraries(incremental_chart_repair_probe_original PRIVATE ogi_phylo)
+# Manual caller-path probe; no dataset-specific CTest.
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+add_test(NAME IncrementalChartRepairFrontend_Original
+  COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/incremental_chart_repair/frontend.py
+    --executable $<TARGET_FILE:larch3>
+    --fixture-helper $<TARGET_FILE:test_incremental_chart_repair_original>)
+set_tests_properties(IncrementalChartRepairFrontend_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 1200)

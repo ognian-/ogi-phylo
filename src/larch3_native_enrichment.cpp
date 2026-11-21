@@ -25,6 +25,7 @@ void narrow_chart_controls(dag_fitch_chart_limits& value,const dag_fitch_chart_l
   value.first_parse_seed=value.first_parse_seed&&ceiling.first_parse_seed;
   value.singleton_reuse=value.singleton_reuse&&ceiling.singleton_reuse;
   value.unit_reductions=value.unit_reductions&&ceiling.unit_reductions;
+  value.relaxation=value.relaxation&&ceiling.relaxation;
 }
 bool narrow_chart(dag_fitch_chart_limits& value,const dag_fitch_chart_limits& ceiling,
                   uint64_t nodes,uint64_t edges,ogi::stop_token stop,error& err) noexcept {
@@ -220,6 +221,18 @@ bool workspace::prepare_native_enrichment_admission_policy(const native_enrichme
     default:return fail(err,errc::invalid_graph,0,"invalid global enrichment feedback mode");
   }
   auto& checkpoint=feedback.checkpoint;
+  switch(controls.update){
+    case enrich_feedback_update_mode::policy:break;
+    case enrich_feedback_update_mode::incremental:feedback.update=native_enrichment_feedback_update::incremental;break;
+    case enrich_feedback_update_mode::cold:feedback.update=native_enrichment_feedback_update::cold;break;
+    default:return fail(err,errc::invalid_graph,0,"invalid global checkpoint update mode");
+  }
+  switch(controls.fallback){
+    case enrich_feedback_fallback_mode::policy:break;
+    case enrich_feedback_fallback_mode::refuse:checkpoint.fallback=native_enrichment_checkpoint_fallback::refuse;break;
+    case enrich_feedback_fallback_mode::cold:checkpoint.fallback=native_enrichment_checkpoint_fallback::cold;break;
+    default:return fail(err,errc::invalid_graph,0,"invalid global checkpoint fallback mode");
+  }
   narrow_chart_controls(checkpoint.chart,options_.native_chart.limits);
   if(controls.work.supplied)checkpoint.max_work=controls.work.value;
   if(controls.owner_bytes.supplied)checkpoint.chart_bytes=controls.owner_bytes.value;
@@ -229,6 +242,9 @@ bool workspace::prepare_native_enrichment_admission_policy(const native_enrichme
   if(controls.total_work.supplied)feedback.max_total_work=controls.total_work.value;
   if(controls.soft_work.supplied)feedback.work_soft_limit=controls.soft_work.value;
   if(controls.soft_peak_bytes.supplied)feedback.peak_soft_limit=controls.soft_peak_bytes.value;
+  if(controls.source_bytes.supplied)checkpoint.source_snapshot_bytes=controls.source_bytes.value;
+  if(controls.session_calls.supplied)checkpoint.max_session_calls=controls.session_calls.value;
+  if(controls.session_work.supplied)checkpoint.session_max_work=controls.session_work.value;
   switch(feedback.mode){
     case native_enrichment_feedback_mode::off:return true;
     case native_enrichment_feedback_mode::observe:case native_enrichment_feedback_mode::steer:break;
@@ -236,6 +252,14 @@ bool workspace::prepare_native_enrichment_admission_policy(const native_enrichme
   }
   if(!validate_native_enrichment_feedback_policy(feedback,err))return false;
   if(!feedback.max_checkpoints||!feedback.max_total_work)return true;
+  if(feedback.update==native_enrichment_feedback_update::incremental&&
+     (!narrow(checkpoint.extension.max_nodes,options_.max_nodes,err)||
+      !narrow(checkpoint.extension.max_edges,options_.max_edges,err)||
+      !narrow(checkpoint.extension.max_work,options_.max_node_site_work,err)||
+      !positive_finite(checkpoint.source_snapshot_bytes)||!positive_finite(checkpoint.max_session_calls)||
+      !positive_finite(checkpoint.session_max_work))){
+    if(err.code==errc::none)fail(err,errc::invalid_graph,0,"invalid retained global checkpoint bounds");return false;
+  }
   if(!narrow_chart(checkpoint.chart,options_.native_chart.limits,options_.max_nodes,options_.max_edges,options_.cancellation,err)||
      !narrow(checkpoint.price.max_nodes,options_.max_nodes,err)||!narrow(checkpoint.price.max_edges,options_.max_edges,err)||
      !narrow(checkpoint.price.max_work,options_.native_chart.limits.max_work,err)||

@@ -1145,10 +1145,9 @@ cap test's all-node-seed/optimum confusion, repaired without production changes.
 
 ## Next frontier: retained chart repair across enrichment
 
-The next substantial delivery includes proper incremental alternative insertion
-and dependency repair across normal SPR -> merge -> chart rounds. This is a
-future target, not a claim that current within-solve seed reuse already supplies
-incremental grammar updates. Follow the
+This frontier requires proper incremental alternative insertion and dependency
+repair across normal SPR -> merge -> chart rounds. The delivery described below
+implements retained updates separately from within-solve seed reuse. Follow the
 [shared direction](SPR-CHART-DIRECTION.md#next-frontier-incremental-alternative-insertion-and-repair).
 
 ### Update domain and publication
@@ -1247,3 +1246,43 @@ can add new alternatives, but neither a score improvement nor a timing win is a
 completion gate. Retain the existing relaxation, dense-row/copy and publication
 cost targets. General deletion/edit support, restrictions/dominance proofs,
 automatic re-carving and broader non-ML parity remain separate unfinished work.
+
+### Delivery: real retained updates in ordinary workflows
+
+The ordinary admitted enrichment route can retain a checkpoint session across rounds and merger invocations. Global feedback remains off by default; when enabled, `--enrich-feedback-update incremental|cold` selects retained updates or the cold reference. The session owns its chart and two Source snapshots, and checkpoints the actual candidate union rather than substituting an RF grammar. Producer adoption remains explicit: retaining a rejected candidate does not prove that a later producer Source contains its span.
+
+Mapping, repair and emission consume the originally captured chart limits. Per-call work only narrows the remaining allowance; session work and call counts remain cumulative. The reservation includes retained ownership, snapshot overlap, publication roles and final outputs. Explicit cold fallback handles unsupported/nonadditive updates using remaining chart quotas and then closes retained reuse. Resource exhaustion never triggers that fallback. A hard failure after actual Source adoption quarantines the implicated owner until reset; a refused, nonadopted update preserves the old healthy owner.
+
+Keep current Source readiness, completed coherent value, optional relaxed readiness, historical checked outputs and actual update route distinct in reports. Future acceptance work should continue comparing semantic frontiers and independently verified whole witnesses against cold solves on the same final grammar. Incomplete comparisons establish no equivalence, and a fresh score or timing win is not a completion gate.
+
+
+### Actual additive sequences and ordinary integration
+
+All nine complete warm/cold comparisons across the three d1/d4/startmat normal-
+merger generations match every proper node's full profile-to-minimum-cost result.
+Independent checks confirm original leaf/reference states, literal records,
+whole four-state TOTAL/actual UA, Source membership and preservation of all prior
+Source parses. Owned scores remain 11,870 / UA 0, 14,244 / UA 0, and 59,447 / UA 2.
+Old Source providers retire after rebinding; outputs survive merger retirement.
+
+Startmat's first update costs 1,518,164,101 chart WORK including mapping/remap/
+repair, versus 16,379,924,105 cold, and reuses 61,380 nodes. The second costs
+61,025,995 versus 16,402,955,551 cold. Its final Source has 63,249 nodes and
+128,888 edges. Optional relaxation is explicitly off: coherent exact values are
+available, while relaxed bounds/tension are unavailable. The 214.118 second
+process includes three cold controls, full semantic inspection and publication;
+it is not a standalone warm timing or a timing ratio.
+
+Actual two-call ordinary sequences also retain the checkpoint across invocations,
+with explicit family reingestion. Startmat calls take 89.971 / 64.482 seconds;
+chart-work deltas fall from 16,407,041,552 to 93,509,217. Whole publication/checking
+still consumes substantial time. Next avoid redundant publication when a checked
+owned incumbent already attains the new exact value, with current Source/basis
+proof retained; reduce mapping/snapshot copies and plan bounded retirement of
+historical row versions. Restrictions, re-carving and non-ML parity remain
+unfinished. No fresh biological win or unrestricted optimality is claimed.
+See the [delivery and qualification](../ogi-phylo-results/incremental-chart-repair.he2w9i0o/RESULTS.md).
+
+All 55 affected cases qualify per Release/ASan (leaks enabled)/nonrecovering
+UBSan profile. Source and tests have independent frozen reviews; actual reporting-
+scope failures and narrow test-only successors are preserved externally.

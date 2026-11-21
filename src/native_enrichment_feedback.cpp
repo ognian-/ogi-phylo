@@ -1,4 +1,5 @@
 #include <ogi_phylo/native_enrichment_feedback.hpp>
+#include "native_enrichment_feedback_internal.hpp"
 #include <ogi_phylo/native_witness.hpp>
 #include <ogi_phylo/sampling.hpp>
 namespace ogi_phylo {
@@ -51,8 +52,8 @@ bool native_enrichment_checkpoint_reservation(const native_enrichment_checkpoint
  if(required>policy.aggregate_bytes)return fail(problem,errc::resource_limit,required,"global checkpoint exceeds aggregate private reservation");
  bytes=required;problem={};return true;
 }
-bool checkpoint_native_enrichment_source(const graph& source,uint64_t generation,graph* output,const load_options* options,
- native_enrichment_checkpoint_policy policy,native_enrichment_checkpoint_report& report,error& problem,ogi::stop_token stop) noexcept {
+bool native_context_detail::checkpoint_with_resources(const graph& source,uint64_t generation,graph* output,const load_options* options,
+ native_enrichment_checkpoint_policy policy,native_enrichment_checkpoint_report& report,error& problem,ogi::stop_token stop,checkpoint_resources* resources) noexcept {
  const bool requested=output!=nullptr;
  if(requested!=(options!=nullptr)||(requested&&(!options->memory||!finite(options->memory->limit())||options->memory==source.memory||output==&source||
     !empty(*output)||options->memory->current()||!finite(options->max_nodes)||!finite(options->max_edges)||!options->workers||options->workers>256||
@@ -63,17 +64,22 @@ bool checkpoint_native_enrichment_source(const graph& source,uint64_t generation
  if(!stop.stop_possible())stop=captured;policy.chart.cancellation=stop;
  uint64_t reservation{};if(!reservation_size(policy,requested?options->memory->limit():0,reservation,problem))return false;
  report=native_enrichment_checkpoint_report{};problem={};report.attempted=true;report.generation=generation;report.reserved_bytes=reservation;
+ report.route=resources?(resources->extend?native_enrichment_checkpoint_route::retained_repair:native_enrichment_checkpoint_route::retained_initialize):native_enrichment_checkpoint_route::cold_reference;
  report.source_nodes=source.nodes.size();report.source_edges=source.edges.size();report.source_columns=source.reference_sequence.size;
  report.caller_held_bytes_known=policy.caller_held_bytes_known;report.caller_held_bytes=policy.caller_held_bytes_known?policy.caller_held_bytes:0;
  const auto began=clock_ns();
  report.owner.limit_bytes=policy.chart_bytes;report.scratch.limit_bytes=policy.role_bytes;
  if(requested){report.working.limit_bytes=policy.role_bytes;report.raw.limit_bytes=policy.retained_bytes;report.output.limit_bytes=options->memory->limit();}
- if(source.memory){report.source_provider_current_bytes=source.memory->current();report.source_provider_peak_bytes=source.memory->peak();}
+ const auto& visible=resources&&resources->input?*resources->input:source;
+ if(visible.memory){report.source_provider_current_bytes=visible.memory->current();report.source_provider_peak_bytes=visible.memory->peak();}
  if(!source.finalized||!source.memory){report.status=native_enrichment_checkpoint_status::invalid;fail(problem,errc::invalid_graph,0,"global checkpoint Source is not finalized ownership");report.problem=problem;report.total_ns=clock_ns()-began;return false;}
  if(reservation>policy.aggregate_bytes){report.status=native_enrichment_checkpoint_status::refused;report.censored=true;
   fail(report.problem,errc::resource_limit,reservation,"global checkpoint exceeds aggregate private reservation");report.total_ns=clock_ns()-began;return true;
  }
- memory_budget owner{policy.chart_bytes},scratch{policy.role_bytes},working{requested?policy.role_bytes:0},raw_memory{requested?policy.retained_bytes:0};
+ memory_budget local_owner{resources?0:policy.chart_bytes},local_scratch{resources?0:policy.role_bytes},local_working{!resources&&requested?policy.role_bytes:0},local_raw{!resources&&requested?policy.retained_bytes:0};
+ auto& owner=resources?resources->owner:local_owner;auto& scratch=resources?resources->scratch:local_scratch;
+ auto& working=resources?resources->working:local_working;auto& raw_memory=resources?resources->raw:local_raw;
+ dag_fitch_chart local_chart;auto& chart=resources?resources->chart:local_chart;
  checkpoint_meter meter{report,policy,problem};error deferred{};auto deferred_stage=native_enrichment_checkpoint_stage::none;
  const auto observe=[&]() noexcept {
   report.owner=snapshot(owner);report.scratch=snapshot(scratch);report.working=snapshot(working);report.raw=snapshot(raw_memory);
@@ -82,6 +88,7 @@ bool checkpoint_native_enrichment_source(const graph& source,uint64_t generation
   if(policy.caller_held_bytes_known)saturating(current,policy.caller_held_bytes,unknown);
   const uint64_t values[]{owner.current(),scratch.current(),working.current(),raw_memory.current(),requested?options->memory->current():0};
   for(auto bytes:values)saturating(current,bytes,unknown);
+  if(resources)for(const auto* extra:resources->extra)if(extra)saturating(current,extra->current(),unknown);
   if(unknown||current>report.coexistence_observed_peak_bytes)report.coexistence_observed_peak_bytes=current;
  };
  const auto remember=[&](error cause,bool publication=false) noexcept {
@@ -103,11 +110,28 @@ bool checkpoint_native_enrichment_source(const graph& source,uint64_t generation
   if(!priced){if(problem.code==errc::resource_limit||report.price.stop==native_grammar_price_stop::cancelled){remember(problem);report.cancelled=report.price.cancelled;return true;}return false;}
   if(cancelled())return true;
   if(!meter.remaining()){error cause{};fail(cause,errc::resource_limit,report.metered_work,"checkpoint WORK exhausted before chart preparation");remember(cause);return true;}
-  dag_fitch_chart chart;auto limits=policy.chart;if(limits.max_work>meter.remaining())limits.max_work=meter.remaining();
+  auto limits=policy.chart;if(!resources&&limits.max_work>meter.remaining())limits.max_work=meter.remaining();
   report.stage=native_enrichment_checkpoint_stage::preparation;
-  bool chart_ok{};{phase_timer timed{report.preparation_ns};chart_ok=chart.initialize(source,source,owner,scratch,limits,report.chart,problem);}
-  if(chart_ok&&report.chart.initialized){report.stage=native_enrichment_checkpoint_stage::solve;phase_timer timed{report.solve_ns};chart_ok=chart.solve(scratch,report.chart,problem,stop);}
-  observe();if(!meter.debit(report.chart.work))return false;
+  const auto chart_before=resources?resources->chart_work_before:0;bool chart_ok{};
+  {phase_timer timed{report.preparation_ns};
+   chart_ok=resources&&resources->extend?chart.extend_source(source,scratch,policy.extension,report.chart,problem,stop,meter.remaining()):
+     chart.initialize(source,source,owner,scratch,limits,report.chart,problem,resources?meter.remaining():none);
+  }
+  if(report.chart.work<chart_before)return fail(problem,errc::invalid_graph,0,"checkpoint chart WORK moved backwards");
+  report.current_source_ready=report.chart.initialized&&chart.is_graph_basis_for(source,source);
+  report.incremental_accepted=resources&&resources->extend&&report.current_source_ready&&report.chart.extension.adopted;
+  if(resources&&resources->extend&&!report.current_source_ready){
+   if(report.chart.work<chart_before||!meter.debit(report.chart.work-chart_before))return false;
+   report.chart_work_delta=report.chart.work-chart_before;
+   if(problem.code!=errc::resource_limit&&problem.code!=errc::unsupported)return false;
+   remember(problem);report.route=native_enrichment_checkpoint_route::retained_refused;return true;
+  }
+  if(chart_ok&&report.chart.initialized){report.stage=native_enrichment_checkpoint_stage::solve;phase_timer timed{report.solve_ns};
+   const auto already=report.chart.work-chart_before;
+   chart_ok=already<=meter.remaining()?chart.solve(scratch,report.chart,problem,stop,meter.remaining()-already):fail(problem,errc::invalid_graph,0,"retained preparation exceeded call WORK");
+  }
+  report.chart_work_delta=report.chart.work-chart_before;
+  observe();if(!meter.debit(report.chart_work_delta))return false;
   if(report.chart.profile_basis||report.chart.objective!=dag_fitch_chart_objective::reference_ua)
    return fail(problem,errc::invalid_graph,0,"whole Source checkpoint obtained a restricted chart objective");
   if(!chart_ok){
@@ -152,6 +176,7 @@ bool checkpoint_native_enrichment_source(const graph& source,uint64_t generation
   const auto emission_error=problem;error inspection{};
   if(!chart.inspect(report.chart,inspection)){problem=inspection;return false;}problem=emission_error;
   observe();if(!meter.debit(report.materialization.work))return false;
+  if(!checked_add(report.chart_work_delta,report.materialization.work,report.chart_work_delta))return fail(problem,errc::overflow,0,"checkpoint chart delta overflows");
   if(!emitted){if(problem.code!=errc::resource_limit&&report.materialization.stop!=dag_fitch_chart_stop::cancelled)return false;remember(problem,true);report.cancelled=report.materialization.stop==dag_fitch_chart_stop::cancelled;return true;}
   if(cancelled(true))return true;
   report.stage=native_enrichment_checkpoint_stage::embedding;
@@ -165,7 +190,7 @@ bool checkpoint_native_enrichment_source(const graph& source,uint64_t generation
   }
   observe();if(cancelled(true))return true;
   // Owned whole Source parse replaces chart storage before the full checks.
-  chart.reset();observe();
+  if(!resources)chart.reset();observe();
   phase_timer publication_timer{report.publication_ns};
   // Fitch discovery includes original internal records in the emitted parse,
   // including sites constant in all leaves. Bound every distinct discovered
@@ -219,10 +244,11 @@ bool checkpoint_native_enrichment_source(const graph& source,uint64_t generation
   report.published=true;report.whole_verified=true;report.family_member_verified=true;
   return true;
  }();
+ if(!resources)local_chart.reset();
  observe();bool retired=true;
  const memory_budget* private_owners[]{&owner,&scratch,&working,&raw_memory};
  for(const auto* memory:private_owners){
-  if(memory->current())retired=false;
+  if(memory->current()&&(!resources||memory!=&owner))retired=false;
   saturating(report.private_peak_bytes,memory->peak(),report.copy_counter_saturated);
   saturating(report.private_copy_bytes,memory->tracked_copy_bytes(),report.copy_counter_saturated);
  }
@@ -239,9 +265,13 @@ bool checkpoint_native_enrichment_source(const graph& source,uint64_t generation
   deferred.code==errc::none&&!report.cancelled;
  report.censored=!report.cost_complete;
  report.status=report.cost_complete?native_enrichment_checkpoint_status::exact:
-  (report.chart.initialized?native_enrichment_checkpoint_status::incomplete:native_enrichment_checkpoint_status::refused);
+  (report.current_source_ready?native_enrichment_checkpoint_status::incomplete:native_enrichment_checkpoint_status::refused);
  if(report.cost_complete)report.stage=native_enrichment_checkpoint_stage::complete;
  else if(deferred.code!=errc::none)report.stage=deferred_stage;
  problem={};return true;
+}
+bool checkpoint_native_enrichment_source(const graph& source,uint64_t generation,graph* output,const load_options* options,
+ native_enrichment_checkpoint_policy policy,native_enrichment_checkpoint_report& report,error& problem,ogi::stop_token stop) noexcept {
+ return native_context_detail::checkpoint_with_resources(source,generation,output,options,policy,report,problem,stop,nullptr);
 }
 } // namespace ogi_phylo

@@ -2,6 +2,7 @@
 #include <ogi_phylo/graph.hpp>
 #include <ogi_phylo/dag_fitch_chart_boundary.hpp>
 namespace ogi_phylo {
+struct dag_fitch_chart_extension_limits;
 enum class dag_fitch_chart_status : uint8_t {unavailable,ready,optimal,incomplete,invalid,unsupported};
 enum class dag_fitch_chart_stop : uint8_t {none,work_limit,combination_limit,state_limit,pattern_limit,memory_limit,cancelled,invalid,unsupported};
 enum class dag_fitch_chart_phase : uint8_t {unavailable,seed,seed_root,relaxation,frontier,root,complete,stopped};
@@ -16,6 +17,19 @@ struct dag_fitch_chart_limits {
   // All Source alternatives remain in relaxation/full-frontier enumeration.
   // All controls off retains the general arithmetic and all-node reference.
   bool first_parse_seed{true},singleton_reuse{true},unit_reductions{true};
+  // Skip only optional relaxed DP; coherent solve/witness APIs stay supported.
+  bool relaxation{true};
+};
+struct dag_fitch_chart_extension_metrics {
+  // Lifetime counters share the originally captured chart limits.
+  uint64_t attempts{},applied{},generation{1},mapping_work{},metadata_work{},remap_work{},repair_work{};
+  // Current/last admitted generation observations, never extra allowances.
+  uint64_t previous_nodes{},previous_edges{},previous_value{},affected_nodes{},reused_nodes{},folded_nodes{};
+  // New rows are current frontier records (fold rebuilds included), not novel
+  // biology. SKIPPED_PRODUCTS counts old-only tuples omitted directly; its
+  // UINT64_MAX sentinel means this diagnostic count overflowed.
+  uint64_t repaired_nodes{},unchanged_nodes{},new_rows{},cheaper_rows{},evaluated_products{},skipped_products{};
+  bool adopted{},pending{},previous_value_available{},observations_rebound{},relaxed_invalidated{};
 };
 struct dag_fitch_chart_metrics {
   dag_fitch_chart_status status{dag_fitch_chart_status::unavailable};dag_fitch_chart_stop stop{dag_fitch_chart_stop::none};
@@ -41,6 +55,7 @@ struct dag_fitch_chart_metrics {
   // Mode flags describe an admitted owner; seed_plan_ready separately grants a
   // complete planned walk. No mode flag grants a score/bound or completion.
   bool first_parse_value_available{},seed_plan_ready{},first_parse_seed{},singleton_reuse{},unit_reductions{};
+  bool relaxation{true};dag_fitch_chart_extension_metrics extension{};
   uint64_t lower_bound{},relaxed_lower_bound{};
   bool paused{},terminal{},quota_reached{},lower_bound_available{},relaxation_complete{};
   // Preparation observations, available before seed/frontier enumeration.
@@ -130,8 +145,8 @@ struct dag_fitch_chart_witness_metrics {
 // WORK includes all three phases; combinations/states grow during advance/solve.
 // Combinations include seed candidates, full products and UA closures. States
 // include immutable seed records and full-frontier records (not just winners).
-// Patterns are the one retained initialization domain; none of these counters
-// reset on a later method call. Positive-cap exhaustion is incomplete, unlike
+// Patterns are the one retained initialization domain; budget counters never
+// reset. States include immutable historical repair versions. Positive-cap exhaustion is incomplete, unlike
 // the zero/sentinel invalid-configuration refusal above. Tokens are call borrows.
 // WORK counts inspected text/records, ordered genome-cursor calls, sparse-key
 // comparisons/probes, coherent combinations, mask/state operations and emitted
@@ -147,6 +162,8 @@ struct dag_fitch_chart_witness_metrics {
 // advance quota bounds CLOSED EVENTS: one seed/full candidate or UA closure,
 // OR one full relaxed-pattern DP. Actual combination counts exclude relaxed
 // patterns: their two deltas sum to at most quota. Setup/control is paid WORK.
+// Repair enumerates affected tuples directly. An empty affected cursor may
+// close as one control event; reused-node skips otherwise spend only WORK.
 // Seed precedes the independent-per-pattern relaxation, then full frontiers.
 // LB is unavailable until ALL relaxed patterns complete. Certified lower_bound
 // is relaxed_lower_bound until exact completion, then equals coherent best_score;
@@ -157,14 +174,17 @@ struct dag_fitch_chart_witness_metrics {
 class dag_fitch_chart {
   struct state;state* state_{};memory_budget* memory_{};
   bool initialize_impl(const graph&,const graph&,memory_budget&,memory_budget&,
-      dag_fitch_chart_limits,const dag_fitch_chart_boundary*,dag_fitch_chart_metrics&,error&) noexcept;
+      dag_fitch_chart_limits,const dag_fitch_chart_boundary*,dag_fitch_chart_metrics&,error&,uint64_t=__UINT64_MAX__) noexcept;
   bool materialize_impl(graph&,const load_options&,memory_budget&,dag_fitch_chart_witness_metrics&,error&,
       buffer<uint64_t>*,buffer<uint64_t>*,ogi::stop_token,uint64_t,bool) noexcept;
  public:
   dag_fitch_chart() noexcept=default;~dag_fitch_chart();
   dag_fitch_chart(const dag_fitch_chart&)=delete;dag_fitch_chart& operator=(const dag_fitch_chart&)=delete;
+  // Call WORK narrows this preparation without changing captured LIMITS.
+  // Capped preparation stays terminal/uninitialized, never refilled by advance.
+  // Semantic validation stays separately timed outside numerical WORK.
   bool initialize(const graph& source,const graph& original_observations,memory_budget& owner,
-      memory_budget& scratch,dag_fitch_chart_limits,dag_fitch_chart_metrics&,error&) noexcept;
+      memory_budget& scratch,dag_fitch_chart_limits,dag_fitch_chart_metrics&,error&,uint64_t max_call_work=__UINT64_MAX__) noexcept;
   // Same ordinary local Source-CG/observations domain, with the synthetic UA
   // edge replaced ONLY in the objective by the exact frozen exterior response.
   // Existing reference-UA initialization is unchanged. Boundary bytes are read
@@ -191,7 +211,7 @@ class dag_fitch_chart {
   bool initialize_profiles(const graph& source,memory_budget& owner,memory_budget& scratch,
       dag_fitch_chart_limits,dag_fitch_chart_profile_basis,
       dag_fitch_chart_metrics&,error&) noexcept;
-  bool solve(memory_budget& scratch,dag_fitch_chart_metrics&,error&,ogi::stop_token={}) noexcept;
+  bool solve(memory_budget& scratch,dag_fitch_chart_metrics&,error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;
   // Advance only remaining PLANNED seed events, stopping at the first coherent
   // SOURCE parse before relaxed DP/frontier enumeration. An existing witness
   // is a pure observation. Shares captured caps/counters and may return true
@@ -203,7 +223,39 @@ class dag_fitch_chart {
   bool seed_witness(memory_budget& scratch,dag_fitch_chart_metrics&,error&,ogi::stop_token={}) noexcept;
   // Zero is pure observation. Positive quota is finite; solve drains this SAME
   // retained machine. No mid-pattern/candidate continuation is claimed.
-  bool advance(uint64_t quota,memory_budget& scratch,dag_fitch_chart_metrics&,error&,ogi::stop_token={}) noexcept;
+  bool advance(uint64_t quota,memory_budget& scratch,dag_fitch_chart_metrics&,error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;
+  // Extend a COMPLETED ordinary reference-UA coherent chart by an actually
+  // checked additive node/edge/child-group embedding. Original named observations,
+  // reference and full pattern basis stay identical. Fixed/profile/nonadditive
+  // changes refuse; caller may choose an explicitly separate cold solve.
+  // New rows, cheaper same-profile rows and previously losing products repair
+  // through actual parent dependencies. Many-to-one folds admit cross-products;
+  // unchanged complete profile-to-cost semantics, not row counts, stop repair.
+  //
+  // EXTENSION.ADOPTED identifies this call's binding on EVERY return. False
+  // preserves old Source/rows (paid lifetime counters may grow). True atomically
+  // adopts NEW_SOURCE after checked staging and returns with repair pending.
+  // Current optimum/UB/LB/relaxed flags clear; materialization refuses pending
+  // repair. Later bounded solve/advance restores current-generation authority.
+  // Independently checked owned incumbents remain the caller's responsibility.
+  //
+  // Old Source stays alive/immutable through the call and may retire after
+  // adoption: all retained choices are owned/translated. If observations aliased
+  // old Source they also rebind to NEW_SOURCE; otherwise that distinct original
+  // observation borrow remains pinned. Current graph-basis identities follow
+  // those actual pointers. New Source/provider stay alive until next adoption
+  // or reset. Scratch differs from owner and every held graph/provider.
+  //
+  // Original WORK/state/combination caps remain cumulative lifetime limits.
+  // Trailing MAX_CALL_WORK only narrows this call (sentinel=remaining lifetime),
+  // never refills/raises a cap. solve/advance use that same rule; a cap within
+  // an event stops terminally, not at a resumable numerical partial.
+  // Zero extension WORK refuses before adoption; positive-quota solve/advance
+  // with zero allowance stops at its first charged step. Quota zero is observation.
+  // Exact root LB can be ready with optional relaxation unavailable. Fresh bounded tension
+  // may use copied original descriptors, never an invented relaxed receipt.
+  bool extend_source(const graph& new_source,memory_budget& scratch,dag_fitch_chart_extension_limits,
+      dag_fitch_chart_metrics&,error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;
   bool inspect(dag_fitch_chart_metrics&,error&) const noexcept;
   // Reference-objective pattern basis for ordinary tension consumers; false
   // for fixed-exterior charts. Exact graph identities, not generation checks.

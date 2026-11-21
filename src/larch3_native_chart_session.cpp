@@ -26,6 +26,7 @@ ogi::stop_token cancellation(const workspace_options& options) noexcept {
 }
 struct workspace::native_chart_session_owner {
   char name[64]{};object_handle source{};native_dag_chart_policy policy{};
+  dag_fitch_chart_extension_limits extension_policy{};
   memory_budget controller,scratch;
   resident_native_dag_chart_report last{};
   bool finish_attempted{},poisoned{};
@@ -75,6 +76,8 @@ bool workspace::describe_native_chart_session(resident_native_chart_session_repo
   const auto& owner=*native_chart_session_;if(!graph_view(owner.source,err))return false;
   resident_native_chart_session_report r{};r.session={native_chart_session_generation_,this};r.active=true;
   r.operation=owner.last;r.operation.policy=owner.policy;
+  r.operation.source_slot=owner.source.slot;r.operation.source_generation=owner.source.generation;
+  r.extension_policy=owner.extension_policy;
   error inspection{};dag_fitch_chart_metrics current{};
   if(owner.value.inspect(current,inspection))r.operation.chart=current;
   else if(owner.last.chart.initialized){err=inspection;return false;}
@@ -91,6 +94,7 @@ bool workspace::describe_native_chart_session(resident_native_chart_session_repo
   if(r.checked_upper_bound_available){
     r.checked_upper_bound=owner.last.verification.score;r.checked_ua=owner.last.verification.ua_score;
     r.checked_output_slot=owner.last.output_slot;r.checked_output_generation=owner.last.output_generation;
+    r.checked_source_slot=owner.last.source_slot;r.checked_source_generation=owner.last.source_generation;
     if(r.checked_output_slot<16){const auto& output=objects_[r.checked_output_slot];
       r.checked_witness_current=output.value&&output.generation==r.checked_output_generation;
       if(r.checked_witness_current&&output.private_budget)r.operation.output=observed(*output.private_budget);
@@ -104,7 +108,7 @@ bool workspace::inspect_native_chart_session(native_chart_session_handle handle,
 }
 bool workspace::begin_native_chart_session(const char* name,object_handle source,native_chart_session_handle& result,
     resident_native_chart_session_report& report,error& err) noexcept {
-  report={};err={};const auto started=clock_ns();auto& operation=report.operation;
+  report=resident_native_chart_session_report{};err={};const auto started=clock_ns();auto& operation=report.operation;
   operation.outcome=native_dag_chart_outcome::invalid;
   operation.policy=options_.native_chart;operation.source_slot=source.slot;operation.source_generation=source.generation;
   if(native_chart_session_)return fail(err,errc::invalid_graph,0,"a native chart session already exists; chart_end before begin");
@@ -129,6 +133,12 @@ bool workspace::begin_native_chart_session(const char* name,object_handle source
   auto* allocation=memory_->allocate(sizeof(native_chart_session_owner),err);if(!allocation)return false;
   auto* owner=::new(allocation) native_chart_session_owner{options_.controller_bytes,options_.score_bytes};
   owner->source=source;owner->policy=operation.policy;owner->policy.limits.cancellation={};
+  auto& extension=owner->extension_policy;
+  if(extension.max_nodes>owner->policy.limits.max_nodes)extension.max_nodes=owner->policy.limits.max_nodes;
+  if(extension.max_nodes>options_.max_nodes)extension.max_nodes=options_.max_nodes;
+  if(extension.max_edges>owner->policy.limits.max_edges)extension.max_edges=owner->policy.limits.max_edges;
+  if(extension.max_edges>options_.max_edges)extension.max_edges=options_.max_edges;
+  if(extension.max_work>options_.max_node_site_work)extension.max_work=options_.max_node_site_work;
   memcpy(owner->name,name,strlen(name)+1);operation.policy.limits.cancellation=cancellation(options_);operation.attempted=true;
   const bool begun=owner->value.initialize(*graph,*graph,owner->controller,owner->scratch,operation.policy.limits,operation.chart,err);
   operation.policy=owner->policy;operation.controller=observed(owner->controller);operation.scratch=observed(owner->scratch);
@@ -162,6 +172,45 @@ bool workspace::advance_native_chart_session(native_chart_session_handle handle,
   report.combinations_delta=after.combinations-before.combinations;
   report.bound_patterns_delta=after.bound_patterns_completed-before.bound_patterns_completed;
   report.advanced=advanced;report.operation.attempted=true;report.operation.total_ns=clock_ns()-started;err=cause;return advanced;
+}
+bool workspace::extend_native_chart_session(native_chart_session_handle handle,object_handle proposed,
+    resident_native_chart_session_report& report,error& err) noexcept {
+  err={};if(!valid_native_chart_session(handle,err)||!describe_native_chart_session(report,err))return false;
+  auto& owner=*native_chart_session_;const auto previous=owner.source;
+  report.previous_source_slot=previous.slot;report.previous_source_generation=previous.generation;
+  report.proposed_source_slot=proposed.slot;report.proposed_source_generation=proposed.generation;
+  if(owner.poisoned)return fail(err,errc::invalid_graph,0,"native chart certificate is invalid");
+  const auto* source=graph_view(proposed,err);if(!source)return false;
+  if(objects_[proposed.slot].kind==object_kind::anchored_fragment)
+    return fail(err,errc::unsupported,0,"native chart extension requires a complete ordinary Source");
+  if(!source->finalized||source->root>=source->nodes.size())
+    return fail(err,errc::invalid_graph,0,"native chart extension Source is not finalized");
+  const auto& limits=owner.extension_policy;
+  if(!limits.max_nodes||limits.max_nodes==__UINT64_MAX__||!limits.max_edges||limits.max_edges==__UINT64_MAX__||
+     !limits.max_work||limits.max_work==__UINT64_MAX__)
+    return fail(err,errc::invalid_graph,0,"native chart extension bounds must be positive finite values");
+  if(source->nodes.size()>limits.max_nodes||source->edges.size()>limits.max_edges)
+    return fail(err,errc::resource_limit,0,"native chart extension Source exceeds captured graph bounds");
+  const auto before=report.operation.chart;const auto started=clock_ns();auto progress=before;
+  bool accepted=owner.value.extend_source(*source,owner.scratch,limits,progress,err,cancellation(options_));
+  if(accepted){
+    // Both graph objects stay live through adoption. The Native contract
+    // rebases the ordinary aliased observation borrow before old pin release.
+    if(!owner.value.is_graph_basis_for(*source,*source)){
+      owner.value.reset();owner.poisoned=true;accepted=false;
+      fail(err,errc::invalid_graph,0,"native chart extension did not bind its adopted Source");
+    }else owner.source=proposed;
+  }
+  const auto cause=err;owner.last.chart=progress;error observation{};
+  if(!describe_native_chart_session(report,observation)){err=observation;return false;}
+  report.previous_source_slot=previous.slot;report.previous_source_generation=previous.generation;
+  report.proposed_source_slot=proposed.slot;report.proposed_source_generation=proposed.generation;
+  report.extension_attempted=true;report.extended=accepted;
+  report.operation.attempted=true;report.operation.total_ns=clock_ns()-started;
+  if(progress.work<before.work){owner.poisoned=true;report.operation.outcome=native_dag_chart_outcome::invalid;
+    report.operation.score_available=false;report.family_lower_bound_available=report.native_upper_bound_available=false;
+    return fail(err,errc::invalid_graph,0,"native chart cumulative extension work decreased");}
+  report.extension_work_delta=progress.work-before.work;err=cause;return accepted;
 }
 bool workspace::inspect_native_chart_node(native_chart_session_handle handle,uint64_t node,
     dag_fitch_chart_node_metrics& report,error& err) const noexcept {

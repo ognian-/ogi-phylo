@@ -58,6 +58,8 @@ struct native_enrichment_admission_report {
   uint64_t initial_best{},best_total{},best_ua{},source_nodes{},source_edges{},family_nodes{},family_edges{},family_payload_bytes{};
   uint64_t family_from_trial{__UINT64_MAX__},best_from_trial{__UINT64_MAX__};
   uint64_t work_bound_per_round{},metered_work{},reserved_bytes{},total_ns{};
+  uint64_t retained_session_reserved_bytes{},retained_session_owned_bytes{},retained_session_peak_bytes{};
+  bool retained_checkpoint_session{};
   bool attempted{},family_available{},checkpoint_available{},completed{},cancelled{};
   bool source_span_preserved{},best_member_verified{},retained_next_steering_ready{};
 };
@@ -66,11 +68,14 @@ struct native_enrichment_admission_report {
 // core reservation, retiring it before later rounds; eager adds keeper/query.
 // Active feedback adds two alternating checked-global outputs and a maximum
 // sequential checkpoint stage, including the still-live first baseline session.
-// Caller holds inputs/producer owners.
+// Caller holds inputs/producer owners. An initialized supplied session is also
+// caller-held: BYTES excludes its reserved limits to avoid double inventory,
+// while the aggregate check includes them. Null retains the cold reference.
 // BYTES/WORK_BOUND preserved onfalse, including aggregate refusal. A total WORK
 // budget below one work_bound is valid: it starts no round and stops cleanly.
 bool native_enrichment_admission_reservation(const native_enrichment_admission_policy&,
-    uint64_t family_output_limit,uint64_t best_output_limit,uint64_t& bytes,uint64_t& work_bound,error&) noexcept;
+    uint64_t family_output_limit,uint64_t best_output_limit,uint64_t& bytes,uint64_t& work_bound,error&,
+    const native_enrichment_checkpoint_session* retained_session=nullptr) noexcept;
 // Joined finite post-producer handoff. Immutable Source + required carried whole
 // incumbent (freshly whole-Fitch reassigned/verified against original observations,
 // not required alreadyoptimallabeled). INITIAL_BEST is this checked incumbent,
@@ -108,5 +113,6 @@ bool native_enrichment_admission_reservation(const native_enrichment_admission_p
 // no output authority; partial outputs safely destructible; inputs unchanged.
 bool run_admitted_native_enrichment(const graph& source,const graph& incumbent,
     graph& family,const load_options& family_options,graph& best,const load_options& best_options,
-    native_enrichment_admission_policy,native_enrichment_admission_report&,error&,ogi::stop_token={}) noexcept;
+    native_enrichment_admission_policy,native_enrichment_admission_report&,error&,ogi::stop_token={},
+    native_enrichment_checkpoint_session* retained_session=nullptr) noexcept;
 } // namespace ogi_phylo

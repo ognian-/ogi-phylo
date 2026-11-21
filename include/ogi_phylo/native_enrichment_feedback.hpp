@@ -1,15 +1,25 @@
 #pragma once
 #include <ogi_phylo/native_enrichment_round.hpp>
 #include <ogi_phylo/native_grammar_price.hpp>
+#include <ogi_phylo/dag_fitch_chart_extension.hpp>
 namespace ogi_phylo {
 enum class native_enrichment_feedback_mode : uint8_t {off,observe,steer};
+enum class native_enrichment_feedback_update : uint8_t {incremental,cold};
+enum class native_enrichment_checkpoint_fallback : uint8_t {refuse,cold};
+enum class native_enrichment_checkpoint_route : uint8_t {unattempted,cold_reference,retained_initialize,retained_repair,retained_unchanged,retained_refused,cold_fallback};
 enum class native_enrichment_checkpoint_status : uint8_t {unattempted,refused,incomplete,exact,invalid};
 enum class native_enrichment_checkpoint_stage : uint8_t {none,price,preparation,solve,frontiers,emission,embedding,assignment,verification,map,complete};
 // Provider-lifetime snapshots: reusable empty output banks retain historical
-// peak/copy/allocation counters. These are not fresh per-checkpoint deltas.
+// peak/copy/allocation counters. Retained routes also reuse the private role
+// providers; cold-reference/fallback role rows are invocation-local histories.
+// These are not fresh per-checkpoint deltas. Retained private_copy_bytes sums
+// session-lifetime copies, plus the cold invocation when fallback is used.
 struct native_enrichment_feedback_budget {uint64_t limit_bytes{},current_bytes{},peak_bytes{},scratch_peak_bytes{},copy_bytes{},allocations{};};
 struct native_enrichment_checkpoint_policy {
  native_grammar_price_limits price{};dag_fitch_chart_limits chart{};
+ dag_fitch_chart_extension_limits extension{};
+ uint64_t source_snapshot_bytes{uint64_t{512}<<20},max_session_calls{8},session_max_work{8000000000000ULL};
+ native_enrichment_checkpoint_fallback fallback{native_enrichment_checkpoint_fallback::refuse};
  native_chart_frontier_summary_limits frontiers{};
  fitch_options assignment{.max_node_site_work=600000000000ULL};
  // Ordinary materialization consumes the SAME captured chart remaining WORK;
@@ -25,6 +35,7 @@ struct native_enrichment_checkpoint_policy {
 };
 struct native_enrichment_feedback_policy {
  native_enrichment_feedback_mode mode{native_enrichment_feedback_mode::off};
+ native_enrichment_feedback_update update{native_enrichment_feedback_update::incremental};
  native_enrichment_checkpoint_policy checkpoint{};
  // Active modes: max_checkpoints0..8 and total WORK0..UINT64_MAX-1;
  // zero disables that allowance. Cadence is positive finite, first trial due.
@@ -46,12 +57,18 @@ struct native_enrichment_feedback_policy {
 struct native_enrichment_checkpoint_report {
  native_enrichment_checkpoint_status status{native_enrichment_checkpoint_status::unattempted};
  native_enrichment_checkpoint_stage stage{native_enrichment_checkpoint_stage::none};
+ native_enrichment_checkpoint_route route{native_enrichment_checkpoint_route::unattempted};
  native_grammar_price_report price{};dag_fitch_chart_metrics chart{};
  native_chart_frontier_summary frontiers{};dag_fitch_chart_witness_metrics materialization{};
  fitch_metrics assignment{};fitch_validation_metrics verification{};error problem{},publication_error{};
  // GENERATION is a caller's call-local immutable candidate tag, not a content
  // hash or a trusted score/ownership receipt. Counts come from actual Source.
  uint64_t generation{},source_nodes{},source_edges{},source_columns{};
+ // RETAINED_GENERATION identifies the last owned retained Source by caller tag;
+ // it may differ from GENERATION after a refused new candidate. Only current
+ // readiness grants numerical authority to the candidate named by GENERATION.
+ uint64_t retained_generation{},chart_work_delta{},lifetime_work{},session_calls{},snapshot_copy_bytes{},fallback_prefix_work{};
+ bool current_source_ready{},repair_ready{},reused_frontiers{},incremental_accepted{},cold_fallback_used{},owner_exhausted{};
  uint64_t metered_work{},publication_work{},map_work{},reserved_bytes{},private_peak_bytes{},private_copy_bytes{},total_ns{};
  uint64_t preparation_ns{},solve_ns{},emission_ns{},embedding_ns{},publication_ns{},map_ns{};
  uint64_t whole_total{},actual_ua{};
@@ -84,6 +101,52 @@ bool native_enrichment_checkpoint_reservation(const native_enrichment_checkpoint
 bool checkpoint_native_enrichment_source(const graph& source,uint64_t generation,
  graph* output,const load_options* output_options,native_enrichment_checkpoint_policy,
  native_enrichment_checkpoint_report&,error&,ogi::stop_token={}) noexcept;
+// Caller-owned lifetime, with explicit finite control storage and two owned
+// Source snapshots. Reset/destruction retires all chart/graph ownership. No
+// Source argument or output provider is borrowed after checkpoint returns.
+struct native_enrichment_checkpoint_session_report {
+ native_enrichment_checkpoint_policy policy{};native_enrichment_checkpoint_report last{};
+ uint64_t calls{},lifetime_work{},generation{},reserved_bytes{},owned_bytes{},peak_bytes{};
+ bool active{},has_source{},current_source_ready{},owner_exhausted{};
+};
+class native_enrichment_checkpoint_session {
+ struct state;state* state_{};memory_budget* control_{};
+ native_enrichment_checkpoint_policy policy_{};native_enrichment_checkpoint_report last_{};
+ uint64_t calls_{},work_{};bool blocked_{};error poisoned_{};
+ public:
+ native_enrichment_checkpoint_session() noexcept=default;
+ ~native_enrichment_checkpoint_session();
+ native_enrichment_checkpoint_session(const native_enrichment_checkpoint_session&)=delete;
+ native_enrichment_checkpoint_session& operator=(const native_enrichment_checkpoint_session&)=delete;
+ // Lightweight metadata capture; owned state allocates only on checkpoint.
+ // CONTROL is a dedicated provider, live through reset/destruction.
+ // Idempotent only for the same control provider and captured policy. A
+ // mismatch refuses; it never resets or replenishes an existing owner.
+ bool initialize(memory_budget& control,native_enrichment_checkpoint_policy,error&) noexcept;
+ bool compatible(const native_enrichment_checkpoint_policy&) const noexcept;
+ bool active() const noexcept;bool owns_provider(const memory_budget*) const noexcept;void reset() noexcept;
+ uint64_t reserved_bytes() const noexcept;uint64_t owned_bytes() const noexcept;uint64_t peak_bytes() const noexcept;
+ bool inspect(native_enrichment_checkpoint_session_report&,error&) const noexcept;
+ // Per-call report.metered_work is DELTA work. Lifetime chart caps and
+ // session_max_work/call count remain cumulative. Resource exhaustion never
+ // silently retries cold; only checked unsupported/nonadditive extension may
+ // use explicit fallback=cold from remaining original chart/session quotas.
+ // Such a fallback closes retained reuse until explicit reset; it cannot
+ // replenish the old owner. Its chart.work is the fresh cold counter, while
+ // chart_work_delta includes all newly paid chart work and fallback_prefix_work
+ // records the earlier refused prefix already included in metered_work.
+ // Existing coherent rows are reused via the normal kernel extension API.
+ // Old snapshots retire only after both chart graph borrows rebind. Failed
+ // current repair never grants stale previous-generation numerical authority.
+ // A hard semantic failure after actual Source adoption quarantines that owner:
+ // inspect reports no readiness and later calls preserve the cause until reset.
+ bool checkpoint(const graph&,uint64_t generation,graph* output,const load_options*,
+   native_enrichment_checkpoint_policy,native_enrichment_checkpoint_report&,error&,ogi::stop_token={}) noexcept;
+};
+// Session owner and both snapshots coexist with output/private phase roles.
+// CONTROL_LIMIT is charged explicitly. Outputs preserved on refusal.
+bool native_enrichment_checkpoint_session_reservation(const native_enrichment_checkpoint_policy&,
+ uint64_t control_limit,uint64_t output_limit,uint64_t& bytes,error&) noexcept;
 struct native_enrichment_feedback_input {
  uint64_t candidate_generation{},source_nodes{},source_edges{},candidate_nodes{},candidate_edges{};
  uint64_t before_best{},candidate_best{},neutral_exploration_spent{},next_seed{};

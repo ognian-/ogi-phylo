@@ -28,14 +28,18 @@ bool write_native_chart_session_response(FILE* output,const char* verb,const cha
     const resident_native_chart_session_report& r,bool accepted,const error& problem) noexcept {
   const auto& o=r.operation;const auto& m=o.chart;ogi::io::stdio_row row{output};
   if(!row.begin(verb,name)||fprintf(output,
-      " phase=%s stop=%s materialization_stop=%s bound_scope=source_native_topology_family",
-      phase_name(m.phase),stop_name(m.stop),stop_name(o.materialization.stop))<0||
+      " phase=%s stop=%s materialization_stop=%s bound_scope=source_native_topology_family update_route=%s",
+      phase_name(m.phase),stop_name(m.stop),stop_name(o.materialization.stop),
+      r.extension_attempted?(r.extended?"incremental":"refused"):r.begun?"cold_initialize":"unattempted")<0||
       !detail::chart_seed_fields(row,o.policy.limits,m,"",o.outcome!=native_dag_chart_outcome::invalid&&
         o.outcome!=native_dag_chart_outcome::unsupported))return false;
   const field fields[]{
     {"accepted",accepted},{"code",uint64_t(problem.code)},{"offset",problem.offset},
     {"generation",r.session.generation},{"active",r.active},{"begun",r.begun},{"advanced",r.advanced},{"ended",r.ended},
     {"source_slot",o.source_slot},{"source_generation",o.source_generation},
+    {"extension_attempted",r.extension_attempted},{"extended",r.extended},{"extension_work_delta",r.extension_work_delta},
+    {"previous_source_slot",r.previous_source_slot},{"previous_source_generation",r.previous_source_generation},
+    {"proposed_source_slot",r.proposed_source_slot},{"proposed_source_generation",r.proposed_source_generation},
     {"request_attempted",o.attempted},{"quota",r.quota},{"events_delta",r.events_delta},
     {"combinations_delta",r.combinations_delta},{"bound_patterns_delta",r.bound_patterns_delta},
     {"events",m.events},{"advances",m.advances},{"work",m.work},{"combinations",m.combinations},{"states",m.states},
@@ -50,6 +54,7 @@ bool write_native_chart_session_response(FILE* output,const char* verb,const cha
     {"checked_upper_bound_available",r.checked_upper_bound_available},{"checked_upper_bound",r.checked_upper_bound},
     {"checked_actual_ua",r.checked_ua},{"checked_witness_current",r.checked_witness_current},
     {"checked_output_slot",r.checked_output_slot},{"checked_output_generation",r.checked_output_generation},
+    {"checked_source_slot",r.checked_source_slot},{"checked_source_generation",r.checked_source_generation},
     {"finish_attempted",r.finish_attempted},{"finish_admitted",r.finish_admitted},
     {"last_finish_published",o.published},{"last_finish_verified",o.verified},{"last_finish_total",o.verification.score},
     {"last_finish_actual_ua",o.verification.ua_score},{"last_finish_source_verified",o.source_verified},
@@ -60,6 +65,8 @@ bool write_native_chart_session_response(FILE* output,const char* verb,const cha
     {"max_work",o.policy.limits.max_work},{"max_combinations",o.policy.limits.max_combinations},
     {"max_states",o.policy.limits.max_states},{"max_patterns",o.policy.limits.max_patterns},
     {"max_nodes",o.policy.limits.max_nodes},{"max_edges",o.policy.limits.max_edges},{"max_outputs",o.policy.max_outputs},
+    {"extension_max_nodes",r.extension_policy.max_nodes},{"extension_max_edges",r.extension_policy.max_edges},
+    {"extension_max_work",r.extension_policy.max_work},
     {"controller_limit_bytes",o.controller.limit_bytes},{"controller_current_bytes",o.controller.current_bytes},
     {"controller_peak_bytes",o.controller.peak_bytes},{"scratch_limit_bytes",o.scratch.limit_bytes},
     {"scratch_current_bytes",o.scratch.current_bytes},{"scratch_peak_bytes",o.scratch.peak_bytes},
@@ -69,7 +76,7 @@ bool write_native_chart_session_response(FILE* output,const char* verb,const cha
     {"reserved_bytes",o.reserved_bytes},{"operation_ns",o.total_ns}
   };
   for(const auto& f:fields)if(!row.u64(f.name,f.value))return false;
-  return row.finish();
+  return row.finish()&&(accepted||fflush(output)==0);
 }
 bool write_native_chart_frontier_response(FILE* output,const char* name,const native_chart_frontier_page& page,
     bool accepted,const error& problem) noexcept {
