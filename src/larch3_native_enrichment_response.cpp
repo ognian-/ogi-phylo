@@ -1,5 +1,6 @@
 #include "larch3_native_enrichment_response.hpp"
 #include "larch3_retained_enrichment_response.hpp"
+#include "larch3_chart_seed_response.hpp"
 #include <ogi_phylo/larch3_native_enrichment.hpp>
 #include <ogi/io/stdio_row.hpp>
 
@@ -97,7 +98,8 @@ bool write_retained_enrichment_rows(FILE* output,const char* family_name,const n
   const auto& s=p.selection;const auto& h=p.retained_enrichment;const auto& shared=h.preparation;const auto& j=p.retained_joint;
   const auto& limits=policy.selection;const auto& enrich=policy.retained_enrichment;const auto& joint=policy.retained_joint;
   ogi::io::stdio_row summary{output};
-  if(!summary.begin(names.summary,family_name)||fprintf(output," scope=%s rank_scope=structural_heuristic rf_scope=invocation_fixed_scaffold_family",names.scope)<0)return false;
+  if(!summary.begin(names.summary,family_name)||fprintf(output," scope=%s rank_scope=structural_heuristic rf_scope=invocation_fixed_scaffold_family",names.scope)<0||
+      !detail::chart_seed_fields(summary,joint.chart,j.chart,"rf_chart_",consistent))return false;
   const field values[]{
     {"retained_frame_available",p.retained_frame_available},{"retained_contains_baseline",p.retained_contains_baseline},
     {"retained_frame_nodes",p.retained_frame_nodes},{"retained_frame_edges",p.retained_frame_edges},{"retained_check_work",p.retained_check_work},
@@ -132,6 +134,10 @@ bool write_retained_enrichment_rows(FILE* output,const char* family_name,const n
     {"rf_active_classes",j.active_classes},{"rf_active_columns",j.active_columns},{"rf_original_classes",j.original_classes},
     {"rf_chart_attempted",j.chart.attempted},{"rf_chart_completed",j.chart.completed},{"rf_chart_optimal",j.chart.optimal},
     {"rf_chart_work",j.chart.work},{"rf_chart_states",j.chart.states},{"rf_chart_combinations",j.chart.combinations},
+    {"rf_chart_preparation_work",j.chart.preparation_work},{"rf_chart_search_work",j.chart.search_work},
+    {"rf_chart_seed_work",j.chart.seed_work},{"rf_chart_bound_work",j.chart.bound_work},{"rf_chart_frontier_work",j.chart.frontier_work},
+    {"rf_chart_seeded_nodes",j.chart.seeded_nodes},{"rf_chart_completed_nodes",j.chart.completed_nodes},
+    {"rf_chart_patterns",j.chart.patterns},{"rf_chart_profile_bytes",j.chart.profile_bytes},{"rf_chart_backpointer_bytes",j.chart.backpointer_bytes},
     {"rf_chart_materialization_work",j.chart.materialization_work},{"rf_preparation_work",j.preparation_work},{"rf_profile_work",j.profile_work},{"rf_expansion_work",j.expansion_work},
     {"rf_independent_materialization_work",j.chart.independent_materialization_work},
     {"rf_winner_assignment_ns",j.winner_assignment.total_ns},{"rf_winner_verification_ns",j.winner_verification.total_ns},

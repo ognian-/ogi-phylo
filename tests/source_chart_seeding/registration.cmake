@@ -1,0 +1,22 @@
+add_executable(test_source_chart_seed_original tests/source_chart_seeding/seed.cpp)
+target_link_libraries(test_source_chart_seed_original PRIVATE ogi_phylo)
+add_test(NAME SourceChartSeeding_Original COMMAND test_source_chart_seed_original)
+set_tests_properties(SourceChartSeeding_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+add_executable(test_source_chart_caps_original tests/source_chart_seeding/caps.cpp)
+target_link_libraries(test_source_chart_caps_original PRIVATE ogi_phylo)
+add_test(NAME SourceChartSeedingCaps_Original COMMAND test_source_chart_caps_original)
+set_tests_properties(SourceChartSeedingCaps_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+add_executable(test_source_chart_fallback_original tests/source_chart_seeding/fallback.cpp)
+target_link_libraries(test_source_chart_fallback_original PRIVATE ogi_phylo)
+add_test(NAME SourceChartSeedingFallback_Original COMMAND test_source_chart_fallback_original)
+set_tests_properties(SourceChartSeedingFallback_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+add_test(NAME SourceChartSeedingFrontend_Original
+  COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/source_chart_seeding/frontend.py
+    --executable $<TARGET_FILE:larch3>
+    --fixture-helper $<TARGET_FILE:test_source_chart_seed_original>)
+set_tests_properties(SourceChartSeedingFrontend_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)
+add_executable(source_chart_seeding_probe_original tests/source_chart_seeding/probe.cpp)
+target_link_libraries(source_chart_seeding_probe_original PRIVATE ogi_phylo)
+# Manual caller-path probe; no dataset-specific CTest.

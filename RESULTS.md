@@ -22805,3 +22805,30 @@ compact-expression consumers before retiring active legacy routes; retain
 unresolved-original construction provenance cold; plan explicit adequate 20C
 node/work limits. See [guide](docs/RS-AUTOMATIC-RICH.md) and
 [qualification](../ogi-phylo-results/rs-rich-splits.zry6l6ff/RESULTS.md).
+
+
+## Whole-Source chart seeding and startmat certification — 2026-11-21
+
+First-parse seeding, recursive deterministic singleton reuse and exact unit
+reductions now advance the full ordinary Source chart while preserving all
+alternatives, original patterns/weights/reference-UA and objective fallback.
+Captured controls, historical first-parse UB and phase/copy diagnostics are
+exposed through existing native surfaces. Fifty unique affected cases qualify
+in each Release/ASan (leak detection enabled)/nonrecovering UBSan profile, with separate Source
+and test reviews and a preserved cap-oracle failure/affected-only repair.
+
+The actual startmat Source (63,245 nodes and 128,866 edges) completes unpartitioned on all 14,966
+patterns under declared limits of 60 billion WORK and 2 GiB for the owner: exact Source minimum 59,447,
+owned independently checked 59,447 / UA 2. Original observations/reference, literal
+records and Source membership pass. Process 311.310 s/RSS 587.1 MiB, max frontier 2,
+chart WORK 44.220 billion; first parse 59,449. The previously carried score is recovered,
+not improved. At equal 2 billion both modes still censor during seed; the new path
+reaches 31,430 states versus 13,426. d1/d4 remain 11,870 / UA 0 and 14,244 / UA 0, with
+complete new/reference process times 1.167/2.169 s and 1.718/3.472 s. These are single
+observations, not a full legacy startmat timing comparison.
+
+Next: purpose-specific relaxation work, dense profile/copy cost and whole
+publication; new profitable productions guided by actual global cost. This
+Source span is certified, not unrestricted tree space or full RS/non-ML parity.
+No Source restriction, partition, seedtree, campaign credit, new goal or push.
+[Delivery/evidence](../ogi-phylo-results/source-chart-seeding.hcq3pczr/RESULTS.md).

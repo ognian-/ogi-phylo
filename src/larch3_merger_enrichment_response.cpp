@@ -1,5 +1,6 @@
 #include "larch3_merger_enrichment_response.hpp"
 #include "larch3_retained_enrichment_response.hpp"
+#include "larch3_chart_seed_response.hpp"
 #include <ogi_phylo/larch3_merger_enrichment.hpp>
 #include <ogi/io/stdio_row.hpp>
 namespace ogi_phylo::larch3 {
@@ -59,6 +60,8 @@ bool policy_row(FILE* output,const char* name,const native_enrichment_admission_
     {"owner_limit_bytes",c.chart_bytes},{"role_limit_bytes",c.role_bytes},{"raw_limit_bytes",c.retained_bytes},{"aggregate_limit_bytes",c.aggregate_bytes},
     {"chart_work_limit",c.chart.max_work},{"chart_state_limit",c.chart.max_states},{"chart_combination_limit",c.chart.max_combinations},
     {"chart_pattern_limit",c.chart.max_patterns},{"chart_node_limit",c.chart.max_nodes},{"chart_edge_limit",c.chart.max_edges},
+    {"chart_first_parse_seed_requested",c.chart.first_parse_seed},{"chart_singleton_reuse_requested",c.chart.singleton_reuse},
+    {"chart_unit_reductions_requested",c.chart.unit_reductions},
     {"assignment_work_limit",c.assignment.max_node_site_work},{"publication_work_limit",c.publication_work},
     {"emission_work_limit",c.emission_work},{"map_work_limit",c.map_work},{"work_soft_limit",f.work_soft_limit},{"peak_soft_limit",f.peak_soft_limit},
     {"pressure_max_selected",f.pressure_max_selected},{"pressure_max_outcomes",f.pressure_max_outcomes},
@@ -92,7 +95,8 @@ bool checkpoint_budget_row(FILE* output,const char* name,uint64_t ordinal,const 
     {"scratch_peak_bytes",b.scratch_peak_bytes},{"copy_bytes",b.copy_bytes},{"allocations",b.allocations}};
   return fields(row,cells,sizeof(cells)/sizeof(*cells));
 }
-bool checkpoint_row(FILE* output,const char* name,const native_enrichment_admission_trial& t,bool consistent) noexcept {
+bool checkpoint_row(FILE* output,const char* name,const native_enrichment_admission_trial& t,
+    const dag_fitch_chart_limits& requested,bool consistent) noexcept {
   const auto& c=t.feedback;
   const bool valid=consistent&&!semantic_error(c.problem.code)&&!semantic_error(c.publication_error.code)&&
     c.status!=native_enrichment_checkpoint_status::invalid;
@@ -103,7 +107,8 @@ bool checkpoint_row(FILE* output,const char* name,const native_enrichment_admiss
   ogi::io::stdio_row row{output};
   if(!row.begin("merger_enrich_global",name)||fprintf(output,
       " scope=checkpoint_actual_whole_source generation_scope=call_local_tag publication_scope=historical_native_checkpoint status=%s stage=%s cost_scope=%s",
-      checkpoint_status(c.status),checkpoint_stage(c.stage),valid&&c.cost_complete?"complete_checkpoint":c.attempted?"censored_prefix":"unavailable")<0)return false;
+      checkpoint_status(c.status),checkpoint_stage(c.stage),valid&&c.cost_complete?"complete_checkpoint":c.attempted?"censored_prefix":"unavailable")<0||
+      !detail::chart_seed_fields(row,requested,c.chart,"chart_",valid))return false;
   const field cells[]{
     {"ordinal",t.ordinal},{"candidate_generation",t.candidate_generation},{"generation",c.generation},{"current_candidate",current},
     {"scheduled",t.feedback_scheduled},{"attempted",t.feedback_attempted},{"report_attempted",c.attempted},
@@ -120,6 +125,11 @@ bool checkpoint_row(FILE* output,const char* name,const native_enrichment_admiss
     {"frontier_inspection_complete",c.frontiers.completed},{"all_nonua_frontiers_complete",c.frontiers.all_nonua_frontiers_complete},
     {"chart_initialized",c.chart.initialized},{"chart_completed",c.chart.completed},{"chart_optimal",c.chart.optimal},{"chart_witness_available",c.chart.witness_available},
     {"chart_patterns",c.chart.patterns},{"chart_states",c.chart.states},{"chart_combinations",c.chart.combinations},{"chart_profile_basis",c.chart.profile_basis},
+    {"chart_phase",uint64_t(c.chart.phase)},{"chart_terminal",c.chart.terminal},{"chart_paused",c.chart.paused},{"chart_quota_reached",c.chart.quota_reached},
+    {"chart_preparation_work",c.chart.preparation_work},{"chart_search_work",c.chart.search_work},
+    {"chart_seed_work",c.chart.seed_work},{"chart_bound_work",c.chart.bound_work},{"chart_frontier_work",c.chart.frontier_work},
+    {"chart_seeded_nodes",c.chart.seeded_nodes},{"chart_completed_nodes",c.chart.completed_nodes},
+    {"chart_profile_bytes",c.chart.profile_bytes},{"chart_backpointer_bytes",c.chart.backpointer_bytes},
     {"frontier_rows",c.frontiers.frontier_rows},{"max_frontier_rows",c.frontiers.max_frontier_rows},
     {"frontier_complete_nodes",c.frontiers.complete_nodes},{"frontier_unstarted_nodes",c.frontiers.unstarted_nodes},
     {"price_work",c.price.work},{"chart_work",c.chart.work},{"chart_materialization_work",c.chart.materialization_work},
@@ -279,7 +289,7 @@ bool write_merger_enrichment_response(FILE* output,const char* family_name,const
     if(!fields(trial,cells,sizeof(cells)/sizeof(*cells)))return false;
     if(!proposal_row(output,family_name,t,consistent))return false;
     if(feedback.mode!=native_enrichment_feedback_mode::off){
-      if((t.feedback_scheduled||t.feedback_attempted||t.feedback.attempted)&&!checkpoint_row(output,family_name,t,consistent))return false;
+      if((t.feedback_scheduled||t.feedback_attempted||t.feedback.attempted)&&!checkpoint_row(output,family_name,t,checkpoint.chart,consistent))return false;
       if(!feedback_row(output,family_name,t,feedback.mode,consistent))return false;
     }
   }

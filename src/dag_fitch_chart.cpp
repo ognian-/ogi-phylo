@@ -1,6 +1,7 @@
 #include <ogi_phylo/dag_fitch_chart.hpp>
 #include <ogi/fallible_sort_u64.hpp>
 #include "sampling_plan.hpp"
+#include "dag_fitch_chart_unit.hpp"
 namespace ogi_phylo {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
@@ -15,6 +16,12 @@ struct chart_meter {
 };
 bool sum(uint64_t& out,uint64_t n,error& err) noexcept {
  return checked_add(out,n,out)||fail(err,errc::overflow,0,"native DAG chart count overflow");
+}
+void record_copies(dag_fitch_chart_metrics& m,uint64_t ob,uint64_t oa,uint64_t sb,uint64_t sa) noexcept {
+ uint64_t a{},delta{};
+ if(ob==none||oa==none||sb==none||sa==none||oa<ob||sa<sb||
+    !checked_add(oa-ob,sa-sb,delta)||!checked_add(m.copy_bytes,delta,a))m.copy_bytes=none;
+ else m.copy_bytes=a;
 }
 uint64_t hash_step(uint64_t hash,uint64_t x) noexcept {
  for(unsigned i=0;i<8;++i){hash=(hash^(x&255))*1099511628211ULL;x>>=8;}return hash;
@@ -44,13 +51,13 @@ struct chart_candidate {uint64_t source{},baseline{},profile_begin{none},profile
 struct chart_frontier {uint64_t begin{},count{};};
 struct chart_node_progress {
  uint64_t groups{},combinations{},deduplicated{},relaxed_inside{},coherent_inside{};
- bool started{},complete{},coherent_available{},active{};
+ bool started{},complete{},coherent_available{},active{},deterministic{};
 };
 }
 struct dag_fitch_chart::state {
  const graph* source;const graph* observations;memory_budget* owner;dag_fitch_chart_limits limits;
  dag_fitch_chart_metrics m{};error last_error{};
- buffer<uint64_t> source_leaves,observation_leaves,leaf_rank,seed,active_nodes,active_rank;
+ buffer<uint64_t> source_leaves,observation_leaves,leaf_rank,seed,active_nodes,active_rank,seed_nodes;
  buffer<uint8_t> terminal_masks;
  buffer<chart_pattern> patterns;buffer<sparse_state> sparse;buffer<boundary_counts> outside_counts;
  buffer<chart_candidate> candidates;buffer<chart_choice> choices;buffer<uint8_t> masks;buffer<chart_frontier> frontiers;
@@ -61,11 +68,12 @@ struct dag_fitch_chart::state {
  uint64_t best_edge{none},best_state{none};
  state(const graph& s,const graph& o,memory_budget& memory,dag_fitch_chart_limits l,const dag_fitch_chart_boundary* boundary) noexcept:
   source{&s},observations{&o},owner{&memory},limits{l},source_leaves{memory},observation_leaves{memory},
-  leaf_rank{memory},seed{memory},active_nodes{memory},active_rank{memory},terminal_masks{memory},patterns{memory},sparse{memory},outside_counts{memory},candidates{memory},choices{memory},masks{memory},frontiers{memory},
+  leaf_rank{memory},seed{memory},active_nodes{memory},active_rank{memory},seed_nodes{memory},terminal_masks{memory},patterns{memory},sparse{memory},outside_counts{memory},candidates{memory},choices{memory},masks{memory},frontiers{memory},
   node_progress{memory},active_options{memory},active_picked{memory},active_profile{memory},active_offsets{memory},active_digits{memory},active_index{memory}{
   limits.cancellation={};m.attempted=true;m.nodes=s.nodes.size();m.edges=s.edges.size();m.sites=o.reference_sequence.size;
   if(boundary){m.objective=dag_fitch_chart_objective::fixed_exterior_graft;m.outside_constant=boundary->outside_constant;
    m.boundary_columns=boundary->columns;relaxed_total=boundary->outside_constant;}
+  m.first_parse_seed=!boundary&&l.first_parse_seed;m.singleton_reuse=!boundary&&l.singleton_reuse;m.unit_reductions=l.unit_reductions;
  }
  void report() noexcept {
   m.patterns=patterns.size();m.states=candidates.size();m.profile_bytes=masks.size();
@@ -74,7 +82,7 @@ struct dag_fitch_chart::state {
   m.terminal_mask_payload_bytes=terminal_masks.size();
   m.backpointer_bytes=choices.size()*sizeof(chart_choice);m.owner_current_bytes=owner->current();m.owner_peak_bytes=owner->peak();
   m.current_node=none;m.current_pattern=none;
-  if(m.phase==dag_fitch_chart_phase::seed&&seed_at)m.current_node=walk_node(seed_at-1);
+  if(m.phase==dag_fitch_chart_phase::seed&&seed_at)m.current_node=seed_node(seed_at-1);
   if(m.phase==dag_fitch_chart_phase::frontier&&full_at)m.current_node=walk_node(full_at-1);
   if(m.phase==dag_fitch_chart_phase::root||m.phase==dag_fitch_chart_phase::seed_root)m.current_node=source->root;
   if(m.phase==dag_fitch_chart_phase::relaxation)m.current_pattern=m.bound_patterns_completed;
@@ -89,12 +97,15 @@ struct dag_fitch_chart::state {
  }
  uint64_t walk_size() const noexcept {return m.profile_basis?active_nodes.size():source->topological.size();}
  uint64_t walk_node(uint64_t i) const noexcept {return m.profile_basis?active_nodes[size_t(i)]:source->topological[size_t(i)];}
+ uint64_t seed_size() const noexcept {return m.first_parse_seed?seed_nodes.size():walk_size();}
+ uint64_t seed_node(uint64_t i) const noexcept {return m.first_parse_seed?seed_nodes[size_t(i)]:walk_node(i);}
  bool terminal(uint64_t id) const noexcept {return leaf_rank[size_t(id)]!=none;}
  uint64_t plane_row(uint64_t id) const noexcept {return m.profile_basis?active_rank[size_t(id)]:id;}
  bool structure(chart_meter&) noexcept;
  bool prepare_profiles(memory_budget&,chart_meter&,dag_fitch_chart_profile_basis) noexcept;
  bool profile(const graph&,buffer<uint64_t>&,chart_meter&) noexcept;
  bool prepare(memory_budget&,chart_meter&,const dag_fitch_chart_boundary*) noexcept;
+ bool plan_seeds(memory_budget&,chart_meter&) noexcept;
  bool append_pattern(const sparse_state*,uint64_t,uint8_t,uint64_t,uint64_t,buffer<uint64_t>&,uint64_t&,chart_meter&) noexcept;
  bool leaf_mask(uint64_t rank,uint64_t pattern,uint8_t& mask,chart_meter& w) const noexcept {
   if(m.profile_basis){if(!w.take())return false;mask=terminal_masks[size_t(pattern*m.profile_terminals+rank)];return true;}
@@ -207,6 +218,54 @@ bool dag_fitch_chart::state::structure(chart_meter& w) noexcept {
  }
  return true;
 }
+bool dag_fitch_chart::state::plan_seeds(memory_budget& scratch,chart_meter& w) noexcept {
+ if(m.first_parse_seed){
+  const auto before=m.work;
+  struct observe {uint64_t& result;const uint64_t& work;uint64_t before;~observe(){result=work-before;}} observed{m.seed_selection_work,m.work,before};
+  buffer<uint8_t> selected{scratch,true};buffer<uint64_t> pending{scratch,true};
+  if(!selected.resize(source->nodes.size(),w.err)||!w.take()||!pending.push(source->root,w.err))return false;
+  scratch.note_copy(sizeof(uint64_t));
+  uint64_t selected_count{};
+  while(!pending.empty()){
+   if(!w.take())return false;const auto id=pending[pending.size()-1];pending.pop();
+   if(id>=source->nodes.size()||selected[size_t(id)])return fail(w.err,errc::invalid_graph,id,"chart first production is not a Source TREE");
+   selected[size_t(id)]=1;++selected_count;if(terminal(id))continue;
+   const auto& node=source->nodes[id];
+   for(uint64_t at=0;at<node.outgoing_count;){
+    if(!w.take())return false;const auto edge_id=source->outgoing[node.outgoing_begin+at];const auto& edge=source->edges[edge_id];
+    if(!pending.push(edge.child,w.err))return false;
+    scratch.note_copy(sizeof(uint64_t));
+    ++at;while(at<node.outgoing_count&&source->edges[source->outgoing[node.outgoing_begin+at]].clade==edge.clade){if(!w.take())return false;++at;}
+   }
+  }
+  for(const auto id:source_leaves){if(!w.take())return false;if(!selected[size_t(id)])return fail(w.err,errc::invalid_graph,id,"chart first Source TREE misses an original named leaf");}
+  for(const auto id:source->topological){
+   if(!w.take())return false;if(!selected[size_t(id)])continue;
+   if(!seed_nodes.push(id,w.err))return false;owner->note_copy(sizeof(id));
+  }
+  if(seed_nodes.size()!=selected_count||seed_nodes.empty()||seed_nodes[0]!=source->root)
+   return fail(w.err,errc::invalid_graph,0,"chart first Source TREE order is incomplete");
+ }
+ if(m.singleton_reuse){
+  const auto before=m.work;
+  struct observe {uint64_t& result;const uint64_t& work;uint64_t before;~observe(){result=work-before;}} observed{m.deterministic_work,m.work,before};
+  for(size_t at=walk_size();at;--at){
+   if(!w.take())return false;const auto id=walk_node(at-1);if(id==source->root)continue;
+   const auto& node=source->nodes[id];auto& progress=node_progress[id];bool deterministic=terminal(id);
+   if(!deterministic&&node.outgoing_count==progress.groups){
+    deterministic=true;
+    for(uint64_t j=0;j<node.outgoing_count;++j){if(!w.take())return false;
+     const auto child=source->edges[source->outgoing[node.outgoing_begin+j]].child;
+     if(!node_progress[child].deterministic)deterministic=false;
+    }
+   }
+   progress.deterministic=deterministic;if(deterministic)++m.deterministic_nodes;
+  }
+ }
+ if(!seed_size()||seed_size()>walk_size())return fail(w.err,errc::invalid_graph,0,"chart seed plan has an invalid extent");
+ m.seed_planned_nodes=seed_size()-1;m.seed_skipped_nodes=walk_size()-seed_size();m.seed_plan_ready=true;
+ seed_at=seed_size();full_at=walk_size();return true;
+}
 bool dag_fitch_chart::state::prepare(memory_budget& scratch_memory,chart_meter& w,const dag_fitch_chart_boundary* boundary) noexcept {
  if(!profile(*source,source_leaves,w)||!profile(*observations,observation_leaves,w))return false;
  int cmp{};
@@ -266,12 +325,13 @@ bool dag_fitch_chart::state::prepare(memory_budget& scratch_memory,chart_meter& 
    if(!sum(outside_counts[retained].masks[outside],1,w.err))return false;
   }
  }
- seed_at=full_at=source->topological.size();
  m.seed_mask_payload_upper_available=checked_mul(source->nodes.size()-m.leaves-1,patterns.size(),m.seed_mask_payload_upper);
  m.pattern_descriptors_ready=true;m.boundary_ready=boundary!=nullptr;
+ if(!plan_seeds(scratch_memory,w))return false;
  m.initialized=true;m.status=dag_fitch_chart_status::ready;m.phase=dag_fitch_chart_phase::seed;return true;
 }
 bool dag_fitch_chart::state::prepare_profiles(memory_budget& scratch_memory,chart_meter& w,dag_fitch_chart_profile_basis input) noexcept {
+ m.first_parse_seed=false;m.singleton_reuse=false;
  if(!source->finalized||!source->memory||source->root>=source->nodes.size())return fail(w.err,errc::invalid_graph,0,"chart profile Source is unavailable");
  const auto& ua=source->nodes[source->root];
  if(ua.kind!=node_kind::ua||ua.genome.id||ua.genome.count||!ua.outgoing_count)return fail(w.err,errc::unsupported,source->root,"chart profiles require ordinary reference UA");
@@ -341,9 +401,10 @@ bool dag_fitch_chart::state::prepare_profiles(memory_budget& scratch_memory,char
   if(!mask||mask>15)return fail(w.err,errc::invalid_graph,cell,"chart terminal mask must be1..15");
   if(!terminal_masks.push(mask,w.err))return false;owner->note_copy(sizeof(mask));
  }
- seed_at=full_at=walk_size();
  m.seed_mask_payload_upper_available=checked_mul(walk_size()-input.terminal_count-1,patterns.size(),m.seed_mask_payload_upper);
- m.pattern_descriptors_ready=m.profile_basis_ready=true;m.initialized=true;m.status=dag_fitch_chart_status::ready;m.phase=dag_fitch_chart_phase::seed;
+ m.pattern_descriptors_ready=m.profile_basis_ready=true;
+ if(!plan_seeds(scratch_memory,w))return false;
+ m.initialized=true;m.status=dag_fitch_chart_status::ready;m.phase=dag_fitch_chart_phase::seed;
  return true;
 }
 bool dag_fitch_chart::state::combine(const chart_choice* picked,size_t count,buffer<uint8_t>& profile,
@@ -351,6 +412,17 @@ bool dag_fitch_chart::state::combine(const chart_choice* picked,size_t count,buf
  baseline=0;hash=1469598103934665603ULL;share=count!=0;
  if(!combination(w)||!profile.resize(patterns.size(),w.err))return false;
  for(size_t j=0;j<count;++j)if(!w.take()||!sum(baseline,candidates[picked[j].state].baseline,w.err))return false;
+ if(m.unit_reductions&&count==2){
+  for(uint64_t p=0;p<patterns.size();++p){
+   uint8_t a{},b{},mask{};uint64_t delta{};
+   if(!read_mask(picked[0].state,p,a,w)||!read_mask(picked[1].state,p,b,w)||!w.take(3)||
+      !dag_fitch_chart_unit::binary_masks(a,b,mask,delta,w.err))return false;
+   if(delta&&!sum(baseline,patterns[p].weight,w.err))return false;
+   profile[p]=mask;share=share&&mask==a;hash=hash_step(hash,mask);
+   if(!sum(m.binary_join_patterns,1,w.err))return false;
+  }
+  return true;
+ }
  for(uint64_t p=0;p<patterns.size();++p){uint64_t frequency[4]{};uint8_t first{};
   for(size_t j=0;j<count;++j){uint8_t mask{};if(!read_mask(picked[j].state,p,mask,w)||!w.take(4))return false;
    if(!j)first=mask;
@@ -430,6 +502,7 @@ bool dag_fitch_chart::initialize_profiles(const graph& source,memory_budget& own
  if(!allocation){out.status=dag_fitch_chart_status::incomplete;out.stop=dag_fitch_chart_stop::memory_limit;return false;}
  memory_=&owner;state_=::new(allocation) state{source,source,owner,limits,nullptr};auto& s=*state_;
  s.m.profile_basis=true;s.m.profile_offset=input.fixed_offset;s.relaxed_total=input.fixed_offset;
+ s.m.first_parse_seed=false;s.m.singleton_reuse=false;
  const auto oc=owner.tracked_copy_bytes(),qc=scratch.tracked_copy_bytes(),before=s.m.work;bool valid{};
  {const auto began=clock_ns();const load_options options{.memory=&scratch,.max_nodes=limits.max_nodes,.max_edges=limits.max_edges};
   valid=validate_semantics(source,options,err);s.m.validation_ns=clock_ns()-began;
@@ -437,8 +510,7 @@ bool dag_fitch_chart::initialize_profiles(const graph& source,memory_budget& own
  if(valid){chart_meter w{s.m,s.limits,err,limits.cancellation};valid=s.prepare_profiles(scratch,w,input);}
  s.m.preparation_work=s.m.work-before;s.diagnose(err);
  if(!s.m.initialized){s.m.phase=dag_fitch_chart_phase::stopped;s.last_error=err;}
- const auto owner_after=owner.tracked_copy_bytes(),scratch_after=scratch.tracked_copy_bytes();
- if(oc==none||qc==none||owner_after==none||scratch_after==none||!checked_add(owner_after-oc,scratch_after-qc,s.m.copy_bytes))s.m.copy_bytes=none;
+ record_copies(s.m,oc,owner.tracked_copy_bytes(),qc,scratch.tracked_copy_bytes());
  s.report();out=s.m;
  return valid||(err.code==errc::none&&s.m.status==dag_fitch_chart_status::incomplete);
 }
@@ -479,7 +551,7 @@ bool dag_fitch_chart::initialize_impl(const graph& source,const graph& observati
  if(valid){chart_meter w{s.m,s.limits,err,limits.cancellation};valid=s.prepare(scratch_memory,w,boundary);}
  s.m.preparation_work=s.m.work-work_before;s.diagnose(err);
  if(!s.m.initialized){s.m.phase=dag_fitch_chart_phase::stopped;s.last_error=err;}
- s.m.copy_bytes=owner.tracked_copy_bytes()-owner_copies+scratch_memory.tracked_copy_bytes()-scratch_copies;
+ record_copies(s.m,owner_copies,owner.tracked_copy_bytes(),scratch_copies,scratch_memory.tracked_copy_bytes());
  s.report();out=s.m;
  return valid||(err.code==errc::none&&s.m.status==dag_fitch_chart_status::incomplete);
 }
@@ -505,10 +577,10 @@ bool dag_fitch_chart::seed_witness(memory_budget& scratch_memory,dag_fitch_chart
  if(!state_||!state_->m.initialized)return fail(err,errc::invalid_graph,0,"native DAG chart is not initialized");
  auto& s=*state_;
  if(s.m.witness_available){out=s.m;err={};return true;}
- if(s.m.seeded_nodes>=s.walk_size())return fail(err,errc::invalid_graph,0,"native DAG chart seed cursor is invalid");
+ if(s.m.seeded_nodes>=s.seed_size())return fail(err,errc::invalid_graph,0,"native DAG chart seed cursor is invalid");
  // Exactly one event for every unseeded non-UA node plus UA closure. advance
  // may stop earlier at a captured cap; never spend a relaxation/frontier event.
- return advance(s.walk_size()-s.m.seeded_nodes,scratch_memory,out,err,stop);
+ return advance(s.seed_size()-s.m.seeded_nodes,scratch_memory,out,err,stop);
 }
 bool dag_fitch_chart::solve(memory_budget& scratch_memory,dag_fitch_chart_metrics& out,error& err,ogi::stop_token stop) noexcept {
  if(!state_||!state_->m.initialized)return fail(err,errc::invalid_graph,0,"native DAG chart is not initialized");
@@ -536,7 +608,7 @@ bool dag_fitch_chart::advance(uint64_t quota,memory_budget& scratch_memory,dag_f
   ++closed;
  }
  s.m.search_work+=s.m.work-before;
- s.m.copy_bytes+=memory_->tracked_copy_bytes()-oc+scratch_memory.tracked_copy_bytes()-qc;
+ record_copies(s.m,oc,memory_->tracked_copy_bytes(),qc,scratch_memory.tracked_copy_bytes());
  s.m.quota_reached=closed==quota&&s.m.phase!=dag_fitch_chart_phase::complete&&s.m.phase!=dag_fitch_chart_phase::stopped;
  s.report();out=s.m;
  return err.code==errc::none;
@@ -654,10 +726,11 @@ bool dag_fitch_chart::state::seed_event(memory_budget&,chart_meter& w) noexcept 
   const auto edge_id=source->outgoing[source->nodes[source->root].outgoing_begin];
   const auto before=m.combinations;const bool okay=consider_root(edge_id,seed[source->edges[edge_id].child],w);
   node_progress[source->root].combinations+=m.combinations-before;
+  if(okay&&m.first_parse_seed){m.first_parse_value=m.best_score;m.first_parse_value_available=true;}
   if(okay)m.phase=dag_fitch_chart_phase::relaxation;
   return okay;
  }
- const auto node_id=walk_node(seed_at-1);const auto& n=source->nodes[node_id];
+ const auto node_id=seed_node(seed_at-1);const auto& n=source->nodes[node_id];
  auto& picked=active_picked;auto& profile=active_profile;picked.clear();
  uint64_t id=none,baseline{},hash{};bool share{};const auto before=m.combinations;
  bool okay{};
@@ -686,6 +759,29 @@ bool dag_fitch_chart::state::relaxed_event(memory_budget& scratch_memory,chart_m
   if(terminal(node_id)){uint8_t mask{};if(!leaf_mask(leaf_rank[node_id],pattern,mask,w))return false;
    for(unsigned state=0;state<4;++state){if(!w.take())return false;
    plane[plane_row(node_id)*4+state]=(mask&(1u<<state))?0:none;}
+  }else if(m.unit_reductions){
+   uint64_t totals[4]{};
+   for(uint64_t at=0;at<n.outgoing_count;){
+    const auto group=source->edges[source->outgoing[n.outgoing_begin+at]].clade;
+    uint64_t best[4]{none,none,none,none};
+    do {
+     // Four child minima, four unit closures and four group-minimum cells.
+     if(!w.take(12))return false;
+     const auto child=source->edges[source->outgoing[n.outgoing_begin+at]].child;
+     const auto offset=plane_row(child)*4;
+     const uint64_t inside[4]{plane[offset],plane[offset+1],plane[offset+2],plane[offset+3]};uint64_t closed[4]{};
+     if(!dag_fitch_chart_unit::close_unit_edge(inside,closed,w.err))return false;
+     if(!sum(m.unit_edge_reductions,1,w.err))return false;
+     for(unsigned parent=0;parent<4;++parent)if(closed[parent]<best[parent])best[parent]=closed[parent];
+     ++at;
+    }while(at<n.outgoing_count&&source->edges[source->outgoing[n.outgoing_begin+at]].clade==group);
+    for(unsigned parent=0;parent<4;++parent){
+     if(best[parent]==none)return fail(w.err,errc::invalid_graph,node_id,"chart relaxed child group has no finite realization");
+     if(!sum(totals[parent],best[parent],w.err))return false;
+    }
+   }
+   const auto offset=plane_row(node_id)*4;
+   for(unsigned parent=0;parent<4;++parent)plane[offset+parent]=totals[parent];
   }else {
    for(unsigned parent=0;parent<4;++parent){uint64_t total{};
     for(uint64_t at=0;at<n.outgoing_count;){const auto group=source->edges[source->outgoing[n.outgoing_begin+at]].clade;uint64_t best=none;
@@ -795,17 +891,19 @@ bool dag_fitch_chart::state::frontier_event(uint64_t node_id,memory_budget&,char
 bool dag_fitch_chart::state::next_frontier_node(chart_meter& w) noexcept {
  while(full_at){const auto node_id=walk_node(full_at-1);
   if(node_id==source->root){--full_at;continue;}
-  if(!terminal(node_id))return true;
+  const bool reuse=!terminal(node_id)&&m.singleton_reuse&&node_progress[node_id].deterministic&&seed[node_id]!=none;
+  if(!terminal(node_id)&&!reuse)return true;
   if(!w.take())return false;
   frontiers[node_id]={seed[node_id],1};
   node_progress[node_id].started=node_progress[node_id].complete=true;++m.completed_nodes;--full_at;
+  if(reuse)++m.singleton_frontiers;
  }
  m.phase=dag_fitch_chart_phase::root;node_progress[source->root].started=true;return true;
 }
 bool dag_fitch_chart::state::step_event(memory_budget& scratch_memory,chart_meter& w) noexcept {
  for(;;){event_phase=m.phase;
   if(m.phase==dag_fitch_chart_phase::seed){
-   while(seed_at&&walk_node(seed_at-1)==source->root)--seed_at;
+   while(seed_at&&seed_node(seed_at-1)==source->root)--seed_at;
    if(!seed_at){m.phase=dag_fitch_chart_phase::seed_root;continue;}
    return seed_event(scratch_memory,w);
   }

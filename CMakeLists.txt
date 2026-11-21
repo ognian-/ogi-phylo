@@ -2311,6 +2311,7 @@ if(BUILD_TESTING)
   include(tests/active_scaffold_chart/registration.cmake)
   include(tests/ordinary_scaffold_round/registration.cmake)
   include(tests/global_chart_feedback/registration.cmake)
+  include(tests/source_chart_seeding/registration.cmake)
   include(tests/rs_auto_rich_original/registration.cmake)
 endif()
 

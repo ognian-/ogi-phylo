@@ -1,4 +1,5 @@
 #include "larch3_native_chart_portfolio_response.hpp"
+#include "larch3_chart_seed_response.hpp"
 #include <ogi_phylo/larch3_native_chart_portfolio.hpp>
 #include <ogi/io/stdio_row.hpp>
 
@@ -86,7 +87,8 @@ bool write_native_chart_portfolio_response(FILE* output,const char* name,const r
     const bool regional_whole=valid&&g.published&&g.whole_verified;
     ogi::io::stdio_row region{output};
     if(!region.begin("chart_portfolio_region",name)||fprintf(output," checkpoint_scope=historical_verified_region producer=%s chart_stop=%s",
-        producer_name(g.producer),chart_stop_name(c.stop))<0)return false;
+        producer_name(g.producer),chart_stop_name(c.stop))<0||
+        !detail::chart_seed_fields(region,limits.chart,c,"chart_",valid&&!semantic_error(g.deferred_error.code)))return false;
     const field cells[]{
       {"ordinal",i},{"source_slot",r.source_slot},{"source_generation",r.source_generation},{"witness_slot",r.witness_slot},{"witness_generation",r.witness_generation},
       {"source_root",r.roots[i]},{"witness_root",g.witness_carrier},{"part_leaves",g.part_leaves},
@@ -102,6 +104,8 @@ bool write_native_chart_portfolio_response(FILE* output,const char* name,const r
       {"chart_initialized",c.initialized},{"chart_completed",c.completed},{"chart_optimal",c.optimal},{"chart_status",uint64_t(c.status)},
       {"chart_phase",uint64_t(c.phase)},{"chart_work",c.work},{"chart_states",c.states},{"chart_combinations",c.combinations},
       {"chart_patterns",c.patterns},{"chart_events",c.events},{"chart_deduplicated",c.deduplicated},
+      {"chart_preparation_work",c.preparation_work},{"chart_seed_work",c.seed_work},{"chart_bound_work",c.bound_work},{"chart_frontier_work",c.frontier_work},
+      {"chart_seeded_nodes",c.seeded_nodes},{"chart_completed_nodes",c.completed_nodes},
       {"chart_profile_bytes",c.profile_bytes},{"chart_backpointer_bytes",c.backpointer_bytes},{"chart_owner_peak_bytes",c.owner_peak_bytes},
       {"coupled_score_available",chart_valid&&(c.witness_available||c.optimal)},{"coupled_score",c.best_score},
       {"coupled_lower_bound_available",chart_valid&&c.lower_bound_available},{"coupled_lower_bound",c.lower_bound},

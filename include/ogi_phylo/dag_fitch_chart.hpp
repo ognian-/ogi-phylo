@@ -11,6 +11,11 @@ struct dag_fitch_chart_limits {
   // returns false, errc::invalid_graph, status/stop=invalid, initialized=false.
   uint64_t max_work{600000000000ULL},max_combinations{1000000},max_states{1000000},max_patterns{1000000};
   uint64_t max_nodes{1000000},max_edges{4000000};ogi::stop_token cancellation{};
+  // First-parse and singleton reuse apply only to ordinary reference-UA charts;
+  // fixed-exterior/profile objectives keep the all-node seed/frontier path.
+  // All Source alternatives remain in relaxation/full-frontier enumeration.
+  // All controls off retains the general arithmetic and all-node reference.
+  bool first_parse_seed{true},singleton_reuse{true},unit_reductions{true};
 };
 struct dag_fitch_chart_metrics {
   dag_fitch_chart_status status{dag_fitch_chart_status::unavailable};dag_fitch_chart_stop stop{dag_fitch_chart_stop::none};
@@ -24,6 +29,18 @@ struct dag_fitch_chart_metrics {
   dag_fitch_chart_phase phase{dag_fitch_chart_phase::unavailable};
   uint64_t advances{},events{},seed_work{},bound_work{},frontier_work{},bound_patterns_completed{};
   uint64_t seeded_nodes{},completed_nodes{},current_node{__UINT64_MAX__},current_pattern{__UINT64_MAX__};
+  // Planned/seeded/skipped exclude UA. Selection/deterministic WORK are subsets
+  // of preparation_work. Deterministic nodes include terminals; singleton
+  // frontiers count reused INNER rows only. Binary patterns count complete
+  // two-child mask joins; unit-edge reductions count relaxed edge/class calls.
+  uint64_t seed_planned_nodes{},seed_skipped_nodes{},seed_selection_work{},deterministic_nodes{},deterministic_work{},singleton_frontiers{};
+  uint64_t binary_join_patterns{},unit_edge_reductions{};
+  // Historical first-parse UA value survives later full-frontier improvement.
+  // Available only after that selected parse's successful root closure.
+  uint64_t first_parse_value{};
+  // Mode flags describe an admitted owner; seed_plan_ready separately grants a
+  // complete planned walk. No mode flag grants a score/bound or completion.
+  bool first_parse_value_available{},seed_plan_ready{},first_parse_seed{},singleton_reuse{},unit_reductions{};
   uint64_t lower_bound{},relaxed_lower_bound{};
   bool paused{},terminal{},quota_reached{},lower_bound_available{},relaxation_complete{};
   // Preparation observations, available before seed/frontier enumeration.
@@ -175,10 +192,14 @@ class dag_fitch_chart {
       dag_fitch_chart_limits,dag_fitch_chart_profile_basis,
       dag_fitch_chart_metrics&,error&) noexcept;
   bool solve(memory_budget& scratch,dag_fitch_chart_metrics&,error&,ogi::stop_token={}) noexcept;
-  // Advance only the remaining seed events, stopping at the first coherent
+  // Advance only remaining PLANNED seed events, stopping at the first coherent
   // SOURCE parse before relaxed DP/frontier enumeration. An existing witness
   // is a pure observation. Shares captured caps/counters and may return true
   // incomplete without a witness. A seed is an upper bound, never a span optimum.
+  // First means the first stored Source UA edge, then the first stored outgoing
+  // edge of each child group recursively. Its named terminals are checked
+  // complete. Off-parse INNER seed availability remains false; later phases
+  // retain every Source node/alternative. Quota includes one UA closure event.
   bool seed_witness(memory_budget& scratch,dag_fitch_chart_metrics&,error&,ogi::stop_token={}) noexcept;
   // Zero is pure observation. Positive quota is finite; solve drains this SAME
   // retained machine. No mid-pattern/candidate continuation is claimed.
@@ -193,7 +214,9 @@ class dag_fitch_chart {
   // Summary/materialization consumers separately inspect their needed flags.
   bool is_graph_basis_for(const graph& source,const graph& original_observations) const noexcept;
   // Available iff pattern_descriptors_ready, even with zero sites/patterns or
-  // after later enumeration stops. A partial/capped initialization is not ready.
+  // after later enumeration stops.
+  // A later seed-plan refusal preserves complete descriptors; incomplete
+  // observation/pattern preparation does not make them ready.
   // Profile mode describes only supplied active columns; elided columns reside
   // in profile_offset and are never fabricated as observation descriptors.
   // Pure bounded copy; first==end is valid, failure preserves cells/count.

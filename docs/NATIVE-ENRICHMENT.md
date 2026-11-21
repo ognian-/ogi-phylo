@@ -1223,6 +1223,74 @@ preparation and full-response readiness are described in
 [`native_context_chart.hpp`](../include/ogi_phylo/native_context_chart.hpp) and
 [`native_context_boundary.hpp`](../include/ogi_phylo/native_context_boundary.hpp).
 
+## Chart seeding and exact arithmetic controls
+
+Ordinary reference-UA charts default to one coherent first Source parse for the
+initial upper-bound witness. Its planned walk selects the first alternative in
+each reached child group. Relaxation and complete frontier enumeration still
+cover every Source alternative. The seed preserves original observations,
+reference, weights and root closure; it does not restrict the grammar or grant
+an optimum. `first_parse_value_available` grants the historical native family
+upper bound `first_parse_value` only after successful selected-parse root
+closure. That value remains recorded after a better full-chart value is found.
+It is unavailable under all-node reference seeding. Fresh materialization,
+whole assignment and verification remain separate output gates.
+
+The ordinary interpreter and framed machine session accept three CLI controls:
+
+| Control | Default | Reference choice |
+| --- | --- | --- |
+| `--chart-seed-mode first-parse\|all-nodes` | `first-parse` | `all-nodes` seeds every non-UA Source node |
+| `--chart-singleton-reuse on\|off` | `on` | `off` enumerates deterministic inner frontiers normally |
+| `--chart-reductions unit\|general` | `unit` | `general` uses the general exact arithmetic path |
+
+Singleton reuse applies only where every recursive child group has exactly one
+alternative. Unit reductions preserve exact four-state unit-edge costs,
+infinity/overflow behavior, original weights and root closure. These controls
+change preparation and arithmetic costs; all eight combinations retain the
+same family objective. They create no cross-generation cache. The separate
+`larch3-context-search` diagnostic executable uses the Native defaults and does
+not expose these three CLI controls.
+
+The flags are copied into ordinary `chart_free`, retained `chart_begin`, regional
+charts, joined charts and admitted global checkpoints. Nested Native policies
+retain an explicit false request: workspace capture combines each requested
+boolean with the corresponding workspace boolean. Workspace defaults therefore
+do not enable a Native reference control that the caller disabled. An existing
+retained chart keeps its captured controls through advance/status/finish.
+Global checkpoints remain ordinary charts of the actual candidate Source;
+retained-family profile receipts keep their original RF scope.
+
+Fixed-exterior and typed-profile charts use their existing all-node seed and
+frontier path. They report requested flags separately from effective
+`first_parse_seed=0` and `singleton_reuse=0`; `unit_reductions` remains applicable
+to their exact arithmetic. The corresponding `first_parse_seed_fallback` and
+`singleton_reuse_fallback` flags identify this objective/profile applicability,
+not a failed solve or a hidden full-chart fallback. Uncreated/invalid owners do
+not grant applied-control availability. `seed_controls_available` describes an
+admitted applicable configuration, and `seed_plan_ready` separately describes
+a completed seed plan. Neither grants a witness, bound, completion or output.
+
+Responses append requested flags, effective flags, the historical first-parse
+receipt, and direct counters `seed_planned_nodes`, `seed_skipped_nodes`,
+`seed_selection_work`, `deterministic_nodes`, `deterministic_work`,
+`singleton_frontiers`, `binary_join_patterns` and `unit_edge_reductions`.
+Planned/seeded/skipped counts exclude UA. Deterministic nodes include terminals;
+singleton frontiers count reused inner rows only. Selection and deterministic
+work are subsets of preparation work, so summing them with preparation work
+double counts. Existing `seed_work`, `bound_work`, `frontier_work`, states,
+patterns, `profile_bytes` and `backpointer_bytes` remain direct native metrics;
+payload bytes do not predict provider peaks or RSS. Numeric payloads remain
+printed when unavailable and require their availability flags.
+
+`chart_free` and retained session rows use these names without a prefix;
+`chart_context`, `chart_join`, portfolio region rows and
+`merger_enrich_global` use `chart_`. Retained-round summaries use `rf_chart_`.
+Global policy rows expose `chart_first_parse_seed_requested`,
+`chart_singleton_reuse_requested` and `chart_unit_reductions_requested` even if
+checkpoint mode/quota leaves them unused. A global row's checkpoint status and
+cost scope remain independent of seed readiness and its historical upper bound.
+
 ## Policies, ownership and native entry points
 
 The eager round's automatic target defaults remain a 32..96-leaf band, eight hot

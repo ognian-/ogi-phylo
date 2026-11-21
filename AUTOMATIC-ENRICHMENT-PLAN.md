@@ -1110,3 +1110,34 @@ dominance, proved-regret restriction, general re-carving and non-ML parity remai
 unfinished. Use the checked 59,447/UA2 tree as the next startmat incumbent.
 See [results and exact evidence](../ogi-phylo-results/global-chart-feedback.66cpmi3j/RESULTS.md)
 and the [caller guide](docs/NATIVE-ENRICHMENT.md).
+
+## Delivered: first-parse Source seeding and full startmat chart
+
+The native chart now selects one coherent first Source parse, proves recursive
+deterministic singleton reuse, and uses exact unit reductions, with all Source
+alternatives retained by the full solve. Controls/metrics propagate through the
+existing direct/session/retained/global surfaces; profile/fixed seed/reuse
+fallback and explicit all-node/general reference remain available. See the
+[caller guide](docs/NATIVE-ENRICHMENT.md).
+
+A finite experiment with 60 billion chart WORK and a 2 GiB owner completes the actual 63,245-node,
+128,866-edge startmat Source on all 14,966 patterns. It certifies the Source span
+minimum 59,447 and publishes an independently checked 59,447 / UA 2 member. This
+recovers the already carried score from first parse 59,449; it does not improve
+the biological record or bound unrestricted tree space. No partition or Source
+restriction is used. Process 311.310 s/RSS 587.1 MiB, maximum full frontier 2, chart
+WORK 44.220 billion; whole publication costs 48.090 s. Both modes remain seed-incomplete
+at 2 billion, with 31,430 versus 13,426 optimized/reference states. d1/d4 complete at
+11,870 / UA 0 and 14,244 / UA 0; the new path halves their measured process times.
+
+Next target the 27.813 billion independent-pattern relaxation work, dense profile/copy
+cost and publication. A purpose-specific value-only full solve can be explored
+without silently granting absent relaxed/tension rows. Keep eager relaxation
+for those consumers and preserve honest budget/cancellation/completion states.
+Steer new enrichment from this measured full-Source cost and span-optimal
+59,447 witness; require fresh useful productions and finite checkpoint cadence.
+Future larger spans need fresh cost admission. General re-carving/restrictions
+and unfinished non-ML parity are separate work. Fifty unique affected cases
+qualify in each Release/ASan/UBSan profile; the preserved runtime failure was a
+cap test's all-node-seed/optimum confusion, repaired without production changes.
+[Results and exact evidence](../ogi-phylo-results/source-chart-seeding.hcq3pczr/RESULTS.md).

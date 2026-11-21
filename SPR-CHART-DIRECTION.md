@@ -862,3 +862,45 @@ window yield per paid global cost, with the checked 59,447 incumbent. Keep
 partitioning as a cost-based fallback; persistent dominance/restriction proofs,
 automatic re-carving and broader non-ML parity remain unfinished. Seedtree was
 not used.
+
+## Whole-Source seeding and exact startmat completion
+
+Ordinary reference-UA charts now seed one complete real Source parse, retaining
+all named leaves, rather than preparing every alternative node before root
+closure. Recursive single-production proofs permit deterministic inner seed
+rows to serve as complete singleton frontiers. Exact binary Fitch and four-state
+unit-edge reductions reduce repeated arithmetic. All Source alternatives remain
+in relaxation/full-frontier/root enumeration; original patterns, weights,
+reference-UA and coherent choices are unchanged. Fixed-exterior/profile seeding
+and reuse retain their established fallback. Explicit reference controls and
+requested/effective/readiness/cost diagnostics remain available.
+
+The actual accumulated startmat Source (63,245 nodes, 128,866 edges, 29,903
+columns, 14,966 patterns) completes unpartitioned under a newly declared
+allowance of 60 billion chart WORK and 2 GiB for the owner. Its exact span minimum is **59,447**;
+the owned witness independently scores **59,447 / UA 2** with original observations,
+reference, literal records and Source membership checked. First parse 59,449
+improves to the already known carried score; there is no new biological gain.
+The relaxed 59,208 lower bound belongs only to this Source span. It is not an
+unrestricted-tree lower bound.
+
+The process takes 311.310 s, peaks at 587.1 MiB RSS, closes every Source node and
+observes maximum full-frontier width 2. Chart WORK is 44.220 billion, including 27.813 billion
+relaxation, 11.268 billion frontier and 5.089 billion seed work. Solve takes 261.921 s and whole
+publication 48.090 s. These are single observations. No matched full legacy
+startmat run was made; at the same old 2 billion cap both modes still stop during seed,
+although optimized reaches 31,430 states versus 13,426. Small complete d1/d4
+controls retain 11,870 / UA 0 and 14,244 / UA 0 in 1.167/1.718 s versus 2.169/3.472 s
+reference. Fifty affected cases qualify per Release/ASan/UBSan profile, with
+separate Source/test reviews and a preserved cap-oracle failure repaired only
+in its first-parse expectation.
+
+Next reduce obligatory relaxation work for callers that need only an exact
+coherent value, with explicit policy and honest missing-bound/tension flags;
+retain eager relaxation where those rows are required. Also reduce dense row
+preparation/copies and whole publication cost. Use this actual global cost with
+new productive windows/productions and finite checkpoint cadence. Full-DAG
+charting fits this Source; future Source growth still needs measured admission.
+Partitioning remains a cost-based fallback, while persistent restrictions,
+automatic re-carving and broader non-ML parity remain unfinished. See the
+[delivery evidence](../ogi-phylo-results/source-chart-seeding.hcq3pczr/RESULTS.md) and [caller guide](docs/NATIVE-ENRICHMENT.md).

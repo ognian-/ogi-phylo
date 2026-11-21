@@ -1,4 +1,5 @@
 #include "larch3_native_chart_context_response.hpp"
+#include "larch3_chart_seed_response.hpp"
 #include <ogi_phylo/larch3_native_chart_context.hpp>
 #include <ogi/io/stdio_row.hpp>
 
@@ -46,7 +47,8 @@ bool write_native_chart_context_response(FILE* output,const char* name,const res
   ogi::io::stdio_row row{output};
   if(!row.begin("chart_context",name)||fprintf(output,
       " objective=fixed_exterior_graft bound_scope=frozen_exterior_graft_family stage=%s producer=%s chart_stop=%s",
-      stage_name(p.stage),producer_name(p.producer),stop_name(c.stop))<0)return false;
+      stage_name(p.stage),producer_name(p.producer),stop_name(c.stop))<0||
+      !detail::chart_seed_fields(row,policy.chart,c,"chart_",chart_consistent))return false;
   const field values[]{
     {"accepted",accepted},{"code",uint64_t(problem.code)},{"offset",problem.offset},{"request_attempted",r.attempted},
     {"attempted",p.attempted},{"published",r.published},{"native_published",p.published},{"completed",p.completed},{"cancelled",r.cancelled||p.cancelled},
@@ -77,6 +79,7 @@ bool write_native_chart_context_response(FILE* output,const char* name,const res
     {"chart_boundary_ready",c.boundary_ready},{"chart_boundary_columns",c.boundary_columns},{"chart_boundary_payload_bytes",c.boundary_payload_bytes},
     {"chart_outside_constant",c.outside_constant},{"chart_work",c.work},{"chart_preparation_work",c.preparation_work},
     {"chart_seed_work",c.seed_work},{"chart_bound_work",c.bound_work},{"chart_frontier_work",c.frontier_work},
+    {"chart_seeded_nodes",c.seeded_nodes},{"chart_completed_nodes",c.completed_nodes},
     {"chart_search_work",c.search_work},{"chart_materialization_work",c.materialization_work},
     {"chart_events",c.events},{"chart_combinations",c.combinations},{"chart_states",c.states},{"chart_deduplicated",c.deduplicated},
     {"chart_profile_bytes",c.profile_bytes},{"chart_backpointer_bytes",c.backpointer_bytes},{"chart_copy_bytes",c.copy_bytes},

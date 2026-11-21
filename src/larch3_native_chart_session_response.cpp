@@ -1,4 +1,5 @@
 #include "larch3_native_chart_session_response.hpp"
+#include "larch3_chart_seed_response.hpp"
 #include <ogi_phylo/larch3_native_chart_session.hpp>
 #include <ogi/io/stdio_row.hpp>
 
@@ -28,7 +29,9 @@ bool write_native_chart_session_response(FILE* output,const char* verb,const cha
   const auto& o=r.operation;const auto& m=o.chart;ogi::io::stdio_row row{output};
   if(!row.begin(verb,name)||fprintf(output,
       " phase=%s stop=%s materialization_stop=%s bound_scope=source_native_topology_family",
-      phase_name(m.phase),stop_name(m.stop),stop_name(o.materialization.stop))<0)return false;
+      phase_name(m.phase),stop_name(m.stop),stop_name(o.materialization.stop))<0||
+      !detail::chart_seed_fields(row,o.policy.limits,m,"",o.outcome!=native_dag_chart_outcome::invalid&&
+        o.outcome!=native_dag_chart_outcome::unsupported))return false;
   const field fields[]{
     {"accepted",accepted},{"code",uint64_t(problem.code)},{"offset",problem.offset},
     {"generation",r.session.generation},{"active",r.active},{"begun",r.begun},{"advanced",r.advanced},{"ended",r.ended},
@@ -53,6 +56,7 @@ bool write_native_chart_session_response(FILE* output,const char* verb,const cha
     {"cancelled",o.cancelled||m.cancelled},{"current_node",m.current_node},{"current_pattern",m.current_pattern},
     {"seeded_nodes",m.seeded_nodes},{"completed_nodes",m.completed_nodes},
     {"nodes",m.nodes},{"edges",m.edges},{"leaves",m.leaves},{"sites",m.sites},{"patterns",m.patterns},
+    {"profile_bytes",m.profile_bytes},{"backpointer_bytes",m.backpointer_bytes},
     {"max_work",o.policy.limits.max_work},{"max_combinations",o.policy.limits.max_combinations},
     {"max_states",o.policy.limits.max_states},{"max_patterns",o.policy.limits.max_patterns},
     {"max_nodes",o.policy.limits.max_nodes},{"max_edges",o.policy.limits.max_edges},{"max_outputs",o.policy.max_outputs},

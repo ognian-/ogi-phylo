@@ -109,6 +109,9 @@ void usage(FILE* out) {
     "  --chart-combinations N --chart-states N --chart-patterns N (default 100000 each)\n"
     "  --chart-max-nodes N --chart-max-edges N source caps (default 1000000/4000000)\n"
     "  --chart-outputs 0|1  score-only or one freshly verified owned winner (default 1)\n"
+    "  --chart-seed-mode first-parse|all-nodes  ordinary Source seed plan (default first-parse)\n"
+    "  --chart-singleton-reuse on|off  deterministic inner frontier reuse (default on)\n"
+    "  --chart-reductions unit|general  exact unit-cost reductions (default unit)\n"
     "  --enrich-outside-preparation active|full  chart_enrich outside preparation only (default active); MODE0 skips unused DP\n"
     "  --enrich-round-mode retained|eager  ordinary rounds with an incumbent (default retained); no-incumbent bootstrap stays eager\n"
     "  --enrich-response-diversity on|off  retained-round local response preference (default on); manual commands unchanged\n"
@@ -547,6 +550,18 @@ int main(int argc, char** argv) {
       else{usage(stderr);return 2;}
     } else if (!strcmp(key,"--spr-publication-prefix")) {
       if(publication_prefix||!*value){usage(stderr);return 2;}publication_prefix=value;
+    } else if (!strcmp(key,"--chart-seed-mode")) {
+      if(!strcmp(value,"first-parse"))options.native_chart.limits.first_parse_seed=true;
+      else if(!strcmp(value,"all-nodes"))options.native_chart.limits.first_parse_seed=false;
+      else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--chart-singleton-reuse")) {
+      if(!strcmp(value,"on"))options.native_chart.limits.singleton_reuse=true;
+      else if(!strcmp(value,"off"))options.native_chart.limits.singleton_reuse=false;
+      else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--chart-reductions")) {
+      if(!strcmp(value,"unit"))options.native_chart.limits.unit_reductions=true;
+      else if(!strcmp(value,"general"))options.native_chart.limits.unit_reductions=false;
+      else{usage(stderr);return 2;}
     } else if (!strcmp(key,"--enrich-global-feedback")) {
       if(!strcmp(value,"off"))options.enrich_global_feedback.mode=larch3::enrich_global_feedback_mode::off;
       else if(!strcmp(value,"observe"))options.enrich_global_feedback.mode=larch3::enrich_global_feedback_mode::observe;

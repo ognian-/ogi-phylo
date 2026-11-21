@@ -1,4 +1,5 @@
 #include "larch3_native_dag_chart_response.hpp"
+#include "larch3_chart_seed_response.hpp"
 #include <ogi_phylo/larch3_native_dag_chart.hpp>
 #include <ogi/io/stdio_row.hpp>
 
@@ -33,8 +34,10 @@ bool write_native_dag_chart_response(FILE* output,const char* name,const residen
     bool accepted,const error& problem) noexcept {
   ogi::io::stdio_row row{output};
   if(!row.begin("chart_free",name)||fprintf(output,
-      " outcome=%s stop=%s materialization_stop=%s score_domain=free_native_topology_family",
-      outcome_name(r.outcome),stop_name(r.chart.stop),stop_name(r.materialization.stop))<0)return false;
+      " outcome=%s stop=%s materialization_stop=%s phase=%s score_domain=free_native_topology_family",
+      outcome_name(r.outcome),stop_name(r.chart.stop),stop_name(r.materialization.stop),detail::chart_phase_name(r.chart.phase))<0||
+      !detail::chart_seed_fields(row,r.policy.limits,r.chart,"",r.outcome!=native_dag_chart_outcome::invalid&&
+        r.outcome!=native_dag_chart_outcome::unsupported))return false;
   struct field {const char* name;uint64_t value;};
   const field fields[]{
     {"accepted",accepted},{"code",uint64_t(problem.code)},{"offset",problem.offset},
@@ -53,6 +56,9 @@ bool write_native_dag_chart_response(FILE* output,const char* name,const residen
     {"nodes",r.chart.nodes},{"edges",r.chart.edges},{"leaves",r.chart.leaves},{"sites",r.chart.sites},
     {"patterns",r.chart.patterns},{"observation_entries",r.chart.observation_entries},
     {"work",r.chart.work},{"preparation_work",r.chart.preparation_work},{"search_work",r.chart.search_work},
+    {"seed_work",r.chart.seed_work},{"bound_work",r.chart.bound_work},{"frontier_work",r.chart.frontier_work},
+    {"seeded_nodes",r.chart.seeded_nodes},{"completed_nodes",r.chart.completed_nodes},
+    {"initialized",r.chart.initialized},{"terminal",r.chart.terminal},{"paused",r.chart.paused},{"quota_reached",r.chart.quota_reached},
     {"materialization_work",r.chart.materialization_work},{"combinations",r.chart.combinations},
     {"states",r.chart.states},{"deduplicated",r.chart.deduplicated},
     {"profile_bytes",r.chart.profile_bytes},{"backpointer_bytes",r.chart.backpointer_bytes},

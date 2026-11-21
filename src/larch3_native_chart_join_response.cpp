@@ -1,4 +1,5 @@
 #include "larch3_native_chart_join_response.hpp"
+#include "larch3_chart_seed_response.hpp"
 #include <ogi_phylo/larch3_native_chart_join.hpp>
 #include <ogi/io/stdio_row.hpp>
 
@@ -38,7 +39,8 @@ bool write_native_chart_join_response(FILE* output,const char* name,const reside
   ogi::io::stdio_row row{output};
   if(!row.begin("chart_join",name)||fprintf(output,
       " scope=fixed_scaffold_whole_family producer=%s stage=%s chart_stop=%s expansion_stop=%s",
-      producer,stage_name(j.stage),stop_name(c.stop),stop_name(j.materialization.stop))<0)return false;
+      producer,stage_name(j.stage),stop_name(c.stop),stop_name(j.materialization.stop))<0||
+      !detail::chart_seed_fields(row,p.chart,c,"chart_",consistent))return false;
   const field values[]{
     {"accepted",accepted},{"code",uint64_t(problem.code)},{"offset",problem.offset},{"request_attempted",r.attempted},{"attempted",j.attempted},
     {"published",r.published},{"native_published",j.published},{"completed",j.completed},{"cancelled",r.cancelled||j.cancelled},
@@ -70,6 +72,10 @@ bool write_native_chart_join_response(FILE* output,const char* name,const reside
     {"chart_lower_bound",c.lower_bound},{"chart_relaxed_lower_bound",c.relaxed_lower_bound},
     {"chart_nodes",c.nodes},{"chart_edges",c.edges},{"chart_patterns",c.patterns},{"chart_work",c.work},
     {"chart_preparation_work",c.preparation_work},{"chart_search_work",c.search_work},{"chart_materialization_work",c.materialization_work},
+    {"chart_seed_work",c.seed_work},{"chart_bound_work",c.bound_work},{"chart_frontier_work",c.frontier_work},
+    {"chart_seeded_nodes",c.seeded_nodes},{"chart_completed_nodes",c.completed_nodes},
+    {"chart_phase",uint64_t(c.phase)},{"chart_terminal",c.terminal},{"chart_paused",c.paused},{"chart_quota_reached",c.quota_reached},
+    {"chart_profile_bytes",c.profile_bytes},{"chart_backpointer_bytes",c.backpointer_bytes},
     {"chart_combinations",c.combinations},{"chart_states",c.states},{"chart_deduplicated",c.deduplicated},
     {"chart_profile_offset",c.profile_offset},{"chart_active_nodes",c.active_source_nodes},{"chart_active_edges",c.active_source_edges},
     {"chart_profile_terminals",c.profile_terminals},{"chart_profile_columns",c.profile_columns},{"chart_profile_basis_ready",c.profile_basis_ready},

@@ -21,8 +21,14 @@ bool narrow(uint64_t& value,uint64_t ceiling,error& err) noexcept {
     return fail(err,errc::invalid_graph,0,"enrichment bounds must be positive finite values");
   if(value>ceiling)value=ceiling;return true;
 }
+void narrow_chart_controls(dag_fitch_chart_limits& value,const dag_fitch_chart_limits& ceiling) noexcept {
+  value.first_parse_seed=value.first_parse_seed&&ceiling.first_parse_seed;
+  value.singleton_reuse=value.singleton_reuse&&ceiling.singleton_reuse;
+  value.unit_reductions=value.unit_reductions&&ceiling.unit_reductions;
+}
 bool narrow_chart(dag_fitch_chart_limits& value,const dag_fitch_chart_limits& ceiling,
                   uint64_t nodes,uint64_t edges,ogi::stop_token stop,error& err) noexcept {
+  narrow_chart_controls(value,ceiling);
   if(value.cancellation.stop_possible()&&value.cancellation!=stop)
     return fail(err,errc::invalid_graph,0,"enrichment and workspace cancellation must use the same token");
   value.cancellation={};
@@ -214,6 +220,7 @@ bool workspace::prepare_native_enrichment_admission_policy(const native_enrichme
     default:return fail(err,errc::invalid_graph,0,"invalid global enrichment feedback mode");
   }
   auto& checkpoint=feedback.checkpoint;
+  narrow_chart_controls(checkpoint.chart,options_.native_chart.limits);
   if(controls.work.supplied)checkpoint.max_work=controls.work.value;
   if(controls.owner_bytes.supplied)checkpoint.chart_bytes=controls.owner_bytes.value;
   if(controls.role_bytes.supplied)checkpoint.role_bytes=controls.role_bytes.value;
