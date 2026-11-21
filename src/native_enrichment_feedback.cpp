@@ -16,6 +16,7 @@ bool empty(const graph& g) noexcept {
   !g.mutations.size()&&!g.alleles.size()&&!g.incoming.size()&&!g.outgoing.size()&&!g.topological.size();
 }
 bool reservation_size(const native_enrichment_checkpoint_policy& p,uint64_t output,uint64_t& bytes,error& problem) noexcept {
+ if(!validate_native_enrichment_response_limits(p.response,problem))return false;
  if(!finite(p.price.max_nodes)||!finite(p.price.max_edges)||!finite(p.price.max_work)||!finite(p.price.multiplicity_cap)||
     !finite(p.chart.max_nodes)||!finite(p.chart.max_edges)||!finite(p.chart.max_work)||!finite(p.chart.max_combinations)||!finite(p.chart.max_states)||!finite(p.chart.max_patterns)||
     !finite(p.frontiers.max_nodes)||!finite(p.frontiers.max_work)||!finite(p.max_work)||!finite(p.chart_bytes)||!finite(p.role_bytes)||!finite(p.aggregate_bytes)||
@@ -25,6 +26,7 @@ bool reservation_size(const native_enrichment_checkpoint_policy& p,uint64_t outp
  uint64_t result{};
  if(!checked_add(p.chart_bytes,p.role_bytes,result)||(output&&(!checked_add(result,p.role_bytes,result)||!checked_add(result,p.retained_bytes,result)||!checked_add(result,output,result))))
   return fail(problem,errc::overflow,0,"global checkpoint reservation overflows");
+ if(p.response.enabled&&!checked_add(result,p.response.max_bytes,result))return fail(problem,errc::overflow,0,"global response reservation overflows");
  bytes=result;return true;
 }
 native_enrichment_feedback_budget snapshot(const memory_budget& memory) noexcept {
@@ -80,6 +82,7 @@ bool native_context_detail::checkpoint_with_resources(const graph& source,uint64
  auto& owner=resources?resources->owner:local_owner;auto& scratch=resources?resources->scratch:local_scratch;
  auto& working=resources?resources->working:local_working;auto& raw_memory=resources?resources->raw:local_raw;
  dag_fitch_chart local_chart;auto& chart=resources?resources->chart:local_chart;
+ native_enrichment_response_comparison response_comparison;
  checkpoint_meter meter{report,policy,problem};error deferred{};auto deferred_stage=native_enrichment_checkpoint_stage::none;
  const auto observe=[&]() noexcept {
   report.owner=snapshot(owner);report.scratch=snapshot(scratch);report.working=snapshot(working);report.raw=snapshot(raw_memory);
@@ -89,6 +92,7 @@ bool native_context_detail::checkpoint_with_resources(const graph& source,uint64
   const uint64_t values[]{owner.current(),scratch.current(),working.current(),raw_memory.current(),requested?options->memory->current():0};
   for(auto bytes:values)saturating(current,bytes,unknown);
   if(resources)for(const auto* extra:resources->extra)if(extra)saturating(current,extra->current(),unknown);
+  if(resources&&resources->response_memory)saturating(current,resources->response_memory->current(),unknown);
   if(unknown||current>report.coexistence_observed_peak_bytes)report.coexistence_observed_peak_bytes=current;
  };
  const auto remember=[&](error cause,bool publication=false) noexcept {
@@ -110,6 +114,21 @@ bool native_context_detail::checkpoint_with_resources(const graph& source,uint64
   if(!priced){if(problem.code==errc::resource_limit||report.price.stop==native_grammar_price_stop::cancelled){remember(problem);report.cancelled=report.price.cancelled;return true;}return false;}
   if(cancelled())return true;
   if(!meter.remaining()){error cause{};fail(cause,errc::resource_limit,report.metered_work,"checkpoint WORK exhausted before chart preparation");remember(cause);return true;}
+  report.stage=native_enrichment_checkpoint_stage::preparation;
+  if(policy.response.enabled&&resources&&resources->response_request){
+   report.response.requested_roots=resources->response_request->count;
+   report.response.owner_revision=resources->owner_revision;
+   if(resources->extend&&resources->previous&&resources->response_memory){
+    auto response_limits=policy.response;
+    if(response_limits.max_work>meter.remaining())response_limits.max_work=meter.remaining();
+    const bool captured=response_comparison.prepare(*resources->previous,chart,visible,source,
+      *resources->response_request,*resources->response_memory,scratch,response_limits,policy.extension,
+      resources->owner_revision,report.response,problem,stop);
+    observe();if(!meter.debit(report.response.work))return false;
+    if(!captured)return false;
+    problem={};
+   }
+  }
   auto limits=policy.chart;if(!resources&&limits.max_work>meter.remaining())limits.max_work=meter.remaining();
   report.stage=native_enrichment_checkpoint_stage::preparation;
   const auto chart_before=resources?resources->chart_work_before:0;bool chart_ok{};
@@ -143,6 +162,15 @@ bool native_context_detail::checkpoint_with_resources(const graph& source,uint64
   report.family_lower_bound_available=report.chart.lower_bound_available;
   if(report.chart.completed&&report.chart.optimal&&!report.chart.witness_available)
    return fail(problem,errc::invalid_graph,0,"completed whole Source chart has no coherent witness");
+  if(policy.response.enabled&&report.response.attempted&&report.response.baseline_available&&
+     report.response.source_bound&&report.response.pattern_bound&&!report.response.capped&&!report.response.cancelled){
+   const auto response_work=report.response.work;
+   const bool compared=response_comparison.finish(source,chart,scratch,report.response,problem,stop,meter.remaining());
+   if(report.response.work<response_work)return fail(problem,errc::invalid_graph,0,"response WORK moved backwards");
+   observe();if(!meter.debit(report.response.work-response_work))return false;
+   if(!compared)return false;
+   problem={};
+  }
   if(!report.family_value_exact&&deferred.code==errc::none){
    error cause{};fail(cause,errc::resource_limit,report.chart.work,"whole Source chart stopped before an exact optimum");remember(cause);
   }
@@ -258,6 +286,7 @@ bool native_context_detail::checkpoint_with_resources(const graph& source,uint64
   if(okay)fail(problem,errc::invalid_graph,0,"checkpoint retained a private owner after joined return");
   report.problem=problem;report.status=native_enrichment_checkpoint_status::invalid;report.cost_complete=false;report.censored=true;
   report.family_value_available=false;report.family_value_exact=false;report.family_lower_bound_available=false;
+  report.response.available=false;report.response.complete=false;report.response.source_binding=nullptr;
   report.published=false;report.whole_verified=false;report.family_member_verified=false;return false;
  }
  report.problem=deferred;
@@ -271,7 +300,10 @@ bool native_context_detail::checkpoint_with_resources(const graph& source,uint64
  problem={};return true;
 }
 bool checkpoint_native_enrichment_source(const graph& source,uint64_t generation,graph* output,const load_options* options,
- native_enrichment_checkpoint_policy policy,native_enrichment_checkpoint_report& report,error& problem,ogi::stop_token stop) noexcept {
- return native_context_detail::checkpoint_with_resources(source,generation,output,options,policy,report,problem,stop,nullptr);
+ native_enrichment_checkpoint_policy policy,native_enrichment_checkpoint_report& report,error& problem,ogi::stop_token stop,
+ const native_enrichment_response_request* response_request) noexcept {
+ const bool okay=native_context_detail::checkpoint_with_resources(source,generation,output,options,policy,report,problem,stop,nullptr);
+ if(okay&&policy.response.enabled&&response_request)report.response.requested_roots=response_request->count;
+ return okay;
 }
 } // namespace ogi_phylo

@@ -3,13 +3,22 @@
 #include <ogi_phylo/native_context_witness.hpp>
 
 namespace ogi_phylo {
-enum class native_context_selection_origin : uint8_t {coverage,exploration};
+enum class native_context_selection_origin : uint8_t {coverage,exploration,semantic};
 enum class native_context_selection_rejection : uint8_t {none,unmatched,duplicate,overlap,part_cap,matching_cap};
+// Optional ordering loan for this exact immutable Source graph. Roots only
+// reorder candidates already in the captured ranked prefix; no carrier IDs,
+// score, membership or preferred-root eligibility are trusted. The graph and
+// loan remain alive through selection. Empty preferences need no graph borrow.
+struct native_context_selection_preferences {
+ const graph* source{};
+ uint64_t roots[native_chart_part_capacity]{},count{},exploration_slots{};
+};
 struct native_context_selection_limits {
  native_chart_part_selection_limits candidates{.max_parts=64};
  native_chart_part_extraction_limits extraction{};
  uint64_t max_selected{2},max_attempts{64},seed{1},max_matching_work{100000000},max_work{1000000000};
  bool explore_first{false};
+ native_context_selection_preferences preferences{};
 };
 struct native_context_selection_choice {
  native_chart_part_choice structural{};uint64_t source_root{},original_w_carrier{},candidate_rank{},attempt{};
@@ -27,10 +36,12 @@ struct native_context_selection_report {
  native_context_selection_attempt attempts[native_chart_part_ranked_capacity]{};
  uint64_t requested{},candidate_count{},attempted_candidates{},count{},unfilled{};
  uint64_t unmatched{},duplicates{},overlaps{},part_caps{},matching_caps{},coverage_selected{},exploration_selected{};
+ uint64_t semantic_requested{},semantic_in_prefix{},semantic_attempted{},semantic_selected{},semantic_outside_prefix{};
  uint64_t work{},ranking_work{},ordering_work{},extraction_work{},matching_work{},disjoint_work{};
  uint64_t observation_validation_ns{},extraction_validation_ns{},selection_ns{},total_ns{};
  bool source_observations_verified{},source_observations_reused{},source_validation_reused{};
  bool attempted{},completed{},empty{},truncated{},attempt_limited{},work_limited{},cancelled{},explore_first{};
+ bool preferences_source_bound{};
 };
 // Score-free structural heuristic for one immutable captured SOURCE and one
 // prepared ORIGINAL-W witness. No whole Source chart/tension or Source-witness
@@ -52,6 +63,12 @@ struct native_context_selection_report {
 // valid and has no search/optimality meaning. A part-size/phase resource cap may
 // omit that candidate, with its actual prefix/error retained. Malformed input,
 // reference/name/genome contradiction or cancellation fails the joined call.
+// With nonempty exact-Source preferences, try their roots in supplied order
+// before coverage, still within the same ranked prefix/bands and all ordinary
+// checks. For MAX_SELECTED>1, up to EXPLORATION_SLOTS (at most MAX_SELECTED-1)
+// final selected slots use the ordinary seeded exploration. EXPLORE_FIRST
+// bypasses preferences. Unmatched/out-of-prefix hints do not enlarge the prefix
+// or trigger an extra fallback search; captured attempt/WORK limits remain.
 //
 // WORK sums actual rank, ordering, extraction, matching and disjoint prefixes
 // ONCE under MAX_WORK, including failed attempts. Extraction/matching have

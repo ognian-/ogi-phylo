@@ -23,8 +23,16 @@ bool mode_valid(native_enrichment_feedback_mode mode) noexcept {
 bool next_valid(const native_enrichment_round_policy& next,error& err) noexcept {
   if(!finite(next.selection.max_selected)||next.selection.max_selected>native_context_portfolio_capacity||
      next.context.outcomes.max_count>native_context_max_outcomes||
-     next.retained_enrichment.portfolio.region.enrichment.outcomes.max_count>native_context_max_outcomes)
+     next.retained_enrichment.portfolio.region.enrichment.outcomes.max_count>native_context_max_outcomes||
+     next.selection.preferences.count>native_chart_part_capacity||
+     next.selection.preferences.exploration_slots>native_chart_part_capacity||
+     (!next.selection.preferences.source&&next.selection.preferences.count))
     return fail(err,errc::invalid_graph,0,"enrichment feedback needs captured finite selection and retention counts");
+  return true;
+}
+bool same_preferences(const native_context_selection_preferences& a,const native_context_selection_preferences& b) noexcept {
+  if(a.source!=b.source||a.count!=b.count||a.exploration_slots!=b.exploration_slots)return false;
+  for(uint64_t i=0;i<a.count;++i)if(a.roots[i]!=b.roots[i])return false;
   return true;
 }
 }
@@ -38,6 +46,7 @@ bool validate_native_enrichment_feedback_policy(const native_enrichment_feedback
      policy.pressure_max_outcomes<2||policy.pressure_max_outcomes>native_context_max_outcomes||
      policy.neutral_exploration_rounds==none)
     return fail(err,errc::invalid_graph,0,"enrichment feedback limits are not finite/admissible");
+  if(!validate_native_enrichment_response_limits(policy.checkpoint.response,err))return false;
   err={};return true;
 }
 
@@ -96,30 +105,65 @@ bool decide_native_enrichment_feedback(const native_enrichment_feedback_policy& 
       out.reason=out.pressure?native_enrichment_feedback_reason::censored_pressure:native_enrichment_feedback_reason::unknown;
     }
   }
+  const auto& response=report.response;
+  out.response_available=out.current&&policy.checkpoint.response.enabled&&report.current_source_ready&&
+    input.candidate_source&&response.source_binding==input.candidate_source&&response.available&&
+    response.baseline_available&&response.source_bound&&response.pattern_bound&&response.complete&&!response.capped&&!response.cancelled;
+  if(out.response_available){
+    if(response.preferences>native_enrichment_response_preference_capacity||response.preferences>native_chart_part_capacity)
+      return fail(err,errc::invalid_graph,response.preferences,"enrichment feedback response preference extent differs");
+    for(uint64_t i=0;i<response.preferences;++i){
+      if(response.preference[i].source_root>=input.candidate_nodes)
+        return fail(err,errc::invalid_graph,i,"enrichment feedback response preference is outside current Source");
+      for(uint64_t j=0;j<i;++j)if(response.preference[i].source_root==response.preference[j].source_root)
+        return fail(err,errc::invalid_graph,i,"enrichment feedback response preferences are duplicated");
+    }
+  }
   if(policy.mode!=native_enrichment_feedback_mode::steer){
     out.reason=policy.mode==native_enrichment_feedback_mode::off?native_enrichment_feedback_reason::off:native_enrichment_feedback_reason::observe;
     decision=out;err={};return true;
   }
-  if(!out.current||!out.pressure){decision=out;err={};return true;}
+  const bool response_control=out.response_available&&!next.selection.explore_first;
+  const bool response_steering=response_control&&(response.preferences||
+    (next.selection.max_selected==1&&policy.checkpoint.response.exploration_slots));
+  if(!out.current||(!out.pressure&&!response_steering)){decision=out;err={};return true;}
   if(!next_valid(next,err))return false;
   if(input.before_best==none||input.candidate_best==none||input.neutral_exploration_spent==none)
     return fail(err,errc::invalid_graph,0,"enrichment feedback requires checked best values and a finite exploration debit");
 
   auto proposed=next;
-  proposed.selection.max_selected=smaller(proposed.selection.max_selected,policy.pressure_max_selected);
-  if(proposed.selection.max_selected==1)proposed.selection.explore_first=true;
-  proposed.context.outcomes.max_count=smaller(proposed.context.outcomes.max_count,policy.pressure_max_outcomes);
   auto& retained=proposed.retained_enrichment.portfolio.region.enrichment;
-  retained.outcomes.max_count=smaller(retained.outcomes.max_count,policy.pressure_max_outcomes);
+  if(out.pressure){
+    proposed.selection.max_selected=smaller(proposed.selection.max_selected,policy.pressure_max_selected);
+    if(proposed.selection.max_selected==1)proposed.selection.explore_first=true;
+    proposed.context.outcomes.max_count=smaller(proposed.context.outcomes.max_count,policy.pressure_max_outcomes);
+    retained.outcomes.max_count=smaller(retained.outcomes.max_count,policy.pressure_max_outcomes);
+  }
+  if(response_control){
+    if(response.preferences){
+      auto& preferences=proposed.selection.preferences;preferences={};preferences.source=input.candidate_source;
+      preferences.count=response.preferences;preferences.exploration_slots=policy.checkpoint.response.exploration_slots;
+      for(uint64_t i=0;i<preferences.count;++i)preferences.roots[i]=response.preference[i].source_root;
+      out.preferences=preferences;
+    }
+    // A one-carrier round cannot reserve a second selected slot. Alternate the
+    // captured deterministic seeded route even when a complete response was
+    // blocked at the parent, without enlarging the ranked prefix.
+    if(proposed.selection.max_selected==1&&policy.checkpoint.response.exploration_slots)
+      proposed.selection.explore_first=bool(input.next_seed&1);
+    out.response_preferred=response.preferences&&!proposed.selection.explore_first;
+    if(out.response_preferred)out.reason=native_enrichment_feedback_reason::propagated_response;
+  }
   proposed.selection.seed=proposed.context.seed=retained.seed=input.next_seed;
   out.next_selected=proposed.selection.max_selected;out.next_outcomes=proposed.context.outcomes.max_count;out.next_seed=input.next_seed;
   out.next_explore_first=proposed.selection.explore_first;
   out.steered=out.next_selected!=next.selection.max_selected||out.next_outcomes!=next.context.outcomes.max_count||
     out.next_explore_first!=next.selection.explore_first||
     retained.outcomes.max_count!=next.retained_enrichment.portfolio.region.enrichment.outcomes.max_count||
+    !same_preferences(proposed.selection.preferences,next.selection.preferences)||
     proposed.selection.seed!=next.selection.seed||proposed.context.seed!=next.context.seed||
     retained.seed!=next.retained_enrichment.portfolio.region.enrichment.seed;
-  if(input.candidate_best==input.before_best){
+  if(out.pressure&&input.candidate_best==input.before_best){
     if(input.neutral_exploration_spent<policy.neutral_exploration_rounds){
       out.spend_neutral_exploration=true;out.reason=native_enrichment_feedback_reason::neutral_exploration;
     }else {out.defer_neutral=true;out.reason=native_enrichment_feedback_reason::neutral_defer;}

@@ -1,8 +1,77 @@
 #include "larch3_native_chart_enrich_response.hpp"
 #include <ogi_phylo/larch3_native_chart_enrich.hpp>
 #include <ogi/io/stdio_row.hpp>
+#include <stdarg.h>
+#include <string.h>
 
 namespace ogi_phylo::larch3 {
+namespace {constexpr uint64_t response_footer_reserve=4096;}
+bool native_chart_response_file::reject(errc code,uint64_t at,const char* message) noexcept {
+  report_.refused=true;if(report_.problem.code==errc::none)fail(report_.problem,code,at,message);return false;
+}
+bool native_chart_response_file::line(bool final,const char* format,...) noexcept {
+  if(io_failed_||(!final&&report_.refused))return false;
+  char text[1024]{};va_list args;va_start(args,format);const int length=vsnprintf(text,sizeof text,format,args);va_end(args);
+  if(length<0||size_t(length)>=sizeof text)return reject(errc::overflow,0,"response file record extent invalid");
+  if(!checked_add(report_.format_work,1,report_.format_work))return reject(errc::overflow,0,"response formatting work overflow");
+  const uint64_t ceiling=final?report_.limit_bytes:report_.limit_bytes-response_footer_reserve;
+  const auto prior=output_.metrics().accepted_bytes;
+  if(prior>ceiling||uint64_t(length)>ceiling-prior)return reject(errc::resource_limit,prior,"response file byte limit exhausted");
+  const auto code=output_.raw({reinterpret_cast<const uint8_t*>(text),size_t(length)});
+  const auto now=output_.metrics().accepted_bytes;if(now>=prior)memory_.note_copy(now-prior);report_.accepted_bytes=now;
+  if(code){io_failed_=true;return reject(errc::io,uint64_t(code),"response file write failed");}return true;
+}
+bool native_chart_response_file::open(const char* path,uint64_t limit,const resident_native_chart_enrich_report& r,const graph& witness,error& err) noexcept {
+  report_.requested=path!=nullptr;report_.limit_bytes=limit;if(!path)return true;
+  if(!limit||limit==__UINT64_MAX__||limit<8192){reject(errc::resource_limit,limit,"response file needs at least8192 finite bytes");err=report_.problem;return false;}
+  size_t length{};while(length<sizeof path_&&path[length])++length;
+  if(!length||length==sizeof path_){reject(errc::resource_limit,length,"response file path is empty/too long");err=report_.problem;return false;}
+  memcpy(path_,path,length+1);const int n=snprintf(temporary_,sizeof temporary_,"%s.tmp.XXXXXX",path_);
+  if(n<=0||size_t(n)>=sizeof temporary_){reject(errc::overflow,length,"response temporary path too long");err=report_.problem;return false;}
+  report_.reserved_bytes=memory_.limit();const auto opened=output_.create_temporary(path_,temporary_);
+  if(opened){io_failed_=true;reject(errc::io,uint64_t(opened),"response temporary creation failed");err=report_.problem;return false;}report_.opened=true;
+  if(!scratch_.resize(8192,err)){reject(err.code,err.offset,err.message);return false;}
+  const auto bound=output_.bind_buffer({scratch_.data(),scratch_.size()});
+  if(bound){io_failed_=true;reject(errc::io,uint64_t(bound),"response buffer binding failed");err=report_.problem;return false;}
+  ready_=true;witness_=&witness;
+  if(!line(false,"native_context_response_file version=1 source_slot=%u source_generation=%llu witness_slot=%u witness_generation=%llu mode=%llu roots=%llu inside_scope=aggregate_local_minimum whole_receipt=0\n",r.source_slot,(unsigned long long)r.source_generation,r.witness_slot,(unsigned long long)r.witness_generation,(unsigned long long)r.mode,(unsigned long long)r.root_count)){err=report_.problem;return false;}
+  for(size_t i=0;i<r.root_count;++i)if(!line(false,"source_root ordinal=%llu runtime_id=%llu\n",(unsigned long long)i,(unsigned long long)r.roots[i])){err=report_.problem;return false;}return true;
+}
+native_context_response_capture native_chart_response_file::capture() noexcept {
+  native_context_response_capture out{};if(report_.requested&&!report_.refused&&!io_failed_){out.sink=receive;out.context=this;}return out;
+}
+bool native_chart_response_file::receive(void* opaque,const native_context_response_view& v,error& err) noexcept {
+  auto& self=*static_cast<native_chart_response_file*>(opaque);auto& r=self.report_;
+  if(!self.ready_||r.refused||self.io_failed_){err=r.problem;return false;}const auto* t=v.endpoint;
+  if(!v.scope||v.original_witness!=self.witness_||!t||t->scope!=v.scope||!t->nodes||!t->node_count||t->root>=t->node_count||(v.class_count&&!v.cells)||(v.site_count&&!v.site_classes)||v.site_count!=v.original_columns){self.reject(errc::invalid_graph,0,"response file frame does not match bound witness/topology");err=r.problem;return false;}
+  const auto id=r.endpoints;
+  const auto count=[&](uint64_t& n) noexcept {return checked_add(n,1,n)||self.reject(errc::overflow,n,"response file count overflow");};
+  if(!self.line(false,"endpoint id=%llu native_index=%llu carrier=%llu root=%llu nodes=%llu classes=%llu columns=%llu inside_B=%llu contextual_Q=%llu start=%llu step=%llu seed=%llu origin=%u stop=%u completed=%u complete_neighborhood=%u sampled_no_gain=%u separation=%llu\n",(unsigned long long)id,(unsigned long long)v.endpoint_index,(unsigned long long)v.carrier,(unsigned long long)t->root,(unsigned long long)t->node_count,(unsigned long long)v.class_count,(unsigned long long)v.original_columns,(unsigned long long)v.weighted_inside,(unsigned long long)t->contextual_total,(unsigned long long)t->start,(unsigned long long)t->step,(unsigned long long)t->generator_seed,unsigned(t->origin),unsigned(t->stop),unsigned(t->completed),unsigned(t->complete_neighborhood),unsigned(t->sampled_no_gain),(unsigned long long)t->separation)){err=r.problem;return false;}
+  for(size_t i=0;i<t->node_count;++i){const auto& n=t->nodes[i];
+    if(!self.line(false,"node endpoint=%llu id=%llu parent=%llu first=%llu last=%llu previous=%llu next=%llu children=%llu witness_leaf=%llu active=%u\n",(unsigned long long)id,(unsigned long long)i,(unsigned long long)n.parent,(unsigned long long)n.first,(unsigned long long)n.last,(unsigned long long)n.previous,(unsigned long long)n.next,(unsigned long long)n.children,(unsigned long long)n.witness_leaf,unsigned(n.active))||!count(r.nodes)){err=r.problem;return false;}}
+  uint64_t columns{};
+  for(size_t i=0;i<v.class_count;++i){const auto& c=v.cells[i];
+    if(c.original_class!=i||!c.weight||c.reference>3||!c.mask||c.mask>15||!c.representative_site||c.representative_site>v.original_columns||!checked_add(columns,c.weight,columns)){self.reject(errc::invalid_graph,i,"response file class descriptor invalid");err=r.problem;return false;}
+    if(!self.line(false,"class endpoint=%llu original_class=%llu representative_site=%llu weight=%llu reference=%u mask=%u\n",(unsigned long long)id,(unsigned long long)c.original_class,(unsigned long long)c.representative_site,(unsigned long long)c.weight,unsigned(c.reference),unsigned(c.mask))||!count(r.classes)){err=r.problem;return false;}}
+  if(columns!=v.original_columns){self.reject(errc::invalid_graph,columns,"response class weights do not cover original columns");err=r.problem;return false;}
+  for(size_t i=0;i<v.site_count;++i){if(v.site_classes[i]>=v.class_count){self.reject(errc::invalid_graph,i,"response site class invalid");err=r.problem;return false;}
+    if(!self.line(false,"site endpoint=%llu original_site=%llu original_class=%llu\n",(unsigned long long)id,(unsigned long long)(i+1),(unsigned long long)v.site_classes[i])||!count(r.sites)){err=r.problem;return false;}}
+  if(!self.line(false,"endpoint_end id=%llu complete=1\n",(unsigned long long)id)||!count(r.endpoints)){err=r.problem;return false;}return true;
+}
+void native_chart_response_file::finish(bool primary,const resident_native_chart_enrich_report& r) noexcept {
+  bool complete=primary&&r.enrichment.family_published&&!report_.refused&&!io_failed_;
+  if(r.policy.portfolio.region.enrich){complete=complete&&r.enrichment.response_capture_admitted;for(size_t i=0;i<r.root_count;++i){const auto& c=r.enrichment.local[i].response_capture;complete=complete&&c.enabled&&c.completed&&!c.refused&&!c.invalid&&!c.cancelled&&c.captured==c.requested&&c.sink_calls==c.captured;}}
+  if(ready_&&!io_failed_){
+    for(size_t i=0;i<r.root_count;++i){const auto& c=r.enrichment.local[i].response_capture;
+      if(!line(true,"region ordinal=%llu source_root=%llu carrier=%llu requested=%llu captured=%llu work=%llu copies=%llu completed=%u refused=%u\n",(unsigned long long)i,(unsigned long long)r.roots[i],(unsigned long long)r.enrichment.preparation.regions[i].witness_carrier,(unsigned long long)c.requested,(unsigned long long)c.captured,(unsigned long long)c.work,(unsigned long long)c.copy_bytes,unsigned(c.completed),unsigned(c.refused)))complete=false;}
+    if(line(true,"response_end scope=delivery_only complete=%u primary_family_published=%u primary_completed=%u endpoints=%llu classes=%llu sites=%llu\n",unsigned(complete),unsigned(r.enrichment.family_published),unsigned(r.enrichment.completed),(unsigned long long)report_.endpoints,(unsigned long long)report_.classes,(unsigned long long)report_.sites)){
+      const auto sealed=output_.finish();if(!sealed){report_.sealed=true;const auto published=output_.publish_no_replace();report_.published=output_.published();if(published)reject(errc::io,uint64_t(published),"response file no-replace publication/cleanup failed");}
+      else {io_failed_=true;reject(errc::io,uint64_t(sealed),"response file flush/close failed");}}}
+  if(!report_.published){const auto cancelled=output_.cancel();if(cancelled&&report_.problem.code==errc::none)reject(errc::io,uint64_t(cancelled),"response temporary cleanup failed");}
+  report_.completed=complete&&report_.published&&report_.sealed;report_.temporary_cleaned=output_.temporary_cleaned();const auto& m=output_.metrics();report_.accepted_bytes=m.accepted_bytes;report_.written_bytes=m.bytes_written;report_.write_calls=m.write_calls;
+  scratch_=buffer<uint8_t>{memory_,true};report_.copy_bytes=memory_.tracked_copy_bytes();report_.owner_peak_bytes=memory_.peak();report_.owner_current_bytes=memory_.current();report_.owners_retired=memory_.current()==0;ready_=false;
+}
+native_chart_response_file::~native_chart_response_file(){if(ready_)(void)output_.cancel();}
 namespace {
 struct field {const char* name;uint64_t value;};
 bool fields(ogi::io::stdio_row& row,const field* values,size_t count) noexcept {
@@ -85,6 +154,24 @@ bool write_native_chart_enrich_response(FILE* output,const char* name,const resi
     {"max_output_nodes",policy.composition.max_nodes},{"max_output_edges",policy.composition.max_edges},
     {"max_search_work",limits.enrichment.max_work},{"max_extraction_work",limits.extraction.max_work},{"max_matching_work",limits.matching_work},
     {"capture_max_candidates",policy.capture.max_candidates},{"capture_max_work",policy.capture.max_work},{"capture_max_regret",policy.capture.max_regret},
+    {"response_requested",h.response_capture_requested},{"response_admitted",h.response_capture_admitted},{"response_refused",h.response_capture_refused},
+    {"response_reserved_bytes",h.response_capture_reserved_bytes},{"response_code",uint64_t(h.response_capture_error.code)},
+    {"response_offset",h.response_capture_error.offset},
+    {"response_owner_limit",policy.response_capture.limits.owner_bytes},{"response_scratch_limit",policy.response_capture.limits.scratch_bytes},
+    {"response_work_limit",policy.response_capture.limits.max_work},{"response_mask_limit",policy.response_capture.limits.max_masks},
+    {"response_class_limit",policy.response_capture.limits.max_classes},
+    {"response_file_requested",r.response_file.requested},{"response_file_opened",r.response_file.opened},
+    {"response_file_sealed",r.response_file.sealed},{"response_file_published",r.response_file.published},
+    {"response_file_complete",r.response_file.completed},{"response_file_refused",r.response_file.refused},
+    {"response_file_code",uint64_t(r.response_file.problem.code)},{"response_file_offset",r.response_file.problem.offset},
+    {"response_file_limit_bytes",r.response_file.limit_bytes},{"response_file_accepted_bytes",r.response_file.accepted_bytes},
+    {"response_file_written_bytes",r.response_file.written_bytes},{"response_file_write_calls",r.response_file.write_calls},
+    {"response_file_endpoints",r.response_file.endpoints},{"response_file_classes",r.response_file.classes},
+    {"response_file_sites",r.response_file.sites},{"response_file_nodes",r.response_file.nodes},
+    {"response_file_format_work",r.response_file.format_work},{"response_file_copy_bytes",r.response_file.copy_bytes},
+    {"response_file_reserved_bytes",r.response_file.reserved_bytes},{"response_file_owner_peak_bytes",r.response_file.owner_peak_bytes},
+    {"response_file_owner_current_bytes",r.response_file.owner_current_bytes},{"response_file_owners_retired",r.response_file.owners_retired},
+    {"response_file_temporary_cleaned",r.response_file.temporary_cleaned},
     {"local_family_limit_bytes",policy.local_family_bytes},{"role_limit_bytes",limits.role_bytes},{"merge_limit_bytes",limits.merge_bytes},
     {"shared_limit_bytes",batch.shared_bytes},{"boundary_limit_bytes",batch.boundary_bytes},{"aggregate_limit_bytes",batch.aggregate_bytes},
     {"output_allowance",r.output_allowance},{"output_limit_bytes",r.output.limit_bytes},{"output_current_bytes",r.output.current_bytes},{"output_peak_bytes",r.output.peak_bytes},
@@ -98,7 +185,7 @@ bool write_native_chart_enrich_response(FILE* output,const char* name,const resi
   if(!fields(row,values,sizeof(values)/sizeof(*values)))return false;
   if(r.root_count>native_context_portfolio_capacity)return false;
   for(size_t i=0;i<r.root_count;++i){const auto& g=p.regions[i];const auto& l=h.local[i];const auto& e=l.search;
-    const auto& capture=l.capture;const auto& part=c.parts[i];const auto& cause=p.region_errors[i];
+    const auto& capture=l.capture;const auto& response=l.response_capture;const auto& part=c.parts[i];const auto& cause=p.region_errors[i];
     const bool valid=consistent&&!semantic_error(cause.code)&&!semantic_error(l.sink_error.code);
     ogi::io::stdio_row region{output};
     const char* outside_scope=!g.boundary.prepared?"unavailable":g.boundary.projected?"projected_fixed_total":"full_reference_outside_minimum";
@@ -106,6 +193,15 @@ bool write_native_chart_enrich_response(FILE* output,const char* name,const resi
         " q_scope=historical_single_carrier_endpoint outside_constant_scope=%s",outside_scope)<0)return false;
     const field cells[]{
       {"ordinal",i},{"source_slot",r.source_slot},{"source_generation",r.source_generation},{"witness_slot",r.witness_slot},{"witness_generation",r.witness_generation},
+      {"response_enabled",response.enabled},{"response_completed",response.completed},{"response_refused",response.refused},
+      {"response_invalid",response.invalid},{"response_cancelled",response.cancelled},{"response_requested",response.requested},
+      {"response_attempted",response.attempted},{"response_captured",response.captured},{"response_sink_calls",response.sink_calls},
+      {"response_classes",response.classes},{"response_original_columns",response.original_columns},{"response_masks",response.masks},
+      {"response_work",response.work},{"response_copy_bytes",response.copy_bytes},{"response_reserved_bytes",response.reserved_bytes},
+      {"response_owner_peak_bytes",response.owner_peak_bytes},{"response_scratch_peak_bytes",response.scratch_peak_bytes},
+      {"response_owner_current_bytes",response.owner_current_bytes},{"response_scratch_current_bytes",response.scratch_current_bytes},
+      {"response_owners_retired",response.owners_retired},{"response_code",uint64_t(response.problem.code)},
+      {"response_sink_code",uint64_t(response.sink_error.code)},
       {"source_root",r.roots[i]},{"witness_root",g.witness_carrier},{"part_leaves",g.part_leaves},
       {"attempted",g.attempted},{"completed",g.completed},{"cancelled",g.cancelled||l.cancelled},{"code",uint64_t(cause.code)},{"offset",cause.offset},
       {"deferred_code",uint64_t(g.deferred_error.code)},{"sink_code",uint64_t(l.sink_error.code)},

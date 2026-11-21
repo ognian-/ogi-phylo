@@ -114,12 +114,14 @@ void usage(FILE* out) {
     "  --chart-reductions unit|general  exact unit-cost reductions (default unit)\n"
     "  --chart-relaxation on|off  optional relaxed bound pass; whole witness export stays supported (default on)\n"
     "  --enrich-outside-preparation active|full  chart_enrich outside preparation only (default active); MODE0 skips unused DP\n"
+    "  --enrich-response-bytes N  finite chart_enrich response-file byte cap (default64MiB; at least8192 for a file)\n"
     "  --enrich-round-mode retained|eager  ordinary rounds with an incumbent (default retained); no-incumbent bootstrap stays eager\n"
     "  --enrich-response-diversity on|off  retained-round local response preference (default on); manual commands unchanged\n"
     "  --enrich-target-leaves MIN:MAX  positive finite ordinary-round target band (default 32:96)\n"
     "  --enrich-global-feedback off|observe|steer  admitted whole-union checkpoints (default off); enrich_round unchanged\n"
     "  --enrich-feedback-update incremental|cold  retained repair or explicit cold reference\n"
     "  --enrich-feedback-fallback refuse|cold  explicit unsupported-update handling\n"
+    "  --enrich-feedback-response on|off  opt-in typed checkpoint deltas/parent propagation under existing feedback mode\n"
     "  --enrich-feedback-source-bytes N --enrich-feedback-session-calls N --enrich-feedback-session-work N  positive finite retained lifetime ceilings\n"
     "  --enrich-feedback-work N  per-checkpoint total metered-work cap (default 2000000000000)\n"
     "  --enrich-feedback-owner-bytes N  global chart owner, independent of local RF caps (default 2 GiB)\n"
@@ -574,6 +576,10 @@ int main(int argc, char** argv) {
       if(!strcmp(value,"incremental"))options.enrich_global_feedback.update=larch3::enrich_feedback_update_mode::incremental;
       else if(!strcmp(value,"cold"))options.enrich_global_feedback.update=larch3::enrich_feedback_update_mode::cold;
       else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--enrich-feedback-response")) {
+      if(!strcmp(value,"on"))options.enrich_global_feedback.response=larch3::enrich_feedback_response_mode::on;
+      else if(!strcmp(value,"off"))options.enrich_global_feedback.response=larch3::enrich_feedback_response_mode::off;
+      else{usage(stderr);return 2;}
     } else if (!strcmp(key,"--enrich-feedback-fallback")) {
       if(!strcmp(value,"refuse"))options.enrich_global_feedback.fallback=larch3::enrich_feedback_fallback_mode::refuse;
       else if(!strcmp(value,"cold"))options.enrich_global_feedback.fallback=larch3::enrich_feedback_fallback_mode::cold;
@@ -620,6 +626,9 @@ int main(int argc, char** argv) {
       if(!strcmp(value,"on"))options.enrich_response_diversity=larch3::enrich_diversity_mode::enabled;
       else if(!strcmp(value,"off"))options.enrich_response_diversity=larch3::enrich_diversity_mode::disabled;
       else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--enrich-response-bytes")) {
+      uint64_t n{};if(!number(value,n)||!n||n==__UINT64_MAX__){usage(stderr);return 2;}
+      options.enrich_response_bytes=n;
     } else if (!strcmp(key,"--enrich-outside-preparation")) {
       if(!strcmp(value,"active"))options.enrich_outside_preparation=larch3::enrich_preparation_mode::active;
       else if(!strcmp(value,"full"))options.enrich_outside_preparation=larch3::enrich_preparation_mode::full_reference;

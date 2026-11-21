@@ -35,7 +35,8 @@ const char* price_stop(native_grammar_price_stop stop) noexcept {
 bool semantic_error(errc code) noexcept {return code==errc::invalid_graph||code==errc::malformed;}
 const char* selection_origin(native_context_selection_origin origin) noexcept {
   switch(origin){case native_context_selection_origin::coverage:return "coverage";
-    case native_context_selection_origin::exploration:return "exploration";}return "invalid";
+    case native_context_selection_origin::exploration:return "exploration";
+    case native_context_selection_origin::semantic:return "semantic";}return "invalid";
 }
 const char* selection_rejection(native_context_selection_rejection rejection) noexcept {
   switch(rejection){case native_context_selection_rejection::none:return "none";
@@ -111,6 +112,9 @@ bool write_retained_enrichment_rows(FILE* output,const char* family_name,const n
     {"requested",s.requested},{"candidate_count",s.candidate_count},{"attempted_candidates",s.attempted_candidates},{"selected",s.count},{"unfilled",s.unfilled},
     {"unmatched",s.unmatched},{"duplicates",s.duplicates},{"overlaps",s.overlaps},{"part_caps",s.part_caps},{"matching_caps",s.matching_caps},
     {"coverage_selected",s.coverage_selected},{"exploration_selected",s.exploration_selected},
+    {"semantic_requested",s.semantic_requested},{"semantic_in_prefix",s.semantic_in_prefix},
+    {"semantic_attempted",s.semantic_attempted},{"semantic_selected",s.semantic_selected},
+    {"semantic_outside_prefix",s.semantic_outside_prefix},{"preferences_source_bound",s.preferences_source_bound},
     {"selection_work",s.work},{"ranking_work",s.ranking_work},{"ordering_work",s.ordering_work},{"selection_extraction_work",s.extraction_work},
     {"selection_matching_work",s.matching_work},{"selection_disjoint_work",s.disjoint_work},{"selection_validation_ns",s.extraction_validation_ns},{"selection_ns",s.total_ns},
     {"ranking_eligible",s.ranking.eligible},{"ranking_omitted",s.ranking.omitted},{"ranking_validation_ns",s.ranking.source_validation_ns},
@@ -121,6 +125,8 @@ bool write_retained_enrichment_rows(FILE* output,const char* family_name,const n
     {"max_selection_extraction_work",limits.extraction.max_work},{"max_selection_part_nodes",limits.extraction.max_part_nodes},{"max_selection_part_edges",limits.extraction.max_part_edges},
     {"max_source_nodes",limits.candidates.max_source_nodes},{"max_source_edges",limits.candidates.max_source_edges},
     {"response_diversity",policy.response_diversity},{"local_families",h.local_families},{"local_outcomes",h.local_outcomes},{"neutral_outcomes",h.neutral_outcomes},
+    {"endpoint_response_requested",h.response_capture_requested},{"endpoint_response_admitted",h.response_capture_admitted},{"endpoint_response_refused",h.response_capture_refused},
+    {"endpoint_response_reserved_bytes",h.response_capture_reserved_bytes},{"endpoint_response_code",uint64_t(h.response_capture_error.code)},
     {"local_emission_work",h.local_emission_work},{"local_emission_ns",h.local_emission_ns},{"local_emission_copy_bytes",h.local_emission_copy_bytes},
     {"local_family_peak_bytes",h.local_family_peak_bytes},{"local_family_copy_bytes",h.local_family_copy_bytes},
     {"shared_work",shared.shared_work},{"shared_prepare_ns",shared.shared_prepare_ns},{"shared_peak_bytes",shared.shared_peak_bytes},{"shared_copy_bytes",shared.shared_copy_bytes},
@@ -183,6 +189,9 @@ bool write_retained_enrichment_rows(FILE* output,const char* family_name,const n
       {"leaves",choice.structural.leaves},{"attempted",g.attempted},{"completed",g.completed},{"cancelled",g.cancelled||local.cancelled},
       {"local_q_available",valid&&h.local_q_available[i]},{"local_q",h.local_q[i]},
       {"local_ready",local.local_ready},{"offered",local.offered},{"delivered",local.delivered},
+      {"endpoint_response_enabled",local.response_capture.enabled},{"endpoint_response_completed",local.response_capture.completed},
+      {"endpoint_response_refused",local.response_capture.refused},{"endpoint_response_captured",local.response_capture.captured},
+      {"endpoint_response_work",local.response_capture.work},{"endpoint_response_copy_bytes",local.response_capture.copy_bytes},
       {"witness_check_reused",g.witness_check_reused},{"boundary_preparation_reused",g.boundary_preparation_reused},
       {"reused_whole_observations",search.reused_whole_observations},{"reused_outside",search.reused_outside},
       {"search_completed",search.completed},{"search_stop",uint64_t(search.stop)},{"started",search.started},{"completed_starts",search.completed_starts},

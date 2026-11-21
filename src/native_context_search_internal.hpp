@@ -111,4 +111,6 @@ bool search_context_local(const state&,const native_context_boundary*,memory_bud
     native_context_warm_starts,native_context_local_policy,native_context_local_report&,error&,ogi::stop_token) noexcept;
 bool materialize_context_local(const state&,const native_context_local_topology&,graph&,const load_options&,memory_budget&,
     uint64_t,native_context_local_materialization_report&,error&,ogi::stop_token) noexcept;
+bool capture_context_responses(const state& prepared,const native_context_boundary*,const native_context_local_batch&,
+    native_context_response_capture,native_context_response_report&,error&,ogi::stop_token) noexcept;
 }

@@ -764,6 +764,38 @@ bool local_prepared_starts(ckit::text_view text,rs_local_prepared_start* output,
   return fail(err,errc::malformed,first,"RS prepared STARTS requires nonempty declarations without a trailing ';'");
 }
 
+// Recover the optional tail from this owner's recognized ORIGINAL syntax.
+// Word14 remains the numeric constant environment; no path occupies a fact word.
+bool chart_enrich_response_path(const ckit::graph& graph,ckit::region_handle owner,
+    const ckit::fact_value& syntax,size_t numbers,char* destination,bool& present,error& err) noexcept {
+  if(!graph.contains(owner)||numbers<2||numbers>4||syntax.words[0]!=grammar_detail::stats_kind||
+     syntax.words[grammar_detail::object_query_word]!=uint64_t(grammar_detail::object_query::chart_enrich)||
+     syntax.words[grammar_detail::chart_enrich_count_word]!=numbers)
+    return fail(err,errc::malformed,0,"chart_enrich original syntax binding is invalid");
+  const auto region=graph.inspect(owner);
+  const auto packed=syntax.words[grammar_detail::chart_enrich_numeric_word+numbers-1];
+  const auto begin=size_t(uint32_t(packed)),end=size_t(uint32_t(packed>>32));
+  if(begin>=end||end>region.token_count)return fail(err,errc::malformed,0,"chart_enrich original numeric range is invalid");
+  size_t at=end;
+  const auto skip=[&]() noexcept {while(at<region.token_count&&graph.region_token(owner,at).kind==ckit::token_kind::newline)++at;};
+  const auto is=[&](const char* text) noexcept {return at<region.token_count&&text_is(graph.token_text(graph.region_token(owner,at)),text);};
+  bool found{};ckit::token file{};skip();
+  if(is(",")){
+    ++at;skip();
+    if(at>=region.token_count||graph.region_token(owner,at).kind!=ckit::token_kind::quoted)
+      return fail(err,errc::malformed,0,"chart_enrich response tail needs one quoted path");
+    file=graph.region_token(owner,at++);found=true;skip();
+  }
+  if(!is(")"))return fail(err,errc::malformed,0,"chart_enrich response tail lacks its closing group");
+  ++at;skip();if(is(";")){++at;skip();}
+  if(at!=region.token_count)return fail(err,errc::malformed,0,"chart_enrich has an unexpected response tail");
+  if(found){
+    if(file.source.begin<region.source.begin||file.source.end<file.source.begin||file.source.end>region.source.end)
+      return fail(err,errc::malformed,0,"chart_enrich response token leaves its current owner");
+    if(!decode_path(graph.token_text(file),destination,err,false))return false;
+  }
+  present=found;return true;
+}
 bool decode_owned_path(const ckit::graph& graph, const ckit::fact_value& value,
                        char* destination, error& err, bool allow_dash = true) noexcept {
   const auto owner = unpack_owner(value.words[path_owner_word]);
@@ -2183,6 +2215,10 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
     grammar_detail::native_chart_portfolio_root_list roots{};
     if(const auto message=grammar_detail::decode_native_chart_portfolio_roots({bytes.data+size_t(begin),size_t(length)},roots)){
       diagnostics.fail(message,{context.subject().source.begin+size_t(begin),context.subject().source.begin+size_t(end)});return failed();}
+    if(mode==expression_action::chart_enrich_names){bool response_present{};error err{};
+      if(!chart_enrich_response_path(context.owner(),context.subject().handle,inputs[0],size_t(number_count),nullptr,response_present,err)){
+        diagnostics.fail(err.message,context.subject().source);return failed();}
+    }
     value.words[15]=pack_owner(context.subject().handle);
   }
   return native_result::ready;
@@ -9071,6 +9107,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if(const auto message=grammar_detail::decode_native_chart_portfolio_roots({bytes.data+size_t(begin),size_t(length)},roots)){
         fail(err,errc::malformed,0,message);return failed();}
       const uint64_t starts=expected.numbers<3?8:numbers[2],variants=expected.numbers<4?8:numbers[3];
+      char response_path[4096]{};bool response_present{};
+      const auto syntax=impl_->graph.fact(owner,syntax_key);
+      if(!syntax.present)return fail(err,errc::malformed,0,"chart_enrich needs its current original syntax"),failed();
+      if(!chart_enrich_response_path(impl_->graph,owner,syntax.value,size_t(expected.numbers),response_path,response_present,err))return failed();
+      const char* response_file=response_present?response_path:nullptr;
       resident_native_chart_enrich_report report{};report.root_count=report.requested_root_count=roots.count;
       memcpy(report.roots,roots.values,roots.count*sizeof(uint64_t));report.mode=numbers[1];
       report.policy.portfolio.region.enrichment.seed=numbers[0];report.policy.portfolio.region.enrichment.starts=starts;
@@ -9078,7 +9119,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       report.policy.portfolio.region.max_source_variants=variants;object_handle witness{};
       const bool located=workspace.lookup(names[1],source_handle,err)&&workspace.lookup(names[2],witness,err);
       const bool accepted=located&&workspace.chart_enrich(names[0],source_handle,witness,roots.values,roots.count,
-        numbers[0],numbers[1],handle,report,err,starts,variants);
+        numbers[0],numbers[1],handle,report,err,starts,variants,response_file);
       if(accepted)++impl_->committed;const auto problem=err;
       if(output&&!write_native_chart_enrich_response(output,names[0],report,accepted,problem))
         return fail(err,errc::io,0,"chart_enrich response output failed after native operation"),failed();
@@ -12751,7 +12792,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "  OUT may be a charted graft or a verified witness/context checkpoint after a cap, and may be worse than WITNESS; retain the baseline separately. An exact chart value does not make a fallback its verified attainer. --chart-outputs 0 refuses this command before native work.\n"
         "chart_portfolio(BEST,SOURCE,WITNESS,\"ROOTS\",SEED,MODE[,STARTS[,VARIANTS]]); 1..8 comma-separated runtime roots on one frozen checked witness. MODE0 chart only, MODE1 random only, MODE2 warm plus random; STARTS1..8 defaults8 including identity/warm/random, VARIANTS1..16 defaults8.\n"
         "  One owned BEST retains the checked baseline or best verified region. Shared preparation retires on return; regions never rebase each other and overlapping gains are not added. Normal merger adoption remains explicit.\n"
-        "chart_enrich(FAMILY,SOURCE,WITNESS,\"ROOTS\",SEED,MODE[,STARTS[,VARIANTS]]); one owned ordinary whole fixed-scaffold grammar from 1..8 distinct disjoint proper carriers; duplicate/nested/overlapping requests refuse entirely.\n"
+        "chart_enrich(FAMILY,SOURCE,WITNESS,\"ROOTS\",SEED,MODE[,STARTS[,VARIANTS]][,\"RESPONSE_FILE\"]); one owned ordinary whole fixed-scaffold grammar from 1..8 distinct disjoint proper carriers; duplicate/nested/overlapping requests refuse entirely.\n"
+        "  Optional RESPONSE_FILE uses bounded no-replace publication of endpoint masks/insideB; capture refusals preserve the family and report delivery completion separately.\n"
         "  MODE0 Source plus mandatory witness families only, MODE1 random local search, MODE2 warm plus random; STARTS1..8 defaults8, VARIANTS1..16 defaults8. No embedded chart, whole TOTAL/UA or verified TREE is produced.\n"
         "  Raw family mutation records are not scores; baseline and historical regional Q receipts stay separate. Use chart_free(OUT,FAMILY) for explicit joint selection and fresh whole verification.\n"
         "chart_join(BEST,FAMILY,WITNESS,\"WITNESS_CARRIERS\"); finite joint family solve with 1..8 explicit original-W carrier IDs and freshly checked fixed scaffold/observations.\n"

@@ -1,5 +1,6 @@
 #pragma once
 #include <ogi_phylo/native_context_search.hpp>
+#include <ogi_phylo/native_context_response.hpp>
 
 namespace ogi_phylo {
 class native_context_boundary;
@@ -38,6 +39,8 @@ struct native_context_local_capture_limits {
 struct native_context_local_policy {
   native_context_local_sink sink{};void* context{};
   native_context_local_capture_limits capture{};
+  // Independent delivery-only capture; no effect on search/retention ranking.
+  native_context_response_capture response_capture{};
 };
 struct native_context_local_capture_report {
   // WORK is a subset of search.outcomes.work, never an additional debit.
@@ -51,6 +54,7 @@ struct native_context_local_report {
   // outcomes.published/sink_calls remain whole-publication counters (zero).
   native_context_report search{};
   native_context_local_capture_report capture{};
+  native_context_response_report response_capture{};
   uint64_t primary_q{},offered{},delivered{},delivery_ns{};error sink_error{};
   bool attempted{},local_ready{},sink_called{},sink_succeeded{},cancelled{};
 };

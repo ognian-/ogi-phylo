@@ -23006,3 +23006,27 @@ propagation preference or parent/sibling context enrichment before increasing
 chart ceilings. Reuse the existing repair machinery and small typed reports;
 full RS/non-ML parity remains unfinished.
 [Detailed semantic bridge and evidence](../ogi-phylo-results/startmat-response-bridge.loo3mujz/RESULTS.md).
+
+## Selected endpoint capture and propagated Source feedback — 2026-11-22
+
+Implemented complete selected-endpoint masks/site maps and optional bounded
+`chart_enrich` response files, plus opt-in actual Source parent/ancestor response
+feedback through the existing retained chart repair. New/cheaper responses must
+survive the actual parent before preferring roots; seeded topology exploration
+and whole-score checks remain. Staged map/query ownership fits the original
+32MiB/256M response limits without a new kernel or API.
+
+All27 affected checks/profile pass across Release, ASan-leaks and UBSan, with
+six fresh affected retries/profile after the resource repair and21 valid
+unchanged-scope passes retained. On startmat, six selected endpoints independently
+agree across14,966 classes /29,903 raw columns, and capture off/on families are
+byte-identical. The same-cap ordinary feedback run completes both comparisons:
+two and one new child-port profiles respectively, all attenuated at their
+parents, so zero propagation preferences. Two-hop coverage is explicit.
+
+The owned winner is independently checked **59,446 / actual UA2**; its one-point
+gain comes from ordinary SPR bootstrap before feedback. Two subsequent rounds
+are neutral, without a convergence or policy-gain claim. Final outputs preserve
+all original Source parses and reload after retirement. Next enrich coupled
+parent/sibling contexts at held budgets.
+[Implementation, controls, qualification and evidence](../ogi-phylo-results/chart-propagation.ftoctmia/RESULTS.md).

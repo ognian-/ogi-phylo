@@ -15,7 +15,8 @@ bool valid(const native_context_selection_limits& p) noexcept {
   finite(c.max_source_nodes)&&finite(c.max_source_edges)&&finite(c.max_work)&&finite(c.multiplicity_cap)&&
   finite(e.max_source_nodes)&&finite(e.max_source_edges)&&finite(e.max_part_nodes)&&finite(e.max_part_edges)&&finite(e.max_part_leaves)&&finite(e.max_work)&&
   p.max_selected&&p.max_selected<=native_chart_part_capacity&&p.max_attempts&&p.max_attempts<=native_chart_part_ranked_capacity&&
-  finite(p.max_matching_work)&&finite(p.max_work);
+  finite(p.max_matching_work)&&finite(p.max_work)&&p.preferences.count<=native_chart_part_capacity&&
+  p.preferences.exploration_slots<=native_chart_part_capacity&&(!p.preferences.count||p.preferences.source);
 }
 struct meter {
  native_context_selection_report& report;uint64_t limit;error& problem;ogi::stop_token stop;
@@ -44,7 +45,16 @@ bool select_impl(const graph& source,const native_context_witness& shared,bool o
     &query==&part_owner||&query==source.memory||&part_owner==source.memory||&query==data->whole.memory||&part_owner==data->whole.memory||
     &query==&data->owner||&part_owner==&data->owner)
   return fail(problem,errc::invalid_graph,0,"context selection needs prepared original W, finite caps and distinct providers");
+ if(limits.preferences.source&&limits.preferences.source!=&source)
+  return fail(problem,errc::invalid_graph,0,"context selection preferences name a different Source graph");
+ for(uint64_t i=0;i<limits.preferences.count;++i){
+  if(limits.preferences.roots[i]>=source.nodes.size())
+   return fail(problem,errc::invalid_graph,i,"context selection preference root is outside Source");
+  for(uint64_t j=0;j<i;++j)if(limits.preferences.roots[j]==limits.preferences.roots[i])
+   return fail(problem,errc::invalid_graph,i,"context selection preference roots are duplicated");
+ }
  report=native_context_selection_report{};problem={};report.attempted=true;report.requested=limits.max_selected;report.explore_first=limits.explore_first;
+ report.semantic_requested=limits.preferences.count;report.preferences_source_bound=limits.preferences.source==&source;
  const auto began=clock_ns();meter work{report,limits.max_work,problem,stop};
  const bool okay=[&]() noexcept {
   if(!work.take(0))return false;
@@ -116,10 +126,32 @@ bool select_impl(const graph& source,const native_context_witness& shared,bool o
    }
    if(!work.take())return false;row.selected=true;
    report.selected[report.count++]={candidate,candidate.source_root,carrier,rank,ordinal,origin};
-   if(origin==native_context_selection_origin::coverage)++report.coverage_selected;else ++report.exploration_selected;
+   if(origin==native_context_selection_origin::coverage)++report.coverage_selected;
+   else if(origin==native_context_selection_origin::semantic)++report.semantic_selected;
+   else ++report.exploration_selected;
    return true;
   };
+  if(!limits.explore_first&&limits.preferences.count){
+   const auto reserved=limits.max_selected>1?
+    (limits.preferences.exploration_slots<limits.max_selected?limits.preferences.exploration_slots:limits.max_selected-1):0;
+   const auto preferred_limit=limits.max_selected-reserved;
+   uint64_t ranks[native_chart_part_capacity]{},count{};
+   for(uint64_t i=0;i<limits.preferences.count;++i){
+    bool found{};
+    for(uint64_t rank=0;rank<report.candidate_count;++rank){
+     if(!work.take())return false;
+     if(report.ranking.selected[rank].source_root==limits.preferences.roots[i]){ranks[count++]=rank;found=true;break;}
+    }
+    if(found)++report.semantic_in_prefix;else ++report.semantic_outside_prefix;
+   }
+   for(uint64_t i=0;i<count&&report.count<preferred_limit;++i){
+    if(report.attempted_candidates==limits.max_attempts){report.attempt_limited=true;break;}
+    ++report.semantic_attempted;
+    if(!attempt(ranks[i],native_context_selection_origin::semantic))return false;
+   }
+  }
   for(uint64_t rank=0;!limits.explore_first&&rank<report.candidate_count&&!report.count;++rank){
+   if(attempted[rank])continue;
    if(report.attempted_candidates==limits.max_attempts){report.attempt_limited=true;break;}
    if(!attempt(rank,native_context_selection_origin::coverage))return false;
   }

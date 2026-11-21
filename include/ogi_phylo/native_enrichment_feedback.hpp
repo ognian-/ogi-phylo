@@ -2,6 +2,7 @@
 #include <ogi_phylo/native_enrichment_round.hpp>
 #include <ogi_phylo/native_grammar_price.hpp>
 #include <ogi_phylo/dag_fitch_chart_extension.hpp>
+#include <ogi_phylo/native_enrichment_response.hpp>
 namespace ogi_phylo {
 enum class native_enrichment_feedback_mode : uint8_t {off,observe,steer};
 enum class native_enrichment_feedback_update : uint8_t {incremental,cold};
@@ -18,6 +19,7 @@ struct native_enrichment_feedback_budget {uint64_t limit_bytes{},current_bytes{}
 struct native_enrichment_checkpoint_policy {
  native_grammar_price_limits price{};dag_fitch_chart_limits chart{};
  dag_fitch_chart_extension_limits extension{};
+ native_enrichment_response_limits response{};
  uint64_t source_snapshot_bytes{uint64_t{512}<<20},max_session_calls{8},session_max_work{8000000000000ULL};
  native_enrichment_checkpoint_fallback fallback{native_enrichment_checkpoint_fallback::refuse};
  native_chart_frontier_summary_limits frontiers{};
@@ -25,7 +27,8 @@ struct native_enrichment_checkpoint_policy {
  // Ordinary materialization consumes the SAME captured chart remaining WORK;
  // EMISSION_WORK is an additional call ceiling, never an independent refill.
  uint64_t emission_work{600000000000ULL},map_work{10000000},publication_work{600000000000ULL};
- // Meter = price + chart(including emission) + frontier summary + map proof
+ // Meter = price + chart(including emission) + optional response prepare/finish
+ // + frontier summary + map proof
  // + whole assignment/verification node_site_cells and edge_site_cells once.
  uint64_t max_work{2000000000000ULL};
  uint64_t chart_bytes{uint64_t{2}<<30},role_bytes{uint64_t{128}<<20},retained_bytes{uint64_t{256}<<20},aggregate_bytes{uint64_t{8}<<30};
@@ -54,12 +57,15 @@ struct native_enrichment_feedback_policy {
 // STATUS/cost_complete describe the requested checkpoint operation. Exact chart
 // value may survive a later bounded emission/publication refusal while STATUS
 // remains incomplete/censored and no owned witness is published.
+// Optional response availability has its own scope. Its bounded refusal does
+// not make an otherwise completed whole checkpoint incomplete or censored.
 struct native_enrichment_checkpoint_report {
  native_enrichment_checkpoint_status status{native_enrichment_checkpoint_status::unattempted};
  native_enrichment_checkpoint_stage stage{native_enrichment_checkpoint_stage::none};
  native_enrichment_checkpoint_route route{native_enrichment_checkpoint_route::unattempted};
  native_grammar_price_report price{};dag_fitch_chart_metrics chart{};
  native_chart_frontier_summary frontiers{};dag_fitch_chart_witness_metrics materialization{};
+ native_enrichment_response_report response{};
  fitch_metrics assignment{};fitch_validation_metrics verification{};error problem{},publication_error{};
  // GENERATION is a caller's call-local immutable candidate tag, not a content
  // hash or a trusted score/ownership receipt. Counts come from actual Source.
@@ -100,7 +106,8 @@ bool native_enrichment_checkpoint_reservation(const native_enrichment_checkpoint
 // Cancellation is explicit, never inferred from a known semantic failure.
 bool checkpoint_native_enrichment_source(const graph& source,uint64_t generation,
  graph* output,const load_options* output_options,native_enrichment_checkpoint_policy,
- native_enrichment_checkpoint_report&,error&,ogi::stop_token={}) noexcept;
+ native_enrichment_checkpoint_report&,error&,ogi::stop_token={},
+ const native_enrichment_response_request* response_request=nullptr) noexcept;
 // Caller-owned lifetime, with explicit finite control storage and two owned
 // Source snapshots. Reset/destruction retires all chart/graph ownership. No
 // Source argument or output provider is borrowed after checkpoint returns.
@@ -141,7 +148,8 @@ class native_enrichment_checkpoint_session {
  // A hard semantic failure after actual Source adoption quarantines that owner:
  // inspect reports no readiness and later calls preserve the cause until reset.
  bool checkpoint(const graph&,uint64_t generation,graph* output,const load_options*,
-   native_enrichment_checkpoint_policy,native_enrichment_checkpoint_report&,error&,ogi::stop_token={}) noexcept;
+   native_enrichment_checkpoint_policy,native_enrichment_checkpoint_report&,error&,ogi::stop_token={},
+   const native_enrichment_response_request* response_request=nullptr) noexcept;
 };
 // Session owner and both snapshots coexist with output/private phase roles.
 // CONTROL_LIMIT is charged explicitly. Outputs preserved on refusal.
@@ -150,8 +158,9 @@ bool native_enrichment_checkpoint_session_reservation(const native_enrichment_ch
 struct native_enrichment_feedback_input {
  uint64_t candidate_generation{},source_nodes{},source_edges{},candidate_nodes{},candidate_edges{};
  uint64_t before_best{},candidate_best{},neutral_exploration_spent{},next_seed{};
+ const graph* candidate_source{};
 };
-enum class native_enrichment_feedback_reason : uint8_t {none,off,observe,stale,unknown,measured_pressure,censored_pressure,predicted_pressure,neutral_exploration,neutral_defer};
+enum class native_enrichment_feedback_reason : uint8_t {none,off,observe,stale,unknown,measured_pressure,censored_pressure,predicted_pressure,neutral_exploration,neutral_defer,propagated_response};
 struct native_enrichment_feedback_decision {
  native_enrichment_feedback_reason reason{native_enrichment_feedback_reason::none};
  uint64_t generation{},estimated_work{},estimated_peak_bytes{},next_selected{},next_outcomes{},next_seed{};
@@ -162,6 +171,10 @@ struct native_enrichment_feedback_decision {
  // additionally requires checked projection; estimates are always uncertain.
  bool current{},cost_available{},estimate_available{},estimate_uncertain{},pressure{},steered{};
  bool defer_neutral{},spend_neutral_exploration{};
+ // Immediate EXACT candidate graph loan, usable only after that candidate is
+ // admitted. Rejected candidate coordinates never steer a later Source.
+ native_context_selection_preferences preferences{};
+ bool response_available{},response_preferred{};
 };
 // Pure heuristic only. NEXT starts from captured ceilings and may only narrow
 // them/choose a new deterministic seed; no owner/score/optimality authority is

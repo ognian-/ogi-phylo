@@ -3,6 +3,12 @@
 #include <ogi_phylo/larch3_native_dag_chart.hpp>
 
 namespace ogi_phylo::larch3 {
+struct native_chart_response_file_report {
+  uint64_t limit_bytes{},accepted_bytes{},written_bytes{},write_calls{},endpoints{},classes{},sites{},nodes{};
+  uint64_t format_work{},copy_bytes{},reserved_bytes{},owner_peak_bytes{},owner_current_bytes{};
+  error problem{};
+  bool requested{},opened{},sealed{},published{},completed{},refused{},owners_retired{},temporary_cleaned{};
+};
 // One owned ordinary WHOLE fixed-scaffold grammar, with no selected whole
 // tree, optimum, TOTAL or UA receipt. PUBLISHED transfers grammar ownership
 // only. Source/Witness/preparation can retire after a successful publication.
@@ -23,5 +29,6 @@ struct resident_native_chart_enrich_report {
   uint64_t source_generation{},witness_generation{},output_generation{},mode{},output_nodes{},output_edges{};
   uint64_t output_allowance{},private_reserved_bytes{},reserved_bytes{},total_ns{};
   bool attempted{},published{},cancelled{};
+  native_chart_response_file_report response_file{};
 };
 } // namespace ogi_phylo::larch3

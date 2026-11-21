@@ -21,7 +21,9 @@ bool prepare_retained_round_policy(const native_enrichment_round_policy& request
     !finite(s.candidates.max_source_nodes)||!finite(s.candidates.max_source_edges)||!finite(s.candidates.max_work)||!finite(s.candidates.multiplicity_cap)||
     !finite(s.extraction.max_source_nodes)||!finite(s.extraction.max_source_edges)||!finite(s.extraction.max_part_nodes)||!finite(s.extraction.max_part_edges)||
     !finite(s.extraction.max_part_leaves)||!finite(s.extraction.max_work)||!finite(s.max_selected)||!finite(s.max_attempts)||s.max_attempts>native_chart_part_ranked_capacity||
-    !finite(s.max_matching_work)||!finite(s.max_work))return fail(err,errc::invalid_graph,0,"retained structural selection policy is invalid");
+    !finite(s.max_matching_work)||!finite(s.max_work)||s.preferences.count>native_chart_part_capacity||
+    s.preferences.exploration_slots>native_chart_part_capacity||(!s.preferences.source&&s.preferences.count))
+  return fail(err,errc::invalid_graph,0,"retained structural selection policy is invalid");
  auto& e=p.retained_enrichment.portfolio.region;auto& search=e.enrichment;
  if(e.enrich&&(!finite(c.max_trials)||!finite(c.max_accepts)||!finite(c.max_nni_steps)||!finite(c.sampled_targets)||
     c.starts>native_context_max_starts||c.rounds==none||c.max_scan_ns==none||c.outcomes.max_count>native_context_max_outcomes))
@@ -72,6 +74,14 @@ bool retained_round_work_bound(const native_enrichment_round_policy& p,uint64_t&
     !scale_add(local,r.extraction.max_work,r.max_source_variants+2,err))return false;
  if(r.enrich){if(!add(n,e.portfolio.shared_work_limit,err)||!add(local,c.max_work,err))return false;
   if(c.outcomes.max_count>1&&!add(local,c.outcomes.max_work,err))return false;
+  if(e.response_capture.sink){
+   auto without_capture=e;without_capture.response_capture.sink=nullptr;uint64_t on{},off{};
+   if(!native_context_enrich_reservation(e,p.retained_frame_bytes,on,err)||
+      !native_context_enrich_reservation(without_capture,p.retained_frame_bytes,off,err))return false;
+   // Optional invalid/aggregate-declined capture retains its requested/error
+   // diagnostics but is not an operative delivery WORK allowance.
+   if(on>off&&!add(local,e.response_capture.limits.max_work,err))return false;
+  }
  }
  if(!scale_add(n,local,count,err)||!add(n,e.local_emission_work,err)||!add(n,e.composition.max_work,err)||
     !add(n,p.retained_joint.preparation_work,err)||!add(n,p.retained_joint.profile_work,err)||

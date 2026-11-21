@@ -1418,3 +1418,17 @@ propagation preference or parent/sibling context enrichment before increasing
 chart ceilings. Reuse the existing repair machinery and small typed reports;
 full RS/non-ML parity remains unfinished.
 [Detailed semantic bridge and evidence](../ogi-phylo-results/startmat-response-bridge.loo3mujz/RESULTS.md).
+
+## Selected signatures and propagated response feedback — 2026-11-22
+
+Implemented delivery-only selected endpoint signatures with every original
+class/column, aggregate inside minimum, topology and historical provenance.
+The optional `chart_enrich` response file leaves search/ranking unchanged;
+file/capture refusal is reported separately from the primary family.
+
+Opt-in ordinary retained checkpoints now compare actual Source parent/group
+functions and bounded ancestor paths, then prefer propagated new/cheaper
+responses inside the existing candidate prefix while reserving seeded topology
+exploration. Paid baseline priming and all private/work caps remain explicit.
+See [the interface and scope](SPR-CHART-DIRECTION.md#selected-endpoint-capture-and-propagated-source-responses--2026-11-22)
+and [fresh qualification/evidence](../ogi-phylo-results/chart-propagation.ftoctmia/RESULTS.md).

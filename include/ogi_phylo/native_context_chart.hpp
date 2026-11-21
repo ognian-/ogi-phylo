@@ -159,6 +159,10 @@ struct native_context_enrich_policy {
  native_context_compose_limits composition{};
  uint64_t local_family_bytes{uint64_t{512}<<20},local_emission_work{100000000};
  native_context_local_capture_limits capture{};
+ // Optional final-endpoint response delivery, separate from the mandatory
+ // topology/family sink. Its finite owner/scratch reservation is sequential
+ // across regions; an unavailable optional reservation leaves the family path.
+ native_context_response_capture response_capture{};
  native_context_preparation_mode preparation_mode{native_context_preparation_mode::active};
 };
 struct native_context_enrich_report {
@@ -176,9 +180,18 @@ struct native_context_enrich_report {
  bool attempted{},family_published{},contains_checked_witness{},completed{},cancelled{},copy_counter_saturated{};
  // Owned grammar grants no coherent tree, score/UA or Source-span receipt.
  bool whole_score_available{},whole_verified{},source_bound_available{},original_source_membership_available{};
+ uint64_t response_capture_reserved_bytes{};
+ error response_capture_error{};
+ bool response_capture_requested{},response_capture_admitted{},response_capture_refused{};
 };
 bool native_context_enrich_reservation(const native_context_enrich_policy&,
  uint64_t output_limit,uint64_t&,error&) noexcept;
+// Sink-off/MODE0 adds no response reservation or work. When the valid optional
+// owner+scratch limits cannot fit aggregate capacity, response delivery is
+// declined separately and the original family operation remains operative.
+// Local response WORK/copies are additional to search and counted once in
+// preparation.metered_work/private_copy_bytes. Delivery completion and errors
+// stay separate from primary search/family COMPLETED and ownership authority.
 // ROOTS1..8 is a call borrow in SOURCE runtime frame. Every requested clade
 // must match frozen original WITNESS exactly and be a distinct proper carrier;
 // duplicate/nested/overlapping requests refuse without selecting a subset.

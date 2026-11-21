@@ -221,6 +221,12 @@ bool workspace::prepare_native_enrichment_admission_policy(const native_enrichme
     default:return fail(err,errc::invalid_graph,0,"invalid global enrichment feedback mode");
   }
   auto& checkpoint=feedback.checkpoint;
+  switch(controls.response){
+    case enrich_feedback_response_mode::policy:break;
+    case enrich_feedback_response_mode::off:checkpoint.response.enabled=false;break;
+    case enrich_feedback_response_mode::on:checkpoint.response.enabled=true;break;
+    default:return fail(err,errc::invalid_graph,0,"invalid checkpoint response-feedback mode");
+  }
   switch(controls.update){
     case enrich_feedback_update_mode::policy:break;
     case enrich_feedback_update_mode::incremental:feedback.update=native_enrichment_feedback_update::incremental;break;
@@ -252,6 +258,9 @@ bool workspace::prepare_native_enrichment_admission_policy(const native_enrichme
   }
   if(!validate_native_enrichment_feedback_policy(feedback,err))return false;
   if(!feedback.max_checkpoints||!feedback.max_total_work)return true;
+  if(checkpoint.response.enabled&&
+     (!narrow(checkpoint.response.max_work,checkpoint.max_work,err)||
+      !narrow(checkpoint.response.max_patterns,checkpoint.chart.max_patterns,err)))return false;
   if(feedback.update==native_enrichment_feedback_update::incremental&&
      (!narrow(checkpoint.extension.max_nodes,options_.max_nodes,err)||
       !narrow(checkpoint.extension.max_edges,options_.max_edges,err)||

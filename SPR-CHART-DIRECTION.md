@@ -1130,3 +1130,120 @@ propagation preference or parent/sibling context enrichment before increasing
 chart ceilings. Reuse the existing repair machinery and small typed reports;
 full RS/non-ML parity remains unfinished.
 [Detailed semantic bridge and evidence](../ogi-phylo-results/startmat-response-bridge.loo3mujz/RESULTS.md).
+
+## Selected endpoint capture and propagated Source responses — 2026-11-22
+
+Optional response capture now exposes each final delivered local endpoint's
+complete root-mask vector and one weighted aggregate inside minimum. The
+original observation classes include inactive and invariant columns; an
+explicit original-site-to-class map keeps their coordinates interpretable.
+These class IDs belong to the endpoint preparation, rather than an ordinary
+chart's pattern ordinals. Endpoint topology and historical contextual `Q`
+remain separate from the aggregate inside value `B`.
+
+The native joined callback is delivery-only: it observes the selected primary
+and extras after retention, with independent finite ownership/work limits.
+It neither changes search/retention ranking nor enumerates rejected proposals.
+Callback views expire on return; separately owned payload copies retain no
+live boundary or verification authority. Resource, sink or file refusal is
+reported independently of the primary family delivery; semantic contradictions
+still refuse the affected delivery.
+
+The existing authored grammar accepts an optional final response-file path:
+
+```larch3
+chart_enrich(FAMILY, SOURCE, WITNESS, "ROOTS", SEED, MODE[, STARTS[, VARIANTS]][, "RESPONSE_FILE"]);
+```
+
+For example, with valid disjoint Source-runtime roots:
+
+```larch3
+chart_enrich(family, source, witness, "12,27", 17, 2, 8, 8, "selected-responses.txt");
+```
+
+`--enrich-response-bytes N` supplies a finite file ceiling, default 64 MiB,
+with at least 8192 bytes required for a file. Publication uses a temporary
+file and refuses replacement of an existing destination. Read the explicit
+capture/file completion and refusal fields, including the final
+`scope=delivery_only` marker. A published partial diagnostic file supplies no
+complete-capture claim. `chart_enrich` continues to publish a grammar without
+a selected whole tree, family optimum, TOTAL or actual-UA receipt.
+
+Admitted `merger_enrich` workflows can separately compare actual ordinary
+Source functions before and after retained chart repair. Each selected root
+is observed at its actual incoming parent/clade ports. A port function takes
+the minimum aggregate baseline for each complete original-pattern mask vector
+over **all** alternatives in that child group. Comparison also observes the
+actual parent node and bounded incoming ancestor paths; UA is an exact scalar
+observation with zero profile/row counts. Every old mapped preimage contributes
+to the before function. Genuine checked embeddings and complete chart/basis
+readiness establish the comparison; dimensions, generation tags and stored
+genome aliases do not establish placement or equivalence.
+
+Enable typed comparison through the existing CLI controls:
+
+```text
+--enrich-global-feedback observe
+--enrich-feedback-response on
+--enrich-feedback-update incremental
+--enrich-feedback-fallback refuse
+```
+
+Use the ordinary command in scripts, the REPL or framed machine sessions:
+
+```larch3
+merger_enrich(FAMILY, BEST, BUILDER[, INCUMBENT], SEED, ROUNDS, TARGETS, OUTCOMES);
+```
+
+The global mode defaults to `off`; response comparison is separately opt-in.
+`off`, zero checkpoint count or zero total checkpoint WORK disables the global
+operations. `observe` measures the bounded response without changing subsequent
+proposal/admission policy. `steer` can prefer roots whose port change survives
+at their actual parent, alongside existing cost-pressure controls. Preferences
+apply within the existing ranked candidate prefix and bind the actual candidate
+Source; they are carried forward only with that admitted Source. Batch ancestor
+changes report co-observations, without causal per-proposal gain attribution.
+
+An enabled comparison may explicitly prime a missing retained baseline before
+the first proposal. This baseline is paid from checkpoint count, cumulative
+checkpoint WORK, session calls/work and chart ownership limits, while preserving
+the first-round reservation. A completed retained baseline can be reused. The
+prime is visible in reports and creates no new whole-score receipt.
+
+Native response defaults bound eight roots, sixteen slots, two ancestor hops,
+four branches, sixty-four observations, 512 normalized rows per function,
+100,000 patterns, two million inspected/stored cells in each respective ledger,
+32 MiB private reservation and 256 million cumulative prepare/finish WORK.
+Workspace capture may narrow these limits. Embedding work and comparison work
+share the response ledger; checkpoint accounting charges prepare once and the
+additional finish delta once. Session/chart limits never refill. Intentional
+hop/branch coverage can yield an available measured prefix marked `path_capped`;
+resource exhaustion or interruption leaves the response unavailable and grants
+no propagation preference. Such missing measurements are never treated as flat.
+
+Response equality does not erase topology exploration. With multiple selected
+slots, the default response policy reserves one for bounded seeded exploration;
+a single-slot policy alternates the seeded route without enlarging its prefix.
+The separate existing `--enrich-response-diversity on|off` controls local
+retention preference. Whole-score authority remains with completed scoped
+charts and freshly assigned, independently verified whole witnesses. Both
+`observe` and `steer` can retain such a checked checkpoint winner under the
+existing admission rules; response novelty alone supplies no score gain,
+unrestricted optimum or affordability guarantee for wider frontiers.
+
+
+The comparison stages its checked maps and retires each after copying its
+bounded coordinates or baseline banks. It reserves each local query against
+the remaining shared private arena, with checked map-owner/header headroom;
+there is no fixed half-arena split, uncharged external scratch or increased
+32 MiB/256M WORK default. Original graphs remain immutable and live through
+finish. This implementation uses the existing numerical chart repair.
+
+[Qualification and bounded startmat evidence](../ogi-phylo-results/chart-propagation.ftoctmia/RESULTS.md).
+
+Measured closure: startmat's two same-cap comparisons completed with2 and1 new
+child-port profiles, all blocked at their parents. Capture neutrality and all
+six full endpoint signatures independently pass; the checked59,446/UA2 winner
+comes from ordinary bootstrap SPR before feedback. The next enrichment target
+is the coupled parent/sibling context, retaining the existing ceilings and
+seeded topology allowance. See the linked evidence for exact scoped claims.

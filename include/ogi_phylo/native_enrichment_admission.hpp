@@ -54,6 +54,10 @@ struct native_enrichment_admission_report {
   uint64_t initial_fresh_checks{};
   uint64_t rounds_attempted{},rounds_admitted{},gain_admissions{},neutral_admissions{};
   uint64_t feedback_attempts{},feedback_metered_work{},feedback_budget_refusals{},feedback_uninformative_skips{},feedback_neutral_explorations{};
+  // A score-only retained baseline prime is separately counted and paid from
+  // the same checkpoint/admission lifetime allowances as trial checkpoints.
+  native_enrichment_checkpoint_report feedback_baseline{};
+  bool feedback_baseline_attempted{};
   native_enrichment_checkpoint_report last_checkpoint{};native_enrichment_feedback_decision last_feedback{};
   uint64_t initial_best{},best_total{},best_ua{},source_nodes{},source_edges{},family_nodes{},family_edges{},family_payload_bytes{};
   uint64_t family_from_trial{__UINT64_MAX__},best_from_trial{__UINT64_MAX__};
@@ -85,6 +89,10 @@ bool native_enrichment_admission_reservation(const native_enrichment_admission_p
 // every_rounds; count and cumulative work are separately capped. After a capped
 // checkpoint, equal candidate N/E and checked best cause a conservative optional
 // scheduling skip (feedback_uninformative_skipped), NOT a same-span proof.
+// Enabled response feedback may first prime an absent coherent retained chart
+// on the actual input Source, without publishing a witness. This separate call
+// uses the same captured checkpoint count/WORK and admission WORK, preserving a
+// full first-round reservation; it never resets/refills the retained owner.
 // A cumulative work refusal closes checkpoint admission without retry/refill.
 // Observe/steer share checkpoint scheduling/caps/winner retention. Only steer
 // narrows later proposal/retention limits and may defer a costly neutral family

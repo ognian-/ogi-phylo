@@ -3069,11 +3069,13 @@ struct enrich_target_leaf_band {uint64_t minimum{},maximum{};bool supplied{};};
 enum class enrich_global_feedback_mode : uint8_t {policy,off,observe,steer};
 enum class enrich_feedback_update_mode : uint8_t {policy,incremental,cold};
 enum class enrich_feedback_fallback_mode : uint8_t {policy,refuse,cold};
+enum class enrich_feedback_response_mode : uint8_t {policy,off,on};
 struct enrich_limit_override {uint64_t value{};bool supplied{};};
 struct enrich_feedback_options {
   enrich_global_feedback_mode mode{enrich_global_feedback_mode::policy};
   enrich_feedback_update_mode update{enrich_feedback_update_mode::policy};
   enrich_feedback_fallback_mode fallback{enrich_feedback_fallback_mode::policy};
+  enrich_feedback_response_mode response{enrich_feedback_response_mode::policy};
   enrich_limit_override work{},owner_bytes{},role_bytes{},checkpoints{},every_rounds{},total_work{},soft_work{},soft_peak_bytes{};
   enrich_limit_override source_bytes{},session_calls{},session_work{};
 };
@@ -3133,6 +3135,8 @@ struct workspace_options {
   native_dag_chart_policy native_chart{};
   // chart_enrich-only diagnostic control; MODE0 skips unused outside DP.
   enrich_preparation_mode enrich_outside_preparation{enrich_preparation_mode::active};
+  // Optional chart_enrich response artifact; no allocation/I/O without a path.
+  uint64_t enrich_response_bytes{uint64_t{64}<<20};
   // Ordinary round diagnostics; POLICY preserves the native caller's choice.
   enrich_round_mode enrich_round_mode_override{enrich_round_mode::policy};
   enrich_diversity_mode enrich_response_diversity{enrich_diversity_mode::policy};
@@ -3588,7 +3592,7 @@ class workspace {
   // warm+random. Explicit chart_free selects and verifies a whole witness later.
   bool chart_enrich(const char*,object_handle source,object_handle witness,const uint64_t* roots,size_t count,
                     uint64_t seed,uint64_t mode,object_handle&,resident_native_chart_enrich_report&,error&,
-                    uint64_t starts=8,uint64_t max_source_variants=8) noexcept;
+                    uint64_t starts=8,uint64_t max_source_variants=8,const char* response_path=nullptr) noexcept;
   // Joint solve of one actual whole FAMILY with explicit original-W carriers.
   // Exact fixed scaffold/observations are checked afresh. A resource cap or
   // nonwinner can retain the fresh verified baseline; earlier ties win. Family

@@ -256,7 +256,8 @@ static bool run_context_chart_impl(const graph& source,const graph& witness,uint
    report.stage=native_context_chart_stage::enrichment;auto limits=policy.enrichment;limits.outcome_sink=nullptr;limits.outcome_context=nullptr;
    if(!limits.starts)limits.starts=native_context_max_starts;
    local_topology_collector received{collector,boundary,*retained};
-   const native_context_local_policy local_policy{.sink=&local_topology_collector::receive,.context=&received,.capture=retained->policy.capture};
+   const native_context_local_policy local_policy{.sink=&local_topology_collector::receive,.context=&received,
+    .capture=retained->policy.capture,.response_capture=retained->policy.response_capture};
    const native_context_warm_starts warm_plan{.candidates=warm.views,.count=warm.count,.max_admitted=3,.max_regret=8};
    auto& local=retained->report.local[retained->index];
    const bool searched=boundary.search_local(search_memory,search_scratch,limits,warm_plan,local_policy,local,problem,stop);
@@ -511,7 +512,8 @@ bool run_native_context_chart_portfolio(const graph& source,const graph& witness
  if(!retired){report.published=false;report.whole_verified=false;report.completed=false;return fail(problem,errc::invalid_graph,0,"portfolio private owners did not retire");}
  problem={};return true;
 }
-bool native_context_enrich_reservation(const native_context_enrich_policy& p,uint64_t output_limit,uint64_t& out,error& err) noexcept {
+static bool enrich_reservation(const native_context_enrich_policy& p,uint64_t output_limit,uint64_t& out,
+ uint64_t& response_bytes,error& response_error,error& err) noexcept {
  if(!finite(p.local_family_bytes)||!finite(p.local_emission_work)||!finite(p.composition.max_nodes)||!finite(p.composition.max_edges)||!finite(p.composition.max_work)||
     p.portfolio.region.checkpoint_sink||(p.portfolio.region.enrich&&unsigned(p.preparation_mode)>unsigned(native_context_preparation_mode::full_reference))||
     (p.portfolio.region.enrich&&p.capture.max_candidates&&(!finite(p.capture.max_work)||p.capture.max_regret==none||p.capture.max_candidates==none)))
@@ -520,11 +522,24 @@ bool native_context_enrich_reservation(const native_context_enrich_policy& p,uin
  uint64_t bytes{};if(!native_context_portfolio_reservation(local,output_limit,bytes,err))return false;
  if(!checked_add(bytes,p.local_family_bytes,bytes))return fail(err,errc::overflow,0,"local family reservation overflows");
  if(bytes>p.portfolio.aggregate_bytes)return fail(err,errc::resource_limit,bytes,"local family reservation exceeds aggregate limit");
- out=bytes;err={};return true;
+ uint64_t extra{};
+ if(p.portfolio.region.enrich&&p.response_capture.sink){
+  error optional{};
+  if(!native_context_response_reservation(p.response_capture,extra,optional)){
+   response_error=optional;extra=0;
+  }else if(extra>p.portfolio.aggregate_bytes-bytes){
+   fail(response_error,errc::resource_limit,extra,"optional response reservation exceeds aggregate capacity");extra=0;
+  }else if(!checked_add(bytes,extra,bytes))return fail(err,errc::overflow,0,"response reservation overflows");
+ }
+ response_bytes=extra;out=bytes;err={};return true;
+}
+bool native_context_enrich_reservation(const native_context_enrich_policy& p,uint64_t output_limit,uint64_t& out,error& err) noexcept {
+ uint64_t response_bytes{};error response_error{};
+ return enrich_reservation(p,output_limit,out,response_bytes,response_error,err);
 }
 static bool enrich_impl(const graph& source,const graph& witness,const uint64_t* roots,size_t count,
  graph& output,const load_options& options,native_context_enrich_policy policy,native_context_enrich_report& report,error& problem,ogi::stop_token stop,const native_context_detail::checked_context_session* reuse=nullptr) noexcept {
- uint64_t reservation{};const auto chart_stop=policy.portfolio.region.chart.cancellation;
+ uint64_t reservation{},response_bytes{};error response_error{};const auto chart_stop=policy.portfolio.region.chart.cancellation;
  if(stop.stop_possible()&&chart_stop.stop_possible()&&stop!=chart_stop)return fail(problem,errc::invalid_graph,0,"enrichment cancellation tokens differ");
  if(!stop.stop_possible())stop=chart_stop;policy.portfolio.region.chart.cancellation=stop;
  if(!roots||!count||count>native_context_portfolio_capacity||!options.memory||options.memory==source.memory||options.memory==witness.memory||
@@ -535,8 +550,13 @@ static bool enrich_impl(const graph& source,const graph& witness,const uint64_t*
   return fail(problem,errc::invalid_graph,0,"local enrichment needs1..8 strict roots and fresh distinct ordinary output");
  if(reuse&&(!reuse->usable()||reuse->original()!=&witness||!reuse->source_is(source)||reuse->owns_provider(options.memory)))return fail(problem,errc::invalid_graph,0,"prepared enrich needs genuine matched Source/original frame and unaliased output");
  uint64_t requested[native_context_portfolio_capacity]{};for(size_t j=0;j<count;++j)requested[j]=roots[j];
- if(!native_context_enrich_reservation(policy,options.memory->limit(),reservation,problem))return false;
+ if(!enrich_reservation(policy,options.memory->limit(),reservation,response_bytes,response_error,problem))return false;
  report=native_context_enrich_report{};problem={};report.attempted=true;report.reserved_bytes=reservation;const auto began=clock_ns();
+ report.response_capture_requested=policy.portfolio.region.enrich&&policy.response_capture.sink;
+ report.response_capture_reserved_bytes=response_bytes;report.response_capture_admitted=response_bytes!=0;
+ report.response_capture_refused=report.response_capture_requested&&!report.response_capture_admitted;
+ report.response_capture_error=response_error;
+ if(!response_bytes)policy.response_capture.sink=nullptr;
  auto& preparation=report.preparation;const auto& p=policy.portfolio;
  preparation.attempted_call=true;preparation.witness_check_reused=preparation.shared_preparation_reused=preparation.source_observations_reused=reuse!=nullptr;preparation.requested=count;preparation.shared_work_limit=p.shared_work_limit;preparation.reserved_bytes=reservation;
  for(size_t j=0;j<count;++j)preparation.regions[j].source_root=requested[j];
@@ -584,7 +604,16 @@ static bool enrich_impl(const graph& source,const graph& witness,const uint64_t*
    auto& row=preparation.regions[j];sum_region_work(preparation,row);
    sum_counter(preparation.private_copy_bytes,row.private_copy_bytes,preparation.copy_counter_saturated);
    if(row.copy_counter_saturated)preparation.copy_counter_saturated=true;
-   if(row.private_peak_bytes>preparation.private_peak_bytes)preparation.private_peak_bytes=row.private_peak_bytes;
+   const auto& response=report.local[j].response_capture;
+   sum_counter(preparation.metered_work,response.work,preparation.work_counter_saturated);
+   sum_counter(preparation.private_copy_bytes,response.copy_bytes,preparation.copy_counter_saturated);
+   uint64_t region_peak=row.private_peak_bytes;
+   sum_counter(region_peak,response.owner_peak_bytes,preparation.copy_counter_saturated);
+   sum_counter(region_peak,response.scratch_peak_bytes,preparation.copy_counter_saturated);
+   if(region_peak>preparation.private_peak_bytes)preparation.private_peak_bytes=region_peak;
+   if(report.response_capture_error.code==errc::none)
+    report.response_capture_error=response.problem.code!=errc::none?response.problem:response.sink_error;
+   report.response_capture_refused=report.response_capture_refused||response.refused;
    if(row.completed)++preparation.completed_regions;if(chart_capped(row)||cause.code==errc::resource_limit)++preparation.capped_regions;
    preparation.region_errors[j]=cause.code!=errc::none?cause:row.deferred_error.code!=errc::none?row.deferred_error:row.warm_sampling_error;
    remember(preparation.region_errors[j]);

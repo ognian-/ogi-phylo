@@ -72,7 +72,14 @@ bool search_context_local(const state& prepared,const native_context_boundary* s
       .separation=provenance.separation,.origin=retained.local_origin,.stop=provenance.stop,.completed=provenance.completed,
       .complete_neighborhood=provenance.complete_neighborhood,.sampled_no_gain=provenance.sampled_no_gain};
   }
-  local.primary_q=report.score=search.best_score;local.local_ready=true;local.offered=count;local.sink_called=true;
+  local.primary_q=report.score=search.best_score;local.local_ready=true;local.offered=count;
+  error response_error{};
+  (void)capture_context_responses(prepared,scope,{rows,count},policy.response_capture,local.response_capture,response_error,stop);
+  if(local.response_capture.invalid){
+    err=response_error;local.local_ready=false;report.completed=false;report.stop=native_context_stop::invalid;report.stop_error=err;return false;
+  }
+  if(stop.stop_requested()){report.cancelled=true;report.stop=native_context_stop::cancelled;return fail(err,errc::unsupported,report.work,"local context delivery cancelled after response capture");}
+  local.sink_called=true;
   error sink_error{};const auto delivery_began=clock_ns();
   const bool received=policy.sink(policy.context,{rows,count},sink_error);local.delivery_ns=clock_ns()-delivery_began;
   if(!received){local.sink_error=sink_error.code==errc::none?error{errc::io,0,"local context sink refused"}:sink_error;err=local.sink_error;return false;}

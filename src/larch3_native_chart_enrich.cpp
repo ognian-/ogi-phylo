@@ -2,6 +2,7 @@
 #include <ogi_phylo/larch3_native_chart_enrich.hpp>
 #include "larch3_workspace_detail.hpp"
 #include "staged_graph_output.hpp"
+#include "larch3_native_chart_enrich_response.hpp"
 #include <string.h>
 
 namespace ogi_phylo::larch3 {
@@ -31,13 +32,14 @@ bool copy_name(const char* source,char (&destination)[64]) noexcept {
 }
 bool workspace::chart_enrich(const char* destination,object_handle source_identity,object_handle witness_identity,
     const uint64_t* requested_roots,size_t count,uint64_t seed,uint64_t mode,object_handle& result,
-    resident_native_chart_enrich_report& report,error& err,uint64_t starts,uint64_t max_source_variants) noexcept {
+    resident_native_chart_enrich_report& report,error& err,uint64_t starts,uint64_t max_source_variants,const char* response_path) noexcept {
   char name[64]{};const bool valid_name=copy_name(destination,name);
   const bool valid_roots=requested_roots&&count&&count<=native_context_portfolio_capacity;
   uint64_t roots[native_context_portfolio_capacity]{};
   if(valid_roots)memcpy(roots,requested_roots,count*sizeof(uint64_t));
   report=resident_native_chart_enrich_report{};err={};report.source_slot=source_identity.slot;report.source_generation=source_identity.generation;
   report.witness_slot=witness_identity.slot;report.witness_generation=witness_identity.generation;
+  report.response_file.requested=response_path!=nullptr;report.response_file.limit_bytes=options_.enrich_response_bytes;
   report.requested_root_count=count;report.root_count=valid_roots?count:0;report.mode=mode;
   if(valid_roots)memcpy(report.roots,roots,count*sizeof(uint64_t));
   report.output_allowance=options_.native_chart.max_outputs;
@@ -115,11 +117,32 @@ bool workspace::chart_enrich(const char* destination,object_handle source_identi
   const auto available=options_.aggregate_bytes-held;
   if(batch.aggregate_bytes>available)batch.aggregate_bytes=available;
   if(policy.aggregate_bytes>batch.aggregate_bytes)policy.aggregate_bytes=batch.aggregate_bytes;
-  if(!native_context_enrich_reservation(enrich,options_.output_bytes,report.private_reserved_bytes,err)||
-     !admission(report.private_reserved_bytes,false,err))return false;
+  native_chart_response_file response_file{report.response_file};
+  bool file_admitted=false;
+  if(response_path){
+    uint64_t primary_bytes{};
+    if(!native_context_enrich_reservation(enrich,options_.output_bytes,primary_bytes,err))return false;
+    const auto extra=native_chart_response_file::reservation_bytes();
+    if(extra<=batch.aggregate_bytes-primary_bytes){
+      file_admitted=true;report.response_file.reserved_bytes=extra;batch.aggregate_bytes-=extra;
+      if(policy.aggregate_bytes>batch.aggregate_bytes)policy.aggregate_bytes=batch.aggregate_bytes;
+      enrich.response_capture=response_file.capture();
+    }else {
+      report.response_file.refused=true;
+      fail(report.response_file.problem,errc::resource_limit,extra,"optional response file owner exceeds workspace capacity");
+    }
+  }
+  if(!native_context_enrich_reservation(enrich,options_.output_bytes,report.private_reserved_bytes,err))return false;
+  if(file_admitted&&!checked_add(report.private_reserved_bytes,native_chart_response_file::reservation_bytes(),report.private_reserved_bytes))
+    return fail(err,errc::overflow,0,"response file reservation overflows");
+  if(!admission(report.private_reserved_bytes,false,err))return false;
   if(!checked_add(held,report.private_reserved_bytes,report.reserved_bytes))
     return fail(err,errc::overflow,0,"chart_enrich reservation overflows");
   detail::staged_graph_output output{*memory_,{&report.output,observe_output}};
+  if(file_admitted){error optional_error{};
+    (void)response_file.open(response_path,options_.enrich_response_bytes,report,*witness,optional_error);
+    enrich.response_capture=response_file.capture();
+  }
   const bool okay=[&]() noexcept {
     if(stop.stop_requested()){report.cancelled=true;return fail(err,errc::resource_limit,0,"chart_enrich cancelled before native work");}
     if(!output.create(options_.output_bytes,err))return false;
@@ -144,6 +167,8 @@ bool workspace::chart_enrich(const char* destination,object_handle source_identi
     report.output_slot=slot;report.output_generation=object.generation;report.published=true;
     result={slot,object.generation,this};return true;
   }();
+  if(response_path)response_file.finish(okay,report);
+  report.policy.response_capture.sink=nullptr;report.policy.response_capture.context=nullptr;
   if(!report.published)output.clear();report.cancelled=report.cancelled||report.enrichment.cancelled;return okay;
 }
 } // namespace ogi_phylo::larch3
