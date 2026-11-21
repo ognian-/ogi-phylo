@@ -898,9 +898,138 @@ retired in favor of the actual shared-session path.
 
 Next measure yield across fresh disjoint carrier windows and useful conditional
 responses, recycling admitted Source/best under finite work and neutral-growth
-budgets. Startmat's two tested windows yield no score gain or extra distinct
-responses; broader productive coverage is the next target. Do not infer search
-exhaustion from round completion, transfer RF bounds to Source union, or raise
-all caps to manufacture progress. Wider enrichment and non-ML parity remain
-unfinished. See the [delivery record](../ogi-phylo-results/ordinary-scaffold-round.i64s0uke/RESULTS.md)
+budgets. Extend that frontier with feedback from bounded charts of the actual
+accumulated Source union into enrichment selection, retention and admission,
+as specified below. Startmat's two tested windows yield no score gain or extra
+distinct responses; broader productive coverage and global chart affordability
+are the next targets. Do not infer search exhaustion from round completion,
+transfer RF bounds to Source union, or raise all caps to manufacture progress.
+Wider enrichment and non-ML parity remain unfinished. See the [delivery record](../ogi-phylo-results/ordinary-scaffold-round.i64s0uke/RESULTS.md)
 and [caller guide](docs/NATIVE-ENRICHMENT.md).
+
+### Next frontier: enrichment guided by whole-DAG chart feedback
+
+This extends the preceding frontier; retain fresh disjoint-window coverage,
+conditional-response alternatives and the ordinary producer/admission path.
+The added objective is to steer SPR-generated structure toward a useful grammar
+that can be charted globally on startmat, potentially avoiding partitioning.
+The completed RF joins are evidence for this hypothesis, not a completed
+whole-Source experiment. RF forbids alternatives outside its selected ports;
+its exact value and small kernel do not establish affordability of the wider
+Source union. Response novelty is neither dominance nor reduced frontier width.
+
+#### Observe the actual proposed union
+
+At declared finite checkpoints after bounded enrichment batches, price and
+attempt a bounded global chart of the actual proposed Source + RF + checked
+best union. Carry alternatives admitted by previous rounds, including choices
+outside the current carriers. Use the ordinary native grammar/chart path and
+the full original sample set. Record the exact immutable grammar generation,
+input hashes, score convention and verified in-span witness. A chart of RF or
+of an extracted part must retain that narrower scope explicitly.
+
+Capture structural alternatives and sharing, original/projected pattern counts,
+available node/class frontier widths, states, combinations, work, backpointer/
+profile storage and provider peaks. Separate preparation, chart, reconstruction,
+whole checks, copying and total operation cost. Include simultaneously held
+Source, candidate, checked best, scratch and worker storage in admission; kernel
+bytes alone are not a whole-operation memory prediction. Distinguish observed
+partial counters from complete measurements and heuristic predictions. The
+existing structural price probe supplies no frontier-width or whole-peak bound.
+A work-capped prefix is a censored observation, not a measured final chart cost;
+unavailable widths, peaks and remaining work must never become zero estimates.
+
+Admit captured finite work/memory before starting. A refused preparation, capped
+chart, cancellation, exact nonwinner and exact optimum are different outcomes.
+An empty root after a resource stop certifies neither nonwinner nor optimum.
+Preserve the last accepted Source and useful freshly checked best on refusal; a better
+external best need not belong to that retained Source. Never refill a phase or
+silently retry with larger limits. Do not repeat an unchanged capped checkpoint
+without a declared informative change. Bound checkpoint frequency and cumulative
+overhead as well as each checkpoint's own allowance; a global chart is not
+compulsory every round. Recompute or invalidate feedback when
+the grammar, observations, class model or score convention changes; include
+ancestor/outside effects of local edits.
+
+#### Feed chart cost and yield back into enrichment
+
+Use these observations to calibrate a small fallible estimate of incremental
+global frontier work and peak bytes for proposed enrichment. Label unavailable
+and uncertain predictions. Derivation counts, alternative counts, local Q,
+response novelty and local frontier widths alone cannot guarantee global cost;
+coupling and compression across ancestors can change it nonlinearly.
+
+Feed the estimate and measured global yield into the existing carrier selection,
+restart/drift/trajectory-sampling choices, outcome retention and grammar admission.
+Favor useful conditional branch content and fresh coverage per incremental
+chart cost. Keep a finite exploration/neutral allowance so an immediate-gain
+or cheapest-only policy does not erase complementary choices. Preserve the
+current strict/neutral trajectory contracts and independent global-best keeper.
+Report direct context gain, additional coherent chart gain and paid cost
+separately; a larger grammar or more response signatures is not a score gain.
+
+Use small typed reports and the existing interpreter/machine-session/native
+interfaces, with generic budgets supplied by libogi. Do not add a parallel
+controller, persistent authority registry or compulsory global chart per SPR
+candidate. Cheap probes can filter batches; actual bounded global checkpoints
+calibrate them. Ordinary search and useful publication remain possible when
+global chart feedback is unavailable. Keep global-checkpoint status separate
+from retained-round completion; an optional global refusal must not invalidate
+an already completed RF/join/union workflow.
+
+#### Control grammar cost without changing scope silently
+
+Keep Source-preserving union semantics. Exact deduplication may preserve the
+span; persistent conditional dominance needs a coherent replacement proof in
+the declared boundary/class scope and can preserve only that scoped optimum.
+Current response-diversity signatures do not supply this proof. Restriction or
+collapse without dominance creates an explicitly different family and requires
+the declared regret accounting; no optimum or bound transfers from that family
+to the original Source. Keep original Source and the checked global best
+available separately when testing a restricted grammar. Such compression is
+optional follow-up if the measured global bottleneck requires it, not a new
+framework prerequisite for the first feedback experiment.
+
+Try the full accumulated union under the captured limits before selecting a
+partition fallback when preflight admission permits. If that union is already
+inadmissible, record the estimate/refusal without launching an unsafe chart.
+Use actual observed or explicitly uncertain predicted cost to decide whether
+to defer, collect a different batch, test a separately scoped restricted family,
+or partition/re-carve. A restricted full-sample family that fits does not prove
+the original union fits. Avoid compulsory partitioning based only on taxon
+count, and avoid a compulsory full-chart completion or score-win gate. General
+automatic partitioning/re-carving is not implied to exist; the qualified bounded
+window/RF path remains an available fallback with its existing narrower scope.
+
+#### Experiment and completion evidence
+
+Freeze inputs, seeds, policies, checkpoint cadence, scientific work and aggregate
+memory limits before real runs. Compare feedback off/on on startmat, with the
+same instrumentation/checkpoint allowances in both arms; use d1/d4 as smaller
+independent controls. Pin the same initial Source/incumbent and declared proposal
+opportunity. Separate decisions on a fixed candidate batch from live runs whose
+later trajectories diverge because of feedback. Fix a finite seed/batch schedule,
+include baseline costs, and account for all probe work in end-to-end comparisons.
+Keep a separate qualification for the restricted RF path. d2/d3 remain available
+bounded controls when they resolve a concrete uncertainty; seedtree stays retired.
+
+The first implementation delivery must exercise at least one actual proposed
+union checkpoint and show how a current result, partial cost or refusal changes
+a subsequent enrichment/admission choice. An unstarted or capped checkpoint can
+qualify that feedback path when honestly tested; it does not establish whole-DAG
+affordability. Report whether complete startmat global charting was achieved,
+at what span, score, work and peak storage, and why any fallback was selected.
+No-partition success requires an exact untruncated full-DAG solve of the declared
+accumulated grammar, not merely a complete RF join. Verify materialized winners
+freshly against original leaves/reference, TOTAL and actual UA, preserving
+ownership and family membership distinctions.
+
+Add independent tests for feedback freshness, partial/unavailable observations,
+admission/refusal, neutral exploration and rejected-union best retention; test
+that RF-only metrics cannot masquerade as whole-Source feedback. Build affected
+Release targets and follow the shared focused sanitizer policy for actual
+ownership/arithmetic changes. Root coordinates the native budget and drains
+builds before timed/high-memory data work. Preserve failures and user bytes,
+record commands/results externally, retire superseded code after its replacement
+is qualified, and commit locally without pushing. This scope update alone starts
+no campaign-count goal and claims no new implementation or measurement.

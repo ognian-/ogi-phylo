@@ -778,9 +778,35 @@ is removed; the shared private session is the maintained implementation.
 
 Next prioritize profitable new disjoint windows and finite conditional-response
 alternatives, carrying actual admitted Source/best forward and measuring yield
-per work/copy/ownership cost. Avoid repeated unproductive coverage and preserve
-explicit neutral-growth, search and chart limits. This is further enrichment
-work, not an unrestricted optimum claim or completion of non-ML parity.
+per work/copy/ownership cost. Extend that frontier with bounded global-chart
+feedback into enrichment and admission, as detailed in the
+[next-frontier scope](AUTOMATIC-ENRICHMENT-PLAN.md#next-frontier-enrichment-guided-by-whole-dag-chart-feedback).
+At finite checkpoints, measure the actual proposed accumulated Source + RF +
+checked-best union, including alternatives outside the current ports. RF-only
+chart costs and optima remain explicitly narrower facts. Calibrate predicted
+incremental global frontier work and peak storage from actual complete/partial
+observations and refusals; use that signal with measured yield to steer carrier
+coverage, SPR trajectories, retention and admission. Preserve finite neutral
+exploration and useful search/publication when global feedback is unavailable.
+Bound cumulative checkpoint overhead; censored prefixes are not measured final
+costs and unavailable feedback never means zero cost.
+
+Test feedback off/on under pinned comparable allowances on startmat and small
+controls. Prefer full-DAG charting when captured work/memory admission permits;
+select partitioning/re-carving from observed cost or explicit uncertain estimates,
+not leaf count alone. A successful restricted full-sample family does not prove
+the accumulated Source fits. Restrictions/dominance must retain their declared
+family and proof/regret scope, with original Source and checked best preserved.
+The existing bounded window/RF fallback is usable; general automatic re-carving
+remains separate unfinished work.
+Report whether an exact untruncated full-DAG solve actually completed; resource
+emptiness and local caps never become optimum or exhaustion certificates.
+
+Avoid repeated unproductive coverage and preserve explicit neutral-growth,
+search and chart limits. This is the next implementation/measurement scope;
+global affordability feedback is not yet implemented. No full-chart completion,
+timing win or biological gain is compulsory. Broader enrichment and non-ML
+parity remain unfinished.
 See the [delivery record](../ogi-phylo-results/ordinary-scaffold-round.i64s0uke/RESULTS.md),
 [implementation plan](AUTOMATIC-ENRICHMENT-PLAN.md) and
 [caller guide](docs/NATIVE-ENRICHMENT.md). Seedtree was not used.
