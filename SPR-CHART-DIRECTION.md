@@ -1042,3 +1042,52 @@ wider frontiers stress them. Existing restrictions/re-carving/non-ML parity work
 remains separate. Production and Native binaries are unchanged; the previous
 55-case Release/ASan/UBSan qualification is retained, not rerun for this experiment.
 [Detailed experiment and evidence](../ogi-phylo-results/startmat-richer-dag.ro2gojn8/RESULTS.md).
+
+
+## Matched response-aware startmat retention — 2026-11-21
+
+Sixteen bounded acquisitions compare the existing Native response-retention
+preference OFF/ON on identical frozen Source/witness inputs, clades, seeds and
+finite policies. All eight pairs match observed scalar trajectories, per-start/
+warm-input reports and non-timing fields of the serialized `search` row.
+Optional retention/response reports differ. Rejected-proposal sequences are not
+exposed. The external caller changes only the preference flag; production
+remains unchanged. OFF reproduces all three preceding cumulative Source files
+byte-for-byte.
+
+ON records 386 bank-relative comparisons, including 92 distinct events and four
+selected-distinct extras in the 38/37-leaf child calls. These are not globally
+unique-response counts or a retention-loss denominator; OFF metrics are
+unavailable. Two emitted families change. Final ON has 63,419 nodes / 129,523
+edges versus OFF's 63,419 / 129,521. All six cumulative full-DAG cold charts are
+exact at 59,447 / actual UA 2, with maximum width two and nineteen width-two
+proper nodes. Equal scores and widths do not establish equal dictionaries
+between arms, nor an unrestricted-tree optimum.
+
+All eight same-generation retained/cold comparisons finish and agree on every
+proper-node mask-vector/minimum-cost dictionary. All six retained updates are
+incremental, with 66.12–91.17 million WORK versus 16.46–16.55 billion cold, about
+0.71–0.76 seconds for mapping/adoption plus repair, and an owner peak around
+790 MiB under the unchanged 2 GiB allowance. These single observations exclude
+loading, inspection, comparisons and whole publication. Independent original
+observation/reference, literal-record, four-state TOTAL/actual-UA, Source-member,
+prior-Source-span and complete local-family-span controls pass. The caller
+passes affected Release, ASan/leak and UBSan controls; a genuine earlier caller
+diagnostic failure and its narrow reviewed repair are preserved externally.
+The existing production qualification is retained rather than rerun wholesale.
+
+The next bounded frontier is a semantic bridge for the two changed child calls:
+compare complete ON-family, OFF-family and incoming-DAG dictionaries at explicitly
+mapped carrier alternatives, then after union. Map Source identity and original
+pattern coordinates; equal taxon sets or runtime IDs alone are insufficient.
+Separate new mask keys, cheaper existing keys, already represented semantics
+and minimum-cost deduplication. Individual selected-endpoint signatures are
+needed to attribute mask-only versus cost-only changes; current counters do not
+supply that decomposition.
+
+All sixteen capture banks hit the 32-attempt count limit; warm-parent calls start
+3/8 restarts at the two-billion-WORK ceiling. Other searches also remain partial.
+After the semantic bridge, test capture/restart allocation at held budgets if
+justified. There is no evidence here requiring larger chart ceilings or a default
+policy switch. Full RS and non-ML parity remain unfinished.
+[Detailed experiment, qualification and evidence](../ogi-phylo-results/startmat-response-retention.0qd7sfm8/RESULTS.md).
