@@ -1379,3 +1379,42 @@ After the semantic bridge, test capture/restart allocation at held budgets if
 justified. There is no evidence here requiring larger chart ceilings or a default
 policy switch. Full RS and non-ML parity remain unfinished.
 [Detailed experiment, qualification and evidence](../ogi-phylo-results/startmat-response-retention.0qd7sfm8/RESULTS.md).
+
+
+## Chart-response bridge at startmat — 2026-11-21
+
+Complete mask/minimum-aggregate-cost exports resolve the scoped emitted-response
+question.
+For the 38/37-leaf child ports, OFF and ON have the same two mask keys; each
+adds one key to the selected incoming Source port. ON lowers the secondary
+key's weighted inside cost 75→69 and 65→64. Four isolated normal unions preserve
+those dictionaries exactly. In the actual final cumulative unions the 38-leaf
+cost becomes 67 in both arms, while 37 leaves remains 65 OFF/64 ON. Equal width
+histograms therefore hid a real cost difference. Primary/secondary label fixed
+mask keys rather than cost rank.
+
+Both emitted parent dictionaries, and the compared final parent dictionaries,
+are identical complete mask/minimum-cost functions. The carrier advantage does
+not change the first-parent response in these tested lineages. All eleven
+full-graph charts complete exactly at 59,447 with fixed 200B WORK/2 GiB owner,
+relaxation off. A fresh independent whole check confirms the unchanged input
+witness TOTAL 59,447/actual UA 2; no new whole witness is published here.
+
+Bindings follow actual original producer-selected Source edges and actual
+family parent/group alternatives. Frozen exterior-hole proofs and conditional
+context membership complement fourteen exact node-key/production-preserving
+embeddings; stored-genome aliases alone do not establish placement. All vectors
+share an independently reconstructed 14,966-class/29,903-site original basis.
+The external inspector passes 36 independent complete-dictionary comparisons
+under Release/ASan-leaks/UBSan, including full 256-cell/row pages and 64 requests.
+Production remains unchanged. Selected endpoint signatures were not captured,
+so emitted dictionaries cannot attribute gains to particular retained extras.
+
+Next steer feedback with new/cheaper responses that propagate through the first
+parent/ancestor path, using explicit current Source slots and the original
+pattern frame. Capture individual selected signatures; keep a bounded allowance
+for topological exploration within equal response classes. Test a held-budget
+propagation preference or parent/sibling context enrichment before increasing
+chart ceilings. Reuse the existing repair machinery and small typed reports;
+full RS/non-ML parity remains unfinished.
+[Detailed semantic bridge and evidence](../ogi-phylo-results/startmat-response-bridge.loo3mujz/RESULTS.md).
