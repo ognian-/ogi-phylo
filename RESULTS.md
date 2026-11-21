@@ -22874,3 +22874,47 @@ No new goal/campaign count, push or full RS/parity/release qualification.
 All 55 affected cases qualify per Release/ASan (leaks enabled)/nonrecovering
 UBSan profile. Source and tests have independent frozen reviews; actual reporting-
 scope failures and narrow test-only successors are preserved externally.
+
+
+## Bounded interacting-clade startmat experiment — 2026-11-21
+
+Eight separately bounded single-clade producers enriched two nested/sibling
+clusters against one frozen Source and checked witness: parents have 236/219
+leaves, with disjoint children of 59/38 and 78/37. Selection used Source
+alternative pressure matched to actual witness clades. Normal union accumulated
+2/4/8 calls while preserving the complete original Source. Fresh full-DAG cost
+controls admitted each following stage; no partition or restriction was used.
+
+The Source grew from 63,249 nodes / 128,888 edges to 63,419 / 129,521. A bounded
+256-draw host control finds 131 distinct whole topologies, including 123 outside
+the original Source span; universal containment confirms all eight local-family
+spans survive the final union. These are sampled novelty counts, not exhaustive
+or uniform topology counts. All four same-generation warm/cold comparisons agree
+on complete proper-node mask-profile/minimum-cost frontiers. Independent original
+leaf/reference, literal-record, four-state TOTAL/actual-UA, Source-membership and
+source-containment checks pass. Every exact Source value remains 59,447 / UA 2.
+
+The three retained updates cost 91.165 / 83.587 / 66.123 million chart WORK versus
+16.461 / 16.511 / 16.544 billion cold. Native mapping/adoption plus repair takes
+0.727 / 0.739 / 0.704 seconds versus 28.389 / 29.147 / 29.623 for cold initialization
+plus solve on the same inputs. These single observations exclude loading,
+inspection, comparisons and whole publication. Owner peaks remain about 790 MiB
+under the captured 2 GiB allowance. Optional relaxation is off throughout.
+
+Maximum width stays two, with 19 width-2 proper nodes at every stage. This
+establishes cheap growth and genuine topological novelty, while leaving actual
+wide-response-frontier capacity untested. Acquisition/retention is the next
+constraint to isolate: all eight neutral capture banks hit their 32-attempt
+count limit; only three outcomes are retained per call; warm-parent searches
+start 3/8 requested restarts before their effective two-billion-WORK limit.
+Other searches also remain bounded/incomplete. No search exhaustion or fresh
+biological improvement is claimed.
+
+Next expose the existing Native response-aware retention policy to manual
+chart_enrich and run a matched-budget on/off control. Measure response novelty
+before retention, after retention and after merge, so generator coverage and
+retention loss can be distinguished. Keep chart ceilings fixed until genuinely
+wider frontiers stress them. Existing restrictions/re-carving/non-ML parity work
+remains separate. Production and Native binaries are unchanged; the previous
+55-case Release/ASan/UBSan qualification is retained, not rerun for this experiment.
+[Detailed experiment and evidence](../ogi-phylo-results/startmat-richer-dag.ro2gojn8/RESULTS.md).
