@@ -1130,8 +1130,9 @@ WORK 44.220 billion; whole publication costs 48.090 s. Both modes remain seed-in
 at 2 billion, with 31,430 versus 13,426 optimized/reference states. d1/d4 complete at
 11,870 / UA 0 and 14,244 / UA 0; the new path halves their measured process times.
 
-Next target the 27.813 billion independent-pattern relaxation work, dense profile/copy
-cost and publication. A purpose-specific value-only full solve can be explored
+Next target retained chart repair across additive enrichment, together with the
+27.813 billion independent-pattern relaxation work, dense profile/copy cost and
+publication. A purpose-specific value-only full solve can be explored
 without silently granting absent relaxed/tension rows. Keep eager relaxation
 for those consumers and preserve honest budget/cancellation/completion states.
 Steer new enrichment from this measured full-Source cost and span-optimal
@@ -1141,3 +1142,108 @@ and unfinished non-ML parity are separate work. Fifty unique affected cases
 qualify in each Release/ASan/UBSan profile; the preserved runtime failure was a
 cap test's all-node-seed/optimum confusion, repaired without production changes.
 [Results and exact evidence](../ogi-phylo-results/source-chart-seeding.hcq3pczr/RESULTS.md).
+
+## Next frontier: retained chart repair across enrichment
+
+The next substantial delivery includes proper incremental alternative insertion
+and dependency repair across normal SPR -> merge -> chart rounds. This is a
+future target, not a claim that current within-solve seed reuse already supplies
+incremental grammar updates. Follow the
+[shared direction](SPR-CHART-DIRECTION.md#next-frontier-incremental-alternative-insertion-and-repair).
+
+### Update domain and publication
+
+Start with additive ordinary reference-UA Source extensions. Bind reuse to the
+same original named observations, reference identity/sequence, column-to-pattern
+mapping, masks, weights and objective. A changed numerical basis requires fresh
+preparation. Fixed-exterior/profile updates retain their cold path until their
+additional context/basis dependencies are supported explicitly.
+
+Connect the retained chart to actual normal-merger publication. Validate a real
+embedding of old productions into the new grammar, including node, child-group
+and edge mappings; counts, payload IDs or hashes alone establish no reuse.
+Handle canonical coalescence and any newly admitted cross-products explicitly.
+All prior Source parses must survive. Unsupported or nonadditive changes use an
+explicit bounded cold fallback or refusal; neither may be reported as repaired
+incrementally. Keep the update interface small and reuse the existing chart,
+merger/admission and libogi resource facilities.
+
+### Coherent frontier repair
+
+Retain unchanged profile rows, aggregate costs and coherent choices across
+accepted extensions. Enumerate the products affected by new productions or new
+child rows, rather than routinely recomputing every old product. A lower cost
+for the same profile is also a real change: dependency tracking must distinguish
+the relevant derivation/cost versions and propagate it through parents.
+
+Previously losing combinations must remain discoverable or reconstructible.
+Walking only the current winning backpointers misses a losing parent combination
+that becomes best when one child gets cheaper. Deduplication must retain the
+minimum aggregate cost for each complete pattern-mask profile, with valid
+Source choices. Existing pruning/dominance decisions cannot survive changed
+dependencies without revalidation.
+
+Stop coherent repair at an ancestor only when its complete semantic frontier
+(profile masks and minimum costs) is unchanged. Equal row counts, unchanged best
+score, or an unchanged selected witness do not establish that condition. Keep
+unaffected work; allow broad repair when actual dependency fanout demands it.
+
+### Bounds, witnesses and interruption
+
+Maintain validity separately for coherent frontiers and per-pattern relaxed
+responses. A newly added derivation may leave the coherent frontier unchanged
+while improving the independent-pattern relaxation. Such an update cannot stop
+relaxed or tension propagation merely because coherent propagation stopped.
+Either repair the needed channel or mark its affected outputs unavailable until
+a separately bounded fresh computation completes. Value-only operation may
+defer relaxation, preserving explicit relaxed/tension availability flags.
+
+After insertion, the prior exact optimum supplies an upper bound on the enlarged
+span, not its new lower bound or optimum. Qualify every result by the actual
+grammar and numerical basis. During repair, preserve a separate freshly checked
+owned incumbent and publish only facts whose own dependencies are current.
+Completed coherent repair can establish the exact root value without claiming
+optional per-pattern relaxed/tension rows are ready. Source bounds never become
+unrestricted-tree bounds.
+
+Capture finite update allowances within cumulative session accounting; pausing,
+publication and resumption grant no implicit refill. Charge mapping/validation,
+new and repaired combinations, copy/growth overlap and retirement. A cap,
+cancellation or allocation refusal leaves an honest pending/incomplete or
+explicit fallback result. Pending work must remain resumable or be explicitly
+discarded without erasing the checked incumbent. Keep borrowed snapshots alive
+until surviving rows and Source backpointers are owned or safely translated;
+never expose stale scores against silently changed child choices. Owned whole
+outputs must remain usable after old and current Source/chart retirement.
+
+### Integration and acceptance
+
+The ordinary enrichment and machine-session routes must exercise real retained
+updates across successive published grammars. A detached append demo or a warm
+wrapper that cold-recomputes the whole chart does not complete this target.
+Retain an explicit cold reference and report which route actually ran.
+
+Use independent tiny grammars for new profiles, cheaper same-profile
+derivations, previously losing parent combinations becoming best, multi-level
+repair, and coherent-unchanged/relaxed-changed updates. Include canonical mapping
+and child-group cross-products, unchanged updates, repeated/batched insertions,
+weighted/invariant patterns, ties, caps, cancellation, rollback/fallback and
+source/output retirement. Bind comparison to the same final grammar and controls.
+
+Compare warm repair with fresh cold solves on d1/d4/startmat sequences. Require
+semantic frontier/cost equality and exact values where both complete, plus fresh
+independent whole TOTAL/actual-UA, original observations/reference and Source
+membership checks for materialized outputs. Equal-cost representatives can
+differ; compare topology/bytes only where a tie policy or uniqueness warrants it.
+If either solve is incomplete, compare honest readiness/work and checked
+witnesses without claiming exact equivalence. Preserve actual failures and run
+focused Release and relevant sanitizer checks under the shared policy.
+
+Measure cold setup separately from paid updates, including reused/repaired rows,
+affected ancestor coverage, total WORK, copies, memory coexistence and wall time.
+Keep existing Source-growth, neutral-exploration and global-checkpoint limits.
+The 59,447 startmat witness remains the carried baseline; productive enrichment
+can add new alternatives, but neither a score improvement nor a timing win is a
+completion gate. Retain the existing relaxation, dense-row/copy and publication
+cost targets. General deletion/edit support, restrictions/dominance proofs,
+automatic re-carving and broader non-ML parity remain separate unfinished work.

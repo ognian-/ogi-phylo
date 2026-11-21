@@ -895,12 +895,59 @@ reference. Fifty affected cases qualify per Release/ASan/UBSan profile, with
 separate Source/test reviews and a preserved cap-oracle failure repaired only
 in its first-parse expectation.
 
-Next reduce obligatory relaxation work for callers that need only an exact
-coherent value, with explicit policy and honest missing-bound/tension flags;
-retain eager relaxation where those rows are required. Also reduce dense row
-preparation/copies and whole publication cost. Use this actual global cost with
+Next implement retained chart repair across additive Source enrichment, alongside
+reducing obligatory relaxation work for callers that need only an exact coherent
+value. Keep explicit policy and honest missing-bound/tension flags; retain eager
+relaxation where those rows are required. Also reduce dense row preparation/copies
+and whole publication cost. Use this actual global cost with
 new productive windows/productions and finite checkpoint cadence. Full-DAG
 charting fits this Source; future Source growth still needs measured admission.
 Partitioning remains a cost-based fallback, while persistent restrictions,
 automatic re-carving and broader non-ML parity remain unfinished. See the
 [delivery evidence](../ogi-phylo-results/source-chart-seeding.hcq3pczr/RESULTS.md) and [caller guide](docs/NATIVE-ENRICHMENT.md).
+
+## Next frontier: incremental alternative insertion and repair
+
+This is planned implementation scope. The delivered first-parse/singleton reuse
+operates within one solve; the next target retains useful chart work across
+actual SPR -> merge -> chart enrichment generations.
+
+Initially support additive ordinary reference-UA grammars with unchanged named
+observations, reference, original columns, pattern masks/weights and objective.
+Use the normal merger publication boundary and an explicit checked mapping of
+retained nodes, child groups and productions. Preserve all old productions and
+their parses. Canonical node folding can admit new cross-products and must be
+handled explicitly. Unsupported changes require an explicit cold fallback or
+refusal, with no incremental-completion claim.
+
+Retain coherent frontier rows and valid Source-qualified choices. Evaluate new
+productions and affected combinations, including a cheaper derivation of an
+already known profile. Repair must reconsider previously losing combinations
+that can become best after child costs decrease. Propagate through actual parent
+dependencies and stop coherent propagation only when the complete profile-to-
+minimum-cost result is unchanged. Unchanged row count or root score is insufficient.
+
+Keep coherent and relaxed/tension validity separate: an alternative dominated
+under the aggregate coherent objective can still improve a per-pattern relaxed
+row. Repair those channels independently, or mark affected results unavailable
+until a fresh bounded computation completes. The old exact root value becomes
+only an upper bound after additive enrichment; new exactness requires completed
+repair. A completed coherent solve may certify its exact root value even when
+optional relaxed/tension rows remain unavailable. Preserve a separately checked
+owned incumbent throughout partial, cancelled or refused repairs.
+
+Integrate reuse into the ordinary enrichment and machine-session paths, with
+explicit cold controls and useful fallback. Account for mapping, row/version
+repair, copies, coexistence and retirement under finite cumulative budgets.
+Old snapshots must remain valid until all surviving choices are safely owned or
+translated; output witnesses must survive chart and Source retirement. Keep the
+mechanism local to the existing chart/merger interfaces and libogi storage.
+
+Qualify against independent tiny-grammar oracles and fresh cold solves on the
+same final grammar, then d1/d4/startmat enrichment sequences. Compare exact
+profiles/costs, objective values and independently checked Source-member
+witnesses; tied representatives need not be byte-identical. Record actual reuse
+and paid update cost separately from initial construction. No fresh score or
+timing win is compulsory, and an incomplete cold comparison proves no equivalence.
+Detailed delivery and acceptance requirements are in the
+[implementation frontier](AUTOMATIC-ENRICHMENT-PLAN.md#next-frontier-retained-chart-repair-across-enrichment).
