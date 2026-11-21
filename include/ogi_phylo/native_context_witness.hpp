@@ -2,7 +2,7 @@
 #include <ogi_phylo/graph.hpp>
 
 namespace ogi_phylo {
-namespace native_context_detail {struct witness_data;}
+namespace native_context_detail {struct witness_data;struct checked_context_access;}
 struct native_context_family_part;struct native_context_compose_limits;struct native_context_compose_report;
 struct native_context_witness_limits {
   uint64_t max_nodes{1000000},max_classes{1000000},max_work{600000000000ULL};
@@ -21,9 +21,13 @@ struct native_context_witness_report {
 // Failed initialization releases partial ownership and permits another attempt.
 class native_context_witness {
   friend class native_context_boundary;
+  friend struct native_context_detail::checked_context_access;
   friend bool compose_native_context_families(const native_context_witness&,const native_context_family_part*,size_t,
       graph&,const load_options&,memory_budget&,native_context_compose_limits,native_context_compose_report&,error&,ogi::stop_token) noexcept;
   native_context_detail::witness_data* data_{};memory_budget* memory_{};
+  // Invocation-private binding, established only by actual fresh whole checks.
+  // Public initialize never sets it and no public API consumes a trusted score.
+  bool checked_baseline_{};uint64_t checked_total_{},checked_ua_{};
  public:
   native_context_witness() noexcept=default;
   ~native_context_witness();

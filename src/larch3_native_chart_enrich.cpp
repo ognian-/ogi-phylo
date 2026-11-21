@@ -41,6 +41,11 @@ bool workspace::chart_enrich(const char* destination,object_handle source_identi
   report.requested_root_count=count;report.root_count=valid_roots?count:0;report.mode=mode;
   if(valid_roots)memcpy(report.roots,roots,count*sizeof(uint64_t));
   report.output_allowance=options_.native_chart.max_outputs;
+  switch(options_.enrich_outside_preparation){
+    case enrich_preparation_mode::active:report.policy.preparation_mode=native_context_preparation_mode::active;break;
+    case enrich_preparation_mode::full_reference:report.policy.preparation_mode=native_context_preparation_mode::full_reference;break;
+    default:return fail(err,errc::invalid_graph,0,"invalid chart enrich outside preparation mode");
+  }
   report.policy.portfolio.region.enrich=mode!=0;report.policy.portfolio.region.warm_starts=mode==2;
   report.policy.portfolio.region.enrichment.seed=seed;report.policy.portfolio.region.enrichment.starts=starts;
   report.policy.portfolio.region.max_source_variants=max_source_variants;

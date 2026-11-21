@@ -1,5 +1,6 @@
 #include <ogi_phylo/native_context_boundary.hpp>
 #include "native_context_search_internal.hpp"
+#include "native_context_checked.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -22,8 +23,9 @@ void native_context_boundary::reset() noexcept {
 bool native_context_boundary::usable() const noexcept {
   return state_&&state_->preparation_report.prepared;
 }
+bool native_context_boundary::response_available() const noexcept {return usable()&&!state_->preparation.projected;}
 dag_fitch_chart_boundary native_context_boundary::response() const noexcept {
-  if(!usable())return {};
+  if(!response_available())return {};
   const auto& s=state_->preparation;
   return {s.boundary_masks.data(),s.boundary_masks.size(),s.outside_constant};
 }
@@ -72,16 +74,30 @@ bool native_context_boundary::initialize_batch(const native_context_witness& sha
     native_context_boundary* const* outputs,size_t count,memory_budget& owner,memory_budget& scratch,
     native_context_boundary_limits limits,native_context_boundary_report* reports,native_context_boundary_batch_report& batch,
     error& err,ogi::stop_token stop) noexcept {
-  batch={};err={};
+  return initialize_batch_impl(shared,carriers,outputs,count,owner,scratch,limits,false,native_context_preparation_mode::full_reference,{},reports,batch,err,stop);
+}
+bool native_context_boundary::initialize_checked_batch(const native_context_witness& shared,const uint64_t* carriers,
+    native_context_boundary* const* outputs,size_t count,memory_budget& owner,memory_budget& scratch,native_context_boundary_limits limits,
+    native_context_preparation_mode mode,const native_context_detail::active_profile_request& profiles,
+    native_context_boundary_report* reports,native_context_boundary_batch_report& batch,error& err,ogi::stop_token stop) noexcept {
+  return initialize_batch_impl(shared,carriers,outputs,count,owner,scratch,limits,true,mode,profiles,reports,batch,err,stop);
+}
+bool native_context_boundary::initialize_batch_impl(const native_context_witness& shared,const uint64_t* carriers,
+    native_context_boundary* const* outputs,size_t count,memory_budget& owner,memory_budget& scratch,native_context_boundary_limits limits,
+    bool use_checked,native_context_preparation_mode mode,const native_context_detail::active_profile_request& profiles,
+    native_context_boundary_report* reports,native_context_boundary_batch_report& batch,error& err,ogi::stop_token stop) noexcept {
+  batch=native_context_boundary_batch_report{};err={};
   if(!shared.usable()||!carriers||!outputs||!reports||!count||count>8||&owner==&scratch||&owner==shared.memory_||&scratch==shared.memory_||
      &owner==shared.data_->whole.memory||&scratch==shared.data_->whole.memory||!finite(owner.limit())||!finite(scratch.limit())||
-     !finite(limits.max_nodes)||!finite(limits.max_target_leaves)||!finite(limits.max_classes)||!finite(limits.max_work))
+     !finite(limits.max_nodes)||!finite(limits.max_target_leaves)||!finite(limits.max_classes)||!finite(limits.max_work)||
+     unsigned(mode)>unsigned(native_context_preparation_mode::full_reference))
     return fail(err,errc::invalid_graph,count,"native context outside batch needs finite distinct providers and prepared whole");
   for(size_t i=0;i<count;++i){
-    reports[i]={};if(!outputs[i]||outputs[i]->state_)return fail(err,errc::invalid_graph,i,"native context outside batch output is not unused");
+    reports[i]=native_context_boundary_report{};if(!outputs[i]||outputs[i]->state_)return fail(err,errc::invalid_graph,i,"native context outside batch output is not unused");
     for(size_t j=0;j<i;++j)if(outputs[i]==outputs[j]||carriers[i]==carriers[j])return fail(err,errc::invalid_graph,i,"native context outside batch repeats output or carrier");
   }
-  batch.attempted=true;batch.requested=count;const auto began=clock_ns();native_context_detail::state* states[8]{};
+  batch.attempted=true;batch.requested=count;batch.original_classes=shared.data_->report.classes;batch.original_sites=shared.data_->report.columns;
+  const auto began=clock_ns();native_context_detail::state* states[8]{};
   const auto okay=[&]() noexcept {
     for(size_t i=0;i<count;++i){
       auto* allocation=owner.allocate(sizeof(implementation),err);if(!allocation)return false;
@@ -93,7 +109,12 @@ bool native_context_boundary::initialize_batch(const native_context_witness& sha
       if(!prepared){err=destination.state_->preparation_error;return false;}
     }
     native_context_detail::context_work work{limits.max_work,batch.work,err,stop};
-    return native_context_detail::prepare_context_outside(states,count,work,batch.shared_dp_work);
+    if(use_checked&&shared.checked_baseline_){
+      if(shared.checked_ua_>shared.checked_total_)return fail(err,errc::invalid_graph,0,"checked baseline UA exceeds its TOTAL");
+      return native_context_detail::prepare_context_active(states,count,shared.checked_total_,mode,profiles,work,batch);
+    }
+    if(use_checked){batch.full_fallback=true;if(profiles.sink)batch.profile_error={errc::unsupported,0,"active profiles require an invocation-private checked baseline"};}
+    return native_context_detail::prepare_context_outside(states,count,work,batch.shared_dp_work,&batch.processed_classes);
   }();
   batch.prepare_ns=clock_ns()-began;batch.cancelled=stop.stop_requested();
   for(size_t i=0;i<count;++i){
@@ -101,9 +122,11 @@ bool native_context_boundary::initialize_batch(const native_context_witness& sha
     auto& r=reports[i];r.target=s.report.target;r.target_nodes=s.report.target_nodes;r.target_leaves=s.report.target_leaves;
     r.columns=shared.data_->report.columns;r.classes=shared.data_->report.classes;r.work=s.report.work;r.copy_bytes=s.report.copy_bytes;
     r.prepared=okay&&s.report.prepared;r.cancelled=batch.cancelled;
+    r.active_statistics_available=s.variable_statistics;r.projected=s.projected;
+    if(s.variable_statistics){r.active_classes=s.variable_count;r.active_sites=s.variable_sites;r.inactive_classes=r.classes-s.variable_count;r.inactive_sites=r.columns-s.variable_sites;r.inactive_total=s.inactive_total;}
     if(r.prepared){r.outside_constant=s.outside_constant;r.identity_total=s.report.initial_score;++batch.prepared;}
   }
-  if(!okay){for(size_t i=0;i<count;++i)outputs[i]->reset();return false;}
+  if(!okay){batch.profile_ready=false;for(size_t i=0;i<count;++i)outputs[i]->reset();return false;}
   batch.completed=true;err={};return true;
 }
 bool native_context_boundary::search(memory_budget& owner,memory_budget& scratch,graph& output,

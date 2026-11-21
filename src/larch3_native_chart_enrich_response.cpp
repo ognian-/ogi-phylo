@@ -20,6 +20,11 @@ const char* start_name(native_context_start_kind kind) noexcept {
     case native_context_start_kind::random:return "random";}
   return "invalid";
 }
+const char* preparation_name(native_context_preparation_mode mode) noexcept {
+  switch(mode){case native_context_preparation_mode::active:return "active";
+    case native_context_preparation_mode::full_reference:return "full";}
+  return "invalid";
+}
 }
 bool write_native_chart_enrich_response(FILE* output,const char* name,const resident_native_chart_enrich_report& r,
     bool accepted,const error& problem) noexcept {
@@ -35,8 +40,8 @@ bool write_native_chart_enrich_response(FILE* output,const char* name,const resi
   }
   ogi::io::stdio_row row{output};
   if(!row.begin("chart_enrich",name)||fprintf(output,
-      " output_kind=ordinary_fixed_scaffold_family scope=fixed_witness_scaffold_grammar internal_labels=reference composition_stop=%s",
-      compose_stop(c.stop))<0)return false;
+      " output_kind=ordinary_fixed_scaffold_family scope=fixed_witness_scaffold_grammar internal_labels=reference composition_stop=%s outside_preparation=%s",
+      compose_stop(c.stop),preparation_name(policy.preparation_mode))<0)return false;
   const field values[]{
     {"accepted",accepted},{"code",uint64_t(problem.code)},{"offset",problem.offset},{"request_attempted",r.attempted},
     {"attempted",h.attempted},{"published",r.published},{"family_published",h.family_published},{"family_available",family_available},
@@ -45,6 +50,7 @@ bool write_native_chart_enrich_response(FILE* output,const char* name,const resi
     {"output_slot",r.output_slot},{"output_generation",r.output_generation},{"mode",r.mode},{"seed",limits.enrichment.seed},
     {"starts",limits.enrichment.starts},{"max_source_variants",limits.max_source_variants},{"warm_sample_limit",limits.warm_sample_limit},
     {"search_enabled",limits.enrich},{"warm_enabled",limits.enrich&&limits.warm_starts},{"requested_roots",r.requested_root_count},
+    {"outside_preparation_mode",uint64_t(policy.preparation_mode)},
     {"regions_requested",p.requested},{"regions_attempted",p.attempted},{"regions_completed",p.completed_regions},{"regions_capped",p.capped_regions},
     {"witness_verified",p.witness_verified},{"observations_verified",p.observations_verified},
     {"baseline_total_available",consistent&&p.witness_verified&&p.observations_verified},{"baseline_total",p.baseline_total},{"baseline_actual_ua",p.baseline_ua},
@@ -59,6 +65,15 @@ bool write_native_chart_enrich_response(FILE* output,const char* name,const resi
     {"shared_observation_work",p.shared_witness.observation_work},{"shared_join_work",p.shared_witness.join_work},{"shared_index_work",p.shared_witness.index_work},
     {"boundary_batch_requested",p.boundary_batch.requested},{"boundary_batch_prepared",p.boundary_batch.prepared},
     {"boundary_batch_work",p.boundary_batch.work},{"boundary_shared_dp_work",p.boundary_batch.shared_dp_work},{"boundary_batch_prepare_ns",p.boundary_batch.prepare_ns},
+    {"boundary_projected",p.boundary_batch.projected},{"boundary_active_statistics_available",p.boundary_batch.active_statistics_available},
+    {"boundary_original_classes",p.boundary_batch.original_classes},{"boundary_original_sites",p.boundary_batch.original_sites},
+    {"boundary_active_classes",p.boundary_batch.active_classes},{"boundary_active_sites",p.boundary_batch.active_sites},
+    {"boundary_inactive_classes",p.boundary_batch.inactive_classes},{"boundary_inactive_sites",p.boundary_batch.inactive_sites},
+    {"boundary_inactive_total",p.boundary_batch.inactive_total},{"boundary_active_identity_total",p.boundary_batch.active_identity_total},
+    {"boundary_admission_work",p.boundary_batch.admission_work},{"boundary_classification_work",p.boundary_batch.classification_work},
+    {"boundary_profile_work",p.boundary_batch.profile_work},{"boundary_processed_classes",p.boundary_batch.processed_classes},
+    {"boundary_full_fallback",p.boundary_batch.full_fallback},{"boundary_profile_ready",p.boundary_batch.profile_ready},
+    {"boundary_profile_code",uint64_t(p.boundary_batch.profile_error.code)},
     {"planning_work",p.planning_work},{"planning_extraction_work",p.planning_extraction_work},{"planning_validation_ns",p.planning_validation_ns},{"planning_ns",p.planning_ns},
     {"local_emission_work",h.local_emission_work},{"local_emission_ns",h.local_emission_ns},{"local_emission_copy_bytes",h.local_emission_copy_bytes},
     {"local_family_peak_bytes",h.local_family_peak_bytes},{"local_family_copy_bytes",h.local_family_copy_bytes},
@@ -86,7 +101,9 @@ bool write_native_chart_enrich_response(FILE* output,const char* name,const resi
     const auto& capture=l.capture;const auto& part=c.parts[i];const auto& cause=p.region_errors[i];
     const bool valid=consistent&&!semantic_error(cause.code)&&!semantic_error(l.sink_error.code);
     ogi::io::stdio_row region{output};
-    if(!region.begin("chart_enrich_region",name)||fprintf(output," q_scope=historical_single_carrier_endpoint")<0)return false;
+    const char* outside_scope=!g.boundary.prepared?"unavailable":g.boundary.projected?"projected_fixed_total":"full_reference_outside_minimum";
+    if(!region.begin("chart_enrich_region",name)||fprintf(output,
+        " q_scope=historical_single_carrier_endpoint outside_constant_scope=%s",outside_scope)<0)return false;
     const field cells[]{
       {"ordinal",i},{"source_slot",r.source_slot},{"source_generation",r.source_generation},{"witness_slot",r.witness_slot},{"witness_generation",r.witness_generation},
       {"source_root",r.roots[i]},{"witness_root",g.witness_carrier},{"part_leaves",g.part_leaves},
@@ -101,6 +118,10 @@ bool write_native_chart_enrich_response(FILE* output,const char* name,const resi
       {"local_ready",l.local_ready},{"local_offered",l.offered},{"local_delivered",l.delivered},{"local_sink_called",l.sink_called},{"local_sink_succeeded",l.sink_succeeded},
       {"local_delivery_ns",l.delivery_ns},{"matching_work",g.matching_work},{"extraction_work",g.extraction_work},{"extraction_validation_ns",g.extraction_validation_ns},
       {"boundary_work",g.boundary.work},{"boundary_new_work",g.boundary_preparation_reused?0:g.boundary.work},{"outside_constant",g.boundary.outside_constant},
+      {"boundary_projected",g.boundary.projected},{"boundary_response_available",g.boundary.prepared&&!g.boundary.projected},
+      {"boundary_active_statistics_available",g.boundary.active_statistics_available},
+      {"boundary_active_classes",g.boundary.active_classes},{"boundary_active_sites",g.boundary.active_sites},
+      {"boundary_inactive_classes",g.boundary.inactive_classes},{"boundary_inactive_sites",g.boundary.inactive_sites},{"boundary_inactive_total",g.boundary.inactive_total},
       {"search_engine",uint64_t(e.engine)},{"search_stop",uint64_t(e.stop)},{"search_completed",e.completed},
       {"requested_starts",e.requested_starts},{"started",e.started},{"completed_starts",e.completed_starts},{"trials",e.trials},{"accepted_moves",e.accepted},
       {"search_work",e.work},{"search_prepare_ns",e.prepare_ns},{"search_ns",e.search_ns},

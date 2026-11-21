@@ -5,7 +5,9 @@
 #include "native_context_witness_internal.hpp"
 #include <ogi_phylo/native_context_local.hpp>
 
+namespace ogi_phylo {enum class native_context_preparation_mode : uint8_t;struct native_context_boundary_batch_report;}
 namespace ogi_phylo::native_context_detail {
+struct active_profile_request;
 constexpr uint64_t none=native_context_none,infinity=__UINT64_MAX__/4;
 using local_node=native_context_node;
 struct pattern {uint64_t row{},weight{};};
@@ -47,7 +49,8 @@ struct state {
   rs_tree observations{};
   const witness_data* shared_witness{};const state* prepared_source{};
   buffer<uint64_t> witness_logical,witness_local,local_witness,leaf_ids,leaf_ordinal,path;
-  buffer<uint8_t> member,raw_masks,raw_outside,boundary_masks;
+  buffer<uint8_t> member,raw_masks,raw_outside,boundary_masks,variable;
+  buffer<uint64_t> raw_classes;
   buffer<uint64_t> raw_weights,active_rows;
   buffer<pattern> patterns;buffer<word> words;
   buffer<uint64_t> leaf_planes,outside_planes,column_weights;
@@ -61,6 +64,8 @@ struct state {
   uint64_t active_start{},active_step{};
   uint64_t root{},identity_root{},best_root{},slots{},word_count{},base_internal{},current_score{},best_score{},generation{},rng{},began{},outside_constant{};
   bool halted{},preparing{true};
+  uint64_t inactive_total{},active_identity_total{},variable_count{},variable_sites{};
+  bool projected{},variable_statistics{};
   state(const graph&,uint64_t,memory_budget&,memory_budget&,native_context_limits,native_context_report&,error&,ogi::stop_token) noexcept;
   bool take(uint64_t n=1) noexcept;bool boundary() noexcept;bool arithmetic(uint64_t&,uint64_t) noexcept;
   const state& basis() const noexcept {return prepared_source?*prepared_source:*this;}
@@ -85,7 +90,12 @@ struct state {
   bool publish_local(const local_node*,size_t,uint64_t,uint64_t,graph&,const load_options&,uint64_t,publication_result&,error&) noexcept;
   uint64_t draw(uint64_t) noexcept;
 };
-bool prepare_context_outside(state* const*,size_t,context_work&,uint64_t& shared_work) noexcept;
+bool context_class_dp(const state&,uint64_t,uint64_t*,uint64_t&,context_work&) noexcept;
+bool context_class_outside(state&,uint64_t,const uint64_t*,context_work&) noexcept;
+bool finish_context_outside(state* const*,size_t,uint64_t,context_work&) noexcept;
+bool prepare_context_outside(state* const*,size_t,context_work&,uint64_t& shared_work,uint64_t* processed=nullptr) noexcept;
+bool prepare_context_active(state* const*,size_t,uint64_t,native_context_preparation_mode,const active_profile_request&,
+    context_work&,native_context_boundary_batch_report&) noexcept;
 bool map_context_tree(const state&,const graph&,buffer<local_node>&,uint64_t&,uint64_t&,context_work&) noexcept;
 bool search_context_local(const state&,const native_context_boundary*,memory_budget&,memory_budget&,native_context_limits,
     native_context_warm_starts,native_context_local_policy,native_context_local_report&,error&,ogi::stop_token) noexcept;

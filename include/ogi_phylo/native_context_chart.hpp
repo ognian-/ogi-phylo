@@ -152,6 +152,7 @@ struct native_context_enrich_policy {
  native_context_compose_limits composition{};
  uint64_t local_family_bytes{uint64_t{512}<<20},local_emission_work{100000000};
  native_context_local_capture_limits capture{};
+ native_context_preparation_mode preparation_mode{native_context_preparation_mode::active};
 };
 struct native_context_enrich_report {
  // Only checked BASELINE, shared/planning and regional preparation/search
@@ -188,6 +189,11 @@ bool native_context_enrich_reservation(const native_context_enrich_policy&,
 // exterior, never a local-family optimum or joint parse. Q values do not add.
 // MODE0 (!region.enrich) retains Source+witness only, MODE1 adds random local
 // search, MODE2 warm+random. Baseline TOTAL/UA remain baseline-only.
+// MODE0 performs no outside preparation. ACTIVE uses invocation-private fresh
+// checks and exact carrier-variable ORIGINAL classes plus inactive constants;
+// FULL_REFERENCE retains the independent all-column preparation. Neither mode
+// accepts a caller-supplied verification flag/score. Counts/work retain original
+// class weights; actual whole UA remains a later whole-witness measurement.
 // Valid capped local search may produce a complete grammar, COMPLETED=false;
 // every requested identity-containing family must remain owned and sound.
 // Structural/extraction/merge/missing-family/composition failure hard-fails;

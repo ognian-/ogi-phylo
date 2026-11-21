@@ -751,3 +751,78 @@ retained alternatives rather than requiring a full startmat chart. Keep plain
 owned grammar outputs and explicit budgets; no new controller/authority layer.
 See [the retained-family delivery record](../ogi-phylo-results/retained-local-families.j0hgrjsq/RESULTS.md)
 for actual inputs, scope, costs, independent proofs and the final audit.
+
+### Active original classes and an affordable exact joint chart
+
+Target the measured 40.907 s outside preparation and monolithic-chart barrier.
+For retained local search, process ORIGINAL classes varying inside at least one
+carrier. Private fresh whole checks establish U; inactive cost is U minus the
+weighted active original-column baseline cost. Keep original coordinates and
+multiplicities. Public full outside initialization stays an independent control;
+projected private search boundaries refuse the raw outside-response view.
+Source+witness-only mode does no outside DP. No trusted scalar/receipt is public.
+
+`chart_join(BEST,FAMILY,WITNESS,"WITNESS_CARRIERS")` validates proper disjoint
+ORIGINAL-W runtime carriers, observations and the literal fixed scaffold. Keep
+real FAMILY nodes. Maximal fixed off-port trees become typed min/argmin-mask
+terminals inside the existing coherent chart kernel; preserve connectors,
+port DAG correlations and reference-UA. One offset pays inactive original
+columns and weighted ACTIVE fringe minima once. Root values are already lifted;
+regional Q values never add. No synthetic taxa/export or new controller.
+
+A strict winner expands through real FAMILY edges and is freshly whole assigned
+and independently verified at its lifted TOTAL; measure actual UA separately.
+Fresh owned baseline survives caps/nonwinners, without assuming its membership
+in arbitrary FAMILY. Only completed exact solve proves nonwinner. Semantic
+mismatch hard-fails. No hidden full-chart or larger-budget retry. Preparation,
+kernel and expansion have independent finite caps with no refills.
+
+Independent tests cover repeated/asymmetric classes, nonzero inactive/UA terms,
+hard off-port masks/polytomies, zero active patterns, scaffold/ref/leaf refusal,
+expansion and ownership. Run affected Release/ASan/UBSan, then matched frozen
+d1/d4/startmat controls for full-reference versus active preparation and ordinary
+versus projected chart. Root alone uses two compiler jobs, serial profiles/CTest,
+drains before timing and preserves failures/user bytes. No timing/score/fullchart
+gate; local commits only, no push.
+
+### Delivered active preparation and scaffold join, 2026-11-21
+
+The default retained-family preparation now evaluates carrier-variable ORIGINAL
+classes and folds exact inactive cost from a privately freshly checked whole
+baseline. Full-reference preparation remains a matched control; source-only
+MODE0 performs no outside DP. `chart_join` now solves the exact admitted real
+family through its connecting scaffold, preserving port correlations and fixed
+tree profiles. It independently meters preparation, charting and expansion, and
+retains a freshly verified owned baseline on resource caps or exact nonwinners.
+
+| Dataset | Outside active/full seconds | Family active/full seconds | Exact joint seconds | TOTAL / actual UA |
+|---|---:|---:|---:|---:|
+| d1 | 0.070 / 0.079 | 2.845 / 2.883 | 0.800 | 11,870 / 0 |
+| d4 | 0.081 / 0.175 | 1.815 / 1.922 | 0.336 | 14,245 / 0 |
+| startmat | 1.725 / 41.354 | 16.551 / 56.660 | 11.939 | 59,454 / 2 |
+
+These single paired observations use frozen inputs, carriers, seeds and limits.
+Active/full local objectives agree and family outputs are byte-identical on all
+three datasets. No lower biological score is claimed. Startmat processes 611 of
+14,966 original classes. Its exact joint uses 2,136 active nodes from a
+46,597-node family, 593 projected patterns, 62.3 million chart work units and
+6,323,641 owned kernel bytes. The joined time includes 9.379 seconds of fresh
+whole-baseline checks. The chart's root closure diagnostic is one; actual whole
+UA is two. Exact family values and published whole receipts remain separate.
+
+Independent checks confirm original observations/reference, literal mutation
+costs, whole four-state TOTAL/UA, family membership and universal fixed-scaffold
+preservation. d1/d4 ordinary chart controls agree. All 34 affected checks pass in
+Release with narrow retries and in ASan/UBSan; preliminary response-writer and
+schema failures were preserved before repair without weakening scientific
+assertions. No new full startmat chart or larch2 comparison was required.
+
+Next integrate active preparation and this affordable exact joint choice into
+ordinary retained-family rounds. Select new profitable disjoint carrier sets
+and conditional diversity under finite budgets. The tested families attain
+their current incumbents, so further improvement needs different admitted
+alternatives. Keep private fresh baseline validation, explicit useful cap
+outcomes and fresh whole verification for selected winners; do not add a public
+trusted receipt or new controller. Wider enrichment and non-ML parity remain
+unfinished. See the [delivery record](../ogi-phylo-results/active-scaffold-chart.dn86ox0b/RESULTS.md)
+and [caller guide](docs/NATIVE-ENRICHMENT.md).

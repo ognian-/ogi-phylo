@@ -699,3 +699,42 @@ no monolithic-chart or biological-gain gate is required.
 See [the delivery record](../ogi-phylo-results/retained-local-families.j0hgrjsq/RESULTS.md)
 and [caller guide](docs/NATIVE-ENRICHMENT.md). Broader scientific enrichment and
 non-ML parity remain unfinished. Seedtree was not used.
+
+## Active original classes and exact connecting-scaffold joins
+
+The preceding preparation/scaling frontier is now delivered. `chart_enrich`
+defaults to original classes variable inside edited carriers, with exact
+inactive cost from private fresh whole-baseline checks. Full preparation is a
+control and MODE0 skips outside DP. `chart_join` solves the admitted real FAMILY
+over the connecting scaffold and all retained port alternatives, using exact
+fixed-tree min/argmin profiles. It adds one offset, preserves coherent choices
+and reference-UA, and never adds regional Q values. A strict winner expands
+through real family edges and passes fresh whole assignment/verification.
+Resource caps and exact nonwinners preserve the owned checked baseline with
+explicit producer/value/whole scopes.
+
+Matched startmat outside preparation falls from 41.354 to 1.725 seconds; family
+creation falls from 56.660 to 16.551 seconds, with byte-identical output and zero
+regional whole publications. The 46,597-node family charts exactly at 59,454
+using 2,136 active nodes, 593 projected patterns and 6,323,641 owned kernel bytes.
+The joined operation costs 11.939 seconds including fresh baseline checks.
+These are single paired observations, not general timing guarantees. The native
+root closure diagnostic is one while independently measured whole actual UA is
+two. No new lower score is claimed.
+
+d1 and d4 also chart exactly at their incumbents, 11,870/UA0 and 14,245/UA0,
+matching ordinary full chart controls. Original observations, whole scores,
+literal records, exact family membership and every alternative's fixed scaffold
+were independently checked. Active/full local Q values agree and family bytes
+match for all three datasets. Source and independent mathematical reviews are
+separate; 34 affected Release/ASan/UBSan checks pass, with failures and narrow
+repairs retained in the [delivery record](../ogi-phylo-results/active-scaffold-chart.dn86ox0b/RESULTS.md).
+No monolithic startmat chart was repeated, and seedtree was not used.
+
+Next use this affordable exact join in ordinary enrichment rounds, choosing new
+disjoint carrier families and conditional diversity for measured profitability.
+These particular spans contain no gain below their incumbents; local capped
+searches remain incomplete and richer Source/unrestricted optima are unknown.
+Spend the saved preparation work on useful new alternatives, preserve finite
+admission/ownership, and independently verify selected whole improvements.
+Avoid new controller/authority layers or an assumed biological-gain gate.

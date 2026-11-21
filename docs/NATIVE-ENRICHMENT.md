@@ -834,6 +834,138 @@ and fixed-scaffold composition in
 [`native_context_compose.hpp`](../include/ogi_phylo/native_context_compose.hpp).
 Existing eager whole-output context and portfolio calls retain their contracts.
 
+## Active preparation and bounded joint selection
+
+```larch3
+chart_join(BEST, FAMILY, WITNESS, "WITNESS_CARRIERS");
+```
+
+`chart_join` explicitly solves a retained whole fixed-scaffold `FAMILY` using
+the original whole `WITNESS`. Its quoted list contains one to eight **original
+witness runtime carrier IDs**, available as `witness_root` in
+`chart_enrich_region` rows. Source roots, FAMILY runtime IDs and protobuf
+payload IDs cannot replace them. Carriers must be proper inner nodes with
+pairwise disjoint leaf sets; duplicates, ancestors and overlaps refuse the
+entire request. There is no automatic ancestor substitution, numeric-control
+suffix, retained controller or hidden full-chart fallback.
+
+The call checks exact original reference and named-leaf observations, incoming
+carrier attachments and the complete fixed scaffold outside those attachments,
+including literal unary/n-ary paths. Artifact origin IDs are not proof. Every
+alternative inside an admitted carrier remains available. Shape, reference or
+observation contradictions are semantic failures rather than useful checkpoint
+successes. `chart_enrich` retains its grammar-only contract, and `chart_free`
+remains the ordinary full-chart control.
+
+The retained-family producer now defaults to invocation-private active outside
+preparation: carrier-variable original classes plus exact inactive constants.
+It preserves original class weights and obtains its checked baseline through
+fresh whole assignment and independent verification. Native `full_reference`
+preparation remains a matched all-column control. The diagnostic
+`--enrich-outside-preparation active|full` selects these paths for `chart_enrich`
+only, defaulting to `active`; `chart_join` and legacy calls are unchanged.
+Neither path accepts a caller-supplied verification flag or score.
+`chart_enrich` mode zero skips unused outside DP under either flag.
+Active/inactive statistics distinguish classification from actually performed
+pattern DP.
+
+A projected boundary remains valid for its fixed-leaf local searches, local
+encoding and verified graft publication, while omitting inactive-column
+four-state responses. `response_available()` is false for that private
+projected representation: it cannot be passed off as the full raw outside-mask
+view. Public `initialize`/`initialize_batch` retain their full-response contract.
+
+For joint selection, maximal fixed off-port subtrees become private typed
+minimum/mask terminals on **real FAMILY nodes**. Unit child edges, connectors
+and the ordinary UA remain exact. The kernel keeps the root-reachable active
+subsequence and all admitted child-group alternatives; it creates no synthetic
+taxon, fake observation graph or contracted export. A materialized choice
+expands hidden fixed subtrees through their literal real FAMILY edges.
+
+Typed profile descriptors use original one-based representative sites,
+original reference states and positive original-column weights. Masks are
+pattern-major four-state masks. The fixed offset contains inactive-column cost
+and weighted active fixed-terminal minima once. Direct diagnostics retain
+`original_classes`, `active_classes` and `active_columns`.
+`active_baseline_cost` is the weighted whole-witness identity cost on active
+columns; `inactive_cost` is the checked baseline minus that cost. When
+`reduced_family_value_available` grants the direct reduced-value receipt:
+
+```text
+lifted_family_value = reduced_family_value + fixed_offset
+```
+
+Chart root values already include this offset; do not add it again. Proper-node
+inside values exclude it. Zero active patterns still define a constant-offset
+model. `closure_gap` is a root-response diagnostic, never the expanded whole
+tree's actual UA. The profile model is not an ordinary whole-observation or
+tension basis.
+
+The main response is scoped as `fixed_scaffold_whole_family`. Read its value
+and output facts independently:
+
+| Receipt | Meaning |
+|---|---|
+| Checked baseline TOTAL/actual UA | Fresh full assignment and independent verification of the original witness. |
+| `requested_carriers`, `carriers_validated` | Counts of requested and validated original-witness carriers; a successful two-carrier validation reports two. `scaffold_verified` is the separate Boolean flag. |
+| `family_value_available`, `family_value_exact` | Available/exact numerical value for this admitted whole FAMILY, including the offset once. |
+| `exact_nonwinner` | A completed exact FAMILY value is at least the checked baseline; a cap alone never establishes this. |
+| `producer=baseline`, `baseline_kept` | The owned checked baseline was retained on a resource cap or nonwinner; it wins ties. |
+| `producer=chart`, `whole_total_available`, `whole_verified` | A selected whole output was expanded, freshly assigned and independently verified; inspect `published` and membership separately. |
+| `output_family_member_verified` | Membership is established for that published whole output. |
+
+A retained baseline need not belong to FAMILY or attain its optimum. Do not use
+it as a FAMILY upper bound unless `baseline_family_membership_available`
+explicitly establishes membership. Family value/bound availability does not
+grant whole-tree ownership. A strict family winner must expand through the real
+FAMILY, preserve the full original reference/observations and pass whole
+assignment plus independent verification at the lifted value before it grants
+a whole receipt. Regional Q values are not added to derive this joint score.
+All certified values and bounds belong to this FAMILY, not the earlier Source
+or unrestricted tree space.
+
+Preparation, chart work and expansion/publication use independent positive
+finite allowances. `--chart-work`, `--chart-states` and
+`--chart-combinations` cap only the chart kernel. Preparation and full
+expansion/assignment/publication narrow separately against
+`--max-node-site-work`; one allowance does not refill another. Native defaults
+admit at most 32,768 active nodes and 16,384 terminals, with preparation work
+20 billion and expansion work 600 billion. Conservative reservation charges
+sixteen private role limits, two retained whole checkpoints and final output
+simultaneously; inputs remain separately held. Defaults are 128 MiB per role,
+256 MiB per retained checkpoint and an 8 GiB aggregate ceiling, narrowed by
+captured workspace limits. One owned output allowance is required.
+
+A resource cap can leave a published checked baseline with `completed=false`;
+an exact value can also remain available without an attaining whole output.
+Semantic contradictions refuse output authority. Failed output is destroy-only.
+All input graphs/providers remain immutable and alive through the call; the
+published tree owns its storage after inputs and private preparation retire.
+
+For example, if the preceding enrichment reports original-witness carriers 41
+and 93, submit the joint selection with those IDs, rather than its Source roots:
+
+```larch3
+chart_join(best, family, baseline, "41,93");
+validate(best);
+save(best, "joined-best.pb");
+```
+
+This uses the normal script, REPL and framed-session dispatcher. Normal merge
+or incumbent adoption remains explicit. A failed or capped solve leaves the
+previously owned raw FAMILY available; its normalized record counts remain
+distinct from every chart or whole-witness score.
+
+The native joined contract is
+[`native_context_joint.hpp`](../include/ogi_phylo/native_context_joint.hpp),
+with copied workspace reports in
+[`larch3_native_chart_join.hpp`](../include/ogi_phylo/larch3_native_chart_join.hpp).
+The typed real-node profile model is defined in
+[`dag_fitch_chart.hpp`](../include/ogi_phylo/dag_fitch_chart.hpp); active outside
+preparation and full-response readiness are described in
+[`native_context_chart.hpp`](../include/ogi_phylo/native_context_chart.hpp) and
+[`native_context_boundary.hpp`](../include/ogi_phylo/native_context_boundary.hpp).
+
 ## Policies, ownership and native entry points
 
 The round's automatic target defaults remain a 32..96-leaf band, eight hot

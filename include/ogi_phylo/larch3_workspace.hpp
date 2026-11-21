@@ -65,6 +65,7 @@ struct resident_native_chart_part_plan_report;struct resident_native_chart_part_
 struct resident_native_chart_context_report;
 struct resident_native_chart_portfolio_report;
 struct resident_native_chart_enrich_report;
+struct resident_native_chart_join_report;
 
 // Application owners are independent of the command source/refinement graph.
 // A handle never extends borrowed graph-view lifetimes and is workspace-local.
@@ -3061,6 +3062,7 @@ struct resident_merger_walk_checkpoints_fanout_report {
   resident_merger_walk_checkpoints_report common{};
   resident_walk_fanout_report fanout{};
 };
+enum class enrich_preparation_mode : uint8_t {active,full_reference};
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
   uint32_t workers{1};
@@ -3115,6 +3117,8 @@ struct workspace_options {
   void* spr_optimizer_accepted_context{};
   // One captured synchronous ordinary native-DAG chart policy.
   native_dag_chart_policy native_chart{};
+  // chart_enrich-only diagnostic control; MODE0 skips unused outside DP.
+  enrich_preparation_mode enrich_outside_preparation{enrich_preparation_mode::active};
 };
 // Copied observations of a synchronous named import. input_count is the
 // requested owner count; each input preserves reached open/decode metrics.
@@ -3562,6 +3566,12 @@ class workspace {
   bool chart_enrich(const char*,object_handle source,object_handle witness,const uint64_t* roots,size_t count,
                     uint64_t seed,uint64_t mode,object_handle&,resident_native_chart_enrich_report&,error&,
                     uint64_t starts=8,uint64_t max_source_variants=8) noexcept;
+  // Joint solve of one actual whole FAMILY with explicit original-W carriers.
+  // Exact fixed scaffold/observations are checked afresh. A resource cap or
+  // nonwinner can retain the fresh verified baseline; earlier ties win. Family
+  // value, exact nonwinner and owned whole output are independent receipts.
+  bool chart_join(const char*,object_handle family,object_handle witness,const uint64_t* carriers,size_t count,
+                  object_handle&,resident_native_chart_join_report&,error&) noexcept;
   // One bounded joined enrichment round with two atomic owned publications.
   // Names/slots are distinct and do not replace existing objects. Numeric caps
   // narrow against workspace graph/chart/Fitch/provider limits. Assignment

@@ -159,7 +159,7 @@ bool witness_data::match_clade(const graph& part,memory_budget& query,uint64_t m
 
 namespace ogi_phylo {
 native_context_witness::~native_context_witness(){reset();}
-void native_context_witness::reset() noexcept {if(data_){data_->~witness_data();memory_->deallocate(data_);}data_=nullptr;memory_=nullptr;}
+void native_context_witness::reset() noexcept {if(data_){data_->~witness_data();memory_->deallocate(data_);}data_=nullptr;memory_=nullptr;checked_baseline_=false;checked_total_=checked_ua_=0;}
 bool native_context_witness::usable() const noexcept {return data_&&data_->ready;}
 bool native_context_witness::is_for(const graph& value) const noexcept {return usable()&&&data_->whole==&value;}
 bool native_context_witness::initialize(const graph& whole,memory_budget& owner,memory_budget& scratch,native_context_witness_limits limits,

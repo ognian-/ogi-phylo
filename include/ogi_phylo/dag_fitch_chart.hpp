@@ -38,6 +38,13 @@ struct dag_fitch_chart_metrics {
   dag_fitch_chart_objective objective{dag_fitch_chart_objective::reference_ua};
   uint64_t outside_constant{},boundary_columns{},boundary_payload_bytes{};
   bool boundary_ready{};
+  // Typed profile model: root values include profile_offset once; proper-node
+  // inside values exclude it. Scientific provenance is established by caller.
+  uint64_t profile_offset{},active_source_nodes{},active_source_edges{},profile_terminals{},profile_columns{},terminal_mask_payload_bytes{};
+  bool profile_basis{},profile_basis_ready{};
+  // Explicit independent profile-emission calls do not debit kernel WORK.
+  // Cumulative independent work saturates at UINT64_MAX (unknown on overflow).
+  uint64_t independent_materialization_work{};
 };
 struct dag_fitch_chart_node_metrics {
   // Same SOURCE-qualified subtree domain. Proper-node INSIDE values are local
@@ -48,6 +55,7 @@ struct dag_fitch_chart_node_metrics {
   uint64_t coherent_inside{},relaxed_inside{};
   bool is_ua{},seed_available{},frontier_started{},frontier_complete{};
   bool coherent_inside_available{},relaxed_inside_available{};
+  bool source_active{},profile_terminal{};
 };
 struct dag_fitch_chart_frontier_row {uint64_t source_node{},ordinal{},state_id{},baseline{},child_choices{};};
 // First ORIGINAL one-based representative site; all reference columns count,
@@ -55,17 +63,42 @@ struct dag_fitch_chart_frontier_row {uint64_t source_node{},ordinal{},state_id{}
 // A/C/G/T=1/2/4/8. No per-pattern baseline is implied.
 struct dag_fitch_chart_profile_cell {uint64_t pattern{},representative_site{},weight{};uint8_t reference{},mask{};};
 // ORIGINAL observation descriptor, independent of any coherent frontier row.
-// Every original column contributes once to these positive weights, including
-// invariant/all-reference columns. No state mask or per-pattern cost is implied.
+// Ordinary initialization covers every original column, including invariants.
+// Typed profile mode covers supplied active columns only. No state mask or
+// per-pattern fixed cost is implied.
 struct dag_fitch_chart_pattern_descriptor {uint64_t pattern{},representative_site{},weight{};uint8_t reference{};};
+// Call-only profile input on REAL SOURCE IDs. ACTIVE_NODES is the exact
+// root-reachable Source topological subsequence when traversal stops at
+// TERMINAL_NODES (active terminals only). UA is active, never terminal. Active
+// real leaves are terminal; leaves below an inner capsule are inactive;
+// inner terminals contract literal fixed Source TREEs. Their proper descendants
+// are inactive, cannot overlap, and expand through real Source edges on emission.
+// MASKS is pattern-major, masks[p*terminal_count+t], exactly MASK_COUNT cells,
+// each1..15. PATTERNS have sequential IDs, original representative coordinates/
+// reference and positive weights covering at most all original columns.
+// FIXED_OFFSET is0..UINT64_MAX-1, a topology-independent constant added
+// ONCE to root UB/LB. Unit child edges supply mask-disagreement penalties once.
+// Arrays are consumed/copied in initialize; no later borrow survives. Zero
+// patterns permits null pattern/mask pointers and yields constant-offset model.
+// Caller establishes scientific provenance; kernel validates domain/shape and
+// solves this supplied numerical model, without inventing scientific leaves.
+struct dag_fitch_chart_profile_basis {
+ const uint64_t* active_nodes{};size_t active_count{};
+ const uint64_t* terminal_nodes{};size_t terminal_count{};
+ const uint8_t* masks{};uint64_t mask_count{};
+ const dag_fitch_chart_pattern_descriptor* patterns{};size_t pattern_count{};
+ uint64_t fixed_offset{};
+};
 struct dag_fitch_chart_choice_row {uint64_t ordinal{},source_edge{},child_source_node{},child_state{};};
+// COPY_BYTES is UINT64_MAX when provider-counter saturation makes it unknown.
 struct dag_fitch_chart_witness_metrics {
   dag_fitch_chart_stop stop{dag_fitch_chart_stop::none};
   uint64_t nodes{},edges{},mutations{},alleles{},work{},copy_bytes{},finalization_ns{},validation_ns{};bool attempted{},completed{};
 };
 // SOURCE and original observations are immutable borrows (may alias); both
 // graphs/providers outlive this owner. Internal SOURCE states are free in the
-// objective. Initially concrete reference/singleton records, uncondensed,
+// objective. Ordinary observation initialization requires concrete reference/
+// singleton records, uncondensed,
 // unique singly named leaves and ordinary reference UA/one child-group only.
 // Direct unary/n-ary joins retain source-qualified child-group correlations.
 // Complete mask-profile + lowest aggregate-baseline dedup preserves objective,
@@ -75,7 +108,8 @@ struct dag_fitch_chart_witness_metrics {
 // provider is also distinct. Reference-UA zero-site graphs have objective zero;
 // fixed-exterior zero-site graphs retain their declared outside constant.
 // WORK, combinations and states are GLOBAL CUMULATIVE owner counters across
-// initialize/advance/solve/materialize, never per-node or per-call refills.
+// initialize/advance/solve/captured materialize, never per-node/call refills.
+// The explicit profile-only independent materializer has its own call allowance.
 // WORK includes all three phases; combinations/states grow during advance/solve.
 // Combinations include seed candidates, full products and UA closures. States
 // include immutable seed records and full-frontier records (not just winners).
@@ -107,6 +141,8 @@ class dag_fitch_chart {
   struct state;state* state_{};memory_budget* memory_{};
   bool initialize_impl(const graph&,const graph&,memory_budget&,memory_budget&,
       dag_fitch_chart_limits,const dag_fitch_chart_boundary*,dag_fitch_chart_metrics&,error&) noexcept;
+  bool materialize_impl(graph&,const load_options&,memory_budget&,dag_fitch_chart_witness_metrics&,error&,
+      buffer<uint64_t>*,buffer<uint64_t>*,ogi::stop_token,uint64_t,bool) noexcept;
  public:
   dag_fitch_chart() noexcept=default;~dag_fitch_chart();
   dag_fitch_chart(const dag_fitch_chart&)=delete;dag_fitch_chart& operator=(const dag_fitch_chart&)=delete;
@@ -129,6 +165,15 @@ class dag_fitch_chart {
   bool initialize(const graph& source,const graph& original_observations,memory_budget& owner,
       memory_budget& scratch,dag_fitch_chart_limits,dag_fitch_chart_boundary,
       dag_fitch_chart_metrics&,error&) noexcept;
+  // Typed projected model on real Source IDs, with ordinary reference-UA
+  // closure and fixed_offset already included in root values. Source remains
+  // immutable/borrowed; copied input arrays can retire after this call. Graph
+  // caps/validation stay finite; ordinary leaf-observation pattern preparation
+  // is bypassed entirely. Mask/frontier rows and traversal use only the
+  // active plan. Never grants an ordinary whole-observation/tension basis.
+  bool initialize_profiles(const graph& source,memory_budget& owner,memory_budget& scratch,
+      dag_fitch_chart_limits,dag_fitch_chart_profile_basis,
+      dag_fitch_chart_metrics&,error&) noexcept;
   bool solve(memory_budget& scratch,dag_fitch_chart_metrics&,error&,ogi::stop_token={}) noexcept;
   // Advance only the remaining seed events, stopping at the first coherent
   // SOURCE parse before relaxed DP/frontier enumeration. An existing witness
@@ -149,6 +194,8 @@ class dag_fitch_chart {
   bool is_graph_basis_for(const graph& source,const graph& original_observations) const noexcept;
   // Available iff pattern_descriptors_ready, even with zero sites/patterns or
   // after later enumeration stops. A partial/capped initialization is not ready.
+  // Profile mode describes only supplied active columns; elided columns reside
+  // in profile_offset and are never fabricated as observation descriptors.
   // Pure bounded copy; first==end is valid, failure preserves cells/count.
   bool copy_patterns(uint64_t first_pattern,dag_fitch_chart_pattern_descriptor*,size_t capacity,size_t& copied,error&) const noexcept;
   // Pure bounded copies: no allocation, WORK/copy debit, source refresh or
@@ -169,11 +216,22 @@ class dag_fitch_chart {
   // Fixed-exterior mode still emits ONLY this local Source-CG parse, with its
   // ordinary container UA. It does not emit a whole fixed-exterior witness,
   // and its local reference-UA reassigned score need not equal BEST_SCORE.
+  // In profile mode, literal inner-terminal Source TREEs expand completely;
+  // emitted records remain Source-CG and grant no canonical score/UA receipt.
   // Optional runtime->SOURCE maps bind output.memory. Failed output is partial,
   // maps clear; caller destroys it. Shares captured WORK; all paid prefixes stay.
+  // Optional MAX_WORK narrows this emission call cumulatively (default keeps
+  // the captured remaining allowance); it never refills the owner budget.
   // This separate emission receipt preserves the enumeration cursor/solve
   // status on failure; later advances may use remaining WORK and a fresh token.
   bool materialize_source_witness(graph&,const load_options&,memory_budget& scratch,
+      dag_fitch_chart_witness_metrics&,error&,buffer<uint64_t>* source_nodes=nullptr,
+      buffer<uint64_t>* source_edges=nullptr,ogi::stop_token={},uint64_t max_work=__UINT64_MAX__) noexcept;
+  // PROFILE mode only: same real-Source expansion/ownership receipt, with a
+  // positive finite independently metered MAX_WORK. Kernel captured WORK,
+  // solve/cursor/status and limits remain unchanged. No refill/limit raise.
+  // Reported call work debits the caller's separate expansion allowance.
+  bool materialize_profile_witness(graph&,const load_options&,memory_budget& scratch,uint64_t max_work,
       dag_fitch_chart_witness_metrics&,error&,buffer<uint64_t>* source_nodes=nullptr,
       buffer<uint64_t>* source_edges=nullptr,ogi::stop_token={}) noexcept;
   void reset() noexcept;

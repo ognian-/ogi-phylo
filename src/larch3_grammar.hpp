@@ -128,7 +128,7 @@ enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats
   rs_local_domain_induced,rs_local_domain_induced_optimize,chart_free,
   chart_begin,chart_advance,chart_status,chart_frontier,chart_finish,chart_end,
   grammar_price,enrich_round,enrich_round_keep,
-  chart_part_plan,chart_part_extract,chart_part_summary,merger_enrich,merger_enrich_keep,chart_context,chart_portfolio,chart_enrich };
+  chart_part_plan,chart_part_extract,chart_part_summary,merger_enrich,merger_enrich_keep,chart_context,chart_portfolio,chart_enrich,chart_join };
 inline constexpr bool local_session_query(object_query q) noexcept {
   return q>=object_query::rs_local_domain_session_begin&&q<=object_query::rs_local_domain_line_begin;
 }
@@ -551,7 +551,7 @@ struct rs_part_bank_accumulate_syntax {
   ckit::span problem{};
   bool preserving{};
 };
-enum class expression_action : uint16_t { plain_names, prefixed_names, sample_batch, one_name, three_names, four_names, five_names, bank_two_names, bank_one_name, sampled_round_names, locus_parallel_names, enrichment_keep_names, chart_portfolio_names, chart_enrich_names };
+enum class expression_action : uint16_t { plain_names, prefixed_names, sample_batch, one_name, three_names, four_names, five_names, bank_two_names, bank_one_name, sampled_round_names, locus_parallel_names, enrichment_keep_names, chart_portfolio_names, chart_enrich_names, chart_join_names };
 struct expression_policy {uint8_t names{},number_word{},count_word{};bool prefix{};};
 expression_policy expression_command_policy(expression_action) noexcept;
 const char* rs_chart_parallel_number_error(object_query,size_t source_order,uint64_t) noexcept;

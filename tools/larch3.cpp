@@ -108,6 +108,7 @@ void usage(FILE* out) {
     "  --chart-combinations N --chart-states N --chart-patterns N (default 100000 each)\n"
     "  --chart-max-nodes N --chart-max-edges N source caps (default 1000000/4000000)\n"
     "  --chart-outputs 0|1  score-only or one freshly verified owned winner (default 1)\n"
+    "  --enrich-outside-preparation active|full  chart_enrich outside preparation only (default active); MODE0 skips unused DP\n"
     "  --fitch-genome-access point|stream|stream-events|stream-bulk  assigned-tree projection/verification (default point)\n"
     "  --fitch-emission two-pass|journal  assigned-tree emission (default two-pass)\n"
     "  --max-fitch-journal-entries N  journal transition cap, zero allowed (default 1000000)\n"
@@ -534,6 +535,10 @@ int main(int argc, char** argv) {
       else{usage(stderr);return 2;}
     } else if (!strcmp(key,"--spr-publication-prefix")) {
       if(publication_prefix||!*value){usage(stderr);return 2;}publication_prefix=value;
+    } else if (!strcmp(key,"--enrich-outside-preparation")) {
+      if(!strcmp(value,"active"))options.enrich_outside_preparation=larch3::enrich_preparation_mode::active;
+      else if(!strcmp(value,"full"))options.enrich_outside_preparation=larch3::enrich_preparation_mode::full_reference;
+      else{usage(stderr);return 2;}
     } else if (!strcmp(key, "--fitch-genome-access")) {
       if (!strcmp(value, "point")) options.genome_access = fitch_genome_access::point;
       else if (!strcmp(value, "stream")) options.genome_access = fitch_genome_access::stream;

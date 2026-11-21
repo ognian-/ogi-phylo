@@ -51,6 +51,8 @@ constexpr expression_policy expression_policies[]{
   {4,9,15,false},
   // Three names1..6, quoted ROOTS7, expressions8..11/count12, query13/env14.
   {3,8,12,false},
+  {3,8,12,false},
+  // Three names1..6, quoted original-W carriers7, zero expressions/count12.
   {3,8,12,false}
 };
 constexpr predicate rs_context_matches[][4]{

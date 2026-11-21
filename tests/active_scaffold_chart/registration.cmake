@@ -1,0 +1,18 @@
+add_executable(test_active_scaffold_profiles_original tests/active_scaffold_chart/profiles.cpp)
+target_link_libraries(test_active_scaffold_profiles_original PRIVATE ogi_phylo)
+add_test(NAME ActiveScaffoldProfiles_Original COMMAND test_active_scaffold_profiles_original)
+set_tests_properties(ActiveScaffoldProfiles_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+add_executable(test_active_context_preparation_original tests/active_scaffold_chart/active.cpp)
+target_link_libraries(test_active_context_preparation_original PRIVATE ogi_phylo)
+add_test(NAME ActiveContextPreparation_Original COMMAND test_active_context_preparation_original)
+set_tests_properties(ActiveContextPreparation_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+add_executable(test_active_scaffold_joint_original tests/active_scaffold_chart/joint.cpp)
+target_link_libraries(test_active_scaffold_joint_original PRIVATE ogi_phylo)
+add_test(NAME ActiveScaffoldJoint_Original COMMAND test_active_scaffold_joint_original)
+set_tests_properties(ActiveScaffoldJoint_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+if(Python3_Interpreter_FOUND AND TARGET larch3)
+ add_test(NAME ActiveScaffoldJoint_Frontend COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/tests/active_scaffold_chart/frontend.py
+  --executable $<TARGET_FILE:larch3> --fixture-helper $<TARGET_FILE:test_active_scaffold_joint_original>)
+ set_tests_properties(ActiveScaffoldJoint_Frontend PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+endif()

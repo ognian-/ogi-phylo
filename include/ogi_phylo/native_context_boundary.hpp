@@ -5,6 +5,8 @@
 #include <ogi_phylo/native_context_local.hpp>
 
 namespace ogi_phylo {
+namespace native_context_detail {struct checked_context_access;struct active_profile_request;}
+enum class native_context_preparation_mode : uint8_t {active,full_reference};
 struct native_context_boundary_limits {
   uint64_t max_nodes{1000000},max_target_leaves{2048},max_classes{1000000};
   uint64_t max_work{600000000000ULL};
@@ -13,6 +15,10 @@ struct native_context_boundary_report {
   uint64_t target{},target_nodes{},target_leaves{},columns{},classes{};
   uint64_t outside_constant{},identity_total{},work{},copy_bytes{},prepare_ns{};
   bool attempted{},prepared{},cancelled{};
+  uint64_t active_classes{},active_sites{},inactive_classes{},inactive_sites{},inactive_total{};
+  bool active_statistics_available{},projected{};
+  // Projected outside_constant includes inactive_total; it is family-exact,
+  // never a raw four-state response. Active/inactive sites use original weights.
 };
 struct native_context_graft_report {
   uint64_t local_nodes{},local_leaves{},mapping_work{},publication_work{},copy_bytes{};
@@ -23,6 +29,16 @@ struct native_context_graft_report {
 struct native_context_boundary_batch_report {
   uint64_t requested{},prepared{},work{},shared_dp_work{},prepare_ns{};
   bool attempted{},completed{},cancelled{};
+  uint64_t admission_work{},classification_work{},profile_work{},processed_classes{},original_classes{},original_sites{};
+  uint64_t active_classes{},active_sites{},inactive_classes{},inactive_sites{},inactive_total{},active_identity_total{};
+  bool active_statistics_available{},projected{},full_fallback{},profile_ready{};
+  // profile_ready means a requested optional profile export completed; it is
+  // false without an export sink, independently of boundary/statistics readiness.
+  error profile_error{};
+  // Admission/classification/profile work are subsets of WORK, disjoint from
+  // shared_dp_work and carrier-local report.work. Profile callback work is not
+  // included. Inactive_total is ONE union-active fixed contribution, not a sum
+  // of per-carrier values; counts/constants require active_statistics_available.
 };
 // Exact reusable response for a fixed proper inner carrier of one ordinary
 // whole witness. This uses the existing context-search preparation, without
@@ -38,13 +54,21 @@ struct native_context_boundary_batch_report {
 // consumes that view during its call. Cancellation tokens are call borrows.
 // Failed initialization retires partial preparation and permits a fresh retry;
 // initializing an already prepared owner requires an explicit reset first.
-// All original reference columns occur exactly once; response().outside_constant
+// When response_available(), all original reference columns occur exactly once;
+// response().outside_constant
 // is only the frozen exterior minima, with no local invariant/attachment term.
 // Whole and part pattern IDs need not agree. The chart consumes original-column
 // outside-mask multiplicities, including locally invariant columns.
 class native_context_boundary {
+  friend struct native_context_detail::checked_context_access;
   struct implementation;
   implementation* state_{};memory_budget* memory_{};
+  static bool initialize_checked_batch(const native_context_witness&,const uint64_t*,native_context_boundary* const*,size_t,
+      memory_budget&,memory_budget&,native_context_boundary_limits,native_context_preparation_mode,
+      const native_context_detail::active_profile_request&,native_context_boundary_report*,native_context_boundary_batch_report&,error&,ogi::stop_token) noexcept;
+  static bool initialize_batch_impl(const native_context_witness&,const uint64_t*,native_context_boundary* const*,size_t,
+      memory_budget&,memory_budget&,native_context_boundary_limits,bool,native_context_preparation_mode,
+      const native_context_detail::active_profile_request&,native_context_boundary_report*,native_context_boundary_batch_report&,error&,ogi::stop_token) noexcept;
  public:
   native_context_boundary() noexcept=default;
   ~native_context_boundary();
@@ -124,6 +148,11 @@ class native_context_boundary {
       const load_options&,uint64_t max_work,native_context_graft_report&,
       error&,ogi::stop_token={}) noexcept;
   bool usable() const noexcept;
+  // Private checked active preparation is exact for the fixed-leaf topology
+  // family, but omits true inactive-column four-state responses. Such a boundary
+  // supports search/local encoding/verified graft, and refuses raw response().
+  // Public initialize/initialize_batch remain full and preserve their raw view.
+  bool response_available() const noexcept;
   dag_fitch_chart_boundary response() const noexcept;
   uint64_t target_leaf_count() const noexcept;
   // Original whole-witness runtime leaf ID, or native_context_none.
