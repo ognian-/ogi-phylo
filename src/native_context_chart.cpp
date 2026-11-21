@@ -9,8 +9,8 @@ namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 using verified_witness=native_context_detail::checked_context_report;
 bool check_witness(const graph& witness,graph& canonical,const load_options& output,const load_options& query,
- fitch_options algorithm,verified_witness& receipt,error& problem) noexcept {
- return native_context_detail::checked_context_access::check_witness(witness,canonical,output,query,algorithm,receipt,problem);
+ fitch_options algorithm,verified_witness& receipt,error& problem,ogi::stop_token stop={}) noexcept {
+ return native_context_detail::checked_context_access::check_witness(witness,canonical,output,query,algorithm,receipt,problem,stop);
 }
 bool finite(uint64_t n) noexcept{return n&&n!=none;}
 bool chart_limits_valid(const dag_fitch_chart_limits& l) noexcept{return finite(l.max_work)&&finite(l.max_combinations)&&finite(l.max_states)&&finite(l.max_patterns)&&finite(l.max_nodes)&&finite(l.max_edges);}
@@ -24,6 +24,12 @@ bool enrichment_valid(const native_context_limits& l) noexcept {
  if(l.outcome_sink||!finite(l.max_target_leaves)||!finite(l.max_nodes)||!finite(l.max_classes)||!finite(l.max_work)||!finite(l.max_trials)||!finite(l.max_accepts)||!finite(l.max_nni_steps)||!finite(l.max_publication_work)||l.starts>native_context_max_starts||l.rounds==none||!finite(l.sampled_targets)||l.max_scan_ns==none)return false;
  if(l.outcomes.max_count>1)return l.outcomes.max_count<=native_context_max_outcomes&&l.outcomes.max_regret!=none&&finite(l.outcomes.max_bytes)&&finite(l.outcomes.max_work)&&finite(l.outcomes.max_publication_work);
  return true;
+}
+native_context_chart_policy local_only_policy(native_context_chart_policy p) noexcept {
+ // These allowances are unused by local family construction. Normalize only
+ // the copied validator inputs; no chart/whole publisher is called in this mode.
+ p.graft_work=1;p.chart.max_work=p.chart.max_combinations=p.chart.max_states=p.chart.max_patterns=1;
+ p.enrichment.max_publication_work=p.enrichment.outcomes.max_publication_work=1;return p;
 }
 struct match_meter {
  native_context_chart_report& report;const native_context_chart_policy& policy;error& problem;ogi::stop_token stop;
@@ -176,7 +182,8 @@ bool native_context_chart_reservation(const native_context_chart_policy& p,uint6
  if(bytes>p.aggregate_bytes)return fail(err,errc::resource_limit,bytes,"coupled context reservation exceeds aggregate limit");out=bytes;err={};return true;
 }
 static bool run_context_chart_impl(const graph& source,const graph& witness,uint64_t root,graph& output,
- const load_options& options,native_context_chart_policy policy,native_context_chart_report& report,error& problem,ogi::stop_token stop,const verified_witness* verified=nullptr,native_context_witness* shared=nullptr,native_context_boundary* prepared_boundary=nullptr,const native_context_boundary_report* prepared_report=nullptr,retained_local_family* retained=nullptr) noexcept {
+ const load_options& options,native_context_chart_policy policy,native_context_chart_report& report,error& problem,ogi::stop_token stop,const verified_witness* verified=nullptr,const native_context_witness* shared=nullptr,native_context_boundary* prepared_boundary=nullptr,const native_context_boundary_report* prepared_report=nullptr,retained_local_family* retained=nullptr) noexcept {
+ if(retained)policy=local_only_policy(policy);
  uint64_t reservation{};
  const auto chart_stop=policy.chart.cancellation;
  if(stop.stop_possible()&&chart_stop.stop_possible()&&stop!=chart_stop)return fail(problem,errc::invalid_graph,0,"coupled context cancellation tokens differ");
@@ -200,7 +207,7 @@ static bool run_context_chart_impl(const graph& source,const graph& witness,uint
   if(verified){report.witness_assignment=verified->assignment;report.witness_verification=verified->verification;}
   else {graph canonical;verified_witness checked;
    const load_options canonical_options{.memory=&raw_memory,.storage=options.storage,.max_nodes=policy.boundary.max_nodes,.max_edges=options.max_edges};
-   if(!check_witness(witness,canonical,canonical_options,verification,policy.assignment,checked,problem))return false;
+   if(!check_witness(witness,canonical,canonical_options,verification,policy.assignment,checked,problem,stop))return false;
    report.witness_assignment=checked.assignment;report.witness_verification=checked.verification;
   }
   report.baseline_total=report.witness_assignment.score;report.baseline_ua=report.witness_assignment.ua_score;report.witness_verified=true;
@@ -421,7 +428,7 @@ bool run_native_context_chart_portfolio(const graph& source,const graph& witness
   if(!witness.finalized||!witness.memory||witness.nodes.size()>policy.witness.max_nodes)return fail(problem,errc::invalid_graph,0,"portfolio witness unavailable/oversized");
   const load_options checking{.memory=&query,.storage=options.storage,.max_nodes=policy.witness.max_nodes,.max_edges=options.max_edges};
   {const load_options kept{.memory=&first_memory,.storage=options.storage,.max_nodes=options.max_nodes,.max_edges=options.max_edges};
-   if(!check_witness(witness,first,kept,checking,policy.region.assignment,verified,problem))return false;
+   if(!check_witness(witness,first,kept,checking,policy.region.assignment,verified,problem,stop))return false;
   }
   report.witness_assignment=verified.assignment;report.witness_verification=verified.verification;report.witness_verified=true;
   report.baseline_total=report.best_total=verified.assignment.score;report.baseline_ua=report.best_ua=verified.assignment.ua_score;
@@ -509,13 +516,14 @@ bool native_context_enrich_reservation(const native_context_enrich_policy& p,uin
     p.portfolio.region.checkpoint_sink||(p.portfolio.region.enrich&&unsigned(p.preparation_mode)>unsigned(native_context_preparation_mode::full_reference))||
     (p.portfolio.region.enrich&&p.capture.max_candidates&&(!finite(p.capture.max_work)||p.capture.max_regret==none||p.capture.max_candidates==none)))
   return fail(err,errc::invalid_graph,0,"local enrichment needs finite family/emission/composition limits and no whole sink");
- uint64_t bytes{};if(!native_context_portfolio_reservation(p.portfolio,output_limit,bytes,err))return false;
+ auto local=p.portfolio;local.region=local_only_policy(local.region);
+ uint64_t bytes{};if(!native_context_portfolio_reservation(local,output_limit,bytes,err))return false;
  if(!checked_add(bytes,p.local_family_bytes,bytes))return fail(err,errc::overflow,0,"local family reservation overflows");
  if(bytes>p.portfolio.aggregate_bytes)return fail(err,errc::resource_limit,bytes,"local family reservation exceeds aggregate limit");
  out=bytes;err={};return true;
 }
-bool run_native_context_enrich(const graph& source,const graph& witness,const uint64_t* roots,size_t count,
- graph& output,const load_options& options,native_context_enrich_policy policy,native_context_enrich_report& report,error& problem,ogi::stop_token stop) noexcept {
+static bool enrich_impl(const graph& source,const graph& witness,const uint64_t* roots,size_t count,
+ graph& output,const load_options& options,native_context_enrich_policy policy,native_context_enrich_report& report,error& problem,ogi::stop_token stop,const native_context_detail::checked_context_session* reuse=nullptr) noexcept {
  uint64_t reservation{};const auto chart_stop=policy.portfolio.region.chart.cancellation;
  if(stop.stop_possible()&&chart_stop.stop_possible()&&stop!=chart_stop)return fail(problem,errc::invalid_graph,0,"enrichment cancellation tokens differ");
  if(!stop.stop_possible())stop=chart_stop;policy.portfolio.region.chart.cancellation=stop;
@@ -525,11 +533,12 @@ bool run_native_context_enrich(const graph& source,const graph& witness,const ui
     output.mutations.size()||output.alleles.size()||output.incoming.size()||output.outgoing.size()||output.topological.size()||
     !finite(options.max_nodes)||!finite(options.max_edges)||!options.workers||options.workers>256)
   return fail(problem,errc::invalid_graph,0,"local enrichment needs1..8 strict roots and fresh distinct ordinary output");
+ if(reuse&&(!reuse->usable()||reuse->original()!=&witness||!reuse->source_is(source)||reuse->owns_provider(options.memory)))return fail(problem,errc::invalid_graph,0,"prepared enrich needs genuine matched Source/original frame and unaliased output");
  uint64_t requested[native_context_portfolio_capacity]{};for(size_t j=0;j<count;++j)requested[j]=roots[j];
  if(!native_context_enrich_reservation(policy,options.memory->limit(),reservation,problem))return false;
  report=native_context_enrich_report{};problem={};report.attempted=true;report.reserved_bytes=reservation;const auto began=clock_ns();
  auto& preparation=report.preparation;const auto& p=policy.portfolio;
- preparation.attempted_call=true;preparation.requested=count;preparation.shared_work_limit=p.shared_work_limit;preparation.reserved_bytes=reservation;
+ preparation.attempted_call=true;preparation.witness_check_reused=preparation.shared_preparation_reused=preparation.source_observations_reused=reuse!=nullptr;preparation.requested=count;preparation.shared_work_limit=p.shared_work_limit;preparation.reserved_bytes=reservation;
  for(size_t j=0;j<count;++j)preparation.regions[j].source_root=requested[j];
  memory_budget shared_memory{p.shared_bytes},outside_memory{p.boundary_bytes},query{p.region.role_bytes},part_memory{p.region.role_bytes};
  memory_budget baseline_memory{p.retained_bytes},family_memory{policy.local_family_bytes};graph families[native_context_portfolio_capacity]{};
@@ -539,29 +548,31 @@ bool run_native_context_enrich(const graph& source,const graph& witness,const ui
   if(stop.stop_requested())return fail(problem,errc::unsupported,0,"local enrichment cancelled before baseline verification");
   if(!witness.finalized||!witness.memory||witness.nodes.size()>p.witness.max_nodes)return fail(problem,errc::invalid_graph,0,"local enrichment witness unavailable/oversized");
   const load_options checking{.memory=&query,.storage=options.storage,.max_nodes=p.witness.max_nodes,.max_edges=options.max_edges};
-  native_context_witness shared;bool shared_ready{};
-  {graph baseline;const load_options kept{.memory=&baseline_memory,.storage=options.storage,.max_nodes=options.max_nodes,.max_edges=options.max_edges};
+  native_context_detail::checked_context_session local_session;const auto& context=reuse?*reuse:local_session;bool shared_ready{};
+  if(reuse){shared_ready=true;verified=reuse->reused_receipt();}
+  else {const load_options kept{.memory=&baseline_memory,.storage=options.storage,.max_nodes=options.max_nodes,.max_edges=options.max_edges};
    auto limits=p.witness;if(limits.max_work>p.shared_work_limit)limits.max_work=p.shared_work_limit;
-   shared_ready=native_context_detail::checked_context_access::initialize_witness(shared,witness,baseline,kept,checking,p.region.assignment,shared_memory,limits,verified,problem,stop);
+   shared_ready=local_session.initialize(witness,kept,checking,p.region.assignment,shared_memory,limits,problem,stop);verified=local_session.receipt();
   }
+  const auto* shared=context.shared();
   preparation.shared_witness=verified.observations;
   preparation.witness_assignment=verified.assignment;preparation.witness_verification=verified.verification;preparation.witness_verified=verified.checked;
   if(verified.checked){preparation.baseline_total=verified.assignment.score;preparation.baseline_ua=verified.assignment.ua_score;}
   if(!shared_ready)return false;
   if(!source.finalized||!source.memory||source.nodes.size()>p.region.extraction.max_source_nodes||source.edges.size()>p.region.extraction.max_source_edges)
    return fail(problem,errc::resource_limit,source.nodes.size(),"local enrichment Source graph cap exceeded");
-  if(!check_native_observations(source,witness,query,problem))return false;preparation.observations_verified=true;
+  if(!reuse&&!local_session.bind_source(source,query,problem,stop))return false;preparation.observations_verified=true;
   uint64_t carriers[native_context_portfolio_capacity]{},slots[native_context_portfolio_capacity]{},unique{};bool ready[native_context_portfolio_capacity]{};
-  if(!plan_targets(source,requested,count,shared,query,part_memory,options,p,preparation,carriers,slots,ready,unique,problem,stop,true))return false;
+  if(!plan_targets(source,requested,count,*shared,query,part_memory,options,p,preparation,carriers,slots,ready,unique,problem,stop,true))return false;
   if(unique!=count)return fail(problem,errc::unsupported,unique,"local enrichment request repeats a witness carrier");
   uint64_t disjoint_work{};
-  const bool disjoint=shared.disjoint_carriers(carriers,count,p.region.matching_work,disjoint_work,problem,stop);
+  const bool disjoint=shared->disjoint_carriers(carriers,count,p.region.matching_work,disjoint_work,problem,stop);
   sum_counter(preparation.planning_work,disjoint_work,preparation.work_counter_saturated);if(!disjoint)return false;
   native_context_boundary boundaries[native_context_portfolio_capacity]{};native_context_boundary* pointers[native_context_portfolio_capacity]{};
   native_context_boundary_report boundary_reports[native_context_portfolio_capacity]{};
   for(size_t j=0;j<count;++j)pointers[j]=&boundaries[j];
   auto batch_limits=p.region.boundary;batch_limits.max_work=p.shared_work_limit;
-  if(p.region.enrich&&!native_context_detail::checked_context_access::initialize_batch(shared,carriers,pointers,count,outside_memory,query,batch_limits,policy.preparation_mode,{},boundary_reports,preparation.boundary_batch,problem,stop))return false;
+  if(p.region.enrich&&!native_context_detail::checked_context_access::initialize_batch(*shared,carriers,pointers,count,outside_memory,query,batch_limits,policy.preparation_mode,{},boundary_reports,preparation.boundary_batch,problem,stop))return false;
   native_context_family_part parts[native_context_portfolio_capacity]{};
   for(size_t j=0;j<count;++j){
    if(stop.stop_requested())return fail(problem,errc::unsupported,j,"local enrichment cancelled before a requested family");
@@ -569,7 +580,7 @@ bool run_native_context_enrich(const graph& source,const graph& witness,const ui
    region.enrichment.seed=p.region.enrichment.seed+uint64_t(j);
    const load_options local_options{.memory=&family_memory,.storage=options.storage,.workers=options.workers,.max_nodes=region.chart.max_nodes,.max_edges=region.chart.max_edges};
    retained_local_family retained{policy,report,j};error cause{};
-   const bool made=run_context_chart_impl(source,witness,requested[j],families[j],local_options,region,preparation.regions[j],cause,stop,&verified,&shared,p.region.enrich?&boundaries[slots[j]]:nullptr,p.region.enrich?&boundary_reports[slots[j]]:nullptr,&retained);
+   const bool made=run_context_chart_impl(source,witness,requested[j],families[j],local_options,region,preparation.regions[j],cause,stop,&verified,shared,p.region.enrich?&boundaries[slots[j]]:nullptr,p.region.enrich?&boundary_reports[slots[j]]:nullptr,&retained);
    auto& row=preparation.regions[j];sum_region_work(preparation,row);
    sum_counter(preparation.private_copy_bytes,row.private_copy_bytes,preparation.copy_counter_saturated);
    if(row.copy_counter_saturated)preparation.copy_counter_saturated=true;
@@ -582,7 +593,7 @@ bool run_native_context_enrich(const graph& source,const graph& witness,const ui
    }
    ++report.local_families;parts[j]={carriers[slots[j]],&families[j]};
   }
-  if(!compose_native_context_families(shared,parts,count,output,options,query,policy.composition,report.composition,problem,stop))return false;
+  if(!compose_native_context_families(*shared,parts,count,output,options,query,policy.composition,report.composition,problem,stop))return false;
   if(!report.composition.completed||!report.composition.validated||!output.finalized)return fail(problem,errc::invalid_graph,0,"composed grammar lacks complete semantic ownership receipt");
   report.family_published=true;report.contains_checked_witness=true;
   report.completed=preparation.completed_regions==count&&preparation.deferred_error.code==errc::none&&!stop.stop_requested();
@@ -614,5 +625,16 @@ bool run_native_context_enrich(const graph& source,const graph& witness,const ui
  if(!okay)return false;
  if(!retired){report.family_published=false;report.contains_checked_witness=false;report.completed=false;return fail(problem,errc::invalid_graph,0,"local family private ownership did not retire");}
  problem={};return true;
+}
+bool run_native_context_enrich(const graph& source,const graph& witness,const uint64_t* roots,size_t count,
+ graph& output,const load_options& options,native_context_enrich_policy policy,native_context_enrich_report& report,error& problem,ogi::stop_token stop) noexcept {
+ return enrich_impl(source,witness,roots,count,output,options,policy,report,problem,stop);
+}
+namespace native_context_detail {
+bool prepared_enrich(const graph& source,const uint64_t* roots,size_t count,const checked_context_session& session,
+ graph& output,const load_options& options,native_context_enrich_policy policy,native_context_enrich_report& report,error& problem,ogi::stop_token stop) noexcept {
+ if(!session.usable()||!session.original()||!session.source_is(source))return fail(problem,errc::invalid_graph,0,"prepared enrich requires genuine Source-bound usable session");
+ return enrich_impl(source,*session.original(),roots,count,output,options,policy,report,problem,stop,&session);
+}
 }
 } // namespace ogi_phylo

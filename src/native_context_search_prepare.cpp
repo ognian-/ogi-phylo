@@ -193,6 +193,8 @@ bool state::prepare_search(uint64_t extent) noexcept {
   ogi::copy(identity,nodes.begin());owner.note_copy(slots*sizeof(local_node));if(!arithmetic(report.copy_bytes,slots*sizeof(local_node))||!initialize_cache())return false;
   if(current_score!=b.report.initial_score)return fail(err,errc::invalid_graph,current_score,"native context factorization disagrees with original whole-tree DP");best_score=current_score;best_root=root;
   ogi::copy(nodes,best_nodes.begin());owner.note_copy(slots*sizeof(local_node));if(!arithmetic(report.copy_bytes,slots*sizeof(local_node)))return false;
-  report.initial_score=report.score=best_score;report.prepared=true;preparing=false;finish.successful=true;return true;
+  report.initial_score=report.score=best_score;report.prepared=true;preparing=false;
+  if(limits.outcomes.response_diversity){outcomes.initialize(*this);outcomes.remember_primary(*this,best_score,false);}
+  finish.successful=true;return true;
 }
 }

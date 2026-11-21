@@ -29,6 +29,9 @@ struct native_context_joint_report {
   // PRIVATE_PEAK_BYTES is a conservative sum of role peaks, not an observed
   // simultaneous peak. Saturated copy/peak sums are UINT64_MAX.
   uint64_t preparation_work{},profile_work{},expansion_work{},validation_ns{},reserved_bytes{},private_peak_bytes{},private_copy_bytes{},total_ns{};
+  // Prepared calls keep score/UA but zero fresh baseline WORK/NS/counters.
+  // The invocation/session receipt owns that actual cost once.
+  bool baseline_check_reused{},shared_preparation_reused{};
   bool attempted{},baseline_verified{},scaffold_verified{},profiles_ready{},family_value_available{},family_value_exact{};
   bool reduced_family_value_available{},exact_nonwinner{},strict_winner{},expanded{},whole_verified{},published{},completed{},cancelled{},baseline_kept{};
   bool output_family_member_verified{},baseline_family_membership_available{},family_bound_available{};

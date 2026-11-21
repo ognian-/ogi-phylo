@@ -1,4 +1,5 @@
 #include <ogi_phylo/native_chart_part.hpp>
+#include "native_chart_part_internal.hpp"
 namespace ogi_phylo {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
@@ -43,10 +44,14 @@ bool source_caps(const graph& source,uint64_t max_nodes,uint64_t max_edges,meter
  return (source.finalized&&source.memory&&source.root<source.nodes.size())||m.invalid(0,"chart-part source is not finalized");
 }
 }
-bool plan_native_chart_parts(const graph& source,memory_budget& query,native_chart_part_selection_limits limits,
- native_chart_part_selection_report& report,error& problem,ogi::stop_token stop) noexcept {
- if(!finite(limits.min_leaves)||!finite(limits.max_leaves)||limits.min_leaves>limits.max_leaves||!limits.max_parts||limits.max_parts>native_chart_part_capacity||
-    !finite(limits.max_source_nodes)||!finite(limits.max_source_edges)||!finite(limits.max_work)||!finite(limits.multiplicity_cap)||!finite(query.limit())||&query==source.memory)
+namespace {
+bool ranking_admission(const graph& source,memory_budget& query,native_chart_part_selection_limits limits,uint64_t capacity) noexcept {
+ return finite(limits.min_leaves)&&finite(limits.max_leaves)&&limits.min_leaves<=limits.max_leaves&&limits.max_parts&&limits.max_parts<=capacity&&
+    finite(limits.max_source_nodes)&&finite(limits.max_source_edges)&&finite(limits.max_work)&&finite(limits.multiplicity_cap)&&finite(query.limit())&&&query!=source.memory;
+}
+bool rank_parts_impl(const graph& source,memory_budget& query,native_chart_part_selection_limits limits,
+ native_chart_part_choice* selected,uint64_t capacity,native_chart_part_selection_report& report,error& problem,ogi::stop_token stop) noexcept {
+ if(!ranking_admission(source,query,limits,capacity))
   return fail(problem,errc::invalid_graph,0,"chart-part planner needs finite caps and distinct query");
  report={};problem={};report.attempted=true;report.source_nodes=source.nodes.size();report.source_edges=source.edges.size();report.query_entry_bytes=query.current();
  const auto began=clock_ns();meter m{report.work,limits.max_work,report.stop,report.cancelled,problem,stop};
@@ -77,15 +82,34 @@ bool plan_native_chart_parts(const graph& source,memory_budget& query,native_cha
    if(!m.take())return false;const auto& row=rows[size_t(id)];
    if(id==source.root||source.nodes[id].kind!=node_kind::inner||row.leaves==report.source_leaves||row.leaves<limits.min_leaves||row.leaves>limits.max_leaves)continue;
    ++report.eligible;native_chart_part_choice choice{id,row.leaves,row.groups,row.alternatives,row.direct,row.derivations};uint64_t slot{};
-   while(slot<report.count){if(!m.take())return false;if(pressure_before(choice,report.selected[slot]))break;++slot;}
+   while(slot<report.count){if(!m.take())return false;if(pressure_before(choice,selected[slot]))break;++slot;}
    if(slot==limits.max_parts)continue;const auto last=report.count<limits.max_parts?report.count:limits.max_parts-1;
-   for(uint64_t k=last;k>slot;--k){if(!m.take())return false;report.selected[k]=report.selected[k-1];}
-   if(!m.take())return false;report.selected[slot]=choice;if(report.count<limits.max_parts)++report.count;
+   for(uint64_t k=last;k>slot;--k){if(!m.take())return false;selected[k]=selected[k-1];}
+   if(!m.take())return false;selected[slot]=choice;if(report.count<limits.max_parts)++report.count;
   }
   report.omitted=report.eligible-report.count;report.truncated=report.omitted!=0;report.completed=true;return true;
  }();
  if(!okay){diagnose(report.stop,problem);report.count=0;}
  report.query_exit_bytes=query.current();report.query_peak_bytes=query.peak();report.total_ns=clock_ns()-began;return okay;
+}
+}
+bool plan_native_chart_parts(const graph& source,memory_budget& query,native_chart_part_selection_limits limits,
+ native_chart_part_selection_report& report,error& problem,ogi::stop_token stop) noexcept {
+ return rank_parts_impl(source,query,limits,report.selected,native_chart_part_capacity,report,problem,stop);
+}
+bool rank_native_chart_part_candidates(const graph& source,memory_budget& query,native_chart_part_selection_limits limits,
+ native_chart_part_ranked_prefix_report& report,error& problem,ogi::stop_token stop) noexcept {
+ if(!ranking_admission(source,query,limits,native_chart_part_ranked_capacity))
+  return fail(problem,errc::invalid_graph,0,"chart-part prefix needs finite caps and distinct query");
+ report=native_chart_part_ranked_prefix_report{};native_chart_part_selection_report scan{};
+ const bool okay=rank_parts_impl(source,query,limits,report.selected,native_chart_part_ranked_capacity,scan,problem,stop);
+ report.stop=scan.stop;report.source_validation=scan.source_validation;
+ report.source_nodes=scan.source_nodes;report.source_edges=scan.source_edges;report.source_leaves=scan.source_leaves;
+ report.eligible=scan.eligible;report.count=scan.count;report.omitted=scan.omitted;report.work=scan.work;report.scratch_payload_bytes=scan.scratch_payload_bytes;
+ report.query_entry_bytes=scan.query_entry_bytes;report.query_exit_bytes=scan.query_exit_bytes;report.query_peak_bytes=scan.query_peak_bytes;
+ report.source_validation_ns=scan.source_validation_ns;report.selection_ns=scan.selection_ns;report.total_ns=scan.total_ns;
+ report.attempted=scan.attempted;report.source_validated=scan.source_validated;report.completed=scan.completed;report.truncated=scan.truncated;report.cancelled=scan.cancelled;
+ return okay;
 }
 namespace {
 bool shape_text(const graph& s,text_ref t,graph_plan& p,meter& m) noexcept {
@@ -128,9 +152,10 @@ struct part_emitter {
 };
 int concrete_base(uint8_t c) noexcept {switch(c){case 'A':case 'a':return 0;case 'C':case 'c':return 1;case 'G':case 'g':return 2;case 'T':case 't':return 3;default:return -1;}}
 }
-bool extract_native_chart_part(const graph& source,uint64_t root,graph& output,const load_options& options,
+namespace {
+bool extract_part_impl(const graph& source,uint64_t root,graph& output,const load_options& options,
  memory_budget& query,native_chart_part_extraction_limits limits,native_chart_part_extraction_report& report,
- error& problem,buffer<uint64_t>* node_map,buffer<uint64_t>* edge_map,ogi::stop_token stop) noexcept {
+ error& problem,buffer<uint64_t>* node_map,buffer<uint64_t>* edge_map,ogi::stop_token stop,const validation_metrics* validated) noexcept {
  if(!finite(limits.max_source_nodes)||!finite(limits.max_source_edges)||!finite(limits.max_part_nodes)||!finite(limits.max_part_edges)||!finite(limits.max_part_leaves)||!finite(limits.max_work)||
     !finite(query.limit())||!options.memory||!finite(options.memory->limit())||!finite(options.max_nodes)||!finite(options.max_edges)||!options.workers||options.workers>256||options.root_boundary.storage||options.root_boundary.genome.id||options.root_boundary.genome.count||
     &query==source.memory||&query==options.memory||options.memory==source.memory||&source==&output||(node_map&&node_map==edge_map)||output.memory||output.finalized||output.nodes.size()||output.edges.size()||output.strings.size()||output.mutations.size()||output.alleles.size()||output.samples.size()||output.annotations.size()||output.outgoing.size()||output.incoming.size()||output.topological.size())
@@ -141,7 +166,9 @@ bool extract_native_chart_part(const graph& source,uint64_t root,graph& output,c
   if(!m.take(0)||!source_caps(source,limits.max_source_nodes,limits.max_source_edges,m))return false;
   if(root>=source.nodes.size()||root==source.root||source.nodes[root].kind!=node_kind::inner)return m.invalid(root,"chart-part root must be a proper inner Source node");
   const load_options validation{.memory=&query,.max_nodes=limits.max_source_nodes,.max_edges=limits.max_source_edges};
-  auto phase=clock_ns();report.source_validated=validate_semantics(source,validation,problem,&report.source_validation);report.source_validation_ns=clock_ns()-phase;
+  auto phase=clock_ns();
+  if(validated){report.source_validation=*validated;report.source_validated=true;}
+  else{report.source_validated=validate_semantics(source,validation,problem,&report.source_validation);report.source_validation_ns=clock_ns()-phase;}
   if(!report.source_validated||!m.take(0))return false;
   if(source.nodes[source.root].genome.id||source.nodes[source.root].genome.count){report.stop=native_chart_part_stop::unsupported;return fail(problem,errc::unsupported,source.root,"chart-part Source requires ordinary reference UA");}
   for(uint64_t i=0;i<source.mutations.size();++i){if(!m.take(1,&report.closure_work))return false;if(source.mutations[i].allele_count!=1){report.stop=native_chart_part_stop::unsupported;return fail(problem,errc::unsupported,i,"chart-part extraction requires concrete singleton records");}}
@@ -237,6 +264,19 @@ bool extract_native_chart_part(const graph& source,uint64_t root,graph& output,c
  if(!okay)diagnose(report.stop,problem);
  options.memory->note_copy(report.copy_bytes);report.output_current_bytes=options.memory->current();report.output_peak_bytes=options.memory->peak();
  report.query_exit_bytes=query.current();report.query_peak_bytes=query.peak();report.total_ns=clock_ns()-began;return okay;
+}
+}
+bool extract_native_chart_part(const graph& source,uint64_t root,graph& output,const load_options& options,
+ memory_budget& query,native_chart_part_extraction_limits limits,native_chart_part_extraction_report& report,
+ error& problem,buffer<uint64_t>* node_map,buffer<uint64_t>* edge_map,ogi::stop_token stop) noexcept {
+ return extract_part_impl(source,root,output,options,query,limits,report,problem,node_map,edge_map,stop,nullptr);
+}
+namespace native_context_detail {
+bool extract_validated_chart_part(const graph& source,uint64_t root,graph& output,const load_options& options,
+ memory_budget& query,native_chart_part_extraction_limits limits,const validation_metrics& validated,
+ native_chart_part_extraction_report& report,error& problem,ogi::stop_token stop) noexcept {
+ return extract_part_impl(source,root,output,options,query,limits,report,problem,nullptr,nullptr,stop,&validated);
+}
 }
 bool summarize_native_chart_frontiers(const graph& local,const dag_fitch_chart& chart,native_chart_frontier_summary_limits limits,
  native_chart_frontier_summary& report,error& problem,ogi::stop_token stop) noexcept {

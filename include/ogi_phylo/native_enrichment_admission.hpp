@@ -15,8 +15,10 @@ struct native_enrichment_admission_policy {
   // headers and genome/index stores are excluded; providers cap real memory.
   // Original retained SOURCE can exceed this candidate-admission cap.
   uint64_t max_family_payload_bytes{uint64_t{256}<<20};
-  // Sum of chart(including emission),tension,planner,map,context local search,
-  // primary/extra publication and retention WORK. Whole validation/assignment,
+  // Eager: chart(including emission),tension,planner,map,context publication.
+  // Retained: once-shared preparation, structural selection, local preparation/
+  // search/retention/emission, composition, joint profile/chart/expansion WORK.
+  // Capture/response subsets are counted once inside retention. Whole validation/assignment,
   // merge and copy costs have separate finite graph/provider/Fitch caps/timers.
   uint64_t max_total_metered_work{100000000000000ULL};
   uint64_t candidate_family_bytes{uint64_t{128}<<20},candidate_best_bytes{uint64_t{128}<<20};
@@ -35,7 +37,8 @@ struct native_enrichment_admission_report {
   native_enrichment_admission_trial trials[native_enrichment_max_rounds]{};
   // LAST attempted candidate scope, even when rejected; not output bounds.
   native_enrichment_round_report last_round{};
-  fitch_validation_metrics best_verification{};
+  fitch_metrics initial_assignment{};fitch_validation_metrics initial_verification{},best_verification{};
+  uint64_t initial_fresh_checks{};
   uint64_t rounds_attempted{},rounds_admitted{},gain_admissions{},neutral_admissions{};
   uint64_t initial_best{},best_total{},best_ua{},source_nodes{},source_edges{},family_nodes{},family_edges{},family_payload_bytes{};
   uint64_t family_from_trial{__UINT64_MAX__},best_from_trial{__UINT64_MAX__};
@@ -43,8 +46,10 @@ struct native_enrichment_admission_report {
   bool attempted{},family_available{},checkpoint_available{},completed{},cancelled{};
   bool source_span_preserved{},best_member_verified{},retained_next_steering_ready{};
 };
-// Pure validation/reservation: two candidate pairs, initial keeper/query, core
-// private roles, both final output LIMITS. Caller holds inputs/producer owners.
+// Pure validation/reservation: two candidate pairs, core private roles and both
+// final output LIMITS. Retained reuses its first baseline session inside the
+// core reservation, retiring it before later rounds; eager adds keeper/query.
+// Caller holds inputs/producer owners.
 // BYTES/WORK_BOUND preserved onfalse, including aggregate refusal. A total WORK
 // budget below one work_bound is valid: it starts no round and stops cleanly.
 bool native_enrichment_admission_reservation(const native_enrichment_admission_policy&,
@@ -54,7 +59,10 @@ bool native_enrichment_admission_reservation(const native_enrichment_admission_p
 // not required alreadyoptimallabeled). INITIAL_BEST is this checked incumbent,
 // never the round Source-basis witness. Each round uses last admitted
 // family/globalbest. Reserve full captured-work bound before starting; debit
-// actual work once. Never retry failed/incomplete/unstarted work. Strict WHOLE
+// actual work once. Retained admission checks the initial baseline once, lazily
+// prepares shared data only after the first round is admitted, and reuses that
+// genuine original-W session. Zero-round refusal performs no shared work.
+// Never retry failed/incomplete/unstarted work. Strict WHOLE
 // gain admits within growth/cost caps; equal-score growth spends finite neutral
 // allowance. With no strict score gain, candidate N<=current N and E<=current E
 // causes NO_GROWTH: a count-based heuristic stop, not proof of span equality.

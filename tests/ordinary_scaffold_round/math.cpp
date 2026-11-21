@@ -1,0 +1,7 @@
+#include "oracle.hpp"
+namespace {
+using namespace ordinary_round_original;
+void family_scope(){stage="RF-exact-value-is-not-a-bound-for-original-Source-union";const auto original=local_family_original::joint_fixture();error err{};memory_budget sm{64*mib},lm{64*mib},rm{64*mib};graph source,left,right;build_fixture(original,sm,source,err);build_fixture(ordinary_round_original::fixture_for_ports(true,false),lm,left,err);build_fixture(ordinary_round_original::fixture_for_ports(false,true),rm,right,err);grammar_oracle all{original,source},l{original,left},r{original,right};all.run();l.run();r.run();NC_CHECK(all.count==4&&all.minimum==11&&all.relaxed==10&&l.count==2&&r.count==2&&l.minimum==12&&r.minimum==12);for(size_t k=0;k<2;++k)NC_CHECK((l.scores[k]==12||l.scores[k]==13)&&(r.scores[k]==12||r.scores[k]==13));}
+void weighted_signature(){stage="response-preference-needs-weighted-inside-cost-and-mask-profile";for(size_t repeated=0;repeated<2;++repeated){const auto f=ordinary_round_original::signature_family(repeated);const auto all=exhaustive(f);NC_CHECK(all.count==2);const uint64_t scores[]{repeated?4u:3u,repeated?5u:3u};bool seen[2]{};for(size_t t=0;t<all.count;++t){NC_CHECK(all.trees[t].score==scores[0]||all.trees[t].score==scores[1]);for(size_t k=0;k<2;++k)if(!seen[k]&&all.trees[t].score==scores[k]){seen[k]=true;break;}}NC_CHECK(seen[0]&&seen[1]);}}
+}
+int main(){family_scope();weighted_signature();puts("independent ordinary scaffold scope fixtures passed");return 0;}

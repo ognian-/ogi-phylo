@@ -4,7 +4,7 @@
 namespace {
 using namespace bounded_round_original;
 native_enrichment_round_policy policy(){
-  native_enrichment_round_policy p{};p.seed_basis=false;p.initial_chart.max_work=200000000;p.final_chart.max_work=200000000;
+  native_enrichment_round_policy p{};p.eager_reference=true;p.seed_basis=false;p.initial_chart.max_work=200000000;p.final_chart.max_work=200000000;
   p.tension.max_work=200000000;p.targets.min_leaves=2;p.targets.max_leaves=5;p.targets.max_targets=1;p.targets.coverage_targets=1;p.targets.max_hot_carriers=8;p.targets.max_work=1000000;
   p.context.engine=native_context_engine::full;p.context.starts=3;p.context.rounds=8;p.context.seed=7;p.context.max_target_leaves=5;p.context.max_nodes=1024;p.context.max_classes=128;
   p.context.max_work=200000000;p.context.max_trials=100000;p.context.max_accepts=512;p.context.max_nni_steps=512;p.context.max_publication_work=200000000;

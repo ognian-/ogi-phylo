@@ -54,6 +54,12 @@ struct native_context_outcome_limits {
   // Aggregate allowance for all EXTRA whole publications; the primary keeps
   // its existing independent max_publication_work allowance.
   uint64_t max_publication_work{600000000000ULL};
+  // Optional retention preference in this one immutable context/pattern basis:
+  // exact already-evaluated root argmin masks plus weighted inside minimum.
+  // Prefer response-distinct extras, then structural diversity. This is not
+  // topology identity, scientific pruning or an equivalence/bound receipt.
+  // All storage/work consumes the existing outcome limits; default is unchanged.
+  bool response_diversity{};
 };
 struct native_context_outcome {
   // Additional outcomes are numbered from one; primary is ordinary output.
@@ -75,6 +81,12 @@ using native_context_outcome_sink=bool(*)(void*,const graph&,const native_contex
 struct native_context_outcome_report {
   uint64_t candidates{},admitted{},duplicates{},regret_rejected{},capacity_rejected{},retired{};
   uint64_t retained{},published{},sink_calls{},work{},copy_bytes{},peak_bytes{},retired_bytes{},retention_ns{},publication_work{},publication_ns{},sink_ns{};
+  // Candidate response novelty is relative to the then-retained bank and primary;
+  // selected_distinct counts extras novel against primary/earlier selected extras.
+  // Response work/copies are subsets of the existing retention counters/limits.
+  // response_refused makes selected response distinctness unavailable (zero).
+  uint64_t response_candidates{},response_distinct{},response_redundant{},response_selected_distinct{},response_work{},response_copy_bytes{};
+  error response_error{};bool response_enabled{},response_refused{};
   error retention_error{},publication_error{},sink_error{};
   bool enabled{},refused{};
 };

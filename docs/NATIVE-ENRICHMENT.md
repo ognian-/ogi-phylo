@@ -1,8 +1,9 @@
 # Bounded native enrichment and chart cost controls
 
-`enrich_round` joins the native chart, checked witness, tension, automatic
-context targeting, context SPR, ordinary grammar union and fresh chart into
-one bounded operation. It uses the same authored command grammar and dispatcher
+`enrich_round` joins checked whole witnesses, bounded regional enrichment and
+ordinary grammar union. With an incumbent it defaults to a
+[retained-family round](#ordinary-retained-family-rounds); without one it keeps
+the eager chart/tension bootstrap. It uses the same authored grammar and dispatcher
 in scripts, the REPL and [framed machine sessions](../MACHINE-SESSION.md).
 There is no additional transport or retained round controller.
 
@@ -25,12 +26,14 @@ enrich_round(FAMILY, BEST, SOURCE, INCUMBENT, SEED, TARGETS, OUTCOMES, BASIS);
 complete tree whose original observations and whole TOTAL/actual UA are checked
 again. `FAMILY` and `BEST` must be distinct unused names. Numeric arguments are
 expressions; `TARGETS` is 1..64, `OUTCOMES` is 1..16 including the primary, and
-`BASIS` is 0 for a coherent seed or 1 for an exact initial chart. The seed is
+`BASIS` selects the eager path's initial witness: 0 for a coherent seed or 1
+for an exact initial chart. It creates no Source-chart prerequisite in retained
+mode. The eager seed is
 an upper-bound witness, without an exact source-family optimum claim.
 Current reference, singleton-leaf and UA admission follows the
 [ordinary native chart](NATIVE-DAG-CHART.md).
 
-The initial source-basis witness supplies one immutable baseline and exterior
+In eager mode, the initial source-basis witness supplies one immutable baseline and exterior
 for every target. A prior incumbent may be better than that witness. It is
 explicitly union-added, rather than silently treated as a member of the source
 span or used to transfer its lower bound. Targets receive separately declared
@@ -38,11 +41,112 @@ finite allowances. Their bounded whole outcomes enter the ordinary merger
 synchronously; callback graph leases are not retained and no whole tree is
 materialized per proposal.
 
-The round then snapshots the union, runs its bounded chart, materializes and
+The eager round then snapshots the union, runs its bounded chart, materializes and
 whole-verifies an available witness, and recomputes tension and automatic
 targets against that actual edited family. Returned next-target IDs refer to
 the published `BEST` generation only when `next_steering_ready=1`; initial
 target IDs and bounds must not be carried across generations.
+
+## Ordinary retained-family rounds
+
+An incumbent-supplied `enrich_round`, and the checked incumbent handed off by
+`merger_enrich`, default to retained mode. `--enrich-round-mode eager` selects
+the eager reference control. `--enrich-round-mode retained` keeps the default;
+without an incumbent the ordinary eager bootstrap still applies. Command
+arity, scripts and framed machine-session requests are unchanged.
+`--enrich-target-leaves MIN:MAX` supplies one explicit positive finite target
+band with `MIN<=MAX`, before policy conversion and workspace narrowing. For
+example, `--enrich-target-leaves 5:5` permits a matched tiny-fixture control;
+it promises no selected carrier, completed chart or known winner score.
+
+The retained path freshly assigns and independently verifies one whole
+baseline, then shares its immutable original-witness preparation across
+selection, local enrichment and joint charting. It does not seed, chart or
+compute tension on the whole Source grammar first. The corresponding
+`initial_chart_attempted`, `initial_tension_attempted`, `final_chart_attempted`
+and `next_tension_attempted` fields remain zero. `BASIS` cannot turn these unused
+stages into prerequisites.
+`retained_fresh_checks` and `baseline_check_reused` separate actual checks from
+borrowed preparation. For the first admitted merger round, the admission
+owner reports the actual `initial_fresh_checks`, `initial_assignment_ns` and
+`initial_verification_ns`; a reused round receipt has zero fresh check costs.
+Regional reuse flags and copied observations grant no extra work allowance.
+
+Selection ranks a finite scalar prefix of stored proper Source roots, then
+matches their complete named-leaf observations to the original witness.
+The candidate band inherits `targets.min_leaves/max_leaves` (32..96 by default),
+also bounded by the context and workspace leaf ceilings. It does not inherit
+the standalone chart-part planner's 128-leaf minimum. The default prefix and
+attempt limits are 64; at most eight proper pairwise-disjoint carriers are
+admitted, with a default of two, further reduced by `TARGETS`. `TARGETS` is an
+upper bound, not a promise to fill that many slots.
+
+One structural coverage choice precedes seed-deterministic exploration of the
+remaining ranked prefix. Unmatched, duplicate, overlapping or oversized
+candidates do not consume a selected slot; selection continues within its
+finite limits. Truncation, underfill, attempted candidates and each rejection
+remain visible. Structural ranks are heuristics, with no tau, score, lower
+bound or expected-gain authority. `source_root` and `original_w_carrier` belong
+to the two original input frames of that invocation; they are not next-round
+IDs.
+
+Selected regions retain their mandatory witness topology, Source alternatives
+and bounded local search outcomes under the same frozen exterior. Regional
+outcomes are encoded locally, including admitted neutral alternatives, without
+regional whole-tree publication. Their exact historical `local_q` values are
+single-carrier endpoint receipts, not additive gains or local-family optima.
+The fixed-scaffold grammar `RF` is then solved jointly through the same exact
+join used by `chart_join`. A selected strict winner is expanded through real
+family edges and freshly whole-assigned and independently verified.
+
+The published ordinary `FAMILY` normal-unions Source, RF and the checked BEST
+as needed. RF's exact value or lower bound belongs only to RF. It supplies no
+optimum or lower bound for that larger union, no original-Source bound and no
+extra-chart-gain certificate. `rf_value_available`, `rf_value_exact`, `rf_total`
+and `rf_exact_nonwinner` therefore stay separate from
+`published_family_optimum_available` (zero in retained mode) and the published
+whole `best_global_total/best_global_actual_ua`. A resource or union refusal can
+preserve the Source grammar and the checked best with incomplete/deferred
+status and unproved best membership. Literal unary topology is preserved;
+the merger never contracts it to force a union.
+
+`--enrich-response-diversity on|off` controls only ordinary retained rounds;
+the default is on. Within one immutable pattern/exterior basis, optional
+retention prefers distinct already-evaluated root argmin masks and weighted
+inside minima before structural diversity. Exact topology remains the identity
+for deduplication. This is a bounded preference, with the same best, regret,
+count, byte and work limits; it neither accepts neutral moves nor suppresses
+future proposals. Manual `chart_enrich` and other reference commands keep their
+existing disabled default. Response-specific refusal preserves the primary,
+previous optional bank and strict descent. `response_selected_distinct` is
+unavailable when `response_refused=1`; work/copy counters are subsets of the
+existing retention totals and must not be added again.
+
+The main response reports `path=retained|eager|unattempted` and the effective
+controls. `enrich_retained` records captured selector limits, shared and RF
+costs; `enrich_selection_attempt`, `enrich_retained_region` and
+`enrich_retained_start` retain original input IDs, regional completion and
+diversity diagnostics. Merger variants use the `merger_enrich_` prefix and
+explicit last-attempted-candidate scope, even if that candidate was rejected.
+In retained mode, main-row `selected` counts actual structural selections and
+`attempted_targets` counts attempted local-family regions. Detailed retained
+rows keep those original-input selection/local scopes; legacy tau target rows
+remain eager-only.
+Initial IDs are never emitted as fresh next-frame IDs. Next-target rows require
+actual `next_steering_ready` plus publication; unavailable means unavailable.
+
+All newly operative work and providers are captured before conservative
+admission. Rank/extraction/local-search and chart-kernel work narrow against
+the chart ceiling. Whole checks, shared preparation, local emission,
+composition, joint preparation/profile construction, expansion and full
+assignment use their independent finite allowances narrowed by
+`--max-node-site-work`. A low chart-work cap does not refill or replace a whole
+publication allowance. The profile emitter records independent materialization
+work without changing chart work; joint chart and expansion use independent
+meters, with no materialization subtraction. Response work/copy subsets are not
+additional costs.
+Held input owners and overlapping private/provider limits are reserved
+together. Successful paired outputs own their bytes and can outlive both inputs.
 
 ## Repeating a round
 
@@ -225,21 +329,26 @@ The main `enrich_round` row separates the following facts:
 |---|---|
 | `published` | Both named outputs own distinct private providers. Either input can subsequently retire. |
 | `checkpoint_available` | The native call produced a finalized family and whole-verified global best no worse than its baseline or checked prior. |
-| `round_complete` | The declared bounded round and fresh steering completed; this is not exhaustive search. |
+| `round_complete` | Eager: the bounded round and fresh steering completed. Retained: the owned identity RF, exact joint solve and Source-preserving union completed; RF/join are vacuous for an empty selection. Optional local search/capture caps can coexist with this flag. Neither means exhaustive search. |
 | `all_contexts_complete` | All requested context starts reached their declared full or sampled no-gain conditions rather than a cap. Inspect individual engine/stop fields. |
-| `final_span_optimum_available` | The completed final chart establishes an optimum for this current grammar span. |
+| `final_span_optimum_available` | Eager mode only: the completed final chart establishes an optimum for this current grammar span. Retained RF values use separate fields. |
 | `final_family_witness_verified` | A materialized current-family witness passed whole verification. Optimum attainment also requires the exact-span flag and matching total. |
-| `chart_gain_available` | `additional_chart_gain` is established by an exact completed chart and checked attaining witness. Unavailable is not zero. |
-| `next_steering_ready` | Fresh complete tension and planning authorize the copied `enrich_next_target` rows on published `BEST`. |
-| `deferred_code`, `cancelled` | A later refusal, cap or cancellation can coexist with a valid checkpoint while completion/steering remain false. |
+| `chart_gain_available` | Eager mode only: `additional_chart_gain` is established by an exact completed chart and checked attaining witness. Unavailable is not zero. |
+| `next_steering_ready` | Fresh planning authorizes copied `enrich_next_target` rows in actual published output frames. Retained mode currently reports this unavailable; no initial IDs are reused. |
+| `deferred_code`, `cancelled` | Local caps may coexist with retained bounded completion. A later-stage refusal or cancellation can preserve a checkpoint with incomplete round/steering flags; inspect each receipt separately. |
 
 `best_global_total` and `best_global_actual_ua` describe the retained whole tree.
-`best_individual_total` includes the baseline, checked prior and checked context
+In eager mode, `best_individual_total` includes the baseline, checked prior and checked context
 arrivals. Additional chart gain compares that best individual with the verified
 exact chart witness; overlapping context improvements are not added together.
 `enrich_target` rows retain engine, stop, starts, completion, work and publication
 costs, so a sampled null or capped descent does not become a full-neighborhood
 claim. No result supplies an unrestricted-tree optimum.
+Retained mode uses its own regional rows. Its `all_contexts_complete` and
+deferred/capture diagnostics preserve local exhaustion even when
+`round_complete=1` establishes the completed owned RF/joint/union workflow.
+A completed empty selection needs no RF/joint solve; its RF value remains
+unavailable rather than becoming an optimum claim.
 
 If a union becomes unusable, `source_family_fallback=1` identifies a copied
 unchanged source family. Its global best can lie outside that family. A historical
@@ -968,7 +1077,7 @@ preparation and full-response readiness are described in
 
 ## Policies, ownership and native entry points
 
-The round's automatic target defaults remain a 32..96-leaf band, eight hot
+The eager round's automatic target defaults remain a 32..96-leaf band, eight hot
 carriers and four coverage slots, reduced when `TARGETS` is smaller. Zero-own-tau
 descendants may inherit carrier pressure; nested/overlapping targets remain
 eligible. Engine defaults are eight starts and twenty complete rSPR sweeps for
@@ -985,8 +1094,11 @@ silently refilled round counter. The default mapping allowance is ten million
 units per individual map proof; the report sums actual proof work.
 
 The native enrichment-round policy starts with 128 MiB per private role,
-2 GiB for the merger and a 12 GiB aggregate ceiling. Reservation includes twelve private role limits,
-the merger limit, enabled retention, and both output-provider limits. Held
+2 GiB for the merger and a 12 GiB aggregate ceiling. The eager reservation
+includes twelve private role limits, the merger limit, enabled retention and
+both output-provider limits. Retained mode reserves its own overlapping
+selection/shared preparation, local-family, composition, joint and output
+providers through the native reservation entry point. Held
 source/incumbent/workspace ownership is charged separately. The workspace
 narrows the effective policy against its controller, score, working, merger,
 graph, chart, output and aggregate ceilings before staging. Raising one CLI

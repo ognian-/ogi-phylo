@@ -826,3 +826,81 @@ outcomes and fresh whole verification for selected winners; do not add a public
 trusted receipt or new controller. Wider enrichment and non-ML parity remain
 unfinished. See the [delivery record](../ogi-phylo-results/active-scaffold-chart.dn86ox0b/RESULTS.md)
 and [caller guide](docs/NATIVE-ENRICHMENT.md).
+
+### Ordinary retained-family integration scope
+
+Incumbent-supplied ordinary rounds should use the active retained-family path
+without requiring a whole-Source chart or tension pass. Keep eager bootstrap
+when no incumbent is supplied and an explicit eager reference control. Extend
+existing scalar part ranking with a bounded candidate prefix, exact matching
+to original witness clades and proper disjoint selection. Use a structural
+coverage slot plus seed-driven exploration, with explicit heuristic, rejection,
+truncation and underfill scopes; never manufacture tension or bounds.
+
+One private genuinely checked baseline and immutable witness should serve
+selection, enrichment and the joint chart. Retain topology and neutral diversity
+without regional whole publication; prefer distinct exact external responses
+within the existing bounded retention policy. This preference uses weighted
+inside minima and root masks in one immutable pattern basis. It is not topology
+identity, scientific pruning or a change to strict descent.
+
+The exact chart applies to the retained fixed-scaffold family RF. Publish the
+normal union of Source, RF and checked best as needed, preserving Source span.
+Do not transfer the RF optimum to that wider union. Keep useful Source/best
+fallbacks, honest merge refusal and finite admission work/growth/neutral budgets.
+Next steering must use fresh published frames or remain explicitly unavailable.
+Verify with independent scope/disjointness/diversity/ownership oracles and
+affected Release/ASan/UBSan, then bounded automatic d1/d4/startmat controls with
+pinned policies and independent whole checks. Preserve user bytes and failures;
+commit locally without pushing.
+
+### Delivered ordinary retained-family rounds, 2026-11-21
+
+Incumbent-supplied ordinary rounds now take this retained path by default.
+Automatic selection ranks a finite prefix, matches original witness clades,
+and combines structural coverage with seeded exploration of disjoint carriers.
+One private fresh whole-baseline check and shared immutable witness serve
+selection, regional search and the exact connecting-scaffold join. No
+whole-Source chart or tension pass is required. Eager bootstrap without an
+incumbent and the explicit eager reference control remain available.
+
+The chart certifies RF, the invocation's retained fixed-scaffold family. The
+published output is the normal Source-preserving union; its optimum remains
+unknown. Conditional-response retention prefers distinct root masks and weighted
+inside minima within existing finite budgets, without changing strict descent,
+topology identity or scientific pruning. The same path serves bounded admission
+and the sample/productive-SPR/merge handoff. Fresh frames are required before
+new steering; stale carrier IDs are never reused implicitly.
+
+| Dataset | Automatic round seconds | Selected carrier leaves | Whole TOTAL / actual UA |
+|---|---:|---:|---:|
+| d1 | 6.138 | 70, 37 | 11,870 / 0 |
+| d4 | 3.064 | 71, 32 | **14,244 / 0** |
+| startmat | 13.184 | 63, 62 | 59,454 / 2 |
+
+These single observations use frozen inputs, seed and caps. Each bounded round
+completes its owned RF, exact join and Source union; local searches remain
+capped and incomplete. No regional whole publication is performed. d4 improves
+the preceding 14,245 witness by one, also attained by a single local context;
+there is no demonstrated extra recombination bonus. Response preference on/off
+produces the same best scores, so no isolated score benefit is claimed.
+
+The real d4 producer handoff admits two rounds, one strict gain and one neutral
+family, and stops at its two-round limit with independently checked 14,244/UA0.
+Original observations/reference, whole four-state scores, literal mutation
+costs, best membership and universal Source-span preservation pass independent
+checks. Ownership survives input retirement and reload. Forty-one unique
+affected cases qualify in each of Release/ASan/UBSan through the initial suite
+and focused successor checks. Preserved failures cover a bounded-completion
+status mismatch and last-trial seed reporting; neither repair changes score
+assertions or raises budgets. An unused private one-shot baseline helper is
+retired in favor of the actual shared-session path.
+
+Next measure yield across fresh disjoint carrier windows and useful conditional
+responses, recycling admitted Source/best under finite work and neutral-growth
+budgets. Startmat's two tested windows yield no score gain or extra distinct
+responses; broader productive coverage is the next target. Do not infer search
+exhaustion from round completion, transfer RF bounds to Source union, or raise
+all caps to manufacture progress. Wider enrichment and non-ML parity remain
+unfinished. See the [delivery record](../ogi-phylo-results/ordinary-scaffold-round.i64s0uke/RESULTS.md)
+and [caller guide](docs/NATIVE-ENRICHMENT.md).

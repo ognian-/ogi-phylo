@@ -3,6 +3,7 @@
 #include <ogi_phylo/dag_fitch_chart.hpp>
 namespace ogi_phylo {
 inline constexpr size_t native_chart_part_capacity=8;
+inline constexpr size_t native_chart_part_ranked_capacity=64;
 enum class native_chart_part_stop : uint8_t {none,source_limit,part_limit,work_limit,memory_limit,cancelled,invalid,unsupported};
 struct native_chart_part_selection_limits {uint64_t min_leaves{128},max_leaves{2048},max_parts{4},max_source_nodes{1000000},max_source_edges{4000000},max_work{100000000},multiplicity_cap{1000000};};
 // Child-group/alternative-edge counts are IMMEDIATE at this root;
@@ -10,6 +11,15 @@ struct native_chart_part_selection_limits {uint64_t min_leaves{128},max_leaves{2
 struct native_chart_part_choice {uint64_t source_root{},leaves{},child_groups{},alternative_edges{};native_grammar_price_count direct_combinations{},derivations{};};
 struct native_chart_part_selection_report {
  native_chart_part_stop stop{native_chart_part_stop::none};native_chart_part_choice selected[native_chart_part_capacity]{};validation_metrics source_validation{};
+ uint64_t source_nodes{},source_edges{},source_leaves{},eligible{},count{},omitted{},work{},scratch_payload_bytes{};
+ uint64_t query_entry_bytes{},query_exit_bytes{},query_peak_bytes{},source_validation_ns{},selection_ns{},total_ns{};
+ bool attempted{},source_validated{},completed{},truncated{},cancelled{};
+};
+// Scalar ranked prefix for joined consumers needing to continue past rejected
+// clades. MAX_PARTS in the existing limits is1..64 for this entry point only;
+// plan_native_chart_parts retains its original1..8 admission and report.
+struct native_chart_part_ranked_prefix_report {
+ native_chart_part_stop stop{native_chart_part_stop::none};native_chart_part_choice selected[native_chart_part_ranked_capacity]{};validation_metrics source_validation{};
  uint64_t source_nodes{},source_edges{},source_leaves{},eligible{},count{},omitted{},work{},scratch_payload_bytes{};
  uint64_t query_entry_bytes{},query_exit_bytes{},query_peak_bytes{},source_validation_ns{},selection_ns{},total_ns{};
  bool attempted{},source_validated{},completed{},truncated{},cancelled{};
@@ -40,6 +50,10 @@ struct native_chart_frontier_summary {
 // can have equal taxon sets, overlap or nest; no disjointness/benefit claim.
 bool plan_native_chart_parts(const graph&,memory_budget&,native_chart_part_selection_limits,
  native_chart_part_selection_report&,error&,ogi::stop_token={}) noexcept;
+// Same exact scalar scan/ranking and no pattern preparation as the legacy
+// planner. Completed prefix may omit roots; TRUNCATED is no span certificate.
+bool rank_native_chart_part_candidates(const graph&,memory_budget&,native_chart_part_selection_limits,
+ native_chart_part_ranked_prefix_report&,error&,ogi::stop_token={}) noexcept;
 // Complete closed descendant DAG, retaining alternatives/shared descendants once.
 // Proper INNER root only (exclude all-taxa alternate roots/unary chains too).
 // Extraction currently admits concrete singleton source records only.
@@ -64,7 +78,8 @@ bool extract_native_chart_part(const graph&,uint64_t source_root,graph& output,c
 // completion. CHART retains actual work/profile/backpointer/owner peak separately.
 bool summarize_native_chart_frontiers(const graph& local_graph,const dag_fitch_chart&,
  native_chart_frontier_summary_limits,native_chart_frontier_summary&,error&,ogi::stop_token={}) noexcept;
-// Common policy: positive finite numeric/provider caps, max_parts<=8,
+// Common policy: positive finite numeric/provider caps, max_parts<=8 (the
+// ranked-prefix entry point instead admits1..64),
 // min_leaves<=max_leaves. Query differs from all input/output providers. Source
 // and providers outlive joined calls. Semantic validations are separately timed
 // and graph/provider-capped, outside traversal WORK. No retained Source views.

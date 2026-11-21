@@ -3,7 +3,7 @@
 #include <ogi_phylo/save_native.hpp>
 namespace {
 using namespace admitted_original;
-native_enrichment_admission_policy policy(){native_enrichment_admission_policy p{};auto& r=p.round;r.seed_basis=false;r.initial_chart.max_work=200000000;r.final_chart.max_work=200000000;r.tension.max_work=200000000;
+native_enrichment_admission_policy policy(){native_enrichment_admission_policy p{};auto& r=p.round;r.eager_reference=true;r.seed_basis=false;r.initial_chart.max_work=200000000;r.final_chart.max_work=200000000;r.tension.max_work=200000000;
  r.targets.min_leaves=2;r.targets.max_leaves=5;r.targets.max_targets=1;r.targets.coverage_targets=1;r.targets.max_work=1000000;r.context.engine=native_context_engine::full;r.context.starts=1;r.context.rounds=2;r.context.seed=7;r.context.max_target_leaves=5;r.context.max_nodes=1024;r.context.max_classes=128;r.context.max_work=200000000;r.context.max_trials=100000;r.context.max_accepts=512;r.context.max_nni_steps=512;r.context.max_publication_work=200000000;r.context.outcomes.max_count=1;r.context.outcomes.max_bytes=mib;r.context.outcomes.max_work=1000000;r.context.outcomes.max_publication_work=200000000;
  r.role_bytes=16*mib;r.merge_bytes=32*mib;r.aggregate_bytes=512*mib;r.assignment.max_active_sites=128;r.assignment.max_node_site_work=1000000;r.map_work=1000000;p.candidate_family_bytes=32*mib;p.candidate_best_bytes=32*mib;p.aggregate_bytes=1024*mib;return p;}
 fixture weak_incumbent(){fixture f{"checked-carried-eight-above-source-six","AAAA",12};add(f,0,1,0);add(f,1,2,0);add(f,1,11,1);add(f,2,3,0);add(f,2,10,1);add(f,3,4,0);add(f,3,5,1);add(f,4,6,0);add(f,4,7,1);add(f,5,8,0);add(f,5,9,1);

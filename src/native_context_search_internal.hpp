@@ -23,14 +23,18 @@ struct state;
 struct retained_outcome {
   native_context_outcome provenance{};uint64_t root{},key_count{},clade_count{};bool active{};
   native_context_local_origin local_origin{native_context_local_origin::accepted};
+  uint64_t response_inside{};
 };
 struct outcome_store {
   memory_budget memory;
   buffer<local_node> topologies;
   buffer<uint64_t> keys,clades,order,minimum,stack,children,key,bits,clade_ids,signature;
+  buffer<uint64_t> responses,response,primary_response;
   retained_outcome records[native_context_max_outcomes]{};
   uint64_t selected[native_context_max_outcomes]{},selected_count{},slots{},leaf_words{},key_stride{},clade_stride{},count{},key_count{},clade_count{};
   bool active{},capturing{},capture_closed{};
+  uint64_t response_stride{},response_inside{},primary_inside{};
+  bool response_active{},primary_response_ready{};
   explicit outcome_store(native_context_outcome_limits) noexcept;
   bool take(state&,uint64_t=1) noexcept;void refuse(state&,error) noexcept;
   void release(state&) noexcept;
@@ -38,8 +42,14 @@ struct outcome_store {
   bool compare_rows(state&,const uint64_t*,const uint64_t*,int&) noexcept;
   bool distance(state&,const uint64_t*,uint64_t,const uint64_t*,uint64_t,uint64_t&) noexcept;
   bool equal_key(state&,uint64_t,bool&) noexcept;
+  void disable_response(state&,error) noexcept;bool take_response(state&,uint64_t=1) noexcept;
+  bool make_response(state&,uint64_t,uint64_t,bool) noexcept;
+  bool copy_response(state&,uint64_t*,const uint64_t*) noexcept;
+  bool equal_response(state&,const uint64_t*,uint64_t,const uint64_t*,uint64_t,bool&) noexcept;
+  bool novel_response(state&,const uint64_t*,uint64_t,uint64_t,bool&) noexcept;
+  void remember_primary(state&,uint64_t,bool) noexcept;
   void observe(state&,native_context_event_kind,uint64_t,uint64_t) noexcept;
-  void consider(state&,const local_node*,uint64_t,native_context_outcome,native_context_local_origin) noexcept;
+  void consider(state&,const local_node*,uint64_t,native_context_outcome,native_context_local_origin,bool=false) noexcept;
   void capture(state&,uint64_t) noexcept;
   void finish(state&) noexcept;void publish(state&,const load_options&) noexcept;
 };
@@ -82,7 +92,7 @@ struct state {
   uint64_t weighted(uint64_t,uint64_t) const noexcept;uint64_t mask_at(uint64_t,uint64_t,uint64_t,bool) const noexcept;
   bool calculate(uint64_t,bool,uint64_t&) noexcept;uint64_t attached(uint64_t,bool) const noexcept;
   bool legal(uint64_t,uint64_t,bool) noexcept;bool begin(uint64_t,uint64_t,edit&) noexcept;void rollback(edit&) noexcept;
-  bool evaluate(edit&,uint64_t&) noexcept;bool retain_best(uint64_t) noexcept;bool commit(edit&,uint64_t) noexcept;
+  bool evaluate(edit&,uint64_t&) noexcept;bool retain_best(uint64_t,bool=false) noexcept;bool commit(edit&,uint64_t) noexcept;
   bool query(uint64_t,uint64_t,bool,uint64_t&,bool&) noexcept;
   bool accept_pair(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,bool) noexcept;
   bool full_round(uint64_t,uint64_t,bool&) noexcept;bool nni_round(uint64_t,uint64_t,bool&) noexcept;bool sampled_round(uint64_t,uint64_t,bool&) noexcept;

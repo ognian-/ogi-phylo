@@ -30,6 +30,85 @@ bool narrow_chart(dag_fitch_chart_limits& value,const dag_fitch_chart_limits& ce
     narrow(value.max_nodes,ceiling.max_nodes,err)&&narrow(value.max_nodes,nodes,err)&&
     narrow(value.max_edges,ceiling.max_edges,err)&&narrow(value.max_edges,edges,err);
 }
+bool narrow_assignment(fitch_options& value,const workspace_options& ceiling,error& err) noexcept {
+  if(!narrow(value.tile_sites,ceiling.tile_sites,err)||!narrow(value.max_active_sites,ceiling.max_active_sites,err)||
+     !narrow(value.max_node_site_work,ceiling.max_node_site_work,err))return false;
+  value.genome_access=ceiling.genome_access;value.emission=ceiling.emission;
+  if(value.max_journal_entries>ceiling.max_journal_entries)value.max_journal_entries=ceiling.max_journal_entries;
+  return true;
+}
+bool narrow_outcomes(native_context_outcome_limits& value,const workspace_options& ceiling,error& err) noexcept {
+  return value.max_count<=1||(narrow(value.max_bytes,ceiling.working_bytes,err)&&
+    narrow(value.max_work,ceiling.native_chart.limits.max_work,err));
+}
+bool narrow_retained(native_enrichment_round_policy& policy,const workspace_options& ceiling,error& err) noexcept {
+  auto& selection=policy.selection;auto& candidates=selection.candidates;auto& extraction=selection.extraction;
+  if(!narrow(policy.role_bytes,ceiling.controller_bytes,err)||!narrow(policy.role_bytes,ceiling.score_bytes,err)||
+     !narrow(policy.role_bytes,ceiling.working_bytes,err)||!narrow(policy.merge_bytes,ceiling.merge_bytes,err)||
+     !narrow(policy.retained_frame_bytes,ceiling.working_bytes,err)||!narrow(policy.retained_frame_bytes,ceiling.output_bytes,err)||
+     !narrow(policy.retained_check_work,ceiling.max_node_site_work,err)||
+     !narrow_assignment(policy.assignment,ceiling,err)||!positive_finite(policy.aggregate_bytes)||!positive_finite(ceiling.output_bytes)||
+     !narrow(policy.targets.max_leaves,ceiling.max_search_leaves,err)||
+     !narrow(candidates.max_source_nodes,ceiling.max_nodes,err)||!narrow(candidates.max_source_edges,ceiling.max_edges,err)||
+     !narrow(candidates.max_leaves,ceiling.max_search_leaves,err)||!narrow(candidates.max_work,ceiling.native_chart.limits.max_work,err)||
+     !positive_finite(candidates.multiplicity_cap)||!narrow(selection.max_work,ceiling.native_chart.limits.max_work,err)||
+     !narrow(selection.max_matching_work,ceiling.native_chart.limits.max_work,err)||
+     !narrow(extraction.max_source_nodes,ceiling.max_nodes,err)||!narrow(extraction.max_source_edges,ceiling.max_edges,err)||
+     !narrow(extraction.max_part_nodes,ceiling.max_nodes,err)||!narrow(extraction.max_part_edges,ceiling.max_edges,err)||
+     !narrow(extraction.max_part_leaves,ceiling.max_search_leaves,err)||!narrow(extraction.max_work,ceiling.native_chart.limits.max_work,err))return false;
+  // Retained search/count controls remain operative; whole-publication fields
+  // and the legacy Source charts/tension do not become prerequisites.
+  auto& context=policy.context;
+  if(!narrow(context.max_work,ceiling.native_chart.limits.max_work,err)||!narrow(context.max_nodes,ceiling.max_nodes,err)||
+     !narrow(context.max_classes,ceiling.native_chart.limits.max_patterns,err)||
+     !narrow(context.max_target_leaves,ceiling.max_search_leaves,err)||
+     (policy.retained_enrichment.portfolio.region.enrich&&!narrow_outcomes(context.outcomes,ceiling,err)))return false;
+  auto& enrich=policy.retained_enrichment;auto& batch=enrich.portfolio;auto& region=batch.region;
+  if(region.chart.cancellation.stop_possible()&&region.chart.cancellation!=ceiling.cancellation)
+    return fail(err,errc::invalid_graph,0,"retained enrichment and workspace cancellation must use the same token");
+  region.chart.cancellation={};
+  // Grammar-only retention uses local graph bounds, not a regional chart's
+  // work/combination/state/pattern counters or whole-publication allowances.
+  if(!narrow(region.chart.max_nodes,ceiling.native_chart.limits.max_nodes,err)||!narrow(region.chart.max_nodes,ceiling.max_nodes,err)||
+     !narrow(region.chart.max_edges,ceiling.native_chart.limits.max_edges,err)||!narrow(region.chart.max_edges,ceiling.max_edges,err)||
+     !narrow(region.extraction.max_source_nodes,ceiling.max_nodes,err)||!narrow(region.extraction.max_source_edges,ceiling.max_edges,err)||
+     !narrow(region.extraction.max_part_nodes,ceiling.max_nodes,err)||!narrow(region.extraction.max_part_edges,ceiling.max_edges,err)||
+     !narrow(region.extraction.max_part_leaves,ceiling.max_search_leaves,err)||!narrow(region.extraction.max_work,ceiling.native_chart.limits.max_work,err)||
+     !narrow(region.boundary.max_nodes,ceiling.max_nodes,err)||!narrow(region.boundary.max_target_leaves,ceiling.max_search_leaves,err)||
+     !narrow(region.boundary.max_classes,ceiling.native_chart.limits.max_patterns,err)||!narrow(region.boundary.max_work,ceiling.native_chart.limits.max_work,err)||
+     !narrow(region.matching_work,ceiling.native_chart.limits.max_work,err)||
+     !narrow(region.role_bytes,ceiling.controller_bytes,err)||!narrow(region.role_bytes,ceiling.score_bytes,err)||
+     !narrow(region.role_bytes,ceiling.working_bytes,err)||!narrow(region.merge_bytes,ceiling.merge_bytes,err)||
+     !narrow_assignment(region.assignment,ceiling,err)||!positive_finite(region.aggregate_bytes)||
+     !narrow(batch.shared_bytes,ceiling.controller_bytes,err)||!narrow(batch.shared_bytes,ceiling.score_bytes,err)||
+     !narrow(batch.shared_bytes,ceiling.working_bytes,err)||!narrow(batch.boundary_bytes,ceiling.controller_bytes,err)||
+     !narrow(batch.boundary_bytes,ceiling.score_bytes,err)||!narrow(batch.boundary_bytes,ceiling.working_bytes,err)||
+     !narrow(batch.retained_bytes,ceiling.working_bytes,err)||!narrow(batch.retained_bytes,ceiling.output_bytes,err)||
+     !narrow(batch.shared_work_limit,ceiling.max_node_site_work,err)||!narrow(batch.witness.max_work,batch.shared_work_limit,err)||
+     !narrow(batch.witness.max_nodes,ceiling.max_nodes,err)||!narrow(batch.witness.max_classes,ceiling.native_chart.limits.max_patterns,err)||
+     !positive_finite(batch.aggregate_bytes)||!narrow(enrich.local_family_bytes,ceiling.working_bytes,err)||
+     !narrow(enrich.local_family_bytes,ceiling.output_bytes,err)||!narrow(enrich.local_emission_work,ceiling.max_node_site_work,err)||
+     !narrow(enrich.composition.max_nodes,ceiling.max_nodes,err)||!narrow(enrich.composition.max_edges,ceiling.max_edges,err)||
+     !narrow(enrich.composition.max_work,ceiling.max_node_site_work,err))return false;
+  if(region.enrich&&(!narrow(region.enrichment.max_nodes,ceiling.max_nodes,err)||
+     !narrow(region.enrichment.max_classes,ceiling.native_chart.limits.max_patterns,err)||
+     !narrow(region.enrichment.max_target_leaves,ceiling.max_search_leaves,err)||
+     !narrow(region.enrichment.max_work,ceiling.native_chart.limits.max_work,err)||!narrow_outcomes(region.enrichment.outcomes,ceiling,err)||
+     (enrich.capture.max_candidates&&!narrow(enrich.capture.max_work,ceiling.native_chart.limits.max_work,err))))return false;
+  auto& joint=policy.retained_joint;
+  if(!narrow_chart(joint.chart,ceiling.native_chart.limits,ceiling.max_nodes,ceiling.max_edges,ceiling.cancellation,err)||
+     !narrow(joint.max_active_nodes,ceiling.max_nodes,err)||!narrow(joint.max_terminals,ceiling.max_nodes,err)||
+     !narrow(joint.preparation_work,ceiling.max_node_site_work,err)||!narrow(joint.profile_work,ceiling.max_node_site_work,err)||
+     !narrow(joint.expansion_work,ceiling.max_node_site_work,err)||!narrow_assignment(joint.assignment,ceiling,err)||
+     !narrow(joint.role_bytes,ceiling.controller_bytes,err)||!narrow(joint.role_bytes,ceiling.score_bytes,err)||
+     !narrow(joint.role_bytes,ceiling.working_bytes,err)||!narrow(joint.retained_bytes,ceiling.working_bytes,err)||
+     !narrow(joint.retained_bytes,ceiling.output_bytes,err)||!positive_finite(joint.aggregate_bytes))return false;
+  if(policy.aggregate_bytes>ceiling.aggregate_bytes)policy.aggregate_bytes=ceiling.aggregate_bytes;
+  if(batch.aggregate_bytes>policy.aggregate_bytes)batch.aggregate_bytes=policy.aggregate_bytes;
+  if(region.aggregate_bytes>batch.aggregate_bytes)region.aggregate_bytes=batch.aggregate_bytes;
+  if(joint.aggregate_bytes>policy.aggregate_bytes)joint.aggregate_bytes=policy.aggregate_bytes;
+  return true;
+}
 }
 
 bool workspace::price_native_grammar(object_handle source_identity,const native_grammar_price_limits& requested,
@@ -56,8 +135,37 @@ bool workspace::price_native_grammar(object_handle source_identity,const native_
 }
 
 bool workspace::prepare_native_enrichment_policy(const native_enrichment_round_policy& requested,
-    native_enrichment_round_policy& effective,error& err) const noexcept {
+    native_enrichment_round_policy& effective,error& err,bool incumbent_supplied) const noexcept {
   effective=requested;auto& policy=effective;
+  const auto& band=options_.enrich_target_leaves;
+  if(band.supplied){
+    if(!positive_finite(band.minimum)||!positive_finite(band.maximum)||band.minimum>band.maximum)
+      return fail(err,errc::invalid_graph,0,"invalid ordinary enrichment target leaf band");
+    policy.targets.min_leaves=band.minimum;policy.targets.max_leaves=band.maximum;
+  }
+  switch(options_.enrich_round_mode_override){
+    case enrich_round_mode::policy:break;
+    case enrich_round_mode::retained:policy.eager_reference=false;break;
+    case enrich_round_mode::eager:policy.eager_reference=true;break;
+    default:return fail(err,errc::invalid_graph,0,"invalid ordinary enrichment round mode");
+  }
+  switch(options_.enrich_response_diversity){
+    case enrich_diversity_mode::policy:break;
+    case enrich_diversity_mode::enabled:policy.response_diversity=true;break;
+    case enrich_diversity_mode::disabled:policy.response_diversity=false;break;
+    default:return fail(err,errc::invalid_graph,0,"invalid ordinary enrichment response-diversity mode");
+  }
+  if(incumbent_supplied&&!policy.eager_reference){
+    // Resolve count/band controls before testing optional operative caps, then
+    // capture the same pure conversion again after workspace narrowing.
+    native_enrichment_round_policy captured{};
+    if(!prepare_native_enrichment_round_policy(policy,true,captured,err))return false;
+    policy=captured;
+    if(!narrow_retained(policy,options_,err)){
+      if(err.code==errc::none)fail(err,errc::invalid_graph,0,"invalid retained enrichment bounds");return false;}
+    if(!prepare_native_enrichment_round_policy(policy,true,captured,err))return false;
+    policy=captured;return true;
+  }
   if(!narrow_chart(policy.initial_chart,options_.native_chart.limits,options_.max_nodes,options_.max_edges,options_.cancellation,err)||
      !narrow_chart(policy.final_chart,options_.native_chart.limits,options_.max_nodes,options_.max_edges,options_.cancellation,err)||
      !narrow(policy.role_bytes,options_.controller_bytes,err)||!narrow(policy.role_bytes,options_.score_bytes,err)||
@@ -90,7 +198,8 @@ bool workspace::prepare_native_enrichment_policy(const native_enrichment_round_p
 bool workspace::enrich_round(const char* family_name,const char* best_name,object_handle source_identity,
     const native_enrichment_round_policy& requested,object_handle& family_result,object_handle& best_result,
     resident_native_enrichment_report& report,error& err,const object_handle* incumbent) noexcept {
-  report={};err={};report.policy=requested;report.source_slot=source_identity.slot;
+  const auto policy_copy=requested;
+  report=resident_native_enrichment_report{};err={};report.policy=policy_copy;report.source_slot=source_identity.slot;
   report.source_generation=source_identity.generation;const auto started=clock_ns();
   struct timer {uint64_t& value;uint64_t start;~timer(){value=clock_ns()-start;}} elapsed{report.total_ns,started};
   if(&family_result==&best_result)return fail(err,errc::invalid_graph,0,"enrichment output handles must be distinct");
@@ -113,14 +222,14 @@ bool workspace::enrich_round(const char* family_name,const char* best_name,objec
     report.incumbent_supplied=true;report.incumbent_slot=prior_identity.slot;
     report.incumbent_generation=prior_identity.generation;
   }
-  if(!prepare_native_enrichment_policy(requested,report.policy,err))return false;
+  if(!prepare_native_enrichment_policy(policy_copy,report.policy,err,prior!=nullptr))return false;
   auto& policy=report.policy;
   const auto held=reserved_bytes();
   if(held==__UINT64_MAX__)return fail(err,errc::overflow,0,"workspace reservation overflows before enrichment");
   if(held>=options_.aggregate_bytes)return fail(err,errc::resource_limit,0,"no workspace aggregate capacity for enrichment");
   const auto available=options_.aggregate_bytes-held;
   if(policy.aggregate_bytes>available)policy.aggregate_bytes=available;
-  if(!native_enrichment_round_reservation(policy,options_.output_bytes,options_.output_bytes,report.private_reserved_bytes,err))return false;
+  if(!native_enrichment_round_reservation(policy,options_.output_bytes,options_.output_bytes,report.private_reserved_bytes,err,prior!=nullptr))return false;
   if(!admission(report.private_reserved_bytes,false,err))return false;
   if(!checked_add(held,report.private_reserved_bytes,report.reserved_bytes))
     return fail(err,errc::overflow,0,"enrichment reservation overflows");

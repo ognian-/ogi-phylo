@@ -3063,6 +3063,9 @@ struct resident_merger_walk_checkpoints_fanout_report {
   resident_walk_fanout_report fanout{};
 };
 enum class enrich_preparation_mode : uint8_t {active,full_reference};
+enum class enrich_round_mode : uint8_t {policy,retained,eager};
+enum class enrich_diversity_mode : uint8_t {policy,enabled,disabled};
+struct enrich_target_leaf_band {uint64_t minimum{},maximum{};bool supplied{};};
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
   uint32_t workers{1};
@@ -3119,6 +3122,10 @@ struct workspace_options {
   native_dag_chart_policy native_chart{};
   // chart_enrich-only diagnostic control; MODE0 skips unused outside DP.
   enrich_preparation_mode enrich_outside_preparation{enrich_preparation_mode::active};
+  // Ordinary round diagnostics; POLICY preserves the native caller's choice.
+  enrich_round_mode enrich_round_mode_override{enrich_round_mode::policy};
+  enrich_diversity_mode enrich_response_diversity{enrich_diversity_mode::policy};
+  enrich_target_leaf_band enrich_target_leaves{};
 };
 // Copied observations of a synchronous named import. input_count is the
 // requested owner count; each input preserves reached open/decode metrics.
@@ -3274,7 +3281,7 @@ class workspace {
   void publish_native_chart_output(const char*,uint32_t,detail::staged_graph_output&,
       object_handle&,resident_native_dag_chart_report&) noexcept;
   bool prepare_native_enrichment_policy(const native_enrichment_round_policy&,
-                                       native_enrichment_round_policy&,error&) const noexcept;
+                                       native_enrichment_round_policy&,error&,bool incumbent_supplied=true) const noexcept;
   const char* rs_chart_session_name() const noexcept;
   uint64_t rs_chart_session_reserved_bytes() const noexcept;
   uint64_t rs_chart_session_owned_bytes() const noexcept;

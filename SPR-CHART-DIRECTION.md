@@ -738,3 +738,49 @@ searches remain incomplete and richer Source/unrestricted optima are unknown.
 Spend the saved preparation work on useful new alternatives, preserve finite
 admission/ownership, and independently verify selected whole improvements.
 Avoid new controller/authority layers or an assumed biological-gain gate.
+
+## Ordinary retained-family rounds and productive next coverage
+
+The affordable active-pattern/scaffold machinery now runs through ordinary
+enrichment when an incumbent is supplied, including bounded admission and the
+sample/productive-SPR/merge handoff. Automatic finite-prefix selection matches
+proper original witness clades and selects disjoint structural-coverage and
+seeded-exploration carriers. One private genuinely fresh baseline/shared witness
+serves selection, enrichment and exact joint choice. Whole-Source chart/tension
+passes are no longer prerequisites. Eager bootstrap and explicit reference
+controls remain usable.
+
+The exact value belongs to the retained fixed-scaffold family RF. Publication
+unions Source, RF and checked best through the normal merger and preserves the
+original Source span; that wider union has no claimed optimum. Bounded workflow
+completion means owned RF, exact join and required union completed. It does not
+mean optional local search or capture exhausted its neighborhood. Conditional
+external-response retention stays a finite preference, separate from topology
+identity and strict descent. New steering requires a fresh frame.
+
+Automatic frozen-policy runs retain d1 11,870/UA0 in 6.138 seconds and startmat
+59,454/UA2 in 13.184 seconds. d4 improves 14,245 to **14,244/UA0** in 3.064
+seconds using disjoint 71- and 32-leaf carriers. Independent whole four-state
+checks, original leaf/reference equality, literal-record checks and symbolic
+universal Source-span preservation all pass. The real d4 producer handoff
+admits a gain round and a neutral round, then stops at its two-round cap with
+14,244/UA0. No regional whole publication or full startmat chart is required.
+The published union's optimum remains unknown.
+
+These are single measurements under the recorded inputs and limits. The d4
+gain is already a single-context gain, not a demonstrated recombination bonus.
+Response preference on/off reaches the same scores; startmat's tested two
+windows add no distinct-response extras. Forty-one unique affected cases
+qualify per Release/ASan/UBSan profile, with focused successor checks and
+preserved status/reporting failures. Source and independent mathematical/test
+reviews remain separate. The obsolete unused one-shot checked-witness helper
+is removed; the shared private session is the maintained implementation.
+
+Next prioritize profitable new disjoint windows and finite conditional-response
+alternatives, carrying actual admitted Source/best forward and measuring yield
+per work/copy/ownership cost. Avoid repeated unproductive coverage and preserve
+explicit neutral-growth, search and chart limits. This is further enrichment
+work, not an unrestricted optimum claim or completion of non-ML parity.
+See the [delivery record](../ogi-phylo-results/ordinary-scaffold-round.i64s0uke/RESULTS.md),
+[implementation plan](AUTOMATIC-ENRICHMENT-PLAN.md) and
+[caller guide](docs/NATIVE-ENRICHMENT.md). Seedtree was not used.

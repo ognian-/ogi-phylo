@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <stdlib.h>
+#include <string.h>
 
 using namespace ogi_phylo;
 namespace {
@@ -109,6 +110,9 @@ void usage(FILE* out) {
     "  --chart-max-nodes N --chart-max-edges N source caps (default 1000000/4000000)\n"
     "  --chart-outputs 0|1  score-only or one freshly verified owned winner (default 1)\n"
     "  --enrich-outside-preparation active|full  chart_enrich outside preparation only (default active); MODE0 skips unused DP\n"
+    "  --enrich-round-mode retained|eager  ordinary rounds with an incumbent (default retained); no-incumbent bootstrap stays eager\n"
+    "  --enrich-response-diversity on|off  retained-round local response preference (default on); manual commands unchanged\n"
+    "  --enrich-target-leaves MIN:MAX  positive finite ordinary-round target band (default 32:96)\n"
     "  --fitch-genome-access point|stream|stream-events|stream-bulk  assigned-tree projection/verification (default point)\n"
     "  --fitch-emission two-pass|journal  assigned-tree emission (default two-pass)\n"
     "  --max-fitch-journal-entries N  journal transition cap, zero allowed (default 1000000)\n"
@@ -535,6 +539,20 @@ int main(int argc, char** argv) {
       else{usage(stderr);return 2;}
     } else if (!strcmp(key,"--spr-publication-prefix")) {
       if(publication_prefix||!*value){usage(stderr);return 2;}publication_prefix=value;
+    } else if (!strcmp(key,"--enrich-target-leaves")) {
+      const auto* separator=strchr(value,':');uint64_t minimum{},maximum{};
+      if(!separator||strchr(separator+1,':')||
+         !ogi::parse_decimal_u64(ogi::string_view{value,size_t(separator-value)},minimum)||!number(separator+1,maximum)||
+         !minimum||minimum==__UINT64_MAX__||!maximum||maximum==__UINT64_MAX__||minimum>maximum){usage(stderr);return 2;}
+      options.enrich_target_leaves={minimum,maximum,true};
+    } else if (!strcmp(key,"--enrich-round-mode")) {
+      if(!strcmp(value,"retained"))options.enrich_round_mode_override=larch3::enrich_round_mode::retained;
+      else if(!strcmp(value,"eager"))options.enrich_round_mode_override=larch3::enrich_round_mode::eager;
+      else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--enrich-response-diversity")) {
+      if(!strcmp(value,"on"))options.enrich_response_diversity=larch3::enrich_diversity_mode::enabled;
+      else if(!strcmp(value,"off"))options.enrich_response_diversity=larch3::enrich_diversity_mode::disabled;
+      else{usage(stderr);return 2;}
     } else if (!strcmp(key,"--enrich-outside-preparation")) {
       if(!strcmp(value,"active"))options.enrich_outside_preparation=larch3::enrich_preparation_mode::active;
       else if(!strcmp(value,"full"))options.enrich_outside_preparation=larch3::enrich_preparation_mode::full_reference;

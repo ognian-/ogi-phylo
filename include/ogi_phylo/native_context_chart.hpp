@@ -106,6 +106,9 @@ struct native_context_portfolio_report {
  uint64_t planning_work{},planning_extraction_work{},planning_validation_ns{},planning_ns{};
  uint64_t shared_work_limit{},shared_work{},shared_prepare_ns{},shared_peak_bytes{},shared_copy_bytes{};
  uint64_t metered_work{},reserved_bytes{},private_peak_bytes{},private_copy_bytes{},total_ns{};
+ // Prepared calls retain baseline score/UA, with fresh WORK/NS/counters zero.
+ // Round/session receipt owns the sole actual baseline/shared preparation cost.
+ bool witness_check_reused{},shared_preparation_reused{},source_observations_reused{};
  bool attempted_call{},witness_verified{},observations_verified{},published{},whole_verified{},improved{},completed{},cancelled{},copy_counter_saturated{},work_counter_saturated{};
 };
 // Finite aggregate reservation includes all simultaneously held role LIMITS,
@@ -147,6 +150,10 @@ bool run_native_context_chart_portfolio(const graph& source,const graph& witness
  native_context_portfolio_policy,native_context_portfolio_report&,error&,
  ogi::stop_token={}) noexcept;
 // Owned fixed-scaffold grammar production; no chart or whole publication.
+// Local-only construction ignores unused region graft_work, chart numerical
+// work/combinations/states/patterns and primary/extra whole-publication caps.
+// Source/local graph node/edge, local search/retention and emission caps remain
+// operative; ordinary eager chart/portfolio validators are unchanged.
 struct native_context_enrich_policy {
  native_context_portfolio_policy portfolio{};
  native_context_compose_limits composition{};

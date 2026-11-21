@@ -114,7 +114,7 @@ def main():
     if directory is None:directory=Path(tempfile.mkdtemp(prefix="bounded-round-original-"))
     else:directory.mkdir(parents=True,exist_ok=False)
     print("bounded round frontend evidence:",directory,flush=True)
-    extra=("--memory-bytes",str(64<<20),"--aggregate-bytes",str(4<<30),"--controller-bytes",str(16<<20),"--working-bytes",str(16<<20),"--score-bytes",str(16<<20),"--output-bytes",str(32<<20),"--chart-work","200000000","--max-node-site-work","1000000")
+    extra=("--enrich-round-mode","eager","--memory-bytes",str(64<<20),"--aggregate-bytes",str(4<<30),"--controller-bytes",str(16<<20),"--working-bytes",str(16<<20),"--score-bytes",str(16<<20),"--output-bytes",str(32<<20),"--chart-work","200000000","--max-node-site-work","1000000")
     context=types.SimpleNamespace(executable=args.executable,helper=args.fixture_helper,directory=directory,timeout=args.io_timeout,extra=extra)
     source,prior=directory/"source.pb",directory/"prior.pb"
     invoke(context,"fixture-writer",[context.helper,"--write-fixtures",source,prior])

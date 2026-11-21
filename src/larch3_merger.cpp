@@ -2469,7 +2469,7 @@ bool workspace::merger_enrich(const char* family_name,const char* best_name,merg
     const native_enrichment_admission_policy& requested,object_handle& family_result,object_handle& best_result,
     resident_merger_enrichment_report& report,error& err,const object_handle* incumbent) noexcept {
   const auto producer_copy=producer_request;const auto policy_copy=requested;
-  report={};err={};report.producer_policy=producer_copy;report.policy=policy_copy;
+  report=resident_merger_enrichment_report{};err={};report.producer_policy=producer_copy;report.policy=policy_copy;
   report.start=start;report.count=count;report.merger_generation=handle.generation;
   operation_timer elapsed{report.total_ns};
   const auto finite=[](uint64_t value) noexcept {return value&&value!=__UINT64_MAX__;};

@@ -1,6 +1,7 @@
 #include <ogi_phylo/native_context_joint.hpp>
 #include <ogi_phylo/native_witness.hpp>
 #include <ogi_phylo/sampling.hpp>
+#include "native_context_checked.hpp"
 #include "native_context_joint_plan.hpp"
 #include "native_context_joint_profiles.hpp"
 namespace ogi_phylo {
@@ -35,8 +36,8 @@ bool native_context_joint_reservation(const native_context_joint_policy& p,uint6
  if(bytes>p.aggregate_bytes)return fail(err,errc::resource_limit,bytes,"joint chart exceeds aggregate role reservation");
  out=bytes;err={};return true;
 }
-bool run_native_context_joint_chart(const graph& family,const graph& witness,const uint64_t* requested,size_t count,
-    graph& output,const load_options& options,native_context_joint_policy policy,native_context_joint_report& report,error& err,ogi::stop_token stop) noexcept {
+static bool joint_impl(const graph& family,const graph& witness,const uint64_t* requested,size_t count,
+    graph& output,const load_options& options,native_context_joint_policy policy,native_context_joint_report& report,error& err,ogi::stop_token stop,const native_context_detail::checked_context_session* reuse=nullptr) noexcept {
  uint64_t reservation{},carriers[native_context_joint_capacity]{};
  if(!requested||!count||count>native_context_joint_capacity||!family.finalized||!family.memory||!witness.finalized||!witness.memory||
     !options.memory||!finite(options.memory->limit())||
@@ -44,12 +45,13 @@ bool run_native_context_joint_chart(const graph& family,const graph& witness,con
     !finite(options.max_nodes)||!finite(options.max_edges)||!options.workers||options.workers>256||
     options.root_boundary.storage||options.root_boundary.genome.id||options.root_boundary.genome.count)
   return fail(err,errc::invalid_graph,0,"joint chart requires1..8 carriers and fresh distinct ordinary output");
+ if(reuse&&(!reuse->usable()||reuse->original()!=&witness||reuse->owns_provider(options.memory)))return fail(err,errc::invalid_graph,0,"joint prepared call needs genuine original frame and unaliased output");
  for(size_t i=0;i<count;++i)carriers[i]=requested[i];
  if(!native_context_joint_reservation(policy,options.memory->limit(),reservation,err))return false;
  const auto captured=policy.chart.cancellation;
  if(stop.stop_possible()&&captured.stop_possible()&&stop!=captured)return fail(err,errc::invalid_graph,0,"joint chart cancellation tokens differ");
  if(!stop.stop_possible())stop=captured;policy.chart.cancellation=stop;
- report=native_context_joint_report{};err={};report.attempted=true;report.requested=count;report.reserved_bytes=reservation;
+ report=native_context_joint_report{};err={};report.attempted=true;report.baseline_check_reused=report.shared_preparation_reused=reuse!=nullptr;report.requested=count;report.reserved_bytes=reservation;
  report.source_nodes=family.nodes.size();report.source_edges=family.edges.size();report.witness_nodes=witness.nodes.size();report.witness_edges=witness.edges.size();
  for(size_t i=0;i<count;++i)report.carriers[i]=carriers[i];
  const auto began=clock_ns();roles memory{policy.role_bytes,policy.retained_bytes};
@@ -57,13 +59,16 @@ bool run_native_context_joint_chart(const graph& family,const graph& witness,con
  const auto soft=[](const error& problem) noexcept {return problem.code==errc::resource_limit;};
  const auto remember=[&](const error& problem) noexcept {if(report.deferred_error.code==errc::none)report.deferred_error=problem;};
  const bool okay=[&]() noexcept {
-  graph baseline,candidate;const graph* selected=&baseline;bool selected_member{};
-  native_context_witness shared;native_context_detail::checked_context_report checked{};
+  graph candidate;bool selected_member{};
+  native_context_detail::checked_context_session local_session;const auto& context=reuse?*reuse:local_session;
+  native_context_detail::checked_context_report checked{};
   report.stage=native_context_joint_stage::baseline;
   const auto original_classes=witness.reference_sequence.size?witness.reference_sequence.size:1;
   const native_context_witness_limits witness_limits{policy.chart.max_nodes,original_classes,policy.preparation_work};
-  const bool prepared=native_context_detail::checked_context_access::initialize_witness(shared,witness,baseline,owned(memory.baseline),owned(memory.query),
-    policy.assignment,memory.observations,witness_limits,checked,err,stop);
+  bool prepared{};
+  if(reuse){prepared=true;checked=reuse->reused_receipt();}
+  else {prepared=local_session.initialize(witness,owned(memory.baseline),owned(memory.query),policy.assignment,memory.observations,witness_limits,err,stop);checked=local_session.receipt();}
+  const auto* shared=context.shared();const graph* selected=context.canonical();
   report.baseline_assignment=checked.assignment;report.baseline_verification=checked.verification;report.preparation_work=checked.observations.work;
   if(!checked.checked)return false;
   report.baseline_verified=true;report.baseline_total=report.best_total=checked.assignment.score;
@@ -73,11 +78,11 @@ bool run_native_context_joint_chart(const graph& family,const graph& witness,con
    report.original_classes=checked.observations.classes;
    report.stage=native_context_joint_stage::scaffold;uint64_t paid{};
    if(report.preparation_work==policy.preparation_work){fail(err,errc::resource_limit,report.preparation_work,"joint preparation allowance exhausted");remember(err);return true;}
-   const bool disjoint=shared.disjoint_carriers(carriers,count,policy.preparation_work-report.preparation_work,paid,err,stop);
+   const bool disjoint=shared->disjoint_carriers(carriers,count,policy.preparation_work-report.preparation_work,paid,err,stop);
    const auto disjoint_error=err;if(!plus(report.preparation_work,paid,err))return false;err=disjoint_error;
    if(!disjoint){if(!soft(err))return false;remember(err);return true;}
    native_context_detail::joint_plan plan{memory.plan};
-   const auto* data=native_context_detail::checked_context_access::data(shared);
+   const auto* data=native_context_detail::checked_context_access::data(*shared);
    if(!data)return fail(err,errc::invalid_graph,0,"joint checked original witness is unavailable");
    if(!native_context_detail::prepare_joint_plan(family,*data,carriers,count,memory.plan_query,policy,plan,report,err,stop)){
     if(!soft(err))return false;remember(err);return true;
@@ -91,7 +96,7 @@ bool run_native_context_joint_chart(const graph& family,const graph& witness,con
    native_context_boundary_report outside_reports[native_context_joint_capacity]{};native_context_boundary_batch_report batch{};
    for(size_t i=0;i<count;++i)pointers[i]=&boundaries[i];
    const native_context_boundary_limits outside_limits{policy.chart.max_nodes,policy.chart.max_nodes,original_classes,policy.preparation_work-report.preparation_work};
-   const bool active_ready=native_context_detail::checked_context_access::initialize_batch(shared,carriers,pointers,count,memory.outside,memory.outside_query,
+   const bool active_ready=native_context_detail::checked_context_access::initialize_batch(*shared,carriers,pointers,count,memory.outside,memory.outside_query,
      outside_limits,native_context_preparation_mode::active,requested_profiles,outside_reports,batch,err,stop);
    const auto active_error=err;if(!plus(report.preparation_work,batch.work,err))return false;err=active_error;
    report.active_classes=batch.active_classes;report.active_columns=batch.active_sites;report.active_baseline_cost=batch.active_identity_total;report.inactive_cost=batch.inactive_total;
@@ -188,5 +193,16 @@ bool run_native_context_joint_chart(const graph& family,const graph& witness,con
  }
  if(!retired){report.published=report.whole_verified=report.completed=false;return fail(err,errc::invalid_graph,0,"joint private owners did not retire");}
  err={};return true;
+}
+bool run_native_context_joint_chart(const graph& family,const graph& witness,const uint64_t* carriers,size_t count,
+ graph& output,const load_options& options,native_context_joint_policy policy,native_context_joint_report& report,error& problem,ogi::stop_token stop) noexcept {
+ return joint_impl(family,witness,carriers,count,output,options,policy,report,problem,stop);
+}
+namespace native_context_detail {
+bool prepared_joint(const graph& family,const uint64_t* carriers,size_t count,const checked_context_session& session,
+ graph& output,const load_options& options,native_context_joint_policy policy,native_context_joint_report& report,error& problem,ogi::stop_token stop) noexcept {
+ if(!session.usable()||!session.original())return fail(problem,errc::invalid_graph,0,"prepared joint requires genuine usable checked session");
+ return joint_impl(family,*session.original(),carriers,count,output,options,policy,report,problem,stop,&session);
+}
 }
 } // namespace ogi_phylo

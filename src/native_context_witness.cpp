@@ -8,7 +8,7 @@ bool context_work::account(uint64_t amount) noexcept {
   spent+=amount;return true;
 }
 bool context_work::take(uint64_t amount) noexcept {
-  return (!stop.stop_requested()||fail(problem,errc::unsupported,spent,"native context preparation cancelled"))&&account(amount);
+  return (!stop.stop_requested()||fail(problem,errc::resource_limit,spent,"native context preparation cancelled"))&&account(amount);
 }
 text_ref context_name(const graph& g,uint64_t id) noexcept {
   if(id>=g.nodes.size())return {};const auto& n=g.nodes[id];

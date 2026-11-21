@@ -101,8 +101,8 @@ bool state::evaluate(edit& move,uint64_t& result) noexcept {
   if(queue.size()!=dirty_list.size()||done[size_t(root)]!=generation)return fail(err,errc::invalid_graph,root,"native context dirty closure is incomplete");
   if(!take(word_count))return false;result=subtotal+attached(root,true);return true;
 }
-bool state::retain_best(uint64_t score) noexcept {
-  if(score>=best_score)return true;if(!take(slots)||!arithmetic(report.copy_bytes,slots*sizeof(local_node)))return false;ogi::copy(nodes,best_nodes.begin());owner.note_copy(slots*sizeof(local_node));best_root=root;best_score=report.score=score;return true;
+bool state::retain_best(uint64_t score,bool trial) noexcept {
+  if(score>=best_score)return true;if(!take(slots)||!arithmetic(report.copy_bytes,slots*sizeof(local_node)))return false;ogi::copy(nodes,best_nodes.begin());owner.note_copy(slots*sizeof(local_node));best_root=root;best_score=report.score=score;outcomes.remember_primary(*this,score,trial);return true;
 }
 bool state::commit(edit& move,uint64_t score) noexcept {
   const auto bytes=dirty_list.size()*4*word_count*sizeof(uint64_t);if(!arithmetic(report.copy_bytes,bytes))return false;
@@ -114,7 +114,7 @@ bool state::query(uint64_t source,uint64_t destination,bool root_edge,uint64_t& 
   eligible=false;if(!boundary())return false;if(!legal(source,destination,root_edge))return !halted;
   if(report.trials>=limits.max_trials){halted=true;report.stop=native_context_stop::trial_limit;return fail(err,errc::resource_limit,report.trials,"native context trial allowance exhausted");}
   ++report.trials;edit move{};if(!begin(source,destination,move)){rollback(move);return false;}
-  const bool scored=evaluate(move,score);bool retained=false;if(scored){retained=retain_best(score);if(retained&&local_report)outcomes.capture(*this,score);}rollback(move);if(!scored||!retained)return false;eligible=true;return true;
+  const bool scored=evaluate(move,score);bool retained=false;if(scored){retained=retain_best(score,true);if(retained&&local_report)outcomes.capture(*this,score);}rollback(move);if(!scored||!retained)return false;eligible=true;return true;
 }
 void state::notify(native_context_event_kind kind,uint64_t start,uint64_t step,uint64_t previous,uint64_t cut,uint64_t destination,bool changed) noexcept {
   outcomes.observe(*this,kind,start,step);
@@ -164,7 +164,7 @@ bool state::accept_pair(uint64_t source,uint64_t destination,uint64_t expected,u
   if(!boundary())return false;if(report.trials>=limits.max_trials){halted=true;report.stop=native_context_stop::trial_limit;return fail(err,errc::resource_limit,report.trials,"native context acceptance revalidation exhausted trial allowance");}
   ++report.trials;edit move{};if(!begin(source,destination,move)){rollback(move);return false;}uint64_t score{};const auto previous=current_score;
   if(!evaluate(move,score)||score!=expected||score>=previous){rollback(move);return err.code!=errc::none?false:fail(err,errc::invalid_graph,source,"native context accepted score differs from strict exact candidate");}
-  if(!retain_best(score)){rollback(move);return false;}const bool changed=move.root!=root;if(!commit(move,score)){rollback(move);return false;}++report.accepted;++report.starts[start].accepted;
+  if(!retain_best(score,true)){rollback(move);return false;}const bool changed=move.root!=root;if(!commit(move,score)){rollback(move);return false;}++report.accepted;++report.starts[start].accepted;
   if(nni){++report.nni_accepted;++report.starts[start].nni_accepted;}else{++report.spr_accepted;++report.starts[start].spr_accepted;}
   if(changed)++report.root_changes;notify(native_context_event_kind::accepted,start,step,previous,source,destination,changed);return true;
 }
@@ -191,7 +191,7 @@ bool state::sampled_round(uint64_t start,uint64_t step,bool& improved) noexcept 
   return true;
 }
 bool state::search() noexcept {
-  outcomes.initialize(*this);
+  if(!limits.outcomes.response_diversity)outcomes.initialize(*this);
   bool all_complete=true;uint64_t nni_scans{};
   for(uint64_t s=0;s<limits.starts;++s){
     if(!boundary()){all_complete=false;break;}if(!seed(s)||!retain_best(current_score)){all_complete=false;break;}

@@ -2,6 +2,7 @@
 #include <ogi_phylo/native_witness.hpp>
 #include <ogi_phylo/sampling.hpp>
 #include <ogi/new.hpp>
+#include "native_enrichment_retained.hpp"
 namespace ogi_phylo {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
@@ -229,8 +230,17 @@ struct round_state {
   }
 };
 } // namespace
-bool native_enrichment_round_reservation(const native_enrichment_round_policy& policy,
-    uint64_t family_limit,uint64_t best_limit,uint64_t& bytes,error& err) noexcept {
+bool prepare_native_enrichment_round_policy(const native_enrichment_round_policy& requested,bool has_incumbent,
+    native_enrichment_round_policy& out,error& err) noexcept {
+  if(has_incumbent&&!requested.eager_reference)return native_context_detail::prepare_retained_round_policy(requested,out,err);
+  if(!valid_policy(requested))return fail(err,errc::invalid_graph,0,"invalid eager enrichment policy");
+  out=requested;err={};return true;
+}
+bool native_enrichment_round_reservation(const native_enrichment_round_policy& requested,
+    uint64_t family_limit,uint64_t best_limit,uint64_t& bytes,error& err,bool has_incumbent) noexcept {
+  native_enrichment_round_policy policy{};
+  if(!prepare_native_enrichment_round_policy(requested,has_incumbent,policy,err))return false;
+  if(has_incumbent&&!policy.eager_reference)return native_context_detail::retained_round_reservation(policy,family_limit,best_limit,bytes,err);
   uint64_t out{},next{};
   if(!valid_policy(policy)||!finite(policy.role_bytes)||!finite(policy.merge_bytes)||!finite(policy.aggregate_bytes)||!finite(family_limit)||!finite(best_limit)||
      !finite(policy.map_work)||!finite(policy.targets.max_targets)||policy.targets.max_targets>native_enrichment_max_targets||
@@ -250,6 +260,11 @@ bool native_enrichment_round_reservation(const native_enrichment_round_policy& p
 bool run_native_enrichment_round(const graph& source,const graph* incumbent,
     graph& family,const load_options& family_options,graph& best,const load_options& best_options,
     native_enrichment_round_policy policy,native_enrichment_round_report& report,error& err,ogi::stop_token stop) noexcept {
+  native_enrichment_round_policy effective{};
+  if(!prepare_native_enrichment_round_policy(policy,incumbent!=nullptr,effective,err))return false;
+  policy=effective;
+  if(incumbent&&!policy.eager_reference)return native_context_detail::run_retained_enrichment_round(source,*incumbent,
+    family,family_options,best,best_options,policy,report,err,stop);
   err={};uint64_t reserved{};
   if(&source==&family||&source==&best||&family==&best||incumbent==&family||incumbent==&best||
      !empty(family)||!empty(best)||!family_options.memory||!best_options.memory||
