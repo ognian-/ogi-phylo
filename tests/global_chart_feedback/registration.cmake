@@ -1,0 +1,26 @@
+add_executable(test_global_feedback_math_original tests/global_chart_feedback/math.cpp)
+target_link_libraries(test_global_feedback_math_original PRIVATE ogi_phylo)
+add_test(NAME GlobalFeedbackMath_Original COMMAND test_global_feedback_math_original)
+set_tests_properties(GlobalFeedbackMath_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+add_executable(test_global_feedback_checkpoint_original tests/global_chart_feedback/checkpoint.cpp)
+target_link_libraries(test_global_feedback_checkpoint_original PRIVATE ogi_phylo)
+add_test(NAME GlobalFeedbackCheckpoint_Original COMMAND test_global_feedback_checkpoint_original)
+set_tests_properties(GlobalFeedbackCheckpoint_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+add_executable(test_global_feedback_decision_original tests/global_chart_feedback/decision.cpp)
+target_link_libraries(test_global_feedback_decision_original PRIVATE ogi_phylo)
+add_test(NAME GlobalFeedbackDecision_Original COMMAND test_global_feedback_decision_original)
+set_tests_properties(GlobalFeedbackDecision_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+add_executable(test_global_feedback_admission_original tests/global_chart_feedback/admission.cpp)
+target_link_libraries(test_global_feedback_admission_original PRIVATE ogi_phylo)
+add_test(NAME GlobalFeedbackAdmission_Original COMMAND test_global_feedback_admission_original)
+set_tests_properties(GlobalFeedbackAdmission_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
+add_executable(global_chart_feedback_probe_original tests/global_chart_feedback/probe.cpp)
+target_link_libraries(global_chart_feedback_probe_original PRIVATE ogi_phylo)
+# Manual caller-path probe: no dataset-specific CTest is registered.
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+add_test(NAME GlobalFeedbackFrontend_Original
+  COMMAND ${Python3_EXECUTABLE}
+    ${CMAKE_CURRENT_SOURCE_DIR}/tests/global_chart_feedback/frontend.py
+    --executable $<TARGET_FILE:larch3>
+    --fixture-helper $<TARGET_FILE:test_global_feedback_admission_original>)
+set_tests_properties(GlobalFeedbackFrontend_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 900)

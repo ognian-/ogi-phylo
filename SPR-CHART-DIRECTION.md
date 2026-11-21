@@ -803,10 +803,62 @@ Report whether an exact untruncated full-DAG solve actually completed; resource
 emptiness and local caps never become optimum or exhaustion certificates.
 
 Avoid repeated unproductive coverage and preserve explicit neutral-growth,
-search and chart limits. This is the next implementation/measurement scope;
-global affordability feedback is not yet implemented. No full-chart completion,
-timing win or biological gain is compulsory. Broader enrichment and non-ML
-parity remain unfinished.
+search and chart limits. The bounded global-feedback implementation and first
+measurements are delivered below. No full-chart completion, timing win or
+biological gain is compulsory. Broader enrichment and non-ML parity remain
+unfinished.
 See the [delivery record](../ogi-phylo-results/ordinary-scaffold-round.i64s0uke/RESULTS.md),
 [implementation plan](AUTOMATIC-ENRICHMENT-PLAN.md) and
 [caller guide](docs/NATIVE-ENRICHMENT.md). Seedtree was not used.
+
+## Actual whole-Source checkpoints feeding enrichment
+
+Global feedback now runs through the ordinary native admission and existing
+`merger_enrich` surface, with off/observe/steer modes and finite checkpoint
+cadence, count, work and coexistence limits. It charts the actual accumulated
+Source + RF + checked-best candidate using full original observations. Global
+costs and values never borrow RF scope. A complete exact solve may publish a
+fresh whole-assigned, independently verified Source-member witness. Resource
+refusals preserve useful retained-round completion and checked best. No new
+controller, persistent authority layer or Source-pruning API is introduced.
+
+Observed complete costs calibrate uncertain next-batch estimates; censored or
+pre-call refused costs remain unavailable as final estimates. Pressure can
+narrow carriers/outcomes, choose a seeded first carrier and defer further neutral
+growth after a finite reserve. The optional seeded-first policy retains the
+same bounded prefix and matching/disjointness checks and is not a promise of a
+new carrier. Captured invocation controls, applied trial controls and next-policy
+predictions have distinct public rows and exact availability meanings.
+
+Pinned d1/d4 runs complete global Source charts at 11,870/UA0 and 14,244/UA0.
+Both startmat modes independently verify **59,447/UA2** with identical best
+bytes. That improvement is already in the producer's sampled baseline, with
+zero committed SPR moves; no extra chart or feedback score gain is claimed.
+Observe costs 81.697 seconds, attempting three rounds/admitting two; steer costs
+67.326 seconds, attempting two/admitting one before explicit feedback deferral.
+Its second proposal actually uses one carrier/two outcomes and seeded-first
+exploration instead of two/three. These are single observations with different
+deliberate enrichment spending, not a fixed-work performance guarantee.
+
+Startmat's full-Source probe initializes 14,966 patterns on 62,369 nodes and
+119,880 edges, then reaches the two-billion-work cap while seeding, before a
+root value or lower bound. It takes 3.942 seconds with about 133 MiB RSS and a
+125.4 MB conservative private-provider high-water sum. The 2 GiB chart-owner
+limit is not exhausted. Actual live candidate checkpoints also stop during
+seeding. Full-DAG unpartitioned startmat completion remains unproved; a work
+cap does not prove a partition is necessary. Complete small controls and useful
+censored steering are different results.
+
+All 46 affected Release/ASan/UBSan cases qualify, with separate Source/test
+reviews and preserved narrow frontend-contract repairs. Independent checks
+confirm original leaf/reference states, whole TOTAL/actual UA, literal records,
+owned reload and universal original/producer Source-span preservation. See the
+[delivery record](../ogi-phylo-results/global-chart-feedback.66cpmi3j/RESULTS.md).
+
+Next profile and reduce actual Source seeding work and redundant row preparation,
+then declare a calibrated finite experiment that reaches relaxation and full
+frontiers when affordable. Continue measuring conditional-response and fresh
+window yield per paid global cost, with the checked 59,447 incumbent. Keep
+partitioning as a cost-based fallback; persistent dominance/restriction proofs,
+automatic re-carving and broader non-ML parity remain unfinished. Seedtree was
+not used.

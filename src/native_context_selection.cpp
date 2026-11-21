@@ -44,7 +44,7 @@ bool select_impl(const graph& source,const native_context_witness& shared,bool o
     &query==&part_owner||&query==source.memory||&part_owner==source.memory||&query==data->whole.memory||&part_owner==data->whole.memory||
     &query==&data->owner||&part_owner==&data->owner)
   return fail(problem,errc::invalid_graph,0,"context selection needs prepared original W, finite caps and distinct providers");
- report=native_context_selection_report{};problem={};report.attempted=true;report.requested=limits.max_selected;
+ report=native_context_selection_report{};problem={};report.attempted=true;report.requested=limits.max_selected;report.explore_first=limits.explore_first;
  const auto began=clock_ns();meter work{report,limits.max_work,problem,stop};
  const bool okay=[&]() noexcept {
   if(!work.take(0))return false;
@@ -119,11 +119,11 @@ bool select_impl(const graph& source,const native_context_witness& shared,bool o
    if(origin==native_context_selection_origin::coverage)++report.coverage_selected;else ++report.exploration_selected;
    return true;
   };
-  for(uint64_t rank=0;rank<report.candidate_count&&!report.count;++rank){
+  for(uint64_t rank=0;!limits.explore_first&&rank<report.candidate_count&&!report.count;++rank){
    if(report.attempted_candidates==limits.max_attempts){report.attempt_limited=true;break;}
    if(!attempt(rank,native_context_selection_origin::coverage))return false;
   }
-  if(report.count&&report.count<limits.max_selected){
+  if((report.count||limits.explore_first)&&report.count<limits.max_selected){
    uint64_t order[native_chart_part_ranked_capacity]{},count{},rng=limits.seed;
    for(uint64_t rank=0;rank<report.candidate_count;++rank){if(!work.take())return false;if(!attempted[rank])order[count++]=rank;}
    for(uint64_t n=count;n>1;--n){if(!work.take(3))return false;const auto j=random_word(rng)%n;const auto swap=order[n-1];order[n-1]=order[j];order[j]=swap;}

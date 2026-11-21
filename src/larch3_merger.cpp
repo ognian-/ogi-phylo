@@ -2499,7 +2499,7 @@ bool workspace::merger_enrich(const char* family_name,const char* best_name,merg
       !finite(options_.score_bytes)||!finite(options_.output_bytes))
     return fail(err,errc::invalid_graph,0,"merger enrichment requires ordinary productive checkpoints and finite owner limits");
   auto& policy=report.policy;
-  if(!prepare_native_enrichment_policy(policy_copy.round,policy.round,err))return false;
+  if(!prepare_native_enrichment_admission_policy(policy_copy,policy,err))return false;
   if(!finite(policy.aggregate_bytes)||!finite(policy.candidate_family_bytes)||!finite(policy.candidate_best_bytes))
     return fail(err,errc::invalid_graph,0,"merger enrichment candidate/aggregate caps must be finite");
   if(policy.candidate_family_bytes>options_.output_bytes)policy.candidate_family_bytes=options_.output_bytes;

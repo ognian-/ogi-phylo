@@ -114,6 +114,7 @@ bool write_retained_enrichment_rows(FILE* output,const char* family_name,const n
     {"ranking_eligible",s.ranking.eligible},{"ranking_omitted",s.ranking.omitted},{"ranking_validation_ns",s.ranking.source_validation_ns},
     {"candidate_prefix",limits.candidates.max_parts},{"max_selected",limits.max_selected},{"max_attempts",limits.max_attempts},
     {"min_leaves",limits.candidates.min_leaves},{"max_leaves",limits.candidates.max_leaves},{"selection_seed",limits.seed},
+    {"explore_first",limits.explore_first},{"selection_explore_first",s.explore_first},
     {"max_selection_work",limits.max_work},{"max_ranking_work",limits.candidates.max_work},{"max_matching_work",limits.max_matching_work},
     {"max_selection_extraction_work",limits.extraction.max_work},{"max_selection_part_nodes",limits.extraction.max_part_nodes},{"max_selection_part_edges",limits.extraction.max_part_edges},
     {"max_source_nodes",limits.candidates.max_source_nodes},{"max_source_edges",limits.candidates.max_source_edges},

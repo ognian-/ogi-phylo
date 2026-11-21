@@ -1,5 +1,6 @@
 #include <ogi_phylo/larch3_workspace.hpp>
 #include <ogi_phylo/larch3_native_enrichment.hpp>
+#include <ogi_phylo/native_enrichment_admission.hpp>
 #include "larch3_workspace_detail.hpp"
 #include "staged_graph_output.hpp"
 #include <string.h>
@@ -193,6 +194,55 @@ bool workspace::prepare_native_enrichment_policy(const native_enrichment_round_p
   if(policy.assignment.max_journal_entries>options_.max_journal_entries)
     policy.assignment.max_journal_entries=options_.max_journal_entries;
   return true;
+}
+
+bool workspace::prepare_native_enrichment_admission_policy(const native_enrichment_admission_policy& requested,
+    native_enrichment_admission_policy& effective,error& err) const noexcept {
+  effective=requested;auto& policy=effective;
+  if(!prepare_native_enrichment_policy(requested.round,policy.round,err,true))return false;
+  if(options_.enrich_neutral_rounds.supplied){
+    const auto count=options_.enrich_neutral_rounds.value;
+    if(count>native_enrichment_max_rounds)return fail(err,errc::invalid_graph,0,"enrichment neutral allowance exceeds eight rounds");
+    policy.max_neutral_rounds=count>policy.max_rounds?policy.max_rounds:count;
+  }
+  auto& feedback=policy.feedback;const auto& controls=options_.enrich_global_feedback;
+  switch(controls.mode){
+    case enrich_global_feedback_mode::policy:break;
+    case enrich_global_feedback_mode::off:feedback.mode=native_enrichment_feedback_mode::off;break;
+    case enrich_global_feedback_mode::observe:feedback.mode=native_enrichment_feedback_mode::observe;break;
+    case enrich_global_feedback_mode::steer:feedback.mode=native_enrichment_feedback_mode::steer;break;
+    default:return fail(err,errc::invalid_graph,0,"invalid global enrichment feedback mode");
+  }
+  auto& checkpoint=feedback.checkpoint;
+  if(controls.work.supplied)checkpoint.max_work=controls.work.value;
+  if(controls.owner_bytes.supplied)checkpoint.chart_bytes=controls.owner_bytes.value;
+  if(controls.role_bytes.supplied)checkpoint.role_bytes=controls.role_bytes.value;
+  if(controls.checkpoints.supplied)feedback.max_checkpoints=controls.checkpoints.value;
+  if(controls.every_rounds.supplied)feedback.every_rounds=controls.every_rounds.value;
+  if(controls.total_work.supplied)feedback.max_total_work=controls.total_work.value;
+  if(controls.soft_work.supplied)feedback.work_soft_limit=controls.soft_work.value;
+  if(controls.soft_peak_bytes.supplied)feedback.peak_soft_limit=controls.soft_peak_bytes.value;
+  switch(feedback.mode){
+    case native_enrichment_feedback_mode::off:return true;
+    case native_enrichment_feedback_mode::observe:case native_enrichment_feedback_mode::steer:break;
+    default:return fail(err,errc::invalid_graph,0,"invalid captured global enrichment feedback mode");
+  }
+  if(!validate_native_enrichment_feedback_policy(feedback,err))return false;
+  if(!feedback.max_checkpoints||!feedback.max_total_work)return true;
+  if(!narrow_chart(checkpoint.chart,options_.native_chart.limits,options_.max_nodes,options_.max_edges,options_.cancellation,err)||
+     !narrow(checkpoint.price.max_nodes,options_.max_nodes,err)||!narrow(checkpoint.price.max_edges,options_.max_edges,err)||
+     !narrow(checkpoint.price.max_work,options_.native_chart.limits.max_work,err)||
+     !narrow(checkpoint.frontiers.max_nodes,options_.max_nodes,err)||!narrow(checkpoint.frontiers.max_work,options_.native_chart.limits.max_work,err)||
+     !narrow(checkpoint.emission_work,checkpoint.chart.max_work,err)||!narrow(checkpoint.map_work,options_.native_chart.limits.max_work,err)||
+     !narrow(checkpoint.publication_work,options_.max_node_site_work,err)||!narrow_assignment(checkpoint.assignment,options_,err)||
+     !narrow(checkpoint.retained_bytes,options_.working_bytes,err)||!narrow(checkpoint.retained_bytes,options_.output_bytes,err)||
+     !positive_finite(checkpoint.chart_bytes)||!positive_finite(checkpoint.role_bytes)||!positive_finite(checkpoint.aggregate_bytes)){
+    if(err.code==errc::none)fail(err,errc::invalid_graph,0,"invalid global feedback resource bounds");return false;
+  }
+  // Global chart-owner and role limits are explicit independent resources;
+  // Native phase-max and workspace inventory reservations enforce aggregate.
+  if(checkpoint.aggregate_bytes>options_.aggregate_bytes)checkpoint.aggregate_bytes=options_.aggregate_bytes;
+  return validate_native_enrichment_feedback_policy(feedback,err);
 }
 
 bool workspace::enrich_round(const char* family_name,const char* best_name,object_handle source_identity,

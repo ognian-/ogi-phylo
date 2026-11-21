@@ -15,6 +15,8 @@ The [coupled regional chart](#exterior-coupled-regional-chart) instead keeps an
 exact frozen-exterior objective and can publish a freshly checked whole output.
 Its [bounded portfolio](#frozen-witness-regional-portfolio) shares preparation
 across regions and admits near-optimal local restart seeds.
+[Whole-source admission feedback](#whole-source-feedback-during-admission)
+optionally measures the actual candidate union and steers later bounded policy.
 
 ```larch3
 grammar_price(SOURCE);
@@ -81,7 +83,7 @@ attempt limits are 64; at most eight proper pairwise-disjoint carriers are
 admitted, with a default of two, further reduced by `TARGETS`. `TARGETS` is an
 upper bound, not a promise to fill that many slots.
 
-One structural coverage choice precedes seed-deterministic exploration of the
+By default, one structural coverage choice precedes seed-deterministic exploration of the
 remaining ranked prefix. Unmatched, duplicate, overlapping or oversized
 candidates do not consume a selected slot; selection continues within its
 finite limits. Truncation, underfill, attempted candidates and each rejection
@@ -89,6 +91,11 @@ remain visible. Structural ranks are heuristics, with no tau, score, lower
 bound or expected-gain authority. `source_root` and `original_w_carrier` belong
 to the two original input frames of that invocation; they are not next-round
 IDs.
+Under cost pressure with one selected slot, feedback can set `explore_first`
+so the first choice comes from that bounded seeded ordering. This offers
+probabilistic fresh coverage, not a guarantee of a different carrier.
+`effective_explore_first`, `next_explore_first` and the selected origin rows
+keep applied policy and proposed next policy distinct; the default remains false.
 
 Selected regions retain their mandatory witness topology, Source alternatives
 and bounded local search outcomes under the same frozen exterior. Regional
@@ -283,6 +290,8 @@ The builtin neutral reserve is one. Valid policies require `max_rounds` in
 1..8 and `max_neutral_rounds` in 0..`max_rounds`, including zero for a strict-only
 allowance. `OUTCOMES=1` controls per-target retention and does not
 disable this separate grammar-growth reserve.
+`--enrich-neutral-rounds N` explicitly sets that allowance in 0..8, narrowed by
+the invocation's `ROUNDS`; it does not change context move acceptance.
 
 Native defaults allow three rounds, one neutral admission, at most 4096 added
 nodes and 16,384 added edges, and 256 MiB of family table payload. The round
@@ -291,17 +300,20 @@ and is separate from the graph/provider limits. Admission caps do not erase an
 original Source checkpoint already above them; returning that family still
 requires sufficient output-provider capacity. Candidate family and best-tree
 providers default to 128 MiB each, with a 12 GiB aggregate policy ceiling;
-reservation includes two candidate pairs, the keeper/query roles, core private
-roles and both final output limits. Held producer/input ownership is charged
-separately.
+reservation includes candidate pairs, applicable private roles and both final
+output limits. Active feedback also reserves alternating checked-global
+outputs and the maximum sequential checkpoint stage, including the still-live
+first baseline session. Held producer/input/workspace ownership is separate.
 
 Before starting a trial, the handoff reserves its full captured metered-work
 bound against a finite cumulative allowance, then debits actual metered work
 once. The default cumulative allowance is 100 trillion units. This count sums
 chart work including emission, tension, planning, maps, context search,
 primary/extra publication and retention. Whole validation/assignment, merge and
-copy costs outside these counters have their separate finite graph/provider/Fitch
-limits and reported times.
+copy costs outside these round counters have separate finite graph/provider/Fitch
+limits and reported times. Enabled global checkpoints have a separate meter
+including full assignment/verification cells; admission's total meter includes
+round and checkpoint work once.
 It is not an end-to-end CPU-time bound. Failed, incomplete or unstarted work is
 not silently retried under another allowance.
 
@@ -320,6 +332,142 @@ cancellation can preserve a useful pair with incomplete status and an explicit
 stop/deferred cause. Output publication and ordinary-owner adoption remain
 separate facts; callers must inspect their handoff report before replacing a
 producer's current family.
+
+## Whole-source feedback during admission
+
+`--enrich-global-feedback off|observe|steer` controls optional checkpoints in
+native admitted enrichment and the ordinary `merger_enrich` interpreter/framed
+machine-session handoff. The default is `off`. Direct `enrich_round` is unchanged,
+including its eager bootstrap/reference control and retained RF path; this flag
+adds no global checkpoint to that standalone command. No new grammar command
+or retained controller is created.
+
+Each checkpoint receives the actual ordinary Source-preserving candidate
+union, including every original sample, rather than RF, a local extraction or
+a projected profile. It runs ordinary structural price, a coherent
+reference-UA chart and bounded actual frontier inspection. A completed chart
+may emit one real Source parse, then freshly assign and independently verify
+its whole TOTAL/actual UA and family membership. That checked tree can improve
+the candidate best in both `observe` and `steer`, and a better whole tree
+survives later grammar rejection with membership authority kept separate.
+
+Observe and steer use the same checkpoint, cadence, count, work and memory
+policy. Observe preserves subsequent proposal/admission controls. Steer may
+narrow the declared selection/outcome ceilings, choose a deterministic next
+seed and defer a cost-pressured neutral family after finite exploration.
+Existing growth and ordinary neutral caps remain hard. When the original
+counts allow them, pressure retains a carrier and an extra response; it does
+not remove all coverage or silently raise a captured budget.
+
+The caller controls are captured before producer/handoff admission:
+
+| Option | Meaning |
+|---|---|
+| `--enrich-feedback-work N` | Total metered work per checkpoint; default two trillion. |
+| `--enrich-feedback-owner-bytes N` | Independent global chart owner; default 2 GiB. |
+| `--enrich-feedback-role-bytes N` | Each global query/scratch/working role; default 128 MiB. |
+| `--enrich-feedback-checkpoints N` | Count allowance in 0..8; default two. Zero disables checkpoint operations. |
+| `--enrich-feedback-every N` | Positive finite trial cadence; default one, with the first trial due. |
+| `--enrich-feedback-total-work N` | Cumulative checkpoint overhead allowance; default four trillion. Zero disables it. |
+| `--enrich-feedback-soft-work N` | Heuristic measured/predicted work pressure threshold; default 100 billion. |
+| `--enrich-feedback-soft-peak-bytes N` | Heuristic private-provider pressure threshold; default 2 GiB. |
+
+Checkpoint operations are disabled when mode is `off`, checkpoint count is
+zero, or cumulative checkpoint work is zero, including in `observe`/`steer`.
+Native capture then skips operative checkpoint narrowing and reservation:
+no global attempt, checkpoint work or global owner is created. Captured unused
+sub-limits may retain their requested/default values; they are neither active
+whole-source allowances nor permission to exceed workspace bounds. The ordinary
+producer, proposal and admission paths still use their own operative limits.
+
+Observe/steer comparisons keep all these settings and existing `--chart-*`
+ceilings equal. A declared plan can use global owner 2 GiB, role 128 MiB,
+chart work two billion, one million states/combinations, two checkpoints every
+round, work pressure one billion, peak pressure 1 GiB and ordinary neutral
+allowance two. These are limits and heuristic thresholds, not a claim that
+the actual Source fits or completes within them.
+
+Global chart-owner and role limits are independent of local RF provider
+limits. A 2 GiB global owner does not require raising every ordinary 128 MiB
+role. The separate raw materialized-tree limit still narrows against workspace
+working/output ceilings. Chart work, states, combinations, patterns and input
+graph bounds narrow against corresponding workspace chart/global graph
+ceilings. Full assignment/publication has independent finite workspace/Fitch
+bounds. The response reports effective limits, including full assignment and
+publication, rather than assuming requested values survived narrowing.
+
+All held object inventory, producer/keeper/snapshot owners, candidate pairs,
+checked-global outputs and overlapping private stages participate in hard
+aggregate reservation. Sequential proposal/checkpoint stages use their native
+maximum instead of blindly summing disjoint private stages. Provider charge
+observations are not RSS. `caller_held_bytes_known=0` leaves whole-coexistence
+cost unavailable; a partial known-provider sum is not a zero-cost claim.
+
+Checkpoint WORK sums price, chart including ordinary emission, frontier
+inspection, map proof and full assignment/verification cells once. Ordinary
+emission uses the same remaining chart WORK, with an additional emission
+ceiling; no allowance refills. Count, cadence and cumulative overhead are
+separate limits. A cumulative work refusal closes checkpoint admission in
+that invocation. A capped checkpoint may also trigger a conservative
+`feedback_uninformative_skipped` scheduling choice when candidate counts and
+checked best repeat. Equal counts do not prove an unchanged grammar span.
+
+Availability stays scoped to the checkpoint's actual candidate generation:
+
+| Row/field | Scope |
+|---|---|
+| `merger_enrich_policy` | Captured invocation controls and hard checkpoint limits, before later per-trial narrowing. |
+| `merger_enrich_proposal` | Actual trial seed and applied `effective_selected/effective_outcomes`, proposal score before the global checkpoint, then the admission candidate result. |
+| `merger_enrich_global` | Actual whole Source dimensions, chart value/LB, complete or censored cost, optional checked whole witness and provider/timing observations. |
+| `merger_enrich_feedback` | Heuristic next-policy decision and uncertain estimates, separate from what a later trial actually applies. |
+| `merger_enrich_global_budget` | A provider's limit/current/peak/copy charge; output scope is lifetime history because empty probe banks are reused, while owner/scratch/working/raw are checkpoint-local. |
+
+`cost_scope` follows the native operation receipt, not `censored` alone:
+
+| Receipt | `cost_scope` |
+|---|---|
+| Valid complete requested checkpoint (`cost_complete=1`) | `complete_checkpoint` |
+| Native operation attempted (`report_attempted=1`) but not complete | `censored_prefix` |
+| No attempted native checkpoint receipt (`report_attempted=0`) | `unavailable` |
+
+Admission can refuse a cumulative allowance before calling the checkpoint and
+record `censored=1` with `report_attempted=0`; its scope remains `unavailable`.
+An actual attempted partial checkpoint can report `censored_prefix`.
+Scheduled/refused/censored metadata does not create a native receipt or a
+measured zero cost.
+
+Generation is an invocation-local immutable candidate tag, not a content hash,
+persisted handle or ownership certificate. A global value or lower bound belongs
+only to its reported Source generation; it is not transferred to the published
+family or to unrestricted tree space. `current_candidate` and
+`current_candidate_value_available` distinguish a fresh observation from an
+older receipt. The published-family optimum remains unavailable unless a
+separate contract grants it. RF optima retain their narrower scope.
+
+`family_value_exact` can survive a later bounded publication refusal while
+checkpoint `status` remains incomplete/censored and `whole_total_available`
+is false. A capped prefix never becomes an exact nonwinner, final affordability
+estimate or zero result. An exact nonwinner certifies no additional whole-chart
+gain over that proposal in this candidate grammar. `proposal_gain` and
+`additional_chart_gain` are separate checked quantities, with an availability
+flag for the latter; neither is inferred from regional Q sums.
+
+Measured complete costs can support a checked size-ratio estimate for the next
+batch. The model repeats the last counted growth and marks the result
+uncertain; it is neither a final-work bound nor a linear scaling claim.
+`estimated_peak_basis=checkpoint_private_provider_high_water` identifies its
+private-provider basis, not whole-coexistence memory or RSS. Censored costs may
+cause pressure while the final estimate remains unknown. Stale observations
+cannot become current facts. Estimate arithmetic overflow uses the explicit
+`policy_fallback/policy_code` diagnostic and ordinary policy; it does not
+manufacture a score, cost estimate or new allowance.
+
+Native entry points and copied contracts are in
+[`native_enrichment_feedback.hpp`](../include/ogi_phylo/native_enrichment_feedback.hpp)
+and [`native_enrichment_admission.hpp`](../include/ogi_phylo/native_enrichment_admission.hpp).
+Callers retain the earlier checked best independently. Checkpoint resource
+refusal does not invalidate an already completed retained proposal; completion,
+global value, checked whole output and later admission remain separate receipts.
 
 ## Checkpoint and completion fields
 

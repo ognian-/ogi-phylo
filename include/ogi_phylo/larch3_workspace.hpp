@@ -3066,6 +3066,12 @@ enum class enrich_preparation_mode : uint8_t {active,full_reference};
 enum class enrich_round_mode : uint8_t {policy,retained,eager};
 enum class enrich_diversity_mode : uint8_t {policy,enabled,disabled};
 struct enrich_target_leaf_band {uint64_t minimum{},maximum{};bool supplied{};};
+enum class enrich_global_feedback_mode : uint8_t {policy,off,observe,steer};
+struct enrich_limit_override {uint64_t value{};bool supplied{};};
+struct enrich_feedback_options {
+  enrich_global_feedback_mode mode{enrich_global_feedback_mode::policy};
+  enrich_limit_override work{},owner_bytes{},role_bytes{},checkpoints{},every_rounds{},total_work{},soft_work{},soft_peak_bytes{};
+};
 struct workspace_options {
   storage_backend storage{storage_backend::chain};
   uint32_t workers{1};
@@ -3126,6 +3132,9 @@ struct workspace_options {
   enrich_round_mode enrich_round_mode_override{enrich_round_mode::policy};
   enrich_diversity_mode enrich_response_diversity{enrich_diversity_mode::policy};
   enrich_target_leaf_band enrich_target_leaves{};
+  // Admission only; no effect on direct enrich_round or manual RF commands.
+  enrich_feedback_options enrich_global_feedback{};
+  enrich_limit_override enrich_neutral_rounds{};
 };
 // Copied observations of a synchronous named import. input_count is the
 // requested owner count; each input preserves reached open/decode metrics.
@@ -3282,6 +3291,8 @@ class workspace {
       object_handle&,resident_native_dag_chart_report&) noexcept;
   bool prepare_native_enrichment_policy(const native_enrichment_round_policy&,
                                        native_enrichment_round_policy&,error&,bool incumbent_supplied=true) const noexcept;
+  bool prepare_native_enrichment_admission_policy(const native_enrichment_admission_policy&,
+                                                  native_enrichment_admission_policy&,error&) const noexcept;
   const char* rs_chart_session_name() const noexcept;
   uint64_t rs_chart_session_reserved_bytes() const noexcept;
   uint64_t rs_chart_session_owned_bytes() const noexcept;

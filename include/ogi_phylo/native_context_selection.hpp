@@ -9,6 +9,7 @@ struct native_context_selection_limits {
  native_chart_part_selection_limits candidates{.max_parts=64};
  native_chart_part_extraction_limits extraction{};
  uint64_t max_selected{2},max_attempts{64},seed{1},max_matching_work{100000000},max_work{1000000000};
+ bool explore_first{false};
 };
 struct native_context_selection_choice {
  native_chart_part_choice structural{};uint64_t source_root{},original_w_carrier{},candidate_rank{},attempt{};
@@ -29,7 +30,7 @@ struct native_context_selection_report {
  uint64_t work{},ranking_work{},ordering_work{},extraction_work{},matching_work{},disjoint_work{};
  uint64_t observation_validation_ns{},extraction_validation_ns{},selection_ns{},total_ns{};
  bool source_observations_verified{},source_observations_reused{},source_validation_reused{};
- bool attempted{},completed{},empty{},truncated{},attempt_limited{},work_limited{},cancelled{};
+ bool attempted{},completed{},empty{},truncated{},attempt_limited{},work_limited{},cancelled{},explore_first{};
 };
 // Score-free structural heuristic for one immutable captured SOURCE and one
 // prepared ORIGINAL-W witness. No whole Source chart/tension or Source-witness
@@ -41,7 +42,10 @@ struct native_context_selection_report {
 //
 // First try the highest-ranked structural candidate until one COVERAGE carrier
 // is selected. Then try a seed-deterministic permutation of the unused prefix
-// as EXPLORATION. Duplicate and ancestor/overlap matches do not consume a
+// as EXPLORATION. EXPLORE_FIRST instead skips coverage and uses that one seeded
+// permutation from the first slot, with no ranked fallback or retry. This is
+// probabilistic exploration within the captured prefix: different seeds do
+// not guarantee different carriers. Duplicate and ancestor/overlap matches do not consume a
 // selected slot. Continue until MAX_SELECTED1..8, MAX_ATTEMPTS1..64 or the finite
 // ranked prefix is exhausted. Seed exploration never reaches beyond that
 // prefix; truncation and underfill remain explicit. An empty completed plan is

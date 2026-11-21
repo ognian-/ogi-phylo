@@ -113,6 +113,14 @@ void usage(FILE* out) {
     "  --enrich-round-mode retained|eager  ordinary rounds with an incumbent (default retained); no-incumbent bootstrap stays eager\n"
     "  --enrich-response-diversity on|off  retained-round local response preference (default on); manual commands unchanged\n"
     "  --enrich-target-leaves MIN:MAX  positive finite ordinary-round target band (default 32:96)\n"
+    "  --enrich-global-feedback off|observe|steer  admitted whole-union checkpoints (default off); enrich_round unchanged\n"
+    "  --enrich-feedback-work N  per-checkpoint total metered-work cap (default 2000000000000)\n"
+    "  --enrich-feedback-owner-bytes N  global chart owner, independent of local RF caps (default 2 GiB)\n"
+    "  --enrich-feedback-role-bytes N  each global scratch/working role limit (default 128 MiB)\n"
+    "  --enrich-feedback-checkpoints N --enrich-feedback-every N  count0..8/cadence (default 2/1)\n"
+    "  --enrich-feedback-total-work N  cumulative checkpoint overhead cap; zero disables (default 4000000000000)\n"
+    "  --enrich-feedback-soft-work N --enrich-feedback-soft-peak-bytes N  heuristic pressure thresholds\n"
+    "  --enrich-neutral-rounds N  admitted neutral allowance0..8, narrowed by ROUNDS (default native policy)\n"
     "  --fitch-genome-access point|stream|stream-events|stream-bulk  assigned-tree projection/verification (default point)\n"
     "  --fitch-emission two-pass|journal  assigned-tree emission (default two-pass)\n"
     "  --max-fitch-journal-entries N  journal transition cap, zero allowed (default 1000000)\n"
@@ -539,6 +547,29 @@ int main(int argc, char** argv) {
       else{usage(stderr);return 2;}
     } else if (!strcmp(key,"--spr-publication-prefix")) {
       if(publication_prefix||!*value){usage(stderr);return 2;}publication_prefix=value;
+    } else if (!strcmp(key,"--enrich-global-feedback")) {
+      if(!strcmp(value,"off"))options.enrich_global_feedback.mode=larch3::enrich_global_feedback_mode::off;
+      else if(!strcmp(value,"observe"))options.enrich_global_feedback.mode=larch3::enrich_global_feedback_mode::observe;
+      else if(!strcmp(value,"steer"))options.enrich_global_feedback.mode=larch3::enrich_global_feedback_mode::steer;
+      else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--enrich-neutral-rounds")) {
+      if(!number(value,numeric)||numeric>8){usage(stderr);return 2;}
+      options.enrich_neutral_rounds={numeric,true};
+    } else if (!strcmp(key,"--enrich-feedback-work")||!strcmp(key,"--enrich-feedback-owner-bytes")||
+               !strcmp(key,"--enrich-feedback-role-bytes")||!strcmp(key,"--enrich-feedback-checkpoints")||
+               !strcmp(key,"--enrich-feedback-every")||!strcmp(key,"--enrich-feedback-total-work")||
+               !strcmp(key,"--enrich-feedback-soft-work")||!strcmp(key,"--enrich-feedback-soft-peak-bytes")) {
+      const bool count=!strcmp(key,"--enrich-feedback-checkpoints"),total=!strcmp(key,"--enrich-feedback-total-work");
+      if(!number(value,numeric)||numeric==__UINT64_MAX__||(!numeric&&!count&&!total)||(count&&numeric>8)){usage(stderr);return 2;}
+      auto& feedback=options.enrich_global_feedback;
+      if(!strcmp(key,"--enrich-feedback-work"))feedback.work={numeric,true};
+      else if(!strcmp(key,"--enrich-feedback-owner-bytes"))feedback.owner_bytes={numeric,true};
+      else if(!strcmp(key,"--enrich-feedback-role-bytes"))feedback.role_bytes={numeric,true};
+      else if(count)feedback.checkpoints={numeric,true};
+      else if(!strcmp(key,"--enrich-feedback-every"))feedback.every_rounds={numeric,true};
+      else if(total)feedback.total_work={numeric,true};
+      else if(!strcmp(key,"--enrich-feedback-soft-work"))feedback.soft_work={numeric,true};
+      else feedback.soft_peak_bytes={numeric,true};
     } else if (!strcmp(key,"--enrich-target-leaves")) {
       const auto* separator=strchr(value,':');uint64_t minimum{},maximum{};
       if(!separator||strchr(separator+1,':')||

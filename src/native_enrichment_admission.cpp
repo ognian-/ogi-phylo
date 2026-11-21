@@ -59,11 +59,24 @@ bool native_enrichment_admission_reservation(const native_enrichment_admission_p
      p.max_added_nodes==none||p.max_added_edges==none||!finite(p.max_family_payload_bytes)||!finite(p.max_total_metered_work)||
      !finite(p.candidate_family_bytes)||!finite(p.candidate_best_bytes)||!finite(p.aggregate_bytes)||
      !finite(family_output_limit)||!finite(best_output_limit))return fail(err,errc::invalid_graph,0,"admitted enrichment requires finite bounded policy");
+  if(!validate_native_enrichment_feedback_policy(p.feedback,err))return false;
   uint64_t total{},work{};
   if(!native_enrichment_round_reservation(p.round,p.candidate_family_bytes,p.candidate_best_bytes,total,err,true)||!work_bound(p,work,err)||
      !add(total,p.candidate_family_bytes,err)||!add(total,p.candidate_best_bytes,err)||
      !add(total,family_output_limit,err)||!add(total,best_output_limit,err))return false;
   if(p.round.eager_reference&&(!add(total,p.round.role_bytes,err)||!add(total,p.round.role_bytes,err)))return false;
+  if(p.feedback.mode!=native_enrichment_feedback_mode::off&&p.feedback.max_checkpoints&&p.feedback.max_total_work){
+    uint64_t probe{},phase{},session{};
+    if(!native_enrichment_checkpoint_reservation(p.feedback.checkpoint,p.candidate_best_bytes,probe,err))return false;
+    phase=probe-p.candidate_best_bytes;
+    for(unsigned i=0;i<2;++i)if(!add(phase,p.candidate_family_bytes,err)||!add(phase,p.candidate_best_bytes,err)||!add(phase,p.candidate_best_bytes,err))return false;
+    if(p.round.eager_reference){if(!checked_mul(p.round.role_bytes,2,session))return fail(err,errc::overflow,0,"feedback initial keeper reservation overflows");}
+    else if(!checked_add(p.round.retained_joint.retained_bytes,p.round.retained_enrichment.portfolio.shared_bytes,session)||!add(session,p.round.role_bytes,err))
+      return err.code!=errc::none?false:fail(err,errc::overflow,0,"feedback session reservation overflows");
+    if(!add(phase,session,err)||!add(phase,family_output_limit,err)||!add(phase,best_output_limit,err)||
+       !add(total,p.candidate_best_bytes,err)||!add(total,p.candidate_best_bytes,err))return false;
+    if(phase>total)total=phase;
+  }
   if(total>p.aggregate_bytes)return fail(err,errc::resource_limit,0,"admitted enrichment roles exceed aggregate reservation");
   bytes=total;bound=work;return true;
 }
@@ -88,6 +101,11 @@ bool run_admitted_native_enrichment(const graph& source,const graph& incumbent,
   if((stop.stop_possible()&&a.stop_possible()&&stop!=a)||(stop.stop_possible()&&b.stop_possible()&&stop!=b)||
      (a.stop_possible()&&b.stop_possible()&&a!=b))return fail(err,errc::invalid_graph,0,"admitted enrichment cancellation tokens differ");
   if(!stop.stop_possible())stop=a.stop_possible()?a:b;
+  if(policy.feedback.mode!=native_enrichment_feedback_mode::off&&policy.feedback.max_checkpoints&&policy.feedback.max_total_work){
+    const auto c=policy.feedback.checkpoint.chart.cancellation;
+    if(stop.stop_possible()&&c.stop_possible()&&stop!=c)return fail(err,errc::invalid_graph,0,"feedback and admission cancellation tokens differ");
+    if(!stop.stop_possible())stop=c;policy.feedback.checkpoint.chart.cancellation=stop;
+  }
   if(retained){policy.round.retained_enrichment.portfolio.region.chart.cancellation=stop;policy.round.retained_joint.chart.cancellation=stop;}
   else{policy.round.initial_chart.cancellation=stop;policy.round.final_chart.cancellation=stop;}
   report=native_enrichment_admission_report{};report.attempted=true;report.reserved_bytes=reserved;report.work_bound_per_round=bound;
@@ -96,7 +114,8 @@ bool run_admitted_native_enrichment(const graph& source,const graph& incumbent,
   memory_budget initial_observations{retained?policy.round.retained_enrichment.portfolio.shared_bytes:policy.round.role_bytes};
   memory_budget f0{policy.candidate_family_bytes},f1{policy.candidate_family_bytes};
   memory_budget b0{policy.candidate_best_bytes},b1{policy.candidate_best_bytes};
-  graph initial,families[2],bests[2];memory_budget* fm[]{&f0,&f1};memory_budget* bm[]{&b0,&b1};
+  memory_budget p0{policy.candidate_best_bytes},p1{policy.candidate_best_bytes};
+  graph initial,families[2],bests[2],probes[2];memory_budget* fm[]{&f0,&f1};memory_budget* bm[]{&b0,&b1};memory_budget* pm[]{&p0,&p1};
   const auto options=[&](memory_budget& memory) noexcept {auto out=family_options;out.memory=&memory;out.workers=1;out.root_boundary={};return out;};
   native_context_detail::checked_context_session initial_session;
   fitch_metrics assigned{};uint64_t record_total{},record_ua{};
@@ -125,16 +144,20 @@ bool run_admitted_native_enrichment(const graph& source,const graph& incumbent,
   const auto finish=[&](native_enrichment_admission_stop why,bool complete,const error& cause=error{}) noexcept {
     report.stop=why;report.completed=complete;report.deferred_error=cause;report.cancelled=why==native_enrichment_admission_stop::cancelled;
   };
+  auto proposal_policy=policy.round;bool feedback_budget_closed{};uint64_t last_checkpoint_best{};
   for(uint64_t ordinal=0;ordinal<policy.max_rounds;++ordinal){
     if(stop.stop_requested()){error cause{};fail(cause,errc::resource_limit,0,"admitted enrichment cancelled at joined boundary");finish(native_enrichment_admission_stop::cancelled,false,cause);break;}
     if(bound>policy.max_total_metered_work-report.metered_work){finish(native_enrichment_admission_stop::work_limit,true);break;}
     const unsigned slot=current_slot==0?1u:0u;clear_graph(families[slot]);clear_graph(bests[slot]);
-    auto& trial=report.trials[ordinal];trial.ordinal=ordinal;trial.seed=next_seed(policy.round.context.seed,ordinal);
+    auto& trial=report.trials[ordinal];trial.ordinal=ordinal;trial.seed=proposal_policy.context.seed;trial.candidate_generation=ordinal+1;
     trial.before_best=report.best_total;trial.source_nodes=current->nodes.size();trial.source_edges=current->edges.size();
     trial.reserved_work=bound;trial.attempted=true;++report.rounds_attempted;report.retained_next_steering_ready=false;
-    auto round_policy=policy.round;round_policy.context.seed=trial.seed;error problem{};
+    auto round_policy=proposal_policy;round_policy.context.seed=trial.seed;error problem{};
     report.last_round=native_enrichment_round_report{};
     if(!prepare_native_enrichment_round_policy(round_policy,true,round_policy,err))return false;
+    trial.effective_selected=retained?round_policy.selection.max_selected:round_policy.targets.max_targets;
+    trial.effective_explore_first=retained&&round_policy.selection.explore_first;
+    trial.effective_outcomes=round_policy.context.outcomes.max_count;
     const bool okay=retained&&ordinal==0?
       native_context_detail::run_retained_enrichment_round(*current,*initial_session.original(),families[slot],options(*fm[slot]),
         bests[slot],options(*bm[slot]),round_policy,report.last_round,problem,stop,&initial_session):
@@ -155,12 +178,75 @@ bool run_admitted_native_enrichment(const graph& source,const graph& incumbent,
     }
     if(!round.checkpoint_available||!round.family_available||round.best_total>report.best_total)
       return fail(err,errc::invalid_graph,0,"admitted enrichment round lost carried whole checkpoint");
-    trial.candidate_best=round.best_total;trial.actual_ua=round.best_ua;trial.strict_gain=round.best_total<report.best_total;
+    trial.candidate_best=trial.proposal_best=round.best_total;trial.actual_ua=trial.proposal_actual_ua=round.best_ua;
+    trial.proposal_gain=trial.before_best-trial.proposal_best;
     trial.candidate_nodes=families[slot].nodes.size();trial.candidate_edges=families[slot].edges.size();
     if(!payload_bytes(families[slot],trial.candidate_payload_bytes,err))return false;
-    if(trial.strict_gain){chosen=&bests[slot];report.best_total=round.best_total;report.best_ua=round.best_ua;
-      report.best_from_trial=ordinal;report.best_member_verified=false;report.best_verification=round.best_verification;trial.best_retained=true;}
     const bool eligible=round.union_complete&&!round.source_family_fallback;
+    const graph* trial_best=&bests[slot];auto trial_verification=round.best_verification;
+    auto next_proposal=policy.round;next_proposal.context.seed=next_seed(policy.round.context.seed,ordinal+1);
+    if(policy.feedback.mode!=native_enrichment_feedback_mode::off&&policy.feedback.max_total_work&&eligible&&!feedback_budget_closed&&
+       report.feedback_attempts<policy.feedback.max_checkpoints&&ordinal%policy.feedback.every_rounds==0){
+      trial.feedback_scheduled=true;auto& checkpoint=trial.feedback;const auto& previous=report.last_checkpoint;
+      // Conservative scheduling heuristic, NEVER proof of unchanged grammar.
+      const bool uninformative=previous.censored&&previous.source_nodes==trial.candidate_nodes&&
+        previous.source_edges==trial.candidate_edges&&last_checkpoint_best==trial.candidate_best;
+      if(uninformative){trial.feedback_uninformative_skipped=true;++report.feedback_uninformative_skips;}
+      else{
+        auto checkpoint_policy=policy.feedback.checkpoint;
+        if(checkpoint_policy.max_work>policy.feedback.max_total_work-report.feedback_metered_work||
+           checkpoint_policy.max_work>policy.max_total_metered_work-report.metered_work){
+          trial.feedback_budget_refused=feedback_budget_closed=true;++report.feedback_budget_refusals;
+          checkpoint.status=native_enrichment_checkpoint_status::refused;checkpoint.censored=true;
+          checkpoint.generation=trial.candidate_generation;checkpoint.source_nodes=trial.candidate_nodes;checkpoint.source_edges=trial.candidate_edges;
+          checkpoint.source_columns=families[slot].reference_sequence.size;
+          fail(checkpoint.problem,errc::resource_limit,0,"global feedback cumulative WORK cannot admit checkpoint");
+        }else{
+          const unsigned ps=chosen==&probes[0]?1u:0u;clear_graph(probes[ps]);
+          const memory_budget* held[]{source.memory,incumbent.memory,&initial_memory,&initial_observations,&query,&f0,&f1,&b0,&b1,&p0,&p1,family_options.memory,best_options.memory};
+          uint64_t held_bytes=checkpoint_policy.caller_held_bytes;
+          for(size_t h=0;h<sizeof(held)/sizeof(*held);++h){
+            if(!held[h]||held[h]==families[slot].memory)continue;bool duplicate{};
+            for(size_t before=0;before<h;++before)if(held[before]==held[h])duplicate=true;
+            if(!duplicate&&!add(held_bytes,held[h]->current(),err))return false;
+          }
+          checkpoint_policy.caller_held_bytes=held_bytes;
+          trial.feedback_attempted=true;++report.feedback_attempts;
+          error checkpoint_error{};const auto output_options=options(*pm[ps]);
+          const bool checked=checkpoint_native_enrichment_source(families[slot],trial.candidate_generation,&probes[ps],&output_options,
+            checkpoint_policy,checkpoint,checkpoint_error,stop);
+          if(checkpoint.metered_work>checkpoint_policy.max_work||!add(report.feedback_metered_work,checkpoint.metered_work,err)||
+             !add(report.metered_work,checkpoint.metered_work,err))return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"global feedback exceeded captured WORK");
+          if(!checked){err=checkpoint_error;return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"global checkpoint failed without a cause");}
+          if(checkpoint.family_value_exact&&checkpoint.chart.best_score>round.best_total)
+            return fail(err,errc::invalid_graph,0,"whole candidate exact minimum exceeds its explicitly added checked witness");
+          trial.feedback_exact_nonwinner=checkpoint.family_value_exact&&checkpoint.chart.best_score==trial.proposal_best;
+          if(checkpoint.published){
+            if(!checkpoint.whole_verified||!checkpoint.family_member_verified||!probes[ps].finalized)
+              return fail(err,errc::invalid_graph,0,"global checkpoint published without whole/member verification");
+            if(checkpoint.family_value_exact&&checkpoint.whole_total<=trial.proposal_best){
+              trial.feedback_chart_gain_available=true;trial.additional_chart_gain=trial.proposal_best-checkpoint.whole_total;
+            }
+            if(checkpoint.whole_total<trial.candidate_best){trial.feedback_witness_selected=true;trial_best=&probes[ps];trial.candidate_best=checkpoint.whole_total;
+              trial.actual_ua=checkpoint.actual_ua;trial_verification=checkpoint.verification;}
+          }
+        }
+        report.last_checkpoint=checkpoint;last_checkpoint_best=trial.candidate_best;
+        const native_enrichment_feedback_input input{trial.candidate_generation,trial.source_nodes,trial.source_edges,
+          trial.candidate_nodes,trial.candidate_edges,trial.before_best,trial.candidate_best,report.feedback_neutral_explorations,next_proposal.context.seed};
+        if(!decide_native_enrichment_feedback(policy.feedback,checkpoint,input,next_proposal,trial.feedback_decision,err)){
+          if(err.code!=errc::overflow)return false;
+          trial.feedback_policy_error=err;err={};
+          trial.feedback_decision.reason=native_enrichment_feedback_reason::unknown;
+          trial.feedback_decision.generation=trial.candidate_generation;
+        }
+        report.last_feedback=trial.feedback_decision;
+      }
+    }
+    proposal_policy=next_proposal;
+    trial.strict_gain=trial.candidate_best<trial.before_best;
+    if(trial.strict_gain){chosen=trial_best;report.best_total=trial.candidate_best;report.best_ua=trial.actual_ua;
+      report.best_from_trial=ordinal;report.best_member_verified=false;report.best_verification=trial_verification;trial.best_retained=true;}
     const uint64_t added_nodes=trial.candidate_nodes>report.source_nodes?trial.candidate_nodes-report.source_nodes:0;
     const uint64_t added_edges=trial.candidate_edges>report.source_edges?trial.candidate_edges-report.source_edges:0;
     const bool fits=added_nodes<=policy.max_added_nodes&&added_edges<=policy.max_added_edges&&trial.candidate_payload_bytes<=policy.max_family_payload_bytes;
@@ -173,16 +259,22 @@ bool run_admitted_native_enrichment(const graph& source,const graph& incumbent,
       finish(native_enrichment_admission_stop::no_growth,true);
     }else if(!fits){finish(native_enrichment_admission_stop::growth_limit,true);}
     else if(trial.strict_gain){admit=true;}
+    else if(trial.feedback_decision.defer_neutral){finish(native_enrichment_admission_stop::feedback_deferred,true);}
     else if(report.neutral_admissions>=policy.max_neutral_rounds){finish(native_enrichment_admission_stop::neutral_limit,true);}
     else{admit=true;trial.neutral_admitted=true;}
     if(admit){
-      current=&families[slot];chosen=&bests[slot];const int old_slot=current_slot;current_slot=int(slot);
-      report.best_total=round.best_total;report.best_ua=round.best_ua;report.family_from_trial=ordinal;report.best_from_trial=ordinal;
-      report.best_member_verified=true;report.best_verification=round.best_verification;report.retained_next_steering_ready=round.next_steering_ready;
+      current=&families[slot];chosen=trial_best;const int old_slot=current_slot;current_slot=int(slot);
+      report.best_total=trial.candidate_best;report.best_ua=trial.actual_ua;report.family_from_trial=ordinal;report.best_from_trial=ordinal;
+      report.best_member_verified=true;report.best_verification=trial_verification;report.retained_next_steering_ready=round.next_steering_ready;
       trial.family_admitted=true;trial.best_retained=true;++report.rounds_admitted;
-      if(trial.strict_gain)++report.gain_admissions;else ++report.neutral_admissions;
+      if(trial.strict_gain)++report.gain_admissions;else{++report.neutral_admissions;
+        if(trial.feedback_decision.spend_neutral_exploration)++report.feedback_neutral_explorations;}
       if(old_slot>=0){clear_graph(families[old_slot]);clear_graph(bests[old_slot]);}
       if(retained&&ordinal==0)initial_session.reset();
+    }
+    if(policy.feedback.mode!=native_enrichment_feedback_mode::off&&stop.stop_requested()){
+      error cause{};fail(cause,errc::resource_limit,0,"admitted feedback cancelled at joined checkpoint boundary");
+      finish(native_enrichment_admission_stop::cancelled,false,cause);
     }
     trial.stop=report.stop;
     if(report.stop!=native_enrichment_admission_stop::none)break;

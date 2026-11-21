@@ -20,12 +20,153 @@ const char* stop_name(native_enrichment_admission_stop stop) noexcept {
     case native_enrichment_admission_stop::incomplete:return "incomplete";
     case native_enrichment_admission_stop::failed:return "failed";
     case native_enrichment_admission_stop::cancelled:return "cancelled";
+    case native_enrichment_admission_stop::feedback_deferred:return "feedback_deferred";
   }return "invalid";
+}
+const char* feedback_mode(native_enrichment_feedback_mode mode) noexcept {
+  switch(mode){case native_enrichment_feedback_mode::off:return "off";case native_enrichment_feedback_mode::observe:return "observe";
+    case native_enrichment_feedback_mode::steer:return "steer";}return "invalid";
+}
+const char* checkpoint_status(native_enrichment_checkpoint_status status) noexcept {
+  switch(status){case native_enrichment_checkpoint_status::unattempted:return "unattempted";
+    case native_enrichment_checkpoint_status::refused:return "refused";case native_enrichment_checkpoint_status::incomplete:return "incomplete";
+    case native_enrichment_checkpoint_status::exact:return "exact";case native_enrichment_checkpoint_status::invalid:return "invalid";}return "invalid";
+}
+const char* checkpoint_stage(native_enrichment_checkpoint_stage stage) noexcept {
+  switch(stage){case native_enrichment_checkpoint_stage::none:return "none";case native_enrichment_checkpoint_stage::price:return "price";
+    case native_enrichment_checkpoint_stage::preparation:return "preparation";case native_enrichment_checkpoint_stage::solve:return "solve";
+    case native_enrichment_checkpoint_stage::frontiers:return "frontiers";case native_enrichment_checkpoint_stage::emission:return "emission";
+    case native_enrichment_checkpoint_stage::embedding:return "embedding";case native_enrichment_checkpoint_stage::assignment:return "assignment";
+    case native_enrichment_checkpoint_stage::verification:return "verification";case native_enrichment_checkpoint_stage::map:return "map";
+    case native_enrichment_checkpoint_stage::complete:return "complete";}return "invalid";
+}
+const char* feedback_reason(native_enrichment_feedback_reason reason) noexcept {
+  switch(reason){case native_enrichment_feedback_reason::none:return "none";case native_enrichment_feedback_reason::off:return "off";
+    case native_enrichment_feedback_reason::observe:return "observe";case native_enrichment_feedback_reason::stale:return "stale";
+    case native_enrichment_feedback_reason::unknown:return "unknown";case native_enrichment_feedback_reason::measured_pressure:return "measured_pressure";
+    case native_enrichment_feedback_reason::censored_pressure:return "censored_pressure";case native_enrichment_feedback_reason::predicted_pressure:return "predicted_pressure";
+    case native_enrichment_feedback_reason::neutral_exploration:return "neutral_exploration";case native_enrichment_feedback_reason::neutral_defer:return "neutral_defer";}return "invalid";
+}
+bool policy_row(FILE* output,const char* name,const native_enrichment_admission_policy& p,bool available) noexcept {
+  const auto& f=p.feedback;const auto& c=f.checkpoint;ogi::io::stdio_row row{output};
+  if(!row.begin("merger_enrich_policy",name)||fprintf(output," scope=invocation_captured_policy global_feedback=%s",feedback_mode(f.mode))<0)return false;
+  const field cells[]{
+    {"policy_available",available},{"round_limit",p.max_rounds},{"neutral_round_limit",p.max_neutral_rounds},
+    {"eager_reference",p.round.eager_reference},{"seed",p.round.context.seed},{"response_diversity",p.round.response_diversity},
+    {"target_min_leaves",p.round.targets.min_leaves},{"target_max_leaves",p.round.targets.max_leaves},
+    {"selection_max_selected",p.round.selection.max_selected},{"explore_first",p.round.selection.explore_first},{"outcomes",p.round.context.outcomes.max_count},
+    {"checkpoint_work_limit",c.max_work},{"total_work_limit",f.max_total_work},{"checkpoint_limit",f.max_checkpoints},{"every_rounds",f.every_rounds},
+    {"owner_limit_bytes",c.chart_bytes},{"role_limit_bytes",c.role_bytes},{"raw_limit_bytes",c.retained_bytes},{"aggregate_limit_bytes",c.aggregate_bytes},
+    {"chart_work_limit",c.chart.max_work},{"chart_state_limit",c.chart.max_states},{"chart_combination_limit",c.chart.max_combinations},
+    {"chart_pattern_limit",c.chart.max_patterns},{"chart_node_limit",c.chart.max_nodes},{"chart_edge_limit",c.chart.max_edges},
+    {"assignment_work_limit",c.assignment.max_node_site_work},{"publication_work_limit",c.publication_work},
+    {"emission_work_limit",c.emission_work},{"map_work_limit",c.map_work},{"work_soft_limit",f.work_soft_limit},{"peak_soft_limit",f.peak_soft_limit},
+    {"pressure_max_selected",f.pressure_max_selected},{"pressure_max_outcomes",f.pressure_max_outcomes},
+    {"neutral_exploration_limit",f.neutral_exploration_rounds}
+  };
+  return fields(row,cells,sizeof(cells)/sizeof(*cells));
+}
+bool proposal_row(FILE* output,const char* name,const native_enrichment_admission_trial& t,bool consistent) noexcept {
+  const bool global_consistent=consistent&&!semantic_error(t.feedback.problem.code)&&!semantic_error(t.feedback.publication_error.code)&&
+    t.feedback.status!=native_enrichment_checkpoint_status::invalid;
+  ogi::io::stdio_row row{output};if(!row.begin("merger_enrich_proposal",name)||
+      fprintf(output," scope=applied_trial_proposal_policy")<0)return false;
+  const field cells[]{
+    {"ordinal",t.ordinal},{"candidate_generation",t.candidate_generation},{"seed",t.seed},{"attempted",t.attempted},
+    {"effective_selected",t.effective_selected},{"effective_outcomes",t.effective_outcomes},{"effective_explore_first",t.effective_explore_first},{"before_best",t.before_best},
+    {"proposal_total_available",consistent&&t.checkpoint_available},{"proposal_best",t.proposal_best},{"proposal_actual_ua",t.proposal_actual_ua},
+    {"proposal_gain",t.proposal_gain},{"candidate_best",t.candidate_best},{"candidate_actual_ua",t.actual_ua},
+    {"feedback_witness_selected",t.feedback_witness_selected},{"feedback_chart_gain_available",global_consistent&&t.feedback_chart_gain_available},
+    {"additional_chart_gain",t.additional_chart_gain},{"feedback_exact_nonwinner",global_consistent&&t.feedback_exact_nonwinner},
+    {"source_nodes",t.source_nodes},{"source_edges",t.source_edges},{"candidate_nodes",t.candidate_nodes},{"candidate_edges",t.candidate_edges},
+    {"round_metered_work",t.metered_work},{"feedback_metered_work",t.feedback_attempted?t.feedback.metered_work:0},{"round_complete",t.round_complete},
+    {"family_admitted",t.family_admitted},{"best_retained",t.best_retained}
+  };
+  return fields(row,cells,sizeof(cells)/sizeof(*cells));
+}
+bool checkpoint_budget_row(FILE* output,const char* name,uint64_t ordinal,const char* role,
+    const native_enrichment_feedback_budget& b,bool history=false) noexcept {
+  ogi::io::stdio_row row{output};if(!row.begin("merger_enrich_global_budget",name)||fprintf(output," role=%s scope=%s",role,
+      history?"provider_lifetime_history":"checkpoint_invocation_provider_charge")<0)return false;
+  const field cells[]{{"ordinal",ordinal},{"limit_bytes",b.limit_bytes},{"current_bytes",b.current_bytes},{"peak_bytes",b.peak_bytes},
+    {"scratch_peak_bytes",b.scratch_peak_bytes},{"copy_bytes",b.copy_bytes},{"allocations",b.allocations}};
+  return fields(row,cells,sizeof(cells)/sizeof(*cells));
+}
+bool checkpoint_row(FILE* output,const char* name,const native_enrichment_admission_trial& t,bool consistent) noexcept {
+  const auto& c=t.feedback;
+  const bool valid=consistent&&!semantic_error(c.problem.code)&&!semantic_error(c.publication_error.code)&&
+    c.status!=native_enrichment_checkpoint_status::invalid;
+  const bool current=t.feedback_attempted&&c.attempted&&c.generation==t.candidate_generation&&
+    c.source_nodes==t.candidate_nodes&&c.source_edges==t.candidate_edges;
+  const bool value=valid&&c.family_value_available,exact=value&&c.family_value_exact;
+  const bool whole=valid&&c.published&&c.whole_verified&&c.family_member_verified;
+  ogi::io::stdio_row row{output};
+  if(!row.begin("merger_enrich_global",name)||fprintf(output,
+      " scope=checkpoint_actual_whole_source generation_scope=call_local_tag publication_scope=historical_native_checkpoint status=%s stage=%s cost_scope=%s",
+      checkpoint_status(c.status),checkpoint_stage(c.stage),valid&&c.cost_complete?"complete_checkpoint":c.attempted?"censored_prefix":"unavailable")<0)return false;
+  const field cells[]{
+    {"ordinal",t.ordinal},{"candidate_generation",t.candidate_generation},{"generation",c.generation},{"current_candidate",current},
+    {"scheduled",t.feedback_scheduled},{"attempted",t.feedback_attempted},{"report_attempted",c.attempted},
+    {"budget_refused",t.feedback_budget_refused},{"uninformative_skipped",t.feedback_uninformative_skipped},
+    {"source_nodes",c.source_nodes},{"source_edges",c.source_edges},{"source_columns",c.source_columns},
+    {"source_leaves_available",c.price_complete},{"source_leaves",c.price.leaves},{"proposal_union_complete",t.union_complete},
+    {"family_value_available",value},{"family_value_exact",exact},{"family_value",c.chart.best_score},
+    {"current_candidate_value_available",current&&value},{"family_lower_bound_available",valid&&c.family_lower_bound_available},
+    {"family_lower_bound",c.chart.lower_bound},{"relaxed_lower_bound",c.chart.relaxed_lower_bound},
+    {"published",c.published},{"whole_total_available",whole},{"whole_verified",valid&&c.whole_verified},
+    {"family_member_verified",valid&&c.family_member_verified},{"whole_total",c.whole_total},{"actual_ua",c.actual_ua},
+    {"feedback_witness_selected",t.feedback_witness_selected},{"exact_nonwinner",current&&exact&&t.feedback_exact_nonwinner},
+    {"price_complete",c.price_complete},{"frontiers_complete",c.frontiers_complete},{"cost_complete",valid&&c.cost_complete},{"censored",c.censored},{"cancelled",c.cancelled},
+    {"frontier_inspection_complete",c.frontiers.completed},{"all_nonua_frontiers_complete",c.frontiers.all_nonua_frontiers_complete},
+    {"chart_initialized",c.chart.initialized},{"chart_completed",c.chart.completed},{"chart_optimal",c.chart.optimal},{"chart_witness_available",c.chart.witness_available},
+    {"chart_patterns",c.chart.patterns},{"chart_states",c.chart.states},{"chart_combinations",c.chart.combinations},{"chart_profile_basis",c.chart.profile_basis},
+    {"frontier_rows",c.frontiers.frontier_rows},{"max_frontier_rows",c.frontiers.max_frontier_rows},
+    {"frontier_complete_nodes",c.frontiers.complete_nodes},{"frontier_unstarted_nodes",c.frontiers.unstarted_nodes},
+    {"price_work",c.price.work},{"chart_work",c.chart.work},{"chart_materialization_work",c.chart.materialization_work},
+    {"frontier_work",c.frontiers.work},{"map_work",c.map_work},{"publication_work",c.publication_work},{"metered_work",c.metered_work},
+    {"new_metered_work",t.feedback_attempted?c.metered_work:0},
+    {"assignment_node_site_cells",c.assignment.node_site_cells},{"assignment_edge_site_cells",c.assignment.edge_site_cells},
+    {"verification_node_site_cells",c.verification.node_site_cells},{"verification_edge_site_cells",c.verification.edge_site_cells},
+    {"preparation_ns",c.preparation_ns},{"solve_ns",c.solve_ns},{"emission_ns",c.emission_ns},{"embedding_ns",c.embedding_ns},
+    {"publication_ns",c.publication_ns},{"assignment_ns",c.assignment.total_ns},{"verification_ns",c.verification.total_ns},{"map_ns",c.map_ns},{"total_ns",c.total_ns},
+    {"reserved_bytes",c.reserved_bytes},{"private_peak_bytes_upper",c.private_peak_bytes},{"private_copy_bytes",c.private_copy_bytes},
+    {"source_provider_current_bytes",c.source_provider_current_bytes},{"source_provider_peak_bytes",c.source_provider_peak_bytes},
+    {"caller_held_bytes_known",c.caller_held_bytes_known},{"caller_held_bytes",c.caller_held_bytes},
+    {"coexistence_peak_available",c.caller_held_bytes_known},{"coexistence_observed_peak_bytes",c.coexistence_observed_peak_bytes},
+    {"copy_counter_saturated",c.copy_counter_saturated},{"code",uint64_t(c.problem.code)},{"offset",c.problem.offset},
+    {"publication_code",uint64_t(c.publication_error.code)},{"publication_offset",c.publication_error.offset},
+    {"published_family_optimum_available",0},{"unrestricted_optimum_claim",0}
+  };
+  if(!fields(row,cells,sizeof(cells)/sizeof(*cells)))return false;
+  return checkpoint_budget_row(output,name,t.ordinal,"owner",c.owner)&&checkpoint_budget_row(output,name,t.ordinal,"scratch",c.scratch)&&
+    checkpoint_budget_row(output,name,t.ordinal,"working",c.working)&&checkpoint_budget_row(output,name,t.ordinal,"raw",c.raw)&&
+    checkpoint_budget_row(output,name,t.ordinal,"output",c.output,true);
+}
+bool feedback_row(FILE* output,const char* name,const native_enrichment_admission_trial& t,
+    native_enrichment_feedback_mode mode,bool consistent) noexcept {
+  const auto& d=t.feedback_decision;ogi::io::stdio_row row{output};
+  const bool valid=consistent&&!semantic_error(t.feedback.problem.code)&&!semantic_error(t.feedback.publication_error.code)&&
+    t.feedback_policy_error.code==errc::none;
+  if(!row.begin("merger_enrich_feedback",name)||fprintf(output," scope=next_policy_heuristic estimated_peak_basis=checkpoint_private_provider_high_water mode=%s reason=%s",
+      feedback_mode(mode),feedback_reason(d.reason))<0)return false;
+  const field cells[]{
+    {"ordinal",t.ordinal},{"candidate_generation",t.candidate_generation},{"observation_generation",d.generation},
+    {"current",valid&&d.current},{"cost_available",valid&&d.cost_available},{"estimate_available",valid&&d.estimate_available},{"estimate_uncertain",d.estimate_uncertain},
+    {"estimated_work",d.estimated_work},{"estimated_peak_bytes",d.estimated_peak_bytes},{"pressure",d.pressure},{"steered",d.steered},
+    {"next_selected",d.next_selected},{"next_outcomes",d.next_outcomes},{"next_seed",d.next_seed},{"next_explore_first",d.next_explore_first},
+    {"defer_neutral",d.defer_neutral},{"spend_neutral_exploration",d.spend_neutral_exploration},
+    {"policy_code",uint64_t(t.feedback_policy_error.code)},{"policy_offset",t.feedback_policy_error.offset},
+    {"policy_fallback",t.feedback_policy_error.code==errc::overflow},
+    {"scheduled",t.feedback_scheduled},{"attempted",t.feedback_attempted},{"budget_refused",t.feedback_budget_refused},
+    {"uninformative_skipped",t.feedback_uninformative_skipped},{"score_bound_available",0}
+  };
+  return fields(row,cells,sizeof(cells)/sizeof(*cells));
 }
 }
 bool write_merger_enrichment_response(FILE* output,const char* family_name,const char* best_name,
     const resident_merger_enrichment_report& r,bool accepted,const error& problem) noexcept {
   const auto& a=r.admission;const auto& p=a.last_round;const auto& producer=r.producer;const auto& k=r.keeper;
+  const auto& feedback=r.policy.feedback;const auto& checkpoint=feedback.checkpoint;
   const auto& rf=p.retained_joint;
   const bool retained_union_fallback=accepted&&r.published&&a.checkpoint_available&&a.family_available&&p.retained_path&&
     p.checkpoint_available&&p.family_available&&p.source_family_fallback&&p.stage==native_enrichment_stage::retained_union&&
@@ -37,8 +178,8 @@ bool write_merger_enrichment_response(FILE* output,const char* family_name,const
   const bool rf_consistent=consistent&&!semantic_error(rf.deferred_error.code)&&!semantic_error(p.retained_enrichment.preparation.deferred_error.code);
   ogi::io::stdio_row row{output};
   if(!row.begin("merger_enrich",family_name)||fprintf(output,
-    " best=%s stop=%s family_scope=retained_admitted_native_grammar last_round_scope=last_attempted_candidate global_best_scope=checked_observations keeper_budget_scope=producer_capture_history snapshot_budget_scope=handoff_history",
-    best_name,stop_name(a.stop))<0)return false;
+    " best=%s stop=%s global_feedback=%s family_scope=retained_admitted_native_grammar last_round_scope=last_attempted_candidate global_best_scope=checked_observations keeper_budget_scope=producer_capture_history snapshot_budget_scope=handoff_history",
+    best_name,stop_name(a.stop),feedback_mode(feedback.mode))<0)return false;
   const field values[]{
     {"accepted",accepted},{"code",uint64_t(problem.code)},{"offset",problem.offset},
     {"request_attempted",r.attempted},{"published",r.published},{"completed",r.completed},
@@ -66,6 +207,8 @@ bool write_merger_enrichment_response(FILE* output,const char* family_name,const
     {"initial_verification_ns",a.initial_verification.total_ns},{"candidate_retained_fresh_checks",p.retained_fresh_checks},
     {"candidate_baseline_check_reused",p.baseline_check_reused},
     {"rounds_attempted",a.rounds_attempted},{"rounds_admitted",a.rounds_admitted},{"gain_admissions",a.gain_admissions},
+    {"feedback_attempts",a.feedback_attempts},{"feedback_metered_work",a.feedback_metered_work},{"feedback_budget_refusals",a.feedback_budget_refusals},
+    {"feedback_uninformative_skips",a.feedback_uninformative_skips},{"feedback_neutral_explorations",a.feedback_neutral_explorations},
     {"neutral_admissions",a.neutral_admissions},{"initial_best",a.initial_best},{"best_global_total",a.best_total},{"best_global_actual_ua",a.best_ua},
     {"checkpoint_available",a.checkpoint_available},{"family_available",a.family_available},{"source_span_preserved",a.source_span_preserved},
     {"whole_total_available",consistent&&r.published&&a.checkpoint_available},{"published_family_optimum_available",0},
@@ -77,6 +220,17 @@ bool write_merger_enrichment_response(FILE* output,const char* family_name,const
     {"family_payload_limit",r.policy.max_family_payload_bytes},{"metered_work_limit",r.policy.max_total_metered_work},
     {"work_bound_per_round",a.work_bound_per_round},{"metered_work",a.metered_work},
     {"candidate_family_limit_bytes",r.policy.candidate_family_bytes},{"candidate_best_limit_bytes",r.policy.candidate_best_bytes},
+    {"feedback_checkpoint_work_limit",checkpoint.max_work},{"feedback_total_work_limit",feedback.max_total_work},
+    {"feedback_checkpoint_limit",feedback.max_checkpoints},{"feedback_every_rounds",feedback.every_rounds},
+    {"feedback_owner_limit_bytes",checkpoint.chart_bytes},{"feedback_role_limit_bytes",checkpoint.role_bytes},{"feedback_raw_limit_bytes",checkpoint.retained_bytes},
+    {"feedback_aggregate_limit_bytes",checkpoint.aggregate_bytes},{"feedback_chart_work_limit",checkpoint.chart.max_work},
+    {"feedback_chart_state_limit",checkpoint.chart.max_states},{"feedback_chart_combination_limit",checkpoint.chart.max_combinations},
+    {"feedback_chart_pattern_limit",checkpoint.chart.max_patterns},{"feedback_chart_node_limit",checkpoint.chart.max_nodes},{"feedback_chart_edge_limit",checkpoint.chart.max_edges},
+    {"feedback_assignment_work_limit",checkpoint.assignment.max_node_site_work},{"feedback_publication_work_limit",checkpoint.publication_work},
+    {"feedback_emission_work_limit",checkpoint.emission_work},{"feedback_map_work_limit",checkpoint.map_work},
+    {"feedback_work_soft_limit",feedback.work_soft_limit},{"feedback_peak_soft_limit",feedback.peak_soft_limit},
+    {"feedback_pressure_max_selected",feedback.pressure_max_selected},{"feedback_pressure_max_outcomes",feedback.pressure_max_outcomes},
+    {"feedback_neutral_exploration_limit",feedback.neutral_exploration_rounds},
     {"candidate_initial_chart_attempted",p.initial_chart.attempted},{"candidate_initial_chart_complete",p.initial_chart.completed},{"candidate_initial_chart_optimal",p.initial_chart.optimal},
     {"candidate_final_chart_attempted",p.final_chart.attempted},{"candidate_final_chart_complete",p.final_chart.completed},{"candidate_final_chart_optimal",p.final_chart.optimal},
     {"candidate_final_span_optimum_available",consistent&&!p.retained_path&&p.final_span_optimum_available},{"candidate_final_family_total",p.final_family_witness_total},
@@ -110,6 +264,7 @@ bool write_merger_enrichment_response(FILE* output,const char* family_name,const
     {"unrestricted_optimum_claim",0}
   };
   if(!fields(row,values,sizeof(values)/sizeof(*values)))return false;
+  if(!policy_row(output,family_name,r.policy,r.attempted))return false;
   if(a.rounds_attempted>native_enrichment_max_rounds||p.selected>native_enrichment_max_targets||p.next_selected>native_enrichment_max_targets)return false;
   for(size_t i=0;i<a.rounds_attempted;++i){const auto& t=a.trials[i];ogi::io::stdio_row trial{output};
     if(!trial.begin("merger_enrich_trial",family_name)||fprintf(output," stop=%s scope=candidate",stop_name(t.stop))<0)return false;
@@ -122,6 +277,11 @@ bool write_merger_enrichment_response(FILE* output,const char* family_name,const
       {"neutral_admitted",t.neutral_admitted},{"family_admitted",t.family_admitted},{"best_retained",t.best_retained},
       {"code",uint64_t(t.problem.code)},{"offset",t.problem.offset}};
     if(!fields(trial,cells,sizeof(cells)/sizeof(*cells)))return false;
+    if(!proposal_row(output,family_name,t,consistent))return false;
+    if(feedback.mode!=native_enrichment_feedback_mode::off){
+      if((t.feedback_scheduled||t.feedback_attempted||t.feedback.attempted)&&!checkpoint_row(output,family_name,t,consistent))return false;
+      if(!feedback_row(output,family_name,t,feedback.mode,consistent))return false;
+    }
   }
   constexpr retained_enrichment_response_names retained_names{
     "merger_enrich_retained","merger_enrich_selection_attempt","merger_enrich_retained_region","merger_enrich_retained_start","last_attempted_candidate"};
@@ -129,7 +289,9 @@ bool write_merger_enrichment_response(FILE* output,const char* family_name,const
   if(p.retained_path&&a.rounds_attempted&&a.rounds_attempted<=native_enrichment_max_rounds){
     const auto index=a.rounds_attempted-1;const auto& trial=a.trials[index];
     if(trial.attempted&&trial.ordinal==index){
-      retained_policy.context.seed=trial.seed;error capture_problem{};
+      retained_policy.context.seed=trial.seed;retained_policy.selection.max_selected=trial.effective_selected;
+      retained_policy.selection.explore_first=trial.effective_explore_first;
+      retained_policy.context.outcomes.max_count=trial.effective_outcomes;error capture_problem{};
       if(!prepare_native_enrichment_round_policy(retained_policy,true,retained_policy,capture_problem))return false;
     }
   }

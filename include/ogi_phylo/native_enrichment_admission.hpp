@@ -1,10 +1,12 @@
 #pragma once
 #include <ogi_phylo/native_enrichment_round.hpp>
+#include <ogi_phylo/native_enrichment_feedback.hpp>
 namespace ogi_phylo {
 inline constexpr uint64_t native_enrichment_max_rounds=8;
-enum class native_enrichment_admission_stop : uint8_t {none,round_limit,no_growth,neutral_limit,growth_limit,work_limit,incomplete,failed,cancelled};
+enum class native_enrichment_admission_stop : uint8_t {none,round_limit,no_growth,neutral_limit,growth_limit,work_limit,incomplete,failed,cancelled,feedback_deferred};
 struct native_enrichment_admission_policy {
   native_enrichment_round_policy round{};
+  native_enrichment_feedback_policy feedback{};
   // Neutral allowance is cumulative across this call, never reset by a gain.
   // Neutral/growth caps may be zero; max_rounds must be1..8.
   uint64_t max_rounds{3},max_neutral_rounds{1};
@@ -18,7 +20,9 @@ struct native_enrichment_admission_policy {
   // Eager: chart(including emission),tension,planner,map,context publication.
   // Retained: once-shared preparation, structural selection, local preparation/
   // search/retention/emission, composition, joint profile/chart/expansion WORK.
-  // Capture/response subsets are counted once inside retention. Whole validation/assignment,
+  // Capture/response subsets are counted once inside retention. Optional global
+  // checkpoint numerical work also debits this total and its separate feedback
+  // allowance. Work bound per round excludes optional checkpoints. Whole validation/assignment,
   // merge and copy costs have separate finite graph/provider/Fitch caps/timers.
   uint64_t max_total_metered_work{100000000000000ULL};
   uint64_t candidate_family_bytes{uint64_t{128}<<20},candidate_best_bytes{uint64_t{128}<<20};
@@ -26,7 +30,16 @@ struct native_enrichment_admission_policy {
 };
 struct native_enrichment_admission_trial {
   uint64_t ordinal{},seed{},before_best{},candidate_best{},actual_ua{};
+  uint64_t proposal_best{},proposal_actual_ua{},proposal_gain{},additional_chart_gain{};
+  bool feedback_witness_selected{},feedback_chart_gain_available{},feedback_exact_nonwinner{};
+  uint64_t candidate_generation{},effective_selected{},effective_outcomes{};
+  bool effective_explore_first{};
+  native_enrichment_checkpoint_report feedback{};native_enrichment_feedback_decision feedback_decision{};
+  error feedback_policy_error{}; // fallible uncertain estimate; ordinary fallback
+  bool feedback_scheduled{},feedback_attempted{},feedback_budget_refused{},feedback_uninformative_skipped{};
   uint64_t source_nodes{},source_edges{},candidate_nodes{},candidate_edges{},candidate_payload_bytes{};
+  // Round-only work; feedback.metered_work is separate. Admission.metered_work
+  // sums both once. Optional refusal never changes round_complete.
   uint64_t reserved_work{},metered_work{};error problem{};
   native_enrichment_admission_stop stop{native_enrichment_admission_stop::none};
   bool attempted{},checkpoint_available{},union_complete{},round_complete{};
@@ -40,6 +53,8 @@ struct native_enrichment_admission_report {
   fitch_metrics initial_assignment{};fitch_validation_metrics initial_verification{},best_verification{};
   uint64_t initial_fresh_checks{};
   uint64_t rounds_attempted{},rounds_admitted{},gain_admissions{},neutral_admissions{};
+  uint64_t feedback_attempts{},feedback_metered_work{},feedback_budget_refusals{},feedback_uninformative_skips{},feedback_neutral_explorations{};
+  native_enrichment_checkpoint_report last_checkpoint{};native_enrichment_feedback_decision last_feedback{};
   uint64_t initial_best{},best_total{},best_ua{},source_nodes{},source_edges{},family_nodes{},family_edges{},family_payload_bytes{};
   uint64_t family_from_trial{__UINT64_MAX__},best_from_trial{__UINT64_MAX__};
   uint64_t work_bound_per_round{},metered_work{},reserved_bytes{},total_ns{};
@@ -49,6 +64,8 @@ struct native_enrichment_admission_report {
 // Pure validation/reservation: two candidate pairs, core private roles and both
 // final output LIMITS. Retained reuses its first baseline session inside the
 // core reservation, retiring it before later rounds; eager adds keeper/query.
+// Active feedback adds two alternating checked-global outputs and a maximum
+// sequential checkpoint stage, including the still-live first baseline session.
 // Caller holds inputs/producer owners.
 // BYTES/WORK_BOUND preserved onfalse, including aggregate refusal. A total WORK
 // budget below one work_bound is valid: it starts no round and stops cleanly.
@@ -58,7 +75,18 @@ bool native_enrichment_admission_reservation(const native_enrichment_admission_p
 // incumbent (freshly whole-Fitch reassigned/verified against original observations,
 // not required alreadyoptimallabeled). INITIAL_BEST is this checked incumbent,
 // never the round Source-basis witness. Each round uses last admitted
-// family/globalbest. Reserve full captured-work bound before starting; debit
+// family/globalbest. Optional checkpoints inspect the ACTUAL returned ordinary
+// Source-preserving candidate union, never RF. Cadence is trial ordinal modulo
+// every_rounds; count and cumulative work are separately capped. After a capped
+// checkpoint, equal candidate N/E and checked best cause a conservative optional
+// scheduling skip (feedback_uninformative_skipped), NOT a same-span proof.
+// A cumulative work refusal closes checkpoint admission without retry/refill.
+// Observe/steer share checkpoint scheduling/caps/winner retention. Only steer
+// narrows later proposal/retention limits and may defer a costly neutral family
+// after finite exploration; original growth/neutral caps still apply. A better
+// freshly checked global tree survives rejected grammar with unproved retained-
+// family membership. Checkpoint value/LB stay scoped to its candidate generation.
+// Reserve full captured-work bound before starting; debit
 // actual work once. Retained admission checks the initial baseline once, lazily
 // prepares shared data only after the first round is admitted, and reuses that
 // genuine original-W session. Zero-round refusal performs no shared work.

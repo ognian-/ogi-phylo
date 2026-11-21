@@ -1033,3 +1033,80 @@ builds before timed/high-memory data work. Preserve failures and user bytes,
 record commands/results externally, retire superseded code after its replacement
 is qualified, and commit locally without pushing. This scope update alone starts
 no campaign-count goal and claims no new implementation or measurement.
+
+### Delivered whole-Source cost feedback, 2026-11-21
+
+The extended scope is implemented through the existing native admitted API and
+`merger_enrich` interpreter/machine-session path. Global feedback defaults off;
+`observe` and `steer` perform the same finitely scheduled actual Source + RF +
+checked-best checkpoints. Ordinary full-observation charting preserves every
+candidate alternative, including those outside the current ports. RF exactness,
+global candidate values, owned whole witnesses and published output scope remain
+separate. Global chart-owner limits are independent of local RF limits, with
+captured coexistence and cumulative work/count admission.
+
+Complete checkpoint costs support explicitly uncertain structural-ratio forecasts.
+Censored work or an admission refusal can exert pressure without becoming a final
+estimate. Steering narrows the next carrier/outcome ceilings and enables bounded
+seeded first-choice exploration at one carrier, preserving finite neutral reserve.
+It can defer a costly neutral union while keeping Source and a better independently
+checked tree. No Source restriction, persistent dominance, new controller or
+authority registry was introduced. Off/count-zero/total-zero leave global
+sublimits unused; pre-call refusals provide no observed cost prefix.
+
+| Dataset | Observe / steer operation seconds | Checked TOTAL / actual UA | Global result |
+|---|---:|---:|---|
+| d1 | 16.236 / 16.216 | 11,870 / 0 | Both actual Source candidates chart exactly |
+| d4 | 14.989 / 15.038 | 14,244 / 0 | Both actual Source candidates chart exactly |
+| startmat | 81.697 / 67.326 | **59,447 / 2** | Both global attempts capped during seeding |
+
+These are single pinned observe/steer observations, not a matched-work speedup
+or isolated score benefit from feedback. Producer snapshots and final best bytes
+agree between modes for every dataset. Startmat's producer baseline sample
+already supplies 59,447, seven below the preceding 59,454 witness, with zero
+committed productive SPR moves. Neither local enrichment nor completed chart
+recombination is credited with that gain. Independent whole four-state checks
+confirm TOTAL/actual UA, original observations/reference and literal records;
+symbolic production simulation preserves both original Source and actual
+producer spans. Owned outputs survive retirement/reload.
+
+On startmat, observe attempts three rounds and admits two neutral families;
+steer attempts two, admits one and stops with `feedback_deferred`. The actual
+second proposal changes from two carriers/three outcomes to one/two with
+`explore_first=1`. Its fresh carrier comes from the bounded seeded prefix, not a
+new history mechanism or a guarantee of different targets. Final families are
+63,249 nodes/128,888 edges versus 63,245/128,866, with identical best bytes.
+The shorter run deliberately spends fewer enrichment opportunities; global
+forecast availability remains false under censoring.
+
+The separate fixed-candidate startmat score-only probe loads the full prior
+62,369-node/119,880-edge Source. It initializes 14,966 original patterns and
+stops at the two-billion chart-work cap during seeding (13,591 states, no root
+value or lower-bound receipt). Operation cost is 3.942 seconds, with a
+125,443,766-byte conservative private-provider high-water sum and about
+133 MiB process RSS. It does not exhaust its 2 GiB chart-owner limit. The same
+immutable report leaves observe unchanged and narrows steer to one/two without
+inventing a completed-cost estimate. Its score-only cost is not compared directly
+with the output-producing pipeline. No full unpartitioned startmat solve has
+completed, and this work cap alone does not establish that partitioning is needed.
+
+All 46 unique affected cases qualify in Release, ASan and UBSan. The initial
+41 regressions and four new native cases pass unchanged; two narrowly corrected
+frontend availability assertions receive focused retries. Their preserved
+predecessors concern unused limits under disabled quotas and unavailable
+pre-call costs, with scientific/ownership assertions retained. Executable
+production stays byte-identical throughout qualification and data. Source and
+independent test/math reviews remain separate. Native compilation uses at most
+two jobs; all timed data runs begin after drain. Host verification runs afterward.
+
+Next target the measured whole-Source seeding barrier: profile work and row reuse
+over the actual accumulated grammar, distinguish seed/relaxation/frontier costs,
+and plan the next explicit finite global solve from those observations. Avoid
+automatic partitioning from taxon count or treating a seed prefix as a final
+cost forecast. Any larger experiment needs a new declared budget, not a hidden
+retry. Continue profitable fresh-window/conditional-response exploration and
+preserve original span if testing any separately scoped restriction. Persistent
+dominance, proved-regret restriction, general re-carving and non-ML parity remain
+unfinished. Use the checked 59,447/UA2 tree as the next startmat incumbent.
+See [results and exact evidence](../ogi-phylo-results/global-chart-feedback.66cpmi3j/RESULTS.md)
+and the [caller guide](docs/NATIVE-ENRICHMENT.md).
