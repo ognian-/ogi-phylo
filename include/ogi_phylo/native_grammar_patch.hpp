@@ -1,0 +1,80 @@
+#pragma once
+#include <ogi_phylo/graph.hpp>
+
+namespace ogi_phylo {
+enum class native_grammar_reassociation : uint8_t {a_with_c,b_with_c};
+enum class native_grammar_patch_stop : uint8_t {none,source_limit,output_limit,work_limit,memory_limit,cancelled,unsupported,invalid};
+// ROOT is an actual child alternative of (PARENT,CLADE). NESTED_EDGE is an
+// actual ROOT -> INNER production. ROOT is a strict proper region, excluding
+// all-taxa roots and unary chains with the complete Source leaf set.
+// ROOT and INNER each have exactly two child
+// groups. A/B are INNER's groups in ascending stored clade order; C is ROOT's
+// other group. Each letter retains every alternative of that complete family.
+struct native_grammar_patch_request {
+ uint64_t parent{},clade{},root{},nested_edge{};
+ native_grammar_reassociation reassociation{native_grammar_reassociation::a_with_c};
+};
+struct native_grammar_patch_limits {
+ uint64_t max_source_nodes{1000000},max_source_edges{4000000};
+ uint64_t max_output_nodes{1000002},max_output_edges{4000010},max_work{200000000};
+};
+struct native_grammar_patch_report {
+ native_grammar_patch_stop stop{native_grammar_patch_stop::none};
+ uint64_t old_nodes{},old_edges{},output_nodes{},output_edges{},added_nodes{},added_edges{},added_mutations{};
+ uint64_t parent{},clade{},old_root{},old_inner{},root{__UINT64_MAX__},inner{__UINT64_MAX__},attachment_edge{__UINT64_MAX__};
+ uint64_t work{},copy_bytes{},set_node_visits{},set_ns{},source_validation_ns{},output_validation_ns{},finalization_ns{},total_ns{};
+ uint64_t query_entry_bytes{},query_exit_bytes{},query_peak_bytes{},output_current_bytes{},output_peak_bytes{};
+ bool attempted{},completed{},cancelled{},changed{},reused_root{},reused_inner{};
+ bool prefix_preserved{},observations_preserved{},single_port{},canonical_keys_unique{};
+};
+// Fresh owned additive graph: preserve all old runtime node/edge IDs and every
+// old payload/mutation/text/sample/annotation prefix. Finalization rebuilds
+// adjacency/kinds/cached genomes. New identity genomes/metadata come from the
+// actual old ROOT/INNER; appended records receive fresh physical source_id
+// values above the old nonnegative maxima. No new leaf observations or salted
+// canonical keys are introduced.
+// Add ((A,C),B) or ((B,C),A) only as an alternative at the registered port.
+// Same canonical kind/absolute-genome/named-leaf-partition keys reuse an old
+// node only if all required whole-family alternatives already exist there.
+// Insufficient/ambiguous collisions refuse; old shared nodes are never enriched.
+// A completed unchanged request can reuse an already attached sufficient root.
+// Positive finite caps; output options require ordinary reference UA, finite
+// memory/node/edge caps and an empty output. QUERY differs from both providers.
+// Config/alias refusal preserves output/report. Admitted failures leave output
+// destroy-only; no source borrow escapes, query allocations always retire.
+// WORK counts scans/comparisons, genome cursor calls, copied records/bytes and
+// set-union operands. Persistent-set radix traversal/allocation is bounded by
+// Source/provider caps, outside WORK; actual union/multiway node visits and
+// elapsed time (including refused prefixes) are reported in SET_NODE_VISITS/
+// SET_NS. Semantic validation/finalization are separately timed and bounded by
+// graph/provider caps. COPY_BYTES includes provider growth copies;
+// UINT64_MAX means provider-counter saturation made that observation unknown.
+bool patch_native_grammar(const graph& source,native_grammar_patch_request,
+ graph& output,const load_options&,memory_budget& query,native_grammar_patch_limits,
+ native_grammar_patch_report&,error&,ogi::stop_token={}) noexcept;
+
+struct native_grammar_tree_limits {
+ uint64_t max_source_nodes{1000000},max_source_edges{4000000};
+ uint64_t max_output_nodes{1000000},max_output_edges{4000000},max_work{200000000};
+};
+struct native_grammar_tree_report {
+ native_grammar_patch_stop stop{native_grammar_patch_stop::none};
+ uint64_t source_nodes{},source_edges{},selected_edges{},output_nodes{},output_edges{},work{},copy_bytes{};
+ uint64_t source_validation_ns{},output_validation_ns{},finalization_ns{},total_ns{};
+ uint64_t query_entry_bytes{},query_exit_bytes{},query_peak_bytes{},output_current_bytes{},output_peak_bytes{};
+ bool attempted{},completed{},cancelled{},observations_preserved{},maps_ready{};
+};
+// SELECTED_EDGES is an unordered unique list of actual runtime Source edges.
+// It must describe one complete reference-UA TREE: exactly one alternative per
+// reached child group, no repeated child or unused edge, every Source leaf once.
+// Emits literal Source genomes/transitions, not a newly assigned score/UA proof.
+// Output owns all bytes/genomes. Optional maps bind the output provider and map
+// emitted runtime records to actual Source IDs; no synthetic records are added.
+// Optional map buffers are distinct outputs; successful buffers bind the output
+// provider. Config/alias refusal preserves report/output/maps; admitted failure clears
+// maps and leaves output destroy-only. Providers/caps follow patch rules.
+bool emit_native_grammar_tree(const graph& source,const uint64_t* selected_edges,size_t edge_count,
+ graph& output,const load_options&,memory_budget& query,native_grammar_tree_limits,
+ native_grammar_tree_report&,error&,buffer<uint64_t>* node_map=nullptr,
+ buffer<uint64_t>* edge_map=nullptr,ogi::stop_token={}) noexcept;
+} // namespace ogi_phylo

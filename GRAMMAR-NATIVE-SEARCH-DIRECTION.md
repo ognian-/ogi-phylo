@@ -252,9 +252,10 @@ loop described here:
   speculative owners and publish only complete checked objects. No deletion or
   rollback API is implied.
 
-Missing work includes a bounded coherent-global-outside query, checked direct
-patch staging and its footprint test, proposal operators, and a small policy
-loop tying their actual value/cost to admission. Reuse the existing inside
+The bounded one-port outside owner, checked additive three-block patch staging
+and footprint tests are now implemented; see the d1 execution record below.
+Missing work includes preparation reuse, richer proposal banks, lazy exterior
+refinement and a small policy loop tying actual value/cost to admission. Reuse the existing inside
 kernel, additive repair, original response basis, Source embeddings, merger,
 finite providers and publication checks. Keep small compiled interfaces and
 libogi ownership/allocation conventions. Do not introduce an authority/proof
@@ -339,6 +340,54 @@ and provisional rather than destructive grouping are required.
 
 See [the actual results and limits](../ogi-phylo-results/grammar-native-exactness.62f4xx2c/RESULTS.md)
 and [the reproducible test](tests/grammar_native_exactness_original/README.md).
-This completes stage one for that finite universe. The production outside
-query, direct staging, cost-aware controller and scaling questions above remain
-future work; no startmat score or performance improvement follows from it.
+This completed stage one for that finite universe. Native outside queries and
+direct staging followed in the d1 record below; the cost-aware controller and
+scaling questions remain future work. No startmat score or performance
+improvement follows from the first-stage result.
+
+## Native one-port d1 experiment — 2026-11-22
+
+Stage two now has a working Native consumer. The public
+[outside owner](include/ogi_phylo/native_grammar_outside.hpp) enumerates coherent
+ancestor/sibling responses for one actual strict proper parent/group port,
+copies the complete original weighted pattern basis, and prices only requested
+regional profiles. It retains actual Source-edge contexts, enforces chart
+incarnation/generation and finite lifetime limits, and distinguishes partial
+attained upper bounds from exact completion. Construction currently enumerates
+the bounded outside frontier before queries; lazy exterior refinement remains
+future work.
+
+The [patch owner](include/ogi_phylo/native_grammar_patch.hpp) adds either
+three-block reassociation using whole existing families, exact leaf partitions
+and compatible nodes. All old records/parses survive. Canonical reuse requires
+sufficient existing alternatives; unsupported collisions refuse. It emits
+owned selected-edge trees for fresh whole assignment and verification.
+The [experiment caller](tools/larch3_grammar_experiment.cpp) keeps an immutable
+Base inside chart and a separate retained repair owner, so produced regional
+profiles are priced before checked additive root repair.
+
+On the frozen current d1 grammar at 11,870, the preregistered geometry rule chose
+one 120-leaf port with two actual proposals. All 3 regional queries were exact;
+completed scores 11,889 / 12,176 / 11,886 predicted the unchanged whole minimum 11,870
+at both successive repairs. The same-clade/frozen-witness SPR control also
+retained 11,870, stopping at its incremental phase cap. All old Source parses,
+original named observations/reference and independently scored whole witnesses
+survive. No unrestricted optimum, exhaustive search or score gain is claimed.
+
+This port retained only one outside response. The 3 cached queries took 64.604 us
+after 3.658 ms outside preparation, but required local extraction and cold
+profiles brought outside pricing to at least 271.002 ms plus unseparated basis
+preparation, versus 160.114 ms for retained root mapping/repair. Both Source patch
+copies cost another 357.999 ms shared by the pricing comparison. Cheap cached
+queries alone do not establish affordable global search.
+
+The next implementation target is reuse of regional profiles and structural
+patch preparation across a larger useful bank, then a preregistered port/bank
+selection exposing several coherent outside responses. Preserve exact root
+repair as the integration check and retain a bounded neutral/joint allowance.
+Do not default to this producer or broaden to a global quotient/controller on
+the strength of this one-context, two-edit result. Relevant Release, ASan/leak
+detection and UBSan tests plus both caller modes pass on bounded fixtures.
+
+See [full d1 records, costs, limits and the preserved reporting repair](../ogi-phylo-results/d1-grammar-native.1rvm0tcf/RESULTS.md)
+and [caller usage](tools/GRAMMAR-EXPERIMENT.md).

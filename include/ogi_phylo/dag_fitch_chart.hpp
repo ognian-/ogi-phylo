@@ -173,6 +173,7 @@ struct dag_fitch_chart_witness_metrics {
 // advance/solve enumeration stop it terminally. No completed tuple/pattern or node setup is replayed/refilled.
 class dag_fitch_chart {
   struct state;state* state_{};memory_budget* memory_{};
+  uint64_t incarnation_{1};
   bool initialize_impl(const graph&,const graph&,memory_budget&,memory_budget&,
       dag_fitch_chart_limits,const dag_fitch_chart_boundary*,dag_fitch_chart_metrics&,error&,uint64_t=__UINT64_MAX__) noexcept;
   bool materialize_impl(graph&,const load_options&,memory_budget&,dag_fitch_chart_witness_metrics&,error&,
@@ -257,6 +258,13 @@ class dag_fitch_chart {
   bool extend_source(const graph& new_source,memory_budget& scratch,dag_fitch_chart_extension_limits,
       dag_fitch_chart_metrics&,error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;
   bool inspect(dag_fitch_chart_metrics&,error&) const noexcept;
+  // Identity within this live chart object's lifetime. Every reset invalidates
+  // captured values, including an identical reinitialization at the same graph
+  // addresses. The object must still outlive consumers; this is not ownership
+  // or score authority. Zero permanently refuses initialization on exhaustion.
+  uint64_t incarnation() const noexcept {return incarnation_;}
+  // Allocation-provider identity only; no lifetime/readiness/score authority.
+  bool is_owner_provider(const memory_budget& provider) const noexcept {return memory_==&provider;}
   // Reference-objective pattern basis for ordinary tension consumers; false
   // for fixed-exterior charts. Exact graph identities, not generation checks.
   // Callers keep both borrowed graphs immutable until reset/destruction.
@@ -286,6 +294,11 @@ class dag_fitch_chart {
   bool copy_frontier(uint64_t source_node,uint64_t first,dag_fitch_chart_frontier_row*,size_t capacity,size_t& copied,error&) const noexcept;
   bool copy_profile(uint64_t source_node,uint64_t row,uint64_t first_pattern,dag_fitch_chart_profile_cell*,size_t capacity,size_t& copied,error&) const noexcept;
   bool copy_choices(uint64_t source_node,uint64_t row,uint64_t first_choice,dag_fitch_chart_choice_row*,size_t capacity,size_t& copied,error&) const noexcept;
+  // Follow the exact immutable derivation named by a returned CHILD_STATE,
+  // including retained seeds/history absent from the current child frontier.
+  // IDs belong only to this chart incarnation/current Source generation. Same
+  // pure-copy/failure-preservation contract as copy_choices; no score authority.
+  bool copy_state_choices(uint64_t state_id,uint64_t first_choice,dag_fitch_chart_choice_row*,size_t capacity,size_t& copied,error&) const noexcept;
   // Fresh owned SOURCE-CG parse, sampler-compatible runtime source IDs. Its
   // stored cost can exceed best_score: consumer freshly Fitch-reassigns/verifies.
   // Fixed-exterior mode still emits ONLY this local Source-CG parse, with its

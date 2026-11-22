@@ -481,6 +481,7 @@ bool dag_fitch_chart::state::consider_root(uint64_t edge_id,uint64_t candidate,c
 dag_fitch_chart::~dag_fitch_chart(){reset();}
 void dag_fitch_chart::reset() noexcept {
  if(state_){state_->~state();memory_->deallocate(state_);}state_=nullptr;memory_=nullptr;
+ if(incarnation_)incarnation_=incarnation_==none?0:incarnation_+1;
 }
 bool dag_fitch_chart::initialize(const graph& source,const graph& observations,memory_budget& owner,
  memory_budget& scratch_memory,dag_fitch_chart_limits limits,dag_fitch_chart_metrics& out,error& err,uint64_t max_call_work) noexcept {
@@ -495,7 +496,7 @@ bool dag_fitch_chart::initialize_profiles(const graph& source,memory_budget& own
  dag_fitch_chart_limits limits,dag_fitch_chart_profile_basis input,dag_fitch_chart_metrics& out,error& err) noexcept {
  out=dag_fitch_chart_metrics{};err={};out.attempted=true;out.profile_basis=true;out.profile_offset=input.fixed_offset;
  const auto finite=[](uint64_t n) noexcept {return n&&n!=none;};uint64_t cells{};
- if(state_||&owner==&scratch||&owner==source.memory||&scratch==source.memory||
+ if(!incarnation_||state_||&owner==&scratch||&owner==source.memory||&scratch==source.memory||
     !finite(limits.max_work)||!finite(limits.max_combinations)||!finite(limits.max_states)||!finite(limits.max_patterns)||!finite(limits.max_nodes)||!finite(limits.max_edges)||
     !input.active_nodes||!input.active_count||input.active_count>source.nodes.size()||!input.terminal_nodes||!input.terminal_count||input.terminal_count>=input.active_count||
     (input.pattern_count&&!input.patterns)||input.fixed_offset==none||!checked_mul(input.pattern_count,input.terminal_count,cells)||cells!=input.mask_count||cells>__SIZE_MAX__||(cells&&!input.masks)){
@@ -532,7 +533,7 @@ bool dag_fitch_chart::initialize_impl(const graph& source,const graph& observati
   }
  }
  const auto finite=[](uint64_t n) noexcept {return n&&n!=none;};
- if(state_||&owner==&scratch_memory||&owner==source.memory||&owner==observations.memory||
+ if(!incarnation_||state_||&owner==&scratch_memory||&owner==source.memory||&owner==observations.memory||
     &scratch_memory==source.memory||&scratch_memory==observations.memory){
   out.status=dag_fitch_chart_status::invalid;out.stop=dag_fitch_chart_stop::invalid;
   return fail(err,errc::invalid_graph,0,"native DAG chart needs a fresh owner and distinct providers");}
@@ -1231,6 +1232,16 @@ bool dag_fitch_chart::copy_choices(uint64_t node,uint64_t row,uint64_t first,dag
   return fail(err,errc::invalid_graph,node,"chart choice page is unavailable");
  const auto& s=*state_;const auto& c=s.candidates[s.frontier_state(s.frontiers[node],row)];
  if(first>c.choice_count)return fail(err,errc::invalid_graph,first,"chart choice ordinal is unavailable");
+ const auto remaining=c.choice_count-first;const auto count=remaining<capacity?size_t(remaining):capacity;
+ for(size_t i=0;i<count;++i){const auto& choice=s.choices[c.choices_begin+first+i];
+  rows[i]={first+i,choice.edge,s.candidates[choice.state].source,choice.state};}
+ copied=count;err={};return true;
+}
+bool dag_fitch_chart::copy_state_choices(uint64_t state,uint64_t first,dag_fitch_chart_choice_row* rows,size_t capacity,size_t& copied,error& err) const noexcept {
+ if(!state_||!state_->m.initialized||state>=state_->candidates.size()||(!rows&&capacity))
+  return fail(err,errc::invalid_graph,state,"chart derivation choice page is unavailable");
+ const auto& s=*state_;const auto& c=s.candidates[state];
+ if(first>c.choice_count)return fail(err,errc::invalid_graph,first,"chart derivation choice ordinal is unavailable");
  const auto remaining=c.choice_count-first;const auto count=remaining<capacity?size_t(remaining):capacity;
  for(size_t i=0;i<count;++i){const auto& choice=s.choices[c.choices_begin+first+i];
   rows[i]={first+i,choice.edge,s.candidates[choice.state].source,choice.state};}

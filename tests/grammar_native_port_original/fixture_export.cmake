@@ -1,0 +1,4 @@
+# Root may include this separate optional smoke-input exporter registration.
+add_executable(grammar_native_fixture_export_original EXCLUDE_FROM_ALL
+  tests/grammar_native_port_original/fixture_export.cpp)
+target_link_libraries(grammar_native_fixture_export_original PRIVATE ogi_phylo)

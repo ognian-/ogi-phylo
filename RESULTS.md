@@ -23084,3 +23084,30 @@ responses. Original observations/reference, hard polytomies and repeated-column
 weights stay exact. This is a test-only prototype: no production outside cache,
 direct patch owner, new optimizer or large-data gain is claimed.
 [Reproduction, independent reviews, actual counts and limits](../ogi-phylo-results/grammar-native-exactness.62f4xx2c/RESULTS.md).
+
+## Native grammar outside queries and d1 experiment — 2026-11-22
+
+Implemented coherent one-port outside responses, additive three-block family
+patches and owned context emission, plus a bounded comparison caller. It uses
+the original complete weighted basis, immutable Source/Base chart, a separate
+retained repair owner, explicit partial/exact flags and finite lifetime limits.
+Independent Source/test review and Release/ASan with leaks/UBSan checks passed;
+the eight-leaf caller control predicts, repairs and materializes 7→6.
+
+The frozen current d1 Source at 11,870 produced two actual new alternatives at
+one exact 120-leaf port. All three queries completed exactly at 11,889, 12,176
+and 11,886; taking the minimum with the incumbent correctly matched 11,870 at
+both successive root repairs. The same-W/clade SPR control retained 11,870,
+ending at its incremental phase cap. Independent original-column checks prove
+old-span preservation, exact observations/reference and verified whole TOTAL/UA.
+The diagnostic new-context tree at 11,886 does not replace the 11,870 incumbent.
+
+One outside response survived at this port. Cached queries took 64.604 us, but
+local extraction, profiles and outside preparation raise pricing to at least
+271.002 ms plus unseparated basis work, versus 160.114 ms for retained repair.
+The complete direct experiment was 1.971 s including both pricing methods;
+this is not a search speedup. Reusing regional and structural preparation over
+a richer bank is the next concrete frontier. One actual duplicate-key reporting
+failure was preserved before a reviewed narrow repair and affected retries.
+[Actual records, qualification, limits and costs](../ogi-phylo-results/d1-grammar-native.1rvm0tcf/RESULTS.md),
+[direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md), [caller usage](tools/GRAMMAR-EXPERIMENT.md).
