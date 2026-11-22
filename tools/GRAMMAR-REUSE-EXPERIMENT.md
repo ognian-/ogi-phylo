@@ -183,3 +183,62 @@ both choice classification flags are false. Its following refresh and
 `admission_comparison` carry the exact Q; `admission_commit` classifies the actual
 strict or exploratory outcome. Demand choice already carries the ranked exact
 Q and those flags. Both arms still require fresh exact pricing before build.
+
+## Demand-directed donor generation
+
+`--generation directed --producer four --admission paired` compares two demand
+policies: `fixed_four_demand` uses the frozen four-block stream, while
+`directed_donors` constructs new root productions from complete donor families.
+Both arms use the same input and structurally selected proper port, bank 8 and
+at most two non-improving exploratory additions. Fixed generation remains the
+default; directed generation with `--admission demand` runs the donor arm alone.
+
+Each Current round prices up to 32 attached binary roots as COMPLETE regional
+functions through outside H. The best four exact observed roots by Q, then
+actual ID, supply the descendant union for donor discovery. Up to 256 distinct
+FULL child-alternative sets are retained, ranked by balanced leaf coverage and
+stable parent/clade IDs. Equal leaf sets alone do not identify a family. Up to
+256 complementary pairs generate one-join requests; their nonempty disjoint
+named-leaf sets must cover exactly the registered region. The best seed is the
+real identity/genome anchor. No shared canonical completion or salting occurs.
+
+Complete regional Q supplies the completion margin; H is never applied directly
+to a partial subset. Strict improvements lead, then at most two total
+non-improving additions may be explored. Unknown prefixes remain unresolved;
+truncated catalogues imply no global ranking or exhausted-search claim.
+Root and pair catalogues are regenerated after actual adoption.
+
+All preview/refresh/cold/actual full-function checks, H transfer, exact root
+repair and retained-best publication remain. Each arm's 6.4B WORK/30s includes
+its fresh repair bootstrap. Selection 1.2B/10s and refresh 400M, novelty 200M and
+publication 200M reserves are within that total, without refill. The directed
+owner has 2,336 shared attempts including at most 16 catalogue calls; memory
+roles/ceilings stay unchanged. Catalogue `families` counts retained families;
+`compatible_pairs` counts all exact covers before request truncation.
+
+With a verified input score U:
+
+```sh
+larch3-grammar-reuse-experiment SOURCE.pb WITNESS.pb REPORT.jsonl \
+  --output-prefix OUTPUT --producer four --generation directed --admission paired \
+  --expected-score U --min-leaves 16 --max-leaves 128 --geometry-limit 256 --bank 8
+```
+
+Outputs use `OUTPUT.fixed_four_demand.{family,context}.pb` and
+`OUTPUT.directed_donors.{family,context}.pb`; published contexts are verified
+retained best trees. New tags include `generation_policy`, `directed_catalogue`,
+`directed_seed_value`, `directed_seed_choice`, `directed_request`,
+`directed_generation` and `generation_summary`. Seed-stage recipe ordinals index
+root probes; scan/refresh ordinals index that round's generated tuples. Join by
+explicit arm/round/stage and actual coordinates. Represented seed trials grant
+no Source, witness or adoption authority; real built snapshots retain the
+existing pending-candidate contract.
+
+Read `trial_function`/`trial_value` by stage: `seed` prices existing attached
+roots, while `scan` prices generated joins. A seed price is not a newly proposed
+production. `directed_candidate.decision=represented|unsupported` may have no
+numeric price; its `UINT64_MAX` value is a sentinel, not a poor completed score.
+`complete=true` for a bounded catalogue does not cancel its truncation flags.
+The `generation_summary` clone difference counts actual constructed outputs;
+different generated spaces or zero eligible proposals do not establish a timing
+or score-yield improvement. [First bounded d1/d4 results](../../ogi-phylo-results/grammar-demand-donors.allykni7/RESULTS.md).

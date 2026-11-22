@@ -36,7 +36,8 @@ struct native_grammar_profile_bank_witness_report {
 // Whole Base frontiers are imported lazily. Actual appended nodes are composed
 // from complete actual child families using the existing binary Fitch kernel.
 // A checked materialized candidate may carry up to three binary connector
-// plans in child-before-parent order, including the older two-connector edits.
+// plans in child-before-parent order: one donor join, two legacy connectors,
+// or three four-block connectors.
 // Full-mask/minimum-aggregate-baseline dedup retains one exact derivation. Reused
 // canonical nodes keep their COMPLETE cached frontier, including extra choices.
 // No extraction, terminal observation plane, cold chart or synthetic future IDs.
@@ -66,7 +67,9 @@ struct native_grammar_profile_bank_witness_report {
 //
 // A checked preparation trial can be priced before a Source graph is built.
 // Its up to three typed binary joins use this same full original basis and
-// COMPLETE reused canonical frontiers. Trial masks/minimum baselines are numeric
+// COMPLETE reused canonical frontiers. Supported represented donor self-joins
+// may be priced as demand seeds using their full reused root frontier.
+// Trial masks/minimum baselines are numeric
 // functions only: no trial record enters an actual Source-node frontier or
 // grants an actual edge, witness or acceptance ID. Lifetime work/product/state/
 // choice caps include trials and never refill on discard. There is no promotion.

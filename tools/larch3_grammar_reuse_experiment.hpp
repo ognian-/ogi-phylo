@@ -215,11 +215,73 @@
 // trial_products,trial_choices,trial_composed_nodes,owner_current_bytes,
 // owner_peak_bytes. A terminal bank cap remains unknown/resource-limited;
 // another trial is refused without resetting/refilling or turning it fatal.
+// Directed donor generation: --generation fixed|directed (default fixed).
+// Directed requires --producer four and --admission demand|paired. Directed
+// paired compares TWO demand policies, arms fixed_four_demand/directed_donors,
+// not structural
+// first8 versus demand. Fixed generation/default/all historical modes remain.
+// Common port selection ranks geometry before Q and needs only an actual
+// attached proper binary root plus complete outside; no changed four probe or
+// nonempty frozen four bank is required. The fixed control may honestly be empty.
+// reuse_policy.minimum_changed_attachments=0 reports that common qualification.
+// Every CURRENT round enumerates<=32 attached binary roots ascending actualID;
+// represented donor_join self-trials price each COMPLETE FULL-R function via H.
+// An attached complete Q<V is an invariant failure, never a strict seed gain.
+// Only complete/exact observed seeds enter the best<=4 by Q,actualID; unknown
+// prefixes/truncation are explicit and imply no globally best seed claim.
+// Their descendant-union yields<=256 complete proper donor families, deduped by
+// exact child sets and ranked min(|D|,|R|-|D|) descending,parent/clade ascending;
+// <=256 ordinal i<j exact disjoint covers of R generate donor_join requests.
+// The best seed alone anchors every pair's actual metadata/genome; no salt.
+// Pair Q ranks completion margin V-1-Q descending (equivalently Q ascending),
+// then pair ordinal. Strict Q<V precedes<=2 TOTAL non-improving exploratory
+// adoptions. Accepted request keys persist<=8, and represented requests skip.
+// Root/pair regeneration and seed repricing happen after each actual adoption.
+// All prior preview/refresh/full-function/H/root/commit/publication checks hold.
+// Attempt cap=2336 (2320 descriptions/refresh/build +16 catalogue calls), all
+// sharing the same lifetime WORK; no new roles/ceilings or budget refills.
+// Artifacts: PREFIX.fixed_four_demand.{family,context}.pb and
+// PREFIX.directed_donors.{family,context}.pb; fixed-generation paths unchanged.
+// New schema: request tuples add U donor0_parent,donor0_clade,donor1_parent,
+// donor1_clade; producer S donor_join identifies generated joins. Trial stages
+// add S seed; raw_recipe there indexes roots, scan/refresh index that round's
+// directed_request records. Those tuples grant no frame/adoption authority.
+// generation_policy: S generation,control_arm,directed_arm; U root_cap,
+// seed_beam,donor_family_cap,donor_pair_cap,description_attempt_cap,
+// catalogue_call_cap,total_preparation_attempt_cap; B global_seed_claim(false).
+// directed_catalogue: S arm,stage(roots|donors); U round,preparation_generation,
+// preparation_revision,seeds,roots,visited_nodes,visited_groups,families,
+// duplicate_hits,pairs,compatible_pairs,requests,work,copy_bytes,set_node_visits,
+// set_ns,ns,error; B complete,unknown,family_truncated,request_truncated,
+// source_constructed(false).
+// directed_seed_value: S arm; U round,raw_recipe,root,current_before,exact_value;
+// B complete,exact,unknown,represented,existing_root_invariant_ok.
+// directed_seed_choice: S arm; U round,ordinal,root,exact_value,identity_anchor;
+// B seed_prefix_complete,global_seed_claim(false).
+// directed_request: S arm; U round,raw_recipe plus the full request tuple.
+// directed_candidate: S arm,completion_margin(signed decimal or emptyunknown);
+// U round,raw_recipe,current_before,exact_value; B complete,exact,unknown,
+// strict_eligible,used_key_skip. Margin is exact only when complete=true.
+// S decision adds used to changed|represented|unsupported|unavailable. A known
+// represented/unsupported/used decision may have no numerical price: complete
+// and exact are false, exact_value=UINT64_MAX, margin empty, unknown=false.
+// directed_seed_value also carries its full self-request tuple. Donor fields
+// are emitted only for donor_join requests; historical fixed tuples stay intact.
+// generation_summary: U fixed_four_demand_clone_outputs,
+// directed_donors_clone_outputs,saved_clone_outputs; B directed_uses_fewer_clones.
+// Observed clone differences are not a compulsory win or a global search proof.
+// Successful committed admissions still emit2 patch_comparison directions,
+// 1 profile_comparison,1 preview_actual_comparison,1 admission_comparison and
+// admission_commit. patch uses B complete, U recipe=nextacceptedproposalindex;
+// refused attempts can stop before later tags. Build-call counters include
+// attempted Native calls; clone counters count finalized nonempty Source
+// outputs even if a later validation/completion flag is false.
 namespace grammar_reuse_experiment {
 using namespace grammar_experiment;
 enum class structural_screen_mode : uint8_t {materialize,preflight,paired};
 enum class grammar_producer : uint8_t {three,four};
 enum class admission_mode : uint8_t {legacy,structural,demand,paired};
+enum class proposal_generation : uint8_t {fixed,directed};
 struct policy {
  options common{};
  uint64_t max_ports{4},screen_work{3200000000ULL},pair_work{6400000000ULL};
@@ -227,6 +289,7 @@ struct policy {
  structural_screen_mode screen_mode{structural_screen_mode::materialize};
  grammar_producer producer{grammar_producer::three};
  admission_mode admission{admission_mode::legacy};
+ proposal_generation generation{proposal_generation::fixed};
  native_grammar_port replay{};
 };
 struct extra_roles {

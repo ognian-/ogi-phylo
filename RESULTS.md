@@ -23227,3 +23227,39 @@ were held. Next target: use exact outside demand to generate productive bounded
 productions rather than merely rank the current skeleton stream.
 [Full protocol, costs, source/test qualification and independent checks](../ogi-phylo-results/grammar-profile-trial.qf1j8495/RESULTS.md),
 [direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md), [caller](tools/GRAMMAR-REUSE-EXPERIMENT.md).
+
+
+## Demand-directed cross-donor generation — 2026-11-22
+
+Added one checked binary root join over two complete actual donor families,
+with exact disjoint regional leaf coverage and full sufficient canonical reuse.
+Demand changes generation: complete outside prices select up to four attached
+root seeds, whose descendant union supplies bounded complementary donor pairs.
+Complete regional trials precede Source construction; Current refresh,
+trial/actual/cold functions, exact root repair and retained-best publication
+remain required. The new mode is opt-in; fixed generation remains the default.
+
+An independent finite grammar reaches whole score 2 from 3, beyond the fifteen
+forms at each original four-family root; its weighted/invariant variant reaches
+3 from 4. This is not a future-edit closure claim. All 36 focused Release,
+ASan/leak and nonrecovering-UBSan test/profile combinations pass. Two checker
+schema/serialized-origin failures were preserved before narrow affected-only
+repairs; numerical guards and production bytes were held.
+
+All four predeclared real comparisons continue both previous d1/d4 branches.
+Directed generation finds no supported new production: d1's seven pairs comprise
+five represented and two canonical-unsupported requests; d4 has one represented
+pair. Each donor catalogue truncates at 256 families. Complete numeric prices
+are existing-root seed probes, with no newly generated pair priced. All eight
+owned outputs independently retain 11,870/UA0 or 14,244/UA0, original states,
+reference, membership and every old parse. No score gain is claimed.
+
+With equal budgets and exploratory allowances, each fixed-four control adopts
+two exploratory macros/four actual Source outputs including cold controls;
+directed arms adopt none. Directed selection costs 6.493/4.530ms on d1 and
+0.589/0.574ms on d4. Paired process walls are 3.023/2.972s and 2.721/2.722s.
+These different proposal spaces do not demonstrate equal-efficacy timing wins.
+Next: bounded port screening for supported complementary novelty, then an
+interior fragment operator if missing proper subclades remain the limitation.
+[Protocol, costs, qualification and independent checks](../ogi-phylo-results/grammar-demand-donors.allykni7/RESULTS.md),
+[direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md), [caller](tools/GRAMMAR-REUSE-EXPERIMENT.md).

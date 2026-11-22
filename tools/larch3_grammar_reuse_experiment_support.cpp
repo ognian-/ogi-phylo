@@ -123,8 +123,9 @@ const char* admission_name(admission_mode mode) noexcept {return mode==admission
 uint64_t minimum_changes(const policy& p) noexcept {return p.producer==grammar_producer::four?1:4;}
 uint64_t minimum_outside_rows(const policy& p) noexcept {return p.producer==grammar_producer::four?1:2;}
 void request_fields(json_row& row,const native_grammar_patch_request& request) noexcept {
- row.s("producer",request.kind==native_grammar_patch_kind::four_block?"four":"three");row.u("parent",request.parent);row.u("clade",request.clade);row.u("root",request.root);row.u("nested_edge",request.nested_edge);
+ row.s("producer",request.kind==native_grammar_patch_kind::donor_join?"donor_join":request.kind==native_grammar_patch_kind::four_block?"four":"three");row.u("parent",request.parent);row.u("clade",request.clade);row.u("root",request.root);row.u("nested_edge",request.nested_edge);
  row.u("variant",uint64_t(request.reassociation));row.u("second_nested_edge",request.second_nested_edge);row.u("topology",request.topology);
+ if(request.kind==native_grammar_patch_kind::donor_join){row.u("donor0_parent",request.donors[0].parent);row.u("donor0_clade",request.donors[0].clade);row.u("donor1_parent",request.donors[1].parent);row.u("donor1_clade",request.donors[1].clade);}
 }
 bool parse_cli(int argc,char** argv,policy& p) noexcept {
  if(argc<4)return false;bool minimum_supplied=false,bank_supplied=false;
@@ -133,6 +134,7 @@ bool parse_cli(int argc,char** argv,policy& p) noexcept {
   if(!strcmp(key,"--replay-port")){if(!port_number(argv[i],p.replay))return false;p.replay_port=true;continue;}
   if(!strcmp(key,"--producer")){if(!strcmp(argv[i],"three"))p.producer=grammar_producer::three;else if(!strcmp(argv[i],"four"))p.producer=grammar_producer::four;else return false;continue;}
   if(!strcmp(key,"--admission")){if(!strcmp(argv[i],"legacy"))p.admission=admission_mode::legacy;else if(!strcmp(argv[i],"structural"))p.admission=admission_mode::structural;else if(!strcmp(argv[i],"demand"))p.admission=admission_mode::demand;else if(!strcmp(argv[i],"paired"))p.admission=admission_mode::paired;else return false;continue;}
+  if(!strcmp(key,"--generation")){if(!strcmp(argv[i],"fixed"))p.generation=proposal_generation::fixed;else if(!strcmp(argv[i],"directed"))p.generation=proposal_generation::directed;else return false;continue;}
   if(!strcmp(key,"--screen-mode")){if(!strcmp(argv[i],"materialize"))p.screen_mode=structural_screen_mode::materialize;else if(!strcmp(argv[i],"preflight"))p.screen_mode=structural_screen_mode::preflight;else if(!strcmp(argv[i],"paired"))p.screen_mode=structural_screen_mode::paired;else return false;continue;}
   uint64_t n{};if(!number(argv[i],n))return false;
   if(!strcmp(key,"--bank")){p.common.bank=n;bank_supplied=true;}else if(!strcmp(key,"--min-leaves")){p.common.min_leaves=n;minimum_supplied=true;}else if(!strcmp(key,"--max-leaves"))p.common.max_leaves=n;
@@ -143,13 +145,15 @@ bool parse_cli(int argc,char** argv,policy& p) noexcept {
  }
  if(p.producer==grammar_producer::four&&!minimum_supplied)p.common.min_leaves=16;
  if(p.admission!=admission_mode::legacy&&!bank_supplied)p.common.bank=8;
- return (p.admission==admission_mode::legacy||p.producer==grammar_producer::four)&&p.common.bank>=minimum_changes(p)&&p.common.bank<=(p.admission==admission_mode::legacy?16:8)&&p.common.min_leaves>=4&&p.common.min_leaves<=p.common.max_leaves&&p.common.max_leaves<=128&&
+ return (p.generation==proposal_generation::fixed||(p.producer==grammar_producer::four&&(p.admission==admission_mode::demand||p.admission==admission_mode::paired)))&&
+  (p.admission==admission_mode::legacy||p.producer==grammar_producer::four)&&p.common.bank>=minimum_changes(p)&&p.common.bank<=(p.admission==admission_mode::legacy?16:8)&&p.common.min_leaves>=4&&p.common.min_leaves<=p.common.max_leaves&&p.common.max_leaves<=128&&
   finite(p.common.discovery_limit)&&p.common.discovery_limit<=256&&finite(p.max_ports)&&p.max_ports<=4&&finite(p.screen_work)&&finite(p.pair_work)&&
   finite(p.common.discovery_work)&&finite(p.common.chart_work)&&finite(p.common.local_work)&&finite(p.common.outside_work)&&finite(p.common.scan_ns)&&p.common.expected_score!=none;
 }
 void usage_cli() noexcept {fputs("usage: larch3-grammar-reuse-experiment SOURCE WITNESS REPORT [--output-prefix PREFIX] [--screen-only]\n"
  "  --producer three|four (default three); four uses <=16 connected skeletons x15 forms\n"
  "  --admission legacy|structural|demand|paired (default legacy; new modes require four, bank defaults8/max8)\n"
+ "  --generation fixed|directed (default fixed; directed requires four and admission demand|paired)\n"
  "  --screen-mode materialize|preflight|paired (initial default materialize), --replay-port P:C\n"
  "  --screen-ports N (<=4), --bank N (three4..16/four1..16), --geometry-limit N (catalogue<=256; three also raw prefix)\n"
  "  --min-leaves N (>=4; defaults three4/four16), --max-leaves N (<=128)\n"
@@ -172,6 +176,7 @@ void preparation_event(report_file& out,const char* phase,uint64_t port,const na
  row.u("attempts",p.attempts);row.u("adoptions",p.adoptions);row.u("copy_bytes",p.copy_bytes);row.u("set_node_visits",p.set_node_visits);row.u("set_ns",p.set_ns);row.u("validation_ns",p.validation_ns);row.u("total_ns",p.total_ns);row.u("owner_peak_bytes",p.owner_peak_bytes);row.b("prepared",p.prepared);row.b("pending",p.pending);
  row.u("preflight_attempts",p.preflight_attempts);row.u("build_attempts",p.build_attempts);row.u("preflight_work",p.preflight_work);row.u("preflight_changed",p.preflight_changed);row.u("preflight_represented",p.preflight_represented);row.u("preflight_unsupported",p.preflight_unsupported);
  row.u("trial_attempts",p.trial_attempts);row.u("trial_work",p.trial_work);row.u("trial_changed",p.trial_changed);row.u("trial_represented",p.trial_represented);row.u("trial_unsupported",p.trial_unsupported);
+ row.u("catalogue_attempts",p.catalogue_attempts);row.u("catalogue_work",p.catalogue_work);
 }
 namespace {
 struct screen_decision_record {
@@ -339,7 +344,12 @@ bool screen(const graph& source,const graph& witness,const dag_fitch_chart& base
    if(edge.clade==last)continue;last=edge.clade;
    if(p.replay_port&&(parent!=p.replay.parent||edge.clade!=p.replay.clade))continue;if(p.replay_port)replay_exists=true;const auto leaves=info[edge.child].leaves;
    if(leaves<p.common.min_leaves||leaves>p.common.max_leaves||leaves>=total_leaves)continue;port_plan candidate{};
-   if(!recipes(source,info,parent,edge.clade,candidate,discovery,began,p,err))return false;if(!candidate.raw_count||(!p.replay_port&&candidate.raw_count<minimum_changes(p)))continue;
+   if(!recipes(source,info,parent,edge.clade,candidate,discovery,began,p,err))return false;
+   if(p.generation==proposal_generation::directed){candidate.root=none;
+    for(uint64_t at=0;at<node.outgoing_count;++at){if(!take(discovery,began,p,err))return false;const auto& alternative=source.edges[source.outgoing[node.outgoing_begin+at]];
+     if(alternative.clade==edge.clade&&source.nodes[alternative.child].kind==node_kind::inner&&info[alternative.child].groups==2&&(candidate.root==none||alternative.child<candidate.root))candidate.root=alternative.child;}
+    if(candidate.root==none)continue;candidate.leaves=info[candidate.root].leaves;
+   }else if(!candidate.raw_count||(!p.replay_port&&candidate.raw_count<minimum_changes(p)))continue;
    if(catalogue.size()==p.common.discovery_limit){result.geometry_prefix_capped=true;catalogue_done=true;break;}
    if(!catalogue.push(candidate,err))return false;
   }
@@ -365,8 +375,8 @@ bool screen(const graph& source,const graph& witness,const dag_fitch_chart& base
   if(!measured_outside.completed||!measured_outside.initialized)result.capped=true;
   if(!outside_qualifies&&!p.replay_port)continue;
   if(soft_stop(began,p.common))break;if(!work.remaining()){result.capped=true;break;}
-  if(p.admission!=admission_mode::legacy){bool eligible=false,capped=false;
-   if(!qualify_trial_port(source,candidate,screen_index,p,memory,extra,work,began,eligible,capped,out,err))return false;result.capped|=capped;
+  if(p.admission!=admission_mode::legacy){bool eligible=p.generation==proposal_generation::directed,capped=false;
+   if(!eligible&&!qualify_trial_port(source,candidate,screen_index,p,memory,extra,work,began,eligible,capped,out,err))return false;result.capped|=capped;
    if(outside_qualifies&&eligible){result.qualified=true;result.selected=candidate;
     json_row row{out.stream,out.okay,"selected_port"};row.u("parent",candidate.port.parent);row.u("clade",candidate.port.clade);row.u("source_root",candidate.root);row.u("witness_carrier",candidate.carrier);row.u("leaves",candidate.leaves);row.u("outside_rows",measured_outside.target_rows);row.u("raw_recipes",candidate.raw_count);row.b("trial_admission",true);row.b("source_constructed",false);row.b("score_read",false);return true;}
    continue;

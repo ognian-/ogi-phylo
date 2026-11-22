@@ -3,8 +3,9 @@
 
 namespace ogi_phylo {
 enum class native_grammar_reassociation : uint8_t {a_with_c,b_with_c};
-enum class native_grammar_patch_kind : uint8_t {three_block,four_block};
+enum class native_grammar_patch_kind : uint8_t {three_block,four_block,donor_join};
 enum class native_grammar_patch_stop : uint8_t {none,source_limit,output_limit,work_limit,memory_limit,cancelled,unsupported,invalid};
+struct native_grammar_patch_block {uint64_t parent{},clade{};};
 // ROOT is an actual child alternative of (PARENT,CLADE). NESTED_EDGE is an
 // actual ROOT -> INNER production. ROOT is a strict proper region, excluding
 // all-taxa roots and unary chains with the complete Source leaf set.
@@ -16,7 +17,13 @@ struct native_grammar_patch_request {
  native_grammar_reassociation reassociation{native_grammar_reassociation::a_with_c};
  native_grammar_patch_kind kind{native_grammar_patch_kind::three_block};
  uint64_t second_nested_edge{__UINT64_MAX__},topology{};
+ native_grammar_patch_block donors[2]{};
 };
+// DONOR_JOIN adds one binary root from two complete actual Current groups in
+// DONORS. They are nonempty/disjoint and cover exactly the captured proper
+// region. ROOT is an actual attached binary region root and anchors metadata
+// and its absolute genome. Donors retain every alternative. Sufficient
+// canonical reuse retains FULL extras; insufficient shared nodes refuse.
 // FOUR_BLOCK: nested_edge/second_nested_edge are an UNORDERED pair of actual
 // edges forming a connected rooted skeleton on ROOT and their two distinct
 // INNER children. All three connectors have two groups; selected edges occupy
@@ -29,7 +36,6 @@ struct native_grammar_patch_request {
 // are1/2/4/8. Descriptor tokens0..3 are blocks;4..6 are postorder rows, root6.
 struct native_grammar_four_block_form {uint8_t children[3][2]{};};
 bool native_grammar_four_block_topology(uint64_t,native_grammar_four_block_form&,error&) noexcept;
-struct native_grammar_patch_block {uint64_t parent{},clade{};};
 struct native_grammar_patch_limits {
  uint64_t max_source_nodes{1000000},max_source_edges{4000000};
  uint64_t max_output_nodes{1000003},max_output_edges{4000010},max_work{200000000};
@@ -79,6 +85,7 @@ struct native_grammar_patch_preparation_report {
  uint64_t generation{},nodes{},edges{},attempts{},adoptions{},work{},initialization_work{},build_work{};
  uint64_t preflight_attempts{},build_attempts{},preflight_work{},preflight_changed{},preflight_represented{},preflight_unsupported{};
  uint64_t trial_attempts{},trial_work{},trial_changed{},trial_represented{},trial_unsupported{};
+ uint64_t catalogue_attempts{},catalogue_work{};
  uint64_t copy_bytes{},set_node_visits{},set_ns{},validation_ns{},total_ns{},owner_current_bytes{},owner_peak_bytes{};
  bool attempted{},prepared{},pending{},trial{},cancelled{};
 };
@@ -107,7 +114,7 @@ struct native_grammar_patch_pending_view {
  const graph* base{};const graph* previous{};const graph* candidate{};
  uint64_t generation{},revision{},previous_nodes{},previous_edges{},parent{},clade{},root{},inner{},attachment_edge{};
  // All actual chosen connectors, child-before-parent, last ROOT. Legacy has2;
- // FOUR_BLOCK has3. Reused connectors expose FULL actual families.
+ // FOUR_BLOCK has3 and DONOR_JOIN has1. Reused connectors expose FULL actual families.
  native_grammar_patch_node_plan nodes[3]{};uint64_t node_count{};
  bool complete{},changed{},reused_root{},reused_inner{};
 };
@@ -137,6 +144,14 @@ struct native_grammar_patch_trial_view {
  // The root is the last join. No future Source node/edge IDs are exposed.
  uint64_t attachment_edge{__UINT64_MAX__};bool attachment_required{},complete{},changed{};
 };
+struct native_grammar_patch_catalogue_limits {uint64_t max_families{256},max_requests{256};};
+struct native_grammar_patch_catalogue_report {
+ native_grammar_patch_stop stop{native_grammar_patch_stop::none};
+ uint64_t generation{},revision{},seeds{},roots{},visited_nodes{},visited_groups{},families{},duplicate_hits{},pairs{},compatible_pairs{},requests{};
+ uint64_t work{},copy_bytes{},set_node_visits{},set_ns{},total_ns{};
+ uint64_t owner_current_bytes{},owner_peak_bytes{},query_entry_bytes{},query_exit_bytes{},query_peak_bytes{},output_current_bytes{},output_peak_bytes{};
+ bool attempted{},completed{},cancelled{},family_truncated{},request_truncated{};
+};
 
 // Base remains immutable/alive throughout this owner. Current snapshots are
 // only Base or this owner's successfully constructed outputs. Initialization
@@ -162,6 +177,9 @@ class native_grammar_patch_preparation {
   native_grammar_patch_report&,error&,ogi::stop_token,uint64_t,bool) noexcept;
  bool classify(const graph&,native_grammar_patch_request,memory_budget&,native_grammar_patch_preflight_report&,
   error&,ogi::stop_token,uint64_t,bool) noexcept;
+ bool catalogue(const graph&,const uint64_t*,size_t,bool,memory_budget&,memory_budget&,
+  native_grammar_patch_catalogue_limits,buffer<native_grammar_patch_request>&,
+  native_grammar_patch_catalogue_report&,error&,ogi::stop_token,uint64_t) noexcept;
  public:
  native_grammar_patch_preparation() noexcept=default;
  ~native_grammar_patch_preparation();
@@ -202,6 +220,29 @@ class native_grammar_patch_preparation {
   native_grammar_patch_preflight_report&,error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;
  bool is_trial_for(const graph& current,uint64_t revision) const noexcept;
  native_grammar_patch_trial_view trial_view() const noexcept;
+ // Owned actual-coordinate requests, no Source construction or numerical
+ // authority. ROOTS emits self-donor probes for attached proper binary roots,
+ // ascending actual root ID. DONORS accepts1..4 distinct actual attached
+ // binary seed roots covering captured R; the FIRST seed anchors every pair.
+ // It traverses all descendants, deduplicates complete groups by exact actual
+ // child sets, retaining the best MAX_FAMILIES by min(|D|,|R|-|D|) descending,
+ // then parent/clade ascending. Only nonempty proper subsets of R qualify.
+ // Pair order is lexicographic retained-family ordinal, i<j; only nonempty
+ // disjoint exact covers of R emit requests. Caps are positive and <=256.
+ // A successful complete bounded catalogue may be truncated; flags distinguish
+ // family/request truncation. Unknown work/memory/cancel/invalid failure returns
+ // false and preserves OUTPUT; refused prefixes remain charged. Config refusal
+ // also preserves REPORT/leases. OWNER/QUERY are finite and differ from each
+ // other and preparation/Base/Current providers; OUTPUT binds OWNER on success. Every admitted call
+ // revokes any trial, refuses a pending build, and consumes one shared attempt
+ // and lifetime WORK. Set traversal/growth/copies follow preflight accounting.
+ bool catalogue_roots(const graph& current,memory_budget& owner,memory_budget& query,
+  native_grammar_patch_catalogue_limits,buffer<native_grammar_patch_request>& output,
+  native_grammar_patch_catalogue_report&,error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;
+ bool catalogue_donors(const graph& current,const uint64_t* seed_roots,size_t seed_count,
+  memory_budget& owner,memory_budget& query,native_grammar_patch_catalogue_limits,
+  buffer<native_grammar_patch_request>& output,native_grammar_patch_catalogue_report&,
+  error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;
  bool adopt(const graph& candidate,error&) noexcept;
  void discard() noexcept;
  void reset() noexcept;

@@ -1,0 +1,4 @@
+add_executable(test_grammar_native_donor_original tests/grammar_native_donor_original/donor.cpp)
+target_link_libraries(test_grammar_native_donor_original PRIVATE ogi_phylo)
+add_test(NAME GrammarNativeDonor_Original COMMAND test_grammar_native_donor_original)
+set_tests_properties(GrammarNativeDonor_Original PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)

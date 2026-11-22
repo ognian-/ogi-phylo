@@ -665,3 +665,64 @@ checks; no global quotient, shared canonical completion or partition controller
 follows from these results alone.
 
 [Protocol, full costs, continued branches, reviews and independent checks](../ogi-phylo-results/grammar-profile-trial.qf1j8495/RESULTS.md).
+
+## Demand-directed cross-donor productions — 2026-11-22
+
+The implemented operator constructs one binary regional root from two complete actual
+families drawn from different grammar placements. Their exact named-leaf sets
+must be nonempty, disjoint and cover the registered proper region. The root uses
+a real attached root's identity/genome; sufficient canonical reuse retains its
+FULL actual alternatives. No shared cell is completed or identity salted.
+
+Demand now changes the source regions used for generation. Each Current round
+prices up to 32 actual attached root functions through the complete same-region
+outside H, selects at most four exact observed roots by Q/ID, and discovers donor
+families only in their descendant union. A bounded catalogue keeps distinct
+complete child-alternative sets and exact complementary pairs. New pair joins
+are priced as complete regional functions before Source construction. H is not
+a score oracle for partial subsets. The selected Current request is refreshed,
+then full actual/cold/function/H/root checks precede adoption and publication.
+
+The paired experiment compares the old fixed-four demand policy with directed
+donors under equal total budgets and exploratory allowances. It continues both
+retained d1/d4 branches explicitly. This is a bounded heuristic generator; unknown
+or truncated catalogues imply no globally best seed, exhausted search or future
+operator equivalence. [Execution scope and frozen inputs](../ogi-phylo-results/grammar-demand-donors.allykni7/TASK-PLAN.md),
+[caller contract](tools/GRAMMAR-REUSE-EXPERIMENT.md). The qualified results follow.
+
+The independent finite grammar test demonstrates a new parse beyond all fifteen
+four-family forms at each original root: the new donor join lowers its exact
+whole score from 3 to 2 (weighted/invariant variant 4 to 3). This claim concerns
+the original-root forms; it does not establish the closure under future edits.
+Complete trial/actual/cold functions and whole-root checks agree. All 36 focused
+Release/ASan-leak/nonrecovering-UBSan test/profile combinations pass. Two checker
+schema/serialized-origin failures were preserved and narrowly repaired; no
+production behavior changed after execution began.
+
+The four predeclared real runs continue both previous branches on d1 and d4.
+All eight owned outputs independently retain 11,870/UA0 or 14,244/UA0, every old
+parse, original observations/reference and witness membership. Directed donors
+make no new attachment. At the selected 120-leaf d1 port, 17/11 attached roots
+yield four selected seeds and seven donor pairs: five represented, two refused
+by insufficient canonical reuse. At the 123-leaf d4 port only one attached root
+and one represented pair qualify. All donor family catalogues retain a truncated
+256-family prefix. The reported complete numeric trials are seed probes;
+no new donor pair reaches numeric pricing. Unsupported pairs are unjudged.
+
+Both arms use the same two-exploration allowance. The fixed-four controls each
+admit two exploratory additions and construct four Sources including cold
+controls; directed arms construct none. Directed selection costs 6.493/4.530ms
+on d1 and 0.589/0.574ms on d4. These narrower, unproductive catalogues do not
+establish equal-efficacy speedups, better score yield or exhausted search.
+
+The next frontier is productive interface and fragment discovery. Screen a
+bounded set of proper ports for actual complementary donor diversity and
+supported new joins, then use exact whole-region completion margins to select
+where to spend numerical work. Retain neutral/joint exploration. If existing
+donors remain structurally exhausted in that bounded scope, introduce a small
+interior fragment operator that can create missing proper subclades, with its
+own exact-function, canonical-identity and affected-cone contract. A root join
+alone cannot create those subclades. Treat canonical-unsupported pairs separately
+from score rejections; shared-cell completion still requires a separate design.
+
+[Actual results, complete costs, continued branches and verification](../ogi-phylo-results/grammar-demand-donors.allykni7/RESULTS.md).
