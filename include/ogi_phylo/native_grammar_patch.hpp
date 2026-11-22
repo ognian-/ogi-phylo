@@ -59,8 +59,21 @@ struct native_grammar_patch_preparation_limits {
 struct native_grammar_patch_preparation_report {
  native_grammar_patch_stop stop{native_grammar_patch_stop::none};
  uint64_t generation{},nodes{},edges{},attempts{},adoptions{},work{},initialization_work{},build_work{};
+ uint64_t preflight_attempts{},build_attempts{},preflight_work{},preflight_changed{},preflight_represented{},preflight_unsupported{};
  uint64_t copy_bytes{},set_node_visits{},set_ns{},validation_ns{},total_ns{},owner_current_bytes{},owner_peak_bytes{};
  bool attempted{},prepared{},pending{},cancelled{};
+};
+enum class native_grammar_patch_decision : uint8_t {unavailable,changed,represented,unsupported};
+struct native_grammar_patch_preflight_report {
+ native_grammar_patch_decision decision{native_grammar_patch_decision::unavailable};
+ native_grammar_patch_stop stop{native_grammar_patch_stop::none};
+ uint64_t generation{},revision{},nodes{},edges{},added_nodes{},added_edges{};
+ // Existing actual IDs only. A newly required node is UINT64_MAX here.
+ uint64_t root{__UINT64_MAX__},inner{__UINT64_MAX__},attachment_edge{__UINT64_MAX__};
+ uint64_t work{},copy_bytes{},set_node_visits{},set_ns{},total_ns{};
+ uint64_t owner_current_bytes{},owner_peak_bytes{},query_entry_bytes{},query_exit_bytes{},query_peak_bytes{};
+ error rejection{};
+ bool attempted{},completed{},cancelled{},reused_root{},reused_inner{};
 };
 // Complete ranges in the ACTUAL immutable candidate's outgoing table, including
 // extra alternatives on a sufficient reused node.
@@ -100,6 +113,18 @@ class native_grammar_patch_preparation {
   error&,ogi::stop_token={}) noexcept;
  bool build(const graph& current,native_grammar_patch_request,graph& output,const load_options&,
   memory_budget& query,native_grammar_patch_report&,error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;
+ // Checked structural classification under captured graph caps. True means a
+ // complete changed/represented/unsupported decision; unsupported detail is in
+ // rejection and the error output is clear. False means cap/cancel/allocation
+ // or invalid input, never an unsupported prediction. No graph is constructed,
+ // finalized or staged. Existing pending leases refuse without modification.
+ // Decisions grant no score/adoption authority and no future node IDs. Build
+ // recomputes the shared plan and may meet narrower output/provider caps.
+ // Preflight and build each consume one shared attempt and lifetime WORK;
+ // scratch/interner growth and refused prefixes remain charged. An admitted
+ // preflight advances revision but leaves current/adoptable metadata unchanged.
+ bool preflight(const graph& current,native_grammar_patch_request,memory_budget& query,
+  native_grammar_patch_preflight_report&,error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;
  bool adopt(const graph& candidate,error&) noexcept;
  void discard() noexcept;
  void reset() noexcept;

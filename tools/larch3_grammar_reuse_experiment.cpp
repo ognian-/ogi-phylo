@@ -124,6 +124,8 @@ bool execute(const char* source_path,const char* witness_path,const policy& p,ro
   row.u("screen_soft_ns",p.common.scan_ns);row.u("pair_soft_ns",p.common.scan_ns);row.u("chart_work_per_owner",p.common.chart_work);row.u("cold_local_chart_work",p.common.local_work);row.u("outside_work_per_port",p.common.outside_work);
   row.u("outside_rows",4096);row.u("outside_products",1000000);row.u("outside_context_edges",1000000);row.u("profile_states",1000000);row.u("profile_products",1000000);row.u("profile_choices",4000000);
   row.u("reserved_bytes",memory.reservation()+extra.reservation());row.u("expected_score",p.common.expected_score);row.b("screen_only",p.screen_only);row.b("score_based_selection",false);row.b("external_input_membership_precheck_required",true);
+  row.s("screen_mode",p.screen_mode==structural_screen_mode::materialize?"materialize":p.screen_mode==structural_screen_mode::preflight?"preflight":"paired");row.b("replay_port",p.replay_port);if(p.replay_port){row.u("replay_parent",p.replay.parent);row.u("replay_clade",p.replay.clade);}
+  row.u("screen_materialize_attempt_cap",p.common.discovery_limit);row.u("screen_preflight_attempt_cap",p.common.discovery_limit+p.common.bank);
   row.s("pressure","cap1M(sum_ancestor max(incoming_count-1,0)+sum_noncontinuation_sibling_groups max(sum_Base_child_frontier_rows-1,0))");row.s("rank","pressure_desc,leaves_desc,parent_asc,clade_asc,representative_root_asc");}
  if(memory.reservation()+extra.reservation()>16*gib)return fail(err,errc::resource_limit,0,"reuse experiment reservation exceeds16GiB");
  if(!load(source_path,source,memory.source,out,"source",err)||!load(witness_path,witness,memory.witness,out,"witness",err)||!check_witness(source,witness,baseline,memory,p.common,out,err))return false;

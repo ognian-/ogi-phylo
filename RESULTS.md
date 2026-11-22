@@ -23139,3 +23139,33 @@ Source copying is the next measured target. One host diagnostic contract failure
 was preserved before a reviewed host-only correction and affected retry.
 [Protocol, raw costs, qualification and independent checks](../ogi-phylo-results/d1-grammar-reuse.dldqp1hw/RESULTS.md),
 [direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md), [caller](tools/GRAMMAR-REUSE-EXPERIMENT.md).
+
+
+## Checked grammar structural preflight — 2026-11-22
+
+Added a shared planner/preflight to skip represented and unsupported requests
+before Source construction/finalization, preserving the materializing control,
+canonical sufficiency and cumulative work/attempt/provider/revision/lease guards.
+The explicit paired caller checks ordered tuple/decision/reason/adoption parity
+and final Source spans. Review findings were repaired before new execution.
+All 18 affected CTest executions pass Release, ASan/leaks and nonrecovering UBSan,
+including attachment-only changes, flat/no-output/cap/lease cases, short replay
+and full preflight/paired profiles/outside/root/publication 7→6 controls.
+
+The continued d1 grammar retains every earlier addition. Its frozen 753:1 replay
+has 42 requests: 38 represented, 4 canonical-unsupported, 0 changed in both arms.
+No qualifying bank, new d1 profile/root repair or published artifact is claimed. Current
+span minimum 11,870 and retained witness 11,870/UA 0 are reconfirmed; original named
+observations/reference, literal states and Source membership match independently.
+
+Including initialization, materializing screening takes 4.972 s versus 44.544 ms
+preflight. It performs 38 finalized full Source clones versus 0; tracked copies
+are 481,446,742 versus 69,120 bytes, the latter all metadata initialization. The 42
+preflight calls take 0.508 ms after 43.687 ms initialization. Whole paired/control
+process wall 5.829 s/112.055 MiB peak RSS includes both arms, outside preparation,
+bootstrap/verification and Source comparisons; separate host check costs remain
+recorded. No standalone optimizer timing or new score gain is inferred.
+The next target is bounded direct proposals beyond the represented local stream,
+with preflight/cached demand pricing and full exact root/cost controls.
+[Protocol, accounting, qualification and independent checks](../ogi-phylo-results/d1-grammar-preflight.cj1ux4c9/RESULTS.md),
+[direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md), [caller](tools/GRAMMAR-REUSE-EXPERIMENT.md).

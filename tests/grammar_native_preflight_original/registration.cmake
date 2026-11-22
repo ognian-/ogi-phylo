@@ -1,0 +1,4 @@
+add_executable(test_grammar_native_preflight_original tests/grammar_native_preflight_original/preflight.cpp)
+target_link_libraries(test_grammar_native_preflight_original PRIVATE ogi_phylo)
+add_test(NAME GrammarNativePreflight_Original COMMAND test_grammar_native_preflight_original)
+set_tests_properties(GrammarNativePreflight_Original PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)

@@ -435,3 +435,63 @@ Release, ASan with leaks and UBSan. The repaired host-only optional-membership
 diagnostic does not change production or scientific results.
 
 See [actual protocol, costs, qualification and independent checks](../ogi-phylo-results/d1-grammar-reuse.dldqp1hw/RESULTS.md).
+
+
+## Checked structural screening
+
+The prepared patch owner now exposes a bounded preflight for one current
+Source and captured proper port. It uses the same structural planner as the
+materializing build: exact leaf partitions, origin-compatible canonical reuse,
+sufficient existing family alternatives, attachment/cycle checks and captured
+graph/physical-ID limits. A complete result distinguishes a changed structure,
+an already represented structure and an unsupported request. Invalid, cancelled,
+allocation-limited or work-limited trials supply no decision. Admission refusals
+preserve the caller's existing report, so the returned bool must always gate it.
+
+Preflight constructs no Source graph and grants no score, future-ID, pending
+lease or adoption authority. It may grow the bounded canonical set interner and
+uses scratch; all work, copies and owner growth remain charged. Probes and builds
+consume shared cumulative attempts and WORK. A changed request is rebuilt through
+the ordinary checked path before profile pricing, exact root repair and adoption.
+This deliberately recomputes a cheap plan rather than introducing a plan-token
+registry or speculative mutation/rollback machinery.
+
+The paired experiment retains materializing screening as an explicit control.
+Both paths consume identical raw requests and compare complete structural
+classification, unsupported reasons, changed attachment sequence and final
+Source spans. Skipped no-ops/refusals remain part of the declared prefix and
+all-in cost. Continuing an enriched Source must retain its previous additions;
+previous winners becoming represented is useful evidence, not a reason to reset
+or recount them. Fixed-port replay supplements catalogue selection without
+claiming a new global ranking.
+
+
+## Preflight result and next proposal frontier — 2026-11-22
+
+The continued 1,504-node/2,866-edge d1 Source retains all previous additions.
+At the frozen 753:1 port, all 42 raw requests agree between materializing and
+preflight screens: 38 represented, 4 canonical-unsupported, 0 changed. The final
+Sources agree in both directions. The current-span Base optimum and independent
+retained witness remain 11,870/UA 0. This is an exact structural/cost control;
+there is no qualifying changed bank, new d1 profile/root repair or publication.
+
+Full screening-arm time, including initialization, is 4.972 s materializing versus
+44.544 ms preflight; 38 finalized Source clones become 0. Tracked copies fall from
+481,446,742 bytes to 69,120 bytes, all remaining copies in initialization. The 42
+preflight calls take 0.508 ms after 43.687 ms initialization. Complete process wall
+is 5.829 s/112.055 MiB peak RSS, including both arms, outside preparation and
+bidirectional Source comparison; separate host verification costs are recorded.
+These paired phase observations do not establish a standalone optimizer speedup.
+Affected and new tests pass Release, ASan/leaks and UBSan, including qualified
+preflight/paired 7→6 integration beyond the zero-change d1 control.
+
+The next concrete target is a bounded proposal family that adds new compatible
+structure beyond this represented local three-block stream. Use preflight to
+avoid duplicate Source construction and cached exact boundary responses/demand
+margins to price affordable changes. Keep neutral/joint trials explicit and
+measure surviving responses and verified whole-score gain against all-in work.
+Four unsupported collisions and one tested port are not global exhaustion.
+Do not reset/recount previous additions, treat tension as gain, or introduce a
+general speculative edit registry/controller before this narrower experiment.
+
+[Protocol, raw costs, reviews and independent checks](../ogi-phylo-results/d1-grammar-preflight.cj1ux4c9/RESULTS.md).

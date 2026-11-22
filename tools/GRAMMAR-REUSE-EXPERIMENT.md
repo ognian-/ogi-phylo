@@ -20,6 +20,26 @@ qualifies only with at least two completed outside responses and four changed,
 distinct supported attachments from at most 256 raw recipes (bank cap 16).
 No-ops, unsupported collisions and caps remain explicit paid outcomes.
 
+`--screen-mode materialize|preflight|paired` selects structural screening.
+The experiment defaults to `materialize`; request `preflight` or `paired` explicitly.
+The materializing control builds/finalizes every supported request. Preflight
+uses the prepared owner's checked structural planner first and builds only
+changed requests. Paired screening executes independent lanes on the same raw
+stream, checks decisions and adoptions, and compares their final Source spans.
+A preflight decision supplies no score or adoption authority; a changed request
+still needs the ordinary checked build. Scratch/interner work, refusals and
+preparation remain charged. Each probe and build consumes a cumulative attempt;
+the fixed preflight allowance covers the raw prefix plus its changed-bank builds.
+
+`--replay-port P:C` restricts screening to that actual proper parent/group port
+in the current Source. It preserves the ordinary root/edge/reassociation order,
+including represented recipes, rather than resetting to an older grammar.
+Replay audits the structural prefix even when outside width or the changed
+bank is insufficient to qualify. Qualification still requires two complete
+outside responses and four changed attachments. A replay with no qualifying
+bank reports its control parity and costs, then stops without publishing an
+unselected private grammar.
+
 The discovery allowance is 100M WORK; screening has one cumulative 3.2B WORK
 allowance and a 30 s soft deadline. The selected pair has one cumulative 6.4B
 allowance and a separate 30 s soft deadline. Finite provider limits total below

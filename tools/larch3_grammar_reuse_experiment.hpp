@@ -19,13 +19,29 @@
 // all_owned_roles_retired. Optional P.family.pb is the owned final grammar and
 // P.context.pb a freshly assigned/independently verified whole Source-member
 // tree. Exit0 includes honest caps/noqualifier;1 semantic/IO/ownership;2 CLI.
+// --screen-mode materialize|preflight|paired controls structural screening
+// (materialize is the initial default). --replay-port P:C restricts the
+// catalogue to one actual proper Source port, preserving raw request order.
+// Paired screening uses independent serial owners on the same raw prefix.
+// screen_decision gives the full tuple, mode, complete decision and build flag.
+// screen_arm gives attempts/decision/build/clone counts and complete phase cost;
+// screen_mode_comparison gives complete/equal tuple+bank parity, and
+// screen_source_comparison gives bidirectional final grammar equality.
+// Unknown prefixes never grant complete parity. Qualification is unchanged.
+// Explicit replay audits the raw structural prefix even when outside width or
+// changed-count qualification fails; it does not authorize numerical queries
+// or publication for an unqualified port. Decision/mode fields are strings:
+// changed|represented|unsupported|unavailable and materialize|preflight.
 
 namespace grammar_reuse_experiment {
 using namespace grammar_experiment;
+enum class structural_screen_mode : uint8_t {materialize,preflight,paired};
 struct policy {
  options common{};
  uint64_t max_ports{4},screen_work{3200000000ULL},pair_work{6400000000ULL};
- bool screen_only{};
+ bool screen_only{},replay_port{};
+ structural_screen_mode screen_mode{structural_screen_mode::materialize};
+ native_grammar_port replay{};
 };
 struct extra_roles {
  memory_budget preparation{256*mib},profiles{256*mib};
