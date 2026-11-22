@@ -23063,3 +23063,24 @@ and four affected feedback checks; unchanged earlier checks retain their scope.
 
 See [the durable contract](SPR-CHART-DIRECTION.md#bounded-coupled-parent-contexts-implementation-contract)
 and [reviewed implementation, verification and matched evidence](../ogi-phylo-results/parent-context.apuoixy7/RESULTS.md).
+
+## Grammar-native direction and tiny exactness — 2026-11-22
+
+Added [the durable grammar-native search direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md):
+direct bounded production proposals, coherent typed outside responses, lazy
+lower/upper queries, provisional response groups, joint/neutral exploration and
+measured value/cost. Current production mechanisms and missing work are explicit.
+
+The first-stage finite experiment passes all 6,720 declared production additions
+over 3,600 grammar states and 480 response queries. Explicit compact `(C,S)`
+scores agree with full conditional vectors and independent whole-tree Sankoff
+plus exhaustive state assignments. All 3,615 positive graphs agree with the
+ordinary Native chart in Release, ASan/leak detection and UBSan; scope/type and
+malformed-input refusals pass. CTest integration also passes.
+
+The controls expose real coherence gaps, neutral joint complementarity,
+held-out distinctions and future-descendant differences after equal present
+responses. Original observations/reference, hard polytomies and repeated-column
+weights stay exact. This is a test-only prototype: no production outside cache,
+direct patch owner, new optimizer or large-data gain is claimed.
+[Reproduction, independent reviews, actual counts and limits](../ogi-phylo-results/grammar-native-exactness.62f4xx2c/RESULTS.md).

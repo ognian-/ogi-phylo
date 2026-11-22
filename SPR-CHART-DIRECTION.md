@@ -1,5 +1,10 @@
 # Larch3 direction: steer SPR toward affordable chart recombination
 
+For direct production proposals and coherent outside-response queries, follow
+[GRAMMAR-NATIVE-SEARCH-DIRECTION.md](GRAMMAR-NATIVE-SEARCH-DIRECTION.md).
+It extends this direction and supersedes SPR-only producer assumptions while
+retaining the finite-span, coherence, ownership and verification contracts.
+
 ## Status and priority
 
 This is the new Larch3 research and implementation direction. It supersedes
