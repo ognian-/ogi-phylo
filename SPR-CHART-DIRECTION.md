@@ -1247,3 +1247,57 @@ six full endpoint signatures independently pass; the checked59,446/UA2 winner
 comes from ordinary bootstrap SPR before feedback. The next enrichment target
 is the coupled parent/sibling context, retaining the existing ceilings and
 seeded topology allowance. See the linked evidence for exact scoped claims.
+
+## Bounded coupled parent contexts: implementation contract
+
+A fresh, complete, Source-bound comparison can find a changed child-port
+response whose actual parent function stays flat. Opt-in parent focus then
+requests the actual matched parent clade, including the triggering child's
+sibling groups. The parent's own siblings remain in the fixed exterior.
+Selection rechecks the child/parent/clade edge, proper inner parent, sibling
+groups and strict clade growth. It matches the complete parent clade to the
+current W using exact reference, named leaves and original observations;
+stored internal genomes and taxon counts cannot establish this placement.
+An unmatched parent is omitted, never replaced by a larger W LCA. Existing
+family search retains the whole sibling context at its actual incoming W
+attachment. Manual `chart_enrich` ROOTS remain strict about overlaps.
+
+Enable this separate policy with `--enrich-feedback-parent-context on` under
+`--enrich-global-feedback steer` and `--enrich-feedback-response on`.
+Parent focus defaults off; its Native policy defaults to two requests and a
+128-leaf ceiling. `--enrich-feedback-parent-leaves N` supplies a positive finite
+ceiling, narrowed by existing workspace, context, selection/regional extraction,
+boundary and local-search limits. It can deliberately exceed the ordinary child
+band, but raises no hard cap, chart allowance, provider limit or WORK budget.
+`off` and `observe` do not change producer selection; observe can report
+suggestions. Planning also requires retained mode, room for at least two
+selected candidates/prefix entries/attempts, and no explore-first bypass.
+
+Requested parents are protected/coalesced within the same combined prefix of
+at most64 candidates. Low ordinary nonrequested entries may be displaced;
+an ordinary seeded exploration opportunity is preserved. Actual W matching,
+deduplication, disjointness and existing finite attempt/WORK limits still decide
+which contexts run. A planned request is neither a matched carrier nor a search.
+
+After searching P, measure the incoming grandparent/group FAMILY envelope over
+all P/P-prime alternatives. A new alternative can improve that envelope while
+the old P vertex stays unchanged. Historical request-root bits join each trial's
+selected/focused/searched/completed parent records to remapped response slots;
+they confer no causal per-proposal credit or cross-generation identity. Exact
+Source loans transfer only with the admitted candidate and retire with that
+frame. Rejected, stale, unknown or resource-capped comparisons cannot steer.
+
+Reports separate suggestions, eligibility, matching, selection, paid search
+prefixes and bounded completion. Available response prefixes remain limited to
+their declared coverage; missing measurements are not flatness proofs. Local
+and joint chart results remain relative to their represented families. This
+policy guarantees no gain, full search, affordable frontier or unrestricted
+whole-Source optimum; whole TOTAL/actual-UA authority still requires the
+existing independent witness checks.
+
+`parent_eligible` counts structurally eligible request records, including a
+duplicate later marked `duplicate_parent`; `parent_in_prefix` counts distinct
+admitted parents. Read operative ceilings from the invocation policy. A trial
+that never evaluated feedback carries unavailable default payloads, which grant
+no policy or Source authority; produced decisions report their captured ceiling
+or the additionally narrowed ceiling of an active parent loan.

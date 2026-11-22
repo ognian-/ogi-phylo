@@ -227,6 +227,13 @@ bool workspace::prepare_native_enrichment_admission_policy(const native_enrichme
     case enrich_feedback_response_mode::on:checkpoint.response.enabled=true;break;
     default:return fail(err,errc::invalid_graph,0,"invalid checkpoint response-feedback mode");
   }
+  switch(controls.parent_context){
+    case enrich_feedback_response_mode::policy:break;
+    case enrich_feedback_response_mode::off:feedback.parent_context.enabled=false;break;
+    case enrich_feedback_response_mode::on:feedback.parent_context.enabled=true;break;
+    default:return fail(err,errc::invalid_graph,0,"invalid parent-context feedback mode");
+  }
+  if(controls.parent_leaves.supplied)feedback.parent_context.max_parent_leaves=controls.parent_leaves.value;
   switch(controls.update){
     case enrich_feedback_update_mode::policy:break;
     case enrich_feedback_update_mode::incremental:feedback.update=native_enrichment_feedback_update::incremental;break;
@@ -258,6 +265,21 @@ bool workspace::prepare_native_enrichment_admission_policy(const native_enrichme
   }
   if(!validate_native_enrichment_feedback_policy(feedback,err))return false;
   if(!feedback.max_checkpoints||!feedback.max_total_work)return true;
+  // Parent targets deliberately have their own band, but never enlarge the
+  // complete-part, fixed-context, local-search or workspace leaf ceilings.
+  if(feedback.parent_context.enabled&&checkpoint.response.enabled&&
+     feedback.mode==native_enrichment_feedback_mode::steer&&!policy.round.eager_reference&&
+     policy.round.selection.max_selected>=2&&policy.round.selection.candidates.max_parts>=2&&
+     policy.round.selection.max_attempts>=2&&!policy.round.selection.explore_first){
+    auto& leaves=feedback.parent_context.max_parent_leaves;const auto& round=policy.round;
+    const auto& region=round.retained_enrichment.portfolio.region;
+    if(!narrow(leaves,options_.max_search_leaves,err)||
+       !narrow(leaves,round.context.max_target_leaves,err)||
+       !narrow(leaves,round.selection.extraction.max_part_leaves,err)||
+       !narrow(leaves,region.extraction.max_part_leaves,err)||
+       !narrow(leaves,region.boundary.max_target_leaves,err)||
+       (region.enrich&&!narrow(leaves,region.enrichment.max_target_leaves,err)))return false;
+  }
   if(checkpoint.response.enabled&&
      (!narrow(checkpoint.response.max_work,checkpoint.max_work,err)||
       !narrow(checkpoint.response.max_patterns,checkpoint.chart.max_patterns,err)))return false;

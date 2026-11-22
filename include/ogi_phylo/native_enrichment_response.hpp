@@ -44,7 +44,12 @@ struct native_enrichment_response_observation {
 struct native_enrichment_response_slot_delta {
  // Batch co-observations along actual paths; no causal per-proposal credit or
  // whole-gain claim is inferred from a changed ancestor.
- uint64_t source_root{},parent{},clade{},hops{},paths{},observations{};
+ // REQUEST_ROOT_BITS ORs bit k for each REQUEST.roots[k] whose checked image
+ // is this actual Source slot's root. Bits use request order (k<8), not Source
+ // IDs; duplicate/folded selected roots share bits on a coalesced slot. This
+ // joined request relation grants no causal credit or current Source authority
+ // after the checked graph frame retires.
+ uint64_t source_root{},parent{},clade{},request_root_bits{},hops{},paths{},observations{};
  native_enrichment_response_change slot{},parent_function{};
  uint64_t ancestor_changes{},ancestor_new_profiles{},ancestor_cheaper_profiles{},deepest_changed{};
  bool complete{},propagated{},path_capped{};

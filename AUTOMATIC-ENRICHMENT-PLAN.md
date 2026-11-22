@@ -1432,3 +1432,16 @@ responses inside the existing candidate prefix while reserving seeded topology
 exploration. Paid baseline priming and all private/work caps remain explicit.
 See [the interface and scope](SPR-CHART-DIRECTION.md#selected-endpoint-capture-and-propagated-source-responses--2026-11-22)
 and [fresh qualification/evidence](../ogi-phylo-results/chart-propagation.ftoctmia/RESULTS.md).
+
+## Bounded parent/sibling context integration
+
+The [coupled-parent implementation contract](SPR-CHART-DIRECTION.md#bounded-coupled-parent-contexts-implementation-contract)
+adds an opt-in next target for a fresh changed-child-port/flat-parent response:
+search the actual matched parent clade, including the triggering child's
+sibling groups, within existing hard limits and a combined bounded prefix
+that preserves ordinary exploration.
+`--enrich-feedback-parent-context` defaults off; the separate parent leaf
+ceiling defaults128 and never raises search/chart/WORK allowances. Suggestions,
+actual searches and incoming P/P-prime family-envelope changes remain distinct
+historical observations. This is a span-relative policy contract; measured
+yield and qualification belong in their separate delivery records.

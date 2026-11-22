@@ -36,10 +36,16 @@ struct native_enrichment_checkpoint_policy {
  // receipt or extra allowance. Unknown caller holdings are never claimedzero.
  uint64_t caller_held_bytes{};bool caller_held_bytes_known{};
 };
+struct native_enrichment_parent_context_policy {
+ // Actual parent/sibling search suggestions, never whole-gain or membership.
+ bool enabled{};
+ uint64_t max_requests{2},max_parent_leaves{128};
+};
 struct native_enrichment_feedback_policy {
  native_enrichment_feedback_mode mode{native_enrichment_feedback_mode::off};
  native_enrichment_feedback_update update{native_enrichment_feedback_update::incremental};
  native_enrichment_checkpoint_policy checkpoint{};
+ native_enrichment_parent_context_policy parent_context{};
  // Active modes: max_checkpoints0..8 and total WORK0..UINT64_MAX-1;
  // zero disables that allowance. Cadence is positive finite, first trial due.
  uint64_t max_checkpoints{2},every_rounds{1},max_total_work{4000000000000ULL};
@@ -160,7 +166,7 @@ struct native_enrichment_feedback_input {
  uint64_t before_best{},candidate_best{},neutral_exploration_spent{},next_seed{};
  const graph* candidate_source{};
 };
-enum class native_enrichment_feedback_reason : uint8_t {none,off,observe,stale,unknown,measured_pressure,censored_pressure,predicted_pressure,neutral_exploration,neutral_defer,propagated_response};
+enum class native_enrichment_feedback_reason : uint8_t {none,off,observe,stale,unknown,measured_pressure,censored_pressure,predicted_pressure,neutral_exploration,neutral_defer,propagated_response,parent_context};
 struct native_enrichment_feedback_decision {
  native_enrichment_feedback_reason reason{native_enrichment_feedback_reason::none};
  uint64_t generation{},estimated_work{},estimated_peak_bytes{},next_selected{},next_outcomes{},next_seed{};
@@ -173,8 +179,15 @@ struct native_enrichment_feedback_decision {
  bool defer_neutral{},spend_neutral_exploration{};
  // Immediate EXACT candidate graph loan, usable only after that candidate is
  // admitted. Rejected candidate coordinates never steer a later Source.
+ // With no parent loan, MAX_PARENT_LEAVES reports the captured parent policy;
+ // an active parent loan reports its additionally narrowed hard ceiling.
  native_context_selection_preferences preferences{};
  bool response_available{},response_preferred{};
+ // Historical numeric suggestions grant no loan. Only exact-Source PREFERENCES
+ // can activate them after candidate admission; selection proves eligibility.
+ native_chart_part_parent_request parent_suggestions[native_chart_part_capacity]{};
+ uint64_t parent_suggested{},parent_suggestions_omitted{},parent_duplicates{};
+ bool parent_context_available{},parent_context_planned{};
 };
 // Pure heuristic only. NEXT starts from captured ceilings and may only narrow
 // them/choose a new deterministic seed; no owner/score/optimality authority is

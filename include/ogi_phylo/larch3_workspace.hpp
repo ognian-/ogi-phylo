@@ -3076,6 +3076,10 @@ struct enrich_feedback_options {
   enrich_feedback_update_mode update{enrich_feedback_update_mode::policy};
   enrich_feedback_fallback_mode fallback{enrich_feedback_fallback_mode::policy};
   enrich_feedback_response_mode response{enrich_feedback_response_mode::policy};
+  // Optional whole-parent requests use the same captured feedback controller.
+  // A separate leaf ceiling never raises ordinary extraction/search limits.
+  enrich_feedback_response_mode parent_context{enrich_feedback_response_mode::policy};
+  enrich_limit_override parent_leaves{};
   enrich_limit_override work{},owner_bytes{},role_bytes{},checkpoints{},every_rounds{},total_work{},soft_work{},soft_peak_bytes{};
   enrich_limit_override source_bytes{},session_calls{},session_work{};
 };

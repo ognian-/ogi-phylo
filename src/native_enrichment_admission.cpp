@@ -61,6 +61,30 @@ struct response_loans {
     }
   }
 };
+bool record_parent_targets(const native_enrichment_round_report& round,native_enrichment_admission_trial& trial,error& err) noexcept {
+  const auto& selection=round.selection;
+  if(selection.ranking.parent_requested>native_chart_part_parent_capacity||selection.count>native_chart_part_capacity)
+    return fail(err,errc::invalid_graph,0,"parent-context selection report extent differs");
+  trial.parent_requested=selection.ranking.parent_requested;
+  for(uint64_t i=0;i<trial.parent_requested;++i)trial.parent_requests[i]=selection.ranking.parent[i];
+  trial.parent_selection_complete=round.retained_path&&selection.completed;if(!trial.parent_selection_complete)return true;
+  for(uint64_t i=0;i<selection.count;++i){const auto& choice=selection.selected[i];
+    if(choice.structural.kind!=native_chart_part_kind::parent_context)continue;
+    auto& target=trial.parent_targets[trial.parent_target_count++];
+    target.selection_index=i;target.source_root=choice.source_root;target.original_w_carrier=choice.original_w_carrier;
+    target.trigger_child=choice.structural.trigger_child;target.trigger_clade=choice.structural.trigger_clade;
+    target.trigger_slot=choice.structural.trigger_slot;target.focused=choice.origin==native_context_selection_origin::parent_context;
+    const auto bit=uint64_t{1}<<i;trial.parent_selected_root_bits|=bit;if(target.focused)trial.parent_focused_root_bits|=bit;
+    const auto& region=round.retained_enrichment.preparation.regions[i];const auto& search=region.enrichment;
+    target.region_attempted=region.attempted;
+    if(!region.attempted||region.source_root!=choice.source_root||region.witness_carrier!=choice.original_w_carrier)continue;
+    target.search_attempted=search.attempted;target.search_prepared=search.prepared;target.search_completed=search.attempted&&search.completed;
+    target.starts=search.started;target.trials=search.trials;target.search_started=search.prepared&&search.started;
+    if(search.attempted)trial.parent_searched_root_bits|=bit;
+    if(target.search_completed)trial.parent_completed_root_bits|=bit;
+  }
+  return true;
+}
 } // namespace
 bool native_enrichment_admission_reservation(const native_enrichment_admission_policy& requested,
     uint64_t family_output_limit,uint64_t best_output_limit,uint64_t& bytes,uint64_t& bound,error& err,const native_enrichment_checkpoint_session* retained_session) noexcept {
@@ -220,6 +244,7 @@ bool run_admitted_native_enrichment(const graph& source,const graph& incumbent,
       run_native_enrichment_round(*current,chosen,families[slot],options(*fm[slot]),bests[slot],options(*bm[slot]),
         round_policy,report.last_round,problem,stop);
     const auto& round=report.last_round;uint64_t actual{};
+    if(!record_parent_targets(round,trial,err))return false;
     if(!actual_work(round,actual,err)||actual>bound||actual>policy.max_total_metered_work-report.metered_work){
       if(err.code==errc::none)fail(err,errc::invalid_graph,0,"admitted enrichment actual WORK exceeds captured bound");return false;
     }

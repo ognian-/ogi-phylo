@@ -23030,3 +23030,36 @@ are neutral, without a convergence or policy-gain claim. Final outputs preserve
 all original Source parses and reload after retirement. Next enrich coupled
 parent/sibling contexts at held budgets.
 [Implementation, controls, qualification and evidence](../ogi-phylo-results/chart-propagation.ftoctmia/RESULTS.md).
+
+## Bounded coupled parent-context enrichment — 2026-11-22
+
+Opt-in feedback now turns a complete changed-child-port/flat-parent observation
+into a bounded search of the actual matched parent clade, including the
+triggering child's sibling groups. Exact Source/W matching, all operative hard
+limits, protected useful child preferences and ordinary seeded exploration
+remain. Historical request-order bits connect actual parent selection/search
+to its incoming family envelope over all P/P-prime alternatives.
+
+The independent runtime control reaches whole TOTAL 1 / actual UA 0 from 2,
+while child-only search remains at 2. Its actual parent search completes four
+starts and 269 trials. Complete literal envelopes, whole scores, original-W
+membership, every old Source parse and output retirement/reload are checked.
+The weighted/invariant control independently proves 4→2. Two narrow production
+repairs honor disabled local-search caps and inherited one-target ceilings;
+unavailable report placeholders and physical-add history grant no authority.
+
+Matched startmat arms start from the preceding checked 59,446 / UA 2 witness
+with seed 43109, three rounds and held 200B chart WORK/2GiB owner and
+32MiB/256M response limits. Parent focus selects a 76-leaf clade outside the
+37:38 ordinary band and actually runs eight starts / 40,250 trials. Its incoming
+envelope stays unchanged. Both arms retain **59,446 / actual UA 2** and all old
+Source parses, with three exact post-proposal full-Source charts per arm.
+The parent search remains incomplete; later capped responses are unavailable.
+The neutral stop is not convergence. These controls establish activation,
+without a score or performance gain claim.
+
+Final Release, ASan with leak detection and UBSan each pass all six new checks
+and four affected feedback checks; unchanged earlier checks retain their scope.
+
+See [the durable contract](SPR-CHART-DIRECTION.md#bounded-coupled-parent-contexts-implementation-contract)
+and [reviewed implementation, verification and matched evidence](../ogi-phylo-results/parent-context.apuoixy7/RESULTS.md).

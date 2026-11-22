@@ -28,6 +28,14 @@ struct native_enrichment_admission_policy {
   uint64_t candidate_family_bytes{uint64_t{128}<<20},candidate_best_bytes{uint64_t{128}<<20};
   uint64_t aggregate_bytes{uint64_t{12}<<30};
 };
+struct native_enrichment_parent_context_target {
+ // Producer-input Source/W coordinates. ROOT bit is SELECTION_INDEX in this
+ // trial's response request, whose checked map grants the candidate binding.
+ uint64_t selection_index{},source_root{},original_w_carrier{},trigger_child{},trigger_clade{},trigger_slot{};
+ uint64_t starts{},trials{};
+ // Search completion is bounded native completion, not a full neighborhood.
+ bool focused{},region_attempted{},search_attempted{},search_prepared{},search_started{},search_completed{};
+};
 struct native_enrichment_admission_trial {
   uint64_t ordinal{},seed{},before_best{},candidate_best{},actual_ua{};
   uint64_t proposal_best{},proposal_actual_ua{},proposal_gain{},additional_chart_gain{};
@@ -44,6 +52,12 @@ struct native_enrichment_admission_trial {
   native_enrichment_admission_stop stop{native_enrichment_admission_stop::none};
   bool attempted{},checkpoint_available{},union_complete{},round_complete{};
   bool strict_gain{},neutral_admitted{},family_admitted{},best_retained{};
+  // Historical bounded joins, retaining no graph loans. Selection completion
+  // gates selected IDs; search facts never confer whole score or output scope.
+  native_chart_part_parent_report parent_requests[native_chart_part_parent_capacity]{};
+  native_enrichment_parent_context_target parent_targets[native_chart_part_capacity]{};
+  uint64_t parent_requested{},parent_target_count{},parent_selected_root_bits{},parent_focused_root_bits{},parent_searched_root_bits{},parent_completed_root_bits{};
+  bool parent_selection_complete{};
 };
 struct native_enrichment_admission_report {
   native_enrichment_admission_stop stop{native_enrichment_admission_stop::none};error deferred_error{};

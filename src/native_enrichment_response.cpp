@@ -301,12 +301,12 @@ struct native_enrichment_response_comparison::state {
   if(found==none)return invalid(w.e,"Source response port is not an actual Source parent/clade production",parent);
   return true;
  }
- bool add_slot(uint64_t root,uint64_t parent,uint64_t clade,uint64_t& output,response_meter& w) noexcept {
-  for(uint64_t i=0;i<result.slots;++i){if(!w.take())return false;const auto& slot=result.slot[size_t(i)];
-   if(slot.source_root==root&&slot.parent==parent&&slot.clade==clade){output=i;return true;}}
+ bool add_slot(uint64_t root,uint64_t parent,uint64_t clade,uint64_t request_root_bits,uint64_t& output,response_meter& w) noexcept {
+  for(uint64_t i=0;i<result.slots;++i){if(!w.take())return false;auto& slot=result.slot[size_t(i)];
+   if(slot.source_root==root&&slot.parent==parent&&slot.clade==clade){slot.request_root_bits|=request_root_bits;output=i;return true;}}
   if(result.slots>=limits.max_slots)return w.refuse(result.slots,"Source response slot allowance exhausted");
   uint64_t production{};if(!find_edge(*candidate,parent,root,clade,production,w))return false;
-  output=result.slots++;auto& slot=result.slot[size_t(output)];slot.source_root=root;slot.parent=parent;slot.clade=clade;
+  output=result.slots++;auto& slot=result.slot[size_t(output)];slot.source_root=root;slot.parent=parent;slot.clade=clade;slot.request_root_bits=request_root_bits;
   auto& owned_slot=slots[size_t(output)];
   if(!append_observation(output,root,0,none,true,clade,parent,clade,owned_slot.port,w)||
      !append_observation(output,parent,0,owned_slot.port,false,0,0,0,owned_slot.parent,w))return false;
@@ -332,13 +332,13 @@ struct native_enrichment_response_comparison::state {
   if(request.slot_count){
    for(uint64_t i=0;i<request.slot_count;++i){const auto& slot=request.slots[i];
     if(slot.source_root>=origin->nodes.size()||slot.parent>=origin->nodes.size())return invalid(w.e,"Source response explicit slot is outside its Source",i);
-    const auto root=candidate_node(slot.source_root);bool selected{};
-    for(uint64_t j=0;j<request.count;++j){if(!w.take())return false;if(roots[size_t(j)]==root)selected=true;}
-    if(!selected)return invalid(w.e,"Source response explicit slot does not belong to a selected root",i);
+    const auto root=candidate_node(slot.source_root);uint64_t request_root_bits{};
+    for(uint64_t j=0;j<request.count;++j){if(!w.take())return false;if(roots[size_t(j)]==root)request_root_bits|=uint64_t{1}<<j;}
+    if(!request_root_bits)return invalid(w.e,"Source response explicit slot does not belong to a selected root",i);
     uint64_t edge{};if(!find_edge(*origin,slot.parent,slot.source_root,slot.clade,edge,w))return false;
     const auto mapped=candidate_edge(edge);if(mapped>=candidate->edges.size())return invalid(w.e,"Source response origin edge map is invalid",edge);
     const auto& actual=candidate->edges[mapped];
-    if(!add_slot(root,candidate_node(slot.parent),actual.clade,request_slots[size_t(i)],w))return false;
+    if(!add_slot(root,candidate_node(slot.parent),actual.clade,request_root_bits,request_slots[size_t(i)],w))return false;
    }
   }else{
    for(uint64_t i=0;i<request.count;++i){const auto root=roots[size_t(i)];const auto& node=candidate->nodes[root];uint64_t branches{};
@@ -349,7 +349,7 @@ struct native_enrichment_response_comparison::state {
      if(duplicate)continue;
      if(branches>=limits.max_branches){for(uint64_t s=0;s<result.slots;++s){if(!w.take())return false;
        if(result.slot[size_t(s)].source_root==root)result.slot[size_t(s)].path_capped=true;}break;}
-     uint64_t slot{};if(!add_slot(root,edge.parent,edge.clade,slot,w))return false;++branches;
+     uint64_t slot{};if(!add_slot(root,edge.parent,edge.clade,uint64_t{1}<<i,slot,w))return false;++branches;
     }
     if(!node.incoming_count)return invalid(w.e,"Source response selected proper node has no incoming port",root);
    }

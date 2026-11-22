@@ -4,11 +4,29 @@
 namespace ogi_phylo {
 inline constexpr size_t native_chart_part_capacity=8;
 inline constexpr size_t native_chart_part_ranked_capacity=64;
+inline constexpr size_t native_chart_part_parent_capacity=8;
+enum class native_chart_part_kind : uint8_t {ordinary,parent_context};
+struct native_chart_part_parent_request {uint64_t child{},parent{},clade{},trigger_slot{};};
+struct native_chart_part_parent_requests {
+ const graph* source{};native_chart_part_parent_request requests[native_chart_part_parent_capacity]{};
+ uint64_t count{},max_leaves{128};
+ const uint64_t* protected_roots{};uint64_t protected_count{};
+};
+enum class native_chart_part_parent_eligibility : uint8_t {
+ eligible,invalid_coordinate,not_edge,parent_kind,sibling_groups,not_nested,leaf_cap,duplicate_parent,prefix_cap,no_ordinary_prefix
+};
 enum class native_chart_part_stop : uint8_t {none,source_limit,part_limit,work_limit,memory_limit,cancelled,invalid,unsupported};
 struct native_chart_part_selection_limits {uint64_t min_leaves{128},max_leaves{2048},max_parts{4},max_source_nodes{1000000},max_source_edges{4000000},max_work{100000000},multiplicity_cap{1000000};};
 // Child-group/alternative-edge counts are IMMEDIATE at this root;
 // alternative_edges=sum(group edge count-1), ranked descending.
-struct native_chart_part_choice {uint64_t source_root{},leaves{},child_groups{},alternative_edges{};native_grammar_price_count direct_combinations{},derivations{};};
+struct native_chart_part_choice {
+ uint64_t source_root{},leaves{},child_groups{},alternative_edges{};native_grammar_price_count direct_combinations{},derivations{};
+ native_chart_part_kind kind{native_chart_part_kind::ordinary};uint64_t trigger_child{__UINT64_MAX__},trigger_clade{__UINT64_MAX__},trigger_slot{__UINT64_MAX__};
+};
+struct native_chart_part_parent_report {
+ native_chart_part_parent_request request{};native_chart_part_parent_eligibility eligibility{native_chart_part_parent_eligibility::eligible};
+ uint64_t leaves{};bool eligible{},in_prefix{},child_band_bypassed{};
+};
 struct native_chart_part_selection_report {
  native_chart_part_stop stop{native_chart_part_stop::none};native_chart_part_choice selected[native_chart_part_capacity]{};validation_metrics source_validation{};
  uint64_t source_nodes{},source_edges{},source_leaves{},eligible{},count{},omitted{},work{},scratch_payload_bytes{};
@@ -23,6 +41,9 @@ struct native_chart_part_ranked_prefix_report {
  uint64_t source_nodes{},source_edges{},source_leaves{},eligible{},count{},omitted{},work{},scratch_payload_bytes{};
  uint64_t query_entry_bytes{},query_exit_bytes{},query_peak_bytes{},source_validation_ns{},selection_ns{},total_ns{};
  bool attempted{},source_validated{},completed{},truncated{},cancelled{};
+ native_chart_part_parent_report parent[native_chart_part_parent_capacity]{};
+ uint64_t ordinary_count{},parent_requested{},parent_eligible{},parent_in_prefix{},parent_leaf_caps{},parent_prefix_caps{},parent_prefix_evictions{};
+ bool parent_source_bound{},parent_focus_active{},parent_focus_inactive{};
 };
 // max_part_nodes/edges include the emitted synthetic UA/attachment. Report
 // selected_nodes/edges exclude them; output_nodes/edges add one. max_part_leaves
@@ -52,8 +73,15 @@ bool plan_native_chart_parts(const graph&,memory_budget&,native_chart_part_selec
  native_chart_part_selection_report&,error&,ogi::stop_token={}) noexcept;
 // Same exact scalar scan/ranking and no pattern preparation as the legacy
 // planner. Completed prefix may omit roots; TRUNCATED is no span certificate.
+// Optional exact-Source parent requests share this SAME scan and MAX_PARTS.
+// A requested root must be a proper INNER parent with >=2 child groups and an
+// actual parent/clade/child production, childLeaves<parentLeaves<allLeaves.
+// Parent MAX_LEAVES is independent of the ordinary child band. At least one
+// ordinary row remains; parents evict only lowest ordinary nonrequested rows.
+// Request children and bounded PROTECTED_ROOTS are retained when in the prefix.
+// Provenance is diagnostic; triggers and structural price grant no benefit.
 bool rank_native_chart_part_candidates(const graph&,memory_budget&,native_chart_part_selection_limits,
- native_chart_part_ranked_prefix_report&,error&,ogi::stop_token={}) noexcept;
+ native_chart_part_ranked_prefix_report&,error&,ogi::stop_token={},const native_chart_part_parent_requests* =nullptr) noexcept;
 // Complete closed descendant DAG, retaining alternatives/shared descendants once.
 // Proper INNER root only (exclude all-taxa alternate roots/unary chains too).
 // Extraction currently admits concrete singleton source records only.

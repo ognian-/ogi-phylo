@@ -122,6 +122,8 @@ void usage(FILE* out) {
     "  --enrich-feedback-update incremental|cold  retained repair or explicit cold reference\n"
     "  --enrich-feedback-fallback refuse|cold  explicit unsupported-update handling\n"
     "  --enrich-feedback-response on|off  opt-in typed checkpoint deltas/parent propagation under existing feedback mode\n"
+    "  --enrich-feedback-parent-context on|off  opt-in whole-parent/sibling targets; requires response+steer and exploration room\n"
+    "  --enrich-feedback-parent-leaves N  positive finite parent ceiling (default128), narrowed by existing search/extraction caps\n"
     "  --enrich-feedback-source-bytes N --enrich-feedback-session-calls N --enrich-feedback-session-work N  positive finite retained lifetime ceilings\n"
     "  --enrich-feedback-work N  per-checkpoint total metered-work cap (default 2000000000000)\n"
     "  --enrich-feedback-owner-bytes N  global chart owner, independent of local RF caps (default 2 GiB)\n"
@@ -580,6 +582,13 @@ int main(int argc, char** argv) {
       if(!strcmp(value,"on"))options.enrich_global_feedback.response=larch3::enrich_feedback_response_mode::on;
       else if(!strcmp(value,"off"))options.enrich_global_feedback.response=larch3::enrich_feedback_response_mode::off;
       else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--enrich-feedback-parent-context")) {
+      if(!strcmp(value,"on"))options.enrich_global_feedback.parent_context=larch3::enrich_feedback_response_mode::on;
+      else if(!strcmp(value,"off"))options.enrich_global_feedback.parent_context=larch3::enrich_feedback_response_mode::off;
+      else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--enrich-feedback-parent-leaves")) {
+      if(!number(value,numeric)||!numeric||numeric==__UINT64_MAX__){usage(stderr);return 2;}
+      options.enrich_global_feedback.parent_leaves={numeric,true};
     } else if (!strcmp(key,"--enrich-feedback-fallback")) {
       if(!strcmp(value,"refuse"))options.enrich_global_feedback.fallback=larch3::enrich_feedback_fallback_mode::refuse;
       else if(!strcmp(value,"cold"))options.enrich_global_feedback.fallback=larch3::enrich_feedback_fallback_mode::cold;

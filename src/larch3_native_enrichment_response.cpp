@@ -36,7 +36,26 @@ bool semantic_error(errc code) noexcept {return code==errc::invalid_graph||code=
 const char* selection_origin(native_context_selection_origin origin) noexcept {
   switch(origin){case native_context_selection_origin::coverage:return "coverage";
     case native_context_selection_origin::exploration:return "exploration";
-    case native_context_selection_origin::semantic:return "semantic";}return "invalid";
+    case native_context_selection_origin::semantic:return "semantic";
+    case native_context_selection_origin::parent_context:return "parent_context";}return "invalid";
+}
+const char* part_kind(native_chart_part_kind kind) noexcept {
+  switch(kind){case native_chart_part_kind::ordinary:return "ordinary";
+    case native_chart_part_kind::parent_context:return "parent_context";}return "invalid";
+}
+const char* parent_eligibility(native_chart_part_parent_eligibility eligibility) noexcept {
+  switch(eligibility){
+    case native_chart_part_parent_eligibility::eligible:return "eligible";
+    case native_chart_part_parent_eligibility::invalid_coordinate:return "invalid_coordinate";
+    case native_chart_part_parent_eligibility::not_edge:return "not_edge";
+    case native_chart_part_parent_eligibility::parent_kind:return "parent_kind";
+    case native_chart_part_parent_eligibility::sibling_groups:return "sibling_groups";
+    case native_chart_part_parent_eligibility::not_nested:return "not_nested";
+    case native_chart_part_parent_eligibility::leaf_cap:return "leaf_cap";
+    case native_chart_part_parent_eligibility::duplicate_parent:return "duplicate_parent";
+    case native_chart_part_parent_eligibility::prefix_cap:return "prefix_cap";
+    case native_chart_part_parent_eligibility::no_ordinary_prefix:return "no_ordinary_prefix";
+  }return "invalid";
 }
 const char* selection_rejection(native_context_selection_rejection rejection) noexcept {
   switch(rejection){case native_context_selection_rejection::none:return "none";
@@ -98,6 +117,15 @@ bool write_retained_enrichment_rows(FILE* output,const char* family_name,const n
   if(!p.retained_path)return true;
   const auto& s=p.selection;const auto& h=p.retained_enrichment;const auto& shared=h.preparation;const auto& j=p.retained_joint;
   const auto& limits=policy.selection;const auto& enrich=policy.retained_enrichment;const auto& joint=policy.retained_joint;
+  if(s.attempted_candidates>native_chart_part_ranked_capacity||s.count>native_chart_part_capacity||
+     s.ranking.parent_requested>native_chart_part_parent_capacity)return false;
+  uint64_t parent_matched{},parent_searched{};
+  for(uint64_t i=0;i<s.attempted_candidates;++i)
+    if(s.attempts[i].kind==native_chart_part_kind::parent_context&&s.attempts[i].matched)++parent_matched;
+  for(uint64_t i=0;i<s.count;++i){const auto& choice=s.selected[i];const auto& region=shared.regions[i];
+    if(choice.structural.kind==native_chart_part_kind::parent_context&&region.attempted&&
+       region.source_root==choice.source_root&&region.witness_carrier==choice.original_w_carrier&&region.enrichment.attempted)++parent_searched;
+  }
   ogi::io::stdio_row summary{output};
   if(!summary.begin(names.summary,family_name)||fprintf(output," scope=%s rank_scope=structural_heuristic rf_scope=invocation_fixed_scaffold_family",names.scope)<0||
       !detail::chart_seed_fields(summary,joint.chart,j.chart,"rf_chart_",consistent))return false;
@@ -115,6 +143,12 @@ bool write_retained_enrichment_rows(FILE* output,const char* family_name,const n
     {"semantic_requested",s.semantic_requested},{"semantic_in_prefix",s.semantic_in_prefix},
     {"semantic_attempted",s.semantic_attempted},{"semantic_selected",s.semantic_selected},
     {"semantic_outside_prefix",s.semantic_outside_prefix},{"preferences_source_bound",s.preferences_source_bound},
+    {"parent_requested",s.parent_requested},{"parent_eligible",s.parent_eligible},{"parent_in_prefix",s.parent_in_prefix},
+    {"parent_attempted",s.parent_attempted},{"parent_matched",parent_matched},{"parent_selected",s.parent_selected},{"parent_searched",parent_searched},
+    {"parent_caps",s.parent_caps},{"parent_unmatched",s.parent_unmatched},{"parent_overlaps",s.parent_overlaps},{"parent_duplicates",s.parent_duplicates},
+    {"parent_prefix_evictions",s.parent_prefix_evictions},{"parent_source_bound",s.parent_source_bound},
+    {"parent_focus_active",s.parent_focus_active},{"parent_focus_inactive",s.parent_focus_inactive},{"parent_focus_bypassed",s.parent_focus_bypassed},
+    {"ordinary_prefix_count",s.ranking.ordinary_count},{"parent_max_leaves",limits.preferences.max_parent_leaves},
     {"selection_work",s.work},{"ranking_work",s.ranking_work},{"ordering_work",s.ordering_work},{"selection_extraction_work",s.extraction_work},
     {"selection_matching_work",s.matching_work},{"selection_disjoint_work",s.disjoint_work},{"selection_validation_ns",s.extraction_validation_ns},{"selection_ns",s.total_ns},
     {"ranking_eligible",s.ranking.eligible},{"ranking_omitted",s.ranking.omitted},{"ranking_validation_ns",s.ranking.source_validation_ns},
@@ -168,12 +202,18 @@ bool write_retained_enrichment_rows(FILE* output,const char* family_name,const n
     {"rf_role_limit_bytes",joint.role_bytes},{"rf_retained_limit_bytes",joint.retained_bytes}
   };
   if(!fields(summary,values,sizeof(values)/sizeof(*values)))return false;
-  if(s.attempted_candidates>native_chart_part_ranked_capacity||s.count>native_chart_part_capacity)return false;
+  for(uint64_t i=0;i<s.ranking.parent_requested;++i){const auto& r=s.ranking.parent[i];ogi::io::stdio_row request{output};
+    if(!request.begin(names.parent_request,family_name)||fprintf(output," scope=%s eligibility=%s",names.scope,parent_eligibility(r.eligibility))<0)return false;
+    const field cells[]{{"ordinal",i},{"trigger_child",r.request.child},{"source_parent",r.request.parent},{"trigger_clade",r.request.clade},
+      {"trigger_slot",r.request.trigger_slot},{"leaves",r.leaves},{"eligible",r.eligible},{"in_prefix",r.in_prefix},{"child_band_bypassed",r.child_band_bypassed}};
+    if(!fields(request,cells,sizeof(cells)/sizeof(*cells)))return false;
+  }
   for(size_t i=0;i<s.attempted_candidates;++i){const auto& a=s.attempts[i];ogi::io::stdio_row candidate{output};
-    if(!candidate.begin(names.candidate,family_name)||fprintf(output," scope=%s origin=%s rejection=%s",names.scope,
-        selection_origin(a.origin),selection_rejection(a.rejection))<0)return false;
+    if(!candidate.begin(names.candidate,family_name)||fprintf(output," scope=%s origin=%s kind=%s rejection=%s",names.scope,
+        selection_origin(a.origin),part_kind(a.kind),selection_rejection(a.rejection))<0)return false;
     const field cells[]{
       {"ordinal",i},{"source_root",a.source_root},{"original_w_carrier",a.original_w_carrier},{"candidate_rank",a.candidate_rank},
+      {"trigger_child",a.trigger_child},{"trigger_clade",a.trigger_clade},{"trigger_slot",a.trigger_slot},
       {"matched",a.matched},{"selected",a.selected},{"extraction_work",a.extraction_work},{"matching_work",a.matching_work},{"disjoint_work",a.disjoint_work},
       {"code",uint64_t(a.problem.code)},{"offset",a.problem.offset}
     };
@@ -181,11 +221,15 @@ bool write_retained_enrichment_rows(FILE* output,const char* family_name,const n
   }
   for(size_t i=0;i<s.count;++i){const auto& choice=s.selected[i];const auto& g=shared.regions[i];const auto& local=h.local[i];
     const auto& search=local.search;const auto& retention=search.outcomes;ogi::io::stdio_row region{output};
-    if(!region.begin(names.region,family_name)||fprintf(output," scope=%s q_scope=historical_single_carrier_endpoint origin=%s",
-        names.scope,selection_origin(choice.origin))<0)return false;
+    if(!region.begin(names.region,family_name)||fprintf(output," scope=%s q_scope=historical_single_carrier_endpoint origin=%s kind=%s",
+        names.scope,selection_origin(choice.origin),part_kind(choice.structural.kind))<0)return false;
     const bool valid=consistent&&!semantic_error(shared.region_errors[i].code)&&!semantic_error(local.sink_error.code);
+    const bool matched_region=g.attempted&&g.source_root==choice.source_root&&g.witness_carrier==choice.original_w_carrier;
     const field cells[]{
       {"ordinal",i},{"source_root",choice.source_root},{"original_w_carrier",choice.original_w_carrier},{"candidate_rank",choice.candidate_rank},
+      {"trigger_child",choice.structural.trigger_child},{"trigger_clade",choice.structural.trigger_clade},{"trigger_slot",choice.structural.trigger_slot},
+      {"local_search_attempted",matched_region&&g.enrichment.attempted},{"local_search_prepared",matched_region&&g.enrichment.prepared},
+      {"local_search_completed",matched_region&&g.enrichment.attempted&&g.enrichment.completed},
       {"leaves",choice.structural.leaves},{"attempted",g.attempted},{"completed",g.completed},{"cancelled",g.cancelled||local.cancelled},
       {"local_q_available",valid&&h.local_q_available[i]},{"local_q",h.local_q[i]},
       {"local_ready",local.local_ready},{"offered",local.offered},{"delivered",local.delivered},
@@ -281,7 +325,7 @@ bool write_native_enrichment_response(FILE* output,const char* family_name,const
   if(!fields(row,values,sizeof(values)/sizeof(*values)))return false;
   if(p.selected>native_enrichment_max_targets||p.next_selected>native_enrichment_max_targets)return false;
   constexpr retained_enrichment_response_names retained_names{
-    "enrich_retained","enrich_selection_attempt","enrich_retained_region","enrich_retained_start","round_original_inputs"};
+    "enrich_retained","enrich_selection_attempt","enrich_retained_region","enrich_retained_start","round_original_inputs","enrich_parent_request"};
   if(!write_retained_enrichment_rows(output,family_name,r.policy,p,retained_names,rf_consistent))return false;
   if(!p.retained_path)for(size_t i=0;i<p.selected;++i){const auto& t=p.targets[i];const auto& s=t.search;ogi::io::stdio_row target{output};
     if(!target.begin("enrich_target",family_name))return false;

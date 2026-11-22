@@ -22,7 +22,9 @@ bool prepare_retained_round_policy(const native_enrichment_round_policy& request
     !finite(s.extraction.max_source_nodes)||!finite(s.extraction.max_source_edges)||!finite(s.extraction.max_part_nodes)||!finite(s.extraction.max_part_edges)||
     !finite(s.extraction.max_part_leaves)||!finite(s.extraction.max_work)||!finite(s.max_selected)||!finite(s.max_attempts)||s.max_attempts>native_chart_part_ranked_capacity||
     !finite(s.max_matching_work)||!finite(s.max_work)||s.preferences.count>native_chart_part_capacity||
-    s.preferences.exploration_slots>native_chart_part_capacity||(!s.preferences.source&&s.preferences.count))
+    s.preferences.exploration_slots>native_chart_part_capacity||s.preferences.parent_count>native_chart_part_parent_capacity||
+    (s.preferences.parent_count&&!finite(s.preferences.max_parent_leaves))||
+    (!s.preferences.source&&(s.preferences.count||s.preferences.parent_count)))
   return fail(err,errc::invalid_graph,0,"retained structural selection policy is invalid");
  auto& e=p.retained_enrichment.portfolio.region;auto& search=e.enrichment;
  if(e.enrich&&(!finite(c.max_trials)||!finite(c.max_accepts)||!finite(c.max_nni_steps)||!finite(c.sampled_targets)||
@@ -40,6 +42,14 @@ bool prepare_retained_round_policy(const native_enrichment_round_policy& request
  if(search.outcomes.max_count>1){narrow(search.outcomes.max_bytes,c.outcomes.max_bytes);narrow(search.outcomes.max_work,c.outcomes.max_work);narrow(search.outcomes.max_regret,c.outcomes.max_regret);}
  narrow(e.extraction.max_part_leaves,c.max_target_leaves);narrow(e.extraction.max_work,c.max_work);
  narrow(e.boundary.max_target_leaves,c.max_target_leaves);narrow(e.boundary.max_nodes,c.max_nodes);narrow(e.boundary.max_classes,c.max_classes);
+ if(s.preferences.parent_count){
+  // Parent contexts have their own finite band, but inherit every existing
+  // hard extraction/operative-search ceiling. The ordinary child band is unchanged.
+  const uint64_t caps[]{s.extraction.max_part_leaves,e.extraction.max_part_leaves,
+    e.boundary.max_target_leaves,c.max_target_leaves};
+  for(auto cap:caps)narrow(s.preferences.max_parent_leaves,cap);
+  if(e.enrich)narrow(s.preferences.max_parent_leaves,search.max_target_leaves);
+ }
  narrow(p.retained_enrichment.portfolio.witness.max_nodes,c.max_nodes);narrow(p.retained_enrichment.portfolio.witness.max_classes,c.max_classes);
  uint64_t ignored{};
  if(!native_context_enrich_reservation(p.retained_enrichment,p.retained_frame_bytes,ignored,err)||

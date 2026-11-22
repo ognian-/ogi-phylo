@@ -50,7 +50,8 @@ bool ranking_admission(const graph& source,memory_budget& query,native_chart_par
     finite(limits.max_source_nodes)&&finite(limits.max_source_edges)&&finite(limits.max_work)&&finite(limits.multiplicity_cap)&&finite(query.limit())&&&query!=source.memory;
 }
 bool rank_parts_impl(const graph& source,memory_budget& query,native_chart_part_selection_limits limits,
- native_chart_part_choice* selected,uint64_t capacity,native_chart_part_selection_report& report,error& problem,ogi::stop_token stop) noexcept {
+ native_chart_part_choice* selected,uint64_t capacity,native_chart_part_selection_report& report,error& problem,ogi::stop_token stop,
+ const native_chart_part_parent_requests* parents=nullptr,native_chart_part_ranked_prefix_report* augmented=nullptr) noexcept {
  if(!ranking_admission(source,query,limits,capacity))
   return fail(problem,errc::invalid_graph,0,"chart-part planner needs finite caps and distinct query");
  report={};problem={};report.attempted=true;report.source_nodes=source.nodes.size();report.source_edges=source.edges.size();report.query_entry_bytes=query.current();
@@ -78,6 +79,30 @@ bool rank_parts_impl(const graph& source,memory_budget& query,native_chart_part_
    }
   }
   if(rows[size_t(source.root)].leaves!=report.source_leaves)return m.invalid(source.root,"chart-part root cardinality differs from physical leaves");
+  native_chart_part_choice requested[native_chart_part_parent_capacity]{};uint64_t request_index[native_chart_part_parent_capacity]{},request_count{};
+  if(parents&&parents->count){
+   augmented->parent_requested=parents->count;augmented->parent_source_bound=true;
+   augmented->parent_focus_active=limits.max_parts>1;augmented->parent_focus_inactive=limits.max_parts==1;
+   for(uint64_t i=0;i<parents->count;++i){if(!m.take())return false;const auto& input=parents->requests[i];auto& result=augmented->parent[i];result.request=input;
+    using reason=native_chart_part_parent_eligibility;
+    if(input.child>=n||input.parent>=n){result.eligibility=reason::invalid_coordinate;continue;}
+    const auto& parent=source.nodes[input.parent];bool edge{};
+    for(uint64_t j=0;j<parent.outgoing_count;++j){if(!m.take())return false;const auto& production=source.edges[source.outgoing[parent.outgoing_begin+j]];
+     if(production.child==input.child&&production.clade==input.clade)edge=true;}
+    if(!edge){result.eligibility=reason::not_edge;continue;}
+    const auto& value=rows[size_t(input.parent)];result.leaves=value.leaves;
+    if(parent.kind!=node_kind::inner||input.parent==source.root){result.eligibility=reason::parent_kind;continue;}
+    if(value.groups<2){result.eligibility=reason::sibling_groups;continue;}
+    if(!rows[size_t(input.child)].leaves||rows[size_t(input.child)].leaves>=value.leaves||value.leaves>=report.source_leaves){result.eligibility=reason::not_nested;continue;}
+    if(value.leaves>parents->max_leaves){result.eligibility=reason::leaf_cap;++augmented->parent_leaf_caps;continue;}
+    result.eligible=true;++augmented->parent_eligible;result.child_band_bypassed=value.leaves<limits.min_leaves||value.leaves>limits.max_leaves;
+    bool duplicate{};for(uint64_t j=0;j<request_count;++j){if(!m.take())return false;if(requested[j].source_root==input.parent){duplicate=true;break;}}
+    if(duplicate){result.eligibility=reason::duplicate_parent;continue;}
+    requested[request_count]={input.parent,value.leaves,value.groups,value.alternatives,value.direct,value.derivations,
+     native_chart_part_kind::parent_context,input.child,input.clade,input.trigger_slot};request_index[request_count++]=i;
+    if(augmented->parent_focus_active&&result.child_band_bypassed)++report.eligible;
+   }
+  }
   for(uint64_t id=0;id<n;++id){
    if(!m.take())return false;const auto& row=rows[size_t(id)];
    if(id==source.root||source.nodes[id].kind!=node_kind::inner||row.leaves==report.source_leaves||row.leaves<limits.min_leaves||row.leaves>limits.max_leaves)continue;
@@ -86,6 +111,28 @@ bool rank_parts_impl(const graph& source,memory_budget& query,native_chart_part_
    if(slot==limits.max_parts)continue;const auto last=report.count<limits.max_parts?report.count:limits.max_parts-1;
    for(uint64_t k=last;k>slot;--k){if(!m.take())return false;selected[k]=selected[k-1];}
    if(!m.take())return false;selected[slot]=choice;if(report.count<limits.max_parts)++report.count;
+  }
+  if(augmented)augmented->ordinary_count=report.count;
+  if(parents&&parents->count&&augmented->parent_focus_active){
+   for(uint64_t i=0;i<request_count;++i){if(!m.take())return false;auto& result=augmented->parent[request_index[i]];
+    if(!augmented->ordinary_count){result.eligibility=native_chart_part_parent_eligibility::no_ordinary_prefix;++augmented->parent_prefix_caps;continue;}
+    uint64_t slot=none;
+    for(uint64_t j=0;j<report.count;++j){if(!m.take())return false;if(selected[j].source_root==requested[i].source_root){slot=j;break;}}
+    if(slot==none&&report.count<limits.max_parts){slot=report.count++;}
+    else if(slot==none&&augmented->ordinary_count>1){
+     for(uint64_t j=report.count;j;--j){if(!m.take())return false;const auto at=j-1;if(selected[at].kind!=native_chart_part_kind::ordinary)continue;bool protected_child{};
+      for(uint64_t k=0;k<parents->count;++k){if(!m.take())return false;
+       if(augmented->parent[k].eligible&&parents->requests[k].child==selected[at].source_root){protected_child=true;break;}}
+      for(uint64_t k=0;!protected_child&&k<parents->protected_count;++k){if(!m.take())return false;
+       if(parents->protected_roots[k]==selected[at].source_root)protected_child=true;}
+      if(!protected_child){slot=at;--augmented->ordinary_count;++augmented->parent_prefix_evictions;break;}}
+    }else if(slot!=none){if(augmented->ordinary_count>1)--augmented->ordinary_count;else slot=none;}
+    if(slot==none){result.eligibility=native_chart_part_parent_eligibility::prefix_cap;++augmented->parent_prefix_caps;continue;}
+    if(!m.take())return false;selected[slot]=requested[i];result.in_prefix=true;++augmented->parent_in_prefix;
+   }
+   for(uint64_t i=0;i<parents->count;++i)if(augmented->parent[i].eligible){
+    for(uint64_t j=0;j<report.count;++j){if(!m.take())return false;
+     if(selected[j].kind==native_chart_part_kind::parent_context&&selected[j].source_root==parents->requests[i].parent)augmented->parent[i].in_prefix=true;}}
   }
   report.omitted=report.eligible-report.count;report.truncated=report.omitted!=0;report.completed=true;return true;
  }();
@@ -98,11 +145,14 @@ bool plan_native_chart_parts(const graph& source,memory_budget& query,native_cha
  return rank_parts_impl(source,query,limits,report.selected,native_chart_part_capacity,report,problem,stop);
 }
 bool rank_native_chart_part_candidates(const graph& source,memory_budget& query,native_chart_part_selection_limits limits,
- native_chart_part_ranked_prefix_report& report,error& problem,ogi::stop_token stop) noexcept {
+ native_chart_part_ranked_prefix_report& report,error& problem,ogi::stop_token stop,const native_chart_part_parent_requests* parents) noexcept {
  if(!ranking_admission(source,query,limits,native_chart_part_ranked_capacity))
   return fail(problem,errc::invalid_graph,0,"chart-part prefix needs finite caps and distinct query");
+ if(parents&&parents->count&&(parents->source!=&source||parents->count>native_chart_part_parent_capacity||!finite(parents->max_leaves)||
+    parents->protected_count>native_chart_part_capacity||(parents->protected_count&&!parents->protected_roots)))
+  return fail(problem,errc::invalid_graph,0,"chart-part parent requests need this exact Source and finite bounds");
  report=native_chart_part_ranked_prefix_report{};native_chart_part_selection_report scan{};
- const bool okay=rank_parts_impl(source,query,limits,report.selected,native_chart_part_ranked_capacity,scan,problem,stop);
+ const bool okay=rank_parts_impl(source,query,limits,report.selected,native_chart_part_ranked_capacity,scan,problem,stop,parents,&report);
  report.stop=scan.stop;report.source_validation=scan.source_validation;
  report.source_nodes=scan.source_nodes;report.source_edges=scan.source_edges;report.source_leaves=scan.source_leaves;
  report.eligible=scan.eligible;report.count=scan.count;report.omitted=scan.omitted;report.work=scan.work;report.scratch_payload_bytes=scan.scratch_payload_bytes;
