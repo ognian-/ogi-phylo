@@ -53,5 +53,12 @@ class native_context_witness {
   // QUERY differs from the shared OWNER and both input graph providers.
   bool match_clade(const graph& local,memory_budget& query,uint64_t max_work,
       uint64_t& work,uint64_t& carrier,error&,ogi::stop_token={}) const noexcept;
+  // Same exact match over distinct reachable leaves below SOURCE_ROOT, without
+  // extracting a local graph. SOURCE is a finalized bounded graph whose
+  // ordinary observations the caller established; internal states have no
+  // matching authority. QUERY is finite and differs from OWNER and both graph
+  // providers. WORK includes the actual prefix on refusal or cancellation.
+  bool match_clade(const graph& source,uint64_t source_root,memory_budget& query,
+      uint64_t max_work,uint64_t& work,uint64_t& carrier,error&,ogi::stop_token={}) const noexcept;
 };
 } // namespace ogi_phylo

@@ -23111,3 +23111,31 @@ a richer bank is the next concrete frontier. One actual duplicate-key reporting
 failure was preserved before a reviewed narrow repair and affected retries.
 [Actual records, qualification, limits and costs](../ogi-phylo-results/d1-grammar-native.1rvm0tcf/RESULTS.md),
 [direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md), [caller usage](tools/GRAMMAR-EXPERIMENT.md).
+
+## Prepared grammar/profile reuse and richer d1 bank — 2026-11-22
+
+Added a revision-bound prepared Source patch owner, whole-family profile bank
+using the existing binary kernel, exact Source/root clade matcher and a paired
+caller. It retains canonical-node extras and exact supporting derivations while
+avoiding repeated local extraction/observation-plane construction in reuse mode.
+Release, ASan with leak detection and UBSan pass new reuse tests, affected earlier
+regressions and strict caller smoke (no-qualifier and rich exact 7→6 controls).
+
+Continuing the prior final d1 grammar, the declared structural screen selected
+one five-leaf port with three outside responses and four new attachments. All
+four cold/prepared bidirectional patch checks, complete cold/reused profile
+functions and exact whole-root repairs agree. D1 retains 11,870/UA0. Independent
+original-column checks confirm all old parses/observations/reference, whole
+scores and final membership; the selected neutral topology is outside the input
+span. One response won all queries; no broader context or search win follows.
+
+For this same bank, regional acquisition costs 102.913 ms cold versus 1.137 ms
+reused, including initialization. With selected outside construction/queries,
+pricing is 130.897 versus 29.121 ms; prepared Source calls plus initialization
+cost 546.984 versus 709.365 ms cold. Full screening still costs 3.797 s, mostly
+24 no-op clones (3.043 s / 304 MB copied). The complete paired/control process
+is 6.983 s, not a standalone optimizer timing. Cheap structural preflight before
+Source copying is the next measured target. One host diagnostic contract failure
+was preserved before a reviewed host-only correction and affected retry.
+[Protocol, raw costs, qualification and independent checks](../ogi-phylo-results/d1-grammar-reuse.dldqp1hw/RESULTS.md),
+[direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md), [caller](tools/GRAMMAR-REUSE-EXPERIMENT.md).

@@ -254,8 +254,10 @@ loop described here:
 
 The bounded one-port outside owner, checked additive three-block patch staging
 and footprint tests are now implemented; see the d1 execution record below.
-Missing work includes preparation reuse, richer proposal banks, lazy exterior
-refinement and a small policy loop tying actual value/cost to admission. Reuse the existing inside
+Prepared structural/profile reuse and a richer finite bank are now implemented;
+see the next execution record. Missing work includes cheap request preflight
+before Source copying, broader productive proposals, lazy exterior refinement
+and a small policy loop tying actual value/cost to admission. Reuse the existing inside
 kernel, additive repair, original response basis, Source embeddings, merger,
 finite providers and publication checks. Keep small compiled interfaces and
 libogi ownership/allocation conventions. Do not introduce an authority/proof
@@ -391,3 +393,45 @@ detection and UBSan tests plus both caller modes pass on bounded fixtures.
 
 See [full d1 records, costs, limits and the preserved reporting repair](../ogi-phylo-results/d1-grammar-native.1rvm0tcf/RESULTS.md)
 and [caller usage](tools/GRAMMAR-EXPERIMENT.md).
+
+## Prepared reuse and richer d1 bank — 2026-11-22
+
+The [prepared patch owner](include/ogi_phylo/native_grammar_patch.hpp) caches
+validated leaf partitions, canonical keys and genome origins across private
+cumulative additions. The [profile bank](include/ogi_phylo/native_grammar_profile_bank.hpp)
+imports complete Base frontiers, caches full families and accepted joins, and
+composes new connectors through the existing binary kernel. It preserves extra
+alternatives on reused canonical nodes, exact Source-edge derivations and
+nonrefilling finite budgets. Revision-bound pending leases and explicit
+adopt/discard prevent reused numeric IDs from naming discarded proposals.
+Source/root witness matching now avoids graph extraction solely for matching.
+
+The separate [paired caller](tools/GRAMMAR-REUSE-EXPERIMENT.md) retains cold
+Source construction and cold local charts as references. The continued d1
+grammar includes both previous additions. A preregistered, score-independent
+256-port catalogue/pressure rule selected a five-leaf actual port with three
+coherent outside responses. Of 30 raw recipes, 24 were represented/no-op,
+two refused canonical collisions and four produced distinct new attachments.
+All four bidirectional patch comparisons, full mask/minimum-B function checks
+and exact root repairs pass. D1 remains 11,870/UA0; the selected neutral topology
+is new to the input span. Only one outside response won these four queries, so
+profitable use of several contexts remains unestablished.
+
+On the same bank, regional acquisition including all extraction/basis/solve
+costs fell from 102.913 ms to 1.137 ms for bank initialization/imports/joins.
+Including selected outside preparation and queries gives 130.897 versus
+29.121 ms. Prepared Source construction, including its initialization, costs
+546.984 ms versus 709.365 ms cold. These are paired phase observations, not an
+end-to-end optimizer benchmark. Screening still costs 3.797 s, including
+3.043 s and 304 MB of copies for 24 no-ops. All screening, controls, bootstrap,
+publication and verification are included in the 6.983 s experimental process.
+
+The next concrete frontier is a cheap checked structural preflight that rejects
+represented/unsupported requests before full Source allocation/finalization,
+then broader bounded grammar proposals driven by cached exact responses and
+demand margins. Keep neutral/joint exploration explicit, compare full costs and
+retain exact root/whole-witness checks. Relevant Native and caller tests pass
+Release, ASan with leaks and UBSan. The repaired host-only optional-membership
+diagnostic does not change production or scientific results.
+
+See [actual protocol, costs, qualification and independent checks](../ogi-phylo-results/d1-grammar-reuse.dldqp1hw/RESULTS.md).

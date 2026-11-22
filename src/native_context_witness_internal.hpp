@@ -23,5 +23,6 @@ struct witness_data {
   bool initialize(memory_budget&,native_context_witness_limits,error&,ogi::stop_token) noexcept;
   bool find_leaf(const graph&,uint64_t,uint64_t&,context_work&) const noexcept;
   bool match_clade(const graph&,memory_budget&,uint64_t,uint64_t&,uint64_t&,error&,ogi::stop_token) const noexcept;
+  bool match_clade(const graph&,uint64_t,memory_budget&,uint64_t,uint64_t&,uint64_t&,error&,ogi::stop_token) const noexcept;
 };
 } // namespace ogi_phylo::native_context_detail

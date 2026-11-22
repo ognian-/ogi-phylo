@@ -53,6 +53,67 @@ bool patch_native_grammar(const graph& source,native_grammar_patch_request,
  graph& output,const load_options&,memory_budget& query,native_grammar_patch_limits,
  native_grammar_patch_report&,error&,ogi::stop_token={}) noexcept;
 
+struct native_grammar_patch_preparation_limits {
+ uint64_t max_nodes{1000000},max_edges{4000000},max_work{3200000000ULL},max_attempts{256};
+};
+struct native_grammar_patch_preparation_report {
+ native_grammar_patch_stop stop{native_grammar_patch_stop::none};
+ uint64_t generation{},nodes{},edges{},attempts{},adoptions{},work{},initialization_work{},build_work{};
+ uint64_t copy_bytes{},set_node_visits{},set_ns{},validation_ns{},total_ns{},owner_current_bytes{},owner_peak_bytes{};
+ bool attempted{},prepared{},pending{},cancelled{};
+};
+// Complete ranges in the ACTUAL immutable candidate's outgoing table, including
+// extra alternatives on a sufficient reused node.
+struct native_grammar_patch_group_plan {uint64_t clade{},outgoing_begin{},outgoing_count{};};
+struct native_grammar_patch_node_plan {
+ uint64_t node{},genome_origin{};native_grammar_patch_group_plan groups[2]{};bool appended{};
+};
+struct native_grammar_patch_pending_view {
+ const graph* base{};const graph* previous{};const graph* candidate{};
+ uint64_t generation{},revision{},previous_nodes{},previous_edges{},parent{},clade{},root{},inner{},attachment_edge{};
+ // INNER then ROOT: child-before-parent order for appended nodes.
+ native_grammar_patch_node_plan nodes[2]{};uint64_t node_count{};
+ bool complete{},changed{},reused_root{},reused_inner{};
+};
+
+// Base remains immutable/alive throughout this owner. Current snapshots are
+// only Base or this owner's successfully constructed outputs. Initialization
+// validates Source/observations/keys once. Build preserves all old prefixes and
+// changes only the captured proper port; arbitrary clones/adoption refuse.
+// Copying/finalization/output checks remain separately accounted. All numeric
+// caps are finite, captured once and cumulative across failures. Owner, query,
+// current and output providers differ (Base may equal current).
+// One pending output stays immutable/alive through adopt/discard. Build stages
+// and reserves the complete metadata delta; adopt allocates nothing and grants
+// no numerical score. Retire old current after both this and any chart adoption.
+// Discard leaves active metadata intact; speculative append-only set storage
+// and work remain charged until reset. Failed builds grant no pending view.
+class native_grammar_patch_preparation {
+ struct state;state* state_{};memory_budget* memory_{};uint64_t revision_{};
+ public:
+ native_grammar_patch_preparation() noexcept=default;
+ ~native_grammar_patch_preparation();
+ native_grammar_patch_preparation(const native_grammar_patch_preparation&)=delete;
+ native_grammar_patch_preparation& operator=(const native_grammar_patch_preparation&)=delete;
+ bool initialize(const graph& base,uint64_t parent,uint64_t clade,memory_budget& owner,
+  memory_budget& query,native_grammar_patch_preparation_limits,native_grammar_patch_preparation_report&,
+  error&,ogi::stop_token={}) noexcept;
+ bool build(const graph& current,native_grammar_patch_request,graph& output,const load_options&,
+  memory_budget& query,native_grammar_patch_report&,error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;
+ bool adopt(const graph& candidate,error&) noexcept;
+ void discard() noexcept;
+ void reset() noexcept;
+ bool usable() const noexcept;
+ bool is_for(const graph& current) const noexcept;
+ // Nonrepeating within this live owner, including reset/reinitialize and
+ // discarded builds. Exhaustion refuses new leases; consumers also bind owner.
+ uint64_t revision() const noexcept {return revision_;}
+ memory_budget* memory() const noexcept {return memory_;}
+ bool is_pending_for(const graph& previous,const graph& candidate,uint64_t revision) const noexcept;
+ native_grammar_patch_pending_view pending_view() const noexcept;
+ bool inspect(native_grammar_patch_preparation_report&,error&) const noexcept;
+};
+
 struct native_grammar_tree_limits {
  uint64_t max_source_nodes{1000000},max_source_edges{4000000};
  uint64_t max_output_nodes{1000000},max_output_edges{4000000},max_work{200000000};

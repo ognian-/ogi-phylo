@@ -1,0 +1,52 @@
+# Prepared grammar/profile reuse experiment
+
+Build `larch3-grammar-reuse-experiment`. It continues an ordinary Native grammar
+and a verified member witness with identical named observations/reference:
+
+```sh
+larch3-grammar-reuse-experiment SOURCE.pb WITNESS.pb REPORT.jsonl --output-prefix OUTPUT
+```
+
+Paths must be fresh. The expected baseline defaults to 11870; use
+`--expected-score N` for another prechecked input. `--screen-only` stops after
+structural qualification. Run without arguments for finite narrowing options.
+An external topology-membership precheck is required. Input observations and
+fresh whole assignment/verification are checked by the caller.
+
+The first 256 eligible actual ports form a declared catalogue. Complete Base
+sibling-family frontier widths and incoming branching rank that prefix, without
+reading scores. Up to four exact witness-matching ports are screened. A port
+qualifies only with at least two completed outside responses and four changed,
+distinct supported attachments from at most 256 raw recipes (bank cap 16).
+No-ops, unsupported collisions and caps remain explicit paid outcomes.
+
+The discovery allowance is 100M WORK; screening has one cumulative 3.2B WORK
+allowance and a 30 s soft deadline. The selected pair has one cumulative 6.4B
+allowance and a separate 30 s soft deadline. Finite provider limits total below
+16 GiB. Shared bootstrap and all selected/rejected screening preparations stay
+in all-in costs. The outside owner acquired in screening is reused without
+refilling its limits.
+
+The prepared Source and an independently cold-built candidate must preserve
+each other's productions and bind the intended root. Complete profile functions
+from the new bank must equal closed-local original-basis cold chart functions;
+state IDs/tie representatives are not equality. Outside predictions take the
+minimum with the checked old whole value and must agree with exact retained
+repair. Charts, prepared metadata and profile caches all adopt before an old
+current Source retires. Selected support is copied before pending leases end.
+
+JSONL tags include `screen_summary`, `selected_port`, `patch_comparison`,
+`profile_comparison`, `query`, `comparison`, `summary` and `retirement`.
+An exit0 can report an honest capped/no-qualifying-port experiment: always read
+`qualified`, `complete`, exactness and stop fields. The global search is not
+exhausted by a complete finite bank. `retirement.all_owned_roles_retired` is
+enforced on exit.
+
+`.family.pb` contains the admitted Source additions. `.context.pb` is a selected
+attained response, freshly assigned and whole-verified; compare its score with
+the retained incumbent before calling it a new best. Count regional acquisition,
+outside preparation, both Source construction paths, comparisons, root repair,
+all screening and publication. Query-only time omits acquisition. The measured
+process deliberately executes both arms and exact references.
+
+[Direction and actual d1 result](../GRAMMAR-NATIVE-SEARCH-DIRECTION.md).

@@ -155,6 +155,57 @@ bool witness_data::match_clade(const graph& part,memory_budget& query,uint64_t m
     return fail(problem,errc::unsupported,lca,"native context part has no exact proper whole carrier");
   carrier=lca;return true;
 }
+bool witness_data::match_clade(const graph& source,uint64_t source_root,memory_budget& query,uint64_t max_work,
+    uint64_t& spent,uint64_t& carrier,error& problem,ogi::stop_token stop) const noexcept {
+  spent=0;carrier=none;problem={};
+  if(!ready||!source.finalized||!source.memory||source_root>=source.nodes.size()||source.nodes.size()>max_nodes||
+     &query==source.memory||&query==whole.memory||&query==&owner||!finite(query.limit())||!finite(max_work))
+    return fail(problem,errc::invalid_graph,source_root,"native context Source clade match needs prepared whole and bounded independent query");
+  context_work work{max_work,spent,problem,stop};int relation{};
+  if(!compare_context_text(whole,whole.reference_id,source,source.reference_id,relation,work)||relation)
+    return problem.code!=errc::none?false:fail(problem,errc::invalid_graph,0,"native context Source reference identity differs");
+  if(!compare_context_text(whole,whole.reference_sequence,source,source.reference_sequence,relation,work)||relation)
+    return problem.code!=errc::none?false:fail(problem,errc::invalid_graph,0,"native context Source reference sequence differs");
+  // Bitmaps only record visits; no Source node, internal genome or score is
+  // copied. Initialize scratch under the same meter as the reachable walk.
+  buffer<uint64_t> reached{query,true},seen{query,true},pending{query,true};
+  const auto source_words=source.nodes.size()/64+(source.nodes.size()%64!=0);
+  const auto whole_words=whole.nodes.size()/64+(whole.nodes.size()%64!=0);
+  if(!reached.reserve(source_words,problem)||!seen.reserve(whole_words,problem))return false;
+  for(size_t i=0;i<source_words;++i)if(!work.take()||!reached.push(0,problem))return false;
+  for(size_t i=0;i<whole_words;++i)if(!work.take()||!seen.push(0,problem))return false;
+  if(!work.take()||!pending.push(source_root,problem))return false;
+  reached[size_t(source_root/64)]|=uint64_t{1}<<(source_root%64);
+  uint64_t lca=none,leaves{};
+  while(!pending.empty()){
+    if(!work.take())return false;const auto id=pending[pending.size()-1];pending.pop();const auto& n=source.nodes[id];
+    if(n.outgoing_begin>source.outgoing.size()||n.outgoing_count>source.outgoing.size()-n.outgoing_begin)
+      return fail(problem,errc::invalid_graph,id,"native context Source outgoing extent is invalid");
+    if(n.kind==node_kind::leaf){
+      if(n.outgoing_count)return fail(problem,errc::invalid_graph,id,"native context Source terminal has children");
+      uint64_t node{};if(!find_leaf(source,id,node,work))return false;
+      const auto bit=uint64_t{1}<<(node%64);auto& names=seen[size_t(node/64)];
+      if(names&bit)return fail(problem,errc::invalid_graph,node,"native context Source repeats a taxon");
+      names|=bit;++leaves;if(lca==none){lca=node;continue;}
+      while(depth[size_t(node)]>depth[size_t(lca)]){if(!work.take())return false;node=parent[size_t(node)];}
+      while(depth[size_t(lca)]>depth[size_t(node)]){if(!work.take())return false;lca=parent[size_t(lca)];}
+      while(node!=lca){if(!work.take())return false;node=parent[size_t(node)];lca=parent[size_t(lca)];}
+      continue;
+    }
+    for(uint64_t j=0;j<n.outgoing_count;++j){
+      if(!work.take())return false;const auto edge_id=source.outgoing[n.outgoing_begin+j];
+      if(edge_id>=source.edges.size())return fail(problem,errc::invalid_graph,id,"native context Source outgoing edge is invalid");
+      const auto& e=source.edges[edge_id];
+      if(e.parent!=id||e.child>=source.nodes.size())return fail(problem,errc::invalid_graph,edge_id,"native context Source outgoing endpoint is invalid");
+      const auto bit=uint64_t{1}<<(e.child%64);auto& visited=reached[size_t(e.child/64)];
+      if(visited&bit)continue;
+      if(!pending.push(e.child,problem))return false;visited|=bit;
+    }
+  }
+  if(leaves<2||lca==none||lca==whole.root||whole.nodes[lca].kind!=node_kind::inner||leaves==sorted.size()||counts[size_t(lca)]!=leaves)
+    return fail(problem,errc::unsupported,lca,"native context Source has no exact proper whole carrier");
+  if(!work.take(0))return false;carrier=lca;return true;
+}
 } // namespace ogi_phylo::native_context_detail
 
 namespace ogi_phylo {
@@ -174,5 +225,10 @@ bool native_context_witness::initialize(const graph& whole,memory_budget& owner,
 bool native_context_witness::match_clade(const graph& local,memory_budget& query,uint64_t max_work,uint64_t& work,uint64_t& carrier,error& problem,ogi::stop_token stop) const noexcept {
   if(!usable()){work=0;carrier=__UINT64_MAX__;return fail(problem,errc::invalid_graph,0,"native context shared witness is unavailable");}
   return data_->match_clade(local,query,max_work,work,carrier,problem,stop);
+}
+bool native_context_witness::match_clade(const graph& source,uint64_t source_root,memory_budget& query,uint64_t max_work,
+    uint64_t& work,uint64_t& carrier,error& problem,ogi::stop_token stop) const noexcept {
+  if(!usable()){work=0;carrier=__UINT64_MAX__;return fail(problem,errc::invalid_graph,0,"native context shared witness is unavailable");}
+  return data_->match_clade(source,source_root,query,max_work,work,carrier,problem,stop);
 }
 } // namespace ogi_phylo
