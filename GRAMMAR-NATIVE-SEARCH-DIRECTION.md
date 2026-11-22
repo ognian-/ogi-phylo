@@ -19,13 +19,15 @@ An exact span minimum is neither unrestricted-tree optimality nor search
 exhaustion. Grammar union retains old parses and may enable mixed parses beyond
 the literal input union; those coherent recombinations are part of the objective.
 
-The present authorization is this durable direction and the first-stage tiny
-exactness experiment. It does not initiate a campaign count, production outside
-solver, large-data search or automatic optimizer policy switch. The
+The first-stage exactness experiment and bounded one-port outside/patch,
+prepared-profile reuse and structural-preflight deliveries are recorded below.
+The current user-authorized scope adds four-block production enrichment and
+bounded continued d1/d4 trials under the final execution section. It does not
+initiate a campaign count or automatic optimizer policy switch. The
 [declared first-stage plan](../ogi-phylo-results/grammar-native-exactness.62f4xx2c/TASK-PLAN.md)
-sets that experiment's execution scope; its results are reported separately.
-No timing win, new lower score or biological improvement is compulsory. Broader
-non-ML parity remains unfinished; ML/NN is excluded.
+retains that experiment's historical scope. No timing win, new lower score or
+biological improvement is compulsory. Production/release qualification and
+broader non-ML parity remain unfinished; ML/NN is excluded.
 
 ## Exact one-edge regional query
 
@@ -495,3 +497,98 @@ Do not reset/recount previous additions, treat tension as gain, or introduce a
 general speculative edit registry/controller before this narrower experiment.
 
 [Protocol, raw costs, reviews and independent checks](../ogi-phylo-results/d1-grammar-preflight.cj1ux4c9/RESULTS.md).
+
+
+## Four-block production enrichment: execution scope
+
+The next delivery expands the current fixed-port root reassociations to
+connected four-block skeletons. The blocks are complete actual Source families,
+with pairwise disjoint named leaves covering the same proper region. Enumerate
+all fifteen rooted binary reassemblies through at most three connectors. This
+can change an internal regional split, for example `AB|CD` to `AC|BD`, while
+retaining every old production. Complete canonical alternatives must be reused;
+insufficient old shared cells remain unsupported. Genome origins are fixed by
+actual Source skeleton postorder, not selected or salted to avoid collisions.
+
+Generalize the existing checked planner/preflight and child-before-parent
+pending receipt to three connectors, then reuse the existing complete profile
+bank, coherent outside owner and full root repair. A missing physical port
+production is structural novelty; count new full mask/minimum-B responses,
+cheaper existing responses and whole-score changes separately. Compare against
+both the frozen original port family and cumulative accepted functions. These
+bounded diagnostics neither select proposals nor grant score authority.
+
+The scientific protocol continues d1 Source 1504/2866 and its 11870 witness.
+D4 is the predeclared second dataset: retained Source 4160/8012 with a checked
+14244/UA0 member. Obtain its current span value from a fresh complete Base chart;
+a member or historical checkpoint does not certify the final saved Source.
+Both inputs retain prior enrichment. Catalogue the first 256 eligible proper
+ports with 16..128 leaves; rank by leaves, then existing pressure, then stable
+IDs. Screen at most four exact witness matches, with at most sixteen connected
+skeletons and all fifteen forms per skeleton. Fix the accepted bank before data;
+the initial experiment uses eight. Complete outside enumeration with at least
+one target row and at least one supported changed attachment qualifies. The
+three-block default and its existing gates remain unchanged. Explicit tiny
+four-block fixtures may lower the generic leaf minimum to four.
+
+Check every selected changed candidate against cold construction and complete
+cold profiles, then compare its exact outside prediction with root repair.
+Publish one final selected context with fresh independent original-column
+score/UA/leaf/state/Source checks, retaining the old incumbent if better. Include
+all represented, unsupported and unknown prefixes, initialization, materialized
+copies, diagnostic work, repair, publication and retirement costs. Neutral
+allowances and no-qualifier/capped/null outcomes stay explicit. Cross-port
+outside responses must never outlive their proven exterior epoch.
+
+Independent tiny fixtures cover all fifteen forms and a coupled improvement
+beyond a completed root-reassociation pool, plus canonical extras, budgets,
+three-connector bounds and leases. Relevant Release/ASan/UBSan qualification
+precedes the real trials. Pre-Source profile pricing, shared canonical completion
+and a general controller remain follow-up work requiring measured justification.
+
+[Frozen scope, inputs and trial plan](../ogi-phylo-results/grammar-fourblock.idcgx2ra/TASK-PLAN.md).
+
+
+## Four-block delivery and remaining profitability frontier — 2026-11-22
+
+The checked four-block producer, three-connector receipt, profile-bank extension
+and complete response-dictionary diagnostic are implemented. Independent tiny
+controls close the root-reassociation pool at 7 and attain 4 through a coupled
+four-block edit, both actual UA 1. All 24 focused Release/ASan/leak/UBSan checks
+pass, including full CLI publication/reload. One independent checker loader
+failure was preserved and repaired by adding its missing finalization call;
+production source and scoring assertions were unchanged.
+
+Continued d1 and predeclared d4 each admit eight supported new attachments at
+one larger proper port (120 and 123 leaves). Every candidate passes cold versus
+prepared Source checks, complete profile-function comparison and exact coherent
+outside versus root repair. Their dictionaries gain seven/eight unique mask
+keys, with no cheaper existing-mask event. These are exact dictionary changes,
+not assertions of cross-mask nondominance or useful outside response changes.
+D4 has three complete outside rows, but only one wins this bank's queries.
+
+Both new published topologies are outside their input spans and inside the
+final spans. Their scores are 11,887 and 14,245, worse than the retained best
+11,870/UA0 and 14,244/UA0. The exact enriched-span minima stay 11,870 and 14,244.
+No biological improvement or unrestricted optimum follows. New continued
+Sources are d1 1526 nodes/2918 edges and d4 4183 nodes/8080 edges; future work must
+retain these additions rather than reset to older banks.
+
+Primary process wall is 7.085s/5.281s, including screening, all cold references,
+root repair and publication. Bank acquisition costs 1.952ms/1.314ms versus full
+cold extraction+basis+solve 602.185ms/347.265ms. Prepared Source initialization
+plus calls still costs 1055.934ms/619.620ms. These phase observations are not
+standalone optimizer timings. Same-port three-block controls are structural
+only (two/four changed attachments), not a numerical or SPR comparison. Bank8
+caps and d4's first256-port prefix remain explicit; search is not exhausted.
+
+The next high-value scope is exact bounded trial profiles from the checked
+three-connector structure before full Source construction, with an explicit
+outside-demand policy and bounded neutral/joint admission. The cached numeric
+work is now small beside changed-Source costs, and the tested structural-first
+banks add diversity without reducing current optima. Compare the new policy
+under fixed budgets and retain actual materialization/function/root checks on
+admitted trials. Shared canonical completion, global quotienting and dynamic
+partitions require further evidence and their own footprint/cache contracts.
+
+[Actual protocol, new Sources, costs, reviews and retained witnesses](../ogi-phylo-results/grammar-fourblock.idcgx2ra/RESULTS.md).

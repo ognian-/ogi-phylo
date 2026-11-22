@@ -3,6 +3,7 @@
 
 namespace ogi_phylo {
 enum class native_grammar_reassociation : uint8_t {a_with_c,b_with_c};
+enum class native_grammar_patch_kind : uint8_t {three_block,four_block};
 enum class native_grammar_patch_stop : uint8_t {none,source_limit,output_limit,work_limit,memory_limit,cancelled,unsupported,invalid};
 // ROOT is an actual child alternative of (PARENT,CLADE). NESTED_EDGE is an
 // actual ROOT -> INNER production. ROOT is a strict proper region, excluding
@@ -13,10 +14,25 @@ enum class native_grammar_patch_stop : uint8_t {none,source_limit,output_limit,w
 struct native_grammar_patch_request {
  uint64_t parent{},clade{},root{},nested_edge{};
  native_grammar_reassociation reassociation{native_grammar_reassociation::a_with_c};
+ native_grammar_patch_kind kind{native_grammar_patch_kind::three_block};
+ uint64_t second_nested_edge{__UINT64_MAX__},topology{};
 };
+// FOUR_BLOCK: nested_edge/second_nested_edge are an UNORDERED pair of actual
+// edges forming a connected rooted skeleton on ROOT and their two distinct
+// INNER children. All three connectors have two groups; selected edges occupy
+// distinct (parent,clade) slots. Unexpanded whole families are A/B/C/D in DFS,
+// actual child-clade ascending. Actual skeleton connector metadata/genomes in
+// that DFS's postorder anchor the proposed connector postorder; root uses ROOT.
+// No identity permutation, salt or canonical completion is attempted.
+// Topology0..14 enumerates proper left submasks numerically, left containing
+// the least block bit, then left/right form products recursively. A/B/C/D bits
+// are1/2/4/8. Descriptor tokens0..3 are blocks;4..6 are postorder rows, root6.
+struct native_grammar_four_block_form {uint8_t children[3][2]{};};
+bool native_grammar_four_block_topology(uint64_t,native_grammar_four_block_form&,error&) noexcept;
+struct native_grammar_patch_block {uint64_t parent{},clade{};};
 struct native_grammar_patch_limits {
  uint64_t max_source_nodes{1000000},max_source_edges{4000000};
- uint64_t max_output_nodes{1000002},max_output_edges{4000010},max_work{200000000};
+ uint64_t max_output_nodes{1000003},max_output_edges{4000010},max_work{200000000};
 };
 struct native_grammar_patch_report {
  native_grammar_patch_stop stop{native_grammar_patch_stop::none};
@@ -26,6 +42,8 @@ struct native_grammar_patch_report {
  uint64_t query_entry_bytes{},query_exit_bytes{},query_peak_bytes{},output_current_bytes{},output_peak_bytes{};
  bool attempted{},completed{},cancelled{},changed{},reused_root{},reused_inner{};
  bool prefix_preserved{},observations_preserved{},single_port{},canonical_keys_unique{};
+ uint64_t connector_count{},connector_nodes[3]{},connector_anchors[3]{},connector_origins[3]{},block_count{};
+ native_grammar_patch_block blocks[4]{};bool connector_reused[3]{};
 };
 // Fresh owned additive graph: preserve all old runtime node/edge IDs and every
 // old payload/mutation/text/sample/annotation prefix. Finalization rebuilds
@@ -74,6 +92,9 @@ struct native_grammar_patch_preflight_report {
  uint64_t owner_current_bytes{},owner_peak_bytes{},query_entry_bytes{},query_exit_bytes{},query_peak_bytes{};
  error rejection{};
  bool attempted{},completed{},cancelled{},reused_root{},reused_inner{};
+ uint64_t connector_count{},connector_nodes[3]{__UINT64_MAX__,__UINT64_MAX__,__UINT64_MAX__};
+ uint64_t connector_anchors[3]{},connector_origins[3]{},block_count{};native_grammar_patch_block blocks[4]{};
+ bool connector_reused[3]{};
 };
 // Complete ranges in the ACTUAL immutable candidate's outgoing table, including
 // extra alternatives on a sufficient reused node.
@@ -84,8 +105,9 @@ struct native_grammar_patch_node_plan {
 struct native_grammar_patch_pending_view {
  const graph* base{};const graph* previous{};const graph* candidate{};
  uint64_t generation{},revision{},previous_nodes{},previous_edges{},parent{},clade{},root{},inner{},attachment_edge{};
- // INNER then ROOT: child-before-parent order for appended nodes.
- native_grammar_patch_node_plan nodes[2]{};uint64_t node_count{};
+ // All actual chosen connectors, child-before-parent, last ROOT. Legacy has2;
+ // FOUR_BLOCK has3. Reused connectors expose FULL actual families.
+ native_grammar_patch_node_plan nodes[3]{};uint64_t node_count{};
  bool complete{},changed{},reused_root{},reused_inner{};
 };
 
@@ -103,6 +125,14 @@ struct native_grammar_patch_pending_view {
 // and work remain charged until reset. Failed builds grant no pending view.
 class native_grammar_patch_preparation {
  struct state;state* state_{};memory_budget* memory_{};uint64_t revision_{};
+ friend bool patch_native_grammar(const graph&,native_grammar_patch_request,graph&,const load_options&,
+  memory_budget&,native_grammar_patch_limits,native_grammar_patch_report&,error&,ogi::stop_token) noexcept;
+ static bool cold_macro(const graph&,native_grammar_patch_request,graph&,const load_options&,memory_budget&,
+  native_grammar_patch_limits,native_grammar_patch_report&,error&,ogi::stop_token) noexcept;
+ bool initialize_impl(const graph&,uint64_t,uint64_t,memory_budget&,memory_budget&,
+  native_grammar_patch_preparation_limits,native_grammar_patch_preparation_report&,error&,ogi::stop_token,bool) noexcept;
+ bool build_impl(const graph&,native_grammar_patch_request,graph&,const load_options&,memory_budget&,
+  native_grammar_patch_report&,error&,ogi::stop_token,uint64_t,bool) noexcept;
  public:
  native_grammar_patch_preparation() noexcept=default;
  ~native_grammar_patch_preparation();

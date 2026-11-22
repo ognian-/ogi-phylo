@@ -1,0 +1,4 @@
+add_executable(test_grammar_native_fourblock_original tests/grammar_native_fourblock_original/four.cpp)
+target_link_libraries(test_grammar_native_fourblock_original PRIVATE ogi_phylo)
+add_test(NAME GrammarNativeFourBlock_Original COMMAND test_grammar_native_fourblock_original)
+set_tests_properties(GrammarNativeFourBlock_Original PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)

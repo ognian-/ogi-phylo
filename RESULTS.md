@@ -23169,3 +23169,33 @@ The next target is bounded direct proposals beyond the represented local stream,
 with preflight/cached demand pricing and full exact root/cost controls.
 [Protocol, accounting, qualification and independent checks](../ogi-phylo-results/d1-grammar-preflight.cj1ux4c9/RESULTS.md),
 [direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md), [caller](tools/GRAMMAR-REUSE-EXPERIMENT.md).
+
+
+## Four-block grammar production enrichment — 2026-11-22
+
+Implemented all fifteen four-family binary reassemblies through at most three
+checked connectors, preserving the old three-block API/default and sufficient
+full canonical reuse. The existing profile bank generalizes with its receipt
+capacity; a bounded full-mask/minimum-B diagnostic compares original and
+cumulative port families without selecting candidates. All 24 focused CTest
+executions pass Release, ASan/leaks and nonrecovering UBSan. Tiny independent
+root-rotation closure remains 7 while the macro reaches 4 (actual UA 1).
+
+Continued d1 and predeclared d4 each produce eight supported new attachments,
+with all eight graph/profile/outside/root comparisons exact. Final Sources are
+1526/2918 and 4183/8080 nodes/edges. New mask dictionary keys are seven/eight;
+no cheaper existing-mask costs or whole-score gains are observed. Current span
+minima and retained best witnesses remain 11,870/UA0 and 14,244/UA0. Selected
+new contexts at 11,887 and 14,245 are independently verified, outside input and
+inside final spans, but do not replace the better incumbents.
+
+Primary wall is 7.085s/5.281s including full reference and verification work.
+Bank acquisition is 1.952ms/1.314ms versus complete cold regional acquisition
+602.185ms/347.265ms; prepared Source construction still costs
+1055.934ms/619.620ms including initialization. No standalone timing win follows.
+Both banks stop at eight accepted edits; d4's catalogue prefix is truncated.
+Same-input/port three-block controls are structural only. A checker reload
+failure was preserved before a reviewed one-line finalize repair and narrow
+retry; production bytes and mathematical assertions were unchanged.
+[Protocol, full costs, qualified source, new Sources and independent checks](../ogi-phylo-results/grammar-fourblock.idcgx2ra/RESULTS.md),
+[direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md), [caller](tools/GRAMMAR-REUSE-EXPERIMENT.md).

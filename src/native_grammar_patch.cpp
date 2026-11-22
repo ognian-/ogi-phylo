@@ -3,9 +3,24 @@
 #include <ogi/fallible_sort_u64.hpp>
 
 namespace ogi_phylo {
+bool native_grammar_four_block_topology(uint64_t ordinal,native_grammar_four_block_form& out,error& problem) noexcept {
+ static constexpr native_grammar_four_block_form forms[15]{
+  {{{2,3},{1,4},{0,5}}},{{{1,2},{4,3},{0,5}}},{{{1,3},{4,2},{0,5}}},
+  {{{0,1},{2,3},{4,5}}},{{{0,2},{1,3},{4,5}}},{{{1,2},{0,4},{5,3}}},
+  {{{0,1},{4,2},{5,3}}},{{{0,2},{4,1},{5,3}}},{{{0,3},{1,2},{4,5}}},
+  {{{1,3},{0,4},{5,2}}},{{{0,1},{4,3},{5,2}}},{{{0,3},{4,1},{5,2}}},
+  {{{2,3},{0,4},{5,1}}},{{{0,2},{4,3},{5,1}}},{{{0,3},{4,2},{5,1}}}};
+ if(ordinal>=15)return fail(problem,errc::invalid_graph,ordinal,"four-block topology must be0..14");
+ out=forms[ordinal];problem={};return true;
+}
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 bool finite(uint64_t value) noexcept {return value&&value!=none;}
+bool request_shape_valid(native_grammar_patch_request request) noexcept {
+ return request.kind==native_grammar_patch_kind::three_block?
+  (request.reassociation==native_grammar_reassociation::a_with_c||request.reassociation==native_grammar_reassociation::b_with_c):
+  request.kind==native_grammar_patch_kind::four_block&&request.topology<15;
+}
 bool empty(const graph& g) noexcept {
  return !g.memory&&!g.finalized&&!g.nodes.size()&&!g.edges.size()&&!g.mutations.size()&&!g.alleles.size()&&
   !g.strings.size()&&!g.samples.size()&&!g.annotations.size()&&!g.outgoing.size()&&!g.incoming.size()&&!g.topological.size();
@@ -257,8 +272,9 @@ template<class Report> void finish_report(Report& report,memory_budget& query,co
 bool patch_native_grammar(const graph& source,native_grammar_patch_request request,graph& output,const load_options& options,
  memory_budget& query,native_grammar_patch_limits limits,native_grammar_patch_report& report,error& problem,ogi::stop_token stop) noexcept {
  if(!configuration(source,output,options,query,limits.max_source_nodes,limits.max_source_edges,limits.max_output_nodes,limits.max_output_edges,limits.max_work)||
-   (request.reassociation!=native_grammar_reassociation::a_with_c&&request.reassociation!=native_grammar_reassociation::b_with_c))
+   !request_shape_valid(request))
   return fail(problem,errc::invalid_graph,0,"native grammar patch needs finite caps, valid reassociation and fresh distinct ownership");
+ if(request.kind==native_grammar_patch_kind::four_block)return native_grammar_patch_preparation::cold_macro(source,request,output,options,query,limits,report,problem,stop);
  report={};problem={};report.attempted=true;report.old_nodes=source.nodes.size();report.old_edges=source.edges.size();report.parent=request.parent;report.clade=request.clade;report.old_root=request.root;
  report.query_entry_bytes=query.current();const auto began=clock_ns(),qc=query.tracked_copy_bytes(),oc=options.memory->tracked_copy_bytes();meter w{report.work,limits.max_work,report.stop,report.cancelled,problem,stop};
  const bool okay=[&]() noexcept {
@@ -455,13 +471,17 @@ struct native_grammar_patch_preparation::state {
   return true;
  }
  struct structural_plan {
+  struct connector {uint64_t node{},anchor{},origin{};leaf_set_handle leaves{};family children[2]{};bool reused{};};
+  connector connectors[3]{};uint64_t connector_count{},block_count{};native_grammar_patch_block blocks[4]{};
   prepared_node rn{},un{};family a{},b{},c{};leaf_set_handle joined{};
   uint64_t old_inner{},inner{},root{},output_nodes{},port_added{};int64_t node_id{},edge_id{};
   buffer<added_edge> added;
   explicit structural_plan(memory_budget& query) noexcept:added{query,true}{}
  };
+ bool make_four_plan(const graph&,native_grammar_patch_request,uint64_t,uint64_t,structural_plan&,native_grammar_patch_report&,meter&) noexcept;
  bool make_plan(const graph& source,native_grammar_patch_request request,uint64_t max_nodes,uint64_t max_edges,
   structural_plan& plan,native_grammar_patch_report& report,meter& w) noexcept {
+  if(request.kind==native_grammar_patch_kind::four_block)return make_four_plan(source,request,max_nodes,max_edges,plan,report,w);
   if(!w.take())return false;
   if(request.parent!=parent||request.clade!=clade)return w.unsupported(request.parent,"prepared grammar request changes captured port");
   if(!source.finalized||!source.memory||source.memory!=current_memory||source.nodes.size()!=active_nodes||source.edges.size()!=active_edges||source.root!=base->root)
@@ -510,7 +530,18 @@ struct native_grammar_patch_preparation::state {
   const auto id_start=[&](int64_t maximum,uint64_t count,int64_t& first) noexcept {
    const uint64_t available=maximum<0?(uint64_t{1}<<63):uint64_t(INT64_MAX-maximum);
    if(count>available)return w.unsupported(count,"prepared grammar physical IDs exhausted");first=count?maximum+1:0;return true;};
-  return id_start(max_node_id,plan.output_nodes-active_nodes,plan.node_id)&&id_start(max_edge_id,plan.added.size(),plan.edge_id);
+  if(!id_start(max_node_id,plan.output_nodes-active_nodes,plan.node_id)||!id_start(max_edge_id,plan.added.size(),plan.edge_id))return false;
+  plan.connector_count=2;plan.block_count=3;
+  plan.connectors[0]={plan.inner,plan.old_inner,un.origin,plan.joined,{a,c},report.reused_inner};
+  plan.connectors[1]={plan.root,request.root,rn.origin,rn.leaves,{middle,b},report.reused_root};
+  plan.blocks[0]={plan.old_inner,groups[size_t(un.group_begin)].clade};plan.blocks[1]={plan.old_inner,groups[size_t(un.group_begin+1)].clade};
+  plan.blocks[2]={request.root,groups[size_t(c.value)].clade};publish_plan(plan,report);return true;
+ }
+ static void publish_plan(const structural_plan& plan,native_grammar_patch_report& report) noexcept {
+  report.connector_count=plan.connector_count;report.block_count=plan.block_count;
+  for(uint64_t k=0;k<plan.connector_count;++k){report.connector_nodes[k]=plan.connectors[k].node;report.connector_anchors[k]=plan.connectors[k].anchor;
+   report.connector_origins[k]=plan.connectors[k].origin;report.connector_reused[k]=plan.connectors[k].reused;}
+  for(uint64_t k=0;k<plan.block_count;++k)report.blocks[k]=plan.blocks[k];
  }
  template<class Report> void record_call(const Report& report,bool preflight) noexcept {
   const auto record=[](uint64_t& total,uint64_t value) noexcept {if(total==none||value==none||!checked_add(total,value,total))total=none;};
@@ -520,6 +551,87 @@ struct native_grammar_patch_preparation::state {
  }
  void truncate() noexcept {error ignored{};nodes.resize(size_t(active_nodes),ignored);groups.resize(size_t(active_groups),ignored);partitions.resize(size_t(active_groups),ignored);pending={};}
 };
+bool native_grammar_patch_preparation::state::make_four_plan(const graph& source,native_grammar_patch_request request,
+ uint64_t max_nodes,uint64_t max_edges,structural_plan& plan,native_grammar_patch_report& report,meter& w) noexcept {
+ if(!w.take())return false;
+ if(request.parent!=parent||request.clade!=clade)return w.unsupported(request.parent,"four-block request changes captured port");
+ if(!source.finalized||source.memory!=current_memory||source.nodes.size()!=active_nodes||source.edges.size()!=active_edges||source.root!=base->root)
+  return w.invalid(0,"four-block current Source frame changed");
+ if(request.root>=active_nodes||request.nested_edge>=active_edges||request.second_nested_edge>=active_edges||request.nested_edge==request.second_nested_edge)
+  return w.unsupported(request.root,"four-block skeleton needs two distinct actual edges");
+ if(nodes[size_t(request.root)].kind!=node_kind::inner||nodes[size_t(request.root)].group_count!=2||
+   nodes[size_t(request.root)].leaves.count>=nodes[size_t(base->root)].leaves.count)
+  return w.unsupported(request.root,"four-block root must be strict proper binary inner");
+ uint64_t attachment=none;const auto port=range(source,port_group);
+ for(uint64_t k=0;k<port.outgoing_count;++k){if(!w.take())return false;const auto id=source.outgoing[port.outgoing_begin+k];if(source.edges[id].child==request.root)attachment=id;}
+ if(attachment==none)return w.unsupported(request.root,"four-block root is not an actual captured-port alternative");
+ const uint64_t selected[2]{request.nested_edge,request.second_nested_edge};
+ const auto e0=source.edges[selected[0]],e1=source.edges[selected[1]];
+ if(e0.child>=active_nodes||e1.child>=active_nodes||e0.child==e1.child||e0.child==request.root||e1.child==request.root||
+   (e0.parent==e1.parent&&e0.clade==e1.clade))return w.unsupported(request.root,"four-block skeleton repeats a connector or group");
+ const uint64_t source_nodes[3]{request.root,e0.child,e1.child};uint64_t indegree[3]{};
+ for(unsigned k=0;k<3;++k){if(!w.take())return false;const auto& n=nodes[size_t(source_nodes[k])];
+  if(n.kind!=node_kind::inner||n.group_count!=2)return w.unsupported(source_nodes[k],"four-block skeleton connectors must be binary inner");}
+ for(const auto edge:selected){if(!w.take())return false;const auto& e=source.edges[edge];unsigned pi=3,ci=3;
+  for(unsigned k=0;k<3;++k){if(source_nodes[k]==e.parent)pi=k;if(source_nodes[k]==e.child)ci=k;}
+  if(pi==3||ci==3||pi==ci)return w.unsupported(edge,"four-block skeleton is disconnected");++indegree[ci];}
+ if(indegree[0]||indegree[1]!=1||indegree[2]!=1)return w.unsupported(request.root,"four-block selected edges do not form a rooted skeleton");
+ family blocks[4]{};uint64_t anchors[3]{},block_count{},anchor_count{};unsigned visited{},used_edges{};
+ const auto visit=[&](auto&& self,uint64_t id) noexcept -> bool {
+  if(!w.take())return false;unsigned index=3;for(unsigned k=0;k<3;++k)if(source_nodes[k]==id)index=k;
+  if(index==3||(visited&(1u<<index)))return w.unsupported(id,"four-block skeleton repeats a reached connector");visited|=1u<<index;
+  const auto& n=nodes[size_t(id)];
+  for(uint64_t k=0;k<2;++k){if(!w.take())return false;const auto group=n.group_begin+k;unsigned expansion=2;
+   for(unsigned j=0;j<2;++j){const auto& e=source.edges[selected[j]];if(e.parent==id&&e.clade==groups[size_t(group)].clade)expansion=j;}
+   if(expansion<2){used_edges|=1u<<expansion;if(!self(self,source.edges[selected[expansion]].child))return false;}
+   else{if(block_count==4||!groups[size_t(group)].leaves.count)return w.unsupported(id,"four-block skeleton has invalid terminal families");
+    blocks[block_count]={false,group,groups[size_t(group)].leaves};plan.blocks[block_count++]={id,groups[size_t(group)].clade};}
+  }
+  if(anchor_count==3)return w.unsupported(id,"four-block skeleton has extra connectors");anchors[anchor_count++]=id;return true;
+ };
+ if(!visit(visit,request.root))return false;
+ if(visited!=7||used_edges!=3||block_count!=4||anchor_count!=3||anchors[2]!=request.root)
+  return w.unsupported(request.root,"four-block skeleton does not close exactly four families");
+ set_usage usage{report.set_node_visits,report.set_ns};leaf_set_handle whole=blocks[0].leaves;
+ for(unsigned k=1;k<4;++k){bool overlap{};leaf_set_handle next{};
+  if(!w.take(2)||!usage.invoke(sets,[&]() noexcept {return sets.unite(whole,blocks[k].leaves,next,overlap,w.problem);},w))return false;
+  if(overlap)return w.unsupported(request.root,"four-block terminal families overlap");whole=next;}
+ if(whole.id!=nodes[size_t(request.root)].leaves.id)return w.unsupported(request.root,"four-block families do not cover the exact old root clade");
+ native_grammar_four_block_form form{};if(!native_grammar_four_block_topology(request.topology,form,w.problem))return false;
+ plan.connector_count=3;plan.block_count=4;plan.output_nodes=active_nodes;plan.port_added=port_added;plan.rn=nodes[size_t(request.root)];plan.un=nodes[size_t(anchors[0])];plan.old_inner=anchors[0];report.old_inner=anchors[0];
+ if(active_nodes>limits.max_nodes||active_nodes>max_nodes||active_edges>limits.max_edges||active_edges>max_edges)return w.output_limit(active_nodes);
+ const auto edge_bound=limits.max_edges<max_edges?limits.max_edges:max_edges;
+ for(unsigned i=0;i<3;++i){if(!w.take())return false;auto& connector=plan.connectors[i];connector.anchor=anchors[i];connector.origin=nodes[size_t(anchors[i])].origin;
+  uint64_t child_states[2]{};
+  for(unsigned k=0;k<2;++k){const auto token=form.children[i][k];if(token>=4+i)return w.invalid(token,"four-block topology child order invalid");
+   if(token<4)connector.children[k]=blocks[token];else{const auto& child=plan.connectors[token-4];connector.children[k]={true,child.node,child.leaves};child_states[k]=child.anchor;}}
+  bool overlap{};if(!w.take(2)||!usage.invoke(sets,[&]() noexcept {return sets.unite(connector.children[0].leaves,connector.children[1].leaves,connector.leaves,overlap,w.problem);},w))return false;
+  if(overlap)return w.invalid(i,"four-block topology reuses a terminal family");
+  if(!find(connector.origin,connector.children[0].leaves,connector.children[1].leaves,connector.node,w))return false;connector.reused=connector.node!=none;
+  if(i==0)report.reused_inner=connector.reused;if(i==2)report.reused_root=connector.reused;
+  if(connector.reused){
+   if(connector.node<base_nodes&&forbidden[size_t(connector.node)])return w.unsupported(connector.node,"four-block reused connector would create an exterior cycle");
+   if(!sufficient(source,connector.node,connector.children[0],w)||!sufficient(source,connector.node,connector.children[1],w))return false;
+  }else{
+   connector.node=plan.output_nodes;if(!w.add(plan.output_nodes,1))return false;
+   if(plan.output_nodes>limits.max_nodes||plan.output_nodes>max_nodes)return w.output_limit(plan.output_nodes);
+   for(unsigned k=0;k<2;++k){if(!w.take())return false;const auto group=nodes[size_t(anchors[i])].group_begin+k;const auto provenance=source.outgoing[range(source,group).outgoing_begin];
+    if(!append(source,connector.children[k],connector.node,anchors[i],k,child_states[k],provenance,plan.added,edge_bound-active_edges,w))return false;}
+  }
+ }
+ plan.inner=plan.connectors[0].node;plan.root=plan.connectors[2].node;plan.joined=plan.connectors[0].leaves;report.inner=plan.inner;report.root=plan.root;
+ report.reused_inner=plan.connectors[0].reused;report.reused_root=plan.connectors[2].reused;
+ if(plan.connectors[2].leaves.id!=whole.id)return w.invalid(request.root,"four-block proposed root changes leaf coverage");
+ uint64_t existing=none;for(uint64_t k=0;k<port.outgoing_count;++k){if(!w.take())return false;const auto edge=source.outgoing[port.outgoing_begin+k];if(source.edges[edge].child==plan.root)existing=edge;}
+ if(existing==none){if(plan.added.size()>=edge_bound-active_edges)return w.output_limit(active_edges+plan.added.size()+1);
+  report.attachment_edge=active_edges+plan.added.size();if(!plan.added.push({parent,plan.root,clade,parent,request.root,attachment,0,0},w.problem))return false;++plan.port_added;
+ }else report.attachment_edge=existing;
+ const auto id_start=[&](int64_t maximum,uint64_t count,int64_t& first) noexcept {
+  const uint64_t available=maximum<0?(uint64_t{1}<<63):uint64_t(INT64_MAX-maximum);
+  if(count>available)return w.unsupported(count,"four-block physical IDs exhausted");first=count?maximum+1:0;return true;};
+ if(!id_start(max_node_id,plan.output_nodes-active_nodes,plan.node_id)||!id_start(max_edge_id,plan.added.size(),plan.edge_id))return false;
+ publish_plan(plan,report);return true;
+}
 native_grammar_patch_preparation::~native_grammar_patch_preparation(){reset();}
 void native_grammar_patch_preparation::reset() noexcept {
  if(revision_!=none)++revision_;if(state_){state_->~state();memory_->deallocate(state_);}state_=nullptr;memory_=nullptr;
@@ -545,8 +657,12 @@ bool native_grammar_patch_preparation::adopt(const graph& candidate,error& probl
 }
 bool native_grammar_patch_preparation::initialize(const graph& base_source,uint64_t parent,uint64_t clade,memory_budget& owner,
  memory_budget& query,native_grammar_patch_preparation_limits limits,native_grammar_patch_preparation_report& report,error& problem,ogi::stop_token stop) noexcept {
+ return initialize_impl(base_source,parent,clade,owner,query,limits,report,problem,stop,false);
+}
+bool native_grammar_patch_preparation::initialize_impl(const graph& base_source,uint64_t parent,uint64_t clade,memory_budget& owner,
+ memory_budget& query,native_grammar_patch_preparation_limits limits,native_grammar_patch_preparation_report& report,error& problem,ogi::stop_token stop,bool shared_query) noexcept {
  if(state_||revision_==none||!finite(limits.max_nodes)||!finite(limits.max_edges)||!finite(limits.max_work)||!finite(limits.max_attempts)||
-   !finite(owner.limit())||!finite(query.limit())||&owner==&query||&owner==base_source.memory||&query==base_source.memory)
+   !finite(owner.limit())||!finite(query.limit())||(&owner==&query&&!shared_query)||&owner==base_source.memory||&query==base_source.memory)
   return fail(problem,errc::invalid_graph,0,"prepared grammar initialization needs a fresh owner and finite distinct providers");
  ++revision_;report={};report.attempted=true;problem={};const auto began=clock_ns(),oc=owner.tracked_copy_bytes(),qc=query.tracked_copy_bytes();
  void* allocation=owner.allocate(sizeof(state),problem);if(!allocation){report.stop=native_grammar_patch_stop::memory_limit;
@@ -584,7 +700,7 @@ bool native_grammar_patch_preparation::initialize(const graph& base_source,uint6
  m.initialization_work=m.work;m.total_ns=clock_ns()-began;m.owner_current_bytes=owner.current();m.owner_peak_bytes=owner.peak();
  const auto owner_copies=owner.tracked_copy_bytes(),query_copies=query.tracked_copy_bytes();uint64_t copied{};
  m.copy_bytes=owner_copies==none||query_copies==none||owner_copies<oc||query_copies<qc||
-  !checked_add(owner_copies-oc,query_copies-qc,copied)?none:copied;
+  !checked_add(owner_copies-oc,&owner==&query?0:query_copies-qc,copied)?none:copied;
  if(!okay&&m.stop==native_grammar_patch_stop::none)m.stop=problem.code==errc::resource_limit?native_grammar_patch_stop::memory_limit:native_grammar_patch_stop::invalid;
  report=m;return okay;
 }
@@ -592,7 +708,7 @@ bool native_grammar_patch_preparation::preflight(const graph& source,native_gram
  native_grammar_patch_preflight_report& report,error& problem,ogi::stop_token stop,uint64_t max_call_work) noexcept {
  if(!usable()||!is_for(source)||state_->pending.complete||revision_==none||!finite(query.limit())||
    &query==memory_||&query==source.memory||&query==state_->base->memory||
-   (request.reassociation!=native_grammar_reassociation::a_with_c&&request.reassociation!=native_grammar_reassociation::b_with_c))
+   !request_shape_valid(request))
   return fail(problem,errc::invalid_graph,0,"grammar preflight needs its exact current frame, distinct query and no pending lease");
  ++revision_;auto& s=*state_;report={};problem={};report.attempted=true;report.generation=s.metrics.generation;report.revision=revision_;
  report.nodes=s.active_nodes;report.edges=s.active_edges;report.query_entry_bytes=query.current();
@@ -611,6 +727,10 @@ bool native_grammar_patch_preparation::preflight(const graph& source,native_gram
    ++s.metrics.preflight_unsupported;return true;
   }
   report.added_nodes=proposed.output_nodes-s.active_nodes;report.added_edges=proposed.added.size();
+  report.connector_count=structural.connector_count;report.block_count=structural.block_count;
+  for(uint64_t i=0;i<structural.connector_count;++i){report.connector_nodes[i]=structural.connector_nodes[i]<s.active_nodes?structural.connector_nodes[i]:none;
+   report.connector_anchors[i]=structural.connector_anchors[i];report.connector_origins[i]=structural.connector_origins[i];report.connector_reused[i]=structural.connector_reused[i];}
+  for(uint64_t i=0;i<structural.block_count;++i)report.blocks[i]=structural.blocks[i];
   report.root=proposed.root<s.active_nodes?proposed.root:none;report.inner=proposed.inner<s.active_nodes?proposed.inner:none;
   report.attachment_edge=structural.attachment_edge<s.active_edges?structural.attachment_edge:none;
   if(proposed.added.empty()){report.decision=native_grammar_patch_decision::represented;++s.metrics.preflight_represented;}
@@ -627,10 +747,14 @@ bool native_grammar_patch_preparation::preflight(const graph& source,native_gram
 }
 bool native_grammar_patch_preparation::build(const graph& source,native_grammar_patch_request request,graph& output,const load_options& options,
  memory_budget& query,native_grammar_patch_report& report,error& problem,ogi::stop_token stop,uint64_t max_call_work) noexcept {
+ return build_impl(source,request,output,options,query,report,problem,stop,max_call_work,false);
+}
+bool native_grammar_patch_preparation::build_impl(const graph& source,native_grammar_patch_request request,graph& output,const load_options& options,
+ memory_budget& query,native_grammar_patch_report& report,error& problem,ogi::stop_token stop,uint64_t max_call_work,bool shared_query) noexcept {
  if(!usable()||!is_for(source)||state_->pending.complete||revision_==none||
    !configuration(source,output,options,query,state_->limits.max_nodes,state_->limits.max_edges,state_->limits.max_nodes,state_->limits.max_edges,state_->limits.max_work)||
-   &query==memory_||options.memory==memory_||&query==state_->base->memory||options.memory==state_->base->memory||
-   (request.reassociation!=native_grammar_reassociation::a_with_c&&request.reassociation!=native_grammar_reassociation::b_with_c))
+   (&query==memory_&&!shared_query)||options.memory==memory_||&query==state_->base->memory||options.memory==state_->base->memory||
+   !request_shape_valid(request))
   return fail(problem,errc::invalid_graph,0,"prepared grammar build needs its exact current generation, fresh output and no pending lease");
  ++revision_;auto& s=*state_;report={};problem={};report.attempted=true;report.old_nodes=s.active_nodes;report.old_edges=s.active_edges;
  report.parent=request.parent;report.clade=request.clade;report.old_root=request.root;report.query_entry_bytes=query.current();
@@ -642,20 +766,21 @@ bool native_grammar_patch_preparation::build(const graph& source,native_grammar_
   ++s.metrics.attempts;++s.metrics.build_attempts;if(!w.take(0))return false;
   state::structural_plan proposed{query};
   if(!s.make_plan(source,request,options.max_nodes,options.max_edges,proposed,report,w))return false;
-  const auto old_inner=proposed.old_inner,inner=proposed.inner,root=proposed.root,output_nodes=proposed.output_nodes;
-  const auto rn=proposed.rn,un=proposed.un;const auto a=proposed.a,b=proposed.b,c=proposed.c;const auto joined=proposed.joined;
+  const auto inner=proposed.inner,root=proposed.root,output_nodes=proposed.output_nodes;
   auto& added=proposed.added;buffer<transition> transitions{query,true};
   if(!stage_transitions(source,added,transitions,w))return false;
   graph_plan plan{.nodes=output_nodes,.edges=s.active_edges,.mutations=source.mutations.size(),.alleles=source.alleles.size(),
    .strings=source.strings.size(),.samples=source.samples.size(),.annotations=source.annotations.size()};
   if(!w.add(plan.edges,added.size())||!w.add(plan.mutations,transitions.size())||!w.add(plan.alleles,transitions.size()))return false;
   const auto node_id=proposed.node_id,edge_id=proposed.edge_id;s.pending_port_added=proposed.port_added;
-  if(s.active_groups>__SIZE_MAX__-4||!w.take(6)||!s.nodes.reserve(size_t(output_nodes),problem)||!s.groups.reserve(size_t(s.active_groups+4),problem)||!s.partitions.reserve(size_t(s.active_groups+4),problem))return false;
+  const auto extra_groups=proposed.connector_count*2;
+  if(s.active_groups>__SIZE_MAX__-extra_groups||!w.take(proposed.connector_count*3)||!s.nodes.reserve(size_t(output_nodes),problem)||!s.groups.reserve(size_t(s.active_groups+extra_groups),problem)||!s.partitions.reserve(size_t(s.active_groups+extra_groups),problem))return false;
   if(!w.take(0)||!output.initialize(plan,options,problem))return false;copier copy{w,*options.memory,report.copy_bytes};
   if(!copy.prefix(source.nodes,output.nodes)||!copy.prefix(source.edges,output.edges)||!copy.payload(source,output))return false;
   for(uint64_t id=0;id<s.active_nodes;++id){if(!w.take())return false;output.nodes[id].genome={};}
-  if(!report.reused_inner){if(!w.take())return false;output.nodes[inner]=source.nodes[old_inner];output.nodes[inner].source_id=node_id+int64_t(inner-s.active_nodes);output.nodes[inner].genome={};if(!copy.copied(sizeof(node)))return false;}
-  if(!report.reused_root){if(!w.take())return false;output.nodes[root]=source.nodes[request.root];output.nodes[root].source_id=node_id+int64_t(root-s.active_nodes);output.nodes[root].genome={};if(!copy.copied(sizeof(node)))return false;}
+  for(uint64_t i=0;i<proposed.connector_count;++i){const auto& connector=proposed.connectors[i];if(connector.reused)continue;
+   if(!w.take())return false;auto& n=output.nodes[connector.node];n=source.nodes[connector.anchor];n.source_id=node_id+int64_t(connector.node-s.active_nodes);n.genome={};
+   if(!copy.copied(sizeof(node)))return false;}
   for(size_t k=0;k<transitions.size();++k){if(!w.take())return false;const auto& v=transitions[k];const auto mi=source.mutations.size()+k,ai=source.alleles.size()+k;
    output.mutations[mi]={.position=v.position,.parent=v.parent,.reference=v.reference,.has_reference=true,.alleles_begin=ai,.allele_count=1,.chromosome=source.reference_id};
    output.alleles[ai]=v.child;if(!copy.copied(sizeof(mutation)+sizeof(int32_t)))return false;}
@@ -665,7 +790,8 @@ bool native_grammar_patch_preparation::build(const graph& source,native_grammar_
   auto phase=clock_ns();const bool finalized=finalize_graph(output,options,problem);report.finalization_ns=clock_ns()-phase;if(!finalized||!w.take(0))return false;
   phase=clock_ns();const load_options validation{.memory=&query,.max_nodes=s.limits.max_nodes,.max_edges=s.limits.max_edges};
   const bool valid=validate_semantics(output,validation,problem);report.output_validation_ns=clock_ns()-phase;if(!valid||!w.take(0))return false;
-  if(output.root!=s.base->root||!verify_genome(*s.base,un.origin,output,inner,w)||!verify_genome(*s.base,rn.origin,output,root,w))return false;
+  if(output.root!=s.base->root)return w.invalid(output.root,"prepared patch changed reference-UA root");
+  for(uint64_t i=0;i<proposed.connector_count;++i)if(!verify_genome(*s.base,proposed.connectors[i].origin,output,proposed.connectors[i].node,w))return false;
   const auto cache_node=[&](uint64_t id,uint64_t origin,leaf_set_handle leaves,leaf_set_handle left,leaf_set_handle right) noexcept {
    if(id!=s.nodes.size())return w.invalid(id,"prepared new-node metadata order differs");const auto& n=output.nodes[id];uint64_t at{},group_count{},begin=s.groups.size();
    for(;at<n.outgoing_count;){if(group_count==2)return w.invalid(id,"prepared new node has extra groups");const auto first=n.outgoing_begin+at,group=output.edges[output.outgoing[first]].clade;
@@ -679,20 +805,50 @@ bool native_grammar_patch_preparation::build(const graph& source,native_grammar_
    const auto lo=left.id<right.id?left.id:right.id,hi=left.id<right.id?right.id:left.id;
    return s.partitions.push(lo,problem)&&s.partitions.push(hi,problem)&&s.nodes.push({node_kind::inner,origin,begin,2,s.nodes[size_t(origin)].genome_hash,leaves},problem);
   };
-  if(!report.reused_inner&&!cache_node(inner,un.origin,joined,a.leaves,c.leaves))return false;
-  if(!report.reused_root&&!cache_node(root,rn.origin,rn.leaves,joined,b.leaves))return false;
+  for(uint64_t i=0;i<proposed.connector_count;++i){const auto& connector=proposed.connectors[i];
+   if(!connector.reused&&!cache_node(connector.node,connector.origin,connector.leaves,connector.children[0].leaves,connector.children[1].leaves))return false;}
   if(!w.take(1))return false;s.pending_node_id=plan.nodes>s.active_nodes?node_id+int64_t(plan.nodes-s.active_nodes-1):s.max_node_id;
   s.pending_edge_id=added.size()?edge_id+int64_t(added.size()-1):s.max_edge_id;s.pending_edges=plan.edges;s.pending_memory=options.memory;
   auto& view=s.pending;view={};view.base=s.base;view.previous=&source;view.candidate=&output;view.generation=s.metrics.generation;view.revision=revision_;
-  view.previous_nodes=s.active_nodes;view.previous_edges=s.active_edges;view.parent=s.parent;view.clade=s.clade;view.root=root;view.inner=inner;view.attachment_edge=report.attachment_edge;view.node_count=2;
-  for(size_t i=0;i<2;++i){const auto id=i?root:inner;const auto& n=s.nodes[size_t(id)];auto& out=view.nodes[i];out.node=id;out.genome_origin=n.origin;out.appended=id>=s.active_nodes;
+  view.previous_nodes=s.active_nodes;view.previous_edges=s.active_edges;view.parent=s.parent;view.clade=s.clade;view.root=root;view.inner=inner;view.attachment_edge=report.attachment_edge;view.node_count=proposed.connector_count;
+  for(uint64_t i=0;i<proposed.connector_count;++i){const auto id=proposed.connectors[i].node;const auto& n=s.nodes[size_t(id)];auto& out=view.nodes[i];out.node=id;out.genome_origin=n.origin;out.appended=id>=s.active_nodes;
    out.groups[0]=s.range(output,n.group_begin);out.groups[1]=s.range(output,n.group_begin+1);}
   view.changed=!added.empty();view.reused_root=report.reused_root;view.reused_inner=report.reused_inner;view.complete=true;
   report.output_nodes=plan.nodes;report.output_edges=plan.edges;report.added_nodes=plan.nodes-s.active_nodes;report.added_edges=added.size();report.added_mutations=transitions.size();
   report.changed=view.changed;report.prefix_preserved=true;report.observations_preserved=true;report.single_port=true;report.canonical_keys_unique=true;report.completed=true;return true;
  }();
  if(!okay)s.truncate();finish_report(report,query,options,began,qc,oc,okay,problem);
- const auto copies=memory_->tracked_copy_bytes();uint64_t combined{};report.copy_bytes=copies==none||copies<pc||report.copy_bytes==none||!checked_add(report.copy_bytes,copies-pc,combined)?none:combined;
+ if(memory_!=&query){const auto copies=memory_->tracked_copy_bytes();uint64_t combined{};
+  report.copy_bytes=copies==none||copies<pc||report.copy_bytes==none||!checked_add(report.copy_bytes,copies-pc,combined)?none:combined;}
  s.record_call(report,false);return okay;
+}
+bool native_grammar_patch_preparation::cold_macro(const graph& source,native_grammar_patch_request request,graph& output,const load_options& options,
+ memory_budget& query,native_grammar_patch_limits limits,native_grammar_patch_report& report,error& problem,ogi::stop_token stop) noexcept {
+ report={};problem={};report.attempted=true;report.old_nodes=source.nodes.size();report.old_edges=source.edges.size();
+ report.parent=request.parent;report.clade=request.clade;report.old_root=request.root;const auto began=clock_ns(),qc=query.tracked_copy_bytes(),oc=options.memory->tracked_copy_bytes(),entry=query.current();
+ native_grammar_patch_preparation_report prepared{};bool okay=false;
+ if(source.nodes.size()>limits.max_source_nodes||source.edges.size()>limits.max_source_edges){report.stop=native_grammar_patch_stop::source_limit;
+  fail(problem,errc::resource_limit,source.nodes.size(),"four-block cold Source cap exhausted");
+ }else{
+  // Private one-shot metadata and scratch share the already declared QUERY
+  // provider. No retained owner, extra provider allowance or graph borrow escapes.
+  native_grammar_patch_preparation preparation;native_grammar_patch_preparation_limits captured{};
+  captured.max_nodes=limits.max_source_nodes>limits.max_output_nodes?limits.max_source_nodes:limits.max_output_nodes;
+  captured.max_edges=limits.max_source_edges>limits.max_output_edges?limits.max_source_edges:limits.max_output_edges;
+  captured.max_work=limits.max_work;captured.max_attempts=1;
+  const bool initialized=preparation.initialize_impl(source,request.parent,request.clade,query,query,captured,prepared,problem,stop,true);
+  if(initialized){auto narrowed=options;narrowed.max_nodes=options.max_nodes<limits.max_output_nodes?options.max_nodes:limits.max_output_nodes;
+   narrowed.max_edges=options.max_edges<limits.max_output_edges?options.max_edges:limits.max_output_edges;
+   okay=preparation.build_impl(source,request,output,narrowed,query,report,problem,stop,none,true);
+  }else report.stop=prepared.stop;
+ }
+ if(!checked_add(report.work,prepared.work,report.work))return fail(problem,errc::overflow,0,"four-block cold WORK counter overflow");
+ report.source_validation_ns=prepared.validation_ns;
+ report.cancelled|=prepared.cancelled;
+ const auto sum=[](uint64_t& total,uint64_t value) noexcept {if(total==none||value==none||!checked_add(total,value,total))total=none;};
+ sum(report.set_node_visits,prepared.set_node_visits);sum(report.set_ns,prepared.set_ns);
+ // The private owner retired above; observe the complete call once, so shared
+ // metadata/query copies cannot be counted twice.
+ report.query_entry_bytes=entry;finish_report(report,query,options,began,qc,oc,okay,problem);return okay;
 }
 } // namespace ogi_phylo

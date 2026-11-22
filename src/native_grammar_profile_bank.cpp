@@ -285,7 +285,8 @@ bool native_grammar_profile_bank::prepare_pending(const graph& current,const gra
   &scratch==memory_||&scratch==current.memory||&scratch==candidate.memory||&scratch==s.base->memory||&scratch==s.observations->memory||
   s.chart->is_owner_provider(scratch)||memory_==preparation.memory()||&scratch==preparation.memory()||!finite(scratch.limit())||
   !preparation.is_pending_for(current,candidate,view.revision)||!view.complete||view.base!=s.base||view.parent!=s.port.parent||view.clade!=s.port.clade||
-  view.previous_nodes!=s.current_nodes||view.previous_edges!=s.current_edges||!view.node_count||view.node_count>2||
+  view.previous_nodes!=s.current_nodes||view.previous_edges!=s.current_edges||!view.node_count||
+  view.node_count>sizeof(view.nodes)/sizeof(view.nodes[0])||
   candidate.nodes.size()<s.current_nodes||candidate.edges.size()<s.current_edges||candidate.nodes.size()>s.limits.max_nodes||
   candidate.edges.size()>s.limits.max_edges||candidate.nodes.size()>__SIZE_MAX__||view.root>=candidate.nodes.size()||!candidate.finalized)
   return fail(e,errc::invalid_graph,0,"grammar profile bank pending Source/receipt/provider frame is unsupported or stale");

@@ -6,8 +6,10 @@
 // Public executable contract for independent black-box tests:
 // larch3-grammar-reuse-experiment SOURCE WITNESS REPORT [--output-prefix P]
 // [--screen-only] [--expected-score N] [--scan-seconds N]. REPORT is exclusive
-// JSONL. screen_summary.qualified requires complete outside>=2 and at least4
-// changed distinct structural attachments. No qualifying port gives summary
+// JSONL. --producer three|four chooses the structural producer (default three).
+// Three requires complete outside>=2 and at least4 changed distinct structural
+// attachments. Four requires complete outside>=1 and at least1 true changed
+// distinct attachment; neither gate reads a score. No qualifying port gives summary
 // qualified=false,stop="no_qualifying_port", without pair comparisons/artifacts.
 // Qualified complete execution emits two patch_comparison directions per bank
 // proposal (complete,observations_preserved,productions_preserved), one complete
@@ -32,25 +34,129 @@
 // changed-count qualification fails; it does not authorize numerical queries
 // or publication for an unqualified port. Decision/mode fields are strings:
 // changed|represented|unsupported|unavailable and materialize|preflight.
+// Four enumerates at most16 connected binary four-block skeletons per actual
+// proper port, then all form0..14 for each (at most240 raw tuples). In four mode
+// --geometry-limit bounds only catalogue ports; the raw cap is independently240.
+// Four defaults to minimum16 leaves if --min-leaves is omitted; explicit4..128
+// remains available for bounded generic use. The scientific trial explicitly
+// selects16..128. Three retains default minimum4. The effective limits appear
+// in reuse_policy. The catalogue is the first<=256 eligible ports in runtime
+// parent/clade order. Four ranks larger
+// leaf sets first, then pressure; three retains pressure first, then leaves.
+// Both use ascending parent/clade/representative-root ties and screen at most4
+// exact W matches. Every selected connector is an actual binary Source node;
+// block order and fixed genome origins follow native_grammar_patch.hpp.
+// Skeleton order: stored root alternatives, stored first root edge; balanced
+// second root edges in the other group with second_edge>first_edge, then stored
+// edges below the first connector. Forms ascend0..14 within each skeleton.
+// Decisions/frozen recipes log producer,parent,clade,root,nested_edge,variant,
+// second_nested_edge,topology; topology is the four-form ID. Patch/preflight
+// rows log connector_count/block_count and connectorI_node/anchor/origin/reused
+// (I0..2), blockI_parent/clade (I0..3) for checked structural receipts.
+// response_novelty_initialization imports the union of ALL original port-child
+// complete Base functions. response_novelty compares each complete pending
+// function against that frozen union and the cumulative accepted union BEFORE
+// this candidate: new_masks_vs_original/cumulative,
+// cheaper_existing_masks_vs_original/cumulative,
+// equal_represented_vs_original/cumulative, dominated_vs_original/cumulative.
+// Dominated means strictly larger B for the identical full mask vector; hash
+// matches always receive exact comparison. These are numerical row comparisons,
+// without future-edit equivalence or guaranteed whole-score improvement.
+// Counts require complete=true/counts_available=true; otherwise unknown=true.
+// response_novelty_adoption updates the cumulative union only after actual
+// Source/chart/bank adoption. Costs include work/copy_bytes/ns; adoption WORK
+// is precharged at prepare. The 128MiB/1M-mask/200M-WORK lifetime diagnostic
+// takes WORK from the SAME paired ledger, and an incomplete metric never gates
+// selection, pricing, root repair or publication.
+//
+// Exact public JSONL field schema (all records use string "kind" as their tag):
+// U below means a JSON integer emitted from uint64_t, B a JSON boolean, S a
+// JSON string. UINT64_MAX is the numeric unavailable/unknown sentinel, including
+// saturated copy counters; it is not a successful numerical result.
+// reuse_policy effective selection fields:
+//   S producer (three|four),screen_mode (materialize|preflight|paired),rank,
+//     pressure;
+//   U min_leaves,max_leaves,accepted_bank_cap,max_ports,catalogue_prefix,
+//     raw_recipe_prefix_per_port,four_skeleton_cap,four_forms_per_skeleton,
+//     minimum_outside_rows,minimum_changed_attachments,
+//     screen_materialize_attempt_cap,screen_preflight_attempt_cap;
+//   B screen_only,replay_port,score_based_selection,
+//     external_input_membership_precheck_required;
+//   U replay_parent,replay_clade only when replay_port=true.
+// --bank maps to accepted_bank_cap; --geometry-limit maps to catalogue_prefix.
+// Four raw_recipe_prefix_per_port=240 regardless of geometry-limit; three uses
+// geometry-limit for both. Catalogue truncation is reported separately by B
+// screen_summary.catalogue_prefix_capped and is not a global ranking claim.
+// reuse_policy resource fields (all U): discovery_work,screen_work,pair_work,
+//   screen_soft_ns,pair_soft_ns,chart_work_per_owner,cold_local_chart_work,
+//   outside_work_per_port,outside_rows,outside_products,outside_context_edges,
+//   profile_states,profile_products,profile_choices,reserved_bytes,expected_score,
+//   response_novelty_work,response_novelty_unique_mask_cap,
+//   response_novelty_owner_bytes; B response_novelty_selection_gate=false.
+//
+// frozen_recipe: U proposal (zero-based accepted-bank index),parent,clade,root,
+//   nested_edge,variant,second_nested_edge,topology; S producer (three|four).
+// Three uses variant0/1,second_nested_edge=UINT64_MAX,topology=0. Four uses
+// variant=0 (unused),two actual selected edges,topology0..14. The proposal index
+// links to patch_comparison,profile_comparison,query,regional_support,comparison,
+// response_novelty and response_novelty_adoption records' U proposal, and to U
+// patch.recipe when patch.phase is prepared|cold. Screening patch.recipe and
+// screen_decision.raw_recipe instead index the raw stream within port_index;
+// skipped represented/unsupported tuples need not occur in frozen_recipe.
+//
+// budget: S role; U limit_bytes,current_bytes,peak_bytes,copy_bytes. The18 common
+// roles also emit U scratch_peak_bytes. The21 roles are source,witness,baseline,
+// base_chart,repair_chart,outside,candidate0,candidate1,query,metadata,
+// witness_preparation,local_graph,local_chart,local_scratch,raw,assigned,
+// verification,writer,patch_preparation,profile_bank,response_novelty.
+// They are emitted after execution for every invocation that opened REPORT.
+// retirement: B execute_succeeded,all_owned_roles_retired. Every budget's
+// current_bytes must be0 on successful retirement; a nonretired owner fails the
+// executable. Extra roles omit scratch_peak_bytes rather than inventing0.
+//
+// response_novelty_initialization:
+//   B complete,unknown,selection_gate (false); S reason;
+//   U original_children,imported_rows,original_union_rows,work,lifetime_work,
+//     copy_bytes,ns,error. original_union_rows is authoritative only if complete.
+// response_novelty:
+//   U proposal,pending_rows,original_union_rows,cumulative_union_rows_before,
+//     new_masks_vs_original,cheaper_existing_masks_vs_original,
+//     equal_represented_vs_original,dominated_vs_original,
+//     new_masks_vs_cumulative,cheaper_existing_masks_vs_cumulative,
+//     equal_represented_vs_cumulative,dominated_vs_cumulative,
+//     work,lifetime_work,copy_bytes,ns,error;
+//   B complete,unknown,counts_available,selection_gate (false),
+//     future_edit_equivalence_claim (false),adopted (false); S reason.
+// For complete=true each four-category sum equals pending_rows. Unknown counts
+// are zero placeholders with counts_available=false, not measured zero novelty.
+// response_novelty_adoption:
+//   U proposal,cumulative_union_rows,precharged_commit_work,copy_bytes,ns;
+//   B complete,unknown,adopted (true),selection_gate (false).
+// Full paired summary also emits B response_novelty_initialized and U
+// response_novelty_measurements,response_novelty_unknown; these fields are absent
+// from no-qualifier/screen-only summaries, which do not price pending functions.
 
 namespace grammar_reuse_experiment {
 using namespace grammar_experiment;
 enum class structural_screen_mode : uint8_t {materialize,preflight,paired};
+enum class grammar_producer : uint8_t {three,four};
 struct policy {
  options common{};
  uint64_t max_ports{4},screen_work{3200000000ULL},pair_work{6400000000ULL};
  bool screen_only{},replay_port{};
  structural_screen_mode screen_mode{structural_screen_mode::materialize};
+ grammar_producer producer{grammar_producer::three};
  native_grammar_port replay{};
 };
 struct extra_roles {
- memory_budget preparation{256*mib},profiles{256*mib};
- uint64_t reservation() const noexcept {return preparation.limit()+profiles.limit();}
- bool retired() const noexcept {return !preparation.current()&&!profiles.current();}
+ memory_budget preparation{256*mib},profiles{256*mib},novelty{128*mib};
+ uint64_t reservation() const noexcept {return preparation.limit()+profiles.limit()+novelty.limit();}
+ bool retired() const noexcept {return !preparation.current()&&!profiles.current()&&!novelty.current();}
  void report(report_file&) const noexcept;
 };
 struct port_plan {
- native_grammar_port port{};uint64_t root{},leaves{},pressure{},carrier{none},recipes{},raw_count{};
+ native_grammar_port port{};uint64_t root{},leaves{},pressure{},carrier{none},recipes{},raw_count{},skeletons{};
+ bool skeleton_prefix_capped{};
  native_grammar_patch_request recipe[16]{},raw[256]{};
 };
 struct screen_result {
@@ -58,8 +164,35 @@ struct screen_result {
  bool qualified{},capped{},deadline{},geometry_prefix_capped{};
 };
 bool parse_cli(int,char**,policy&) noexcept;void usage_cli() noexcept;
+const char* producer_name(grammar_producer) noexcept;
+uint64_t minimum_changes(const policy&) noexcept;uint64_t minimum_outside_rows(const policy&) noexcept;
+void request_fields(json_row&,const native_grammar_patch_request&) noexcept;
 void patch_event(report_file&,const char*,uint64_t,uint64_t,const native_grammar_patch_report&,uint64_t,const error&) noexcept;
 void preparation_event(report_file&,const char*,uint64_t,const native_grammar_patch_preparation_report&,uint64_t) noexcept;
+// Diagnostic full-mask/minB comparison only. Unknown/capped measurements do
+// not gate selection or exact repair. Updates commit only after all adopters.
+class response_novelty {
+ struct row {uint64_t hash{},original{none},current{none};};
+ struct change {uint64_t row{},baseline{};};
+ struct counts {uint64_t new_masks{},cheaper{},represented{},dominated{};};
+ memory_budget& memory_;const buffer<dag_fitch_chart_pattern_descriptor>& patterns_;ledger& work_;const policy& policy_;
+ buffer<row> rows_;buffer<uint8_t> masks_,scratch_;buffer<change> pending_;
+ uint64_t began_{},spent_{},original_rows_{},stage_rows_{},stage_bytes_{},pending_rows_{};bool available_{},staged_{};
+ bool charge(uint64_t,error&) noexcept;
+ bool read(const dag_fitch_chart*,const native_grammar_profile_bank*,uint64_t,uint64_t,error&) noexcept;
+ bool locate(uint64_t&,uint64_t&,error&) noexcept;
+ bool append(uint64_t,uint64_t&,error&) noexcept;
+ bool initialize_impl(const graph&,const dag_fitch_chart&,native_grammar_port,uint64_t&,uint64_t&,error&) noexcept;
+ bool prepare_impl(const native_grammar_profile_bank&,counts&,counts&,error&) noexcept;
+ void discard() noexcept;
+ public:
+ static constexpr uint64_t max_work=200000000,max_rows=1000000;
+ response_novelty(memory_budget&,const buffer<dag_fitch_chart_pattern_descriptor>&,ledger&,uint64_t,const policy&) noexcept;
+ void initialize(const graph&,const dag_fitch_chart&,native_grammar_port,report_file&) noexcept;
+ void prepare(const native_grammar_profile_bank&,uint64_t,report_file&) noexcept;
+ void accept(uint64_t,report_file&) noexcept;
+ bool known() const noexcept {return available_;}
+};
 bool screen(const graph&,const graph&,const dag_fitch_chart&,const policy&,roles&,extra_roles&,
  native_grammar_outside&,screen_result&,report_file&,error&) noexcept;
 struct cold_local {

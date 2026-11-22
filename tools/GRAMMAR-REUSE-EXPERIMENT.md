@@ -13,7 +13,7 @@ structural qualification. Run without arguments for finite narrowing options.
 An external topology-membership precheck is required. Input observations and
 fresh whole assignment/verification are checked by the caller.
 
-The first 256 eligible actual ports form a declared catalogue. Complete Base
+For the default `--producer three`, the first 256 eligible actual ports form a declared catalogue. Complete Base
 sibling-family frontier widths and incoming branching rank that prefix, without
 reading scores. Up to four exact witness-matching ports are screened. A port
 qualifies only with at least two completed outside responses and four changed,
@@ -70,3 +70,48 @@ all screening and publication. Query-only time omits acquisition. The measured
 process deliberately executes both arms and exact references.
 
 [Direction and actual d1 result](../GRAMMAR-NATIVE-SEARCH-DIRECTION.md).
+
+
+## Four-block producer
+
+`--producer four` enables connected binary skeletons with four complete,
+disjoint Source families. Each admitted skeleton supplies all fifteen rooted
+binary forms, using at most three connector nodes. Raw order is stored root
+alternatives, first skeleton edge, balanced second edge then comb second edge,
+and form IDs 0..14. At most sixteen skeletons produce 240 raw requests per port.
+`--geometry-limit` bounds the port catalogue in four mode; it does not truncate
+a skeleton's fifteen forms. The default leaf minimum is sixteen in four mode;
+explicit `--min-leaves 4` supports bounded small fixtures. The maximum remains 128.
+Four mode ranks larger clades first, then pressure and stable IDs. Its bank
+range is 1..16, and qualification requires a completed initialized outside owner
+with at least one target response plus one distinct supported changed attachment.
+Three-mode defaults, raw-prefix meaning and qualification stay unchanged.
+
+A typical bounded continuation is:
+
+```sh
+larch3-grammar-reuse-experiment SOURCE.pb WITNESS.pb REPORT.jsonl \
+  --output-prefix OUTPUT --producer four --screen-mode preflight \
+  --min-leaves 16 --max-leaves 128 --geometry-limit 256 --bank 8
+```
+
+Canonical insufficient/ambiguous reuse remains unsupported; old shared cells
+are not completed. Connector anchors are current-Source IDs, while origins are
+relative to each preparation's Base. Cold and prepared origins may differ;
+bidirectional semantic graph comparison is the reference. Every selected
+candidate retains the cold construction/full profile/outside/root checks.
+One selected context is published after the bank, with whole assignment and
+verification. A newly missing production can still add no new topology,
+profile or score improvement.
+
+`response_novelty` compares complete pending full-mask/minimum-B functions with
+all original port-child Base frontiers and with cumulative accepted functions.
+New masks, cheaper equal-mask costs, equal representatives and worse equal-mask
+costs are distinct. These are exact dictionary observations, not claims of
+cross-mask nondominance, better completed score or future edit equivalence.
+Only successful structural/chart/bank adoption updates the cumulative reference.
+The diagnostic has a 128 MiB/1M-mask/200M-WORK lifetime allowance; its work is also
+charged to the shared pair ledger. Capped diagnostics become unknown and never
+select or reject a production. Include their copying/time/provider costs and
+retirement along with the exact pipeline. Query/repair exactness and diagnostic
+completion are separate statuses.

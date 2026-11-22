@@ -32,6 +32,8 @@ struct native_grammar_profile_bank_witness_report {
 // A finite cache for one immutable Base chart and one fixed actual edit port.
 // Whole Base frontiers are imported lazily. Actual appended nodes are composed
 // from complete actual child families using the existing binary Fitch kernel.
+// A checked materialized candidate may carry up to three binary connector
+// plans in child-before-parent order, including the older two-connector edits.
 // Full-mask/minimum-aggregate-baseline dedup retains one exact derivation. Reused
 // canonical nodes keep their COMPLETE cached frontier, including extra choices.
 // No extraction, terminal observation plane, cold chart or synthetic future IDs.

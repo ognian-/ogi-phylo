@@ -14,6 +14,14 @@ bool port_number(const char* p,native_grammar_port& port) noexcept {
  if(part!=1||!digits[1]||values[0]==none||values[1]==none)return false;port={values[0],values[1]};return true;
 }
 const char* mode_name(structural_screen_mode mode) noexcept {return mode==structural_screen_mode::materialize?"materialize":mode==structural_screen_mode::preflight?"preflight":"paired";}
+template<class Receipt> void connector_fields(json_row& row,const Receipt& receipt) noexcept {
+ const char* nodes[]={"connector0_node","connector1_node","connector2_node"};const char* anchors[]={"connector0_anchor","connector1_anchor","connector2_anchor"};
+ const char* origins[]={"connector0_origin","connector1_origin","connector2_origin"};const char* reused[]={"connector0_reused","connector1_reused","connector2_reused"};
+ const char* parents[]={"block0_parent","block1_parent","block2_parent","block3_parent"};const char* clades[]={"block0_clade","block1_clade","block2_clade","block3_clade"};
+ row.u("connector_count",receipt.connector_count);row.u("block_count",receipt.block_count);
+ for(uint64_t i=0;i<receipt.connector_count&&i<3;++i){row.u(nodes[i],receipt.connector_nodes[i]);row.u(anchors[i],receipt.connector_anchors[i]);row.u(origins[i],receipt.connector_origins[i]);row.b(reused[i],receipt.connector_reused[i]);}
+ for(uint64_t i=0;i<receipt.block_count&&i<4;++i){row.u(parents[i],receipt.blocks[i].parent);row.u(clades[i],receipt.blocks[i].clade);}
+}
 bool take(ledger& work,uint64_t began,const policy& p,error& err,uint64_t count=1) noexcept {
  if(!(work.spent&1023)&&soft_stop(began,p.common))return fail(err,errc::resource_limit,work.spent,"reuse discovery soft deadline");return work.debit(count,err);
 }
@@ -28,7 +36,7 @@ bool geometry(const graph& source,const dag_fitch_chart& base,buffer<node_info>&
    if(edge.clade!=last){if(!checked_add(info[id].leaves,info[edge.child].leaves,info[id].leaves))return fail(err,errc::overflow,id,"port geometry overflow");++info[id].groups;last=edge.clade;}}
  }return true;
 }
-bool recipes(const graph& source,const buffer<node_info>& info,uint64_t parent,uint64_t clade,port_plan& plan,
+bool three_recipes(const graph& source,const buffer<node_info>& info,uint64_t parent,uint64_t clade,port_plan& plan,
  ledger& work,uint64_t began,const policy& p,error& err) noexcept {
  plan.port={parent,clade};plan.root=none;uint64_t tuples{};const auto& node=source.nodes[parent];
  for(uint64_t at=0;at<node.outgoing_count&&tuples<p.common.discovery_limit;++at){if(!take(work,began,p,err))return false;const auto& edge=source.edges[source.outgoing[node.outgoing_begin+at]];
@@ -43,6 +51,45 @@ bool recipes(const graph& source,const buffer<node_info>& info,uint64_t parent,u
   }
  }
  if(plan.root!=none)plan.leaves=info[plan.root].leaves;return true;
+}
+native_grammar_patch_request four_request(uint64_t parent,uint64_t clade,uint64_t root,uint64_t first,uint64_t second,uint64_t form) noexcept {
+ native_grammar_patch_request request{parent,clade,root,first};request.kind=native_grammar_patch_kind::four_block;request.second_nested_edge=second;request.topology=form;return request;
+}
+bool four_recipes(const graph& source,const buffer<node_info>& info,uint64_t parent,uint64_t clade,port_plan& plan,
+ ledger& work,uint64_t began,const policy& p,error& err) noexcept {
+ plan.port={parent,clade};plan.root=none;constexpr uint64_t raw_limit=240;bool done=false;
+ const auto append=[&](uint64_t root,uint64_t first,uint64_t second) noexcept {
+  if(plan.skeletons==16||plan.raw_count==raw_limit){plan.skeleton_prefix_capped=true;done=true;return true;}
+  ++plan.skeletons;for(uint64_t form=0;form<15&&plan.raw_count<raw_limit;++form){if(!take(work,began,p,err))return false;
+   plan.raw[plan.raw_count++]=four_request(parent,clade,root,first,second,form);}
+  if(plan.root==none||root<plan.root)plan.root=root;
+  if(plan.skeletons==16||plan.raw_count==raw_limit){plan.skeleton_prefix_capped=true;done=true;}return true;
+ };
+ const auto& port=source.nodes[parent];
+ for(uint64_t at=0;at<port.outgoing_count&&!done;++at){if(!take(work,began,p,err))return false;const auto& attachment=source.edges[source.outgoing[port.outgoing_begin+at]];
+  if(attachment.clade!=clade||source.nodes[attachment.child].kind!=node_kind::inner||info[attachment.child].groups!=2)continue;
+  const auto root_id=attachment.child;const auto& root=source.nodes[root_id];
+  for(uint64_t a=0;a<root.outgoing_count&&!done;++a){if(!take(work,began,p,err))return false;const auto first=source.outgoing[root.outgoing_begin+a];const auto& edge=source.edges[first];
+   if(source.nodes[edge.child].kind!=node_kind::inner||info[edge.child].groups!=2)continue;
+   // Balanced skeletons expand one actual alternative in each ROOT group.
+   // Edge-ID order removes the reverse selection of that same skeleton.
+   for(uint64_t b=0;b<root.outgoing_count&&!done;++b){if(!take(work,began,p,err))return false;const auto second=source.outgoing[root.outgoing_begin+b];const auto& other=source.edges[second];
+    if(second<=first||other.clade==edge.clade||source.nodes[other.child].kind!=node_kind::inner||info[other.child].groups!=2)continue;
+    if(!append(root_id,first,second))return false;
+   }
+   // Comb skeletons expand one actual alternative below the first connector.
+   const auto& inner=source.nodes[edge.child];
+   for(uint64_t b=0;b<inner.outgoing_count&&!done;++b){if(!take(work,began,p,err))return false;const auto second=source.outgoing[inner.outgoing_begin+b];const auto& other=source.edges[second];
+    if(source.nodes[other.child].kind!=node_kind::inner||info[other.child].groups!=2)continue;
+    if(!append(root_id,first,second))return false;
+   }
+  }
+ }
+ if(plan.root!=none)plan.leaves=info[plan.root].leaves;return true;
+}
+bool recipes(const graph& source,const buffer<node_info>& info,uint64_t parent,uint64_t clade,port_plan& plan,
+ ledger& work,uint64_t began,const policy& p,error& err) noexcept {
+ return p.producer==grammar_producer::four?four_recipes(source,info,parent,clade,plan,work,began,p,err):three_recipes(source,info,parent,clade,plan,work,began,p,err);
 }
 uint64_t capped_add(uint64_t a,uint64_t b) noexcept {return b>=1000000-a?1000000:a+b;}
 uint64_t option_add(uint64_t a,uint64_t b) noexcept {return b>=1000001-a?1000001:a+b;}
@@ -66,42 +113,55 @@ bool pressure(const graph& source,const buffer<node_info>& info,port_plan& plan,
 struct port_order {const buffer<port_plan>& plans;ledger& work;uint64_t began;const policy& p;error& err;};
 bool compare_ports(void* raw,uint64_t a,uint64_t b,int& value) noexcept {
  auto& c=*static_cast<port_order*>(raw);if(!take(c.work,c.began,c.p,c.err))return false;const auto& x=c.plans[a];const auto& y=c.plans[b];
+ if(c.p.producer==grammar_producer::four&&x.leaves!=y.leaves){value=x.leaves>y.leaves?-1:1;return true;}
  value=x.pressure!=y.pressure?(x.pressure>y.pressure?-1:1):x.leaves!=y.leaves?(x.leaves>y.leaves?-1:1):x.port.parent!=y.port.parent?(x.port.parent<y.port.parent?-1:1):
   x.port.clade!=y.port.clade?(x.port.clade<y.port.clade?-1:1):x.root<y.root?-1:x.root>y.root?1:0;return true;
 }
 } // namespace
+const char* producer_name(grammar_producer producer) noexcept {return producer==grammar_producer::four?"four":"three";}
+uint64_t minimum_changes(const policy& p) noexcept {return p.producer==grammar_producer::four?1:4;}
+uint64_t minimum_outside_rows(const policy& p) noexcept {return p.producer==grammar_producer::four?1:2;}
+void request_fields(json_row& row,const native_grammar_patch_request& request) noexcept {
+ row.s("producer",request.kind==native_grammar_patch_kind::four_block?"four":"three");row.u("parent",request.parent);row.u("clade",request.clade);row.u("root",request.root);row.u("nested_edge",request.nested_edge);
+ row.u("variant",uint64_t(request.reassociation));row.u("second_nested_edge",request.second_nested_edge);row.u("topology",request.topology);
+}
 bool parse_cli(int argc,char** argv,policy& p) noexcept {
- if(argc<4)return false;
+ if(argc<4)return false;bool minimum_supplied=false;
  for(int i=4;i<argc;++i){const auto* key=argv[i];if(!strcmp(key,"--screen-only")){p.screen_only=true;continue;}if(++i==argc)return false;
   if(!strcmp(key,"--output-prefix")){p.common.output_prefix=argv[i];continue;}
   if(!strcmp(key,"--replay-port")){if(!port_number(argv[i],p.replay))return false;p.replay_port=true;continue;}
+  if(!strcmp(key,"--producer")){if(!strcmp(argv[i],"three"))p.producer=grammar_producer::three;else if(!strcmp(argv[i],"four"))p.producer=grammar_producer::four;else return false;continue;}
   if(!strcmp(key,"--screen-mode")){if(!strcmp(argv[i],"materialize"))p.screen_mode=structural_screen_mode::materialize;else if(!strcmp(argv[i],"preflight"))p.screen_mode=structural_screen_mode::preflight;else if(!strcmp(argv[i],"paired"))p.screen_mode=structural_screen_mode::paired;else return false;continue;}
   uint64_t n{};if(!number(argv[i],n))return false;
-  if(!strcmp(key,"--bank"))p.common.bank=n;else if(!strcmp(key,"--min-leaves"))p.common.min_leaves=n;else if(!strcmp(key,"--max-leaves"))p.common.max_leaves=n;
+  if(!strcmp(key,"--bank"))p.common.bank=n;else if(!strcmp(key,"--min-leaves")){p.common.min_leaves=n;minimum_supplied=true;}else if(!strcmp(key,"--max-leaves"))p.common.max_leaves=n;
   else if(!strcmp(key,"--geometry-limit"))p.common.discovery_limit=n;else if(!strcmp(key,"--screen-ports"))p.max_ports=n;else if(!strcmp(key,"--screen-work"))p.screen_work=n;
   else if(!strcmp(key,"--pair-work"))p.pair_work=n;else if(!strcmp(key,"--discovery-work"))p.common.discovery_work=n;
   else if(!strcmp(key,"--chart-work"))p.common.chart_work=n;else if(!strcmp(key,"--local-work"))p.common.local_work=n;else if(!strcmp(key,"--outside-work"))p.common.outside_work=n;
   else if(!strcmp(key,"--expected-score"))p.common.expected_score=n;else if(!strcmp(key,"--scan-seconds")){if(!checked_mul(n,1000000000,p.common.scan_ns))return false;}else return false;
  }
- return p.common.bank>=4&&p.common.bank<=16&&p.common.min_leaves>=4&&p.common.min_leaves<=p.common.max_leaves&&p.common.max_leaves<=128&&
+ if(p.producer==grammar_producer::four&&!minimum_supplied)p.common.min_leaves=16;
+ return p.common.bank>=minimum_changes(p)&&p.common.bank<=16&&p.common.min_leaves>=4&&p.common.min_leaves<=p.common.max_leaves&&p.common.max_leaves<=128&&
   finite(p.common.discovery_limit)&&p.common.discovery_limit<=256&&finite(p.max_ports)&&p.max_ports<=4&&finite(p.screen_work)&&finite(p.pair_work)&&
   finite(p.common.discovery_work)&&finite(p.common.chart_work)&&finite(p.common.local_work)&&finite(p.common.outside_work)&&finite(p.common.scan_ns)&&p.common.expected_score!=none;
 }
 void usage_cli() noexcept {fputs("usage: larch3-grammar-reuse-experiment SOURCE WITNESS REPORT [--output-prefix PREFIX] [--screen-only]\n"
+ "  --producer three|four (default three); four uses <=16 connected skeletons x15 forms\n"
  "  --screen-mode materialize|preflight|paired (initial default materialize), --replay-port P:C\n"
- "  --screen-ports N (<=4), --bank N (4..16), --geometry-limit N (<=256), --min-leaves N (>=4), --max-leaves N (<=128)\n"
+ "  --screen-ports N (<=4), --bank N (three4..16/four1..16), --geometry-limit N (catalogue<=256; three also raw prefix)\n"
+ "  --min-leaves N (>=4; defaults three4/four16), --max-leaves N (<=128)\n"
  "  --discovery-work N (100M), --screen-work N (3.2B), --pair-work N (6.4B), --scan-seconds N (30 each phase)\n"
  "  --chart-work N (200B), --local-work N (200M), --outside-work N (200M per screened port), --expected-score N (11870)\n"
- "Frozen first qualifying port: complete outside>=2 and>=4 changed distinct structural insertions. No score-based selection.\n",stderr);}
+ "Frozen qualifier: three outside>=2/changes>=4; four outside>=1/changes>=1. No score-based selection.\n",stderr);}
 void extra_roles::report(report_file& out) const noexcept {
- const memory_budget* all[]={&preparation,&profiles};const char* names[]={"patch_preparation","profile_bank"};
- for(unsigned i=0;i<2;++i){json_row row{out.stream,out.okay,"budget"};row.s("role",names[i]);row.u("limit_bytes",all[i]->limit());row.u("current_bytes",all[i]->current());row.u("peak_bytes",all[i]->peak());row.u("copy_bytes",all[i]->tracked_copy_bytes());}
+ const memory_budget* all[]={&preparation,&profiles,&novelty};const char* names[]={"patch_preparation","profile_bank","response_novelty"};
+ for(unsigned i=0;i<3;++i){json_row row{out.stream,out.okay,"budget"};row.s("role",names[i]);row.u("limit_bytes",all[i]->limit());row.u("current_bytes",all[i]->current());row.u("peak_bytes",all[i]->peak());row.u("copy_bytes",all[i]->tracked_copy_bytes());}
 }
 void patch_event(report_file& out,const char* phase,uint64_t port,uint64_t recipe,const native_grammar_patch_report& p,uint64_t delta,const error& err) noexcept {
  json_row row{out.stream,out.okay,"patch"};row.s("phase",phase);row.u("port_index",port);row.u("recipe",recipe);row.u("work",p.work);row.u("charged_work",delta);row.u("ns",p.total_ns);
  row.u("copy_bytes",p.copy_bytes);row.u("set_node_visits",p.set_node_visits);row.u("set_ns",p.set_ns);row.u("source_validation_ns",p.source_validation_ns);row.u("output_validation_ns",p.output_validation_ns);row.u("finalization_ns",p.finalization_ns);
  row.u("root",p.root);row.u("inner",p.inner);row.u("attachment_edge",p.attachment_edge);row.u("added_nodes",p.added_nodes);row.u("added_edges",p.added_edges);row.u("error",uint64_t(err.code));
  row.b("complete",p.completed);row.b("changed",p.changed);row.b("single_port",p.single_port);row.b("prefix_preserved",p.prefix_preserved);row.b("observations_preserved",p.observations_preserved);row.b("canonical_keys_unique",p.canonical_keys_unique);
+ connector_fields(row,p);
 }
 void preparation_event(report_file& out,const char* phase,uint64_t port,const native_grammar_patch_preparation_report& p,uint64_t delta) noexcept {
  json_row row{out.stream,out.okay,"patch_preparation"};row.s("phase",phase);row.u("port_index",port);row.u("work",p.work);row.u("work_delta",delta);row.u("initialization_work",p.initialization_work);row.u("build_work",p.build_work);
@@ -124,7 +184,7 @@ const char* decision_name(native_grammar_patch_decision d) noexcept {
 }
 void copy_sum(uint64_t& total,uint64_t value) noexcept {if(total==none||value==none||!checked_add(total,value,total))total=none;}
 void decision_event(report_file& out,uint64_t port,uint64_t index,structural_screen_mode mode,const screen_decision_record& d) noexcept {
- json_row row{out.stream,out.okay,"screen_decision"};row.u("port_index",port);row.s("mode",mode_name(mode));row.u("raw_recipe",index);row.u("parent",d.request.parent);row.u("clade",d.request.clade);row.u("root",d.request.root);row.u("nested_edge",d.request.nested_edge);row.u("variant",uint64_t(d.request.reassociation));
+ json_row row{out.stream,out.okay,"screen_decision"};row.u("port_index",port);row.s("mode",mode_name(mode));row.u("raw_recipe",index);request_fields(row,d.request);
  row.s("decision",decision_name(d.decision));row.b("complete",d.complete);row.b("build_called",d.build_called);row.b("materialized",d.materialized);row.b("adopted",d.adopted);row.u("added_nodes",d.added_nodes);row.u("added_edges",d.added_edges);row.u("nodes_after",d.nodes_after);row.u("edges_after",d.edges_after);
  row.u("rejection_code",uint64_t(d.rejection.code));row.u("rejection_offset",d.rejection.offset);row.s("rejection_message",d.rejection.message);
 }
@@ -152,7 +212,7 @@ bool run_screen_arm(const graph& source,const port_plan& plan,uint64_t port_inde
   if(mode==structural_screen_mode::preflight){
    const auto before=observed.work;const bool probed=preparation.preflight(*current,plan.raw[i],memory.query,predicted,err,{},smaller(200000000,work.remaining()));const auto cause=err;error inspection{};
    if(!preparation.inspect(observed,inspection)){err=inspection;return false;}if(observed.work<before||!work.debit(observed.work-before,err))return false;err=cause;copy_sum(result.copy_bytes,predicted.copy_bytes);
-   {json_row row{out.stream,out.okay,"screen_preflight"};row.u("port_index",port_index);row.u("raw_recipe",i);row.u("work",predicted.work);row.u("charged_work",observed.work-before);row.u("ns",predicted.total_ns);row.u("copy_bytes",predicted.copy_bytes);row.u("set_node_visits",predicted.set_node_visits);row.u("set_ns",predicted.set_ns);row.b("complete",predicted.completed);row.s("decision",decision_name(predicted.decision));}
+   {json_row row{out.stream,out.okay,"screen_preflight"};row.u("port_index",port_index);row.u("raw_recipe",i);row.u("work",predicted.work);row.u("charged_work",observed.work-before);row.u("ns",predicted.total_ns);row.u("copy_bytes",predicted.copy_bytes);row.u("set_node_visits",predicted.set_node_visits);row.u("set_ns",predicted.set_ns);row.b("complete",predicted.completed);row.s("decision",decision_name(predicted.decision));connector_fields(row,predicted);}
    if(!probed||!predicted.completed){decision.rejection=err;decision_event(out,port_index,i,mode,decision);return err.code!=errc::none?false:fail(err,errc::invalid_graph,i,"preflight returned no complete decision");}
    decision.complete=true;decision.decision=predicted.decision;decision.rejection=predicted.rejection;decision.added_nodes=predicted.added_nodes;decision.added_edges=predicted.added_edges;
    if(observed.pending||!preparation.is_for(*current))return fail(err,errc::invalid_graph,i,"preflight staged output or changed current Source");
@@ -188,7 +248,7 @@ bool run_screen_arm(const graph& source,const port_plan& plan,uint64_t port_inde
  result.complete=!result.capped;return true;
 }
 bool same_request(const native_grammar_patch_request& a,const native_grammar_patch_request& b) noexcept {
- return a.parent==b.parent&&a.clade==b.clade&&a.root==b.root&&a.nested_edge==b.nested_edge&&a.reassociation==b.reassociation;
+ return a.parent==b.parent&&a.clade==b.clade&&a.root==b.root&&a.nested_edge==b.nested_edge&&a.reassociation==b.reassociation&&a.kind==b.kind&&a.second_nested_edge==b.second_nested_edge&&a.topology==b.topology;
 }
 bool screen_source_match(const graph& a,const graph& b,uint64_t port_index,roles& memory,ledger& work,uint64_t began,const policy& p,report_file& out,error& err) noexcept {
  for(unsigned direction=0;direction<2;++direction){if(soft_stop(began,p.common))return fail(err,errc::resource_limit,work.spent,"screen Source comparison soft deadline");if(!work.remaining())return fail(err,errc::resource_limit,work.spent,"no screen Source comparison WORK");
@@ -234,7 +294,7 @@ bool classify_bank(const graph& source,port_plan& plan,uint64_t port_index,const
  }
  plan.recipes=selected->changed;for(uint64_t i=0;i<plan.recipes;++i)plan.recipe[i]=selected->accepted[i];
  {json_row row{out.stream,out.okay,"screen_bank"};row.u("port_index",port_index);row.s("mode",mode_name(p.screen_mode));row.u("raw_recipes",plan.raw_count);row.u("attempted",selected->attempts);row.u("noops",selected->represented);row.u("unsupported",selected->unsupported);row.u("changed_distinct",plan.recipes);
-  row.s("scope","structural_only");row.b("qualified",plan.recipes>=4);row.b("bank_count_cap",plan.recipes==p.common.bank);row.b("capped",was_capped);row.b("score_read",false);}
+  row.s("producer",producer_name(p.producer));row.s("scope","structural_only");row.b("qualified",plan.recipes>=minimum_changes(p));row.b("bank_count_cap",plan.recipes==p.common.bank);row.b("capped",was_capped);row.b("score_read",false);}
  return true;
 }
 } // namespace
@@ -243,7 +303,7 @@ bool screen(const graph& source,const graph& witness,const dag_fitch_chart& base
  const auto began=clock_ns();ledger discovery{p.common.discovery_work,0},work{p.screen_work,0};
  struct footer {screen_result& result;ledger& discovery;ledger& work;uint64_t began;const policy& p;report_file& out;error& err;
   ~footer(){result.discovery_work=discovery.spent;result.work=work.spent;result.ns=clock_ns()-began;result.deadline=soft_stop(began,p.common);result.capped|=err.code==errc::resource_limit;
-   json_row row{out.stream,out.okay,"screen_summary"};row.b("qualified",result.qualified);row.b("capped",result.capped);row.b("deadline",result.deadline);row.b("catalogue_prefix_capped",result.geometry_prefix_capped);
+   json_row row{out.stream,out.okay,"screen_summary"};row.s("producer",producer_name(p.producer));row.b("qualified",result.qualified);row.b("capped",result.capped);row.b("deadline",result.deadline);row.b("catalogue_prefix_capped",result.geometry_prefix_capped);
    row.u("examined_ports",result.examined_ports);row.u("matched_ports",result.matched_ports);row.u("bank",result.selected.recipes);row.u("discovery_work",discovery.spent);row.u("screen_work",work.spent);row.u("ns",result.ns);row.b("global_port_ranking_claim",false);}
  } measured{result,discovery,work,began,p,out,err};
  native_context_witness shared;native_context_witness_report joined{};const bool shared_ok=shared.initialize(witness,memory.witness_preparation,memory.query,
@@ -259,14 +319,14 @@ bool screen(const graph& source,const graph& witness,const dag_fitch_chart& base
    if(edge.clade==last)continue;last=edge.clade;
    if(p.replay_port&&(parent!=p.replay.parent||edge.clade!=p.replay.clade))continue;if(p.replay_port)replay_exists=true;const auto leaves=info[edge.child].leaves;
    if(leaves<p.common.min_leaves||leaves>p.common.max_leaves||leaves>=total_leaves)continue;port_plan candidate{};
-   if(!recipes(source,info,parent,edge.clade,candidate,discovery,began,p,err))return false;if(!candidate.raw_count||(!p.replay_port&&candidate.raw_count<4))continue;
+   if(!recipes(source,info,parent,edge.clade,candidate,discovery,began,p,err))return false;if(!candidate.raw_count||(!p.replay_port&&candidate.raw_count<minimum_changes(p)))continue;
    if(catalogue.size()==p.common.discovery_limit){result.geometry_prefix_capped=true;catalogue_done=true;break;}
    if(!catalogue.push(candidate,err))return false;
   }
  }
  if(p.replay_port&&(!replay_exists||catalogue.empty()))return fail(err,errc::unsupported,p.replay.parent,"explicit replay port is not a supported proper raw-recipe port");
  for(size_t i=0;i<catalogue.size();++i){if(!pressure(source,info,catalogue[i],memory,discovery,began,p,err)||!order.push(i,err))return false;
-  json_row row{out.stream,out.okay,"catalogue"};row.u("ordinal",i);row.u("parent",catalogue[i].port.parent);row.u("clade",catalogue[i].port.clade);row.u("root",catalogue[i].root);row.u("leaves",catalogue[i].leaves);row.u("pressure",catalogue[i].pressure);row.u("raw_recipes",catalogue[i].raw_count);row.b("score_read",false);}
+  json_row row{out.stream,out.okay,"catalogue"};row.s("producer",producer_name(p.producer));row.u("ordinal",i);row.u("parent",catalogue[i].port.parent);row.u("clade",catalogue[i].port.clade);row.u("root",catalogue[i].root);row.u("leaves",catalogue[i].leaves);row.u("pressure",catalogue[i].pressure);row.u("raw_recipes",catalogue[i].raw_count);row.u("skeletons",catalogue[i].skeletons);row.b("skeleton_prefix_capped",catalogue[i].skeleton_prefix_capped);row.b("score_read",false);}
  port_order ranking{catalogue,discovery,began,p,err};if(!ogi::fallible_sort_u64(order.data(),order.size(),compare_ports,&ranking))return false;
  for(const auto ordinal:order){if(result.matched_ports==p.max_ports||soft_stop(began,p.common))break;if(!work.remaining()){result.capped=true;break;}++result.examined_ports;auto candidate=catalogue[ordinal];
   if(!discovery.remaining())return fail(err,errc::resource_limit,discovery.spent,"discovery WORK exhausted before Source clade matching");
@@ -281,13 +341,13 @@ bool screen(const graph& source,const graph& witness,const dag_fitch_chart& base
   {json_row row{out.stream,out.okay,"screen_outside"};row.u("port_index",screen_index);row.u("parent",candidate.port.parent);row.u("clade",candidate.port.clade);row.u("work",measured_outside.work);row.u("rows",measured_outside.target_rows);
    row.u("products",measured_outside.products);row.u("copy_bytes",measured_outside.copy_bytes);row.u("ns",measured_outside.total_ns);row.b("complete",measured_outside.completed);row.b("initialized",measured_outside.initialized);row.u("stop",uint64_t(measured_outside.stop));}
   if(!outside_ok){if(err.code!=errc::resource_limit)return false;result.capped=true;out.problem("screen_outside_cap",err);err={};}
-  const bool outside_qualifies=outside_ok&&measured_outside.completed&&measured_outside.initialized&&measured_outside.target_rows>=2;
+  const bool outside_qualifies=outside_ok&&measured_outside.completed&&measured_outside.initialized&&measured_outside.target_rows>=minimum_outside_rows(p);
   if(!measured_outside.completed||!measured_outside.initialized)result.capped=true;
   if(!outside_qualifies&&!p.replay_port)continue;
   if(soft_stop(began,p.common))break;if(!work.remaining()){result.capped=true;break;}
   bool bank_capped=false;if(!classify_bank(source,candidate,screen_index,p,memory,extra,work,began,bank_capped,out,err)){
    if(err.code==errc::unsupported){out.problem("screen_preparation_refusal",err);err={};continue;}result.capped=err.code==errc::resource_limit;return false;}
-  result.capped|=bank_capped;if(outside_qualifies&&candidate.recipes>=4){result.qualified=true;result.selected=candidate;result.changed=candidate.recipes;
+  result.capped|=bank_capped;if(outside_qualifies&&candidate.recipes>=minimum_changes(p)){result.qualified=true;result.selected=candidate;result.changed=candidate.recipes;
    json_row row{out.stream,out.okay,"selected_port"};row.u("parent",candidate.port.parent);row.u("clade",candidate.port.clade);row.u("source_root",candidate.root);row.u("witness_carrier",candidate.carrier);
    row.u("leaves",candidate.leaves);row.u("pressure",candidate.pressure);row.u("outside_rows",measured_outside.target_rows);row.u("bank",candidate.recipes);row.b("score_read",false);return true;}
  }
@@ -345,5 +405,92 @@ bool compare_patch_graphs(const graph& cold,uint64_t cold_root,const graph& prep
   if(from>=view.old_nodes||view.nodes[from]!=to)return fail(err,errc::invalid_graph,index,"cold/prepared regional root mapping differs");
  }
  return true;
+}
+response_novelty::response_novelty(memory_budget& memory,const buffer<dag_fitch_chart_pattern_descriptor>& patterns,ledger& work,uint64_t began,const policy& p) noexcept:
+ memory_{memory},patterns_{patterns},work_{work},policy_{p},rows_{memory},masks_{memory},scratch_{memory},pending_{memory},began_{began}{}
+bool response_novelty::charge(uint64_t count,error& err) noexcept {
+ if(soft_stop(began_,policy_.common))return fail(err,errc::resource_limit,spent_,"response novelty soft deadline");
+ if(count>max_work-spent_)return fail(err,errc::resource_limit,spent_,"response novelty lifetime WORK cap");
+ if(!work_.debit(count,err))return false;spent_+=count;return true;
+}
+bool response_novelty::read(const dag_fitch_chart* chart,const native_grammar_profile_bank* bank,uint64_t node,uint64_t row,error& err) noexcept {
+ for(uint64_t first=0;first<patterns_.size();){dag_fitch_chart_profile_cell cells[64]{};size_t copied{};const auto count=size_t(smaller(64,patterns_.size()-first));
+  if(!charge(uint64_t(count)*2,err))return false;
+  const bool okay=chart?chart->copy_profile(node,row,first,cells,count,copied,err):bank->copy_pending_profile(row,first,cells,count,copied,err);
+  if(!okay||copied!=count)return err.code!=errc::none?false:fail(err,errc::invalid_graph,row,"response novelty incomplete profile copy");
+  memory_.note_copy(uint64_t(count)*sizeof(dag_fitch_chart_profile_cell));
+  for(size_t j=0;j<count;++j){const auto& wanted=patterns_[first+j];const auto& cell=cells[j];
+   if(cell.pattern!=wanted.pattern||cell.representative_site!=wanted.representative_site||cell.weight!=wanted.weight||cell.reference!=wanted.reference)
+    return fail(err,errc::invalid_graph,first+j,"response novelty pattern frame mismatch");scratch_[first+j]=cell.mask;}
+  memory_.note_copy(count);first+=count;
+ }return true;
+}
+bool response_novelty::locate(uint64_t& hash,uint64_t& index,error& err) noexcept {
+ hash=1469598103934665603ULL;index=none;if(!charge(patterns_.size(),err))return false;
+ for(const auto mask:scratch_){hash^=mask;hash*=1099511628211ULL;}
+ for(uint64_t r=0;r<rows_.size();++r){if(!charge(1,err))return false;if(rows_[r].hash!=hash)continue;bool same=true;
+  const auto first=r*patterns_.size();for(uint64_t j=0;j<patterns_.size();++j){if(!charge(1,err))return false;if(masks_[first+j]!=scratch_[j]){same=false;break;}}
+  if(same){index=r;break;}
+ }return true;
+}
+bool response_novelty::append(uint64_t hash,uint64_t& index,error& err) noexcept {
+ if(rows_.size()==max_rows)return fail(err,errc::resource_limit,rows_.size(),"response novelty unique-mask cap");
+ uint64_t next{};if(!checked_add(masks_.size(),patterns_.size(),next)||next>__SIZE_MAX__)return fail(err,errc::overflow,rows_.size(),"response novelty mask plane overflow");
+ if(next>masks_.capacity()){uint64_t grown{};if(!checked_mul(masks_.capacity(),2,grown))grown=next;const auto capacity=grown>next?grown:next;
+  if(capacity>__SIZE_MAX__||!charge(masks_.size(),err)||!masks_.reserve(size_t(capacity),err))return false;}
+ if(rows_.size()==rows_.capacity()&&!charge(uint64_t(rows_.size())*sizeof(row),err))return false;
+ if(!charge(patterns_.size()+sizeof(row),err))return false;index=rows_.size();const auto begin=masks_.size();
+ if(!rows_.push({hash,none,none},err)||!masks_.resize(size_t(next),err))return false;
+ for(size_t j=0;j<patterns_.size();++j)masks_[begin+j]=scratch_[j];memory_.note_copy(patterns_.size()+sizeof(row));return true;
+}
+bool response_novelty::initialize_impl(const graph& source,const dag_fitch_chart& base,native_grammar_port port,uint64_t& children,uint64_t& imported,error& err) noexcept {
+ if(!charge(patterns_.size(),err)||!scratch_.resize(patterns_.size(),err))return false;
+ if(port.parent>=source.nodes.size())return fail(err,errc::invalid_graph,port.parent,"response novelty invalid original port");const auto& parent=source.nodes[port.parent];
+ for(uint64_t at=0;at<parent.outgoing_count;++at){if(!charge(1,err))return false;const auto& edge=source.edges[source.outgoing[parent.outgoing_begin+at]];if(edge.clade!=port.clade)continue;++children;
+  dag_fitch_chart_node_metrics node{};if(!base.inspect_node(edge.child,node,err))return false;if(!node.frontier_complete||!node.frontier_rows)return fail(err,errc::resource_limit,edge.child,"response novelty original frontier incomplete");
+  for(uint64_t r=0;r<node.frontier_rows;++r){if(!charge(1,err))return false;dag_fitch_chart_frontier_row frontier{};if(!base.inspect_frontier(edge.child,r,frontier,err)||!read(&base,nullptr,edge.child,r,err))return false;
+   uint64_t hash{},index{};if(!locate(hash,index,err)||(index==none&&!append(hash,index,err)))return false;
+   rows_[index].original=smaller(rows_[index].original,frontier.baseline);rows_[index].current=rows_[index].original;++imported;
+  }
+ }
+ if(!children||rows_.empty())return fail(err,errc::invalid_graph,port.parent,"response novelty original port function empty");original_rows_=rows_.size();return true;
+}
+void response_novelty::initialize(const graph& source,const dag_fitch_chart& base,native_grammar_port port,report_file& out) noexcept {
+ const auto began=clock_ns(),before=spent_,copy_before=memory_.tracked_copy_bytes();uint64_t children{},imported{};error err{};
+ available_=initialize_impl(source,base,port,children,imported,err);
+ const auto copy_after=memory_.tracked_copy_bytes();json_row event{out.stream,out.okay,"response_novelty_initialization"};event.b("complete",available_);event.b("unknown",!available_);event.u("original_children",children);event.u("imported_rows",imported);event.u("original_union_rows",available_?original_rows_:0);
+ event.u("work",spent_-before);event.u("lifetime_work",spent_);event.u("copy_bytes",copy_before==none||copy_after==none||copy_after<copy_before?none:copy_after-copy_before);event.u("ns",clock_ns()-began);event.u("error",uint64_t(err.code));event.s("reason",err.message);event.b("selection_gate",false);
+}
+bool response_novelty::prepare_impl(const native_grammar_profile_bank& bank,counts& original,counts& cumulative,error& err) noexcept {
+ native_grammar_profile_bank_report metrics{};if(!bank.inspect(metrics,err))return false;if(!metrics.complete||!metrics.pending||!metrics.pending_rows)return fail(err,errc::resource_limit,0,"response novelty requires complete pending function");
+ stage_rows_=rows_.size();stage_bytes_=masks_.size();pending_rows_=metrics.pending_rows;staged_=true;
+ const auto classify=[](counts& result,uint64_t old,uint64_t value) noexcept {if(old==none)++result.new_masks;else if(value<old)++result.cheaper;else if(value==old)++result.represented;else ++result.dominated;};
+ for(uint64_t r=0;r<metrics.pending_rows;++r){if(!charge(1,err))return false;native_grammar_profile_bank_row profile{};if(!bank.inspect_pending_row(r,profile,err)||!read(nullptr,&bank,0,r,err))return false;
+  uint64_t hash{},index{};if(!locate(hash,index,err))return false;
+  classify(original,index==none?none:rows_[index].original,profile.baseline);classify(cumulative,index==none?none:rows_[index].current,profile.baseline);
+  if(index==none&&!append(hash,index,err))return false;
+  if(pending_.size()==pending_.capacity()&&!charge(uint64_t(pending_.size())*sizeof(change),err))return false;
+  // Reserve the no-allocation adoption scan now, while this diagnostic can
+  // still become unknown without disrupting structural/chart adoption.
+  if(!charge(sizeof(change)+1,err)||!pending_.push({index,profile.baseline},err))return false;memory_.note_copy(sizeof(change));
+ }return true;
+}
+void response_novelty::discard() noexcept {
+ if(staged_){error ignored{};rows_.resize(size_t(stage_rows_),ignored);masks_.resize(size_t(stage_bytes_),ignored);}pending_.clear();staged_=false;
+}
+void response_novelty::prepare(const native_grammar_profile_bank& bank,uint64_t proposal,report_file& out) noexcept {
+ const auto began=clock_ns(),before=spent_,copy_before=memory_.tracked_copy_bytes();counts original{},cumulative{};error err{};pending_rows_=0;
+ if(!available_)fail(err,errc::resource_limit,spent_,"response novelty unavailable after incomplete measurement");else if(staged_)fail(err,errc::invalid_graph,proposal,"response novelty previous candidate remains unadopted");
+ const bool complete=available_&&!staged_&&prepare_impl(bank,original,cumulative,err);
+ if(!complete){available_=false;discard();}
+ const auto copy_after=memory_.tracked_copy_bytes();json_row event{out.stream,out.okay,"response_novelty"};event.u("proposal",proposal);event.b("complete",complete);event.b("unknown",!complete);event.b("counts_available",complete);event.u("pending_rows",pending_rows_);event.u("original_union_rows",complete?original_rows_:0);event.u("cumulative_union_rows_before",complete?stage_rows_:0);
+ event.u("new_masks_vs_original",complete?original.new_masks:0);event.u("cheaper_existing_masks_vs_original",complete?original.cheaper:0);event.u("equal_represented_vs_original",complete?original.represented:0);event.u("dominated_vs_original",complete?original.dominated:0);
+ event.u("new_masks_vs_cumulative",complete?cumulative.new_masks:0);event.u("cheaper_existing_masks_vs_cumulative",complete?cumulative.cheaper:0);event.u("equal_represented_vs_cumulative",complete?cumulative.represented:0);event.u("dominated_vs_cumulative",complete?cumulative.dominated:0);
+ event.u("work",spent_-before);event.u("lifetime_work",spent_);event.u("copy_bytes",copy_before==none||copy_after==none||copy_after<copy_before?none:copy_after-copy_before);event.u("ns",clock_ns()-began);event.u("error",uint64_t(err.code));event.s("reason",err.message);event.b("selection_gate",false);event.b("future_edit_equivalence_claim",false);event.b("adopted",false);
+}
+void response_novelty::accept(uint64_t proposal,report_file& out) noexcept {
+ const auto began=clock_ns(),copy_before=memory_.tracked_copy_bytes();const bool complete=available_&&staged_;const auto commit_rows=pending_.size();
+ if(complete){for(const auto& update:pending_)rows_[update.row].current=smaller(rows_[update.row].current,update.baseline);memory_.note_copy(uint64_t(commit_rows)*sizeof(uint64_t));pending_.clear();staged_=false;}
+ const auto copy_after=memory_.tracked_copy_bytes();json_row event{out.stream,out.okay,"response_novelty_adoption"};event.u("proposal",proposal);event.b("complete",complete);event.b("unknown",!complete);event.b("adopted",true);event.u("cumulative_union_rows",complete?rows_.size():0);event.u("precharged_commit_work",complete?commit_rows:0);event.u("copy_bytes",copy_before==none||copy_after==none||copy_after<copy_before?none:copy_after-copy_before);event.u("ns",clock_ns()-began);event.b("selection_gate",false);
 }
 } // namespace grammar_reuse_experiment
