@@ -23199,3 +23199,31 @@ failure was preserved before a reviewed one-line finalize repair and narrow
 retry; production bytes and mathematical assertions were unchanged.
 [Protocol, full costs, qualified source, new Sources and independent checks](../ogi-phylo-results/grammar-fourblock.idcgx2ra/RESULTS.md),
 [direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md), [caller](tools/GRAMMAR-REUSE-EXPERIMENT.md).
+
+
+## Exact trial profiles and outside-demand admission — 2026-11-22
+
+Implemented preparation-bound typed numeric trials before Source construction,
+separate speculative storage with cumulative caps, complete preview/actual/cold
+function equality and exact H/root checks before adoption. The explicit paired
+mode reranks against Current after every adoption and admits at most two
+non-improving demand explorations. Legacy defaults remain intact.
+
+Continued d1/d4 each compare the same frozen 240 recipes. Demand performs 245/260
+complete scan pricings plus two refreshes, spends two worsening exploratory
+admissions and constructs 4 full Sources including cold controls, versus 16 for
+structural-first. Demand selection costs101.063ms/78.346ms; arm times are
+1.914s/1.561s versus5.562s/4.205s, including paid initialization and references.
+The policy admits fewer alternatives; these are not standalone optimizer or
+equal-adoption timing comparisons. Paired-process wall is 8.087s/6.381s.
+
+All retained witnesses independently remain 11,870/UA0 and 14,244/UA0. Original
+observations/reference, literal states, final Source membership and all old
+parses survive. Both arm Sources are retained as separate continued branches;
+no score gain is claimed. All 30 focused Release/ASan-leak/nonrecovering-UBSan
+test/profile combinations pass. Compiler-interface and checker-schema failures were
+preserved before narrow repairs and affected-only retries; numerical assertions
+were held. Next target: use exact outside demand to generate productive bounded
+productions rather than merely rank the current skeleton stream.
+[Full protocol, costs, source/test qualification and independent checks](../ogi-phylo-results/grammar-profile-trial.qf1j8495/RESULTS.md),
+[direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md), [caller](tools/GRAMMAR-REUSE-EXPERIMENT.md).

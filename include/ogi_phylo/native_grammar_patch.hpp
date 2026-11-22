@@ -78,8 +78,9 @@ struct native_grammar_patch_preparation_report {
  native_grammar_patch_stop stop{native_grammar_patch_stop::none};
  uint64_t generation{},nodes{},edges{},attempts{},adoptions{},work{},initialization_work{},build_work{};
  uint64_t preflight_attempts{},build_attempts{},preflight_work{},preflight_changed{},preflight_represented{},preflight_unsupported{};
+ uint64_t trial_attempts{},trial_work{},trial_changed{},trial_represented{},trial_unsupported{};
  uint64_t copy_bytes{},set_node_visits{},set_ns{},validation_ns{},total_ns{},owner_current_bytes{},owner_peak_bytes{};
- bool attempted{},prepared{},pending{},cancelled{};
+ bool attempted{},prepared{},pending{},trial{},cancelled{};
 };
 enum class native_grammar_patch_decision : uint8_t {unavailable,changed,represented,unsupported};
 struct native_grammar_patch_preflight_report {
@@ -110,6 +111,32 @@ struct native_grammar_patch_pending_view {
  native_grammar_patch_node_plan nodes[3]{};uint64_t node_count{};
  bool complete{},changed{},reused_root{},reused_inner{};
 };
+enum class native_grammar_patch_trial_ref_kind : uint8_t {whole_family,existing_node,prior_join};
+struct native_grammar_patch_trial_ref {
+ native_grammar_patch_trial_ref_kind kind{native_grammar_patch_trial_ref_kind::whole_family};
+ // WHOLE_FAMILY: actual current parent NODE and its complete GROUP range.
+ // EXISTING_NODE: actual current NODE. PRIOR_JOIN: local JOIN ordinal only.
+ uint64_t node{__UINT64_MAX__},join{__UINT64_MAX__};native_grammar_patch_group_plan group{};
+};
+struct native_grammar_patch_trial_join {
+ // NODE is actual only for REUSED; otherwise it remains UINT64_MAX. ANCHOR is
+ // an actual current node; GENOME_ORIGIN is relative to immutable Base.
+ uint64_t node{__UINT64_MAX__},anchor{},genome_origin{};
+ native_grammar_patch_trial_ref children[2]{};
+ // Complete actual current ranges, including extra alternatives, if reused.
+ // Those ranges, rather than just CHILDREN, define a reused join's grammar.
+ native_grammar_patch_group_plan groups[2]{};bool reused{};
+};
+class native_grammar_patch_preparation;
+struct native_grammar_patch_trial_view {
+ const native_grammar_patch_preparation* preparation{};const graph* base{};const graph* current{};
+ const memory_budget* current_memory{};
+ uint64_t current_nodes{},current_edges{},parent{},clade{},generation{},revision{};
+ native_grammar_patch_request request{};
+ native_grammar_patch_trial_join joins[3]{};uint64_t join_count{};
+ // The root is the last join. No future Source node/edge IDs are exposed.
+ uint64_t attachment_edge{__UINT64_MAX__};bool attachment_required{},complete{},changed{};
+};
 
 // Base remains immutable/alive throughout this owner. Current snapshots are
 // only Base or this owner's successfully constructed outputs. Initialization
@@ -133,6 +160,8 @@ class native_grammar_patch_preparation {
   native_grammar_patch_preparation_limits,native_grammar_patch_preparation_report&,error&,ogi::stop_token,bool) noexcept;
  bool build_impl(const graph&,native_grammar_patch_request,graph&,const load_options&,memory_budget&,
   native_grammar_patch_report&,error&,ogi::stop_token,uint64_t,bool) noexcept;
+ bool classify(const graph&,native_grammar_patch_request,memory_budget&,native_grammar_patch_preflight_report&,
+  error&,ogi::stop_token,uint64_t,bool) noexcept;
  public:
  native_grammar_patch_preparation() noexcept=default;
  ~native_grammar_patch_preparation();
@@ -155,6 +184,24 @@ class native_grammar_patch_preparation {
  // preflight advances revision but leaves current/adoptable metadata unchanged.
  bool preflight(const graph& current,native_grammar_patch_request,memory_budget& query,
   native_grammar_patch_preflight_report&,error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;
+ // Checked structural description before Source construction, using the same
+ // planner and decision/report contract as preflight. One supported complete
+ // decision retains one fixed-size trial; unsupported/unknown retains none.
+ // Fresh joins use only prior-join ordinals, never future runtime Source IDs.
+ // The view grants no graph, adoption, witness or numerical score authority.
+ // Base/current/providers and this owner remain immutable/alive while borrowed.
+ // Consumers obtain the view from this owner and check is_trial_for immediately
+ // before use. Bind this owner plus its nonrepeating REVISION (also the trial
+ // nonce), exact Current/provider and generation; pointer/counts alone do not
+ // identify a lease. An admitted describe/preflight/build, discard or reset
+ // revokes the previous trial, and adoption clears it. Config refusal preserves
+ // existing leases/report. Build recomputes the plan under its output caps.
+ // Each description consumes one shared attempt and lifetime WORK; distinct
+ // trial counters include scratch/interner growth and refused prefixes.
+ bool describe_trial(const graph& current,native_grammar_patch_request,memory_budget& query,
+  native_grammar_patch_preflight_report&,error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;
+ bool is_trial_for(const graph& current,uint64_t revision) const noexcept;
+ native_grammar_patch_trial_view trial_view() const noexcept;
  bool adopt(const graph& candidate,error&) noexcept;
  void discard() noexcept;
  void reset() noexcept;

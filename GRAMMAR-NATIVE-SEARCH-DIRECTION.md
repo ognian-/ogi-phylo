@@ -592,3 +592,76 @@ admitted trials. Shared canonical completion, global quotienting and dynamic
 partitions require further evidence and their own footprint/cache contracts.
 
 [Actual protocol, new Sources, costs, reviews and retained witnesses](../ogi-phylo-results/grammar-fourblock.idcgx2ra/RESULTS.md).
+
+
+## Exact regional trials before Source construction — 2026-11-22
+
+The checked preparation now exposes a bounded typed join description using
+actual whole families, existing nodes and backward local join ordinals. Fresh
+joins expose no future Source node IDs. Complete canonical reuse retains every
+actual alternative. Numeric profile-bank trials use the existing weighted
+kernels and stable actual caches, with separate speculative rows and cumulative
+work/state/product/choice admission. A trial has no graph, witness or adoption
+authority; exact owner/Current/provider/generation/revision leases are required.
+
+The admission experiment compares structural-first materialization against exact
+outside-demand ranking on one frozen port and raw request prefix. Demand reranks
+against actual Current after each adoption, using complete joined Q rather than
+clipping all non-improving proposals to the incumbent. At most two non-improving
+exploratory additions are allowed; neutral and worsening prices remain distinct.
+Selection and fresh selected revalidation are bounded subsets of each equal
+arm budget, including repair-chart bootstrap. Unknown partial functions/prices
+are unresolved and cannot serve as exact rejection certificates.
+
+Selected proposals copy their complete function before construction revokes the
+trial, discard speculative state, and execute cold/prepared graph checks, full
+trial/actual/cold function comparison and independent exact root repair. Complete
+function equality transfers the already exact H price; it is not a second
+independent H evaluation. Only then may Source/preparation/bank adopt. Each completed arm
+publishes its owned retained best even when no proposal improves the score.
+This compares observed materialization costs and affordability; it grants no
+global proposal ranking, unrestricted optimality or inter-macro synergy claim.
+
+[Bounded execution plan and frozen inputs](../ogi-phylo-results/grammar-profile-trial.qf1j8495/TASK-PLAN.md),
+[caller contract](tools/GRAMMAR-REUSE-EXPERIMENT.md). Actual results and the next
+frontier follow below.
+
+
+## Trial admission result and productive-generation frontier — 2026-11-22
+
+The continued d1 and d4 paired runs complete with exact full-function and root
+checks on every adopted macro. The common frozen prefix has 240 requests.
+Demand performs three Current scans,245/260 complete scan pricings plus two
+selected refreshes, with no unknown price or numerical/deadline cap. It admits
+two explicitly worsening responses, versus eight structural-first additions.
+Observed full Source outputs, including cold controls, fall from 16 to 4 per
+dataset; the explicit two-exploration policy contributes to that saving.
+
+Demand selection costs101.063ms/78.346ms. Complete structural/demand arm time
+is 5.562s/1.914s for d1 and 4.205s/1.561s for d4, including separate paid repair
+bootstrap, references, root verification and retained-best publication. These
+unequal-adoption, fixed-order observations establish no standalone optimizer
+speedup or improved score yield. Whole paired-process walls are 8.087s/6.381s.
+
+All four owned retained witnesses independently score 11,870/UA0 or 14,244/UA0;
+no new score gain occurs. Original states/reference, literal mutations, witness
+Source membership and every input parse are preserved. Continued structural
+Sources are 1549/2972 and 4206/8143 nodes/edges; demand Sources are 1532/2932 and
+4188/8095. Preserve both explicit branches and the prior input rather than
+silently selecting or discarding their different alternatives. All 30 focused
+Release/ASan-leak/UBSan test/profile combinations pass. Preserved compiler and independent
+test-schema failures were narrowly repaired without changing score assertions
+or production behavior after runtime.
+
+The next useful step is demand-directed proposal generation. No supported
+complete trial in the examined skeleton prefix improves the current score;
+unsupported requests were not numerically judged. Supported trials can now be
+priced cheaply. Use exact
+completion margins to propose bounded compatible production/fragment families
+that may satisfy B+H(M)<V. Compare families and locations by verified gain,
+surviving responses, numeric work, materializations and storage, with an explicit
+small joint/exploratory allowance. Maintain complete Current refresh and root
+checks; no global quotient, shared canonical completion or partition controller
+follows from these results alone.
+
+[Protocol, full costs, continued branches, reviews and independent checks](../ogi-phylo-results/grammar-profile-trial.qf1j8495/RESULTS.md).

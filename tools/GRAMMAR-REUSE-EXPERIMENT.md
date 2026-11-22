@@ -115,3 +115,71 @@ charged to the shared pair ledger. Capped diagnostics become unknown and never
 select or reject a production. Include their copying/time/provider costs and
 retirement along with the exact pipeline. Query/repair exactness and diagnostic
 completion are separate statuses.
+
+
+## Exact trial profiles and outside-demand admission
+
+`--producer four --admission paired` compares structural-first and demand-ranked
+arms on one frozen input, proper port and raw request stream. The default remains
+`--admission legacy`. New modes accept bank1..8 (default8); `structural` and
+`demand` run their individual arms. With a verified input score U, use:
+
+```sh
+larch3-grammar-reuse-experiment SOURCE.pb WITNESS.pb REPORT.jsonl \
+  --output-prefix OUTPUT --producer four --admission paired \
+  --expected-score U --min-leaves 16 --max-leaves 128 --geometry-limit 256 --bank 8
+```
+
+New modes write `OUTPUT.structural.family.pb` and
+`OUTPUT.structural.context.pb`, and the corresponding `OUTPUT.demand.*` pair.
+Every published context is the verified retained best of its arm. Each arm receives the same total 6.4B WORK and
+30s allowance, including its fresh repair-chart bootstrap. Common immutable
+Base/TREE/discovery setup is separately measured once.
+
+Demand composes complete regional mask/minimum-B functions from checked typed
+joins before constructing a proposal Source. It ranks exact coherent outside
+completed values Q, refreshes against Current after every adoption, admits strict
+improvements first and permits at most two explicitly exploratory non-improving
+additions. Worsening Q is reported as worsening even when the union retains the
+old optimum. Selection1.2B WORK/10s and selected refresh400M WORK are subsets of
+the arm allowance, with no refill. Partial scans rank only completely observed
+trials and make no global-priority claim. Unknown prices remain unresolved.
+
+The checked descriptor has no future Source IDs, numerical score or adoption
+authority. Numeric trial storage is separate from actual Source caches. The
+complete function is copied to bounded owned metadata, then the trial is
+discarded before actual construction. Every selected macro still executes cold
+and prepared Source comparisons, complete trial/actual/cold function equality,
+exact H transferred through that equality, and independent root repair. No
+second H query is implied by this transfer. External adoption occurs only after
+these checks. Each completed arm publishes its owned retained best even without a gain;
+`.context.pb` is not automatically evidence of improvement.
+
+The report includes `admission_policy`, `trial_description`, `trial_function`,
+`trial_value`, `admission_choice`, `preview_actual_comparison`,
+`admission_comparison`, `admission_commit`, `arm_summary` and
+`admission_summary`. Read complete/capped/unknown fields and charge setup,
+selection, copying, all graph references, repair and publication. Clone savings
+compare observed constructed outputs, never hypothetical graphs for every
+discarded trial. A four-block macro is joint; inter-macro synergy is not claimed.
+
+
+Within an arm, existing `patch` records use `phase=prepared|cold` and
+`recipe=proposal ordinal`; join that field through `admission_choice.proposal`
+to obtain `raw_recipe`. The arm is the surrounding `arm_begin`/`arm_end` interval.
+The fields `complete`, `changed`, `single_port`, `prefix_preserved`,
+`observations_preserved` and `canonical_keys_unique` are booleans. There is no
+`attempted` field. Nominal completed changed build rows each represent one
+constructed Source; partial outcomes require their separate clone/output and
+cap counters. `preview_actual_comparison` precedes `admission_comparison`, and
+both precede `admission_commit`; the selected complete refresh precedes build.
+
+Selection descriptions use `stage=scan` in both arms; the surrounding arm name
+distinguishes structural selection from demand ranking. A chosen proposal's
+new complete evaluation uses `stage=refresh` before construction.
+
+Structural `admission_choice` is unranked: `ranked_exact_value=UINT64_MAX` and
+both choice classification flags are false. Its following refresh and
+`admission_comparison` carry the exact Q; `admission_commit` classifies the actual
+strict or exploratory outcome. Demand choice already carries the ranked exact
+Q and those flags. Both arms still require fresh exact pricing before build.

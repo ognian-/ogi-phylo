@@ -10,6 +10,9 @@ struct bank_frontier {uint64_t begin{},count{};bool complete{};};
 struct bank_option {uint64_t edge{},row{};};
 struct bank_family {uint64_t members{},member_count{},options{},option_count{};};
 struct edge_walk {uint64_t node{},state{};bool base{};};
+struct bank_trial_row {uint64_t baseline{},masks{};};
+struct bank_trial_ref {uint64_t row{};bool trial{};};
+struct bank_trial_frontier {bank_frontier range{};bool actual{};};
 template<class T> bool grow(buffer<T>& b,size_t size,error& e) noexcept {
  if(size<=b.capacity())return true;auto cap=b.capacity()?b.capacity():16;
  while(cap<size){if(cap>__SIZE_MAX__/2){cap=size;break;}cap*=2;}return b.reserve(cap,e);
@@ -24,16 +27,19 @@ struct native_grammar_profile_bank::state {
  memory_budget* owner;native_grammar_profile_bank_limits limits;native_grammar_port port;
  native_grammar_profile_bank_report m{};dag_fitch_chart_metrics frame{};
  native_grammar_patch_pending_view view{};uint64_t epoch{},call_end{},base_nodes{},current_nodes{},current_edges{};
+ native_grammar_patch_trial_view trial_view{};const native_grammar_patch_preparation* trial_preparation{};bool trial_active{};
+ bank_trial_frontier trial_frontiers[3]{};
  uint64_t checkpoint_rows{},checkpoint_masks{},checkpoint_choices{};bool checkpoint{};
  buffer<dag_fitch_chart_pattern_descriptor> patterns;buffer<uint8_t> unsafe,masks;
  buffer<bank_frontier> frontiers;buffer<bank_row> rows;buffer<bank_choice> choices;
  buffer<bank_family> families;buffer<uint64_t> family_members,family_options;
+ buffer<bank_trial_row> trial_rows;buffer<uint8_t> trial_masks;
  state(const graph& b,const graph& o,const dag_fitch_chart& c,native_grammar_port p,
   memory_budget& memory,native_grammar_profile_bank_limits l) noexcept
   :base{&b},observations{&o},current{&b},chart{&c},owner{&memory},limits{l},port{p},
    base_nodes{b.nodes.size()},current_nodes{b.nodes.size()},current_edges{b.edges.size()},
    patterns{memory},unsafe{memory},masks{memory},frontiers{memory},rows{memory},choices{memory},
-   families{memory},family_members{memory},family_options{memory}{
+   families{memory},family_members{memory},family_options{memory},trial_rows{memory},trial_masks{memory}{
   m.attempted=true;m.nodes=current_nodes;m.edges=current_edges;
  }
  void copied(uint64_t n) noexcept {if(!checked_add(m.copy_bytes,n,m.copy_bytes))m.copy_bytes=no;}
@@ -49,16 +55,24 @@ struct native_grammar_profile_bank::state {
  }
  bool live(error&) const noexcept;
  bool pending_live(error&) const noexcept;
+ bool trial_live(error&) const noexcept;
  void snapshot(native_grammar_profile_bank_report& out) noexcept {
-  m.nodes=current_nodes;m.edges=current_edges;m.active_states=rows.size();
+  m.nodes=current_nodes;m.edges=current_edges;m.active_states=rows.size()+trial_rows.size();
   m.pending=pending!=nullptr;m.pending_root=pending?view.root:no;
   m.pending_rows=pending&&view.root<frontiers.size()?frontiers[size_t(view.root)].count:0;
+  m.trial=trial_active;m.trial_nonce=m.trial_revision=trial_active?trial_view.revision:0;
+  m.trial_rows=trial_active&&trial_view.join_count?trial_frontiers[trial_view.join_count-1].range.count:0;
   m.owner_current_bytes=owner->current();m.owner_peak_bytes=owner->peak();out=m;
  }
  bool retain(uint64_t,uint64_t,const buffer<uint8_t>&,const bank_choice*,size_t,uint64_t,error&,ogi::stop_token) noexcept;
  bool import(uint64_t,buffer<dag_fitch_chart_profile_cell>&,buffer<uint8_t>&,error&,ogi::stop_token) noexcept;
  bool compose(const graph&,const native_grammar_patch_node_plan&,buffer<uint8_t>&,memory_budget&,error&,ogi::stop_token) noexcept;
  bool family(const graph&,const native_grammar_patch_group_plan&,buffer<bank_option>&,memory_budget&,error&,ogi::stop_token) noexcept;
+ bool binary(uint64_t,const uint8_t*,uint64_t,const uint8_t*,buffer<uint8_t>&,uint64_t&,error&,ogi::stop_token) noexcept;
+ bool trial_family(const native_grammar_patch_trial_ref&,uint64_t,buffer<bank_trial_ref>&,memory_budget&,error&,ogi::stop_token) noexcept;
+ bool retain_trial(uint64_t,uint64_t,const buffer<uint8_t>&,error&,ogi::stop_token) noexcept;
+ bank_trial_row numeric(bank_trial_ref r) const noexcept {return r.trial?trial_rows[size_t(r.row)]:bank_trial_row{rows[size_t(r.row)].baseline,rows[size_t(r.row)].masks};}
+ const uint8_t* profile(bank_trial_ref r) const noexcept {const auto value=numeric(r);return patterns.size()?(r.trial?trial_masks.data():masks.data())+size_t(value.masks):nullptr;}
 };
 bool native_grammar_profile_bank::state::live(error& e) const noexcept {
  dag_fitch_chart_metrics now{};
@@ -79,6 +93,18 @@ bool native_grammar_profile_bank::state::pending_live(error& e) const noexcept {
  const auto now=preparation->pending_view();
  if(!now.complete||now.revision!=view.revision||now.generation!=view.generation||now.root!=view.root||now.inner!=view.inner||
     now.candidate!=pending||now.previous!=current)return fail(e,errc::invalid_graph,0,"grammar profile bank pending frame changed");
+ return true;
+}
+bool native_grammar_profile_bank::state::trial_live(error& e) const noexcept {
+ if(!live(e))return false;
+ if(!trial_active||!trial_preparation||!trial_preparation->is_trial_for(*current,trial_view.revision))
+  return fail(e,errc::invalid_graph,0,"grammar profile bank has no live checked trial lease");
+ const auto now=trial_preparation->trial_view();
+ if(!now.complete||now.preparation!=trial_preparation||now.base!=base||now.current!=current||now.current_memory!=current->memory||
+  now.current_nodes!=current_nodes||now.current_edges!=current_edges||now.generation!=trial_view.generation||
+  now.revision!=trial_view.revision||now.join_count!=trial_view.join_count||now.parent!=port.parent||now.clade!=port.clade||
+  current->nodes.size()!=current_nodes||current->edges.size()!=current_edges||!current->finalized)
+  return fail(e,errc::invalid_graph,0,"grammar profile bank checked trial frame changed");
  return true;
 }
 bool native_grammar_profile_bank::state::retain(uint64_t node,uint64_t baseline,const buffer<uint8_t>& profile,
@@ -189,6 +215,18 @@ bool native_grammar_profile_bank::state::family(const graph& candidate,const nat
  return true;
 }
 
+bool native_grammar_profile_bank::state::binary(uint64_t left,const uint8_t* x,uint64_t right,const uint8_t* y,
+ buffer<uint8_t>& profile,uint64_t& baseline,error& e,ogi::stop_token token) noexcept {
+ if(!take(1,e,token))return false;
+ if(m.products==limits.max_products){m.stop=native_grammar_profile_bank_stop::product_limit;return false;}++m.products;
+ if(!checked_add(left,right,baseline)||baseline==no)return problem(e,0,"grammar profile bank child baselines overflow");
+ for(size_t p=0;p<patterns.size();++p){if(!take(5,e,token))return false;uint8_t joined{};uint64_t delta{};
+  if(!dag_fitch_chart_unit::binary_masks(x[p],y[p],joined,delta,e))return problem(e,p,"grammar profile bank binary masks are invalid");
+  if(delta&&(!checked_add(baseline,patterns[p].weight,baseline)||baseline==no))return problem(e,p,"grammar profile bank weighted join overflows");
+  profile[p]=joined;
+ }
+ return true;
+}
 bool native_grammar_profile_bank::state::compose(const graph& candidate,const native_grammar_patch_node_plan& plan,
  buffer<uint8_t>& profile,memory_budget& scratch,error& e,ogi::stop_token token) noexcept {
  const auto node=plan.node;const auto& source_node=candidate.nodes[node];
@@ -205,20 +243,54 @@ bool native_grammar_profile_bank::state::compose(const graph& candidate,const na
  if(!split||split==options.size())return problem(e,node,"grammar profile bank actual family is empty");
  auto& frontier=frontiers[size_t(node)];frontier.begin=rows.size();
  for(size_t i=0;i<split;++i)for(size_t j=split;j<options.size();++j){
-  if(!take(1,e,token))return false;
-  if(m.products==limits.max_products){m.stop=native_grammar_profile_bank_stop::product_limit;return false;}++m.products;
   const auto x=rows[size_t(options[i].row)],y=rows[size_t(options[j].row)];uint64_t baseline{};
-  if(!checked_add(x.baseline,y.baseline,baseline)||baseline==no)return problem(e,node,"grammar profile bank child baselines overflow");
-  for(size_t p=0;p<patterns.size();++p){if(!take(5,e,token))return false;uint8_t joined{};uint64_t delta{};
-   if(!dag_fitch_chart_unit::binary_masks(masks[size_t(x.masks)+p],masks[size_t(y.masks)+p],joined,delta,e))
-    return problem(e,p,"grammar profile bank binary masks are invalid");
-   if(delta&&(!checked_add(baseline,patterns[p].weight,baseline)||baseline==no))return problem(e,p,"grammar profile bank weighted join overflows");
-   profile[p]=joined;
-  }
+  if(!binary(x.baseline,patterns.size()?masks.data()+size_t(x.masks):nullptr,
+    y.baseline,patterns.size()?masks.data()+size_t(y.masks):nullptr,profile,baseline,e,token))return false;
   const bank_choice selected[2]{{options[i].edge,options[i].row},{options[j].edge,options[j].row}};
   if(!retain(node,baseline,profile,selected,2,no,e,token))return false;
  }
  frontier.complete=true;++m.composed_nodes;m.composition_rows+=frontier.count;return true;
+}
+bool native_grammar_profile_bank::state::trial_family(const native_grammar_patch_trial_ref& ref,uint64_t before,
+ buffer<bank_trial_ref>& output,memory_budget& scratch,error& e,ogi::stop_token token) noexcept {
+ if(!take(1,e,token))return false;
+ if(ref.kind==native_grammar_patch_trial_ref_kind::whole_family){
+  buffer<bank_option> actual{scratch,true};if(!family(*current,ref.group,actual,scratch,e,token))return false;
+  for(const auto option:actual){if(!take(1,e,token))return false;
+   if(!output.push({option.row,false},e))return memory(e);copied(sizeof(bank_trial_ref));}
+  return true;
+ }
+ bank_trial_frontier frontier{};
+ if(ref.kind==native_grammar_patch_trial_ref_kind::existing_node){
+  if(ref.node>=current_nodes)return problem(e,ref.node,"grammar profile bank trial actual child is outside current Source");
+  frontier={frontiers[size_t(ref.node)],true};
+ }else if(ref.kind==native_grammar_patch_trial_ref_kind::prior_join){
+  if(ref.join>=before)return problem(e,ref.join,"grammar profile bank trial child is not an earlier typed join");
+  frontier=trial_frontiers[ref.join];
+ }else return problem(e,before,"grammar profile bank trial child kind is invalid");
+ if(!frontier.range.complete||!frontier.range.count)return problem(e,before,"grammar profile bank trial child frontier is incomplete");
+ for(uint64_t r=0;r<frontier.range.count;++r){if(!take(1,e,token))return false;
+  if(!output.push({frontier.range.begin+r,!frontier.actual},e))return memory(e);copied(sizeof(bank_trial_ref));}
+ return true;
+}
+bool native_grammar_profile_bank::state::retain_trial(uint64_t join,uint64_t baseline,const buffer<uint8_t>& profile,
+ error& e,ogi::stop_token token) noexcept {
+ auto& f=trial_frontiers[join].range;uint64_t found=no;
+ for(uint64_t r=0;r<f.count;++r){if(!take(1,e,token))return false;const auto id=f.begin+r;bool same=true;
+  for(size_t p=0;p<profile.size();++p){if(!take(1,e,token))return false;
+   if(trial_masks[size_t(trial_rows[size_t(id)].masks)+p]!=profile[p]){same=false;break;}}
+  if(same){found=id;++m.deduplicated;if(baseline>=trial_rows[size_t(id)].baseline)return true;break;}
+ }
+ if(m.states==limits.max_states||2>limits.max_choices-m.choices){m.stop=native_grammar_profile_bank_stop::state_limit;return false;}
+ uint64_t end{};if(!checked_add(trial_masks.size(),found==no?profile.size():0,end)||end>__SIZE_MAX__)
+  return problem(e,join,"grammar profile bank numeric trial extent overflows");
+ if(!take(profile.size()+3,e,token))return false;
+ if(!grow(trial_masks,size_t(end),e)||(found==no&&!grow(trial_rows,trial_rows.size()+1,e)))return memory(e);
+ if(found==no){const auto begin=trial_masks.size();
+  for(const auto mask:profile)if(!trial_masks.push(mask,e))return memory(e);
+  if(!trial_rows.push({baseline,begin},e))return memory(e);++f.count;copied(profile.size()+sizeof(bank_trial_row));
+ }else{trial_rows[size_t(found)].baseline=baseline;copied(sizeof(uint64_t));}
+ ++m.states;m.choices+=2;return true;
 }
 
 native_grammar_profile_bank::~native_grammar_profile_bank(){reset();}
@@ -273,6 +345,105 @@ bool native_grammar_profile_bank::initialize(const graph& base,const graph& obse
  if(oc==no||sc==no||oa==no||sa==no||oa<oc||sa<sc||!checked_add(s.m.copy_bytes,oa-oc,s.m.copy_bytes)||!checked_add(s.m.copy_bytes,sa-sc,s.m.copy_bytes))s.m.copy_bytes=no;
  s.snapshot(out);if(!okay&&soft(s.m.stop)){e={};return true;}return okay;
 }
+bool native_grammar_profile_bank::prepare_trial(const graph& current,const native_grammar_patch_preparation& preparation,
+ memory_budget& scratch,native_grammar_profile_bank_report& out,error& e,ogi::stop_token token,uint64_t max_call_work) noexcept {
+ e={};if(!state_)return fail(e,errc::invalid_graph,0,"grammar profile bank is unavailable");
+ if(!state_->live(e))return false;auto& s=*state_;const auto view=preparation.trial_view();
+ if(s.pending||s.trial_active||s.m.stop!=native_grammar_profile_bank_stop::none||&current!=s.current||
+  current.nodes.size()!=s.current_nodes||current.edges.size()!=s.current_edges||!current.finalized||
+  memory_==current.memory||memory_==preparation.memory()||&scratch==memory_||&scratch==current.memory||
+  &scratch==s.base->memory||&scratch==s.observations->memory||&scratch==preparation.memory()||
+  s.chart->is_owner_provider(scratch)||!finite(scratch.limit())||
+  !preparation.is_trial_for(current,view.revision)||!view.complete||view.preparation!=&preparation||view.base!=s.base||
+  view.current!=&current||view.current_memory!=current.memory||view.current_nodes!=s.current_nodes||view.current_edges!=s.current_edges||
+  view.parent!=s.port.parent||view.clade!=s.port.clade||!view.revision||!view.join_count||
+  view.join_count>sizeof(view.joins)/sizeof(view.joins[0])||view.join_count>sizeof(s.trial_frontiers)/sizeof(s.trial_frontiers[0]))
+  return fail(e,errc::invalid_graph,0,"grammar profile bank trial needs its exact checked current lease and independent scratch");
+ if(s.m.attempts==no||s.m.trial_attempts==no)return fail(e,errc::overflow,0,"grammar profile bank trial attempt count overflows");
+ ++s.m.attempts;++s.m.trial_attempts;s.trial_active=true;s.trial_preparation=&preparation;s.trial_view=view;s.m.trial_complete=false;
+ for(auto& frontier:s.trial_frontiers)frontier={};
+ s.allowance(max_call_work);const auto began=clock_ns(),before=s.m.work,states=s.m.states,products=s.m.products,choices=s.m.choices;
+ const auto oc=memory_->tracked_copy_bytes(),sc=scratch.tracked_copy_bytes();uint64_t composition{};
+ const bool okay=[&]() noexcept {
+  if(!s.take(1,e,token))return false;
+  buffer<dag_fitch_chart_profile_cell> cells{scratch,true};buffer<uint8_t> profile{scratch,true};
+  if(!s.take(s.patterns.size(),e,token))return false;
+  if(!cells.resize(s.patterns.size(),e)||!profile.resize(s.patterns.size(),e))return s.memory(e);
+  // Only real immutable current nodes enter the durable cache. Numeric join
+  // rows below have separate storage and never acquire actual Source IDs.
+  for(uint64_t i=0;i<view.join_count;++i){const auto& join=view.joins[i];if(!s.take(1,e,token))return false;
+   if(join.anchor>=s.current_nodes||join.genome_origin>=s.base_nodes||
+    (join.reused?join.node>=s.current_nodes:join.node!=no))return s.problem(e,i,"grammar profile bank trial connector role is invalid");
+   if(join.reused){if(!s.import(join.node,cells,profile,e,token))return false;continue;}
+   for(const auto& ref:join.children){if(!s.take(1,e,token))return false;
+    if(ref.kind==native_grammar_patch_trial_ref_kind::prior_join){
+     if(ref.join>=i||ref.node!=no)return s.problem(e,i,"grammar profile bank trial reference is not an earlier symbolic join");
+    }else if(ref.kind==native_grammar_patch_trial_ref_kind::existing_node){
+     if(ref.join!=no||ref.node>=s.current_nodes)return s.problem(e,i,"grammar profile bank trial actual child role is invalid");
+     if(!s.import(ref.node,cells,profile,e,token))return false;
+    }else if(ref.kind==native_grammar_patch_trial_ref_kind::whole_family){
+     if(ref.join!=no||ref.node>=s.current_nodes||!ref.group.outgoing_count||
+      ref.group.outgoing_begin>current.outgoing.size()||ref.group.outgoing_count>current.outgoing.size()-ref.group.outgoing_begin)
+      return s.problem(e,i,"grammar profile bank trial whole-family range is invalid");
+     const auto& parent=current.nodes[ref.node];
+     if(ref.group.outgoing_begin<parent.outgoing_begin||ref.group.outgoing_begin-parent.outgoing_begin>parent.outgoing_count||
+      ref.group.outgoing_count>parent.outgoing_count-(ref.group.outgoing_begin-parent.outgoing_begin))
+      return s.problem(e,i,"grammar profile bank trial family lies outside its actual parent");
+     for(uint64_t k=0;k<ref.group.outgoing_count;++k){if(!s.take(1,e,token))return false;const auto edge=current.outgoing[ref.group.outgoing_begin+k];
+      if(edge>=current.edges.size()||current.edges[edge].parent!=ref.node||current.edges[edge].clade!=ref.group.clade)
+       return s.problem(e,i,"grammar profile bank trial family is not actual current adjacency");
+      if(!s.import(current.edges[edge].child,cells,profile,e,token))return false;
+     }
+    }else return s.problem(e,i,"grammar profile bank trial reference kind is invalid");
+   }
+  }
+  const auto join_before=s.m.work;bool joined=true;
+  for(uint64_t i=0;i<view.join_count;++i){const auto& join=view.joins[i];auto& frontier=s.trial_frontiers[i];
+   if(join.reused){frontier={s.frontiers[size_t(join.node)],true};continue;}
+   frontier.range.begin=s.trial_rows.size();buffer<bank_trial_ref> options{scratch,true};size_t split{};
+   for(unsigned g=0;g<2;++g){if(!s.trial_family(join.children[g],i,options,scratch,e,token)){joined=false;break;}if(!g)split=options.size();}
+   if(!joined)break;
+   if(!split||split==options.size()){joined=s.problem(e,i,"grammar profile bank numeric trial family is empty");break;}
+   for(size_t left=0;left<split&&joined;++left)for(size_t right=split;right<options.size();++right){
+    const auto x=s.numeric(options[left]),y=s.numeric(options[right]);uint64_t baseline{};
+    if(!s.binary(x.baseline,s.profile(options[left]),y.baseline,s.profile(options[right]),profile,baseline,e,token)||
+      !s.retain_trial(i,baseline,profile,e,token)){joined=false;break;}
+   }
+   if(!joined)break;frontier.range.complete=true;++s.m.trial_composed_nodes;
+  }
+  composition=s.m.work-join_before;if(!joined||!s.take(0,e,token))return false;
+  s.m.trial_complete=s.trial_frontiers[view.join_count-1].range.complete;
+  return s.m.trial_complete||s.problem(e,0,"grammar profile bank numeric trial root is incomplete");
+ }();
+ const auto delta=s.m.work-before;s.m.trial_work+=delta;s.m.trial_states+=s.m.states-states;
+ s.m.trial_products+=s.m.products-products;s.m.trial_choices+=s.m.choices-choices;
+ s.m.composition_work+=composition;s.m.preparation_work+=delta-composition;s.m.total_ns+=clock_ns()-began;
+ s.m.scratch_current_bytes=scratch.current();s.m.scratch_peak_bytes=scratch.peak();
+ const auto oa=memory_->tracked_copy_bytes(),sa=scratch.tracked_copy_bytes();
+ if(oc==no||sc==no||oa==no||sa==no||oa<oc||sa<sc||!checked_add(s.m.copy_bytes,oa-oc,s.m.copy_bytes)||!checked_add(s.m.copy_bytes,sa-sc,s.m.copy_bytes))s.m.copy_bytes=no;
+ s.snapshot(out);if(!okay&&soft(s.m.stop)){e={};return true;}return okay;
+}
+void native_grammar_profile_bank::discard_trial() noexcept {
+ if(!state_||!state_->trial_active)return;auto& s=*state_;s.trial_rows.clear();s.trial_masks.clear();
+ for(auto& frontier:s.trial_frontiers)frontier={};
+ s.trial_active=false;s.trial_preparation=nullptr;s.trial_view={};s.m.trial_complete=false;++s.m.trial_discards;
+}
+bool native_grammar_profile_bank::inspect_trial_row(uint64_t ordinal,native_grammar_profile_bank_trial_row& out,error& e) const noexcept {
+ if(!state_)return fail(e,errc::invalid_graph,0,"grammar profile bank is unavailable");
+ if(!state_->trial_live(e))return false;const auto& s=*state_;const auto f=s.trial_frontiers[s.trial_view.join_count-1];
+ if(ordinal>=f.range.count)return fail(e,errc::invalid_graph,ordinal,"grammar profile bank numeric trial row is unavailable");
+ out={ordinal,s.numeric({f.range.begin+ordinal,!f.actual}).baseline};e={};return true;
+}
+bool native_grammar_profile_bank::copy_trial_profile(uint64_t ordinal,uint64_t first,dag_fitch_chart_profile_cell* cells,
+ size_t capacity,size_t& copied,error& e) const noexcept {
+ if(!state_)return fail(e,errc::invalid_graph,0,"grammar profile bank is unavailable");
+ if(!state_->trial_live(e))return false;const auto& s=*state_;const auto f=s.trial_frontiers[s.trial_view.join_count-1];
+ if(ordinal>=f.range.count||first>s.patterns.size()||(!cells&&capacity))return fail(e,errc::invalid_graph,ordinal,"grammar profile bank numeric trial profile page is unavailable");
+ const bank_trial_ref ref{f.range.begin+ordinal,!f.actual};const auto* masks=s.profile(ref);
+ const auto remain=s.patterns.size()-size_t(first),count=remain<capacity?remain:capacity;
+ for(size_t i=0;i<count;++i){const auto p=size_t(first)+i;const auto& d=s.patterns[p];cells[i]={p,d.representative_site,d.weight,d.reference,masks[p]};}
+ copied=count;e={};return true;
+}
 bool native_grammar_profile_bank::prepare_pending(const graph& current,const graph& candidate,
  const native_grammar_patch_preparation& preparation,memory_budget& scratch,
  native_grammar_profile_bank_report& out,error& e,ogi::stop_token token,uint64_t max_call_work) noexcept {
@@ -280,7 +451,7 @@ bool native_grammar_profile_bank::prepare_pending(const graph& current,const gra
  if(!state_)return fail(e,errc::invalid_graph,0,"grammar profile bank is unavailable");
  if(!state_->live(e))return false;
  auto& s=*state_;const auto view=preparation.pending_view();
- if(s.pending||s.m.stop!=native_grammar_profile_bank_stop::none||&current!=s.current||current.nodes.size()!=s.current_nodes||current.edges.size()!=s.current_edges||
+ if(s.pending||s.trial_active||s.m.stop!=native_grammar_profile_bank_stop::none||&current!=s.current||current.nodes.size()!=s.current_nodes||current.edges.size()!=s.current_edges||
   memory_==current.memory||memory_==candidate.memory||
   &scratch==memory_||&scratch==current.memory||&scratch==candidate.memory||&scratch==s.base->memory||&scratch==s.observations->memory||
   s.chart->is_owner_provider(scratch)||memory_==preparation.memory()||&scratch==preparation.memory()||!finite(scratch.limit())||
@@ -351,7 +522,7 @@ void native_grammar_profile_bank::discard_pending() noexcept {
 }
 bool native_grammar_profile_bank::inspect(native_grammar_profile_bank_report& out,error& e) const noexcept {
  if(!state_)return fail(e,errc::invalid_graph,0,"grammar profile bank is unavailable");
- if(state_->m.initialized&&(!state_->live(e)||(state_->pending&&!state_->pending_live(e))))return false;
+ if(state_->m.initialized&&(!state_->live(e)||(state_->pending&&!state_->pending_live(e))||(state_->trial_active&&!state_->trial_live(e))))return false;
  state_->snapshot(out);e={};return true;
 }
 bool native_grammar_profile_bank::inspect_pending_row(uint64_t ordinal,native_grammar_profile_bank_row& out,error& e) const noexcept {

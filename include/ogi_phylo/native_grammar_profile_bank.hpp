@@ -18,12 +18,15 @@ struct native_grammar_profile_bank_report {
  uint64_t imported_nodes{},imported_rows{},reused_nodes{},composed_nodes{},composition_rows{};
  uint64_t cached_families{},family_hits{},family_profile_rows{};
  uint64_t preparation_work{},composition_work{},witness_work{},copy_bytes{};
+ uint64_t trial_nonce{},trial_revision{},trial_rows{},trial_attempts{},trial_discards{};
+ uint64_t trial_work{},trial_states{},trial_products{},trial_choices{},trial_composed_nodes{};
  uint64_t owner_current_bytes{},owner_peak_bytes{},scratch_current_bytes{},scratch_peak_bytes{},total_ns{};
- bool attempted{},initialized{},pending{},complete{},cancelled{};
+ bool attempted{},initialized{},pending{},complete{},cancelled{},trial{},trial_complete{};
 };
 struct native_grammar_profile_bank_row {
  uint64_t ordinal{},state_id{},baseline{},child_choices{};
 };
+struct native_grammar_profile_bank_trial_row {uint64_t ordinal{},baseline{};};
 struct native_grammar_profile_bank_witness_report {
  native_grammar_profile_bank_stop stop{native_grammar_profile_bank_stop::none};
  uint64_t edges{},work{},copy_bytes{};bool completed{},cancelled{};
@@ -60,6 +63,22 @@ struct native_grammar_profile_bank_witness_report {
 // pending pricing/copying. The preparation may adopt immediately before bank
 // acceptance; other receipt revocation makes pending accessors refuse. Cleanup
 // via discard_pending remains available even after receipt revocation.
+//
+// A checked preparation trial can be priced before a Source graph is built.
+// Its up to three typed binary joins use this same full original basis and
+// COMPLETE reused canonical frontiers. Trial masks/minimum baselines are numeric
+// functions only: no trial record enters an actual Source-node frontier or
+// grants an actual edge, witness or acceptance ID. Lifetime work/product/state/
+// choice caps include trials and never refill on discard. There is no promotion.
+// Each retained numeric binary candidate, including a cheaper replacement,
+// charges one state and two operand-choice slots. Trial counters include actual
+// Base imports and stable family-cache preparation performed during that call.
+// prepare_trial uses the same true/incomplete numerical-cap convention; only
+// TRIAL_COMPLETE certifies the entire numeric root function. Caps remain terminal.
+// Trial access binds the exact preparation owner/current/revision/nonce. Build
+// or any lease revocation makes access refuse; discard_trial still cleans up.
+// Copy a complete function before build, explicitly discard the bank trial,
+// then independently prepare_pending and compare the complete actual function.
 class native_grammar_profile_bank {
  struct state;state* state_{};memory_budget* memory_{};
  public:
@@ -70,6 +89,14 @@ class native_grammar_profile_bank {
  bool initialize(const graph& base,const graph& observations,const dag_fitch_chart&,
   native_grammar_port,memory_budget& owner,memory_budget& scratch,native_grammar_profile_bank_limits,
   native_grammar_profile_bank_report&,error&,ogi::stop_token={}) noexcept;
+ bool prepare_trial(const graph& current,const native_grammar_patch_preparation&,
+  memory_budget& scratch,native_grammar_profile_bank_report&,error&,
+  ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;
+ void discard_trial() noexcept;
+ bool inspect_trial_row(uint64_t ordinal,native_grammar_profile_bank_trial_row&,error&) const noexcept;
+ // Pure bounded numeric copies; failure preserves cells/copied. No Source IDs.
+ bool copy_trial_profile(uint64_t row,uint64_t first_pattern,dag_fitch_chart_profile_cell*,
+  size_t capacity,size_t& copied,error&) const noexcept;
  bool prepare_pending(const graph& current,const graph& candidate,
   const native_grammar_patch_preparation&,memory_budget& scratch,
   native_grammar_profile_bank_report&,error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;

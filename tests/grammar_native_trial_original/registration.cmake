@@ -1,0 +1,4 @@
+add_executable(test_grammar_native_trial_original tests/grammar_native_trial_original/trial.cpp)
+target_link_libraries(test_grammar_native_trial_original PRIVATE ogi_phylo)
+add_test(NAME GrammarNativeTrial_Original COMMAND test_grammar_native_trial_original)
+set_tests_properties(GrammarNativeTrial_Original PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)

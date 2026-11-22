@@ -198,7 +198,8 @@ add_executable(larch3-grammar-experiment tools/larch3_grammar_experiment.cpp too
 target_link_libraries(larch3-grammar-experiment PRIVATE ogi_phylo)
 target_compile_options(larch3-grammar-experiment PRIVATE -Wformat=2 -Werror=format)
 add_executable(larch3-grammar-reuse-experiment tools/larch3_grammar_reuse_experiment.cpp
-  tools/larch3_grammar_reuse_experiment_support.cpp tools/larch3_grammar_experiment_support.cpp)
+  tools/larch3_grammar_reuse_experiment_support.cpp tools/larch3_grammar_reuse_trial.cpp
+  tools/larch3_grammar_experiment_support.cpp)
 target_link_libraries(larch3-grammar-reuse-experiment PRIVATE ogi_phylo)
 target_compile_options(larch3-grammar-reuse-experiment PRIVATE -Wformat=2 -Werror=format)
 add_executable(ogi_phylo_fasta_newick tools/fasta_newick.cpp)
@@ -2337,6 +2338,8 @@ if(BUILD_TESTING)
   include(tests/grammar_native_preflight_original/caller_smoke.cmake)
   include(tests/grammar_native_fourblock_original/registration.cmake)
   include(tests/grammar_native_fourblock_original/caller_smoke.cmake)
+  include(tests/grammar_native_trial_original/registration.cmake)
+  include(tests/grammar_native_trial_original/caller_smoke.cmake)
   include(tests/source_chart_seeding/registration.cmake)
   include(tests/incremental_chart_repair/registration.cmake)
   include(tests/rs_auto_rich_original/registration.cmake)

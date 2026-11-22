@@ -121,7 +121,7 @@ bool paired(const graph& source,const dag_fitch_chart& base,dag_fitch_chart& rep
 }
 bool execute(const char* source_path,const char* witness_path,const policy& p,roles& memory,extra_roles& extra,report_file& out,error& err) noexcept {
  const auto all_begin=clock_ns();graph source,witness,baseline,first,second;
- {json_row row{out.stream,out.okay,"reuse_policy"};row.s("producer",producer_name(p.producer));row.u("max_ports",p.max_ports);row.u("catalogue_prefix",p.common.discovery_limit);row.u("raw_recipe_prefix_per_port",p.producer==grammar_producer::four?240:p.common.discovery_limit);row.u("accepted_bank_cap",p.common.bank);
+ {json_row row{out.stream,out.okay,"reuse_policy"};row.s("producer",producer_name(p.producer));row.s("admission_mode",admission_name(p.admission));row.u("max_ports",p.max_ports);row.u("catalogue_prefix",p.common.discovery_limit);row.u("raw_recipe_prefix_per_port",p.producer==grammar_producer::four?240:p.common.discovery_limit);row.u("accepted_bank_cap",p.common.bank);
   row.u("four_skeleton_cap",16);row.u("four_forms_per_skeleton",15);
   row.u("response_novelty_work",response_novelty::max_work);row.u("response_novelty_unique_mask_cap",response_novelty::max_rows);row.u("response_novelty_owner_bytes",extra.novelty.limit());row.b("response_novelty_selection_gate",false);
   row.u("min_leaves",p.common.min_leaves);row.u("max_leaves",p.common.max_leaves);row.u("minimum_outside_rows",minimum_outside_rows(p));row.u("minimum_changed_attachments",minimum_changes(p));row.u("discovery_work",p.common.discovery_work);row.u("screen_work",p.screen_work);row.u("pair_work",p.pair_work);
@@ -134,11 +134,13 @@ bool execute(const char* source_path,const char* witness_path,const policy& p,ro
  if(memory.reservation()+extra.reservation()>16*gib)return fail(err,errc::resource_limit,0,"reuse experiment reservation exceeds16GiB");
  if(!load(source_path,source,memory.source,out,"source",err)||!load(witness_path,witness,memory.witness,out,"witness",err)||!check_witness(source,witness,baseline,memory,p.common,out,err))return false;
  dag_fitch_chart base,repair;dag_fitch_chart_metrics base_report{},repaired{};
- if(!baseline_chart(source,base,memory.base_chart,memory.query,p.common,base_report,out,"immutable_base",err)||!baseline_chart(source,repair,memory.repair_chart,memory.query,p.common,repaired,out,"repair_baseline",err))return false;
+ if(!baseline_chart(source,base,memory.base_chart,memory.query,p.common,base_report,out,"immutable_base",err)||
+  (p.admission==admission_mode::legacy&&!baseline_chart(source,repair,memory.repair_chart,memory.query,p.common,repaired,out,"repair_baseline",err)))return false;
  buffer<dag_fitch_chart_pattern_descriptor> patterns{memory.metadata};if(!patterns.resize(size_t(base_report.patterns),err))return false;size_t copied{};const auto copy_begin=clock_ns();
  if(!base.copy_patterns(0,patterns.data(),patterns.size(),copied,err)||copied!=patterns.size())return false;uint64_t pattern_bytes{};
  if(!checked_mul(patterns.size(),sizeof(dag_fitch_chart_pattern_descriptor),pattern_bytes))return fail(err,errc::overflow,0,"Base descriptor payload overflow");memory.metadata.note_copy(pattern_bytes);
  {json_row row{out.stream,out.okay,"bootstrap_basis_copy"};row.u("patterns",patterns.size());row.u("copy_bytes",pattern_bytes);row.u("ns",clock_ns()-copy_begin);}
+ if(p.admission!=admission_mode::legacy)return execute_admission(source,baseline,base,patterns,p,memory,extra,all_begin,out,err);
  native_grammar_outside outside;screen_result selected{};const bool screened=screen(source,baseline,base,p,memory,extra,outside,selected,out,err);
  if(!screened){if(err.code!=errc::resource_limit)return false;out.problem("screen_cap",err);err={};selected.capped=true;}
  if(!selected.qualified){json_row row{out.stream,out.okay,"summary"};row.s("producer",producer_name(p.producer));row.b("qualified",false);row.b("complete",screened&&!selected.capped&&!selected.deadline);row.s("stop",selected.capped||selected.deadline?"screen_cap":"no_qualifying_port");

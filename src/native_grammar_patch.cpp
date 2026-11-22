@@ -427,6 +427,7 @@ struct native_grammar_patch_preparation::state {
  storage_pool pool;leaf_set_store sets;
  buffer<prepared_node> nodes;buffer<prepared_group> groups;buffer<uint64_t> partitions,ordered_base;buffer<uint8_t> forbidden;
  native_grammar_patch_pending_view pending{};
+ native_grammar_patch_trial_view trial{};
  int64_t max_node_id{-1},max_edge_id{-1},pending_node_id{-1},pending_edge_id{-1};uint64_t pending_port_added{},pending_edges{};memory_budget* pending_memory{};
  explicit state(memory_budget& owner) noexcept:nodes{owner},groups{owner},partitions{owner},ordered_base{owner},forbidden{owner}{}
  native_grammar_patch_group_plan range(const graph& g,uint64_t group) const noexcept {
@@ -543,13 +544,42 @@ struct native_grammar_patch_preparation::state {
    report.connector_origins[k]=plan.connectors[k].origin;report.connector_reused[k]=plan.connectors[k].reused;}
   for(uint64_t k=0;k<plan.block_count;++k)report.blocks[k]=plan.blocks[k];
  }
- template<class Report> void record_call(const Report& report,bool preflight) noexcept {
+ bool describe(const graph& source,native_grammar_patch_request request,const structural_plan& plan,
+  const native_grammar_patch_preparation* preparation,uint64_t revision,native_grammar_patch_report& report,meter& w) noexcept {
+  if(!plan.connector_count||plan.connector_count>3)return w.invalid(plan.connector_count,"grammar trial has invalid connector count");
+  // Reserve the bounded descriptor fill and retained copy before doing either.
+  // Refused prefixes keep this conservative charge. No Source IDs are stored
+  // for fresh joins, and no Source node/edge allocation is performed here.
+  constexpr uint64_t descriptor_bytes=2*sizeof(native_grammar_patch_trial_view);
+  if(!w.take(descriptor_bytes))return false;
+  report.copy_bytes+=descriptor_bytes;native_grammar_patch_trial_view view{};
+  view.preparation=preparation;view.base=base;view.current=&source;view.current_memory=current_memory;
+  view.current_nodes=active_nodes;view.current_edges=active_edges;view.parent=parent;view.clade=clade;
+  view.generation=metrics.generation;view.revision=revision;view.request=request;view.join_count=plan.connector_count;
+  view.attachment_edge=report.attachment_edge<active_edges?report.attachment_edge:none;
+  view.attachment_required=view.attachment_edge==none;view.changed=!plan.added.empty();
+  for(uint64_t i=0;i<plan.connector_count;++i){if(!w.take())return false;const auto& connector=plan.connectors[i];auto& join=view.joins[i];
+   join.anchor=connector.anchor;join.genome_origin=connector.origin;join.reused=connector.reused;
+   if(connector.reused){if(connector.node>=active_nodes)return w.invalid(connector.node,"grammar trial reused node is not actual Current");
+    const auto& n=nodes[size_t(connector.node)];if(n.group_count!=2)return w.invalid(connector.node,"grammar trial reused node is not binary");
+    join.node=connector.node;join.groups[0]=range(source,n.group_begin);join.groups[1]=range(source,n.group_begin+1);}
+   for(uint64_t k=0;k<2;++k){if(!w.take())return false;const auto& child=connector.children[k];auto& ref=join.children[k];
+    if(!child.singleton){if(child.value>=active_groups)return w.invalid(child.value,"grammar trial family is not actual Current");
+     ref.kind=native_grammar_patch_trial_ref_kind::whole_family;ref.node=groups[size_t(child.value)].parent;ref.group=range(source,child.value);
+    }else if(child.value<active_nodes){ref.kind=native_grammar_patch_trial_ref_kind::existing_node;ref.node=child.value;
+    }else{uint64_t prior=none;for(uint64_t j=0;j<i;++j){if(!w.take())return false;if(plan.connectors[j].node==child.value)prior=j;}
+     if(prior==none)return w.invalid(i,"grammar trial child is not a prior join");ref.kind=native_grammar_patch_trial_ref_kind::prior_join;ref.join=prior;}
+   }
+  }
+  if(!w.take(0))return false;view.complete=true;trial=view;return true;
+ }
+ template<class Report> void record_call(const Report& report,bool preflight,bool describe_trial=false) noexcept {
   const auto record=[](uint64_t& total,uint64_t value) noexcept {if(total==none||value==none||!checked_add(total,value,total))total=none;};
-  metrics.work+=report.work;if(preflight)metrics.preflight_work+=report.work;else metrics.build_work+=report.work;
+  metrics.work+=report.work;if(describe_trial)metrics.trial_work+=report.work;else if(preflight)metrics.preflight_work+=report.work;else metrics.build_work+=report.work;
   record(metrics.copy_bytes,report.copy_bytes);record(metrics.set_node_visits,report.set_node_visits);record(metrics.set_ns,report.set_ns);record(metrics.total_ns,report.total_ns);
   metrics.stop=report.stop;metrics.cancelled|=report.cancelled;
  }
- void truncate() noexcept {error ignored{};nodes.resize(size_t(active_nodes),ignored);groups.resize(size_t(active_groups),ignored);partitions.resize(size_t(active_groups),ignored);pending={};}
+ void truncate() noexcept {error ignored{};nodes.resize(size_t(active_nodes),ignored);groups.resize(size_t(active_groups),ignored);partitions.resize(size_t(active_groups),ignored);pending={};trial={};}
 };
 bool native_grammar_patch_preparation::state::make_four_plan(const graph& source,native_grammar_patch_request request,
  uint64_t max_nodes,uint64_t max_edges,structural_plan& plan,native_grammar_patch_report& report,meter& w) noexcept {
@@ -642,9 +672,18 @@ bool native_grammar_patch_preparation::is_pending_for(const graph& previous,cons
  return usable()&&revision==revision_&&state_->pending.complete&&state_->pending.previous==&previous&&state_->pending.candidate==&candidate;
 }
 native_grammar_patch_pending_view native_grammar_patch_preparation::pending_view() const noexcept {return usable()?state_->pending:native_grammar_patch_pending_view{};}
+bool native_grammar_patch_preparation::is_trial_for(const graph& source,uint64_t revision) const noexcept {
+ if(!is_for(source)||revision!=revision_||!state_->trial.complete)return false;const auto& s=*state_;const auto& view=s.trial;
+ return view.preparation==this&&view.current==&source&&view.base==s.base&&view.current_memory==s.current_memory&&
+  view.generation==s.metrics.generation&&view.revision==revision&&view.current_nodes==s.active_nodes&&view.current_edges==s.active_edges&&
+  source.finalized&&source.memory==s.current_memory&&source.nodes.size()==s.active_nodes&&source.edges.size()==s.active_edges&&source.root==s.base->root;
+}
+native_grammar_patch_trial_view native_grammar_patch_preparation::trial_view() const noexcept {
+ return usable()&&is_trial_for(*state_->current,revision_)?state_->trial:native_grammar_patch_trial_view{};
+}
 void native_grammar_patch_preparation::discard() noexcept {if(revision_!=none)++revision_;if(usable())state_->truncate();}
 bool native_grammar_patch_preparation::inspect(native_grammar_patch_preparation_report& out,error& problem) const noexcept {
- if(!state_)return fail(problem,errc::invalid_graph,0,"prepared grammar owner is unavailable");out=state_->metrics;out.pending=state_->pending.complete;
+ if(!state_)return fail(problem,errc::invalid_graph,0,"prepared grammar owner is unavailable");out=state_->metrics;out.pending=state_->pending.complete;out.trial=state_->trial.complete;
  out.owner_current_bytes=memory_->current();out.owner_peak_bytes=memory_->peak();return true;
 }
 bool native_grammar_patch_preparation::adopt(const graph& candidate,error& problem) noexcept {
@@ -653,7 +692,7 @@ bool native_grammar_patch_preparation::adopt(const graph& candidate,error& probl
   return fail(problem,errc::invalid_graph,0,"prepared grammar adoption needs the exact pending output");
  auto& s=*state_;s.current=&candidate;s.current_memory=candidate.memory;s.active_nodes=s.nodes.size();s.active_groups=s.groups.size();s.active_edges=candidate.edges.size();
  s.port_added=s.pending_port_added;s.max_node_id=s.pending_node_id;s.max_edge_id=s.pending_edge_id;
- ++s.metrics.generation;++s.metrics.adoptions;s.metrics.nodes=s.active_nodes;s.metrics.edges=s.active_edges;s.pending={};return true;
+ ++s.metrics.generation;++s.metrics.adoptions;s.metrics.nodes=s.active_nodes;s.metrics.edges=s.active_edges;s.pending={};s.trial={};return true;
 }
 bool native_grammar_patch_preparation::initialize(const graph& base_source,uint64_t parent,uint64_t clade,memory_budget& owner,
  memory_budget& query,native_grammar_patch_preparation_limits limits,native_grammar_patch_preparation_report& report,error& problem,ogi::stop_token stop) noexcept {
@@ -706,11 +745,19 @@ bool native_grammar_patch_preparation::initialize_impl(const graph& base_source,
 }
 bool native_grammar_patch_preparation::preflight(const graph& source,native_grammar_patch_request request,memory_budget& query,
  native_grammar_patch_preflight_report& report,error& problem,ogi::stop_token stop,uint64_t max_call_work) noexcept {
+ return classify(source,request,query,report,problem,stop,max_call_work,false);
+}
+bool native_grammar_patch_preparation::describe_trial(const graph& source,native_grammar_patch_request request,memory_budget& query,
+ native_grammar_patch_preflight_report& report,error& problem,ogi::stop_token stop,uint64_t max_call_work) noexcept {
+ return classify(source,request,query,report,problem,stop,max_call_work,true);
+}
+bool native_grammar_patch_preparation::classify(const graph& source,native_grammar_patch_request request,memory_budget& query,
+ native_grammar_patch_preflight_report& report,error& problem,ogi::stop_token stop,uint64_t max_call_work,bool describe_trial) noexcept {
  if(!usable()||!is_for(source)||state_->pending.complete||revision_==none||!finite(query.limit())||
    &query==memory_||&query==source.memory||&query==state_->base->memory||
    !request_shape_valid(request))
   return fail(problem,errc::invalid_graph,0,"grammar preflight needs its exact current frame, distinct query and no pending lease");
- ++revision_;auto& s=*state_;report={};problem={};report.attempted=true;report.generation=s.metrics.generation;report.revision=revision_;
+ ++revision_;auto& s=*state_;s.trial={};report={};problem={};report.attempted=true;report.generation=s.metrics.generation;report.revision=revision_;
  report.nodes=s.active_nodes;report.edges=s.active_edges;report.query_entry_bytes=query.current();
  const auto began=clock_ns(),qc=query.tracked_copy_bytes(),oc=memory_->tracked_copy_bytes();
  native_grammar_patch_report structural{};structural.parent=request.parent;structural.clade=request.clade;structural.old_root=request.root;
@@ -718,13 +765,13 @@ bool native_grammar_patch_preparation::preflight(const graph& source,native_gram
  meter w{structural.work,allowance,structural.stop,structural.cancelled,problem,stop};
  const bool okay=[&]() noexcept {
   if(s.metrics.attempts==s.limits.max_attempts){structural.stop=native_grammar_patch_stop::work_limit;return fail(problem,errc::resource_limit,s.metrics.attempts,"prepared grammar attempt cap exhausted");}
-  ++s.metrics.attempts;++s.metrics.preflight_attempts;state::structural_plan proposed{query};
+  ++s.metrics.attempts;if(describe_trial)++s.metrics.trial_attempts;else ++s.metrics.preflight_attempts;state::structural_plan proposed{query};
   const bool planned=s.make_plan(source,request,s.limits.max_nodes,s.limits.max_edges,proposed,structural,w);
   report.reused_root=structural.reused_root;report.reused_inner=structural.reused_inner;
   if(!planned){
    if(structural.stop!=native_grammar_patch_stop::unsupported||problem.code!=errc::unsupported)return false;
    report.decision=native_grammar_patch_decision::unsupported;report.rejection=problem;problem={};report.completed=true;
-   ++s.metrics.preflight_unsupported;return true;
+   if(describe_trial)++s.metrics.trial_unsupported;else ++s.metrics.preflight_unsupported;return true;
   }
   report.added_nodes=proposed.output_nodes-s.active_nodes;report.added_edges=proposed.added.size();
   report.connector_count=structural.connector_count;report.block_count=structural.block_count;
@@ -733,17 +780,18 @@ bool native_grammar_patch_preparation::preflight(const graph& source,native_gram
   for(uint64_t i=0;i<structural.block_count;++i)report.blocks[i]=structural.blocks[i];
   report.root=proposed.root<s.active_nodes?proposed.root:none;report.inner=proposed.inner<s.active_nodes?proposed.inner:none;
   report.attachment_edge=structural.attachment_edge<s.active_edges?structural.attachment_edge:none;
-  if(proposed.added.empty()){report.decision=native_grammar_patch_decision::represented;++s.metrics.preflight_represented;}
-  else{report.decision=native_grammar_patch_decision::changed;++s.metrics.preflight_changed;}
+  if(describe_trial&&!s.describe(source,request,proposed,this,revision_,structural,w))return false;
+  if(proposed.added.empty()){report.decision=native_grammar_patch_decision::represented;if(describe_trial)++s.metrics.trial_represented;else ++s.metrics.preflight_represented;}
+  else{report.decision=native_grammar_patch_decision::changed;if(describe_trial)++s.metrics.trial_changed;else ++s.metrics.preflight_changed;}
   report.completed=true;return true;
  }();
  report.work=structural.work;report.set_node_visits=structural.set_node_visits;report.set_ns=structural.set_ns;report.stop=structural.stop;report.cancelled=structural.cancelled;
  if(!okay&&report.stop==native_grammar_patch_stop::none)report.stop=problem.code==errc::resource_limit?native_grammar_patch_stop::memory_limit:native_grammar_patch_stop::invalid;
  const auto owner_copies=memory_->tracked_copy_bytes(),query_copies=query.tracked_copy_bytes();uint64_t copied{};
  report.copy_bytes=owner_copies==none||query_copies==none||owner_copies<oc||query_copies<qc||
-  !checked_add(owner_copies-oc,query_copies-qc,copied)?none:copied;
+  !checked_add(owner_copies-oc,query_copies-qc,copied)||!checked_add(copied,structural.copy_bytes,copied)?none:copied;
  report.total_ns=clock_ns()-began;report.owner_current_bytes=memory_->current();report.owner_peak_bytes=memory_->peak();
- report.query_exit_bytes=query.current();report.query_peak_bytes=query.peak();s.record_call(report,true);return okay;
+ report.query_exit_bytes=query.current();report.query_peak_bytes=query.peak();s.record_call(report,true,describe_trial);return okay;
 }
 bool native_grammar_patch_preparation::build(const graph& source,native_grammar_patch_request request,graph& output,const load_options& options,
  memory_budget& query,native_grammar_patch_report& report,error& problem,ogi::stop_token stop,uint64_t max_call_work) noexcept {
@@ -756,7 +804,7 @@ bool native_grammar_patch_preparation::build_impl(const graph& source,native_gra
    (&query==memory_&&!shared_query)||options.memory==memory_||&query==state_->base->memory||options.memory==state_->base->memory||
    !request_shape_valid(request))
   return fail(problem,errc::invalid_graph,0,"prepared grammar build needs its exact current generation, fresh output and no pending lease");
- ++revision_;auto& s=*state_;report={};problem={};report.attempted=true;report.old_nodes=s.active_nodes;report.old_edges=s.active_edges;
+ ++revision_;auto& s=*state_;s.trial={};report={};problem={};report.attempted=true;report.old_nodes=s.active_nodes;report.old_edges=s.active_edges;
  report.parent=request.parent;report.clade=request.clade;report.old_root=request.root;report.query_entry_bytes=query.current();
  const auto began=clock_ns(),qc=query.tracked_copy_bytes(),oc=options.memory->tracked_copy_bytes(),pc=memory_->tracked_copy_bytes();
  const auto remaining=s.limits.max_work-s.metrics.work;const auto allowance=max_call_work<remaining?max_call_work:remaining;

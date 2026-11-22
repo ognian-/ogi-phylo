@@ -136,16 +136,97 @@
 // response_novelty_measurements,response_novelty_unknown; these fields are absent
 // from no-qualifier/screen-only summaries, which do not price pending functions.
 
+// Trial-admission public contract: --admission legacy|structural|demand|paired
+// (default legacy). New modes require --producer four; --bank defaults8/max8.
+// The common port screen uses describe_trial only, not Source materialization;
+// complete outside>=1 and at least1 supported changed description qualify it.
+// Structural takes the first8 supported changed raw tuples. Demand reranks the
+// remaining frozen prefix against CURRENT after each adoption, <=8 rounds:
+// completed exact joined Q ascending then raw ordinal; Q<V strict first, then
+// <=2 total exploratory Q>=V (including Q>V). No forced fill/synergy claim.
+// Each serial arm has fresh Repair/outside/preparation/bank owners, identical
+// finite caps and6.4B WORK/30s starting BEFORE RepairBase bootstrap. Selection
+// caps1.2B WORK/10s accumulated selection time; chosen CURRENT refresh reserves
+// 400M within that total, never refills it. Preparation attempts<=1936 cover
+// 8*240 descriptions+8refresh+8build. All21 roles remain; copied complete trial
+// functions use existing128MiB metadata, <=1M rows. Copy before build revokes
+// lease, discard_trial, compare complete actual prepared+cold functions. Exact
+// H transfers by full-function equality (no second H query); private exact
+// Repair must equal min(V,Q) BEFORE prep/bank/CURRENT adoption. On cap retain old
+// Source/V/support and keep rejected candidate alive until private chart dies.
+// Baseline TREE support capture is common setup before outside binding, counted
+// separately from proposal Source clones. Completed arms publish one verified
+// retained best, even no gain. Prefix/WORK/deadline refusals remain explicit.
+// Artifacts: PREFIX.structural.{family,context}.pb and
+// PREFIX.demand.{family,context}.pb. Legacy --screen-mode remains unchanged.
+// New JSONL schemas (U/B/S as above); legacy helper records inside arm_begin/end
+// inherit that arm even when their historical fields omit an explicit arm.
+// frozen_raw_recipe: U raw_recipe plus the complete frozen_recipe tuple.
+// arm_begin: S arm(structural|demand); U baseline,source_nodes,source_edges.
+// arm_end: S arm. admission_policy: S mode; U max_admissions,max_exploratory,
+// max_rounds,raw_count,selection_work,selection_soft_ns,refresh_work,arm_work,
+// arm_soft_ns,max_preparation_attempts,copy_max_rows,function_storage_limit_bytes;
+// B trials_construct_source(false),inter_macro_synergy_claim(false).
+// trial_description: S arm,stage(scan|refresh|structural),decision; U round,
+// raw_recipe,work,copy_bytes,ns,error; B complete,source_constructed(false).
+// trial_function: S arm,stage; U round,raw_recipe,rows,patterns,work,copy_bytes,ns;
+// B complete,unknown,source_constructed(false).
+// trial_value: S arm,stage; U round,raw_recipe,exact_value,attained_upper,queries,
+// work,ns; B complete,exact,attained_upper_available,unknown. Unknown exact_value
+// is UINT64_MAX; attained_upper remains a bound, never an exact selection value.
+// admission_choice: S arm; U round,proposal,raw_recipe,current_before,
+// ranked_exact_value; B strict,exploratory,ranking_complete_prefix,
+// refresh_required(true),global_ranking_claim(false).
+// preview_actual_comparison: S arm; U proposal,raw_recipe,rows,patterns,work,ns;
+// B complete,equal,h_verified_by_full_function_equality(true),
+// actual_h_requeried(false).
+// admission_comparison: S arm; U proposal,raw_recipe,current_before,joined_exact,
+// predicted_union,repaired_root,work,ns; B repair_exact,equal,
+// private_chart_adopted,source_adopted(false).
+// admission_commit: S arm; U proposal,raw_recipe,current_best,nodes,edges;
+// B strict,exploratory,source_adopted(true).
+// arm_summary: S arm,stop; U initial_value,retained_value,adoptions,
+// strict_adoptions,exploratory_adoptions,descriptions,complete_trials,
+// unknown_trials,prepared_build_calls,cold_build_calls,prepared_clone_outputs,
+// cold_clone_outputs,selection_work,selection_ns,refresh_work,arm_work,ns;
+// B complete,capped,deadline,retained_root_exact,staged_chart_matches_retained,
+// publication_verified. admission_summary: U structural_clone_outputs,
+// demand_clone_outputs,saved_clone_outputs; B demand_uses_fewer_clones.
+// These are observed paired Source outputs, not hypothetical savings for every
+// discarded description. All21 budget/retirement records are emitted ONCE
+// globally after both arms/shared Source/Base retire, not inside arm markers.
+// Novelty records retain their schema inside each arm and never gate admission.
+// Existing --pair-work,--screen-work,--discovery-work,--chart-work,--local-work,
+// --outside-work,--scan-seconds are accepted finite cap controls. Lowering a
+// total never raises it to a stage cap. Within the SAME total, 200M publication
+// WORK and the existing200M novelty allowance are reserved alongside refresh;
+// unused reservations can pay final publication, never restart selection.
+// admission_policy also emits U publication_work_reserve,novelty_work_reserve.
+// trial_function.copy_bytes is caller-copy/growth delta; U bank_copy_bytes is
+// the separate bank's per-call copy delta. trial_value also emits U lower_bound
+// (0 while unknown),winning_regional_row,winning_outside_row. Final context
+// verification checks literal TOTAL including actual UA, with no final UA0 gate.
+// arm_profile_bank_final is a live lifetime snapshot before teardown, after
+// discard_trial cleanup. S arm; B available,initialized,pending,trial,complete,
+// trial_complete; U stop,error,work,copy_bytes,states,active_states,products,
+// choices,attempts,adoptions,discards,imported_nodes,imported_rows,reused_nodes,
+// composed_nodes,composition_rows,cached_families,family_hits,family_profile_rows,
+// pending_rows,trial_rows,trial_attempts,trial_discards,trial_work,trial_states,
+// trial_products,trial_choices,trial_composed_nodes,owner_current_bytes,
+// owner_peak_bytes. A terminal bank cap remains unknown/resource-limited;
+// another trial is refused without resetting/refilling or turning it fatal.
 namespace grammar_reuse_experiment {
 using namespace grammar_experiment;
 enum class structural_screen_mode : uint8_t {materialize,preflight,paired};
 enum class grammar_producer : uint8_t {three,four};
+enum class admission_mode : uint8_t {legacy,structural,demand,paired};
 struct policy {
  options common{};
  uint64_t max_ports{4},screen_work{3200000000ULL},pair_work{6400000000ULL};
  bool screen_only{},replay_port{};
  structural_screen_mode screen_mode{structural_screen_mode::materialize};
  grammar_producer producer{grammar_producer::three};
+ admission_mode admission{admission_mode::legacy};
  native_grammar_port replay{};
 };
 struct extra_roles {
@@ -167,6 +248,10 @@ bool parse_cli(int,char**,policy&) noexcept;void usage_cli() noexcept;
 const char* producer_name(grammar_producer) noexcept;
 uint64_t minimum_changes(const policy&) noexcept;uint64_t minimum_outside_rows(const policy&) noexcept;
 void request_fields(json_row&,const native_grammar_patch_request&) noexcept;
+const char* admission_name(admission_mode) noexcept;
+// New admission modes are implemented in the separate compiled caller unit.
+bool execute_admission(const graph&,const graph&,dag_fitch_chart&,const buffer<dag_fitch_chart_pattern_descriptor>&,
+ const policy&,roles&,extra_roles&,uint64_t,report_file&,error&) noexcept;
 void patch_event(report_file&,const char*,uint64_t,uint64_t,const native_grammar_patch_report&,uint64_t,const error&) noexcept;
 void preparation_event(report_file&,const char*,uint64_t,const native_grammar_patch_preparation_report&,uint64_t) noexcept;
 // Diagnostic full-mask/minB comparison only. Unknown/capped measurements do
