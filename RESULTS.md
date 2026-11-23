@@ -23462,3 +23462,41 @@ caps. These are observed runs, not a general timing or search-completeness claim
 [Outcomes, costs and preserved failures](../ogi-phylo-results/startmat-geometry-response.ott5mt9v/RESULTS.md),
 [independent whole-column check](../ogi-phylo-results/startmat-geometry-response.ott5mt9v/independent-whole.json),
 [implemented state and next frontier](GRAMMAR-NATIVE-SEARCH-DIRECTION.md#raw-geometry-direct-matching-and-response-allocation--2026-11-23).
+
+
+## Endpoint reconstruction and cross-port exploratory allocation — 2026-11-23
+
+Added a bounded two-TREE endpoint-study consumer and opt-in `--neutral-pooling
+ports`. The endpoint consumer checks exact structural differences and coherent
+membership, replays supported fixed recipes/subsets/orders, and separates the
+ordinary supplied-target union from grammar-edit lowering. Finite independent
+controls reproduce 4→3 and weighted 12→9, with signed interactions and verified
+owned outputs. Thirty-three fresh affected Release/ASan/UBSan checks pass; 27
+unchanged kernel/profile results retain qualification. Three actual test-only
+failures and narrow repairs are preserved; production stayed unchanged through
+runtime repairs.
+
+The frozen real endpoint cases produce no supported recipes: d1 main remains
+11,875, startmat main 59,447, and both targets remain absent. Separate ordinary
+unions attain exact 11,870 and 59,446 using the supplied targets. This is target
+import, not a newly discovered improvement or successful operator reconstruction.
+The data expose missing target-production/hard-polytomy coverage and repeated
+named-clade coverage across distinct Source carriers. Endpoint process wall is 2.220 s/358.359 s; full costs include
+reference, baseline and empty subset/order diagnostics.
+
+All six full-column startmat pool/control runs retain 59,446 and identical final
+Source/TREE bytes. Two-port pooling compares two opportunities before admission,
+but selects the same two additions and consumes the four-promotion allowance in
+16 probes versus eager's 32. Its capacity stop remains incomplete; no score gain
+or matched-coverage speed claim follows. These outcomes motivate exact refresh
+reuse and dependency-complete endpoint lowering, without changing resource caps.
+
+All ten published roles pass independent whole-original-column scoring, actual
+UA, observations/reference, membership and old-span checks. Five distinct TREEs
+are freshly scored; exact-byte proofs cover repeated outputs. Append roles also
+preserve exact old Source payload. These TREE checks do not certify grammar
+optima or real edit interactions.
+
+[Detailed outcomes, independent checks, costs and preserved failures](../ogi-phylo-results/grammar-endpoint-pool.nt_xq9l_/RESULTS.md),
+[usage](tools/GRAMMAR-ENDPOINT-EXPERIMENT.md),
+[implemented direction and next frontier](GRAMMAR-NATIVE-SEARCH-DIRECTION.md#bounded-endpoint-reconstruction-and-cross-port-allocation--2026-11-23).

@@ -1541,3 +1541,77 @@ establishes unrestricted optimality, global saturation, a complete edit basis,
 production readiness or guaranteed future gain. The desired advance is a small
 affordable edit family and allocation rule whose usefulness can be assessed
 from Current information, with retrospective endpoints explaining why it works.
+
+
+## Bounded endpoint reconstruction and cross-port allocation — 2026-11-23
+
+The first endpoint-study consumer and a two-port neutral-allocation option are
+implemented. [Usage](tools/GRAMMAR-ENDPOINT-EXPERIMENT.md) describes the bounded
+`larch3-grammar-endpoint-experiment` interface. Exact all-name observations,
+reference, rooted clades/partitions and coherent Source membership precede
+retrospective target-guided selection of supported THREE/FOUR/JOIN/FRAGMENT
+recipes. Fixed creator dependencies, closed subsets and two dependency-valid
+orders retain their actual grammar meaning. Complete functions, fresh outside
+pricing, retained root repair and verified owned publication stay separate.
+An ordinary whole-target union is a separate reference construction. It does
+not establish that supported lowering reproduces its language or that a search
+has discovered the supplied target. Grouped aliases currently support exact
+comparison/membership only, with an explicit singleton-only lowering boundary.
+
+Independent finite controls reproduce `[4,4,4,3]` and weighted
+`[12,12,12,9]`, including target replay, fixed feasible subsets, order agreement
+and signed interactions. Both real frozen cases expose the current lowering
+limit: d1 retains exact 11,875 with no selected recipe, while its separate target
+union is exact 11,870; startmat retains exact 59,447 with no selected recipe,
+while its target union is exact 59,446. TARGET remains absent from each main
+lowered grammar. Target-only clades compare the two endpoint trees; missing G0
+productions are a separate inventory. Neither case supplies real edit-interaction
+evidence. d1 tests
+four of 39 eligible interfaces, all Source carriers of one 120-leaf named clade;
+startmat tests two of 21, both Source carriers of one 90-leaf named clade with nonbinary
+roots. d1's bounded candidates add no target matches; startmat explicitly
+refuses unsupported unary/n-ary productions. These are bounded coverage results,
+not impossibility or saturation claims. All original columns and observations
+remain in scope. The full endpoint workflows cost 2.220 s and 358.359 s,
+respectively, including reference, baseline, empty subset and empty-order checks.
+
+`--neutral-pooling ports` compares two completed port prefixes before committing
+an exploratory edit, retaining at most two owned typed descriptors and freshly
+revalidating the selected edit. The default remains `eager`. Strict gains retain
+priority; Current adoption discards the old pool. The same two exploratory slots,
+four numerical promotions and WORK/time/storage limits apply. Fresh selected
+validation consumes a promotion; insufficient remaining capacity falls back to
+the existing eager behavior. This is opt-in allocation, not an enlarged budget.
+
+Six full-column startmat controls all retain 59,446 and select the same FRAGMENT
+at `19:54`, then FOUR at `788:0`; final Source/TREE bytes agree across all six.
+Pooling compares these opportunities earlier but spends four promotions in 16
+probes and stops incomplete on promotion capacity. Eager schedules complete
+32 probes with four promotions. Both numerically visit the same two distinct interfaces;
+pooling loses later revisits. No improved adoption, score or matched-coverage
+speed is demonstrated by this case. Actual timings and cap scopes are recorded
+in the [delivery evidence](../ogi-phylo-results/grammar-endpoint-pool.nt_xq9l_/RESULTS.md).
+
+All ten published roles pass independent whole-original-column checks for
+assigned TREE score, actual UA, observations/reference, coherent membership and
+old-span preservation; append roles retain exact old payload. Five distinct
+TREEs receive fresh scoring and repeated bytes reuse those proofs. These checks
+supply no additional Source-optimum or interaction authority.
+
+The next explanatory frontier is a dependency-complete target-production
+construction that bridges specific missing clades and partitions, with explicit
+hard-polytomy semantics and checked lowering where supported. Deduplicate
+semantically equivalent family interfaces before spending cut capacity; preserve
+distinct Source carriers where their continuations differ. Avoid repeating full
+numerical attribution for an empty recipe inventory. A positive real lowered
+replay should precede claims about real pair interactions. Keep reference import
+and ordinary optimizer discovery distinct throughout.
+
+For prospective allocation, first reduce the cost of dependency-qualified
+selected refresh so that a wider pool can compete without silently consuming
+later coverage. Evaluate any revised policy under newly frozen matched limits;
+do not reinterpret this promotion-capped run as a successful broader search.
+Hold concrete alternatives/provenance, complete numerical checks, no-refill
+accounting and explicit incomplete status. Thirty-three fresh affected R/AS/UB
+results and 27 retained unchanged kernel results qualify this delivery; three
+actual test-only failures and their narrow reviewed repairs remain preserved.
