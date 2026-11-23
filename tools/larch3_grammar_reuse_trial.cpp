@@ -9,6 +9,16 @@ enum class stage {actual,selection,refresh,seed};
 bool selection_stage(stage value) noexcept {return value==stage::selection||value==stage::seed;}
 const char* stage_name(stage value) noexcept {return value==stage::seed?"seed":value==stage::selection?"scan":value==stage::refresh?"refresh":"structural";}
 const char* decision_name(native_grammar_patch_decision value) noexcept {return value==native_grammar_patch_decision::changed?"changed":value==native_grammar_patch_decision::represented?"represented":value==native_grammar_patch_decision::unsupported?"unsupported":"unavailable";}
+native_grammar_patch_catalogue_limits catalogue_limits(const policy& p,uint64_t requests=256) noexcept {
+ return {256,requests,p.donor_catalogue==donor_catalogue_mode::diverse?native_grammar_patch_family_order::diverse:native_grammar_patch_family_order::balanced,32640};
+}
+bool catalogue_choices(native_grammar_patch_preparation& preparation,const graph& current,const uint64_t* seeds,size_t count,
+ roles& memory,const policy& p,buffer<native_grammar_patch_request>& output,native_grammar_patch_catalogue_report& report,error& err,uint64_t work) noexcept {
+ const auto limits=catalogue_limits(p);
+ return p.donor_operator==donor_operator_mode::fragment?
+  preparation.catalogue_fragments(current,seeds,count,memory.metadata,memory.query,limits,output,report,err,{},work):
+  preparation.catalogue_donors(current,seeds,count,memory.metadata,memory.query,limits,output,report,err,{},work);
+}
 struct arm_budget {
  ledger owned_total{};ledger& total;ledger selection{selection_cap,0},refresh{refresh_cap,0},novelty{response_novelty::max_work,0};
  uint64_t began{},selection_ns{},selection_began{};const policy& p;bool screening{};
@@ -128,11 +138,22 @@ bool select(const graph& source,const graph& current,const dag_fitch_chart& base
 }
 bool same_donor_key(const native_grammar_patch_request& a,const native_grammar_patch_request& b) noexcept {
  const auto same=[](native_grammar_patch_block x,native_grammar_patch_block y) noexcept {return x.parent==y.parent&&x.clade==y.clade;};
- return a.kind==b.kind&&a.parent==b.parent&&a.clade==b.clade&&a.root==b.root&&
+ if(a.kind!=b.kind||a.parent!=b.parent||a.clade!=b.clade||a.root!=b.root)return false;
+ if(a.kind==native_grammar_patch_kind::donor_fragment){
+  if(a.topology>=3||b.topology>=3)return false;
+  // Canonical binary-form identity: unordered INNER pair plus OUTER family.
+  // All three actual donor coordinates participate, even after pool reorder.
+  constexpr uint8_t partition[3][3]{{0,1,2},{0,2,1},{1,2,0}};
+  const auto* x=partition[a.topology];const auto* y=partition[b.topology];
+  return same(a.donors[x[2]],b.donors[y[2]])&&
+   ((same(a.donors[x[0]],b.donors[y[0]])&&same(a.donors[x[1]],b.donors[y[1]]))||
+    (same(a.donors[x[0]],b.donors[y[1]])&&same(a.donors[x[1]],b.donors[y[0]])));
+ }
+ return a.kind==native_grammar_patch_kind::donor_join&&
   ((same(a.donors[0],b.donors[0])&&same(a.donors[1],b.donors[1]))||(same(a.donors[0],b.donors[1])&&same(a.donors[1],b.donors[0])));
 }
-void catalogue_event(const native_grammar_patch_catalogue_report& report,bool complete,const char* arm,const char* phase,uint64_t round,report_file& out,const error& err,const char* kind="directed_catalogue") noexcept {
- json_row row{out.stream,out.okay,kind};row.s("arm",arm);row.s("stage",phase);row.u("round",round);row.u("preparation_generation",report.generation);row.u("preparation_revision",report.revision);row.u("seeds",report.seeds);row.u("roots",report.roots);row.u("visited_nodes",report.visited_nodes);row.u("visited_groups",report.visited_groups);row.u("families",report.families);row.u("duplicate_hits",report.duplicate_hits);row.u("pairs",report.pairs);row.u("compatible_pairs",report.compatible_pairs);row.u("requests",report.requests);row.u("work",report.work);row.u("copy_bytes",report.copy_bytes);row.u("set_node_visits",report.set_node_visits);row.u("set_ns",report.set_ns);row.u("ns",report.total_ns);row.u("error",uint64_t(err.code));row.b("complete",complete);row.b("unknown",!complete);row.b("family_truncated",report.family_truncated);row.b("request_truncated",report.request_truncated);row.b("source_constructed",false);
+void catalogue_event(const native_grammar_patch_catalogue_report& report,bool complete,const char* arm,const char* phase,uint64_t round,const policy& p,report_file& out,const error& err,const char* kind="directed_catalogue") noexcept {
+ json_row row{out.stream,out.okay,kind};row.s("arm",arm);row.s("stage",phase);row.u("round",round);row.u("preparation_generation",report.generation);row.u("preparation_revision",report.revision);row.u("seeds",report.seeds);row.u("roots",report.roots);row.u("visited_nodes",report.visited_nodes);row.u("visited_groups",report.visited_groups);row.u("families",report.families);row.u("duplicate_hits",report.duplicate_hits);row.u("pairs",report.pairs);row.u("compatible_pairs",report.compatible_pairs);row.u("requests",report.requests);row.u("work",report.work);row.u("copy_bytes",report.copy_bytes);row.u("set_node_visits",report.set_node_visits);row.u("set_ns",report.set_ns);row.u("ns",report.total_ns);row.u("error",uint64_t(err.code));row.b("complete",complete);row.b("unknown",!complete);row.b("family_truncated",report.family_truncated);row.b("request_truncated",report.request_truncated);row.b("source_constructed",false);row.s("donor_operator",donor_operator_name(p.donor_operator));row.s("donor_catalogue",donor_catalogue_name(p.donor_catalogue));row.u("fragment_triples",report.fragment_triples);row.u("fingerprint_matches",report.fingerprint_matches);row.u("exact_cover_checks",report.exact_cover_checks);row.b("pair_truncated",report.pair_truncated);
 }
 bool select_directed(const graph& source,const graph& current,const dag_fitch_chart& base,native_grammar_outside& outside,native_grammar_patch_preparation& preparation,
  native_grammar_profile_bank& bank,const buffer<dag_fitch_chart_pattern_descriptor>& patterns,const char* arm,uint64_t round,
@@ -141,8 +162,8 @@ bool select_directed(const graph& source,const graph& current,const dag_fitch_ch
  selected=none;prefix_complete=true;budget.begin_selection();struct footer {arm_budget& budget;~footer(){budget.end_selection();}} measured{budget};
  buffer<native_grammar_patch_request> roots{memory.metadata},pairs{memory.metadata};native_grammar_patch_catalogue_report catalogue{};
  if(!budget.live(stage::selection,budget.selection_began,err))return false;
- bool enumerated=preparation.catalogue_roots(current,memory.metadata,memory.query,{256,32},roots,catalogue,err,{},smaller(call_cap,budget.available(stage::selection)));
- if(!budget.pay(catalogue.work,stage::selection,err))return false;catalogue_event(catalogue,enumerated&&catalogue.completed,arm,"roots",round,out,err);
+ bool enumerated=preparation.catalogue_roots(current,memory.metadata,memory.query,catalogue_limits(budget.p,32),roots,catalogue,err,{},smaller(call_cap,budget.available(stage::selection)));
+ if(!budget.pay(catalogue.work,stage::selection,err))return false;catalogue_event(catalogue,enumerated&&catalogue.completed,arm,"roots",round,budget.p,out,err);
  if(!enumerated||!catalogue.completed)return err.code!=errc::none?false:fail(err,errc::resource_limit,round,"directed root catalogue incomplete");
  struct seed {uint64_t root{},value{};} beam[4]{};uint64_t count{};bool seed_prefix_complete=true;
  for(uint64_t raw=0;raw<roots.size();++raw){copied_function function{memory.metadata};native_grammar_patch_decision decision{};
@@ -159,8 +180,8 @@ bool select_directed(const graph& source,const graph& current,const dag_fitch_ch
  if(bank_report.stop!=native_grammar_profile_bank_stop::none)return fail(err,errc::resource_limit,bank_report.work,"directed seed bank terminal cap; no refill");
  uint64_t seeds[4]{};for(uint64_t i=0;i<count;++i){seeds[i]=beam[i].root;json_row row{out.stream,out.okay,"directed_seed_choice"};row.s("arm",arm);row.u("round",round);row.u("ordinal",i);row.u("root",beam[i].root);row.u("exact_value",beam[i].value);row.u("identity_anchor",beam[0].root);row.b("seed_prefix_complete",seed_prefix_complete);row.b("global_seed_claim",false);}
  if(!budget.live(stage::selection,budget.selection_began,err))return false;catalogue={};
- enumerated=preparation.catalogue_donors(current,seeds,size_t(count),memory.metadata,memory.query,{256,256},pairs,catalogue,err,{},smaller(call_cap,budget.available(stage::selection)));
- if(!budget.pay(catalogue.work,stage::selection,err))return false;catalogue_event(catalogue,enumerated&&catalogue.completed,arm,"donors",round,out,err);
+ enumerated=catalogue_choices(preparation,current,seeds,size_t(count),memory,budget.p,pairs,catalogue,err,smaller(call_cap,budget.available(stage::selection)));
+ if(!budget.pay(catalogue.work,stage::selection,err))return false;catalogue_event(catalogue,enumerated&&catalogue.completed,arm,"donors",round,budget.p,out,err);
  if(!enumerated||!catalogue.completed)return err.code!=errc::none?false:fail(err,errc::resource_limit,round,"directed donor catalogue incomplete");
  for(uint64_t raw=0;raw<pairs.size();++raw){
   {json_row row{out.stream,out.okay,"directed_request"};row.s("arm",arm);row.u("round",round);row.u("raw_recipe",raw);request_fields(row,pairs[raw]);}
@@ -345,13 +366,13 @@ bool probe_productive_port(const graph& source,const dag_fitch_chart& base,const
    if(shared)shared->report=prepared;if(!initialized)return false;
    buffer<native_grammar_patch_request> roots{memory.metadata},pairs{memory.metadata};native_grammar_patch_catalogue_report catalogue{};
    if(!budget.live(stage::actual,began,err))return false;
-   bool enumerated=preparation.catalogue_roots(source,memory.metadata,memory.query,{256,32},roots,catalogue,err,{},smaller(call_cap,budget.available()));
-   if(!budget.pay(catalogue.work,stage::actual,err))return false;catalogue_event(catalogue,enumerated&&catalogue.completed,"productive_screen","roots",0,out,err,"prefilter_catalogue");
+   bool enumerated=preparation.catalogue_roots(source,memory.metadata,memory.query,catalogue_limits(p,32),roots,catalogue,err,{},smaller(call_cap,budget.available()));
+   if(!budget.pay(catalogue.work,stage::actual,err))return false;catalogue_event(catalogue,enumerated&&catalogue.completed,"productive_screen","roots",0,p,out,err,"prefilter_catalogue");
    if(!enumerated||!catalogue.completed)return err.code!=errc::none?false:fail(err,errc::resource_limit,port_index,"prefilter roots incomplete");
    if(roots.empty()){result.prefix_complete=true;return true;}uint64_t seeds[4]{};const auto count=smaller(4,roots.size());for(uint64_t i=0;i<count;++i)seeds[i]=roots[i].root;
    if(!budget.live(stage::actual,began,err))return false;catalogue={};
-   enumerated=preparation.catalogue_donors(source,seeds,size_t(count),memory.metadata,memory.query,{256,256},pairs,catalogue,err,{},smaller(call_cap,budget.available()));
-   if(!budget.pay(catalogue.work,stage::actual,err))return false;catalogue_event(catalogue,enumerated&&catalogue.completed,"productive_screen","donors",0,out,err,"prefilter_catalogue");
+   enumerated=catalogue_choices(preparation,source,seeds,size_t(count),memory,p,pairs,catalogue,err,smaller(call_cap,budget.available()));
+   if(!budget.pay(catalogue.work,stage::actual,err))return false;catalogue_event(catalogue,enumerated&&catalogue.completed,"productive_screen","donors",0,p,out,err,"prefilter_catalogue");
    if(!enumerated||!catalogue.completed)return err.code!=errc::none?false:fail(err,errc::resource_limit,port_index,"prefilter donors incomplete");
    for(uint64_t raw=0;raw<pairs.size()&&raw<32;++raw){if(!budget.live(stage::actual,began,err))return false;native_grammar_patch_preflight_report checked{};
     const bool described=preparation.preflight(source,pairs[raw],memory.query,checked,err,{},smaller(call_cap,budget.available()));if(!budget.pay(checked.work,stage::actual,err))return false;
@@ -421,7 +442,7 @@ bool execute_admission(const graph& source,const graph& witness,dag_fitch_chart&
  if(!selected.qualified){json_row row{out.stream,out.okay,"summary"};row.s("admission_mode",admission_name(p.admission));row.b("qualified",false);row.b("complete",screened&&!selected.capped&&!selected.deadline);row.s("stop",selected.capped||selected.deadline?"screen_cap":"no_qualifying_port");row.u("all_in_ns",clock_ns()-all_begin);return true;}
  const auto& plan=selected.selected;
  {json_row row{out.stream,out.okay,"admission_policy"};row.s("mode",admission_name(p.admission));row.u("max_admissions",p.common.bank);row.u("max_exploratory",2);row.u("max_rounds",p.common.bank);row.u("raw_count",plan.raw_count);row.u("selection_work",selection_cap);row.u("selection_soft_ns",selection_ns_cap);row.u("refresh_work",refresh_cap);row.u("arm_work",p.pair_work);row.u("arm_soft_ns",p.common.scan_ns);row.u("max_preparation_attempts",p.generation==proposal_generation::directed?directed_attempt_cap:attempt_cap);row.u("copy_max_rows",copy_rows_cap);row.u("function_storage_limit_bytes",memory.metadata.limit());row.u("publication_work_reserve",publication_reserve);row.u("novelty_work_reserve",response_novelty::max_work);row.b("trials_construct_source",false);row.b("inter_macro_synergy_claim",false);}
- if(p.generation==proposal_generation::directed){json_row row{out.stream,out.okay,"generation_policy"};row.s("generation","directed");row.s("control_arm","fixed_four_demand");row.s("directed_arm","directed_donors");row.u("root_cap",32);row.u("seed_beam",4);row.u("donor_family_cap",256);row.u("donor_pair_cap",256);row.u("description_attempt_cap",2320);row.u("catalogue_call_cap",16);row.u("total_preparation_attempt_cap",directed_attempt_cap);row.b("global_seed_claim",false);}
+ if(p.generation==proposal_generation::directed){json_row row{out.stream,out.okay,"generation_policy"};row.s("generation","directed");row.s("control_arm","fixed_four_demand");row.s("directed_arm","directed_donors");row.u("root_cap",32);row.u("seed_beam",4);row.u("donor_family_cap",256);row.u("donor_pair_cap",256);row.s("donor_operator",donor_operator_name(p.donor_operator));row.s("donor_catalogue",donor_catalogue_name(p.donor_catalogue));row.u("donor_request_cap",p.donor_operator==donor_operator_mode::fragment?255:256);row.u("fragment_pair_cap",p.donor_operator==donor_operator_mode::fragment?32640:0);row.u("fragment_forms_per_triple",p.donor_operator==donor_operator_mode::fragment?3:0);row.u("description_attempt_cap",2320);row.u("catalogue_call_cap",16);row.u("total_preparation_attempt_cap",directed_attempt_cap);row.b("global_seed_claim",false);}
  for(uint64_t raw=0;raw<plan.raw_count;++raw){json_row row{out.stream,out.okay,"frozen_raw_recipe"};row.u("raw_recipe",raw);request_fields(row,plan.raw[raw]);}
  if(p.screen_only){json_row row{out.stream,out.okay,"summary"};row.s("admission_mode",admission_name(p.admission));row.b("qualified",true);row.b("complete",p.ports==port_selection::first||(!selected.capped&&!selected.deadline));row.s("stop","screen_only");row.b("screen_incomplete",selected.capped||selected.deadline);row.u("all_in_ns",clock_ns()-all_begin);return true;}
  arm_result structural{},demand{};bool okay=true;const bool directed=p.generation==proposal_generation::directed;const char* control_name=directed?"fixed_four_demand":"structural";const char* demand_name=directed?"directed_donors":"demand";

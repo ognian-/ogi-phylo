@@ -1,0 +1,4 @@
+add_executable(test_grammar_native_fragment_original tests/grammar_native_fragment_original/fragment.cpp)
+target_link_libraries(test_grammar_native_fragment_original PRIVATE ogi_phylo)
+add_test(NAME GrammarNativeFragment_Original COMMAND test_grammar_native_fragment_original)
+set_tests_properties(GrammarNativeFragment_Original PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)

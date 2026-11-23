@@ -415,6 +415,68 @@
 // is an all-exit selected-arm scope footer: after arm_summary if emitted, before
 // arm_end. A readable shared final snapshot (available=true) is not a readiness
 // claim; prepared/pending/trial separately describe failed or idle prefixes.
+// Donor-derived interior fragments / deterministic catalogue diversification:
+// --donor-operator join|fragment (default join) and --donor-catalogue
+// balanced|diverse (default balanced). Nondefault choices require directed+
+// four+demand|paired. One operator/order is captured per invocation: cheap
+// preflight and exact numeric catalogues BOTH regenerate that SAME policy,
+// with their existing different seed heuristics (first actual IDs vs best Q).
+// There is no automatic operator expansion or policy/RNG restart. The arms and
+// output suffixes remain fixed_four_demand/directed_donors:
+// the fixed-four control is unchanged; the directed arm uses the captured donor
+// operator. Separate invocations compare fragment/diverse, join/diverse and
+// legacy join/balanced without branching either arm or granting extra budgets.
+// Fragment requests use three COMPLETE actual Current families A/B/C that are
+// nonempty/pairwise disjoint and cover R. topology0/1/2 is ((A,B),C),((A,C),B),
+// ((B,C),A); the two postorder joins BOTH use actual attached ROOT metadata,
+// genome and Base origin. Sufficient canonical cells retain their FULL extras;
+// every insufficient intermediate/root collision refuses, including when
+// --root-union local remains captured. Captured local-union is not fragment
+// enlargement authority; it is still passed consistently to prep/cold and
+// applies only to Core-approved donor_join operations (including seed probes).
+// Seed self-trials remain binary donor_join COMPLETE FULL-R functions even in
+// fragment mode. No proper-subset/intermediate H is queried or compared.
+// Balanced retains the existing global balance/ID order. Diverse changes the
+// actual family retention AND emitted prefix to first distinct complete groups
+// in deterministic seed-root BFS/stored-group/outgoing order; first duplicate
+// child-set representative wins. This is a heuristic breadth prefix, not RNG,
+// fairness, closure, or a best-possible family/proposal coverage claim.
+// Both operators retain<=256families and configure max_requests256. Join emits
+// <=256 pairs; fragment scans<=32640 i<j pairs and exact-checks k>j complements,
+// using fingerprints ONLY as prefilters. Each retained output triple emits ALL3
+// forms in order, request ceiling rounded down to a multiple3 (<=255). family/request/
+// pair truncation are SEPARATE from COMPLETE finite-scan status; no output from
+// a failed catalogue becomes authoritative. Cheap preflight still visits at
+// most32 FORM requests; it may cut a form batch and remains a false-negative
+// heuristic. Numeric selection prices every available retained form under the
+// existing caps, then performs the same fresh CURRENT refresh, complete trial/
+// actual/cold function equality, H transfer, private exact root and owned output.
+// Existing work/time/state/product/choice/byte/attempt caps and21 roles do NOT
+// increase: <=255fragment forms fits the old<=256description ceiling. Shared
+// screening remains<=2280 attempts; directed arms remain<=2336. No cap refill.
+// New/additive JSONL fields (U/B/S above): reuse_policy, port_selection_policy,
+// generation_policy, directed_catalogue and prefilter_catalogue add S
+// donor_operator(join|fragment),donor_catalogue(balanced|diverse).
+// port_selection_policy/generation_policy add U donor_request_cap(256|255),
+// fragment_pair_cap(0|32640),fragment_forms_per_triple(0|3). Historical pair_cap/
+// donor_pair_cap remain the configured request ceiling256, NOT fragment pair
+// scan counts; the new fields name the effective form/pair bounds explicitly.
+// Catalogue rows add U fragment_triples,fingerprint_matches,exact_cover_checks
+// and B pair_truncated, all actual Native counters/flags. fragment_triples counts
+// ALL exact covers found in the configured pair scan, including output-omitted
+// covers; compatible_pairs counts pairs with at least one exact triple. Filling
+// the output ceiling sets request_truncated but DOES NOT stop the declared pair
+// scan. pair_truncated means configured pair cap left unvisited pairs; work/
+// memory/cancel failures instead return false/completefalse. These are not Source
+// graphs, H/prices, or proof of complete unbounded coverage. The existing work/
+// copy/counter fields include refused prefixes and all native catalogue costs.
+// A request with S producer=donor_fragment adds U donor2_parent,donor2_clade to
+// donor0/1 coordinates; its topology is0..2. donor_join seed/old requests retain
+// exactly two donor coordinates. All identity/used-key/refresh/actual joins
+// distinguish three coordinates AND binary form (inner unordered pair/outer
+// family), so different fragment forms cannot alias a prior accepted key.
+// Every regenerated request still joins by arm+round+raw_recipe; the SAME raw
+// number in another round/pool is not identity. No new row/lease authority.
 namespace grammar_reuse_experiment {
 using namespace grammar_experiment;
 enum class structural_screen_mode : uint8_t {materialize,preflight,paired};
@@ -424,6 +486,8 @@ enum class proposal_generation : uint8_t {fixed,directed};
 enum class port_selection : uint8_t {first,productive};
 enum class preparation_mode : uint8_t {per_port,shared};
 enum class root_union_mode : uint8_t {refuse,local};
+enum class donor_operator_mode : uint8_t {join,fragment};
+enum class donor_catalogue_mode : uint8_t {balanced,diverse};
 struct policy {
  options common{};
  uint64_t max_ports{4},screen_work{3200000000ULL},pair_work{6400000000ULL};
@@ -434,6 +498,7 @@ struct policy {
  proposal_generation generation{proposal_generation::fixed};
  port_selection ports{port_selection::first};uint64_t port_probes{32};
  preparation_mode preparation{preparation_mode::per_port};root_union_mode root_union{root_union_mode::refuse};
+ donor_operator_mode donor_operator{donor_operator_mode::join};donor_catalogue_mode donor_catalogue{donor_catalogue_mode::balanced};
  native_grammar_port replay{};
 };
 struct extra_roles {
@@ -471,6 +536,7 @@ void request_fields(json_row&,const native_grammar_patch_request&) noexcept;
 const char* admission_name(admission_mode) noexcept;
 const char* preparation_name(preparation_mode) noexcept;const char* root_union_name(root_union_mode) noexcept;
 const char* root_action_name(native_grammar_patch_root_action) noexcept;
+const char* donor_operator_name(donor_operator_mode) noexcept;const char* donor_catalogue_name(donor_catalogue_mode) noexcept;
 void preflight_fields(json_row&,const native_grammar_patch_preflight_report&) noexcept;
 // New admission modes are implemented in the separate compiled caller unit.
 bool execute_admission(const graph&,const graph&,dag_fitch_chart&,const buffer<dag_fitch_chart_pattern_descriptor>&,

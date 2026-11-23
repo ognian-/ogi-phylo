@@ -23327,3 +23327,29 @@ the geometry catalogue. Numerical WORK/deadline caps remain false. The 32-port,
 
 [Detailed results, scope, complete costs and qualification](../ogi-phylo-results/grammar-shared-union.dsu9jsie/RESULTS.md),
 [durable direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md#shared-preparation-and-confined-root-family-union--2026-11-23).
+
+## Donor-derived interior fragments and breadth discovery — 2026-11-23
+
+Delivered an opt-in three-family/two-join producer and deterministic seed-BFS
+family retention, reusing the numerical bank unchanged. Exact full families,
+fixed real proposed Root origins, bounded fingerprint/exact-cover lookup and
+canonical refusal remain explicit. Defaults stay join/balanced. All 51 unique
+affected Release/ASan-leak/UBSan test/profile combinations pass. One actual
+pending-origin assertion was corrected after preserving the failure/diagnostic;
+production code and score assertions did not change.
+
+The independent finite fixture reaches 1 from 2 through a missing proper clade,
+beyond its declared original single-step four-block/donor controls. All 24 real
+comparisons complete on eight latest inputs: 20 fresh Source/TREE pairs pass
+independent original-column scores/UA, observations, membership and old payload/
+span; four noqualifier controls retain input hashes. Fragment primaries each
+admit two exploratory edits and four nodes, adding two cumulative regional masks,
+or six on d4 donor branches. Retained scores remain 11,870/UA0 and 14,244/UA0;
+best observed new Q values are 11,886 and 14,245.
+
+Fragments promote four interfaces after four or five probes; joins inspect 32.
+All selected fragment outside profiles have one row. New roots feed subsequent
+generation, but final primary rounds retain four/twelve exact worsening CHANGED
+candidates excluded by the two-exploration quota. These are bounded policy
+outcomes, not structural exhaustion or an equal-efficacy speed benchmark.
+[Full results, costs, qualification and next direction](../ogi-phylo-results/grammar-interior-fragments.0mvfei7r/RESULTS.md).

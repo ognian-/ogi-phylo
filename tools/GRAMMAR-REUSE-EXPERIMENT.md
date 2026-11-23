@@ -353,3 +353,41 @@ Final snapshots debit nothing. Shared aggregate preparation attempts include
 rebinds: `35*port_probes + 290*screen_ports`, at most 2,280. Per-port mode retains
 `34*port_probes + 290*screen_ports`. All existing 21 memory roles, lifetime bank
 caps, fresh Current refresh and exact preview/actual/cold/root checks remain.
+
+### Donor-derived fragments and breadth retention
+
+`--donor-operator join|fragment` defaults to `join`;
+`--donor-catalogue balanced|diverse` defaults to `balanced`. Nondefault choices
+require directed generation, the four-block caller and demand or paired
+admission. The fixed-four paired control is unchanged. Separate invocations
+compare the three policies without an implicit branch or budget expansion.
+
+A fragment uses three complete actual families, disjoint and covering the
+registered region, and two joins. Forms 0/1/2 are ((A,B),C), ((A,C),B), ((B,C),A).
+Both connectors inherit the actual attached root's metadata/genome. Fragments
+never enlarge insufficient canonical cells; `--root-union local` remains only
+donor-join authority. Requests log all three donor coordinates and the form;
+seed self probes remain binary donor_join operations.
+
+Diverse retention is deterministic seed-root BFS, taking the first distinct
+actual complete child sets. It changes the retained/emitted prefix, but supplies
+no randomness, fairness or exhaustive-coverage guarantee. Both policies retain
+at most 256 families. Fragments scan at most 32,640 pairs, confirm exact covers
+after fingerprint filtering and emit whole three-form batches, at most 255
+requests. `fragment_triples` counts all exact covers found, including unemitted
+ones. `request_truncated` does not stop that scan; `pair_truncated` describes the
+configured unvisited pair prefix. Work/memory/cancellation failures remain
+incomplete. These fields and the actual policy accompany catalogue rows.
+
+All existing work/time/state/product/choice/attempt limits and 21 memory roles
+remain. In particular, cheap screening still inspects at most 32 FORM requests;
+its prefix can cut a triple's batch. Exact numerical pricing, Current refresh,
+actual/cold checks, full functions and private-root repair remain unchanged.
+
+Proposal and retained-node provenance have different scopes. Receipt
+`connector_origins` and trial-join origins describe the proposed Root anchor.
+Fresh nodes materialize that metadata. A sufficiently reused node preserves its
+existing record, `source_id` and historical Base provenance;
+`pending_view.nodes[i].genome_origin` describes that chosen actual node. Equal
+absolute genomes do not make these provenance IDs interchangeable. Complete
+actual families and old-record preservation remain required for reuse.

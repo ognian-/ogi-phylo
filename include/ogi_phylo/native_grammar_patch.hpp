@@ -3,7 +3,7 @@
 
 namespace ogi_phylo {
 enum class native_grammar_reassociation : uint8_t {a_with_c,b_with_c};
-enum class native_grammar_patch_kind : uint8_t {three_block,four_block,donor_join};
+enum class native_grammar_patch_kind : uint8_t {three_block,four_block,donor_join,donor_fragment};
 enum class native_grammar_patch_stop : uint8_t {none,source_limit,output_limit,work_limit,memory_limit,cancelled,unsupported,invalid};
 enum class native_grammar_patch_root_action : uint8_t {unavailable,created,represented,family_union};
 struct native_grammar_patch_block {uint64_t parent{},clade{};};
@@ -18,7 +18,7 @@ struct native_grammar_patch_request {
  native_grammar_reassociation reassociation{native_grammar_reassociation::a_with_c};
  native_grammar_patch_kind kind{native_grammar_patch_kind::three_block};
  uint64_t second_nested_edge{__UINT64_MAX__},topology{};
- native_grammar_patch_block donors[2]{};
+ native_grammar_patch_block donors[3]{};
 };
 // DONOR_JOIN adds one binary root from two complete actual Current groups in
 // DONORS. They are nonempty/disjoint and cover exactly the captured proper
@@ -27,6 +27,13 @@ struct native_grammar_patch_request {
 // canonical reuse retains FULL extras. Opt-in region-local union can enlarge
 // only an already attached DONOR_JOIN root whose EVERY incoming edge belongs
 // to this parent/clade. Other insufficient collisions refuse.
+// DONOR_FRAGMENT uses three complete actual groups DONORS[0..2]=A/B/C that
+// are nonempty, pairwise disjoint and cover exactly R. TOPOLOGY0/1/2 means
+// ((A,B),C)/((A,C),B)/((B,C),A). The two child-before-parent binary connectors
+// BOTH use the real attached ROOT's metadata, absolute genome and Base origin.
+// Donors need not form a connected old skeleton. Sufficient canonical reuse
+// retains full extras; every insufficient root/intermediate collision refuses,
+// even when region-local union is enabled. No partial-region H is implied.
 // FOUR_BLOCK: nested_edge/second_nested_edge are an UNORDERED pair of actual
 // edges forming a connected rooted skeleton on ROOT and their two distinct
 // INNER children. All three connectors have two groups; selected edges occupy
@@ -127,7 +134,8 @@ struct native_grammar_patch_pending_view {
  const graph* base{};const graph* previous{};const graph* candidate{};
  uint64_t generation{},revision{},previous_nodes{},previous_edges{},parent{},clade{},root{},inner{},attachment_edge{};
  // All actual chosen connectors, child-before-parent, last ROOT. Legacy has2;
- // FOUR_BLOCK has3 and DONOR_JOIN has1. Reused connectors expose FULL actual families.
+ // FOUR_BLOCK has3, DONOR_JOIN has1 and DONOR_FRAGMENT has2. Reused connectors
+ // expose FULL actual families.
  native_grammar_patch_node_plan nodes[3]{};uint64_t node_count{};
  bool complete{},changed{},reused_root{},reused_inner{};
  native_grammar_patch_root_action root_action{native_grammar_patch_root_action::unavailable};
@@ -166,13 +174,20 @@ struct native_grammar_patch_trial_view {
  uint64_t attachment_edge{__UINT64_MAX__};bool attachment_required{},complete{},changed{};
  native_grammar_patch_root_action root_action{native_grammar_patch_root_action::unavailable};
 };
-struct native_grammar_patch_catalogue_limits {uint64_t max_families{256},max_requests{256};};
+enum class native_grammar_patch_family_order : uint8_t {balanced,diverse};
+struct native_grammar_patch_catalogue_limits {
+ uint64_t max_families{256},max_requests{256};
+ native_grammar_patch_family_order family_order{native_grammar_patch_family_order::balanced};
+ uint64_t max_fragment_pairs{32640};
+};
 struct native_grammar_patch_catalogue_report {
  native_grammar_patch_stop stop{native_grammar_patch_stop::none};
  uint64_t generation{},revision{},seeds{},roots{},visited_nodes{},visited_groups{},families{},duplicate_hits{},pairs{},compatible_pairs{},requests{};
  uint64_t work{},copy_bytes{},set_node_visits{},set_ns{},total_ns{};
  uint64_t owner_current_bytes{},owner_peak_bytes{},query_entry_bytes{},query_exit_bytes{},query_peak_bytes{},output_current_bytes{},output_peak_bytes{};
  bool attempted{},completed{},cancelled{},family_truncated{},request_truncated{};
+ uint64_t fragment_triples{},fingerprint_matches{},exact_cover_checks{};
+ bool pair_truncated{};
 };
 
 // Base remains immutable/alive throughout this owner. Current snapshots are
@@ -199,7 +214,7 @@ class native_grammar_patch_preparation {
   native_grammar_patch_report&,error&,ogi::stop_token,uint64_t,bool) noexcept;
  bool classify(const graph&,native_grammar_patch_request,memory_budget&,native_grammar_patch_preflight_report&,
   error&,ogi::stop_token,uint64_t,bool) noexcept;
- bool catalogue(const graph&,const uint64_t*,size_t,bool,memory_budget&,memory_budget&,
+ bool catalogue(const graph&,const uint64_t*,size_t,bool,bool,memory_budget&,memory_budget&,
   native_grammar_patch_catalogue_limits,buffer<native_grammar_patch_request>&,
   native_grammar_patch_catalogue_report&,error&,ogi::stop_token,uint64_t) noexcept;
  public:
@@ -258,8 +273,10 @@ class native_grammar_patch_preparation {
  // ascending actual root ID. DONORS accepts1..4 distinct actual attached
  // binary seed roots covering captured R; the FIRST seed anchors every pair.
  // It traverses all descendants, deduplicates complete groups by exact actual
- // child sets, retaining the best MAX_FAMILIES by min(|D|,|R|-|D|) descending,
- // then parent/clade ascending. Only nonempty proper subsets of R qualify.
+ // child sets. Default balanced order retains the best MAX_FAMILIES by
+ // min(|D|,|R|-|D|) descending, then parent/clade ascending. Opt-in diverse
+ // retains first distinct groups in deterministic seed-root BFS order as
+ // specified below. Only nonempty proper subsets of R qualify.
  // Pair order is lexicographic retained-family ordinal, i<j; only nonempty
  // disjoint exact covers of R emit requests. Caps are positive and <=256.
  // A successful complete bounded catalogue may be truncated; flags distinguish
@@ -273,6 +290,35 @@ class native_grammar_patch_preparation {
   native_grammar_patch_catalogue_limits,buffer<native_grammar_patch_request>& output,
   native_grammar_patch_catalogue_report&,error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;
  bool catalogue_donors(const graph& current,const uint64_t* seed_roots,size_t seed_count,
+  memory_budget& owner,memory_budget& query,native_grammar_patch_catalogue_limits,
+  buffer<native_grammar_patch_request>& output,native_grammar_patch_catalogue_report&,
+  error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;
+ // Same actual seed/owner/lease/accounting rules as DONORS, with three-family
+ // donor_fragment output. FAMILY_ORDER=balanced retains the existing global
+ // balance-descending order. Opt-in diverse retains the FIRST distinct actual
+ // complete groups encountered by seed-root BFS, seeds in supplied order,
+ // stored group/clade then outgoing-edge order; it is a heuristic breadth
+ // prefix, not closure. Duplicate child sets keep the first representative.
+ // Both orders retain <=MAX_FAMILIES<=256. PAIRS counts i<j in retained order,
+ // scanning at most MAX_FRAGMENT_PAIRS (positive <=32640); unvisited pairs set
+ // PAIR_TRUNCATED. A <=256 index of leaf-count/commutative fingerprint proposes
+ // only k>j complement matches. Hashes are prefilters: every emitted triple is
+ // independently checked for exact disjoint full-R coverage. No hypothetical
+ // complement is interned. FINGERPRINT_MATCHES/EXACT_COVER_CHECKS count matching
+ // candidates/checks; FRAGMENT_TRIPLES counts EVERY exact triple found in the
+ // declared pair scan, including all triples omitted by the output cap.
+ // COMPATIBLE_PAIRS counts scanned pairs having at least one exact triple.
+ // Each accepted triple emits all forms0,1,2 in that order. MAX_REQUESTS must be
+ // 3..256 and rounds down to a multiple3 (<=255); omitted forms set
+ // REQUEST_TRUNCATED. The output cap does NOT stop the pair scan; it continues
+ // counting exact triples. PAIR_TRUNCATED means only that MAX_FRAGMENT_PAIRS
+ // leaves some retained-family pairs unvisited, not output truncation. A WORK/
+ // memory/cancel failure instead returns false/COMPLETE=false, regardless of
+ // truncation flags. COMPLETE certifies this finite declared scan, separately
+ // from family/request/pair truncation; false cap/cancel preserves output and
+ // charges the attempted prefix. FIRST seed anchors every request. These
+ // catalogues grant no numerical, Source-construction or adoption authority.
+ bool catalogue_fragments(const graph& current,const uint64_t* seed_roots,size_t seed_count,
   memory_budget& owner,memory_budget& query,native_grammar_patch_catalogue_limits,
   buffer<native_grammar_patch_request>& output,native_grammar_patch_catalogue_report&,
   error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;

@@ -19,7 +19,8 @@ bool finite(uint64_t value) noexcept {return value&&value!=none;}
 bool request_shape_valid(native_grammar_patch_request request) noexcept {
  return request.kind==native_grammar_patch_kind::three_block?
   (request.reassociation==native_grammar_reassociation::a_with_c||request.reassociation==native_grammar_reassociation::b_with_c):
-  (request.kind==native_grammar_patch_kind::four_block&&request.topology<15)||request.kind==native_grammar_patch_kind::donor_join;
+  (request.kind==native_grammar_patch_kind::four_block&&request.topology<15)||request.kind==native_grammar_patch_kind::donor_join||
+  (request.kind==native_grammar_patch_kind::donor_fragment&&request.topology<3);
 }
 bool empty(const graph& g) noexcept {
  return !g.memory&&!g.finalized&&!g.nodes.size()&&!g.edges.size()&&!g.mutations.size()&&!g.alleles.size()&&
@@ -532,10 +533,12 @@ struct native_grammar_patch_preparation::state {
  };
  bool make_four_plan(const graph&,native_grammar_patch_request,uint64_t,uint64_t,structural_plan&,native_grammar_patch_report&,meter&) noexcept;
  bool make_donor_plan(const graph&,native_grammar_patch_request,uint64_t,uint64_t,structural_plan&,native_grammar_patch_report&,meter&) noexcept;
+ bool make_fragment_plan(const graph&,native_grammar_patch_request,uint64_t,uint64_t,structural_plan&,native_grammar_patch_report&,meter&) noexcept;
  bool make_plan(const graph& source,native_grammar_patch_request request,uint64_t max_nodes,uint64_t max_edges,
   structural_plan& plan,native_grammar_patch_report& report,meter& w) noexcept {
   if(request.kind==native_grammar_patch_kind::four_block)return make_four_plan(source,request,max_nodes,max_edges,plan,report,w);
   if(request.kind==native_grammar_patch_kind::donor_join)return make_donor_plan(source,request,max_nodes,max_edges,plan,report,w);
+  if(request.kind==native_grammar_patch_kind::donor_fragment)return make_fragment_plan(source,request,max_nodes,max_edges,plan,report,w);
   if(!w.take())return false;
   if(request.parent!=parent||request.clade!=clade)return w.unsupported(request.parent,"prepared grammar request changes captured port");
   if(!source.finalized||!source.memory||source.memory!=current_memory||source.nodes.size()!=active_nodes||source.edges.size()!=active_edges||source.root!=base->root)
@@ -681,6 +684,53 @@ bool native_grammar_patch_preparation::state::make_donor_plan(const graph& sourc
  const auto id_start=[&](int64_t maximum,uint64_t count,int64_t& first) noexcept {
   const uint64_t available=maximum<0?(uint64_t{1}<<63):uint64_t(INT64_MAX-maximum);
   if(count>available)return w.unsupported(count,"donor physical IDs exhausted");first=count?maximum+1:0;return true;};
+ if(!id_start(max_node_id,plan.output_nodes-active_nodes,plan.node_id)||!id_start(max_edge_id,plan.added.size(),plan.edge_id))return false;
+ publish_plan(plan,report);return true;
+}
+bool native_grammar_patch_preparation::state::make_fragment_plan(const graph& source,native_grammar_patch_request request,
+ uint64_t max_nodes,uint64_t max_edges,structural_plan& plan,native_grammar_patch_report& report,meter& w) noexcept {
+ if(!frame(source,w))return false;
+ if(request.parent!=parent||request.clade!=clade)return w.unsupported(request.parent,"donor fragment changes the captured port");
+ uint64_t attachment{},ids[3]{};if(!attached_binary(source,request.root,attachment,w))return false;
+ family blocks[3]{};plan.connector_count=2;plan.block_count=3;plan.output_nodes=active_nodes;plan.port_added=port_added;
+ plan.rn=plan.un=nodes[size_t(request.root)];plan.old_inner=request.root;report.old_inner=request.root;
+ for(uint64_t k=0;k<3;++k){if(!group_id(request.donors[k],ids[k],w))return false;blocks[k]={false,ids[k],groups[size_t(ids[k])].leaves};
+  if(!blocks[k].leaves.count)return w.unsupported(request.root,"donor fragment has an empty family");plan.blocks[k]=request.donors[k];}
+ set_usage usage{report.set_node_visits,report.set_ns};auto whole=blocks[0].leaves;
+ for(uint64_t k=1;k<3;++k){leaf_set_handle next{};bool overlap{};
+  if(!w.take(2)||!usage.invoke(sets,[&]() noexcept {return sets.unite(whole,blocks[k].leaves,next,overlap,w.problem);},w))return false;
+  if(overlap)return w.unsupported(request.root,"donor fragment families overlap");whole=next;}
+ if(whole.id!=nodes[size_t(request.root)].leaves.id)return w.unsupported(request.root,"donor fragment families do not exactly cover the region");
+ if(active_nodes>limits.max_nodes||active_nodes>max_nodes||active_edges>limits.max_edges||active_edges>max_edges)return w.output_limit(active_nodes);
+ const auto edge_bound=limits.max_edges<max_edges?limits.max_edges:max_edges;
+ static constexpr uint8_t forms[3][3]{{0,1,2},{0,2,1},{1,2,0}};
+ if(request.topology>=3)return w.invalid(request.topology,"donor fragment topology must be0..2");const auto& form=forms[request.topology];
+ for(uint64_t i=0;i<2;++i){if(!w.take())return false;auto& connector=plan.connectors[i];connector.anchor=request.root;connector.origin=nodes[size_t(request.root)].origin;
+  if(!i){connector.children[0]=blocks[form[0]];connector.children[1]=blocks[form[1]];}
+  else{const auto& inner=plan.connectors[0];connector.children[0]={true,inner.node,inner.leaves};connector.children[1]=blocks[form[2]];}
+  bool overlap{};if(!w.take(2)||!usage.invoke(sets,[&]() noexcept {return sets.unite(connector.children[0].leaves,connector.children[1].leaves,connector.leaves,overlap,w.problem);},w))return false;
+  if(overlap)return w.invalid(request.root,"donor fragment topology repeats a family");
+  if(!find(connector.origin,connector.children[0].leaves,connector.children[1].leaves,connector.node,w))return false;connector.reused=connector.node!=none;
+  if(connector.reused){
+   if(connector.node<base_nodes&&forbidden[size_t(connector.node)])return w.unsupported(connector.node,"donor fragment reused connector would create an exterior cycle");
+   if(!sufficient(source,connector.node,connector.children[0],w)||!sufficient(source,connector.node,connector.children[1],w))return false;
+  }else{
+   connector.node=plan.output_nodes;if(!w.add(plan.output_nodes,1))return false;
+   if(plan.output_nodes>limits.max_nodes||plan.output_nodes>max_nodes)return w.output_limit(plan.output_nodes);
+   for(uint64_t k=0;k<2;++k)if(!append(source,connector.children[k],connector.node,request.root,k,request.root,attachment,plan.added,edge_bound-active_edges,w))return false;
+  }
+ }
+ plan.inner=plan.connectors[0].node;plan.root=plan.connectors[1].node;plan.joined=plan.connectors[0].leaves;
+ report.inner=plan.inner;report.root=plan.root;report.reused_inner=plan.connectors[0].reused;report.reused_root=plan.connectors[1].reused;
+ if(plan.connectors[1].leaves.id!=whole.id)return w.invalid(request.root,"donor fragment proposed root changes coverage");
+ uint64_t existing=none;const auto port=range(source,port_group);
+ for(uint64_t k=0;k<port.outgoing_count;++k){if(!w.take())return false;const auto edge=source.outgoing[port.outgoing_begin+k];if(source.edges[edge].child==plan.root)existing=edge;}
+ if(existing==none){if(plan.added.size()>=edge_bound-active_edges)return w.output_limit(active_edges+plan.added.size()+1);
+  report.attachment_edge=active_edges+plan.added.size();if(!plan.added.push({parent,plan.root,clade,parent,request.root,attachment,0,0},w.problem))return false;++plan.port_added;
+ }else report.attachment_edge=existing;
+ const auto id_start=[&](int64_t maximum,uint64_t count,int64_t& first) noexcept {
+  const uint64_t available=maximum<0?(uint64_t{1}<<63):uint64_t(INT64_MAX-maximum);
+  if(count>available)return w.unsupported(count,"donor fragment physical IDs exhausted");first=count?maximum+1:0;return true;};
  if(!id_start(max_node_id,plan.output_nodes-active_nodes,plan.node_id)||!id_start(max_edge_id,plan.added.size(),plan.edge_id))return false;
  publish_plan(plan,report);return true;
 }
@@ -897,19 +947,26 @@ bool native_grammar_patch_preparation::describe_trial(const graph& source,native
 bool native_grammar_patch_preparation::catalogue_roots(const graph& source,memory_budget& owner,memory_budget& query,
  native_grammar_patch_catalogue_limits limits,buffer<native_grammar_patch_request>& output,native_grammar_patch_catalogue_report& report,
  error& problem,ogi::stop_token stop,uint64_t max_call_work) noexcept {
- return catalogue(source,nullptr,0,true,owner,query,limits,output,report,problem,stop,max_call_work);
+ return catalogue(source,nullptr,0,true,false,owner,query,limits,output,report,problem,stop,max_call_work);
 }
 bool native_grammar_patch_preparation::catalogue_donors(const graph& source,const uint64_t* seeds,size_t count,memory_budget& owner,memory_budget& query,
  native_grammar_patch_catalogue_limits limits,buffer<native_grammar_patch_request>& output,native_grammar_patch_catalogue_report& report,
  error& problem,ogi::stop_token stop,uint64_t max_call_work) noexcept {
- return catalogue(source,seeds,count,false,owner,query,limits,output,report,problem,stop,max_call_work);
+ return catalogue(source,seeds,count,false,false,owner,query,limits,output,report,problem,stop,max_call_work);
 }
-bool native_grammar_patch_preparation::catalogue(const graph& source,const uint64_t* seeds,size_t count,bool roots,
+bool native_grammar_patch_preparation::catalogue_fragments(const graph& source,const uint64_t* seeds,size_t count,memory_budget& owner,memory_budget& query,
+ native_grammar_patch_catalogue_limits limits,buffer<native_grammar_patch_request>& output,native_grammar_patch_catalogue_report& report,
+ error& problem,ogi::stop_token stop,uint64_t max_call_work) noexcept {
+ return catalogue(source,seeds,count,false,true,owner,query,limits,output,report,problem,stop,max_call_work);
+}
+bool native_grammar_patch_preparation::catalogue(const graph& source,const uint64_t* seeds,size_t count,bool roots,bool fragments,
  memory_budget& owner,memory_budget& query,native_grammar_patch_catalogue_limits limits,buffer<native_grammar_patch_request>& output,
  native_grammar_patch_catalogue_report& report,error& problem,ogi::stop_token stop,uint64_t max_call_work) noexcept {
  if(!usable()||!is_for(source)||state_->pending.complete||revision_==none||!finite(owner.limit())||!finite(query.limit())||
    &owner==&query||&owner==memory_||&query==memory_||&owner==source.memory||&query==source.memory||&owner==state_->base->memory||&query==state_->base->memory||
-   !limits.max_families||limits.max_families>256||!limits.max_requests||limits.max_requests>256||(!roots&&(!seeds||!count||count>4)))
+   !limits.max_families||limits.max_families>256||!limits.max_requests||limits.max_requests>256||(!roots&&(!seeds||!count||count>4))||
+   (limits.family_order!=native_grammar_patch_family_order::balanced&&limits.family_order!=native_grammar_patch_family_order::diverse)||
+   (fragments&&(limits.max_requests<3||!limits.max_fragment_pairs||limits.max_fragment_pairs>32640)))
   return fail(problem,errc::invalid_graph,0,"grammar catalogue needs an exact current frame, bounded inputs and distinct finite providers");
  ++revision_;auto& s=*state_;s.trial={};report={};problem={};report.attempted=true;report.generation=s.metrics.generation;report.revision=revision_;report.seeds=count;report.query_entry_bytes=query.current();
  const auto began=clock_ns(),pc=memory_->tracked_copy_bytes(),qc=query.tracked_copy_bytes(),oc=owner.tracked_copy_bytes();
@@ -954,7 +1011,12 @@ bool native_grammar_patch_preparation::catalogue(const graph& source,const uint6
     const auto leaves=s.groups[size_t(group)].leaves;if(!leaves.count||leaves.count>=region.count)return true;
     const auto other=region.count-leaves.count;const donor candidate{group,leaves.count<other?leaves.count:other};size_t replace=families.size();
     for(size_t k=0;k<families.size();++k){bool equal{};if(!same(group,families[k].group,equal))return false;
-     if(equal){++report.duplicate_hits;if(!w.take())return false;if(!before(candidate,families[k]))return true;replace=k;break;}}
+     if(equal){++report.duplicate_hits;if(!w.take())return false;
+      if(limits.family_order==native_grammar_patch_family_order::diverse||!before(candidate,families[k]))return true;replace=k;break;}}
+    if(limits.family_order==native_grammar_patch_family_order::diverse){
+     if(families.size()==limits.max_families){report.family_truncated=true;return true;}
+     if(!w.take(sizeof(donor))||!families.push(candidate,problem))return false;report.copy_bytes+=sizeof(donor);report.families=families.size();return true;
+    }
     if(replace==families.size()&&families.size()==limits.max_families){report.family_truncated=true;if(!w.take())return false;
      if(!before(candidate,families[families.size()-1]))return true;replace=families.size()-1;}
     if(replace<families.size()){
@@ -972,13 +1034,70 @@ bool native_grammar_patch_preparation::catalogue(const graph& source,const uint6
       if(!reached[size_t(child)]){if(!w.take(sizeof(uint64_t))||!queue.push(child,problem))return false;report.copy_bytes+=sizeof(uint64_t);reached[size_t(child)]=1;}}
     }
    }
-   set_usage usage{report.set_node_visits,report.set_ns};
-   for(size_t i=0;i<families.size();++i)for(size_t j=i+1;j<families.size();++j){if(!w.take())return false;++report.pairs;
-    const auto a=families[i].group,b=families[j].group;const auto left=s.groups[size_t(a)].leaves,right=s.groups[size_t(b)].leaves;
-    if(left.count>region.count||right.count!=region.count-left.count)continue;
-    leaf_set_handle joined{};bool overlap{};if(!w.take(2)||!usage.invoke(s.sets,[&]() noexcept {return s.sets.unite(left,right,joined,overlap,problem);},w))return false;
-    if(overlap||joined.id!=region.id)continue;++report.compatible_pairs;
-    if(result.size()==limits.max_requests){report.request_truncated=true;continue;}if(!emit(request_for(seeds[0],a,b)))return false;
+   if(!fragments){
+    set_usage usage{report.set_node_visits,report.set_ns};
+    for(size_t i=0;i<families.size();++i)for(size_t j=i+1;j<families.size();++j){if(!w.take())return false;++report.pairs;
+     const auto a=families[i].group,b=families[j].group;const auto left=s.groups[size_t(a)].leaves,right=s.groups[size_t(b)].leaves;
+     if(left.count>region.count||right.count!=region.count-left.count)continue;
+     leaf_set_handle joined{};bool overlap{};if(!w.take(2)||!usage.invoke(s.sets,[&]() noexcept {return s.sets.unite(left,right,joined,overlap,problem);},w))return false;
+     if(overlap||joined.id!=region.id)continue;++report.compatible_pairs;
+     if(result.size()==limits.max_requests){report.request_truncated=true;continue;}if(!emit(request_for(seeds[0],a,b)))return false;
+    }
+   }else{
+    // A bounded count/fingerprint index proposes complements without interning
+    // speculative sets. Every hash match is verified by exact sorted cursors.
+    buffer<uint64_t> fingerprints{query,true},index{query,true};const auto n=families.size();
+    if(!w.take(n*2)||!fingerprints.resize(n,problem)||!index.resize(n,problem))return false;
+    const auto fingerprint=[&](leaf_set_handle set,uint64_t& value) noexcept {
+     value=0;auto cursor=s.sets.begin(set);uint64_t rank{},members{};
+     for(;;){if(!w.take())return false;if(!s.sets.next(cursor,rank))break;value^=hash_step(1469598103934665603ULL,rank);++members;}
+     return members==set.count||w.invalid(members,"fragment catalogue set count changed");
+    };
+    uint64_t region_fingerprint{};if(!fingerprint(region,region_fingerprint))return false;
+    for(size_t i=0;i<n;++i){if(!fingerprint(s.groups[size_t(families[i].group)].leaves,fingerprints[i])||!w.take(2*sizeof(uint64_t)))return false;
+     index[i]=i;report.copy_bytes+=2*sizeof(uint64_t);}
+    const auto key_before=[&](uint64_t a,uint64_t b) noexcept {
+     const auto ac=s.groups[size_t(families[size_t(a)].group)].leaves.count,bc=s.groups[size_t(families[size_t(b)].group)].leaves.count;
+     return ac!=bc?ac<bc:fingerprints[size_t(a)]!=fingerprints[size_t(b)]?fingerprints[size_t(a)]<fingerprints[size_t(b)]:a<b;
+    };
+    for(size_t i=1;i<n;++i){if(!w.take())return false;const auto value=index[i];size_t j=i;
+     for(;j;--j){if(!w.take())return false;if(!key_before(value,index[j-1]))break;
+      if(!w.take(sizeof(uint64_t)))return false;index[j]=index[j-1];report.copy_bytes+=sizeof(uint64_t);}
+     if(!w.take(sizeof(uint64_t)))return false;index[j]=value;report.copy_bytes+=sizeof(uint64_t);
+    }
+    const auto exact_cover=[&](leaf_set_handle a,leaf_set_handle b,leaf_set_handle c,bool& equal) noexcept {
+     equal=false;leaf_set_cursor cursors[3]{s.sets.begin(a),s.sets.begin(b),s.sets.begin(c)};auto whole=s.sets.begin(region);
+     uint64_t values[3]{};bool live[3]{};
+     for(uint64_t k=0;k<3;++k){if(!w.take())return false;live[k]=s.sets.next(cursors[k],values[k]);}
+     for(;;){uint64_t expected{};if(!w.take())return false;const bool remaining=s.sets.next(whole,expected);
+      if(!remaining){equal=!live[0]&&!live[1]&&!live[2];return true;}
+      uint64_t chosen=3;
+      for(uint64_t k=0;k<3;++k){if(!w.take())return false;if(live[k]&&(chosen==3||values[k]<values[chosen]))chosen=k;}
+      if(chosen==3||values[chosen]!=expected)return true;
+      for(uint64_t k=0;k<3;++k){if(!w.take())return false;if(k!=chosen&&live[k]&&values[k]==expected)return true;}
+      if(!w.take())return false;live[chosen]=s.sets.next(cursors[chosen],values[chosen]);
+     }
+    };
+    const auto request_cap=limits.max_requests/3*3;
+    for(size_t i=0;i<n&&!report.pair_truncated;++i)for(size_t j=i+1;j<n;++j){
+     if(report.pairs==limits.max_fragment_pairs){report.pair_truncated=true;break;}
+     if(!w.take())return false;++report.pairs;const auto a=families[i].group,b=families[j].group;
+     const auto left=s.groups[size_t(a)].leaves,right=s.groups[size_t(b)].leaves;
+     if(left.count>=region.count||right.count>=region.count-left.count)continue;
+     const auto wanted_count=region.count-left.count-right.count,wanted_hash=region_fingerprint^fingerprints[i]^fingerprints[j];size_t first{},last=n;
+     while(first<last){if(!w.take())return false;const auto middle=first+(last-first)/2,ordinal=size_t(index[middle]);
+      const auto count=s.groups[size_t(families[ordinal].group)].leaves.count,hash=fingerprints[ordinal];
+      if(count<wanted_count||(count==wanted_count&&hash<wanted_hash))first=middle+1;else last=middle;}
+     bool compatible_pair{};
+     for(size_t k=first;k<n;++k){if(!w.take())return false;const auto ordinal=size_t(index[k]);const auto group=families[ordinal].group;
+      const auto leaves=s.groups[size_t(group)].leaves;if(leaves.count!=wanted_count||fingerprints[ordinal]!=wanted_hash)break;if(ordinal<=j)continue;
+      ++report.fingerprint_matches;++report.exact_cover_checks;bool equal{};if(!exact_cover(left,right,leaves,equal))return false;if(!equal)continue;
+      ++report.fragment_triples;if(!compatible_pair){++report.compatible_pairs;compatible_pair=true;}
+      if(result.size()==request_cap){report.request_truncated=true;continue;}
+      for(uint64_t form=0;form<3;++form){auto request=request_for(seeds[0],a,b);request.kind=native_grammar_patch_kind::donor_fragment;
+       request.donors[2]={s.groups[size_t(group)].parent,s.groups[size_t(group)].clade};request.topology=form;if(!emit(request))return false;}
+     }
+    }
    }
   }
   if(!w.take(0))return false;output=static_cast<buffer<native_grammar_patch_request>&&>(result);report.completed=true;return true;

@@ -19,11 +19,12 @@ An exact span minimum is neither unrestricted-tree optimality nor search
 exhaustion. Grammar union retains old parses and may enable mixed parses beyond
 the literal input union; those coherent recombinations are part of the objective.
 
-The first-stage exactness experiment and bounded one-port outside/patch,
-prepared-profile reuse and structural-preflight deliveries are recorded below.
-The current user-authorized scope adds four-block production enrichment and
-bounded continued d1/d4 trials under the final execution section. It does not
-initiate a campaign count or automatic optimizer policy switch. The
+The delivery records below cover finite exactness, bounded coherent outside
+queries, prepared reuse and preflight, four-block edits, graph-free trial pricing,
+demand-directed donors, productive ports, shared preparation, confined root-family
+union, and three-family fragments with breadth catalogues. Adaptive continuation,
+lazy outside refinement and joint-region search remain development directions;
+no automatic optimizer policy switch or campaign count follows. The
 [declared first-stage plan](../ogi-phylo-results/grammar-native-exactness.62f4xx2c/TASK-PLAN.md)
 retains that experiment's historical scope. No timing win, new lower score or
 biological improvement is compulsory. Production/release qualification and
@@ -880,3 +881,84 @@ the geometry catalogue. Numerical WORK/deadline caps remain false. The 32-port,
 32-root and best-four-seed heuristic scope precludes exhaustion claims.
 
 [Actual results, complete costs and qualification](../ogi-phylo-results/grammar-shared-union.dsu9jsie/RESULTS.md).
+
+## Donor-derived interior fragments and breadth catalogues — 2026-11-23
+
+The bounded producer now admits three complete actual donor families whose
+nonempty disjoint named-leaf sets cover one proper region. Two binary joins
+form one of three rooted arrangements. Unlike connected four-block skeleton
+reassociation, donor families may come from separate grammar placements. Both
+new connector metadata and absolute genomes use a real attached root; no origin
+search or identity salt is introduced. Sufficient canonical reuse retains every
+actual extra. Insufficient fragment root or intermediate collisions refuse,
+including when the separate donor-join local-union flag is captured.
+
+An opt-in breadth catalogue retains the first distinct complete families in
+seed-root BFS order, within the existing 256-family limit. The old balanced
+policy remains default. Fragment discovery examines a finite pair prefix and
+uses count/fingerprint lookup to locate possible third families. Exact named-
+leaf coverage, not the fingerprint, authorizes each triple. No hypothetical
+complement sets are interned. A triple emits all three forms; the 256 configured
+request slots hold at most 255 forms. Output truncation does not stop the pair
+scan: total exact triples, omitted output and configured pair truncation are
+reported separately. Every inspected/refused prefix and retained growth is paid.
+
+The same operator and catalogue policy govern cheap promotion and numerical
+regeneration, with their already distinct seed heuristics. Binary full-region
+self probes still rank the actual seed roots. Only complete regional functions
+use the coherent outside response; partial intermediate masks have a different
+interface type. Selected Current refresh, complete preview/actual/cold function
+equality, private-root repair and owned publication remain mandatory. The generic
+profile bank already supports the two joins and needs no new implementation.
+
+[Declared scope](../ogi-phylo-results/grammar-interior-fragments.0mvfei7r/TASK-PLAN.md)
+and [frozen same-input comparisons](../ogi-phylo-results/grammar-interior-fragments.0mvfei7r/TRIAL-PLAN.json)
+continue all eight latest primary d1/d4 branches. Join/balanced and join/diverse
+are explicit controls; fragment/diverse is the primary. These finite prefixes
+carry no closure, unrestricted-optimum or forced score/timing claim.
+
+Keep proposal identity separate from actual retained-node history. Trial/build
+connector origins name the proposed Root anchor; fresh nodes copy that metadata.
+Sufficient canonical reuse instead preserves the existing record and its Base
+provenance, which the pending actual-node view reports. The absolute genome can
+be equal while these origin IDs differ. Treating the proposed origin as an
+actual-node identity would break the distinction between typed structures that
+happen to share state bytes. The implementation retains both scopes explicitly.
+
+The delivery passes 51 unique affected Release/ASan-leak/UBSan test/profile
+combinations. A finite independent fixture reaches 1 from 2 through a missing
+proper six-taxon clade; its declared original single-step connected-four and
+donor controls retain minimum 2. This is not a repeated-operator closure result.
+One actual Native assertion was narrowly repaired after preserved diagnostics:
+pending reused nodes retain their Base histories, distinct from proposed Root
+origins. Production code and score assertions stayed frozen.
+
+All 24 predeclared comparisons complete: eight fragment/diverse primaries and
+sixteen same-input join controls. Twenty fresh Source/TREE pairs independently
+pass original-column TOTAL/actual UA, observations/reference, membership and old
+payload/span; four d1 join/balanced controls publish nothing and retain input
+hashes. Scores remain 11,870/UA0 and 14,244/UA0. Each primary admits two exploratory
+fragments and four nodes, adding two cumulative regional masks, or six on d4
+donor branches. Fresh nodes alone do not establish a missing real named clade.
+
+Best observed new Q is 11,886 at d1 port 912:0/R120 and 14,245 at d4 port
+41:0/R123; breadth-join controls give 12,520 and 14,264. Fragments fill four
+numerical promotions after four or five probes; joins inspect 32. Their observed
+prefixes/admissions differ, precluding equal-efficacy speed claims. Selected
+fragment outside responses have one row; profitable multi-context compression
+remains unestablished.
+
+New roots and interior families actually feed later generation. One fixed d4
+branch's fifth root loses a best-four Q/ID tie. D1 selected pools grow
+254→255→256 families without truncation; d4 retains a truncated 256-family
+prefix. Final rounds still have four exact worsening CHANGED candidates on d1
+and twelve on d4. The two-exploration quota makes them ineligible, so
+no-eligible-trial is a bounded policy result rather than structural exhaustion.
+
+A useful next scope is Current-aware mixed-operator/port continuation on these
+new grammars: alternate existing producers or move the interface after adoption
+under one finite budget, refreshing coherent exterior evidence against Current
+and retaining inside repair where valid. Measure response survival/interaction
+with bounded neutral exploration. Broader canonical completion, lazy outside
+refinement, response matrices and joint separators remain separate contracts.
+[Actual results, phase costs, qualification and preserved failures](../ogi-phylo-results/grammar-interior-fragments.0mvfei7r/RESULTS.md).

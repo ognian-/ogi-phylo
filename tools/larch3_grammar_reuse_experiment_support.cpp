@@ -123,6 +123,8 @@ const char* producer_name(grammar_producer producer) noexcept {return producer==
 const char* admission_name(admission_mode mode) noexcept {return mode==admission_mode::legacy?"legacy":mode==admission_mode::structural?"structural":mode==admission_mode::demand?"demand":"paired";}
 const char* preparation_name(preparation_mode mode) noexcept {return mode==preparation_mode::shared?"shared":"per-port";}
 const char* root_union_name(root_union_mode mode) noexcept {return mode==root_union_mode::local?"local":"refuse";}
+const char* donor_operator_name(donor_operator_mode mode) noexcept {return mode==donor_operator_mode::fragment?"fragment":"join";}
+const char* donor_catalogue_name(donor_catalogue_mode mode) noexcept {return mode==donor_catalogue_mode::diverse?"diverse":"balanced";}
 const char* root_action_name(native_grammar_patch_root_action action) noexcept {
  return action==native_grammar_patch_root_action::created?"created":action==native_grammar_patch_root_action::represented?"represented":action==native_grammar_patch_root_action::family_union?"family_union":"unavailable";
 }
@@ -130,9 +132,10 @@ void preflight_fields(json_row& row,const native_grammar_patch_preflight_report&
 uint64_t minimum_changes(const policy& p) noexcept {return p.producer==grammar_producer::four?1:4;}
 uint64_t minimum_outside_rows(const policy& p) noexcept {return p.producer==grammar_producer::four?1:2;}
 void request_fields(json_row& row,const native_grammar_patch_request& request) noexcept {
- row.s("producer",request.kind==native_grammar_patch_kind::donor_join?"donor_join":request.kind==native_grammar_patch_kind::four_block?"four":"three");row.u("parent",request.parent);row.u("clade",request.clade);row.u("root",request.root);row.u("nested_edge",request.nested_edge);
+ row.s("producer",request.kind==native_grammar_patch_kind::donor_fragment?"donor_fragment":request.kind==native_grammar_patch_kind::donor_join?"donor_join":request.kind==native_grammar_patch_kind::four_block?"four":"three");row.u("parent",request.parent);row.u("clade",request.clade);row.u("root",request.root);row.u("nested_edge",request.nested_edge);
  row.u("variant",uint64_t(request.reassociation));row.u("second_nested_edge",request.second_nested_edge);row.u("topology",request.topology);
- if(request.kind==native_grammar_patch_kind::donor_join){row.u("donor0_parent",request.donors[0].parent);row.u("donor0_clade",request.donors[0].clade);row.u("donor1_parent",request.donors[1].parent);row.u("donor1_clade",request.donors[1].clade);}
+ if(request.kind==native_grammar_patch_kind::donor_join||request.kind==native_grammar_patch_kind::donor_fragment){row.u("donor0_parent",request.donors[0].parent);row.u("donor0_clade",request.donors[0].clade);row.u("donor1_parent",request.donors[1].parent);row.u("donor1_clade",request.donors[1].clade);}
+ if(request.kind==native_grammar_patch_kind::donor_fragment){row.u("donor2_parent",request.donors[2].parent);row.u("donor2_clade",request.donors[2].clade);}
 }
 bool parse_cli(int argc,char** argv,policy& p) noexcept {
  if(argc<4)return false;bool minimum_supplied=false,bank_supplied=false;
@@ -145,6 +148,8 @@ bool parse_cli(int argc,char** argv,policy& p) noexcept {
   if(!strcmp(key,"--port-selection")){if(!strcmp(argv[i],"first"))p.ports=port_selection::first;else if(!strcmp(argv[i],"productive"))p.ports=port_selection::productive;else return false;continue;}
   if(!strcmp(key,"--preparation")){if(!strcmp(argv[i],"per-port"))p.preparation=preparation_mode::per_port;else if(!strcmp(argv[i],"shared"))p.preparation=preparation_mode::shared;else return false;continue;}
   if(!strcmp(key,"--root-union")){if(!strcmp(argv[i],"refuse"))p.root_union=root_union_mode::refuse;else if(!strcmp(argv[i],"local"))p.root_union=root_union_mode::local;else return false;continue;}
+  if(!strcmp(key,"--donor-operator")){if(!strcmp(argv[i],"join"))p.donor_operator=donor_operator_mode::join;else if(!strcmp(argv[i],"fragment"))p.donor_operator=donor_operator_mode::fragment;else return false;continue;}
+  if(!strcmp(key,"--donor-catalogue")){if(!strcmp(argv[i],"balanced"))p.donor_catalogue=donor_catalogue_mode::balanced;else if(!strcmp(argv[i],"diverse"))p.donor_catalogue=donor_catalogue_mode::diverse;else return false;continue;}
   if(!strcmp(key,"--screen-mode")){if(!strcmp(argv[i],"materialize"))p.screen_mode=structural_screen_mode::materialize;else if(!strcmp(argv[i],"preflight"))p.screen_mode=structural_screen_mode::preflight;else if(!strcmp(argv[i],"paired"))p.screen_mode=structural_screen_mode::paired;else return false;continue;}
   uint64_t n{};if(!number(argv[i],n))return false;
   if(!strcmp(key,"--bank")){p.common.bank=n;bank_supplied=true;}else if(!strcmp(key,"--min-leaves")){p.common.min_leaves=n;minimum_supplied=true;}else if(!strcmp(key,"--max-leaves"))p.common.max_leaves=n;
@@ -155,7 +160,8 @@ bool parse_cli(int argc,char** argv,policy& p) noexcept {
  }
  if(p.producer==grammar_producer::four&&!minimum_supplied)p.common.min_leaves=16;
  if(p.admission!=admission_mode::legacy&&!bank_supplied)p.common.bank=8;
- return (p.preparation!=preparation_mode::shared||p.ports==port_selection::productive)&&
+ return ((p.donor_operator==donor_operator_mode::join&&p.donor_catalogue==donor_catalogue_mode::balanced)||p.generation==proposal_generation::directed)&&
+  (p.preparation!=preparation_mode::shared||p.ports==port_selection::productive)&&
   (p.root_union!=root_union_mode::local||(p.generation==proposal_generation::directed&&p.producer==grammar_producer::four&&(p.admission==admission_mode::demand||p.admission==admission_mode::paired)))&&
   (p.ports==port_selection::first||(p.generation==proposal_generation::directed&&p.producer==grammar_producer::four&&(p.admission==admission_mode::demand||p.admission==admission_mode::paired)))&&finite(p.port_probes)&&p.port_probes<=32&&
   (p.generation==proposal_generation::fixed||(p.producer==grammar_producer::four&&(p.admission==admission_mode::demand||p.admission==admission_mode::paired)))&&
@@ -170,6 +176,8 @@ void usage_cli() noexcept {fputs("usage: larch3-grammar-reuse-experiment SOURCE 
  "  --port-selection first|productive (default first; productive requires directed), --port-probes N (1..32, default32)\n"
  "  --preparation per-port|shared (default per-port; shared requires productive)\n"
  "  --root-union refuse|local (default refuse; local requires directed/four/demand|paired)\n"
+ "  --donor-operator join|fragment (default join; nondefault requires directed/four/demand|paired)\n"
+ "  --donor-catalogue balanced|diverse (default balanced; same dependency, deterministic BFS diversity)\n"
  "  --screen-mode materialize|preflight|paired (initial default materialize), --replay-port P:C\n"
  "  --screen-ports N (<=4), --bank N (three4..16/four1..16), --geometry-limit N (catalogue<=256; three also raw prefix)\n"
  "  --min-leaves N (>=4; defaults three4/four16), --max-leaves N (<=128)\n"
@@ -275,7 +283,10 @@ bool run_screen_arm(const graph& source,const port_plan& plan,uint64_t port_inde
  result.complete=!result.capped;return true;
 }
 bool same_request(const native_grammar_patch_request& a,const native_grammar_patch_request& b) noexcept {
- return a.parent==b.parent&&a.clade==b.clade&&a.root==b.root&&a.nested_edge==b.nested_edge&&a.reassociation==b.reassociation&&a.kind==b.kind&&a.second_nested_edge==b.second_nested_edge&&a.topology==b.topology;
+ if(a.parent!=b.parent||a.clade!=b.clade||a.root!=b.root||a.nested_edge!=b.nested_edge||a.reassociation!=b.reassociation||a.kind!=b.kind||a.second_nested_edge!=b.second_nested_edge||a.topology!=b.topology)return false;
+ const auto count=a.kind==native_grammar_patch_kind::donor_fragment?3:a.kind==native_grammar_patch_kind::donor_join?2:0;
+ for(int i=0;i<count;++i)if(a.donors[i].parent!=b.donors[i].parent||a.donors[i].clade!=b.donors[i].clade)return false;
+ return true;
 }
 bool screen_source_match(const graph& a,const graph& b,uint64_t port_index,roles& memory,ledger& work,uint64_t began,const policy& p,report_file& out,error& err) noexcept {
  for(unsigned direction=0;direction<2;++direction){if(soft_stop(began,p.common))return fail(err,errc::resource_limit,work.spent,"screen Source comparison soft deadline");if(!work.remaining())return fail(err,errc::resource_limit,work.spent,"no screen Source comparison WORK");
@@ -358,7 +369,7 @@ bool screen(const graph& source,const graph& witness,const dag_fitch_chart& base
    json_row row{out.stream,out.okay,"screen_summary"};row.s("producer",producer_name(p.producer));row.b("qualified",result.qualified);row.b("capped",result.capped);row.b("deadline",result.deadline);row.b("catalogue_prefix_capped",result.geometry_prefix_capped);
    row.u("examined_ports",result.examined_ports);row.u("matched_ports",result.matched_ports);row.u("bank",result.selected.recipes);row.u("discovery_work",discovery.spent);row.u("screen_work",work.spent);row.u("ns",result.ns);row.b("global_port_ranking_claim",false);}
  } measured{result,discovery,work,began,p,out,err,shared_preparation};
- if(productive){json_row row{out.stream,out.okay,"port_selection_policy"};row.s("mode","productive");row.s("preparation",preparation_name(p.preparation));row.s("root_union",root_union_name(p.root_union));row.b("allow_region_local_union",p.root_union==root_union_mode::local);row.s("prefilter_seeds","first_actual_ids");row.s("numeric_seeds","best_complete_Q");row.u("port_probes",p.port_probes);row.u("numeric_port_cap",p.max_ports);row.u("cheap_pair_cap",32);row.u("root_cap",32);row.u("seed_cap",4);row.u("family_cap",256);row.u("pair_cap",256);row.u("screen_work",p.screen_work);row.u("screen_soft_ns",p.common.scan_ns);row.u("aggregate_attempt_cap",(p.preparation==preparation_mode::shared?35:34)*p.port_probes+290*p.max_ports);row.u("aggregate_state_cap",1000000*p.max_ports);row.u("aggregate_product_cap",1000000*p.max_ports);row.u("aggregate_choice_cap",4000000*p.max_ports);row.b("heuristic_gate",true);row.b("global_closure_claim",false);row.b("source_constructed",false);}
+ if(productive){json_row row{out.stream,out.okay,"port_selection_policy"};row.s("mode","productive");row.s("preparation",preparation_name(p.preparation));row.s("root_union",root_union_name(p.root_union));row.b("allow_region_local_union",p.root_union==root_union_mode::local);row.s("donor_operator",donor_operator_name(p.donor_operator));row.s("donor_catalogue",donor_catalogue_name(p.donor_catalogue));row.u("donor_request_cap",p.donor_operator==donor_operator_mode::fragment?255:256);row.u("fragment_pair_cap",p.donor_operator==donor_operator_mode::fragment?32640:0);row.u("fragment_forms_per_triple",p.donor_operator==donor_operator_mode::fragment?3:0);row.s("prefilter_seeds","first_actual_ids");row.s("numeric_seeds","best_complete_Q");row.u("port_probes",p.port_probes);row.u("numeric_port_cap",p.max_ports);row.u("cheap_pair_cap",32);row.u("root_cap",32);row.u("seed_cap",4);row.u("family_cap",256);row.u("pair_cap",256);row.u("screen_work",p.screen_work);row.u("screen_soft_ns",p.common.scan_ns);row.u("aggregate_attempt_cap",(p.preparation==preparation_mode::shared?35:34)*p.port_probes+290*p.max_ports);row.u("aggregate_state_cap",1000000*p.max_ports);row.u("aggregate_product_cap",1000000*p.max_ports);row.u("aggregate_choice_cap",4000000*p.max_ports);row.b("heuristic_gate",true);row.b("global_closure_claim",false);row.b("source_constructed",false);}
  native_context_witness shared;native_context_witness_report joined{};const bool shared_ok=shared.initialize(witness,memory.witness_preparation,memory.query,
   {.max_nodes=source_nodes,.max_classes=1000000,.max_work=discovery.remaining()},joined,err);
  if(!discovery.debit(joined.work,err))return false;
