@@ -324,3 +324,32 @@ Screen probes emit no candidate `patch`, cold-local chart, profile-comparison,
 admission/root-commit, response-novelty or publication records. Those belong to
 the later execution arms. `patch_preparation/productive_initialize` is allowed;
 its name does not imply Source construction.
+
+### Shared Base preparation and local root union
+
+The productive screen accepts `--preparation per-port|shared` (default
+`per-port`). Shared mode initializes at most once for the whole serial screen,
+then rebinds only the actual proper port and its forbidden ancestor cone. Each
+port's numerical owners retire and the preparation explicitly discards its
+trial before the next bind. A failed initial attempt is not retried. Shared mode
+requires productive port selection. Selected execution uses fresh private owners.
+
+`--root-union refuse|local` defaults to `refuse`. Local requires directed,
+four-block, demand or paired execution. It enables only an already-attached
+canonical donor root whose every actual incoming edge belongs to the selected
+port. Complete old groups are retained and missing requested alternatives are
+appended, with the full enlarged Cartesian function recomputed. Other canonical
+collisions remain unsupported. In paired mode the fixed-four control captures
+the flag but its non-donor operations do not gain this edit.
+
+Policy rows capture both flags. Structural receipts add `root_action` and each
+`connectorI_enlarged`; an enlarged connector is also reused. Root action describes
+the root cell, whereas an existing represented root can still need a new
+attachment. `screen_preparation_binding` records initialization, rebind and
+post-numerical discard. One `screen_preparation_final` reports the shared
+lifetime before teardown. Its work/attempts and preparation snapshots are
+cumulative; call `work_delta` and `productive_port_probe.work/attempts` are deltas.
+Final snapshots debit nothing. Shared aggregate preparation attempts include
+rebinds: `35*port_probes + 290*screen_ports`, at most 2,280. Per-port mode retains
+`34*port_probes + 290*screen_ports`. All existing 21 memory roles, lifetime bank
+caps, fresh Current refresh and exact preview/actual/cold/root checks remain.

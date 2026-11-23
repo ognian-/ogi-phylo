@@ -156,7 +156,12 @@ def probe_check(rows, groups):
     else:
         require(not snapshots and not any(records(rows, k) for k in NUMERIC)
                 and result["states"] == result["products"] == result["choices"] == 0, "cheap negative creates no numeric owners", rows)
-    init = records(rows, "patch_preparation")
+    preparation = records(rows, "patch_preparation")
+    require(all(r.get("phase") in ("productive_initialize", "productive_discard", "productive_final") for r in preparation),
+            "only declared additive preparation snapshots in legacy per-port probes", preparation)
+    init = [r for r in preparation if r.get("phase") == "productive_initialize"]
+    finals = [r for r in preparation if r.get("phase") == "productive_final"]
+    require(len(finals) == 1 and finals[0].get("work_delta") == 0, "one non-debit final preparation snapshot", finals)
     require(len(init) == 1 and init[0].get("phase") == "productive_initialize", "one charged preparation initialization", init)
     uints(init[0], "port_index", "work", "work_delta", "total_ns")
     require(init[0]["port_index"] == begin["port_index"], "initialization belongs to probe", init)

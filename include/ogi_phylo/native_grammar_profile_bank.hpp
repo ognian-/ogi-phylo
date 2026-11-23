@@ -40,7 +40,12 @@ struct native_grammar_profile_bank_witness_report {
 // or three four-block connectors.
 // Full-mask/minimum-aggregate-baseline dedup retains one exact derivation. Reused
 // canonical nodes keep their COMPLETE cached frontier, including extra choices.
-// No extraction, terminal observation plane, cold chart or synthetic future IDs.
+// Opt-in checked donor-root FAMILY_UNION recomposes both full enlarged actual
+// child families, including their Cartesian extras. It stages a separate root
+// frontier while preserving every historical row/derivation. Discard restores
+// the old frontier; acceptance invalidates family caches containing that root.
+// Unrelated caches and immutable Base remain unchanged. No extraction, terminal
+// observation plane, cold chart or synthetic future IDs.
 //
 // Base/observations/chart remain immutable/alive through reset. Current is Base
 // or the last accepted candidate; only the checked patch-preparation owner's
@@ -50,8 +55,11 @@ struct native_grammar_profile_bank_witness_report {
 // and Base-chart providers and each other. Numeric limits are positive finite,
 // captured once and cumulative, including discarded prefixes. State/choice
 // admission counters never refill when discarded storage is reclaimed.
-// MAX_CHOICES also bounds cached family/member/profile-index slots; exhausting
-// either state or choice storage reports STATE_LIMIT. COPY_BYTES includes
+// MAX_CHOICES also bounds cached family/member/profile-index slots and
+// staged containing-root cache-invalidation slots. Cached-family/state
+// counters remain lifetime admissions after invalidation. Commit writes are
+// prepaid; discard does not refund those choices/work. Exhausting either state
+// or choice storage reports STATE_LIMIT. COPY_BYTES includes
 // explicit descriptor/profile/choice payloads and provider growth copies.
 //
 // prepare_pending may return true/incomplete at a numerical cap; only COMPLETE
@@ -67,7 +75,9 @@ struct native_grammar_profile_bank_witness_report {
 //
 // A checked preparation trial can be priced before a Source graph is built.
 // Its up to three typed binary joins use this same full original basis and
-// COMPLETE reused canonical frontiers. Supported represented donor self-joins
+// COMPLETE reused canonical frontiers. A reused ENLARGED root instead composes
+// complete old/requested family unions, full-mask/minimum-baseline deduplicated
+// before the binary Cartesian product. Supported represented donor self-joins
 // may be priced as demand seeds using their full reused root frontier.
 // Trial masks/minimum baselines are numeric
 // functions only: no trial record enters an actual Source-node frontier or

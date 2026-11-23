@@ -800,3 +800,83 @@ from these results. Cross-port joint edits require new coherent outside frames
 and an affected-cone contract. The heuristic gate and all root/family/pair/port
 prefixes still preclude exhaustion or unrestricted optimality claims.
 [Actual evidence and next scope](../ogi-phylo-results/grammar-productive-ports.8h7s72iz/RESULTS.md).
+
+## Shared preparation and confined root-family union — 2026-11-23
+
+The next bounded implementation addresses the two measured limits above. A
+productive screen may retain one preparation over an unchanged Base and rebind
+its actual proper port. Source validation, named-leaf sets, shape, genomes and
+canonical-key facts remain in that owner. Each new forbidden ancestor cone is
+staged before the binding and revision change. Rebind requires Current to be
+exactly the unadopted Base and no pending or trial lease. Numerical outside,
+profile and copied-function owners retire before explicit discard and rebind.
+No cross-port numerical response is retained. Selected execution creates fresh
+private owners and reacquires its Current-relative evidence.
+
+Initialization, refused work, rebinds, growth and copies share the same finite
+screen lifetime. Preparation snapshots are cumulative; each call is charged by
+its after-minus-before work, and each probe reports a delta. There is one
+initialization attempt even if initialization fails. No reset, refill or second
+facts provider is introduced. `--preparation shared` opts in; the per-port default
+remains available as a same-input cost and exact-output control.
+
+`--root-union local` authorizes one explicit grammar enlargement for donor joins.
+A deficient canonical root must already be attached at the selected parent/group,
+and **every actual incoming edge** must name exactly that same port. Its identity,
+genome, two typed leaf partitions and all existing alternatives remain fixed.
+Only missing requested child alternatives are appended to the existing groups.
+Shared exterior or intermediate collisions remain unsupported. Default refusal
+remains unchanged; a captured flag alone is not an enlargement receipt.
+
+The enlarged root denotes the full Cartesian product of its complete old and
+requested child groups. Its function must therefore be recomposed, including
+old/new cross-products; neither importing its old same-ID frontier nor unioning
+only the two requested whole functions is correct. Pending metadata and frontier
+replacements are private and reversible. Discard restores old descriptors and
+cache usability; acceptance installs the staged ranges and invalidates every
+cached family containing the touched root. Historical rows and lifetime costs
+are retained. Zero new nodes and an old attachment can still be a changed edit.
+
+Fresh selected preview, actual pending and cold functions must agree completely.
+The complete exterior price and private full-root repair precede Source, profile
+bank and Current adoption. Publication independently checks original observations,
+reference, whole TOTAL/actual UA, Source membership and preservation of all old
+productions. Unknown or capped work supplies no certificate. This remains a
+bounded regional insertion operator, without arbitrary deletion, cross-port
+joint semantics or a claim that missing proper clades have been solved.
+
+[Frozen implementation and measurement scope](../ogi-phylo-results/grammar-shared-union.dsu9jsie/TASK-PLAN.md),
+[ten predeclared runs on eight latest branches](../ogi-phylo-results/grammar-shared-union.dsu9jsie/TRIAL-PLAN.json).
+
+The implementation passes 45 affected Release/ASan-leak/UBSan test/profile
+combinations. The full-union fixture proves whole 5→4 through mixed old/new
+products. All eight latest real branches publish checked same-ID unions: d1
+admits two exploratory edits, d4 one. No nodes are added; each final Source gains
+two edges while retaining all old productions. Ten fresh Source/TREE pairs,
+including controls, independently pass original observations/reference, literal
+TOTAL/actual UA, membership and old payload/span checks. Scores remain 11,870/UA0
+on d1 and 14,244/UA0 on d4. Only second d1 demand-branch edits supply one new mask
+vector; other admitted functions are numerically already represented.
+
+Same-input controls reduce 32-port probe time 1,446.8→100.7ms on d1 and
+1,483.1→103.2ms on d4, with byte-identical Source and TREE. Full screening falls
+1,600.6→204.4ms and1,534.4→150.0ms respectively. Shared preparation pays one
+initialization and31 rebinds. These are single predeclared observations without
+repeat variance or a general speed claim. Cumulative preparation timing and
+counter snapshots are differenced; overlapping bank/function work is not summed.
+
+The next bounded generation target is a one-port interior fragment introducing
+a proper subclade using three existing disjoint families and two joins. Establish
+its exact typed interface, canonical/ancestor guards, complete preview/actual/cold
+functions and private-root repair before comparison at identical budgets. Rank
+surviving responses against coherent exterior demand and retain bounded neutral
+or joint exploration. Current finite results do not diagnose missing clades or
+make present response equality a future-edit congruence. Arbitrary shared
+completion, cross-port coherent joints and facts reuse after Current changes
+remain separate contracts.
+
+Measured donor catalogues retain the 256-family truncated prefix; d4 also caps
+the geometry catalogue. Numerical WORK/deadline caps remain false. The 32-port,
+32-root and best-four-seed heuristic scope precludes exhaustion claims.
+
+[Actual results, complete costs and qualification](../ogi-phylo-results/grammar-shared-union.dsu9jsie/RESULTS.md).

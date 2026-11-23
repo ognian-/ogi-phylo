@@ -5,6 +5,7 @@ namespace ogi_phylo {
 enum class native_grammar_reassociation : uint8_t {a_with_c,b_with_c};
 enum class native_grammar_patch_kind : uint8_t {three_block,four_block,donor_join};
 enum class native_grammar_patch_stop : uint8_t {none,source_limit,output_limit,work_limit,memory_limit,cancelled,unsupported,invalid};
+enum class native_grammar_patch_root_action : uint8_t {unavailable,created,represented,family_union};
 struct native_grammar_patch_block {uint64_t parent{},clade{};};
 // ROOT is an actual child alternative of (PARENT,CLADE). NESTED_EDGE is an
 // actual ROOT -> INNER production. ROOT is a strict proper region, excluding
@@ -23,7 +24,9 @@ struct native_grammar_patch_request {
 // DONORS. They are nonempty/disjoint and cover exactly the captured proper
 // region. ROOT is an actual attached binary region root and anchors metadata
 // and its absolute genome. Donors retain every alternative. Sufficient
-// canonical reuse retains FULL extras; insufficient shared nodes refuse.
+// canonical reuse retains FULL extras. Opt-in region-local union can enlarge
+// only an already attached DONOR_JOIN root whose EVERY incoming edge belongs
+// to this parent/clade. Other insufficient collisions refuse.
 // FOUR_BLOCK: nested_edge/second_nested_edge are an UNORDERED pair of actual
 // edges forming a connected rooted skeleton on ROOT and their two distinct
 // INNER children. All three connectors have two groups; selected edges occupy
@@ -39,6 +42,7 @@ bool native_grammar_four_block_topology(uint64_t,native_grammar_four_block_form&
 struct native_grammar_patch_limits {
  uint64_t max_source_nodes{1000000},max_source_edges{4000000};
  uint64_t max_output_nodes{1000003},max_output_edges{4000010},max_work{200000000};
+ bool allow_region_local_union{};
 };
 struct native_grammar_patch_report {
  native_grammar_patch_stop stop{native_grammar_patch_stop::none};
@@ -50,6 +54,8 @@ struct native_grammar_patch_report {
  bool prefix_preserved{},observations_preserved{},single_port{},canonical_keys_unique{};
  uint64_t connector_count{},connector_nodes[3]{},connector_anchors[3]{},connector_origins[3]{},block_count{};
  native_grammar_patch_block blocks[4]{};bool connector_reused[3]{};
+ native_grammar_patch_root_action root_action{native_grammar_patch_root_action::unavailable};
+ bool connector_enlarged[3]{};
 };
 // Fresh owned additive graph: preserve all old runtime node/edge IDs and every
 // old payload/mutation/text/sample/annotation prefix. Finalization rebuilds
@@ -60,7 +66,10 @@ struct native_grammar_patch_report {
 // Add ((A,C),B) or ((B,C),A) only as an alternative at the registered port.
 // Same canonical kind/absolute-genome/named-leaf-partition keys reuse an old
 // node only if all required whole-family alternatives already exist there.
-// Insufficient/ambiguous collisions refuse; old shared nodes are never enriched.
+// Insufficient/ambiguous collisions refuse by default. With the explicit union
+// limit flag, DONOR_JOIN may append missing children only to an already attached
+// exclusive regional root's same two typed groups. Keys/genomes/old alternatives
+// remain unchanged. No shared/intermediate node is completed.
 // A completed unchanged request can reuse an already attached sufficient root.
 // Positive finite caps; output options require ordinary reference UA, finite
 // memory/node/edge caps and an empty output. QUERY differs from both providers.
@@ -79,6 +88,7 @@ bool patch_native_grammar(const graph& source,native_grammar_patch_request,
 
 struct native_grammar_patch_preparation_limits {
  uint64_t max_nodes{1000000},max_edges{4000000},max_work{3200000000ULL},max_attempts{256};
+ bool allow_region_local_union{};
 };
 struct native_grammar_patch_preparation_report {
  native_grammar_patch_stop stop{native_grammar_patch_stop::none};
@@ -86,6 +96,7 @@ struct native_grammar_patch_preparation_report {
  uint64_t preflight_attempts{},build_attempts{},preflight_work{},preflight_changed{},preflight_represented{},preflight_unsupported{};
  uint64_t trial_attempts{},trial_work{},trial_changed{},trial_represented{},trial_unsupported{};
  uint64_t catalogue_attempts{},catalogue_work{};
+ uint64_t rebind_attempts{},rebind_work{},rebind_successes{};
  uint64_t copy_bytes{},set_node_visits{},set_ns{},validation_ns{},total_ns{},owner_current_bytes{},owner_peak_bytes{};
  bool attempted{},prepared{},pending{},trial{},cancelled{};
 };
@@ -103,12 +114,14 @@ struct native_grammar_patch_preflight_report {
  uint64_t connector_count{},connector_nodes[3]{__UINT64_MAX__,__UINT64_MAX__,__UINT64_MAX__};
  uint64_t connector_anchors[3]{},connector_origins[3]{},block_count{};native_grammar_patch_block blocks[4]{};
  bool connector_reused[3]{};
+ native_grammar_patch_root_action root_action{native_grammar_patch_root_action::unavailable};
+ bool connector_enlarged[3]{};
 };
 // Complete ranges in the ACTUAL immutable candidate's outgoing table, including
 // extra alternatives on a sufficient reused node.
 struct native_grammar_patch_group_plan {uint64_t clade{},outgoing_begin{},outgoing_count{};};
 struct native_grammar_patch_node_plan {
- uint64_t node{},genome_origin{};native_grammar_patch_group_plan groups[2]{};bool appended{};
+ uint64_t node{},genome_origin{};native_grammar_patch_group_plan groups[2]{};bool appended{},enlarged{};
 };
 struct native_grammar_patch_pending_view {
  const graph* base{};const graph* previous{};const graph* candidate{};
@@ -117,13 +130,19 @@ struct native_grammar_patch_pending_view {
  // FOUR_BLOCK has3 and DONOR_JOIN has1. Reused connectors expose FULL actual families.
  native_grammar_patch_node_plan nodes[3]{};uint64_t node_count{};
  bool complete{},changed{},reused_root{},reused_inner{};
+ native_grammar_patch_root_action root_action{native_grammar_patch_root_action::unavailable};
 };
-enum class native_grammar_patch_trial_ref_kind : uint8_t {whole_family,existing_node,prior_join};
+enum class native_grammar_patch_trial_ref_kind : uint8_t {whole_family,existing_node,prior_join,whole_family_union};
 struct native_grammar_patch_trial_ref {
  native_grammar_patch_trial_ref_kind kind{native_grammar_patch_trial_ref_kind::whole_family};
  // WHOLE_FAMILY: actual current parent NODE and its complete GROUP range.
  // EXISTING_NODE: actual current NODE. PRIOR_JOIN: local JOIN ordinal only.
  uint64_t node{__UINT64_MAX__},join{__UINT64_MAX__};native_grammar_patch_group_plan group{};
+ // WHOLE_FAMILY_UNION is the exact child-node-set union of these TWO complete
+ // actual Current families. NODE/GROUP is the old root family; UNION_NODE/
+ // UNION_GROUP is the requested donor family of the same named-leaf type.
+ // Duplicates do not change the function; both families retain every extra.
+ uint64_t union_node{__UINT64_MAX__};native_grammar_patch_group_plan union_group{};
 };
 struct native_grammar_patch_trial_join {
  // NODE is actual only for REUSED; otherwise it remains UINT64_MAX. ANCHOR is
@@ -132,7 +151,9 @@ struct native_grammar_patch_trial_join {
  native_grammar_patch_trial_ref children[2]{};
  // Complete actual current ranges, including extra alternatives, if reused.
  // Those ranges, rather than just CHILDREN, define a reused join's grammar.
- native_grammar_patch_group_plan groups[2]{};bool reused{};
+ native_grammar_patch_group_plan groups[2]{};bool reused{},enlarged{};
+ // REUSED && ENLARGED recomposes CHILDREN (two complete family unions), rather
+ // than importing the old node frontier. GROUPS then names the old families.
 };
 class native_grammar_patch_preparation;
 struct native_grammar_patch_trial_view {
@@ -143,6 +164,7 @@ struct native_grammar_patch_trial_view {
  native_grammar_patch_trial_join joins[3]{};uint64_t join_count{};
  // The root is the last join. No future Source node/edge IDs are exposed.
  uint64_t attachment_edge{__UINT64_MAX__};bool attachment_required{},complete{},changed{};
+ native_grammar_patch_root_action root_action{native_grammar_patch_root_action::unavailable};
 };
 struct native_grammar_patch_catalogue_limits {uint64_t max_families{256},max_requests{256};};
 struct native_grammar_patch_catalogue_report {
@@ -188,6 +210,17 @@ class native_grammar_patch_preparation {
  bool initialize(const graph& base,uint64_t parent,uint64_t clade,memory_budget& owner,
   memory_budget& query,native_grammar_patch_preparation_limits,native_grammar_patch_preparation_report&,
   error&,ogi::stop_token={}) noexcept;
+ // Reuse this owner's Base validation/shape/key index and append-only exact
+ // set memo across serial ports. Only exact Current==Base, zero adoptions and
+ // no pending/trial lease are admitted. All bank/outside borrows must retire
+ // before rebind. Stage a new actual proper port and forbidden ancestor cone;
+ // success changes only that binding and advances REVISION. Failure preserves
+ // the old binding. Every admitted call consumes one shared attempt and WORK;
+ // costs, memo growth and all lifetime limits survive success/failure. REPORT
+ // is the cumulative owner snapshot (rebind_* counters identify this prefix).
+ // Config/alias refusal preserves REPORT and the binding. No score authority.
+ bool rebind_port(const graph& base,uint64_t parent,uint64_t clade,memory_budget& query,
+  native_grammar_patch_preparation_report&,error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;
  bool build(const graph& current,native_grammar_patch_request,graph& output,const load_options&,
   memory_budget& query,native_grammar_patch_report&,error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;
  // Checked structural classification under captured graph caps. True means a

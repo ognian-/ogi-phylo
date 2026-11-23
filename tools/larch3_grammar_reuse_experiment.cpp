@@ -56,7 +56,7 @@ bool paired(const graph& source,const dag_fitch_chart& base,dag_fitch_chart& rep
  graph& first,graph& second,const graph*& current,ledger& work,uint64_t began,pair_result& result,buffer<uint64_t>& selected_edges,report_file& out,error& err) noexcept {
  current=&source;result.prediction=repaired.best_score;
  native_grammar_patch_preparation preparation;native_grammar_patch_preparation_report prepared{};
- const native_grammar_patch_preparation_limits preparation_limits{source_nodes,source_edges,p.pair_work,256};
+ const native_grammar_patch_preparation_limits preparation_limits{source_nodes,source_edges,p.pair_work,256,p.root_union==root_union_mode::local};
  const bool initialized=preparation.initialize(source,plan.port.parent,plan.port.clade,extra.preparation,memory.query,preparation_limits,prepared,err);
  if(!work.debit(prepared.work,err))return false;preparation_event(out,"paired_initialize",none,prepared,prepared.work);if(!initialized)return false;
  if(!work.remaining())return fail(err,errc::resource_limit,0,"paired WORK exhausted before bank initialization");
@@ -79,7 +79,7 @@ bool paired(const graph& source,const dag_fitch_chart& base,dag_fitch_chart& rep
   if(!patch.changed||!patch.single_port||!patch.prefix_preserved||!patch.observations_preserved||!patch.canonical_keys_unique)return fail(err,errc::invalid_graph,index,"screened prepared request changed classification");
   if(soft_stop(began,p.common))return fail(err,errc::resource_limit,index,"paired soft deadline before cold patch");
   {
-   graph cold;native_grammar_patch_report reference{};native_grammar_patch_limits limits{};limits.max_work=smaller(200000000,work.remaining());
+   graph cold;native_grammar_patch_report reference{};native_grammar_patch_limits limits{};limits.max_work=smaller(200000000,work.remaining());limits.allow_region_local_union=p.root_union==root_union_mode::local;
    if(!finite(limits.max_work))return fail(err,errc::resource_limit,index,"paired WORK exhausted before cold patch");
    const bool cold_built=patch_native_grammar(*current,plan.recipe[index],cold,loading(memory.raw),memory.query,limits,reference,err);
    if(!work.debit(reference.work,err))return false;patch_event(out,"cold",none,index,reference,reference.work,err);
@@ -121,7 +121,7 @@ bool paired(const graph& source,const dag_fitch_chart& base,dag_fitch_chart& rep
 }
 bool execute(const char* source_path,const char* witness_path,const policy& p,roles& memory,extra_roles& extra,report_file& out,error& err) noexcept {
  const auto all_begin=clock_ns();graph source,witness,baseline,first,second;
- {json_row row{out.stream,out.okay,"reuse_policy"};row.s("producer",producer_name(p.producer));row.s("admission_mode",admission_name(p.admission));row.s("generation",p.generation==proposal_generation::directed?"directed":"fixed");row.s("port_selection",p.ports==port_selection::productive?"productive":"first");row.u("port_probes",p.port_probes);row.u("max_ports",p.max_ports);row.u("catalogue_prefix",p.common.discovery_limit);row.u("raw_recipe_prefix_per_port",p.producer==grammar_producer::four?240:p.common.discovery_limit);row.u("accepted_bank_cap",p.common.bank);
+ {json_row row{out.stream,out.okay,"reuse_policy"};row.s("producer",producer_name(p.producer));row.s("admission_mode",admission_name(p.admission));row.s("generation",p.generation==proposal_generation::directed?"directed":"fixed");row.s("port_selection",p.ports==port_selection::productive?"productive":"first");row.s("preparation",preparation_name(p.preparation));row.s("root_union",root_union_name(p.root_union));row.b("allow_region_local_union",p.root_union==root_union_mode::local);row.u("port_probes",p.port_probes);row.u("max_ports",p.max_ports);row.u("catalogue_prefix",p.common.discovery_limit);row.u("raw_recipe_prefix_per_port",p.producer==grammar_producer::four?240:p.common.discovery_limit);row.u("accepted_bank_cap",p.common.bank);
   row.u("four_skeleton_cap",16);row.u("four_forms_per_skeleton",15);
   row.u("response_novelty_work",response_novelty::max_work);row.u("response_novelty_unique_mask_cap",response_novelty::max_rows);row.u("response_novelty_owner_bytes",extra.novelty.limit());row.b("response_novelty_selection_gate",false);
   row.u("min_leaves",p.common.min_leaves);row.u("max_leaves",p.common.max_leaves);row.u("minimum_outside_rows",minimum_outside_rows(p));row.u("minimum_changed_attachments",p.generation==proposal_generation::directed?0:minimum_changes(p));row.u("discovery_work",p.common.discovery_work);row.u("screen_work",p.screen_work);row.u("pair_work",p.pair_work);

@@ -23301,3 +23301,29 @@ Missing-clade fragments remain a separate generation candidate; the conditional
 fragment was not activated here. Heuristic/truncated pools imply no exhaustion.
 [Protocol, full costs, branch artifacts, qualification and verification](../ogi-phylo-results/grammar-productive-ports.8h7s72iz/RESULTS.md),
 [direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md), [caller](tools/GRAMMAR-REUSE-EXPERIMENT.md).
+
+## Shared preparation and confined root-family union — 2026-11-23
+
+Delivered Base-only preparation rebind across serial productive probes and
+opt-in region-local canonical donor-root union. Complete old/new products are
+recomposed with reversible same-ID frontier metadata, acceptance-only cache
+invalidation and exact preview/actual/cold/H/private-root checks. Defaults remain
+per-port/refuse. All 45 affected Release, ASan/leaks and UBSan test/profile
+combinations pass; no build/runtime failures.
+
+Eight latest d1/d4 branches plus two predeclared controls publish ten independently
+verified Source/TREE pairs. Every final Source adds two edges and zero nodes;
+d1 has two exploratory admissions, d4 one. Scores remain 11,870/UA0 and 14,244/UA0.
+Second d1 demand-branch edits each add one new mask vector; other admitted
+functions are already represented. Same-input 32-port probes fall 1,446.8→100.7ms
+and 1,483.1→103.2ms with byte-identical outputs. Full screening falls 1,600.6→204.4ms
+and1,534.4→150.0ms. These are single observations without repeat-variance,
+general optimizer speed or scientific gain claims.
+
+
+Measured donor catalogues retain the 256-family truncated prefix; d4 also caps
+the geometry catalogue. Numerical WORK/deadline caps remain false. The 32-port,
+32-root and best-four-seed heuristic scope precludes exhaustion claims.
+
+[Detailed results, scope, complete costs and qualification](../ogi-phylo-results/grammar-shared-union.dsu9jsie/RESULTS.md),
+[durable direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md#shared-preparation-and-confined-root-family-union--2026-11-23).

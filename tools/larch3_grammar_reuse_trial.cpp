@@ -41,6 +41,10 @@ struct arm_result {
  uint64_t initial{},value{},adoptions{},strict{},exploratory{},descriptions{},complete_trials{},unknown_trials{},prepared_calls{},cold_calls{},prepared_clones{},cold_clones{},ns{};
  bool complete{},capped{},deadline{},chart_matches{true},publication{};const char* stop{"bounded_prefix_complete"};
 };
+struct preparation_snapshot {
+ native_grammar_patch_preparation& owner;native_grammar_patch_preparation_report& known;report_file& out;
+ ~preparation_snapshot(){auto report=known;error inspection{};if(owner.inspect(report,inspection))known=report;preparation_event(out,"arm_final",none,known,0);}
+};
 bool capture_trial(const native_grammar_profile_bank& bank,const buffer<dag_fitch_chart_pattern_descriptor>& patterns,
  copied_function& function,memory_budget& memory,arm_budget& budget,stage phase,uint64_t phase_began,error& err) noexcept {
  native_grammar_profile_bank_report report{};if(!bank.inspect(report,err))return false;
@@ -72,7 +76,7 @@ bool evaluate(const graph& source,const graph& current,const dag_fitch_chart& ba
  const auto began=clock_ns();if(!budget.live(phase,began,err))return false;native_grammar_patch_preflight_report described{};
  const bool okay=preparation.describe_trial(current,request,memory.query,described,err,{},smaller(call_cap,budget.available(phase)));++result.descriptions;
  if(!budget.pay(described.work,phase,err))return false;decision=described.decision;
- {json_row row{out.stream,out.okay,"trial_description"};row.s("arm",arm);row.s("stage",stage_name(phase));row.u("round",round);row.u("raw_recipe",raw);row.s("decision",decision_name(decision));row.b("complete",okay&&described.completed);row.u("work",described.work);row.u("copy_bytes",described.copy_bytes);row.u("ns",described.total_ns);row.u("error",uint64_t(err.code));row.u("rejection_code",uint64_t(described.rejection.code));row.s("rejection_reason",described.rejection.message);row.b("source_constructed",false);}
+ {json_row row{out.stream,out.okay,"trial_description"};row.s("arm",arm);row.s("stage",stage_name(phase));row.u("round",round);row.u("raw_recipe",raw);row.s("decision",decision_name(decision));row.b("complete",okay&&described.completed);row.u("work",described.work);row.u("copy_bytes",described.copy_bytes);row.u("ns",described.total_ns);row.u("error",uint64_t(err.code));row.u("rejection_code",uint64_t(described.rejection.code));row.s("rejection_reason",described.rejection.message);row.b("source_constructed",false);preflight_fields(row,described);}
  if(!okay||!described.completed){++result.unknown_trials;return false;}
  if(decision!=(represented_seed?native_grammar_patch_decision::represented:native_grammar_patch_decision::changed)||!price)return true;
  native_grammar_profile_bank_report report{};if(!bank.inspect(report,err))return false;const auto before=report.work,bank_copy_before=report.copy_bytes,copy_before=memory.metadata.tracked_copy_bytes(),profile_began=clock_ns(),work_before=budget.total.spent;
@@ -195,7 +199,7 @@ bool apply_candidate(const graph& source,const graph*& current,graph& candidate,
  if(!built||!patch.completed)return false;if(!patch.changed||!patch.single_port||!patch.prefix_preserved||!patch.observations_preserved||!patch.canonical_keys_unique)return fail(err,errc::invalid_graph,raw,"refreshed trial and actual patch classification differ");
  if(!budget.live(stage::actual,began,err))return false;
  {
-  graph cold;native_grammar_patch_report reference{};native_grammar_patch_limits limits{};limits.max_work=smaller(call_cap,budget.available());++result.cold_calls;
+  graph cold;native_grammar_patch_report reference{};native_grammar_patch_limits limits{};limits.max_work=smaller(call_cap,budget.available());limits.allow_region_local_union=p.root_union==root_union_mode::local;++result.cold_calls;
   const bool copied=patch_native_grammar(*current,request,cold,loading(memory.raw),memory.query,limits,reference,err);result.cold_clones+=cold.finalized&&cold.nodes.size()!=0;
   if(!budget.pay(reference.work,stage::actual,err))return false;patch_event(out,"cold",none,proposal,reference,reference.work,err);if(!copied||!reference.completed)return false;
   if(!reference.changed)return fail(err,errc::invalid_graph,raw,"cold patch and refreshed trial classification differ");
@@ -235,14 +239,15 @@ void final_bank_event(native_grammar_profile_bank& bank,const char* arm,report_f
 bool run_arm(const graph& source,const dag_fitch_chart& base,const port_plan& plan,const buffer<dag_fitch_chart_pattern_descriptor>& patterns,
  const buffer<uint64_t>& initial_support,uint64_t initial,const char* arm,bool demand,bool directed,const policy& p,roles& memory,extra_roles& extra,arm_result& result,report_file& out,error& err) noexcept {
  arm_budget budget{p};graph first,second;dag_fitch_chart repair;dag_fitch_chart_metrics repaired{};native_grammar_outside outside;native_grammar_patch_preparation preparation;native_grammar_profile_bank bank;
+ native_grammar_patch_preparation_report prepared_lifetime{};preparation_snapshot final_preparation{preparation,prepared_lifetime,out};
  const graph* current=&source;buffer<uint64_t> incumbent{memory.metadata};response_novelty novelty{extra.novelty,patterns,budget.novelty,budget.began,p};result.initial=initial;result.value=initial;
  const bool executed=[&]() noexcept {
   if(!budget.live(stage::actual,budget.began,err))return false;options options=p.common;options.chart_work=smaller(options.chart_work,budget.available());
   const bool bootstrapped=baseline_chart(source,repair,memory.repair_chart,memory.query,options,repaired,out,"arm_repair_baseline",err);
   if(!budget.pay(repaired.work,stage::actual,err))return false;result.chart_matches=repaired.initialized;if(!bootstrapped)return false;
   if(repaired.best_score!=initial)return fail(err,errc::invalid_graph,0,"isolated arm Base value differs from frozen Base");
-  if(!budget.live(stage::actual,budget.began,err))return false;native_grammar_patch_preparation_report prepared{};
-  const bool prepared_ok=preparation.initialize(source,plan.port.parent,plan.port.clade,extra.preparation,memory.query,{source_nodes,source_edges,budget.available(),p.generation==proposal_generation::directed?directed_attempt_cap:attempt_cap},prepared,err);
+  if(!budget.live(stage::actual,budget.began,err))return false;auto& prepared=prepared_lifetime;
+  const bool prepared_ok=preparation.initialize(source,plan.port.parent,plan.port.clade,extra.preparation,memory.query,{source_nodes,source_edges,budget.available(),p.generation==proposal_generation::directed?directed_attempt_cap:attempt_cap,p.root_union==root_union_mode::local},prepared,err);
   if(!budget.pay(prepared.work,stage::actual,err))return false;preparation_event(out,"arm_initialize",none,prepared,prepared.work);if(!prepared_ok)return false;
   if(!budget.live(stage::actual,budget.began,err))return false;native_grammar_profile_bank_report profiles{};native_grammar_profile_bank_limits bank_limits{};bank_limits.max_work=budget.available();
   const bool bank_ok=bank.initialize(source,source,base,plan.port,extra.profiles,memory.query,bank_limits,profiles,err);if(!budget.pay(profiles.work,stage::actual,err))return false;if(!bank_ok||!profiles.initialized)return false;
@@ -296,20 +301,48 @@ bool bootstrap_support(const graph& source,dag_fitch_chart& base,roles& memory,b
  support=static_cast<buffer<uint64_t>&&>(edges);return true;
 }
 } // namespace
+namespace {
+void screen_binding_event(report_file& out,const char* phase,const port_plan& plan,uint64_t port_index,bool shared,
+ const native_grammar_patch_preparation_report& report,uint64_t revision_before,uint64_t revision_after,uint64_t delta,bool complete,bool retired) noexcept {
+ json_row row{out.stream,out.okay,"screen_preparation_binding"};row.s("phase",phase);row.s("mode",shared?"shared":"per-port");row.u("port_index",port_index);row.u("parent",plan.port.parent);row.u("clade",plan.port.clade);
+ row.u("generation",report.generation);row.u("revision_before",revision_before);row.u("revision_after",revision_after);row.u("work",report.work);row.u("work_delta",delta);row.u("attempts",report.attempts);
+ row.u("rebind_attempts",report.rebind_attempts);row.u("rebind_work",report.rebind_work);row.u("rebind_successes",report.rebind_successes);row.u("copy_bytes",report.copy_bytes);
+ row.b("complete",complete);row.b("numeric_owners_retired",retired);row.b("source_constructed",false);
+}
+} // namespace
 bool probe_productive_port(const graph& source,const dag_fitch_chart& base,const buffer<dag_fitch_chart_pattern_descriptor>& patterns,
  const port_plan& plan,uint64_t port_index,const policy& p,roles& memory,extra_roles& extra,ledger& work,productive_screen_totals& totals,uint64_t shared_began,
- productive_port_result& result,report_file& out,error& err) noexcept {
+ productive_port_result& result,report_file& out,error& err,productive_preparation* shared) noexcept {
+ if((shared!=nullptr)!=(p.preparation==preparation_mode::shared))return fail(err,errc::invalid_graph,port_index,"productive preparation mode/owner mismatch");
  const auto began=clock_ns(),work_before=work.spent;arm_budget budget{p,work,shared_began};native_grammar_patch_preparation_report prepared{};native_grammar_profile_bank_report bank_metrics{};
- const uint64_t attempt_limit=34*p.port_probes+290*p.max_ports,state_limit=1000000*p.max_ports,product_limit=1000000*p.max_ports,choice_limit=4000000*p.max_ports;
- bool okay=false;
+ const uint64_t attempt_limit=(shared?35:34)*p.port_probes+290*p.max_ports,state_limit=1000000*p.max_ports,product_limit=1000000*p.max_ports,choice_limit=4000000*p.max_ports;
+ bool okay=false,binding_ready=shared&&shared->ready;const auto attempts_before=shared?shared->report.attempts:0;
  {
-  native_grammar_patch_preparation preparation;
+  native_grammar_patch_preparation private_preparation;auto& preparation=shared?shared->owner:private_preparation;
+  if(shared)prepared=shared->report;
   okay=[&]() noexcept {
    if(totals.attempts>=attempt_limit)return fail(err,errc::resource_limit,totals.attempts,"productive screen attempt budget exhausted");
    if(!budget.live(stage::actual,began,err))return false;
-   const bool initialized=preparation.initialize(source,plan.port.parent,plan.port.clade,extra.preparation,memory.query,
-    {source_nodes,source_edges,budget.available(),smaller(324,attempt_limit-totals.attempts)},prepared,err);
-   if(!budget.pay(prepared.work,stage::actual,err))return false;preparation_event(out,"productive_initialize",port_index,prepared,prepared.work);if(!initialized)return false;
+   const bool retired=!memory.outside.current()&&!extra.profiles.current();
+   if(!retired)return fail(err,errc::invalid_graph,port_index,"productive numeric owners must retire before port binding");
+   const auto revision_before=preparation.revision(),binding_before=prepared.work;bool initialized{};const char* phase="initialize";
+   if(shared&&shared->attempted){
+    if(!shared->ready)return fail(err,errc::resource_limit,port_index,"shared Base initialization failed; no retry or refill");
+    if(prepared.adoptions||prepared.pending||prepared.trial||!preparation.is_for(source))return fail(err,errc::invalid_graph,port_index,"shared port binding needs idle exact Base");
+    phase="rebind";initialized=preparation.rebind_port(source,plan.port.parent,plan.port.clade,memory.query,prepared,err,{},smaller(call_cap,budget.available()));
+   }else{
+    if(shared){shared->attempted=true;shared->initialize_calls=1;}
+    initialized=preparation.initialize(source,plan.port.parent,plan.port.clade,extra.preparation,memory.query,
+     {source_nodes,source_edges,budget.available(),shared?attempt_limit:smaller(324,attempt_limit-totals.attempts),p.root_union==root_union_mode::local},prepared,err);
+    if(shared)shared->ready=initialized&&prepared.prepared;
+   }
+   if(initialized)binding_ready=prepared.prepared;
+   if(prepared.work<binding_before)return fail(err,errc::invalid_graph,port_index,"preparation binding WORK counter regressed");
+   const auto binding_delta=prepared.work-binding_before;
+   if(!budget.pay(binding_delta,stage::actual,err))return false;
+   preparation_event(out,phase[0]=='r'?"productive_rebind":"productive_initialize",port_index,prepared,binding_delta);
+   screen_binding_event(out,phase,plan,port_index,shared!=nullptr,prepared,revision_before,preparation.revision(),binding_delta,initialized,retired);
+   if(shared)shared->report=prepared;if(!initialized)return false;
    buffer<native_grammar_patch_request> roots{memory.metadata},pairs{memory.metadata};native_grammar_patch_catalogue_report catalogue{};
    if(!budget.live(stage::actual,began,err))return false;
    bool enumerated=preparation.catalogue_roots(source,memory.metadata,memory.query,{256,32},roots,catalogue,err,{},smaller(call_cap,budget.available()));
@@ -322,7 +355,7 @@ bool probe_productive_port(const graph& source,const dag_fitch_chart& base,const
    if(!enumerated||!catalogue.completed)return err.code!=errc::none?false:fail(err,errc::resource_limit,port_index,"prefilter donors incomplete");
    for(uint64_t raw=0;raw<pairs.size()&&raw<32;++raw){if(!budget.live(stage::actual,began,err))return false;native_grammar_patch_preflight_report checked{};
     const bool described=preparation.preflight(source,pairs[raw],memory.query,checked,err,{},smaller(call_cap,budget.available()));if(!budget.pay(checked.work,stage::actual,err))return false;
-    {json_row row{out.stream,out.okay,"prefilter_description"};row.u("port_index",port_index);row.u("raw_recipe",raw);request_fields(row,pairs[raw]);row.s("decision",decision_name(checked.decision));row.b("complete",described&&checked.completed);row.b("unknown",!described||!checked.completed);row.u("work",checked.work);row.u("copy_bytes",checked.copy_bytes);row.u("ns",checked.total_ns);row.u("error",uint64_t(err.code));row.u("rejection_code",uint64_t(checked.rejection.code));row.u("rejection_offset",checked.rejection.offset);row.s("rejection_reason",checked.rejection.message);row.b("source_constructed",false);}
+    {json_row row{out.stream,out.okay,"prefilter_description"};row.u("port_index",port_index);row.u("raw_recipe",raw);request_fields(row,pairs[raw]);row.s("decision",decision_name(checked.decision));row.b("complete",described&&checked.completed);row.b("unknown",!described||!checked.completed);row.u("work",checked.work);row.u("copy_bytes",checked.copy_bytes);row.u("ns",checked.total_ns);row.u("error",uint64_t(err.code));row.u("rejection_code",uint64_t(checked.rejection.code));row.u("rejection_offset",checked.rejection.offset);row.s("rejection_reason",checked.rejection.message);row.b("source_constructed",false);preflight_fields(row,checked);}
     if(!described||!checked.completed)return err.code!=errc::none?false:fail(err,errc::resource_limit,raw,"prefilter description incomplete");
     if(checked.decision==native_grammar_patch_decision::changed){result.structural_changed=true;break;}
    }
@@ -349,10 +382,29 @@ bool probe_productive_port(const graph& source,const dag_fitch_chart& base,const
    if(selected!=none&&best.exact){result.exact=true;result.value=best.value;}
    result.prefix_complete=priced&&prefix_complete&&!numeric.capped;result.unknown=!result.prefix_complete;return priced;
   }();
-  error inspection{};preparation.inspect(prepared,inspection);
+  // The lambda has destroyed bank/outside and all copied numeric functions.
+  // Revoke the remaining preparation trial BEFORE the next port can rebind.
+  const auto cause=err;error inspection{};auto inspected_report=prepared;const bool inspected=preparation.inspect(inspected_report,inspection);if(inspected)prepared=inspected_report;
+  if(shared)shared->available=inspected;
+  if(inspected&&binding_ready){
+   const auto revision_before=preparation.revision(),discard_before=prepared.work;
+   if(prepared.pending||prepared.adoptions||!preparation.is_for(source))return fail(err,errc::invalid_graph,port_index,"productive preparation left Base or staged a graph");
+   preparation.discard();native_grammar_patch_preparation_report discarded{};
+   if(!preparation.inspect(discarded,inspection)){err=inspection;return false;}
+   if(discarded.work<discard_before)return fail(err,errc::invalid_graph,port_index,"preparation discard WORK counter regressed");
+   const auto delta=discarded.work-discard_before;if(!budget.pay(delta,stage::actual,err))return false;prepared=discarded;
+   const bool retired=!memory.outside.current()&&!extra.profiles.current();
+   if(!retired||prepared.pending||prepared.trial)return fail(err,errc::invalid_graph,port_index,"productive numeric leases survived port retirement");
+   preparation_event(out,"productive_discard",port_index,prepared,delta);
+   screen_binding_event(out,"discard",plan,port_index,shared!=nullptr,prepared,revision_before,preparation.revision(),delta,true,retired);
+  }else if(binding_ready){err=inspection;return false;}
+  if(shared)shared->report=prepared;preparation_event(out,"productive_final",port_index,prepared,0);err=cause;
  }
- result.work=work.spent-work_before;result.ns=clock_ns()-began;result.attempts=prepared.attempts;result.states=bank_metrics.states;result.products=bank_metrics.products;result.choices=bank_metrics.choices;
- totals.attempts+=result.attempts;totals.states+=result.states;totals.products+=result.products;totals.choices+=result.choices;
+ if(prepared.attempts<attempts_before)return fail(err,errc::invalid_graph,port_index,"shared attempt counter regressed");
+ result.work=work.spent-work_before;result.ns=clock_ns()-began;result.attempts=prepared.attempts-attempts_before;result.states=bank_metrics.states;result.products=bank_metrics.products;result.choices=bank_metrics.choices;
+ auto next=totals;
+ if(!checked_add(next.attempts,result.attempts,next.attempts)||!checked_add(next.states,result.states,next.states)||!checked_add(next.products,result.products,next.products)||!checked_add(next.choices,result.choices,next.choices))return fail(err,errc::overflow,port_index,"productive aggregate counters overflow");
+ totals=next;
  if(!okay){if(err.code==errc::none)fail(err,errc::resource_limit,work.spent,"productive port probe incomplete");if(err.code!=errc::resource_limit&&err.code!=errc::unsupported)return false;out.problem("productive_port_unresolved",err);err={};result.unknown=true;result.prefix_complete=false;}
  if(result.unknown)++totals.unknown_ports;
  {json_row row{out.stream,out.okay,"productive_port_probe"};row.u("port_index",port_index);row.u("parent",plan.port.parent);row.u("clade",plan.port.clade);row.u("exact_Q",result.exact?result.value:none);row.u("work",result.work);row.u("ns",result.ns);row.u("attempts",result.attempts);row.u("states",result.states);row.u("products",result.products);row.u("choices",result.choices);row.b("structural_changed",result.structural_changed);row.b("promoted",result.promoted);row.b("exact_value_available",result.exact);row.b("prefix_complete",result.prefix_complete);row.b("unknown",result.unknown);row.b("source_constructed",false);}return true;

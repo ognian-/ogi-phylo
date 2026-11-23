@@ -1,0 +1,4 @@
+add_executable(test_grammar_native_shared_union_original tests/grammar_native_shared_union_original/union.cpp)
+target_link_libraries(test_grammar_native_shared_union_original PRIVATE ogi_phylo)
+add_test(NAME GrammarNativeSharedUnion_Original COMMAND test_grammar_native_shared_union_original)
+set_tests_properties(GrammarNativeSharedUnion_Original PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)

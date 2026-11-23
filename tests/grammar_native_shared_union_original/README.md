@@ -1,0 +1,11 @@
+This bounded public-API suite uses qualified fixture helpers and independently scores actual parses on every raw original column with four-state scalar Sankoff. One panel cross-checks exhaustive internal-state assignments. Whole truth uses no production binary kernel or boundary law.
+
+The proper R6 splits3+3. C(genomeAC) has {A1}×{B1,B3}; D(genomeGG) has {A2,A3}×{B2}, over fixed named observations a,c,d=AA and b,e,f=CC, outside/UA=AC. C's full function {AA:4,AC/AC:6}, whole5, becomes {AA:4,CC:4,AC/AC:4}, whole4, through the complete3×3 family union. The strict A2×oldB1 cross is absent from either requested production; old B3 remains. Base23nodes/34edges/four parses becomes23/37/eleven. A repeated/invariant AACAG panel checks whole7/8→6, full masks/minimum B and all original pattern descriptors/weights.
+
+Tests compare symbolic trial, actual enlarged-root plans, full cold functions, exact H, whole root values, literal old/new spans and actual supporting Source edges. One reused enlarged root adds edges without nodes; full old/requested families are inspected directly. Default-off, genuinely foreign incoming and insufficient intermediate collisions refuse. Caps/cancel/allocation remain unknown or refused, never complete flat answers.
+
+Warm caches precede pending discard and same-slot lease ABA. A one-edge neutral union adopts before the two-edge strict union; intermediate Current retires after both owners advance. Repeated represented trials retain the full updated function. Final owned Source/support/numeric copies are checked after Base/chart/cache retirement. Epoch/current/provider guards and non-refilling trial state/choice/work limits are covered.
+
+One owner initializes Base facts once and rebinds ports1:0,2:0,3:0 after bank retirement, compared with separate cold preparations. Initialization cost stays captured; work/memo/copy charges accumulate; Source fingerprint/provider counters stay fixed. Live trial/pending, clone/alias, adopted/non-Base, failed/cancelled/capped bindings preserve old binding/authority as documented. No timing win is required.
+
+Root includes registration.cmake: target test_grammar_native_shared_union_original, serial GrammarNativeSharedUnion_Original (240s). Root owns CLI3 and all Native builds/runs. Author checks are host-only arithmetic/lexical; no scaling/closure claim.

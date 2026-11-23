@@ -345,6 +345,76 @@
 // permits choosing a port; it never becomes a global no-novelty proof.
 // Such a chosen productive run exposes summary.screen_incomplete=true and
 // complete=false even if its arm-level exactness/publication checks complete.
+// Shared preparation / region-local union opt-ins (both default to legacy behavior):
+// --preparation per-port|shared (default per-port). Shared requires productive;
+// it owns ONE immutable-Base preparation across the entire SCREEN. All numeric
+// bank/outside owners retire and preparation.discard revokes the trial before
+// rebind_port; Current==Base, adoptions==0 and no pending/trial lease are checked.
+// Initialization is invoked at most once, including failed initialization. No
+// initialization reset/retry/refill is used after refusal. Rebind stages only a new actual port;
+// failure preserves the old binding and its paid WORK/attempts/growth. Shared
+// aggregate attempts=35*port-probes+290*screen-ports (max2280), including rebind;
+// per-port mode retains34*probes+290*numericcap (max2248). ONE screen WORK/time
+// ledger and all existing state/product/choice caps remain. The selected arm(s)
+// always construct fresh private preparation owners; no screen lease is reused.
+// --root-union refuse|local (default refuse). Local requires directed+four+
+// demand|paired. It captures allow_region_local_union in every preparation and
+// cold-build limit, including the paired fixed-four control. Non-donor requests
+// remain unchanged; only the Core-approved already-attached exclusive regional
+// DONOR_JOIN root may enlarge. Old alternatives/keys/genomes stay; intermediate
+// or externally shared nodes are never completed. A captured flag is not proof
+// of actual enlargement. Full enlarged-root functions are recomposed under the
+// SAME bank lifetime caps; existing pending/composition counters report costs.
+// Exact preview/actual full-function equality, H/private-root check and fresh
+// owned publication remain mandatory; no new Source score/acceptance authority.
+// New/additive JSONL (same U/B/S convention and21 global roles):
+// reuse_policy and port_selection_policy add S preparation(per-port|shared),
+// root_union(refuse|local), B allow_region_local_union. The latter reports the
+// selected aggregate_attempt_cap formula. All patch/preflight/description rows
+// add S root_action(unavailable|created|represented|family_union) and B
+// connectorI_enlarged for each reported connectorI (0..2). Reused remains true
+// for an enlarged existing root; represented can still have a new attachment.
+// patch_preparation adds U generation,rebind_attempts,rebind_work,
+// rebind_successes and B trial. New phases productive_rebind/productive_discard/
+// productive_final/arm_final carry cumulative snapshots and work_delta for ONLY
+// the just-debited call; final snapshots use work_delta0 (no second debit).
+// screen_preparation_binding appears inside a port probe for initialize/rebind/
+// discard: S phase,mode; U port_index,parent,clade,generation,revision_before,
+// revision_after,work,work_delta,attempts,rebind_attempts,rebind_work,
+// rebind_successes,copy_bytes; B complete,numeric_owners_retired,source_constructed(false).
+// screen_preparation_final appears ONCE only in shared mode, after all probes
+// and before the owner retires: U initialize_calls,generation,revision,work,
+// initialization_work,attempts,adoptions,rebind_attempts,rebind_work,
+// rebind_successes,copy_bytes,owner_current_bytes,owner_peak_bytes;
+// B attempted,available,prepared,pending,trial. All counters are actual lifetime
+// observations, including failed prefixes. UINT64_MAX copy_bytes remains unknown,
+// not a refundable value. No new memory role, cross-port numerical plane or
+// catalogue/seed closure claim is introduced.
+// Placement and accounting clarification: productive_initialize (first shared
+// probe only) or productive_rebind is INSIDE that probe, before its cheap
+// catalogues/descriptions and before any numeric initialization. A promoted
+// probe's arm_profile_bank_final appears while its bank is inspectable; then
+// bank/outside/copied-function owners retire. Preparation.discard follows that
+// retirement, emitting productive_discard + binding(discard), then the final
+// per-probe preparation snapshot, productive_port_probe and port_probe_end.
+// This explicit discard precedes every subsequent rebind; no pending/trial
+// lease is allowed at the next binding. Uninitialized failed prefixes may emit
+// only their known cumulative snapshot, without pretending to discard a ready
+// owner. Failed first shared initialize stops the remaining screen immediately;
+// no later port retries initialization or acquires fresh allowance.
+// productive_port_probe.work is this probe's FULL screen-ledger delta (prep,
+// outside, bank, copied functions, refused prefixes and any discard cost).
+// Its attempts is the prep-attempt DELTA, including rebind, not the lifetime
+// snapshot. patch_preparation, screen_preparation_binding and shared final
+// counters are CUMULATIVE in one owner; work_delta alone is charged per call.
+// For ordinary complete/capped probes, shared sum(probe.attempts) equals the
+// final preparation attempts (fatal errors may omit a probe result). Per-probe
+// WORK includes init/rebind exactly once, whereas final preparation.work covers
+// only preparation work, not the independent outside/bank/copy operations.
+// Final snapshots never debit again and occur before owner teardown. arm_final
+// is an all-exit selected-arm scope footer: after arm_summary if emitted, before
+// arm_end. A readable shared final snapshot (available=true) is not a readiness
+// claim; prepared/pending/trial separately describe failed or idle prefixes.
 namespace grammar_reuse_experiment {
 using namespace grammar_experiment;
 enum class structural_screen_mode : uint8_t {materialize,preflight,paired};
@@ -352,6 +422,8 @@ enum class grammar_producer : uint8_t {three,four};
 enum class admission_mode : uint8_t {legacy,structural,demand,paired};
 enum class proposal_generation : uint8_t {fixed,directed};
 enum class port_selection : uint8_t {first,productive};
+enum class preparation_mode : uint8_t {per_port,shared};
+enum class root_union_mode : uint8_t {refuse,local};
 struct policy {
  options common{};
  uint64_t max_ports{4},screen_work{3200000000ULL},pair_work{6400000000ULL};
@@ -361,6 +433,7 @@ struct policy {
  admission_mode admission{admission_mode::legacy};
  proposal_generation generation{proposal_generation::fixed};
  port_selection ports{port_selection::first};uint64_t port_probes{32};
+ preparation_mode preparation{preparation_mode::per_port};root_union_mode root_union{root_union_mode::refuse};
  native_grammar_port replay{};
 };
 struct extra_roles {
@@ -379,6 +452,10 @@ struct screen_result {
  uint64_t exact_screen_value{none};
  bool qualified{},capped{},deadline{},geometry_prefix_capped{};
 };
+struct productive_preparation {
+ native_grammar_patch_preparation owner;native_grammar_patch_preparation_report report{};
+ uint64_t initialize_calls{};bool attempted{},ready{},available{};
+};
 struct productive_screen_totals {uint64_t attempts{},states{},products{},choices{},promoted{},unknown_ports{};};
 struct productive_port_result {
  native_grammar_patch_request request{};uint64_t value{none},work{},ns{},attempts{},states{},products{},choices{};
@@ -386,12 +463,15 @@ struct productive_port_result {
 };
 bool probe_productive_port(const graph&,const dag_fitch_chart&,const buffer<dag_fitch_chart_pattern_descriptor>&,
  const port_plan&,uint64_t,const policy&,roles&,extra_roles&,ledger&,productive_screen_totals&,uint64_t,
- productive_port_result&,report_file&,error&) noexcept;
+ productive_port_result&,report_file&,error&,productive_preparation* shared=nullptr) noexcept;
 bool parse_cli(int,char**,policy&) noexcept;void usage_cli() noexcept;
 const char* producer_name(grammar_producer) noexcept;
 uint64_t minimum_changes(const policy&) noexcept;uint64_t minimum_outside_rows(const policy&) noexcept;
 void request_fields(json_row&,const native_grammar_patch_request&) noexcept;
 const char* admission_name(admission_mode) noexcept;
+const char* preparation_name(preparation_mode) noexcept;const char* root_union_name(root_union_mode) noexcept;
+const char* root_action_name(native_grammar_patch_root_action) noexcept;
+void preflight_fields(json_row&,const native_grammar_patch_preflight_report&) noexcept;
 // New admission modes are implemented in the separate compiled caller unit.
 bool execute_admission(const graph&,const graph&,dag_fitch_chart&,const buffer<dag_fitch_chart_pattern_descriptor>&,
  const policy&,roles&,extra_roles&,uint64_t,report_file&,error&) noexcept;
