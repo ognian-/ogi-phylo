@@ -148,6 +148,7 @@ bool parse_cli(int argc,char** argv,policy& p) noexcept {
   if(!strcmp(key,"--port-selection")){if(!strcmp(argv[i],"first"))p.ports=port_selection::first;else if(!strcmp(argv[i],"productive"))p.ports=port_selection::productive;else return false;continue;}
   if(!strcmp(key,"--preparation")){if(!strcmp(argv[i],"per-port"))p.preparation=preparation_mode::per_port;else if(!strcmp(argv[i],"shared"))p.preparation=preparation_mode::shared;else return false;continue;}
   if(!strcmp(key,"--continuation")){if(!strcmp(argv[i],"off"))p.continuation=continuation_mode::off;else if(!strcmp(argv[i],"current"))p.continuation=continuation_mode::current;else return false;continue;}
+  if(!strcmp(key,"--value-policy")){if(!strcmp(argv[i],"price"))p.value_policy=value_policy_mode::price;else if(!strcmp(argv[i],"response"))p.value_policy=value_policy_mode::response;else return false;continue;}
   if(!strcmp(key,"--root-union")){if(!strcmp(argv[i],"refuse"))p.root_union=root_union_mode::refuse;else if(!strcmp(argv[i],"local"))p.root_union=root_union_mode::local;else return false;continue;}
   if(!strcmp(key,"--donor-operator")){if(!strcmp(argv[i],"join"))p.donor_operator=donor_operator_mode::join;else if(!strcmp(argv[i],"fragment"))p.donor_operator=donor_operator_mode::fragment;else return false;continue;}
   if(!strcmp(key,"--donor-catalogue")){if(!strcmp(argv[i],"balanced"))p.donor_catalogue=donor_catalogue_mode::balanced;else if(!strcmp(argv[i],"diverse"))p.donor_catalogue=donor_catalogue_mode::diverse;else return false;continue;}
@@ -168,6 +169,7 @@ bool parse_cli(int argc,char** argv,policy& p) noexcept {
  uint64_t continuation_work{},continuation_ns{},reserve{};
  return finite(p.call_work)&&finite(p.publication_reserve_work)&&finite(p.selection_work)&&finite(p.selection_ns)&&finite(p.refresh_work)&&
   checked_add(p.publication_reserve_work,response_novelty::max_work,reserve)&&checked_add(reserve,p.refresh_work,reserve)&&
+  (p.value_policy!=value_policy_mode::response||p.continuation==continuation_mode::current)&&
   (p.continuation!=continuation_mode::current||
    (p.generation==proposal_generation::directed&&p.producer==grammar_producer::four&&p.admission==admission_mode::demand&&
     p.ports==port_selection::productive&&p.preparation==preparation_mode::shared&&!p.screen_only&&
@@ -189,6 +191,7 @@ void usage_cli() noexcept {fputs("usage: larch3-grammar-reuse-experiment SOURCE 
  "  --port-selection first|productive (default first; productive requires directed), --port-probes N (1..32, default32)\n"
  "  --preparation per-port|shared (default per-port; shared requires productive)\n"
  "  --continuation off|current (default off; current requires directed/four/demand/productive/shared, excludes screen-only)\n"
+ "  --value-policy price|response (default price; response requires Current)\n"
  "  --root-union refuse|local (default refuse; local requires directed/four/demand|paired)\n"
  "  --donor-operator join|fragment (default join; nondefault requires directed/four/demand|paired)\n"
  "  --donor-catalogue balanced|diverse (default balanced; same dependency, deterministic BFS diversity)\n"
@@ -382,15 +385,15 @@ bool qualify_trial_port(const graph& source,const port_plan& plan,uint64_t port_
  return true;
 }
 } // namespace
-bool current_ports(const graph& source,const graph& witness,const dag_fitch_chart& exactchart,const policy& p,roles& memory,
- ledger& discovery,uint64_t began,uint64_t epoch,uint64_t max_matches,buffer<port_plan>& result,uint64_t& examined,uint64_t& matches,
- bool& truncated,report_file& out,error& err) noexcept {
+bool current_ports(const graph& source,const graph& witness,const native_context_witness& shared,const dag_fitch_chart& exactchart,const policy& p,roles& memory,
+ ledger& discovery,uint64_t began,uint64_t epoch,uint64_t geometry_revision,uint64_t max_matches,buffer<port_plan>& result,
+ uint64_t& examined,uint64_t& matches,uint64_t& direct_calls,bool& truncated,report_file& out,error& err) noexcept {
  const auto catalogue_began=clock_ns();
  if(!finite(max_matches)||max_matches>32||max_matches>p.port_probes||p.producer!=grammar_producer::four||
-    !source.finalized||!witness.finalized||!exactchart.is_pattern_basis_for(source,source))
+    !source.finalized||!witness.finalized||!shared.usable()||!shared.is_for(witness)||!exactchart.is_pattern_basis_for(source,source))
   return fail(err,errc::invalid_graph,epoch,"Current catalogue requires its exact ordinary chart, TREE and finite matched-port bound");
  const auto before=discovery.spent;uint64_t ports{};matches=0;bool complete=false;
- buffer<port_plan> selected{memory.metadata};examined=0;truncated=false;
+ buffer<port_plan> selected{memory.metadata};examined=0;direct_calls=0;truncated=false;
  struct footer {
   ledger& discovery;uint64_t before,epoch,started;uint64_t& ports;uint64_t& examined;uint64_t& matches;bool& complete;bool& truncated;
   report_file& out;
@@ -404,16 +407,7 @@ bool current_ports(const graph& source,const graph& witness,const dag_fitch_char
     charted.objective!=dag_fitch_chart_objective::reference_ua)
   return fail(err,errc::invalid_graph,epoch,"Current catalogue needs the completed exact Current chart");
  if(soft_stop(began,p.common)||!discovery.remaining())
-  return fail(err,errc::resource_limit,discovery.spent,"Current discovery exhausted before TREE preparation");
- native_context_witness shared;native_context_witness_report prepared{};
- const bool ready=shared.initialize(witness,memory.witness_preparation,memory.query,
-  {.max_nodes=source_nodes,.max_classes=1000000,.max_work=discovery.remaining()},prepared,err);
- if(!discovery.debit(prepared.work,err))return false;
- {json_row row{out.stream,out.okay,"witness_preparation"};row.u("epoch",epoch);row.u("work",prepared.work);
-  row.u("ns",prepared.prepare_ns);row.b("complete",prepared.prepared);}
- if(!ready)return false;
- if(!prepared.prepared||!shared.is_for(witness))
-  return fail(err,errc::invalid_graph,epoch,"Current TREE preparation lost its actual witness binding");
+  return fail(err,errc::resource_limit,discovery.spent,"Current discovery exhausted before geometry");
  buffer<node_info> info{memory.metadata};buffer<port_plan> catalogue{memory.metadata};buffer<uint64_t> order{memory.metadata};
  if(!geometry(source,exactchart,info,discovery,began,p,err))return false;
  const auto total_leaves=info[source.root].leaves;bool catalogue_done=false,replay_exists=false;
@@ -452,33 +446,27 @@ bool current_ports(const graph& source,const graph& witness,const dag_fitch_char
  }
  port_order ranking{catalogue,discovery,began,p,err};
  if(!ogi::fallible_sort_u64(order.data(),order.size(),compare_ports,&ranking))return false;
+ ledger matching{smaller(p.common.local_work,discovery.remaining()),0};
  const auto start=order.empty()?uint64_t{0}:epoch%order.size();uint64_t visited{};
  for(;visited<order.size()&&selected.size()<max_matches;++visited){
   if(soft_stop(began,p.common)||!discovery.remaining())
    return fail(err,errc::resource_limit,discovery.spent,"Current discovery exhausted before clade matching");
   if(!take(discovery,began,p,err))return false;
   const auto ordinal=order[size_t((start+visited)%order.size())];auto candidate=catalogue[size_t(ordinal)];++examined;
-  if(!discovery.remaining())return fail(err,errc::resource_limit,discovery.spent,"Current discovery exhausted before regional extraction");
-  native_chart_part_extraction_report extracted{};uint64_t match_work{},carrier=none;error unmatched{};bool matched=false;
-  {
-   // A call-local extraction owns all bytes and retires before the next match.
-   // Matching proves this displayed TREE's actual carrier and leaf payload;
-   // whole TREE membership in Current is established independently by the caller.
-   graph local;
-   const bool emitted=extract_native_chart_part(source,candidate.root,local,loading(memory.local_graph),memory.query,
-    extraction(smaller(p.common.local_work,discovery.remaining())),extracted,unmatched);
-   if(!discovery.debit(extracted.work,err))return false;
-   if(emitted&&extracted.completed){
-    if(soft_stop(began,p.common)||!discovery.remaining())
-     return fail(err,errc::resource_limit,discovery.spent,"Current discovery exhausted after regional extraction");
-    if(!shared.is_for(witness))return fail(err,errc::invalid_graph,epoch,"Current TREE binding changed during discovery");
-    matched=shared.match_clade(local,memory.query,discovery.remaining(),match_work,carrier,unmatched);
-    if(!discovery.debit(match_work,err))return false;
-   }else if(unmatched.code==errc::none)fail(unmatched,errc::resource_limit,candidate.root,"Current regional extraction incomplete");
-  }
+  const auto allowance=smaller(matching.remaining(),discovery.remaining());
+  if(!allowance)return fail(err,errc::resource_limit,discovery.spent,"Current matching slice exhausted");
+  if(!shared.usable()||!shared.is_for(witness))return fail(err,errc::invalid_graph,epoch,"Current TREE binding changed during discovery");
+  // The caller keeps this exact geometry object/provider/revision immutable.
+  // Direct matching uses actual Current reachable leaf observations, never its
+  // internal states, and introduces no temporary graph or numerical authority.
+  const auto match_began=clock_ns();uint64_t match_work{},carrier=none;error unmatched{};++direct_calls;
+  const bool matched=shared.match_clade(source,candidate.root,memory.query,smaller(p.call_work,allowance),match_work,carrier,unmatched);
+  const auto match_ns=clock_ns()-match_began;
+  if(!discovery.debit(match_work,err)||!matching.debit(match_work,err))return false;
   {json_row row{out.stream,out.okay,"port_match"};row.u("epoch",epoch);row.u("catalogue",ordinal);row.u("parent",candidate.port.parent);
-   row.u("clade",candidate.port.clade);row.u("work",match_work);row.u("carrier",carrier);row.b("matched",matched);row.u("error",uint64_t(unmatched.code));
-   row.u("extraction_work",extracted.work);row.u("extraction_ns",extracted.total_ns);row.b("extraction_complete",extracted.completed);}
+   row.u("clade",candidate.port.clade);row.u("root",candidate.root);row.u("geometry_revision",geometry_revision);row.s("matching_mode","direct");
+   row.u("work",match_work);row.u("ns",match_ns);row.u("carrier",carrier);row.b("matched",matched);row.u("error",uint64_t(unmatched.code));
+   row.u("extraction_work",0);row.u("extraction_ns",0);row.b("extraction_attempted",false);row.b("extraction_complete",false);}
   if(!matched){
    if(unmatched.code==errc::resource_limit||unmatched.code==errc::overflow||unmatched.code==errc::malformed){err=unmatched;return false;}
    continue;

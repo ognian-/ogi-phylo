@@ -530,6 +530,7 @@ enum class root_union_mode : uint8_t {refuse,local};
 enum class donor_operator_mode : uint8_t {join,fragment};
 enum class donor_catalogue_mode : uint8_t {balanced,diverse};
 enum class continuation_mode : uint8_t {off,current};
+enum class value_policy_mode : uint8_t {price,response};
 struct policy {
  options common{};
  uint64_t max_ports{4},screen_work{3200000000ULL},pair_work{6400000000ULL};
@@ -543,7 +544,7 @@ struct policy {
  port_selection ports{port_selection::first};uint64_t port_probes{32};
  preparation_mode preparation{preparation_mode::per_port};root_union_mode root_union{root_union_mode::refuse};
  donor_operator_mode donor_operator{donor_operator_mode::join};donor_catalogue_mode donor_catalogue{donor_catalogue_mode::balanced};
- continuation_mode continuation{continuation_mode::off};
+ continuation_mode continuation{continuation_mode::off};value_policy_mode value_policy{value_policy_mode::price};
  native_grammar_port replay{};
 };
 struct extra_roles {
@@ -586,8 +587,8 @@ const char* donor_operator_name(donor_operator_mode) noexcept;const char* donor_
 void preflight_fields(json_row&,const native_grammar_patch_preflight_report&) noexcept;
 // New admission modes are implemented in the separate compiled caller unit.
 bool execute_current(const graph&,const graph&,const policy&,roles&,extra_roles&,uint64_t,report_file&,error&) noexcept;
-bool current_ports(const graph&,const graph&,const dag_fitch_chart&,const policy&,roles&,ledger&,uint64_t,uint64_t,uint64_t,
- buffer<port_plan>&,uint64_t&,uint64_t&,bool&,report_file&,error&) noexcept;
+bool current_ports(const graph&,const graph&,const native_context_witness&,const dag_fitch_chart&,const policy&,roles&,ledger&,uint64_t,uint64_t,uint64_t,uint64_t,
+ buffer<port_plan>&,uint64_t&,uint64_t&,uint64_t&,bool&,report_file&,error&) noexcept;
 bool execute_admission(const graph&,const graph&,dag_fitch_chart&,const buffer<dag_fitch_chart_pattern_descriptor>&,
  const policy&,roles&,extra_roles&,uint64_t,report_file&,error&) noexcept;
 void patch_event(report_file&,const char*,uint64_t,uint64_t,const native_grammar_patch_report&,uint64_t,const error&) noexcept;

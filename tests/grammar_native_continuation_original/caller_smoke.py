@@ -80,11 +80,9 @@ def limit_checks(rows, current, requested=None, optional_fixed=False, columns=1)
                      'continuation_repair', 'continuation_publication'):
             for row in records(rows, kind):
                 uints(row, 'ns')
-                if kind in ('continuation_geometry', 'continuation_publication'):
+                if kind == 'continuation_publication':
                     uints(row, 'planned_work')
-                    successful = (row.get('whole_verified') is True and
-                                  row.get('source_member_verified') is True) if kind == 'continuation_geometry' else row.get('complete') is True
-                    if successful:
+                    if row.get('complete') is True:
                         require(row['planned_work'] == 132 * columns,
                                 'whole TREE plan is 4*(17 nodes+16 edges)*original columns', row, columns)
         if summary.get('publication_verified') is True:
@@ -300,7 +298,7 @@ def epoch_scopes(rows):
 
 def complete_prices(args, directory, original, final, ports, columns):
     """Reprice complete values in their exact Current/port/request scope."""
-    cache, compared, mixed = {}, 0, False
+    cache, compared, mixed, response_truth = {}, 0, False, {}
     for begin, scope in ports:
         requests, seeds = {}, {}
         counts = dict.fromkeys(('four', 'join', 'fragment'), 0)
@@ -368,8 +366,12 @@ def complete_prices(args, directory, original, final, ports, columns):
                     'every complete price equals original-column oracle', row, cache[key])
             require(functions[-1]['patterns'] == cache[key]['patterns'],
                     'independent compressed pattern dimension', functions[-1], cache[key])
+            if stage in ('scan', 'refresh') and descriptions[-1].get('decision') == 'changed':
+                response_key = (begin['epoch'], raw, stage)
+                require(response_key not in response_truth, 'unique complete same-frame response oracle', response_key)
+                response_truth[response_key] = cache[key]
             compared += 1
-    return compared, mixed
+    return compared, mixed, response_truth
 
 
 def publication_order(epoch):
@@ -616,7 +618,7 @@ def current_checks(args, directory, original, final, rows, initial, columns,
                 and row.get('unknown') is True for row in records(rows, 'trial_value')),
             'counters include observable descriptions and priced trial prefixes', summary)
     ports, commits = check_epochs(rows, policy, summary)
-    compared, mixed = complete_prices(args, directory, original, final, ports, columns)
+    compared, mixed, response_truth = complete_prices(args, directory, original, final, ports, columns)
     require(compared == sum(row.get('complete') is True for row in records(rows, 'trial_value')),
             'no complete price escapes its epoch/port oracle', compared)
     if cap:
@@ -659,7 +661,262 @@ def current_checks(args, directory, original, final, rows, initial, columns,
     elif not cap:
         require(3 * columns <= summary['final_value'] <= 4 * columns,
                 'fragment-first order/quota outcome is honestly bounded', summary)
+    geometry_response_checks(rows, columns, response_truth)
     return summary, compared
+
+
+
+def geometry_response_checks(rows, columns, response_truth):
+    """Typed geometry/cache receipts; final scores use the held whole oracle."""
+    policy, summary = one(rows, 'continuation_policy'), one(rows, 'continuation_summary')
+    require(policy.get('geometry_mode') == 'topology' and policy.get('matching_mode') == 'direct',
+            'optimized Current geometry/matching contract', policy)
+    mode = policy.get('value_policy')
+    require(mode in ('price', 'response') and one(rows, 'reuse_policy').get('value_policy') == mode,
+            'captured value policy', policy)
+    uints(policy, 'response_work_cap', 'response_owner_bytes', 'complement_cap')
+    require(policy['response_work_cap'] == 200_000_000 and policy['response_owner_bytes'] == 128 * 1024 * 1024
+            and policy['complement_cap'] == 1, 'existing bounded comparison role and complement quota', policy)
+    uints(summary, 'geometry_builds', 'geometry_reuses', 'witness_prepare_calls', 'witness_prepare_reuses',
+          'direct_matches', 'response_work', 'response_unknown', 'complement_used')
+    require(summary['response_work'] <= policy['response_work_cap']
+            and summary['response_work'] <= summary['selection_work_spent']
+            and summary['complement_used'] <= 1 and summary['exploratory'] <= 2,
+            'comparisons and slots stay in their original lifetime ledgers', summary)
+    commits_by_epoch = {row['epoch']: row for row in records(rows, 'continuation_commit')}
+    begins_by_epoch = {row['epoch']: row for row in records(rows, 'continuation_epoch_begin')}
+    geometries = records(rows, 'continuation_geometry')
+    geometry_prices, geometry_positions = {}, {}
+    preparations = records(rows, 'continuation_witness_preparation')
+    initial_prepare = next((r for r in preparations if r.get('phase') == 'prepare'), None)
+    if initial_prepare is not None:
+        first_begin = records(rows, 'continuation_epoch_begin')[0]
+        require(initial_prepare['current_generation'] == first_begin['current_generation']
+                and rows.index(initial_prepare) < min([rows.index(r) for r in geometries] + [len(rows)]),
+                'initial preparation revision belongs to borrowed input W', initial_prepare, first_begin)
+        geometry_prices[initial_prepare['geometry_revision']] = summary['witness_value']
+        geometry_positions[initial_prepare['geometry_revision']] = -1
+    attained_states, attained_positions = {}, {}
+    for r in records(rows, 'continuation_epoch_begin'):
+        key = (r['epoch'], r['current_generation'])
+        attained_states[key], attained_positions[key] = r['attained_value'], rows.index(r)
+    for r in records(rows, 'continuation_commit'):
+        key = (r['epoch'], r['current_generation'])
+        attained_states[key], attained_positions[key] = r['attained_value'], rows.index(r)
+    for row in geometries:
+        uints(row, 'epoch', 'geometry_revision', 'priced_total', 'emission_work', 'assignment_work', 'work', 'ns',
+              'total', 'actual_ua')
+        require(row['total'] == row['actual_ua'] == MAX and row['assignment_work'] == 0
+                and 'planned_work' not in row and row.get('raw_geometry') is True
+                and row.get('assigned') is False and row.get('whole_verified') is False
+                and all(row.get(k) is True for k in ('source_member_verified', 'observations_verified',
+                                                     'reference_verified', 'price_complete'))
+                and row.get('authority') == 'complete_function_H_support',
+                'temporary raw topology carries no assignment/UA certificate', row)
+        commit = commits_by_epoch.get(row['epoch'])
+        require(commit is not None and row['priced_total'] == commit['attained_value']
+                and row['emission_work'] <= row['work'] <= summary['work']
+                and row['geometry_revision'] not in geometry_prices,
+                'geometry binds actual selected support price and a fresh revision', row, commit)
+        geometry_prices[row['geometry_revision']] = row['priced_total']
+        geometry_positions[row['geometry_revision']] = rows.index(row)
+        if row.get('literal_available') is True:
+            uints(row, 'literal_total', 'literal_ua')
+    require(summary['geometry_builds'] >= len(geometries), 'observable geometry builds', summary)
+    for row in records(rows, 'continuation_geometry_reuse'):
+        uints(row, 'epoch', 'current_generation', 'geometry_revision', 'edges', 'work', 'ns', 'priced_total')
+        commit = commits_by_epoch.get(row['epoch'])
+        require(commit is not None and row['priced_total'] == commit['attained_value']
+                and row['current_generation'] == commit['current_generation'],
+                'support comparison belongs to its actual committed frame', row, commit)
+        if row.get('kept_object') is True:
+            require(all(row.get(k) is True for k in ('same_support', 'price_equal',
+                        'literal_prefix_preserved', 'prep_retained'))
+                    and geometry_prices.get(row['geometry_revision']) == row['priced_total'],
+                    'reuse preserves exact object, full support identity and price', row)
+    require(summary['geometry_reuses'] == sum(r.get('kept_object') is True
+                for r in records(rows, 'continuation_geometry_reuse')), 'actual geometry reuse census', summary)
+    attempted, failed, live, calls = set(), set(), None, 0
+    prep_reuses = 0
+    for row in records(rows, 'continuation_witness_preparation'):
+        uints(row, 'epoch', 'current_generation', 'geometry_revision', 'prepare_calls', 'work', 'native_work',
+              'copy_bytes', 'ns', 'leaves', 'columns', 'classes')
+        phase, revision = row.get('phase'), row['geometry_revision']
+        require(phase in ('prepare', 'reuse', 'retire') and row['prepare_calls'] >= calls
+                and row['native_work'] <= row['work'], 'preparation event counters', row)
+        calls = row['prepare_calls']
+        if phase == 'prepare':
+            require(row.get('attempted') is True and revision not in attempted and live is None,
+                    'one preparation attempt per unchanged geometry, old borrow retired', row)
+            attempted.add(revision)
+            if row.get('prepared') is True:
+                live = revision
+            else:
+                failed.add(revision)
+        elif phase == 'reuse':
+            require(row['native_work'] == 0, 'reuse does not refill or repeat Native preparation', row)
+            if row.get('prepared') is True:
+                require(row.get('reused') is True and live == revision,
+                        'cache reuse binds the same live immutable geometry', row)
+                prep_reuses += 1
+            else:
+                require(row.get('failed_no_retry') is True and revision in failed,
+                        'failed unchanged preparation is not silently retried', row)
+        else:
+            require(row.get('retired') is True and row['work'] == row['native_work'] == row['copy_bytes'] == 0,
+                    'retirement is not a fresh allowance', row)
+            live = None
+        if row.get('prepared') is True and phase in ('prepare', 'reuse'):
+            state = (row['epoch'], row['current_generation'])
+            require(state in attained_states and geometry_prices.get(revision) == attained_states[state]
+                    and attained_positions[state] < rows.index(row)
+                    and geometry_positions.get(revision, len(rows)) < rows.index(row),
+                    'preparation revision/generation binds the actual attained geometry', row, attained_states)
+            require(row['columns'] == columns and row['classes'] == 1 and row['leaves'] > 0,
+                    'all original observation columns prepared', row)
+    require(live is None and calls == summary['witness_prepare_calls']
+            and prep_reuses == summary['witness_prepare_reuses'], 'cached borrower retires and counters agree', summary)
+    matches = records(rows, 'port_match')
+    for row in matches:
+        uints(row, 'work', 'ns', 'extraction_work', 'extraction_ns')
+        require(row.get('matching_mode') == 'direct' and row.get('extraction_attempted') is False
+                and row.get('extraction_complete') is False
+                and row['extraction_work'] == row['extraction_ns'] == 0,
+                'direct matching retires temporary extraction', row)
+    require(sum(r.get('matched') is True for r in matches) <= summary['direct_matches'] <= len(matches),
+            'direct matching counts belong to actual calls', summary)
+    frames = records(rows, 'continuation_response_frame')
+    responses = records(rows, 'continuation_trial_response')
+    prior_work = 0
+    response_events = [r for r in rows if r['kind'] in
+                       ('continuation_response_frame', 'continuation_trial_response')]
+    response_spent = 0
+    for row in response_events:
+        uints(row, 'work', 'lifetime_work', 'error')
+        response_spent += row['work']
+        require(prior_work <= row['lifetime_work'] <= summary['response_work']
+                and row['work'] <= row['lifetime_work']
+                and response_spent <= row['lifetime_work'],
+                'response chronology never refills cumulative comparison WORK', row)
+        prior_work = row['lifetime_work']
+        if row.get('complete') is True:
+            require(row.get('unknown') is False, 'complete response is not unknown', row)
+        else:
+            require(row.get('unknown') is True, 'partial response is explicitly unknown', row)
+    require(response_spent <= summary['response_work'], 'response deltas are paid once', summary)
+    for row in frames:
+        uints(row, 'roots', 'imported_rows', 'union_rows', 'patterns', 'copy_bytes')
+        require(row['patterns'] == 1, 'full original pattern frame', row)
+        if row.get('complete') is True:
+            require(row['roots'] > 0 and 0 < row['union_rows'] <= row['imported_rows'],
+                    'complete Current union is nonempty', row)
+    response_keys = set()
+    for row in responses:
+        uints(row, 'epoch', 'raw_recipe', 'rows', 'new_masks', 'cheaper', 'equal', 'dominated', 'cheaper_saving')
+        key = (row['epoch'], row['raw_recipe'], row.get('stage'))
+        require(key not in response_keys and key in response_truth,
+                'response evidence uniquely binds a complete changed trial in its exact frame', key)
+        response_keys.add(key)
+        truth = response_truth[key]
+        uints(truth, 'current_roots', 'current_imported_rows')
+        union = {}
+        for profile in truth['retained_current_rows']:
+            uints(profile, 'baseline')
+            mask = tuple(profile['masks'])
+            require(len(mask) == 1 and all(q.integer(m) and 1 <= m <= 15 for m in mask),
+                    'complete Current SDK frontier mask', profile)
+            union[mask] = min(union.get(mask, MAX), profile['baseline'])
+        require(union and truth['current_roots'] > 0 and truth['current_imported_rows'] >= len(union),
+                'independent Current union imports every actual child', truth)
+        if row.get('complete') is True:
+            expected = dict(rows=0, new_masks=0, cheaper=0, equal=0, dominated=0, cheaper_saving=0)
+            for profile in truth['retained_trial_rows']:
+                uints(profile, 'baseline')
+                mask = tuple(profile['masks'])
+                require(len(mask) == 1 and all(q.integer(m) and 1 <= m <= 15 for m in mask),
+                        'complete trial SDK frontier mask', profile)
+                baseline = profile['baseline']
+                expected['rows'] += 1
+                if mask not in union:
+                    expected['new_masks'] += 1
+                elif baseline < union[mask]:
+                    expected['cheaper'] += 1
+                    expected['cheaper_saving'] += union[mask] - baseline
+                elif baseline == union[mask]:
+                    expected['equal'] += 1
+                else:
+                    expected['dominated'] += 1
+            require(all(row[k] == v for k, v in expected.items()),
+                    'response classes equal independent full-mask/minB classification of actual retained rows', row, expected)
+            frame = [r for r in frames if r['epoch'] == row['epoch']]
+            require(len(frame) == 1 and frame[0].get('complete') is True
+                    and frame[0]['roots'] == truth['current_roots']
+                    and frame[0]['imported_rows'] == truth['current_imported_rows']
+                    and frame[0]['union_rows'] == len(union),
+                    'frame imports full Current child union, not only the sampled seed beam', frame, truth)
+        require(row.get('stage') in ('scan', 'refresh'), 'response has exact evaluation stage', row)
+        if row.get('complete') is True:
+            require(sum(row[k] for k in ('new_masks', 'cheaper', 'equal', 'dominated')) == row['rows']
+                    and row.get('useful') is (row['new_masks'] + row['cheaper'] > 0)
+                    and (row['cheaper'] > 0 or row['cheaper_saving'] == 0),
+                    'complete response classes and useful definition', row)
+        else:
+            require(row.get('useful') is False, 'unknown is never a known useful/empty response', row)
+    if mode == 'response':
+        required = {key for key, truth in response_truth.items()
+                    if truth['exact_value'] >= begins_by_epoch[key[0]]['current_value']}
+        require(required <= response_keys <= set(response_truth),
+                'all nonstrict complete changed trials are compared; strict may bypass novelty',
+                response_keys, required, set(response_truth))
+    commits = records(rows, 'continuation_commit')
+    require(summary['complement_used'] == sum(r.get('complement') is True for r in commits),
+            'only actual committed fallback spends complement quota', summary)
+    for row in records(rows, 'admission_choice') + commits:
+        require(row.get('value_policy') == mode and row.get('response_class') in
+                ('strict', 'useful', 'represented', 'unknown', 'price'), 'typed selection evidence', row)
+        if row.get('strict') is True:
+            require(row.get('complement') is False, 'strict gain never spends unresolved quota', row)
+        elif mode == 'response':
+            if row.get('response_class') == 'useful':
+                require(row.get('response_complete') is True and row.get('response_useful') is True
+                        and row.get('complement') is False
+                        and row['response_new_masks'] + row['response_cheaper'] > 0,
+                        'useful neutral admission needs complete numerical evidence', row)
+            else:
+                require(row.get('complement') is True and row.get('response_useful') is False,
+                        'equivalent/unknown neutral uses bounded unresolved allowance', row)
+    if mode == 'price':
+        require(not frames and not responses and summary['response_work'] == 0
+                and summary['complement_used'] == 0 and summary.get('response_complete') is False,
+                'price control does not perform response comparisons', summary)
+    else:
+        # Derive each chosen raw ID from the complete same-frame candidate prices
+        # and reported classifications. Independent scalar Q checks run separately.
+        for epoch in epoch_scopes(rows)[0]:
+            choices = records(epoch, 'admission_choice')
+            if not choices:
+                continue
+            choice = one(epoch, 'admission_choice')
+            changed = {r['raw_recipe'] for r in records(epoch, 'trial_description')
+                       if r.get('stage') == 'scan' and r.get('complete') is True and r.get('decision') == 'changed'}
+            evidence = {r['raw_recipe']: r for r in records(epoch, 'continuation_trial_response') if r.get('stage') == 'scan'}
+            prices = [r for r in records(epoch, 'trial_value') if r.get('stage') == 'scan'
+                      and r.get('complete') is True and r['raw_recipe'] in changed]
+            strict = [r for r in prices if r['exact_value'] < epoch[0]['current_value']]
+            useful = [r for r in prices if r['raw_recipe'] in evidence
+                      and evidence[r['raw_recipe']].get('complete') is True
+                      and evidence[r['raw_recipe']].get('useful') is True]
+            candidates = strict or useful or prices
+            require(bool(candidates), 'choice has a complete evaluated candidate', choice)
+            def rank(row):
+                metric = evidence.get(row['raw_recipe'], {})
+                return (row['exact_value'],
+                        -(metric.get('new_masks', 0) + metric.get('cheaper', 0)) if useful and not strict else 0,
+                        -metric.get('cheaper_saving', 0) if useful and not strict else 0, row['raw_recipe'])
+            expected = min(candidates, key=rank)
+            require(choice['raw_recipe'] == expected['raw_recipe']
+                    and choice['ranked_exact_value'] == expected['exact_value'],
+                    'strict, then useful neutral, then unresolved Q/ordinal order', choice, expected)
 
 
 def off_checks(rows, source_value=4):
@@ -703,7 +960,9 @@ def invalid_limits(args, work, common, source, witness):
                           '--selection-seconds', '--refresh-work')
              for label, value in (('zero', '0'), ('unavailable', str(MAX)), ('text', '7x'))]
     cases += [('seconds-overflow', ['--selection-seconds', str(MAX // 1_000_000_000 + 1)]),
-              ('reserve-sum-overflow', ['--publication-reserve-work', str(MAX - 1)])]
+              ('reserve-sum-overflow', ['--publication-reserve-work', str(MAX - 1)]),
+              ('unknown-value-policy', ['--value-policy', 'invalid']),
+              ('response-without-current', ['--continuation', 'off', '--value-policy', 'response'])]
     for name, options in cases:
         directory = work / ('invalid-limit-' + name.lstrip('-'))
         directory.mkdir()
@@ -793,6 +1052,15 @@ def main():
             if columns == 3:
                 command.append('3')
             run(command, 'export-' + str(columns), work, args.timeout_seconds)
+            sdk = one(read_report(work / ('export-' + str(columns) + '.stdout')), 'sdk_geometry_control')
+            uints(sdk, 'columns', 'raw_literal_total', 'raw_literal_ua', 'optimum')
+            require(sdk['columns'] == columns and sdk['raw_literal_total'] == 9 * columns
+                    and sdk['raw_literal_ua'] == 0 and sdk['optimum'] == 4 * columns
+                    and sdk.get('score_authority') is False
+                    and all(sdk.get(key) is True for key in ('source_member', 'direct_extracted_equal',
+                        'internal_state_ignored', 'leaf_mismatch_refused', 'compat_sample_aliases',
+                        'identity_guard', 'reset_drained', 'failed_init_drained')),
+                    'raw literal states differ from optimum but exact matching/ownership holds', sdk)
             source, witness = fixture / 'SOURCE.pb', fixture / 'WITNESS.pb'
             require(source.is_file() and witness.is_file(), 'literal exported fixture', fixture)
             fixtures[columns] = source, witness
@@ -821,8 +1089,12 @@ def main():
             ('current-publication-reserve-cap', 1, 'join', 'publication', False,
              {'publication-reserve-work': 9_600_000_000}),
         )
+        cases = tuple((*case, 'price') for case in cases) + (
+            ('response-fragment', 1, 'fragment', None, False, {}, 'response'),
+            ('response-weighted-fragment', 3, 'fragment', None, False, {}, 'response'),
+        )
         totals, comparisons = {}, 0
-        for name, columns, order, cap, strict, limits in cases:
+        for name, columns, order, cap, strict, limits, value_policy in cases:
             directory = work / name
             directory.mkdir()
             source, witness = fixtures[columns]
@@ -833,6 +1105,7 @@ def main():
                                   '--continuation', 'off' if cap == 'off' else 'current']
             for option, value in limits.items():
                 command += ['--' + option, str(value)]
+            command += ['--value-policy', value_policy]
             if cap == 'outside':
                 command += ['--outside-work', '1']
             if cap == 'global':
@@ -874,7 +1147,7 @@ def main():
             + common[:common.index('--admission') + 1] + ['paired']
             + common[common.index('--admission') + 2:] + ['--continuation', 'current'],
             work, args.timeout_seconds)
-        print('Current continuation: fourteen valid controls, seventeen invalid limits, paired CLI refusal,',
+        print('Current continuation: sixteen valid controls, nineteen invalid selector/limit controls, paired CLI refusal,',
               comparisons, 'independent complete-price comparisons;', totals)
         success = True
     finally:

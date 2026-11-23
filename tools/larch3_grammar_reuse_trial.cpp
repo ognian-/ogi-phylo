@@ -2,6 +2,8 @@
 #include <ogi_phylo/dag_fitch_chart_extension.hpp>
 #include <ogi_phylo/sampling.hpp>
 #include <ogi_phylo/native_witness.hpp>
+#include <ogi/fallible_sort_u64.hpp>
+#include <string.h>
 
 namespace grammar_reuse_experiment {
 namespace {

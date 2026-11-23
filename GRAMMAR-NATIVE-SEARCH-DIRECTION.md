@@ -1101,3 +1101,52 @@ missing-clade or exhaustion evidence. This records the next measured frontier;
 it introduces no further implementation or experiment.
 
 [Full startmat outcomes, limits, costs and preserved postprocessing failures](../ogi-phylo-results/startmat-grammar-continuation.upkc5qpo/RESULTS.md).
+
+## Raw geometry, direct matching and response allocation — 2026-11-23
+
+Current uses raw emitted TREE topology for temporary geometry, direct carrier
+matching and persistent immutable witness preparation. Temporary stored
+assignments are not score receipts: Q comes from the complete refreshed function,
+H equality and copied support. Final publication still assigns and verifies all
+original columns, observations and Source membership. Preparation reuse requires
+the same live geometry object/provider/revision. A paid exact support-set,
+equal-price and literal-prefix proof can retain that same object across Current
+adoption; it never permits preparation reuse on a replacement. Reset precedes
+replacement or retirement. Numerical H/bank frames always refresh.
+The redundant Current assignment/extraction branches are retired; SDK parity
+controls remain separate.
+
+`--value-policy price|response` defaults to price. Response compares full masks
+against the minimum baseline over every actual Current child frontier, then
+prioritizes complete new/cheaper nonstrict responses. Strict lowest-Q gain retains
+priority, unknown remains unknown, and at most one complement consumes the existing
+two exploratory slots. The response ledger is one 200M lifetime allowance inside
+selection and the existing 128 MiB role. It is a ranking policy, with no future-edit
+equivalence, pruning, guaranteed gain or global-exhaustion claim.
+
+Six full startmat runs preserved all 29,903 columns/14,966 patterns and 33,039 named
+observations. Archived fragment/join price took 88.917/91.072 s; optimized price
+took 62.839/64.940 s and response 64.593/65.239 s. All published identical final
+Source/TREE bytes at independently checked 59,446/UA2, with two exploratory commits
+and no strict gain. Response measured new port-union masks but chose the same
+winners; the finite fragment control distinguishes price 4 from response 3/weighted 9.
+Final byte identity does not establish intermediate support-set identity.
+Complete scan pools by opportunity were 1, 1, 2 and 30, with useful counts 1, 1,
+2 and 28. Both commitments were uncontested; the richer pools arrived after the
+neutral quota was spent. This does not establish ineffective response ranking.
+The next policy comparison should retain a bounded wider/cross-port candidate
+prefix before spending neutral slots, with strict-gain priority, coherent fresh
+Current demand and one paid lifetime bank preserved.
+
+Measured optimized temporary geometry totals fell to 1.356–1.383 s from
+23.220–23.618 s; preparation lifecycle events totalled 0.582–0.597 s. Bootstrap
+still took 39.000–40.730 s and full publication 11.727–12.101 s, versus numerical
+selection at 0.064–0.274 s. These nested/event measurements do not sum to process
+wall time. Fragment price peak RSS was about 40.9 MiB higher; configured caps held.
+The next measured frontier is dependency-qualified reuse in the remaining
+bootstrap/publication work, alongside better response-informed use of the two
+neutral opportunities. Preserve original-column verification and exact lifetime
+guards; new masks alone do not prove a useful complement or biological improvement.
+
+[Delivery, costs, qualification and preserved test-only failures](../ogi-phylo-results/startmat-geometry-response.ott5mt9v/RESULTS.md),
+[public geometry/response contract](../ogi-phylo-results/startmat-geometry-response.ott5mt9v/PUBLIC-GEOMETRY-RESPONSE.md).

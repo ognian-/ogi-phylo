@@ -473,8 +473,9 @@ ceilings remain independent. A larger WORK limit does not enlarge storage.
 
 Publication reserves protect search headroom. Publication still needs its
 checked whole-tree plan after emission, using original column count, and pays
-actual assignment/verification work. The Current 600M planning guard does not
-promise sufficient full-column geometry headroom. Report caps honestly.
+actual assignment/verification work. Temporary Current geometry uses only
+topology and observations; its stored assignments grant no score authority.
+The remaining planning guard is not an extra WORK allowance. Report caps honestly.
 
 `--expected-score` verifies the supplied witness W. The exact input Source
 minimum V may already be smaller. Both controllers initialize their numerical
@@ -487,3 +488,42 @@ Current records elapsed wrappers for bootstrap, discovery, geometry, outside,
 repair and publication. Nested timers/cumulative snapshots are not additive.
 Fixed bootstrap precedes its arm ledger; Current bootstrap consumes its lifetime
 ledger. Equal flags alone establish neither equal all-in WORK nor a speed result.
+
+
+## Immutable geometry reuse and response-informed exploration
+
+Current emits temporary geometry directly from complete actual Source support,
+checks membership and original reference/named-leaf observations, and uses the
+existing direct Source/root matcher. It does not reassign or verify an optimum
+for that temporary TREE. `priced_total` comes from the complete selected
+function/H/support; geometry `total` and `actual_ua` are unavailable. Optional
+literal diagnostics describe stored assignments only. Initial witness checks
+and final fully assigned/verified publication remain unchanged.
+
+Witness preparation survives only while its exact geometry object, provider and
+revision are immutable and alive. Reset it before replacement/destruction. Once
+an owned support map exists, paid exact edge-set equality under literal Source
+prefix preservation, with equal attained price, can retain that same object
+across an adoption. Other support sets rebuild conservatively. Source-specific
+outside, profile and response frames still refresh; geometry reuse gives no
+numerical frame authority. Failed preparation is paid and not retried on the
+same unchanged geometry.
+
+`--value-policy price|response` defaults to `price`; `response` requires Current.
+Strict improvements retain exact Q/ordinal ordering. Response mode classifies
+complete weighted full-mask/minimum-baseline functions against every Current
+port-child frontier. New masks or cheaper identical masks are useful current
+responses. Among nonstrict candidates, useful responses precede other classes,
+then Q, useful-row count, checked cheaper-row savings and raw ordinal break ties.
+At most one equal/dominated/unknown complement fallback fits within the existing
+two total exploratory slots. Unknown counts remain unknown, and strict choices
+never require known novelty. This is a proposal policy, not future-edit
+congruence, safe pruning or a guaranteed gain budget.
+
+One 200M response-comparison allowance and the existing 128MiB role apply across
+all epochs inside selection/global limits. Copying, failed prefixes, fresh
+selected comparisons and equality checks remain charged. New per-event work,
+copy and time fields are deltas; summary counters and response `lifetime_work`
+are cumulative. Temporary geometry `planned_work` is retired; final publication
+retains the original-column whole-TREE plan. Read intent and commit receipts
+separately: only committed adoption consumes exploratory/complement slots.

@@ -23424,3 +23424,41 @@ nor Source growth establishes Current response novelty or global exhaustion.
 
 [Complete outcomes, costs, qualification and failure records](../ogi-phylo-results/startmat-grammar-continuation.upkc5qpo/RESULTS.md),
 [direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md#full-startmat-continuation-and-explicit-caller-limits--2026-11-23).
+
+## Raw geometry, direct matching and response allocation — 2026-11-23
+
+Current now emits temporary topology without assigning or certifying its stored
+internal states, matches carriers directly, and retains immutable witness
+preparation under exact geometry identity. Fresh numerical frames and full final
+publication verification remain required. The optional `--value-policy response`
+uses complete Current frontier masks to allocate the existing two exploratory
+commits; price remains the default. Provider and memory limits are unchanged.
+
+All six full startmat invocations exited successfully, without partitioning the
+29,903 original columns/14,966 patterns or the 33,039 named observations. Each
+made two exploratory commits and no strict gain. Native process times were:
+
+| Current implementation/policy | Fragment start | Join start |
+| --- | ---: | ---: |
+| Archived implementation, price | 88.917 s | 91.072 s |
+| Optimized implementation, price | 62.839 s | 64.940 s |
+| Optimized implementation, response | 64.593 s | 65.239 s |
+
+All six published identical final Source and TREE bytes. Independent original
+column checks passed at TOTAL 59,446/actual UA2, with exact observations, old
+payload/span retention and membership. Source grew by four nodes/eleven edges;
+this supplied no new score gain. Response found new masks relative to Current
+port unions but selected the same winners here. Each adopted opportunity had only
+one candidate; broader pools appeared after both exploratory slots were spent.
+This does not test competing real-data response choices. In the bounded finite
+fixture, fragment price retained 4 whereas response reached 3 (weighted 9).
+
+Qualification has 30 fresh R/AS/UB test/profile passes plus 27 retained unchanged
+kernel passes. Three actual test-only failures and their narrow setup/checker
+repairs are preserved; reviewed production stayed unchanged. Fragment price peak
+RSS rose about 40.9 MiB against its archived control, without increasing memory
+caps. These are observed runs, not a general timing or search-completeness claim.
+
+[Outcomes, costs and preserved failures](../ogi-phylo-results/startmat-geometry-response.ott5mt9v/RESULTS.md),
+[independent whole-column check](../ogi-phylo-results/startmat-geometry-response.ott5mt9v/independent-whole.json),
+[implemented state and next frontier](GRAMMAR-NATIVE-SEARCH-DIRECTION.md#raw-geometry-direct-matching-and-response-allocation--2026-11-23).
