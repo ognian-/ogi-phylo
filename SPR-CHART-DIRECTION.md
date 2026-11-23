@@ -1306,3 +1306,395 @@ admitted parents. Read operative ceilings from the invocation policy. A trial
 that never evaluated feedback carries unavailable default payloads, which grant
 no policy or Source authority; produced decisions report their captured ceiling
 or the additionally narrowed ceiling of an active parent loan.
+
+## Endpoint reconstruction and controlled grammar-edit studies
+
+### Purpose and connection to grammar-native discovery
+
+Develop a bounded retrospective feature: given a baseline grammar and two
+comparable trees, describe their structural differences as replayable grammar
+edits, establish which edits current operators can express, and measure their
+individual and joint score responses and complete computational costs. Use the
+results to design a subsequent target-hidden grammar-native search experiment.
+This section specifies a proposed delivery, not an implemented command or a
+new campaign/goal allocation. It complements
+[GRAMMAR-NATIVE-SEARCH-DIRECTION.md](GRAMMAR-NATIVE-SEARCH-DIRECTION.md), retaining
+that document's coherent-parse, typed-interface, exactness and ownership rules.
+
+Two endpoints reveal changes sufficient to reproduce a target. They do not
+recover the original optimization history, identify a unique decomposition or
+shortest path, or show that every target change was individually beneficial.
+Reconstructing a known answer is useful intervention evidence; discovering an
+improvement without that answer is a separate experiment.
+
+The latest startmat continuation supplies a concrete motivation. Complete scan
+pools by opportunity were 1, 1, 2 and 30, with useful-response counts 1, 1, 2 and
+28. Both exploratory commits were uncontested; the broader pools appeared after
+the two exploratory slots had been consumed. Across scanning, 32/34 comparisons
+reported new masks relative to their actual Current child unions, without a
+retained score gain. These are scoped row events, not 32 globally distinct
+responses. This neither demonstrates ineffective novelty ranking nor proves
+that an omitted structural edit caused the plateau. It motivates separating
+proposal coverage from the timing and information used to spend exploration.
+[Actual scope and measurements](../ogi-phylo-results/startmat-geometry-response.ott5mt9v/RESULTS.md).
+
+The study should answer distinct questions:
+
+| Question | Required evidence |
+| --- | --- |
+| Can the representation express the known improvement? | One coherent target derivation in a checked constructed grammar. |
+| Can existing bounded operators produce it? | Successful lowering and replay, with unsupported differences enumerated. |
+| Which additions supply numerical value? | Complete response, current outside demand and retained-root comparisons. |
+| Which additions need one another? | Feasible conditional subset/bundle interventions against a common baseline. |
+| Can ordinary search find and select them affordably? | A separate target-hidden discovery/allocation comparison with complete costs. |
+
+### Freeze the problem as `(G0, S, T)`
+
+Use `G0` for the baseline grammar, `S` for the starting TREE and `T` for the
+target TREE. Reserve `A` for an edit set. Bind immutable input identities and
+declare original observations, reference/UA convention, objective, constraints,
+normalization, providers and finite limits before scientific execution. A simple
+two-tree user form derives `G0` as the single-tree grammar of `S`; an optional
+existing `G0` studies the optimizer's actual retained state. Make that choice
+visible in the report.
+
+`S` must be a checked member of `G0`. Independently score both endpoint
+topologies on every original column, including invariant contributions and
+actual UA. Check the exact named observation universe, aliases/condensation,
+reference and weights. Equal sequences do not authorize collapsing different
+sample identities. Compare leaf sets through one exact named universe; handles
+from different stores are not interchangeable. Hashes may prefilter exact
+comparisons but do not replace them.
+
+The score of `S` is not necessarily `V(G0)`, the minimum over the grammar. `G0`
+may already contain `T`, or a different parse as good as or better than `T`.
+Record those outcomes separately from missing target structure and generated
+gain. With only a checked starting witness and incomplete Source chart, retain
+the witness upper bound and available grammar bounds; do not invent `V(G0)`.
+
+Topology identity means exact rooted named child partitions under the declared
+normalization. Pin the biological root and synthetic UA boundary separately.
+Optimizing the root character state is not permission to relocate an exterior
+attachment. Preserve hard polytomies and actual edge costs; a binary refinement
+is a different family unless a specific conversion proves otherwise. Different
+internal assignments or mutation annotations alone do not establish a useful
+topological difference. Keep target topology, endpoint assignment and archival
+payload/provenance as separate objects.
+
+Choose genuinely distinct endpoints. In the latest startmat price/response
+comparison the entry and published TREE bytes coincide, despite DAG growth;
+that pair has no nontrivial endpoint transformation to explain. Endpoint-only
+analysis also omits retained grammar alternatives absent from the best TREE.
+The `G0` comparison is needed to expose this distinction.
+
+### Structural difference, construction and operator lowering
+
+Compute exact common clades, target-only clades and changed child partitions.
+Common clades provide candidate boundaries, not independent score components.
+One clade can have several typed placements or canonical nodes, and a node's
+partition may differ even when its leaf set agrees. Preserve full productions,
+attachment scope, observations and origin information throughout.
+
+Build missing target structure child-before-parent. A changed partition needs
+the appropriate new compatible node/production; do not mutate an old node's
+fixed partition. Emit a bounded prerequisite graph and recipes referring to
+semantic clades/partitions and their captured interfaces. Bind those recipes to
+actual Current node/group/edge coordinates at each replay prefix. Saved trial
+views, numerical frames and runtime IDs from another owner or generation are
+not portable replay authority.
+
+Provide two separately labelled construction paths:
+
+1. **Direct target construction/reference union.** Introduce target productions
+   through a complete valid construction and prove target containment. Ordinary
+   whole-tree merger ingestion already supplies a useful end-state control,
+   including root partitions outside regional patch support. Its canonical
+   scientific projection is not an archival, prefix-preserving graph copy.
+   Report its mapping/payload contract accurately; retained regional production
+   replay must keep its existing exact old-payload/span preservation contract.
+2. **Existing-operator lowering.** Lower supported differences into THREE/FOUR,
+   donor JOIN and donor FRAGMENT requests. Preserve every required whole donor
+   family and recheck canonical sufficiency, actual origins and typed placement.
+   Report what was expressible, refused, already represented or left untested.
+
+These paths need not produce equal grammar spans. Source-anchored connectors,
+different internal genomes, sufficient reused nodes and full retained donor
+families can enable different additional coherent parses. Target containment
+or equal scores alone does not prove language equality. Compare complete
+functions or spans only where the declared finite domain supports that claim.
+
+Current direct patches require attached strict proper regions and particular
+binary skeletons or exact-cover donor families. Clade presence alone does not
+supply an admissible donor. Report whole-root/no-proper-interface changes,
+nonbinary productions, missing donors, incompatible coverage and insufficient
+canonical collisions explicitly. Do not invent a synthetic wrapper or salted
+identity to bypass an unsupported interface. A whole-tree reference union is
+not itself a regional patch priced through a single frozen outside response.
+[Patch contracts](include/ogi_phylo/native_grammar_patch.hpp),
+[ordinary merger](include/ogi_phylo/merge.hpp).
+
+An edit to a shared canonical cell may affect several incoming contexts. A
+fragment import that attaches to every matching context is not interchangeable
+with a single-port edit. Establish the actual footprint and exterior invariance
+before using the one-cut formula; otherwise enlarge the declared interface or
+repair/solve the full coherent grammar. Failed normal merger additions poison
+their owner. Use existing private staging and destruction contracts, without
+assuming rollback or introducing a transaction framework.
+
+### Replay obligations and the two score trajectories
+
+Keep explicit replacement-tree paths separate from additive grammar replay.
+A valid selected TREE path may temporarily worsen. A dependency-valid grammar
+insertion order does not by itself specify such a path, and materializing the
+best parse at each grammar prefix does not measure a tree-space score barrier.
+Declare the allowed tree moves and selected realizations if studying that
+additional trajectory; finding a shortest tree path is not an initial goal.
+
+For grammar replay, let `G_A` be the precisely defined grammar after feasible
+edit set `A`. With unchanged objective and all old parses retained:
+
+```text
+V(G_A) <= V(G0)
+g(A) = V(G0) - V(G_A) >= 0
+```
+
+If the final grammar contains `T`, its exact value is at most both `V(G0)` and
+the independently checked score of `T`. It may improve on both endpoints by
+coherent recombination. Report that bonus separately from merely importing the
+better endpoint, and separately from any pre-existing Source-span advantage
+over `S`. A capped solve may retain a checked target witness without certifying
+the enlarged span minimum.
+
+Target containment requires one complete coherent derivation matching `T`'s
+normalized named topology. An inventory containing every target clade somewhere
+is insufficient. Construct an actual Source-edge selection, emit and verify its
+literal witness, compare its full named topology/observations with `T`, and
+perform the required fresh assignment and independent whole-score check.
+An independently reassigned target need not pass literal Source provenance or
+all-genome equality against its imported representative. The existing sampler
+verifier checks that stricter contract; do not weaken it into an implicit
+topology-only membership test. [Sampling contract](include/ogi_phylo/sampling.hpp).
+
+Identical fully defined final grammars have identical exact values, irrespective
+of insertion order. Order experiments measure intermediate gains, acquisition
+and reuse costs, and what fits before a budget stop. Different final values
+require explaining different resulting productions/canonical closures,
+compatibility, refusals or incomplete evaluation. They are not evidence of an
+intrinsically order-dependent exact value for the same grammar.
+
+### Feasible counterfactuals and interaction
+
+An edit may require a clade or production created by another edit. Its singleton
+gain is then undefined at `G0`, not zero. Enumerate prerequisite-closed feasible
+subsets, or condition comparisons on an explicitly constructed common
+prerequisite set `P`, with `G_P` as the shared baseline. Distinguish atomic
+production additions from operator-sized bundles; changing granularity changes
+the interactions being measured. Do not silently include prerequisites in one
+comparison and omit or double-credit them in another.
+
+Pin each edit's complete production/family meaning at the counterfactual
+baseline. Rebinding changes physical coordinates, not the declared edit. If a
+Current-sensitive operator selects a different donor family, origin or set of
+extra alternatives after another addition, record that changed meaning. Use a
+fixed declared closure for an edit set, or label the result as an ordered
+transition experiment and distinguish both orders. Different resulting
+grammars cannot stand in for one symmetric set intervention without this
+qualification.
+
+For individually admissible and jointly compatible additions `e` and `f` at
+that common baseline:
+
+```text
+g_P(A) = V(G_P) - V(G_P union A)
+I_P(e,f) = g_P({e,f}) - g_P({e}) - g_P({f})
+         = V(G_P union e) + V(G_P union f)
+           - V(G_P union {e,f}) - V(G_P)
+```
+
+Positive interaction demonstrates more joint gain than the two separate gains
+in this declared experiment. Negative interaction demonstrates overlapping or
+less-than-additive benefit; it cannot mean an additive insertion removed an
+earlier attainable winner. If two individually legal edits conflict canonically
+or otherwise cannot coexist, their pair interaction is undefined. Separate
+structural prerequisite effects, explicit incompatibility and numerical
+complementarity. Pairwise tests do not exclude three-way or larger dependencies
+and establish no general submodularity law.
+Minimal productive bundles, where tested, are minimal only relative to the
+declared candidate family and tested subsets.
+
+Use exact grammar values for exact gain/interaction claims. If `V0 = V(G_P)` is
+exact and a scoped evaluation supplies certified `L_A <= V_A <= U_A`, report:
+
+```text
+g_P(A) in [V0 - U_A, V0 - L_A]
+I_P(e,f) in [L_e + L_f - U_ef - V0,
+             U_e + U_f - L_ef - V0]
+```
+
+Intersect with known additive monotonicity where applicable. If the baseline
+also has only an interval, propagate that interval rather than substituting a
+witness value. An interaction sign is certified only if the whole resulting
+interval establishes it. Unsupported, incompatible, cancelled, budget-capped,
+unavailable and complete-no-gain outcomes remain distinct. A failed or censored
+solve is neither zero gain nor evidence of interference.
+
+### Response, propagation and cost observations
+
+Against each actual Current and original basis, record the following together:
+
+| Observation | Interpretation and limit |
+| --- | --- |
+| Target production coverage and coherent target membership | Expressiveness and replay progress; counts alone do not prove membership. |
+| Complete `(B,M)` functions against all Current port alternatives | New masks, cheaper same-mask baselines, equal or dominated responses; not future-edit equivalence. |
+| Current `H_R(M)`, attained outside witnesses or certified query bounds | Whether the present exterior can exploit the response; no stale-frame reuse. |
+| Through-price `Q` and retained whole-grammar `V` | Separate a proposed realization's price from the benefit of retaining it alongside old alternatives. |
+| First completely checked parent/ancestor where the change disappears | A scoped coupling/boundary hypothesis, not proof of permanent uselessness. |
+| Feasible joint gain and conditional interaction | Evidence for a larger bundle/region under the tested baseline and granularity. |
+| Attempts/opportunities before a productive candidate is available | Whether exploration is spent before informative alternatives can compete. |
+| Preparation, repair, copy, retirement, ownership and publication costs | Whether the information and improvement are affordable in the real consumer. |
+
+Numerical frames bind the actual grammar generation, placement, observations
+and pattern basis. Reprice after relevant changes. Independent one-port prices
+or scalar gains do not replace a coherent joint response for several coupled
+ports. Parent propagation comparisons need compatible typed interfaces and
+complete checked functions. Batch co-observations do not automatically provide
+per-patch causal credit. Equal current responses remain ranking observations;
+retain concrete editable alternatives and provenance for future refinement.
+
+Charge synthesis, lowering, discovery, semantic/canonical validation, no-op and
+refused attempts, imports, maps, outside/profile acquisition, copying, repair,
+growth overlap, selected materialization, fresh assignment/verification and
+publication. Include private trial owners, simultaneously live old/new snapshots
+and their dependent loans. Keep original inputs immutable and reset dependent
+owners before replacement.
+Do not retain borrowed trial/function storage merely to make replay convenient.
+
+Correctness counterfactuals share a mathematical baseline; selected replay
+orders separately measure warm-cache behavior. Record cold preparation and its
+amortization, cache state/dependencies, total and marginal WORK/time, provider
+peaks and process RSS with their different scopes. Existing WORK counters are
+not elapsed time or a complete count of allocations, zero-fill and validation.
+Missing phase data is unknown, and the cost of an incomplete prefix is not its
+completed cost. Keep root-coordinated build/memory limits and reserve native
+measurements without competing builds; no new scheduling infrastructure is
+needed.
+
+### Retrospective explanation and prospective allocation
+
+Retrospective target-derived edits are an oracle-assisted intervention family.
+They can identify missing expressive support, demonstrate conditional numerical
+value and reveal acquisition costs. They cannot establish that ordinary
+grammar-native proposals will find those edits. A target-selected port, cut or
+candidate pool leaks the answer even if the final ranking features omit it.
+
+Freeze a subsequent policy and candidate-generation rules before a held-out
+prospective comparison. Use Current-only structural/response/demand information
+and declared seeds and limits. Compare target-derived interventions with random
+valid proposals only under their accurately stated retrospective scope; for a
+discovery claim, generate ports and candidates without target guidance too.
+Using an earlier state from an endpoint case already studied provides within-case
+validation. Hiding the target during that run does not erase information used to
+design its policy. Report this separately from endpoint-independent holdout
+results. Match controls by declared operator, region/interface size and
+pre-evaluation cost estimates. Actual completed cost and target distance are outcomes, not
+permitted hindsight filters. Preserve failed discovery and censored cases.
+
+The immediate policy hypothesis is to collect a bounded wider/cross-port prefix
+before spending neutral opportunities, or reserve one existing exploratory slot
+for a later informative opportunity. Compare price, current response ranking,
+bounded deferred allocation and a declared seeded-random control under the same
+total allowances. Preserve priority for independently qualified strict gains.
+Do not enlarge the two exploratory slots or refill attempts, WORK, time or
+storage to make the comparison favorable.
+
+Retain only bounded owned descriptors/functions needed by that consumer, rather
+than full speculative Sources for every candidate. Charge the bank and all
+abandoned work. Current adoption invalidates numerical authority where
+dependencies changed: rebind recipes, recheck compatibility and refresh selected
+prices before use. A provisional pooled score is not an adoption certificate.
+The study must establish whether this extra acquisition amortizes; delaying
+admission can also cost useful search progress.
+
+### First delivery and experimental sequence
+
+Implement a small consumer using existing merger, patch, profile/outside,
+retained-chart repair, ownership and publication facilities. Its inputs are a
+frozen `(G0,S,T)` case and finite study controls. Its outputs are a bounded
+structural/prerequisite description, supported replay recipes, explicit refusal
+and coverage results, selected owned witnesses, and response/cost records.
+Choose concrete command/report integration during implementation. No general
+patch compiler, shortest-path solver, universal deletion/rollback mechanism,
+learning framework or authority registry is required.
+
+1. **Finite exactness control.** Reuse the existing finite 4-versus-3 response
+   control and weighted counterpart, with independent whole four-state scoring.
+   Add explicit checks for prerequisites, neutral pairs, overlapping benefits,
+   stale frames, invalid coverage, hard polytomies, root refusal, canonical
+   collisions, caps and owner cleanup.
+   Cross-check direct construction, supported lowering and complete cold/root
+   repair in the explicitly finite domain.
+2. **Historical explanatory TREE pair.** Seedtree may be used as a cheap
+   retrospective/regression example. This exception does not restore it as an
+   active optimization benchmark or require a new lower seedtree score.
+3. **Focused real d1 study.** Freeze the archived 11,875 plateau grammar/start
+   and checked 11,870 target. Start within one or two valid protected interfaces
+   and a small set, normally four to six, of declared bundles. Enumerate every
+   feasible prerequisite-closed subset of that small set; evaluate selected
+   valid replay orders for cost. If the full difference requires more bundles,
+   report that inventory and untested coverage rather than claiming exhaustive
+   attribution. Include the whole-target union control. The known five-unit
+   improvement does not require a pairwise recombination bonus: one large graft
+   can already attain it. [Existing d1 delivery](D1-CONTEXT-SEARCH-PLAN.md).
+4. **Early startmat scaling check.** Prefer an archived exact 59,447 span/start
+   and the later independently checked 59,446 target, freezing actual artifact
+   identities and comparability at execution. The
+   [propagation delivery](../ogi-phylo-results/chart-propagation.ftoctmia/RESULTS.md)
+   records the later bootstrap improvement. The earlier
+   [global-feedback delivery](../ogi-phylo-results/global-chart-feedback.66cpmi3j/RESULTS.md)
+   can also supply a control where sampling improves a witness within an
+   existing Source; do not assume that every endpoint score improvement required
+   grammar enrichment. Bound cuts, bundles, outside queries, pairs and orders
+   rather than attempting all combinations over the full difference. Retain
+   all original columns, named observations, reference and constraints. No
+   sampled-taxon proxy or mandatory complete large-union chart is implied; two
+   input trees can already enable many coherent recombinations and exceed a
+   chart budget.
+5. **Target-hidden policy comparison.** After the explanatory findings, freeze
+   a Current-only discovery/allocation comparison on a held-out case or earlier
+   state. Test whether the supported edit family and allocation timing deliver
+   better verified value or useful response coverage per complete charged cost.
+   More new masks, successful replay or larger retained DAGs alone are not
+   prospective search success.
+
+Extend to d2/d3/d4 where they distinguish the resulting hypotheses; completing
+every dataset is not a prerequisite for the first focused study. Existing
+controls and archives avoid manufacturing a positive interaction or forcing a
+new scientific score. The early startmat check keeps scaling relevant while
+the small cases make interpretation and independent verification practical.
+
+### Acceptance and interpretation
+
+A case reported as complete target replay must contain a checked coherent target
+derivation. Outside-domain real differences and partial replays must receive
+explicit coverage/refusal results.
+Check old-parse preservation, exact old payload where promised, target topology,
+observations/reference, actual UA and every published whole witness on the
+original columns. Validate small-domain values independently of the boundary
+formula being tested. Compare retained repair with a cold solve where both
+complete; do not turn a resource-capped control into an equality receipt.
+
+Report per-prefix and final exact/bounded/unavailable status, prerequisite and
+canonical expansion, operator coverage, tested subset/order coverage, numerical
+frames, root gains, real costs and ownership drainage. Preserve actual failures
+before narrow repairs and retry affected checks. Follow the shared verification
+policy for implementation: focused affected Release checks and relevant
+ASan/UBSan for ownership, lifetime, bounds or arithmetic changes. Documentation
+alone requires no native build or scientific rerun.
+
+A successful reconstruction demonstrates declared representability and checked
+replay. A positive interaction establishes only the tested conditional family.
+A policy improvement requires the separate target-hidden comparison. None
+establishes unrestricted optimality, global saturation, a complete edit basis,
+production readiness or guaranteed future gain. The desired advance is a small
+affordable edit family and allocation rule whose usefulness can be assessed
+from Current information, with retrospective endpoints explaining why it works.
