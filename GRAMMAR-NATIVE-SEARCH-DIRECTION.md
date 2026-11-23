@@ -962,3 +962,97 @@ and retaining inside repair where valid. Measure response survival/interaction
 with bounded neutral exploration. Broader canonical completion, lazy outside
 refinement, response matrices and joint separators remain separate contracts.
 [Actual results, phase costs, qualification and preserved failures](../ogi-phylo-results/grammar-interior-fragments.0mvfei7r/RESULTS.md).
+
+## Current-aware mixed-operator and port continuation — 2026-11-23
+
+The bounded controller binds the actual Current grammar and its exact retained
+root chart for each numerical epoch. Scheduling epochs can share one Current
+generation when no adoption occurs. It regenerates existing connected four-block,
+donor-join and donor-fragment proposals and may reacquire a different proper
+port after adoption. Complete regional functions are priced through the coherent
+outside of that epoch; only their completed whole scores compare across ports.
+Masks, regional baselines and owner-local row IDs do not cross typed boundaries.
+
+An epoch's root chart stays immutable while outside and profile owners borrow
+it. Refresh any Current TREE/carriers before creating those owners. After fresh
+selection and complete preview/actual/cold equality, copy the required complete
+function and actual support. Retire numerical borrowers before extending the
+retained chart. Exact incremental repair and prediction equality precede
+structural Current adoption. Keep every candidate and old Source alive until
+their last borrower retires, including an adopted-but-incomplete repair path.
+An unresolved private chart supplies no new incumbent authority.
+
+Adoption starts a new epoch, with a fresh preparation Base and coherent exterior
+against the actual Current. Reusing the retained root chart through its verified
+additive extension contract is distinct from retaining stale per-port evidence.
+Regenerate same-coordinate donor requests when their full alternative families
+change; an old request key is not permanent rejection authority. Revalidate
+canonical completion and all-incoming-port guards against Current.
+
+All operators, port attempts and epochs consume one declared finite lifetime
+allowance. Initialization, abandoned owners, failed trials, copy/growth overlap,
+repair and publication remain paid. Adoption, retirement and operator switching
+never refill WORK, time, attempts, numerical capacities or exploratory quotas.
+Report the actual prefix and policy stop separately from a complete no-winner
+result. No full search-space or future-edit equivalence claim follows.
+
+The first comparison continues the eight latest fragment/diverse d1/d4 primaries
+and compares the old fixed-port policy with the new controller. Freeze commands
+before new scientific runtime. Use independently constructed finite examples
+whose exterior changes after an adoption, then verify every real published
+witness on all original columns and preserve the old grammar payload/span.
+Score gain is an observation, not a required result. This scope does not add
+arbitrary deletion, general canonical completion, lazy outside refinement,
+response matrices or coherent multiport operators.
+
+[Implementation and verification scope](../ogi-phylo-results/grammar-current-continuation.8inm5ata/TASK-PLAN.md).
+
+The controller passes 27 fresh affected caller/profile checks across Release,
+ASan with leak detection and nonrecovering UBSan. Another 27 unchanged native
+kernel/profile results retain their earlier qualification by unchanged source,
+dependency and executable identities. A finite two-port grammar needs a neutral
+addition before a different-port edit becomes strict: the observed sequence
+reaches 3 from 4, or 9 from 12 on three repeated original columns. Independent
+whole-tree enumeration, stored mutation totals and actual UA1/UA3 agree. Every
+complete Current price is independently repriced on original columns; selected
+full-function equality also uses the reviewed actual/cold comparator. Per-price
+Native mask payloads are not logged and are not claimed independently compared.
+
+Three actual Release test failures exposed checker assumptions about the old
+baseline tag, scheduling epochs and pre-bootstrap values. All failing source,
+test, executable and raw artifacts remain preserved; repairs changed only those
+public protocol assertions. Production bytes stayed frozen. The entry Source
+remains caller-borrowed; only owned Current snapshots retire at intermediate
+commits. Scheduling opportunities can advance without adoption or a resource
+refill. Before unsuccessful bootstrap, numeric values can still carry the
+external expected score and grant no new certificate or publication.
+
+All sixteen frozen real-data processes publish independently checked Source/TREE
+pairs. Retained scores remain 11,870/UA0 and 14,244/UA0. Every Current primary
+adopts two exploratory edits at distinct actual ports: d1 uses a FOUR at 912:0
+then a fragment at 915:0; d4 uses fragments at 41:0 then 1603:0. Distinct port IDs
+do not establish disjoint named regions or new response masks. Current mode has
+no response-novelty dictionary report, so those numerical claims remain open.
+
+Three d1 schedules stop incomplete at the shared 100M discovery sub-budget,
+despite using only about 300M of the global 9.6B metered allowance. The remaining
+Current schedules finish their finite opportunity prefixes without a strict
+gain. Actual admitted Q values include d1 11,904 then 11,887 and d4 second-port
+14,486, above the retained incumbent. The synthetic ordering control also shows
+that raw request order can spend both exploratory slots on equal responses.
+Neither more Source alternatives nor a different port alone establishes value.
+
+The next bounded target should improve reuse in Current geometry/carrier
+discovery and the information used to spend neutral opportunities, under fixed
+global and discovery allowances. Reuse requires actual unchanged dependencies;
+a newly attained exterior can change more than the last edited region. Rank
+complete responses using current exterior demand and measured cost, preserve a
+small allowance for unresolved complementary edits, and keep equality as a
+ranking observation rather than a future-edit congruence or pruning certificate.
+Measured port-extraction time totals 4.588–4.742s on d1 and 1.039–1.046s on d4,
+the dominant measured Current subset. Reuse work there is a concrete first
+target. Record the remaining full discovery/outside/geometry wrappers before
+claiming a complete decomposition. Whole process time is complete; several
+Current phase timers are absent or placeholders and cannot be treated as zero.
+
+[Actual outcomes, costs, verification and preserved failures](../ogi-phylo-results/grammar-current-continuation.8inm5ata/RESULTS.md).

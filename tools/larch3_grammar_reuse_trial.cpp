@@ -1,5 +1,7 @@
 #include "larch3_grammar_reuse_experiment.hpp"
 #include <ogi_phylo/dag_fitch_chart_extension.hpp>
+#include <ogi_phylo/sampling.hpp>
+#include <ogi_phylo/native_witness.hpp>
 
 namespace grammar_reuse_experiment {
 namespace {
@@ -21,18 +23,18 @@ bool catalogue_choices(native_grammar_patch_preparation& preparation,const graph
 }
 struct arm_budget {
  ledger owned_total{};ledger& total;ledger selection{selection_cap,0},refresh{refresh_cap,0},novelty{response_novelty::max_work,0};
- uint64_t began{},selection_ns{},selection_began{};const policy& p;bool screening{};
+ uint64_t began{},selection_ns{},selection_began{},ceiling{none},planning_reserve{};const policy& p;bool screening{};
  arm_budget(const policy& value) noexcept:owned_total{value.pair_work,0},total{owned_total},began{clock_ns()},p{value}{}
  arm_budget(const policy& value,ledger& shared,uint64_t start) noexcept:total{shared},selection{shared.remaining(),0},refresh{0,0},novelty{0,0},began{start},p{value},screening{true}{}
  uint64_t available(stage value=stage::actual) const noexcept {
-  if(screening)return total.remaining();
+  if(screening){const auto left=smaller(total.remaining(),ceiling>total.spent?ceiling-total.spent:0);return selection_stage(value)?(left>planning_reserve?left-planning_reserve:0):left;}
   uint64_t reserve=publication_reserve+novelty.remaining();if(value!=stage::refresh)reserve+=refresh.remaining();
   auto left=total.remaining()>reserve?total.remaining()-reserve:0;
   if(selection_stage(value))left=smaller(left,selection.remaining());else if(value==stage::refresh)left=smaller(left,refresh.remaining());return left;
  }
  bool pay(uint64_t work,stage value,error& err) noexcept {
   if(work>available(value))return fail(err,errc::resource_limit,total.spent,"admission phase reservation exhausted");
-  if(!total.debit(work,err))return false;return selection_stage(value)?selection.debit(work,err):value==stage::refresh?refresh.debit(work,err):true;
+  if(!total.debit(work,err))return false;return screening&&value==stage::refresh?true:selection_stage(value)?selection.debit(work,err):value==stage::refresh?refresh.debit(work,err):true;
  }
  bool live(stage value,uint64_t phase_began,error& err) const noexcept {
   if(soft_stop(began,p.common))return fail(err,errc::resource_limit,total.spent,"admission arm soft deadline");
@@ -321,7 +323,11 @@ bool bootstrap_support(const graph& source,dag_fitch_chart& base,roles& memory,b
  if(!valid)return err.code!=errc::none?false:fail(err,errc::resource_limit,receipt.work,"baseline support capture incomplete");
  support=static_cast<buffer<uint64_t>&&>(edges);return true;
 }
+#include "larch3_grammar_reuse_continuation.hpp"
 } // namespace
+bool execute_current(const graph& source,const graph& witness,const policy& p,roles& memory,extra_roles& extra,uint64_t began,report_file& out,error& err) noexcept {
+ return run_current(source,witness,p,memory,extra,began,out,err);
+}
 namespace {
 void screen_binding_event(report_file& out,const char* phase,const port_plan& plan,uint64_t port_index,bool shared,
  const native_grammar_patch_preparation_report& report,uint64_t revision_before,uint64_t revision_after,uint64_t delta,bool complete,bool retired) noexcept {

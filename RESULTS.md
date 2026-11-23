@@ -23353,3 +23353,38 @@ generation, but final primary rounds retain four/twelve exact worsening CHANGED
 candidates excluded by the two-exploration quota. These are bounded policy
 outcomes, not structural exhaustion or an equal-efficacy speed benchmark.
 [Full results, costs, qualification and next direction](../ogi-phylo-results/grammar-interior-fragments.0mvfei7r/RESULTS.md).
+
+
+## Current-aware mixed-operator/port continuation — 2026-11-23
+
+Opt-in `--continuation current` now executes one cumulative-budget search over
+FOUR, donor JOIN and donor FRAGMENT proposals. Fresh Current-specific exterior
+and profile owners retire before incremental repair of the retained exact root
+chart. Exact prediction agreement precedes Source adoption; original borrowed
+Source and later owned snapshots have distinct retirement scopes. Default off
+remains available. Epochs are scheduling opportunities, not necessarily new
+Source generations.
+
+27 fresh caller/profile combinations pass Release, ASan/leak and nonrecovering
+UBSan; 27 unchanged native-kernel/profile results retain prior qualification.
+The finite interaction control reaches 4→3 and weighted 12→9, with actual UA1/3,
+all complete Current prices checked independently on original columns and the
+final finite Source languages exhaustively enumerated. Three Release failures
+were preserved and repaired only in public checker-schema assumptions; all five
+production files stayed frozen throughout runtime.
+
+All sixteen predeclared latest-input comparisons publish independently verified
+Source/TREE pairs. Retained scores remain d1 11,870/UA0 and d4 14,244/UA0. Every
+Current primary makes two exploratory additions at distinct ports: d1 selects a
+FOUR at 912:0 then a fragment at 915:0; d4 selects fragments at 41:0 then 1603:0.
+No strict real-data gain is established. Three d1 schedules exhaust the shared
+100M discovery sub-budget and remain incomplete; the total 9.6B allowance is not
+the binding cap. Other schedules complete only their declared finite prefixes.
+
+Current process wall is 7.786–7.887s on d1 and 3.624–3.676s on d4, versus
+2.521–2.571s and 2.171–2.221s for off controls. These are single observations
+with different prefixes, scheduling and bootstrap charging; no equal-efficacy
+or general speed claim follows. Full process time is measured, while Current
+phase wall coverage is partial; missing/placeholder times are not zero CPU.
+
+[Actual scope, evidence and next frontier](../ogi-phylo-results/grammar-current-continuation.8inm5ata/RESULTS.md).

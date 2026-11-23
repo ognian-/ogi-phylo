@@ -477,6 +477,39 @@
 // family), so different fragment forms cannot alias a prior accepted key.
 // Every regenerated request still joins by arm+round+raw_recipe; the SAME raw
 // number in another round/pool is not identity. No new row/lease authority.
+// Current continuation v1: --continuation off|current (default off). Current
+// requires directed+four+demand+productive+shared and excludes screen-only.
+// One arm current_mixed; outputs PREFIX.current_mixed.{family,context}.pb.
+// Family is committed Current; context is retained BEST verified whole TREE.
+// One WORK cap=checked(screen_work+pair_work), one soft horizon=checked(2*scan_ns)
+// from entry. All assignment/verification cells, bootstrap/chart/copies,
+// discovery, trials, builds, repair, failed prefixes and publication are paid.
+// Input IO bytes are separate. Discovery shares one discovery_work subcap.
+// Lifetime caps: <=port_probes<=32 matched probes, <=max_ports<=4 promotions,
+// <=min(bank,max_ports) commits,2336 preparation operations,2 exploratory TOTAL;
+// aggregate bank states/products=max_ports*1M,choices=max_ports*4M.
+// One numeric promotion per epoch; probe/WORK/state shares reserve remaining
+// opportunities. Epoch order rotates the ranked Current port prefix and skips
+// the immediately preceding numeric port while an alternative is available.
+// Latest accepted attained TREE supplies geometry, even after worse enrichment;
+// retained best support stays separate. This is bounded heuristic coverage.
+// Mixed request prefix60 FOUR+100 JOIN+96 FRAGMENT (<=256); whole15-/3-form
+// batches. Round-robin starts join,four,fragment or fragment,four,join according
+// to donor_operator; every cheap gate considers all available operators before
+// continuing one stream. Numeric seeds are unchanged exact full-R best4 Q/ID.
+// Candidate rank is exact Q then mixed ordinal; max2 nonimproving TOTAL.
+// Captured catalogue/union flags persist; fragments never gain union authority.
+// Retained exact chart is immutable inside each epoch. Copy complete refreshed
+// preview/actual/cold functions,H and actual support, then retire bank/outside
+// BEFORE extend_source/solve. Hold prep pending,oldCurrent,candidate. Check root
+// ==min(V,Q), then prep.adopt; no bank.accept_pending. Destroy prep before old
+// Current. Adopted incomplete chart resets before candidate dies. Fresh owners
+// bind exact Current observations/patterns; no row/context/Q lease crosses epochs.
+// JSONL continuation_* records and exact field schemas are frozen separately in
+// PUBLIC-CONTINUATION-v1.md. Existing numeric records join by enclosing epoch+
+// port,round=epoch,arm=current_mixed,raw_recipe; request tuples include all3 donors
+// and form. Global21 budget/retirement records remain unchanged. Defaults off
+// preserve the qualified controller. No global exhaustion/forced gain claim.
 namespace grammar_reuse_experiment {
 using namespace grammar_experiment;
 enum class structural_screen_mode : uint8_t {materialize,preflight,paired};
@@ -488,6 +521,7 @@ enum class preparation_mode : uint8_t {per_port,shared};
 enum class root_union_mode : uint8_t {refuse,local};
 enum class donor_operator_mode : uint8_t {join,fragment};
 enum class donor_catalogue_mode : uint8_t {balanced,diverse};
+enum class continuation_mode : uint8_t {off,current};
 struct policy {
  options common{};
  uint64_t max_ports{4},screen_work{3200000000ULL},pair_work{6400000000ULL};
@@ -499,6 +533,7 @@ struct policy {
  port_selection ports{port_selection::first};uint64_t port_probes{32};
  preparation_mode preparation{preparation_mode::per_port};root_union_mode root_union{root_union_mode::refuse};
  donor_operator_mode donor_operator{donor_operator_mode::join};donor_catalogue_mode donor_catalogue{donor_catalogue_mode::balanced};
+ continuation_mode continuation{continuation_mode::off};
  native_grammar_port replay{};
 };
 struct extra_roles {
@@ -539,6 +574,9 @@ const char* root_action_name(native_grammar_patch_root_action) noexcept;
 const char* donor_operator_name(donor_operator_mode) noexcept;const char* donor_catalogue_name(donor_catalogue_mode) noexcept;
 void preflight_fields(json_row&,const native_grammar_patch_preflight_report&) noexcept;
 // New admission modes are implemented in the separate compiled caller unit.
+bool execute_current(const graph&,const graph&,const policy&,roles&,extra_roles&,uint64_t,report_file&,error&) noexcept;
+bool current_ports(const graph&,const graph&,const dag_fitch_chart&,const policy&,roles&,ledger&,uint64_t,uint64_t,uint64_t,
+ buffer<port_plan>&,uint64_t&,uint64_t&,bool&,report_file&,error&) noexcept;
 bool execute_admission(const graph&,const graph&,dag_fitch_chart&,const buffer<dag_fitch_chart_pattern_descriptor>&,
  const policy&,roles&,extra_roles&,uint64_t,report_file&,error&) noexcept;
 void patch_event(report_file&,const char*,uint64_t,uint64_t,const native_grammar_patch_report&,uint64_t,const error&) noexcept;

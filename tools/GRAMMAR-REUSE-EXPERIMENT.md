@@ -391,3 +391,61 @@ existing record, `source_id` and historical Base provenance;
 `pending_view.nodes[i].genome_origin` describes that chosen actual node. Equal
 absolute genomes do not make these provenance IDs interchangeable. Complete
 actual families and old-record preservation remain required for reuse.
+
+### Current-aware mixed continuation
+
+`--continuation current` opts into one in-process `current_mixed` arm. The
+default `off` retains the fixed-port experiment. Current requires four-block,
+directed, demand, productive and shared modes; paired or screen-only execution
+is rejected. Outputs are `PREFIX.current_mixed.family.pb` and
+`PREFIX.current_mixed.context.pb`. The latter is the verified retained best,
+even when the most recently attained exploratory TREE is worse.
+
+Current mode mixes up to 60 four-block, 100 donor-join and 96 donor-fragment
+requests, interleaving available streams. The captured donor-operator flag
+chooses the starting order: join/four/fragment or fragment/four/join. Exact
+completed Q, then mixed raw ordinal, ranks the observed prefix. The next epoch
+re-discovers proper ports against the latest attained coherent TREE. Rotation
+and deferral of the preceding numerical port provide other-port opportunities;
+this remains a finite geometry heuristic.
+
+One checked WORK allowance is screen-work plus pair-work; one soft horizon is
+twice scan-seconds from entry, including loading time. At defaults these are
+9.6B metered units and 60s. At most 32 matched probes, four numerical promotions,
+four commits, 2,336 preparation operations and two exploratory commits are
+shared across the invocation. With fewer configured ports or bank entries the
+corresponding capacities shrink. States/products are at most four million each,
+choices sixteen million. Initialization, abandoned owners, copies, repair and
+publication do not refill any capacity. Current charges bootstrap numerical
+work to that same total; the off control retains its historical separate common
+setup, so the policies do not establish equal-work or equal-efficacy timing.
+
+Each epoch borrows the retained exact chart through fresh Current-specific
+outside/profile owners. Copy the selected full function and actual support,
+then retire these numerical borrowers before incremental root repair. Exact
+`min(V,Q)` agreement precedes Current adoption. Retire preparation before its
+old Base graph. A failed adopted private chart retires before its candidate;
+the owned proven incumbent remains separate. No earlier port price, context row
+or request-key skip grants authority in a later epoch.
+
+Read continuation policy, epoch, request, frame-close, repair, commit and summary
+records together. Port-end work is an interval delta; frame-close work and
+attempts are numerical-bank lifetime snapshots, already paid. Epoch-end
+global-work and preparation attempts are cumulative. Matched discovery probes
+can exceed the number of gated port intervals. WORK counts metered numerical,
+control and copy work; bounded IO/type/structural validations remain in measured
+wall cost without fabricated operation counts. Unknown/capped work is not a
+rejection or exhaustion certificate. Current may publish an unchanged retained
+baseline even without a qualifying port.
+
+An unsuccessful bootstrap can leave `initial_value` and `final_value` equal to
+the captured caller `expected_score`. These are external expectations, not new
+Native score certificates: epochs/commits are zero, completion and exact-chart
+flags are false, and no verified publication exists. A later failed repair can
+instead leave a previously certified retained value intact. Read those states
+separately. The first committed transition also keeps the borrowed entry Source
+alive; `old_source_retired` applies to preceding owned Current snapshots.
+Scheduling epochs can advance without adoption, with the same Current
+generation and dimensions and with all resource counters still spent.
+
+[Public contract and declared comparison](../../ogi-phylo-results/grammar-current-continuation.8inm5ata/TASK-PLAN.md).
