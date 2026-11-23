@@ -276,12 +276,82 @@
 // refused attempts can stop before later tags. Build-call counters include
 // attempted Native calls; clone counters count finalized nonempty Source
 // outputs even if a later validation/completion flag is false.
+// Productive multi-port screening: --port-selection first|productive defaults
+// first; --port-probes N(1..32, default32) applies only to productive. Productive
+// requires directed+four+demand|paired. Existing --screen-ports N<=4 caps NUMERIC
+// promotions; first-mode semantics and defaults are unchanged. Geometry-first
+// catalogue/ordering and exact W membership determine the matched-port prefix
+// independently of Q. Per port ONE preparation owner runs a cheap HEURISTIC: roots<=32,
+// first<=4 actualID seeds, first seed anchor, donor families/pairs<=256, preflight
+// first<=32 pairs until a COMPLETE changed decision. No bank/outside or Source
+// graph is created by this cheap gate. False positives/negatives relative to the
+// true demand pool are possible; this is not a closure or optimality proof.
+// Promote the first<=screen-ports positives, incrementing promotion BEFORE any
+// outside/bank initialization, including capped/unavailable initialization.
+// Regenerate the unchanged exact best4-Q seed donor pool and price new pairs'
+// COMPLETE full-R functions/H. Supported changed + exact Q is eligible even if
+// Q>=V. Select the lowest observed WHOLE joined Q, ties parent/clade/root IDs;
+// never compare regional B or masks across ports. Unknown prefixes remain
+// unresolved even when a complete observed value ranks. No candidate Source,
+// cold chart or repair chart is constructed in the screen.
+// Discovery100M and ONE persistent screen3.2B WORK/30s include all initialization,
+// catalogues, preflight, numeric calls, copied profiles and refused prefixes.
+// Attempt cap =34*port-probes +290*screen-ports (max2248); per-port max324.
+// Bank per-port caps remain1M states/1M products/4M choices; aggregate caps are
+// screen-ports times those values (max4M/4M/16M), and counters never refund on
+// owner retirement. Terminal bank caps end that port; no same-port reset/refill.
+// Existing21 roles are reused serially. Cheap+numeric share ONE preparation;
+// all port owners retire before the next. Only port/request/scalar evidence is
+// retained. Both arms reacquire the ONE chosen port with fresh Current owners;
+// no screen leases/context ordinals grant adoption or rejection authority.
+// None follows existing no-qualifier/no-output semantics. Interior-fragment
+// fallback is NOT implemented or inferred from unknown/bounded negative data.
+// New JSONL (types U/B/S as above): port_selection_policy S mode,prefilter_seeds,
+// numeric_seeds; U port_probes,numeric_port_cap,cheap_pair_cap,root_cap,seed_cap,
+// family_cap,pair_cap,screen_work,screen_soft_ns,aggregate_attempt_cap,
+// aggregate_state_cap,aggregate_product_cap,aggregate_choice_cap;
+// B heuristic_gate(true),global_closure_claim(false),source_constructed(false).
+// port_probe_begin/end: U port_index,parent,clade. prefilter_description:
+// U port_index,raw_recipe,work,copy_bytes,ns,error,rejection_code,rejection_offset;
+// S decision,rejection_reason; B complete,unknown,source_constructed(false).
+// productive_port_probe: U port_index,parent,clade,exact_Q,work,ns,attempts,
+// states,products,choices; B structural_changed,promoted,exact_value_available,
+// prefix_complete,unknown,source_constructed(false). exact_Q=UINT64_MAX if absent.
+// productive_screen_summary: U matched_ports,promoted_ports,unknown_ports,
+// attempts,states,products,choices; B selected,incomplete,global_closure_claim(false).
+// selected_port adds U screen_exact_Q and B screen_evidence_not_authority(true).
+// All inherited directed/trial numeric records between port_probe_begin/end
+// use S arm="productive_screen", round=0. Seed raw_recipe indexes that port's
+// numeric root catalogue (0..31); scan raw_recipe indexes regenerated numeric
+// directed_request rows (0..255). Those namespaces do not identify cheap pairs.
+// Cheap catalogues use kind=prefilter_catalogue with the directed_catalogue
+// field types and stage=roots|donors. prefilter_description includes its full
+// request tuple; its raw_recipe indexes the cheap donor catalogue (prefix<=32).
+// No numeric trial tags appear for a nonpromoted port. Every PROMOTED port
+// emits arm_profile_bank_final before port_probe_end; available=false is valid
+// if outside/bank initialization refused. Snapshot and context rows are local
+// to that probe, never reusable by the chosen arm.
+// productive_port_probe, when emitted, is INSIDE its matching port_probe_begin
+// and port_probe_end, after any bank-final snapshot and before port_probe_end.
+// Fatal semantic/invariant failures may omit the result row; they do not move
+// it outside the probe scope. Ordinary completed/capped probes emit the row.
+// Existing port_match(catalogue,parent,clade,carrier,matched,work,error) remains
+// explicit. Productive selected_port also gives parent,clade,source_root,
+// witness_carrier,leaves and its exact screen value; it corresponds to a matched
+// port_match and a productive_port_probe with exact_value_available=true.
+// Complete bounded none gives summary.qualified=false,stop=no_qualifying_port
+// and no outputs. Unknown/resource-limited none gives stop=screen_cap and no
+// outputs. Incomplete screen status is preserved even if an exact observation
+// permits choosing a port; it never becomes a global no-novelty proof.
+// Such a chosen productive run exposes summary.screen_incomplete=true and
+// complete=false even if its arm-level exactness/publication checks complete.
 namespace grammar_reuse_experiment {
 using namespace grammar_experiment;
 enum class structural_screen_mode : uint8_t {materialize,preflight,paired};
 enum class grammar_producer : uint8_t {three,four};
 enum class admission_mode : uint8_t {legacy,structural,demand,paired};
 enum class proposal_generation : uint8_t {fixed,directed};
+enum class port_selection : uint8_t {first,productive};
 struct policy {
  options common{};
  uint64_t max_ports{4},screen_work{3200000000ULL},pair_work{6400000000ULL};
@@ -290,6 +360,7 @@ struct policy {
  grammar_producer producer{grammar_producer::three};
  admission_mode admission{admission_mode::legacy};
  proposal_generation generation{proposal_generation::fixed};
+ port_selection ports{port_selection::first};uint64_t port_probes{32};
  native_grammar_port replay{};
 };
 struct extra_roles {
@@ -305,8 +376,17 @@ struct port_plan {
 };
 struct screen_result {
  port_plan selected{};uint64_t matched_ports{},examined_ports{},changed{},attempted{},discovery_work{},work{},ns{};
+ uint64_t exact_screen_value{none};
  bool qualified{},capped{},deadline{},geometry_prefix_capped{};
 };
+struct productive_screen_totals {uint64_t attempts{},states{},products{},choices{},promoted{},unknown_ports{};};
+struct productive_port_result {
+ native_grammar_patch_request request{};uint64_t value{none},work{},ns{},attempts{},states{},products{},choices{};
+ bool structural_changed{},promoted{},exact{},prefix_complete{},unknown{};
+};
+bool probe_productive_port(const graph&,const dag_fitch_chart&,const buffer<dag_fitch_chart_pattern_descriptor>&,
+ const port_plan&,uint64_t,const policy&,roles&,extra_roles&,ledger&,productive_screen_totals&,uint64_t,
+ productive_port_result&,report_file&,error&) noexcept;
 bool parse_cli(int,char**,policy&) noexcept;void usage_cli() noexcept;
 const char* producer_name(grammar_producer) noexcept;
 uint64_t minimum_changes(const policy&) noexcept;uint64_t minimum_outside_rows(const policy&) noexcept;
@@ -342,7 +422,7 @@ class response_novelty {
  bool known() const noexcept {return available_;}
 };
 bool screen(const graph&,const graph&,const dag_fitch_chart&,const policy&,roles&,extra_roles&,
- native_grammar_outside&,screen_result&,report_file&,error&) noexcept;
+ native_grammar_outside&,screen_result&,report_file&,error&,const buffer<dag_fitch_chart_pattern_descriptor>* patterns=nullptr) noexcept;
 struct cold_local {
  graph local;buffer<uint64_t> nodes,edges,active,terminals;buffer<uint8_t> masks;
  dag_fitch_chart chart;dag_fitch_chart_metrics metrics{};uint64_t root{none};

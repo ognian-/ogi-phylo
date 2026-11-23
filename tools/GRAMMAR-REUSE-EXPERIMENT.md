@@ -242,3 +242,85 @@ numeric price; its `UINT64_MAX` value is a sentinel, not a poor completed score.
 The `generation_summary` clone difference counts actual constructed outputs;
 different generated spaces or zero eligible proposals do not establish a timing
 or score-yield improvement. [First bounded d1/d4 results](../../ogi-phylo-results/grammar-demand-donors.allykni7/RESULTS.md).
+
+## Productive port selection
+
+`--port-selection productive` extends directed generation to a bounded port
+screen. The default `--port-selection first` retains the previous behavior.
+Productive selection requires `--producer four --generation directed` and
+`--admission demand|paired`.
+
+The two limits have different purposes:
+
+| Option | Productive-screen meaning |
+|---|---|
+| `--port-probes N` | Inspect at most N ranked, witness-matched proper ports; 1–32, default 32. |
+| `--screen-ports N` | Spend numerical work at at most N structurally promoted ports; 1–4, default 4. |
+| `--geometry-limit N` | Retain the first N eligible catalogue ports before ranking; at most 256. |
+
+The cheap gate uses the first four actual-ID roots from a bounded root catalogue,
+then preflights a prefix of at most 32 donor pairs. Only a complete supported new
+join promotes a port. This is a heuristic prefilter: it can disagree with the
+subsequent demand-selected pool. A flat prefilter does not establish that all
+possible or demand-selected donor proposals are represented.
+
+Each promoted port regenerates the existing exact best-four-Q seed pool and
+prices complete supported new regional functions through its own full outside
+response. Whole completed Q values can be compared across ports; regional
+baselines and masks cannot. The smallest observed Q selects one port, including
+an exploratory price that is no better than the incumbent. Promotion counts
+before numerical initialization, so failed or capped initialization consumes the
+same finite promotion limit.
+
+Screening constructs no proposal Source. It charges one persistent screen WORK
+and time allowance, including preparation, known refusals, profile copies and
+numerical queries. Per-port owners retire before the next probe. Preparation
+attempts are bounded by `34*port-probes + 290*screen-ports`, at most 2,248;
+aggregate bank states/products/choices are bounded by the numerical-port limit
+times the existing 1M/1M/4M limits. Retirement never refunds these counts.
+
+The selected arm reacquires its port with fresh owners and performs the existing
+Current refresh, whole-function comparison, root repair and retained-best
+publication checks. Screen prices and row ordinals carry no adoption authority.
+The batch keeps that one port; switching ports after adoption would require new
+outside frames against Current.
+
+With independently verified input score U:
+
+```sh
+larch3-grammar-reuse-experiment SOURCE.pb WITNESS.pb REPORT.jsonl \
+  --output-prefix OUTPUT --producer four --generation directed --admission demand \
+  --port-selection productive --port-probes 32 --screen-ports 4 \
+  --expected-score U --min-leaves 16 --max-leaves 128 --geometry-limit 256 --bank 8
+```
+
+`port_probe_begin/end` delimit port evidence. Numeric records inside use
+`arm=productive_screen`, `round=0`; seed ordinals index numerical root probes,
+and scan ordinals index that port's numerical `directed_request` pool. Cheap
+`prefilter_catalogue` and `prefilter_description` use their separate namespace.
+Every numerical promotion emits a final bank snapshot, including unavailable
+initialization. Read `productive_port_probe`, `productive_screen_summary`,
+truncation and unknown fields together. A complete empty screen gives
+`no_qualifying_port`; an unresolved empty screen gives `screen_cap`. Both retain
+the existing no-qualifier contract with no newly published files.
+
+Within a probe, `patch_preparation` with `phase=productive_initialize` reports
+preparation initialization; count either `work` or `work_delta` once.
+`screen_outside` reports promoted outside initialization, including incomplete
+attempts. There is no separate bank-initialization row: an available final bank
+snapshot includes that cumulative work. An unavailable snapshot contributes no
+known amount, rather than proving that bank initialization cost nothing.
+
+`trial_function.work` is a per-record ledger delta for bank trial preparation
+plus owned full-function capture/copy. `trial_value.work` is the following
+per-record H-query delta. Final bank work is cumulative and overlaps function
+work. A conservative per-probe lower bound is preparation initialization,
+catalogues and descriptions, plus outside initialization, all H deltas, and
+the larger of cumulative bank work or summed function work. Other charged loops
+and copies can increase the total; this is not an equality. Common Base, TREE
+capture and discovery costs are outside the probe and remain paid separately.
+
+Screen probes emit no candidate `patch`, cold-local chart, profile-comparison,
+admission/root-commit, response-novelty or publication records. Those belong to
+the later execution arms. `patch_preparation/productive_initialize` is allowed;
+its name does not imply Source construction.

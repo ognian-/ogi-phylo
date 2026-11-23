@@ -23263,3 +23263,41 @@ Next: bounded port screening for supported complementary novelty, then an
 interior fragment operator if missing proper subclades remain the limitation.
 [Protocol, costs, qualification and independent checks](../ogi-phylo-results/grammar-demand-donors.allykni7/RESULTS.md),
 [direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md), [caller](tools/GRAMMAR-REUSE-EXPERIMENT.md).
+
+
+## Productive grammar interface discovery — 2026-11-23
+
+Implemented an opt-in bounded multi-port screen. Cheap complete changed
+preflight gates numerical work at up to four ports; exact full-region outside
+prices choose one port for the existing verified Current-relative batch.
+The first-ID gate is explicitly heuristic. Shared work/time/admission limits
+survive per-port retirement, screen values grant no adoption authority, and
+screening constructs no proposal Source. Defaults and library code are unchanged.
+
+The independent fixture reaches 2 from default-first 3 by selecting a later
+productive region. All 18 affected Release/ASan-leak/UBSan CLI test/profile
+combinations pass, including bounded noqualifier and incomplete promoted
+initialization. Pre-execution review strengthened through-price, full coverage,
+authority/order and nonrefunded-counter assertions; no runtime/build failure
+occurred and numerical expectations were held.
+
+All eight latest d1/d4 branches are continued explicitly. D1's four 32-port
+screens find no supported new request in the tested heuristic pool and publish
+nothing. Their unchanged 11,870/UA0 inputs retain prior qualification by exact
+hashes. D4's four screens find two supported ports and three changed-production prices:
+14,261/14,249 at 923:0 and 14,264 at 922:1. Each chooses 923:0's 114-leaf region,
+adopts one exploratory production and gains one new response mask. Afterward,
+the previously supported 14,261 alternative becomes canonical-unsupported;
+that compatibility limit is distinct from absent proper clades. All four new
+Source/TREE publications independently retain 14,244/UA0 and pass original-column
+states/reference/literal/member/old-span checks. No score gain or new d1
+independent scalar check is claimed.
+
+Whole-process walls are 2.02–2.17s/3.12–3.17s; screen cost is 1.53–1.66s.
+Repeated preparation takes 1.37–1.43s, versus about 1.1/0.09ms for d4 numeric
+function/H work. Next: amortize immutable Source facts across ports, and design
+bounded canonical-family union with complete functions/affected-cone repair.
+Missing-clade fragments remain a separate generation candidate; the conditional
+fragment was not activated here. Heuristic/truncated pools imply no exhaustion.
+[Protocol, full costs, branch artifacts, qualification and verification](../ogi-phylo-results/grammar-productive-ports.8h7s72iz/RESULTS.md),
+[direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md), [caller](tools/GRAMMAR-REUSE-EXPERIMENT.md).

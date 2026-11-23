@@ -726,3 +726,77 @@ alone cannot create those subclades. Treat canonical-unsupported pairs separatel
 from score rejections; shared-cell completion still requires a separate design.
 
 [Actual results, complete costs, continued branches and verification](../ogi-phylo-results/grammar-demand-donors.allykni7/RESULTS.md).
+
+## Productive interface discovery — 2026-11-23
+
+The opt-in productive port screen extends discovery beyond the first geometric
+qualifier. It inspects a bounded ranked witness-member prefix, uses cheap
+preflight to find supported new donor joins, and spends exact outside/profile
+work on at most four promoted ports. The cheap first-ID seed pool is explicitly
+a heuristic: it may disagree with the subsequent exact best-four-Q seed pool.
+The latter is regenerated before complete new-pair functions are priced.
+
+Only whole completed Q values are comparable across ports. The smallest observed
+value selects one interface, including non-improving exploratory values; no
+regional baseline or partial-mask shortcut supplies a cross-port price. A known
+exact observation can rank while other prefixes remain unresolved. Unknown,
+represented, canonical-unsupported and truncated scopes remain distinct.
+
+One persistent screen work/time scope pays initialization, validation, refused
+prefixes, copies and numerical queries. A promotion counts before numerical
+initialization. Fixed aggregate attempt/state/product/choice limits survive
+per-port retirement. Probe owners share no numerical leases with execution:
+the selected port is reacquired by the existing Current-relative fixed-port
+batch, with full function, root and retained-best publication checks. Screening
+does not construct proposal Sources or change the default port policy.
+
+This delivery selects one port per batch. A controller that switches interfaces
+after adoption must rebuild their exact outside responses against Current;
+old exterior profiles do not establish completeness after grammar enrichment.
+An interior fragment remains a separately bounded extension if actual discovery
+results motivate creating missing proper clades.
+
+[Frozen scope, eight continued branches and measurement protocol](../ogi-phylo-results/grammar-productive-ports.8h7s72iz/TASK-PLAN.md),
+[caller contract](tools/GRAMMAR-REUSE-EXPERIMENT.md).
+
+The independent nested fixture passes default-first score 3 versus the later
+productive region's score 2, including a bounded probe-limit control and
+incomplete promoted initialization. All 18 affected CLI test/profile combinations
+pass Release, ASan/leaks and UBSan; unchanged core suites retain their previous
+qualification. Review strengthened exact new through-price, function coverage,
+authority ordering and nonrefunded counter assertions before execution.
+
+All eight frozen real runs complete. Each d1 branch inspects 32 witness-member
+ports and finds only 38 represented/three canonical-unsupported cheap requests;
+it publishes nothing and retains its previously qualified 11,870/UA0 input.
+Each d4 branch finds two supported ports. Three changed-production prices are 14,261 and
+14,249 at 923:0, and 14,264 at 922:1. Selection chooses 923:0's 114-leaf region,
+then fresh execution admits one exploratory production with one new mask vector.
+The complete root remains 14,244/UA0. Four new d4 Source/TREE pairs independently
+pass every original column, observations/reference, literals, membership and
+old-span checks. A changed production need not have a distinct transfer function
+or topology; the selected new mask is the concrete response-novelty evidence.
+No new d1 scalar result or real score gain is claimed.
+
+Regeneration exposes a concrete compatibility limit: after the 14,249 addition,
+the alternative previously priced 14,261 becomes canonical-unsupported because
+the shared key lacks its whole-family alternative. The chosen key is used and
+the remaining pair represented, so only one exploration occurs despite an
+allowance of two. This is a canonical-union/repair question distinct from creating
+missing proper clades. Completing such a cell requires an explicit span edit,
+full enlarged functions and affected-cone repair; current refusal remains sound.
+
+Whole-process wall is 2.02–2.17s for d1 and 3.12–3.17s for d4. Screening costs
+1.53–1.66s, of which 32 repeated preparations consume 1.37–1.43s. D4's numerical
+function/H work is approximately 1.1/0.09ms. This identifies a practical
+architecture target: share immutable validation, named-leaf/shape/genome and
+canonical facts within one Source epoch, retaining small fresh per-port state
+and explicit Current invalidation, ownership and growth/copy accounting.
+
+The initial conditional fragment branch was not activated because discovery is
+productive on real d4. Missing-proper-clade three-family/two-join fragments remain
+a separate bounded generation candidate, without a diagnosis of missing clades
+from these results. Cross-port joint edits require new coherent outside frames
+and an affected-cone contract. The heuristic gate and all root/family/pair/port
+prefixes still preclude exhaustion or unrestricted optimality claims.
+[Actual evidence and next scope](../ogi-phylo-results/grammar-productive-ports.8h7s72iz/RESULTS.md).
