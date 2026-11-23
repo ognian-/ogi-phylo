@@ -156,13 +156,19 @@ bool parse_cli(int argc,char** argv,policy& p) noexcept {
   if(!strcmp(key,"--bank")){p.common.bank=n;bank_supplied=true;}else if(!strcmp(key,"--min-leaves")){p.common.min_leaves=n;minimum_supplied=true;}else if(!strcmp(key,"--max-leaves"))p.common.max_leaves=n;
   else if(!strcmp(key,"--geometry-limit"))p.common.discovery_limit=n;else if(!strcmp(key,"--screen-ports"))p.max_ports=n;else if(!strcmp(key,"--port-probes"))p.port_probes=n;else if(!strcmp(key,"--screen-work"))p.screen_work=n;
   else if(!strcmp(key,"--pair-work"))p.pair_work=n;else if(!strcmp(key,"--discovery-work"))p.common.discovery_work=n;
+  else if(!strcmp(key,"--call-work"))p.call_work=n;else if(!strcmp(key,"--publication-reserve-work"))p.publication_reserve_work=n;
+  else if(!strcmp(key,"--selection-work")){p.selection_work=n;p.selection_work_explicit=true;}
+  else if(!strcmp(key,"--selection-seconds")){if(!finite(n)||!checked_mul(n,1000000000,p.selection_ns))return false;p.selection_time_explicit=true;}
+  else if(!strcmp(key,"--refresh-work")){p.refresh_work=n;p.refresh_work_explicit=true;}
   else if(!strcmp(key,"--chart-work"))p.common.chart_work=n;else if(!strcmp(key,"--local-work"))p.common.local_work=n;else if(!strcmp(key,"--outside-work"))p.common.outside_work=n;
   else if(!strcmp(key,"--expected-score"))p.common.expected_score=n;else if(!strcmp(key,"--scan-seconds")){if(!checked_mul(n,1000000000,p.common.scan_ns))return false;}else return false;
  }
  if(p.producer==grammar_producer::four&&!minimum_supplied)p.common.min_leaves=16;
  if(p.admission!=admission_mode::legacy&&!bank_supplied)p.common.bank=8;
- uint64_t continuation_work{},continuation_ns{};
- return (p.continuation!=continuation_mode::current||
+ uint64_t continuation_work{},continuation_ns{},reserve{};
+ return finite(p.call_work)&&finite(p.publication_reserve_work)&&finite(p.selection_work)&&finite(p.selection_ns)&&finite(p.refresh_work)&&
+  checked_add(p.publication_reserve_work,response_novelty::max_work,reserve)&&checked_add(reserve,p.refresh_work,reserve)&&
+  (p.continuation!=continuation_mode::current||
    (p.generation==proposal_generation::directed&&p.producer==grammar_producer::four&&p.admission==admission_mode::demand&&
     p.ports==port_selection::productive&&p.preparation==preparation_mode::shared&&!p.screen_only&&
     checked_add(p.screen_work,p.pair_work,continuation_work)&&finite(continuation_work)&&
@@ -191,8 +197,24 @@ void usage_cli() noexcept {fputs("usage: larch3-grammar-reuse-experiment SOURCE 
  "  --min-leaves N (>=4; defaults three4/four16), --max-leaves N (<=128)\n"
  "  --discovery-work N (100M), --screen-work N (3.2B), --pair-work N (6.4B), --scan-seconds N (30 each phase)\n"
  "  Current continuation shares checked screen+pair WORK and twice scan-seconds from entry; no phase refill.\n"
+ "  --call-work N (200M), --publication-reserve-work N (200M within the same total; not a Fitch cap)\n"
+ "  --selection-work N (fixed1.2B; omitted Current inherits total), --selection-seconds N (fixed10; omitted Current inherits horizon)\n"
+ "  --refresh-work N (fixed400M; omitted Current inherits total); explicit phase caps remain cumulative.\n"
+ "  New budget values are positive finite uint64; seconds and publication+novelty+refresh reserve sums are checked.\n"
  "  --chart-work N (200B), --local-work N (200M), --outside-work N (200M per screened port), --expected-score N (11870)\n"
  "Frozen qualifier: three outside>=2/changes>=4; four outside>=1/changes>=1. No score-based selection.\n",stderr);}
+bool setup_chart(const graph& source,dag_fitch_chart& chart,memory_budget& owner,memory_budget& scratch,
+ const options& opt,dag_fitch_chart_metrics& metrics,report_file& out,const char* label,error& err) noexcept {
+ const auto began=clock_ns();
+ const bool okay=chart.initialize(source,source,owner,scratch,chart_limits(opt.chart_work),metrics,err)&&
+  metrics.initialized&&chart.solve(scratch,metrics,err);
+ chart_report(out,label,none,metrics,clock_ns()-began,metrics.work);
+ if(!okay||!metrics.initialized||!metrics.completed||!metrics.optimal||!metrics.pattern_descriptors_ready)
+  return err.code!=errc::none?false:fail(err,errc::resource_limit,metrics.work,"setup exact Source chart incomplete");
+ if(metrics.best_score>opt.expected_score)
+  return fail(err,errc::invalid_graph,metrics.best_score,"exact Source minimum exceeds verified input witness");
+ return true;
+}
 void extra_roles::report(report_file& out) const noexcept {
  const memory_budget* all[]={&preparation,&profiles,&novelty};const char* names[]={"patch_preparation","profile_bank","response_novelty"};
  for(unsigned i=0;i<3;++i){json_row row{out.stream,out.okay,"budget"};row.s("role",names[i]);row.u("limit_bytes",all[i]->limit());row.u("current_bytes",all[i]->current());row.u("peak_bytes",all[i]->peak());row.u("copy_bytes",all[i]->tracked_copy_bytes());}
@@ -254,7 +276,7 @@ bool run_screen_arm(const graph& source,const port_plan& plan,uint64_t port_inde
  for(uint64_t i=0;i<plan.raw_count&&result.changed<p.common.bank;++i){if(soft_stop(began,p.common)||!work.remaining()){result.capped=true;break;}
   auto& decision=result.decision[result.attempts++];decision.request=plan.raw[i];native_grammar_patch_preflight_report predicted{};
   if(mode==structural_screen_mode::preflight){
-   const auto before=observed.work;const bool probed=preparation.preflight(*current,plan.raw[i],memory.query,predicted,err,{},smaller(200000000,work.remaining()));const auto cause=err;error inspection{};
+   const auto before=observed.work;const bool probed=preparation.preflight(*current,plan.raw[i],memory.query,predicted,err,{},smaller(p.call_work,work.remaining()));const auto cause=err;error inspection{};
    if(!preparation.inspect(observed,inspection)){err=inspection;return false;}if(observed.work<before||!work.debit(observed.work-before,err))return false;err=cause;copy_sum(result.copy_bytes,predicted.copy_bytes);
    {json_row row{out.stream,out.okay,"screen_preflight"};row.u("port_index",port_index);row.u("raw_recipe",i);row.u("work",predicted.work);row.u("charged_work",observed.work-before);row.u("ns",predicted.total_ns);row.u("copy_bytes",predicted.copy_bytes);row.u("set_node_visits",predicted.set_node_visits);row.u("set_ns",predicted.set_ns);row.b("complete",predicted.completed);row.s("decision",decision_name(predicted.decision));connector_fields(row,predicted);}
    if(!probed||!predicted.completed){decision.rejection=err;decision_event(out,port_index,i,mode,decision);return err.code!=errc::none?false:fail(err,errc::invalid_graph,i,"preflight returned no complete decision");}
@@ -268,7 +290,7 @@ bool run_screen_arm(const graph& source,const port_plan& plan,uint64_t port_inde
    if(soft_stop(began,p.common)||!work.remaining()){result.capped=true;decision.nodes_after=current->nodes.size();decision.edges_after=current->edges.size();decision_event(out,port_index,i,mode,decision);break;}
   }
   graph& candidate=*slots[slot];native_grammar_patch_report patched{};const auto before=observed.work;error refusal{};decision.build_called=true;++result.build_calls;
-  const bool built=preparation.build(*current,plan.raw[i],candidate,loading(*providers[slot]),memory.query,patched,refusal,{},smaller(200000000,work.remaining()));error inspection{};
+  const bool built=preparation.build(*current,plan.raw[i],candidate,loading(*providers[slot]),memory.query,patched,refusal,{},smaller(p.call_work,work.remaining()));error inspection{};
   if(!preparation.inspect(observed,inspection)){err=inspection;return false;}if(observed.work<before||!work.debit(observed.work-before,err))return false;
   copy_sum(result.copy_bytes,patched.copy_bytes);decision.materialized=candidate.finalized&&candidate.nodes.size();result.clone_outputs+=decision.materialized;
   patch_event(out,mode==structural_screen_mode::materialize?"screen_materialize":"screen_preflight_build",port_index,i,patched,observed.work-before,refusal);
@@ -299,7 +321,7 @@ bool same_request(const native_grammar_patch_request& a,const native_grammar_pat
 }
 bool screen_source_match(const graph& a,const graph& b,uint64_t port_index,roles& memory,ledger& work,uint64_t began,const policy& p,report_file& out,error& err) noexcept {
  for(unsigned direction=0;direction<2;++direction){if(soft_stop(began,p.common))return fail(err,errc::resource_limit,work.spent,"screen Source comparison soft deadline");if(!work.remaining())return fail(err,errc::resource_limit,work.spent,"no screen Source comparison WORK");
-  dag_fitch_chart_extension map;dag_fitch_chart_extension_report proof{};dag_fitch_chart_extension_limits limits{};limits.max_work=smaller(200000000,work.remaining());
+  dag_fitch_chart_extension map;dag_fitch_chart_extension_report proof{};dag_fitch_chart_extension_limits limits{};limits.max_work=smaller(p.call_work,work.remaining());
   const bool checked=map.initialize(direction?b:a,direction?a:b,memory.local_scratch,memory.query,limits,proof,err);
   if(!work.debit(proof.work,err))return false;
   {json_row row{out.stream,out.okay,"screen_source_comparison"};row.u("port_index",port_index);row.u("direction",direction);row.b("complete",proof.completed);row.b("equal",checked&&proof.completed);row.b("observations_preserved",proof.observations_preserved);row.b("productions_preserved",proof.productions_preserved);row.u("work",proof.work);row.u("ns",proof.total_ns);row.u("validation_ns",proof.validation_ns);row.u("nodes",proof.new_nodes);row.u("edges",proof.new_edges);}
@@ -351,7 +373,7 @@ bool qualify_trial_port(const graph& source,const port_plan& plan,uint64_t port_
  const bool initialized=preparation.initialize(source,plan.port.parent,plan.port.clade,extra.preparation,memory.query,{source_nodes,source_edges,work.remaining(),plan.raw_count,p.root_union==root_union_mode::local},prepared,err);
  if(!work.debit(prepared.work,err))return false;preparation_event(out,"trial_port_initialize",port_index,prepared,prepared.work);if(!initialized)return false;
  for(uint64_t raw=0;raw<plan.raw_count;++raw){if(soft_stop(began,p.common)||!work.remaining()){capped=true;break;}
-  native_grammar_patch_preflight_report described{};const bool okay=preparation.describe_trial(source,plan.raw[raw],memory.query,described,err,{},smaller(200000000,work.remaining()));
+  native_grammar_patch_preflight_report described{};const bool okay=preparation.describe_trial(source,plan.raw[raw],memory.query,described,err,{},smaller(p.call_work,work.remaining()));
   if(!work.debit(described.work,err))return false;
   {json_row row{out.stream,out.okay,"trial_port_description"};row.u("port_index",port_index);row.u("raw_recipe",raw);request_fields(row,plan.raw[raw]);row.s("decision",decision_name(described.decision));row.b("complete",described.completed);row.u("work",described.work);row.u("copy_bytes",described.copy_bytes);row.u("ns",described.total_ns);row.u("error",uint64_t(err.code));row.u("rejection_code",uint64_t(described.rejection.code));row.u("rejection_offset",described.rejection.offset);row.s("rejection_reason",described.rejection.message);row.b("source_constructed",false);preflight_fields(row,described);}
   if(!okay||!described.completed){if(err.code==errc::none)fail(err,errc::resource_limit,raw,"trial port description incomplete");if(err.code==errc::resource_limit){capped=true;out.problem("trial_port_cap",err);err={};break;}return false;}
@@ -363,17 +385,18 @@ bool qualify_trial_port(const graph& source,const port_plan& plan,uint64_t port_
 bool current_ports(const graph& source,const graph& witness,const dag_fitch_chart& exactchart,const policy& p,roles& memory,
  ledger& discovery,uint64_t began,uint64_t epoch,uint64_t max_matches,buffer<port_plan>& result,uint64_t& examined,uint64_t& matches,
  bool& truncated,report_file& out,error& err) noexcept {
+ const auto catalogue_began=clock_ns();
  if(!finite(max_matches)||max_matches>32||max_matches>p.port_probes||p.producer!=grammar_producer::four||
     !source.finalized||!witness.finalized||!exactchart.is_pattern_basis_for(source,source))
   return fail(err,errc::invalid_graph,epoch,"Current catalogue requires its exact ordinary chart, TREE and finite matched-port bound");
  const auto before=discovery.spent;uint64_t ports{};matches=0;bool complete=false;
  buffer<port_plan> selected{memory.metadata};examined=0;truncated=false;
  struct footer {
-  ledger& discovery;uint64_t before,epoch;uint64_t& ports;uint64_t& examined;uint64_t& matches;bool& complete;bool& truncated;
+  ledger& discovery;uint64_t before,epoch,started;uint64_t& ports;uint64_t& examined;uint64_t& matches;bool& complete;bool& truncated;
   report_file& out;
   ~footer(){json_row row{out.stream,out.okay,"continuation_catalogue"};row.u("epoch",epoch);row.u("ports",ports);
-   row.u("work",discovery.spent-before);row.u("examined",examined);row.u("matched",matches);row.b("complete",complete);row.b("truncated",truncated);}
- } measured{discovery,before,epoch,ports,examined,matches,complete,truncated,out};
+   row.u("work",discovery.spent-before);row.u("ns",clock_ns()-started);row.u("examined",examined);row.u("matched",matches);row.b("complete",complete);row.b("truncated",truncated);}
+ } measured{discovery,before,epoch,catalogue_began,ports,examined,matches,complete,truncated,out};
  if(!take(discovery,began,p,err))return false;
  dag_fitch_chart_metrics charted{};
  if(!exactchart.inspect(charted,err))return false;
@@ -604,9 +627,10 @@ bool compare_profiles(const cold_local& cold,const native_grammar_profile_bank& 
  }
  json_row row{out.stream,out.okay,"profile_comparison"};row.u("proposal",index);row.u("rows",bank_rows);row.u("patterns",patterns.size());row.u("work",work.spent-before);row.u("ns",clock_ns()-began);row.b("complete",true);row.b("equal",true);return true;
 }
-bool compare_patch_graphs(const graph& cold,uint64_t cold_root,const graph& prepared,uint64_t prepared_root,uint64_t index,roles& memory,ledger& work,report_file& out,error& err) noexcept {
+bool compare_patch_graphs(const graph& cold,uint64_t cold_root,const graph& prepared,uint64_t prepared_root,uint64_t index,roles& memory,ledger& work,report_file& out,error& err,uint64_t max_call_work) noexcept {
+ if(!finite(max_call_work))return fail(err,errc::invalid_graph,index,"patch equivalence requires finite call WORK");
  for(unsigned direction=0;direction<2;++direction){if(!work.remaining())return fail(err,errc::resource_limit,index,"no patch equivalence WORK");
-  dag_fitch_chart_extension embedding;dag_fitch_chart_extension_report result{};dag_fitch_chart_extension_limits limits{};limits.max_work=smaller(200000000,work.remaining());
+  dag_fitch_chart_extension embedding;dag_fitch_chart_extension_report result{};dag_fitch_chart_extension_limits limits{};limits.max_work=smaller(max_call_work,work.remaining());
   const bool okay=embedding.initialize(direction?prepared:cold,direction?cold:prepared,memory.local_scratch,memory.query,limits,result,err);
   if(!work.debit(result.work,err))return false;
   {json_row row{out.stream,out.okay,"patch_comparison"};row.u("proposal",index);row.u("direction",direction);row.u("work",result.work);row.u("ns",result.total_ns);row.u("validation_ns",result.validation_ns);row.b("complete",result.completed);

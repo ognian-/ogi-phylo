@@ -1056,3 +1056,48 @@ claiming a complete decomposition. Whole process time is complete; several
 Current phase timers are absent or placeholders and cannot be treated as zero.
 
 [Actual outcomes, costs, verification and preserved failures](../ogi-phylo-results/grammar-current-continuation.8inm5ata/RESULTS.md).
+
+## Full startmat continuation and explicit caller limits — 2026-11-23
+
+The full startmat delivery keeps all 29,903 original columns and 14,966 patterns,
+with productive ports bounded to 16–128 physical leaves. This is no partition
+or named-taxon cap: independent verification preserves 33,039 named terminals,
+including aliases. Five explicit per-call/publication/selection/refresh controls
+permit the large checked calls while retaining old defaults, memory/provider
+bounds and cumulative no-refill accounting. Input witness W and exact Source
+entry V are separate authorities; preexisting span benefit earns no edit credit.
+Here both are 59,446, so bootstrap span gain is zero.
+
+All five fresh Native processes exit 0. Calibration and three comparison rows
+publish whole verified pairs at 59,446/actual UA 2; fixed join-only has no qualifying
+port and retains the input hashes. Both Current orders finish four opportunities,
+32 matched probes, four promotions and two exploratory/no strict adoptions.
+They adopt a fragment at 315:1 with Q59,448, then one at 18:55 with Q59,446; later
+ports 19:54 and 788:0 do not adopt. Both orders serialize the same final pair.
+This establishes neither named disjointness nor new Current response masks.
+The independent host checks all four Source payload/span/member results and all
+original-column TREE scores, with exact-byte proof reuse for one duplicate TREE.
+Thirty fresh R/ASan-leak/nonrecovering-UBSan caller/profile checks pass; 27 unchanged
+kernel/profile results retain qualification. Two host collector failures remain
+preserved and were repaired before scientific scoring, without Native reruns.
+
+Measured Current wall is 89.606/90.309 s. Bootstrap costs 38.333/38.785 s, two refreshed
+geometry wrappers 23.801/23.876 s, publication 11.911/12.043 s and catalogue wrappers
+5.723/5.733 s. Final preparation owners cost 2.319/2.334 s; selection is only about
+64 ms. These nested measurements are not additive phase totals. Current uses
+29.127B of 120B WORK; selection/refresh spend 16.032M/0.513M within 10B/5B limits.
+Fixed fragment also records two full Source chart solves, 27.576 s and 28.313 s;
+Current has no comparable second Source chart. Bootstrap/arm scopes and producer
+coverage differ, so process times do not establish equal-efficacy speed. No
+strict scientific gain is observed.
+
+Prioritize exact reuse and attribution of repeated preparation, carrier/geometry
+and whole-TREE work under actual current dependencies. Preserve full observations,
+fresh function equality, retirement ordering and independent publication checks.
+The worse-then-neutral portfolio spends both exploratory slots; improve the
+information and order used to allocate that finite allowance alongside reuse.
+Distinct ports, larger Source families or larger caps alone are not novelty,
+missing-clade or exhaustion evidence. This records the next measured frontier;
+it introduces no further implementation or experiment.
+
+[Full startmat outcomes, limits, costs and preserved postprocessing failures](../ogi-phylo-results/startmat-grammar-continuation.upkc5qpo/RESULTS.md).

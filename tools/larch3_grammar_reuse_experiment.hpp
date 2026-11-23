@@ -510,6 +510,14 @@
 // port,round=epoch,arm=current_mixed,raw_recipe; request tuples include all3 donors
 // and form. Global21 budget/retirement records remain unchanged. Defaults off
 // preserve the qualified controller. No global exhaustion/forced gain claim.
+// Scaling controls: --call-work and --publication-reserve-work default200M;
+// --selection-work/--selection-seconds/--refresh-work retain fixed1.2B/10s/400M.
+// Explicit Current phase ceilings are cumulative across epochs; omitted ones
+// inherit the qualified global/epoch budget. All values positive finite; no new
+// WORK, memory, pattern or leaf allowance is granted. See PUBLIC-STARTMAT-LIMITS.md.
+// expected-score verifies input W exactly. Complete Source baseline V<=W is
+// admitted; numerical support/predictions start at V, initial attained geometry
+// stays W. Bootstrap span gain W-V is distinct from new_edit_gain V-final.
 namespace grammar_reuse_experiment {
 using namespace grammar_experiment;
 enum class structural_screen_mode : uint8_t {materialize,preflight,paired};
@@ -525,6 +533,8 @@ enum class continuation_mode : uint8_t {off,current};
 struct policy {
  options common{};
  uint64_t max_ports{4},screen_work{3200000000ULL},pair_work{6400000000ULL};
+ uint64_t call_work{200000000},publication_reserve_work{200000000},selection_work{1200000000},selection_ns{10000000000ULL},refresh_work{400000000};
+ bool selection_work_explicit{},selection_time_explicit{},refresh_work_explicit{};
  bool screen_only{},replay_port{};
  structural_screen_mode screen_mode{structural_screen_mode::materialize};
  grammar_producer producer{grammar_producer::three};
@@ -564,6 +574,7 @@ struct productive_port_result {
 bool probe_productive_port(const graph&,const dag_fitch_chart&,const buffer<dag_fitch_chart_pattern_descriptor>&,
  const port_plan&,uint64_t,const policy&,roles&,extra_roles&,ledger&,productive_screen_totals&,uint64_t,
  productive_port_result&,report_file&,error&,productive_preparation* shared=nullptr) noexcept;
+bool setup_chart(const graph&,dag_fitch_chart&,memory_budget&,memory_budget&,const options&,dag_fitch_chart_metrics&,report_file&,const char*,error&) noexcept;
 bool parse_cli(int,char**,policy&) noexcept;void usage_cli() noexcept;
 const char* producer_name(grammar_producer) noexcept;
 uint64_t minimum_changes(const policy&) noexcept;uint64_t minimum_outside_rows(const policy&) noexcept;
@@ -616,5 +627,5 @@ bool prepare_cold_local(const graph&,uint64_t,uint64_t,const buffer<dag_fitch_ch
  const policy&,roles&,ledger&,cold_local&,report_file&,error&) noexcept;
 bool compare_profiles(const cold_local&,const native_grammar_profile_bank&,uint64_t,uint64_t,
  const buffer<dag_fitch_chart_pattern_descriptor>&,uint64_t,const policy&,ledger&,report_file&,error&) noexcept;
-bool compare_patch_graphs(const graph&,uint64_t,const graph&,uint64_t,uint64_t,roles&,ledger&,report_file&,error&) noexcept;
+bool compare_patch_graphs(const graph&,uint64_t,const graph&,uint64_t,uint64_t,roles&,ledger&,report_file&,error&,uint64_t max_call_work=200000000) noexcept;
 } // namespace grammar_reuse_experiment

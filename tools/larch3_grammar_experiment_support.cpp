@@ -179,8 +179,8 @@ bool region_edges(const dag_fitch_chart& chart,uint64_t state,const buffer<uint6
   }
  }return true;
 }
-bool witness_from_edges(const graph& source,const graph& observations,const buffer<uint64_t>& edges,uint64_t expected,roles& memory,ledger& work,const options& opt,report_file& out,error& err) noexcept {
- graph raw,fresh;native_grammar_tree_report emitted{};const auto began=clock_ns();native_grammar_tree_limits limits{};limits.max_work=smaller(200000000,work.remaining());
+bool witness_from_edges(const graph& source,const graph& observations,const buffer<uint64_t>& edges,uint64_t expected,roles& memory,ledger& work,const options& opt,report_file& out,error& err,uint64_t max_call_work) noexcept {
+ graph raw,fresh;native_grammar_tree_report emitted{};const auto began=clock_ns();native_grammar_tree_limits limits{};limits.max_work=smaller(max_call_work,work.remaining());
  if(!finite(limits.max_work))return fail(err,errc::resource_limit,work.spent,"no remaining context emission WORK");
  const bool emitted_ok=emit_native_grammar_tree(source,edges.data(),edges.size(),raw,loading(memory.raw),memory.query,limits,emitted,err);if(!work.debit(emitted.work,err))return false;
  {json_row row{out.stream,out.okay,"context_emission"};row.b("complete",emitted.completed);row.u("work",emitted.work);row.u("ns",emitted.total_ns);row.u("edges",emitted.output_edges);}if(!emitted_ok||!emitted.completed)return false;

@@ -61,7 +61,7 @@ bool local_basis(const graph&,const buffer<dag_fitch_chart_pattern_descriptor>&,
 bool region_edges(const dag_fitch_chart&,uint64_t state,const buffer<uint64_t>&,
  buffer<uint64_t>&,memory_budget&,ledger&,error&) noexcept;
 bool witness_from_edges(const graph&,const graph&,const buffer<uint64_t>&,uint64_t,
- roles&,ledger&,const options&,report_file&,error&) noexcept;
+ roles&,ledger&,const options&,report_file&,error&,uint64_t max_call_work=200000000) noexcept;
 bool save_family(const graph&,roles&,const options&,report_file&,error&) noexcept;
 bool run_spr(const graph&,const graph&,uint64_t,uint64_t,const options&,roles&,ledger&,report_file&,error&) noexcept;
 } // namespace grammar_experiment

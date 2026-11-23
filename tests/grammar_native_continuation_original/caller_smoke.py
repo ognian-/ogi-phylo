@@ -30,6 +30,116 @@ def uints(row, *keys):
             'uint64 fields', keys, row)
 
 
+def limit_checks(rows, current, requested=None, optional_fixed=False, columns=1):
+    requested = {} if requested is None else requested
+    defaults = {'call-work': 200_000_000, 'publication-reserve-work': 200_000_000,
+                'selection-work': 1_200_000_000, 'selection-seconds': 10,
+                'refresh-work': 400_000_000}
+    captured = {key: requested.get(key, value) for key, value in defaults.items()}
+    reuse = one(rows, 'reuse_policy')
+    fields = {'call-work': 'call_work', 'publication-reserve-work': 'publication_reserve_work',
+              'selection-work': 'selection_work', 'refresh-work': 'refresh_work'}
+    uints(reuse, *fields.values(), 'selection_soft_ns')
+    require(all(reuse[field] == captured[flag] for flag, field in fields.items())
+            and reuse['selection_soft_ns'] == captured['selection-seconds'] * 1_000_000_000,
+            'requested/default limits captured exactly', reuse, requested)
+    explicit = {'selection-work': 'selection_work_explicit',
+                'selection-seconds': 'selection_time_explicit', 'refresh-work': 'refresh_work_explicit'}
+    require(all(reuse.get(field) is (flag in requested) for flag, field in explicit.items()),
+            'omission and explicit phase controls remain distinct', reuse, requested)
+    if current:
+        policy, summary = one(rows, 'continuation_policy'), one(rows, 'continuation_summary')
+        uints(policy, 'call_work', 'publication_reserve', 'selection_work', 'selection_soft_ns',
+              'refresh_work', 'work_cap', 'soft_ns')
+        require(policy['call_work'] == captured['call-work']
+                and policy['publication_reserve'] == captured['publication-reserve-work']
+                and policy['selection_work'] == min(policy['work_cap'],
+                    captured['selection-work'] if 'selection-work' in requested else policy['work_cap'])
+                and policy['refresh_work'] == min(policy['work_cap'],
+                    captured['refresh-work'] if 'refresh-work' in requested else policy['work_cap'])
+                and policy['selection_soft_ns'] == min(policy['soft_ns'],
+                    captured['selection-seconds'] * 1_000_000_000
+                    if 'selection-seconds' in requested else policy['soft_ns'])
+                and all(policy.get(field) is (flag in requested) for flag, field in explicit.items()),
+                'Current effective phase ceilings only narrow outer lifetime limits', policy, reuse)
+        uints(summary, 'selection_work_spent', 'refresh_work_spent', 'selection_ns')
+        require(summary['selection_work_spent'] <= policy['selection_work']
+                and summary['refresh_work_spent'] <= policy['refresh_work']
+                and summary['selection_work_spent'] + summary['refresh_work_spent'] <= summary['work'],
+                'phase WORK is spent inside the same global ledger', summary, policy)
+        for key, total in (('selection_work', 'selection_work_spent'),
+                           ('refresh_work', 'refresh_work_spent'), ('selection_ns', 'selection_ns')):
+            spent = 0
+            for end in records(rows, 'continuation_epoch_end'):
+                uints(end, key)
+                spent += end[key]
+                require(spent <= summary[total], 'epoch intervals never refill phase ceilings', key, end)
+        for bootstrap in records(rows, 'continuation_bootstrap'):
+            uints(bootstrap, 'ns', 'assignment_ns', 'chart_ns', 'support_ns')
+        for kind in ('continuation_geometry', 'continuation_catalogue', 'arm_outside',
+                     'continuation_repair', 'continuation_publication'):
+            for row in records(rows, kind):
+                uints(row, 'ns')
+                if kind in ('continuation_geometry', 'continuation_publication'):
+                    uints(row, 'planned_work')
+                    successful = (row.get('whole_verified') is True and
+                                  row.get('source_member_verified') is True) if kind == 'continuation_geometry' else row.get('complete') is True
+                    if successful:
+                        require(row['planned_work'] == 132 * columns,
+                                'whole TREE plan is 4*(17 nodes+16 edges)*original columns', row, columns)
+        if summary.get('publication_verified') is True:
+            publication = one(rows, 'continuation_publication')
+            uints(publication, 'work', 'error')
+            require(publication.get('complete') is True and publication['error'] == 0
+                    and publication['work'] <= summary['work'],
+                    'fresh publication evidence is paid once', publication, summary)
+    else:
+        policies = records(rows, 'admission_policy')
+        require(len(policies) == 1 or (optional_fixed and not policies),
+                'fixed represented arm captures its declared limits', policies)
+        if policies:
+            policy = policies[0]
+            uints(policy, 'call_work', 'publication_work_reserve', 'selection_work',
+                  'selection_soft_ns', 'refresh_work')
+            require(policy['call_work'] == captured['call-work']
+                    and policy['publication_work_reserve'] == captured['publication-reserve-work']
+                    and policy['selection_work'] == captured['selection-work']
+                    and policy['selection_soft_ns'] == captured['selection-seconds'] * 1_000_000_000
+                    and policy['refresh_work'] == captured['refresh-work'],
+                    'fixed captured phase defaults/overrides stay unchanged', policy)
+            for arm in records(rows, 'arm_summary'):
+                uints(arm, 'selection_work', 'refresh_work', 'selection_ns')
+                require(arm['selection_work'] <= policy['selection_work']
+                        and arm['refresh_work'] <= policy['refresh_work'],
+                        'fixed phase spend remains within its own ledger', arm, policy)
+
+
+def entry_values(rows, witness, source, current):
+    if current:
+        bootstrap, summary = one(rows, 'continuation_bootstrap'), one(rows, 'continuation_summary')
+        uints(bootstrap, 'witness_value', 'initial_value', 'bootstrap_span_gain')
+        require(bootstrap.get('complete') is True and bootstrap['witness_value'] == witness
+                and bootstrap['initial_value'] == source
+                and bootstrap['bootstrap_span_gain'] == witness - source,
+                'entry geometry W is separate from exact Source V', bootstrap)
+        summaries = [summary]
+    else:
+        summary = one(rows, 'summary')
+        uints(summary, 'witness_value', 'source_initial_value', 'bootstrap_span_gain')
+        require(summary['witness_value'] == witness and summary['source_initial_value'] == source
+                and summary['bootstrap_span_gain'] == witness - source,
+                'fixed entry reports preexisting Source-span benefit', summary)
+        summaries = records(rows, 'arm_summary')
+    for row in summaries:
+        uints(row, 'witness_value', 'source_initial_value', 'bootstrap_span_gain', 'new_edit_gain')
+        final = row['final_value'] if current else row['retained_value']
+        require(row['witness_value'] == witness and row['source_initial_value'] == source
+                and row['initial_value'] == source and final <= source
+                and row['bootstrap_span_gain'] == witness - source
+                and row['new_edit_gain'] == source - final,
+                'preexisting span and actual new edit gains have distinct authorities', row)
+
+
 def literal_cost(tree):
     """Original one-column four-state Sankoff; no chart/profile kernel."""
     if isinstance(tree, str):
@@ -104,10 +214,11 @@ def identity(row):
     return (operator(row), *(row.get(key, MAX) for key in keys))
 
 
-def owned(args, directory, original, source, tree, total, ua):
-    run([str(args.exporter.resolve()), 'check', str(original), str(source), str(tree), str(total), str(ua)],
+def owned(args, directory, original, source, tree, total, ua, verb='check'):
+    run([str(args.exporter.resolve()), verb, str(original), str(source), str(tree), str(total), str(ua)],
         'owned-check', directory, args.timeout_seconds)
-    row = one(read_report(directory / 'owned-check.stdout'), 'owned_check')
+    report = read_report(directory / 'owned-check.stdout')
+    row = one(report, 'owned_check')
     require(all(row.get(key) is True for key in ('complete', 'observations_preserved', 'old_payload_preserved',
                 'old_span_preserved', 'context_source_member'))
             and row['source_optimum'] == row['context_optimum'] == row['assigned_total'] == total
@@ -116,6 +227,12 @@ def owned(args, directory, original, source, tree, total, ua):
     uints(row, 'source_parses', 'source_nodes', 'source_edges')
     require(row['source_parses'] > 0 and row['source_nodes'] > 0 and row['source_edges'] > 0,
             'nonempty actual owned Source enumeration', row)
+    if verb == 'check-entry':
+        entry = one(report, 'input_source_check')
+        uints(entry, 'source_optimum', 'source_parses')
+        require(entry.get('complete') is True and entry.get('source_optimum') == 3
+                and entry.get('source_parses') == 4 and entry.get('all_four_parses_preserved') is True,
+                'all four input displays survive the lower-Source-entry case', entry)
     return row
 
 
@@ -367,8 +484,9 @@ def check_epochs(rows, policy, summary):
                              'current_value', 'attained_value')),
                         'uncommitted opportunity retains the same Current state', previous_begin, begin)
         else:
-            require(begin['current_value'] == begin['attained_value'] == summary['initial_value'],
-                    'first Current frame binds the verified literal baseline', begin)
+            require(begin['current_value'] == summary['initial_value']
+                    and begin['attained_value'] == summary['witness_value'],
+                    'first Current frame separates Source V from input witness W', begin, summary)
         if previous_commit is not None:
             require(begin['current_generation'] == previous_commit['current_generation']
                     and begin['current_value'] == previous_commit['after']
@@ -439,10 +557,11 @@ def check_epochs(rows, policy, summary):
 
 
 def current_checks(args, directory, original, final, rows, initial, columns,
-                   strict_required=False, cap=None):
+                   strict_required=False, cap=None, mixed_required=True):
     policy, summary = one(rows, 'continuation_policy'), one(rows, 'continuation_summary')
     reuse = one(rows, 'reuse_policy')
-    entry_verified = retired(rows, initial, current=True, bootstrap_cap=cap == 'global')
+    entry_verified = retired(rows, initial, current=True,
+                             bootstrap_cap=cap in ('global', 'call', 'publication'))
     for row in records(rows, 'continuation_bootstrap'):
         uints(row, 'work', 'assignment_work', 'chart_work', 'copy_work', 'initial_value')
         require(all(row[key] <= row['work'] for key in ('assignment_work', 'chart_work', 'copy_work')),
@@ -506,24 +625,29 @@ def current_checks(args, directory, original, final, rows, initial, columns,
         if cap == 'global':
             require(policy['work_cap'] == 2 and not commits and summary['commits'] == 0,
                     'WORK1+WORK1 is one WORK2 cap without adoption', summary)
-            if not entry_verified:
-                captured_expected = reuse.get('expected_score', MAX)
-                require(q.integer(captured_expected) and captured_expected <= MAX,
-                        'captured expectation is a uint64 or unavailable', reuse)
-                require(summary['initial_value'] == summary['final_value'] == captured_expected
-                        and all(summary[key] == 0 for key in
-                                ('epochs', 'probes', 'promotions', 'commits', 'strict', 'exploratory'))
-                        and summary.get('complete') is False and summary.get('capped') is True
-                        and summary.get('final_chart_exact') is False
-                        and summary.get('publication_verified') is False and not final.is_file(),
-                        'bootstrap refusal retains caller expectation without certifying/publishing a score',
-                        summary, reuse)
-        else:
+        elif cap == 'outside':
             require(reuse['outside_work_per_port'] == 1, 'actual outside cap', reuse)
+        if not entry_verified:
+            captured_expected = reuse.get('expected_score', MAX)
+            require(q.integer(captured_expected) and captured_expected <= MAX,
+                    'captured expectation is a uint64 or unavailable', reuse)
+            uints(summary, 'witness_value', 'source_initial_value', 'bootstrap_span_gain', 'new_edit_gain')
+            require(summary['initial_value'] == summary['final_value'] == captured_expected
+                    and summary['witness_value'] == captured_expected
+                    and summary['source_initial_value'] == MAX
+                    and summary['bootstrap_span_gain'] == summary['new_edit_gain'] == 0
+                    and all(summary[key] == 0 for key in
+                            ('epochs', 'probes', 'promotions', 'commits', 'strict', 'exploratory'))
+                    and summary.get('complete') is False and summary.get('capped') is True
+                    and summary.get('final_chart_exact') is False
+                    and summary.get('publication_verified') is False and not final.is_file(),
+                    'bootstrap refusal retains caller expectation without certifying/publishing a score',
+                    summary, reuse)
     else:
-        require(compared > 0 and mixed and summary.get('publication_verified') is True
+        require((not mixed_required or (compared > 0 and mixed))
+                and summary.get('publication_verified') is True
                 and summary.get('final_chart_exact') is True,
-                'nonvacuous mixed pool, exact prices and owned publication', summary)
+                'declared mixed-pool coverage, exact prices and owned publication', summary)
     if strict_required:
         require(summary['final_value'] == 3 * columns and summary['strict'] > 0,
                 'independent joint improvement', summary)
@@ -538,16 +662,16 @@ def current_checks(args, directory, original, final, rows, initial, columns,
     return summary, compared
 
 
-def off_checks(rows):
+def off_checks(rows, source_value=4):
     retired(rows, 4)
     require(not records(rows, 'continuation_epoch_begin')
             and not records(rows, 'continuation_commit'), 'off retains its separate controller')
     arms = [row for row in records(rows, 'arm_summary') if row.get('arm') == 'directed_donors']
     require(len(arms) == 1, 'one off directed donor arm', arms)
     arm = arms[0]
-    require(arm.get('retained_value') == 4 and all(arm.get(flag) is True for flag in
+    require(arm.get('retained_value') == source_value and all(arm.get(flag) is True for flag in
             ('retained_root_exact', 'staged_chart_matches_retained', 'publication_verified')),
-            'old fixed exterior stays exactly4', arm)
+            'fixed exterior retains the independently specified Source optimum', arm)
     for row in records(rows, 'preview_actual_comparison'):
         require(row.get('complete') is True and row.get('equal') is True
                 and row.get('h_verified_by_full_function_equality') is True
@@ -560,17 +684,95 @@ def off_checks(rows):
                 'off both Source directions', row)
 
 
-def invalid_current_paired(command, directory, timeout):
+def invalid_current_paired(command, directory, timeout, reason='invalid Current+paired is CLI refusal'):
     stdout, stderr = directory / 'invalid.stdout', directory / 'invalid.stderr'
     with stdout.open('w') as out, stderr.open('w') as err:
         result = subprocess.run(command, stdout=out, stderr=err, text=True,
                                 timeout=timeout, check=False)
-    require(result.returncode == 2, 'invalid Current+paired is CLI refusal',
+    require(result.returncode == 2, reason,
             result.returncode, stdout.read_text(), stderr.read_text())
     require(not any(marker in stderr.read_text().casefold() for marker in
                     ('addresssanitizer', 'leaksanitizer', 'undefinedbehaviorsanitizer',
                      'threadsanitizer', 'runtime error:')),
             'invalid invocation remains a normal refusal', stderr.read_text())
+
+
+def invalid_limits(args, work, common, source, witness):
+    cases = [(flag + '-' + label, [flag, value])
+             for flag in ('--call-work', '--publication-reserve-work', '--selection-work',
+                          '--selection-seconds', '--refresh-work')
+             for label, value in (('zero', '0'), ('unavailable', str(MAX)), ('text', '7x'))]
+    cases += [('seconds-overflow', ['--selection-seconds', str(MAX // 1_000_000_000 + 1)]),
+              ('reserve-sum-overflow', ['--publication-reserve-work', str(MAX - 1)])]
+    for name, options in cases:
+        directory = work / ('invalid-limit-' + name.lstrip('-'))
+        directory.mkdir()
+        report, prefix = directory / 'report.jsonl', directory / 'result'
+        command = [str(args.caller.resolve()), str(source), str(witness), str(report),
+                   '--output-prefix', str(prefix), '--expected-score', '4']
+        invalid_current_paired(command + common + ['--continuation', 'current'] + options,
+                               directory, args.timeout_seconds, 'invalid limit is CLI refusal before work')
+        require(not report.exists() and not list(directory.glob('result.*.pb')),
+                'invalid limit rejects before REPORT/work/output opening', name)
+
+
+def lower_source_entries(args, work, common):
+    fixture = work / 'fixture-lower-source'
+    run([str(args.exporter.resolve()), 'entry', str(fixture)],
+        'export-lower-source', work, args.timeout_seconds)
+    exported = one(read_report(work / 'export-lower-source.stdout'), 'entry_fixture_export')
+    uints(exported, 'source_nodes', 'source_edges', 'source_parses', 'source_optimum',
+          'interface_lower_bound', 'witness_score', 'witness_ua', 'bootstrap_span_gain')
+    require(exported.get('complete') is True and exported.get('source_nodes') == 22
+            and exported.get('source_edges') == 28 and exported.get('source_parses') == 4
+            and exported.get('source_optimum') == exported.get('interface_lower_bound') == 3
+            and exported.get('witness_score') == 4 and exported.get('witness_ua') == 1
+            and exported.get('witness_source_member') is True
+            and exported.get('bootstrap_span_gain') == 1,
+            'independent four-display Source3 and old witness4', exported)
+    source, witness, original = (fixture / name for name in ('SOURCE.pb', 'WITNESS.pb', 'ORIGINAL.pb'))
+    require(all(path.is_file() for path in (source, witness, original)), 'separate owned entry artifacts')
+    comparisons, totals = 0, {}
+    for mode in ('current', 'off'):
+        directory = work / ('lower-source-' + mode)
+        directory.mkdir()
+        report, prefix = directory / 'report.jsonl', directory / 'result'
+        command = [str(args.caller.resolve()), str(source), str(witness), str(report),
+                   '--output-prefix', str(prefix), '--expected-score', '4']
+        command += common + ['--donor-operator', 'join', '--continuation', mode]
+        run(command, 'caller', directory, args.timeout_seconds)
+        rows = read_report(report)
+        arm = 'current_mixed' if mode == 'current' else 'directed_donors'
+        family, tree = (Path(str(prefix) + '.' + arm + suffix)
+                        for suffix in ('.family.pb', '.context.pb'))
+        entry_values(rows, 4, 3, mode == 'current')
+        limit_checks(rows, mode == 'current', optional_fixed=mode == 'off')
+        if mode == 'current':
+            summary, count = current_checks(args, directory, original, family, rows, 3, 1,
+                                            mixed_required=False)
+            comparisons += count
+            require(summary['final_value'] == 3 and summary['strict'] == 0
+                    and summary['new_edit_gain'] == 0 and summary['bootstrap_span_gain'] == 1,
+                    'preexisting Source gain earns no new strict edit credit', summary)
+            require(summary.get('publication_verified') is family.is_file(),
+                    'lower entry publication flag names actual owned output', summary)
+        else:
+            retired(rows, 4)
+            require(not records(rows, 'continuation_epoch_begin')
+                    and not records(rows, 'continuation_commit'), 'lower fixed entry stays off')
+            require(all(row['new_edit_gain'] == 0 and row['strict_adoptions'] == 0
+                        for row in records(rows, 'arm_summary')),
+                    'fixed lower entry has no new strict credit', rows)
+            if family.is_file():
+                off_checks(rows, source_value=3)
+            else:
+                require(not records(rows, 'admission_commit'),
+                        'fixed no-qualifier control retains its existing output policy')
+        require(family.is_file() == tree.is_file(), 'lower entry owned pair publishes together', mode)
+        if family.is_file():
+            owned(args, directory, source, family, tree, 3, 1, verb='check-entry')
+        totals['lower-source-' + mode] = 3
+    return comparisons, totals
 
 
 def main():
@@ -601,15 +803,26 @@ def main():
                   '--root-union', 'refuse', '--donor-catalogue', 'diverse',
                   '--scan-seconds', '10']
         cases = (
-            ('current-join', 1, 'join', None, True),
-            ('current-weighted-join', 3, 'join', None, True),
-            ('current-fragment', 1, 'fragment', None, False),
-            ('off-fragment', 1, 'fragment', 'off', False),
-            ('current-outside-cap', 1, 'join', 'outside', False),
-            ('current-global-cap', 1, 'join', 'global', False),
+            ('current-join', 1, 'join', None, True, {}),
+            ('current-weighted-join', 3, 'join', None, True, {}),
+            ('current-fragment', 1, 'fragment', None, False, {}),
+            ('off-fragment', 1, 'fragment', 'off', False, {}),
+            ('current-outside-cap', 1, 'join', 'outside', False, {}),
+            ('current-global-cap', 1, 'join', 'global', False, {}),
+            ('current-explicit-limits', 1, 'join', None, True,
+             {'call-work': MAX - 1, 'publication-reserve-work': 200_000_000,
+              'selection-work': 1_200_000_000, 'selection-seconds': 10, 'refresh-work': 400_000_000}),
+            ('off-explicit-limits', 1, 'fragment', 'off', False,
+             {'call-work': 300_000_000, 'publication-reserve-work': 150_000_000,
+              'selection-work': 900_000_000, 'selection-seconds': 9, 'refresh-work': 300_000_000}),
+            ('current-call-cap', 1, 'join', 'call', False, {'call-work': 1}),
+            ('current-selection-cap', 1, 'join', 'selection', False, {'selection-work': 1}),
+            ('current-refresh-cap', 1, 'join', 'refresh', False, {'refresh-work': 1}),
+            ('current-publication-reserve-cap', 1, 'join', 'publication', False,
+             {'publication-reserve-work': 9_600_000_000}),
         )
         totals, comparisons = {}, 0
-        for name, columns, order, cap, strict in cases:
+        for name, columns, order, cap, strict, limits in cases:
             directory = work / name
             directory.mkdir()
             source, witness = fixtures[columns]
@@ -618,6 +831,8 @@ def main():
                        '--output-prefix', str(prefix), '--expected-score', str(4 * columns)]
             command += common + ['--donor-operator', order,
                                   '--continuation', 'off' if cap == 'off' else 'current']
+            for option, value in limits.items():
+                command += ['--' + option, str(value)]
             if cap == 'outside':
                 command += ['--outside-work', '1']
             if cap == 'global':
@@ -635,6 +850,10 @@ def main():
                                                4 * columns, columns, strict, cap)
                 comparisons += count
                 total = summary['final_value']
+            limit_checks(rows, cap != 'off', limits, columns=columns)
+            if cap == 'off' or any(row.get('complete') is True
+                                   for row in records(rows, 'continuation_bootstrap')):
+                entry_values(rows, 4 * columns, 4 * columns, cap != 'off')
             require(family.is_file() == tree.is_file(), 'owned pair publishes together', name)
             if cap != 'off':
                 require(summary.get('publication_verified') is family.is_file(),
@@ -642,16 +861,20 @@ def main():
             if family.is_file():
                 require(total < MAX, 'published total is actually available', name, total)
                 owned(args, directory, source, family, tree, total, columns)
-            elif cap not in ('outside', 'global'):
+            elif cap not in ('outside', 'global', 'call', 'selection', 'refresh', 'publication'):
                 require(False, 'successful control has owned outputs', name)
             totals[name] = total
+        count, entry_totals = lower_source_entries(args, work, common)
+        comparisons += count
+        totals.update(entry_totals)
         source, witness = fixtures[1]
+        invalid_limits(args, work, common, source, witness)
         invalid_current_paired(
             [str(args.caller.resolve()), str(source), str(witness), str(work / 'invalid.jsonl')]
             + common[:common.index('--admission') + 1] + ['paired']
             + common[common.index('--admission') + 2:] + ['--continuation', 'current'],
             work, args.timeout_seconds)
-        print('Current continuation: six valid controls, paired CLI refusal,',
+        print('Current continuation: fourteen valid controls, seventeen invalid limits, paired CLI refusal,',
               comparisons, 'independent complete-price comparisons;', totals)
         success = True
     finally:

@@ -23388,3 +23388,39 @@ or general speed claim follows. Full process time is measured, while Current
 phase wall coverage is partial; missing/placeholder times are not zero CPU.
 
 [Actual scope, evidence and next frontier](../ogi-phylo-results/grammar-current-continuation.8inm5ata/RESULTS.md).
+
+## Full startmat Current/fixed pilot and explicit limits — 2026-11-23
+
+Delivered five positive finite CLI limits for calls, protected publication WORK,
+selection WORK/time and refresh WORK, preserving omitted defaults and cumulative
+Current accounting. Witness expected-score W is checked separately from Source
+entry V; the finite Source3/witness4 control verifies no false new-edit credit.
+Thirty fresh affected caller/profile checks pass R/ASan-leak/nonrecovering UBSan;
+27 unchanged kernel/profile results retain earlier qualification. No Native test
+or scientific-process failure occurred. Two postprocessing failures (collector
+arity, then missing input_case) remain preserved; both stopped before scientific
+scoring and required metadata/collector repairs only.
+
+The five predeclared full startmat runs keep all 29,903 columns/14,966 patterns and
+physical 16–128-leaf port bounds. Native entry Source minimum and witness both
+equal 59,446; there is no bootstrap span gain. Four owned publications pass
+independent whole-original-column scores at 59,446/actual UA 2 plus named observation,
+membership and exact old Source payload/span checks. Fixed join-only publishes
+nothing and retains input hashes. Three distinct TREE bytes are freshly scored;
+the fourth reuses its exact-byte proof. All33,039 named terminals, aliases included,
+are preserved. No unrestricted whole-Source optimum claim follows from the host
+TREE checks.
+
+Both Current orders complete 4 epochs/32 probes/4 promotions with 2 exploratory/0 strict
+adoptions: fragments at 315:1 (Q59,448) then 18:55 (Q59,446). They publish identical
+final pairs, Source 63,854 nodes/132,294 edges. Process wall is 89.606/90.309 s, versus
+86.501 s for fixed fragment and40.123 s for no-qualifier fixed join. Coverage and
+bootstrap/ledger scopes differ; these are not equal-efficacy speed comparisons.
+Bootstrap and repeated whole-TREE geometry/publication dominate measured Current
+time, preparation owners cost about 2.3 s and selection about 64 ms. The next frontier
+is exact dependency-qualified reuse and better allocation of the two exploratory
+slots, with full observations and verification retained. Neither distinct ports
+nor Source growth establishes Current response novelty or global exhaustion.
+
+[Complete outcomes, costs, qualification and failure records](../ogi-phylo-results/startmat-grammar-continuation.upkc5qpo/RESULTS.md),
+[direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md#full-startmat-continuation-and-explicit-caller-limits--2026-11-23).

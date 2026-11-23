@@ -449,3 +449,41 @@ Scheduling epochs can advance without adoption, with the same Current
 generation and dimensions and with all resource counters still spent.
 
 [Public contract and declared comparison](../../ogi-phylo-results/grammar-current-continuation.8inm5ata/TASK-PLAN.md).
+
+## Explicit startmat-scale phase limits
+
+The controller retains its small-data defaults. Use explicit finite positive
+limits for a larger full-pattern invocation:
+
+| Option | Fixed-port default | Current default |
+|---|---|---|
+| `--call-work N` |200M per covered Native call|200M per covered Native call|
+| `--publication-reserve-work N` |200M protected within arm WORK|200M protected within lifetime WORK|
+| `--selection-work N` |1.2B cumulative|inherits the enclosing allowance when omitted|
+| `--selection-seconds N` |10 seconds accumulated|inherits the enclosing horizon when omitted|
+| `--refresh-work N` |400M cumulative|inherits the enclosing allowance when omitted|
+
+Explicit Current selection and refresh limits accumulate across ports, operators
+and epochs. Each allowance is narrowed by enclosing WORK/time and reserves;
+none grants a second budget. Call WORK covers catalogue/description/build,
+trial/pending, structural comparison, extension mapping, support and emission.
+Separately initialized owners keep their captured lifetime limits. The existing
+chart/local/outside/discovery options and all memory, state, leaf and pattern
+ceilings remain independent. A larger WORK limit does not enlarge storage.
+
+Publication reserves protect search headroom. Publication still needs its
+checked whole-tree plan after emission, using original column count, and pays
+actual assignment/verification work. The Current 600M planning guard does not
+promise sufficient full-column geometry headroom. Report caps honestly.
+
+`--expected-score` verifies the supplied witness W. The exact input Source
+minimum V may already be smaller. Both controllers initialize their numerical
+baseline from V and retain its chart support; initial carrier geometry can still
+be W. Entry receipts distinguish `witness_value`, `source_initial_value` and
+`bootstrap_span_gain`; per-arm `new_edit_gain` measures improvement from V.
+An incomplete entry supplies no new numerical certificate.
+
+Current records elapsed wrappers for bootstrap, discovery, geometry, outside,
+repair and publication. Nested timers/cumulative snapshots are not additive.
+Fixed bootstrap precedes its arm ledger; Current bootstrap consumes its lifetime
+ledger. Equal flags alone establish neither equal all-in WORK nor a speed result.
