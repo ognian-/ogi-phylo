@@ -1,0 +1,72 @@
+#pragma once
+#include "larch3_grammar_experiment.hpp"
+#include <ogi_phylo/leaf_set.hpp>
+#include <ogi_phylo/merge.hpp>
+#include <ogi_phylo/native_witness.hpp>
+#include <ogi_phylo/native_grammar_profile_bank.hpp>
+#include <ogi_phylo/dag_fitch_chart_extension.hpp>
+namespace grammar_endpoint {
+using namespace grammar_experiment;
+struct settings {
+ const char* source{};const char* prefix{};bool replay{true},reference{true};
+ uint64_t work{20000000000ULL},ns{120000000000ULL},discovery{100000000},call{200000000},outside{200000000};
+ uint64_t cuts{4},minimum{4},maximum{128},macros{6},candidates{256},bits{6},subsets{64},orders{2};
+ uint64_t expected_start{none},expected_target{none};
+};
+struct memory {
+ roles common;memory_budget target{512*mib},endpoint{512*mib},merge{gib},reference{512*mib},facts{256*mib},preparation{256*mib},profiles{256*mib};
+ uint64_t reservation() const noexcept;bool retired() const noexcept;void report(report_file&) const noexcept;
+};
+struct meter {
+ settings p;ledger total,discovery;uint64_t began,start_score{none},target_score{none};report_file& out;
+ uint64_t recipe_count{},cut_count{},subset_count{},order_count{},initial_value{none},final_value{none},lower{},upper{none};
+ bool source_member{},reference_member{},target_member{},value_exact{};
+ meter(const settings& s,report_file& f) noexcept:p{s},total{s.work,0},discovery{s.discovery,0},began{clock_ns()},out{f}{}
+ bool take(uint64_t,error&,bool discover=false) noexcept;
+ uint64_t available() const noexcept{return total.remaining();}
+ uint64_t call() const noexcept{return smaller(p.call,available());}
+};
+struct group {uint64_t parent{},clade{},begin{},count{};leaf_set_handle leaves{};};
+struct shape {
+ memory_budget& owner;const graph* source{};buffer<leaf_set_handle> leaves;buffer<uint64_t> offsets,sorted;buffer<group> groups;
+ explicit shape(memory_budget& m) noexcept:owner{m},leaves{m},offsets{m},sorted{m},groups{m}{}
+};
+class universe {
+ const graph* original_{};memory_budget& memory_;storage_pool pool_;leaf_set_store sets_;buffer<uint64_t> names_,owners_;buffer<leaf_set_handle> blocks_;
+ public:
+ explicit universe(memory_budget& m) noexcept:memory_{m},names_{m},owners_{m},blocks_{m}{}
+ bool initialize(const graph&,meter&,error&) noexcept;
+ void report(meter&) const noexcept;
+ bool build(const graph&,shape&,memory_budget&,meter&,error&,bool tree=false) noexcept;
+ bool partition(const shape&,uint64_t,const shape&,uint64_t,meter&,error&) const noexcept;
+ bool unite(leaf_set_handle,leaf_set_handle,leaf_set_handle&,bool&,meter&,error&) noexcept;
+};
+struct match_row {uint64_t target{},first{},count{};};
+class membership {
+ const shape& source_;const shape& target_;meter& work_;memory_budget& memory_;uint64_t covered_{};
+ public:
+ buffer<match_row> rows;buffer<uint64_t> first,count,choices,target_order;buffer<uint8_t> targets;
+ membership(const shape& s,const shape& t,memory_budget& m,meter& w) noexcept:source_{s},target_{t},work_{w},memory_{m},rows{m},first{m},count{m},choices{m},target_order{m},targets{m}{}
+ bool initialize(error&) noexcept;
+ bool has(uint64_t,uint64_t,uint64_t&,error&) const noexcept;
+ bool witness(uint64_t,uint64_t,buffer<uint64_t>&,error&) const noexcept;
+ uint64_t covered() const noexcept;
+ bool report(const char*,uint64_t,uint64_t,buffer<uint64_t>*,report_file&,error&) const noexcept;
+};
+struct cut {native_grammar_port port{};uint64_t root{},target{},leaves{},missing{};};
+struct node_ref {uint64_t base{none},creator{none},connector{none};};
+struct edge_ref {node_ref parent{},child{};uint64_t clade{none};};
+struct frozen_family {node_ref parent{};uint64_t clade{},first{},count{};bool post{};};
+struct recipe {
+ native_grammar_patch_request actual{};uint64_t cut_id{},dependencies{},nodes[3]{none,none,none},node_count{},old_nodes{},old_edges{},added_edges{};
+ node_ref parent{},root{},donors[3]{};edge_ref nested{},second{};frozen_family families[12]{};uint64_t family_count{};
+};
+struct value {uint64_t lower{},upper{none};bool exact{},upper_available{},member{},fixed{true},feasible{true},complete{},constructed{};};
+bool parse(int,char**,settings&) noexcept;void usage() noexcept;
+void request_fields(json_row&,const native_grammar_patch_request&) noexcept;
+const char* producer(native_grammar_patch_kind) noexcept;
+bool input_check(const graph&,const graph&,bool,memory&,meter&,uint64_t&,error&) noexcept;
+bool save(const graph&,const char*,memory&,meter&,error&) noexcept;
+bool execute(const char*,const char*,memory&,meter&,error&) noexcept;
+bool replay(const graph&,const graph&,const graph&,universe&,const shape&,const shape&,memory&,meter&,error&) noexcept;
+}
