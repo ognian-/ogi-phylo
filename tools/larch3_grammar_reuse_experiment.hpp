@@ -488,7 +488,8 @@
 // Lifetime caps: <=port_probes<=32 matched probes, <=max_ports<=4 promotions,
 // <=min(bank,max_ports) commits,2336 preparation operations,2 exploratory TOTAL;
 // aggregate bank states/products=max_ports*1M,choices=max_ports*4M.
-// One numeric promotion per epoch; probe/WORK/state shares reserve remaining
+// Eager uses one numeric promotion per epoch; the opt-in pool below reserves
+// a fresh selected promotion. Probe/WORK/state shares reserve remaining
 // opportunities. Epoch order rotates the ranked Current port prefix and skips
 // the immediately preceding numeric port while an alternative is available.
 // Latest accepted attained TREE supplies geometry, even after worse enrichment;
@@ -518,6 +519,13 @@
 // expected-score verifies input W exactly. Complete Source baseline V<=W is
 // admitted; numerical support/predictions start at V, initial attained geometry
 // stays W. Bootstrap span gain W-V is distinct from new_edit_gain V-final.
+// --neutral-pooling eager|ports defaults eager and ports requires Current.
+// Ports holds <=2 Current-bound owned recipe/scalar descriptors, drains the
+// collection frames and reserves one of the SAME four promotions for fresh
+// selected validation. A completed strict gain ends collection immediately.
+// With <3 remaining promotions the eager path is used. No function/Source/owner
+// loan survives collection; all quotas remain global. Additive pool records
+// follow PUBLIC-POOL.md; event WORK/promotions and lifetime summary counters.
 namespace grammar_reuse_experiment {
 using namespace grammar_experiment;
 enum class structural_screen_mode : uint8_t {materialize,preflight,paired};
@@ -531,6 +539,7 @@ enum class donor_operator_mode : uint8_t {join,fragment};
 enum class donor_catalogue_mode : uint8_t {balanced,diverse};
 enum class continuation_mode : uint8_t {off,current};
 enum class value_policy_mode : uint8_t {price,response};
+enum class neutral_pooling_mode : uint8_t {eager,ports};
 struct policy {
  options common{};
  uint64_t max_ports{4},screen_work{3200000000ULL},pair_work{6400000000ULL};
@@ -545,6 +554,7 @@ struct policy {
  preparation_mode preparation{preparation_mode::per_port};root_union_mode root_union{root_union_mode::refuse};
  donor_operator_mode donor_operator{donor_operator_mode::join};donor_catalogue_mode donor_catalogue{donor_catalogue_mode::balanced};
  continuation_mode continuation{continuation_mode::off};value_policy_mode value_policy{value_policy_mode::price};
+ neutral_pooling_mode neutral_pooling{neutral_pooling_mode::eager};
  native_grammar_port replay{};
 };
 struct extra_roles {

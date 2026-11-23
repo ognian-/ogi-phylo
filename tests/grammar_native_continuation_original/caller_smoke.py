@@ -296,11 +296,12 @@ def epoch_scopes(rows):
     return epochs, ports
 
 
-def complete_prices(args, directory, original, final, ports, columns):
+def complete_prices(args, directory, original, final, ports, columns,
+                    refresh_requests=None, ordinal_offset=0):
     """Reprice complete values in their exact Current/port/request scope."""
     cache, compared, mixed, response_truth = {}, 0, False, {}
     for begin, scope in ports:
-        requests, seeds = {}, {}
+        requests, seeds = dict(refresh_requests or {}), {}
         counts = dict.fromkeys(('four', 'join', 'fragment'), 0)
         for row in records(scope, 'continuation_request'):
             if row.get('stage') != 'scan':
@@ -361,7 +362,7 @@ def complete_prices(args, directory, original, final, ports, columns):
             if key not in cache:
                 require(final.is_file(), 'complete price needs saved Source prefix', row)
                 cache[key] = query(args, directory, original, final, begin, request,
-                                   len(cache), columns)
+                                   ordinal_offset + len(cache), columns)
             require(row['exact_value'] == cache[key]['exact_value'],
                     'every complete price equals original-column oracle', row, cache[key])
             require(functions[-1]['patterns'] == cache[key]['patterns'],
@@ -374,7 +375,7 @@ def complete_prices(args, directory, original, final, ports, columns):
     return compared, mixed, response_truth
 
 
-def publication_order(epoch):
+def publication_order(epoch, request_identity=identity):
     commits = records(epoch, 'continuation_commit')
     require(len(commits) <= 1, 'at most one external commit per epoch', commits)
     if not commits:
@@ -384,7 +385,7 @@ def publication_order(epoch):
           'candidate_value', 'after', 'attained_value', 'parent', 'clade', 'root')
     chosen = [row for row in epoch if row['kind'] == 'continuation_request'
               and row.get('stage') == 'scan' and row.get('raw_recipe') == commit['raw_recipe']]
-    require(len(chosen) == 1 and identity(chosen[0]) == identity(commit),
+    require(len(chosen) == 1 and request_identity(chosen[0]) == request_identity(commit),
             'committed tuple is the selected current mixed request', commit, chosen)
     close, repair = one(epoch, 'continuation_frame_close'), one(epoch, 'continuation_repair')
     uints(repair, 'epoch', 'proposal', 'raw_recipe', 'before', 'predicted', 'exact_value', 'work')
@@ -919,6 +920,434 @@ def geometry_response_checks(rows, columns, response_truth):
                     'strict, then useful neutral, then unresolved Q/ordinal order', choice, expected)
 
 
+def pool_identity(row):
+    """The public recipe is a typed union; irrelevant coordinates may be absent."""
+    producer = operator(row)
+    fields = ('parent', 'clade', 'root')
+    if producer == 'four':
+        fields += ('nested_edge', 'second_nested_edge', 'topology')
+    elif producer == 'join':
+        fields += ('donor0_parent', 'donor0_clade', 'donor1_parent', 'donor1_clade')
+    else:
+        require(producer == 'fragment', 'supported Current mixed recipe', row)
+        fields += ('topology', 'donor0_parent', 'donor0_clade',
+                   'donor1_parent', 'donor1_clade', 'donor2_parent', 'donor2_clade')
+    uints(row, *fields)
+    return (producer, *(row[field] for field in fields))
+
+
+def pooled_checks(args, directory, original, final, rows, columns, capped=False):
+    """Two-port descriptors have frame-local raw IDs and no retained numeric owner."""
+    policy, summary = one(rows, 'continuation_policy'), one(rows, 'continuation_summary')
+    reuse = one(rows, 'reuse_policy')
+    retired(rows, 4 * columns, current=True)
+    require(policy.get('neutral_pooling') == summary.get('neutral_pooling') == 'ports'
+            and reuse.get('neutral_pooling') == 'ports', 'captured opt-in pooling', policy, summary)
+    uints(policy, 'neutral_pool_cap', 'work_cap', 'promotion_cap', 'commit_cap', 'probe_cap',
+          'exploratory_cap', 'state_cap', 'product_cap', 'choice_cap', 'attempt_cap')
+    require(policy['neutral_pool_cap'] == 2 and policy['promotion_cap'] == policy['commit_cap'] == 4
+            and policy['probe_cap'] == 8 and policy['exploratory_cap'] == 2
+            and policy['state_cap'] == policy['product_cap'] == 4_000_000
+            and policy['choice_cap'] == 16_000_000 and policy['attempt_cap'] == 2336
+            and policy['work_cap'] == reuse['screen_work'] + reuse['pair_work']
+            and policy.get('no_refill') is True and policy.get('global_closure_claim') is False,
+            'pool descriptors do not buy new resources', policy)
+    require(summary.get('neutral_pool_cap') == 2, 'summary captures descriptor capacity', summary)
+    uints(summary, 'work', 'attempts', 'states', 'products', 'choices', 'probes', 'promotions',
+          'epochs', 'commits', 'strict', 'exploratory', 'complete_trials', 'unknown_trials',
+          'pool_considered', 'pool_retained', 'pool_selected')
+    for observed, limit in (('work', 'work_cap'), ('attempts', 'attempt_cap'),
+                            ('states', 'state_cap'), ('products', 'product_cap'),
+                            ('choices', 'choice_cap'), ('probes', 'probe_cap'),
+                            ('promotions', 'promotion_cap'), ('commits', 'commit_cap'),
+                            ('exploratory', 'exploratory_cap')):
+        require(summary[observed] <= policy[limit], 'same cumulative pooling limit', observed, summary)
+    require(summary.get('global_search_exhausted') is False
+            and summary['initial_value'] == 4 * columns,
+            'bounded pooling starts from the independent Source value', summary)
+    epochs, scopes = epoch_scopes(rows)
+    require(len(epochs) == summary['epochs'], 'pooled epoch census', summary)
+    positions = {id(row): index for index, row in enumerate(rows)}
+    pos = lambda row: positions[id(row)]
+    frames, prices, truth, compared = [], {}, {}, 0
+    selections = records(rows, 'continuation_pool_selection')
+    candidates = records(rows, 'continuation_pool_candidate')
+    pool_ends = records(rows, 'continuation_pool_end')
+    commits = records(rows, 'continuation_commit')
+    for index, (begin, scope) in enumerate(scopes):
+        first, last = scope[0], scope[-1]
+        uints(first, 'epoch', 'frame', 'probe', 'parent', 'clade', 'root', 'carrier', 'leaves')
+        require(first.get('pool_phase') in ('collect', 'refresh', 'eager')
+                and last.get('frame') == first['frame']
+                and last.get('pool_phase') == first['pool_phase'], 'exact pool frame closes', first, last)
+        key = (first['epoch'], first['frame'])
+        require(key not in prices, 'ordered frame disambiguates repeated raw ordinals', key)
+        prices[key] = scope
+        upper = pos(scopes[index + 1][1][0]) if index + 1 < len(scopes) else len(rows)
+        closes = [row for row in rows[pos(last) + 1:upper]
+                  if row['kind'] == 'continuation_frame_close' and row['epoch'] == first['epoch']]
+        if last.get('promoted') is True:
+            require(len(closes) == 1 and all(closes[0].get(flag) is True
+                    for flag in ('bank_retired', 'outside_retired')),
+                    'every numeric frame drains before next binding', first, closes)
+        else:
+            require(not closes, 'an unpromoted interval owns no numeric frame', first, closes)
+        refresh_request = None
+        if first['pool_phase'] == 'refresh':
+            selected = [row for row in selections if row['epoch'] == first['epoch']]
+            require(len(selected) == 1 and pos(selected[0]) < pos(first),
+                    'owned descriptor selected before reserved fresh frame', first, selected)
+            selected = selected[0]
+            require(all(first[k] == selected[k] for k in ('probe', 'parent', 'clade', 'carrier'))
+                    and first['root'] == selected['source_root'],
+                    'refresh repeats the matched port, not a new probe', first, selected)
+            if not any(row['kind'] == 'continuation_request' and row.get('stage') == 'scan'
+                       and row.get('raw_recipe') == selected['raw_recipe'] for row in scope):
+                refresh_request = {selected['raw_recipe']: selected}
+            require(not records(scope, 'directed_seed_value')
+                    and all(row.get('stage') == 'refresh' for row in records(scope, 'trial_value')),
+                    'selected frame refreshes only the captured full recipe', scope)
+        source_prefix = final if final.is_file() else original
+        count, _, local_truth = complete_prices(args, directory, original, source_prefix,
+                    [(begin, scope)], columns, refresh_requests=refresh_request,
+                    ordinal_offset=compared)
+        compared += count
+        truth[key] = local_truth
+        frames.append(dict(begin=begin, first=first, last=last, scope=scope,
+                           close=closes[0] if closes else None))
+    require(compared == sum(row.get('complete') is True for row in records(rows, 'trial_value'))
+            and summary['complete_trials'] >= compared,
+            'all collected, selected and fallback prices retain the scalar oracle', summary)
+    previous, previous_begin, previous_commit, previous_geometry = None, None, None, None
+    for epoch in epochs:
+        begin, end = epoch[0], epoch[-1]
+        uints(begin, 'current_generation', 'current_nodes', 'current_edges', 'current_value',
+              'attained_value', 'work_before', 'work_ceiling', 'promotions_remaining')
+        uints(end, 'work', 'global_work', 'promotions', 'attempts', 'commits')
+        require(begin.get('fresh_frame') is True and end['global_work'] == begin['work_before'] + end['work']
+                and end['global_work'] <= summary['work'], 'one Current ledger across pool visits', begin, end)
+        previous_promotions = 0 if previous is None else previous['promotions']
+        require(begin['promotions_remaining'] == 4 - previous_promotions,
+                'reserved promotions shrink across epochs', begin)
+        if previous is None:
+            require(begin['current_nodes'] == 17 and begin['current_edges'] == 16
+                    and begin['current_value'] == begin['attained_value'] == 4 * columns,
+                    'first collection uses the literal original grammar, not a future prefix', begin)
+        if previous is not None:
+            require(begin['work_before'] >= previous['global_work']
+                    and all(end[k] >= previous[k] for k in ('promotions', 'attempts', 'commits')),
+                    'collection and fallback never refill global counters', begin, end)
+            if previous_commit is None:
+                require(all(begin[k] == previous_begin[k] for k in
+                            ('current_generation', 'current_nodes', 'current_edges',
+                             'current_value', 'attained_value')),
+                        'uncommitted collection keeps exact Current identity', begin)
+            else:
+                require(begin['current_generation'] == previous_commit['current_generation']
+                        and begin['current_value'] == previous_commit['after']
+                        and begin['attained_value'] == previous_commit['attained_value']
+                        and begin['current_nodes'] == previous_geometry['nodes']
+                        and begin['current_edges'] == previous_geometry['edges'],
+                        'post-adoption collection recatalogues actual new Current', begin)
+        local = [frame for frame in frames if frame['first']['epoch'] == begin['epoch']]
+        require([frame['first']['frame'] for frame in local] == list(range(len(local))),
+                'frame ordinals are local ordered visits', local)
+        if begin['promotions_remaining'] < 3:
+            require(all(frame['first']['pool_phase'] == 'eager' for frame in local),
+                    'insufficient reserve uses eager, not an over-budget pool', local)
+        committed = records(epoch, 'continuation_commit')
+        require(len(committed) <= 1, 'one external adoption per pool epoch', committed)
+        previous_commit = committed[0] if committed else None
+        previous_geometry = one(epoch, 'admission_commit') if committed else None
+        if committed:
+            commit = committed[0]
+            selected_frames = [frame for frame in local if any(row['kind'] == 'trial_value'
+                and row.get('stage') == 'refresh' and row.get('raw_recipe') == commit['raw_recipe']
+                for row in frame['scope'])]
+            require(len(selected_frames) == 1, 'one actual selected numeric frame', selected_frames)
+            selected_frame = selected_frames[0]
+            scoped_ids = {id(row) for frame in local for row in frame['scope']}
+            selected_ids = {id(row) for row in selected_frame['scope']}
+            captured_frames = [frame for frame in local if frame['first']['pool_phase'] == 'collect'
+                               and any(row['kind'] == 'continuation_request'
+                               and row.get('stage') == 'scan' and pool_identity(row) == pool_identity(commit)
+                               for row in frame['scope'])]
+            captured = [row for frame in captured_frames for row in frame['scope']
+                        if (row['kind'] == 'continuation_request' and row.get('stage') == 'scan'
+                            and pool_identity(row) == pool_identity(commit))
+                        or (row['kind'] == 'trial_value' and row.get('stage') == 'scan'
+                            and row.get('raw_recipe') == commit['raw_recipe'])]
+            extra_ids = {id(row) for row in captured}
+            view = [row for row in epoch if (id(row) not in scoped_ids or id(row) in selected_ids
+                    or id(row) in extra_ids) and (row['kind'] != 'continuation_frame_close'
+                    or row is selected_frame['close'])]
+            if captured:
+                captured_requests = {id(row) for row in captured if row['kind'] == 'continuation_request'}
+                view = [row for row in view if row['kind'] != 'continuation_request'
+                        or row.get('stage') != 'scan' or id(row) in captured_requests]
+            require(publication_order(view, pool_identity) is commit,
+                    'held full actual/cold/function/root pipeline also applies to pooling')
+        previous, previous_begin = end, begin
+    require(sum(row.get('matched') is True for row in records(rows, 'port_match')) == summary['probes']
+            and sum(frame['last'].get('promoted') is True for frame in frames) == summary['promotions'],
+            'refresh spends a promotion without inventing a matched probe', summary)
+    for key in ('states', 'products', 'choices'):
+        require(sum(frame['close'][key] for frame in frames if frame['close'] is not None) == summary[key],
+                'every drained bank snapshot enters cumulative resources once', key, summary)
+    require(sum(frame['last']['work'] for frame in frames) <= summary['work']
+            and sum(frame['last']['attempts'] for frame in frames) <= summary['attempts'],
+            'all port visits and refresh costs remain paid', summary)
+    require(sum(row.get('strict') is True for row in commits) == summary['strict']
+            and sum(row.get('exploratory') is True for row in commits) == summary['exploratory']
+            and len(commits) == summary['commits'] == summary['strict'] + summary['exploratory'],
+            'descriptor selection is not commit credit', summary)
+    for candidate in candidates:
+        uints(candidate, 'epoch', 'current_generation', 'ordinal', 'probe', 'parent', 'clade',
+              'source_root', 'carrier', 'raw_recipe', 'exact_value')
+        pool_identity(candidate)
+        require(candidate.get('arm') == 'current_mixed' and candidate.get('retained') is True
+                and candidate.get('complete') is True and candidate.get('exact') is True
+                and candidate.get('unknown') is False and candidate['exact_value'] < MAX,
+                'owned complete scalar descriptor', candidate)
+        matching = [frame for frame in frames if frame['first']['pool_phase'] == 'collect'
+                    and frame['first']['epoch'] == candidate['epoch']
+                    and all(frame['first'][k] == candidate[k] for k in ('probe', 'parent', 'clade', 'carrier'))
+                    and frame['first']['root'] == candidate['source_root']]
+        require(len(matching) == 1, 'candidate belongs to one actual completed port', candidate)
+        frame = matching[0]
+        require(candidate['current_generation'] == frame['begin']['current_generation']
+                and candidate.get('strict') is (candidate['exact_value'] < frame['begin']['current_value']),
+                'descriptor identity and strictness belong to captured Current', candidate)
+        request = [row for row in records(frame['scope'], 'continuation_request')
+                   if row.get('stage') == 'scan' and row['raw_recipe'] == candidate['raw_recipe']]
+        value = [row for row in records(frame['scope'], 'trial_value')
+                 if row.get('stage') == 'scan' and row['raw_recipe'] == candidate['raw_recipe']]
+        require(len(request) == len(value) == 1 and pool_identity(request[0]) == pool_identity(candidate)
+                and value[0].get('complete') is True and value[0]['exact_value'] == candidate['exact_value'],
+                'all donor/form fields bind an independently priced scan', candidate, request, value)
+        if policy.get('value_policy') == 'response' and candidate.get('strict') is not True:
+            metric = [row for row in records(frame['scope'], 'continuation_trial_response')
+                      if row.get('stage') == 'scan' and row['raw_recipe'] == candidate['raw_recipe']]
+            require(len(metric) == 1 and candidate.get('response_complete') is metric[0].get('complete')
+                    and candidate.get('response_useful') is metric[0].get('useful'),
+                    'descriptor response flags bind its own exact frame', candidate, metric)
+            if metric[0].get('complete') is True:
+                require(all(candidate['response_' + key] == metric[0][key] for key in
+                            ('rows', 'new_masks', 'cheaper', 'equal', 'dominated', 'cheaper_saving')),
+                        'owned response diagnostics are copied from the checked full-mask metric', candidate)
+    for selected in selections:
+        uints(selected, 'epoch', 'current_generation', 'selected_ordinal', 'considered', 'retained')
+        uints(selected, 'probe', 'parent', 'clade', 'root', 'source_root', 'carrier',
+              'raw_recipe', 'exact_value')
+        pool_identity(selected)
+        local = [row for row in candidates if row['epoch'] == selected['epoch']]
+        require(local and len(local) <= 2 and selected['retained'] <= 2
+                and len({row['ordinal'] for row in local}) == len(local)
+                and selected.get('collection_complete') is True
+                and selected.get('history_complete') is True
+                and selected.get('refresh_required') is True and selected.get('fresh') is False,
+                'complete bounded collection chooses only a descriptor', selected, local)
+        strict = [row for row in local if row.get('strict') is True]
+        useful = [row for row in local if row.get('response_complete') is True
+                  and row.get('response_useful') is True]
+        response = policy.get('value_policy') == 'response'
+        eligible = strict or (useful if response and useful else local)
+        expected = min(eligible, key=lambda row: (row['exact_value'],
+                       -(row['response_new_masks'] + row['response_cheaper'])
+                       if response and not strict and useful else 0,
+                       -row['response_cheaper_saving']
+                       if response and not strict and useful else 0, row['ordinal']))
+        require(selected['selected_ordinal'] == expected['ordinal']
+                and pool_identity(selected) == pool_identity(expected)
+                and all(selected[k] == expected[k] for k in
+                        ('current_generation', 'probe', 'source_root', 'carrier', 'raw_recipe', 'exact_value')),
+                'strict then exact-Q/stable-order cross-port choice', selected, expected)
+        require(all(selected.get(key) == expected.get(key) for key in
+                    ('response_class', 'response_complete', 'response_useful', 'response_rows',
+                     'response_new_masks', 'response_cheaper', 'response_equal',
+                     'response_dominated', 'response_cheaper_saving')),
+                'selection preserves the captured response ranking evidence', selected, expected)
+        collection = [frame for frame in frames if frame['first']['epoch'] == selected['epoch']
+                      and frame['first']['pool_phase'] == 'collect']
+        first_values = [row for row in records(collection[0]['scope'], 'trial_value')
+                        if row.get('stage') == 'scan' and row.get('complete') is True]
+        if any(row['exact_value'] < collection[0]['begin']['current_value'] for row in first_values):
+            require(len(collection) == 1 and selected.get('strict') is True,
+                    'known strict gain refreshes immediately before another neutral port', selected)
+        refresh = [row for row in records(rows, 'continuation_pool_refresh')
+                   if row['epoch'] == selected['epoch']]
+        require(len(refresh) == 1 and pool_identity(refresh[0]) == pool_identity(selected)
+                and all(refresh[0][k] == selected[k] for k in
+                        ('current_generation', 'probe', 'source_root', 'carrier', 'raw_recipe')),
+                'reserved refresh binds every captured coordinate, never just raw ID', selected, refresh)
+        fresh = refresh[0]
+        uints(fresh, 'exact_value')
+        pool_identity(fresh)
+        if fresh.get('unknown') is True:
+            require(fresh.get('complete') is False and fresh['exact_value'] == MAX,
+                    'unknown fresh H is unavailable, never zero', fresh)
+        if fresh.get('complete') is True and fresh.get('changed') is True:
+            require(fresh['exact_value'] == selected['exact_value'] and fresh['exact_value'] < MAX,
+                    'same-Current fresh descriptor price agrees with independent collection', fresh)
+        else:
+            require(not any(row['epoch'] == selected['epoch'] for row in commits),
+                    'stale, noop or unknown refresh grants no admission', fresh)
+    for end in pool_ends:
+        uints(end, 'epoch', 'considered', 'retained', 'selected', 'work', 'promotions')
+        require(end['retained'] <= min(2, end['considered']) and end['selected'] <= 1
+                and end.get('descriptors_retired') is True
+                and end['work'] <= summary['work'] and end['promotions'] <= summary['promotions'],
+                'bounded descriptor owners and failed-prefix costs retire', end)
+        require(all(pos(end) < pos(epoch[0]) for epoch in epochs if epoch[0]['epoch'] > end['epoch']),
+                'old descriptor bank retires before the next Current scan', end)
+        if end.get('collection_complete') is not True:
+            require(not any(row['epoch'] == end['epoch'] and row.get('exploratory') is True
+                            for row in commits), 'incomplete collection cannot admit a neutral', end)
+    require(sum(row['work'] for row in pool_ends) <= summary['work']
+            and sum(row['promotions'] for row in pool_ends) <= summary['promotions'],
+            'pool event deltas are subsets, never another allowance', summary)
+    for key in ('considered', 'retained', 'selected'):
+        require(summary['pool_' + key] == sum(row[key] for row in pool_ends),
+                'pool counters include failed prefixes without per-epoch refill', key, summary)
+    require(summary['pool_selected'] == len(selections), 'selection count is intent, not adoption', summary)
+    if capped:
+        require(summary.get('capped') is True and summary.get('complete') is False
+                and not commits and not selections,
+                'unknown/capped collection is not a zero-price winner', summary)
+    else:
+        first = one([row for row in selections if row['epoch'] == 0], 'continuation_pool_selection')
+        retained = [row for row in candidates if row['epoch'] == 0]
+        require(len({(row['parent'], row['clade']) for row in retained}) == 2
+                and all(row['exact_value'] == 4 * columns for row in retained)
+                and first['considered'] >= 2,
+                'two actual competing ports are priced before first neutral commit', retained, first)
+        require(summary['final_value'] == 3 * columns and summary['strict'] > 0
+                and any(earlier['epoch'] < later['epoch'] and earlier.get('exploratory') is True
+                        and later.get('strict') is True
+                        and (earlier['parent'], earlier['clade']) != (later['parent'], later['clade'])
+                        for earlier in commits for later in commits),
+                'new Current scan exposes the later cross-port strict improvement', commits)
+        require(summary.get('publication_verified') is True and summary.get('final_chart_exact') is True,
+                'pooled winner still publishes a checked whole', summary)
+        first_commit = commits[0]
+        old_functions = [item for frame in frames if frame['first']['epoch'] == 0
+                         and (frame['first']['parent'], frame['first']['clade']) !=
+                             (first_commit['parent'], first_commit['clade'])
+                         for item in truth[(0, frame['first']['frame'])].values()]
+        new_functions = [item for frame in frames if frame['first']['epoch'] > 0
+                         for item in truth[(frame['first']['epoch'], frame['first']['frame'])].values()]
+        require(any(old['exact_value'] == 4 * columns and fresh['exact_value'] == 3 * columns
+                    and old['parent'] == fresh['parent'] and old['clade'] == fresh['clade']
+                    and old['rows'] == fresh['rows']
+                    for old in old_functions for fresh in new_functions),
+                'same proper response changes4→3 under freshly changed outside demand')
+    pooled_response_checks(rows, frames, truth, policy, summary)
+    if policy.get('value_policy') == 'price':
+        geometry_response_checks(rows, columns, {})
+    return summary, compared
+
+
+def pooled_response_checks(rows, frames, truth, policy, summary):
+    """Use the same SDK-retained/raw-membership oracle with frame-local keys."""
+    mode = policy.get('value_policy')
+    require(mode in ('price', 'response'), 'captured pool value policy', policy)
+    events = [row for row in rows if row['kind'] in
+              ('continuation_response_frame', 'continuation_trial_response')]
+    if mode == 'price':
+        require(not events and summary['response_work'] == 0, 'price pooling has no response debit')
+        return
+    spent, previous = 0, 0
+    for row in events:
+        uints(row, 'work', 'lifetime_work', 'error')
+        spent += row['work']
+        require(previous <= row['lifetime_work'] <= summary['response_work'] <= 200_000_000
+                and spent <= row['lifetime_work'] and row['error'] == 0,
+                'response comparisons share one lifetime allowance', row)
+        previous = row['lifetime_work']
+    require(spent <= summary['response_work'] <= summary['selection_work_spent'],
+            'pool response cost is already in the global selection ledger', summary)
+    for frame in frames:
+        scope, first, begin = frame['scope'], frame['first'], frame['begin']
+        local_truth = truth[(first['epoch'], first['frame'])]
+        seen = set()
+        for row in records(scope, 'continuation_trial_response'):
+            key = (row['epoch'], row['raw_recipe'], row['stage'])
+            require(key not in seen and key in local_truth, 'comparison has exact epoch/frame/stage/raw', row)
+            seen.add(key)
+            oracle = local_truth[key]
+            union = {}
+            for profile in oracle['retained_current_rows']:
+                mask = tuple(profile['masks'])
+                union[mask] = min(union.get(mask, MAX), profile['baseline'])
+            require(union, 'complete Current union contains every actual child', oracle)
+            if row.get('complete') is True:
+                expected = dict(rows=0, new_masks=0, cheaper=0, equal=0, dominated=0, cheaper_saving=0)
+                for profile in oracle['retained_trial_rows']:
+                    mask, value = tuple(profile['masks']), profile['baseline']
+                    expected['rows'] += 1
+                    if mask not in union:
+                        expected['new_masks'] += 1
+                    elif value < union[mask]:
+                        expected['cheaper'] += 1
+                        expected['cheaper_saving'] += union[mask] - value
+                    elif value == union[mask]:
+                        expected['equal'] += 1
+                    else:
+                        expected['dominated'] += 1
+                require(all(row[k] == v for k, v in expected.items()) and row.get('unknown') is False
+                        and row.get('useful') is bool(expected['new_masks'] + expected['cheaper']),
+                        'pooled classification uses all retained weighted full masks', row, expected)
+                imported = one(scope, 'continuation_response_frame')
+                require(imported.get('complete') is True and imported['roots'] == oracle['current_roots']
+                        and imported['imported_rows'] == oracle['current_imported_rows']
+                        and imported['union_rows'] == len(union), 'no sampled-seed union substitution', imported)
+            else:
+                require(row.get('unknown') is True and row.get('useful') is False,
+                        'unknown pool comparison is not an empty or useful response', row)
+        required = {key for key, item in local_truth.items()
+                    if item['exact_value'] >= begin['current_value']}
+        require(required <= seen <= set(local_truth),
+                'all nonstrict complete functions compared; strict bypass remains valid', first, required, seen)
+    commits = records(rows, 'continuation_commit')
+    require(summary['complement_used'] == sum(row.get('complement') is True for row in commits)
+            and summary['complement_used'] <= 1 and summary['exploratory'] <= 2,
+            'pooling does not replenish complement or exploratory slots', summary)
+
+
+def pool_controls(args, work, fixtures, common):
+    totals, compared = {}, 0
+    for name, columns, value_policy, capped in (
+            ('ports-join', 1, 'price', False),
+            ('ports-weighted-join', 3, 'price', False),
+            ('ports-response-join', 1, 'response', False),
+            ('ports-outside-cap', 1, 'price', True)):
+        directory = work / name
+        directory.mkdir()
+        source, witness = fixtures[columns]
+        report, prefix = directory / 'report.jsonl', directory / 'result'
+        command = [str(args.caller.resolve()), str(source), str(witness), str(report),
+                   '--output-prefix', str(prefix), '--expected-score', str(4 * columns),
+                   *common, '--donor-operator', 'join', '--continuation', 'current',
+                   '--neutral-pooling', 'ports', '--value-policy', value_policy]
+        if capped:
+            command += ['--outside-work', '1']
+        run(command, 'caller', directory, args.timeout_seconds)
+        rows = read_report(report)
+        family, tree = (Path(str(prefix) + '.current_mixed.' + suffix + '.pb')
+                        for suffix in ('family', 'context'))
+        summary, count = pooled_checks(args, directory, source, family, rows, columns, capped)
+        compared += count
+        limit_checks(rows, True, columns=columns)
+        entry_values(rows, 4 * columns, 4 * columns, True)
+        require(family.is_file() == tree.is_file()
+                and summary.get('publication_verified') is family.is_file(),
+                'pooling preserves atomic owned publication', summary)
+        if family.is_file():
+            owned(args, directory, source, family, tree, summary['final_value'], columns)
+        totals[name] = summary['final_value']
+    return totals, compared
+
+
 def off_checks(rows, source_value=4):
     retired(rows, 4)
     require(not records(rows, 'continuation_epoch_begin')
@@ -962,7 +1391,9 @@ def invalid_limits(args, work, common, source, witness):
     cases += [('seconds-overflow', ['--selection-seconds', str(MAX // 1_000_000_000 + 1)]),
               ('reserve-sum-overflow', ['--publication-reserve-work', str(MAX - 1)]),
               ('unknown-value-policy', ['--value-policy', 'invalid']),
-              ('response-without-current', ['--continuation', 'off', '--value-policy', 'response'])]
+              ('response-without-current', ['--continuation', 'off', '--value-policy', 'response']),
+              ('unknown-neutral-pooling', ['--neutral-pooling', 'invalid']),
+              ('pooling-without-current', ['--continuation', 'off', '--neutral-pooling', 'ports'])]
     for name, options in cases:
         directory = work / ('invalid-limit-' + name.lstrip('-'))
         directory.mkdir()
@@ -1140,6 +1571,12 @@ def main():
         count, entry_totals = lower_source_entries(args, work, common)
         comparisons += count
         totals.update(entry_totals)
+        pool_totals, count = pool_controls(args, work, fixtures, common)
+        comparisons += count
+        require(pool_totals['ports-join'] == totals['current-join'] == 3
+                and pool_totals['ports-weighted-join'] == totals['current-weighted-join'] == 9,
+                'same independent eager/delayed endpoint without requiring a policy win', totals, pool_totals)
+        totals.update(pool_totals)
         source, witness = fixtures[1]
         invalid_limits(args, work, common, source, witness)
         invalid_current_paired(
@@ -1147,7 +1584,7 @@ def main():
             + common[:common.index('--admission') + 1] + ['paired']
             + common[common.index('--admission') + 2:] + ['--continuation', 'current'],
             work, args.timeout_seconds)
-        print('Current continuation: sixteen valid controls, nineteen invalid selector/limit controls, paired CLI refusal,',
+        print('Current continuation: twenty valid controls, twenty-one invalid selector/limit controls, paired CLI refusal,',
               comparisons, 'independent complete-price comparisons;', totals)
         success = True
     finally:

@@ -255,8 +255,9 @@ bool apply_candidate(const graph& source,const graph*& current,graph& candidate,
  if(old!=&source){auto* retired=const_cast<graph*>(old);retired->~graph();::new(static_cast<void*>(retired))graph{};}
  {json_row row{out.stream,out.okay,"admission_commit"};row.s("arm",arm);row.u("proposal",proposal);row.u("raw_recipe",raw);row.u("current_best",result.value);row.u("nodes",current->nodes.size());row.u("edges",current->edges.size());row.b("strict",strict);row.b("exploratory",!strict);row.b("source_adopted",true);}return true;
 }
-void final_bank_event(native_grammar_profile_bank& bank,const char* arm,report_file& out) noexcept {
+void final_bank_event(native_grammar_profile_bank& bank,const char* arm,report_file& out,native_grammar_profile_bank_report* drained=nullptr) noexcept {
  bank.discard_trial();native_grammar_profile_bank_report report{};error err{};const bool available=bank.inspect(report,err);
+ if(available&&drained)*drained=report;
  json_row row{out.stream,out.okay,"arm_profile_bank_final"};row.s("arm",arm);row.b("available",available);row.b("initialized",report.initialized);row.b("pending",report.pending);row.b("trial",report.trial);row.b("complete",report.complete);row.b("trial_complete",report.trial_complete);row.u("stop",uint64_t(report.stop));row.u("error",uint64_t(err.code));
  row.u("work",report.work);row.u("copy_bytes",report.copy_bytes);row.u("states",report.states);row.u("active_states",report.active_states);row.u("products",report.products);row.u("choices",report.choices);row.u("attempts",report.attempts);row.u("adoptions",report.adoptions);row.u("discards",report.discards);
  row.u("imported_nodes",report.imported_nodes);row.u("imported_rows",report.imported_rows);row.u("reused_nodes",report.reused_nodes);row.u("composed_nodes",report.composed_nodes);row.u("composition_rows",report.composition_rows);row.u("cached_families",report.cached_families);row.u("family_hits",report.family_hits);row.u("family_profile_rows",report.family_profile_rows);

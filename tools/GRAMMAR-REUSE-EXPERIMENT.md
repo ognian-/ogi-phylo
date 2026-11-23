@@ -527,3 +527,40 @@ copy and time fields are deltas; summary counters and response `lifetime_work`
 are cumulative. Temporary geometry `planned_work` is retired; final publication
 retains the original-column whole-TREE plan. Read intent and commit receipts
 separately: only committed adoption consumes exploratory/complement slots.
+
+
+## Two-port pooling before neutral admission
+
+`--neutral-pooling eager|ports` defaults to `eager`; `ports` requires Current.
+Ports mode compares at most two completed port prefixes before a neutral
+choice, retaining at most two owned typed recipes and scalar diagnostics.
+It retains no speculative Source, borrowed numerical row or live frame.
+Existing value-policy ordering applies, with a stable considered ordinal as
+its final cross-port tie break. A completed strict gain ends collection and
+receives priority for fresh selection.
+
+Collection requires three remaining numerical promotions: two collection
+frames and one reserved selected-port refresh. The fresh frame spends that
+promotion, without consuming another matched-probe allowance. With fewer than
+three promotions left, the existing eager path runs. All collection, drain,
+refresh and failed-prefix costs remain inside the same cumulative limits.
+The four promotions and two total exploratory commits do not increase or
+refill; the policy need not spend both exploratory slots.
+
+Fresh selection rebinds the complete producer-specific recipe against actual
+Current, verifies its placement and changed status, and recomputes the complete
+function, coherent outside price and any response classification. Existing
+actual/cold equality, support, root repair and publication checks follow.
+Historical Q and an old raw ordinal are insufficient. The bank is discarded
+after adoption; subsequent scanning uses fresh Current. An incomplete comparison
+prefix cannot supply a neutral admission receipt.
+
+Records `continuation_pool_candidate`, `continuation_pool_selection`,
+`continuation_pool_refresh` and `continuation_pool_end` expose considered,
+retained and selected descriptors and their retirement. Existing port frames
+carry `pool_phase`; use ordered frames as well as epoch and actual port when
+joining repeated raw ordinals. Full typed requests contain each producer's
+active fields; inactive donor fields may be absent on THREE/FOUR requests.
+Collection/refresh counters are deltas and summary counters are cumulative.
+This is a bounded allocation experiment, with no global-ranking or score-gain
+claim. [Detailed public record contract](../../ogi-phylo-results/grammar-endpoint-pool.nt_xq9l_/PUBLIC-POOL.md).

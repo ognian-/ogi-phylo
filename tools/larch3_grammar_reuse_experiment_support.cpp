@@ -149,6 +149,7 @@ bool parse_cli(int argc,char** argv,policy& p) noexcept {
   if(!strcmp(key,"--preparation")){if(!strcmp(argv[i],"per-port"))p.preparation=preparation_mode::per_port;else if(!strcmp(argv[i],"shared"))p.preparation=preparation_mode::shared;else return false;continue;}
   if(!strcmp(key,"--continuation")){if(!strcmp(argv[i],"off"))p.continuation=continuation_mode::off;else if(!strcmp(argv[i],"current"))p.continuation=continuation_mode::current;else return false;continue;}
   if(!strcmp(key,"--value-policy")){if(!strcmp(argv[i],"price"))p.value_policy=value_policy_mode::price;else if(!strcmp(argv[i],"response"))p.value_policy=value_policy_mode::response;else return false;continue;}
+  if(!strcmp(key,"--neutral-pooling")){if(!strcmp(argv[i],"eager"))p.neutral_pooling=neutral_pooling_mode::eager;else if(!strcmp(argv[i],"ports"))p.neutral_pooling=neutral_pooling_mode::ports;else return false;continue;}
   if(!strcmp(key,"--root-union")){if(!strcmp(argv[i],"refuse"))p.root_union=root_union_mode::refuse;else if(!strcmp(argv[i],"local"))p.root_union=root_union_mode::local;else return false;continue;}
   if(!strcmp(key,"--donor-operator")){if(!strcmp(argv[i],"join"))p.donor_operator=donor_operator_mode::join;else if(!strcmp(argv[i],"fragment"))p.donor_operator=donor_operator_mode::fragment;else return false;continue;}
   if(!strcmp(key,"--donor-catalogue")){if(!strcmp(argv[i],"balanced"))p.donor_catalogue=donor_catalogue_mode::balanced;else if(!strcmp(argv[i],"diverse"))p.donor_catalogue=donor_catalogue_mode::diverse;else return false;continue;}
@@ -170,6 +171,7 @@ bool parse_cli(int argc,char** argv,policy& p) noexcept {
  return finite(p.call_work)&&finite(p.publication_reserve_work)&&finite(p.selection_work)&&finite(p.selection_ns)&&finite(p.refresh_work)&&
   checked_add(p.publication_reserve_work,response_novelty::max_work,reserve)&&checked_add(reserve,p.refresh_work,reserve)&&
   (p.value_policy!=value_policy_mode::response||p.continuation==continuation_mode::current)&&
+  (p.neutral_pooling!=neutral_pooling_mode::ports||p.continuation==continuation_mode::current)&&
   (p.continuation!=continuation_mode::current||
    (p.generation==proposal_generation::directed&&p.producer==grammar_producer::four&&p.admission==admission_mode::demand&&
     p.ports==port_selection::productive&&p.preparation==preparation_mode::shared&&!p.screen_only&&
@@ -192,6 +194,7 @@ void usage_cli() noexcept {fputs("usage: larch3-grammar-reuse-experiment SOURCE 
  "  --preparation per-port|shared (default per-port; shared requires productive)\n"
  "  --continuation off|current (default off; current requires directed/four/demand/productive/shared, excludes screen-only)\n"
  "  --value-policy price|response (default price; response requires Current)\n"
+ "  --neutral-pooling eager|ports (default eager; ports requires Current; <=2 descriptors)\n"
  "  --root-union refuse|local (default refuse; local requires directed/four/demand|paired)\n"
  "  --donor-operator join|fragment (default join; nondefault requires directed/four/demand|paired)\n"
  "  --donor-catalogue balanced|diverse (default balanced; same dependency, deterministic BFS diversity)\n"
