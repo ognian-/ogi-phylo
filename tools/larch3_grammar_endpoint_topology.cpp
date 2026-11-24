@@ -105,3 +105,19 @@ bool membership::report(const char* phase,uint64_t branch,uint64_t target,buffer
  json_row r{out.stream,out.okay,"membership"};r.s("phase",phase);r.u("branch",branch);r.u("source_nodes",source_.source->nodes.size());r.u("target_root",target);r.u("matched_target_nodes",covered());r.u("selected_edges",edges?edges->size():0);r.u("work",work_.total.spent-before);r.u("ns",clock_ns()-began);r.b("complete",true);r.b("member",member);r.b("genotypes_ignored",true);return true;
 }
 }
+namespace grammar_endpoint {
+bool universe::resolve_focus(const shape& target,const settings& options,uint64_t& node,const char*& status,meter& w,error& e) noexcept {
+ node=none;status="unresolved";leaf_set_handle wanted{};buffer<uint64_t> ranks{memory_};
+ for(uint64_t k=0;k<options.focus_count;++k){const auto text=options.focus_names[k];uint64_t size{};for(;;){if(!w.take(1,e,true))return false;if(!text[size])break;++size;}
+  auto compare_text=[&](uint64_t rank,int& order) noexcept {const auto value=names_[rank]==none?original_->nodes[owners_[rank]].compat_sample:original_->samples[names_[rank]];for(uint64_t j=0;j<smaller(value.size,size);++j){if(!w.take(1,e,true))return false;const auto a=original_->strings[value.offset+j],b=uint8_t(text[j]);if(a!=b){order=a<b?-1:1;return true;}}order=value.size<size?-1:value.size>size?1:0;return true;};
+  uint64_t low{},high=names_.size();while(low<high){const auto mid=low+(high-low)/2;int order{};if(!compare_text(mid,order))return false;if(order<0)low=mid+1;else high=mid;}
+  int order{};if(low==names_.size()||!compare_text(low,order)||order)return e.code!=errc::none?false:fail(e,errc::invalid_graph,k,"focus name is not an original named observation");
+  for(const auto rank:ranks){if(!w.take(1,e,true))return false;if(rank==low)return fail(e,errc::invalid_graph,k,"focus repeats a named observation");}if(!ranks.push(low,e))return false;
+  leaf_set_handle single{},next{};bool overlap{};if(!sets_.singleton(low,single,e)||!unite(wanted,single,next,overlap,w,e)||overlap)return e.code!=errc::none?false:fail(e,errc::invalid_graph,k,"focus named set overlaps");wanted=next;
+ }
+ uint64_t matches{};for(uint64_t id=0;id<target.source->nodes.size();++id){if(!w.take(1,e,true))return false;const auto& n=target.source->nodes[id];if(options.focus_id!=none&&(n.source_id<0||uint64_t(n.source_id)!=options.focus_id))continue;if(options.focus_count&&target.leaves[id].id!=wanted.id)continue;
+  if(n.kind!=node_kind::inner){if(options.focus_id!=none){status="unsupported";return fail(e,errc::unsupported,id,"focus must name a literal inner TARGET occurrence");}continue;}node=id;++matches;
+ }
+ if(!matches)return fail(e,errc::invalid_graph,options.focus_id,"focus ID/named clade does not resolve in bound TARGET");if(matches!=1){status="ambiguous";return fail(e,errc::invalid_graph,matches,"focus named clade has multiple literal TARGET occurrences; supply wire ID");}status="bound";return true;
+}
+}

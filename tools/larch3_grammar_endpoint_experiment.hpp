@@ -8,8 +8,10 @@
 namespace grammar_endpoint {
 using namespace grammar_experiment;
 enum class recipe_policy : uint8_t {controls,production,both};
+enum class port_selection : uint8_t {ready,goal};
 struct settings {
  const char* source{};const char* prefix{};bool replay{true},reference{true},attribution{true};recipe_policy policy{};
+ port_selection selection{};const char* focus_basis{};const char* focus_names[128]{};uint64_t focus_id{none},focus_count{};
  uint64_t work{20000000000ULL},ns{120000000000ULL},discovery{100000000},call{200000000},outside{200000000};
  uint64_t cuts{4},minimum{4},maximum{128},macros{6},candidates{256},bits{6},subsets{64},orders{2};
  uint64_t expected_start{none},expected_target{none};
@@ -23,6 +25,7 @@ struct meter {
  settings p;ledger total,discovery;uint64_t began,start_score{none},target_score{none};report_file& out;
  uint64_t recipe_count{},cut_count{},subset_count{},order_count{},initial_value{none},final_value{none},lower{},upper{none};
  bool source_member{},reference_member{},target_member{},value_exact{},production_capped{};
+ uint64_t focus_target{none},focus_target_bytes{},focus_basis_bytes{},focus_comparison_work{};bool focus_bound{};
  meter(const settings& s,report_file& f) noexcept:p{s},total{s.work,0},discovery{s.discovery,0},began{clock_ns()},out{f}{}
  bool take(uint64_t,error&,bool discover=false) noexcept;
  uint64_t available() const noexcept{return total.remaining();}
@@ -42,6 +45,7 @@ class universe {
  bool build(const graph&,shape&,memory_budget&,meter&,error&,bool tree=false) noexcept;
  bool partition(const shape&,uint64_t,const shape&,uint64_t,meter&,error&) const noexcept;
  bool unite(leaf_set_handle,leaf_set_handle,leaf_set_handle&,bool&,meter&,error&) noexcept;
+ bool resolve_focus(const shape&,const settings&,uint64_t&,const char*&,meter&,error&) noexcept;
 };
 struct match_row {uint64_t target{},first{},count{};};
 class membership {
@@ -73,8 +77,23 @@ struct production_inventory {
 };
 struct production_plan {
  buffer<production_row> rows;buffer<uint64_t> children,witnesses;uint64_t root{none},reused{},edges{};bool changed{};
+ uint64_t blocker_node{none},blocker_target{none};
  explicit production_plan(memory_budget& m) noexcept:rows{m},children{m},witnesses{m}{}
 };
+struct goal_obligation {
+ cut actual{};uint64_t parent_record{none},blocker{none},blocker_target{none};bool carrier{},continued{};
+};
+struct goal_state {
+ buffer<goal_obligation> obligations;buffer<uint64_t> target_rank;uint64_t target{none},placement_target{none},used{},probes{};
+ uint64_t carrier_candidates{},eligible_ports{};
+ bool attempted{},regional_member{},truncated{},unsupported{};const char* status{"no_goal"};
+ explicit goal_state(memory_budget& m) noexcept:obligations{m},target_rank{m}{}
+};
+bool port_contains(const graph&,uint64_t,uint64_t,uint64_t,const membership&,meter&,error&,bool&) noexcept;
+bool select_goal(const shape&,const shape&,const membership&,const buffer<uint64_t>&,const buffer<uint64_t>&,universe&,buffer<cut>&,goal_state&,memory&,meter&,error&) noexcept;
+bool refresh_goal(const graph&,const shape&,const shape&,const membership&,universe&,buffer<cut>&,goal_state&,memory&,meter&,uint64_t,error&) noexcept;
+void report_goal(const goal_state&,bool,const buffer<cut>&,meter&) noexcept;
+void report_focus(meter&,const char*,uint64_t,uint64_t,bool) noexcept;
 bool plan_production(const graph&,const shape&,const shape&,const membership&,const cut&,universe&,production_plan&,memory&,meter&,error&) noexcept;
 bool freeze_production(const graph&,const production_plan&,const cut&,uint64_t,const buffer<recipe>&,uint64_t,uint64_t,
  production_inventory&,recipe&,memory&,meter&,error&) noexcept;

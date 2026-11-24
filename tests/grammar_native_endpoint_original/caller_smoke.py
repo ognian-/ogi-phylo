@@ -504,14 +504,14 @@ def production_anchors(rows, exporter, case, family, literal):
 
 
 def production_report_math(rows, exporter, case, directory, literal, attribution=True,
-                           recipe_policy="production", full_target=True):
+                           recipe_policy="production", full_target=True, allow_capped=False):
     columns = uint(literal, "columns")
     summary = inspect_report(rows, "replay", columns, recipe_policy=recipe_policy,
                              expected_ua=uint(literal, "expected_ua"),
                              expected_values={"start": uint(literal, "source_value"),
                                               "target": uint(literal, "target_value")})
     check((flag(summary, "complete") or not full_target) and flag(summary, "value_exact")
-          and not flag(summary, "capped") and flag(summary, "source_start_member")
+          and (not flag(summary, "capped") or allow_capped) and flag(summary, "source_start_member")
           and flag(summary, "target_member") is full_target
           and uint(summary, "initial_value") == uint(literal, "source_value"), summary)
     recipes = sorted(of(rows, "recipe"), key=lambda row: uint(row, "macro"))
@@ -789,6 +789,295 @@ def production_controls(caller, exporter, root, invoke):
         check(not report.exists(), report)
 
 
+def goal_owned_checks(owned, language):
+    keys, parses = {"initial": (3, 3), "lower": (4, 4),
+                    "goal": (6, 6), "ready": (4, 5)}[language]
+    check(owned.get("language") == language and uint(owned, "unique_keys") == keys
+          and uint(owned, "parses") == parses
+          and flag(owned, "goal_member") is (language == "goal"), owned)
+
+
+def goal_prefix_math(rows, exporter, directory, literal, languages, max_recipes, publication=False):
+    """Check zero-row attachment prefixes without prescribing a cap's phase."""
+    summary = inspect_report(rows, "replay", uint(literal, "columns"), recipe_policy="production",
+                             expected_ua=uint(literal, "expected_ua"),
+                             expected_values={"start": uint(literal, "source_value"),
+                                              "target": uint(literal, "target_value")})
+    check(not flag(summary, "target_member"), summary)
+    recipes = sorted(of(rows, "recipe"), key=lambda row: uint(row, "macro"))
+    steps = [row for row in of(rows, "replay_step") if uint(row, "branch") == 0]
+    check(len(recipes) == len(steps) == uint(summary, "recipes") <= max_recipes
+          and [uint(row, "macro") for row in recipes] == list(range(len(recipes))), recipes)
+    n, e, value = uint(literal, "source_nodes"), uint(literal, "source_edges"), uint(literal, "source_value")
+    if flag(summary, "value_exact"):
+        check(uint(summary, "initial_value") == uint(summary, "final_value") == value, summary)
+    bounds = []
+    for recipe, step in zip(recipes, steps):
+        check(recipe.get("producer") == step.get("producer") == "production"
+              and uint(recipe, "macro") == uint(step, "macro")
+              and uint(recipe, "dependencies") == uint(step, "dependencies")
+              and all(flag(recipe, key) for key in
+                      ("changed", "prefix_preserved", "observations_preserved", "single_port", "canonical_keys_unique"))
+              and all(flag(step, key) for key in
+                      ("complete", "value_exact", "old_parses_preserved", "old_payload_preserved"))
+              and not flag(step, "prediction_available")
+              and uint(step, "current_before") == uint(step, "value") == value, (recipe, step))
+        check(uint(recipe, "old_nodes") == uint(step, "old_nodes") == uint(step, "output_nodes") == n
+              and uint(recipe, "old_edges") == uint(step, "old_edges") == e
+              and uint(recipe, "productions") == uint(recipe, "added_nodes") == uint(step, "added_nodes") == 0
+              and uint(recipe, "added_edges") == uint(step, "added_edges") == 1, (recipe, step))
+        e += 1
+        check(uint(step, "output_edges") == e, step)
+        bounds.append(f"{n}:{e}")
+    production_dependency_checks(rows, literal, recipes, steps)
+    check(not of(rows, "regional_query")
+          and all(not flag(row, "prediction_available") for row in of(rows, "replay_step")), rows)
+    families = [pathlib.Path(row["path"]) for row in of(rows, "saved")
+                if row.get("path", "").endswith(".family.pb")]
+    contexts = [pathlib.Path(row["path"]) for row in of(rows, "saved")
+                if row.get("path", "").endswith(".context.pb")]
+    check(len(families) <= 1 and len(contexts) <= 1 and (not contexts or families), (families, contexts))
+    if publication or recipes:
+        check(families and contexts, "executed prefix requires independently checked publication")
+    if families:
+        family = families[0]
+        production_anchors(rows, exporter, "goal-distracted", family, literal)
+        actual = oracle(exporter, "production-value", "goal-distracted", family)
+        check(uint(actual, "value") == value, actual)
+        if flag(summary, "value_exact"):
+            check(uint(summary, "final_value") == value, summary)
+        if contexts:
+            owned = oracle(exporter, "production-owned", "goal-distracted", directory / "SOURCE.pb",
+                           family, contexts[0], directory / "TARGET.pb")
+            check(owned.get("language") in languages
+                  and uint(owned, "value") == uint(owned, "context_value") == value
+                  and uint(owned, "actual_ua") == uint(literal, "expected_ua")
+                  and flag(owned, "old_span_preserved") and flag(owned, "context_member")
+                  and not flag(owned, "target_member"), owned)
+            goal_owned_checks(owned, owned["language"])
+        for index, step in enumerate(steps):
+            actual = oracle(exporter, "production-subset", "goal-distracted", directory / "SOURCE.pb",
+                            family, (1 << (index + 1)) - 1, len(recipes), *bounds)
+            check(uint(actual, "value") == uint(step, "value"), (actual, step))
+        for row in of(rows, "subset"):
+            mask = uint(row, "mask")
+            check(mask < (1 << len(recipes)), row)
+            closed = all(not(mask & (1 << index)) or uint(recipe, "dependencies") & ~mask == 0
+                         for index, recipe in enumerate(recipes))
+            check(flag(row, "closed") is closed, row)
+            if not closed or not flag(row, "feasible"):
+                check(not flag(row, "value_exact"), row)
+            elif all(flag(row, key) for key in ("complete", "value_exact", "fixed_meaning")):
+                actual = oracle(exporter, "production-subset", "goal-distracted", directory / "SOURCE.pb",
+                                family, mask, len(recipes), *bounds)
+                check(uint(actual, "value") == uint(row, "value") == value, (row, actual))
+    for row in of(rows, "interaction"):
+        if flag(row, "available"):
+            low = uint(row, "lower_magnitude") * (-1 if flag(row, "lower_negative") else 1)
+            high = uint(row, "upper_magnitude") * (-1 if flag(row, "upper_negative") else 1)
+            check(low <= 0 <= high and (not flag(row, "exact") or low == high == 0), row)
+    for row in of(rows, "order"):
+        if all(flag(row, key) for key in ("feasible", "complete", "value_exact", "fixed_meaning")):
+            check(uint(row, "value") == value, row)
+        elif not flag(row, "feasible"):
+            check(not flag(row, "value_exact"), row)
+    return recipes, steps
+
+
+def goal_report(rows, max_cuts, max_candidates, member):
+    status, summary = one(rows, "goal_status"), one(rows, "endpoint_summary")
+    check(status.get("status") in {"represented", "partial", "blocked", "capped", "unsupported",
+                                  "no_goal", "no_pending_goal"}
+          and flag(status, "regional_member") is member and not flag(status, "whole_target_member")
+          and uint(status, "cuts") == uint(summary, "cuts") <= max_cuts, status)
+    records, probes = of(rows, "goal_obligation"), of(rows, "goal_probe")
+    check(uint(status, "records") == len(records) and uint(status, "probes") == len(probes)
+          and uint(status, "selection_used") == len(records) + len(probes) <= max_candidates, status)
+    by_id = {uint(row, "record"): row for row in records}
+    check(len(by_id) == len(records), records)
+    for row in records:
+        check(row.get("role") in {"goal", "carrier", "prerequisite"}
+              and uint(row, "selection_used") <= uint(status, "selection_used"), row)
+        for key in ("parent", "clade", "anchor", "target", "target_wire_id", "blocker", "blocker_target", "epoch"):
+            uint(row, key)
+        parent = uint(row, "parent_record")
+        check((row["role"] == "prerequisite" and parent in by_id and parent != row["record"])
+              or (row["role"] != "prerequisite" and parent == MAX), row)
+    for row in probes:
+        check(uint(row, "record") in by_id
+              and row.get("status") in {"constructible", "represented", "blocker", "unsupported", "cap"}
+              and uint(row, "selection_used") <= uint(status, "selection_used"), row)
+        for key in ("blocker", "blocker_target", "epoch", "work"):
+            uint(row, key)
+        if row["status"] == "blocker":
+            check(row["blocker"] != MAX and row["blocker_target"] != MAX, row)
+        else:
+            check(row["blocker"] == row["blocker_target"] == MAX, row)
+    initial = uint(one(rows, "topology_diff"), "selected_cuts")
+    indices = set(range(initial))
+    for row in of(rows, "goal_cut"):
+        check(uint(row, "record") in by_id, row)
+        record = by_id[row["record"]]
+        check(row.get("role") == record.get("role")
+              and all(uint(row, key) == uint(record, key) for key in ("parent", "clade", "anchor", "target"))
+              and uint(row, "index") < uint(row, "inventory") <= max_cuts
+              and uint(row, "selection_used") <= uint(status, "selection_used"), row)
+        uint(row, "epoch")
+        indices.add(uint(row, "index"))
+    check(indices == set(range(uint(status, "cuts"))), (indices, status))
+    flag(status, "attempted")
+    flag(status, "truncated")
+    if not member and flag(status, "truncated"):
+        check(summary.get("stop") == "goal_cap" and flag(summary, "capped")
+              and not flag(summary, "complete"), (status, summary))
+    if member:
+        check(status.get("status") == "represented" and flag(status, "attempted"), status)
+    else:
+        check(status.get("status") in {"partial", "blocked", "capped", "unsupported"}, status)
+    return status, by_id
+
+
+def goal_controls(caller, exporter, root, invoke):
+    defaults = ["--recipes", "production", "--min-leaves", "3", "--max-leaves", "9",
+                "--max-cuts", "2", "--max-macros", "2", "--subset-bits", "2", "--max-subsets", "4",
+                "--production-nodes", "32", "--production-edges", "256", "--max-candidates", "256",
+                "--reference", "off", "--attribution", "on", "--orders", "2"]
+
+    def panel(name, extra=(), selection="goal", expected=0):
+        directory, literal = production_fixture(exporter, root, name, "goal-distracted")
+        check(uint(literal, "source_nodes") == 28 and uint(literal, "source_edges") == 41
+              and uint(literal, "columns") == uint(literal, "expected_ua") == 3, literal)
+        focus = oracle(exporter, "production-focus", "goal-distracted", directory / "TARGET.pb")
+        check(focus.get("kind") == "goal_focus_oracle" and type(focus.get("names")) is list
+              and len(focus["names"]) == len(set(focus["names"])) == 9
+              and all(type(name) is str and name for name in focus["names"])
+              and focus["names"] == sorted(focus["names"])
+              and uint(focus, "target_id") != uint(focus, "inner_id"), focus)
+        options = defaults + ([] if selection is None else ["--selection", selection])
+        options += list(extra(directory, focus) if callable(extra) else extra)
+        inputs = {path: path.read_bytes() for path in
+                  (directory / "SOURCE.pb", directory / "START.pb", directory / "TARGET.pb")}
+        rows = invoke(name, directory, extra=options, expected=expected)
+        check(all(path.read_bytes() == before for path, before in inputs.items()), "focus/selection changed an input")
+        pairs = list(zip(options[::2], options[1::2]))
+        ids = [value for option, value in pairs if option == "--focus-target-id"]
+        if expected == 0 or of(rows, "endpoint_policy"):
+            policy = one(rows, "endpoint_policy")
+            check(policy.get("selection") == ("ready" if selection is None else selection)
+                  and flag(policy, "focus_basis") is any(option == "--focus-basis" for option, _ in pairs)
+                  and uint(policy, "focus_names") == sum(option == "--focus-name" for option, _ in pairs)
+                  and uint(policy, "focus_target_id") == (int(ids[-1]) if ids else MAX), policy)
+        return rows, directory, literal, focus
+
+    ready = []
+    for name, selection in (("goal-ready-default", None), ("goal-ready-explicit", "ready")):
+        rows, directory, literal, _ = panel(name, selection=selection)
+        check(one(rows, "endpoint_policy").get("selection") == "ready", rows)
+        recipes, steps = goal_prefix_math(rows, exporter, directory, literal, {"ready"}, 2, publication=True)
+        check(len(recipes) == len(steps) == 2, recipes)
+        kinds = {"recipe", "recipe_node", "recipe_witness", "recipe_production", "recipe_production_child"}
+        ready.append([{key: value for key, value in row.items() if key != "work"}
+                      for row in rows if row["kind"] in kinds])
+    check(ready[0] == ready[1], "omitted selection changed released ready edit identities")
+
+    def exact_focus(directory, focus):
+        return ["--focus-basis", directory / "TARGET.pb", "--focus-target-id", str(focus["target_id"]),
+                *(value for name in focus["names"] for value in ("--focus-name", name))]
+
+    for name, extra, focused in (("goal-two-cut", (), False), ("goal-focus-exact", exact_focus, True)):
+        rows, directory, literal, focus = panel(name, extra)
+        check(one(rows, "endpoint_policy").get("selection") == "goal", rows)
+        recipes, dependencies = production_report_math(rows, exporter, "goal-distracted", directory, literal,
+                                                       full_target=False, allow_capped=True)
+        steps = [row for row in of(rows, "replay_step") if uint(row, "branch") == 0]
+        check(len(recipes) == len(steps) == 2 and uint(recipes[0], "productions") == 0
+              and uint(recipes[0], "added_nodes") == 0 and uint(recipes[0], "added_edges") == 1
+              and uint(recipes[1], "productions") == uint(recipes[1], "added_nodes") == 1
+              and uint(recipes[1], "added_edges") == 2
+              and [uint(row, "arity") for row in of(rows, "recipe_production")] == [1]
+              and any(macro == 1 and creator == 0 for macro, creator, _ in dependencies), rows)
+        singleton = [row for row in of(rows, "subset") if uint(row, "mask") == 2]
+        check(len(singleton) == 1 and not flag(singleton[0], "closed")
+              and not flag(singleton[0], "feasible") and not flag(singleton[0], "value_exact"), singleton)
+        status, records = goal_report(rows, 2, 256, True)
+        seed = one(rows, "goal_seed")
+        check(flag(seed, "focused") is focused and flag(seed, "continued")
+              and 0 < uint(seed, "carriers_retained") <= uint(seed, "carrier_candidates")
+              and uint(seed, "carriers_retained") <= 2
+              and uint(seed, "target_wire_id") == uint(seed, "placement_wire_id") == uint(focus, "target_id")
+              and uint(status, "target") == uint(seed, "target")
+              and uint(status, "placement_target") == uint(seed, "placement_target"), seed)
+        flag(seed, "truncated")
+        check(any(row.get("role") == "prerequisite" and any(
+                  probe.get("status") == "blocker" and uint(probe, "record") == uint(row, "parent_record")
+                  and uint(probe, "blocker") == uint(row, "parent") for probe in of(rows, "goal_probe"))
+                  for row in records.values()), "no actual-blocker child obligation exercised")
+        parent = [row for row in of(rows, "recipe_node") if uint(row, "macro") == 1 and row.get("field") == "parent"]
+        anchor = [row for row in of(rows, "recipe_node") if uint(row, "macro") == 1 and row.get("field") == "root"]
+        cut_id = uint(recipes[1], "cut")
+        selected = ([row for row in of(rows, "cut") if uint(row, "ordinal") == cut_id]
+                    + [row for row in of(rows, "goal_cut") if uint(row, "index") == cut_id])
+        check(len(parent) == len(anchor) == 1 and uint(parent[0], "base_node") == uint(seed, "parent")
+              and uint(anchor[0], "base_node") == uint(seed, "anchor")
+              and selected and all(uint(row, "parent") == uint(seed, "parent")
+                                   and uint(row, "clade") == uint(seed, "clade") for row in selected),
+              (seed, parent, anchor, selected))
+        owned = oracle(exporter, "production-owned", "goal-distracted", directory / "SOURCE.pb",
+                       saved(rows, ".family.pb"), saved(rows, ".context.pb"), directory / "TARGET.pb")
+        goal_owned_checks(owned, "goal")
+        if focused:
+            binding = one(rows, "focus_binding")
+            check(binding.get("status") == "bound" and flag(binding, "complete")
+                  and uint(binding, "target_wire_id") == uint(focus, "target_id")
+                  and uint(binding, "names") == 9
+                  and uint(binding, "target_bytes") == uint(binding, "basis_bytes")
+                  == (directory / "TARGET.pb").stat().st_size
+                  and uint(binding, "comparison_work") >= uint(binding, "target_bytes"), binding)
+
+    for name, extra, cuts, candidates in (("goal-cut-cap", ["--max-cuts", "1"], 1, 256),
+                                           ("goal-macro-cap", ["--max-macros", "1"], 2, 256),
+                                           ("goal-record-cap", ["--max-candidates", "1"], 2, 1)):
+        rows, directory, literal, _ = panel(name, extra)
+        goal_report(rows, cuts, candidates, False)
+        goal_prefix_math(rows, exporter, directory, literal, {"initial", "lower"}, 1)
+
+    def rejected_focus(kind):
+        def options(directory, focus):
+            basis = directory / ("TARGET_FOREIGN.pb" if kind == "foreign" else "TARGET.pb")
+            target = directory / "TARGET.pb"
+            if kind == "foreign":
+                check(basis.read_bytes() != target.read_bytes()
+                      and basis.stat().st_size == target.stat().st_size,
+                      "foreign basis is not a same-size byte mismatch")
+                before = oracle(exporter, "production-value", "goal-distracted", target)
+                after = oracle(exporter, "production-value", "goal-distracted", basis)
+                check(uint(before, "value") == uint(after, "value")
+                      and uint(before, "parses") == uint(after, "parses"), (before, after))
+            names = focus["names"][:-1] if kind == "conflict" else focus["names"]
+            return ["--focus-basis", basis,
+                    *([] if kind == "ambiguous" else ["--focus-target-id", str(focus["target_id"])]),
+                    *(value for name in names for value in ("--focus-name", name))]
+        return options
+
+    for kind, statuses in (("foreign", {"mismatch"}), ("ambiguous", {"ambiguous"}),
+                           ("conflict", {"mismatch", "unresolved"})):
+        rows, _, _, _ = panel("goal-focus-" + kind, rejected_focus(kind), expected=1)
+        check(of(rows, "problem") and not flag(one(rows, "endpoint_summary"), "complete")
+              and one(rows, "focus_binding").get("status") in statuses
+              and not any(of(rows, row_kind) for row_kind in ("recipe", "replay_step")), rows)
+
+    directory, _ = production_fixture(exporter, root, "goal-invalid", "goal-distracted")
+    focus = oracle(exporter, "production-focus", "goal-distracted", directory / "TARGET.pb")
+    malformed = (["--selection", "unknown"], ["--selection", "goal", "--recipes", "controls"],
+                 ["--selection", "goal", "--recipes", "production", "--focus-basis", directory / "TARGET.pb",
+                  "--focus-name", focus["names"][0], "--focus-name", focus["names"][0]])
+    for index, extra in enumerate(malformed):
+        report = root / f"goal-invalid-{index}.jsonl"
+        run([caller, directory / "START.pb", directory / "TARGET.pb", report,
+             "--source", directory / "SOURCE.pb", *extra], expected=2)
+        check(not report.exists(), report)
+
+
 def main():
     global LOG_ROOT
     check(len(sys.argv) == 3, "caller_smoke.py CALLER EXPORTER")
@@ -800,17 +1089,22 @@ def main():
               "--min-leaves", "4", "--max-leaves", "4", "--max-candidates", "256"]
 
     def invoke(name, directory, target="TARGET", extra=(), source=True,
-               start="START", source_name="SOURCE"):
+               start="START", source_name="SOURCE", expected=0):
         report, prefix = root / (name + ".jsonl"), root / name
         options = dict(zip(common[::2], common[1::2]))
         check(len(extra) % 2 == 0, extra)
-        options.update(zip(extra[::2], extra[1::2]))
+        focus_names = []
+        for option, value in zip(extra[::2], extra[1::2]):
+            if option == "--focus-name":
+                focus_names += [option, value]
+            else:
+                options[option] = value
         argv = [caller, directory / (start + ".pb"), directory / (target + ".pb"), report,
                 "--output-prefix", prefix,
-                *(value for pair in options.items() for value in pair)]
+                *(value for pair in options.items() for value in pair), *focus_names]
         if source:
             argv += ["--source", directory / (source_name + ".pb")]
-        run(argv)
+        run(argv, expected=expected)
         return decode(report.read_text())
 
     for name, columns, aliases in (("ordinary", 1, 0), ("weighted", 3, 0), ("aliases", 1, 1)):
@@ -925,6 +1219,7 @@ def main():
             run([caller, directory / "START.pb", directory / "TARGET_BAD_REFERENCE.pb",
                  root / "bad-ref.jsonl"], expected=(1, 2))
     production_controls(caller, exporter, root, invoke)
+    goal_controls(caller, exporter, root, invoke)
     print("endpoint_original: PASS (finite raw-column, literal-production, fixed-subset, membership and boundary controls)")
 
 

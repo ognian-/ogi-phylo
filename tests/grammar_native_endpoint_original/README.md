@@ -171,3 +171,53 @@ The child modified only caller_smoke.py; it also read the existing CMake test
 invocation/timeout declaration (not production) without changing it. The parent
 read only the four endpoint files, released helper fixtures, public docs and one
 public node_kind enum declaration; no selected implementation was acquired.
+
+## Goal selection with real prerequisites
+
+The goal-selection contract is the external `grammar-goal-selection` PUBLIC.md
+and SCHEMA.md. Existing ready/default calls and all earlier assertions remain.
+Only one new literal panel, `goal-distracted`, extends `edge-dependency`.
+The outside becomes a hard three-star; a third hard-five-way whole root supplies
+a balanced D globally. Two unrelated D3 ready attachments therefore precede the
+relevant A4 zero-row attachment under ready ranking. The missing U9 goal needs
+that real A4 witness edge first. A two-cut/two-macro goal run must reserve those
+two tasks, with no cut refund or enlarged candidate/WORK budget.
+
+The Source has28 nodes/41 edges and three whole shapes. The lower A4 attachment
+gives four shapes; its U9 unary gives six shapes with29 nodes/44 edges. The
+separate ready result has five derivations but FOUR unique shapes, because an
+alternate whole root already represents one D alternative. The owned checker
+compares complete canonical rooted key SETS against independently authored
+initial/lower/goal/ready graphs. Scores or parse counts cannot replace these
+comparisons. The full TARGET remains absent after the U9 goal: only a hard-star
+D exterior surrounds U9, while balanced D has a different hard-five-way exterior.
+The reported owned `goal_member` means this fixture's U9 witness only.
+
+All12 terminal names have AAA observations and fixed reference GGG. Each column
+needs at least one change, and assigning A to every real internal node attains
+one on the UA edge: independent TOTAL3/actualUA3. General original-column Sankoff
+agrees for every whole parse. Source also fits the existing exhaustive-label
+check; TARGET has11 free inners and uses this constructive lower/upper proof,
+without widening the <=10 exhaustive helper. Stored nonoptimal internal genomes
+remain separate from that optimal witness. In particular the hard-five-way
+roots retain distinct AAA/GGG genomes to avoid accidental canonical equality.
+
+`production-focus goal-distracted TARGET` resolves the saved native wire IDs of
+U9 and its F9 child from actual named topology, plus the exact sorted nine names.
+Goal export also writes a valid same-size `TARGET_FOREIGN.pb` by permuting two
+non-root internal runtime rows with different arity, both nonzero IDs below128,
+and remapping every edge/root through that public-graph permutation. The copy
+rebuilds genome handles and passes semantic/genome-consistency validation;
+mapped genomes, all observations/reference, exact rooted topology, optimum and
+node/edge/mutation counts stay unchanged. Equal-width wire IDs change the saved
+encoding; no arbitrary protobuf-byte mutation or padding is used. This
+distinguishes byte-exact expected TARGET identity from semantic equivalence or
+file length. Focus ambiguity/conflict and malformed repeated names use their
+declared exit/report scopes. Small cut/macro/record caps require truthful
+initial/lower prefixes, not forced positive spending or regional completion.
+
+Public read exposure for this addition is the two goal documents and graph
+node/edge POD declarations (graph.hpp38..72), besides the already listed closed
+Original supports. No production implementation/private snapshot, dataset or
+Native execution is used by either author. Root owns the unchanged CMake target,
+all build/runtime qualification and failure preservation.
