@@ -2861,3 +2861,59 @@ choices and certify 59,446/UA2 over all 29,903 original columns and all
 paid nested and disjoint banks. Wider producer and exterior coverage
 remain separate experiments from raising the cap on those banks.
 [Experiment and independent checks](../ogi-phylo-results/startmat-compound-exchange.tbnYJnLX/RESULTS.md)
+
+### Larger bundles, regional closures and coherent outside choices
+
+Use early and late startmat for distinct parts of the test. The early
+59,918 witness gives scope to measure producer and ranking yield. The
+late 59,446 witness and its archived rich Source test transfer to the
+plateau. Freeze rule, geometry and work allowance before scoring each
+study. Keep per-port exterior response, exact witness value and exact
+root-chart value separate.
+
+The three- and four-exchange study prices 1,843 early and 1,866 late
+complete subset sets. At equal early caps of 256 quotes per arity,
+the singleton margin queue finds 45 triples and 15 quads that beat
+every proper subset. Mask overlap plus margin finds nine and eight,
+and seeded order one and zero. The best early scores are 59,913 and
+59,912. The four-edit improvement combines four additive singleton
+gains and independently verifies in an exact 16-choice Native chart
+at 59,912/UA2. Exact pair corrections explain all but two full bundle
+scores in the measured bank. Both exceptions are harmful three-way
+terms. Keep those corrections as a second-tier ranking signal with
+an explicit acquisition cost. Complete subset scores decide adoption.
+
+The regional study enumerates all assemblies of one frozen five- or
+six-piece frontier cut per sampled carrier. It prices 724,992 early
+alternatives and 63,104 from all 106 eligible late cuts. The early
+17,063-leaf case reaches 59,917 with a change of two or three clades
+where every one-clade edit is flat or worse. Ordering ports by the
+per-column relaxed margin finds that case after 30,208 full quotes
+compared with 520,144 in the seeded order. Within a port, fewer new
+clades ranks best at small early quote caps. A separate late operation
+preserves the branching degrees of five existing productions and
+reassigns six intact pieces. It prices 71,281 exact alternatives at
+209 ports, including hard junctions up to arity 480. These late
+inventories find no gain. Some ties introduce clades and change
+complete boundary masks, which makes them eligible for bounded replay.
+
+Outside topology differences can disappear before they reach a port.
+In late startmat, 2,707 coherent witness or one-, two- and three-sibling
+exteriors have identical masks at their respective 56 cuts. Only one
+of the 476 sampled distinct sibling alternatives differs at its own
+root, and the first parent fold removes that difference. A separate
+panel of 275 coherent exterior paths includes 207 with changed ancestor
+partitions and nine with a different cut mask at four ports. Exact
+repricing of the associated 60 singles and 1,808 pairs preserves their
+margins.
+The known early ancestor rebracket makes a fixed regional edit go
+from tied to profitable, even with added sibling substitutions.
+Track mask changes along the actual outside path so structural width
+does not determine the number of exact regional prices.
+
+A late Native full-chart replay adds one verified 16-choice product
+and four tied regional trees to the rich Source. It preserves all old
+choices and certifies 59,446/UA2 before and after. The frozen scopes
+support efficient filtering and prioritization. Wider candidate and
+context generation remain the open parts of the late search.
+[Study and independently verified results](../ogi-phylo-results/startmat-extended-search.g3ksc152/RESULTS.md)
