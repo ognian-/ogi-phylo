@@ -2917,3 +2917,80 @@ choices and certifies 59,446/UA2 before and after. The frozen scopes
 support efficient filtering and prioritization. Wider candidate and
 context generation remain the open parts of the late search.
 [Study and independently verified results](../ogi-phylo-results/startmat-extended-search.g3ksc152/RESULTS.md)
+
+### Multi-epoch grammar-native enrichment on early startmat
+
+Run the primary discovery arm from a pinned 59,918 TREE with short
+direct-production epochs. The native-only arm combines adjacent
+rebrackets, bounded frontier closures and archived recipes rebound to
+the current topology. All three timed arms keep the full original
+reference and observations and share one 420-second, single-core
+resource envelope. Use the SPR/drift and hybrid runs to expose useful
+geometry and bound structure. Their trees stay out of discovery in the
+primary arm.
+
+The primary arm completes eleven exact active product epochs and
+reaches 59,845/UA2. All selected changes are individually strict.
+Twenty-six points come from adjacent choices, 33 from five- and
+seven-piece closures, and 14 from 13 archived recipes that were
+already strict before rebind. The exact product matches the coherent
+greedy fixed-port batch in every epoch. One tied layout differs and
+independently prices the same. An exact repriced antichain from the
+saved and active alternatives ties ten epochs and improves one by only
+a point. Keep compatible batching and archive repricing, with their
+observed benefit attributed to composing strict alternatives.
+
+The warm chart totals 0.206 seconds and peaks at four frontier rows.
+It factors the first product's 2.47 trillion coherent choices by
+complete changed-mask support. The wider nine-piece proposal lane
+uses roughly 88 percent of closure folds and supplies zero root
+candidates from 604 capped openings. Regulate width by the measured
+arrival of complete root candidates and their gain per fold. Retain a
+small exploration budget when bounds leave candidate value unresolved.
+The final independently verified Native replay completes at 59,845 on
+the winner-preserving two-parse projection of the last active product.
+Keep that Native certificate scoped to the actual projected family.
+
+The SPR/drift/union control reaches 59,530 with 378 strict commits and
+zero neutral commits. Bound checks avoid full exact pricing at almost
+all 1.82 billion considered positions. Its endpoint contains 473
+named clades absent from the final native-only witness. For 279 of
+those clades, any single frontier replacement on that witness needs
+more than nine intact pieces. This is a necessary one-replacement
+bound. The current producer can gain reach through successive edits
+or a change in scaffold rather than making every closure wider.
+
+The bounded hybrid reaches 59,563/UA2. Its four cold exact charts
+agree with the first standalone SPR result and keep the same family
+and tied chart TREE bytes throughout. The later three charts spend
+119.42 seconds to re-certify that identical Source. Each later burst
+repeats 3,010 zero-edge contractions and returns no new production.
+Treat a verified no-op union as a reuse case, and maintain a distinct
+optimizer continuation state at tied checkpoints when comparing
+future hybrid policies. Exact equality of the current score leaves
+proposal geometry and continuation cost observable.
+
+In a separately verified native-only diagnostic, exact contraction
+of 21,312 equal-assignment edges preserves 59,918 and opens 4,967
+multifurcating sites. Keep the expanded and contracted shapes as
+proposal representations even when they share current score. For
+each column of a candidate child group, the exact held-parent-state
+saving is `max(0, max over t != s of N[t] - N[s] - 1)` where `N[t]`
+counts selected child masks allowing state `t`. A positive sum gives
+an attainable gain by inserting the new child clade. Index co-paid
+columns so the generator can propose these groups without opening
+every possible subset. Price the candidate under the actual outside.
+
+Guided regrouping yields 388 strict quotes in 388 trials across four
+small epochs and independently reaches 59,823/UA2. Seeded choices
+from the same eligible port pool contribute 15 strict quotes in 3,051
+trials. Keep seeded exploration for gains that need reoptimization of
+the initially held parent. The same rule gives a separate strict
+59,845 to 59,819/UA2 result after the main arm's existing closures.
+These diagnostics support using the new producer before growing the
+exact chart or unconditionally opening wider binary cuts. Track both
+proven score-preserving compression and the proposal geometry it
+enables. The next direct arm should test this producer alongside
+small closures under the same budget, with the wider group rule
+admitted by exact scope and an explicit work cap.
+[Matched comparison, detailed ledgers and independent checks](../ogi-phylo-results/startmat-epoch-comparison.ejfG2TVz/RESULTS.md)
