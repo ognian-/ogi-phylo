@@ -23500,3 +23500,51 @@ optima or real edit interactions.
 [Detailed outcomes, independent checks, costs and preserved failures](../ogi-phylo-results/grammar-endpoint-pool.nt_xq9l_/RESULTS.md),
 [usage](tools/GRAMMAR-ENDPOINT-EXPERIMENT.md),
 [implemented direction and next frontier](GRAMMAR-NATIVE-SEARCH-DIRECTION.md#bounded-endpoint-reconstruction-and-cross-port-allocation--2026-11-23).
+
+
+## Literal grammar production closures and real dependent replay — 2026-11-24
+
+Added opt-in literal production closures to the endpoint consumer, retaining
+`controls` as default. Unary/n-ary AND productions keep their literal shape;
+Current genomes/metadata anchor new cells, with no TARGET payload import.
+Recipes record internal rows and node/edge prerequisites. Production discovery
+now distinguishes an existing subtree elsewhere from a missing attachment at
+an actual Source port, and preserves distinct unary TARGET occurrences.
+Completed shorter prefixes survive an outer refusal; uncompleted macros do not
+publish. Empty attribution derives only from its actually solved baseline.
+
+Three fresh affected Release/ASan-leak/UBSan test/profile combinations pass;
+57 unchanged pool/kernel combinations retain qualification. Actual failures,
+including the initial WIP build sequencing error, fixture/interface corrections,
+local-port discovery omission and derived-subset availability omission, remain
+preserved with narrow reviewed repairs. The independent finite oracle checks
+literal topology, all appended nodes/AND child groups/edges, payload/genomes,
+creator dependencies, exact closed subsets/orders, caps and ownership drainage.
+
+The cardinality-focused d1 run reconstructs the known target through two edits,
+with reference union disabled: thirteen binary productions/twenty-seven edges
+are initially neutral at 11,875; a dependent one-edge attachment then reaches
+exact Native span value 11,870. Final Source is 1,175 nodes/2,155 edges. Independent
+original-column verification confirms TOTAL 11,870/UA0 and full TARGET topology
+membership, absent in G0. This is retrospective reconstruction, not discovery
+below the supplied endpoint or independently admissible pairwise interaction.
+
+Broad d1/startmat selections add only existing-subtree attachments and retain
+11,875/59,447. Even the 90-leaf startmat window selects two other TARGET
+occurrences and retains 59,447; it does not exercise the missing literal closure.
+Five Native runs yield eight independently verified publications, with six fresh
+TREE scores and two exact-byte reuses. All original observations/reference and
+old spans remain; exact old payload applies to the five additive roles. No host
+TREE check claims a grammar optimum. Reduced attribution/reference coverage and
+separate focused-run allowances are explicit; timings are not matched-coverage
+performance claims.
+
+The next frontier is goal-aware port selection and its prerequisite cone,
+avoiding domination by unrelated easy attachments. Leaf count is insufficient
+to identify a named clade/occurrence. Preserve exact canonical/ownership gates,
+bounded neutral exploration and the retrospective/prospective distinction.
+
+[Full outcomes, costs, qualification and preserved failures](../ogi-phylo-results/grammar-production-closure.dkbk8hbe/RESULTS.md),
+[independent proof](../ogi-phylo-results/grammar-production-closure.dkbk8hbe/independent-whole.json),
+[direction](GRAMMAR-NATIVE-SEARCH-DIRECTION.md#literal-production-closures-and-local-attachment-prerequisites--2026-11-24),
+[usage](tools/GRAMMAR-ENDPOINT-EXPERIMENT.md).

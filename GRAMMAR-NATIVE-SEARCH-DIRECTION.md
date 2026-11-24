@@ -1615,3 +1615,96 @@ Hold concrete alternatives/provenance, complete numerical checks, no-refill
 accounting and explicit incomplete status. Thirty-three fresh affected R/AS/UB
 results and 27 retained unchanged kernel results qualify this delivery; three
 actual test-only failures and their narrow reviewed repairs remain preserved.
+
+
+## Literal production closures and local attachment prerequisites — 2026-11-24
+
+The endpoint consumer now has opt-in `--recipes production|both`; `controls`
+remains the default. A proper-port atomic closure lists each missing literal
+production child-before-parent, including unary and n-ary AND groups. It reuses
+coherent Current subtrees and anchors new payload/genomes to Current, without
+copying TARGET payload. Canonical reuse must be sufficient and acyclic; repeated
+same-key unary levels may refuse. Each closure separately reports its internal
+rows and child/witness dependencies. The default per-closure caps are 32 planned
+nodes (including reused frontier nodes) and 256 required edges. Existing global,
+call, cut and macro allowances remain unchanged.
+
+Production discovery tests actual Source-port/TARGET-occurrence containment.
+A subtree present elsewhere in the grammar can still be missing at a required
+port. Such zero-new-row attachments are eligible; distinct unary occurrences
+remain distinct. Production/both need not stay within START's chosen parse.
+Advisory attachment-readiness/child-first priority is bounded allocation, not
+port equivalence, numerical pruning or proof of profitability. Default controls
+retain their earlier discovery rules. No equivalence merging is inferred from
+leaf-set equality. Actual generic chart extension/root repair supplies the value;
+binary regional prediction is unavailable for these literal closures.
+
+Fixed replay includes creator dependencies on actual appended witness edges,
+even when both endpoints are old nodes. All old payload/span and observations
+remain. Main FAMILY wire IDs follow the declared dense owned save; reload vector
+positions and context/reference projections have separate identity scopes.
+Attribution can be disabled; empty inventories derive only from an actually
+solved unchanged baseline, with explicit bounds/gain availability and no repeated
+cold subset/order solves. A completed shorter macro prefix remains valid when a
+later same-key closure refuses; a partial macro is never published as complete.
+
+Independent finite checks cover hard-star construction, unary levels, coherent
+membership traps, old-node edge creators, actual appended-node/AND-group/edge
+geometry, payload, weighted values, exact subsets/orders and honest caps.
+Release, ASan with leak checks and nonrecovering UBSan pass on the affected
+consumer/exporter. Fifty-seven unchanged pool/kernel profile results retain
+qualification. Actual build/test failures and their narrow repairs are preserved.
+[Usage](tools/GRAMMAR-ENDPOINT-EXPERIMENT.md),
+[delivery evidence](../ogi-phylo-results/grammar-production-closure.dkbk8hbe/RESULTS.md).
+
+The broad d1 and startmat runs spent their selected cuts on existing-subtree
+attachments, adding no literal production rows and retaining 11,875/59,447.
+These are useful capability/coverage observations, not score improvements. The
+d1 four-edit study completes all sixteen subsets, two orders and six extra pair
+checks; its available exact interactions are zero. The old empty-inventory d1
+control now uses two chart solves rather than five, deriving its empty subset
+and order records without additional solves.
+
+A separately frozen 70-leaf count-window d1 run selects three actual Source
+carriers of TARGET occurrence 237 and reconstructs the supplied 11,870 topology
+without the whole-target union. Its first macro creates thirteen binary
+productions/twenty-seven edges at one carrier and remains 11,875. A dependent
+one-edge attachment at another carrier then reaches exact 11,870/UA0 and full
+TARGET membership. Source dimensions become 1,175 nodes/2,155 edges. This is a
+known-target reconstruction through productive prerequisites, not new discovery,
+extra recombination below TARGET, or independently admissible pair interaction.
+Attribution is off in this run; the dependent singleton has no zero-gain meaning.
+Process wall is 7.430 s within the original 20B WORK/120 s allowance.
+
+The 90-leaf count-window startmat run still chooses two other globally available
+TARGET occurrences (34592 and 31875), adds two neutral edges and retains exact
+59,447/UA2. It never selects missing-production occurrence 25774. Cardinality
+selection therefore does not demonstrate failure of literal n-ary construction
+or identify a unique named clade. Full original columns and observations remain
+in scope. The reduced attribution/reference coverage is declared; these process
+times are not matched-coverage performance comparisons.
+
+The next selection frontier is demand on the missing-production goal and its
+prerequisite cone. Preserve useful lower attachments without allowing unrelated
+ready ports to consume every cut. Bind explicit occurrence/named-clade controls
+to the actual input identity; leaf count alone is insufficient. Keep global
+missing partitions, local coherent deficits, response novelty and attained root
+gain separate. The d1 trace also motivates evaluating legitimate Current donor
+anchors separately from attachment placement, retaining exact canonical and
+single-port checks rather than salting genomes to force admission.
+
+Use measured work/copies/ownership overlap and complete root response to assess
+such policies. Budgeted neutral exploration is justified by a productive dependent
+example, not a claim that neutral additions generally pay. Retrospective TARGET
+information must remain absent from deployed prospective features; establish a
+newly frozen, accurately scoped comparison before claiming search improvement.
+
+
+All eight published roles pass independent whole-original-column scoring,
+actual UA, reference/named observations, Source membership and old-span checks.
+Five additive outputs retain exact old payload; three ordinary reference unions
+have their separate up-to-ID span contract. Six distinct TREEs receive fresh
+scoring and two repeated outputs reuse exact-byte proofs. For focused d1,
+independent topology checking establishes TARGET absent from G0 and present in
+the published Source. These checks validate the attained witness/grammar
+membership, not a host proof of Source optimum or interaction.
