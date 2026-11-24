@@ -2414,3 +2414,47 @@ coverage. Extend checked admission in parallel with the response-diversity
 study. Keep refused proposals out of score labels and measure their cost.
 Intermediate checkpoints, wider exterior comparisons, interactions and the
 three-arm replacement study remain the next sources of evidence.
+
+### Seeded banks and the exterior ranking test
+
+The [follow-up study](../ogi-phylo-results/grammar-exterior-refinement.xJu93V4s/RESULTS.md)
+used fresh ordinary SPR checkpoints on d1 and d4, including 12 and 32 strict
+commits for the intermediate states. The next single accepted commit at each
+start gave four known-gain controls. Three proper scopes fit the literal replay
+limit and reproduce their 159, 77 and 4 unit gains exactly in the chart. The
+fourth gain covers a 1,002-leaf region and falls outside that replay scope.
+These controls retain the actual accepted endpoint and run on their singleton
+starting grammars. They supply known-gain labels without steering the separate
+prospective draws on the richer Sources.
+
+A candidate-blind census checks 128 d1/d4 ports across the early and intermediate
+states. It finds 117 single-response and 11 two-response ports. The first up to
+three coherent exteriors show zero strict preference reversal on sampled existing
+inside responses or over the unrestricted product of nonempty masks. Four ports
+have a positive but constant correction on their Base panel. The exploratory
+startmat prefix completes eight single-response ports. For fine ranking, a
+uniform price correction should be treated as a calibration control, separate
+from a change in order. A larger grammar alone gave no wider useful response
+coverage in these bounded samples.
+
+Ten seeded banks at five frozen ports check 80 admitted direct FOUR edits, with
+all low-ranked candidates included in exact repair. The wider prefix lowers
+48 candidate prices, by five on each d1 correction cut and by 23 at the d4
+intermediate correction cut. Each correction is uniform within its bank. The
+full prices contain no strict gain against these rich baselines. A projection
+with common paid work and up to two repair slots per bank funds 19 checks with
+the first row and 15 after paying for the wider probe, with the same rank order.
+These are measured bank costs and a projection. A new order can change
+dependencies, admission and repair work.
+
+Use a coherent representative with proved dominance where the cut permits it.
+For a two-row complete cut, a strict preference in one direction on an attained
+inside profile, together with an exact absence of strict reversal over all
+allowed masks, establishes weak dominance at that fixed typed cut. Reuse that
+order only while both contexts remain compatible at the unchanged exterior.
+The next fine-tier experiment
+should preserve context alternatives with differing mask preferences before
+sampling edits. First measure whether corrections vary for actual inside
+profiles and then whether that variation changes an affordable shortlist. Keep
+canonical-family completion and the four-block producer's coverage in view.
+Score labels do not extend to refused or unattempted draws.

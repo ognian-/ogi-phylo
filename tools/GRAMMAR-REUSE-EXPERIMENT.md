@@ -117,6 +117,29 @@ retirement along with the exact pipeline. Query/repair exactness and diagnostic
 completion are separate statuses.
 
 
+## Seeded four-block sample
+
+Use `--proposal-seed N --proposal-attempts M` to sample the frozen raw FOUR
+catalogue at an explicit replay port. This option uses legacy preflight
+admission and accepts any unsigned 64-bit seed and 1 to 240 attempts. The
+partial Fisher-Yates shuffle draws raw requests without replacement using
+SplitMix64 and rejects biased residues. Sampling charges one WORK unit per
+catalogue index initialized, one per random word drawn and one per index
+selected. All costs debit the existing screen ledger.
+
+Native preflight checks each drawn request against the current grammar. The
+sample stops at the attempt limit, the end of the catalogue, the bank size
+limit or an actual resource cap. Supported changes enter the bank in draw
+order. Later requests can reuse alternatives created earlier in that bank,
+so the accepted sample is conditional on cumulative admission.
+
+`screen_decision.raw_recipe` identifies the original catalogue entry.
+The optional `draw_ordinal` records its zero-based sample position.
+`screen_bank` reports the seed, configured attempt limit, effective draw
+limit, whether the draw limit was reached and charged sampling work.
+Represented and structurally refused attempts remain separately counted.
+The existing numerical comparison uses the admitted sequence.
+
 ## Coherent exterior prefixes
 
 Add `--probe-context-prefixes` to a legacy four-block pricing run to measure
@@ -139,6 +162,32 @@ The first row comes from Source and may represent a different exterior from
 the supplied witness. A sampled prefix gives an attained upper bound for a
 compatible regional response. Complete outside pricing and exact root repair
 still determine the value of the accumulated edit bank.
+
+## Exterior diversity census
+
+Use `--producer four --census-ports N` to inspect up to 32 matching proper
+ports in the legacy catalogue order. The existing geometry, discovery and
+screen limits still apply. `--replay-port` restricts the census to an explicit
+proper port. This mode constructs no candidate Source and performs no
+candidate pricing or second root chart bootstrap.
+
+`exterior_census` reports the number of complete coherent exterior responses.
+If there are at least two, the census checks the first three, or all retained
+rows when fewer, against up to eight existing complete inside profiles from
+the port's Base children. `observed_crossing_pairs` counts row pairs where
+different actual Base profiles give the two rows opposite strict preferences.
+`correction_spread` measures how much the benefit of considering the additional
+rows instead of row zero varies across the panel. `possible_crossing_pairs`
+allows arbitrary independent nonempty masks at each site. It measures a
+relaxed possibility over masks that may lack any coherent inside realization.
+
+The port record gives inside and outside coverage flags and separate work,
+copy and time counters for the panel. A completed singleton owner reports an
+available census with no inside probe. Partial owners or capped panels report
+unavailable evidence. The summary distinguishes exhausting the declared
+catalogue, reaching the requested port prefix and hitting a resource cap.
+Census signals help select informative ports before measuring new edits.
+They carry no candidate score or adoption authority.
 
 ## Exact trial profiles and outside-demand admission
 

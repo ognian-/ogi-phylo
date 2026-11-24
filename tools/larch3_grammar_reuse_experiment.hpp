@@ -552,7 +552,9 @@ enum class value_policy_mode : uint8_t {price,response};
 enum class neutral_pooling_mode : uint8_t {eager,ports};
 struct policy {
  options common{};
+ uint64_t proposal_seed{},proposal_attempts{};
  uint64_t max_ports{4},screen_work{3200000000ULL},pair_work{6400000000ULL};
+ uint64_t census_ports{};
  uint64_t call_work{200000000},publication_reserve_work{200000000},selection_work{1200000000},selection_ns{10000000000ULL},refresh_work{400000000};
  bool selection_work_explicit{},selection_time_explicit{},refresh_work_explicit{};
  bool screen_only{},replay_port{},probe_context_prefixes{};
@@ -581,6 +583,8 @@ struct port_plan {
 struct screen_result {
  port_plan selected{};uint64_t matched_ports{},examined_ports{},changed{},attempted{},discovery_work{},work{},ns{};
  uint64_t exact_screen_value{none};
+ uint64_t census_complete{};
+ bool census_catalogue_exhausted{};
  bool qualified{},capped{},deadline{},geometry_prefix_capped{};
 };
 struct productive_preparation {

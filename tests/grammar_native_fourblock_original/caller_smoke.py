@@ -353,6 +353,46 @@ def main():
                     and checked.get("raw_optimum") == checked.get("assigned_total") == 4
                     and checked.get("actual_ua") == 1, "independent owned reload/all-column score4", checked)
         require(streams["preflight"] == streams["paired"], "standalone/paired ordered full-request parity")
+        report = work / "sampled.jsonl"
+        run(base + [str(report)] + options + ["--producer", "four", "--geometry-limit", "1",
+            "--screen-mode", "preflight", "--screen-only", "--proposal-seed", "0",
+            "--proposal-attempts", "6"], "sampled", work, args.timeout_seconds)
+        rows = read_report(report)
+        common(rows)
+        policy_fields(rows, "four", "preflight")
+        sampled = [r for r in rows if r["kind"] == "screen_decision"]
+        expected_draws = [10, 9, 3, 7, 11, 5]
+        require([r.get("draw_ordinal") for r in sampled] == list(range(6)) and
+                [r.get("raw_recipe") for r in sampled] == expected_draws,
+                "seeded raw ordinals sampled without replacement", sampled)
+        literal_request = {r[0]: r[1] for r in streams["preflight"]}
+        require(all(request_tuple(r, "four") == literal_request[raw_id] and
+                    r.get("complete") is True for r, raw_id in zip(sampled, expected_draws)),
+                "sample uses original full tuples and actual structural checks", sampled)
+        bank = one(rows, "screen_bank")
+        require(bank.get("raw_recipes") == 15 and bank.get("attempted") == 6 and
+                bank.get("proposal_seed") == 0 and bank.get("proposal_attempts_limit") == 6 and
+                bank.get("draw_limit") == 6 and bank.get("draw_limit_reached") is True and
+                bank.get("sampling_work") == 27 and bank.get("capped") is False and
+                bank.get("score_read") is False, "fixed draw limit and charged sampling scope", bank)
+        report = work / "census.jsonl"
+        run(base + [str(report)] + options + ["--producer", "four", "--census-ports", "2"],
+            "census", work, args.timeout_seconds)
+        rows = read_report(report)
+        common(rows)
+        census, summary = one(rows, "exterior_census"), one(rows, "summary")
+        require(census.get("parent") == 1 and census.get("clade") == 0 and
+                census.get("outside_rows") == census.get("outside_prefix") == 1 and
+                census.get("available") is True and census.get("outside_complete") is True and
+                census.get("inside_sample") == census.get("work") == 0 and
+                census.get("score_authority") is False,
+                "singleton outside census skips irrelevant profile comparison", census)
+        require(summary.get("complete") is True and summary.get("catalogue_exhausted") is True and
+                summary.get("census_matched") == summary.get("census_complete") == 1,
+                "census exhausts the one requested catalogue entry", summary)
+        require(not any(row["kind"] in ("screen_decision", "query", "comparison") or
+                        row.get("phase") == "repair_baseline" for row in rows),
+                "census performs no new candidate scoring or repair")
         report, prefix = work / "three.jsonl", work / "three-output"
         run(base + [str(report)] + options + ["--producer", "three", "--geometry-limit", "16",
             "--screen-mode", "paired", "--screen-only", "--output-prefix", str(prefix)],

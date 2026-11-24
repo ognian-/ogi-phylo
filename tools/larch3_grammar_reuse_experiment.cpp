@@ -158,6 +158,7 @@ bool execute(const char* source_path,const char* witness_path,const policy& p,ro
   row.u("outside_rows",4096);row.u("outside_products",1000000);row.u("outside_context_edges",1000000);row.u("profile_states",1000000);row.u("profile_products",1000000);row.u("profile_choices",4000000);
   row.u("reserved_bytes",memory.reservation()+extra.reservation());row.u("expected_score",p.common.expected_score);row.b("screen_only",p.screen_only);row.b("score_based_selection",false);row.b("external_input_membership_precheck_required",true);
   if(p.probe_context_prefixes)row.b("probe_context_prefixes",true);
+  if(p.census_ports)row.u("census_ports",p.census_ports);
   row.s("screen_mode",p.screen_mode==structural_screen_mode::materialize?"materialize":p.screen_mode==structural_screen_mode::preflight?"preflight":"paired");row.b("replay_port",p.replay_port);if(p.replay_port){row.u("replay_parent",p.replay.parent);row.u("replay_clade",p.replay.clade);}
   const auto raw_cap=p.producer==grammar_producer::four?240:p.common.discovery_limit;row.u("screen_materialize_attempt_cap",raw_cap);row.u("screen_preflight_attempt_cap",raw_cap+p.common.bank);
   row.s("pressure","cap1M(sum_ancestor max(incoming_count-1,0)+sum_noncontinuation_sibling_groups max(sum_Base_child_frontier_rows-1,0))");row.s("rank",p.producer==grammar_producer::four?"leaves_desc,pressure_desc,parent_asc,clade_asc,representative_root_asc":"pressure_desc,leaves_desc,parent_asc,clade_asc,representative_root_asc");}
@@ -167,14 +168,24 @@ bool execute(const char* source_path,const char* witness_path,const policy& p,ro
  if(!check_witness(source,witness,baseline,memory,p.common,out,err))return false;
  dag_fitch_chart base,repair;dag_fitch_chart_metrics base_report{},repaired{};
  if(!setup_chart(source,base,memory.base_chart,memory.query,p.common,base_report,out,"immutable_base",err)||
-  (p.admission==admission_mode::legacy&&!setup_chart(source,repair,memory.repair_chart,memory.query,p.common,repaired,out,"repair_baseline",err)))return false;
+  (p.admission==admission_mode::legacy&&!p.census_ports&&!setup_chart(source,repair,memory.repair_chart,memory.query,p.common,repaired,out,"repair_baseline",err)))return false;
  buffer<dag_fitch_chart_pattern_descriptor> patterns{memory.metadata};if(!patterns.resize(size_t(base_report.patterns),err))return false;size_t copied{};const auto copy_begin=clock_ns();
  if(!base.copy_patterns(0,patterns.data(),patterns.size(),copied,err)||copied!=patterns.size())return false;uint64_t pattern_bytes{};
  if(!checked_mul(patterns.size(),sizeof(dag_fitch_chart_pattern_descriptor),pattern_bytes))return fail(err,errc::overflow,0,"Base descriptor payload overflow");memory.metadata.note_copy(pattern_bytes);
  {json_row row{out.stream,out.okay,"bootstrap_basis_copy"};row.u("patterns",patterns.size());row.u("copy_bytes",pattern_bytes);row.u("ns",clock_ns()-copy_begin);}
  if(p.admission!=admission_mode::legacy)return execute_admission(source,baseline,base,patterns,p,memory,extra,all_begin,out,err);
- native_grammar_outside outside;screen_result selected{};const bool screened=screen(source,baseline,base,p,memory,extra,outside,selected,out,err);
+ native_grammar_outside outside;screen_result selected{};const bool screened=screen(source,baseline,base,p,memory,extra,outside,selected,out,err,p.census_ports?&patterns:nullptr);
  if(!screened){if(err.code!=errc::resource_limit)return false;out.problem("screen_cap",err);err={};selected.capped=true;}
+ if(p.census_ports){
+  const bool complete=screened&&!selected.capped&&!selected.deadline;
+  json_row row{out.stream,out.okay,"summary"};row.u("witness_value",p.common.expected_score);row.u("source_initial_value",base_report.best_score);
+  row.u("census_requested",p.census_ports);row.u("census_matched",selected.matched_ports);row.u("census_complete",selected.census_complete);
+  row.u("census_examined_ports",selected.examined_ports);row.u("screen_work",selected.work);row.u("discovery_work",selected.discovery_work);row.u("all_in_ns",clock_ns()-all_begin);
+  row.b("complete",complete);row.b("capped",!complete);row.b("catalogue_exhausted",selected.census_catalogue_exhausted);
+  row.b("catalogue_prefix_capped",selected.geometry_prefix_capped);row.b("score_authority",false);
+  row.s("stop",!complete?"census_resource_cap":selected.census_catalogue_exhausted?"census_catalogue_exhausted":"census_port_prefix");
+  return true;
+ }
  if(!selected.qualified){json_row row{out.stream,out.okay,"summary"};row.u("witness_value",p.common.expected_score);row.u("source_initial_value",base_report.best_score);row.u("bootstrap_span_gain",p.common.expected_score-base_report.best_score);row.s("producer",producer_name(p.producer));row.b("qualified",false);row.b("complete",screened&&!selected.capped&&!selected.deadline);row.s("stop",selected.capped||selected.deadline?"screen_cap":"no_qualifying_port");
   row.u("bank",0);row.u("patch_pairs_complete",0);row.u("profile_pairs_complete",0);row.u("root_comparisons",0);row.b("selected_context_verified",false);row.b("final_repair_exact",repaired.completed&&repaired.optimal);
   row.u("screen_work",selected.work);row.u("discovery_work",selected.discovery_work);row.u("all_in_ns",clock_ns()-all_begin);return true;}
