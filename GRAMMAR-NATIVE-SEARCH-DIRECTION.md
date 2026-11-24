@@ -2491,3 +2491,98 @@ margin, the exact acquisition cost and remaining repair inventory. Preserve
 all observed dependencies if a scored proposal needs an earlier adoption.
 The finite result establishes a mechanism. The bounded d4 comparison provides
 no evidence yet of a positive return for a general refinement policy.
+
+### Classify productive edits before allocating more search
+
+The [productive edit classification study](../ogi-phylo-results/grammar-edit-classification.Ux9Rz5OX/RESULTS.md)
+uses early and intermediate d1/d4 starts. The candidate-blind portfolio
+covers 82 proper cuts, including two prior crossing controls. Exhaustive rooted
+NNI within each cut and bounded anchored rSPR produce 7,202 edit-at-cut
+labels, representing 4,888 distinct topologies with the original exterior
+within the four cohorts. A complete declared bank of up to four coherent
+exteriors gives 220 strict improvements over its witness span. Eighty-one
+distinct topologies improve at one or more cuts. These finite products
+measure score response to tree-generated structural edits. An arbitrary
+rich Source can have additional contexts, and Native literal insertion
+requires its own feasibility check. The d1/d4 bank met the study's coverage
+floor. Startmat remains the scale test for a qualified policy.
+
+**Coarse score and edit footprint.** Record both the inside change and the
+completion price under the fixed witness exterior. Among sixteen ordinary
+strict SPR checkpoints, twelve keep the isolated inside cost unchanged.
+Their fixed attachment supplies the entire 292-point gain, and each adds
+one clade key and two productions at the smallest unchanged proper cut.
+Twelve of the sixteen fit within 128 leaves and account for 453 of the
+aggregate 485 points. Four need wider proper cuts of 157–1,002 leaves despite
+small production footprints. The finite candidate bank also contains 15
+profitable proposals without an inside gain and 15 inside improvements
+that miss the finite-span threshold.
+
+Use a concrete child-partition edit and its dependencies as the proposal
+unit. Cover the two-production attachment-sensitive shape, then escalate
+scope with a separate allowance for sparse edits across wider proper cuts.
+A witness completion price and its margin provide the first measure of
+global response. Carry the inside and attachment contributions separately.
+A novelty bit alone leaves 2,151 proposals in the candidate bank and cannot
+express how their response scores change. The two sampling regimes measure
+different opportunities. Ordinary SPR gives positive examples of gain
+mechanisms. The corpus gives rate and ordering information for its declared
+neighborhoods.
+
+**Refine only consequential margins.** With the frozen stable tie rule,
+the first exterior recovers both top choices at all 82 cuts. Other rows
+lower 3,136 prices and expose 49 further gains against the finite-span
+threshold. Those 49 were already improvements over the singleton witness.
+Price corrections vary within four cuts. All 18,766 two-edit interaction
+terms are zero for these sampled products. The prior d4 control cuts still
+exhibit strict preference crossovers, so keep rank certification distinct
+from empirical ordering and keep joint proposals in the exploration budget.
+Choose the best exterior of the unchanged witness once per cut when the rows
+are already available. That candidate-blind choice gets all strict labels
+and both ranks in this corpus. It prices 7,195 of 7,202 exactly. The seven
+small errors occur in the deliberately crossed controls. Anchoring the
+lazy cascade there certifies all strict labels with zero extra candidate
+prices and both ranks with three. Choosing the anchor uses 294 witness-row
+prices across the portfolio. Charge witness row selection to owner preparation and use its chosen row for the first
+actual candidate query. A scalar correction copied from the witness can
+underestimate a candidate's price.
+
+Start with the correction permitted by the directional state additions from
+the first outside mask to an alternate row. Limit those additions to observed
+descendant states when the same typed cut, unit-cost states and reference
+convention justify it. A clash at the first row can disappear only where an
+added state matches a candidate inside state. If the scalar margin still
+overlaps the decision, reuse the first query's clash bits for a tighter
+bound. An inspected row supplies an upper price. Query another row only
+while the interval can change strict eligibility or the required stable
+ordering. Preserve unknown labels and rank positions when a cap stops work.
+Invalidate prepared bounds with the outside owner or typed cut version.
+
+The lazy cascade recovers every strict label and both ranks with 59 and 75
+extra row prices, respectively, out of 18,766. Its nominal packed-word
+work including bound preparation is about 31% of exhaustive pricing. A
+simple scalar directional bound uses 429 and 331 queries and slightly less
+nominal arithmetic. Evaluate both starting points under real owner
+preparation, memory and query costs before deciding which to run. Outside
+discovery, profile construction, scheduling and retention of first-row masks
+remain separately chargeable.
+
+**Separate construction from ranking.** On four singleton Native controls,
+the regional solver found 15 fixed-exterior endpoints better than Current
+at their proposal time. Six passed literal construction and exact repair.
+Nine lacked a required alternative in an existing canonical family. Use
+recursive typed containment and missing child alternatives as a separate
+admission and repair-cost feature. A profitable price and a valid retained
+edit answer different questions. Keep safe family completion and independent
+old-span and original-column verification in the same delivery.
+
+The selected small ports had 16–18 leaves. Witness starts attained the
+best local score on 23 of 24, while random restarts consumed 91.5% of
+search trials. Equal-score starts may still yield distinct usable
+topologies. Prospectively compare a small witness-first allowance and
+selective random escalation on fresh cuts and wider bands. Log proposed,
+scored, refused, repaired, adopted and capped outcomes with separate work
+and memory charges. Compare with a random allocation on the same proposal
+bank, then add a direct-production arm drawn from Current. Include
+startmat when measuring retained ownership, bootstrap and repair costs
+under controlled time and memory.
