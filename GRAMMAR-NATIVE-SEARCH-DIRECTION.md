@@ -2206,3 +2206,55 @@ memory/lifetime/bounds or arithmetic assumptions change. Pure direction edits
 create no Native verification workload. No new campaign count, `/goal`, default
 optimizer switch, release gate or obligatory biological improvement follows
 from this direction update.
+
+### First target-hidden regional producer delivery
+
+The checked literal compiler is now shared by endpoint replay and
+`larch3-grammar-regional-experiment`; see the
+[regional experiment interface](tools/GRAMMAR-REGIONAL-EXPERIMENT.md). Its bounded
+owned plan maps named observations to the actual Current port, retains complete
+canonical alternatives and builds a literal closure without replanning it.
+Endpoint replay uses the same compiler rather than keeping a second constructor.
+
+The regional consumer takes only Current and a supplied witness. It maps one
+coherent witness derivation to Current, selects proper witness regions, runs the
+fixed-exterior local solver, copies retained topologies and optional complete
+responses out of leased search storage, and compiles useful outcomes into
+additive closures. The supplied witness stays fixed across adoptions. One root
+chart survives the bounded portfolio; whole-tree publication is deferred to its
+final checkpoint. Work, copied storage, preparation, search, construction,
+repair and retirement have separately scoped records.
+
+This first consumer admits strict attained candidates. Its fixed-witness price
+Q becomes an attainable grammar upper bound only after actual exterior
+admissibility and literal inclusion are established. An exact repaired root
+must satisfy `Vnew <= min(Vold,Q)`; it can beat that Q through recombination.
+Failure to find a qualifying Q is not an exact negative for the closure family
+or another exterior. Optional response-capture censorship is separate from
+native search completion, and sampled completion is not a complete neighborhood.
+
+Variable-arity complete-family trial pricing, shared canonical completion beyond
+the supported literal contract, neutral family batching, all-compatible-carrier
+pricing, adaptive allocation and an ordinary-optimizer default switch remain
+future work. Extend this consumer into the existing session/enrichment owners;
+do not create a second session architecture. Next measurements should determine
+whether solver outcomes are being lost in generation, capture, canonical
+admission or global propagation before expanding any budget.
+
+The [first fixed d1 portfolio](../ogi-phylo-results/grammar-regional-producer.ed_bsgjt/RESULTS.md)
+now localizes that loss. From the 11,875 Current, the target-hidden producer
+copied five fixed-witness Q=11,870 outcomes across four regions; all five failed
+with `insufficient_current_family`, before construction or chart repair. Both
+the 11,875 and 11,870 controls published their unchanged baselines, independently
+checked over all 10,649 original columns with actual UA zero. Each tested eight
+of fourteen eligible regions under a one-million-trial cap. This is neither a
+full-band sweep nor a negative certificate for regional potential.
+
+Prioritize checked completion of the missing productions in existing canonical
+families. Preserve their old productions and literal payload, expose shared-node
+dependencies and the actual affected repair cone, and recheck candidate literal
+inclusion. A shared-family change can affect more than one exterior occurrence;
+it must not inherit a one-cut pricing theorem without its preconditions. These
+observed refusals concern family coverage, so they do not justify changing or
+salting genome keys. Extend complete-family trial pricing and batching on that
+sound construction basis.
