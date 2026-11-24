@@ -2994,3 +2994,108 @@ enables. The next direct arm should test this producer alongside
 small closures under the same budget, with the wider group rule
 admitted by exact scope and an explicit work cap.
 [Matched comparison, detailed ledgers and independent checks](../ogi-phylo-results/startmat-epoch-comparison.ejfG2TVz/RESULTS.md)
+
+### Adaptive startmat discovery with wider production reach
+
+Compare both proposal views and all three producers from a single assigned
+TREE. Retain five- and seven-piece closures, guide multifurcation grouping
+by co-paid columns, and compile an intact donor removal and reception
+as one checked proper-scope production. The receiving site may be an
+existing node or a new connector on an edge. Both endpoint changes must
+agree on cover and fresh IDs. Share one exact removal residual across
+receivers. On a fixed early bank, 96 builds become eight and pricing drops
+from 1.339 to 0.162 seconds. Block pruning is safe on that bank and costs
+slightly more than plain shared queries. A verified node transfer requires
+at least 37 pieces in a single closure on the expanded view. Some wide
+compacted transfers fit a small cut on the expanded view. Measure reach
+in the actual proposal geometry before spending more on closure width.
+
+With a common 420-second score checkpoint on the early 59,918 TREE,
+the first fixed seed reaches 59,808 with small closures, 59,757 with
+regrouping, and 59,740 with regrouping and transfer. The nominal adaptive
+portfolio reaches 59,740 with the same seed and 59,730 with the second
+seed (fixed 59,732). On a separately sealed 59,563 input both policies
+reach 59,562 in the first closure and then exhaust their action budgets.
+The earlier SPR/drift/union reference reached 59,530 from 59,918.
+Retrospective widths on the newer 59,732 and 59,747 witnesses still
+show 283 missing reference clades needing above nine pieces in one
+replacement on both geometries, including 165 above 64. Keep the older
+endpoint for retrospective calibration only.
+
+Schedule by typed production availability and charged completed work.
+Check the legal cover and numeric boundary before publishing a candidate.
+For ranking, the structural class gives a coarse allocation signal.
+Exact fixed-exterior prices distinguish candidates within that class.
+Include baseline rows, use disjoint carriers and factor on response support,
+and measure the difference against the same-inventory greedy batch.
+An unchanged carrier mask can still carry a lower inside scalar. Both
+value and masks belong to the response. Spend separately measured work
+on overlapping or exterior-changing edits when their joint effects
+can survive the exact boundary; the independently reproduced d4
+14,244 → 14,243 four-parse control shows one such effect.
+Of the best matched early arm's 188 points, 126 come from composing
+compatible choices beyond the best standalone per action. All selected
+choices are strict individually. The exact products tie the compatible
+greedy batch on this inventory, and each arm uses under two seconds
+of charged exact product kernel time. Proposal pricing, acquiring an
+applicable geometry and retaining owned results account for the major
+costs. Favor production reach before increasing exact product budgets.
+
+Restore compatible archived clades only against the current child
+partition. In the measured paired 59,757 checkpoint, the compacted
+view holds its score in twelve continuation actions. The restored view
+reaches 59,747 in twelve and costs 59.63 seconds including 15.18 seconds
+of restoration. The independent proof checks retained leaf names, original
+states, exact score and actual UA. Measure the restoration charge explicitly.
+Start with the cheap compacted view while junction gain is available,
+then test partial restorations at stalled carriers before a full-view
+rebuild. Maintain separate geometry identities and retire stale prices
+when the typed dependencies change. Shared parent assignments give an
+attaining upper bound on expanded cost. Exact repricing decides whether
+the new view ties or improves.
+
+The deeper 59,732 fixed checkpoint gains six in a restored 28-action
+continuation and two on the compacted control. The restored charge is
+101.13 seconds including 14.08 seconds of restoration, against 44.97
+seconds for the compacted view. Keep these equal-action checks separate
+from a matched-time result. To lower restoration cost, scope archive
+eligibility work itself before broadening restoration across carriers.
+The 4,096-clade pilot ranks by compatible clades per current child and
+charges 15.40 seconds for restoration. A complete inventory still costs
+11.54 seconds, and the pilot preserves none of the full six-point gain.
+Use changed-port information or durable inventory reuse before testing
+another partial policy.
+
+Persist enumeration progress on stable geometry. The unchanged-input
+continuation reproduces the exact next quote prefix across restart, and
+the closure-only run duplicates 31.48% of adjacent quotes on deterministic
+prefixes of unchanged geometry. The narrow rejected-price tape is scoped
+to one geometry and preserves the later exact family and reservoir
+choice. Charge its acquisition as well as reuse. Pursue a live,
+transition-aware cursor and stable pricing keys before growing the
+allocation rule or repeating the same search on a tied witness.
+The 180-action continuous extension reproduces the 128-action primary
+path and all TREE bytes. It reaches 59,728 by its 420-second checkpoint
+and owns 59,726 when the active action finishes at 421.52 seconds. The
+separate fresh 64-action restart holds 59,730. Persist the actual
+producer and scheduler state before claiming warm resume across
+sessions. Replacing reserved quanta with shrunk observed charges
+changes the first-seed action order and eventually rejoins the same
+59,740 TREE, reaching it 18.30 seconds later. Treat both schedules as
+tested references for a wider proposal inventory.
+
+The sealed 59,446 TREE yields 46 complete exact active products
+and no strict successor in 128 actions. Its 347 admitted alternative
+occurrences change masks and tie by standalone whole price. This
+scope has one starting topology. Price diverse exteriors and nested
+changes in a separately declared richer Source before assigning value
+to neutral proposals. The two actual Native replays establish 59,844
+over the complete four-parse transfer product and 59,730 over a
+two-parse winner projection of the matched final closure. Continue
+to distinguish exact certificates for these literal scopes from the
+coverage of the full search. Integrate shared price acquisition,
+transition-aware search state and productive scope changes before
+expanding the native product solver.
+
+[Experimental results and independent proofs](../ogi-phylo-results/startmat-adaptive-discovery.3cApWh04/RESULTS.md) ·
+[Deferred experiments and integration scope](../ogi-phylo-results/startmat-adaptive-discovery.3cApWh04/DEFERRED.md)
