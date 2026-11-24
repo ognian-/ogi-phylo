@@ -2586,3 +2586,151 @@ and memory charges. Compare with a random allocation on the same proposal
 bank, then add a direct-production arm drawn from Current. Include
 startmat when measuring retained ownership, bootstrap and repair costs
 under controlled time and memory.
+
+### Allocate stochastic work by edit class and paid global response
+
+The [edit-space strategy study](../ogi-phylo-results/grammar-adaptive-strategy.lPckYhw3/RESULTS.md)
+separates production geometry, numerical propagation, admissibility and the
+cost of evaluating a later alternative. It uses direct family productions
+from a typed grammar projection, exhaustive two-production rebrackets
+and compatible pairs on frozen trees, bounded live trials, and actual
+Native search and publication. Its profitable edits and exact negatives
+apply to the declared trials and Sources.
+
+**Choose a producer, then price a concrete edit.** In the d1/d4 direct
+grammar experiment, adding a complementary partition with already available
+families gives 23 strict finite-span gains in 216 draws. Three-family
+bridges give 247 in 5,471, and four-family repartitions give 118 in 5,816.
+Complementary families exist only in the richer input projection in this
+sample. A classifier trained on the other dataset finds some useful
+producer strata, with poorly calibrated gains on either held-out dataset.
+Local inside minimum changes provide weak coverage of global value.
+331 of 388 strict edits leave the minimum at the edited clade unchanged,
+and 62 of 119 lower local minima never improve the complete cut price.
+
+Start with the grammar's actual available, compatible complete families.
+Keep existing-clade partition additions, new-clade bridges, rebrackets and
+regional solver outcomes as separate producers. Log paid inventory and
+zero-yield classes as well as changed proposals. Use a coherent
+witness-best exterior to price the first actual response, then refine
+only where the decision margin requires it. The witness-best row captures
+the strict labels in these declared panels. Larger incomplete owners still
+require exact bounds or an unresolved status. Charge the owner and
+first-row preparation once per valid version.
+
+**Protect a single-edit budget, spend joint work at a typed interaction.**
+An exhaustive compatible pair study over 1,769,000 rebracket pairs finds
+23 joint-only gains. All are nested in a reused donor whose outside
+response changes under the outer edit. In the d4 late control, the
+individual totals are 14,244 and 14,245 against 14,244, and the exact
+combination reaches 14,243. Adding its literal four-choice family also
+improves the archived rich Native Current by one point, with UA zero
+and all old production payloads preserved. Large carriers can expose this opportunity
+with just a few changed columns at the shared donor. Taxon count is a
+work and memory signal. It does not predict the strength of coupling.
+
+Group candidates by compatible interface and changed original-column
+support. An unchanged mask can still carry a changed scalar inside
+minimum, so preserve the cost term. In a fixed unit-cost exterior,
+support disjointness makes two score deltas additive. For nested edits
+intersect the outer change in outside masks with the inner change in
+inside masks at the same donor. For disjoint branches use their
+first common combining interface. On overlapping support of size (n),
+the signed interaction in the tested exact formulation is at most
+(2n) in magnitude. Sparse site postings enumerate these overlaps
+without scoring all combinations. Intersect typed and still-current
+support, check composition, and compare the resulting score interval
+with the best paid singleton or compatible group. The arithmetic is
+conditional on the declared context and geometry. In a multi-context
+Source carry the bound across complete coherent contexts or leave the
+decision open.
+
+In the measured rebracket scan, support disjointness covers 98.5% of
+pairs. The potential nonadditive gains requiring a query are 2,448
+pairs after the singleton-margin bound. Sum of paid singleton prices is
+a better query order in the measured controls than geometry, overlap
+count or best possible bound. Treat support and the lower bound as a
+gate. Retain one-step joint prospects in a private queue keyed by typed
+interface and owner version. A candidate can earn that space despite a
+flat or slightly adverse singleton score when a priced compatible
+partner leaves real room for improvement. Whole Current admission is
+still a separate construction and chart decision.
+
+**Use measured phase feedback and preserve exploration coverage.**
+A fixed budget for pairs can underperform when singles still yield
+in a tight budget. The offline sensitivity shows that static
+cross-dataset family priorities can work well for tree-derived edits.
+For direct grammar producers at a modest nominal budget, balanced
+sampling and online gain per paid work outperform a globally transferred
+prior. Changing the retention cost or budget changes that order. Use a
+small protected trial allowance for each eligible producer and retain
+a singleton reserve. Reallocate the rest using verified gain against
+actually paid work and a bounded allowance for unresolved complementary
+responses. Keep incumbent improvements, constructor refusals and censored
+outcomes separately. Re-evaluate on new Current. Hard budgets stay in force
+when a warm estimate is wrong.
+
+A live host controller regenerates direct production candidates after every
+checked adoption. Across 48 finite layouts, response-adaptive selection
+with strict admission gains 1,201 points in aggregate. Uniform selection
+with the same margin pricing gains 925. The adaptive neutral-enabled
+arm gains 1,098. A bad neutral transition costs 107 points in one layout
+by changing the later inventory. These separate-layout sums measure
+coverage under the finite profile budget. Keep speculative complements
+in a private versioned queue and let proof of a joint or strict gain
+lead retained admission. Reserve enough work to finish exact commit
+checks even when a trial budget is nearly exhausted. A matched reserve
+for a staged winner's remaining exterior updates removes three caps
+and recovers three gains with 237 other outcomes unchanged.
+
+For regional stochastic search, attempt the witness first and reserve
+random restarts for slopes or scopes that have measured room. In the
+early/intermediate Native control, extra restarts increase trials from
+516,288 to 2,598,905 under common ceilings. They improve local completion
+on two of 58 matched ports, both d1 in the 65–128-leaf band, and crowd
+out seven later ports. Preserve a wider/new-start producer for later
+states and deliberate exploration. A legal completion still depends on
+canonical family contents. Native one-start controls refuse 30 of 42
+strict offers under Current in literal planning. In the d1 late control,
+a random restart in a 66-leaf region attains the known five-point
+fixed-witness gain, and both strict offers fail that same admission check.
+Keep the exceptional producer available while making recursive
+canonical-family completion explicit.
+
+For the exact tier, compare warm, owner-local repair costs and check
+missing typed alternatives before cloning. Cross-dataset predictions
+from cold geometry and preflight show 75.2% median WORK error here.
+After a paid calibration repair, previous repairs in the same bank
+give 2.2% median error on subsequent calls. A 25% reserve still misses
+two calls in this measured setup. Actual resource limits and incomplete
+outcomes provide the enforcement. Features and estimates guide
+scheduling. They supply no pruning proof.
+
+The full startmat controls hit an earlier cost boundary. Four selected
+ports on the early singleton ask for more than thirteen million
+intermediate edge slots each, with only one logical outside response.
+A same-input cost-aware replay acquires a complete coherent row,
+prices 42 candidates and finds zero strict. An independent one-exterior
+scout prices 1,004 three- and four-block covers across 40 early cuts
+with zero strict. The two rich late policies
+publish 59,446/UA2 with two exploratory adoptions and zero strict.
+Owner preparation and output dominate the measured calls. Replace
+repeated ancestor edge vectors with immutable parent-context and
+selected sibling references. Keep row versions tied to their
+backing witness support, then flatten only requested coherent results.
+Account for the predicted support acquisition or leave that owner
+unresolved. A prepared representative of the unchanged witness can
+still give an attained price on a checked compatible port. Broader
+exact claims require a complete relevant coherent owner.
+
+The controller can now be tested as an in-process interleaving of three
+paid steps. Price and admit the best verified single actions. Allocate
+bounded stochastic production where measured opportunity exceeds its
+construction and repair budget. Open a separate joint queue where
+compatible transferred responses and their margin justify it. After
+adoption refresh affected intervals, preserve independently validated
+owners and defer a whole owned TREE materialization until verified gain
+or a checkpoint. Compare with a same-Source balanced producer schedule
+and same-Source structural schedule, then with an ordinary SPR/merge
+control. Report work, verified gain, ambiguous intervals, admission
+outcomes and retained width separately at every checkpoint.
