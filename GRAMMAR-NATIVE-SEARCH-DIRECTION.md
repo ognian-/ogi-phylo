@@ -2458,3 +2458,36 @@ sampling edits. First measure whether corrections vary for actual inside
 profiles and then whether that variation changes an affordable shortlist. Keep
 canonical-family completion and the four-block producer's coverage in view.
 Score labels do not extend to refused or unattempted draws.
+
+### Deliberately crossed exterior control
+
+The [crossed-exterior study](../ogi-phylo-results/grammar-crossed-exteriors.cMY85GN9/RESULTS.md)
+retains two coherent exteriors at the same physical cut. A finite independent
+whole-tree oracle certifies opposite strict preferences on existing responses.
+For two admitted edits the first exterior prices them at 12 and 13. The full
+pair prices them at 12 and 11. The rank reversal finds the gain with one repair
+slot at the same projected WORK allowance. Fresh-Base standalone replays of
+the two choices independently attain 12 and 11. Reversing exterior storage
+order makes the first row sufficient on this pair. The original wider seeded
+bank refuses the winning form after other adoptions leave a canonical family
+without its required alternative. Hold this construction limit separate from
+the known score of a legal closure.
+
+On archived d4 observations, two deliberately constructed grammars preserve
+the original witness and independently score four coherent inside/exterior
+combinations each. Native confirms complete two-row outside owners and strict
+preference crossover at both cuts. The bounded d1 scout finds no such cross.
+The four held-out d4 banks repair 29 admitted candidates exactly. Wider
+pricing lowers seven intermediate prices, changes ties and the second choice,
+and leaves every first choice and best attainable score unchanged. No sampled
+proposal strictly improves its starting chart value.
+
+Distinguish the exterior that wins for a particular inside response from the
+inside proposal that wins overall. The first can vary while inside cost gaps
+keep the second stable. Use crossover to identify where two contexts can
+matter, then measure correction size against the differences near the actual
+shortlist cutoff. Paying for a second context should depend on that decision
+margin, the exact acquisition cost and remaining repair inventory. Preserve
+all observed dependencies if a scored proposal needs an earlier adoption.
+The finite result establishes a mechanism. The bounded d4 comparison provides
+no evidence yet of a positive return for a general refinement policy.
