@@ -22,12 +22,11 @@ the literal input union; those coherent recombinations are part of the objective
 The delivery records below cover finite exactness, bounded coherent outside
 queries, prepared reuse and preflight, four-block edits, graph-free trial pricing,
 demand-directed donors, productive ports, shared preparation, confined root-family
-union, and three-family fragments with breadth catalogues. Adaptive continuation,
-lazy outside refinement and joint-region search remain development directions;
-no automatic optimizer policy switch or campaign count follows. The active
-next delivery is [target-free closure portfolios and affordable exact evaluation](#target-free-closure-portfolios-and-affordable-exact-evaluation),
-which connects the regional solver to literal closure production and keeps
-retrospective reconstruction separate from target-hidden discovery. The
+union, three-family fragments with breadth catalogues, and the first target-hidden
+regional producer. Continue checked canonical-family completion alongside the
+[productive-checkpoint study and producer comparison](#productive-checkpoints-and-replacing-spr-merge).
+The study evaluates whether grammar-native edits can take over the stochastic
+budget currently spent on whole-tree SPR and merge. The
 [declared first-stage plan](../ogi-phylo-results/grammar-native-exactness.62f4xx2c/TASK-PLAN.md)
 retains that experiment's historical scope. No timing win, new lower score or
 biological improvement is compulsory. Production/release qualification and
@@ -2070,11 +2069,14 @@ complementary bundles, recording their actual cost and uncertainty.
 
 ### A target-hidden corpus and bounded interaction study
 
-Build a corpus of solver outcomes and closure attempts, profitable or not.
-Start from d1's 11,870 grammar/witness, with a separately declared positive
-control where useful, and extend coverage to d4 and startmat. Census eligible
-mid-size proper regions and actual carriers; declare a deterministic size-band
-and producer schedule, seeds, exclusions and cumulative caps before execution.
+Build a corpus of solver outcomes and closure attempts across profitable,
+flat and unresolved cases. Start from earlier d1 and d4 checkpoints where
+ordinary SPR still finds gains. Reserve the d1 plateau cases for transfer and
+admission checks, and use startmat to test scaling. Follow the
+[checkpoint and proposal sampling plan](#productive-checkpoints-and-replacing-spr-merge).
+Census eligible mid-size proper regions and actual carriers. Declare the
+size-band and producer schedule, seeds, exclusions and cumulative caps before
+execution.
 The inspected records do not establish a complete 40..150-leaf band sweep.
 Existing inherited-pressure/descendant selection already goes beyond the old
 tau top-eight; extend its coverage rather than describing it as unchanged.
@@ -2180,14 +2182,13 @@ learned policy or framework is justified merely by two positive examples.
    using existing session/enrichment owners. Share valid preparation, compare an
    affordable shortlist before consuming inventory, and stage small jointly
    admitted family batches. Refresh only dependency-invalidated responses.
-4. Run the frozen target-hidden corpus and selected feasible interaction controls,
-   beginning with d1 and then d4/startmat. Demonstrate ordinary generation without
-   a supplied Target, separately from known-target replay. Report useful complete
-   responses, attained whole gain and complete costs; a null bounded study is a
-   valid result, not a reason to force a winning seed or loosen caps afterwards.
-5. Refine decomposition, retention and allocation from those measured results.
-   Add adaptive selection only after its features and deterministic controls are
-   meaningful; keep future target information absent from deployed features.
+4. Build the checkpoint corpus and test coarse and fine signals against exact
+   outcomes before adapting allocation. Run selected feasible interaction controls.
+   Keep target-hidden generation separate from known-target replay. Report complete
+   responses, attained whole gain and measured costs under the declared budgets.
+5. Compare the ordinary, hybrid and direct producers from common starting states.
+   Refine decomposition, retention and allocation from the measured results.
+   Keep future target information out of proposal and allocation features.
 
 Every adopted grammar batch still requires the existing structural/canonical
 admission, preserved old span/observations and declared payload contract, and
@@ -2258,3 +2259,116 @@ it must not inherit a one-cut pricing theorem without its preconditions. These
 observed refusals concern family coverage, so they do not justify changing or
 salting genome keys. Extend complete-family trial pricing and batching on that
 sound construction basis.
+
+## Productive checkpoints and replacing SPR-merge
+
+Test whether stochastic exploration can move from whole-tree SPR and merge to
+the grammar itself. Search would choose which productions to propose, which
+compatible groups to try together and when to spend work on exact derivation.
+Replacing the whole-tree loop and removing SPR from regional proposal generation
+are two separate milestones. A grammar-led optimizer can still call a regional
+SPR solver as one producer. A direct grammar producer must also be able to
+create useful intermediate clades, supply their prerequisites and preserve
+compatible alternatives for later recombination.
+
+### Study where improvements are plentiful
+
+Freeze early and intermediate checkpoints from several ordinary SPR and
+SPR-merge trajectories. Declare checkpoint positions and characterize their
+productivity by ordinary acceptance and gain per unit of work. Track the earliest
+phase separately, since abundant easy moves can hide failures on edits that
+depend on grammar alternatives. The archived d1 and d4 pilots provide starting
+points. Their common fresh witnesses improved from 12,536 to 11,876 and from
+14,528 to 14,262 under strict SPR. Pin the actual Current and witness artifacts
+and recompute the baseline for each selected checkpoint.
+[d1 pilot](../ogi-phylo-results/spr-chart-pilot.fy15dxgy/D1D2-RESULTS.md) ·
+[d4 pilot](../ogi-phylo-results/spr-chart-pilot.fy15dxgy/D3D4-RESULTS.md)
+
+At selected checkpoints, pair the same witness with a single-tree grammar and
+a modest trajectory-enriched grammar that contains it. Measure gain against
+each grammar's own chart baseline. This separates the role of the surrounding
+alternatives from the witness score and exposes gain already present in the
+starting span. Use different datasets to test broader transfer and retain d1's
+11,875 to 11,870 plateau as a separate challenge. Its endpoint reconstruction
+also remains a useful check of closure admission and dependent attachment.
+
+Use ordinary accepted steps and selected trajectory segments to identify
+concrete production changes and compatible prerequisites. Replay them at a
+declared baseline to measure their grammar gain. In parallel, sample legal
+target-hidden edits from Current using declared producer and size bands.
+Include simple attachments, new partitions of existing subclades, new
+intermediate clades, and bounded dependent or joint edits. Record which
+producers can generate each class, including direct producers that draw only
+on Current grammar information. Document the generation mix and the budget
+spent on each class.
+
+Study the profitable cases to propose classes. Use the full screened proposal
+counts and a stratified random sample for calibration. Include low-ranked
+proposals and retain their sample sizes by stratum, so missed gains and gain
+frequency can be estimated. Measure exact or bounded outcomes at a common
+baseline within each comparison. Keep canonical refusals, unsupported scopes,
+infeasible prerequisites and censored solves separate from exact zero gain.
+Set aside entire evaluation trajectories before deriving ranking features.
+
+### Classify how edits affect the root
+
+Use the edit's affected boundary and response as the basis for progressively
+more expensive evaluation. Keep actual production identities, dependencies and
+editable provenance inside every class.
+
+| Level | Measurements | Use |
+| --- | --- | --- |
+| Coarse | Required productions, reuse and prerequisites, affected parent interfaces, estimated frontier products and copy overlap, and one prepared witness exterior price when available | Estimate a broad gain and cost band and select which families to sample or refine |
+| Fine | Complete weighted regional responses where affordable, survival through actual siblings and parents, and scores under selected coherent outside contexts | Break ties, identify an obscuring boundary or a promising joint scope, and choose which proposals earn repair |
+| Exact | Admitted closure or jointly feasible bundle, complete coherently priced boundary where the cut theorem applies, and retained root repair for global evaluation | Establish the score change, measure work and memory, and calibrate the preceding levels |
+
+Distinguish gains usable by the current witness exterior, gains exposed by
+other exteriors, local responses absorbed at an ancestor, and gains enabled by
+prerequisites or compatible edits. Record the first observed absorption and
+the scope of the check. Use these outcomes as labels for evaluation. A ranking
+can use only features available at its stage, including any refinement it
+already paid for. A class can guide proposal frequency and where to refine.
+Numerical pruning or merging requires a proof at the relevant typed
+interface. A completed graft gives an attained upper bound once its actual
+attachment and literal inclusion are established. A negative result against
+sampled contexts leaves the other contexts unknown. Use the existing complete
+response and footprint conditions for exact one-cut pricing. Shared canonical
+completion or multiple interacting attachments may require joint or root repair.
+
+Evaluate the hierarchy by gain frequency and gain magnitude within coarse
+bands, and by the additional verified gains found through fine tie-breaking
+under the same total allowance. Record how many profitable edits the earlier
+levels miss in the exact audit sample. Charge shared preparation, speculative
+work, copied state, refused proposals and invalidation. Reserve a bounded share of
+the budget for randomly sampled families, uncertain contexts and feasible
+bundles. If a simple band table predicts gains on held-out data, use it to shift
+stochastic effort toward productive producer and footprint classes. Track how
+calibration changes between early, intermediate and plateau states.
+
+### Compare producer policies under common limits
+
+Once admission and measurement support the same score and ownership contracts,
+compare three arms from identical frozen Current and witness inputs:
+
+1. Ordinary whole-tree SPR, sampling and merge as used by the baseline loop.
+2. Grammar-led selection of direct edits and bundles, with fixed-exterior
+   regional SPR available as a producer.
+3. Grammar-led selection of direct edits and bundles, with runtime proposals
+   generated solely from Current productions, clades and interfaces. A direct
+   production edit can express a topology that an SPR move could also reach.
+
+Use the same wall-time and memory ceilings and a common checkpoint evaluation
+schedule. Charge generation, preparation, refusal, construction, verification
+and repair. Record verified root improvement over time, cost to attain gains,
+peak memory and retained grammar growth. Keep bootstrap gains separate from
+changes attributable to generated edits. Include a random allocation control
+on the same bounded candidate population when assessing the ranking itself.
+Check that each arm preserves observations, old span and the declared literal
+payload contract and that published witnesses pass original-column checks.
+
+An advantage for the hybrid supports moving control of stochastic effort into
+the grammar. The direct arm tests whether direct edits can replace SPR
+enrichment itself. Evidence for either change should cover held-out productive
+checkpoints as well as behavior near the plateau and at startmat scale. A
+promising class or successful known-target replay can guide the next experiment.
+A default switch depends on a prospective comparison of the complete policies.
