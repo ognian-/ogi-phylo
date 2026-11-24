@@ -81,6 +81,11 @@ using native_context_outcome_sink=bool(*)(void*,const graph&,const native_contex
 struct native_context_outcome_report {
   uint64_t candidates{},admitted{},duplicates{},regret_rejected{},capacity_rejected{},retired{};
   uint64_t retained{},published{},sink_calls{},work{},copy_bytes{},peak_bytes{},retired_bytes{},retention_ns{},publication_work{},publication_ns{},sink_ns{};
+  // Actual private retention-provider footprint, including allocation headers.
+  // Samples follow retention operations and explicit release. Final store
+  // destruction samples again after its buffers die and before its budget does;
+  // disabled/no-allocation and actually drained stores therefore report zero.
+  uint64_t current_bytes{};
   // Candidate response novelty is relative to the then-retained bank and primary;
   // selected_distinct counts extras novel against primary/earlier selected extras.
   // Response work/copies are subsets of the existing retention counters/limits.

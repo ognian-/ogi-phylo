@@ -4,6 +4,7 @@
 #include <ogi_phylo/merge.hpp>
 #include <ogi_phylo/native_witness.hpp>
 #include <ogi_phylo/native_grammar_profile_bank.hpp>
+#include <ogi_phylo/native_grammar_literal.hpp>
 #include <ogi_phylo/dag_fitch_chart_extension.hpp>
 namespace grammar_endpoint {
 using namespace grammar_experiment;
@@ -80,6 +81,19 @@ struct production_plan {
  uint64_t blocker_node{none},blocker_target{none};
  explicit production_plan(memory_budget& m) noexcept:rows{m},children{m},witnesses{m}{}
 };
+// One explicit immutable Current epoch. Reset before adoption/retirement; the
+// object is branch-local and dies before its Source slots, never a pointer cache.
+struct production_epoch {
+ native_grammar_literal_preparation core;native_grammar_literal_preparation_report observed{};
+ const graph* current{};memory& mem;meter& shared;uint64_t branch{},generation{},limit{},charged{},initialization_work{};
+ bool attempted{},ready{},inspected{};error problem{};
+ production_epoch(memory& m,meter& w,uint64_t b) noexcept:mem{m},shared{w},branch{b}{}
+ ~production_epoch();
+ bool ensure(const graph&,bool,uint64_t,error&) noexcept;
+ uint64_t allowance(bool,uint64_t) const noexcept;
+ bool account(uint64_t,bool,error&) noexcept;
+ void reset() noexcept;
+};
 struct goal_obligation {
  cut actual{};uint64_t parent_record{none},blocker{none},blocker_target{none};bool carrier{},continued{};
 };
@@ -91,13 +105,13 @@ struct goal_state {
 };
 bool port_contains(const graph&,uint64_t,uint64_t,uint64_t,const membership&,meter&,error&,bool&) noexcept;
 bool select_goal(const shape&,const shape&,const membership&,const buffer<uint64_t>&,const buffer<uint64_t>&,universe&,buffer<cut>&,goal_state&,memory&,meter&,error&) noexcept;
-bool refresh_goal(const graph&,const shape&,const shape&,const membership&,universe&,buffer<cut>&,goal_state&,memory&,meter&,uint64_t,error&) noexcept;
+bool refresh_goal(const graph&,const shape&,const shape&,const membership&,universe&,production_epoch&,buffer<cut>&,goal_state&,memory&,meter&,uint64_t,error&) noexcept;
 void report_goal(const goal_state&,bool,const buffer<cut>&,meter&) noexcept;
 void report_focus(meter&,const char*,uint64_t,uint64_t,bool) noexcept;
-bool plan_production(const graph&,const shape&,const shape&,const membership&,const cut&,universe&,production_plan&,memory&,meter&,error&) noexcept;
+bool plan_production(const graph&,const shape&,const shape&,const membership&,const cut&,universe&,production_epoch&,production_plan&,memory&,meter&,error&) noexcept;
 bool freeze_production(const graph&,const production_plan&,const cut&,uint64_t,const buffer<recipe>&,uint64_t,uint64_t,
  production_inventory&,recipe&,memory&,meter&,error&) noexcept;
-bool build_production(const graph&,const shape&,const shape&,universe&,const recipe&,const production_inventory&,const recipe_receipt*,uint64_t,
+bool build_production(const graph&,const shape&,const shape&,universe&,production_epoch&,const recipe&,const production_inventory&,const recipe_receipt*,uint64_t,
  graph&,const load_options&,recipe_receipt&,memory&,meter&,error&) noexcept;
 struct value {uint64_t lower{},upper{none};bool exact{},upper_available{},member{},fixed{true},feasible{true},complete{},constructed{};};
 bool parse(int,char**,settings&) noexcept;void usage() noexcept;

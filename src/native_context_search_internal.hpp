@@ -25,8 +25,14 @@ struct retained_outcome {
   native_context_local_origin local_origin{native_context_local_origin::accepted};
   uint64_t response_inside{};
 };
+struct outcome_retirement_sample {
+  memory_budget& memory;native_context_outcome_report* report{};
+  ~outcome_retirement_sample() noexcept;
+};
 struct outcome_store {
   memory_budget memory;
+  // Reverse destruction order: buffers, sample, then the private budget.
+  outcome_retirement_sample retirement;
   buffer<local_node> topologies;
   buffer<uint64_t> keys,clades,order,minimum,stack,children,key,bits,clade_ids,signature;
   buffer<uint64_t> responses,response,primary_response;

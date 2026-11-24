@@ -3,8 +3,8 @@
 namespace ogi_phylo::native_context_detail {
 namespace {
 struct retention_clock {
-  native_context_outcome_report& report;uint64_t began{clock_ns()};
-  ~retention_clock(){report.retention_ns+=clock_ns()-began;}
+  native_context_outcome_report& report;memory_budget& memory;uint64_t began{clock_ns()};
+  ~retention_clock(){report.retention_ns+=clock_ns()-began;report.current_bytes=memory.current();}
 };
 bool preferred(const native_context_outcome& a,const native_context_outcome& b) noexcept {
   if(a.score!=b.score)return a.score<b.score;
@@ -12,8 +12,9 @@ bool preferred(const native_context_outcome& a,const native_context_outcome& b) 
   return a.origin==native_context_event_kind::finished&&b.origin!=native_context_event_kind::finished;
 }
 }
+outcome_retirement_sample::~outcome_retirement_sample() noexcept {if(report)report->current_bytes=memory.current();}
 outcome_store::outcome_store(native_context_outcome_limits l) noexcept:
-  memory{l.max_bytes},topologies{memory,true},keys{memory,true},clades{memory,true},
+  memory{l.max_bytes},retirement{memory},topologies{memory,true},keys{memory,true},clades{memory,true},
   order{memory,true},minimum{memory,true},stack{memory,true},children{memory,true},key{memory,true},
   bits{memory,true},clade_ids{memory,true},signature{memory,true},
   responses{memory,true},response{memory,true},primary_response{memory,true}{}
@@ -29,6 +30,7 @@ void outcome_store::release(state& s) noexcept {
   clade_ids=buffer<uint64_t>{memory,true};signature=buffer<uint64_t>{memory,true};
   responses=buffer<uint64_t>{memory,true};response=buffer<uint64_t>{memory,true};primary_response=buffer<uint64_t>{memory,true};
   active=response_active=primary_response_ready=false;
+  r.current_bytes=memory.current();
 }
 void outcome_store::refuse(state& s,error problem) noexcept {
   auto& r=s.report.outcomes;r.refused=true;
@@ -58,9 +60,10 @@ bool outcome_store::take(state& s,uint64_t amount) noexcept {
   r.work+=amount;if(capturing)s.local_report->capture.work+=amount;return true;
 }
 void outcome_store::initialize(state& s) noexcept {
+  auto& r=s.report.outcomes;retirement.report=&r;r.current_bytes=memory.current();
   const auto& l=s.limits.outcomes;
   if((!s.limits.outcome_sink&&!s.local_report)||l.max_count<=1)return;
-  auto& r=s.report.outcomes;r.enabled=true;retention_clock elapsed{r};active=true;
+  r.enabled=true;retention_clock elapsed{r,memory};active=true;
   if(l.max_count>native_context_max_outcomes||!l.max_bytes||l.max_bytes==none||!l.max_work||l.max_work==none||
      l.max_regret==none||(!s.local_report&&(!l.max_publication_work||l.max_publication_work==none))){
     refuse(s,{errc::resource_limit,0,"native context outcome limits are not finite/admissible"});return;
@@ -108,6 +111,7 @@ void outcome_store::disable_response(state& s,error problem) noexcept {
   if(memory.peak()>r.peak_bytes)r.peak_bytes=memory.peak();const auto before=memory.current();
   responses=buffer<uint64_t>{memory,true};response=buffer<uint64_t>{memory,true};primary_response=buffer<uint64_t>{memory,true};
   r.retired_bytes+=before-memory.current();response_active=primary_response_ready=false;r.response_selected_distinct=0;
+  r.current_bytes=memory.current();
 }
 bool outcome_store::take_response(state& s,uint64_t amount) noexcept {
   if(!response_active)return false;auto& r=s.report.outcomes;
@@ -266,7 +270,7 @@ void outcome_store::capture(state& s,uint64_t score) noexcept {
   if(!active){capture.refused=capture_closed=true;capture.problem=s.report.outcomes.retention_error;}
 }
 void outcome_store::consider(state& s,const local_node* nodes,uint64_t root,native_context_outcome candidate,native_context_local_origin local_origin,bool trial) noexcept {
-  if(!active)return;auto& r=s.report.outcomes;retention_clock elapsed{r};++r.candidates;
+  if(!active)return;auto& r=s.report.outcomes;retention_clock elapsed{r,memory};++r.candidates;
   if(candidate.score>s.best_score&&candidate.score-s.best_score>s.limits.outcomes.max_regret){++r.regret_rejected;return;}
   if(!describe(s,nodes,root))return;
   uint64_t destination=none;
@@ -322,7 +326,7 @@ void outcome_store::consider(state& s,const local_node* nodes,uint64_t root,nati
 }
 void outcome_store::finish(state& s) noexcept {
   auto& r=s.report.outcomes;r.retained=1;
-  if(!active)return;retention_clock elapsed{r};
+  if(!active)return;retention_clock elapsed{r,memory};
   if(!describe(s,s.best_nodes.data(),s.best_root))return;
   uint64_t nearest[native_context_max_outcomes]{};bool chosen[native_context_max_outcomes]{};
   for(uint64_t i=0;i<s.limits.outcomes.max_count;++i)if(records[i].active){
@@ -388,6 +392,6 @@ void outcome_store::publish(state& s,const load_options& options) noexcept {
       r.sink_error=problem.code==errc::none?error{errc::io,provenance.index,"native context outcome sink refused"}:problem;break;
     }
   }
-  retention_clock elapsed{r};release(s);
+  retention_clock elapsed{r,memory};release(s);
 }
 }
