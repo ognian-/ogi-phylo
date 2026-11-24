@@ -117,6 +117,29 @@ retirement along with the exact pipeline. Query/repair exactness and diagnostic
 completion are separate statuses.
 
 
+## Coherent exterior prefixes
+
+Add `--probe-context-prefixes` to a legacy four-block pricing run to measure
+the first one and first three coherent exterior rows in the outside owner's
+order. The flag requires numerical pricing. Prefixes use the available row
+count when the owner holds fewer rows. Every regional profile row is probed
+twice and then checked by the ordinary full query and chart repair.
+
+Each `query_prefix` row joins `query` by `proposal` and `regional_row`.
+`requested_rows` identifies the prefix, `expected_rows` gives its retained
+width and `rows_evaluated` records actual coverage. `available` requires that
+the entire nonempty prefix was evaluated. Its `upper` and `outside_row` give
+the best attained completion in that prefix. When unavailable, those fields
+hold the unsigned 64-bit maximum. Both probes charge their actual `work` to
+the same outside owner and paired budget. The `ns` field covers just that
+probe. Preparation and full regional profiles are already available here, so
+these measurements isolate query cost after preparation.
+
+The first row comes from Source and may represent a different exterior from
+the supplied witness. A sampled prefix gives an attained upper bound for a
+compatible regional response. Complete outside pricing and exact root repair
+still determine the value of the accumulated edit bank.
+
 ## Exact trial profiles and outside-demand admission
 
 `--producer four --admission paired` compares structural-first and demand-ranked

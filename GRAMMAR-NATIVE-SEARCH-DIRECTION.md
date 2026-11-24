@@ -2372,3 +2372,45 @@ enrichment itself. Evidence for either change should cover held-out productive
 checkpoints as well as behavior near the plateau and at startmat scale. A
 promising class or successful known-target replay can guide the next experiment.
 A default switch depends on a prospective comparison of the complete policies.
+
+### First productive-start signal results
+
+The [first productive-start study](../ogi-phylo-results/grammar-productive-signals.GZopaC1K/RESULTS.md)
+used direct four-block edits at 13 frozen ports on early d1 and d4. Four d1
+scopes paired the same witness with a singleton and a richer initial grammar.
+All 98 admitted candidate closures had complete regional functions, coherent
+outside prices and matching exact retained root repairs. Seven candidate prices
+beat their starting chart values. Four adoptions lowered their current root
+values, including 12,536 to 12,529 on singleton d1, 12,533 to 12,526 on the
+richer d1 and 14,528 to 14,515 on the best d4 bank. The paired d1 gains use
+the same 37-leaf regional topology in different exteriors. Whole original-column
+checks verified all 13 saved contexts and preserved old span in all families.
+
+The strongest measured low-cost ranking signal was the completion price
+against one prepared coherent exterior. In a projection of two slots per
+already measured bank, it captures six of seven strict candidate prices and the
+best price in all four improving banks. Minimum inside cost captures four of
+seven and the best in two improving banks. New masks occur in 95 of 98 proposals,
+so presence of novelty alone gives little discrimination. More observed added
+nodes and edges generally track larger repair scope within these banks. That
+footprint is heavily tied and gives a weaker signal for construction work.
+These comparisons guide which features to carry forward. They use admitted
+closures on their actual sequential frames and measure no new ranking policy.
+
+The first-three-exterior probe changes none of the 98 prices. Twelve ports
+retain one numerical exterior response. The only two-response port has eight
+flat proposals. Two rich ports with over 180 million structural exterior
+derivations each still retain one response. For a useful fine-tier test,
+freeze additional ports by numerical exterior diversity on the existing
+grammar before pricing any new bank. Seek exteriors that discriminate among
+inside masks, then check whether extra rows or actual parent propagation change
+the shortlist under the same total allowance. Charge the acquisition of those
+responses. This study's probes share the full prepared outside owner and
+regional functions. Their query costs cannot estimate the cost of a staged
+policy that acquires less information.
+
+All 130 refused structural attempts hit insufficient canonical whole-family
+coverage. Extend checked admission in parallel with the response-diversity
+study. Keep refused proposals out of score labels and measure their cost.
+Intermediate checkpoints, wider exterior comparisons, interactions and the
+three-arm replacement study remain the next sources of evidence.

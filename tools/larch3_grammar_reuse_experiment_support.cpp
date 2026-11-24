@@ -139,7 +139,8 @@ void request_fields(json_row& row,const native_grammar_patch_request& request) n
 }
 bool parse_cli(int argc,char** argv,policy& p) noexcept {
  if(argc<4)return false;bool minimum_supplied=false,bank_supplied=false;
- for(int i=4;i<argc;++i){const auto* key=argv[i];if(!strcmp(key,"--screen-only")){p.screen_only=true;continue;}if(++i==argc)return false;
+ for(int i=4;i<argc;++i){const auto* key=argv[i];if(!strcmp(key,"--screen-only")){p.screen_only=true;continue;}
+  if(!strcmp(key,"--probe-context-prefixes")){p.probe_context_prefixes=true;continue;}if(++i==argc)return false;
   if(!strcmp(key,"--output-prefix")){p.common.output_prefix=argv[i];continue;}
   if(!strcmp(key,"--replay-port")){if(!port_number(argv[i],p.replay))return false;p.replay_port=true;continue;}
   if(!strcmp(key,"--producer")){if(!strcmp(argv[i],"three"))p.producer=grammar_producer::three;else if(!strcmp(argv[i],"four"))p.producer=grammar_producer::four;else return false;continue;}
@@ -170,6 +171,7 @@ bool parse_cli(int argc,char** argv,policy& p) noexcept {
  uint64_t continuation_work{},continuation_ns{},reserve{};
  return finite(p.call_work)&&finite(p.publication_reserve_work)&&finite(p.selection_work)&&finite(p.selection_ns)&&finite(p.refresh_work)&&
   checked_add(p.publication_reserve_work,response_novelty::max_work,reserve)&&checked_add(reserve,p.refresh_work,reserve)&&
+  (!p.probe_context_prefixes||(p.producer==grammar_producer::four&&p.admission==admission_mode::legacy&&!p.screen_only))&&
   (p.value_policy!=value_policy_mode::response||p.continuation==continuation_mode::current)&&
   (p.neutral_pooling!=neutral_pooling_mode::ports||p.continuation==continuation_mode::current)&&
   (p.continuation!=continuation_mode::current||
@@ -189,6 +191,7 @@ bool parse_cli(int argc,char** argv,policy& p) noexcept {
 void usage_cli() noexcept {fputs("usage: larch3-grammar-reuse-experiment SOURCE WITNESS REPORT [--output-prefix PREFIX] [--screen-only]\n"
  "  --producer three|four (default three); four uses <=16 connected skeletons x15 forms\n"
  "  --admission legacy|structural|demand|paired (default legacy; new modes require four, bank defaults8/max8)\n"
+ "  --probe-context-prefixes (legacy four-block pricing, excludes screen-only)\n"
  "  --generation fixed|directed (default fixed; directed requires four and admission demand|paired)\n"
  "  --port-selection first|productive (default first; productive requires directed), --port-probes N (1..32, default32)\n"
  "  --preparation per-port|shared (default per-port; shared requires productive)\n"

@@ -20,12 +20,41 @@ bool prices(const graph& source,const dag_fitch_chart& base,native_grammar_outsi
  uint64_t began,const policy& p,pair_result& result,buffer<uint64_t>& selected_edges,buffer<uint8_t>& used_outside,report_file& out,error& err,uint64_t& upper) noexcept {
  native_grammar_profile_bank_report bank_report{};if(!bank.inspect(bank_report,err)||!bank_report.complete)return false;
  buffer<uint8_t> masks{memory.local_scratch};if(!masks.resize(patterns.size(),err))return false;upper=none;
+ uint64_t prefix_stride{},outside_rows{};
+ if(p.probe_context_prefixes){
+  native_grammar_outside_report state{};if(!outside.inspect(state,err))return false;
+  if(!checked_add(patterns.size(),1,prefix_stride))return fail(err,errc::overflow,index,"context prefix WORK stride overflows");
+  outside_rows=state.target_rows;
+ }
  for(uint64_t row=0;row<bank_report.pending_rows;++row){if(soft_stop(began,p.common))return fail(err,errc::resource_limit,index,"paired query soft deadline");
   native_grammar_profile_bank_row regional{};if(!bank.inspect_pending_row(row,regional,err))return false;
   for(uint64_t first=0;first<patterns.size();){dag_fitch_chart_profile_cell cells[64]{};size_t copied{};const auto count=size_t(smaller(64,patterns.size()-first));
    if(!work.debit(count,err)||!bank.copy_pending_profile(row,first,cells,count,copied,err)||copied!=count)return false;
    for(size_t j=0;j<count;++j){const auto& expected=patterns[first+j];if(cells[j].pattern!=expected.pattern||cells[j].representative_site!=expected.representative_site||cells[j].weight!=expected.weight||cells[j].reference!=expected.reference)
      return fail(err,errc::invalid_graph,first+j,"reused query pattern frame changed");masks[first+j]=cells[j].mask;}first+=count;
+  }
+  if(p.probe_context_prefixes){
+   constexpr uint64_t prefixes[]{1,3};
+   for(const auto requested:prefixes){
+    const auto expected=smaller(requested,outside_rows);
+    // query charges one stride for mask validation and one per coherent row.
+    uint64_t allowance{};
+    if(!checked_mul(requested+1,prefix_stride,allowance))return fail(err,errc::overflow,index,"context prefix WORK allowance overflows");
+    allowance=smaller(allowance,smaller(work.remaining(),p.call_work));
+    const bool attempted=expected&&allowance&&!soft_stop(began,p.common);
+    native_grammar_outside_query prefix{};const auto prefix_began=clock_ns();
+    if(attempted){
+     const bool queried=outside.query(source,source,base,regional.baseline,masks.data(),masks.size(),prefix,err,{},allowance);
+     if(!work.debit(prefix.work,err)||!queried)return false;
+    }
+    const auto ns=clock_ns()-prefix_began;
+    if(prefix.rows_evaluated>expected)return fail(err,errc::invalid_graph,index,"context prefix evaluated beyond its expected rows");
+    const bool available=attempted&&prefix.upper_available&&prefix.rows_evaluated==expected;
+    json_row event{out.stream,out.okay,"query_prefix"};event.u("proposal",index);event.u("regional_row",row);
+    event.u("requested_rows",requested);event.u("expected_rows",expected);event.u("rows_evaluated",prefix.rows_evaluated);
+    event.u("upper",available?prefix.upper_bound:none);event.u("outside_row",available?prefix.row:none);
+    event.u("work",prefix.work);event.u("ns",ns);event.b("attempted",attempted);event.b("available",available);
+   }
   }
   native_grammar_outside_query query{};const auto query_began=clock_ns();const bool queried=outside.query(source,source,base,regional.baseline,masks.data(),masks.size(),query,err,{},work.remaining());
   if(!work.debit(query.work,err))return false;++result.queries;
@@ -128,6 +157,7 @@ bool execute(const char* source_path,const char* witness_path,const policy& p,ro
   row.u("call_work",p.call_work);row.u("publication_reserve_work",p.publication_reserve_work);row.u("selection_work",p.selection_work);row.u("selection_soft_ns",p.selection_ns);row.u("refresh_work",p.refresh_work);row.b("selection_work_explicit",p.selection_work_explicit);row.b("selection_time_explicit",p.selection_time_explicit);row.b("refresh_work_explicit",p.refresh_work_explicit);row.u("screen_soft_ns",p.common.scan_ns);row.u("pair_soft_ns",p.common.scan_ns);row.u("chart_work_per_owner",p.common.chart_work);row.u("cold_local_chart_work",p.common.local_work);row.u("outside_work_per_port",p.common.outside_work);
   row.u("outside_rows",4096);row.u("outside_products",1000000);row.u("outside_context_edges",1000000);row.u("profile_states",1000000);row.u("profile_products",1000000);row.u("profile_choices",4000000);
   row.u("reserved_bytes",memory.reservation()+extra.reservation());row.u("expected_score",p.common.expected_score);row.b("screen_only",p.screen_only);row.b("score_based_selection",false);row.b("external_input_membership_precheck_required",true);
+  if(p.probe_context_prefixes)row.b("probe_context_prefixes",true);
   row.s("screen_mode",p.screen_mode==structural_screen_mode::materialize?"materialize":p.screen_mode==structural_screen_mode::preflight?"preflight":"paired");row.b("replay_port",p.replay_port);if(p.replay_port){row.u("replay_parent",p.replay.parent);row.u("replay_clade",p.replay.clade);}
   const auto raw_cap=p.producer==grammar_producer::four?240:p.common.discovery_limit;row.u("screen_materialize_attempt_cap",raw_cap);row.u("screen_preflight_attempt_cap",raw_cap+p.common.bank);
   row.s("pressure","cap1M(sum_ancestor max(incoming_count-1,0)+sum_noncontinuation_sibling_groups max(sum_Base_child_frontier_rows-1,0))");row.s("rank",p.producer==grammar_producer::four?"leaves_desc,pressure_desc,parent_asc,clade_asc,representative_root_asc":"pressure_desc,leaves_desc,parent_asc,clade_asc,representative_root_asc");}

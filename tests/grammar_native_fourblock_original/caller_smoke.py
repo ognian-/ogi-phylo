@@ -280,6 +280,34 @@ def numerical_flow(rows, prefix, requests):
     novelty(rows, bank, recipes)
 
 
+def check_context_prefixes(rows, enabled):
+    probes = [row for row in rows if row["kind"] == "query_prefix"]
+    policy = one(rows, "reuse_policy")
+    if not enabled:
+        require("probe_context_prefixes" not in policy and not probes,
+                "ordinary run leaves the optional probes disabled")
+        return
+    require(policy.get("probe_context_prefixes") is True, "opt-in prefix policy")
+    full = {(row["proposal"], row["regional_row"]): row
+            for row in rows if row["kind"] == "query"}
+    patterns = one(rows, "bootstrap_basis_copy")["patterns"]
+    remaining = {(proposal, regional, size) for proposal, regional in full for size in (1, 3)}
+    for row in probes:
+        key = (row["proposal"], row["regional_row"], row["requested_rows"])
+        require(key in remaining, "unique probe for a paid, full-basis regional query", row)
+        remaining.remove(key)
+        complete = full[key[:2]]
+        count = min(key[2], complete["rows_evaluated"])
+        require(count > 0 and row.get("expected_rows") == row.get("rows_evaluated") == count
+                and row.get("attempted") is True and row.get("available") is True
+                and row.get("work") == (count + 1) * (patterns + 1)
+                and 0 <= row["outside_row"] < count
+                and row["upper"] >= complete["upper"], "coherent prefix price and work", row)
+        if count == complete["rows_evaluated"]:
+            require(row["upper"] == complete["upper"], "complete prefix price agrees", row)
+    require(full and not remaining, "both prefix probes cover every complete query", remaining)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--caller", required=True, type=Path)
@@ -303,8 +331,10 @@ def main():
         streams = {}
         for mode in ("preflight", "paired"):
             report, prefix = work / (mode + ".jsonl"), work / (mode + "-output")
+            context_options = ["--probe-context-prefixes"] if mode == "preflight" else []
             run(base + [str(report)] + options + ["--producer", "four", "--geometry-limit", "1",
-                "--screen-mode", mode, "--output-prefix", str(prefix)], mode, work, args.timeout_seconds)
+                "--screen-mode", mode, "--output-prefix", str(prefix)] + context_options,
+                mode, work, args.timeout_seconds)
             rows = read_report(report)
             common(rows)
             policy_fields(rows, "four", mode)
@@ -314,6 +344,7 @@ def main():
                 streams[mode] = events(rows, "preflight", "four")
                 arm(rows, "preflight")
             numerical_flow(rows, prefix, streams[mode])
+            check_context_prefixes(rows, mode == "preflight")
             stem = mode + "-owned-check"
             run([str(args.exporter.resolve()), "--check-context", str(prefix) + ".context.pb"],
                 stem, work, args.timeout_seconds)

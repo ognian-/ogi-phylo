@@ -103,6 +103,16 @@
 // patch.recipe when patch.phase is prepared|cold. Screening patch.recipe and
 // screen_decision.raw_recipe instead index the raw stream within port_index;
 // skipped represented/unsupported tuples need not occur in frozen_recipe.
+// With --probe-context-prefixes, reuse_policy emits B probe_context_prefixes=true.
+// query_prefix joins query on (proposal,regional_row). U requested_rows is 1 or
+// 3; expected_rows is min(requested_rows, the retained outside row count).
+// U rows_evaluated,work,ns describe the paid query. B attempted,available
+// indicate whether it ran and covered the full nonempty expected prefix.
+// U upper,outside_row are UINT64_MAX when unavailable. This is a minimum over
+// the chosen coherent contexts. It is evidence of an attained completion,
+// not a global lower bound or pruning authority. The first row is native
+// owner order. Full outside preparation and full regional acquisition are
+// shared with the separate complete query and its independent root check.
 //
 // budget: S role; U limit_bytes,current_bytes,peak_bytes,copy_bytes. The18 common
 // roles also emit U scratch_peak_bytes. The21 roles are source,witness,baseline,
@@ -545,7 +555,7 @@ struct policy {
  uint64_t max_ports{4},screen_work{3200000000ULL},pair_work{6400000000ULL};
  uint64_t call_work{200000000},publication_reserve_work{200000000},selection_work{1200000000},selection_ns{10000000000ULL},refresh_work{400000000};
  bool selection_work_explicit{},selection_time_explicit{},refresh_work_explicit{};
- bool screen_only{},replay_port{};
+ bool screen_only{},replay_port{},probe_context_prefixes{};
  structural_screen_mode screen_mode{structural_screen_mode::materialize};
  grammar_producer producer{grammar_producer::three};
  admission_mode admission{admission_mode::legacy};
