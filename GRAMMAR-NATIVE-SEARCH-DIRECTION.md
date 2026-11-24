@@ -3099,3 +3099,149 @@ expanding the native product solver.
 
 [Experimental results and independent proofs](../ogi-phylo-results/startmat-adaptive-discovery.3cApWh04/RESULTS.md) ·
 [Deferred experiments and integration scope](../ogi-phylo-results/startmat-adaptive-discovery.3cApWh04/DEFERRED.md)
+
+### Preserve paid search state and explore distinct Source geometry
+
+Checkpoint the actual owner at a completed action, including ordered
+typed geometry, the separate compacted view, numerical profiles,
+scheduler history, archive, exact active products and adjacent quote
+progress. Pin the observation basis and executable dependencies. A
+split early run reproduces all 18 uninterrupted action rows and
+59,758 TREE bytes. A fresh nine-action suffix from the same checkpoint
+reaches 59,759. The held control also reproduces all 11 actions and
+reuses 1,012 stored adjacent quotes on its first resumed closure.
+Independent cold recreation checks both exact profile views and both
+cached products. Changed geometry, profile bytes and executable
+dependency controls refuse before publication. Continue to charge
+rebuilt in-action residuals and unfinished frontiers.
+
+Use a bounded numerical tape for repeated work on one geometry. The
+48-action late closure experiment on 59,446 preserves every realized
+retention choice and current score. It avoids 117,594 folds and 55,930
+attachment-price calls per attempt after acquisition, with about
+21.8 KB live storage. An alternating-order direct-quote diagnosis
+measures 19.2 percent steady pricing savings. A brief host-wide
+frequency drop makes one reversed whole-run timing comparison
+inconclusive. Keep exact work, process wall and publication distinct.
+
+Keep a laminar archive in its source-leaf interval coordinates. For a
+current child, its minimum, maximum and cardinality suffice to test
+containment in the archived interval. Disjoint intact children must
+sum to the interval's exact count. This tests carriers locally and
+avoids scanning the full archive per trial. Direct restoration can
+quote newly exposed adjacent and small closure alternatives against
+the original carrier's exact exterior without publishing a separate
+score-tied TREE. An independently checked continuation from 59,724
+owns 59,713/UA1 after five strict restored actions. The same starting
+compact closure control retains 59,724/UA2 under the shared
+120-second envelope. Record actual UA per published assignment.
+Reference and leaf observations stay fixed.
+
+Structural reach needs its own cost and value signals. Joint
+redistribution across two connected productions gives a width-140
+early example. All 415 identity, single-relocation and one-exchange
+choices at that cut tie 59,918. The simultaneous arrangement scores
+59,909 with unchanged carrier masks and a lower inside scalar.
+Separate exact active products using two and three productions reach
+59,906 and 59,903. Both classes also produce strict changes from
+the earlier 59,726 checkpoint. Size proposals by charged construction
+and owned gain. In the first budget calibration six cuts per stratum
+reach 59,769 within 180 seconds and sixteen reach 59,778.
+
+Choose transfer sources with protected exploration and share an exact
+removal residual during receiver discovery. A complete descendant bound
+can avoid building child cavities. An optimal residue labeling uses
+only states occurring among descendant leaves or admitted at that
+subtree's boundary. Recoloring a same-state component with no leaf
+or boundary anchor to an adjacent state would reduce cost. This gives
+a conservative receiving envelope with the exact residual cavity.
+On 36 paired complete donor panels it skips about 98 percent of
+route occurrences. The earlier local bound also skips quotes while
+adding net price cost. The first complete-receiver sample misses the
+productive ranked sampled donors. Acquire source floors lazily and
+track source selection independently from receiver coverage.
+
+A 180-source scout from the intermediate 59,563 TREE finds two
+strict donor layouts. With the earlier closure, all three checked
+compatible edits give 59,560/UA2 from the same anchor. A fresh
+transfer continuation owns 59,559/UA2 by reusing a removed binary
+junction at its receiving edge. The new receiving clade needs 40
+pieces in a single closure on the preceding anchor. Price every
+joint admitted topology under its actual coherent exterior.
+
+For a column with a nonempty common allowed-state intersection among
+the leaves of a cut, any topology on that cover has zero inside cost
+and root argmin equal to the intersection. Fold the fixed attachment
+contribution into each coherent exterior scalar. Keep the cheapest
+row at each residual response with its concrete exterior derivation.
+The full late census reduces 2,659 rows to 1,568 at varying cuts,
+collapsing all 1,041 cuts with only homogeneous affected columns.
+The remaining 261 typed cuts expose 304 potentially informative
+cut-column pairs. A topology-free floor counts the minimum number
+of states needed to intersect every original leaf mask and the
+outside argmin mask. Use this bound and complete small-region prices
+to veto further generation at certified scopes under the current
+Source.
+
+Track local response, attainable whole price and distinct named
+Source geometry as separate controller evidence. At one late aperture
+a held-witness 59,448 layout ties 59,446 under another actual exterior.
+At a distinct nine-tip clade absent from the witness, the exterior
+rows share one mask and a lower inside scalar supplies the strict
+59,445/UA2 Native owner. Query Source-only named holes when
+witness-centered generation has spent its budget without gain.
+Use the existing checked literal builder at the actual physical
+placement and retain old Source closure across exact repair.
+Share weighted sibling cavity arithmetic while retaining separate
+coherent provenance. The all-slot scan agrees independently at
+all 27,973 physical positions and reduces packed sibling inputs
+from 2,675,814 to 109,228.
+
+Re-evaluate scope after a strict Native publication. The 59,445
+owner contains 438 covers absent from the previous 59,446 TREE.
+Relative to the previous Source the exact local completion minimum
+changes at 1,089 of the 1,841 previously studied outside-witness
+covers. Keep numerical caches and vetoes keyed to the actual Source
+generation and physical placement. A later bounded search on the
+refreshed 59,445 Source finds an independently published 59,443/UA2
+owner using a nine-atom closure on a 129-name cover present in the
+refreshed TREE. Its real coherent exterior uses all 13 productions
+appended by the first strict edit. The four price controls verify
+additive gains of one and two points in the declared topology
+family. Both the new cover inventory and the retained path are
+observable.
+
+Keep fixed scheduling as a reproducible control and measured-cost
+adaptation as a competing policy. With the same 420-second envelope,
+fixed and adaptive reach 59,724 and 59,727 on the first early seed,
+and 59,729 and 59,721 on the second. Adaptive has the higher mean
+owned gain across each early curve. Both intermediate policies tie
+59,562, and the sealed late TREE stays 59,446 in both arms. More
+quotes under the same bounds can leave the relevant donor, receiver
+or Source cover untouched. Regrouping supplies 476 of 772 early
+owned points including charged tails. Exact composition recovers
+additive gains over standalone edits and ties same-inventory greedy
+in these runs. Increase producer reach when measured misses identify
+which coverage dimension is absent. Preserve actual costs and
+separate numerical equality from equality of reachable edits.
+
+The early restoration branch reaches 59,706/UA1 over separately
+charged continuations. Four grammar-only paths form an exact
+Source. The Native chart reaches 59,700/UA1, six below the best
+input and outside the previous two-TREE span, in 24.99 seconds
+including merge and publication. Compared with the two-TREE union,
+the new Source adds 40 named covers. Covers absent from the
+respective winners increase from 14 to 67. Archive decisions can
+measure that geometry alongside exact admission and subsequent
+chart work. The same complete floor census leaves 31 open cuts
+versus six in the narrower Source. The four small open cuts tie
+59,700 under exhaustive one-hole pricing. The larger 27 remain
+outside that finite test. The older SPR/drift/ordinary-union run
+on the same early TREE remains a 59,530 reference. The improvement to
+59,443/UA2 starts from the explicitly declared rich late Source.
+Its end score answers a different discovery question.
+
+[Research ledger and proof links](../ogi-phylo-results/startmat-grammar-research.OHZkAW3t/LEDGER.md) ·
+[Verified results](../ogi-phylo-results/startmat-grammar-research.OHZkAW3t/RESULTS.md) ·
+[Concrete next tests](../ogi-phylo-results/startmat-grammar-research.OHZkAW3t/DEFERRED.md) ·
+[Native integration audit](../ogi-phylo-results/startmat-grammar-research.OHZkAW3t/portfolio/NATIVE-INTEGRATION-AUDIT.md)
