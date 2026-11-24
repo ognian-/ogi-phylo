@@ -7,11 +7,13 @@
 #include <ogi_phylo/dag_fitch_chart_extension.hpp>
 namespace grammar_endpoint {
 using namespace grammar_experiment;
+enum class recipe_policy : uint8_t {controls,production,both};
 struct settings {
- const char* source{};const char* prefix{};bool replay{true},reference{true};
+ const char* source{};const char* prefix{};bool replay{true},reference{true},attribution{true};recipe_policy policy{};
  uint64_t work{20000000000ULL},ns{120000000000ULL},discovery{100000000},call{200000000},outside{200000000};
  uint64_t cuts{4},minimum{4},maximum{128},macros{6},candidates{256},bits{6},subsets{64},orders{2};
  uint64_t expected_start{none},expected_target{none};
+ uint64_t production_nodes{32},production_edges{256};
 };
 struct memory {
  roles common;memory_budget target{512*mib},endpoint{512*mib},merge{gib},reference{512*mib},facts{256*mib},preparation{256*mib},profiles{256*mib};
@@ -20,7 +22,7 @@ struct memory {
 struct meter {
  settings p;ledger total,discovery;uint64_t began,start_score{none},target_score{none};report_file& out;
  uint64_t recipe_count{},cut_count{},subset_count{},order_count{},initial_value{none},final_value{none},lower{},upper{none};
- bool source_member{},reference_member{},target_member{},value_exact{};
+ bool source_member{},reference_member{},target_member{},value_exact{},production_capped{};
  meter(const settings& s,report_file& f) noexcept:p{s},total{s.work,0},discovery{s.discovery,0},began{clock_ns()},out{f}{}
  bool take(uint64_t,error&,bool discover=false) noexcept;
  uint64_t available() const noexcept{return total.remaining();}
@@ -55,12 +57,29 @@ class membership {
 };
 struct cut {native_grammar_port port{};uint64_t root{},target{},leaves{},missing{};};
 struct node_ref {uint64_t base{none},creator{none},connector{none};};
-struct edge_ref {node_ref parent{},child{};uint64_t clade{none};};
+struct edge_ref {node_ref parent{},child{};uint64_t clade{none},captured{none};};
 struct frozen_family {node_ref parent{};uint64_t clade{},first{},count{};bool post{};};
 struct recipe {
- native_grammar_patch_request actual{};uint64_t cut_id{},dependencies{},nodes[3]{none,none,none},node_count{},old_nodes{},old_edges{},added_edges{};
+ native_grammar_patch_request actual{};uint64_t cut_id{},dependencies{},nodes[128]{},node_count{},old_nodes{},old_edges{},added_edges{};
  node_ref parent{},root{},donors[3]{};edge_ref nested{},second{};frozen_family families[12]{};uint64_t family_count{};
+ bool production{};uint64_t production_first{},production_count{},production_children{},production_child_count{},witness_first{},witness_count{},root_local{none};
 };
+struct recipe_receipt : native_grammar_patch_report {uint64_t production_nodes[128]{};uint64_t production_count{};bool production{};};
+struct production_child {node_ref node{};uint64_t local{none};};
+struct production_row {uint64_t target{},first{},count{};};
+struct production_inventory {
+ buffer<production_row> rows;buffer<production_child> children;buffer<edge_ref> witnesses;
+ explicit production_inventory(memory_budget& m) noexcept:rows{m},children{m},witnesses{m}{}
+};
+struct production_plan {
+ buffer<production_row> rows;buffer<uint64_t> children,witnesses;uint64_t root{none},reused{},edges{};bool changed{};
+ explicit production_plan(memory_budget& m) noexcept:rows{m},children{m},witnesses{m}{}
+};
+bool plan_production(const graph&,const shape&,const shape&,const membership&,const cut&,universe&,production_plan&,memory&,meter&,error&) noexcept;
+bool freeze_production(const graph&,const production_plan&,const cut&,uint64_t,const buffer<recipe>&,uint64_t,uint64_t,
+ production_inventory&,recipe&,memory&,meter&,error&) noexcept;
+bool build_production(const graph&,const shape&,const shape&,universe&,const recipe&,const production_inventory&,const recipe_receipt*,uint64_t,
+ graph&,const load_options&,recipe_receipt&,memory&,meter&,error&) noexcept;
 struct value {uint64_t lower{},upper{none};bool exact{},upper_available{},member{},fixed{true},feasible{true},complete{},constructed{};};
 bool parse(int,char**,settings&) noexcept;void usage() noexcept;
 void request_fields(json_row&,const native_grammar_patch_request&) noexcept;

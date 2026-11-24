@@ -204,6 +204,7 @@ target_link_libraries(larch3-grammar-reuse-experiment PRIVATE ogi_phylo)
 target_compile_options(larch3-grammar-reuse-experiment PRIVATE -Wformat=2 -Werror=format)
 add_executable(larch3-grammar-endpoint-experiment tools/larch3_grammar_endpoint_main.cpp
   tools/larch3_grammar_endpoint_topology.cpp tools/larch3_grammar_endpoint_replay.cpp
+  tools/larch3_grammar_endpoint_production.cpp
   tools/larch3_grammar_experiment_support.cpp)
 target_link_libraries(larch3-grammar-endpoint-experiment PRIVATE ogi_phylo)
 target_compile_options(larch3-grammar-endpoint-experiment PRIVATE -Wformat=2 -Werror=format)
