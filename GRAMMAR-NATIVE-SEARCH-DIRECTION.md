@@ -24,7 +24,10 @@ queries, prepared reuse and preflight, four-block edits, graph-free trial pricin
 demand-directed donors, productive ports, shared preparation, confined root-family
 union, and three-family fragments with breadth catalogues. Adaptive continuation,
 lazy outside refinement and joint-region search remain development directions;
-no automatic optimizer policy switch or campaign count follows. The
+no automatic optimizer policy switch or campaign count follows. The active
+next delivery is [target-free closure portfolios and affordable exact evaluation](#target-free-closure-portfolios-and-affordable-exact-evaluation),
+which connects the regional solver to literal closure production and keeps
+retrospective reconstruction separate from target-hidden discovery. The
 [declared first-stage plan](../ogi-phylo-results/grammar-native-exactness.62f4xx2c/TASK-PLAN.md)
 retains that experiment's historical scope. No timing win, new lower score or
 biological improvement is compulsory. Production/release qualification and
@@ -1774,3 +1777,432 @@ repairs are preserved. Exact same-size foreign-basis and malformed duplicate-nam
 guards remain. [Result/cost/limit record](../ogi-phylo-results/grammar-goal-selection.bul2thxc/RESULTS.md)
 keeps regional membership, whole TARGET membership and attained root score
 separate and records the next bounded scope.
+
+## Target-free closure portfolios and affordable exact evaluation
+
+Direction update, 2026-11-24. This section sets the next implementation and
+experimental priorities after goal-aware endpoint selection. It does not mark
+the planned producer, closure-pricing or batch-completion work as delivered.
+Historical results above retain their actual inputs, coverage and authority.
+
+The central path is:
+
+```text
+retained Current and checked witness
+  -> bounded region/carrier portfolio
+  -> target-free fixed-exterior local search
+  -> owned local topology and complete response
+  -> typed literal closure planning and staged pricing
+  -> jointly admitted family batch and affected-cone repair
+  -> selected verified witness / deferred publication
+```
+
+Use the existing native owners, local-search interfaces, incremental chart and
+machine-session/enrichment facilities. Add small compiled interfaces where a
+concrete seam is missing; do not introduce a new controller framework, authority
+registry or scheduler. Keep shipped code on libogi, with explicit ownership,
+fallible storage, finite cumulative budgets and measured copy/growth overlap.
+
+### Evidence motivating the producer priority
+
+The bounded small-operator experiments have produced little numerical value,
+while stochastic fixed-exterior regional solving and trajectory unions have
+supplied useful new structure. This supports prioritizing proposal quality and
+subclade creation. It is an empirical diagnosis for the tested enrichment line,
+not a structural exhaustion theorem for THREE/FOUR/JOIN/FRAGMENT or all SPR.
+
+On one binary witness skeleton, THREE has the familiar NNI interpretation.
+Complete grammar families retain alternatives outside that witness, however,
+and FOUR covers all fifteen rooted four-block shapes. FRAGMENT explicitly adds
+connectors and can create new proper parent clades. The limitation is retaining
+the interiors of atomic donor families, not an inability to create any subclade.
+Local optimality of one TREE does not prove that all grammar-family operations,
+multi-step paths or new donor interiors are unproductive.
+
+The d1 restart that reached 11,870 from a 23,917 random start used 434 strict
+moves: 433 NNI and one SPR. This demonstrates the value of diversification and
+descent in an exact exterior context. It does not establish that the intermediate
+moves, interpreted as grammar additions against a common G0, have strongly
+super-additive value. Additive grammar value cannot worsen; a poor added TREE
+may merely be neutral, and a partial edit may be infeasible without prerequisites.
+See [the context-search result](D1-CONTEXT-SEARCH-PLAN.md#delivered-result).
+
+The later canonical 14,261 alternative was refused after the 14,249 addition;
+it was not a worse adopted root score. The root remained 14,244. That record
+diagnoses insufficient canonical family reuse and motivated the delivered
+exclusive-port root-family union; it does not prove that changing genome keys
+would improve scores.
+
+### A shared regional closure compiler
+
+Extract the topology-driven literal compiler from the endpoint tool into a
+small reusable interface. Keep retrospective `(G0,S,T)` studies and target-free
+production as separate callers of the same checked construction mechanism.
+The target-free caller consumes locally generated topology, not a hidden future
+TREE, endpoint difference, expected winning score or target-derived cut list.
+
+The existing [literal planner](tools/larch3_grammar_endpoint_production.cpp)
+already constructs unary and n-ary productions, reuses sufficient coherent
+Current subtrees and anchors new payload in Current. Its present shape/universe
+admission expects the whole named observation universe. By contrast,
+[`materialize_local_topology`](include/ogi_phylo/native_context_boundary.hpp)
+encodes only the region and a fresh reference UA. Connect these through a
+checked regional leaf-ID/shape adapter into Current's global universe. Do not
+require whole-TREE graft/publication for each solver outcome merely to satisfy
+the endpoint caller's admission form. Discard the local synthetic UA at this
+adapter; preserve the original exterior attachment and observations.
+
+`search_local` offers borrowed topologies and response rows whose leases end
+when its joined sink returns. Copy selected topology, response basis and
+provenance into separately budgeted consumer-owned immutable storage before
+returning. Keep the prepared boundary, original witness and providers alive
+for every later use. Materialization alone supplies no whole score, actual-UA
+or Source-membership authority. Callback/consumer work must be charged separately
+where the search report explicitly excludes it, without double charging shared
+preparation.
+
+Current local search supports proper regions with singleton, singly named
+uncondensed observations. Preserve full versus sampled neighborhood and
+root-slot distinctions. A 40..150-leaf portfolio is a deliberate controller
+scope decision: the endpoint CLI currently stops at 128 leaves, while the local
+search interface supports larger regions. Declare any extension and its closure
+limits. Record a large unconstructible outcome as censored coverage, or decompose
+it through sound typed obligations; do not silently refill or raise limits to
+force a result.
+
+### Complete closure pricing before Source construction
+
+Production closures currently bypass the legacy graph-free `price_build`
+path. The [profile bank](include/ogi_phylo/native_grammar_profile_bank.hpp)
+and its preparation descriptors have fixed binary/three-join storage as well
+as numerical caps. Generalization needs a bounded variable-arity descriptor,
+not just a larger constant. Use child-before-parent rows with explicit Current
+references, earlier-row references, required child groups and original basis.
+
+The outside owner already handles n-ary contexts and arbitrary complete mask
+vectors. Reuse the existing exact unit-edge reduction in the ordinary chart:
+for child cells `(c_i,M_i)`, the parent's baseline and mask are
+
+```text
+c_parent = sum_i c_i + k - max_s count_i(s in M_i)
+M_parent = argmax_s count_i(s in M_i).
+```
+
+This preserves actual unary, binary and hard n-ary edges. A hard star with
+leaves A,A,C,C costs two; the binary refinement `((A,A),(C,C))` costs one.
+Sequential binary Fitch joins would change the grammar's meaning.
+
+Exact pricing evaluates the compiled family, including every complete reused
+Current frontier, all new AND-group products, cheaper realizations of existing
+mask vectors and canonical-reuse extras. The solver's one concrete `(B,M)` can
+be priced first as an attainable upper-bound signal after construction and
+interface feasibility are established. It is not generally the complete
+closure response: reuse deliberately retains more than that one literal TREE.
+A negative result for that witness cannot reject opportunities in the richer
+family. A positive compatible witness is useful even before the full family
+pricer is available, so that pricer need not block an initial producer study.
+
+The localized equality `V_new=min(V_old,min(B+H(M)))` retains every condition
+in the earlier theorem: unchanged exterior, the same typed cut, every new parse
+crossing it once, and complete newly enabled regional responses. New nodes plus
+one attachment edge are not a replacement proof. Shared canonical completion
+or another edit can alter exteriors; enlarge the scope or use coherent global
+repair when the single-cut footprint does not hold.
+
+First establish complete trial-function equality against the built candidate's
+cold regional chart, then compare the localized prediction with root repair.
+Cover unary/binary/hard-nary productions, sufficient canonical reuse with extra
+alternatives, zero-new-node attachments, refused collisions and capped trials.
+Incomplete functions remain unknown and cannot supply an exact no-gain result.
+
+### Actual carriers, family batches and admission cost
+
+Evaluate bounded compatible carriers instead of identifying a region by leaf
+count or named clade alone. A strict price through one old coherent compatible
+context is attainable after sound additive admission. A miss on old contexts
+is inconclusive for a joint enlargement that can create new contexts. Compile
+or revalidate per actual parent/group/anchor: canonical reuse can make the
+compiled family differ between carriers even for the same literal topology.
+
+Prefer a checked witness-path carrier for an inexpensive attained control and
+clean initial attribution. Prefer the smallest affordable proper region enclosing
+the intended structural differences. These are ranking heuristics, not eligibility
+filters or equivalence rules. Retain bounded alternate carriers; previous d1
+reconstruction needed creation at one carrier and attachment at another. Current
+production-ready allocation already prefers available subtrees and smaller/deeper
+occurrences. The automatic goal policy's missing-count/size priority and
+first-changed-plan admission still motivate an affordable multi-goal shortlist.
+Preserve useful canonical-blocker prerequisites while distinguishing their
+evidence from a capacity-limited larger goal.
+
+Admit several useful outcomes at a frozen port in one repair when joint
+canonical admission and resources allow. A batch is not necessarily the union
+of independently priced root functions: shared root/intermediate identities
+can create child-family cross-products absent from either standalone closure.
+Complete those functions and validate the affected footprint jointly. Existing
+exclusive attached-root union does not automatically solve arbitrary shared
+intermediate completion. Multiple ports require joint coherent repair; do not
+add independently measured gains, even for disjoint taxa.
+
+Charge actual products, work, admitted states/choices, copying, old/new growth
+overlap and retained width. Width alone does not bound failed product enumeration
+or lifetime admissions. Retain a small count ceiling as a safety limit while
+allocating exploratory effort by measured cost rather than only two first-come
+slots. All probes, refused preparations and discarded trials remain paid.
+Numerical mask deduplication must retain iterable structural alternatives and
+their editable provenance.
+
+Improve canonical refusal diagnostics locally: sufficient reuse, insufficient
+Current family, repeated planned identity, forbidden ancestor/cycle, and resource
+cap should be distinguishable. A matching compound key and insufficient family
+are related causes, not independent "genome versus family" categories. Stored
+internal genomes do not constrain free-label Sankoff scores, but they participate
+in canonical sharing and hence can change the grammar span. Compare legitimate
+deterministic unsalted anchors under the preserved payload/span contract; do not
+choose a genome merely to bypass a refusal or mutate old identities. General
+shared-family completion remains an explicit grammar edit with its full response
+and repair consequences. When extracting dependency bookkeeping, check every
+shift/index against its representation bound before relaxing today's 16-recipe
+cap; the current cap does not itself expose a shift past bit 63.
+
+### Observed-state veto: accepted theorem and scope
+
+Assume a nonempty proper region, singleton leaf observations, free internal
+states, unordered unit edges and positive integer pattern weights. Reference/UA
+and the cut edge have the earlier exterior convention. Let `O_p` be the set of
+observed states below the region and `d_p=|O_p|`. For every admitted regional
+topology, with inside minimum `b_p` and root argmin mask `M_p`:
+
+```text
+b_p >= d_p - 1
+M_p is a subset of O_p.
+```
+
+For the first claim, contract every connected equal-state component of any
+assignment. At least `d_p` components remain in a tree, requiring at least
+`d_p-1` changed edges. For the second, use induction and the unit-edge saturation
+law. An unobserved root state is absent from every child's argmin mask, so it
+pays one above each child's minimum. Choosing a state from any child's minimum
+mask saves at least one and cannot cost more on the other child edges. This
+argument includes unary and hard n-ary nodes.
+
+For a coherent outside row `r=(C_r,S_r)`, therefore:
+
+```text
+Q_r >= C_r + sum_p w_p * (d_p - 1 + [O_p intersect S_r,p is empty]).
+```
+
+Taking the minimum over all admissible coherent outside rows preserves this
+lower bound. If it is at least the exact current `V(G)`, no regional re-solving
+under that typed interface and unchanged exterior can strictly improve `V(G)`.
+A certified relaxation covering a superset of contexts can also supply a
+rejection lower bound. A minimum over sampled/witness rows cannot establish a
+global veto: it covers only the corresponding frozen exterior family. Apply
+the test separately to actual interfaces; one port's veto is not all-carrier
+or future-grammar exhaustion.
+
+Count all original pattern weights and inactive contributions exactly once.
+Private active preparation already folds inactive contributions into its
+constant and is not a raw full four-state response. Do not add a second
+full-pattern term to that projected constant. The virtual inside pair
+`(sum_p w_p(d_p-1), O)` may be unrealizable; it is a relaxation, never an
+attainable upper-bound witness or publication receipt.
+Use checked weighted arithmetic and explicit infinity/unavailable values;
+overflow or an incomplete row family must not become a finite rejection bound.
+
+The stated `d_p-1` rule cannot count the union of ambiguous observations: two N
+leaves have union size four but minimum cost zero. An ambiguity extension needs
+a separately justified bound, such as the minimum number of states hitting
+every allowed-state set minus one. Fixed internal observations, including a
+synthetic UA inside the region, and non-unit edge objectives need their own
+proofs and interfaces. Do not enable this theorem for them by analogy.
+
+Cache a proved no-gain result against the complete numerical row contents,
+including baselines, typed interface, original observations/basis, completeness
+and valid dependency scope. Exterior growth can lower H; new rows or cheaper
+baselines must reopen the affected test. Equal masks, dimensions or an unchanged
+winning row are insufficient. Reuse through known unchanged dependencies is
+preferable to blanket recomputation. A lower incumbent cutoff does not invalidate
+a previously proved veto when the exterior domain and other hypotheses stay
+unchanged. A short unsuccessful stochastic probe is ranking evidence, not this
+certificate.
+
+### Exploration uses complete responses, not scalar hard filters
+
+For two inside profiles compared against the same current typed H,
+
+```text
+Q_e - Q_i = (B_e - B_i) + (H(M_e) - H(M_i)).
+```
+
+Log these terms. They distinguish inside improvement, boundary attenuation and
+mask novelty and can guide bounded parent enlargement, joint proposals and
+retention. Comparing to a nonoptimal witness's `Q_i` is not automatically a
+comparison to `V(G)`. Keep the existing cutoff/root-value availability explicit.
+
+Do not require all exploratory outcomes to have equal inside cost and different
+masks. Inside-worse/current-boundary-neutral profiles can become useful after
+exterior growth; inside-better attenuated profiles can complement another edit.
+Enlarging a parent after attenuation is a proposal hypothesis, not a compulsory
+alternative to retaining the original response.
+
+A concrete unit-edge example uses six leaves a1,a2,a3,b1,b2,b3 and two patterns:
+`AAA BBB` of weight two and `AAB BBB` of weight one. The binary trees
+
+```text
+T_i = ((a1,a2),(a3,((b1,b2),b3)))
+T_e = (b1,(b2,(b3,((a1,a3),a2))))
+```
+
+have `(B_i,M_i)=(3,(A,AB))` and `(B_e,M_e)=(4,(B,B))`. Against outside row
+`C=10,S=(AB,B)`, both H values are ten: the second response is inside-worse and
+boundary-neutral. After adding an admissible row `C=2,S=(B,B)`, their completed
+values are seven and six. These exterior rows can arise with fixed singleton
+observations and UA B: an old A-dominant mixed-cherry sibling versus a new
+A-cluster/B-background sibling, with the second column all B. This is an
+algebraic response example, not a measured dataset result.
+
+Use complete-response dominance for sound numerical rejection in its proved
+interface scope. Scalar strata and sampled response similarity guide allocation;
+they do not prove future-context dominance or authorise deleting structural
+alternatives. Retain a finite allowance for distinct nondominated responses and
+complementary bundles, recording their actual cost and uncertainty.
+
+### A target-hidden corpus and bounded interaction study
+
+Build a corpus of solver outcomes and closure attempts, profitable or not.
+Start from d1's 11,870 grammar/witness, with a separately declared positive
+control where useful, and extend coverage to d4 and startmat. Census eligible
+mid-size proper regions and actual carriers; declare a deterministic size-band
+and producer schedule, seeds, exclusions and cumulative caps before execution.
+The inspected records do not establish a complete 40..150-leaf band sweep.
+Existing inherited-pressure/descendant selection already goes beyond the old
+tau top-eight; extend its coverage rather than describing it as unchanged.
+Tau or inside-gap density is a ranking hypothesis, not recoverable gain.
+
+Measure interactions between fixed, jointly admissible closures at a common
+baseline, including selected pairs at different ports. The old four d1 contexts
+are nested/overlapping, so they are not automatically independent interventions.
+Preserve closure meaning, actual canonical admission and prerequisites. An
+infeasible dependent singleton has undefined gain, not zero. The internal
+NNI/SPR steps of one closure are not independent grammar atoms merely because
+they occurred consecutively during descent.
+
+Use cheap compatible graft witnesses to bound subset values before spending
+cold-chart solves. Establish that each graft belongs to the tested subset
+grammar. An attained `U_A < V0` proves an improvement exists. Upper bounds alone
+do not prove no gain, exact gain or generally an interaction sign. Retain the
+earlier interval law, for exact baseline V0:
+
+```text
+L_A <= V_A <= U_A
+g(A) in [V0-U_A, V0-L_A]
+I(e,f) in [L_e+L_f-U_ef-V0, U_e+U_f-L_ef-V0].
+```
+
+Escalate when these intervals do not resolve the requested question. Apply the
+known additive monotonicity where valid, and propagate an inexact baseline's
+interval rather than replacing it with a witness score. Keep selected exact
+controls; do not require 64 cold subset solves for every production corpus.
+
+`publish_local_tree` is not a cheap score query: it requires an already known
+exact fixed-exterior expected total and performs fresh whole assignment and
+independent verification. Price a local topology/response against a prepared
+compatible witness exterior first; that price is an attainable graft upper
+bound after membership/footprint checks. Defer actual whole publication to
+selected winners or the final checkpoint.
+
+### Amortisation and measurements before adaptive allocation
+
+Reuse the existing retained chart across epochs and extend useful preparation
+across regions/invocations. Endpoint `run_branch` already initializes one chart,
+repairs across its epochs and publishes at its end. Machine sessions retain a
+workspace, and ordinary `merger_enrich` already supports retained chart/Source
+state and no-output calls. The missing work is connecting the target-free
+closure producer to those owners, not inventing another session architecture.
+See [machine sessions](MACHINE-SESSION.md) and
+[native enrichment](docs/NATIVE-ENRICHMENT.md).
+
+The historical roughly 40-second bootstrap, 12-second publication and
+64..274-millisecond selection figures describe a different Current consumer;
+their nested timers cannot simply be added or transferred to the endpoint
+consumer. The latest startmat goal run took 275.100 seconds overall, with a
+26.978-second baseline chart and 27.284-second whole replay step. The chart row
+named `endpoint_repair` reports 9.600 seconds measured from before Source
+construction: it includes the separately reported 8.870-second build. The
+roughly 0.730-second remainder covers retained extension/solve plus intervening
+overhead, consistent with the review's roughly 0.7-second repair estimate;
+9.600 seconds is not repair alone. Build-through-repair is nested inside the
+27.284-second step; adding it again to the build or whole step double counts.
+The baseline chart is separate from that replay step. START/TARGET assignment
+plus verification took 9.457/9.378 seconds. Publication reports work without its own elapsed
+timer. Most wall time is not attributed by those counters. Add nonoverlapping
+phase timers for full shape/universe construction, membership initialization,
+discovery/probes, preparation, trial/build/repair and publication before claiming
+which dominates or how much a longer session removes. These are observations,
+not performance targets or mandatory timing wins. The
+[qualified run record](../ogi-phylo-results/grammar-goal-selection.bul2thxc/RESULTS.md)
+retains the full scope.
+
+Use a progressive evaluation ladder with accurately scoped results: typed
+admission and sound veto; shared witness-exterior preparation/probe; local solve;
+complete family/outside pricing where justified; joint construction/repair; and
+selected verified publication. Per-row H queries may be cheap once prepared,
+but price formation, all-carrier coverage and complete outside construction
+have separately measured costs. Do not turn a measured millisecond query into
+an unmeasured whole-operation cost promise. Existing batched witness preparation
+can share one original-pattern DP stream across up to eight carriers.
+
+Record `(action, cost, result)` under the deterministic schedule before adapting.
+Include region/port and producer, closure rows/edges/reuse, response masks and
+baselines, B/H decomposition, current cutoff, profile/products/width, actual work,
+time, copies, memory overlap, preparation reuse, propagation and verified gain.
+Record attempted, unsupported, incompatible, budget-capped and completed-no-gain
+outcomes and separate their denominators. Unsupported, incompatible and capped
+attempts are not no-gain labels. A completed exact no-gain closure is a valid
+zero-immediate-gain label for that Current/interface scope. An unsuccessful
+stochastic probe records only zero attained gain under its declared budget,
+not zero regional potential. New-context uncertainty must remain explicit.
+A small cost-aware allocation table may follow enough evidence; no bandit,
+learned policy or framework is justified merely by two positive examples.
+
+### Recommended implementation order and acceptance
+
+1. Extract the checked regional closure core and global leaf mapping, with
+   bounded owned topology/response capture. Keep endpoint replay using that same
+   core and preserve all previous construction/payload/span assertions.
+2. Add variable-arity complete closure trials and compare their full functions
+   with independently built/cold-chart controls. Keep hard polytomies literal,
+   canonical extras complete, and capped trials explicitly unknown. Target-free
+   positive-witness screening may proceed in parallel without claiming exact
+   closure-family rejection.
+3. Integrate the local solver and bounded carrier portfolio into retained Current
+   using existing session/enrichment owners. Share valid preparation, compare an
+   affordable shortlist before consuming inventory, and stage small jointly
+   admitted family batches. Refresh only dependency-invalidated responses.
+4. Run the frozen target-hidden corpus and selected feasible interaction controls,
+   beginning with d1 and then d4/startmat. Demonstrate ordinary generation without
+   a supplied Target, separately from known-target replay. Report useful complete
+   responses, attained whole gain and complete costs; a null bounded study is a
+   valid result, not a reason to force a winning seed or loosen caps afterwards.
+5. Refine decomposition, retention and allocation from those measured results.
+   Add adaptive selection only after its features and deterministic controls are
+   meaningful; keep future target information absent from deployed features.
+
+Every adopted grammar batch still requires the existing structural/canonical
+admission, preserved old span/observations and declared payload contract, and
+complete-root numerical checks. Retained no-output Current is not publication.
+Every exposed owned whole-TREE winner or witness checkpoint additionally requires
+fresh whole assignment and independent verification over all original columns,
+with exact TOTAL, newly measured actual UA and unchanged leaf observations;
+deferred publication does not waive those gates. Source-only artifacts retain
+their separate structural/numerical scope. Keep honest incomplete/no-winner
+distinctions.
+
+Preserve failed Source/tests/executables/raw before narrow repair and affected
+retries. Run affected Release and meaningful checks, plus relevant sanitizers
+under the [shared verification policy](../ckit/VERIFICATION-POLICY.md) when
+memory/lifetime/bounds or arithmetic assumptions change. Pure direction edits
+create no Native verification workload. No new campaign count, `/goal`, default
+optimizer switch, release gate or obligatory biological improvement follows
+from this direction update.
