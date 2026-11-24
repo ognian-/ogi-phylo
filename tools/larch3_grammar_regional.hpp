@@ -15,6 +15,7 @@ struct settings {
  uint64_t trials{1000000},accepts{100000},starts{},rounds{},sampled{40},seed{1};
  uint64_t minimum{40},maximum{150},regions{8},outcomes{3},macros{4},production_nodes{32},production_edges{256};
  native_context_engine engine{native_context_engine::automatic};
+ bool multifurcation_exchange{};
  uint64_t carriers[8]{},carrier_count{};const char* prefix{};
 };
 struct native_usage {uint64_t peak{},current{},copies{};bool saturated{},drained{true};};

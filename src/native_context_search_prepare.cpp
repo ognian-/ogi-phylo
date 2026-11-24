@@ -153,6 +153,8 @@ bool state::prepare(bool boundary_only) noexcept {
 bool state::prepare_search(uint64_t extent) noexcept {
   preparation_exit finish{*this};
   preparing=true;const auto& b=basis();const auto& w=witness;const auto& observations=observed();
+  if(limits.multifurcation_exchange&&(limits.starts>1||warm_plan.count||limits.engine==native_context_engine::incremental))
+    return fail(err,errc::invalid_graph,target,"multifurcation exchange requires one identity start and complete sweeps");
   report.target=target;report.target_nodes=b.local_witness.size();report.target_leaves=leaves().size();report.classes=observations.class_count();
   if(w.nodes.size()>limits.max_nodes||leaves().size()>limits.max_target_leaves||report.classes>limits.max_classes)return fail(err,errc::resource_limit,target,"prepared context exceeds search bounds");
   slots=b.slots;if(extent>slots)slots=extent;
@@ -188,8 +190,15 @@ bool state::prepare_search(uint64_t extent) noexcept {
     for(unsigned state=0;state<4;++state){if(b.raw_outside[size_t(raw_classes[size_t(p.row)])]&(1u<<state))outside_planes[size_t(state*word_count+widx)]|=bit;for(size_t l=0;l<leaves().size();++l){if(!take())return false;if(raw_masks[size_t(p.row*leaves().size()+l)]&(1u<<state))leaf_planes[size_t((l*4+state)*word_count+widx)]|=bit;}}
   }
   if(!costs.resize(size_t(slots),err)||!trial_costs.resize(size_t(slots),err)||!dirty.resize(size_t(slots),err)||!done.resize(size_t(slots),err)||!remaining.resize(size_t(slots),err)||!minimum.resize(size_t(slots),err)||!dirty_list.reserve(size_t(slots),err)||!queue.reserve(size_t(slots),err)||!pool.reserve(size_t(slots),err)||!key.reserve(size_t(slots*2),err)||!sort_children.reserve(size_t(slots),err))return false;
-  report.engine=limits.engine==native_context_engine::automatic?(leaves().size()<=50?native_context_engine::full:native_context_engine::incremental):limits.engine;
-  limits.starts=limits.starts?limits.starts:(report.engine==native_context_engine::full?8:5);limits.rounds=limits.rounds?limits.rounds:(report.engine==native_context_engine::full?20:12);if(limits.starts>native_context_max_starts)return fail(err,errc::invalid_graph,limits.starts,"native context starts exceed report capacity");report.requested_starts=limits.starts;report.random_starts=limits.starts-1;
+  report.multifurcation_exchange=limits.multifurcation_exchange;
+  if(limits.multifurcation_exchange){
+    report.engine=native_context_engine::full;
+    limits.starts=1;
+  }else{
+    report.engine=limits.engine==native_context_engine::automatic?(leaves().size()<=50?native_context_engine::full:native_context_engine::incremental):limits.engine;
+    limits.starts=limits.starts?limits.starts:(report.engine==native_context_engine::full?8:5);
+  }
+  limits.rounds=limits.rounds?limits.rounds:(report.engine==native_context_engine::full?20:12);if(limits.starts>native_context_max_starts)return fail(err,errc::invalid_graph,limits.starts,"native context starts exceed report capacity");report.requested_starts=limits.starts;report.random_starts=limits.starts-1;
   ogi::copy(identity,nodes.begin());owner.note_copy(slots*sizeof(local_node));if(!arithmetic(report.copy_bytes,slots*sizeof(local_node))||!initialize_cache())return false;
   if(current_score!=b.report.initial_score)return fail(err,errc::invalid_graph,current_score,"native context factorization disagrees with original whole-tree DP");best_score=current_score;best_root=root;
   ogi::copy(nodes,best_nodes.begin());owner.note_copy(slots*sizeof(local_node));if(!arithmetic(report.copy_bytes,slots*sizeof(local_node)))return false;

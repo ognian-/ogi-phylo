@@ -97,11 +97,17 @@ struct state {
   void notify(native_context_event_kind,uint64_t,uint64_t,uint64_t,uint64_t=none,uint64_t=none,bool=false) noexcept;
   uint64_t weighted(uint64_t,uint64_t) const noexcept;uint64_t mask_at(uint64_t,uint64_t,uint64_t,bool) const noexcept;
   bool calculate(uint64_t,bool,uint64_t&) noexcept;uint64_t attached(uint64_t,bool) const noexcept;
-  bool legal(uint64_t,uint64_t,bool) noexcept;bool begin(uint64_t,uint64_t,edit&) noexcept;void rollback(edit&) noexcept;
+  bool legal(uint64_t,uint64_t,bool) noexcept;
+  bool save_for_edit(edit&,uint64_t) noexcept;
+  bool replace_slot(edit&,uint64_t,uint64_t,uint64_t,const local_node&) noexcept;
+  bool begin(uint64_t,uint64_t,edit&) noexcept;
+  bool begin_exchange(uint64_t,uint64_t,edit&) noexcept;
+  void rollback(edit&) noexcept;
   bool evaluate(edit&,uint64_t&) noexcept;bool retain_best(uint64_t,bool=false) noexcept;bool commit(edit&,uint64_t) noexcept;
   bool query(uint64_t,uint64_t,bool,uint64_t&,bool&) noexcept;
   bool accept_pair(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,bool) noexcept;
   bool full_round(uint64_t,uint64_t,bool&) noexcept;bool nni_round(uint64_t,uint64_t,bool&) noexcept;bool sampled_round(uint64_t,uint64_t,bool&) noexcept;
+  bool exchange_round(uint64_t,uint64_t,bool&) noexcept;
   bool search() noexcept;bool publish(graph&,const load_options&) noexcept;
   bool publish_local(const local_node*,size_t,uint64_t,uint64_t,graph&,const load_options&,uint64_t,publication_result&,error&) noexcept;
   uint64_t draw(uint64_t) noexcept;

@@ -62,6 +62,38 @@ void hard_polytomy_control(){stage="hard-polytomy-literal-two-versus-refinement-
   auto refined=initial;NC_CHECK(regraft_root(refined,6,7,false)&&exact_score(f,refined)==(region_score{1,0}));region_invariant(initial,refined);NC_CHECK(regraft_root(refined,4,5,false)&&refined.children(refined.carrier,children)==2&&exact_score(f,refined)==(region_score{1,0}));region_invariant(initial,refined);
   harness h{f};auto& err=h.problem;observation seen{h.input,h.initial,true};auto limits=h.limits(seen);native_context_report report{};C_CALL(search_native_context(h.witness,h.target,h.owner,h.scratch,h.output,options(h.output_memory),limits,report,err));NC_CHECK(report.initial_score==2&&seen.initial_scores[0]==2&&report.score==1&&report.ua_score==0&&report.accepted&&seen.accepted);check_output(h,report,seen);
 }
+void multifurcation_exchange_control() {
+  for(unsigned mode=0;mode<2;++mode){
+    const bool nested=mode!=0;
+    stage="multifurcation-exchange-arity-and-strict-score";
+    fixture f{"multifurcation-exchange","A",9};
+    add(f,0,1,0);add(f,1,2,0);add(f,1,3,1);
+    add(f,3,4,0);add(f,3,5,1);add(f,nested?4:3,6,2);add(f,4,7,0);add(f,4,8,1);
+    f.names[2]="outside";f.names[5]="outer-c";f.names[6]="middle";f.names[7]="inner-a";f.names[8]="inner-c";
+    f.states[2]=f.states[7]="A";f.states[5]=f.states[8]="C";f.states[6]=nested?"C":"A";
+    auto expected=fixture_model(f,whole_edges(f));expected.select_region(3);
+    NC_CHECK(exact_score(f,expected)==(region_score{2,0}));
+    expected.parent[7]=3;expected.parent[5]=4;
+    NC_CHECK(exact_score(f,expected)==(region_score{1,0}));
+    harness h{f};auto& err=h.problem;observation unused{h.input,h.initial,true};auto limits=h.limits(unused);
+    limits.observer=nullptr;limits.starts=0;limits.multifurcation_exchange=true;
+    const auto original=fingerprint(h.witness);native_context_report report{};
+    C_CALL(search_native_context(h.witness,h.target,h.owner,h.scratch,h.output,options(h.output_memory),limits,report,err));
+    const auto actual=model_of(f,h.output);
+    NC_CHECK(same_tree(expected,expected.ua,actual,actual.ua)&&fingerprint(h.witness)==original);
+    NC_CHECK(report.multifurcation_exchange&&report.initial_score==2&&report.score==1&&report.ua_score==0);
+    NC_CHECK(report.requested_starts==1&&report.starts[0].complete_neighborhood&&report.completed);
+    NC_CHECK(report.trials==(nested?7:9)&&report.accepted==1&&report.exchange_accepted==1&&report.starts[0].exchange_accepted==1);
+    NC_CHECK(!report.nni_accepted&&!report.spr_accepted&&!report.root_changes);
+    check_output(h,report,unused,false);
+  }
+  stage="multifurcation-exchange-star-preserves-arity";
+  harness h{hard_polytomy()};auto& err=h.problem;observation seen{h.input,h.initial,true};auto limits=h.limits(seen);
+  limits.multifurcation_exchange=true;native_context_report report{};
+  C_CALL(search_native_context(h.witness,h.target,h.owner,h.scratch,h.output,options(h.output_memory),limits,report,err));
+  NC_CHECK(report.score==2&&report.trials==0&&report.completed&&report.starts[0].complete_neighborhood);
+  check_output(h,report,seen);
+}
 void independent_starts(){stage="independent-starts-above-global-best";bool demonstrated=false;
   for(uint64_t seed=1;seed<=8&&!demonstrated;++seed){harness h{optimal_root_edge()};auto& err=h.problem;observation seen{h.input,h.initial,true};auto limits=h.limits(seen);limits.starts=8;limits.seed=seed;native_context_report report{};C_CALL(search_native_context(h.witness,h.target,h.owner,h.scratch,h.output,options(h.output_memory),limits,report,err));check_output(h,report,seen);NC_CHECK(report.initial_score==1&&report.score==1&&report.requested_starts==8);demonstrated=seen.above_descents>0&&report.distinct_starts>1;
     for(size_t s=0;s<8;++s)if(report.starts[s].started&&!report.starts[s].duplicate&&report.starts[s].completed){NC_CHECK(report.starts[s].final_score==1&&report.starts[s].complete_neighborhood);}
@@ -92,4 +124,4 @@ void owned_after_retirement(){stage="native-context-owned-output-after-provider-
   C_CALL(validate_semantics(output,options(verify),err));exact_leaf_observations(f,output,err);const auto m=model_of(f,output);NC_CHECK(exact_score(f,m)==(region_score{1,0})&&endpoint_score(f,output,err)==(region_score{1,0})&&!verify.current());
 }
 } // namespace
-int main(){literal_root_control();free_root_and_nary();hard_polytomy_control();incremental_positive();independent_starts();limits_and_cleanup();owned_after_retirement();puts("native context search independent controls passed");return 0;}
+int main(){literal_root_control();free_root_and_nary();hard_polytomy_control();multifurcation_exchange_control();incremental_positive();independent_starts();limits_and_cleanup();owned_after_retirement();puts("native context search independent controls passed");return 0;}

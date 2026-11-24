@@ -57,22 +57,30 @@ bool state::legal(uint64_t source,uint64_t destination,bool root_edge) noexcept 
   if(nodes[size_t(parent)].children==2&&(destination==parent||nodes[size_t(destination)].parent==parent))return false;
   for(auto id=destination;id!=none;id=nodes[size_t(id)].parent){if(!take())return false;if(id==source)return false;}return true;
 }
+bool state::save_for_edit(edit& move,uint64_t id) noexcept {
+  if(id==none)return true;
+  for(size_t i=0;i<move.count;++i)if(move.saved[i].id==id)return true;
+  if(id>=slots||move.count==16)return fail(err,errc::invalid_graph,id,"native context constant edit log overflow");
+  move.saved[move.count++]={id,nodes[size_t(id)]};return true;
+}
+bool state::replace_slot(edit& move,uint64_t parent,uint64_t old,uint64_t fresh,const local_node& old_slot) noexcept {
+  const auto previous=old_slot.previous,next=old_slot.next;
+  if(!save_for_edit(move,old)||!save_for_edit(move,fresh)||!save_for_edit(move,parent)||
+     !save_for_edit(move,previous)||!save_for_edit(move,next))return false;
+  auto& n=nodes[size_t(fresh)];n.parent=parent;n.previous=previous;n.next=next;
+  if(parent==none)root=fresh;else{auto& p=nodes[size_t(parent)];if(p.first==old)p.first=fresh;if(p.last==old)p.last=fresh;}
+  if(previous!=none)nodes[size_t(previous)].next=fresh;
+  if(next!=none)nodes[size_t(next)].previous=fresh;
+  return true;
+}
 bool state::begin(uint64_t source,uint64_t destination,edit& move) noexcept {
   move={};move.root=root;move.active=true;
-  const auto save=[&](uint64_t id) noexcept {if(id==none)return true;for(size_t i=0;i<move.count;++i)if(move.saved[i].id==id)return true;
-    if(id>=slots||move.count==16)return fail(err,errc::invalid_graph,id,"native context constant edit log overflow");move.saved[move.count++]={id,nodes[size_t(id)]};return true;};
-  const auto replace=[&](uint64_t parent,uint64_t old,uint64_t fresh) noexcept {
-    const auto previous=nodes[size_t(old)].previous,next=nodes[size_t(old)].next;
-    if(!save(old)||!save(fresh)||!save(parent)||!save(previous)||!save(next))return false;
-    auto& n=nodes[size_t(fresh)];n.parent=parent;n.previous=previous;n.next=next;
-    if(parent==none)root=fresh;else{auto& p=nodes[size_t(parent)];if(p.first==old)p.first=fresh;if(p.last==old)p.last=fresh;}
-    if(previous!=none)nodes[size_t(previous)].next=fresh;if(next!=none)nodes[size_t(next)].previous=fresh;return true;
-  };
+  const auto save=[&](uint64_t id) noexcept {return save_for_edit(move,id);};
   const auto parent=nodes[size_t(source)].parent;uint64_t graft{};
   if(nodes[size_t(parent)].children==2){
     const auto sibling=nodes[size_t(parent)].first==source?nodes[size_t(source)].next:nodes[size_t(parent)].first;
     move.old_changed=nodes[size_t(parent)].parent;graft=parent;
-    if(!replace(move.old_changed,parent,sibling)||!save(source)||!save(parent))return false;nodes[size_t(parent)]={};
+    if(!replace_slot(move,move.old_changed,parent,sibling,nodes[size_t(parent)])||!save(source)||!save(parent))return false;nodes[size_t(parent)]={};
   }else{
     auto& p=nodes[size_t(parent)];const auto previous=nodes[size_t(source)].previous,next=nodes[size_t(source)].next;
     if(!save(parent)||!save(source)||!save(previous)||!save(next))return false;
@@ -83,10 +91,27 @@ bool state::begin(uint64_t source,uint64_t destination,edit& move) noexcept {
   }
   nodes[size_t(source)].parent=nodes[size_t(source)].previous=nodes[size_t(source)].next=none;
   const auto destination_parent=nodes[size_t(destination)].parent;
-  if(!replace(destination_parent,destination,graft)||!save(destination))return false;
+  if(!replace_slot(move,destination_parent,destination,graft,nodes[size_t(destination)])||!save(destination))return false;
   auto& g=nodes[size_t(graft)];g.active=true;g.witness_leaf=none;g.first=destination;g.last=source;g.children=2;
   auto& a=nodes[size_t(destination)];a.parent=graft;a.previous=none;a.next=source;
   auto& b=nodes[size_t(source)];b.parent=graft;b.previous=destination;b.next=none;move.graft=graft;return true;
+}
+bool state::begin_exchange(uint64_t source,uint64_t destination,edit& move) noexcept {
+  // The source occupies an inner child slot and the destination a slot of
+  // its parent. Capture both old slots before either replacement changes them.
+  if(source>=slots||destination>=slots)
+    return fail(err,errc::invalid_graph,source,"native context exchange child outside local topology");
+  const auto source_slot=nodes[size_t(source)],destination_slot=nodes[size_t(destination)];
+  const auto inner=source_slot.parent,outer=destination_slot.parent;
+  if(inner>=slots||outer>=slots)return fail(err,errc::invalid_graph,source,"unattached native context exchange child");
+  const auto& connector=nodes[size_t(inner)];
+  const auto& parent=nodes[size_t(outer)];
+  if(connector.parent!=outer||destination==inner||connector.children<2||parent.children<2||
+     (connector.children==2&&parent.children==2))
+    return fail(err,errc::invalid_graph,source,"invalid native context multifurcation exchange");
+  move={};move.root=root;move.active=true;move.old_changed=inner;move.graft=outer;
+  return replace_slot(move,inner,source,destination,source_slot)&&
+         replace_slot(move,outer,destination,source,destination_slot);
 }
 void state::rollback(edit& move) noexcept {if(!move.active)return;for(size_t i=move.count;i-- >0;)nodes[size_t(move.saved[i].id)]=move.saved[i].value;root=move.root;move.active=false;}
 bool state::evaluate(edit& move,uint64_t& result) noexcept {
@@ -111,9 +136,11 @@ bool state::commit(edit& move,uint64_t score) noexcept {
   owner.note_copy(bytes);move.active=false;current_score=score;return true;
 }
 bool state::query(uint64_t source,uint64_t destination,bool root_edge,uint64_t& score,bool& eligible) noexcept {
-  eligible=false;if(!boundary())return false;if(!legal(source,destination,root_edge))return !halted;
+  eligible=false;if(!boundary())return false;if(!limits.multifurcation_exchange&&!legal(source,destination,root_edge))return !halted;
   if(report.trials>=limits.max_trials){halted=true;report.stop=native_context_stop::trial_limit;return fail(err,errc::resource_limit,report.trials,"native context trial allowance exhausted");}
-  ++report.trials;edit move{};if(!begin(source,destination,move)){rollback(move);return false;}
+  ++report.trials;edit move{};
+  const auto started=limits.multifurcation_exchange?begin_exchange(source,destination,move):begin(source,destination,move);
+  if(!started){rollback(move);return false;}
   const bool scored=evaluate(move,score);bool retained=false;if(scored){retained=retain_best(score,true);if(retained&&local_report)outcomes.capture(*this,score);}rollback(move);if(!scored||!retained)return false;eligible=true;return true;
 }
 void state::notify(native_context_event_kind kind,uint64_t start,uint64_t step,uint64_t previous,uint64_t cut,uint64_t destination,bool changed) noexcept {
@@ -162,10 +189,14 @@ bool state::duplicate_seed(bool& duplicate) noexcept {
 bool state::accept_pair(uint64_t source,uint64_t destination,uint64_t expected,uint64_t start,uint64_t step,bool nni) noexcept {
   if(report.accepted>=limits.max_accepts){halted=true;report.stop=native_context_stop::accept_limit;return fail(err,errc::resource_limit,report.accepted,"native context accept allowance exhausted");}
   if(!boundary())return false;if(report.trials>=limits.max_trials){halted=true;report.stop=native_context_stop::trial_limit;return fail(err,errc::resource_limit,report.trials,"native context acceptance revalidation exhausted trial allowance");}
-  ++report.trials;edit move{};if(!begin(source,destination,move)){rollback(move);return false;}uint64_t score{};const auto previous=current_score;
+  ++report.trials;edit move{};
+  const auto started=limits.multifurcation_exchange?begin_exchange(source,destination,move):begin(source,destination,move);
+  if(!started){rollback(move);return false;}uint64_t score{};const auto previous=current_score;
   if(!evaluate(move,score)||score!=expected||score>=previous){rollback(move);return err.code!=errc::none?false:fail(err,errc::invalid_graph,source,"native context accepted score differs from strict exact candidate");}
   if(!retain_best(score,true)){rollback(move);return false;}const bool changed=move.root!=root;if(!commit(move,score)){rollback(move);return false;}++report.accepted;++report.starts[start].accepted;
-  if(nni){++report.nni_accepted;++report.starts[start].nni_accepted;}else{++report.spr_accepted;++report.starts[start].spr_accepted;}
+  if(limits.multifurcation_exchange){++report.exchange_accepted;++report.starts[start].exchange_accepted;}
+  else if(nni){++report.nni_accepted;++report.starts[start].nni_accepted;}
+  else{++report.spr_accepted;++report.starts[start].spr_accepted;}
   if(changed)++report.root_changes;notify(native_context_event_kind::accepted,start,step,previous,source,destination,changed);return true;
 }
 bool state::full_round(uint64_t start,uint64_t step,bool& improved) noexcept {
@@ -180,6 +211,30 @@ bool state::nni_round(uint64_t start,uint64_t step,bool& improved) noexcept {
   for(uint64_t child=0;child<slots;++child){const auto& c=nodes[size_t(child)];if(!c.active||c.children!=2||c.parent==none)continue;const auto parent=c.parent;const auto& p=nodes[size_t(parent)];if(p.children!=2)continue;const auto sibling=p.first==child?nodes[size_t(child)].next:p.first;
     for(auto source=c.first;source!=none;source=nodes[size_t(source)].next){uint64_t score{};bool eligible{};if(!query(source,sibling,false,score,eligible))return false;if(eligible&&score<current_score){improved=true;return accept_pair(source,sibling,score,start,step,true);}}}
   return true;
+}
+bool state::exchange_round(uint64_t start,uint64_t step,bool& improved) noexcept {
+  active_start=start;active_step=step;
+  improved=false;
+  uint64_t selected_source=none,selected_target=none,selected_score=current_score;
+  for(uint64_t inner=0;inner<slots;++inner){
+    if(!boundary()||!take())return false;
+    const auto& connector=nodes[size_t(inner)];
+    if(!connector.active||connector.children<2||connector.parent==none)continue;
+    const auto& parent=nodes[size_t(connector.parent)];
+    if(parent.children<2||(parent.children==2&&connector.children==2))continue;
+    for(auto target=parent.first;target!=none;target=nodes[size_t(target)].next){
+      if(!take())return false;
+      if(target==inner)continue;
+      for(auto source=connector.first;source!=none;source=nodes[size_t(source)].next){
+        uint64_t score{};bool eligible{};
+        if(!query(source,target,false,score,eligible))return false;
+        if(eligible&&score<selected_score){selected_source=source;selected_target=target;selected_score=score;}
+      }
+    }
+  }
+  if(selected_source==none)return true;
+  improved=true;
+  return accept_pair(selected_source,selected_target,selected_score,start,step,false);
 }
 bool state::sampled_round(uint64_t start,uint64_t step,bool& improved) noexcept {
   active_start=start;active_step=step;
@@ -203,7 +258,9 @@ bool state::search() noexcept {
     for(uint64_t round=0;round<limits.rounds;++round){
       if(!boundary())break;++item.rounds;bool improved{};
       if(report.engine==native_context_engine::full){
-        if(!full_round(s,item.accepted+1,improved))break;
+        const auto scanned=limits.multifurcation_exchange?exchange_round(s,item.accepted+1,improved):
+            full_round(s,item.accepted+1,improved);
+        if(!scanned)break;
         if(!improved){item.completed=true;item.complete_neighborhood=true;item.stop=native_context_stop::plateau;break;}
       }else{
         for(;;){

@@ -27,6 +27,31 @@ Source-port override. REPORT is JSONL. Output paths must be fresh; the optional
 prefix names `RUN.family.pb` and `RUN.context.pb`. Without a prefix, there is no
 publication claim or output pair.
 
+## Multifurcation producer
+
+Use `--producer multifurcation` to exchange whole child families across
+adjacent internal nodes. Both nodes must have at least two children and at
+least one must have three or more. The producer swaps one child of the inner
+connector with a sibling of that connector. Both child counts and the named
+leaf set are preserved. Existing hard-polytomy alternatives and every other
+old production remain available in any adopted Source.
+
+This mode starts from the supplied witness alone and uses stable exact
+steepest descent over its declared exchange neighborhood. It accepts
+`--starts 0|1` and `--engine auto|full`. The ordinary restart and SPR behavior
+remains the default (`--producer solver`). A no-gain completed exchange sweep
+certifies only that neighborhood on that incumbent. The existing WORK, trial,
+acceptance, time and round allowances still bound execution. A score attained
+before a cap can survive as an exact local candidate, with its completion
+flags reflecting the cap.
+
+Automatic regions in this mode must contain an eligible connector. A checked
+explicit proper region without one is reported as `no_multifurcation_exchange`.
+The `regional_policy` producer is `multifurcation_exchange`. Its search and
+start rows include `exchange_accepted` separately from the existing NNI and
+SPR counts. The same fixed-witness Q, literal admission, exact retained
+repair and output checks apply.
+
 ## Numerical scope
 
 Keep three different quantities separate:

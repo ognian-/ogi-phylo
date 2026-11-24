@@ -95,8 +95,10 @@ void report_search(const region& selected,uint64_t seed,const native_context_loc
  for(uint64_t i=0;i<count;++i){const auto& s=r.starts[i];duplicates+=s.duplicate;unstarted+=!s.started;
   if(!s.duplicate){++nonduplicate;full=full&&s.started&&s.completed&&s.complete_neighborhood;sampled=sampled&&s.started&&s.completed&&s.sampled_no_gain;}
   json_row row{cost.out.stream,cost.out.okay,"regional_search_start"};row.u("region",selected.ordinal);row.u("start",i);row.u("start_kind",uint64_t(s.kind));row.u("initial_q",s.started?s.initial_score:none);row.u("final_q",s.started?s.final_score:none);row.u("rounds",s.rounds);row.u("trials",s.trials);row.u("accepted",s.accepted);row.u("nni_accepted",s.nni_accepted);row.u("spr_accepted",s.spr_accepted);row.u("stop",uint64_t(s.stop));row.b("started",s.started);row.b("duplicate",s.duplicate);row.b("completed",s.completed);row.b("complete_neighborhood",s.complete_neighborhood);row.b("sampled_no_gain",s.sampled_no_gain);
+  if(r.multifurcation_exchange)row.u("exchange_accepted",s.exchange_accepted);
  }
  json_row row{cost.out.stream,cost.out.okay,"regional_search"};row.u("region",selected.ordinal);row.u("seed",seed);row.u("starts",r.requested_starts);row.u("requested_starts",r.requested_starts);row.u("started_starts",r.started);row.u("distinct_starts",r.distinct_starts);row.u("duplicate_starts",duplicates);row.u("unstarted_starts",unstarted);row.u("completed_starts",r.completed_starts);row.u("trials",r.trials);row.u("accepted",r.accepted);row.u("nni_accepted",r.nni_accepted);row.u("spr_accepted",r.spr_accepted);row.u("work",r.work);row.u("primary_q",local.local_ready?local.primary_q:none);row.u("offered",local.offered);row.u("copied",rows.count);row.u("stop",uint64_t(r.stop));row.b("attempted",local.attempted);row.b("local_ready",local.local_ready);row.b("search_complete",r.completed);row.b("complete_neighborhood",nonduplicate&&full);row.b("sampled_no_gain",nonduplicate&&sampled);row.b("capped",capped_report(local));row.b("sink_succeeded",local.sink_succeeded);
+ if(r.multifurcation_exchange)row.u("exchange_accepted",r.exchange_accepted);
 }
 }
 
@@ -114,6 +116,8 @@ bool perform_search(const graph& working,const region& selected,const native_con
  const auto seed=cost.p.seed+selected.ordinal;
  joined_capture capture{working,selected,boundary,mem,cost,owned,copy,0,reserve};
  native_context_limits limits{};limits.engine=cost.p.engine;limits.starts=cost.p.starts;limits.rounds=cost.p.rounds;limits.seed=seed;limits.sampled_targets=cost.p.sampled;limits.max_target_leaves=cost.p.maximum;limits.max_nodes=source_nodes;limits.max_classes=1000000;limits.max_work=search;limits.max_trials=cost.p.trials-cost.trials;limits.max_accepts=cost.p.accepts-cost.accepted;limits.max_nni_steps=limits.max_accepts;limits.outcomes.max_count=cost.p.outcomes;limits.outcomes.max_regret=8;limits.outcomes.max_bytes=32*mib;limits.outcomes.max_work=retention;limits.outcomes.response_diversity=true;
+ limits.multifurcation_exchange=cost.p.multifurcation_exchange;
+ if(limits.multifurcation_exchange)limits.starts=1;
  native_context_local_policy policy{};policy.sink=joined_capture::topology;policy.context=&capture;policy.capture.max_candidates=32;policy.capture.max_work=smaller(1000000,retention);policy.capture.max_regret=8;policy.response_capture.sink=joined_capture::response;policy.response_capture.context=&capture;policy.response_capture.limits.owner_bytes=32*mib;policy.response_capture.limits.scratch_bytes=16*mib;policy.response_capture.limits.max_work=response;policy.response_capture.limits.max_masks=16000000;policy.response_capture.limits.max_classes=1000000;
  const auto native_ns=cost.ns_remaining();
  if(!native_ns){admitted=false;quota(0,0,0,0,false);stats.capped=true;stats.complete=false;stats.stop="budget_cap";return fail(e,errc::resource_limit,cost.work.spent,"regional joined search deadline exhausted");}

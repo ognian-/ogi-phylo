@@ -2788,3 +2788,37 @@ typed complete families available around multifurcations, before
 spending much more on sorting equal-score binary edits. Preserve
 the hard-polytomy scoring contract for existing choices and measure
 the scope of added production alternatives explicitly.
+
+### Native degree-preserving multifurcation exchanges
+
+The [regional multifurcation producer](tools/GRAMMAR-REGIONAL-EXPERIMENT.md#multifurcation-producer)
+extends the late startmat search to adjacent internal nodes where either
+arity exceeds two. It exchanges one child of the connector with a sibling
+at its parent. Both degrees and the original named leaf set stay fixed.
+The exact n-ary fold prices the resulting child partitions with their
+actual edges against one shared fixed-witness exterior. The identity
+start, finite search caps and independently verified retained repair
+distinguish a scored topology from a complete neighborhood or a
+published Source gain. Accepted closures keep all old hard-polytomy
+choices and other productions.
+
+On the archived late 59,446/UA2 rich Source, six frozen carriers reach
+1,069 leaves and arity 170. Native records 11,005 trial attempts. The
+four smallest carriers complete their full neighborhoods. The 526- and
+1,069-leaf carriers stop at the configured search work cap. A separate
+exact original-column scan completes all 83,462 exchanges in those six
+regions and confirms the same fixed-witness minimum. A score-blind
+wider host sample prices 24,583 exchanges and also finds zero strict
+gains. Native publishes a verified 59,446/UA2 context in the byte-identical
+Source. These results establish the tested degree-preserving neighborhood's
+coverage and yield. Further compound or different family choices require
+their own probes.
+
+The positive finite Native control lowers 8 to 6 and verifies complete
+literal addition, retained repair, preservation of the old choice,
+original observations and the owned result. The real cost split still
+favors amortizing exterior preparation across useful producers. On this
+run shared exterior preparation takes roughly 41 seconds, while the
+six search phases take under six including local capture. Improving
+the producer inventory and sharing acquisition remain distinct levers.
+[Implementation, tests and data](../ogi-phylo-results/startmat-multifurcation.S1ayIosH/IMPLEMENTATION.md)

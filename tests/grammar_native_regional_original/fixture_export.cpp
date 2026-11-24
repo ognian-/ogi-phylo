@@ -7,10 +7,25 @@ using namespace grammar_literal_original;
 uint64_t number(const char* s){NC_CHECK(s&&*s);uint64_t n{};for(;*s;++s){NC_CHECK(*s>='0'&&*s<='9');const auto d=uint64_t(*s-'0');NC_CHECK(n<=(UINT64_MAX-d)/10);n=10*n+d;}return n;}
 void path(char* out,size_t cap,const char* dir,const char* name){const int n=snprintf(out,cap,"%s/%s.pb",dir,name);NC_CHECK(n>0&&size_t(n)<cap);}
 size_t carrier(const fixture& f,const char* a="a",const char* b="b",const char* c="c",const char* d="d"){size_t result=f.node_count;for(size_t n=1;n<f.node_count;++n)if(!f.leaf(n)){const auto bits=leaves(f,n);if(__builtin_popcountll(bits)==4&&has(bits,leaf_named(f,a))&&has(bits,leaf_named(f,b))&&has(bits,leaf_named(f,c))&&has(bits,leaf_named(f,d))){NC_CHECK(result==f.node_count);result=n;}}NC_CHECK(result<f.node_count);return result;}
+fixture exchange_part(unsigned grouped=0) {
+  // Same ternary parent and binary connector as the search-kernel control.
+  // Two equal informative columns and one invariant column use the existing
+  // regional oracle basis and the complete exterior from whole_local().
+  fixture f{"original-multifurcation-exchange","GGG",7};
+  add(f,0,1,0);add(f,1,2,0);add(f,1,grouped==1?5:3,1);add(f,1,grouped==2?6:4,2);
+  add(f,2,grouped==1?3:5,0);add(f,2,grouped==2?4:6,1);
+  f.names[3]="d";f.names[4]="b";f.names[5]="a";f.names[6]="c";
+  f.states[3]=f.states[6]="CCG";f.states[4]=f.states[5]="AAG";
+  return f;
+}
 int export_inputs(const char* dir,const char* which){
   controls();NC_CHECK(mkdir(dir,0700)==0);const bool better=!strcmp(which,"current-better"),two=!strcmp(which,"two-region");if(two)two_controls();
-  NC_CHECK(two||better||!strcmp(which,"positive")||!strcmp(which,"nonmember")||!strcmp(which,"wrong-reference")||!strcmp(which,"wrong-genome"));
-  const auto sf=two?two_current():(better?foreign():current());auto wf=two?two_current():(!strcmp(which,"nonmember")?whole_local(local(1)):current());
+  const bool exchange=!strcmp(which,"multifurcation");
+  NC_CHECK(two||better||exchange||!strcmp(which,"positive")||!strcmp(which,"nonmember")||!strcmp(which,"wrong-reference")||!strcmp(which,"wrong-genome"));
+  const auto sf=exchange?whole_local(exchange_part()):two?two_current():better?foreign():current();
+  auto wf=exchange?sf:two?two_current():!strcmp(which,"nonmember")?whole_local(local(1)):current();
+  if(exchange)NC_CHECK(whole(sf).minimum==8&&whole(whole_local(exchange_part(1))).minimum==6&&
+                       whole(whole_local(exchange_part(2))).minimum==6);
   if(!strcmp(which,"wrong-reference"))wf.reference="TTG";
   if(!strcmp(which,"wrong-genome"))wf.states[leaf_named(wf,"a")]="CCG";
   memory_budget sm{32*mib},wm{32*mib},am{32*mib},qm{32*mib};graph source,witness,assigned;error err{};
@@ -36,7 +51,8 @@ void wire_payload(const graph& source,const graph& family,error& err){
   }
 }
 int owned(const char* which,const char* sp,const char* fp,const char* cp){
-  const bool better=!strcmp(which,"current-better"),two=!strcmp(which,"two-region");NC_CHECK(two||better||!strcmp(which,"positive"));const auto observed=two?two_current():(better?foreign():current());
+  const bool better=!strcmp(which,"current-better"),two=!strcmp(which,"two-region"),exchange=!strcmp(which,"multifurcation");
+  NC_CHECK(two||better||exchange||!strcmp(which,"positive"));const auto observed=exchange?whole_local(exchange_part()):two?two_current():better?foreign():current();
   memory_budget sm{32*mib},fm{32*mib},cm{32*mib};graph source,family,context;load(sp,sm,source);load(fp,fm,family);load(cp,cm,context);error err{};
   exact_leaf_observations(observed,source,err);exact_leaf_observations(observed,family,err);exact_leaf_observations(observed,context,err);wire_payload(source,family,err);
   const auto sf=graph_fixture(observed,source),ff=graph_fixture(observed,family),cf=graph_fixture(observed,context);const auto st=whole(sf),ft=whole(ff),ct=whole(cf);
@@ -46,6 +62,13 @@ int owned(const char* which,const char* sp,const char* fp,const char* cp){
   NC_CHECK(actual==ft.minimum);
   if(better){same_language(sf,ff);NC_CHECK(ft.minimum==6&&family.nodes.size()==source.nodes.size()&&family.edges.size()==source.edges.size());}
   else if(two){NC_CHECK(ft.minimum==8&&unique_shapes(ff)==4&&ft.count==4&&family.nodes.size()==24&&family.edges.size()==31);bool values[4]{};for(size_t t=0;t<ft.count;++t){NC_CHECK(ft.trees[t].total>=8&&ft.trees[t].total<=11);values[ft.trees[t].total-8]=true;}for(bool value:values)NC_CHECK(value);}
+  else if(exchange){
+    // Both unambiguous grouped families attain the same exterior price. One
+    // complete steepest sweep owns exactly one of them alongside the witness.
+    const auto a=whole_local(exchange_part(1)),b=whole_local(exchange_part(2));
+    NC_CHECK(language_contains(ff,a)!=language_contains(ff,b));
+    NC_CHECK(ft.minimum==6&&unique_shapes(ff)==2&&ft.count==2&&ua==0);
+  }
   else NC_CHECK(ft.minimum==6&&unique_shapes(ff)==2&&ft.minimum<st.minimum);
   printf("{\"kind\":\"regional_owned_oracle\",\"value\":%llu,\"source_value\":%llu,\"context_value\":%llu,\"actual_ua\":%llu,\"old_span_preserved\":true,\"wire_payload_preserved\":true,\"context_member\":true,\"unique_shapes\":%zu,\"nodes\":%zu,\"edges\":%zu}\n",(unsigned long long)ft.minimum,(unsigned long long)st.minimum,(unsigned long long)actual,(unsigned long long)ua,unique_shapes(ff),family.nodes.size(),family.edges.size());return 0;
 }

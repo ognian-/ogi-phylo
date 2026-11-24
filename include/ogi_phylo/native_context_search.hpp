@@ -108,12 +108,17 @@ struct native_context_limits {
   native_context_observer observer{};void* observer_context{};
   native_context_outcome_limits outcomes{};
   native_context_outcome_sink outcome_sink{};void* outcome_context{};
+  // Strict steepest descent from the identity over adjacent child exchanges
+  // with at least one multifurcating endpoint. Child counts stay fixed.
+  // Accepts starts 0/1 and engine automatic/full, with no warm candidates.
+  bool multifurcation_exchange{};
 };
 struct native_context_start_report {
   native_context_start_kind kind{native_context_start_kind::identity};uint64_t input{native_context_none};
   uint64_t seed{},initial_score{},final_score{},rounds{},trials{},accepted{},nni_accepted{},spr_accepted{};
   native_context_stop stop{native_context_stop::none};
   bool started{},duplicate{},completed{},complete_neighborhood{},sampled_no_gain{};
+  uint64_t exchange_accepted{};
 };
 struct native_context_report {
   native_context_engine engine{native_context_engine::automatic};native_context_stop stop{native_context_stop::none};
@@ -130,6 +135,8 @@ struct native_context_report {
   fitch_metrics assignment{};fitch_validation_metrics verification{};
   native_context_outcome_report outcomes{};
   bool attempted{},prepared{},completed{},published{},improved{},cancelled{},whole_verified{},reused_whole_observations{},reused_outside{};
+  uint64_t exchange_accepted{};
+  bool multifurcation_exchange{};
 };
 // One native ordinary TREE, exact immutable exterior and original terminal
 // observations. Caller establishes original-observation provenance (including
@@ -143,6 +150,9 @@ struct native_context_report {
 // Strict descent uses each start's own CURRENT score. Full searches complete
 // rSPR sweeps including the edge above the local root, retaining the same
 // exterior attachment; incremental NNI->sampledSPR excludes that root slot.
+// Multifurcation exchange mode completes a different neighborhood. It swaps
+// one of a connector's children with a sibling of that connector, requiring
+// both parents to have at least two children and one to have at least three.
 // Root states remain free under the exact original outside response.
 // Unary identity/exterior nodes are retained. A prune requires a parent with
 // at least two children; deleting a sole child is not a legal local move.

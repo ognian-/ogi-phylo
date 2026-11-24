@@ -4,11 +4,17 @@ namespace grammar_regional {
 namespace {
 bool number(const char* s,uint64_t& x) noexcept {x=0;if(!s||!*s)return false;for(;*s;++s){if(*s<'0'||*s>'9'||x>(none-uint64_t(*s-'0'))/10)return false;x=x*10+uint64_t(*s-'0');}return true;}
 }
-void usage() noexcept {fprintf(stderr,"usage: larch3-grammar-regional-experiment SOURCE.pb WITNESS.pb REPORT.jsonl [--output-prefix P] [--engine auto|full|inc] [--carrier WIRE_ID] [--work N] [--seconds N] [--search-work N] [--starts N] [--rounds N] [--seed N]\n");}
+void usage() noexcept {fprintf(stderr,"usage: larch3-grammar-regional-experiment SOURCE.pb WITNESS.pb REPORT.jsonl [--output-prefix P] [--producer solver|multifurcation] [--engine auto|full|inc] [--carrier WIRE_ID] [--work N] [--seconds N] [--search-work N] [--starts N] [--rounds N] [--seed N]\n");}
 bool parse(int argc,char** argv,settings& p) noexcept {
  if(argc<4||!*argv[1]||!*argv[2]||!*argv[3]||(argc-4)%2)return false;
  for(int i=4;i<argc;i+=2){const auto* k=argv[i];const auto* v=argv[i+1];if(!*v)return false;
   if(!strcmp(k,"--output-prefix")){p.prefix=v;continue;}
+  if(!strcmp(k,"--producer")){
+   if(!strcmp(v,"solver"))p.multifurcation_exchange=false;
+   else if(!strcmp(v,"multifurcation"))p.multifurcation_exchange=true;
+   else return false;
+   continue;
+  }
   if(!strcmp(k,"--engine")){if(!strcmp(v,"auto"))p.engine=native_context_engine::automatic;else if(!strcmp(v,"full"))p.engine=native_context_engine::full;else if(!strcmp(v,"inc"))p.engine=native_context_engine::incremental;else return false;continue;}
   uint64_t n{};if(!number(v,n))return false;
   if(!strcmp(k,"--seed")){p.seed=n;continue;}
@@ -29,7 +35,8 @@ bool parse(int argc,char** argv,settings& p) noexcept {
   else if(!strcmp(k,"--production-edges")){if(n>1024)return false;p.production_edges=n;}
   else return false;
  }
- return p.minimum<=p.maximum;
+ return p.minimum<=p.maximum&&(!p.multifurcation_exchange||
+  (p.starts<=1&&p.engine!=native_context_engine::incremental));
 }
 bool meter::live(error& e) const noexcept {if(!remaining()||clock_ns()-began>=p.ns)return fail(e,errc::resource_limit,work.spent,"regional cumulative WORK/deadline exhausted");return true;}
 bool meter::debit(uint64_t n,error& e) noexcept {return work.debit(n,e);}

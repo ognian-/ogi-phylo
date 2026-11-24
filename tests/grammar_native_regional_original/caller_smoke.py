@@ -192,10 +192,11 @@ def schema(rows):
                   type(row.get("parent_phase")) is str, row)
 
 
-def inspect(rows, fixture, work=2_000_000_000, output=False, preselection_cap=False):
+def inspect(rows, fixture, work=2_000_000_000, output=False, preselection_cap=False,
+            producer="region_solver"):
     schema(rows)
     policy = one(rows, "regional_policy")
-    check(policy.get("producer") == "region_solver"
+    check(policy.get("producer") == producer
           and policy.get("working_witness_origin") == "input_witness"
           and not flag(policy, "target_input") and flag(policy, "strict_only")
           and not flag(policy, "complete_closure_trial")
@@ -278,6 +279,11 @@ def inspect(rows, fixture, work=2_000_000_000, output=False, preselection_cap=Fa
               and uint(search, "unstarted_starts") == sum(not flag(r, "started") for r in starts), search)
         check(sum(uint(r, "trials") for r in starts) == uint(search, "trials")
               and sum(uint(r, "accepted") for r in starts) == uint(search, "accepted"), search)
+        if producer == "multifurcation_exchange":
+            check(sum(uint(r, "exchange_accepted") for r in starts)
+                  == uint(search, "exchange_accepted") == uint(search, "accepted")
+                  and uint(search, "nni_accepted") == uint(search, "spr_accepted") == 0,
+                  search)
         relevant = [r for r in starts if not flag(r, "duplicate")]
         full = bool(relevant) and all(flag(r, "started") and flag(r, "completed")
                                      and flag(r, "complete_neighborhood") for r in relevant)
@@ -394,7 +400,9 @@ def positive(caller, exporter, source, witness, fixture, name, output, overrides
     rows = invoke(caller, name, source, witness, overrides, prefix=prefix)
     check([pathlib.Path(p).read_bytes() for p in (source, witness)] == input_bytes,
           "producer changed immutable inputs")
-    policy, base, selection, summary = inspect(rows, fixture, output=output)
+    exchange = fixture.get("case") == "multifurcation"
+    producer = "multifurcation_exchange" if exchange else "region_solver"
+    policy, base, selection, summary = inspect(rows, fixture, output=output, producer=producer)
     check(flag(one(rows, "retirement"), "execute_succeeded"), rows)
     check(uint(policy, "engine") == 1 and uint(policy, "starts") == 1, policy)
     if overrides and "--seed" in overrides:
@@ -416,6 +424,8 @@ def positive(caller, exporter, source, witness, fixture, name, output, overrides
     check(flag(search, "search_complete") and flag(search, "complete_neighborhood")
           and not flag(search, "sampled_no_gain") and not flag(search, "capped")
           and uint(search, "primary_q") == 6 and uint(search, "accepted") > 0, search)
+    if exchange:
+        check(uint(search, "exchange_accepted") == 1 and uint(search, "trials") == 9, search)
     check(uint(summary, "initial_value") == 8 and uint(summary, "working_value") == 8
           and uint(summary, "final_value") == 6 and uint(summary, "macros") == 1
           and flag(summary, "value_exact") and flag(summary, "complete")
@@ -439,10 +449,12 @@ def positive(caller, exporter, source, witness, fixture, name, output, overrides
         check(flag(publication, "source_dense_node_ids") is flag(base, "source_dense_node_ids"), publication)
         family, context = pathlib.Path(str(prefix) + ".family.pb"), pathlib.Path(str(prefix) + ".context.pb")
         check(family.is_file() and context.is_file(), prefix)
-        own = oracle(exporter, "owned", "positive", source, family, context)
+        own = oracle(exporter, "owned", fixture["case"], source, family, context)
         check(uint(own, "value") == uint(own, "context_value") == 6
               and uint(own, "actual_ua") == uint(publication, "actual_ua")
-              and uint(own, "unique_shapes") == 2, own)
+              and uint(own, "unique_shapes") == 2
+              and all(flag(own, key) for key in ("old_span_preserved",
+                                                 "wire_payload_preserved", "context_member")), own)
     else:
         for publication in of(rows, "regional_publication"):
             check(not any(flag(publication, key) for key in
@@ -455,7 +467,8 @@ def main():
     check(len(sys.argv) == 3, "CALLER EXPORTER")
     caller, exporter = sys.argv[1:]
     inputs = {}
-    for case in ("positive", "current-better", "two-region", "nonmember", "wrong-reference", "wrong-genome"):
+    for case in ("positive", "multifurcation", "current-better", "two-region",
+                 "nonmember", "wrong-reference", "wrong-genome"):
         directory = ROOT / case
         fixture = oracle(exporter, "export", directory, case)
         inputs[case] = (directory / "SOURCE.pb", directory / "WITNESS.pb", fixture)
@@ -463,6 +476,15 @@ def main():
     positive(caller, exporter, source, witness, fixture, "positive-owned", True)
     positive(caller, exporter, source, witness, fixture, "positive-no-output", False,
              {"--seed": MAX})
+    ms, mw, mf = inputs["multifurcation"]
+    positive(caller, exporter, ms, mw, mf, "multifurcation-owned", True,
+             {"--producer": "multifurcation"})
+    rows = invoke(caller, "binary-no-multifurcation", source, witness,
+                  {"--producer": "multifurcation"}, carriers=[uint(fixture, "carrier_wire")])
+    _, _, selection, summary = inspect(rows, fixture, producer="multifurcation_exchange")
+    check(one(rows, "regional_excluded")["reason"] == "no_multifurcation_exchange"
+          and uint(selection, "selected") == 0 and summary["stop"] == "unsupported_scope"
+          and uint(summary, "macros") == 0 and not of(rows, "regional_search"), rows)
 
     bs, bw, bf = inputs["current-better"]
     prefix = ROOT / "better-owned"
@@ -571,6 +593,8 @@ def main():
         ["--work", "0"], ["--work", str(MAX)],
         ["--work", str(MAX + 1)], ["--work", "-1"],
         ["--starts", "9"], ["--engine", "unknown"],
+        ["--producer", "unknown"], ["--producer", "multifurcation", "--starts", "2"],
+        ["--producer", "multifurcation", "--engine", "inc"],
         ["--min-leaves", "5", "--max-leaves", "4"],
         ["--carrier", str(uint(fixture, "carrier_wire")),
          "--carrier", str(uint(fixture, "carrier_wire"))],
