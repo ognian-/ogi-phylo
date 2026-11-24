@@ -1708,3 +1708,69 @@ scoring and two repeated outputs reuse exact-byte proofs. For focused d1,
 independent topology checking establishes TARGET absent from G0 and present in
 the published Source. These checks validate the attained witness/grammar
 membership, not a host proof of Source optimum or interaction.
+
+
+## Goal-aware endpoint port selection — 2026-11-24
+
+The endpoint study now separates missing-goal selection from ready-port allocation.
+The opt-in `--selection goal` policy selects a globally missing recursive literal
+TARGET subtree, reserves its primary proper Source placement, and uses the
+remaining bounded cut inventory for concrete prerequisites and alternate actual
+carriers. The default `ready` policy retains its earlier behavior. This remains
+retrospective structural guidance, not a deployed prospective search policy.
+
+A canonical blocker is useful causal evidence only when the literal planner
+identifies the actual insufficient Current node and corresponding TARGET
+occurrence. Follow its typed required child groups, including nested blockers
+beneath a not-yet-constructed parent partition. Keep actual parent/clade/anchor
+identities: the earlier d1 reconstruction needed construction at one carrier
+followed by attachment at another. Equal clades and attachment readiness alone
+supply neither port equivalence nor a dependency proof. Rank constructible
+prerequisites child-first and revalidate against Current after each adoption.
+
+Goal records and planner probes consume one owner-cumulative candidate allowance.
+Selected cuts are append-only across the main prefix; completion does not refund
+slots. Existing macro, closure, WORK, discovery, call, time and provider limits
+still apply. Partial cone discovery may execute useful prerequisites but cannot
+certify that a goal is impossible or that untested alternatives have zero value.
+Goal learning stops when primary-placement regional containment is established;
+full TARGET containment, whole-root value and publication are separate results.
+
+Explicit focus accepts a TARGET input wire ID and/or the full exact named clade,
+bound to byte-identical decoded TARGET input while both input owners are live.
+A size, hash, leaf count or reloaded table index cannot replace this binding.
+Ambiguous unary occurrences require disambiguation. A missing focus can lift to
+a proper literal ancestor with an eligible Source port, with focus and placement
+reported separately. A globally missing goal with a legal geometric placement
+can still be canonically unconstructible; that is an explicit bounded outcome.
+
+The finite distraction fixture and four-arm same-budget d1/startmat study are
+specified in [the delivery evidence](../ogi-phylo-results/grammar-goal-selection.bul2thxc/TRIAL-PLAN-FINAL.json).
+[Consumer usage](tools/GRAMMAR-ENDPOINT-EXPERIMENT.md#goal-aware-port-selection)
+defines the options and distinguishes focus binding, regional repair, root score
+and actual owned output.
+
+
+The frozen four-arm delivery reconstructs d1's supplied11,870 topology with
+exact input-bound focus237/all70 names: one atomic closure adds five anchored
+rows/eleven edges under the broad unchanged4..128 leaf window. Automatic startmat
+now selects missing occurrence25774 (90 leaves), adds three rows/fifteen edges,
+and reaches59,446 from59,447. The regional goal is represented; the full supplied
+TARGET remains absent on startmat. Independent whole-original-column scoring,
+actual UA0/2, old literal payload/span and witness membership pass all four
+published outputs. These are known-target reconstructions, not prospective
+search or new score records. Attribution/reference are off throughout.
+
+Ready d1 remains11,875 with four neutral edges. Automatic d1 chooses larger
+occurrence181 and hits the unchanged production cap before edits; its incomplete
+report and solved baseline publication remain explicit. Construction-cost-aware
+shortlisting or bounded typed decomposition is therefore the next allocation
+frontier. Do not discard a canonically blocked goal merely because it needs real
+prerequisites, or treat a capacity cap as proof of an impossible goal.
+
+Affected Release, ASan with leak detection and UBSan pass; unchanged pool/kernel
+coverage is retained separately. Two actual fixture/CLI failures and narrow
+repairs are preserved. Exact same-size foreign-basis and malformed duplicate-name
+guards remain. [Result/cost/limit record](../ogi-phylo-results/grammar-goal-selection.bul2thxc/RESULTS.md)
+keeps regional membership, whole TARGET membership and attained root score
+separate and records the next bounded scope.

@@ -19,7 +19,10 @@ The target supplies retrospective structural guidance. It is not hidden-target
 discovery evidence, an arbitrary endpoint compiler or an exhaustive search.
 The durable motivation and intended controls are in
 [endpoint reconstruction and controlled grammar-edit studies](../GRAMMAR-NATIVE-SEARCH-DIRECTION.md#endpoint-reconstruction-and-controlled-grammar-edit-studies).
-Current production-closure interfaces are declared in
+Goal-aware selection is declared in
+[PUBLIC.md](../../ogi-phylo-results/grammar-goal-selection.bul2thxc/PUBLIC.md) and
+[its additive report schema](../../ogi-phylo-results/grammar-goal-selection.bul2thxc/SCHEMA.md).
+The preceding production-closure interfaces are declared in
 [PUBLIC.md](../../ogi-phylo-results/grammar-production-closure.dkbk8hbe/PUBLIC.md) and
 [the additive report schema](../../ogi-phylo-results/grammar-production-closure.dkbk8hbe/SCHEMA.md).
 The [earlier endpoint contract](../../ogi-phylo-results/grammar-endpoint-pool.nt_xq9l_/PUBLIC-ENDPOINT.md)
@@ -83,6 +86,54 @@ equivalence, safe pruning, gain or acyclic attachment. The planner still checks
 every admission condition. Later main epochs recheck actual local containment
 and skip already represented pairs; an earlier repair does not authorize a
 redundant attachment in place of later prerequisites.
+
+### Goal-aware port selection
+
+`--selection ready|goal` defaults to `ready`, preserving the ordering above.
+`goal` requires `--recipes production|both`. It chooses a globally missing
+recursive literal TARGET subtree with a proper Source placement within the leaf
+limits. Ranking prefers more missing recursive productions, then larger clades
+and stable occurrence order. A geometrically eligible placement can still be
+blocked by a canonical collision; eligibility does not promise construction.
+
+The selected goal reserves one cut. Other slots retain bounded alternate actual
+carriers or child-first prerequisite repairs exposed by concrete canonical
+blocker diagnostics. The selector follows the blocker's required typed child
+groups, including blockers beneath a missing parent partition. It does not use
+leaf-set equality or readiness alone as proof of a dependency. Attachment-context
+preference is advisory and does not prove complete outside compatibility.
+Current is rechecked after every adoption, so a repair that becomes represented
+does not consume another macro. Cut inventory is append-only for the whole main
+prefix; successful repairs do not refund slots. Goal records plus planner probes
+share one cumulative `--max-candidates` allowance.
+
+An explicit focus binds the intended occurrence to the actual TARGET input:
+
+```sh
+larch3-grammar-endpoint-experiment START.pb TARGET.pb GOAL.jsonl \
+  --source G0.pb --recipes production --selection goal \
+  --focus-basis TARGET.pb --focus-target-id 237 \
+  --attribution off --output-prefix GOAL
+```
+
+`--focus-target-id` is the nonnegative signed-64-bit native protobuf **input wire
+ID**, not a reloaded table index. Alternatively, repeat `--focus-name NAME` for
+every exact name in the intended clade, including aliases (1..128 distinct names).
+When both forms are supplied they must agree. Name-only unary ambiguity refuses.
+The required `--focus-basis` must have byte-identical decoded contents to the
+actual loaded TARGET; comparison is WORK-metered while both input owners live.
+Hashes and cardinality are not identity authority. Malformed option combinations
+exit2 before opening a report; mismatched basis or unresolved/conflicting focus
+exits1 with an incomplete report. A budgeted comparison remains a cap outcome.
+
+A focused missing clade can lift to its nearest proper literal TARGET ancestor
+with a Source port. `goal_seed` distinguishes focus from placement and reports
+retained carriers. `goal_obligation`, `goal_probe` and `goal_cut` expose the
+concrete cone and cumulative selection cost. `goal_status` distinguishes
+represented, partial, blocked, capped, unsupported and absent/pending-goal cases.
+The policy stops goal learning after primary-placement regional membership.
+That result is separate from full TARGET membership, root score and owned
+publication. A truncated cone supplies no impossibility or exact-negative claim.
 
 A production recipe is one atomic, dependency-complete closure at a proper
 Current parent/clade port. Its child-before-parent rows reference exact coherent
@@ -229,6 +280,10 @@ alias normalization bridge or silent expansion is provided.
 | --- | ---: | --- |
 | `--mode structure\|replay` | replay | Supported structural or numerical replay. |
 | `--recipes controls\|production\|both` | controls | Existing controls, literal closures, or both bounded inventories. |
+| `--selection ready\|goal` | ready | Legacy ready ordering or bounded missing-goal/prerequisite selection; goal requires production/both. |
+| `--focus-basis PATH` | absent | Exact decoded TARGET basis, required with focus ID/names in goal mode. |
+| `--focus-target-id N` | absent | TARGET input wire ID; optional with complete focus names. |
+| `--focus-name NAME` | absent | Repeat for all exact clade names; optional with focus wire ID. |
 | `--production-nodes N` | 32 | 1..128 planned nodes per closure, including reused coherent frontier nodes and required production rows. |
 | `--production-edges N` | 256 | 1..1024 required new child edges plus attachment per closure. |
 | `--attribution on\|off` | on | Optional subset/order numerical attribution; main/reference/publication remain. |
@@ -240,7 +295,7 @@ alias normalization bridge or silent expansion is provided.
 | `--max-cuts N` | 4 | 1..4 selected cut records: port/target-occurrence pairs in production/both; legacy interfaces in controls. |
 | `--min-leaves N`, `--max-leaves N` | 4, 128 | 2..128, with minimum no greater than maximum. |
 | `--max-macros N` | 6 | 1..16 selected changed macros. |
-| `--max-candidates N` | 256 | 1..256 combined raw candidates per cut/epoch. |
+| `--max-candidates N` | 256 | 1..256 raw candidates per cut/epoch; goal mode also bounds cumulative goal records plus planner probes. |
 | `--subset-bits N` | 6 | 1..6; first min(N,recipes) macros. |
 | `--max-subsets N` | 64 | 1..64 ascending masks; nonclosed masks skip explicitly. |
 | `--orders N` | 2 | 1..2 dependency-valid order controls. |
