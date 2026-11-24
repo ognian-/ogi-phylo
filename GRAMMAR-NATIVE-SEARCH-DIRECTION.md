@@ -2734,3 +2734,57 @@ or a checkpoint. Compare with a same-Source balanced producer schedule
 and same-Source structural schedule, then with an ordinary SPR/merge
 control. Report work, verified gain, ambiguous intervals, admission
 outcomes and retained width separately at every checkpoint.
+
+### Shared-witness pair search on full startmat
+
+The [wider startmat pair experiment](../ogi-phylo-results/startmat-pair-search.uwX1YG1e/RESULTS.md)
+uses all original columns and named observations from the archived early
+59,918 and late 59,446 witnesses. It shares numerical outside messages
+and indexes the outer responses by the exact reused donor. It prices
+binary rooted rebrackets and compatible nested pairs, preserving hard
+multifurcations. The early inventory reaches outer carriers above
+32,768 leaves. The retained scores and topology checks apply to the
+frozen finite inventory and selected coherent contexts.
+
+The early pass finds 23 strict singletons in 26,398 prices. Of 17,684
+singleton ties, 17,165 change the carrier response. Counting the typed
+subtree intervals gives 26,938,164 compatible nested pairs. The donor
+index takes 61,316 mask intersections and finds just 710 nonzero
+overlaps. The score bound leaves 392 pairs open against their local
+better singleton. Exact pricing finds two joint-only gains at 59,917.
+The best supported independent pair reaches 59,914 from two exact
+59,916 singleton prices. After that additive baseline, only two
+nonlinear pairs can compete with it on the bound, and neither improves
+it. The measured filtering gain is much larger than the effect of queue
+order. The paired thresholds certify the declared nested scan, with
+other operators and nonlinear disjoint combinations outside its scope.
+Native replays of the selected four-choice Sources own and verify both
+59,917 and 59,914 with actual UA two. A default 64 MiB profile arena
+stops before a score. The replay succeeds with the established large
+startmat capacities on identical input bytes. Outside support sharing
+and the Native chart profile arena are separate size constraints.
+
+The 50-leaf and 37-leaf carriers of the selected joint-only pair both lie
+inside the earlier leaf band. Their singleton exteriors exceed the old edge-slot
+cap by about eightfold because of shared deep ancestry. For one fixed
+witness, the exterior support is the two intervals outside the clade
+subtree and its entering edge in an immutable DFS edge order. An
+independent edge walk confirms this representation on 180 early and late
+cuts, including those previously censored. Use a shared fixed-tree
+representation wherever that contract applies. A richer Source needs
+coherent support choices backed by immutable shared ancestry, selected
+sibling records and owner versions.
+
+The late witness has substantial hard multifurcations. The binary
+operator covers 4,118 singletons and 8,488 compatible nested pairs
+with only three eligible carriers of 513 or more leaves. Fifty-four
+competitive nested pairs are exactly priced and the best stays at
+59,446. A separate rich panel uses nine compatible ports up to 6,409
+leaves. It finds six extra numerical contexts from 36 tested coherent
+sibling substitutions. The added contexts shift total prices by a
+constant across the tested pair cells and preserve the edit deltas.
+This is bounded evidence to diversify the later producer, including
+typed complete families available around multifurcations, before
+spending much more on sorting equal-score binary edits. Preserve
+the hard-polytomy scoring contract for existing choices and measure
+the scope of added production alternatives explicitly.
