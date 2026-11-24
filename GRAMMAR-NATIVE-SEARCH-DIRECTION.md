@@ -2822,3 +2822,42 @@ run shared exterior preparation takes roughly 41 seconds, while the
 six search phases take under six including local capture. Improving
 the producer inventory and sharing acquisition remain distinct levers.
 [Implementation, tests and data](../ogi-phylo-results/startmat-multifurcation.S1ayIosH/IMPLEMENTATION.md)
+
+### Paired degree-preserving exchanges on late startmat
+
+The shared-donor pair scorer reproduces late d4's exact four-cell
+scores of 14,244, 14,244, 14,245 and 14,243 before testing startmat.
+Use the changed inside and outside mask supports at the same donor to
+screen pairs. With disjoint updated productions and a reused donor, the
+sum of the two singleton scores less the witness score and twice the
+shared changed-column count is a lower bound. Keep scalar cost shifts
+when mask propagation stops. Exact pair pricing resolves every bound
+that still permits an improvement within the tested inventory.
+
+On the late 59,446/UA2 fixed witness, the six complete regional scans
+and the broader frozen sample supply 106,598 distinct single exchanges.
+All are repriced. The nested pass covers 842,566,820 compatible ordered
+pairs from these banks. Only eight bounds permit a strict gain. All 129
+strict or tie survivors receive exact original-column checks, with four
+ties and zero gains. At the first common ancestor of disjoint carrier
+pairs, the two edits affect separate child inputs. Of 2,915,134,713
+geometrically disjoint pairs in the same bank, five bounds permit a
+strict gain. Exact pricing resolves all five without a gain.
+
+Two bounded controls extend coverage. The same-junction sample prices
+22,648 distinct joint topologies with zero gains. A separate rich Source
+panel prices 16,067 selected nested pairs across 31 proper ports and 44
+distinct coherent exterior rows. Eighteen pairs gain one point against
+their additive predictions, with a best TOTAL of 59,448 among them.
+All 7,982 comparisons with the sampled alternate exteriors preserve the
+relative edit deltas.
+
+Two independent Native runs chart the full rich Source after adding
+literal four-choice products. One adds a favorable nested interaction
+and a neutral same-junction pair. The other adds the best tied nested
+pair from the completed fixed-witness scan. Both preserve the input
+choices and certify 59,446/UA2 over all 29,903 original columns and all
+33,039 named observations. The strict-gain question is resolved for the
+paid nested and disjoint banks. Wider producer and exterior coverage
+remain separate experiments from raising the cap on those banks.
+[Experiment and independent checks](../ogi-phylo-results/startmat-compound-exchange.tbnYJnLX/RESULTS.md)
