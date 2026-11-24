@@ -1,6 +1,7 @@
 These finite Original controls use only the frozen public endpoint contract and
-qualified public SDKs. Existing Original files remain unchanged. No new endpoint
-production CPP/private HPP is read, and no author build or execution is performed.
+qualified public SDKs. The four owned endpoint test files are extended; released
+helper fixtures remain unchanged. No new endpoint production CPP/private HPP is
+read, and no author build or execution is performed.
 
 `fixture_export.cpp OUTDIR COLUMNS ALIASES` accepts columns 1 or 3 and aliases 0
 or 1. It writes independent SOURCE/START/TARGET panels. The literal named-tree
@@ -70,3 +71,103 @@ Root owns CMake: executable `larch3-grammar-endpoint-original-export`, CTest
 exporter paths. The public-contract digest and all four owned file digests are
 bound by the external test manifest; no expected value derives from producer
 output.
+
+
+## Explicit dependency-complete production controls
+
+The new contract and schema are frozen externally at
+`grammar-production-closure.dkbk8hbe/PUBLIC.md` and `SCHEMA.md`. A production
+closure is one atomic macro, with separate child-before-parent literal rows.
+It is not counted as one primitive production. No TARGET payload supplies an
+oracle or a connector: independent saved-family checks bind every newly emitted
+row's absolute genome and label/annotation/sample metadata to its actual
+pre-macro FAMILY-graph anchor. Old source records are independently checked
+through normal-wire payload projection, and all old concrete parses must remain.
+Reported runtime prefix flags and actual appended node/edge ranges are also
+checked; derived adjacency/kinds/genome handles are not immutable raw bytes.
+
+The original raw-column Sankoff enumerates one alternative per reached clade
+group and sums ALL distinct groups as AND operands. New literal panels also
+cross-check every concrete topology against exhaustive four-state internal
+assignments (locally bounded to10 free nodes). This test-only extension leaves
+the older <=8-node exhaustive helper unchanged. Weighted tests use repeated
+original columns plus a distinct nonreference invariant column, not compressed
+producer patterns. Exact rooted topology keys now retain every unary level and
+actual AND arity, with children unordered and leaves identified by full names.
+They do not collapse equal named leaf sets or quietly binary-refine a hard star.
+All old binary score/interaction assertions remain unchanged.
+
+| Panel | Independently authored requirement |
+| --- | --- |
+| `star` | Proper hard six-star becomes two hard three-stars under a binary parent. Three missing rows have arities3,3,2. Original columns `GGT` give free Source9, TARGET5 and actual UA1; column count3 must not be mistaken for UA. |
+| `chain` | Proper five-star to a four-level binary chain; several missing nested clades require internal creator references. All-A observations/referenceG give value1/UA1 while literal membership changes. |
+| `unary` | One literal unary above the proper six-star, same named leaf set but a different immediate production. Value9/UA1; no gain is forced. |
+| `double-unary` | The declared deeper-occurrence-first order completes exactly one inner unary macro (+1 node/+2 edges), then precisely refuses the repeated-key outer closure. Exact final language is old star plus single-unary star; full two-level TARGET stays absent. No partial macro, salt, collapse, invented value or false full-target membership is allowed. |
+| `coherent` | AB and CD exist separately in two Source displays, but their balanced target is not a coherent Source tree. A new production reuses both frontiers. A two-node planning cap refuses despite only one new connector because reused frontiers count. |
+| `edge-dependency` | An attachment-only macro adds an edge between two INITIAL Source nodes. A later unary closure reuses the old parent only through that new derivation. Its prerequisite must come from the captured appended edge, not node creation. All scores1/UA1; this is a real structural dependency rather than a forced numerical gain. |
+
+The dependency panel wraps the qualified sibling skeleton, adds a reachable
+coherent alternate GoodA subtree, and uses all-A observations to make the
+canonical old-parent genome unambiguous. Before the first attachment, the
+larger closure collides with an insufficient canonical parent; afterwards its
+recursive Current witness includes the newly appended base-to-base edge.
+The four eligible proper ports fit the declared bounded inventory. A dependent
+singleton mask is not closed and supplies no number. Both full orders use the
+public dependency-respecting priority rule, so reverse priority must still run
+prerequisites first; a prerequisite alone does not make the reverse order fail.
+A complete fixed subset/order is independently reconstructed from actual
+append intervals and rescored from all original columns. Missing witness edges
+or changed frozen family mean unavailable/infeasible, never zero gain.
+
+`fixture_export.cpp production-export OUTDIR CASE` writes SOURCE/START/TARGET
+and reports literal source/target counts, values, column count and expectedUA.
+TARGET setup compacts only unreachable old rows before emission and checks its
+exact literal rooted topology and minimum unchanged. Saved anchor observations
+use diagnostic source-ID remapping rather than physical wire row order.
+Other new modes are `production-value CASE FAMILY`,
+`production-owned CASE SOURCE FAMILY CONTEXT TARGET`,
+`production-subset CASE SOURCE FAMILY MASK COUNT N:E...`, and
+`production-anchors CASE FAMILY NODES EDGES COUNT NODE:ANCHOR:ARITY:CHILD...`.
+The last mode requires every actually appended node exactly once, exact final
+node/edge counts, and each literal node's actual distinct AND groups and child
+references. This prevents extra unreported binary refinements from passing a
+reported-arity or target-membership check alone. The public main-FAMILY saver
+law in `SCHEMA.md` binds these Current IDs to persisted wire IDs; context and
+reference projections do not share that identity contract.
+The value mode tolerates diagnostic ID remapping; owned/subset checks keep their
+stronger append-prefix basis. Owned checking reports actual target membership
+as a boolean, so a refused unchanged family can be independently checked too.
+The actual freshly assigned context must be a coherent family member and attain
+that FAMILY's independently enumerated minimum; it need not be TARGET when a
+different minimum is valid. Its actual original-column edge TOTAL and UA are
+checked separately. No binary regional prediction is claimed for production;
+only completed global repair/replay can supply a number.
+
+The repeated-unary case reuses all successful-prefix dependency, geometry,
+subset/order and owned checks while explicitly requiring the full TARGET to
+remain absent. Its final owned-language oracle compares both exact rooted keys
+against the original star and the independent single-unary literal; the generic
+SOURCE/START/TARGET value oracle remains unchanged. A complete inner macro does
+not assert completion of the refused outer closure or global grammar search.
+
+New caller cases exercise `--recipes production|both` while old controls retain
+the default/control assertions. Exactly exposed production/witness references,
+internal acyclicity, real append intervals and creator prerequisites are
+checked. Attribution off executes/derives no counterfactuals while main and
+requested reference controls still run. Empty inventory derives only zero-work
+baseline rows from an already completed numerical main baseline; structure mode
+cannot gain numeric authority and manufactures no interaction. Finite WORK,
+node/edge and candidate caps are honest partial/refusal scopes, not phase or
+positive-spending promises. Existing sanitizer-checked subprocess handling is
+used for every new invocation, including expected failures.
+
+The executable exposes no external stale-capture/replay SDK. Tests therefore
+exercise the available stale-meaning boundary through missing captured witness
+edges/families and dependency-closed fixed replay; they do not fabricate a
+private recipe or claim arbitrary foreign-basis injection. Root owns all
+production/test builds, execution, failure preservation and R/AS/UB evidence.
+Author/child Native, Python imports/AST execution and scorer execution remain0.
+The child modified only caller_smoke.py; it also read the existing CMake test
+invocation/timeout declaration (not production) without changing it. The parent
+read only the four endpoint files, released helper fixtures, public docs and one
+public node_kind enum declaration; no selected implementation was acquired.
