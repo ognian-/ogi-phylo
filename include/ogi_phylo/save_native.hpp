@@ -36,6 +36,10 @@ struct native_save_metrics {
 // (the measured overload still records total_ns). No rebasing is performed.
 bool save_native(const graph&, const char* path, memory_budget&, error&) noexcept;
 bool save_native(const graph&, const char* path, memory_budget&, error&, native_save_metrics&) noexcept;
+// Same format and exclusive creation. Encoded and written bytes never exceed
+// the supplied capacity, including on a failed or incomplete attempt.
+bool save_native_bounded(const graph&, const char* path, uint64_t byte_limit,
+                         memory_budget&, error&, native_save_metrics&) noexcept;
 
 // Explicit owned-PAYLOAD export for callers that preserve a fixed UA boundary
 // OUTSIDE the protobuf. The supplied nonnull owning store/handle must exactly

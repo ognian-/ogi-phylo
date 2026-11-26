@@ -1,4 +1,5 @@
 #include <ogi_phylo/larch3_workspace.hpp>
+#include <ogi_phylo/larch3_grammar_union_trace.hpp>
 #include "staged_graph_output.hpp"
 
 namespace ogi_phylo::larch3 {
@@ -38,11 +39,13 @@ bool workspace::build_native_chart_witness(const graph& source,dag_fitch_chart& 
     report.cancelled=true;(void)fail(err,errc::resource_limit,0,"native chart cancelled before publication");return true;
   };
   graph original{};
+  buffer<uint64_t> source_edges{working};
   const root_genome_boundary boundary{&source.genome_storage,source.nodes[source.root].genome};
   load_options raw_options{.memory=&working,.storage=options_.storage,.workers=1,
     .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
   const bool materialized=chart.materialize_source_witness(original,raw_options,scratch,
-    report.materialization,err,nullptr,nullptr,report.policy.limits.cancellation);
+    report.materialization,err,nullptr,options_.grammar_union_trace?&source_edges:nullptr,
+    report.policy.limits.cancellation);
   error inspection{};(void)chart.inspect(report.chart,inspection);classify(report);
   if(!materialized||stopped())return false;
   if(retire_chart)chart.reset(); // The raw owned parse now replaces frontier/backpointer storage.
@@ -66,6 +69,9 @@ bool workspace::build_native_chart_witness(const graph& source,dag_fitch_chart& 
      report.verification.ua_score!=report.reassignment.ua_score)
     return fail(err,errc::invalid_graph,0,"native chart and independent whole Fitch scores differ");
   report.verified=true;if(stopped())return false;
+  if(options_.grammar_union_trace&&!options_.grammar_union_trace->record_chart(source,*output.value(),
+      source_edges.data(),source_edges.size(),report.chart,report.verification.score,report.verification.ua_score,err))
+    return false;
   return true;
 }
 

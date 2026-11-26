@@ -1,4 +1,5 @@
 #include <ogi_phylo/larch3_workspace.hpp>
+#include <ogi_phylo/larch3_grammar_union_trace.hpp>
 #include <ogi/storage_geometry.hpp>
 #include "larch3_productive_checkpoint.hpp"
 #include "larch3_merger_enrichment_keeper.hpp"
@@ -506,16 +507,26 @@ bool workspace::add_merger(merger_handle handle, object_handle source_handle,
     if (cancelled()) return false;
     report.input.attempted = true;
     const auto started = clock_ns();
-    report.input.added = owner.native.add(*source, err);
+    bool captured{};
+    if (auto* trace=options_.grammar_union_trace) {
+      grammar_union_trace_member member{.role=grammar_union_trace_role::explicit_add,
+        .merger_generation=merger_generation_,.sample=source_handle.generation};
+      const load_options held{.storage=options_.storage,.workers=1,
+        .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
+      uint64_t receipt{};
+      captured=trace->new_donor(member,err)&&trace->add(owner.native,*source,member,held,
+        options_.cancellation,report.input.added,receipt,err);
+    } else captured=report.input.added=owner.native.add(*source,err);
     report.input.add_ns = clock_ns() - started;
-    if (!report.input.added) {
+    if (report.input.added)
+      owner.phase = owner.native.retained_subdag_status().dirty ? merger_phase::staged : merger_phase::ready;
+    if (!captured) {
       report.input.problem = err.code; report.input.problem_offset = err.offset;
       if (!owner.native.usable()) {
         owner.phase = merger_phase::failed; owner.problem = err.code; owner.problem_offset = err.offset;
       }
       return false;
     }
-    owner.phase = owner.native.retained_subdag_status().dirty ? merger_phase::staged : merger_phase::ready;
     return !cancelled();
   }();
   error observation{}; inspect_merger(handle, report.status, observation);

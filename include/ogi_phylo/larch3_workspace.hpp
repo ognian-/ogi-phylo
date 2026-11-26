@@ -48,6 +48,7 @@
 #include <stdio.h>
 
 namespace ogi_phylo::larch3 {
+class grammar_union_trace;
 namespace detail {struct conditional_preorder_spec;struct conditional_plan_access;struct conditional_bank_binding;class staged_graph_output;struct productive_checkpoint_sink;}
 
 class workspace;
@@ -3131,6 +3132,7 @@ struct workspace_options {
   bool spr_productive_optimizer{};
   radius_spr_optimizer_options spr_optimizer{};
   spr_whole_consumer spr_publications{};
+  ::ogi_phylo::larch3::grammar_union_trace* grammar_union_trace{};
   // Optional synchronous productive private-commit diagnostics, after joined exact
   // acceptance. No ownership/verification authority, reentry or feedback;
   // context outlives the call. Final owned publication remains separate.

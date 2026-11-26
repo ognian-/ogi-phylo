@@ -4,8 +4,9 @@
 #include <unistd.h>
 
 namespace ogi_phylo::native_detail {
-writer::writer(memory_budget& memory,error& err,native_save_metrics& metrics,ogi::io::prepared_output& output) noexcept
-  :data_{memory,true},sink_{output},memory_{memory},err_{err},metrics_{metrics}{}
+writer::writer(memory_budget& memory,error& err,native_save_metrics& metrics,ogi::io::prepared_output& output,
+    uint64_t byte_limit) noexcept
+  :data_{memory,true},sink_{output},memory_{memory},err_{err},metrics_{metrics},byte_limit_{byte_limit}{}
 void writer::synchronize() noexcept {
   const auto& actual=sink_.metrics();metrics_.encoded_bytes=actual.accepted_bytes;
   metrics_.bytes_written=actual.bytes_written;metrics_.write_calls=actual.write_calls;
@@ -33,11 +34,15 @@ bool writer::flush() noexcept {
 }
 bool writer::byte(uint8_t value) noexcept {
   if(data_.empty())return fail(err_,errc::invalid_graph,0,"native output buffer is not prepared");
+  if(byte_limit_!=__UINT64_MAX__&&sink_.metrics().accepted_bytes>=byte_limit_)
+    return fail(err_,errc::resource_limit,byte_limit_,"native output byte capacity reached");
   return !sink_.byte(value)||fail(err_,errc::io,0,"native output write failed");
 }
 bool writer::raw(byte_view value) noexcept {
   if(data_.empty())return fail(err_,errc::invalid_graph,0,"native output buffer is not prepared");
   if(value.size&&!value.data)return fail(err_,errc::invalid_graph,0,"native output byte range is invalid");
+  if(byte_limit_!=__UINT64_MAX__&&value.size>byte_limit_-sink_.metrics().accepted_bytes)
+    return fail(err_,errc::resource_limit,byte_limit_,"native output byte capacity reached");
   return !sink_.raw({value.data,value.size})||fail(err_,errc::io,0,"native output write failed");
 }
 bool writer::integer(uint64_t value) noexcept {

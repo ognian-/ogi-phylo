@@ -11749,8 +11749,11 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     } else if (kind == command_kind::merger_add) {
       merger_handle merger{};
       resident_merger_add_report report{};
-      if (!workspace.lookup_merger(names[0], merger, err) || !workspace.lookup(names[1], source_handle, err) ||
-          !workspace.add_merger(merger, source_handle, report, err)) return failed();
+      if (!workspace.lookup_merger(names[0], merger, err) || !workspace.lookup(names[1], source_handle, err)) return failed();
+      if (!workspace.add_merger(merger, source_handle, report, err)) {
+        if (report.input.added) ++impl_->committed;
+        return failed();
+      }
       ++impl_->committed;
       if (output) {
         const auto& input = report.input;

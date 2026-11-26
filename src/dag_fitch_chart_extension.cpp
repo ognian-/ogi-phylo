@@ -161,6 +161,11 @@ dag_fitch_chart_extension_view dag_fitch_chart_extension::view() const noexcept 
 }
 bool dag_fitch_chart_extension::initialize(const graph& old,const graph& next,memory_budget& owner,memory_budget& query,
  dag_fitch_chart_extension_limits limits,dag_fitch_chart_extension_report& report,error& problem,ogi::stop_token stop) noexcept {
+ return initialize_impl(old,next,owner,query,limits,report,problem,stop,reference_id_policy::exact);
+}
+bool dag_fitch_chart_extension::initialize_impl(const graph& old,const graph& next,memory_budget& owner,memory_budget& query,
+ dag_fitch_chart_extension_limits limits,dag_fitch_chart_extension_report& report,error& problem,ogi::stop_token stop,
+ reference_id_policy id_policy) noexcept {
  if(attempted_||!finite(limits.max_nodes)||!finite(limits.max_edges)||!finite(limits.max_work)||!finite(owner.limit())||!finite(query.limit())||
     &owner==&query||&owner==old.memory||&owner==next.memory||&query==old.memory||&query==next.memory)
   return fail(problem,errc::invalid_graph,0,"Source extension needs fresh maps, finite caps and distinct private providers");
@@ -180,7 +185,11 @@ bool dag_fitch_chart_extension::initialize(const graph& old,const graph& next,me
   local a{query},b{query};if(!domain(old,a,w)||!domain(next,b,w))return false;
   int cmp{};
   if(!text_compare(old,old.reference_id,next,next.reference_id,cmp,w))return false;
-  if(cmp)return w.unsupported(0,"Source extension reference IDs differ");
+  if(cmp){
+   if(id_policy!=reference_id_policy::merge_projection||next.reference_id.size)
+    return w.unsupported(0,"Source extension reference IDs differ");
+   report.reference_id_projected=true;
+  }
   if(!text_compare(old,old.reference_sequence,next,next.reference_sequence,cmp,w))return false;
   if(cmp||a.leaves.size()!=b.leaves.size())return w.unsupported(0,"Source extension observation universes differ");
   for(size_t i=0;i<a.leaves.size();++i){

@@ -10,9 +10,11 @@ inline constexpr uint64_t writer_budget_bytes=writer_buffer_bytes+2*sizeof(uint6
 class writer {
   buffer<uint8_t> data_;ogi::io::prepared_output& sink_;
   memory_budget& memory_;error& err_;native_save_metrics& metrics_;
+  uint64_t byte_limit_;
   void synchronize() noexcept;
  public:
-  writer(memory_budget&,error&,native_save_metrics&,ogi::io::prepared_output&) noexcept;
+  writer(memory_budget&,error&,native_save_metrics&,ogi::io::prepared_output&,
+         uint64_t byte_limit=__UINT64_MAX__) noexcept;
   ~writer();
   writer(const writer&)=delete;writer& operator=(const writer&)=delete;
   bool prepare() noexcept;

@@ -35,6 +35,10 @@ Select `--spr-engine grammar` for productive checkpoint search or compatible aut
 
 Use the same `--spr-neutral-*` controls with either engine. Grammar mode admits real equal-TOTAL production edits during seeded pulses and uses the same strict return and shared budgets. The response identifies the edit engine and counts grammar trials, committed grammar rewrites, and the neutral subset. The mode applies to the productive minimum-record whole-tree route and its edge-placement domain. Prefix search and legacy authored `drift(...)` require their own engines. Keep time fences disabled for deterministic trajectory comparison; enable identical fences and limits for elapsed-time comparisons.
 
+Use `--grammar-union-trace DIR` to retain the ordinary loop's grammar edits,
+additive union provenance and verified chart traceback. See the
+[capture and replay guide](docs/GRAMMAR-UNION.md).
+
 ## Automatic sample, optimize and merge
 
 The ordinary automatic route reuses its freshly sampled, verified concrete tree as the productive source. It does not take another sample or advance the sampling RNG to initialize optimization. Neutral seeds are keyed by the configured seed and logical sample ID. The coordinator processes sampled trees in order and shares the configured worker group with each inner optimizer; it does not create a worker pool per outer tree.

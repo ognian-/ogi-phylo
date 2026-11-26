@@ -1,4 +1,5 @@
 #include <ogi_phylo/larch3_workspace.hpp>
+#include <ogi_phylo/larch3_grammar_union_trace.hpp>
 #include <ogi_phylo/sampling.hpp>
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/anchored_retained_session.hpp>
@@ -1239,6 +1240,8 @@ uint64_t workspace::reserved_bytes() const noexcept {
   if (!add(result, rs_descent_session_reserved_bytes())) return __UINT64_MAX__;
   if (!add(result, rs_chart_session_reserved_bytes())) return __UINT64_MAX__;
   if (!add(result, native_chart_session_reserved_bytes())) return __UINT64_MAX__;
+  if (options_.grammar_union_trace && !add(result,options_.grammar_union_trace->reserved_bytes()))
+    return __UINT64_MAX__;
   return result;
 }
 bool workspace::admission(uint64_t extra, bool replacing_run, error& err) const noexcept {
@@ -1317,6 +1320,9 @@ bool workspace::list_objects(workspace_snapshot& result, error& err) const noexc
   if (!add(snapshot.private_owned_bytes,rs_spr_session_owned_bytes()) ||
       !add(snapshot.private_reserved_bytes,rs_spr_session_reserved_bytes()))
     return fail(err,errc::overflow,0,"workspace RS SPR session inventory accounting overflow");
+  if (options_.grammar_union_trace &&
+      !add(snapshot.private_reserved_bytes,options_.grammar_union_trace->reserved_bytes()))
+    return fail(err,errc::overflow,0,"workspace grammar trace reservation accounting overflow");
   if (!add(snapshot.private_owned_bytes,rs_descent_session_owned_bytes()) ||
       !add(snapshot.private_reserved_bytes,rs_descent_session_reserved_bytes()))
     return fail(err,errc::overflow,0,"workspace RS descent session inventory accounting overflow");
@@ -2876,6 +2882,7 @@ bool workspace::collect_merger_productive_impl(merge_dag& merger,
     resident_merger_auto_radii_report& report,resident_merger_auto_rounds_report& rounds,error& err,
     const detail::productive_checkpoint_sink* checkpoint_sink) noexcept {
   auto& common=report.last.common;auto& observed=rounds.productive;
+  auto* const capture=options_.grammar_union_trace;
   const auto& operation=rounds.operation;const auto count=size_t(common.count);const auto start=common.start;
   const auto& ladder=operation.radii;auto policy=operation.productive;
   policy.radius=operation.selection.radius;
@@ -2889,6 +2896,7 @@ bool workspace::collect_merger_productive_impl(merge_dag& merger,
     return fail(err,errc::invalid_graph,0,"invalid productive SPR edit mode");
   if(checkpoint_sink&&(!checkpoint_sink->accept||!finite(checkpoint_sink->reserved_bytes)))
     return fail(err,errc::invalid_graph,0,"productive checkpoint sink needs a callback and finite held limits");
+  if(capture&&!capture->ready(err))return false;
   if(!count||count>4||!options_.workers||options_.workers>64||!finite(policy.radius)||
      !finite(policy.max_passes)||!finite(policy.max_commits)||!finite(policy.source_batch)||
      !finite(policy.max_source_visits)||!finite(policy.max_pairs)||!finite(policy.max_publication_work)||
@@ -3055,6 +3063,10 @@ bool workspace::collect_merger_productive_impl(merge_dag& merger,
             out.allocations=allocations;out.tracked_copy_bytes=copies;
           }}
         } score_observation{scores,observed,score_overflow,err};
+        grammar_union_trace_member members[4]{};
+        uint64_t baseline_receipts[4]{};
+        const load_options trace_snapshot{.storage=options_.storage,.workers=1,
+          .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
         // All baselines import first, then final endpoints in logical row order.
         for(size_t j=0;j<size;++j){const auto i=rows[j];auto& baseline=common.baseline[i];baseline={};
           if(cancelled())return false;
@@ -3063,10 +3075,22 @@ bool workspace::collect_merger_productive_impl(merge_dag& merger,
           baseline.score=from.score;baseline.ua_score=from.ua_score;baseline.compact_mutations=from.compact.mutations;
           baseline.nodes=source.nodes.size();baseline.edges=source.edges.size();
           baseline.mutations=source.mutations.size();baseline.alleles=source.alleles.size();
+          if(capture){
+            auto& member=members[i];
+            member={.role=grammar_union_trace_role::baseline,.merger_generation=merger_generation_,
+              .stage=stage,.sample=from.id,.seed=stage?ladder.refresh_seed:operation.sample_seed,
+              .TOTAL=from.score,.actual_ua=from.ua_score,.score_available=true};
+            if(!capture->new_donor(member,err))return false;
+          }
           baseline.add_attempted=true;++report.public_add_attempts;++trace.public_add_attempts;
-          const auto began=clock_ns();baseline.added=merger.add(source,err);baseline.add_ns=clock_ns()-began;
-          if(!baseline.added){baseline.problem=err.code;baseline.problem_offset=err.offset;return false;}
-          ++common.baseline_added;++common.whole_baselines_added;++report.baseline_added;++trace.baseline_added;
+          const auto began=clock_ns();
+          const bool captured=capture?capture->add(merger,source,members[i],trace_snapshot,options_.cancellation,
+            baseline.added,baseline_receipts[i],err):(baseline.added=merger.add(source,err));
+          baseline.add_ns=clock_ns()-began;
+          if(baseline.added){
+            ++common.baseline_added;++common.whole_baselines_added;++report.baseline_added;++trace.baseline_added;
+          }
+          if(!captured){baseline.problem=err.code;baseline.problem_offset=err.offset;return false;}
           if(checkpoint_sink&&!checkpoint_sink->accept(checkpoint_sink->context,source,
               {detail::productive_checkpoint_kind::baseline,stage,from.id,from.score,from.ua_score},err)){
             if(err.code==errc::none)fail(err,errc::resource_limit,i,"productive baseline checkpoint capture refused");
@@ -3110,6 +3134,37 @@ bool workspace::collect_merger_productive_impl(merge_dag& merger,
           job.output_options=source_options;job.output_options.memory=&assigned_memory[i];
           job.output_options.max_nodes=options_.max_nodes;
           job.accepted=options_.spr_optimizer_accepted;job.accepted_context=options_.spr_optimizer_accepted_context;
+          struct donor_observer {
+            grammar_union_trace* capture;
+            const working_tree& tree;
+            uint64_t donor{}, events{};
+            radius_spr_optimizer_accepted_observer previous{};
+            void* previous_context{};
+            error problem{};
+
+            static void accept(void* ctx,const radius_spr_optimizer_accepted_event& event) noexcept {
+              auto& self=*static_cast<donor_observer*>(ctx);
+              if(self.previous)self.previous(self.previous_context,event);
+              if(self.problem.code==errc::none)
+                (void)self.capture->record_move(self.donor,++self.events,self.tree,event,self.problem);
+            }
+            static void normalize(void* ctx,const radius_spr_optimizer_normalization_event& event) noexcept {
+              auto& self=*static_cast<donor_observer*>(ctx);
+              if(self.problem.code==errc::none)
+                (void)self.capture->record_normalization(self.donor,++self.events,event,self.problem);
+            }
+            static bool ready(void* ctx,error& err) noexcept {
+              auto& self=*static_cast<donor_observer*>(ctx);
+              if(self.problem.code==errc::none)return true;
+              err=self.problem;return false;
+            }
+          } donor_log{capture,main,members[i].donor,0,job.accepted,job.accepted_context};
+          if(capture){
+            auto& member=members[i];member.sample=row.id;
+            if(!capture->begin_donor(member,baseline_receipts[i],main.root(),current,err))return false;
+            job.accepted=donor_observer::accept;job.normalized=donor_observer::normalize;
+            job.accepted_context=&donor_log;
+          }
           const bool optimized=executor.run_radius_spr_optimizer(job,err);native=job.report;observed.stop=native.stop;
           row.status=row.search_status=job.status;row.problem=job.problem.code;row.problem_offset=job.problem.offset;
           row.search_ns=native.total_ns;row.reassignment=native.assignment;row.validation=native.verification;
@@ -3117,6 +3172,7 @@ bool workspace::collect_merger_productive_impl(merge_dag& merger,
           if(!accumulate(native))return false;
           common.cancelled=report.cancelled=observed.cancelled=native.cancelled;
           if(!optimized){if(job.problem.code!=errc::none)err=job.problem;return false;}
+          if(capture&&!donor_observer::ready(&donor_log,err))return false;
           if(!native.published||!native.score_known||!endpoint.finalized||native.initial_score!=preparation.rows[i].score||
              native.initial_ua_score!=preparation.rows[i].ua_score||native.assignment.score!=native.score||
              native.assignment.ua_score!=native.ua_score||native.verification.score!=native.score||native.verification.ua_score!=native.ua_score)
@@ -3124,16 +3180,26 @@ bool workspace::collect_merger_productive_impl(merge_dag& merger,
           row.publication_status=sampling_job_status::succeeded;
           if(cancelled())return false;
           const bool changed=native.accepted_moves||native.normalization_contractions;
+          auto& member=members[i];member.role=grammar_union_trace_role::endpoint;
+          member.TOTAL=native.score;member.actual_ua=native.ua_score;
+          uint64_t endpoint_receipt{};
           if(changed){auto& record=common.last.jobs[i].assignment;record={};common.last.jobs[i].eligible=true;
             record.attempted=record.verified=true;record.status=sampling_job_status::succeeded;
             record.score=native.score;record.ua_score=native.ua_score;record.nodes=endpoint.nodes.size();record.edges=endpoint.edges.size();
             record.mutations=endpoint.mutations.size();record.alleles=endpoint.alleles.size();record.assignment_ns=native.publication_ns;
             record.add_attempted=true;++report.public_add_attempts;++trace.public_add_attempts;
-            const auto added_at=clock_ns();record.added=merger.add(endpoint,err);record.add_ns=clock_ns()-added_at;
-            if(!record.added){record.problem=err.code;record.problem_offset=err.offset;return false;}
-            ++common.last.added;++common.alternatives_added;++common.alternatives_added_per_row[i];
-            ++common.whole_alternatives_added;++report.alternatives_added;++trace.alternatives_added;
+            const auto added_at=clock_ns();
+            const bool captured=capture?capture->add(merger,endpoint,member,trace_snapshot,options_.cancellation,
+              record.added,endpoint_receipt,err):(record.added=merger.add(endpoint,err));
+            record.add_ns=clock_ns()-added_at;
+            if(record.added){
+              ++common.last.added;++common.alternatives_added;++common.alternatives_added_per_row[i];
+              ++common.whole_alternatives_added;++report.alternatives_added;++trace.alternatives_added;
+            }
+            if(!captured){record.problem=err.code;record.problem_offset=err.offset;return false;}
           }
+          if(capture&&!capture->end_donor(member,endpoint_receipt,endpoint,native.accepted_moves,
+               native.normalization_contractions,err))return false;
           if(checkpoint_sink&&!checkpoint_sink->accept(checkpoint_sink->context,endpoint,
               {detail::productive_checkpoint_kind::endpoint,stage,row.id,native.score,native.ua_score},err)){
             if(err.code==errc::none)fail(err,errc::resource_limit,i,"productive endpoint checkpoint capture refused");

@@ -16,6 +16,7 @@ struct dag_fitch_chart_extension_report {
  // the first; changed flags conservatively include every folded destination.
  uint64_t validation_ns{},total_ns{},owner_current_bytes{},owner_peak_bytes{},query_peak_bytes{},copy_bytes{};
  bool attempted{},completed{},cancelled{},observations_preserved{},productions_preserved{},many_to_one{},cross_products_possible{};
+ bool reference_id_projected{}; // Only the private ordinary-merge provenance path may set this.
 };
 // Read-only owner-local arrays. GROUPS maps each flattened OLD node/group to a
 // flattened NEW node/group; offsets have node_count+1 cells. NODES and EDGES
@@ -52,7 +53,11 @@ struct dag_fitch_chart_extension_view {
 // guarantee after either graph changes. The kernel must copy/remap surviving
 // choices before retiring old Source; this map itself never retires a Source.
 class dag_fitch_chart_extension {
+ friend class grammar_union_provenance;
  struct state;state* state_{};memory_budget* memory_{};bool attempted_{};
+ enum class reference_id_policy : uint8_t {exact,merge_projection};
+ bool initialize_impl(const graph&,const graph&,memory_budget&,memory_budget&,
+  dag_fitch_chart_extension_limits,dag_fitch_chart_extension_report&,error&,ogi::stop_token,reference_id_policy) noexcept;
  public:
  dag_fitch_chart_extension() noexcept=default;
  ~dag_fitch_chart_extension();

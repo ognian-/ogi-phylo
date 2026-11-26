@@ -110,7 +110,7 @@ struct view_projection {
 template<class Projection>
 bool save_projection(const Projection& projection, const char* path, memory_budget& memory,
                      error& err, native_save_metrics& metrics,
-                     const root_genome_boundary* external_boundary) noexcept {
+                     const root_genome_boundary* external_boundary, uint64_t byte_limit) noexcept {
   const auto& g = projection.source;
   if (!projection.ready() || !path || !*path || projection.nodes() > uint64_t(__INT64_MAX__) ||
       projection.edges() > uint64_t(__INT64_MAX__) || !valid_text(g, g.reference_sequence) ||
@@ -134,7 +134,7 @@ bool save_projection(const Projection& projection, const char* path, memory_budg
     return fail(err, errc::unsupported, g.root, "native output cannot encode a nonreference universal ancestor");
   metrics.nodes = projection.nodes(); metrics.edges = projection.edges();
   ogi::io::prepared_output prepared{};
-  writer out{memory, err, metrics, prepared};
+  writer out{memory, err, metrics, prepared, byte_limit};
   if (!out.open(path)) return false;
   for (uint64_t i = 0; i < projection.edges(); ++i) {
     const edge* payload{}; uint64_t parent{}, child{};
@@ -200,10 +200,11 @@ bool save_projection(const Projection& projection, const char* path, memory_budg
 template<class Projection>
 bool measured_save(const Projection& projection, const char* path, memory_budget& memory,
                    error& err, native_save_metrics& metrics,
-                   const root_genome_boundary* external_boundary = nullptr) noexcept {
+                   const root_genome_boundary* external_boundary = nullptr,
+                   uint64_t byte_limit = __UINT64_MAX__) noexcept {
   metrics = {};
   const auto begin = clock_ns(), allocations = memory.allocation_count(), copies = memory.tracked_copy_bytes();
-  const auto saved = save_projection(projection, path, memory, err, metrics, external_boundary);
+  const auto saved = save_projection(projection, path, memory, err, metrics, external_boundary, byte_limit);
   metrics.allocations = memory.allocation_count() - allocations;
   metrics.tracked_copy_bytes = memory.tracked_copy_bytes() - copies;
   metrics.total_ns = clock_ns() - begin;
@@ -214,6 +215,10 @@ bool measured_save(const Projection& projection, const char* path, memory_budget
 bool save_native(const graph& g, const char* path, memory_budget& memory, error& err,
                  native_save_metrics& metrics) noexcept {
   return measured_save(owned_projection{g}, path, memory, err, metrics);
+}
+bool save_native_bounded(const graph& g, const char* path, uint64_t byte_limit,
+                         memory_budget& memory, error& err, native_save_metrics& metrics) noexcept {
+  return measured_save(owned_projection{g}, path, memory, err, metrics, nullptr, byte_limit);
 }
 bool save_native_with_external_boundary(const graph& g, root_genome_boundary boundary,
                                        const char* path, memory_budget& memory, error& err,

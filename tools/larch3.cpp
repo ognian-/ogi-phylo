@@ -1,4 +1,5 @@
 #include <ogi_phylo/larch3.hpp>
+#include <ogi_phylo/larch3_grammar_union_trace.hpp>
 #include <ogi/parse_decimal_u64.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <stdio.h>
@@ -141,6 +142,9 @@ void usage(FILE* out) {
     "  --spr-scoring MODE   ordinary radius scans and inner walks: full|index (default full)\n"
     "  --spr-optimizer prefix|productive   spr_checkpoint selection only (default prefix)\n"
     "  --spr-engine radius|grammar   productive SPR edit implementation (default radius)\n"
+    "  --grammar-union-trace DIR     exclusively capture checked union and chart artifacts in DIR\n"
+    "  --grammar-union-trace-bytes N cumulative capture byte limit (default 2147483648)\n"
+    "  --grammar-union-trace-memory N reserved private capture memory (default 536870912)\n"
     "    grammar uses typed production edits and the same exact selection and inner neutral pulses.\n"
     "    It selects productive indexed checkpoints and whole-tree unweighted K1 rounds. Authored drift(...) is unsupported.\n"
     "    Ordinary minimum-record whole-tree K1 optimization uses productive strict passes by default; explicit weighted/ALL/fanout policies stay separate.\n"
@@ -484,6 +488,7 @@ int main(int argc, char** argv) {
   larch3::workspace_options options{}; larch3::frontend_options parser{};
   const char* script{}; script_mode mode{script_mode::lines}; bool mode_seen{}, check_only{}, stay{},machine_session{};
   const char* publication_prefix{};uint64_t publication_bytes{},publication_count{},progress_every{};
+  const char* trace_directory{};uint64_t trace_bytes{},trace_memory{};
   bool spr_optimizer_seen{},spr_scoring_seen{},spr_numeric_seen{};
   for (int i = 1; i < argc; ++i) {
     if (!strcmp(argv[i], "--help")) { usage(machine_session?stderr:stdout); return machine_session?2:0; }
@@ -526,6 +531,9 @@ int main(int argc, char** argv) {
       if(!strcmp(value,"radius"))options.spr_optimizer.edit_mode=radius_spr_edit_mode::splice;
       else if(!strcmp(value,"grammar"))options.spr_optimizer.edit_mode=radius_spr_edit_mode::grammar;
       else{fprintf(stderr,"larch3: --spr-engine expects radius or grammar\n");return 2;}
+    } else if (!strcmp(key,"--grammar-union-trace")) {
+      if(trace_directory||!*value){usage(stderr);return 2;}
+      trace_directory=value;
     } else if (!strcmp(key,"--spr-optimizer-baseline")) {
       if(!strcmp(value,"events"))options.spr_optimizer.event_baseline=true;
       else if(!strcmp(value,"tiled"))options.spr_optimizer.event_baseline=false;
@@ -691,6 +699,8 @@ int main(int argc, char** argv) {
     } else {
       if (!number(value, numeric) || !numeric) { usage(stderr); return 2; }
       if (!strcmp(key, "--memory-bytes")) memory_bytes = numeric;
+      else if (!strcmp(key,"--grammar-union-trace-bytes")&&numeric!=__UINT64_MAX__&&!trace_bytes) trace_bytes=numeric;
+      else if (!strcmp(key,"--grammar-union-trace-memory")&&numeric!=__UINT64_MAX__&&!trace_memory) trace_memory=numeric;
       else if (!strcmp(key,"--spr-publication-bytes")&&numeric!=__UINT64_MAX__&&!publication_bytes) publication_bytes=numeric;
       else if (!strcmp(key,"--spr-publication-count")&&numeric!=__UINT64_MAX__&&!publication_count) publication_count=numeric;
       else if (!strcmp(key,"--spr-optimizer-passes")&&numeric!=__UINT64_MAX__) options.spr_optimizer.max_passes=numeric;
@@ -750,6 +760,7 @@ int main(int argc, char** argv) {
   if(bool(publication_prefix)!=bool(publication_bytes)||bool(publication_prefix)!=bool(publication_count)){
     usage(stderr);return 2;
   }
+  if((trace_bytes||trace_memory)&&!trace_directory){usage(stderr);return 2;}
   if(machine_session&&(script||mode_seen||check_only||stay||publication_prefix)){
     usage(stderr);return 2;
   }
@@ -764,6 +775,16 @@ int main(int argc, char** argv) {
     if (!input) { fprintf(stderr, "larch3: cannot open script: %s\n", script); return 1; }
   }
   memory_budget memory{memory_bytes}; error err{};
+  larch3::grammar_union_trace trace{};
+  if(trace_directory){
+    if(!trace.open(trace_directory,trace_bytes?trace_bytes:trace.default_bytes,
+        trace_memory?trace_memory:trace.default_memory,err)){
+      if(input!=stdin)fclose(input);
+      fprintf(stderr,"larch3: %s (code %u, offset %llu)\n",err.message,unsigned(err.code),(unsigned long long)err.offset);
+      return 1;
+    }
+    options.grammar_union_trace=&trace;
+  }
   publication_sink publications{publication_prefix,publication_bytes,publication_count};
   if(publication_prefix)options.spr_publications={publication_sink::receive,&publications};
   optimizer_progress_sink progress{progress_every};
@@ -800,6 +821,10 @@ int main(int argc, char** argv) {
     if (!okay) { snprintf(message, sizeof(message), "%s", err.message); err.message = message; }
   }
   if (input && input != stdin) fclose(input);
+  if(trace_directory){
+    error closing{};
+    if(!trace.finish(okay,closing)&&okay){okay=false;err=closing;}
+  }
   if (!okay) fprintf(stderr, "larch3: %s (code %u, offset %llu)\n", err.message, unsigned(err.code), (unsigned long long)err.offset);
   if (memory.current()) { fprintf(stderr, "larch3: internal ownership imbalance: %llu bytes\n", (unsigned long long)memory.current()); return 1; }
   return okay ? 0 : 1;
