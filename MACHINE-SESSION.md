@@ -127,6 +127,28 @@ after rebuilding: an existing resident process keeps its original executable.
 Reload supported saved inputs/checkpoints under their normal compatibility
 rules; in-memory handles and request IDs do not transfer to the new process.
 
+## Productive SPR edit engine
+
+Launch with `--spr-engine grammar` to use typed production rewrites for
+productive `spr_checkpoint` and ordinary whole-tree unweighted K1
+`merger_optimize` rounds. The same selection, exact current-score check, and
+owned endpoint verification apply. The process selects the engine before the
+first request. A retained `merger_optimize_begin` captures it for later steps
+and status queries. The default engine is `radius`.
+
+Grammar mode selects productive indexed sparse checkpoints. Explicit prefix,
+full scoring, disabled numeric source work, or disabled source-removal reuse
+conflicts with this selection. Productive `--spr-neutral-pulses`,
+`--spr-neutral-steps`, `--spr-neutral-pairs`, and `--spr-neutral-seed` apply to
+the grammar engine. `merger_optimize_drift_begin` uses a separate authored
+walk policy and returns an unsupported-operation error with this engine.
+
+Successful grammar checkpoints report `spr_engine=grammar`, `grammar_trials`,
+`grammar_commits`, and `grammar_neutral_commits`. Productive optimizer rows
+report `productive_engine=grammar` and the corresponding `productive_grammar_*`
+counters. Trials have passed exact candidate revalidation. Commits count
+accepted grammar edits. The neutral counter tracks their equal-score subset.
+
 ## RS construction and full-line requests
 
 The authored `rs_local_domain_carve` and `rs_local_domain_line_begin` commands

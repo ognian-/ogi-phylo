@@ -1,4 +1,5 @@
 #include <ogi_phylo/spr.hpp>
+#include <ogi_phylo/grammar_production_edit.hpp>
 #include "ordinary_zero_traceback_internal.hpp"
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi_phylo/anchored.hpp>
@@ -606,9 +607,6 @@ bool working_tree::apply_impl(uint64_t src, uint64_t dst, spr_result& out,
     add(metrics.rejected); add(metrics.apply_ns, clock_ns() - start);
     return fail(err, errc::invalid_graph, id, message);
   };
-  auto failed_allocation = [&] {
-    add(metrics.budget_failures); add(metrics.apply_ns, clock_ns() - start); m.refresh(metrics); return false;
-  };
   if (src >= m.nodes.size() || dst >= m.nodes.size() || !m.nodes[src].active || !m.nodes[dst].active ||
       src == m.root || dst == m.root || src == dst || src == tree_root())
     return rejected("invalid SPR source or destination", src);
@@ -626,13 +624,6 @@ bool working_tree::apply_impl(uint64_t src, uint64_t dst, spr_result& out,
     current = m.edges[m.nodes[current].parent_edge].parent;
   }
   add(metrics.local_checks);
-  if ((!suppress && m.live_nodes >= m.options.max_nodes) || (!suppress && m.live_edges >= m.options.max_edges)) {
-    fail(err, errc::resource_limit, 0, "SPR live graph limit exceeded"); return failed_allocation();
-  }
-  const uint64_t added_edges = suppress && !siblings ? 4 : 3;
-  if (m.nodes.size() >= uint64_t(__INT64_MAX__) || m.edges.size() > uint64_t(__INT64_MAX__) - added_edges) {
-    fail(err, errc::overflow, 0, "SPR stable ID space exhausted"); return failed_allocation();
-  }
   spr_result result{.src = src, .dst = dst, .old_parent = old_parent,
                     .old_destination_parent = destination_parent, .suppressed = suppress};
   result.removed_edges[result.removed_count++] = source_edge;
@@ -650,6 +641,28 @@ bool working_tree::apply_impl(uint64_t src, uint64_t dst, spr_result& out,
   // Suppression and regrafting replace the parent directly, without a bridge.
   if (!siblings) result.removed_edges[result.removed_count++] = destination_edge;
   const auto regraft_parent = siblings ? grandparent : destination_parent;
+  grammar_production_arc additions[4]{};
+  uint32_t count{};
+  if (suppress && !siblings) additions[count++] = {grandparent, result.bridge_child};
+  additions[count++] = {regraft_parent, grammar_fresh_production};
+  additions[count++] = {grammar_fresh_production, dst};
+  additions[count++] = {grammar_fresh_production, src};
+  return stage_edit(result,out,regraft_parent,additions,count,token,start,err);
+}
+
+bool working_tree::stage_edit(spr_result& result,spr_result& out,uint64_t graft_parent,
+    const grammar_production_arc* additions,uint32_t count,spr_trial_token* token,uint64_t start,error& err) noexcept {
+  auto& m = *impl_;
+  auto failed_allocation = [&] {
+    add(metrics.budget_failures); add(metrics.apply_ns, clock_ns() - start); m.refresh(metrics); return false;
+  };
+  const auto suppress = result.suppressed;
+  if ((!suppress && m.live_nodes >= m.options.max_nodes) || (!suppress && m.live_edges >= m.options.max_edges)) {
+    fail(err, errc::resource_limit, 0, "SPR live graph limit exceeded"); return failed_allocation();
+  }
+  if (m.nodes.size() >= uint64_t(__INT64_MAX__) || m.edges.size() > uint64_t(__INT64_MAX__) - count) {
+    fail(err, errc::overflow, 0, "SPR stable ID space exhausted"); return failed_allocation();
+  }
   // Every fallible allocation happens before touching published adjacency.
   if (m.active_positions.size() == m.active_positions.capacity()) {
     const auto size = m.active_positions.size();
@@ -663,20 +676,22 @@ bool working_tree::apply_impl(uint64_t src, uint64_t dst, spr_result& out,
     if (!m.active_ids.reserve(size ? size*2 : 16,err)) return failed_allocation();
     add(metrics.inventory_growths); add(metrics.inventory_copied_bytes,size*sizeof(uint64_t));
   }
-  const spr_node graft{.genome = m.nodes[regraft_parent].genome, .kind = node_kind::inner};
+  const spr_node graft{.genome = m.nodes[graft_parent].genome, .kind = node_kind::inner};
   if (!m.nodes.push(graft, result.new_parent, err)) return failed_allocation();
   (void)m.active_positions.push(none,err); // Reserved above; cannot allocate/fail.
-  auto stage_edge = [&](uint64_t parent, uint64_t child) {
-    uint64_t id{};
-    if (!m.edges.push({.parent = parent, .child = child, .weight = 1.0f}, id, err)) return false;
-    result.new_edges[result.new_count++] = id; return true;
+  const auto actual = [&](uint64_t id) noexcept {
+    return id == grammar_fresh_production ? result.new_parent : id;
   };
-  if ((suppress && !siblings && !stage_edge(grandparent, result.bridge_child)) ||
-      !stage_edge(regraft_parent, result.new_parent) || !stage_edge(result.new_parent, dst) ||
-      !stage_edge(result.new_parent, src)) return failed_allocation();
+  for (uint32_t i = 0; i < count; ++i) {
+    uint64_t id{};
+    if (!m.edges.push({.parent = actual(additions[i].parent), .child = actual(additions[i].child), .weight = 1.0f}, id, err))
+      return failed_allocation();
+    result.new_edges[result.new_count++] = id;
+  }
   if (token && !m.prepare_trial(result,err)) return failed_allocation();
   for (uint32_t i = 0; i < result.removed_count; ++i) m.unlink(result.removed_edges[i]);
   if (suppress) {
+    const auto old_parent = result.old_parent;
     m.nodes[old_parent].active = false; --m.live_nodes;
     const auto position = m.active_positions[size_t(old_parent)], last = m.active_ids[m.active_ids.size()-1];
     m.active_ids[size_t(position)] = last; m.active_positions[size_t(last)] = position;
@@ -708,6 +723,24 @@ bool working_tree::begin_trial(uint64_t src, uint64_t dst, spr_result& out,
   if (trial_pending()) return fail(err,errc::invalid_graph,0,"SPR owner has an outstanding trial");
   snapshot_timer elapsed{metrics.trial_begin_ns};
   return apply_impl(src,dst,out,&token,false,err);
+}
+
+bool working_tree::begin_grammar_trial(uint64_t src,uint64_t dst,spr_result& out,
+    spr_trial_token& token,error& err) noexcept {
+  if(!usable()||trial_pending())return fail(err,errc::invalid_graph,0,"grammar production trial needs a restored working TREE");
+  if(impl_->trial_sequence==__UINT64_MAX__)return fail(err,errc::overflow,0,"SPR trial token sequence exhausted");
+  snapshot_timer elapsed{metrics.trial_begin_ns};
+  const auto start=clock_ns();add(metrics.attempted);
+  grammar_production_edit edit{};
+  if(!plan_grammar_production_edit(*this,src,dst,edit,err)){
+    add(metrics.rejected);add(metrics.apply_ns,clock_ns()-start);return false;
+  }
+  add(metrics.ancestor_steps,edit.ancestor_steps);add(metrics.local_checks);
+  spr_result result{.src=edit.donor,.dst=edit.receiver,.old_parent=edit.source_parent,
+    .old_destination_parent=edit.receiver_parent,.bridge_child=edit.bridge,
+    .suppressed=edit.retired!=spr_no_id};
+  for(uint32_t i=0;i<edit.before_count;++i)result.removed_edges[result.removed_count++]=edit.before[i].edge;
+  return stage_edit(result,out,edit.grown_under,edit.after,edit.after_count,&token,start,err);
 }
 
 bool working_tree::contract_internal(uint64_t child,uint64_t max_work,spr_contraction_metrics& out,

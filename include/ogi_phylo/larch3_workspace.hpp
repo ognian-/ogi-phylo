@@ -2466,6 +2466,7 @@ struct automatic_round_options {
 struct sampled_productive_usage {
   uint64_t commits{},strict_improvements{},neutral_commits{},source_visits{},pairs{},publication_work{};
   uint64_t neutral_pulses{},neutral_pairs{},numeric_work{},optimizer_ns{};
+  uint64_t grammar_trials{},grammar_commits{},grammar_neutral_commits{};
 };
 struct resident_productive_loop_report {
   radius_spr_optimizer_options operation{}; // Effective LAST TREE policy.

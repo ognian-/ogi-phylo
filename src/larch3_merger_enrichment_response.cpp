@@ -341,6 +341,11 @@ bool write_merger_enrichment_response(FILE* output,const char* family_name,const
   if(!row.begin("merger_enrich",family_name)||fprintf(output,
     " best=%s stop=%s global_feedback=%s family_scope=retained_admitted_native_grammar last_round_scope=last_attempted_candidate global_best_scope=checked_observations keeper_budget_scope=producer_capture_history snapshot_budget_scope=handoff_history",
     best_name,stop_name(a.stop),feedback_mode(feedback.mode))<0)return false;
+  if(r.producer_policy.productive.edit_mode==radius_spr_edit_mode::grammar&&fprintf(output,
+      " productive_engine=grammar productive_grammar_trials=%llu productive_grammar_commits=%llu productive_grammar_neutral_commits=%llu",
+      static_cast<unsigned long long>(producer.productive.spent.grammar_trials),
+      static_cast<unsigned long long>(producer.productive.spent.grammar_commits),
+      static_cast<unsigned long long>(producer.productive.spent.grammar_neutral_commits))<0)return false;
   const field values[]{
     {"accepted",accepted},{"code",uint64_t(problem.code)},{"offset",problem.offset},
     {"request_attempted",r.attempted},{"published",r.published},{"completed",r.completed},

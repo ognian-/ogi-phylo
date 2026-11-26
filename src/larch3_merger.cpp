@@ -39,6 +39,10 @@ bool valid_radius_scoring(working_fitch_scoring scoring) noexcept {
 bool productive_policy(automatic_move_policy value) noexcept {
   return value==automatic_move_policy::automatic_default||value==automatic_move_policy::productive_endpoint;
 }
+bool grammar_engine(const automatic_round_options& operation,const workspace_options& workspace) noexcept {
+  return workspace.spr_optimizer.edit_mode==radius_spr_edit_mode::grammar||
+    (operation.explicit_productive&&operation.productive.edit_mode==radius_spr_edit_mode::grammar);
+}
 bool same_productive_options(const radius_spr_optimizer_options& a,const radius_spr_optimizer_options& b) noexcept {
   return a.radius==b.radius&&a.max_passes==b.max_passes&&a.max_commits==b.max_commits&&a.source_batch==b.source_batch&&
     a.max_source_visits==b.max_source_visits&&a.max_pairs==b.max_pairs&&a.max_publication_work==b.max_publication_work&&
@@ -46,7 +50,7 @@ bool same_productive_options(const radius_spr_optimizer_options& a,const radius_
     a.new_graft_tail==b.new_graft_tail&&a.include_ancestors==b.include_ancestors&&a.normalize_zero_edges==b.normalize_zero_edges&&
     a.neutral_pulses==b.neutral_pulses&&a.neutral_steps==b.neutral_steps&&a.neutral_pairs==b.neutral_pairs&&
     a.neutral_seed==b.neutral_seed&&a.max_radius==b.max_radius&&a.wide_regions==b.wide_regions&&
-    a.neutral_cohort_reuse==b.neutral_cohort_reuse;
+    a.neutral_cohort_reuse==b.neutral_cohort_reuse&&a.edit_mode==b.edit_mode;
 }
 bool ordinary_productive_semantics(const automatic_round_options& operation,uint64_t workers) noexcept {
   const auto& s=operation.radii.scoring;
@@ -59,6 +63,7 @@ bool ordinary_productive_semantics(const automatic_round_options& operation,uint
 void resolve_productive_options(automatic_round_options& operation,const workspace_options& workspace) noexcept {
   if(!productive_policy(operation.move_policy))return;
   if(!operation.explicit_productive)operation.productive=workspace.spr_optimizer;
+  if(grammar_engine(operation,workspace))operation.productive.edit_mode=radius_spr_edit_mode::grammar;
   if(!ordinary_productive_semantics(operation,workspace.workers))return;
   auto& policy=operation.productive;
   if(operation.selection.radius)policy.radius=operation.selection.radius;
@@ -73,7 +78,9 @@ bool add_productive_usage(sampled_productive_usage& total,const sampled_producti
   if(!add(staged.commits,part.commits)||!add(staged.strict_improvements,part.strict_improvements)||
      !add(staged.neutral_commits,part.neutral_commits)||!add(staged.source_visits,part.source_visits)||!add(staged.pairs,part.pairs)||
      !add(staged.publication_work,part.publication_work)||!add(staged.neutral_pulses,part.neutral_pulses)||
-     !add(staged.neutral_pairs,part.neutral_pairs)||!add(staged.numeric_work,part.numeric_work)||!add(staged.optimizer_ns,part.optimizer_ns))return false;
+     !add(staged.neutral_pairs,part.neutral_pairs)||!add(staged.numeric_work,part.numeric_work)||!add(staged.optimizer_ns,part.optimizer_ns)||
+     !add(staged.grammar_trials,part.grammar_trials)||!add(staged.grammar_commits,part.grammar_commits)||
+     !add(staged.grammar_neutral_commits,part.grammar_neutral_commits))return false;
   total=staged;return true;
 }
 bool same_run_operation(const automatic_run_options& a, const automatic_run_options& b) noexcept {
@@ -825,6 +832,11 @@ bool workspace::collect_merger_auto_chunk(merger_handle handle, uint64_t start, 
         productive.commits>productive.source_visits||productive.commits>productive.pairs||
         (productive.neutral_commits&&!productive.neutral_pulses))
       return reject(errc::invalid_graph,"automatic productive observations are inconsistent");
+    if(copied.rounds.productive.edit_mode==radius_spr_edit_mode::grammar
+        ? (productive.grammar_commits>productive.grammar_trials||productive.grammar_commits!=productive.commits||
+           productive.grammar_neutral_commits!=productive.neutral_commits)
+        : (productive.grammar_trials||productive.grammar_commits||productive.grammar_neutral_commits))
+      return reject(errc::invalid_graph,"automatic grammar SPR observations are inconsistent");
     if((!ordinary_productive_semantics(copied.rounds,options_.workers)||copied.drift.enabled)&&
         (productive.commits||productive.strict_improvements||productive.neutral_commits||productive.source_visits||
          productive.pairs||productive.publication_work||productive.neutral_pulses||productive.neutral_pairs||
@@ -1336,6 +1348,13 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
   const bool all_moves = copied.move_policy == automatic_move_policy::all_profitable;
   const bool reference = copied.move_policy == automatic_move_policy::reference_weighted_best;
   const bool productive_ordinary=ordinary_productive_semantics(copied,options_.workers)&&(!drift||!drift->operation.enabled);
+  const bool grammar=grammar_engine(copied,options_);
+  if(grammar&&drift&&drift->operation.enabled){
+    fail(err,errc::unsupported,0,"grammar SPR does not support authored drift(...); use the productive neutral pulse options");return finish(false);
+  }
+  if(grammar&&!productive_ordinary){
+    fail(err,errc::unsupported,0,"grammar SPR requires ordinary minimum-record unweighted K1 optimization");return finish(false);
+  }
   if(copied.move_policy==automatic_move_policy::productive_endpoint&&!productive_ordinary){
     fail(err,errc::invalid_graph,0,"productive endpoint requires ordinary K1/NC0 sampling and no legacy drift policy");return finish(false);
   }
@@ -1424,6 +1443,9 @@ bool workspace::collect_merger_auto_rounds_impl(merger_handle handle, uint64_t s
     fail(err,errc::overflow,0,"automatic rounds full ID/selection plan overflows");return finish(false);
   }
   const bool only_productive=productive_ordinary&&last_iteration<selection.switch_after;
+  if(grammar&&!only_productive){
+    fail(err,errc::unsupported,0,"grammar SPR requires a whole-tree selection window");return finish(false);
+  }
   if(checkpoint_sink&&(!only_productive||drift||chunk)){
     fail(err,errc::unsupported,0,"checkpoint capture requires a joined ordinary productive run");return finish(false);
   }

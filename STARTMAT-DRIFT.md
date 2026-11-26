@@ -8,6 +8,7 @@ The controls below configure the ordinary automatic route and productive `spr_ch
 
 | Flag | Meaning | Default |
 | --- | --- | --- |
+| `--spr-engine radius\|grammar` | Select the topology commit engine for productive SPR. `grammar` builds checked local production replacements on the current TREE. | `radius` |
 | `--spr-optimizer-commits N` | Maximum total strict plus neutral SPR edits in each automatic productive tree. A checkpoint's authored `retain(COMMITS,...)` remains authoritative. | `1000` |
 | `--spr-optimizer-time-ms N` | Soft scan-time budget for each automatic productive tree; zero disables it. A checkpoint's authored `scan(...,MS)` remains authoritative. | `0` |
 | `--spr-max-radius N` | Automatic: a positive value further caps the authored radius ladder; zero adds no ceiling. Checkpoint: positive enables bounded inner growth and zero fixes the initial radius. A positive ceiling must be at least the initial radius. | `0` |
@@ -27,6 +28,12 @@ Within one productive tree, radius grows by bounded doubling up to its ceiling. 
 Use finite counts; step and pair limits must be positive. Strict and neutral SPR edits share `retain(COMMITS,...)`, source visits, pairs, passes, numerical work, publication work and time limits. Phase switches and radius growth do not refill them. `committed_moves` counts both kinds; `strict_improvements` and `neutral_commits` separate them. `neutral_escapes` counts escape events after neutral exploration, not score points. `neutral_cohort_reuse_attempts` counts reuse attempts after cap checks; `neutral_cohort_reuse_commits` counts successful commits, including strict gains. Both are zero when reuse is off. The UA sequence remains fixed, but its outgoing edge cost contributes to TOTAL and can change during an equal-TOTAL edit. Read the actual `ua_score` and final verified scores.
 
 A finite pulse, pair, pass, commit or time stop leaves further exploration incomplete. A radius ceiling bounds the searched domain; reaching it does not establish global convergence. Read `optimizer_stop`, `optimizer_completed`, `converged` and the explicit `*_limit_reached` fields together. A completed current strict full no-gain pass supports a local plateau only. A bounded run can still publish a verified final endpoint; check `published` and `verified`. A soft `MS` budget is cooperative, not an end-to-end deadline for loading, final verification or file I/O.
+
+## Productive grammar engine
+
+Select `--spr-engine grammar` for productive checkpoint search or compatible automatic sample, optimize and merge. For a checkpoint, this flag enables productive indexed sparse numeric-source scoring. The grammar engine compiles each selected rooted SPR proposal into removed child productions and their replacements on the current concrete TREE. It keeps the reference boundary, intact subtrees and unchanged productions. The topology transaction uses the existing exact scorer, promoted index, stable working slots, and independently verified output publication. The automatic route ingests the verified endpoint into its retained merger.
+
+Use the same `--spr-neutral-*` controls with either engine. Grammar mode admits real equal-TOTAL production edits during seeded pulses and uses the same strict return and shared budgets. The response identifies the edit engine and counts grammar trials, committed grammar rewrites, and the neutral subset. The mode applies to the productive minimum-record whole-tree route and its edge-placement domain. Prefix search and legacy authored `drift(...)` require their own engines. Keep time fences disabled for deterministic trajectory comparison; enable identical fences and limits for elapsed-time comparisons.
 
 ## Automatic sample, optimize and merge
 

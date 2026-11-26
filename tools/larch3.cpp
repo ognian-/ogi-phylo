@@ -140,6 +140,9 @@ void usage(FILE* out) {
     "  Saved drift fanout(K,B,WORK,OUTPUT[,scan(P,all_nodes|identical_sibling_leaves)]): P0 full journal, positive P bounded uniform WALK/strict endpoint; opt-ins require B2..4.\n"
     "  --spr-scoring MODE   ordinary radius scans and inner walks: full|index (default full)\n"
     "  --spr-optimizer prefix|productive   spr_checkpoint selection only (default prefix)\n"
+    "  --spr-engine radius|grammar   productive SPR edit implementation (default radius)\n"
+    "    grammar uses typed production edits and the same exact selection and inner neutral pulses.\n"
+    "    It selects productive indexed checkpoints and whole-tree unweighted K1 rounds. Authored drift(...) is unsupported.\n"
     "    Ordinary minimum-record whole-tree K1 optimization uses productive strict passes by default; explicit weighted/ALL/fanout policies stay separate.\n"
     "    The productive options below configure that loop and productive spr_checkpoint calls.\n"
     "  --spr-optimizer-passes N --spr-optimizer-commits N --spr-source-batch N --spr-source-visits N --spr-pairs N\n"
@@ -481,6 +484,7 @@ int main(int argc, char** argv) {
   larch3::workspace_options options{}; larch3::frontend_options parser{};
   const char* script{}; script_mode mode{script_mode::lines}; bool mode_seen{}, check_only{}, stay{},machine_session{};
   const char* publication_prefix{};uint64_t publication_bytes{},publication_count{},progress_every{};
+  bool spr_optimizer_seen{},spr_scoring_seen{},spr_numeric_seen{};
   for (int i = 1; i < argc; ++i) {
     if (!strcmp(argv[i], "--help")) { usage(machine_session?stderr:stdout); return machine_session?2:0; }
     if (!strcmp(argv[i],"--machine-session")) {
@@ -509,13 +513,19 @@ int main(int argc, char** argv) {
       else if (!strcmp(value, "cdra")) options.storage = storage_backend::cdra;
       else { usage(stderr); return 2; }
     } else if (!strcmp(key, "--spr-scoring")) {
+      spr_scoring_seen=true;
       if (!strcmp(value, "full")) options.radius_scoring = working_fitch_scoring::full_tree;
       else if (!strcmp(value, "index")) options.radius_scoring = working_fitch_scoring::affected_ancestors;
       else { usage(stderr); return 2; }
     } else if (!strcmp(key,"--spr-optimizer")) {
+      spr_optimizer_seen=true;
       if(!strcmp(value,"prefix"))options.spr_productive_optimizer=false;
       else if(!strcmp(value,"productive"))options.spr_productive_optimizer=true;
       else{usage(stderr);return 2;}
+    } else if (!strcmp(key,"--spr-engine")) {
+      if(!strcmp(value,"radius"))options.spr_optimizer.edit_mode=radius_spr_edit_mode::splice;
+      else if(!strcmp(value,"grammar"))options.spr_optimizer.edit_mode=radius_spr_edit_mode::grammar;
+      else{fprintf(stderr,"larch3: --spr-engine expects radius or grammar\n");return 2;}
     } else if (!strcmp(key,"--spr-optimizer-baseline")) {
       if(!strcmp(value,"events"))options.spr_optimizer.event_baseline=true;
       else if(!strcmp(value,"tiled"))options.spr_optimizer.event_baseline=false;
@@ -549,6 +559,7 @@ int main(int argc, char** argv) {
       else if(!strcmp(value,"off"))options.spr_source_removal_reuse=false;
       else{usage(stderr);return 2;}
     } else if (!strcmp(key,"--spr-numeric-source")) {
+      spr_numeric_seen=true;
       if(!strcmp(value,"on"))options.spr_numeric_source_removal=true;
       else if(!strcmp(value,"off"))options.spr_numeric_source_removal=false;
       else{usage(stderr);return 2;}
@@ -720,6 +731,20 @@ int main(int argc, char** argv) {
       else if (!strcmp(key,"--chart-max-nodes")) options.native_chart.limits.max_nodes=numeric;
       else if (!strcmp(key,"--chart-max-edges")) options.native_chart.limits.max_edges=numeric;
       else { usage(stderr); return 2; }
+    }
+  }
+  if(options.spr_optimizer.edit_mode==radius_spr_edit_mode::grammar){
+    if(spr_optimizer_seen&&!options.spr_productive_optimizer){
+      fprintf(stderr,"larch3: --spr-engine grammar conflicts with --spr-optimizer prefix\n");return 2;
+    }
+    if(spr_scoring_seen&&options.radius_scoring==working_fitch_scoring::full_tree){
+      fprintf(stderr,"larch3: --spr-engine grammar conflicts with --spr-scoring full\n");return 2;
+    }
+    if(spr_numeric_seen&&!options.spr_numeric_source_removal){
+      fprintf(stderr,"larch3: --spr-engine grammar conflicts with --spr-numeric-source off\n");return 2;
+    }
+    if(!options.spr_source_removal_reuse){
+      fprintf(stderr,"larch3: --spr-engine grammar conflicts with --spr-source-removal off\n");return 2;
     }
   }
   if(bool(publication_prefix)!=bool(publication_bytes)||bool(publication_prefix)!=bool(publication_count)){

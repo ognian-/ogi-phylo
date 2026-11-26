@@ -7325,7 +7325,12 @@ bool productive_checkpoint_response(FILE* output,const char* name,const resident
     {"main_current_bytes",r.main_working.current_bytes},{"main_peak_bytes",r.main_working.peak_bytes},
     {"output_current_bytes",r.output.current_bytes},{"output_peak_bytes",r.output.peak_bytes}
   };
-  return fprintf(output,"spr_checkpoint %s",name)>=0&&response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
+  if(fprintf(output,"spr_checkpoint %s",name)<0)return false;
+  if(o.edit_mode==radius_spr_edit_mode::grammar&&fprintf(output,
+      " spr_engine=grammar grammar_trials=%llu grammar_commits=%llu grammar_neutral_commits=%llu",
+      static_cast<unsigned long long>(p.grammar_trials),static_cast<unsigned long long>(p.grammar_commits),
+      static_cast<unsigned long long>(p.grammar_neutral_commits))<0)return false;
+  return response_numbers(output,fields,sizeof(fields)/sizeof(*fields));
 }
 bool spr_checkpoint_response(FILE* output,const char* name,const resident_spr_checkpoint_report& r) noexcept {
   if(r.operation.productive)return productive_checkpoint_response(output,name,r);

@@ -64,9 +64,12 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     const spr_checkpoint_options& requested,object_handle& result,
     resident_spr_checkpoint_report& report,error& err) noexcept {
   auto operation=requested;
+  const bool process_grammar=options_.spr_optimizer.edit_mode==radius_spr_edit_mode::grammar;
+  const bool grammar=process_grammar||operation.optimizer.edit_mode==radius_spr_edit_mode::grammar;
+  const auto scoring=grammar?working_fitch_scoring::affected_ancestors:options_.radius_scoring;
   operation.source_removal_reuse&=options_.spr_source_removal_reuse;
   operation.direct_sparse_build&=options_.spr_direct_sparse_build;
-  if(options_.spr_numeric_source_removal){
+  if(options_.spr_numeric_source_removal||grammar){
     if(!operation.numeric_source_removal){operation.numeric_source_records=options_.spr_numeric_source_records;
       operation.numeric_source_bytes=options_.spr_numeric_source_bytes;operation.numeric_source_work=options_.spr_numeric_source_work;}
     else{if(options_.spr_numeric_source_records<operation.numeric_source_records)operation.numeric_source_records=options_.spr_numeric_source_records;
@@ -74,7 +77,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       if(options_.spr_numeric_source_work<operation.numeric_source_work)operation.numeric_source_work=options_.spr_numeric_source_work;}
     operation.numeric_source_removal=true;
   }
-  if(options_.spr_productive_optimizer){
+  if(options_.spr_productive_optimizer||process_grammar){
     if(!operation.productive)operation.optimizer=options_.spr_optimizer;
     else{
       const auto narrow=[](uint64_t& value,uint64_t cap) noexcept {if(cap<value)value=cap;};
@@ -100,6 +103,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     }
     operation.productive=true;
   }
+  if(grammar){operation.productive=true;operation.optimizer.edit_mode=radius_spr_edit_mode::grammar;}
   if(operation.productive){operation.optimizer.radius=operation.radius;operation.optimizer.max_commits=operation.max_commits;
     operation.optimizer.max_scan_ns=operation.max_scan_ns;
     if(operation.pair_cap<operation.optimizer.max_pairs)operation.optimizer.max_pairs=operation.pair_cap;}
@@ -122,9 +126,9 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     return fail(err,errc::invalid_graph,0,"SPR neutral pulses, radius growth and wide regions require the productive optimizer");
   if(!operation.productive&&operation.optimizer.neutral_cohort_reuse)
     return fail(err,errc::invalid_graph,0,"SPR neutral cohort reuse requires the productive optimizer");
-  if(operation.max_commits>1&&options_.radius_scoring!=working_fitch_scoring::affected_ancestors)
+  if(operation.max_commits>1&&scoring!=working_fitch_scoring::affected_ancestors)
     return fail(err,errc::invalid_graph,0,"multi-commit SPR checkpoint requires indexed scoring");
-  if(operation.productive&&(options_.radius_scoring!=working_fitch_scoring::affected_ancestors||
+  if(operation.productive&&(scoring!=working_fitch_scoring::affected_ancestors||
       !operation.numeric_source_removal||operation.trial_scoring!=fitch_trial_scoring::sparse))
     return fail(err,errc::invalid_graph,0,"productive SPR requires indexed sparse numeric-source policy");
   uint64_t main_slots{};
@@ -139,16 +143,15 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
   if(!radius_spr_detail::numeric_policy({.trial_scoring=operation.trial_scoring,
       .source_removal_reuse=operation.source_removal_reuse,.numeric_source_removal=operation.numeric_source_removal,
       .numeric_source_records=operation.numeric_source_records,.numeric_source_bytes=operation.numeric_source_bytes,
-      .numeric_source_work=operation.numeric_source_work},options_.radius_scoring,err,0))return false;
-  if(operation.support_cache_rows&&options_.radius_scoring!=working_fitch_scoring::affected_ancestors)
+      .numeric_source_work=operation.numeric_source_work},scoring,err,0))return false;
+  if(operation.support_cache_rows&&scoring!=working_fitch_scoring::affected_ancestors)
     return fail(err,errc::invalid_graph,0,"SPR checkpoint positive ROWS requires index scoring");
   if((options_.workers!=1&&options_.workers!=4)||!options_.controller_bytes||
      !options_.working_bytes||!options_.score_bytes||!options_.output_bytes||
      !options_.max_search_nodes||!options_.max_search_leaves||!options_.tile_sites||
      !options_.max_active_sites||!options_.max_node_site_work||
      (options_.storage!=storage_backend::chain&&options_.storage!=storage_backend::cdra)||
-     (options_.radius_scoring!=working_fitch_scoring::full_tree&&
-      options_.radius_scoring!=working_fitch_scoring::affected_ancestors))
+     (scoring!=working_fitch_scoring::full_tree&&scoring!=working_fitch_scoring::affected_ancestors))
     return fail(err,errc::resource_limit,0,"invalid SPR checkpoint worker/storage/scoring plan");
   if(!options_.fitch_generate_lanes||options_.fitch_generate_lanes>64||
      !options_.fitch_verify_lanes||options_.fitch_verify_lanes>64||
@@ -210,7 +213,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       .direct_sparse_build=operation.direct_sparse_build&&options_.spr_direct_sparse_build,
       .numeric_source_removal=operation.numeric_source_removal,.numeric_source_records=operation.numeric_source_records,
       .numeric_source_bytes=operation.numeric_source_bytes,.numeric_source_work=operation.numeric_source_work};
-    job.operation={operation.radius,operation.pair_cap,options_.radius_scoring};job.max_moves=1;
+    job.operation={operation.radius,operation.pair_cap,scoring};job.max_moves=1;
     job.lanes=lanes;job.lane_count=options_.workers;job.candidates=candidates.data();
     job.candidate_capacity=candidates.size();job.ranks=&rank;job.rank_capacity=1;
     job.leaf_access=working_fitch_leaf_access::stream;job.trial_history=spr_trial_history::reuse_scratch;

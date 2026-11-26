@@ -69,6 +69,7 @@ struct spr_metrics {
   uint64_t trial_begin_ns{}, trial_commit_ns{}, trial_rollback_ns{};
 };
 struct spr_impl;
+struct grammar_production_arc;
 class sampled_tree_view;
 class anchor_handle;
 class working_tree;
@@ -103,6 +104,8 @@ class working_tree {
   memory_budget* memory_{};
   spr_impl* impl_{};
   bool apply_impl(uint64_t, uint64_t, spr_result&, spr_trial_token*, bool, error&) noexcept;
+  bool stage_edit(spr_result&, spr_result&, uint64_t, const grammar_production_arc*, uint32_t,
+                  spr_trial_token*, uint64_t, error&) noexcept;
  public:
   mutable spr_metrics metrics{};
   working_tree() noexcept = default;
@@ -182,6 +185,10 @@ class working_tree {
   // including trials later rolled back, not only committed search steps.
   bool begin_trial(uint64_t src, uint64_t destination_child, spr_result& out,
                    spr_trial_token&, error&) noexcept;
+  // Compile and stage the current TREE's typed production edit. Trial token,
+  // stable graft IDs and rollback/publication follow the same storage rules.
+  bool begin_grammar_trial(uint64_t src, uint64_t destination_child, spr_result& out,
+                           spr_trial_token&, error&) noexcept;
   // Topology-only contraction; caller owns any scientific zero-edge proof.
   // Observed/root/leaf nodes are excluded. Checks/work admission precede
   // allocation-free atomic splicing; children append in existing order and

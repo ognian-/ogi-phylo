@@ -465,6 +465,7 @@ bool write_optimizer_execution_fields(FILE* output,const automatic_round_options
      o.move_policy==automatic_move_policy::productive_endpoint){
     if(fprintf(output," move_policy=%u productive_explicit=%u",unsigned(o.move_policy),unsigned(o.explicit_productive))<0)return false;
     const auto& p=o.productive;
+    if(p.edit_mode==radius_spr_edit_mode::grammar&&fprintf(output," productive_engine=grammar")<0)return false;
     const number fields[]{
       {"productive_max_passes",p.max_passes},{"productive_max_commits",p.max_commits},
       {"productive_source_batch",p.source_batch},{"productive_max_source_visits",p.max_source_visits},
@@ -499,6 +500,7 @@ bool write_productive_loop_fields(FILE* output,const resident_productive_loop_re
   if(!output||ferror(output)||!count||count>4||p.score_count>64||p.stages_completed>p.stages_started)return false;
   if(!p.attempted)return fprintf(output," productive_attempted=0")>=0;
   const auto& u=p.spent;
+  const bool grammar=p.operation.edit_mode==radius_spr_edit_mode::grammar;
   const number summary[]{
     {"productive_attempted",p.attempted},{"productive_completed",p.completed},
     {"productive_cancelled",p.cancelled},{"productive_stop",uint64_t(p.stop)},
@@ -511,6 +513,10 @@ bool write_productive_loop_fields(FILE* output,const resident_productive_loop_re
   };
   for(const auto& field:summary)
     if(fprintf(output," %s=%llu",field.name,static_cast<unsigned long long>(field.value))<0)return false;
+  if(grammar&&fprintf(output,
+      " productive_grammar_trials=%llu productive_grammar_commits=%llu productive_grammar_neutral_commits=%llu",
+      static_cast<unsigned long long>(u.grammar_trials),static_cast<unsigned long long>(u.grammar_commits),
+      static_cast<unsigned long long>(u.grammar_neutral_commits))<0)return false;
   const number effective[]{
     {"last_productive_radius",p.operation.radius},{"last_productive_max_radius",p.operation.max_radius},
     {"last_productive_max_passes",p.operation.max_passes},{"last_productive_max_commits",p.operation.max_commits},
@@ -564,6 +570,13 @@ bool write_productive_loop_fields(FILE* output,const resident_productive_loop_re
     for(const auto& field:fields)
       if(fprintf(output," last_productive_row%llu_%s=%llu",static_cast<unsigned long long>(i),field.name,
                  static_cast<unsigned long long>(field.value))<0)return false;
+    if(grammar){
+      const number edits[]{{"grammar_trials",r.grammar_trials},{"grammar_commits",r.grammar_commits},
+        {"grammar_neutral_commits",r.grammar_neutral_commits}};
+      for(const auto& field:edits)
+        if(fprintf(output," last_productive_row%llu_%s=%llu",static_cast<unsigned long long>(i),field.name,
+                   static_cast<unsigned long long>(field.value))<0)return false;
+    }
   }
   return true;
 }

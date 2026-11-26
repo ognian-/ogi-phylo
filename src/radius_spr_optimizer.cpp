@@ -158,6 +158,8 @@ bool preflight(radius_spr_optimizer_job& job,memory_budget& controller,uint64_t 
     uint64_t& reservation,ogi::stop_token stop,bool& cancelled,error& err) noexcept {
   err={};cancelled=false;
   const auto& options=job.operation;
+  if(options.edit_mode!=radius_spr_edit_mode::splice&&options.edit_mode!=radius_spr_edit_mode::grammar)
+    return fail(err,errc::invalid_graph,0,"invalid productive SPR edit mode");
   const auto finite=[](uint64_t n) noexcept{return n&&n!=__UINT64_MAX__;};
   if(!job.working||!job.output||!job.output_options.memory||!job.lanes||!job.lane_count||
      job.lane_count>capacity||job.lane_count>64||job.status!=sampling_job_status::pending||
@@ -258,6 +260,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
   report.attempted=true;report.reserved_bytes=reservation;const auto started=priority_started?priority_started:clock_ns();
   struct elapsed {radius_spr_optimizer_report& r;uint64_t began;~elapsed(){r.total_ns=clock_ns()-began;}} total{report,started};
   auto& main=*job.working;auto options=job.operation;
+  const bool grammar=options.edit_mode==radius_spr_edit_mode::grammar;
   report.effective_radius=options.radius;
   const auto failure=[&]() noexcept {job.problem=err;job.status=stop.stop_requested()?sampling_job_status::cancelled:sampling_job_status::failed;
     report.cancelled=stop.stop_requested();report.stop=report.cancelled?radius_spr_optimizer_stop::cancelled:
@@ -438,9 +441,16 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       if(!region_members.resize(size_t(main.node_slots()+1),err))return -1;
     }
     spr_result move{};spr_trial_token token{};before=clock_ns();
-    const bool began=main.begin_trial(value.src,value.dst,move,token,err);
+    if(grammar)++report.grammar_trials;
+    const bool began=grammar?main.begin_grammar_trial(value.src,value.dst,move,token,err):
+      main.begin_trial(value.src,value.dst,move,token,err);
     report.revalidation_ns+=clock_ns()-before;
-    if(!began){if(err.code==errc::invalid_graph){err={};++report.candidates_invalid;return 0;}return -1;}
+    if(!began){
+      // Grammar plans consume freshly validated, exactly re-priced pairs. A
+      // disagreement is an engine failure and cannot support a plateau.
+      if(!grammar&&err.code==errc::invalid_graph){err={};++report.candidates_invalid;return 0;}
+      return -1;
+    }
     auto next_inside_root=inside_root;
     if(regional){
       if(move.suppressed&&move.old_parent==inside_root)next_inside_root=move.bridge_child;
@@ -469,6 +479,7 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
     const auto previous_score=report.score,previous_ua=report.ua_score;
     ++report.accepted_moves;++report.promotions;report.last_move=move;report.score=score;report.ua_score=ua;
     const bool neutral=score==previous_score;
+    if(grammar){++report.grammar_commits;if(neutral)++report.grammar_neutral_commits;}
     if(neutral){++report.neutral_commits;escape_pending=true;}
     else{
       ++report.strict_improvements;

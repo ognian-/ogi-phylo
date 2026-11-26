@@ -221,12 +221,17 @@ bool progress(FILE* output,const char* builder,const automatic_run_options& oper
     {"productive_pairs",p.productive.pairs},{"productive_publication_work",p.productive.publication_work},
     {"productive_neutral_pulses_started",p.productive.neutral_pulses},
     {"productive_neutral_pairs",p.productive.neutral_pairs},{"productive_numeric_work",p.productive.numeric_work},
-    {"productive_optimizer_ns",p.productive.optimizer_ns}
+    {"productive_optimizer_ns",p.productive.optimizer_ns},
+    {"productive_grammar_trials",p.productive.grammar_trials},
+    {"productive_grammar_commits",p.productive.grammar_commits},
+    {"productive_grammar_neutral_commits",p.productive.grammar_neutral_commits}
   };
   const weight_fields weight{p.objective_observed,p.observed_sampled_edge_weight,p.best_sampled_edge_weight};
   const rf_fields rf{p.objective_observed,p.observed_sampled_rf_sum,p.best_sampled_rf_sum};
   const ua_fields ua{};
-  return row(output,"optimizer_progress",builder,fields,sizeof(fields)/sizeof(*fields),nullptr,nullptr,
+  const bool grammar=operation.rounds.productive.edit_mode==radius_spr_edit_mode::grammar;
+  const auto count=sizeof(fields)/sizeof(*fields)-(grammar?0:3);
+  return row(output,"optimizer_progress",builder,fields,count,nullptr,nullptr,
     operation.rounds.sampling_domain==tree_sampling_domain::minimum_edge_weight?&weight:nullptr,
     rf_mode(operation.rounds.sampling_domain)?&rf:nullptr,
     operation.rounds.root_policy==mutation_record_root_policy::exclude_ua?&ua:nullptr,

@@ -2885,6 +2885,8 @@ bool workspace::collect_merger_productive_impl(merge_dag& merger,
   for(auto& row:observed.rows)row={};
   for(auto& budget:observed.score)budget={};
   const auto finite=[](uint64_t n) noexcept{return n&&n!=__UINT64_MAX__;};
+  if(policy.edit_mode!=radius_spr_edit_mode::splice&&policy.edit_mode!=radius_spr_edit_mode::grammar)
+    return fail(err,errc::invalid_graph,0,"invalid productive SPR edit mode");
   if(checkpoint_sink&&(!checkpoint_sink->accept||!finite(checkpoint_sink->reserved_bytes)))
     return fail(err,errc::invalid_graph,0,"productive checkpoint sink needs a callback and finite held limits");
   if(!count||count>4||!options_.workers||options_.workers>64||!finite(policy.radius)||
@@ -2951,9 +2953,11 @@ bool workspace::collect_merger_productive_impl(merge_dag& merger,
        !checked_add(numeric,value.maintenance.work.numeric_source_work,numeric))
       return fail(err,errc::overflow,0,"productive sampled loop work observations overflow");
     uint64_t* targets[]{&out.commits,&out.strict_improvements,&out.neutral_commits,&out.source_visits,&out.pairs,
-      &out.publication_work,&out.neutral_pulses,&out.neutral_pairs,&out.numeric_work,&out.optimizer_ns};
+      &out.publication_work,&out.neutral_pulses,&out.neutral_pairs,&out.numeric_work,&out.optimizer_ns,
+      &out.grammar_trials,&out.grammar_commits,&out.grammar_neutral_commits};
     const uint64_t values[]{value.accepted_moves,value.strict_improvements,value.neutral_commits,value.sources_visited,
-      value.pairs_considered,publication,value.neutral_pulses_started,value.neutral_pairs_considered,numeric,value.total_ns};
+      value.pairs_considered,publication,value.neutral_pulses_started,value.neutral_pairs_considered,numeric,value.total_ns,
+      value.grammar_trials,value.grammar_commits,value.grammar_neutral_commits};
     for(size_t i=0;i<sizeof(values)/sizeof(*values);++i)
       if(!checked_add(*targets[i],values[i],*targets[i]))return fail(err,errc::overflow,i,"productive sampled loop observations overflow");
     observed.spent=next;return true;

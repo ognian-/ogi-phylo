@@ -9,6 +9,7 @@ namespace ogi_phylo {
 enum class radius_spr_optimizer_stop : uint8_t {
   none,full_plateau,pass_limit,commit_limit,source_limit,pair_limit,time_limit,cancelled,resource_limit,invalid,neutral_pulse_limit,neutral_pair_limit,regional_plateau
 };
+enum class radius_spr_edit_mode : uint8_t { splice,grammar };
 struct radius_spr_optimizer_options {
   uint64_t radius{2},max_passes{8},max_commits{1000},source_batch{256};
   uint64_t max_source_visits{1000000},max_pairs{100000000};
@@ -49,6 +50,9 @@ struct radius_spr_optimizer_options {
   // source searches. A fresh strict gain exits immediately to FULL descent.
   // This changes the seeded trajectory; it is not uniform over neutral pairs.
   bool neutral_cohort_reuse{};
+  // Select the transaction used for the same exactly revalidated SPR move.
+  // Grammar transactions use the typed production rewrite on private MAIN.
+  radius_spr_edit_mode edit_mode{radius_spr_edit_mode::splice};
 };
 struct radius_spr_optimizer_lane {
   // Read-only source searches share the immutable current index/topology.
@@ -74,6 +78,9 @@ struct radius_spr_optimizer_report {
   // Inclusive of EVERY real SPR edit, including equal-TOTAL edits.
   uint64_t accepted_moves{},promotions{},changed_nodes{},changed_sources{};
   uint64_t strict_improvements{},neutral_commits{},strict_plateaus{};
+  // Attempts begin after the exact CURRENT acceptance gate. Commits are
+  // subsets of accepted_moves and neutral_commits and exclude normalization.
+  uint64_t grammar_trials{},grammar_commits{},grammar_neutral_commits{};
   uint64_t effective_radius{},radius_growths{};
   uint64_t neutral_pulses_started{},neutral_pulses_completed{};
   uint64_t neutral_sources_visited{},neutral_pairs_considered{},neutral_escapes{};
