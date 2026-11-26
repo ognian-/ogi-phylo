@@ -4,7 +4,7 @@ Ordinary minimum-record, unweighted whole-tree automatic optimization with `K=1`
 
 The automatic route's supported scope is complete donors with a concrete A/C/G/T reference and singleton allowed observations. Its guard validates retained CURRENT before local sampling and assignment. Merger snapshots may already have converted broader mutation records to single alleles, so this guard cannot establish preservation or automatic refusal of original ambiguous donors; those inputs are outside this route's qualified scope.
 
-The controls below configure the ordinary automatic route and productive `spr_checkpoint` calls. The checkpoint command separately retains its `--spr-optimizer prefix` default; opt into its productive path with `--spr-scoring index --spr-numeric-source on --spr-optimizer productive`. The automatic route sets up its required indexed numeric kernel directly. Both remain strict with `--spr-neutral-pulses 0`, the default. Automatic calls retain their authored outer radius stages; `--spr-max-radius 0` does not disable those stages.
+The controls below configure the ordinary automatic route and productive `spr_checkpoint` calls. Checkpoints default to prefix selection. Select `--spr-engine grammar` or use `--spr-scoring index --spr-numeric-source on --spr-optimizer productive` for the radius engine. The automatic route sets up its required indexed numeric kernel directly. Both remain strict with `--spr-neutral-pulses 0`, the default. Automatic calls retain their authored outer radius stages even when `--spr-max-radius` is zero.
 
 | Flag | Meaning | Default |
 | --- | --- | --- |
