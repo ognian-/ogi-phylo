@@ -8891,7 +8891,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         const auto packed=value.words[1+i];
         if(!decode_owned_path(impl_->graph,value.words[3+i],uint32_t(packed),uint32_t(packed>>32),paths[i],err,false))return failed();
       }
-      const auto status=optimize_plateau(plateau_command_options(value,paths[0],paths[1]),output,output);
+      const auto sink=ogi::io::stdio_sink(output);
+      const auto status=optimize_plateau(plateau_command_options(value,paths[0],paths[1]),sink,sink);
       if(status!=0&&status!=3){fail(err,errc::io,region.source.begin,"optimize failed without a checked result");return failed();}
       ++impl_->committed;
       if(output&&ferror(output)){fail(err,errc::io,region.source.begin,"optimize response write failed");return failed();}

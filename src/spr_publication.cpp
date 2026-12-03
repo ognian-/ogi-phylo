@@ -1,3 +1,4 @@
+#include <ogi/magic/cstddef.hpp>
 #include "spr_publication.hpp"
 #include "working_fitch_search_internal.hpp"
 #include <ogi/ranges.hpp>
@@ -338,7 +339,7 @@ bool publish(const working_tree& tree,const working_fitch_detail::sparse_publica
         return fail(err,errc::invalid_graph,id,"owned sparse edge lost its working provenance");
       const auto& expected=tree.edge_at(uint64_t(e.source_id));
       if(!expected.active||expected.parent!=order[size_t(e.parent)]||expected.child!=order[size_t(e.child)]||
-         memcmp(&expected.weight,&e.weight,sizeof(float)))
+         ogi::magic::memcmp(&expected.weight,&e.weight,sizeof(float)))
         return fail(err,errc::invalid_graph,id,"owned sparse edge changed topology or weight bits");
       if(!out.genome_storage.begin_difference(out.nodes[e.parent].genome,out.nodes[e.child].genome,cursor,err))return false;
       uint64_t count{};

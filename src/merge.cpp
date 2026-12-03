@@ -5,6 +5,7 @@
 #include <ogi_phylo/anchored.hpp>
 #include <ogi_phylo/spr.hpp>
 #include <ogi_phylo/leaf_set.hpp>
+#include <ogi/format.hpp>
 #include <ogi/ranges.hpp>
 #include <ogi/sort.hpp>
 #include "snapshot_keys.hpp"
@@ -12,7 +13,6 @@
 #include "genome_transfer.hpp"
 #include "leaf_set_transfer.hpp"
 #include "graph_internal.hpp"
-#include <stdio.h>
 
 namespace ogi_phylo {
 namespace {
@@ -279,8 +279,17 @@ int reference_base(uint8_t ch) noexcept {
   }
 }
 bool finite_weight(float value) noexcept {
-  uint32_t bits{}; memcpy(&bits, &value, sizeof(bits));
+  const auto bits = ogi::bit_cast<uint32_t>(value);
   return (bits & 0x7f800000U) != 0x7f800000U;
+}
+
+bool append_decimal(buffer<uint8_t>& name, uint64_t value, error& err) noexcept {
+  char digits[20];
+  const auto count = ogi::try_format_decimal_u64(digits, sizeof(digits), value);
+  if (!count) return fail(err, errc::overflow, value, "sample name formatting failed");
+  for (size_t i = 0; i < *count; ++i)
+    if (!name.push(uint8_t(digits[i]), err)) return false;
+  return true;
 }
 }  // namespace
 
@@ -297,10 +306,13 @@ bool merge_projection_detail::sample_name(const graph& g, uint64_t id,
     return true;
   }
   if (!name.push('<', err)) return false;
-  auto cursor = genomes.begin(genome); genome_entry entry{}; char raw[64];
+  auto cursor = genomes.begin(genome); genome_entry entry{};
   while (genomes.next(cursor, entry)) {
-    const auto count = snprintf(raw, sizeof(raw), "%d%c,", entry.position, "ACGT"[entry.base]);
-    for (int j = 0; j < count; ++j) if (!name.push(uint8_t(raw[j]), err)) return false;
+    const auto position = int64_t(entry.position);
+    if (position < 0 && !name.push('-', err)) return false;
+    const auto magnitude = uint64_t(position < 0 ? -position : position);
+    if (!append_decimal(name, magnitude, err) || !name.push(uint8_t("ACGT"[entry.base]), err) ||
+        !name.push(',', err)) return false;
   }
   if (!name.push('>', err)) return false;
   return true;
@@ -308,10 +320,7 @@ bool merge_projection_detail::sample_name(const graph& g, uint64_t id,
 bool merge_projection_detail::sample_name_suffix(uint64_t suffix,
     buffer<uint8_t>& name, error& err) noexcept {
   if (!suffix) return true;
-  char raw[64];
-  const auto count = snprintf(raw, sizeof(raw), "#%llu", (unsigned long long)suffix);
-  for (int j = 0; j < count; ++j) if (!name.push(uint8_t(raw[j]), err)) return false;
-  return true;
+  return name.push('#', err) && append_decimal(name, suffix, err);
 }
 
 struct merge_preparation::structure {

@@ -11,3 +11,12 @@ add_test(NAME Larch3_AdaptivePlateau
     --oracle $<TARGET_FILE:test_incremental_chart_repair_original>)
 set_tests_properties(Larch3_AdaptivePlateau PROPERTIES RUN_SERIAL TRUE
   TIMEOUT 180 SKIP_RETURN_CODE 77)
+
+if(OGI_PHYLO_PUBLIC_RELEASE)
+  add_test(NAME Larch3_PublicFounderWorkflows
+    COMMAND ${Python3_EXECUTABLE}
+      ${CMAKE_CURRENT_SOURCE_DIR}/tests/larch3_plateau/cli.py
+      --executable $<TARGET_FILE:larch3>
+      --oracle $<TARGET_FILE:test_incremental_chart_repair_original> --founders-only)
+  set_tests_properties(Larch3_PublicFounderWorkflows PROPERTIES TIMEOUT 90)
+endif()

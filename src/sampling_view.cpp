@@ -1,3 +1,4 @@
+#include <ogi/magic/cstddef.hpp>
 #include <ogi_phylo/sampling_view.hpp>
 #include <ogi/fnv1a.hpp>
 #include "sampling_plan.hpp"
@@ -175,7 +176,7 @@ bool consume(const Reader& selected, sampling_consumer_metrics& metrics, error& 
         e.mutation_begin > payload.mutations.size() || e.mutation_count > payload.mutations.size() - e.mutation_begin)
       return fail(err, errc::invalid_graph, i, "sampling consumer edge ranges changed");
     if (!visit.count(metrics.edges) || !visit.count(metrics.mutations, e.mutation_count)) return false;
-    uint32_t weight{}; memcpy(&weight, &e.weight, sizeof(weight));
+    uint32_t weight{}; ogi::magic::memcpy(&weight, &e.weight, sizeof(weight));
     visit.word(selected.edge_id(i)); visit.word(selected.parent(i)); visit.word(selected.child(i));
     visit.word(e.clade); visit.word(weight); visit.word(e.mutation_count);
     for (uint64_t j = 0; j < e.mutation_count; ++j) {

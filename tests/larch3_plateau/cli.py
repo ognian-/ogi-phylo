@@ -2,6 +2,7 @@
 """Exercise the native optimizer with no tools or interpreter on its PATH."""
 
 import argparse
+import gzip
 import json
 import os
 from pathlib import Path
@@ -198,11 +199,92 @@ def run_checks(executable, oracle, directory, cpus):
     require(founder.read_bytes() == founder_bytes, "native optimizer changed founder bytes")
 
 
+def check_founder_workflows(executable, oracle, directory):
+    fixtures = [directory / name for name in ("source0.pb", "source1.pb", "input-dag.pb",
+                "subset.pb", "changed.pb", "founder.pb")]
+    invoke(oracle, ["--write-fixtures", *fixtures], directory, 0)
+    dag = fixtures[2]
+    best = directory / 'charted "founder".pb'
+    script = directory / "founders.l3"
+    args = ["--script-mode", "submission", "--script", script]
+    script.write_text(
+        'const origin=' + json.dumps(str(dag)) + ';const alias=origin;\n'
+        'const output=' + json.dumps(str(best)) + ';\n'
+        'const lease=(10+3)*2;load(src,alias);\n'
+        'chart_free(\n best, src\n);save(best,output);quit;\n')
+    invoke(executable, ["--check", *args], directory, 0)
+    require(not best.exists(), "submission check created a graph file")
+    checked = invoke(executable, args, directory, 0)
+    require("outcome=exact_witness" in checked.stdout, checked.stdout)
+    member = invoke(oracle, ["--verify", best, dag, "3"], directory, 0).stdout
+    require("source_member=1 observations_verified=1 reference_identity_verified=1" in member, member)
+
+    # One physical line spans descriptor chunks, and the final command ends
+    # at physical EOF. Each complete line shares the same resident workspace.
+    lines_best = directory / "line-charted.pb"
+    script.write_text(
+        'load(src,\n' + ' ' * 7000 + json.dumps(str(dag)) + ');\n'
+        'chart_free(best,src);\nsave(best,' + json.dumps(str(lines_best)) + ');')
+    invoke(executable, ["--script", script], directory, 0)
+    require(lines_best.read_bytes() == best.read_bytes(), "line/submission chart outputs differ")
+    script.write_text("help;\nload(src,\n")
+    incomplete = invoke(executable, ["--script", script], directory, 1)
+    require("committed_commands=1; EOF in incomplete command" in incomplete.stderr,
+            incomplete.stderr)
+
+    # One small, mutation-free UShER tree. Field 1 holds the preorder Newick;
+    # four empty field-2 messages stand for the root and its three leaves.
+    newick = b"(alpha,beta,gamma);"
+    mat = b"\x0a" + bytes([len(newick)]) + newick + b"\x12\x00" * 4
+    raw_mat = directory / "raw.mat.pb"
+    gz_mat = directory / "compressed.mat.pb.gz"
+    raw_ref = directory / "reference.txt"
+    gz_ref = directory / "reference.txt.gz"
+    raw_mat.write_bytes(mat)
+    gz_mat.write_bytes(gzip.compress(mat, mtime=0))
+    raw_ref.write_bytes(b"AAAA\n")
+    gz_ref.write_bytes(gzip.compress(raw_ref.read_bytes(), mtime=0))
+    plain = directory / "native-plain.pb"
+    zipped = directory / "native-zip.pb"
+    def quote(path):
+        return json.dumps(str(path))
+    script.write_text(
+        f"load_usher(raw,{quote(raw_mat)},{quote(raw_ref)});save(raw,{quote(plain)});\n"
+        f"load_usher(zip,{quote(gz_mat)},{quote(gz_ref)});save(zip,{quote(zipped)});\n"
+        "chart_free(plain_witness,raw);chart_free(zip_witness,zip);\n")
+    imported = invoke(executable, args, directory, 0)
+    require(plain.read_bytes() == zipped.read_bytes(), "gzip/plain native owner mismatch")
+    require(imported.stdout.count("outcome=exact_witness total=0 actual_ua=0") == 2, imported.stdout)
+
+    third = directory / "unexpected.pb"
+    script.write_text(
+        f"load(first,{quote(dag)});quit;save(first,{quote(third)},unrecognized);\n")
+    rejected = invoke(executable, args, directory, 1)
+    require("committed_commands=0" in rejected.stderr and not third.exists(),
+            "unknown post-quit syntax entered dispatch")
+    preserved = directory / "preserved.pb"
+    script.write_text(
+        f"load(first,{quote(dag)});save(first,{quote(preserved)});\n")
+    invoke(executable, args, directory, 0)
+    original = preserved.read_bytes()
+    # The second source has a different graph. Failed exclusive publication
+    # cannot truncate the first source saved under the same destination.
+    script.write_text(
+        f"load(first,{quote(dag)});save(first,{quote(third)});\n"
+        f"load(second,{quote(best)});save(second,{quote(preserved)});\n")
+    duplicate = invoke(executable, args, directory, 1)
+    require("committed_commands=3" in duplicate.stderr and third.read_bytes() == original
+            and preserved.read_bytes() == original,
+            "exclusive save failure did not preserve the committed prefix and original file")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--executable", type=Path, required=True)
     parser.add_argument("--oracle", type=Path)
-    parser.add_argument("--arguments-only", action="store_true")
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--arguments-only", action="store_true")
+    selection.add_argument("--founders-only", action="store_true")
     options = parser.parse_args()
     if not options.arguments_only and options.oracle is None:
         parser.error("--oracle is required for end-to-end checks")
@@ -211,6 +293,8 @@ def main():
         (directory / "empty-path").mkdir()
         if options.arguments_only:
             argument_checks(options.executable.resolve(), directory)
+        elif options.founders_only:
+            check_founder_workflows(options.executable.resolve(), options.oracle.resolve(), directory)
         else:
             cpus = physical_cpus()
             if len(cpus) != 4:

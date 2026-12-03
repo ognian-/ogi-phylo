@@ -1,6 +1,5 @@
 #include "working_fitch_internal.hpp"
 #include <ogi/hash.hpp>
-#include <time.h>
 
 namespace ogi_phylo::working_fitch_detail {
 namespace {
@@ -10,10 +9,7 @@ bool add(uint64_t& total,uint64_t amount,error& err) noexcept {
 bool upper_excludes(const source_search_limits& limits,uint64_t lower) noexcept {
   return limits.allow_equal?lower>limits.strict_upper:lower>=limits.strict_upper;
 }
-uint64_t now() noexcept {
-  timespec value{};return !::clock_gettime(CLOCK_MONOTONIC,&value)?
-    uint64_t(value.tv_sec)*1000000000ULL+uint64_t(value.tv_nsec):0;
-}
+uint64_t now() noexcept {return clock_ns();}
 }
 
 bool scan_index::rebind_promoted_lane(const working_tree& tree,query_lane& lane,error& err) const noexcept {

@@ -1,7 +1,5 @@
 #include "native_writer_internal.hpp"
-#include <errno.h>
-#include <fcntl.h>
-#include <unistd.h>
+#include <ogi/io/protobuf_writer.hpp>
 
 namespace ogi_phylo::native_detail {
 writer::writer(memory_budget& memory,error& err,native_save_metrics& metrics,ogi::io::prepared_output& output,
@@ -46,11 +44,14 @@ bool writer::raw(byte_view value) noexcept {
   return !sink_.raw({value.data,value.size})||fail(err_,errc::io,0,"native output write failed");
 }
 bool writer::integer(uint64_t value) noexcept {
-  while(value>127){if(!byte(uint8_t(value)|128))return false;value>>=7;}
-  return byte(uint8_t(value));
+  return ogi::io::protobuf::write_varint(value, [this](uint8_t octet) noexcept { return byte(octet); });
 }
-bool writer::scalar(uint8_t field,uint64_t value) noexcept{return byte(uint8_t(field<<3))&&integer(value);}
-bool writer::message(uint8_t field,uint64_t size) noexcept{return byte(uint8_t((field<<3)|2))&&integer(size);}
+bool writer::scalar(uint8_t field,uint64_t value) noexcept {
+  return ogi::io::protobuf::write_tag(field, 0, [this](uint8_t octet) noexcept { return byte(octet); }) && integer(value);
+}
+bool writer::message(uint8_t field,uint64_t size) noexcept {
+  return ogi::io::protobuf::write_tag(field, 2, [this](uint8_t octet) noexcept { return byte(octet); }) && integer(size);
+}
 bool writer::text(uint8_t field,byte_view value) noexcept{return message(field,value.size)&&raw(value);}
 bool writer::finish() noexcept {
   const auto problem=sink_.finish();synchronize();

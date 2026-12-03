@@ -1,3 +1,4 @@
+#include <ogi/magic/cstddef.hpp>
 #include <ogi_phylo/radius_spr_collect.hpp>
 #include <ogi_phylo/sampling_spr.hpp>
 #include <ogi/ranges.hpp>
@@ -337,7 +338,7 @@ bool mapped_domain(const graph& source,const working_tree& logical,error& err) n
       const auto& a=source.edges[index]; const auto& b=logical.edge_at(edge);
       if (!b.active || b.parent!=id || a.parent!=i || a.child>=source.nodes.size() ||
           source.nodes[a.child].source_id<0 || uint64_t(source.nodes[a.child].source_id)!=b.child ||
-          memcmp(&a.weight,&b.weight,sizeof(a.weight)))
+          ogi::magic::memcmp(&a.weight,&b.weight,sizeof(a.weight)))
         return fail(err,errc::invalid_graph,id,"mapped radius SPR SOURCE ordered topology or weight differs");
       edge=b.next;
     }

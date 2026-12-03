@@ -1,3 +1,4 @@
+#include <ogi/magic/cstddef.hpp>
 #include <ogi_phylo/fitch.hpp>
 #include <ogi/type_traits.hpp>
 #include <ogi/ranges.hpp>
@@ -262,7 +263,7 @@ struct workspace {
       const auto first = positions()[size_t(begin)], last = positions()[size_t(begin + tile - 1)];
       for (size_t leaf = 0; leaf < leaf_cursors.size(); ++leaf) {
         auto& cursor = leaf_cursors[leaf]; auto* masks = cells.data() + size_t(cursor.node * width);
-        memcpy(masks, reference_masks.data(), size_t(tile));
+        ogi::magic::memcpy(masks, reference_masks.data(), size_t(tile));
         if (!increase(observed.reference_fill_cells, tile, err) ||
             !increase(observed.reference_fill_bytes, tile, err)) return false;
         uint64_t confirmed{};

@@ -1,3 +1,4 @@
+#include <ogi/magic/cstddef.hpp>
 #include <ogi_phylo/spr.hpp>
 #include <ogi_phylo/grammar_production_edit.hpp>
 #include "ordinary_zero_traceback_internal.hpp"
@@ -89,10 +90,10 @@ int ref_base(uint8_t value) noexcept {
   }
 }
 bool same_float(float a, float b) noexcept {
-  uint32_t x{}, y{}; memcpy(&x, &a, sizeof(x)); memcpy(&y, &b, sizeof(y)); return x == y;
+  uint32_t x{}, y{}; ogi::magic::memcpy(&x, &a, sizeof(x)); ogi::magic::memcpy(&y, &b, sizeof(y)); return x == y;
 }
 bool finite(float value) noexcept {
-  uint32_t bits{}; memcpy(&bits, &value, sizeof(bits)); return (bits & 0x7f800000U) != 0x7f800000U;
+  uint32_t bits{}; ogi::magic::memcpy(&bits, &value, sizeof(bits)); return (bits & 0x7f800000U) != 0x7f800000U;
 }
 bool same_text(const graph& a, text_ref x, const graph& b, text_ref y) noexcept {
   if (x.size != y.size || x.offset > a.strings.size() || x.size > a.strings.size() - x.offset ||
@@ -248,14 +249,14 @@ struct spr_impl {
       for (uint32_t i = 0; i < j.node_count; ++i) if (j.nodes[i].id == id) return true;
       if (j.node_count == 8) return fail(err,errc::overflow,id,"SPR trial node journal bound exceeded");
       auto& saved = j.nodes[j.node_count++]; saved.id = id;
-      memcpy(&saved.value,&nodes[id],sizeof(spr_node)); return true;
+      ogi::magic::memcpy(&saved.value,&nodes[id],sizeof(spr_node)); return true;
     };
     auto save_edge = [&](uint64_t id) {
       if (id >= old_edge_slots) return true;
       for (uint32_t i = 0; i < j.edge_count; ++i) if (j.edges[i].id == id) return true;
       if (j.edge_count == 16) return fail(err,errc::overflow,id,"SPR trial edge journal bound exceeded");
       auto& saved = j.edges[j.edge_count++]; saved.id = id;
-      memcpy(&saved.value,&edges[id],sizeof(spr_edge)); return true;
+      ogi::magic::memcpy(&saved.value,&edges[id],sizeof(spr_edge)); return true;
     };
     for (uint32_t i = 0; i < move.removed_count; ++i) {
       const auto id = move.removed_edges[i]; const auto& edge = edges[id];
@@ -272,9 +273,9 @@ struct spr_impl {
   void undo_trial() noexcept {
     const auto& j = trial; const auto& move = j.move;
     for (uint32_t i = 0; i < j.node_count; ++i)
-      memcpy(&nodes[j.nodes[i].id],&j.nodes[i].value,sizeof(spr_node));
+      ogi::magic::memcpy(&nodes[j.nodes[i].id],&j.nodes[i].value,sizeof(spr_node));
     for (uint32_t i = 0; i < j.edge_count; ++i)
-      memcpy(&edges[j.edges[i].id],&j.edges[i].value,sizeof(spr_edge));
+      ogi::magic::memcpy(&edges[j.edges[i].id],&j.edges[i].value,sizeof(spr_edge));
     auto& graft = nodes[move.new_parent];
     graft.parent_edge = graft.first_child = graft.last_child = none;
     graft.child_count = 0; graft.active = false;

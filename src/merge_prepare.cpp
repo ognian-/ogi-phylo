@@ -1,3 +1,4 @@
+#include <ogi/magic/cstddef.hpp>
 #include <ogi_phylo/merge_prepare.hpp>
 #include "merge_projection.hpp"
 #include "merge_selection.hpp"
@@ -13,7 +14,7 @@ bool overlap(const void* a, uint64_t size, const void* b, uint64_t other) noexce
   return x <= y ? y - x < size : x - y < other;
 }
 bool finite(float value) noexcept {
-  uint32_t bits{}; memcpy(&bits, &value, sizeof(bits)); return (bits & 0x7f800000U) != 0x7f800000U;
+  uint32_t bits{}; ogi::magic::memcpy(&bits, &value, sizeof(bits)); return (bits & 0x7f800000U) != 0x7f800000U;
 }
 bool selected_node_supported(const graph& g, uint64_t id, error& err) noexcept {
   const auto& node = g.nodes[id];

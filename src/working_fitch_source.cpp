@@ -1,15 +1,11 @@
 #include "working_fitch_internal.hpp"
-#include <time.h>
 
 namespace ogi_phylo::working_fitch_detail {
 namespace {
 bool add(uint64_t& value,uint64_t count,error& err) noexcept {
   return checked_add(value,count,value)||fail(err,errc::overflow,count,"source cohort accounting overflows");
 }
-uint64_t now() noexcept {
-  timespec value{};return !::clock_gettime(CLOCK_MONOTONIC,&value)?
-    uint64_t(value.tv_sec)*1000000000ULL+uint64_t(value.tv_nsec):0;
-}
+uint64_t now() noexcept {return clock_ns();}
 uint64_t payload(uint64_t a,uint64_t count) noexcept {
   uint64_t bytes{};return checked_mul(count,sizeof(uint64_t),bytes)&&checked_add(a,bytes,a)?a:__UINT64_MAX__;
 }

@@ -1,14 +1,12 @@
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/sampling_view.hpp>
+#include <ogi/c_string_build.hpp>
+#include <ogi/io/protobuf_writer.hpp>
 #include "native_writer_internal.hpp"
 
 namespace ogi_phylo {
 namespace {
-uint64_t varint_size(uint64_t value) noexcept {
-  uint64_t count = 1;
-  while (value > 127) { value >>= 7; ++count; }
-  return count;
-}
+using ogi::io::protobuf::varint_size;
 uint64_t scalar_size(uint64_t value) noexcept { return 1 + varint_size(value); }
 bool add_size(uint64_t& value, uint64_t count, error& err) noexcept {
   return checked_add(value, count, value) || fail(err, errc::overflow, 0, "protobuf output size overflow");
@@ -111,7 +109,7 @@ template<class Projection>
 bool save_projection(const Projection& projection, const char* path, memory_budget& memory,
                      error& err, native_save_metrics& metrics,
                      const root_genome_boundary* external_boundary, uint64_t byte_limit,
-                     uint64_t* measured = nullptr) noexcept {
+                     uint64_t* measured = nullptr, char* temporary = nullptr) noexcept {
   const auto& g = projection.source;
   if (!projection.ready() || (!measured && (!path || !*path)) || projection.nodes() > uint64_t(__INT64_MAX__) ||
       projection.edges() > uint64_t(__INT64_MAX__) || !valid_text(g, g.reference_sequence) ||
@@ -142,7 +140,14 @@ bool save_projection(const Projection& projection, const char* path, memory_budg
   };
   ogi::io::prepared_output prepared{};
   writer out{memory, err, metrics, prepared, byte_limit};
-  if (!measured && !out.open(path)) return false;
+  if (!measured) {
+    if (temporary) {
+      if (!out.prepare()) return false;
+      if (prepared.create_temporary(path, temporary))
+        return fail(err, errc::io, 0, "cannot create native output temporary");
+      if (!out.attach()) return false;
+    } else if (!out.open(path)) return false;
+  }
   for (uint64_t i = 0; i < projection.edges(); ++i) {
     const edge* payload{}; uint64_t parent{}, child{};
     if (!projection.edge_at(i, payload, parent, child, err)) return false;
@@ -168,7 +173,7 @@ bool save_projection(const Projection& projection, const char* path, memory_budg
       const auto& m = g.mutations[e.mutation_begin + j]; uint64_t nested{};
       if (!mutation_size(g, m, nested, err) || !write_mutation(out, g, m, nested)) return false;
     }
-    uint32_t bits{}; memcpy(&bits, &e.weight, sizeof(bits));
+    const auto bits=ogi::bit_cast<uint32_t>(e.weight);
     if (!out.byte((6 << 3) | 5)) return false;
     for (unsigned shift = 0; shift < 32; shift += 8) if (!out.byte(uint8_t(bits >> shift))) return false;
   }
@@ -214,17 +219,22 @@ bool save_projection(const Projection& projection, const char* path, memory_budg
     *measured = counted_bytes;
     return true;
   }
-  return (!g.reference_id.size || write_text(out, g, 3, g.reference_id)) && write_text(out, g, 4, g.reference_sequence) && out.finish();
+  if ((!g.reference_id.size || write_text(out, g, 3, g.reference_id)) &&
+      write_text(out, g, 4, g.reference_sequence) && out.finish()) {
+    return !temporary || !prepared.publish_no_replace() ||
+      fail(err, errc::io, 0, "cannot exclusively publish native output");
+  }
+  return false;
 }
 
 template<class Projection>
 bool measured_save(const Projection& projection, const char* path, memory_budget& memory,
                    error& err, native_save_metrics& metrics,
                    const root_genome_boundary* external_boundary = nullptr,
-                   uint64_t byte_limit = __UINT64_MAX__) noexcept {
+                   uint64_t byte_limit = __UINT64_MAX__, char* temporary = nullptr) noexcept {
   metrics = {};
   const auto begin = clock_ns(), allocations = memory.allocation_count(), copies = memory.tracked_copy_bytes();
-  const auto saved = save_projection(projection, path, memory, err, metrics, external_boundary, byte_limit);
+  const auto saved = save_projection(projection, path, memory, err, metrics, external_boundary, byte_limit, nullptr, temporary);
   metrics.allocations = memory.allocation_count() - allocations;
   metrics.tracked_copy_bytes = memory.tracked_copy_bytes() - copies;
   metrics.total_ns = clock_ns() - begin;
@@ -239,6 +249,20 @@ bool save_native(const graph& g, const char* path, memory_budget& memory, error&
 bool save_native_bounded(const graph& g, const char* path, uint64_t byte_limit,
                          memory_budget& memory, error& err, native_save_metrics& metrics) noexcept {
   return measured_save(owned_projection{g}, path, memory, err, metrics, nullptr, byte_limit);
+}
+bool save_native_bounded_atomic(const graph& g, const char* path, uint64_t byte_limit,
+                               memory_budget& memory, error& err, native_save_metrics& metrics) noexcept {
+  if (!path || !*path) {
+    metrics = {};
+    return fail(err, errc::invalid_graph, 0, "native output requires a destination path");
+  }
+  char temporary[4096];
+  const ogi::string_view fragments[]{path, ".XXXXXX"};
+  if (!ogi::try_build_c_string(temporary, sizeof(temporary), fragments, 2)) {
+    metrics = {};
+    return fail(err, errc::overflow, 0, "native temporary output path is too long");
+  }
+  return measured_save(owned_projection{g}, path, memory, err, metrics, nullptr, byte_limit, temporary);
 }
 bool measure_native(const graph& g, uint64_t byte_limit, uint64_t& bytes, error& err) noexcept {
   err = {};

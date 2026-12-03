@@ -2,7 +2,9 @@
 
 #include <ogi_phylo/base.hpp>
 #include <ogi/chain.hpp>
+#ifndef OGI_PHYLO_CHAIN_ONLY
 #include <ogi/experimental/cdra.hpp>
+#endif
 
 namespace ogi_phylo {
 
@@ -17,17 +19,21 @@ struct graph_metrics {
 struct storage_block {
   void* data{};
   uint64_t bytes{};
+#ifndef OGI_PHYLO_CHAIN_ONLY
   ogi::experimental::cdra_region token{};
+#endif
 };
 class storage_pool {
-  using cdra_type = ogi::experimental::cooperative_dyadic_region_allocator<32, 12>;
   memory_budget* memory_{};
+#ifndef OGI_PHYLO_CHAIN_ONLY
+  using cdra_type = ogi::experimental::cooperative_dyadic_region_allocator<32, 12>;
   storage_backend backend_{storage_backend::chain};
   cdra_type cdra_{};
   void* arena_{};
   void* metadata_{};
+#endif
  public:
-  // malloc/header alignment and every CDRA leaf both meet this guarantee.
+  // Both storage backends provide this minimum alignment.
   static constexpr size_t minimum_alignment = 16;
   graph_metrics metrics{};
   ~storage_pool();

@@ -9,70 +9,41 @@
 
 #include <ogi_phylo/larch3_workspace.hpp>
 #include <ogi_phylo/save_native.hpp>
-#include <ogi/coro/stop_token.hpp>
-#include <errno.h>
-#include <pthread.h>
-#include <sched.h>
-#include <string.h>
-#include <sys/resource.h>
-#include <sys/stat.h>
-#include <unistd.h>
+#include <ogi/c_string_build.hpp>
+#include <ogi/coro/deadline_stop.hpp>
+#include <ogi/io/file_path.hpp>
+#include <ogi/io/json_writer.hpp>
+#include <ogi/io/owned_buffered_fd_sink.hpp>
+#include <ogi/io/prepared_output.hpp>
+#include <ogi/platform/affinity.hpp>
+#include <ogi/sha256.hpp>
 
 namespace ogi_phylo::larch3::plateau {
-namespace {
-constexpr uint32_t sha_rounds[]{
-  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
-  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
-  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
-  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
-  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
-  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
-  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
-  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
-};
-constexpr uint32_t rotr(uint32_t value,unsigned shift) noexcept {
-  return (value>>shift)|(value<<(32-shift));
-}
-} // namespace
-
 uint64_t worker_seed(uint64_t seed,uint64_t lane,uint64_t attempt) noexcept {
   if(!lane&&!attempt)return seed;
-  // Three uint64 decimal fields and separators fit SHA-256's two-block case.
-  uint8_t input[128]{};
-  const size_t size=static_cast<size_t>(snprintf(reinterpret_cast<char*>(input),sizeof(input),
-    "%llu:worker:%llu:%llu",static_cast<unsigned long long>(seed),
-    static_cast<unsigned long long>(lane),static_cast<unsigned long long>(attempt)));
-  const size_t padded=size<56?64:128;
-  input[size]=0x80;
-  input[padded-2]=uint8_t(size>>5);
-  input[padded-1]=uint8_t(size<<3);
-  uint32_t state[]{0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19};
-  for(size_t offset=0;offset<padded;offset+=64){
-    uint32_t words[64]{};
-    for(size_t i=0;i<16;++i){
-      const auto* p=input+offset+i*4;
-      words[i]=(uint32_t(p[0])<<24)|(uint32_t(p[1])<<16)|(uint32_t(p[2])<<8)|p[3];
-    }
-    for(size_t i=16;i<64;++i){
-      const auto x=words[i-15],y=words[i-2];
-      words[i]=words[i-16]+(rotr(x,7)^rotr(x,18)^(x>>3))+words[i-7]+(rotr(y,17)^rotr(y,19)^(y>>10));
-    }
-    auto a=state[0],b=state[1],c=state[2],d=state[3],e=state[4],f=state[5],g=state[6],h=state[7];
-    for(size_t i=0;i<64;++i){
-      const auto t1=h+(rotr(e,6)^rotr(e,11)^rotr(e,25))+((e&f)^(~e&g))+sha_rounds[i]+words[i];
-      const auto t2=(rotr(a,2)^rotr(a,13)^rotr(a,22))+((a&b)^(a&c)^(b&c));
-      h=g;g=f;f=e;e=d+t1;d=c;c=b;b=a;a=t1+t2;
-    }
-    state[0]+=a;state[1]+=b;state[2]+=c;state[3]+=d;
-    state[4]+=e;state[5]+=f;state[6]+=g;state[7]+=h;
-  }
-  return (uint64_t(state[0])<<32)|state[1];
+  char seed_digits[20],lane_digits[20],attempt_digits[20];
+  const auto seed_size=ogi::try_format_decimal_u64(seed_digits,sizeof(seed_digits),seed);
+  const auto lane_size=ogi::try_format_decimal_u64(lane_digits,sizeof(lane_digits),lane);
+  const auto attempt_size=ogi::try_format_decimal_u64(attempt_digits,sizeof(attempt_digits),attempt);
+  if(!seed_size||!lane_size||!attempt_size)ogi::trap();
+  const ogi::string_view fields[]{
+    {seed_digits,*seed_size},":worker:",{lane_digits,*lane_size},":",{attempt_digits,*attempt_size}
+  };
+  char input[70];
+  const auto size=ogi::try_build_c_string(input,sizeof(input),fields,sizeof(fields)/sizeof(fields[0]));
+  ogi::sha256_digest hash{};
+  if(!size||!ogi::sha256({reinterpret_cast<const uint8_t*>(input),*size},hash))ogi::trap();
+  uint64_t value{};
+  for(size_t i=0;i<8;++i)value=(value<<8)|hash.bytes[i];
+  return value;
 }
 } // namespace ogi_phylo::larch3::plateau
 
 namespace ogi_phylo::larch3 {
 namespace {
 using namespace plateau;
+using ogi::io::byte_sink;
+using ogi::io::json_writer;
 constexpr uint64_t mib=uint64_t{1}<<20,ns=1000000000;
 constexpr uint64_t no_score=__UINT64_MAX__;
 constexpr uint64_t normal_work=40000000,full_work=600000000000;
@@ -83,126 +54,44 @@ using path_buffer=char[path_capacity];
 uint64_t low(uint64_t a,uint64_t b) noexcept {return a<b?a:b;}
 uint64_t high(uint64_t a,uint64_t b) noexcept {return a>b?a:b;}
 
-bool run_path(path_buffer& path,const char* dir,const char* name,error& err) noexcept {
-  const auto n=snprintf(path,sizeof(path),"%s/%s",dir,name);
-  return (n>=0&&size_t(n)<sizeof(path))||fail(err,errc::overflow,0,"optimization output path too long");
+bool run_path(path_buffer& path,ogi::string_view dir,ogi::string_view name,error& err) noexcept {
+  const ogi::string_view segments[]{dir,"/",name};
+  return bool(ogi::try_build_c_string(path,sizeof(path),segments,3))||
+    fail(err,errc::overflow,0,"optimization output path too long");
 }
 
-bool json_string(FILE* file,const char* value) noexcept {
-  if(fputc('"',file)==EOF)return false;
-  for(auto p=reinterpret_cast<const unsigned char*>(value);*p;++p){
-    if(*p=='"'||*p=='\\'){
-      if(fputc('\\',file)==EOF||fputc(*p,file)==EOF)return false;
-    }else if(*p<32){
-      if(fprintf(file,"\\u%04x",unsigned(*p))<0)return false;
-    }else if(fputc(*p,file)==EOF)return false;
-  }
-  return fputc('"',file)!=EOF;
-}
-
-struct logical_core {int package{},core{};};
-bool cpu_topology(int cpu,logical_core& identity) noexcept {
-  char path[128];
-  const auto field=[&](const char* name,int& value) noexcept {
-    const auto n=snprintf(path,sizeof(path),"/sys/devices/system/cpu/cpu%d/topology/%s",cpu,name);
-    if(n<0||size_t(n)>=sizeof(path))return false;
-    auto* f=fopen(path,"r");if(!f)return false;
-    const bool read=fscanf(f,"%d",&value)==1;
-    return fclose(f)==0&&read;
-  };
-  return field("physical_package_id",identity.package)&&field("core_id",identity.core);
+bool numbered_path(path_buffer& path,const char* dir,ogi::string_view prefix,uint64_t value,
+    ogi::string_view suffix,error& err) noexcept {
+  char digits[20];
+  const auto size=ogi::try_format_decimal_u64_padded(digits,sizeof(digits),value,6);
+  if(!size)return fail(err,errc::overflow,value,"optimization file number too long");
+  const ogi::string_view segments[]{dir,"/",prefix,{digits,*size},suffix};
+  return bool(ogi::try_build_c_string(path,sizeof(path),segments,5))||
+    fail(err,errc::overflow,0,"optimization output path too long");
 }
 
 bool choose_cpus(const plateau_options& options,int (&cpus)[4],error& err) noexcept {
-  cpu_set_t allowed;
-  CPU_ZERO(&allowed);
-  if(sched_getaffinity(0,sizeof(allowed),&allowed)!=0)
+  ogi::platform::cpu_mask allowed;
+  if(ogi::platform::read_current_affinity(allowed)!=0)
     return fail(err,errc::io,0,"could not inspect available CPUs");
-  logical_core chosen[4]{};unsigned used{};
-  for(int index=0;used<4&&index<(options.explicit_cpu_list?4:CPU_SETSIZE);++index){
-    const auto cpu=options.explicit_cpu_list?int(options.cpus[index]):index;
-    logical_core id{};
-    bool usable=CPU_ISSET(cpu,&allowed)&&cpu_topology(cpu,id);
+  ogi::platform::cpu_topology chosen[4]{};unsigned used{};
+  const auto limit=options.explicit_cpu_list?4u:unsigned(ogi::platform::cpu_mask::cpu_limit);
+  for(unsigned index=0;used<4&&index<limit;++index){
+    const auto cpu=options.explicit_cpu_list?options.cpus[index]:index;
+    ogi::platform::cpu_topology id{};
+    bool usable=allowed.contains(cpu)&&ogi::platform::read_cpu_topology(cpu,id)==0;
     for(unsigned j=0;usable&&j<used;++j)
       usable=id.package!=chosen[j].package||id.core!=chosen[j].core;
-    if(usable){chosen[used]=id;cpus[used++]=cpu;}
-    else if(options.explicit_cpu_list)return fail(err,errc::invalid_graph,unsigned(cpu),"select available CPUs on distinct physical cores");
+    if(usable){chosen[used]=id;cpus[used++]=int(cpu);}
+    else if(options.explicit_cpu_list)return fail(err,errc::invalid_graph,cpu,"select available CPUs on distinct physical cores");
   }
   return used==4||fail(err,errc::resource_limit,used,"optimization requires four available physical cores");
 }
 
-class owner_affinity {
-  cpu_set_t saved_{};
-  bool bound_{};
- public:
-  owner_affinity()=default;
-  owner_affinity(const owner_affinity&)=delete;
-  ~owner_affinity(){if(bound_)(void)sched_setaffinity(0,sizeof(saved_),&saved_);}
-
-  bool bind(int cpu,error& err) noexcept {
-    cpu_set_t owner;
-    CPU_ZERO(&owner);CPU_SET(cpu,&owner);
-    if(sched_getaffinity(0,sizeof(saved_),&saved_)!=0||sched_setaffinity(0,sizeof(owner),&owner)!=0)
-      return fail(err,errc::io,unsigned(cpu),"could not pin the retained optimizer to its owner CPU");
-    bound_=true;
-    return true;
-  }
-};
-
-// Every owner call also observes its operation-specific work caps. This
-// watchdog handles expiry during a cooperative native kernel or local search.
-class deadline_stop {
-  pthread_mutex_t lock_=PTHREAD_MUTEX_INITIALIZER;
-  pthread_cond_t cv_{};
-  pthread_t thread_{};
-  timespec until_{};
-  ogi::stop_source stop_{};
-  bool condition_{},started_{},done_{};
-  static void* watch(void* data) noexcept {
-    auto& self=*static_cast<deadline_stop*>(data);
-    pthread_mutex_lock(&self.lock_);
-    int status{};
-    while(!self.done_&&!status)status=pthread_cond_timedwait(&self.cv_,&self.lock_,&self.until_);
-    const bool expired=!self.done_;
-    pthread_mutex_unlock(&self.lock_);
-    if(expired)(void)self.stop_.request_stop();
-    return nullptr;
-  }
- public:
-  deadline_stop()=default;
-  deadline_stop(const deadline_stop&)=delete;
-  ~deadline_stop(){
-    if(started_){
-      pthread_mutex_lock(&lock_);done_=true;pthread_cond_signal(&cv_);pthread_mutex_unlock(&lock_);
-      pthread_join(thread_,nullptr);
-    }
-    if(condition_)pthread_cond_destroy(&cv_);
-    pthread_mutex_destroy(&lock_);
-  }
-  bool start(uint64_t end,error& err) noexcept {
-    until_={time_t(end/ns),long(end%ns)};
-    pthread_condattr_t cond_attr;
-    auto status=pthread_condattr_init(&cond_attr);
-    if(!status){
-      status=pthread_condattr_setclock(&cond_attr,CLOCK_MONOTONIC);
-      if(!status)status=pthread_cond_init(&cv_,&cond_attr);
-      pthread_condattr_destroy(&cond_attr);
-    }
-    if(status)return fail(err,errc::resource_limit,unsigned(status),"could not create optimization deadline condition");
-    condition_=true;
-    pthread_attr_t attr;
-    status=pthread_attr_init(&attr);
-    if(!status){
-      status=pthread_attr_setstacksize(&attr,256*1024);
-      if(!status)status=pthread_create(&thread_,&attr,watch,this);
-      pthread_attr_destroy(&attr);
-    }
-    if(status)return fail(err,errc::resource_limit,unsigned(status),"could not start optimization deadline watcher");
-    started_=true;
-    return true;
-  }
-  ogi::stop_token token() noexcept {return stop_.get_token();}
-};
+bool start_deadline(ogi::deadline_stop& timer,uint64_t end,error& err) noexcept {
+  const auto status=timer.start({int64_t(end/ns),int32_t(end%ns)});
+  return !status||fail(err,errc::resource_limit,unsigned(status),"could not start optimization deadline watcher");
+}
 
 workspace_options owner_options(uint64_t bytes,ogi::stop_token stop) noexcept {
   workspace_options options{};
@@ -252,44 +141,50 @@ struct job_result {
   bool complete{};
 };
 
+bool save_checkpoint(workspace& space,object_handle handle,const char* path,memory_budget& writer,
+    native_save_metrics& metrics,error& err) noexcept {
+  const auto* graph=space.graph_view(handle,err);
+  return graph&&save_native_bounded_atomic(*graph,path,__UINT64_MAX__,writer,err,metrics);
+}
+
 struct output_state {
   const char* dir{};
-  FILE* ledger{};
+  uint8_t ledger_bytes[16*1024]{};
+  ogi::io::owned_buffered_fd_sink ledger{};
   uint64_t best_total{no_score},best_ua{};
   bool have_best{};
   path_buffer best{};
   uint64_t serial{},last_chart_ns{},neutral_retained{};
-  ~output_state(){if(ledger)fclose(ledger);}
+
+  byte_sink ledger_sink() noexcept {return ogi::io::buffered_writer_sink(ledger);}
 
   bool begin(error& err) noexcept {
     path_buffer name{};
     if(!run_path(name,dir,"LEDGER.jsonl",err))return false;
-    ledger=fopen(name,"wx");
-    return ledger||fail(err,errc::io,0,"could not create optimization ledger");
+    return (!ledger.open_exclusive(name,0600)&&!ledger.bind_buffer({ledger_bytes,sizeof(ledger_bytes)}))||
+      fail(err,errc::io,0,"could not create optimization ledger");
   }
 
   bool remember(const char* candidate,uint64_t total,uint64_t ua,error& err) noexcept {
     if(have_best&&total>=best_total)return true;
-    const auto length=strlen(candidate);
-    if(length>=sizeof(best)||ua>total)return fail(err,errc::invalid_graph,total,"invalid best checked candidate");
-    memcpy(best,candidate,length+1);
+    const ogi::string_view path[]{candidate};
+    if(ua>total||!ogi::try_build_c_string(best,sizeof(best),path,1))
+      return fail(err,errc::invalid_graph,total,"invalid best checked candidate");
     best_total=total;best_ua=ua;have_best=true;
     return true;
   }
 
   bool checkpoint(plateau_owner& owner,const plateau_tree& witness,error& err) noexcept {
     if(have_best&&witness.total>=best_total)return true;
-    char name[64];
-    snprintf(name,sizeof(name),"checkpoint-%06llu.pb",static_cast<unsigned long long>(owner.generation()));
-    path_buffer file{};if(!run_path(file,dir,name,err))return false;
+    path_buffer file{};
+    if(!numbered_path(file,dir,"checkpoint-",owner.generation(),".pb",err))return false;
     memory_budget writer{4*mib};native_save_metrics metrics{};
-    if(!owner.space().save_graph(witness.handle,file,writer,err,metrics))return false;
+    if(!save_checkpoint(owner.space(),witness.handle,file,writer,metrics,err))return false;
     return remember(file,witness.total,witness.ua,err);
   }
 
   bool clean_ledger(error& err) noexcept {
-    const int status=fclose(ledger);ledger=nullptr;
-    return !status||fail(err,errc::io,0,"could not close optimization ledger");
+    return !ledger.finish()||fail(err,errc::io,0,"could not close optimization ledger");
   }
 };
 
@@ -299,8 +194,10 @@ bool offer_file(plateau_owner& owner,output_state& output,const char* path,uint6
   const auto current=owner.exact_total();
   const bool neutral=total>=current;
   if(neutral&&(total-current>4||output.neutral_retained>=16)){
-    return fprintf(output.ledger,"{\"event\":\"enrichment-offer-screened\",\"TOTAL\":%llu,\"reason\":\"retention_allowance\"}\n",
-      static_cast<unsigned long long>(total))>=0||fail(err,errc::io,0,"could not write enrichment admission report");
+    json_writer record{output.ledger_sink()};
+    record.object().field("event","enrichment-offer-screened").field("TOTAL",total)
+      .field("reason","retention_allowance").end();
+    return record.finish_line(false)||fail(err,errc::io,0,"could not write enrichment admission report");
   }
   if(clock_ns()>=end)return fail(err,errc::resource_limit,0,"enrichment admission reached its deadline");
   const auto began=clock_ns();
@@ -314,11 +211,11 @@ bool offer_file(plateau_owner& owner,output_state& output,const char* path,uint6
   err={};
   if(receipt.verified&&(receipt.best_total!=total||receipt.best_ua!=ua))
     return fail(err,errc::invalid_graph,total,"producer and admission checks disagree");
-  if(fprintf(output.ledger,"{\"event\":\"enrichment-offer\",\"TOTAL\":%llu,\"actual_UA\":%llu,"
-     "\"admitted\":%s,\"unchanged\":%s,\"pending\":%s,\"refusal\":%u,\"generation\":%llu}\n",
-     static_cast<unsigned long long>(total),static_cast<unsigned long long>(ua),receipt.accepted?"true":"false",
-     receipt.unchanged?"true":"false",receipt.pending?"true":"false",static_cast<unsigned>(refusal),
-     static_cast<unsigned long long>(owner.generation()))<0)
+  json_writer record{output.ledger_sink()};
+  record.object().field("event","enrichment-offer").field("TOTAL",total).field("actual_UA",ua)
+    .field("admitted",receipt.accepted).field("unchanged",receipt.unchanged).field("pending",receipt.pending)
+    .field("refusal",unsigned(refusal)).field("generation",owner.generation()).end();
+  if(!record.finish_line(false))
     return fail(err,errc::io,0,"could not write enrichment admission report");
   const bool settled=owner.settle(end,err);
   if(receipt.accepted){
@@ -337,8 +234,8 @@ bool stage_pairs_or_pure(plateau_owner& owner,output_state& output,const graph& 
   memory_budget scratch{scratch_bytes},staging{staging_bytes},verified_bytes{bytes-scratch_bytes-staging_bytes-writer_bytes};
   graph candidate;
   const load_options limits{.memory=&verified_bytes,.max_nodes=source_nodes,.max_edges=source_edges};
-  deadline_stop cancellation;
-  if(!cancellation.start(producer_end,err))return false;
+  ogi::deadline_stop cancellation;
+  if(!start_deadline(cancellation,producer_end,err))return false;
   const auto start=clock_ns();
   if(start>=producer_end){job.stop="time_budget";return true;}
   uint64_t total{},ua{};bool verified{},success{};
@@ -364,11 +261,11 @@ bool stage_pairs_or_pure(plateau_owner& owner,output_state& output,const graph& 
   err={};
   if(!verified)return true;
   ++job.offers;
-  char name[64];
-  snprintf(name,sizeof(name),"enrichment-%06llu.pb",static_cast<unsigned long long>(output.serial));
-  path_buffer path{};if(!run_path(path,output.dir,name,err))return false;
+  path_buffer path{};
+  if(!numbered_path(path,output.dir,"enrichment-",output.serial,".pb",err))return false;
   memory_budget writer{writer_bytes};
-  if(!save_native(candidate,path,writer,err))return false;
+  native_save_metrics saved{};
+  if(!save_native_bounded_atomic(candidate,path,__UINT64_MAX__,writer,err,saved))return false;
   return offer_file(owner,output,path,total,ua,search_end,job.complete,err);
 }
 
@@ -387,11 +284,10 @@ bool stage_regions(plateau_owner& owner,output_state& output,const graph& basis,
     uint64_t bytes,uint64_t producer_end,uint64_t search_end,uint64_t seed,bool deep,unsigned neutral,
     job_result& job,error& err) noexcept {
   const auto* source=owner.space().graph_view(owner.source(),err);if(!source)return false;
-  char name[64];
-  snprintf(name,sizeof(name),"regional-%06llu",static_cast<unsigned long long>(output.serial));
-  path_buffer prefix{};if(!run_path(prefix,output.dir,name,err))return false;
-  deadline_stop cancellation;
-  if(!cancellation.start(producer_end,err))return false;
+  path_buffer prefix{};
+  if(!numbered_path(prefix,output.dir,"regional-",output.serial,{},err))return false;
+  ogi::deadline_stop cancellation;
+  if(!start_deadline(cancellation,producer_end,err))return false;
   plateau_region_result result{};
   const plateau_region_options options{.prefix=prefix,.memory_bytes=bytes,.deadline_ns=producer_end,.seed=seed,
     .neutrals=neutral,.geometry_plan=deep};
@@ -413,17 +309,15 @@ bool stage_regions(plateau_owner& owner,output_state& output,const graph& basis,
   return true;
 }
 
-bool write_job(FILE* file,const menu_item& item,uint64_t generation,uint64_t total,
+bool write_job(byte_sink sink,const menu_item& item,uint64_t generation,uint64_t total,
     const job_result& job,uint64_t began,error& err) noexcept {
-  return (fprintf(file,"{\"event\":\"enrichment-job\",\"kind\":\"%s\",\"depth\":%d,\"generation\":%llu,"
-    "\"input_TOTAL\":%llu,\"complete\":%s,\"stop\":\"%s\",\"work\":%llu,\"publication_work\":%llu,"
-    "\"trials\":%llu,\"selected\":%llu,\"attempted_targets\":%llu,\"offers\":%llu,\"wall_ns\":%llu}\n",
-    producer_name(item.kind),item.depth,static_cast<unsigned long long>(generation),static_cast<unsigned long long>(total),
-    job.complete?"true":"false",job.stop,static_cast<unsigned long long>(job.work),
-    static_cast<unsigned long long>(job.publication_work),static_cast<unsigned long long>(job.trials),
-    static_cast<unsigned long long>(job.selected),static_cast<unsigned long long>(job.attempted),
-    static_cast<unsigned long long>(job.offers),static_cast<unsigned long long>(clock_ns()-began))>=0&&fflush(file)==0)
-    ||fail(err,errc::io,0,"could not write optimization job receipt");
+  json_writer record{sink};
+  record.object().field("event","enrichment-job").field("kind",producer_name(item.kind))
+    .field("depth",unsigned(item.depth)).field("generation",generation).field("input_TOTAL",total)
+    .field("complete",job.complete).field("stop",job.stop).field("work",job.work)
+    .field("publication_work",job.publication_work).field("trials",job.trials).field("selected",job.selected)
+    .field("attempted_targets",job.attempted).field("offers",job.offers).field("wall_ns",clock_ns()-began).end();
+  return record.finish_line()||fail(err,errc::io,0,"could not write optimization job receipt");
 }
 
 const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end,uint64_t bytes,uint64_t seed,
@@ -456,17 +350,18 @@ const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end
         const unsigned neutral=current.total!=neutral_at;neutral_at=current.total;
         okay=stage_regions(owner,output,*basis,current,bytes,producer_end,search_end,seed+output.serial,deep,neutral,job,err);
       }else okay=stage_pairs_or_pure(owner,output,*basis,item,bytes,work,producer_end,search_end,job,err);
-      if(!write_job(output.ledger,item,job_generation,current.total,job,now,err))return "ledger_failed";
+      if(!write_job(output.ledger_sink(),item,job_generation,current.total,job,now,err))return "ledger_failed";
       if(!okay||!owner.exact())return "enrichment_repair_incomplete";
       complete=complete&&job.complete;
       if(owner.exact_total()<opening.total){complete=false;break;}
     }
     ++rounds;
-    if(fprintf(output.ledger,"{\"event\":\"plateau-enrichment-round\",\"round\":%llu,\"start_generation\":%llu,"
-        "\"end_generation\":%llu,\"start_TOTAL\":%llu,\"end_TOTAL\":%llu,\"menu_complete\":%s}\n",
-        static_cast<unsigned long long>(rounds),static_cast<unsigned long long>(generation),
-        static_cast<unsigned long long>(owner.generation()),static_cast<unsigned long long>(opening.total),
-        static_cast<unsigned long long>(owner.exact_total()),complete?"true":"false")<0||fflush(output.ledger)!=0){
+    json_writer record{output.ledger_sink()};
+    record.object().field("event","plateau-enrichment-round").field("round",rounds)
+      .field("start_generation",generation).field("end_generation",owner.generation())
+      .field("start_TOTAL",opening.total).field("end_TOTAL",owner.exact_total())
+      .field("menu_complete",complete).end();
+    if(!record.finish_line()){
       fail(err,errc::io,0,"could not write enrichment round receipt");return "ledger_failed";
     }
     if(owner.generation()!=generation)continue;
@@ -484,45 +379,52 @@ struct run_result {
   bool have_source{},exact{},qualified{};
 };
 
-bool write_tree(FILE* file,const char* path,uint64_t total,uint64_t ua) noexcept {
-  return fputs("{\"witness\":{\"path\":",file)>=0&&json_string(file,path)&&
-    fprintf(file,"},\"score\":{\"TOTAL\":%llu,\"actual_UA\":%llu}}",
-      static_cast<unsigned long long>(total),static_cast<unsigned long long>(ua))>=0;
+void write_tree(json_writer& json,const char* path,uint64_t total,uint64_t ua) noexcept {
+  json.object().key("witness").object().field("path",path).end()
+    .key("score").object().field("TOTAL",total).field("actual_UA",ua).end().end();
 }
 
 bool write_result(const output_state& out,const run_result& result,const plateau_options& options,
     const int (&cpus)[4],const path_buffer& source,const path_buffer& witness,int code,error& err) noexcept {
   path_buffer name{},temporary{};
-  if(!run_path(name,out.dir,"RESULT.json",err)||!run_path(temporary,out.dir,".RESULT.json.partial",err))return false;
-  FILE* file=fopen(temporary,"wx");if(!file)return fail(err,errc::io,0,"could not create optimization result");
-  const auto u=[](uint64_t n) noexcept{return static_cast<unsigned long long>(n);};
-  bool okay=fprintf(file,"{\n\"status\":\"%s\",\"controller\":\"native\",\"optimizer_stop\":\"%s\","
-    "\"wall_ns\":%llu,\"generation\":%llu,\"terminal_chart_exact\":%s,\"plateau\":{\"status\":\"%s\",\"rounds\":%llu},"
-    "\n\"settings\":{\"cpus\":[%d,%d,%d,%d],\"memory_mib\":%llu,\"seed\":%llu,\"spr_seconds\":%llu,\"seconds\":%llu},"
-    "\n\"handoff\":",code==2?"failed":"checked",result.stop,u(result.elapsed),u(result.generation),result.exact?"true":"false",
-    result.qualified?"qualified":"unresolved",u(result.rounds),cpus[0],cpus[1],cpus[2],cpus[3],u(options.memory_mib),
-    u(options.seed),u(options.spr_seconds),u(options.seconds))>=0;
+  if(!run_path(name,out.dir,"RESULT.json",err)||!run_path(temporary,out.dir,".RESULT.json.XXXXXX",err))return false;
+  uint8_t bytes[16*1024];
+  ogi::io::prepared_output file{};
+  if(file.create_temporary(name,temporary)||file.bind_buffer({bytes,sizeof(bytes)}))
+    return fail(err,errc::io,0,"could not create optimization result");
+  json_writer json{ogi::io::buffered_writer_sink(file)};
+  json.object().field("status",code==2?"failed":"checked").field("controller","native")
+    .field("optimizer_stop",result.stop).field("wall_ns",result.elapsed).field("generation",result.generation)
+    .field("terminal_chart_exact",result.exact).key("plateau").object()
+    .field("status",result.qualified?"qualified":"unresolved").field("rounds",result.rounds).end()
+    .key("settings").object().key("cpus").array();
+  for(auto cpu:cpus)json.number(unsigned(cpu));
+  json.end().field("memory_mib",options.memory_mib).field("seed",options.seed)
+    .field("spr_seconds",options.spr_seconds).field("seconds",options.seconds).end();
+
+  json.key("handoff");
   const auto& spr=result.spr;
-  if(result.handoff!=no_score)okay=okay&&fprintf(file,"{\"latest_exact_total\":%llu,\"reason\":\"%s\",\"issued\":%llu,"
-    "\"checked\":%llu,\"native_capped\":%llu,\"worker_censored\":%llu,\"worker_failed\":%llu,\"completed_drift\":%llu,"
-    "\"offers_admitted\":%llu,\"offers_refused\":%llu,\"offers_deferred\":%llu,\"neutral_retained\":%llu,\"waves\":%llu}",
-    u(result.handoff),spr.reason,u(spr.issued),u(spr.checked),u(spr.native_capped),u(spr.worker_censored),u(spr.worker_failed),
-    u(spr.completed_drift),u(spr.offers_admitted),u(spr.offers_refused),u(spr.offers_deferred),u(spr.neutral_retained),u(spr.waves))>=0;
-  else okay=okay&&fputs("null",file)>=0;
-  okay=okay&&fputs(",\n\"terminal_chart\":",file)>=0;
-  if(result.exact)okay=okay&&write_tree(file,witness,result.terminal.total,result.terminal.ua);
-  else okay=okay&&fputs("null",file)>=0;
-  okay=okay&&fputs(",\n\"best_checked\":",file)>=0;
-  if(out.have_best)okay=okay&&write_tree(file,out.best,out.best_total,out.best_ua);
-  else okay=okay&&fputs("null",file)>=0;
-  okay=okay&&fputs(",\n\"source\":",file)>=0;
-  if(result.have_source)okay=okay&&fputs("{\"path\":",file)>=0&&json_string(file,source)&&fputc('}',file)!=EOF;
-  else okay=okay&&fputs("null",file)>=0;
-  okay=okay&&fputs("\n}\n",file)>=0;
-  if(fclose(file)!=0)okay=false;
-  if(okay)okay=link(temporary,name)==0;
-  unlink(temporary);
-  return okay||fail(err,errc::io,0,"could not publish optimization result");
+  if(result.handoff!=no_score){
+    json.object().field("latest_exact_total",result.handoff).field("reason",spr.reason)
+      .field("issued",spr.issued).field("checked",spr.checked).field("native_capped",spr.native_capped)
+      .field("worker_censored",spr.worker_censored).field("worker_failed",spr.worker_failed)
+      .field("completed_drift",spr.completed_drift).field("offers_admitted",spr.offers_admitted)
+      .field("offers_refused",spr.offers_refused).field("offers_deferred",spr.offers_deferred)
+      .field("neutral_retained",spr.neutral_retained).field("waves",spr.waves).end();
+  }else json.null();
+
+  json.key("terminal_chart");
+  if(result.exact)write_tree(json,witness,result.terminal.total,result.terminal.ua);
+  else json.null();
+  json.key("best_checked");
+  if(out.have_best)write_tree(json,out.best,out.best_total,out.best_ua);
+  else json.null();
+  json.key("source");
+  if(result.have_source)json.object().field("path",source).end();
+  else json.null();
+  json.end();
+  return (json.finish_line(false)&&!file.finish()&&!file.publish_no_replace())||
+    fail(err,errc::io,0,"could not publish optimization result");
 }
 
 bool ordinary_founder(workspace& space,object_handle source,bool& deep,error& err) noexcept {
@@ -558,7 +460,7 @@ void run_search(workspace& space,plateau_owner& owner,output_state& output,const
       if(graph&&plateau_tree_score(*graph,total,ua,fallback_error)&&
          total==receipt.jobs[0].validation.score&&ua==receipt.jobs[0].validation.ua_score&&
          run_path(fallback,output.dir,"founder.pb",fallback_error)&&
-         space.save_graph(checked[0],fallback,writer,fallback_error,metrics))
+         save_native_bounded_atomic(*graph,fallback,__UINT64_MAX__,writer,fallback_error,metrics))
         (void)output.remember(fallback,total,ua,fallback_error);
     }
     result.stop="opening_chart_incomplete";
@@ -574,7 +476,7 @@ void run_search(workspace& space,plateau_owner& owner,output_state& output,const
   if(!run_path(spr_fallback,output.dir,"spr-unadmitted.pb",err))return;
   const plateau_spr_options spr_policy{.deadline_ns=spr_end,.handoff_deadline_ns=search_end,.worker_bytes=worker_bytes,
     .seed=options.seed,.lane_count=static_cast<size_t>(low(3,high(1,worker_bytes/(768*mib)))),
-    .cpus={cpus[0],cpus[1],cpus[2],cpus[3]},.deep=deep,.ledger=output.ledger,
+    .cpus={cpus[0],cpus[1],cpus[2],cpus[3]},.deep=deep,.ledger=output.ledger_sink(),
     .unadmitted_witness_path=spr_fallback,.cancellation=cancel};
   result.stop="spr_chart_incomplete";
   const bool spr_okay=run_plateau_spr(space,owner,spr_policy,result.spr,err);
@@ -584,36 +486,38 @@ void run_search(workspace& space,plateau_owner& owner,output_state& output,const
   plateau_tree handoff{};
   if(!owner.exact_tree(handoff,err)||!output.checkpoint(owner,handoff,err))return;
   result.handoff=handoff.total;
-  if(fprintf(output.ledger,"{\"event\":\"spr-handoff\",\"latest_exact_total\":%llu,\"actual_UA\":%llu,"
-    "\"generation\":%llu,\"checked\":%llu}\n",static_cast<unsigned long long>(handoff.total),
-    static_cast<unsigned long long>(handoff.ua),static_cast<unsigned long long>(owner.generation()),
-    static_cast<unsigned long long>(result.spr.checked))<0||fflush(output.ledger)!=0){
+  json_writer record{output.ledger_sink()};
+  record.object().field("event","spr-handoff").field("latest_exact_total",handoff.total)
+    .field("actual_UA",handoff.ua).field("generation",owner.generation()).field("checked",result.spr.checked).end();
+  if(!record.finish_line()){
     fail(err,errc::io,0,"could not write SPR handoff receipt");result.stop="ledger_failed";return;
   }
   if(!result.spr.checked){result.stop="plateau_spr_without_checked_endpoint";return;}
   output.neutral_retained=result.spr.neutral_retained;
   result.stop=enrich(owner,output,search_end,worker_bytes,options.seed,deep,result.rounds,err);
-  if(result.spr.offers_deferred&&strcmp(result.stop,"declared_enrichment_plateau")==0)
+  if(result.spr.offers_deferred&&ogi::string_view{result.stop}=="declared_enrichment_plateau")
     result.stop="spr_offers_pending";
 }
 } // namespace
 
 const char* plateau_options_error(const plateau_options& options) noexcept {
   if(!options.source||!options.source[0]||!options.out||!options.out[0])return "optimization requires source and output paths";
+  if(!ogi::io::valid_utf8_string(options.out))return "optimization output path must be valid UTF-8";
   if(options.memory_mib<1024||options.memory_mib>__UINT64_MAX__/mib)return "invalid optimization memory allowance";
   if(options.spr_seconds<10||options.seconds>__UINT64_MAX__/ns||options.seconds<=15||
      options.spr_seconds>=options.seconds-15)return "optimization needs separate SPR and enrichment windows";
   if(options.explicit_cpu_list){
     for(unsigned i=0;i<4;++i){
-      if(options.cpus[i]>=CPU_SETSIZE)return "CPU identity is out of range";
+      if(options.cpus[i]>=ogi::platform::cpu_mask::cpu_limit)return "CPU identity is out of range";
       for(unsigned j=0;j<i;++j)if(options.cpus[i]==options.cpus[j])return "CPU identities must be distinct";
     }
   }
   return nullptr;
 }
-int optimize_plateau(const plateau_options& options,FILE* progress,FILE* diagnostics) noexcept {
+int optimize_plateau(const plateau_options& options,byte_sink progress,byte_sink diagnostics) noexcept {
   const auto diagnostic=[&](const char* reason) noexcept {
-    if(diagnostics)fprintf(diagnostics,"larch3 optimize: %s\n",reason);
+    if(diagnostics.write("larch3 optimize: ")&&diagnostics.write(reason)&&diagnostics.write("\n"))
+      (void)diagnostics.flush();
   };
   if(const auto* reason=plateau_options_error(options)){diagnostic(reason);return 2;}
   const auto started=clock_ns();
@@ -623,14 +527,17 @@ int optimize_plateau(const plateau_options& options,FILE* progress,FILE* diagnos
   }
   error err{};int cpus[4]{};
   if(!choose_cpus(options,cpus,err)){diagnostic(err.message);return 2;}
-  owner_affinity affinity;
-  if(!affinity.bind(cpus[0],err)){diagnostic(err.message);return 2;}
-  if(strlen(options.out)>=path_capacity-128||mkdir(options.out,0700)!=0){
+  ogi::platform::current_affinity_lease affinity;
+  if(affinity.acquire_cpu(unsigned(cpus[0]))){diagnostic("could not pin the retained optimizer to its owner CPU");return 2;}
+  if(ogi::string_view{options.out}.size()>=path_capacity-128||ogi::io::create_directory_exclusive(options.out)){
     diagnostic("could not create a new optimization output directory");return 2;
   }
   path_buffer resolved{};
-  if(!realpath(options.out,resolved)){
+  if(ogi::io::canonical_path(options.out,{resolved,sizeof(resolved)})){
     diagnostic("could not resolve optimization output directory");return 2;
+  }
+  if(!ogi::io::valid_utf8_string(resolved)){
+    diagnostic("resolved optimization output path must be valid UTF-8");return 2;
   }
   path_buffer source_path{},winner_path{};
   output_state out{.dir=resolved};
@@ -642,12 +549,12 @@ int optimize_plateau(const plateau_options& options,FILE* progress,FILE* diagnos
   const auto shared_bytes=(total_bytes-host_bytes)/100*55;
   const auto worker_bytes=total_bytes-host_bytes-shared_bytes;
   const auto owner_bytes=shared_bytes-64*mib;
-  struct stat info{};
-  const auto large_file=stat(options.source,&info)==0&&info.st_size>int64_t(mib);
+  ogi::io::readonly_file_status info{};
+  const auto large_file=ogi::io::inspect_path(options.source,info)==0&&!info.negative_size&&info.bytes>mib;
   const auto reserve=low(options.seconds/3,large_file?92:10)*ns;
   const auto search_end=deadline-reserve;
-  deadline_stop cancellation;
-  if(!cancellation.start(deadline,err)){diagnostic(err.message);return 2;}
+  ogi::deadline_stop cancellation;
+  if(!start_deadline(cancellation,deadline,err)){diagnostic(err.message);return 2;}
   auto token=cancellation.token();
   int code{};run_result result{};
   {
@@ -669,15 +576,13 @@ int optimize_plateau(const plateau_options& options,FILE* progress,FILE* diagnos
         (void)owner.settle(deadline-publication_reserve,settlement_error);
         if(err.code==errc::none)err=settlement_error;
       }
-      result.have_source=space.save_graph(owner.source(),source_path,writer,output_error,saved);
+      result.have_source=save_checkpoint(space,owner.source(),source_path,writer,saved,output_error);
       if(!result.have_source){
-        unlink(source_path);
         result.stop="source_publication_failed";err=output_error;
       }
       if(result.have_source&&owner.exact()&&owner.finish(result.terminal,output_error)){
-        result.exact=space.save_graph(result.terminal.handle,winner_path,writer,output_error,saved);
+        result.exact=save_checkpoint(space,result.terminal.handle,winner_path,writer,saved,output_error);
         if(result.exact) (void)out.remember(winner_path,result.terminal.total,result.terminal.ua,output_error);
-        else unlink(winner_path);
       }
       if(result.have_source&&output_error.code!=errc::none){
         result.stop="terminal_publication_incomplete";
@@ -686,7 +591,7 @@ int optimize_plateau(const plateau_options& options,FILE* progress,FILE* diagnos
     }
     result.generation=owner.generation();
     result.qualified=result.exact&&result.have_source&&search_error.code==errc::none&&err.code==errc::none&&
-      strcmp(result.stop,"declared_enrichment_plateau")==0&&out.best_total==result.terminal.total;
+      ogi::string_view{result.stop}=="declared_enrichment_plateau"&&out.best_total==result.terminal.total;
   }
   const bool failed=err.code!=errc::none&&err.code!=errc::resource_limit;
   code=failed||!out.have_best?2:result.qualified?0:3;
@@ -694,10 +599,18 @@ int optimize_plateau(const plateau_options& options,FILE* progress,FILE* diagnos
   if(!out.clean_ledger(err)||!write_result(out,result,options,cpus,source_path,winner_path,code,err)){
     diagnostic(err.message);return 2;
   }
-  if(progress)fprintf(progress,"optimize status=%s stop=%s checked=%u total=%llu actual_ua=%llu\n",
-    result.qualified?"qualified":code==3?"bounded":"failed",result.stop,unsigned(out.have_best),
-    static_cast<unsigned long long>(out.have_best?out.best_total:0),static_cast<unsigned long long>(out.have_best?out.best_ua:0));
+  if(progress&&progress.write("optimize status=")&&progress.write(result.qualified?"qualified":code==3?"bounded":"failed")&&
+     progress.write(" stop=")&&progress.write(result.stop)&&progress.write(out.have_best?" checked=1 total=":" checked=0 total=")&&
+     ogi::io::decimal_u64(progress,out.have_best?out.best_total:0)&&progress.write(" actual_ua=")&&
+     ogi::io::decimal_u64(progress,out.have_best?out.best_ua:0)&&progress.write("\n"))
+    (void)progress.flush();
   if(code==2)diagnostic(err.code==errc::none?result.stop:err.message);
   return code;
 }
+
+int optimize_plateau(const plateau_options& options) noexcept {
+  return optimize_plateau(options,ogi::io::descriptor_sink(ogi::io::standard_output),
+    ogi::io::descriptor_sink(ogi::io::standard_error));
+}
+
 } // namespace ogi_phylo::larch3

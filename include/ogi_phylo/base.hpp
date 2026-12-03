@@ -3,11 +3,14 @@
 #include <ogi/type_traits.hpp>
 #include <ogi/new.hpp>
 #include <ogi/owned_byte_storage.hpp>
+#include <ogi/reclaiming_heap.hpp>
+#include <ogi/time.hpp>
 #include <stdint.h>
 #include <stddef.h>
+#ifndef OGI_PHYLO_CHAIN_ONLY
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
+#endif
 
 namespace ogi_phylo {
 
@@ -38,10 +41,35 @@ inline bool checked_mul(uint64_t a, uint64_t b, uint64_t& out) noexcept {
   return true;
 }
 inline uint64_t clock_ns() noexcept {
-  timespec t{};
-  if (clock_gettime(CLOCK_MONOTONIC, &t)) return 0;
-  return uint64_t(t.tv_sec) * 1000000000ULL + uint64_t(t.tv_nsec);
+  const auto now = ogi::now<ogi::capi::expected_policy>();
+  return now ? uint64_t(now->sec) * 1000000000ULL + uint64_t(now->nsec) : 0;
 }
+
+namespace budget_detail {
+#ifdef OGI_PHYLO_PRIVATE_LIBC_BUDGET
+#ifdef OGI_PHYLO_CHAIN_ONLY
+#error The private libc fault-injection backend is unavailable in the public build.
+#endif
+// The private historical fault tests interpose on the legacy allocator ABI.
+void* try_allocate_backing(size_t bytes) noexcept;
+void release_backing(void* data) noexcept;
+inline ogi::byte_callback_allocator backing_provider() noexcept {
+  return {nullptr,
+          [](void*, size_t bytes) noexcept { return try_allocate_backing(bytes); },
+          [](void*, void* data) noexcept { release_backing(data); }};
+}
+#else
+inline void* try_allocate_backing(size_t bytes) noexcept {
+  return ogi::try_allocate_heap_bytes(bytes);
+}
+inline void release_backing(void* data) noexcept {
+  ogi::release_heap_bytes(data);
+}
+inline ogi::byte_callback_allocator backing_provider() noexcept {
+  return ogi::reclaiming_heap_allocator();
+}
+#endif
+}  // namespace budget_detail
 
 // Accounts requested owned storage and its allocation headers, including
 // overlapping old/new scratch during growth, explicit worker stacks, and codec
@@ -75,10 +103,9 @@ class memory_budget {
       return fail(err, errc::overflow, 0, "allocation size overflow"), nullptr;
     if (charge > limit_ - current_)
       return fail(err, errc::resource_limit, 0, "owned-memory budget exceeded"), nullptr;
-    auto* h = static_cast<header*>(malloc(size_t(charge)));
-    if (!h) return fail(err, errc::resource_limit, 0, "allocation failed"), nullptr;
-    h->bytes = charge;
-    h->scratch = scratch;
+    auto* backing = budget_detail::try_allocate_backing(size_t(charge));
+    if (!backing) return fail(err, errc::resource_limit, 0, "allocation failed"), nullptr;
+    auto* h = ::new (backing) header{charge, scratch};
     current_ += charge;
     if (scratch) {
       scratch_current_ += charge;
@@ -93,7 +120,7 @@ class memory_budget {
     auto* h = static_cast<header*>(p) - 1;
     current_ -= h->bytes;
     if (h->scratch) scratch_current_ -= h->bytes;
-    free(h);
+    budget_detail::release_backing(h);
   }
   bool charge(uint64_t bytes, error& err) noexcept {
     if (bytes > limit_ - current_)

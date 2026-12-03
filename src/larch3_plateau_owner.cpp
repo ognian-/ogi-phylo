@@ -1,7 +1,7 @@
 #include "larch3_plateau_owner.hpp"
 
+#include <ogi/io/file_path.hpp>
 #include <ogi_phylo/save_native.hpp>
-#include <sys/stat.h>
 
 namespace ogi_phylo::larch3::plateau {
 namespace {
@@ -265,10 +265,10 @@ bool plateau_owner::offer(const char* const* paths, size_t count, plateau_admiss
   const bool admitted = [&]() noexcept {
     size_t loaded{};
     for (size_t i = 0; i < count; ++i) {
-      struct stat file{};
-      if (!paths[i] || stat(paths[i], &file) || !S_ISREG(file.st_mode) || file.st_size <= 0)
+      ogi::io::readonly_file_status file{};
+      if (ogi::io::inspect_path(paths[i], file) || !file.regular || file.negative_size || !file.bytes)
         return fail(err, errc::io, i, "plateau offer requires a readable regular tree file");
-      if (uint64_t(file.st_size) > limits_.max_snapshot_bytes)
+      if (file.bytes > limits_.max_snapshot_bytes)
         return fail(err, errc::resource_limit, i, "plateau offer exceeds its input byte limit");
       while (loaded < sizeof(names) / sizeof(*names)) {
         object_handle existing{};

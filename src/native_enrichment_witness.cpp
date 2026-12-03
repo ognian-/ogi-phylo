@@ -1,7 +1,7 @@
+#include <ogi/magic/cstddef.hpp>
 #include <ogi_phylo/native_witness.hpp>
 #include <ogi/sort.hpp>
 #include <ogi/new.hpp>
-#include <string.h>
 namespace ogi_phylo {
 namespace { constexpr uint64_t none=__UINT64_MAX__;
 bool text_valid(const graph& g,text_ref x) noexcept {return x.offset<=g.strings.size()&&x.size<=g.strings.size()-x.offset;}
@@ -86,7 +86,7 @@ bool compose_native_witness_map(const graph& raw,const graph& fresh,const buffer
       const auto ae=raw.outgoing[a.outgoing_begin+j],be=fresh.outgoing[b.outgoing_begin+j];
       if(ae>=raw.edges.size()||be>=fresh.edges.size())return fail(err,errc::invalid_graph,pair.raw,"node-map proof edge is outside TREE");
       const auto& x=raw.edges[ae];const auto& y=fresh.edges[be];uint32_t wx{},wy{};
-      memcpy(&wx,&x.weight,sizeof(wx));memcpy(&wy,&y.weight,sizeof(wy));
+      ogi::magic::memcpy(&wx,&x.weight,sizeof(wx));ogi::magic::memcpy(&wy,&y.weight,sizeof(wy));
       if(x.parent!=pair.raw||y.parent!=pair.fresh||x.clade!=y.clade||wx!=wy||!add(x.child,y.child))
         return err.code!=errc::none?false:fail(err,errc::invalid_graph,pair.raw,"node-map proof ordered branch differs");
     }

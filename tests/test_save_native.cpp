@@ -1,6 +1,8 @@
 #include <ogi_phylo/save_native.hpp>
 #include <ogi_phylo/input.hpp>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 
 using namespace ogi_phylo;
@@ -36,6 +38,18 @@ void roundtrip(storage_backend backend, genome_mode mode) {
     uint64_t measured{};
     CHECK(measure_native(original,source.view().size,measured,err));
     CHECK(measured==source.view().size);
+    char atomic[128]; snprintf(atomic,sizeof(atomic),"%s/atomic.pb",directory);
+    native_save_metrics atomic_metrics{};
+    CHECK(!save_native_bounded_atomic(original,atomic,measured-1,memory,err,atomic_metrics));
+    CHECK(err.code==errc::resource_limit && access(atomic,F_OK)!=0);
+    CHECK(save_native_bounded_atomic(original,atomic,measured,memory,err,atomic_metrics));
+    CHECK(atomic_metrics.bytes_written==measured);
+    CHECK(!save_native_bounded_atomic(original,atomic,measured,memory,err,atomic_metrics));
+    CHECK(err.code==errc::io);
+    input_source atomic_source{};
+    CHECK(atomic_source.open(atomic,{},memory,err));
+    CHECK(atomic_source.view().size==measured && !memcmp(atomic_source.view().data,source.view().data,measured));
+    CHECK(unlink(atomic)==0);
     uint64_t refused{};
     CHECK(!measure_native(original,source.view().size-1,refused,err));
     CHECK(err.code==errc::resource_limit && !refused);
@@ -61,7 +75,11 @@ void roundtrip(storage_backend backend, genome_mode mode) {
 }
 }
 int main() {
+#ifdef OGI_PHYLO_CHAIN_ONLY
+  constexpr storage_backend backends[]{storage_backend::chain};
+#else
   constexpr storage_backend backends[]{storage_backend::chain,storage_backend::cdra};
+#endif
   constexpr genome_mode modes[]{genome_mode::copied,genome_mode::shared};
   for(auto backend:backends)
     for(auto mode:modes) roundtrip(backend,mode);

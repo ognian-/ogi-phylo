@@ -1,6 +1,7 @@
 #include <ogi_phylo/larch3_workspace.hpp>
 #include "radius_spr_internal.hpp"
 #include "staged_graph_output.hpp"
+#include "larch3_workspace_detail.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -21,6 +22,7 @@ struct lane_memory {
   memory_budget work,score;
   lane_memory(uint64_t working,uint64_t scoring) noexcept:work{working},score{scoring}{}
 };
+#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
 struct final_lanes {
   memory_budget& controller;resident_spr_checkpoint_report& report;
   memory_budget* extra{};size_t constructed{};
@@ -54,6 +56,7 @@ struct final_lanes {
     controller.deallocate(extra);
   }
 };
+#endif
 void observe_output(void* context,detail::staged_graph_observation phase,const memory_budget& budget) noexcept {
   if(phase!=detail::staged_graph_observation::before_cleanup)
     static_cast<resident_spr_checkpoint_report*>(context)->output=metrics(budget);
@@ -64,6 +67,10 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     const spr_checkpoint_options& requested,object_handle& result,
     resident_spr_checkpoint_report& report,error& err) noexcept {
   auto operation=requested;
+#if defined(OGI_PHYLO_PUBLIC_RELEASE)
+  if (operation.optimizer.edit_mode != radius_spr_edit_mode::grammar)
+    return fail(err,errc::unsupported,0,"adaptive optimizer requires grammar SPR");
+#endif
   const bool process_grammar=options_.spr_optimizer.edit_mode==radius_spr_edit_mode::grammar;
   const bool grammar=process_grammar||operation.optimizer.edit_mode==radius_spr_edit_mode::grammar;
   const auto scoring=grammar?working_fitch_scoring::affected_ancestors:options_.radius_scoring;
@@ -109,7 +116,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     if(operation.pair_cap<operation.optimizer.max_pairs)operation.optimizer.max_pairs=operation.pair_cap;}
   report={};timer elapsed{report.total_ns};report.source=source_handle;report.operation=operation;
   uint32_t slot{};if(!graph_slot(destination,slot,err))return false;
-  char name[64]{};memcpy(name,destination,strlen(destination)+1);
+  char name[64]{};detail::copy_name(name, destination);
   const auto* source=graph_view(source_handle,err);if(!source)return false;
   const auto kind=objects_[source_handle.slot].kind;
   if(kind!=object_kind::loaded_dag&&kind!=object_kind::sampled_tree&&
@@ -192,7 +199,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
   detail::staged_graph_output staged{*memory_,{&report,observe_output}};report.output.limit_bytes=options_.output_bytes;
   const bool completed=[&]() noexcept {
     const auto publish=[&]() noexcept {
-      auto& object=objects_[slot];memcpy(object.name,name,strlen(name)+1);
+      auto& object=objects_[slot];detail::copy_name(object.name, name);
       object.value=staged.value();object.private_budget=staged.budget();object.kind=object_kind::fitch_tree;object.load_number=0;
       const object_handle published{slot,object.generation,this};(void)staged.detach();
       report.result=published;report.published=true;result=published;return true;
@@ -220,8 +227,12 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     job.lanes=lanes;job.lane_count=options_.workers;job.candidates=candidates.data();
     job.candidate_capacity=candidates.size();job.ranks=&rank;job.rank_capacity=1;
     job.leaf_access=working_fitch_leaf_access::stream;job.trial_history=spr_trial_history::reuse_scratch;
-    sampling_spr_batch_metrics batch{};report.attempted=true;working_tree main{};bool scanned{};
-    if(operation.productive){
+    report.attempted=true;
+    working_tree main{};
+#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+    if(operation.productive)
+#endif
+    {
       if(!main.initialize(*source,graph_options(&main_memory,*source,options_),err,{main_slots})||
          !staged.create(options_.output_bytes,err))return false;
       radius_spr_optimizer_lane source_lanes[4]{};
@@ -248,6 +259,9 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       }
       return publish();
     }
+#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+    sampling_spr_batch_metrics batch{};
+    bool scanned{};
     if(operation.max_commits>1){
       if(!main.initialize(*source,graph_options(&main_memory,*source,options_),err,{main_slots}))return false;
       job.logical_work=&main;
@@ -313,6 +327,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       report.cancelled=true;return fail(err,errc::unsupported,0,"SPR checkpoint cancelled before publication");
     }
     return publish();
+#endif
   }();
   staged.clear();report.controller=metrics(controller);report.main_working=metrics(main_memory);
   for(uint32_t i=0;i<options_.workers;++i){report.lane_working[i]=metrics(memories[i].work);report.lane_scoring[i]=metrics(memories[i].score);}

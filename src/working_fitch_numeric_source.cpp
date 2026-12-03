@@ -1,10 +1,8 @@
 #include "working_fitch_internal.hpp"
-#include <time.h>
 
 namespace ogi_phylo::working_fitch_detail {
 namespace {
-uint64_t now() noexcept {timespec t{};return !::clock_gettime(CLOCK_MONOTONIC,&t)?
-  uint64_t(t.tv_sec)*1000000000ULL+uint64_t(t.tv_nsec):0;}
+uint64_t now() noexcept {return clock_ns();}
 uint64_t payload(uint64_t total,uint64_t count,uint64_t width) noexcept {
   uint64_t bytes{};return checked_mul(count,width,bytes)&&checked_add(total,bytes,total)?total:__UINT64_MAX__;
 }

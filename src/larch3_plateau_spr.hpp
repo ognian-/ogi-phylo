@@ -1,7 +1,7 @@
 #pragma once
 
 #include <ogi_phylo/larch3_workspace.hpp>
-#include <stdio.h>
+#include <ogi/io/byte_sink.hpp>
 
 namespace ogi_phylo::larch3::plateau {
 class plateau_owner;
@@ -11,7 +11,7 @@ struct plateau_spr_options {
   size_t lane_count{3};
   int cpus[4]{}; // Chart owner CPU, followed by the worker CPUs.
   bool deep{};
-  FILE* ledger{};
+  ogi::io::byte_sink ledger{};
   const char* unadmitted_witness_path{};
   ogi::stop_token cancellation{};
 };

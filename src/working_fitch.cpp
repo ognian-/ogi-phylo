@@ -1,3 +1,4 @@
+#include <ogi/magic/cstddef.hpp>
 #include <ogi_phylo/working_fitch.hpp>
 #include "working_fitch_internal.hpp"
 #include "working_fitch_sparse_build_internal.hpp"
@@ -326,7 +327,7 @@ struct workspace {
         if (!increase(metrics.node_site_cells, tile, err)) return false;
         const auto remember=[&]() noexcept {
           if constexpr (indexed) if(mask_cache) {
-            memcpy(mask_cache->data()+dense_id*size_t(metrics.active_sites)+size_t(begin),masks,size_t(tile));
+            ogi::magic::memcpy(mask_cache->data()+dense_id*size_t(metrics.active_sites)+size_t(begin),masks,size_t(tile));
             memory.note_copy(tile);
           }
         };
@@ -355,7 +356,7 @@ struct workspace {
         if constexpr(indexed) if(support_rows)for(size_t slot=0;slot<support_rows->size();++slot)
           if((*support_rows)[slot]==dense_id){
             const auto bytes=size_t(tile)*4*sizeof(uint64_t);
-            memcpy(support_cache->data()+(slot*size_t(metrics.active_sites)+size_t(begin))*4,support.data(),bytes);
+            ogi::magic::memcpy(support_cache->data()+(slot*size_t(metrics.active_sites)+size_t(begin))*4,support.data(),bytes);
             memory.note_copy(bytes);
             if(!increase(cache_metrics->support_cache_build_cells,tile,err))return false;
             break;
@@ -611,7 +612,7 @@ bool scan_index::bind_lane(const working_tree& tree,memory_budget& scratch,query
   if(&tree!=tree_)for (uint64_t id=0;id<tree.edge_slots();++id) {
     const auto& a=tree.edge_at(id); const auto& b=tree_->edge_at(id);
     if (a.active!=b.active || a.parent!=b.parent || a.child!=b.child || a.previous!=b.previous ||
-        a.next!=b.next || memcmp(&a.weight,&b.weight,sizeof(a.weight)))
+        a.next!=b.next || ogi::magic::memcmp(&a.weight,&b.weight,sizeof(a.weight)))
       return fail(err,errc::invalid_graph,id,"scan Fitch lane edge differs from prepared baseline");
   }
   if(out.memory_==&scratch){out.scratch_.cohort.retire();out.index_=this;out.tree_=&tree;out.epoch_=epoch_;}
@@ -1430,7 +1431,7 @@ bool scan_index::promote_trial(const working_tree& tree,const spr_result& move,c
             for(unsigned base=0;base<4;++base)support[base]+=uint64_t((mask&(1U<<base))!=0);
           }
           if(children!=degree)return fail(err,errc::invalid_graph,id,"scan Fitch refill degree differs");
-          memcpy(support_cache_.data()+size_t(offset)+site*4,support,sizeof support);
+          ogi::magic::memcpy(support_cache_.data()+size_t(offset)+site*4,support,sizeof support);
           memory_.note_copy(sizeof support);
           if(!increase(work.support_cache_build_cells,1,err)||!increase(observed.support_cache_write_cells,1,err))return false;
         }
@@ -1765,7 +1766,7 @@ bool scan_index::evaluate(const working_tree& tree,const spr_result& move,const 
     if(promotion)for(size_t p=0;p<patches.size();++p)if(patches[p].mode!=1){
       const auto child=patches[p].child;
       if(child>=nodes)return fail(err,errc::invalid_graph,child,"scan Fitch old support patch has no baseline row");
-      memcpy(old_patch_masks.data()+p*size_t(width),masks_.data()+size_t(child)*sites+size_t(begin),size_t(tile));
+      ogi::magic::memcpy(old_patch_masks.data()+p*size_t(width),masks_.data()+size_t(child)*sites+size_t(begin),size_t(tile));
       scratch.note_copy(tile);if(!increase(promotion_metrics->support_cache_old_mask_bytes,tile,err))return false;
     }
     for (size_t row=0;row<queue.size();++row) {
@@ -1775,7 +1776,7 @@ bool scan_index::evaluate(const working_tree& tree,const spr_result& move,const 
       const auto slot=cache_slot(at);
       if(slot<support_rows_.size()){
         const auto bytes=size_t(tile)*4*sizeof(uint64_t);
-        memcpy(support.data(),support_cache_.data()+(size_t(support_planes_[slot])*sites+size_t(begin))*4,bytes);scratch.note_copy(bytes);
+        ogi::magic::memcpy(support.data(),support_cache_.data()+(size_t(support_planes_[slot])*sites+size_t(begin))*4,bytes);scratch.note_copy(bytes);
         if(!increase(observed.support_cache_query_cells,tile,err))return false;
         for(uint64_t i=0;i<patch_count[slot];++i){const auto& delta=patches[size_t(patch_begin[slot]+i)];
           const auto child=delta.child;const bool current=delta.mode!=0,previous=delta.mode!=1;
@@ -1829,11 +1830,11 @@ bool scan_index::evaluate(const working_tree& tree,const spr_result& move,const 
         if(promotion&&!increase(row_costs[row],cell.cost,err))return false;
       }
       if(promotion){
-        memcpy(promotion->masks_.data()+size_t(promoted_row(at))*sites+size_t(begin),output,size_t(tile));
+        ogi::magic::memcpy(promotion->masks_.data()+size_t(promoted_row(at))*sites+size_t(begin),output,size_t(tile));
         scratch.note_copy(tile);if(!increase(promotion_metrics->mask_write_bytes,tile,err))return false;
         if(slot<support_rows_.size()){
           const auto bytes=size_t(tile)*4*sizeof(uint64_t);
-          memcpy(promotion->support_cache_.data()+(size_t(support_planes_[slot])*sites+size_t(begin))*4,support.data(),bytes);
+          ogi::magic::memcpy(promotion->support_cache_.data()+(size_t(support_planes_[slot])*sites+size_t(begin))*4,support.data(),bytes);
           scratch.note_copy(bytes);if(!increase(promotion_metrics->support_cache_write_cells,tile,err))return false;
         }
       }

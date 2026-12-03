@@ -1,3 +1,5 @@
+#include <ogi/string_view.hpp>
+#include <ogi/magic/cstddef.hpp>
 #include "larch3_plateau_pairs.hpp"
 #include <ogi_phylo/native_witness.hpp>
 #include <ogi/sort.hpp>
@@ -535,7 +537,8 @@ class region_pricer {
       : tree_{t}, profiles_{p}, work_{w}, sites_{t.memory, true}, marks_{t.memory, true}, rows{t.memory, true} {}
   bool prepare(const region& r, aperture a, uint64_t debit_cap) noexcept {
     auto& err = work_.problem;
-    if (r.width < 2 || r.width > max_atoms)
+    const auto width = r.width;
+    if (width < 2 || width > max_atoms)
       return fail(err, errc::invalid_graph, a.carrier, "paid original-column row has invalid connector width");
     rows.clear();
     sites_.clear();
@@ -546,7 +549,7 @@ class region_pricer {
     ++mark_;
     row_span spans[max_atoms]{};
     size_t positions[max_atoms]{};
-    for (size_t j = 0; j < r.width; ++j) {
+    for (size_t j = 0; j < width; ++j) {
       spans[j] = profiles_.inside(r.atoms[j]);
       const auto span = spans[j];
       if (!work_.take(1 + span.count)) return false;
@@ -559,19 +562,19 @@ class region_pricer {
     }
     if (sites_.size() > 1) ogi::sort(sites_.begin(), sites_.end());
     connector_shape flat{};
-    flat.initialize(r.width);
+    flat.initialize(width);
     uint8_t atoms[max_atoms]{};
-    for (size_t i = 0; i < r.width; ++i) atoms[i] = uint8_t(i);
-    flat.root = flat.join(atoms, r.width);
+    for (size_t i = 0; i < width; ++i) atoms[i] = uint8_t(i);
+    flat.root = flat.join(atoms, width);
     row_span exterior{};
     size_t exterior_at{};
     bool loaded_outside{};
     for (const auto site : sites_) {
-      if (!work_.take(r.width)) return false;
+      if (!work_.take(width)) return false;
       original_row row{.site = site};
       const auto reference = tree_.reference(site);
       uint8_t common = 15;
-      for (size_t j = 0; j < r.width; ++j) {
+      for (size_t j = 0; j < width; ++j) {
         const auto span = spans[j];
         auto& at = positions[j];
         while (at < span.count && profiles_.at(span.begin + at).site < site) ++at;
@@ -588,10 +591,10 @@ class region_pricer {
       while (exterior_at < exterior.count && profiles_.at(exterior.begin + exterior_at).site < site) ++exterior_at;
       row.exterior = exterior_at < exterior.count && profiles_.at(exterior.begin + exterior_at).site == site ?
           profiles_.at(exterior.begin + exterior_at).mask : reference;
-      if (!work_.take(2 * r.width)) return false;
+      if (!work_.take(2 * width)) return false;
       row.old = uint8_t(exact_cost(r.old, row));
       row.flat = uint8_t(exact_cost(flat, row));
-      row.floor = uint8_t(hitting_floor(row, r.width));
+      row.floor = uint8_t(hitting_floor(row, width));
       if (row.floor > row.old || row.old > row.flat)
         return fail(err, errc::invalid_graph, site, "original-column price conflicts with its connector bound");
       debit += row.flat - row.old;
@@ -962,7 +965,7 @@ bool search(const tree& tree, const pair_policy& policy, meter& work, pair_repor
           bool duplicate = false;
           for (const auto& seen : tested) {
             if (!work.take()) return false;
-            if (!memcmp(&seen, &shape, sizeof(shape))) { duplicate = true; break; }
+            if (!ogi::magic::memcmp(&seen, &shape, sizeof(shape))) { duplicate = true; break; }
           }
           if (duplicate) continue;
           if (!tested.push(shape, err)) return false;
@@ -1054,7 +1057,7 @@ bool produce_pairs(const graph& witness, graph& output, const load_options& opti
   if (!publication.take(0) || !encode(best, layouts, children, connectors, err) ||
       !publish(basis, layouts, children, connectors, output, options, scratch, staging, algorithm, publication, report.total, report.ua)) {
     report.publication_work = publication.spent;
-    report.stop = publication.stop && !strcmp(publication.stop, "search_time_cap") ? "verification_time_cap" :
+    report.stop = publication.stop && ogi::string_view{publication.stop} == "search_time_cap" ? "verification_time_cap" :
         err.code == errc::resource_limit ? "verification_resource_cap" : "verification_failure";
     return false;
   }

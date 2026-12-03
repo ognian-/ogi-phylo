@@ -1,5 +1,7 @@
 #pragma once
 
+#include "larch3_numeric_grammar.hpp"
+
 #include <ckit/grammar.hpp>
 
 namespace ogi_phylo::larch3::grammar_detail {
@@ -73,8 +75,8 @@ inline constexpr size_t source_edge_word = 7;
 inline constexpr size_t source_edges_word = 11;
 inline constexpr size_t initializer_word = 13;
 enum class initializer : uint64_t { quoted_path = 1, alias = 2, numeric = 3 };
-enum class arithmetic_action : uint16_t { add, subtract, multiply };
-enum class numeric_leaf_action : uint16_t { integer, name };
+using numeric_grammar::arithmetic_action;
+using numeric_grammar::numeric_leaf_action;
 
 struct constant_syntax {
   size_t name_begin{}, name_end{}, initializer_begin{}, initializer_end{};
@@ -708,6 +710,5 @@ ckit::grammar::binary_syntax_description const& numeric_syntax() noexcept;
 ckit::grammar::binary_semantic_description const& numeric_semantics() noexcept;
 ckit::grammar::operand_syntax_description const& numeric_operands() noexcept;
 ckit::grammar::operand_semantic_description const& numeric_operand_semantics() noexcept;
-extern ckit::grammar::syntax_description const numeric_closing_syntax;
 
 } // namespace ogi_phylo::larch3::grammar_detail

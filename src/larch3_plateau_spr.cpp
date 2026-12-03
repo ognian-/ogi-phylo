@@ -2,12 +2,17 @@
 #include "larch3_plateau_internal.hpp"
 #include "larch3_plateau_owner.hpp"
 
+#include <ogi/c_string_build.hpp>
+#include <ogi/coro/deadline_stop.hpp>
 #include <ogi/fallible_sort_u64.hpp>
+#include <ogi/format.hpp>
 #include <ogi/hash.hpp>
+#include <ogi/io/file_path.hpp>
+#include <ogi/io/json_writer.hpp>
+#include <ogi/io/owned_temporary_directory.hpp>
 #include <ogi/io/prepared_output.hpp>
+#include <ogi/platform/affinity.hpp>
 #include <ogi/pthread/thread.hpp>
-#include <fcntl.h>
-#include <unistd.h>
 
 namespace ogi_phylo::larch3::plateau {
 namespace {
@@ -100,31 +105,37 @@ uint64_t distance(const topology_profile& a,const topology_profile& b) noexcept 
 
 struct artifact {
   char path[96]{};
+  char filename[24]{};
+  int directory{-1};
   topology_profile profile{};
   uint64_t total{},ua{},uses{},ordinal{},bytes{};
-  bool ready{},retained{},queued{};
+  bool published{},ready{},retained{},queued{};
   void clear() noexcept {
-    if(*path)(void)unlink(path);
+    if(published)(void)ogi::io::remove_child(directory,filename);
     *this=artifact{};
   }
 };
 struct artifact_bank {
-  char directory[64]{"/tmp/larch3-plateau-spr-XXXXXX"};
+  char path[64]{"/tmp/larch3-plateau-spr-XXXXXX"};
+  ogi::io::owned_temporary_directory directory;
   bool opened{};
   artifact entries[artifact_count]{};
-  explicit artifact_bank() noexcept :opened{mkdtemp(directory)!=nullptr} {}
+  explicit artifact_bank() noexcept :opened{directory.create(path)==0} {}
   ~artifact_bank(){
-    if(!opened)return;
     for(auto& tree:entries)tree.clear();
-    (void)rmdir(directory);
   }
   bool initialize(size_t slot) noexcept {
     auto& tree=entries[slot];tree.clear();
-    char path[sizeof(tree.path)];
-    const auto size=snprintf(path,sizeof(path),"%s/%zu.pb",directory,slot);
-    if(size<=0||size>=int(sizeof(path)))return false;
-    memcpy(tree.path,path,size_t(size)+1);
-    return true;
+    char ordinal[20]{};
+    const auto digits=ogi::try_format_decimal_u64(ordinal,sizeof(ordinal),slot);
+    if(!digits)return false;
+    const ogi::string_view filename_parts[]{{ordinal,*digits},".pb"};
+    const auto filename=ogi::try_build_c_string(tree.filename,sizeof(tree.filename),filename_parts,2);
+    if(!filename)return false;
+    const ogi::string_view path_parts[]{path,"/",{tree.filename,*filename}};
+    if(!ogi::try_build_c_string(tree.path,sizeof(tree.path),path_parts,3))return false;
+    tree.directory=directory.descriptor();
+    return tree.directory>=0;
   }
 };
 
@@ -140,9 +151,7 @@ struct worker_job {
   size_t slot{no_slot};
   uint64_t memory{},seed{},radius{},scan_ns{},started_ns{},deadline_ns{},input_generation{},done_ns{},bytes{};
   uint32_t width{1};
-#if OGI_HAVE_CPU_SET && OGI_HAVE_PTHREAD_SETAFFINITY_NP
-  cpu_set_t cpu_mask{};
-#endif
+  ogi::platform::cpu_mask cpu_mask{};
   ogi::stop_source stop{};
   ogi::thread thread{};
   bool done{},checked{},invalid_receipt{};
@@ -199,33 +208,9 @@ struct worker_job {
       return;
     }
     memory_budget writer{mib};native_save_metrics saved{};
-    checked=save_native_bounded(*value,output->path,options.output_bytes,writer,problem,saved);
+    checked=save_native_bounded_atomic(*value,output->path,options.output_bytes,writer,problem,saved);
+    output->published=checked;
     bytes=saved.bytes_written;
-  }
-};
-
-class owner_affinity {
-#if OGI_HAVE_CPU_SET
-  ogi::cpu_set previous_{};bool restore_{};
-#endif
- public:
-  bool pin(int cpu,error& err) noexcept {
-#if OGI_HAVE_CPU_SET && OGI_HAVE_PTHREAD_SETAFFINITY_NP && OGI_HAVE_PTHREAD_GETAFFINITY_NP
-    if(pthread_getaffinity_np(pthread_self(),sizeof(previous_.raw),&previous_.raw))
-      return fail(err,errc::unsupported,0,"plateau SPR cannot read owner CPU affinity");
-    const auto chosen=ogi::cpu_set::empty().set(cpu);
-    if(pthread_setaffinity_np(pthread_self(),sizeof(chosen.raw),&chosen.raw))
-      return fail(err,errc::unsupported,uint64_t(cpu),"plateau SPR cannot pin owner CPU");
-    restore_=true;return true;
-#else
-    (void)cpu;
-    return fail(err,errc::unsupported,0,"plateau SPR native CPU affinity is unavailable");
-#endif
-  }
-  ~owner_affinity(){
-#if OGI_HAVE_CPU_SET && OGI_HAVE_PTHREAD_SETAFFINITY_NP && OGI_HAVE_PTHREAD_GETAFFINITY_NP
-    if(restore_)(void)pthread_setaffinity_np(pthread_self(),sizeof(previous_.raw),&previous_.raw);
-#endif
   }
 };
 
@@ -286,10 +271,10 @@ class spr_controller {
       if(!release_profile(err)){tree.clear();return false;}
     }
     native_save_metrics saved{};
-    if(!save_native_bounded(*graph,tree.path,smaller(2*gib,options_.worker_bytes/7),cache_,err,saved)){
+    if(!save_native_bounded_atomic(*graph,tree.path,smaller(2*gib,options_.worker_bytes/7),cache_,err,saved)){
       tree.clear();return false;
     }
-    tree.ready=true;tree.retained=anchor_==no_slot;
+    tree.published=tree.ready=true;tree.retained=anchor_==no_slot;
     if(tree.retained)literal_upper_=tree.total;
     anchor_=slot;anchor_generation_=owner_.generation();
     return true;
@@ -338,11 +323,15 @@ class spr_controller {
       ++report_.offers_admitted;report_.neutral_retained+=neutral;
       candidate.retained=true;literal_upper_=smaller(literal_upper_,candidate.total);
     }
-    if(options_.ledger)fprintf(options_.ledger,
-      "{\"event\":\"spr-offer\",\"generation\":%llu,\"TOTAL\":%llu,\"actual_UA\":%llu,\"accepted\":%u,\"unchanged\":%u,\"pending\":%u}\n",
-      static_cast<unsigned long long>(owner_.generation()),static_cast<unsigned long long>(candidate.total),
-      static_cast<unsigned long long>(candidate.ua),unsigned(result.accepted),unsigned(result.unchanged),unsigned(result.pending));
-    return !options_.ledger||!ferror(options_.ledger)||fail(err,errc::io,0,"write plateau SPR offer ledger failed");
+    if(options_.ledger){
+      ogi::io::json_writer json{options_.ledger};
+      json.object().field("event","spr-offer").field("generation",owner_.generation())
+        .field("TOTAL",candidate.total).field("actual_UA",candidate.ua)
+        .field("accepted",unsigned(result.accepted)).field("unchanged",unsigned(result.unchanged))
+        .field("pending",unsigned(result.pending)).end();
+      if(!json.finish_line(false))return fail(err,errc::io,0,"write plateau SPR offer ledger failed");
+    }
+    return true;
   }
   bool advance(uint64_t deadline,error& err) noexcept {
     if(!settle(deadline,err))return false;
@@ -375,18 +364,18 @@ class spr_controller {
     job.memory=memory;job.seed=seed;job.radius=radius;job.scan_ns=lease-tail;
     job.started_ns=clock_ns();job.deadline_ns=job.started_ns+lease;
     job.width=width;job.input_generation=owner_.generation();
-#if OGI_HAVE_CPU_SET && OGI_HAVE_PTHREAD_SETAFFINITY_NP
     ogi::thread_attr attr{};
     if(!attr.set_stack_size<ogi::capi::expected_policy>(4*mib))
       return fail(err,errc::resource_limit,lane,"plateau SPR cannot reserve the worker stack");
-    auto cpus=ogi::cpu_set::empty();
-    if(width==4)for(int cpu:options_.cpus)cpus.set(cpu);
-    else cpus.set(options_.cpus[lane+1]);
-    job.cpu_mask=cpus.raw;
-    // Musl supports pinning the running thread via pthread_setaffinity_np.
-    // Set the lease before native kernels spawn their private source workers.
+    if(width==4){
+      for(int cpu:options_.cpus)
+        if(!job.cpu_mask.set(unsigned(cpu)))
+          return fail(err,errc::unsupported,lane,"plateau SPR cannot construct the worker CPU lease");
+    }else if(!job.cpu_mask.set(unsigned(options_.cpus[lane+1])))
+      return fail(err,errc::unsupported,lane,"plateau SPR cannot construct the worker CPU lease");
+    // Pin the running worker before it starts its private source workers.
     const auto worker=[task=&job]() noexcept {
-      if(pthread_setaffinity_np(pthread_self(),sizeof(task->cpu_mask),&task->cpu_mask))
+      if(ogi::platform::set_current_affinity(task->cpu_mask))
         fail(task->problem,errc::unsupported,task->slot,"plateau SPR cannot assign the worker CPU lease");
       else task->search();
       task->done_ns=clock_ns();ogi::atomic_store(&task->done,true,ogi::memory_order::release);
@@ -396,9 +385,6 @@ class spr_controller {
     job.thread=ogi::move(*started);
     ++report_.issued;++lanes_[lane].attempts;
     return true;
-#else
-    return fail(err,errc::unsupported,lane,"plateau SPR worker CPU affinity is unavailable");
-#endif
   }
   void choose_lanes(uint64_t shared_radius) noexcept {
     const auto& anchor=artifacts_.entries[anchor_];
@@ -477,18 +463,21 @@ class spr_controller {
         report_.completed_drift+=checked&&native.neutral_pulses_completed;
         flat&=checked&&flat_pass&&native.score==anchor_total&&native.effective_radius>=max_radius;
         drift|=checked&&native.neutral_pulses_completed;
-        if(options_.ledger)fprintf(options_.ledger,
-          "{\"event\":\"spr-worker\",\"lane\":%llu,\"slot\":%zu,\"input_generation\":%llu,\"seed\":%llu,\"width\":%u,\"radius\":%llu,\"effective_radius\":%llu,\"input_total\":%llu,\"TOTAL\":%llu,\"actual_UA\":%llu,\"checked\":%u,\"capped\":%u,\"censored\":%u,\"native_stop\":%u,\"full_passes\":%llu,\"drift_started\":%llu,\"drift_completed\":%llu,\"problem\":%u,\"wall_ns\":%llu}\n",
-          static_cast<unsigned long long>(lanes_[i].logical_id),i,
-          static_cast<unsigned long long>(job.input_generation),static_cast<unsigned long long>(job.seed),
-          unsigned(job.width),static_cast<unsigned long long>(job.radius),static_cast<unsigned long long>(native.effective_radius),
-          static_cast<unsigned long long>(job.input->total),static_cast<unsigned long long>(native.score),
-          static_cast<unsigned long long>(native.ua_score),unsigned(checked),unsigned(capped),unsigned(censored),unsigned(native.stop),
-          static_cast<unsigned long long>(native.full_passes),static_cast<unsigned long long>(native.neutral_pulses_started),
-          static_cast<unsigned long long>(native.neutral_pulses_completed),unsigned(job.problem.code),
-          static_cast<unsigned long long>(job.done_ns-job.started_ns));
-        if(result&&options_.ledger&&ferror(options_.ledger))
-          result=fail(err,errc::io,i,"write plateau SPR worker ledger failed");
+        if(options_.ledger){
+          ogi::io::json_writer json{options_.ledger};
+          json.object().field("event","spr-worker").field("lane",lanes_[i].logical_id)
+            .field("slot",i).field("input_generation",job.input_generation)
+            .field("seed",job.seed).field("width",job.width).field("radius",job.radius)
+            .field("effective_radius",native.effective_radius).field("input_total",job.input->total)
+            .field("TOTAL",native.score).field("actual_UA",native.ua_score)
+            .field("checked",unsigned(checked)).field("capped",unsigned(capped))
+            .field("censored",unsigned(censored)).field("native_stop",unsigned(native.stop))
+            .field("full_passes",native.full_passes).field("drift_started",native.neutral_pulses_started)
+            .field("drift_completed",native.neutral_pulses_completed)
+            .field("problem",unsigned(job.problem.code)).field("wall_ns",job.done_ns-job.started_ns).end();
+          if(!json.finish_line(false)&&result)
+            result=fail(err,errc::io,i,"write plateau SPR worker ledger failed");
+        }
         if(result&&job.invalid_receipt){err=job.problem;result=false;}
         if(!checked||!result){job.output->clear();lanes_[i].overlap=0;continue;}
         auto& output=*job.output;
@@ -501,8 +490,9 @@ class spr_controller {
           if(!release_profile(err)){output.clear();result=false;break;}
         }
         if(!result)continue;
-        if(job.profile.partitions.size())memcpy(output.profile.partitions.data(),job.profile.partitions.data(),
-          job.profile.partitions.size()*sizeof(uint64_t));
+        if(job.profile.partitions.size())
+          ogi::span<uint64_t>{output.profile.partitions.data(),output.profile.partitions.size()}.copy_from(
+            ogi::span<const uint64_t>{job.profile.partitions.data(),job.profile.partitions.size()});
         const bool improved=native.score<job.input->total;
         output.ready=true;
         lanes_[i].current=job.slot;lanes_[i].radius=smaller(max_radius,larger(lanes_[i].radius,native.effective_radius));
@@ -513,7 +503,7 @@ class spr_controller {
       if(live&&result&&!owner_.exact()&&!owner_capped_){
         if(!settle(options_.deadline_ns,err)&&err.code!=errc::none)result=false;
       }
-      if(live&&!joined){const timespec pause{0,20000000};(void)nanosleep(&pause,nullptr);}
+      if(live&&!joined)(void)ogi::sleep_for({0,20000000});
     }
     return result;
   }
@@ -523,8 +513,9 @@ class spr_controller {
 
   bool run(error& err) noexcept {
     if(!artifacts_.opened)return fail(err,errc::io,0,"create private plateau SPR artifact directory failed");
-    owner_affinity affinity{};
-    if(!affinity.pin(options_.cpus[0],err))return false;
+    ogi::platform::current_affinity_lease affinity{};
+    if(affinity.acquire_cpu(unsigned(options_.cpus[0])))
+      return fail(err,errc::unsupported,uint64_t(options_.cpus[0]),"plateau SPR cannot pin owner CPU");
     if(!owner_.exact()||!save_anchor(err)){
       report_.reason="spr_exact_founder_unavailable";return err.code==errc::none;
     }
@@ -574,7 +565,7 @@ class spr_controller {
     for(const auto& tree:artifacts_.entries)report_.offers_deferred+=tree.queued;
     if(confirmed_generation==owner_.generation()&&owner_.exact()&&!report_.offers_deferred)
       report_.reason="confirmed_spr_plateau";
-    if(!report_.checked&&strcmp(report_.reason,"spr_phase_budget")==0)report_.reason="spr_without_checked_endpoint";
+    if(!report_.checked&&ogi::string_view{report_.reason}=="spr_phase_budget")report_.reason="spr_without_checked_endpoint";
     if(options_.cancellation.stop_requested())report_.reason="spr_cancelled";
     report_.generations=owner_.generation();report_.exact=owner_.exact();
     if(report_.exact){
@@ -594,14 +585,12 @@ class spr_controller {
     const auto* path=options_.unadmitted_witness_path;
     if(!report_.unadmitted_witness||!path)return true;
     char temporary[4096];
-    const auto size=snprintf(temporary,sizeof(temporary),"%s.XXXXXX",path);
-    if(size<0||size_t(size)>=sizeof(temporary))
+    const ogi::string_view path_parts[]{path,".XXXXXX"};
+    if(!ogi::try_build_c_string(temporary,sizeof(temporary),path_parts,2))
       return fail(err,errc::overflow,0,"plateau SPR fallback output path overflow");
-    const auto fd=open(best.path,O_RDONLY|O_CLOEXEC);
-    if(fd<0)return fail(err,errc::io,0,"could not open checked unadmitted SPR endpoint");
     uint8_t scratch[64*1024];
     ogi::io::prepared_output output{};
-    if(output.copy_temporary(path,temporary,fd,best.bytes,{scratch,sizeof(scratch)},0600)||
+    if(output.copy_temporary_from_path(path,temporary,best.path,best.bytes,{scratch,sizeof(scratch)},0600)||
        output.publish_no_replace())
       return fail(err,errc::io,0,"could not publish checked unadmitted SPR endpoint");
     report_.unadmitted_published=true;
@@ -615,14 +604,12 @@ bool run_plateau_spr(workspace& workspace,plateau_owner& owner,const plateau_spr
   report=plateau_spr_report{};err={};
   if(!options.deadline_ns||options.worker_bytes<256*mib||!options.lane_count||options.lane_count>3)
     return fail(err,errc::resource_limit,0,"invalid plateau SPR duration, memory or lane count");
-#if OGI_HAVE_CPU_SET
   for(size_t i=0;i<4;++i){
-    if(options.cpus[i]<0||options.cpus[i]>=CPU_SETSIZE)
+    if(options.cpus[i]<0||unsigned(options.cpus[i])>=ogi::platform::cpu_mask::cpu_limit)
       return fail(err,errc::invalid_graph,i,"plateau SPR CPU index is outside the affinity mask");
     for(size_t j=0;j<i;++j)if(options.cpus[i]==options.cpus[j])
       return fail(err,errc::invalid_graph,i,"plateau SPR requires distinct owner and worker CPUs");
   }
-#endif
   spr_controller controller{workspace,owner,options,report};
   const bool ran=controller.run(err);
   error publication{};

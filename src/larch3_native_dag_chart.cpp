@@ -1,6 +1,9 @@
 #include <ogi_phylo/larch3_workspace.hpp>
+#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
 #include <ogi_phylo/larch3_grammar_union_trace.hpp>
+#endif
 #include "staged_graph_output.hpp"
+#include "larch3_workspace_detail.hpp"
 
 namespace ogi_phylo::larch3 {
 namespace {
@@ -39,12 +42,17 @@ bool workspace::build_native_chart_witness(const graph& source,dag_fitch_chart& 
     report.cancelled=true;(void)fail(err,errc::resource_limit,0,"native chart cancelled before publication");return true;
   };
   graph original{};
+#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
   buffer<uint64_t> source_edges{working};
+  auto* edges = options_.grammar_union_trace ? &source_edges : nullptr;
+#else
+  buffer<uint64_t>* edges = nullptr;
+#endif
   const root_genome_boundary boundary{&source.genome_storage,source.nodes[source.root].genome};
   load_options raw_options{.memory=&working,.storage=options_.storage,.workers=1,
     .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
   const bool materialized=chart.materialize_source_witness(original,raw_options,scratch,
-    report.materialization,err,nullptr,options_.grammar_union_trace?&source_edges:nullptr,
+    report.materialization,err,nullptr,edges,
     report.policy.limits.cancellation);
   error inspection{};(void)chart.inspect(report.chart,inspection);classify(report);
   if(!materialized||stopped())return false;
@@ -69,9 +77,11 @@ bool workspace::build_native_chart_witness(const graph& source,dag_fitch_chart& 
      report.verification.ua_score!=report.reassignment.ua_score)
     return fail(err,errc::invalid_graph,0,"native chart and independent whole Fitch scores differ");
   report.verified=true;if(stopped())return false;
+#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
   if(options_.grammar_union_trace&&!options_.grammar_union_trace->record_chart(source,*output.value(),
       source_edges.data(),source_edges.size(),report.chart,report.verification.score,report.verification.ua_score,err))
     return false;
+#endif
   return true;
 }
 
@@ -144,7 +154,7 @@ bool workspace::chart_free(const char* name,object_handle source_handle,object_h
 }
 void workspace::publish_native_chart_output(const char* name,uint32_t slot,detail::staged_graph_output& output,
     object_handle& result,resident_native_dag_chart_report& report) noexcept {
-  auto& object=objects_[slot];memcpy(object.name,name,strlen(name)+1);object.value=output.value();
+  auto& object=objects_[slot];detail::copy_name(object.name, name);object.value=output.value();
   object.private_budget=output.budget();object.kind=object_kind::fitch_tree;object.load_number=0;
   const object_handle published{slot,object.generation,this};(void)output.detach();result=published;
   report.output_slot=slot;report.output_generation=object.generation;report.published=true;

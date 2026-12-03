@@ -1,25 +1,22 @@
 #include <ogi_phylo/input.hpp>
+#include <ogi/io/byte_sink.hpp>
+#include <ogi/io/gzip_reader.hpp>
 #include <ogi/io/read_fd.hpp>
 #include <ogi/io/write_fd.hpp>
-
-#include <errno.h>
-#include <fcntl.h>
-#include <limits.h>
-#include <stdint.h>
-#include <stdlib.h>
-#include <sys/mman.h>
-#include <unistd.h>
-
-#ifdef OGI_PHYLO_ZLIB
-#include <zlib.h>
-#endif
 
 namespace ogi_phylo {
 namespace {
 
-bool read_some(int fd, uint8_t* bytes, size_t capacity, uint64_t limit,
-               input_metrics& metrics, size_t& count, error& out) {
-  const uint64_t remaining = limit - metrics.source_bytes;
+bool stopped(const input_limits& limits, uint64_t offset, error& out) noexcept {
+  if (!limits.cancellation.stop_requested()) return false;
+  fail(out, errc::resource_limit, offset, "input cancelled");
+  return true;
+}
+
+bool read_some(int fd, uint8_t* bytes, size_t capacity, const input_limits& limits,
+               input_metrics& metrics, size_t& count, error& out) noexcept {
+  if (stopped(limits, metrics.source_bytes, out)) return false;
+  const uint64_t remaining = limits.max_input_bytes - metrics.source_bytes;
   if (remaining < capacity) capacity = static_cast<size_t>(remaining) + 1;
   const auto result = ogi::io::read_fd_some(fd, {bytes, capacity});
   if (result.error_number) return fail(out, errc::io, metrics.source_bytes, "input read failed");
@@ -31,7 +28,8 @@ bool read_some(int fd, uint8_t* bytes, size_t capacity, uint64_t limit,
 }
 
 bool spool_write(int fd, const uint8_t* bytes, size_t count,
-                 const input_limits& limits, input_metrics& metrics, error& out) {
+                 const input_limits& limits, input_metrics& metrics, error& out) noexcept {
+  if (stopped(limits, metrics.source_bytes, out)) return false;
   if (count > limits.max_input_bytes - metrics.decoded_bytes)
     return fail(out, errc::resource_limit, metrics.decoded_bytes, "decoded input byte limit exceeded");
   if (count > limits.max_spool_bytes - metrics.spool_bytes)
@@ -44,98 +42,59 @@ bool spool_write(int fd, const uint8_t* bytes, size_t count,
   return true;
 }
 
-#ifdef OGI_PHYLO_ZLIB
-struct alignas(16) codec_header { size_t bytes; };
-struct codec_budget {
-  memory_budget& budget;
+#if defined(OGI_PHYLO_ZLIB) || defined(OGI_PHYLO_NATIVE_GZIP)
+struct spool_codec {
+  int source;
+  int destination;
+  const input_limits& limits;
+  input_metrics& metrics;
   error& failure;
-  uint64_t current = 0;
-  uint64_t peak = 0;
 };
-
-void* codec_allocate(void* opaque, unsigned items, unsigned width) {
-  auto& context = *static_cast<codec_budget*>(opaque);
-  if (width && items > (__SIZE_MAX__ - sizeof(codec_header)) / width) {
-    fail(context.failure, errc::overflow, 0, "codec allocation overflow");
-    return nullptr;
-  }
-  size_t bytes = static_cast<size_t>(items) * width + sizeof(codec_header);
-  auto* header = static_cast<codec_header*>(context.budget.allocate(bytes, context.failure));
-  if (!header) return nullptr;
-  header->bytes = bytes;
-  context.current += bytes;
-  if (context.current > context.peak) context.peak = context.current;
-  return header + 1;
-}
-
-void codec_release(void* opaque, void* address) {
-  if (!address) return;
-  auto& context = *static_cast<codec_budget*>(opaque);
-  auto* header = static_cast<codec_header*>(address) - 1;
-  context.current -= header->bytes;
-  context.budget.deallocate(header);
-}
 
 bool decompress(int source, int destination, uint8_t* input, size_t initial,
                 uint8_t* output, const input_limits& limits,
                 memory_budget& budget, input_metrics& metrics, error& out) {
-  codec_budget context{budget, out};
-  z_stream codec{};
-  codec.zalloc = codec_allocate;
-  codec.zfree = codec_release;
-  codec.opaque = &context;
-  if (::inflateInit2(&codec, 15 + 16) != Z_OK) {
-    if (out.code == errc{})
-      fail(out, errc::resource_limit, 0, "gzip decoder initialization failed");
-    return false;
+  buffer<ogi::io::gzip_workspace> scratch{budget, true};
+  if (!scratch.resize(1, out)) return false;
+  metrics.codec_peak_bytes = sizeof(scratch[0]);
+  spool_codec context{source, destination, limits, metrics, out};
+  const ogi::io::gzip_stream stream{
+    &context,
+    [](void* opaque, ogi::span<uint8_t> bytes, size_t& count) noexcept {
+      auto& c = *static_cast<spool_codec*>(opaque);
+      return read_some(c.source, bytes.data, bytes.size(), c.limits, c.metrics, count, c.failure);
+    },
+    [](void* opaque, ogi::span<const uint8_t> bytes) noexcept {
+      auto& c = *static_cast<spool_codec*>(opaque);
+      return spool_write(c.destination, bytes.data, bytes.size(), c.limits, c.metrics, c.failure);
+    },
+    [](void* opaque) noexcept {
+      return static_cast<spool_codec*>(opaque)->limits.cancellation.stop_requested();
+    }
+  };
+  const auto decoded_limit = limits.max_input_bytes < limits.max_spool_bytes
+      ? limits.max_input_bytes : limits.max_spool_bytes;
+  ogi::io::gzip_metrics decoded{};
+  using status = ogi::io::gzip_error;
+  switch (ogi::io::read_gzip(stream, {limits.max_input_bytes, decoded_limit},
+      {input, initial}, {input, limits.buffer_bytes}, {output, limits.buffer_bytes},
+      scratch[0], decoded)) {
+    case status::none: return true;
+    case status::input_failed:
+    case status::output_failed: return false; // Preserve the cause reported by the callback.
+    case status::input_limit:
+      return fail(out, errc::resource_limit, metrics.source_bytes, "input byte limit exceeded");
+    case status::output_limit:
+      return fail(out, errc::resource_limit, metrics.decoded_bytes,
+          decoded_limit == limits.max_input_bytes ? "decoded input byte limit exceeded" :
+                                                   "temporary spool byte limit exceeded");
+    case status::cancelled:
+      return fail(out, errc::resource_limit, decoded.consumed_bytes, "input cancelled");
+    case status::truncated:
+      return fail(out, errc::malformed, decoded.consumed_bytes, "truncated gzip stream or trailer");
+    default:
+      return fail(out, errc::malformed, decoded.consumed_bytes, "invalid gzip data, header, or checksum");
   }
-  bool okay = true;
-  bool at_member_end = false;
-  codec.next_in = input;
-  codec.avail_in = static_cast<unsigned>(initial);
-  for (;;) {
-    if (!codec.avail_in) {
-      size_t count = 0;
-      if (!read_some(source, input, limits.buffer_bytes, limits.max_input_bytes,
-                     metrics, count, out)) { okay = false; break; }
-      if (!count) {
-        if (!at_member_end)
-          okay = fail(out, errc::malformed, metrics.source_bytes, "truncated gzip stream or trailer");
-        break;
-      }
-      codec.next_in = input;
-      codec.avail_in = static_cast<unsigned>(count);
-    }
-    if (at_member_end) {
-      if (::inflateReset2(&codec, 15 + 16) != Z_OK) {
-        okay = fail(out, errc::malformed, metrics.source_bytes, "gzip decoder reset failed");
-        break;
-      }
-      at_member_end = false;
-    }
-    codec.next_out = output;
-    codec.avail_out = static_cast<unsigned>(limits.buffer_bytes);
-    const unsigned before = codec.avail_in;
-    const int status = ::inflate(&codec, Z_NO_FLUSH);
-    const size_t produced = limits.buffer_bytes - codec.avail_out;
-    if (produced && !spool_write(destination, output, produced, limits, metrics, out)) {
-      okay = false; break;
-    }
-    if (status == Z_STREAM_END) { at_member_end = true; continue; }
-    if (status != Z_OK && status != Z_BUF_ERROR) {
-      okay = fail(out, status == Z_MEM_ERROR ? errc::resource_limit : errc::malformed,
-                  metrics.source_bytes - codec.avail_in, "invalid gzip data, header, or checksum");
-      break;
-    }
-    if (!produced && before == codec.avail_in) {
-      okay = fail(out, errc::malformed, metrics.source_bytes - codec.avail_in,
-                  "gzip decoder made no progress");
-      break;
-    }
-  }
-  ::inflateEnd(&codec);
-  metrics.codec_peak_bytes = context.peak;
-  return okay;
 }
 #endif
 
@@ -147,12 +106,13 @@ bool input_source::open(const char* path, const input_limits& limits,
                         memory_budget& budget, error& out) {
   if (file_.owns_descriptor() || file_.is_mapped())
     return fail(out, errc::io, 0, "input source is already open");
-  if (!path || !limits.buffer_bytes || limits.buffer_bytes > UINT_MAX)
+  if (!path || !limits.buffer_bytes || limits.buffer_bytes > ~unsigned{0})
     return fail(out, errc::resource_limit, 0, "input buffer must contain 1..UINT_MAX bytes");
   metrics_ = {};
+  if (stopped(limits, 0, out)) return false;
   const bool use_stdin = path[0] == '-' && !path[1];
   ogi::io::owned_readonly_file source{};
-  if (use_stdin ? source.adopt(::dup(STDIN_FILENO)) : source.open_readonly(path))
+  if (use_stdin ? source.adopt_duplicate(ogi::io::standard_input) : source.open_readonly(path))
     return fail(out, errc::io, 0, "cannot open input");
   ogi::io::readonly_file_status status{};
   if (source.inspect(status))
@@ -166,7 +126,7 @@ bool input_source::open(const char* path, const input_limits& limits,
   while (prefix_size < 2) {
     size_t count = 0;
     if (!read_some(source.descriptor(), prefix + prefix_size, 2 - prefix_size,
-                   limits.max_input_bytes, metrics_, count, out)) return false;
+                   limits, metrics_, count, out)) return false;
     if (!count) break;
     prefix_size += count;
   }
@@ -176,23 +136,19 @@ bool input_source::open(const char* path, const input_limits& limits,
       return fail(out, errc::overflow, 0, "input mapping exceeds address space");
     const auto size = static_cast<size_t>(status.bytes);
     if (source.map_readonly(size)) return fail(out, errc::io, 0, "input mmap failed");
-    if (source.is_mapped())
-      ::madvise(const_cast<uint8_t*>(source.view().data), size, MADV_SEQUENTIAL);
+    source.advise_sequential();
+    if (stopped(limits, metrics_.source_bytes, out)) return false;
     file_.swap(source);
     metrics_.source_bytes = metrics_.decoded_bytes = metrics_.mapped_bytes = size;
     return true;
   }
-#ifndef OGI_PHYLO_ZLIB
+#if !defined(OGI_PHYLO_ZLIB) && !defined(OGI_PHYLO_NATIVE_GZIP)
   if (metrics_.compressed)
     return fail(out, errc::unsupported, 0, "gzip input requires the optional zlib adapter");
 #endif
-  char spool_name[] = "/tmp/ogi-phylo-input-XXXXXX";
   ogi::io::owned_readonly_file spool{};
-  if (spool.adopt(::mkstemp(spool_name)))
+  if (spool.open_anonymous_spool())
     return fail(out, errc::io, 0, "cannot create anonymous input spool");
-  if (::unlink(spool_name) < 0)
-    return fail(out, errc::io, 0, "cannot unlink input spool");
-  ::fcntl(spool.descriptor(), F_SETFD, FD_CLOEXEC);
   metrics_.spooled = true;
   buffer<uint8_t> input{budget, true};
   buffer<uint8_t> output{budget, true};
@@ -200,7 +156,7 @@ bool input_source::open(const char* path, const input_limits& limits,
   if (!input.resize(capacity, out)) return false;
   for (size_t i = 0; i < prefix_size; ++i) input[i] = prefix[i];
   if (metrics_.compressed) {
-#ifdef OGI_PHYLO_ZLIB
+#if defined(OGI_PHYLO_ZLIB) || defined(OGI_PHYLO_NATIVE_GZIP)
     if (!output.resize(limits.buffer_bytes, out)) return false;
     if (!decompress(source.descriptor(), spool.descriptor(), input.data(), prefix_size,
                     output.data(), limits, budget, metrics_, out)) return false;
@@ -210,7 +166,7 @@ bool input_source::open(const char* path, const input_limits& limits,
     for (;;) {
       size_t count = 0;
       if (!read_some(source.descriptor(), input.data(), limits.buffer_bytes,
-                     limits.max_input_bytes, metrics_, count, out)) return false;
+                     limits, metrics_, count, out)) return false;
       if (!count) break;
       if (!spool_write(spool.descriptor(), input.data(), count, limits, metrics_, out)) return false;
     }
@@ -219,8 +175,8 @@ bool input_source::open(const char* path, const input_limits& limits,
     return fail(out, errc::overflow, 0, "decoded mapping exceeds address space");
   const auto size = static_cast<size_t>(metrics_.decoded_bytes);
   if (spool.map_readonly(size)) return fail(out, errc::io, 0, "spool mmap failed");
-  if (spool.is_mapped())
-    ::madvise(const_cast<uint8_t*>(spool.view().data), size, MADV_SEQUENTIAL);
+  spool.advise_sequential();
+  if (stopped(limits, metrics_.source_bytes, out)) return false;
   file_.swap(spool);
   metrics_.mapped_bytes = size;
   return true;

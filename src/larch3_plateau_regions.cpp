@@ -6,10 +6,10 @@
 #include <ogi_phylo/native_witness.hpp>
 #include <ogi_phylo/sampling.hpp>
 #include <ogi_phylo/save_native.hpp>
+#include <ogi/c_string_build.hpp>
+#include <ogi/format.hpp>
+#include <ogi/io/file_path.hpp>
 #include <ogi/sort.hpp>
-#include <stdio.h>
-#include <sys/stat.h>
-#include <unistd.h>
 
 namespace ogi_phylo {
 namespace {
@@ -52,38 +52,26 @@ struct outcome_row {
 };
 
 bool outcome_path(char (&path)[4096],const char* prefix,const outcome_row& row,error& err) noexcept {
-  const int count=row.index
-    ? snprintf(path,sizeof(path),"%s.target-%03llu.outcome-%03llu.pb",prefix,
-        (unsigned long long)row.target,(unsigned long long)row.index)
-    : snprintf(path,sizeof(path),"%s.target-%03llu.endpoint.pb",prefix,
-        (unsigned long long)row.target);
-  return (count>=0&&size_t(count)<sizeof(path))||
+  char target[20],outcome[20];
+  const auto target_size=ogi::try_format_decimal_u64_padded(target,sizeof(target),row.target,3);
+  const auto outcome_size=ogi::try_format_decimal_u64_padded(outcome,sizeof(outcome),row.index,3);
+  if(!target_size||!outcome_size)return fail(err,errc::overflow,row.target,"regional offer ID too long");
+  const ogi::string_view parts[]{prefix,".target-",{target,*target_size},
+    row.index?".outcome-":".endpoint",{outcome,row.index?*outcome_size:0},".pb"};
+  return ogi::try_build_c_string(path,sizeof(path),parts,sizeof(parts)/sizeof(parts[0]))||
     fail(err,errc::overflow,row.target,"regional offer path too long");
 }
 
-struct reader {
-  FILE* stream{};
-  explicit reader(const char* path) noexcept : stream{fopen(path,"rb")} {}
-  ~reader(){if(stream)fclose(stream);}
-};
 struct comparison_file {
   char path[4096]{};
   bool owned{};
-  ~comparison_file(){if(owned)unlink(path);}
+  ~comparison_file(){if(owned)(void)ogi::io::remove_file(path);}
 };
 
-bool same_bytes(const char* left,const char* right,bool& same,error& err) noexcept {
-  reader a{left},b{right};
-  if(!a.stream||!b.stream)return fail(err,errc::io,0,"cannot open regional offer for deduplication");
-  char x[8192],y[8192];
-  same=false;
-  for(;;){
-    const auto na=fread(x,1,sizeof(x),a.stream),nb=fread(y,1,sizeof(y),b.stream);
-    if(ferror(a.stream)||ferror(b.stream))
-      return fail(err,errc::io,0,"cannot read regional offer for deduplication");
-    if(na!=nb||memcmp(x,y,na))return true;
-    if(na<sizeof(x)){same=true;return true;}
-  }
+bool same_bytes(const char* left,const char* right,uint64_t max_bytes,bool& same,error& err) noexcept {
+  uint8_t x[8192],y[8192];
+  return !ogi::io::compare_regular_files(left,right,{x,sizeof(x)},{y,sizeof(y)},max_bytes,same)||
+    fail(err,errc::io,0,"cannot compare regional offers for deduplication");
 }
 
 struct run {
@@ -120,7 +108,8 @@ struct run {
       return fail(err,errc::overflow,row.target,"regional offer catalog exceeded its declared capacity");
     char path[4096]{};
     native_save_metrics metrics{};
-    if(!outcome_path(path,options.prefix,row,err)||!save_native(endpoint,path,memory.writer,err,metrics))
+    if(!outcome_path(path,options.prefix,row,err)||
+       !save_native_bounded_atomic(endpoint,path,__UINT64_MAX__,memory.writer,err,metrics))
       return false;
     row.bytes=metrics.bytes_written;
     if(!checked_add(result.retained_bytes,row.bytes,result.retained_bytes))
@@ -143,17 +132,18 @@ struct run {
       if(row.total>=expected&&neutrals>=options.neutrals)continue;
       if(row.total==expected&&!incumbent){
         if(options.witness_path){
-          struct stat info{};
-          if(stat(options.witness_path,&info)||!S_ISREG(info.st_mode)||info.st_size<0)
+          ogi::io::readonly_file_status info{};
+          if(ogi::io::inspect_path(options.witness_path,info)||!info.regular||info.negative_size)
             return fail(err,errc::io,0,"regional witness file is unavailable");
           incumbent=options.witness_path;
-          witness_bytes=uint64_t(info.st_size);
+          witness_bytes=info.bytes;
         }else{
-          const int count=snprintf(comparison.path,sizeof(comparison.path),"%s.incumbent.pb",options.prefix);
-          if(count<0||size_t(count)>=sizeof(comparison.path))
+          const ogi::string_view parts[]{options.prefix,".incumbent.pb"};
+          if(!ogi::try_build_c_string(comparison.path,sizeof(comparison.path),parts,2))
             return fail(err,errc::overflow,0,"regional incumbent comparison path too long");
           native_save_metrics metrics{};
-          if(!save_native(witness,comparison.path,memory.writer,err,metrics))return false;
+          if(!save_native_bounded_atomic(witness,comparison.path,__UINT64_MAX__,memory.writer,err,metrics))
+            return false;
           comparison.owned=true;
           incumbent=comparison.path;
           witness_bytes=metrics.bytes_written;
@@ -163,10 +153,10 @@ struct run {
       if(!outcome_path(offer.path,options.prefix,row,err))return false;
       bool duplicate=false;
       if(row.total==expected&&row.bytes==witness_bytes&&
-         !same_bytes(offer.path,incumbent,duplicate,err))return false;
+         !same_bytes(offer.path,incumbent,row.bytes,duplicate,err))return false;
       for(size_t n=0;!duplicate&&n<result.offer_count;++n){
         const auto& kept=result.offers[n];
-        if(row.bytes==kept.bytes&&!same_bytes(offer.path,kept.path,duplicate,err))return false;
+        if(row.bytes==kept.bytes&&!same_bytes(offer.path,kept.path,row.bytes,duplicate,err))return false;
       }
       if(duplicate)continue;
       offer.total=row.total;offer.actual_ua=row.actual_ua;

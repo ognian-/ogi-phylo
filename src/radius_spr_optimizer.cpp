@@ -1,3 +1,4 @@
+#include <ogi/magic/cstddef.hpp>
 #include "radius_spr_optimizer_internal.hpp"
 #include "working_fitch_search_internal.hpp"
 #include "spr_publication.hpp"
@@ -130,7 +131,7 @@ bool initial_basis(const radius_spr_optimizer_job& job,uint64_t lane_bytes,
     if(stop.stop_requested()){cancelled=true;return fail(err,errc::unsupported,id,"productive SPR frozen basis validation cancelled");}
     const auto& actual=main.edge_at(id);const auto& expected=source->edges[id];
     if(!actual.active||actual.parent!=expected.parent||actual.child!=expected.child||
-       memcmp(&actual.weight,&expected.weight,sizeof(float)))
+       ogi::magic::memcmp(&actual.weight,&expected.weight,sizeof(float)))
       return fail(err,errc::invalid_graph,id,"productive SPR frozen basis edge differs");
   }
   for(size_t at=0;at<job.initial_priority_count;++at){

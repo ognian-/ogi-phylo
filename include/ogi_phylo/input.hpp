@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ogi_phylo/base.hpp>
+#include <ogi/coro/stop_token.hpp>
 #include <ogi/io/owned_readonly_file.hpp>
 
 namespace ogi_phylo {
@@ -9,6 +10,7 @@ struct input_limits {
   uint64_t max_input_bytes = uint64_t{1} << 40;
   uint64_t max_spool_bytes = uint64_t{1} << 40;
   size_t buffer_bytes = 64 * 1024;
+  ogi::stop_token cancellation{};
 };
 
 struct input_metrics {

@@ -1,7 +1,8 @@
+#include "larch3_numeric_grammar.hpp"
 #include "larch3_grammar.hpp"
+#include <ogi_phylo/base.hpp>
 #include <ckit/structural_group_index.hpp>
 #include <ogi/owned_object_array.hpp>
-#include <stdlib.h>
 
 namespace ogi_phylo::larch3::grammar_detail {
 namespace {
@@ -2118,28 +2119,6 @@ constexpr syntax_description resident_prefix_groups[]{
   {fragment_prefix, 16, false}, {fragment_prefix + 16, 15, false}, {fragment_prefix + 31, 4, false}
 };
 
-// Composition/precedence is syntax data, not a choice in the arithmetic leaf.
-// Stable syntax IDs are deliberately independent of native arithmetic IDs.
-constexpr atom plus[]{ {atom_kind::literal, {"+", 1}} };
-constexpr atom minus[]{ {atom_kind::literal, {"-", 1}} };
-constexpr atom times[]{ {atom_kind::literal, {"*", 1}} };
-constexpr binary_operator numeric_operators[]{
-  {1, plus, 1, 1, associativity::left},
-  {2, minus, 1, 1, associativity::left},
-  {3, times, 1, 2, associativity::left}
-};
-constexpr binary_syntax_description numeric{numeric_operators, 3};
-constexpr atom numeric_integer_head[]{ {atom_kind::token_kind, {}, ckit::token_kind::integer} };
-constexpr atom numeric_name_head[]{ {atom_kind::token_kind, {}, ckit::token_kind::identifier} };
-constexpr atom numeric_punctuation{atom_kind::token_kind, {}, ckit::token_kind::punctuation,
-                                   0, no_capture, true};
-constexpr atom numeric_group_head[]{numeric_punctuation,{atom_kind::literal,{"(",1}}};
-constexpr atom numeric_group_close[]{numeric_punctuation,{atom_kind::literal,{")",1}}};
-constexpr production numeric_heads[]{
-  {1,1,numeric_integer_head,1},{2,2,numeric_name_head,1},{3,4,numeric_group_head,2}
-};
-constexpr production numeric_closer[]{ {1,0,numeric_group_close,2} };
-constexpr operand_syntax_description numeric_operand_syntax{{},{numeric_heads,3,false}};
 
 struct lexical_input {
   ckit::context* context{};
@@ -3154,9 +3133,7 @@ ckit::grammar::status compose_original_arguments(ckit::context& context,
   // Owned arrays supply contiguous live entries; raw graph storage is read
   // solely through its checked descriptor API and has no data() assumption.
   ogi::owned_object_array<ckit::structural_group_index_entry> group_scratch;
-  const ogi::byte_callback_allocator provider{nullptr,
-    [](void*,size_t bytes) noexcept -> void* {return malloc(bytes);},
-    [](void*,void* bytes) noexcept {free(bytes);}};
+  const auto provider=budget_detail::backing_provider();
   if(!group_scratch.try_allocate(group_count,provider))return status::exhausted;
   for(size_t i=0;i<group_count;++i)if(!group_scratch.try_emplace_back())return status::exhausted;
   struct raw_groups {ckit::graph const* graph;ckit::region_handle owner;};
@@ -5030,12 +5007,11 @@ char const* resident_command_signature(uint64_t kind,uint64_t variant) noexcept 
 }
 
 ckit::grammar::binary_syntax_description const& numeric_syntax() noexcept {
-  return numeric;
+  return numeric_grammar::numeric;
 }
 
-ckit::grammar::syntax_description const numeric_closing_syntax{numeric_closer,1,false};
 ckit::grammar::operand_syntax_description const& numeric_operands() noexcept {
-  return numeric_operand_syntax;
+  return numeric_grammar::numeric_operand_syntax;
 }
 
 } // namespace ogi_phylo::larch3::grammar_detail
