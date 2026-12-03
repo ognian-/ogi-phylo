@@ -1,17 +1,17 @@
-#include <ogi_phylo/save_native.hpp>
-#include <ogi_phylo/input.hpp>
+#include <larch3/save_native.hpp>
+#include <larch3/input.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures{};
 void check(bool okay, int line) { if (!okay) { printf("native writer assertion failed at %d\n", line); ++failures; } }
 #define CHECK(x) check(bool(x), __LINE__)
 void roundtrip(storage_backend backend, genome_mode mode) {
-  char directory[] = "/tmp/ogi-phylo-writer-XXXXXX";
+  char directory[] = "/tmp/larch3-writer-XXXXXX";
   CHECK(mkdtemp(directory) != nullptr);
   char path[128]; snprintf(path, sizeof(path), "%s/variant.pb", directory);
   memory_budget memory{uint64_t{64} << 20}; error err{};
@@ -75,7 +75,7 @@ void roundtrip(storage_backend backend, genome_mode mode) {
 }
 }
 int main() {
-#ifdef OGI_PHYLO_CHAIN_ONLY
+#ifdef LARCH3_CHAIN_ONLY
   constexpr storage_backend backends[]{storage_backend::chain};
 #else
   constexpr storage_backend backends[]{storage_backend::chain,storage_backend::cdra};

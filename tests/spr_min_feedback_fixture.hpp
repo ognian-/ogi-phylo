@@ -3,7 +3,7 @@
 // union oracle. No production merger/selection/search creates expectations.
 #include "radius_spr_descent_fixture.hpp"
 namespace feedback_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace rt=radius_test;
 namespace rd=radius_descent_test;
 constexpr uint64_t none=rt::none,mib=rt::mib;

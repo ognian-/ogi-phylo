@@ -1,9 +1,9 @@
 #include "larch3_native_chart_portfolio_response.hpp"
 #include "larch3_chart_seed_response.hpp"
-#include <ogi_phylo/larch3_native_chart_portfolio.hpp>
+#include <larch3/larch3_native_chart_portfolio.hpp>
 #include <ogi/io/stdio_row.hpp>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 struct field {const char* name;uint64_t value;};
 bool fields(ogi::io::stdio_row& row,const field* values,size_t count) noexcept {
@@ -148,4 +148,4 @@ bool write_native_chart_portfolio_response(FILE* output,const char* name,const r
   }
   return accepted||fflush(output)==0;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

@@ -1,10 +1,10 @@
-#include <ogi_phylo/input.hpp>
+#include <larch3/input.hpp>
 #include <ogi/io/byte_sink.hpp>
 #include <ogi/io/gzip_reader.hpp>
 #include <ogi/io/read_fd.hpp>
 #include <ogi/io/write_fd.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 
 bool stopped(const input_limits& limits, uint64_t offset, error& out) noexcept {
@@ -42,7 +42,7 @@ bool spool_write(int fd, const uint8_t* bytes, size_t count,
   return true;
 }
 
-#if defined(OGI_PHYLO_ZLIB) || defined(OGI_PHYLO_NATIVE_GZIP)
+#if defined(LARCH3_ZLIB) || defined(LARCH3_NATIVE_GZIP)
 struct spool_codec {
   int source;
   int destination;
@@ -142,7 +142,7 @@ bool input_source::open(const char* path, const input_limits& limits,
     metrics_.source_bytes = metrics_.decoded_bytes = metrics_.mapped_bytes = size;
     return true;
   }
-#if !defined(OGI_PHYLO_ZLIB) && !defined(OGI_PHYLO_NATIVE_GZIP)
+#if !defined(LARCH3_ZLIB) && !defined(LARCH3_NATIVE_GZIP)
   if (metrics_.compressed)
     return fail(out, errc::unsupported, 0, "gzip input requires the optional zlib adapter");
 #endif
@@ -156,7 +156,7 @@ bool input_source::open(const char* path, const input_limits& limits,
   if (!input.resize(capacity, out)) return false;
   for (size_t i = 0; i < prefix_size; ++i) input[i] = prefix[i];
   if (metrics_.compressed) {
-#if defined(OGI_PHYLO_ZLIB) || defined(OGI_PHYLO_NATIVE_GZIP)
+#if defined(LARCH3_ZLIB) || defined(LARCH3_NATIVE_GZIP)
     if (!output.resize(limits.buffer_bytes, out)) return false;
     if (!decompress(source.descriptor(), spool.descriptor(), input.data(), prefix_size,
                     output.data(), limits, budget, metrics_, out)) return false;
@@ -182,4 +182,4 @@ bool input_source::open(const char* path, const input_limits& limits,
   return true;
 }
 
-}  // namespace ogi_phylo
+}  // namespace matsen

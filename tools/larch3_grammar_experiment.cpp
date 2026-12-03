@@ -1,7 +1,7 @@
 // Finite one-port direct grammar production and frozen-witness SPR controls.
 #include "larch3_grammar_experiment.hpp"
-#include <ogi_phylo/dag_fitch_chart_extension.hpp>
-#include <ogi_phylo/native_grammar_outside.hpp>
+#include <larch3/dag_fitch_chart_extension.hpp>
+#include <larch3/native_grammar_outside.hpp>
 #include <string.h>
 
 using namespace grammar_experiment;

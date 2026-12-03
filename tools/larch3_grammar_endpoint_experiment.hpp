@@ -1,11 +1,11 @@
 #pragma once
 #include "larch3_grammar_experiment.hpp"
-#include <ogi_phylo/leaf_set.hpp>
-#include <ogi_phylo/merge.hpp>
-#include <ogi_phylo/native_witness.hpp>
-#include <ogi_phylo/native_grammar_profile_bank.hpp>
-#include <ogi_phylo/native_grammar_literal.hpp>
-#include <ogi_phylo/dag_fitch_chart_extension.hpp>
+#include <larch3/leaf_set.hpp>
+#include <larch3/merge.hpp>
+#include <larch3/native_witness.hpp>
+#include <larch3/native_grammar_profile_bank.hpp>
+#include <larch3/native_grammar_literal.hpp>
+#include <larch3/dag_fitch_chart_extension.hpp>
 namespace grammar_endpoint {
 using namespace grammar_experiment;
 enum class recipe_policy : uint8_t {controls,production,both};

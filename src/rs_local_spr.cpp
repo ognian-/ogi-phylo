@@ -1,4 +1,4 @@
-#include <ogi_phylo/rs_local_spr_search.hpp>
+#include <larch3/rs_local_spr_search.hpp>
 #include "rs_locus_trajectory_internal.hpp"
 #include "rs_context_internal.hpp"
 #include "rs_context_owner.hpp"
@@ -18,7 +18,7 @@
 #include <ogi/fallible_sort_u64.hpp>
 #include <ogi/intrusive_ref_count.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 using rs_context_detail::cost_row;
@@ -3161,4 +3161,4 @@ void rs_local_refinement_detail::access::destroy_prepared(prepared_search*& owne
   if(!owner)return;
   auto& memory=owner->control;owner->~prepared_search();memory.deallocate(owner);owner=nullptr;
 }
-} // namespace ogi_phylo
+} // namespace matsen

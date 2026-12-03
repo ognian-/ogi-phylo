@@ -1,6 +1,6 @@
 #include "fixture.hpp"
 #include "malloc_fault.hpp"
-namespace t=app381;using namespace ogi_phylo;
+namespace t=app381;using namespace matsen;
 namespace {
 ogi::stop_source* stop{};
 void cancel(){A381(stop&&stop->request_stop());}

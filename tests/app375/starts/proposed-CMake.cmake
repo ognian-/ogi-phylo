@@ -6,7 +6,7 @@ foreach(parent native failures workspace)
   target_link_libraries(test_app375_start_${parent} PRIVATE ogi_larch3)
   target_link_options(test_app375_start_${parent} PRIVATE
     "LINKER:--wrap=malloc"
-    "LINKER:--wrap=_ZNK9ogi_phylo7rs_fold5scoreENS_9rs_limitsERNS_16rs_score_metricsERNS_5errorEPNS_13memory_budgetE")
+    "LINKER:--wrap=_ZNK6matsen7rs_fold5scoreENS_9rs_limitsERNS_16rs_score_metricsERNS_5errorEPNS_13memory_budgetE")
   set(APP375_${parent}_DIR "${CMAKE_CURRENT_BINARY_DIR}/original-app375-${parent}")
   file(MAKE_DIRECTORY "${APP375_${parent}_DIR}")
   add_test(NAME app375_start_${parent}

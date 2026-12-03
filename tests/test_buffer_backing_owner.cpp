@@ -1,6 +1,6 @@
 // Independent C327 App adapter original. Only frozen public contracts and
 // completed C326 baseline public interfaces/tests were used.
-#include <ogi_phylo/base.hpp>
+#include <larch3/base.hpp>
 #include <pthread.h>
 #include <errno.h>
 #include <stdio.h>
@@ -20,7 +20,7 @@ extern "C" void* __wrap_malloc(size_t n) noexcept {
   return __real_malloc(n);
 }
 namespace {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t header=16,room=uint64_t{1}<<20;
 const char* phase="setup";unsigned groups{},checks{};
 #define CHECK(x) do{++checks;if(!(x)){fprintf(stderr,"C327 buffer original:%d %s phase=%s\n",__LINE__,#x,phase);abort();}}while(false)

@@ -5,7 +5,7 @@
 // protection predicate/index or reported proposal supplies an expected value.
 namespace rs_part_bank_preserving_test {
 namespace a=rs_part_bank_accumulate_test;namespace t=rs_sampled_round_test;namespace q=rs_part_bank_continuation_test;
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t none=t::none,mib=t::mib;
 [[noreturn]]inline void fail(const char* x,int line){fprintf(stderr,"preserving literal:%d %s\n",line,x);abort();}
 #define PRESERVING_REQUIRE(x) do{if(!(x))::rs_part_bank_preserving_test::fail(#x,__LINE__);}while(false)

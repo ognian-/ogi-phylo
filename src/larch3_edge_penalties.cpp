@@ -1,7 +1,7 @@
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include "staged_graph_output.hpp"
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 struct timer {
   uint64_t& elapsed;uint64_t start{clock_ns()};
@@ -132,4 +132,4 @@ bool workspace::penalty_graph(const char* destination,object_handle source_handl
   report.controller=budget_metrics(controller);report.score=budget_metrics(query);
   report.completed=completed;return completed;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

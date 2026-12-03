@@ -1,4 +1,4 @@
-#include <ogi_phylo/storage.hpp>
+#include <larch3/storage.hpp>
 #include <ogi/interval.hpp>
 #include <ogi/ranges.hpp>
 #include <ogi/type_traits.hpp>
@@ -7,7 +7,7 @@
 
 // Public-contract originals; no production template configuration overrides.
 namespace {
-using namespace ogi_phylo;
+using namespace matsen;
 const char* stage = "setup";
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"table_seek:%d %s stage=%s\n",__LINE__,#x,stage); abort(); } } while(false)
 template<class T> T&& value() noexcept;

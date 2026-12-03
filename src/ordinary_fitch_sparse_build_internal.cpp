@@ -1,9 +1,9 @@
 #include "ordinary_fitch_sparse_build_internal.hpp"
 #include "working_fitch_sparse_build_internal.hpp"
-#include <ogi_phylo/working_fitch.hpp>
+#include <larch3/working_fitch.hpp>
 #include <ogi/sort.hpp>
 
-namespace ogi_phylo::working_fitch_detail {
+namespace matsen::working_fitch_detail {
 namespace {
 struct site_state {
   uint64_t stamp{},counts[4]{};
@@ -196,4 +196,4 @@ bool build_sparse_event_baseline(sparse_support& support,const working_tree& tre
   if(!done){support.reset();observed.sparse_bytes=0;observed.sparse_prepared=false;return false;}
   work.score=total;work.ua_score=row_costs[0];observed.serial_baseline_objective=true;err={};return true;
 }
-} // namespace ogi_phylo::working_fitch_detail
+} // namespace matsen::working_fitch_detail

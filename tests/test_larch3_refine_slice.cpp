@@ -1,12 +1,12 @@
-#include <ogi_phylo/larch3.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/larch3.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
-using namespace ogi_phylo::larch3;
+using namespace matsen;
+using namespace matsen::larch3;
 namespace {
 static_assert(uint8_t(parse_status::ready)==0&&uint8_t(parse_status::need_input)==1&&uint8_t(parse_status::invalid)==2&&uint8_t(parse_status::pending)==3);
 int failures{};

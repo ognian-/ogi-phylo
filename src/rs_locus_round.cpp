@@ -1,9 +1,9 @@
-#include <ogi_phylo/rs_locus_round.hpp>
+#include <larch3/rs_locus_round.hpp>
 #include "rs_spr_internal.hpp"
 #include "rs_fold_internal.hpp"
 #include "rs_envelope_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 using rs_context_detail::meter;
@@ -956,4 +956,4 @@ bool rs_fold::spr_locus_preserving_materialize_from(const rs_locus_protection& p
     err.code==errc::unsupported?rs_status::unsupported:rs_status::invalid;
   return completed;
 }
-} // namespace ogi_phylo
+} // namespace matsen

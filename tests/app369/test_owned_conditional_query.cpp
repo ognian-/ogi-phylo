@@ -1,7 +1,7 @@
 #include "query_math.hpp"
 #include "query_fault.hpp"
 namespace q=app369;
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 struct counts {uint64_t calls{},completed{},incomplete{},adopted{},no_gain{},guards{},failed{},cancelled{},allocation_refusals{},absorbed_allocations{},output_refusals{},aliases{},retirements{},prefixes{},literal_rows{};bool incomplete_strict_covered{};} count{};
 rs_local_query_summary summary(const rs_local_domain& d){rs_local_query_summary s{};error e{};CHECK369(d.inspect_query(s,e));return s;}

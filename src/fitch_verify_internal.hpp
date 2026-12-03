@@ -1,8 +1,8 @@
 #pragma once
 
-#include <ogi_phylo/fitch.hpp>
+#include <larch3/fitch.hpp>
 
-namespace ogi_phylo::fitch_verify_detail {
+namespace matsen::fitch_verify_detail {
 
 struct expected_counts {
   buffer<uint64_t> nodes{}, edges{};
@@ -32,9 +32,9 @@ bool run_lane(prepared&, size_t index, fitch_verify_lane&, ogi::stop_token) noex
 bool finish(prepared&, const fitch_verify_lane*, size_t count,
             fitch_validation_metrics&, error&) noexcept;
 
-} // namespace ogi_phylo::fitch_verify_detail
+} // namespace matsen::fitch_verify_detail
 
-namespace ogi_phylo {
+namespace matsen {
 struct working_fitch_job;
 namespace working_fitch_detail {
 // Preparation/reassignment only. Success remains RUNNING; owner/source borrows

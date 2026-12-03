@@ -1,8 +1,8 @@
-#include <ogi_phylo/spr_merge.hpp>
-#include <ogi_phylo/sampling_view.hpp>
-#include <ogi_phylo/scored_spr.hpp>
+#include <larch3/spr_merge.hpp>
+#include <larch3/sampling_view.hpp>
+#include <larch3/scored_spr.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool overlap(const void* left, uint64_t bytes, const void* right, uint64_t other) noexcept {
   if (!bytes || !other) return false;
@@ -102,4 +102,4 @@ bool run_prepare_spr_merge(const spr_merge_options& options, spr_merge_job& job)
   job.status=success?sampling_job_status::succeeded:sampling_job_status::failed;
   return success;
 }
-}  // namespace ogi_phylo
+}  // namespace matsen

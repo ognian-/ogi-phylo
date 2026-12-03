@@ -6,7 +6,7 @@
 #include <string.h>
 
 namespace {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace ef=rs_envelope_test;namespace cf=rs_context_test;namespace xf=rs_context_envelope_test;namespace uf=rs_union_test;
 constexpr uint64_t mib=uint64_t{1}<<20,large=16*mib;
 constexpr size_t logged_requests=96,maximum_refusals=16;

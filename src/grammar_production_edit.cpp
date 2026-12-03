@@ -1,7 +1,7 @@
-#include <ogi_phylo/grammar_production_edit.hpp>
+#include <larch3/grammar_production_edit.hpp>
 #include "graph_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool active(const working_tree& tree,uint64_t node) noexcept {
   return node<tree.node_slots()&&tree.node_at(node).active;
@@ -94,4 +94,4 @@ bool plan_grammar_production_edit(const working_tree& tree,uint64_t donor,uint64
     return fail(err,errc::invalid_graph,donor,"grammar production edit does not preserve its frontier");
   out=edit;return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

@@ -4,7 +4,7 @@
 #include "uniform_minimum_fixture.hpp"
 #include "weighted_radii_fixture.hpp"
 namespace optimizer_uniform_all_test {
-using namespace ogi_phylo;namespace fc=final_context_test;namespace mt=minimum_test;
+using namespace matsen;namespace fc=final_context_test;namespace mt=minimum_test;
 enum class rule {minimum,local,uniform};
 inline fc::model source(bool duplicate=false){fc::model m{};m.nodes=13;m.state[8][0]=1;for(unsigned i=0;i<4;++i)m.name[9+i]=uint8_t('a'+i);
   fc::add(m,0,2,0,-0.0f);fc::add(m,0,8,0,999);fc::add(m,1,9,0,-3.5f);fc::add(m,1,10,1,2);

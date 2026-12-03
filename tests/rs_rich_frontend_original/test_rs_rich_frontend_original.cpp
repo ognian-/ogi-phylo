@@ -1,6 +1,6 @@
 #include "rich_frontend_fixture.hpp"
 namespace a=rich_frontend_original;namespace b=app386;namespace old=app387;
-using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+using namespace matsen;using namespace matsen::larch3;
 namespace {
 struct text {char bytes[65536]{};size_t size{};};
 struct line {const char* bytes{};size_t size{};};

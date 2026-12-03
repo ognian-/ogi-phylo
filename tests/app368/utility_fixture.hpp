@@ -3,8 +3,8 @@
 // declarations, older original fixtures, and unrelated Libogi APIs were read.
 #include "utility_closed/rs_chart_fixture.hpp"
 #include "utility_closed/rs_union_fixture.hpp"
-#include <ogi_phylo/rs_conditional_chart.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/rs_conditional_chart.hpp>
+#include <larch3/sampling.hpp>
 #include <ogi/atomic.hpp>
 #include <ogi/intrusive_owner.hpp>
 #include <ogi/intrusive_ref_count.hpp>
@@ -13,7 +13,7 @@
 #include <unistd.h>
 
 namespace utility368 {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace c=rs_chart_test;
 namespace b=rs_scaffold_test;
 namespace u=rs_union_test;

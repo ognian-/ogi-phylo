@@ -4,7 +4,7 @@
 // Ordinary literal whole trees and a whole-tree four-state oracle. No chart,
 // family, profile, envelope or emitter implementation supplies expectations.
 namespace rs_chart_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace base=rs_scaffold_test;
 using base::tree;using base::data;using base::mib;using base::none;
 inline uint64_t fresh_scores{};

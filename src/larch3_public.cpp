@@ -4,11 +4,11 @@
 #include <ogi/c_string_build.hpp>
 #include <ogi/format.hpp>
 #include <ogi/parse_decimal_u64.hpp>
-#include <ogi_phylo/larch3_plateau.hpp>
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/larch3_plateau.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/save_native.hpp>
 
-namespace ogi_phylo::larch3::public_cli {
+namespace matsen::larch3::public_cli {
 namespace {
 namespace g = ckit::grammar;
 using g::atom;
@@ -599,4 +599,4 @@ bool report_failure(ogi::io::byte_sink sink,uint64_t committed,const error& prob
     &&sink.write("; ")&&sink.write(message)&&sink.write(" (offset ")
     &&write_number(sink,problem.offset)&&sink.write(")\n")&&sink.flush();
 }
-} // namespace ogi_phylo::larch3::public_cli
+} // namespace matsen::larch3::public_cli

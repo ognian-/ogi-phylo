@@ -3,7 +3,7 @@
 // topology/Sankoff/RNG models only; no production sampler/scorer/merge call.
 #include "automatic_repeated_drift_fixture.hpp"
 namespace optimize_drift_test {
-using namespace ogi_phylo;namespace rt=repeated_drift_test;namespace dt=automatic_rounds_drift_test;
+using namespace matsen;namespace rt=repeated_drift_test;namespace dt=automatic_rounds_drift_test;
 namespace cp=checkpoint_test;namespace ac=all_collect_test;namespace wt=radius_walk_test;namespace rf=weighted_refresh_test;
 inline cp::union_model plateau(){auto out=rt::base();
   // Ordinary CDE fragment: its ACA UA is NOT imported. Existing BCDE_AAA

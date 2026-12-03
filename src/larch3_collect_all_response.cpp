@@ -1,8 +1,8 @@
 #include "larch3_collect_all_response.hpp"
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include <ogi/io/stdio_row.hpp>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 struct number { const char* name; uint64_t value; };
 bool row(FILE* output, const char* tag, const char* builder,

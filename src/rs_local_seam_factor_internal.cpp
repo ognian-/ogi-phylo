@@ -1,6 +1,6 @@
 #include "rs_local_seam_factor_internal.hpp"
 #include <ogi/fallible_sort_u64.hpp>
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 bool has_whole_envelope(const values& model) noexcept {
   if(!model.leaves||model.band.max_leaves!=model.leaves||model.ports.empty()||model.outside.size()!=1)return false;
   const auto& root=model.ports[0];const auto& outside=model.outside[0];
@@ -89,4 +89,4 @@ bool factor_whole_envelope(const values& source,const rs_fold& carrier,values& o
   checked={};const bool final=validate(out,scratch,remaining(),checked,err);if(!absorb(checked)||!final||!work.take(0))return false;
   report.copy_bytes=out.memory.tracked_copy_bytes()-before;report.ports=out.ports.size();report.partitions=out.partitions.size();report.contexts=out.contexts.size();report.nodes=out.nodes.size();report.members=out.members.size();report.completed=true;return true;
 }
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail

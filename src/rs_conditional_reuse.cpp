@@ -1,6 +1,6 @@
 #include "rs_conditional_reuse_internal.hpp"
 
-namespace ogi_phylo::rs_conditional_chart_detail::compact {
+namespace matsen::rs_conditional_chart_detail::compact {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__,maximum_bytes=64u*1024u*1024u;
 bool add(uint64_t& n,uint64_t x,error& err) noexcept {
@@ -181,4 +181,4 @@ bool response_reuse::commit(ogi::span<const uint64_t> active,uint64_t first,uint
   if(!ok)withdraw();
   return ok;
 }
-} // namespace ogi_phylo::rs_conditional_chart_detail::compact
+} // namespace matsen::rs_conditional_chart_detail::compact

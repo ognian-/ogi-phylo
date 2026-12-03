@@ -1,6 +1,6 @@
 #pragma once
 #include "productive_fixture.hpp"
-namespace source_best_fixture {namespace t=app388;namespace d=delivery_fixture;using namespace ogi_phylo;
+namespace source_best_fixture {namespace t=app388;namespace d=delivery_fixture;using namespace matsen;
 struct assignment {
  uint8_t state[t::max_nodes][16]{};
  void derive(const t::model& m){

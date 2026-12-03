@@ -1,8 +1,8 @@
 #pragma once
 
-#include <ogi_phylo/graph.hpp>
+#include <larch3/graph.hpp>
 
-namespace ogi_phylo::snapshot_detail {
+namespace matsen::snapshot_detail {
 class shared_genome_transfer;
 
 // Private snapshot bridge, not a raw-handle adoption API. The caller assigns
@@ -16,4 +16,4 @@ class shared_genome_transfer;
 // The optional outlet reports attempted seed checks only, excluding structure.
 bool finalize_shared_snapshot(graph&, const load_options&, const shared_genome_transfer&,
                               error&, uint64_t* seed_check_ns = nullptr) noexcept;
-}  // namespace ogi_phylo::snapshot_detail
+}  // namespace matsen::snapshot_detail

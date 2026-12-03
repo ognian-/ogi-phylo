@@ -1,9 +1,9 @@
 #include "uniform_minimum_fixture.hpp"
-#include <ogi_phylo/sampling_view.hpp>
+#include <larch3/sampling_view.hpp>
 #include <float.h>
 #include <stdio.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace mt = minimum_test;
 namespace um = uniform_minimum_test;
 namespace {

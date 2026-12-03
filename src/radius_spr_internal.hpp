@@ -1,11 +1,11 @@
 #pragma once
 
-#include <ogi_phylo/radius_spr_collect.hpp>
+#include <larch3/radius_spr_collect.hpp>
 #include "working_fitch_internal.hpp"
 
-namespace ogi_phylo { struct radius_spr_walk_job; struct radius_spr_walk_step; }
+namespace matsen { struct radius_spr_walk_job; struct radius_spr_walk_step; }
 
-namespace ogi_phylo::radius_spr_detail {
+namespace matsen::radius_spr_detail {
 inline bool numeric_policy(const fitch_options& options,working_fitch_scoring scoring,error& err,uint64_t id) noexcept {
   if(!options.numeric_source_removal)return true;
   if(scoring!=working_fitch_scoring::affected_ancestors||options.trial_scoring!=fitch_trial_scoring::sparse||
@@ -81,7 +81,7 @@ bool replay(working_tree&, uint64_t src, uint64_t dst, uint64_t id,
             replay_result&, error&, ogi::stop_token) noexcept;
 }
 
-namespace ogi_phylo::radius_spr_walk_detail {
+namespace matsen::radius_spr_walk_detail {
 // Concrete leaves shared by the serial kernel and a validated coordinator.
 // No callbacks or ownership transfer: one segment observation surrounds all
 // admitted work, and the complete scored journal precedes policy/replay.
@@ -104,7 +104,7 @@ bool consume_choice(radius_spr_walk_job&,radius_spr_walk_step&,bool complete,
 bool history_trials(radius_spr_walk_job&, radius_spr_walk_step&, ogi::stop_token) noexcept;
 }
 
-namespace ogi_phylo::radius_spr_collect_detail {
+namespace matsen::radius_spr_collect_detail {
 bool check_parallel(const radius_spr_parallel_job&, const sampling_spr_batch_metrics&,
                     const error& output, bool& output_safe,
                     memory_budget*, uint64_t aggregate,

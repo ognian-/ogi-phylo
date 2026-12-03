@@ -1,8 +1,8 @@
 #include "rs_part_bank_accumulate_fixture.hpp"
 #include <unistd.h>
 namespace {
-namespace a=rs_part_bank_accumulate_test;namespace t=rs_sampled_round_test;namespace q=rs_part_bank_continuation_test;namespace l=ogi_phylo::larch3;
-using namespace ogi_phylo;
+namespace a=rs_part_bank_accumulate_test;namespace t=rs_sampled_round_test;namespace q=rs_part_bank_continuation_test;namespace l=matsen::larch3;
+using namespace matsen;
 uint64_t calls{},fixed{},probes{},complete{},failed{},published{},rounds{},optimizers{},snapshots{},restores{},grammar_runs{},cursor_denials{},manual_adds{},late_work_searches{};
 const char* stage="setup";
 [[noreturn]]void die(const char* x,int line){fprintf(stderr,"accumulate:%d %s stage=%s calls=%llu fixed=%llu probes=%llu\n",line,x,stage,(unsigned long long)calls,(unsigned long long)fixed,(unsigned long long)probes);abort();}

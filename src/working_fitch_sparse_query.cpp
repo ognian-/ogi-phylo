@@ -1,6 +1,6 @@
 #include "working_fitch_internal.hpp"
 
-namespace ogi_phylo::working_fitch_detail {
+namespace matsen::working_fitch_detail {
 bool accumulate_sparse_metrics(working_fitch_index_metrics& out,const working_fitch_index_metrics& part,error& err) noexcept {
   out.sparse_prepared|=part.sparse_prepared;out.query_cancelled|=part.query_cancelled;
   out.serial_baseline_objective|=part.serial_baseline_objective;
@@ -319,4 +319,4 @@ bool scan_index::evaluate_sparse(const working_tree& tree,const spr_result& move
   }else if(!add(observed.queries,1,err))return false;
   out_score=score;out_ua=ua;err={};return true;
 }
-} // namespace ogi_phylo::working_fitch_detail
+} // namespace matsen::working_fitch_detail

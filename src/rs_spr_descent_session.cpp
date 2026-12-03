@@ -2,7 +2,7 @@
 #include "rs_spr_execution_internal.hpp"
 #include "rs_fold_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool accumulate(uint64_t& value,uint64_t count,error& err) noexcept {
   uint64_t next{};

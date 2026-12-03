@@ -6,7 +6,7 @@ foreach(parent native failures workspace)
   target_link_libraries(test_app374_reuse_${parent} PRIVATE ogi_larch3)
   target_link_options(test_app374_reuse_${parent} PRIVATE
     "LINKER:--wrap=malloc"
-    "LINKER:--wrap=_ZNK9ogi_phylo7rs_fold5scoreENS_9rs_limitsERNS_16rs_score_metricsERNS_5errorEPNS_13memory_budgetE")
+    "LINKER:--wrap=_ZNK6matsen7rs_fold5scoreENS_9rs_limitsERNS_16rs_score_metricsERNS_5errorEPNS_13memory_budgetE")
 endforeach()
 set(APP374_NATIVE_DIR "${CMAKE_CURRENT_BINARY_DIR}/original-app374-native")
 set(APP374_WORKSPACE_DIR "${CMAKE_CURRENT_BINARY_DIR}/original-app374-workspace")

@@ -1,5 +1,5 @@
-#include <ogi_phylo/dag_count_exact.hpp>
-#include <ogi_phylo/record_histogram_exact.hpp>
+#include <larch3/dag_count_exact.hpp>
+#include <larch3/record_histogram_exact.hpp>
 #include <ogi/owned_natural.hpp>
 #include <ogi/coro/stop_token.hpp>
 #include <stdio.h>
@@ -10,7 +10,7 @@
 // Only the frozen private declarations/contracts, held public interfaces and
 // predecessor behavioral oracles were read; no new producer body was read.
 namespace {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib=uint64_t{1}<<20,ample=200000000;
 const char* stage="setup";
 uint64_t dag_calls{},histogram_calls{};

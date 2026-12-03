@@ -1,10 +1,10 @@
 #include "larch3_numeric_grammar.hpp"
 #include "larch3_grammar.hpp"
-#include <ogi_phylo/base.hpp>
+#include <larch3/base.hpp>
 #include <ckit/structural_group_index.hpp>
 #include <ogi/owned_object_array.hpp>
 
-namespace ogi_phylo::larch3::grammar_detail {
+namespace matsen::larch3::grammar_detail {
 namespace {
 using namespace ckit::grammar;
 constexpr atom keyword{atom_kind::literal, {"const", 5}};
@@ -5014,4 +5014,4 @@ ckit::grammar::operand_syntax_description const& numeric_operands() noexcept {
   return numeric_grammar::numeric_operand_syntax;
 }
 
-} // namespace ogi_phylo::larch3::grammar_detail
+} // namespace matsen::larch3::grammar_detail

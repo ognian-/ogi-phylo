@@ -3,10 +3,10 @@
 // calls a production sampler, SPR kernel, scorer, or merge implementation.
 #include "radius_spr_walk_fixture.hpp"
 #include "budgeted_command_fixture.hpp"
-#include <ogi_phylo/radius_spr_walk.hpp>
+#include <larch3/radius_spr_walk.hpp>
 
 namespace checkpoint_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace wt=radius_walk_test;
 namespace fc=final_context_test;
 constexpr uint64_t mib=uint64_t{1}<<20;

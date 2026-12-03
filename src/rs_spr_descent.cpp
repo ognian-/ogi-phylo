@@ -1,8 +1,8 @@
-#include <ogi_phylo/rs_spr.hpp>
+#include <larch3/rs_spr.hpp>
 #include "rs_fold_internal.hpp"
 #include "rs_context_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool descent_add(uint64_t& value,uint64_t count,error& err) noexcept {
   uint64_t next{};
@@ -137,4 +137,4 @@ rs_spr_descent_outcome rs_fold::spr_descent_from(const rs_fold& source,const loa
     if(!step.improved)return publish(step.no_eligible?outcome::no_eligible:outcome::plateau,stop::none);
   }
 }
-} // namespace ogi_phylo
+} // namespace matsen

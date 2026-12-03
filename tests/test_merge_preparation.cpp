@@ -1,9 +1,9 @@
 #include "final_context_fixture.hpp"
-#include <ogi_phylo/merge_prepare.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/merge_prepare.hpp>
+#include <larch3/sampling.hpp>
 #include <stdio.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace tiny = final_context_test;
 namespace {
 constexpr uint64_t mib = tiny::mib, none = merge_no_id;

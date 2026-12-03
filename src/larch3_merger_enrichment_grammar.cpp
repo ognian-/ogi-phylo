@@ -1,7 +1,7 @@
 #include "larch3_merger_enrichment_grammar.hpp"
-#include <ogi_phylo/native_enrichment_admission.hpp>
+#include <larch3/native_enrichment_admission.hpp>
 
-namespace ogi_phylo::larch3::grammar_detail {
+namespace matsen::larch3::grammar_detail {
 namespace {
 using namespace ckit::grammar;
 constexpr uint64_t candidates=uint64_t{1}<<(stats_kind-1);
@@ -120,4 +120,4 @@ ckit::grammar::status recognize_merger_enrichment_command(ckit::context& context
   return status::matched;
 }
 const ckit::grammar::semantic_description& merger_enrichment_semantics() noexcept {return meaning;}
-} // namespace ogi_phylo::larch3::grammar_detail
+} // namespace matsen::larch3::grammar_detail

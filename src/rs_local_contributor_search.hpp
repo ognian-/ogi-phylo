@@ -1,14 +1,14 @@
 #pragma once
 
 #include "rs_local_contributor_internal.hpp"
-#include <ogi_phylo/rs_local_prepared_refinement.hpp>
+#include <larch3/rs_local_prepared_refinement.hpp>
 #include <ogi/intrusive_owner.hpp>
 #include <ogi/owned_object_array.hpp>
 
-namespace ogi_phylo::rs_locus_trajectory_detail {struct access;}
-namespace ogi_phylo::rs_local_refinement_detail {struct access;}
+namespace matsen::rs_locus_trajectory_detail {struct access;}
+namespace matsen::rs_local_refinement_detail {struct access;}
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 struct endpoint_backing;
 struct endpoint_policy {
   static bool try_retain(endpoint_backing*) noexcept;
@@ -37,8 +37,8 @@ struct terminal_bank {
 // owner; entries and their exact key/member buffers retire before that context.
 // There is no whole fold, accepted score receipt or donor-fold view here.
 class collection {
-  friend struct ::ogi_phylo::rs_locus_trajectory_detail::access;
-  friend struct ::ogi_phylo::rs_local_refinement_detail::access;
+  friend struct ::matsen::rs_locus_trajectory_detail::access;
+  friend struct ::matsen::rs_local_refinement_detail::access;
   memory_budget& memory_;
   error allocation_error_{};
   ogi::owned_object_array<endpoint> entries_;
@@ -67,4 +67,4 @@ class collection {
   // stop withdrew endpoints. No key/objective/publication authority follows.
   uint64_t actual_trials() const noexcept{return actual_trials_;}
 };
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail

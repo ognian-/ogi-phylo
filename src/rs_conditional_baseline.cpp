@@ -1,6 +1,6 @@
 #include "rs_conditional_baseline_internal.hpp"
 
-namespace ogi_phylo::rs_conditional_chart_detail {
+namespace matsen::rs_conditional_chart_detail {
 namespace {
 bool step(rs_envelope_detail::meter& work,uint64_t& counter,error& err) noexcept {
   const auto before=work.work;const bool ok=work.take();
@@ -74,4 +74,4 @@ bool pattern_baseline::accumulate(uint64_t cls,uint64_t weighted,uint64_t& total
   if(!checked_add(total,weighted-base,total))return fail(err,errc::overflow,cls,"conditional sufficient bound overflows");
   ++next_;return true;
 }
-} // namespace ogi_phylo::rs_conditional_chart_detail
+} // namespace matsen::rs_conditional_chart_detail

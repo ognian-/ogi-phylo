@@ -1,7 +1,7 @@
 #pragma once
 #include "rs_envelope_internal.hpp"
 
-namespace ogi_phylo::rs_joint_detail {
+namespace matsen::rs_joint_detail {
 // Query-local root-slot records. No profile stores a class vector: the caller
 // replays the full-grammar tile kernel for equality and earlier-only dominance.
 // Validates BOTH entire finite four-response domains before changing result.
@@ -42,4 +42,4 @@ class profiles {
   bool end_dominance(rs_envelope_detail::meter&,rs_joint_metrics&) noexcept;
   bool finish(rs_envelope_detail::meter&,rs_joint_metrics&) noexcept;
 };
-} // namespace ogi_phylo::rs_joint_detail
+} // namespace matsen::rs_joint_detail

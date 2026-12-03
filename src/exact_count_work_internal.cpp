@@ -1,6 +1,6 @@
 #include "exact_count_work_internal.hpp"
 
-namespace ogi_phylo::exact_count_work_detail {
+namespace matsen::exact_count_work_detail {
 namespace {
 void release(void* context,void* data) noexcept {
   static_cast<memory_budget*>(context)->deallocate(data);
@@ -54,4 +54,4 @@ bool limb_work::natural_step(void* context,ogi::natural_step kind) noexcept {
   return self.limb();
 }
 
-} // namespace ogi_phylo::exact_count_work_detail
+} // namespace matsen::exact_count_work_detail

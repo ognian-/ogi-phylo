@@ -3,7 +3,7 @@
 #include "rs_envelope_internal.hpp"
 #include "rs_chart_execution_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 rs_chart_session::state::~state(){retire_domain();}
 void rs_chart_session::state::retire_domain() noexcept {
   rs_chart_session_detail::destroy(engine);

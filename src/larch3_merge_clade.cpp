@@ -1,6 +1,6 @@
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 resident_merge_budget observe(const memory_budget& memory) noexcept {
   return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
@@ -362,4 +362,4 @@ bool workspace::merge_clades(const char* destination, object_handle parent_handl
   report.controller = observe(controller);
   return succeeded;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

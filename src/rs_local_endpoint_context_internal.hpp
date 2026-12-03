@@ -2,7 +2,7 @@
 #include "rs_context_internal.hpp"
 #include "rs_local_selected_context_internal.hpp"
 
-namespace ogi_phylo::rs_local_endpoint_detail {
+namespace matsen::rs_local_endpoint_detail {
 // Optional immutable free-reference boundary rows. F remains in the pinned
 // context; G excludes only the original reference-UA edge. These parent-side
 // outside rows join a local response that ALREADY includes its incoming edge.
@@ -10,7 +10,7 @@ namespace ogi_phylo::rs_local_endpoint_detail {
 // private construction state, never a caller-supplied score/witness authority.
 // Its provider and every provider retained by the context outlive this owner.
 class context_profile {
-  friend class ::ogi_phylo::rs_context;
+  friend class ::matsen::rs_context;
   memory_budget* memory_{};
   rs_context context_{};
   buffer<rs_context_detail::cost_row> rows_{};
@@ -46,4 +46,4 @@ class context_profile {
   // selected for a later construction; moved-from owners are also reusable.
   void clear() noexcept;
 };
-} // namespace ogi_phylo::rs_local_endpoint_detail
+} // namespace matsen::rs_local_endpoint_detail

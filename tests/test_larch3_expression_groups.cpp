@@ -5,7 +5,7 @@
 #include <string.h>
 namespace {
 namespace g=ckit::grammar;
-namespace l=ogi_phylo::larch3::grammar_detail;
+namespace l=matsen::larch3::grammar_detail;
 [[noreturn]] void failed(const char* s,int line){fprintf(stderr,"expression groups:%d %s\n",line,s);abort();}
 #define CHECK(v) do{if(!(v))failed(#v,__LINE__);}while(false)
 static_assert(g::max_alternatives==16&&g::max_captures==8);

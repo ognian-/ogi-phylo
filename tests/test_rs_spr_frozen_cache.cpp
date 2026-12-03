@@ -1,16 +1,16 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include "rs_spr_batch_fixture.hpp"
-#include <ogi_phylo/rs_spr.hpp>
-#include <ogi_phylo/rs_checkpoint.hpp>
-#include <ogi_phylo/input.hpp>
+#include <larch3/rs_spr.hpp>
+#include <larch3/rs_checkpoint.hpp>
+#include <larch3/input.hpp>
 #include "../src/rs_context_internal.hpp" // sizeof only; no production DP oracle.
 
 namespace {
 size_t injected_charge{},injected_other_charge{};unsigned injected_mode{},injected_matches{},injected_candidates{},injected_alternates{};
-ogi_phylo::memory_budget* injected_memory{};uint64_t injected_minimum{};
+matsen::memory_budget* injected_memory{};uint64_t injected_minimum{};
 ogi::stop_source* injected_stop{};
-ogi_phylo::rs_spr_metrics* injected_report{};
+matsen::rs_spr_metrics* injected_report{};
 }
 extern "C" void* __real_malloc(size_t);
 extern "C" void* __wrap_malloc(size_t bytes){
@@ -24,7 +24,7 @@ extern "C" void* __wrap_malloc(size_t bytes){
   }
   return __real_malloc(bytes);
 }
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace oracle=rs_spr_batch_test;namespace fixture=rs_context_test;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;

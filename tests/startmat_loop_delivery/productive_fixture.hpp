@@ -1,7 +1,7 @@
 #pragma once
 // Test-only Native21a1450d support plus authorized local full-list identity mapping.
 #include "fixture.hpp"
-namespace delivery_fixture { namespace t=app388;using namespace ogi_phylo;
+namespace delivery_fixture { namespace t=app388;using namespace matsen;
 t::model progress_case(){
  t::model m{6,3};m.finish(m.pair(m.pair(m.pair(1,2),3),m.pair(m.pair(4,5),6)));
  for(unsigned p=0;p<3;++p){m.reference[p]=m.boundary[p]=0;for(unsigned l=0;l<6;++l)m.state[l][p]=0;}

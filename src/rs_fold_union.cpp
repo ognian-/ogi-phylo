@@ -1,7 +1,7 @@
 #include "rs_fold_internal.hpp"
 #include <ogi/external_id_index.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool union_index_failure(ogi::external_id_index_errc reason,error& err) noexcept {
   if(reason==ogi::external_id_index_errc::visitor_rejected)return false;
@@ -226,4 +226,4 @@ bool rs_fold::union_from(const rs_fold& left,const rs_fold& right,const load_opt
   }
   return completed;
 }
-} // namespace ogi_phylo
+} // namespace matsen

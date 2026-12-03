@@ -1,12 +1,12 @@
 #include "rs_part_bank_preserving_fixture.hpp"
-#include <ogi_phylo/larch3.hpp>
-#include <ogi_phylo/rs_fold.hpp>
-#include <ogi_phylo/rs_context.hpp>
-#include <ogi_phylo/rs_checkpoint.hpp>
+#include <larch3/larch3.hpp>
+#include <larch3/rs_fold.hpp>
+#include <larch3/rs_context.hpp>
+#include <larch3/rs_checkpoint.hpp>
 #include <dirent.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace g=rs_part_bank_preserving_test;
 namespace a=rs_part_bank_accumulate_test;

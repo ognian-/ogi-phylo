@@ -1,4 +1,4 @@
-#include <ogi_phylo/larch3_plateau.hpp>
+#include <larch3/larch3_plateau.hpp>
 
 #include "larch3_plateau_internal.hpp"
 #include "larch3_plateau_owner.hpp"
@@ -7,8 +7,8 @@
 #include "larch3_plateau_regions.hpp"
 #include "larch3_plateau_spr.hpp"
 
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/save_native.hpp>
 #include <ogi/c_string_build.hpp>
 #include <ogi/coro/deadline_stop.hpp>
 #include <ogi/io/file_path.hpp>
@@ -18,7 +18,7 @@
 #include <ogi/platform/affinity.hpp>
 #include <ogi/sha256.hpp>
 
-namespace ogi_phylo::larch3::plateau {
+namespace matsen::larch3::plateau {
 uint64_t worker_seed(uint64_t seed,uint64_t lane,uint64_t attempt) noexcept {
   if(!lane&&!attempt)return seed;
   char seed_digits[20],lane_digits[20],attempt_digits[20];
@@ -37,9 +37,9 @@ uint64_t worker_seed(uint64_t seed,uint64_t lane,uint64_t attempt) noexcept {
   for(size_t i=0;i<8;++i)value=(value<<8)|hash.bytes[i];
   return value;
 }
-} // namespace ogi_phylo::larch3::plateau
+} // namespace matsen::larch3::plateau
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 using namespace plateau;
 using ogi::io::byte_sink;
@@ -613,4 +613,4 @@ int optimize_plateau(const plateau_options& options) noexcept {
     ogi::io::descriptor_sink(ogi::io::standard_error));
 }
 
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

@@ -2,7 +2,7 @@
 
 #include <stdio.h>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 struct resident_merger_walk_report;
 
 // Copied-report-only output. False can follow partial output; caller-owned

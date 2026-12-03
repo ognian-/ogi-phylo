@@ -1,6 +1,9 @@
-# ogi-phylo / larch3
+# Larch3
 
 Phylogenetic DAG storage, loading and incremental merging built on libogi.
+The C++ code lives under `matsen`, with the workspace, interpreter, and
+adaptive optimizer under `matsen::larch3`. Include headers as
+`<larch3/graph.hpp>` or `<larch3/larch3_workspace.hpp>`.
 Native larch DAG and UShER protobuf import use planned MADAG storage and bounded
 input buffering. Shared inherited genomes, appendable merge-owned storage and
 exploratory rooted subtree-prune-regraft (SPR) operations extend that foundation.
@@ -876,7 +879,7 @@ a scaling result. See [Campaign72 results](RESULTS.md#seventy-second-campaign-bo
 Load a native DAG once, then inspect it repeatedly without reloading:
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DOGI_PHYLO_BUILD_REFERENCE=OFF
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DLARCH3_BUILD_REFERENCE=OFF
 cmake --build build --target larch3 -j2
 build/larch3
 ```
@@ -3280,20 +3283,23 @@ cmake --build build -j4
 ctest --test-dir build --output-on-failure
 ```
 
-Override `CMAKE_CXX_COMPILER`, `OGI_PHYLO_LIBOGI_SOURCE`,
-`OGI_PHYLO_CKIT_SOURCE`, and `OGI_PHYLO_LARCH2_SOURCE` to use other paths.
+When updating an existing build, use a new build directory or reconfigure with
+`cmake --fresh` and pass your settings with the `LARCH3_` option names.
+
+Override `CMAKE_CXX_COMPILER`, `LARCH3_LIBOGI_SOURCE`,
+`LARCH3_CKIT_SOURCE`, and `LARCH3_LARCH2_SOURCE` to use other paths.
 The resident executable builds by default against the local ckit checkout;
-`OGI_PHYLO_BUILD_LARCH3=OFF` preserves a build without that executable/dependency.
-`OGI_PHYLO_BUILD_REFERENCE=OFF`
+`LARCH3_BUILD_LARCH3=OFF` preserves a build without that executable/dependency.
+`LARCH3_BUILD_REFERENCE=OFF`
 builds without the independent larch2 executable and its differential tests.
-`OGI_PHYLO_WITH_ZLIB=OFF` additionally removes gzip compatibility; combine it
+`LARCH3_WITH_ZLIB=OFF` additionally removes gzip compatibility; combine it
 with reference building disabled. Default application builds use libogi's strict
 profile and do not link the hosted C++ runtime. The reference utility is a
 separate hosted executable using the existing larch2 implementation.
 
 Debug, AddressSanitizer, UndefinedBehaviorSanitizer, and ThreadSanitizer builds
 can be selected through `CMAKE_BUILD_TYPE` and
-`OGI_PHYLO_SANITIZER=address|undefined|thread`. Those development builds retain
+`LARCH3_SANITIZER=address|undefined|thread`. Those development builds retain
 the no-hosted-C++-header compile profile but permit the compiler's runtime
 linkage for instrumentation; their dependencies are not the default runtime
 closure. UndefinedBehaviorSanitizer failures stop execution.
@@ -3379,7 +3385,7 @@ performance-equivalence workload.
 
 ## Exact semantic validation
 
-`validate_semantics` in [graph.hpp](include/ogi_phylo/graph.hpp) is read-only and
+`validate_semantics` in [graph.hpp](include/larch3/graph.hpp) is read-only and
 budgeted. It checks actual edge records, payload ranges, adjacency coverage,
 node kinds, clade ordering and the supplied topological order; it does not treat
 the finalized flag or `edges = nodes - 1` alone as proof of valid structure.
@@ -3415,7 +3421,7 @@ fallback or the implementation behind `--validate`.
 `--genomes shared` is the default; `--genomes copied` retains the full-copy
 algorithm for comparison. Both expose a store-owned `genome_handle`, ordered
 cursor, materialization and exact equality through
-[genome.hpp](include/ogi_phylo/genome.hpp). Graph nodes hold handles rather than
+[genome.hpp](include/larch3/genome.hpp). Graph nodes hold handles rather than
 offsets into one moving flat buffer.
 
 Shared mode uses immutable, exactly interned Patricia branches and encoded
@@ -3453,7 +3459,7 @@ build/ogi-phylo --merge --format usher --reference reference.fa a.pb.gz b.pb.gz
 build/ogi-phylo --merge --snapshot-each --format native --dump a.pb b.pb
 ```
 
-The [merge_dag API](include/ogi_phylo/merge.hpp) provides `initialize`, `add`,
+The [merge_dag API](include/larch3/merge.hpp) provides `initialize`, `add`,
 `snapshot`, and stable owner-local node/edge access. `add` owns its canonical
 data: input maps and graphs may be destroyed immediately afterward. Snapshots
 own separate graph storage and remain valid after further additions or merger
@@ -3519,7 +3525,7 @@ The extra map can change budget admission/peak; transfer is not a promise of
 less memory or faster execution on every workload.
 
 Merging checks alternative incoming genomes and canonical leaf/clade sets
-without the optional dense validator. [Persistent leaf sets](include/ogi_phylo/leaf_set.hpp)
+without the optional dense validator. [Persistent leaf sets](include/larch3/leaf_set.hpp)
 use exactly interned Patricia branches, canonical union and exact overlap
 detection instead of flattening descendant lists at each ancestor. The first
 complete sample universe establishes immutable sample-byte lexical ranks;
@@ -3640,7 +3646,7 @@ through join/reduction even with one worker. A multi-output run cannot use
 `--dump`; a single-output dump has the usual stdout/stderr split. Native/map
 exports are optional, exclusive and included in the CLI's complete time.
 
-The [tree_sampler API](include/ogi_phylo/sampling.hpp) exactly validates a source
+The [tree_sampler API](include/larch3/sampling.hpp) exactly validates a source
 once, then borrows its frozen graph. It must not change during sampler use.
 Sampling/verification take caller-local observations and scratch; they do not
 write source query metrics or share a mutable MergeDAG/working-tree owner.
@@ -3749,7 +3755,7 @@ ID overflow are rejected before opening the input. Only one total job permits
 `--dump`. Seeds, choices, scientific output and existing exclusive
 `.sample-ID.pb/.map` exports are unchanged.
 
-The [sampling_session API](include/ogi_phylo/sampling_session.hpp) prepares one
+The [sampling_session API](include/larch3/sampling_session.hpp) prepares one
 immutable source and one planned pool/frame-domain/runtime. Every wave joins
 its private extraction/verification jobs before returning. `last_wave()` graph
 views remain valid until the next valid `run_wave()` retires them; consume or
@@ -3811,7 +3817,7 @@ build-campaign22/ogi-phylo --format native --storage chain --genomes shared \
 
 `--sample-view` explicitly selects a persistent source-backed session. The
 default remains independently owned sampling. The typed
-[sampled_tree_view](include/ogi_phylo/sampling_view.hpp) owns planned source-ID,
+[sampled_tree_view](include/larch3/sampling_view.hpp) owns planned source-ID,
 inverse-remapping and adjacency tables, but borrows immutable node/text/sample/
 annotation, mutation/allele and genome payloads from the frozen source. Source,
 its budget and every payload owner MUST outlive every view and consumer. Neither
@@ -3901,7 +3907,7 @@ export another map at a DIFFERENT prefix; identical prefixes and empty prefixes
 are rejected before input. Filesystem aliases are still protected by exclusive
 creation, not path canonicalization.
 
-The [native writer](include/ogi_phylo/save_native.hpp) accepts an explicit
+The [native writer](include/larch3/save_native.hpp) accepts an explicit
 `sampled_tree_view` overload. It reads stored BFS selection/provenance, remaps
 edge endpoints to dense view IDs, and borrows selected immutable records. It
 does not resample, materialize a graph, transfer genomes or copy the complete
@@ -3997,7 +4003,7 @@ phase. The width-bounded export outcome buffer is charged to the controller
 before admission, only when parallel export is requested. No new private quota,
 payload copies, hosted C++ facilities or dependency is introduced.
 
-The typed [session API](include/ogi_phylo/sampling_session.hpp) opts in with
+The typed [session API](include/larch3/sampling_session.hpp) opts in with
 `sampling_session_options::export_workers` and writes caller-owned
 `sampling_export_job` records through `export_wave`. Finish one successful
 export before requesting the next wave; a premature retirement or repeated
@@ -4078,7 +4084,7 @@ still intentionally owns/copies its output; avoiding the initial sample
 materialization does not make the entire pipeline zero-copy. A successful
 snapshot may outlive the sample, view, working owner and source.
 
-The typed [SPR consumer API](include/ogi_phylo/sampling_spr.hpp) uses caller-owned
+The typed [SPR consumer API](include/larch3/sampling_spr.hpp) uses caller-owned
 `sampling_spr_job` records, fresh snapshot graph objects and bounded exact move
 transcripts. `sampling_session_options::spr_enabled` requires `spr_wave` before
 the next sampling wave may retire its owners. `spr_wave` reuses the SAME
@@ -4216,7 +4222,7 @@ for all observations, exact-output proofs and remaining costs.
 
 ## Score-only Fitch on retained working topology
 
-The explicit [working_fitch.hpp](include/ogi_phylo/working_fitch.hpp) API
+The explicit [working_fitch.hpp](include/larch3/working_fitch.hpp) API
 `score_working_tree` computes exact concrete A/C/G/T unit-cost Fitch score and
 its fixed-UA edge component directly on a live SPR `working_tree`. It constructs
 no graph, ancestral genomes or mutation records. Borrowed source/topology owners
@@ -4269,7 +4275,7 @@ for all measurements, independent proofs and retained test-timeout history.
 
 ## Reversible retained SPR trajectories
 
-The explicit `working_tree` trial API in [spr.hpp](include/ogi_phylo/spr.hpp)
+The explicit `working_tree` trial API in [spr.hpp](include/larch3/spr.hpp)
 supports one pending edit: `begin_trial` / `random_trial`, then `commit_trial`
 or `rollback_trial` with its opaque owner/serial token. Read-only scoring and
 snapshots can inspect the candidate; ordinary edits are blocked while pending.
@@ -4279,7 +4285,7 @@ must not outlive their owner. Plan capacity for attempted valid trials, includin
 rejections. Commit/rollback need no allocation; this is not persistent history,
 nested transactions or concurrent access to one mutable working tree.
 
-[retained_spr.hpp](include/ogi_phylo/retained_spr.hpp) composes this with a
+[retained_spr.hpp](include/larch3/retained_spr.hpp) composes this with a
 bounded strict-improvement loop. Score the initial incumbent, then eight valid
 proposals by default; ties/worse restore the incumbent. Exhausting the bounded
 draw search is an explicit failure, not a shortened successful trajectory.
@@ -4367,7 +4373,7 @@ independent of resettable diagnostics. The atlas/handle may die after this
 initialization; the frozen source graph and its budget must outlive the working
 owner and queries. Provenance alone is not a merger-bound anchor capability.
 
-The separate [compact snapshot API](include/ogi_phylo/compact_snapshot.hpp)
+The separate [compact snapshot API](include/larch3/compact_snapshot.hpp)
 copies reference and active original fragment payload only, reconstructing
 destination genomes without a full source-history import map. Its remap scales
 with local stable slots, including tombstones. Outputs own their data; synthetic
@@ -4375,7 +4381,7 @@ UA/grafts have no source text payload and global Newick is omitted. Existing
 working snapshots/default scoring APIs are unchanged. Explicit
 `working_fitch_mode::compact_snapshot` controls support the same fixed boundary.
 
-[anchored_retained.hpp](include/ogi_phylo/anchored_retained.hpp) composes owned
+[anchored_retained.hpp](include/larch3/anchored_retained.hpp) composes owned
 extraction or borrowed initialization, bounded strict-improvement trials and
 one compact chosen reassignment/verification on distinct private budgets. The
 prepared libogi executor joins/drains every accepted job before serial merging.
@@ -4410,7 +4416,7 @@ repeated-anchor retained session is delivered below.
 
 ## Persistent repeated-anchor retained sessions
 
-[anchored_retained_session.hpp](include/ogi_phylo/anchored_retained_session.hpp)
+[anchored_retained_session.hpp](include/larch3/anchored_retained_session.hpp)
 adds a bounded frozen-source controller: one atlas, merger and prepared libogi
 executor serve fixed private working incumbents across joined search waves.
 Stable trajectory IDs select the initial keyed RNG stream. Later waves continue
@@ -4554,7 +4560,7 @@ input also works with its usual reference and serial importer. `--dump` requires
 one input; Fitch cannot combine with merge, SPR or sampling modes. Ordinary
 `--validate` is redundant here: full verification is mandatory in Fitch jobs.
 
-The public [fitch.hpp](include/ogi_phylo/fitch.hpp) exposes `tree_fitch` borrowing
+The public [fitch.hpp](include/larch3/fitch.hpp) exposes `tree_fitch` borrowing
 an exactly validated frozen tree. Initialize serially before publication; the
 source/owner outlive calls. Reassignment and verification require caller-private
 budgets DIFFERENT from the source's budget. Output budgets outlive outputs.
@@ -4676,7 +4682,7 @@ initial runtime IDs. Every attempted pair and before/after state is retained;
 rejections consume draws. Stop at the first accepted move. Exhaustion is an
 explicit no-candidate outcome, not a resource failure or a hidden redraw.
 
-The public [scored_spr.hpp](include/ogi_phylo/scored_spr.hpp) exposes candidate,
+The public [scored_spr.hpp](include/larch3/scored_spr.hpp) exposes candidate,
 planned batch and strict selection operations. Callers may supply prescribed
 pairs (without RNG advancement) and stable disjoint preallocated proposal logs.
 API option `seed` is already-keyed initial state; CLI campaign seed is not that
@@ -4753,7 +4759,7 @@ candidate retains every attempt, rejected draw and RNG state. Exhaustion remains
 an explicit no-candidate result. The original SPR eligibility and exact
 pre-/post-Fitch validation contracts above apply throughout.
 
-The synchronous [session API](include/ogi_phylo/scored_spr_session.hpp) provides
+The synchronous [session API](include/larch3/scored_spr_session.hpp) provides
 `initialize`, `run_round`, incumbent access, last-round views, persistent journals
 and `snapshot_merged`. Callers can supply distinct logical IDs and prescribed
 pairs per round. Source graph, source budget and controller budget outlive the
@@ -4827,7 +4833,7 @@ uses `scored_spr_seed(campaign_seed, logical_id)`, independent of scheduling.
 `--anchor-job-start` defaults to zero; job IDs are start plus slot. It also
 permits fresh ordinary invocations to reproduce a session's proposal streams.
 
-The [anchored API](include/ogi_phylo/anchored.hpp) provides an immutable
+The [anchored API](include/larch3/anchored.hpp) provides an immutable
 `anchored_source` atlas, generation-bound `anchor_handle` values, exact
 extraction/verification and `anchored_batch`. Atlas initialization validates
 the complete source and builds one source-sized DFS/rank plan. Subsequent
@@ -4839,7 +4845,7 @@ becomes the sole UA-to-fragment-root edge. Stale Newick is cleared.
 
 An anchor binds the atlas, source generation, clade root, original parent,
 incoming edge and exact interval. For merge-back, initialize an empty
-[merge owner](include/ogi_phylo/merge.hpp), call `bind_source(atlas)` once,
+[merge owner](include/larch3/merge.hpp), call `bind_source(atlas)` once,
 then obtain its handles with `merge_dag::prepare_anchor`. Binding ingests the
 complete source once and retains its runtime-to-canonical maps. Handles made
 directly by the atlas support extraction and verification but cannot be
@@ -4972,7 +4978,7 @@ There is no automatic schedule selection or search. Every entry binds to the
 same frozen `--anchor-generation`; the root schedule does not evolve the source
 or change strict-improvement or scored-collection publication rules.
 
-The [session API](include/ogi_phylo/anchored_session.hpp) borrows one immutable
+The [session API](include/larch3/anchored_session.hpp) borrows one immutable
 source and its budget, owns one atlas and one bound serial merger, and prepares
 the source only once. Its default `anchored_root_schedule::repeated` takes
 `width` entries through `roots`/`root_count`; explicit
@@ -5150,7 +5156,7 @@ the base and emitted snapshots, independently of the optional loading flag
 `--validate`. Moves and reconciliation are serial; `--workers` only controls
 initial native decoding.
 
-The [working_tree API](include/ogi_phylo/spr.hpp) borrows a frozen base graph,
+The [working_tree API](include/larch3/spr.hpp) borrows a frozen base graph,
 including its genome store. That base must outlive the working owner and its
 queries. The source must have exactly one UA-to-tree-root edge, one parent per
 non-UA node, no unary inner nodes, finite edge weights, and nonempty, exactly
@@ -5231,7 +5237,7 @@ With the example above, the native outputs are `variant.step-5.pb`,
 `--spr-merge`. The move log contains accepted steps and their working IDs.
 Logs and native outputs are created exclusively, so use fresh paths on a
 repeat run. Native output is plain protobuf regardless of filename. The
-[save_native API](include/ogi_phylo/save_native.hpp) uses a budgeted 64 KiB
+[save_native API](include/larch3/save_native.hpp) uses a budgeted 64 KiB
 output buffer and retains dense topology/clades, primary sample names, reference,
 mutation alternatives/chromosomes and weight bits. It is a scientific/native
 projection, not an archival export of MAT-only `ref_nuc`, Newick, node labels,

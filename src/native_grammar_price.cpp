@@ -1,6 +1,6 @@
-#include <ogi_phylo/native_grammar_price.hpp>
+#include <larch3/native_grammar_price.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 struct node_price {uint64_t indegree{},derivations{};bool capped{};};
@@ -210,4 +210,4 @@ bool price_native_grammar(const graph& source,memory_budget& query,native_gramma
     report.stop=problem.code==errc::resource_limit?native_grammar_price_stop::memory_limit:native_grammar_price_stop::invalid;
   report.query_exit_bytes=query.current();report.total_ns=clock_ns()-began;return okay;
 }
-} // namespace ogi_phylo
+} // namespace matsen

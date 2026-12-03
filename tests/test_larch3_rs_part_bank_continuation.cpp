@@ -4,8 +4,8 @@
 namespace {
 namespace q=rs_part_bank_continuation_test;
 namespace t=rs_sampled_round_test;
-namespace l=ogi_phylo::larch3;
-using namespace ogi_phylo;
+namespace l=matsen::larch3;
+using namespace matsen;
 constexpr uint64_t none=t::none,mib=t::mib;
 #define CHECK(x) CONTINUE_CHECK(x)
 struct blob {

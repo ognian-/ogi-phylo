@@ -1,8 +1,8 @@
 #include "selected_dag_prepared_fixture.hpp"
-#include <ogi_phylo/merge_prepare.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/merge_prepare.hpp>
+#include <larch3/sampling.hpp>
 #include <stdio.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace ps=selected_dag_prepared_test;
 namespace {
 int failures{};void check(bool value,int line){if(!value){fprintf(stderr,"prepared selected DAG science assertion at %d\n",line);++failures;}}

@@ -1,8 +1,8 @@
 #include "native_enrichment_retained.hpp"
 #include "native_context_selection_internal.hpp"
-#include <ogi_phylo/native_witness.hpp>
+#include <larch3/native_witness.hpp>
 #include <ogi/new.hpp>
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 namespace {
 void clear(graph& g) noexcept {g.~graph();::new(&g)graph{};}
 bool empty(const graph& g) noexcept{return !g.memory&&!g.finalized&&!g.nodes.size()&&!g.edges.size()&&!g.mutations.size()&&!g.alleles.size()&&!g.strings.size()&&!g.samples.size()&&!g.annotations.size()&&!g.outgoing.size()&&!g.incoming.size()&&!g.topological.size();}
@@ -154,4 +154,4 @@ bool run_retained_enrichment_round(const graph& source,const graph& incumbent,gr
  if(!retired){report.family_available=report.checkpoint_available=report.round_complete=false;return fail(err,errc::invalid_graph,0,"retained round private owners did not retire");}
  err={};return true;
 }
-} // namespace ogi_phylo::native_context_detail
+} // namespace matsen::native_context_detail

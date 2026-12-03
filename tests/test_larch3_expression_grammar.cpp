@@ -7,7 +7,7 @@
 
 namespace {
 namespace g = ckit::grammar;
-namespace l = ogi_phylo::larch3::grammar_detail;
+namespace l = matsen::larch3::grammar_detail;
 [[noreturn]] void failed(const char* expression, int line) {
   fprintf(stderr,"expression grammar:%d: %s\n",line,expression); abort();
 }

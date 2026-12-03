@@ -5,7 +5,7 @@
 // No production numeric row, hash, private key or source ID is an oracle input.
 namespace app387_retirement {
 namespace b=app386;namespace t=app387;namespace math=app385_oracle;
-using namespace ogi_phylo;
+using namespace matsen;
 struct values {b::sequence<b::key> keys{};b::sequence<b::objective> scores{};uint64_t words{};};
 inline bool contains(const b::tree& tree,uint64_t mask){for(unsigned n=0;n<tree.count;++n)if(b::members(tree,int(n))==mask)return true;return false;}
 inline bool removed(uint64_t mask,const b::sequence<uint64_t>& lost){for(const auto value:lost)if(value==mask)return true;return false;}

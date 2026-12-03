@@ -1,6 +1,6 @@
-#include <ogi_phylo/native_grammar_outside.hpp>
+#include <larch3/native_grammar_outside.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t no=__UINT64_MAX__;
 bool finite(uint64_t n) noexcept {return n&&n!=no;}
@@ -397,4 +397,4 @@ bool native_grammar_outside::query(const graph& source,const graph& observations
   if(out.exact)out.lower_bound=out.upper_bound;else out.stop=s.m.stop;
   return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

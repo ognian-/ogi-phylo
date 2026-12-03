@@ -1,6 +1,6 @@
-#include <ogi_phylo/rs_part_family.hpp>
+#include <larch3/rs_part_family.hpp>
 #include "rs_part_bank_pair_cached_early_fixture.hpp"
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace t=rs_part_bank_pair_cached_early_test;namespace k=t::k;namespace h=k::h;namespace f=k::f;namespace l=larch3;
 constexpr uint64_t mib=f::mib,none=f::none;const char* stage="setup";

@@ -1,5 +1,5 @@
 #include "fixture.hpp"
-namespace t=app388;using namespace ogi_phylo;
+namespace t=app388;using namespace matsen;
 namespace {
 struct scan {
  radius_spr_collect_report report{};radius_spr_candidate candidate[t::journal_capacity]{};

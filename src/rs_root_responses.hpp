@@ -1,7 +1,7 @@
 #pragma once
 #include "rs_envelope_internal.hpp"
 
-namespace ogi_phylo::rs_joint_detail {
+namespace matsen::rs_joint_detail {
 // Query-local exact attached M for declared ROOT children only. A restored
 // plane is NOT a complete envelope: other nodes and selected_inside are stale.
 // All consumers must read only those root-child rows. Public envelopes and
@@ -26,4 +26,4 @@ class root_responses {
                 const buffer<rs_envelope_detail::message>&,
                 rs_envelope_detail::meter&,rs_joint_metrics&) noexcept;
 };
-} // namespace ogi_phylo::rs_joint_detail
+} // namespace matsen::rs_joint_detail

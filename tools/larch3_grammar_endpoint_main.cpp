@@ -1,7 +1,7 @@
 #include "larch3_grammar_endpoint_experiment.hpp"
 #include <string.h>
-#include <ogi_phylo/save_native.hpp>
-#include <ogi_phylo/input.hpp>
+#include <larch3/save_native.hpp>
+#include <larch3/input.hpp>
 namespace grammar_endpoint {
 namespace {bool number(const char* s,uint64_t& n) noexcept {n=0;if(!s||!*s)return false;for(;*s;++s)if(*s<'0'||*s>'9'||!checked_mul(n,10,n)||!checked_add(n,uint64_t(*s-'0'),n))return false;return true;}}
 bool parse(int n,char** args,settings& p) noexcept {

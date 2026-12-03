@@ -1,12 +1,12 @@
-#include <ogi_phylo/dag_count_exact.hpp>
-#include <ogi_phylo/record_histogram_exact.hpp>
+#include <larch3/dag_count_exact.hpp>
+#include <larch3/record_histogram_exact.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 // Independent public-consumer originals. The private resource helper is not included.
 namespace allocation_fault {
-using ogi_phylo::memory_budget;
+using matsen::memory_budget;
 struct trace {
   uint64_t attempts{},successes{},failures{},failed_ordinal{};
   uint64_t prefix_allocations{},prefix_live{},prefix_copies{};
@@ -30,7 +30,7 @@ extern "C" void* __wrap_malloc(size_t bytes) {
   auto* result=__real_malloc(bytes);if(result)++observed.successes;return result;
 }
 namespace {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib=uint64_t{1}<<20,ample_work=200000000;
 constexpr uint32_t one[]{1},three[]{3},power64[]{0,0,1};
 enum class api {histogram,all,optimal};

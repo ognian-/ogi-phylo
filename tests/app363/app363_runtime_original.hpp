@@ -1,14 +1,14 @@
 #pragma once
 // Independent App363 original. Only public declaration-only execution seams.
-#include <ogi_phylo/sampling.hpp>
-#include <ogi_phylo/rs_spr_execution.hpp>
+#include <larch3/sampling.hpp>
+#include <larch3/rs_spr_execution.hpp>
 #include <ogi/atomic.hpp>
 #include <pthread.h>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 namespace app363 {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;
 inline const char* phase="setup";
 [[noreturn]] inline void fail(const char* x,int line){fprintf(stderr,"app363:%d %s phase=%s\n",line,x,phase);abort();}
@@ -50,9 +50,9 @@ extern "C" void* __wrap_malloc(size_t bytes){
  if(app363::allocation_armed){++app363::allocation_count;if(app363::allocation_target==app363::allocation_count){app363::allocation_hit=true;errno=ENOMEM;return nullptr;}}return __real_malloc(bytes);
 }
 // Root-confirmed public method symbol; job representation remains opaque.
-extern "C" bool app363_real_tiles(ogi_phylo::sampling_executor*,ogi_phylo::rs_local_spr_execution_detail::job*,size_t,ogi_phylo::rs_spr_execution_metrics&,ogi_phylo::error&) noexcept __asm__("__real__ZN9ogi_phylo17sampling_executor22run_rs_local_spr_tilesEPNS_29rs_local_spr_execution_detail3jobEmRNS_24rs_spr_execution_metricsERNS_5errorE");
-extern "C" bool app363_wrap_tiles(ogi_phylo::sampling_executor*,ogi_phylo::rs_local_spr_execution_detail::job*,size_t,ogi_phylo::rs_spr_execution_metrics&,ogi_phylo::error&) noexcept __asm__("__wrap__ZN9ogi_phylo17sampling_executor22run_rs_local_spr_tilesEPNS_29rs_local_spr_execution_detail3jobEmRNS_24rs_spr_execution_metricsERNS_5errorE");
-extern "C" bool app363_wrap_tiles(ogi_phylo::sampling_executor* self,ogi_phylo::rs_local_spr_execution_detail::job* jobs,size_t count,ogi_phylo::rs_spr_execution_metrics& r,ogi_phylo::error& e) noexcept{
+extern "C" bool app363_real_tiles(matsen::sampling_executor*,matsen::rs_local_spr_execution_detail::job*,size_t,matsen::rs_spr_execution_metrics&,matsen::error&) noexcept __asm__("__real__ZN6matsen17sampling_executor22run_rs_local_spr_tilesEPNS_29rs_local_spr_execution_detail3jobEmRNS_24rs_spr_execution_metricsERNS_5errorE");
+extern "C" bool app363_wrap_tiles(matsen::sampling_executor*,matsen::rs_local_spr_execution_detail::job*,size_t,matsen::rs_spr_execution_metrics&,matsen::error&) noexcept __asm__("__wrap__ZN6matsen17sampling_executor22run_rs_local_spr_tilesEPNS_29rs_local_spr_execution_detail3jobEmRNS_24rs_spr_execution_metricsERNS_5errorE");
+extern "C" bool app363_wrap_tiles(matsen::sampling_executor* self,matsen::rs_local_spr_execution_detail::job* jobs,size_t count,matsen::rs_spr_execution_metrics& r,matsen::error& e) noexcept{
  ogi::atomic_store(&app363::tiles_active,true,ogi::memory_order::release);const auto ok=app363_real_tiles(self,jobs,count,r,e);ogi::atomic_store(&app363::tiles_active,false,ogi::memory_order::release);
  ++app363::dispatches;app363::joined_jobs+=r.submitted;if(r.submitted&&app363::cancel_after_dispatch&&++app363::cancel_seen==app363::cancel_batch)REQUIRE363(app363::cancel_after_dispatch->request_stop());return ok;
 }

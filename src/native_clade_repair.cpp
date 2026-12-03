@@ -1,8 +1,8 @@
 #include "native_clade_repair.hpp"
-#include <ogi_phylo/leaf_set.hpp>
+#include <larch3/leaf_set.hpp>
 #include <ogi/sort.hpp>
 
-namespace ogi_phylo::native_detail {
+namespace matsen::native_detail {
 namespace {
 struct repair_meter {
   const load_options& options;

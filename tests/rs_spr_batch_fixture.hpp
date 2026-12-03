@@ -5,7 +5,7 @@
 // Existing numeric cut/graft and complete internal-state oracle, retained here
 // for new batch cases without changing the independently frozen direct tests.
 namespace rs_spr_batch_test {
-using namespace ogi_phylo;namespace cf=rs_context_test;namespace uf=rs_union_test;namespace ft=rs_fold_test;
+using namespace matsen;namespace cf=rs_context_test;namespace uf=rs_union_test;namespace ft=rs_fold_test;
 constexpr uint64_t none=__UINT64_MAX__;
 [[noreturn]] inline void failed(const char* text,int line){fprintf(stderr,"SPR batch oracle:%d %s\n",line,text);abort();}
 #define CHECK(x) do{if(!(x))failed(#x,__LINE__);}while(false)

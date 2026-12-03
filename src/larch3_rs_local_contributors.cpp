@@ -1,7 +1,7 @@
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/larch3_rs_refinement.hpp>
-#include <ogi_phylo/larch3_rs_induced.hpp>
-#include <ogi_phylo/larch3_rs_induced_optimize.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/larch3_rs_refinement.hpp>
+#include <larch3/larch3_rs_induced.hpp>
+#include <larch3/larch3_rs_induced_optimize.hpp>
 #include "rs_local_contributor_domain_internal.hpp"
 #include "rs_local_contributor_ownership.hpp"
 #include "rs_locus_trajectory_internal.hpp"
@@ -9,7 +9,7 @@
 #include "native_writer_internal.hpp"
 #include <string.h>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 enum role : unsigned {controller,domain,observations,context,local_owner,scratch,primary,alternate,role_count};
@@ -1438,4 +1438,4 @@ bool workspace::inspect_rs_local_domain_retirement(rs_local_domain_handle handle
   if(!accounted&&err.code==errc::none)err=charged;
   report.completed=complete&&accounted;return report.completed;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

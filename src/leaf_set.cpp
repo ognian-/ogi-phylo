@@ -1,8 +1,8 @@
-#include <ogi_phylo/leaf_set.hpp>
+#include <larch3/leaf_set.hpp>
 #include <ogi/external_id_index.hpp>
 #include "leaf_set_transfer.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t leaf_tag = uint64_t{1} << 63;
 bool leaf(uint64_t id) noexcept { return id & leaf_tag; }
@@ -450,4 +450,4 @@ int leaf_set_store::compare(leaf_set_handle a, leaf_set_handle b) const noexcept
   return left.pending_count == right.pending_count ? 0 : left.pending_count ? 1 : -1;
 }
 
-}  // namespace ogi_phylo
+}  // namespace matsen

@@ -1,6 +1,6 @@
 #include "fixtures.hpp"
-#include <ogi_phylo/native_grammar_literal.hpp>
-#include <ogi_phylo/native_context_boundary.hpp>
+#include <larch3/native_grammar_literal.hpp>
+#include <larch3/native_context_boundary.hpp>
 
 namespace {
 using namespace grammar_literal_original;

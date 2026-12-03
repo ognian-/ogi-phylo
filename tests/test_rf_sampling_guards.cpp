@@ -1,11 +1,11 @@
 #include "rf_sampling_fixture.hpp"
 #include "counted_sampling_guard_fixture.hpp"
-#include <ogi_phylo/sampling_export.hpp>
-#include <ogi_phylo/sampling_spr.hpp>
+#include <larch3/sampling_export.hpp>
+#include <larch3/sampling_spr.hpp>
 #include <stdio.h>
 #include <string.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace rf=rf_sampling_test;
 namespace cg=counted_guard_test;
 namespace {

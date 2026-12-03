@@ -6,7 +6,7 @@
 #include <ogi/io/binary_cursor.hpp>
 #include <ogi/fnv1a.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 constexpr uint8_t signature[8]{'L','3','L','S','P','R','C',0};
@@ -899,4 +899,4 @@ bool rs_local_spr_session::restore(const rs_fold& basis,const char* path,rs_loca
   data_=staged;memory_=budgets.control;out.session=staged->progress;
   out.storage.completed=out.storage.restored=true;return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

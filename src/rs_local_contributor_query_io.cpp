@@ -1,7 +1,7 @@
 #include "rs_local_contributor_query_internal.hpp"
 #include "rs_local_experiment_internal.hpp"
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 namespace {
 constexpr uint64_t query_version=1,policy_cells=8,payload_cells=1+1+policy_cells+query_summary_cells;
 constexpr uint64_t maximum_work=600000000000ULL;
@@ -193,4 +193,4 @@ bool query_payload(codec io,query_state& value,const values& model,const epoch& 
   }
   report.completed=true;return true;
 }
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail

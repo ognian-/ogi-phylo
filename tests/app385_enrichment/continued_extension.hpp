@@ -5,7 +5,7 @@
 // paid through public operations; no archive field is retagged or fabricated.
 namespace app385_continued {
 namespace t=app385;namespace i=app385_integration;namespace w=app385_wire;
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr unsigned leaf_count=404,primary_leaves=301,other_leaves=101;
 constexpr size_t key_capacity=4*app385_oracle::max_leaves-2;
 static_assert(app385_oracle::max_leaves>=leaf_count);

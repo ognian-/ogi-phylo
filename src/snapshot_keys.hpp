@@ -1,9 +1,9 @@
 #pragma once
 
-#include <ogi_phylo/base.hpp>
+#include <larch3/base.hpp>
 #include <ogi/sort.hpp>
 
-namespace ogi_phylo::snapshot_detail {
+namespace matsen::snapshot_detail {
 
 inline constexpr uint64_t unranked = __UINT64_MAX__;
 struct rank_metrics {
@@ -141,4 +141,4 @@ bool rank_reused(const uint64_t* references, const uint8_t* eligible, size_t cou
   return true;
 }
 
-}  // namespace ogi_phylo::snapshot_detail
+}  // namespace matsen::snapshot_detail

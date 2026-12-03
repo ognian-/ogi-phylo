@@ -1,7 +1,7 @@
 #include "staged_graph_output.hpp"
-#include <ogi_phylo/graph.hpp>
+#include <larch3/graph.hpp>
 
-namespace ogi_phylo::larch3::detail {
+namespace matsen::larch3::detail {
 
 void staged_graph_output::budget_delete::operator()(memory_budget* value) const noexcept {
   value->~memory_budget();main->deallocate(value);
@@ -36,4 +36,4 @@ staged_graph_pair staged_graph_output::detach() noexcept {
   const staged_graph_pair result{value_.release(),budget_.release()};return result;
 }
 
-} // namespace ogi_phylo::larch3::detail
+} // namespace matsen::larch3::detail

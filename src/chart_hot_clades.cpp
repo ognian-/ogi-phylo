@@ -1,6 +1,6 @@
-#include <ogi_phylo/chart_hot_clades.hpp>
+#include <larch3/chart_hot_clades.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 struct chart_slot {uint64_t witness{none};bool row_seen{};};
@@ -191,4 +191,4 @@ bool rank_chart_hot_clades(const graph& chart_source,const graph& witness,
   report.completed=complete;report.total_ns=clock_ns()-began;return complete;
 }
 
-} // namespace ogi_phylo
+} // namespace matsen

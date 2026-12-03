@@ -1,7 +1,7 @@
 // Independent original: bounded real acquisition, not actual science input.
 #include "../bootstrap/bootstrap_fixture.hpp"
 namespace q=app372_bootstrap;
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 constexpr char identity[]="App372 independent 101-leaf all-A actual-locus control";
 void all_a(rs_fold& result,memory_budget& backing,const q::tree& t){

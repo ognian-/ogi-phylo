@@ -1,13 +1,13 @@
 // Actual private syntax/meaning and real frontend refinement, not native science.
 #include "../src/larch3_grammar.hpp"
-#include <ogi_phylo/larch3.hpp>
+#include <larch3/larch3.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 namespace {
 namespace g = ckit::grammar;
-namespace l = ogi_phylo::larch3::grammar_detail;
+namespace l = matsen::larch3::grammar_detail;
 #define CHECK(v) do { if (!(v)) { fprintf(stderr,"ALL grammar:%d: %s\n",__LINE__,#v); abort(); } } while (false)
 static_assert(g::max_alternatives == 16 && g::max_atoms == 64 && g::max_captures == 8);
 static_assert(sizeof(ckit::fact_value{}.words) / sizeof(uint64_t) == 16 && ckit::delta::max_reads == 24);
@@ -187,11 +187,11 @@ void dependencies(uint32_t workers) {
   }
 }
 
-ogi_phylo::byte_view text(const char* source) {
+matsen::byte_view text(const char* source) {
   return {reinterpret_cast<const uint8_t*>(source),strlen(source)};
 }
 void frontend(uint32_t workers) {
-  using namespace ogi_phylo;
+  using namespace matsen;
   memory_budget memory{uint64_t{16} << 20}; error error{};
   {
     larch3::command_frontend front{memory};

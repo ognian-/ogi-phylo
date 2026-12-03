@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace cf=rs_context_test;
 namespace uf=rs_union_test;

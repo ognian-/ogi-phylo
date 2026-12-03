@@ -1,8 +1,8 @@
 #pragma once
-#include <ogi_phylo/radius_spr_optimizer.hpp>
+#include <larch3/radius_spr_optimizer.hpp>
 #include "working_fitch_internal.hpp"
 
-namespace ogi_phylo::radius_spr_optimizer_detail {
+namespace matsen::radius_spr_optimizer_detail {
 struct candidate {
   uint64_t src{spr_no_id},dst{spr_no_id},lca{spr_no_id},total{},epoch{};
   bool found{},complete{};
@@ -33,4 +33,4 @@ struct access {
 };
 bool run(sampling_executor&,memory_budget& controller,uint64_t aggregate,size_t capacity,ogi::stop_token,
          radius_spr_optimizer_job&,error&) noexcept;
-} // namespace ogi_phylo::radius_spr_optimizer_detail
+} // namespace matsen::radius_spr_optimizer_detail

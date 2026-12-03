@@ -1,7 +1,7 @@
 #include "ordinary_zero_traceback_internal.hpp"
 #include "working_fitch_search_internal.hpp"
 
-namespace ogi_phylo::ordinary_zero_traceback_detail {
+namespace matsen::ordinary_zero_traceback_detail {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 struct csr_range {uint64_t begin{},count{};};
@@ -243,4 +243,4 @@ bool collect_zero_internal_children(const working_tree& tree,
   children=ogi::move(staged);
   report.total=total;report.ua_score=ua;report.completed=true;err={};return true;
 }
-} // namespace ogi_phylo::ordinary_zero_traceback_detail
+} // namespace matsen::ordinary_zero_traceback_detail

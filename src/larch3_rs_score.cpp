@@ -1,6 +1,6 @@
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 bool workspace::rs_score(object_handle handle,rs_limits limits,resident_rs_score_report& report,error& err) noexcept {
   report={};report.source=handle;
   report.requested_work=limits.max_work;
@@ -37,4 +37,4 @@ bool workspace::rs_score(object_handle handle,rs_limits limits,resident_rs_score
   report.score={query.limit(),query.current(),query.peak(),query.scratch_peak(),query.allocation_count(),query.tracked_copy_bytes()};
   report.completed=completed;return completed;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

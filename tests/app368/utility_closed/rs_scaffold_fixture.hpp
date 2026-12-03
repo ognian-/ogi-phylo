@@ -1,7 +1,7 @@
 #pragma once
-#include <ogi_phylo/larch3.hpp>
-#include <ogi_phylo/rs_part_family.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/larch3.hpp>
+#include <larch3/rs_part_family.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,7 +9,7 @@
 // New literal sources only. No earlier fixture/scorer or production response
 // is an input to the expected topology, masks, class table or TOTAL/UA table.
 namespace rs_scaffold_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace l=larch3;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;
 constexpr unsigned max_ports=65,max_leaves=3*max_ports,max_nodes=2*max_leaves;

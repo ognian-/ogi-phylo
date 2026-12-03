@@ -1,11 +1,11 @@
 #pragma once
 #include "rs_sampled_round_fixture.hpp"
-#include <ogi_phylo/rs_locus_round.hpp>
+#include <larch3/rs_locus_round.hpp>
 
 // Independent App319 literals, frozen against eb658df before implementation.
 // Only public fixed-fold observations and held fixture writers are used.
 namespace locus_selection_index_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace t=rs_sampled_round_test;
 constexpr uint64_t none=__UINT64_MAX__,mib=uint64_t{1}<<20;
 constexpr uint64_t increment=0x9e3779b97f4a7c15ULL,rejection_seed=uint64_t{0}-increment;

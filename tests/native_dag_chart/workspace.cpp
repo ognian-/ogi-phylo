@@ -1,15 +1,15 @@
 #include "fixture_graph.hpp"
-#include <ogi_phylo/larch3_frontend.hpp>
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/larch3_frontend.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/save_native.hpp>
 #include <errno.h>
 #include <unistd.h>
 
 // Source-authored integration controls. Expected scores are explicit fixture
 // contracts; this file does not execute the independent numerical oracle.
 namespace t=native_chart_test;
-using namespace ogi_phylo;
-using namespace ogi_phylo::larch3;
+using namespace matsen;
+using namespace matsen::larch3;
 namespace {
 workspace_options policy(storage_backend storage=storage_backend::chain){
   workspace_options p{};p.storage=storage;p.aggregate_bytes=512*t::mib;
@@ -127,7 +127,7 @@ void authored(const t::fixture& fixture,const char* path){
     t::exact_leaf_observations(fixture,*g,e);NC_CHECK(w.drop_graph(winner,e));
   }NC_CHECK(!memory.current()&&!parse.current());
 }
-#if defined(OGI_PHYLO_HAVE_FOPENCOOKIE) && OGI_PHYLO_HAVE_FOPENCOOKIE
+#if defined(LARCH3_HAVE_FOPENCOOKIE) && LARCH3_HAVE_FOPENCOOKIE
 void machine(const t::fixture& fixture,const char* path){
   t::stage="workspace-framed-machine-session-same-command";fixture_file(fixture,path);
   memory_budget memory{64*t::mib},parse{16*t::mib};error e{};
@@ -149,7 +149,7 @@ int main(){
   char path[1024]{};NC_CHECK(snprintf(path,sizeof path,"%s/fixture.pb",directory)>0);
   typed(t::recombination(),2,path,storage_backend::chain);typed(t::weighted_reference_classes(),10,path,storage_backend::cdra);
   limits(t::cross_pattern(),path);authored(t::cross_pattern(),path);
-#if defined(OGI_PHYLO_HAVE_FOPENCOOKIE) && OGI_PHYLO_HAVE_FOPENCOOKIE
+#if defined(LARCH3_HAVE_FOPENCOOKIE) && LARCH3_HAVE_FOPENCOOKIE
   machine(t::cross_pattern(),path);
 #endif
   NC_CHECK(!unlink(path)&&!rmdir(directory));puts("native DAG chart workspace PASS");

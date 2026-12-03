@@ -6,7 +6,7 @@
 // override those holes exactly once. No chart/search reduction supplies values.
 namespace rs_chart_optimize_test {
 namespace p=rs_chart_prefix_test;namespace f=rs_chart_test;namespace b=rs_scaffold_test;
-using namespace ogi_phylo;
+using namespace matsen;
 using finite=p::finite;
 [[noreturn]]inline void fail(const char* x,int line){fprintf(stderr,"optimize fixture:%d %s\n",line,x);abort();}
 #define OPT_REQUIRE(x) do{if(!(x))::rs_chart_optimize_test::fail(#x,__LINE__);}while(false)

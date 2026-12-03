@@ -2,9 +2,9 @@
 
 #include <ckit/core.hpp>
 #include <ogi/io/byte_sink.hpp>
-#include <ogi_phylo/base.hpp>
+#include <larch3/base.hpp>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 class workspace;
 
 namespace public_cli {
@@ -30,4 +30,4 @@ public:
 
 bool report_failure(ogi::io::byte_sink, uint64_t committed, const error&) noexcept;
 } // namespace public_cli
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

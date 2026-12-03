@@ -3,7 +3,7 @@
 // source's immutable graph depth and historical scratch IDs are not inputs.
 #include "automatic_repeated_drift_fixture.hpp"
 namespace endpoint_depth_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace rt=repeated_drift_test;namespace wt=radius_walk_test;namespace cp=checkpoint_test;namespace rf=weighted_refresh_test;
 inline bool depth(const wt::model& m,uint64_t& out){
   if(m.nodes[m.root].degree!=1)return false;uint64_t queue[wt::capacity]{m.nodes[m.root].children[0]},levels[wt::capacity]{},size=1;bool seen[wt::capacity]{};out=0;

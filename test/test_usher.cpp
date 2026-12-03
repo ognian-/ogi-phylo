@@ -1,9 +1,9 @@
-#include <ogi_phylo/graph.hpp>
-#include <ogi_phylo/newick.hpp>
+#include <larch3/graph.hpp>
+#include <larch3/newick.hpp>
 
 extern "C" int printf(const char*, ...);
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures = 0;
 void check(bool okay, int line) {

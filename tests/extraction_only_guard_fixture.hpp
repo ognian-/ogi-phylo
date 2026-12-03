@@ -4,7 +4,7 @@
 #include "larch3_science_fixture.hpp"
 #include "fitch_fixture.hpp"
 namespace extraction_guard_test {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib=uint64_t{1}<<20;
 struct charge{uint64_t current,peak,allocations,copies,scratch,scratch_peak;};
 inline charge observe(const memory_budget& m){return {m.current(),m.peak(),m.allocation_count(),m.tracked_copy_bytes(),m.scratch_current(),m.scratch_peak()};}

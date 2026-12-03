@@ -1,10 +1,10 @@
 #pragma once
-#include <ogi_phylo/larch3_merger_enrichment.hpp>
-#include <ogi_phylo/native_witness.hpp>
+#include <larch3/larch3_merger_enrichment.hpp>
+#include <larch3/native_witness.hpp>
 #include "larch3_productive_checkpoint.hpp"
 #include "staged_graph_output.hpp"
 
-namespace ogi_phylo::larch3::detail {
+namespace matsen::larch3::detail {
 inline native_dag_chart_budget enrichment_budget(const memory_budget& memory) noexcept {
   return {memory.limit(),memory.current(),memory.peak(),memory.scratch_peak(),memory.allocation_count(),memory.tracked_copy_bytes()};
 }
@@ -108,4 +108,4 @@ class ordinary_best_keeper {
     return static_cast<ordinary_best_keeper*>(context)->accept(source,checkpoint,err);
   }
 };
-} // namespace ogi_phylo::larch3::detail
+} // namespace matsen::larch3::detail

@@ -1,6 +1,6 @@
 #include "rs_conditional_chart_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 rs_conditional_chart_builder::~rs_conditional_chart_builder(){reset();}
 rs_conditional_chart_session::rs_conditional_chart_session() noexcept=default;
 rs_conditional_chart_session::~rs_conditional_chart_session(){reset();}
@@ -40,4 +40,4 @@ bool rs_conditional_chart_session::inspect(rs_conditional_chart_session_metrics&
   if(!state_)return fail(err,errc::invalid_graph,0,"conditional session is unavailable");
   rs_conditional_chart_detail::session_view view{};if(!state::io_view(*state_,view,err))return false;out=view.progress;return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

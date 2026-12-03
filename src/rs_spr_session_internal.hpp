@@ -1,7 +1,7 @@
 #pragma once
 #include "rs_spr_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 // Concrete resident state shared only by native execution and its explicit
 // wire codec. It owns no meter, error, cancellation or borrowed row view.
 struct rs_spr_session::state {
@@ -29,4 +29,4 @@ struct rs_spr_session::state {
     whole.members=buffer<uint64_t>{query,true};index=buffer<uint64_t>{query,true};subtree=buffer<uint64_t>{query,true};
   }
 };
-} // namespace ogi_phylo
+} // namespace matsen

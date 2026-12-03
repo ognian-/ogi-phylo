@@ -1,9 +1,9 @@
-#include <ogi_phylo/record_histogram_exact.hpp>
+#include <larch3/record_histogram_exact.hpp>
 #include <ogi/bounded_natural.hpp>
 #include <ogi/capacity_plan.hpp>
 #include "exact_count_work_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 using count_view=record_exact_count_view;
 using count_row=record_histogram_detail::row;
@@ -274,4 +274,4 @@ bool mutation_record_plan::score_histogram_exact(record_exact_histogram& output,
   report.complete=complete;report.problem=err.code;report.problem_offset=err.offset;report.total_ns=clock_ns()-began;
   report.budget_current_bytes=options.memory->current();report.budget_peak_bytes=options.memory->peak();return complete;
 }
-} // namespace ogi_phylo
+} // namespace matsen

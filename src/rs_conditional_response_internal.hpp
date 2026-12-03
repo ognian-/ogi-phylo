@@ -2,7 +2,7 @@
 
 #include "rs_envelope_internal.hpp"
 
-namespace ogi_phylo::rs_conditional_chart_detail::compact {
+namespace matsen::rs_conditional_chart_detail::compact {
 using rs_envelope_detail::message;
 using rs_envelope_detail::meter;
 
@@ -29,4 +29,4 @@ bool encode(const message* four_forced_raw_top,transfer&,meter&,response_metrics
 // The transfer already includes the hole incoming and top outgoing edges.
 // Only raw_child's minimizing states are needed by the checked unit ranges.
 bool apply(const transfer&,const message& raw_child,message&,meter&,response_metrics&) noexcept;
-} // namespace ogi_phylo::rs_conditional_chart_detail::compact
+} // namespace matsen::rs_conditional_chart_detail::compact

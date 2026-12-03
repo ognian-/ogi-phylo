@@ -2,11 +2,11 @@
 // App374 independent original. Only completed public-client transport is reused.
 #include "app371/compact_fixture.hpp"
 #include "app370/pruning_fault.hpp"
-#include <ogi_phylo/sampling.hpp>
-#include <ogi_phylo/larch3_frontend.hpp>
+#include <larch3/sampling.hpp>
+#include <larch3/larch3_frontend.hpp>
 
 namespace original374 {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace prior=app371;namespace q=app369;namespace v=app368;namespace fault=app370_fault;
 using tree=q::tree;using word=q::word;using language=q::language;
 constexpr uint64_t none=__UINT64_MAX__,mib=uint64_t{1}<<20,work=4000000000ULL,inf=uint64_t{1}<<48;

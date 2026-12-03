@@ -1,5 +1,5 @@
 #include "oracle.hpp"
-#include <ogi_phylo/dag_witness_tension.hpp>
+#include <larch3/dag_witness_tension.hpp>
 namespace {
 using namespace automatic_original;
 fixture compact(const fixture& f,uint64_t edges,uint64_t* source){fixture w{f.name,f.reference};uint64_t to[max_nodes]{};const auto m=fixture_model(f,edges);for(size_t n=0;n<f.node_count;++n)if(m.active[n]){to[n]=w.node_count;source[w.node_count]=n;w.states[w.node_count]=f.states[n];w.names[w.node_count]=f.names[n];++w.node_count;}for(size_t e=0;e<f.edge_count;++e)if(has(edges,e)){const auto a=f.edges[e];add(w,to[a.parent],to[a.child],a.clade);}return w;}

@@ -1,8 +1,8 @@
 #pragma once
 
-#include <ogi_phylo/base.hpp>
+#include <larch3/base.hpp>
 
-namespace ogi_phylo::snapshot_detail {
+namespace matsen::snapshot_detail {
 
 struct order_metrics {
   uint64_t calls{}, passes{}, comparisons{};
@@ -108,4 +108,4 @@ bool merge_ids(uint64_t* ids, size_t count, uint64_t* scratch, size_t scratch_co
   return true;
 }
 
-}  // namespace ogi_phylo::snapshot_detail
+}  // namespace matsen::snapshot_detail

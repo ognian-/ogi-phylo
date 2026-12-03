@@ -1,10 +1,10 @@
-#include <ogi_phylo/merge.hpp>
-#include <ogi_phylo/merge_prepare.hpp>
+#include <larch3/merge.hpp>
+#include <larch3/merge_prepare.hpp>
 #include "merge_projection.hpp"
 #include "merge_selection.hpp"
-#include <ogi_phylo/anchored.hpp>
-#include <ogi_phylo/spr.hpp>
-#include <ogi_phylo/leaf_set.hpp>
+#include <larch3/anchored.hpp>
+#include <larch3/spr.hpp>
+#include <larch3/leaf_set.hpp>
 #include <ogi/format.hpp>
 #include <ogi/ranges.hpp>
 #include <ogi/sort.hpp>
@@ -14,7 +14,7 @@
 #include "leaf_set_transfer.hpp"
 #include "graph_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none = merge_no_id;
 void accumulate(uint64_t& target, uint64_t value = 1) noexcept {
@@ -3476,4 +3476,4 @@ bool merge_dag::snapshot_impl(graph& result, const load_options& options,
   return true;
 }
 
-}  // namespace ogi_phylo
+}  // namespace matsen

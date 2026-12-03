@@ -1,7 +1,7 @@
 // Independent C319 public workspace original; old literal scientific fixtures.
 #include "rs_part_bank_fixture.hpp"
 #include "rs_sampled_search_fixture.hpp"
-#include <ogi_phylo/rs_checkpoint.hpp>
+#include <larch3/rs_checkpoint.hpp>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -10,8 +10,8 @@
 #include <unistd.h>
 
 namespace {
-using namespace ogi_phylo;
-namespace l=ogi_phylo::larch3;
+using namespace matsen;
+namespace l=matsen::larch3;
 namespace bank_fixture=rs_part_bank_test;
 namespace sampled_fixture=rs_sampled_search_test;
 namespace sample=rs_sampled_round_test;

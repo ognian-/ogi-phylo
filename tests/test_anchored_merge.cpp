@@ -1,8 +1,8 @@
 #include "fitch_fixture.hpp"
-#include <ogi_phylo/anchored.hpp>
-#include <ogi_phylo/merge.hpp>
+#include <larch3/anchored.hpp>
+#include <larch3/merge.hpp>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures{};
 void check(bool okay, int line) {

@@ -2,7 +2,7 @@
 #include "rs_joint_fixture.hpp"
 #include "rs_context_envelope_fixture.hpp"
 namespace rs_context_joint_test {
-using namespace ogi_phylo;namespace jf=rs_joint_test;namespace xf=rs_context_envelope_test;namespace cf=rs_context_test;
+using namespace matsen;namespace jf=rs_joint_test;namespace xf=rs_context_envelope_test;namespace cf=rs_context_test;
 // One identity followed by every explicitly listed fixed root, with duplicate
 // ordinals preserved. Each candidate is composed into the original OUTSIDE.
 struct candidates {char trees[33][128]{},parts[33][128]{};uint64_t count{};

@@ -1,8 +1,8 @@
 #pragma once
 #include "rs_context_internal.hpp"
 #include "rs_materialize_internal.hpp"
-#include <ogi_phylo/rs_spr.hpp>
-namespace ogi_phylo::rs_spr_detail {
+#include <larch3/rs_spr.hpp>
+namespace matsen::rs_spr_detail {
 // Both indices name nearest PROPER protected ancestors. Exact clade bindings
 // are owned/remapped by the caller; these Euler arrays belong to CURRENT tree.
 bool preserves_clades(uint64_t a,uint64_t b,uint64_t cut,uint64_t target,
@@ -51,4 +51,4 @@ bool snapshot(const rs_context_detail::fixed_tree&,uint64_t cut,uint64_t target,
 // repeated local moves without allocating one queue for every accepted step.
 bool snapshot(const rs_context_detail::fixed_tree&,uint64_t cut,uint64_t target,
               rs_materialize_detail::tree&,buffer<uint64_t>& queue,rs_context_detail::meter&) noexcept;
-} // namespace ogi_phylo::rs_spr_detail
+} // namespace matsen::rs_spr_detail

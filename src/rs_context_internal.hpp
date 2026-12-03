@@ -1,9 +1,9 @@
 #pragma once
 
-#include <ogi_phylo/rs_context.hpp>
+#include <larch3/rs_context.hpp>
 #include <ogi/interval.hpp>
 
-namespace ogi_phylo::rs_context_detail {
+namespace matsen::rs_context_detail {
 
 struct meter {
   const rs_context_limits& limits;
@@ -97,4 +97,4 @@ bool inside_active_profile_tile(const rs_fold&,const rs_tree&,const fixed_tree&,
     uint64_t count,uint64_t stride,buffer<message>&,buffer<cost_row>&,meter&,uint64_t& node_class_cells,
     uint64_t& reused_classes) noexcept;
 
-} // namespace ogi_phylo::rs_context_detail
+} // namespace matsen::rs_context_detail

@@ -1,10 +1,10 @@
 #include "endpoint_depth_fanout_fixture.hpp"
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace ed=endpoint_depth_test;
 namespace {
 int failures{};void check(bool good,int line){if(!good){fprintf(stderr,"endpoint depth science assertion at %d\n",line);++failures;}}

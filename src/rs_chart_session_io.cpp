@@ -7,7 +7,7 @@
 #include <ogi/io/binary_cursor.hpp>
 #include <ogi/fnv1a.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 constexpr uint8_t magic[8]{'L','3','C','H','A','R','T',0},ending[8]{'L','3','C','H','E','N','D',0};

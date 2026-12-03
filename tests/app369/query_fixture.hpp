@@ -4,7 +4,7 @@
 #include "../app368/app368_oracle.hpp"
 
 namespace app369 {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace old=app368;
 using tree=old::tree;
 using language=old::language_value;

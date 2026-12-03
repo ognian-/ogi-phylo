@@ -1,6 +1,6 @@
 #include "subdag_context_fixture.hpp"
 #include <stdio.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace sd=subdag_test;
 namespace {
 int failures{};

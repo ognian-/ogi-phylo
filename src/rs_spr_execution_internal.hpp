@@ -2,7 +2,7 @@
 #include <ogi/owned_object_array.hpp>
 #include "rs_spr_internal.hpp"
 
-namespace ogi_phylo::rs_spr_execution_detail {
+namespace matsen::rs_spr_execution_detail {
 enum class lane_status : uint8_t {pending,running,succeeded,failed};
 // Presence is separate: a legitimate full-bit u64 subtotal is not a sentinel.
 struct target_total {uint64_t value{};bool present{};};

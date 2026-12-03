@@ -3,7 +3,7 @@
 #include <sys/stat.h>
 #include <dirent.h>
 #include <errno.h>
-using namespace ogi_phylo;namespace q=app365;
+using namespace matsen;namespace q=app365;
 namespace {
 uint64_t restored{},fresh{},save_denials{},restore_denials{},published{},held_checks{},tight_cases{};
 void file_copy(const char* source,const char* destination,int mode=0){FILE* in=fopen(source,"rb"),*out=fopen(destination,"wb");REQUIRE365(in&&out);REQUIRE365(!fseek(in,0,SEEK_END));const auto size=ftell(in);REQUIRE365(size>32&&!fseek(in,0,SEEK_SET));const auto extent=mode==1?size/2:size;for(long i=0;i<extent;++i){const int c=fgetc(in);REQUIRE365(c!=EOF);REQUIRE365(fputc(mode==2&&i==size/2?c^0x40:c,out)!=EOF);}if(mode==3)REQUIRE365(fputc(0x65,out)!=EOF);REQUIRE365(!fclose(in)&&!fclose(out));}

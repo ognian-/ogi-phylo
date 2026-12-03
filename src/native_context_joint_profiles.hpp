@@ -1,7 +1,7 @@
 #pragma once
 #include "native_context_joint_plan.hpp"
 #include "native_context_checked.hpp"
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 struct joint_profiles {
   memory_budget& memory;
   buffer<dag_fitch_chart_pattern_descriptor> patterns;

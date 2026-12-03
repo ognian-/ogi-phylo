@@ -1,14 +1,14 @@
 #include "rs_part_bank_accumulate_fixture.hpp"
-#include <ogi_phylo/larch3_frontend.hpp>
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/rs_checkpoint.hpp>
+#include <larch3/larch3_frontend.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/rs_checkpoint.hpp>
 #include <unistd.h>
 
 // Authored before App318 production, against held d7cd944 interfaces and the
 // selected passive-observation contract. No preserving predictor is called.
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
-namespace l=ogi_phylo::larch3;
+namespace l=matsen::larch3;
 namespace t=rs_sampled_round_test;
 namespace a=rs_part_bank_accumulate_test;
 using info=l::rs_part_bank_accumulation_info;

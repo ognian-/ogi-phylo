@@ -1,9 +1,9 @@
 #include <ogi/magic/cstddef.hpp>
-#include <ogi_phylo/sampling_view.hpp>
+#include <larch3/sampling_view.hpp>
 #include <ogi/fnv1a.hpp>
 #include "sampling_plan.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 struct planned_ids {
   table<uint64_t>& values;
@@ -485,4 +485,4 @@ bool consume_sample(const sampled_tree_view& value, sampling_consumer_metrics& m
     return fail(err, errc::invalid_graph, 0, "sampling consumer requires a prepared source-backed view");
   return consume(view_reader{value}, metrics, err);
 }
-}  // namespace ogi_phylo
+}  // namespace matsen

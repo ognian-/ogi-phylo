@@ -2,7 +2,7 @@
 
 // Original-owned HOST oracle.  This file uses public declarations only and
 // deliberately computes tree sets and scores without a production RS kernel.
-#include <ogi_phylo/rs_local_construction.hpp>
+#include <larch3/rs_local_construction.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -17,7 +17,7 @@
 namespace original {
 
 struct Node {
-  ogi_phylo::node_kind kind{ogi_phylo::node_kind::inner};
+  matsen::node_kind kind{matsen::node_kind::inner};
   int64_t id{};
   std::vector<unsigned> children;
   std::vector<std::string> names;
@@ -150,7 +150,7 @@ inline uint64_t Facts::rank(const std::string& name) const {
 }
 
 inline Facts::Facts(const Tree& tree) {
-  using ogi_phylo::node_kind;
+  using matsen::node_kind;
   detail::require(!tree.nodes.empty(),"empty fixture");
   detail::require(tree.ua<tree.nodes.size()&&tree.root<tree.nodes.size()&&
       tree.ua!=tree.root,"invalid UA/root indexes");
@@ -247,7 +247,7 @@ inline Facts::Facts(const Tree& tree) {
 // Set inclusion is the oracle here: no size-descending greedy carve is used.
 // Every original node is considered, including condensed physical leaves.
 inline std::vector<uint64_t> expected_parts(
-    const Tree& tree,const Facts& facts,ogi_phylo::rs_chart_band band) {
+    const Tree& tree,const Facts& facts,matsen::rs_chart_band band) {
   detail::check_shape(tree,facts);
   detail::require(band.min_leaves>0&&band.max_leaves>=band.min_leaves,
       "invalid authored size band");
@@ -295,9 +295,9 @@ inline std::vector<uint64_t> expected_parts(
 // The strict explicit_binary case models an already-binary display: it rejects
 // original unaries, multifurcations and condensed leaves, and keeps its order.
 inline Binary expected_binary(const Tree& tree,const Facts& facts,
-    ogi_phylo::rs_normalization policy) {
-  using ogi_phylo::node_kind;
-  using ogi_phylo::rs_normalization;
+    matsen::rs_normalization policy) {
+  using matsen::node_kind;
+  using matsen::rs_normalization;
   detail::check_shape(tree,facts);
   const bool lexical=policy==rs_normalization::lexical_left_comb;
   const bool strict=policy==rs_normalization::explicit_binary;
@@ -455,7 +455,7 @@ inline Score exhaustive_score(
 // three-way original clade.  B contains a three-name condensed source leaf.
 // Child order, sample-list order, source IDs and table indexes are independent.
 inline Tree alias_tree() {
-  using ogi_phylo::node_kind;
+  using matsen::node_kind;
   Tree tree=detail::fixture_base();
   tree.ua=5;tree.root=3;
   tree.nodes={
@@ -480,7 +480,7 @@ inline Tree alias_tree() {
 // P={amber,cedar,zulu} (node 3), Q={birch,delta} (node 6); moss stays frozen.
 // The smaller original {amber,zulu} is eligible but not inclusion-maximal.
 inline Tree small_tree() {
-  using ogi_phylo::node_kind;
+  using matsen::node_kind;
   Tree tree=detail::fixture_base();
   tree.ua=8;tree.root=2;
   tree.nodes={
@@ -501,7 +501,7 @@ inline Tree small_tree() {
 
 // A naturally binary five-terminal original: no condensed leaves or unaries.
 inline Tree binary_tree() {
-  using ogi_phylo::node_kind;
+  using matsen::node_kind;
   Tree tree=detail::fixture_base();
   tree.ua=3;tree.root=6;
   tree.nodes={
@@ -522,7 +522,7 @@ inline Tree binary_tree() {
 // The free real root contracts to its only terminal.  Neither original node
 // is a proper member subset, even when a size band includes one logical leaf.
 inline Tree singleton_tree() {
-  using ogi_phylo::node_kind;
+  using matsen::node_kind;
   Tree tree=detail::fixture_base();
   tree.ua=2;tree.root=0;
   tree.nodes={

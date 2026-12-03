@@ -1,8 +1,8 @@
 #pragma once
 
-#include <ogi_phylo/rs_fold.hpp>
+#include <larch3/rs_fold.hpp>
 
-namespace ogi_phylo::rs_envelope_detail {
+namespace matsen::rs_envelope_detail {
 struct meter {
   const rs_envelope_limits& limits;uint64_t& work;bool& cancelled;error& err;
   bool take(uint64_t count=1) noexcept;
@@ -37,4 +37,4 @@ struct cost_row {uint64_t cost[4]{};};
 
 // Exact sorted union of canonical logical leaf ranks under the selected roots.
 bool collect_members(query&,meter&) noexcept;
-} // namespace ogi_phylo::rs_envelope_detail
+} // namespace matsen::rs_envelope_detail

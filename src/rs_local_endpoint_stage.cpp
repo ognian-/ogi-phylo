@@ -1,6 +1,6 @@
 #include "rs_local_endpoint_stage_internal.hpp"
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 bool stage_endpoint(const values& model,const rs_fold& carrier,uint64_t cut,const endpoint& endpoint,
     values& out,memory_budget& query,buffer<uint64_t>& changed,bool& outside,
     endpoint_stage_control control,endpoint_stage_metrics& report,error& err,

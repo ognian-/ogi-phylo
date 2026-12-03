@@ -1,6 +1,6 @@
 #include "induced_frontend_fixture.hpp"
 namespace a=induced_frontend_original;namespace b=app386;namespace old=app387;
-using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+using namespace matsen;using namespace matsen::larch3;
 namespace {
 struct result {bool ok{};error diagnostic{};rs_local_induced_metrics metrics{};a::probe inspection{};};
 void show(const char* label,const result& r){::printf("Induced Original %s ok=%u error=%u text=%s completed=%u available=%u stale=%u cancelled=%u W=%llu parse=%llu restriction=%llu response=%llu observer=%llu rows=%llu calls=%llu\n",label,unsigned(r.ok),unsigned(r.diagnostic.code),r.diagnostic.message?r.diagnostic.message:"",unsigned(r.metrics.completed),unsigned(r.metrics.lower_bound_available),unsigned(r.metrics.stale),unsigned(r.metrics.cancelled),(unsigned long long)r.metrics.work,(unsigned long long)r.metrics.parse_work,(unsigned long long)r.metrics.restriction_work,(unsigned long long)r.metrics.response_work,(unsigned long long)r.metrics.observer_work,(unsigned long long)r.metrics.response.classes_completed,(unsigned long long)r.inspection.calls);}

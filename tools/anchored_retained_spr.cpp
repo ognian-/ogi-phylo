@@ -1,8 +1,8 @@
-#include <ogi_phylo/anchored_retained.hpp>
-#include <ogi_phylo/input.hpp>
-#include <ogi_phylo/merge.hpp>
-#include <ogi_phylo/save_native.hpp>
-#include <ogi_phylo/sampling_view.hpp>
+#include <larch3/anchored_retained.hpp>
+#include <larch3/input.hpp>
+#include <larch3/merge.hpp>
+#include <larch3/save_native.hpp>
+#include <larch3/sampling_view.hpp>
 #include <ogi/io/prepared_output.hpp>
 #include "retained_spr_paths.hpp"
 #include <stdio.h>
@@ -11,7 +11,7 @@
 #include <unistd.h>
 #include <errno.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 constexpr size_t count=4;
 constexpr uint64_t start_id=12;

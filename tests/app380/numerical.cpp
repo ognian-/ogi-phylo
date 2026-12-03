@@ -1,5 +1,5 @@
 #include "fixture.hpp"
-namespace t=app380;using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+namespace t=app380;using namespace matsen;using namespace matsen::larch3;
 int main(int argc,char** argv){A380(argc==2);t::phase="all-fifteen-independent-quartet-topologies-in-real303-carrier";const auto keys=t::closed::closed::closed::all_keys(15);A380(keys.count==15);uint64_t minimum=t::none;unsigned minima{};
  for(unsigned i=0;i<keys.count;++i){char leaf[96]{},file[1024]{};A380(::snprintf(leaf,sizeof leaf,"literal-quartet-%u.pb",i)>0);t::path(file,argv[1],leaf);const auto literal=t::closed::literal(&keys.values[i]);const auto expected=t::closed::score(literal,t::closed::data{});const auto colors=t::closed::quartet_colors(keys.values[i]);A380(expected.total==7*colors+3&&expected.ua==3);if(expected.total<minimum){minimum=expected.total;minima=1;}else if(expected.total==minimum)++minima;
   memory_budget raw_memory{64*t::mib},writer{t::mib};{graph raw{};t::closed::graph_for(raw,raw_memory,literal,t::closed::data{});error e{};A380(save_native(raw,file,writer,e)&&!writer.current());}A380(!raw_memory.current());memory_budget main{256*t::mib};{

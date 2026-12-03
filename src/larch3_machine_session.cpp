@@ -1,13 +1,13 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE 1
 #endif
-#include <ogi_phylo/larch3_frontend.hpp>
+#include <larch3/larch3_frontend.hpp>
 #include <ogi/parse_decimal_u64.hpp>
 #include <errno.h>
 #include <sys/types.h>
 
-namespace ogi_phylo::larch3 {
-#if defined(OGI_PHYLO_HAVE_FOPENCOOKIE) && OGI_PHYLO_HAVE_FOPENCOOKIE
+namespace matsen::larch3 {
+#if defined(LARCH3_HAVE_FOPENCOOKIE) && LARCH3_HAVE_FOPENCOOKIE
 namespace {
 constexpr size_t header_bytes=64,data_bytes=4096;
 enum class header_status { ready,end,failed };
@@ -191,4 +191,4 @@ bool run_machine_session(FILE*,FILE*,FILE*,workspace&,command_frontend&,uint32_t
   return fail(err,errc::unsupported,0,"machine sessions require build-detected compatible fopencookie support");
 }
 #endif
-}  // namespace ogi_phylo::larch3
+}  // namespace matsen::larch3

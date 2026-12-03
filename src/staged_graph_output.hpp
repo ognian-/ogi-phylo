@@ -1,11 +1,11 @@
 #pragma once
 
 #include <ogi/unique_ptr.hpp>
-#include <ogi_phylo/base.hpp>
+#include <larch3/base.hpp>
 
-namespace ogi_phylo {struct graph;}
+namespace matsen {struct graph;}
 
-namespace ogi_phylo::larch3::detail {
+namespace matsen::larch3::detail {
 
 enum class staged_graph_observation { before_cleanup, after_graph_cleanup, before_detach };
 struct staged_graph_observer {
@@ -55,4 +55,4 @@ class staged_graph_output {
   staged_graph_pair detach() noexcept;
 };
 
-} // namespace ogi_phylo::larch3::detail
+} // namespace matsen::larch3::detail

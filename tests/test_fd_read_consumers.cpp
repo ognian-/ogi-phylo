@@ -1,4 +1,4 @@
-#include <ogi_phylo/input.hpp>
+#include <larch3/input.hpp>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -7,7 +7,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 [[noreturn]] void failed(const char* expression,int line) {
   fprintf(stderr,"input_read297:%d %s\n",line,expression);abort();

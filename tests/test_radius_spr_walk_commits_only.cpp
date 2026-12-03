@@ -1,11 +1,11 @@
 #include "weighted_radii_fixture.hpp"
-#include <ogi_phylo/radius_spr_collect.hpp>
-#include <ogi_phylo/radius_spr_walk.hpp>
-#include <ogi_phylo/sampling.hpp>
-#include <ogi_phylo/working_fitch_batch.hpp>
+#include <larch3/radius_spr_collect.hpp>
+#include <larch3/radius_spr_walk.hpp>
+#include <larch3/sampling.hpp>
+#include <larch3/working_fitch_batch.hpp>
 #include <stdio.h>
 #include <string.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace wt=radius_walk_test;namespace rt=radius_test;namespace fc=final_context_test;
 namespace {
 constexpr uint64_t mib=uint64_t{1}<<20;int failures{};

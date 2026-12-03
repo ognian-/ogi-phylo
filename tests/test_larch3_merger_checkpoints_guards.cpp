@@ -1,10 +1,10 @@
 #include "larch3_science_fixture.hpp"
 #include "merger_checkpoints_fixture.hpp"
-#include <ogi_phylo/sampling_spr.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/sampling_spr.hpp>
+#include <larch3/save_native.hpp>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace cp=checkpoint_test;
 namespace wt=radius_walk_test;
 namespace bt=budgeted_command_test;

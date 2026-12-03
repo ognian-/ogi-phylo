@@ -1,7 +1,7 @@
-#include <ogi_phylo/compact_snapshot.hpp>
+#include <larch3/compact_snapshot.hpp>
 #include <ogi/ranges.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 struct timer {
   uint64_t& value; uint64_t start{clock_ns()};
@@ -170,4 +170,4 @@ bool snapshot_working_tree_compact(const working_tree& tree,graph& output,const 
   {timer finalized{metrics.finalize_ns};if(!finalize_graph(output,options,err))return false;}
   err={};return true;
 }
-}  // namespace ogi_phylo
+}  // namespace matsen

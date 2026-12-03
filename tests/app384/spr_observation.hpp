@@ -1,7 +1,7 @@
 #pragma once
 #include "spr_oracle.hpp"
 namespace app384_observation {
-namespace t=app384;namespace s=app384_spr;using namespace ogi_phylo;
+namespace t=app384;namespace s=app384_spr;using namespace matsen;
 constexpr size_t max_records=4096,max_groups=4;
 struct record {uint64_t neighborhood{},cut{},target{},total{},ua{};size_t group{};};
 struct group {uint64_t ordinal{};s::basis_key key{};size_t first{},count{};};

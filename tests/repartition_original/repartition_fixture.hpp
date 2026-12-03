@@ -1,8 +1,8 @@
 #pragma once
 #include "domain_fixture.hpp"
-#include <ogi_phylo/rs_local_repartition.hpp>
+#include <larch3/rs_local_repartition.hpp>
 namespace repartition_original {
-namespace b=app386;namespace d=domain_original;namespace math=app385_oracle;using namespace ogi_phylo;
+namespace b=app386;namespace d=domain_original;namespace math=app385_oracle;using namespace matsen;
 inline const char* phase="repartition Original setup";
 [[noreturn]] inline void fail(const char* x,int n){::fprintf(stderr,"Repartition Original:%d %s phase=%s\n",n,x,phase);::abort();}
 #define APART(x) do{if(!(x))::repartition_original::fail(#x,__LINE__);}while(false)

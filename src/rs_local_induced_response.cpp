@@ -1,7 +1,7 @@
-#include <ogi_phylo/rs_local_induced.hpp>
+#include <larch3/rs_local_induced.hpp>
 #include "rs_local_contributor_domain_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 namespace local=rs_local_contributor_detail;
 uint64_t minimum(uint64_t a,uint64_t b) noexcept{return a<b?a:b;}
@@ -168,4 +168,4 @@ bool rs_local_domain::induced_response_csv(rs_local_query_basis expected,const c
     const rs_local_induced_observer* observer) noexcept {
   return run(data_,this,generation_,expected,nullptr,0,csv,size,true,limits,report,err,cancellation,observer);
 }
-} // namespace ogi_phylo
+} // namespace matsen

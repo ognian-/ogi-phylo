@@ -1,7 +1,7 @@
 #include "fixture.hpp"
-#include <ogi_phylo/larch3_frontend.hpp>
-#include <ogi_phylo/larch3_rs_refinement.hpp>
-namespace t=app379;using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+#include <larch3/larch3_frontend.hpp>
+#include <larch3/larch3_rs_refinement.hpp>
+namespace t=app379;using namespace matsen;using namespace matsen::larch3;
 namespace {
 workspace_options options(){auto o=t::b::workspace_options();o.working_bytes=o.score_bytes=16*t::mib;o.tile_sites=2;o.max_search_nodes=100000;return o;}
 rs_local_domain_metrics inspect(workspace& ws,rs_local_domain_handle h){resident_rs_local_domain_report r{};error e{};A379(ws.inspect_rs_local_domain(h,r,e));return r.domain;}

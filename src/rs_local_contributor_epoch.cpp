@@ -2,7 +2,7 @@
 #include "rs_local_experiment_internal.hpp"
 #include "rs_local_seam_factor_internal.hpp"
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 namespace {
 constexpr uint64_t maximum_loci=16;
 constexpr uint64_t epoch_version=1,moderate_epoch_version=2,large_epoch_version=3,continued_epoch_version=4,scaffold_epoch_version=5,fixed_header_words=35;
@@ -701,4 +701,4 @@ bool epoch_payload(codec io,epoch& value,uint64_t leaves,rs_context_limits limit
   }
   observations(value,report);report.completed=true;return true;
 }
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail

@@ -4,7 +4,7 @@
 #include "larch3_science_fixture.hpp"
 #include "fitch_fixture.hpp"
 namespace extraction_only_test {
-using namespace ogi_phylo;constexpr uint64_t mib=uint64_t{1}<<20;
+using namespace matsen;constexpr uint64_t mib=uint64_t{1}<<20;
 constexpr uint64_t parents[8]{0,0,1,2,3,3,2,1};
 constexpr int32_t states[8][3]{{0,0,0},{1,0,0},{2,1,0},{0,1,0},{0,0,3},{1,1,0},{2,0,0},{3,0,0}};
 constexpr float weights[7]{11,-0.0f,17,19,20,18,-3.5f};

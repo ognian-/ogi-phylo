@@ -4,7 +4,7 @@
 #undef main
 #include "rich_oracle.hpp"
 namespace auto_rich_legacy {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace l=full_line_original;namespace r=rich_original;namespace b=app386;
 static_assert(sizeof(l::record)==533888,"entry7ee Original record ABI changed");
 void frozen(const rs_local_session_metrics& s){IND(s.operation.profile==rs_local_session_profile::full_line&&s.operation.full_line_language==rs_local_full_line_language::frozen_plan);IND(!s.rich_queries&&!s.rich_completed&&!s.rich_censors&&!s.rich_publications&&!s.rich_adoptions&&!s.rich_work&&!s.rich_objectives);IND(!s.rich.attempted&&!s.rich.finished&&!s.rich.completed&&!s.rich.optimal&&!s.rich.candidate_available&&!s.rich.published&&!s.rich.adopted&&!s.rich.refuted&&!s.rich.censored&&s.rich.part_key==UINT64_MAX&&s.rich.work==0&&s.rich.objectives==0);IND(s.completion!=rs_local_session_completion::full_line_rich_schedule&&s.completion!=rs_local_session_completion::full_line_rich_neighborhood);}

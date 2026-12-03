@@ -1,9 +1,9 @@
 #include "prepared_fragment_fixture.hpp"
-#include <ogi_phylo/merge_prepare.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/merge_prepare.hpp>
+#include <larch3/sampling.hpp>
 #include <stdio.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace pf=prepared_fragment_test;
 namespace {
 int failures{};

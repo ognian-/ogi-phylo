@@ -2,7 +2,7 @@
 #include "rs_envelope_internal.hpp"
 #include "rs_context_internal.hpp"
 
-namespace ogi_phylo::rs_joint_detail {
+namespace matsen::rs_joint_detail {
 bool attached_minimum::add(const rs_envelope_detail::message& value,error& err,ogi::uint64_t class_id) noexcept {
   // The greatest response is m for mask15, otherwise m+1. Reserved infinity
   // must stay invalid even in a losing input or before a union becomes mask15.
@@ -101,4 +101,4 @@ attached_triple_result minimum_three_attached(const rs_context_detail::message f
   const ogi::uint64_t penalty=triple?0:paired?1:2;
   return {attached_triple_status::matched,4,base+penalty};
 }
-} // namespace ogi_phylo::rs_joint_detail
+} // namespace matsen::rs_joint_detail

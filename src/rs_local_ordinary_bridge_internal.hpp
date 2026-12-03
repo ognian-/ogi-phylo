@@ -1,9 +1,9 @@
 #pragma once
 #include "rs_local_contributor_internal.hpp"
 #include "rs_local_endpoint_context_internal.hpp"
-#include <ogi_phylo/spr.hpp>
+#include <larch3/spr.hpp>
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 struct ordinary_bridge_metrics {
   uint64_t work{},copy_bytes{},observation_work{},context_work{},mask_cells{},captured_nodes{};
   uint64_t context_identity_objectives{},conditional_objectives{};

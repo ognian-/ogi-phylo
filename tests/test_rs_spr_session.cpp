@@ -1,8 +1,8 @@
 // Independent App346 original. Only frozen public declarations and predecessor
 // test oracles were read; no selected session/reuse/grammar implementation.
 #include "rs_spr_batch_fixture.hpp"
-#include <ogi_phylo/rs_spr.hpp>
-#include <ogi_phylo/rs_checkpoint.hpp>
+#include <larch3/rs_spr.hpp>
+#include <larch3/rs_checkpoint.hpp>
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,7 +24,7 @@ extern "C" void* __wrap_malloc(size_t bytes) {
   return __real_malloc(bytes);
 }
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace oracle=rs_spr_batch_test;
 namespace fixture=rs_context_test;

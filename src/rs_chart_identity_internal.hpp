@@ -1,7 +1,7 @@
 #pragma once
-#include <ogi_phylo/rs_fold.hpp>
+#include <larch3/rs_fold.hpp>
 
-namespace ogi_phylo::rs_chart_identity_detail {
+namespace matsen::rs_chart_identity_detail {
 // One small compiled scientific schema seam. Bindings are synchronous and
 // preserve their local phase-before-I/O/error/measurement policies.
 struct codec {

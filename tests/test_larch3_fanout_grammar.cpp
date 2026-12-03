@@ -6,7 +6,7 @@
 #include <string.h>
 namespace {
 namespace g=ckit::grammar;
-namespace l=ogi_phylo::larch3::grammar_detail;
+namespace l=matsen::larch3::grammar_detail;
 #define CHECK(v) do { if(!(v)){fprintf(stderr,"fanout grammar:%d: %s\n",__LINE__,#v);abort();} } while(false)
 struct fixture { bool meaning{},wrong_parent{};size_t extra{};uint64_t calls{};
   g::status outer_status{},inner_status{};l::budgeted_command_syntax outer{};l::fanout_literal_syntax inner{}; };

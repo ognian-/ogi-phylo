@@ -1,7 +1,7 @@
 #include "rs_context_fixture.hpp"
-#include <ogi_phylo/rs_context.hpp>
+#include <larch3/rs_context.hpp>
 #include <stdlib.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace cf=rs_context_test;constexpr uint64_t mib=uint64_t{1}<<20;
 [[noreturn]] void failed(const char* expression,int line){fprintf(stderr,"RS fixed context:%d %s\n",line,expression);abort();}

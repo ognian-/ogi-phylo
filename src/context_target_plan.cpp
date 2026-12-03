@@ -1,6 +1,6 @@
 #include "context_geometry_plan.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 struct row_state {
@@ -302,4 +302,4 @@ bool native_context_detail::plan_geometry_context_targets(const graph& witness,
   };
   return select(true,limits.coverage_targets)&&select(false,limits.max_targets);
 }
-} // namespace ogi_phylo
+} // namespace matsen

@@ -1,8 +1,8 @@
 // Independent complete literals; new producer implementation is not an oracle.
 #include "../tools/retained_spr_paths.hpp"
 #include <stdio.h>
-using namespace ogi_phylo;
-using namespace ogi_phylo::retained_spr_path_detail;
+using namespace matsen;
+using namespace matsen::retained_spr_path_detail;
 namespace {
 int failures{};uint64_t successes{},rejections{};
 void check(bool value,int line){if(!value){fprintf(stderr,"retained SPR path assertion at %d\n",line);++failures;}}

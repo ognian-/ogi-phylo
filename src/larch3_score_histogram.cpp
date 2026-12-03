@@ -1,6 +1,6 @@
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 struct timer {
   uint64_t& elapsed;uint64_t start{clock_ns()};
@@ -72,4 +72,4 @@ bool workspace::score_histogram(object_handle source_handle,record_histogram_lim
   report.controller=metrics(controller);report.score=metrics(query);
   report.completed=completed;return completed;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

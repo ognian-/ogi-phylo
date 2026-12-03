@@ -2,7 +2,7 @@
 
 #include <ogi/sort.hpp>
 
-namespace ogi_phylo::plateau_detail {
+namespace matsen::plateau_detail {
 namespace {
 
 constexpr uint8_t bases[]{1, 2, 4, 8};
@@ -457,4 +457,4 @@ bool produce_pure(const graph& witness, memory_budget& scratch, memory_budget& s
   return true;
 }
 
-} // namespace ogi_phylo::plateau_detail
+} // namespace matsen::plateau_detail

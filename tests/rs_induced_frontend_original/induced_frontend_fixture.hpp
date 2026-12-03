@@ -1,17 +1,17 @@
 #pragma once
 #include "app387_original/fixture.hpp"
-#include <ogi_phylo/rs_local_induced.hpp>
-#include <ogi_phylo/larch3_rs_induced.hpp>
-#include <ogi_phylo/larch3_rs_refinement.hpp>
-#include <ogi_phylo/larch3_frontend.hpp>
-#include <ogi_phylo/rs_local_session.hpp>
+#include <larch3/rs_local_induced.hpp>
+#include <larch3/larch3_rs_induced.hpp>
+#include <larch3/larch3_rs_refinement.hpp>
+#include <larch3/larch3_frontend.hpp>
+#include <larch3/rs_local_session.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 namespace induced_frontend_original {
 namespace b=app386;namespace old=app387;namespace math=app385_oracle;
-using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+using namespace matsen;using namespace matsen::larch3;
 inline constexpr uint64_t request_work=100000000,session_work=10000000;
 inline const char* phase="induced frontend setup";
 [[noreturn]] inline void fail(const char* expression,int line){::fprintf(stderr,"Induced frontend Original:%d %s phase=%s\n",line,expression,phase);::abort();}
@@ -53,7 +53,7 @@ struct probe {
   for(unsigned rank=0;rank<p.source->input.leaves;++rank){char name[48]{};b::old::name(rank,name);const auto actual=grammar.name(rank);IFE(actual.size==::strlen(name)&&!::memcmp(actual.data,name,actual.size));for(uint64_t site=1;site<=p.classes.sites;++site){uint8_t mask{};IFE(grammar.mask(rank,site,mask,e)&&mask==p.source->input.masks[rank][b::pattern(p.source->input,site-1)]);}}
   IFE(p.nodes<=1000000);if(p.nodes){auto* path=static_cast<uint8_t*>(::calloc(size_t(p.nodes),1));IFE(path);const auto complete=words(grammar,grammar.root(),path);::free(path);IFE(complete.size()==1&&b::equal(complete[0],expected_word(p.selected)));}else IFE(!p.selected.count&&!p.edges&&grammar.root()==UINT64_MAX);rs_induced_metrics structure{};IFE(grammar.inspect(structure,e)&&structure.completed&&structure.source_leaves==p.source->input.leaves&&structure.members==p.selected.count&&structure.classes==p.classes.classes&&structure.sites==p.classes.sites&&structure.nodes==p.nodes&&structure.edges==p.edges);
   bool seen[8]{};for(const auto& actual:rows){IFE(actual.class_id<p.classes.classes&&!seen[actual.class_id]);const auto c=actual.class_id;seen[c]=true;IFE(actual.representative_site==p.classes.representative[c]&&actual.weight==p.classes.weight[c]&&actual.reference==p.classes.reference[c]);const auto raw=::induced_frontend_original::inside(p.source->input,p.selected,p.classes.pattern[c]);const auto message=p.selected.count?math::detail::edge(raw):math::row{};uint64_t lower=math::infinity,reference=math::infinity;for(unsigned state=0;state<4;++state){IFE(actual.inside[state]==raw.cost[state]&&actual.message[state]==message.cost[state]);if(raw.cost[state]<lower)lower=raw.cost[state];const auto closed=math::detail::add(raw.cost[state],state!=actual.reference);if(closed<reference)reference=closed;}if(!p.selected.count)reference=0;p.inside_bound=add(p.inside_bound,math::detail::multiply(lower,actual.weight));p.reference_bound=add(p.reference_bound,math::detail::multiply(reference,actual.weight));p.copied[c]=actual;}for(uint64_t c=0;c<p.classes.classes;++c)IFE(seen[c]);
-  if(p.reject)return ogi_phylo::fail(e,errc::unsupported,139,"Original induced observer declines");return true;
+  if(p.reject)return matsen::fail(e,errc::unsupported,139,"Original induced observer declines");return true;
  }
  rs_local_induced_observer observer(){return {this,observe};}
 };

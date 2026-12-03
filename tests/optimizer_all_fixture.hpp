@@ -5,7 +5,7 @@
 #include "weighted_refresh_fixture.hpp"
 
 namespace optimizer_all_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace ac=all_collect_test;namespace rf=weighted_refresh_test;
 namespace wt=radius_walk_test;namespace fc=final_context_test;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;

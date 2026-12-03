@@ -1,11 +1,11 @@
 #include <ogi/magic/cstddef.hpp>
-#include <ogi_phylo/radius_spr_collect.hpp>
-#include <ogi_phylo/sampling_spr.hpp>
+#include <larch3/radius_spr_collect.hpp>
+#include <larch3/sampling_spr.hpp>
 #include <ogi/ranges.hpp>
 #include <ogi/sort.hpp>
 #include "radius_spr_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool overlap(const void* a, uint64_t n, const void* b, uint64_t m) noexcept {
   if (!n || !m) return false;
@@ -581,12 +581,12 @@ bool check_parallel(const radius_spr_parallel_job& job,const void* record,uint64
 bool radius_spr_collect_detail::check_parallel(const radius_spr_parallel_job& job,
     const sampling_spr_batch_metrics& batch,const error& output,bool& output_safe,
     memory_budget* controller,uint64_t aggregate,uint64_t& admission,error& err) noexcept {
-  return ::ogi_phylo::check_parallel(job,&job,sizeof(job),false,batch,output,output_safe,controller,aggregate,admission,err);
+  return ::matsen::check_parallel(job,&job,sizeof(job),false,batch,output,output_safe,controller,aggregate,admission,err);
 }
 bool radius_spr_collect_detail::check_ranked_packets(const radius_spr_ranked_packet_job& job,
     const sampling_spr_batch_metrics& batch,const error& output,bool& output_safe,
     memory_budget* controller,uint64_t aggregate,uint64_t& admission,error& err,bool retained) noexcept {
-  return ::ogi_phylo::check_parallel(job.scan,&job,sizeof(job),true,batch,output,output_safe,controller,aggregate,admission,err,retained);
+  return ::matsen::check_parallel(job.scan,&job,sizeof(job),true,batch,output,output_safe,controller,aggregate,admission,err,retained);
 }
 
 namespace {
@@ -665,13 +665,13 @@ bool prepare_parallel(radius_spr_parallel_job& job,ogi::stop_token stop,error& e
 bool radius_spr_collect_detail::prepare_parallel(radius_spr_parallel_job& job,
     ogi::stop_token stop,error& err,working_fitch_detail::scan_index* index,
     radius_spr_detail::source_filter* filter) noexcept {
-  bool enumerated{};return ::ogi_phylo::prepare_parallel(job,stop,err,index,false,enumerated,filter);
+  bool enumerated{};return ::matsen::prepare_parallel(job,stop,err,index,false,enumerated,filter);
 }
 bool radius_spr_collect_detail::prepare_ranked_packets(radius_spr_ranked_packet_job& job,
     ogi::stop_token stop,error& err,working_fitch_detail::scan_index* index,
     radius_spr_detail::source_filter* filter,bool retained,const working_fitch_detail::support_row_plan* plan,
     bool seed_initial_score) noexcept {
-  const bool ready=::ogi_phylo::prepare_parallel(job.scan,stop,err,index,true,job.packets.enumeration_complete,filter,retained,plan,seed_initial_score);
+  const bool ready=::matsen::prepare_parallel(job.scan,stop,err,index,true,job.packets.enumeration_complete,filter,retained,plan,seed_initial_score);
   if(!job.scan.logical_work){job.scan.report.scan.initial_node_slots=job.scan.source->nodes.size();
     job.scan.report.scan.initial_edge_slots=job.scan.source->edges.size();}
   return ready;
@@ -769,4 +769,4 @@ bool radius_spr_collect_detail::finish_parallel(radius_spr_parallel_job& job, bo
   for (uint64_t i = 0; i < selected; ++i) job.ranks[i] = chosen[i];
   out.ranked_moves = selected; out.complete = true; return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

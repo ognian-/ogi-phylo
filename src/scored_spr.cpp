@@ -1,6 +1,6 @@
-#include <ogi_phylo/scored_spr.hpp>
+#include <larch3/scored_spr.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 
 struct phase_timer {
@@ -251,4 +251,4 @@ bool select_scored_spr(const scored_spr_job* jobs, size_t count,
   return true;
 }
 
-}  // namespace ogi_phylo
+}  // namespace matsen

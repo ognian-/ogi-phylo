@@ -1,5 +1,5 @@
 #include "oracle.hpp"
-#include <ogi_phylo/native_enrichment_admission.hpp>
+#include <larch3/native_enrichment_admission.hpp>
 namespace {
 using namespace ordinary_round_original;
 fixture binary_incumbent(){fixture f{"bounded-neutral-incumbent-outside-nary-Source","A",10};add(f,0,1,0);add(f,1,2,0);add(f,1,3,1);add(f,3,4,0);add(f,3,5,1);add(f,4,6,0);add(f,4,7,1);add(f,5,8,0);add(f,5,9,1);f.names[2]="outside";f.states[2]="A";const char* names[]{"a","c","g","t"};const char* states[]{"A","C","G","T"};for(size_t k=0;k<4;++k){f.names[6+k]=names[k];f.states[6+k]=states[k];}return f;}

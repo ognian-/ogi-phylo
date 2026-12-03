@@ -1,9 +1,9 @@
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/sampling.hpp>
 #include <ogi/ranges.hpp>
 #include <ogi/type_traits.hpp>
 #include "sampling_plan.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t no_id = __UINT64_MAX__;
 
@@ -626,4 +626,4 @@ bool tree_sampler::verify(const graph& candidate, const load_options& options, e
   return true;
 }
 
-}  // namespace ogi_phylo
+}  // namespace matsen

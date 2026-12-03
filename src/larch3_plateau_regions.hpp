@@ -1,7 +1,7 @@
 #pragma once
-#include <ogi_phylo/native_context_search.hpp>
+#include <larch3/native_context_search.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 inline constexpr size_t plateau_region_offer_capacity=8;
 enum class plateau_region_status : uint8_t {
   incomplete,complete,bounded_targets,time_budget,memory_budget,basis_unverified

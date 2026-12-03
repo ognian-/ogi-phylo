@@ -1,9 +1,9 @@
 #include "merger_checkpoints_fixture.hpp"
-#include <ogi_phylo/sampling_spr.hpp>
+#include <larch3/sampling_spr.hpp>
 #include <stdio.h>
 #include <string.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace cp=checkpoint_test;
 namespace wt=radius_walk_test;
 namespace {

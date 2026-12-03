@@ -1,11 +1,11 @@
 #pragma once
-#include <ogi_phylo/rs_local_refinement.hpp>
-#include <ogi_phylo/rs_local_prepared_refinement.hpp>
-#include <ogi_phylo/rs_local_ordinary_enrichment.hpp>
+#include <larch3/rs_local_refinement.hpp>
+#include <larch3/rs_local_prepared_refinement.hpp>
+#include <larch3/rs_local_ordinary_enrichment.hpp>
 #include "rs_local_contributor_epoch.hpp"
 #include "rs_local_contributor_search.hpp"
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 struct query_state;
 inline constexpr uint64_t refinement_legacy_terminal_cells=58,refinement_legacy_fixed_cells=84;
 inline constexpr uint64_t refinement_terminal_cells=74,refinement_fixed_cells=101;
@@ -34,4 +34,4 @@ bool refinement_payload(codec,refinement_state&,const values&,const epoch&,const
 bool refinement_word_key(const values&,uint64_t,ogi::span<const rs_conditional_chart_choice>,
     ogi::span<const uint64_t> members,ogi::span<const uint64_t> expected,
     buffer<uint64_t>* key,memory_budget&,rs_context_limits,metrics&,error&) noexcept;
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail

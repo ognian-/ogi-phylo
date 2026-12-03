@@ -3,17 +3,17 @@
 // family, chart, RNG, score or emitter implementation to obtain an expectation.
 #include "rs_scaffold_fixture.hpp"
 #include "rs_checkpoint_fixture.hpp"
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/input.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/input.hpp>
 #include <ogi/new.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include <sys/stat.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
-namespace b=rs_scaffold_test; namespace l=ogi_phylo::larch3;
+namespace b=rs_scaffold_test; namespace l=matsen::larch3;
 constexpr uint64_t mib=uint64_t{1}<<20, cap=64*mib, work=1000000000, none=__UINT64_MAX__;
 constexpr unsigned leaves=8,sites=9,classes=5;
 const char* phase="setup";

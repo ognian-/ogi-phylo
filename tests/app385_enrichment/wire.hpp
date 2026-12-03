@@ -6,7 +6,7 @@
 // define the old scalar extents. Only the new public19-cell summary is added.
 // Sections1..5 remain opaque; numerical/history authority is normal restore.
 namespace app385_wire {
-namespace t=app385;namespace i=app385_integration;using namespace ogi_phylo;
+namespace t=app385;namespace i=app385_integration;using namespace matsen;
 constexpr size_t prefix=392,footer=24,maximum=8*1024*1024;
 struct bytes {
  uint8_t* data{};size_t count{};

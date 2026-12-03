@@ -3,7 +3,7 @@
 // minimum-record embeddings share INNER descendants, not only terminal leaves.
 #include "minimum_sampling_fixture.hpp"
 namespace minimum_spr_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace mt=minimum_test;
 constexpr uint64_t parents[12]{0,1,2,2,3,3,4,4,1,1,10,10};
 constexpr uint64_t children[12]{1,2,3,4,5,6,7,8,9,10,3,4};

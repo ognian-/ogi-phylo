@@ -1,6 +1,6 @@
 #include "native_grammar_literal_internal.hpp"
 
-namespace ogi_phylo::native_literal_detail {
+namespace matsen::native_literal_detail {
 namespace {
 bool empty_graph(const graph& g) noexcept {
   return !g.memory&&!g.finalized&&!g.nodes.size()&&!g.edges.size()&&!g.mutations.size()&&!g.alleles.size()&&
@@ -40,9 +40,9 @@ template<class T> bool fresh_ids(const table<T>& input,uint64_t count,int64_t& f
   first=count?maximum+1:0;return true;
 }
 }
-} // namespace ogi_phylo::native_literal_detail
+} // namespace matsen::native_literal_detail
 
-namespace ogi_phylo {
+namespace matsen {
 using namespace native_literal_detail;
 bool native_grammar_literal_preparation::build(const graph& current,const native_grammar_literal_view& view,
     graph& output,const load_options& options,memory_budget& query,native_grammar_literal_build_report& report,
@@ -171,4 +171,4 @@ bool native_grammar_literal_preparation::build(const graph& current,const native
   for(uint64_t id=0;id<output.nodes.size();++id){bool same{};if(!same_genome(current,id<current.nodes.size()?id:anchor,output,id,same,w))return false;if(!same)return w.invalid(id,"literal changed anchored absolute genome");}
   report.output_nodes=allocation.nodes;report.output_edges=allocation.edges;report.added_nodes=created;report.added_edges=added.size();report.added_mutations=transitions.size();report.changed=true;completed();return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

@@ -1,5 +1,5 @@
 #include "fitch_fixture.hpp"
-#include <ogi_phylo/anchored.hpp>
+#include <larch3/anchored.hpp>
 
 using namespace fitch_test;
 namespace {

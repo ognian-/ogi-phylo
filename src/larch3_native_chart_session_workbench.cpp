@@ -1,7 +1,7 @@
 #include "larch3_native_chart_session_owner.hpp"
-#include <ogi_phylo/larch3_native_chart_part.hpp>
+#include <larch3/larch3_native_chart_part.hpp>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 using native_chart_session_detail::cancellation;
 using native_chart_session_detail::observed;
@@ -143,7 +143,7 @@ bool workspace::summarize_native_chart_part(object_handle part,native_chart_sess
   if(limits.max_work>options_.native_chart.limits.max_work)limits.max_work=options_.native_chart.limits.max_work;
   report.reserved_bytes=reserved_bytes();report.controller=observed(owner.controller);report.scratch=observed(owner.scratch);
   report.attempted=true;
-  return ogi_phylo::summarize_native_chart_frontiers(*source,owner.value,limits,report.summary,err,cancellation(options_));
+  return matsen::summarize_native_chart_frontiers(*source,owner.value,limits,report.summary,err,cancellation(options_));
 }
 bool workspace::inspect_native_chart_frontier(native_chart_session_handle handle,uint64_t node,uint64_t row_start,
     uint64_t row_count,uint64_t pattern_start,uint64_t pattern_count,native_chart_frontier_page& page,error& err) const noexcept {
@@ -168,4 +168,4 @@ bool workspace::inspect_native_chart_frontier(native_chart_session_handle handle
   page=out;return true;
 }
 
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

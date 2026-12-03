@@ -6,7 +6,7 @@
 // or score packet supplies scientific expectations.
 namespace descent358 {
 namespace old=local357;
-using namespace ogi_phylo;
+using namespace matsen;
 using tree=old::tree;
 constexpr uint64_t none=old::none,mib=old::mib;
 constexpr unsigned patterns=8,local_leaves=6;

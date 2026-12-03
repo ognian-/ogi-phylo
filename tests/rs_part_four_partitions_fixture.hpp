@@ -25,7 +25,7 @@ inline tree display(unsigned partition,bool donor=false){
 inline data observations(){return rs_part_partitions_test::observations(true);}
 inline objective exhaustive(const tree& t,const data& d){return rs_part_partitions_test::exhaustive(t,d);}
 inline uint64_t members(const tree& t,int id){return rs_part_partitions_test::members(t,id);}
-inline bool fixture(ogi_phylo::graph& g,const ogi_phylo::load_options& o,ogi_phylo::error& e,const tree& t,const data& d,bool wire=false){return rs_part_partitions_test::fixture(g,o,e,t,d,wire);}
+inline bool fixture(matsen::graph& g,const matsen::load_options& o,matsen::error& e,const tree& t,const data& d,bool wire=false){return rs_part_partitions_test::fixture(g,o,e,t,d,wire);}
 struct truth {
   objective values[4]{};rs_part_partitions_test::class_table classes{};
   uint64_t cell[4][8]{};unsigned selected{},order[4]{};

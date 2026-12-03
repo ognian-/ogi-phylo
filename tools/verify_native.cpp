@@ -1,11 +1,11 @@
 // Strict-core exact comparison against the independently produced scientific
 // inventory. No hosted C++ headers, large text dumps or fingerprint proofs.
-#include <ogi_phylo/graph.hpp>
-#include <ogi_phylo/input.hpp>
+#include <larch3/graph.hpp>
+#include <larch3/input.hpp>
 #include <stdio.h>
 #include <sys/resource.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 bool number(const char* text, uint64_t& result) {
   if (!text || !*text) return false;

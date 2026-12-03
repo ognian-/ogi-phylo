@@ -1,7 +1,7 @@
 #include "joint.hpp"
-#include <ogi_phylo/native_context_compose.hpp>
-#include <ogi_phylo/native_context_boundary.hpp>
-#include <ogi_phylo/dag_fitch_chart.hpp>
+#include <larch3/native_context_compose.hpp>
+#include <larch3/native_context_boundary.hpp>
+#include <larch3/dag_fitch_chart.hpp>
 namespace {
 using namespace local_family_original;
 void observations(const graph& family,error& err){const auto f=joint_fixture();memory_budget query{64*mib};require(validate_semantics(family,options(query),err),err);exact_leaf_observations(f,family,err);NC_CHECK(family.text_equal(family.reference_id,{reinterpret_cast<const uint8_t*>("ref"),3}));for(uint64_t n=0;n<family.nodes.size();++n)if(family.nodes[n].kind!=node_kind::leaf)for(size_t s=0;s<3;++s)original_base(family,n,s,0,err);NC_CHECK(!query.current());}

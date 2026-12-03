@@ -1,7 +1,7 @@
 #include "rs_chart_builder_internal.hpp"
 #include "rs_fold_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool valid_limits(rs_part_family_limits limits,error& err) noexcept {
   return (limits.max_sources&&limits.max_sources<=64&&limits.max_options&&limits.max_options<=64&&

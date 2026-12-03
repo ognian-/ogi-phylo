@@ -1,10 +1,10 @@
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/working_fitch_batch.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/working_fitch_batch.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures{};
 void check(bool value,int line){if(!value){fprintf(stderr,"resident feedback assertion failed at %d\n",line);++failures;}}

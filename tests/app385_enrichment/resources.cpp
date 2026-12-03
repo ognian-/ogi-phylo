@@ -1,6 +1,6 @@
 #include "integration_support.hpp"
 #include "malloc_fault.hpp"
-namespace t=app385;namespace i=app385_integration;namespace fault=app385_fault;using namespace ogi_phylo;
+namespace t=app385;namespace i=app385_integration;namespace fault=app385_fault;using namespace matsen;
 namespace {
 void history_same(const rs_local_enrichment_summary& a,const rs_local_enrichment_summary& b){A385(a.bound==b.bound&&a.policy.max_rounds==b.policy.max_rounds&&a.policy.max_objectives==b.policy.max_objectives&&a.policy.max_cells==b.policy.max_cells&&a.policy.max_retained==b.policy.max_retained&&a.attempts==b.attempts&&a.finished==b.finished&&a.failures==b.failures&&a.work==b.work&&a.ordinary_objectives==b.ordinary_objectives&&a.ordinary_cells==b.ordinary_cells&&a.context_objectives==b.context_objectives&&a.captured==b.captured&&a.admitted==b.admitted&&a.new_contexts==b.new_contexts&&a.last_port==b.last_port&&a.input_revision==b.input_revision&&a.result_revision==b.result_revision&&a.stop==b.stop);}
 void paid(const rs_local_enrichment_metrics& m,const rs_local_enrichment_summary& before,const rs_local_domain_metrics& old,const rs_local_domain& owner){const auto now=t::summary(owner);history_same(now,m.summary);const auto& x=m.ordinary.index;A385(now.ordinary_objectives==before.ordinary_objectives+uint64_t(x.serial_baseline_objective)+x.sparse_trial_objectives);const auto cells=x.baseline_node_site_cells+x.baseline_edge_site_cells+x.node_site_cells+x.edge_site_cells;A385(now.ordinary_cells==before.ordinary_cells+cells);A385(now.context_objectives==before.context_objectives+m.context_objectives&&now.captured==before.captured+m.captured&&now.work==before.work+m.work);const auto current=t::inspect(owner);A385(current.score==old.score&&current.ua==old.ua&&current.next_rng==old.next_rng&&current.moves==old.moves&&current.loci==old.loci&&current.allowances.work_spent==old.allowances.work_spent+m.work);if(m.attempted){A385(now.attempts==before.attempts+1);A385(now.finished==before.finished+uint64_t(m.finished));A385(now.failures==before.failures+uint64_t(!m.finished));}}
@@ -18,7 +18,7 @@ void moderate_allowance_boundary(){
  }
 }
 void workspace_role_ceiling(const char* directory){
- using namespace ogi_phylo::larch3;
+ using namespace matsen::larch3;
  setup held{};char archive[1024]{};t::path(archive,directory,"App385-saved-64MiB-roles.l3");i::checkpoint(held.owner,archive,held.memory);
  const auto before=t::inspect(held.owner);const auto history=t::summary(held.owner);const auto trials=i::trials(held.owner);i::choices language{};i::capture(held.owner,held.source.source,language);
  memory_budget main{256*t::mib};

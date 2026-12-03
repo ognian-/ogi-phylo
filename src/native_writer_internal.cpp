@@ -1,7 +1,7 @@
 #include "native_writer_internal.hpp"
 #include <ogi/io/protobuf_writer.hpp>
 
-namespace ogi_phylo::native_detail {
+namespace matsen::native_detail {
 writer::writer(memory_budget& memory,error& err,native_save_metrics& metrics,ogi::io::prepared_output& output,
     uint64_t byte_limit) noexcept
   :data_{memory,true},sink_{output},memory_{memory},err_{err},metrics_{metrics},byte_limit_{byte_limit}{}
@@ -59,4 +59,4 @@ bool writer::finish() noexcept {
     sink_.error_operation()==ogi::io::prepared_output_operation::close?
       "native output close failed":"native output write failed");
 }
-} // namespace ogi_phylo::native_detail
+} // namespace matsen::native_detail

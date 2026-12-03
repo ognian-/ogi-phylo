@@ -10,7 +10,7 @@ extern "C" int __real_fstat(int,struct stat*);
 extern "C" int __real_fcntl(int,int,...);
 
 namespace {
-using namespace ogi_phylo;
+using namespace matsen;
 using file=native_detail::owned_native_file;
 [[noreturn]] void failed(const char* expression,int line){
   fprintf(stderr,"owned native file adapter:%d %s\n",line,expression);abort();

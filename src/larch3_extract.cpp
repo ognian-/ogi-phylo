@@ -1,7 +1,7 @@
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include "larch3_workspace_detail.hpp"
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 resident_extraction_budget observe(const memory_budget& memory) noexcept {
   return {memory.limit(), memory.current(), memory.peak(), memory.scratch_peak(),
@@ -394,4 +394,4 @@ bool workspace::extract_clades_impl(const char* prefix, object_handle source_han
   report.controller = observe(controller);
   return succeeded;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

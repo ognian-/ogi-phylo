@@ -1,14 +1,14 @@
 // Actual private grammars and real dependency deltas, not a replacement parser.
 // Separate command/CLI tests own workspace effects, scientific unions and I/O.
 #include "../src/larch3_grammar.hpp"
-#include <ogi_phylo/larch3.hpp>
+#include <larch3/larch3.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 namespace {
 namespace g=ckit::grammar;
-namespace l=ogi_phylo::larch3::grammar_detail;
+namespace l=matsen::larch3::grammar_detail;
 #define CHECK(v) do{if(!(v)){fprintf(stderr,"checkpoint fanout grammar:%d: %s\n",__LINE__,#v);abort();}}while(false)
 // Four flat18-atom alternatives would exceed the unchanged shared cap. The
 // actual recognizer below must therefore retain old54 + independently new18.
@@ -158,10 +158,10 @@ void diagnostic_order(){
   };
   const char* diagnostics[]{l::budgeted_command_signature(52),
     "expected unsigned integer or parenthesized expression",l::search_literal_signature()};
-  for(size_t i=0;i<3;++i){ogi_phylo::memory_budget memory{uint64_t{16}<<20};ogi_phylo::error error{};
-    {ogi_phylo::larch3::command_frontend front{memory};
-      const ogi_phylo::byte_view source{reinterpret_cast<const uint8_t*>(sources[i]),strlen(sources[i])};
-      CHECK(front.begin(source,error)&&front.refine(4,error)==ogi_phylo::larch3::parse_status::invalid&&
+  for(size_t i=0;i<3;++i){matsen::memory_budget memory{uint64_t{16}<<20};matsen::error error{};
+    {matsen::larch3::command_frontend front{memory};
+      const matsen::byte_view source{reinterpret_cast<const uint8_t*>(sources[i]),strlen(sources[i])};
+      CHECK(front.begin(source,error)&&front.refine(4,error)==matsen::larch3::parse_status::invalid&&
         !strcmp(error.message,diagnostics[i]));}
     CHECK(!memory.current());
   }

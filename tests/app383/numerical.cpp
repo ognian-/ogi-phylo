@@ -1,5 +1,5 @@
 #include "fixture.hpp"
-namespace t=app383;using namespace ogi_phylo;
+namespace t=app383;using namespace matsen;
 namespace {
 void atom_rows(t::fixture& f){memory_budget output{64*t::mib},scratch{64*t::mib};bool baseline=false,nonmask=false;for(unsigned a=0;a<f.source.input.atoms;++a){const auto raw=t::scalar_inside(f.source.whole,f.source.input,0,f.source.atoms[a]);uint64_t minimum=1000000;for(auto c:raw.cost)if(c<minimum)minimum=c;baseline|=minimum>0;for(auto c:raw.cost)nonmask|=c>minimum+1;
  for(unsigned p=0;p<t::patterns;++p){const auto inside=t::scalar_inside(f.source.whole,f.source.input,p,f.source.atoms[a]),attached=t::attach(inside);uint64_t low=1000000;unsigned minimizers{};for(unsigned s=0;s<4;++s)if(inside.cost[s]<low)low=inside.cost[s];for(unsigned s=0;s<4;++s)if(inside.cost[s]==low)minimizers|=1u<<s;for(unsigned s=0;s<4;++s)A383(attached.cost[s]==low+uint64_t(!(minimizers&(1u<<s))));

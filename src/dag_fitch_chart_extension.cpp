@@ -1,7 +1,7 @@
-#include <ogi_phylo/dag_fitch_chart_extension.hpp>
-#include <ogi_phylo/leaf_set.hpp>
+#include <larch3/dag_fitch_chart_extension.hpp>
+#include <larch3/leaf_set.hpp>
 #include <ogi/fallible_sort_u64.hpp>
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 bool finite(uint64_t n) noexcept {return n&&n!=none;}
@@ -272,4 +272,4 @@ bool dag_fitch_chart_extension::initialize_impl(const graph& old,const graph& ne
  if(oc==none||qc==none||oa==none||qa==none||oa<oc||qa<qc||!checked_add(oa-oc,qa-qc,report.copy_bytes))report.copy_bytes=none;
  report.total_ns=clock_ns()-began;if(okay)problem={};return okay;
 }
-} // namespace ogi_phylo
+} // namespace matsen

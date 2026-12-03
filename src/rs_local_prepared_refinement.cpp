@@ -5,7 +5,7 @@
 #include "rs_local_experiment_internal.hpp"
 #include "rs_local_spr_execution_internal.hpp"
 
-namespace ogi_phylo::rs_local_refinement_detail {
+namespace matsen::rs_local_refinement_detail {
 bool observe_spr_metrics(rs_local_prepared_spr_metrics& out,const rs_local_prepared_spr_metrics& in,error& err) noexcept {
   if(!in.attempted){
     // An admitted hard stop may precede the next scan (including begin_call).
@@ -27,7 +27,7 @@ bool observe_spr_metrics(rs_local_prepared_spr_metrics& out,const rs_local_prepa
 }
 }
 
-namespace ogi_phylo::rs_local_prepared_detail {
+namespace matsen::rs_local_prepared_detail {
 namespace local=rs_local_contributor_detail;
 namespace numerical=rs_local_refinement_detail;
 struct state {
@@ -50,9 +50,9 @@ void destroy(state*& p) noexcept {
   if(!p)return;
   auto& memory=p->memory;p->~state();memory.deallocate(p);p=nullptr;
 }
-} // namespace ogi_phylo::rs_local_prepared_detail
+} // namespace matsen::rs_local_prepared_detail
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 namespace local=rs_local_contributor_detail;
 namespace prepared=rs_local_prepared_detail;
@@ -447,4 +447,4 @@ bool rs_local_domain::discard_prepared_refinement(rs_local_prepared_metrics& rep
   // trials and search WORK remain spent in the enclosing durable owner.
   close(*data_,report,err,false,false,true);return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

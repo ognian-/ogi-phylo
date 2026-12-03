@@ -1,4 +1,4 @@
-#include <ogi_phylo/rs_part_family.hpp>
+#include <larch3/rs_part_family.hpp>
 #include "rs_fold_internal.hpp"
 #include "rs_context_internal.hpp"
 #include "rs_envelope_internal.hpp"
@@ -7,7 +7,7 @@
 #include <ogi/intrusive_ref_count.hpp>
 #include <ogi/owned_object_array.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 using rs_context_detail::meter;
@@ -2573,4 +2573,4 @@ bool rs_part_family::optimize_selected(finish_policy finish,rs_fold* destination
   }
   return completed;
 }
-} // namespace ogi_phylo
+} // namespace matsen

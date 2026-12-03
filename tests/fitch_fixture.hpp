@@ -1,9 +1,9 @@
 #pragma once
-#include <ogi_phylo/fitch.hpp>
+#include <larch3/fitch.hpp>
 #include <stdio.h>
 
 namespace fitch_test {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr storage_backend pools[]{storage_backend::chain,storage_backend::cdra};
 constexpr genome_mode modes[]{genome_mode::copied,genome_mode::shared};
 constexpr bool booleans[]{false,true};

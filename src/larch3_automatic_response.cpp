@@ -1,9 +1,9 @@
 #include "larch3_automatic_response.hpp"
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/sampling.hpp>
 #include <ogi/io/stdio_row.hpp>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 struct number { const char* name; uint64_t value; };
 struct all_fields {

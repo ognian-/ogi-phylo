@@ -1,12 +1,12 @@
 #include "final_context_fixture.hpp"
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/input.hpp>
-#include <ogi_phylo/save_native.hpp>
-#include <ogi_phylo/working_fitch.hpp>
+#include <larch3/input.hpp>
+#include <larch3/save_native.hpp>
+#include <larch3/working_fitch.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace fc=final_context_test;
 namespace {
 int failures{};void check(bool v,int line){if(!v){fprintf(stderr,"retained trimmed publication science assertion at %d\n",line);++failures;}}

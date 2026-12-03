@@ -2,11 +2,11 @@
 // App372 independent original: completed literal SPR geometry is transport;
 // all new expected numbers below enumerate free four-state internal labels.
 #include "rs_local_spr_original_fixture.hpp"
-#include <ogi_phylo/rs_local_spr_search.hpp>
+#include <larch3/rs_local_spr_search.hpp>
 #include <limits.h>
 #include <initializer_list>
 namespace batch372 {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace old=local357;
 using tree=old::tree;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__,infinity=uint64_t{1}<<50;

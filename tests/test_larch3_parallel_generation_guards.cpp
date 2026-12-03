@@ -1,10 +1,10 @@
 #include "weighted_refresh_fixture.hpp"
-#include <ogi_phylo/larch3.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/larch3.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 constexpr uint64_t mib=uint64_t{1}<<20;
 int failures{};void check(bool value,int line){if(!value){fprintf(stderr,"resident parallel generation guard at %d\n",line);++failures;}}

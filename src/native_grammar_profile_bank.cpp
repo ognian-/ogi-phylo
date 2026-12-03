@@ -1,6 +1,6 @@
-#include <ogi_phylo/native_grammar_profile_bank.hpp>
+#include <larch3/native_grammar_profile_bank.hpp>
 #include "dag_fitch_chart_unit.hpp"
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t no=__UINT64_MAX__;
 bool finite(uint64_t n) noexcept{return n&&n!=no;}
@@ -683,4 +683,4 @@ bool native_grammar_profile_bank::copy_pending_edges(uint64_t ordinal,memory_bud
   native_grammar_profile_bank_stop::memory_limit:native_grammar_profile_bank_stop::invalid;
  return okay;
 }
-} // namespace ogi_phylo
+} // namespace matsen

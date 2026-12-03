@@ -7,7 +7,7 @@
 #include <ogi/fnv1a.hpp>
 #include <string.h>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 namespace conditional=rs_conditional_chart_detail;
 constexpr uint64_t none=__UINT64_MAX__;
@@ -1067,4 +1067,4 @@ bool rs_conditional_chart_session::restore(const rs_fold& carrier,const rs_fold*
   state_=staged.value;memory_=&domain;staged.value=nullptr;
   report.session=completed;report.completed=report.restored=report.published=true;return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

@@ -1,7 +1,7 @@
-#include <ogi_phylo/spr.hpp>
+#include <larch3/spr.hpp>
 #include <stdio.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures{};
 void check(bool value, int line) { if (!value) { printf("SPR assertion failed at %d\n", line); ++failures; } }

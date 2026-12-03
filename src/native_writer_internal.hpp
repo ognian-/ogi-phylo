@@ -1,8 +1,8 @@
 #pragma once
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/save_native.hpp>
 #include <ogi/io/prepared_output.hpp>
 
-namespace ogi_phylo::native_detail {
+namespace matsen::native_detail {
 inline constexpr uint64_t writer_buffer_bytes=65536;
 // Existing memory_budget::header is alignas(16) with two uint64_t members;
 // buffer's one exact allocation therefore has this current owned charge.
@@ -31,4 +31,4 @@ class writer {
   bool text(uint8_t field,byte_view) noexcept;
   bool finish() noexcept;
 };
-} // namespace ogi_phylo::native_detail
+} // namespace matsen::native_detail

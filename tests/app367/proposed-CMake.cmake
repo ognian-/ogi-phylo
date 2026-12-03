@@ -1,6 +1,6 @@
 # Proposed only. Root installs/reviews/commits the original packet before
 # configure/build/run. No author has executed this registration.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   foreach(app367_case IN ITEMS numerical transaction checkpoint)
     add_executable(test_app367_${app367_case} tests/app367/app367_${app367_case}.cpp)
     target_include_directories(test_app367_${app367_case} PRIVATE
@@ -15,7 +15,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
   foreach(app367_case IN ITEMS transaction checkpoint)
     target_sources(test_app367_${app367_case} PRIVATE tests/app367/app367_score_probe.cpp)
     target_link_options(test_app367_${app367_case} PRIVATE
-      "LINKER:--wrap=_ZNK9ogi_phylo7rs_fold5scoreENS_9rs_limitsERNS_16rs_score_metricsERNS_5errorEPNS_13memory_budgetE")
+      "LINKER:--wrap=_ZNK6matsen7rs_fold5scoreENS_9rs_limitsERNS_16rs_score_metricsERNS_5errorEPNS_13memory_budgetE")
   endforeach()
   target_link_options(test_app367_transaction PRIVATE "LINKER:--wrap=malloc")
   if(Python3_Interpreter_FOUND AND TARGET larch3)

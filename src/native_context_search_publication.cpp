@@ -1,7 +1,7 @@
 #include "native_context_search_internal.hpp"
 #include <ogi/ranges.hpp>
 
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 namespace {
 struct publication_meter {
   uint64_t limit{},spent{};error& err;ogi::stop_token cancellation;

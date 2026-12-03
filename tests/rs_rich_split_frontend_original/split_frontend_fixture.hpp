@@ -1,11 +1,11 @@
 #pragma once
 #include "rich_setup.hpp"
-#include <ogi_phylo/rs_local_session.hpp>
-#include <ogi_phylo/larch3_rs_refinement.hpp>
-#include <ogi_phylo/larch3_frontend.hpp>
+#include <larch3/rs_local_session.hpp>
+#include <larch3/larch3_rs_refinement.hpp>
+#include <larch3/larch3_frontend.hpp>
 namespace split_frontend_original {
 namespace r=rich_original;namespace b=app386;namespace old=app385;namespace math=app385_oracle;
-using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+using namespace matsen;using namespace matsen::larch3;
 inline const char* phase="rich-split frontend Original";
 [[noreturn]] inline void fail(const char* x,int line){::fprintf(stderr,"Rich split frontend Original:%d %s phase=%s\n",line,x,phase);::abort();}
 #define SFO(x) do{if(!(x))::split_frontend_original::fail(#x,__LINE__);}while(false)

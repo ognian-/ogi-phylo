@@ -1,6 +1,6 @@
 #include "native_grammar_literal_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 using namespace native_literal_detail;
 void native_grammar_literal_plan::reset() noexcept {
   rows_.clear();children_.clear();witnesses_.clear();current_=nullptr;port_={};root_={};ready_=false;
@@ -161,4 +161,4 @@ bool native_grammar_literal_preparation::capture_witness(const graph& current,co
   output.current_=&current;output.witness_=&witness;output.ready_=true;
   report.member=report.maps_ready=report.completed=true;return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

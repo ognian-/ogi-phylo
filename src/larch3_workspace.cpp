@@ -1,8 +1,8 @@
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/larch3_grammar_union_trace.hpp>
-#include <ogi_phylo/sampling.hpp>
-#include <ogi_phylo/sampling_view.hpp>
-#include <ogi_phylo/anchored_retained_session.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/larch3_grammar_union_trace.hpp>
+#include <larch3/sampling.hpp>
+#include <larch3/sampling_view.hpp>
+#include <larch3/anchored_retained_session.hpp>
 #include <ogi/owned_object_array.hpp>
 #include <ogi/sort.hpp>
 #include "larch3_workspace_detail.hpp"
@@ -10,7 +10,7 @@
 #include "spr_publication.hpp"
 #include "larch3_productive_checkpoint.hpp"
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 using detail::add;
 using detail::valid_emission;
@@ -1173,7 +1173,7 @@ bool workspace::validate_graphs(const object_handle* requested, size_t count,
   }
   const validation_batch_options batch_options{.memory=&controller, .workers=options_.workers,
     .aggregate_owned_bytes=options_.aggregate_bytes, .cancellation=options_.cancellation};
-  const bool succeeded = ogi_phylo::validation_batch(jobs, count, batch_options, report.batch, err);
+  const bool succeeded = matsen::validation_batch(jobs, count, batch_options, report.batch, err);
   // Native scope, frames and pool have all joined/drained before these copied
   // observations. Never overwrite a completed result merely due to later stop.
   for (size_t i = 0; i < count; ++i) {
@@ -1376,7 +1376,7 @@ bool workspace::sample_trees_impl(const char* prefix, object_handle source_handl
       rf->native_source_current_bytes = source->memory->current();
       rf->native_controller_current_bytes = controller.current();
     }
-    const bool completed = ogi_phylo::sample_batch(sampler, seed, jobs, count, batch_options, report.batch, err);
+    const bool completed = matsen::sample_batch(sampler, seed, jobs, count, batch_options, report.batch, err);
     for (size_t i = 0; i < count; ++i) {
       auto& observed = report.jobs[i]; const auto& job = jobs[i];
       observed.status = job.status; observed.problem = job.problem.code; observed.problem_offset = job.problem.offset;
@@ -5403,4 +5403,4 @@ bool workspace::retire_run(run_handle handle, error& err) noexcept {
   return true;
 }
 
-}  // namespace ogi_phylo::larch3
+}  // namespace matsen::larch3

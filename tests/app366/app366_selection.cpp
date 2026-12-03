@@ -1,5 +1,5 @@
 #include "app366_fixture.hpp"
-using namespace ogi_phylo;namespace q=app366;
+using namespace matsen;namespace q=app366;
 namespace {
 uint64_t draws{},exhausted{},invalid{},refusals{},renumbered{},pinned{},borrowed17{};
 void compare(rs_locus_selection_index& index,const rs_fold& fold,const q::roster& u,q::history& used,uint64_t& state){const auto expected=q::choose(u,used,state);const auto initial=state;rs_locus_selection_metrics r{};error e{};

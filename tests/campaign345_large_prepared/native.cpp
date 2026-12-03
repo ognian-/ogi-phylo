@@ -1,5 +1,5 @@
 #include "fixture.hpp"
-namespace t=large377;using namespace ogi_phylo;
+namespace t=large377;using namespace matsen;
 namespace {
 void cold(const rs_local_domain& d,uint64_t seed){const auto m=t::inspect(d);const auto p=t::prepared(d);rs_local_query_summary q{};rs_local_refinement_summary old{};error e{};
  L377(m.ready&&!m.loci&&!m.moves&&!m.starts&&!m.adoptions&&m.next_rng==seed&&!m.attempt.present);

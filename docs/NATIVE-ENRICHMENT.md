@@ -256,14 +256,14 @@ Read `producer_completed`, `snapshot_available`, `handoff_attempted`, named
 publication and admission completion separately. A producer endpoint or a clean
 finite admission stop does not establish optimizer convergence.
 Copied producer, keeper, admission and output observations are declared in
-[`larch3_merger_enrichment.hpp`](../include/ogi_phylo/larch3_merger_enrichment.hpp).
+[`larch3_merger_enrichment.hpp`](../include/larch3/larch3_merger_enrichment.hpp).
 Use an explicit coexistence plan such as the CLI limits above: producer
 checkpoint capture, snapshot, admission candidates and final output limits all
 participate in reservation. Small input size alone does not make their combined
 provider limits fit an aggregate ceiling.
 
 The native
-[`run_admitted_native_enrichment`](../include/ogi_phylo/native_enrichment_admission.hpp)
+[`run_admitted_native_enrichment`](../include/larch3/native_enrichment_admission.hpp)
 handoff consumes an immutable complete Source grammar and a required carried
 whole-tree incumbent from the ordinary sample/SPR/merge path. It rechecks the
 incumbent's original observations and uses the same bounded round kernels.
@@ -463,8 +463,8 @@ cannot become current facts. Estimate arithmetic overflow uses the explicit
 manufacture a score, cost estimate or new allowance.
 
 Native entry points and copied contracts are in
-[`native_enrichment_feedback.hpp`](../include/ogi_phylo/native_enrichment_feedback.hpp)
-and [`native_enrichment_admission.hpp`](../include/ogi_phylo/native_enrichment_admission.hpp).
+[`native_enrichment_feedback.hpp`](../include/larch3/native_enrichment_feedback.hpp)
+and [`native_enrichment_admission.hpp`](../include/larch3/native_enrichment_admission.hpp).
 Callers retain the earlier checked best independently. Checkpoint resource
 refusal does not invalidate an already completed retained proposal; completion,
 global value, checked whole output and later admission remain separate receipts.
@@ -653,9 +653,9 @@ native extraction leaves any partial graph destroy-only and clears optional
 maps; only a completed owned extraction authorizes a part workload.
 
 The native contracts are in
-[`native_chart_part.hpp`](../include/ogi_phylo/native_chart_part.hpp), with
+[`native_chart_part.hpp`](../include/larch3/native_chart_part.hpp), with
 copied workspace reports in
-[`larch3_native_chart_part.hpp`](../include/ogi_phylo/larch3_native_chart_part.hpp).
+[`larch3_native_chart_part.hpp`](../include/larch3/larch3_native_chart_part.hpp).
 These reference-local commands remain cost-calibration controls. The coupled
 operation below supplies a separate fixed-exterior objective; automatic
 re-carving remains outside the part controls' contract.
@@ -816,11 +816,11 @@ reset/destruction. The reusable outside preparer separately pins its whole
 witness and providers until reset, including for verified graft publication.
 
 The public contracts are
-[`native_context_chart.hpp`](../include/ogi_phylo/native_context_chart.hpp),
-[`native_context_boundary.hpp`](../include/ogi_phylo/native_context_boundary.hpp)
-and [`dag_fitch_chart_boundary.hpp`](../include/ogi_phylo/dag_fitch_chart_boundary.hpp),
+[`native_context_chart.hpp`](../include/larch3/native_context_chart.hpp),
+[`native_context_boundary.hpp`](../include/larch3/native_context_boundary.hpp)
+and [`dag_fitch_chart_boundary.hpp`](../include/larch3/dag_fitch_chart_boundary.hpp),
 with copied workspace observations in
-[`larch3_native_chart_context.hpp`](../include/ogi_phylo/larch3_native_chart_context.hpp).
+[`larch3_native_chart_context.hpp`](../include/larch3/larch3_native_chart_context.hpp).
 The optional native sink receives a synchronous read-only whole-checkpoint
 lease; a normal merger may consume it before return. It cannot retain the
 lease or mutate invocation providers. All inputs/providers remain pinned for
@@ -943,14 +943,14 @@ regional optimum as a joint optimum, or transfer its bound to the original
 whole Source or unrestricted tree space.
 
 The native entry point and copied reports are in
-[`native_context_chart.hpp`](../include/ogi_phylo/native_context_chart.hpp) and
-[`larch3_native_chart_portfolio.hpp`](../include/ogi_phylo/larch3_native_chart_portfolio.hpp).
+[`native_context_chart.hpp`](../include/larch3/native_context_chart.hpp) and
+[`larch3_native_chart_portfolio.hpp`](../include/larch3/larch3_native_chart_portfolio.hpp).
 Reusable immutable preparation is defined in
-[`native_context_witness.hpp`](../include/ogi_phylo/native_context_witness.hpp),
+[`native_context_witness.hpp`](../include/larch3/native_context_witness.hpp),
 with boundary batching in
-[`native_context_boundary.hpp`](../include/ogi_phylo/native_context_boundary.hpp)
+[`native_context_boundary.hpp`](../include/larch3/native_context_boundary.hpp)
 and warm-start admission in
-[`native_context_search.hpp`](../include/ogi_phylo/native_context_search.hpp).
+[`native_context_search.hpp`](../include/larch3/native_context_search.hpp).
 The existing single-region and reference-local chart controls remain supported.
 
 ## Retained local families and explicit joint charting
@@ -1080,15 +1080,15 @@ separately bounded chart. Keep the checked baseline independently available.
 These commands use normal script, REPL and framed-session dispatch.
 
 The native joined contract is
-[`native_context_chart.hpp`](../include/ogi_phylo/native_context_chart.hpp),
+[`native_context_chart.hpp`](../include/larch3/native_context_chart.hpp),
 with copied workspace reports in
-[`larch3_native_chart_enrich.hpp`](../include/ogi_phylo/larch3_native_chart_enrich.hpp).
+[`larch3_native_chart_enrich.hpp`](../include/larch3/larch3_native_chart_enrich.hpp).
 Local leases/capture are defined in
-[`native_context_local.hpp`](../include/ogi_phylo/native_context_local.hpp),
+[`native_context_local.hpp`](../include/larch3/native_context_local.hpp),
 local emission and deferred single-choice whole publication in
-[`native_context_boundary.hpp`](../include/ogi_phylo/native_context_boundary.hpp),
+[`native_context_boundary.hpp`](../include/larch3/native_context_boundary.hpp),
 and fixed-scaffold composition in
-[`native_context_compose.hpp`](../include/ogi_phylo/native_context_compose.hpp).
+[`native_context_compose.hpp`](../include/larch3/native_context_compose.hpp).
 Existing eager whole-output context and portfolio calls retain their contracts.
 
 ## Active preparation and bounded joint selection
@@ -1214,14 +1214,14 @@ previously owned raw FAMILY available; its normalized record counts remain
 distinct from every chart or whole-witness score.
 
 The native joined contract is
-[`native_context_joint.hpp`](../include/ogi_phylo/native_context_joint.hpp),
+[`native_context_joint.hpp`](../include/larch3/native_context_joint.hpp),
 with copied workspace reports in
-[`larch3_native_chart_join.hpp`](../include/ogi_phylo/larch3_native_chart_join.hpp).
+[`larch3_native_chart_join.hpp`](../include/larch3/larch3_native_chart_join.hpp).
 The typed real-node profile model is defined in
-[`dag_fitch_chart.hpp`](../include/ogi_phylo/dag_fitch_chart.hpp); active outside
+[`dag_fitch_chart.hpp`](../include/larch3/dag_fitch_chart.hpp); active outside
 preparation and full-response readiness are described in
-[`native_context_chart.hpp`](../include/ogi_phylo/native_context_chart.hpp) and
-[`native_context_boundary.hpp`](../include/ogi_phylo/native_context_boundary.hpp).
+[`native_context_chart.hpp`](../include/larch3/native_context_chart.hpp) and
+[`native_context_boundary.hpp`](../include/larch3/native_context_boundary.hpp).
 
 ## Chart seeding and exact arithmetic controls
 
@@ -1391,9 +1391,9 @@ aggregate. These copy/provider histories are not per-call deltas;
 ownership remains separately visible in `merger_enrich_session`.
 
 Public update/session contracts are
-[`dag_fitch_chart_extension.hpp`](../include/ogi_phylo/dag_fitch_chart_extension.hpp),
-[`native_enrichment_feedback.hpp`](../include/ogi_phylo/native_enrichment_feedback.hpp)
-and [`larch3_native_chart_session.hpp`](../include/ogi_phylo/larch3_native_chart_session.hpp).
+[`dag_fitch_chart_extension.hpp`](../include/larch3/dag_fitch_chart_extension.hpp),
+[`native_enrichment_feedback.hpp`](../include/larch3/native_enrichment_feedback.hpp)
+and [`larch3_native_chart_session.hpp`](../include/larch3/larch3_native_chart_session.hpp).
 
 
 `repair_ready` describes the surviving retained chart owner: it is current,
@@ -1440,11 +1440,11 @@ are not allocated-byte or RSS predictions. The response's
 high waters rather than simultaneous process memory.
 
 The free native interfaces are
-[`run_native_enrichment_round`](../include/ogi_phylo/native_enrichment_round.hpp)
-and [`price_native_grammar`](../include/ogi_phylo/native_grammar_price.hpp).
+[`run_native_enrichment_round`](../include/larch3/native_enrichment_round.hpp)
+and [`price_native_grammar`](../include/larch3/native_grammar_price.hpp).
 The workspace exposes `workspace::enrich_round` and
 `workspace::price_native_grammar`, with copied reports in
-[`larch3_native_enrichment.hpp`](../include/ogi_phylo/larch3_native_enrichment.hpp).
+[`larch3_native_enrichment.hpp`](../include/larch3/larch3_native_enrichment.hpp).
 Inputs/providers outlive each joined call; output providers outlive their
 independently owned graphs. No caller may retain a context outcome lease or
 mutate invocation providers during its callback. Native cancellation is

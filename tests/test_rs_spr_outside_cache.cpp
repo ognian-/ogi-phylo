@@ -2,13 +2,13 @@
 #include <stdlib.h>
 #include <errno.h>
 #include "rs_spr_batch_fixture.hpp"
-#include <ogi_phylo/rs_spr.hpp>
+#include <larch3/rs_spr.hpp>
 
 namespace {
 size_t fault_charge{};
 unsigned fault_mode{},fault_seen{};
 ogi::stop_source* fault_stop{};
-ogi_phylo::rs_spr_metrics* fault_report{};
+matsen::rs_spr_metrics* fault_report{};
 }
 extern "C" void* __real_malloc(size_t);
 extern "C" void* __wrap_malloc(size_t bytes){
@@ -25,7 +25,7 @@ extern "C" void* __wrap_malloc(size_t bytes){
   return __real_malloc(bytes);
 }
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace oracle=rs_spr_batch_test;
 namespace fixture=rs_context_test;

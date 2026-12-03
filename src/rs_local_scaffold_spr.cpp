@@ -1,6 +1,6 @@
 #include "rs_local_scaffold_spr_internal.hpp"
 
-namespace ogi_phylo::rs_local_scaffold_detail {
+namespace matsen::rs_local_scaffold_detail {
 namespace {
 using rs_context_detail::cost_row;
 using rs_context_detail::meter;

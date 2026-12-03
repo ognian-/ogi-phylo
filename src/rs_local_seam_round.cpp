@@ -1,12 +1,12 @@
-#include <ogi_phylo/rs_local_seam_round.hpp>
-#include <ogi_phylo/rs_local_ordinary_enrichment.hpp>
+#include <larch3/rs_local_seam_round.hpp>
+#include <larch3/rs_local_ordinary_enrichment.hpp>
 #include "rs_local_contributor_domain_internal.hpp"
 #include "rs_local_contributor_staging.hpp"
 #include "rs_local_scaffold_materialize.hpp"
 #include "rs_local_endpoint_stage_internal.hpp"
 #include "rs_local_contributor_ownership.hpp"
 #include "rs_local_seam_factor_internal.hpp"
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 namespace local=rs_local_contributor_detail;
 using control=rs_conditional_chart_detail::configuration_access;
@@ -202,4 +202,4 @@ rs_scaffold_outcome rs_local_domain::sweep_seams(rs_local_query_basis expected,r
   if(publish||report.cancelled||err.code==errc::resource_limit)return rs_scaffold_outcome::retained_incomplete;
   return rs_scaffold_outcome::unavailable;
 }
-} // namespace ogi_phylo
+} // namespace matsen

@@ -1,12 +1,12 @@
-#include <ogi_phylo/rs_local_part_round.hpp>
-#include <ogi_phylo/rs_local_ordinary_enrichment.hpp>
+#include <larch3/rs_local_part_round.hpp>
+#include <larch3/rs_local_ordinary_enrichment.hpp>
 #include "rs_local_contributor_domain_internal.hpp"
 #include "rs_local_experiment_internal.hpp"
 #include "rs_local_selected_context_internal.hpp"
 #include "rs_selected_contexts_internal.hpp"
 #include "rs_local_seam_factor_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 namespace local=rs_local_contributor_detail;
 namespace context=rs_context_detail;
@@ -411,4 +411,4 @@ rs_scaffold_outcome rs_local_domain::optimize_parts(rs_local_query_basis expecte
   return report.retained&&(okay||report.cancelled||err.code==errc::resource_limit)?
     rs_scaffold_outcome::retained_incomplete:rs_scaffold_outcome::unavailable;
 }
-} // namespace ogi_phylo
+} // namespace matsen

@@ -1,8 +1,8 @@
 #include "rs_chart_execution_internal.hpp"
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/sampling.hpp>
 #include <ogi/atomic.hpp>
 
-namespace ogi_phylo::rs_chart_execution_detail {
+namespace matsen::rs_chart_execution_detail {
 namespace {
 bool add(uint64_t& destination,uint64_t amount,error& err) noexcept {
   return checked_add(destination,amount,destination)||
@@ -242,4 +242,4 @@ bool pass(context& c,const rs_fold& carrier,const rs_tree& observed,const rs_env
   if(!work.take(0))return false;
   total=sum;return true;
 }
-} // namespace ogi_phylo::rs_chart_execution_detail
+} // namespace matsen::rs_chart_execution_detail

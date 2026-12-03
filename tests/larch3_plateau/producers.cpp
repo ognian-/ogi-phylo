@@ -2,11 +2,11 @@
 #include "../../src/larch3_plateau_pairs.hpp"
 #include "../../src/larch3_plateau_pure.hpp"
 #include "../../src/larch3_plateau_internal.hpp"
-#include <ogi_phylo/native_witness.hpp>
+#include <larch3/native_witness.hpp>
 
 namespace {
 using namespace native_region_test;
-using namespace ogi_phylo::plateau_detail;
+using namespace matsen::plateau_detail;
 
 constexpr uint64_t allowance = 1'000'000;
 
@@ -225,7 +225,7 @@ void pure_controls() {
 } // namespace
 
 int main() {
-  using ogi_phylo::larch3::plateau::worker_seed;
+  using matsen::larch3::plateau::worker_seed;
   stage = "plateau-worker-seed-known-answers";
   NC_CHECK(worker_seed(799403361, 0, 0) == 799403361);
   NC_CHECK(worker_seed(799403361, 1, 1) == 12014839263904573976ULL);

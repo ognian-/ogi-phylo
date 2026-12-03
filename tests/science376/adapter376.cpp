@@ -1,9 +1,9 @@
 // ORIGINAL source-only Science376 public client. Root alone builds/runs.
 // Reuses CLOSED Science375/371 transport in an isolated namespace.
 // No current producer/private implementation or current peer material consulted.
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/rs_local_refinement.hpp>
-#include <ogi_phylo/rs_local_prepared_refinement.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/rs_local_refinement.hpp>
+#include <larch3/rs_local_prepared_refinement.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,7 +20,7 @@ namespace science371=closed_science375_transport::science371;
 namespace science375=closed_science375_transport::science375;
 
 namespace science376 {
-using namespace ogi_phylo;
+using namespace matsen;
 using science371::begin;using science371::n;using science371::end;
 using science371::bad;using science371::reject;using science371::path;
 using science375::text;using science375::funding;

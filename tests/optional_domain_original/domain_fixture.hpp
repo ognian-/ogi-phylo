@@ -1,7 +1,7 @@
 #pragma once
 #include "app386_original/fixture.hpp"
 namespace domain_original {
-namespace b=app386;namespace math=app385_oracle;using namespace ogi_phylo;
+namespace b=app386;namespace math=app385_oracle;using namespace matsen;
 inline const char* phase="optional-domain Original setup";
 [[noreturn]] inline void fail(const char* x,int n){::fprintf(stderr,"Optional-domain Original:%d %s phase=%s\n",n,x,phase);::abort();}
 #define ADOM(x) do{if(!(x))::domain_original::fail(#x,__LINE__);}while(false)

@@ -6,7 +6,7 @@
 #include "minimum_sampling_fixture.hpp"
 #include "fitch_fixture.hpp"
 namespace score_histogram_test {
-using namespace ogi_phylo;namespace ep=edge_penalty_test;namespace mt=minimum_test;
+using namespace matsen;namespace ep=edge_penalty_test;namespace mt=minimum_test;
 constexpr uint64_t parent[]{0,0,1,1,2,2,3,3,3,7,8,3,9},child[]{1,2,3,6,3,6,4,7,8,4,5,9,5},clade[]{0,0,0,1,0,1,0,0,1,0,0,1,0},cost[]{2,1,0,5,1,0,0,4,2,0,0,2,0};
 constexpr float weights[]{99,-0.0f,-13,3.25f,-17,0.5f,11,-0.0f,2.5f,23.5f,3.5f,-100,7.25f};
 inline bool emit(graph& g,const load_options& o,error& e){if(!g.initialize({.nodes=10,.edges=13,.mutations=17,.alleles=17,.strings=128,.samples=6,.annotations=2},o,e))return false;

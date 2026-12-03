@@ -1,6 +1,6 @@
 #include "fixture.hpp"
 #include "malloc_fault.hpp"
-namespace t=app380;using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+namespace t=app380;using namespace matsen;using namespace matsen::larch3;
 namespace {
 struct measured{uint64_t total{},preparation{},copy{};size_t allocations{};};
 measured control(const char* file){memory_budget main{256*t::mib};measured result{};{workspace w{main,t::options()};t::parent p{w,file};rs_local_domain_handle fresh{};resident_rs_local_domain_report r{};error e{};app380_fault::begin();const bool ok=p.begin("fresh",t::work,t::allowances(),fresh,r,e);result.allocations=app380_fault::finish();A380(ok&&r.published&&!app380_fault::hit());result.total=r.domain.work;result.preparation=r.source_preparation_work;result.copy=r.experiment_copy_bytes;A380(result.total>result.preparation&&result.preparation&&result.allocations>8&&result.copy);A380(w.drop_rs_fold(p.finished,e));t::finish_and_drain(w,fresh,p.original);}A380(!main.current());return result;}

@@ -1,5 +1,5 @@
 #include "wire.hpp"
-namespace t=prep376;namespace w=prepared376_wire;using namespace ogi_phylo;
+namespace t=prep376;namespace w=prepared376_wire;using namespace matsen;
 namespace {
 const char* phase="setup";
 [[noreturn]] void fail(const char* s,int line){::fprintf(stderr,"App376 ORIGINAL wire:%d %s phase=%s\n",line,s,phase);::abort();}

@@ -1,12 +1,12 @@
 #pragma once
-#include <ogi_phylo/graph.hpp>
+#include <larch3/graph.hpp>
 #include <stdio.h>
 #include <string.h>
 
 // Dense authored observations and a deliberately dense logical-column oracle.
 // Expected masks/classes never use production rows, payload IDs, hashes or mask().
 namespace rs_site_pattern_test {
-using namespace ogi_phylo;
+using namespace matsen;
 inline constexpr uint64_t none=__UINT64_MAX__;
 inline constexpr unsigned max_nodes=12,max_sites=128,max_names=4,max_logical=max_nodes*max_names;
 struct specification {

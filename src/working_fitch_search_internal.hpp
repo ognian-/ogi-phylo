@@ -1,9 +1,9 @@
 #pragma once
 
-#include <ogi_phylo/spr.hpp>
+#include <larch3/spr.hpp>
 #include "working_fitch_sparse_internal.hpp"
 
-namespace ogi_phylo::working_fitch_detail {
+namespace matsen::working_fitch_detail {
 
 // Ordinary TOTAL optimizer. Limits are caller-owned remaining traversal
 // allowance, never replenished by a source change or an index promotion.
@@ -71,4 +71,4 @@ struct sparse_publication_view {
   const sparse_support* support{};
 };
 
-} // namespace ogi_phylo::working_fitch_detail
+} // namespace matsen::working_fitch_detail

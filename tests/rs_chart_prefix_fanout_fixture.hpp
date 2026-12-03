@@ -2,7 +2,7 @@
 #include "rs_chart_prefix_fixture.hpp"
 namespace rs_chart_fanout_test {
 namespace p=rs_chart_prefix_test;namespace f=rs_chart_test;namespace b=rs_scaffold_test;
-using namespace ogi_phylo;
+using namespace matsen;
 struct child {uint64_t partition{},left{},right{},lower{},site_min[3]{};};
 struct expected {
  uint64_t initial_lower{},parent_lower{},parent_rank{},children{},split{};

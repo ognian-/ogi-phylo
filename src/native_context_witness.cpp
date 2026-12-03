@@ -1,7 +1,7 @@
 #include "native_context_witness_internal.hpp"
 #include <ogi/fallible_sort_u64.hpp>
 
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 namespace {constexpr uint64_t none=__UINT64_MAX__;bool finite(uint64_t x) noexcept{return x&&x!=none;}}
 bool context_work::account(uint64_t amount) noexcept {
   if(spent>limit||amount>limit-spent){limited=true;return fail(problem,errc::resource_limit,spent,"native context preparation WORK exhausted");}
@@ -206,9 +206,9 @@ bool witness_data::match_clade(const graph& source,uint64_t source_root,memory_b
     return fail(problem,errc::unsupported,lca,"native context Source has no exact proper whole carrier");
   if(!work.take(0))return false;carrier=lca;return true;
 }
-} // namespace ogi_phylo::native_context_detail
+} // namespace matsen::native_context_detail
 
-namespace ogi_phylo {
+namespace matsen {
 native_context_witness::~native_context_witness(){reset();}
 void native_context_witness::reset() noexcept {if(data_){data_->~witness_data();memory_->deallocate(data_);}data_=nullptr;memory_=nullptr;checked_baseline_=false;checked_total_=checked_ua_=0;}
 bool native_context_witness::usable() const noexcept {return data_&&data_->ready;}
@@ -231,4 +231,4 @@ bool native_context_witness::match_clade(const graph& source,uint64_t source_roo
   if(!usable()){work=0;carrier=__UINT64_MAX__;return fail(problem,errc::invalid_graph,0,"native context shared witness is unavailable");}
   return data_->match_clade(source,source_root,query,max_work,work,carrier,problem,stop);
 }
-} // namespace ogi_phylo
+} // namespace matsen

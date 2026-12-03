@@ -31,13 +31,13 @@ inline void write_language(FILE* file,const app368::language_value& language){
 inline app368::language_value read_language(cursor& input){
   namespace q=app368;q::language_value out{};const auto ports=input.u64();IO368(ports&&ports<=64);default_items(out.ports,ports);
   for(auto& port:out.ports){
-    port.members=input.u64();port.parent_members=input.u64();const auto role=input.u64();IO368(role<=uint64_t(ogi_phylo::rs_conditional_port_role::optional));port.role=ogi_phylo::rs_conditional_port_role(role);
+    port.members=input.u64();port.parent_members=input.u64();const auto role=input.u64();IO368(role<=uint64_t(matsen::rs_conditional_port_role::optional));port.role=matsen::rs_conditional_port_role(role);
     const auto partitions=input.u64();IO368(partitions&&partitions<=100000);default_items(port.partitions,partitions);
     for(auto& partition:port.partitions)for(unsigned side=0;side<2;++side){
       partition.members[side]=input.u64();const auto contexts=input.u64();IO368(contexts&&contexts<=64);default_items(partition.side[side],contexts);
       for(auto& context:partition.side[side]){
         context.members=input.u64();const auto nodes=input.u64();IO368(nodes&&nodes<=127);default_items(context.nodes,nodes);
-        for(auto& node:context.nodes){const auto kind=input.u64();IO368(kind<=uint64_t(ogi_phylo::rs_conditional_annotation_kind::selected_reference));node.kind=ogi_phylo::rs_conditional_annotation_kind(kind);node.value=input.u64();node.left=input.u64();node.right=input.u64();}
+        for(auto& node:context.nodes){const auto kind=input.u64();IO368(kind<=uint64_t(matsen::rs_conditional_annotation_kind::selected_reference));node.kind=matsen::rs_conditional_annotation_kind(kind);node.value=input.u64();node.left=input.u64();node.right=input.u64();}
         IO368(q::annotation_members(context,context.nodes.size()-1)==context.members);
       }
     }

@@ -1,10 +1,10 @@
 #pragma once
 
-#include <ogi_phylo/base.hpp>
+#include <larch3/base.hpp>
 #include <ogi/c_string_build.hpp>
 #include <ogi/format.hpp>
 
-namespace ogi_phylo::retained_spr_path_detail {
+namespace matsen::retained_spr_path_detail {
 
 // Prefix/suffix are live immutable C strings disjoint from out. The diagnostic
 // is a caller-owned static literal. Resize precedes construction and need not
@@ -37,4 +37,4 @@ inline bool global_path(buffer<char>& out,const char* prefix,const char* suffix,
     fail(err,errc::overflow,0,overflow_message);
 }
 
-} // namespace ogi_phylo::retained_spr_path_detail
+} // namespace matsen::retained_spr_path_detail

@@ -1,7 +1,7 @@
 #include "fitch_fixture.hpp"
-#include <ogi_phylo/scored_spr.hpp>
-#include <ogi_phylo/input.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/scored_spr.hpp>
+#include <larch3/input.hpp>
+#include <larch3/save_native.hpp>
 #include <unistd.h>
 
 using namespace fitch_test;

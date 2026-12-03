@@ -3,9 +3,9 @@
 #define main completed_science371_main
 #include "../science371/adapter371.cpp"
 #undef main
-#include <ogi_phylo/rs_local_refinement.hpp>
+#include <larch3/rs_local_refinement.hpp>
 namespace science374 {
-using namespace ogi_phylo;
+using namespace matsen;
 using science371::begin;using science371::n;using science371::end;
 using science371::bad;using science371::reject;using science371::path;
 constexpr uint64_t GiB=uint64_t{1}<<30,P_limit=600000000000ULL,W_limit=560000000000ULL;

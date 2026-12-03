@@ -3,17 +3,17 @@
 #include <ogi/io/owned_readonly_file.hpp>
 #include <ogi/io/read_fd.hpp>
 #include <ogi/parse_decimal_u64.hpp>
-#include <ogi_phylo/larch3_plateau.hpp>
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_plateau.hpp>
+#include <larch3/larch3_workspace.hpp>
 
 namespace {
-namespace larch3 = ogi_phylo::larch3;
+namespace larch3 = matsen::larch3;
 namespace cli = larch3::public_cli;
 namespace io = ogi::io;
-using ogi_phylo::checked_add;
-using ogi_phylo::errc;
-using ogi_phylo::error;
-using ogi_phylo::fail;
+using matsen::checked_add;
+using matsen::errc;
+using matsen::error;
+using matsen::fail;
 using ogi::string_view;
 
 constexpr char usage[]{
@@ -243,7 +243,7 @@ int main(int argc,char** argv) {
     }
     if(options.check)return 0;
   }
-  ogi_phylo::memory_budget memory{options.memory_bytes};
+  matsen::memory_budget memory{options.memory_bytes};
   larch3::workspace_options workspace_options{};
   if(options.chart_work)workspace_options.native_chart.limits.max_work=options.chart_work;
   larch3::workspace space{memory,workspace_options};

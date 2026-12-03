@@ -1,10 +1,10 @@
 #pragma once
-#include <ogi_phylo/rs_local_spr_session.hpp>
+#include <larch3/rs_local_spr_session.hpp>
 #include "rs_locus_trajectory_internal.hpp"
 #include "rs_local_spr_execution_internal.hpp"
 #include "rs_materialize_internal.hpp"
 
-namespace ogi_phylo::rs_local_spr_session_detail {
+namespace matsen::rs_local_spr_session_detail {
 inline constexpr uint64_t no_local_key=__UINT64_MAX__;
 struct local_retention;
 struct key_record {
@@ -74,7 +74,7 @@ struct access {
 };
 }
 
-namespace ogi_phylo {
+namespace matsen {
 struct rs_local_spr_session::state {
   rs_local_spr_session_budgets budgets{};load_options output{};
   rs_fold source{};rs_context context{};rs_local_spr prepared{};

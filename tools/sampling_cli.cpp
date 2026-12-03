@@ -1,11 +1,11 @@
 #include "sampling_cli.hpp"
 #include "../src/sampling_output_path_internal.hpp"
 
-#include <ogi_phylo/sampling.hpp>
-#include <ogi_phylo/sampling_export.hpp>
-#include <ogi_phylo/sampling_session.hpp>
-#include <ogi_phylo/sampling_view.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/sampling.hpp>
+#include <larch3/sampling_export.hpp>
+#include <larch3/sampling_session.hpp>
+#include <larch3/sampling_view.hpp>
+#include <larch3/save_native.hpp>
 #include <ogi/c_string_build.hpp>
 #include <ogi/owned_object_array.hpp>
 #include <ogi/format.hpp>
@@ -13,7 +13,7 @@
 #include <sys/resource.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 
 bool reference_bytes(byte_view view, buffer<uint8_t>& out, error& err) {

@@ -1,5 +1,5 @@
 #pragma once
-#include <ogi_phylo/rs_local_refinement.hpp>
+#include <larch3/rs_local_refinement.hpp>
 #include <stdint.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -243,7 +243,7 @@ inline layout parse(const bytes& source) {
   for(unsigned i=0;i<48;++i)out.header[i]=u64(source,8+size_t(i)*8);
   const auto* h=out.header;
   if(h[0]!=3||h[1]!=1||h[2]!=6)return reject(out,problem::version);
-  if(h[3]>uint64_t(ogi_phylo::rs_normalization::explicit_binary)||h[27]>uint64_t(ogi_phylo::storage_backend::cdra)||
+  if(h[3]>uint64_t(matsen::rs_normalization::explicit_binary)||h[27]>uint64_t(matsen::storage_backend::cdra)||
     h[44]>2||h[45]>10||h[8]>h[7]||h[10]>h[9]||h[12]>h[11])return reject(out,problem::header);
   uint64_t extent=prefix_bytes;
   for(unsigned s=0;s<6;++s) {
@@ -308,7 +308,7 @@ inline bool historical_bounds(const bytes& source,const layout& value,uint64_t i
 
 // Explicit public field correspondence, with no struct representation/padding
 // assumption and no saved summary used as a scientific score expectation.
-inline bool matches(const layout& value,const ogi_phylo::rs_local_refinement_summary& actual) {
+inline bool matches(const layout& value,const matsen::rs_local_refinement_summary& actual) {
   if(!value.valid)return false;
   const uint64_t aggregate[14]{actual.attempts,actual.finished,actual.failures,actual.adoptions,actual.work,
     actual.nni_attempted,actual.nni_completed,actual.spr_attempted,actual.spr_completed,actual.candidates_scored,

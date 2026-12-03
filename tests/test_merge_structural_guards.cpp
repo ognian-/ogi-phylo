@@ -1,11 +1,11 @@
 #include "fitch_fixture.hpp"
-#include <ogi_phylo/merge_prepare.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/merge_prepare.hpp>
+#include <larch3/sampling.hpp>
 #include "../src/leaf_set_transfer.hpp"
 #include <stdio.h>
 #include <string.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 constexpr uint64_t mib = uint64_t{1} << 20;
 constexpr auto structural = merge_preparation_scope::structural;

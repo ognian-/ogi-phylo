@@ -2,7 +2,7 @@
 #include "rs_local_refinement_internal.hpp"
 #include "rs_local_endpoint_decode_internal.hpp"
 #include "rs_local_seam_factor_internal.hpp"
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 namespace {
 bool add(uint64_t& out,uint64_t value,error& err) noexcept {
   return checked_add(out,value,out)||fail(err,errc::overflow,0,"optimal display pool counter overflows");
@@ -241,4 +241,4 @@ bool apply_optimal_pool_member(const values& model,const optimal_display_pools& 
   if(!work.take(0))return false;
   report.completed=true;return true;
 }
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail

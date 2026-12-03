@@ -1,9 +1,9 @@
-#include <ogi_phylo/radius_spr_walk.hpp>
+#include <larch3/radius_spr_walk.hpp>
 #include "radius_spr_internal.hpp"
 #include "working_fitch_internal.hpp"
 #include <ogi/sort.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool overlap(const void* a, uint64_t n, const void* b, uint64_t m) noexcept {
   if (!n || !m) return false;
@@ -508,11 +508,11 @@ bool enumerate_pairs(radius_spr_job& job,ogi::stop_token stop,const working_tree
 } // namespace
 bool radius_spr_detail::enumerate_pairs(radius_spr_job& job,ogi::stop_token stop,const working_tree* logical,
     const source_filter* filter) noexcept {
-  return ::ogi_phylo::enumerate_pairs(job,stop,logical,true,filter);
+  return ::matsen::enumerate_pairs(job,stop,logical,true,filter);
 }
 bool radius_spr_detail::count_pairs(radius_spr_job& job,ogi::stop_token stop,const working_tree* logical,
     const source_filter* filter) noexcept {
-  return ::ogi_phylo::enumerate_pairs(job,stop,logical,false,filter);
+  return ::matsen::enumerate_pairs(job,stop,logical,false,filter);
 }
 bool radius_spr_detail::score_range(radius_spr_job& job, uint64_t begin, uint64_t end,
     ogi::stop_token stop,const working_fitch_detail::scan_index::query_lane* lane,
@@ -667,4 +667,4 @@ bool radius_spr_walk_detail::history_trials(radius_spr_walk_job& job,radius_spr_
   step.history_complete=true;return true;
 }
 
-} // namespace ogi_phylo
+} // namespace matsen

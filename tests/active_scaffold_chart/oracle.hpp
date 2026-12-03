@@ -1,7 +1,7 @@
 #pragma once
 #include "../local_family_enrichment/joint.hpp"
-#include <ogi_phylo/native_context_joint.hpp>
-#include <ogi_phylo/native_context_chart.hpp>
+#include <larch3/native_context_joint.hpp>
+#include <larch3/native_context_chart.hpp>
 namespace active_chart_original {
 using namespace local_family_original;
 // The two regions have different local pattern partitions; the fixed outside

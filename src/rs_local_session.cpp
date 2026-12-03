@@ -1,4 +1,4 @@
-#include <ogi_phylo/rs_local_session.hpp>
+#include <larch3/rs_local_session.hpp>
 #include "rs_local_session_internal.hpp"
 #include "rs_local_contributor_domain_internal.hpp"
 #include "rs_local_experiment_internal.hpp"
@@ -6,7 +6,7 @@
 #include "rs_conditional_chart_internal.hpp"
 #include "rs_local_line_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 namespace local=rs_local_contributor_detail;
 constexpr uint64_t none=__UINT64_MAX__;
@@ -1180,4 +1180,4 @@ bool rs_local_domain::inspect_session_used_locus_member(uint64_t locus,uint64_t 
   if(ordinal>=row.count)return fail(err,errc::invalid_graph,ordinal,"session USED member is absent");
   out=session.used_members[size_t(row.first+ordinal)];return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

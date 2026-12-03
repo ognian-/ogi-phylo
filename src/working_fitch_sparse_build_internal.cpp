@@ -1,7 +1,7 @@
 #include "working_fitch_sparse_build_internal.hpp"
-#include <ogi_phylo/working_fitch.hpp>
+#include <larch3/working_fitch.hpp>
 
-namespace ogi_phylo::working_fitch_detail {
+namespace matsen::working_fitch_detail {
 namespace {
 uint8_t reference_mask(const graph& source,int32_t position) noexcept {
   // Match the exact existing working-Fitch reference_base mapping. Validated
@@ -83,4 +83,4 @@ bool initialize_sparse_direct(sparse_support& support,const working_tree& tree,
   if(!done){support.reset();observed.sparse_bytes=0;observed.sparse_prepared=false;}
   return done;
 }
-} // namespace ogi_phylo::working_fitch_detail
+} // namespace matsen::working_fitch_detail

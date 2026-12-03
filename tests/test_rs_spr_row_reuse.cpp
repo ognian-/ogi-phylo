@@ -2,12 +2,12 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include "rs_spr_batch_fixture.hpp"
-#include <ogi_phylo/rs_spr.hpp>
-#include <ogi_phylo/rs_checkpoint.hpp>
-#include <ogi_phylo/input.hpp>
+#include <larch3/rs_spr.hpp>
+#include <larch3/rs_checkpoint.hpp>
+#include <larch3/input.hpp>
 #include "../src/rs_context_internal.hpp" // Held record sizes only.
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace oracle = rs_spr_batch_test;
 namespace fixture = rs_context_test;

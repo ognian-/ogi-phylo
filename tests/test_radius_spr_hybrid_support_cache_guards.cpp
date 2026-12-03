@@ -2,7 +2,7 @@
 #include "../src/working_fitch_internal.hpp"
 #include <stdio.h>
 #include <string.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace hc=hybrid_cache_test;namespace wd=working_fitch_detail;
 namespace {
 constexpr uint64_t mib=hc::mib;int failures{};

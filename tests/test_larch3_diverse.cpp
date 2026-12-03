@@ -1,12 +1,12 @@
 #include "diverse_sampling_fixture.hpp"
 #include "fitch_fixture.hpp"
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/diverse_sampling.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/diverse_sampling.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace dt=diverse_test;
 namespace {
 constexpr uint64_t mib=uint64_t{1}<<20;int failures{};

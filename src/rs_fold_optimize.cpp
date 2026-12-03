@@ -5,7 +5,7 @@
 #include "rs_root_completion.hpp"
 #include "rs_attached_minimum.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& output,memory_budget& query,
     rs_joint_limits limits,rs_joint_metrics& report,error& err) noexcept {
   report={};
@@ -549,4 +549,4 @@ bool rs_fold::optimize_root_from(const rs_fold& source,const load_options& outpu
   }
   return completed;
 }
-} // namespace ogi_phylo
+} // namespace matsen

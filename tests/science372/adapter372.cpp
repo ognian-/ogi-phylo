@@ -3,8 +3,8 @@
 #define main closed_science371_main
 #include "../science371/adapter371.cpp"
 #undef main
-#include <ogi_phylo/input.hpp>
-#include <ogi_phylo/graph.hpp>
+#include <larch3/input.hpp>
+#include <larch3/graph.hpp>
 namespace science372 {
 using science371::begin;using science371::n;using science371::end;
 using science371::bad;using science371::reject;using science371::path;

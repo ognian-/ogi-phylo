@@ -1,6 +1,6 @@
 #include "app366_fixture.hpp"
 #include "app364/app364_oracle.hpp"
-using namespace ogi_phylo;namespace q=app366;namespace oracle=app364;
+using namespace matsen;namespace q=app366;namespace oracle=app364;
 namespace {
 uint64_t topologies{},pairs{},left_cuts{},right_cuts{},changed_partitions{},optional_deleted{},strict_excluded{},ties{},work_refusals{},ua_rows{};
 struct prepared {

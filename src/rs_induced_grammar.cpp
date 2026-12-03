@@ -1,9 +1,9 @@
-#include <ogi_phylo/rs_induced_grammar.hpp>
+#include <larch3/rs_induced_grammar.hpp>
 #include "rs_induced_grammar_internal.hpp"
 #include "rs_conditional_chart_internal.hpp"
 #include "rs_context_internal.hpp"
 #include "rs_local_expression_internal.hpp"
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 using meter=rs_context_detail::meter;
@@ -410,4 +410,4 @@ bool rs_induced_grammar::first_display(memory_budget& query,rs_context_limits li
  if(!completed){out.clear();report.word_count=0;report.score=report.ua_score=0;}
  return completed;
 }
-} // namespace ogi_phylo
+} // namespace matsen

@@ -1,17 +1,17 @@
 #pragma once
 // App384 ORIGINAL. Independent full-pair rooted SPR, scalar DP, frozen-row algebra
 // and rooted NNI enumeration; public SDK only, never a producer kernel oracle.
-#include <ogi_phylo/rs_local_scaffold_domain.hpp>
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/larch3_frontend.hpp>
-#include <ogi_phylo/save_native.hpp>
-#include <ogi_phylo/input.hpp>
+#include <larch3/rs_local_scaffold_domain.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/larch3_frontend.hpp>
+#include <larch3/save_native.hpp>
+#include <larch3/input.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 namespace app384 {
-using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+using namespace matsen;using namespace matsen::larch3;
 constexpr uint64_t none=UINT64_MAX,mib=uint64_t{1}<<20,work=4000000000ULL;
 constexpr unsigned max_leaves=1536,max_nodes=2*max_leaves-1,max_atoms=16,max_snodes=2*max_atoms-1,patterns=6;
 inline const char* phase="setup";

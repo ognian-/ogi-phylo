@@ -5,7 +5,7 @@
 #include <dirent.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace f=rs_part_bank_pair_test;namespace l=larch3;
 constexpr uint64_t mib=f::mib,none=f::none;

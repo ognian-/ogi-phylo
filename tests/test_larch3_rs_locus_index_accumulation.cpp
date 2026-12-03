@@ -1,18 +1,18 @@
 #include "locus_selection_index_fixture.hpp"
 #include "rs_part_bank_preserving_fixture.hpp"
-#include <ogi_phylo/larch3_frontend.hpp>
-#include <ogi_phylo/rs_checkpoint.hpp>
+#include <larch3/larch3_frontend.hpp>
+#include <larch3/rs_checkpoint.hpp>
 #include <unistd.h>
 
 // Independent resident adoption controls. Held literal whole-transform models
 // remain reference laws; no indexed-selector implementation supplies an oracle.
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace q=locus_selection_index_test;
 namespace t=rs_sampled_round_test;
 namespace a=rs_part_bank_accumulate_test;
 namespace g=rs_part_bank_preserving_test;
-namespace l=ogi_phylo::larch3;
+namespace l=matsen::larch3;
 #define CHECK(x) INDEX_CHECK(x)
 uint64_t matrices{},batches{},requests{},slices{},pauses{},dispatches{},payloads{},rollbacks{};
 bool equal(l::rs_part_bank_accumulation_stream x,l::rs_part_bank_accumulation_stream z){return x.configured==z.configured&&

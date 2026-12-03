@@ -1,6 +1,6 @@
 #include "working_fitch_internal.hpp"
 
-namespace ogi_phylo::working_fitch_detail {
+namespace matsen::working_fitch_detail {
 namespace {
 uint64_t now() noexcept {return clock_ns();}
 uint64_t payload(uint64_t total,uint64_t count,uint64_t width) noexcept {
@@ -302,4 +302,4 @@ bool scan_index::prepare_numeric_source(const fitch_options& options,memory_budg
   if(!take()||!admit(0)||!add(observed.numeric_source_completed,1,err))return false;
   out.numeric_priority_ready=out.direct_cut;out.numeric_ready=true;return true;
 }
-} // namespace ogi_phylo::working_fitch_detail
+} // namespace matsen::working_fitch_detail

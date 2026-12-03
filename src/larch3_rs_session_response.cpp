@@ -1,8 +1,8 @@
 #include "larch3_rs_session_response.hpp"
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include <ogi/io/stdio_row.hpp>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 const char* phase_name(rs_local_session_phase phase) noexcept {
   switch(phase){
@@ -236,4 +236,4 @@ bool write_rs_local_session_response(FILE* output,const char* verb,const char* n
   if(totals_available&&(!row.u64("rich_last_before_total",r.before_total)||!row.u64("rich_last_after_total",r.after_total)))return false;
   return row.finish();
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

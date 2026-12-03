@@ -1,12 +1,12 @@
 #include "rf_sampling_fixture.hpp"
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/sampling_view.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/sampling_view.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace rf=rf_sampling_test;
 namespace os=optimizer_source_test;
 namespace fc=final_context_test;
@@ -85,7 +85,7 @@ uint64_t source_free(larch3::workspace& w,larch3::merger_handle merger,const cha
   larch3::resident_merger_retire_report retired{};
   if (!w.publish_merger_prepared("owned",merger,output,p,err) || !w.retire_merger(merger,retired,err)) { CHECK(false); return 0; }
   memory_budget scratch{16*mib},writer{8*mib}; const auto* graph=w.graph_view(output,err); if (!graph) { CHECK(false); return 0; }
-  const auto science=[&](const ogi_phylo::graph& g) {
+  const auto science=[&](const matsen::graph& g) {
     return model ? wr::science(g,*model,scratch,err) : projection && ac::science(g,*projection) &&
       validate_semantics(g,{.memory=&scratch},err) && validate_semantics_dense(g,{.memory=&scratch},err);
   };

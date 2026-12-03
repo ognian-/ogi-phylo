@@ -81,7 +81,7 @@ omitted, the controller selects from its current affinity.
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DOGI_PHYLO_BUILD_REFERENCE=OFF \
+  -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DLARCH3_BUILD_REFERENCE=OFF \
   -DBUILD_TESTING=OFF
 cmake --build build --target larch3 -j4
 ```

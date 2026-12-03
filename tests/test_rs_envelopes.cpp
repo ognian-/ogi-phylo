@@ -1,6 +1,6 @@
 #include "rs_envelope_fixture.hpp"
 #include <stdlib.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace ef=rs_envelope_test;namespace uf=rs_union_test;constexpr uint64_t mib=uint64_t{1}<<20;
 [[noreturn]] void failed(const char* expression,int line){fprintf(stderr,"RS envelopes:%d %s\n",line,expression);abort();}

@@ -1,7 +1,7 @@
 #pragma once
 #include <ogi/type_traits.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 struct error;
 namespace rs_envelope_detail {struct message;}
 namespace rs_context_detail {struct message;}
@@ -63,4 +63,4 @@ inline packed_response_match compare_packed_response(ogi::uint64_t packed,
     packed_response_match::matched:packed_response_match::different;
 }
 } // namespace rs_joint_detail
-} // namespace ogi_phylo
+} // namespace matsen

@@ -1,6 +1,6 @@
 #include "native_context_search_internal.hpp"
 #include <ogi/fallible_sort_u64.hpp>
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 namespace {
 struct name_order {const graph& whole;context_work& work;};
 bool compare_names(void* raw,uint64_t a,uint64_t b,int& order) noexcept {
@@ -65,4 +65,4 @@ bool map_context_tree(const state& context,const graph& local,buffer<local_node>
   }
   return local_leaves==context.leaves().size()||fail(work.problem,errc::invalid_graph,local_leaves,"native context local terminal count differs");
 }
-} // namespace ogi_phylo::native_context_detail
+} // namespace matsen::native_context_detail

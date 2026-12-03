@@ -1,7 +1,7 @@
 #include "rs_local_scaffold_spr_internal.hpp"
 #include "rs_spr_internal.hpp"
 
-namespace ogi_phylo::rs_local_scaffold_detail {
+namespace matsen::rs_local_scaffold_detail {
 namespace {
 using rs_context_detail::meter;
 template<class T> bool put(buffer<T>& out,const T& value,memory_budget& memory,meter& work) noexcept {

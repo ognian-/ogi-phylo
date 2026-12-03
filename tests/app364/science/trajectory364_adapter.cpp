@@ -1,13 +1,13 @@
 // Independent App364 acquisition original; completed App363 restore/checkpoint glue reused.
 // Author has not compiled or executed this source. Root owns the native lane.
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/rs_locus_trajectory.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/rs_locus_trajectory.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-using namespace ogi_phylo;
-using namespace ogi_phylo::larch3;
+using namespace matsen;
+using namespace matsen::larch3;
 using U = unsigned long long;
 static constexpr uint64_t absent=__UINT64_MAX__,work_cap=10000000000ULL;
 struct named_port {char role{};uint64_t first{},count{};};

@@ -1,12 +1,12 @@
 // Independent Original for the actual weighted recipe-selection consumer.
 // No producer source, private journal/index, cost helper or sorting API is used.
 #include "../app388_original/fixture.hpp"
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include <unistd.h>
 
 namespace app388_weighted {
 using namespace app388;
-using namespace ogi_phylo::larch3;
+using namespace matsen::larch3;
 constexpr unsigned pair_cap=512, small_cap=256;
 
 template<class T> struct owned {

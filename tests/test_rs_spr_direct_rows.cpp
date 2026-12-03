@@ -1,9 +1,9 @@
 // Independent App333 original; selected producer bodies remain unread.
 #include <stdlib.h>
 #include "rs_spr_batch_fixture.hpp"
-#include <ogi_phylo/rs_spr.hpp>
+#include <larch3/rs_spr.hpp>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace oracle=rs_spr_batch_test;
 namespace fixture=rs_context_test;

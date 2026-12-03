@@ -1,7 +1,7 @@
-#include <ogi_phylo/leaf_set.hpp>
+#include <larch3/leaf_set.hpp>
 #include <stdio.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures{};
 constexpr storage_backend backends[]{storage_backend::chain, storage_backend::cdra};

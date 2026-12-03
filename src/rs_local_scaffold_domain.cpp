@@ -1,11 +1,11 @@
-#include <ogi_phylo/rs_local_scaffold_domain.hpp>
+#include <larch3/rs_local_scaffold_domain.hpp>
 #include "rs_local_contributor_domain_internal.hpp"
 #include "rs_local_scaffold_materialize.hpp"
 #include "rs_local_experiment_internal.hpp"
 #include "rs_local_contributor_ownership.hpp"
 #include "rs_local_endpoint_stage_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {namespace local=rs_local_contributor_detail;
 using control=rs_conditional_chart_detail::configuration_access;
 uint64_t minimum(uint64_t a,uint64_t b) noexcept{return a<b?a:b;}
@@ -217,4 +217,4 @@ bool rs_local_domain::initialize_scaffold_selected(const rs_fold& source,rs_scaf
   report.domain=data_->progress;report.domain.work=report.work;report.domain.cancelled=report.cancelled;
   report.published=true;return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

@@ -5,7 +5,7 @@
 #include "rs_local_contributor_ownership.hpp"
 #include "rs_locus_trajectory_internal.hpp"
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 namespace {
 bool add(uint64_t& value,uint64_t amount,error& err) noexcept {
   return checked_add(value,amount,value)||fail(err,errc::overflow,0,"local staging WORK bound overflows");
@@ -359,4 +359,4 @@ bool staging_headroom(const rs_fold& carrier,const values& model,const epoch& cu
      !add(bound,inventory>5?inventory:5,err)||!work.take(0))return false;
   reserve=bound;report.completed=true;return true;
 }
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail

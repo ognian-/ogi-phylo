@@ -1,9 +1,9 @@
-#include <ogi_phylo/radius_spr_walk.hpp>
-#include <ogi_phylo/scored_spr.hpp>
+#include <larch3/radius_spr_walk.hpp>
+#include <larch3/scored_spr.hpp>
 #include "radius_spr_internal.hpp"
 #include <math.h>
 
-namespace ogi_phylo {
+namespace matsen {
 bool validate_radius_spr_walk_selection(const radius_spr_walk_options& options,
                                        error& err, uint64_t offset) noexcept {
   if (options.selection != radius_spr_walk_selection::random_uniform &&
@@ -521,5 +521,5 @@ bool radius_spr_walk_detail::check_jobs(radius_spr_walk_job* jobs, size_t count,
                                        uint64_t& admission, error& err,bool coordinator,bool packets) noexcept {
   return preflight(jobs, count, controller, true, aggregate, admission, err,coordinator,packets);
 }
-} // namespace ogi_phylo
+} // namespace matsen
 

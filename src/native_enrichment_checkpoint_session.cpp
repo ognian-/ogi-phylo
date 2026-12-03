@@ -1,7 +1,7 @@
 #include "native_enrichment_feedback_internal.hpp"
-#include <ogi_phylo/native_witness.hpp>
+#include <larch3/native_witness.hpp>
 #include <ogi/new.hpp>
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 bool finite(uint64_t n) noexcept{return n&&n!=none;}
@@ -170,4 +170,4 @@ bool native_enrichment_checkpoint_session::checkpoint(const graph& input,uint64_
  report.private_copy_bytes=copied;report.copy_counter_saturated=report.copy_counter_saturated||copied==none;
  last_=report;last_.response.source_binding=nullptr;adoption.accepted=okay;if(okay)e={};return okay;
 }
-} // namespace ogi_phylo
+} // namespace matsen

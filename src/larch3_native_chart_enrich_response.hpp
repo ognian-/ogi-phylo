@@ -1,9 +1,9 @@
 #pragma once
 #include <stdio.h>
-#include <ogi_phylo/larch3_native_chart_enrich.hpp>
+#include <larch3/larch3_native_chart_enrich.hpp>
 #include <ogi/io/prepared_output.hpp>
-namespace ogi_phylo {struct error;}
-namespace ogi_phylo::larch3 {
+namespace matsen {struct error;}
+namespace matsen::larch3 {
 struct resident_native_chart_enrich_report;
 bool write_native_chart_enrich_response(FILE*,const char*,const resident_native_chart_enrich_report&,bool,const error&) noexcept;
 // Joined optional file consumer. No lease survives receive(); final publication

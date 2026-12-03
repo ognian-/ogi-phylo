@@ -1,10 +1,10 @@
 #include "optimize_drift_fixture.hpp"
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace od=optimize_drift_test;namespace rt=repeated_drift_test;namespace cp=checkpoint_test;namespace wr=weighted_radii_test;
 namespace {
 int failures{};void check(bool good,int line){if(!good){fprintf(stderr,"scripted drift science assertion at %d\n",line);++failures;}}

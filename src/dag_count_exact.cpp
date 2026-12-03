@@ -1,8 +1,8 @@
-#include <ogi_phylo/dag_count_exact.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/dag_count_exact.hpp>
+#include <larch3/sampling.hpp>
 #include "exact_count_work_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 using view=ogi::span<const uint32_t>;
 struct count_slot { size_t begin{},count{}; };
@@ -289,4 +289,4 @@ bool mutation_record_plan::count_optimal_completions_exact(const load_options& o
   return dag_count_detail::query::run(*source_,options,limits,output,report,err,stop,costs_.data(),
       objective_==mutation_record_objective::maximum,root_policy_==mutation_record_root_policy::exclude_ua);
 }
-} // namespace ogi_phylo
+} // namespace matsen

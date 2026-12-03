@@ -1,10 +1,10 @@
 #include <ogi/string_view.hpp>
 #include <ogi/magic/cstddef.hpp>
 #include "larch3_plateau_pairs.hpp"
-#include <ogi_phylo/native_witness.hpp>
+#include <larch3/native_witness.hpp>
 #include <ogi/sort.hpp>
 
-namespace ogi_phylo::plateau_detail {
+namespace matsen::plateau_detail {
 namespace {
 constexpr uint8_t bases[]{1, 2, 4, 8};
 constexpr uint64_t max_reference = __INT32_MAX__;
@@ -256,7 +256,7 @@ bool publish(const tree& source, const buffer<layout_node>& layouts, const buffe
     if (!work.take()) return false;
     const auto item = order[i];
     auto& node = raw.nodes[i];
-    node = item.synthetic ? ogi_phylo::node{} : witness.nodes[item.id];
+    node = item.synthetic ? matsen::node{} : witness.nodes[item.id];
     node.source_id = int64_t(i);
     node.genome = {};
     node.outgoing_begin = node.outgoing_count = node.incoming_begin = node.incoming_count = 0;
@@ -1070,4 +1070,4 @@ bool produce_pairs(const graph& witness, graph& output, const load_options& opti
   return true;
 }
 
-} // namespace ogi_phylo::plateau_detail
+} // namespace matsen::plateau_detail

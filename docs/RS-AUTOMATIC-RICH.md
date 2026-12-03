@@ -58,4 +58,4 @@ Cold restore preserves logical rich stamps, paid counters and the last summary, 
 
 Cancellation belongs to the returned operation report. Later status/inspection is a fresh observation and does not retain that cancelled-call flag. Session copy diagnostics include the outer held-provider increment once plus existing detached temporary contributions; they are not W/P/J authority.
 
-The policy and report types are public in [rs_local_session.hpp](../include/ogi_phylo/rs_local_session.hpp). This guide describes the bounded contract; the linked results distinguish actual completion, censoring and retained regression coverage.
+The policy and report types are public in [rs_local_session.hpp](../include/larch3/rs_local_session.hpp). This guide describes the bounded contract; the linked results distinguish actual completion, censoring and retained regression coverage.

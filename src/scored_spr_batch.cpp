@@ -4,7 +4,7 @@
 #include <ogi/coro/task_scope.hpp>
 #include <ogi/thread_pool.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 struct job_traits : ogi::planned_io_trait {
   static constexpr ogi::error_kind error_mode = ogi::error_kind::fail_fast;
@@ -276,4 +276,4 @@ bool scored_spr_batch(scored_spr_job* jobs, size_t count, const scored_spr_batch
   if (metrics.cancelled) return fail(err, errc::unsupported, 0, "scored-SPR batch cancelled");
   return true;
 }
-}  // namespace ogi_phylo
+}  // namespace matsen

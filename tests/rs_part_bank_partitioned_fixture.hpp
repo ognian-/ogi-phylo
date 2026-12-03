@@ -2,7 +2,7 @@
 #include "rs_part_four_partitions_fixture.hpp"
 
 namespace rs_part_bank_partitioned_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace small=rs_part_four_partitions_test;
 // A distinct ten-leaf fixture supplies 65 ordered partitions of proper a..h.
 // Every leaf is C and the reference is A: the unique unconstrained optimum

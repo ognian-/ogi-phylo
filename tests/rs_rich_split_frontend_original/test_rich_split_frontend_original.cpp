@@ -1,6 +1,6 @@
 #include "split_frontend_fixture.hpp"
 namespace sf=split_frontend_original;namespace r=rich_original;namespace b=app386;namespace old=app385;
-using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+using namespace matsen;using namespace matsen::larch3;
 namespace {
 struct text{char bytes[65536]{};size_t size{};};struct line{const char* bytes{};size_t size{};};
 line row(const text& t,const char* prefix){const auto len=::strlen(prefix);for(size_t begin=0;begin<t.size;){size_t end=begin;while(end<t.size&&t.bytes[end]!='\n')++end;if(end-begin>=len&&!::memcmp(t.bytes+begin,prefix,len)&&(end-begin==len||t.bytes[begin+len]==' '))return {t.bytes+begin,end-begin};begin=end<t.size?end+1:end;}return {};}

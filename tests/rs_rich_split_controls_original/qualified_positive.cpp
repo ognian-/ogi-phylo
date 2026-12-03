@@ -1,11 +1,11 @@
 // SOURCE-BLIND Original. Root alone compiles/runs after independent review.
 #include "closed/app386_original/fixture.hpp"
-#include <ogi_phylo/rs_induced_grammar.hpp>
-#include <ogi_phylo/rs_local_repartition.hpp>
-#include <ogi_phylo/rs_local_session.hpp>
+#include <larch3/rs_induced_grammar.hpp>
+#include <larch3/rs_local_repartition.hpp>
+#include <larch3/rs_local_session.hpp>
 
 namespace rich_split_early {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace old=app385; namespace held=app386; namespace math=app385_oracle;
 template<class T> using list=held::sequence<T>;
 using key=list<uint64_t>; using language=list<key>;

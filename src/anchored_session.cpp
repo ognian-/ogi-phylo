@@ -1,7 +1,7 @@
-#include <ogi_phylo/anchored_session.hpp>
+#include <larch3/anchored_session.hpp>
 #include <ogi/owned_object_array.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 uint64_t add(uint64_t a, uint64_t b) noexcept {
   return b > __UINT64_MAX__ - a ? __UINT64_MAX__ : a + b;
@@ -520,4 +520,4 @@ bool anchored_session::snapshot_merged(graph& destination,const load_options& op
   if(!valid){s.failed=true;return false;}
   s.finished=true;return true;
 }
-}  // namespace ogi_phylo
+}  // namespace matsen

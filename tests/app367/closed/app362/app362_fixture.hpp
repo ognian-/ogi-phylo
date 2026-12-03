@@ -2,13 +2,13 @@
 // SOURCE-BLIND C330 original. Only completed 04a4047 test models are reused.
 #include "rs_local_protected_original_model.hpp"
 #include "rs_preparation_reuse_fixture.hpp"
-#include <ogi_phylo/rs_locus_trajectory.hpp>
-#include <ogi_phylo/larch3.hpp>
+#include <larch3/rs_locus_trajectory.hpp>
+#include <larch3/larch3.hpp>
 #include <unistd.h>
 namespace app362 {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace b=descent358;namespace r=round359;namespace old=local357;
-namespace prot=protected360;namespace l=ogi_phylo::larch3;
+namespace prot=protected360;namespace l=matsen::larch3;
 constexpr uint64_t none=__UINT64_MAX__,mib=uint64_t{1}<<20;
 constexpr uint64_t A=63,AA=511,B=uint64_t{15}<<10,BA=uint64_t{127}<<9,PRIMARY=uint64_t{3}<<22;
 inline const char* phase="setup";

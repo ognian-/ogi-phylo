@@ -1,6 +1,6 @@
 #include "rs_chart_optimize_fixture.hpp"
 #include <unistd.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace g=rs_chart_optimize_test;namespace p=rs_chart_prefix_test;namespace f=rs_chart_test;namespace b=rs_scaffold_test;namespace l=larch3;
 uint64_t calls{},complete{},retained{},unavailable{},cursor_denials{},grammar_runs{};const char* stage="start";

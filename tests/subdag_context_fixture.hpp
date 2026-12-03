@@ -3,7 +3,7 @@
 // never a production merge/projection or a historical test runner.
 #include "final_context_fixture.hpp"
 namespace subdag_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace tiny=final_context_test;
 using model=tiny::model;
 using tiny::add;

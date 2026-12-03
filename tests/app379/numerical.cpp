@@ -1,5 +1,5 @@
 #include "fixture.hpp"
-namespace t=app379;using namespace ogi_phylo;
+namespace t=app379;using namespace matsen;
 namespace {
 void direct(t::fixture& f,const t::oracle& oracle,bool factor,uint32_t width){
  memory_budget context_memory{64*t::mib},query{64*t::mib},local{64*t::mib},scratch{64*t::mib},output{128*t::mib};{

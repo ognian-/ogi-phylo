@@ -6,7 +6,7 @@
 #include <string.h>
 namespace {
 namespace g=ckit::grammar;
-namespace l=ogi_phylo::larch3::grammar_detail;
+namespace l=matsen::larch3::grammar_detail;
 #define CHECK(v) do { if (!(v)) { fprintf(stderr,"checkpoint grammar:%d: %s\n",__LINE__,#v); abort(); } } while(false)
 struct fixture {
   bool meaning{},wrong_parent{};

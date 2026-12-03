@@ -1,12 +1,12 @@
 #include "fitch_fixture.hpp"
-#include <ogi_phylo/anchored.hpp>
+#include <larch3/anchored.hpp>
 #include "../src/snapshot_keys.hpp"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 // Four independent consumer controls. No selected producer body was read.
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 constexpr uint64_t mib = uint64_t{1} << 20;
 const char* stage = "setup";
@@ -74,7 +74,7 @@ void primary_names() {
 }
 
 void semantic_prefix_and_publication() {
-  using namespace ogi_phylo::snapshot_detail;
+  using namespace matsen::snapshot_detail;
   constexpr uint64_t maximum=__UINT64_MAX__;
   constexpr uint64_t references[]{maximum,4,9,maximum,4,9};
   memory_budget old_owner{4096}, new_owner{4096};

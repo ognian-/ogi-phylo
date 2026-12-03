@@ -1,6 +1,6 @@
 #pragma once
-#include <ogi_phylo/base.hpp>
-namespace ogi_phylo::dag_fitch_chart_unit {
+#include <larch3/base.hpp>
+namespace matsen::dag_fitch_chart_unit {
 inline constexpr uint64_t infinity=__UINT64_MAX__;
 
 // Exact binary unit-cost Fitch response. Masks use A/C/G/T bits1/2/4/8;
@@ -34,4 +34,4 @@ inline bool close_unit_edge(const uint64_t (&inside)[4],uint64_t (&closed)[4],er
  }
  for(unsigned s=0;s<4;++s)closed[s]=result[s];return true;
 }
-} // namespace ogi_phylo::dag_fitch_chart_unit
+} // namespace matsen::dag_fitch_chart_unit

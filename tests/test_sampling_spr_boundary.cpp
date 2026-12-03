@@ -1,8 +1,8 @@
-#include <ogi_phylo/sampling_spr.hpp>
-#include <ogi_phylo/sampling_view.hpp>
+#include <larch3/sampling_spr.hpp>
+#include <larch3/sampling_view.hpp>
 #include <stdio.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures{};
 void check(bool value, int line) {

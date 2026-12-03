@@ -2,13 +2,13 @@
 // Authored after C332 source-first. Only completed predecessor topology/input
 // scaffolding is used; no producer response/kernel generates expected values.
 #include "rs_local_spr_original_fixture.hpp"
-#include <ogi_phylo/rs_local_spr_search.hpp>
+#include <larch3/rs_local_spr_search.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 namespace app364 {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace old=local357;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__,inf=uint64_t{1}<<48;
 constexpr unsigned patterns=67;

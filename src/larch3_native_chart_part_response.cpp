@@ -1,8 +1,8 @@
 #include "larch3_native_chart_part_response.hpp"
-#include <ogi_phylo/larch3_native_chart_part.hpp>
+#include <larch3/larch3_native_chart_part.hpp>
 #include <ogi/io/stdio_row.hpp>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 struct field {const char* name;uint64_t value;};
 bool fields(ogi::io::stdio_row& row,const field* values,size_t count) noexcept {
@@ -129,4 +129,4 @@ bool write_native_chart_part_summary_response(FILE* output,const char* name,cons
   }
   return true;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

@@ -4,7 +4,7 @@
 #include "sampling_fixture.hpp"
 #include "fitch_fixture.hpp"
 namespace minimum_test {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;
 constexpr size_t node_cap=16,edge_cap=32,world_cap=8;
 struct arc { uint64_t parent{},child{},clade{}; float weight{}; };

@@ -3,7 +3,7 @@
 // supplied by a later ABC fragment. Local AC ranks0/1 map to global0/2.
 #include "final_context_fixture.hpp"
 namespace prepared_final_test {
-using namespace ogi_phylo;
+using namespace matsen;
 using model=final_context_test::model;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;
 inline uint32_t bits(float v){return final_context_test::bits(v);}

@@ -1,11 +1,11 @@
 #pragma once
 #include "rs_tree_fixture.hpp"
-#include <ogi_phylo/rs_fold.hpp>
+#include <larch3/rs_fold.hpp>
 
 // Test-only structural reads and direct state enumeration, independent of the
 // production normalization and scoring algorithms.
 namespace rs_fold_test {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t none=__UINT64_MAX__;
 struct objective {uint64_t total{},ua{};};
 inline uint64_t members(const rs_fold& fold,uint64_t node){

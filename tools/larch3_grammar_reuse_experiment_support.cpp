@@ -1,5 +1,5 @@
 #include "larch3_grammar_reuse_experiment.hpp"
-#include <ogi_phylo/dag_fitch_chart_extension.hpp>
+#include <larch3/dag_fitch_chart_extension.hpp>
 #include <ogi/fallible_sort_u64.hpp>
 #include <ogi/hash.hpp>
 #include <string.h>

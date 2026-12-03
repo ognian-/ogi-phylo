@@ -1,8 +1,8 @@
 #pragma once
-#include <ogi_phylo/graph.hpp>
-#include <ogi_phylo/save_native.hpp>
-#include <ogi_phylo/rs_context.hpp>
-#include <ogi_phylo/rs_local_spr.hpp>
+#include <larch3/graph.hpp>
+#include <larch3/save_native.hpp>
+#include <larch3/rs_context.hpp>
+#include <larch3/rs_local_spr.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -11,7 +11,7 @@
 // suppression/graft enumeration. No producer context row, local score, move
 // list or whole-score packet supplies an expected scientific result.
 namespace local357 {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;
 constexpr unsigned max_nodes=64,max_leaves=32,pattern_count=8;
 inline const char* phase="setup";

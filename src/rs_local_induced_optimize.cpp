@@ -1,10 +1,10 @@
-#include <ogi_phylo/rs_local_induced_optimize.hpp>
+#include <larch3/rs_local_induced_optimize.hpp>
 #include "rs_local_contributor_domain_internal.hpp"
 #include "rs_local_contributor_ownership.hpp"
 #include "rs_local_endpoint_stage_internal.hpp"
 #include "rs_local_scaffold_materialize.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 namespace local=rs_local_contributor_detail;
 namespace conditional=rs_conditional_chart_detail;
@@ -396,4 +396,4 @@ bool rs_local_domain::optimize_induced_part_selected(rs_local_query_basis expect
   report.result_revision=s.model.revision;report.score=s.verification.score;report.ua=s.verification.ua_score;
   rs_local_domain_access::refresh(s);report.domain=s.progress;report.retained=s.verification.completed;return done;
 }
-} // namespace ogi_phylo
+} // namespace matsen

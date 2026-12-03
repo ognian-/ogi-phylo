@@ -3,7 +3,7 @@
 #include "fixture.hpp"
 #include "spr_oracle.hpp"
 namespace app384_integration {
-namespace t=app384;using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+namespace t=app384;using namespace matsen;using namespace matsen::larch3;
 struct roles {
  memory_budget controller{64*t::mib},domain{64*t::mib},observations{64*t::mib},context{64*t::mib},local{64*t::mib},scratch{64*t::mib},primary{64*t::mib},alternate{64*t::mib};
  rs_local_domain_budgets budgets(){return {&controller,&domain,&observations,&context,&local,&scratch,&primary,&alternate};}

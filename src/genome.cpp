@@ -1,8 +1,8 @@
-#include <ogi_phylo/genome.hpp>
+#include <larch3/genome.hpp>
 #include <ogi/external_id_index.hpp>
 #include "genome_transfer.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t leaf_tag = uint64_t{1} << 63;
 uint64_t mix(uint64_t value) noexcept {
@@ -672,4 +672,4 @@ bool genome_store::compare(genome_handle left, const genome_store& other, genome
   return true;
 }
 
-}  // namespace ogi_phylo
+}  // namespace matsen

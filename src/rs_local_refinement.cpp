@@ -5,7 +5,7 @@
 #include "rs_local_contributor_ownership.hpp"
 #include "rs_local_experiment_internal.hpp"
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 bool refinement_word_key(const values& model,uint64_t root,ogi::span<const rs_conditional_chart_choice> word,
     ogi::span<const uint64_t> members,ogi::span<const uint64_t> expected,buffer<uint64_t>* key,
     memory_budget& scratch,rs_context_limits limits,metrics& report,error& err) noexcept {
@@ -74,9 +74,9 @@ bool refinement_word_key(const values& model,uint64_t root,ogi::span<const rs_co
     return err.code!=errc::none?false:fail(err,errc::invalid_graph,position,"refinement word is not a complete exact key");
   report.completed=true;return true;
 }
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 namespace local=rs_local_contributor_detail;using control=rs_conditional_chart_detail::configuration_access;
 uint64_t minimum(uint64_t a,uint64_t b) noexcept{return a<b?a:b;}
@@ -387,4 +387,4 @@ rs_local_refinement_outcome rs_local_domain::refine_part(rs_local_query_basis ex
   report.work=record.work;report.finished=record.finished;report.adopted=record.adopted;report.published=record.finished;
   expose();return record.outcome;
 }
-} // namespace ogi_phylo
+} // namespace matsen

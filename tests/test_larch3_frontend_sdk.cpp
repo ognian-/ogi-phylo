@@ -1,10 +1,10 @@
-#include <ogi_phylo/larch3_frontend.hpp>
-#include <ogi_phylo/larch3_frontend.hpp>
-#include <ogi_phylo/base.hpp>
+#include <larch3/larch3_frontend.hpp>
+#include <larch3/larch3_frontend.hpp>
+#include <larch3/base.hpp>
 #include <stdio.h>
 
-using namespace ogi_phylo;
-using namespace ogi_phylo::larch3;
+using namespace matsen;
+using namespace matsen::larch3;
 namespace {
 template<class T> concept complete_type = requires { sizeof(T); };
 static_assert(!complete_type<workspace>);

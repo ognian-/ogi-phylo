@@ -6,7 +6,7 @@ target_include_directories(test_app372_cut_batches PRIVATE ${CMAKE_CURRENT_SOURC
 target_link_libraries(test_app372_cut_batches PRIVATE ogi_phylo)
 target_link_options(test_app372_cut_batches PRIVATE
   "LINKER:--wrap=malloc"
-  "LINKER:--wrap=_ZNK9ogi_phylo7rs_fold5scoreENS_9rs_limitsERNS_16rs_score_metricsERNS_5errorEPNS_13memory_budgetE")
+  "LINKER:--wrap=_ZNK6matsen7rs_fold5scoreENS_9rs_limitsERNS_16rs_score_metricsERNS_5errorEPNS_13memory_budgetE")
 add_test(NAME app372_cut_batches COMMAND test_app372_cut_batches)
 add_test(NAME app372_cut_batch_failures COMMAND test_app372_cut_batches --failures)
 add_test(NAME app372_cut_batch_parallel COMMAND test_app372_cut_batches --parallel)

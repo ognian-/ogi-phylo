@@ -1,8 +1,8 @@
-#include <ogi_phylo/native_enrichment_feedback.hpp>
+#include <larch3/native_enrichment_feedback.hpp>
 #include "native_enrichment_feedback_internal.hpp"
-#include <ogi_phylo/native_witness.hpp>
-#include <ogi_phylo/sampling.hpp>
-namespace ogi_phylo {
+#include <larch3/native_witness.hpp>
+#include <larch3/sampling.hpp>
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 bool finite(uint64_t n) noexcept {return n&&n!=none;}
@@ -306,4 +306,4 @@ bool checkpoint_native_enrichment_source(const graph& source,uint64_t generation
  if(okay&&policy.response.enabled&&response_request)report.response.requested_roots=response_request->count;
  return okay;
 }
-} // namespace ogi_phylo
+} // namespace matsen

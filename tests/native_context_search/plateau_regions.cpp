@@ -1,7 +1,7 @@
 #include "oracle.hpp"
 #include "../../src/larch3_plateau_regions.hpp"
-#include <ogi_phylo/input.hpp>
-#include <ogi_phylo/native_witness.hpp>
+#include <larch3/input.hpp>
+#include <larch3/native_witness.hpp>
 #include <unistd.h>
 
 namespace {

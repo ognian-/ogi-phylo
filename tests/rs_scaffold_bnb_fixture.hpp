@@ -5,7 +5,7 @@
 // only from explicit completion sets of these16 whole trees; no production
 // envelope, cached message, conditional DP or implementation layout is used.
 namespace rs_scaffold_bnb_test {
-using namespace ogi_phylo;namespace f=rs_scaffold_test;
+using namespace matsen;namespace f=rs_scaffold_test;
 constexpr uint64_t none=__UINT64_MAX__;
 [[noreturn]]inline void failure(const char* text,int line){fprintf(stderr,"BnB whole oracle:%d %s\n",line,text);abort();}
 #define BNB_WHOLE_CHECK(x) do{if(!(x))::rs_scaffold_bnb_test::failure(#x,__LINE__);}while(false)

@@ -2,7 +2,7 @@
 #include <ogi/c_string_build.hpp>
 #include <errno.h>
 
-namespace ogi_phylo::native_detail {
+namespace matsen::native_detail {
 owned_native_file::owned_native_file(memory_budget& memory) noexcept
   :memory_{memory},destination_{memory,true},temporary_{memory,true}{}
 bool owned_native_file::create(const char* destination,error& err) noexcept {
@@ -35,4 +35,4 @@ bool owned_native_file::publish_no_replace(error& err) noexcept {
   }
   return fail(err,errc::io,0,"cannot publish native output without replacing destination");
 }
-} // namespace ogi_phylo::native_detail
+} // namespace matsen::native_detail

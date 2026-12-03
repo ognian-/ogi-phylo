@@ -1,5 +1,5 @@
 #include "native_context_search_internal.hpp"
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 namespace {
 bool finite(uint64_t value) noexcept {return value&&value!=none;}
 bool poison(error value) noexcept {return value.code==errc::invalid_graph||value.code==errc::malformed||value.code==errc::overflow;}
@@ -87,4 +87,4 @@ bool search_context_local(const state& prepared,const native_context_boundary* s
   if(stop.stop_requested()){report.cancelled=true;report.stop=native_context_stop::cancelled;return fail(err,errc::unsupported,report.work,"local context delivery cancelled after sink");}
   err={};return true;
 }
-} // namespace ogi_phylo::native_context_detail
+} // namespace matsen::native_context_detail

@@ -1,7 +1,7 @@
 #pragma once
 #include "rs_part_bank_pair_cached_fixture.hpp"
 namespace rs_part_bank_pair_cached_early_test {
-using namespace ogi_phylo;namespace k=rs_part_bank_pair_cached_test;namespace h=k::h;namespace f=k::f;namespace l=larch3;
+using namespace matsen;namespace k=rs_part_bank_pair_cached_test;namespace h=k::h;namespace f=k::f;namespace l=larch3;
 [[noreturn]]inline void test_check_failure(const char* text,int line){fprintf(stderr,"conditioned tile-prefix fixture:%d %s\n",line,text);abort();}
 #define EARLY_CHECK(x) do{if(!(x))::rs_part_bank_pair_cached_early_test::test_check_failure(#x,__LINE__);}while(false)
 inline rs_part_joint_limits policy(unsigned width=4){auto out=k::policy(2);out.bound_early_cut=true;out.kernel.tile_classes=width;return out;}

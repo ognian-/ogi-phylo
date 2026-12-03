@@ -1,9 +1,9 @@
 #pragma once
 #include "../native_dag_chart/fixture_graph.hpp"
-#include <ogi_phylo/dag_fitch_chart.hpp>
+#include <larch3/dag_fitch_chart.hpp>
 
 namespace propagated_response_original {
-using namespace ogi_phylo;
+using namespace matsen;
 using fixture = native_chart_test::fixture;
 using native_chart_test::add;
 using native_chart_test::base;

@@ -1,10 +1,10 @@
 #include "optimize_command_fixture.hpp"
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-using namespace ogi_phylo;namespace oc=optimize_command_test;
+using namespace matsen;namespace oc=optimize_command_test;
 namespace {
 int failures{};void check(bool v,int line){if(!v){fprintf(stderr,"optimize command science assertion at %d\n",line);++failures;}}
 #define CHECK(v) check(bool(v),__LINE__)

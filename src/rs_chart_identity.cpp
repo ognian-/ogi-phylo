@@ -1,6 +1,6 @@
 #include "rs_chart_identity_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 bool fixed_children(const rs_fold& source,uint64_t id,uint64_t (&children)[2],uint64_t& count,error& err) noexcept {
@@ -163,4 +163,4 @@ bool rs_chart_identity_detail::observation_snapshot(codec binding,const rs_fold&
   identity_stream wire{binding};return observation_identity(wire,source,compact)&&wire.complete();
 }
 
-} // namespace ogi_phylo
+} // namespace matsen

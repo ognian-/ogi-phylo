@@ -1,12 +1,12 @@
 #include "optimizer_source_fixture.hpp"
 #include "minimum_sampling_fixture.hpp"
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/sampling_view.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/sampling_view.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace os=optimizer_source_test;namespace mt=minimum_test;
 namespace {
 int failures{};void check(bool v,int line){if(!v){fprintf(stderr,"optimizer source science assertion at %d\n",line);++failures;}}

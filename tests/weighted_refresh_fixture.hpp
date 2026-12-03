@@ -2,7 +2,7 @@
 // Literal source generations, using only pure Sankoff/tree and payload math.
 #include "weighted_radii_fixture.hpp"
 namespace weighted_refresh_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace wr=weighted_radii_test;namespace wt=radius_walk_test;namespace ac=all_collect_test;
 namespace fc=final_context_test;namespace cp=checkpoint_test;
 struct named_tree{wt::model tree{};uint8_t names[wt::capacity]{};};

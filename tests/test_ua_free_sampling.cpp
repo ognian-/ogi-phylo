@@ -1,9 +1,9 @@
 #include "ua_free_sampling_fixture.hpp"
-#include <ogi_phylo/sampling_view.hpp>
-#include <ogi_phylo/fitch.hpp>
+#include <larch3/sampling_view.hpp>
+#include <larch3/fitch.hpp>
 #include <stdio.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace uf=ua_free_sampling_test;
 namespace mt=minimum_test;
 namespace um=uniform_minimum_test;

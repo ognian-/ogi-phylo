@@ -1,7 +1,7 @@
 #include "rs_local_start_internal.hpp"
 #include "rs_spr_internal.hpp"
 
-namespace ogi_phylo::rs_local_start_detail {
+namespace matsen::rs_local_start_detail {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 using rs_context_detail::meter;

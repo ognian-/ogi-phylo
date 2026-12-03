@@ -1,5 +1,5 @@
 #include "rs_part_bank_chart_fixture.hpp"
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace g=rs_part_bank_chart_test;namespace f=rs_chart_test;namespace b=rs_scaffold_test;
 uint64_t calls{},admissible{},negative{},failed{},probes{},fixed{},bounds_controls{},opt_controls{};const char* stage="start";

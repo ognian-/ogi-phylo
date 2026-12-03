@@ -1,7 +1,7 @@
 #include "native_context_checked.hpp"
 #include "native_context_witness_internal.hpp"
-#include <ogi_phylo/native_witness.hpp>
-namespace ogi_phylo::native_context_detail {
+#include <larch3/native_witness.hpp>
+namespace matsen::native_context_detail {
 void checked_context_session::reset() noexcept {
  shared_.reset();canonical_.~graph();::new(static_cast<void*>(&canonical_))graph{};
  source_=original_=nullptr;observations_owner_=shared_scratch_=nullptr;shared_limits_={};shared_started_=false;receipt_=checked_context_report{};
@@ -92,4 +92,4 @@ bool checked_context_access::initialize_batch(const native_context_witness& shar
     native_context_boundary_report* reports,native_context_boundary_batch_report& report,error& problem,ogi::stop_token stop) noexcept {
   return native_context_boundary::initialize_checked_batch(shared,carriers,outputs,count,owner,scratch,limits,mode,profiles,reports,report,problem,stop);
 }
-} // namespace ogi_phylo::native_context_detail
+} // namespace matsen::native_context_detail

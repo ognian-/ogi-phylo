@@ -1,7 +1,7 @@
 #include "rs_local_scaffold_binding_internal.hpp"
 #include <ogi/external_id_index.hpp>
 
-namespace ogi_phylo::rs_local_scaffold_detail {
+namespace matsen::rs_local_scaffold_detail {
 namespace {
 uint64_t hash(uint64_t value) noexcept {
   value=(value^(value>>30))*uint64_t{0xbf58476d1ce4e5b9ULL};

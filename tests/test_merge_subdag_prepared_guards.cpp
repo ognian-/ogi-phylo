@@ -1,8 +1,8 @@
 #include "subdags_final_context_fixture.hpp"
-#include <ogi_phylo/merge_prepare.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/merge_prepare.hpp>
+#include <larch3/sampling.hpp>
 #include <stdio.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace sd=subdag_test;
 namespace {
 constexpr uint64_t mib=uint64_t{1}<<20;

@@ -1,7 +1,7 @@
 #pragma once
 #include "rs_union_fixture.hpp"
 namespace rs_envelope_test {
-using namespace ogi_phylo;namespace uf=rs_union_test;constexpr uint64_t none=__UINT64_MAX__;
+using namespace matsen;namespace uf=rs_union_test;constexpr uint64_t none=__UINT64_MAX__;
 struct configuration {
   uf::configuration topology{};uint64_t sites{7};uint8_t reference[12]{};uint8_t masks[6][12]{};
   configuration(){for(unsigned site=0;site<7;++site)for(unsigned leaf=0;leaf<6;++leaf)

@@ -1,6 +1,6 @@
-#include <ogi_phylo/rs_tree.hpp>
+#include <larch3/rs_tree.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t hash_seed=14695981039346656037ULL;
 uint64_t hash_byte(uint64_t hash,uint8_t value) noexcept {return (hash^value)*1099511628211ULL;}
@@ -131,4 +131,4 @@ bool rs_tree::prepare_site_classes(bool force_collisions,rs_limits limits,
   }
   return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

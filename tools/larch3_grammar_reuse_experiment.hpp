@@ -1,7 +1,7 @@
 #pragma once
 #include "larch3_grammar_experiment.hpp"
-#include <ogi_phylo/native_grammar_outside.hpp>
-#include <ogi_phylo/native_grammar_profile_bank.hpp>
+#include <larch3/native_grammar_outside.hpp>
+#include <larch3/native_grammar_profile_bank.hpp>
 
 // Public executable contract for independent black-box tests:
 // larch3-grammar-reuse-experiment SOURCE WITNESS REPORT [--output-prefix P]

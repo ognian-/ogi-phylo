@@ -1,4 +1,4 @@
-#include <ogi_phylo/rs_local_ordinary_enrichment.hpp>
+#include <larch3/rs_local_ordinary_enrichment.hpp>
 #include "rs_local_contributor_domain_internal.hpp"
 #include "rs_local_ordinary_bridge_internal.hpp"
 #include "rs_local_ordinary_source_internal.hpp"
@@ -6,7 +6,7 @@
 #include "radius_spr_internal.hpp"
 #include <ogi/owned_object_array.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace rs_local_ordinary_detail {
 struct preparation {
   memory_budget* memory{};
@@ -760,4 +760,4 @@ bool rs_local_domain::enrich_ordinary_part(rs_local_query_basis expected,const g
   expose();
   return publish;
 }
-} // namespace ogi_phylo
+} // namespace matsen

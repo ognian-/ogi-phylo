@@ -1,7 +1,7 @@
-#include <ogi_phylo/native_context_response.hpp>
+#include <larch3/native_context_response.hpp>
 #include "native_context_search_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool finite_response(uint64_t n) noexcept {return n&&n!=native_context_none;}
 }
@@ -61,9 +61,9 @@ bool native_context_owned_response::copy(const native_context_response_view& vie
   }
   report.current_bytes=memory_.current();report.peak_bytes=memory_.peak();return okay;
 }
-} // namespace ogi_phylo
+} // namespace matsen
 
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 bool capture_context_responses(const state& prepared,const native_context_boundary* scope,const native_context_local_batch& batch,
     native_context_response_capture capture,native_context_response_report& report,error& e,ogi::stop_token stop) noexcept {
   report={};e={};report.owners_retired=true;if(!capture.sink)return true;

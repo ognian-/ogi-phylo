@@ -1,7 +1,7 @@
-#include <ogi_phylo/rs_part_family.hpp>
+#include <larch3/rs_part_family.hpp>
 #include "rs_part_bank_triple_bnb_fixture.hpp"
 #include "../src/rs_context_internal.hpp"
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace k=rs_part_bank_triple_bnb_test;
 namespace f=k::f;

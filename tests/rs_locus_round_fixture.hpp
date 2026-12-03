@@ -1,8 +1,8 @@
 #pragma once
 
 #include "rs_part_family_fixture.hpp"
-#include <ogi_phylo/larch3.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/larch3.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,7 +10,7 @@
 // Independent literal trees, legal moves and endpoint-state assignments.
 // This helper includes no production SPR, context, envelope or RNG reduction.
 namespace rs_locus_round_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace f=rs_part_family_test;
 namespace l=larch3;
 constexpr uint64_t none=__UINT64_MAX__,mib=uint64_t{1}<<20;

@@ -1,6 +1,6 @@
 #include "working_fitch_internal.hpp"
 
-namespace ogi_phylo::working_fitch_detail {
+namespace matsen::working_fitch_detail {
 namespace {
 bool add(uint64_t& value,uint64_t count,error& err) noexcept {
   return checked_add(value,count,value)||fail(err,errc::overflow,count,"source cohort accounting overflows");
@@ -163,4 +163,4 @@ bool scan_index::query_lane::score_destination(const working_tree& tree,const sp
   return index_->evaluate(tree,move,algorithm,*memory_,memory_==&index_->memory_,observed,score,ua,err,
     nullptr,nullptr,&scratch_,spr_no_id,spr_no_id,stop,cohort);
 }
-} // namespace ogi_phylo::working_fitch_detail
+} // namespace matsen::working_fitch_detail

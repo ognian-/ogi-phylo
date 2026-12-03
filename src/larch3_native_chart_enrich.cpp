@@ -1,11 +1,11 @@
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/larch3_native_chart_enrich.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/larch3_native_chart_enrich.hpp>
 #include "larch3_workspace_detail.hpp"
 #include "staged_graph_output.hpp"
 #include "larch3_native_chart_enrich_response.hpp"
 #include <string.h>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 native_dag_chart_budget observed(const memory_budget& b) noexcept {
   return {b.limit(),b.current(),b.peak(),b.scratch_peak(),b.allocation_count(),b.tracked_copy_bytes()};
@@ -171,4 +171,4 @@ bool workspace::chart_enrich(const char* destination,object_handle source_identi
   report.policy.response_capture.sink=nullptr;report.policy.response_capture.context=nullptr;
   if(!report.published)output.clear();report.cancelled=report.cancelled||report.enrichment.cancelled;return okay;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

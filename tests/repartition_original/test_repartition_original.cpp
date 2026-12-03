@@ -1,6 +1,6 @@
 #include "repartition_fixture.hpp"
 #include "app385_enrichment/malloc_fault.hpp"
-namespace r=repartition_original;namespace b=app386;namespace d=domain_original;namespace fault=app385_fault;using namespace ogi_phylo;
+namespace r=repartition_original;namespace b=app386;namespace d=domain_original;namespace fault=app385_fault;using namespace matsen;
 namespace {
 void planes(r::setup& f){f.unchanged_sources();APART(!f.memory.context.current()&&!f.memory.local.current()&&!f.memory.scratch.current());rs_local_prepared_metrics live{};error e{};APART(f.owner.inspect_prepared_refinement(live,e)&&!live.open);}
 b::tree substitute_child(const b::catalog& catalog,size_t port,const b::word& word,const b::literal& source){b::tree out{};out.count=out.leaves=source.input.leaves;for(unsigned n=0;n<out.leaves;++n)out.nodes[n].leaf=int(n);const auto copy=[&](auto&& self,int at)->int{if(b::members(source.whole,at)==catalog.ports[port].mask)return b::emit_port(out,catalog,port,word,0);const auto& node=source.whole.nodes[at];return node.leaf>=0?node.leaf:b::join(out,self(self,node.left),self(self,node.right));};out.root=copy(copy,source.whole.root);APART(out.count==27);return out;}

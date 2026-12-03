@@ -1,6 +1,6 @@
 #include "fitch_fixture.hpp"
-#include <ogi_phylo/anchored.hpp>
-#include <ogi_phylo/compact_snapshot.hpp>
+#include <larch3/anchored.hpp>
+#include <larch3/compact_snapshot.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,7 +8,7 @@
 // Independent literal payload/layout originals. Expected offsets below were
 // selected from the held public behavior, without reading the new copy loops.
 namespace {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib=uint64_t{1}<<20;
 const char* stage="setup";
 uint64_t emissions{},resource_failures{};

@@ -4,7 +4,7 @@
 #include "optimizer_uniform_all_fixture.hpp"
 #include "weighted_refresh_fixture.hpp"
 namespace optimize_command_test {
-using namespace ogi_phylo;namespace fc=final_context_test;namespace ac=all_collect_test;
+using namespace matsen;namespace fc=final_context_test;namespace ac=all_collect_test;
 namespace uf=optimizer_uniform_all_test;
 constexpr const char* modes[]{"minimum","minimum_uniform","all_local","all_uniform"};
 inline uf::rule rule(unsigned mode){return mode<2?uf::rule::minimum:mode==2?uf::rule::local:uf::rule::uniform;}

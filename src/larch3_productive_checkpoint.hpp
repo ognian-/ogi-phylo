@@ -1,7 +1,7 @@
 #pragma once
-#include <ogi_phylo/graph.hpp>
+#include <larch3/graph.hpp>
 
-namespace ogi_phylo::larch3::detail {
+namespace matsen::larch3::detail {
 enum class productive_checkpoint_kind : uint8_t {baseline,endpoint,incumbent};
 struct productive_checkpoint {
   productive_checkpoint_kind kind{};uint64_t stage{},sample_id{},total{},actual_ua{};
@@ -15,4 +15,4 @@ struct productive_checkpoint_sink {
   bool (*accept)(void*,const graph&,const productive_checkpoint&,error&) noexcept{};
   void* context{};uint64_t reserved_bytes{};
 };
-} // namespace ogi_phylo::larch3::detail
+} // namespace matsen::larch3::detail

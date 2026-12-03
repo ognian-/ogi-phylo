@@ -1,10 +1,10 @@
 #pragma once
-#include <ogi_phylo/rs_local_spr.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/rs_local_spr.hpp>
+#include <larch3/sampling.hpp>
 #include <ogi/owned_object_array.hpp>
 #include "rs_context_internal.hpp"
 
-namespace ogi_phylo::rs_local_spr_execution_detail {
+namespace matsen::rs_local_spr_execution_detail {
 struct cut_plan {
   const rs_fold& source;
   const rs_context& context;
@@ -134,4 +134,4 @@ bool execute_batch(context*,const batch_plan&,numeric_buffers,buffer<uint64_t>&,
 // counter ONLY on its final active-class tile; workers never see this pointer.
 // A target counts after its actual last global subtotal/reduction store even
 // if a later target/stop fails. Null preserves legacy metrics/WORK/selection.
-} // namespace ogi_phylo::rs_local_spr_execution_detail
+} // namespace matsen::rs_local_spr_execution_detail

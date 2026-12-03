@@ -1,9 +1,9 @@
 #include "app368_oracle.hpp"
 #include "rs_local_contributor_internal.hpp"
 #include "rs_conditional_chart_internal.hpp"
-namespace q=app368;using namespace ogi_phylo;
-namespace lc=ogi_phylo::rs_local_contributor_detail;
-namespace cc=ogi_phylo::rs_conditional_chart_detail;
+namespace q=app368;using namespace matsen;
+namespace lc=matsen::rs_local_contributor_detail;
+namespace cc=matsen::rs_conditional_chart_detail;
 namespace {
 uint64_t brute_checks{},display_checks{},search_checks{},neutral_values{},worse_values{},ambiguous_rows{},nonzero_ua{},paused_versions{};
 void independent_four_state(){

@@ -1,7 +1,7 @@
 #include "../grammar_native_literal_original/fixtures.hpp"
-#include <ogi_phylo/dag_fitch_chart.hpp>
-#include <ogi_phylo/grammar_union.hpp>
-#include <ogi_phylo/merge.hpp>
+#include <larch3/dag_fitch_chart.hpp>
+#include <larch3/grammar_union.hpp>
+#include <larch3/merge.hpp>
 
 namespace {
 using namespace grammar_literal_original;

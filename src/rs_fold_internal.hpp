@@ -1,8 +1,8 @@
 #pragma once
-#include <ogi_phylo/rs_fold.hpp>
+#include <larch3/rs_fold.hpp>
 #include <ogi/utility.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 struct rs_fold::backing {
   static_assert(sizeof(backing_owner)==sizeof(backing*)&&alignof(backing_owner)==alignof(backing*));
   uint64_t references_{1};memory_budget* memory_{};
@@ -17,4 +17,4 @@ struct rs_fold::backing {
   rs_resolution policy_{rs_resolution::canonical_left_comb};
   bool ready_{},force_collisions_{},union_root_{};
 };
-} // namespace ogi_phylo
+} // namespace matsen

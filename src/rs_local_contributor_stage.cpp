@@ -1,7 +1,7 @@
 #include "rs_local_contributor_stage.hpp"
 #include "rs_local_contributor_ownership.hpp"
 #include "rs_local_endpoint_stage_internal.hpp"
-namespace ogi_phylo {
+namespace matsen {
 namespace {namespace local=rs_local_contributor_detail;
 using control=rs_conditional_chart_detail::configuration_access;
 bool add(uint64_t& total,uint64_t amount,error& err) noexcept {
@@ -236,4 +236,4 @@ bool rs_local_domain_access::verify_boundary(rs_local_domain::state& s,uint64_t 
     return err.code!=errc::none?false:fail(err,errc::invalid_graph,0,"local completed-boundary final whole check differs");
   return take(0);
 }
-} // namespace ogi_phylo
+} // namespace matsen

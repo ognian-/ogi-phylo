@@ -1,21 +1,21 @@
 // Native chart-guided context restart search; one core engine, bounded final outputs.
 #include "../src/native_context_checked.hpp"
 #include "../src/context_geometry_plan.hpp"
-#include <ogi_phylo/dag_witness_tension.hpp>
-#include <ogi_phylo/native_context_search.hpp>
-#include <ogi_phylo/dag_fitch_chart.hpp>
-#include <ogi_phylo/context_target_plan.hpp>
-#include <ogi_phylo/native_grammar_literal.hpp>
-#include <ogi_phylo/native_witness.hpp>
-#include <ogi_phylo/fitch.hpp>
-#include <ogi_phylo/input.hpp>
-#include <ogi_phylo/save_native.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/dag_witness_tension.hpp>
+#include <larch3/native_context_search.hpp>
+#include <larch3/dag_fitch_chart.hpp>
+#include <larch3/context_target_plan.hpp>
+#include <larch3/native_grammar_literal.hpp>
+#include <larch3/native_witness.hpp>
+#include <larch3/fitch.hpp>
+#include <larch3/input.hpp>
+#include <larch3/save_native.hpp>
+#include <larch3/sampling.hpp>
 #include <ogi/io/stdio_row.hpp>
 #include <ogi/sort.hpp>
 #include <stdio.h>
 #include <string.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 constexpr uint64_t none=__UINT64_MAX__,work_cap=600000000000ULL;
 constexpr uint64_t max_nodes=100000,max_edges=400000,map_work_cap=10000000;
@@ -433,7 +433,7 @@ struct outcome_files {
     if(!outcome.index||outcome.index>=max_count||outcome.index<=received||outcome.score!=outcome.assignment.score||
        outcome.ua_score!=outcome.assignment.ua_score||outcome.score!=outcome.verification.score||outcome.ua_score!=outcome.verification.ua_score)
       return fail(err,errc::invalid_graph,outcome.index,"retained outcome descriptor is not a distinct whole-verified slot");
-    ogi_phylo::graph canonical;fitch_metrics assigned{};fitch_validation_metrics verified{};
+    matsen::graph canonical;fitch_metrics assigned{};fitch_validation_metrics verified{};
     // The core calls this sink with its canonical output only after whole
     // assignment and verification. Reuse those bytes synchronously.
     if(!verify_endpoint(baseline,graph,outcome.score,outcome.ua_score,reuse_native,canonical,memory,assigned,verified,err))return false;

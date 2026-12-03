@@ -1,5 +1,5 @@
-#include <ogi_phylo/rs_fold.hpp>
-#include <ogi_phylo/rs_tree.hpp>
+#include <larch3/rs_fold.hpp>
+#include <larch3/rs_tree.hpp>
 #include "c332_u_fault.hpp"
 #include <ogi/atomic.hpp>
 #include <pthread.h>
@@ -15,13 +15,13 @@ void bind_controller() noexcept {
     controller=pthread_self();ogi::atomic_store(&ready,true,ogi::memory_order::release);
   }
 }
-bool induce(ogi_phylo::error& e) noexcept {
+bool induce(matsen::error& e) noexcept {
   if(!__atomic_load_n(&mask_pending,__ATOMIC_ACQUIRE))return false;
   if(pthread_equal(pthread_self(),controller))return false;
   bool expected=true;
   if(!__atomic_compare_exchange_n(&mask_pending,&expected,false,false,__ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE))return false;
   __atomic_fetch_add(&getter_hits,uint64_t{1},__ATOMIC_RELAXED);
-  e={ogi_phylo::errc::invalid_graph,332,"C332 induced public getter failure"};return true;
+  e={matsen::errc::invalid_graph,332,"C332 induced public getter failure"};return true;
 }
 }
 extern "C" void* __real_malloc(size_t);
@@ -44,17 +44,17 @@ void disarm_worker_mask(){__atomic_store_n(&mask_pending,false,__ATOMIC_RELEASE)
 uint64_t mask_hits(){return __atomic_load_n(&getter_hits,__ATOMIC_ACQUIRE);}
 }
 // Itanium names are derived from the completed public declarations, not nm.
-extern "C" bool real_fold_mask(const ogi_phylo::rs_fold*,uint64_t,uint64_t,uint8_t&,ogi_phylo::error&) noexcept
-  asm("__real__ZNK9ogi_phylo7rs_fold4maskEmmRhRNS_5errorE");
-extern "C" bool wrap_fold_mask(const ogi_phylo::rs_fold*,uint64_t,uint64_t,uint8_t&,ogi_phylo::error&) noexcept
-  asm("__wrap__ZNK9ogi_phylo7rs_fold4maskEmmRhRNS_5errorE");
-extern "C" bool wrap_fold_mask(const ogi_phylo::rs_fold* self,uint64_t leaf,uint64_t site,uint8_t& value,ogi_phylo::error& e) noexcept {
+extern "C" bool real_fold_mask(const matsen::rs_fold*,uint64_t,uint64_t,uint8_t&,matsen::error&) noexcept
+  asm("__real__ZNK6matsen7rs_fold4maskEmmRhRNS_5errorE");
+extern "C" bool wrap_fold_mask(const matsen::rs_fold*,uint64_t,uint64_t,uint8_t&,matsen::error&) noexcept
+  asm("__wrap__ZNK6matsen7rs_fold4maskEmmRhRNS_5errorE");
+extern "C" bool wrap_fold_mask(const matsen::rs_fold* self,uint64_t leaf,uint64_t site,uint8_t& value,matsen::error& e) noexcept {
   return induce(e)?false:real_fold_mask(self,leaf,site,value,e);
 }
-extern "C" bool real_tree_mask(const ogi_phylo::rs_tree*,uint64_t,uint64_t,uint8_t&,ogi_phylo::error&) noexcept
-  asm("__real__ZNK9ogi_phylo7rs_tree4maskEmmRhRNS_5errorE");
-extern "C" bool wrap_tree_mask(const ogi_phylo::rs_tree*,uint64_t,uint64_t,uint8_t&,ogi_phylo::error&) noexcept
-  asm("__wrap__ZNK9ogi_phylo7rs_tree4maskEmmRhRNS_5errorE");
-extern "C" bool wrap_tree_mask(const ogi_phylo::rs_tree* self,uint64_t leaf,uint64_t site,uint8_t& value,ogi_phylo::error& e) noexcept {
+extern "C" bool real_tree_mask(const matsen::rs_tree*,uint64_t,uint64_t,uint8_t&,matsen::error&) noexcept
+  asm("__real__ZNK6matsen7rs_tree4maskEmmRhRNS_5errorE");
+extern "C" bool wrap_tree_mask(const matsen::rs_tree*,uint64_t,uint64_t,uint8_t&,matsen::error&) noexcept
+  asm("__wrap__ZNK6matsen7rs_tree4maskEmmRhRNS_5errorE");
+extern "C" bool wrap_tree_mask(const matsen::rs_tree* self,uint64_t leaf,uint64_t site,uint8_t& value,matsen::error& e) noexcept {
   return induce(e)?false:real_tree_mask(self,leaf,site,value,e);
 }

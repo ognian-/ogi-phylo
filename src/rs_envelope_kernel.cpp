@@ -3,7 +3,7 @@
 #include <ogi/external_id_index.hpp>
 #include <ogi/fallible_sort_u64.hpp>
 
-namespace ogi_phylo::rs_envelope_detail {
+namespace matsen::rs_envelope_detail {
 bool meter::take(uint64_t count) noexcept {
   if(limits.cancellation.stop_requested()){
     cancelled=true;return fail(err,errc::resource_limit,work,"RS envelopes cancelled");
@@ -35,9 +35,9 @@ bool collect_members(query& data,meter& work) noexcept {
   if(!data.members.resize(unique,work.err))return false;
   return work.take(0);
 }
-} // namespace ogi_phylo::rs_envelope_detail
+} // namespace matsen::rs_envelope_detail
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool envelope_index_failure(ogi::external_id_index_errc reason,rs_envelope_detail::meter& work) noexcept {
   if(reason==ogi::external_id_index_errc::visitor_rejected)return false;
@@ -359,4 +359,4 @@ bool rs_fold::envelope_tile(const rs_tree& global_classes,const rs_envelope_deta
   if(!has_root)return fail(work.err,errc::invalid_graph,0,"RS envelope tile has no selected root");
   return work.take(0);
 }
-} // namespace ogi_phylo
+} // namespace matsen

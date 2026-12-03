@@ -3,7 +3,7 @@
 #include "rs_local_seam_factor_internal.hpp"
 #include <ogi/fallible_sort_u64.hpp>
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 namespace {
 bool add(uint64_t& out,uint64_t n,error& err) noexcept {
   return checked_add(out,n,out)||fail(err,errc::overflow,0,"local contributor counter overflows");
@@ -605,4 +605,4 @@ bool endpoint::assign(ogi::span<const uint64_t> key,ogi::span<const uint64_t> ra
   for(const auto word:key){if(!work.take()||!words.push(word,err))return false;memory.note_copy(sizeof(uint64_t));}
   contextual_total=total;contextual_ua=ua;return work.take(0);
 }
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail

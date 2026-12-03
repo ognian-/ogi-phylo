@@ -4,9 +4,9 @@
 // distinct from fresh Fitch. Family5 duplicates topology0 with other genomes
 // and weights. Everything below is a tiny independent test-only oracle.
 #include "fitch_fixture.hpp"
-#include <ogi_phylo/graph.hpp>
+#include <larch3/graph.hpp>
 namespace diverse_test {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__,seed=1979,start=19,pool_size=12;
 constexpr unsigned families=6,nodes=30,edges=54,tree_nodes=10,tree_edges=9;
 constexpr uint8_t clades[5][3]{{3,7,15},{3,7,23},{3,7,24},{3,11,15},{5,10,15}};

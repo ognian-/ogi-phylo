@@ -1,6 +1,6 @@
 #include "rs_local_contributor_internal.hpp"
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 namespace {
 bool add(uint64_t& out,uint64_t amount,error& err) noexcept {
   return checked_add(out,amount,out)||fail(err,errc::overflow,amount,"nested PLAN accounting overflows");
@@ -258,4 +258,4 @@ bool normalize_nested_plan(const values& original,values& staged,uint64_t insert
   if(!absorb(checked)||!normalized||!work.take(0))return false;
   map=static_cast<buffer<uint64_t>&&>(mapping);report.completed=true;return true;
 }
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail

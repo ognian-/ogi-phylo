@@ -1,7 +1,7 @@
 #pragma once
 #include "rs_part_bank_pair_bnb_fixture.hpp"
 namespace rs_part_bank_triple_test {
-using namespace ogi_phylo;namespace l=larch3;namespace old=rs_part_bank_pair_bnb_test;
+using namespace matsen;namespace l=larch3;namespace old=rs_part_bank_pair_bnb_test;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;
 [[noreturn]]inline void test_check_failure(const char* text,int line){fprintf(stderr,"literal three-clade fixture:%d %s\n",line,text);abort();}
 #define TRIPLE_CHECK(x) do{if(!(x))::rs_part_bank_triple_test::test_check_failure(#x,__LINE__);}while(false)

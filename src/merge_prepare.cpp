@@ -1,9 +1,9 @@
 #include <ogi/magic/cstddef.hpp>
-#include <ogi_phylo/merge_prepare.hpp>
+#include <larch3/merge_prepare.hpp>
 #include "merge_projection.hpp"
 #include "merge_selection.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool fits(const void* pointer, uint64_t bytes) noexcept {
   return pointer && bytes <= __UINTPTR_MAX__ - reinterpret_cast<uintptr_t>(pointer);
@@ -489,4 +489,4 @@ bool merge_preparation_detail::check_jobs(merge_preparation_job* jobs, size_t co
   }
   return !controller || admission <= aggregate || fail(err, errc::resource_limit, 0, "merge preparation aggregate reservation exceeded");
 }
-} // namespace ogi_phylo
+} // namespace matsen

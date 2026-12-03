@@ -2,10 +2,10 @@
 // COMMON externally Fitch-normalized native TREE used by both implementations.
 // Complete strict K1 packet scans precede the existing compiled replay leaf.
 // The private header is used only for the exact existing cursor/replay seams.
-#include <ogi_phylo/input.hpp>
-#include <ogi_phylo/compact_snapshot.hpp>
-#include <ogi_phylo/working_fitch_batch.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/input.hpp>
+#include <larch3/compact_snapshot.hpp>
+#include <larch3/working_fitch_batch.hpp>
+#include <larch3/save_native.hpp>
 #include "../src/radius_spr_internal.hpp"
 #include <pthread.h>
 #include <stdio.h>
@@ -13,7 +13,7 @@
 #include <sys/resource.h>
 #include <sys/stat.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 constexpr uint64_t mib=uint64_t{1}<<20,gib=uint64_t{1}<<30;
 constexpr uint64_t aggregate_limit=32*gib,packet_capacity=8192;

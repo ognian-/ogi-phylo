@@ -2,7 +2,7 @@
 
 #include "rs_context_internal.hpp"
 
-namespace ogi_phylo::rs_context_detail {
+namespace matsen::rs_context_detail {
 
 struct selected_context_metrics {
   uint64_t work{},tiles{},node_class_cells{},edge_class_cells{},rows_completed{},copy_bytes{};
@@ -32,4 +32,4 @@ bool prepare_selected_contexts(const rs_fold& immutable_carrier,
     buffer<cost_row>& free_parent_outside,buffer<uint16_t>& observed_mask_palettes,
     selected_context_metrics&,error&) noexcept;
 
-} // namespace ogi_phylo::rs_context_detail
+} // namespace matsen::rs_context_detail

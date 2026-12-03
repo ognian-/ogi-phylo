@@ -3,7 +3,7 @@
 #include "rs_local_endpoint_decode_internal.hpp"
 #include "rs_local_experiment_internal.hpp"
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 namespace {
 constexpr uint64_t payload_version=2,prepared_payload_version=3,continued_payload_version=4;
 constexpr uint64_t enrichment_payload_version=5,enrichment_continued_version=6,enrichment_cells_count=19;
@@ -857,4 +857,4 @@ bool refinement_payload(codec io,refinement_state& value,const values& model,con
   if(!finish_copies(cursor.memory,copies,report,err)){report.completed=false;return false;}
   return done;
 }
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail

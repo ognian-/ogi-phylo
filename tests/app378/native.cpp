@@ -1,5 +1,5 @@
 #include "fixture.hpp"
-namespace t=app378;using namespace ogi_phylo;
+namespace t=app378;using namespace matsen;
 namespace {
 void no_continuation(t::fixture& f,rs_local_query_basis basis,uint64_t query,uint64_t joint,uint64_t old,uint64_t target,uint64_t cap){const auto before=t::inspect(f.owner);rs_local_continuation_metrics m{};error e{};A378(!f.owner.admit_prepared_continuation(basis,query,joint,old,target,cap,m,e)&&!m.published);t::same_domain(before,t::inspect(f.owner));}
 void bank_equal(const rs_local_prepared_metrics& a,const rs_local_prepared_metrics& z){A378(a.terminal_attempt==z.terminal_attempt&&a.terminal_count==z.terminal_count);if(a.terminal_attempt||a.terminal_count)A378(a.terminal_part==z.terminal_part);for(uint64_t n=0;n<a.terminal_count;++n){const auto& x=a.terminal[n];const auto& y=z.terminal[n];A378(x.declaration==y.declaration&&x.seed_identity==y.seed_identity&&x.generator_seed==y.generator_seed&&x.generator_depth==y.generator_depth&&x.generator_next_rng==y.generator_next_rng&&x.generator_draws==y.generator_draws&&x.generator_edits==y.generator_edits&&x.members==y.members&&x.key_words==y.key_words&&x.total==y.total&&x.ua==y.ua&&x.seed_kind==y.seed_kind&&x.stop==y.stop);}}

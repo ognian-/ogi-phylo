@@ -1,6 +1,6 @@
 #include "rs_joint_profiles.hpp"
 
-namespace ogi_phylo::rs_joint_detail {
+namespace matsen::rs_joint_detail {
 namespace {
 bool finite_response(const rs_envelope_detail::message& value,error& err,uint64_t class_id) noexcept {
   if(!value.states||value.states>15||value.minimum==rs_envelope_infinity||
@@ -235,4 +235,4 @@ bool profiles::finish(rs_envelope_detail::meter& work,rs_joint_metrics& report) 
   alternatives_=buffer<profile_alternative>{memory_,true};index_=buffer<uint64_t>{memory_,true};
   return work.take(0);
 }
-} // namespace ogi_phylo::rs_joint_detail
+} // namespace matsen::rs_joint_detail

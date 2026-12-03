@@ -13,7 +13,7 @@
 #include <fcntl.h>
 #include <errno.h>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 namespace local=rs_local_contributor_detail;
 namespace conditional=rs_conditional_chart_detail;
@@ -850,4 +850,4 @@ bool rs_local_domain::restore_selected(const char* path,rs_local_domain_budgets 
   report.carrier.completed=report.carrier.verified=true;
   report.completed=report.published=report.restored=true;return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

@@ -1,6 +1,6 @@
 #include "fixtures.hpp"
 #include <new>
-#include <ogi_phylo/dag_fitch_chart_extension.hpp>
+#include <larch3/dag_fitch_chart_extension.hpp>
 namespace {
 using namespace grammar_fragment_test;
 struct usage{uint64_t current,peak,allocations,copies;};

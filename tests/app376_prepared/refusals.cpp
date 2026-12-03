@@ -1,5 +1,5 @@
 #include "fixture.hpp"
-namespace t=prep376;namespace fault=app370_fault;using namespace ogi_phylo;
+namespace t=prep376;namespace fault=app370_fault;using namespace matsen;
 namespace {
 void unchanged(t::fixture& f,const rs_local_domain_metrics& before){t::old::canonical(before,t::inspect(f.owner));t::verify(f);}
 void close_if_open(t::fixture& f){if(t::prepared(f.owner).open)t::discard(f);A376(!f.memory.context.current()&&!f.memory.scratch.current());}

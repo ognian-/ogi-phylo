@@ -5,7 +5,7 @@
 
 namespace c=app385_measure_client;namespace tr=app385_measurement;
 namespace lang=app385_measure_language;namespace sel=app385_measure_selection;
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 bool no_existing_output(const char* path,error& e){struct stat st{};if(!::lstat(path,&st))return fail(e,errc::io,0,"output exists; choose a new explicit prefix");return errno==ENOENT||fail(e,errc::io,0,"cannot inspect explicit output path");}
 void selection_report(const char* phase,const sel::report& s){c::begin(phase);c::n("complete",s.complete);c::n("measurement_work",s.work);c::n("work_limit",s.work_limit);c::n("names_bytes",s.names_bytes);c::n("selected_leaves",s.selected_leaves);c::n("carrier_cut",s.carrier_cut);c::end();}

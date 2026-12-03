@@ -3,7 +3,7 @@
 // constructs expectations. Ordinary pc=nc=0 is an explicit baseline-only policy.
 #include "automatic_rounds_drift_fixture.hpp"
 namespace repeated_drift_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace dt=automatic_rounds_drift_test;namespace rf=weighted_refresh_test;
 namespace wt=radius_walk_test;namespace cp=checkpoint_test;namespace ac=all_collect_test;
 // Random proposals alone admit a binary sibling regraft. The default pure

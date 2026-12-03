@@ -1,7 +1,7 @@
-#include <ogi_phylo/graph.hpp>
-#include <ogi_phylo/input.hpp>
-#include <ogi_phylo/merge.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/graph.hpp>
+#include <larch3/input.hpp>
+#include <larch3/merge.hpp>
+#include <larch3/save_native.hpp>
 #include <ogi/parse_decimal_u64.hpp>
 #include "spr_cli.hpp"
 #include "sampling_cli.hpp"
@@ -14,7 +14,7 @@
 #include <sys/resource.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 bool number(const char* input, uint64_t& result) {
   if (!input || !*input) return false;

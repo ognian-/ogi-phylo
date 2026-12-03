@@ -1,9 +1,9 @@
 #pragma once
 // SOURCE-BLIND Original mathematical oracle. No new consumer API is assumed.
 #include "closed/app386_original/fixture.hpp"
-#include <ogi_phylo/rs_induced_grammar.hpp>
+#include <larch3/rs_induced_grammar.hpp>
 namespace rich_original {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace b=app386;namespace old=app385;namespace math=app385_oracle;
 template<class T>using list=b::sequence<T>;
 using key=list<uint64_t>;using language=list<key>;

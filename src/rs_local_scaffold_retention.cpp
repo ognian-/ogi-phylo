@@ -1,6 +1,6 @@
 #include "rs_local_scaffold_retention_internal.hpp"
 
-namespace ogi_phylo::rs_local_scaffold_detail {
+namespace matsen::rs_local_scaffold_detail {
 namespace {
 bool copy_key(buffer<uint64_t>& out,ogi::span<const uint64_t> key,memory_budget& memory,
     rs_context_detail::meter& work) noexcept {
@@ -57,4 +57,4 @@ bool descriptor_bank::consider(ogi::span<const uint64_t> key,score value,uint64_
   if(grows){++count;memory_.note_copy(sizeof(count));}
   return true;
 }
-} // namespace ogi_phylo::rs_local_scaffold_detail
+} // namespace matsen::rs_local_scaffold_detail

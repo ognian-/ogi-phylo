@@ -3,7 +3,7 @@
 #include "rs_fold_internal.hpp"
 #include "rs_envelope_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 bool rs_context::envelopes_candidate_slot(const rs_fold& candidate,uint64_t partition,uint64_t slot,
     memory_budget& query,rs_envelope_limits limits,buffer<rs_context_envelope_row>& rows,
     rs_context_envelope_metrics& report,error& err) const noexcept {
@@ -90,4 +90,4 @@ bool rs_context::envelopes_candidate_slot(const rs_fold& candidate,uint64_t part
   if(completed){if(limits.retain_rows)rows=static_cast<buffer<rs_context_envelope_row>&&>(ready);else rows.clear();report.rows_retained=limits.retain_rows;}
   return completed;
 }
-} // namespace ogi_phylo
+} // namespace matsen

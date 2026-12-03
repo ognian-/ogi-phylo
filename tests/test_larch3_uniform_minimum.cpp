@@ -1,13 +1,13 @@
 #include "uniform_minimum_fixture.hpp"
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/sampling_view.hpp>
-#include <ogi_phylo/working_fitch.hpp>
-#include <ogi_phylo/save_native.hpp>
-#include <ogi_phylo/input.hpp>
+#include <larch3/sampling_view.hpp>
+#include <larch3/working_fitch.hpp>
+#include <larch3/save_native.hpp>
+#include <larch3/input.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace ut=uniform_minimum_test;namespace mt=minimum_test;
 namespace {
 int failures{};void check(bool good,int line){if(!good){fprintf(stderr,"full minimum uniform science assertion at %d\n",line);++failures;}}

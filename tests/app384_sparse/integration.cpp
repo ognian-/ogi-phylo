@@ -1,5 +1,5 @@
 #include "integration_fixture.hpp"
-namespace t=app384_sparse_integration;using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+namespace t=app384_sparse_integration;using namespace matsen;using namespace matsen::larch3;
 namespace {
 struct source_image {
  app384_exact::image complete;

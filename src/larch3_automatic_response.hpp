@@ -3,8 +3,8 @@
 #include <ogi/magic/cstdint.hpp>
 #include <stdio.h>
 
-namespace ogi_phylo { struct working_fitch_index_metrics; }
-namespace ogi_phylo::larch3 {
+namespace matsen { struct working_fitch_index_metrics; }
+namespace matsen::larch3 {
 struct resident_merger_auto_rounds_report;
 struct resident_merger_auto_best_report;
 struct automatic_round_options;

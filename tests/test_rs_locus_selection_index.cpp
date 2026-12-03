@@ -4,7 +4,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace q=locus_selection_index_test;
 namespace t=rs_sampled_round_test;

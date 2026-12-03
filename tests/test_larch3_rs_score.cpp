@@ -1,11 +1,11 @@
 #include "rs_tree_fixture.hpp"
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/larch3.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/larch3.hpp>
+#include <larch3/save_native.hpp>
 #include <stdlib.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 constexpr uint64_t mib=uint64_t{1}<<20;
 [[noreturn]] void failed(const char* expression,int line){fprintf(stderr,"RS authored command:%d %s\n",line,expression);abort();}

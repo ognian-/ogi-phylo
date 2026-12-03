@@ -1,6 +1,6 @@
 # Proposed only. Root reviews and locally commits all independent originals
 # before installing registration/configuring/building/running this fragment.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   add_executable(test_app368_local_domain_archive
     tests/app368/test_local_domain_archive.cpp
     tests/app368/io_fault.cpp)

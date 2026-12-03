@@ -1,6 +1,6 @@
 #include "native_context_checked.hpp"
 #include "native_context_search_internal.hpp"
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 namespace {
 struct phase {uint64_t& out;const uint64_t& spent;uint64_t before;~phase(){out+=spent-before;}};
 bool finite(uint64_t value) noexcept {return value&&value!=none;}
@@ -121,4 +121,4 @@ bool prepare_context_active(state* const* states,size_t count,uint64_t baseline,
   report.profile_ready=profiles&&sink_live&&profile_rows==report.active_classes;
   return finish_context_outside(states,count,baseline,work);
 }
-} // namespace ogi_phylo::native_context_detail
+} // namespace matsen::native_context_detail

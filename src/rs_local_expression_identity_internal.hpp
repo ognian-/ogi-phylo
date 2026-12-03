@@ -1,10 +1,10 @@
 #pragma once
-#include <ogi_phylo/rs_fold.hpp>
+#include <larch3/rs_fold.hpp>
 
-namespace ogi_phylo::rs_local_contributor_detail {struct expression_bank;}
-namespace ogi_phylo::rs_envelope_detail {struct meter;}
+namespace matsen::rs_local_contributor_detail {struct expression_bank;}
+namespace matsen::rs_envelope_detail {struct meter;}
 
-namespace ogi_phylo::rs_local_expression_identity_detail {
+namespace matsen::rs_local_expression_identity_detail {
 // Synchronous structural proof for one already validated expression bank and
 // one rooted, fixed current tree. POSTORDER comes from the checked current
 // traversal; all borrowed sources/providers outlive this lexical owner.

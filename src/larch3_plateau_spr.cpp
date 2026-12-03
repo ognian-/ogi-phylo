@@ -14,7 +14,7 @@
 #include <ogi/platform/affinity.hpp>
 #include <ogi/pthread/thread.hpp>
 
-namespace ogi_phylo::larch3::plateau {
+namespace matsen::larch3::plateau {
 namespace {
 constexpr uint64_t second=1000000000, mib=uint64_t{1}<<20, gib=uint64_t{1}<<30;
 constexpr uint64_t first_radius=2, max_radius=128, lead_seed=2718;
@@ -617,4 +617,4 @@ bool run_plateau_spr(workspace& workspace,plateau_owner& owner,const plateau_spr
   if(!saved&&ran)err=publication;
   return ran&&saved;
 }
-} // namespace ogi_phylo::larch3::plateau
+} // namespace matsen::larch3::plateau

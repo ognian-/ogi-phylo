@@ -3,7 +3,7 @@
 // The author has not opened either current header body.
 #include "rs_local_endpoint_context_internal.hpp"
 #include "rs_locus_trajectory_internal.hpp"
-namespace q=app367;using namespace ogi_phylo;
+namespace q=app367;using namespace matsen;
 namespace {
 uint64_t pairs{},root_pairs{},left{},right{},partition_changes{},nonzero_ua{},ambiguous_minima{},discarded{},genuine{},duplicate{},runs{},raw_checks{},component_runs{},compact_roots{},component_donors{};
 // Holding these exact distinct member-function types rejects overload/default

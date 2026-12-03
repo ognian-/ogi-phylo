@@ -1,7 +1,7 @@
 // Independent concrete-observation RS consumer Original. No private cache,
 // per-candidate producer journal, typed-slice helper or layout is inspected.
 #include "fixture.hpp"
-#include <ogi_phylo/rs_spr.hpp>
+#include <larch3/rs_spr.hpp>
 
 namespace app389_rs {
 using namespace app388;

@@ -2,7 +2,7 @@
 
 #include "rs_context_internal.hpp"
 
-namespace ogi_phylo::rs_local_nni_detail {
+namespace matsen::rs_local_nni_detail {
 struct edge {uint64_t child{};};
 struct patterns {
   ogi::span<const uint64_t> active{};
@@ -43,4 +43,4 @@ class responses {
   uint64_t candidate_total(uint64_t edge_ordinal,uint64_t swap) const noexcept;
   uint64_t candidate_ua(uint64_t edge_ordinal,uint64_t swap) const noexcept;
 };
-} // namespace ogi_phylo::rs_local_nni_detail
+} // namespace matsen::rs_local_nni_detail

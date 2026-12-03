@@ -1,7 +1,7 @@
 #include "rs_root_completion.hpp"
 #include "rs_attached_minimum.hpp"
 
-namespace ogi_phylo::rs_joint_detail {
+namespace matsen::rs_joint_detail {
 bool root_completion::prepare(uint64_t classes,uint64_t width,rs_envelope_detail::meter& work,rs_joint_metrics& report) noexcept {
   const auto begin=work.work,bytes=memory_.scratch_current();
   const bool prepared=[&]() noexcept {
@@ -120,4 +120,4 @@ bool root_completion::assess(uint64_t processed,uint64_t conditioned,uint64_t ve
   result.skipped_classes=classes_-processed;result.skipped_tiles=tiles_-tile;result.nonimproving=true;
   return true;
 }
-} // namespace ogi_phylo::rs_joint_detail
+} // namespace matsen::rs_joint_detail

@@ -1,11 +1,11 @@
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include "larch3_workspace_detail.hpp"
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
-#include <ogi_phylo/larch3_grammar_union_trace.hpp>
+#if !defined(LARCH3_PUBLIC_RELEASE)
+#include <larch3/larch3_grammar_union_trace.hpp>
 #include "larch3_workspace_run.hpp"
 #endif
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 using detail::add;
 using detail::copy_name;
@@ -38,7 +38,7 @@ workspace::~workspace() { clear(); }
 void workspace::clear() noexcept {
   // Stop/join execution and retire every borrower before its graph/budget.
   clear_native_chart_session();
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   clear_rs_local_domain();
   clear_rs_chart_session();
   clear_rs_chart_builder();
@@ -48,26 +48,26 @@ void workspace::clear() noexcept {
   clear_rs_part_bank();
 #endif
   clear_merger();
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   if (run_) { run_->~run_owner(); memory_->deallocate(run_); run_ = nullptr; }
   if (run_generation_ != __UINT64_MAX__) ++run_generation_;
 #endif
   for (auto& object : objects_) {
     if (object.value) { object.value->~graph(); memory_->deallocate(object.value); object.value = nullptr; }
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
     if (object.fold) { object.fold->~rs_fold(); memory_->deallocate(object.fold); object.fold = nullptr; }
 #endif
     if (object.private_budget && object.kind != object_kind::rs_fold) {
       object.private_budget->~memory_budget(); memory_->deallocate(object.private_budget); object.private_budget = nullptr;
     }
     object.private_budget = nullptr;
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
     object.search_cursor = {};
 #endif
     object.name[0] = 0; object.load_number = 0; object.kind = object_kind::loaded_dag;
     object.generation = detail::next_graph_generation(object.generation);
   }
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   reclaim_rs_budgets();
 #endif
 }
@@ -78,12 +78,12 @@ bool workspace::graph_slot(const char* name, uint32_t& slot, error& err,bool nee
   if (!valid_name(name)) return fail(err, errc::malformed, 0, "invalid object name (identifier, at most 63 bytes)");
   if(native_chart_name_is(name))
     return fail(err,errc::invalid_graph,0,"name is occupied by a native chart session");
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   if (rs_local_domain_name() && same_text(rs_local_domain_name(), name)) return fail(err,errc::invalid_graph,0,"name is occupied by a local RS domain");
   if (run_ && same_text(run_->name, name)) return fail(err, errc::invalid_graph, 0, "name is occupied by a retained search");
 #endif
   if (merger_name() && same_text(merger_name(), name)) return fail(err, errc::invalid_graph, 0, "name is occupied by a retained merger");
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   if (rs_part_bank_name() && same_text(rs_part_bank_name(), name)) return fail(err, errc::invalid_graph, 0, "name is occupied by an RS part bank");
   if (rs_spr_session_name() && same_text(rs_spr_session_name(), name)) return fail(err, errc::invalid_graph, 0, "name is occupied by an RS SPR session");
   if (rs_local_spr_session_name() && same_text(rs_local_spr_session_name(), name)) return fail(err,errc::invalid_graph,0,"name is occupied by a local SPR session");
@@ -119,20 +119,20 @@ const graph* workspace::graph_view(object_handle handle, error& err) const noexc
 uint64_t workspace::reserved_bytes() const noexcept {
   uint64_t result = memory_->limit();
   for (const auto& object : objects_) if (object.value && object.private_budget && !add(result, object.private_budget->limit())) return __UINT64_MAX__;
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   for (const auto* holder = rs_budgets_; holder; holder = holder->next)
     if (!add(result, holder->budget.limit())) return __UINT64_MAX__;
   if (run_ && !add(result, run_->reservation)) return __UINT64_MAX__;
 #endif
   if (!add(result, merger_reserved_bytes())) return __UINT64_MAX__;
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   if (!add(result, rs_part_bank_reserved_bytes())) return __UINT64_MAX__;
   if (!add(result, rs_spr_session_reserved_bytes())) return __UINT64_MAX__;
   if (!add(result, rs_descent_session_reserved_bytes())) return __UINT64_MAX__;
   if (!add(result, rs_chart_session_reserved_bytes())) return __UINT64_MAX__;
 #endif
   if (!add(result, native_chart_session_reserved_bytes())) return __UINT64_MAX__;
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   if (options_.grammar_union_trace && !add(result,options_.grammar_union_trace->reserved_bytes()))
     return __UINT64_MAX__;
 #endif
@@ -141,7 +141,7 @@ uint64_t workspace::reserved_bytes() const noexcept {
 bool workspace::admission(uint64_t extra, bool replacing_run, error& err) const noexcept {
   auto planned = reserved_bytes();
   if (planned == __UINT64_MAX__) return fail(err, errc::overflow, 0, "workspace aggregate reservation overflow");
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   if (replacing_run && run_) planned -= run_->reservation;
 #else
   (void)replacing_run;
@@ -152,7 +152,7 @@ bool workspace::admission(uint64_t extra, bool replacing_run, error& err) const 
 uint64_t workspace::owned_bytes() const noexcept {
   uint64_t result = memory_->current();
   for (const auto& object : objects_) if (object.value && object.private_budget && !add(result, object.private_budget->current())) return __UINT64_MAX__;
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   for (const auto* holder = rs_budgets_; holder; holder = holder->next)
     if (!add(result, holder->budget.current())) return __UINT64_MAX__;
   if (run_) {
@@ -164,7 +164,7 @@ uint64_t workspace::owned_bytes() const noexcept {
   }
 #endif
   if (!add(result, merger_owned_bytes())) return __UINT64_MAX__;
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   if (!add(result, rs_part_bank_owned_bytes())) return __UINT64_MAX__;
   if (!add(result, rs_spr_session_owned_bytes())) return __UINT64_MAX__;
   if (!add(result, rs_descent_session_owned_bytes())) return __UINT64_MAX__;
@@ -176,7 +176,7 @@ uint64_t workspace::owned_bytes() const noexcept {
 uint64_t workspace::owned_peak_bytes() const noexcept {
   uint64_t result = memory_->peak();
   for (const auto& object : objects_) if (object.value && object.private_budget && !add(result, object.private_budget->peak())) return __UINT64_MAX__;
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   for (const auto* holder = rs_budgets_; holder; holder = holder->next)
     if (!add(result, holder->budget.peak())) return __UINT64_MAX__;
   if (run_) {
@@ -186,7 +186,7 @@ uint64_t workspace::owned_peak_bytes() const noexcept {
         !add(result, metrics.owned_peak_upper_bound_bytes - source_peak)) return __UINT64_MAX__;
   }
 #endif
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   if (!add(result, rs_part_bank_peak_bytes()) || !add(result, rs_spr_session_peak_bytes()) ||
       !add(result,rs_descent_session_peak_bytes()) || !add(result,rs_chart_session_peak_bytes()))
     return __UINT64_MAX__;
@@ -208,7 +208,7 @@ bool workspace::list_objects(workspace_snapshot& result, error& err) const noexc
       row.nodes = object.value->nodes.size(); row.edges = object.value->edges.size();
       row.mutations = object.value->mutations.size();
     }
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
     else {
       const auto& fold = object.fold->metrics();
       row.nodes = fold.nodes; row.edges = fold.alternatives;
@@ -223,7 +223,7 @@ bool workspace::list_objects(workspace_snapshot& result, error& err) const noexc
         return fail(err, errc::overflow, 0, "workspace private inventory accounting overflow");
     }
   }
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   // Immutable RS backing budgets are unique owners, independent of how many
   // named aliases currently refer to them (including no named source slot).
   for (const auto* holder = rs_budgets_; holder; holder = holder->next)
@@ -252,7 +252,7 @@ bool workspace::list_objects(workspace_snapshot& result, error& err) const noexc
        !add(snapshot.private_reserved_bytes,native_chart_session_reserved_bytes()))
       return fail(err,errc::overflow,0,"workspace native chart inventory accounting overflow");
   }
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   if (rs_part_bank_name()) {
     rs_part_bank_stats bank{};
     if (!inspect_rs_part_bank({part_bank_generation_,this},bank,err)) return false;
@@ -313,7 +313,7 @@ bool workspace::save_graph(object_handle handle, const char* path, memory_budget
   size_t length{}; while (length < 4096 && path[length]) ++length;
   if (length == 4096) return fail(err, errc::resource_limit, 0, "save path exceeds 4095 bytes");
   bool aliases_workspace = &writer == memory_;
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   aliases_workspace = aliases_workspace || (run_ && &writer == &run_->controller);
 #endif
   if (aliases_workspace)
@@ -327,7 +327,7 @@ bool workspace::save_graph(object_handle handle, const char* path, memory_budget
     return fail(err, errc::overflow, 0, "save writer aggregate reservation overflow");
   if (reservation > snapshot.aggregate_limit_bytes)
     return fail(err, errc::resource_limit, 0, "save writer limit exceeds remaining aggregate capacity");
-#if defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if defined(LARCH3_PUBLIC_RELEASE)
   return save_native_bounded_atomic(*value, path, options_.input.max_input_bytes, writer, err, metrics);
 #else
   // The existing writer acquires bounded private scratch before O_EXCL creation
@@ -369,7 +369,7 @@ bool workspace::drop_graph(object_handle handle, error& err) noexcept {
   if (!graph_view(handle, err)) return false;
   if(native_chart_source_is(handle))
     return fail(err,errc::invalid_graph,0,"graph is a retained native chart source; chart_end before drop");
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   if (run_ && run_->source.owner == this && run_->source.slot == handle.slot && run_->source.generation == handle.generation)
     return fail(err, errc::invalid_graph, 0, "graph is a retained search source; retire that run before drop");
 #endif
@@ -381,7 +381,7 @@ bool workspace::drop_graph(object_handle handle, error& err) noexcept {
   }
   object.name[0] = 0; object.load_number = 0; object.kind = object_kind::loaded_dag;
   object.generation = detail::next_graph_generation(object.generation);
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   reclaim_rs_budgets();
 #endif
   return true;
@@ -522,4 +522,4 @@ bool workspace::fitch_trees(const resident_fitch_request* requested, size_t coun
   report.controller = fitch_budget(controller);
   return succeeded;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

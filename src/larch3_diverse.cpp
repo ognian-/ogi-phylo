@@ -1,8 +1,8 @@
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include "larch3_workspace_detail.hpp"
 #include "staged_graph_output.hpp"
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 struct timer {
   uint64_t& elapsed;uint64_t start{clock_ns()};
@@ -148,4 +148,4 @@ bool workspace::sample_diverse_trees(const char* prefix,object_handle source_han
   for(size_t i=0;i<selected;++i)outputs[i]=committed[i];
   return true;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

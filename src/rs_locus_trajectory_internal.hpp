@@ -1,12 +1,12 @@
 #pragma once
-#include <ogi_phylo/rs_local_spr_search.hpp>
+#include <larch3/rs_local_spr_search.hpp>
 
-namespace ogi_phylo::rs_local_spr_execution_detail {struct pool;}
-namespace ogi_phylo::rs_local_endpoint_detail {class context_profile;}
-namespace ogi_phylo::rs_local_contributor_detail {struct backing_record;}
-namespace ogi_phylo::rs_local_contributor_detail {class collection;struct endpoint;}
+namespace matsen::rs_local_spr_execution_detail {struct pool;}
+namespace matsen::rs_local_endpoint_detail {class context_profile;}
+namespace matsen::rs_local_contributor_detail {struct backing_record;}
+namespace matsen::rs_local_contributor_detail {class collection;struct endpoint;}
 
-namespace ogi_phylo::rs_locus_trajectory_detail {
+namespace matsen::rs_locus_trajectory_detail {
 // Synchronous invocation-local pin only. Never serialized or accepted from an
 // application caller; the producer fills it after an actual complete score.
 struct seed_witness {rs_fold source;rs_score_metrics verification{};};
@@ -39,4 +39,4 @@ struct access {
   static bool materialize_structural(const rs_local_spr&,const rs_local_contributor_detail::endpoint&,
       rs_fold&,const load_options&,rs_context_limits,rs_joint_metrics&,uint64_t& work,bool& cancelled,error&) noexcept;
 };
-} // namespace ogi_phylo::rs_locus_trajectory_detail
+} // namespace matsen::rs_locus_trajectory_detail

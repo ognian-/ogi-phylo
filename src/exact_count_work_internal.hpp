@@ -1,10 +1,10 @@
 #pragma once
 
-#include <ogi_phylo/base.hpp>
+#include <larch3/base.hpp>
 #include <ogi/owned_natural.hpp>
 #include <ogi/coro/stop_token.hpp>
 
-namespace ogi_phylo::exact_count_work_detail {
+namespace matsen::exact_count_work_detail {
 
 enum class work_failure {
   none, cancelled, work_limit, copy_overflow, growth_overflow,
@@ -93,4 +93,4 @@ class storage_call {
   }
 };
 
-} // namespace ogi_phylo::exact_count_work_detail
+} // namespace matsen::exact_count_work_detail

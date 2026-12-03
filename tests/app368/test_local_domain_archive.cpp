@@ -9,12 +9,12 @@
 #include "io_values.hpp"
 #include "io_wire.hpp"
 #include "io_outside.hpp"
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include <errno.h>
 #include <inttypes.h>
 
-namespace q=app368;namespace io=app368_io;namespace l=ogi_phylo::larch3;
-using namespace ogi_phylo;
+namespace q=app368;namespace io=app368_io;namespace l=matsen::larch3;
+using namespace matsen;
 namespace {
 uint64_t saves{},restores{},refusals{},wire_refusals{},whole_checks{},workspace_cases{};
 const char* mutation_label="none";

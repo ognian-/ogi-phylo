@@ -1,7 +1,7 @@
 #include "bootstrap_fixture.hpp"
 #include "app368/app368_fixture.hpp"
 namespace q=app372_bootstrap;
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 void selected_policy(){
   error e{};const auto p=q::policy(16);

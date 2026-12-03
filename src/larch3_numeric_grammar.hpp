@@ -2,7 +2,7 @@
 
 #include <ckit/grammar.hpp>
 
-namespace ogi_phylo::larch3::numeric_grammar {
+namespace matsen::larch3::numeric_grammar {
 using namespace ckit::grammar;
 
 enum class arithmetic_action : uint16_t { add, subtract, multiply };
@@ -56,4 +56,4 @@ inline constexpr operand_semantic_description numeric_operand_meanings{
   numeric_operand_rules,3,numeric_operand_bindings,3
 };
 
-} // namespace ogi_phylo::larch3::numeric_grammar
+} // namespace matsen::larch3::numeric_grammar

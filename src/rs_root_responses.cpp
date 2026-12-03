@@ -1,7 +1,7 @@
 #include "rs_root_responses.hpp"
 #include <ogi/fallible_sort_u64.hpp>
 
-namespace ogi_phylo::rs_joint_detail {
+namespace matsen::rs_joint_detail {
 bool root_responses::prepare(const rs_envelope_detail::query& grammar,const rs_envelope_detail::node& root,
     uint64_t classes,uint64_t width,uint64_t cell_limit,rs_envelope_detail::meter& work,rs_joint_metrics& report) noexcept {
   const auto begin=work.work,bytes_begin=memory_.scratch_current();
@@ -110,4 +110,4 @@ bool root_responses::remember(uint64_t first,uint64_t count,uint64_t stride,
   }();
   report.response_work+=work.work-begin;return retained;
 }
-} // namespace ogi_phylo::rs_joint_detail
+} // namespace matsen::rs_joint_detail

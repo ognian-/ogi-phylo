@@ -1,8 +1,8 @@
 #include "rs_tree_fixture.hpp"
-#include <ogi_phylo/rs_tree.hpp>
+#include <larch3/rs_tree.hpp>
 #include <stdlib.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 using namespace rs_tree_test;
 constexpr uint64_t mib=uint64_t{1}<<20;

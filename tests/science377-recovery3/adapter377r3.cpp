@@ -6,11 +6,11 @@
 // Public declarations/documents and CLOSED <=Science376 originals only.
 // The old checkpoint/history is separate; only its explicit paid W/P prefix
 // enters this fresh experiment. No producer/private source or ELF consulted.
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/rs_local_refinement.hpp>
-#include <ogi_phylo/rs_local_prepared_refinement.hpp>
-#include <ogi_phylo/input.hpp>
-#include <ogi_phylo/graph.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/rs_local_refinement.hpp>
+#include <larch3/rs_local_prepared_refinement.hpp>
+#include <larch3/input.hpp>
+#include <larch3/graph.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,7 +28,7 @@ namespace old375=closed_science376_original::science375;
 namespace old376=closed_science376_original::science376v3;
 
 namespace science377r3 {
-using namespace ogi_phylo;
+using namespace matsen;
 using old371::begin;using old371::n;using old371::end;using old371::bad;using old371::reject;using old371::path;
 using old375::text;using old375::funding;
 constexpr uint64_t GiB=uint64_t{1}<<30,none=~uint64_t{};

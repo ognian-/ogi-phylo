@@ -1,11 +1,11 @@
 #pragma once
 
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/sampling.hpp>
 #include <ogi/owned_aligned_region.hpp>
 #include <ogi/coro/task_scope.hpp>
 #include <ogi/thread_pool.hpp>
 
-namespace ogi_phylo::sampling_executor_detail {
+namespace matsen::sampling_executor_detail {
 struct job_traits : ogi::planned_io_trait {
   static constexpr ogi::error_kind error_mode = ogi::error_kind::fail_fast;
 };
@@ -21,9 +21,9 @@ struct runtime_plan {
   ogi::resource_requirements pool{}, frames{}, scope{};
   uint64_t pool_payload{}, frame_payload{}, scope_payload{};
 };
-} // namespace ogi_phylo::sampling_executor_detail
+} // namespace matsen::sampling_executor_detail
 
-namespace ogi_phylo {
+namespace matsen {
 struct sampling_executor_impl {
   using pool_type = sampling_executor_detail::pool_type;
   memory_budget& controller;
@@ -41,4 +41,4 @@ struct sampling_executor_impl {
   ~sampling_executor_impl() { if (pool) pool->~pool_type(); }
   bool prepare(error&) noexcept;
 };
-} // namespace ogi_phylo
+} // namespace matsen

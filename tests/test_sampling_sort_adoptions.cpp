@@ -1,15 +1,15 @@
 // Independent C300 original: frozen public contracts and closed C299 fixtures.
 // No selected producer implementation supplies an oracle or a private hook.
-#include <ogi_phylo/diverse_sampling.hpp>
-#include <ogi_phylo/sampling.hpp>
-#include <ogi_phylo/sampling_view.hpp>
+#include <larch3/diverse_sampling.hpp>
+#include <larch3/sampling.hpp>
+#include <larch3/sampling_view.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "fitch_fixture.hpp"
 
 namespace {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib = uint64_t{1} << 20;
 constexpr uint64_t none = __UINT64_MAX__;
 const char* stage = "setup";

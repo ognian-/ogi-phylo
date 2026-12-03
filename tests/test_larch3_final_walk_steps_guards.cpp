@@ -6,14 +6,14 @@
 #include "../src/larch3_checkpoint_response.hpp"
 #include "../src/larch3_fanout_response.hpp"
 #include "../src/larch3_resume_response.hpp"
-#include <ogi_phylo/larch3.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/larch3.hpp>
+#include <larch3/save_native.hpp>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace fc=final_context_test;namespace gd=larch3::grammar_detail;
 namespace {
 constexpr uint64_t mib=uint64_t{1}<<20;

@@ -1,9 +1,9 @@
 #pragma once
-#include <ogi_phylo/dag_fitch_chart.hpp>
+#include <larch3/dag_fitch_chart.hpp>
 #include <ogi/io/stdio_row.hpp>
 #include <stdio.h>
 
-namespace ogi_phylo::larch3::detail {
+namespace matsen::larch3::detail {
 inline const char* chart_phase_name(dag_fitch_chart_phase phase) noexcept {
   switch(phase){
     case dag_fitch_chart_phase::unavailable:return "unavailable";case dag_fitch_chart_phase::seed:return "seed";
@@ -53,4 +53,4 @@ inline bool chart_seed_fields(ogi::io::stdio_row& row,const dag_fitch_chart_limi
   for(const auto& f:fields)if(!chart_seed_field(row,prefix,f.name,f.value))return false;
   return true;
 }
-} // namespace ogi_phylo::larch3::detail
+} // namespace matsen::larch3::detail

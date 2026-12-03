@@ -1,5 +1,5 @@
 #include "session_fixture.hpp"
-#include <ogi_phylo/scored_spr_session.hpp>
+#include <larch3/scored_spr_session.hpp>
 #include <ogi/atomic.hpp>
 #include <pthread.h>
 #include <sched.h>

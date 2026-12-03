@@ -1,8 +1,8 @@
 #include "sampling_executor_core.hpp"
 #include "radius_spr_optimizer_internal.hpp"
-#include <ogi_phylo/sampling_spr.hpp>
+#include <larch3/sampling_spr.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 using sampling_executor_detail::add;
 using sampling_executor_detail::job_traits;
@@ -181,4 +181,4 @@ bool sampling_executor::run_radius_spr_optimizer(radius_spr_optimizer_job& job,e
   return radius_spr_optimizer_detail::run(*this,*impl_->options.memory,impl_->options.aggregate_owned_bytes,
     impl_->capacity,impl_->options.cancellation,job,err);
 }
-} // namespace ogi_phylo
+} // namespace matsen

@@ -1,5 +1,5 @@
 #include "fixture.hpp"
-namespace t=prep376;using namespace ogi_phylo;
+namespace t=prep376;using namespace matsen;
 namespace {
 void retained(const t::fixture& f){const auto values=t::language(f);t::distinct(values);const auto admissible=t::legal_keys(f.source,f.protected_pair);
  for(unsigned i=0;i<values.count;++i){A376(t::closed::contains(admissible,values.local[i]));const auto whole=t::closed::replace_part(f.source,values.local[i]);const auto truth=t::math::score(whole,f.observations);

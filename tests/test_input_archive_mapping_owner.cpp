@@ -1,5 +1,5 @@
-#include <ogi_phylo/input.hpp>
-#include <ogi_phylo/rs_spr.hpp>
+#include <larch3/input.hpp>
+#include <larch3/rs_spr.hpp>
 #include "rs_spr_batch_fixture.hpp"
 #include <errno.h>
 #include <fcntl.h>
@@ -13,7 +13,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 #define CHECK(x) do{if(!(x)){fprintf(stderr,"input/archive ownership:%d %s\n",__LINE__,#x);abort();}}while(false)
 constexpr uint64_t mib=uint64_t{1}<<20;
@@ -112,7 +112,7 @@ void transports_and_codec(){
   memory_budget fifo_memory{18};{input_source s;CHECK(s.open(fifo,{.max_input_bytes=4,.max_spool_bytes=4,.buffer_bytes=2},fifo_memory,e));view(s,binary,4);metrics(s,4,true,false);}int waited{};CHECK(waitpid(child,&waited,0)==child&&WIFEXITED(waited)&&!WEXITSTATUS(waited));CHECK(!unlink(fifo)&&!rmdir(directory));drained(fifo_memory);CHECK(fifo_memory.peak()==18&&fifo_memory.allocation_count()==1&&!fifo_memory.tracked_copy_bytes());
   uint8_t encoded[96]{};const auto first=gzip(encoded,binary,4);constexpr uint8_t tail[]{'E',0};const auto second=gzip(encoded+first,tail,2);constexpr uint8_t joined[]{'A',0,255,'D','E',0};
   input.bytes(encoded,first+second);
-#ifdef OGI_PHYLO_ZLIB
+#ifdef LARCH3_ZLIB
   for(unsigned from_stdin=0;from_stdin<2;++from_stdin){memory_budget memory{mib};
     if(from_stdin){standard_input stdin_owner{encoded,first+second};{input_source s;CHECK(s.open("-",{.max_input_bytes=96,.max_spool_bytes=6,.buffer_bytes=2},memory,e));view(s,joined,6);metrics(s,6,true,true);CHECK(s.metrics().source_bytes==first+second&&s.metrics().codec_peak_bytes);}}
     else {input_source s;CHECK(s.open(input.path,{.max_input_bytes=96,.max_spool_bytes=6,.buffer_bytes=2},memory,e));view(s,joined,6);metrics(s,6,true,true);CHECK(s.metrics().source_bytes==first+second&&s.metrics().codec_peak_bytes);}drained(memory);

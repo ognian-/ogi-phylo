@@ -3,8 +3,8 @@
 
 namespace {
 namespace t=rs_sampled_round_test;
-namespace l=ogi_phylo::larch3;
-using namespace ogi_phylo;
+namespace l=matsen::larch3;
+using namespace matsen;
 constexpr uint64_t mib=t::mib,none=t::none;
 #define CHECK(x) SAMPLED_CHECK(x)
 bool same(l::rs_fold_handle a,l::rs_fold_handle b) {

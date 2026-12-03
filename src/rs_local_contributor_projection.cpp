@@ -1,7 +1,7 @@
 #include "rs_local_contributor_internal.hpp"
 #include "rs_local_endpoint_decode_internal.hpp"
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 namespace {
 bool add(uint64_t& value,uint64_t amount,error& err) noexcept {
   uint64_t next{};
@@ -505,4 +505,4 @@ bool identity_from_carrier(const values& plan,const rs_fold& whole,values& out,m
   composed_index tree{whole,query};if(!tree.build(work))return false;
   return project_index(plan,tree,out,query,limits,report,err,work);
 }
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail

@@ -1,9 +1,9 @@
 #pragma once
-#include <ogi_phylo/rs_chart_session.hpp>
+#include <larch3/rs_chart_session.hpp>
 #include "rs_scaffold_internal.hpp"
 #include "rs_chart_compile_internal.hpp"
 
-namespace ogi_phylo::rs_chart_session_detail {
+namespace matsen::rs_chart_session_detail {
 struct core;
 struct batch;
 // Keep the old stack DFS frame's layout/copy charge, including the optional
@@ -43,7 +43,7 @@ bool materialize(core&,const rs_scaffold_part*,size_t,rs_fold&,const load_option
     rs_limits,uint64_t& work,rs_score_metrics&,error&,ogi::stop_token) noexcept;
 }
 
-namespace ogi_phylo {
+namespace matsen {
 struct rs_chart_session::state {
   memory_budget& primary;memory_budget& alternate;memory_budget& domain;memory_budget& query;
   rs_chart_session_detail::output_configuration output{};

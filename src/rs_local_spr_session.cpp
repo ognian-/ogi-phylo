@@ -1,6 +1,6 @@
 #include "rs_local_spr_search_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool providers(rs_local_spr_session_budgets b,const load_options& output,error& err) noexcept {
   memory_budget* roles[]{b.observations,b.context,b.owner,b.scratch,b.control,output.memory};

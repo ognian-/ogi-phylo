@@ -1,7 +1,7 @@
 // Independent Original; public ingress contract only. No optimizer oracle.
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/larch3_frontend.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/larch3_frontend.hpp>
+#include <larch3/save_native.hpp>
 #include <ogi/coro/stop_token.hpp>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,8 +10,8 @@
 #include <unistd.h>
 #include <zlib.h>
 
-using namespace ogi_phylo;
-namespace L = ogi_phylo::larch3;
+using namespace matsen;
+namespace L = matsen::larch3;
 namespace {
 const char* phase = "entry";
 [[noreturn]] void failed(int line, const char* expression) {

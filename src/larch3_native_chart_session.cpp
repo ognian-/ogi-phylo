@@ -1,10 +1,10 @@
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include "staged_graph_output.hpp"
 #include <ogi/new.hpp>
 #include "larch3_workspace_detail.hpp"
 #include "larch3_native_chart_session_owner.hpp"
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 using native_chart_session_detail::cancellation;
 using native_chart_session_detail::observed;
@@ -267,4 +267,4 @@ bool workspace::end_native_chart_session(native_chart_session_handle handle,resi
   report.operation.controller.current_bytes=report.operation.scratch.current_bytes=0;
   report.operation.reserved_bytes=reserved_bytes();return true;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

@@ -355,7 +355,7 @@ improvement follows from the first-stage result.
 ## Native one-port d1 experiment — 2026-11-22
 
 Stage two now has a working Native consumer. The public
-[outside owner](include/ogi_phylo/native_grammar_outside.hpp) enumerates coherent
+[outside owner](include/larch3/native_grammar_outside.hpp) enumerates coherent
 ancestor/sibling responses for one actual strict proper parent/group port,
 copies the complete original weighted pattern basis, and prices only requested
 regional profiles. It retains actual Source-edge contexts, enforces chart
@@ -364,7 +364,7 @@ attained upper bounds from exact completion. Construction currently enumerates
 the bounded outside frontier before queries; lazy exterior refinement remains
 future work.
 
-The [patch owner](include/ogi_phylo/native_grammar_patch.hpp) adds either
+The [patch owner](include/larch3/native_grammar_patch.hpp) adds either
 three-block reassociation using whole existing families, exact leaf partitions
 and compatible nodes. All old records/parses survive. Canonical reuse requires
 sufficient existing alternatives; unsupported collisions refuse. It emits
@@ -401,9 +401,9 @@ and [caller usage](tools/GRAMMAR-EXPERIMENT.md).
 
 ## Prepared reuse and richer d1 bank — 2026-11-22
 
-The [prepared patch owner](include/ogi_phylo/native_grammar_patch.hpp) caches
+The [prepared patch owner](include/larch3/native_grammar_patch.hpp) caches
 validated leaf partitions, canonical keys and genome origins across private
-cumulative additions. The [profile bank](include/ogi_phylo/native_grammar_profile_bank.hpp)
+cumulative additions. The [profile bank](include/larch3/native_grammar_profile_bank.hpp)
 imports complete Base frontiers, caches full families and accepted joins, and
 composes new connectors through the existing binary kernel. It preserves extra
 alternatives on reused canonical nodes, exact Source-edge derivations and
@@ -1275,8 +1275,8 @@ nonbinary productions, missing donors, incompatible coverage and insufficient
 canonical collisions explicitly. Do not invent a synthetic wrapper or salted
 identity to bypass an unsupported interface. A whole-tree reference union is
 not itself a regional patch priced through a single frozen outside response.
-[Patch contracts](include/ogi_phylo/native_grammar_patch.hpp),
-[ordinary merger](include/ogi_phylo/merge.hpp).
+[Patch contracts](include/larch3/native_grammar_patch.hpp),
+[ordinary merger](include/larch3/merge.hpp).
 
 An edit to a shared canonical cell may affect several incoming contexts. A
 fragment import that attaches to every matching context is not interchangeable
@@ -1318,7 +1318,7 @@ perform the required fresh assignment and independent whole-score check.
 An independently reassigned target need not pass literal Source provenance or
 all-genome equality against its imported representative. The existing sampler
 verifier checks that stricter contract; do not weaken it into an implicit
-topology-only membership test. [Sampling contract](include/ogi_phylo/sampling.hpp).
+topology-only membership test. [Sampling contract](include/larch3/sampling.hpp).
 
 Identical fully defined final grammars have identical exact values, irrespective
 of insertion order. Order experiments measure intermediate gains, acquisition
@@ -1844,7 +1844,7 @@ The existing [literal planner](tools/larch3_grammar_endpoint_production.cpp)
 already constructs unary and n-ary productions, reuses sufficient coherent
 Current subtrees and anchors new payload in Current. Its present shape/universe
 admission expects the whole named observation universe. By contrast,
-[`materialize_local_topology`](include/ogi_phylo/native_context_boundary.hpp)
+[`materialize_local_topology`](include/larch3/native_context_boundary.hpp)
 encodes only the region and a fresh reference UA. Connect these through a
 checked regional leaf-ID/shape adapter into Current's global universe. Do not
 require whole-TREE graft/publication for each solver outcome merely to satisfy
@@ -1872,7 +1872,7 @@ force a result.
 ### Complete closure pricing before Source construction
 
 Production closures currently bypass the legacy graph-free `price_build`
-path. The [profile bank](include/ogi_phylo/native_grammar_profile_bank.hpp)
+path. The [profile bank](include/larch3/native_grammar_profile_bank.hpp)
 and its preparation descriptors have fixed binary/three-join storage as well
 as numerical caps. Generalization needs a bounded variable-arity descriptor,
 not just a larger constant. Use child-before-parent rows with explicit Current

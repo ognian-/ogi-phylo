@@ -4,7 +4,7 @@
 #include "prepared_fragment_fixture.hpp"
 #include "collect_all_fixture.hpp"
 namespace auto_clade_test {
-using namespace ogi_phylo;
+using namespace matsen;
 using model=final_context_test::model;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;
 inline model selector_tree(){model m{};m.nodes=10;

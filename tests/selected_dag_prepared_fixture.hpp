@@ -3,7 +3,7 @@
 // occurrence counts or a production selection. Payload truth remains sd::science.
 #include "subdags_final_context_fixture.hpp"
 namespace selected_dag_prepared_test {
-using namespace ogi_phylo;namespace sf=subdags_test;namespace sd=subdag_test;namespace fc=final_context_test;
+using namespace matsen;namespace sf=subdags_test;namespace sd=subdag_test;namespace fc=final_context_test;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;
 inline uint64_t mutations(const sd::model& m){uint64_t n{};for(uint64_t e=0;e<m.edges;++e)
   for(unsigned p=0;p<3;++p)n+=m.state[m.arcs[e].parent][p]!=m.state[m.arcs[e].child][p];return n;}

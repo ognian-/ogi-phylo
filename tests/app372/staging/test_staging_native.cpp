@@ -1,5 +1,5 @@
 #include "staging_fixture.hpp"
-namespace s=staging372;using namespace ogi_phylo;
+namespace s=staging372;using namespace matsen;
 namespace {
 uint64_t cuts{},committed_partial{},cancelled_prefix{},allocation_prefix{},short_prefix{};
 struct baseline {uint64_t initial_work{},call_work{},score{},ua{};};

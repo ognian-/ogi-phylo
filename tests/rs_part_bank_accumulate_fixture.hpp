@@ -4,8 +4,8 @@
 // Independent literal input geometry, legal-SPR stream and whole objectives.
 // Every generated tree is composed from ORIGINAL carrier, never a prior donor.
 namespace rs_part_bank_accumulate_test {
-namespace t=rs_sampled_round_test;namespace q=rs_part_bank_continuation_test;namespace l=ogi_phylo::larch3;
-using namespace ogi_phylo;constexpr uint64_t none=t::none,mib=t::mib;
+namespace t=rs_sampled_round_test;namespace q=rs_part_bank_continuation_test;namespace l=matsen::larch3;
+using namespace matsen;constexpr uint64_t none=t::none,mib=t::mib;
 [[noreturn]]inline void fail(const char* x,int line){fprintf(stderr,"accumulate fixture:%d %s\n",line,x);abort();}
 #define ACC_REQUIRE(x) do{if(!(x))::rs_part_bank_accumulate_test::fail(#x,__LINE__);}while(false)
 inline t::tree singleton(){auto x=t::start(8);const auto ab=t::join(x,0,1),left=t::triple(x,2),right=t::triple(x,5);const auto six=t::join(x,left,right);x.root=t::join(x,ab,six);return x;}

@@ -1,7 +1,7 @@
 #include "rs_local_nni_response_internal.hpp"
 #include "rs_local_endpoint_context_internal.hpp"
 
-namespace ogi_phylo::rs_local_nni_detail {
+namespace matsen::rs_local_nni_detail {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 using rs_context_detail::cost_row;
@@ -313,4 +313,4 @@ uint64_t responses::candidate_total(uint64_t ordinal,uint64_t swap) const noexce
 uint64_t responses::candidate_ua(uint64_t ordinal,uint64_t swap) const noexcept {
   return ready_&&ordinal<edge_count_&&swap<2?totals_.data()[size_t(ordinal*2+swap)].ua:none;
 }
-} // namespace ogi_phylo::rs_local_nni_detail
+} // namespace matsen::rs_local_nni_detail

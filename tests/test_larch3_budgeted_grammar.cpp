@@ -7,7 +7,7 @@
 
 namespace {
 namespace g=ckit::grammar;
-namespace l=ogi_phylo::larch3::grammar_detail;
+namespace l=matsen::larch3::grammar_detail;
 [[noreturn]] void failed(const char* s,int line){fprintf(stderr,"budgeted grammar:%d: %s\n",line,s);abort();}
 #define CHECK(v) do{if(!(v))failed(#v,__LINE__);}while(false)
 struct fixture {

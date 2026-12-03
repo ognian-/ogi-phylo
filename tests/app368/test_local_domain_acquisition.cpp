@@ -1,13 +1,13 @@
 #include "app368_oracle.hpp"
-namespace q=app368;using namespace ogi_phylo;
+namespace q=app368;using namespace matsen;
 namespace gate {
 struct probe{bool armed{};uint64_t attempts{},completed{},work{},reject_at{},mismatch_at{},cancel_at{};ogi::stop_source* stop{};} score{};
 }
 // ABI spelling is from the frozen public const score declaration, never an ELF.
 extern "C" bool app368_real_score(const rs_fold*,rs_limits,rs_score_metrics&,error&,memory_budget*) noexcept
- asm("__real__ZNK9ogi_phylo7rs_fold5scoreENS_9rs_limitsERNS_16rs_score_metricsERNS_5errorEPNS_13memory_budgetE");
+ asm("__real__ZNK6matsen7rs_fold5scoreENS_9rs_limitsERNS_16rs_score_metricsERNS_5errorEPNS_13memory_budgetE");
 extern "C" bool app368_wrap_score(const rs_fold*,rs_limits,rs_score_metrics&,error&,memory_budget*) noexcept
- asm("__wrap__ZNK9ogi_phylo7rs_fold5scoreENS_9rs_limitsERNS_16rs_score_metricsERNS_5errorEPNS_13memory_budgetE");
+ asm("__wrap__ZNK6matsen7rs_fold5scoreENS_9rs_limitsERNS_16rs_score_metricsERNS_5errorEPNS_13memory_budgetE");
 extern "C" bool app368_wrap_score(const rs_fold* self,rs_limits limits,rs_score_metrics& m,error& e,memory_budget* memory)noexcept{
  auto& p=gate::score;const bool armed=p.armed;uint64_t ordinal{};if(armed){ordinal=++p.attempts;if(p.stop&&ordinal==p.cancel_at)p.stop->request_stop();if(ordinal==p.reject_at){m={};e={errc::resource_limit,ordinal,"App368 original fresh whole-score refusal"};return false;}}
  const bool ok=app368_real_score(self,limits,m,e,memory);if(armed&&ok&&m.completed){++p.completed;p.work+=m.work;if(ordinal==p.mismatch_at)++m.ua_score;}return ok;

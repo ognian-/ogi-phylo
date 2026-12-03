@@ -1,6 +1,6 @@
-#include <ogi_phylo/larch3_grammar_union_trace.hpp>
-#include <ogi_phylo/merge.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/larch3_grammar_union_trace.hpp>
+#include <larch3/merge.hpp>
+#include <larch3/save_native.hpp>
 #include <ogi/io/owned_temporary_file.hpp>
 #include <errno.h>
 #include <fcntl.h>
@@ -9,7 +9,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 constexpr uint64_t writer_memory = uint64_t{128} << 10;
 constexpr uint64_t minimum_memory = uint64_t{1} << 20;
@@ -368,4 +368,4 @@ bool grammar_union_trace::record_chart(const graph& source,const graph& winner,c
   };
   return attempt() || refuse(err,detail,false);
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

@@ -1,7 +1,7 @@
 #include "rs_chart_fixture.hpp"
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace f=rs_chart_test;namespace b=rs_scaffold_test;namespace l=larch3;
 uint64_t calls{},completed{},retained{},unavailable{},cursor_denials{},grammar_runs{};const char* stage="start";

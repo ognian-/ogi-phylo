@@ -1,7 +1,7 @@
 #include "rs_fold_fixture.hpp"
 #include <stdlib.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace ft=rs_fold_test;namespace tt=rs_tree_test;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;

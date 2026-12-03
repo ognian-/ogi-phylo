@@ -1,7 +1,7 @@
 #pragma once
 #include "rs_local_contributor_internal.hpp"
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 enum class endpoint_stage_phase : uint8_t {endpoint_binding,projection,merge};
 // All callbacks and their context are borrowed only for this synchronous call.
 // LIMITS is read afresh before each fixed phase; ABSORB receives actual work

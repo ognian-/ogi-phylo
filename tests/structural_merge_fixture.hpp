@@ -2,10 +2,10 @@
 // Independent source/union literals. Production preparation and merging never
 // construct these expectations; masks are deliberately tiny test-only values.
 #include "fitch_fixture.hpp"
-#include <ogi_phylo/merge.hpp>
+#include <larch3/merge.hpp>
 
 namespace structural_merge_test {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__,node_capacity=16,edge_capacity=24;
 enum class labels { letters, binary, anonymous };
 enum class shape { balanced, caterpillar, dag };

@@ -1,14 +1,14 @@
 #include "selected_dag_prepared_fixture.hpp"
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/merge_prepare.hpp>
-#include <ogi_phylo/sampling.hpp>
-#include <ogi_phylo/input.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/merge_prepare.hpp>
+#include <larch3/sampling.hpp>
+#include <larch3/input.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <errno.h>
 #include <unistd.h>
-using namespace ogi_phylo;namespace ps=selected_dag_prepared_test;
+using namespace matsen;namespace ps=selected_dag_prepared_test;
 namespace {
 int failures{};void check(bool v,int line){if(!v){fprintf(stderr,"shared donor science assertion at %d\n",line);++failures;}}
 #define CHECK(v) check(bool(v),__LINE__)

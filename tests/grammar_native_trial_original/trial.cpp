@@ -1,5 +1,5 @@
 #include "fixtures.hpp"
-#include <ogi_phylo/dag_fitch_chart_extension.hpp>
+#include <larch3/dag_fitch_chart_extension.hpp>
 #include <new>
 namespace {
 using namespace grammar_trial_test;

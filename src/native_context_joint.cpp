@@ -1,10 +1,10 @@
-#include <ogi_phylo/native_context_joint.hpp>
-#include <ogi_phylo/native_witness.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/native_context_joint.hpp>
+#include <larch3/native_witness.hpp>
+#include <larch3/sampling.hpp>
 #include "native_context_checked.hpp"
 #include "native_context_joint_plan.hpp"
 #include "native_context_joint_profiles.hpp"
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 bool finite(uint64_t n) noexcept {return n&&n!=none;}
@@ -205,4 +205,4 @@ bool prepared_joint(const graph& family,const uint64_t* carriers,size_t count,co
  return joint_impl(family,*session.original(),carriers,count,output,options,policy,report,problem,stop,&session);
 }
 }
-} // namespace ogi_phylo
+} // namespace matsen

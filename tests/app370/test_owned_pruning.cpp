@@ -3,7 +3,7 @@
 #include <unistd.h>
 
 namespace t=app370;namespace q=app369;
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 struct counts {uint64_t queries{},success{},failure{},partial{},fallback{},exact_controls{},stale{},aliases{},short_prefixes{};} count{};
 rs_chart_session_limits limits(uint64_t work=q::work,uint64_t tile=1){auto out=q::limits(work);out.family.kernel.tile_classes=tile;return out;}

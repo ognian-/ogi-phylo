@@ -1,6 +1,6 @@
-#include <ogi_phylo/native_enrichment_feedback.hpp>
+#include <larch3/native_enrichment_feedback.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 bool finite(uint64_t value) noexcept {return value&&value!=none;}
@@ -222,4 +222,4 @@ bool decide_native_enrichment_feedback(const native_enrichment_feedback_policy& 
   }
   next=proposed;decision=out;err={};return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

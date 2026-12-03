@@ -1,6 +1,6 @@
 #include "start_wire.hpp"
 #include "start_nni_oracle.hpp"
-namespace t=start375;namespace w=start375_wire;using namespace ogi_phylo;
+namespace t=start375;namespace w=start375_wire;using namespace matsen;
 namespace {
 struct coverage {uint64_t generated{},genuine{},duplicates{},different{},worse_retained{},neutral_pair{},forced{},perturbed{},keys{};} count{};uint64_t genuine_seed=t::none;
 void key_diagnostic(const char* label,const t::key& key){::fprintf(stderr,"App375 native %s words=%u",label,key.count);for(unsigned i=0;i<key.count;++i)::fprintf(stderr," %llu",(unsigned long long)key.words[i]);::fputc('\n',stderr);}

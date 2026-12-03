@@ -1,7 +1,7 @@
 #include "rs_local_ordinary_source_internal.hpp"
 #include "rs_context_internal.hpp"
 
-namespace ogi_phylo::rs_local_ordinary_detail {
+namespace matsen::rs_local_ordinary_detail {
 bool source_access::build(const rs_fold& carrier,graph& out,const load_options& requested,
     memory_budget& scratch,rs_context_limits limits,source_metrics& report,error& err) noexcept {
   report={};rs_context_detail::meter work{limits,report.work,report.cancelled,err};

@@ -1,7 +1,7 @@
 #include "rs_local_spr_execution_internal.hpp"
 #include <ogi/atomic.hpp>
 
-namespace ogi_phylo::rs_local_spr_execution_detail {
+namespace matsen::rs_local_spr_execution_detail {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 using rs_context_detail::cost_row;
@@ -758,4 +758,4 @@ void job::run() noexcept {
       ogi::memory_order::relaxed,ogi::memory_order::relaxed)){}
   input->run();(void)ogi::atomic_fetch_sub(active,uint64_t{1},ogi::memory_order::relaxed);
 }
-} // namespace ogi_phylo::rs_local_spr_execution_detail
+} // namespace matsen::rs_local_spr_execution_detail

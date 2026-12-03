@@ -1,7 +1,7 @@
 #include "uniform_minimum_fixture.hpp"
-#include <ogi_phylo/working_fitch.hpp>
+#include <larch3/working_fitch.hpp>
 #include <stdio.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace mt=minimum_test;namespace ut=uniform_minimum_test;
 namespace {
 int failures{};void check(bool v,int line){if(!v){fprintf(stderr,"minimum DAG trim science assertion at %d\n",line);++failures;}}

@@ -1,8 +1,8 @@
-#include <ogi_phylo/diverse_sampling.hpp>
-#include <ogi_phylo/leaf_set.hpp>
+#include <larch3/diverse_sampling.hpp>
+#include <larch3/leaf_set.hpp>
 #include <ogi/fallible_sort_u64.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 diverse_budget_metrics observe(const memory_budget& m) noexcept {
@@ -187,4 +187,4 @@ bool extract_diverse_trees(const graph& source,const diverse_sampling_options& r
   report.completed=completed;report.problem=err.code;report.problem_offset=err.offset;report.total_ns=clock_ns()-began;
   report.controller=observe(*options.memory);report.working=observe(working);report.score=observe(score);return completed;
 }
-} // namespace ogi_phylo
+} // namespace matsen

@@ -1,8 +1,8 @@
-#include <ogi_phylo/sampling_session.hpp>
-#include <ogi_phylo/sampling_view.hpp>
+#include <larch3/sampling_session.hpp>
+#include <larch3/sampling_view.hpp>
 #include <ogi/owned_object_array.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 uint64_t add(uint64_t a, uint64_t b) noexcept {
   return b > __UINT64_MAX__ - a ? __UINT64_MAX__ : a + b;
@@ -432,4 +432,4 @@ sampling_budget_observation sampling_session::graph_budget(size_t slot) const no
 }
 bool sampling_session::terminal() const noexcept { return !impl_ || !impl_->ready || impl_->failed || impl_->finished; }
 
-}  // namespace ogi_phylo
+}  // namespace matsen

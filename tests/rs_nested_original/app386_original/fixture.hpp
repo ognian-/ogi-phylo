@@ -2,10 +2,10 @@
 // New App386 Original data and behavioral oracle. Only closed App385 generic
 // graph transport/dense four-state mathematics are reused; no producer source.
 #include "../app385_enrichment/fixture.hpp"
-#include <ogi_phylo/rs_local_rich_sweep.hpp>
+#include <larch3/rs_local_rich_sweep.hpp>
 #include <ogi/owned_object_array.hpp>
 namespace app386 {
-using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+using namespace matsen;using namespace matsen::larch3;
 namespace old=app385;namespace math=app385_oracle;
 using tree=math::tree;using observations=math::observations;using objective=math::score;using row=math::row;
 constexpr uint64_t none=UINT64_MAX,mib=uint64_t{1}<<20,work=4000000000ULL;

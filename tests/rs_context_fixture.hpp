@@ -3,7 +3,7 @@
 #include "rs_union_fixture.hpp"
 
 namespace rs_context_test {
-using namespace ogi_phylo;namespace uf=rs_union_test;constexpr uint64_t none=__UINT64_MAX__;
+using namespace matsen;namespace uf=rs_union_test;constexpr uint64_t none=__UINT64_MAX__;
 constexpr const char* ranked_carrier="(((a,(b,c)),d),e)";
 constexpr const char* ranked_candidate="((((a,b),c),d),e)";
 struct domain {uint64_t sites{1};uint8_t reference[8]{},masks[6][8]{};const char* identity{"fixed-context-reference"};

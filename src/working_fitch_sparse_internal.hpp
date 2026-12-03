@@ -1,9 +1,9 @@
 #pragma once
-#include <ogi_phylo/base.hpp>
+#include <larch3/base.hpp>
 #include <ogi/owned_object_array.hpp>
 #include <ogi/interval.hpp>
 
-namespace ogi_phylo::working_fitch_detail {
+namespace matsen::working_fitch_detail {
 struct sparse_cell {
   uint64_t site{},counts[4]{},cost{};
   uint8_t mask{};

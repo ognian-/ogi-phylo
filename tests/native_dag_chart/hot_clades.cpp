@@ -1,6 +1,6 @@
 #include "fixture_graph.hpp"
-#include <ogi_phylo/chart_hot_clades.hpp>
-#include <ogi_phylo/fitch.hpp>
+#include <larch3/chart_hot_clades.hpp>
+#include <larch3/fitch.hpp>
 
 // Source integration controls for ranking/portfolio mechanics. Two independent
 // four-leaf cross-pattern grammars each have coherent inside3/relaxed inside2.
@@ -8,7 +8,7 @@
 // geometry. Their proper ten-leaf parent has6/4, but a larger pair envelope. The
 // portfolio should retain the two disjoint smaller carriers, not their parent.
 namespace t=native_chart_test;
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 t::fixture model(){
   t::fixture f{"two proper hot clades","AA",28};

@@ -5,7 +5,7 @@
 #include "rs_materialize_internal.hpp"
 #include "rs_local_expression_internal.hpp"
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 inline constexpr uint64_t none=__UINT64_MAX__;
 using meter=rs_context_detail::meter;
 
@@ -138,4 +138,4 @@ struct codec {
   bool (*complete)(void*) noexcept{};
 };
 bool payload(codec,values&,memory_budget& query,rs_context_limits,metrics&,error&) noexcept;
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail

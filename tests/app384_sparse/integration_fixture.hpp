@@ -1,15 +1,15 @@
 #pragma once
 // Fresh concrete DNA/topology and scalar four-state oracle; no producer kernel
 // supplies an expected score, assignment, accepted move or canonical topology.
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/larch3_frontend.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/larch3_frontend.hpp>
 #include "exact_source.hpp"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 namespace app384_sparse_integration {
-using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+using namespace matsen;using namespace matsen::larch3;
 constexpr uint64_t none=UINT64_MAX,mib=uint64_t{1}<<20;
 constexpr unsigned capacity=32,sites=12,taxa=5,pair_capacity=512;
 inline const char* phase="setup";

@@ -1,11 +1,11 @@
 # Inert proposal; Root installs only after clean independent original peer.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   add_executable(test_app371_owned_compact
     tests/app371/test_owned_compact.cpp tests/app370/pruning_fault.cpp)
   target_link_libraries(test_app371_owned_compact PRIVATE ogi_larch3)
   target_link_options(test_app371_owned_compact PRIVATE
     "LINKER:--wrap=malloc"
-    "LINKER:--wrap=_ZNK9ogi_phylo7rs_fold5scoreENS_9rs_limitsERNS_16rs_score_metricsERNS_5errorEPNS_13memory_budgetE")
+    "LINKER:--wrap=_ZNK6matsen7rs_fold5scoreENS_9rs_limitsERNS_16rs_score_metricsERNS_5errorEPNS_13memory_budgetE")
   add_test(NAME app371_owned_compact COMMAND test_app371_owned_compact)
   add_test(NAME app371_owned_compact_failures COMMAND test_app371_owned_compact --failures)
   set_tests_properties(app371_owned_compact app371_owned_compact_failures

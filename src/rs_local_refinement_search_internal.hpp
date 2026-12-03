@@ -1,9 +1,9 @@
 #pragma once
 #include "rs_local_contributor_search.hpp"
 #include "rs_local_endpoint_context_internal.hpp"
-#include <ogi_phylo/rs_local_refinement.hpp>
-#include <ogi_phylo/rs_local_prepared_refinement.hpp>
-namespace ogi_phylo::rs_local_refinement_detail {
+#include <larch3/rs_local_refinement.hpp>
+#include <larch3/rs_local_prepared_refinement.hpp>
+namespace matsen::rs_local_refinement_detail {
 struct prepared_search;
 enum class spr_scan_result : uint8_t {improving_cut,exhausted,yielded,interrupted,invalid};
 // Reservation only: actual captures/exports debit their executed prefixes.

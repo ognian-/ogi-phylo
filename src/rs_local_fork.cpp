@@ -1,6 +1,6 @@
 #include "rs_local_contributor_domain_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 bool rs_local_domain::fork_checkpoint(const char* path,rs_local_fork_request request,
     rs_local_domain_budgets budgets,const load_options& output,rs_checkpoint_budgets native,memory_budget& io,
     rs_chart_persistence_limits limits,uint64_t& extra_persistence_work,rs_local_fork_metrics& report,error& err) noexcept {
@@ -49,4 +49,4 @@ bool rs_local_domain::fork_checkpoint(const char* path,rs_local_fork_request req
   rs_local_domain_access::installed(*this);rs_local_domain_access::refresh(*data_);
   report.persistence.domain=data_->progress;report.persistence.published=report.published=true;return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

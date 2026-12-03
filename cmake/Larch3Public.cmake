@@ -1,12 +1,12 @@
-if(NOT OGI_PHYLO_SANITIZER MATCHES "^(none|address|undefined|thread)$")
-  message(FATAL_ERROR "Unsupported OGI_PHYLO_SANITIZER=${OGI_PHYLO_SANITIZER}")
+if(NOT LARCH3_SANITIZER MATCHES "^(none|address|undefined|thread)$")
+  message(FATAL_ERROR "Unsupported LARCH3_SANITIZER=${LARCH3_SANITIZER}")
 endif()
-if(OGI_PHYLO_PRIVATE_LIBC_BUDGET)
+if(LARCH3_PRIVATE_LIBC_BUDGET)
   message(FATAL_ERROR "The private allocation-fault profile cannot be used in the public build")
 endif()
 
-set(OGI_PHYLO_LIBOGI_SOURCE "" CACHE PATH "Optional libogi source checkout")
-set(OGI_PHYLO_CKIT_SOURCE "" CACHE PATH "Optional ckit source checkout")
+set(LARCH3_LIBOGI_SOURCE "" CACHE PATH "Optional libogi source checkout")
+set(LARCH3_CKIT_SOURCE "" CACHE PATH "Optional ckit source checkout")
 option(BUILD_TESTING "Build the public Larch3 tests" OFF)
 include(CTest)
 find_package(Threads REQUIRED)
@@ -15,28 +15,28 @@ function(larch3_public_add_libogi)
   set(BUILD_TESTING OFF)
   set(OGI_STRICT_RUNTIME OFF)
   set(OGI_BUILD_IO ON)
-  set(OGI_IO_SANITIZER "${OGI_PHYLO_SANITIZER}")
+  set(OGI_IO_SANITIZER "${LARCH3_SANITIZER}")
   set(OGI_BUILD_MEMORY ON)
-  set(OGI_MEMORY_SANITIZER "${OGI_PHYLO_SANITIZER}")
-  add_subdirectory("${OGI_PHYLO_LIBOGI_SOURCE}" "${CMAKE_BINARY_DIR}/libogi" EXCLUDE_FROM_ALL)
+  set(OGI_MEMORY_SANITIZER "${LARCH3_SANITIZER}")
+  add_subdirectory("${LARCH3_LIBOGI_SOURCE}" "${CMAKE_BINARY_DIR}/libogi" EXCLUDE_FROM_ALL)
 endfunction()
 
 function(larch3_public_add_ckit)
   set(BUILD_TESTING OFF)
   set(CKIT_BUILD_TESTS OFF)
-  set(CKIT_SANITIZER "${OGI_PHYLO_SANITIZER}")
-  add_subdirectory("${OGI_PHYLO_CKIT_SOURCE}" "${CMAKE_BINARY_DIR}/ckit" EXCLUDE_FROM_ALL)
+  set(CKIT_SANITIZER "${LARCH3_SANITIZER}")
+  add_subdirectory("${LARCH3_CKIT_SOURCE}" "${CMAKE_BINARY_DIR}/ckit" EXCLUDE_FROM_ALL)
 endfunction()
 
 if(NOT TARGET ogi::core)
-  if(OGI_PHYLO_LIBOGI_SOURCE)
+  if(LARCH3_LIBOGI_SOURCE)
     larch3_public_add_libogi()
   else()
     find_package(Ogi CONFIG REQUIRED COMPONENTS core strict executor io memory)
   endif()
 endif()
 if(NOT TARGET ckit::grammar)
-  if(OGI_PHYLO_CKIT_SOURCE)
+  if(LARCH3_CKIT_SOURCE)
     larch3_public_add_ckit()
   else()
     find_package(Ckit CONFIG REQUIRED COMPONENTS core grammar)
@@ -49,19 +49,19 @@ foreach(component IN ITEMS IO MEMORY)
     message(FATAL_ERROR "Larch3 requires the libogi ${target} component")
   endif()
   get_target_property(profile "ogi::${target}" "OGI_${component}_SANITIZER_EFFECTIVE")
-  if(NOT profile STREQUAL OGI_PHYLO_SANITIZER)
+  if(NOT profile STREQUAL LARCH3_SANITIZER)
     message(FATAL_ERROR
-      "ogi::${target} profile '${profile}' does not match '${OGI_PHYLO_SANITIZER}'")
+      "ogi::${target} profile '${profile}' does not match '${LARCH3_SANITIZER}'")
   endif()
 endforeach()
 get_target_property(profile ckit::grammar CKIT_SANITIZER_EFFECTIVE)
-if(NOT profile STREQUAL OGI_PHYLO_SANITIZER)
-  message(FATAL_ERROR "ckit profile '${profile}' does not match '${OGI_PHYLO_SANITIZER}'")
+if(NOT profile STREQUAL LARCH3_SANITIZER)
+  message(FATAL_ERROR "ckit profile '${profile}' does not match '${LARCH3_SANITIZER}'")
 endif()
 
 # Keep this list explicit. It is also the starting point for the source snapshot
 # and records kernels used by the adaptive controller and its founder workflows.
-add_library(ogi_phylo STATIC
+add_library(larch3_core STATIC
   src/graph.cpp
   src/genome.cpp
   src/input.cpp
@@ -117,26 +117,26 @@ add_library(ogi_phylo STATIC
   src/native_context_checked.cpp
   src/native_context_active.cpp
 )
-target_include_directories(ogi_phylo PUBLIC include)
-target_compile_definitions(ogi_phylo PUBLIC
-  OGI_PHYLO_PUBLIC_RELEASE=1 OGI_PHYLO_CHAIN_ONLY=1 OGI_CONTAINER_OBSERVABILITY=0)
-target_compile_definitions(ogi_phylo PRIVATE OGI_PHYLO_NATIVE_GZIP=1)
-target_link_libraries(ogi_phylo PUBLIC ogi::core ogi::io ogi::memory ogi::executor Threads::Threads)
-target_link_options(ogi_phylo INTERFACE "LINKER:--gc-sections")
+target_include_directories(larch3_core PUBLIC include)
+target_compile_definitions(larch3_core PUBLIC
+  LARCH3_PUBLIC_RELEASE=1 LARCH3_CHAIN_ONLY=1 OGI_CONTAINER_OBSERVABILITY=0)
+target_compile_definitions(larch3_core PRIVATE LARCH3_NATIVE_GZIP=1)
+target_link_libraries(larch3_core PUBLIC ogi::core ogi::io ogi::memory ogi::executor Threads::Threads)
+target_link_options(larch3_core INTERFACE "LINKER:--gc-sections")
 
-if(OGI_PHYLO_SANITIZER STREQUAL "none")
-  target_link_libraries(ogi_phylo PUBLIC ogi::strict)
+if(LARCH3_SANITIZER STREQUAL "none")
+  target_link_libraries(larch3_core PUBLIC ogi::strict)
 else()
-  target_compile_definitions(ogi_phylo PUBLIC OGI_STRICT_RUNTIME=1)
-  target_compile_options(ogi_phylo PUBLIC -nostdinc++ -fno-exceptions -fno-rtti
-    "-fsanitize=${OGI_PHYLO_SANITIZER}" -fno-omit-frame-pointer)
-  target_link_options(ogi_phylo PUBLIC "-fsanitize=${OGI_PHYLO_SANITIZER}")
-  if(OGI_PHYLO_SANITIZER STREQUAL "undefined")
-    target_compile_options(ogi_phylo PUBLIC -fno-sanitize-recover=undefined)
+  target_compile_definitions(larch3_core PUBLIC OGI_STRICT_RUNTIME=1)
+  target_compile_options(larch3_core PUBLIC -nostdinc++ -fno-exceptions -fno-rtti
+    "-fsanitize=${LARCH3_SANITIZER}" -fno-omit-frame-pointer)
+  target_link_options(larch3_core PUBLIC "-fsanitize=${LARCH3_SANITIZER}")
+  if(LARCH3_SANITIZER STREQUAL "undefined")
+    target_compile_options(larch3_core PUBLIC -fno-sanitize-recover=undefined)
   endif()
 endif()
 
-add_library(ogi_larch3 STATIC
+add_library(larch3_runtime STATIC
   src/larch3_public.cpp
   src/larch3_workspace_core.cpp
   src/larch3_import.cpp
@@ -152,15 +152,15 @@ add_library(ogi_larch3 STATIC
   src/larch3_plateau_regions.cpp
   src/larch3_plateau_spr.cpp
 )
-target_link_libraries(ogi_larch3 PUBLIC ogi_phylo ckit::core ckit::grammar)
-foreach(target IN ITEMS ogi_phylo ogi_larch3)
+target_link_libraries(larch3_runtime PUBLIC larch3_core ckit::core ckit::grammar)
+foreach(target IN ITEMS larch3_core larch3_runtime)
   target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wno-unused-parameter
     -ffunction-sections -fdata-sections)
 endforeach()
 
 add_executable(larch3 tools/larch3_public.cpp)
-target_link_libraries(larch3 PRIVATE ogi_larch3)
-if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND OGI_PHYLO_SANITIZER STREQUAL "none")
+target_link_libraries(larch3 PRIVATE larch3_runtime)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND LARCH3_SANITIZER STREQUAL "none")
   if(NOT CMAKE_READELF)
     find_program(CMAKE_READELF NAMES readelf llvm-readelf REQUIRED)
   endif()
@@ -183,19 +183,19 @@ install(FILES "${larch3_public_readme}" DESTINATION "${CMAKE_INSTALL_DOCDIR}" RE
 
 if(BUILD_TESTING)
   add_executable(test_save_native tests/test_save_native.cpp)
-  target_link_libraries(test_save_native PRIVATE ogi_phylo)
+  target_link_libraries(test_save_native PRIVATE larch3_core)
   add_test(NAME test_save_native COMMAND test_save_native)
 
   add_executable(test_incremental_chart_repair_original tests/incremental_chart_repair/repair.cpp)
-  target_link_libraries(test_incremental_chart_repair_original PRIVATE ogi_phylo)
+  target_link_libraries(test_incremental_chart_repair_original PRIVATE larch3_core)
   add_test(NAME IncrementalChartRepair_Original COMMAND test_incremental_chart_repair_original)
   set_tests_properties(IncrementalChartRepair_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 600)
 
   add_executable(test_plateau_regions tests/native_context_search/plateau_regions.cpp)
-  target_link_libraries(test_plateau_regions PRIVATE ogi_larch3)
+  target_link_libraries(test_plateau_regions PRIVATE larch3_runtime)
   add_test(NAME PlateauRegions_Original COMMAND test_plateau_regions)
   add_executable(test_plateau_producers tests/larch3_plateau/producers.cpp)
-  target_link_libraries(test_plateau_producers PRIVATE ogi_larch3)
+  target_link_libraries(test_plateau_producers PRIVATE larch3_runtime)
   add_test(NAME PlateauProducers_Original COMMAND test_plateau_producers)
 
   find_package(Python3 REQUIRED COMPONENTS Interpreter)

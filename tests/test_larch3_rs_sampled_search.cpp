@@ -23,8 +23,8 @@ namespace {
 namespace s=rs_sampled_search_test;
 namespace q=rs_part_bank_continuation_test;
 namespace t=rs_sampled_round_test;
-namespace l=ogi_phylo::larch3;
-using namespace ogi_phylo;
+namespace l=matsen::larch3;
+using namespace matsen;
 constexpr uint64_t mib=t::mib,none=t::none;
 #define CHECK(x) SEARCH_CHECK(x)
 uint64_t search_calls{},actual_locus_attempts{},actual_completed_rounds{},public_round_controls{},explicit_scores{},owned_checkpoints{},public_shares{},same_backing_unions{};

@@ -1,13 +1,13 @@
 #pragma once
 
-#include <ogi_phylo/graph.hpp>
+#include <larch3/graph.hpp>
 #include <stdio.h>
 #include <string.h>
 
 // Tiny authored inputs and a direct label-assignment oracle. The oracle does
 // not use Sankoff/Fitch recurrences, message masks, or production class tables.
 namespace rs_tree_test {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t none=__UINT64_MAX__;
 constexpr unsigned max_nodes=12,max_sites=8,max_logical=16;
 struct specification {

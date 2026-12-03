@@ -4,7 +4,7 @@
 
 #include <ckit/grammar.hpp>
 
-namespace ogi_phylo::larch3::grammar_detail {
+namespace matsen::larch3::grammar_detail {
 
 inline constexpr uint64_t syntax_key = 0x6c61726368330001ULL;
 inline constexpr uint64_t command_key = 0x6c61726368330002ULL;
@@ -711,4 +711,4 @@ ckit::grammar::binary_semantic_description const& numeric_semantics() noexcept;
 ckit::grammar::operand_syntax_description const& numeric_operands() noexcept;
 ckit::grammar::operand_semantic_description const& numeric_operand_semantics() noexcept;
 
-} // namespace ogi_phylo::larch3::grammar_detail
+} // namespace matsen::larch3::grammar_detail

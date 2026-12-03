@@ -1,8 +1,8 @@
 #pragma once
 
-#include <ogi_phylo/fitch.hpp>
+#include <larch3/fitch.hpp>
 
-namespace ogi_phylo::fitch_generate_detail {
+namespace matsen::fitch_generate_detail {
 struct transition {
   uint64_t edge{};
   int32_t position{};
@@ -35,9 +35,9 @@ bool run_lane(prepared&, size_t index, fitch_generate_lane&, ogi::stop_token) no
 // before finalization. Executor aggregates other lane work once.
 bool materialize(prepared&, const fitch_generate_lane*, size_t count, graph&,
                  fitch_metrics&, error&, ogi::stop_token = {}) noexcept;
-} // namespace ogi_phylo::fitch_generate_detail
+} // namespace matsen::fitch_generate_detail
 
-namespace ogi_phylo {
+namespace matsen {
 struct working_fitch_job;
 namespace working_fitch_detail {
 // Projection/init only, leaves RUNNING. Borrowed source survives generation

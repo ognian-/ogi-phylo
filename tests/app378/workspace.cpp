@@ -1,10 +1,10 @@
 #include "fixture.hpp"
-#include <ogi_phylo/larch3_frontend.hpp>
-#include <ogi_phylo/larch3_rs_refinement.hpp>
+#include <larch3/larch3_frontend.hpp>
+#include <larch3/larch3_rs_refinement.hpp>
 // App378 ORIGINAL. CLOSED App376 supplies only the frontend stream/capture
 // convention. The continued-profile commands, graph, masks and laws are new.
 // Root alone builds/runs this file. No selected producer body was read.
-namespace t=app378;using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+namespace t=app378;using namespace matsen;using namespace matsen::larch3;
 namespace {
 const char* phase="setup";unsigned serial{};
 [[noreturn]] void fail(const char* what,int line){::fprintf(stderr,"App378 ORIGINAL workspace:%d %s phase=%s\n",line,what,phase);::abort();}

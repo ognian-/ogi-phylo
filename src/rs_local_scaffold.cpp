@@ -2,11 +2,11 @@
 #include "rs_local_scaffold_retention_internal.hpp"
 #include "rs_local_scaffold_binding_internal.hpp"
 #include "rs_local_scaffold_spr_internal.hpp"
-#include <ogi_phylo/rs_local_scaffold_spr.hpp>
+#include <larch3/rs_local_scaffold_spr.hpp>
 #include "rs_locus_trajectory_internal.hpp"
 #include "rs_local_contributor_ownership.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 namespace local=rs_local_scaffold_detail;
 using rs_context_detail::cost_row;
@@ -739,4 +739,4 @@ bool rs_scaffold_spr::inspect(rs_scaffold_spr_metrics& out,error& err) const noe
   out={};if(!engine_.inspect(out.search,err))return false;
   out.spr=engine_.data_->spr_progress;return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

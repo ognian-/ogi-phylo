@@ -3,7 +3,7 @@
 // kernel, sampler or historical test runner constructs these expectations.
 #include "radius_spr_fixture.hpp"
 namespace radius_descent_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace rt=radius_test;
 constexpr uint64_t none=rt::none;
 constexpr uint64_t parents[12]{0,1,1,3,3,4,4,6,6,4,10,10};

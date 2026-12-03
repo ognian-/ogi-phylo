@@ -1,13 +1,13 @@
-#include <ogi_phylo/larch3.hpp>
-#include <ogi_phylo/larch3_plateau.hpp>
-#include <ogi_phylo/larch3_rs_refinement.hpp>
-#include <ogi_phylo/larch3_rs_induced.hpp>
-#include <ogi_phylo/larch3_rs_induced_optimize.hpp>
-#include <ogi_phylo/save_native.hpp>
-#include <ogi_phylo/radius_spr.hpp>
-#include <ogi_phylo/radius_spr_descent.hpp>
-#include <ogi_phylo/radius_spr_collect.hpp>
-#include <ogi_phylo/radius_spr_walk.hpp>
+#include <larch3/larch3.hpp>
+#include <larch3/larch3_plateau.hpp>
+#include <larch3/larch3_rs_refinement.hpp>
+#include <larch3/larch3_rs_induced.hpp>
+#include <larch3/larch3_rs_induced_optimize.hpp>
+#include <larch3/save_native.hpp>
+#include <larch3/radius_spr.hpp>
+#include <larch3/radius_spr_descent.hpp>
+#include <larch3/radius_spr_collect.hpp>
+#include <larch3/radius_spr_walk.hpp>
 #include <ckit/core.hpp>
 #include <ckit/artifact.hpp>
 #include <ogi/parse_decimal_u64.hpp>
@@ -36,21 +36,21 @@
 #include "larch3_native_dag_chart_response.hpp"
 #include "larch3_native_chart_session_response.hpp"
 #include "larch3_native_enrichment_response.hpp"
-#include <ogi_phylo/larch3_native_enrichment.hpp>
-#include <ogi_phylo/larch3_native_chart_part.hpp>
+#include <larch3/larch3_native_enrichment.hpp>
+#include <larch3/larch3_native_chart_part.hpp>
 #include "larch3_native_chart_part_response.hpp"
-#include <ogi_phylo/larch3_native_chart_context.hpp>
+#include <larch3/larch3_native_chart_context.hpp>
 #include "larch3_native_chart_context_response.hpp"
-#include <ogi_phylo/larch3_native_chart_portfolio.hpp>
+#include <larch3/larch3_native_chart_portfolio.hpp>
 #include "larch3_native_chart_portfolio_response.hpp"
-#include <ogi_phylo/larch3_native_chart_enrich.hpp>
+#include <larch3/larch3_native_chart_enrich.hpp>
 #include "larch3_native_chart_enrich_response.hpp"
-#include <ogi_phylo/larch3_native_chart_join.hpp>
+#include <larch3/larch3_native_chart_join.hpp>
 #include "larch3_native_chart_join_response.hpp"
 #include "larch3_merger_enrichment_response.hpp"
-#include <ogi_phylo/larch3_merger_enrichment.hpp>
+#include <larch3/larch3_merger_enrichment.hpp>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 const char* normalization_name(rs_normalization value) noexcept {
   switch(value){
@@ -13375,4 +13375,4 @@ bool run_stream(FILE* input, FILE* output, FILE* diagnostics, bool interactive, 
   }
 }
 
-}  // namespace ogi_phylo::larch3
+}  // namespace matsen::larch3

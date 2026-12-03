@@ -1,9 +1,9 @@
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include "staged_graph_output.hpp"
 #include "larch3_workspace_detail.hpp"
 #include "reference_sequence_internal.hpp"
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 struct timer {uint64_t& elapsed;uint64_t start{clock_ns()};~timer(){elapsed=clock_ns()-start;}};
 bool path_valid(const char* path,error& err) noexcept {
@@ -11,7 +11,7 @@ bool path_valid(const char* path,error& err) noexcept {
   size_t length{};while(length<4096&&path[length])++length;
   return length<4096||fail(err,errc::resource_limit,0,"text import path exceeds 4095 bytes");
 }
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
 void observe_output(void* context,detail::staged_graph_observation phase,const memory_budget& budget) noexcept {
   auto& report=*static_cast<resident_text_import_report*>(context);
   report.output_current_bytes=budget.current();
@@ -63,7 +63,7 @@ bool workspace::load_usher(const char* name,const char* mat,const char* referenc
     report.reference_sites=sequence.size();if(stopped())return false;
     {
       timer phase{report.decode_ns};
-      const auto loaded=ogi_phylo::load_usher(inputs[0].view(),{sequence.data(),sequence.size(),0},options,*owner.value(),err);
+      const auto loaded=matsen::load_usher(inputs[0].view(),{sequence.data(),sequence.size(),0},options,*owner.value(),err);
       report.graph=owner.value()->metrics;if(!loaded)return false;
     }
     if(stopped())return false;
@@ -89,7 +89,7 @@ bool workspace::load_usher(const char* name,const char* mat,const char* referenc
   (void)owner.detach();result=published;report.completed=report.published=true;return true;
 }
 
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
 bool workspace::load_fasta_newick(const char* name,const char* fasta,const char* newick,const char* reference,
                                  object_handle& result,resident_text_import_report& report,error& err) noexcept {
   report={};timer total{report.total_ns};report.input_count=3;report.output_limit_bytes=options_.output_bytes;
@@ -108,7 +108,7 @@ bool workspace::load_fasta_newick(const char* name,const char* fasta,const char*
     load_options options{.memory=owner.budget(),.storage=options_.storage,.workers=options_.workers,
       .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
     report.attempted=true;
-    report.completed=ogi_phylo::load_fasta_newick(inputs[0].view(),inputs[1].view(),inputs[2].view(),options,*owner.value(),err,report.fasta);
+    report.completed=matsen::load_fasta_newick(inputs[0].view(),inputs[1].view(),inputs[2].view(),options,*owner.value(),err,report.fasta);
     if(!report.completed)return false;
   }
   auto& object=objects_[slot];detail::copy_name(object.name, name);object.value=owner.value();
@@ -140,7 +140,7 @@ bool workspace::apply_vcf_snps(const char* name,object_handle source_handle,cons
     load_options options{.memory=owner.budget(),.storage=options_.storage,.workers=options_.workers,
       .max_nodes=options_.max_nodes,.max_edges=options_.max_edges};
     report.attempted=true;
-    report.completed=ogi_phylo::apply_vcf_snps(*source,input.view(),contig,options,*owner.value(),err,report.vcf);
+    report.completed=matsen::apply_vcf_snps(*source,input.view(),contig,options,*owner.value(),err,report.vcf);
     if(!report.completed)return false;
   }
   auto& object=objects_[slot];detail::copy_name(object.name, name);object.value=owner.value();
@@ -150,4 +150,4 @@ bool workspace::apply_vcf_snps(const char* name,object_handle source_handle,cons
 }
 
 #endif
-}  // namespace ogi_phylo::larch3
+}  // namespace matsen::larch3

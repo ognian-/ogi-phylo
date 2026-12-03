@@ -1,8 +1,8 @@
 #pragma once
 
-#include <ogi_phylo/leaf_set.hpp>
+#include <larch3/leaf_set.hpp>
 
-namespace ogi_phylo::merge_detail {
+namespace matsen::merge_detail {
 
 // One import-local session, bound to BOTH immutable source and mutable
 // destination stores. prepare uses an identical lexical rank universe;
@@ -47,4 +47,4 @@ class leaf_set_transfer {
   uint64_t source_branches() const noexcept { return bound_; }
   uint64_t map_bytes() const noexcept { return map_.capacity() * sizeof(uint64_t); }
 };
-} // namespace ogi_phylo::merge_detail
+} // namespace matsen::merge_detail

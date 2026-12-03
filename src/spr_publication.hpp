@@ -1,10 +1,10 @@
 #pragma once
 
-#include <ogi_phylo/working_fitch.hpp>
+#include <larch3/working_fitch.hpp>
 
-namespace ogi_phylo::working_fitch_detail {struct sparse_publication_view;}
+namespace matsen::working_fitch_detail {struct sparse_publication_view;}
 
-namespace ogi_phylo::spr_publication_detail {
+namespace matsen::spr_publication_detail {
 struct metrics {
   // Shared output shapes only: DP/journal/source-score fields remain zero
   // (unused). mutations/alleles include preserved terminal observations and

@@ -1,9 +1,9 @@
 #include "structural_merge_fixture.hpp"
-#include <ogi_phylo/merge_prepare.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/merge_prepare.hpp>
+#include <larch3/sampling.hpp>
 #include <pthread.h>
 #include <stdio.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace sm=structural_merge_test;
 namespace {
 int failures{};

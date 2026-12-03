@@ -1,8 +1,8 @@
 #include <ogi/magic/cstddef.hpp>
-#include <ogi_phylo/native_witness.hpp>
+#include <larch3/native_witness.hpp>
 #include <ogi/sort.hpp>
 #include <ogi/new.hpp>
-namespace ogi_phylo {
+namespace matsen {
 namespace { constexpr uint64_t none=__UINT64_MAX__;
 bool text_valid(const graph& g,text_ref x) noexcept {return x.offset<=g.strings.size()&&x.size<=g.strings.size()-x.offset;}
 int compare(const graph& a,text_ref x,const graph& b,text_ref y) noexcept {
@@ -175,4 +175,4 @@ bool restore_native_reference_id(graph& unpublished,byte_view id,byte_view seque
     [&](uint64_t i) noexcept {return sequence.data[i];},query,err);
 }
 
-} // namespace ogi_phylo
+} // namespace matsen

@@ -1,12 +1,12 @@
 #include "final_context_fixture.hpp"
 #include "../src/larch3_grammar.hpp"
-#include <ogi_phylo/larch3.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/larch3.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-using namespace ogi_phylo;namespace fc=final_context_test;namespace g=ckit::grammar;namespace l=larch3::grammar_detail;
+using namespace matsen;namespace fc=final_context_test;namespace g=ckit::grammar;namespace l=larch3::grammar_detail;
 namespace {
 constexpr uint64_t mib=uint64_t{1}<<20;int failures{};
 void check(bool v,int line){if(!v){fprintf(stderr,"optimizer drift grammar assertion at %d\n",line);++failures;}}

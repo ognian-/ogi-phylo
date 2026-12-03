@@ -1,5 +1,5 @@
 #include "reuse_fixture.hpp"
-namespace t=original374;using namespace ogi_phylo;
+namespace t=original374;using namespace matsen;
 namespace {
 void raw_states(){uint64_t rows{},closures{};for(unsigned mode:{0u,1u,3u})for(unsigned variant:{0u,1u,2u})for(unsigned shift=0;shift<4;++shift){const auto data=t::observations(mode,shift);const auto tree=t::v::small_tree(variant);for(unsigned p=0;p<6;++p){const auto a=t::response(tree,data,p,tree.root),b=t::colors(tree,data,p);for(unsigned s=0;s<4;++s)A374(a.state[s]==b.state[s]);for(unsigned reference=0;reference<4;++reference){A374(t::close(a,reference)==t::close(b,reference));++closures;}++rows;}}A374(rows==216&&closures==864);::printf("App374 four-state independent rows=216 closures=864 internal_colorings_per_tree=1024\n");}
 void prefix_controls(t::fixture& f,const t::oracle& exact,uint64_t tile){error e{};const auto* grammar=f.owner.language_view(e);A374(grammar);memory_budget scratch{64*t::mib};auto policy=t::v::calls();policy.tile_classes=tile;rs_conditional_chart_query_metrics root{};A374(grammar->bound_prefix(nullptr,0,scratch,policy,root,e)&&root.completed&&root.prefix.bound_exact&&root.prefix.lower_bound==exact.B&&!scratch.current());uint64_t proper{},leaves{},nested{},inactive{},four_state_rows{};

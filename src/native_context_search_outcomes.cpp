@@ -1,6 +1,6 @@
 #include "native_context_search_internal.hpp"
 
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 namespace {
 struct retention_clock {
   native_context_outcome_report& report;memory_budget& memory;uint64_t began{clock_ns()};

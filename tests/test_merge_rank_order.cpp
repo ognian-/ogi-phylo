@@ -1,9 +1,9 @@
-#include <ogi_phylo/merge.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/merge.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures{};
 void check(bool okay,int line) {

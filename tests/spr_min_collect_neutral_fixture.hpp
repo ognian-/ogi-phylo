@@ -4,7 +4,7 @@
 #include "final_context_fixture.hpp"
 #include "spr_min_collect_fixture.hpp"
 namespace neutral_collect_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace ct = collect_test;
 namespace ft = feedback_test;
 namespace rt = radius_test;

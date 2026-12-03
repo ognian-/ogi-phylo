@@ -1,6 +1,6 @@
 #include "fixture.hpp"
 #include "wire.hpp"
-namespace t=app378;namespace w=continued378_wire;using namespace ogi_phylo;
+namespace t=app378;namespace w=continued378_wire;using namespace matsen;
 namespace {
 const char* phase="setup";uint64_t rejected{};
 [[noreturn]] void fail(const char* s,int line){::fprintf(stderr,"App378 ORIGINAL wire:%d %s phase=%s\n",line,s,phase);::abort();}

@@ -1,8 +1,8 @@
 #pragma once
 
-#include <ogi_phylo/rs_part_family.hpp>
+#include <larch3/rs_part_family.hpp>
 
-namespace ogi_phylo::rs_scaffold_detail {
+namespace matsen::rs_scaffold_detail {
 struct option {const rs_fold* source{};uint64_t node{};};
 struct partition {
   uint64_t begin[2]{},count[2]{};
@@ -24,4 +24,4 @@ struct domain {
     :memory{owner},families{owner},ports{owner},partitions{owner},options{owner}{}
   ~domain(){for(auto* family:families){family->~rs_part_family();memory.deallocate(family);}}
 };
-} // namespace ogi_phylo::rs_scaffold_detail
+} // namespace matsen::rs_scaffold_detail

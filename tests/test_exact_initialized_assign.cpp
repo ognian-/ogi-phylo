@@ -1,5 +1,5 @@
-#include <ogi_phylo/dag_count_exact.hpp>
-#include <ogi_phylo/record_histogram_exact.hpp>
+#include <larch3/dag_count_exact.hpp>
+#include <larch3/record_histogram_exact.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,7 +8,7 @@
 // fixtures and source-independent width/capacity mathematics only. No new
 // producer bodies or native execution were read/run by the author.
 namespace {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib=uint64_t{1}<<20,ample=200000000;
 const char* stage="setup";uint64_t calls[3]{},histogram_calls{};
 #define CHECK(x) do {if(!(x)){fprintf(stderr,"initialized_assign:%d %s stage=%s ALL=%llu min=%llu max=%llu hist=%llu\n", \

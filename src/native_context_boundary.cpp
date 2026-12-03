@@ -1,8 +1,8 @@
-#include <ogi_phylo/native_context_boundary.hpp>
+#include <larch3/native_context_boundary.hpp>
 #include "native_context_search_internal.hpp"
 #include "native_context_checked.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=native_context_none;
 bool finite(uint64_t value) noexcept {return value&&value!=none;}
@@ -230,4 +230,4 @@ bool native_context_boundary::publish_local_tree(const graph& local,uint64_t exp
   if(published){report.total=publication.score;report.ua=publication.ua_score;}
   return published;
 }
-} // namespace ogi_phylo
+} // namespace matsen

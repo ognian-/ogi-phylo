@@ -1,9 +1,9 @@
 #pragma once
 
-#include <ogi_phylo/merge.hpp>
+#include <larch3/merge.hpp>
 #include <stdio.h>
 
-namespace ogi_phylo {
+namespace matsen {
 
 // Keep the ordinary merge and SPR reports comparable. These are cumulative
 // snapshot attempts, including failed work; payload plans are maxima instead.
@@ -93,4 +93,4 @@ inline void report_snapshot_metrics(FILE* out, const merge_metrics& m) noexcept 
   work("snapshot_mutation_write", m.snapshot_mutation_write_work);
 }
 
-}  // namespace ogi_phylo
+}  // namespace matsen

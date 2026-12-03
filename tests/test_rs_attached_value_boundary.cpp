@@ -4,7 +4,7 @@
 #include "../src/rs_context_internal.hpp"
 #include "../src/rs_attached_minimum.hpp"
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 using message=rs_context_detail::message;
 using pair_status=rs_joint_detail::attached_pair_status;

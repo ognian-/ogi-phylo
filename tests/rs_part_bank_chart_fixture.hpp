@@ -3,7 +3,7 @@
 
 // Complete ordinary literal whole trees, never an admission/DP numerical helper.
 namespace rs_part_bank_chart_test {
-using namespace ogi_phylo;namespace f=rs_chart_test;namespace b=rs_scaffold_test;namespace o=rs_chart_optimize_test;
+using namespace matsen;namespace f=rs_chart_test;namespace b=rs_scaffold_test;namespace o=rs_chart_optimize_test;
 inline constexpr unsigned carrier_bits=15,old_bits=14,incoming_bits=1;
 inline f::tree crossing(){auto t=b::display(incoming_bits);for(unsigned i=t.leaves;i<t.count;++i){auto& n=t.nodes[i];if(n.left==1)n.left=3;else if(n.left==3)n.left=1;if(n.right==1)n.right=3;else if(n.right==3)n.right=1;}return t;}
 inline unsigned radix(bool enriched,unsigned port){constexpr unsigned old[]{2,2,1,1,1,1},now[]{4,2,2,4,2,2};return enriched?now[port]:old[port];}

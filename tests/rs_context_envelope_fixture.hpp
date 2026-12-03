@@ -1,9 +1,9 @@
 #pragma once
 #include "rs_context_fixture.hpp"
 #include "rs_envelope_fixture.hpp"
-#include <ogi_phylo/rs_context.hpp>
+#include <larch3/rs_context.hpp>
 namespace rs_context_envelope_test {
-using namespace ogi_phylo;namespace cf=rs_context_test;namespace ef=rs_envelope_test;namespace uf=rs_union_test;
+using namespace matsen;namespace cf=rs_context_test;namespace ef=rs_envelope_test;namespace uf=rs_union_test;
 inline cf::domain domain(const ef::configuration& input){cf::domain out{};out.sites=input.sites;out.identity=input.topology.identity;
   for(uint64_t site=0;site<input.sites&&site<8;++site){out.reference[site]=input.reference[site];for(unsigned leaf=0;leaf<6;++leaf)out.masks[leaf][site]=input.masks[leaf][site];}return out;}
 inline bool slot_language(const rs_fold& fold,uint64_t partition,uint64_t slot,uf::language& out,error& err){

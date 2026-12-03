@@ -1,10 +1,10 @@
 #include "rs_joint_fixture.hpp"
-#include <ogi_phylo/rs_spr.hpp>
-#include <ogi_phylo/rs_checkpoint.hpp>
+#include <larch3/rs_spr.hpp>
+#include <larch3/rs_checkpoint.hpp>
 #include <stdlib.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace cf=rs_context_test;namespace jf=rs_joint_test;namespace ft=rs_fold_test;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;

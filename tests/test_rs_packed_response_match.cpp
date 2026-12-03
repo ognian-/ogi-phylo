@@ -6,9 +6,9 @@
 namespace {
 using u64=ogi::uint64_t;
 using u8=ogi::uint8_t;
-using match=ogi_phylo::rs_joint_detail::packed_response_match;
+using match=matsen::rs_joint_detail::packed_response_match;
 using scalar_signature=match(*)(u64,u64,u8) noexcept;
-constexpr scalar_signature compare=ogi_phylo::rs_joint_detail::compare_packed_response;
+constexpr scalar_signature compare=matsen::rs_joint_detail::compare_packed_response;
 struct literal {u64 word,minimum;u8 states;match expected;};
 #define CHECK(x) do{if(!(x)){::fprintf(stderr,"packed response match:%d %s\n",__LINE__,#x);::abort();}}while(false)
 

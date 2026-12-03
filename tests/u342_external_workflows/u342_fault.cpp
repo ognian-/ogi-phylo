@@ -1,12 +1,12 @@
 #include "u342_fault.hpp"
-#include <ogi_phylo/base.hpp>
+#include <larch3/base.hpp>
 #include <errno.h>
 #include <stdlib.h>
 namespace {
 bool armed{},deny_all{};
 uint64_t target{},count{},hits{},currents[512]{};
 size_t sizes[512]{};
-const ogi_phylo::memory_budget* observed{};
+const matsen::memory_budget* observed{};
 bool refuse(size_t bytes) noexcept {
   if(!armed)return false;
   const auto ordinal=++count;
@@ -32,7 +32,7 @@ extern "C" void* __wrap_realloc(void* prior,size_t bytes){
   return __real_realloc(prior,bytes);
 }
 namespace u342::fault {
-void begin(uint64_t at,bool deny,const ogi_phylo::memory_budget* memory) noexcept {
+void begin(uint64_t at,bool deny,const matsen::memory_budget* memory) noexcept {
   target=at;deny_all=deny;observed=memory;count=hits=0;armed=true;
 }
 uint64_t end() noexcept {armed=false;observed=nullptr;return hits;}

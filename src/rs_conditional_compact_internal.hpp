@@ -1,8 +1,8 @@
 #pragma once
-#include <ogi_phylo/rs_conditional_chart.hpp>
+#include <larch3/rs_conditional_chart.hpp>
 #include "rs_conditional_reuse_internal.hpp"
 
-namespace ogi_phylo::rs_conditional_chart_detail::compact {
+namespace matsen::rs_conditional_chart_detail::compact {
 // Query-local compiled coordinates and complete class-major numerical rows.
 // OWNER is the existing LOCAL_OWNER role; temporary/runtime banks use SCRATCH.
 // Source grammar is borrowed only until prepare completes. No whole donor,
@@ -52,4 +52,4 @@ class prepared_query {
   const message* root_response(uint64_t column) const noexcept;
   const rs_conditional_compact_metrics& metrics() noexcept {observe();return progress_;}
 };
-} // namespace ogi_phylo::rs_conditional_chart_detail::compact
+} // namespace matsen::rs_conditional_chart_detail::compact

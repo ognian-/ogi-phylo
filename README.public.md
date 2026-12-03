@@ -19,6 +19,10 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
 cmake --build build
 ```
 
+Use `LARCH3_LIBOGI_SOURCE` and `LARCH3_CKIT_SOURCE` to select source checkouts
+when building the dependencies alongside Larch3. Use `LARCH3_SANITIZER` when
+building with matching instrumented dependencies.
+
 The source build uses libogi and ckit with the Linux C/POSIX runtime and
 compiler support libraries. Gzip decoding is provided by libogi. Python is
 used by the optional regression harness.

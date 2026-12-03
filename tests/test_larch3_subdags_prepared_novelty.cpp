@@ -1,10 +1,10 @@
 #include "selected_dag_prepared_fixture.hpp"
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace ps=selected_dag_prepared_test;
 namespace {
 int failures{};void check(bool v,int line){if(!v){fprintf(stderr,"resident selected-DAG novelty science assertion at %d\n",line);++failures;}}

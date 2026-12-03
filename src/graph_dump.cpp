@@ -1,8 +1,8 @@
-#include <ogi_phylo/graph.hpp>
+#include <larch3/graph.hpp>
 #include <ogi/io/write_fd.hpp>
 #include <stdio.h>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool write_all(int fd, const char* data, size_t size, error& err) {
   const auto result=ogi::io::write_fd_all(fd,{reinterpret_cast<const uint8_t*>(data),size});
@@ -127,4 +127,4 @@ bool dump_graph(const graph& g, int fd, error& err) noexcept {
   return true;
 }
 
-}  // namespace ogi_phylo
+}  // namespace matsen

@@ -1,15 +1,15 @@
 // Independent App367 scientific acquisition original, after the source-first gate.
 // Adapted from the closed independent C334 acquire366 original only.
 // Root alone compiles/executes. Current producer headers/bodies were never read.
-#include <ogi_phylo/input.hpp>
-#include <ogi_phylo/rs_checkpoint.hpp>
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/input.hpp>
+#include <larch3/rs_checkpoint.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <errno.h>
-using namespace ogi_phylo;
-using namespace ogi_phylo::larch3;
+using namespace matsen;
+using namespace matsen::larch3;
 using U=unsigned long long;
 constexpr uint64_t none=__UINT64_MAX__,GiB=uint64_t{1}<<30,MiB=uint64_t{1}<<20;
 constexpr uint64_t preparation_work=600000000000ULL;

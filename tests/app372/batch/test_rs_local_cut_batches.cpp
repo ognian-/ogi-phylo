@@ -1,6 +1,6 @@
 #include "batch_math.hpp"
 #include "batch_fault.hpp"
-using namespace ogi_phylo;
+using namespace matsen;
 namespace q=batch372;
 namespace {
 uint64_t preparations{},literal_candidates{},pair_checks{},sweep_checks{},mask_cases{},incomplete_checks{},fault_checks{},retirement_checks{},strict_ties{},joined_checks{};

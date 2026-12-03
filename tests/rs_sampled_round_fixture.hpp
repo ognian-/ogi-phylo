@@ -1,8 +1,8 @@
 #pragma once
 
-#include <ogi_phylo/larch3.hpp>
-#include <ogi_phylo/save_native.hpp>
-#include <ogi_phylo/rs_locus_round.hpp>
+#include <larch3/larch3.hpp>
+#include <larch3/save_native.hpp>
+#include <larch3/rs_locus_round.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,7 +10,7 @@
 // A separate18-name/8-site literal fixture. No production SPR, RNG, locus,
 // context, partitioned-family or endpoint reduction participates in its model.
 namespace rs_sampled_round_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace l=larch3;
 constexpr uint64_t none=__UINT64_MAX__,mib=uint64_t{1}<<20;
 constexpr unsigned capacity=64,max_leaves=18,max_sites=8;

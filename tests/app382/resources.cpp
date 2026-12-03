@@ -1,7 +1,7 @@
 #include "fixture.hpp"
 #include "integration_support.hpp"
 #include "malloc_fault.hpp"
-namespace t=app382;using namespace ogi_phylo;
+namespace t=app382;using namespace matsen;
 namespace {
 ogi::stop_source* cancellation{};void stop(){A382(cancellation&&cancellation->request_stop());}
 void no_endpoint(rs_scaffold_nni& op){error e{};rs_scaffold_nni_endpoint endpoint{};A382(!op.endpoint(0,endpoint,e));}

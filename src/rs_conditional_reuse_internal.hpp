@@ -2,7 +2,7 @@
 #include "rs_conditional_response_internal.hpp"
 #include <ogi/interval.hpp>
 
-namespace ogi_phylo::rs_conditional_chart_detail::compact {
+namespace matsen::rs_conditional_chart_detail::compact {
 struct dependency {uint64_t input{},consumer{};};
 struct reuse_metrics {
   uint64_t dependency_arcs{},cached_operations{},classes{},capacity_bytes{},charge_bytes{};
@@ -33,4 +33,4 @@ class response_reuse {
   void withdraw() noexcept {ready_=false;progress_.ready=false;progress_.withdrawn=true;}
   const reuse_metrics& metrics() const noexcept{return progress_;}
 };
-} // namespace ogi_phylo::rs_conditional_chart_detail::compact
+} // namespace matsen::rs_conditional_chart_detail::compact

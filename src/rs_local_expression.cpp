@@ -3,7 +3,7 @@
 #include "rs_induced_grammar_internal.hpp"
 #include "rs_context_internal.hpp"
 #include <ogi/external_id_index.hpp>
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 namespace {
 constexpr uint64_t absent=__UINT64_MAX__;
 using meter=rs_context_detail::meter;
@@ -538,7 +538,7 @@ bool expression_payload(codec io,expression_bank& value,uint64_t universe,memory
  report.completed=okay;return okay;
 }
 }
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 struct expression_query::state {
  const expression_bank& bank;uint64_t universe{};set_index index;buffer<uint8_t> flags;bool ready{};
  state(const expression_bank& b,uint64_t n,memory_budget& m) noexcept:bank{b},universe{n},index{m},flags{m,true}{}

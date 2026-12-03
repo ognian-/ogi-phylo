@@ -1,8 +1,8 @@
 #include "radius_spr_fixture.hpp"
-#include <ogi_phylo/radius_spr.hpp>
-#include <ogi_phylo/working_fitch_batch.hpp>
+#include <larch3/radius_spr.hpp>
+#include <larch3/working_fitch_batch.hpp>
 #include <stdio.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace rt=radius_test;
 namespace {
 int failures{};

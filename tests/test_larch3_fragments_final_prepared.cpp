@@ -1,10 +1,10 @@
 #include "prepared_final_fragment_fixture.hpp"
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/save_native.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/save_native.hpp>
+#include <larch3/sampling.hpp>
 #include <unistd.h>
 #include <stdio.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace pf=prepared_final_test;
 namespace {
 int failures{};

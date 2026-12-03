@@ -5,7 +5,7 @@
 
 namespace app370 {
 namespace q=app369;
-using namespace ogi_phylo;
+using namespace matsen;
 inline const char* phase="setup";
 [[noreturn]] inline void fail(const char* text,int line){
   fprintf(stderr,"App370:%d %s phase=%s\n",line,text,phase);abort();

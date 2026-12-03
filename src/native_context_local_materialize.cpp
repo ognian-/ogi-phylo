@@ -1,5 +1,5 @@
 #include "native_context_search_internal.hpp"
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 namespace {
 bool finite(uint64_t value) noexcept {return value&&value!=none;}
 struct item {uint64_t node{},parent{none},clade{};};
@@ -111,4 +111,4 @@ bool materialize_context_local(const state& context,const native_context_local_t
   }
   output.metrics.copied_bytes=report.copy_bytes;report.observations_verified=report.materialized=true;err={};return true;
 }
-} // namespace ogi_phylo::native_context_detail
+} // namespace matsen::native_context_detail

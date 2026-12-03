@@ -1,11 +1,11 @@
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/larch3_native_enrichment.hpp>
-#include <ogi_phylo/native_enrichment_admission.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/larch3_native_enrichment.hpp>
+#include <larch3/native_enrichment_admission.hpp>
 #include "larch3_workspace_detail.hpp"
 #include "staged_graph_output.hpp"
 #include <string.h>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 native_dag_chart_budget observed(const memory_budget& b) noexcept {
   return {b.limit(),b.current(),b.peak(),b.scratch_peak(),b.allocation_count(),b.tracked_copy_bytes()};
@@ -138,7 +138,7 @@ bool workspace::price_native_grammar(object_handle source_identity,const native_
   if(!checked_add(reserved_bytes(),options_.score_bytes,report.reserved_bytes))
     return fail(err,errc::overflow,0,"grammar price reservation overflows");
   memory_budget query{options_.score_bytes};report.attempted=true;
-  const bool okay=ogi_phylo::price_native_grammar(*source,query,limits,report.price,err,options_.cancellation);
+  const bool okay=matsen::price_native_grammar(*source,query,limits,report.price,err,options_.cancellation);
   report.query=observed(query);return okay;
 }
 
@@ -376,4 +376,4 @@ bool workspace::enrich_round(const char* family_name,const char* best_name,objec
   if(!report.published){family.clear();best.clear();}
   return okay;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

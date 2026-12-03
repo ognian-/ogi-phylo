@@ -1,6 +1,6 @@
 // Optional measurement adapter. No independent scientific oracle or native run
 // is supplied by this packet; every input, cap and provider is caller-declared.
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include <pthread.h>
 #include <poll.h>
 #include <unistd.h>
@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 namespace {
-using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+using namespace matsen;using namespace matsen::larch3;
 struct configuration {
  const char* input{};const char* output{};const char* mode{};
  uint64_t workers{},radius{},cap{},packet{},packets{},commits{},support_rows{},max_scan_ns{};

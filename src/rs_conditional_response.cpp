@@ -1,6 +1,6 @@
 #include "rs_conditional_response_internal.hpp"
 
-namespace ogi_phylo::rs_conditional_chart_detail::compact {
+namespace matsen::rs_conditional_chart_detail::compact {
 namespace {
 constexpr uint64_t infinity=rs_envelope_infinity;
 
@@ -133,4 +133,4 @@ bool apply(const transfer& value,const message& raw_child,message& out,meter& wo
     return fail(work.err,errc::invalid_graph,0,"conditional transfer output range exceeds one");
   out=staged;report.applications=applications;return true;
 }
-} // namespace ogi_phylo::rs_conditional_chart_detail::compact
+} // namespace matsen::rs_conditional_chart_detail::compact

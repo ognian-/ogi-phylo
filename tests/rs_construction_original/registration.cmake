@@ -19,7 +19,7 @@ target_link_libraries(rs_construction_original PRIVATE ogi_phylo stdc++ gcc_s)
 add_test(NAME RS_Original_construction COMMAND rs_construction_original)
 set_tests_properties(RS_Original_construction PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
 
-if(OGI_PHYLO_BUILD_LARCH3)
+if(LARCH3_BUILD_LARCH3)
   set(_rs_original_frontend tests/rs_construction_original/test_rs_construction_frontend_original.cpp)
   add_executable(rs_construction_frontend_original "${_rs_original_frontend}")
   get_target_property(_rs_original_launcher rs_construction_original CXX_COMPILER_LAUNCHER)

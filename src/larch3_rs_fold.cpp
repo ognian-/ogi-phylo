@@ -1,6 +1,6 @@
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/rs_part_family.hpp>
-#include <ogi_phylo/rs_chart_builder.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/rs_part_family.hpp>
+#include <larch3/rs_chart_builder.hpp>
 #include "larch3_workspace_detail.hpp"
 #include "larch3_rs_conditional_internal.hpp"
 #include "larch3_rs_anchor_internal.hpp"
@@ -12,7 +12,7 @@
 #include "rs_context_internal.hpp"
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
-#include <ogi_phylo/input.hpp>
+#include <larch3/input.hpp>
 #include <ogi/load_le_u64.hpp>
 #include <ogi/owned_object_array.hpp>
 #include <ogi/io/owned_temporary_directory.hpp>
@@ -21,7 +21,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 bool valid_fold_name(const char* name) noexcept {
   if(!name||!*name)return false;
@@ -275,7 +275,7 @@ void withdraw_bank_preparation(rs_part_family_metrics& preparation,const error& 
 bool detail::select_part_anchor(const rs_fold& carrier,uint64_t leaves,const byte_view* descendant,
     const rs_context_limits& limits,uint64_t& cut,uint64_t& work,uint64_t& selector_work,
     bool& cancelled,bool joint,error& err) noexcept {
-  return ::ogi_phylo::larch3::select_part_anchor(carrier,leaves,descendant,limits,
+  return ::matsen::larch3::select_part_anchor(carrier,leaves,descendant,limits,
     cut,work,selector_work,cancelled,joint,err);
 }
 
@@ -519,7 +519,7 @@ bool workspace::collect_rs_local_retirement_roots(buffer<const rs_fold*>& roots,
 // One active numerical problem and its stable provider domains. Changing the
 // immutable carrier/cut/policy/constraint descriptor retires it before rebuild.
 struct workspace::rs_locus_round_cache {
-  using context_type=::ogi_phylo::rs_context;
+  using context_type=::matsen::rs_context;
   memory_budget context_memory,owner_memory,scratch,control,query;
   rs_fold source;context_type context;rs_local_endpoint_detail::context_profile profile;
   rs_local_spr problem;buffer<uint64_t> protected_cuts;
@@ -702,7 +702,7 @@ bool workspace::begin_rs_local_spr_session(const char* name,rs_fold_handle sourc
   buffer<uint64_t> protected_cuts{query,true};
   if(!conditional_protected_cuts(builder.value,*source,binding,query,kernel,work,cancelled,protected_cuts,err,
       conditional_protection_policy::all_marked))return false;
-  ::ogi_phylo::rs_context context{};const bool contextual=context.initialize(*source,part,context_memory,query,remaining(),report.initial_context,err);
+  ::matsen::rs_context context{};const bool contextual=context.initialize(*source,part,context_memory,query,remaining(),report.initial_context,err);
   if(!consume(report.initial_context.work)||!contextual)return false;
   rs_local_spr prepared{};auto preparation=limits.local;preparation.kernel=remaining();
   const bool ready=prepared.initialize_protected(context,protected_cuts.data(),protected_cuts.size(),owner_memory,query,
@@ -7109,7 +7109,7 @@ bool workspace::create_rs_context_optimized(const char* destination,rs_fold_hand
       report.preparation.status=rs_status::incomplete;report.preparation.cancelled=true;
       return fail(err,errc::resource_limit,0,"RS contextual optimization cancelled at a synchronous boundary");
     }
-    ::ogi_phylo::rs_context response{};
+    ::matsen::rs_context response{};
     const rs_context_limits preparation_limits{.work=limits.work,.max_classes=limits.max_classes,
       .tile_classes=limits.tile_classes,.cancellation=limits.cancellation};
     if(!response.initialize(*carrier,cut,context_output,query,preparation_limits,report.preparation,err))return false;
@@ -7260,7 +7260,7 @@ bool workspace::rs_context(rs_fold_handle handle,uint64_t cut,rs_context_limits 
       report.preparation.status=rs_status::incomplete;report.preparation.cancelled=true;
       return fail(err,errc::resource_limit,0,"RS context cancelled at a synchronous boundary");
     }
-    ::ogi_phylo::rs_context response{};
+    ::matsen::rs_context response{};
     if(!response.initialize(*source,cut,output,query,limits,report.preparation,err))return false;
     if(cancellation.stop_requested()){
       report.preparation.status=rs_status::incomplete;report.preparation.cancelled=true;
@@ -7306,7 +7306,7 @@ bool workspace::rs_context_envelopes(rs_fold_handle carrier_handle,uint64_t cut,
       report.preparation.status=rs_status::incomplete;report.preparation.cancelled=true;
       return fail(err,errc::resource_limit,0,"RS contextual envelopes cancelled at a synchronous boundary");
     }
-    ::ogi_phylo::rs_context response{};
+    ::matsen::rs_context response{};
     const rs_context_limits preparation_limits{.work=limits.work,.max_classes=limits.max_classes,
       .tile_classes=limits.tile_classes,.cancellation=limits.cancellation};
     if(!response.initialize(*carrier,cut,output,query,preparation_limits,report.preparation,err))return false;
@@ -7337,4 +7337,4 @@ bool workspace::rs_context_envelopes(rs_fold_handle carrier_handle,uint64_t cut,
   report.completed=completed;report.cancelled=report.preparation.cancelled||report.analysis.cancelled;
   return completed;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

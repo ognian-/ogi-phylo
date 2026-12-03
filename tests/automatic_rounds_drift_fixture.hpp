@@ -5,7 +5,7 @@
 #include "budgeted_command_fixture.hpp"
 
 namespace automatic_rounds_drift_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace wt=radius_walk_test;namespace cp=checkpoint_test;
 namespace ac=all_collect_test;namespace rf=weighted_refresh_test;
 namespace fc=final_context_test;

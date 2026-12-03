@@ -1,7 +1,7 @@
 #pragma once
-#include <ogi_phylo/rs_spr_descent_session.hpp>
+#include <larch3/rs_spr_descent_session.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 // Native execution and the durable envelope share only owned state and frozen
 // numeric configuration. Meters, tokens, diagnostics and row views are local.
 struct rs_spr_descent_session::state {

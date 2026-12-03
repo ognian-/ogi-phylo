@@ -1,6 +1,6 @@
 // SOURCE-BLIND Original. Root alone compiles/runs after public/Source gates.
 #include "rich_setup.hpp"
-#include <ogi_phylo/rs_induced_search.hpp>
+#include <larch3/rs_induced_search.hpp>
 namespace rich_original {
 rs_induced_search_limits search_limits(){rs_induced_search_limits out{};out.kernel=old::calls();return out;}
 key buffer_key(const buffer<uint64_t>& out){key word{};for(const auto value:out)word.push_back(value);return word;}

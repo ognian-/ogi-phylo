@@ -1,9 +1,9 @@
 #include "radius_spr_descent_fixture.hpp"
-#include <ogi_phylo/radius_spr_descent.hpp>
-#include <ogi_phylo/sampling_view.hpp>
-#include <ogi_phylo/working_fitch_batch.hpp>
+#include <larch3/radius_spr_descent.hpp>
+#include <larch3/sampling_view.hpp>
+#include <larch3/working_fitch_batch.hpp>
 #include <stdio.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace rt=radius_test;
 namespace rd=radius_descent_test;
 namespace {

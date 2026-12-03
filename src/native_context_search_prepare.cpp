@@ -1,7 +1,7 @@
 #include "native_context_search_internal.hpp"
 #include <ogi/ranges.hpp>
 
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 namespace {
 uint64_t minimum4(const uint64_t* p) noexcept {auto x=p[0];for(unsigned s=1;s<4;++s)if(p[s]<x)x=p[s];return x;}
 uint64_t message(const uint64_t* p,unsigned s) noexcept {const auto m=minimum4(p);return p[s]<m+1?p[s]:m+1;}

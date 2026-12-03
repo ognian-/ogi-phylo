@@ -1,11 +1,11 @@
-#include <ogi_phylo/rs_local_rich_sweep.hpp>
-#include <ogi_phylo/rs_local_ordinary_enrichment.hpp>
+#include <larch3/rs_local_rich_sweep.hpp>
+#include <larch3/rs_local_ordinary_enrichment.hpp>
 #include "rs_local_contributor_domain_internal.hpp"
 #include "rs_local_experiment_internal.hpp"
 #include "rs_local_optimal_pool_internal.hpp"
 #include "rs_local_seam_factor_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 namespace local=rs_local_contributor_detail;
 namespace conditional=rs_conditional_chart_detail;
@@ -302,4 +302,4 @@ rs_scaffold_outcome rs_local_domain::sweep_one_away(rs_local_query_basis expecte
   }
   return rs_scaffold_outcome::unavailable;
 }
-} // namespace ogi_phylo
+} // namespace matsen

@@ -2,7 +2,7 @@
 
 #include "larch3_plateau_pairs.hpp"
 
-namespace ogi_phylo::plateau_detail {
+namespace matsen::plateau_detail {
 
 enum class pure_status : uint8_t { incomplete, flat, offer, refused };
 
@@ -25,4 +25,4 @@ bool produce_pure(const graph& witness, memory_budget& scratch, memory_budget& s
     const load_options& output_options, fitch_options, meter& search, meter& publication,
     graph& verified, pure_report&) noexcept;
 
-} // namespace ogi_phylo::plateau_detail
+} // namespace matsen::plateau_detail

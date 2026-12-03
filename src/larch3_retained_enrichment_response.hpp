@@ -1,7 +1,7 @@
 #pragma once
 #include <stdio.h>
-namespace ogi_phylo {struct native_enrichment_round_policy;struct native_enrichment_round_report;}
-namespace ogi_phylo::larch3 {
+namespace matsen {struct native_enrichment_round_policy;struct native_enrichment_round_report;}
+namespace matsen::larch3 {
 struct retained_enrichment_response_names {
   const char* summary;const char* candidate;const char* region;const char* start;const char* scope;const char* parent_request;
 };

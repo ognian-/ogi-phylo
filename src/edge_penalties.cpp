@@ -1,7 +1,7 @@
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/sampling.hpp>
 #include <ogi/ranges.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool fresh(const graph& g) noexcept {return !g.memory&&!g.finalized&&!g.nodes.size()&&!g.edges.size()&&!g.mutations.size()&&
   !g.alleles.size()&&!g.strings.size()&&!g.samples.size()&&!g.annotations.size();}
@@ -143,4 +143,4 @@ bool mutation_record_plan::penalty_graph(graph& output,const load_options& reque
   report.output_current_bytes=requested.memory->current();report.output_peak_bytes=requested.memory->peak();
   report.query_current_bytes=query.current();report.query_peak_bytes=query.peak();return complete;
 }
-} // namespace ogi_phylo
+} // namespace matsen

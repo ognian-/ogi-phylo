@@ -1,12 +1,12 @@
 #pragma once
 #include "fixture_graph.hpp"
-#include <ogi_phylo/radius_spr_optimizer.hpp>
+#include <larch3/radius_spr_optimizer.hpp>
 
 // Independent tree/regraft model. Whole scores enumerate every four-state
 // internal assignment; no optimizer/index/Fitch reductions are reused.
 namespace native_region_test {
 using namespace native_chart_test;
-using namespace ogi_phylo;
+using namespace matsen;
 inline constexpr size_t region_slots=1024,region_live=64,region_events=64;
 struct region_score {uint64_t total{},ua{};friend bool operator==(const region_score&,const region_score&)=default;};
 struct region_model {

@@ -2,7 +2,7 @@
 #include "archive_wire.hpp"
 
 namespace a=archive372;
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 uint64_t roundtrips{},rejections{},minima{},checksums{};
 struct artifact {uint64_t bytes{},work{},max_cuts{},freezes{};};

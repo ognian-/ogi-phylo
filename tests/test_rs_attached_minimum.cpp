@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 using rs_envelope_detail::message;
 using rs_joint_detail::attached_minimum;

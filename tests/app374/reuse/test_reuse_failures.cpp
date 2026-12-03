@@ -1,5 +1,5 @@
 #include "reuse_fixture.hpp"
-namespace t=original374;using namespace ogi_phylo;
+namespace t=original374;using namespace matsen;
 namespace {
 bool resource(const t::result& r){return r.problem.code==errc::resource_limit||r.m.search.search.stop_error.code==errc::resource_limit;}
 void no_winner(){t::fixture f{};f.setup();const t::oracle exact{f};f.retire_inputs();const auto old=t::capture(f);const auto r=t::query(f,t::limits(1,0,t::work,0));A374(r.m.finished&&!r.m.adopted&&!r.m.summary.last.search_completed&&!r.m.summary.last.optimal&&r.outcome==rs_scaffold_outcome::retained_incomplete&&r.m.search.search.upper_bound==exact.seed&&exact.best<exact.seed);t::unchanged(f,old);f.drain();}

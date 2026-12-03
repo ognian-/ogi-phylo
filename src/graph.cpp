@@ -1,24 +1,24 @@
-#include <ogi_phylo/graph.hpp>
-#include <ogi_phylo/leaf_set.hpp>
+#include <larch3/graph.hpp>
+#include <larch3/leaf_set.hpp>
 #include <ogi/ranges.hpp>
 #include <ogi/sort.hpp>
 #include "graph_internal.hpp"
 #include "genome_transfer.hpp"
-#ifndef OGI_PHYLO_CHAIN_ONLY
+#ifndef LARCH3_CHAIN_ONLY
 #include <ogi/memory.hpp>
 #endif
 
-namespace ogi_phylo {
+namespace matsen {
 
 storage_pool::~storage_pool() {
-#ifndef OGI_PHYLO_CHAIN_ONLY
+#ifndef LARCH3_CHAIN_ONLY
   if (arena_) (void)ogi::munmap<ogi::capi::expected_policy>(arena_, cdra_type::arena_size);
   if (memory_) memory_->deallocate(metadata_);
 #endif
 }
 bool storage_pool::initialize(memory_budget& memory, storage_backend backend, error& err) noexcept {
   if (memory_) return fail(err, errc::invalid_graph, 0, "storage pool initialized twice");
-#ifdef OGI_PHYLO_CHAIN_ONLY
+#ifdef LARCH3_CHAIN_ONLY
   if (backend != storage_backend::chain)
     return fail(err, errc::unsupported, 0, "this build supports chain storage");
   memory_ = &memory;
@@ -42,14 +42,14 @@ bool storage_pool::initialize(memory_budget& memory, storage_backend backend, er
 }
 bool storage_pool::acquire(uint64_t bytes, storage_block& block, error& err) noexcept {
   if (!bytes || !memory_) return fail(err, errc::invalid_graph, 0, "invalid backing request");
-#ifndef OGI_PHYLO_CHAIN_ONLY
+#ifndef LARCH3_CHAIN_ONLY
   if (backend_ == storage_backend::chain) {
 #endif
     if (bytes > __SIZE_MAX__) return fail(err, errc::overflow, 0, "backing size overflow");
     block.data = memory_->allocate(size_t(bytes), err);
     if (!block.data) return false;
     block.bytes = bytes;
-#ifndef OGI_PHYLO_CHAIN_ONLY
+#ifndef LARCH3_CHAIN_ONLY
   } else {
     unsigned order = 0;
     uint64_t capacity = cdra_type::leaf_size;
@@ -70,7 +70,7 @@ bool storage_pool::acquire(uint64_t bytes, storage_block& block, error& err) noe
 }
 void storage_pool::release(storage_block& block) noexcept {
   if (!block.data) return;
-#ifdef OGI_PHYLO_CHAIN_ONLY
+#ifdef LARCH3_CHAIN_ONLY
   memory_->deallocate(block.data);
 #else
   if (backend_ == storage_backend::chain) memory_->deallocate(block.data);
@@ -659,4 +659,4 @@ bool validate_semantics_dense(const graph& g, const load_options& options, error
   return true;
 }
 
-} // namespace ogi_phylo
+} // namespace matsen

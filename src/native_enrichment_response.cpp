@@ -1,7 +1,7 @@
-#include <ogi_phylo/native_enrichment_response.hpp>
+#include <larch3/native_enrichment_response.hpp>
 #include <ogi/new.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 bool finite(uint64_t n) noexcept {return n&&n!=none;}
@@ -558,4 +558,4 @@ bool native_enrichment_response_comparison::finish(const graph& owned,const dag_
  }();
  s.forward_copies(*memory_);return s.publish(okay,report,e);
 }
-} // namespace ogi_phylo
+} // namespace matsen

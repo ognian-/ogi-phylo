@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-namespace ogi_phylo::sampling_output_path_detail {
+namespace matsen::sampling_output_path_detail {
 
 // Private sized digits, without a terminator. Consumers retain this small
 // factory value while reusing their own dynamically allocated path buffer.
@@ -23,4 +23,4 @@ sample_id_text format_sample_id(uint64_t) noexcept;
 bool build_sample_path(char* destination,size_t capacity,const char* prefix,
     size_t prefix_bytes,const sample_id_text&,ogi::string_view suffix) noexcept;
 
-} // namespace ogi_phylo::sampling_output_path_detail
+} // namespace matsen::sampling_output_path_detail

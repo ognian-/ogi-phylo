@@ -1,6 +1,6 @@
 #pragma once
 #include "../grammar_native_reuse_original/fixtures.hpp"
-#include <ogi_phylo/native_grammar_profile_bank.hpp>
+#include <larch3/native_grammar_profile_bank.hpp>
 namespace grammar_four_test {
 using namespace grammar_reuse_test;
 inline native_grammar_patch_preparation_limits prep_limits(){return {.max_nodes=32,.max_edges=64,.max_work=50000000,.max_attempts=128};}

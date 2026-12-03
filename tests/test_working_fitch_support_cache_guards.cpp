@@ -3,7 +3,7 @@
 #include "../src/working_fitch_internal.hpp"
 #include <stdio.h>
 #include <string.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace fc=final_context_test;namespace wd=working_fitch_detail;
 namespace {
 constexpr uint64_t mib=uint64_t{1}<<20;int failures{};

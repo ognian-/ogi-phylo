@@ -1,6 +1,6 @@
 #include "rs_scaffold_fixture.hpp"
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace f=rs_scaffold_test;
 uint64_t calls{},complete{},retained{},unavailable{};const char* stage="start";

@@ -1,5 +1,5 @@
 #include "attempt_fixture.hpp"
-namespace a=attempt372;using namespace ogi_phylo;
+namespace a=attempt372;using namespace matsen;
 namespace {
 uint64_t refusals{},partial_searches{},outer_failures{},partial_profiles{},work_cuts{};
 void unchanged(a::fixture& f,const rs_local_domain_metrics& before,const rs_local_domain_metrics& after){

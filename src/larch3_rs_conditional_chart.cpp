@@ -1,10 +1,10 @@
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include "larch3_rs_conditional_internal.hpp"
 #include "rs_context_internal.hpp"
 #include <ogi/new.hpp>
 #include <string.h>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 bool conditional_name(const char* name) noexcept {
@@ -739,4 +739,4 @@ bool detail::conditional_plan_access::restore_accumulation(workspace& owner,cons
   if(!restored&&!observed.attempted)return false;
   report.persistence=observed;report.stream=stream;return restored;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

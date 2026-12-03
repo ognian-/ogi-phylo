@@ -2,7 +2,7 @@
 // Literal costs and physical-tree listings, independent of producer DP.
 #include "uniform_minimum_fixture.hpp"
 namespace ua_free_sampling_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace mt=minimum_test;
 namespace um=uniform_minimum_test;
 enum class kind { reversal,tied,boundary,cdf };

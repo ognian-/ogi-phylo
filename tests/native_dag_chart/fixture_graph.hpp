@@ -1,9 +1,9 @@
 #pragma once
 #include "tiny_oracle.hpp"
-#include <ogi_phylo/graph.hpp>
+#include <larch3/graph.hpp>
 
 namespace native_chart_test {
-using namespace ogi_phylo;
+using namespace matsen;
 inline constexpr uint64_t mib=uint64_t{1}<<20;
 inline load_options options(memory_budget& memory){return {.memory=&memory,.max_nodes=4096,.max_edges=16384};}
 inline text_ref append_text(graph& g,size_t& at,const char* p,size_t n){

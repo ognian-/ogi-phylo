@@ -1,9 +1,9 @@
 #include "fitch_fixture.hpp"
-#include <ogi_phylo/anchored.hpp>
-#include <ogi_phylo/merge_prepare.hpp>
+#include <larch3/anchored.hpp>
+#include <larch3/merge_prepare.hpp>
 #include <string.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 constexpr uint64_t mib=uint64_t{1}<<20, reference_size=32773, name_size=17003;
 int failures{};

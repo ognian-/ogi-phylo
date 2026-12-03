@@ -1,9 +1,9 @@
 #include "larch3_native_chart_session_response.hpp"
 #include "larch3_chart_seed_response.hpp"
-#include <ogi_phylo/larch3_native_chart_session.hpp>
+#include <larch3/larch3_native_chart_session.hpp>
 #include <ogi/io/stdio_row.hpp>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 const char* phase_name(dag_fitch_chart_phase phase) noexcept {
   switch(phase){
@@ -148,4 +148,4 @@ bool write_native_chart_frontier_response(FILE* output,const char* name,const na
     }
   }return true;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

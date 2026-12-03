@@ -1,10 +1,10 @@
 // SOURCE-BLIND Original. Public declarations and frozen Original transport/math
 // only. Root compiles/runs after Source and independent Original review.
 #include "closed/app386_original/fixture.hpp"
-#include <ogi_phylo/rs_induced_grammar.hpp>
+#include <larch3/rs_induced_grammar.hpp>
 
 namespace induced_original {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace b=app386;namespace old=app385;namespace math=app385_oracle;
 template<class T>using list=b::sequence<T>;
 using key=list<uint64_t>;using language=list<key>;

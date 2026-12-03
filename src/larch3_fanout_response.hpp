@@ -3,8 +3,8 @@
 #include <ogi/magic/cstdint.hpp>
 #include <stdio.h>
 
-namespace ogi_phylo {struct radius_spr_collect_options;struct radius_spr_walk_options;struct radius_spr_walk_report;}
-namespace ogi_phylo::larch3 {
+namespace matsen {struct radius_spr_collect_options;struct radius_spr_walk_options;struct radius_spr_walk_report;}
+namespace matsen::larch3 {
 struct resident_merger_walk_fanout_report;
 struct resident_walk_fanout_report;
 struct fanout_materialization_options;

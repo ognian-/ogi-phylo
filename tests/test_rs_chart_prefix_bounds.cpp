@@ -1,5 +1,5 @@
 #include "rs_chart_prefix_fixture.hpp"
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace p=rs_chart_prefix_test;namespace f=rs_chart_test;namespace b=rs_scaffold_test;
 uint64_t calls{},complete{},retained{},unavailable{},probes{},separate_chart_calls{};const char* stage="start";

@@ -1,11 +1,11 @@
 // Independent complete native-projection/source-embedding verifier. Deliberately
 // does not include sampling.hpp or invoke the implementation under test.
-#include <ogi_phylo/graph.hpp>
-#include <ogi_phylo/input.hpp>
+#include <larch3/graph.hpp>
+#include <larch3/input.hpp>
 #include <ogi/load_le_u64.hpp>
 #include <stdio.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 bool number(const char* s,uint64_t& value){
   if(!s||!*s)return false;value=0;

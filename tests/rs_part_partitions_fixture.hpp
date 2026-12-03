@@ -5,7 +5,7 @@
 // enumerates states of the seven actual internal vertices; it does not read
 // an rs_fold score, response row, context row, or family implementation.
 namespace rs_part_partitions_test {
-using namespace ogi_phylo;
+using namespace matsen;
 using tree=rs_part_family_test::tree;
 using data=rs_part_family_test::data;
 using objective=rs_part_family_test::objective;

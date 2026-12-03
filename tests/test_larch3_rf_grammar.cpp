@@ -1,13 +1,13 @@
 #include "rf_sampling_fixture.hpp"
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/sampling_view.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/sampling_view.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace rf=rf_sampling_test;
 namespace fc=final_context_test;
 namespace wr=weighted_radii_test;

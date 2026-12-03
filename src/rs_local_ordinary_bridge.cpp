@@ -3,7 +3,7 @@
 #include "rs_local_scaffold_response_internal.hpp"
 #include "rs_spr_internal.hpp"
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 namespace {
 namespace response=rs_local_scaffold_detail;
 using rs_context_detail::cost_row;

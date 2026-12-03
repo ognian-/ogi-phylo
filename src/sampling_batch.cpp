@@ -1,18 +1,18 @@
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/sampling.hpp>
 #include "sampling_executor_core.hpp"
-#include <ogi_phylo/sampling_view.hpp>
-#include <ogi_phylo/sampling_export.hpp>
-#include <ogi_phylo/sampling_spr.hpp>
-#include <ogi_phylo/spr_merge.hpp>
-#include <ogi_phylo/working_fitch_batch.hpp>
-#include <ogi_phylo/retained_spr.hpp>
-#include <ogi_phylo/radius_spr.hpp>
-#include <ogi_phylo/radius_spr_descent.hpp>
-#include <ogi_phylo/radius_spr_collect.hpp>
-#include <ogi_phylo/radius_spr_walk.hpp>
-#include <ogi_phylo/radius_spr_prefix.hpp>
-#include <ogi_phylo/merge_prepare.hpp>
-#include <ogi_phylo/anchored_retained.hpp>
+#include <larch3/sampling_view.hpp>
+#include <larch3/sampling_export.hpp>
+#include <larch3/sampling_spr.hpp>
+#include <larch3/spr_merge.hpp>
+#include <larch3/working_fitch_batch.hpp>
+#include <larch3/retained_spr.hpp>
+#include <larch3/radius_spr.hpp>
+#include <larch3/radius_spr_descent.hpp>
+#include <larch3/radius_spr_collect.hpp>
+#include <larch3/radius_spr_walk.hpp>
+#include <larch3/radius_spr_prefix.hpp>
+#include <larch3/merge_prepare.hpp>
+#include <larch3/anchored_retained.hpp>
 #include "radius_spr_internal.hpp"
 #include "scored_spr_internal.hpp"
 #include "fitch_verify_internal.hpp"
@@ -21,7 +21,7 @@
 #include "rs_spr_execution_internal.hpp"
 #include "rs_local_spr_execution_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 using sampling_executor_detail::add;
 using sampling_executor_detail::job_traits;
@@ -135,7 +135,7 @@ ogi::task<void, job_traits> run_spr_merge_job(const spr_merge_options* options,
 }
 ogi::task<void, job_traits> run_working_fitch_job(working_fitch_job* job) {
   if (co_await ogi::cancel_point{}) { job->status=sampling_job_status::cancelled;co_return; }
-  (void)ogi_phylo::run_working_fitch(*job);
+  (void)matsen::run_working_fitch(*job);
 }
 ogi::task<void, job_traits> run_working_fitch_prepare_job(working_fitch_job* job,tree_fitch* verifier) {
   if (co_await ogi::cancel_point{}) { job->status=sampling_job_status::cancelled; co_return; }
@@ -157,25 +157,25 @@ ogi::task<void, job_traits> run_fitch_verification_lane(fitch_verify_detail::pre
 }
 ogi::task<void, job_traits> run_retained_spr_job(retained_spr_job* job,ogi::stop_token token) {
   if(co_await ogi::cancel_point{}){job->status=sampling_job_status::cancelled;co_return;}
-  (void)ogi_phylo::run_retained_spr(*job,token);
+  (void)matsen::run_retained_spr(*job,token);
 }
 ogi::task<void, job_traits> run_radius_spr_job(radius_spr_job* job, ogi::stop_token token) {
   if (co_await ogi::cancel_point{}) {
     job->status = sampling_job_status::cancelled; job->report.cancelled = true; co_return;
   }
-  (void)ogi_phylo::run_radius_spr(*job, token);
+  (void)matsen::run_radius_spr(*job, token);
 }
 ogi::task<void, job_traits> run_radius_spr_descent_job(radius_spr_descent_job* job, ogi::stop_token token) {
   if (co_await ogi::cancel_point{}) {
     job->status = sampling_job_status::cancelled; job->report.cancelled = true; co_return;
   }
-  (void)ogi_phylo::run_radius_spr_descent(*job, token);
+  (void)matsen::run_radius_spr_descent(*job, token);
 }
 ogi::task<void, job_traits> run_radius_spr_collect_job(radius_spr_collect_job* job, ogi::stop_token token) {
   if (co_await ogi::cancel_point{}) {
     job->status = sampling_job_status::cancelled; job->report.cancelled = true; co_return;
   }
-  (void)ogi_phylo::run_radius_spr_collect(*job, token);
+  (void)matsen::run_radius_spr_collect(*job, token);
 }
 ogi::task<void, job_traits> run_radius_spr_parallel_job(radius_spr_parallel_job* job,
     size_t lane,const working_fitch_detail::scan_index::query_lane* binding,ogi::stop_token token,
@@ -190,7 +190,7 @@ ogi::task<void, job_traits> run_radius_spr_walk_job(radius_spr_walk_job* job, og
   if (co_await ogi::cancel_point{}) {
     job->status = sampling_job_status::cancelled; job->report.cancelled = true; co_return;
   }
-  (void)ogi_phylo::run_radius_spr_walk(*job, token);
+  (void)matsen::run_radius_spr_walk(*job, token);
 }
 ogi::task<void,job_traits> run_scored_spr_job(scored_spr_job* job,ogi::stop_token token) {
   if(co_await ogi::cancel_point{}){job->status=scored_spr_status::cancelled;
@@ -224,11 +224,11 @@ ogi::task<void, job_traits> run_merge_preparation_job(merge_preparation_job* job
 }
 ogi::task<void, job_traits> run_anchored_retained_job(anchored_retained_job* job,ogi::stop_token token) {
   if(co_await ogi::cancel_point{}){job->status=sampling_job_status::cancelled;co_return;}
-  (void)ogi_phylo::run_anchored_retained(*job,token);
+  (void)matsen::run_anchored_retained(*job,token);
 }
 ogi::task<void, job_traits> run_anchored_extraction_job(anchored_extraction_job* job,ogi::stop_token token) {
   if (co_await ogi::cancel_point{}) { job->status = anchored_job_status::cancelled; co_return; }
-  (void)ogi_phylo::run_anchored_extraction(*job,token);
+  (void)matsen::run_anchored_extraction(*job,token);
 }
 void account_budget(const memory_budget& memory, sampling_batch_metrics& metrics) noexcept {
   metrics.owned_live_bytes = add(metrics.owned_live_bytes, memory.current());
@@ -3556,4 +3556,4 @@ bool sample_batch(const tree_sampler& sampler, uint64_t seed, sampling_job* jobs
   account_owners(sampler, jobs, count, options, metrics);
   return success;
 }
-}  // namespace ogi_phylo
+}  // namespace matsen

@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace sm = structural_merge_test;
 namespace {
 int failures{};

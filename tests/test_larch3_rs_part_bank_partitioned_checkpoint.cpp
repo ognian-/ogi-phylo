@@ -1,7 +1,7 @@
 #include "rs_part_bank_partitioned_checkpoint_fixture.hpp"
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/save_native.hpp>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace h=rs_part_bank_partitioned_checkpoint_test;
 namespace f=rs_part_bank_partitioned_test;namespace s=f::small;namespace l=larch3;

@@ -1,13 +1,13 @@
 #include "fixture_graph.hpp"
-#include <ogi_phylo/chart_spr_guidance.hpp>
-#include <ogi_phylo/radius_spr_optimizer.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/chart_spr_guidance.hpp>
+#include <larch3/radius_spr_optimizer.hpp>
+#include <larch3/sampling.hpp>
 
 // Source-authored integration controls. An A,A,C,C star has TOTAL2 with
 // reference A. With one source visit, starting at A cannot improve TOTAL;
 // starting at C can join the other C for TOTAL1 and actual UA0.
 namespace t=native_chart_test;
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 t::fixture star(){
   t::fixture f{};f.name="source priority AACC";f.reference="A";f.node_count=6;

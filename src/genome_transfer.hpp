@@ -1,8 +1,8 @@
 #pragma once
 
-#include <ogi_phylo/genome.hpp>
+#include <larch3/genome.hpp>
 
-namespace ogi_phylo::snapshot_detail {
+namespace matsen::snapshot_detail {
 
 struct transfer_metrics {
   uint64_t calls{}, failures{}, roots{};
@@ -105,4 +105,4 @@ class shared_genome_transfer {
   const transfer_metrics& metrics() const noexcept { return metrics_; }
 };
 
-}  // namespace ogi_phylo::snapshot_detail
+}  // namespace matsen::snapshot_detail

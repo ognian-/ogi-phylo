@@ -2,8 +2,8 @@
 // C332 independent consumer: public declarations and predecessor input scaffold.
 // No current producer implementation, layout, hook or runtime result was read.
 #include "rs_spr_batch_fixture.hpp"
-#include <ogi_phylo/rs_spr_descent_session.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/rs_spr_descent_session.hpp>
+#include <larch3/sampling.hpp>
 #include <ogi/new.hpp>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,7 +11,7 @@
 #include <unistd.h>
 
 namespace u332 { namespace spr_detail {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace scaffold=rs_spr_batch_test;
 namespace input=rs_context_test;
 constexpr uint64_t none=__UINT64_MAX__,mib=uint64_t{1}<<20,bytes=32*mib,work=1000000000;

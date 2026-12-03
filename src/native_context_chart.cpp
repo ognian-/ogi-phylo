@@ -1,10 +1,10 @@
-#include <ogi_phylo/native_context_chart.hpp>
-#include <ogi_phylo/native_witness.hpp>
-#include <ogi_phylo/merge.hpp>
+#include <larch3/native_context_chart.hpp>
+#include <larch3/native_witness.hpp>
+#include <larch3/merge.hpp>
 #include <ogi/fallible_sort_u64.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/sampling.hpp>
 #include "native_context_checked.hpp"
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 using verified_witness=native_context_detail::checked_context_report;
@@ -666,4 +666,4 @@ bool prepared_enrich(const graph& source,const uint64_t* roots,size_t count,cons
  return enrich_impl(source,*session.original(),roots,count,output,options,policy,report,problem,stop,&session);
 }
 }
-} // namespace ogi_phylo
+} // namespace matsen

@@ -3,7 +3,7 @@
 #include "rs_local_endpoint_stage_internal.hpp"
 #include "rs_local_contributor_search.hpp"
 #include "rs_local_contributor_stage.hpp"
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 namespace local=rs_local_contributor_detail;
 namespace conditional=rs_conditional_chart_detail;

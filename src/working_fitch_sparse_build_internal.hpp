@@ -2,7 +2,7 @@
 #include "working_fitch_sparse_internal.hpp"
 #include <ogi/coro/stop_token.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 class working_tree;
 struct working_fitch_index_metrics;
 namespace working_fitch_detail {
@@ -38,4 +38,4 @@ inline bool capture_sparse_direct(sparse_support& support,uint64_t row,uint64_t 
   return support.append(entry,err);
 }
 } // namespace working_fitch_detail
-} // namespace ogi_phylo
+} // namespace matsen

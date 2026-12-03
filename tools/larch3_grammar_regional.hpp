@@ -1,10 +1,10 @@
 #pragma once
 #include "larch3_grammar_experiment.hpp"
-#include <ogi_phylo/native_grammar_literal.hpp>
-#include <ogi_phylo/native_context_boundary.hpp>
-#include <ogi_phylo/native_context_response.hpp>
-#include <ogi_phylo/native_witness.hpp>
-#include <ogi_phylo/dag_fitch_chart_extension.hpp>
+#include <larch3/native_grammar_literal.hpp>
+#include <larch3/native_context_boundary.hpp>
+#include <larch3/native_context_response.hpp>
+#include <larch3/native_witness.hpp>
+#include <larch3/dag_fitch_chart_extension.hpp>
 #include <ogi/fallible_sort_u64.hpp>
 #include <string.h>
 

@@ -4,7 +4,7 @@
 
 namespace a=archive372;
 namespace legacy=app368;
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 uint64_t accepted{},refused{},mutations{},minima{};
 template<class Roles> load_options output(Roles& roles){return roles.options();}

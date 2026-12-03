@@ -1,5 +1,5 @@
-#include <ogi_phylo/dag_count_exact.hpp>
-#include <ogi_phylo/record_histogram_exact.hpp>
+#include <larch3/dag_count_exact.hpp>
+#include <larch3/record_histogram_exact.hpp>
 #include <ogi/type_traits.hpp>
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,7 +10,7 @@
 // Unreachable arithmetic/cost-overflow independence are SOURCE-REVIEW-ONLY:
 // ROOT forbids presenting post-finalize root/payload mutations as valid graphs.
 namespace {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib=uint64_t{1}<<20;
 constexpr dag_exact_count_limits limits{200000000,16};
 const char* stage="setup";uint64_t count_calls{},histogram_calls{},legacy_plans{};

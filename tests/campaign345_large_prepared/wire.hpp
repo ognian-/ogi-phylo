@@ -1,5 +1,5 @@
 #pragma once
-#include <ogi_phylo/rs_local_prepared_refinement.hpp>
+#include <larch3/rs_local_prepared_refinement.hpp>
 // ORIGINAL C345/App377. Reuse notice: closed App373 supplies bounded byte IO,
 // FNV, little-endian cells, checked integer operations and binary-key checks.
 // Closed App372 documented the epoch's appended kind/cut-batch coordinates;
@@ -73,8 +73,8 @@ inline layout parse(const bytes& b,uint64_t initial_plan=2,uint64_t band_min=101
       !e(l,28)||e(l,28)>legacy_ceiling||!e(l,29)||!e(l,30)||e(l,30)>64||e(l,27)>1||e(l,31)>e(l,12))return l;
   if(ev==3){if(l.tag!=2||l.version!=3||e(l,36)!=2)return l;}
   else if(l.tag!=1||(ev==2&&e(l,36)!=1))return l;
-  if(ev==3&&(e(l,15)!=301||e(l,16)!=1300||e(l,13)!=uint64_t(ogi_phylo::rs_locus_search_domain::whole_locus)||
-      e(l,14)!=uint64_t(ogi_phylo::rs_locus_endpoint_storage::owned_local)))return l;
+  if(ev==3&&(e(l,15)!=301||e(l,16)!=1300||e(l,13)!=uint64_t(matsen::rs_locus_search_domain::whole_locus)||
+      e(l,14)!=uint64_t(matsen::rs_locus_endpoint_storage::owned_local)))return l;
   if(ev>1&&(!e(l,37)||e(l,37)>8))return l;
   uint64_t epoch_cells=l.epoch_cells,rows{},triples{},epoch_bytes{};
   if(!old::multiply64(e(l,31),11,rows)||!old::multiply64(e(l,35),3,triples)||
@@ -106,7 +106,7 @@ inline layout parse(const bytes& b,uint64_t initial_plan=2,uint64_t band_min=101
   if(r(l,84)&&!old::key_valid(b,cursor,r(l,84),member_at,member_count))return l;
   l.valid=true;return l;
 }
-inline bool matches(const layout& l,const ogi_phylo::rs_local_prepared_summary& s){
+inline bool matches(const layout& l,const matsen::rs_local_prepared_summary& s){
   if(!l.valid)return false;const uint64_t a[]{s.attempts,s.finished,s.failures,s.discards,s.adoptions,s.work,s.candidates_scored,s.seed_evaluations,s.starts_started,s.starts_completed,s.accepted_nni,s.accepted_spr,s.retained};
   for(unsigned i=0;i<13;++i)if(r(l,102+i)!=a[i])return false;
   const auto& z=s.last;const uint64_t last[]{z.ordinal,z.input_revision,z.result_revision,z.part,z.before_work,z.after_work,z.work,z.before_total,z.before_ua,z.after_total,z.after_ua,z.starts,z.starts_started,z.starts_completed,z.candidates_scored,z.seed_evaluations,z.accepted_nni,z.accepted_spr,z.retained,z.new_contexts,z.retired_ports,z.retired_contexts,z.max_neighborhoods,z.max_spr_escapes,z.retain_limit,uint64_t(z.published),uint64_t(z.adopted),uint64_t(z.cancelled),uint64_t(z.discarded),uint64_t(z.error_code)};

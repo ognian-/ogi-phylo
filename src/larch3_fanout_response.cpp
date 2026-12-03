@@ -1,10 +1,10 @@
 #include "larch3_fanout_response.hpp"
 #include "larch3_automatic_response.hpp"
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include <ogi/io/stdio_row.hpp>
 #include <string.h>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 struct number { const char* name; uint64_t value; };
 bool budget_valid(const resident_parallel_budget_totals& b,uint64_t lanes,uint64_t cap) noexcept {

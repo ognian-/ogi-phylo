@@ -1,8 +1,8 @@
 #pragma once
-#include <ogi_phylo/rs_conditional_chart.hpp>
-namespace ogi_phylo::rs_local_contributor_detail {struct values;struct expression_bank;}
+#include <larch3/rs_conditional_chart.hpp>
+namespace matsen::rs_local_contributor_detail {struct values;struct expression_bank;}
 #include <ogi/intrusive_owner.hpp>
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 struct rs_conditional_accumulation_state;
 struct resident_rs_conditional_accumulation_persistence_report;
 namespace detail {struct conditional_bank_binding;}
@@ -10,7 +10,7 @@ namespace detail {struct conditional_bank_binding;}
 
 // Typed synchronous seam between the compiled scientific owner and its codecs.
 // All view pointers borrow their live owner only for the enclosing call.
-namespace ogi_phylo::rs_conditional_chart_detail {
+namespace matsen::rs_conditional_chart_detail {
 inline constexpr uint64_t no_index=__UINT64_MAX__;
 struct version;
 struct version_policy {
@@ -158,9 +158,9 @@ bool uses_budget(const version&,const memory_budget*) noexcept;
 bool io_sources(const rs_fold&,const rs_fold* const*,size_t,
     const memory_budget* const*,size_t,error&) noexcept;
 void release(search*&) noexcept;
-} // namespace ogi_phylo::rs_conditional_chart_detail
+} // namespace matsen::rs_conditional_chart_detail
 
-namespace ogi_phylo {
+namespace matsen {
 struct rs_conditional_chart_builder::state {
   memory_budget& domain;
   rs_conditional_chart_detail::version_owner current{};
@@ -192,9 +192,9 @@ struct rs_conditional_chart_session::state {
       rs_chart_persistence_limits,rs_conditional_chart_persistence_metrics&,error&) noexcept;
   static void discard(state*&) noexcept;
 };
-} // namespace ogi_phylo
+} // namespace matsen
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 class workspace;
 struct rs_part_bank_handle;
 struct rs_conditional_chart_builder_handle;
@@ -224,4 +224,4 @@ struct conditional_plan_access {
       resident_rs_conditional_accumulation_persistence_report&,error&) noexcept;
 };
 } // namespace detail
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

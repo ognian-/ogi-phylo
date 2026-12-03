@@ -1,11 +1,11 @@
 #pragma once
-#include <ogi_phylo/native_context_boundary.hpp>
+#include <larch3/native_context_boundary.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 struct native_context_enrich_policy;struct native_context_enrich_report;
 struct native_context_joint_policy;struct native_context_joint_report;
 }
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 // Private output diagnostics, never an input authorizing a skipped check.
 struct checked_context_report {
   fitch_metrics assignment{};fitch_validation_metrics verification{};
@@ -100,4 +100,4 @@ bool prepared_enrich(const graph& source,const uint64_t* source_roots,size_t cou
 bool prepared_joint(const graph& family,const uint64_t* original_w_carriers,size_t count,
     const checked_context_session&,graph& best,const load_options&,
     native_context_joint_policy,native_context_joint_report&,error&,ogi::stop_token={}) noexcept;
-} // namespace ogi_phylo::native_context_detail
+} // namespace matsen::native_context_detail

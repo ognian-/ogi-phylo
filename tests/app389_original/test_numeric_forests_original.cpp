@@ -1,5 +1,5 @@
 #include "fixture.hpp"
-namespace t=app388;using namespace ogi_phylo;
+namespace t=app388;using namespace matsen;
 namespace {
 // These are public option values, not descriptions of a private forest layout.
 fitch_options algorithm(unsigned mode,uint64_t tile=3){

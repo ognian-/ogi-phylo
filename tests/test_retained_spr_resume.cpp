@@ -1,10 +1,10 @@
 #include "scored_spr_fixture.hpp"
-#include <ogi_phylo/retained_spr.hpp>
+#include <larch3/retained_spr.hpp>
 #include <ogi/atomic.hpp>
 #include <pthread.h>
 #include <sched.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures{};
 void check(bool value,int line){if(!value){printf("retained SPR continuation assertion failed at %d\n",line);++failures;}}
@@ -63,7 +63,7 @@ void uninterrupted(storage_backend pool,genome_mode genomes,working_fitch_leaf_a
   fitch_test::frozen frozen{source};slot whole{},waves{};CHECK(initialize(whole,source,pool,genomes));CHECK(initialize(waves,source,pool,genomes));
   auto monolithic=job(whole,id,pool,genomes,access,32);
   if(zero){monolithic.operation.rng_start=retained_spr_rng_start::continued;monolithic.operation.rng_state=0;}
-  CHECK(ogi_phylo::run_retained_spr(monolithic)&&monolithic.query_count==33&&monolithic.completed_trials==32);
+  CHECK(matsen::run_retained_spr(monolithic)&&monolithic.query_count==33&&monolithic.completed_trials==32);
   CHECK(monolithic.initial_rng_state==(zero?0:scored_spr_seed(2718,id)));
   improvements+=monolithic.accepted;
   uint64_t state=monolithic.initial_rng_state,score=monolithic.initial.score,ua=monolithic.initial.ua_score;
@@ -73,7 +73,7 @@ void uninterrupted(storage_backend pool,genome_mode genomes,working_fitch_leaf_a
   for(uint64_t wave=0;wave<4;++wave) {
     auto current=job(waves,id,pool,genomes,access);
     if(wave||zero){current.operation.rng_start=retained_spr_rng_start::continued;current.operation.rng_state=state;}
-    CHECK(ogi_phylo::run_retained_spr(current)&&current.completed_trials==8&&current.query_count==9);
+    CHECK(matsen::run_retained_spr(current)&&current.completed_trials==8&&current.query_count==9);
     CHECK(current.initial_rng_state==state&&current.initial.score==score&&current.initial.ua_score==ua);
     CHECK(current.operation.rng_start==((wave||zero)?retained_spr_rng_start::continued:retained_spr_rng_start::keyed));
     for(size_t k=0;k<8;++k)CHECK(same_trial(current.trials[k],monolithic.trials[wave*8+k]));
@@ -84,7 +84,7 @@ void uninterrupted(storage_backend pool,genome_mode genomes,working_fitch_leaf_a
     slot fresh{};CHECK(initialize(fresh,source,pool,genomes));
     auto prefix=job(fresh,id,pool,genomes,access,(wave+1)*8);
     if(zero){prefix.operation.rng_start=retained_spr_rng_start::continued;prefix.operation.rng_state=0;}
-    CHECK(ogi_phylo::run_retained_spr(prefix)&&prefix.completed_trials==(wave+1)*8&&prefix.query_count==(wave+1)*8+1);
+    CHECK(matsen::run_retained_spr(prefix)&&prefix.completed_trials==(wave+1)*8&&prefix.query_count==(wave+1)*8+1);
     CHECK(prefix.final_rng_state==state&&prefix.final_score==score&&prefix.final_ua_score==ua&&same_tree(fresh.tree,waves.tree));
     for(size_t k=0;k<(wave+1)*8;++k)CHECK(same_trial(prefix.trials[k],monolithic.trials[k]));
     CHECK(frozen.unchanged(source));
@@ -109,7 +109,7 @@ void keyed_compatibility_and_executor(storage_backend pool,genome_mode genomes) 
   ignored.operation.rng_state=991; // Ignored unless continued is selected.
   auto continued=job(slots[2],12,pool,genomes,working_fitch_leaf_access::stream);
   continued.operation.rng_start=retained_spr_rng_start::continued;continued.operation.rng_state=scored_spr_seed(2718,12);
-  CHECK(ogi_phylo::run_retained_spr(legacy)&&ogi_phylo::run_retained_spr(ignored)&&ogi_phylo::run_retained_spr(continued));
+  CHECK(matsen::run_retained_spr(legacy)&&matsen::run_retained_spr(ignored)&&matsen::run_retained_spr(continued));
   for(size_t k=0;k<8;++k)CHECK(same_trial(legacy.trials[k],ignored.trials[k])&&same_trial(legacy.trials[k],continued.trials[k]));
   CHECK(same_tree(slots[0].tree,slots[1].tree)&&same_tree(slots[0].tree,slots[2].tree));
   // Reuse the prepared executor. Its job reset must retain BOTH continuation
@@ -134,7 +134,7 @@ void invalid_policy_and_pending() {
   invalid.operation.rng_start=static_cast<retained_spr_rng_start>(99);s.trials[0].state_before=777;
   unsigned char before[sizeof(s.trials)]{};memcpy(before,s.trials,sizeof(s.trials));
   const auto nodes=s.tree.node_slots(),edges=s.tree.edge_slots(),allocations=s.work_memory.allocation_count();
-  CHECK(!ogi_phylo::run_retained_spr(invalid)&&invalid.problem.code==errc::invalid_graph&&invalid.status==sampling_job_status::failed);
+  CHECK(!matsen::run_retained_spr(invalid)&&invalid.problem.code==errc::invalid_graph&&invalid.status==sampling_job_status::failed);
   CHECK(!memcmp(before,s.trials,sizeof(s.trials))&&s.tree.node_slots()==nodes&&s.tree.edge_slots()==edges&&
     s.work_memory.allocation_count()==allocations&&!s.score_memory.current());
   sampling_executor executor{};CHECK(executor.initialize(1,{.memory=&controller,.workers=1,
@@ -149,13 +149,13 @@ void invalid_policy_and_pending() {
   CHECK(s.tree.random_trial(state,1000,move,edit,err));
   auto pending=job(s,12,storage_backend::chain,genome_mode::shared,working_fitch_leaf_access::stream);
   pending.operation.rng_start=retained_spr_rng_start::continued;pending.operation.rng_state=state;
-  CHECK(!ogi_phylo::run_retained_spr(pending)&&s.tree.trial_pending()&&!memcmp(before,s.trials,sizeof(s.trials)));
+  CHECK(!matsen::run_retained_spr(pending)&&s.tree.trial_pending()&&!memcmp(before,s.trials,sizeof(s.trials)));
   CHECK(s.tree.rollback_trial(edit,err)&&s.tree.validate(err)&&frozen.unchanged(source));
   ogi::stop_source stop{};CHECK(stop.request_stop());
   auto cancelled=job(s,12,storage_backend::chain,genome_mode::shared,working_fitch_leaf_access::stream);
   cancelled.operation.rng_start=retained_spr_rng_start::continued;cancelled.operation.rng_state=0;
   const auto n=s.tree.node_slots(),e=s.tree.edge_slots();
-  CHECK(!ogi_phylo::run_retained_spr(cancelled,stop.get_token())&&cancelled.status==sampling_job_status::cancelled&&
+  CHECK(!matsen::run_retained_spr(cancelled,stop.get_token())&&cancelled.status==sampling_job_status::cancelled&&
     !cancelled.query_count&&!cancelled.completed_trials&&cancelled.initial_rng_state==0&&cancelled.final_rng_state==0);
   CHECK(s.tree.node_slots()==n&&s.tree.edge_slots()==e&&!s.tree.trial_pending()&&!s.score_memory.current()&&frozen.unchanged(source));
 }
@@ -177,7 +177,7 @@ void continued_query_failure_rolls_back() {
     for(uint64_t i=0;i<5;++i)memcpy(edges+i,&s.tree.edge_at(i),sizeof(spr_edge));
     auto failed=job(s,12,storage_backend::chain,genome_mode::shared,access);
     failed.operation.rng_start=retained_spr_rng_start::continued;failed.operation.rng_state=0;failed.options.max_nodes=6;
-    CHECK(!ogi_phylo::run_retained_spr(failed)&&failed.status==sampling_job_status::failed&&failed.problem.code==errc::resource_limit);
+    CHECK(!matsen::run_retained_spr(failed)&&failed.status==sampling_job_status::failed&&failed.problem.code==errc::resource_limit);
     CHECK(failed.initial_rng_state==0&&failed.final_rng_state&&failed.query_count==2&&!failed.completed_trials);
     CHECK(s.tree.node_slots()==7&&!s.tree.node_at(6).active&&s.tree.live_node_count()==6&&!s.tree.trial_pending());
     for(uint64_t i=0;i<6;++i)CHECK(!memcmp(nodes+i,&s.tree.node_at(i),sizeof(spr_node)));
@@ -219,7 +219,7 @@ void cancellation_join() {
     stop_context context{&stop,false,uint64_t(repeat+1)*100000};pthread_t thread{};
     const bool created=pthread_create(&thread,nullptr,stop_thread,&context)==0;CHECK(created);if(!created)continue;
     ogi::atomic_store(&context.go,true,ogi::memory_order::release);
-    const bool complete=ogi_phylo::run_retained_spr(current,stop.get_token());CHECK(pthread_join(thread,nullptr)==0);
+    const bool complete=matsen::run_retained_spr(current,stop.get_token());CHECK(pthread_join(thread,nullptr)==0);
     CHECK(current.status==(complete?sampling_job_status::succeeded:sampling_job_status::cancelled));
     CHECK(!s.tree.trial_pending()&&s.tree.validate(err)&&!s.score_memory.current()&&frozen.unchanged(source));
     CHECK(s.tree.metrics.trial_started==s.tree.metrics.trial_committed+s.tree.metrics.trial_rolled_back);

@@ -3,10 +3,10 @@
 #include <ogi/type_traits.hpp>
 #include <ogi/string_view.hpp>
 #include <ogi/interval.hpp>
-#include <ogi_phylo/fitch.hpp>
+#include <larch3/fitch.hpp>
 #include <stdint.h>
 
-namespace ogi_phylo::larch3::detail {
+namespace matsen::larch3::detail {
 
 // A slot reaching the terminal generation is quarantined rather than wrapping
 // and resurrecting an old graph handle. Shared with focused private tests.
@@ -47,4 +47,4 @@ template <size_t N> inline void copy_name(char (&out)[N],const char* name) noexc
 inline bool same_text(const char* lhs,const char* rhs) noexcept {
   return ogi::string_view{lhs} == ogi::string_view{rhs};
 }
-}  // namespace ogi_phylo::larch3::detail
+}  // namespace matsen::larch3::detail

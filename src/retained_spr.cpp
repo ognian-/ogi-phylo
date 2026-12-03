@@ -1,7 +1,7 @@
-#include <ogi_phylo/retained_spr.hpp>
-#include <ogi_phylo/scored_spr.hpp>
+#include <larch3/retained_spr.hpp>
+#include <larch3/scored_spr.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool overlap(const void* a,uint64_t n,const void* b,uint64_t m) noexcept {
   if(!n||!m)return false;const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
@@ -157,4 +157,4 @@ bool run_retained_spr(retained_spr_job& j,ogi::stop_token token) noexcept {
   return ok;
 }
 
-}  // namespace ogi_phylo
+}  // namespace matsen

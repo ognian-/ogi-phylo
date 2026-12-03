@@ -1,9 +1,9 @@
 #include "rs_spr_batch_fixture.hpp"
 #include "rs_chart_optimize_fixture.hpp"
 #include "rs_checkpoint_fixture.hpp"
-#include <ogi_phylo/rs_spr.hpp>
-#include <ogi_phylo/rs_spr_descent_session.hpp>
-#include <ogi_phylo/rs_chart_session.hpp>
+#include <larch3/rs_spr.hpp>
+#include <larch3/rs_spr_descent_session.hpp>
+#include <larch3/rs_chart_session.hpp>
 #include <ogi/new.hpp>
 #include <errno.h>
 #include <fcntl.h>
@@ -24,7 +24,7 @@ extern "C" void* __real_mmap(void*,size_t,int,int,int,off_t);
 extern "C" int __real_munmap(void*,size_t);
 
 namespace {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace sf=rs_context_test;
 namespace so=rs_spr_batch_test;
 namespace cf=rs_chart_test;

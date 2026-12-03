@@ -5,7 +5,7 @@
 #include <ogi/fallible_sort_u64.hpp>
 #include <ogi/intrusive_ref_count.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 memory_budget* rs_locus_trajectory_detail::access::backing_memory(const rs_fold& value) noexcept {
   return value.storage_?value.storage_->memory_:nullptr;
 }
@@ -451,4 +451,4 @@ bool rs_fold::score(rs_limits limits,rs_score_metrics& report,error& err,memory_
   if(!completed){report.score=0;report.ua_score=0;}
   report.completed=completed;report.status=completed?rs_status::complete:failure_status(err);return completed;
 }
-} // namespace ogi_phylo
+} // namespace matsen

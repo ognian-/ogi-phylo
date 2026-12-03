@@ -7,7 +7,7 @@
 #include <ogi/io/bounded_readonly_mapping.hpp>
 #include <ogi/fnv1a.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 constexpr uint8_t magic[8]{'L','3','C','B','L','D','1',0},ending[8]{'L','3','C','B','E','N','D',0};

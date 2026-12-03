@@ -1,5 +1,5 @@
 #include "staging_fixture.hpp"
-namespace s=staging372;using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+namespace s=staging372;using namespace matsen;using namespace matsen::larch3;
 namespace {
 uint64_t cuts{},committed_partial{},short_prefix{},cancelled_prefix{};
 struct source_info {uint64_t primary{};s::objective score{};s::topology original{};};

@@ -1,7 +1,7 @@
 #pragma once
-#include <ogi_phylo/context_target_plan.hpp>
+#include <larch3/context_target_plan.hpp>
 
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 // A geometry-only counterpart to the tension planner. The checked TREE IDs
 // index rows directly. An explicit target uses the same min/max leaf band.
 bool plan_geometry_context_targets(const graph&,const buffer<uint64_t>& source_map,

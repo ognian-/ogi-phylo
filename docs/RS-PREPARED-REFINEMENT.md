@@ -18,7 +18,7 @@ The legacy/moderate/large defaults and wire contracts below remain held.
 
 ## Native and workspace API
 
-Include `<ogi_phylo/rs_local_prepared_refinement.hpp>`. Obtain a current
+Include `<larch3/rs_local_prepared_refinement.hpp>`. Obtain a current
 `rs_local_query_basis` from `rs_local_domain::query_basis`, then use:
 
 ```cpp

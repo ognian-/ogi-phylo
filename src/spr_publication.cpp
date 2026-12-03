@@ -3,7 +3,7 @@
 #include "working_fitch_search_internal.hpp"
 #include <ogi/ranges.hpp>
 
-namespace ogi_phylo::spr_publication_detail {
+namespace matsen::spr_publication_detail {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 struct timer {

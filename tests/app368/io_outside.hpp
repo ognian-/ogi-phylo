@@ -3,7 +3,7 @@
 #include "io_wire.hpp"
 
 namespace app368_io {
-using ogi_phylo::rs_conditional_annotation_kind;
+using matsen::rs_conditional_annotation_kind;
 // Independent normative wire adapter. Outside references become complete
 // member sets, exactly as the original port-value adapter does for contexts.
 inline app368::context_value outside_value(const bytes& file,const archive_layout& layout){

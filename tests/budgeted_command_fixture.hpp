@@ -4,7 +4,7 @@
 #include "final_context_fixture.hpp"
 
 namespace budgeted_command_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace fc=final_context_test;
 constexpr uint64_t mib=uint64_t{1}<<20;
 enum class world { blocked, paid, returned, batch };

@@ -1,8 +1,8 @@
 #include "fitch_fixture.hpp"
-#include <ogi_phylo/anchored.hpp>
-#include <ogi_phylo/retained_spr.hpp>
+#include <larch3/anchored.hpp>
+#include <larch3/retained_spr.hpp>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures{};
 void check(bool value,int line){if(!value){printf("compact snapshot assertion failed at %d\n",line);++failures;}}

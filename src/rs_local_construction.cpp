@@ -1,7 +1,7 @@
-#include <ogi_phylo/rs_local_construction.hpp>
+#include <larch3/rs_local_construction.hpp>
 #include <ogi/fallible_sort_u64.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 struct construction_meter {
@@ -273,4 +273,4 @@ bool rs_local_construction::inspect(rs_local_construction_metrics& out,error& er
   if(!ready_)return fail(err,errc::invalid_graph,0,"RS original construction is not ready");
   out=metrics_;return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

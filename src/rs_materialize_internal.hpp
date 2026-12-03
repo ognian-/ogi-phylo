@@ -1,7 +1,7 @@
 #pragma once
-#include <ogi_phylo/rs_fold.hpp>
+#include <larch3/rs_fold.hpp>
 
-namespace ogi_phylo::rs_materialize_detail {
+namespace matsen::rs_materialize_detail {
 // A copied, ordinary selected tree. References are used only while snapshotting;
 // the emitter consumes numeric topology and retains only carrier observations.
 struct node {
@@ -13,4 +13,4 @@ struct tree {
   buffer<node> nodes;buffer<uint64_t> children;
   explicit tree(memory_budget& memory) noexcept:nodes{memory,true},children{memory,true}{}
 };
-} // namespace ogi_phylo::rs_materialize_detail
+} // namespace matsen::rs_materialize_detail

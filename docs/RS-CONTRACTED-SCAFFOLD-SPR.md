@@ -1,6 +1,6 @@
 # Exact rooted SPR of frozen atoms
 
-`<ogi_phylo/rs_local_scaffold_spr.hpp>` supplies `rs_scaffold_spr`, a distinct
+`<larch3/rs_local_scaffold_spr.hpp>` supplies `rs_scaffold_spr`, a distinct
 rooted subtree-prune-and-regraft family over the same complete frozen atom
 cover as the NNI route. `rs_scaffold_spr_spec`, budgets and endpoint views reuse
 the exact source-coordinate/provider/global-key contracts. Atom IDs remain

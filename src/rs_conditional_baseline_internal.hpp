@@ -1,8 +1,8 @@
 #pragma once
-#include <ogi_phylo/rs_conditional_chart.hpp>
+#include <larch3/rs_conditional_chart.hpp>
 #include "rs_envelope_internal.hpp"
 
-namespace ogi_phylo::rs_conditional_chart_detail {
+namespace matsen::rs_conditional_chart_detail {
 // Numerical data belongs only to one live immutable owned-query session.
 // buffer uses Libogi owned-byte backing with the existing QUERY provider.
 class pattern_baseline {
@@ -18,4 +18,4 @@ class pattern_baseline {
   bool initialize_prefix(const void*,const rs_tree&,uint64_t&,rs_envelope_detail::meter&,rs_conditional_pruning_metrics&,error&) noexcept;
   bool accumulate(uint64_t,uint64_t,uint64_t&,rs_envelope_detail::meter&,rs_conditional_pruning_metrics&,error&) noexcept;
 };
-} // namespace ogi_phylo::rs_conditional_chart_detail
+} // namespace matsen::rs_conditional_chart_detail

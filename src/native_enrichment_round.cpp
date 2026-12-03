@@ -1,9 +1,9 @@
-#include <ogi_phylo/native_enrichment_round.hpp>
-#include <ogi_phylo/native_witness.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/native_enrichment_round.hpp>
+#include <larch3/native_witness.hpp>
+#include <larch3/sampling.hpp>
 #include <ogi/new.hpp>
 #include "native_enrichment_retained.hpp"
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 bool finite(uint64_t n) noexcept {return n&&n!=none;}
@@ -303,4 +303,4 @@ bool run_native_enrichment_round(const graph& source,const graph* incumbent,
   report.stage=report.round_complete?native_enrichment_stage::complete:last_stage;
   err={};return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

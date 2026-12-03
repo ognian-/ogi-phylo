@@ -1,6 +1,6 @@
 #include "rs_conditional_compact_internal.hpp"
 
-namespace ogi_phylo::rs_conditional_chart_detail::compact {
+namespace matsen::rs_conditional_chart_detail::compact {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__,infinity=rs_envelope_infinity;
 bool add(uint64_t& to,uint64_t amount,error& err) noexcept {
@@ -653,4 +653,4 @@ const message* prepared_query::root_response(uint64_t column) const noexcept {
   const auto offset=index*width_+column;
   return offset<plane_.size()?&plane_[size_t(offset)]:nullptr;
 }
-} // namespace ogi_phylo::rs_conditional_chart_detail::compact
+} // namespace matsen::rs_conditional_chart_detail::compact

@@ -3,7 +3,7 @@
 #include "rs_envelope_internal.hpp"
 #include <ogi/external_id_index.hpp>
 
-namespace ogi_phylo::rs_local_expression_identity_detail {
+namespace matsen::rs_local_expression_identity_detail {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 using meter=rs_envelope_detail::meter;

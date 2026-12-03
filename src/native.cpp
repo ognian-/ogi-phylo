@@ -1,11 +1,11 @@
-#include <ogi_phylo/graph.hpp>
+#include <larch3/graph.hpp>
 #include <ogi/io/protobuf_reader.hpp>
 #include <ogi/sort.hpp>
 #include <ogi/ranges.hpp>
 #include <ogi/pthread/thread.hpp>
 #include "native_clade_repair.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace protobuf=ogi::io::protobuf;
 namespace {
 
@@ -465,4 +465,4 @@ bool load_native(byte_view input, const load_options& options, graph& output,
   return repaired;
 }
 
-}  // namespace ogi_phylo
+}  // namespace matsen

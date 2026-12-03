@@ -1,8 +1,8 @@
 #include "fitch_fixture.hpp"
-#include <ogi_phylo/working_fitch.hpp>
-#include <ogi_phylo/sampling_view.hpp>
+#include <larch3/working_fitch.hpp>
+#include <larch3/sampling_view.hpp>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures{};
 void check(bool value, int line) {

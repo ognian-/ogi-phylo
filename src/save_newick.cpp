@@ -1,10 +1,10 @@
-#include <ogi_phylo/save_newick.hpp>
+#include <larch3/save_newick.hpp>
 #include <ogi/io/prepared_output.hpp>
 #include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 struct frame { uint64_t node{}, next_child{}; };
 
@@ -186,4 +186,4 @@ bool save_newick(const graph& g, const char* path, memory_budget& memory, error&
   newick_save_metrics metrics{}; return save_newick(g, path, memory, err, metrics);
 }
 
-}  // namespace ogi_phylo
+}  // namespace matsen

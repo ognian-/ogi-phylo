@@ -1,8 +1,8 @@
-#include <ogi_phylo/sampling_view.hpp>
-#include <ogi_phylo/working_fitch_batch.hpp>
+#include <larch3/sampling_view.hpp>
+#include <larch3/working_fitch_batch.hpp>
 #include <stdio.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures{};
 void check(bool value,int line){if(!value){printf("working Fitch batch assertion failed at %d\n",line);++failures;}}
@@ -124,20 +124,20 @@ void failure_checks(bool cancel,working_fitch_mode mode,bool multiple=false,
   jobs[0].input=reinterpret_cast<const working_tree*>(jobs);rejected();jobs[0]=unchanged;
   jobs[0].algorithm.tile_sites=0;rejected();jobs[0]=unchanged;
   jobs[0].leaf_access=static_cast<working_fitch_leaf_access>(99);rejected();
-  auto invalid_access=jobs[0];CHECK(!ogi_phylo::run_working_fitch(invalid_access)&&invalid_access.problem.code==errc::invalid_graph);
+  auto invalid_access=jobs[0];CHECK(!matsen::run_working_fitch(invalid_access)&&invalid_access.problem.code==errc::invalid_graph);
   jobs[0]=unchanged;
   jobs[0].mode=working_fitch_mode::snapshot;jobs[0].leaf_access=working_fitch_leaf_access::stream;
   jobs[0].projection=&slots[0].projection;jobs[0].output=&slots[0].output;rejected();
-  invalid_access=jobs[0];CHECK(!ogi_phylo::run_working_fitch(invalid_access)&&invalid_access.problem.code==errc::invalid_graph);
+  invalid_access=jobs[0];CHECK(!matsen::run_working_fitch(invalid_access)&&invalid_access.problem.code==errc::invalid_graph);
   CHECK(!slots[0].projection.memory&&!slots[0].output.memory);jobs[0]=unchanged;
   const auto actual_nodes=slots[0].working.live_node_count(),actual_edges=slots[0].working.live_edge_count();
   slots[0].working.metrics.live_nodes=0;slots[0].working.metrics.live_edges=0;
   jobs[0].options.max_nodes=actual_nodes-1;rejected();jobs[0]=unchanged;
   jobs[0].options.max_edges=actual_edges-1;rejected();jobs[0]=unchanged;
   auto capped_kernel=jobs[0];capped_kernel.options.max_nodes=actual_nodes-1;
-  CHECK(!ogi_phylo::run_working_fitch(capped_kernel)&&capped_kernel.problem.code==errc::resource_limit);
+  CHECK(!matsen::run_working_fitch(capped_kernel)&&capped_kernel.problem.code==errc::resource_limit);
   capped_kernel=jobs[0];capped_kernel.options.max_edges=actual_edges-1;
-  CHECK(!ogi_phylo::run_working_fitch(capped_kernel)&&capped_kernel.problem.code==errc::resource_limit);
+  CHECK(!matsen::run_working_fitch(capped_kernel)&&capped_kernel.problem.code==errc::resource_limit);
   slots[0].working.metrics.live_nodes=actual_nodes;slots[0].working.metrics.live_edges=actual_edges;
   jobs[0].status=sampling_job_status::succeeded;CHECK(!executor.run_working_fitch(jobs,4,batch,err)&&!batch.started);jobs[0]=unchanged;
   if(mode==working_fitch_mode::snapshot) {
@@ -145,7 +145,7 @@ void failure_checks(bool cancel,working_fitch_mode mode,bool multiple=false,
     jobs[1].output=jobs[0].output;rejected();jobs[1].output=&slots[1].output;
   } else {jobs[0].projection=&slots[0].projection;rejected();jobs[0]=unchanged;}
   auto direct_alias=jobs[0];direct_alias.input=reinterpret_cast<const working_tree*>(&direct_alias);
-  CHECK(!ogi_phylo::run_working_fitch(direct_alias)&&direct_alias.status==sampling_job_status::failed);
+  CHECK(!matsen::run_working_fitch(direct_alias)&&direct_alias.status==sampling_job_status::failed);
   CHECK(!memcmp(&jobs[0],&unchanged,sizeof(unchanged)));
   void* held{};
   if(multiple){jobs[0].id=99;jobs[1].id=3;jobs[1].algorithm.max_active_sites=0;}

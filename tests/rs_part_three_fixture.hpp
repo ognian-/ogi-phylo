@@ -1,6 +1,6 @@
 #pragma once
-#include <ogi_phylo/graph.hpp>
-#include <ogi_phylo/rs_fold.hpp>
+#include <larch3/graph.hpp>
+#include <larch3/rs_fold.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,7 +8,7 @@
 // Nine named observations: seven inside the proper part and two outside.
 // Literal topology/endpoint oracles never borrow the native RS messages.
 namespace rs_part_three_test {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t none=__UINT64_MAX__;constexpr unsigned capacity=32;
 struct node {int left{-1},right{-1},parent{-1},leaf{-1};};
 struct tree {node nodes[17]{};unsigned count{9};int left{-1},right{-1},anchor{-1},root{-1};};

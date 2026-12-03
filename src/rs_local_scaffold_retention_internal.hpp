@@ -1,7 +1,7 @@
 #pragma once
 #include "rs_local_scaffold_internal.hpp"
 
-namespace ogi_phylo::rs_local_scaffold_detail {
+namespace matsen::rs_local_scaffold_detail {
 // A compact, exact atom-topology key. Existing slots and candidate ordinals
 // name only this one synchronous reduction, never a saved source authority.
 struct descriptor {
@@ -19,4 +19,4 @@ class descriptor_bank {
   bool existing(ogi::span<const uint64_t>,score,uint64_t,rs_context_detail::meter&) noexcept;
   bool consider(ogi::span<const uint64_t>,score,uint64_t,bool& duplicate,rs_context_detail::meter&,uint64_t target=none) noexcept;
 };
-} // namespace ogi_phylo::rs_local_scaffold_detail
+} // namespace matsen::rs_local_scaffold_detail

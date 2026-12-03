@@ -1,15 +1,15 @@
 #include "app386_original/fixture.hpp"
-#include <ogi_phylo/larch3_frontend.hpp>
-#include <ogi_phylo/larch3_rs_refinement.hpp>
-#include <ogi_phylo/rs_local_rich_sweep.hpp>
+#include <larch3/larch3_frontend.hpp>
+#include <larch3/larch3_rs_refinement.hpp>
+#include <larch3/rs_local_rich_sweep.hpp>
 
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 
 namespace t = app386;
-using namespace ogi_phylo;
-using namespace ogi_phylo::larch3;
+using namespace matsen;
+using namespace matsen::larch3;
 namespace {
 constexpr uint64_t mib = uint64_t{1} << 20;
 struct transcript { char bytes[131072]{}; size_t size{}; };

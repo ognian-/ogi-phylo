@@ -4,10 +4,10 @@
 #include "spr_publication.hpp"
 #include "ordinary_zero_traceback_internal.hpp"
 #include "radius_spr_internal.hpp"
-#include <ogi_phylo/sampling_spr.hpp>
+#include <larch3/sampling_spr.hpp>
 #include <ogi/sort.hpp>
 
-namespace ogi_phylo::radius_spr_optimizer_detail {
+namespace matsen::radius_spr_optimizer_detail {
 namespace {
 bool add(uint64_t& out,uint64_t value,error& err) noexcept {
   return checked_add(out,value,out)||fail(err,errc::overflow,value,"productive SPR accounting overflows");
@@ -1074,4 +1074,4 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
   if(!published)return failure();
   report.published=true;report.improved=report.score<report.initial_score;job.status=sampling_job_status::succeeded;err={};return true;
 }
-} // namespace ogi_phylo::radius_spr_optimizer_detail
+} // namespace matsen::radius_spr_optimizer_detail

@@ -21,13 +21,13 @@ inline model with_old_root() {
   add(out,16,5,0,20); add(out,16,8,1,21); add(out,17,5,0,22); add(out,17,8,1,23);
   add(out,1,15,0,-0.0f); add(out,2,15,0,-0.0f); add(out,15,12,0,17); return out;
 }
-inline bool stage_timing(const ogi_phylo::retained_subdag_stage_report& report) {
+inline bool stage_timing(const matsen::retained_subdag_stage_report& report) {
   uint64_t remaining=report.total_ns;
   const uint64_t phases[]{report.work.setup_ns,report.work.validation_ns,report.work.local_ns,report.work.context_ns,report.work.statistics_ns};
   for (auto phase:phases) { if (phase>remaining) return false; remaining-=phase; }
   return true;
 }
-inline bool reconcile_timing(const ogi_phylo::retained_subdag_reconcile_report& report) {
+inline bool reconcile_timing(const matsen::retained_subdag_reconcile_report& report) {
   uint64_t remaining=report.total_ns;
   const uint64_t phases[]{report.preflight_ns,report.work.setup_ns,report.work.validation_ns,report.work.local_ns,report.work.context_ns,report.work.statistics_ns};
   for (auto phase:phases) { if (phase>remaining) return false; remaining-=phase; }

@@ -1,7 +1,7 @@
 #include "working_fitch_sparse_internal.hpp"
 #include <ogi/utility.hpp>
 
-namespace ogi_phylo::working_fitch_detail {
+namespace matsen::working_fitch_detail {
 namespace {
 constexpr uint64_t no_site=__UINT64_MAX__;
 bool singleton(uint8_t mask) noexcept {return mask&&mask<=15&&!(mask&(mask-1));}

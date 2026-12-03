@@ -1,8 +1,8 @@
 #pragma once
-#include <ogi_phylo/native_context_witness.hpp>
-#include <ogi_phylo/rs_tree.hpp>
+#include <larch3/native_context_witness.hpp>
+#include <larch3/rs_tree.hpp>
 
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 struct context_work {
   uint64_t limit;uint64_t& spent;error& problem;ogi::stop_token stop;
   bool limited{};
@@ -25,4 +25,4 @@ struct witness_data {
   bool match_clade(const graph&,memory_budget&,uint64_t,uint64_t&,uint64_t&,error&,ogi::stop_token) const noexcept;
   bool match_clade(const graph&,uint64_t,memory_budget&,uint64_t,uint64_t&,uint64_t&,error&,ogi::stop_token) const noexcept;
 };
-} // namespace ogi_phylo::native_context_detail
+} // namespace matsen::native_context_detail

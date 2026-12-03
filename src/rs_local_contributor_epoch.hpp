@@ -1,10 +1,10 @@
 #pragma once
 #include "rs_local_contributor_internal.hpp"
 #include "rs_local_session_internal.hpp"
-#include <ogi_phylo/rs_locus_trajectory.hpp>
-#include <ogi_phylo/rs_locus_round.hpp>
+#include <larch3/rs_locus_trajectory.hpp>
+#include <larch3/rs_locus_round.hpp>
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 enum class work_role : uint8_t { acquisition,persistence };
 bool valid_epoch_policy(const rs_locus_trajectory_limits&,error&) noexcept;
 struct work_allowance {uint64_t limit{},spent{};};
@@ -55,4 +55,4 @@ bool validate_epoch_model(const values&,const epoch&,rs_context_limits,metrics&,
 // original data identity and fresh whole verification remain outer obligations.
 bool epoch_payload(codec,epoch&,uint64_t original_leaves,rs_context_limits,metrics&,error&,
                    bool with_session=false) noexcept;
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail

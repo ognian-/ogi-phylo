@@ -1,7 +1,7 @@
 #pragma once
 #include "../native_dag_chart/fixture_graph.hpp"
-#include <ogi_phylo/native_grammar_outside.hpp>
-#include <ogi_phylo/native_grammar_patch.hpp>
+#include <larch3/native_grammar_outside.hpp>
+#include <larch3/native_grammar_patch.hpp>
 namespace grammar_port_test {
 using namespace native_chart_test;
 #define GP_CALL(x) do {if(!(x)){fprintf(stderr,"grammar-port err=%u message=%s\n",unsigned(err.code),err.message);NC_CHECK(false);}}while(false)

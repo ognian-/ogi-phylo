@@ -1,8 +1,8 @@
 #pragma once
-#include <ogi_phylo/rs_local_optimal_pool.hpp>
+#include <larch3/rs_local_optimal_pool.hpp>
 #include "rs_local_contributor_internal.hpp"
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 struct optimal_pool_port {
   // A synthetic whole-universe grammar envelope has one empty sentinel here;
   // it is not a real-part pool. The bank retains exact MODEL port indexing.
@@ -37,4 +37,4 @@ bool build_optimal_display_pools(const values&,const rs_fold&,optimal_display_po
 // member index; the caller canonicalizes the resulting whole reached word.
 bool apply_optimal_pool_member(const values&,const optimal_display_pools&,uint64_t port,
     uint64_t member,buffer<uint64_t>& selectors,rs_context_limits,metrics&,error&) noexcept;
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail

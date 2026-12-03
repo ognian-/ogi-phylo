@@ -2,7 +2,7 @@
 #include "fixture.hpp"
 // Independent geometry/expanded DP. No producer evaluator supplies an oracle.
 namespace app384_spr {
-namespace t=app384;using namespace ogi_phylo;
+namespace t=app384;using namespace matsen;
 constexpr size_t max_pairs=t::max_snodes*t::max_snodes;
 using compact=t::skeleton;
 struct order {unsigned bio[t::max_atoms]{};unsigned count{};};

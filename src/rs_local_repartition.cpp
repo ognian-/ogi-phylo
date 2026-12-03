@@ -1,10 +1,10 @@
-#include <ogi_phylo/rs_local_repartition.hpp>
+#include <larch3/rs_local_repartition.hpp>
 #include "rs_local_contributor_domain_internal.hpp"
 #include "rs_local_experiment_internal.hpp"
 #include "rs_selected_contexts_internal.hpp"
 #include "rs_local_expression_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 namespace local=rs_local_contributor_detail;
 namespace context=rs_context_detail;
@@ -665,4 +665,4 @@ bool rs_local_domain::repartition_part_selected(rs_local_query_basis expected,ui
   report.completed=report.completed&&okay&&!report.cancelled;
   report.retained=data_->verification.completed;report.diagnostic.domain=report.domain;return report.completed;
 }
-} // namespace ogi_phylo
+} // namespace matsen

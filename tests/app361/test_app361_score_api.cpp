@@ -1,8 +1,8 @@
 // Requested/effective WORK is copied on both public API dispatch paths.
 #include "app361_fixture.hpp"
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 using namespace app361;
-namespace l=ogi_phylo::larch3;
+namespace l=matsen::larch3;
 namespace {
 void varint(app361::bytes& b,uint64_t v){do{uint8_t c=uint8_t(v&127);v>>=7;b.push_back(uint8_t(c|(v?128:0)));}while(v);}
 void integer(app361::bytes& b,unsigned f,uint64_t v){varint(b,f<<3);varint(b,v);}

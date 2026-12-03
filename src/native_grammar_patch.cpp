@@ -1,8 +1,8 @@
-#include <ogi_phylo/native_grammar_patch.hpp>
-#include <ogi_phylo/leaf_set.hpp>
+#include <larch3/native_grammar_patch.hpp>
+#include <larch3/leaf_set.hpp>
 #include <ogi/fallible_sort_u64.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 bool native_grammar_four_block_topology(uint64_t ordinal,native_grammar_four_block_form& out,error& problem) noexcept {
  static constexpr native_grammar_four_block_form forms[15]{
   {{{2,3},{1,4},{0,5}}},{{{1,2},{4,3},{0,5}}},{{{1,3},{4,2},{0,5}}},
@@ -1274,4 +1274,4 @@ bool native_grammar_patch_preparation::cold_macro(const graph& source,native_gra
  // metadata/query copies cannot be counted twice.
  report.query_entry_bytes=entry;finish_report(report,query,options,began,qc,oc,okay,problem);return okay;
 }
-} // namespace ogi_phylo
+} // namespace matsen

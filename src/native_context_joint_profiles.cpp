@@ -1,5 +1,5 @@
 #include "native_context_joint_profiles.hpp"
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 namespace {
 bool add(uint64_t& a,uint64_t b,error& err) noexcept {return checked_add(a,b,a)||fail(err,errc::overflow,0,"joint profile count overflows");}
 uint64_t hash_byte(uint64_t h,uint8_t b) noexcept {return (h^b)*1099511628211ULL;}
@@ -39,4 +39,4 @@ bool joint_profiles::append(const active_class_view& row,error& err) noexcept {
  if(!patterns.push({id,row.representative_site,row.weight,row.reference},err)||!hashes.push(hash,err))return false;
  memory.note_copy(sizeof(dag_fitch_chart_pattern_descriptor)+sizeof(uint64_t));index[slot]=id+1;return true;
 }
-} // namespace ogi_phylo::native_context_detail
+} // namespace matsen::native_context_detail

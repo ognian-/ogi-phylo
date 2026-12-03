@@ -1,10 +1,10 @@
 #include "final_context_fixture.hpp"
-#include <ogi_phylo/larch3.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/larch3.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace fc=final_context_test;
 namespace {
 constexpr uint64_t mib=uint64_t{1}<<20;

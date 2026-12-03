@@ -3,7 +3,7 @@
 // production extraction/search/Fitch/merge never constructs expectations.
 #include "final_context_fixture.hpp"
 namespace fragment_all_test {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__,node_capacity=48,edge_capacity=128;
 struct arc{uint64_t parent{},child{},clade{};float weight{};};
 struct model{uint64_t nodes{},edges{};int32_t state[node_capacity][3]{};uint8_t name[node_capacity]{};arc arcs[edge_capacity]{};};

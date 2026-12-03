@@ -1,11 +1,11 @@
-#include <ogi_phylo/fitch.hpp>
+#include <larch3/fitch.hpp>
 #include <ogi/owned_aligned_region.hpp>
 
 #include <ogi/coro/task_scope.hpp>
 #include <ogi/thread_pool.hpp>
 #include <ogi/atomic.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 
 struct job_traits : ogi::planned_io_trait {
@@ -284,4 +284,4 @@ bool fitch_batch(fitch_job* jobs, size_t count, const fitch_batch_options& optio
   return true;
 }
 
-}  // namespace ogi_phylo
+}  // namespace matsen

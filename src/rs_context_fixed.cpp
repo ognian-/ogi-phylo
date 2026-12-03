@@ -3,7 +3,7 @@
 #include <ogi/external_id_index.hpp>
 #include <ogi/fallible_sort_u64.hpp>
 
-namespace ogi_phylo::rs_context_detail {
+namespace matsen::rs_context_detail {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__,infinity=rs_envelope_infinity;
 uint64_t source_hash(uint64_t value) noexcept {
@@ -494,4 +494,4 @@ bool inside_active_profile_tile(const rs_fold& mask_owner,const rs_tree& global_
     first_class,count,stride,plane,selected_inside,work,node_class_cells,reused_classes);
 }
 
-} // namespace ogi_phylo::rs_context_detail
+} // namespace matsen::rs_context_detail

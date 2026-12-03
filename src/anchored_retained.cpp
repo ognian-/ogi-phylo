@@ -1,6 +1,6 @@
-#include <ogi_phylo/anchored_retained.hpp>
+#include <larch3/anchored_retained.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool overlap(const void* a,uint64_t n,const void* b,uint64_t m) noexcept {
   if(!n||!m)return false;const auto x=reinterpret_cast<uintptr_t>(a),y=reinterpret_cast<uintptr_t>(b);
@@ -194,4 +194,4 @@ bool run_anchored_retained(anchored_retained_job& j,ogi::stop_token token) noexc
   j.total_ns=clock_ns()-started;return ok;
 }
 
-} // namespace ogi_phylo
+} // namespace matsen

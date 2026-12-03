@@ -1,5 +1,5 @@
 #include "app365_fixture.hpp"
-using namespace ogi_phylo;namespace q=app365;
+using namespace matsen;namespace q=app365;
 namespace {
 uint64_t runs{},donors{},queries{},duplicate_working{},profile_rows{},candidate_checks{},retired_aliases{};
 q::tree shaped(unsigned a,unsigned b,unsigned c,unsigned d,unsigned shape){q::tree t{};for(int i=0;i<8;++i)t.n[i].leaf=i;

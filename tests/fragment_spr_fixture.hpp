@@ -5,7 +5,7 @@
 // Bounded test-only adaptation of test_larch3_spr_batch.cpp's independent
 // parent/ordered-child model. No production proposal/apply/score/snapshot calls.
 namespace fragment_spr_test {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t none=__UINT64_MAX__,capacity=64,site_capacity=8;
 inline bool fixture(graph& g,const load_options& options,error& err,bool uniform=false){
   constexpr uint64_t parents[]{none,0,1,2,2,3,3,4,4,1};
@@ -52,7 +52,7 @@ inline uint64_t draw(uint64_t& state){if(!state)state=0x9e3779b97f4a7c15ULL;stat
 inline uint64_t key(uint64_t seed,uint64_t id){uint64_t x=seed+0x9e3779b97f4a7c15ULL*(id+1);x=(x^(x>>30))*0xbf58476d1ce4e5b9ULL;x=(x^(x>>27))*0x94d049bb133111ebULL;return x^(x>>31);}
 inline bool same_move(const spr_result& a,const spr_result& b){if(a.src!=b.src||a.dst!=b.dst||a.old_parent!=b.old_parent||a.old_destination_parent!=b.old_destination_parent||a.new_parent!=b.new_parent||a.bridge_child!=b.bridge_child||a.suppressed!=b.suppressed||a.removed_count!=b.removed_count||a.new_count!=b.new_count)return false;
   for(unsigned i=0;i<4;++i)if(a.removed_edges[i]!=b.removed_edges[i]||a.new_edges[i]!=b.new_edges[i])return false;return true;}
-inline bool payload(const graph& source,const ogi_phylo::node& old,const graph& output,const ogi_phylo::node& actual){
+inline bool payload(const graph& source,const matsen::node& old,const graph& output,const matsen::node& actual){
   if(old.kind!=actual.kind||old.compat_sample_present!=actual.compat_sample_present||old.sample_count!=actual.sample_count||old.annotation_count!=actual.annotation_count||!larch3_test::same_text(source,old.label,output,actual.label)||!larch3_test::same_text(source,old.compat_sample,output,actual.compat_sample))return false;
   for(uint64_t i=0;i<old.sample_count;++i)if(!larch3_test::same_text(source,source.samples[old.samples_begin+i],output,output.samples[actual.samples_begin+i]))return false;
   for(uint64_t i=0;i<old.annotation_count;++i)if(!larch3_test::same_text(source,source.annotations[old.annotations_begin+i],output,output.annotations[actual.annotations_begin+i]))return false;return true;

@@ -1,6 +1,6 @@
 #include "rs_part_bank_pair_cached_fixture.hpp"
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace k=rs_part_bank_pair_cached_test;
 namespace h=k::h;

@@ -1,5 +1,5 @@
-#include <ogi_phylo/dag_count_exact.hpp>
-#include <ogi_phylo/record_histogram_exact.hpp>
+#include <larch3/dag_count_exact.hpp>
+#include <larch3/record_histogram_exact.hpp>
 #include <ogi/type_traits.hpp>
 #include <stdio.h>
 #include <stdlib.h>
@@ -7,7 +7,7 @@
 
 // Independent literal originals. No native execution by the author.
 namespace {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib=uint64_t{1}<<20,work_cap=200000000;
 constexpr dag_exact_count_limits generous{work_cap,16};
 constexpr mutation_record_root_policy policies[]{mutation_record_root_policy::include_ua,

@@ -1,9 +1,9 @@
-#include <ogi_phylo/rs_tree.hpp>
+#include <larch3/rs_tree.hpp>
 #include <ogi/external_id_index.hpp>
 #include <ogi/fallible_sort_u64.hpp>
 #include <ogi/fnv1a.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t hash_seed=ogi::fnv1a_init();
 uint64_t hash_byte(uint64_t hash,uint8_t value) noexcept {return ogi::fnv1a_fold(hash,value);}
@@ -423,4 +423,4 @@ bool rs_tree::matches_genome(uint64_t leaf,const genome_store& store,genome_hand
   if(at!=payload.count)return true;
   equal=true;return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

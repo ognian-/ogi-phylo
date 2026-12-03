@@ -1,6 +1,6 @@
 #pragma once
 #include "rich_setup.hpp"
-#include <ogi_phylo/rs_local_session.hpp>
+#include <larch3/rs_local_session.hpp>
 namespace rich_original {
 rs_locus_trajectory_limits trajectory(){rs_locus_trajectory_limits p{};p.experiment=rs_locus_experiment_kind::legacy;p.domain=rs_locus_search_domain::whole_locus;p.endpoint_storage=rs_locus_endpoint_storage::owned_local;p.max_loci=1;p.whole={3,100,2};p.search.starts=4;p.search.max_sweeps=3;p.search.perturbations=0;p.search.max_keys=128;p.search.max_donors=16;p.search.local.kernel=old::calls();p.search.local.max_nodes=100000;p.search.local.max_moves=39601;p.search.local.max_trials=1000000;p.search.local.workers=1;p.search.local.cut_batch=1;p.search.local.factor_invariant_patterns=true;return p;}
 rs_local_induced_optimize_limits operation(){rs_local_induced_optimize_limits out{};out.kernel=old::calls();return out;}

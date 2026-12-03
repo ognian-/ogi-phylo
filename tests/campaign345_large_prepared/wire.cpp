@@ -4,7 +4,7 @@
 // legacy control. The new large source, observations and whole-score oracle
 // come from this campaign's explicitly shared fixture.hpp.
 #include "app376_prepared/fixture.hpp"
-namespace t=large377;namespace w=large377_wire;namespace legacy=prep376;using namespace ogi_phylo;
+namespace t=large377;namespace w=large377_wire;namespace legacy=prep376;using namespace matsen;
 namespace {
 const char* phase="setup";uint64_t refused{};
 [[noreturn]] void fail(const char* s,int line){::fprintf(stderr,"App377 ORIGINAL wire:%d %s phase=%s\n",line,s,phase);::abort();}

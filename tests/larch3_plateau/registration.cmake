@@ -12,7 +12,7 @@ add_test(NAME Larch3_AdaptivePlateau
 set_tests_properties(Larch3_AdaptivePlateau PROPERTIES RUN_SERIAL TRUE
   TIMEOUT 180 SKIP_RETURN_CODE 77)
 
-if(OGI_PHYLO_PUBLIC_RELEASE)
+if(LARCH3_PUBLIC_RELEASE)
   add_test(NAME Larch3_PublicFounderWorkflows
     COMMAND ${Python3_EXECUTABLE}
       ${CMAKE_CURRENT_SOURCE_DIR}/tests/larch3_plateau/cli.py

@@ -1,12 +1,12 @@
 // One bounded equivalent-order merge observation. No preparation/warmup child,
 // resident-language command, hidden retry or alternative scientific merger.
-#include <ogi_phylo/input.hpp>
-#include <ogi_phylo/merge_prepare.hpp>
-#include <ogi_phylo/sampling.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/input.hpp>
+#include <larch3/merge_prepare.hpp>
+#include <larch3/sampling.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 constexpr uint64_t mib = uint64_t{1} << 20;
 constexpr size_t count = 3;

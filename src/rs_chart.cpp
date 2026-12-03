@@ -15,7 +15,7 @@
 #include <ogi/intrusive_ref_count.hpp>
 #include <ogi/utility.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 constexpr uint64_t external_port=uint64_t{1}<<63;
@@ -5716,4 +5716,4 @@ bool rs_conditional_chart_session::state::restore_history(state& owner,const rs_
   report.cancelled=report.cancelled||cancelled;
   return persistence_absorb(report,work_count,report.verification_work,limits,err)&&ok;
 }
-} // namespace ogi_phylo
+} // namespace matsen

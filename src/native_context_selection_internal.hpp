@@ -1,6 +1,6 @@
 #pragma once
-#include <ogi_phylo/native_context_selection.hpp>
-namespace ogi_phylo::native_context_detail {
+#include <larch3/native_context_selection.hpp>
+namespace matsen::native_context_detail {
 class checked_context_session;
 // Requires this session's actual Source binding and original shared witness.
 // No trusted public boolean/score is accepted; all selection WORK stays local.

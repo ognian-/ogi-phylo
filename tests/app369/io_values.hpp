@@ -7,14 +7,14 @@
 namespace app369_io {
 namespace old=app368;
 using expected_values=app368_io::expected_values;
-inline const ogi_phylo::rs_fold& carrier(const ogi_phylo::rs_local_domain& owner){
-  ogi_phylo::error e{};const auto* value=owner.carrier_view(e);IO369(value);return *value;
+inline const matsen::rs_fold& carrier(const matsen::rs_local_domain& owner){
+  matsen::error e{};const auto* value=owner.carrier_view(e);IO369(value);return *value;
 }
-inline const ogi_phylo::rs_conditional_chart_builder& language(const ogi_phylo::rs_local_domain& owner){
-  ogi_phylo::error e{};const auto* value=owner.language_view(e);IO369(value);return *value;
+inline const matsen::rs_conditional_chart_builder& language(const matsen::rs_local_domain& owner){
+  matsen::error e{};const auto* value=owner.language_view(e);IO369(value);return *value;
 }
-inline expected_values snapshot(const ogi_phylo::rs_local_domain& owner){
-  using namespace ogi_phylo;expected_values out{};const auto m=old::inspect(owner);
+inline expected_values snapshot(const matsen::rs_local_domain& owner){
+  using namespace matsen;expected_values out{};const auto m=old::inspect(owner);
   out.tree=old::old::read_tree(carrier(owner));out.language=old::capture(language(owner),m.ports);
   const uint64_t cells[]{m.allowances.work_limit,m.allowances.work_spent,m.allowances.persistence_limit,m.allowances.persistence_spent,m.revision,m.loci,m.moves,m.starts,m.adoptions,m.next_rng,m.score,m.ua,m.new_contexts,m.changed_parts,m.outside_projections,m.no_change};
   for(unsigned n=0;n<16;++n)out.summary[n]=cells[n];app368_io::default_items(out.loci,m.loci);error e{};
@@ -37,12 +37,12 @@ inline void history_equal(const expected_values& a,const expected_values& b,bool
     for(size_t p=0;p<x.changed.size();++p){IO369(x.changed[p].size()==y.changed[p].size());for(size_t k=0;k<x.changed[p].size();++k)IO369(x.changed[p][k]==y.changed[p][k]);}
   }
 }
-inline void same_durable(const expected_values& expected,const ogi_phylo::rs_local_domain& owner,uint64_t extra_p=0){
+inline void same_durable(const expected_values& expected,const matsen::rs_local_domain& owner,uint64_t extra_p=0){
   const auto actual=snapshot(owner);history_equal(expected,actual,true);
   IO369(old::same_ordered(expected.tree,expected.tree.root,actual.tree,actual.tree.root)&&old::same_language(expected.language,actual.language));
   for(unsigned n=0;n<16;++n)IO369(actual.summary[n]==plus(expected.summary[n],n==3?extra_p:0));
 }
-inline void verify(const ogi_phylo::rs_local_domain& owner,unsigned mode){
+inline void verify(const matsen::rs_local_domain& owner,unsigned mode){
   const auto& actual=carrier(owner);const auto tree=old::old::read_tree(actual);const old::data input{mode};old::verify(actual,tree,input);
   const auto expected=old::score(tree,input);const auto m=old::inspect(owner);IO369(m.score==expected.total&&m.ua==expected.ua);
   old::check_current_geometry(language(owner),actual,m.ports);

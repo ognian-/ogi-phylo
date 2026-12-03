@@ -1,11 +1,11 @@
 #pragma once
 
 // Independent literal state/topology oracle shared only by sampling tests.
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/sampling.hpp>
 #include <stdio.h>
 
 namespace sampling_test {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr storage_backend pools[]{storage_backend::chain, storage_backend::cdra};
 constexpr genome_mode modes[]{genome_mode::copied, genome_mode::shared};
 constexpr bool booleans[]{false,true};

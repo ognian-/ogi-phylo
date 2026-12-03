@@ -1,10 +1,10 @@
 // App371 independently authored bounded public client. Root alone runs it.
 #include "compact_fixture.hpp"
 #include "../app370/pruning_fault.hpp"
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/sampling.hpp>
 
 namespace t=app371;namespace q=app369;namespace v=app368;namespace fault=app370_fault;
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 struct census {uint64_t queries{},finished{},unavailable{},compact{},fallback{},partial{},allocations{},work_stops{},cancellations{},stale{},flat{},aliases{};} count{};
 struct result {rs_local_query_metrics m{};fault::control observation{};rs_scaffold_outcome outcome{};error problem{};};

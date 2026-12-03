@@ -1,9 +1,9 @@
-#include <ogi_phylo/dag_fitch_chart.hpp>
-#include <ogi_phylo/dag_fitch_chart_extension.hpp>
+#include <larch3/dag_fitch_chart.hpp>
+#include <larch3/dag_fitch_chart_extension.hpp>
 #include <ogi/fallible_sort_u64.hpp>
 #include "sampling_plan.hpp"
 #include "dag_fitch_chart_unit.hpp"
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 struct chart_meter {
@@ -1247,4 +1247,4 @@ bool dag_fitch_chart::copy_state_choices(uint64_t state,uint64_t first,dag_fitch
   rows[i]={first+i,choice.edge,s.candidates[choice.state].source,choice.state};}
  copied=count;err={};return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

@@ -1,9 +1,9 @@
 #pragma once
 // Independent exact-count family: each disjoint named-leaf clade chooses
 // between two DISTINCT unary paths. No parent has a duplicate child.
-#include <ogi_phylo/sampling_view.hpp>
+#include <larch3/sampling_view.hpp>
 namespace counted_guard_test {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib=uint64_t{1}<<20;
 inline bool emit(size_t choices,bool irrelevant,graph& g,const load_options& o,error& e){
   if(!choices||choices>64)return false;

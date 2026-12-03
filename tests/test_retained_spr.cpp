@@ -1,8 +1,8 @@
 #include "scored_spr_fixture.hpp"
-#include <ogi_phylo/retained_spr.hpp>
-#include <ogi_phylo/sampling_view.hpp>
+#include <larch3/retained_spr.hpp>
+#include <larch3/sampling_view.hpp>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures{};
 void check(bool value,int line){if(!value){printf("retained SPR assertion failed at %d\n",line);++failures;}}
@@ -154,17 +154,17 @@ void guards(bool cancel,retained_spr_mode mode,bool multiple=false,
   jobs[0].operation.attempts=0;rejected();jobs[0]=original;
   jobs[0].algorithm.tile_sites=0;rejected();jobs[0]=original;
   jobs[0].leaf_access=static_cast<working_fitch_leaf_access>(99);rejected();
-  auto invalid_access=jobs[0];CHECK(!ogi_phylo::run_retained_spr(invalid_access)&&invalid_access.problem.code==errc::invalid_graph);
+  auto invalid_access=jobs[0];CHECK(!matsen::run_retained_spr(invalid_access)&&invalid_access.problem.code==errc::invalid_graph);
   jobs[0]=original;
   jobs[0].mode=retained_spr_mode::snapshot;jobs[0].leaf_access=working_fitch_leaf_access::stream;rejected();
-  invalid_access=jobs[0];CHECK(!ogi_phylo::run_retained_spr(invalid_access)&&invalid_access.problem.code==errc::invalid_graph);
+  invalid_access=jobs[0];CHECK(!matsen::run_retained_spr(invalid_access)&&invalid_access.problem.code==errc::invalid_graph);
   CHECK(!slots[0].working.trial_pending()&&!slots[0].score_memory.current());jobs[0]=original;
   jobs[0].options.max_nodes=slots[0].working.live_node_count()-1;rejected();jobs[0]=original;
   jobs[0].status=sampling_job_status::succeeded;rejected();jobs[0]=original;
   spr_trial_token pending{};spr_result proposed{};uint64_t state=scored_spr_seed(2718,12);
   CHECK(slots[0].working.random_trial(state,1000,proposed,pending,err));rejected();CHECK(slots[0].working.rollback_trial(pending,err));
   auto direct_alias=jobs[0];direct_alias.working=reinterpret_cast<working_tree*>(&direct_alias);
-  CHECK(!ogi_phylo::run_retained_spr(direct_alias)&&direct_alias.status==sampling_job_status::failed);
+  CHECK(!matsen::run_retained_spr(direct_alias)&&direct_alias.status==sampling_job_status::failed);
   void* held{};
   if(multiple){jobs[0].id=99;jobs[1].id=3;jobs[1].algorithm.max_active_sites=0;}
   if(cancel)CHECK(stop.request_stop());else{auto& m=slots[0].score_memory;held=m.allocate(size_t(m.limit()-m.current()-32),err);CHECK(held);}
@@ -186,13 +186,13 @@ void exhaustion_and_shared_input() {
   working_tree working{};CHECK(working.initialize(source,{.memory=&working_memory},err,{.additional_node_slots=8}));
   retained_spr_trial trials[8]{};retained_spr_job job{.id=12,.working=&working,.memory=&scoring,
     .options={.memory=&scoring},.trials=trials,.trial_capacity=8};
-  CHECK(!ogi_phylo::run_retained_spr(job)&&job.status==sampling_job_status::failed&&job.exhausted==1&&
+  CHECK(!matsen::run_retained_spr(job)&&job.status==sampling_job_status::failed&&job.exhausted==1&&
     job.query_count==1&&!job.completed_trials&&!working.trial_pending()&&working.live_node_count()==2);
   CHECK(working.validate(err)&&!scoring.current());
   working_tree shared{};CHECK(shared.initialize(source,{.memory=&source_memory},err));
   retained_spr_job invalid{.id=12,.working=&shared,.memory=&scoring,.options={.memory=&scoring},.trials=trials,.trial_capacity=8};
   const auto live=source_memory.current(),allocations=source_memory.allocation_count(),copies=source_memory.tracked_copy_bytes();
-  CHECK(!ogi_phylo::run_retained_spr(invalid)&&invalid.problem.code==errc::invalid_graph);
+  CHECK(!matsen::run_retained_spr(invalid)&&invalid.problem.code==errc::invalid_graph);
   CHECK(source_memory.current()==live&&source_memory.allocation_count()==allocations&&source_memory.tracked_copy_bytes()==copies);
 }
 bool boundary_fixture(graph& g,const load_options& options,error& err) {
@@ -309,7 +309,7 @@ void fixed_boundaries_and_candidate_failure(storage_backend pool,genome_mode gen
     const auto node_slots=capped.node_slots(),edge_slots=capped.edge_slots();retained_spr_trial trials[8]{};
     retained_spr_job failed{.id=12,.working=&capped,.memory=&cap_score,
       .options={.memory=&cap_score,.storage=pool,.genomes=genomes,.max_nodes=6},.mode=modes[i],.leaf_access=accesses[i],.trials=trials,.trial_capacity=8};
-    CHECK(!ogi_phylo::run_retained_spr(failed)&&failed.status==sampling_job_status::failed&&failed.problem.code==errc::resource_limit);
+    CHECK(!matsen::run_retained_spr(failed)&&failed.status==sampling_job_status::failed&&failed.problem.code==errc::resource_limit);
     CHECK(failed.query_count==2&&!failed.completed_trials&&failed.initial.score==initial_score&&!capped.trial_pending());
     CHECK(capped.node_slots()==node_slots+1&&capped.edge_slots()>edge_slots&&capped.live_node_count()==6&&capped.live_edge_count()==5);
     for(uint64_t n=0;n<6;++n)CHECK(!memcmp(before_nodes+n,&capped.node_at(n),sizeof(spr_node)));

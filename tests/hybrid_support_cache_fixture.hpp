@@ -1,11 +1,11 @@
 #pragma once
 #include "final_context_fixture.hpp"
 #include "radius_spr_fixture.hpp"
-#include <ogi_phylo/radius_spr_collect.hpp>
-#include <ogi_phylo/sampling_spr.hpp>
+#include <larch3/radius_spr_collect.hpp>
+#include <larch3/sampling_spr.hpp>
 
 namespace hybrid_cache_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace fc=final_context_test;
 constexpr uint64_t mib=uint64_t{1}<<20;
 inline load_options options(memory_budget* memory=nullptr,const graph* source=nullptr) {

@@ -1,6 +1,6 @@
 #include "rs_local_endpoint_stage_internal.hpp"
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 namespace {
 bool add(uint64_t& value,uint64_t amount,error& err) noexcept {
   return checked_add(value,amount,value)||fail(err,errc::overflow,value,"local value update accounting overflows");
@@ -1269,4 +1269,4 @@ bool rebase(const values& previous,const values& identity,values& out,memory_bud
      !call.compact(out)||!call.validate_source(out)||!call.work.take(0))return false;
   retired_ports=ports_retired;retired_contexts=contexts_retired;report.completed=true;return true;
 }
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail

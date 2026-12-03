@@ -1,5 +1,5 @@
 #include "nested_fixture.hpp"
-namespace n=nested_original;namespace b=app386;namespace d=domain_original;using namespace ogi_phylo;
+namespace n=nested_original;namespace b=app386;namespace d=domain_original;using namespace matsen;
 namespace {
 b::tree current(const rs_local_domain& owner){error e{};const auto* value=owner.carrier_view(e);ANEST(value);return b::snapshot(*value);}
 void paid(const rs_local_domain_metrics& old,const rs_local_trial_accounting& before,const n::fixture& f,const rs_local_seam_round_metrics& q){const auto now=b::inspect(f.owner);const auto after=n::trials(f.owner);ANEST(now.allowances.work_limit==old.allowances.work_limit&&now.allowances.persistence_limit==old.allowances.persistence_limit&&now.allowances.work_spent==b::add(old.allowances.work_spent,q.work)&&now.allowances.persistence_spent==old.allowances.persistence_spent);ANEST(now.allowances.work_spent<=now.allowances.work_limit&&after.joint_ceiling==before.joint_ceiling&&after.joint_trials>=before.joint_trials&&after.joint_trials<=after.joint_ceiling);}

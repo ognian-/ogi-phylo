@@ -1,9 +1,9 @@
 #pragma once
-#include <ogi_phylo/working_fitch.hpp>
+#include <larch3/working_fitch.hpp>
 #include "working_fitch_sparse_internal.hpp"
 #include "working_fitch_search_internal.hpp"
 
-namespace ogi_phylo::working_fitch_detail {
+namespace matsen::working_fitch_detail {
 // Lexical input only; prepare maps and copies selected runtime node IDs.
 // A null plan keeps global selection. An explicit empty plan caches no rows.
 struct support_row_plan {const uint64_t* node_ids{};size_t count{};};

@@ -5,7 +5,7 @@
 // prefix reduction. These fixture radices describe at most six selected ports.
 namespace rs_chart_prefix_test {
 namespace f=rs_chart_test;namespace b=rs_scaffold_test;
-using namespace ogi_phylo;
+using namespace matsen;
 [[noreturn]]inline void fail(const char* message,int line){fprintf(stderr,"prefix fixture:%d %s\n",line,message);abort();}
 #define PREFIX_REQUIRE(x) do{if(!(x))::rs_chart_prefix_test::fail(#x,__LINE__);}while(false)
 struct finite {

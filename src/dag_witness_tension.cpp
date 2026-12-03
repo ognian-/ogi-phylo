@@ -1,7 +1,7 @@
-#include <ogi_phylo/dag_witness_tension.hpp>
+#include <larch3/dag_witness_tension.hpp>
 #include <ogi/fallible_sort_u64.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 struct costs {uint64_t value[4]{};};
@@ -283,4 +283,4 @@ bool compute_dag_witness_tension(const dag_fitch_chart& pattern_basis,
   }
   return completed;
 }
-} // namespace ogi_phylo
+} // namespace matsen

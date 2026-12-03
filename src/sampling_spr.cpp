@@ -1,8 +1,8 @@
-#include <ogi_phylo/sampling_spr.hpp>
-#include <ogi_phylo/sampling_view.hpp>
-#include <ogi_phylo/scored_spr.hpp>
+#include <larch3/sampling_spr.hpp>
+#include <larch3/sampling_view.hpp>
+#include <larch3/scored_spr.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool overlap(const void* left, uint64_t bytes, const void* right, uint64_t other) noexcept {
   const auto a = reinterpret_cast<uintptr_t>(left), b = reinterpret_cast<uintptr_t>(right);
@@ -115,4 +115,4 @@ bool run_sample_spr(const sampling_spr_options& options, sampling_spr_job& job) 
   return success;
 }
 
-}  // namespace ogi_phylo
+}  // namespace matsen

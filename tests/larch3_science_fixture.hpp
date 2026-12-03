@@ -3,11 +3,11 @@
 // Tiny independent models and explicit-record comparisons shared by native
 // resident-science tests and the bounded campaign driver. No timing, padding,
 // pointer identity, allocator handle or fingerprint is scientific equality.
-#include <ogi_phylo/anchored_retained_session.hpp>
-#include <ogi_phylo/larch3.hpp>
+#include <larch3/anchored_retained_session.hpp>
+#include <larch3/larch3.hpp>
 
 namespace larch3_test {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t roots[4]{1, 2, 3, 1}; // Repeated all-eight-leaf root is deliberate.
 constexpr uint64_t sample_seed=1979, sample_id=12, search_seed=2718;
 

@@ -1,5 +1,5 @@
 #include "fixture.hpp"
-namespace t=app381;using namespace ogi_phylo;
+namespace t=app381;using namespace matsen;
 namespace {
 struct result{rs_local_prepared_metrics numerical{},published{};t::values language{};t::key final{};};
 result run(rs_local_prepared_spr_policy policy,unsigned schedule,bool invariant=false,bool neutral=false,bool deep=false){

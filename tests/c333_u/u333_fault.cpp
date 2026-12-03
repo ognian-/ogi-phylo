@@ -1,5 +1,5 @@
 #include "u333_fault.hpp"
-#include <ogi_phylo/rs_fold.hpp>
+#include <larch3/rs_fold.hpp>
 #include <errno.h>
 #include <stdlib.h>
 // Serial, controller-only originals. Link with --wrap=malloc and the public
@@ -10,12 +10,12 @@ extern "C" void* __wrap_malloc(size_t n){
   if(armed&&selected==u333::fault::kind::allocation){const auto at=++count;if(at<=32768)sizes[at-1]=n;if(at==target){++hits;errno=ENOMEM;return nullptr;}}
   return __real_malloc(n);
 }
-extern "C" bool real_share(ogi_phylo::rs_fold*,const ogi_phylo::rs_fold&,ogi_phylo::error&) noexcept
-  asm("__real__ZN9ogi_phylo7rs_fold10share_fromERKS0_RNS_5errorE");
-extern "C" bool wrap_share(ogi_phylo::rs_fold*,const ogi_phylo::rs_fold&,ogi_phylo::error&) noexcept
-  asm("__wrap__ZN9ogi_phylo7rs_fold10share_fromERKS0_RNS_5errorE");
-extern "C" bool wrap_share(ogi_phylo::rs_fold* to,const ogi_phylo::rs_fold& from,ogi_phylo::error& e) noexcept {
-  if(armed&&selected==u333::fault::kind::share&&++count==target){++hits;return ogi_phylo::fail(e,ogi_phylo::errc::resource_limit,333,"induced public share refusal");}
+extern "C" bool real_share(matsen::rs_fold*,const matsen::rs_fold&,matsen::error&) noexcept
+  asm("__real__ZN6matsen7rs_fold10share_fromERKS0_RNS_5errorE");
+extern "C" bool wrap_share(matsen::rs_fold*,const matsen::rs_fold&,matsen::error&) noexcept
+  asm("__wrap__ZN6matsen7rs_fold10share_fromERKS0_RNS_5errorE");
+extern "C" bool wrap_share(matsen::rs_fold* to,const matsen::rs_fold& from,matsen::error& e) noexcept {
+  if(armed&&selected==u333::fault::kind::share&&++count==target){++hits;return matsen::fail(e,matsen::errc::resource_limit,333,"induced public share refusal");}
   return real_share(to,from,e);
 }
 namespace u333::fault {

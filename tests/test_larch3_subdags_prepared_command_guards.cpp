@@ -1,14 +1,14 @@
 #include "selected_dag_prepared_fixture.hpp"
 #include "../src/larch3_grammar.hpp"
 #include "../src/larch3_subdags_prepared_response.hpp"
-#include <ogi_phylo/larch3.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/larch3.hpp>
+#include <larch3/save_native.hpp>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace ps=selected_dag_prepared_test;
 namespace g=ckit::grammar;namespace l=larch3::grammar_detail;
 namespace {

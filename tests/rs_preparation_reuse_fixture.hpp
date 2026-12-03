@@ -1,7 +1,7 @@
 #pragma once
 #include "rs_part_family_fixture.hpp"
-#include <ogi_phylo/rs_part_family.hpp>
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/rs_part_family.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,7 +9,7 @@
 // Independent literal trees and exhaustive internal-state assignments come
 // from the held fixture, never from the new preparation or reuse machinery.
 namespace preparation356 {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace literal = rs_part_family_test;
 namespace l = larch3;
 constexpr uint64_t mib = uint64_t{1} << 20;

@@ -2,8 +2,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-using namespace ogi_phylo;
-using ogi_phylo::snapshot_detail::shared_genome_transfer;
+using namespace matsen;
+using matsen::snapshot_detail::shared_genome_transfer;
 namespace {
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"%s:%d: %s failed\n",__FILE__,__LINE__,#x); abort(); } } while (false)
 constexpr uint64_t mib = uint64_t{1} << 20;

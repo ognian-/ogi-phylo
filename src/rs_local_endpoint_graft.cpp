@@ -1,6 +1,6 @@
 #include "rs_local_endpoint_graft_internal.hpp"
 
-namespace ogi_phylo::rs_local_endpoint_detail {
+namespace matsen::rs_local_endpoint_detail {
 bool graft(const rs_context_detail::fixed_tree& whole,const rs_materialize_detail::tree& local,uint64_t cut,
     rs_materialize_detail::tree& out,memory_budget& scratch,rs_context_limits limits,
     uint64_t& count,bool& cancelled,error& err) noexcept {

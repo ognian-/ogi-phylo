@@ -1,6 +1,6 @@
 #include "fitch_fixture.hpp"
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures{};
 void check(bool value,int line){if(!value){printf("Fitch bulk assertion failed at %d\n",line);++failures;}}

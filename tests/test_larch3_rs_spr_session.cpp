@@ -2,14 +2,14 @@
 // contracts and predecessor test fixtures only; no selected producer bodies.
 #include "rs_spr_batch_fixture.hpp"
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/rs_spr.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/rs_spr.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace l=larch3;namespace oracle=rs_spr_batch_test;namespace cf=rs_context_test;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;

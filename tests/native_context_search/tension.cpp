@@ -1,6 +1,6 @@
 #include "oracle.hpp"
-#include <ogi_phylo/dag_witness_tension.hpp>
-#include <ogi_phylo/fitch.hpp>
+#include <larch3/dag_witness_tension.hpp>
+#include <larch3/fitch.hpp>
 namespace {
 using namespace context_original;
 #define T_CALL(x) do {if(!(x)){fprintf(stderr,"tension error=%u at=%llu: %s\n",unsigned(err.code),static_cast<unsigned long long>(err.offset),err.message);NC_CHECK(false);}}while(false)

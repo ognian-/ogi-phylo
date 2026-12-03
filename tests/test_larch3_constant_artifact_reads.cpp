@@ -1,19 +1,19 @@
 #include "locus_selection_index_fixture.hpp"
 #include "rs_part_bank_preserving_fixture.hpp"
-#include <ogi_phylo/larch3_frontend.hpp>
-#include <ogi_phylo/rs_checkpoint.hpp>
+#include <larch3/larch3_frontend.hpp>
+#include <larch3/rs_checkpoint.hpp>
 #include <unistd.h>
 
 // Independent App320 original, frozen against held0df0b29 interfaces/fixtures.
 // Expected laws come from literal zero/path values and held whole-tree math;
 // no producer fact decoder or new private implementation is an oracle.
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace t=rs_sampled_round_test;
 namespace q=locus_selection_index_test;
 namespace a=rs_part_bank_accumulate_test;
 namespace g=rs_part_bank_preserving_test;
-namespace l=ogi_phylo::larch3;
+namespace l=matsen::larch3;
 #define CHECK(x) INDEX_CHECK(x)
 constexpr uint64_t final_rng=13064056694810536062ULL;
 uint64_t submissions{},slices{},pauses{},dispatches{},rejections{},matrices{},sticky_failures{};

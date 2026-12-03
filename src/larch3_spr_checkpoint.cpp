@@ -1,9 +1,9 @@
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include "radius_spr_internal.hpp"
 #include "staged_graph_output.hpp"
 #include "larch3_workspace_detail.hpp"
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 struct timer {
   uint64_t& elapsed;uint64_t start{clock_ns()};
@@ -22,7 +22,7 @@ struct lane_memory {
   memory_budget work,score;
   lane_memory(uint64_t working,uint64_t scoring) noexcept:work{working},score{scoring}{}
 };
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
 struct final_lanes {
   memory_budget& controller;resident_spr_checkpoint_report& report;
   memory_budget* extra{};size_t constructed{};
@@ -67,7 +67,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     const spr_checkpoint_options& requested,object_handle& result,
     resident_spr_checkpoint_report& report,error& err) noexcept {
   auto operation=requested;
-#if defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if defined(LARCH3_PUBLIC_RELEASE)
   if (operation.optimizer.edit_mode != radius_spr_edit_mode::grammar)
     return fail(err,errc::unsupported,0,"adaptive optimizer requires grammar SPR");
 #endif
@@ -229,7 +229,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     job.leaf_access=working_fitch_leaf_access::stream;job.trial_history=spr_trial_history::reuse_scratch;
     report.attempted=true;
     working_tree main{};
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
     if(operation.productive)
 #endif
     {
@@ -259,7 +259,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       }
       return publish();
     }
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
     sampling_spr_batch_metrics batch{};
     bool scanned{};
     if(operation.max_commits>1){
@@ -337,4 +337,4 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
   }
   return completed;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

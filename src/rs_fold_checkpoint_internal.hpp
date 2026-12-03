@@ -1,7 +1,7 @@
 #pragma once
-#include <ogi_phylo/rs_checkpoint.hpp>
+#include <larch3/rs_checkpoint.hpp>
 
-namespace ogi_phylo::rs_checkpoint_detail {
+namespace matsen::rs_checkpoint_detail {
 // Synchronous private BANK cache view, never a public or wire authority. The
 // producer supplies only its actually whole-verified objective co-owned with
 // this exact immutable source pin. A contextual endpoint is not sufficient.
@@ -26,4 +26,4 @@ struct access {
     return source.checkpoint_native_impl(path,budgets,limits,report,err,objective);
   }
 };
-} // namespace ogi_phylo::rs_checkpoint_detail
+} // namespace matsen::rs_checkpoint_detail

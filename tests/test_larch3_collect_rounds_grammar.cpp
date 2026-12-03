@@ -1,13 +1,13 @@
 // Real compiled WHOLE roles and independently described meaning, not science.
 #include "../src/larch3_grammar.hpp"
-#include <ogi_phylo/larch3.hpp>
+#include <larch3/larch3.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 namespace {
 namespace g=ckit::grammar;
-namespace l=ogi_phylo::larch3::grammar_detail;
+namespace l=matsen::larch3::grammar_detail;
 #define CHECK(v) do { if(!(v)){fprintf(stderr,"round grammar:%d: %s\n",__LINE__,#v);abort();} } while(false)
 static_assert(g::max_atoms==64 && g::max_captures==8 && g::max_alternatives==16 && 18<=g::max_atoms && 16+7>g::max_alternatives);
 static_assert(sizeof(ckit::fact_value{}.words)/sizeof(uint64_t)==16 && ckit::delta::max_reads==24);
@@ -130,9 +130,9 @@ void live_dependencies(uint32_t workers){
     CHECK(other.prepare(r,owner,d)==expected&&other.commit(d)==expected&&q.calls==1&&other.fact(owner,l::command_key).present==(reads==22));}
 }
 
-ogi_phylo::byte_view text(const char* s){return {reinterpret_cast<const uint8_t*>(s),strlen(s)};}
+matsen::byte_view text(const char* s){return {reinterpret_cast<const uint8_t*>(s),strlen(s)};}
 void frontend(uint32_t workers){
-  using namespace ogi_phylo;memory_budget memory{uint64_t{16}<<20};error e{};
+  using namespace matsen;memory_budget memory{uint64_t{16}<<20};error e{};
   {larch3::command_frontend front{memory};
     CHECK(front.begin(text("const n=1; merger_collect_all_rounds(m,n,0,n,3,28,(2+\n"),e)&&front.refine(workers,e)==larch3::parse_status::need_input);
     CHECK(front.append(text("2),n);"),e)&&front.refine(workers,e)==larch3::parse_status::ready);

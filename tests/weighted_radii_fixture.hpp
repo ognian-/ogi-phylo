@@ -3,9 +3,9 @@
 // literal tree partitions; the source topology and source Fitch objective do not.
 #include "weighted_best_fixture.hpp"
 #include "collect_all_fixture.hpp"
-#include <ogi_phylo/larch3.hpp>
+#include <larch3/larch3.hpp>
 namespace weighted_radii_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace wb=weighted_best_test;
 namespace wt=radius_walk_test;
 namespace cp=checkpoint_test;

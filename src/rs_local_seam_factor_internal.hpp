@@ -1,6 +1,6 @@
 #pragma once
 #include "rs_local_contributor_internal.hpp"
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 // Constant shape marker; validate() separately proves exact sorted full members
 // and every annotation. Existing proper-only models do not satisfy this shape.
 bool has_whole_envelope(const values&) noexcept;

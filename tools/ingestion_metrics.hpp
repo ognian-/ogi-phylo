@@ -1,9 +1,9 @@
 #pragma once
 
-#include <ogi_phylo/merge.hpp>
+#include <larch3/merge.hpp>
 #include <stdio.h>
 
-namespace ogi_phylo {
+namespace matsen {
 
 // Shared ordinary-merge/SPR report. These are attempted cumulative ingestion
 // observations, not aliases of successful add_ns or retained storage metrics.
@@ -47,4 +47,4 @@ inline void report_ingestion_metrics(FILE* out, const merge_metrics& m) noexcept
   integer("merge_working_projection_shared_entries_skipped", m.working_projection_work.shared_entries_skipped);
 }
 
-}  // namespace ogi_phylo
+}  // namespace matsen

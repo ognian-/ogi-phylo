@@ -2,7 +2,7 @@
 #include "rs_context_internal.hpp"
 #include "rs_envelope_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 bool rs_fold::detach_fixed_from(const rs_fold& source,const rs_materialize_detail::tree& selected,
     const load_options& output,memory_budget& query,rs_context_limits limits,uint64_t& work,
     bool& cancelled,uint64_t& copied,error& err) noexcept {
@@ -52,4 +52,4 @@ bool rs_fold::detach_fixed_from(const rs_fold& source,const rs_materialize_detai
   }
   return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

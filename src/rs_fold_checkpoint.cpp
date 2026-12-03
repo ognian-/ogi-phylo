@@ -1,12 +1,12 @@
-#include <ogi_phylo/rs_checkpoint.hpp>
-#include <ogi_phylo/input.hpp>
+#include <larch3/rs_checkpoint.hpp>
+#include <larch3/input.hpp>
 #include <ogi/type_traits.hpp>
 #include "rs_fold_internal.hpp"
 #include "rs_fold_checkpoint_internal.hpp"
 #include "native_writer_internal.hpp"
 #include "owned_native_file_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 uint64_t checkpoint_varint(uint64_t value) noexcept {uint64_t size=1;while(value>127){value>>=7;++size;}return size;}
 uint64_t checkpoint_scalar(uint64_t value) noexcept {return 1+checkpoint_varint(value);}
@@ -537,4 +537,4 @@ bool rs_fold::checkpoint_native_impl(const char* path,rs_checkpoint_budgets budg
   }
   return completed;
 }
-} // namespace ogi_phylo
+} // namespace matsen

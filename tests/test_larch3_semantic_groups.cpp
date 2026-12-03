@@ -8,7 +8,7 @@
 
 namespace {
 namespace grammar = ckit::grammar;
-namespace language = ogi_phylo::larch3::grammar_detail;
+namespace language = matsen::larch3::grammar_detail;
 constexpr uint64_t stable_key = 0x735461626c650001ULL;
 constexpr uint64_t read_key = 0x7352656164000000ULL;
 constexpr uint64_t output_key = 0x7350726566690000ULL;

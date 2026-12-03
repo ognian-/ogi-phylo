@@ -1,6 +1,6 @@
-#include <ogi_phylo/native_chart_part.hpp>
+#include <larch3/native_chart_part.hpp>
 #include "native_chart_part_internal.hpp"
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 bool finite(uint64_t n) noexcept {return n&&n!=none;}
@@ -184,7 +184,7 @@ struct part_emitter {
   for(uint64_t j=0;j<n.sample_count;++j){if(!work.take(1,&phase)||!text(source.samples[n.samples_begin+j],out.samples[sample_at++]))return false;}
   d.annotations_begin=annotation_at;d.annotation_count=n.annotation_count;
   for(uint64_t j=0;j<n.annotation_count;++j){if(!work.take(1,&phase)||!text(source.annotations[n.annotations_begin+j],out.annotations[annotation_at++]))return false;}
-  return work.add(copies,sizeof(ogi_phylo::node));
+  return work.add(copies,sizeof(matsen::node));
  }
  bool edge(uint64_t original,uint64_t destination,const buffer<uint64_t>& map) noexcept {
   if(!work.take(1,&phase))return false;const auto& e=source.edges[original];auto& d=out.edges[destination];
@@ -197,7 +197,7 @@ struct part_emitter {
    for(uint64_t k=0;k<from.allele_count;++k){if(!work.take(1,&phase))return false;out.alleles[allele_at++]=source.alleles[from.alleles_begin+k];if(!work.add(copies,sizeof(int32_t)))return false;}
    if(!work.add(copies,sizeof(mutation)))return false;
   }
-  return work.add(copies,sizeof(ogi_phylo::edge));
+  return work.add(copies,sizeof(matsen::edge));
  }
 };
 int concrete_base(uint8_t c) noexcept {switch(c){case 'A':case 'a':return 0;case 'C':case 'c':return 1;case 'G':case 'g':return 2;case 'T':case 't':return 3;default:return -1;}}
@@ -356,4 +356,4 @@ bool summarize_native_chart_frontiers(const graph& local,const dag_fitch_chart& 
  }();
  if(!okay)diagnose(report.stop,problem);report.total_ns=clock_ns()-began;return okay;
 }
-} // namespace ogi_phylo
+} // namespace matsen

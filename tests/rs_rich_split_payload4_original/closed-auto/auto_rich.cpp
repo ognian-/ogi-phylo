@@ -1,7 +1,7 @@
 // SOURCE-BLIND Original; automatic controller calls only. Root builds/runs.
 #include "auto_bootstrap.hpp"
 namespace auto_rich_original {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace r=rich_original;namespace old=app385;
 using key=r::key;using language=r::language;
 rs_local_session_metrics session(const rs_local_domain& owner){rs_local_session_metrics out{};error e{};IND(owner.inspect_session(out,e));return out;}

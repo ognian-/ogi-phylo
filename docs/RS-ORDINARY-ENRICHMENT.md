@@ -6,7 +6,7 @@ runtime, scientific or completion credit and no new input/part/budget window.
 
 ## Entry points
 
-Include `ogi_phylo/rs_local_ordinary_enrichment.hpp`. Native:
+Include `larch3/rs_local_ordinary_enrichment.hpp`. Native:
 
 ```
 bool rs_local_domain::enrich_ordinary_part(rs_local_query_basis,
@@ -38,7 +38,7 @@ masks retain all states1..15. The current RS carrier's original observation and
 normalization/provenance backing is preserved; the temporary ordinary
 observation owner never replaces it.
 
-Workspace (report definitions in `ogi_phylo/larch3_rs_refinement.hpp`):
+Workspace (report definitions in `larch3/larch3_rs_refinement.hpp`):
 
 ```
 bool workspace::enrich_rs_local_domain(rs_local_domain_handle, object_handle graph,

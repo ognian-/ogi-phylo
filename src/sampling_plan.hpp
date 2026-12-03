@@ -1,11 +1,11 @@
 #pragma once
 
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/sampling.hpp>
 #include <ogi/ranges.hpp>
 #include "genome_transfer.hpp"
 #include "graph_internal.hpp"
 
-namespace ogi_phylo::sampling_detail {
+namespace matsen::sampling_detail {
 inline constexpr uint64_t no_id = __UINT64_MAX__;
 inline constexpr uint64_t increment = 0x9e3779b97f4a7c15ULL;
 inline constexpr uint64_t signature_offset = 0xcbf29ce484222325ULL;
@@ -321,4 +321,4 @@ inline bool finalize(const graph& source, graph& result, const load_options& opt
   timer finalized{metrics.finalize_ns};
   return finalize_graph(result, options, err);
 }
-}  // namespace ogi_phylo::sampling_detail
+}  // namespace matsen::sampling_detail

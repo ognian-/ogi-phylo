@@ -1,13 +1,13 @@
 #include "rs_locus_round_fixture.hpp"
-#include <ogi_phylo/rs_locus_round.hpp>
-#include <ogi_phylo/rs_part_family.hpp>
+#include <larch3/rs_locus_round.hpp>
+#include <larch3/rs_part_family.hpp>
 #include <unistd.h>
 
 namespace {
 namespace t=rs_locus_round_test;
 namespace f=rs_part_family_test;
-namespace l=ogi_phylo::larch3;
-using namespace ogi_phylo;
+namespace l=matsen::larch3;
+using namespace matsen;
 constexpr uint64_t mib=t::mib,none=t::none;
 #define CHECK(x) ROUND_CHECK(x)
 

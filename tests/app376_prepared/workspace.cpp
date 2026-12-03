@@ -1,8 +1,8 @@
 #include "fixture.hpp"
-#include <ogi_phylo/larch3_frontend.hpp>
+#include <larch3/larch3_frontend.hpp>
 // Reuse notice: the closed App375 frontend stream/capture pattern is adapted
 // here. Commands, malformed declarations, report checks and graphs are App376.
-namespace t=prep376;using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+namespace t=prep376;using namespace matsen;using namespace matsen::larch3;
 namespace {
 workspace_options options(){auto out=t::old::prior::workspace_options();out.working_bytes=out.score_bytes=16*t::mib;return out;}
 struct reference {t::data observations{};t::members part{};rs_local_domain_metrics domain{};rs_local_prepared_summary summary{};};

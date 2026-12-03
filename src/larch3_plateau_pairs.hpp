@@ -1,8 +1,8 @@
 #pragma once
 
-#include <ogi_phylo/fitch.hpp>
+#include <larch3/fitch.hpp>
 
-namespace ogi_phylo::plateau_detail {
+namespace matsen::plateau_detail {
 
 inline constexpr uint64_t none = __UINT64_MAX__;
 
@@ -79,4 +79,4 @@ bool produce_pairs(const graph& witness, graph& output, const load_options&, mem
     memory_budget& staging, fitch_options, const pair_policy&, pair_report&, error&,
     ogi::stop_token = {}) noexcept;
 
-} // namespace ogi_phylo::plateau_detail
+} // namespace matsen::plateau_detail

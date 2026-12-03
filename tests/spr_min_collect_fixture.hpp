@@ -3,7 +3,7 @@
 // alternatives. Reuse only the earlier pure source builder/topology math.
 #include "spr_min_feedback_fixture.hpp"
 namespace collect_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace ft=feedback_test;
 namespace rt=radius_test;
 constexpr uint64_t none=ft::none,mib=ft::mib;

@@ -1,7 +1,7 @@
 #include "rs_local_spr_original_fixture.hpp"
-#include <ogi_phylo/rs_checkpoint.hpp>
+#include <larch3/rs_checkpoint.hpp>
 #include <unistd.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace f=local357;
 namespace {
 uint64_t preparations{},pair_checks{},stem_checks{},sweeps{},incomplete{},denials{},owned_checks{},large_weight_cases{};

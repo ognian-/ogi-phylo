@@ -1,6 +1,6 @@
-#include <ogi_phylo/radius_spr_descent.hpp>
+#include <larch3/radius_spr_descent.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool overlap(const void* a, uint64_t n, const void* b, uint64_t m) noexcept {
   if (!n || !m) return false;
@@ -229,4 +229,4 @@ bool radius_spr_descent_detail::check_jobs(radius_spr_descent_job* jobs, size_t 
                                           uint64_t& admission, error& err) noexcept {
   return preflight(jobs, count, controller, true, aggregate, admission, err);
 }
-} // namespace ogi_phylo
+} // namespace matsen

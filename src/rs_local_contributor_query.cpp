@@ -1,8 +1,8 @@
 #include "rs_local_contributor_domain_internal.hpp"
 #include "rs_local_contributor_ownership.hpp"
-#include <ogi_phylo/rs_local_ordinary_enrichment.hpp>
+#include <larch3/rs_local_ordinary_enrichment.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 namespace local=rs_local_contributor_detail;
 using access=rs_conditional_chart_detail::configuration_access;
@@ -588,4 +588,4 @@ rs_scaffold_outcome rs_local_domain::query_selected_word(rs_local_query_basis ex
   expose();report.domain.published=report.published;
   return done?outcome:rs_scaffold_outcome::unavailable;
 }
-} // namespace ogi_phylo
+} // namespace matsen

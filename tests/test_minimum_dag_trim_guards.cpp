@@ -1,7 +1,7 @@
 #include "minimum_sampling_fixture.hpp"
 #include "counted_sampling_guard_fixture.hpp"
 #include <stdio.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace mt=minimum_test;namespace cg=counted_guard_test;
 namespace {
 constexpr uint64_t mib=uint64_t{1}<<20;

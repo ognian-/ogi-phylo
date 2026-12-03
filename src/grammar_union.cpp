@@ -1,6 +1,6 @@
-#include <ogi_phylo/grammar_union.hpp>
+#include <larch3/grammar_union.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 
 constexpr uint64_t none = __UINT64_MAX__;
@@ -171,4 +171,4 @@ bool grammar_union_provenance::initialize(const graph& old, const graph& next, c
   return okay;
 }
 
-} // namespace ogi_phylo
+} // namespace matsen

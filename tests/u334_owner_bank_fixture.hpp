@@ -3,17 +3,17 @@
 // Session ownership and failure-prefix tests are authored separately.
 #include "session_fixture.hpp"
 #include "sampling_fixture.hpp"
-#include <ogi_phylo/anchored_retained_session.hpp>
-#include <ogi_phylo/scored_spr_session.hpp>
-#include <ogi_phylo/sampling_session.hpp>
-#include <ogi_phylo/sampling_view.hpp>
+#include <larch3/anchored_retained_session.hpp>
+#include <larch3/scored_spr_session.hpp>
+#include <larch3/sampling_session.hpp>
+#include <larch3/sampling_view.hpp>
 #include <stdio.h>
 #include <unistd.h>
 #include <sys/stat.h>
 #include <dirent.h>
 
 namespace u334_test {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t none=__UINT64_MAX__;
 struct link {uint64_t parent{},child{},clade{};float weight{};};
 struct model {uint64_t nodes{},edges{};int32_t states[64][3]{};uint8_t names[64]{};link links[64]{};};

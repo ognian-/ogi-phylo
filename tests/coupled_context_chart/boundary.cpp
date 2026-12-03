@@ -1,6 +1,6 @@
 #include "oracle.hpp"
-#include <ogi_phylo/dag_fitch_chart.hpp>
-#include <ogi_phylo/native_context_boundary.hpp>
+#include <larch3/dag_fitch_chart.hpp>
+#include <larch3/native_context_boundary.hpp>
 namespace {
 using namespace coupled_original;
 void response_exact(const native_context_boundary& b,const native_context_boundary_report& r,const graph& witness){NC_CHECK(b.usable()&&r.prepared&&r.target==2&&r.target_leaves==5&&r.columns==5&&r.outside_constant==3&&r.identity_total==12);const auto v=b.response();const uint8_t masks[]{1,2,2,2,4};NC_CHECK(v.columns==5&&v.outside_constant==3&&v.outside_masks);for(size_t s=0;s<5;++s)NC_CHECK(v.outside_masks[s]==masks[s]);uint64_t leaves{};for(uint64_t i=0;i<b.target_leaf_count();++i){const auto n=b.target_leaf(i);NC_CHECK(n<witness.nodes.size()&&witness.nodes[n].kind==node_kind::leaf&&!has(leaves,n));leaves|=uint64_t{1}<<n;}NC_CHECK(b.target_leaf_count()==5&&b.target_leaf(5)==none);}

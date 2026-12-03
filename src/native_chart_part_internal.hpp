@@ -1,7 +1,7 @@
 #pragma once
-#include <ogi_phylo/native_chart_part.hpp>
+#include <larch3/native_chart_part.hpp>
 
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 // Only the joined selector calls this after rank_native_chart_part_candidates
 // actually validated this SAME immutable Source object earlier in the call.
 // No caller-supplied public flag/receipt can enter this internal reuse seam.

@@ -1,14 +1,14 @@
 #include "spr_min_collect_fixture.hpp"
 #include "fitch_fixture.hpp"
-#include <ogi_phylo/larch3.hpp>
-#include <ogi_phylo/radius_spr_collect.hpp>
-#include <ogi_phylo/sampling_spr.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/larch3.hpp>
+#include <larch3/radius_spr_collect.hpp>
+#include <larch3/sampling_spr.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace ct=collect_test;namespace rt=radius_test;
 namespace {
 constexpr uint64_t mib=uint64_t{1}<<20;int failures{};

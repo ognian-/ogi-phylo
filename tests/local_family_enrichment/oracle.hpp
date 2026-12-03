@@ -1,6 +1,6 @@
 #pragma once
 #include "../warm_context_portfolio/oracle.hpp"
-#include <ogi_phylo/native_context_local.hpp>
+#include <larch3/native_context_local.hpp>
 // Deliberately reused independent literal topology/four-state helpers.
 namespace local_family_original {
 using namespace warm_original;

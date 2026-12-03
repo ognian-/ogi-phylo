@@ -2,7 +2,7 @@
 #include "source_best_fixture.hpp"
 namespace loop_original {
 namespace t=app388;namespace d=delivery_fixture;namespace f=source_best_fixture;
-using namespace ogi_phylo;
+using namespace matsen;
 enum class reference_profile {fixture_id,merged_sequence};
 constexpr unsigned word_cap=128,row_cap=32,assigned_cap=64;
 struct assigned_pair {uint64_t total{},ua{};};

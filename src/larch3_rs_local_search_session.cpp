@@ -1,8 +1,8 @@
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include <sys/stat.h>
 #include <string.h>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 resident_sample_budget observe(memory_budget& value) noexcept {
   return {value.limit(),value.current(),value.peak(),value.scratch_peak(),value.allocation_count(),value.tracked_copy_bytes()};
@@ -194,4 +194,4 @@ bool workspace::restore_rs_local_spr_session(const char* name,rs_fold_handle bas
     report.persistence.storage.completed=report.persistence.storage.restored=false;return false;}
   local_spr_session_=owner;result={local_spr_session_generation_,this};report.session=result;report.published=true;return true;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

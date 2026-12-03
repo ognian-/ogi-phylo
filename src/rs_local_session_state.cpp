@@ -2,7 +2,7 @@
 #include "rs_local_contributor_epoch.hpp"
 #include "rs_local_experiment_internal.hpp"
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 namespace {
 bool finite(uint64_t n) noexcept {return n&&n!=none;}
 bool kernel_valid(const rs_context_limits& k) noexcept {
@@ -539,4 +539,4 @@ bool session_payload(codec io,session_cursor& value,const epoch& e,rs_context_li
     exchange_session(value,staged);}
   report.completed=true;return true;
 }
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail

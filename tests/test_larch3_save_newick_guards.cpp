@@ -1,8 +1,8 @@
 #include "final_context_fixture.hpp"
 #include "spr_min_collect_fixture.hpp"
-#include <ogi_phylo/larch3.hpp>
-#include <ogi_phylo/save_native.hpp>
-#include <ogi_phylo/save_newick.hpp>
+#include <larch3/larch3.hpp>
+#include <larch3/save_native.hpp>
+#include <larch3/save_newick.hpp>
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>
@@ -12,7 +12,7 @@
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace fc=final_context_test;
 namespace {
 constexpr uint64_t mib=uint64_t{1}<<20;int failures{};

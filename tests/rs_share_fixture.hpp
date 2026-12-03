@@ -2,7 +2,7 @@
 #include "rs_fold_fixture.hpp"
 
 namespace rs_share_test {
-using namespace ogi_phylo;
+using namespace matsen;
 enum class topology {star,balanced,crossed,condensed};
 struct configuration {
   topology shape{topology::balanced};

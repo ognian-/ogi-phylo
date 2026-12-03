@@ -1,10 +1,10 @@
-#include <ogi_phylo/save_native.hpp>
-#include <ogi_phylo/sampling_view.hpp>
+#include <larch3/save_native.hpp>
+#include <larch3/sampling_view.hpp>
 #include <ogi/c_string_build.hpp>
 #include <ogi/io/protobuf_writer.hpp>
 #include "native_writer_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 using ogi::io::protobuf::varint_size;
 uint64_t scalar_size(uint64_t value) noexcept { return 1 + varint_size(value); }
@@ -296,4 +296,4 @@ bool save_native(const sampled_tree_view& view, const char* path, memory_budget&
   native_save_metrics metrics{}; return save_native(view, path, memory, err, metrics);
 }
 
-}  // namespace ogi_phylo
+}  // namespace matsen

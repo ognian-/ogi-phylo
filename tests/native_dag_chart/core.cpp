@@ -1,6 +1,6 @@
 #include "fixture_graph.hpp"
-#include <ogi_phylo/dag_fitch_chart.hpp>
-#include <ogi_phylo/fitch.hpp>
+#include <larch3/dag_fitch_chart.hpp>
+#include <larch3/fitch.hpp>
 #include <ogi/type_traits.hpp>
 
 // Source-authored independent fixtures: Root alone builds/runs and reads data.

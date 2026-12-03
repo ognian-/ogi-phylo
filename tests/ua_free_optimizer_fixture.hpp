@@ -2,7 +2,7 @@
 #include "ua_free_sampling_fixture.hpp"
 #include "weighted_refresh_fixture.hpp"
 namespace ua_free_optimizer_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace uf=ua_free_sampling_test;
 namespace fc=final_context_test;
 namespace wt=radius_walk_test;

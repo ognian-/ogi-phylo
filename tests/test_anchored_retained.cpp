@@ -1,9 +1,9 @@
 #include "scored_spr_fixture.hpp"
-#include <ogi_phylo/anchored_retained.hpp>
-#include <ogi_phylo/merge.hpp>
-#include <ogi_phylo/sampling_view.hpp>
+#include <larch3/anchored_retained.hpp>
+#include <larch3/merge.hpp>
+#include <larch3/sampling_view.hpp>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures{};
 void check(bool value,int line){if(!value){printf("Anchored retained assertion failed at %d\n",line);++failures;}}

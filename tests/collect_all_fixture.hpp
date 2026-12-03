@@ -4,7 +4,7 @@
 #include "spr_min_collect_fixture.hpp"
 #include "radius_spr_walk_fixture.hpp"
 namespace all_collect_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace ct=collect_test;
 namespace fc=final_context_test;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;

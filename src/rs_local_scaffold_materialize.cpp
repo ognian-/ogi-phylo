@@ -3,7 +3,7 @@
 #include "rs_local_endpoint_graft_internal.hpp"
 #include "rs_envelope_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 bool rs_local_scaffold_access::materialize(const rs_fold& source,uint64_t cut,
     const rs_local_contributor_detail::endpoint& endpoint,rs_fold& out,const load_options& output,
     memory_budget& scratch,rs_context_limits limits,uint64_t& count,bool& cancelled,
@@ -20,4 +20,4 @@ bool rs_local_scaffold_access::materialize(const rs_fold& source,uint64_t cut,
   rs_envelope_detail::meter writer{emission,count,cancelled,err};
   return out.emit_fixed_tree(source,whole,output,scratch,writer,report,rs_normalization::explicit_binary,err);
 }
-} // namespace ogi_phylo
+} // namespace matsen

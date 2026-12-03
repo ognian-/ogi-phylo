@@ -1,11 +1,11 @@
 #include "fitch_fixture.hpp"
-#include <ogi_phylo/sampling.hpp>
-#include <ogi_phylo/sampling_spr.hpp>
-#include <ogi_phylo/working_fitch_batch.hpp>
+#include <larch3/sampling.hpp>
+#include <larch3/sampling_spr.hpp>
+#include <larch3/working_fitch_batch.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 constexpr uint64_t mib=uint64_t{1}<<20,room=32*mib;
 int failures{};

@@ -1,8 +1,8 @@
 #pragma once
 
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 
-namespace ogi_phylo::larch3::plateau {
+namespace matsen::larch3::plateau {
 
 struct plateau_tree {
   object_handle handle{};
@@ -79,4 +79,4 @@ class plateau_owner {
   bool materialize(bool finishing, plateau_tree&, error&) noexcept;
 };
 
-} // namespace ogi_phylo::larch3::plateau
+} // namespace matsen::larch3::plateau

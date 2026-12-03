@@ -1,10 +1,10 @@
-#include <ogi_phylo/graph.hpp>
+#include <larch3/graph.hpp>
 #include <ogi/io/protobuf_reader.hpp>
-#include <ogi_phylo/newick.hpp>
+#include <larch3/newick.hpp>
 #include <ogi/ranges.hpp>
 #include <ogi/sort.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace protobuf=ogi::io::protobuf;
 namespace {
 
@@ -369,4 +369,4 @@ bool load_usher(byte_view input, byte_view reference, const load_options& option
   return true;
 }
 
-}  // namespace ogi_phylo
+}  // namespace matsen

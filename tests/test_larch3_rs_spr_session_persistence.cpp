@@ -2,13 +2,13 @@
 // fixtures only; no current persistence/workspace/grammar implementation.
 #include "rs_spr_batch_fixture.hpp"
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace l=larch3;namespace f=rs_context_test;namespace o=rs_spr_batch_test;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;

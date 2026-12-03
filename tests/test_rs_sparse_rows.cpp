@@ -1,9 +1,9 @@
 #include "rs_site_pattern_fixture.hpp"
-#include <ogi_phylo/rs_checkpoint.hpp>
+#include <larch3/rs_checkpoint.hpp>
 #include <stdlib.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace pf=rs_site_pattern_test;
 constexpr uint64_t mib=uint64_t{1}<<20;

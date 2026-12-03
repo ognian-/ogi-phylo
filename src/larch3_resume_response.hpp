@@ -1,7 +1,7 @@
 #pragma once
 #include <ogi/magic/cstdint.hpp>
 #include <stdio.h>
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 struct resident_merger_auto_chunk_report;
 struct resident_merger_optimize_status_report;
 // Disabled policy keeps <=6 chunk / 1..2 status rows and its original bytes.

@@ -5,10 +5,10 @@
 #include "scored_spr_fixture.hpp"
 #include "rs_chart_optimize_fixture.hpp"
 #include "rs_spr_batch_fixture.hpp"
-#include <ogi_phylo/validation_batch.hpp>
-#include <ogi_phylo/anchored.hpp>
-#include <ogi_phylo/rs_chart_session.hpp>
-#include <ogi_phylo/rs_spr_descent_session.hpp>
+#include <larch3/validation_batch.hpp>
+#include <larch3/anchored.hpp>
+#include <larch3/rs_chart_session.hpp>
+#include <larch3/rs_spr_descent_session.hpp>
 #include <ogi/owned_aligned_region.hpp>
 #include <ogi/atomic.hpp>
 #include <ogi/new.hpp>
@@ -32,7 +32,7 @@ extern "C" void* __wrap_malloc(size_t n){
  return __real_malloc(n);
 }
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;
 constexpr uint32_t workers_set[]{1,4};

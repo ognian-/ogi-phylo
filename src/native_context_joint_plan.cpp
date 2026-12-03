@@ -1,5 +1,5 @@
 #include "native_context_joint_plan.hpp"
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 struct pair {uint64_t family{},witness{};};
@@ -108,4 +108,4 @@ bool prepare_joint_plan(const graph& family,const witness_data& original,const u
   return fail(err,errc::resource_limit,report.active_nodes,"joint active scaffold exceeds declared profile caps");
  return true;
 }
-} // namespace ogi_phylo::native_context_detail
+} // namespace matsen::native_context_detail

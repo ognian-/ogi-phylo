@@ -1,10 +1,10 @@
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/larch3_native_chart_part.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/larch3_native_chart_part.hpp>
 #include "larch3_workspace_detail.hpp"
 #include "staged_graph_output.hpp"
 #include <string.h>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 native_dag_chart_budget observed(const memory_budget& b) noexcept {
   return {b.limit(),b.current(),b.peak(),b.scratch_peak(),b.allocation_count(),b.tracked_copy_bytes()};
@@ -51,7 +51,7 @@ bool workspace::plan_native_chart_parts(object_handle source_identity,const nati
   if(!checked_add(reserved_bytes(),options_.score_bytes,report.reserved_bytes))
     return fail(err,errc::overflow,0,"chart part planning reservation overflows");
   memory_budget query{options_.score_bytes};report.attempted=true;
-  const bool okay=ogi_phylo::plan_native_chart_parts(*source,query,limits,report.plan,err,options_.cancellation);
+  const bool okay=matsen::plan_native_chart_parts(*source,query,limits,report.plan,err,options_.cancellation);
   report.query=observed(query);return okay;
 }
 bool workspace::extract_native_chart_part(const char* destination,object_handle source_identity,uint64_t source_root,
@@ -88,7 +88,7 @@ bool workspace::extract_native_chart_part(const char* destination,object_handle 
     const load_options output_options{.memory=stage.budget(),.storage=options_.storage,.workers=1,
       .max_nodes=limits.max_part_nodes,.max_edges=limits.max_part_edges};
     report.attempted=true;
-    if(!ogi_phylo::extract_native_chart_part(*source,source_root,*stage.value(),output_options,query,limits,
+    if(!matsen::extract_native_chart_part(*source,source_root,*stage.value(),output_options,query,limits,
         report.extraction,err,nullptr,nullptr,options_.cancellation))return false;
     const auto& output=*stage.value();
     if(!report.extraction.completed||!report.extraction.validated||!output.finalized||output.root>=output.nodes.size())
@@ -108,4 +108,4 @@ bool workspace::extract_native_chart_part(const char* destination,object_handle 
   }();
   if(!report.published)stage.clear();report.query=observed(query);return okay;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

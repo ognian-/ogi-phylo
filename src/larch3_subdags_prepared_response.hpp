@@ -3,7 +3,7 @@
 #include <ogi/magic/cstdint.hpp>
 #include <stdio.h>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 struct resident_subdag_prepared_final_report;
 // Copied successful transaction only. At most 15 rows: summary, BASE+N inputs,
 // D donors, U preparations, N stages and one retained-transfer summary.

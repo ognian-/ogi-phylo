@@ -2,9 +2,9 @@
 // Test-only literal DNA/topology and ordered-parent/Sankoff oracle. Never calls
 // production enumeration, proposal, apply, scoring or snapshot operations.
 #include "fitch_fixture.hpp"
-#include <ogi_phylo/spr.hpp>
+#include <larch3/spr.hpp>
 namespace radius_test {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t none=__UINT64_MAX__,mib=uint64_t{1}<<20,capacity=64,pair_capacity=128;
 constexpr uint64_t r1_src[4]{2,3,4,5},r1_dst[4]{3,2,5,4};
 constexpr uint64_t r2_src[8]{2,3,3,3,4,4,5,5},r2_dst[8]{3,2,4,5,5,3,4,3};

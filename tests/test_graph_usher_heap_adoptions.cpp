@@ -1,11 +1,11 @@
-#include <ogi_phylo/graph.hpp>
+#include <larch3/graph.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 // Independent public-consumer original; constants precede producer admission.
 namespace {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib = uint64_t{1} << 20;
 const char* stage = "setup";
 unsigned graph_cases{}, usher_cases{}, owners{}, retired_pairs{};

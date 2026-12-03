@@ -1,5 +1,5 @@
 #include "fixture.hpp"
-namespace t=app379;using namespace ogi_phylo;
+namespace t=app379;using namespace matsen;
 namespace {
 rs_local_prepared_metrics nni(t::fixture& f){t::begin(f);const auto m=t::step(f);A379(m.open&&!m.completed&&m.next_spr&&m.seed_evaluations==1&&m.start[0].nni_completed==1&&m.start[0].nni_plateau&&!m.spr.attempted);return m;}
 void unchanged_whole(const rs_local_domain_metrics& a,const rs_local_domain_metrics& z){A379(a.revision==z.revision&&a.score==z.score&&a.ua==z.ua&&a.next_rng==z.next_rng&&a.loci==z.loci&&a.moves==z.moves&&a.allowances.work_limit==z.allowances.work_limit&&a.allowances.persistence_limit==z.allowances.persistence_limit&&z.allowances.work_spent>=a.allowances.work_spent&&z.allowances.persistence_spent==a.allowances.persistence_spent);}

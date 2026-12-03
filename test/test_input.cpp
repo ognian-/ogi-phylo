@@ -1,4 +1,4 @@
-#include <ogi_phylo/input.hpp>
+#include <larch3/input.hpp>
 
 #include <fcntl.h>
 #include <stdio.h>
@@ -7,7 +7,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures = 0;
 void check(bool okay, int line) {
@@ -119,7 +119,7 @@ int main() {
   reject(content, sizeof(content) - 1, {.buffer_bytes = 0}, errc::resource_limit);
   streams(false);
   streams(true);
-#ifdef OGI_PHYLO_ZLIB
+#ifdef LARCH3_ZLIB
   const size_t buffer_sizes[] = {1, 2, 64 * 1024};
   for (size_t buffer_size : buffer_sizes) {
     temporary file(compressed, sizeof(compressed));

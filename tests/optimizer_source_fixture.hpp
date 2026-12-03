@@ -3,7 +3,7 @@
 // Fresh Fitch is AAA throughout both trees. Canonical AB|CD precedes AC|BD.
 #include "weighted_refresh_fixture.hpp"
 namespace optimizer_source_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace fc=final_context_test;namespace wr=weighted_radii_test;
 inline fc::model source(){fc::model m{};m.nodes=11;m.state[5][0]=1;
   m.name[7]='a';m.name[8]='b';m.name[9]='c';m.name[10]='d';

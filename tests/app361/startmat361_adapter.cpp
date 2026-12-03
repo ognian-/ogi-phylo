@@ -1,12 +1,12 @@
 // SOURCE-BLIND real-acquisition adapter. Only Root compiles/runs after freeze.
 // No optimizer or new biological payload is generated.
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "startmat361_selected.hpp"
-using namespace ogi_phylo;
-using namespace ogi_phylo::larch3;
+using namespace matsen;
+using namespace matsen::larch3;
 using U=unsigned long long;
 constexpr uint64_t work_cap=300000000000ULL,absent=__UINT64_MAX__;
 static int problem(const char* stage,error& e){fprintf(stderr,"stage=%s code=%u offset=%llu message=%s\n",stage,unsigned(e.code),U(e.offset),e.message);return 1;}

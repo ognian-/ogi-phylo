@@ -2,10 +2,10 @@
 #include "larch3_workspace_detail.hpp"
 #include "larch3_productive_checkpoint.hpp"
 #include "larch3_merger_enrichment_keeper.hpp"
-#include <ogi_phylo/larch3_grammar_union_trace.hpp>
+#include <larch3/larch3_grammar_union_trace.hpp>
 #include <ogi/storage_geometry.hpp>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 using detail::valid_name;
 using merger_detail::observe;
@@ -2307,4 +2307,4 @@ bool workspace::merger_enrich(const char* family_name,const char* best_name,merg
   snapshot.clear();if(!report.published){family.clear();best.clear();}return okay;
 }
 
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

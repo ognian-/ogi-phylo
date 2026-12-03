@@ -1,7 +1,7 @@
 #pragma once
 // Only frozen independently authored literal-tree/four-state helpers are used.
 #include "../native_context_search/oracle.hpp"
-#include <ogi_phylo/native_context_search.hpp>
+#include <larch3/native_context_search.hpp>
 
 namespace automatic_original {
 using namespace context_original;

@@ -1,5 +1,5 @@
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/save_native.hpp>
 #include <fcntl.h>
 #include <signal.h>
 #include <stdio.h>
@@ -7,7 +7,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures{};
 void check(bool okay,int line){if(!okay){fprintf(stderr,"resident save assertion failed at %d\n",line);++failures;}}
@@ -233,7 +233,7 @@ void golden(paths& files,storage_backend backing,uint32_t workers) {
   memory_budget memory{uint64_t{32}<<20},writer{uint64_t{128}<<10};auto o=larch3_test::options(backing,workers);error err{};
   {larch3::workspace w{memory,o};larch3::object_handle graph{};REQUIRE(w.load("golden",source,graph,err));native_save_metrics m{};
     REQUIRE(w.save_graph(graph,target,writer,err,m));CHECK(bytes_equal(target,expected,sizeof(expected))&&m.bytes_written==sizeof(expected));
-    {memory_budget reload_memory{uint64_t{8}<<20};ogi_phylo::graph reloaded{};REQUIRE(read_source(target,reloaded,reload_memory,backing,workers,err));CHECK(projection(*w.graph_view(graph,err),reloaded));}
+    {memory_budget reload_memory{uint64_t{8}<<20};matsen::graph reloaded{};REQUIRE(read_source(target,reloaded,reload_memory,backing,workers,err));CHECK(projection(*w.graph_view(graph,err),reloaded));}
     w.clear();CHECK(memory.current()==0);}
   CHECK(unlink(source)==0&&unlink(target)==0);
 }

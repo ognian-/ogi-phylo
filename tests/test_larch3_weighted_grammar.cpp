@@ -1,13 +1,13 @@
 // Real compiled private syntax/meaning; command/CLI tests own typed science.
 #include "../src/larch3_grammar.hpp"
-#include <ogi_phylo/larch3.hpp>
+#include <larch3/larch3.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 namespace {
 namespace g=ckit::grammar;
-namespace l=ogi_phylo::larch3::grammar_detail;
+namespace l=matsen::larch3::grammar_detail;
 #define CHECK(v) do { if (!(v)) { fprintf(stderr,"weighted grammar:%d: %s\n",__LINE__,#v); abort(); } } while (false)
 static_assert(g::max_atoms==64 && 54<=g::max_atoms && 36<=g::max_atoms && 54+36>g::max_atoms);
 static_assert(sizeof(ckit::fact_value{}.words)/sizeof(uint64_t)==16 && ckit::delta::max_reads==24);
@@ -176,19 +176,19 @@ void dependencies(uint32_t workers) {
 }
 void frontend(uint32_t workers) {
   const char* ready="const unit=500; const heat=unit*3; const cool=1000*1000; merger_walk_weighted(m,1+1,2*2,3-3,1,3,64,anneal(1,1,1,heat,cool));";
-  ogi_phylo::memory_budget memory{uint64_t{16}<<20}; ogi_phylo::error error{};
-  { ogi_phylo::larch3::command_frontend front{memory};
-    const auto text=[](const char* s) { return ogi_phylo::byte_view{reinterpret_cast<const uint8_t*>(s),strlen(s)}; };
-    CHECK(front.begin(text(ready),error) && front.refine(workers,error)==ogi_phylo::larch3::parse_status::ready);
-    const auto runs=front.metrics().rule_runs; CHECK(front.refine(workers,error)==ogi_phylo::larch3::parse_status::ready && front.metrics().rule_runs==runs);
+  matsen::memory_budget memory{uint64_t{16}<<20}; matsen::error error{};
+  { matsen::larch3::command_frontend front{memory};
+    const auto text=[](const char* s) { return matsen::byte_view{reinterpret_cast<const uint8_t*>(s),strlen(s)}; };
+    CHECK(front.begin(text(ready),error) && front.refine(workers,error)==matsen::larch3::parse_status::ready);
+    const auto runs=front.metrics().rule_runs; CHECK(front.refine(workers,error)==matsen::larch3::parse_status::ready && front.metrics().rule_runs==runs);
     const char* bad[]{
       "merger_walk_weighted(m,1+,2,3,1,3,anneal(1,1,1,0,1000000));",
       "merger_walk_weighted(m,1+,2,3,1,3,64,anneal(1,1,1,0));",
       "merger_walk_weighted(m,18446744073709551615+1,2,3,1,3,64,anneal(1,1,1,0));"};
     const char* diagnostics[]{l::budgeted_command_signature(53),"expected unsigned integer or parenthesized expression",l::anneal_literal_signature()};
-    for (size_t i=0;i<3;++i) CHECK(front.begin(text(bad[i]),error) && front.refine(workers,error)==ogi_phylo::larch3::parse_status::invalid && !strcmp(error.message,diagnostics[i]));
+    for (size_t i=0;i<3;++i) CHECK(front.begin(text(bad[i]),error) && front.refine(workers,error)==matsen::larch3::parse_status::invalid && !strcmp(error.message,diagnostics[i]));
     CHECK(front.begin(text("merger_walk_weighted(m,1,2,3,1,3,64,anneal(1,1,1,0,1000001));"),error) &&
-      front.refine(workers,error)==ogi_phylo::larch3::parse_status::invalid);
+      front.refine(workers,error)==matsen::larch3::parse_status::invalid);
   }
   CHECK(!memory.current());
 }

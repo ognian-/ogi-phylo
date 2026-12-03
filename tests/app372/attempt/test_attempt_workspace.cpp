@@ -1,5 +1,5 @@
 #include "attempt_fixture.hpp"
-namespace a=attempt372;using namespace ogi_phylo;using namespace ogi_phylo::larch3;
+namespace a=attempt372;using namespace matsen;using namespace matsen::larch3;
 namespace {
 uint64_t write_source(const char* file,const a::old::tree& literal,const a::masks& masks){
  memory_budget raw{64*a::mib};{graph g{};a::graph_for(g,raw,literal,masks);error e{};A372(save_native(g,file,raw,e));}A372(!raw.current());

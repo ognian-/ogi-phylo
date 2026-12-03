@@ -1,13 +1,13 @@
 #include "spr_min_collect_fixture.hpp"
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/radius_spr_collect.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/radius_spr_collect.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace ct=collect_test;
 namespace rt=radius_test;
 namespace {

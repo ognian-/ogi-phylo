@@ -5,7 +5,7 @@
 // enumeration and continuation laws here are independently authored.
 #include "campaign345_large_prepared/fixture.hpp"
 namespace app378 {
-using namespace ogi_phylo;namespace base=large377;namespace b=app372_bootstrap;
+using namespace matsen;namespace base=large377;namespace b=app372_bootstrap;
 using tree=base::tree;using members=base::members;using roles=base::roles;using io_roles=base::io_roles;using objective=base::objective;using key=base::local_key;
 constexpr uint64_t none=UINT64_MAX,mib=uint64_t{1}<<20,work=4000000000ULL,target=50689280;
 inline const char* phase="setup";

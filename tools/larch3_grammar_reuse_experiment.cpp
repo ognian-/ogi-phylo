@@ -1,6 +1,6 @@
 #include "larch3_grammar_reuse_experiment.hpp"
-#include <ogi_phylo/dag_fitch_chart_extension.hpp>
-#include <ogi_phylo/native_witness.hpp>
+#include <larch3/dag_fitch_chart_extension.hpp>
+#include <larch3/native_witness.hpp>
 
 using namespace grammar_reuse_experiment;
 namespace {

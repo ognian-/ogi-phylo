@@ -1,5 +1,5 @@
 #pragma once
-#include <ogi_phylo/rs_local_prepared_refinement.hpp>
+#include <larch3/rs_local_prepared_refinement.hpp>
 // App378 ORIGINAL, public RS-CONTINUED-PREPARED-REFINEMENT.md only.
 // Reuse notice: CLOSED C345 framing/scalar mapping and CLOSED App373 bounded
 // byte IO/FNV/checked arithmetic/binary-key decoder. No producer archive,
@@ -55,7 +55,7 @@ inline layout parse(const bytes& b,uint64_t initial_plan=2,uint64_t band_min=101
   size_t cursor=392;for(unsigned i=0;i<6;++i){const auto n=p.header[31+i];if(!n||cursor>p.body||n>p.body-cursor)return l;p.sections[i]={cursor,size_t(n)};cursor+=size_t(n);}if(cursor!=p.body||p.sections[3].size<37*8||p.sections[5].size<307*8||p.sections[5].size%8)return l;
   for(unsigned i=0;i<37;++i)p.epoch[i]=old::u64(b,p.sections[3].offset+8*i);
   if(e(l,1)!=4||e(l,36)!=3||!e(l,37)||e(l,37)>8||e(l,2)!=h(l,5)||e(l,3)!=h(l,10)||e(l,4)!=h(l,11)||e(l,5)!=h(l,12)||e(l,6)!=h(l,13)||
-      e(l,15)!=301||e(l,16)!=1300||e(l,13)!=uint64_t(ogi_phylo::rs_locus_search_domain::whole_locus)||e(l,14)!=uint64_t(ogi_phylo::rs_locus_endpoint_storage::owned_local)||
+      e(l,15)!=301||e(l,16)!=1300||e(l,13)!=uint64_t(matsen::rs_locus_search_domain::whole_locus)||e(l,14)!=uint64_t(matsen::rs_locus_endpoint_storage::owned_local)||
       !e(l,28)||e(l,28)>closed::legacy_ceiling||!e(l,29)||!e(l,30)||e(l,30)>64||e(l,27)>1||e(l,31)>e(l,12))return l;
   uint64_t epoch=37,rows{},triples{},extent{};
   if(!old::multiply64(e(l,31),11,rows)||!old::multiply64(e(l,35),3,triples)||!old::add64(epoch,rows,epoch)||!old::add64(epoch,e(l,32),epoch)||
@@ -86,7 +86,7 @@ inline layout parse(const bytes& b,uint64_t initial_plan=2,uint64_t band_min=101
     if(!members_valid(b,out.members,out.count,h(l,5))||!old::key_valid(b,out.key,out.words,out.members,out.count))return l;}
   if(cursor!=p.sections[5].offset+p.sections[5].size)return l;p.valid=true;l.valid=true;return l;
 }
-inline bool matches(const layout& l,const ogi_phylo::rs_local_prepared_metrics& m){
+inline bool matches(const layout& l,const matsen::rs_local_prepared_metrics& m){
   if(!l.valid||!closed::matches(l.prefix,m.summary))return false;
   if(v(l,178)!=m.summary.spr_improving_prefixes||v(l,179)!=m.summary.last.spr_improving_prefixes||v(l,180)!=uint64_t(m.summary.last.spr_policy)||
       v(l,197)!=m.terminal_attempt||(v(l,197)&&v(l,200)!=m.terminal_part)||v(l,201)!=m.terminal_count)return false;
@@ -96,5 +96,5 @@ inline bool matches(const layout& l,const ogi_phylo::rs_local_prepared_metrics& 
   if(v(l,197)&&v(l,197)==m.summary.last.ordinal){const auto& z=m.summary.last;if(!z.published||v(l,198)!=z.input_revision||v(l,199)!=z.result_revision||v(l,200)!=z.part||v(l,202)!=uint64_t(z.spr_policy))return false;}
   return true;
 }
-inline bool matches(const layout& l,const ogi_phylo::rs_local_continuation_record& a){const uint64_t expected[]{uint64_t(a.present),a.revision,a.query_ordinal,a.joint_trials,a.old_ceiling,a.new_ceiling,a.before_work,a.after_work,a.work};for(unsigned i=0;i<9;++i)if(v(l,168+i)!=expected[i])return false;return l.valid;}
+inline bool matches(const layout& l,const matsen::rs_local_continuation_record& a){const uint64_t expected[]{uint64_t(a.present),a.revision,a.query_ordinal,a.joint_trials,a.old_ceiling,a.new_ceiling,a.before_work,a.after_work,a.work};for(unsigned i=0;i<9;++i)if(v(l,168+i)!=expected[i])return false;return l.valid;}
 } // namespace continued378_wire

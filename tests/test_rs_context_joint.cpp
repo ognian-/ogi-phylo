@@ -1,6 +1,6 @@
 #include "rs_context_joint_fixture.hpp"
 #include <stdlib.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace cj=rs_context_joint_test;namespace jf=rs_joint_test;namespace ef=rs_envelope_test;namespace cf=rs_context_test;namespace xf=rs_context_envelope_test;namespace uf=rs_union_test;constexpr uint64_t mib=uint64_t{1}<<20;
 [[noreturn]] void failed(const char* expression,int line){fprintf(stderr,"RS context joint:%d %s\n",line,expression);abort();}

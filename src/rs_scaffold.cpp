@@ -3,7 +3,7 @@
 #include "rs_envelope_internal.hpp"
 #include "rs_materialize_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 using rs_envelope_detail::meter;
@@ -979,4 +979,4 @@ rs_scaffold_outcome rs_part_family::scaffold_optimize(const rs_fold& carrier,con
   }
   return outcome;
 }
-} // namespace ogi_phylo
+} // namespace matsen

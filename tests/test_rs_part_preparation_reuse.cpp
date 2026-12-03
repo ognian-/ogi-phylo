@@ -1,7 +1,7 @@
 #include "rs_preparation_reuse_fixture.hpp"
-#include <ogi_phylo/rs_checkpoint.hpp>
+#include <larch3/rs_checkpoint.hpp>
 #include <unistd.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace p=preparation356;
 namespace f=rs_part_family_test;
 namespace {

@@ -1,12 +1,12 @@
 #pragma once
 #include "rs_part_bank_partitioned_fixture.hpp"
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/rs_checkpoint.hpp>
+#include <larch3/rs_checkpoint.hpp>
 #include <dirent.h>
 #include <unistd.h>
 
 namespace rs_part_bank_partitioned_checkpoint_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace l=larch3;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;
 [[noreturn]] inline void failed(const char* text,int line){fprintf(stderr,"partitioned checkpoint fixture:%d %s\n",line,text);abort();}

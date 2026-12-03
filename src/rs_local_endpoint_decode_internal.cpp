@@ -1,6 +1,6 @@
 #include "rs_local_endpoint_decode_internal.hpp"
 
-namespace ogi_phylo::rs_local_endpoint_detail {
+namespace matsen::rs_local_endpoint_detail {
 bool decode_work_bound(uint64_t nodes,uint64_t leaves,uint64_t& bound,error& err) noexcept {
   bound=0;
   if(!nodes||!leaves)
@@ -103,4 +103,4 @@ bool decode_key(ogi::span<const uint64_t> words,ogi::span<const uint64_t> member
   }
   return take(0);
 }
-} // namespace ogi_phylo::rs_local_endpoint_detail
+} // namespace matsen::rs_local_endpoint_detail

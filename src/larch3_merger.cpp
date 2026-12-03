@@ -1,12 +1,12 @@
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/native_witness.hpp>
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
-#include <ogi_phylo/larch3_grammar_union_trace.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/native_witness.hpp>
+#if !defined(LARCH3_PUBLIC_RELEASE)
+#include <larch3/larch3_grammar_union_trace.hpp>
 #endif
 #include "larch3_workspace_detail.hpp"
 #include "larch3_merger_owner.hpp"
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 using detail::valid_name;
 using merger_detail::observe;
@@ -46,21 +46,21 @@ struct staged_merger_output {
 
 const char* workspace::merger_name() const noexcept { return merger_ ? merger_->name : nullptr; }
 uint64_t workspace::merger_owned_bytes() const noexcept {
-#if defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if defined(LARCH3_PUBLIC_RELEASE)
   return merger_ ? merger_->memory->current() : 0;
 #else
   uint64_t total{};return !merger_?0:checked_add(merger_->memory->current(),merger_->checkpoint.owned_bytes(),total)?total:__UINT64_MAX__;
 #endif
 }
 uint64_t workspace::merger_reserved_bytes() const noexcept {
-#if defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if defined(LARCH3_PUBLIC_RELEASE)
   return merger_ ? merger_->memory->limit() : 0;
 #else
   uint64_t total{};return !merger_?0:checked_add(merger_->memory->limit(),merger_->checkpoint.reserved_bytes(),total)?total:__UINT64_MAX__;
 #endif
 }
 uint64_t workspace::merger_peak_bytes() const noexcept {
-#if defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if defined(LARCH3_PUBLIC_RELEASE)
   return merger_ ? merger_->memory->peak() : 0;
 #else
   uint64_t total{};return !merger_?0:checked_add(merger_->memory->peak(),merger_->checkpoint.peak_bytes(),total)?total:__UINT64_MAX__;
@@ -110,7 +110,7 @@ bool workspace::begin_merger(const char* name, object_handle base_handle, merger
   for (const auto& object : objects_) if (object.occupied() && detail::same_text(object.name, name))
     return fail(err, errc::invalid_graph, 0, object.kind == object_kind::rs_fold
         ? "merger name is occupied by an RS fold" : "merger name is occupied by a graph");
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
   run_handle existing{}; error ignored{};
   if (lookup_run(name, existing, ignored)) return fail(err, errc::invalid_graph, 0, "merger name is occupied by a retained search");
   if (rs_part_bank_name() && detail::same_text(rs_part_bank_name(), name)) return fail(err,errc::invalid_graph,0,"merger name is occupied by an RS part bank");
@@ -225,7 +225,7 @@ bool workspace::add_merger(merger_handle handle, object_handle source_handle,
     report.input.attempted = true;
     const auto started = clock_ns();
     bool captured{};
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
     if (auto* trace=options_.grammar_union_trace) {
       grammar_union_trace_member member{.role=grammar_union_trace_role::explicit_add,
         .merger_generation=merger_generation_,.sample=source_handle.generation};
@@ -263,7 +263,7 @@ bool workspace::publish_merger_impl(const char* name, merger_handle handle, obje
   // Preserve the caller's output even if it aliases a field in the old report.
   // A report result is a new publication only when published is true.
   const auto previous_result = result;
-#if defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if defined(LARCH3_PUBLIC_RELEASE)
   (void)source_bytes;
   (void)trimmed;
   (void)plan;
@@ -283,7 +283,7 @@ bool workspace::publish_merger_impl(const char* name, merger_handle handle, obje
     if (!owner.native.usable()) return fail(err, errc::invalid_graph, 0, "retained merger is poisoned; retire it before publication");
     uint32_t slot{}; if (!graph_slot(name, slot, err)) return false;
     if (!options_.output_bytes) return fail(err, errc::resource_limit, 0, "retained merger publication needs a positive output limit");
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
     if (trimmed) {
       if (!source_bytes || !options_.controller_bytes || !options_.score_bytes)
         return fail(err,errc::resource_limit,0,"trimmed merger publication needs positive SOURCE/controller/score limits");
@@ -298,7 +298,7 @@ bool workspace::publish_merger_impl(const char* name, merger_handle handle, obje
     uint64_t reservation{};
     if (!checked_add(snapshot.reserved_bytes, options_.output_bytes, reservation))
       return fail(err, errc::overflow, 0, "retained-merger output aggregate reservation overflow");
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
     if (trimmed) {
       if (!checked_add(reservation,source_bytes,reservation) ||
           !checked_add(reservation,options_.controller_bytes,reservation) ||
@@ -333,7 +333,7 @@ bool workspace::publish_merger_impl(const char* name, merger_handle handle, obje
     const load_options options{.memory=output.memory, .storage=options_.storage, .workers=1,
       .max_nodes=options_.max_nodes, .max_edges=options_.max_edges};
     if (cancelled()) return false;
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
     if (trimmed) {
       if (!trim_merger_output(owner.native,source_bytes,*output.value,*output.memory,*trimmed,err)) return false;
     } else
@@ -341,7 +341,7 @@ bool workspace::publish_merger_impl(const char* name, merger_handle handle, obje
     {
       snapshot_report->snapshot_attempted = true;
       auto started = clock_ns();
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
       snapshot_report->snapshot_complete = plan ? owner.native.snapshot_prepared(*output.value, options, *plan, err) :
                                                owner.native.snapshot(*output.value, options, err);
 #else
@@ -359,7 +359,7 @@ bool workspace::publish_merger_impl(const char* name, merger_handle handle, obje
       report.output_mutations = output.value->mutations.size(); report.output_alleles = output.value->alleles.size();
     }
     if (cancelled()) return false;
-#if !defined(OGI_PHYLO_PUBLIC_RELEASE)
+#if !defined(LARCH3_PUBLIC_RELEASE)
     if (!trimmed)
 #endif
     {
@@ -395,4 +395,4 @@ bool workspace::retire_merger(merger_handle handle, resident_merger_retire_repor
   return true;
 }
 
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

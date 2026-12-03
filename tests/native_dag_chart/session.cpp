@@ -1,6 +1,6 @@
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/larch3_frontend.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/larch3_frontend.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,8 +9,8 @@
 // Source-side controls: this fixture and its scores are literal. This test
 // neither imports the independent tiny oracle nor inspects the chart kernel.
 namespace {
-using namespace ogi_phylo;
-using namespace ogi_phylo::larch3;
+using namespace matsen;
+using namespace matsen::larch3;
 constexpr uint64_t mib=uint64_t{1}<<20;
 const char* stage="start";
 [[noreturn]] void failed(const char* expression,int line){

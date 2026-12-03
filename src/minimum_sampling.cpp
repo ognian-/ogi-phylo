@@ -1,6 +1,6 @@
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/sampling.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 uint64_t record_cost(const graph& source, const edge& value, mutation_record_root_policy policy) noexcept {
   return policy == mutation_record_root_policy::exclude_ua && value.parent == source.root ? 0 : value.mutation_count;
@@ -469,4 +469,4 @@ bool minimum_edge_weight_plan::initialize(const graph& source, const load_option
   policy_ = policy; source_ = &source; memory_ = options.memory;
   report.prepared = true; return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

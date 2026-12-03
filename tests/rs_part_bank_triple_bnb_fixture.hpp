@@ -1,7 +1,7 @@
 #pragma once
 #include "rs_part_bank_triple_fixture.hpp"
 namespace rs_part_bank_triple_bnb_test {
-using namespace ogi_phylo;namespace f=rs_part_bank_triple_test;namespace h=f::old;namespace l=larch3;
+using namespace matsen;namespace f=rs_part_bank_triple_test;namespace h=f::old;namespace l=larch3;
 constexpr uint64_t mib=f::mib,none=f::none;
 [[noreturn]]inline void test_check_failure(const char* text,int line){fprintf(stderr,"conditional-C literal fixture:%d %s\n",line,text);abort();}
 #define C_CHECK(x) do{if(!(x))::rs_part_bank_triple_bnb_test::test_check_failure(#x,__LINE__);}while(false)

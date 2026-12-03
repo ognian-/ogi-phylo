@@ -1,6 +1,6 @@
 #include "larch3_grammar_regional.hpp"
-#include <ogi_phylo/save_native.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/save_native.hpp>
+#include <larch3/sampling.hpp>
 #include <new>
 namespace grammar_regional {
 namespace {

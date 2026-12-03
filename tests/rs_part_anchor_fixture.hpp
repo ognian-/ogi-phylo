@@ -1,6 +1,6 @@
 #pragma once
-#include <ogi_phylo/graph.hpp>
-#include <ogi_phylo/rs_fold.hpp>
+#include <larch3/graph.hpp>
+#include <larch3/rs_fold.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,7 +8,7 @@
 // Two sibling proper six-leaf clades. Every oracle sees the literal WHOLE
 // tree, including the frozen sibling; no native I/M/D/context rows are used.
 namespace rs_part_anchor_test {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t none=__UINT64_MAX__;
 constexpr unsigned leaves=12,nodes=23,capacity=16;
 struct node {int left{-1},right{-1},parent{-1},leaf{-1};};

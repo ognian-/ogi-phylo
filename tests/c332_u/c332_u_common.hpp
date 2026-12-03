@@ -2,10 +2,10 @@
 // C332 independent external originals. Inputs: completed public declarations,
 // literal fixture geometry, and four-state unit-edge mathematics only.
 #include "rs_chart_optimize_fixture.hpp"
-#include <ogi_phylo/rs_chart_session.hpp>
-#include <ogi_phylo/rs_conditional_chart.hpp>
-#include <ogi_phylo/rs_checkpoint.hpp>
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/rs_chart_session.hpp>
+#include <larch3/rs_conditional_chart.hpp>
+#include <larch3/rs_checkpoint.hpp>
+#include <larch3/sampling.hpp>
 #include <ogi/new.hpp>
 #include <stdint.h>
 #include <stdio.h>
@@ -14,7 +14,7 @@
 #include <unistd.h>
 
 namespace u332 {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace b=rs_scaffold_test;
 namespace f=rs_chart_test;
 namespace p=rs_chart_prefix_test;

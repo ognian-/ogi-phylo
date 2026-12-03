@@ -1,5 +1,5 @@
 #include "fixture.hpp"
-namespace t=ordinary384;using namespace ogi_phylo;
+namespace t=ordinary384;using namespace matsen;
 namespace {
 void exhaustive(){uint64_t trials{},ties{},improvements{};for(unsigned shape=0;shape<2;++shape)for(unsigned assignment=0;assignment<64;++assignment)for(unsigned boundary=0;boundary<4;++boundary){const auto literal=t::three(shape!=0,assignment,boundary);t::fixture f{literal};const auto sparse=t::collect(f,fitch_trial_scoring::sparse),dense=t::collect(f,fitch_trial_scoring::dense_control);t::validate(literal,sparse);t::validate(literal,dense);t::same(sparse,dense);O384(sparse.report.index.prepared&&sparse.report.index.sparse_prepared&&!sparse.report.index.mask_bytes&&!dense.report.index.sparse_prepared);trials+=sparse.report.scored_pairs;ties+=sparse.report.ties;improvements+=sparse.report.profitable_pairs;}
  O384(trials&&ties&&improvements);::fprintf(stderr,"App384 exhaustive ordinary concrete leaves:512 baselines, sparse+explicit dense, scored=%llu ties=%llu strict=%llu\n",(unsigned long long)trials,(unsigned long long)ties,(unsigned long long)improvements);

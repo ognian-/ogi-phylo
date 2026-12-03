@@ -1,7 +1,7 @@
 #include "app386_original/fixture.hpp"
-#include <ogi_phylo/rs_local_spr.hpp>
+#include <larch3/rs_local_spr.hpp>
 namespace t=app386;namespace m=app385_oracle;
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 void geometry(const t::catalog& c,const t::literal& source){A386(c.ports.size()==4);unsigned mandatory{},optional{};for(const auto& p:c.ports){mandatory+=p.role==rs_conditional_port_role::mandatory;optional+=p.role==rs_conditional_port_role::optional;}A386(mandatory==3&&optional==1);const auto parent=t::members(source.whole,source.part_roots[0]),child=t::members(source.whole,source.part_roots[1]),other=t::members(source.whole,source.part_roots[2]),opt=t::members(source.whole,source.optional_root);A386(c.ports[t::port_for(c,parent)].parent==t::none&&c.ports[t::port_for(c,child)].parent==parent&&c.ports[t::port_for(c,other)].parent==t::none&&c.ports[t::port_for(c,opt)].parent==child);}
 rs_local_trial_accounting trials(const rs_local_domain& owner){rs_local_trial_accounting value{};error e{};A386(owner.inspect_trials(value,e));return value;}

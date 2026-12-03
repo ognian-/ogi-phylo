@@ -2,7 +2,7 @@
 #include "rs_envelope_internal.hpp"
 #include "rs_materialize_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 bool rs_fold::emit_fixed_tree(const rs_fold& source,const rs_materialize_detail::tree& selected,
     const load_options& output,memory_budget& query,rs_envelope_detail::meter& work,
     rs_joint_metrics& report,rs_normalization normalization,error& err) noexcept {
@@ -132,4 +132,4 @@ bool rs_fold::emit_fixed_tree(const rs_fold& source,const rs_materialize_detail:
   storage_->parents_[0].reset_adopt(observations);storage_->observation_owner_=observations;
   storage_->depth_=1;storage_->ready_=true;return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

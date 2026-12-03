@@ -1,9 +1,9 @@
 #include "larch3_native_dag_chart_response.hpp"
 #include "larch3_chart_seed_response.hpp"
-#include <ogi_phylo/larch3_native_dag_chart.hpp>
+#include <larch3/larch3_native_dag_chart.hpp>
 #include <ogi/io/stdio_row.hpp>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 const char* outcome_name(native_dag_chart_outcome outcome) noexcept {
   switch(outcome){
@@ -80,4 +80,4 @@ bool write_native_dag_chart_response(FILE* output,const char* name,const residen
   for(const auto& field:fields)if(!row.u64(field.name,field.value))return false;
   return row.finish()&&(accepted||fflush(output)==0);
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

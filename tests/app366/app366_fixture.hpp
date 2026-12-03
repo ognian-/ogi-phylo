@@ -2,11 +2,11 @@
 // App366 independent originals: acquired after the all-four source-first seal.
 // Only closed 10d641c test models and the curated public contract are used.
 #include "app362/app362_fixture.hpp"
-#include <ogi_phylo/rs_locus_round.hpp>
+#include <larch3/rs_locus_round.hpp>
 namespace app366 {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace old=local357;namespace b=descent358;namespace p=protected360;
-namespace prior=app362;namespace l=ogi_phylo::larch3;
+namespace prior=app362;namespace l=matsen::larch3;
 constexpr uint64_t none=__UINT64_MAX__,mib=uint64_t{1}<<20;
 [[noreturn]] inline void fail(const char* text,int line){fprintf(stderr,"app366:%d %s\n",line,text);abort();}
 #define REQUIRE366(x) do{if(!(x))::app366::fail(#x,__LINE__);}while(false)

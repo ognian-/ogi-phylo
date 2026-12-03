@@ -1,6 +1,6 @@
 #include "refine_fixture.hpp"
 #include "refine_wire.hpp"
-namespace q=original373;namespace wire=refine373_wire;using namespace ogi_phylo;
+namespace q=original373;namespace wire=refine373_wire;using namespace matsen;
 namespace {
 void current_wire(const wire::layout& l,const rs_local_refinement_summary& history){A373(l.valid&&l.wire_version==2&&l.wire_fixed_cells==101&&wire::refine_cell(l,1)==2&&wire::refine_cell(l,85)==0&&wire::matches(l,history));for(unsigned cell=86;cell<=101;++cell)A373(wire::refine_cell(l,cell)==0);}
 struct language_values {q::oracle::key keys[64]{};uint64_t totals[64]{},ua[64]{};unsigned count{};};

@@ -1,9 +1,9 @@
 #include "larch3_subdags_prepared_response.hpp"
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include <ogi/c_string_build.hpp>
 #include <ogi/io/stdio_row.hpp>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 struct number { const char* key; uint64_t value; };
 bool label(const char* text) noexcept {

@@ -5,7 +5,7 @@
 // this fixture's history, with16 children and128 lateral pairs.
 #include "spr_min_collect_neutral_fixture.hpp"
 namespace radius_walk_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace rt = radius_test;
 namespace ct = collect_test;
 namespace nt = neutral_collect_test;

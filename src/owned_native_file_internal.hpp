@@ -1,8 +1,8 @@
 #pragma once
-#include <ogi_phylo/base.hpp>
+#include <larch3/base.hpp>
 #include <ogi/io/prepared_output.hpp>
 
-namespace ogi_phylo::native_detail {
+namespace matsen::native_detail {
 // One exclusive sibling temporary. link() is the no-replace commit point;
 // after it succeeds, temporary cleanup cannot withdraw publication success.
 class owned_native_file {
@@ -26,4 +26,4 @@ class owned_native_file {
   bool published() const noexcept{return file_.published();}
   bool temporary_cleaned() const noexcept{return file_.temporary_cleaned();}
 };
-} // namespace ogi_phylo::native_detail
+} // namespace matsen::native_detail

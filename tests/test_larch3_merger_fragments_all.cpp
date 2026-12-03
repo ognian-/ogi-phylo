@@ -1,12 +1,12 @@
 #include "fragment_collect_all_fixture.hpp"
 #include "larch3_science_fixture.hpp"
-#include <ogi_phylo/radius_spr_collect.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/radius_spr_collect.hpp>
+#include <larch3/save_native.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace fa=fragment_all_test;
 namespace {
 int failures{};

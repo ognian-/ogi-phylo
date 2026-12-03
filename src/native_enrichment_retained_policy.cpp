@@ -1,5 +1,5 @@
 #include "native_enrichment_retained.hpp"
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 bool finite(uint64_t n) noexcept{return n&&n!=none;}
@@ -105,4 +105,4 @@ bool retained_round_actual_work(const native_enrichment_round_report& r,uint64_t
     !add(n,r.retained_joint.chart.work,err)||!add(n,r.retained_joint.expansion_work,err))return false;
  out=n;return true;
 }
-} // namespace ogi_phylo::native_context_detail
+} // namespace matsen::native_context_detail

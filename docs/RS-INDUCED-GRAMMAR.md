@@ -47,14 +47,14 @@ charges actual work to the existing cumulative allowance, including failed
 prefixes; it does not acquire a new history epoch or refill an allowance.
 
 The native owner is `rs_induced_grammar` in
-`<ogi_phylo/rs_induced_grammar.hpp>`. Its pure node/edge/member observers expose
+`<larch3/rs_induced_grammar.hpp>`. Its pure node/edge/member observers expose
 the complete projected DAG. `envelopes` returns every original class row;
 `first_display` returns one canonical coherent induced display and its fresh
 full-pattern score. That display is not necessarily optimal. Infinite row
 cells use `UINT64_MAX`. The empty display has zero inside/message rows and
 no attachment or reference charge.
 
-For an existing local domain, include `<ogi_phylo/rs_local_induced.hpp>` and use
+For an existing local domain, include `<larch3/rs_local_induced.hpp>` and use
 `induced_response` or `induced_response_csv`. A synchronous read-only observer
 can inspect the already-built grammar and complete rows. Those borrows expire
 on return; observer inspection/output lies outside the kernel work counter.
@@ -63,7 +63,7 @@ are reused, and temporary structure, rows and parser storage retire before
 return. A retained session's original remaining WORK bounds the diagnostic too;
 paid work/copy observations update without restarting or changing its schedule.
 
-The workspace adapter in `<ogi_phylo/larch3_rs_induced.hpp>` also backs the
+The workspace adapter in `<larch3/larch3_rs_induced.hpp>` also backs the
 normal authored command:
 
 ```text

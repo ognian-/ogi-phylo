@@ -1,7 +1,7 @@
 #include "merger_checkpoints_fixture.hpp"
 #include "larch3_science_fixture.hpp"
 #include "../src/larch3_weighted_response.hpp"
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/save_native.hpp>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdarg.h>
@@ -11,7 +11,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 constexpr uint64_t mib=uint64_t{1}<<20;
 constexpr const char* subject="weighted%{}";

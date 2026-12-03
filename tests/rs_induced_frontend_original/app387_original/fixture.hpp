@@ -2,9 +2,9 @@
 // Independent App387 data/math. The closed App386 transport and four-state
 // Sankoff oracle are dependencies, never current producer implementation.
 #include "../app386_original/fixture.hpp"
-#include <ogi_phylo/rs_local_part_round.hpp>
+#include <larch3/rs_local_part_round.hpp>
 namespace app387 {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace base=app386;namespace math=app385_oracle;
 inline const char* phase="App387 setup";
 [[noreturn]] inline void fail(const char* expression,int line){::fprintf(stderr,"App387 Original:%d %s phase=%s\n",line,expression,phase);::abort();}

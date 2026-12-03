@@ -3,7 +3,7 @@
 #include "source_best_regions_original.hpp"
 #include "source_best_whole_domain_original.hpp"
 namespace t=app388;namespace d=delivery_fixture;namespace f=source_best_fixture;
-namespace wf=ogi_phylo::working_fitch_detail;using namespace ogi_phylo;
+namespace wf=matsen::working_fitch_detail;using namespace matsen;
 namespace {
 // Public initial MAIN-source bijection; no dense initial ID convention.
 t::model initial_work_model(const working_tree& main,const graph& source,const t::model& literal){

@@ -1,6 +1,6 @@
 #include "rs_local_contributor_internal.hpp"
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 namespace {
 constexpr uint64_t payload_version=2;
 constexpr uint64_t fixed_header_words=23;
@@ -287,4 +287,4 @@ bool payload(codec io,values& value,memory_budget& query,rs_context_limits limit
   report.nodes=total_nodes;report.members=h.count[members];
   report.completed=true;return true;
 }
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail

@@ -1,7 +1,7 @@
 #include "fitch_fixture.hpp"
-#include <ogi_phylo/anchored.hpp>
-#include <ogi_phylo/spr.hpp>
-#include <ogi_phylo/working_fitch.hpp>
+#include <larch3/anchored.hpp>
+#include <larch3/spr.hpp>
+#include <larch3/working_fitch.hpp>
 
 using namespace fitch_test;
 namespace {

@@ -1,6 +1,6 @@
 #include "fixture.hpp"
-#include <ogi_phylo/native_enrichment_response.hpp>
-#include <ogi_phylo/dag_fitch_chart_extension.hpp>
+#include <larch3/native_enrichment_response.hpp>
+#include <larch3/dag_fitch_chart_extension.hpp>
 
 namespace {
 using namespace parent_context_original;

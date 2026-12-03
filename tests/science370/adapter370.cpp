@@ -1,8 +1,8 @@
 // Independent App370 scientific client. Root alone compiles/runs.
 // Public declarations and completed independent observers only; no producer
 // body/private header/diff/review/ELF was inspected by this author.
-#include <ogi_phylo/larch3_workspace.hpp>
-#include <ogi_phylo/rs_local_contributors.hpp>
+#include <larch3/larch3_workspace.hpp>
+#include <larch3/rs_local_contributors.hpp>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,8 +10,8 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <time.h>
-using namespace ogi_phylo;
-using namespace ogi_phylo::larch3;
+using namespace matsen;
+using namespace matsen::larch3;
 namespace science370 {
 using U=unsigned long long;
 constexpr uint64_t GiB=uint64_t{1}<<30,MiB=uint64_t{1}<<20,cap=600000000000ULL;

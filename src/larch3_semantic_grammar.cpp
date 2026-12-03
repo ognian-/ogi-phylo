@@ -2,7 +2,7 @@
 #include "larch3_grammar.hpp"
 #include "rs_local_experiment_internal.hpp"
 
-namespace ogi_phylo::larch3::grammar_detail {
+namespace matsen::larch3::grammar_detail {
 namespace {
 using namespace ckit::grammar;
 constexpr requirement inputs[]{
@@ -1971,4 +1971,4 @@ ckit::grammar::operand_semantic_description const& numeric_operand_semantics() n
   return numeric_grammar::numeric_operand_meanings;
 }
 
-} // namespace ogi_phylo::larch3::grammar_detail
+} // namespace matsen::larch3::grammar_detail

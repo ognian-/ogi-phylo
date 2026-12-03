@@ -1,10 +1,10 @@
 #pragma once
 
-#include <ogi_phylo/base.hpp>
+#include <larch3/base.hpp>
 #include <ogi/c_string_build.hpp>
 #include <ogi/format.hpp>
 
-namespace ogi_phylo::anchored_retained_path_detail {
+namespace matsen::anchored_retained_path_detail {
 
 // Prefix/suffix are live, immutable C strings disjoint from out. Keep the
 // existing scratch allocation before construction; failure need not roll back
@@ -46,4 +46,4 @@ inline bool global_path(buffer<char>& out,const char* prefix,const char* suffix,
     fail(err,errc::overflow,0,"retained session proof path overflow");
 }
 
-} // namespace ogi_phylo::anchored_retained_path_detail
+} // namespace matsen::anchored_retained_path_detail

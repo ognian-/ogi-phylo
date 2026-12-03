@@ -22,8 +22,8 @@ namespace {
 namespace s=rs_sampled_search_test;
 namespace q=rs_part_bank_continuation_test;
 namespace t=rs_sampled_round_test;
-namespace l=ogi_phylo::larch3;
-using namespace ogi_phylo;
+namespace l=matsen::larch3;
+using namespace matsen;
 constexpr uint64_t mib=t::mib;
 #define CHECK(x) SEARCH_CHECK(x)
 uint64_t fresh_calls{},continued_calls{},saved_calls{},restored_calls{},score_calls{};

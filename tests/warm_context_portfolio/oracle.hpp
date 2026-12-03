@@ -1,6 +1,6 @@
 #pragma once
 #include "../coupled_context_chart/oracle.hpp"
-#include <ogi_phylo/native_context_search.hpp>
+#include <larch3/native_context_search.hpp>
 // Deliberate reuse of reviewed exhaustive four-state and literal topology helpers.
 namespace warm_original {
 using namespace coupled_original;

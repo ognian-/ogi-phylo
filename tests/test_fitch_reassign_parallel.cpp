@@ -1,9 +1,9 @@
 #include "fitch_fixture.hpp"
-#include <ogi_phylo/sampling.hpp>
-#include <ogi_phylo/sampling_spr.hpp>
+#include <larch3/sampling.hpp>
+#include <larch3/sampling_spr.hpp>
 #include <stdio.h>
 #include <stdlib.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace ft=fitch_test;
 namespace {
 int failures{};void check(bool okay,int line){if(!okay){fprintf(stderr,"parallel Fitch generation science assertion at %d\n",line);++failures;}}

@@ -1,10 +1,10 @@
 // Independent source embedding, parent-only SPR replay and four-state Sankoff.
 // Deliberately includes no anchored.hpp, fitch.hpp or production SPR kernel.
-#include <ogi_phylo/graph.hpp>
-#include <ogi_phylo/input.hpp>
+#include <larch3/graph.hpp>
+#include <larch3/input.hpp>
 #include <stdio.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 constexpr uint64_t absent=__UINT64_MAX__;
 bool number(const char* s,uint64_t& v){if(!s||!*s)return false;v=0;for(;*s;++s){if(*s<'0'||*s>'9'||v>(absent-uint64_t(*s-'0'))/10)return false;v=v*10+uint64_t(*s-'0');}return true;}

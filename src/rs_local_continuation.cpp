@@ -1,7 +1,7 @@
 #include "rs_local_contributor_domain_internal.hpp"
 #include "rs_local_experiment_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 namespace local=rs_local_contributor_detail;
 uint64_t minimum(uint64_t a,uint64_t b) noexcept{return a<b?a:b;}
@@ -65,4 +65,4 @@ bool rs_local_domain::admit_prepared_continuation(rs_local_query_basis expected,
   s.budgets.controller->note_copy(copy_bytes);s.progress.copy_bytes=copied;
   report.work=local::continuation_control_cells;report.copy_bytes=copy_bytes;report.published=true;expose();return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

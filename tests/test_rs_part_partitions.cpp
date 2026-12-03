@@ -1,8 +1,8 @@
 #include "rs_part_partitions_fixture.hpp"
-#include <ogi_phylo/rs_part_family.hpp>
+#include <larch3/rs_part_family.hpp>
 #include <string.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace f=rs_part_partitions_test;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;

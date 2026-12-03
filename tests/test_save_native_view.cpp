@@ -1,7 +1,7 @@
 #include "sampling_fixture.hpp"
-#include <ogi_phylo/sampling_view.hpp>
-#include <ogi_phylo/save_native.hpp>
-#include <ogi_phylo/input.hpp>
+#include <larch3/sampling_view.hpp>
+#include <larch3/save_native.hpp>
+#include <larch3/input.hpp>
 #include <signal.h>
 #include <sys/resource.h>
 #include <sys/stat.h>

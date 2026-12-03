@@ -1,6 +1,6 @@
 #include "fixture.hpp"
 #include "original_spr.hpp"
-namespace t=app385;namespace o=app385_oracle;using namespace ogi_phylo;
+namespace t=app385;namespace o=app385_oracle;using namespace matsen;
 namespace {
 t::tree decode(const t::key& key,unsigned leaves){t::tree out{};out.count=out.leaves=leaves;for(unsigned l=0;l<leaves;++l)out.nodes[l].leaf=int(l);size_t at{};const auto read=[&](auto&& self)->int{A385(at+2<=key.count);const auto tag=key.words[at++],value=key.words[at++];if(!tag){A385(value<leaves);return int(value);}A385(tag==1&&!value);const int left=self(self),right=self(self);return t::join(out,left,right);};out.root=read(read);A385(at==key.count&&out.count==2*leaves-1);return out;}
 struct endpoints {t::key keys[256]{};o::score scores[256]{};size_t count{};bool suppressed{},above{},suppressed_key[256]{},above_key[256]{};uint64_t minimum{t::none};};

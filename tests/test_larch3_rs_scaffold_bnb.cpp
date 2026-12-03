@@ -1,7 +1,7 @@
 #include "rs_scaffold_bnb_fixture.hpp"
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace f=rs_scaffold_test;namespace b=rs_scaffold_bnb_test;namespace l=larch3;
 uint64_t calls{},complete{},retained{},unavailable{};const char* stage="start";

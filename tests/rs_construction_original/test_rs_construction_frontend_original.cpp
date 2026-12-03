@@ -1,5 +1,5 @@
-#include <ogi_phylo/larch3.hpp>
-#include <ogi_phylo/rs_local_session.hpp>
+#include <larch3/larch3.hpp>
+#include <larch3/rs_local_session.hpp>
 #include "original_tree_oracle.hpp"
 
 #include <algorithm>
@@ -18,8 +18,8 @@
 // separately frozen original_tree_oracle.hpp are its only project inputs.
 // No production fixture header or implementation is included.
 namespace construction_frontend_original {
-using namespace ogi_phylo;
-using namespace ogi_phylo::larch3;
+using namespace matsen;
+using namespace matsen::larch3;
 constexpr uint64_t mib=uint64_t{1}<<20;
 constexpr uint64_t work=500000000;
 constexpr uint64_t persistence=500000000;

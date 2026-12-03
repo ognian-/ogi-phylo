@@ -1,6 +1,6 @@
 #pragma once
-#include <ogi_phylo/native_enrichment_feedback.hpp>
-namespace ogi_phylo::native_context_detail {
+#include <larch3/native_enrichment_feedback.hpp>
+namespace matsen::native_context_detail {
 struct checkpoint_resources {
  memory_budget& owner;memory_budget& scratch;memory_budget& working;memory_budget& raw;
  dag_fitch_chart& chart;const graph* input{};const memory_budget* extra[3]{};

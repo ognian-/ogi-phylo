@@ -3,7 +3,7 @@
 #include <ogi/fnv1a.hpp>
 #include <ogi/storage_geometry.hpp>
 
-namespace ogi_phylo::rs_context_detail {
+namespace matsen::rs_context_detail {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__,infinity=rs_envelope_infinity;
 
@@ -230,4 +230,4 @@ bool prepare_selected_contexts(const rs_fold& carrier,const uint64_t* fixed_cuts
   report.prepared=true;return true;
 }
 
-} // namespace ogi_phylo::rs_context_detail
+} // namespace matsen::rs_context_detail

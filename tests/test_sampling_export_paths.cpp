@@ -1,6 +1,6 @@
 #include "sampling_fixture.hpp"
-#include <ogi_phylo/sampling_export.hpp>
-#include <ogi_phylo/sampling_view.hpp>
+#include <larch3/sampling_export.hpp>
+#include <larch3/sampling_view.hpp>
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/stat.h>

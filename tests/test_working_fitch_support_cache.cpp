@@ -3,7 +3,7 @@
 #include "../src/working_fitch_internal.hpp"
 #include <stdio.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace fc=final_context_test;
 namespace rt=radius_test;
 namespace {

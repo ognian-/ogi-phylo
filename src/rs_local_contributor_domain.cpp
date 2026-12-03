@@ -8,7 +8,7 @@
 #include "rs_local_contributor_stage.hpp"
 #include <ogi/utility.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 namespace local=rs_local_contributor_detail;
 using control=rs_conditional_chart_detail::configuration_access;
@@ -567,4 +567,4 @@ bool rs_local_domain::inspect_changed_member(uint64_t locus,uint64_t part,uint64
   if(!local::valid_range(members,data_->cursor.part_members.size()))return fail(err,errc::invalid_graph,key,"local domain changed member range is invalid");
   out=data_->cursor.part_members[size_t(members.first+ordinal)];return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

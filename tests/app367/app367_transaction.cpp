@@ -1,6 +1,6 @@
 #include "app367_fixture.hpp"
 #include "app367_score_probe.hpp"
-namespace q=app367;namespace l=ogi_phylo::larch3;using namespace ogi_phylo;
+namespace q=app367;namespace l=matsen::larch3;using namespace matsen;
 namespace {
 bool armed{},hit{};uint64_t allocations{},fail_at{},cancel_at{};ogi::stop_source* cancelling{};
 uint64_t publications{},rollbacks{},refused{},cancelled{},late_cancel{},final_refusal{},mismatch{},prefixes{},key_stops{},trial_stops{},source_stops{},work_stops{},byte_stops{},contextual{},whole{},discarded{},destinations{},old_domains{};

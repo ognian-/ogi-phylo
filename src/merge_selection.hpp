@@ -1,7 +1,7 @@
 #pragma once
-#include <ogi_phylo/merge.hpp>
+#include <larch3/merge.hpp>
 
-namespace ogi_phylo::merge_selection_detail {
+namespace matsen::merge_selection_detail {
 // Closed descendant recipe with original source IDs. Incoming is a selected
 // parent, not necessarily the donor's first parent. Indexed metadata is linear
 // in donor geometry; edges/order preserve physical-edge/topological order.

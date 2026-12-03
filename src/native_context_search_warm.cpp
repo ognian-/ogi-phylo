@@ -1,6 +1,6 @@
 #include "native_context_search_internal.hpp"
 #include <ogi/ranges.hpp>
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 bool state::prepare_warm() noexcept {
   report.warm_candidates=warm_plan.count;
   if(!warm_plan.count){report.random_starts=limits.starts-1;return true;}
@@ -49,4 +49,4 @@ bool state::prepare_warm() noexcept {
   ogi::copy(identity,nodes.begin());owner.note_copy(slots*sizeof(local_node));root=identity_root;
   return initialize_cache();
 }
-} // namespace ogi_phylo::native_context_detail
+} // namespace matsen::native_context_detail

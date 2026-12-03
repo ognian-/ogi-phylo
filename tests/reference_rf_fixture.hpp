@@ -9,7 +9,7 @@
 #include "final_context_fixture.hpp"
 #include "fitch_fixture.hpp"
 namespace reference_rf_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace rf=rf_sampling_test;namespace mt=minimum_test;namespace fc=final_context_test;
 inline fc::model source(bool boundary=false){auto m=rf::enriched();m.state[0][0]=boundary?1:0;return m;}
 inline fc::model reference(bool dag,bool boundary=false){auto m=dag?rf::enriched():optimizer_source_test::tree(false);

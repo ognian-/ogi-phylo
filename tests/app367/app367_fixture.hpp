@@ -3,14 +3,14 @@
 // and legal SPR geometry only; all new objective answers use raw masks below.
 #include "closed/app366/app366_fixture.hpp"
 #include "closed/app364/app364_oracle.hpp"
-#include <ogi_phylo/rs_checkpoint.hpp>
-#include <ogi_phylo/rs_local_spr_session.hpp>
+#include <larch3/rs_checkpoint.hpp>
+#include <larch3/rs_local_spr_session.hpp>
 #include <sys/stat.h>
 
 namespace app367 {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace c=app366; namespace old=local357; namespace b=descent358;
-namespace p=protected360; namespace l=ogi_phylo::larch3;
+namespace p=protected360; namespace l=matsen::larch3;
 constexpr uint64_t none=__UINT64_MAX__,mib=uint64_t{1}<<20,work=1000000000,inf=uint64_t{1}<<48;
 inline const char* phase="setup";
 [[noreturn]] inline void fail(const char* s,int line){fprintf(stderr,"app367:%d %s phase=%s\n",line,s,phase);abort();}

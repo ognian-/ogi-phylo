@@ -1,8 +1,8 @@
-#include <ogi_phylo/working_fitch_batch.hpp>
+#include <larch3/working_fitch_batch.hpp>
 #include "fitch_verify_internal.hpp"
 #include "fitch_generate_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool overlap(const void* a,uint64_t n,const void* b,uint64_t m) noexcept {
   if (!n||!m) return false;
@@ -102,4 +102,4 @@ bool prepare_output(working_fitch_job& job, tree_fitch& verifier) noexcept {
   return run_working_fitch_impl(job,&verifier);
 }
 }
-}  // namespace ogi_phylo
+}  // namespace matsen

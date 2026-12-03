@@ -4,7 +4,7 @@
 #define main closed_science367_main
 #include "../science367/acquire367.cpp"
 #undef main
-#include <ogi_phylo/rs_local_contributors.hpp>
+#include <larch3/rs_local_contributors.hpp>
 #include <fcntl.h>
 #include <unistd.h>
 #include <time.h>

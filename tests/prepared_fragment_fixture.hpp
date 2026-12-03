@@ -3,7 +3,7 @@
 // in the complete a/b/c/d/e/f universe, so Patricia shape must be rebuilt.
 #include "final_context_fixture.hpp"
 namespace prepared_fragment_test {
-using namespace ogi_phylo;
+using namespace matsen;
 using model=final_context_test::model;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;
 inline uint32_t bits(float f){return final_context_test::bits(f);}

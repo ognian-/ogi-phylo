@@ -28,7 +28,7 @@ inline bool prepared_laws(const layout& l){
   if(z[0]!=a[0]||z[6]<96||z[6]>a[5]||!old::add64(z[4],z[6],after)||after!=z[5]||after>h[10]||
       a[5]-z[6]>z[4]||z[8]>z[7]||z[10]>z[9]||z[2]<z[1]||z[11]>8||
       z[12]>z[11]||z[13]>z[12]||z[15]>z[12]||z[18]>16||
-      z[22]>512||z[23]>128||z[24]>16||z[29]>uint64_t(ogi_phylo::errc::invalid_graph)||
+      z[22]>512||z[23]>128||z[24]>16||z[29]>uint64_t(matsen::errc::invalid_graph)||
       !old::add64(z[16],z[17],accepted)||accepted>z[14])return false;
   // Session counters are diagnostic overlaps with acquisition_trials. They
   // must fit the public actual-trial ceiling; they are not added a second time.
@@ -64,8 +64,8 @@ inline layout parse(const bytes& b){
   if(::memcmp(b.data,"L3LOCA3\0",8)||::memcmp(b.data+q.body_size+16,"L3LOCE3\0",8)||
       old::u64(b,q.body_size)!=q.body_size||old::u64(b,q.body_size+8)!=old::checksum(b.data,q.body_size))return l;
   for(unsigned i=0;i<48;++i)q.header[i]=old::u64(b,8+8*i);
-  const auto* h=q.header;if(h[0]!=3||h[1]!=1||h[2]!=6||h[3]>uint64_t(ogi_phylo::rs_normalization::explicit_binary)||
-      h[27]>uint64_t(ogi_phylo::storage_backend::cdra)||h[44]>2||h[45]>10||h[8]>h[7]||h[10]>h[9]||h[12]>h[11])return l;
+  const auto* h=q.header;if(h[0]!=3||h[1]!=1||h[2]!=6||h[3]>uint64_t(matsen::rs_normalization::explicit_binary)||
+      h[27]>uint64_t(matsen::storage_backend::cdra)||h[44]>2||h[45]>10||h[8]>h[7]||h[10]>h[9]||h[12]>h[11])return l;
   size_t cursor=old::prefix_bytes;
   for(unsigned s=0;s<6;++s){const auto n=h[31+s];if(!n||cursor>q.body_size||n>q.body_size-cursor)return l;q.sections[s]={cursor,size_t(n)};cursor+=size_t(n);}
   if(cursor!=q.body_size)return l;q.refinement_offset=q.sections[5].offset;l.version=old::u64(b,q.refinement_offset);
@@ -97,7 +97,7 @@ inline layout parse(const bytes& b){
   q.valid=true;if(!old::historical_bounds(b,q,1,4,4)||!prepared_laws(l))return l;
   l.valid=true;return l;
 }
-inline bool matches(const layout& l,const ogi_phylo::rs_local_prepared_summary& s){
+inline bool matches(const layout& l,const matsen::rs_local_prepared_summary& s){
   if(!l.valid)return false;const uint64_t aggregate[]{s.attempts,s.finished,s.failures,s.discards,s.adoptions,s.work,s.candidates_scored,s.seed_evaluations,s.starts_started,s.starts_completed,s.accepted_nni,s.accepted_spr,s.retained};
   for(unsigned i=0;i<13;++i)if(l.cell[101+i]!=aggregate[i])return false;
   const auto& r=s.last;const uint64_t last[]{r.ordinal,r.input_revision,r.result_revision,r.part,r.before_work,r.after_work,r.work,r.before_total,r.before_ua,r.after_total,r.after_ua,r.starts,r.starts_started,r.starts_completed,r.candidates_scored,r.seed_evaluations,r.accepted_nni,r.accepted_spr,r.retained,r.new_contexts,r.retired_ports,r.retired_contexts,r.max_neighborhoods,r.max_spr_escapes,r.retain_limit,uint64_t(r.published),uint64_t(r.adopted),uint64_t(r.cancelled),uint64_t(r.discarded),uint64_t(r.error_code)};

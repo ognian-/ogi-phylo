@@ -2,8 +2,8 @@
 #include "../tools/anchored_retained_paths.hpp"
 #include <stdio.h>
 
-using namespace ogi_phylo;
-using namespace ogi_phylo::anchored_retained_path_detail;
+using namespace matsen;
+using namespace matsen::anchored_retained_path_detail;
 namespace {
 int failures{};uint64_t successful_calls{},rejected_calls{};
 void check(bool value,int line){if(!value){fprintf(stderr,"retained path assertion at %d\n",line);++failures;}}

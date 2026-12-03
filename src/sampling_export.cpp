@@ -1,5 +1,5 @@
-#include <ogi_phylo/sampling_export.hpp>
-#include <ogi_phylo/sampling_view.hpp>
+#include <larch3/sampling_export.hpp>
+#include <larch3/sampling_view.hpp>
 #include <ogi/io/prepared_output.hpp>
 #include "sampling_output_path_internal.hpp"
 
@@ -7,7 +7,7 @@
 #include <stdio.h>
 #include <unistd.h>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 struct export_observation {
   sample_export_metrics& metrics;
@@ -128,4 +128,4 @@ bool save_sample_pair(const sampling_job& job, uint64_t seed, const char* prefix
   if (!save_provenance_map(job, seed, path.data(), direct, metrics.map, err)) return false;
   metrics.map_complete = true; return true;
 }
-}  // namespace ogi_phylo
+}  // namespace matsen

@@ -1,7 +1,7 @@
 #include "larch3_trim_response.hpp"
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 struct number { const char* name; uint64_t value; };
 bool valid_label(const char* text) noexcept {

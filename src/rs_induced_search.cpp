@@ -1,9 +1,9 @@
-#include <ogi_phylo/rs_induced_search.hpp>
+#include <larch3/rs_induced_search.hpp>
 #include "rs_induced_grammar_internal.hpp"
 #include "rs_conditional_chart_internal.hpp"
 #include "rs_context_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 using meter=rs_context_detail::meter;

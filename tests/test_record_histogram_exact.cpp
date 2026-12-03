@@ -1,4 +1,4 @@
-#include <ogi_phylo/record_histogram_exact.hpp>
+#include <larch3/record_histogram_exact.hpp>
 #include <ogi/type_traits.hpp>
 #include <stdio.h>
 #include <stdlib.h>
@@ -8,7 +8,7 @@
 // Literal physical-completion families are the count oracles. The new private
 // histogram/arithmetic implementation is neither included nor used as oracle.
 namespace {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib=uint64_t{1}<<20;
 constexpr record_exact_histogram_limits generous{16,200000000,16};
 const char* stage="setup";

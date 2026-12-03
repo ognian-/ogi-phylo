@@ -1,11 +1,11 @@
 #pragma once
-#include <ogi_phylo/rs_fold.hpp>
+#include <larch3/rs_fold.hpp>
 #include "rs_tree_fixture.hpp"
 #include <stdio.h>
 #include <string.h>
 
 namespace rs_union_test {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t none=__UINT64_MAX__;
 struct configuration {unsigned left{},right{};bool crossing{},different_mask{};const char* identity{"union-reference"};};
 inline uint8_t observation(unsigned leaf,const configuration& c){return c.different_mask&&leaf==0?3:uint8_t(leaf%2?2:1);}

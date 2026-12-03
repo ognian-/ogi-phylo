@@ -1,6 +1,6 @@
 #pragma once
 #include "../ordinary_scaffold_round/oracle.hpp"
-#include <ogi_phylo/native_enrichment_feedback.hpp>
+#include <larch3/native_enrichment_feedback.hpp>
 namespace global_feedback_original {
 using namespace ordinary_round_original;
 inline fixture model_fixture(const fixture& observations,const region_model& model){fixture f{"literal-external-best-outside-captured-Source",observations.reference,0};uint64_t to[region_slots]{};NC_CHECK(model.ua<model.slots&&model.active[model.ua]);to[model.ua]=f.node_count++;for(uint64_t n=0;n<model.slots;++n)if(model.active[n]&&n!=model.ua)to[n]=f.node_count++;NC_CHECK(f.node_count<=max_nodes);for(uint64_t n=0;n<model.slots;++n)if(model.active[n]){if(model.leaf[n]>=0){const auto original=size_t(model.leaf[n]);NC_CHECK(original<observations.node_count&&observations.leaf(original));f.names[to[n]]=observations.names[original];f.states[to[n]]=observations.states[original];}uint64_t children[region_live]{};const auto count=model.children(n,children);for(size_t k=0;k<count;++k)add(f,to[n],to[children[k]],k);}return f;}

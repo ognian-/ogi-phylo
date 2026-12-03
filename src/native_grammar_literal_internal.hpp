@@ -1,9 +1,9 @@
 #pragma once
-#include <ogi_phylo/native_grammar_literal.hpp>
-#include <ogi_phylo/leaf_set.hpp>
+#include <larch3/native_grammar_literal.hpp>
+#include <larch3/leaf_set.hpp>
 #include <ogi/fallible_sort_u64.hpp>
 
-namespace ogi_phylo::native_literal_detail {
+namespace matsen::native_literal_detail {
 inline constexpr uint64_t none=native_grammar_literal_none;
 inline bool finite(uint64_t n) noexcept {return n&&n!=none;}
 inline uint64_t smaller(uint64_t a,uint64_t b) noexcept {return a<b?a:b;}
@@ -96,8 +96,8 @@ struct membership {
   bool find(uint64_t,uint64_t,uint64_t&,work&) const noexcept;
   bool witness(uint64_t,uint64_t,buffer<uint64_t>&,memory_budget&,work&) const noexcept;
 };
-} // namespace ogi_phylo::native_literal_detail
-namespace ogi_phylo {
+} // namespace matsen::native_literal_detail
+namespace matsen {
 struct native_grammar_literal_preparation::state {
   native_literal_detail::facts value;
   explicit state(memory_budget& memory) noexcept:value{memory}{}

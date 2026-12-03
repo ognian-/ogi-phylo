@@ -1,9 +1,9 @@
 #pragma once
 
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include <ogi/io/byte_sink.hpp>
 
-namespace ogi_phylo::larch3::plateau {
+namespace matsen::larch3::plateau {
 class plateau_owner;
 
 struct plateau_spr_options {
@@ -27,4 +27,4 @@ struct plateau_spr_report {
 
 bool run_plateau_spr(workspace&, plateau_owner&, const plateau_spr_options&,
                      plateau_spr_report&, error&) noexcept;
-} // namespace ogi_phylo::larch3::plateau
+} // namespace matsen::larch3::plateau

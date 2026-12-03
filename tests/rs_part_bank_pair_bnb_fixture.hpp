@@ -2,7 +2,7 @@
 #include "rs_part_bank_pair_fixture.hpp"
 #include <unistd.h>
 namespace rs_part_bank_pair_bnb_test {
-using namespace ogi_phylo;namespace f=rs_part_bank_pair_test;namespace l=larch3;
+using namespace matsen;namespace f=rs_part_bank_pair_test;namespace l=larch3;
 constexpr uint64_t mib=f::mib,none=f::none;
 [[noreturn]]inline void failed(const char* text,int line){fprintf(stderr,"conditioned pair fixture:%d %s\n",line,text);abort();}
 #define BNB_CHECK(x) do{if(!(x))failed(#x,__LINE__);}while(false)

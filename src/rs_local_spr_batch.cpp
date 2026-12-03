@@ -1,6 +1,6 @@
 #include "rs_local_spr_execution_internal.hpp"
 
-namespace ogi_phylo::rs_local_spr_execution_detail {
+namespace matsen::rs_local_spr_execution_detail {
 namespace {
 bool add(uint64_t& value,uint64_t amount,error& err) noexcept {
   uint64_t next{};
@@ -92,4 +92,4 @@ bool numeric_batch(const batch_plan& plan,uint64_t offset,uint64_t columns,numer
   }
   return work.take(0);
 }
-} // namespace ogi_phylo::rs_local_spr_execution_detail
+} // namespace matsen::rs_local_spr_execution_detail

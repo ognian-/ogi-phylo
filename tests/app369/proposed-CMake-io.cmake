@@ -1,5 +1,5 @@
 # Source-only proposal. Root reviews/commits originals before configuration.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   add_executable(test_app369_owned_query_archive
     tests/app369/test_owned_query_archive.cpp
     tests/app368/io_fault.cpp)

@@ -6,7 +6,7 @@
 #include "old_auto.cpp"
 #undef main
 namespace rich_split_controls {
-using namespace ogi_phylo;namespace h=rich_split_early;namespace a=auto_rich_original;namespace old=app385;
+using namespace matsen;namespace h=rich_split_early;namespace a=auto_rich_original;namespace old=app385;
 using key=h::key;using language=h::language;
 rs_local_repartition_limits limits(){rs_local_repartition_limits p{};p.kernel=old::calls();p.rich_child.kernel=old::calls();p.rich_child.max_nodes=100000;p.rich_child.max_edges=400000;p.rich_child.max_prefixes=100000;p.rich_child.max_objectives=100000;p.enrichment.kernel=old::calls();p.minimum_child_residual=0;p.starts=1;p.perturbation_depth=0;p.max_enrichment_rounds=16;p.max_quanta=64;p.spr_cuts=64;p.max_trials=100000;return p;}
 void initialize(rs_local_domain& o,h::input& x,old::roles& mem){error e{};rs_local_domain_metrics m{};CHECK(h::held::admitted(o.initialize(x.chart,x.folds[0],h::cut(x.folds[0],x.source.parent),nullptr,0,2718,h::trajectory(),old::moderate_allowances(),mem.budgets(),mem.output(),m,e),e,"control input")&&m.ready);h::same(x.source.old_words,h::read_language(o,h::range(0,9)));}

@@ -1,7 +1,7 @@
-#include <ogi_phylo/anchored_retained_session.hpp>
+#include <larch3/anchored_retained_session.hpp>
 #include <ogi/owned_object_array.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 uint64_t add(uint64_t a,uint64_t b) noexcept {return b>__UINT64_MAX__-a?__UINT64_MAX__:a+b;}
 anchored_budget_observation observe(const memory_budget& m) noexcept {
@@ -539,4 +539,4 @@ bool anchored_retained_session::snapshot_merged(graph& destination,const load_op
   s.observations.final_validation_ns=clock_ns()-stage;if(!valid){s.failed=true;return false;}s.finished=true;return true;
 }
 
-} // namespace ogi_phylo
+} // namespace matsen

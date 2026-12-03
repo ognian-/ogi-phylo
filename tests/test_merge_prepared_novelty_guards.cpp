@@ -1,9 +1,9 @@
 #include "structural_merge_fixture.hpp"
 #include "final_context_fixture.hpp"
-#include <ogi_phylo/merge_prepare.hpp>
+#include <larch3/merge_prepare.hpp>
 #include "../src/leaf_set_transfer.hpp"
 #include <stdio.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace sm=structural_merge_test;
 namespace fc=final_context_test;
 namespace {

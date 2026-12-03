@@ -1,7 +1,7 @@
 #include "retained_subdag_fixture.hpp"
-#include <ogi_phylo/merge_prepare.hpp>
+#include <larch3/merge_prepare.hpp>
 #include <stdio.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace sd=subdag_test;namespace sf=subdags_test;namespace rt=retained_test;
 namespace {
 int failures{};

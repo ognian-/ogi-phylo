@@ -1,8 +1,8 @@
 #pragma once
 
-#include <ogi_phylo/merge.hpp>
+#include <larch3/merge.hpp>
 
-namespace ogi_phylo::merge_projection_detail {
+namespace matsen::merge_projection_detail {
 // Shared compiled spelling rules. Keeping suffix append separate preserves
 // the legacy generated-index allocation order after spelling the base name.
 bool sample_name(const graph&, uint64_t node, const genome_store&, genome_handle,
@@ -68,4 +68,4 @@ bool apply_source_edge(memory_budget& memory, genome_store& store, genome_mode m
   if (mode == genome_mode::copied) { count(work.copied_builds); return store.from_entries(copied.data(), copied.size(), out, err); }
   out = parent; return true;
 }
-} // namespace ogi_phylo::merge_projection_detail
+} // namespace matsen::merge_projection_detail

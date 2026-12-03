@@ -5,7 +5,7 @@
 #include "minimum_sampling_fixture.hpp"
 
 namespace rf_sampling_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace fc=final_context_test;
 namespace mt=minimum_test;
 inline fc::model two() { return optimizer_source_test::source(); }

@@ -4,7 +4,7 @@
 // old local probabilities are1/2,1/6,1/6,1/6.
 #include "minimum_sampling_fixture.hpp"
 namespace uniform_minimum_test {
-using namespace ogi_phylo;namespace mt=minimum_test;
+using namespace matsen;namespace mt=minimum_test;
 enum class variant{four,duplicate,records};
 inline mt::model model(variant kind){if(kind==variant::records)return mt::trap();mt::model m{};m.nodes=9;m.name[6]='a';m.name[7]='b';m.name[8]='c';
   mt::add(m,0,1,0,-0.0f);mt::add(m,0,2,0,999);mt::add(m,1,6,0,1);mt::add(m,1,7,1,2);mt::add(m,1,8,2,3);

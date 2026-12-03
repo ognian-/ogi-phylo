@@ -1,7 +1,7 @@
 #include "rs_local_experiment_internal.hpp"
 #include "rs_local_contributor_domain_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace rs_local_contributor_detail {
 experiment_profile_limits experiment_profile(rs_locus_experiment_kind kind) noexcept {
   switch(kind){
@@ -204,4 +204,4 @@ bool rs_local_domain::initialize_experiment_selected(const rs_fold& carrier,cons
   rs_local_domain_access::refresh(*data_);report=data_->progress;
   report.work=report.allowances.work_spent-entry;return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

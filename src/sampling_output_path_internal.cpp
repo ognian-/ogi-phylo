@@ -2,7 +2,7 @@
 #include <ogi/c_string_build.hpp>
 #include <ogi/format.hpp>
 
-namespace ogi_phylo::sampling_output_path_detail {
+namespace matsen::sampling_output_path_detail {
 sample_id_text format_sample_id(uint64_t id) noexcept {
   sample_id_text value{};
   const auto used=ogi::try_format_decimal_u64(value.bytes,sizeof(value.bytes),id);
@@ -23,4 +23,4 @@ bool build_sample_path(char* destination,size_t capacity,const char* prefix,
   return bool(ogi::try_build_c_string(destination,capacity,fragments,4));
 }
 
-} // namespace ogi_phylo::sampling_output_path_detail
+} // namespace matsen::sampling_output_path_detail

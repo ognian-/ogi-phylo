@@ -8,7 +8,7 @@
 #include "uniform_minimum_fixture.hpp"
 #include "weighted_refresh_fixture.hpp"
 namespace optimizer_sampling_test {
-using namespace ogi_phylo;namespace fc=final_context_test;namespace mt=minimum_test;
+using namespace matsen;namespace fc=final_context_test;namespace mt=minimum_test;
 inline fc::model model(){fc::model m{};m.nodes=13;for(unsigned i=0;i<4;++i)m.name[9+i]=uint8_t('a'+i);
   fc::add(m,0,2,0,-0.0f);fc::add(m,0,6,0,999);fc::add(m,1,9,0,-3.5f);fc::add(m,1,10,1,2);
   fc::add(m,2,9,0,3);fc::add(m,2,10,1,4);fc::add(m,2,11,2,5);fc::add(m,2,12,3,6);

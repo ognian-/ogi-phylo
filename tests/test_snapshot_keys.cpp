@@ -1,8 +1,8 @@
 #include "../src/snapshot_keys.hpp"
 #include <stdio.h>
 
-using namespace ogi_phylo;
-using namespace ogi_phylo::snapshot_detail;
+using namespace matsen;
+using namespace matsen::snapshot_detail;
 namespace {
 int failures{};
 void check(bool okay, int line) {

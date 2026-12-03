@@ -1,7 +1,7 @@
 #pragma once
 #include "rs_local_scaffold_response_internal.hpp"
 
-namespace ogi_phylo::rs_local_scaffold_detail {
+namespace matsen::rs_local_scaffold_detail {
 struct spr_pair {uint64_t cut{none},target{none};};
 // Invocation-owned topology only. Exact atom groups are rebound on CURRENT
 // topology; indices and Euler intervals never retain authority across moves.

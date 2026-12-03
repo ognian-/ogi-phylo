@@ -1,9 +1,9 @@
 #include "final_context_fixture.hpp"
-#include <ogi_phylo/larch3.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/larch3.hpp>
+#include <larch3/save_native.hpp>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace fc = final_context_test;
 namespace {
 int failures{};

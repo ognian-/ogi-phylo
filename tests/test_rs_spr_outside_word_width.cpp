@@ -2,12 +2,12 @@
 #include <errno.h>
 #include <stdlib.h>
 #include "rs_spr_batch_fixture.hpp"
-#include <ogi_phylo/rs_spr.hpp>
+#include <larch3/rs_spr.hpp>
 #include "../src/rs_attached_minimum.hpp"
 
 namespace {
 struct fault_state {
-  ogi_phylo::rs_spr_metrics* report{};
+  matsen::rs_spr_metrics* report{};
   ogi::stop_source* stop{};
   size_t inside{},init{},selected{},alternate{};
   unsigned mode{},selected_attempts{},alternate_attempts{};
@@ -29,7 +29,7 @@ extern "C" void* __wrap_malloc(size_t bytes){
 }
 
 namespace {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace oracle=rs_spr_batch_test;
 namespace fixture=rs_context_test;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__,prefix_work=5000000;

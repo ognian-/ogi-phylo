@@ -1,10 +1,10 @@
-#include <ogi_phylo/sampling_view.hpp>
-#include <ogi_phylo/save_native.hpp>
-#include <ogi_phylo/spr.hpp>
+#include <larch3/sampling_view.hpp>
+#include <larch3/save_native.hpp>
+#include <larch3/spr.hpp>
 #include <stdio.h>
 #include <unistd.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures{};
 void check(bool value, int line) { if (!value) { printf("SPR view assertion failed at %d\n", line); ++failures; } }

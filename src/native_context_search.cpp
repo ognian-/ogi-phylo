@@ -1,7 +1,7 @@
 #include "native_context_search_internal.hpp"
 #include <ogi/ranges.hpp>
 
-namespace ogi_phylo::native_context_detail {
+namespace matsen::native_context_detail {
 uint64_t state::weighted(uint64_t bits,uint64_t w) const noexcept {
   if(!bits)return 0;if(words[size_t(w)].uniform)return uint64_t(__builtin_popcountll(bits))*words[size_t(w)].uniform;
   uint64_t sum{};while(bits){const auto at=unsigned(__builtin_ctzll(bits));sum+=column_weights[size_t(w*64+at)];bits&=bits-1;}return sum;
@@ -282,7 +282,7 @@ bool state::search() noexcept {
 }
 }
 
-namespace ogi_phylo {
+namespace matsen {
 bool search_native_context(const graph& witness,uint64_t target,memory_budget& owner,memory_budget& scratch,
     graph& output,const load_options& output_options,native_context_limits limits,
     native_context_report& report,error& err,ogi::stop_token stop) noexcept {

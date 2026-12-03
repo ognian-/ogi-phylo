@@ -1,6 +1,6 @@
 #include "subdags_final_context_fixture.hpp"
 #include <stdio.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace sf=subdags_test;
 namespace sd=subdag_test;
 namespace {

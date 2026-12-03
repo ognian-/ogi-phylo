@@ -5,7 +5,7 @@
 #define main completed_science371_main
 #include "../science371/adapter371.cpp"
 #undef main
-#include <ogi_phylo/rs_local_refinement.hpp>
+#include <larch3/rs_local_refinement.hpp>
 namespace science372 {
 using science371::begin;using science371::n;using science371::end;
 using science371::bad;using science371::reject;using science371::path;
@@ -49,7 +49,7 @@ static bool wait(const char* dir,const char* label,error& e){char ready[4096]{},
 static bool number(const char* value,uint64_t& out){char* tail{};errno=0;out=strtoull(value,&tail,10);return !errno&&value[0]&&value[0]!='-'&&tail&&!*tail;}
 }
 namespace science373 {
-using namespace ogi_phylo;
+using namespace matsen;
 using science372::begin;using science372::n;using science372::end;
 using science372::bad;using science372::reject;
 constexpr uint64_t parent_W=54875951213ULL,parent_P=67666195449ULL;

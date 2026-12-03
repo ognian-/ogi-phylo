@@ -3,7 +3,7 @@
 #include "../app368/io_fault.hpp"
 
 namespace app369_io {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace faults=app368_io;
 struct transient {
   memory_budget writer{64*old::mib},reload_graph{64*old::mib},reload_fold{64*old::mib},io{64*old::mib};

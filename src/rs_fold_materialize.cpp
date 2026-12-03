@@ -2,7 +2,7 @@
 #include "rs_envelope_internal.hpp"
 #include "rs_materialize_internal.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 bool rs_fold::materialize_root_choice(const rs_fold& source,uint64_t root_partition,
     const buffer<uint64_t>& alternatives,const load_options& output,memory_budget& query,
     rs_envelope_detail::meter& work,rs_joint_metrics& report,error& err) noexcept {
@@ -72,4 +72,4 @@ bool rs_fold::materialize_root_choice(const rs_fold& source,uint64_t root_partit
   }
   return emit_fixed_tree(source,selected,output,query,work,report,source.metrics().normalization,err);
 }
-} // namespace ogi_phylo
+} // namespace matsen

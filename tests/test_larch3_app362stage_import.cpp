@@ -1,5 +1,5 @@
 #include "app362stage_fixture.hpp"
-#include <ogi_phylo/fasta_newick.hpp>
+#include <larch3/fasta_newick.hpp>
 using namespace app362stage;
 namespace {
 constexpr const char* alignment=">a\nCAA\n>b\nCAA\n>c\nGAA\n>d\nAAA\n";

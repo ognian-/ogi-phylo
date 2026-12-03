@@ -1,7 +1,7 @@
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/sampling.hpp>
 #include <ogi/capacity_plan.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 struct polynomial_range {size_t begin{},count{};};
 struct histogram_work {
@@ -151,4 +151,4 @@ bool mutation_record_plan::score_histogram(buffer<record_score_count>& output,co
   report.complete=complete;report.problem=err.code;report.problem_offset=err.offset;report.total_ns=clock_ns()-began;
   report.budget_current_bytes=options.memory->current();report.budget_peak_bytes=options.memory->peak();return complete;
 }
-} // namespace ogi_phylo
+} // namespace matsen

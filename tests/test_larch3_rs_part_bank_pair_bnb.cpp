@@ -2,7 +2,7 @@
 #include "rs_part_bank_pair_cached_fixture.hpp"
 #include "rs_part_bank_pair_cached_early_fixture.hpp"
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace h=rs_part_bank_pair_bnb_test;namespace f=h::f;namespace l=larch3;
 constexpr uint64_t mib=f::mib,none=f::none;

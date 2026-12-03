@@ -6,8 +6,8 @@ namespace rs_part_bank_stage_test {
 namespace o=rs_part_bank_objective_test;
 namespace q=rs_part_bank_continuation_test;
 namespace t=rs_sampled_round_test;
-namespace l=ogi_phylo::larch3;
-using namespace ogi_phylo;
+namespace l=matsen::larch3;
+using namespace matsen;
 constexpr uint64_t none=t::none,mib=t::mib;
 #define STAGE_CHECK(x) OBJECTIVE_CHECK(x)
 enum class pattern {grow_hit,hit_right_growth,all_hit};

@@ -1,6 +1,6 @@
 #include "retained_subdag_fixture.hpp"
 #include <stdio.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace rt=retained_test;
 namespace sf=subdags_test;
 namespace sd=subdag_test;

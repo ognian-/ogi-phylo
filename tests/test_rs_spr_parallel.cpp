@@ -2,9 +2,9 @@
 // prune/graft/state fixtures only. No current producer source or native probes.
 #include "rs_spr_batch_fixture.hpp"
 #include "rs_checkpoint_fixture.hpp"
-#include <ogi_phylo/rs_spr_descent_session.hpp>
-#include <ogi_phylo/sampling.hpp>
-#include <ogi_phylo/input.hpp>
+#include <larch3/rs_spr_descent_session.hpp>
+#include <larch3/sampling.hpp>
+#include <larch3/input.hpp>
 #include <errno.h>
 #include <ogi/atomic.hpp>
 #include <ogi/new.hpp>
@@ -19,7 +19,7 @@ static uint64_t allocation_calls{},allocation_ordinal{},allocation_failure{};
 static pthread_t allocation_owner{};
 extern "C" void* __real_malloc(size_t);
 extern "C" void* __wrap_malloc(size_t n){if(!ogi::atomic_load(&allocation_ready,ogi::memory_order::acquire)||!pthread_equal(pthread_self(),allocation_owner))return __real_malloc(n);if(allocation_armed&&++allocation_calls==allocation_ordinal){++allocation_failure;errno=ENOMEM;return nullptr;}return __real_malloc(n);}
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 namespace cf=rs_context_test;namespace oracle=rs_spr_batch_test;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__,bytes_cap=16*mib,work_cap=1000000000;

@@ -3,7 +3,7 @@
 #include <ogi/magic/cstdint.hpp>
 #include <stdio.h>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 struct resident_merger_collect_all_report;
 
 // Copied values only: summary, phase, COUNT jobs, COUNT baselines, then ONE

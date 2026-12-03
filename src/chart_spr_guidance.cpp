@@ -1,6 +1,6 @@
-#include <ogi_phylo/chart_spr_guidance.hpp>
+#include <larch3/chart_spr_guidance.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 struct source_slot {
   uint64_t graph_node{spr_no_id},work_node{spr_no_id},attachment_records{};
@@ -154,4 +154,4 @@ bool rank_chart_spr_sources(const graph& chart_source,const working_tree& workin
   report.completed=complete;report.total_ns=clock_ns()-began;return complete;
 }
 
-} // namespace ogi_phylo
+} // namespace matsen

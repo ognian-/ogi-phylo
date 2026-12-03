@@ -1,6 +1,6 @@
 #pragma once
 #include "fitch_fixture.hpp"
-#include <ogi_phylo/scored_spr.hpp>
+#include <larch3/scored_spr.hpp>
 
 namespace scored_spr_test {
 using namespace fitch_test;

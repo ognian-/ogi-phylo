@@ -1,9 +1,9 @@
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 #include "larch3_rs_anchor_internal.hpp"
 #include <ogi/new.hpp>
 #include <string.h>
 
-namespace ogi_phylo::larch3 {
+namespace matsen::larch3 {
 namespace {
 resident_sample_budget observed(const memory_budget& b) noexcept {
   return {b.limit(),b.current(),b.peak(),b.scratch_peak(),b.allocation_count(),b.tracked_copy_bytes()};
@@ -101,7 +101,7 @@ rs_local_spr_outcome workspace::create_rs_locus_spr(const char* destination,rs_f
   };
   auto outcome=rs_local_spr_outcome::unavailable;
   const bool usable=[&]() noexcept {
-    ::ogi_phylo::rs_context context{};rs_local_spr problem{};
+    ::matsen::rs_context context{};rs_local_spr problem{};
     const bool contextual=context.initialize(*source,report.part_cut,context_memory,scratch,remaining(),report.context,err);
     if(!consume(report.context.work,report.context_work)||!contextual)return false;
     auto preparation=limits;preparation.kernel=remaining();
@@ -132,4 +132,4 @@ rs_local_spr_outcome workspace::create_rs_locus_spr(const char* destination,rs_f
   result={output_slot,object.generation,this};report.result=result;report.published=true;
   reclaim_rs_budgets();return outcome;
 }
-} // namespace ogi_phylo::larch3
+} // namespace matsen::larch3

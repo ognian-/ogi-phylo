@@ -1,7 +1,7 @@
 // Independent App361 original. Public C329 packet and completed b3fdf79 APIs only.
 #pragma once
-#include <ogi_phylo/rs_conditional_chart.hpp>
-#include <ogi_phylo/input.hpp>
+#include <larch3/rs_conditional_chart.hpp>
+#include <larch3/input.hpp>
 #include <ogi/new.hpp>
 #include <stdint.h>
 #include <stdio.h>
@@ -10,7 +10,7 @@
 #include <unistd.h>
 
 namespace app361 {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib=uint64_t{1}<<20,cap=64*mib,work=1000000000,none=__UINT64_MAX__;
 [[noreturn]] inline void bad(const char* x,int line){fprintf(stderr,"App361 original:%d %s\n",line,x);abort();}
 #define REQUIRE(x) do{if(!(x))::app361::bad(#x,__LINE__);}while(false)

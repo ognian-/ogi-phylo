@@ -1,8 +1,8 @@
 #include "sampling_fixture.hpp"
-#include <ogi_phylo/validation_batch.hpp>
+#include <larch3/validation_batch.hpp>
 #include <stdio.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures{};
 void check(bool okay, int line) { if (!okay) { fprintf(stderr, "validation batch assertion failed at %d\n", line); ++failures; } }

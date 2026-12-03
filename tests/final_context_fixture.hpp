@@ -3,11 +3,11 @@
 // tests. No production merger builds the oracle, and no historical runner is
 // included. Dense arrays are deliberately tiny-test-only.
 #include "fitch_fixture.hpp"
-#include <ogi_phylo/anchored.hpp>
-#include <ogi_phylo/merge.hpp>
+#include <larch3/anchored.hpp>
+#include <larch3/merge.hpp>
 
 namespace final_context_test {
-using namespace ogi_phylo;
+using namespace matsen;
 constexpr uint64_t mib=uint64_t{1}<<20,none=__UINT64_MAX__;
 constexpr size_t node_cap=32,edge_cap=128;
 struct arc { uint64_t parent{},child{},clade{}; float weight{}; };

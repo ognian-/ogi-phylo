@@ -1,8 +1,8 @@
 #include "selected_dag_prepared_fixture.hpp"
-#include <ogi_phylo/merge_prepare.hpp>
+#include <larch3/merge_prepare.hpp>
 #include <stdio.h>
 #include <stdlib.h>
-using namespace ogi_phylo;
+using namespace matsen;
 namespace ps=selected_dag_prepared_test;
 namespace {
 #define CHECK(x) do{if(!(x)){fprintf(stderr,"%s:%d: %s failed\n",__FILE__,__LINE__,#x);abort();}}while(false)

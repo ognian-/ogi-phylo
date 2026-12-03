@@ -1,8 +1,8 @@
-#include <ogi_phylo/sampling.hpp>
-#include <ogi_phylo/leaf_set.hpp>
+#include <larch3/sampling.hpp>
+#include <larch3/leaf_set.hpp>
 #include <ogi/fallible_sort_u64.hpp>
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 bool signed_add(int64_t a, int64_t b, int64_t& out) noexcept {
   if ((b > 0 && a > __INT64_MAX__-b) || (b < 0 && a < (-__INT64_MAX__-1)-b)) return false;
@@ -341,4 +341,4 @@ bool rf_sampling_plan::initialize_impl(const graph& source, const graph& referen
   objective_=objective;policy_=policy;represented_trees_=report.represented_trees;reference_trees_=report.reference_trees;separate_reference_=external;shift_sum_=report.shift_sum;memory_=options.memory;source_=&source;
   report.prepared=true;return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

@@ -7,8 +7,8 @@
 // native-reported pair supplies a model input.
 namespace rs_part_bank_continuation_test {
 namespace t=rs_sampled_round_test;
-namespace l=ogi_phylo::larch3;
-using namespace ogi_phylo;
+namespace l=matsen::larch3;
+using namespace matsen;
 constexpr uint64_t none=t::none,mib=t::mib;
 constexpr unsigned max_donors=8,max_options=9,max_displays=max_options*max_options;
 #define CONTINUE_CHECK(x) SAMPLED_CHECK(x)

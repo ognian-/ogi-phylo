@@ -3,7 +3,7 @@
 #include "rs_envelope_fixture.hpp"
 
 namespace rs_joint_test {
-using namespace ogi_phylo;namespace ef=rs_envelope_test;namespace cf=rs_context_test;namespace uf=rs_union_test;
+using namespace matsen;namespace ef=rs_envelope_test;namespace cf=rs_context_test;namespace uf=rs_union_test;
 enum class scenario {gap,mixed,tie,ambiguous};
 inline ef::configuration observations(scenario mode=scenario::gap){ef::configuration out{};
   if(mode==scenario::mixed)for(unsigned site=0;site<7;++site){out.masks[3][site]=out.masks[4][site]=2;out.masks[5][site]=1;}

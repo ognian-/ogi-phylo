@@ -1,12 +1,12 @@
-#include <ogi_phylo/larch3.hpp>
-#include <ogi_phylo/anchored_retained_session.hpp>
-#include <ogi_phylo/sampling.hpp>
-#include <ogi_phylo/save_native.hpp>
+#include <larch3/larch3.hpp>
+#include <larch3/anchored_retained_session.hpp>
+#include <larch3/sampling.hpp>
+#include <larch3/save_native.hpp>
 #include "larch3_science_fixture.hpp"
 #include <errno.h>
 #include <sys/stat.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 struct configuration {
   const char* input{}; const char* prefix{};

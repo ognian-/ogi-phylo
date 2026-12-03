@@ -1,7 +1,7 @@
 #pragma once
 #include "rs_context_internal.hpp"
 
-namespace ogi_phylo::rs_local_scaffold_detail {
+namespace matsen::rs_local_scaffold_detail {
 class source_binding {
   struct row {uint64_t form{},prepared{};};
   memory_budget& memory_;buffer<row> rows_;buffer<uint64_t> slots_;

@@ -2,11 +2,11 @@
 #include "rs_spr_execution_internal.hpp"
 #include "rs_attached_minimum.hpp"
 #include "rs_weighted_product.hpp"
-#include <ogi_phylo/sampling.hpp>
+#include <larch3/sampling.hpp>
 #include <ogi/atomic.hpp>
 #include <ogi/checked_span.hpp>
 
-namespace ogi_phylo::rs_spr_detail {
+namespace matsen::rs_spr_detail {
 ogi::uint64_t weight_limit(ogi::uint64_t weight) noexcept {
   constexpr auto maximum=~ogi::uint64_t{0};
   return weight?maximum/weight:maximum;
@@ -848,9 +848,9 @@ bool reuse_search(const rs_fold& source,const fixed_tree& whole,const buffer<uin
   return reuse_prepare(state,whole,source_index,subtree,limits,memory,work,report)&&
     reuse_advance(state,source,whole,source_index,subtree,limits,memory,work,report,rank,none);
 }
-} // namespace ogi_phylo::rs_spr_detail
+} // namespace matsen::rs_spr_detail
 
-namespace ogi_phylo::rs_spr_execution_detail {
+namespace matsen::rs_spr_execution_detail {
 void lane::run() noexcept {
   status=lane_status::running;report={};problem={};bool cancelled{};
   rs_context_limits limits{.work={limit}};

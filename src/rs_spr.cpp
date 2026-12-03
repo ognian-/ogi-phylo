@@ -1,4 +1,4 @@
-#include <ogi_phylo/rs_spr.hpp>
+#include <larch3/rs_spr.hpp>
 #include "rs_spr_internal.hpp"
 #include "rs_spr_session_internal.hpp"
 #include "rs_spr_execution_internal.hpp"
@@ -6,7 +6,7 @@
 #include "rs_envelope_internal.hpp"
 #include "rs_attached_minimum.hpp"
 
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 using rs_context_detail::fixed_tree;
@@ -587,4 +587,4 @@ bool rs_spr_session::finish(rs_fold& destination,const load_options& output,rs_s
   s.source.storage_.clear();
   report=s.progress;return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

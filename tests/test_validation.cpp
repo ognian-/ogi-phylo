@@ -1,7 +1,7 @@
-#include <ogi_phylo/graph.hpp>
+#include <larch3/graph.hpp>
 #include <stdio.h>
 
-using namespace ogi_phylo;
+using namespace matsen;
 namespace {
 int failures{};
 constexpr storage_backend backends[]{storage_backend::chain, storage_backend::cdra};

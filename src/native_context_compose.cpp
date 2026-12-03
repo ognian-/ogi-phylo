@@ -1,6 +1,6 @@
-#include <ogi_phylo/native_context_compose.hpp>
+#include <larch3/native_context_compose.hpp>
 #include "native_context_witness_internal.hpp"
-namespace ogi_phylo {
+namespace matsen {
 namespace {
 constexpr uint64_t none=__UINT64_MAX__;
 bool finite(uint64_t n) noexcept {return n&&n!=none;}
@@ -246,4 +246,4 @@ bool compose_native_context_families(const native_context_witness& shared,const 
  }
  err={};return true;
 }
-} // namespace ogi_phylo
+} // namespace matsen

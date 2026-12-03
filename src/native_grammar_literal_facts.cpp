@@ -1,6 +1,6 @@
 #include "native_grammar_literal_internal.hpp"
 
-namespace ogi_phylo::native_literal_detail {
+namespace matsen::native_literal_detail {
 namespace {
 text_ref leaf_name(const graph& g,uint64_t id) noexcept {
   const auto& n=g.nodes[id];return n.sample_count?g.samples[n.samples_begin]:n.compat_sample;
@@ -215,9 +215,9 @@ bool membership::witness(uint64_t root,uint64_t wanted,buffer<uint64_t>& edges,m
   }
   return true;
 }
-} // namespace ogi_phylo::native_literal_detail
+} // namespace matsen::native_literal_detail
 
-namespace ogi_phylo {
+namespace matsen {
 using namespace native_literal_detail;
 native_grammar_literal_preparation::~native_grammar_literal_preparation(){reset();}
 void native_grammar_literal_preparation::reset() noexcept {if(state_){state_->~state();memory_->deallocate(state_);}state_=nullptr;memory_=nullptr;}
@@ -247,4 +247,4 @@ bool native_grammar_literal_preparation::initialize(const graph& current,memory_
   f.metrics.total_ns=clock_ns()-began;f.metrics.copy_bytes=copy_delta(owner,oc,query,qc);report=f.metrics;
   if(!okay)reset();return okay;
 }
-} // namespace ogi_phylo
+} // namespace matsen

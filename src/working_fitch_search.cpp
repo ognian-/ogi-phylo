@@ -1,7 +1,7 @@
 #include "working_fitch_internal.hpp"
 #include <ogi/hash.hpp>
 
-namespace ogi_phylo::working_fitch_detail {
+namespace matsen::working_fitch_detail {
 namespace {
 bool add(uint64_t& total,uint64_t amount,error& err) noexcept {
   return checked_add(total,amount,total)||fail(err,errc::overflow,amount,"direct graft accounting overflows");
@@ -1157,4 +1157,4 @@ bool scan_index::query_lane::search_source(const working_tree& tree,uint64_t src
   out.completed=true;return true;
 }
 
-} // namespace ogi_phylo::working_fitch_detail
+} // namespace matsen::working_fitch_detail

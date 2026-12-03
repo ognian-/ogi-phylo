@@ -1,6 +1,6 @@
 #pragma once
-#include <ogi_phylo/rs_induced_grammar.hpp>
-namespace ogi_phylo::rs_local_contributor_detail {
+#include <larch3/rs_induced_grammar.hpp>
+namespace matsen::rs_local_contributor_detail {
 struct codec;
 struct values;
 // Owned numeric snapshots; enclosing values/carrier binds observations. Exact

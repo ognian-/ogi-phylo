@@ -1,8 +1,8 @@
 #pragma once
-#include <ogi_phylo/rs_local_session.hpp>
+#include <larch3/rs_local_session.hpp>
 #include "rs_local_contributor_internal.hpp"
 
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 struct epoch;
 bool valid_session_policy(const rs_local_session_limits&,error&) noexcept;
 struct session_task {
@@ -40,4 +40,4 @@ bool validate_session(const session_cursor&,const epoch&,const values*,rs_contex
 // captures the split-child family/caps; every older inner payload restores
 // CURRENT_TREE splits independently of its part-search language policy.
 bool session_payload(codec,session_cursor&,const epoch&,rs_context_limits,metrics&,error&) noexcept;
-} // namespace ogi_phylo::rs_local_contributor_detail
+} // namespace matsen::rs_local_contributor_detail

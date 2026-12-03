@@ -3,7 +3,7 @@
 // scoring, novelty or candidate selection. Tiny fixed-capacity test storage.
 #include "merger_checkpoints_fixture.hpp"
 namespace weighted_best_test {
-using namespace ogi_phylo;
+using namespace matsen;
 namespace wt=radius_walk_test;
 namespace cp=checkpoint_test;
 namespace fc=final_context_test;

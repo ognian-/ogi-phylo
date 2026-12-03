@@ -1,38 +1,38 @@
 cmake_minimum_required(VERSION 3.31)
-option(OGI_PHYLO_PUBLIC_RELEASE "Build the public adaptive Larch3 tool" OFF)
-option(OGI_PHYLO_PRIVATE_LIBC_BUDGET "Use libc backing for private allocation-fault tests" OFF)
-if(NOT OGI_PHYLO_PUBLIC_RELEASE AND NOT DEFINED CMAKE_CXX_COMPILER AND EXISTS "/home/ogi-agent/install/gcc-trunk/bin/g++-trunk")
+option(LARCH3_PUBLIC_RELEASE "Build the public adaptive Larch3 tool" OFF)
+option(LARCH3_PRIVATE_LIBC_BUDGET "Use libc backing for private allocation-fault tests" OFF)
+if(NOT LARCH3_PUBLIC_RELEASE AND NOT DEFINED CMAKE_CXX_COMPILER AND EXISTS "/home/ogi-agent/install/gcc-trunk/bin/g++-trunk")
   set(CMAKE_CXX_COMPILER "/home/ogi-agent/install/gcc-trunk/bin/g++-trunk" CACHE FILEPATH "C++26 reflection compiler")
 endif()
-project(ogi_phylo VERSION 0.1.0 LANGUAGES CXX)
+project(Larch3 VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 26)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-set(OGI_PHYLO_SANITIZER "none" CACHE STRING "none, address, undefined, or thread")
-if(OGI_PHYLO_PUBLIC_RELEASE)
+set(LARCH3_SANITIZER "none" CACHE STRING "none, address, undefined, or thread")
+if(LARCH3_PUBLIC_RELEASE)
   set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
   include(cmake/Larch3Public.cmake)
   return()
 endif()
 include(CTest)
 find_package(Threads REQUIRED)
-option(OGI_PHYLO_WITH_ZLIB "Enable native gzip decoding (legacy option name)" ON)
-option(OGI_PHYLO_BUILD_REFERENCE "Build an independent hosted larch2 reference tool" ON)
-option(OGI_PHYLO_BUILD_LARCH3 "Build the resident ckit-based workbench" ON)
-set(OGI_PHYLO_LIBOGI_SOURCE "/home/ogi-agent/github/libogi" CACHE PATH "Local libogi checkout")
-set(OGI_PHYLO_CKIT_SOURCE "/home/ogi-agent/github/ckit" CACHE PATH "Local ckit checkout")
-set(OGI_PHYLO_LARCH2_SOURCE "/home/ogi-agent/matsen/larch2-vcf-bug" CACHE PATH "Reference larch2 checkout")
+option(LARCH3_WITH_ZLIB "Enable native gzip decoding (legacy option name)" ON)
+option(LARCH3_BUILD_REFERENCE "Build an independent hosted larch2 reference tool" ON)
+option(LARCH3_BUILD_LARCH3 "Build the resident ckit-based workbench" ON)
+set(LARCH3_LIBOGI_SOURCE "/home/ogi-agent/github/libogi" CACHE PATH "Local libogi checkout")
+set(LARCH3_CKIT_SOURCE "/home/ogi-agent/github/ckit" CACHE PATH "Local ckit checkout")
+set(LARCH3_LARCH2_SOURCE "/home/ogi-agent/matsen/larch2-vcf-bug" CACHE PATH "Reference larch2 checkout")
 function(add_local_libogi)
   set(BUILD_TESTING OFF)
   set(OGI_BUILD_IO ON)
-  set(OGI_IO_SANITIZER "${OGI_PHYLO_SANITIZER}")
+  set(OGI_IO_SANITIZER "${LARCH3_SANITIZER}")
   set(OGI_BUILD_NATURAL ON)
-  set(OGI_NATURAL_SANITIZER "${OGI_PHYLO_SANITIZER}")
+  set(OGI_NATURAL_SANITIZER "${LARCH3_SANITIZER}")
   set(OGI_BUILD_MEMORY ON)
-  set(OGI_MEMORY_SANITIZER "${OGI_PHYLO_SANITIZER}")
+  set(OGI_MEMORY_SANITIZER "${LARCH3_SANITIZER}")
   set(OGI_STRICT_RUNTIME OFF)
-  add_subdirectory("${OGI_PHYLO_LIBOGI_SOURCE}" "${CMAKE_BINARY_DIR}/libogi" EXCLUDE_FROM_ALL)
+  add_subdirectory("${LARCH3_LIBOGI_SOURCE}" "${CMAKE_BINARY_DIR}/libogi" EXCLUDE_FROM_ALL)
 endfunction()
 if(NOT TARGET ogi::core)
   add_local_libogi()
@@ -41,17 +41,17 @@ endif()
 function(add_local_ckit)
   set(BUILD_TESTING OFF)
   set(CKIT_BUILD_TESTS OFF)
-  set(CKIT_SANITIZER "${OGI_PHYLO_SANITIZER}")
-  add_subdirectory("${OGI_PHYLO_CKIT_SOURCE}" "${CMAKE_BINARY_DIR}/ckit" EXCLUDE_FROM_ALL)
+  set(CKIT_SANITIZER "${LARCH3_SANITIZER}")
+  add_subdirectory("${LARCH3_CKIT_SOURCE}" "${CMAKE_BINARY_DIR}/ckit" EXCLUDE_FROM_ALL)
 endfunction()
-if(OGI_PHYLO_BUILD_LARCH3 AND NOT TARGET ckit::core)
+if(LARCH3_BUILD_LARCH3 AND NOT TARGET ckit::core)
   add_local_ckit()
 endif()
 
 add_library(ogi_phylo src/graph.cpp src/graph_dump.cpp src/native.cpp src/usher.cpp src/input.cpp src/genome.cpp src/leaf_set.cpp src/merge.cpp src/save_native.cpp src/spr.cpp src/sampling.cpp src/sampling_executor_core.cpp src/minimum_sampling.cpp src/sampling_view.cpp src/sampling_batch.cpp src/sampling_session.cpp src/sampling_export.cpp src/sampling_spr.cpp src/spr_merge.cpp src/fitch.cpp src/fitch_batch.cpp src/working_fitch.cpp src/working_fitch_batch.cpp src/retained_spr.cpp src/scored_spr.cpp src/scored_spr_batch.cpp src/scored_spr_session.cpp src/anchored.cpp src/anchored_batch.cpp src/anchored_session.cpp)
-if(OGI_PHYLO_PRIVATE_LIBC_BUDGET)
+if(LARCH3_PRIVATE_LIBC_BUDGET)
   target_sources(ogi_phylo PRIVATE src/private_budget_backing.cpp)
-  target_compile_definitions(ogi_phylo PUBLIC OGI_PHYLO_PRIVATE_LIBC_BUDGET=1)
+  target_compile_definitions(ogi_phylo PUBLIC LARCH3_PRIVATE_LIBC_BUDGET=1)
 endif()
 target_sources(ogi_phylo PRIVATE src/working_fitch_sparse.cpp src/working_fitch_sparse_query.cpp src/working_fitch_source.cpp src/working_fitch_numeric_source.cpp src/working_fitch_sparse_build_internal.cpp)
 target_sources(ogi_phylo PRIVATE src/ordinary_fitch_sparse_build_internal.cpp src/radius_spr_optimizer.cpp src/spr_publication.cpp src/working_fitch_search.cpp src/ordinary_zero_traceback_internal.cpp)
@@ -150,31 +150,31 @@ target_sources(ogi_phylo PRIVATE src/rs_context_optimize.cpp src/rs_fold_emit.cp
 target_sources(ogi_phylo PRIVATE src/rs_fold_checkpoint.cpp src/native_writer_internal.cpp src/owned_native_file_internal.cpp)
 target_include_directories(ogi_phylo PUBLIC include)
 if(NOT TARGET ogi::io)
-  message(FATAL_ERROR "ogi-phylo requires the optional libogi I/O component (OGI_BUILD_IO=ON)")
+  message(FATAL_ERROR "Larch3 requires the optional libogi I/O component (OGI_BUILD_IO=ON)")
 endif()
 get_target_property(_ogi_phylo_io_profile ogi::io OGI_IO_SANITIZER_EFFECTIVE)
-if(NOT _ogi_phylo_io_profile STREQUAL OGI_PHYLO_SANITIZER)
-  message(FATAL_ERROR "ogi::io sanitizer profile '${_ogi_phylo_io_profile}' must match OGI_PHYLO_SANITIZER='${OGI_PHYLO_SANITIZER}'")
+if(NOT _ogi_phylo_io_profile STREQUAL LARCH3_SANITIZER)
+  message(FATAL_ERROR "ogi::io sanitizer profile '${_ogi_phylo_io_profile}' must match LARCH3_SANITIZER='${LARCH3_SANITIZER}'")
 endif()
 unset(_ogi_phylo_io_profile)
 if(NOT TARGET ogi::natural)
-  message(FATAL_ERROR "ogi-phylo requires optional libogi natural arithmetic (OGI_BUILD_NATURAL=ON)")
+  message(FATAL_ERROR "Larch3 requires optional libogi natural arithmetic (OGI_BUILD_NATURAL=ON)")
 endif()
 get_target_property(_ogi_phylo_natural_profile ogi::natural OGI_NATURAL_SANITIZER_EFFECTIVE)
-if(NOT _ogi_phylo_natural_profile STREQUAL OGI_PHYLO_SANITIZER)
-  message(FATAL_ERROR "ogi::natural sanitizer profile '${_ogi_phylo_natural_profile}' must match OGI_PHYLO_SANITIZER='${OGI_PHYLO_SANITIZER}'")
+if(NOT _ogi_phylo_natural_profile STREQUAL LARCH3_SANITIZER)
+  message(FATAL_ERROR "ogi::natural sanitizer profile '${_ogi_phylo_natural_profile}' must match LARCH3_SANITIZER='${LARCH3_SANITIZER}'")
 endif()
 unset(_ogi_phylo_natural_profile)
 if(NOT TARGET ogi::memory)
-  message(FATAL_ERROR "ogi-phylo requires optional libogi memory ownership (OGI_BUILD_MEMORY=ON)")
+  message(FATAL_ERROR "Larch3 requires optional libogi memory ownership (OGI_BUILD_MEMORY=ON)")
 endif()
 get_target_property(_ogi_phylo_memory_profile ogi::memory OGI_MEMORY_SANITIZER_EFFECTIVE)
-if(NOT _ogi_phylo_memory_profile STREQUAL OGI_PHYLO_SANITIZER)
-  message(FATAL_ERROR "ogi::memory sanitizer profile '${_ogi_phylo_memory_profile}' must match OGI_PHYLO_SANITIZER='${OGI_PHYLO_SANITIZER}'")
+if(NOT _ogi_phylo_memory_profile STREQUAL LARCH3_SANITIZER)
+  message(FATAL_ERROR "ogi::memory sanitizer profile '${_ogi_phylo_memory_profile}' must match LARCH3_SANITIZER='${LARCH3_SANITIZER}'")
 endif()
 unset(_ogi_phylo_memory_profile)
 target_link_libraries(ogi_phylo PUBLIC ogi::core ogi::io ogi::natural ogi::memory ogi::executor ogi_cdra_experiment Threads::Threads m)
-if(OGI_PHYLO_SANITIZER STREQUAL "none")
+if(LARCH3_SANITIZER STREQUAL "none")
   target_link_libraries(ogi_phylo PUBLIC ogi::strict)
 else()
   # Keep the core's compile profile while allowing the compiler driver to link
@@ -185,16 +185,16 @@ else()
 endif()
 target_compile_options(ogi_phylo PRIVATE -Wall -Wextra -Wpedantic -Wno-unused-parameter -fno-exceptions -fno-rtti)
 target_compile_definitions(ogi_phylo PUBLIC OGI_CONTAINER_OBSERVABILITY=0)
-if(OGI_PHYLO_WITH_ZLIB)
-  target_compile_definitions(ogi_phylo PRIVATE OGI_PHYLO_NATIVE_GZIP=1)
+if(LARCH3_WITH_ZLIB)
+  target_compile_definitions(ogi_phylo PRIVATE LARCH3_NATIVE_GZIP=1)
 endif()
-if(NOT OGI_PHYLO_SANITIZER STREQUAL "none")
-  if(NOT OGI_PHYLO_SANITIZER MATCHES "^(address|undefined|thread)$")
-    message(FATAL_ERROR "Unsupported OGI_PHYLO_SANITIZER")
+if(NOT LARCH3_SANITIZER STREQUAL "none")
+  if(NOT LARCH3_SANITIZER MATCHES "^(address|undefined|thread)$")
+    message(FATAL_ERROR "Unsupported LARCH3_SANITIZER")
   endif()
-  target_compile_options(ogi_phylo PUBLIC "-fsanitize=${OGI_PHYLO_SANITIZER}" -fno-omit-frame-pointer)
-  target_link_options(ogi_phylo PUBLIC "-fsanitize=${OGI_PHYLO_SANITIZER}")
-  if(OGI_PHYLO_SANITIZER STREQUAL "undefined")
+  target_compile_options(ogi_phylo PUBLIC "-fsanitize=${LARCH3_SANITIZER}" -fno-omit-frame-pointer)
+  target_link_options(ogi_phylo PUBLIC "-fsanitize=${LARCH3_SANITIZER}")
+  if(LARCH3_SANITIZER STREQUAL "undefined")
     target_compile_options(ogi_phylo PUBLIC -fno-sanitize-recover=undefined)
     target_link_options(ogi_phylo PUBLIC -fno-sanitize-recover=undefined)
   endif()
@@ -232,7 +232,7 @@ target_compile_options(ogi_phylo_fasta_newick PRIVATE -Wformat=2 -Werror=format)
 add_executable(ogi_phylo_vcf tools/vcf.cpp)
 target_link_libraries(ogi_phylo_vcf PRIVATE ogi_phylo)
 target_compile_options(ogi_phylo_vcf PRIVATE -Wformat=2 -Werror=format)
-if(OGI_PHYLO_BUILD_LARCH3)
+if(LARCH3_BUILD_LARCH3)
   add_library(ogi_larch3 src/larch3.cpp src/larch3_workspace.cpp src/larch3_workspace_core.cpp src/larch3_extract.cpp src/larch3_merge_clade.cpp
     src/larch3_merge_clades_into.cpp src/larch3_merge_fragment.cpp src/larch3_merger.cpp src/larch3_merger_workbench.cpp
     src/larch3_syntax_grammar.cpp src/larch3_semantic_grammar.cpp src/larch3_walk_response.cpp
@@ -256,11 +256,11 @@ if(OGI_PHYLO_BUILD_LARCH3)
       if (stream) fclose(stream);
       return 0;
     }
-  ]] OGI_PHYLO_HAVE_FOPENCOOKIE)
+  ]] LARCH3_HAVE_FOPENCOOKIE)
   set(CMAKE_REQUIRED_DEFINITIONS "${_ogi_phylo_required_defs}")
   unset(_ogi_phylo_required_defs)
   set_property(SOURCE src/larch3_machine_session.cpp APPEND PROPERTY COMPILE_DEFINITIONS
-    _GNU_SOURCE "OGI_PHYLO_HAVE_FOPENCOOKIE=$<BOOL:${OGI_PHYLO_HAVE_FOPENCOOKIE}>")
+    _GNU_SOURCE "LARCH3_HAVE_FOPENCOOKIE=$<BOOL:${LARCH3_HAVE_FOPENCOOKIE}>")
   target_sources(ogi_larch3 PRIVATE src/larch3_import.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_machine_session.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_rs_session_response.cpp)
@@ -369,19 +369,19 @@ target_link_libraries(ogi_phylo_verify_fitch PRIVATE ogi_phylo)
 add_executable(ogi_phylo_verify_anchor tools/verify_anchor.cpp)
 target_link_libraries(ogi_phylo_verify_anchor PRIVATE ogi_phylo)
 
-if(OGI_PHYLO_BUILD_REFERENCE)
-  if(NOT OGI_PHYLO_WITH_ZLIB)
-    message(FATAL_ERROR "Reference tool requires OGI_PHYLO_WITH_ZLIB")
+if(LARCH3_BUILD_REFERENCE)
+  if(NOT LARCH3_WITH_ZLIB)
+    message(FATAL_ERROR "Reference tool requires LARCH3_WITH_ZLIB")
   endif()
   find_package(ZLIB REQUIRED)
   add_executable(ogi_phylo_larch2_reference
-    tools/larch2_reference.cpp "${OGI_PHYLO_LARCH2_SOURCE}/src/protobuf.cpp")
-  target_include_directories(ogi_phylo_larch2_reference PRIVATE "${OGI_PHYLO_LARCH2_SOURCE}/include")
+    tools/larch2_reference.cpp "${LARCH3_LARCH2_SOURCE}/src/protobuf.cpp")
+  target_include_directories(ogi_phylo_larch2_reference PRIVATE "${LARCH3_LARCH2_SOURCE}/include")
   target_compile_options(ogi_phylo_larch2_reference PRIVATE -freflection)
   target_link_libraries(ogi_phylo_larch2_reference PRIVATE Threads::Threads ZLIB::ZLIB)
   add_executable(ogi_phylo_convert_reference tools/convert_reference.cpp
-    "${OGI_PHYLO_LARCH2_SOURCE}/src/protobuf.cpp" "${OGI_PHYLO_LARCH2_SOURCE}/src/protobuf_encode.cpp")
-  target_include_directories(ogi_phylo_convert_reference PRIVATE "${OGI_PHYLO_LARCH2_SOURCE}/include")
+    "${LARCH3_LARCH2_SOURCE}/src/protobuf.cpp" "${LARCH3_LARCH2_SOURCE}/src/protobuf_encode.cpp")
+  target_include_directories(ogi_phylo_convert_reference PRIVATE "${LARCH3_LARCH2_SOURCE}/include")
   target_compile_options(ogi_phylo_convert_reference PRIVATE -freflection)
   target_link_libraries(ogi_phylo_convert_reference PRIVATE Threads::Threads ZLIB::ZLIB)
   add_executable(ogi_phylo_verify_native tools/verify_native.cpp)
@@ -399,7 +399,7 @@ if(BUILD_TESTING)
        name STREQUAL "test_larch3_rs_local_parts_original")
       continue()
     endif()
-    if((name MATCHES "^test_larch3($|_)" OR name STREQUAL "test_fanout_response_io") AND NOT OGI_PHYLO_BUILD_LARCH3)
+    if((name MATCHES "^test_larch3($|_)" OR name STREQUAL "test_fanout_response_io") AND NOT LARCH3_BUILD_LARCH3)
       continue()
     endif()
     add_executable("${name}" "${source}")
@@ -420,8 +420,8 @@ if(BUILD_TESTING)
     if(name MATCHES "^test_larch3($|_)" OR name STREQUAL "test_fanout_response_io")
       target_link_libraries("${name}" PRIVATE ogi_larch3)
     endif()
-    if(OGI_PHYLO_WITH_ZLIB)
-      target_compile_definitions("${name}" PRIVATE OGI_PHYLO_ZLIB=1)
+    if(LARCH3_WITH_ZLIB)
+      target_compile_definitions("${name}" PRIVATE LARCH3_ZLIB=1)
     endif()
     add_test(NAME "${name}" COMMAND "${name}")
     set_tests_properties("${name}" PROPERTIES TIMEOUT 60)
@@ -516,7 +516,7 @@ if(BUILD_TESTING)
   set_tests_properties(test_rs_part_partitions test_rs_part_four_partitions PROPERTIES TIMEOUT 180)
   set_tests_properties(test_rs_part_cache PROPERTIES TIMEOUT 180)
   set_tests_properties(test_rs_part_cache_early PROPERTIES TIMEOUT 180)
-  if(OGI_PHYLO_BUILD_LARCH3)
+  if(LARCH3_BUILD_LARCH3)
     set_tests_properties(test_larch3_rs_part_three PROPERTIES TIMEOUT 180)
     set_tests_properties(test_larch3_rs_part_authored_modes PROPERTIES TIMEOUT 180)
     set_tests_properties(test_larch3_rs_part_anchor PROPERTIES TIMEOUT 180)
@@ -567,11 +567,11 @@ if(BUILD_TESTING)
       set_tests_properties(test_larch3_rs_part_bank_pair_prefix_select PROPERTIES TIMEOUT 180)
     endif()
   endif()
-  if(OGI_PHYLO_BUILD_LARCH3)
+  if(LARCH3_BUILD_LARCH3)
     set_tests_properties(test_larch3_spr_min_feedback test_larch3_spr_min_collect test_larch3_merger_collect test_larch3_merger_collect_neutral PROPERTIES TIMEOUT 180)
     set_tests_properties(test_larch3_merger_walk_neutral PROPERTIES TIMEOUT 180)
   endif()
-  if(OGI_PHYLO_SANITIZER STREQUAL "thread")
+  if(LARCH3_SANITIZER STREQUAL "thread")
     # The legacy exhaustive sampler matrix exceeds 60s even in isolation under
     # unoptimized TSan. Keep its workload and instrumentation; bound it like the
     # larger ownership tests rather than imposing a host-speed requirement.
@@ -608,7 +608,7 @@ if(BUILD_TESTING)
   endif()
   add_test(NAME test_decimal_importers_cli COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_decimal_importers_cli.py" --fasta-newick "$<TARGET_FILE:ogi_phylo_fasta_newick>" --vcf "$<TARGET_FILE:ogi_phylo_vcf>")
   set_tests_properties(test_decimal_importers_cli PROPERTIES TIMEOUT 180)
-  if(OGI_PHYLO_BUILD_LARCH3)
+  if(LARCH3_BUILD_LARCH3)
     add_test(NAME test_decimal_u64_cli COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_decimal_u64_cli.py" --larch3 "$<TARGET_FILE:larch3>" --ogi "$<TARGET_FILE:ogi-phylo>")
     set_tests_properties(test_decimal_u64_cli PROPERTIES TIMEOUT 180)
     add_test(NAME test_larch3_science_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_science_campaign.py")
@@ -948,7 +948,7 @@ if(BUILD_TESTING)
     --ogi "$<TARGET_FILE:ogi-phylo>" --verifier "$<TARGET_FILE:ogi_phylo_verify_sampling>")
   set_tests_properties(test_sampling_parallel_export_campaign PROPERTIES TIMEOUT 180)
   set(sampling_spr_reference_args)
-  if(OGI_PHYLO_BUILD_REFERENCE AND OGI_PHYLO_WITH_ZLIB)
+  if(LARCH3_BUILD_REFERENCE AND LARCH3_WITH_ZLIB)
     list(APPEND sampling_spr_reference_args --spr-verifier "$<TARGET_FILE:ogi_phylo_verify_native>")
   endif()
   add_test(NAME test_sampling_spr_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_sampling_spr_campaign.py"
@@ -985,7 +985,7 @@ if(BUILD_TESTING)
     --ogi "$<TARGET_FILE:ogi-phylo>")
   set_tests_properties(test_proof_map_sink_cli PROPERTIES TIMEOUT 180)
   set(scored_spr_reference_args)
-  if(OGI_PHYLO_BUILD_REFERENCE AND OGI_PHYLO_WITH_ZLIB)
+  if(LARCH3_BUILD_REFERENCE AND LARCH3_WITH_ZLIB)
     list(APPEND scored_spr_reference_args --spr-verifier "$<TARGET_FILE:ogi_phylo_verify_native>"
       --larch2 "$<TARGET_FILE:ogi_phylo_larch2_reference>")
   endif()
@@ -996,7 +996,7 @@ if(BUILD_TESTING)
     --ogi "$<TARGET_FILE:ogi-phylo>" --fitch-verifier "$<TARGET_FILE:ogi_phylo_verify_fitch>" ${scored_spr_reference_args})
   set_tests_properties(test_scored_spr_session_campaign PROPERTIES TIMEOUT 180)
   set(anchored_reference_args)
-  if(OGI_PHYLO_BUILD_REFERENCE AND OGI_PHYLO_WITH_ZLIB)
+  if(LARCH3_BUILD_REFERENCE AND LARCH3_WITH_ZLIB)
     list(APPEND anchored_reference_args --larch2 "$<TARGET_FILE:ogi_phylo_larch2_reference>")
   endif()
   add_test(NAME test_anchored_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_anchored_campaign.py"
@@ -1011,14 +1011,14 @@ if(BUILD_TESTING)
   add_test(NAME test_anchored_schedule_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_anchored_schedule_campaign.py"
     --ogi "$<TARGET_FILE:ogi-phylo>" --verifier "$<TARGET_FILE:ogi_phylo_verify_anchor>" ${anchored_reference_args})
   set_tests_properties(test_anchored_schedule_campaign PROPERTIES TIMEOUT 180)
-  if(OGI_PHYLO_BUILD_REFERENCE AND OGI_PHYLO_WITH_ZLIB)
+  if(LARCH3_BUILD_REFERENCE AND LARCH3_WITH_ZLIB)
     add_test(NAME test_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_campaign.py"
       --ogi "$<TARGET_FILE:ogi-phylo>" --larch2 "$<TARGET_FILE:ogi_phylo_larch2_reference>"
-      --larch2-source "${OGI_PHYLO_LARCH2_SOURCE}")
+      --larch2-source "${LARCH3_LARCH2_SOURCE}")
     set_tests_properties(test_campaign PROPERTIES TIMEOUT 180)
     add_test(NAME test_merge_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_merge_campaign.py"
       --ogi "$<TARGET_FILE:ogi-phylo>" --larch2 "$<TARGET_FILE:ogi_phylo_larch2_reference>"
-      --larch2-source "${OGI_PHYLO_LARCH2_SOURCE}")
+      --larch2-source "${LARCH3_LARCH2_SOURCE}")
     set_tests_properties(test_merge_campaign PROPERTIES TIMEOUT 180)
     add_test(NAME test_frontier_campaign COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_frontier_campaign.py"
       --ogi "$<TARGET_FILE:ogi-phylo>" --larch2 "$<TARGET_FILE:ogi_phylo_larch2_reference>")
@@ -1058,7 +1058,7 @@ endif()
 
 # C272/App304 independently authored scaffold originals. Both native targets
 # are discovered by the existing test/test_*.cpp + tests/test_*.cpp GLOB.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
   add_test(NAME test_rs_scaffold_oracle
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_scaffold_oracle.py")
   set_tests_properties(test_rs_scaffold_oracle PROPERTIES TIMEOUT 60)
@@ -1070,7 +1070,7 @@ endif()
 
 # C273/App305 independent optimizer originals; two native targets are supplied
 # by the existing tests/test_*.cpp GLOB, without old-test registration changes.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
   add_test(NAME test_rs_scaffold_optimize_oracle
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_scaffold_optimize_oracle.py")
   set_tests_properties(test_rs_scaffold_optimize_oracle PROPERTIES TIMEOUT 60)
@@ -1082,7 +1082,7 @@ endif()
 
 # C274/App306 independent whole-prefix originals. Existing test GLOB supplies
 # both new native targets without altering any predecessor registration.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
   add_test(NAME test_rs_scaffold_bnb_oracle
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_scaffold_bnb_oracle.py")
   set_tests_properties(test_rs_scaffold_bnb_oracle PROPERTIES TIMEOUT 60)
@@ -1100,7 +1100,7 @@ endif()
 if(BUILD_TESTING AND TARGET test_larch3_rs_chart_bounds)
   set_tests_properties(test_larch3_rs_chart_bounds PROPERTIES TIMEOUT 180)
 endif()
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
   add_test(NAME test_rs_chart_oracle
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_chart_oracle.py")
   set_tests_properties(test_rs_chart_oracle PROPERTIES TIMEOUT 60)
@@ -1117,8 +1117,8 @@ endif()
 if(BUILD_TESTING AND TARGET test_larch3_rs_chart_prefix_bounds)
   set_tests_properties(test_larch3_rs_chart_prefix_bounds PROPERTIES TIMEOUT 180)
 endif()
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
-  if(OGI_PHYLO_SANITIZER STREQUAL "none")
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+  if(LARCH3_SANITIZER STREQUAL "none")
     add_test(NAME test_rs_chart_prefix_oracle
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_chart_prefix_oracle.py")
     set_tests_properties(test_rs_chart_prefix_oracle PROPERTIES TIMEOUT 60)
@@ -1136,8 +1136,8 @@ endif()
 if(BUILD_TESTING AND TARGET test_larch3_rs_chart_prefix_fanout)
   set_tests_properties(test_larch3_rs_chart_prefix_fanout PROPERTIES TIMEOUT 180)
 endif()
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
-  if(OGI_PHYLO_SANITIZER STREQUAL "none")
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+  if(LARCH3_SANITIZER STREQUAL "none")
     add_test(NAME test_rs_chart_prefix_fanout_oracle
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_chart_prefix_fanout_oracle.py")
     set_tests_properties(test_rs_chart_prefix_fanout_oracle PROPERTIES TIMEOUT 60)
@@ -1155,8 +1155,8 @@ endif()
 if(BUILD_TESTING AND TARGET test_larch3_rs_chart_optimize)
   set_tests_properties(test_larch3_rs_chart_optimize PROPERTIES TIMEOUT 180)
 endif()
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
-  if(OGI_PHYLO_SANITIZER STREQUAL "none")
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+  if(LARCH3_SANITIZER STREQUAL "none")
     add_test(NAME test_rs_chart_optimize_oracle
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_chart_optimize_oracle.py")
     set_tests_properties(test_rs_chart_optimize_oracle PROPERTIES TIMEOUT 60)
@@ -1180,8 +1180,8 @@ endif()
 if(BUILD_TESTING AND TARGET test_larch3_rs_part_bank_add_chart)
   set_tests_properties(test_larch3_rs_part_bank_add_chart PROPERTIES TIMEOUT 180)
 endif()
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
-  if(OGI_PHYLO_SANITIZER STREQUAL "none")
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+  if(LARCH3_SANITIZER STREQUAL "none")
     add_test(NAME test_rs_part_bank_add_chart_oracle
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_part_bank_add_chart_oracle.py")
     set_tests_properties(test_rs_part_bank_add_chart_oracle PROPERTIES TIMEOUT 60)
@@ -1202,8 +1202,8 @@ endif()
 if(BUILD_TESTING AND TARGET test_larch3_rs_part_bank_accumulate)
   set_tests_properties(test_larch3_rs_part_bank_accumulate PROPERTIES TIMEOUT 180)
 endif()
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
-  if(OGI_PHYLO_SANITIZER STREQUAL "none")
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+  if(LARCH3_SANITIZER STREQUAL "none")
     add_test(NAME test_rs_part_bank_accumulate_oracle
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_part_bank_accumulate_oracle.py")
     set_tests_properties(test_rs_part_bank_accumulate_oracle PROPERTIES TIMEOUT 120)
@@ -1228,8 +1228,8 @@ endif()
 if(BUILD_TESTING AND TARGET test_larch3_rs_part_bank_preserving)
   set_tests_properties(test_larch3_rs_part_bank_preserving PROPERTIES TIMEOUT 180)
 endif()
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
-  if(OGI_PHYLO_SANITIZER STREQUAL "none")
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+  if(LARCH3_SANITIZER STREQUAL "none")
     add_test(NAME test_rs_part_bank_preserving_oracle
       COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/rs_part_bank_preserving_oracle.py")
     set_tests_properties(test_rs_part_bank_preserving_oracle PROPERTIES TIMEOUT 120)
@@ -1253,7 +1253,7 @@ endif()
 if(BUILD_TESTING AND TARGET test_larch3_rs_part_bank_accumulation_stream)
   set_tests_properties(test_larch3_rs_part_bank_accumulation_stream PROPERTIES TIMEOUT 180)
 endif()
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
   add_test(NAME test_larch3_rs_part_bank_accumulation_stream_cli
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_part_bank_accumulation_stream_cli.py"
       --larch3 "$<TARGET_FILE:larch3>")
@@ -1264,7 +1264,7 @@ endif()
 if(BUILD_TESTING AND TARGET test_larch3_rs_part_bank_accumulation_checkpoint)
   set_tests_properties(test_larch3_rs_part_bank_accumulation_checkpoint PROPERTIES TIMEOUT 180)
 endif()
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
   add_test(NAME test_larch3_rs_part_bank_accumulation_checkpoint_cli
     COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_part_bank_accumulation_checkpoint_cli.py"
       --larch3 "$<TARGET_FILE:larch3>")
@@ -1287,7 +1287,7 @@ endif()
 if(BUILD_TESTING AND TARGET test_larch3_rs_part_bank_accumulation_status)
   set_tests_properties(test_larch3_rs_part_bank_accumulation_status PROPERTIES TIMEOUT 180)
 endif()
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3 AND Python3_Interpreter_FOUND)
   add_test(NAME test_larch3_rs_part_bank_accumulation_status_cli
     COMMAND "${Python3_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_larch3_rs_part_bank_accumulation_status_cli.py"
@@ -1623,7 +1623,7 @@ if(BUILD_TESTING AND Python3_Interpreter_FOUND AND TARGET larch3 AND TARGET test
   set_tests_properties(ogi_phylo_larch3_rs_locus_round_protected_cli PROPERTIES RUN_SERIAL TRUE TIMEOUT 1800)
 endif()
 
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
 # Proposed wiring ONLY. Root reviews, copies source files, and edits repo CMake.
 # No author configure/build/test is authorized. Add under the ordinary tests arm.
 # Root confirmed ogi_phylo low-level and ogi_larch3 workspace targets.
@@ -1655,7 +1655,7 @@ target_link_libraries(startmat361_adapter PRIVATE ogi_larch3)
 # including their exact old wire/WORK assertions. New fixtures do not replace them.
 endif()
 
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   set(APP362_ORIGINALS "${CMAKE_CURRENT_SOURCE_DIR}/tests/app362")
   add_executable(test_app362_trajectory "${APP362_ORIGINALS}/test_app362_trajectory.cpp")
   target_include_directories(test_app362_trajectory PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
@@ -1683,7 +1683,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # C331/App363 source-blind numerical/lifecycle/CLI and U owner-bank originals.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   set(APP363_ORIGINALS "${CMAKE_CURRENT_SOURCE_DIR}/tests/app363")
   foreach(_app363_target test_app363_numerical test_app363_lifecycle)
     add_executable(${_app363_target} "${APP363_ORIGINALS}/${_app363_target}.cpp")
@@ -1694,7 +1694,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     target_link_libraries(${_app363_target} PRIVATE Threads::Threads)
     target_link_options(${_app363_target} PRIVATE
       "LINKER:--wrap=malloc"
-      "LINKER:--wrap=_ZN9ogi_phylo17sampling_executor22run_rs_local_spr_tilesEPNS_29rs_local_spr_execution_detail3jobEmRNS_24rs_spr_execution_metricsERNS_5errorE")
+      "LINKER:--wrap=_ZN6matsen17sampling_executor22run_rs_local_spr_tilesEPNS_29rs_local_spr_execution_detail3jobEmRNS_24rs_spr_execution_metricsERNS_5errorE")
   endforeach()
   target_link_libraries(test_app363_numerical PRIVATE ogi_phylo)
   target_link_libraries(test_app363_lifecycle PRIVATE ogi_larch3)
@@ -1732,14 +1732,14 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # C332/App364 independent full-pattern science adapter, outside CTest.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   add_executable(trajectory364_adapter EXCLUDE_FROM_ALL
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/app364/science/trajectory364_adapter.cpp")
   target_link_libraries(trajectory364_adapter PRIVATE ogi_larch3)
 endif()
 
 # C332/App364 independent exact factoring and profile-lifetime originals.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
 add_executable(test_app364_numerical tests/app364/app364_numerical.cpp)
 target_include_directories(test_app364_numerical PRIVATE tests tests/app364)
 target_link_libraries(test_app364_numerical PRIVATE ogi_phylo Threads::Threads)
@@ -1750,13 +1750,13 @@ target_include_directories(test_app364_lifecycle PRIVATE tests tests/app362 test
 target_link_libraries(test_app364_lifecycle PRIVATE ogi_larch3 Threads::Threads)
 target_link_options(test_app364_lifecycle PRIVATE
   "LINKER:--wrap=malloc"
-  "LINKER:--wrap=_ZN9ogi_phylo17sampling_executor22run_rs_local_spr_tilesEPNS_29rs_local_spr_execution_detail3jobEmRNS_24rs_spr_execution_metricsERNS_5errorE")
+  "LINKER:--wrap=_ZN6matsen17sampling_executor22run_rs_local_spr_tilesEPNS_29rs_local_spr_execution_detail3jobEmRNS_24rs_spr_execution_metricsERNS_5errorE")
 add_test(NAME app364_lifecycle COMMAND test_app364_lifecycle)
 set_tests_properties(app364_numerical app364_lifecycle PROPERTIES RUN_SERIAL TRUE TIMEOUT 1800)
 endif()
 
 # C332 independent stable typed-lane consumer and refusal originals.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
 set(c332_u_originals "${CMAKE_CURRENT_SOURCE_DIR}/tests/c332_u")
 add_executable(test_c332_u_consumer_lifecycle
   "${c332_u_originals}/c332_u_consumer_lifecycle.cpp")
@@ -1774,8 +1774,8 @@ target_include_directories(test_c332_u_refusal_lifecycle PRIVATE
 target_link_libraries(test_c332_u_refusal_lifecycle PRIVATE ogi_phylo Threads::Threads)
 target_link_options(test_c332_u_refusal_lifecycle PRIVATE
   "LINKER:--wrap=malloc"
-  "LINKER:--wrap=_ZNK9ogi_phylo7rs_fold4maskEmmRhRNS_5errorE"
-  "LINKER:--wrap=_ZNK9ogi_phylo7rs_tree4maskEmmRhRNS_5errorE")
+  "LINKER:--wrap=_ZNK6matsen7rs_fold4maskEmmRhRNS_5errorE"
+  "LINKER:--wrap=_ZNK6matsen7rs_tree4maskEmmRhRNS_5errorE")
 add_test(NAME test_c332_u_refusal_lifecycle COMMAND test_c332_u_refusal_lifecycle)
 set_tests_properties(test_c332_u_refusal_lifecycle PROPERTIES TIMEOUT 1800 RUN_SERIAL TRUE)
 endif()
@@ -1790,7 +1790,7 @@ foreach(u333_case family_lifecycle left_lifecycle)
   target_link_libraries(test_u333_${u333_case} PRIVATE ogi_phylo)
   target_link_options(test_u333_${u333_case} PRIVATE
     "LINKER:--wrap=malloc"
-    "LINKER:--wrap=_ZN9ogi_phylo7rs_fold10share_fromERKS0_RNS_5errorE")
+    "LINKER:--wrap=_ZN6matsen7rs_fold10share_fromERKS0_RNS_5errorE")
   add_test(NAME test_u333_${u333_case} COMMAND test_u333_${u333_case})
   set_tests_properties(test_u333_${u333_case} PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
 endforeach()
@@ -1798,7 +1798,7 @@ endforeach()
 endif()
 
 # App365 independent owned-session continuation and durability checks.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
 # Proposed installation: copy all App365 authored sources into tests/app365/.
 # Root reviews actual library-target spelling and commits before first native use.
 foreach(app365_case IN ITEMS resume persistence bounds)
@@ -1818,7 +1818,7 @@ set_tests_properties(app365_authored_cli PROPERTIES TIMEOUT 1200)
 endif()
 
 # App365 Root-reserved real full-pattern session acquisition; no CTest timing.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
 # Root reviews/installs/locally commits this packet before its first build/run.
 # Scientific acquisition stays outside CTest and the shared native build lane.
 add_executable(session365_adapter EXCLUDE_FROM_ALL
@@ -1829,7 +1829,7 @@ endif()
 # Root installs originals-App into tests/app366, reviews, and commits before any
 # native operation. This fragment is a registration proposal, never executed by
 # the independent author. Native jobs remain under Root's shared budget.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   foreach(app366_case IN ITEMS selection numerical trajectory)
     add_executable(test_app366_${app366_case}
       tests/app366/app366_${app366_case}.cpp)
@@ -1852,7 +1852,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # Bounded independent restore ownership and shared-world resource checks.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   add_executable(test_app366_restore_shared_world tests/app366/app366_restore.cpp)
   target_include_directories(test_app366_restore_shared_world PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/tests")
@@ -1871,6 +1871,9 @@ include(tests/app368/proposed-CMake-domain.cmake)
 
 # App368 independently reviewed archive/workspace/CLI originals.
 include(tests/app368/proposed-CMake-io.cmake)
+
+# The frozen science fragments use their original workbench guard.
+set(OGI_PHYLO_BUILD_LARCH3 "${LARCH3_BUILD_LARCH3}")
 
 # App368 Root-reserved full-pattern science; never automatic or CTest.
 include(tests/science368/proposed-CMake.cmake)
@@ -1900,7 +1903,7 @@ include(tests/science373/proposed-CMake.cmake)
 include(tests/u339_external_ids/proposed-CMake.cmake)
 
 # C340 independent controlled-sort originals, reviewed after production source-first.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   set(U340_ORIGINAL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tests/c340_u")
   set(U340_LIBOGI_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/../libogi/common/include")
   set(U340_APP_TEST_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/tests")
@@ -1913,11 +1916,11 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
     "$<TARGET_PROPERTY:ogi_cppmagic,INTERFACE_INCLUDE_DIRECTORIES>")
   target_compile_options(test_u340_sort_header_only PRIVATE
     "$<TARGET_PROPERTY:ogi_cppmagic,INTERFACE_COMPILE_OPTIONS>")
-  if(NOT OGI_PHYLO_SANITIZER STREQUAL "none")
+  if(NOT LARCH3_SANITIZER STREQUAL "none")
     target_compile_options(test_u340_sort_header_only PRIVATE
-      "-fsanitize=${OGI_PHYLO_SANITIZER}" -fno-omit-frame-pointer)
-    target_link_options(test_u340_sort_header_only PRIVATE "-fsanitize=${OGI_PHYLO_SANITIZER}")
-    if(OGI_PHYLO_SANITIZER STREQUAL "undefined")
+      "-fsanitize=${LARCH3_SANITIZER}" -fno-omit-frame-pointer)
+    target_link_options(test_u340_sort_header_only PRIVATE "-fsanitize=${LARCH3_SANITIZER}")
+    if(LARCH3_SANITIZER STREQUAL "undefined")
       target_compile_options(test_u340_sort_header_only PRIVATE -fno-sanitize-recover=undefined)
       target_link_options(test_u340_sort_header_only PRIVATE -fno-sanitize-recover=undefined)
     endif()
@@ -1925,7 +1928,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # App372 independently authored batching, ownership and archive controls.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/app372/batch/proposed-CMake.cmake)
   include(tests/app372/archive/targets.fragment.cmake)
   set(ATTEMPT_NATIVE_ARTIFACT_DIR "${CMAKE_CURRENT_BINARY_DIR}/original-App372-attempt-native")
@@ -1959,7 +1962,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # Independent bounded moderate publication and retained-prefix originals.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   set(STAGING_NATIVE_ARTIFACT_DIR "${CMAKE_CURRENT_BINARY_DIR}/original-App372-staging-native")
   set(STAGING_WORKSPACE_ARTIFACT_DIR "${CMAKE_CURRENT_BINARY_DIR}/original-App372-staging-workspace")
   file(MAKE_DIRECTORY "${STAGING_NATIVE_ARTIFACT_DIR}" "${STAGING_WORKSPACE_ARTIFACT_DIR}")
@@ -1967,7 +1970,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # Independent U341 resident-merger admission and owner-retirement original.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   add_executable(test_u341_merger_admission tests/u341/test_u341_merger_admission.cpp)
   target_link_libraries(test_u341_merger_admission PRIVATE ogi_larch3)
   add_test(NAME test_u341_merger_admission COMMAND test_u341_merger_admission)
@@ -1975,12 +1978,12 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # Independent App373 numeric, archive and authored refinement originals.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/app373/refinement/proposed-CMake.cmake)
 endif()
 
 # Independent App374 bounded conditional-response reuse originals.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/app374/reuse/proposed-CMake.cmake)
 endif()
 # Explicit Root-only real-data client; no default execution.
@@ -1990,7 +1993,7 @@ include(tests/science374/proposed-CMake.cmake)
 include(tests/u342_external_workflows/proposed-CMake.cmake)
 
 # Independent App375 legal starts, persistence and authored workspace originals.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/app375/starts/proposed-CMake.cmake)
 endif()
 
@@ -1998,16 +2001,17 @@ endif()
 include(tests/science375/proposed-CMake.cmake)
 
 # Root-installed, independently reviewed App376 originals after all-four source-first.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/app376_prepared/proposed-CMake.cmake)
 endif()
 
 # Reviewed V3 compound client; V1/V2 remain frozen as historical evidence.
 # Execution needs Root's explicit schedule, budgets and native reservation.
 include(tests/science376/proposed-CMake-v3.cmake)
+unset(OGI_PHYLO_BUILD_LARCH3)
 
 # Independent C345/App377 literal large-profile ownership and refresh original.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   add_executable(test_campaign345_large_native tests/campaign345_large_prepared/native.cpp)
   target_include_directories(test_campaign345_large_native PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
   target_link_libraries(test_campaign345_large_native PRIVATE ogi_phylo)
@@ -2027,32 +2031,32 @@ endif()
 
 # Current reviewed large full-pattern client; no default execution.
 # Earlier failed original bodies remain frozen for history and evidence.
-if(OGI_PHYLO_BUILD_LARCH3)
+if(LARCH3_BUILD_LARCH3)
   add_executable(science377_recovery3_adapter EXCLUDE_FROM_ALL tests/science377-recovery3/adapter377r3.cpp)
   target_link_libraries(science377_recovery3_adapter PRIVATE ogi_larch3)
 endif()
 
 # Root-installed independently reviewed App378 originals.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/app378/proposed-CMake.cmake)
   target_link_libraries(test_app378_workspace PRIVATE ogi_larch3)
 endif()
 
 # Reviewed Root-only full-pattern client; no automatic scientific execution.
-if(OGI_PHYLO_BUILD_LARCH3)
+if(LARCH3_BUILD_LARCH3)
   add_executable(science378_adapter EXCLUDE_FROM_ALL
     tests/science378/adapter378.cpp)
   target_link_libraries(science378_adapter PRIVATE ogi_larch3)
 endif()
 
 # Independently authored/reviewed Science379 client; Root-only scientific execution.
-if(OGI_PHYLO_BUILD_LARCH3)
+if(LARCH3_BUILD_LARCH3)
   add_executable(science379_adapter EXCLUDE_FROM_ALL tests/science379/adapter379.cpp)
   target_link_libraries(science379_adapter PRIVATE ogi_larch3)
 endif()
 
 # Independently authored/reviewed App379 FIRST/H bounded Originals.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   foreach(_app379_parent numerical resources workspace)
     add_executable(test_app379_h_${_app379_parent} EXCLUDE_FROM_ALL
       tests/app379/${_app379_parent}.cpp)
@@ -2072,7 +2076,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # Independently authored/reviewed App380 owning-carrier handoff Originals.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   foreach(_app380_parent numerical workspace authored resources)
     add_executable(test_app380_${_app380_parent} EXCLUDE_FROM_ALL
       tests/app380/${_app380_parent}.cpp)
@@ -2091,7 +2095,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # Explicit one-time trial continuation client; Root alone grants scientific runs.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   add_executable(science380_adapter_v4 EXCLUDE_FROM_ALL
     tests/science380_v4/adapter380.cpp)
   target_link_libraries(science380_adapter_v4 PRIVATE ogi_larch3)
@@ -2101,7 +2105,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # Independently reviewed complete-cut continuation and actual-J originals.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/app381/proposed-CMake.cmake)
   add_executable(science381_adapter EXCLUDE_FROM_ALL tests/science381/adapter381.cpp)
   target_link_libraries(science381_adapter PRIVATE ogi_larch3)
@@ -2111,7 +2115,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # Independently reviewed exact scaffold and owned-domain Originals, doc v2.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/app382/proposed-CMake.cmake)
   foreach(_app382_parent IN ITEMS numerical resources integration authored)
     target_compile_options(test_app382_${_app382_parent} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
@@ -2119,7 +2123,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # Independently reviewed scaffold client; Root grants each real-data invocation.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   add_executable(science382_adapter EXCLUDE_FROM_ALL tests/science382/adapter382.cpp)
   target_link_libraries(science382_adapter PRIVATE ogi_larch3)
   if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
@@ -2128,7 +2132,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # App383 independently reviewed scalable scaffold and owned-route Originals.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/app383/proposed-CMake.cmake)
   foreach(_app383_parent IN ITEMS numerical resources integration authored)
     target_compile_options(test_app383_${_app383_parent} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
@@ -2136,7 +2140,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # Reviewed Science383 Original; every data invocation remains Root-granted.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   add_executable(science383_adapter EXCLUDE_FROM_ALL tests/science383/adapter383.cpp)
   target_link_libraries(science383_adapter PRIVATE ogi_larch3)
   if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
@@ -2145,7 +2149,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # Reviewed Science384 rooted-SPR client; Root grants every real-data invocation.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   add_executable(science384_adapter EXCLUDE_FROM_ALL tests/science384/adapter384.cpp)
   target_link_libraries(science384_adapter PRIVATE ogi_larch3)
   if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
@@ -2154,7 +2158,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # Independently reviewed exact rooted-SPR numerical, ownership and language checks.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/app384/proposed-CMake.cmake)
   foreach(_app384_parent IN ITEMS numerical resources integration authored)
     target_compile_options(test_app384_${_app384_parent} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
@@ -2162,7 +2166,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # Revised ordinary sparse-SPR Originals, independently reviewed before execution.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/app384_sparse/proposed-CMake.cmake)
   foreach(_app384_sparse_parent IN ITEMS numerical promotion guards integration)
     target_compile_options(test_app384_sparse_${_app384_sparse_parent} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
@@ -2170,7 +2174,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # Reviewed public-API measurement client; every input invocation is Root-granted.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/app384_ordinary_probe/proposed-CMake.cmake)
   app384_add_ordinary_probe(ogi_larch3)
   set_target_properties(app384_ordinary_probe PROPERTIES EXCLUDE_FROM_ALL TRUE)
@@ -2178,7 +2182,7 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # App385 independent multipart enrichment and finite-continuation Originals.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/app385_enrichment/proposed-CMake.cmake)
   include(tests/app385_enrichment/proposed-continued-CMake.cmake)
   foreach(_app385_parent IN ITEMS numerical resources integration authored)
@@ -2187,14 +2191,14 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # Generic reviewed client; Root grants every data-bearing invocation explicitly.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/app385_measurement/proposed-CMake.cmake)
   set_target_properties(app385_measurement_client PROPERTIES EXCLUDE_FROM_ALL TRUE)
   target_compile_options(app385_measurement_client PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
 endif()
 
 # App386 current independently reviewed retained multi-part Originals.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/app386_original/registration.cmake)
   foreach(_app386_parent IN ITEMS test_rs_local_retained_multi_original test_larch3_rs_local_retained_multi_original)
     target_compile_options(${_app386_parent} PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
@@ -2205,12 +2209,12 @@ if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
 endif()
 
 # Independent App387 Original qualification.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/app387_original/registration.cmake)
 endif()
 
 # Independent App388 ordinary scoring and weighted selection Originals.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/app388_original/native-registration.cmake)
   include(tests/app388_weighted_original/registration.cmake)
   include(tests/app388_original/workspace-registration.cmake)
@@ -2233,7 +2237,7 @@ if(BUILD_TESTING)
 endif()
 
 # Independent numerical retained ownership and normal fresh-process reload.
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/app389_original/workspace-registration.cmake)
   target_compile_options(app389_numeric_checkpoint_original PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
 endif()
@@ -2251,7 +2255,7 @@ if(BUILD_TESTING)
   set_tests_properties(StartmatSPR_Original_native_fresh PROPERTIES FIXTURES_REQUIRED StartmatSPROriginalNative)
   set_tests_properties(StartmatSPR_Original_native StartmatSPR_Original_native_fresh PROPERTIES RUN_SERIAL TRUE TIMEOUT 300)
 endif()
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   add_executable(startmat_spr_frontend_original tests/startmat_spr_delivery/test_productive_frontend_original.cpp)
   target_link_libraries(startmat_spr_frontend_original PRIVATE ogi_larch3 ogi_phylo)
   target_compile_options(startmat_spr_frontend_original PRIVATE -nostdinc++ -fno-exceptions -fno-rtti)
@@ -2271,7 +2275,7 @@ endif()
 if(BUILD_TESTING)
   include(tests/startmat_spr_delivery/normalization-registration.cmake)
 endif()
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3 AND OGI_PHYLO_WITH_ZLIB)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3 AND LARCH3_WITH_ZLIB)
   # This private test compresses independent fixtures with zlib.
   if(NOT TARGET ZLIB::ZLIB)
     find_package(ZLIB REQUIRED)
@@ -2297,7 +2301,7 @@ if(BUILD_TESTING)
   set_tests_properties(GrammarUnion_Original PROPERTIES RUN_SERIAL TRUE TIMEOUT 180)
 endif()
 
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/startmat_loop_delivery/registration.cmake)
 endif()
 
@@ -2315,7 +2319,7 @@ if(BUILD_TESTING)
   set_tests_properties(RS_Original_repartition RS_Original_repartition_fresh PROPERTIES RUN_SERIAL TRUE)
 endif()
 
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   set(machine_session_original_executable "$<TARGET_FILE:larch3>")
   include(tests/machine_session_original/registration.cmake)
   set_tests_properties(Larch3_MachineSession_Original PROPERTIES RUN_SERIAL TRUE)
@@ -2338,7 +2342,7 @@ if(BUILD_TESTING)
   include(tests/rs_induced_original/registration.cmake)
 endif()
 
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/rs_induced_frontend_original/registration.cmake)
 endif()
 
@@ -2346,11 +2350,11 @@ if(BUILD_TESTING)
   include(tests/rs_rich_carriers_original/registration.cmake)
 endif()
 
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/rs_rich_frontend_original/registration.cmake)
 endif()
 
-if(BUILD_TESTING AND OGI_PHYLO_BUILD_LARCH3)
+if(BUILD_TESTING AND LARCH3_BUILD_LARCH3)
   include(tests/rs_auto_rich_frontend_original/registration.cmake)
 endif()
 
@@ -2396,7 +2400,7 @@ if(BUILD_TESTING)
   include(tests/grammar_native_regional_original/caller_smoke.cmake)
   include(tests/source_chart_seeding/registration.cmake)
   include(tests/incremental_chart_repair/registration.cmake)
-  if(OGI_PHYLO_BUILD_LARCH3)
+  if(LARCH3_BUILD_LARCH3)
     include(tests/larch3_plateau/registration.cmake)
     add_executable(test_plateau_regions tests/native_context_search/plateau_regions.cpp)
     target_link_libraries(test_plateau_regions PRIVATE ogi_larch3)
@@ -2410,7 +2414,7 @@ endif()
 
 if(BUILD_TESTING)
   include(tests/rs_rich_splits_original/registration.cmake)
-  if(OGI_PHYLO_BUILD_LARCH3)
+  if(LARCH3_BUILD_LARCH3)
     include(tests/rs_rich_split_frontend_original/registration.cmake)
   endif()
   include(tests/rs_rich_split_payload4_original/registration.cmake)

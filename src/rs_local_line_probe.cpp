@@ -1,5 +1,5 @@
 #include "rs_local_line_internal.hpp"
-namespace ogi_phylo::rs_local_contributor_detail {
+namespace matsen::rs_local_contributor_detail {
 namespace {
 namespace conditional=rs_conditional_chart_detail;
 bool add(uint64_t& n,uint64_t amount,error& err) noexcept {

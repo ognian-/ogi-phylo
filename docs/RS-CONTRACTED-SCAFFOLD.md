@@ -8,7 +8,7 @@ including every logical member and its internal costs. Local atom indexes never
 replace biological leaf ranks. All global weighted patterns, original masks,
 names and reference states remain in scope.
 
-The native numerical interface in `<ogi_phylo/rs_local_scaffold.hpp>` is
+The native numerical interface in `<larch3/rs_local_scaffold.hpp>` is
 `rs_scaffold_nni`: `initialize` receives one current fixed `rs_fold`, a
 `rs_scaffold_nni_spec`, three explicit distinct memory budgets and
 `rs_scaffold_nni_limits`; `endpoint` returns a borrowed expanded local key/member
@@ -17,7 +17,7 @@ and source backing providers outlive the owner and every returned view. No
 borrowed caller coordinate span survives initialization.
 
 `rs_local_domain::initialize_scaffold_experiment`, declared with
-`<ogi_phylo/rs_local_scaffold_domain.hpp>`, integrates this numerical operation
+`<larch3/rs_local_scaffold_domain.hpp>`, integrates this numerical operation
 with a fresh owned conditional language. It accepts explicit PLAN, PRIMARY,
 seed, acquisition policy, cumulative allowances, role budgets and output
 configuration. `rs_local_scaffold_metrics` contains the new domain report,

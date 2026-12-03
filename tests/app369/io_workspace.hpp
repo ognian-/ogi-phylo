@@ -1,9 +1,9 @@
 #pragma once
 #include "io_query.hpp"
-#include <ogi_phylo/larch3_workspace.hpp>
+#include <larch3/larch3_workspace.hpp>
 
 namespace app369_io {
-namespace l=ogi_phylo::larch3;
+namespace l=matsen::larch3;
 inline l::workspace_options workspace_options(){l::workspace_options out{};out.aggregate_bytes=2*old::mib*1024;out.controller_bytes=out.working_bytes=out.score_bytes=out.output_bytes=out.seed_bytes=out.merge_bytes=64*old::mib;out.max_node_site_work=old::work;out.tile_sites=4;return out;}
 inline l::rs_fold_handle load(l::workspace& w,const char* name,const char* file){error e{};l::object_handle raw{};l::rs_fold_handle out{};l::resident_rs_fold_report report{};IO369(w.load("raw",file,raw,e)&&w.create_rs_fold(name,raw,rs_normalization::input_order_left_comb,{old::work},out,report,e)&&report.published&&w.drop_graph(raw,e));return out;}
 struct workspace_fixture {

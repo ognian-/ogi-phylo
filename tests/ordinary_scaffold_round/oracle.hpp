@@ -1,6 +1,6 @@
 #pragma once
 #include "../active_scaffold_chart/oracle.hpp"
-#include <ogi_phylo/native_enrichment_round.hpp>
+#include <larch3/native_enrichment_round.hpp>
 // Deliberate reuse of completed independent literal/four-state helpers.
 namespace ordinary_round_original {
 using namespace active_chart_original;
