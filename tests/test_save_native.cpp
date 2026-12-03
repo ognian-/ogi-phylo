@@ -33,6 +33,12 @@ void roundtrip(storage_backend backend, genome_mode mode) {
     CHECK(save_native(original,path,memory,err));
     CHECK(!save_native(original,path,memory,err)); CHECK(err.code==errc::io);
     input_source source{}; CHECK(source.open(path,{},memory,err)); graph loaded{};
+    uint64_t measured{};
+    CHECK(measure_native(original,source.view().size,measured,err));
+    CHECK(measured==source.view().size);
+    uint64_t refused{};
+    CHECK(!measure_native(original,source.view().size-1,refused,err));
+    CHECK(err.code==errc::resource_limit && !refused);
     CHECK(load_native(source.view(),options,loaded,err)); CHECK(finalize_graph(loaded,options,err));
     CHECK(validate_semantics(loaded,options,err));
     CHECK(loaded.nodes.size()==3 && loaded.edges.size()==2 && loaded.mutations.size()==2 && loaded.alleles.size()==3);

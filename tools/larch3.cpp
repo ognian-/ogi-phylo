@@ -1,5 +1,6 @@
 #include <ogi_phylo/larch3.hpp>
 #include <ogi_phylo/larch3_grammar_union_trace.hpp>
+#include <ogi_phylo/larch3_plateau.hpp>
 #include <ogi/parse_decimal_u64.hpp>
 #include <ogi_phylo/save_native.hpp>
 #include <stdio.h>
@@ -77,8 +78,63 @@ bool number(const char* input, uint64_t& value) {
   if (!input || !*input) return false;
   return ogi::parse_decimal_u64(ogi::string_view{input}, value);
 }
+void optimize_usage(FILE* out) {
+  fputs("usage: larch3 optimize --source TREE.pb --out NEW_DIR [options]\n"
+    "  --cpus A,B,C,D          four logical CPUs (default: select from the current affinity)\n"
+    "  --memory-mib N          controller memory budget (default 16384)\n"
+    "  --seed N                deterministic selection seed (default 799403361)\n"
+    "  --plateau-spr-seconds N SPR handoff deadline from the start (default 900)\n"
+    "  --seconds N             total optimization budget (default 2400)\n"
+    "  Reads one native Larch3 protobuf TREE. Writes RESULT.json and checked artifacts to NEW_DIR.\n"
+    "  Exit status: 0 qualified plateau, 3 checked bounded result, 2 failure.\n", out);
+}
+bool optimize_cpus(const char* begin, unsigned (&cpus)[4]) noexcept {
+  for (size_t i = 0; i < 4; ++i) {
+    const auto* separator = strchr(begin, ',');
+    if ((i < 3) != bool(separator)) return false;
+    uint64_t value{};
+    const auto length = separator ? size_t(separator - begin) : strlen(begin);
+    if (!length || !ogi::parse_decimal_u64(ogi::string_view{begin, length}, value) ||
+        value > __UINT32_MAX__) return false;
+    cpus[i] = unsigned(value);
+    if (separator) begin = separator + 1;
+  }
+  return true;
+}
+int optimize_cli(int argc, char** argv) noexcept {
+  larch3::plateau_options options{};
+  bool memory_seen{}, seed_seen{}, spr_seen{}, time_seen{};
+  for (int i = 2; i < argc; ++i) {
+    const auto* key = argv[i];
+    if (!strcmp(key, "--help")) { optimize_usage(stdout); return 0; }
+    if (i + 1 == argc) { optimize_usage(stderr); return 2; }
+    const auto* value = argv[++i];
+    bool valid = true;
+    if (!strcmp(key, "--source") && !options.source && *value) options.source = value;
+    else if (!strcmp(key, "--out") && !options.out && *value) options.out = value;
+    else if (!strcmp(key, "--cpus") && !options.explicit_cpu_list)
+      valid = options.explicit_cpu_list = optimize_cpus(value, options.cpus);
+    else if (!strcmp(key, "--memory-mib") && !memory_seen)
+      valid = memory_seen = number(value, options.memory_mib);
+    else if (!strcmp(key, "--seed") && !seed_seen)
+      valid = seed_seen = number(value, options.seed);
+    else if (!strcmp(key, "--plateau-spr-seconds") && !spr_seen)
+      valid = spr_seen = number(value, options.spr_seconds);
+    else if (!strcmp(key, "--seconds") && !time_seen)
+      valid = time_seen = number(value, options.seconds);
+    else valid = false;
+    if (!valid) {
+      fprintf(stderr, "larch3 optimize: invalid, unknown, or repeated option %s\n", key);
+      optimize_usage(stderr);
+      return 2;
+    }
+  }
+  if (!options.source || !options.out) { optimize_usage(stderr); return 2; }
+  return larch3::optimize_plateau(options);
+}
 void usage(FILE* out) {
   fprintf(out, "usage: larch3 [--script PATH|-] [options]\n"
+    "       larch3 optimize --help    native single-TREE drift and grammar optimization\n"
     "  --script-mode lines|submission  per-line execution (default) or one whole file\n"
     "  --check              refine a submission file without executing commands\n"
     "  --stay               continue a successful submission in the same workspace on stdin\n"
@@ -175,6 +231,7 @@ void usage(FILE* out) {
     "                       index uses SCORE; native fanout is independent; descent stays full\n"
     "  load_usher(NAME,MAT,REFERENCE); original UShER MAT (gzip auto) + explicit raw/one-record FASTA reference.\n"
     "commands: load(NAME, \"PATH\"); save(NAME, \"PATH\"); stats(NAME); rs_score(TREE_OR_FOLD); sample(TREE,DAG,SEED,ID);\n"
+    "  optimize(SOURCE,OUT[,SPR_SECONDS,SECONDS,MEMORY_MIB,SEED[,CPU0,CPU1,CPU2,CPU3]]); native single-TREE drift and grammar optimization.\n"
     "  rs_fold(DEST,SOURCE); rs_fold_stats(FOLD); rs_drop(FOLD); owned canonical-left-comb folds from original raw TREEs.\n"
     "  rs_share(DEST,FOLD); share immutable fold storage; rs_compatible(LEFT,RIGHT); exact observation/reference/policy comparison.\n"
     "  rs_union(DEST,LEFT,RIGHT); bounded root union of compatible folds; fixed-display rs_score rejects choices.\n"
@@ -485,6 +542,7 @@ bool run_submission(FILE* input, FILE* output, FILE* diagnostics,
 }
 }
 int main(int argc, char** argv) {
+  if (argc > 1 && !strcmp(argv[1], "optimize")) return optimize_cli(argc, argv);
   uint64_t memory_bytes = uint64_t{512} << 20;
   larch3::workspace_options options{}; larch3::frontend_options parser{};
   const char* script{}; script_mode mode{script_mode::lines}; bool mode_seen{}, check_only{}, stay{},machine_session{};

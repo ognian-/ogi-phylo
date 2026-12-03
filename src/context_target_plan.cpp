@@ -1,4 +1,4 @@
-#include <ogi_phylo/context_target_plan.hpp>
+#include "context_geometry_plan.hpp"
 
 namespace ogi_phylo {
 namespace {
@@ -224,5 +224,82 @@ bool plan_context_targets(const graph& witness,const dag_witness_tension_row* ro
     if(report.stop==context_target_stop::none)report.stop=problem.code==errc::resource_limit?context_target_stop::memory_limit:context_target_stop::invalid;
   }
   return completed;
+}
+
+bool native_context_detail::plan_geometry_context_targets(const graph& witness,
+    const buffer<uint64_t>& source_map,context_target_limits limits,uint64_t explicit_target,
+    memory_budget& query,buffer<dag_witness_tension_row>& rows,buffer<uint64_t>& selected,
+    buffer<context_target>& planned,uint64_t& work,error& err,ogi::stop_token stop) noexcept {
+  work=0;
+  const auto count=witness.nodes.size();
+  if(!count||count>limits.max_witness_nodes||witness.root>=count||witness.topological.size()!=count||
+     witness.edges.size()!=count-1||witness.incoming.size()!=count-1||source_map.size()!=count||
+     witness.nodes[witness.root].outgoing_count!=1)
+    return fail(err,errc::invalid_graph,0,"geometry planner needs an ordinary witness TREE below UA");
+  const auto take=[&](uint64_t amount) noexcept {
+    if(stop.stop_requested())return fail(err,errc::resource_limit,work,"geometry planner cancelled");
+    if(amount>limits.max_work-work)return fail(err,errc::resource_limit,work,"geometry planner WORK exhausted");
+    work+=amount;return true;
+  };
+  if(!take(count)||!rows.resize(count,err))return false;
+  // The freshly verified TREE is finalized in parent-before-child order.
+  // Accumulate subtree size into each parent without evaluating any patterns.
+  for(size_t at=count;at;--at){
+    if(!take(1))return false;
+    const auto id=witness.topological[at-1];
+    if(id>=count||rows[size_t(id)].complete)
+      return fail(err,errc::invalid_graph,id,"geometry planner witness order differs");
+    auto& row=rows[size_t(id)];const auto& node=witness.nodes[id];
+    row.witness_node=id;row.source_node=source_map[size_t(id)];
+    row.is_ua=id==witness.root;row.is_leaf=node.kind==node_kind::leaf;
+    ++row.subtree_nodes;row.subtree_leaves+=uint64_t(row.is_leaf);row.complete=true;
+    if(row.is_ua)continue;
+    if(!take(1))return false;
+    if(node.incoming_count!=1||node.incoming_begin>=witness.incoming.size())
+      return fail(err,errc::invalid_graph,id,"geometry planner TREE node needs one parent");
+    const auto edge_id=witness.incoming[node.incoming_begin];
+    if(edge_id>=witness.edges.size())return fail(err,errc::invalid_graph,edge_id,"geometry planner incoming edge is invalid");
+    const auto& edge=witness.edges[edge_id];
+    if(edge.child!=id||edge.parent>=count||rows[size_t(edge.parent)].complete)
+      return fail(err,errc::invalid_graph,id,"geometry planner TREE parent disagrees with order");
+    row.parent_witness=edge.parent;row.is_tree_root=edge.parent==witness.root;
+    row.proper=!row.is_tree_root&&!row.is_leaf;
+    auto& parent=rows[size_t(edge.parent)];
+    parent.subtree_nodes+=row.subtree_nodes;parent.subtree_leaves+=row.subtree_leaves;
+  }
+  if(rows[size_t(witness.root)].subtree_nodes!=count)
+    return fail(err,errc::invalid_graph,witness.root,"geometry planner TREE is disconnected");
+  if(explicit_target!=none){
+    if(!take(1))return false;
+    if(explicit_target<count){
+      const auto& row=rows[size_t(explicit_target)];
+      if(row.proper&&row.subtree_leaves>=limits.min_leaves&&row.subtree_leaves<=limits.max_leaves)
+        return selected.push(explicit_target,err);
+    }
+    return fail(err,errc::invalid_graph,explicit_target,"explicit context target is not a proper eligible witness clade");
+  }
+  buffer<uint8_t> chosen{query,true};
+  if(!take(count)||!chosen.resize(count,err))return false;
+  const auto select=[&](bool coverage,uint64_t limit) noexcept {
+    while(selected.size()<limit){
+      if(!take(count))return false;
+      uint64_t best=none;
+      for(size_t i=0;i<count;++i){
+        const auto& row=rows[i];
+        if(chosen[i]||!row.proper||row.subtree_leaves<limits.min_leaves||row.subtree_leaves>limits.max_leaves)continue;
+        const auto& parent=rows[size_t(row.parent_witness)];
+        if(coverage&&parent.proper&&parent.subtree_leaves<=limits.max_leaves)continue;
+        if(best==none||row.subtree_leaves>rows[size_t(best)].subtree_leaves)best=i;
+      }
+      if(best==none)break;
+      const auto& row=rows[size_t(best)];chosen[size_t(best)]=1;
+      if(!take(1)||!selected.push(best,err)||!planned.push({.tension_row=best,.witness_node=best,
+          .carrier_row=none,.carrier_witness=none,.subtree_nodes=row.subtree_nodes,.subtree_leaves=row.subtree_leaves,
+          .estimated_structural_work=row.subtree_nodes*row.subtree_leaves,
+          .origin=coverage?context_target_origin::coverage:context_target_origin::exploration},err))return false;
+    }
+    return true;
+  };
+  return select(true,limits.coverage_targets)&&select(false,limits.max_targets);
 }
 } // namespace ogi_phylo

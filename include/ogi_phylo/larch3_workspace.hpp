@@ -3421,7 +3421,7 @@ class workspace {
   bool publish_merger_impl(const char*, merger_handle, object_handle&,
                            resident_merger_publish_report*, snapshot_plan_report*,
                            resident_merger_trimmed_publish_report*, uint64_t source_bytes,
-                           error&) noexcept;
+                           error&, bool preserve_reference = false) noexcept;
   bool trim_merger_output(merge_dag&, uint64_t source_bytes, graph&, memory_budget& output,
                           resident_merger_trimmed_publish_report&, error&) noexcept;
   bool sample_trees_impl(const char*, object_handle, uint64_t seed, uint64_t start,
@@ -4932,6 +4932,11 @@ class workspace {
   // publication owns an independent graph; the private merger remains alive.
   bool publish_merger(const char* destination, merger_handle, object_handle&,
                       resident_merger_publish_report&, error&) noexcept;
+  // Restore the exact captured BASE reference identity on the staged graph
+  // before validation and publication. Restoration uses the held merger
+  // budget. The output is suitable for the exact reference-UA chart mapper.
+  bool publish_merger_preserving_reference(const char* destination, merger_handle, object_handle&,
+                                           resident_merger_publish_report&, error&) noexcept;
   // Optional owner-local planning reuse. Every output is still independently
   // constructed and validated. WAITING never attempts plan preparation; plan
   // allocation/output failure leaves the usable merger available for retry.

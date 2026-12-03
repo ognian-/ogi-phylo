@@ -1,4 +1,5 @@
 #include <ogi_phylo/larch3.hpp>
+#include <ogi_phylo/larch3_plateau.hpp>
 #include <ogi_phylo/larch3_rs_refinement.hpp>
 #include <ogi_phylo/larch3_rs_induced.hpp>
 #include <ogi_phylo/larch3_rs_induced_optimize.hpp>
@@ -796,14 +797,33 @@ bool chart_enrich_response_path(const ckit::graph& graph,ckit::region_handle own
   }
   present=found;return true;
 }
-bool decode_owned_path(const ckit::graph& graph, const ckit::fact_value& value,
-                       char* destination, error& err, bool allow_dash = true) noexcept {
-  const auto owner = unpack_owner(value.words[path_owner_word]);
+bool decode_owned_path(const ckit::graph& graph,uint64_t encoded_owner,uint64_t begin,uint64_t end,
+                       char* destination,error& err,bool allow_dash) noexcept {
+  const auto owner=unpack_owner(encoded_owner);
   if (!owner || !graph.contains(owner)) return fail(err, errc::malformed, 0, "invalid path literal owner");
   const auto bytes = graph.bytes(owner);
-  const auto begin = value.words[path_begin_word], end = value.words[path_end_word];
   if (begin > end || end > bytes.size) return fail(err, errc::malformed, 0, "invalid path literal span");
   return decode_path({bytes.data + size_t(begin), size_t(end - begin)}, destination, err, allow_dash);
+}
+bool decode_owned_path(const ckit::graph& graph, const ckit::fact_value& value,
+                       char* destination, error& err, bool allow_dash = true) noexcept {
+  return decode_owned_path(graph,value.words[path_owner_word],value.words[path_begin_word],
+    value.words[path_end_word],destination,err,allow_dash);
+}
+plateau_options plateau_command_options(const ckit::fact_value& value,const char* source,const char* out) noexcept {
+  plateau_options options{};
+  options.source=source;options.out=out;
+  const auto count=value.words[grammar_detail::plateau_count_word];
+  const auto numbers=value.words+grammar_detail::plateau_number_word;
+  if(count){
+    options.spr_seconds=numbers[0];options.seconds=numbers[1];
+    options.memory_mib=numbers[2];options.seed=numbers[3];
+  }
+  if(count==8){
+    options.explicit_cpu_list=true;
+    for(size_t i=0;i<4;++i)options.cpus[i]=unsigned(numbers[i+4]);
+  }
+  return options;
 }
 bool apply_optimizer_scoring(const ckit::graph& graph,ckit::region_handle owner,uint64_t kind,
     automatic_round_options& operation,error& err,size_t position) noexcept {
@@ -912,6 +932,35 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
   if (end > begin && punctuation(context, end - 1, ";")) end = meaningful_end(context, begin, end - 1);
   if (begin == end) {
     if (!delta.emit(syntax_key, {}, ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
+    return;
+  }
+  grammar_detail::plateau_command_syntax plateau{};
+  const auto plateau_status=grammar_detail::recognize_plateau_command(context,begin,end,plateau);
+  if(plateau_status!=ckit::grammar::status::no_match){
+    if(plateau_status!=ckit::grammar::status::matched){
+      delta.fail(grammar_detail::plateau_command_signature(),plateau.problem);return;
+    }
+    ckit::fact_value syntax{};syntax.words[0]=grammar_detail::stats_kind;
+    syntax.words[grammar_detail::object_query_word]=uint64_t(grammar_detail::object_query::plateau_optimize);
+    syntax.words[grammar_detail::plateau_count_word]=plateau.number_count;
+    const auto origin=context.subject().source.begin;
+    for(size_t i=0;i<2;++i){
+      const auto token=context.token_at(plateau.paths[i].begin);
+      const auto first=token.source.begin-origin,last=token.source.end-origin;
+      if(first>__UINT32_MAX__||last>__UINT32_MAX__){delta.fail("optimize path extent exceeds uint32",token.source);return;}
+      syntax.words[1+i]=uint64_t(first)|(uint64_t(last)<<32);
+      syntax.words[3+i]=uint64_t(token.kind==ckit::token_kind::quoted?constant_type::path:constant_type::path_name);
+    }
+    for(size_t i=0;i<plateau.number_count;++i){
+      const raw_token_range range{plateau.numbers[i].begin,plateau.numbers[i].end};uint64_t unused{};
+      if(!numeric_expression{context,diagnostics,range,false}.read(unused))return;
+      if(range.begin>__UINT32_MAX__||range.end>__UINT32_MAX__){
+        delta.fail("numeric expression token range exceeds uint32",range_source(context,range));return;
+      }
+      syntax.words[grammar_detail::plateau_number_word+i]=uint64_t(range.begin)|(uint64_t(range.end)<<32);
+    }
+    delta.narrow(uint64_t{1}<<(grammar_detail::stats_kind-1));
+    if(!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax))delta.fail("command syntax output limit");
     return;
   }
   grammar_detail::prepared_subdags_command_syntax prepared_subdags{};
@@ -1880,7 +1929,7 @@ ckit::grammar::native_result prepare_object_command(ckit::context& context,
     problem = diagnostics.problem;
     return diagnostics.blocked && !diagnostics.failed ? native_result::blocked : native_result::error;
   };
-  if (!opaque || !inputs || count != 2 || action > uint16_t(object_action::import_usher)) {
+  if (!opaque || !inputs || count != 2 || action > uint16_t(object_action::plateau_optimize)) {
     diagnostics.fail("invalid object command native grammar binding", context.subject().source);
     return failed();
   }
@@ -1890,6 +1939,39 @@ ckit::grammar::native_result prepare_object_command(ckit::context& context,
       ? pack_owner(predecessor) : inputs[1].words[environment_word];
   value.words[environment_word] = environment;
   const auto mode = object_action(action);
+  if(mode==object_action::plateau_optimize){
+    const auto source=context.bytes();
+    char paths[2][4096]{};
+    for(size_t i=0;i<2;++i){
+      const auto packed=value.words[1+i];
+      const uint64_t begin=uint32_t(packed),end=uint32_t(packed>>32);
+      const auto origin=context.subject().source.begin;
+      const ckit::span use{origin+size_t(begin),origin+size_t(end)};
+      if(begin>end||end>source.size){diagnostics.fail("invalid optimize path span",use);return failed();}
+      constant_value path{};
+      const auto form=constant_type(value.words[3+i]);
+      if(form==constant_type::path_name){
+        if(!named_constant(context,diagnostics,environment,{source.data+size_t(begin),size_t(end-begin)},use,path))return failed();
+        if(path.type!=constant_type::path){diagnostics.fail("optimize requires path constants",use);return failed();}
+      }else if(form==constant_type::path)path={constant_type::path,0,begin,end,pack_owner(context.subject().handle)};
+      else {diagnostics.fail("invalid optimize path tag",use);return failed();}
+      ckit::text_view text{};error err{};
+      if(!anchored_path(context,diagnostics,path,use,text))return failed();
+      if(!decode_path(text,paths[i],err,false)){diagnostics.fail(err.message,use);return failed();}
+      if(path.begin>__UINT32_MAX__||path.end>__UINT32_MAX__){diagnostics.fail("optimize path extent exceeds uint32",use);return failed();}
+      value.words[1+i]=path.begin|(path.end<<32);value.words[3+i]=path.owner;
+    }
+    for(size_t i=0;i<value.words[grammar_detail::plateau_count_word];++i){
+      auto& word=value.words[grammar_detail::plateau_number_word+i];
+      const raw_token_range range{uint32_t(word),uint32_t(word>>32)};
+      if(!numeric_expression{context,diagnostics,range,true,environment}.read(word))return failed();
+      if(i>=4&&word>__UINT32_MAX__){diagnostics.fail("CPU ID exceeds uint32",range_source(context,range));return failed();}
+    }
+    if(const auto* issue=plateau_options_error(plateau_command_options(value,paths[0],paths[1]))){
+      diagnostics.fail(issue,context.subject().source);return failed();
+    }
+    return native_result::ready;
+  }
   const bool two_path=mode==object_action::two_names_output_quoted||mode==object_action::two_names_output_named;
   if (mode == object_action::zero_names) return native_result::ready;
   const bool list = mode == object_action::name_list || mode == object_action::prefixed_name_list;
@@ -1991,7 +2073,7 @@ void resolve_object_command(ckit::context& context, ckit::delta& delta,
     {context.subject().handle,true}, {native.predecessor,bool(native.predecessor)}
   };
   const ckit::grammar::semantic_bindings bindings{
-    inputs,2,{},prepare_object_command,&native,uint16_t(grammar_detail::object_action::import_usher)+1
+    inputs,2,{},prepare_object_command,&native,uint16_t(grammar_detail::object_action::plateau_optimize)+1
   };
   const auto result = ckit::grammar::apply(semantics,bindings,context,delta);
   if (result != ckit::grammar::status::matched && result != ckit::grammar::status::blocked &&
@@ -3816,6 +3898,9 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   auto value = syntax.value;
   const auto kind = command_kind(value.words[0]);
   if (kind == command_kind::constant) { resolve_constant(context, delta); return; }
+  if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::plateau_optimize)){
+    resolve_object_command(context,delta,grammar_detail::plateau_command_semantics());return;
+  }
   if (kind == command_kind::merge_subdags_final_prepared) { resolve_prepared_subdags_command(context,delta); return; }
   if (kind == command_kind::merger_optimize) { resolve_optimize_command(context,delta); return; }
   if (kind == command_kind::merger_optimize_random || kind == command_kind::merger_optimize_random_begin) {
@@ -8800,6 +8885,18 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
     // Declarations and empty forwarding owners belong to refinement only.
     // They are consumed exactly once without output, effects or command count.
     if (kind == command_kind::constant || kind == command_kind::empty) continue;
+    if(kind==command_kind::stats&&value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::plateau_optimize)){
+      char paths[2][4096]{};
+      for(size_t i=0;i<2;++i){
+        const auto packed=value.words[1+i];
+        if(!decode_owned_path(impl_->graph,value.words[3+i],uint32_t(packed),uint32_t(packed>>32),paths[i],err,false))return failed();
+      }
+      const auto status=optimize_plateau(plateau_command_options(value,paths[0],paths[1]),output,output);
+      if(status!=0&&status!=3){fail(err,errc::io,region.source.begin,"optimize failed without a checked result");return failed();}
+      ++impl_->committed;
+      if(output&&ferror(output)){fail(err,errc::io,region.source.begin,"optimize response write failed");return failed();}
+      continue;
+    }
     char names[5][64]{}; char path[4096]{};
     auto expected = shape(kind);
     const auto query=kind==command_kind::stats?grammar_detail::object_query(value.words[grammar_detail::object_query_word]):
@@ -12999,6 +13096,7 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "PARTITION and SLOT are zero-based selectors at GRAMMAR's root; CUT is a local CARRIER fold node ID.\n"
         "Context O excludes the cut part and edge; D includes the edge at the cut state; fixed root closure counts UA once.\n"
         "load_fasta(NAME,FASTA,NEWICK,REFERENCE); apply_vcf(DEST,SOURCE,VCF,CHROM); strings quoted or existing path constants.\n"
+        "optimize(SOURCE,OUT[,SPR_SECONDS,SECONDS,MEMORY_MIB,SEED[,CPU0,CPU1,CPU2,CPU3]]); native single-TREE drift and grammar optimization. Writes checked artifacts and RESULT.json.\n"
         "Text imports publish raw independently owned TREEs; fitch(PREFIX,TREE) assigns ancestors explicitly. Native strict concrete/VCF profiles apply.\n"
         "Newick saves an explicit TREE topology with quoted primary leaf names; UA/internal labels, aliases, weights and genomes are omitted.\n"
         "sample_batch(PREFIX, DAG, SEED, START, COUNT);\n"

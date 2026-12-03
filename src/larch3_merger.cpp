@@ -238,8 +238,8 @@ struct workspace::random_chunk_context {
 
 struct workspace::merger_owner {
   memory_budget* memory{};
-  // Owned provenance for the new checked enrichment handoff only. Ordinary
-  // scientific publication keeps its existing metadata projection contract.
+  // Owned provenance for reference-preserving snapshots and enrichment.
+  // Ordinary scientific publication retains its metadata projection contract.
   buffer<uint8_t> original_reference_id,original_reference_sequence;
   merge_dag native{};
   memory_budget checkpoint_control;
@@ -2388,6 +2388,10 @@ bool workspace::publish_merger(const char* name, merger_handle handle, object_ha
                                resident_merger_publish_report& report, error& err) noexcept {
   return publish_merger_impl(name, handle, result, &report, nullptr, nullptr, 0, err);
 }
+bool workspace::publish_merger_preserving_reference(const char* name, merger_handle handle, object_handle& result,
+                                                    resident_merger_publish_report& report, error& err) noexcept {
+  return publish_merger_impl(name, handle, result, &report, nullptr, nullptr, 0, err, true);
+}
 bool workspace::publish_merger_prepared(const char* name, merger_handle handle, object_handle& result,
                                         resident_merger_prepared_publish_report& report, error& err) noexcept {
   report.plan = {};
@@ -2409,7 +2413,7 @@ bool workspace::publish_merger_trimmed(const char* destination, merger_handle ha
 }
 bool workspace::publish_merger_impl(const char* name, merger_handle handle, object_handle& result,
     resident_merger_publish_report* snapshot_report, snapshot_plan_report* plan,
-    resident_merger_trimmed_publish_report* trimmed, uint64_t source_bytes, error& err) noexcept {
+    resident_merger_trimmed_publish_report* trimmed, uint64_t source_bytes, error& err, bool preserve_reference) noexcept {
   // Preserve the caller's output even if it aliases a field in the old report.
   // A report result is a new publication only when published is true.
   const auto previous_result = result;
@@ -2478,6 +2482,12 @@ bool workspace::publish_merger_impl(const char* name, merger_handle handle, obje
       auto started = clock_ns();
       snapshot_report->snapshot_complete = plan ? owner.native.snapshot_prepared(*output.value, options, *plan, err) :
                                                owner.native.snapshot(*output.value, options, err);
+      if (snapshot_report->snapshot_complete && preserve_reference) {
+        const byte_view original_id{owner.original_reference_id.data(), owner.original_reference_id.size()};
+        const byte_view original_sequence{owner.original_reference_sequence.data(), owner.original_reference_sequence.size()};
+        snapshot_report->snapshot_complete = restore_native_reference_id(*output.value, original_id, original_sequence,
+                                                                        *owner.memory, err);
+      }
       snapshot_report->snapshot_ns = clock_ns() - started;
       if (!snapshot_report->snapshot_complete) return false;
       report.output_nodes = output.value->nodes.size(); report.output_edges = output.value->edges.size();

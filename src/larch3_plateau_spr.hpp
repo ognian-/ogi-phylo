@@ -1,0 +1,30 @@
+#pragma once
+
+#include <ogi_phylo/larch3_workspace.hpp>
+#include <stdio.h>
+
+namespace ogi_phylo::larch3::plateau {
+class plateau_owner;
+
+struct plateau_spr_options {
+  uint64_t deadline_ns{}, handoff_deadline_ns{}, worker_bytes{}, seed{2718};
+  size_t lane_count{3};
+  int cpus[4]{}; // Chart owner CPU, followed by the worker CPUs.
+  bool deep{};
+  FILE* ledger{};
+  const char* unadmitted_witness_path{};
+  ogi::stop_token cancellation{};
+};
+
+struct plateau_spr_report {
+  const char* reason{"spr_phase_budget"};
+  uint64_t issued{}, checked{}, native_capped{}, worker_censored{}, worker_failed{};
+  uint64_t completed_flat_passes{}, completed_drift{}, generations{}, latest_exact_total{}, latest_exact_ua{};
+  uint64_t offers_admitted{}, neutral_retained{}, offers_refused{}, offers_deferred{}, waves{};
+  uint64_t best_worker_total{},best_worker_ua{};
+  bool exact{}, unadmitted_witness{}, unadmitted_published{};
+};
+
+bool run_plateau_spr(workspace&, plateau_owner&, const plateau_spr_options&,
+                     plateau_spr_report&, error&) noexcept;
+} // namespace ogi_phylo::larch3::plateau

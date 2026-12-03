@@ -128,7 +128,8 @@ enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats
   rs_local_domain_induced,rs_local_domain_induced_optimize,chart_free,
   chart_begin,chart_advance,chart_status,chart_frontier,chart_finish,chart_end,chart_extend,chart_port_quote,chart_checkpoint,
   grammar_price,enrich_round,enrich_round_keep,
-  chart_part_plan,chart_part_extract,chart_part_summary,merger_enrich,merger_enrich_keep,chart_context,chart_portfolio,chart_enrich,chart_join };
+  chart_part_plan,chart_part_extract,chart_part_summary,merger_enrich,merger_enrich_keep,chart_context,chart_portfolio,chart_enrich,chart_join,
+  plateau_optimize };
 inline constexpr bool local_session_query(object_query q) noexcept {
   return q>=object_query::rs_local_domain_session_begin&&q<=object_query::rs_local_domain_line_begin;
 }
@@ -245,10 +246,21 @@ struct text_import_syntax {
 ckit::grammar::status recognize_text_import_command(ckit::context&,size_t,size_t,text_import_syntax&) noexcept;
 const char* text_import_signature(text_import_mode) noexcept;
 const ckit::grammar::semantic_description& text_import_semantics() noexcept;
+// Paths1..2 pack begin/end offsets; tags3..4 become their resolved owners.
+// Numeric expressions/values5..12 use count15, query13 and environment14.
+inline constexpr size_t plateau_number_word=5,plateau_count_word=15;
+struct plateau_command_syntax {
+  ckit::grammar::token_range paths[2]{},numbers[8]{};
+  size_t number_count{};
+  ckit::span problem{};
+};
+ckit::grammar::status recognize_plateau_command(ckit::context&,size_t,size_t,plateau_command_syntax&) noexcept;
+const char* plateau_command_signature() noexcept;
+const ckit::grammar::semantic_description& plateau_command_semantics() noexcept;
 enum class object_action : uint16_t {
   one_name, name_list, input_quoted, input_named, output_quoted, output_named,
   prefixed_name_list, fixed_two_names, zero_names, import_fasta, import_vcf,
-  two_names_output_quoted, two_names_output_named, import_usher
+  two_names_output_quoted, two_names_output_named, import_usher, plateau_optimize
 };
 struct object_command_syntax {
   uint64_t kind{}, candidates{}, name_count{};

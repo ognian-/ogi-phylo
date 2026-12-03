@@ -110,9 +110,10 @@ struct view_projection {
 template<class Projection>
 bool save_projection(const Projection& projection, const char* path, memory_budget& memory,
                      error& err, native_save_metrics& metrics,
-                     const root_genome_boundary* external_boundary, uint64_t byte_limit) noexcept {
+                     const root_genome_boundary* external_boundary, uint64_t byte_limit,
+                     uint64_t* measured = nullptr) noexcept {
   const auto& g = projection.source;
-  if (!projection.ready() || !path || !*path || projection.nodes() > uint64_t(__INT64_MAX__) ||
+  if (!projection.ready() || (!measured && (!path || !*path)) || projection.nodes() > uint64_t(__INT64_MAX__) ||
       projection.edges() > uint64_t(__INT64_MAX__) || !valid_text(g, g.reference_sequence) ||
       !valid_text(g, g.reference_id)) return fail(err, errc::invalid_graph, 0, "native output requires a finalized graph");
   const node* ua{};
@@ -133,9 +134,15 @@ bool save_projection(const Projection& projection, const char* path, memory_budg
   } else if (ua->genome.count)
     return fail(err, errc::unsupported, g.root, "native output cannot encode a nonreference universal ancestor");
   metrics.nodes = projection.nodes(); metrics.edges = projection.edges();
+  uint64_t counted_bytes{};
+  const auto measure_field = [&](uint64_t size) noexcept {
+    return text_size(counted_bytes, size, err) &&
+      (counted_bytes <= byte_limit || fail(err, errc::resource_limit, counted_bytes,
+                                         "native output exceeds the serialized byte limit"));
+  };
   ogi::io::prepared_output prepared{};
   writer out{memory, err, metrics, prepared, byte_limit};
-  if (!out.open(path)) return false;
+  if (!measured && !out.open(path)) return false;
   for (uint64_t i = 0; i < projection.edges(); ++i) {
     const edge* payload{}; uint64_t parent{}, child{};
     if (!projection.edge_at(i, payload, parent, child, err)) return false;
@@ -150,6 +157,10 @@ bool save_projection(const Projection& projection, const char* path, memory_budg
       const auto& mutation = g.mutations[e.mutation_begin + j];
       if (!mutation_size(g, mutation, nested, err) || !add_size(metrics.alleles, mutation.allele_count, err) ||
           !text_size(count, nested, err)) return false;
+    }
+    if (measured) {
+      if (!measure_field(count)) return false;
+      continue;
     }
     if (!out.message(1, count) || !out.scalar(1, i) || !out.scalar(2, parent) ||
         !out.scalar(3, e.clade) || !out.scalar(4, child)) return false;
@@ -186,6 +197,10 @@ bool save_projection(const Projection& projection, const char* path, memory_budg
         }
       } else if (!text_size(count, sample.size, err)) return false;
     }
+    if (measured) {
+      if (!measure_field(count)) return false;
+      continue;
+    }
     if (!out.message(2, count) || !out.scalar(1, i)) return false;
     if (n.kind == node_kind::leaf) {
       if (n.sample_count) {
@@ -193,6 +208,11 @@ bool save_projection(const Projection& projection, const char* path, memory_budg
           if (!write_text(out, g, 2, g.samples[n.samples_begin + j])) return false;
       } else if (!write_text(out, g, 2, sample)) return false;
     }
+  }
+  if (measured) {
+    if ((g.reference_id.size && !measure_field(g.reference_id.size)) || !measure_field(g.reference_sequence.size)) return false;
+    *measured = counted_bytes;
+    return true;
   }
   return (!g.reference_id.size || write_text(out, g, 3, g.reference_id)) && write_text(out, g, 4, g.reference_sequence) && out.finish();
 }
@@ -219,6 +239,12 @@ bool save_native(const graph& g, const char* path, memory_budget& memory, error&
 bool save_native_bounded(const graph& g, const char* path, uint64_t byte_limit,
                          memory_budget& memory, error& err, native_save_metrics& metrics) noexcept {
   return measured_save(owned_projection{g}, path, memory, err, metrics, nullptr, byte_limit);
+}
+bool measure_native(const graph& g, uint64_t byte_limit, uint64_t& bytes, error& err) noexcept {
+  err = {};
+  memory_budget unused{0};
+  native_save_metrics metrics{};
+  return save_projection(owned_projection{g}, nullptr, unused, err, metrics, nullptr, byte_limit, &bytes);
 }
 bool save_native_with_external_boundary(const graph& g, root_genome_boundary boundary,
                                        const char* path, memory_budget& memory, error& err,

@@ -40,6 +40,9 @@ bool save_native(const graph&, const char* path, memory_budget&, error&, native_
 // the supplied capacity, including on a failed or incomplete attempt.
 bool save_native_bounded(const graph&, const char* path, uint64_t byte_limit,
                          memory_budget&, error&, native_save_metrics&) noexcept;
+// Exact size of the ordinary encoding, with the same boundary and payload
+// checks. No file, byte buffer or allocation is needed.
+bool measure_native(const graph&, uint64_t byte_limit, uint64_t& bytes, error&) noexcept;
 
 // Explicit owned-PAYLOAD export for callers that preserve a fixed UA boundary
 // OUTSIDE the protobuf. The supplied nonnull owning store/handle must exactly

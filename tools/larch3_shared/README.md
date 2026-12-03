@@ -73,16 +73,17 @@ code 3 and retains the checkpoint.
 
 ### Single-tree drift plateau runs
 
-Build the `larch3` and `larch3-context-search` CMake targets in the same
-Release build. Run the controller from the repository root with Python 3.11
-or later on Linux and `taskset`, `timeout` and `prlimit` on `PATH`. Choose one
-available logical CPU per physical core. `lscpu -e=CPU,CORE,SOCKET` lists the
-CPU and core assignments.
+Build the `larch3` CMake target in Release mode. The native CLI and REPL run
+the single-tree plateau controller in the same executable. Choose four
+available logical CPUs, one per physical core, to reproduce a particular
+allocation. `lscpu -e=CPU,CORE,SOCKET` lists those assignments. With CPU IDs
+omitted, the controller selects from its current affinity.
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DOGI_PHYLO_BUILD_REFERENCE=OFF
-cmake --build build --target larch3 larch3-context-search -j4
+  -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DOGI_PHYLO_BUILD_REFERENCE=OFF \
+  -DBUILD_TESTING=OFF
+cmake --build build --target larch3 -j4
 ```
 
 Start with one native Larch3 protobuf TREE. To choose a founder from a native
@@ -109,19 +110,24 @@ Use the benchmark's pinned founder for an exact-input rerun. Wall-clock
 leases can complete different amounts of drift on different runs.
 
 ```sh
-run_cpus=0,2,4,6
-taskset -c "$run_cpus" python3 -m tools.larch3_shared.adaptive \
-  --binary build/larch3 --source /data/founder.pb --out /data/new-run \
-  --cpus "$run_cpus" --memory-mib 16384 --seed 799403361 \
+build/larch3 optimize --source /data/founder.pb --out /data/new-run \
+  --cpus 0,2,4,6 --memory-mib 16384 --seed 799403361 \
   --plateau-spr-seconds 900 --seconds 2400
 ```
 
-Use a new output directory. Set `--context-binary` if the companion is built
-elsewhere. The controller drives its own machine session. In the REPL you can
-load the published TREE at `RESULT.json` → `terminal_chart.witness.path` or
-the retained DAG at `source.path` for inspection. `handoff.latest_exact_total`
-and `terminal_chart.score` give the handoff and final scores. `plateau.status`
-and `optimizer_stop` record the completion reason.
+The REPL command takes the same paths and optional resource arguments. It opens
+its own optimizer workspace for the duration of the command.
+
+```text
+optimize("/data/founder.pb", "/data/new-run", 900, 2400, 16384, 799403361, 0, 2, 4, 6);
+```
+
+Use a new output directory. The CLI exit codes are 0 for a qualified plateau,
+3 for a checked bounded result, and 2 for failure. The REPL reports the
+controller status and commits the command when the result is checked. Load the
+published TREE or retained DAG in the REPL to inspect the artifacts recorded in
+`RESULT.json`. `LEDGER.jsonl` records the drift, enrichment, and chart
+admission receipts.
 
 The SPR cutoff is measured from controller start. A four-core lead generates
 the first alternatives with drift enabled, then independently seeded lanes search
@@ -143,6 +149,11 @@ neutral sweep budget per score. A flat round on the same Source followed by
 checked terminal publication qualifies the plateau for the recorded menu. A budget
 exit or incomplete producer stays visible in `RESULT.json`. The process returns
 code 3 for a checked bounded endpoint without plateau qualification.
+
+For historical Python runs, build `larch3-context-search` alongside `larch3`
+and use the repository's `tools.larch3_shared.adaptive` module with
+`--plateau-spr-seconds`. That runner requires Python 3.11 or later and the
+Linux tools `taskset`, `timeout`, and `prlimit`.
 
 ## Fixed-policy controllers
 
@@ -192,10 +203,11 @@ peer. Numeric optima can be recorded on intermediate generations. The
 retained chart spends its one witness materialization at the terminal
 checkpoint.
 
-The current insertion path supports ordinary compatible additive Sources.
-Some imported Sources carry a nonempty reference identifier that ordinary
-merger publication drops. Native chart extension refuses that reference
-change and keeps the old Source and its exact certificate.
+The fixed-policy Python controller uses ordinary merger publication. Some
+imported Sources carry a nonempty reference identifier that this path drops.
+Chart extension refuses that reference change and keeps the previous Source
+and its exact certificate. The single-tree native optimizer carries the
+founder's reference identifier through additive admission.
 
 ## Run evidence
 

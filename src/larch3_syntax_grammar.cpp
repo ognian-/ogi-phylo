@@ -2303,6 +2303,23 @@ bool conditional_argument_role(void const* opaque,uint16_t terminal,token_stream
   const auto kind=in.context->token_at(range.begin).kind;
   return kind==ckit::token_kind::quoted||kind==ckit::token_kind::identifier;
 }
+constexpr atom plateau_keyword{atom_kind::literal,{"optimize",8}};
+constexpr atom plateau_path{atom_kind::native_terminal,{}, {},2};
+constexpr atom plateau_number{atom_kind::native_terminal,{}, {},1};
+constexpr atom plateau_default[]{plateau_keyword,opening,plateau_path,comma,plateau_path,closing};
+constexpr atom plateau_limits[]{plateau_keyword,opening,plateau_path,comma,plateau_path,
+  comma,plateau_number,comma,plateau_number,comma,plateau_number,comma,plateau_number,closing};
+constexpr atom plateau_affinity[]{plateau_keyword,opening,plateau_path,comma,plateau_path,
+  comma,plateau_number,comma,plateau_number,comma,plateau_number,comma,plateau_number,
+  comma,plateau_number,comma,plateau_number,comma,plateau_number,comma,plateau_number,closing};
+constexpr production plateau_forms[]{
+  {2,0,plateau_default,sizeof(plateau_default)/sizeof(*plateau_default)},
+  {6,0,plateau_limits,sizeof(plateau_limits)/sizeof(*plateau_limits)},
+  {10,0,plateau_affinity,sizeof(plateau_affinity)/sizeof(*plateau_affinity)}
+};
+constexpr production plateau_prefix{1,0,&plateau_keyword,1};
+constexpr syntax_description plateau_keywords{&plateau_prefix,1,false};
+constexpr syntax_description plateau_syntax{plateau_forms,3,true};
 constexpr atom local_domain_begin_keyword{atom_kind::literal,{"rs_local_domain_begin",sizeof("rs_local_domain_begin")-1}};
 constexpr atom local_domain_advance_keyword{atom_kind::literal,{"rs_local_domain_advance",sizeof("rs_local_domain_advance")-1}};
 constexpr atom local_domain_status_keyword{atom_kind::literal,{"rs_local_domain_status",sizeof("rs_local_domain_status")-1}};
@@ -3027,6 +3044,31 @@ ckit::grammar::status recognize_local_domain_command(ckit::context& context,size
 const char* conditional_chart_command_name(object_query q) noexcept {
   for(const auto& op:conditional_operations)if(op.query==q)return op.name;
   return "invalid_conditional_chart_command";
+}
+const char* plateau_command_signature() noexcept {
+  return "expected optimize(SOURCE, OUT [, SPR_SECONDS, SECONDS, MEMORY_MIB, SEED [, CPU0, CPU1, CPU2, CPU3]])";
+}
+ckit::grammar::status recognize_plateau_command(ckit::context& context,size_t begin,size_t end,
+    plateau_command_syntax& out) noexcept {
+  out={};out.problem=context.subject().source;
+  if(begin==end)return status::no_match;
+  lexical_input lexical{&context,begin,end};
+  const token_stream lexical_stream{&lexical,1,token_at};syntax_matches prefixes{};
+  const auto targeted=match(plateau_keywords,lexical_stream,0,1,prefixes);
+  if(targeted!=status::matched)return targeted;
+  original_arguments arguments{};
+  const auto composed=compose_original_arguments(context,begin,end,{},arguments,10);
+  if(composed!=status::matched){out.problem=arguments.problem;return composed;}
+  const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
+  argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
+  const token_stream stream{&input,input.count(),argument_token};syntax_matches matches{};
+  const auto matched=match(plateau_syntax,stream,0,stream.count,matches,{conditional_argument_role,&input,3});
+  if(matched!=status::matched)return matched==status::no_match?status::native_error:matched;
+  if(matches.count!=1||matches.matches[0].id!=arguments.count)return status::invalid;
+  out.paths[0]=arguments.ranges[0];out.paths[1]=arguments.ranges[1];
+  out.number_count=arguments.count-2;
+  for(size_t i=0;i<out.number_count;++i)out.numbers[i]=arguments.ranges[i+2];
+  return status::matched;
 }
 const char* conditional_chart_command_signature(object_query q) noexcept {
   for(const auto& op:conditional_operations)if(op.query==q)return op.signature;

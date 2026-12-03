@@ -20,6 +20,9 @@ requests over stdin/stdout in one resident workspace.
 The [adaptive optimizer](tools/larch3_shared/README.md#adaptive-optimization)
 runs grammar SPR, additive merge, and deeper enrichment on a shared Source
 under a single resource budget.
+For a single native TREE, `larch3 optimize` and the `optimize(...)` REPL
+command run drift and enrichment in the Larch3 executable. See
+[single-tree plateau runs](tools/larch3_shared/README.md#single-tree-drift-plateau-runs).
 
 Native serial radius-best and ranked/ALL collection can opt into
 `job.operation.scoring = working_fitch_scoring::affected_ancestors`.

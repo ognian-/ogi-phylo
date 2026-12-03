@@ -1,5 +1,6 @@
 // Native chart-guided context restart search; one core engine, bounded final outputs.
 #include "../src/native_context_checked.hpp"
+#include "../src/context_geometry_plan.hpp"
 #include <ogi_phylo/dag_witness_tension.hpp>
 #include <ogi_phylo/native_context_search.hpp>
 #include <ogi_phylo/dag_fitch_chart.hpp>
@@ -272,79 +273,6 @@ bool rank_targets(const buffer<dag_witness_tension_row>& rows,const cli_options&
   const auto count=options.top<ranked.size()?options.top:uint64_t(ranked.size());
   for(uint64_t i=0;i<count;++i)if(!selected.push(ranked[size_t(i)],err))return false;
   return true;
-}
-bool geometry_targets(const graph& witness,const buffer<uint64_t>& source_map,const cli_options& options,
-    memory_budget& query,buffer<dag_witness_tension_row>& rows,buffer<uint64_t>& selected,
-    buffer<context_target>& planned,uint64_t& work,error& err) noexcept {
-  const auto count=witness.nodes.size();
-  if(!count||count>max_nodes||witness.root>=count||witness.topological.size()!=count||
-     witness.edges.size()!=count-1||witness.incoming.size()!=count-1||source_map.size()!=count||
-     witness.nodes[witness.root].outgoing_count!=1)
-    return fail(err,errc::invalid_graph,0,"geometry planner needs an ordinary witness TREE below UA");
-  const auto take=[&](uint64_t amount) noexcept {
-    if(amount>options.plan_work-work)return fail(err,errc::resource_limit,work,"geometry planner WORK exhausted");
-    work+=amount;return true;
-  };
-  if(!take(count)||!rows.resize(count,err))return false;
-  // The freshly verified TREE is finalized in parent-before-child order.
-  // Accumulate subtree size into each parent without evaluating any patterns.
-  for(size_t at=count;at;--at){
-    if(!take(1))return false;
-    const auto id=witness.topological[at-1];
-    if(id>=count||rows[size_t(id)].complete)
-      return fail(err,errc::invalid_graph,id,"geometry planner witness order differs");
-    auto& row=rows[size_t(id)];const auto& node=witness.nodes[id];
-    row.witness_node=id;row.source_node=source_map[size_t(id)];
-    row.is_ua=id==witness.root;row.is_leaf=node.kind==node_kind::leaf;
-    ++row.subtree_nodes;row.subtree_leaves+=uint64_t(row.is_leaf);row.complete=true;
-    if(row.is_ua)continue;
-    if(!take(1))return false;
-    if(node.incoming_count!=1||node.incoming_begin>=witness.incoming.size())
-      return fail(err,errc::invalid_graph,id,"geometry planner TREE node needs one parent");
-    const auto edge_id=witness.incoming[node.incoming_begin];
-    if(edge_id>=witness.edges.size())return fail(err,errc::invalid_graph,edge_id,"geometry planner incoming edge is invalid");
-    const auto& edge=witness.edges[edge_id];
-    if(edge.child!=id||edge.parent>=count||rows[size_t(edge.parent)].complete)
-      return fail(err,errc::invalid_graph,id,"geometry planner TREE parent disagrees with order");
-    row.parent_witness=edge.parent;row.is_tree_root=edge.parent==witness.root;
-    row.proper=!row.is_tree_root&&!row.is_leaf;
-    auto& parent=rows[size_t(edge.parent)];
-    parent.subtree_nodes+=row.subtree_nodes;parent.subtree_leaves+=row.subtree_leaves;
-  }
-  if(rows[size_t(witness.root)].subtree_nodes!=count)
-    return fail(err,errc::invalid_graph,witness.root,"geometry planner TREE is disconnected");
-  if(options.target!=none){
-    if(!take(1))return false;
-    if(options.target<count){
-      const auto& row=rows[size_t(options.target)];
-      if(row.proper&&row.subtree_leaves>=options.min_leaves&&row.subtree_leaves<=options.max_leaves)
-        return selected.push(options.target,err);
-    }
-    return fail(err,errc::invalid_graph,options.target,"explicit context target is not a proper eligible witness clade");
-  }
-  buffer<uint8_t> chosen{query,true};
-  if(!take(count)||!chosen.resize(count,err))return false;
-  const auto select=[&](bool coverage,uint64_t limit) noexcept {
-    while(selected.size()<limit){
-      if(!take(count))return false;
-      uint64_t best=none;
-      for(size_t i=0;i<count;++i){
-        const auto& row=rows[i];
-        if(chosen[i]||!row.proper||row.subtree_leaves<options.auto_min_leaves||row.subtree_leaves>options.auto_max_leaves)continue;
-        const auto& parent=rows[size_t(row.parent_witness)];
-        if(coverage&&parent.proper&&parent.subtree_leaves<=options.auto_max_leaves)continue;
-        if(best==none||row.subtree_leaves>rows[size_t(best)].subtree_leaves)best=i;
-      }
-      if(best==none)break;
-      const auto& row=rows[size_t(best)];chosen[size_t(best)]=1;
-      if(!take(1)||!selected.push(best,err)||!planned.push({.tension_row=best,.witness_node=best,
-          .carrier_row=none,.carrier_witness=none,.subtree_nodes=row.subtree_nodes,.subtree_leaves=row.subtree_leaves,
-          .estimated_structural_work=row.subtree_nodes*row.subtree_leaves,
-          .origin=coverage?context_target_origin::coverage:context_target_origin::exploration},err))return false;
-    }
-    return true;
-  };
-  return select(true,options.auto_coverage_targets)&&select(false,options.auto_targets);
 }
 bool selection_table(const char* prefix,const buffer<dag_witness_tension_row>& rows,
     const buffer<uint64_t>& ranked,const buffer<uint64_t>& selected,const buffer<context_target>& planned,bool geometry,error& err) noexcept {
@@ -762,7 +690,13 @@ bool execute(const char* input,const char* prefix,const cli_options& options,rol
   buffer<uint64_t> ranked{memory.maps},selected{memory.maps};buffer<context_target> planned{memory.maps};
   if(options.geometry_plan){
     uint64_t work{};
-    const bool okay=geometry_targets(baseline,fresh_to_source,options,memory.query,rows,selected,planned,work,err);
+    const context_target_limits limits{
+      .min_leaves=options.selection_set?options.min_leaves:options.auto_min_leaves,
+      .max_leaves=options.selection_set?options.max_leaves:options.auto_max_leaves,
+      .max_targets=options.auto_targets,.coverage_targets=options.auto_coverage_targets,
+      .max_witness_nodes=max_nodes,.max_work=options.plan_work};
+    const bool okay=native_context_detail::plan_geometry_context_targets(baseline,fresh_to_source,limits,
+      options.target,memory.query,rows,selected,planned,work,err);
     {BEGIN("geometry","actual");U("completed",okay);F(work);U("work_cap",options.plan_work);U("witness_nodes",baseline.nodes.size());
       U("selected",selected.size());U("tau_available",0);END();}
     if(!okay)return false;
