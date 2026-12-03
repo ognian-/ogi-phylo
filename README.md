@@ -17,6 +17,9 @@ measurements, counterexamples and current frontier are in [RESULTS.md](RESULTS.m
 The [RS optimizer guide](RS-OPTIMIZER.md) describes the owned multi-tier controller
 and durable continuation. [Machine sessions](MACHINE-SESSION.md) provide framed
 requests over stdin/stdout in one resident workspace.
+The [adaptive optimizer](tools/larch3_shared/README.md#adaptive-optimization)
+runs grammar SPR, additive merge, and deeper enrichment on a shared Source
+under a single resource budget.
 
 Native serial radius-best and ranked/ALL collection can opt into
 `job.operation.scoring = working_fitch_scoring::affected_ancestors`.

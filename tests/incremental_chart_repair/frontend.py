@@ -225,12 +225,17 @@ def rejected_extensions(session, identity, before):
     return identity, before
 
 
-def finish(session, identity, output, owner, total):
-    payload = ("chart_finish(%s,%s);\n" % (output, owner)).encode("ascii")
-    record = row(machine.done(session.request(identity, payload), ok=True, committed=1), "chart_finish " + output + " ")
-    for name in ("finish_attempted", "finish_admitted", "last_finish_published", "last_finish_verified",
+def finish(session, identity, output, owner, total, *, checkpoint=False):
+    operation = "checkpoint" if checkpoint else "finish"
+    verb = "chart_" + operation
+    payload = f"{verb}({output},{owner});\n".encode("ascii")
+    record = row(machine.done(session.request(identity, payload), ok=True, committed=1), verb + " " + output + " ")
+    for name in (operation + "_attempted", operation + "_admitted", "last_finish_published", "last_finish_verified",
                  "last_finish_source_verified", "checked_upper_bound_available", "checked_witness_current"):
         equal(record, name, 1)
+    if checkpoint:
+        equal(record, "finish_attempted", 0)
+        equal(record, "finish_admitted", 0)
     equal(record, "last_finish_total", total)
     equal(record, "checked_upper_bound", total)
     equal(record, "checked_source_slot", binding(record)[0])
@@ -249,8 +254,16 @@ def direct_updates(context, fixtures, node):
         body = machine.done(session.request(0, payload, True), ok=True, committed=8)
         current = row(body, "chart_advance C "); exact(current, 5)
         base_work = number(current, "work")
-        identity, _ = watch(session, 1, node, 5, ready=True)
+        identity, current = finish(session, 1, "Cp0", "C", 5, checkpoint=True)
+        equal(current, "extension_applied", 0)
+        machine.done(session.request(identity, b"drop(Cp0);\n"), ok=True, committed=1)
+        identity, _ = watch(session, identity + 1, node, 5, ready=True)
         identity, current, _ = extend_and_repair(session, identity, current, "S1", "S0", node, 4)
+        equal(current, "checkpoint_attempted", 0)
+        identity, current = finish(session, identity, "Cp1", "C", 4, checkpoint=True)
+        equal(current, "extension_applied", 1)
+        machine.done(session.request(identity, b"drop(Cp1);\n"), ok=True, committed=1)
+        identity += 1
         identity, current, warm_frontier = extend_and_repair(session, identity, current, "S2", "S1", node, 3)
         warm_binding = binding(current)
         identity, current = rejected_extensions(session, identity, current)

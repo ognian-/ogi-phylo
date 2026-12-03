@@ -2038,7 +2038,8 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
   const bool local_five=value.words[0]==grammar_detail::stats_kind&&
     ((local_spr&&number_count==5)||(local_search&&mode==expression_action::locus_parallel_names)||
      (mode==expression_action::one_name&&number_count==5&&
-       value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::chart_frontier))||
+       (value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::chart_frontier)||
+        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::chart_port_quote)))||
      (mode==expression_action::plain_names&&
       (value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_sampled_search)||
        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::rs_chart_prefix_fanout)||
@@ -7243,6 +7244,9 @@ bool productive_checkpoint_response(FILE* output,const char* name,const resident
     {"optimizer_source_limit",o.max_source_visits},{"optimizer_pair_limit",o.max_pairs},
     {"optimizer_publication_work_limit",o.max_publication_work},
     {"optimizer_max_radius",o.max_radius},{"effective_radius",p.effective_radius},{"radius_growths",p.radius_growths},
+    {"regional",p.regional},{"regional_converged",p.regional_converged},
+    {"initial_region_root",p.initial_region_root},{"region_root",p.region_root},
+    {"region_nodes",p.region_nodes},{"region_leaves",p.region_leaves},
     {"optimizer_neutral_pulses",o.neutral_pulses},{"optimizer_neutral_steps",o.neutral_steps},
     {"optimizer_neutral_pairs",o.neutral_pairs},{"optimizer_neutral_seed",o.neutral_seed},
     {"optimizer_changed_neighborhood",o.changed_neighborhood},{"optimizer_event_baseline",o.event_baseline},
@@ -9194,7 +9198,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       using q=grammar_detail::object_query;
       native_chart_session_handle session{};resident_native_chart_session_report report{};
       const auto* verb=grammar_detail::native_chart_command_name(query);
-      const auto* session_name=query==q::chart_finish?names[1]:names[0];
+      const bool materializes=query==q::chart_finish||query==q::chart_checkpoint;
+      const auto* session_name=materializes?names[1]:names[0];
       bool accepted{};
       if(query==q::chart_begin){
         const bool located=workspace.lookup(names[1],source_handle,err);
@@ -9203,6 +9208,18 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       }else{
         const bool located=workspace.lookup_native_chart_session(session_name,session,err);
         if(!located)report.operation.outcome=native_dag_chart_outcome::invalid;
+        if(query==q::chart_port_quote){
+          resident_native_chart_port_report quote{};
+          accepted=located&&workspace.quote_native_chart_port(session,numbers[0],numbers[1],
+            {numbers[2],numbers[3]},numbers[4],quote,err);
+          if(accepted)++impl_->committed;
+          const auto problem=err;
+          if(output&&!write_native_chart_port_response(output,session_name,quote,accepted,problem))
+            return fail(err,errc::io,0,"native chart port response output failed"),failed();
+          if(!accepted)return failed();
+          if(output&&fflush(output))return fail(err,errc::io,0,"command output failed after committed operation"),failed();
+          continue;
+        }
         if(query==q::chart_frontier){
           native_chart_frontier_page page{};
           if(located)accepted=value.words[numeric_count_word]==1?
@@ -9225,12 +9242,13 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
           else if(query==q::chart_advance)accepted=workspace.advance_native_chart_session(session,numbers[0],report,err);
           else if(query==q::chart_status)accepted=workspace.inspect_native_chart_session(session,report,err);
           else if(query==q::chart_finish)accepted=workspace.finish_native_chart_session(names[0],session,handle,report,err);
+          else if(query==q::chart_checkpoint)accepted=workspace.checkpoint_native_chart_session(names[0],session,handle,report,err);
           else if(query==q::chart_end)accepted=workspace.end_native_chart_session(session,report,err);
         }
       }
       if(accepted)++impl_->committed;
       const auto problem=err;
-      if(output&&!write_native_chart_session_response(output,verb,query==q::chart_finish?names[0]:session_name,report,accepted,problem))
+      if(output&&!write_native_chart_session_response(output,verb,materializes?names[0]:session_name,report,accepted,problem))
         return fail(err,errc::io,0,"native chart session response output failed"),failed();
       if(!accepted)return failed();
     } else if (kind==command_kind::stats&&query==grammar_detail::object_query::chart_free) {
@@ -12813,6 +12831,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "chart_extend(SESSION,SOURCE); check an additive ordinary Source embedding, adopt its pin and repair with later chart_advance. Lifetime caps/finish allowance never refill; unsupported updates refuse without a hidden cold rebuild.\n"
         "  Chart CLI controls: --chart-seed-mode first-parse|all-nodes, --chart-singleton-reuse on|off, --chart-reductions unit|general. Defaults first-parse/on/unit; fixed-exterior/profile charts retain reference seeding. A first-parse value is a historical family upper bound, not an optimum.\n"
         "chart_frontier(SESSION,NODE); node metrics. chart_frontier(SESSION,NODE,ROW_START,ROW_COUNT,PATTERN_START,PATTERN_COUNT); bounded read-only page, at most16 profiles by64 patterns.\n"
+        "chart_port_quote(SESSION,SLOT,GENERATION,PARENT,CLADE,WORK); bounded coherent current Source minimum through this child-clade group.\n"
+        "chart_checkpoint(OUT,SESSION); one admitted checked materialization per exact Source binding, with lifetime chart budgets and finish allowance preserved.\n"
         "chart_finish(OUT,SESSION); one cumulative admitted materialization/whole-verification attempt; score-only sessions refuse. Repeats refuse without work; finish retains the owner and source pin. chart_end(SESSION); release them. Bounds/native UB apply to SOURCE family; historical checked UB and published-output currentness are separate.\n"
         "rs_fold(DEST,SOURCE); lexical-clade left comb. rs_fold_input(DEST,SOURCE); explicit input-child-order left comb.\n"
         "rs_local_domain_enrich(NAME,SOURCE,REV,PORT,RADIUS,CAP,NEUTRAL,IMPROVING,WORK); exact ordinary sparse proposals enrich a current laminar PLAN envelope; no adoption. Finite cumulative defaults survive restore. rs_local_domain_enrich_status(NAME); paid ordinary and conditional-only objectives/history.\n"

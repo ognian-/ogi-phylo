@@ -126,7 +126,7 @@ enum class object_query : uint64_t { inventory, rs_score, rs_fold, rs_fold_stats
   rs_local_domain_session_begin,rs_local_domain_session_advance,
   rs_local_domain_session_status,rs_local_domain_session_discard,rs_local_domain_line_begin,rs_local_domain_carve,
   rs_local_domain_induced,rs_local_domain_induced_optimize,chart_free,
-  chart_begin,chart_advance,chart_status,chart_frontier,chart_finish,chart_end,chart_extend,
+  chart_begin,chart_advance,chart_status,chart_frontier,chart_finish,chart_end,chart_extend,chart_port_quote,chart_checkpoint,
   grammar_price,enrich_round,enrich_round_keep,
   chart_part_plan,chart_part_extract,chart_part_summary,merger_enrich,merger_enrich_keep,chart_context,chart_portfolio,chart_enrich,chart_join };
 inline constexpr bool local_session_query(object_query q) noexcept {

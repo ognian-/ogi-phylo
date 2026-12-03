@@ -11,6 +11,8 @@ constexpr atom frontier_keyword{atom_kind::literal,{"chart_frontier",sizeof("cha
 constexpr atom finish_keyword{atom_kind::literal,{"chart_finish",sizeof("chart_finish")-1}};
 constexpr atom end_keyword{atom_kind::literal,{"chart_end",sizeof("chart_end")-1}};
 constexpr atom extend_keyword{atom_kind::literal,{"chart_extend",sizeof("chart_extend")-1}};
+constexpr atom port_quote_keyword{atom_kind::literal,{"chart_port_quote",sizeof("chart_port_quote")-1}};
+constexpr atom checkpoint_keyword{atom_kind::literal,{"chart_checkpoint",sizeof("chart_checkpoint")-1}};
 constexpr atom opening{atom_kind::literal,{"(",1}},comma{atom_kind::literal,{",",1}},closing{atom_kind::literal,{")",1}};
 constexpr atom name0{atom_kind::native_terminal,{},{},0,0};
 constexpr atom name1{atom_kind::native_terminal,{},{},0,1};
@@ -27,9 +29,12 @@ constexpr atom frontier_page_shape[]{frontier_keyword,opening,name0,comma,number
 constexpr atom finish_shape[]{finish_keyword,opening,name0,comma,name1,closing};
 constexpr atom end_shape[]{end_keyword,opening,name0,closing};
 constexpr atom extend_shape[]{extend_keyword,opening,name0,comma,name1,closing};
+constexpr atom port_quote_shape[]{port_quote_keyword,opening,name0,comma,number1,comma,number2,comma,number3,comma,number4,comma,number5,closing};
+constexpr atom checkpoint_shape[]{checkpoint_keyword,opening,name0,comma,name1,closing};
 constexpr production prefixes[]{
   {1,0,&begin_keyword,1},{2,0,&advance_keyword,1},{3,0,&status_keyword,1},
-  {4,0,&frontier_keyword,1},{5,0,&finish_keyword,1},{6,0,&end_keyword,1},{7,0,&extend_keyword,1}
+  {4,0,&frontier_keyword,1},{5,0,&finish_keyword,1},{6,0,&end_keyword,1},{7,0,&extend_keyword,1},
+  {8,0,&port_quote_keyword,1},{9,0,&checkpoint_keyword,1}
 };
 constexpr production commands[]{
   {1,candidates,begin_shape,sizeof(begin_shape)/sizeof(*begin_shape)},
@@ -39,12 +44,16 @@ constexpr production commands[]{
   {5,candidates,frontier_page_shape,sizeof(frontier_page_shape)/sizeof(*frontier_page_shape)},
   {6,candidates,finish_shape,sizeof(finish_shape)/sizeof(*finish_shape)},
   {7,candidates,end_shape,sizeof(end_shape)/sizeof(*end_shape)},
-  {8,candidates,extend_shape,sizeof(extend_shape)/sizeof(*extend_shape)}
+  {8,candidates,extend_shape,sizeof(extend_shape)/sizeof(*extend_shape)},
+  {10,candidates,checkpoint_shape,sizeof(checkpoint_shape)/sizeof(*checkpoint_shape)}
 };
+// Each refined production set has its own compiled 64-atom extent.
+constexpr production port_quotes[]{{9,candidates,port_quote_shape,sizeof(port_quote_shape)/sizeof(*port_quote_shape)}};
 constexpr syntax_description keywords{prefixes,sizeof(prefixes)/sizeof(*prefixes),false};
 constexpr syntax_description syntax{commands,sizeof(commands)/sizeof(*commands),true};
+constexpr syntax_description port_syntax{port_quotes,sizeof(port_quotes)/sizeof(*port_quotes),true};
 static_assert(6<=max_captures&&sizeof(frontier_page_shape)/sizeof(*frontier_page_shape)<=max_atoms);
-static_assert(uint64_t(object_query::chart_extend)-uint64_t(object_query::chart_begin)==6);
+static_assert(uint64_t(object_query::chart_checkpoint)-uint64_t(object_query::chart_begin)==8);
 struct lexical_input {
   ckit::context* context{};size_t begin{},end{};
   size_t raw(size_t ordinal) const noexcept {
@@ -92,7 +101,9 @@ constexpr predicate matches[][4]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::chart_frontier)},{0,5,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,0}},
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::chart_finish)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::chart_end)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
-  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::chart_extend)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}}
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::chart_extend)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::chart_port_quote)},{0,5,__UINT64_MAX__,5},{0,15,__UINT64_MAX__,0}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::chart_checkpoint)},{0,5,__UINT64_MAX__,0},{0,15,__UINT64_MAX__,0}}
 };
 constexpr clause clauses[]{
   {matches[0],4,uint16_t(expression_action::bank_two_names),0,{},false,true,0},
@@ -102,13 +113,16 @@ constexpr clause clauses[]{
   {matches[4],4,uint16_t(expression_action::one_name),0,{},false,true,0},
   {matches[5],4,uint16_t(expression_action::bank_two_names),0,{},false,true,0},
   {matches[6],4,uint16_t(expression_action::bank_one_name),0,{},false,true,0},
-  {matches[7],4,uint16_t(expression_action::bank_two_names),0,{},false,true,0}
+  {matches[7],4,uint16_t(expression_action::bank_two_names),0,{},false,true,0},
+  {matches[8],4,uint16_t(expression_action::one_name),0,{},false,true,0},
+  {matches[9],4,uint16_t(expression_action::bank_two_names),0,{},false,true,0}
 };
 constexpr semantic_description meaning{inputs,2,clauses,sizeof(clauses)/sizeof(*clauses),command_key,ckit::fact_domain::semantic};
 } // namespace
-bool native_chart_query(object_query q) noexcept {return q>=object_query::chart_begin&&q<=object_query::chart_extend;}
+bool native_chart_query(object_query q) noexcept {return q>=object_query::chart_begin&&q<=object_query::chart_checkpoint;}
 uint8_t native_chart_command_names(object_query q) noexcept {
-  return q==object_query::chart_begin||q==object_query::chart_finish||q==object_query::chart_extend?2:native_chart_query(q)?1:0;
+  return q==object_query::chart_begin||q==object_query::chart_finish||q==object_query::chart_extend||
+    q==object_query::chart_checkpoint?2:native_chart_query(q)?1:0;
 }
 const char* native_chart_command_name(object_query q) noexcept {
   switch(q){
@@ -119,6 +133,8 @@ const char* native_chart_command_name(object_query q) noexcept {
     case object_query::chart_finish:return "chart_finish";
     case object_query::chart_end:return "chart_end";
     case object_query::chart_extend:return "chart_extend";
+    case object_query::chart_port_quote:return "chart_port_quote";
+    case object_query::chart_checkpoint:return "chart_checkpoint";
     default:return "invalid_native_chart_command";
   }
 }
@@ -131,6 +147,8 @@ const char* native_chart_command_signature(object_query q) noexcept {
     case object_query::chart_finish:return "expected chart_finish(OUT, SESSION)";
     case object_query::chart_end:return "expected chart_end(SESSION)";
     case object_query::chart_extend:return "expected chart_extend(SESSION, SOURCE)";
+    case object_query::chart_port_quote:return "expected chart_port_quote(SESSION, SOURCE_SLOT, SOURCE_GENERATION, PARENT, CLADE, WORK)";
+    case object_query::chart_checkpoint:return "expected chart_checkpoint(OUT, SESSION)";
     default:return "invalid native chart command";
   }
 }
@@ -140,7 +158,7 @@ ckit::grammar::status recognize_native_chart_command(ckit::context& context,size
   const token_stream lexical_stream{&lexical,count,lexical_token};syntax_matches targeted{};
   const auto prefix=match(keywords,lexical_stream,0,count,targeted);
   if(prefix!=status::matched)return prefix;
-  if(targeted.count!=1||!targeted.matches[0].id||targeted.matches[0].id>7)return status::invalid;
+  if(targeted.count!=1||!targeted.matches[0].id||targeted.matches[0].id>sizeof(prefixes)/sizeof(*prefixes))return status::invalid;
   out={};out.query=object_query(uint64_t(object_query::chart_begin)+targeted.matches[0].id-1);
   out.problem=context.subject().source;
   original_arguments arguments{};
@@ -149,11 +167,13 @@ ckit::grammar::status recognize_native_chart_command(ckit::context& context,size
   const auto wrapper=context.owner().grammarlet(context.subject().handle,arguments.wrapper.index);
   argument_input input{&context,&arguments,lexical.raw(0),wrapper.first_token,wrapper.first_token+wrapper.token_count-1};
   const token_stream stream{&input,input.count(),argument_token};syntax_matches selected{};
-  const auto matched=match(syntax,stream,0,stream.count,selected,{argument_role,&input,2});
+  const auto& command_syntax=out.query==object_query::chart_port_quote?port_syntax:syntax;
+  const auto matched=match(command_syntax,stream,0,stream.count,selected,{argument_role,&input,2});
   if(matched!=status::matched)return matched==status::invalid||matched==status::exhausted?matched:status::native_error;
   if(selected.count!=1)return status::invalid;
   out.names=native_chart_command_names(out.query);
-  out.numbers=selected.matches[0].id==5?5:out.query==object_query::chart_advance||out.query==object_query::chart_frontier?1:0;
+  out.numbers=selected.matches[0].id==5||out.query==object_query::chart_port_quote?5:
+    out.query==object_query::chart_advance||out.query==object_query::chart_frontier?1:0;
   if(arguments.count!=size_t(out.names+out.numbers))return status::invalid;
   for(size_t i=0;i<arguments.count;++i){const auto& capture=selected.matches[0].captures[i];
     if(!capture.present||capture.begin!=2+2*i||capture.end!=capture.begin+1)return status::invalid;

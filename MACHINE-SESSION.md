@@ -127,6 +127,30 @@ after rebuilding: an existing resident process keeps its original executable.
 Reload supported saved inputs/checkpoints under their normal compatibility
 rules; in-memory handles and request IDs do not transfer to the new process.
 
+The shared Source optimizer uses this protocol to keep one merger and chart
+authority across checked endpoints from multiple private SPR workers.
+[Shared Source optimizer](tools/larch3_shared/README.md)
+
+`chart_port_quote(SESSION, SOURCE_SLOT, SOURCE_GENERATION, PARENT, CLADE, WORK)`
+queries one proper physical port of the session's current exact Source chart.
+It checks the Source handle before reading the group. The returned
+`through_total` is exact when `exact=1` and both `inside_complete` and
+`outside_complete` are set. `through_available=1` with `exact=0` is an
+attained upper bound when the work allowance stops a partial scan. The query
+uses temporary budgeted storage for numeric rows. Its receipt reports
+`outside_context_edges_retained=0`. The resident chart stays available for
+further repair. See [live grammar target control](tools/larch3_shared/README.md#live-grammar-targets).
+
+`chart_checkpoint(OUT, SESSION)` materializes an owned TREE from the current
+exact Source chart. It verifies Source membership, whole TOTAL, and actual UA.
+Each adopted Source binding grants one admitted checkpoint attempt. The
+operation consumes cumulative chart work and uses the existing working and
+output reservations. The owner remains available for `chart_extend`, and the
+terminal `chart_finish` allowance remains available. The response sets
+`checkpoint_admitted` for an admitted attempt and uses the `last_finish_*`
+fields for the resulting checked materialization. A duplicate attempt and a
+request while repair is pending refuse before materialization.
+
 ## Productive SPR edit engine
 
 Launch with `--spr-engine grammar` to use typed production rewrites for
@@ -148,6 +172,11 @@ Successful grammar checkpoints report `spr_engine=grammar`, `grammar_trials`,
 report `productive_engine=grammar` and the corresponding `productive_grammar_*`
 counters. Trials have passed exact candidate revalidation. Commits count
 accepted grammar edits. The neutral counter tracks their equal-score subset.
+
+`--spr-region-root ID` specializes a productive checkpoint on a checked TREE
+to one proper named clade. Use `--spr-normalize-zero off` to preserve the
+attachment. The checkpoint reports the initial and resulting carrier, leaf
+count, and scoped convergence alongside its verified whole score.
 
 ## RS construction and full-line requests
 

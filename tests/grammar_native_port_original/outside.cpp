@@ -18,10 +18,33 @@ void row_checks(harness& h,native_grammar_outside& outside,const port_oracle& tr
  NC_CHECK(!outside.copy_profile(0,0,nullptr,1,copied,err)&&copied==777);GP_CALL(outside.copy_profile(0,count,nullptr,0,copied,err));NC_CHECK(!copied);
  native_grammar_outside_row row{};GP_CALL(outside.inspect_row(0,row,err));uint64_t edge=999;copied=777;NC_CHECK(!outside.copy_context_edges(0,row.context_edges+1,&edge,1,copied,err)&&edge==999&&copied==777);GP_CALL(outside.copy_context_edges(0,row.context_edges,nullptr,0,copied,err));NC_CHECK(!copied);
 }
+void score_only_checks(harness& h,native_grammar_outside& with_context,const port_oracle& truth,
+                       const native_grammar_outside_report& original){
+ auto& err=h.err;
+ memory_budget owner{32*mib};native_grammar_outside outside;native_grammar_outside_report report{};
+ auto limits=outside_limits();limits.retain_context_edges=false;limits.max_context_edges=1;
+ GP_CALL(outside.initialize(h.source,h.source,h.inside,{1,0},owner,h.scratch,limits,report,err));
+ NC_CHECK(original.context_edges_retained&&original.context_edges>limits.max_context_edges);
+ NC_CHECK(report.completed&&!report.context_edges_retained&&!report.context_edges);
+ NC_CHECK(report.rows==original.rows&&report.target_rows==original.target_rows&&report.products==original.products);
+ NC_CHECK(report.deduplicated==original.deduplicated&&report.mask_cells==original.mask_cells&&report.work<original.work);
+ dag_fitch_chart_pattern_descriptor desc[max_sites]{};const auto count=patterns(h.inside,desc,err);
+ for(size_t c=0;c<truth.candidate_count;++c){
+  uint8_t masks[max_sites]{};compressed_masks(truth.candidates[c].profile,desc,count,masks);
+  const auto baseline=truth.candidates[c].profile.base;native_grammar_outside_query a{},b{};
+  GP_CALL(with_context.query(h.source,h.source,h.inside,baseline,masks,count,a,err));
+  GP_CALL(outside.query(h.source,h.source,h.inside,baseline,masks,count,b,err));
+  NC_CHECK(a.exact&&b.exact&&b.lower_bound==a.lower_bound&&b.upper_bound==a.upper_bound&&b.row==a.row);
+ }
+ native_grammar_outside_row row{};GP_CALL(outside.inspect_row(0,row,err));NC_CHECK(!row.context_edges);
+ uint64_t edge=999;size_t copied=777;
+ NC_CHECK(!outside.copy_context_edges(0,0,&edge,1,copied,err)&&err.code==errc::unsupported&&edge==999&&copied==777);
+ outside.reset();NC_CHECK(!owner.current()&&!h.scratch.current());
+}
 void exact_cases(){
  for(unsigned kind=0;kind<3;++kind){stage="outside-independent-whole-cases";harness h{kind==1?coherent_outside():weighted_outside(kind==2)};auto& err=h.err;const auto original=fingerprint(h.source);const auto truth=enumerate_port(h.f,{1,0});NC_CHECK(truth.context_count==2&&truth.candidate_count==2);
   NC_CHECK(truth.whole.minimum==(kind==2?6u:7u));if(kind==1)NC_CHECK(truth.whole.independent_site_minimum==6);else{NC_CHECK(truth.candidates[0].profile.base==3&&truth.candidates[1].profile.base==3);bool seven=false,nine=false;for(size_t c=0;c<2;++c){seven|=truth.candidates[c].minimum==7;nine|=truth.candidates[c].minimum==9;}NC_CHECK(seven&&nine);if(kind==2)for(size_t c=0;c<2;++c)NC_CHECK((truth.candidates[c].minimum<6?truth.candidates[c].minimum:6)==6);}
-  memory_budget owner{32*mib};native_grammar_outside outside;native_grammar_outside_report report{};GP_CALL(outside.initialize(h.source,h.source,h.inside,{1,0},owner,h.scratch,outside_limits(),report,err));NC_CHECK(report.completed&&report.initialized&&report.original_columns==h.f.sites());row_checks(h,outside,truth,report);NC_CHECK(fingerprint(h.source)==original&&!h.scratch.current());outside.reset();NC_CHECK(!owner.current());
+  memory_budget owner{32*mib};native_grammar_outside outside;native_grammar_outside_report report{};GP_CALL(outside.initialize(h.source,h.source,h.inside,{1,0},owner,h.scratch,outside_limits(),report,err));NC_CHECK(report.completed&&report.initialized&&report.original_columns==h.f.sites());row_checks(h,outside,truth,report);score_only_checks(h,outside,truth,report);NC_CHECK(fingerprint(h.source)==original&&!h.scratch.current());outside.reset();NC_CHECK(!owner.current());
  }
 }
 void caps_and_cancel(){

@@ -29,7 +29,11 @@ struct workspace::native_chart_session_owner {
   dag_fitch_chart_extension_limits extension_policy{};
   memory_budget controller,scratch;
   resident_native_dag_chart_report last{};
-  bool finish_attempted{},poisoned{};
+  struct checked_publication {
+    object_handle output{},source{};
+    uint64_t total{},ua{};
+  } checked;
+  bool finish_attempted{},checkpoint_attempted{},poisoned{};
   dag_fitch_chart value;
   native_chart_session_owner(uint64_t bytes,uint64_t query) noexcept:controller{bytes},scratch{query}{}
 };
@@ -90,16 +94,17 @@ bool workspace::describe_native_chart_session(resident_native_chart_session_repo
   r.family_lower_bound=r.operation.chart.lower_bound;r.relaxed_lower_bound=r.operation.chart.relaxed_lower_bound;
   r.native_upper_bound_available=valid_certificate&&r.operation.chart.witness_available;
   r.native_upper_bound=r.operation.chart.best_score;r.finish_attempted=owner.finish_attempted;
-  r.checked_upper_bound_available=owner.last.published&&owner.last.verified;
+  r.checkpoint_attempted=owner.checkpoint_attempted;
+  r.checked_upper_bound_available=owner.checked.output.owner==this;
   if(r.checked_upper_bound_available){
-    r.checked_upper_bound=owner.last.verification.score;r.checked_ua=owner.last.verification.ua_score;
-    r.checked_output_slot=owner.last.output_slot;r.checked_output_generation=owner.last.output_generation;
-    r.checked_source_slot=owner.last.source_slot;r.checked_source_generation=owner.last.source_generation;
+    r.checked_upper_bound=owner.checked.total;r.checked_ua=owner.checked.ua;
+    r.checked_output_slot=owner.checked.output.slot;r.checked_output_generation=owner.checked.output.generation;
+    r.checked_source_slot=owner.checked.source.slot;r.checked_source_generation=owner.checked.source.generation;
     if(r.checked_output_slot<16){const auto& output=objects_[r.checked_output_slot];
       r.checked_witness_current=output.value&&output.generation==r.checked_output_generation;
-      if(r.checked_witness_current&&output.private_budget)r.operation.output=observed(*output.private_budget);
+      if(r.operation.published&&r.checked_witness_current&&output.private_budget)r.operation.output=observed(*output.private_budget);
     }
-    if(!r.checked_witness_current)r.operation.output.current_bytes=0;
+    if(r.operation.published&&!r.checked_witness_current)r.operation.output.current_bytes=0;
   }
   r.operation.attempted=false;r.operation.total_ns=0;report=r;return true;
 }
@@ -199,7 +204,10 @@ bool workspace::extend_native_chart_session(native_chart_session_handle handle,o
     if(!owner.value.is_graph_basis_for(*source,*source)){
       owner.value.reset();owner.poisoned=true;accepted=false;
       fail(err,errc::invalid_graph,0,"native chart extension did not bind its adopted Source");
-    }else owner.source=proposed;
+    }else{
+      owner.source=proposed;
+      if(previous.slot!=proposed.slot||previous.generation!=proposed.generation)owner.checkpoint_attempted=false;
+    }
   }
   const auto cause=err;owner.last.chart=progress;error observation{};
   if(!describe_native_chart_session(report,observation)){err=observation;return false;}
@@ -217,6 +225,114 @@ bool workspace::inspect_native_chart_node(native_chart_session_handle handle,uin
   err={};if(!valid_native_chart_session(handle,err))return false;
   if(native_chart_session_->poisoned)return fail(err,errc::invalid_graph,0,"native chart certificate is invalid");
   return native_chart_session_->value.inspect_node(node,report,err);
+}
+bool workspace::quote_native_chart_port(native_chart_session_handle handle,uint64_t slot,uint64_t generation,
+    native_grammar_port port,uint64_t max_work,resident_native_chart_port_report& report,error& err) const noexcept {
+  using stop_kind=native_grammar_outside_stop;
+  report={};report.port=port;err={};
+  struct elapsed {resident_native_chart_port_report& report;uint64_t began{clock_ns()};
+    ~elapsed(){report.total_ns=clock_ns()-began;}} time{report};
+  if(!valid_native_chart_session(handle,err)){report.stop=stop_kind::invalid;return false;}
+  const auto& current=*native_chart_session_;
+  report.source_slot=current.source.slot;report.source_generation=current.source.generation;
+  report.session_generation=handle.generation;
+  if(slot!=current.source.slot||generation!=current.source.generation){
+    report.stop=stop_kind::stale;return fail(err,errc::invalid_graph,generation,"chart port quote Source binding is stale");}
+  if(!max_work||max_work==__UINT64_MAX__||!options_.max_node_site_work){
+    report.stop=stop_kind::invalid;return fail(err,errc::invalid_graph,max_work,"chart port quote requires finite positive work");}
+  report.work_limit=max_work<options_.max_node_site_work?max_work:options_.max_node_site_work;
+  const auto* source=graph_view(current.source,err);
+  const auto& chart=current.value;dag_fitch_chart_metrics frame{};
+  if(!source||current.poisoned||!chart.inspect(frame,err)||!frame.initialized||!frame.completed||!frame.optimal||
+      frame.extension.pending||!chart.is_pattern_basis_for(*source,*source)||
+      port.parent>=source->nodes.size()||source->nodes[port.parent].kind!=node_kind::inner||port.clade==__UINT64_MAX__){
+    report.stop=stop_kind::unsupported;
+    return fail(err,errc::unsupported,port.parent,"chart port quote requires a current exact chart and a proper Source group");}
+  const auto stop=cancellation(options_);
+  const auto debit=[&](uint64_t units) noexcept {
+    if(stop.stop_requested()){
+      report.stop=stop_kind::cancelled;return fail(err,errc::resource_limit,report.work,"chart port quote cancelled");}
+    if(units>report.work_limit-report.work){report.stop=stop_kind::work_limit;return false;}
+    report.work+=units;return true;
+  };
+  const auto& parent=source->nodes[port.parent];
+  for(uint64_t i=0;i<parent.outgoing_count;++i){
+    if(!debit(1))return report.stop==stop_kind::work_limit;
+    const auto edge=source->outgoing[parent.outgoing_begin+i];const auto& choice=source->edges[edge];
+    if(choice.clade!=port.clade)continue;
+    if(!report.alternatives){report.first_child=choice.child;report.first_edge=edge;}
+    ++report.alternatives;
+  }
+  if(!report.alternatives){report.stop=stop_kind::unsupported;
+    return fail(err,errc::unsupported,port.clade,"chart port quote group is absent");}
+  if(report.work==report.work_limit){report.stop=stop_kind::work_limit;return true;}
+  uint64_t extra{};
+  if(!options_.score_bytes||!options_.working_bytes||
+      !checked_add(options_.score_bytes,options_.working_bytes,extra)||
+      !checked_add(reserved_bytes(),extra,report.reserved_bytes)||!admission(extra,false,err)){
+    report.stop=stop_kind::memory_limit;
+    if(err.code==errc::none)fail(err,errc::resource_limit,0,"chart port quote transient providers exceed limits");
+    return false;
+  }
+  memory_budget owner{options_.score_bytes},scratch{options_.working_bytes};
+  struct budgets {resident_native_chart_port_report& report;memory_budget& owner;memory_budget& scratch;
+    ~budgets(){report.owner=observed(owner);report.scratch=observed(scratch);}} memory{report,owner,scratch};
+  native_grammar_outside outside;
+  native_grammar_outside_limits limits{};
+  limits.max_work=report.work_limit-report.work;limits.max_rows=4096;
+  limits.retain_context_edges=false;
+  const auto& chart_limits=current.policy.limits;
+  if(chart_limits.max_nodes<limits.max_nodes)limits.max_nodes=chart_limits.max_nodes;
+  if(chart_limits.max_edges<limits.max_edges)limits.max_edges=chart_limits.max_edges;
+  if(chart_limits.max_patterns<limits.max_patterns)limits.max_patterns=chart_limits.max_patterns;
+  if(chart_limits.max_combinations<limits.max_products)limits.max_products=chart_limits.max_combinations;
+  const bool built=outside.initialize(*source,*source,chart,port,owner,scratch,limits,report.outside,err,stop);
+  report.work+=report.outside.work;report.stop=report.outside.stop;
+  report.outside_complete=built&&report.outside.completed;
+  if(!built||!report.outside_complete)return built;
+  buffer<uint8_t> masks{scratch,true};
+  if(!masks.resize(size_t(frame.patterns),err)){report.stop=stop_kind::memory_limit;return false;}
+  const auto bad_profile=[&]() noexcept {
+    report.stop=stop_kind::invalid;report.through_available=false;return false;
+  };
+  for(uint64_t i=0;i<parent.outgoing_count;++i){
+    if(!debit(1))return report.stop==stop_kind::work_limit;
+    const auto& choice=source->edges[source->outgoing[parent.outgoing_begin+i]];
+    if(choice.clade!=port.clade)continue;
+    dag_fitch_chart_node_metrics node{};
+    if(!chart.inspect_node(choice.child,node,err))return bad_profile();
+    if(!node.frontier_complete||!node.frontier_rows){report.stop=stop_kind::unsupported;report.through_available=false;
+      return fail(err,errc::unsupported,choice.child,"chart port quote inside frontier is incomplete");}
+    for(uint64_t j=0;j<node.frontier_rows;++j){
+      if(!debit(1))return report.stop==stop_kind::work_limit;
+      dag_fitch_chart_frontier_row row{};
+      if(!chart.inspect_frontier(choice.child,j,row,err))return bad_profile();
+      for(uint64_t first=0;first<frame.patterns;){
+        dag_fitch_chart_profile_cell cells[native_chart_page_patterns]{};
+        const auto rest=frame.patterns-first;
+        const auto count=rest<native_chart_page_patterns?size_t(rest):size_t(native_chart_page_patterns);
+        if(!debit(count))return report.stop==stop_kind::work_limit;
+        size_t copied{};
+        if(!chart.copy_profile(choice.child,j,first,cells,count,copied,err))return bad_profile();
+        if(copied!=count){fail(err,errc::invalid_graph,first,"chart port quote copied an incomplete profile");return bad_profile();}
+        for(size_t k=0;k<count;++k)masks[size_t(first)+k]=cells[k].mask;
+        first+=count;
+      }
+      native_grammar_outside_query value{};
+      const bool queried=outside.query(*source,*source,chart,row.baseline,masks.data(),masks.size(),
+                                       value,err,stop,report.work_limit-report.work);
+      report.work+=value.work;report.stop=value.stop;
+      if(!queried){report.through_available=false;return false;}
+      if(value.upper_available&&(!report.through_available||value.upper_bound<report.through_total)){
+        if(value.upper_bound<frame.best_score){
+          fail(err,errc::invalid_graph,value.upper_bound,"chart port quote is below the exact Source optimum");return bad_profile();}
+        report.through_total=value.upper_bound;report.through_available=true;
+      }
+      if(!value.complete)return true;
+      ++report.inside_rows;
+    }
+  }
+  report.inside_complete=true;report.exact=report.through_available;return true;
 }
 bool workspace::summarize_native_chart_part(object_handle part,native_chart_session_handle handle,
     const native_chart_frontier_summary_limits& requested,resident_native_chart_part_summary_report& report,
@@ -266,10 +382,25 @@ bool workspace::inspect_native_chart_frontier(native_chart_session_handle handle
 }
 bool workspace::finish_native_chart_session(const char* name,native_chart_session_handle handle,object_handle& result,
     resident_native_chart_session_report& report,error& err) noexcept {
+  return materialize_native_chart_session(name,handle,result,report,false,err);
+}
+bool workspace::checkpoint_native_chart_session(const char* name,native_chart_session_handle handle,object_handle& result,
+    resident_native_chart_session_report& report,error& err) noexcept {
+  return materialize_native_chart_session(name,handle,result,report,true,err);
+}
+bool workspace::materialize_native_chart_session(const char* name,native_chart_session_handle handle,object_handle& result,
+    resident_native_chart_session_report& report,bool checkpoint,error& err) noexcept {
   err={};if(!valid_native_chart_session(handle,err)||!describe_native_chart_session(report,err))return false;
   auto& owner=*native_chart_session_;
-  if(owner.finish_attempted)return fail(err,errc::resource_limit,0,"native chart finish attempt already spent");
-  if(!owner.policy.max_outputs)return fail(err,errc::unsupported,0,"score-only native chart cannot finish");
+  auto& attempted=checkpoint?owner.checkpoint_attempted:owner.finish_attempted;
+  if(attempted)return fail(err,errc::resource_limit,0,checkpoint?
+      "native chart checkpoint attempt already spent on this Source":"native chart finish attempt already spent");
+  if(!owner.policy.max_outputs)return fail(err,errc::unsupported,0,checkpoint?
+      "score-only native chart cannot checkpoint":"score-only native chart cannot finish");
+  const auto& chart=report.operation.chart;
+  if(checkpoint&&(!chart.terminal||!chart.completed||!chart.optimal||!report.family_lower_bound_available||
+      !report.native_upper_bound_available||report.family_lower_bound!=report.native_upper_bound))
+    return fail(err,errc::invalid_graph,0,"native chart checkpoint needs an exact current Source");
   uint32_t slot{};if(!graph_slot(name,slot,err))return false;
   if(!options_.working_bytes||!options_.output_bytes||!options_.tile_sites)
     return fail(err,errc::resource_limit,0,"native chart finish needs positive witness/output/tile limits");
@@ -277,7 +408,7 @@ bool workspace::finish_native_chart_session(const char* name,native_chart_sessio
   if(!checked_add(options_.working_bytes,options_.output_bytes,extra)||!checked_add(reserved_bytes(),extra,reservation))
     return fail(err,errc::overflow,0,"native chart finish reservation overflows");
   if(!admission(extra,false,err))return false;
-  owner.finish_attempted=true;resident_native_dag_chart_report attempt{};const auto started=clock_ns();
+  attempted=true;resident_native_dag_chart_report attempt{};const auto started=clock_ns();
   attempt.policy=owner.policy;attempt.policy.limits.cancellation=cancellation(options_);attempt.chart=report.operation.chart;
   attempt.source_slot=owner.source.slot;attempt.source_generation=owner.source.generation;
   attempt.reserved_bytes=reservation;attempt.attempted=true;
@@ -291,7 +422,8 @@ bool workspace::finish_native_chart_session(const char* name,native_chart_sessio
       return fail(err,errc::resource_limit,0,"native chart has no coherent root witness");
     const auto* source=graph_view(owner.source,err);if(!source)return false;
     if(!build_native_chart_witness(*source,owner.value,owner.scratch,working,output,attempt,false,err)||stopped())return false;
-    publish_native_chart_output(name,slot,output,result,attempt);return true;
+    publish_native_chart_output(name,slot,output,result,attempt);
+    owner.checked={result,owner.source,attempt.verification.score,attempt.verification.ua_score};return true;
   }();
   const auto cause=err;if(!attempt.published)output.clear();
   attempt.working=observed(working);attempt.controller=observed(owner.controller);attempt.scratch=observed(owner.scratch);
@@ -301,7 +433,8 @@ bool workspace::finish_native_chart_session(const char* name,native_chart_sessio
   }
   owner.last=attempt;error observation{};
   if(!describe_native_chart_session(report,observation)){err=observation;return false;}
-  report.finish_admitted=true;report.operation.attempted=true;report.operation.reserved_bytes=reservation;
+  report.finish_admitted=!checkpoint;report.checkpoint_admitted=checkpoint;
+  report.operation.attempted=true;report.operation.reserved_bytes=reservation;
   report.operation.total_ns=attempt.total_ns;err=cause;return accepted;
 }
 bool workspace::end_native_chart_session(native_chart_session_handle handle,resident_native_chart_session_report& report,error& err) noexcept {

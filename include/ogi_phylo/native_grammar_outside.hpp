@@ -12,6 +12,7 @@ struct native_grammar_outside_limits {
   // Rows include every ancestor/target frontier; context slots accumulate even
   // when a cheaper duplicate supersedes an earlier supporting context.
   uint64_t max_context_edges{10000000};
+  bool retain_context_edges{true};
 };
 struct native_grammar_outside_report {
   native_grammar_outside_stop stop{native_grammar_outside_stop::none};
@@ -21,6 +22,7 @@ struct native_grammar_outside_report {
   uint64_t queries{},query_work{},copy_bytes{},owner_current_bytes{},owner_peak_bytes{};
   uint64_t scratch_current_bytes{},scratch_peak_bytes{},total_ns{};
   bool attempted{},initialized{},completed{},cancelled{};
+  bool context_edges_retained{};
 };
 struct native_grammar_outside_row {uint64_t ordinal{},baseline{},context_edges{};};
 struct native_grammar_outside_query {
@@ -38,8 +40,10 @@ struct native_grammar_outside_query {
 //
 // Ancestor-cone reverse DP enumerates coherent exterior topology profiles. For
 // equal complete masks only the cheapest aggregate baseline/context is retained.
-// Supporting contexts are owned lists of actual Source edge IDs, excluding the
-// entire target group/descendants. Each is one coherent physical context.
+// By default, supporting contexts are owned lists of actual Source edge IDs,
+// excluding the entire target group/descendants. Each is one coherent physical
+// context. Disabling RETAIN_CONTEXT_EDGES skips provenance, preserving numeric
+// rows and prices. CONTEXT_EDGES is zero and edge copies are unsupported.
 // Exactness requires completed enumeration. Work/product/row/context caps return
 // true with explicit incomplete status; cancellation, allocation and invalid/
 // stale inputs return false. Partial rows support attained UB; partial LB is 0.

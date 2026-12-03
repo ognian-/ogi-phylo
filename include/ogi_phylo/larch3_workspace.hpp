@@ -3131,6 +3131,7 @@ struct workspace_options {
   uint64_t spr_numeric_source_records{1000000},spr_numeric_source_bytes{uint64_t{64}<<20},spr_numeric_source_work{1000000000};
   bool spr_productive_optimizer{};
   radius_spr_optimizer_options spr_optimizer{};
+  uint64_t spr_region_root{spr_no_id};
   spr_whole_consumer spr_publications{};
   ::ogi_phylo::larch3::grammar_union_trace* grammar_union_trace{};
   // Optional synchronous productive private-commit diagnostics, after joined exact
@@ -3300,6 +3301,8 @@ class workspace {
   uint64_t native_chart_session_peak_bytes() const noexcept;
   bool valid_native_chart_session(native_chart_session_handle,error&) const noexcept;
   bool describe_native_chart_session(resident_native_chart_session_report&,error&) const noexcept;
+  bool materialize_native_chart_session(const char*,native_chart_session_handle,object_handle&,
+      resident_native_chart_session_report&,bool checkpoint,error&) noexcept;
   static void classify_native_chart_report(resident_native_dag_chart_report&) noexcept;
   bool build_native_chart_witness(const graph&,dag_fitch_chart&,memory_budget&,memory_budget&,
       detail::staged_graph_output&,resident_native_dag_chart_report&,bool retire_chart,error&) noexcept;
@@ -3650,6 +3653,15 @@ class workspace {
                                  dag_fitch_chart_node_metrics&,error&) const noexcept;
   bool inspect_native_chart_frontier(native_chart_session_handle,uint64_t node,uint64_t row_start,
       uint64_t row_count,uint64_t pattern_start,uint64_t pattern_count,native_chart_frontier_page&,error&) const noexcept;
+  // Read only, on the explicitly expected session Source handle. Uses a
+  // separate transient numerical allowance; the retained chart is unchanged.
+  bool quote_native_chart_port(native_chart_session_handle,uint64_t source_slot,uint64_t source_generation,
+      native_grammar_port,uint64_t max_work,resident_native_chart_port_report&,error&) const noexcept;
+  // An exact checked witness for the current Source without spending finish.
+  // Each adopted Source binding grants one admitted checkpoint attempt. Chart
+  // work and workspace memory remain subject to the existing lifetime caps.
+  bool checkpoint_native_chart_session(const char*,native_chart_session_handle,object_handle&,
+                                       resident_native_chart_session_report&,error&) noexcept;
   bool finish_native_chart_session(const char*,native_chart_session_handle,object_handle&,
                                    resident_native_chart_session_report&,error&) noexcept;
   bool end_native_chart_session(native_chart_session_handle,resident_native_chart_session_report&,error&) noexcept;

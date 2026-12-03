@@ -157,6 +157,7 @@ void usage(FILE* out) {
     "  --spr-neutral-cohort-reuse on|off   productive opt-in: after the seeded first choice, try eligible remaining cohort representatives once in cohort index order; changes trajectory (default off).\n"
     "    pulses=0 keeps strict defaults, steps=1 equal-TOTAL edit/pulse, pairs=1000000 cumulative, seed=2718.\n"
     "    Seeds admit all uint64 values. Strict pulse gains resume full strict scans; all edits share commit/source/pair/work/time caps.\n"
+    "  --spr-region-root N    productive checkpoint inside a proper TREE node with fixed exterior; requires zero normalization off.\n"
     "  --spr-progress-every N   stderr after each N actual productive commits; 0/default disables. Final owned PB capture stays separate.\n"
     "  --spr-optimizer-baseline events|tiled --spr-optimizer-neighborhood changed|full\n"
     "  --spr-new-graft-tail on|off   one frozen new-graft generation after each pass (default off)\n"
@@ -683,6 +684,9 @@ int main(int argc, char** argv) {
     } else if (!strcmp(key,"--spr-optimizer-time-ms")) {
       if(!number(value,numeric)||numeric>__UINT64_MAX__/1000000){usage(stderr);return 2;}
       options.spr_optimizer.max_scan_ns=numeric*1000000;
+    } else if (!strcmp(key,"--spr-region-root")) {
+      if(!number(value,numeric)||numeric==spr_no_id){usage(stderr);return 2;}
+      options.spr_region_root=numeric;
     } else if (!strcmp(key,"--spr-progress-every")) {
       if(!number(value,numeric)||numeric==__UINT64_MAX__){usage(stderr);return 2;}
       progress_every=numeric;

@@ -22,6 +22,20 @@ const char* stop_name(dag_fitch_chart_stop stop) noexcept {
     case dag_fitch_chart_stop::unsupported:return "unsupported";
   }return "invalid";
 }
+const char* stop_name(native_grammar_outside_stop stop) noexcept {
+  switch(stop){
+    case native_grammar_outside_stop::none:return "none";
+    case native_grammar_outside_stop::work_limit:return "work_limit";
+    case native_grammar_outside_stop::product_limit:return "product_limit";
+    case native_grammar_outside_stop::row_limit:return "row_limit";
+    case native_grammar_outside_stop::context_limit:return "context_limit";
+    case native_grammar_outside_stop::memory_limit:return "memory_limit";
+    case native_grammar_outside_stop::cancelled:return "cancelled";
+    case native_grammar_outside_stop::invalid:return "invalid";
+    case native_grammar_outside_stop::unsupported:return "unsupported";
+    case native_grammar_outside_stop::stale:return "stale";
+  }return "invalid";
+}
 struct field {const char* name;uint64_t value;};
 }
 bool write_native_chart_session_response(FILE* output,const char* verb,const char* name,
@@ -56,6 +70,7 @@ bool write_native_chart_session_response(FILE* output,const char* verb,const cha
     {"checked_output_slot",r.checked_output_slot},{"checked_output_generation",r.checked_output_generation},
     {"checked_source_slot",r.checked_source_slot},{"checked_source_generation",r.checked_source_generation},
     {"finish_attempted",r.finish_attempted},{"finish_admitted",r.finish_admitted},
+    {"checkpoint_attempted",r.checkpoint_attempted},{"checkpoint_admitted",r.checkpoint_admitted},
     {"last_finish_published",o.published},{"last_finish_verified",o.verified},{"last_finish_total",o.verification.score},
     {"last_finish_actual_ua",o.verification.ua_score},{"last_finish_source_verified",o.source_verified},
     {"cancelled",o.cancelled||m.cancelled},{"current_node",m.current_node},{"current_pattern",m.current_pattern},
@@ -74,6 +89,29 @@ bool write_native_chart_session_response(FILE* output,const char* verb,const cha
     {"working_peak_bytes",o.working.peak_bytes},{"output_limit_bytes",o.output.limit_bytes},
     {"output_current_bytes",o.output.current_bytes},{"output_peak_bytes",o.output.peak_bytes},
     {"reserved_bytes",o.reserved_bytes},{"operation_ns",o.total_ns}
+  };
+  for(const auto& f:fields)if(!row.u64(f.name,f.value))return false;
+  return row.finish()&&(accepted||fflush(output)==0);
+}
+bool write_native_chart_port_response(FILE* output,const char* name,const resident_native_chart_port_report& r,
+    bool accepted,const error& problem) noexcept {
+  ogi::io::stdio_row row{output};
+  if(!row.begin("chart_port_quote",name)||fprintf(output," stop=%s bound_scope=current_source_through_port",
+       stop_name(r.stop))<0)return false;
+  const field fields[]{
+    {"accepted",accepted},{"code",uint64_t(problem.code)},{"offset",problem.offset},
+    {"source_slot",r.source_slot},{"source_generation",r.source_generation},{"session_generation",r.session_generation},
+    {"port_parent",r.port.parent},{"port_clade",r.port.clade},
+    {"first_child",r.first_child},{"first_edge",r.first_edge},{"alternatives",r.alternatives},
+    {"patterns",r.outside.patterns},{"original_columns",r.outside.original_columns},
+    {"outside_rows",r.outside.target_rows},{"outside_products",r.outside.products},
+    {"outside_context_edges",r.outside.context_edges},{"outside_context_edges_retained",r.outside.context_edges_retained},
+    {"outside_work",r.outside.work},
+    {"inside_rows",r.inside_rows},{"outside_complete",r.outside_complete},{"inside_complete",r.inside_complete},
+    {"through_available",accepted&&r.through_available},{"through_total",r.through_total},{"exact",accepted&&r.exact},
+    {"work",r.work},{"work_limit",r.work_limit},{"reserved_bytes",r.reserved_bytes},
+    {"owner_peak_bytes",r.owner.peak_bytes},{"scratch_peak_bytes",r.scratch.peak_bytes},
+    {"operation_ns",r.total_ns}
   };
   for(const auto& f:fields)if(!row.u64(f.name,f.value))return false;
   return row.finish()&&(accepted||fflush(output)==0);

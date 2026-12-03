@@ -35,6 +35,7 @@ struct native_grammar_outside::state {
     :source{&s},observations{&o},inside{&c},owner{&memory},limits{l},source_provider{s.memory},observation_provider{o.memory},patterns{memory},
       rows{memory},masks{memory},edges{memory},heads{memory},target{memory}{
     m.attempted=true;m.port=p;m.nodes=s.nodes.size();m.edges=s.edges.size();
+    m.context_edges_retained=l.retain_context_edges;
     source_root=s.root;observation_root=o.root;observation_nodes=o.nodes.size();
     observation_edges=o.edges.size();source_columns=s.reference_sequence.size;
     source_reference=s.reference_sequence;observation_reference=o.reference_sequence;
@@ -121,14 +122,16 @@ struct native_grammar_outside::state {
       if(same){existing=id;++m.deduplicated;if(baseline>=rows[size_t(id)].baseline)return true;break;}
     }
     if(existing==no&&rows.size()>=limits.max_rows){m.stop=native_grammar_outside_stop::row_limit;return false;}
-    context.clear();
-    if(ancestor!=no){const auto from=rows[size_t(ancestor)];
-      for(uint64_t i=0;i<from.edge_count;++i)
-        if(!append_context(context,edges[size_t(from.edges+i)],e,stop))return false;
+    if(limits.retain_context_edges){
+      context.clear();
+      if(ancestor!=no){const auto from=rows[size_t(ancestor)];
+        for(uint64_t i=0;i<from.edge_count;++i)
+          if(!append_context(context,edges[size_t(from.edges+i)],e,stop))return false;
+      }
+      for(size_t g=0;g<groups.size();++g)
+        if(!append_inside(options[selected[g]],context,stack,e,stop))return false;
+      if(continuation!=no&&!append_context(context,continuation,e,stop))return false;
     }
-    for(size_t g=0;g<groups.size();++g)
-      if(!append_inside(options[selected[g]],context,stack,e,stop))return false;
-    if(continuation!=no&&!append_context(context,continuation,e,stop))return false;
     if(!take(context.size()+profile.size()+1,e,stop))return false;
     const auto edge_begin=edges.size();uint64_t edge_end{};
     if(!checked_add(edge_begin,context.size(),edge_end)||edge_end>__SIZE_MAX__)
@@ -352,6 +355,8 @@ bool native_grammar_outside::copy_profile(uint64_t ordinal,uint64_t first,dag_fi
 bool native_grammar_outside::copy_context_edges(uint64_t ordinal,uint64_t first,uint64_t* edges,size_t capacity,size_t& copied,error& e) const noexcept {
   if(!state_||!state_->m.initialized||ordinal>=state_->target.size()||(!edges&&capacity))return fail(e,errc::invalid_graph,ordinal,"grammar outside context page is unavailable");
   const auto& s=*state_;if(!s.compatible(*s.source,*s.observations,*s.inside,e))return false;
+  if(!s.limits.retain_context_edges)
+    return fail(e,errc::unsupported,ordinal,"grammar outside context edges were not retained");
   const auto& row=s.rows[size_t(s.target[size_t(ordinal)])];
   if(first>row.edge_count)return fail(e,errc::invalid_graph,first,"grammar outside context offset is invalid");
   const auto remaining=row.edge_count-first;const auto count=remaining<capacity?size_t(remaining):capacity;

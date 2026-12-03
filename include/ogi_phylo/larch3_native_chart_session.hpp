@@ -2,6 +2,7 @@
 
 #include <ogi_phylo/larch3_native_dag_chart.hpp>
 #include <ogi_phylo/dag_fitch_chart_extension.hpp>
+#include <ogi_phylo/native_grammar_outside.hpp>
 
 namespace ogi_phylo::larch3 {
 class workspace;
@@ -37,6 +38,7 @@ struct resident_native_chart_session_report {
   uint32_t checked_output_slot{__UINT32_MAX__};uint64_t checked_output_generation{};
   uint32_t checked_source_slot{__UINT32_MAX__};uint64_t checked_source_generation{};
   bool active{},begun{},advanced{},ended{},finish_attempted{},finish_admitted{};
+  bool checkpoint_attempted{},checkpoint_admitted{};
   bool extension_attempted{},extended{};
   bool family_lower_bound_available{},native_upper_bound_available{};
   bool checked_upper_bound_available{},checked_witness_current{};
@@ -47,5 +49,19 @@ struct workspace_native_chart_row {
   dag_fitch_chart_metrics chart{};
   native_dag_chart_budget controller{},scratch{};
   bool finish_attempted{};
+};
+// One current physical child-clade port. THROUGH_TOTAL, when available,
+// is an attained bound in the through-port family. Exact requires both
+// the coherent outside frontier and all eligible inside rows to close.
+struct resident_native_chart_port_report {
+  native_grammar_port port{};
+  native_grammar_outside_stop stop{native_grammar_outside_stop::none};
+  uint32_t source_slot{__UINT32_MAX__};
+  uint64_t source_generation{},session_generation{};
+  uint64_t first_child{__UINT64_MAX__},first_edge{__UINT64_MAX__},alternatives{};
+  uint64_t work_limit{},work{},inside_rows{},through_total{},total_ns{},reserved_bytes{};
+  native_grammar_outside_report outside{};
+  native_dag_chart_budget owner{},scratch{};
+  bool through_available{},outside_complete{},inside_complete{},exact{};
 };
 } // namespace ogi_phylo::larch3

@@ -120,6 +120,9 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
   if(!operation.radius||!operation.pair_cap||!operation.packet_pairs||
      (!operation.productive&&!operation.max_completed_packets&&!operation.max_scan_ns))
     return fail(err,errc::invalid_graph,0,"SPR checkpoint needs positive radius/CAP/PACKET and a packet limit or soft budget");
+  const auto region=options_.spr_region_root;
+  if(region!=spr_no_id&&(!operation.productive||operation.optimizer.normalize_zero_edges))
+    return fail(err,errc::unsupported,region,"regional SPR needs productive search with zero normalization disabled");
   if(!operation.max_commits)
     return fail(err,errc::invalid_graph,0,"SPR checkpoint max_commits must be positive");
   if(!operation.productive&&(operation.optimizer.neutral_pulses||operation.optimizer.max_radius||operation.optimizer.wide_regions))
@@ -226,6 +229,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       radius_spr_optimizer_job productive{};productive.working=&main;productive.algorithm=job.algorithm;
       productive.operation=operation.optimizer;productive.lanes=source_lanes;productive.lane_count=options_.workers;
       productive.output=staged.value();productive.output_options=graph_options(staged.budget(),*source,options_);
+      if(region!=spr_no_id){productive.region_source=source;productive.region_root=region;}
       productive.accepted=options_.spr_optimizer_accepted;
       productive.accepted_context=options_.spr_optimizer_accepted_context;
       const bool optimized=executor.run_radius_spr_optimizer(productive,err);

@@ -154,6 +154,9 @@ void lifecycle(const char* path){
     native_chart_frontier_page empty{};
     SESSION_CHECK(ws.inspect_native_chart_frontier(session,1,0,1,0,1,empty,e)&&!empty.row_count);
     SESSION_CHECK(memory.allocation_count()==allocations&&ws.inspection_count()==inspection_count);
+    const object_handle sentinel{15,123,&ws};object_handle checkpoint=sentinel;
+    SESSION_CHECK(!ws.checkpoint_native_chart_session("checked",session,checkpoint,r,e));
+    SESSION_CHECK(same(checkpoint,sentinel)&&!r.checkpoint_attempted&&!r.checkpoint_admitted&&!r.finish_attempted);
     exact(ws,session,r);SESSION_CHECK(!r.checked_upper_bound_available);
     dag_fitch_chart_node_metrics equal_pairs{},crossed{};
     SESSION_CHECK(ws.inspect_native_chart_node(session,1,equal_pairs,e));
@@ -179,6 +182,18 @@ void lifecycle(const char* path){
     SESSION_CHECK(!ws.inspect_native_chart_frontier(session,11,0,1,0,1,page,e));
     SESSION_CHECK(!ws.inspect_native_chart_frontier(session,1,0,native_chart_page_profiles+1,0,1,page,e));
     const auto solved=r;SESSION_CHECK(ws.advance_native_chart_session(session,0,r,e));unchanged_work(solved,r);
+    SESSION_CHECK(!ws.checkpoint_native_chart_session("source",session,checkpoint,refused,e));
+    SESSION_CHECK(same(checkpoint,sentinel)&&!refused.checkpoint_attempted);
+    SESSION_CHECK(ws.checkpoint_native_chart_session("checked",session,checkpoint,r,e));
+    SESSION_CHECK(r.checkpoint_attempted&&r.checkpoint_admitted&&!r.finish_attempted&&!r.finish_admitted);
+    SESSION_CHECK(r.checked_witness_current&&r.checked_source_slot==source.slot&&r.checked_source_generation==source.generation);
+    SESSION_CHECK(r.checked_upper_bound==2&&r.checked_ua==0&&r.operation.source_verified);
+    SESSION_CHECK(r.operation.chart.work>solved.operation.chart.work);
+    checked_tree(ws,checkpoint);SESSION_CHECK(ws.drop_graph(checkpoint,e));
+    SESSION_CHECK(ws.inspect_native_chart_session(session,r,e)&&r.checkpoint_attempted&&!r.checked_witness_current);
+    const auto checked=r;object_handle another=sentinel;
+    SESSION_CHECK(!ws.checkpoint_native_chart_session("again",session,another,r,e));
+    SESSION_CHECK(same(another,sentinel)&&!r.checkpoint_admitted);unchanged_work(checked,r);
     object_handle winner{};
     SESSION_CHECK(!ws.finish_native_chart_session("source",session,winner,refused,e));
     SESSION_CHECK(ws.inspect_native_chart_session(session,r,e)&&!r.finish_attempted);
@@ -187,7 +202,7 @@ void lifecycle(const char* path){
     SESSION_CHECK(r.operation.source_verified&&r.operation.reassigned&&r.operation.verification.score==2);
     SESSION_CHECK(r.checked_upper_bound_available&&r.checked_upper_bound==2&&r.checked_ua==0&&r.checked_witness_current);
     checked_tree(ws,winner);SESSION_CHECK(fingerprint(*original)==original_hash);
-    const auto finished=r;const object_handle sentinel{15,123,&ws};object_handle untouched=sentinel;
+    const auto finished=r;object_handle untouched=sentinel;
     SESSION_CHECK(!ws.finish_native_chart_session("second_winner",session,untouched,r,e));
     SESSION_CHECK(same(untouched,sentinel));SESSION_CHECK(ws.inspect_native_chart_session(session,r,e));unchanged_work(finished,r);
     SESSION_CHECK(r.operation.materialization.work==finished.operation.materialization.work);
@@ -303,6 +318,17 @@ void failures(const char* path){
     SESSION_CHECK(ws.inspect_native_chart_session(session,r,e)&&r.operation.chart.cancelled&&!r.checked_upper_bound_available);
     object_handle result{};SESSION_CHECK(!ws.finish_native_chart_session("cancelled_result",session,result,r,e));
     SESSION_CHECK(ws.object_count()==1);SESSION_CHECK(ws.end_native_chart_session(session,r,e));SESSION_CHECK(ws.drop_graph(source,e));}
+  stage="a cancelled materialization preserves the prior checked checkpoint";
+  {memory_budget memory{16*mib};ogi::stop_source stop{};auto policy=options();policy.cancellation=stop.get_token();
+    workspace ws{memory,policy};error e{};object_handle source{},checkpoint{},winner{};SESSION_CHECK(ws.load("source",path,source,e));
+    native_chart_session_handle session{};resident_native_chart_session_report r{};
+    SESSION_CHECK(ws.begin_native_chart_session("retained",source,session,r,e));exact(ws,session,r);
+    SESSION_CHECK(ws.checkpoint_native_chart_session("checked",session,checkpoint,r,e));SESSION_CHECK(stop.request_stop());
+    SESSION_CHECK(!ws.finish_native_chart_session("cancelled_result",session,winner,r,e));
+    SESSION_CHECK(r.finish_attempted&&r.finish_admitted&&r.operation.cancelled&&!r.operation.published);
+    SESSION_CHECK(r.checked_witness_current&&r.checked_upper_bound_available&&r.checked_upper_bound==2);
+    SESSION_CHECK(r.checked_output_slot==checkpoint.slot&&r.checked_output_generation==checkpoint.generation);
+    SESSION_CHECK(ws.graph_view(checkpoint,e)&&ws.end_native_chart_session(session,r,e));}
   stage="workspace clear retires a live source-pinning session before graphs";
   {memory_budget memory{16*mib};
     {workspace ws{memory,options()};error e{};object_handle source{};SESSION_CHECK(ws.load("source",path,source,e));
@@ -329,7 +355,7 @@ void capture_machine(FILE* stream,char* out,size_t capacity){
     }else{unsigned long long id{},committed{},offset{};unsigned ok{},fatal{},code{},quit{};char phase[32]{};
       SESSION_CHECK(::sscanf(header,"done id=%llu ok=%u fatal=%u committed_commands=%llu code=%u offset=%llu quit=%u phase=%31s",
         &id,&ok,&fatal,&committed,&code,&offset,&quit,phase)==8);
-      SESSION_CHECK(id==7&&ok==1&&!fatal&&committed==8&&!code&&!offset&&!quit&&!::strcmp(phase,"complete"));break;}}
+      SESSION_CHECK(id==7&&ok==1&&!fatal&&committed==10&&!code&&!offset&&!quit&&!::strcmp(phase,"complete"));break;}}
   SESSION_CHECK(::fgetc(stream)==EOF&&!::ferror(stream));out[used]='\0';
 }
 void authored(const char* path,bool machine){
@@ -337,7 +363,8 @@ void authored(const char* path,bool machine){
   char source[2048]{};
   const int length=::snprintf(source,sizeof source,
     "load(source,\"%s\");chart_begin(retained,source);chart_advance(retained,100000+1-1);"
-    "chart_status(retained);chart_frontier(retained,1,0,1,0,1);chart_finish(winner,retained);"
+    "chart_status(retained);chart_frontier(retained,1,0,1,0,1);chart_checkpoint(checkpoint,retained);"
+    "drop(checkpoint);chart_finish(winner,retained);"
     "chart_status(retained);chart_end(retained);\n",path);
   SESSION_CHECK(length>0&&size_t(length)<sizeof source);
   memory_budget memory{16*mib},frontend_memory{32*mib};workspace ws{memory,options()};
@@ -352,7 +379,7 @@ void authored(const char* path,bool machine){
   SESSION_CHECK(ran);
   char text[65536]{};
   if(machine)capture_machine(output,text,sizeof text);else capture(output,text,sizeof text);
-  SESSION_CHECK(::strstr(text,"chart")&&::strstr(text,"retained"));
+  SESSION_CHECK(::strstr(text,"chart_checkpoint checkpoint ")&&::strstr(text,"checkpoint_admitted=1"));
   object_handle winner{},source_handle{};SESSION_CHECK(ws.lookup("winner",winner,e)&&ws.lookup("source",source_handle,e));
   checked_tree(ws,winner);native_chart_session_handle retired{};
   SESSION_CHECK(!ws.lookup_native_chart_session("retained",retired,e));
