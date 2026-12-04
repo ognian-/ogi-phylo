@@ -3,6 +3,8 @@
 #include "staged_graph_output.hpp"
 #include "larch3_workspace_detail.hpp"
 
+#include <ogi/owned_object_array.hpp>
+
 namespace matsen::larch3 {
 namespace {
 struct timer {
@@ -21,6 +23,22 @@ load_options graph_options(memory_budget* memory,const graph& source,const works
 struct lane_memory {
   memory_budget work,score;
   lane_memory(uint64_t working,uint64_t scoring) noexcept:work{working},score{scoring}{}
+};
+struct checkpoint_storage {
+  memory_budget& memory;
+  error& problem;
+  static void* acquire(void* context,size_t bytes) noexcept {
+    auto& storage=*static_cast<checkpoint_storage*>(context);
+    return storage.memory.allocate(bytes,storage.problem,true);
+  }
+  static void release(void* context,void* data) noexcept {
+    static_cast<checkpoint_storage*>(context)->memory.deallocate(data);
+  }
+  template<class T> bool allocate(ogi::owned_object_array<T>& objects,size_t count) noexcept {
+    if(objects.try_allocate(count,{this,acquire,release}))return true;
+    return problem.code!=errc::none?false:
+      fail(problem,errc::resource_limit,count,"SPR checkpoint lane storage allocation failed");
+  }
 };
 #if !defined(LARCH3_PUBLIC_RELEASE)
 struct final_lanes {
@@ -156,7 +174,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       .numeric_source_work=operation.numeric_source_work},scoring,err,0))return false;
   if(operation.support_cache_rows&&scoring!=working_fitch_scoring::affected_ancestors)
     return fail(err,errc::invalid_graph,0,"SPR checkpoint positive ROWS requires index scoring");
-  if((options_.workers!=1&&options_.workers!=4)||!options_.controller_bytes||
+  if(!options_.workers||options_.workers>spr_checkpoint_max_workers||!options_.controller_bytes||
      !options_.working_bytes||!options_.score_bytes||!options_.output_bytes||
      !options_.max_search_nodes||!options_.max_search_leaves||!options_.tile_sites||
      !options_.max_active_sites||!options_.max_node_site_work||
@@ -176,11 +194,17 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
      leaves>options_.max_search_leaves)
     return fail(err,errc::resource_limit,0,"SPR checkpoint source exceeds search bounds");
   workspace_snapshot inventory{};if(!list_objects(inventory,err))return false;
-  uint64_t lane_limit{},lanes_limit{},extra_limit{},reservation{};
-  if(!checked_add(options_.working_bytes,options_.score_bytes,lane_limit)||
-     !checked_mul(lane_limit,options_.workers,lanes_limit)||
+  // Productive sources share the immutable MAIN and each own only SCORE.
+  const auto lane_work=operation.productive?uint64_t{0}:options_.working_bytes;
+  const auto first_lane_score=operation.productive&&options_.spr_optimizer_first_score_bytes
+    ?options_.spr_optimizer_first_score_bytes:options_.score_bytes;
+  uint64_t lane_work_limit{},other_score_limit{},extra_limit{},reservation{};
+  if(!checked_mul(lane_work,options_.workers,lane_work_limit)||
+     !checked_mul(options_.score_bytes,options_.workers-1,other_score_limit)||
      !checked_add(inventory.reserved_bytes,options_.controller_bytes,reservation)||
-     !checked_add(reservation,lanes_limit,reservation)||
+     !checked_add(reservation,lane_work_limit,reservation)||
+     !checked_add(reservation,first_lane_score,reservation)||
+     !checked_add(reservation,other_score_limit,reservation)||
      !checked_mul(report.extra_score_lanes,options_.score_bytes,extra_limit)||
      !checked_add(reservation,extra_limit,reservation)||
      !checked_add(reservation,options_.working_bytes,reservation)||
@@ -193,20 +217,32 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     report.cancelled=true;return fail(err,errc::unsupported,0,"SPR checkpoint cancelled before scan");
   }
   memory_budget controller{options_.controller_bytes},main_memory{options_.working_bytes};
-  lane_memory memories[4]{{options_.working_bytes,options_.score_bytes},
-    {options_.working_bytes,options_.score_bytes},{options_.working_bytes,options_.score_bytes},
-    {options_.working_bytes,options_.score_bytes}};
+  checkpoint_storage storage{controller,err};
+  ogi::owned_object_array<lane_memory> memories;
   detail::staged_graph_output staged{*memory_,{&report,observe_output}};report.output.limit_bytes=options_.output_bytes;
   const bool completed=[&]() noexcept {
+    if(!storage.allocate(memories,options_.workers))return false;
+    for(size_t i=0;i<options_.workers;++i)
+      if(!memories.try_emplace_back(lane_work,i?options_.score_bytes:first_lane_score))
+        return fail(err,errc::resource_limit,i,"SPR checkpoint cannot construct a lane budget");
     const auto publish=[&]() noexcept {
       auto& object=objects_[slot];detail::copy_name(object.name, name);
       object.value=staged.value();object.private_budget=staged.budget();object.kind=object_kind::fitch_tree;object.load_number=0;
       const object_handle published{slot,object.generation,this};(void)staged.detach();
       report.result=published;report.published=true;result=published;return true;
     };
-    working_tree workers[4]{};radius_spr_parallel_lane lanes[4]{};
-    for(uint32_t i=0;i<options_.workers;++i)
-      lanes[i]={.working=&workers[i],.working_memory=&memories[i].work,.memory=&memories[i].score};
+#if !defined(LARCH3_PUBLIC_RELEASE)
+    ogi::owned_object_array<working_tree> workers;
+    radius_spr_parallel_lane lanes[spr_checkpoint_max_workers]{};
+    if(!operation.productive){
+      if(!storage.allocate(workers,options_.workers))return false;
+      for(size_t i=0;i<options_.workers;++i){
+        const auto tree=workers.try_emplace_back();
+        if(!tree)return fail(err,errc::resource_limit,i,"SPR checkpoint cannot construct a working tree");
+        lanes[i]={.working=*tree,.working_memory=&memories[i].work,.memory=&memories[i].score};
+      }
+    }
+#endif
     sampling_executor executor{};
     const auto capacity=final_count>options_.workers?final_count:options_.workers;
     if(!executor.initialize(size_t(capacity),{.memory=&controller,.workers=options_.workers,
@@ -224,7 +260,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       .numeric_source_removal=operation.numeric_source_removal,.numeric_source_records=operation.numeric_source_records,
       .numeric_source_bytes=operation.numeric_source_bytes,.numeric_source_work=operation.numeric_source_work};
     job.operation={operation.radius,operation.pair_cap,scoring};job.max_moves=1;
-    job.lanes=lanes;job.lane_count=options_.workers;job.candidates=candidates.data();
+    job.lane_count=options_.workers;job.candidates=candidates.data();
     job.candidate_capacity=candidates.size();job.ranks=&rank;job.rank_capacity=1;
     job.leaf_access=working_fitch_leaf_access::stream;job.trial_history=spr_trial_history::reuse_scratch;
     report.attempted=true;
@@ -235,7 +271,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     {
       if(!main.initialize(*source,graph_options(&main_memory,*source,options_),err,{main_slots})||
          !staged.create(options_.output_bytes,err))return false;
-      radius_spr_optimizer_lane source_lanes[4]{};
+      radius_spr_optimizer_lane source_lanes[spr_checkpoint_max_workers]{};
       for(uint32_t i=0;i<options_.workers;++i)source_lanes[i].memory=&memories[i].score;
       radius_spr_optimizer_job productive{};productive.working=&main;productive.algorithm=job.algorithm;
       productive.operation=operation.optimizer;productive.lanes=source_lanes;productive.lane_count=options_.workers;
@@ -260,6 +296,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
       return publish();
     }
 #if !defined(LARCH3_PUBLIC_RELEASE)
+    job.lanes=lanes;
     sampling_spr_batch_metrics batch{};
     bool scanned{};
     if(operation.max_commits>1){
@@ -302,7 +339,7 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     bool verified{};
     if(final_count>1){
       final_lanes final{controller,report};
-      if(!final.initialize(memories,options_.workers,size_t(final_count),options_.score_bytes,err))return false;
+      if(!final.initialize(memories.data(),options_.workers,size_t(final_count),options_.score_bytes,err))return false;
       sampling_spr_batch_metrics assignment{};
       verified=options_.fitch_generate_lanes>1
         ?executor.run_working_fitch(&fit,1,final.generation,size_t(options_.fitch_generate_lanes),
@@ -329,8 +366,12 @@ bool workspace::spr_checkpoint(const char* destination,object_handle source_hand
     return publish();
 #endif
   }();
-  staged.clear();report.controller=metrics(controller);report.main_working=metrics(main_memory);
-  for(uint32_t i=0;i<options_.workers;++i){report.lane_working[i]=metrics(memories[i].work);report.lane_scoring[i]=metrics(memories[i].score);}
+  staged.clear();report.main_working=metrics(main_memory);
+  report.worker_count=uint32_t(memories.size());
+  for(size_t i=0;i<memories.size();++i){
+    report.lane_working[i]=metrics(memories[i].work);report.lane_scoring[i]=metrics(memories[i].score);
+  }
+  memories.reset();report.controller=metrics(controller);
   if(completed&&report.published&&options_.spr_publications.published){
     const spr_whole_publication publication{objects_[report.result.slot].value,report.source,report.result,report.score,report.ua_score};
     options_.spr_publications.published(options_.spr_publications.user,publication);

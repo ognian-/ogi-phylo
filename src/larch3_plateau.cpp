@@ -17,6 +17,7 @@
 #include <ogi/io/prepared_output.hpp>
 #include <ogi/platform/affinity.hpp>
 #include <ogi/sha256.hpp>
+#include <unistd.h>
 
 namespace matsen::larch3::plateau {
 uint64_t worker_seed(uint64_t seed,uint64_t lane,uint64_t attempt) noexcept {
@@ -70,22 +71,38 @@ bool numbered_path(path_buffer& path,const char* dir,ogi::string_view prefix,uin
     fail(err,errc::overflow,0,"optimization output path too long");
 }
 
-bool choose_cpus(const plateau_options& options,int (&cpus)[4],error& err) noexcept {
+struct cpu_placement {
+  uint32_t threads{1};
+  bool pinned{};
+};
+
+bool choose_cpu_placement(const plateau_options& options,cpu_placement& placement,error& err) noexcept {
   ogi::platform::cpu_mask allowed;
-  if(ogi::platform::read_current_affinity(allowed)!=0)
-    return fail(err,errc::io,0,"could not inspect available CPUs");
-  ogi::platform::cpu_topology chosen[4]{};unsigned used{};
-  const auto limit=options.explicit_cpu_list?4u:unsigned(ogi::platform::cpu_mask::cpu_limit);
-  for(unsigned index=0;used<4&&index<limit;++index){
-    const auto cpu=options.explicit_cpu_list?options.cpus[index]:index;
-    ogi::platform::cpu_topology id{};
-    bool usable=allowed.contains(cpu)&&ogi::platform::read_cpu_topology(cpu,id)==0;
-    for(unsigned j=0;usable&&j<used;++j)
-      usable=id.package!=chosen[j].package||id.core!=chosen[j].core;
-    if(usable){chosen[used]=id;cpus[used++]=int(cpu);}
-    else if(options.explicit_cpu_list)return fail(err,errc::invalid_graph,cpu,"select available CPUs on distinct physical cores");
+  const auto status=ogi::platform::read_current_affinity(allowed);
+  if(!options.explicit_cpu_list){
+    uint64_t count{};
+    if(!status)for(unsigned cpu=0;cpu<ogi::platform::cpu_mask::cpu_limit;++cpu)count+=allowed.contains(cpu);
+    if(!count){
+      const auto online=::sysconf(_SC_NPROCESSORS_ONLN);
+      count=online>0?uint64_t(online):1;
+    }
+    if(options.threads)count=low(count,options.threads);
+    placement.threads=uint32_t(low(count,ogi::platform::cpu_mask::cpu_limit));
+    return true;
   }
-  return used==4||fail(err,errc::resource_limit,used,"optimization requires four available physical cores");
+  if(status)return fail(err,errc::io,0,"could not inspect available CPUs");
+  ogi::platform::cpu_topology chosen[4]{};
+  for(unsigned i=0;i<4;++i){
+    const auto cpu=options.cpus[i];
+    auto& id=chosen[i];
+    if(!allowed.contains(cpu)||ogi::platform::read_cpu_topology(cpu,id))
+      return fail(err,errc::invalid_graph,cpu,"select available CPUs on distinct physical cores");
+    for(unsigned j=0;j<i;++j)
+      if(id.package==chosen[j].package&&id.core==chosen[j].core)
+        return fail(err,errc::invalid_graph,cpu,"select available CPUs on distinct physical cores");
+  }
+  placement={4,true};
+  return true;
 }
 
 bool start_deadline(ogi::deadline_stop& timer,uint64_t end,error& err) noexcept {
@@ -385,7 +402,7 @@ void write_tree(json_writer& json,const char* path,uint64_t total,uint64_t ua) n
 }
 
 bool write_result(const output_state& out,const run_result& result,const plateau_options& options,
-    const int (&cpus)[4],const path_buffer& source,const path_buffer& witness,int code,error& err) noexcept {
+    const cpu_placement& placement,const path_buffer& source,const path_buffer& witness,int code,error& err) noexcept {
   path_buffer name{},temporary{};
   if(!run_path(name,out.dir,"RESULT.json",err)||!run_path(temporary,out.dir,".RESULT.json.XXXXXX",err))return false;
   uint8_t bytes[16*1024];
@@ -397,9 +414,10 @@ bool write_result(const output_state& out,const run_result& result,const plateau
     .field("optimizer_stop",result.stop).field("wall_ns",result.elapsed).field("generation",result.generation)
     .field("terminal_chart_exact",result.exact).key("plateau").object()
     .field("status",result.qualified?"qualified":"unresolved").field("rounds",result.rounds).end()
-    .key("settings").object().key("cpus").array();
-  for(auto cpu:cpus)json.number(unsigned(cpu));
-  json.end().field("memory_mib",options.memory_mib).field("seed",options.seed)
+    .key("settings").object().field("affinity",placement.pinned?"pinned":"unpinned")
+    .key("cpus").array();
+  if(placement.pinned)for(auto cpu:options.cpus)json.number(cpu);
+  json.end().field("threads",placement.threads).field("memory_mib",options.memory_mib).field("seed",options.seed)
     .field("spr_seconds",options.spr_seconds).field("seconds",options.seconds).end();
 
   json.key("handoff");
@@ -438,7 +456,7 @@ bool ordinary_founder(workspace& space,object_handle source,bool& deep,error& er
 }
 
 void run_search(workspace& space,plateau_owner& owner,output_state& output,const plateau_options& options,
-    const int (&cpus)[4],uint64_t started,uint64_t search_end,uint64_t worker_bytes,ogi::stop_token cancel,
+    const cpu_placement& placement,uint64_t started,uint64_t search_end,uint64_t worker_bytes,ogi::stop_token cancel,
     run_result& result,error& err) noexcept {
   object_handle source{};bool deep{};
   if(!space.load("plateau_founder",options.source,source,err))return;
@@ -474,9 +492,11 @@ void run_search(workspace& space,plateau_owner& owner,output_state& output,const
   if(now>=spr_end||spr_end-now<=6*ns)return;
   path_buffer spr_fallback{};
   if(!run_path(spr_fallback,output.dir,"spr-unadmitted.pb",err))return;
+  const auto& cpus=options.cpus;
   const plateau_spr_options spr_policy{.deadline_ns=spr_end,.handoff_deadline_ns=search_end,.worker_bytes=worker_bytes,
-    .seed=options.seed,.lane_count=static_cast<size_t>(low(3,high(1,worker_bytes/(768*mib)))),
-    .cpus={cpus[0],cpus[1],cpus[2],cpus[3]},.deep=deep,.ledger=output.ledger_sink(),
+    .seed=options.seed,.threads=placement.threads,
+    .cpus={int(cpus[0]),int(cpus[1]),int(cpus[2]),int(cpus[3])},
+    .pin_threads=placement.pinned,.deep=deep,.ledger=output.ledger_sink(),
     .unadmitted_witness_path=spr_fallback,.cancellation=cancel};
   result.stop="spr_chart_incomplete";
   const bool spr_okay=run_plateau_spr(space,owner,spr_policy,result.spr,err);
@@ -507,6 +527,8 @@ const char* plateau_options_error(const plateau_options& options) noexcept {
   if(options.spr_seconds<10||options.seconds>__UINT64_MAX__/ns||options.seconds<=15||
      options.spr_seconds>=options.seconds-15)return "optimization needs separate SPR and enrichment windows";
   if(options.explicit_cpu_list){
+    if(options.disable_affinity)return "cannot select CPUs with affinity disabled";
+    if(options.threads)return "cannot combine a thread limit with an explicit CPU list";
     for(unsigned i=0;i<4;++i){
       if(options.cpus[i]>=ogi::platform::cpu_mask::cpu_limit)return "CPU identity is out of range";
       for(unsigned j=0;j<i;++j)if(options.cpus[i]==options.cpus[j])return "CPU identities must be distinct";
@@ -525,10 +547,12 @@ int optimize_plateau(const plateau_options& options,byte_sink progress,byte_sink
   if(!started||!checked_add(started,options.seconds*ns,deadline)){
     diagnostic("optimization deadline cannot be represented");return 2;
   }
-  error err{};int cpus[4]{};
-  if(!choose_cpus(options,cpus,err)){diagnostic(err.message);return 2;}
+  error err{};cpu_placement placement{};
+  if(!choose_cpu_placement(options,placement,err)){diagnostic(err.message);return 2;}
   ogi::platform::current_affinity_lease affinity;
-  if(affinity.acquire_cpu(unsigned(cpus[0]))){diagnostic("could not pin the retained optimizer to its owner CPU");return 2;}
+  if(placement.pinned&&affinity.acquire_cpu(options.cpus[0])){
+    diagnostic("could not pin the retained optimizer to its owner CPU");return 2;
+  }
   if(ogi::string_view{options.out}.size()>=path_capacity-128||ogi::io::create_directory_exclusive(options.out)){
     diagnostic("could not create a new optimization output directory");return 2;
   }
@@ -563,7 +587,7 @@ int optimize_plateau(const plateau_options& options,byte_sink progress,byte_sink
     const plateau_owner_limits limits{.membership_owner_bytes=low(64*mib,host_bytes/4),
       .membership_query_bytes=low(128*mib,host_bytes/2),.cancellation=token};
     plateau_owner owner{space,limits};
-    run_search(space,owner,out,options,cpus,started,search_end,worker_bytes,token,result,err);
+    run_search(space,owner,out,options,placement,started,search_end,worker_bytes,token,result,err);
     const error search_error=err;
     if(owner.source().owner){
       memory_budget writer{4*mib};native_save_metrics saved{};
@@ -596,7 +620,7 @@ int optimize_plateau(const plateau_options& options,byte_sink progress,byte_sink
   const bool failed=err.code!=errc::none&&err.code!=errc::resource_limit;
   code=failed||!out.have_best?2:result.qualified?0:3;
   result.elapsed=clock_ns()-started;
-  if(!out.clean_ledger(err)||!write_result(out,result,options,cpus,source_path,winner_path,code,err)){
+  if(!out.clean_ledger(err)||!write_result(out,result,options,placement,source_path,winner_path,code,err)){
     diagnostic(err.message);return 2;
   }
   if(progress&&progress.write("optimize status=")&&progress.write(result.qualified?"qualified":code==3?"bounded":"failed")&&

@@ -16,11 +16,12 @@ using g::atom_kind;
 using g::status;
 using ckit::token_kind;
 constexpr uint64_t syntax_key = 1, command_key = 2;
+constexpr uint64_t optimize_thread_limit = uint64_t{1}<<16;
 constexpr size_t argument_limit = 10, number_tokens = 32, constant_limit = 22;
 constexpr size_t region_limit = argument_limit * (number_tokens + 1) + 4;
 
 enum class command : uint8_t { empty, constant, load, save, load_usher, chart_free, optimize, help, quit };
-enum class role : uint8_t { name, path, number };
+enum class role : uint8_t { name, path, number, unpinned };
 enum class constant_type : uint8_t { number, path };
 
 struct form {
@@ -28,6 +29,7 @@ struct form {
   command kind{};
   size_t count{};
   role roles[argument_limit]{};
+  bool thread_limit{};
 };
 constexpr form forms[] {
   {"load", command::load, 2, {role::name,role::path}},
@@ -35,8 +37,14 @@ constexpr form forms[] {
   {"load_usher", command::load_usher, 3, {role::name,role::path,role::path}},
   {"chart_free", command::chart_free, 2, {role::name,role::name}},
   {"optimize", command::optimize, 2, {role::path,role::path}},
+  {"optimize", command::optimize, 3, {role::path,role::path,role::unpinned}},
+  {"optimize", command::optimize, 3, {role::path,role::path,role::number},true},
   {"optimize", command::optimize, 6, {role::path,role::path,role::number,role::number,
                                       role::number,role::number}},
+  {"optimize", command::optimize, 7, {role::path,role::path,role::number,role::number,
+                                      role::number,role::number,role::unpinned}},
+  {"optimize", command::optimize, 7, {role::path,role::path,role::number,role::number,
+                                      role::number,role::number,role::number},true},
   {"optimize", command::optimize, 10, {role::path,role::path,role::number,role::number,
                                        role::number,role::number,role::number,role::number,
                                        role::number,role::number}}
@@ -46,6 +54,9 @@ constexpr atom category(token_kind kind) noexcept { return {atom_kind::token_kin
 constexpr atom name_atom = category(token_kind::identifier), literal_atom = category(token_kind::quoted);
 constexpr g::production name_head{1,0,&name_atom,1}, path_heads[]{{1,0,&name_atom,1},{2,0,&literal_atom,1}};
 constexpr g::syntax_description name_syntax{&name_head,1,false}, path_syntax{path_heads,2,false};
+constexpr atom unpinned_atom = literal({"unpinned",8});
+constexpr g::production unpinned_head{1,0,&unpinned_atom,1};
+constexpr g::syntax_description unpinned_syntax{&unpinned_head,1,false};
 constexpr atom comma_atom = literal({",",1}), close_atom = literal({")",1});
 constexpr g::production comma_head{1,0,&comma_atom,1}, close_head{1,0,&close_atom,1};
 constexpr g::syntax_description comma_syntax{&comma_head,1,false}, close_syntax{&close_head,1,false};
@@ -239,9 +250,12 @@ bool recognize_call(tokens& input,const form& rule,ckit::fact_value& value) noex
   g::composition_item items[argument_limit]{};
   uint16_t actions[argument_limit]{};
   for (size_t i=0;i<rule.count;++i) {
-    const auto kind=rule.roles[i];
-    items[i]=kind==role::number ? g::composition_item{g::composition_entry::binary}
-      : g::composition_item{g::composition_entry::syntax,kind==role::name?&name_syntax:&path_syntax};
+    switch (rule.roles[i]) {
+      case role::name: items[i]={g::composition_entry::syntax,&name_syntax};break;
+      case role::path: items[i]={g::composition_entry::syntax,&path_syntax};break;
+      case role::number: items[i]={g::composition_entry::binary};break;
+      case role::unpinned: items[i]={g::composition_entry::syntax,&unpinned_syntax};break;
+    }
     actions[i]=uint16_t(i+2);
   }
   const g::composition_syntax_description syntax{
@@ -255,6 +269,7 @@ bool recognize_call(tokens& input,const form& rule,ckit::fact_value& value) noex
   if (g::parse_composition(numbers,syntax,meaning,input.stream(),cursor,input.size,unused,
                            e.callbacks(),budget,8)!=status::matched||cursor!=input.size) return false;
   value.words[0]=uint64_t(rule.kind)|(uint64_t(rule.count)<<8);
+  if(rule.thread_limit)value.words[0]|=optimize_thread_limit;
   for (size_t i=0;i<rule.count;++i) value.words[i+1]=pack({e.captured[i].begin,e.captured[i].end});
   return true;
 }
@@ -318,8 +333,14 @@ bool path_value(evaluation& e,size_t position,path_anchor& path) noexcept {
   return false;
 }
 
-plateau_options plateau_arguments(const char* source,const char* out,size_t fields,const uint64_t* numeric) noexcept {
+plateau_options plateau_arguments(const char* source,const char* out,size_t fields,const uint64_t* numeric,
+                                  bool thread_limit) noexcept {
   plateau_options options{.source=source,.out=out};
+  if (fields==3||fields==7) {
+    if(thread_limit)options.threads=numeric[fields==7?4:0];
+    else options.disable_affinity=true;
+    --fields;
+  }
   if (fields>2) {
     options.spr_seconds=numeric[0];options.seconds=numeric[1];
     options.memory_mib=numeric[2];options.seed=numeric[3];
@@ -373,7 +394,8 @@ bool resolve_constant(evaluation& e,const ckit::fact_value& syntax,ckit::fact_va
 
 bool resolve_call(evaluation& e,const ckit::fact_value& syntax,ckit::fact_value& output) noexcept {
   size_t names{},paths{},values{};
-  for (const auto& rule:forms) if (rule.kind==kind(syntax)&&rule.count==count(syntax)) {
+  const bool thread_limit=syntax.words[0]&optimize_thread_limit;
+  for (const auto& rule:forms) if (rule.kind==kind(syntax)&&rule.count==count(syntax)&&rule.thread_limit==thread_limit) {
     for (size_t i=0;i<rule.count;++i) {
       const auto range=unpack(syntax.words[i+1]);
       switch (rule.roles[i]) {
@@ -393,13 +415,17 @@ bool resolve_call(evaluation& e,const ckit::fact_value& syntax,ckit::fact_value&
         case role::number:
           if (!e.number(range.begin,range.end,output.words[8+values++])) return false;
           break;
+        case role::unpinned: break;
       }
     }
     if (rule.kind==command::optimize) {
-      for (size_t i=4;i<values;++i) if(output.words[8+i]>__UINT32_MAX__)
-        return fail(e.problem,errc::malformed,0,"logical CPU number exceeds uint32");
-      if (const auto* problem=plateau_options_error(
-            plateau_arguments("source","out",rule.count,output.words+8)))
+      if(rule.count==10)
+        for (size_t i=4;i<values;++i) if(output.words[8+i]>__UINT32_MAX__)
+          return fail(e.problem,errc::malformed,0,"logical CPU number exceeds uint32");
+      const auto options=plateau_arguments("source","out",rule.count,output.words+8,thread_limit);
+      if(thread_limit&&!options.threads)
+        return fail(e.problem,errc::malformed,0,"thread limit must be positive");
+      if (const auto* problem=plateau_options_error(options))
         return fail(e.problem,errc::malformed,0,problem);
     }
     return true;
@@ -479,6 +505,8 @@ bool write_chart(ogi::io::byte_sink output,const char* name,const resident_nativ
 constexpr char help_text[]{
   "load(NAME, PATH); save(NAME, PATH); chart_free(DEST, DAG); load_usher(NAME, MAT, REF);\n"
   "optimize(SOURCE, OUT [, SPR_SECONDS, SECONDS, MEMORY_MIB, SEED [, CPU0, CPU1, CPU2, CPU3]]);\n"
+  "optimize(SOURCE, OUT [, SPR_SECONDS, SECONDS, MEMORY_MIB, SEED], unpinned);\n"
+  "optimize(SOURCE, OUT [, SPR_SECONDS, SECONDS, MEMORY_MIB, SEED], THREADS);\n"
   "const NAME = expression; Earlier path and unsigned integer constants may be used in commands.\n"
   "help; quit;\n"
 };
@@ -575,7 +603,8 @@ bool frontend::dispatch(workspace& space,ogi::io::byte_sink output,ogi::io::byte
         break;
       }
       case command::optimize: {
-        const auto exit=optimize_plateau(plateau_arguments(paths[0],paths[1],count(value),value.words+8),
+        const auto exit=optimize_plateau(plateau_arguments(paths[0],paths[1],count(value),value.words+8,
+                                                         value.words[0]&optimize_thread_limit),
                                          output,diagnostics);
         okay=exit==0||exit==3;
         if(!okay) fail(err,errc::io,r.source.begin,"optimization failed");

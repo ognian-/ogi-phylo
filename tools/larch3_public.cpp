@@ -26,7 +26,9 @@ constexpr char usage[]{
 };
 constexpr char optimize_usage[]{
   "usage: larch3 optimize --source TREE.pb --out NEW_DIR [options]\n"
-  "  --cpus A,B,C,D          four logical CPUs (default: select from current affinity)\n"
+  "  --threads N             cap SPR parallelism (default: available CPUs, unpinned)\n"
+  "  --cpus A,B,C,D          pin to four CPUs on distinct physical cores\n"
+  "  --no-affinity           run unpinned (the default)\n"
   "  --memory-mib N          controller memory budget (default 16384)\n"
   "  --seed N                deterministic selection seed (default 799403361)\n"
   "  --plateau-spr-seconds N SPR handoff deadline from the start (default 900)\n"
@@ -54,13 +56,18 @@ bool parse_affinity(string_view csv,unsigned (&cpus)[4]) noexcept {
 
 int optimize(int argc,char** argv,io::byte_sink output,io::byte_sink diagnostics) noexcept {
   larch3::plateau_options options{};
-  enum class option : unsigned { source,out,cpus,memory,seed,spr,seconds,unknown };
-  constexpr string_view names[]{"--source","--out","--cpus","--memory-mib","--seed",
+  enum class option : unsigned { source,out,cpus,threads,memory,seed,spr,seconds,unknown };
+  constexpr string_view names[]{"--source","--out","--cpus","--threads","--memory-mib","--seed",
                                "--plateau-spr-seconds","--seconds"};
   unsigned seen{};
   for (int i=2;i<argc;++i) {
     const string_view key{argv[i]};
     if (key=="--help") return write_usage(output,optimize_usage,0);
+    if (key=="--no-affinity") {
+      if (options.disable_affinity) return write_usage(diagnostics,optimize_usage,2);
+      options.disable_affinity=true;
+      continue;
+    }
     unsigned index{};
     while(index<unsigned(option::unknown)&&key!=names[index])++index;
     if(index==unsigned(option::unknown)||i+1==argc||(seen&(1u<<index)))
@@ -72,6 +79,7 @@ int optimize(int argc,char** argv,io::byte_sink output,io::byte_sink diagnostics
       case option::source:options.source=value;good=*value!=0;break;
       case option::out:options.out=value;good=*value!=0;break;
       case option::cpus:good=options.explicit_cpu_list=parse_affinity(value,options.cpus);break;
+      case option::threads:good=ogi::parse_decimal_u64(value,options.threads)&&options.threads;break;
       case option::memory:good=ogi::parse_decimal_u64(value,options.memory_mib);break;
       case option::seed:good=ogi::parse_decimal_u64(value,options.seed);break;
       case option::spr:good=ogi::parse_decimal_u64(value,options.spr_seconds);break;

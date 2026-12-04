@@ -20,6 +20,7 @@ constexpr uint64_t second=1000000000, mib=uint64_t{1}<<20, gib=uint64_t{1}<<30;
 constexpr uint64_t first_radius=2, max_radius=128, lead_seed=2718;
 constexpr uint64_t pair_limit=1000000000000, commit_limit=100000;
 constexpr size_t no_slot=__SIZE_MAX__, artifact_count=136;
+constexpr size_t max_lanes=3;
 
 uint64_t smaller(uint64_t a,uint64_t b) noexcept {return a<b?a:b;}
 uint64_t larger(uint64_t a,uint64_t b) noexcept {return a>b?a:b;}
@@ -27,6 +28,14 @@ uint64_t remaining(uint64_t deadline) noexcept {
   const auto now=clock_ns();return deadline>now?deadline-now:0;
 }
 uint64_t mix(uint64_t value) noexcept {return ogi::hash<uint64_t>{}(value);}
+
+uint32_t worker_width(uint32_t requested,uint64_t memory) noexcept {
+  // Preserve the width-four scoring allowance for the shared index. Admit
+  // extra scorers only with room for their private scratch.
+  const auto score=(memory-64*mib)/3;
+  const auto slots=larger(4,1+(score-score/4)/(64*mib));
+  return uint32_t(smaller(requested,smaller(spr_checkpoint_max_workers,slots)));
+}
 
 struct topology_profile {
   buffer<uint64_t> partitions{};
@@ -150,7 +159,7 @@ struct worker_job {
   artifact* output{};
   size_t slot{no_slot};
   uint64_t memory{},seed{},radius{},scan_ns{},started_ns{},deadline_ns{},input_generation{},done_ns{},bytes{};
-  uint32_t width{1};
+  uint32_t width{1},requested_width{1};
   ogi::platform::cpu_mask cpu_mask{};
   ogi::stop_source stop{};
   ogi::thread thread{};
@@ -160,14 +169,19 @@ struct worker_job {
   memory_budget profile_memory{16*mib};
   topology_profile profile{};
 
-  void search() noexcept {
+  void search_attempt(uint64_t scan_budget) noexcept {
     const auto available=memory-64*mib;
     memory_budget main{smaller(2*gib,available/12)};
     workspace_options options{};
     options.workers=width;options.aggregate_bytes=available;
     options.controller_bytes=smaller(256*mib,available/10);
-    options.working_bytes=smaller(256*mib,available/(4*(width+1)));
-    options.score_bytes=smaller(4*gib,available/(3*width));
+    options.working_bytes=smaller(256*mib,available/(4*(smaller(width,4)+1)));
+    if(width>4){
+      options.spr_optimizer_first_score_bytes=smaller(4*gib,available/12);
+      options.score_bytes=smaller(4*gib,(available/3-options.spr_optimizer_first_score_bytes)/(width-1));
+    }else{
+      options.score_bytes=smaller(4*gib,available/(3*width));
+    }
     options.output_bytes=smaller(2*gib,available/7);
     options.max_search_nodes=200000;options.max_search_leaves=100000;
     options.max_active_sites=30000;options.max_node_site_work=20000000000;
@@ -181,11 +195,11 @@ struct worker_job {
     object_handle input_handle{},output_handle{};
     if(!private_workspace.load("input",input->path,input_handle,problem))return;
     spr_checkpoint_options plan{.radius=radius,.pair_cap=pair_limit,.packet_pairs=256,
-      .max_completed_packets=1,.max_scan_ns=scan_ns,.max_commits=commit_limit,
+      .max_completed_packets=1,.max_scan_ns=scan_budget,.max_commits=commit_limit,
       .numeric_source_removal=true,.numeric_source_work=pair_limit,.productive=true,
       .optimizer={.radius=radius,.max_passes=1000,.max_commits=commit_limit,.source_batch=32768,
         .max_source_visits=10000000,.max_pairs=pair_limit,.max_publication_work=pair_limit,
-        .max_scan_ns=scan_ns,.changed_neighborhood=true,.event_baseline=true,
+        .max_scan_ns=scan_budget,.changed_neighborhood=true,.event_baseline=true,
         .new_graft_tail=true,.include_ancestors=true,.normalize_zero_edges=true,
         .neutral_pulses=1000,.neutral_steps=2000,.neutral_pairs=10000000000,.neutral_seed=seed,
         .max_radius=max_radius,.wide_regions=true,.neutral_cohort_reuse=true,
@@ -212,6 +226,21 @@ struct worker_job {
     output->published=checked;
     bytes=saved.bytes_written;
   }
+
+  void search() noexcept {
+    auto scan_budget=scan_ns;
+    for(;;){
+      search_attempt(scan_budget);
+      if(width<=4||checked||invalid_receipt||problem.code!=errc::resource_limit||
+         stop.get_token().stop_requested())return;
+      scan_budget=remaining(started_ns+scan_ns);
+      if(scan_budget<second)return;
+      // The founder and seed stay fixed. Retry a resource-limited worker
+      // with fewer scorers inside the original scan window.
+      width=uint32_t(larger(4,width/2));
+      problem={};report={};
+    }
+  }
 };
 
 class spr_controller {
@@ -221,7 +250,9 @@ class spr_controller {
   plateau_spr_report& report_;
   memory_budget cache_;
   artifact_bank artifacts_{};
-  lane_state lanes_[3]{};
+  lane_state lanes_[max_lanes]{};
+  uint32_t shared_threads_{};
+  size_t lane_count_{};
   size_t anchor_{no_slot},best_worker_{no_slot};
   uint64_t anchor_generation_{__UINT64_MAX__},last_chart_ns_{},max_admission_ns_{};
   uint64_t literal_upper_{__UINT64_MAX__},offers_staged_{},next_ordinal_{},next_lane_{1};
@@ -356,26 +387,28 @@ class spr_controller {
     const auto time=remaining(options_.deadline_ns);return time>reserve?time-reserve:0;
   }
   bool issue(worker_job& job,size_t lane,uint64_t radius,uint64_t seed,uint64_t lease,uint64_t memory,
-             uint32_t width,error& err) noexcept {
+             uint32_t width,bool lead,error& err) noexcept {
     const auto tail=smaller(8*second,larger(2*second,lease/4));
     if(lease<4*second||lease-tail<second)return true;
     if(!configure_slot(job.slot,err))return false;
     job.input=&artifacts_.entries[lanes_[lane].current];job.output=&artifacts_.entries[job.slot];
     job.memory=memory;job.seed=seed;job.radius=radius;job.scan_ns=lease-tail;
     job.started_ns=clock_ns();job.deadline_ns=job.started_ns+lease;
-    job.width=width;job.input_generation=owner_.generation();
+    job.width=job.requested_width=width;job.input_generation=owner_.generation();
     ogi::thread_attr attr{};
     if(!attr.set_stack_size<ogi::capi::expected_policy>(4*mib))
       return fail(err,errc::resource_limit,lane,"plateau SPR cannot reserve the worker stack");
-    if(width==4){
-      for(int cpu:options_.cpus)
-        if(!job.cpu_mask.set(unsigned(cpu)))
-          return fail(err,errc::unsupported,lane,"plateau SPR cannot construct the worker CPU lease");
-    }else if(!job.cpu_mask.set(unsigned(options_.cpus[lane+1])))
-      return fail(err,errc::unsupported,lane,"plateau SPR cannot construct the worker CPU lease");
+    if(options_.pin_threads){
+      if(lead){
+        for(int cpu:options_.cpus)
+          if(!job.cpu_mask.set(unsigned(cpu)))
+            return fail(err,errc::unsupported,lane,"plateau SPR cannot construct the worker CPU lease");
+      }else if(!job.cpu_mask.set(unsigned(options_.cpus[lane+1])))
+        return fail(err,errc::unsupported,lane,"plateau SPR cannot construct the worker CPU lease");
+    }
     // Pin the running worker before it starts its private source workers.
-    const auto worker=[task=&job]() noexcept {
-      if(ogi::platform::set_current_affinity(task->cpu_mask))
+    const auto worker=[task=&job,pin_threads=options_.pin_threads]() noexcept {
+      if(pin_threads&&ogi::platform::set_current_affinity(task->cpu_mask))
         fail(task->problem,errc::unsupported,task->slot,"plateau SPR cannot assign the worker CPU lease");
       else task->search();
       task->done_ns=clock_ns();ogi::atomic_store(&task->done,true,ogi::memory_order::release);
@@ -388,8 +421,8 @@ class spr_controller {
   }
   void choose_lanes(uint64_t shared_radius) noexcept {
     const auto& anchor=artifacts_.entries[anchor_];
-    uint64_t used[3]{};
-    for(size_t i=0;i<options_.lane_count;++i){
+    uint64_t used[max_lanes]{};
+    for(size_t i=0;i<lane_count_;++i){
       auto& lane=lanes_[i];
       if(lane.current!=no_slot){
         const auto value=artifacts_.entries[lane.current].total;
@@ -421,7 +454,7 @@ class spr_controller {
     auto& lane=lanes_[i];
     if(!i||improved){lane.overlap=0;return;}
     const auto& own=artifacts_.entries[lane.current];
-    for(size_t j=0;j<options_.lane_count;++j){
+    for(size_t j=0;j<lane_count_;++j){
       const auto peer=lanes_[j].current;
       if(i==j||peer==no_slot)continue;
       const auto& other=artifacts_.entries[peer];
@@ -434,13 +467,13 @@ class spr_controller {
     }
     lane.overlap=0;
   }
-  bool collect(worker_job (&jobs)[3],uint64_t anchor_total,bool& flat,bool& drift,error& err) noexcept {
+  bool collect(worker_job (&jobs)[max_lanes],uint64_t anchor_total,bool& flat,bool& drift,error& err) noexcept {
     size_t live{};for(const auto& job:jobs)live+=job.thread.joinable();
-    flat=live==options_.lane_count;drift=false;
+    flat=live==lane_count_;drift=false;
     bool result=true;
     while(live){
       bool joined=false;
-      for(size_t i=0;i<options_.lane_count;++i){
+      for(size_t i=0;i<lane_count_;++i){
         auto& job=jobs[i];if(!job.thread.joinable())continue;
         if(!ogi::atomic_load(&job.done,ogi::memory_order::acquire)){
           if(!result||!remaining(job.deadline_ns)||options_.cancellation.stop_requested())job.stop.request_stop();
@@ -467,7 +500,8 @@ class spr_controller {
           ogi::io::json_writer json{options_.ledger};
           json.object().field("event","spr-worker").field("lane",lanes_[i].logical_id)
             .field("slot",i).field("input_generation",job.input_generation)
-            .field("seed",job.seed).field("width",job.width).field("radius",job.radius)
+            .field("seed",job.seed).field("width",job.width).field("requested_width",job.requested_width)
+            .field("radius",job.radius)
             .field("effective_radius",native.effective_radius).field("input_total",job.input->total)
             .field("TOTAL",native.score).field("actual_UA",native.ua_score)
             .field("checked",unsigned(checked)).field("capped",unsigned(capped))
@@ -509,12 +543,14 @@ class spr_controller {
   }
  public:
   spr_controller(workspace& ws,plateau_owner& owner,const plateau_spr_options& options,plateau_spr_report& report) noexcept
-    :workspace_{ws},owner_{owner},options_{options},report_{report},cache_{smaller(96*mib,options.worker_bytes/16)}{}
+    :workspace_{ws},owner_{owner},options_{options},report_{report},cache_{smaller(96*mib,options.worker_bytes/16)},
+     shared_threads_{options.threads>1?options.threads-1:1},
+     lane_count_{size_t(smaller(max_lanes,smaller(shared_threads_,larger(1,options.worker_bytes/(768*mib)))))}{}
 
   bool run(error& err) noexcept {
     if(!artifacts_.opened)return fail(err,errc::io,0,"create private plateau SPR artifact directory failed");
     ogi::platform::current_affinity_lease affinity{};
-    if(affinity.acquire_cpu(unsigned(options_.cpus[0])))
+    if(options_.pin_threads&&affinity.acquire_cpu(unsigned(options_.cpus[0])))
       return fail(err,errc::unsupported,uint64_t(options_.cpus[0]),"plateau SPR cannot pin owner CPU");
     if(!owner_.exact()||!save_anchor(err)){
       report_.reason="spr_exact_founder_unavailable";return err.code==errc::none;
@@ -525,26 +561,29 @@ class spr_controller {
     const auto fraction=options_.deep?84u:60u;
     const auto lead=smaller((options_.deep?728u:428u)*second,available/100*fraction);
     if(lead>=4*second){
-      worker_job jobs[3];
-      if(!issue(jobs[0],0,first_radius,lead_seed,lead,worker_memory,4,err))return false;
+      worker_job jobs[max_lanes];
+      if(!issue(jobs[0],0,first_radius,lead_seed,lead,worker_memory,
+          worker_width(options_.threads,worker_memory),true,err))return false;
       bool flat{},drift{};
       if(!collect(jobs,artifacts_.entries[anchor_].total,flat,drift,err))return false;
     }
     const auto shared_radius=options_.deep?lanes_[0].radius:first_radius;
     uint64_t confirmed_generation=__UINT64_MAX__;
     while(!options_.cancellation.stop_requested()&&advance(options_.deadline_ns,err)){
-      const auto reserve=margin(options_.lane_count);
+      const auto reserve=margin(lane_count_);
       const auto lease=smaller((options_.deep?150u:60u)*second,lease_available(reserve));
       if(lease<4*second)break;
       if(!save_anchor(err)){report_.reason="spr_exact_witness_unavailable";return false;}
       const auto generation=owner_.generation();const auto anchor_total=artifacts_.entries[anchor_].total;
       choose_lanes(shared_radius);
       ++report_.waves;
-      worker_job jobs[3];bool scheduled=true;
-      for(size_t i=0;i<options_.lane_count;++i){
+      worker_job jobs[max_lanes];bool scheduled=true;
+      const auto lane_memory=worker_memory/lane_count_;
+      for(size_t i=0;i<lane_count_;++i){
         const auto window=smaller(lease,lease_available(reserve));
         const auto seed=worker_seed(options_.seed,lanes_[i].logical_id,lanes_[i].attempts);
-        if(!issue(jobs[i],i,lanes_[i].radius,seed,window,worker_memory/options_.lane_count,1,err)){
+        const auto slots=uint32_t(shared_threads_/lane_count_+(i<shared_threads_%lane_count_));
+        if(!issue(jobs[i],i,lanes_[i].radius,seed,window,lane_memory,worker_width(slots,lane_memory),false,err)){
           scheduled=false;break;
         }
       }
@@ -602,13 +641,16 @@ class spr_controller {
 bool run_plateau_spr(workspace& workspace,plateau_owner& owner,const plateau_spr_options& options,
                      plateau_spr_report& report,error& err) noexcept {
   report=plateau_spr_report{};err={};
-  if(!options.deadline_ns||options.worker_bytes<256*mib||!options.lane_count||options.lane_count>3)
-    return fail(err,errc::resource_limit,0,"invalid plateau SPR duration, memory or lane count");
-  for(size_t i=0;i<4;++i){
-    if(options.cpus[i]<0||unsigned(options.cpus[i])>=ogi::platform::cpu_mask::cpu_limit)
-      return fail(err,errc::invalid_graph,i,"plateau SPR CPU index is outside the affinity mask");
-    for(size_t j=0;j<i;++j)if(options.cpus[i]==options.cpus[j])
-      return fail(err,errc::invalid_graph,i,"plateau SPR requires distinct owner and worker CPUs");
+  if(!options.deadline_ns||options.worker_bytes<256*mib||!options.threads)
+    return fail(err,errc::resource_limit,0,"invalid plateau SPR duration, memory or CPU count");
+  if(options.pin_threads){
+    if(options.threads!=4)return fail(err,errc::invalid_graph,0,"pinned plateau SPR requires four CPUs");
+    for(size_t i=0;i<4;++i){
+      if(options.cpus[i]<0||unsigned(options.cpus[i])>=ogi::platform::cpu_mask::cpu_limit)
+        return fail(err,errc::invalid_graph,i,"plateau SPR CPU index is outside the affinity mask");
+      for(size_t j=0;j<i;++j)if(options.cpus[i]==options.cpus[j])
+        return fail(err,errc::invalid_graph,i,"plateau SPR requires distinct owner and worker CPUs");
+    }
   }
   spr_controller controller{workspace,owner,options,report};
   const bool ran=controller.run(err);

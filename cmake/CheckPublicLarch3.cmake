@@ -25,13 +25,13 @@ set(platform_symbols
   __errno_location __libc_start_main
   clock_gettime close fchmod fcntl fstat isatty link lstat madvise
   memcmp memcpy memmove memset mkdir mkdtemp mkostemp mkstemp mmap munmap
-  nanosleep open pthread_attr_destroy pthread_attr_init pthread_attr_setstack
-  pthread_attr_setstacksize pthread_cond_destroy pthread_cond_init
+  nanosleep open pthread_attr_destroy pthread_attr_init pthread_attr_setaffinity_np
+  pthread_attr_setstack pthread_attr_setstacksize pthread_cond_destroy pthread_cond_init
   pthread_cond_signal pthread_cond_timedwait pthread_condattr_destroy
   pthread_condattr_init pthread_condattr_setclock pthread_create
   pthread_getspecific pthread_join pthread_key_create pthread_mutex_destroy
   pthread_mutex_lock pthread_mutex_unlock pthread_setspecific
-  read realpath rmdir sched_getaffinity sched_setaffinity stat strlen syscall
+  read realpath rmdir sched_getaffinity sched_setaffinity stat strlen syscall sysconf
   unlink unlinkat write)
 # Optional ELF CRT hooks may be undefined weak references on other toolchains.
 set(optional_crt __cxa_finalize __gmon_start__ _ITM_deregisterTMCloneTable _ITM_registerTMCloneTable)

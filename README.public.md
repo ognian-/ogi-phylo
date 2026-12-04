@@ -29,13 +29,26 @@ used by the optional regression harness.
 
 ## Optimize
 
-Start with a native Larch3 protobuf tree. The optimizer needs four available
-physical cores. It selects them from the current CPU affinity or accepts an
-explicit `--cpus` list. Give each run a new output directory with a valid
-UTF-8 path so the reported artifact paths can be read from JSON.
+Start with a native Larch3 protobuf tree. Give each run a new output directory
+with a valid UTF-8 path so the reported artifact paths can be read from JSON.
 
 ```sh
 build/larch3 optimize --source founder.pb --out new-run
+```
+
+By default, the OS schedules the optimizer across the CPUs available to the
+process. SPR uses this CPU count as its worker budget. Memory limits and the
+64-worker limit of an individual SPR search can reduce the active width. Shared
+SPR assigns workers to concurrent searches and reserves a CPU for the DAG owner
+when possible. Chart repair and publication have serial work.
+
+Use `--threads N` to cap SPR parallelism, or `--cpus A,B,C,D` to pin the
+historical four-CPU configuration to distinct physical cores. The REPL accepts
+the thread cap as the final argument. The `--no-affinity` flag and REPL keyword
+`unpinned` also select the default placement.
+
+```text
+optimize("founder.pb", "new-run", 4);
 ```
 
 Set `--plateau-spr-seconds`, `--seconds`, and `--memory-mib` to select the
@@ -43,8 +56,8 @@ drift search window, total wall-clock budget, and tracked memory allowance.
 Run `build/larch3 optimize --help` for the defaults. Exit code 0 denotes a
 qualified plateau in the declared finite enrichment menu. Code 3 reports a
 checked bounded result, and code 2 reports failure. `RESULT.json` records
-the stop reason and paths to the checked artifacts. `LEDGER.jsonl` records
-the source admissions and search stages.
+the CPU budget, affinity mode, stop reason, and paths to the checked artifacts.
+`LEDGER.jsonl` records the worker widths, source admissions, and search stages.
 
 ## Prepare a founder
 

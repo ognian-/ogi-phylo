@@ -13,6 +13,8 @@ struct plateau_options {
   ogi::uint64_t seed{799403361};
   ogi::uint64_t spr_seconds{900};
   ogi::uint64_t seconds{2400};
+  bool disable_affinity{};
+  ogi::uint64_t threads{}; // Zero uses the available CPU count.
 };
 
 // Argument validation. The output path must be valid UTF-8 for the JSON receipt.

@@ -308,6 +308,7 @@ struct spr_checkpoint_options {
   bool productive{};
   radius_spr_optimizer_options optimizer{};
 };
+inline constexpr uint32_t spr_checkpoint_max_workers=64;
 struct resident_spr_checkpoint_report {
   object_handle source{},result{};
   spr_checkpoint_options operation{};
@@ -325,7 +326,9 @@ struct resident_spr_checkpoint_report {
   compact_snapshot_metrics projection{};
   fitch_metrics assignment{};
   fitch_validation_metrics verification{};
-  resident_sample_budget controller{},main_working{},output{},lane_working[4]{},lane_scoring[4]{};
+  resident_sample_budget controller{},main_working{},output{};
+  uint32_t worker_count{};
+  resident_sample_budget lane_working[spr_checkpoint_max_workers]{},lane_scoring[spr_checkpoint_max_workers]{};
   sampling_fitch_generation_metrics parallel_generation{};
   sampling_fitch_verification_metrics parallel_verification{};
   uint64_t extra_score_lanes{};
@@ -2107,6 +2110,9 @@ struct workspace_options {
   uint64_t spr_numeric_source_records{1000000},spr_numeric_source_bytes{uint64_t{64}<<20},spr_numeric_source_work{1000000000};
   bool spr_productive_optimizer{};
   radius_spr_optimizer_options spr_optimizer{};
+  // Productive lane 0 owns the shared score index as well as query scratch.
+  // Zero uses the ordinary per-lane score_bytes limit.
+  uint64_t spr_optimizer_first_score_bytes{};
   uint64_t spr_region_root{spr_no_id};
   spr_whole_consumer spr_publications{};
   ::matsen::larch3::grammar_union_trace* grammar_union_trace{};

@@ -8,8 +8,9 @@ class plateau_owner;
 
 struct plateau_spr_options {
   uint64_t deadline_ns{}, handoff_deadline_ns{}, worker_bytes{}, seed{2718};
-  size_t lane_count{3};
+  uint32_t threads{1};
   int cpus[4]{}; // Chart owner CPU, followed by the worker CPUs.
+  bool pin_threads{true};
   bool deep{};
   ogi::io::byte_sink ledger{};
   const char* unadmitted_witness_path{};
