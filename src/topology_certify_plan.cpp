@@ -95,6 +95,17 @@ bool read_certification_plan(const char* path, size_t sites, memory_budget& memo
         if (!site(block.sites[i])) return fail(err, errc::malformed, start, "invalid topology block coordinate");
       if (!word(line).empty()) return fail(err, errc::malformed, start, "extra topology block tokens");
       if (!work.take() || !plan.blocks.push(block, err)) return false;
+    } else if (directive == "count_block") {
+      uint64_t count{};
+      if (!ogi::parse_decimal_u64(word(line), count) || count < 2 || count > topology_projected_block::capacity)
+        return fail(err, errc::malformed, start, "topology counted block must have two to 32 coordinates");
+      topology_projected_block block{};
+      block.count = uint8_t(count);
+      if (!work.take(count)) return false;
+      for (size_t i = 0; i < count; ++i)
+        if (!site(block.sites[i])) return fail(err, errc::malformed, start, "invalid topology counted coordinate");
+      if (!word(line).empty()) return fail(err, errc::malformed, start, "extra topology counted block tokens");
+      if (!plan.count_blocks.push(block, err)) return false;
     } else if (directive == "split") {
       topology_split_request split{};
       const auto prior = plan.splits.empty() ? 0 : plan.splits[plan.splits.size() - 1].round;
@@ -126,6 +137,19 @@ bool read_certification_plan(const char* path, size_t sites, memory_budget& memo
     if (used[index] == 2 || (!plan.complement.empty() && !plan.complement[index]))
       return fail(err, errc::malformed, split.site, "topology split repeats or leaves its proof domain");
     used[index] = 2;
+  }
+  if (!plan.count_blocks.empty()) {
+    buffer<uint8_t> counted{memory, true};
+    if (!work.take(sites) || !counted.resize(sites, err)) return false;
+    for (const auto& block : plan.count_blocks) {
+      if (!work.take(block.count)) return false;
+      for (size_t i = 0; i < block.count; ++i) {
+        const auto coordinate = block.sites[i];
+        if (counted[coordinate - 1])
+          return fail(err, errc::malformed, coordinate, "topology counted blocks overlap");
+        counted[coordinate - 1] = 1;
+      }
+    }
   }
   report.plan_available = true;
   report.plan_bytes = status.bytes;

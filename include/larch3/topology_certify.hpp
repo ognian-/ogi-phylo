@@ -63,8 +63,36 @@ struct topology_partition_trial {
   bool available{}, complete{};
 };
 
-enum class topology_certify_phase : uint8_t { intake, witness, chart, connectors, cheap, blocks, partition, complete };
+struct topology_projected_block {
+  static constexpr size_t capacity = 32;
+  uint64_t sites[capacity]{};
+  uint8_t count{};
+};
+
+struct topology_count_block_receipt {
+  topology_projected_block block{};
+  uint64_t distinct{}, components{}, connectors{}, chart_gain{}, lower{};
+};
+
+struct topology_count_pair_receipt {
+  uint64_t left{}, right{}, left_first{}, left_second{}, right_first{}, right_second{};
+};
+
+struct topology_multiblock_certificate {
+  buffer<topology_count_block_receipt> blocks;
+  buffer<topology_count_pair_receipt> pairs;
+  explicit topology_multiblock_certificate(memory_budget& m) noexcept : blocks{m}, pairs{m} {}
+};
+
+enum class topology_certify_phase : uint8_t { intake, witness, chart, connectors, cheap, blocks, partition, multiblock, complete };
 enum class topology_incumbent_kind : uint8_t { none, source, witness, connector };
+
+struct topology_multiblock_report {
+  uint64_t lower{}, connector_lower{}, split_lower{}, chart_attempts{}, chart_exclusions{};
+  uint64_t trials{}, elapsed_ns{};
+  topology_incumbent_kind witness{};
+  bool available{}, complete{};
+};
 
 struct topology_stage_checkpoint {
   topology_certify_phase phase{};
@@ -77,6 +105,7 @@ struct topology_certify_report {
   topology_attainment attained{};
   topology_connector_report connector{}, retained{};
   topology_mixed_report mixed{}, complement{};
+  topology_multiblock_report multiblock{};
   topology_certify_phase phase{topology_certify_phase::intake};
   topology_certify_phase limited_phase{topology_certify_phase::intake};
   topology_bound_stop stage_stop{};
@@ -95,9 +124,10 @@ struct topology_certify_certificate {
   buffer<topology_partition_trial> trials;
   buffer<topology_stage_checkpoint> stages;
   topology_mixed_certificate mixed, complement;
+  topology_multiblock_certificate multiblock;
   explicit topology_certify_certificate(memory_budget& m) noexcept
       : cheap{m}, choices{m}, packing{m}, retained_packing{m}, complement_sites{m}, trials{m}, stages{m},
-        mixed{m}, complement{m} {}
+        mixed{m}, complement{m}, multiblock{m} {}
 };
 
 // Numerical stages operate on the verified concrete named basis. Optional

@@ -67,6 +67,9 @@ target_sources(ogi_phylo PRIVATE src/dag_fitch_chart.cpp src/dag_fitch_chart_ext
 target_sources(ogi_phylo PRIVATE src/topology_bound.cpp src/topology_bound_cover.cpp)
 target_sources(ogi_phylo PRIVATE src/topology_certify_attainment.cpp src/topology_certify_connector.cpp
   src/topology_certify_conflict.cpp src/topology_certify_backbone.cpp src/topology_certify_projection.cpp)
+target_sources(ogi_phylo PRIVATE src/topology_certify_block_count.cpp src/topology_certify_block_partition.cpp
+  src/topology_certify_block_splits.cpp src/topology_certify_block_witness.cpp
+  src/topology_certify_connector_chart.cpp src/topology_certify_multiblock.cpp)
 target_sources(ogi_phylo PRIVATE src/chart_spr_guidance.cpp)
 target_sources(ogi_phylo PRIVATE src/chart_hot_clades.cpp)
 target_sources(ogi_phylo PRIVATE src/dag_witness_tension.cpp)
@@ -2416,6 +2419,9 @@ if(BUILD_TESTING)
   add_executable(test_topology_certify_backbone tests/topology_certify/backbone.cpp)
   target_link_libraries(test_topology_certify_backbone PRIVATE ogi_phylo)
   add_test(NAME TopologyCertify_Backbone COMMAND test_topology_certify_backbone)
+  add_executable(test_topology_certify_multiblock tests/topology_certify/multiblock.cpp)
+  target_link_libraries(test_topology_certify_multiblock PRIVATE ogi_phylo)
+  add_test(NAME TopologyCertify_Multiblock COMMAND test_topology_certify_multiblock)
   if(LARCH3_BUILD_LARCH3)
     include(tests/larch3_plateau/registration.cmake)
     add_test(NAME TopologyBound_REPL COMMAND "${Python3_EXECUTABLE}"

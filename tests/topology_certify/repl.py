@@ -5,6 +5,7 @@ import argparse
 from collections import defaultdict
 from hashlib import sha256
 from pathlib import Path
+import re
 import runpy
 import subprocess
 import sys
@@ -287,6 +288,67 @@ def check_standalone_replay(directory, source, output):
                 (path, code, run.returncode, run.stdout, run.stderr))
 
 
+def check_count_block_plan(executable, directory):
+    reference = b"AAAAA"
+    leaves = {"a": b"CACAA", "b": b"CCAAA", "c": b"AACCA", "d": b"AAAAT"}
+    star = tuple(leaves)
+    exact = min(score_tree(shape, leaves, reference)[0] for shape in binary_shapes(list(leaves)))
+    require(exact == 6 and score_tree(star, leaves, reference)[0] == 7, (leaves, exact))
+    source = load_fixture(directory / "counted-bridge.pb", reference, leaves, [star])
+    declaration = f"load(S,{quote(source)});"
+    plan = proof_plan(directory / "counted-bridge.plan", ["count_block 2 1 2", "count_block 2 3 4"])
+    run = invoke(executable, directory, "counted-bridge", [declaration, "objects;",
+                 f"topology_certify(S,{WORK},{MEMORY},{quote(plan)});", "objects;"], 0)
+    result, rows = receipt(run.stdout)
+    check_bracket(result, WORK, MEMORY)
+    check_no_publication(run.stdout)
+    require(result["multiblock_complete"] and result["multiblock_lower"] == exact, result)
+    require(result["lower_bound"] == exact and result["upper_bound"] == 7, result)
+    require(result["multiblock_connector_lower"] == 5 and result["multiblock_split_lower"] == 6, result)
+    require(len(rows["topology_certify_count_block"]) == result["multiblock_rows"] == 2, rows)
+    require(len(rows["topology_certify_count_pair"]) == result["multiblock_pair_rows"] == 1, rows)
+
+    checker = Path(__file__).with_name("replay.py")
+    sealed = directory / "counted-bridge.stdout"
+    bad_pair = directory / "counted-bridge-tampered.stdout"
+    bad_pair.write_text("".join(re.sub(r"\bleft_first=\d+", "left_first=3", line, count=1)
+                                if line.startswith("topology_certify_count_pair S ") else line
+                                for line in run.stdout.splitlines(keepends=True)))
+    require(bad_pair.read_text() != run.stdout, "fixture did not tamper with a bridge endpoint")
+
+    chart_leaves = dict(zip("abcdef", [b"CCAAA", b"CAACA", b"ACACC", b"AACCC", b"AACAA", b"CCCCC"]))
+    chart_star = tuple(chart_leaves)
+    chart_exact = min(score_tree(shape, chart_leaves, reference)[0] for shape in binary_shapes(list(chart_leaves)))
+    require(chart_exact == 9 and score_tree(chart_star, chart_leaves, reference)[0] == 15, chart_exact)
+    chart_source = load_fixture(directory / "counted-chart.pb", reference, chart_leaves, [chart_star])
+    chart_plan = proof_plan(directory / "counted-chart.plan", ["count_block 5 1 2 3 4 5"])
+    run = invoke(executable, directory, "counted-chart", [f"load(S,{quote(chart_source)});",
+                 f"topology_certify(S,{WORK},{MEMORY},{quote(chart_plan)});"], 0)
+    result, rows = receipt(run.stdout)
+    check_bracket(result, WORK, MEMORY)
+    block, = rows["topology_certify_count_block"]
+    require(block["distinct"] == 7 and block["components"] == 6 and block["connectors"] == 2, block)
+    require(block["chart_gain"] == result["multiblock_chart_exclusions"] == 1, (block, result))
+    require(result["multiblock_complete"] and result["lower_bound"] == chart_exact and result["upper_bound"] == 15,
+            result)
+    chart_output = directory / "counted-chart.stdout"
+
+    for path, dataset, proposal, code, message in (
+            (sealed, source, plan, 0, "VERIFIED checked_lower=6 checked_upper=7"),
+            (bad_pair, source, plan, 2, "INVALID"),
+            (chart_output, chart_source, chart_plan, 0, "VERIFIED checked_lower=9 checked_upper=15")):
+        replay = subprocess.run([sys.executable, "-B", checker, path, dataset, "--plan", proposal],
+                                cwd=directory, text=True, capture_output=True, timeout=60)
+        require(replay.returncode == code and message in replay.stdout + replay.stderr,
+                (path, code, replay.returncode, replay.stdout, replay.stderr))
+
+    overlap = proof_plan(directory / "counted-overlap.plan", ["count_block 2 1 2", "count_block 2 2 3"])
+    run = invoke(executable, directory, "counted-overlap", [declaration,
+                 f"topology_certify(S,{WORK},{MEMORY},{quote(overlap)});"], 1)
+    result, _ = receipt(run.stdout)
+    require(result["status"] == "invalid" and not result["globally_optimal"], result)
+
+
 def synthetic(executable, directory):
     reference = b"AGCTAGCAGAA"
     leaves = {"alpha": b"CTGAAGCAGCA", "beta": b"AGCTCTGAGCA",
@@ -434,6 +496,7 @@ def synthetic(executable, directory):
     connectors = {row["domain"]: row for row in rows["topology_certify_connector"]}
     require(11 <= result["lower_bound"] <= 13 and connectors["full"]["genomes"] == 11, result)
     require(connectors["retained"]["genomes"] == 3 and connectors["retained"]["lower"] == 2, connectors)
+    check_count_block_plan(executable, directory)
 
 
 def main():

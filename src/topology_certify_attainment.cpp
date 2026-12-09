@@ -140,7 +140,8 @@ struct score_cell {
 
 bool score_parse(topology_bound_input input, const buffer<parse_vertex>& nodes,
                  const buffer<uint64_t>& leaf_index, memory_budget& memory,
-                 topology_bound_meter& work, uint64_t& total, uint64_t& ua, error& err) noexcept {
+                 topology_bound_meter& work, uint64_t& total, uint64_t& ua, error& err,
+                 uint64_t* original_scores) noexcept {
   buffer<score_cell> cells{memory,true};
   buffer<uint64_t> ready{memory,true};
   if (!work.take(nodes.size()) || !cells.resize(nodes.size(),err) || !ready.reserve(nodes.size(),err)) return false;
@@ -152,7 +153,10 @@ bool score_parse(topology_bound_input input, const buffer<parse_vertex>& nodes,
     if (!reference_mask || reference_mask > 8 || (reference_mask & (reference_mask - 1)) ||
         column.size > input.leaves || (column.size && !column.deviations))
       return fail(err,errc::invalid_graph,site+1,"invalid original observation column in score-only checker");
-    if (!column.size) continue;  // All tips and the fixed UA match.
+    if (!column.size) {
+      if (original_scores) original_scores[site] = 0;
+      continue;  // All tips and the fixed UA match.
+    }
     const auto stamp = site + 1;
     const auto reference = unsigned(__builtin_ctz(reference_mask));
     ready.clear();
@@ -204,9 +208,11 @@ bool score_parse(topology_bound_input input, const buffer<parse_vertex>& nodes,
         // Prefer an inside minimizer when reference closure ties. This is
         // the actual UA convention of Larch3's fixed-tree Fitch assignment.
         const auto change = uint64_t(cell.costs[reference] != minimum);
-        if (minimum == none || !checked_add(total,minimum,total) ||
-            !checked_add(total,change,total) || !checked_add(ua,change,ua))
+        uint64_t charged{};
+        if (minimum == none || !checked_add(minimum,change,charged) ||
+            !checked_add(total,charged,total) || !checked_add(ua,change,ua))
           return fail(err,errc::overflow,site+1,"score-only reference closure overflows");
+        if (original_scores) original_scores[site] = charged;
         break;
       }
       uint64_t closed[4]{};
@@ -227,11 +233,11 @@ bool examine_parse(const graph& source, topology_bound_input input, const uint64
                    const topology_attainment_choice* proposal, size_t count, bool supplied,
                    memory_budget& memory, topology_bound_meter& work,
                    buffer<topology_attainment_choice>& selected,
-                   uint64_t& total, uint64_t& ua, error& err) noexcept {
+                   uint64_t& total, uint64_t& ua, error& err, uint64_t* original_scores = nullptr) noexcept {
   buffer<parse_vertex> nodes{memory,true};
   buffer<uint64_t> leaf_index{memory,true};
   return read_parse(source,input,names,proposal,count,supplied,memory,work,nodes,leaf_index,selected,err) &&
-         score_parse(input,nodes,leaf_index,memory,work,total,ua,err);
+         score_parse(input,nodes,leaf_index,memory,work,total,ua,err,original_scores);
 }
 
 bool chart_candidate(const graph& source, memory_budget& memory, topology_bound_meter& work,
@@ -339,13 +345,15 @@ bool chart_candidate(const graph& source, memory_budget& memory, topology_bound_
 bool replay_topology_attainment(const graph& source, topology_bound_input input, const uint64_t* names,
                                 const topology_attainment_choice* choices, size_t count,
                                 const ogi::sha256_digest& expected, memory_budget& memory,
-                                topology_bound_meter& work, uint64_t& total, uint64_t& ua, error& err) noexcept {
+                                topology_bound_meter& work, uint64_t& total, uint64_t& ua, error& err,
+                                uint64_t* original_scores) noexcept {
   ogi::sha256_digest pin{};
   if (!pin_source(source,input,names,memory,work,pin,err)) return false;
   if (!same_digest(pin,expected)) return fail(err,errc::invalid_graph,0,"Source production pin differs during attainment replay");
   buffer<topology_attainment_choice> selected{memory,true};
   uint64_t verified{}, actual_ua{};
-  if (!examine_parse(source,input,names,choices,count,true,memory,work,selected,verified,actual_ua,err)) return false;
+  if (!examine_parse(source,input,names,choices,count,true,memory,work,selected,verified,actual_ua,err,
+                     original_scores)) return false;
   total = verified;
   ua = actual_ua;
   return true;

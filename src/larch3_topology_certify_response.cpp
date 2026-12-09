@@ -14,6 +14,7 @@ const char* phase_name(topology_certify_phase phase) noexcept {
     case topology_certify_phase::cheap: return "cheap";
     case topology_certify_phase::blocks: return "blocks";
     case topology_certify_phase::partition: return "partition";
+    case topology_certify_phase::multiblock: return "multiblock";
     case topology_certify_phase::complete: return "complete";
   }
   return "invalid";
@@ -163,6 +164,8 @@ bool write_topology_certify_response(FILE* output,const char* source,const char*
   const auto site_rows = accepted ? certificate.complement_sites.size() : 0;
   const auto trial_rows = accepted ? certificate.trials.size() : 0;
   const auto stage_rows = accepted ? certificate.stages.size() : 0;
+  const auto multiblock_rows = accepted ? certificate.multiblock.blocks.size() : 0;
+  const auto multiblock_pair_rows = accepted ? certificate.multiblock.pairs.size() : 0;
   if (identity_available && (!write_digest(output,"observations_sha256",bracket.observations_sha256) ||
       !write_digest(output,"reference_sha256",bracket.reference_sha256))) return false;
   if (source_pin_available && !write_digest(output,"source_sha256",report.attained.source_sha256)) return false;
@@ -183,6 +186,15 @@ bool write_topology_certify_response(FILE* output,const char* source,const char*
     {"globally_optimal",optimal},{"completed",accepted && report.completed},
     {"target_available",accepted && report.target_available},{"target",accepted && report.target_available ? report.target : 0},
     {"partition_trials",report.partition_trials},{"partition_lower",accepted ? report.partition_lower : 0},
+    {"multiblock_rows",multiblock_rows},{"multiblock_pair_rows",multiblock_pair_rows},
+    {"multiblock_lower",accepted ? report.multiblock.lower : 0},
+    {"multiblock_connector_lower",accepted ? report.multiblock.connector_lower : 0},
+    {"multiblock_split_lower",accepted ? report.multiblock.split_lower : 0},
+    {"multiblock_complete",accepted && report.multiblock.complete},
+    {"multiblock_trials",report.multiblock.trials},{"multiblock_elapsed_ns",report.multiblock.elapsed_ns},
+    {"multiblock_witness",accepted ? uint64_t(report.multiblock.witness) : 0},
+    {"multiblock_chart_attempts",report.multiblock.chart_attempts},
+    {"multiblock_chart_exclusions",accepted ? report.multiblock.chart_exclusions : 0},
     {"chart_exact",accepted && report.attained.chart_exact},{"chart_work",report.attained.chart_work},
     {"source_total_available",accepted && report.attained.available},
     {"source_total",accepted && report.attained.available ? report.attained.total : 0},
@@ -248,6 +260,27 @@ bool write_topology_certify_response(FILE* output,const char* source,const char*
       !write_connector(output,source,"retained",report.retained,certificate.retained_packing) ||
       !write_mixed(output,source,"full",report.mixed,certificate.mixed) ||
       !write_mixed(output,source,"complement",report.complement,certificate.complement)) return false;
+  for (size_t i = 0; i < multiblock_rows; ++i) {
+    const auto& block = certificate.multiblock.blocks[i];
+    ogi::io::stdio_row item{output};
+    const field entry[]{{"ordinal",i},{"width",block.block.count},{"distinct",block.distinct},
+      {"components",block.components},{"connectors",block.connectors},{"chart_gain",block.chart_gain},
+      {"lower",block.lower}};
+    if (!item.begin("topology_certify_count_block",source) || !finish_fields(item,entry)) return false;
+    for (size_t j = 0; j < block.block.count; ++j) {
+      ogi::io::stdio_row site{output};
+      const field coordinate[]{{"block",i},{"ordinal",j},{"site",block.block.sites[j]}};
+      if (!site.begin("topology_certify_count_site",source) || !finish_fields(site,coordinate)) return false;
+    }
+  }
+  for (size_t i = 0; i < multiblock_pair_rows; ++i) {
+    const auto& pair = certificate.multiblock.pairs[i];
+    ogi::io::stdio_row item{output};
+    const field entry[]{{"ordinal",i},{"left",pair.left},{"right",pair.right},
+      {"left_first",pair.left_first},{"left_second",pair.left_second},
+      {"right_first",pair.right_first},{"right_second",pair.right_second}};
+    if (!item.begin("topology_certify_count_pair",source) || !finish_fields(item,entry)) return false;
+  }
   ogi::io::stdio_row end{output};
   return end.begin("topology_certify_end",source) && end.u64("work",bracket.work) && end.finish();
 }

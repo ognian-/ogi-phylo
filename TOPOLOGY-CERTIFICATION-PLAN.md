@@ -177,6 +177,29 @@ compare floors at equal limits. Record construction and independent replay
 costs. Compare counting, split coupling, and conditional chart contributions
 separately. [Holland et al.](https://doi.org/10.1093/molbev/msi010)
 
+### Native disjoint-block result
+
+The private `topology_certify` command now includes the above proof steps.
+It also accepts a `count_block` plan to replay a particular partition as a
+bounded proof. All scores and coordinates use the original fixed-UA basis.
+
+| Dataset and search | Connector floor | Shared-split floor | Conditional floor | Checked upper | Elapsed |
+|---|---:|---:|---:|---:|---:|
+| d1 supplied partition | 10,639 | 10,666 | 10,691 | 11,870 | 1.68 s |
+| d1 automatic partition search | 10,691 | 10,714 | 10,728 | 11,870 | 9.34 s |
+| d10 supplied partition | 592 | 593 | 594 | 629 | 0.087 s |
+| d10 automatic partition search | 594 | 594 | 595 | 629 | 0.90 s |
+
+The automatic d1 proof exceeds the reported MinMax Squeeze floor by 68.
+The automatic d10 proof remains two points below its reported comparison.
+Both optima remain open. The independent replayer checked the new proof
+and feasible endpoints on both inputs. The general replay of the d1
+automatic receipt spent its allowance on two additional legacy mixed
+proofs after establishing both endpoints. Nine focused checks pass in
+Release and in the combined ASan/UBSan build. The archived d5 and d9
+optima remain 392 and 1,770. Native receipts, scripts and logs are in the
+external `topology-certify.lD1gEaw1/native-multiblock` evidence directory.
+
 ## Budget and replay
 
 Route the query through an authored private command that calls a typed

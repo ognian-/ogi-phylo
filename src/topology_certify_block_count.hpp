@@ -1,0 +1,39 @@
+#pragma once
+
+#include <larch3/topology_certify.hpp>
+
+#include "topology_certify_connector_chart.hpp"
+
+namespace matsen {
+
+inline constexpr size_t topology_block_sites_max = topology_projected_block::capacity;
+
+struct topology_counted_block {
+  buffer<uint64_t> rows;
+  buffer<uint64_t> names_to_row;
+  buffer<uint64_t> row_components;
+  uint64_t components{}, connectors{}, lower{};
+  uint64_t boundary_incidences{};
+  bool cover_exact{};
+
+  explicit topology_counted_block(memory_budget& m) noexcept
+      : rows{m}, names_to_row{m}, row_components{m} {}
+};
+
+// Coordinates are distinct, one based, and packed in this order: the first
+// coordinate occupies the low two bits. A/C/G/T are represented by 0/1/2/3.
+// The fixed reference follows the named ranks. Equal projected genomes map
+// to the same index in strictly sorted rows, even when one rank is the UA.
+// An interrupted projection leaves the output empty.
+// A work or memory stop after projection leaves the last completed floor.
+// A nonempty row_components array means the Hamming-1 census completed.
+bool count_topology_block(topology_bound_input, const uint64_t* sites, size_t count,
+                          memory_budget&, topology_bound_meter&, topology_counted_block&,
+                          error&) noexcept;
+
+bool collect_topology_block_contacts(const topology_counted_block&, size_t sites, memory_budget&,
+                                     topology_bound_meter&,
+                                     buffer<topology_certify_detail::topology_connector_candidate>&,
+                                     error&) noexcept;
+
+} // namespace matsen

@@ -1,0 +1,397 @@
+#include "topology_certify_block_partition.hpp"
+
+#include <ogi/fallible_sort_u64.hpp>
+#include <ogi/hash.hpp>
+
+namespace matsen {
+namespace {
+
+enum class seed_order : uint8_t { support, witness, shuffled };
+
+struct schedule_policy {
+  uint8_t width{};
+  seed_order order{};
+  bool permit_ties{}, polish{};
+};
+
+// First compare the widths that worked on d1, then include wider blocks and
+// vary seed order, zero-gain admissions and the deterministic shortlist stream.
+constexpr schedule_policy schedules[]{
+  {12, seed_order::support,  true,  true},
+  { 8, seed_order::support,  false, false},
+  {16, seed_order::support,  true,  true},
+  {12, seed_order::shuffled, false, false},
+  {24, seed_order::witness,  true,  true},
+  {32, seed_order::support,  false, true},
+  {16, seed_order::witness,  false, false},
+  {20, seed_order::shuffled, true,  true},
+  { 8, seed_order::witness,  true,  true},
+  {32, seed_order::shuffled, false, false},
+};
+static_assert(topology_projected_block::capacity >= 32);
+
+struct site_priority {
+  size_t site{}, support{};
+  uint64_t headroom{}, shuffle{};
+  uint8_t floor{};
+};
+
+constexpr size_t no_position = SIZE_MAX;
+
+bool concrete(unsigned mask) noexcept { return mask && mask <= 8 && !(mask & (mask - 1)); }
+
+bool inspect_sites(topology_bound_input input, const uint64_t* scores, uint64_t seed,
+                   buffer<site_priority>& active, topology_bound_meter& work, error& err) noexcept {
+  for (size_t site = 0; site < input.sites; ++site) {
+    if (!work.take()) return false;
+    const auto& column = input.columns[site];
+    if (!concrete(column.reference_mask) || column.size > input.leaves ||
+        (column.size && !column.deviations))
+      return fail(err, errc::invalid_graph, site + 1, "invalid topology block observation column");
+    if (!column.size) continue;
+    size_t counts[4]{};
+    counts[__builtin_ctz(unsigned(column.reference_mask))] = size_t(input.leaves) + 1 - column.size;
+    uint64_t previous{};
+    for (size_t row = 0; row < column.size; ++row) {
+      if (!work.take()) return false;
+      const auto& dev = column.deviations[row];
+      if (dev.leaf >= input.leaves || (row && dev.leaf <= previous) || !concrete(dev.mask) ||
+          dev.mask == column.reference_mask)
+        return fail(err, errc::invalid_graph, site + 1, "invalid topology block observation deviation");
+      ++counts[__builtin_ctz(unsigned(dev.mask))];
+      previous = dev.leaf;
+    }
+    unsigned occupied{};
+    size_t largest{};
+    for (const auto count : counts) {
+      occupied += count != 0;
+      if (count > largest) largest = count;
+    }
+    const auto floor = uint8_t(occupied - 1);
+    const auto headroom = scores && scores[site] > floor ? scores[site] - floor : 0;
+    if (!work.take() || !active.push({site, size_t(input.leaves) + 1 - largest, headroom,
+                                    ogi::hash<uint64_t>{}(seed + site), floor}, err)) return false;
+  }
+  return true;
+}
+
+struct projected_row { uint64_t epoch{}; size_t id{}; };
+struct class_vote { uint64_t stamp{}; size_t affected{}; uint8_t states{}; bool reuse{}; };
+struct class_children { size_t ids[4]{}; };
+
+class tuple_classes {
+  const size_t terminals_;
+  buffer<projected_row> rows_;
+  buffer<size_t> sizes_;
+  buffer<class_vote> votes_;
+  buffer<class_children> destinations_;
+  uint64_t epoch_{}, stamp_{};
+  size_t count_{};
+
+  size_t row_class(uint64_t leaf) const noexcept {
+    const auto& row = rows_[size_t(leaf)];
+    return row.epoch == epoch_ ? row.id : 0;
+  }
+
+ public:
+  tuple_classes(size_t terminals, memory_budget& memory) noexcept
+      : terminals_{terminals}, rows_{memory, true}, sizes_{memory, true}, votes_{memory, true},
+        destinations_{memory, true} {}
+
+  bool prepare(topology_bound_meter& work, error& err) noexcept {
+    return work.take(terminals_) && rows_.resize(terminals_, err) &&
+           work.take(terminals_) && sizes_.resize(terminals_, err) &&
+           work.take(terminals_) && votes_.resize(terminals_, err) &&
+           work.take(terminals_) && destinations_.resize(terminals_, err);
+  }
+
+  bool reset(topology_bound_meter& work) noexcept {
+    if (!work.take()) return false;
+    ++epoch_;
+    count_ = 1;
+    sizes_[0] = terminals_;
+    return true;
+  }
+
+  bool saturated() const noexcept { return count_ == terminals_; }
+
+  bool splits(const topology_bound_column& site, topology_bound_meter& work, size_t& delta) noexcept {
+    if (!work.take()) return false;
+    ++stamp_;
+    size_t created{}, removed{};
+    for (size_t row = 0; row < site.size; ++row) {
+      if (!work.take()) return false;
+      const auto& deviation = site.deviations[row];
+      const auto previous = row_class(deviation.leaf);
+      auto& vote = votes_[previous];
+      if (vote.stamp != stamp_) vote = {stamp_};
+      created += !(vote.states & deviation.mask);
+      vote.states |= deviation.mask;
+      removed += ++vote.affected == sizes_[previous];
+    }
+    // Nonreference classes can only be created in affected old classes.
+    // The old reference bin survives unless all of its rows deviate here.
+    delta = created - removed;
+    return true;
+  }
+
+  bool refine(const topology_bound_column& site, topology_bound_meter& work, error& err) noexcept {
+    size_t delta{};
+    if (!splits(site, work, delta)) return false;
+    const auto before = count_;
+    for (size_t row = 0; row < site.size; ++row) {
+      if (!work.take()) return false;
+      const auto& deviation = site.deviations[row];
+      const auto previous = row_class(deviation.leaf);
+      auto& vote = votes_[previous];
+      auto& destinations = destinations_[previous];
+      if (vote.affected) {
+        sizes_[previous] -= vote.affected;
+        vote.reuse = sizes_[previous] == 0;
+        vote.affected = 0;
+        for (auto& id : destinations.ids) id = no_position;
+      }
+      auto& id = destinations.ids[__builtin_ctz(unsigned(deviation.mask))];
+      if (id == no_position) {
+        if (vote.reuse) {
+          id = previous;
+          vote.reuse = false;
+        } else {
+          if (count_ == terminals_)
+            return fail(err, errc::invalid_graph, count_, "topology block refinement exceeds terminal count");
+          id = count_++;
+          sizes_[id] = 0;
+        }
+      }
+      ++sizes_[id];
+      rows_[size_t(deviation.leaf)] = {epoch_, id};
+    }
+    if (count_ - before != delta)
+      return fail(err, errc::invalid_graph, count_, "topology block refinement changed tuple count");
+    return true;
+  }
+};
+
+struct order_context {
+  const buffer<site_priority>& facts;
+  topology_bound_meter& work;
+  seed_order order{};
+};
+
+bool by_seed(void* opaque, uint64_t a, uint64_t b, int& cmp) noexcept {
+  auto& context = *static_cast<order_context*>(opaque);
+  if (!context.work.take()) return false;
+  const auto& left = context.facts[a];
+  const auto& right = context.facts[b];
+  if (context.order == seed_order::witness && left.headroom != right.headroom)
+    cmp = left.headroom > right.headroom ? -1 : 1;
+  else if (context.order != seed_order::shuffled && left.support != right.support)
+    cmp = left.support > right.support ? -1 : 1;
+  else if (left.shuffle != right.shuffle)
+    cmp = left.shuffle > right.shuffle ? -1 : 1;
+  else cmp = a < b ? -1 : int(a != b);
+  return true;
+}
+
+bool charge_swap(void* opaque, ogi::u64_sort_swap_kind) noexcept {
+  return static_cast<topology_bound_meter*>(opaque)->take();
+}
+
+bool draw(uint64_t& state, size_t extent, topology_bound_meter& work, size_t& index) noexcept {
+  const auto threshold = (uint64_t{0} - extent) % extent;
+  for (;;) {
+    if (!work.take()) return false;
+    state += 0x9e3779b97f4a7c15ULL;
+    const auto value = ogi::hash<uint64_t>{}(state);
+    if (value >= threshold) {
+      index = size_t(value % extent);
+      return true;
+    }
+  }
+}
+
+class block_proposer {
+  topology_bound_input input_;
+  const schedule_policy policy_;
+  topology_bound_meter& work_;
+  error& err_;
+  uint64_t random_;
+  buffer<site_priority> facts_;
+  buffer<uint64_t> order_, remaining_, singles_;
+  buffer<size_t> positions_;
+  tuple_classes projection_;
+
+  void exchange(size_t a, size_t b) noexcept {
+    const auto left = remaining_[a], right = remaining_[b];
+    remaining_[a] = right;
+    remaining_[b] = left;
+    positions_[left] = b;
+    positions_[right] = a;
+  }
+
+  void remove(size_t index) noexcept {
+    exchange(positions_[index], remaining_.size() - 1);
+    remaining_.pop();
+    positions_[index] = no_position;
+  }
+
+  bool add(size_t index, topology_projected_block& block) noexcept {
+    const auto site = facts_[index].site;
+    if (!projection_.refine(input_.columns[site], work_, err_)) return false;
+    block.sites[block.count++] = site + 1;
+    remove(index);
+    return true;
+  }
+
+  bool preferred_tie(const site_priority& left, const site_priority& right) const noexcept {
+    if (policy_.order == seed_order::witness && left.headroom != right.headroom)
+      return left.headroom > right.headroom;
+    return left.shuffle > right.shuffle;
+  }
+
+  bool choose(size_t shortlist, size_t& best) noexcept {
+    best = no_position;
+    size_t best_gain{};
+    const auto size = remaining_.size();
+    const auto count = size < shortlist ? size : shortlist;
+    for (size_t i = 0; i < count; ++i) {
+      if (count < size) {
+        size_t offset{};
+        if (!draw(random_, size - i, work_, offset)) return false;
+        exchange(i, i + offset);
+      }
+      const auto index = size_t(remaining_[i]);
+      const auto& candidate = facts_[index];
+      size_t splits{};
+      if (!projection_.splits(input_.columns[candidate.site], work_, splits)) return false;
+      if (splits < candidate.floor || (splits == candidate.floor && !policy_.permit_ties)) continue;
+      const auto gain = splits - candidate.floor;
+      if (best == no_position || gain > best_gain ||
+          (gain == best_gain && preferred_tie(candidate, facts_[best]))) {
+        best = index;
+        best_gain = gain;
+      }
+    }
+    return true;
+  }
+
+  bool find_site(size_t site, size_t& index) noexcept {
+    size_t low{}, high = facts_.size();
+    while (low < high) {
+      if (!work_.take()) return false;
+      const auto middle = low + (high - low) / 2;
+      if (facts_[middle].site < site) low = middle + 1;
+      else high = middle;
+    }
+    if (low == facts_.size() || facts_[low].site != site)
+      return fail(err_, errc::invalid_graph, site + 1, "topology block swap lost its original column");
+    index = low;
+    return true;
+  }
+
+  bool polish_block(topology_projected_block& block) noexcept {
+    constexpr size_t shortlist = 32;
+    // Rebuild one partial block and compare its removed column with leftover
+    // singletons. A swap must increase tuple gain relative to separate sites.
+    const auto drop = size_t(random_ % block.count);
+    const auto site = size_t(block.sites[drop] - 1);
+    const size_t trials = singles_.size() < shortlist ? singles_.size() : shortlist;
+    uint64_t need = 64;
+    for (unsigned i = 0; i < block.count; ++i) {
+      const uint64_t deviations = input_.columns[block.sites[i] - 1].size;
+      if (!checked_add(need, 2 * (deviations + 1), need)) return true;
+    }
+    uint64_t scan{};
+    if (!checked_mul(trials, input_.leaves + 2, scan) || !checked_add(need, scan, need) ||
+        need > work_.limit - work_.used) return true;
+    if (!projection_.reset(work_)) return false;
+    for (unsigned i = 0; i < block.count; ++i)
+      if (i != drop && !projection_.refine(input_.columns[block.sites[i] - 1], work_, err_)) return false;
+    size_t old_split{}, retired{}, first{};
+    if (!projection_.splits(input_.columns[site], work_, old_split) ||
+        !find_site(site, retired) || !draw(random_, singles_.size(), work_, first)) return false;
+    const auto old_floor = facts_[retired].floor;
+    size_t best = no_position, best_improvement{};
+    for (size_t attempt = 0, index = first; attempt < trials; ++attempt) {
+      const auto& candidate = facts_[singles_[index]];
+      size_t split{};
+      if (!projection_.splits(input_.columns[candidate.site], work_, split)) return false;
+      const auto benefit = split + old_floor;
+      const auto cost = old_split + candidate.floor;
+      if (benefit > cost && benefit - cost > best_improvement) {
+        best = index;
+        best_improvement = benefit - cost;
+      }
+      if (++index == singles_.size()) index = 0;
+    }
+    if (best == no_position) return true;
+    // Retire exactly the previous coordinate into the chosen singleton slot.
+    block.sites[drop] = facts_[singles_[best]].site + 1;
+    singles_[best] = retired;
+    return true;
+  }
+
+ public:
+  block_proposer(topology_bound_input input, uint64_t schedule, memory_budget& memory,
+                 topology_bound_meter& work, error& err) noexcept
+      : input_{input}, policy_{schedules[schedule % (sizeof(schedules) / sizeof(*schedules))]},
+        work_{work}, err_{err}, random_{ogi::hash<uint64_t>{}(schedule)}, facts_{memory, true},
+        order_{memory, true}, remaining_{memory, true}, singles_{memory, true}, positions_{memory, true},
+        projection_{size_t(input.leaves) + 1, memory} {}
+
+  bool run(const uint64_t* scores, buffer<topology_projected_block>& output) noexcept {
+    if (!inspect_sites(input_, scores, random_, facts_, work_, err_)) return false;
+    const auto count = facts_.size();
+    if (count < 2) return true;
+    if (!work_.take(count) || !order_.resize(count, err_) ||
+        !work_.take(count) || !remaining_.resize(count, err_) ||
+        !work_.take(count) || !positions_.resize(count, err_) ||
+        !projection_.prepare(work_, err_)) return false;
+    for (size_t i = 0; i < count; ++i) order_[i] = remaining_[i] = positions_[i] = i;
+    order_context context{facts_, work_, policy_.order};
+    if (!ogi::controlled_fallible_sort_u64(order_.data(), order_.size(), by_seed, &context,
+                                         {&work_, charge_swap})) return false;
+    // Medium cohorts use the 400-column shortlist from the independent probe.
+    // Larger cohorts spend proportionately less on repeated sparse row scans.
+    const size_t shortlist = input_.leaves > 16384 ? 32 : input_.leaves > 4096 ? 64
+                            : input_.leaves > 1024 ? 128 : 400;
+    const bool polish = policy_.polish && input_.leaves <= 1024;
+    for (const auto seed : order_) {
+      if (!work_.take()) return false;
+      if (positions_[seed] == no_position) continue;
+      topology_projected_block block{};
+      if (!projection_.reset(work_) || !add(size_t(seed), block)) return false;
+      while (block.count < policy_.width && !remaining_.empty() && !projection_.saturated()) {
+        size_t candidate{};
+        if (!choose(shortlist, candidate)) return false;
+        if (candidate == no_position) break;
+        if (!add(candidate, block)) return false;
+      }
+      if (block.count > 1) {
+        if (!work_.take(block.count) || !output.push(block, err_)) return false;
+      } else if (polish && (!work_.take() || !singles_.push(seed, err_))) return false;
+    }
+    if (polish && !singles_.empty()) {
+      for (size_t i = 0; i < output.size() && i < 64; ++i)
+        if (!polish_block(output[i])) return false;
+    }
+    return true;
+  }
+};
+
+} // namespace
+
+bool propose_topology_blocks(topology_bound_input input, uint64_t schedule, const uint64_t* scores,
+                            memory_budget& memory, topology_bound_meter& work,
+                            buffer<topology_projected_block>& output, error& err) noexcept {
+  output.clear();
+  if (!input.leaves || input.leaves >= SIZE_MAX / 4 || (input.sites && !input.columns))
+    return fail(err, errc::invalid_graph, 0, "invalid topology block projection extent");
+  if (!work.take(0)) return false;
+  block_proposer proposal{input, schedule, memory, work, err};
+  const bool ready = proposal.run(scores, output);
+  if (!ready) output.clear();
+  return ready;
+}
+
+} // namespace matsen

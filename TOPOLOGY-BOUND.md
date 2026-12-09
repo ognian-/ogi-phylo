@@ -79,6 +79,14 @@ target forces shared splits. Every reported bound covers all topologies
 on the original observations. Source derivations provide feasible scores.
 The Source can include candidate connector alternatives from upstream.
 
+Automatic certification also searches for disjoint blocks of original
+coordinates. It counts distinct projected observations and the unseen
+vertices needed to connect their one-step components. It charges an extra
+change for disjoint pairs of blocks whose required splits are incompatible.
+Exact conditional connector charts can add a change when all minimum
+contact covers fail to connect. A checked Source derivation or literal
+witness orders the conditional work by block score headroom.
+
 `WORK` and `BYTES` bound charged operations and peak owned storage. The
 optional `MILLIS` sets a monotonic deadline. The chart and proof phases
 share the allowance. `stop` describes the request's outcome, and
@@ -95,13 +103,24 @@ apply to this complementary domain or to the full input when no complement
 was supplied. Each block contains two to four original columns and blocks
 must be disjoint.
 Every split request is checked against the preceding rounds under the
-current target.
+current target. Use `count_block` for the whole-input disjoint partition
+proof with two to 32 original coordinates per block. Unlisted coordinates
+receive their individual floors. A plan containing only `count_block`
+directives runs the supplied disjoint partition after intake and attainment.
+Combining directives also runs the other requested proofs, and the final
+bracket uses the strongest independently certified floor.
 
 ```text
 topology_certify_plan 1
 complement 7 11 19 23
 block 3 7 11 19
 split 1 23
+```
+
+```text
+topology_certify_plan 1
+count_block 5 3 7 11 19 23
+count_block 3 4 8 12
 ```
 
 Keep the machine rows from `topology_certify` through

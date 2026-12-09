@@ -18,6 +18,7 @@ import sys
 
 from archived import too_close
 from repl import bound, check_bracket, check_identity, receipt, require, wire
+from replay_multiblock import verify_multiblock
 
 
 class ReplayLimit(Exception):
@@ -398,6 +399,9 @@ def shape_proof_rows(rows):
         "block": {"full", "complement"}, "split": {"full", "complement"},
         "round": {"full", "complement"}, "case": {"full", "complement"},
         "choice": set(), "group": set(), "pair": set(), "trial": set(), "stage": set(),
+        # Count-site ordinals restart per block. The independent block
+        # ledger checks their order and the matching block/pair ordinals.
+        "count_block": set(), "count_site": set(), "count_pair": set(),
     }
     ordinal_rows = {"packing", "site", "block", "split", "choice", "group", "pair", "trial", "stage"}
     for tag, records in rows.items():
@@ -794,6 +798,12 @@ def verify(args):
     base = sum(len(partition) - 1 for partition in active.values())
     certified = base
     require(not header["lower_available"] or header["distinct_floor"] == base, "distinct-state floor differs")
+    try:
+        certified = max(certified, verify_multiblock(header, rows, basis, reference, active, work, args.plan))
+    except ReplayLimit as exc:
+        unresolved.append(f"disjoint projected blocks: {exc}")
+    except RecursionError:
+        unresolved.append("disjoint projected blocks: independent cover stack limit")
     used = set()
     for row in rows["topology_certify_pair"]:
         left, right = row["first_site"], row["second_site"]
