@@ -53,3 +53,7 @@ Lengths, counts and coordinates use little-endian 64-bit integers. Weighted
 cover version 1 orders groups by descending weight, then by their smallest
 original coordinate. It uses witnessed conflict edges for a capacity bound
 and weighted coloring to bound unexplored compatibility cliques.
+
+The [score-only certification plan](TOPOLOGY-CERTIFICATION-PLAN.md) describes
+the proposed DAG-derived upper bound, connector proofs, and target-directed
+shared splits.
