@@ -1,4 +1,5 @@
 #include "topology_bound_internal.hpp"
+#include "topology_certify_conflict.hpp"
 
 #include <ogi/fallible_sort_u64.hpp>
 
@@ -104,11 +105,15 @@ bool measure_column(const topology_bound_column& site, uint64_t leaves, uint64_t
 }
 
 bool census(topology_bound_input input, topology_bound_meter& meter,
-            topology_bound_report& report, error& err) noexcept {
+            topology_bound_report& report, error& err, const uint8_t* included = nullptr) noexcept {
   if (!input.leaves || input.leaves == __UINT64_MAX__ || (input.sites && !input.columns))
     return fail(err, errc::invalid_graph, 0, "topology bound requires a named observation basis");
   uint64_t active{}, base{}, ambiguous{};
   for (size_t i = 0; i < input.sites; ++i) {
+    if (included && !included[i]) {
+      if (!meter.take()) return false;
+      continue;
+    }
     states_at_site states{};
     if (!measure_column(input.columns[i], input.leaves, i + 1, meter, states, ambiguous, err))
       return false;
@@ -131,7 +136,8 @@ bool census(topology_bound_input input, topology_bound_meter& meter,
 
 bool prepare_partitions(topology_bound_input input, buffer<uint64_t>& masks,
                         buffer<partition>& active, topology_bound_meter& meter,
-                        const topology_bound_report& report, error& err) noexcept {
+                        const topology_bound_report& report, error& err,
+                        const uint8_t* included = nullptr) noexcept {
   if (report.state_set_bytes > __SIZE_MAX__ || report.state_set_bytes == __UINT64_MAX__)
     return fail(err, errc::resource_limit, 0, "state-bitset payload exceeds the address space");
   const auto cells = size_t(report.state_set_bytes / sizeof(uint64_t));
@@ -142,6 +148,10 @@ bool prepare_partitions(topology_bound_input input, buffer<uint64_t>& masks,
   size_t offset{}, count{};
   uint64_t ignored_ambiguous{};
   for (size_t i = 0; i < input.sites; ++i) {
+    if (included && !included[i]) {
+      if (!meter.take()) return false;
+      continue;
+    }
     const auto& site = input.columns[i];
     states_at_site states{};
     if (!measure_column(site, input.leaves, i + 1, meter, states, ignored_ambiguous, err))
@@ -279,6 +289,15 @@ bool find_pairs(const buffer<partition>& active, size_t words, memory_budget& me
   return true;
 }
 }  // namespace
+
+bool topology_certify_detail::prepare_conflict_partitions(topology_bound_input input,
+    const uint8_t* included, buffer<partition>& active, buffer<uint64_t>& masks,
+    topology_bound_report& report, topology_bound_meter& meter, error& err) noexcept {
+  if (!census(input, meter, report, err, included)) return false;
+  if (report.ambiguous_cells)
+    return fail(err, errc::unsupported, 0, "conflict certification requires concrete observations");
+  return prepare_partitions(input, masks, active, meter, report, err, included);
+}
 
 bool prove_topology_bound(topology_bound_input input, memory_budget& memory, topology_bound_meter& meter,
                          topology_bound_certificate& proof, topology_bound_report& report,

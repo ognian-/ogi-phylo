@@ -19,6 +19,10 @@ struct dag_fitch_chart_limits {
   bool first_parse_seed{true},singleton_reuse{true},unit_reductions{true};
   // Skip only optional relaxed DP; coherent solve/witness APIs stay supported.
   bool relaxation{true};
+  // Optional borrowed stop check. The context outlives this chart; a true
+  // result interrupts a charged operation without withdrawing a closed seed.
+  void* interruption_context{};
+  bool (*interrupted)(void*) noexcept {};
 };
 struct dag_fitch_chart_extension_metrics {
   // Lifetime counters share the originally captured chart limits.
@@ -299,6 +303,11 @@ class dag_fitch_chart {
   // IDs belong only to this chart incarnation/current Source generation. Same
   // pure-copy/failure-preservation contract as copy_choices; no score authority.
   bool copy_state_choices(uint64_t state_id,uint64_t first_choice,dag_fitch_chart_choice_row*,size_t capacity,size_t& copied,error&) const noexcept;
+  // Return the chosen Source edge ordinals in breadth-first order. The UA
+  // edge comes first. This view grants derivation identity, not a score.
+  // The caller supplies independent work and storage for the selection walk.
+  bool select_source_witness(const graph&,memory_budget&,uint64_t max_work,
+      buffer<uint64_t>& edges,uint64_t& work,error&,ogi::stop_token={}) const noexcept;
   // Fresh owned SOURCE-CG parse, sampler-compatible runtime source IDs. Its
   // stored cost can exceed best_score: consumer freshly Fitch-reassigns/verifies.
   // Fixed-exterior mode still emits ONLY this local Source-CG parse, with its

@@ -16,6 +16,7 @@
 #include "larch3_native_enrichment_grammar.hpp"
 #include "larch3_native_chart_part_grammar.hpp"
 #include "larch3_topology_bound_grammar.hpp"
+#include "larch3_topology_certify_grammar.hpp"
 #include "larch3_native_chart_context_grammar.hpp"
 #include "larch3_native_chart_portfolio_grammar.hpp"
 #include "larch3_native_chart_enrich_grammar.hpp"
@@ -41,7 +42,8 @@
 #include <larch3/larch3_native_chart_part.hpp>
 #include "larch3_native_chart_part_response.hpp"
 #include "larch3_topology_bound_response.hpp"
-#include <larch3/topology_bound.hpp>
+#include "larch3_topology_certify_response.hpp"
+#include <larch3/topology_certify.hpp>
 #include <larch3/larch3_native_chart_context.hpp>
 #include "larch3_native_chart_context_response.hpp"
 #include <larch3/larch3_native_chart_portfolio.hpp>
@@ -1474,6 +1476,46 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     if(!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax))delta.fail("command syntax output limit");
     return;
   }
+  grammar_detail::topology_certify_syntax certify{};
+  const auto certify_status = grammar_detail::recognize_topology_certify(context,begin,end,certify);
+  if (certify_status != ckit::grammar::status::no_match) {
+    if (certify_status != ckit::grammar::status::matched) {
+      delta.fail(grammar_detail::topology_certify_signature(),certify.problem);
+      return;
+    }
+    ckit::fact_value syntax{};
+    syntax.words[0] = grammar_detail::stats_kind;
+    syntax.words[grammar_detail::object_query_word] = uint64_t(grammar_detail::object_query::topology_certify);
+    syntax.words[grammar_detail::topology_certify_count_word] = certify.argument_count;
+    const auto origin = context.subject().source.begin;
+    const auto source = context.token_at(certify.source.begin);
+    syntax.words[1] = source.source.begin - origin;
+    syntax.words[2] = source.source.end - origin;
+    if (certify.plan.present) {
+      const auto plan = context.token_at(certify.plan.begin);
+      const auto offset = plan.source.begin - origin;
+      const auto length = plan.source.end - plan.source.begin;
+      if (offset > __UINT32_MAX__ || length > __UINT32_MAX__) {
+        delta.fail("topology_certify PLAN extent exceeds uint32",plan.source);
+        return;
+      }
+      syntax.words[grammar_detail::topology_certify_plan_word] = uint64_t(offset) | (uint64_t(length) << 32);
+    }
+    for (size_t i = 0; i < certify.argument_count; ++i) {
+      const auto capture = certify.arguments[i];
+      const raw_token_range range{capture.begin,capture.end};
+      uint64_t unused{};
+      if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return;
+      if (capture.begin > __UINT32_MAX__ || capture.end > __UINT32_MAX__) {
+        delta.fail("numeric expression token range exceeds uint32",range_source(context,range));
+        return;
+      }
+      syntax.words[grammar_detail::topology_certify_numeric_word+i] = uint64_t(capture.begin) | (uint64_t(capture.end) << 32);
+    }
+    delta.narrow(uint64_t{1} << (grammar_detail::stats_kind - 1));
+    if (!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
+    return;
+  }
   grammar_detail::topology_bound_syntax bound{};
   const auto bound_status = grammar_detail::recognize_topology_bound(context,begin,end,bound);
   if (bound_status != ckit::grammar::status::no_match) {
@@ -2117,6 +2159,93 @@ void resolve_object_command(ckit::context& context, ckit::delta& delta,
       result != ckit::grammar::status::native_error)
     delta.fail("object command semantic grammar configuration failure", context.subject().source);
 }
+bool prepare_topology_certify_arguments(ckit::context& context,semantic_diagnostics& diagnostics,
+    ckit::region_handle predecessor,const ckit::fact_value& preceding,ckit::fact_value& value) noexcept {
+  using namespace grammar_detail;
+  const auto environment = !predecessor ? 0
+    : command_kind(preceding.words[0]) == command_kind::constant
+      ? pack_owner(predecessor) : preceding.words[environment_word];
+  value.words[environment_word] = environment;
+  const auto count = value.words[topology_certify_count_word];
+  if (count < 2 || count > 4) {
+    diagnostics.fail("invalid topology_certify argument count",context.subject().source);
+    return false;
+  }
+  const auto source = context.bytes();
+  const auto check_name = [&](uint64_t begin,uint64_t end) noexcept {
+    if (begin > end || end > source.size || end - begin > 63) {
+      diagnostics.fail("object name exceeds 63 bytes",context.subject().source);
+      return false;
+    }
+    char name[64]{};
+    memcpy(name,source.data+size_t(begin),size_t(end-begin));
+    if (valid_name(name)) return true;
+    const auto origin = context.subject().source.begin;
+    diagnostics.fail("invalid object identifier",{origin+size_t(begin),origin+size_t(end)});
+    return false;
+  };
+  if (!check_name(value.words[1],value.words[2])) return false;
+
+  const auto packed_first = value.words[topology_certify_numeric_word];
+  const raw_token_range first{uint32_t(packed_first),uint32_t(packed_first >> 32)};
+  if (first.begin >= first.end || first.end > context.token_count()) {
+    diagnostics.fail("invalid topology_certify operand range",context.subject().source);
+    return false;
+  }
+  const auto token = context.token_at(first.begin);
+  const bool bare_identifier = first.end == first.begin + 1 && token.kind == ckit::token_kind::identifier;
+  bool witness = count == 4;
+  if (count == 3 && bare_identifier) {
+    // The four-operand form accepts a bare WORK constant or a witness name.
+    // An earlier numeric declaration resolves the ambiguity in favor of WORK.
+    bool found{};
+    size_t visited{};
+    constant_value binding{};
+    if (!find_constant(context,diagnostics,environment,context.text(token),false,found,binding,visited)) return false;
+    witness = !found || binding.type != constant_type::number;
+  }
+  if (witness) {
+    if (!bare_identifier) {
+      diagnostics.fail("topology_certify WITNESS requires an object identifier",token.source);
+      return false;
+    }
+    const auto origin = context.subject().source.begin;
+    value.words[3] = token.source.begin - origin;
+    value.words[4] = token.source.end - origin;
+    if (!check_name(value.words[3],value.words[4])) return false;
+  }
+  value.words[topology_certify_witness_word] = witness;
+  value.words[topology_certify_count_word] = count - witness;
+  const char* number_error[]{"topology_certify WORK must be positive and finite",
+    "topology_certify BYTES must be positive and finite","topology_certify MILLIS must be positive and finite"};
+  for (size_t i = size_t(witness); i < count; ++i) {
+    const auto packed = value.words[topology_certify_numeric_word+i];
+    const raw_token_range range{uint32_t(packed),uint32_t(packed >> 32)};
+    uint64_t number{};
+    if (!numeric_expression{context,diagnostics,range,true,environment}.read(number)) return false;
+    if (!number || number == __UINT64_MAX__) {
+      diagnostics.fail(number_error[i-size_t(witness)],range_source(context,range));
+      return false;
+    }
+    value.words[topology_certify_numeric_word+i-size_t(witness)] = number;
+  }
+  const auto packed_plan = value.words[topology_certify_plan_word];
+  if (packed_plan) {
+    const auto begin = size_t(uint32_t(packed_plan));
+    const auto length = size_t(uint32_t(packed_plan >> 32));
+    if (begin > source.size || length > source.size - begin) {
+      diagnostics.fail("invalid topology_certify PLAN range",context.subject().source);
+      return false;
+    }
+    error err{};
+    if (!decode_path({source.data+begin,length},nullptr,err,false)) {
+      const auto origin = context.subject().source.begin;
+      diagnostics.fail(err.message,{origin+begin,origin+begin+length});
+      return false;
+    }
+  }
+  return true;
+}
 ckit::grammar::native_result prepare_expression_command(ckit::context& context,
     void* opaque, uint16_t action, const ckit::fact_value* inputs, size_t count,
     ckit::fact_value& value, ckit::diagnostic& problem) noexcept {
@@ -2129,6 +2258,12 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
   };
   if (!opaque || !inputs || count != 2 || action > uint16_t(expression_action::chart_join_names)) {
     diagnostics.fail("invalid expression command native grammar binding",context.subject().source); return failed();
+  }
+  if (value.words[0] == grammar_detail::stats_kind &&
+      value.words[grammar_detail::object_query_word] == uint64_t(grammar_detail::object_query::topology_certify)) {
+    const auto& native = *static_cast<const expression_semantic_input*>(opaque);
+    return prepare_topology_certify_arguments(context,diagnostics,native.predecessor,inputs[1],value)
+      ? native_result::ready : failed();
   }
   const auto mode = expression_action(action);
   const auto policy=grammar_detail::expression_command_policy(mode);
@@ -3998,6 +4133,11 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   }
   if (kind == command_kind::stats && grammar_detail::topology_bound_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))) {
     resolve_expression_command(context,delta,grammar_detail::topology_bound_semantics());
+    return;
+  }
+  if (kind == command_kind::stats &&
+      value.words[grammar_detail::object_query_word] == uint64_t(grammar_detail::object_query::topology_certify)) {
+    resolve_expression_command(context,delta,grammar_detail::topology_certify_semantics());
     return;
   }
   if(kind==command_kind::stats&&grammar_detail::native_chart_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))){
@@ -9051,6 +9191,16 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       expected.names = grammar_detail::topology_bound_names(query);
       expected.numbers = 2;
     }
+    if (query == grammar_detail::object_query::topology_certify) {
+      const auto witness = value.words[grammar_detail::topology_certify_witness_word];
+      const auto count = value.words[grammar_detail::topology_certify_count_word];
+      if (witness > 1 || count < 2 || count > 3) {
+        fail(err,errc::malformed,region.source.begin,"invalid topology_certify argument shape");
+        return failed();
+      }
+      expected.names = uint8_t(1 + witness);
+      expected.numbers = uint8_t(count);
+    }
     if(query==grammar_detail::object_query::chart_context){
       const auto count=value.words[grammar_detail::rf_numeric_count_word];
       if(!count||count>3){fail(err,errc::malformed,region.source.begin,"invalid context chart numeric argument count");return failed();}
@@ -9317,6 +9467,33 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if(output&&!write_native_chart_context_response(output,names[0],report,accepted,problem))
         return fail(err,errc::io,0,"context chart response output failed after native operation"),failed();
       if(!accepted)return failed();
+    } else if (kind == command_kind::stats && query == grammar_detail::object_query::topology_certify) {
+      const auto* limits = value.words + grammar_detail::topology_certify_numeric_word;
+      const auto millis = expected.numbers == 3 ? limits[2] : 0;
+      const auto packed = value.words[grammar_detail::topology_certify_plan_word];
+      if (packed) {
+        const auto begin = uint64_t(uint32_t(packed));
+        const auto end = begin + uint32_t(packed >> 32);
+        if (!decode_owned_path(impl_->graph,pack_owner(region.handle),begin,end,path,err,false)) return failed();
+      }
+      memory_budget memory{limits[1]};
+      topology_bound_meter meter{limits[0]};
+      topology_certify_certificate certificate{memory};
+      topology_certify_report report{};
+      report.bracket.work_limit = meter.limit;
+      report.bracket.bytes_limit = memory.limit();
+      report.millis_limit = millis;
+      object_handle witness{};
+      const char* witness_name = expected.names == 2 ? names[1] : nullptr;
+      const bool located = workspace.lookup(names[0],source_handle,err) &&
+                           (!witness_name || workspace.lookup(witness_name,witness,err));
+      const bool accepted = located && workspace.topology_certify(source_handle,witness,packed ? path : nullptr,
+        millis,memory,meter,certificate,report,err);
+      if (accepted) ++impl_->committed;
+      const auto problem = err;
+      if (output && !write_topology_certify_response(output,names[0],witness_name,report,certificate,accepted,problem))
+        return fail(err,errc::io,0,"topology_certify response output failed"),failed();
+      if (!accepted) return failed();
     } else if (kind == command_kind::stats && grammar_detail::topology_bound_query(query)) {
       memory_budget memory{numbers[1]};
       topology_bound_meter meter{numbers[0]};
@@ -12976,6 +13153,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "grammar_price(SOURCE); descriptor-free structural alternatives/derivation pressure with capped counts and bounded heavy nodes; no chart, score bound or frontier-width prediction.\n"
         "topology_bound(SOURCE[, WITNESS], WORK, BYTES); certified TOTAL lower bound over all topologies for the source observations and fixed reference UA. Optional WITNESS supplies a checked whole-tree upper bound.\n"
         "  WORK and BYTES are positive finite allowances and accept checked expressions. A cap returns the available bounds and proof rows. globally_optimal=1 certifies equal lower and checked upper bounds.\n"
+        "topology_certify(SOURCE[, WITNESS], WORK, BYTES[, MILLIS][, \"PLAN\"]); read-only score certification and proof receipts for all topologies. A cap preserves checked endpoints.\n"
+        "  WORK, BYTES and optional MILLIS are positive finite checked expressions. An earlier numeric constant in the ambiguous second operand is WORK. PLAN supplies proof coordinates.\n"
         "merger_enrich(FAMILY,BEST,BUILDER[,INCUMBENT],SEED,ROUNDS,TARGETS,OUTCOMES); ordinary sample/SPR/merge then 1..8 admitted retained-family rounds with a checked carried incumbent; explicit eager reference control. Finite neutral/growth/WORK reserve, paired outputs; merger_add(BUILDER,FAMILY) explicitly adopts FAMILY.\n"
         "  --enrich-global-feedback off|observe|steer optionally checkpoints the actual whole candidate union; observe/steer share finite checkpoint limits. Direct enrich_round is unchanged; no added global checkpoint. Global/proposal/feedback receipts retain separate scopes.\n"
         "chart_part_plan(SOURCE,MIN_LEAVES,MAX_LEAVES,PARTS); bounded stored proper Source-root plan, at most8 parts.\n"

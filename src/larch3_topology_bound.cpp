@@ -1,9 +1,10 @@
 #include <larch3/larch3_workspace.hpp>
 #include <larch3/topology_bound.hpp>
 #include <ogi/fallible_sort_u64.hpp>
+#include "topology_certify_intake.hpp"
 
 namespace matsen::larch3 {
-namespace {
+namespace topology_intake {
 
 bool valid_text(const graph& g,text_ref s) noexcept {
   return s.offset<=g.strings.size()&&s.size<=g.strings.size()-s.offset;
@@ -365,11 +366,12 @@ bool gather_columns(const graph& g,const buffer<uint64_t>& leaves,buffer<topolog
   return true;
 }
 
-} // namespace
+} // namespace topology_intake
 
 bool workspace::topology_bound(object_handle source,object_handle witness,memory_budget& memory,
     topology_bound_meter& work,topology_bound_certificate& certificate,topology_bound_report& report,
     error& err) noexcept {
+  using namespace topology_intake;
   report={};err={};
   report.work_limit=work.limit;report.bytes_limit=memory.limit();
   const auto finish=[&](bool okay) noexcept {

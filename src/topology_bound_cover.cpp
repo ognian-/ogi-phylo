@@ -1,4 +1,5 @@
 #include "topology_bound_internal.hpp"
+#include "topology_certify_conflict.hpp"
 
 #include <ogi/fallible_sort_u64.hpp>
 #include <ogi/fnv1a.hpp>
@@ -60,7 +61,7 @@ bool take_swap(void* context, ogi::u64_sort_swap_kind) noexcept {
 
 bool collect_vertices(const partition* sites, size_t count, size_t words, memory_budget& memory,
                       topology_bound_meter& work, buffer<vertex>& groups,
-                      buffer<uint64_t>& order, error& err) noexcept {
+                      buffer<uint64_t>& order, error& err, uint64_t* site_group = nullptr) noexcept {
   buffer<partition_key> keys{memory, true};
   if (!work.take(count) || !keys.resize(count, err) || !order.resize(count, err)) return false;
   for (size_t i = 0; i < count; ++i) {
@@ -123,13 +124,17 @@ bool collect_vertices(const partition* sites, size_t count, size_t words, memory
     }
     const auto weight = uint64_t(next - first);
     if (!work.take() || !groups.push({sites + representative, weight, weight}, err)) return false;
+    if (site_group) {
+      if (!work.take(weight)) return false;
+      for (size_t i = first; i < next; ++i) site_group[sites[order[i]].site - 1] = groups.size() - 1;
+    }
     first = next;
   }
   return true;
 }
 
-bool order_vertices(const buffer<vertex>& groups, buffer<uint64_t>& order, topology_bound_meter& work,
-                    topology_bound_certificate& certificate, error& err) noexcept {
+bool priority_order(const buffer<vertex>& groups, buffer<uint64_t>& order,
+                    topology_bound_meter& work, error& err) noexcept {
   if (!work.take(groups.size()) || !order.resize(groups.size(), err)) return false;
   for (size_t i = 0; i < order.size(); ++i) order[i] = i;
   struct weight_order {
@@ -149,8 +154,12 @@ bool order_vertices(const buffer<vertex>& groups, buffer<uint64_t>& order, topol
     }
     return true;
   };
-  if (!ogi::controlled_fallible_sort_u64(order.data(), order.size(), by_weight, &context, {&work, take_swap}))
-    return false;
+  return ogi::controlled_fallible_sort_u64(order.data(), order.size(), by_weight, &context, {&work, take_swap});
+}
+
+bool order_vertices(const buffer<vertex>& groups, buffer<uint64_t>& order, topology_bound_meter& work,
+                    topology_bound_certificate& certificate, error& err) noexcept {
+  if (!priority_order(groups, order, work, err)) return false;
   if (!work.take(order.size()) || !certificate.groups.resize(order.size(), err)) return false;
   for (size_t i = 0; i < order.size(); ++i) {
     const auto& group = groups[order[i]];
@@ -187,7 +196,10 @@ struct frame {
 // Covering unresolved siblings with a cumulative upper bound keeps status
 // sound even when the budget stops partway through coloring a new frame.
 class clique_search {
-  const topology_bound_certificate& certificate_;
+  const topology_bound_group* groups_;
+  const uint64_t* weights_;
+  const uint64_t* active_;
+  size_t count_;
   const uint64_t* conflicts_;
   size_t words_;
   uint64_t total_, best_{};
@@ -199,12 +211,14 @@ class clique_search {
   buffer<uint64_t> uncolored_, color_;
   bool started_{};
 
+  uint64_t weight(size_t id) const noexcept { return weights_ ? weights_[id] : groups_[id].weight; }
+
   bool prepare(frame& next, const frame* parent, size_t chosen) noexcept {
     size_t count = 0;
     if (!work_.take(words_)) return false;
     for (size_t w = 0; w < words_; ++w) {
-      const auto left = certificate_.groups.size() - w * 64;
-      auto candidates = left < 64 ? (uint64_t{1} << left) - 1 : UINT64_MAX;
+      const auto left = count_ - w * 64;
+      auto candidates = active_ ? active_[w] : left < 64 ? (uint64_t{1} << left) - 1 : UINT64_MAX;
       if (parent) {
         candidates = parent->available[w] & ~conflicts_[chosen * words_ + w];
         if (w == chosen / 64) candidates &= ~bit(chosen);
@@ -242,8 +256,8 @@ class clique_search {
           color_[w] &= ~flag;
           const auto* neighbors = conflicts_ + id * words_;
           for (size_t j = w; j < words_; ++j) color_[j] &= neighbors[j];
-          const auto weight = certificate_.groups[id].weight;
-          if (weight > largest) largest = weight;
+          const auto value = weight(id);
+          if (value > largest) largest = value;
           ::new (static_cast<void*>(next.choices + next.remaining++)) choice{id, earlier_colors + largest};
         }
       }
@@ -261,7 +275,15 @@ class clique_search {
   clique_search(const topology_bound_certificate& certificate, const uint64_t* conflicts, size_t words,
                 uint64_t total, memory_budget& memory, topology_bound_meter& work,
                 topology_bound_report& report, error& err) noexcept
-      : certificate_{certificate}, conflicts_{conflicts}, words_{words}, total_{total},
+      : clique_search{certificate.groups.data(), nullptr, nullptr, certificate.groups.size(), conflicts,
+                      words, total, memory, work, report, err} {}
+
+  clique_search(const topology_bound_group* groups, const uint64_t* weights, const uint64_t* active,
+                size_t count, const uint64_t* conflicts, size_t words, uint64_t total,
+                memory_budget& memory, topology_bound_meter& work, topology_bound_report& report,
+                error& err) noexcept
+      : groups_{groups}, weights_{weights}, active_{active}, count_{count}, conflicts_{conflicts},
+        words_{words}, total_{total},
         memory_{memory}, work_{work}, report_{report}, err_{err},
         stack_{memory, true}, uncolored_{memory, true}, color_{memory, true} {}
 
@@ -280,7 +302,7 @@ class clique_search {
 
   bool run() noexcept {
     if (!work_.take(uint64_t(words_) * 2) || !uncolored_.resize(words_, err_) ||
-        !color_.resize(words_, err_) || !stack_.reserve(certificate_.groups.size(), err_)) return false;
+        !color_.resize(words_, err_) || !stack_.reserve(count_, err_)) return false;
     struct pending_frame {
       memory_budget& memory;
       frame value{};
@@ -300,7 +322,7 @@ class clique_search {
       if (!work_.take()) return false;
       ++report_.cover_branches;
       const auto chosen = size_t(parent.choices[parent.remaining - 1].vertex);
-      const auto selected = parent.selected + certificate_.groups[chosen].weight;
+      const auto selected = parent.selected + weight(chosen);
       if (selected > best_) best_ = selected;
       if (parent_upper > best_) {
         auto ancestors_upper = parent.prefix_upper(parent.remaining - 1);
@@ -434,3 +456,108 @@ bool cover(const partition* sites, size_t count, size_t words, memory_budget& me
 }
 
 } // namespace matsen::topology_bound_detail
+
+namespace matsen::topology_certify_detail {
+
+namespace {
+
+bool witnessed_debits(const conflict_basis& basis, const uint64_t* weights, uint64_t total,
+                       uint64_t sufficient, memory_budget& memory, topology_bound_meter& work,
+                       cover_result& result, error& err) noexcept {
+  const auto count = basis.groups.size();
+  buffer<uint64_t> remaining{memory, true};
+  if (!work.take(count) || !remaining.resize(count, err)) return false;
+  for (size_t i = 0; i < count; ++i) remaining[i] = weights[i];
+  const auto words = basis.graph_words;
+  for (size_t a = 0; a < count; ++a) {
+    if (!work.take()) return false;
+    const auto* row = basis.conflicts.data() + a * words;
+    for (size_t w = a / 64; w < words && remaining[a]; ++w) {
+      if (!work.take()) return false;
+      auto edges = row[w];
+      if (w == a / 64) edges &= ~(topology_bound_detail::bit(a) | (topology_bound_detail::bit(a) - 1));
+      while (edges && remaining[a]) {
+        if (!work.take()) return false;
+        const auto b = w * 64 + size_t(__builtin_ctzll(edges));
+        edges &= edges - 1;
+        // Any cover pays one endpoint of each witnessed edge. A distinct
+        // capacity debit at both endpoints keeps these charges additive.
+        const auto amount = remaining[a] < remaining[b] ? remaining[a] : remaining[b];
+        remaining[a] -= amount;
+        remaining[b] -= amount;
+        result.lower += amount;
+        result.compatible_weight_upper = total - result.lower;
+        if (sufficient && result.lower >= sufficient) return true;
+      }
+    }
+  }
+  return true;
+}
+
+} // namespace
+
+bool group_conflict_partitions(const topology_bound_detail::partition* sites, size_t count,
+                               conflict_basis& basis, memory_budget& memory,
+                               topology_bound_meter& work, error& err) noexcept {
+  buffer<topology_bound_detail::vertex> collected{memory, true};
+  buffer<uint64_t> order{memory, true}, rank{memory, true};
+  if (!topology_bound_detail::collect_vertices(sites, count, basis.state_words, memory, work,
+                                               collected, order, err, basis.site_group.data()) ||
+      !topology_bound_detail::priority_order(collected, order, work, err) ||
+      !work.take(collected.size()) || !rank.resize(collected.size(), err) ||
+      !basis.groups.resize(collected.size(), err) || !basis.capacities.resize(collected.size(), err))
+    return false;
+  for (size_t i = 0; i < order.size(); ++i) {
+    const auto index = order[i];
+    const auto& group = collected[index];
+    rank[index] = i;
+    basis.groups[i] = *group.representative;
+    basis.capacities[i] = group.weight;
+  }
+  if (!work.take(basis.site_group.size())) return false;
+  for (auto& index : basis.site_group) if (index != UINT64_MAX) index = rank[index];
+  return true;
+}
+
+bool weighted_cover(const conflict_basis& basis, const uint64_t* weights, memory_budget& memory,
+                     topology_bound_meter& work, cover_result& result, error& err,
+                     uint64_t sufficient) noexcept {
+  result = {};
+  const auto count = basis.groups.size();
+  if (!basis.groups_complete || (count && !weights))
+    return fail(err, errc::invalid_graph, 0, "residual cover needs complete topology group weights");
+  uint64_t total{};
+  size_t positives{};
+  for (size_t i = 0; i < count; ++i) {
+    if (!work.take()) return false;
+    if (weights[i] > basis.capacities[i] || !checked_add(total, weights[i], total))
+      return fail(err, errc::invalid_graph, i, "invalid residual topology cover weight");
+    positives += weights[i] != 0;
+  }
+  result.compatible_weight_upper = total;
+  if (positives < 2 || !basis.conflict_edges) {
+    result.complete = positives < 2 || basis.graph_complete;
+    return true;
+  }
+  if (!witnessed_debits(basis, weights, total, sufficient, memory, work, result, err)) return false;
+  if (sufficient && result.lower >= sufficient) return true;
+
+  const auto words = basis.graph_words;
+  buffer<uint64_t> active{memory, true};
+  if (!work.take(words) || !active.resize(words, err) || !work.take(count)) return false;
+  for (size_t i = 0; i < count; ++i)
+    if (weights[i]) active[i / 64] |= topology_bound_detail::bit(i);
+  topology_bound_report report{};
+  report.upper_available = sufficient != 0;
+  report.upper_bound = sufficient;
+  topology_bound_detail::clique_search search{nullptr, weights, active.data(), count,
+    basis.conflicts.data(), words, total, memory, work, report, err};
+  const bool okay = search.run();
+  if (search.upper() < result.compatible_weight_upper) result.compatible_weight_upper = search.upper();
+  result.lower = total - result.compatible_weight_upper;
+  result.branches = report.cover_branches;
+  result.complete = search.complete() && basis.graph_complete;
+  return okay;
+}
+
+} // namespace matsen::topology_certify_detail

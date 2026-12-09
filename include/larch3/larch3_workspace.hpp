@@ -44,6 +44,8 @@ struct native_chart_part_selection_limits;struct native_chart_part_extraction_li
 struct topology_bound_meter;
 struct topology_bound_certificate;
 struct topology_bound_report;
+struct topology_certify_certificate;
+struct topology_certify_report;
 }
 namespace matsen::larch3 {
 struct resident_native_enrichment_report;struct resident_native_grammar_price_report;
@@ -2389,6 +2391,9 @@ class workspace {
   // meter, certificate and private memory are caller-owned, empty on entry.
   bool topology_bound(object_handle source,object_handle witness,memory_budget&,topology_bound_meter&,
                      topology_bound_certificate&,topology_bound_report&,error&) noexcept;
+  bool topology_certify(object_handle source,object_handle witness,const char* plan_path,uint64_t millis,
+                        memory_budget&,topology_bound_meter&,topology_certify_certificate&,
+                        topology_certify_report&,error&) noexcept;
 #endif
   // Descriptor-free structural price; no chart/pattern/witness work. Source is
   // borrowed synchronously. Positive finite bounds narrow against workspace

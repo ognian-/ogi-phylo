@@ -26,6 +26,7 @@ const char* stop_name(topology_bound_stop stop) noexcept {
     case topology_bound_stop::memory_limit: return "memory_limit";
     case topology_bound_stop::cancelled: return "cancelled";
     case topology_bound_stop::optimum: return "optimum";
+    case topology_bound_stop::deadline: return "deadline";
   }
   return "invalid";
 }

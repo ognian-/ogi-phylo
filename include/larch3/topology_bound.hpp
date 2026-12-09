@@ -22,16 +22,22 @@ struct topology_bound_input {
 };
 
 enum class topology_bound_phase : uint8_t { intake, witness, floor, pairs, grouping, conflicts, cover, complete };
-enum class topology_bound_stop : uint8_t { none, work_limit, memory_limit, cancelled, optimum };
+enum class topology_bound_stop : uint8_t { none, work_limit, memory_limit, cancelled, optimum, deadline };
 
 struct topology_bound_meter {
   uint64_t limit{}, used{};
   ogi::stop_token cancellation{};
   topology_bound_stop stop{};
+  uint64_t deadline_ns{}, next_clock_check{};
 
   bool take(uint64_t amount=1) noexcept {
     if(stop!=topology_bound_stop::none)return false;
     if(cancellation.stop_requested()){stop=topology_bound_stop::cancelled;return false;}
+    if(deadline_ns&&(!amount||used>=next_clock_check||amount>=4096)){
+      const auto now=clock_ns();
+      if(!now||now>=deadline_ns){stop=topology_bound_stop::deadline;return false;}
+      next_clock_check=used<=__UINT64_MAX__-4096?used+4096:__UINT64_MAX__;
+    }
     if(used>limit||amount>limit-used){stop=topology_bound_stop::work_limit;return false;}
     used+=amount;
     return true;

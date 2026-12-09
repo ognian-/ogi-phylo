@@ -1,5 +1,6 @@
 #include "larch3_numeric_grammar.hpp"
 #include "larch3_grammar.hpp"
+#include "larch3_topology_certify_grammar.hpp"
 #include <larch3/base.hpp>
 #include <ckit/structural_group_index.hpp>
 #include <ogi/owned_object_array.hpp>
@@ -4662,6 +4663,7 @@ char const* object_command_signature(uint64_t kind,object_query query) noexcept 
     case object_query::topology_bound:
     case object_query::topology_bound_witness:
       return "expected topology_bound(SOURCE[, WITNESS], WORK, BYTES)";
+    case object_query::topology_certify: return topology_certify_signature();
     case object_query::rs_spr_sweep:return "expected rs_spr_sweep(DEST, CARRIER)";
     case object_query::rs_spr_descent:return "expected rs_spr_descent(DEST, CARRIER, MAX_SWEEPS)";
     case object_query::rs_spr_descent_reuse:return "expected rs_spr_descent_reuse(DEST, CARRIER, MAX_SWEEPS, CUT_BATCH)";

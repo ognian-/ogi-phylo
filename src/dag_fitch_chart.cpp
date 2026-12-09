@@ -9,7 +9,7 @@ constexpr uint64_t none=__UINT64_MAX__;
 struct chart_meter {
  dag_fitch_chart_metrics& m;const dag_fitch_chart_limits& limits;error& err;ogi::stop_token stop;
  bool take(uint64_t n=1) noexcept {
-  if(stop.stop_requested()){m.cancelled=true;m.stop=dag_fitch_chart_stop::cancelled;m.status=dag_fitch_chart_status::incomplete;
+  if(stop.stop_requested()||(limits.interrupted&&limits.interrupted(limits.interruption_context))){m.cancelled=true;m.stop=dag_fitch_chart_stop::cancelled;m.status=dag_fitch_chart_status::incomplete;
    return fail(err,errc::unsupported,m.work,"native DAG chart cancelled");}
   if(n>limits.max_work-m.work){m.stop=dag_fitch_chart_stop::work_limit;m.status=dag_fitch_chart_status::incomplete;return false;}
   m.work+=n;return true;
@@ -141,6 +141,8 @@ struct dag_fitch_chart::state {
  bool frontier_event(uint64_t,memory_budget&,chart_meter&) noexcept;
  bool next_frontier_node(chart_meter&) noexcept;
  bool step_event(memory_budget&,chart_meter&) noexcept;
+ bool select_witness(memory_budget&,buffer<uint64_t>&,buffer<uint64_t>&,buffer<uint64_t>&,
+     sampling_metrics*,chart_meter&) const noexcept;
  uint8_t mask_unmetered(uint64_t,uint64_t) const noexcept;
 };
 bool dag_fitch_chart::state::profile(const graph& g,buffer<uint64_t>& leaves,chart_meter& w) noexcept {
@@ -780,6 +782,77 @@ bool dag_fitch_chart::advance(uint64_t quota,memory_budget& scratch_memory,dag_f
  s.report();out=s.m;
  return err.code==errc::none;
 }
+bool dag_fitch_chart::state::select_witness(memory_budget& scratch,buffer<uint64_t>& nodes,
+    buffer<uint64_t>& edges,buffer<uint64_t>& remap,sampling_metrics* emitted,chart_meter& w) const noexcept {
+ auto& err=w.err;
+ buffer<uint64_t> selected_states{scratch,true};
+ if(!remap.resize(source->nodes.size(),err))return false;
+ for(auto& position:remap){if(!w.take())return false;position=none;}
+ if(!nodes.push(source->root,err)||!selected_states.push(none,err))return false;
+ scratch.note_copy(2*sizeof(uint64_t));
+ remap[source->root]=0;
+ for(size_t head=0;head<nodes.size();++head){
+  if(!w.take())return false;
+  const auto parent=nodes[head];
+  const auto append=[&](chart_choice pick,bool fixed=false) noexcept {
+   if(!w.take())return false;
+   if(pick.edge>=source->edges.size()||(!fixed&&pick.state>=candidates.size()))
+    return fail(err,errc::invalid_graph,parent,"chart witness backpointer is invalid");
+   const auto& e=source->edges[pick.edge];
+   if(e.child>=remap.size()||e.parent!=parent||(!fixed&&candidates[pick.state].source!=e.child)||remap[e.child]!=none)
+    return fail(err,errc::invalid_graph,parent,"chart witness is not a source TREE parse");
+   const auto next=nodes.size();
+   if(!nodes.push(e.child,err)||!selected_states.push(fixed?none:pick.state,err)||!edges.push(pick.edge,err))return false;
+   scratch.note_copy(3*sizeof(uint64_t));
+   remap[e.child]=next;
+   if(emitted){
+    if(!sum(emitted->selected_mutations,e.mutation_count,err))return false;
+    for(uint64_t j=0;j<e.mutation_count;++j)
+     if(!w.take()||!sum(emitted->selected_alleles,source->mutations[e.mutation_begin+j].allele_count,err))return false;
+   }
+   return true;
+  };
+  if(parent==source->root){if(!append({best_edge,best_state}))return false;}
+  else if(m.profile_basis&&(selected_states[head]==none||terminal(parent))){
+   const auto& n=source->nodes[parent];uint64_t previous=none;
+   for(uint64_t j=0;j<n.outgoing_count;++j){
+    if(!w.take())return false;
+    const auto id=source->outgoing[n.outgoing_begin+j];const auto group=source->edges[id].clade;
+    if(group==previous)return fail(err,errc::invalid_graph,parent,"chart fixed capsule gained alternatives");
+    previous=group;
+    if(!append({id,none},true))return false;
+   }
+  }else{
+   const auto& candidate=candidates[selected_states[head]];
+   for(uint64_t j=0;j<candidate.choice_count;++j)if(!append(choices[candidate.choices_begin+j]))return false;
+  }
+ }
+ if(emitted){emitted->selected_nodes=nodes.size();emitted->selected_edges=edges.size();}
+ return true;
+}
+
+bool dag_fitch_chart::select_source_witness(const graph& source,memory_budget& scratch,
+    uint64_t cap,buffer<uint64_t>& out,uint64_t& work,error& err,ogi::stop_token stop) const noexcept {
+ work=0;err={};
+ if(!state_||state_->source!=&source||state_->observations!=&source||
+    state_->m.objective!=dag_fitch_chart_objective::reference_ua||state_->m.profile_basis||
+    !state_->m.witness_available||state_->m.extension.pending||
+    &scratch==source.memory||&scratch==memory_||!cap||cap==none)
+  return fail(err,errc::invalid_graph,0,"native chart has no selectable ordinary Source witness");
+ dag_fitch_chart_metrics operation{};
+ auto limits=state_->limits;limits.max_work=cap;
+ chart_meter meter{operation,limits,err,stop};
+ buffer<uint64_t> nodes{scratch,true},edges{scratch,true},remap{scratch,true};
+ const bool okay=state_->select_witness(scratch,nodes,edges,remap,nullptr,meter);
+ work=operation.work;
+ if(!okay){
+  if(err.code==errc::none)fail(err,errc::resource_limit,work,"Source witness selection reached WORK cap");
+  return false;
+ }
+ out=static_cast<buffer<uint64_t>&&>(edges);
+ return true;
+}
+
 bool dag_fitch_chart::materialize_source_witness(graph& result,const load_options& options,memory_budget& scratch,
  dag_fitch_chart_witness_metrics& out,error& err,buffer<uint64_t>* nodes,buffer<uint64_t>* edges,ogi::stop_token stop,uint64_t max_work) noexcept {
  return materialize_impl(result,options,scratch,out,err,nodes,edges,stop,max_work,false);
@@ -812,46 +885,9 @@ bool dag_fitch_chart::materialize_impl(graph& result,const load_options& options
  else if(max_work!=none&&max_work<emission_limits.max_work-before)emission_limits.max_work=before+max_work;
  chart_meter w{operation,emission_limits,err,stop};
  const bool okay=[&]() noexcept {
-  buffer<uint64_t> nodes{scratch_memory,true},edges{scratch_memory,true},remap{scratch_memory,true},selected_states{scratch_memory,true};
-  if(!remap.resize(s.source->nodes.size(),err))return false;
-  for(size_t i=0;i<remap.size();++i){if(!w.take())return false;
-  remap[i]=none;}
-  if(!nodes.push(s.source->root,err))return false;
-  scratch_memory.note_copy(sizeof(uint64_t));
-  if(!selected_states.push(none,err))return false;
-  scratch_memory.note_copy(sizeof(uint64_t));
-  remap[s.source->root]=0;sampling_metrics emitted{};
-  for(size_t head=0;head<nodes.size();++head){if(!w.take())return false;
-  const auto parent=nodes[head];
-   const auto append=[&](chart_choice pick,bool fixed=false) noexcept {
-    if(!w.take())return false;
-    if(pick.edge>=s.source->edges.size()||(!fixed&&pick.state>=s.candidates.size()))return fail(err,errc::invalid_graph,parent,"chart witness backpointer is invalid");
-    const auto& e=s.source->edges[pick.edge];
-    if(e.parent!=parent||(!fixed&&s.candidates[pick.state].source!=e.child)||remap[e.child]!=none)
-     return fail(err,errc::invalid_graph,parent,"chart witness is not a source TREE parse");
-    const auto next=nodes.size();
-    if(!nodes.push(e.child,err))return false;
-    scratch_memory.note_copy(sizeof(uint64_t));
-    if(!selected_states.push(fixed?none:pick.state,err))return false;
-    scratch_memory.note_copy(sizeof(uint64_t));
-    if(!edges.push(pick.edge,err))return false;
-    scratch_memory.note_copy(sizeof(uint64_t));remap[e.child]=next;
-    if(!sum(emitted.selected_mutations,e.mutation_count,err))return false;
-    for(uint64_t j=0;j<e.mutation_count;++j){if(!w.take()||!sum(emitted.selected_alleles,s.source->mutations[e.mutation_begin+j].allele_count,err))return false;}
-    return true;
-   };
-   if(parent==s.source->root){if(!append({s.best_edge,s.best_state}))return false;}
-   else if(s.m.profile_basis&&(selected_states[head]==none||s.terminal(parent))){
-    const auto& node=s.source->nodes[parent];uint64_t previous=none;
-    for(uint64_t j=0;j<node.outgoing_count;++j){if(!w.take())return false;const auto edge=s.source->outgoing[node.outgoing_begin+j];
-     const auto group=s.source->edges[edge].clade;if(group==previous)return fail(err,errc::invalid_graph,parent,"chart fixed capsule gained alternatives");previous=group;
-     if(!append({edge,none},true))return false;
-    }
-   }
-   else {const auto c=s.candidates[selected_states[head]];
-    for(uint64_t j=0;j<c.choice_count;++j)if(!append(s.choices[c.choices_begin+j]))return false;}
-  }
-  emitted.selected_nodes=nodes.size();emitted.selected_edges=edges.size();
+  buffer<uint64_t> nodes{scratch_memory,true},edges{scratch_memory,true},remap{scratch_memory,true};
+  sampling_metrics emitted{};
+  if(!s.select_witness(scratch_memory,nodes,edges,remap,&emitted,w))return false;
   out.nodes=nodes.size();out.edges=edges.size();out.mutations=emitted.selected_mutations;out.alleles=emitted.selected_alleles;
   if(nodes.size()>options.max_nodes||edges.size()>options.max_edges||nodes.size()>s.limits.max_nodes||edges.size()>s.limits.max_edges)
    return fail(err,errc::resource_limit,0,"native DAG chart witness exceeds output caps");

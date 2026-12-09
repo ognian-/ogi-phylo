@@ -54,6 +54,62 @@ cover version 1 orders groups by descending weight, then by their smallest
 original coordinate. It uses witnessed conflict edges for a capacity bound
 and weighted coloring to bound unexplored compatibility cliques.
 
-The [score-only certification plan](TOPOLOGY-CERTIFICATION-PLAN.md) describes
-the proposed DAG-derived upper bound, connector proofs, and target-directed
-shared splits.
+## Score-only global certification
+
+```text
+topology_certify(source, 2000000000, 268435456);
+topology_certify(source, witness, 2000000000, 268435456, 10000);
+topology_certify(source, witness, 2000000000, 268435456, "proof.plan");
+```
+
+The private `topology_certify` query keeps the same original observation
+and scoring contract. It can obtain a checked upper bound by verifying
+one complete derivation of the loaded Source, even when the Source chart
+is interrupted. A literal `witness` can supply another upper bound. With
+a checked witness on a large Source, the command spends the remaining
+allowance on the global proof. An exact small Hamming connector solve can
+establish attainment directly.
+The command saves compact proof records and publishes no tree object or
+file. The [certification plan](TOPOLOGY-CERTIFICATION-PLAN.md) gives the
+proof scope and acceptance controls.
+
+The proof combines full-basis connector and column floors, tries a bounded
+portfolio of disjoint column projections, and checks whether the current
+target forces shared splits. Every reported bound covers all topologies
+on the original observations. Source derivations provide feasible scores.
+The Source can include candidate connector alternatives from upstream.
+
+`WORK` and `BYTES` bound charged operations and peak owned storage. The
+optional `MILLIS` sets a monotonic deadline. The chart and proof phases
+share the allowance. `stop` describes the request's outcome, and
+`stage_stop` and `limited_phase` identify the last limited phase even
+when other phases continued. A bounded result can have one or both
+endpoints available. A closed result reports `status=optimal` and
+`globally_optimal=1`. Read `ua_available` before using `actual_ua`.
+
+The optional plan file specifies proof proposals in whitespace-separated
+text. Blank lines and `#` comments are allowed. Each coordinate and round
+is one-based. `complement` can span multiple directive lines. The retained
+projection uses the other original coordinates. Blocks and split proposals
+apply to this complementary domain or to the full input when no complement
+was supplied. Each block contains two to four original columns and blocks
+must be disjoint.
+Every split request is checked against the preceding rounds under the
+current target.
+
+```text
+topology_certify_plan 1
+complement 7 11 19 23
+block 3 7 11 19
+split 1 23
+```
+
+Keep the machine rows from `topology_certify` through
+`topology_certify_end`. They pin the observation and reference hashes, the
+Source selection and any checked literal witness, the optional plan, and
+the charged checkpoints. Pair, connector, block, split, and branch rows
+carry the original proof domains. The independent replay checker takes the
+saved receipt and its pinned native Source. Supply the literal witness and
+plan with `--witness` and `--plan` when applicable. It reports an unresolved
+replay if its own allowance is too small to verify the claimed bound.
+[Replay checker](tests/topology_certify/replay.py)
