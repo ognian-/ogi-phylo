@@ -15,6 +15,7 @@
 #include "larch3_native_chart_grammar.hpp"
 #include "larch3_native_enrichment_grammar.hpp"
 #include "larch3_native_chart_part_grammar.hpp"
+#include "larch3_topology_bound_grammar.hpp"
 #include "larch3_native_chart_context_grammar.hpp"
 #include "larch3_native_chart_portfolio_grammar.hpp"
 #include "larch3_native_chart_enrich_grammar.hpp"
@@ -39,6 +40,8 @@
 #include <larch3/larch3_native_enrichment.hpp>
 #include <larch3/larch3_native_chart_part.hpp>
 #include "larch3_native_chart_part_response.hpp"
+#include "larch3_topology_bound_response.hpp"
+#include <larch3/topology_bound.hpp>
 #include <larch3/larch3_native_chart_context.hpp>
 #include "larch3_native_chart_context_response.hpp"
 #include <larch3/larch3_native_chart_portfolio.hpp>
@@ -1471,6 +1474,40 @@ void recognize_command(ckit::context& context, ckit::delta& delta, void*) noexce
     if(!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax))delta.fail("command syntax output limit");
     return;
   }
+  grammar_detail::topology_bound_syntax bound{};
+  const auto bound_status = grammar_detail::recognize_topology_bound(context,begin,end,bound);
+  if (bound_status != ckit::grammar::status::no_match) {
+    if (bound_status != ckit::grammar::status::matched) {
+      delta.fail(grammar_detail::object_command_signature(grammar_detail::stats_kind,
+                 grammar_detail::object_query::topology_bound),bound.problem);
+      return;
+    }
+    ckit::fact_value syntax{};
+    syntax.words[0] = grammar_detail::stats_kind;
+    syntax.words[grammar_detail::object_query_word] = uint64_t(bound.query);
+    syntax.words[numeric_count_word] = 2;
+    const auto origin = context.subject().source.begin;
+    const auto names = grammar_detail::topology_bound_names(bound.query);
+    for (size_t i = 0; i < names; ++i) {
+      const auto token = context.token_at(bound.names[i].begin);
+      syntax.words[1+2*i] = token.source.begin - origin;
+      syntax.words[2+2*i] = token.source.end - origin;
+    }
+    for (size_t i = 0; i < 2; ++i) {
+      const auto capture = bound.expressions[i];
+      const raw_token_range range{capture.begin,capture.end};
+      uint64_t unused{};
+      if (!numeric_expression{context,diagnostics,range,false}.read(unused)) return;
+      if (capture.begin > __UINT32_MAX__ || capture.end > __UINT32_MAX__) {
+        delta.fail("numeric expression token range exceeds uint32",range_source(context,range));
+        return;
+      }
+      syntax.words[numeric_word+i] = uint64_t(capture.begin) | (uint64_t(capture.end) << 32);
+    }
+    delta.narrow(uint64_t{1} << (grammar_detail::stats_kind - 1));
+    if (!delta.emit(syntax_key,syntax,ckit::fact_domain::syntax)) delta.fail("command syntax output limit");
+    return;
+  }
   grammar_detail::native_chart_part_syntax native_chart_part{};
   const auto native_chart_part_status=grammar_detail::recognize_native_chart_part_command(context,begin,end,native_chart_part);
   if(native_chart_part_status!=ckit::grammar::status::no_match){
@@ -2225,6 +2262,13 @@ ckit::grammar::native_result prepare_expression_command(ckit::context& context,
           grammar_detail::object_query(value.words[grammar_detail::object_query_word]),i,number)){
         diagnostics.fail(message,range_source(context,range));return failed();
       }
+    if (value.words[0] == grammar_detail::stats_kind &&
+        grammar_detail::topology_bound_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word])) &&
+        (!number || number == __UINT64_MAX__)) {
+      diagnostics.fail(i ? "topology_bound BYTES must be positive and finite" : "topology_bound WORK must be positive and finite",
+                       range_source(context,range));
+      return failed();
+    }
     if(value.words[0]==grammar_detail::stats_kind&&
        value.words[grammar_detail::object_query_word]==uint64_t(grammar_detail::object_query::chart_context))
       if(const auto message=grammar_detail::native_chart_context_number_error(i,number)){
@@ -3951,6 +3995,10 @@ void resolve_command(ckit::context& context, ckit::delta& delta, void*) noexcept
   }
   if(kind==command_kind::stats&&grammar_detail::native_chart_part_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))){
     resolve_expression_command(context,delta,grammar_detail::native_chart_part_semantics());return;
+  }
+  if (kind == command_kind::stats && grammar_detail::topology_bound_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))) {
+    resolve_expression_command(context,delta,grammar_detail::topology_bound_semantics());
+    return;
   }
   if(kind==command_kind::stats&&grammar_detail::native_chart_query(grammar_detail::object_query(value.words[grammar_detail::object_query_word]))){
     resolve_expression_command(context,delta,grammar_detail::native_chart_semantics());return;
@@ -8999,6 +9047,10 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       expected.names=grammar_detail::native_enrichment_command_names(query);expected.numbers=grammar_detail::native_enrichment_command_numbers(query);}
     if(grammar_detail::native_chart_part_query(query)){
       expected.names=grammar_detail::native_chart_part_command_names(query);expected.numbers=grammar_detail::native_chart_part_command_numbers(query);}
+    if (grammar_detail::topology_bound_query(query)) {
+      expected.names = grammar_detail::topology_bound_names(query);
+      expected.numbers = 2;
+    }
     if(query==grammar_detail::object_query::chart_context){
       const auto count=value.words[grammar_detail::rf_numeric_count_word];
       if(!count||count>3){fail(err,errc::malformed,region.source.begin,"invalid context chart numeric argument count");return failed();}
@@ -9265,6 +9317,23 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       if(output&&!write_native_chart_context_response(output,names[0],report,accepted,problem))
         return fail(err,errc::io,0,"context chart response output failed after native operation"),failed();
       if(!accepted)return failed();
+    } else if (kind == command_kind::stats && grammar_detail::topology_bound_query(query)) {
+      memory_budget memory{numbers[1]};
+      topology_bound_meter meter{numbers[0]};
+      topology_bound_certificate certificate{memory};
+      topology_bound_report report{};
+      report.work_limit = meter.limit;
+      report.bytes_limit = memory.limit();
+      object_handle witness{};
+      const char* witness_name = expected.names == 2 ? names[1] : nullptr;
+      const bool located = workspace.lookup(names[0],source_handle,err) &&
+                           (!witness_name || workspace.lookup(witness_name,witness,err));
+      const bool accepted = located && workspace.topology_bound(source_handle,witness,memory,meter,certificate,report,err);
+      if (accepted) ++impl_->committed;
+      const auto problem = err;
+      if (output && !write_topology_bound_response(output,names[0],witness_name,report,certificate,accepted,problem))
+        return fail(err,errc::io,0,"topology bound response output failed"),failed();
+      if (!accepted) return failed();
     } else if(kind==command_kind::stats&&grammar_detail::native_chart_part_query(query)) {
       using q=grammar_detail::object_query;
       if(query==q::chart_part_plan){
@@ -12905,6 +12974,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "load(NAME, \"PATH\"); save(NAME, \"PATH\"[, newick]); stats(NAME); rs_score(TREE_OR_FOLD[, WORK]); sample(TREE, DAG, SEED, ID);\n"
         "chart_free(DEST,SOURCE); coherent FREE-label native-DAG chart; optional owned source-verified, freshly Fitch-verified TREE. Captured finite chart limits; output cap0 is score-only.\n"
         "grammar_price(SOURCE); descriptor-free structural alternatives/derivation pressure with capped counts and bounded heavy nodes; no chart, score bound or frontier-width prediction.\n"
+        "topology_bound(SOURCE[, WITNESS], WORK, BYTES); certified TOTAL lower bound over all topologies for the source observations and fixed reference UA. Optional WITNESS supplies a checked whole-tree upper bound.\n"
+        "  WORK and BYTES are positive finite allowances and accept checked expressions. A cap returns the available bounds and proof rows. globally_optimal=1 certifies equal lower and checked upper bounds.\n"
         "merger_enrich(FAMILY,BEST,BUILDER[,INCUMBENT],SEED,ROUNDS,TARGETS,OUTCOMES); ordinary sample/SPR/merge then 1..8 admitted retained-family rounds with a checked carried incumbent; explicit eager reference control. Finite neutral/growth/WORK reserve, paired outputs; merger_add(BUILDER,FAMILY) explicitly adopts FAMILY.\n"
         "  --enrich-global-feedback off|observe|steer optionally checkpoints the actual whole candidate union; observe/steer share finite checkpoint limits. Direct enrich_round is unchanged; no added global checkpoint. Global/proposal/feedback receipts retain separate scopes.\n"
         "chart_part_plan(SOURCE,MIN_LEAVES,MAX_LEAVES,PARTS); bounded stored proper Source-root plan, at most8 parts.\n"

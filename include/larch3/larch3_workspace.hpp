@@ -41,6 +41,9 @@ class anchored_retained_session;struct rs_local_induced_optimize_limits;
 struct native_enrichment_round_policy;struct native_grammar_price_limits;
 struct native_enrichment_admission_policy;
 struct native_chart_part_selection_limits;struct native_chart_part_extraction_limits;struct native_chart_frontier_summary_limits;
+struct topology_bound_meter;
+struct topology_bound_certificate;
+struct topology_bound_report;
 }
 namespace matsen::larch3 {
 struct resident_native_enrichment_report;struct resident_native_grammar_price_report;
@@ -2380,6 +2383,13 @@ class workspace {
   // REPORT; incomplete/score-only queries can succeed without publishing a tree.
   bool chart_free(const char* name,object_handle source,object_handle& result,
                   resident_native_dag_chart_report&,error&) noexcept;
+#if !defined(LARCH3_PUBLIC_RELEASE)
+  // Read-only all-topology bound on the Source's named observations and reference.
+  // An optional ordinary witness need not belong to the Source family. The
+  // meter, certificate and private memory are caller-owned, empty on entry.
+  bool topology_bound(object_handle source,object_handle witness,memory_budget&,topology_bound_meter&,
+                     topology_bound_certificate&,topology_bound_report&,error&) noexcept;
+#endif
   // Descriptor-free structural price; no chart/pattern/witness work. Source is
   // borrowed synchronously. Positive finite bounds narrow against workspace
   // graph and native-chart work caps; query uses the held score_bytes limit.
