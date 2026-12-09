@@ -134,6 +134,49 @@ global branch only with certified coverage of every case that the branch
 still allows. An empty or expensive partial grammar leaves uncovered cases
 open. [Source-chart direction](SPR-CHART-DIRECTION.md)
 
+### Disjoint-block baseline and next delivery
+
+The December 2026 prototype uses the original named observations and fixed
+reference throughout. The checked d1 and d10 upper bounds are 11,870 and 629,
+both with zero UA changes. At six times the previous work cap, the native
+command still gives floors 7,472 and 485. The d1 request reaches its 120 s
+deadline and d10 completes all configured stages.
+
+| Dataset | Distinct rows and first connectors | With component cover | With shared splits and connector exclusions | Reported MinMax Squeeze floor |
+|---|---:|---:|---:|---:|
+| d1 | 10,426 | 10,639 | 10,675 | 10,660 |
+| d10 | 589 | 592 | 594 | 597 |
+
+The prototype evidence is in the external results directory
+`topology-certify.lD1gEaw1/d1-d10-controls`. The d1 records are
+`d1-disjoint-connectors.json`, `d1-bridge-conflict-probe.json`, and
+`d1-connector-cover-probe.json`. The d10 records are
+`d10-merge-probe-exchange.json` and `d10-merge-probe-bridges.json`. These
+are replayable lower bounds. Both global brackets remain open.
+
+1. Search a portfolio of disjoint original-column blocks. Cache projected
+   tuple counts for proposal evaluation, then independently count distinct
+   projected rows and required unseen connectors for accepted blocks. Every
+   disconnected observed component must touch at least one unseen vertex.
+   Count the smallest cover of components by unseen one-step neighbors when
+   it fits, with a conservative bound otherwise.
+2. Price each block on checked witnesses, including an attained Source-chart
+   derivation when available, and spend strengthening work where a block
+   still has headroom. Extract bridge-implied splits at the connected-block
+   floor. Incompatible required splits from two disjoint blocks force another
+   change. Charge each block at most once in a matched pair proof.
+3. Use a complete conditional chart when the remaining case is small.
+   When a connector count equals the minimum contact cover, all connectors
+   must touch observed components. Enumerate those choices and test joint
+   connectivity before excluding the case. Preserve the previous floor when
+   coverage or budget is incomplete. Keep the Source chart's attainment and
+   proposal roles separate from the exhaustive case proof.
+
+Benchmark time to the reported MinMax Squeeze floors on matched inputs, then
+compare floors at equal limits. Record construction and independent replay
+costs. Compare counting, split coupling, and conditional chart contributions
+separately. [Holland et al.](https://doi.org/10.1093/molbev/msi010)
+
 ## Budget and replay
 
 Route the query through an authored private command that calls a typed
