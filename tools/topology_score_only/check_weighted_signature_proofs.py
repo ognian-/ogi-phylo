@@ -74,6 +74,57 @@ def weighted_oracle(counts):
     capped_weighted_search(fixture, counts)
 
 
+def joint_column_controls(counts):
+    from joint_column_proof import (ColumnInequality, Congruence, column_bound, replay_packing,
+                                    replay_parity, surplus_sum_bound, threshold_disjunction_bound)
+
+    singletons = {1: 1, 2: 1, 3: 1, 4: 0}
+    rows = {index: column_bound(sites, 3, singletons)
+            for index, sites in enumerate(((1, 2), (1, 3), (2, 3)))}
+    rows[3] = ColumnInequality(((4, 1),), Fraction(1, 2))
+    allocation = {0: Fraction(1, 2), 1: Fraction(1, 2), 2: Fraction(1, 2), 3: 1}
+    dual = {site: Fraction(1, 2) for site in singletons}
+    replay = replay_packing(singletons, rows, allocation, dual)
+    require(replay.lower == replay.rational_lower == replay.rational_dual == 5 and replay.proves_optimum,
+            'joint primal and dual did not agree exactly')
+    seen = []
+    parity = replay_parity(singletons, rows, [allocation, allocation], Congruence(2, {0: 1, 1: 1, 2: 1}),
+                           verify_term=seen.append)
+    require(parity.lower == 6 and parity.active_terms == 4 and parity.live_sites == 4 and seen == [0, 1, 2, 3],
+            'tight integer triangle or positive-row replay changed')
+    counts['joint_primal_dual_and_integer_triangle'] += 1
+
+    # Unequal thresholds exercise rational site loads and clearing denominators.
+    blocks = [column_bound((1,), 3, singletons), column_bound((2,), 4, singletons)]
+    threshold = threshold_disjunction_bound(blocks, ((0, 2), (1, 3)))
+    numeric_rank = surplus_sum_bound(blocks, (0, 1), 2)
+    require(threshold.excess == 3 and threshold.coefficients == ((1, Fraction(1, 2)), (2, Fraction(1, 3)))
+            and numeric_rank.excess == 7, 'unequal threshold or full rank normalized incorrectly')
+    replay = replay_packing(singletons, {0: threshold}, {0: 2}, {1: 6})
+    require(replay.rational_lower == 9 and replay.proves_optimum and replay.loads[2] == Fraction(2, 3),
+            'unequal threshold did not charge exact coordinate capacity')
+    independent = ColumnInequality(((3, 1),), 1)
+    rational = ColumnInequality(((1, Fraction(1, 2)), (2, Fraction(1, 2))), Fraction(1, 2))
+    # The first packing leaves sites 1 and 2 at zero. The second requires
+    # their excesses to sum to one after clearing the row denominators.
+    face = replay_parity(singletons, {0: independent, 1: rational}, [{0: 1}, {1: 2}],
+                         Congruence(2, {1: 1}))
+    require(face.lower == 5 and face.live_sites == 0,
+            'rational equalities or intersection of spare capacity failed')
+    counts['joint_rational_threshold_and_scaled_parity'] += 1
+
+    for rejected in (
+            lambda: replay_packing(singletons, rows, {0: Fraction((1 << 80) + 1, 1 << 80)}),
+            lambda: replay_packing(singletons, rows, {0: 0.5}),
+            lambda: replay_packing(singletons, rows, allocation, {1: 1, 2: 1}),
+            lambda: replay_parity(singletons, rows, [allocation], Congruence(2, {0: 1})),
+            lambda: replay_parity(singletons, rows, [{0: 1}], Congruence(2, {1: 1})),
+            lambda: replay_parity(singletons, rows, [allocation, {0: 1}], Congruence(2, {0: 1})),
+            lambda: surplus_sum_bound(blocks, (0, 0), 2)):
+        expect_bad(rejected, 'invalid joint column certificate was accepted')
+        counts['invalid_joint_column_certificates_refused'] += 1
+
+
 def capped_weighted_search(fixture, counts):
     from forced_block_bounds import Work
     from near_cutoff import Block, NearCutoff
@@ -272,6 +323,7 @@ def main():
     all_checks = not (args.weighted or args.networks or args.repeats)
     if args.weighted or all_checks:
         weighted_oracle(counts)
+        joint_column_controls(counts)
     if args.networks or all_checks:
         network_oracle(counts)
     if args.repeats or all_checks:

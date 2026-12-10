@@ -227,3 +227,88 @@ python3 -B "$signatures" "$partition_result" "$near_result" "$closure_result" \
 python3 -B "$signatures" --verify "$signature_result"
 python3 -B tools/topology_score_only/check_weighted_signature_proofs.py
 ```
+
+## Frozen integer surplus and joint original-column proofs
+
+`structural_surplus_proof.py` reconstructs the original-column ownership,
+the unrestricted intrinsic floors and the archived split inequalities.
+It rechecks every admitted incidence rank and complete connector claim.
+The optional pair scan proposes additional full ranks on the same
+ownership. The frozen model records only the archived lower bound that
+was reconstructed here. Use independent proof receipts for later
+inherited floors.
+
+```sh
+research=tools/topology_score_only
+python3 -B "$research/structural_surplus_proof.py" \
+  "$partition" "$archived_surplus" "$network_receipt" --output "$model"
+python3 -B "$research/integer_surplus.py" "$model" --output "$optimum"
+python3 -B "$research/integer_surplus.py" "$model" --verify "$optimum"
+python3 -B "$research/integer_surplus_bindings.py" "$model" "$optimum" \
+  --output "$bindings"
+python3 -B "$research/integer_surplus_bindings.py" "$model" "$optimum" \
+  --verify "$bindings"
+```
+
+Use `--connectors` when the separate connector receipt supplies
+intrinsic gains. A solver may propose an integer allocation using
+`--candidate`. The proof itself uses exact integer flow and bounded
+branching. An open search preserves the checked lower bound. The binding
+checker requires equality between the exact threshold relaxation and a
+checked integer allocation. It records allowed individual surplus values
+at that model cutoff.
+
+`joint_column_proof.py` replays the original-site packing and its exact
+dual from the pinned coordinate inputs. When several packings are tight
+at one integer cutoff, `--parity` checks a modular contradiction among
+the implied equalities. A separate verified feasible allocation can
+close the model optimum using `structural_surplus_proof.py --verify`
+with `--weighted` and `--allocation`.
+
+```sh
+python3 -B "$research/joint_column_proof.py" "$packing" --parity "$parity"
+python3 -B "$research/check_integer_surplus.py"
+```
+
+## Reprice the proof at a fresh cutoff
+
+`cutoff_column_proof.py` prices the selected integral weighted slates
+on the original observations. It starts with an empty split scope
+and replays implications at the given target. A scoped connector
+exclusion can strengthen a term with the same original coordinate
+domain. Explicit binary-site cases enumerate all presence and
+omission combinations. The saved receipt includes the conditional
+term prices and bounds.
+
+```sh
+python3 -B "$research/cutoff_column_proof.py" --receipt "$receipt" \
+  --source "$source" --source-splits "$source_splits" --partition "$partition" \
+  --weighted "$weighted" --target "$target" --exact-block "$block" \
+  --output "$cutoff"
+python3 -B "$research/cutoff_column_proof.py" --verify "$cutoff"
+```
+
+`near_floor_signatures.py` also checks the next score above a
+verified intrinsic floor. It accounts for distinct projected genotypes
+and one repeated-vertex occurrence. A complete exclusion can increase
+the scoped floor. A graph that passes every individual cut check
+leaves the case open because each cut can use a different spanning
+tree.
+
+`cutoff_hybrid_proof.py` retains the exact original-site coefficients
+of the selected hybrid terms, including opposite-split disjunctions.
+The old slate is available with `--frozen-only`. Use `--reserve` to
+replay a saved scope and spend a fresh bounded palette allowance at
+that same cutoff.
+
+```sh
+python3 -B "$research/cutoff_hybrid_proof.py" "$weighted" \
+  "$archived_hybrid" "$ranked_hybrid" "$hybrid_cutoff"
+python3 -B "$research/cutoff_hybrid_proof.py" "$weighted" \
+  "$archived_hybrid" "$ranked_hybrid" "$replay" --verify "$hybrid_cutoff"
+python3 -B "$research/check_cutoff_column_proof.py"
+python3 -B "$research/check_near_floor_signatures.py"
+```
+
+The [research frontier](RESEARCH-FRONTIER.md) lists the measured
+intervals, integer allocation results and private evidence.
