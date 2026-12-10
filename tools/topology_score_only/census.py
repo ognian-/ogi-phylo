@@ -217,6 +217,7 @@ def main():
         "source": pin(source), "source_production_pin": header["source_sha256"],
         "observation_pin": header["observations_sha256"], "reference_pin": header["reference_sha256"],
         "inputs": [pin(script), pin(stdout)], "nodes": len(graph.names), "edges": len(graph.edges),
+        "source_splits": pin(evidence / "source-splits.tsv"),
         "named_leaves": len(observations), "sites": len(graph.reference),
         "selected_total_ua": list(actual), "selected_nontrivial_splits": len(selected),
         "source_derivations": total, "supported_nontrivial_splits": len(support),

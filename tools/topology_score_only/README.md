@@ -28,3 +28,32 @@ command checks its attained score. The second reproduces the global interval
 [10,741, 11,870]. The third attains 11,870 after 19,042 response joins under
 the 169 assumed split constraints. Budgets leave an open result when chart
 coverage is incomplete. External outputs retain input pins and proof details.
+
+## Cutoff pruning and split cases
+
+Use an inclusive `--cutoff` with `--prune cost`, `demand`, or `group`.
+The chart compiles a safe outside price for every visited cell over all
+refinements of its scaffold. `cost` orders pairs by the scalar costs, `demand`
+prices individual pairs against the outside, and `group` also checks blocks
+of responses before enumerating pairs. Bounds permit different refinements
+across columns only in the outside relaxation. Each retained chart row uses
+one shared topology across the columns.
+
+```sh
+chart=tools/topology_score_only/refinement_chart.py
+python3 -B "$chart" "$evidence" consensus --cutoff 11869 --prune group \
+  --dominance 16 --label=-target-group
+for branch in present omitted; do
+  python3 -B "$chart" "$evidence" consensus --cutoff 11869 --prune group \
+    --dominance 16 --split-site 3389 --branch "$branch" --label="-3389-$branch"
+done
+python3 -B tools/topology_score_only/check_refinement.py
+```
+
+The two split cases cover the original scaffold. Presence adds the clade
+identified by the binary site. Omission forbids the corresponding subset in
+its owning chart cell. `target_excluded` means every case in that chart is
+above its cutoff. `target_feasible` reports the exact conditional minimum.
+A work or storage stop leaves the case open. The d1 conditional minimum is
+11,870 on the 159-split scaffold. Site 3389 presence attains 11,870 and
+omission attains 11,914. These scores are conditional on the scaffold.

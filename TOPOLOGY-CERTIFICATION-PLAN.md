@@ -200,6 +200,25 @@ Release and in the combined ASan/UBSan build. The archived d5 and d9
 optima remain 392 and 1,770. Native receipts, scripts and logs are in the
 external `topology-certify.lD1gEaw1/native-multiblock` evidence directory.
 
+### Score-only scaffold refinement experiments
+
+The private [research tools](tools/topology_score_only/README.md) reproduce
+the d1 global floor of 10,741 using Source-guided split proposals, a block
+conflict cover, and a checked joint split proof. The upper endpoint remains
+11,870 from the pinned Source derivation. No split tested there is forced at
+the improving target of 11,869.
+
+A separate exact chart covers every binary refinement of the 159 splits
+shared by the optimized DAG. It compares inside responses against a
+per-column outside relaxation before constructing joins. The cutoff of
+11,869 closed in 185,447 response joins with grouped pruning. The
+unpruned chart stopped at three million joins in the 108-leaf connector.
+Both site-3389 cases closed. Their exact conditional minima are 11,870
+with the split and 11,914 without it. These scores cover the entire assumed
+scaffold and supply no exclusion for topologies outside it. Evidence is in
+the external `topology-certify.lD1gEaw1/native-multiblock/join-pruning-3389`
+directory.
+
 ## Budget and replay
 
 Route the query through an authored private command that calls a typed
