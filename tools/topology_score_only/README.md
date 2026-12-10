@@ -194,3 +194,36 @@ The split-frontier recorder replays all branch prices under the same
 cutoff and starting scope. It ties those prices to the observation pins
 and coordinate partition. New implications narrow only that cutoff's
 search, and the promoted lower bound is capped at the cutoff plus one.
+
+## Overlapping column proofs and connector signatures
+
+`weighted_column_proof.py` evaluates groups crossing the original column
+blocks. Each term charges the excess above its singleton costs. The
+replayer checks the original coordinate capacities and the final total
+with exact rational arithmetic. A solver can propose weights. A saved
+certificate replays with the checked inputs and Python arithmetic.
+
+```sh
+weights=tools/topology_score_only/weighted_column_proof.py
+python3 -B "$weights" "$receipt" "$source" "$census/source-splits.tsv" \
+  "$partition_result" --solver glpsol --integer-compare --work 80000000 \
+  --output "$weight_result"
+python3 -B "$weights" "$receipt" "$source" "$census/source-splits.tsv" \
+  "$partition_result" --verify "$weight_result"
+```
+
+`connector_signatures.py` enumerates complete unseen-genome families at a
+verified intrinsic block floor. `signature_case_proof.py` restores each
+family's full projected unit-edge graph and checks it against splits
+proved for the same cutoff. It keeps the actual alternatives in the
+receipt. A capped search leaves the incomplete family open. The
+repeated-genome bound also gives a numeric conditional debit when one
+required cut straddles several observed genotypes.
+
+```sh
+signatures=tools/topology_score_only/signature_case_proof.py
+python3 -B "$signatures" "$partition_result" "$near_result" "$closure_result" \
+  --output "$signature_result"
+python3 -B "$signatures" --verify "$signature_result"
+python3 -B tools/topology_score_only/check_weighted_signature_proofs.py
+```
