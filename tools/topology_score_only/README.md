@@ -157,3 +157,40 @@ python3 -B tools/topology_score_only/proof_case_chart.py \
 python3 -B tools/topology_score_only/check_near_cutoff_proof.py
 python3 -B tools/topology_score_only/check_proof_case_chart.py
 ```
+
+## Search and replay stronger d1 proof components
+
+Use `partition_search.py` to continue from a complete, replayed partition.
+It screens swaps, combined exchanges and three-block cycles. Each accepted
+partition owns every original active coordinate once and recomputes its
+residual conflict cover. With explicit branch scopes, the search can also
+rank each partition by its weakest branch floor.
+
+```sh
+search=tools/topology_score_only/partition_search.py
+python3 -B "$search" "$receipt" "$source" "$census/source-splits.tsv" \
+  --seed "$block_result" --work 100000000 --output "$partition_result"
+python3 -B "$search" "$receipt" "$source" "$census/source-splits.tsv" \
+  --verify "$partition_result"
+```
+
+`exact_connectors.py` contracts connected observed genomes in one original
+coordinate block and checks whether the remaining components can connect
+through a bounded number of unseen genomes. A complete exclusion can raise
+that block's floor. A cap preserves the last verified floor.
+
+`block_surplus.py` derives relations between the extra changes in disjoint
+blocks. The solver accounts for those relations and the original bridge
+conflicts together. It accepts a prior d1 scope file and optionally replays
+a newer complete partition for an unrestricted run.
+
+```sh
+python3 -B tools/topology_score_only/block_surplus.py "$scope_result" \
+  --partition "$partition_result" --proposals 128 --output "$surplus_result"
+python3 -B tools/topology_score_only/check_d1_proof_frontier.py
+```
+
+The split-frontier recorder replays all branch prices under the same
+cutoff and starting scope. It ties those prices to the observation pins
+and coordinate partition. New implications narrow only that cutoff's
+search, and the promoted lower bound is capped at the cutoff plus one.
