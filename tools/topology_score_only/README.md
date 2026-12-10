@@ -108,3 +108,52 @@ tree reconstruction data.
 ```sh
 python3 -B tools/topology_score_only/check_cumulative_release.py
 ```
+
+## Raise the unrestricted d1 floor
+
+`near_cutoff.py` reconstructs each original-column block and checks its
+native certificate against the Source observations. Earlier split trials
+can order guesses. Each admitted split comes from a new proof of its
+opposite case at the current cutoff. Propagation records the exact
+assumptions of each case for independent replay.
+
+```sh
+proof=tools/topology_score_only/near_cutoff.py
+python3 -B "$proof" "$receipt" "$source" "$census/source-splits.tsv" \
+  --hints "$prior" --target 10741 --near 28 --rounds 4 --output "$result"
+python3 -B "$proof" "$receipt" "$source" "$census/source-splits.tsv" --verify "$result"
+```
+
+`$prior` is the earlier `split_proof.py` output on the same receipt.
+`--metric-work` enables bounded original-block improvements before split
+propagation. It uses exact small connector problems and disjoint Hamming
+shells. Add `--shell-portfolio` to try multiple orders for choosing safely
+disjoint shells. Use the same metric options when replaying. Each proof
+replaces a lower bound for its original block, and the residual conflict
+cover is recomputed after the replacements.
+
+```sh
+python3 -B tools/topology_score_only/forced_block_bounds.py \
+  "$receipt" "$source" "$census/source-splits.tsv" --work 25000000 \
+  --repartition > "$block_result"
+```
+
+The repartition pass tests bounded exchanges and merges of original
+coordinates. It checks full coordinate coverage and recomputes conflict
+edges for changed blocks before publishing a floor.
+
+`proof_case_chart.py` checks large cases through disjoint projections.
+Required splits make the induced within-cell trees edge-disjoint. A local
+chart can strengthen one projected cell and a pair of completed charts
+can also price their common cut. A matching keeps the paired charges
+disjoint. If a local chart hits its cap, the remaining verified terms
+still contribute to the branch floor. Both sides of a pivot are priced
+before the proof combines their bounds.
+
+```sh
+python3 -B tools/topology_score_only/proof_case_chart.py \
+  "$receipt" "$source" "$census/source-splits.tsv" "$prior" \
+  --target 10741 --pivot-site 704 --output "$case_result"
+python3 -B tools/topology_score_only/check_near_cutoff_proof.py
+python3 -B tools/topology_score_only/check_proof_case_chart.py
+```
