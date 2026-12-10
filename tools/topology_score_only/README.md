@@ -57,3 +57,54 @@ above its cutoff. `target_feasible` reports the exact conditional minimum.
 A work or storage stop leaves the case open. The d1 conditional minimum is
 11,870 on the 159-split scaffold. Site 3389 presence attains 11,870 and
 omission attains 11,914. These scores are conditional on the scaffold.
+
+## Release a scaffold split
+
+`--release-mask` removes one retained clade using the named-leaf bitmask in
+`source-splits.tsv`. Add `--omit-release` to require its absence. The other
+scaffold splits still apply. The unrestricted score interval uses a separate
+proof over all topology cases.
+
+Use `--coherent-owner` with the bitmask of a retained connector and a cutoff
+to try complete exterior response banks. The chart builds a bank when a
+pair survives the relaxed exterior test. `--coherent-complement` limits
+how many child groups may lie outside the cell. The bank retains one
+topology across all columns. If preparation or probing reaches its own
+cap, the chart keeps searching with the relaxed bound. The output reports
+both the coherent and relaxed work.
+
+`check_coherent_outside.py` compares the exterior banks to an independent
+exhaustive oracle and checks the release and budget semantics. The d1
+release experiment is preserved in the external results directory under
+`topology-certify.lD1gEaw1/native-multiblock/join-pruning-3389/widening-dec10`.
+
+## Cumulative release
+
+Pass `--release-mask` repeatedly to widen a chart by an ordered sequence.
+With `--omit-release`, only the final split is required to be absent.
+Earlier released splits can appear or be absent in any combination.
+
+```sh
+python3 -B tools/topology_score_only/cumulative_release.py "$evidence" "$ledger" \
+  --max-releases 159 --max-attempts 256 --wall-seconds 180
+```
+
+The driver verifies the starting attainable Source score and closes its
+scaffold at one point below it. Each successful omission trial seals a
+wider scaffold from two exhaustive cases. A lower exact attainment updates
+the cutoff for subsequent trials. The driver raises the cap that stopped
+a case and can defer it while testing another release. It starts new trials
+with allowances informed by the work of the last sealed case. Run again
+with the same inputs, engine and ledger to continue with different limits.
+
+The ledger pins the original observations, code, admitted limits, split
+scope and result at every step. An interrupted attempt leaves the prior
+sealed scaffold available. A global result requires all remaining assumed
+splits to be released, unless a zero score already proves the global floor.
+Cache entries are reused only when the local constraints, score cutoff and
+pruning context match. The cache holds complete numerical frontiers without
+tree reconstruction data.
+
+```sh
+python3 -B tools/topology_score_only/check_cumulative_release.py
+```
