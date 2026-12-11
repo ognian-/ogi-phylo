@@ -4,6 +4,8 @@
 
 namespace matsen::topology_certify_detail {
 
+inline constexpr size_t topology_refinement_chart_arity = 16;
+
 // Each row names the side of a cut that excludes the fixed reference.
 // The caller establishes scope authority for the target before using a result.
 struct topology_refinement_scope {
@@ -16,16 +18,21 @@ struct topology_refinement_scope {
 
 struct topology_refinement_report {
   uint64_t minimum{}, possible{}, tested{}, feasible{}, maximum_arity{}, active_columns{};
+  uint64_t subsets{}, joins{}, profiles{}, skipped_regions{}, local_exclusion{};
   bool complete{}, minimum_available{}, possible_available{}, target_excluded{};
+  bool chart{};
 };
 
-// Enumerate all binary refinements of the required clades and reject those
-// containing a forbidden clade. The score is conditional on the supplied
-// scope, and only a completed case can exclude a target. The minimum does
-// not grant witness authority or report an assigned UA cost.
+enum class topology_refinement_method : uint8_t { automatic, chart };
+
+// Test all binary refinements avoiding the forbidden clades. Small cases
+// enumerate; larger cases share responses across local subsets and only
+// retain candidates that can satisfy the cutoff. The report's available
+// minimum is attained in the supplied scope and includes the fixed UA
+// edge. A complete chart with no minimum proves exclusion at the cutoff.
 bool prove_topology_refinements(topology_bound_input, topology_refinement_scope, uint64_t target,
                                memory_budget&, topology_bound_meter&, topology_refinement_report&,
-                               error&) noexcept;
+                               error&, topology_refinement_method = topology_refinement_method::automatic) noexcept;
 
 // Converts one-based original binary sites to non-reference cut masks.
 // Rows have input.leaves / 64 + 1 words, with the UA and padding bits zero.

@@ -28,6 +28,11 @@ struct topology_reprice_block {
   uint64_t floor{};
 };
 
+struct topology_reprice_network_hint {
+  size_t ordinal{};
+  bool weighted{};
+};
+
 struct topology_reprice_input {
   topology_bound_input original{};
   uint64_t cutoff{};
@@ -45,6 +50,10 @@ struct topology_reprice_input {
   // One range per original block. Automatic callers supply the complete
   // proved ranges at this exact cutoff on the same partition.
   const topology_surplus_range* binding_ranges{};
+  // Advisory owner IDs from an earlier cutoff on these same proof banks.
+  // Every scope, catalog and charge is independently rebuilt at this cutoff.
+  const topology_reprice_network_hint* network_hints{};
+  size_t network_hint_count{};
 };
 
 enum class topology_reprice_admission : uint8_t { neither, required, forbidden, excluded };
@@ -71,6 +80,8 @@ struct topology_reprice_limits {
 struct topology_reprice_network {
   size_t block{}, prior_required{}, prior_forbidden{};
   uint64_t lower{}, exact_graphs{}, next_graphs{};
+  size_t weighted_row{SIZE_MAX};
+  bool coherent{};
 };
 
 struct topology_reprice_result {
@@ -82,6 +93,7 @@ struct topology_reprice_result {
   size_t words{};
   uint64_t cutoff{}, lower{}, scope_lower{}, checks{}, rounds{};
   uint64_t partition_prices{}, weighted_prices{}, palette_prices{}, network_checks{}, network_capped{};
+  uint64_t network_revisits{};
   bool excluded{}, complete{};
   explicit topology_reprice_result(memory_budget& m) noexcept
       : cases{m, true}, cuts{m, true}, required{m, true}, forbidden{m, true}, catalogues{m, true} {}

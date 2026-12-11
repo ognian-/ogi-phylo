@@ -10,7 +10,9 @@ import sys
 from types import SimpleNamespace
 
 from repl import bound, require
+from replay_coherent import spanning_scope_possible
 from replay_multiblock import Projection, verify_block
+from replay_refinement_chart import cutoff_minimum
 
 
 def research_imports():
@@ -783,6 +785,52 @@ class ScopedPricing:
             block, basis.universe, checker, required, forbidden, work))
         return result, len(checker.networks)
 
+    def verify_catalogue(self, check, required, forbidden):
+        weighted_row = "weighted_row" in check
+        require(weighted_row != ("block" in check), "cutoff connector needs one original projection owner")
+        coherent = check.get("coherent", 0)
+        require(type(coherent) is int and coherent in (0, 1), "foreign connector scope proof method")
+        if weighted_row:
+            slot = check["weighted_row"]
+            weighted = self.weighted
+            require(weighted and type(slot) is int and weighted.selected.get(slot, 0) > 0,
+                    "cutoff connector uses an unselected weighted term")
+            term = weighted.inequalities[slot]
+            sites = tuple(site for site, slope in term.coefficients if slope == 1)
+            require(1 <= len(sites) <= 32 and len(sites) == len(term.coefficients) and
+                    sites == tuple(sorted(set(sites))), "invalid weighted connector projection")
+            original = sum(self.basis.singleton.get(site, 0) for site in sites) + term.excess
+            original = -(-original.numerator // original.denominator)
+        else:
+            slot = check["block"]
+            require(self.structure and type(slot) is int and 0 <= slot < len(self.structure.blocks),
+                    "cutoff connector uses a foreign original block")
+            block = self.structure.blocks[slot]
+            sites, original = block.coordinates, block.lower
+
+        lower = check["lower"]
+        require(type(lower) is int and lower > original and
+                (not (weighted_row or coherent) or lower == original + 1 and not check["next_graphs"]),
+                "cutoff connector claims an unsupported score increment")
+        required = tuple(sorted(required))
+        graph, exact_count = self.exact(sites, original, required, forbidden, lower > original + 1)
+        exact = graph["floor_case"]
+        work = self.basis.work
+        if not exact["complete"] or (graph["status"] in ("work_cap", "vertex_cap") and lower > graph["lower"]):
+            work.take(work.left + 1)
+        require(check["exact_graphs"] == exact_count, "incorrect exact connector family count")
+        if coherent and lower > graph["lower"]:
+            checker = self.catalogues(sites, original)
+            require(not any(spanning_scope_possible(checker.networks[index][0], required, forbidden, work)
+                            for index in exact["retained"]), "unproved coherent connector exclusion")
+        else:
+            require(lower <= graph["lower"], "unproved scoped connector exclusion")
+        if lower > original + 1:
+            counts = graph["counts"]
+            require(check["next_graphs"] == counts["repeat_tests"] + counts["distinct_tests"],
+                    "incorrect next-floor graph coverage")
+        return frozenset(sites)
+
     def price(self, required, forbidden, *, exact=False, deep=True):
         if required & forbidden or any(conflict(a, b) for a, b in combinations(required, 2)):
             return None
@@ -924,7 +972,9 @@ def verify_reprice(header, rows, basis, structural, weighted, palette_floor, pri
     scopes = {}
     for attempt_id, result in enumerate(results):
         target = result["target"]
-        require(not header["upper_available"] or target < header["upper_bound"], "cutoff exceeds the verified improving target")
+        require(not header["upper_available"] or target < header["upper_bound"] or
+                (header.get("incumbent") == "refinement" and target == header["upper_bound"]),
+                "cutoff exceeds the verified improving target")
         cuts = decode_cuts(cut_table[attempt_id], result["cuts"], basis)
         cases = ordinal_rows(attempts[attempt_id], "unordered cutoff cases")
         require(len(cases) == result["cases"], "torn split-case rows")
@@ -932,6 +982,7 @@ def verify_reprice(header, rows, basis, structural, weighted, palette_floor, pri
         require(len(catalog) == result.get("catalogues", 0), "torn cutoff graph receipts")
         pricing.catalogue_floors = []
         required, forbidden = set(), set()
+        required_order = []
         excluded = False
         histories = {(0, 0): (frozenset(), frozenset())}
 
@@ -956,22 +1007,10 @@ def verify_reprice(header, rows, basis, structural, weighted, palette_floor, pri
             require(len(pricing.catalogue_floors) <= count <= len(catalog), "stale proved catalogue prefix")
             for check in catalog[len(pricing.catalogue_floors):count]:
                 scope = check["prior_required"], check["prior_forbidden"]
-                require(scope in histories and structural and 0 <= check["block"] < len(structural.blocks),
-                        "cutoff connector used a foreign scope or original block")
-                block = structural.blocks[check["block"]]
+                require(scope in histories, "cutoff connector used a foreign split scope")
                 true, false = histories[scope]
-                graph, exact_count = pricing.exact(block.coordinates, block.lower, tuple(sorted(true)), false,
-                                                   check["lower"] > block.lower + 1)
-                if not graph["floor_case"]["complete"] or (
-                    graph["status"] in ("work_cap", "vertex_cap") and check["lower"] > graph["lower"]
-                ):
-                    basis.work.take(basis.work.left + 1)
-                require(block.lower < check["lower"] <= graph["lower"] and check["exact_graphs"] == exact_count,
-                        "unproved scoped connector exclusion or incorrect exact family count")
-                if check["lower"] > block.lower + 1:
-                    require(check["next_graphs"] == graph["counts"]["repeat_tests"] + graph["counts"]["distinct_tests"],
-                            "incorrect next-floor graph coverage")
-                pricing.catalogue_floors.append((frozenset(block.coordinates), true, false, check["lower"]))
+                sites = pricing.verify_catalogue(check, true, false)
+                pricing.catalogue_floors.append((sites, true, false, check["lower"]))
 
         for case in cases:
             require(not excluded and case["prior_required"] == len(required) and
@@ -993,6 +1032,7 @@ def verify_reprice(header, rows, basis, structural, weighted, palette_floor, pri
             elif off > target:
                 admitted = 1
                 required.add(cut)
+                required_order.append(cut)
             elif on > target:
                 admitted = 2
                 forbidden.add(cut)
@@ -1011,7 +1051,7 @@ def verify_reprice(header, rows, basis, structural, weighted, palette_floor, pri
         require(result["lower"] <= expected, "cutoff-specific bound escaped its target")
         if excluded:
             floor = max(floor, expected)
-        scopes[attempt_id] = target, required, forbidden
+        scopes[attempt_id] = target, required, forbidden, tuple(required_order)
     return floor, scopes
 
 
@@ -1073,15 +1113,14 @@ def model_excludes(model, target, work):
     return True
 
 
-def refinement_minimum(basis, required, forbidden):
-    """Score each binary refinement allowed by the checked clade scaffold."""
+def refinement_scaffold(basis, required, forbidden):
+    """Build the disjoint child slots for each required named clade."""
     full = basis.reference_bit - 1
     require(not any(mask & ~full or not 1 < mask.bit_count() < full.bit_count()
                     for mask in required | forbidden), "foreign or trivial refinement cut")
     if required & forbidden or any(conflict(a, b) for a, b in combinations(required, 2)):
-        return dict(possible=0, tested=0, feasible=0, minimum=None, maximum_arity=0)
+        return None
 
-    @lru_cache(maxsize=None)
     def children(region):
         eligible = sorted((mask for mask in required if mask != region and mask & region == mask),
                           key=lambda mask: (-mask.bit_count(), mask))
@@ -1098,13 +1137,21 @@ def refinement_minimum(basis, required, forbidden):
             nested.append(leaf)
         return tuple(nested)
 
+    return {region: children(region) for region in (*required, full)}
+
+
+def refinement_minimum(basis, scaffold, forbidden):
+    """Score each binary refinement allowed by the checked clade scaffold."""
+    if scaffold is None:
+        return dict(possible=0, tested=0, feasible=0, minimum=None, maximum_arity=0)
+
     def shapes(units):
         if len(units) == 1:
             leaf, = units
             if leaf.bit_count() == 1:
                 yield leaf
             else:
-                yield from shapes(children(leaf))
+                yield from shapes(scaffold[leaf])
             return
         for subset in range(1, (1 << len(units)) - 1, 2):
             basis.work.take()
@@ -1136,10 +1183,10 @@ def refinement_minimum(basis, required, forbidden):
 
     minimum = None
     tested = feasible = 0
-    arity = max(len(children(region)) for region in (*required, full))
+    arity = max(map(len, scaffold.values()))
     patterns = [(states, next(i for i, group in enumerate(states) if group & basis.reference_bit), weight)
                 for states, weight in Counter(basis.active.values()).items()]
-    for tree in shapes(children(full)):
+    for tree in shapes(scaffold[basis.reference_bit - 1]):
         basis.work.take(1 + len(basis.observations))
         tested += 1
         if covered(tree) is None:
@@ -1158,35 +1205,56 @@ def verify_refinements(header, rows, basis, scopes, checked_full_splits):
     refinements = ordinal_rows(rows["topology_certify_refinement"], "unordered verified refinement cases")
     require(len(refinements) == header.get("refinement_rows", 0), "torn refinement result")
     lower = 0
+    attained = None
     for row in refinements:
         target = row["target"]
         if row["scope"] == "legacy":
             if checked_full_splits is None:
                 basis.work.take(basis.work.left + 1)
-            require(header["target_available"] and header["target"] == target and checked_full_splits,
+            prefix = "pre_refinement_" if header.get("incumbent") == "refinement" else ""
+            require(header[prefix + "target_available"] and header[prefix + "target"] == target and checked_full_splits,
                     "refinement has no verified legacy forcing scope")
-            required = {basis.original_cut(split["site"]) for split in checked_full_splits}
+            required_order = tuple(basis.original_cut(split["site"]) for split in checked_full_splits)
+            required = set(required_order)
             forbidden = set()
         else:
             require(row["scope"] == "reprice" and row["attempt"] in scopes, "refinement has no checked cutoff scope")
-            previous, required, forbidden = scopes[row["attempt"]]
+            previous, required, forbidden, required_order = scopes[row["attempt"]]
             require(target == previous, "refinement uses a different cutoff scope")
         require(row["minimum_available"] <= row["complete"] and row["target_excluded"] <= row["complete"],
                 "incomplete enumeration asserts exact scope")
+        chart = row.get("chart", 0)
+        require(type(chart) is int and chart in (0, 1), "unknown refinement proof method")
+        local = row.get("local_exclusion", 0)
+        require(type(local) is int and 0 <= local <= len(required_order) and
+                (not local or chart and row["complete"] and row["target_excluded"] and not row["minimum_available"]),
+                "local chart exclusion has no corresponding proved mandatory region")
         if not row["complete"]:
             continue
-        checked = refinement_minimum(basis, required, forbidden)
-        require(row["possible_available"] and row.get("active_columns", len(basis.active)) == len(basis.active) and
-                all(row[key] == checked[key] for key in ("possible", "tested", "feasible", "maximum_arity")),
-                "refinement coverage differs")
-        minimum = checked["minimum"]
+        require(row.get("active_columns", len(basis.active)) == len(basis.active), "refinement original columns differ")
+        scaffold = refinement_scaffold(basis, required, forbidden)
+        if chart:
+            arity = max(map(len, scaffold.values())) if scaffold is not None else 0
+            require(row["maximum_arity"] == arity and row["tested"] == row["feasible"] == 0,
+                    "chart refinement coverage differs")
+            region = required_order[local - 1] if local else None
+            minimum = cutoff_minimum(basis, scaffold, forbidden, target, region) if scaffold is not None else None
+            require(not local or minimum is None, "local chart still admits the whole bound")
+        else:
+            checked = refinement_minimum(basis, scaffold, forbidden)
+            require(row["possible_available"] and
+                    all(row[key] == checked[key] for key in ("possible", "tested", "feasible", "maximum_arity")),
+                    "refinement coverage differs")
+            minimum = checked["minimum"]
         require(row["minimum_available"] == (minimum is not None) and
                 row["minimum"] == (minimum if minimum is not None else 0), "checked refinement minimum differs")
         excluded = minimum is None or minimum > target
         require(row["target_excluded"] == excluded, "refinement claims an unresolved cutoff")
         if excluded:
             lower = max(lower, target + 1)
-    return lower
+        if chart and row["scope"] == "reprice" and minimum is not None:
+            attained = minimum if attained is None else min(attained, minimum)
+    return lower, attained
 
 
 COMBINED_ROWS = frozenset("topology_certify_" + suffix for suffix in (
@@ -1211,8 +1279,9 @@ def verify_combined(header, rows, observations, reference, work, replay_limit, c
             "weight_rows", "weight_marker_rows", "weight_component_rows", "weight_selection_rows", "weight_dual_rows",
             "weight_bank_rows", "weight_congruence_rows",
             "weighted_lower", "reprice_rows", "refinement_rows")), "combined endpoints lack proof rows")
-        return 0, []
+        return 0, None, []
     lower = 0
+    attained = None
     unresolved = []
     try:
         basis = ObservationBasis(observations, reference, work)
@@ -1222,7 +1291,8 @@ def verify_combined(header, rows, observations, reference, work, replay_limit, c
         lower = max(lower, floor)
         floor, scopes = verify_reprice(header, rows, basis, structural, weighted, palette_floor, max(prior_floor, lower))
         lower = max(lower, floor)
-        lower = max(lower, verify_refinements(header, rows, basis, scopes, checked_full_splits))
+        floor, attained = verify_refinements(header, rows, basis, scopes, checked_full_splits)
+        lower = max(lower, floor)
     except (replay_limit, RecursionError) as error:
         unresolved.append(f"combined proof: {error}")
-    return lower, unresolved
+    return lower, attained, unresolved

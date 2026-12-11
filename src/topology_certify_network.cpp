@@ -106,6 +106,197 @@ struct dfs_state {
 struct dfs_frame { size_t vertex{}, neighbor{}; };
 struct unit_edge { size_t first{}, second{}; };
 
+enum class spanning_status : uint8_t { excluded, retained, capped };
+
+class spanning_cuts {
+ public:
+  static constexpr size_t maximum_vertices = 16;
+
+ private:
+  static constexpr size_t maximum_edges = maximum_vertices * (maximum_vertices - 1) / 2;
+  const topology_counted_block& block_;
+  topology_bound_meter& work_;
+  error& err_;
+  buffer<uint64_t> labels_, covers_;
+  buffer<size_t> forbidden_sizes_;
+  size_t count_{}, named_words_{}, root_{};
+  topology_network_scope scope_{};
+  unit_edge edges_[maximum_edges]{};
+  size_t edge_count_{}, visit_limit_{}, visited_{}, tested_{};
+  size_t component_[maximum_vertices]{}, component_size_[maximum_vertices]{};
+  uint64_t links_[maximum_vertices]{}, children_[maximum_vertices]{};
+  spanning_status status_{};
+
+  const uint64_t* cover(size_t rank) const noexcept { return covers_.data() + rank * named_words_; }
+
+  size_t representative(size_t vertex) const noexcept {
+    while (component_[vertex] != vertex) vertex = component_[vertex];
+    return vertex;
+  }
+
+  bool forbidden(size_t vertex, bool& found) noexcept {
+    found = false;
+    const auto* side = cover(vertex);
+    size_t names{};
+    if (!work_.take(named_words_)) return false;
+    for (size_t j = 0; j < named_words_; ++j) names += size_t(__builtin_popcountll(side[j]));
+    // A trivial split cannot occur in the caller's validated scope.
+    if (names < 2 || names >= block_.names_to_row.size() - 1) return true;
+    for (size_t ban = 0; ban < scope_.forbidden_count; ++ban) {
+      if (!work_.take()) return false;
+      if (forbidden_sizes_[ban] != names) continue;
+      if (!same_split(side, scope_.forbidden + ban * named_words_, named_words_, work_, found)) return false;
+      if (found) return true;
+    }
+    return true;
+  }
+
+  bool required(const uint64_t* side, bool& found) noexcept {
+    size_t vertex = root_;
+    for (;;) {
+      size_t child = absent;
+      bool partial_port{};
+      for (auto ports = children_[vertex]; ports; ports &= ports - 1) {
+        const auto rank = size_t(__builtin_ctzll(ports));
+        const auto* port = cover(rank);
+        bool overlap{}, outside_side{}, outside_port{};
+        if (!work_.take(named_words_)) return false;
+        for (size_t j = 0; j < named_words_; ++j) {
+          overlap |= bool(side[j] & port[j]);
+          outside_side |= bool(port[j] & ~side[j]);
+          outside_port |= bool(side[j] & ~port[j]);
+        }
+        if (!outside_port) {
+          if (!outside_side) { found = true; return true; }  // Positive edge.
+          child = rank;
+          break;
+        }
+        partial_port |= overlap && outside_side;
+      }
+      if (child != absent) { vertex = child; continue; }
+      // The lowest containing junction can realize unions of whole outgoing
+      // ports and local singleton names at zero cost. The incoming port
+      // carries all names outside this vertex, including the reference.
+      found = !partial_port;
+      return true;
+    }
+  }
+
+  bool test_tree() noexcept {
+    ++tested_;
+    size_t order[maximum_vertices]{root_}, parent[maximum_vertices]{}, discovered = 1;
+    uint64_t seen = uint64_t{1} << root_;
+    if (!work_.take(count_ * named_words_ + count_)) return false;
+    for (size_t i = 0; i < covers_.size(); ++i) covers_[i] = labels_[i];
+    for (size_t i = 0; i < count_; ++i) children_[i] = 0;
+    for (size_t i = 0; i < discovered; ++i) {
+      const auto at = order[i];
+      for (auto pending = links_[at] & ~seen; pending; pending &= pending - 1) {
+        if (!work_.take()) return false;
+        const auto next = size_t(__builtin_ctzll(pending));
+        order[discovered++] = next;
+        parent[next] = at;
+        const auto bit = uint64_t{1} << next;
+        seen |= bit;
+        children_[at] |= bit;
+      }
+    }
+    for (size_t i = discovered; i-- > 1;) {
+      const auto vertex = order[i];
+      auto* above = covers_.data() + parent[vertex] * named_words_;
+      const auto* below = cover(vertex);
+      if (!work_.take(named_words_)) return false;
+      for (size_t j = 0; j < named_words_; ++j) above[j] |= below[j];
+      bool forbidden_edge{};
+      if (!forbidden(vertex, forbidden_edge)) return false;
+      if (forbidden_edge) return true;
+    }
+    for (size_t cut = 0; cut < scope_.required_count; ++cut) {
+      bool found{};
+      if (!required(scope_.required + cut * named_words_, found)) return false;
+      if (!found) return true;
+    }
+    status_ = spanning_status::retained;
+    return true;
+  }
+
+  bool search(size_t edge, size_t pending) noexcept {
+    if (visited_ == visit_limit_) { status_ = spanning_status::capped; return true; }
+    ++visited_;
+    if (!work_.take()) return false;
+    if (!pending) return test_tree();
+    if (edge_count_ - edge < pending) return true;
+    const auto vertices = edges_[edge];
+    auto first = representative(vertices.first), second = representative(vertices.second);
+    if (first != second) {
+      if (component_size_[first] < component_size_[second]) { const auto tmp = first; first = second; second = tmp; }
+      component_[second] = first;
+      component_size_[first] += component_size_[second];
+      links_[vertices.first] |= uint64_t{1} << vertices.second;
+      links_[vertices.second] |= uint64_t{1} << vertices.first;
+      if (!search(edge + 1, pending - 1)) return false;
+      if (status_ != spanning_status::excluded) return true;
+      links_[vertices.first] &= ~(uint64_t{1} << vertices.second);
+      links_[vertices.second] &= ~(uint64_t{1} << vertices.first);
+      component_[second] = second;
+      component_size_[first] -= component_size_[second];
+    }
+    return search(edge + 1, pending);
+  }
+
+ public:
+  spanning_cuts(const topology_counted_block& block, memory_budget& memory,
+                topology_bound_meter& work, error& err) noexcept
+      : block_{block}, work_{work}, err_{err}, labels_{memory, true}, covers_{memory, true},
+        forbidden_sizes_{memory, true} {}
+
+  bool run(const uint64_t* adjacency, size_t count, topology_network_scope scope, size_t visits,
+           spanning_status& status, size_t& tested) noexcept {
+    tested = 0;
+    status = spanning_status::capped;
+    if (!count || count > maximum_vertices || !visits) return true;
+    count_ = count;
+    const auto names = block_.names_to_row.size();
+    root_ = size_t(block_.names_to_row[names - 1]);
+    named_words_ = words_for(names);
+    scope_ = scope;
+    visited_ = tested_ = edge_count_ = 0;
+    visit_limit_ = visits;
+    status_ = spanning_status::excluded;
+    if (named_words_ > SIZE_MAX / count_)
+      return fail(err_, errc::overflow, names, "spanning cut mask extent overflows");
+    const auto extent = named_words_ * count_;
+    labels_.clear();
+    if (!work_.take(extent) || !labels_.resize(extent, err_) ||
+        !work_.take(extent) || !covers_.resize(extent, err_) ||
+        !work_.take(scope_.forbidden_count) || !forbidden_sizes_.resize(scope_.forbidden_count, err_)) return false;
+    if (!work_.take(names)) return false;
+    for (size_t name = 0; name + 1 < names; ++name)
+      set(labels_.data() + block_.names_to_row[name] * named_words_, name);
+    for (size_t ban = 0; ban < scope_.forbidden_count; ++ban) {
+      size_t included{};
+      if (!work_.take(named_words_)) return false;
+      const auto* cut = scope_.forbidden + ban * named_words_;
+      for (size_t j = 0; j < named_words_; ++j) included += size_t(__builtin_popcountll(cut[j]));
+      forbidden_sizes_[ban] = included;
+    }
+    for (size_t rank = 0; rank < count_; ++rank) {
+      if (!work_.take()) return false;
+      component_[rank] = rank;
+      component_size_[rank] = 1;
+      links_[rank] = 0;
+      for (auto peers = adjacency[rank] >> (rank + 1); peers; peers &= peers - 1) {
+        if (!work_.take()) return false;
+        edges_[edge_count_++] = {rank, rank + 1 + size_t(__builtin_ctzll(peers))};
+      }
+    }
+    if (!search(0, count_ - 1)) return false;
+    status = status_;
+    tested = tested_;
+    return true;
+  }
+};
+
 class physical_graph {
   const topology_counted_block& block_;
   topology_bound_meter& work_;
@@ -385,6 +576,11 @@ class physical_graph {
       }
     return true;
   }
+
+  bool coherent(spanning_cuts& checker, topology_network_scope scope, size_t visits,
+                spanning_status& status, size_t& tested) noexcept {
+    return checker.run(adjacency_.data(), count_, scope, visits, status, tested);
+  }
 };
 
 bool reject_graph(physical_graph& graph, const uint64_t* masks, size_t bridges,
@@ -502,7 +698,7 @@ bool check_topology_network_scope(const topology_counted_block& block, size_t wi
                                   const topology_network_family& family, topology_network_scope scope,
                                   bool next_floor, memory_budget& memory, topology_bound_meter& work,
                                   topology_network_scope_report& out, error& err,
-                                  topology_network_limits limits) noexcept {
+                                  topology_network_limits limits, topology_network_scope_check check) noexcept {
   out = {};
   out.lower = block.lower;
   out.cap = family.cap;
@@ -512,21 +708,36 @@ bool check_topology_network_scope(const topology_counted_block& block, size_t wi
       !valid_scope(scope, block.names_to_row.size(), work, err)) return false;
   out.lower = family.floor;
   physical_graph graph{block, memory, work, err};
+  spanning_cuts spanning{block, memory, work, err};
+  const bool coherent = check == topology_network_scope_check::coherent &&
+                        (scope.required_count > 1 || scope.forbidden_count);
+  bool needed_spanning{};
   for (const auto& row : family.cases) {
     bool rejected{};
     if (!valid_case(family, row, err) || !graph.build(row) ||
         !reject_graph(graph, case_masks(family, row), row.split_count, family.mask_words, scope, work, rejected))
       return false;
     ++out.exact_tested;
-    if (!rejected) {
-      out.exact_complete = true;
-      return true;
+    if (rejected) continue;
+    if (coherent) {
+      spanning_status status{};
+      size_t tested{};
+      if (!graph.coherent(spanning, scope, limits.spanning_visits, status, tested)) return false;
+      if (tested > SIZE_MAX - out.spanning_tested)
+        return fail(err, errc::overflow, tested, "spanning cut report overflows");
+      out.spanning_tested += tested;
+      if (status == spanning_status::excluded) { needed_spanning = true; continue; }
+      if (status == spanning_status::capped) { ++out.spanning_capped; return true; }
+      ++out.spanning_retained;
     }
+    out.exact_complete = true;
+    return true;
   }
   if (!checked_add(out.lower, 1, out.lower))
     return fail(err, errc::overflow, family.floor, "connector family exclusion overflows");
   out.exact_excluded = out.exact_complete = true;
-  if (!next_floor) return true;
+  out.spanning_excluded = needed_spanning;
+  if (!next_floor || needed_spanning) return true;
 
   // If a score at floor+1 repeats a genotype, identifying that pair saves
   // at least one unit. The resulting connected row set must already be in

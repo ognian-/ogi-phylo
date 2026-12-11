@@ -290,3 +290,39 @@ the independent checker verified the full reported bracket. D1 reached
 10,953, d3 reached 7,770 and d4 reached 10,564. D5 and d9 closed exactly.
 Startmat generated its complement in-process and verified 48,516–59,423
 with actual UA 1. Its deadline left the global gap open. [Qualification report](../ogi-phylo-results/topology-independent-discovery.1YLaNJsN/REPORT.md) · [Case summaries](../ogi-phylo-results/topology-independent-discovery.1YLaNJsN/source-only-qualification.json)
+
+## Shared topology in connector and cutoff proofs
+
+At a verified cutoff, derive the connector budgets from the exact rational
+column packing. A positive coefficient fixes its projected score when the
+packing has no slack. Otherwise, each bound retains the available weighted
+slack and the original-coordinate ownership. Catalogues cover every score
+they claim to exclude. Above the intrinsic floor, permit distinct occurrences
+of equal genotypes and account for named attachments to those occurrences.
+Derive split implications again when the cutoff changes.
+
+Use the independent bridge and individual-cut checks on complete affordable
+catalogues first. A surviving catalogue case can check required and forbidden
+cuts together on one positive-edge spanning tree, with zero-cost refinements
+at its vertices. The exact local topology grammar factors spanning choices
+at articulation vertices and uses the named leaf sets on adjacent branches
+and attached tips. Retain the joint child choices when interning equivalent
+subproblems. Subsumption is valid within a common boundary and proof scope.
+Any overlap that affects the result is resolved through a bounded product.
+An incomplete catalogue or search leaves its affected case open.
+
+Full-column refinement keeps a coherent original-column state response for
+each topology alternative. Reuse local tables across a laminar scaffold,
+combine named child partitions and close the root against the fixed UA.
+This calculation can run even when the number of refinements exceeds the
+integer count range. Empty root at a complete cutoff excludes that cutoff.
+A feasible root from an exact grammar establishes attainment without a tree
+or an assigned UA contribution. A relaxed survivor or resource stop keeps the
+case open. A verified lower endpoint and a separately verified attainable
+score close the global interval when they agree.
+
+A Source-only qualification raised d10 to **603–629** through the coherent
+connector check. The new cutoff at 603 derived its own split scope, revisited
+the previously productive projection and checked the affordable required
+regions before the wide root left it open. An independent REPL control also
+closed 60–60 from a Source scoring 72 using chart attainment. [Verification and fresh cutoff measurements](../ogi-phylo-results/topology-tlf-full.FjSKvHiN/REPORT.md)

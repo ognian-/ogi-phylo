@@ -227,11 +227,54 @@ void named_junctions() {
   CHECK(report.exact_excluded && report.lower == 3);
 }
 
+void coherent_named_cuts() {
+  memory_budget memory{4 * 1024 * 1024};
+  topology_bound_meter work{10'000'000};
+  error err{};
+  topology_counted_block block{memory};
+  const uint64_t rows[]{0, 1, 4, 5, 16};
+  for (const auto row : rows) {
+    CHECK(block.names_to_row.push(block.rows.size(), err));
+    CHECK(block.row_components.push(0, err));
+    CHECK(block.rows.push(row, err));
+  }
+  block.components = 1;
+  block.lower = 4;
+  topology_network_family family{memory};
+  topology_network_limits limits{};
+  CHECK(enumerate_topology_networks(block, 3, 4, memory, work, family, err, limits));
+  CHECK(family.complete && family.cases.size() == 1);
+  const uint64_t required[]{3, 11}, forbidden = 12;
+  topology_network_scope_report report{};
+  const auto coherent = topology_network_scope_check::coherent;
+  CHECK(check_topology_network_scope(block, 3, family, {required, &forbidden, 1, 1}, false,
+                                    memory, work, report, err, limits));
+  CHECK(report.exact_complete && report.lower == 4 && !report.exact_excluded);
+  CHECK(check_topology_network_scope(block, 3, family, {required, nullptr, 1, 0}, false,
+                                    memory, work, report, err, limits, coherent));
+  CHECK(report.exact_complete && report.lower == 4 && !report.exact_excluded);
+  CHECK(check_topology_network_scope(block, 3, family, {nullptr, &forbidden, 0, 1}, false,
+                                    memory, work, report, err, limits, coherent));
+  CHECK(report.exact_complete && report.lower == 4 && !report.exact_excluded && report.spanning_retained == 1);
+  CHECK(check_topology_network_scope(block, 3, family, {required, &forbidden, 1, 1}, true,
+                                    memory, work, report, err, limits, coherent));
+  CHECK(report.exact_complete && report.lower == 5 && report.exact_excluded && report.spanning_excluded &&
+        report.spanning_tested == 4 && !report.next_complete);
+  CHECK(check_topology_network_scope(block, 3, family, {required, nullptr, 2, 0}, false,
+                                    memory, work, report, err, limits, coherent));
+  CHECK(report.exact_complete && report.lower == 5 && report.spanning_excluded && report.spanning_tested == 4);
+  limits.spanning_visits = 1;
+  CHECK(check_topology_network_scope(block, 3, family, {required, &forbidden, 1, 1}, false,
+                                    memory, work, report, err, limits, coherent));
+  CHECK(!report.exact_complete && report.lower == 4 && !report.exact_excluded && report.spanning_capped == 1);
+}
+
 } // namespace
 
 int main() {
   binary_cube();
   split_proofs();
   named_junctions();
-  puts("complete reconstructed connector families, named splits, repeat debit, next floor and caps");
+  coherent_named_cuts();
+  puts("complete connector families, coherent named splits, repeat debit, next floor and caps");
 }

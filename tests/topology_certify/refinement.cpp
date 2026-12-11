@@ -125,6 +125,15 @@ class oracle {
     CHECK(report.feasible == feasible && report.minimum_available == (feasible != 0));
     CHECK(report.target_excluded == (!feasible || best > target));
     CHECK(!feasible || report.minimum == best);
+
+    topology_bound_meter chart_work{10'000'000};
+    CHECK(prove_topology_refinements(input, {required, required_count, forbidden, forbidden_count, 1},
+                                     target, memory, chart_work, report, err, topology_refinement_method::chart));
+    CHECK(err.code == errc::none && chart_work.stop == topology_bound_stop::none && !memory.current());
+    CHECK(report.complete && report.tested == 0 && report.feasible == 0);
+    CHECK(report.target_excluded == (!feasible || best > target));
+    CHECK(report.minimum_available == (feasible && best <= target));
+    CHECK(!report.minimum_available || report.minimum == best);
   }
 
  private:
@@ -225,6 +234,67 @@ void cached_large_scaffold() {
   }
 }
 
+void count_free_scaffold() {
+  constexpr size_t leaves = 87, sites = 67, region_count = 42;
+  constexpr topology_bound_deviation c{0, 2};
+  topology_bound_column columns[sites]{};
+  for (auto& column : columns) column = {&c, 1, 1};
+  uint64_t ladder[region_count * 2]{};
+  for (size_t i = 0; i < region_count; ++i) {
+    const size_t names = 2 * i + 3;
+    ladder[i * 2] = names >= 64 ? UINT64_MAX : (uint64_t{1} << names) - 1;
+    if (names > 64) ladder[i * 2 + 1] = (uint64_t{1} << (names - 64)) - 1;
+  }
+  const topology_bound_input input{columns, sites, leaves};
+  const topology_refinement_scope scope{ladder, region_count, nullptr, 0, 2};
+  topology_refinement_report report{};
+  memory_budget memory{1u << 20};
+  topology_bound_meter work{500'000};
+  error err{};
+  CHECK(prove_topology_refinements(input, scope, sites, memory, work, report, err));
+  CHECK(err.code == errc::none && work.stop == topology_bound_stop::none && !memory.current());
+  CHECK(report.chart && report.complete && !report.possible_available && report.minimum_available);
+  CHECK(report.minimum == sites && !report.target_excluded && report.maximum_arity == 3);
+  CHECK(report.active_columns == sites && report.subsets && report.joins && report.profiles);
+
+  topology_bound_meter prefix{work.used - 1};
+  CHECK(!prove_topology_refinements(input, scope, sites, memory, prefix, report, err));
+  CHECK(prefix.stop == topology_bound_stop::work_limit && err.code == errc::none);
+  CHECK(report.chart && !report.complete && !report.minimum_available && !report.target_excluded);
+
+  topology_bound_meter exclude{500'000};
+  CHECK(prove_topology_refinements(input, scope, sites - 1, memory, exclude, report, err));
+  CHECK(report.chart && report.complete && !report.possible_available && report.target_excluded);
+  CHECK(!report.minimum_available && report.minimum == 0 && !memory.current());
+}
+
+void wide_scaffold() {
+  constexpr topology_bound_deviation deviations[]{{0, 2}, {2, 2}};
+  const topology_bound_column column{deviations, 2, 1};
+  const topology_bound_input input{&column, 1, 80};
+  constexpr uint64_t small[]{3, 0};
+  constexpr uint64_t wide[]{(uint64_t{1} << 17) - 1, 0};
+  constexpr uint64_t unavailable[]{((uint64_t{1} << 17) - 1) | (uint64_t{1} << 20), 0};
+  topology_refinement_report report{};
+  memory_budget memory{1u << 20};
+  topology_bound_meter work{500'000};
+  error err{};
+  CHECK(prove_topology_refinements(input, {small, 1, unavailable, 1, 2}, 1, memory, work, report, err));
+  CHECK(report.chart && report.maximum_arity == 79 && report.complete && report.target_excluded);
+  CHECK(report.local_exclusion == 1 && report.joins == 1 && !report.minimum_available && !memory.current());
+
+  CHECK(prove_topology_refinements(input, {small, 1, unavailable, 1, 2}, 2, memory, work, report, err));
+  CHECK(report.chart && report.joins == 1 && report.skipped_regions == 1);
+  CHECK(!report.complete && !report.target_excluded && !report.minimum_available && !report.local_exclusion);
+
+  // The root has a small arity, but it depends on an unavailable child.
+  const topology_bound_input small_root{&column, 1, 20};
+  CHECK(prove_topology_refinements(small_root, {wide, 1, nullptr, 0, 1}, 1, memory, work, report, err));
+  CHECK(report.chart && report.maximum_arity == 17 && report.skipped_regions == 2);
+  CHECK(!report.complete && !report.target_excluded && !report.minimum_available && !report.local_exclusion);
+  CHECK(!memory.current() && work.stop == topology_bound_stop::none && err.code == errc::none);
+}
+
 } // namespace
 
 int main() {
@@ -242,4 +312,6 @@ int main() {
   }
   bounded_controls(fixture.input());
   cached_large_scaffold();
+  count_free_scaffold();
+  wide_scaffold();
 }

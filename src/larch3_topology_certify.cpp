@@ -76,6 +76,25 @@ struct certification_run {
     return true;
   }
 
+  bool seal_score_only_upper(uint64_t score, topology_incumbent_kind incumbent) noexcept {
+    auto& bracket = report.bracket;
+    if (bracket.upper_available && score >= bracket.upper_bound) return true;
+    if (bracket.lower_available && score < bracket.lower_bound)
+      return fail(err, errc::invalid_graph, score, "attainable topology score is below the certified floor");
+    if (incumbent == topology_incumbent_kind::refinement) {
+      report.pre_refinement_target = report.target;
+      report.pre_refinement_target_available = report.target_available;
+    }
+    bracket.upper_available = true;
+    bracket.upper_bound = score;
+    bracket.actual_ua = 0;
+    report.ua_available = false;
+    report.incumbent = incumbent;
+    report.target_available = score != 0;
+    report.target = report.target_available ? score - 1 : 0;
+    return !bracket.lower_available || seal_lower(bracket.lower_bound);
+  }
+
   template<class Operation>
   bool phase(topology_certify_phase name, uint64_t allowance, Operation operation) noexcept {
     if (work.stop != topology_bound_stop::none) return false;
@@ -136,18 +155,8 @@ struct certification_run {
   bool all_connectors() noexcept {
     const bool complete = prove_topology_connectors(input, nullptr, memory, work, proof.packing,
                                                     report.connector, err);
-    auto& bracket = report.bracket;
     if (report.connector.steiner_complete &&
-        (!bracket.upper_available || report.connector.steiner_floor < bracket.upper_bound)) {
-      bracket.upper_available = true;
-      bracket.upper_bound = report.connector.steiner_floor;
-      bracket.actual_ua = 0;
-      report.ua_available = false;
-      report.incumbent = topology_incumbent_kind::connector;
-      report.target_available = bracket.upper_bound != 0;
-      report.target = report.target_available ? bracket.upper_bound - 1 : 0;
-      if (bracket.lower_available && !seal_lower(bracket.lower_bound)) return false;
-    }
+        !seal_score_only_upper(report.connector.steiner_floor, topology_incumbent_kind::connector)) return false;
     if (report.connector.available && !seal_lower(report.connector.lower)) return false;
     return complete;
   }
@@ -495,10 +504,13 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
   if (combined) {
     const auto refine = [&](const topology_mixed_certificate* legacy, uint64_t target, size_t attempt) noexcept {
       return run.phase(topology_certify_phase::refinement, run.share(5), [&]() noexcept {
-        if (!refine_certification_cutoff(run.input, legacy, target, attempt, memory, work, *combined, err))
-          return false;
-        return !combined->refinement_sealed || !combined->refinement.target_excluded ||
-               run.seal_lower(target + 1);
+        const auto finished = refine_certification_cutoff(run.input, legacy, target, attempt, memory, work, *combined, err);
+        if (!combined->refinement_sealed) return finished;
+        const auto& refinement = combined->refinement;
+        if (refinement.target_excluded && !run.seal_lower(target + 1)) return false;
+        if (!legacy && refinement.chart && refinement.complete && refinement.minimum_available &&
+            !run.seal_score_only_upper(refinement.minimum, topology_incumbent_kind::refinement)) return false;
+        return finished;
       });
     };
     if (bracket.leaves <= 64 && report.target_available && !proof.mixed.splits.empty()) {
@@ -597,7 +609,8 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
       if (bracket.globally_optimal) return finish_optimum();
       if (bracket.lower_bound > target) continue;
       if ((automatic || bracket.leaves <= 48) && combined->cutoffs.size() > attempt &&
-          !combined->cutoffs[attempt].required.empty() && !combined->refinement_sealed) {
+          (bracket.leaves <= topology_certify_detail::topology_refinement_chart_arity ||
+           !combined->cutoffs[attempt].required.empty()) && !combined->refinement_sealed) {
         if (!refine(nullptr, target, attempt)) return finish(false);
         if (bracket.globally_optimal) return finish_optimum();
       }

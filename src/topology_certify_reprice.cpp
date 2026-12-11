@@ -319,6 +319,7 @@ struct priced_group {
   size_t sites{}, count{}, labels{}, distinct{};
   uint64_t floor{};
   uint64_t strengthened{};
+  bool network_hint{};
 };
 
 struct selected_price {
@@ -621,7 +622,9 @@ class reprice_model {
   bool price_threshold(const topology_weight_row&, const selected_price&,
                        const topology_reprice_scope&, uint64_t&) noexcept;
   bool network_stage(bool& strengthened) noexcept;
-  bool apply_network_floor(size_t, uint64_t) noexcept;
+  bool try_network(const priced_group&, const topology_reprice_scope&, size_t block, size_t weighted_row,
+                   bool& strengthened) noexcept;
+  bool apply_network_floor(const priced_group&, uint64_t) noexcept;
   bool price(uint64_t&, bool deep) noexcept;
   bool price_arm(const uint64_t*, bool present, uint64_t&, bool deep) noexcept;
   bool test_candidates(size_t, bool deep, bool& admitted, bool& exhausted) noexcept;
@@ -1121,22 +1124,76 @@ bool reprice_model::price_threshold(const topology_weight_row& row, const select
   return true;
 }
 
-bool reprice_model::apply_network_floor(size_t block, uint64_t floor) noexcept {
-  const auto& group = blocks_[block];
-  for (auto& term : terms_) {
-    if (!work_.take()) return false;
-    if (term.count != group.count || term.strengthened >= floor) continue;
-    bool equal = true;
-    for (size_t i = 0; i < group.count && equal; ++i) {
-      if (!work_.take(term.count)) return false;
-      bool present{};
-      for (size_t j = 0; j < term.count; ++j)
-        present |= coordinates_[group.sites + i] == coordinates_[term.sites + j];
-      equal = present;
+bool reprice_model::apply_network_floor(const priced_group& group, uint64_t floor) noexcept {
+  const auto lift = [&](buffer<priced_group>& groups) noexcept {
+    for (auto& term : groups) {
+      if (!work_.take()) return false;
+      if (term.count != group.count || term.strengthened >= floor) continue;
+      bool equal = true;
+      for (size_t i = 0; i < group.count && equal; ++i) {
+        if (!work_.take(term.count)) return false;
+        bool present{};
+        for (size_t j = 0; j < term.count; ++j)
+          present |= coordinates_[group.sites + i] == coordinates_[term.sites + j];
+        equal = present;
+      }
+      if (equal) term.strengthened = floor;
     }
-    if (equal) term.strengthened = floor;
+    return true;
+  };
+  return lift(blocks_) && lift(terms_);
+}
+
+bool reprice_model::try_network(const priced_group& group, const topology_reprice_scope& checked,
+                               size_t block, size_t weighted_row, bool& strengthened) noexcept {
+  topology_counted_block counted{memory_};
+  topology_network_family family{memory_};
+  topology_network_scope_report report{};
+  const auto* sites = coordinates_.data() + group.sites;
+  const bool original = weighted_row == absent;
+  const bool next_floor = original && (!in_.binding_ranges || in_.binding_ranges[block].maximum);
+  // The graph checker leaves the next floor open when the exact floor
+  // exclusion needed a coherent spanning-tree test.
+  const auto scope_check = !next_floor || group.network_hint ? topology_network_scope_check::coherent
+                                                           : topology_network_scope_check::independent;
+  constexpr uint64_t allowance = 6'000'000;
+  const auto global = work_.limit;
+  const auto local = allowance < global - work_.used;
+  if (local) work_.limit = work_.used + allowance;
+  const auto tested = [&]() noexcept {
+    if (!count_topology_block(in_.original, sites, group.count, memory_, work_, counted, err_)) return false;
+    if (counted.lower > group.floor) return true;
+    if (!enumerate_topology_networks(counted, group.count, group.floor, memory_, work_, family, err_))
+      return false;
+    if (!family.complete) return true;
+    return check_topology_network_scope(counted, group.count, family,
+      {checked.required, checked.forbidden, checked.required_count, checked.forbidden_count}, next_floor,
+      memory_, work_, report, err_, {}, scope_check);
+  }();
+  work_.limit = global;
+  ++result_.network_checks;
+  result_.network_revisits += group.network_hint;
+  if (!tested) {
+    ++result_.network_capped;
+    if (local && work_.stop == topology_bound_stop::work_limit && err_.code == errc::none) {
+      work_.stop = topology_bound_stop::none;
+    } else if (work_.stop == topology_bound_stop::none && err_.code == errc::resource_limit) {
+      err_ = {};
+    } else return false;
+  } else if (family.cap != topology_network_cap::none || report.cap != topology_network_cap::none ||
+             report.spanning_capped) {
+    ++result_.network_capped;
   }
-  blocks_[block].strengthened = floor;
+  if (report.exact_complete && report.exact_excluded && report.lower > group.strengthened) {
+    if (!work_.take() || !result_.catalogues.reserve(result_.catalogues.size() + 1, err_) ||
+        !apply_network_floor(group, report.lower) ||
+        !result_.catalogues.push({block, checked.required_count, checked.forbidden_count,
+                                  report.lower, report.exact_tested,
+                                  report.repeat_tested + report.distinct_tested, weighted_row,
+                                  report.spanning_excluded}, err_))
+      return false;
+    strengthened = true;
+  }
   return true;
 }
 
@@ -1146,56 +1203,74 @@ bool reprice_model::network_stage(bool& strengthened) noexcept {
   if (!checked.required_count && !checked.forbidden_count) return true;
   buffer<uint8_t> inspected{memory_, true};
   if (!work_.take(blocks_.size()) || !inspected.resize(blocks_.size(), err_)) return false;
-  constexpr size_t max_catalogues = 4;
-  constexpr uint64_t allowance = 6'000'000;
-  for (size_t attempt = 0; attempt < max_catalogues; ++attempt) {
+  const topology_network_limits network_limits{};
+  const auto tight = [&](size_t i) noexcept {
+    const auto& group = blocks_[i];
+    return in_.binding_ranges && !in_.binding_ranges[i].maximum && group.distinct &&
+        group.floor >= group.distinct - 1 && group.floor - (group.distinct - 1) <= network_limits.unseen;
+  };
+  const auto priority = [&](size_t i) noexcept {
+    return blocks_[i].network_hint ? 2 : int(tight(i));
+  };
+  // A checked zero-surplus binding needs only one extra change. Give cheap
+  // complete catalogs more opportunities before opening the large groups.
+  const size_t original_trials = in_.binding_ranges ? 12 : 4;
+  for (size_t attempt = 0; attempt < original_trials; ++attempt) {
     size_t best = absent;
+    int best_priority = -1;
     for (size_t i = 0; i < blocks_.size(); ++i) {
       if (!work_.take()) return false;
       if (inspected[i] || blocks_[i].count < 2 || blocks_[i].strengthened != blocks_[i].floor)
         continue;
-      if (best == absent || blocks_[i].floor > blocks_[best].floor) best = i;
+      const auto rank = priority(i);
+      if (rank > best_priority ||
+          (rank == best_priority && (rank ? blocks_[i].distinct < blocks_[best].distinct
+                                          : blocks_[i].floor > blocks_[best].floor))) {
+        best = i;
+        best_priority = rank;
+      }
     }
-    if (best == absent) return true;
+    if (best == absent) break;
     inspected[best] = 1;
-    const auto& block = in_.blocks[best].block;
-    topology_counted_block counted{memory_};
-    topology_network_family family{memory_};
-    topology_network_scope_report report{};
-    const auto global = work_.limit;
-    const auto local = allowance < global - work_.used;
-    if (local) work_.limit = work_.used + allowance;
-    const auto tested = [&]() noexcept {
-      if (!count_topology_block(in_.original, block.sites, block.count, memory_, work_, counted, err_)) return false;
-      if (counted.lower > blocks_[best].floor) return true;
-      if (!enumerate_topology_networks(counted, block.count, blocks_[best].floor, memory_, work_, family, err_))
-        return false;
-      if (!family.complete) return true;
-      return check_topology_network_scope(counted, block.count, family,
-        {checked.required, checked.forbidden, checked.required_count, checked.forbidden_count}, true,
-        memory_, work_, report, err_);
-    }();
-    work_.limit = global;
-    ++result_.network_checks;
-    if (!tested) {
-      ++result_.network_capped;
-      if (local && work_.stop == topology_bound_stop::work_limit && err_.code == errc::none) {
-        work_.stop = topology_bound_stop::none;
-      } else if (work_.stop == topology_bound_stop::none && err_.code == errc::resource_limit) {
-        err_ = {};
-      } else return false;
-    } else if (family.cap != topology_network_cap::none || report.cap != topology_network_cap::none) {
-      ++result_.network_capped;
+    if (!try_network(blocks_[best], checked, best, absent, strengthened)) return false;
+    if (tight(best) && blocks_[best].strengthened > blocks_[best].floor) return true;
+  }
+
+  // Only unit-coordinate projections carry a parsimony score at this
+  // interface. Borrow the selected ledger's capacity when repricing one.
+  if (!automatic_ || weighted_.empty()) return true;
+  inspected.clear();
+  if (!work_.take(weighted_.size()) || !inspected.resize(weighted_.size(), err_)) return false;
+  for (size_t attempt = 0; attempt < 4; ++attempt) {
+    size_t best = absent;
+    uint64_t best_unseen{};
+    for (size_t i = 0; i < weighted_.size(); ++i) {
+      if (!work_.take()) return false;
+      const auto& selected = weighted_[i];
+      if (inspected[i] || selected.group == absent) continue;
+      const auto& group = terms_[selected.group];
+      if (group.count < 2 || group.count > topology_projected_block::capacity || !group.distinct ||
+          group.floor < group.distinct - 1 || group.strengthened != group.floor) continue;
+      const auto unseen = group.floor - (group.distinct - 1);
+      if (unseen > network_limits.unseen) continue;
+      if (best != absent) {
+        const auto& prior = weighted_[best];
+        const auto& incumbent = terms_[prior.group];
+        if (group.network_hint != incumbent.network_hint) {
+          if (!group.network_hint) continue;
+        } else if (selected.group_weight < prior.group_weight ||
+                   (selected.group_weight == prior.group_weight &&
+                    (unseen > best_unseen || (unseen == best_unseen && group.distinct >= incumbent.distinct)))) {
+          continue;
+        }
+      }
+      best = i;
+      best_unseen = unseen;
     }
-    if (report.exact_complete && report.exact_excluded && report.lower > blocks_[best].strengthened) {
-      if (!work_.take() || !result_.catalogues.reserve(result_.catalogues.size() + 1, err_) ||
-          !apply_network_floor(best, report.lower) ||
-          !result_.catalogues.push({best, checked.required_count, checked.forbidden_count,
-                                    report.lower, report.exact_tested,
-                                    report.repeat_tested + report.distinct_tested}, err_))
-        return false;
-      strengthened = true;
-    }
+    if (best == absent) break;
+    inspected[best] = 1;
+    if (!try_network(terms_[weighted_[best].group], checked, absent, in_.selection[best].row, strengthened))
+      return false;
   }
   return true;
 }
@@ -1365,6 +1440,21 @@ bool reprice_model::run(const topology_reprice_limits& limits) noexcept {
     return fail(err_, errc::invalid_graph, 0, "topology cutoff cannot represent its named observations");
   if (!prepare_partition() || !prepare_selection() || !prepare_candidates(limits.cuts)) return false;
   automatic_ = limits.automatic_search;
+  for (size_t i = 0; i < in_.network_hint_count; ++i) {
+    if (!work_.take()) return false;
+    const auto& hint = in_.network_hints[i];
+    if (!hint.weighted) {
+      if (hint.ordinal < blocks_.size()) blocks_[hint.ordinal].network_hint = true;
+      continue;
+    }
+    for (size_t at = 0; at < weighted_.size(); ++at) {
+      if (!work_.take()) return false;
+      if (in_.selection[at].row == hint.ordinal && weighted_[at].group != absent) {
+        terms_[weighted_[at].group].network_hint = true;
+        break;
+      }
+    }
+  }
   use_scoped_surplus_ = automatic_ && in_.structure && in_.structure->blocks.size() == blocks_.size() &&
       blocks_.size() <= 512 && in_.structure->ranks.size() <= 256 &&
       in_.structure->clauses.size() <= 256 &&
@@ -1417,6 +1507,7 @@ bool prove_topology_reprice(const topology_reprice_input& in, const topology_rep
   if (in.cutoff == UINT64_MAX || in.original.leaves >= SIZE_MAX ||
       (in.block_count && !in.blocks) || (in.candidate_count && !in.candidate_sites) ||
       (in.mask_count && !in.candidate_masks) || (in.selection_count && (!in.bank || !in.selection)) ||
+      (in.network_hint_count && !in.network_hints) ||
       (in.binding_ranges && (!in.structure || in.structure->blocks.size() != in.block_count)) ||
       !result.cases.empty() || !result.cuts.empty() || !result.required.empty() || !result.forbidden.empty() ||
       !result.catalogues.empty())

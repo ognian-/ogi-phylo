@@ -40,9 +40,14 @@ The cutoff stage starts at the current checked lower bound. It reprices
 both cases of candidate splits with original-coordinate floors, selected
 weighted terms, and bounded palette and connector checks. A complete
 exclusion at cutoff `T` can raise the bound to `T+1`. Every new cutoff
-starts with its own split scope. A small exhaustive refinement can also
-exclude the cutoff when the requisite scaffold has been proved in that
-scope.
+starts with its own split scope. A complete exact-floor connector check can
+rule out a projected score by checking the cuts together on a single spanning
+tree per case. The score-only refinement stage checks a proved scaffold over
+all original columns. For larger scaffolds it shares responses across local
+subsets independently of the total number of refinements. A complete chart
+can also establish an attainable score without constructing a tree. The
+receipt identifies this upper endpoint as `incumbent=refinement` and leaves
+the actual UA contribution unavailable.
 
 `WORK`, `BYTES` and optional `MILLIS` accept positive finite integer
 expressions. They limit charged operations, peak command-owned storage,

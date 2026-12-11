@@ -15,7 +15,7 @@ from combined_archive import pinned_input
 from repl import check_bracket, check_no_publication, pin, receipt, require
 
 
-TARGETS = dict(zip((f"d{i}" for i in range(1, 11)), (10941, 484, 7750, 10521, 392, 833, 4183, 2205, 1770, 602)))
+TARGETS = dict(zip((f"d{i}" for i in range(1, 11)), (10941, 484, 7750, 10521, 392, 833, 4183, 2205, 1770, 603)))
 STARTMAT_TARGET = 48513
 EXACT = {"d5", "d9"}
 PROFILES = {

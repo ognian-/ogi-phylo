@@ -13,7 +13,8 @@ import tempfile
 from types import SimpleNamespace
 
 from replay import ReplayLimit, Work, scaffold_floors
-from replay_combined import COMBINED_ROWS, incidence_rank, verify_combined
+from replay_combined import (COMBINED_ROWS, ObservationBasis, ScopedPricing, incidence_rank,
+                             verify_combined, verify_refinements, verify_weighted)
 from repl import (MEMORY, WORK, binary_shapes, check_bracket, check_no_publication,
                   invoke, load_fixture, quote, receipt, require, score_tree, sparse_rows)
 
@@ -26,7 +27,7 @@ def oracle():
     return min(score_tree(shape, LEAVES, REFERENCE)[0] for shape in binary_shapes(tuple(LEAVES)))
 
 
-def verify(header, records, expected, repetitions=1):
+def verify(header, records, expected, repetitions=1, attained=None):
     reference = REFERENCE * repetitions
     observed = sparse_rows(reference, {tip: genome * repetitions for tip, genome in LEAVES.items()})
     rows = {tag: [] for tag in COMBINED_ROWS}
@@ -34,7 +35,7 @@ def verify(header, records, expected, repetitions=1):
         rows["topology_certify_" + tag] = items
     result = verify_combined(header, rows, observed, reference, Work(500_000),
                              ReplayLimit, [], scaffold_floors)
-    require(result == (expected, []), result)
+    require(result == (expected, attained, []), result)
 
 
 def reject(header, records, expected=5, repetitions=1):
@@ -43,6 +44,60 @@ def reject(header, records, expected=5, repetitions=1):
     except (AssertionError, ValueError):
         return
     raise AssertionError("altered proof receipt replayed")
+
+
+def weighted_connector_unit():
+    # All three overlapping two-site projections have a unit-square graph.
+    # The slate pays half for each of the first two. The third is unselected.
+    rows = {tag: [] for tag in COMBINED_ROWS}
+    for index, sites in enumerate(((1, 2), (2, 3), (1, 3))):
+        rows["topology_certify_weight_row"].append(dict(ordinal=index, count=2, numerator=1,
+            denominator=1, kind=0, left=0, right=0, witness=0))
+        rows["topology_certify_weight_site"].extend(dict(row=index, ordinal=i, site=site,
+            numerator=1, denominator=1) for i, site in enumerate(sites))
+    rows["topology_certify_weight_selection"] = [dict(ordinal=i, row=i, numerator=1, denominator=2)
+                                                 for i in range(2)]
+    header = dict(weight_rows=3, weight_selection_rows=2, weighted_lower=4,
+                  weighted_numerator=4, weighted_denominator=1)
+    basis = ObservationBasis(sparse_rows(REFERENCE, LEAVES), REFERENCE, Work(500_000))
+    weighted, _ = verify_weighted(header, rows, basis, None)
+    pricing = ScopedPricing(basis, None, weighted, scaffold_floors)
+    check = dict(weighted_row=0, lower=4, exact_graphs=1, next_graphs=0)
+    must, ban = frozenset((9,)), frozenset()
+    supported = pricing.verify_catalogue(check, must, ban)
+    require(supported == {1, 2}, "connector must use the exact weighted coordinates")
+    pricing.catalogue_floors.append((supported, must, ban, 4))
+    require(pricing.price(must, ban, deep=False) == 5 and
+            pricing.price(ban, ban) == 4, "scoped payment leaked across the cutoff")
+    for bad, scope in ((dict(check, weighted_row=2), must), (dict(check, weighted_row=7), must),
+                       (dict(check, block=0), must), (dict(check, exact_graphs=2), must),
+                       (dict(check, lower=5), must), (dict(check, next_graphs=1), must), (check, ban)):
+        try:
+            pricing.verify_catalogue(bad, scope, ban)
+        except AssertionError:
+            continue
+        raise AssertionError("altered weighted connector proof replayed")
+
+
+def local_chart_unit():
+    # The proper outer region has relaxed score six, while its required
+    # child can still meet cutoff five with the coarser exterior.
+    row = dict(ordinal=0, scope="reprice", attempt=0, target=5, complete=1, chart=1,
+               local_exclusion=2, minimum=0, minimum_available=0, target_excluded=1,
+               possible=0, possible_available=0, tested=0, feasible=0, maximum_arity=2)
+    tagged = "topology_certify_refinement"
+    header = dict(refinement_rows=1)
+    scopes = {0: (5, {6, 14}, set(), (6, 14))}
+    basis = ObservationBasis(sparse_rows(REFERENCE, LEAVES), REFERENCE, Work(500_000))
+    require(verify_refinements(header, {tagged: [row]}, basis, scopes, []) == (6, None),
+            "exact inside and exterior relaxation failed to exclude a mandatory region")
+    for changed in (dict(row, local_exclusion=1), dict(row, local_exclusion=3),
+                    dict(row, minimum=5, minimum_available=1)):
+        try:
+            verify_refinements(header, {tagged: [changed]}, basis, scopes, [])
+        except AssertionError:
+            continue
+        raise AssertionError("altered local chart proof replayed")
 
 
 def unit():
@@ -181,6 +236,31 @@ def unit():
     edited["refinement"][0]["tested"] = 14
     reject(header, edited)
 
+    # A chart can prove exclusion without counting topology refinements.
+    chart = deepcopy(evidence)
+    row = chart["refinement"][0]
+    row.update(chart=1, possible_available=0, possible=0, tested=0, feasible=0,
+               minimum_available=0, minimum=0)
+    verify(header, chart, exact)
+    edited = deepcopy(chart)
+    edited["refinement"][0]["target_excluded"] = 0
+    reject(header, edited)
+
+    # A complete fresh chart also establishes existence at its root score.
+    chart["reprice"][0].update(target=5, lower=5)
+    row.update(target=5, minimum=5, minimum_available=1, target_excluded=0)
+    attained = dict(header, incumbent="refinement", upper_bound=5)
+    verify(attained, chart, 0, attained=exact)
+    reject(dict(header, upper_bound=5), chart, 0)
+    edited = deepcopy(chart)
+    edited["refinement"][0]["minimum"] = 4
+    reject(attained, edited, 0)
+    edited = deepcopy(chart)
+    edited["refinement"][0]["complete"] = 0
+    reject(attained, edited, 0)
+    weighted_connector_unit()
+    local_chart_unit()
+
 
 def cold(directory, path, source, expected, plan=None):
     checker = Path(__file__).with_name("replay.py")
@@ -261,6 +341,28 @@ def command(executable, directory, machine_session=False):
         machine(executable, directory, source, plan, commands, expected)
 
 
+def chart_command(executable, directory):
+    # Reference-only padding keeps the optimum and increases refinement
+    # count beyond the enumerator. Repetition exceeds the connector width.
+    repetitions = 12
+    reference = REFERENCE * repetitions
+    leaves = {tip: row * repetitions for tip, row in LEAVES.items()}
+    leaves.update(dict.fromkeys("efgh", reference))
+    source = load_fixture(directory / "attained-chart.pb", reference, leaves, [tuple(leaves)])
+    work, byte_limit = 100_000_000, 128 << 20
+    commands = [f"load(S,{quote(source)});", "objects;", f"topology_certify(S,{work},{byte_limit});", "objects;"]
+    result = invoke(executable, directory, "attained-chart", commands, 0)
+    header, rows = receipt(result.stdout)
+    check_bracket(header, work, byte_limit)
+    check_no_publication(result.stdout)
+    expected = oracle() * repetitions
+    require(header["incumbent"] == "refinement" and header["lower_bound"] == header["upper_bound"] == expected and
+            header["source_total"] > expected and not header["ua_available"], header)
+    (row,) = rows["topology_certify_refinement"]
+    require(row["chart"] and row["complete"] and row["minimum"] == expected and row["tested"] == 0, row)
+    cold(directory, directory / "attained-chart.stdout", source, 0)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable", type=Path, nargs="?")
@@ -270,4 +372,5 @@ if __name__ == "__main__":
     if args.executable:
         with tempfile.TemporaryDirectory(prefix="larch3-topology-combined-") as name:
             command(args.executable.resolve(), Path(name), args.machine_session)
+            chart_command(args.executable.resolve(), Path(name))
     print("combined topology receipt and tampering checks passed")

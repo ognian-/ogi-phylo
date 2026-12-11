@@ -282,6 +282,19 @@ bool price_certification_cutoff(topology_bound_input input, const certification_
     request.selection = state.weighted.selected.data();
     request.selection_count = state.weighted.selected.size();
   }
+  buffer<topology_reprice_network_hint> network_hints{memory, true};
+  if (request.prefer_selected_cuts && state.cutoffs.size()) {
+    const auto& prior = state.cutoffs[state.cutoffs.size() - 1];
+    if (prior.excluded && prior.cutoff < target && prior.lower == target) {
+      if (!work.take(prior.catalogues.size()) || !network_hints.reserve(prior.catalogues.size(), err)) return false;
+      for (const auto& owner : prior.catalogues) {
+        const bool weighted = owner.weighted_row != SIZE_MAX;
+        if (!network_hints.push({weighted ? owner.weighted_row : owner.block, weighted}, err)) return false;
+      }
+      request.network_hints = network_hints.data();
+      request.network_hint_count = network_hints.size();
+    }
+  }
   topology_reprice_limits limits{};
   limits.automatic_search = !plan.version || plan.discover;
   if (limits.automatic_search) {
@@ -324,13 +337,17 @@ bool refine_certification_cutoff(topology_bound_input input, const topology_mixe
     scope = {price.required.data(), price.required.size() / price.words,
              price.forbidden.data(), price.forbidden.size() / price.words, price.words};
   }
-  if (!prove_topology_refinements(input, scope, target, memory, work, state.refinement, err)) return false;
+  bool limited{};
+  const bool finished = search_before_receipt(work, err, limited, [&] {
+        return prove_topology_refinements(input, scope, target, memory, work, state.refinement, err);
+      });
+  if (!finished && !(state.refinement.chart && err.code == errc::resource_limit)) return false;
   if (!work.take()) return false;
   state.refinement_target = target;
   state.refinement_legacy = legacy != nullptr;
   state.refinement_attempt = legacy ? 0 : attempt;
   state.refinement_sealed = true;
-  return true;
+  return finished && finish_receipt(limited, work);
 }
 
 } // namespace matsen::larch3

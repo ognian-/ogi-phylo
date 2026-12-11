@@ -777,6 +777,10 @@ def verify(args):
     unresolved = []
     upper = None
     exact_incumbent = header["incumbent"] == "connector" and header["upper_available"]
+    refinement_incumbent = header["incumbent"] == "refinement"
+    if refinement_incumbent:
+        require(combined is not None and header["upper_available"] and not header["ua_available"] and
+                not header["actual_ua"], "score-only refinement has an invalid attainment header")
     if header["upper_available"]:
         if header["incumbent"] == "source":
             require(choices and header["source_pin_available"], "attained Source needs selected edges and a fingerprint")
@@ -801,7 +805,7 @@ def verify(args):
                 unresolved.append("literal witness file required")
         elif exact_incumbent:
             require(not header["ua_available"], "score-only connector optimum has an asserted UA assignment")
-        else:
+        elif not refinement_incumbent:
             require(False, "unknown attainment kind")
         if upper is not None:
             require(upper == header["upper_bound"] and (not header["ua_available"] or ua == header["actual_ua"]),
@@ -810,6 +814,12 @@ def verify(args):
     budget_target = header["target"] if header["target_available"] else None
     if budget_target is not None:
         require(header["upper_available"] and budget_target + 1 == header["upper_bound"], "improving target differs")
+    if refinement_incumbent:
+        available, prior = header["pre_refinement_target_available"], header["pre_refinement_target"]
+        require(type(available) is int and available in (0, 1) and type(prior) is int and
+                (prior >= header["upper_bound"] if available else prior == 0), "invalid historical mixed cutoff")
+        require(bool(budget_target is not None) == bool(header["upper_bound"]), "missing refinement improving target")
+        budget_target = prior if available else None
     reference = graph.reference.upper()
     active = bound["original_partitions"](basis, reference)
     base = sum(len(partition) - 1 for partition in active.values())
@@ -896,10 +906,17 @@ def verify(args):
     if combined is not None:
         from replay_combined import verify_combined
 
-        advanced_floor, open_stages = verify_combined(
+        advanced_floor, chart_upper, open_stages = verify_combined(
             header, combined, basis, reference, work, ReplayLimit, checked_full_splits, scaffold_floors, certified)
         certified = max(certified, advanced_floor)
         unresolved.extend(open_stages)
+        if refinement_incumbent:
+            if chart_upper is None:
+                require(open_stages, "score-only refinement incumbent has no checked chart proof")
+                unresolved.append("refinement attainment awaits an independently checked chart")
+            else:
+                require(chart_upper == header["upper_bound"], "checked refinement TOTAL differs from claimed incumbent")
+                upper = chart_upper
     if header["lower_available"] and header["lower_bound"] > certified:
         require(unresolved, "reported global lower endpoint has no independently replayed proof")
         unresolved.append(f"global floor {header['lower_bound']} exceeds independently replayed {certified}")

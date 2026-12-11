@@ -48,6 +48,7 @@ const char* kind_name(topology_incumbent_kind kind) noexcept {
     case topology_incumbent_kind::source: return "source";
     case topology_incumbent_kind::witness: return "witness";
     case topology_incumbent_kind::connector: return "connector";
+    case topology_incumbent_kind::refinement: return "refinement";
   }
   return "invalid";
 }
@@ -184,6 +185,9 @@ bool write_topology_certify_response(FILE* output,const char* source,const char*
   if (source_pin_available && !write_digest(output,"source_sha256",report.attained.source_sha256)) return false;
   if (plan_available && !write_digest(output,"plan_sha256",report.plan_sha256)) return false;
   if (witness_pin && !write_digest(output,"witness_sha256",report.witness_sha256)) return false;
+  if (accepted && report.incumbent == topology_incumbent_kind::refinement &&
+      (!row.u64("pre_refinement_target_available",report.pre_refinement_target_available) ||
+       !row.u64("pre_refinement_target",report.pre_refinement_target))) return false;
 
   const field values[]{
     {"accepted",accepted},{"code",uint64_t(problem.code)},{"offset",problem.offset},

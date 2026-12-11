@@ -132,6 +132,7 @@ bool write_cutoff(FILE* output, const char* name, size_t attempt,
         {"rounds",result.rounds},{"complete",result.complete},{"excluded",result.excluded},
         {"partition_prices",result.partition_prices},{"weighted_prices",result.weighted_prices},
         {"palette_prices",result.palette_prices},{"network_checks",result.network_checks},
+        {"network_revisits",result.network_revisits},
         {"catalogues",result.catalogues.size()}})) return false;
   for (size_t i = 0; i < result.cases.size(); ++i) {
     const auto& row = result.cases[i];
@@ -148,10 +149,14 @@ bool write_cutoff(FILE* output, const char* name, size_t attempt,
                 {{"attempt",attempt},{"cut",i},{"word",j},{"mask",result.cuts[i*words+j]}})) return false;
   for (size_t i = 0; i < result.catalogues.size(); ++i) {
     const auto& row = result.catalogues[i];
+    const bool weighted = row.weighted_row != SIZE_MAX;
     if (!emit(output, "topology_certify_reprice_catalogue", name, {
-          {"attempt",attempt},{"ordinal",i},{"block",row.block},{"prior_required",row.prior_required},
+          {"attempt",attempt},{"ordinal",i},
+          {weighted ? "weighted_row" : "block",weighted ? row.weighted_row : row.block},
+          {"prior_required",row.prior_required},
           {"prior_forbidden",row.prior_forbidden},{"lower",row.lower},
-          {"exact_graphs",row.exact_graphs},{"next_graphs",row.next_graphs}})) return false;
+          {"exact_graphs",row.exact_graphs},{"next_graphs",row.next_graphs},
+          {"coherent",row.coherent}})) return false;
   }
   return true;
 }
@@ -220,6 +225,9 @@ bool write_topology_combined_rows(FILE* output, const char* source, const topolo
         !row.u64("maximum_arity",r.maximum_arity) || !row.u64("active_columns",r.active_columns) ||
         !row.u64("complete",r.complete) || !row.u64("minimum_available",r.minimum_available) ||
         !row.u64("possible_available",r.possible_available) || !row.u64("target_excluded",r.target_excluded) ||
+        (r.chart && (!row.u64("chart",1) || !row.u64("subsets",r.subsets) ||
+                     !row.u64("joins",r.joins) || !row.u64("profiles",r.profiles) ||
+                     !row.u64("skipped_regions",r.skipped_regions) || !row.u64("local_exclusion",r.local_exclusion))) ||
         !row.finish()) return false;
   }
   return true;

@@ -14,9 +14,12 @@ struct topology_network_case {
 
 enum class topology_network_cap : uint8_t { none, unseen, components, vertices, prefixes, cases };
 
+enum class topology_network_scope_check : uint8_t { independent, coherent };
+
 struct topology_network_limits {
   size_t vertices{12000}, prefixes{60000}, cases{2000};
   size_t components{12}, unseen{6};
+  size_t spanning_visits{50'000};
 };
 
 struct topology_network_family {
@@ -40,8 +43,9 @@ struct topology_network_scope {
 struct topology_network_scope_report {
   uint64_t lower{};
   size_t exact_tested{}, repeat_tested{}, distinct_tested{};
+  size_t spanning_tested{}, spanning_retained{}, spanning_capped{};
   topology_network_cap cap{};
-  bool exact_complete{}, exact_excluded{}, next_complete{}, next_excluded{};
+  bool exact_complete{}, exact_excluded{}, next_complete{}, next_excluded{}, spanning_excluded{};
 };
 
 struct topology_network_decision {
@@ -67,11 +71,15 @@ bool enumerate_topology_networks(const topology_counted_block&, size_t width, ui
 
 // Masks are consecutive, low word first, and oriented away from the fixed
 // reference (the last observed rank). Check every graph under the same named
-// scope. Each individual cut can use a different spanning tree.
+// scope. The independent pass checks each required cut separately. The
+// coherent option can additionally exclude small exact-floor graphs when
+// their spanning trees cannot realize the required cuts together while
+// avoiding forbidden cuts on positive edges.
 bool check_topology_network_scope(const topology_counted_block&, size_t width,
                                   const topology_network_family&, topology_network_scope, bool next_floor,
                                   memory_budget&, topology_bound_meter&, topology_network_scope_report&,
-                                  error&, topology_network_limits = {}) noexcept;
+                                  error&, topology_network_limits = {},
+                                  topology_network_scope_check = topology_network_scope_check::independent) noexcept;
 
 // For each possible attaining graph, a mandatory bridge must require
 // at least debit extra occurrences in the other original-coordinate block.

@@ -89,7 +89,7 @@ enum class topology_certify_phase : uint8_t {
   intake, witness, chart, connectors, cheap, blocks, partition, multiblock, complete,
   repartition, structure, surplus, weighted, cutoff, refinement
 };
-enum class topology_incumbent_kind : uint8_t { none, source, witness, connector };
+enum class topology_incumbent_kind : uint8_t { none, source, witness, connector, refinement };
 
 struct topology_multiblock_report {
   uint64_t lower{}, connector_lower{}, split_lower{}, chart_attempts{}, chart_exclusions{};
@@ -118,11 +118,13 @@ struct topology_certify_report {
   topology_bound_stop stage_stop{};
   topology_incumbent_kind incumbent{};
   uint64_t target{}, partition_trials{}, partition_lower{}, elapsed_ns{}, millis_limit{};
+  uint64_t pre_refinement_target{};
   uint64_t first_floor_ns{}, intake_peak_bytes{};
   uint64_t chart_peak_bytes{}, source_generation{}, stage_work_stops{}, stage_memory_stops{}, plan_bytes{};
   ogi::sha256_digest plan_sha256{}, witness_sha256{};
   uint64_t witness_generation{};
   bool target_available{}, ua_available{}, completed{}, plan_available{}, witness_pin_available{};
+  bool pre_refinement_target_available{};
 };
 
 struct topology_certify_certificate {
