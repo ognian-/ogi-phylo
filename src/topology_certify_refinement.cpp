@@ -34,11 +34,13 @@ bool valid_column(topology_bound_input input, size_t index, topology_bound_meter
 struct region {
   const uint64_t* set{};
   size_t taxa{}, parent{no_node}, arity{}, piece_begin{}, appended{}, internal_begin{};
-  uint64_t alternatives{1};
+  size_t first_forbidden{no_node};
+  uint64_t alternatives{1}, selection{UINT64_MAX}, inside{};
+  bool allowed{}, dirty{true};
 };
 
 struct piece { size_t id{}; bool subregion{}; };
-struct forbidden_piece_set { size_t region{}; uint64_t pieces{}; };
+struct forbidden_piece_set { size_t next{no_node}; uint64_t pieces{}; };
 
 struct fork { size_t left{}, right{}; };
 struct local_node {
@@ -73,7 +75,7 @@ class refinement_search {
       : input_{input}, scope_{scope}, target_{target}, memory_{memory}, work_{work}, report_{report},
         err_{err}, regions_{memory, true}, pieces_{memory, true}, prohibited_{memory, true},
         local_{memory, true}, walk_{memory, true}, tree_{memory, true},
-        states_{memory, true}, active_{memory, true} {}
+        states_{memory, true}, active_{memory, true}, responses_{memory, true} {}
 
   bool run() noexcept {
     if (!work_.take(0) || !valid_basis(input_, err_)) return false;
@@ -91,19 +93,32 @@ class refinement_search {
     if (!work_.take(tips * 2 - 1) || !tree_.resize(tips - 1, err_) ||
         !states_.resize(tips * 2 - 1, err_) ||
         !local_.resize(arity * 2 - 1, err_) || !walk_.resize(arity - 1, err_)) return false;
+    if (!prepare_responses()) return false;
     uint64_t minimum = __UINT64_MAX__;
     for (uint64_t number = 0; number < report_.possible; ++number) {
       uint64_t rest = number;
       bool allowed = true;
-      for (size_t i = 0; i < regions_.size(); ++i) {
-        const auto count = regions_[i].alternatives;
-        if (!make_refinement(i, rest % count, allowed)) return false;
+      // Run exterior alternatives first. A required child response then
+      // stays available across every tested refinement above that child.
+      for (size_t at = regions_.size(); at; --at) {
+        const auto index = at - 1;
+        auto& cell = regions_[index];
+        const auto count = cell.alternatives;
+        const auto choice = rest % count;
+        if (!work_.take()) return false;
+        if (cell.selection != choice) {
+          cell.allowed = true;
+          if (!make_refinement(index, choice, cell.allowed)) return false;
+          cell.selection = choice;
+          cell.dirty = true;
+        }
+        allowed &= cell.allowed;
         if (!allowed) break;
         rest /= count;
       }
       if (allowed) {
         uint64_t score{};
-        if (!score_tree(score)) return false;
+        if (!(responses_.empty() ? score_tree(score) : compose_score(score))) return false;
         if (score < minimum) minimum = score;
         ++report_.feasible;
       }
@@ -133,6 +148,23 @@ class refinement_search {
   buffer<fork> tree_;
   buffer<uint8_t> states_;
   buffer<size_t> active_;
+  buffer<uint8_t> responses_;
+
+  bool prepare_responses() noexcept {
+    if (regions_.size() < 2 || report_.possible < 2 || active_.empty()) return true;
+    uint64_t cells{};
+    // Keep an inexpensive complete scoring path for tight allowances.
+    // An optional cache must leave work for enumeration and space for its
+    // allocation header. Allocate it only after the required scratch.
+    if (!checked_mul(regions_.size() - 1, active_.size(), cells) || cells > SIZE_MAX ||
+        cells > (work_.limit - work_.used) / 4 ||
+        cells > (memory_.limit() - memory_.current()) / 2) return true;
+    if (!work_.take(cells)) return false;
+    error cache_error{};
+    if (responses_.resize(size_t(cells), cache_error) || cache_error.code == errc::resource_limit) return true;
+    err_ = cache_error;
+    return false;
+  }
 
   bool empty_scope() noexcept {
     if (!work_.take(0)) return false;
@@ -299,7 +331,7 @@ class refinement_search {
         if (!compare(row, regions_[owner].set, common, outside)) return false;
         if (!outside) break;
       }
-      const auto& cell = regions_[owner];
+      auto& cell = regions_[owner];
       uint64_t mask = 0;
       bool possible = true;
       for (size_t j = 0; j < cell.arity; ++j) {
@@ -315,7 +347,10 @@ class refinement_search {
         if (common && outside) { possible = false; break; }
         if (common) mask |= uint64_t{1} << j;
       }
-      if (possible && !prohibited_.push({owner, mask}, err_)) return false;
+      if (possible) {
+        if (!prohibited_.push({cell.first_forbidden, mask}, err_)) return false;
+        cell.first_forbidden = prohibited_.size() - 1;
+      }
     }
     return true;
   }
@@ -364,9 +399,9 @@ class refinement_search {
       const auto& left = local_[entry.children.left];
       const auto& right = local_[entry.children.right];
       entry.parts = left.parts | right.parts;
-      for (const auto& banned : prohibited_) {
+      for (auto banned = cell.first_forbidden; banned != no_node; banned = prohibited_[banned].next) {
         if (!work_.take()) return false;
-        if (banned.region == index && banned.pieces == entry.parts) {
+        if (prohibited_[banned].pieces == entry.parts) {
           allowed = false;
           return true;
         }
@@ -374,6 +409,76 @@ class refinement_search {
       entry.output = next++;
       tree_[entry.output - size_t(input_.leaves)] = {left.output, right.output};
     }
+    return true;
+  }
+
+  bool leaf_state(const topology_bound_column& column, size_t rank, uint8_t& state) noexcept {
+    size_t first = 0, last = column.size;
+    while (first < last) {
+      if (!work_.take()) return false;
+      const auto mid = first + (last - first) / 2;
+      if (column.deviations[mid].leaf < rank) first = mid + 1;
+      else last = mid;
+    }
+    state = first < column.size && column.deviations[first].leaf == rank ?
+        column.deviations[first].mask : column.reference_mask;
+    return true;
+  }
+
+  uint64_t score_forks(size_t first, size_t end) noexcept {
+    const size_t tips = size_t(input_.leaves);
+    uint64_t cost = 0;
+    for (size_t output = first; output < end; ++output) {
+      const auto& joint = tree_[output - tips];
+      const auto left = states_[joint.left];
+      const auto right = states_[joint.right];
+      const auto common = uint8_t(left & right);
+      states_[output] = common ? common : uint8_t(left | right);
+      cost += !common;
+    }
+    return cost;
+  }
+
+  bool score_region(size_t index) noexcept {
+    auto& cell = regions_[index];
+    const auto columns = active_.size();
+    const auto* children = pieces_.data() + cell.piece_begin;
+    const auto output = cell.internal_begin + cell.arity - 2;
+    uint64_t inside = 0;
+    if (!work_.take(cell.arity)) return false;
+    for (size_t at = 0; at < cell.arity; ++at) {
+      const auto child = children[at];
+      if (child.subregion && !checked_add(inside, regions_[child.id].inside, inside))
+        return fail(err_, errc::overflow, index, "refinement inside score overflow");
+    }
+    for (size_t i = 0; i < columns; ++i) {
+      if (!work_.take(2 * cell.arity)) return false;
+      const auto& column = input_.columns[active_[i]];
+      for (size_t at = 0; at < cell.arity; ++at) {
+        const auto child = children[at];
+        auto& state = states_[piece_node(child)];
+        if (child.subregion) state = responses_[child.id * columns + i];
+        else if (!leaf_state(column, child.id, state)) return false;
+      }
+      auto cost = score_forks(cell.internal_begin, output + 1);
+      if (cell.parent == no_node) cost += !(states_[output] & column.reference_mask);
+      else responses_[index * columns + i] = states_[output];
+      if (!checked_add(inside, cost, inside))
+        return fail(err_, errc::overflow, active_[i] + 1, "refinement inside score overflow");
+    }
+    cell.inside = inside;
+    cell.dirty = false;
+    if (cell.parent != no_node) regions_[cell.parent].dirty = true;
+    return true;
+  }
+
+  bool compose_score(uint64_t& total) noexcept {
+    if (!work_.take(regions_.size())) return false;
+    // Every region has one chosen refinement across the entire column set.
+    // Region inside costs add and the per-column masks price new edges.
+    for (size_t i = 0; i < regions_.size(); ++i)
+      if (regions_[i].dirty && !score_region(i)) return false;
+    total = regions_[regions_.size() - 1].inside;
     return true;
   }
 
@@ -388,15 +493,7 @@ class refinement_search {
         const auto& entry = column.deviations[i];
         states_[entry.leaf] = entry.mask;
       }
-      uint64_t cost = 0;
-      for (size_t i = 0; i < tree_.size(); ++i) {
-        const auto& joint = tree_[i];
-        const auto left = states_[joint.left];
-        const auto right = states_[joint.right];
-        const auto common = uint8_t(left & right);
-        states_[tips + i] = common ? common : uint8_t(left | right);
-        cost += !common;
-      }
+      auto cost = score_forks(tips, states_.size());
       // For a rooted binary tree, each exact Fitch set is the complete
       // minimizing state set. Connecting it to the fixed UA costs one
       // change precisely when the reference is absent from that set.

@@ -104,14 +104,16 @@ bool tiny_floor(const buffer<uint64_t>& rows, size_t width, memory_budget& memor
 }
 
 struct component_metric {
-  buffer<uint8_t> distances, radii, retained;
-  buffer<size_t> overlap, order;
+  struct shell { size_t component{}; uint8_t radius{}; };
+  buffer<uint8_t> distances, radii;
+  buffer<size_t> overlap, order, offsets, members;
+  buffer<shell> retained;
   size_t count;
   uint64_t best{};
 
   component_metric(memory_budget& memory, size_t components) noexcept
-      : distances{memory, true}, radii{memory, true}, retained{memory, true},
-        overlap{memory, true}, order{memory, true}, count{components} {}
+      : distances{memory, true}, radii{memory, true}, overlap{memory, true}, order{memory, true},
+        offsets{memory, true}, members{memory, true}, retained{memory, true}, count{components} {}
 
   uint8_t separation(size_t left, size_t right) const noexcept {
     return distances[left * count + right];
@@ -123,60 +125,65 @@ struct component_metric {
     if (!checked_mul(count, count, entries) || entries > SIZE_MAX)
       return fail(err, errc::resource_limit, count, "projected component distance matrix exceeds its extent");
     if (!work.take(entries) || !distances.resize(size_t(entries), err) ||
-        !work.take(count) || !radii.resize(count, err)) return false;
-    for (size_t i = 0; i < count; ++i)
-      for (size_t j = 0; j < count; ++j) distances[i*count+j] = i == j ? 0 : 33;
-    for (size_t i = 0; i < rows; ++i) {
-      const auto a = counted.row_components[i];
-      for (size_t j = 0; j < i; ++j) {
-        if (!work.take()) return false;
-        const auto b = counted.row_components[j];
-        if (a == b || separation(a, b) == 2) continue;
-        const auto candidate = distance(counted.rows[i], counted.rows[j]);
-        if (candidate < 2)
-          return fail(err, errc::invalid_graph, i, "unit components contain adjacent projected rows");
-        if (candidate < separation(a, b)) distances[a*count+b] = distances[b*count+a] = candidate;
-      }
+        !work.take(count) || !radii.resize(count, err) ||
+        !work.take(count + 1) || !offsets.resize(count + 1, err) ||
+        !work.take(rows) || !members.resize(rows, err)) return false;
+    for (const auto component : counted.row_components) {
+      if (!work.take()) return false;
+      if (component >= count)
+        return fail(err, errc::invalid_graph, component, "foreign projected component");
+      ++offsets[component];
     }
-    for (size_t i = 0; i < count; ++i) {
-      if (!work.take(count)) return false;
-      auto minimum = uint8_t(33);
-      for (size_t j = 0; j < count; ++j)
-        if (i != j && separation(i, j) < minimum) minimum = separation(i, j);
-      radii[i] = minimum - 1;
+    if (!work.take(count)) return false;
+    for (size_t i = 1; i <= count; ++i) offsets[i] += offsets[i - 1];
+    for (size_t i = rows; i; --i) {
+      if (!work.take()) return false;
+      members[--offsets[counted.row_components[i - 1]]] = i - 1;
+    }
+    for (auto& radius : radii) radius = 32;
+    for (size_t a = 0; a < count; ++a) {
+      for (size_t b = 0; b < a; ++b) {
+        auto nearest = uint8_t(33);
+        for (size_t i = offsets[a]; nearest > 2 && i < offsets[a + 1]; ++i) {
+          for (size_t j = offsets[b]; j < offsets[b + 1]; ++j) {
+            if (!work.take()) return false;
+            const auto candidate = distance(counted.rows[members[i]], counted.rows[members[j]]);
+            if (candidate < 2)
+              return fail(err, errc::invalid_graph, members[i], "unit components contain adjacent projected rows");
+            if (candidate < nearest) nearest = candidate;
+            if (nearest == 2) break;
+          }
+        }
+        distances[a*count+b] = distances[b*count+a] = nearest;
+        const auto radius = uint8_t(nearest - 1);
+        if (radius < radii[a]) radii[a] = radius;
+        if (radius < radii[b]) radii[b] = radius;
+      }
     }
     return true;
   }
 
   bool three(const topology_counted_block& counted, topology_bound_meter& work,
              uint64_t& lower) const noexcept {
-    size_t sizes[3]{};
-    for (auto component : counted.row_components) {
-      if (!work.take()) return false;
-      ++sizes[component];
-    }
     uint64_t pairs{}, triples{};
-    if (!checked_mul(sizes[0], sizes[1], pairs) || !checked_mul(pairs, sizes[2], triples) ||
+    if (!checked_mul(offsets[1], offsets[2] - offsets[1], pairs) ||
+        !checked_mul(pairs, offsets[3] - offsets[2], triples) ||
         triples > 100'000 || triples > work.limit - work.used) return true;
     uint64_t cost = UINT64_MAX;
     for (size_t i = 0; i < 3; ++i) {
       const uint64_t candidate = uint64_t(separation(i, 0)) + separation(i, 1) + separation(i, 2);
       if (candidate < cost) cost = candidate;
     }
-    for (size_t i = 0; i < counted.rows.size(); ++i) {
-      if (!work.take()) return false;
-      if (counted.row_components[i] != 0) continue;
-      const auto a = counted.rows[i];
-      for (size_t j = 0; j < counted.rows.size(); ++j) {
-        if (!work.take()) return false;
-        if (counted.row_components[j] != 1) continue;
-        const auto b = counted.rows[j];
+    for (size_t i = 0; i < offsets[1]; ++i) {
+      const auto a = counted.rows[members[i]];
+      for (size_t j = offsets[1]; j < offsets[2]; ++j) {
+        const auto b = counted.rows[members[j]];
         const auto ab = differing(a, b);
-        for (size_t k = 0; k < counted.rows.size(); ++k) {
+        for (size_t k = offsets[2]; k < offsets[3]; ++k) {
           if (!work.take()) return false;
-          if (counted.row_components[k] != 2) continue;
-          const auto ac = differing(a, counted.rows[k]);
-          const auto bc = differing(b, counted.rows[k]);
+          const auto c = counted.rows[members[k]];
+          const auto ac = differing(a, c);
+          const auto bc = differing(b, c);
           const auto candidate = uint64_t(__builtin_popcountll(ab | ac | bc) +
                                            __builtin_popcountll(ab & ac & bc));
           if (candidate < cost) cost = candidate;
@@ -190,21 +197,23 @@ struct component_metric {
   // Each earlier ball reserves as many distinct unseen vertices as its
   // radius. A later radius is kept strictly away from that ball.
   bool pack(size_t first, topology_bound_meter& work) noexcept {
-    if (!work.take(count)) return false;
-    for (auto& radius : retained) radius = 0;
+    size_t kept = 0;
     uint64_t sum = 0;
     for (size_t i = 0; i <= count; ++i) {
+      if (!work.take()) return false;
       const auto at = i ? size_t(order[i - 1]) : first;
       if (at == count || (i && at == first)) continue;
-      if (!work.take(count)) return false;
       auto radius = radii[at];
-      for (size_t j = 0; j < count && radius; ++j) {
-        if (!retained[j]) continue;
-        const auto gap = int(separation(at, j)) - retained[j] - 1;
+      for (size_t j = 0; j < kept && radius; ++j) {
+        if (!work.take()) return false;
+        const auto& earlier = retained[j];
+        const auto gap = int(separation(at, earlier.component)) - earlier.radius - 1;
         if (gap < radius) radius = gap > 0 ? uint8_t(gap) : 0;
       }
-      retained[at] = radius;
-      sum += radius;
+      if (radius) {
+        retained[kept++] = {at, radius};
+        sum += radius;
+      }
     }
     if (sum > best) best = sum;
     return true;
@@ -277,8 +286,9 @@ bool binary_debit(topology_bound_input input, const topology_projected_block& bl
   drop = debit = 0;
   for (size_t i = 0; i < block.count; ++i) {
     const auto& column = input.columns[block.sites[i] - 1];
-    if (!work.take(column.size + 1)) return false;
-    if (!column.size) continue;
+    if (!work.take()) return false;
+    if (present ? column.size < 2 || column.size >= input.leaves : column.size != cardinality) continue;
+    if (!work.take(column.size)) return false;
     const auto alternate = column.deviations[0].mask;
     bool binary = true;
     size_t common = 0;

@@ -31,10 +31,124 @@ void incidence() {
   CHECK(rank == 0 && short_work.stop == topology_bound_stop::work_limit && err.code == errc::none);
 }
 
+void automatic_rank_menu() {
+  // The two ternary columns support the full K3,3. There is only time
+  // to check one pair and the intervening binary column has less support.
+  constexpr size_t named = 9;
+  topology_bound_column columns[3]{};
+  topology_bound_deviation deviations[3][named]{};
+  for (size_t site = 0; site < 3; ++site) columns[site] = {deviations[site], 0, 1};
+  for (size_t name = 0; name < named; ++name) {
+    const unsigned states[]{unsigned(name / 3), unsigned(name % 2), unsigned(name % 3)};
+    for (size_t site = 0; site < 3; ++site)
+      if (states[site]) deviations[site][columns[site].size++] = {name, uint8_t(1u << states[site])};
+  }
+  topology_structure_proposals proposals{};
+  proposals.pair_limit = 1;
+  proposals.split_limit = proposals.network_limit = 0;
+  memory_budget memory{1 << 20};
+  topology_bound_meter work{100'000};
+  topology_structure_bank bank{memory};
+  error err{};
+  CHECK(build_topology_structure({columns, 3, named}, proposals, memory, work, bank, err));
+  CHECK(bank.available && !bank.rank_screen_complete && bank.pairs_examined == 1);
+  CHECK(bank.ranks.size() == 1);
+  CHECK(bank.ranks[0].left == 0 && bank.ranks[0].right == 2 && bank.ranks[0].rank == 4);
+}
+
+void automatic_rank_equivalence() {
+  constexpr size_t width = 8, named = 23;
+  topology_bound_column columns[width]{};
+  topology_bound_deviation deviations[width][named]{};
+  uint64_t labels[width][named + 1]{};
+  uint64_t random = 17;
+  for (size_t site = 0; site < width; ++site) {
+    columns[site] = {deviations[site], 0, 1};
+    for (size_t name = 0; name < named; ++name) {
+      random = random * UINT64_C(6364136223846793005) + 1;
+      const auto allele = name > site ? (random >> 62) : 0;
+      labels[site][name] = allele;
+      if (allele) deviations[site][columns[site].size++] = {name, uint8_t(1u << allele)};
+    }
+  }
+  // The wider blocks contain both repeated and singly occurring labels.
+  const topology_projected_block blocks[]{{{1,2},2},{{3,4},2},{{5,6},2},{{7,8},2}};
+  topology_structure_proposals proposals{};
+  proposals.blocks = blocks;
+  proposals.block_count = 4;
+  proposals.split_limit = proposals.network_limit = 0;
+  memory_budget memory{2 << 20};
+  topology_bound_meter work{10'000'000};
+  topology_structure_bank bank{memory};
+  error err{};
+  CHECK(build_topology_structure({columns, width, named}, proposals, memory, work, bank, err));
+  CHECK(bank.available && bank.rank_screen_complete);
+  uint64_t grouped[4][named + 1]{};
+  for (size_t i = 0; i < 4; ++i)
+    for (size_t at = 0; at <= named; ++at) grouped[i][at] = 4 * labels[2 * i][at] + labels[2 * i + 1][at];
+  for (size_t i = 0; i < 4; ++i) {
+    for (size_t j = i + 1; j < 4; ++j) {
+      uint64_t wanted{}, observed{};
+      CHECK(topology_incidence_rank(grouped[i], 16, grouped[j], 16, named + 1, memory, work, wanted, err));
+      for (const auto& row : bank.ranks)
+        if (row.left == i && row.right == j) observed = row.rank;
+      CHECK(observed == wanted);
+    }
+  }
+}
+
+void automatic_bridge_cut() {
+  constexpr topology_bound_deviation first[]{{0,2},{1,2},{2,4},{3,4}};
+  constexpr topology_bound_deviation second[]{{1,2},{2,2},{3,2}};
+  constexpr topology_bound_deviation third[]{{1,2},{3,2}};
+  const topology_bound_column columns[]{{first,4,1},{second,3,1},{third,2,1}};
+  const topology_projected_block block{{1,2},2};
+  topology_structure_proposals proposals{};
+  proposals.blocks = &block;
+  proposals.block_count = 1;
+  proposals.network_limit = 0;
+  memory_budget memory{1 << 20};
+  topology_bound_meter work{100'000};
+  topology_structure_bank bank{memory};
+  error err{};
+  CHECK(build_topology_structure({columns, 3, 4}, proposals, memory, work, bank, err));
+  bool found = false;
+  for (const auto& row : bank.clauses) {
+    if (row.rule == topology_structure_rule::split_opposite && row.left == 0 && row.right == 1 &&
+        bank.cuts[row.left_cut] == 0xc && bank.cuts[row.right_cut] == 0xc &&
+        row.left_debit == 1 && row.right_debit == 1) found = true;
+  }
+  CHECK(found);
+}
+
+void automatic_network_origins() {
+  constexpr topology_bound_deviation mixed[]{{1,2},{3,2}};
+  constexpr topology_bound_deviation far[]{{2,2},{3,2}};
+  constexpr topology_bound_deviation tips[]{{1,2},{3,4}};
+  const topology_bound_column columns[]{{mixed,2,1},{mixed,2,1},{far,2,1},
+                                         {far,2,1},{tips,2,1},{mixed,2,1}};
+  const topology_projected_block blocks[]{{{1,2},2},{{3,4,5},3}};
+  topology_structure_proposals proposals{};
+  proposals.blocks = blocks;
+  proposals.block_count = 2;
+  proposals.network_limit = 1;
+  proposals.split_limit = 0;
+  memory_budget memory{4 << 20};
+  topology_bound_meter work{10'000'000};
+  topology_structure_bank bank{memory};
+  error err{};
+  CHECK(build_topology_structure({columns, 6, 4}, proposals, memory, work, bank, err));
+  bool found = false;
+  for (const auto& row : bank.clauses)
+    if (row.rule == topology_structure_rule::network_repeat && row.left == 1 && row.right == 2 &&
+        row.left_debit == 1 && row.right_debit == 1) found = true;
+  CHECK(found);
+}
+
 void wide_component_shells() {
-  // Repeat each quaternary symbol three times. The packed words 0..40
-  // then give 41 unit-disconnected genomes, including the reference.
-  constexpr size_t width = 9, named = 40;
+  // Repeat each quaternary symbol three times. The packed words 0..223
+  // then give 224 unit-disconnected genomes, including the reference.
+  constexpr size_t width = 12, named = 223;
   topology_bound_column columns[width]{};
   topology_bound_deviation deviations[width][named]{};
   topology_projected_block block{};
@@ -50,14 +164,14 @@ void wide_component_shells() {
   topology_structure_proposals proposals{};
   proposals.blocks = &block;
   proposals.block_count = 1;
-  proposals.automatic = false;
+  proposals.automatic = true;
   memory_budget memory{2 << 20};
   topology_bound_meter work{10'000'000};
   topology_structure_bank bank{memory};
   error err{};
   CHECK(build_topology_structure({columns, width, named}, proposals, memory, work, bank, err));
   CHECK(bank.available && bank.blocks.size() == 1);
-  CHECK(bank.blocks[0].components == 41 && bank.blocks[0].metric_floor > 40);
+  CHECK(bank.blocks[0].components == named + 1 && bank.blocks[0].metric_floor > named);
 }
 
 void full_original_cells() {
@@ -208,6 +322,10 @@ void exhaustive_prices() {
 
 int main() {
   incidence();
+  automatic_rank_menu();
+  automatic_rank_equivalence();
+  automatic_bridge_cut();
+  automatic_network_origins();
   wide_component_shells();
   full_original_cells();
   exhaustive_prices();

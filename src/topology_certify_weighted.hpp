@@ -93,6 +93,8 @@ bool price_topology_weighted_projection(topology_bound_input, const uint64_t*, s
                                        memory_budget&, topology_bound_meter&, error&) noexcept;
 bool price_topology_weighted_triangle(topology_bound_input, const uint64_t (&sites)[3], topology_weighted_bank&,
                                      topology_bound_meter&, error&) noexcept;
+bool cross_topology_weighted_binary(const topology_weighted_bank&, uint64_t, uint64_t, topology_bound_meter&,
+                                   bool& crosses, error&) noexcept;
 // In a marker row, left records the caller's anchor block identity, right is
 // the start in bank.marker_sites, and witness is the number of marker sites.
 bool price_topology_weighted_markers(topology_bound_input, const topology_projected_block& anchor,
@@ -104,6 +106,9 @@ bool price_topology_weighted_markers(topology_bound_input, const topology_projec
 bool check_topology_weighted(const topology_weighted_bank&, topology_weight_slate_view,
                             const topology_weight_fraction* dual, memory_budget&, topology_bound_meter&,
                             topology_weighted_report&, error&) noexcept;
+bool inspect_topology_weighted_slate(const topology_weighted_bank&, topology_weight_slate_view,
+                                    uint8_t* live, uint8_t* tight, topology_weight_fraction& total,
+                                    memory_budget&, topology_bound_meter&, error&) noexcept;
 bool check_topology_weighted_parity(const topology_weighted_bank&, const topology_weight_slate_view*, size_t,
                                    const topology_weight_congruence*, size_t, uint64_t modulus,
                                    memory_budget&, topology_bound_meter&, uint64_t& excluded, error&) noexcept;
@@ -114,6 +119,8 @@ bool extend_topology_weighted(topology_bound_input, const topology_projected_blo
                              topology_weighted_certificate&, topology_weighted_report&,
                              memory_budget&, topology_bound_meter&, error&) noexcept;
 bool select_topology_weighted(topology_weighted_certificate&, topology_weighted_report&,
+                             memory_budget&, topology_bound_meter&, error&) noexcept;
+bool polish_topology_weighted(topology_weighted_certificate&, topology_weighted_report&,
                              memory_budget&, topology_bound_meter&, error&) noexcept;
 bool prove_topology_weighted(topology_bound_input, const topology_projected_block*, size_t,
                             memory_budget&, topology_bound_meter&, topology_weighted_certificate&,

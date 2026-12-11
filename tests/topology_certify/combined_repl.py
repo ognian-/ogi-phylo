@@ -70,6 +70,34 @@ def unit():
     altered["structural_site"][0]["site"] = 2
     reject(header, altered)
     reject(dict(header, structural_lower=6), evidence)
+
+    # A component can use a rank whose Source endpoints arrive in the
+    # opposite order to its local members. A duplicate rank pays once.
+    component_header = dict(header, structural_rank_rows=4, structural_lower=3,
+                            weight_rows=1, weight_selection_rows=1, weight_component_rows=2,
+                            weighted_lower=4, weighted_numerator=4, weighted_denominator=1)
+    component = dict(evidence, structural_rank=ranks + [dict(ranks[1], ordinal=3)],
+                     weight_row=[dict(ordinal=0, kind=6, count=2, left=0, right=2, witness=0,
+                                      numerator=1, denominator=1)],
+                     weight_site=[dict(row=0, ordinal=i, site=site, numerator=1, denominator=1)
+                                  for i, site in enumerate((1, 3))],
+                     weight_component=[dict(row=0, ordinal=i, block=slot) for i, slot in enumerate((2, 0))],
+                     weight_selection=[dict(ordinal=0, row=0, numerator=1, denominator=1)])
+    verify(component_header, component, 4)
+    inflated = deepcopy(component)
+    inflated["weight_row"][0]["numerator"] = 2
+    reject(dict(component_header, weighted_lower=5, weighted_numerator=5), inflated, 5)
+
+    # A fresh cutoff can independently combine all retained block-rank
+    # constraints even when the intrinsic proof published only its base.
+    scoped = dict(evidence, reprice=[dict(ordinal=0, target=4, lower=5, scope_lower=5,
+                                         cases=0, cuts=0, required=0, forbidden=0, excluded=1)])
+    scoped_header = dict(header, structural_lower=3, reprice_rows=1)
+    verify(scoped_header, scoped, exact)
+    inflated = deepcopy(scoped)
+    inflated["reprice"][0].update(target=5, lower=6, scope_lower=6)
+    reject(scoped_header, inflated)
+
     evidence["structural_rank"] = ranks[:1]
     evidence["structural_allocation"] = [dict(block=i, value=value) for i, value in enumerate((0, 1, 0))]
     evidence["structural_binding"] = [dict(block=i, ordinal=j, value=value)
@@ -83,6 +111,16 @@ def unit():
     altered = deepcopy(evidence)
     altered["structural_binding"][-1]["value"] = 1
     reject(header, altered, 4)
+
+    # A branch that spends on a block fixed at zero surplus cannot
+    # realize the same exact optimum. The other branch pays its own debit.
+    scoped = dict(evidence,
+                  reprice=[dict(ordinal=0, target=4, lower=5, scope_lower=4,
+                                cases=1, cuts=1, required=0, forbidden=0, excluded=1)],
+                  reprice_case=[dict(attempt=0, ordinal=0, site=3, cut=0, present_lower=5,
+                                     omitted_lower=5, prior_required=0, prior_forbidden=0, admitted=3)],
+                  reprice_cut=[dict(attempt=0, cut=0, word=0, mask=9)])
+    verify(dict(header, reprice_rows=1), scoped, exact)
 
     # One verified projected group covers sites 2 and 3. Its fixed floor,
     # plus the residual singleton or scaffold price, gives both cutoff arms.

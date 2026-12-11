@@ -42,7 +42,9 @@ struct topology_reprice_input {
   size_t selection_count{};
   const topology_structure_bank* structure{}; // Optional verified clause provenance on these blocks.
   bool prefer_selected_cuts{}; // Put selected-term cuts ahead of automatic Source proposals.
-  const topology_surplus_range* binding_ranges{}; // Selection hints for this exact cutoff and partition.
+  // One range per original block. Automatic callers supply the complete
+  // proved ranges at this exact cutoff on the same partition.
+  const topology_surplus_range* binding_ranges{};
 };
 
 enum class topology_reprice_admission : uint8_t { neither, required, forbidden, excluded };
@@ -63,6 +65,7 @@ struct topology_reprice_limits {
   size_t cuts = 768;
   bool palettes = true;
   bool networks = true;
+  bool automatic_search{};
 };
 
 struct topology_reprice_network {

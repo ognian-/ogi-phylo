@@ -36,5 +36,8 @@ bool read_topology_weighted_plan_line(ogi::string_view directive, ogi::string_vi
 bool replay_topology_weighted_plan(topology_bound_input, const topology_structure_bank&, const topology_weighted_plan&,
                                    memory_budget&, topology_bound_meter&, topology_weighted_certificate&,
                                    topology_weighted_report&, error&) noexcept;
+bool extend_topology_weighted_components(const topology_structure_bank&, topology_weighted_bank&,
+                                        memory_budget&, topology_bound_meter&, topology_weighted_report&,
+                                        error&) noexcept;
 
 } // namespace matsen

@@ -187,6 +187,31 @@ void projection_proposals(const cube& binary) {
   buffer<uint8_t> refused{capped_memory};
   CHECK(propose_topology_complement(input, false, capped_memory, work, refused, usable, err));
   CHECK(err.code == errc::none && !usable && refused.empty() && capped_memory.current() == 0);
+
+  const topology_bound_deviation private_site[]{{0, 2}};
+  const topology_bound_deviation shared_site[]{{0, 2}, {1, 2}};
+  const topology_bound_column columns[]{{private_site, 1, 1}, {private_site, 1, 1},
+                                        {private_site, 1, 1}, {shared_site, 2, 1}};
+  const topology_bound_input wider{columns, 4, 2};
+  topology_bound_meter quick{1000000};
+  CHECK(propose_topology_complement(wider, false, memory, quick, complement, usable, err));
+  CHECK(usable && complement.size() == 4 && complement[0] && !complement[1] && !complement[2] && !complement[3]);
+  for (const bool reverse : directions) {
+    topology_bound_meter wide_work{1000000};
+    CHECK(propose_topology_complement_full(wider, reverse, memory, wide_work, complement, usable, err));
+    CHECK(usable && complement.size() == 4 && complement[1] && !complement[3]);
+    CHECK(bool(complement[0]) == !reverse && bool(complement[2]) == reverse);
+    topology_bound_meter prefix{(wide_work.used - 1) * 8};
+    uint8_t retained[4]{};
+    for (size_t site = 0; site < complement.size(); ++site) retained[site] = uint8_t(!complement[site]);
+    topology_connector_report report{};
+    buffer<uint64_t> packing{memory};
+    CHECK(prove_topology_connectors(wider, retained, memory, wide_work, packing, report, err));
+    CHECK(report.genomes == 3 && report.lower == 2 && err.code == errc::none);
+    CHECK(propose_topology_complement_full(wider, reverse, memory, prefix, complement, usable, err));
+    CHECK(usable && complement.size() == 4 && prefix.stop == topology_bound_stop::none);
+    for (size_t site = 0; site < complement.size(); ++site) CHECK(!complement[site] || !retained[site]);
+  }
 }
 
 } // namespace

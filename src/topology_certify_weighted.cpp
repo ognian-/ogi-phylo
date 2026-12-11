@@ -1,6 +1,7 @@
 #include "topology_certify_weighted.hpp"
 
 #include "topology_certify_block_count.hpp"
+#include "topology_certify_network.hpp"
 #include "topology_certify_reprice.hpp"
 #include "topology_certify_structure.hpp"
 #include <ogi/fallible_sort_u64.hpp>
@@ -539,6 +540,7 @@ bool price_topology_weighted_markers(topology_bound_input input, const topology_
     if (!checked_add(floor, penalty, floor))
       return fail(err, errc::overflow, anchor_id, "marker-group conditional floor overflows");
     if (floor < best) best = floor;
+    if (best == anchor_floor) break;
   }
   const auto extra = best > singletons ? best - singletons : 0;
   const auto offset = bank.marker_sites.size();
@@ -567,6 +569,19 @@ bool check_topology_weighted(const topology_weighted_bank& bank, topology_weight
   return true;
 }
 
+bool inspect_topology_weighted_slate(const topology_weighted_bank& bank, topology_weight_slate_view slate,
+                                    uint8_t* live, uint8_t* tight, fraction& total,
+                                    memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
+  if ((!live && !bank.singleton.empty()) || (!tight && !bank.rows.empty()))
+    return fail(err, errc::invalid_graph, 0, "missing weighted equality masks");
+  packing_check proof{bank, memory, work, err};
+  if (!proof.evaluate(slate) || !work.take(bank.singleton.size()) || !work.take(bank.rows.size())) return false;
+  for (size_t site = 0; site < bank.singleton.size(); ++site) live[site] &= uint8_t(proof.full(site));
+  for (size_t row = 0; row < bank.rows.size(); ++row) tight[row] |= uint8_t(proof.tight(row));
+  total = proof.total();
+  return true;
+}
+
 bool check_topology_weighted_parity(const topology_weighted_bank& bank, const topology_weight_slate_view* slates,
                                    size_t slate_count, const topology_weight_congruence* equations,
                                    size_t equation_count, uint64_t modulus, memory_budget& memory,
@@ -582,15 +597,12 @@ bool check_topology_weighted_parity(const topology_weighted_bank& bank, const to
   for (auto& site : live) site = 1;
   uint64_t score{};
   for (size_t i = 0; i < slate_count; ++i) {
-    packing_check proof{bank, memory, work, err};
-    if (!proof.evaluate(slates[i])) return false;
-    const auto total = proof.total();
+    fraction total{};
+    if (!inspect_topology_weighted_slate(bank, slates[i], live.data(), tight.data(), total, memory, work, err))
+      return false;
     if (total.denominator != 1 || (i && total.numerator != score))
       return fail(err, errc::invalid_graph, i, "weighted congruence requires a common integer score");
     score = total.numerator;
-    if (!work.take(site_count) || !work.take(tight.size())) return false;
-    for (size_t site = 0; site < site_count; ++site) live[site] &= uint8_t(proof.full(site));
-    for (size_t row = 0; row < tight.size(); ++row) tight[row] |= uint8_t(proof.tight(row));
   }
   uint64_t right{};
   for (size_t i = 0; i < equation_count; ++i) {
@@ -664,6 +676,337 @@ bool choose_slate(const topology_weighted_bank& bank, const buffer<uint64_t>& or
   return true;
 }
 
+double numerical(fraction value) noexcept {
+  return double(value.numerator) / double(value.denominator);
+}
+
+bool proposed_fraction(double value, fraction& out) noexcept {
+  if (!(value >= -1.e-9) || value >= double(UINT64_MAX / 4096)) return false;
+  out = zero;
+  if (value <= 1.e-10) return true;
+  for (uint64_t denominator = 1; denominator <= 64; ++denominator) {
+    const auto scaled = value * double(denominator);
+    const auto numerator = uint64_t(scaled + 0.5);
+    const auto delta = scaled - double(numerator);
+    if (delta <= 1.e-8 && delta >= -1.e-8) {
+      out = {numerator, denominator};
+      return true;
+    }
+  }
+  out = {uint64_t(value * 4096), 4096};
+  return true;
+}
+
+struct packing_model {
+  // The tableau only proposes a slate. All rounded weights are checked
+  // against the original rational capacities and the exact proof rows.
+  buffer<double> table;
+  buffer<size_t> basic, free;
+  size_t bounds{}, variables{};
+  bool optimal{};
+
+  explicit packing_model(memory_budget& memory) noexcept
+      : table{memory, true}, basic{memory, true}, free{memory, true} {}
+
+  double* row(size_t i) noexcept { return table.data() + i * (variables + 1); }
+
+  bool build(size_t height, size_t width, topology_bound_meter& work, error& err) noexcept {
+    bounds = height;
+    variables = width;
+    const auto extent = (height + 1) * (width + 1);
+    if (!work.take(extent + height + width) || !table.resize(extent, err) ||
+        !basic.resize(height, err) || !free.resize(width, err)) return false;
+    for (size_t i = 0; i < height; ++i) basic[i] = width + i;
+    for (size_t i = 0; i < width; ++i) free[i] = i;
+    return true;
+  }
+
+  bool solve(topology_bound_meter& work) noexcept {
+    constexpr double epsilon = 1.e-10;
+    for (unsigned step = 0; step < 256; ++step) {
+      if (!work.take(variables + bounds)) return false;
+      const auto* objective = row(bounds);
+      size_t enter = SIZE_MAX, leave = SIZE_MAX;
+      for (size_t j = 0; j < variables; ++j)
+        if (objective[j] < -epsilon &&
+            (enter == SIZE_MAX || objective[j] < objective[enter] - epsilon ||
+             (objective[j] <= objective[enter] + epsilon && free[j] < free[enter]))) enter = j;
+      if (enter == SIZE_MAX) {
+        optimal = true;
+        return true;
+      }
+      double best{};
+      for (size_t i = 0; i < bounds; ++i) {
+        const auto* values = row(i);
+        if (values[enter] <= epsilon) continue;
+        const auto ratio = values[variables] / values[enter];
+        if (leave != SIZE_MAX && (ratio > best + epsilon ||
+            (ratio >= best - epsilon && basic[i] >= basic[leave]))) continue;
+        leave = i;
+        best = ratio;
+      }
+      if (leave == SIZE_MAX) return true;
+      if (!work.take((bounds + 1) * (variables + 1))) return false;
+      auto* pivot = row(leave);
+      const auto inverse = 1.0 / pivot[enter];
+      for (size_t i = 0; i <= bounds; ++i) {
+        if (i == leave) continue;
+        auto* current = row(i);
+        const auto factor = current[enter] * inverse;
+        if (factor != 0.0)
+          for (size_t j = 0; j <= variables; ++j)
+            if (j != enter) current[j] -= factor * pivot[j];
+        current[enter] = -factor;
+      }
+      for (size_t j = 0; j <= variables; ++j)
+        if (j != enter) pivot[j] *= inverse;
+      pivot[enter] = inverse;
+      const auto outgoing = basic[leave];
+      basic[leave] = free[enter];
+      free[enter] = outgoing;
+    }
+    return true;
+  }
+};
+
+bool rank_packing_offers(const topology_weighted_bank& bank, const buffer<topology_weight_selection>& selected,
+                         buffer<uint64_t>& order, memory_budget& memory, topology_bound_meter& work,
+                         error& err) noexcept {
+  buffer<double> price{memory, true}, grade{memory, true};
+  buffer<uint8_t> incumbent{memory, true};
+  if (!work.take(bank.singleton.size()) || !work.take(bank.rows.size()) ||
+      !price.resize(bank.singleton.size(), err) || !grade.resize(bank.rows.size(), err) ||
+      !incumbent.resize(bank.rows.size(), err)) return false;
+  for (const auto& pick : selected) {
+    const auto& row = bank.rows[pick.row];
+    incumbent[pick.row] = 1;
+    const auto share = numerical(row.excess) * numerical(pick.weight) / double(row.count);
+    if (!work.take(row.count)) return false;
+    for (size_t j = 0; j < row.count; ++j) price[bank.coordinates[row.first + j].site - 1] += share;
+  }
+  for (size_t i = 0; i < bank.rows.size(); ++i) {
+    if (!work.take()) return false;
+    const auto& row = bank.rows[i];
+    if (!row.excess.numerator || incumbent[i]) continue;
+    auto value = numerical(row.excess);
+    if (!work.take(row.count)) return false;
+    for (size_t j = 0; j < row.count; ++j) {
+      const auto& cell = bank.coordinates[row.first + j];
+      value -= price[cell.site - 1] * numerical(cell.factor);
+    }
+    grade[i] = value;
+    if (!grow_for(order, 1, work, err) || !order.push(i, err)) return false;
+  }
+  struct grading { const buffer<double>& grade; topology_bound_meter& work; } state{grade, work};
+  const auto by_gain = [](void* raw, uint64_t a, uint64_t b, int& cmp) noexcept {
+    const auto& order = *static_cast<const grading*>(raw);
+    if (!order.work.take()) return false;
+    const auto left = order.grade[a], right = order.grade[b];
+    cmp = left > right ? -1 : left < right ? 1 : a < b ? -1 : int(a != b);
+    return true;
+  };
+  return ogi::controlled_fallible_sort_u64(order.data(), order.size(), by_gain, &state, {&work, charge_swap});
+}
+
+struct packing_neighborhood {
+  const topology_weighted_bank& bank;
+  memory_budget& memory;
+  topology_bound_meter& work;
+  error& err;
+  buffer<uint64_t> variables{memory, true}, representatives{memory, true};
+  buffer<fraction> available{memory, true};
+  buffer<topology_weight_selection> fixed{memory, true};
+  packing_model model{memory};
+
+  bool choose(const buffer<topology_weight_selection>& selected, const buffer<uint64_t>& order,
+              size_t offered, size_t maximum) noexcept {
+    variables.clear();
+    fixed.clear();
+    buffer<uint8_t> touched{memory, true};
+    if (!work.take(bank.singleton.size()) || !touched.resize(bank.singleton.size(), err)) return false;
+    const auto enter = [&](size_t row) noexcept {
+      return grow_for(variables, 1, work, err) && variables.push(row, err);
+    };
+    for (size_t j = 0; j < offered; ++j) {
+      const auto i = size_t(order[j]);
+      const auto& row = bank.rows[i];
+      if (!work.take(row.count) || !enter(i)) return false;
+      for (size_t at = 0; at < row.count; ++at) touched[bank.coordinates[row.first + at].site - 1] = 1;
+    }
+    const bool whole = offered == order.size() && selected.size() + offered <= maximum;
+    for (const auto& pick : selected) {
+      const auto& row = bank.rows[pick.row];
+      if (!work.take(row.count)) return false;
+      bool overlaps = whole;
+      for (size_t at = 0; !overlaps && at < row.count; ++at)
+        overlaps = touched[bank.coordinates[row.first + at].site - 1] != 0;
+      if (overlaps) {
+        if (!enter(pick.row)) return false;
+        if (variables.size() > maximum) return true;
+      } else if (!grow_for(fixed, 1, work, err) || !fixed.push(pick, err)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool allocate(topology_weight_selection pick, buffer<topology_weight_selection>* trial) noexcept {
+    const auto& row = bank.rows[pick.row];
+    ratios arithmetic{work, err};
+    for (size_t i = 0; i < row.count; ++i) {
+      const auto cell = bank.coordinates[row.first + i];
+      fraction amount{};
+      if (!arithmetic.multiply(available[cell.site - 1], {cell.factor.denominator, cell.factor.numerator}, amount))
+        return false;
+      if (compare(amount, pick.weight) < 0) pick.weight = amount;
+    }
+    if (!pick.weight.numerator) return true;
+    for (size_t i = 0; i < row.count; ++i) {
+      const auto cell = bank.coordinates[row.first + i];
+      fraction demand{};
+      auto& remaining = available[cell.site - 1];
+      if (!arithmetic.multiply(cell.factor, pick.weight, demand) ||
+          !arithmetic.subtract(remaining, demand, remaining)) return false;
+    }
+    return !trial || (grow_for(*trial, 1, work, err) && trial->push(pick, err));
+  }
+
+  bool prepare() noexcept;
+  bool propose(topology_weighted_certificate&, topology_weighted_report&) noexcept;
+};
+
+bool packing_neighborhood::prepare() noexcept {
+  constexpr size_t classes = 320;
+  const auto sites = bank.singleton.size();
+  buffer<uint64_t> keys{memory, true}, domain{memory, true};
+  buffer<size_t> positions{memory, true};
+  buffer<double> samples{memory, true};
+  if (!work.take(sites) || !work.take(sites) || !work.take(sites) || !available.resize(sites, err) ||
+      !keys.resize(sites, err) || !positions.resize(sites, err)) return false;
+  for (auto& value : available) value = one;
+  for (auto& index : positions) index = SIZE_MAX;
+  for (const auto pick : fixed)
+    if (!allocate(pick, nullptr)) return false;
+  for (size_t j = 0; j < variables.size(); ++j) {
+    const auto& row = bank.rows[variables[j]];
+    if (!work.take(row.count)) return false;
+    for (size_t i = 0; i < row.count; ++i) {
+      const auto cell = bank.coordinates[row.first + i];
+      const auto site = size_t(cell.site - 1);
+      if (positions[site] == SIZE_MAX) {
+        positions[site] = domain.size();
+        if (!grow_for(domain, 1, work, err) || !domain.push(site, err)) return false;
+      }
+      auto& key = keys[site];
+      key = key * UINT64_C(0x9e3779b185ebca87) + j + 1;
+      key = (key ^ cell.factor.numerator) * UINT64_C(0x100000001b3);
+      key = (key ^ cell.factor.denominator) * UINT64_C(0x100000001b3);
+    }
+  }
+  const auto width = variables.size();
+  uint64_t extent{};
+  if (!checked_mul(domain.size(), width, extent) || extent > SIZE_MAX)
+    return fail(err, errc::resource_limit, domain.size(), "weighted proposal matrix exceeds its extent");
+  if (!work.take(extent) || !samples.resize(size_t(extent), err)) return false;
+  for (size_t j = 0; j < width; ++j) {
+    const auto& row = bank.rows[variables[j]];
+    if (!work.take(row.count)) return false;
+    for (size_t i = 0; i < row.count; ++i) {
+      const auto cell = bank.coordinates[row.first + i];
+      samples[positions[cell.site - 1] * width + j] = numerical(cell.factor);
+    }
+  }
+  struct signatures { const buffer<uint64_t>& keys; topology_bound_meter& work; } state{keys, work};
+  const auto by_signature = [](void* raw, uint64_t a, uint64_t b, int& cmp) noexcept {
+    const auto& index = *static_cast<const signatures*>(raw);
+    if (!index.work.take()) return false;
+    const auto left = index.keys[a], right = index.keys[b];
+    cmp = left < right ? -1 : left > right ? 1 : a < b ? -1 : int(a != b);
+    return true;
+  };
+  if (!ogi::controlled_fallible_sort_u64(domain.data(), domain.size(), by_signature, &state, {&work, charge_swap}))
+    return false;
+  for (const auto at : domain) {
+    if (!work.take()) return false;
+    if (!representatives.empty() && keys[representatives[representatives.size() - 1]] == keys[at]) {
+      auto& last = representatives[representatives.size() - 1];
+      const auto* from = samples.data() + positions[last] * width;
+      const auto* to = samples.data() + positions[at] * width;
+      bool same = true;
+      if (!work.take(width)) return false;
+      for (size_t j = 0; j < width && same; ++j) same = from[j] == to[j];
+      if (same) {
+        if (compare(available[at], available[last]) < 0) last = at;
+        continue;
+      }
+    }
+    if (representatives.size() == classes) return true;
+    if (!grow_for(representatives, 1, work, err) || !representatives.push(at, err)) return false;
+  }
+  if (!model.build(representatives.size(), width, work, err)) return false;
+  for (size_t i = 0; i < representatives.size(); ++i) {
+    const auto site = representatives[i];
+    auto* row = model.row(i);
+    const auto* source = samples.data() + positions[site] * width;
+    for (size_t j = 0; j < width; ++j) row[j] = source[j];
+    row[width] = numerical(available[site]);
+  }
+  for (size_t j = 0; j < width; ++j) model.row(representatives.size())[j] = -numerical(bank.rows[variables[j]].excess);
+  return true;
+}
+
+bool packing_neighborhood::propose(topology_weighted_certificate& proof, topology_weighted_report& report) noexcept {
+  if (!model.variables) return true;
+  if (!model.solve(work)) return false;
+  buffer<topology_weight_selection> trial{memory, true};
+  for (const auto pick : fixed)
+    if (!grow_for(trial, 1, work, err) || !trial.push(pick, err)) return false;
+  for (size_t i = 0; i < model.bounds; ++i) {
+    if (!work.take()) return false;
+    if (model.basic[i] >= model.variables) continue;
+    fraction value{};
+    if (!work.take(64)) return false;
+    if (!proposed_fraction(model.row(i)[model.variables], value)) return true;
+    if (value.numerator && !allocate({variables[model.basic[i]], value}, &trial)) return false;
+  }
+  topology_weighted_report checked{};
+  if (!check_topology_weighted(bank, {trial.data(), trial.size()}, nullptr, memory, work, checked, err)) return false;
+  ++report.trials;
+  const auto improvement = compare(checked.rational, report.rational);
+  if (improvement < 0) return true;
+  if (improvement > 0) {
+    proof.selected = static_cast<buffer<topology_weight_selection>&&>(trial);
+    proof.dual_prices.clear();
+    report.rational = checked.rational;
+    report.lower = checked.lower;
+    report.dual = {};
+    report.dual_available = report.portfolio_optimal = false;
+  }
+  if (!model.optimal || !fixed.empty() || report.portfolio_optimal) return true;
+  buffer<fraction> dual{memory, true};
+  if (!work.take(bank.singleton.size()) || !dual.resize(bank.singleton.size(), err)) return false;
+  for (size_t j = 0; j < model.variables; ++j) {
+    if (!work.take()) return false;
+    if (model.free[j] < model.variables) continue;
+    auto& value = dual[representatives[model.free[j] - model.variables]];
+    if (!work.take(64)) return false;
+    if (!proposed_fraction(model.row(model.bounds)[j], value)) return true;
+  }
+  const topology_weight_slate_view selected{proof.selected.data(), proof.selected.size()};
+  error speculative{};
+  if (!check_topology_weighted(bank, selected, dual.data(), memory, work, checked, speculative)) {
+    if (speculative.code == errc::invalid_graph || speculative.code == errc::overflow) return true;
+    err = speculative;
+    return false;
+  }
+  if (checked.portfolio_optimal) {
+    proof.dual_prices = static_cast<buffer<fraction>&&>(dual);
+    report.dual = checked.dual;
+    report.dual_available = report.portfolio_optimal = true;
+  }
+  return true;
+}
+
 bool proper_binary(topology_bound_input input, const topology_weighted_bank& bank, size_t site) noexcept {
   return bank.singleton[site] == 1 && input.columns[site].size > 1 && input.columns[site].size < input.leaves;
 }
@@ -732,6 +1075,331 @@ bool inherited_anchor_floor(const topology_weighted_bank& bank, const topology_p
         return fail(err, errc::overflow, site, "weighted anchor floor overflows");
     }
     if (same && absolute > floor) floor = absolute;
+  }
+  return true;
+}
+
+template<class Measure>
+bool probe_weighted_row(uint64_t allowance, topology_bound_meter& work, error& err,
+                        Measure measure) noexcept {
+  const auto ceiling = work.limit;
+  const bool sliced = allowance < ceiling - work.used;
+  if (sliced) work.limit = work.used + allowance;
+  const auto finished = measure();
+  work.limit = ceiling;
+  if (finished) return true;
+  if (sliced && work.stop == topology_bound_stop::work_limit && err.code == errc::none) {
+    work.stop = topology_bound_stop::none;
+    return true;
+  }
+  if (work.stop == topology_bound_stop::none && err.code == errc::resource_limit) {
+    err = {};
+    return true;
+  }
+  return false;
+}
+
+bool marker_offer(topology_bound_input input, const topology_projected_block& block, size_t anchor,
+                  uint64_t floor, const uint64_t* sites, size_t count, topology_weighted_bank& bank,
+                  memory_budget& memory, topology_bound_meter& work, topology_weighted_report& report,
+                  uint64_t& extra, error& err) noexcept {
+  uint64_t baseline{};
+  if (!block_excess(bank, block.sites, block.count, floor, baseline, work, err)) return false;
+  const auto mark = bank.marker_sites.size();
+  const auto row_count = bank.rows.size();
+  const auto coordinates = bank.coordinates.size();
+  uint64_t target{};
+  if (!checked_add(floor, count * 2, target))
+    return fail(err, errc::overflow, anchor, "weighted marker target overflows");
+  bool priced{};
+  if (!probe_weighted_row(850'000, work, err, [&]() noexcept {
+        priced = price_topology_weighted_markers(input, block, floor, sites, count, anchor, bank,
+                                                 memory, work, err, target);
+        return priced;
+      })) return false;
+  if (priced && bank.rows[row_count].excess.numerator > baseline) {
+    extra = bank.rows[row_count].excess.numerator - baseline;
+    ++report.projected_groups;
+    return true;
+  }
+  // An unprofitable group is exactly dominated by its existing anchor
+  // and the unallocated original singleton floors.
+  return bank.marker_sites.resize(mark, err) && bank.rows.resize(row_count, err) &&
+         bank.coordinates.resize(coordinates, err);
+}
+
+struct marker_priority {
+  uint64_t site{};
+  size_t crosses{}, straddles{}, copies{1};
+  uint64_t debit{};
+};
+
+template<size_t limit, class Before>
+void keep_marker(marker_priority (&list)[limit], marker_priority value, Before before) noexcept {
+  for (size_t i = 0; i < limit; ++i) {
+    if (list[i].site && !before(value, list[i])) continue;
+    for (size_t j = limit - 1; j > i; --j) list[j] = list[j - 1];
+    list[i] = value;
+    return;
+  }
+}
+
+bool same_cut_column(const topology_bound_column& left, const topology_bound_column& right,
+                     topology_bound_meter& work, bool& same) noexcept {
+  same = false;
+  if (left.size != right.size) return true;
+  if (!work.take(left.size)) return false;
+  for (size_t i = 0; i < left.size; ++i)
+    if (left.deviations[i].leaf != right.deviations[i].leaf) return true;
+  same = true;
+  return true;
+}
+
+bool offer_alternate_projection(topology_bound_input input, const topology_projected_block& original,
+                                size_t removed, uint64_t introduced, uint64_t anchor_floor,
+                                topology_weighted_bank& bank, memory_budget& memory,
+                                topology_bound_meter& work, topology_weighted_report& report,
+                                error& err) noexcept {
+  uint64_t sites[topology_projected_block::capacity]{};
+  size_t count{};
+  for (size_t i = 0; i < original.count; ++i)
+    if (i != removed) sites[count++] = original.sites[i];
+  if (introduced) sites[count++] = introduced;
+  for (size_t i = 1; i < count; ++i) {
+    size_t kept = i;
+    while (kept && sites[kept] < sites[kept - 1]) {
+      if (!work.take()) return false;
+      const auto site = sites[kept];
+      sites[kept] = sites[kept - 1];
+      sites[--kept] = site;
+    }
+  }
+  return probe_weighted_row(650'000, work, err, [&]() noexcept {
+    topology_counted_block computed{memory};
+    if (!count_topology_block(input, sites, count, memory, work, computed, err)) return false;
+    auto floor = computed.lower;
+    uint64_t metric{};
+    if (!topology_structure_detail::metric_floor(computed, count, memory, work, metric, err)) return false;
+    if (metric > floor) floor = metric;
+    const auto unseen = floor - (computed.rows.size() - 1);
+    if (count >= 8 && computed.components >= 4 && computed.components <= 10 && unseen <= 5 &&
+        floor >= anchor_floor && !probe_weighted_row(440'000, work, err, [&]() noexcept {
+          topology_network_decision decision{};
+          topology_network_limits limits{};
+          limits.unseen = 5;
+          limits.vertices = 10000;
+          if (!decide_topology_network_floor(computed, count, floor, memory, work, decision, err, limits)) return false;
+          if (decision.complete && decision.excluded) ++floor;
+          return true;
+        })) return false;
+    uint64_t excess{};
+    if (!block_excess(bank, sites, count, floor, excess, work, err)) return false;
+    // Keep near misses which release a coordinate for another row. The
+    // exact capacity ledger eventually decides their combined value.
+    const auto tolerated = count >= 12 ? uint64_t{3} : uint64_t{2};
+    if (!excess || (floor < anchor_floor && anchor_floor - floor > tolerated)) return true;
+    if (!append_topology_weighted_block(bank, sites, count, floor, topology_weight_kind::projection, 0, work, err))
+      return false;
+    ++report.projected_groups;
+    return true;
+  });
+}
+
+bool discover_alternates(topology_bound_input input, const topology_projected_block& block,
+                         const topology_counted_block& anchor, uint64_t floor,
+                         const marker_priority (&exchanges)[3], topology_weighted_bank& bank,
+                         memory_budget& memory, topology_bound_meter& work,
+                         topology_weighted_report& report, error& err) noexcept {
+  if (block.count < 3 || anchor.rows.size() > 162 || input.leaves > 1200) return true;
+  buffer<uint64_t> rows{memory, true};
+  if (!work.take(anchor.names_to_row.size()) || !rows.resize(anchor.names_to_row.size(), err)) return false;
+  const auto compare_rows = [](void* raw, uint64_t a, uint64_t b, int& cmp) noexcept {
+    if (!static_cast<topology_bound_meter*>(raw)->take()) return false;
+    cmp = a < b ? -1 : int(a != b);
+    return true;
+  };
+  for (size_t variant = 0; variant < 4; ++variant) {
+    const auto donor = variant ? exchanges[variant - 1].site : 0;
+    if (variant && !donor) break;
+    const auto* column = donor ? &input.columns[donor - 1] : nullptr;
+    struct projected_choice { size_t dropped{SIZE_MAX}, distinct{}; } best[8]{};
+    for (size_t removed = 0; removed < block.count; ++removed) {
+      const auto shift = 2 * removed;
+      const auto keep = ~(uint64_t{3} << shift);
+      if (!work.take(rows.size())) return false;
+      size_t changed{};
+      for (size_t name = 0; name < rows.size(); ++name) {
+        uint64_t state{};
+        if (column) {
+          auto allele = column->reference_mask;
+          if (changed < column->size && name == column->deviations[changed].leaf)
+            allele = column->deviations[changed++].mask;
+          state = uint64_t(__builtin_ctz(unsigned(allele))) << shift;
+        }
+        rows[name] = (anchor.rows[anchor.names_to_row[name]] & keep) | state;
+      }
+      if (!ogi::controlled_fallible_sort_u64(rows.data(), rows.size(), compare_rows, &work, {&work, charge_swap}) ||
+          !work.take(rows.size())) return false;
+      size_t distinct = 1;
+      for (size_t i = 1; i < rows.size(); ++i) distinct += rows[i] != rows[i - 1];
+      for (size_t i = 0; i < 8; ++i) {
+        if (distinct <= best[i].distinct) continue;
+        for (size_t j = 7; j > i; --j) best[j] = best[j - 1];
+        best[i] = {removed, distinct};
+        break;
+      }
+    }
+    const auto limit = donor ? size_t{8} : size_t{3};
+    for (size_t i = 0; i < limit && best[i].dropped != SIZE_MAX; ++i) {
+      if (best[i].distinct + 4 < anchor.rows.size()) break;
+      if (!offer_alternate_projection(input, block, best[i].dropped, donor, floor, bank, memory, work, report, err))
+        return false;
+    }
+  }
+  return true;
+}
+
+bool discover_marker_terms(topology_bound_input input, const topology_projected_block& block, size_t anchor,
+                           uint64_t floor, const buffer<uint64_t>& markers, topology_weighted_bank& bank,
+                           memory_budget& memory, topology_bound_meter& work, topology_weighted_report& report,
+                           error& err) noexcept {
+  topology_counted_block computed{memory};
+  if (!count_topology_block(input, block.sites, block.count, memory, work, computed, err)) return false;
+  buffer<size_t> by_row{memory, true}, altered{memory, true};
+  if (!work.take(computed.rows.size()) || !work.take(computed.rows.size()) ||
+      !by_row.resize(computed.rows.size(), err) || !altered.resize(computed.rows.size(), err) ||
+      !work.take(computed.names_to_row.size())) return false;
+  for (const auto row : computed.names_to_row) ++by_row[row];
+  marker_priority crossing[16]{}, straddling[6]{}, duplicates[4]{}, good[8]{}, exchanges[3]{};
+  for (const auto site : markers) {
+    marker_priority candidate{site};
+    for (size_t p = 0; p < block.count; ++p) {
+      if (!work.take()) return false;
+      if (!proper_binary(input, bank, block.sites[p] - 1)) continue;
+      uint8_t conflicts{};
+      if (!pair_excess(input.columns[site - 1], input.columns[block.sites[p] - 1], work, conflicts)) return false;
+      candidate.crosses += conflicts;
+    }
+    if (!candidate.crosses) continue;
+    const auto& column = input.columns[site - 1];
+    if (!work.take(altered.size()) || !work.take(column.size)) return false;
+    for (auto& value : altered) value = 0;
+    for (size_t i = 0; i < column.size; ++i) ++altered[computed.names_to_row[column.deviations[i].leaf]];
+    for (size_t i = 0; i < altered.size(); ++i)
+      candidate.straddles += altered[i] && altered[i] < by_row[i];
+    keep_marker(crossing, candidate, [](auto a, auto b) { return a.crosses > b.crosses; });
+    if (candidate.straddles) {
+      const auto higher = [](auto a, auto b) {
+        return a.straddles > b.straddles || (a.straddles == b.straddles && a.crosses > b.crosses);
+      };
+      keep_marker(straddling, candidate, higher);
+      keep_marker(exchanges, candidate, higher);
+    }
+    for (const auto other : markers) {
+      if (!work.take()) return false;
+      if (other == site) continue;
+      bool same{};
+      if (!same_cut_column(column, input.columns[other - 1], work, same)) return false;
+      candidate.copies += size_t(same);
+      if (same && other < site) {
+        candidate.copies = 1;
+        break;
+      }
+    }
+    if (candidate.copies > 1)
+      keep_marker(duplicates, candidate, [](auto a, auto b) {
+        return a.copies > b.copies || (a.copies == b.copies && a.crosses > b.crosses);
+      });
+  }
+
+  uint64_t singles[23]{};
+  size_t singles_count{};
+  const auto single = [&](marker_priority candidate) noexcept {
+    if (!candidate.site) return true;
+    for (size_t i = 0; i < singles_count; ++i)
+      if (singles[i] == candidate.site) return true;
+    singles[singles_count++] = candidate.site;
+    if (!marker_offer(input, block, anchor, floor, &candidate.site, 1, bank, memory, work, report,
+                      candidate.debit, err)) return false;
+    if (candidate.debit)
+      keep_marker(good, candidate, [](auto a, auto b) { return a.debit > b.debit || (a.debit == b.debit && a.crosses > b.crosses); });
+    return true;
+  };
+  for (const auto candidate : duplicates) {
+    if (!candidate.site) break;
+    uint64_t group[8]{};
+    size_t count{};
+    const auto& column = input.columns[candidate.site - 1];
+    for (const auto other : markers) {
+      if (!work.take()) return false;
+      bool same{};
+      if (!same_cut_column(column, input.columns[other - 1], work, same)) return false;
+      if (same) group[count++] = other;
+      if (count == 8) break;
+    }
+    uint64_t debit{};
+    if (count > 1 && !marker_offer(input, block, anchor, floor, group, count, bank, memory, work, report, debit, err))
+      return false;
+  }
+  const auto single_limit = block.count >= 12 ? size_t{16} : size_t{6};
+  for (size_t i = 0; i < single_limit; ++i)
+    if (!single(crossing[i])) return false;
+  for (const auto candidate : straddling)
+    if (!single(candidate)) return false;
+  // Complementary singleton prices generate a bounded set of pairs,
+  // including pairs with disjoint raw splits and no shared changed sites.
+  size_t pairs{};
+  for (size_t a = 0; a < 8 && good[a].site && pairs < 16; ++a) {
+    for (size_t b = a + 1; b < 8 && good[b].site && pairs < 16; ++b) {
+      const auto left = good[a].site, right = good[b].site;
+      const uint64_t group[]{left < right ? left : right, left < right ? right : left};
+      uint64_t debit{};
+      if (!marker_offer(input, block, anchor, floor, group, 2, bank, memory, work, report, debit, err)) return false;
+      ++pairs;
+    }
+  }
+  return discover_alternates(input, block, computed, floor, exchanges, bank, memory, work, report, err);
+}
+
+bool expand_anchor_portfolio(topology_bound_input input, const topology_projected_block* blocks,
+                             size_t count, const buffer<size_t>& owner, topology_weighted_bank& bank,
+                             memory_budget& memory, topology_bound_meter& work,
+                             topology_weighted_report& report, error& err) noexcept {
+  if (input.leaves > 2500 || !count) return true;
+  constexpr size_t marker_limit = 256;
+  size_t eligible{};
+  for (size_t i = 0; i < input.sites; ++i) {
+    if (!work.take()) return false;
+    eligible += proper_binary(input, bank, i) && (owner[i] == SIZE_MAX || blocks[owner[i]].count == 1);
+  }
+  if (eligible < 2) return true;
+  const auto limit = eligible < marker_limit ? eligible : marker_limit;
+  buffer<uint64_t> markers{memory, true};
+  if (!work.take(limit) || !markers.reserve(limit, err)) return false;
+  size_t visited{};
+  for (size_t i = 0; i < input.sites && markers.size() < limit; ++i) {
+    if (!work.take()) return false;
+    if (!proper_binary(input, bank, i) || (owner[i] != SIZE_MAX && blocks[owner[i]].count != 1)) continue;
+    if (visited++ == size_t((wide{markers.size()} * eligible) / limit) && !markers.push(i+1, err))
+      return false;
+  }
+  // Wide replacement rows, medium cross-block terms and compact
+  // repeated-marker terms each receive separate probe slots.
+  size_t examined[3]{};
+  for (size_t i = 0; i < count; ++i) {
+    if (!work.take()) return false;
+    const auto& block = blocks[i];
+    if (block.count < 2) continue;
+    const auto band = block.count >= 20 ? size_t{0} : block.count >= 6 ? size_t{1} : size_t{2};
+    if (examined[band] == 4) continue;
+    ++examined[band];
+    uint64_t floor{};
+    if (!inherited_anchor_floor(bank, block, i, work, floor, err)) return false;
+    if (!floor && !block_baseline(bank, block.sites, block.count, floor, work, err)) return false;
+    if (!probe_weighted_row(11'000'000, work, err, [&]() noexcept {
+          return discover_marker_terms(input, block, i, floor, markers, bank, memory, work, report, err);
+        })) return false;
+    if (examined[0] == 4 && examined[1] == 4 && examined[2] == 4) break;
   }
   return true;
 }
@@ -860,10 +1528,23 @@ bool find_crossing_pairs(topology_bound_input input, topology_weighted_bank& ban
       return false;
     ++report.projected_groups;
   }
-  return true;
+  return expand_anchor_portfolio(input, blocks, block_count, owner, bank, memory, work, report, err);
 }
 
 } // namespace
+
+bool cross_topology_weighted_binary(const topology_weighted_bank& bank, uint64_t first, uint64_t second,
+                                   topology_bound_meter& work, bool& crosses, error& err) noexcept {
+  crosses = false;
+  const auto input = bank.basis;
+  if (!bank.initialized || !first || !second || first > input.sites || second > input.sites || first == second)
+    return fail(err, errc::invalid_graph, first, "weighted binary pair has invalid original coordinates");
+  if (!proper_binary(input, bank, first - 1) || !proper_binary(input, bank, second - 1)) return true;
+  uint8_t extra{};
+  if (!pair_excess(input.columns[first - 1], input.columns[second - 1], work, extra)) return false;
+  crosses = extra != 0;
+  return true;
+}
 
 bool price_topology_weighted_triangle(topology_bound_input input, const uint64_t (&sites)[3],
                                      topology_weighted_bank& bank, topology_bound_meter& work,
@@ -958,6 +1639,42 @@ bool select_topology_weighted(topology_weighted_certificate& proof, topology_wei
   return true;
 }
 
+bool polish_topology_weighted(topology_weighted_certificate& proof, topology_weighted_report& report,
+                             memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
+  if (!report.available || proof.bank.rows.empty() || report.portfolio_optimal) return true;
+  constexpr size_t variables = 144;
+  constexpr uint64_t allowance = 10'000'000;
+  const auto ceiling = work.limit;
+  const bool sliced = allowance < ceiling - work.used;
+  if (sliced) work.limit = work.used + allowance;
+  const auto finished = [&]() noexcept {
+    buffer<uint64_t> order{memory, true};
+    if (!rank_packing_offers(proof.bank, proof.selected, order, memory, work, err)) return false;
+    packing_neighborhood model{proof.bank, memory, work, err};
+    auto offers = order.size() < 80 ? order.size() : size_t{80};
+    for (;;) {
+      if (!model.choose(proof.selected, order, offers, variables)) return false;
+      if (model.variables.size() <= variables) break;
+      offers /= 2;
+      if (!offers) return true;
+    }
+    return model.prepare() && model.propose(proof, report);
+  }();
+  work.limit = ceiling;
+  if (finished) return true;
+  if (sliced && work.stop == topology_bound_stop::work_limit && err.code == errc::none) {
+    work.stop = topology_bound_stop::none;
+    report.complete = false;
+    return true;
+  }
+  if (work.stop == topology_bound_stop::none && (err.code == errc::overflow || err.code == errc::resource_limit)) {
+    err = {};
+    report.complete = false;
+    return true;
+  }
+  return false;
+}
+
 bool prove_topology_weighted(topology_bound_input input, const topology_projected_block* blocks, size_t count,
                             memory_budget& memory, topology_bound_meter& work,
                             topology_weighted_certificate& proof, topology_weighted_report& report,
@@ -966,7 +1683,8 @@ bool prove_topology_weighted(topology_bound_input input, const topology_projecte
   if (!build_weighted_seed(input, blocks, count, proof.bank, memory, work, err)) return false;
   if (!select_topology_weighted(proof, report, memory, work, err)) return false;
   return extend_topology_weighted(input, blocks, count, proof, report, memory, work, err) &&
-         select_topology_weighted(proof, report, memory, work, err);
+         select_topology_weighted(proof, report, memory, work, err) &&
+         polish_topology_weighted(proof, report, memory, work, err);
 }
 
 } // namespace matsen

@@ -54,7 +54,7 @@ struct topology_structure_proposals {
   size_t cut_count{};
   const uint64_t* floor_goals{};
   size_t floor_count{};
-  uint64_t pair_limit{16384};
+  uint64_t pair_limit{131072};
   uint64_t split_limit{96};
   uint64_t network_limit{12};
   bool automatic{true};

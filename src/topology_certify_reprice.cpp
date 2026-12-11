@@ -580,6 +580,10 @@ bool append_words(buffer<uint64_t>& out, const uint64_t* values, size_t count,
   return true;
 }
 
+struct cut_probe {
+  uint64_t weaker{}, stronger{};
+};
+
 class reprice_model {
   const topology_reprice_input& in_;
   memory_budget& memory_;
@@ -593,9 +597,13 @@ class reprice_model {
   buffer<priced_group> blocks_, terms_;
   buffer<selected_price> weighted_;
   buffer<uint64_t> coordinates_, weights_, residual_, candidate_sites_, prices_, remaining_, block_prices_;
+  buffer<cut_probe> probes_;
+  buffer<uint64_t> order_;
+  buffer<topology_surplus_rank> scoped_ranks_;
+  buffer<topology_surplus_clause> scoped_clauses_;
   buffer<uint8_t> omitted_, uncovered_;
   uint64_t scale_{1};
-  bool candidate_clipped_{};
+  bool candidate_clipped_{}, automatic_{}, use_scoped_surplus_{};
 
   bool prepare_group(const uint64_t*, size_t, uint64_t, priced_group&) noexcept;
   bool prepare_partition() noexcept;
@@ -605,8 +613,11 @@ class reprice_model {
   bool prepare_candidates(size_t) noexcept;
   bool projected_price(const priced_group&, const topology_reprice_scope&, uint64_t&) noexcept;
   bool price_partition(const topology_reprice_scope&, uint64_t&) noexcept;
+  bool price_scoped_surplus(const topology_reprice_scope&, uint64_t partition, uint64_t&) noexcept;
   bool price_weighted(const topology_reprice_scope&, uint64_t&) noexcept;
   bool price_block_parts(const topology_weight_row&, const selected_price&, uint64_t&) noexcept;
+  bool threshold_arms(const topology_structure_clause&, const topology_reprice_scope&,
+                      bool& left, bool& right) noexcept;
   bool price_threshold(const topology_weight_row&, const selected_price&,
                        const topology_reprice_scope&, uint64_t&) noexcept;
   bool network_stage(bool& strengthened) noexcept;
@@ -614,6 +625,8 @@ class reprice_model {
   bool price(uint64_t&, bool deep) noexcept;
   bool price_arm(const uint64_t*, bool present, uint64_t&, bool deep) noexcept;
   bool test_candidates(size_t, bool deep, bool& admitted, bool& exhausted) noexcept;
+  bool order_candidates() noexcept;
+  bool run_automatic(const topology_reprice_limits&) noexcept;
 
   topology_reprice_scope scope() const noexcept {
     return {result_.required.data(), result_.required.size() / result_.words,
@@ -632,7 +645,8 @@ class reprice_model {
         cells_{memory}, scratch_{memory}, projections_{memory}, residual_projection_{memory},
         blocks_{memory, true}, terms_{memory, true}, weighted_{memory, true}, coordinates_{memory, true},
         weights_{memory, true}, residual_{memory, true}, candidate_sites_{memory, true}, prices_{memory, true},
-        remaining_{memory, true}, block_prices_{memory, true}, omitted_{memory, true}, uncovered_{memory, true} {}
+        remaining_{memory, true}, block_prices_{memory, true}, probes_{memory, true}, order_{memory, true},
+        scoped_ranks_{memory, true}, scoped_clauses_{memory, true}, omitted_{memory, true}, uncovered_{memory, true} {}
 
   bool run(const topology_reprice_limits&) noexcept;
 };
@@ -923,6 +937,78 @@ bool reprice_model::price_partition(const topology_reprice_scope& current, uint6
   return true;
 }
 
+bool reprice_model::threshold_arms(const topology_structure_clause& clause,
+                                    const topology_reprice_scope& current,
+                                    bool& left, bool& right) noexcept {
+  left = true;
+  right = clause.right_debit != 0;
+  if (right && clause.rule == topology_structure_rule::split_opposite &&
+      clause.left_cut < in_.structure->cuts.size() / result_.words) {
+    // The checked left payment follows omission of an opposite split.
+    return compare_known_cut(in_.structure->cuts.data() + clause.left_cut * result_.words,
+                             current, result_.words, work_, right, left);
+  }
+  return true;
+}
+
+bool reprice_model::price_scoped_surplus(const topology_reprice_scope& current,
+                                          uint64_t partition, uint64_t& lower) noexcept {
+  if (!use_scoped_surplus_ || lower > in_.cutoff) return true;
+  const auto& original = *in_.structure;
+  const auto paid = [&](size_t block) noexcept { return block_prices_[block] - blocks_[block].floor; };
+  const auto remaining = [](uint64_t total, uint64_t already) noexcept {
+    return total > already ? total - already : 0;
+  };
+  scoped_ranks_.clear();
+  scoped_clauses_.clear();
+  if (!work_.take(original.ranks.size()) || !work_.take(original.clauses.size())) return false;
+  for (const auto& rank : original.ranks) {
+    if (rank.left >= rank.right || rank.right >= blocks_.size())
+      return fail(err_, errc::invalid_graph, rank.right, "scoped topology rank leaves its original partition");
+    const auto debit = remaining(remaining(rank.rank, paid(rank.left)), paid(rank.right));
+    if (debit && !scoped_ranks_.push({rank.left, rank.right, debit}, err_)) return false;
+  }
+  for (const auto& clause : original.clauses) {
+    if (clause.left >= blocks_.size() || (clause.right_debit && clause.right >= blocks_.size()))
+      return fail(err_, errc::invalid_graph, clause.left, "scoped topology clause leaves its original partition");
+    bool left{}, right{};
+    if (!threshold_arms(clause, current, left, right)) return false;
+    const auto a = left ? remaining(clause.left_debit, paid(clause.left)) : 0;
+    const auto b = right ? remaining(clause.right_debit, paid(clause.right)) : 0;
+    if ((left && !a) || (right && !b)) continue;
+    if (a) {
+      if (!scoped_clauses_.push({clause.left, a, clause.right, b}, err_)) return false;
+    } else if (b && !scoped_clauses_.push({clause.right, b, 0, 0}, err_)) {
+      return false;
+    }
+  }
+  if (scoped_ranks_.empty() && scoped_clauses_.empty()) return true;
+  const topology_surplus_input model{block_prices_.data(), blocks_.size(),
+                                      scoped_ranks_.data(), scoped_ranks_.size(),
+                                      scoped_clauses_.data(), scoped_clauses_.size()};
+  topology_surplus_result priced{memory_};
+  constexpr topology_surplus_limits limits{8, false};
+  constexpr uint64_t work_slice = 80'000;
+  const auto limit = work_.limit;
+  const bool sliced = work_slice < limit - work_.used;
+  if (sliced) work_.limit = work_.used + work_slice;
+  const auto complete = solve_topology_surplus(model, limits, memory_, work_, priced, err_);
+  work_.limit = limit;
+  if (!complete) {
+    if (sliced && work_.stop == topology_bound_stop::work_limit && err_.code == errc::none)
+      work_.stop = topology_bound_stop::none;
+    else if (work_.stop == topology_bound_stop::none && err_.code == errc::resource_limit)
+      err_ = {};
+    else return false;
+  }
+  if (!priced.report.available || priced.report.lower <= priced.report.intrinsic) return true;
+  // The transformed model prices only the packed partition. The original
+  // singleton contribution outside those blocks stays disjoint.
+  if (!accumulate(priced.report.lower - priced.report.intrinsic, 1, partition, err_)) return false;
+  if (partition > lower) lower = partition;
+  return true;
+}
+
 bool reprice_model::price_weighted(const topology_reprice_scope& current, uint64_t& lower) noexcept {
   if (weighted_.empty()) return true;
   uint64_t total{};
@@ -1005,15 +1091,12 @@ bool reprice_model::price_threshold(const topology_weight_row& row, const select
     seen[arm] = true;
     weights[arm] = coefficient;
   }
-  bool left_may_pay = true, right_may_pay = true;
-  if (clause.rule == topology_structure_rule::split_opposite &&
-      clause.left_cut != SIZE_MAX && clause.left_cut < in_.structure->cuts.size() / result_.words) {
-    bool present{}, omit{};
-    if (!compare_known_cut(in_.structure->cuts.data() + clause.left_cut * result_.words,
-                           current, result_.words, work_, present, omit)) return false;
-    // The original checked left payment follows omission.
-    left_may_pay = direct ? omit : present;
-    right_may_pay = direct ? present : omit;
+  bool left_may_pay{}, right_may_pay{};
+  if (!threshold_arms(clause, current, left_may_pay, right_may_pay)) return false;
+  if (!direct) {
+    const bool saved = left_may_pay;
+    left_may_pay = right_may_pay;
+    right_may_pay = saved;
   }
   uint64_t force_left{}, force_right{};
   if (!checked_add(x.floor, direct ? clause.left_debit : clause.right_debit, force_left) ||
@@ -1126,7 +1209,21 @@ bool reprice_model::price(uint64_t& lower, bool deep) noexcept {
     if (!price_topology_cutoff_palettes(basis_, current, prices_, memory_, work_, err_)) return false;
     ++result_.palette_prices;
   }
-  return price_partition(current, lower) && price_weighted(current, lower);
+  uint64_t partition{};
+  if (!price_partition(current, partition)) return false;
+  lower = partition;
+  if (automatic_ && in_.binding_ranges && lower <= in_.cutoff) {
+    if (!work_.take(blocks_.size())) return false;
+    for (size_t i = 0; i < blocks_.size(); ++i) {
+      // These ranges come from the verified optimum at this exact
+      // cutoff. A conditional payment outside a range is impossible.
+      if (block_prices_[i] - blocks_[i].floor > in_.binding_ranges[i].maximum) {
+        lower = in_.cutoff + 1;
+        return true;
+      }
+    }
+  }
+  return price_weighted(current, lower) && price_scoped_surplus(current, partition, lower);
 }
 
 bool reprice_model::price_arm(const uint64_t* mask, bool present, uint64_t& lower, bool deep) noexcept {
@@ -1142,7 +1239,8 @@ bool reprice_model::test_candidates(size_t pair_cap, bool deep, bool& admitted, 
   const auto stride = result_.words;
   admitted = false;
   exhausted = true;
-  for (size_t i = 0; i < candidate_sites_.size(); ++i) {
+  for (size_t at = 0; at < candidate_sites_.size(); ++at) {
+    const auto i = automatic_ ? size_t(order_[at]) : at;
     const auto* cut = result_.cuts.data() + i * stride;
     const auto current = scope();
     bool may_present{}, may_omit{};
@@ -1174,11 +1272,86 @@ bool reprice_model::test_candidates(size_t pair_cap, bool deep, bool& admitted, 
     if (!result_.cases.push({candidate_sites_[i], i * stride, yes, no, current.required_count,
                              current.forbidden_count, decision, deep, result_.catalogues.size()}, err_))
       return false;
+    if (automatic_) probes_[i] = yes < no ? cut_probe{yes, no} : cut_probe{no, yes};
     ++result_.checks;
     admitted |= decision != topology_reprice_admission::neither;
     if (decision == topology_reprice_admission::excluded) {
       result_.lower = in_.cutoff + 1;
       result_.excluded = result_.complete = true;
+      return true;
+    }
+  }
+  return true;
+}
+
+bool reprice_model::order_candidates() noexcept {
+  const auto compare = [](void* opaque, uint64_t a, uint64_t b, int& cmp) noexcept {
+    const auto& model = *static_cast<const reprice_model*>(opaque);
+    if (!model.work_.take()) return false;
+    const auto x = model.probes_[a], y = model.probes_[b];
+    if (x.weaker != y.weaker) cmp = x.weaker > y.weaker ? -1 : 1;
+    else if (x.stronger != y.stronger) cmp = x.stronger > y.stronger ? -1 : 1;
+    else cmp = a < b ? -1 : int(a != b);
+    return true;
+  };
+  return order_.size() < 2 || ogi::controlled_fallible_sort_u64(order_.data(), order_.size(), compare,
+                                                               this, {&work_, charge_swap});
+}
+
+bool reprice_model::run_automatic(const topology_reprice_limits& limits) noexcept {
+  if (!work_.take(candidate_sites_.size()) || !order_.resize(candidate_sites_.size(), err_) ||
+      !probes_.resize(candidate_sites_.size(), err_)) return false;
+  for (size_t i = 0; i < order_.size(); ++i) order_[i] = i;
+  if (use_scoped_surplus_ &&
+      (!work_.take(in_.structure->ranks.size()) || !work_.take(in_.structure->clauses.size()) ||
+       !scoped_ranks_.reserve(in_.structure->ranks.size(), err_) ||
+       !scoped_clauses_.reserve(in_.structure->clauses.size(), err_))) return false;
+  size_t network_required{}, network_forbidden{};
+  bool tried_deep = false;
+  for (size_t round = 0; round < limits.rounds; ++round) {
+    const auto current = scope();
+    const bool changed = current.required_count != network_required || current.forbidden_count != network_forbidden;
+    bool strengthened{};
+    if (limits.networks && changed) {
+      // Price exact connector families as soon as propagation provides a
+      // scope, before spending the remaining allowance on palette arms.
+      if (!network_stage(strengthened)) return false;
+      network_required = current.required_count;
+      network_forbidden = current.forbidden_count;
+    }
+    const bool deep = limits.palettes && (round >= 2 || (round != 0 && !limits.networks));
+    uint64_t parent_lower{};
+    if (!price(parent_lower, deep)) return false;
+    result_.scope_lower = parent_lower;
+    if (parent_lower > in_.cutoff) {
+      result_.lower = in_.cutoff + 1;
+      result_.excluded = result_.complete = true;
+      return true;
+    }
+    if (result_.checks == limits.pairs) return true;
+    if (round && !order_candidates()) return false;
+    bool admitted{}, exhausted{};
+    const auto global = work_.limit;
+    const auto remaining = global - work_.used;
+    // Secure a later focused pass over the strongest observed arms even
+    // when the first palette sweep is too expensive to finish.
+    const auto portion = round < 2 ? remaining / 3 : remaining / 2;
+    const auto sliced = round + 1 < limits.rounds && portion < remaining;
+    if (sliced) work_.limit = work_.used + portion;
+    const auto tested = test_candidates(limits.pairs, deep, admitted, exhausted);
+    work_.limit = global;
+    bool clipped = false;
+    if (!tested) {
+      if (!sliced || work_.stop != topology_bound_stop::work_limit || err_.code != errc::none)
+        return false;
+      work_.stop = topology_bound_stop::none;
+      clipped = true;
+    }
+    ++result_.rounds;
+    if (result_.excluded) return true;
+    tried_deep |= deep && exhausted && !clipped;
+    if (!admitted && !strengthened && !clipped && exhausted && (tried_deep || !limits.palettes)) {
+      result_.complete = !candidate_clipped_ && !result_.network_capped;
       return true;
     }
   }
@@ -1191,6 +1364,25 @@ bool reprice_model::run(const topology_reprice_limits& limits) noexcept {
   if (!result_.words)
     return fail(err_, errc::invalid_graph, 0, "topology cutoff cannot represent its named observations");
   if (!prepare_partition() || !prepare_selection() || !prepare_candidates(limits.cuts)) return false;
+  automatic_ = limits.automatic_search;
+  use_scoped_surplus_ = automatic_ && in_.structure && in_.structure->blocks.size() == blocks_.size() &&
+      blocks_.size() <= 512 && in_.structure->ranks.size() <= 256 &&
+      in_.structure->clauses.size() <= 256 &&
+      (!in_.structure->ranks.empty() || !in_.structure->clauses.empty());
+  if (use_scoped_surplus_ || (automatic_ && in_.binding_ranges)) {
+    for (size_t i = 0; i < in_.block_count; ++i) {
+      const auto& original = in_.structure->blocks[i];
+      const auto& priced = in_.blocks[i];
+      if (!work_.take(priced.block.count + 1)) return false;
+      if (original.lower != priced.floor || original.block.count != priced.block.count)
+        return fail(err_, errc::invalid_graph, i, "scoped topology surplus changes its original partition");
+      for (size_t at = 0; at < priced.block.count; ++at) {
+        if (original.block.sites[at] != priced.block.sites[at])
+          return fail(err_, errc::invalid_graph, i, "scoped topology surplus changes its original coordinates");
+      }
+    }
+  }
+  if (automatic_) return run_automatic(limits);
   for (size_t round = 0; round < limits.rounds; ++round) {
     const bool deep = limits.palettes && round != 0;
     bool strengthened{};

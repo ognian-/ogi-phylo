@@ -61,9 +61,53 @@ size_t find_root(buffer<uint64_t>& parent, size_t id, topology_bound_meter& work
   return id;
 }
 
+bool joins_cycle(buffer<uint64_t>& parents, buffer<uint8_t>& heights, size_t a, size_t b,
+                 topology_bound_meter& work, bool& closes) noexcept {
+  a = find_root(parents, a, work);
+  b = find_root(parents, b, work);
+  if (a == SIZE_MAX || b == SIZE_MAX) return false;
+  closes = a == b;
+  if (!closes) {
+    if (heights[a] < heights[b]) { const auto tmp = a; a = b; b = tmp; }
+    parents[b] = a;
+    if (heights[a] == heights[b]) ++heights[a];
+  }
+  return true;
+}
+
 struct projection_slot {
-  size_t rows{}, names{}, first_bridge{}, bridge_count{};
-  bool rank_candidate{};
+  size_t rows{}, names{}, first_bridge{}, bridge_count{}, repeated_labels{};
+  size_t repeated_begin{}, repeated_count{}, repeated_group_begin{};
+};
+
+struct rank_scratch {
+  buffer<uint64_t> parents, vertices, right_seen;
+  buffer<uint8_t> heights;
+  uint64_t pair_epoch{}, group_epoch{};
+
+  explicit rank_scratch(memory_budget& m) noexcept
+      : parents{m, true}, vertices{m, true}, right_seen{m, true}, heights{m, true} {}
+
+  bool prepare(size_t names, topology_bound_meter& work, error& err) noexcept {
+    if (names > SIZE_MAX / 2)
+      return fail(err, errc::overflow, names, "projected rank vertex extent overflows");
+    const auto count = names * 2;
+    return work.take(count) && parents.resize(count, err) &&
+           work.take(count) && vertices.resize(count, err) &&
+           work.take(count) && heights.resize(count, err) &&
+           work.take(names) && right_seen.resize(names, err);
+  }
+
+  bool cycle(size_t a, size_t b, topology_bound_meter& work, bool& closes) noexcept {
+    const size_t endpoints[]{a, b};
+    for (const auto vertex : endpoints) {
+      if (vertices[vertex] == pair_epoch) continue;
+      vertices[vertex] = pair_epoch;
+      parents[vertex] = vertex;
+      heights[vertex] = 0;
+    }
+    return joins_cycle(parents, heights, a, b, work, closes);
+  }
 };
 
 struct checked_case {
@@ -89,6 +133,10 @@ struct structural_run {
   error& err;
   buffer<projection_slot> slots{memory, true};
   buffer<uint64_t> rows{memory, true}, labels{memory, true};
+  buffer<uint64_t> repeated_names{memory, true};
+  buffer<size_t> repeated_ends{memory, true};
+  buffer<uint8_t> repeated_rows{memory, true};
+  rank_scratch rank_work{memory};
   buffer<checked_case> prices{memory, true};
   topology_block_split_index bridges{memory};
   connector_slot left_network{memory}, right_network{memory};
@@ -126,17 +174,16 @@ struct structural_run {
                   topology_structure_block& result) noexcept {
     uint64_t measured{};
     bool complete{};
-    const auto metric_allowance = goal > result.lower ? 2'000'000 : 250'000;
+    const uint64_t metric_allowance = goal > result.lower || counted.components >= 64 ? 2'000'000 : 250'000;
     if (!slice(metric_allowance, complete, [&]() noexcept {
           return metric_floor(counted, width, memory, work, measured, err);
         })) return false;
     if (complete) result.metric_floor = measured;
     if (result.metric_floor > result.lower) result.lower = result.metric_floor;
-    const bool automatic = goal == 0 && proposals.automatic &&
-        automatic_floor_checks < proposals.network_limit && counted.components >= 4 &&
-        counted.components <= 8 && result.lower - (counted.rows.size() - 1) <= 4;
-    if (automatic) ++automatic_floor_checks;
-    const auto attempts = automatic ? 1u : 8u;
+    const auto unseen_at_entry = result.lower - (counted.rows.size() - 1);
+    const bool automatic = goal == 0 && proposals.automatic && counted.components >= 4 &&
+        counted.components <= 16 && unseen_at_entry <= topology_network_arity;
+    const auto attempts = automatic ? 2u : 8u;
     for (unsigned attempt = 0; (automatic || goal > result.lower) && attempt < attempts; ++attempt) {
       const auto unseen = result.lower - (counted.rows.size() - 1);
       if (unseen > topology_network_arity) break;
@@ -144,7 +191,7 @@ struct structural_run {
       if (counted.cover_exact && counted.components > 1 && counted.components <= 64 &&
           unseen == counted.connectors) {
         namespace detail = topology_certify_detail;
-        if (!slice(2'000'000, complete, [&]() noexcept {
+        if (!slice(automatic ? 300'000 : 2'000'000, complete, [&]() noexcept {
               buffer<detail::topology_connector_candidate> contacts{memory, true};
               if (!collect_topology_block_contacts(counted, width, memory, work, contacts, err)) return false;
               detail::topology_connector_chart_report checked{};
@@ -157,11 +204,14 @@ struct structural_run {
             })) return false;
       }
       if (!excluded) {
+        if (automatic && (counted.components > 8 || unseen > 6 ||
+                          automatic_floor_checks / 2 >= proposals.network_limit)) break;
+        if (automatic) ++automatic_floor_checks;
         topology_network_decision decision{};
         topology_network_limits limits{};
         limits.unseen = topology_network_arity;
         limits.vertices = 30000;
-        if (!slice(automatic ? 2'000'000 : 80'000'000, complete, [&]() noexcept {
+        if (!slice(automatic ? 4'000'000 : 80'000'000, complete, [&]() noexcept {
               return decide_topology_network_floor(counted, width, result.lower, memory, work, decision, err, limits);
             })) return false;
         excluded = complete && decision.complete && decision.excluded;
@@ -198,6 +248,43 @@ struct structural_run {
     return true;
   }
 
+  bool group_repeated_names(const topology_counted_block& counted, projection_slot& slot) noexcept {
+    buffer<size_t> endpoints{memory, true}, limits{memory, true};
+    const auto distinct = counted.rows.size();
+    if (!work.take(distinct) || !endpoints.resize(distinct, err)) return false;
+    for (const auto label : counted.names_to_row) {
+      if (!work.take()) return false;
+      ++endpoints[label];
+    }
+    buffer<uint8_t> repeated{memory, true};
+    if (!work.take(distinct) || !repeated.resize(distinct, err)) return false;
+    size_t grouped = 0;
+    for (size_t label = 0; label < distinct; ++label) {
+      if (!work.take()) return false;
+      auto& end = endpoints[label];
+      if (end < 2) { end = SIZE_MAX; continue; }
+      ++slot.repeated_labels;
+      repeated[label] = 1;
+      grouped += end;
+      end = grouped;
+      if (!limits.push(end, err)) return false;
+    }
+
+    buffer<uint64_t> order{memory, true};
+    if (!work.take(grouped) || !order.resize(grouped, err)) return false;
+    for (size_t name = names; name; --name) {
+      if (!work.take()) return false;
+      auto& end = endpoints[counted.names_to_row[name - 1]];
+      if (end != SIZE_MAX) order[--end] = name - 1;
+    }
+    slot.repeated_begin = repeated_names.size();
+    slot.repeated_count = grouped;
+    slot.repeated_group_begin = repeated_ends.size();
+    return append_rows(repeated_rows, repeated.data(), repeated.size(), work, err) &&
+           append_rows(repeated_ends, limits.data(), limits.size(), work, err) &&
+           append_rows(repeated_names, order.data(), order.size(), work, err);
+  }
+
   bool fill(const topology_projected_block& block, uint64_t singleton) noexcept {
     const auto index = bank.blocks.size();
     const auto goal = index < proposals.floor_count ? proposals.floor_goals[index] : 0;
@@ -217,17 +304,10 @@ struct structural_run {
     }
     if (goal > result.lower) limited = true;
     if (keep_projections) {
-      projection_slot slot{rows.size(), labels.size(), bridges.splits.size(), 0, false};
+      projection_slot slot{rows.size(), labels.size(), bridges.splits.size()};
       if (!append_rows(rows, counted.rows.data(), counted.rows.size(), work, err) ||
-          !append_rows(labels, counted.names_to_row.data(), counted.names_to_row.size(), work, err)) return false;
-      buffer<uint8_t> repeat{memory, true};
-      if (!work.take(counted.rows.size()) || !repeat.resize(counted.rows.size(), err)) return false;
-      size_t multiply = 0;
-      for (const auto label : counted.names_to_row) {
-        if (!work.take()) return false;
-        if (repeat[label] < 2 && ++repeat[label] == 2) ++multiply;
-      }
-      slot.rank_candidate = multiply >= 2;
+          !append_rows(labels, counted.names_to_row.data(), counted.names_to_row.size(), work, err) ||
+          (proposals.automatic && !group_repeated_names(counted, slot))) return false;
       if (counted.components == 1 && result.lower == counted.rows.size() - 1 &&
           !append_topology_block_splits(index, block.count, counted, size_t(input.leaves),
                                         bridges, memory, work, err)) return false;
@@ -314,13 +394,52 @@ struct structural_run {
            fail(err, errc::invalid_graph, left, "foreign or repeated structural block pair");
   }
 
-  bool rank(size_t left, size_t right) noexcept {
+  bool grouped_rank(size_t left, size_t right, uint64_t& rank) noexcept {
+    // An observed label seen only once has degree one in the simple
+    // incidence graph. Its edge cannot contribute to a cycle.
+    if (slots[left].repeated_count > slots[right].repeated_count) {
+      const auto tmp = left; left = right; right = tmp;
+    }
+    const auto& group = slots[left];
+    const auto a = projection(left), b = projection(right);
+    const auto* repeated = repeated_rows.data() + slots[right].rows;
+    if (rank_work.pair_epoch == UINT64_MAX ||
+        group.repeated_labels > UINT64_MAX - rank_work.group_epoch)
+      return fail(err, errc::overflow, 0, "projected rank generation overflows");
+    ++rank_work.pair_epoch;
+    uint64_t previous = UINT64_MAX;
+    uint64_t cycles = 0;
+    for (size_t i = group.repeated_begin; i < group.repeated_begin + group.repeated_count; ++i) {
+      if (!work.take()) return false;
+      const auto name = repeated_names[i];
+      const auto x = a.names_to_row[name], y = b.names_to_row[name];
+      if (!repeated[y]) continue;
+      if (x != previous) {
+        ++rank_work.group_epoch;
+        previous = x;
+      }
+      auto& seen = rank_work.right_seen[y];
+      if (seen == rank_work.group_epoch) continue;
+      seen = rank_work.group_epoch;
+      bool closes{};
+      if (!rank_work.cycle(x, names + y, work, closes)) return false;
+      cycles += closes;
+    }
+    rank = cycles;
+    return true;
+  }
+
+  bool rank(size_t left, size_t right, bool grouped = false) noexcept {
     if (!valid_pair(left, right)) return false;
     if (left > right) { const auto tmp = left; left = right; right = tmp; }
-    const auto a = projection(left), b = projection(right);
     uint64_t value{};
-    if (!topology_incidence_rank(a.names_to_row, a.distinct, b.names_to_row, b.distinct,
-                                 names, memory, work, value, err)) return false;
+    if (grouped) {
+      if (!grouped_rank(left, right, value)) return false;
+    } else {
+      const auto a = projection(left), b = projection(right);
+      if (!topology_incidence_rank(a.names_to_row, a.distinct, b.names_to_row, b.distinct,
+                                   names, memory, work, value, err)) return false;
+    }
     ++bank.pairs_examined;
     if (!value) return true;
     const topology_structure_rank row{left, right, value};
@@ -471,7 +590,8 @@ struct structural_run {
     return okay;
   }
 
-  bool network_clause(const topology_structure_clause& requested, bool replay = true) noexcept {
+  bool network_clause(const topology_structure_clause& requested, bool replay = true,
+                      uint64_t covered_debit = 0) noexcept {
     if (!valid_pair(requested.left, requested.right) || !catalogue(requested.left, left_network, replay))
       return false;
     if (!left_network.family.complete || left_network.family.cases.empty()) return true;
@@ -499,6 +619,7 @@ struct structural_run {
     if (!complete) network_limited = true;
     if (!complete || !right_debit) return true;
     if (requested.right_debit && requested.right_debit < right_debit) right_debit = requested.right_debit;
+    if (right_debit <= covered_debit) return true;
     return save({requested.rule, requested.left, requested.right, 1, right_debit});
   }
 
@@ -533,16 +654,55 @@ struct structural_run {
   }
 
   bool propose_ranks() noexcept {
-    uint64_t screened = 0;
+    buffer<uint64_t> candidates{memory, true};
     for (size_t i = 0; i < slots.size(); ++i) {
       if (!work.take()) return false;
-      if (!slots[i].rank_candidate) continue;
-      for (size_t j = i + 1; j < slots.size(); ++j) {
-        if (!work.take()) return false;
-        if (!slots[j].rank_candidate) continue;
+      if (slots[i].repeated_labels >= 2 && !candidates.push(i, err)) return false;
+    }
+    const auto priority = [](void* raw, uint64_t a, uint64_t b, int& cmp) noexcept {
+      const auto& run = *static_cast<structural_run*>(raw);
+      if (!run.work.take()) return false;
+      const auto x = run.slots[a].repeated_labels, y = run.slots[b].repeated_labels;
+      cmp = x != y ? (x > y ? -1 : 1) : a < b ? -1 : int(a != b);
+      return true;
+    };
+    if (!ogi::controlled_fallible_sort_u64(candidates.data(), candidates.size(), priority, this,
+                                           {&work, charge_swap})) return false;
+    const auto count = candidates.size();
+    if (count > 1 && proposals.pair_limit && !rank_work.prepare(names, work, err)) return false;
+    uint64_t screened = 0;
+    const auto screen = [&](size_t i, size_t j) noexcept {
+      ++screened;
+      return work.take() && rank(candidates[i], candidates[j], true);
+    };
+
+    // Both endpoints need repeated labels to take part in an incidence
+    // cycle. Give the strongest cohort full coverage, then connect the
+    // remaining blocks to several of its strongest members before
+    // spending the rest of the menu on pairs between weaker blocks.
+    size_t core = count;
+    uint64_t twice{};
+    if (count > 1 && (!checked_mul(count, count - 1, twice) || twice / 2 > proposals.pair_limit)) {
+      auto head = proposals.pair_limit - proposals.pair_limit / 4;
+      core = 1;
+      while (core < count && core <= head) head -= core++;
+    }
+    for (size_t i = 1; i < core; ++i) {
+      for (size_t j = 0; j < i; ++j) {
+        if (!screen(i, j)) return false;
+      }
+    }
+    const auto anchors = core < 8 ? core : 8;
+    for (size_t j = 0; j < anchors; ++j) {
+      for (size_t i = core; i < count; ++i) {
         if (screened == proposals.pair_limit) return true;
-        ++screened;
-        if (!rank(i, j)) return false;
+        if (!screen(i, j)) return false;
+      }
+    }
+    for (size_t i = core; i < count; ++i) {
+      for (size_t j = anchors; j < i; ++j) {
+        if (screened == proposals.pair_limit) return true;
+        if (!screen(i, j)) return false;
       }
     }
     bank.rank_screen_complete = true;
@@ -559,6 +719,60 @@ struct structural_run {
         !work.take(bank.blocks.size()) || !absent.resize(bank.blocks.size(), err) ||
         !present.resize(bank.blocks.size(), err)) return false;
     size_t examined = 0;
+    const auto price_candidate = [&](const uint64_t* split) noexcept {
+      bool duplicate = false;
+      for (size_t offset = 0; offset < retained_cuts.size() && !duplicate; offset += words)
+        if (!equal_cut(retained_cuts.data() + offset, split, words, work, duplicate)) return false;
+      if (duplicate) return true;
+      ++examined;
+      const auto cut_id = retained_cuts.size() / words;
+      if (!append_rows(retained_cuts, split, words, work, err)) return false;
+      bool owned = false;
+      for (size_t i = 0; i < bank.blocks.size(); ++i) {
+        if (!price(i, split, SIZE_MAX, false, absent[i])) return false;
+        absent[i] -= bank.blocks[i].lower;
+        owned |= absent[i] != 0;
+      }
+      if (!owned) return true;
+      for (size_t i = 0; i < bank.blocks.size(); ++i) {
+        if (!price(i, split, SIZE_MAX, true, present[i])) return false;
+        present[i] -= bank.blocks[i].lower;
+      }
+      for (size_t i = 0; i < bank.blocks.size(); ++i) {
+        if (!work.take()) return false;
+        if (!absent[i]) continue;
+        for (size_t j = 0; j < bank.blocks.size(); ++j) {
+          if (!work.take()) return false;
+          if (i == j || !present[j]) continue;
+          if (!save({topology_structure_rule::split_opposite, i, j, absent[i], present[j]},
+                    split, split)) return false;
+        }
+        for (const auto& older : omissions) {
+          if (!work.take()) return false;
+          if (older.block == i || older.cut == cut_id) continue;
+          const auto* previous = retained_cuts.data() + older.cut * words;
+          bool crossing{};
+          if (!cuts_cross(previous, split, words, work, crossing)) return false;
+          if (crossing && !save({topology_structure_rule::split_crossing,
+                                 older.block, i, older.debit, absent[i]}, previous, split)) return false;
+        }
+        const omission row{i, cut_id, absent[i]};
+        if (!append_rows(omissions, &row, 1, work, err)) return false;
+      }
+      return true;
+    };
+
+    bool bridge_menu_complete = true;
+    const auto bridge_limit = proposals.split_limit / 2;
+    bool bridge_work_complete{};
+    if (!slice((work.limit - work.used) / 3, bridge_work_complete, [&]() noexcept {
+          for (const auto& bridge : bridges.splits) {
+            if (!work.take()) return false;
+            if (examined == bridge_limit) { bridge_menu_complete = false; break; }
+            if (!price_candidate(bridges.masks.data() + bridge.side_offset)) return false;
+          }
+          return true;
+        })) return false;
     for (size_t site = 0; site < input.sites; ++site) {
       if (!work.take()) return false;
       const auto& column = input.columns[site];
@@ -569,79 +783,162 @@ struct structural_run {
         binary &= column.deviations[0].mask == column.deviations[j].mask;
       if (!binary) continue;
       if (examined == proposals.split_limit) return true;
-      ++examined;
       for (auto& word : cut) word = 0;
       for (size_t j = 0; j < column.size; ++j) {
         const auto leaf = column.deviations[j].leaf;
         cut[leaf / 64] |= uint64_t{1} << (leaf % 64);
       }
-      bool owned = false;
-      for (size_t i = 0; i < bank.blocks.size(); ++i) {
-        if (!price(i, cut.data(), SIZE_MAX, false, absent[i])) return false;
-        absent[i] -= bank.blocks[i].lower;
-        owned |= absent[i] != 0;
-      }
-      if (!owned) continue;
-      const auto cut_id = retained_cuts.size() / words;
-      for (size_t i = 0; i < bank.blocks.size(); ++i) {
-        if (!price(i, cut.data(), SIZE_MAX, true, present[i])) return false;
-        present[i] -= bank.blocks[i].lower;
-      }
-      for (size_t i = 0; i < bank.blocks.size(); ++i) {
-        if (!work.take()) return false;
-        if (!absent[i]) continue;
-        for (size_t j = 0; j < bank.blocks.size(); ++j) {
-          if (!work.take()) return false;
-          if (i == j || !present[j]) continue;
-          if (!save({topology_structure_rule::split_opposite, i, j, absent[i], present[j]},
-                    cut.data(), cut.data())) return false;
-        }
-        for (const auto& older : omissions) {
-          if (!work.take()) return false;
-          if (older.block == i || older.cut == cut_id) continue;
-          const auto* previous = retained_cuts.data() + older.cut * words;
-          bool crossing{};
-          if (!cuts_cross(previous, cut.data(), words, work, crossing)) return false;
-          if (crossing && !save({topology_structure_rule::split_crossing,
-                                 older.block, i, older.debit, absent[i]}, previous, cut.data())) return false;
-        }
-        const omission row{i, cut_id, absent[i]};
-        if (!append_rows(omissions, &row, 1, work, err)) return false;
-      }
-      if (!append_rows(retained_cuts, cut.data(), words, work, err)) return false;
+      if (!price_candidate(cut.data())) return false;
     }
-    bank.split_screen_complete = true;
+    bank.split_screen_complete = bridge_work_complete && bridge_menu_complete;
+    return true;
+  }
+
+  bool repeat_can_extend(const topology_network_case& sample, size_t target,
+                         uint64_t covered, bool& useful) noexcept {
+    useful = false;
+    const auto& slot = slots[target];
+    const auto possible_repeat = slot.repeated_labels ? slot.repeated_labels - 1 : 0;
+    if (covered >= possible_repeat && (covered || !slot.bridge_count)) return true;
+    const auto* cuts = left_network.family.split_masks.data() + sample.split_offset;
+    for (size_t split = 0; split < sample.split_count; ++split) {
+      const auto* cut = cuts + split * words;
+      if (!covered) {
+        for (size_t b = 0; b < slot.bridge_count; ++b) {
+          if (!cuts_cross(cut, bridge(slot, b), words, work, useful)) return false;
+          if (useful) return true;
+        }
+      }
+      if (covered >= possible_repeat) continue;
+      const auto side = [&](size_t member) noexcept {
+        const auto name = repeated_names[slot.repeated_begin + member];
+        return (cut[name / 64] >> (name % 64)) & 1;
+      };
+      size_t first = 0;
+      uint64_t crossing = 0;
+      for (size_t g = 0; g < slot.repeated_labels; ++g) {
+        if (!work.take()) return false;
+        const auto last = repeated_ends[slot.repeated_group_begin + g];
+        const auto region = side(first);
+        for (size_t at = first + 1; at < last; ++at) {
+          if (!work.take()) return false;
+          if (side(at) == region) continue;
+          if (++crossing > covered + 1) { useful = true; return true; }
+          break;
+        }
+        first = last;
+      }
+    }
+    return true;
+  }
+
+  bool network_partners(size_t origin, bool broad, buffer<uint64_t>& covered) noexcept {
+    const topology_network_case* sample = nullptr;
+    for (const auto& entry : left_network.family.cases) {
+      if (!work.take()) return false;
+      if (!entry.split_count) return true;
+      if (!sample || entry.split_count < sample->split_count) sample = &entry;
+    }
+    if (!sample) return true;
+    if (!work.take(covered.size())) return false;
+    for (auto& value : covered) value = 0;
+    const auto price = [&](size_t left, size_t right, uint64_t first, uint64_t second) noexcept {
+      if (left == origin && second > covered[right]) covered[right] = second;
+      if (right == origin && first > covered[left]) covered[left] = first;
+    };
+    for (const auto& rank : bank.ranks) {
+      if (!work.take()) return false;
+      price(rank.left, rank.right, rank.rank, rank.rank);
+    }
+    for (const auto& clause : bank.clauses) {
+      if (!work.take()) return false;
+      price(clause.left, clause.right, clause.left_debit, clause.right_debit);
+    }
+
+    const auto count = slots.size();
+    auto j = broad ? origin : size_t{0};
+    size_t probes = 0, retained = 0;
+    for (size_t visited = 0; visited < count; ++visited) {
+      if (!work.take()) return false;
+      const auto target = j;
+      if (++j == count) j = 0;
+      if (origin == target) continue;
+      bool useful{};
+      if (!repeat_can_extend(*sample, target, covered[target], useful)) return false;
+      if (!useful) continue;
+      if (broad && (probes == 48 || retained == 16)) { network_limited = true; return true; }
+      ++probes;
+      const auto before = bank.clauses.size();
+      if (!network_clause({topology_structure_rule::network_repeat, origin, target, 1, 0}, false,
+                           covered[target])) return false;
+      retained += bank.clauses.size() != before;
+    }
     return true;
   }
 
   bool propose_networks() noexcept {
     if (!proposals.network_limit) return true;
+    buffer<uint64_t> candidates{memory, true}, covered{memory, true};
     buffer<size_t> previous{memory, true};
-    size_t tried = 0;
     for (size_t i = 0; i < bank.blocks.size(); ++i) {
       if (!work.take()) return false;
       const auto& block = bank.blocks[i];
-      if (block.block.count <= 1 || block.components <= 1 || block.components > 12 ||
-          block.lower - (block.distinct - 1) > 6) continue;
-      if (tried == proposals.network_limit) return true;
-      ++tried;
-      if (!catalogue(i, left_network, false)) return false;
-      if (!left_network.family.complete || left_network.family.cases.empty()) continue;
-      for (size_t j = 0; j < bank.blocks.size(); ++j) {
-        if (!work.take()) return false;
-        if (i != j && slots[j].rank_candidate &&
-            !network_clause({topology_structure_rule::network_repeat, i, j, 1, 0}, false)) return false;
-      }
-      // Reuse the current family and test a bounded number of earlier
-      // completed partners. The rest remain candidates for a later plan.
-      size_t pairs = 0;
-      for (size_t j = previous.size(); j && pairs < 2; --j, ++pairs) {
-        if (!network_clause({topology_structure_rule::network_pair, i, previous[j - 1], 1, 1}, false))
-          return false;
-      }
-      if (!append_rows(previous, &i, 1, work, err)) return false;
+      if (block.block.count > 1 && block.components > 1 && block.components <= 12 &&
+          block.lower - (block.distinct - 1) <= 6 && !candidates.push(i, err)) return false;
     }
-    bank.network_screen_complete = !network_limited;
+    if (candidates.empty()) {
+      bank.network_screen_complete = true;
+      return true;
+    }
+    if (!work.take(slots.size()) || !covered.resize(slots.size(), err)) return false;
+
+    const auto core = candidates.size() < proposals.network_limit ? candidates.size() : size_t(proposals.network_limit);
+    const auto extra = names > 1024 ? size_t{0} : candidates.size() - core;
+    const auto wanted = core + (core <= extra / 7 ? core * 7 : extra);
+    if (wanted > core) {
+      const auto cheaper = [](void* raw, uint64_t a, uint64_t b, int& cmp) noexcept {
+        const auto& run = *static_cast<structural_run*>(raw);
+        if (!run.work.take()) return false;
+        const auto& x = run.bank.blocks[a];
+        const auto& y = run.bank.blocks[b];
+        const auto x_unseen = x.lower - x.distinct + 1, y_unseen = y.lower - y.distinct + 1;
+        if (x_unseen != y_unseen) cmp = x_unseen < y_unseen ? -1 : 1;
+        else if (x.components != y.components) cmp = x.components < y.components ? -1 : 1;
+        else cmp = a < b ? -1 : int(a != b);
+        return true;
+      };
+      if (!ogi::controlled_fallible_sort_u64(candidates.data() + core, extra, cheaper, this,
+                                             {&work, charge_swap})) return false;
+    }
+
+    for (size_t k = 0; k < wanted; ++k) {
+      const auto i = size_t(candidates[k]);
+      const bool broad = k >= core;
+      const auto available = work.limit - work.used;
+      auto allowance = available;
+      if (wanted > core) {
+        // Keep the original deep menu, while reserving work for cheap
+        // catalogues on many independent origins. Borrow spent shares
+        // forward when a small catalogue closes early.
+        const auto remaining = wanted - k;
+        const auto share = available / remaining;
+        allowance = broad ? share : share > available / 3 ? available : share * 3;
+      }
+      bool complete{};
+      if (!slice(allowance, complete, [&]() noexcept {
+            if (!catalogue(i, left_network, false)) return false;
+            if (!left_network.family.complete || left_network.family.cases.empty()) return true;
+            if (!network_partners(i, broad, covered)) return false;
+            if (broad) return true;
+            size_t pairs = 0;
+            for (size_t j = previous.size(); j && pairs < 2; --j, ++pairs)
+              if (!network_clause({topology_structure_rule::network_pair, i, previous[j - 1], 1, 1}, false))
+                return false;
+            return append_rows(previous, &i, 1, work, err);
+          })) return false;
+      if (!complete) network_limited = true;
+    }
+    bank.network_screen_complete = !network_limited && wanted == candidates.size();
     return true;
   }
 
@@ -649,7 +946,6 @@ struct structural_run {
     if (!partition()) return false;
     if (!keep_projections) return true;
     if (!requested()) return false;
-    if (proposals.automatic && !propose_ranks()) return false;
     for (size_t i = 0; i < slots.size(); ++i) {
       if (!work.take()) return false;
       if (!slots[i].bridge_count) continue;
@@ -658,7 +954,12 @@ struct structural_run {
         if (slots[j].bridge_count && !bridge_clause(i, j)) return false;
       }
     }
-    if (proposals.automatic && (!propose_networks() || !propose_splits())) return false;
+    if (proposals.automatic) {
+      bool complete{};
+      if (!slice((work.limit - work.used) / 2, complete, [&]() noexcept { return propose_ranks(); }) ||
+          !slice((work.limit - work.used) / 3, complete, [&]() noexcept { return propose_networks(); }) ||
+          !propose_splits()) return false;
+    }
     if (!proposals.automatic) {
       bank.rank_screen_complete = bank.split_screen_complete = true;
       bank.network_screen_complete = !network_limited;
@@ -697,16 +998,10 @@ bool topology_incidence_rank(const uint64_t* left, size_t left_distinct,
   for (size_t i = 0; i < edges.size(); ++i) {
     if (!work.take()) return false;
     if (i && edges[i] == edges[i - 1]) continue;
-    auto a = find_root(parents, size_t(edges[i] >> 32), work);
-    auto b = find_root(parents, left_distinct + uint32_t(edges[i]), work);
-    if (a == SIZE_MAX || b == SIZE_MAX) return false;
-    if (a == b) {
-      ++cycles;
-    } else {
-      if (heights[a] < heights[b]) { const auto tmp = a; a = b; b = tmp; }
-      parents[b] = a;
-      if (heights[a] == heights[b]) ++heights[a];
-    }
+    bool closes{};
+    if (!joins_cycle(parents, heights, size_t(edges[i] >> 32), left_distinct + uint32_t(edges[i]),
+                     work, closes)) return false;
+    cycles += closes;
   }
   rank = cycles;
   return true;

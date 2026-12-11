@@ -130,6 +130,8 @@ class StructuralProof:
     clauses: tuple
     clause_evidence: tuple
     residual: int
+    binding_score: int = 0
+    binding_maxima: tuple = ()
 
 
 def decode_cuts(rows, count, basis, *, group_field="cut"):
@@ -369,6 +371,7 @@ def verify_structural(header, rows, basis):
     model = dict(floors=floors, ranks=ranks, clauses=clauses)
     if claimed > intrinsic:
         require(model_excludes(model, claimed-intrinsic-1, basis.work), "an integer allocation beats the structural floor")
+    binding_score, binding_maxima = 0, ()
     if header.get("structural_allocation_available"):
         from integer_surplus import validate
 
@@ -401,11 +404,14 @@ def verify_structural(header, rows, basis):
                     "optimal block bindings differ")
             require(header.get("structural_relaxation_twice", result["exact_relaxation_twice"]) ==
                     result["exact_relaxation_twice"], "reported optimal relaxation differs")
+            binding_score, binding_maxima = score, tuple(max(values) for values in allowed)
     else:
         require(not allocation and not header.get("structural_exact") and
                 not header.get("structural_binding_complete"), "closed structural model lacks an allocation")
     require(header.get("structural_binding_complete") or not binding_rows, "incomplete optimal binding rows")
-    return StructuralProof(tuple(blocks), tuple(ranks), tuple(clauses), tuple(provenance), residual), max(intrinsic, claimed)
+    proof = StructuralProof(tuple(blocks), tuple(ranks), tuple(clauses), tuple(provenance), residual,
+                            binding_score, binding_maxima)
+    return proof, max(intrinsic, claimed)
 
 
 def contact_floor(projection, work, ceiling=None):
@@ -605,9 +611,16 @@ def verify_weighted(header, rows, basis, structure):
             if debit > 0:
                 require(debit.denominator == 1, "weighted component debit is integral")
                 local = {slot: at for at, slot in enumerate(ids)}
+                basis.work.take(len(structure.ranks) + len(structure.clauses))
+                induced_ranks = {}
+                for first, last, rank in structure.ranks:
+                    if first in local and last in local:
+                        edge = tuple(sorted((local[first], local[last])))
+                        induced_ranks[edge] = max(induced_ranks.get(edge, 0), rank)
                 clauses = [tuple((local[slot], threshold) for slot, threshold in clause)
                            for clause in structure.clauses if all(slot in local for slot, _ in clause)]
-                model = dict(floors=[originals[slot].lower for slot in ids], ranks=[], clauses=clauses)
+                model = dict(floors=[originals[slot].lower for slot in ids], clauses=clauses,
+                             ranks=[(*edge, rank) for edge, rank in sorted(induced_ranks.items())])
                 require(model_excludes(model, int(debit)-1, basis.work), "weighted component debit exceeds its induced model")
         else:
             require(False, "unknown weighted proof rule")
@@ -667,9 +680,11 @@ class ScopedPricing:
         self.palette_floor = palette_floor
         self.numerical = NearCutoff([], basis.active, basis.reference_bit, (), 0, {}, 0)
         self.blocks = lru_cache(maxsize=2048)(lambda sites, lower: basis.block(0, sites, lower))
+        self.cells = lru_cache(maxsize=256)(self._cells)
         self.palettes = lru_cache(maxsize=256)(self._palettes)
         self.sites = lru_cache(maxsize=256)(self._sites)
-        self.groups = lru_cache(maxsize=128)(self._group)
+        self.groups = lru_cache(maxsize=2048)(self._group)
+        self.catalogues = lru_cache(maxsize=16)(self._catalogue)
         self.exact = lru_cache(maxsize=32)(self._exact)
         self.wide_groups = lru_cache(maxsize=64)(self._wide_group)
         self.catalogue_floors = []
@@ -680,31 +695,49 @@ class ScopedPricing:
         return dict(zip(patterns, self.palette_floor(patterns, required, basis.universe.bit_count(),
                                                      basis.work), strict=True))
 
-    def _sites(self, required, forbidden):
+    def _cells(self, required):
+        from near_cutoff import split_cells
+
+        self.basis.work.take((len(required) + 1) ** 2)
+        return split_cells(self.basis.universe, required)
+
+    def _sites(self, required, forbidden, deep=True):
         basis = self.basis
-        palettes = self.palettes(required)
+        palettes = self.palettes(required) if deep and required else None
         basis.work.take(len(basis.active))
-        prices = {site: palettes[pattern] for site, pattern in basis.active.items()}
+        prices = ({site: palettes[pattern] for site, pattern in basis.active.items()}
+                  if palettes else dict(basis.singleton))
         for site, mask in basis.split.items():
             basis.work.take(1 + len(required))
             if mask in forbidden or any(conflict(mask, cut) for cut in required):
                 prices[site] = max(prices[site], 2)
         return prices
 
-    def _group(self, sites, lower, required, forbidden):
-        from near_cutoff import split_cells
+    def _repeat_bound(self, block, required, forbidden, cells, deep):
         from genome_repeat_bound import RepeatedGenomeFloors
 
+        if deep:
+            return RepeatedGenomeFloors((block,))(block, required, forbidden, cells)
+        observed = block.projected.values()
+        if not required:
+            return block.lower
+        shared = [sum(bool(tips & cut and tips & ~cut) for tips in observed) for cut in required]
+        copies = sum(sum(bool(tips & cell) for cell in cells) - 1 for tips in observed)
+        # A zero cut can identify at most one straddling genotype; all
+        # other named copies must occupy separate vertices on the tree.
+        return block.lower + max(0, copies - sum(bool(count) for count in shared), max(shared) - 1)
+
+    def _group(self, sites, lower, required, forbidden, deep=True):
         basis = self.basis
         block = self.blocks(sites, lower)
         if not required and (not (block.bridges & forbidden) and
                              not any(mask in forbidden for _, mask, _ in block.binary)):
             return lower
-        cells = split_cells(basis.universe, required)
+        cells = self.cells(required)
         basis.work.take(len(block.projected) * (1 + len(required) + len(cells)) + len(sites))
-        debit = RepeatedGenomeFloors((block,))(block, required, forbidden, cells)
-        split_floor = self.numerical._bound_block(block, required, forbidden, cells, True)[0]
-        singles = sum(self.sites(required, forbidden).get(site, 0) for site in sites)
+        debit = self._repeat_bound(block, required, forbidden, cells, deep)
+        split_floor = self.numerical._bound_block(block, required, forbidden, cells, deep)[0]
+        singles = sum(self.sites(required, forbidden, deep).get(site, 0) for site in sites)
         return max(lower, debit, split_floor, singles)
 
     def _wide_group(self, sites):
@@ -719,30 +752,38 @@ class ScopedPricing:
                 groups = [side for mask in groups for state in states if (side := mask & state)]
         return dict(enumerate(groups))
 
-    def wide_price(self, sites, floor, required, forbidden):
-        from genome_repeat_bound import RepeatedGenomeFloors
-        from near_cutoff import split_cells
-
+    def wide_price(self, sites, floor, required, forbidden, deep=True):
         basis = self.basis
         groups = self.wide_groups(sites)
-        cells = split_cells(basis.universe, required)
+        cells = self.cells(required)
         basis.work.take(len(groups) * (1 + len(required) + len(cells)) + len(sites))
         block = SimpleNamespace(index=0, lower=floor, projected=groups)
-        return RepeatedGenomeFloors((block,))(block, required, forbidden, cells)
+        return self._repeat_bound(block, required, forbidden, cells, deep)
 
-    def _exact(self, sites, original, required, forbidden):
-        from near_floor_signatures import ExactFloorChecker, check_plus_one
+    def _catalogue(self, sites, original):
+        from near_floor_signatures import ExactFloorChecker
 
         basis = self.basis
         block = self.blocks(sites, original)
         catalogue_work = min(6_000_000, basis.work.left)
         checker = ExactFloorChecker(block, basis.universe, catalog_work=catalogue_work)
         basis.work.take(checker.work)
+        return checker
+
+    def _exact(self, sites, original, required, forbidden, plus_one=True):
+        from near_floor_signatures import check_plus_one
+
+        basis = self.basis
+        checker = self.catalogues(sites, original)
+        if not plus_one:
+            checked = research_budget(basis.work, lambda work: checker.certificate(required, forbidden, work))
+            return dict(lower=checked["floor"], status="exact_floor", floor_case=checked), len(checker.networks)
+        block = self.blocks(sites, original)
         result = research_budget(basis.work, lambda work: check_plus_one(
             block, basis.universe, checker, required, forbidden, work))
         return result, len(checker.networks)
 
-    def price(self, required, forbidden, *, exact=False):
+    def price(self, required, forbidden, *, exact=False, deep=True):
         if required & forbidden or any(conflict(a, b) for a, b in combinations(required, 2)):
             return None
         basis = self.basis
@@ -750,10 +791,10 @@ class ScopedPricing:
         if not required and not forbidden:
             singles = basis.singleton
         else:
-            singles = self.sites(required, forbidden)
+            singles = self.sites(required, forbidden, deep)
 
         def block_price(sites, floor):
-            ordinary = self.groups(sites, floor, required, forbidden)
+            ordinary = self.groups(sites, floor, required, forbidden, deep)
             for coordinates, must, ban, proven in self.catalogue_floors:
                 if coordinates == frozenset(sites) and must.issubset(required) and ban <= forbidden:
                     ordinary = max(ordinary, proven)
@@ -790,7 +831,7 @@ class ScopedPricing:
                     local = original / factor
                     local = -(-local.numerator // local.denominator)
                     regional = (block_price(support, local) if len(support) <= 32 else
-                                self.wide_price(support, local, required, forbidden))
+                                self.wide_price(support, local, required, forbidden, deep))
                     scoped = max(scoped, factor * regional)
                 if kind == 2:
                     scoped = max(scoped, prices[left] + prices[right])
@@ -818,6 +859,51 @@ class ScopedPricing:
                 total += allocation * scoped
             value = max(value, -(-total.numerator // total.denominator) if isinstance(total, Fraction) else total)
         return value
+
+    def scoped_surplus_excludes(self, required, forbidden, target, *, deep=True):
+        structural = self.structure
+        if not structural:
+            return False
+        bindings = structural.binding_score == target and structural.binding_maxima
+        small_model = (len(structural.blocks) <= 512 and len(structural.ranks) <= 256 and
+                       len(structural.clauses) <= 256)
+        if not bindings and not small_model:
+            return False
+        required, forbidden = tuple(sorted(required)), frozenset(forbidden)
+        prices = self.sites(required, forbidden, deep) if required or forbidden else self.basis.singleton
+        paid = set()
+        floors = []
+        for block in structural.blocks:
+            lower = self.groups(block.coordinates, block.lower, required, forbidden, deep)
+            for coordinates, must, ban, proven in self.catalogue_floors:
+                if coordinates == frozenset(block.coordinates) and must.issubset(required) and ban <= forbidden:
+                    lower = max(lower, proven)
+            floors.append(lower)
+            paid.update(block.coordinates)
+        self.basis.work.take(len(prices) + len(structural.ranks) + len(structural.clauses))
+        covered = sum(floors) + sum(price for site, price in prices.items() if site not in paid)
+        if covered > target:
+            return True
+        charges = [floor - block.lower for floor, block in zip(floors, structural.blocks, strict=True)]
+        if bindings and any(charge > upper for charge, upper in zip(charges, bindings, strict=True)):
+            return True
+        if not small_model:
+            return False
+        ranks = [(a, b, effective) for a, b, rank in structural.ranks
+                 if (effective := rank - charges[a] - charges[b]) > 0]
+        clauses = []
+        for row, (kind, first, second) in zip(structural.clauses, structural.clause_evidence, strict=True):
+            choices = row
+            if kind == 1 and first == second and len(row) == 2:
+                if first in required:
+                    choices = row[1:]
+                elif first in forbidden or any(conflict(first, cut) for cut in required):
+                    choices = row[:1]
+            effective = tuple((index, threshold - charges[index]) for index, threshold in choices)
+            if all(threshold > 0 for _, threshold in effective):
+                clauses.append(effective)
+        return bool(ranks or clauses) and model_excludes(dict(floors=floors, ranks=ranks, clauses=clauses),
+                                                         target - covered, self.basis.work)
 
 
 def verify_reprice(header, rows, basis, structural, weighted, palette_floor, prior_floor):
@@ -854,8 +940,14 @@ def verify_reprice(header, rows, basis, structural, weighted, palette_floor, pri
             # every stricter branch. Recompute only stronger branch claims.
             if claim <= max(prior_floor, floor):
                 return
-            price = pricing.price(must, ban)
+            price = pricing.price(must, ban, deep=False)
             if price is not None and price < claim:
+                if pricing.scoped_surplus_excludes(must, ban, claim - 1, deep=False):
+                    return
+                price = pricing.price(must, ban)
+            if price is not None and price < claim:
+                if pricing.scoped_surplus_excludes(must, ban, claim - 1):
+                    return
                 price = pricing.price(must, ban, exact=True)
             require(price is None or price >= claim,
                     f"cutoff arm claims {claim} above independently replayed {price}")
@@ -868,7 +960,8 @@ def verify_reprice(header, rows, basis, structural, weighted, palette_floor, pri
                         "cutoff connector used a foreign scope or original block")
                 block = structural.blocks[check["block"]]
                 true, false = histories[scope]
-                graph, exact_count = pricing.exact(block.coordinates, block.lower, tuple(sorted(true)), false)
+                graph, exact_count = pricing.exact(block.coordinates, block.lower, tuple(sorted(true)), false,
+                                                   check["lower"] > block.lower + 1)
                 if not graph["floor_case"]["complete"] or (
                     graph["status"] in ("work_cap", "vertex_cap") and check["lower"] > graph["lower"]
                 ):

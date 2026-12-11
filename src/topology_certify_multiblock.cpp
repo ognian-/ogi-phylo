@@ -171,7 +171,10 @@ bool prove_topology_multiblock(topology_bound_input input, uint64_t singleton_fl
   bool finished = true;
   for (uint64_t i = 0; i < trials; ++i) {
     buffer<topology_projected_block> proposed{memory, true};
-    if (supplied.empty() && !propose_topology_blocks(input, i, scores, memory, work, proposed, err)) {
+    // Sample a second seed of the baseline width before spending all the
+    // early rounds on alternative widths. Keep the same full portfolio.
+    const auto schedule = trials > 10 && i ? (i == 1 ? 10 : i <= 10 ? i - 1 : i) : i;
+    if (supplied.empty() && !propose_topology_blocks(input, schedule, scores, memory, work, proposed, err)) {
       finished = false;
       break;
     }

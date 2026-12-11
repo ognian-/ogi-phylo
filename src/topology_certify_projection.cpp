@@ -55,6 +55,8 @@ struct projection_pages {
 
 using fingerprint_set = ogi::hash_set<uint64_t, projection_pages>;
 
+enum class complement_extent { bounded, maximal };
+
 uint64_t token_hash(size_t site, uint8_t mask) noexcept {
   return ogi::hash<uint64_t>{}((uint64_t(site) << 4) | mask);
 }
@@ -72,7 +74,7 @@ bool record(fingerprint_set& seen, uint64_t value, topology_bound_meter& work,
   return true;
 }
 
-bool propose(topology_bound_input input, bool reverse, memory_budget& memory,
+bool propose(topology_bound_input input, bool reverse, complement_extent extent, memory_budget& memory,
              topology_bound_meter& work, buffer<uint8_t>& complement, bool& usable,
              error& err) noexcept {
   if (!input.leaves || input.leaves >= SIZE_MAX / 2 || input.sites > UINT64_MAX / 16 ||
@@ -123,7 +125,8 @@ bool propose(topology_bound_input input, bool reverse, memory_budget& memory,
   }
   if (!work.take(input.sites) || !complement.resize(input.sites, err)) return false;
 
-  const auto target = active < 3 ? size_t{1} : (active / 5) * 2 + (active % 5) * 2 / 5;
+  const auto quick_target = active < 3 ? size_t{1} : (active / 5) * 2 + (active % 5) * 2 / 5;
+  const auto target = extent == complement_extent::maximal ? active : quick_target;
   size_t picked = 0;
   for (size_t order = 0; order < input.sites && picked < target; ++order) {
     if (!work.take()) return false;
@@ -184,16 +187,15 @@ bool propose(topology_bound_input input, bool reverse, memory_budget& memory,
     }
     complement[site] = 1;
     ++picked;
+    if (extent == complement_extent::maximal) usable = true;
   }
   usable = picked != 0;
   return true;
 }
 
-} // namespace
-
-bool propose_topology_complement(topology_bound_input input, bool reverse, memory_budget& memory,
-                                 topology_bound_meter& work, buffer<uint8_t>& complement,
-                                 bool& usable, error& err) noexcept {
+bool bounded_proposal(topology_bound_input input, bool reverse, complement_extent extent,
+                      memory_budget& memory, topology_bound_meter& work,
+                      buffer<uint8_t>& complement, bool& usable, error& err) noexcept {
   usable = false;
   complement.clear();
   if (!work.take(0)) return false;
@@ -201,7 +203,7 @@ bool propose_topology_complement(topology_bound_input input, bool reverse, memor
   const auto share = (saved_limit - work.used) / 8;
   if (!share) return true;
   work.limit = work.used + share;
-  const bool completed = propose(input, reverse, memory, work, complement, usable, err);
+  const bool completed = propose(input, reverse, extent, memory, work, complement, usable, err);
   work.limit = saved_limit;
   if (!usable) complement.clear();
   if (err.code == errc::resource_limit && work.stop == topology_bound_stop::none) {
@@ -213,6 +215,22 @@ bool propose_topology_complement(topology_bound_input input, bool reverse, memor
     return work.take(0);
   }
   return completed;
+}
+
+} // namespace
+
+bool propose_topology_complement(topology_bound_input input, bool reverse, memory_budget& memory,
+                                 topology_bound_meter& work, buffer<uint8_t>& complement,
+                                 bool& usable, error& err) noexcept {
+  return bounded_proposal(input, reverse, complement_extent::bounded, memory, work,
+                          complement, usable, err);
+}
+
+bool propose_topology_complement_full(topology_bound_input input, bool reverse, memory_budget& memory,
+                                      topology_bound_meter& work, buffer<uint8_t>& complement,
+                                      bool& usable, error& err) noexcept {
+  return bounded_proposal(input, reverse, complement_extent::maximal, memory, work,
+                          complement, usable, err);
 }
 
 } // namespace matsen

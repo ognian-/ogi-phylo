@@ -248,6 +248,10 @@ struct certification_run {
   bool automatic_partition(uint64_t id) noexcept {
     buffer<uint8_t> complement{memory, true};
     bool usable{};
+    if (id > 2) {
+      if (!propose_topology_complement_full(input, id == 4, memory, work, complement, usable, err)) return false;
+      return !usable || complement_trial(complement, {}, id);
+    }
     if (!propose_topology_complement(input, id == 2, memory, work, complement, usable, err)) return false;
     if (usable) return complement_trial(complement, {}, id);
     if (!work.take(input.sites) || !complement.resize(input.sites, err)) return false;
@@ -367,8 +371,13 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
   if (!gather_columns(*graph, names, columns, entries, memory, deviations, work, err)) return finish(false);
 
   const bool small = bracket.leaves < 2048;
+  const bool automatic = combined && (!plan.version || plan.discover);
+  const bool projection_first = automatic && bracket.leaves > 4096 && plan.complement.empty();
+  if (projection_first && !run.phase(topology_certify_phase::partition, run.share(5),
+                                     [&]() noexcept { return run.automatic_partition(3); })) return finish(false);
+  if (bracket.globally_optimal) return finish_optimum();
   const auto cheap = [&]() noexcept {
-    const auto allowance = run.share(combined ? 16 : small ? 5 : 12);
+    const auto allowance = run.share(projection_first ? 64 : combined ? 16 : small ? 5 : 12);
     return run.phase(topology_certify_phase::cheap, allowance, [&]() noexcept { return run.cheap_bound(); });
   };
   if (combined && !cheap()) return finish(false);
@@ -377,7 +386,7 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
   // A checked literal incumbent at scale leaves the allowance for the proof.
   if (!tree || (!literal_source && small)) {
     const bool chart = run.phase(topology_certify_phase::chart,
-                                run.share(combined ? tree ? 12 : 5 : tree ? 8 : 2), [&]() noexcept {
+                                run.share(projection_first ? 4 : combined ? tree ? 12 : 5 : tree ? 8 : 2), [&]() noexcept {
       const auto okay = attain_topology_score(*graph, run.input, names.data(), memory, work, proof.choices,
                                                 report.attained, report.chart_peak_bytes, err);
       if (report.attained.available && (!bracket.upper_available || report.attained.total < bracket.upper_bound)) {
@@ -432,7 +441,8 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
       if (!scores.empty()) score_witness = topology_incumbent_kind::witness;
     }
     names = buffer<uint64_t>{memory, true};
-    if (!run.phase(topology_certify_phase::multiblock, count_only ? work.limit : run.share(combined ? 7 : 3), [&]() noexcept {
+      if (!run.phase(topology_certify_phase::multiblock, count_only ? work.limit :
+                       run.share(projection_first ? 30 : combined ? 5 : 3), [&]() noexcept {
           buffer<topology_projected_block> empty{memory, true};
           return run.multiblock(combined ? empty : plan.count_blocks, scores.data(), score_witness);
         })) return finish(false);
@@ -449,7 +459,8 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
     return finish(false);
   if (bracket.globally_optimal) return finish_optimum();
   const auto portfolio = [&]() noexcept {
-    for (uint64_t id = 1; id <= 2; ++id) {
+    for (uint64_t trial = 0; trial < 2; ++trial) {
+      const auto id = projection_first && trial == 0 ? uint64_t{4} : trial + 1;
       if (!run.phase(topology_certify_phase::partition, run.share(combined ? 16 : 5), [&]() noexcept {
             return run.automatic_partition(id);
           })) return false;
@@ -469,16 +480,20 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
     if (bracket.globally_optimal) return finish_optimum();
     if (!combined && !small && !cheap()) return finish(false);
     if (bracket.globally_optimal) return finish_optimum();
-    if (!run.phase(topology_certify_phase::blocks, proposals.supplied && !combined ? work.limit :
-                                                                  run.share(combined ? 10 : 4), [&]() noexcept {
-          return run.all_mixed(proposals);
-        })) return finish(false);
+    // At scale a productive projection already covers the full set of
+    // coordinates. Spend the next allowance on other projection or
+    // structural proofs when the whole-domain conflict menu is too large.
+    if ((!projection_first || !report.retained.available) &&
+        !run.phase(topology_certify_phase::blocks, proposals.supplied && !combined ? work.limit :
+                                                                    run.share(combined ? 10 : 4), [&]() noexcept {
+            return run.all_mixed(proposals);
+          })) return finish(false);
     if (bracket.globally_optimal) return finish_optimum();
     if (!combined && small && !proposals.supplied && !portfolio()) return finish(false);
   }
   if (bracket.globally_optimal) return finish_optimum();
   if (combined) {
-    const auto refine = [&](const topology_mixed_certificate* legacy, uint64_t target, uint8_t attempt) noexcept {
+    const auto refine = [&](const topology_mixed_certificate* legacy, uint64_t target, size_t attempt) noexcept {
       return run.phase(topology_certify_phase::refinement, run.share(5), [&]() noexcept {
         if (!refine_certification_cutoff(run.input, legacy, target, attempt, memory, work, *combined, err))
           return false;
@@ -491,52 +506,98 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
       if (bracket.globally_optimal) return finish_optimum();
     }
 
-    buffer<topology_projected_block> seed{memory, true};
+    buffer<topology_projected_block> seed{memory, true}, refined{memory, true}, counted{memory, true};
+    topology_repartition_report counted_changes{};
     if (plan.count_blocks.empty() && !proof.multiblock.blocks.empty()) {
-      if (!run.phase(topology_certify_phase::repartition, run.share(12), [&]() noexcept {
-            if (!work.take(proof.multiblock.blocks.size()) || !seed.reserve(proof.multiblock.blocks.size(), err))
+      if (!run.phase(topology_certify_phase::repartition, run.share(automatic ? 8 : 12), [&]() noexcept {
+            if (!work.take(proof.multiblock.blocks.size()) || !seed.reserve(proof.multiblock.blocks.size(), err) ||
+                !work.take(proof.multiblock.blocks.size()) || !refined.reserve(proof.multiblock.blocks.size(), err))
               return false;
             for (const auto& entry : proof.multiblock.blocks)
-              if (!seed.push(entry.block, err)) return false;
-            return refine_topology_partition(run.input, scores.data(), memory, work, seed, combined->partition, err);
+              if (!seed.push(entry.block, err) || !refined.push(entry.block, err)) return false;
+            return refine_topology_partition(run.input, scores.data(), memory, work, refined, combined->partition, err);
+          })) return finish(false);
+      // Narrow portfolios can afford to carry both cheap and metric
+      // exchange paths through the stronger structural proof.
+      if (automatic && seed.size() > 1 && seed.size() <= 32 &&
+          !run.phase(topology_certify_phase::repartition, run.share(12), [&]() noexcept {
+            if (!work.take(seed.size()) || !counted.resize(seed.size(), err)) return false;
+            for (size_t i = 0; i < seed.size(); ++i) counted[i] = seed[i];
+            return refine_topology_partition(run.input, scores.data(), memory, work, counted, counted_changes, err,
+                                             topology_repartition_pricing::counted);
           })) return finish(false);
     }
     scores = buffer<uint64_t>{memory, true};
     const auto& original_partition = plan.count_blocks.empty() ? seed : plan.count_blocks;
-    if (!run.phase(topology_certify_phase::structure, run.share(plan.version == 2 ? 2 : 5), [&]() noexcept {
-          const auto finished = build_certification_structure(run.input, plan, original_partition, memory, work,
-                                                               *combined, err);
-          return (!combined->structure_sealed || run.seal_lower(combined->structure.intrinsic)) && finished;
-        })) return finish(false);
+    const auto structural_lower = [](const topology_certify_combined& candidate) noexcept {
+      if (candidate.surplus_sealed) return candidate.surplus.report.lower;
+      return candidate.structure_sealed ? candidate.structure.intrinsic : uint64_t{};
+    };
+    const auto check_partition = [&](const buffer<topology_projected_block>& partition,
+                                     topology_certify_combined& candidate, uint64_t allowance,
+                                     bool primary) noexcept {
+      if (!run.phase(topology_certify_phase::structure, allowance, [&]() noexcept {
+            const auto finished = build_certification_structure(run.input, plan, partition, memory, work, candidate, err);
+            return (!primary || !candidate.structure_sealed || run.seal_lower(candidate.structure.intrinsic)) && finished;
+          })) return false;
+      if (bracket.globally_optimal || !candidate.structure_sealed) return true;
+      return run.phase(topology_certify_phase::surplus, run.share(12), [&]() noexcept {
+        const auto finished = solve_certification_surplus(memory, work, candidate, err);
+        return (!primary || !candidate.surplus_sealed || run.seal_lower(candidate.surplus.report.lower)) && finished;
+      });
+    };
+    if (!check_partition(original_partition, *combined, run.share(plan.version == 2 ? 2 : 4), true))
+      return finish(false);
+    if (bracket.globally_optimal) return finish_optimum();
+    const auto compare_partition = [&](const buffer<topology_projected_block>& partition,
+                                       const topology_repartition_report& changes) noexcept {
+      if (!automatic || (!changes.swaps && !changes.merges && !changes.cycles)) return true;
+      topology_certify_combined alternative{memory};
+      const auto finished = check_partition(partition, alternative, run.share(4), false);
+      const auto candidate_floor = structural_lower(alternative);
+      if (err.code == errc::none && alternative.structure_sealed &&
+          (!combined->structure_sealed || candidate_floor > structural_lower(*combined))) {
+        combined->structure = static_cast<topology_structure_bank&&>(alternative.structure);
+        combined->surplus = static_cast<topology_certify_detail::topology_surplus_result&&>(alternative.surplus);
+        combined->structure_sealed = true;
+        combined->surplus_sealed = alternative.surplus_sealed;
+        combined->partition = changes;
+        if (!run.seal_lower(candidate_floor)) return false;
+        if (!proof.stages.empty()) {
+          auto& checkpoint = proof.stages[proof.stages.size() - 1];
+          checkpoint.lower = bracket.lower_bound;
+          checkpoint.lower_available = bracket.lower_available;
+        }
+      }
+      return finished || bracket.globally_optimal;
+    };
+    if (!compare_partition(refined, combined->partition)) return finish(false);
+    if (bracket.globally_optimal) return finish_optimum();
+    if (!compare_partition(counted, counted_changes)) return finish(false);
     if (bracket.globally_optimal) return finish_optimum();
     if (combined->structure_sealed) {
-      if (!run.phase(topology_certify_phase::surplus, run.share(12), [&]() noexcept {
-            const auto finished = solve_certification_surplus(memory, work, *combined, err);
-            return (!combined->surplus_sealed || run.seal_lower(combined->surplus.report.lower)) && finished;
-          })) return finish(false);
-      if (bracket.globally_optimal) return finish_optimum();
-      if (!run.phase(topology_certify_phase::weighted, run.share(8), [&]() noexcept {
+      if (!run.phase(topology_certify_phase::weighted, run.share(automatic ? 5 : 8), [&]() noexcept {
             const auto finished = build_certification_weights(run.input, plan, memory, work, *combined, err);
             return (!combined->weighted_sealed || run.seal_lower(combined->weighted_report.lower)) && finished;
           })) return finish(false);
       if (bracket.globally_optimal) return finish_optimum();
     }
 
-    for (uint8_t attempt = 0; attempt < 2 && bracket.lower_available &&
+    for (size_t attempt = 0; (automatic || attempt < 2) && bracket.lower_available &&
          bracket.lower_bound < UINT64_MAX && (!bracket.upper_available || bracket.lower_bound < bracket.upper_bound);
          ++attempt) {
       const auto target = bracket.lower_bound;
-      if (!run.phase(topology_certify_phase::cutoff, run.share(7), [&]() noexcept {
-            const auto finished = price_certification_cutoff(run.input, plan, target, attempt, memory, work,
+      const auto remaining = work.limit - work.used;
+      if (!run.phase(topology_certify_phase::cutoff, automatic ? remaining - remaining / 3 : run.share(7), [&]() noexcept {
+            const auto finished = price_certification_cutoff(run.input, plan, target, memory, work,
                                                                *combined, err);
-            const auto& result = attempt ? combined->next_cutoff : combined->cutoff;
-            return (combined->cutoff_rows <= attempt || !result.excluded || run.seal_lower(target + 1)) && finished;
+            return (combined->cutoffs.size() <= attempt || !combined->cutoffs[attempt].excluded ||
+                    run.seal_lower(target + 1)) && finished;
           })) return finish(false);
       if (bracket.globally_optimal) return finish_optimum();
       if (bracket.lower_bound > target) continue;
-      const auto& price = attempt ? combined->next_cutoff : combined->cutoff;
-      if (bracket.leaves <= 48 && combined->cutoff_rows > attempt &&
-          !price.required.empty() && !combined->refinement_sealed) {
+      if ((automatic || bracket.leaves <= 48) && combined->cutoffs.size() > attempt &&
+          !combined->cutoffs[attempt].required.empty() && !combined->refinement_sealed) {
         if (!refine(nullptr, target, attempt)) return finish(false);
         if (bracket.globally_optimal) return finish_optimum();
       }
@@ -545,11 +606,13 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
     if (!report.plan_available && !proposals.supplied && !portfolio()) return finish(false);
   }
   if (bracket.globally_optimal) return finish_optimum();
+  bool cutoffs_complete = combined && combined->cutoffs.size();
+  if (combined) for (size_t i = 0; i < combined->cutoffs.size(); ++i)
+    cutoffs_complete &= combined->cutoffs[i].complete;
   const bool combined_complete = !combined ||
       (combined->structure_sealed && combined->structure.complete &&
        combined->surplus_sealed && !combined->surplus.report.node_cap &&
-       combined->weighted_report.complete && combined->cutoff_rows && combined->cutoff.complete &&
-       (combined->cutoff_rows < 2 || combined->next_cutoff.complete) &&
+       combined->weighted_report.complete && cutoffs_complete &&
        (!combined->refinement_sealed || combined->refinement.complete));
   if (!report.stage_work_stops && !report.stage_memory_stops &&
       (!report.multiblock.trials || report.multiblock.complete) &&

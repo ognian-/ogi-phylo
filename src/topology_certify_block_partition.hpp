@@ -16,12 +16,18 @@ struct topology_repartition_report {
   bool available{}, complete{};
 };
 
+enum class topology_repartition_pricing : uint8_t { adaptive, counted };
+
 // Improves the disjoint column floor on a bounded deterministic menu.
 // Unlisted original columns keep their singleton floors. A cap leaves the
 // last independently counted, nonoverlapping blocks in owned_blocks.
+// Count-only refinement uses the smaller exchange menu and only projected
+// block counts when choosing moves. The resulting partition can still be
+// strengthened independently by later proof stages.
 bool refine_topology_partition(topology_bound_input, const uint64_t* optional_original_witness_scores,
                                memory_budget&, topology_bound_meter&,
                                buffer<topology_projected_block>& owned_blocks,
-                               topology_repartition_report&, error&) noexcept;
+                               topology_repartition_report&, error&,
+                               topology_repartition_pricing = topology_repartition_pricing::adaptive) noexcept;
 
 } // namespace matsen

@@ -1,6 +1,7 @@
 #include "larch3_topology_certify_combined.hpp"
 
 #include "topology_certify_plan.hpp"
+#include "topology_certify_weighted_congruence.hpp"
 
 #include <larch3/graph.hpp>
 
@@ -29,6 +30,33 @@ bool search_before_receipt(topology_bound_meter& work, error& err, bool& limited
 bool finish_receipt(bool limited, topology_bound_meter& work) noexcept {
   if (limited) work.stop = topology_bound_stop::work_limit;
   return !limited;
+}
+
+bool append_cutoff(topology_certify_combined& state, topology_certify_detail::topology_reprice_result&& result,
+                   memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
+  using catalogue = ogi::owned_object_array<topology_certify_detail::topology_reprice_result>;
+  auto& previous = state.cutoffs;
+  if (previous.size() == previous.capacity()) {
+    size_t capacity = previous.size();
+    if (capacity > SIZE_MAX / 2)
+      return fail(err, errc::overflow, capacity, "topology cutoff receipt capacity overflows");
+    capacity = capacity ? 2 * capacity : 2;
+    if (!work.take(capacity)) return false;
+    const auto acquire = [](void* context, size_t bytes) noexcept {
+      error unused{};
+      return static_cast<memory_budget*>(context)->allocate(bytes, unused, true);
+    };
+    catalogue larger;
+    if (!larger.try_allocate(capacity, {&memory, acquire, buffer_detail::release}))
+      return fail(err, errc::resource_limit, capacity, "topology cutoff receipts exceed owned memory");
+    for (size_t i = 0; i < previous.size(); ++i)
+      if (!larger.try_emplace_back(static_cast<topology_certify_detail::topology_reprice_result&&>(previous[i])))
+        return fail(err, errc::invalid_graph, i, "topology cutoff receipt capacity changed");
+    previous = static_cast<catalogue&&>(larger);
+  }
+  if (!previous.try_emplace_back(static_cast<topology_certify_detail::topology_reprice_result&&>(result)))
+    return fail(err, errc::invalid_graph, previous.size(), "topology cutoff receipt capacity changed");
+  return true;
 }
 
 } // namespace
@@ -212,16 +240,21 @@ bool build_certification_weights(topology_bound_input input, const certification
         if (plan.version && !plan.discover) return true;
         return extend_topology_weighted(input, blocks.data(), blocks.size(), state.weighted, state.weighted_report,
                                         memory, work, err) &&
-               select_topology_weighted(state.weighted, state.weighted_report, memory, work, err);
+               extend_topology_weighted_components(structure, bank, memory, work, state.weighted_report, err) &&
+               select_topology_weighted(state.weighted, state.weighted_report, memory, work, err) &&
+               polish_topology_weighted(state.weighted, state.weighted_report, memory, work, err) &&
+               strengthen_topology_weighted_parity(state.weighted, state.weighted_report, memory, work, err);
       })) return false;
   if (!state.weighted_report.available || bank.rows.empty()) return finish_receipt(limited, work);
   if (!receipt_work(state.weighted.selected.size(), bank.rows.size(), 1, work, err) ||
-      !work.take(bank.coordinates.size()) || !work.take(bank.marker_sites.size())) return false;
+      !work.take(bank.coordinates.size()) || !work.take(bank.marker_sites.size()) ||
+      !work.take(bank.component_blocks.size()) || !work.take(state.weighted.dual_prices.size()) ||
+      !work.take(state.weighted.parity_picks.size()) || !work.take(state.weighted.parity_equations.size())) return false;
   state.weighted_sealed = true;
   return finish_receipt(limited, work);
 }
 
-bool price_certification_cutoff(topology_bound_input input, const certification_plan& plan, uint64_t target, uint8_t attempt,
+bool price_certification_cutoff(topology_bound_input input, const certification_plan& plan, uint64_t target,
                                 memory_budget& memory, topology_bound_meter& work,
                                 topology_certify_combined& state, error& err) noexcept {
   using namespace topology_certify_detail;
@@ -232,7 +265,7 @@ bool price_certification_cutoff(topology_bound_input input, const certification_
     for (size_t i = 0; i < blocks.size(); ++i)
       blocks[i] = {source[i].block, source[i].lower};
   }
-  auto& result = attempt ? state.next_cutoff : state.cutoff;
+  topology_reprice_result result{memory};
   topology_reprice_input request{input, target, blocks.data(), blocks.size(),
                                   plan.cutoff_sites.data(), plan.cutoff_sites.size()};
   request.candidate_masks = plan.cutoff_cuts.data();
@@ -250,6 +283,11 @@ bool price_certification_cutoff(topology_bound_input input, const certification_
     request.selection_count = state.weighted.selected.size();
   }
   topology_reprice_limits limits{};
+  limits.automatic_search = !plan.version || plan.discover;
+  if (limits.automatic_search) {
+    limits.rounds = 6;
+    limits.pairs = 3000;
+  }
   if (input.leaves > 4096) {
     limits.pairs = 96;
     limits.cuts = 64;
@@ -261,12 +299,12 @@ bool price_certification_cutoff(topology_bound_input input, const certification_
   if (!result.words) return finish_receipt(limited, work);
   if (!receipt_work(result.cuts.size(), result.cases.size(), 1, work, err) ||
       !work.take(result.catalogues.size())) return false;
-  state.cutoff_rows = attempt + 1;
+  if (!append_cutoff(state, static_cast<topology_reprice_result&&>(result), memory, work, err)) return false;
   return finish_receipt(limited, work);
 }
 
 bool refine_certification_cutoff(topology_bound_input input, const topology_mixed_certificate* legacy, uint64_t target,
-                                 uint8_t attempt, memory_budget& memory, topology_bound_meter& work,
+                                 size_t attempt, memory_budget& memory, topology_bound_meter& work,
                                  topology_certify_combined& state, error& err) noexcept {
   using namespace topology_certify_detail;
   topology_refinement_scope scope{};
@@ -281,15 +319,16 @@ bool refine_certification_cutoff(topology_bound_input input, const topology_mixe
     if (!topology_refinement_site_masks(input, sites.data(), sites.size(), memory, work, masks, err)) return false;
     scope = {masks.data(), sites.size(), nullptr, 0, size_t(input.leaves / 64 + 1)};
   } else {
-    const auto& price = attempt ? state.next_cutoff : state.cutoff;
-    if (!price.words) return true;
+    if (attempt >= state.cutoffs.size()) return true;
+    const auto& price = state.cutoffs[attempt];
     scope = {price.required.data(), price.required.size() / price.words,
              price.forbidden.data(), price.forbidden.size() / price.words, price.words};
   }
   if (!prove_topology_refinements(input, scope, target, memory, work, state.refinement, err)) return false;
   if (!work.take()) return false;
   state.refinement_target = target;
-  state.refinement_scope = legacy ? 1 : attempt + 2;
+  state.refinement_legacy = legacy != nullptr;
+  state.refinement_attempt = legacy ? 0 : attempt;
   state.refinement_sealed = true;
   return true;
 }

@@ -192,6 +192,39 @@ void bounded_controls(topology_bound_input input) {
   CHECK(err.code == errc::invalid_graph && !report.complete);
 }
 
+void cached_large_scaffold() {
+  constexpr size_t leaves = 64, sites = 12;
+  constexpr topology_bound_deviation deviations[]{{0, 2}, {59, 2}, {60, 2}};
+  topology_bound_column columns[sites]{};
+  for (auto& column : columns) column = {deviations, 3, 1};
+  const topology_bound_input input{columns, sites, leaves};
+
+  // The forced ladder shares one costful response across all refinements
+  // of the six root pieces. The ladder's only C leaf costs one change
+  // when its root is A, and costs at least two when its root is C.
+  uint64_t ladder[58 * 2]{};
+  for (size_t i = 0; i < 58; ++i) ladder[i * 2] = (uint64_t{1} << (i + 2)) - 1;
+  constexpr uint64_t pair[]{(uint64_t{1} << 59) | (uint64_t{1} << 60), 0};
+  constexpr uint64_t target = 2 * sites;
+  for (size_t forbidden = 0; forbidden <= 1; ++forbidden) {
+    topology_refinement_report report{};
+    memory_budget memory{1u << 20};
+    // Rescoring all full trees would charge over one million units just
+    // for the active columns of the 840 refinements that avoid the pair.
+    topology_bound_meter work{700'000};
+    error err{};
+    CHECK(prove_topology_refinements(input, {ladder, 58, pair, forbidden, 2},
+                                     target, memory, work, report, err));
+    CHECK(err.code == errc::none && work.stop == topology_bound_stop::none && !memory.current());
+    CHECK(report.complete && report.possible_available && report.minimum_available);
+    CHECK(report.active_columns == sites && report.maximum_arity == 6);
+    CHECK(report.possible == 945 && report.tested == 945 && report.feasible == (forbidden ? 840 : 945));
+    // Connecting the two outside C leaves costs one change exactly when
+    // they form a clade. Banning that clade forces a third change.
+    CHECK(report.minimum == (forbidden ? 3 : 2) * sites && report.target_excluded == bool(forbidden));
+  }
+}
+
 } // namespace
 
 int main() {
@@ -208,4 +241,5 @@ int main() {
     }
   }
   bounded_controls(fixture.input());
+  cached_large_scaffold();
 }

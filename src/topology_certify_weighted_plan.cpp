@@ -95,7 +95,7 @@ bool charge_sort(void* raw, ogi::u64_sort_swap_kind) noexcept {
 
 bool component_row(const topology_structure_bank& structure, const topology_weight_term_proposal& proposal,
                    topology_weighted_bank& bank, memory_budget& memory, topology_bound_meter& work,
-                   error& err) noexcept {
+                   error& err, bool discover = false) noexcept {
   using namespace topology_certify_detail;
   const auto count = size_t(proposal.members.count);
   const auto* blocks = proposal.members.sites;
@@ -106,11 +106,13 @@ bool component_row(const topology_structure_bank& structure, const topology_weig
     return SIZE_MAX;
   };
   buffer<uint64_t> ordered{memory, true};
-  uint64_t baseline{};
+  uint64_t baseline{}, intrinsic{};
   for (size_t i = 0; i < count; ++i) {
     if (!work.take() || !validate_block(structure, blocks[i], 0, work, err)) return false;
     const auto& original = structure.blocks[size_t(blocks[i])];
     floors[i] = original.lower;
+    if (!checked_add(intrinsic, floors[i], intrinsic))
+      return fail(err, errc::overflow, i, "weighted component intrinsic floor overflows");
     for (size_t s = 0; s < original.block.count; ++s) {
       if (!work.take()) return false;
       const auto site = original.block.sites[s];
@@ -118,6 +120,21 @@ bool component_row(const topology_structure_bank& structure, const topology_weig
         return fail(err, errc::invalid_graph, site, "invalid weighted component ownership");
       if (!ordered.push(site, err)) return false;
     }
+  }
+  buffer<topology_surplus_rank> ranks{memory, true};
+  for (const auto& rank : structure.ranks) {
+    if (!work.take(count)) return false;
+    const auto a = local_id(rank.left), b = local_id(rank.right);
+    if (a == SIZE_MAX || b == SIZE_MAX) continue;
+    bool known{};
+    for (auto& previous : ranks) {
+      if (!work.take()) return false;
+      if (previous.left != a || previous.right != b) continue;
+      if (rank.rank > previous.rank) previous.rank = rank.rank;
+      known = true;
+      break;
+    }
+    if (!known && !ranks.push({a, b, rank.rank}, err)) return false;
   }
   buffer<topology_surplus_clause> clauses{memory, true};
   for (const auto& clause : structure.clauses) {
@@ -127,10 +144,12 @@ bool component_row(const topology_structure_bank& structure, const topology_weig
     if (!clauses.push({a, clause.left_debit, b, clause.right_debit}, err)) return false;
   }
   topology_surplus_result result{memory};
-  if (!solve_topology_surplus({floors, count, nullptr, 0, clauses.data(), clauses.size(), nullptr},
+  if (!solve_topology_surplus({floors, count, ranks.data(), ranks.size(), clauses.data(), clauses.size(), nullptr},
                               {1024, false}, memory, work, result, err)) return false;
+  if (discover && (!result.report.available || result.report.lower <= intrinsic)) return true;
   uint64_t wanted{};
-  if (!checked_add(baseline, proposal.value, wanted))
+  const auto excess = discover ? result.report.lower - baseline : proposal.value;
+  if (!checked_add(baseline, excess, wanted))
     return fail(err, errc::overflow, 0, "weighted component target overflows");
   if (!result.report.available || result.report.lower < wanted)
     return missing_structure(structure, blocks[0], "weighted component floor did not replay", work, err);
@@ -148,7 +167,7 @@ bool component_row(const topology_structure_bank& structure, const topology_weig
   const auto first = bank.component_blocks.size();
   for (size_t i = 0; i < count; ++i)
     if (!work.take() || !bank.component_blocks.push(blocks[i], err)) return false;
-  return append_topology_weighted(bank, cells.data(), cells.size(), {proposal.value, 1},
+  return append_topology_weighted(bank, cells.data(), cells.size(), {excess, 1},
                                   topology_weight_kind::component, first, count, 0, work, err);
 }
 
@@ -380,6 +399,89 @@ bool replay_topology_weighted_plan(topology_bound_input input, const topology_st
   best.trials = views.size();
   out = static_cast<topology_weighted_certificate&&>(trial);
   report = best;
+  return true;
+}
+
+bool extend_topology_weighted_components(const topology_structure_bank& structure, topology_weighted_bank& bank,
+                                        memory_budget& memory, topology_bound_meter& work,
+                                        topology_weighted_report& report, error& err) noexcept {
+  struct link { size_t left, right; uint64_t strength; };
+  buffer<link> edges{memory, true};
+  buffer<uint64_t> order{memory, true};
+  buffer<uint8_t> taken{memory, true};
+  const auto blocks = structure.blocks.size();
+  uint64_t total{};
+  if (!checked_add(structure.ranks.size(), structure.clauses.size(), total) || total > SIZE_MAX)
+    return fail(err, errc::resource_limit, blocks, "weighted component candidates exceed their extent");
+  if (!work.take(total) || !edges.reserve(size_t(total), err) ||
+      !work.take(blocks) || !taken.resize(blocks, err)) return false;
+  for (const auto& rank : structure.ranks)
+    if (!edges.push({rank.left, rank.right, rank.rank}, err)) return false;
+  for (const auto& clause : structure.clauses) {
+    if (!clause.right_debit) continue;
+    const auto debit = clause.left_debit < clause.right_debit ? clause.left_debit : clause.right_debit;
+    if (!edges.push({clause.left, clause.right, debit}, err)) return false;
+  }
+  if (edges.size() < 2) return true;
+  if (!work.take(edges.size()) || !order.resize(edges.size(), err)) return false;
+  for (size_t i = 0; i < order.size(); ++i) order[i] = i;
+  struct ranking { const buffer<link>& edges; topology_bound_meter& work; } by_strength{edges, work};
+  const auto compare = [](void* raw, uint64_t a, uint64_t b, int& cmp) noexcept {
+    const auto& state = *static_cast<const ranking*>(raw);
+    if (!state.work.take()) return false;
+    const auto x = state.edges[a], y = state.edges[b];
+    cmp = x.strength > y.strength ? -1 : x.strength < y.strength ? 1 :
+          x.left < y.left ? -1 : x.left > y.left ? 1 :
+          x.right < y.right ? -1 : int(x.right != y.right);
+    return true;
+  };
+  if (!ogi::controlled_fallible_sort_u64(order.data(), order.size(), compare, &by_strength,
+                                         {&work, charge_sort})) return false;
+  size_t produced{};
+  for (const auto at : order) {
+    if (!work.take()) return false;
+    const auto first = edges[at];
+    if (taken[first.left] || taken[first.right]) continue;
+    topology_weight_term_proposal group{};
+    auto& members = group.members;
+    const auto admit = [&](size_t block) noexcept {
+      taken[block] = 1;
+      auto i = size_t(members.count++);
+      while (i && members.sites[i - 1] > block) {
+        members.sites[i] = members.sites[i - 1];
+        --i;
+      }
+      members.sites[i] = block;
+    };
+    const auto contains = [&](size_t block) noexcept {
+      for (size_t i = 0; i < members.count; ++i)
+        if (members.sites[i] == block) return true;
+      return false;
+    };
+    admit(first.left);
+    admit(first.right);
+    // These disjoint pockets can retain an integer joint contribution
+    // while leaving other original columns available for crossing rows.
+    while (members.count < 8) {
+      bool added{};
+      for (const auto candidate : order) {
+        if (!work.take(members.count)) return false;
+        const auto next = edges[candidate];
+        if (taken[next.left] == taken[next.right]) continue;
+        const auto known = taken[next.left] ? next.left : next.right;
+        if (!contains(known)) continue;
+        admit(known == next.left ? next.right : next.left);
+        added = true;
+        break;
+      }
+      if (!added) break;
+    }
+    if (members.count < 3) continue;
+    const auto before = bank.rows.size();
+    if (!component_row(structure, group, bank, memory, work, err, true)) return false;
+    if (bank.rows.size() > before) ++report.projected_groups;
+    if (++produced >= 48) break;
+  }
   return true;
 }
 

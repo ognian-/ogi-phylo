@@ -139,6 +139,51 @@ void surplus_binding_cut_priority() {
   CHECK(proof.excluded && proof.lower == 3 && proof.cases.size() == 1 && proof.cuts[0] == 3);
 }
 
+void checked_scoped_surplus() {
+  constexpr topology_bound_deviation a[]{{0, 2}, {1, 2}}, b[]{{0, 2}, {2, 2}}, c[]{{0, 2}, {3, 2}};
+  const topology_bound_column columns[]{{a, 2, 1}, {b, 2, 1}, {c, 2, 1}};
+  constexpr topology_reprice_block blocks[]{{{{1}, 1}, 1}, {{{2}, 1}, 1}, {{{3}, 1}, 1}};
+  memory_budget memory{memory_bytes};
+  topology_bound_meter work{full_work};
+  error problem{};
+  topology_structure_bank structure{memory};
+  for (const auto& block : blocks) CHECK(structure.blocks.push({block.block, block.floor}, problem));
+  CHECK(structure.ranks.push({0, 1, 1}, problem));
+  CHECK(structure.ranks.push({0, 2, 1}, problem));
+  CHECK(structure.ranks.push({1, 2, 1}, problem));
+  topology_reprice_input input{{columns, 3, 4}, 4, blocks, 3};
+  input.structure = &structure;
+  topology_reprice_limits limits{};
+  limits.cuts = 0;
+  limits.networks = false;
+  limits.palettes = false;
+  limits.automatic_search = true;
+  topology_reprice_result proof{memory};
+  CHECK(prove_topology_reprice(input, limits, memory, work, proof, problem));
+  CHECK(proof.excluded && proof.scope_lower == 5 && proof.lower == 5 && proof.cases.empty());
+
+  input.cutoff = 5;
+  topology_reprice_result open{memory};
+  CHECK(prove_topology_reprice(input, limits, memory, work, open, problem));
+  CHECK(!open.excluded && open.scope_lower == 5 && open.lower == 0);
+
+  // Keep only the first rank. At the exact model's floor of four,
+  // block 2 must pay zero excess. Omitting its binary split rules out
+  // that range, and presence itself makes both other blocks pay two.
+  CHECK(structure.ranks.resize(1, problem));
+  constexpr topology_surplus_range bindings[]{{0, 1}, {0, 1}, {0, 0}};
+  constexpr uint64_t third = 3;
+  input.cutoff = 4;
+  input.binding_ranges = bindings;
+  input.candidate_sites = &third;
+  input.candidate_count = 1;
+  limits.cuts = 1;
+  topology_reprice_result bound{memory};
+  CHECK(prove_topology_reprice(input, limits, memory, work, bound, problem));
+  CHECK(bound.excluded && bound.scope_lower == 4 && bound.lower == 5 && bound.cases.size() == 1);
+  CHECK(bound.cases[0].present_lower == 5 && bound.cases[0].omitted_lower == 5);
+}
+
 void selected_marker_uses_anchor_scope() {
   constexpr topology_bound_deviation a[]{{0, 2}, {1, 2}}, b[]{{0, 2}, {2, 2}}, c[]{{1, 2}, {2, 2}};
   const topology_bound_column columns[]{{a, 2, 1}, {b, 2, 1}, {c, 2, 1}, {a, 2, 1}, {b, 2, 1}};
@@ -210,6 +255,7 @@ int main() {
   repeat_on_required_cut();
   selected_cut_priority();
   surplus_binding_cut_priority();
+  checked_scoped_surplus();
   selected_marker_uses_anchor_scope();
   wide_paid_group();
 }

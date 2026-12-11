@@ -75,6 +75,7 @@ if(NOT LARCH3_PUBLIC_RELEASE)
     src/topology_certify_structure.cpp src/topology_certify_structure_prices.cpp
     src/topology_certify_network.cpp src/topology_certify_network_catalog.cpp src/topology_certify_network_decision.cpp
     src/topology_certify_surplus.cpp src/topology_certify_weighted.cpp src/topology_certify_weighted_plan.cpp
+    src/topology_certify_weighted_congruence.cpp
     src/topology_certify_reprice.cpp src/topology_certify_refinement.cpp)
 endif()
 target_sources(ogi_phylo PRIVATE src/chart_spr_guidance.cpp)
@@ -2430,7 +2431,7 @@ if(BUILD_TESTING)
   add_executable(test_topology_certify_multiblock tests/topology_certify/multiblock.cpp)
   target_link_libraries(test_topology_certify_multiblock PRIVATE ogi_phylo)
   add_test(NAME TopologyCertify_Multiblock COMMAND test_topology_certify_multiblock)
-  foreach(proof IN ITEMS network surplus weighted refinement structure reprice)
+  foreach(proof IN ITEMS network surplus weighted congruence refinement structure reprice)
     add_executable(test_topology_certify_${proof} tests/topology_certify/${proof}.cpp)
     target_link_libraries(test_topology_certify_${proof} PRIVATE ogi_phylo)
     add_test(NAME TopologyCertify_${proof} COMMAND test_topology_certify_${proof})

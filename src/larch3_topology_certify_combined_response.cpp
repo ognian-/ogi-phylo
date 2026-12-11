@@ -119,8 +119,14 @@ bool write_cutoff(FILE* output, const char* name, size_t attempt,
                   const topology_certify_detail::topology_reprice_result& result) noexcept {
   const size_t words = result.words;
   if (!words) return false;
+  // A cutoff receipt certifies which arms exclude the cutoff. Higher
+  // conditional prices add no authority to that decision.
+  const auto certified_price = [&](uint64_t price) noexcept {
+    return price > result.cutoff ? result.cutoff + 1 : price;
+  };
   if (!emit(output, "topology_certify_reprice", name, {
-        {"ordinal",attempt},{"target",result.cutoff},{"lower",result.lower},{"scope_lower",result.scope_lower},
+        {"ordinal",attempt},{"target",result.cutoff},{"lower",result.lower},
+        {"scope_lower",certified_price(result.scope_lower)},
         {"cases",result.cases.size()},{"cuts",result.cuts.size()/words},{"checks",result.checks},
         {"required",result.required.size()/words},{"forbidden",result.forbidden.size()/words},
         {"rounds",result.rounds},{"complete",result.complete},{"excluded",result.excluded},
@@ -131,7 +137,7 @@ bool write_cutoff(FILE* output, const char* name, size_t attempt,
     const auto& row = result.cases[i];
     if (!emit(output, "topology_certify_reprice_case", name, {
           {"attempt",attempt},{"ordinal",i},{"site",row.site},{"cut",row.cut_offset/words},
-          {"present_lower",row.present_lower},{"omitted_lower",row.omitted_lower},
+          {"present_lower",certified_price(row.present_lower)},{"omitted_lower",certified_price(row.omitted_lower)},
           {"prior_required",row.prior_required},{"prior_forbidden",row.prior_forbidden},
           {"palettes",row.palettes},{"prior_catalogues",row.prior_catalogues},
           {"admitted",uint64_t(row.admitted)}})) return false;
@@ -190,7 +196,7 @@ bool write_topology_combined_header(ogi::io::stdio_row& row, const topology_cert
     {"weighted_dual_numerator",w && weighted.dual_available ? weighted.dual.numerator : 0},
     {"weighted_dual_denominator",w && weighted.dual_available ? weighted.dual.denominator : 1},
     {"weight_modulus",w ? weight.parity_modulus : 0},{"weight_excluded_score",w ? weight.parity_target : 0},
-    {"reprice_rows",proof.cutoff_rows},{"refinement_rows",proof.refinement_sealed}
+    {"reprice_rows",proof.cutoffs.size()},{"refinement_rows",proof.refinement_sealed}
   };
   for (const auto& entry : values)
     if (!row.u64(entry.name, entry.value)) return false;
@@ -201,14 +207,14 @@ bool write_topology_combined_rows(FILE* output, const char* source, const topolo
                                   size_t words) noexcept {
   if (proof.structure_sealed && !write_structure(output, source, words, proof)) return false;
   if (proof.weighted_sealed && !write_weighted(output, source, proof.weighted)) return false;
-  if (proof.cutoff_rows && !write_cutoff(output, source, 0, proof.cutoff)) return false;
-  if (proof.cutoff_rows > 1 && !write_cutoff(output, source, 1, proof.next_cutoff)) return false;
+  for (size_t attempt = 0; attempt < proof.cutoffs.size(); ++attempt)
+    if (!write_cutoff(output, source, attempt, proof.cutoffs[attempt])) return false;
   if (proof.refinement_sealed) {
     const auto& r = proof.refinement;
     ogi::io::stdio_row row{output};
     if (!row.begin("topology_certify_refinement",source) ||
-        fprintf(output," scope=%s",proof.refinement_scope == 1 ? "legacy" : "reprice") < 0 ||
-        !row.u64("ordinal",0) || !row.u64("attempt",proof.refinement_scope > 1 ? proof.refinement_scope-2 : 0) ||
+        fprintf(output," scope=%s",proof.refinement_legacy ? "legacy" : "reprice") < 0 ||
+        !row.u64("ordinal",0) || !row.u64("attempt",proof.refinement_attempt) ||
         !row.u64("target",proof.refinement_target) || !row.u64("minimum",r.minimum) ||
         !row.u64("possible",r.possible) || !row.u64("tested",r.tested) || !row.u64("feasible",r.feasible) ||
         !row.u64("maximum_arity",r.maximum_arity) || !row.u64("active_columns",r.active_columns) ||

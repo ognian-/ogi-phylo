@@ -51,6 +51,22 @@ and receipt preparation share the command allowance. Streaming the
 sealed receipt to the caller follows proof execution. Check the header's
 endpoint and scope fields before using a result.
 
+The loaded Source supplies the observations used by proof discovery and
+receipt replay. The command keeps promising original-column partitions,
+deepens their verified block floors, and chooses which weighted constraints
+and cutoff cases to check next within the allowance. The qualification calls
+use one of these two resource profiles with the dataset loaded as `source`.
+
+```text
+topology_certify(source, 12000000000, 1073741824, 40000);
+topology_certify(source, 120000000000, 4294967296, 120000);
+```
+
+The first profile is for d1–d10 and the second is for Startmat. Smaller
+allowances can return an earlier sealed floor. A reported lower and upper
+bound can still enclose an open interval after the request finishes.
+[Source-only qualification results](../ogi-phylo-results/topology-independent-discovery.1YLaNJsN/REPORT.md)
+
 | Field | Meaning |
 |---|---|
 | `lower_available`, `upper_available` | Read `lower_bound` and `upper_bound` only when their respective flags are set. A stopped request can have either or both endpoints available. |

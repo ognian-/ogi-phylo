@@ -174,11 +174,65 @@ bool incomplete_predecessor() {
   return true;
 }
 
+bool fractional_search() {
+  constexpr topology_bound_column cols[]{{a, 2, 1}, {b, 2, 1}, {c, 2, 1}, {a, 2, 1}};
+  constexpr topology_weight_coordinate first[]{{1}, {2}};
+  constexpr topology_weight_coordinate second[]{{3}};
+  constexpr topology_weight_coordinate half[]{{1}, {3}, {4, {1, 2}}};
+  constexpr topology_weight_coordinate last[]{{2}, {4}};
+  memory_budget memory{8 << 20};
+  topology_bound_meter work{10'000'000};
+  topology_weighted_certificate proof{memory};
+  topology_weighted_report report{};
+  error err{};
+  CHECK(initialize_topology_weighted({cols, 4, 4}, proof.bank, memory, work, err));
+  const auto append = [&](const topology_weight_coordinate* row, size_t count, uint64_t profit) {
+    return append_topology_weighted(proof.bank, row, count, {profit, 1}, topology_weight_kind::projection,
+                                    0, 0, 0, work, err);
+  };
+  CHECK(append(first, 2, 1) && append(second, 1, 1) && append(half, 3, 2) && append(last, 2, 2));
+  CHECK(select_topology_weighted(proof, report, memory, work, err));
+  CHECK(polish_topology_weighted(proof, report, memory, work, err));
+  CHECK(report.rational.numerator == 22 && report.rational.denominator == 3 && report.lower == 8);
+  CHECK(report.portfolio_optimal && report.dual_available && proof.dual_prices.size() == 4);
+  CHECK(proof.selected.size() == 4);
+  for (const auto& pick : proof.selected) {
+    CHECK(pick.weight.numerator == (pick.row < 2 ? 1 : 2) && pick.weight.denominator == 3);
+  }
+  return true;
+}
+
+bool integer_component() {
+  constexpr topology_projected_block blocks[]{{{1}, 1}, {{2}, 1}, {{3}, 1}};
+  constexpr topology_structure_rank pairs[]{{0, 1, 1}, {0, 2, 1}, {1, 2, 1}};
+  topology_structure_proposals proposals{};
+  proposals.blocks = blocks;
+  proposals.block_count = 3;
+  proposals.ranks = pairs;
+  proposals.rank_count = 3;
+  proposals.automatic = false;
+  memory_budget memory{8 << 20};
+  topology_bound_meter work{10'000'000};
+  topology_structure_bank structure{memory};
+  topology_weighted_certificate proof{memory};
+  topology_weighted_report report{};
+  error err{};
+  const topology_bound_input input{triangle, 3, 4};
+  CHECK(build_topology_structure(input, proposals, memory, work, structure, err));
+  CHECK(structure.available && structure.ranks.size() == 3);
+  CHECK(initialize_topology_weighted(input, proof.bank, memory, work, err));
+  CHECK(extend_topology_weighted_components(structure, proof.bank, memory, work, report, err));
+  CHECK(proof.bank.rows.size() == 1 && proof.bank.rows[0].kind == topology_weight_kind::component);
+  CHECK(select_topology_weighted(proof, report, memory, work, err));
+  CHECK(report.lower == 5 && proof.selected.size() == 1);
+  return true;
+}
+
 } // namespace
 
 int main() {
   if (!native_triangle() || !dual_and_parity() || !wide_marker_group() || !supplied_plan() ||
-      !incomplete_predecessor()) return 1;
+      !incomplete_predecessor() || !fractional_search() || !integer_component()) return 1;
   puts("weighted original-site packing, dual, parity and wide marker fixtures passed");
   return 0;
 }
