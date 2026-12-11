@@ -319,11 +319,11 @@ bool collect_topology_block_contacts(const topology_counted_block& block, size_t
   return true;
 }
 
-bool count_topology_block(topology_bound_input input, const uint64_t* sites, size_t count,
-                          memory_budget& memory, topology_bound_meter& work, topology_counted_block& out,
-                          error& err) noexcept {
-  if (!project_topology_block(input, sites, count, memory, work, out, err) ||
-      !census(count, memory, work, out, err)) return false;
+namespace {
+
+bool count_projected(size_t count, memory_budget& memory, topology_bound_meter& work,
+                     topology_counted_block& out, error& err) noexcept {
+  if (!census(count, memory, work, out, err)) return false;
   if (out.components <= 1) return seal_connectors(out, 0, true, err);
 
   // Any unseen genome can reach only one observed component per coordinate:
@@ -353,6 +353,35 @@ bool count_topology_block(topology_bound_input input, const uint64_t* sites, siz
   if (!seal_connectors(out, coverage_floor, widest == 1 || widest == out.components, err)) return false;
   if (out.cover_exact || mask_flags.empty()) return true;
   return solve_contact_cover(mask_flags, memory, work, out, err);
+}
+
+} // namespace
+
+bool count_topology_block(topology_bound_input input, const uint64_t* sites, size_t count,
+                          memory_budget& memory, topology_bound_meter& work, topology_counted_block& out,
+                          error& err) noexcept {
+  return project_topology_block(input, sites, count, memory, work, out, err) &&
+         count_projected(count, memory, work, out, err);
+}
+
+bool count_topology_packed_rows(const uint64_t* rows, size_t row_count, size_t width,
+                                memory_budget& memory, topology_bound_meter& work,
+                                topology_counted_block& out, error& err) noexcept {
+  if (!rows || !row_count || width > topology_block_sites_max)
+    return fail(err, errc::invalid_graph, width, "invalid sorted packed projection");
+  topology_counted_block checked{memory};
+  if (!work.take(row_count) || !checked.rows.resize(row_count, err)) return false;
+  for (size_t i = 0; i < row_count; ++i) {
+    if (!work.take()) return false;
+    if ((i && rows[i - 1] >= rows[i]) ||
+        (width < topology_block_sites_max && rows[i] >> (2 * width)))
+      return fail(err, errc::invalid_graph, i, "unordered or invalid packed projection row");
+    checked.rows[i] = rows[i];
+  }
+  checked.lower = row_count - 1;
+  const bool complete = count_projected(width, memory, work, checked, err);
+  out = static_cast<topology_counted_block&&>(checked);
+  return complete;
 }
 
 } // namespace matsen

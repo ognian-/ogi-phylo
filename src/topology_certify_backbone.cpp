@@ -1,4 +1,5 @@
 #include "topology_certify_conflict.hpp"
+#include "topology_certify_reprice.hpp"
 
 #include <ogi/fallible_sort_u64.hpp>
 
@@ -14,12 +15,17 @@ bool charge_swap(void* context, ogi::u64_sort_swap_kind) noexcept {
 struct required_clade {
   size_t group{};
   size_t taxa{};
+  const uint64_t* named_side{};
 };
 
 const uint64_t* clade_side(const conflict_basis& basis, size_t group) noexcept {
   const auto* states = basis.groups[group].states;
   const auto ua = uint64_t{1} << (basis.leaves % 64);
   return states[basis.leaves / 64] & ua ? states + basis.state_words : states;
+}
+
+const uint64_t* clade_side(const conflict_basis& basis, const required_clade& clade) noexcept {
+  return clade.named_side ? clade.named_side : clade_side(basis, clade.group);
 }
 
 bool clade_size(const conflict_basis& basis, size_t group, size_t& count,
@@ -120,7 +126,7 @@ class backbone_scaffold {
 
     for (size_t i = 0; i < count; ++i) {
       if (!work.take(words)) return false;
-      const auto* side = clade_side(basis_, clades[order[i]].group);
+      const auto* side = clade_side(basis_, clades[order[i]]);
       for (size_t w = 0; w < words; ++w) direct_tips_[i * words + w] = side[w];
     }
     if (!work.take(words)) return false;
@@ -130,10 +136,10 @@ class backbone_scaffold {
     if (last_bits < 64) all[words - 1] = (uint64_t{1} << last_bits) - 1;
 
     for (size_t i = 0; i < count; ++i) {
-      const auto* side = clade_side(basis_, clades[order[i]].group);
+      const auto* side = clade_side(basis_, clades[order[i]]);
       size_t parent = i + 1;
       for (; parent < count; ++parent) {
-        const auto* up = clade_side(basis_, clades[order[parent]].group);
+        const auto* up = clade_side(basis_, clades[order[parent]]);
         bool contains{};
         if (!is_subset(side, up, words, contains, work)) return false;
         if (contains) break;
@@ -496,6 +502,34 @@ class backbone_proof {
 };
 
 } // namespace
+
+bool price_topology_cutoff_palettes(const conflict_basis& basis, const topology_reprice_scope& scope,
+                                    buffer<uint64_t>& prices, memory_budget& memory,
+                                    topology_bound_meter& work, error& err) noexcept {
+  if (!scope.required_count) return true;
+  const auto words = basis.state_words;
+  if (!words || !scope.required || scope.required_count > SIZE_MAX / words ||
+      prices.size() != basis.groups.size())
+    return fail(err, errc::invalid_graph, scope.required_count, "invalid named cutoff palette shape");
+  buffer<required_clade> clades{memory, true};
+  if (!work.take(scope.required_count) || !clades.reserve(scope.required_count, err)) return false;
+  for (size_t i = 0; i < scope.required_count; ++i) {
+    const auto* named = scope.required + i * words;
+    if (!work.take(words)) return false;
+    size_t count{};
+    for (size_t w = 0; w < words; ++w) count += unsigned(__builtin_popcountll(named[w]));
+    if (!clades.push({i, count, named}, err)) return false;
+  }
+  backbone_scaffold scaffold{basis, memory};
+  if (!scaffold.build(clades, work, err)) return false;
+  for (size_t i = 0; i < basis.groups.size(); ++i) {
+    uint64_t lower{};
+    if (!scaffold.floor(i, lower, work, err)) return false;
+    if (lower > prices[i]) prices[i] = lower;
+  }
+  return true;
+}
+
 } // namespace matsen::topology_certify_detail
 
 namespace matsen {

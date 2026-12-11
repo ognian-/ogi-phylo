@@ -31,6 +31,12 @@ bool count_topology_block(topology_bound_input, const uint64_t* sites, size_t co
                           memory_budget&, topology_bound_meter&, topology_counted_block&,
                           error&) noexcept;
 
+// Price the unit graph on an already projected set of sorted unique rows.
+// This is a local floor over those terminal genomes, without named ranks.
+bool count_topology_packed_rows(const uint64_t* rows, size_t row_count, size_t width,
+                                memory_budget&, topology_bound_meter&, topology_counted_block&,
+                                error&) noexcept;
+
 bool collect_topology_block_contacts(const topology_counted_block&, size_t sites, memory_budget&,
                                      topology_bound_meter&,
                                      buffer<topology_certify_detail::topology_connector_candidate>&,

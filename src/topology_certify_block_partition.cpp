@@ -1,4 +1,5 @@
 #include "topology_certify_block_partition.hpp"
+#include "topology_certify_block_count.hpp"
 
 #include <ogi/fallible_sort_u64.hpp>
 #include <ogi/hash.hpp>
@@ -114,6 +115,7 @@ class tuple_classes {
   }
 
   bool saturated() const noexcept { return count_ == terminals_; }
+  size_t distinct() const noexcept { return count_; }
 
   bool splits(const topology_bound_column& site, topology_bound_meter& work, size_t& delta) noexcept {
     if (!work.take()) return false;
@@ -379,6 +381,347 @@ class block_proposer {
   }
 };
 
+struct partition_entry {
+  topology_projected_block block{};
+  uint64_t lower{}, distinct{}, headroom{};
+};
+
+enum class exchange_kind : uint8_t { swap, merge, cycle };
+struct partition_exchange {
+  size_t ids[3]{};
+  uint8_t positions[3]{};
+  uint8_t count{};
+  exchange_kind kind{};
+  int64_t grade{};
+};
+
+struct exchange_menu {
+  static constexpr size_t capacity = 8;
+  partition_exchange exchanges[capacity]{};
+  size_t size{};
+
+  bool keep(partition_exchange candidate, topology_bound_meter& work) noexcept {
+    size_t i = size < capacity ? size : capacity - 1;
+    if (!work.take(i + 1)) return false;
+    if (size == capacity && candidate.grade <= exchanges[i].grade) return true;
+    size += size < capacity;
+    while (i && exchanges[i - 1].grade < candidate.grade) {
+      exchanges[i] = exchanges[i - 1];
+      --i;
+    }
+    exchanges[i] = candidate;
+    return true;
+  }
+};
+
+class partition_refinement {
+  static constexpr size_t selection_size = 12;
+  struct slot { size_t id{}; uint8_t position{}; };
+
+  topology_bound_input input_;
+  const uint64_t* scores_;
+  memory_budget& memory_;
+  topology_bound_meter& work_;
+  error& err_;
+  topology_repartition_report& report_;
+  buffer<partition_entry> entries_;
+  buffer<uint8_t> floors_;
+  buffer<uint64_t> priorities_;
+  tuple_classes projection_;
+
+  bool tally(const topology_projected_block& block, partition_entry& entry) noexcept {
+    entry = {};
+    entry.block = block;
+    if (!block.count) return true;
+    if (!work_.take(block.count)) return false;
+    uint64_t witness{};
+    for (size_t i = 0; i < block.count; ++i) {
+      const auto site = block.sites[i] - 1;
+      entry.lower += floors_[site];
+      if (scores_ && !checked_add(witness, scores_[site], witness))
+        return fail(err_, errc::overflow, site + 1, "repartition witness score overflows");
+    }
+    if (block.count > 1) {
+      topology_counted_block counted{memory_};
+      if (!count_topology_block(input_, block.sites, block.count, memory_, work_, counted, err_))
+        return false;
+      if (counted.lower > entry.lower) entry.lower = counted.lower;
+      entry.distinct = counted.rows.size();
+    } else {
+      entry.distinct = entry.lower + 1;
+    }
+    entry.headroom = witness > entry.lower ? witness - entry.lower : 0;
+    return true;
+  }
+
+  bool initialize(const buffer<topology_projected_block>& owned) noexcept {
+    buffer<site_priority> facts{memory_, true};
+    buffer<uint8_t> assigned{memory_, true};
+    if (!inspect_sites(input_, scores_, 0, facts, work_, err_) || !work_.take(input_.sites) ||
+        !assigned.resize(input_.sites, err_) || !work_.take(input_.sites) ||
+        !floors_.resize(input_.sites, err_)) return false;
+    uint64_t lower{};
+    if (!work_.take(facts.size())) return false;
+    for (const auto& fact : facts) {
+      floors_[fact.site] = fact.floor;
+      if (!checked_add(lower, fact.floor, lower))
+        return fail(err_, errc::overflow, fact.site + 1, "repartition singleton floor overflows");
+    }
+    for (const auto& block : owned) {
+      if (block.count < 2 || block.count > topology_projected_block::capacity)
+        return fail(err_, errc::invalid_graph, block.count, "invalid repartition seed width");
+      uint64_t removed{};
+      if (!work_.take(block.count)) return false;
+      for (size_t i = 0; i < block.count; ++i) {
+        const auto site = block.sites[i];
+        if (!site || site > input_.sites || assigned[site - 1])
+          return fail(err_, errc::invalid_graph, site, "repeated or invalid repartition seed coordinate");
+        assigned[site - 1] = 1;
+        removed += floors_[site - 1];
+      }
+      partition_entry entry{};
+      if (!tally(block, entry) || !entries_.push(entry, err_)) return false;
+      if (removed > lower || !checked_add(lower - removed, entry.lower, lower))
+        return fail(err_, errc::overflow, removed, "repartition seed floor overflows");
+    }
+    report_.initial_lower = report_.lower = lower;
+    report_.available = true;
+
+    // Keep a small window of unused coordinates. Columns outside it retain
+    // their singleton floor and never enter a speculative move.
+    buffer<uint64_t> singles{memory_, true};
+    for (size_t i = 0; i < facts.size(); ++i)
+      if (!work_.take() || (!assigned[facts[i].site] && !singles.push(i, err_))) return false;
+    order_context context{facts, work_, scores_ ? seed_order::witness : seed_order::support};
+    if (singles.size() > 1 &&
+        !ogi::controlled_fallible_sort_u64(singles.data(), singles.size(), by_seed, &context,
+                                          {&work_, charge_swap})) return false;
+    const auto count = singles.size() < 24 ? singles.size() : size_t{24};
+    for (size_t i = 0; i < count; ++i) {
+      partition_entry single{};
+      if (!tally({{facts[singles[i]].site + 1}, 1}, single) || !entries_.push(single, err_)) return false;
+    }
+    return entries_.size() < 2 || projection_.prepare(work_, err_);
+  }
+
+  bool select(size_t (&selected)[selection_size], size_t& count) noexcept {
+    priorities_.clear();
+    for (size_t i = 0; i < entries_.size(); ++i)
+      if (!work_.take() || (entries_[i].block.count && !priorities_.push(i, err_))) return false;
+    const auto order = [](void* opaque, uint64_t i, uint64_t j, int& cmp) noexcept {
+      auto& self = *static_cast<partition_refinement*>(opaque);
+      if (!self.work_.take()) return false;
+      const auto& a = self.entries_[i];
+      const auto& b = self.entries_[j];
+      const auto surplus_a = a.lower - (a.distinct - 1);
+      const auto surplus_b = b.lower - (b.distinct - 1);
+      if (a.headroom != b.headroom) cmp = a.headroom > b.headroom ? -1 : 1;
+      else if (surplus_a != surplus_b) cmp = surplus_a > surplus_b ? -1 : 1;
+      else if (a.distinct != b.distinct) cmp = a.distinct > b.distinct ? -1 : 1;
+      else cmp = i < j ? -1 : int(i != j);
+      return true;
+    };
+    if (priorities_.size() > 1 &&
+        !ogi::controlled_fallible_sort_u64(priorities_.data(), priorities_.size(), order, this,
+                                          {&work_, charge_swap})) return false;
+    size_t multis{}, singles{};
+    for (const auto i : priorities_) {
+      if (!work_.take()) return false;
+      if (entries_[i].block.count > 1 && multis < 8) { selected[count++] = i; ++multis; }
+      if (entries_[i].block.count == 1 && singles < 4) { selected[count++] = i; ++singles; }
+      if (count == selection_size) break;
+    }
+    // Let either family use slots left over by the other.
+    for (const auto i : priorities_) {
+      if (count == selection_size) break;
+      if (!work_.take(count + 1)) return false;
+      bool listed{};
+      for (size_t j = 0; j < count; ++j) listed |= selected[j] == i;
+      if (!listed) selected[count++] = i;
+    }
+    return true;
+  }
+
+  bool refine_projection(const topology_projected_block& block, size_t omit) noexcept {
+    for (size_t i = 0; i < block.count; ++i)
+      if (i != omit && !projection_.refine(input_.columns[block.sites[i] - 1], work_, err_))
+        return false;
+    return true;
+  }
+
+  bool offer(exchange_menu& menu, partition_exchange exchange) noexcept {
+    ++report_.screened;
+    return menu.keep(exchange, work_);
+  }
+
+  bool screen(exchange_menu (&menus)[3], size_t round) noexcept {
+    size_t selected[selection_size]{}, count{};
+    if (!select(selected, count)) return false;
+    if (count < 2) return true;
+    slot slots[selection_size * 3]{};
+    size_t n{};
+    for (size_t i = 0; i < count; ++i) {
+      const auto id = selected[i];
+      const auto width = size_t(entries_[id].block.count);
+      const auto choices = width < 3 ? width : size_t{3};
+      for (size_t j = 0; j < choices; ++j) slots[n++] = {id, uint8_t((round + j * width / choices) % width)};
+    }
+    // Each partial projected block serves every incoming site in this round.
+    buffer<int64_t> deltas{memory_, true};
+    if (!work_.take(n * n) || !deltas.resize(n * n, err_)) return false;
+    for (size_t i = 0; i < n; ++i) {
+      const auto& dest = entries_[slots[i].id];
+      if (!projection_.reset(work_) || !refine_projection(dest.block, slots[i].position)) return false;
+      for (size_t j = 0; j < n; ++j) {
+        if (slots[i].id == slots[j].id) continue;
+        const auto site = entries_[slots[j].id].block.sites[slots[j].position] - 1;
+        size_t delta{};
+        if (!projection_.splits(input_.columns[site], work_, delta)) return false;
+        deltas[i * n + j] = int64_t(projection_.distinct() + delta) - int64_t(dest.distinct);
+      }
+    }
+    for (size_t a = 0; a < n; ++a) {
+      for (size_t b = a + 1; b < n; ++b) {
+        if (!work_.take()) return false;
+        if (slots[a].id == slots[b].id) continue;
+        if (!offer(menus[0], {{slots[a].id, slots[b].id}, {slots[a].position, slots[b].position},
+                              2, exchange_kind::swap, deltas[a*n + b] + deltas[b*n + a]})) return false;
+        for (size_t c = b + 1; c < n; ++c) {
+          if (!work_.take()) return false;
+          if (slots[c].id == slots[a].id || slots[c].id == slots[b].id) continue;
+          if (!offer(menus[2], {{slots[a].id, slots[b].id, slots[c].id},
+                                {slots[a].position, slots[b].position, slots[c].position}, 3,
+                                exchange_kind::cycle, deltas[a*n+b]+deltas[b*n+c]+deltas[c*n+a]}) ||
+              !offer(menus[2], {{slots[a].id, slots[c].id, slots[b].id},
+                                {slots[a].position, slots[c].position, slots[b].position}, 3,
+                                exchange_kind::cycle, deltas[a*n+c]+deltas[c*n+b]+deltas[b*n+a]})) return false;
+        }
+      }
+    }
+    for (size_t a = 0; a < count; ++a) {
+      for (size_t b = a + 1; b < count; ++b) {
+        if (!work_.take()) return false;
+        const auto& left = entries_[selected[a]];
+        const auto& right = entries_[selected[b]];
+        if (size_t(left.block.count) + right.block.count > topology_projected_block::capacity) continue;
+        if (!projection_.reset(work_) || !refine_projection(left.block, no_position) ||
+            !refine_projection(right.block, no_position)) return false;
+        const auto grade = int64_t(projection_.distinct() + 1) - int64_t(left.distinct + right.distinct);
+        const auto first = selected[a] < selected[b] ? selected[a] : selected[b];
+        const auto second = selected[a] < selected[b] ? selected[b] : selected[a];
+        if (!offer(menus[1], {{first, second}, {}, 2, exchange_kind::merge, grade})) return false;
+      }
+    }
+    return true;
+  }
+
+  bool measure(partition_exchange edit, partition_entry (&changed)[3], uint64_t& lower) noexcept {
+    topology_projected_block blocks[3]{};
+    lower = report_.lower;
+    for (size_t i = 0; i < edit.count; ++i) {
+      const auto& entry = entries_[edit.ids[i]];
+      if (!work_.take(entry.block.count)) return false;
+      blocks[i] = entry.block;
+      if (entry.lower > lower) return fail(err_, errc::invalid_graph, i, "repartition old block exceeds floor");
+      lower -= entry.lower;
+    }
+    if (edit.kind == exchange_kind::merge) {
+      for (size_t position = 0; position < blocks[1].count; ++position)
+        blocks[0].sites[blocks[0].count++] = blocks[1].sites[position];
+      blocks[1] = {};
+    } else {
+      for (size_t i = 0; i < edit.count; ++i) {
+        const auto source = (i + 1) % edit.count;
+        blocks[i].sites[edit.positions[i]] = entries_[edit.ids[source]].block.sites[edit.positions[source]];
+      }
+    }
+    for (size_t i = 0; i < edit.count; ++i) {
+      if (!tally(blocks[i], changed[i])) return false;
+      if (!checked_add(lower, changed[i].lower, lower))
+        return fail(err_, errc::overflow, i, "repartition candidate floor overflows");
+    }
+    return true;
+  }
+
+  bool install(partition_exchange edit, buffer<topology_projected_block>& owned, bool& adopted) noexcept {
+    partition_entry changed[3]{};
+    uint64_t lower{};
+    // Recount from original coordinates without the speculative grade or
+    // counters. Ownership must match both directions before publication.
+    if (!measure(edit, changed, lower)) return false;
+    // The contact census can return a weaker floor when less allowance is
+    // available for the recount. Keep the existing partition in that case.
+    if (lower <= report_.lower) return true;
+    size_t before{}, after{};
+    for (size_t i = 0; i < edit.count; ++i) {
+      const auto& old = entries_[edit.ids[i]].block;
+      before += old.count;
+      after += changed[i].block.count;
+      for (size_t j = 0; j < old.count; ++j) {
+        size_t matches{};
+        for (size_t k = 0; k < edit.count; ++k) {
+          const auto& candidate = changed[k].block;
+          if (!work_.take(candidate.count + 1)) return false;
+          for (size_t p = 0; p < candidate.count; ++p) matches += candidate.sites[p] == old.sites[j];
+        }
+        if (matches != 1)
+          return fail(err_, errc::invalid_graph, old.sites[j], "repartition changes coordinate ownership");
+      }
+    }
+    if (before != after) return fail(err_, errc::invalid_graph, after, "repartition changes column count");
+    size_t size = owned.size();
+    for (size_t i = 0; i < edit.count; ++i) {
+      size -= entries_[edit.ids[i]].block.count > 1;
+      size += changed[i].block.count > 1;
+    }
+    if (!work_.take(entries_.size()) || !owned.resize(size, err_)) return false;
+    for (size_t i = 0; i < edit.count; ++i) entries_[edit.ids[i]] = changed[i];
+    size_t written{};
+    for (const auto& entry : entries_) if (entry.block.count > 1) owned[written++] = entry.block;
+    report_.lower = lower;
+    if (edit.kind == exchange_kind::swap) ++report_.swaps;
+    else if (edit.kind == exchange_kind::merge) ++report_.merges;
+    else ++report_.cycles;
+    adopted = true;
+    return true;
+  }
+
+ public:
+  partition_refinement(topology_bound_input input, const uint64_t* scores, memory_budget& memory,
+                       topology_bound_meter& work, topology_repartition_report& report, error& err) noexcept
+      : input_{input}, scores_{scores}, memory_{memory}, work_{work}, err_{err}, report_{report},
+        entries_{memory, true}, floors_{memory, true}, priorities_{memory, true},
+        projection_{size_t(input.leaves) + 1, memory} {}
+
+  bool run(buffer<topology_projected_block>& owned) noexcept {
+    if (!initialize(owned)) return false;
+    const size_t rounds = input_.leaves <= 1024 ? 4 : input_.leaves <= 4096 ? 2 : 1;
+    const size_t shortlist = input_.leaves <= 1024 ? exchange_menu::capacity : 4;
+    for (size_t round = 0; round < rounds && entries_.size() >= 2; ++round) {
+      ++report_.rounds;
+      exchange_menu menus[3]{};
+      if (!screen(menus, round)) return false;
+      partition_exchange best{};
+      auto best_lower = report_.lower;
+      for (const auto& menu : menus) {
+        for (size_t i = 0; i < menu.size && i < shortlist; ++i) {
+          partition_entry candidate[3]{};
+          uint64_t lower{};
+          if (!measure(menu.exchanges[i], candidate, lower)) return false;
+          ++report_.scored;
+          if (lower > best_lower) { best = menu.exchanges[i]; best_lower = lower; }
+        }
+      }
+      if (!best.count) break;
+      bool adopted{};
+      if (!install(best, owned, adopted)) return false;
+      if (!adopted) return true;
+    }
+    report_.complete = true;
+    return true;
+  }
+};
+
 } // namespace
 
 bool propose_topology_blocks(topology_bound_input input, uint64_t schedule, const uint64_t* scores,
@@ -392,6 +735,18 @@ bool propose_topology_blocks(topology_bound_input input, uint64_t schedule, cons
   const bool ready = proposal.run(scores, output);
   if (!ready) output.clear();
   return ready;
+}
+
+bool refine_topology_partition(topology_bound_input input, const uint64_t* scores, memory_budget& memory,
+                               topology_bound_meter& work, buffer<topology_projected_block>& owned,
+                               topology_repartition_report& report, error& err) noexcept {
+  report = {};
+  if (!input.leaves || input.leaves >= SIZE_MAX / 4 || input.leaves >= INT64_MAX / 4 ||
+      (input.sites && !input.columns))
+    return fail(err, errc::invalid_graph, 0, "invalid topology repartition extent");
+  if (!work.take(0)) return false;
+  partition_refinement refinement{input, scores, memory, work, report, err};
+  return refinement.run(owned);
 }
 
 } // namespace matsen

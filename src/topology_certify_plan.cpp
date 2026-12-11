@@ -20,9 +20,37 @@ ogi::string_view word(ogi::string_view& line) noexcept {
   return token;
 }
 
+bool named_cut(ogi::string_view token, size_t leaves, buffer<uint64_t>& cuts,
+               topology_bound_meter& work, size_t& index, error& err) noexcept {
+  index = SIZE_MAX;
+  if (token == "-") return true;
+  const size_t words = leaves / 64 + 1;
+  const size_t start = cuts.size();
+  if (token.size() <= 2 || token.substr(0, 2) != "0x" || token.size() - 2 > (leaves + 3) / 4 ||
+      start > SIZE_MAX - words)
+    return fail(err, errc::malformed, start, "invalid named topology cut");
+  if (!work.take(words) || !cuts.resize(start + words, err)) return false;
+  uint64_t count{};
+  for (size_t i = 0; i < token.size() - 2; ++i) {
+    if (!work.take()) return false;
+    const auto c = token[token.size() - 1 - i];
+    unsigned digit{};
+    if (c >= '0' && c <= '9') digit = unsigned(c - '0');
+    else if (c >= 'a' && c <= 'f') digit = unsigned(c - 'a') + 10;
+    else if (c >= 'A' && c <= 'F') digit = unsigned(c - 'A') + 10;
+    else return fail(err, errc::malformed, start, "invalid hexadecimal topology cut");
+    cuts[start + i / 16] |= uint64_t(digit) << ((i % 16) * 4);
+    count += __builtin_popcount(digit);
+  }
+  if (cuts[start + words - 1] >> (leaves % 64) || count < 2 || count >= leaves)
+    return fail(err, errc::malformed, start, "named topology cut leaves its fixed-reference domain");
+  index = start / words;
+  return true;
+}
+
 } // namespace
 
-bool read_certification_plan(const char* path, size_t sites, memory_budget& memory, topology_bound_meter& work,
+bool read_certification_plan(const char* path, size_t sites, size_t leaves, memory_budget& memory, topology_bound_meter& work,
                              certification_plan& plan, topology_certify_report& report, error& err) noexcept {
   if (!path) return true;
   if (!work.take()) return false;
@@ -51,7 +79,6 @@ bool read_certification_plan(const char* path, size_t sites, memory_budget& memo
   if (!ogi::sha256({bytes.data(), bytes.size()}, report.plan_sha256))
     return fail(err, errc::overflow, 0, "cannot pin topology certification plan");
 
-  bool version{};
   size_t offset{};
   while (offset < text.size()) {
     if (!work.take(0)) return false;
@@ -64,16 +91,90 @@ bool read_certification_plan(const char* path, size_t sites, memory_budget& memo
     if (offset < text.size()) ++offset;
     const auto directive = word(line);
     if (directive.empty()) continue;
-    if (!version) {
-      if (directive != "topology_certify_plan" || word(line) != "1" || !word(line).empty())
-        return fail(err, errc::malformed, start, "expected topology_certify_plan 1");
-      version = true;
+    if (!plan.version) {
+      if (directive != "topology_certify_plan" || !ogi::parse_decimal_u64(word(line), plan.version) ||
+          (plan.version != 1 && plan.version != 2) || !word(line).empty())
+        return fail(err, errc::malformed, start, "expected topology_certify_plan 1 or 2");
       continue;
     }
     const auto site = [&](uint64_t& value) noexcept {
       return ogi::parse_decimal_u64(word(line), value) && value && value <= sites;
     };
-    if (directive == "complement") {
+    const auto number = [&](uint64_t& value) noexcept {return ogi::parse_decimal_u64(word(line), value);};
+    const auto block_id = [&](uint64_t& value) noexcept {return number(value) && value < sites;};
+    if (plan.version == 2 && directive == "discover") {
+      if (plan.discover || !word(line).empty())
+        return fail(err, errc::malformed, start, "invalid topology discovery directive");
+      plan.discover = true;
+    } else if (plan.version == 2 && directive == "rank") {
+      uint64_t left{}, right{}, rank{};
+      if (!block_id(left) || !block_id(right) || left >= right || !number(rank) || !rank || !word(line).empty())
+        return fail(err, errc::malformed, start, "invalid topology incidence proposal");
+      if (!work.take() || !plan.ranks.push({size_t(left), size_t(right), rank}, err)) return false;
+    } else if (plan.version == 2 && directive == "clause") {
+      topology_structure_clause clause{};
+      const auto rule = word(line);
+      if (rule == "bridge") clause.rule = topology_structure_rule::bridge_crossing;
+      else if (rule == "opposite") clause.rule = topology_structure_rule::split_opposite;
+      else if (rule == "crossing") clause.rule = topology_structure_rule::split_crossing;
+      else if (rule == "repeat") clause.rule = topology_structure_rule::network_repeat;
+      else if (rule == "network") clause.rule = topology_structure_rule::network_pair;
+      else return fail(err, errc::malformed, start, "unknown topology obligation rule");
+      uint64_t left{}, right{};
+      if (!block_id(left) || !number(clause.left_debit) || !clause.left_debit || !block_id(right) ||
+          left == right || !number(clause.right_debit) || !clause.right_debit)
+        return fail(err, errc::malformed, start, "invalid topology obligation proposal");
+      clause.left = size_t(left);
+      clause.right = size_t(right);
+      if (!named_cut(word(line), leaves, plan.cuts, work, clause.left_cut, err) ||
+          !named_cut(word(line), leaves, plan.cuts, work, clause.right_cut, err)) return false;
+      const bool named = clause.rule == topology_structure_rule::split_opposite ||
+                         clause.rule == topology_structure_rule::split_crossing;
+      if ((named && (clause.left_cut == SIZE_MAX || clause.right_cut == SIZE_MAX)) ||
+          (clause.rule >= topology_structure_rule::network_repeat &&
+           (clause.left_cut != SIZE_MAX || clause.right_cut != SIZE_MAX)) ||
+          (clause.left_cut == SIZE_MAX) != (clause.right_cut == SIZE_MAX) || !word(line).empty())
+        return fail(err, errc::malformed, start, "topology obligation has the wrong named cuts");
+      if (!work.take() || !plan.clauses.push(clause, err)) return false;
+    } else if (plan.version == 2 && directive == "floor") {
+      uint64_t index{}, lower{};
+      if (!block_id(index) || !number(lower) || !lower || !word(line).empty())
+        return fail(err, errc::malformed, start, "invalid topology block floor proposal");
+      if (index >= plan.floors.size() &&
+          (!work.take(index + 1 - plan.floors.size()) || !plan.floors.resize(size_t(index + 1), err))) return false;
+      if (plan.floors[index])
+        return fail(err, errc::malformed, start, "repeated topology block floor proposal");
+      plan.floors[index] = lower;
+    } else if (plan.version == 2 && directive == "cutoff_site") {
+      uint64_t value{};
+      if (!site(value) || !word(line).empty())
+        return fail(err, errc::malformed, start, "invalid topology cutoff coordinate");
+      if (!work.take() || !plan.cutoff_sites.push(value, err)) return false;
+    } else if (plan.version == 2 && directive == "cutoff_split") {
+      size_t mask{};
+      if (!named_cut(word(line), leaves, plan.cutoff_cuts, work, mask, err)) return false;
+      if (mask == SIZE_MAX || !word(line).empty())
+        return fail(err, errc::malformed, start, "invalid topology cutoff split");
+    } else if (plan.version == 2 && (directive == "weight_term" || directive == "weight_pick" ||
+               directive == "weight_dual" || directive == "weight_parity")) {
+      if (!read_topology_weighted_plan_line(directive, line, sites, plan.weighted_proof, work, err)) return false;
+    } else if (plan.version == 2 && (directive == "weight_group" || directive == "weight_markers")) {
+      certification_weight_group proposal{};
+      uint64_t anchor{}, width{};
+      const bool markers = directive == "weight_markers";
+      if ((markers && !block_id(anchor)) || !number(width) || width < (markers ? 1u : 2u) ||
+          width > topology_projected_block::capacity)
+        return fail(err, errc::malformed, start, "invalid weighted topology proposal width");
+      if (markers) proposal.anchor = size_t(anchor);
+      proposal.block.count = uint8_t(width);
+      if (!work.take(width)) return false;
+      for (size_t i = 0; i < width; ++i) {
+        if (!site(proposal.block.sites[i]) || (i && proposal.block.sites[i] <= proposal.block.sites[i - 1]))
+          return fail(err, errc::malformed, start, "weighted topology coordinates must increase");
+      }
+      if (!word(line).empty()) return fail(err, errc::malformed, start, "extra weighted topology proposal tokens");
+      if (!plan.weight_groups.push(proposal, err)) return false;
+    } else if (directive == "complement") {
       if (plan.complement.empty() && (!work.take(sites) || !plan.complement.resize(sites, err))) return false;
       uint64_t value{};
       do {
@@ -97,8 +198,8 @@ bool read_certification_plan(const char* path, size_t sites, memory_budget& memo
       if (!work.take() || !plan.blocks.push(block, err)) return false;
     } else if (directive == "count_block") {
       uint64_t count{};
-      if (!ogi::parse_decimal_u64(word(line), count) || count < 2 || count > topology_projected_block::capacity)
-        return fail(err, errc::malformed, start, "topology counted block must have two to 32 coordinates");
+      if (!number(count) || count < (plan.version == 2 ? 1 : 2) || count > topology_projected_block::capacity)
+        return fail(err, errc::malformed, start, "invalid topology counted block width");
       topology_projected_block block{};
       block.count = uint8_t(count);
       if (!work.take(count)) return false;
@@ -117,7 +218,11 @@ bool read_certification_plan(const char* path, size_t sites, memory_budget& memo
       return fail(err, errc::malformed, start, "unknown topology certification plan directive");
     }
   }
-  if (!version) return fail(err, errc::malformed, 0, "empty topology certification plan");
+  if (!plan.version) return fail(err, errc::malformed, 0, "empty topology certification plan");
+  const auto& weighted = plan.weighted_proof;
+  if ((weighted.terms.empty() && !weighted.picks.empty()) ||
+      (weighted.picks.empty() && (!weighted.dual.empty() || !weighted.equations.empty())))
+    return fail(err, errc::malformed, 0, "weighted topology proof needs terms and their selected slate");
 
   buffer<uint8_t> used{memory, true};
   if ((!plan.blocks.empty() || !plan.splits.empty()) &&

@@ -1,0 +1,44 @@
+#pragma once
+
+#include "topology_certify_block_partition.hpp"
+#include "topology_certify_refinement.hpp"
+#include "topology_certify_reprice.hpp"
+#include "topology_certify_structure.hpp"
+#include "topology_certify_surplus.hpp"
+#include "topology_certify_weighted.hpp"
+
+namespace matsen::larch3 {
+
+struct certification_plan;
+
+bool offer_certification_source_cuts(const graph&, const buffer<uint64_t>& names,
+                                     certification_plan&, memory_budget&, topology_bound_meter&, error&) noexcept;
+
+struct topology_certify_combined {
+  topology_structure_bank structure;
+  topology_certify_detail::topology_surplus_result surplus;
+  topology_weighted_certificate weighted;
+  topology_weighted_report weighted_report{};
+  topology_certify_detail::topology_reprice_result cutoff, next_cutoff;
+  topology_certify_detail::topology_refinement_report refinement{};
+  topology_repartition_report partition{};
+  uint64_t refinement_target{};
+  uint8_t cutoff_rows{}, refinement_scope{};
+  bool enabled{}, structure_sealed{}, surplus_sealed{}, weighted_sealed{}, refinement_sealed{};
+
+  explicit topology_certify_combined(memory_budget& m) noexcept
+      : structure{m}, surplus{m}, weighted{m}, cutoff{m}, next_cutoff{m} {}
+};
+
+bool build_certification_structure(topology_bound_input, const certification_plan&,
+                                   const buffer<topology_projected_block>&,
+                                   memory_budget&, topology_bound_meter&, topology_certify_combined&, error&) noexcept;
+bool solve_certification_surplus(memory_budget&, topology_bound_meter&, topology_certify_combined&, error&) noexcept;
+bool build_certification_weights(topology_bound_input, const certification_plan&,
+                                 memory_budget&, topology_bound_meter&, topology_certify_combined&, error&) noexcept;
+bool price_certification_cutoff(topology_bound_input, const certification_plan&, uint64_t target, uint8_t attempt,
+                                memory_budget&, topology_bound_meter&, topology_certify_combined&, error&) noexcept;
+bool refine_certification_cutoff(topology_bound_input, const topology_mixed_certificate*, uint64_t target, uint8_t attempt,
+                                 memory_budget&, topology_bound_meter&, topology_certify_combined&, error&) noexcept;
+
+} // namespace matsen::larch3

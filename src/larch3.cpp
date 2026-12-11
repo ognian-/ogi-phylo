@@ -43,6 +43,7 @@
 #include "larch3_native_chart_part_response.hpp"
 #include "larch3_topology_bound_response.hpp"
 #include "larch3_topology_certify_response.hpp"
+#include "larch3_topology_certify_combined.hpp"
 #include <larch3/topology_certify.hpp>
 #include <larch3/larch3_native_chart_context.hpp>
 #include "larch3_native_chart_context_response.hpp"
@@ -9479,6 +9480,8 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
       memory_budget memory{limits[1]};
       topology_bound_meter meter{limits[0]};
       topology_certify_certificate certificate{memory};
+      topology_certify_combined combined{memory};
+      certificate.combined = &combined;
       topology_certify_report report{};
       report.bracket.work_limit = meter.limit;
       report.bracket.bytes_limit = memory.limit();
@@ -13151,10 +13154,10 @@ bool command_frontend::dispatch(workspace& workspace, FILE* output, dispatch_res
         "load(NAME, \"PATH\"); save(NAME, \"PATH\"[, newick]); stats(NAME); rs_score(TREE_OR_FOLD[, WORK]); sample(TREE, DAG, SEED, ID);\n"
         "chart_free(DEST,SOURCE); coherent FREE-label native-DAG chart; optional owned source-verified, freshly Fitch-verified TREE. Captured finite chart limits; output cap0 is score-only.\n"
         "grammar_price(SOURCE); descriptor-free structural alternatives/derivation pressure with capped counts and bounded heavy nodes; no chart, score bound or frontier-width prediction.\n"
-        "topology_bound(SOURCE[, WITNESS], WORK, BYTES); certified TOTAL lower bound over all topologies for the source observations and fixed reference UA. Optional WITNESS supplies a checked whole-tree upper bound.\n"
-        "  WORK and BYTES are positive finite allowances and accept checked expressions. A cap returns the available bounds and proof rows. globally_optimal=1 certifies equal lower and checked upper bounds.\n"
-        "topology_certify(SOURCE[, WITNESS], WORK, BYTES[, MILLIS][, \"PLAN\"]); read-only score certification and proof receipts for all topologies. A cap preserves checked endpoints.\n"
-        "  WORK, BYTES and optional MILLIS are positive finite checked expressions. An earlier numeric constant in the ambiguous second operand is WORK. PLAN supplies proof coordinates.\n"
+        "topology_certify(SOURCE[, WITNESS], WORK, BYTES[, MILLIS][, \"PLAN\"]); combined certified TOTAL lower bound over all topologies, with a checked upper when available. A cap preserves sealed endpoints.\n"
+        "  Default discovery uses the Source observations and fixed reference UA. WITNESS supplies a checked whole-tree upper bound. PLAN supplies optional proof proposals.\n"
+        "  WORK, BYTES and optional MILLIS are positive finite checked expressions. An earlier numeric constant in the ambiguous second operand is WORK. globally_optimal=1 certifies equal lower and checked upper bounds.\n"
+        "topology_bound(SOURCE[, WITNESS], WORK, BYTES); compatibility command for version-1 topology-bound receipts.\n"
         "merger_enrich(FAMILY,BEST,BUILDER[,INCUMBENT],SEED,ROUNDS,TARGETS,OUTCOMES); ordinary sample/SPR/merge then 1..8 admitted retained-family rounds with a checked carried incumbent; explicit eager reference control. Finite neutral/growth/WORK reserve, paired outputs; merger_add(BUILDER,FAMILY) explicitly adopts FAMILY.\n"
         "  --enrich-global-feedback off|observe|steer optionally checkpoints the actual whole candidate union; observe/steer share finite checkpoint limits. Direct enrich_round is unchanged; no added global checkpoint. Global/proposal/feedback receipts retain separate scopes.\n"
         "chart_part_plan(SOURCE,MIN_LEAVES,MAX_LEAVES,PARTS); bounded stored proper Source-root plan, at most8 parts.\n"

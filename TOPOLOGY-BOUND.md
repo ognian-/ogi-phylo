@@ -1,5 +1,180 @@
 # Topology bounds in the private Larch3 REPL
 
+`topology_certify` is the primary REPL command for the combined lower-bound
+proof. With no plan, it discovers proof candidates from the loaded Source
+and writes a version-2 receipt. The [combined REPL implementation plan](TOPOLOGY-BOUND-REPL-PLAN.md)
+records the design and migration. `topology_bound` remains available for
+existing scripts and receipts.
+
+## Combined score certification
+
+```text
+load(source, "/path/to/source.pb");
+load(witness, "/path/to/witness.pb");
+topology_certify(source, 2000000000, 268435456);
+topology_certify(source, witness, 2000000000, 268435456, 10000);
+topology_certify(source, witness, 2000000000, 268435456, 10000, "proof.plan");
+```
+
+`topology_certify` bounds unit-cost parsimony `TOTAL` over all topologies
+on the Source's named observations. It uses every original column, free
+internal states and a fixed reference on the unary ancestor. The Source
+can be a tree or a DAG. Its completely checked derivations supply upper
+bounds and can guide the proof search. An optional literal witness can
+come from outside the DAG and must be a whole tree with identical names,
+reference and leaf states. The command recomputes its score including the
+unary ancestor edge. A complete small Hamming connector solve can also
+establish attainment. The command is read-only and writes its receipt to
+the normal REPL result stream.
+
+The combined proof searches disjoint partitions of the original columns,
+checks projected block floors, and prices full incidence ranks and
+connector obligations. The surplus solve combines these constraints in
+one integer model. Weighted proofs combine overlapping terms using an
+exact capacity of one per original coordinate and round a checked
+rational lower bound upward. A supplied exact dual can close the finite
+weighted portfolio, and a checked congruence can exclude an integral
+score. Each global contribution competes with the current lower bound.
+
+The cutoff stage starts at the current checked lower bound. It reprices
+both cases of candidate splits with original-coordinate floors, selected
+weighted terms, and bounded palette and connector checks. A complete
+exclusion at cutoff `T` can raise the bound to `T+1`. Every new cutoff
+starts with its own split scope. A small exhaustive refinement can also
+exclude the cutoff when the requisite scaffold has been proved in that
+scope.
+
+`WORK`, `BYTES` and optional `MILLIS` accept positive finite integer
+expressions. They limit charged operations, peak command-owned storage,
+and monotonic proof time respectively. Intake, attainment, proof stages
+and receipt preparation share the command allowance. Streaming the
+sealed receipt to the caller follows proof execution. Check the header's
+endpoint and scope fields before using a result.
+
+| Field | Meaning |
+|---|---|
+| `lower_available`, `upper_available` | Read `lower_bound` and `upper_bound` only when their respective flags are set. A stopped request can have either or both endpoints available. |
+| `gap_available`, `ua_available` | Read `gap` or `actual_ua` when the corresponding quantity has been checked. The unary ancestor contribution is included in `TOTAL`. |
+| `status`, `globally_optimal` | `optimal` with `globally_optimal=1` certifies equal lower and attained upper bounds. `bounded` has at least one endpoint, `unavailable` has neither, and `invalid` reports a command failure. |
+| `stop`, `stage_stop`, `limited_phase` | The request's stop reason and the last limited phase. A stage can hit its work or memory slice and leave later stages able to continue. `completed` describes the bounded work schedule. |
+| `lower_phase`, `first_floor_ns`, `intake_peak_bytes` | The phase that established the reported floor, elapsed time to the first sealed floor, and peak owned bytes through that first floor. Each stage row also gives charged work, elapsed time, peak owned bytes, and the strongest floor available at its end. |
+| `chart_exact`, `structural_exact`, `weighted_optimal` | Exactness within the Source DAG chart, the frozen integer surplus model, and the finite weighted portfolio respectively. A model allocation represents change counts and an attained tree score comes from a verified witness or complete exact connector solve. |
+| `target` and `topology_certify_reprice` rows | The header's available target is `upper_bound-1` for a positive upper bound. Each repricing row gives the cutoff actually tested, its case coverage and its exclusion result. |
+
+### Version-2 proof plans
+
+The optional plan file is whitespace-separated text with blank lines and
+`#` comments. Its first directive chooses the version. A version-2 plan
+supplies candidate proof coordinates or terms. The command verifies them
+against the loaded observations. `discover` also enables automatic
+structural and Source-cut discovery and, without explicit weighted
+terms, weighted candidate discovery.
+
+```text
+topology_certify_plan 2
+count_block 2 7 11
+count_block 1 19
+cutoff_site 23
+```
+
+Site coordinates are one-based. Structural block IDs start at zero in
+`count_block` order, followed by singleton blocks for unlisted active
+coordinates in coordinate order. Named cuts are hex masks with an
+`0x` prefix. Bit zero denotes the first terminal in bytewise name order.
+The mask names the side away from the unary ancestor and must contain
+at least two terminals and omit at least one.
+
+| Directive | Operands and use |
+|---|---|
+| `count_block` | `WIDTH SITE...` supplies 1–32 disjoint original coordinates. |
+| `floor` | `BLOCK MINIMUM` requests a block-floor check. |
+| `rank` | `LEFT RIGHT RANK` requests a positive incidence rank on two blocks with `LEFT < RIGHT`. |
+| `clause` | `RULE LEFT LEFT_DEBIT RIGHT RIGHT_DEBIT LEFT_CUT RIGHT_CUT` supplies two different blocks and positive debits. `opposite` and `crossing` require both named cuts. `repeat` and `network` use `- -`. `bridge` accepts both cuts or `- -`. |
+| `cutoff_site`, `cutoff_split` | An original binary site or a named hex cut to test during repricing. |
+| `weight_group` | `WIDTH SITE...` proposes 2–32 increasing original coordinates. |
+| `weight_markers` | `ANCHOR WIDTH SITE...` proposes 1–32 increasing original binary coordinates outside the specified structural block. A marker term supports at most three distinct named cuts. |
+
+Explicit weighted terms provide finer control. The term's zero-based row
+ID is its order among the `weight_term` directives. Use increasing
+member IDs wherever a term accepts a list.
+
+```text
+weight_term block BLOCK FLOOR
+weight_term rank LEFT RIGHT RANK LEFT_FLOOR RIGHT_FLOOR
+weight_term clause LEFT LEFT_FLOOR LEFT_DEBIT RIGHT RIGHT_FLOOR RIGHT_DEBIT
+weight_term projection FLOOR WIDTH SITE...
+weight_term markers ANCHOR ANCHOR_FLOOR FLOOR WIDTH SITE...
+weight_term triangle SITE1 SITE2 SITE3
+weight_term component EXCESS COUNT BLOCK...
+weight_pick SLATE ROW NUMERATOR DENOMINATOR
+weight_dual SITE NUMERATOR DENOMINATOR
+weight_parity MODULUS ROW MULTIPLIER
+```
+
+Explicit terms define the weighted portfolio. Without `weight_pick`, the
+command chooses an allocation from the checked terms. Supplied picks
+use positive rational weights, slate IDs starting at zero with no gaps,
+and increasing row IDs within each slate. Dual prices use positive
+rationals in increasing site order. Congruence rows use one modulus of
+at least two, increasing row IDs and nonzero signed multipliers. Both
+dual and congruence directives require supplied picks. The exact checker
+reports an arithmetic error if the reduced ratios exceed its 64-bit
+numerator or denominator representation.
+
+### Version-1 proof plans
+
+A plan headed `topology_certify_plan 1` selects the legacy certification
+path and receipt format. `complement` can span multiple directive lines.
+The retained projection uses the other original coordinates. `block` and
+`split` apply to the complementary domain when supplied and the full
+original domain otherwise. Each `block` uses two to four disjoint original
+columns. Each split request is checked under its target against the
+preceding rounds. Sites and rounds are one-based.
+
+```text
+topology_certify_plan 1
+complement 7 11 19 23
+block 3 7 11 19
+split 1 23
+```
+
+A version-1 plan containing only `count_block` directives uses the
+supplied disjoint partition after intake and attainment. Each block has
+two to 32 original coordinates. Unlisted coordinates receive their
+individual floors.
+
+```text
+topology_certify_plan 1
+count_block 5 3 7 11 19 23
+count_block 3 4 8 12
+```
+
+## Replay a certification receipt
+
+Save the result rows from `topology_certify` through
+`topology_certify_end`. They pin the observation and reference hashes, the
+Source selection and any checked literal witness, the optional plan, and
+the charged checkpoints. The verifier dispatches version-1 and version-2
+receipts. Pass the original Source and its text identifier, and pass the
+original witness and plan when applicable.
+
+```sh
+python3 -B tests/topology_certify/replay.py certificate.stdout /path/to/source.pb \
+  --source-name source --witness /path/to/witness.pb --plan proof.plan
+```
+
+For machine sessions, concatenate a request's data frames to recover its
+normal result rows and retain the complete receipt through the end row.
+[Machine-session protocol](MACHINE-SESSION.md)
+
+The checker prints `VERIFIED` with checked endpoints and exits 0 on
+success. `INVALID` exits 2 for a malformed or contradicted receipt.
+`UNRESOLVED` exits 3 with independently checked endpoints when the
+verifier lacks allowance or evidence for a remaining claim. Its
+`--work` is separate from the REPL work budget. [Replay checker](tests/topology_certify/replay.py)
+
+## Legacy quick bound
+
 ```text
 load(source, "/path/to/source.pb");
 load(witness, "/path/to/witness.pb");
@@ -53,82 +228,3 @@ Lengths, counts and coordinates use little-endian 64-bit integers. Weighted
 cover version 1 orders groups by descending weight, then by their smallest
 original coordinate. It uses witnessed conflict edges for a capacity bound
 and weighted coloring to bound unexplored compatibility cliques.
-
-## Score-only global certification
-
-```text
-topology_certify(source, 2000000000, 268435456);
-topology_certify(source, witness, 2000000000, 268435456, 10000);
-topology_certify(source, witness, 2000000000, 268435456, "proof.plan");
-```
-
-The private `topology_certify` query keeps the same original observation
-and scoring contract. It can obtain a checked upper bound by verifying
-one complete derivation of the loaded Source, even when the Source chart
-is interrupted. A literal `witness` can supply another upper bound. With
-a checked witness on a large Source, the command spends the remaining
-allowance on the global proof. An exact small Hamming connector solve can
-establish attainment directly.
-The command saves compact proof records and publishes no tree object or
-file. The [certification plan](TOPOLOGY-CERTIFICATION-PLAN.md) gives the
-proof scope and acceptance controls.
-
-The proof combines full-basis connector and column floors, tries a bounded
-portfolio of disjoint column projections, and checks whether the current
-target forces shared splits. Every reported bound covers all topologies
-on the original observations. Source derivations provide feasible scores.
-The Source can include candidate connector alternatives from upstream.
-
-Automatic certification also searches for disjoint blocks of original
-coordinates. It counts distinct projected observations and the unseen
-vertices needed to connect their one-step components. It charges an extra
-change for disjoint pairs of blocks whose required splits are incompatible.
-Exact conditional connector charts can add a change when all minimum
-contact covers fail to connect. A checked Source derivation or literal
-witness orders the conditional work by block score headroom.
-
-`WORK` and `BYTES` bound charged operations and peak owned storage. The
-optional `MILLIS` sets a monotonic deadline. The chart and proof phases
-share the allowance. `stop` describes the request's outcome, and
-`stage_stop` and `limited_phase` identify the last limited phase even
-when other phases continued. A bounded result can have one or both
-endpoints available. A closed result reports `status=optimal` and
-`globally_optimal=1`. Read `ua_available` before using `actual_ua`.
-
-The optional plan file specifies proof proposals in whitespace-separated
-text. Blank lines and `#` comments are allowed. Each coordinate and round
-is one-based. `complement` can span multiple directive lines. The retained
-projection uses the other original coordinates. Blocks and split proposals
-apply to this complementary domain or to the full input when no complement
-was supplied. Each block contains two to four original columns and blocks
-must be disjoint.
-Every split request is checked against the preceding rounds under the
-current target. Use `count_block` for the whole-input disjoint partition
-proof with two to 32 original coordinates per block. Unlisted coordinates
-receive their individual floors. A plan containing only `count_block`
-directives runs the supplied disjoint partition after intake and attainment.
-Combining directives also runs the other requested proofs, and the final
-bracket uses the strongest independently certified floor.
-
-```text
-topology_certify_plan 1
-complement 7 11 19 23
-block 3 7 11 19
-split 1 23
-```
-
-```text
-topology_certify_plan 1
-count_block 5 3 7 11 19 23
-count_block 3 4 8 12
-```
-
-Keep the machine rows from `topology_certify` through
-`topology_certify_end`. They pin the observation and reference hashes, the
-Source selection and any checked literal witness, the optional plan, and
-the charged checkpoints. Pair, connector, block, split, and branch rows
-carry the original proof domains. The independent replay checker takes the
-saved receipt and its pinned native Source. Supply the literal witness and
-plan with `--witness` and `--plan` when applicable. It reports an unresolved
-replay if its own allowance is too small to verify the claimed bound.
-[Replay checker](tests/topology_certify/replay.py)

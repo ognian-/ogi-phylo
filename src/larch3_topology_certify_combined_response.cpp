@@ -1,0 +1,222 @@
+#include "larch3_topology_certify_combined.hpp"
+
+#include <ogi/io/stdio_row.hpp>
+
+namespace matsen::larch3 {
+namespace {
+struct field { const char* name; uint64_t value; };
+
+template<size_t N>
+bool emit(FILE* output, const char* tag, const char* name, const field (&fields)[N]) noexcept {
+  ogi::io::stdio_row row{output};
+  if (!row.begin(tag, name)) return false;
+  for (const auto& entry : fields)
+    if (!row.u64(entry.name, entry.value)) return false;
+  return row.finish();
+}
+
+bool write_structure(FILE* output, const char* name, size_t words,
+                     const topology_certify_combined& proof) noexcept {
+  const auto& structure = proof.structure;
+  const auto cuts = structure.cuts.size() / words;
+  for (size_t i = 0; i < structure.blocks.size(); ++i) {
+    const auto& b = structure.blocks[i];
+    if (!emit(output, "topology_certify_structural_block", name, {
+          {"ordinal",i},{"width",b.block.count},{"lower",b.lower},{"distinct",b.distinct},
+          {"components",b.components},{"count_floor",b.count_floor},{"metric_floor",b.metric_floor},
+          {"network_exclusions",b.network_exclusions}})) return false;
+    for (size_t j = 0; j < b.block.count; ++j)
+      if (!emit(output, "topology_certify_structural_site", name,
+                {{"block",i},{"ordinal",j},{"site",b.block.sites[j]}})) return false;
+  }
+  for (size_t i = 0; i < structure.ranks.size(); ++i) {
+    const auto& row = structure.ranks[i];
+    if (!emit(output, "topology_certify_structural_rank", name,
+              {{"ordinal",i},{"left",row.left},{"right",row.right},{"rank",row.rank}})) return false;
+  }
+  for (size_t i = 0; i < structure.clauses.size(); ++i) {
+    const auto& row = structure.clauses[i];
+    if (!emit(output, "topology_certify_structural_clause", name, {
+          {"ordinal",i},{"rule",uint64_t(row.rule)},{"left",row.left},{"right",row.right},
+          {"left_debit",row.left_debit},{"right_debit",row.right_debit},
+          {"left_cut",row.left_cut == SIZE_MAX ? cuts : row.left_cut},
+          {"right_cut",row.right_cut == SIZE_MAX ? cuts : row.right_cut}})) return false;
+  }
+  for (size_t i = 0; i < cuts; ++i)
+    for (size_t j = 0; j < words; ++j)
+      if (!emit(output, "topology_certify_structural_cut", name,
+                {{"cut",i},{"word",j},{"mask",structure.cuts[i*words+j]}})) return false;
+  if (!proof.surplus_sealed) return true;
+  const auto& result = proof.surplus;
+  for (size_t i = 0; i < result.allocation.size(); ++i)
+    if (!emit(output, "topology_certify_structural_allocation", name,
+              {{"block",i},{"value",result.allocation[i]}})) return false;
+  if (!result.report.bindings_complete) return true;
+  for (size_t i = 0; i < result.ranges.size(); ++i) {
+    const auto& interval = result.ranges[i];
+    for (size_t j = 0; j < interval.count; ++j)
+      if (!emit(output, "topology_certify_structural_binding", name,
+                {{"block",i},{"ordinal",j},{"value",result.binding_values[interval.offset+j]}})) return false;
+  }
+  return true;
+}
+
+bool write_weighted(FILE* output, const char* name, const topology_weighted_certificate& proof) noexcept {
+  const auto& bank = proof.bank;
+  for (size_t i = 0; i < bank.rows.size(); ++i) {
+    const auto& row = bank.rows[i];
+    if (!emit(output, "topology_certify_weight_row", name, {
+          {"ordinal",i},{"count",row.count},{"kind",uint64_t(row.kind)},{"left",row.left},{"right",row.right},
+          {"witness",row.witness},{"numerator",row.excess.numerator},{"denominator",row.excess.denominator}})) return false;
+    for (size_t j = 0; j < row.count; ++j) {
+      const auto& entry = bank.coordinates[row.first+j];
+      if (!emit(output, "topology_certify_weight_site", name, {
+            {"row",i},{"ordinal",j},{"site",entry.site},{"numerator",entry.factor.numerator},
+            {"denominator",entry.factor.denominator}})) return false;
+    }
+    if (row.kind == topology_weight_kind::markers) {
+      for (size_t j = 0; j < row.witness; ++j)
+        if (!emit(output, "topology_certify_weight_marker", name,
+                  {{"row",i},{"ordinal",j},{"site",bank.marker_sites[row.right+j]}})) return false;
+    }
+    if (row.kind == topology_weight_kind::component) {
+      for (size_t j = 0; j < row.right; ++j)
+        if (!emit(output, "topology_certify_weight_component", name,
+                  {{"row",i},{"ordinal",j},{"block",bank.component_blocks[row.left+j]}})) return false;
+    }
+  }
+  for (size_t i = 0; i < proof.selected.size(); ++i) {
+    const auto& pick = proof.selected[i];
+    if (!emit(output, "topology_certify_weight_selection", name, {
+          {"ordinal",i},{"row",pick.row},{"numerator",pick.weight.numerator},
+          {"denominator",pick.weight.denominator}})) return false;
+  }
+  for (size_t i = 0; i < proof.dual_prices.size(); ++i) {
+    const auto& price = proof.dual_prices[i];
+    if (!emit(output, "topology_certify_weight_dual", name, {
+          {"ordinal",i},{"site",i+1},{"numerator",price.numerator},{"denominator",price.denominator}})) return false;
+  }
+  for (size_t i = 0; i < proof.parity_slates.size(); ++i) {
+    const auto& slate = proof.parity_slates[i];
+    for (size_t j = 0; j < slate.size; ++j) {
+      const auto& pick = proof.parity_picks[slate.first+j];
+      if (!emit(output, "topology_certify_weight_bank", name, {
+            {"bank",i},{"ordinal",j},{"row",pick.row},{"numerator",pick.weight.numerator},
+            {"denominator",pick.weight.denominator}})) return false;
+    }
+  }
+  for (size_t i = 0; i < proof.parity_equations.size(); ++i) {
+    const auto& part = proof.parity_equations[i];
+    ogi::io::stdio_row row{output};
+    if (!row.begin("topology_certify_weight_congruence",name) || !row.u64("ordinal",i) ||
+        !row.u64("row",part.row) || fprintf(output," multiplier=%lld",static_cast<long long>(part.multiplier)) < 0 ||
+        !row.finish()) return false;
+  }
+  return true;
+}
+
+bool write_cutoff(FILE* output, const char* name, size_t attempt,
+                  const topology_certify_detail::topology_reprice_result& result) noexcept {
+  const size_t words = result.words;
+  if (!words) return false;
+  if (!emit(output, "topology_certify_reprice", name, {
+        {"ordinal",attempt},{"target",result.cutoff},{"lower",result.lower},{"scope_lower",result.scope_lower},
+        {"cases",result.cases.size()},{"cuts",result.cuts.size()/words},{"checks",result.checks},
+        {"required",result.required.size()/words},{"forbidden",result.forbidden.size()/words},
+        {"rounds",result.rounds},{"complete",result.complete},{"excluded",result.excluded},
+        {"partition_prices",result.partition_prices},{"weighted_prices",result.weighted_prices},
+        {"palette_prices",result.palette_prices},{"network_checks",result.network_checks},
+        {"catalogues",result.catalogues.size()}})) return false;
+  for (size_t i = 0; i < result.cases.size(); ++i) {
+    const auto& row = result.cases[i];
+    if (!emit(output, "topology_certify_reprice_case", name, {
+          {"attempt",attempt},{"ordinal",i},{"site",row.site},{"cut",row.cut_offset/words},
+          {"present_lower",row.present_lower},{"omitted_lower",row.omitted_lower},
+          {"prior_required",row.prior_required},{"prior_forbidden",row.prior_forbidden},
+          {"palettes",row.palettes},{"prior_catalogues",row.prior_catalogues},
+          {"admitted",uint64_t(row.admitted)}})) return false;
+  }
+  for (size_t i = 0; i < result.cuts.size()/words; ++i)
+    for (size_t j = 0; j < words; ++j)
+      if (!emit(output, "topology_certify_reprice_cut", name,
+                {{"attempt",attempt},{"cut",i},{"word",j},{"mask",result.cuts[i*words+j]}})) return false;
+  for (size_t i = 0; i < result.catalogues.size(); ++i) {
+    const auto& row = result.catalogues[i];
+    if (!emit(output, "topology_certify_reprice_catalogue", name, {
+          {"attempt",attempt},{"ordinal",i},{"block",row.block},{"prior_required",row.prior_required},
+          {"prior_forbidden",row.prior_forbidden},{"lower",row.lower},
+          {"exact_graphs",row.exact_graphs},{"next_graphs",row.next_graphs}})) return false;
+  }
+  return true;
+}
+
+} // namespace
+
+bool write_topology_combined_header(ogi::io::stdio_row& row, const topology_certify_combined& proof,
+                                    size_t words) noexcept {
+  const auto& bank = proof.structure;
+  const auto& surplus = proof.surplus.report;
+  const auto& weighted = proof.weighted_report;
+  const auto& weight = proof.weighted;
+  const bool s = proof.structure_sealed, t = proof.surplus_sealed, w = proof.weighted_sealed;
+  const field values[]{
+    {"structural_rows",s ? bank.blocks.size() : 0},{"structural_rank_rows",s ? bank.ranks.size() : 0},
+    {"structural_clause_rows",s ? bank.clauses.size() : 0},{"structural_cut_rows",s ? bank.cuts.size()/words : 0},
+    {"structural_intrinsic",s ? bank.intrinsic : 0},{"structural_lower",t ? surplus.lower : s ? bank.intrinsic : 0},
+    {"structural_complete",s && bank.complete},{"structural_exact",t && surplus.exact},
+    {"structural_rank_complete",s && bank.rank_screen_complete},
+    {"structural_split_complete",s && bank.split_screen_complete},
+    {"structural_network_complete",s && bank.network_screen_complete},
+    {"structure_pairs",bank.pairs_examined},{"structure_split_cases",bank.split_cases_examined},
+    {"structure_catalogues",bank.catalogues_examined},
+    {"structural_allocation_available",t && surplus.allocation_available},
+    {"structural_allocation_rows",t ? proof.surplus.allocation.size() : 0},
+    {"structural_allocation_score",t && surplus.allocation_available ? surplus.allocation_score : 0},
+    {"structural_binding_complete",t && surplus.bindings_complete},
+    {"structural_binding_rows",t && surplus.bindings_complete ? proof.surplus.binding_values.size() : 0},
+    {"structural_relaxation_twice",t ? surplus.root_relaxation_twice : 0},
+    {"surplus_nodes",surplus.nodes},{"surplus_flow_calls",surplus.flow_calls},
+    {"repartition_screened",proof.partition.screened},{"repartition_scored",proof.partition.scored},
+    {"repartition_swaps",proof.partition.swaps},{"repartition_merges",proof.partition.merges},
+    {"repartition_cycles",proof.partition.cycles},{"repartition_complete",proof.partition.complete},
+    {"weight_rows",w ? weight.bank.rows.size() : 0},{"weight_selection_rows",w ? weight.selected.size() : 0},
+    {"weight_marker_rows",w ? weight.bank.marker_sites.size() : 0},
+    {"weight_component_rows",w ? weight.bank.component_blocks.size() : 0},
+    {"weight_dual_rows",w ? weight.dual_prices.size() : 0},{"weight_bank_rows",w ? weight.parity_picks.size() : 0},
+    {"weight_congruence_rows",w ? weight.parity_equations.size() : 0},
+    {"weighted_lower",w ? weighted.lower : 0},{"weighted_numerator",w ? weighted.rational.numerator : 0},
+    {"weighted_denominator",w ? weighted.rational.denominator : 1},{"weighted_complete",w && weighted.complete},
+    {"weighted_optimal",w && weighted.portfolio_optimal},
+    {"weighted_dual_numerator",w && weighted.dual_available ? weighted.dual.numerator : 0},
+    {"weighted_dual_denominator",w && weighted.dual_available ? weighted.dual.denominator : 1},
+    {"weight_modulus",w ? weight.parity_modulus : 0},{"weight_excluded_score",w ? weight.parity_target : 0},
+    {"reprice_rows",proof.cutoff_rows},{"refinement_rows",proof.refinement_sealed}
+  };
+  for (const auto& entry : values)
+    if (!row.u64(entry.name, entry.value)) return false;
+  return true;
+}
+
+bool write_topology_combined_rows(FILE* output, const char* source, const topology_certify_combined& proof,
+                                  size_t words) noexcept {
+  if (proof.structure_sealed && !write_structure(output, source, words, proof)) return false;
+  if (proof.weighted_sealed && !write_weighted(output, source, proof.weighted)) return false;
+  if (proof.cutoff_rows && !write_cutoff(output, source, 0, proof.cutoff)) return false;
+  if (proof.cutoff_rows > 1 && !write_cutoff(output, source, 1, proof.next_cutoff)) return false;
+  if (proof.refinement_sealed) {
+    const auto& r = proof.refinement;
+    ogi::io::stdio_row row{output};
+    if (!row.begin("topology_certify_refinement",source) ||
+        fprintf(output," scope=%s",proof.refinement_scope == 1 ? "legacy" : "reprice") < 0 ||
+        !row.u64("ordinal",0) || !row.u64("attempt",proof.refinement_scope > 1 ? proof.refinement_scope-2 : 0) ||
+        !row.u64("target",proof.refinement_target) || !row.u64("minimum",r.minimum) ||
+        !row.u64("possible",r.possible) || !row.u64("tested",r.tested) || !row.u64("feasible",r.feasible) ||
+        !row.u64("maximum_arity",r.maximum_arity) || !row.u64("active_columns",r.active_columns) ||
+        !row.u64("complete",r.complete) || !row.u64("minimum_available",r.minimum_available) ||
+        !row.u64("possible_available",r.possible_available) || !row.u64("target_excluded",r.target_excluded) ||
+        !row.finish()) return false;
+  }
+  return true;
+}
+
+} // namespace matsen::larch3

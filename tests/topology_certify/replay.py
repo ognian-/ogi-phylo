@@ -463,7 +463,7 @@ class ConflictCover:
                         self.conflicts[neighbor] |= 1 << group
         self.memo = {}
 
-    def minimum(self, weights):
+    def minimum(self, weights, goal=None):
         key = tuple(weights)
         if key in self.memo:
             return self.memo[key]
@@ -503,7 +503,7 @@ class ConflictCover:
                     retire(neighbor)
         best = 0
 
-        def search(available, selected):
+        def search(available, selected, maximum):
             nonlocal best
             self.work.take()
             best = max(best, selected)
@@ -520,13 +520,15 @@ class ConflictCover:
                     color &= self.conflicts[vertex]
                 prefix += largest
             for bit, vertex, ceiling in reversed(order):
-                if selected + ceiling <= best:
+                if selected + ceiling <= max(best, maximum):
                     break
-                search(available & ~(bit | self.conflicts[vertex]), selected + weights[vertex])
+                search(available & ~(bit | self.conflicts[vertex]), selected + weights[vertex], maximum)
                 available ^= bit
 
         try:
             while pending:
+                if goal is not None and debit >= goal:
+                    return debit
                 self.work.take()
                 first = pending & -pending
                 queue = component = first
@@ -544,11 +546,16 @@ class ConflictCover:
                     queue |= unseen
                 if component != first:
                     best = 0
-                    search(component, 0)
-                    debit += weight - best
+                    # The verifier needs a sufficient cover debit. Once the
+                    # remaining independent-set ceiling pays it, further
+                    # exact selection within this component is unnecessary.
+                    maximum = max(0, weight - (goal - debit)) if goal is not None else 0
+                    search(component, 0, maximum)
+                    debit += weight - max(best, maximum)
         except RecursionError as exc:
             raise ReplayLimit("independent cover stack limit") from exc
-        self.memo[key] = debit
+        if goal is None:
+            self.memo[key] = debit
         return debit
 
 
@@ -582,7 +589,7 @@ def scaffold_floors(states, required, size, work):
     return output
 
 
-def mixed_floor(active, size, blocks, splits, rounds, cases, report, target, work, max_groups):
+def mixed_floor(active, size, blocks, splits, rounds, cases, report, target, work, max_groups, *, bounded_replay=False):
     require(len(blocks) == report["block_rows"] and len(splits) == report["split_rows"] and
             len(rounds) == report["round_rows"] and len(cases) == report.get("case_rows", 0), "torn mixed proof")
     if not report["available"]:
@@ -658,7 +665,8 @@ def mixed_floor(active, size, blocks, splits, rounds, cases, report, target, wor
         if stage is not None:
             require(stage["required"] == len(required) and stage["block_floor"] == block_cost and
                     stage["residual_floor"] == lower, "scaffold round accounting differs")
-            cover = graph.minimum(weights) if stage["cover_floor"] else 0
+            goal = stage["cover_floor"]
+            cover = graph.minimum(weights, goal if bounded_replay else None) if goal else 0
             require(stage["cover_floor"] <= cover and stage["conditional_floor"] == lower + block_cost + stage["cover_floor"],
                     "weighted conflict cover or conditional floor differs")
             verified = stage["conditional_floor"]
@@ -671,7 +679,8 @@ def mixed_floor(active, size, blocks, splits, rounds, cases, report, target, wor
             require(weight and weight == split["weight"] and split["omission_floor"] > target,
                     "forcing debit or omission threshold differs")
             if maximum_provable_omission < split["omission_floor"]:
-                maximum_provable_omission += graph.minimum(other)
+                goal = split["omission_floor"] - maximum_provable_omission
+                maximum_provable_omission += graph.minimum(other, goal if bounded_replay else None)
             require(split["omission_floor"] <= maximum_provable_omission, "forcing omission overstates its cover")
             if any(previous & clade not in (0, previous, clade) for previous in required):
                 certified = max(certified, target + 1)
@@ -690,7 +699,8 @@ def mixed_floor(active, size, blocks, splits, rounds, cases, report, target, wor
         clade, weight, omission, other = clade_omission(case["site"], parent, stage)
         require(weight and case["omission_floor"] <= target, "split case does not describe an open omission")
         if case["omission_floor"] > omission:
-            omission += graph.minimum(other)
+            goal = case["omission_floor"] - omission
+            omission += graph.minimum(other, goal if bounded_replay else None)
         require(case["omission_floor"] <= omission, "split omission case overstates its floor")
         if any(previous & clade not in (0, previous, clade) for previous in parent):
             presence = target + 1
@@ -698,7 +708,8 @@ def mixed_floor(active, size, blocks, splits, rounds, cases, report, target, wor
             residual_cost, blocks_cost, weights = terms(parent + [clade])
             presence = residual_cost + blocks_cost
             if case["presence_floor"] > presence:
-                presence += graph.minimum(weights)
+                goal = case["presence_floor"] - presence
+                presence += graph.minimum(weights, goal if bounded_replay else None)
         require(case["presence_floor"] <= presence and case["lower"] == min(case["presence_floor"], case["omission_floor"]),
                 "split case overstates one side or omits a side")
         certified = max(certified, case["lower"])
@@ -718,7 +729,12 @@ def verify(args):
              len(fields) >= 2 and fields[1] == args.source_name and fields[0].startswith("topology_certify")]
     require(frame and frame[0] == "topology_certify" and frame[-1] == "topology_certify_end", "unsealed receipt frame")
     header, rows = receipt(output, args.source_name)
-    require(header["accepted"] and header["proof_version"] == 1, "receipt is invalid or has an unsupported version")
+    require(header["accepted"] and header["proof_version"] in (1, 2), "receipt is invalid or has an unsupported version")
+    combined = None
+    if header["proof_version"] == 2:
+        from replay_combined import split_rows
+
+        combined = split_rows(rows)
     check_bracket(header, header["work_limit"], header["bytes_limit"])
     shape_proof_rows(rows)
     require(header["site_coordinate_base"] == 1 and header["leaf_rank_base"] == 0, "unexpected basis coordinate version")
@@ -734,8 +750,9 @@ def verify(args):
     expected_status = ("optimal" if header["globally_optimal"] else
                        "bounded" if header["lower_available"] or header["upper_available"] else "unavailable")
     require(header["status"] == expected_status, "bracket status differs from checked endpoint flags")
-    if header["plan_available"] and args.plan:
-        require(sha256(args.plan.read_bytes()).hexdigest() == header["plan_sha256"], "proof plan fingerprint differs")
+    if args.plan and (header["plan_available"] or combined is not None):
+        require(header["plan_available"] and sha256(args.plan.read_bytes()).hexdigest() == header["plan_sha256"],
+                "proof plan fingerprint differs")
     graph = native(args.source)
     choices = rows["topology_certify_choice"]
     selected = parse_tree(graph, choices if choices else None, header.get("source_sha256"))
@@ -822,7 +839,8 @@ def verify(args):
     try:
         if header["cover_floor"] and base + header["cover_floor"] > certified:
             graph_cover = ConflictCover(active, work, args.cover_groups)
-            require(header["cover_floor"] <= graph_cover.minimum(graph_cover.weight), "conflict cover exceeds exact replay")
+            goal = header["cover_floor"] if combined is not None else None
+            require(header["cover_floor"] <= graph_cover.minimum(graph_cover.weight, goal), "conflict cover exceeds exact replay")
             certified = max(certified, base + header["cover_floor"])
     except ReplayLimit as exc:
         unresolved.append(f"full weighted cover: {exc}")
@@ -849,6 +867,7 @@ def verify(args):
         except ReplayLimit as exc:
             unresolved.append(f"{domain} connector: {exc}")
 
+    checked_full_splits = []
     for domain, part, cutoff in (("full", active, budget_target),
                                  ("complement", {site: active[site] for site in complement if site in active},
                                   budget_target - retained_floor if budget_target is not None and retained_floor <= budget_target else None)):
@@ -864,11 +883,23 @@ def verify(args):
             continue
         try:
             floor = mixed_floor(part, len(basis) + 1, by_domain(rows, "block", domain), splits,
-                                by_domain(rows, "round", domain), cases, mixed, cutoff, work, args.cover_groups)
+                                by_domain(rows, "round", domain), cases, mixed, cutoff, work, args.cover_groups,
+                                bounded_replay=combined is not None)
             certified = max(certified, floor + (retained_floor if domain == "complement" else 0))
+            if domain == "full":
+                checked_full_splits = splits
         except ReplayLimit as exc:
             unresolved.append(f"{domain} mixed bound: {exc}")
+            if domain == "full":
+                checked_full_splits = None
 
+    if combined is not None:
+        from replay_combined import verify_combined
+
+        advanced_floor, open_stages = verify_combined(
+            header, combined, basis, reference, work, ReplayLimit, checked_full_splits, scaffold_floors, certified)
+        certified = max(certified, advanced_floor)
+        unresolved.extend(open_stages)
     if header["lower_available"] and header["lower_bound"] > certified:
         require(unresolved, "reported global lower endpoint has no independently replayed proof")
         unresolved.append(f"global floor {header['lower_bound']} exceeds independently replayed {certified}")

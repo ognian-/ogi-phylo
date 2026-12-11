@@ -450,7 +450,8 @@ def synthetic(executable, directory):
                      [declaration, "objects;", f"topology_certify(S,{work},{memory});", "objects;"], 0)
         result, _ = receipt(run.stdout)
         check_bracket(result, work, memory)
-        require(result["stop"] == f"{label}_limit" and not result["upper_available"], result)
+        require(result["proof_version"] == 2 and result["stop"] == f"{label}_limit" and
+                not result["upper_available"], result)
         check_no_publication(run.stdout)
 
     # Locate a censored run after feasible-score checking but before the full

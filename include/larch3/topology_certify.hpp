@@ -5,6 +5,7 @@
 namespace matsen {
 
 struct graph;
+namespace larch3 { struct topology_certify_combined; }
 
 struct topology_attainment_choice { uint64_t parent{}, group{}, edge{}; };
 struct topology_attainment {
@@ -84,7 +85,10 @@ struct topology_multiblock_certificate {
   explicit topology_multiblock_certificate(memory_budget& m) noexcept : blocks{m}, pairs{m} {}
 };
 
-enum class topology_certify_phase : uint8_t { intake, witness, chart, connectors, cheap, blocks, partition, multiblock, complete };
+enum class topology_certify_phase : uint8_t {
+  intake, witness, chart, connectors, cheap, blocks, partition, multiblock, complete,
+  repartition, structure, surplus, weighted, cutoff, refinement
+};
 enum class topology_incumbent_kind : uint8_t { none, source, witness, connector };
 
 struct topology_multiblock_report {
@@ -98,6 +102,8 @@ struct topology_stage_checkpoint {
   topology_certify_phase phase{};
   topology_bound_stop stop{};
   uint64_t before{}, limit{}, after{};
+  uint64_t elapsed_ns{}, peak_bytes{}, lower{};
+  bool lower_available{};
 };
 
 struct topology_certify_report {
@@ -108,9 +114,11 @@ struct topology_certify_report {
   topology_multiblock_report multiblock{};
   topology_certify_phase phase{topology_certify_phase::intake};
   topology_certify_phase limited_phase{topology_certify_phase::intake};
+  topology_certify_phase lower_phase{topology_certify_phase::intake};
   topology_bound_stop stage_stop{};
   topology_incumbent_kind incumbent{};
   uint64_t target{}, partition_trials{}, partition_lower{}, elapsed_ns{}, millis_limit{};
+  uint64_t first_floor_ns{}, intake_peak_bytes{};
   uint64_t chart_peak_bytes{}, source_generation{}, stage_work_stops{}, stage_memory_stops{}, plan_bytes{};
   ogi::sha256_digest plan_sha256{}, witness_sha256{};
   uint64_t witness_generation{};
@@ -125,6 +133,8 @@ struct topology_certify_certificate {
   buffer<topology_stage_checkpoint> stages;
   topology_mixed_certificate mixed, complement;
   topology_multiblock_certificate multiblock;
+  // Borrowed from the command for its execution and response lifetime.
+  larch3::topology_certify_combined* combined{};
   explicit topology_certify_certificate(memory_budget& m) noexcept
       : cheap{m}, choices{m}, packing{m}, retained_packing{m}, complement_sites{m}, trials{m}, stages{m},
         mixed{m}, complement{m}, multiblock{m} {}

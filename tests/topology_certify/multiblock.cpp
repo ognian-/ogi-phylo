@@ -1,5 +1,6 @@
 #include "../../src/topology_certify_connector_chart.hpp"
 #include "../../src/topology_certify_block_count.hpp"
+#include "../../src/topology_certify_block_partition.hpp"
 #include "../../src/topology_certify_multiblock.hpp"
 
 #include <stdio.h>
@@ -109,10 +110,80 @@ void full_width_projection() {
   CHECK(counted.names_to_row[0] == 1 && counted.names_to_row[1] == 0);
 }
 
+void repartition_ownership() {
+  // Together the two binary coordinates have four distinct rows including
+  // the reference. The merged block forces three changes, while the
+  // singleton floors only charge two.
+  static constexpr topology_bound_deviation left[]{{0, 2}, {2, 2}};
+  static constexpr topology_bound_deviation right[]{{1, 2}, {2, 2}};
+  static constexpr topology_bound_column columns[]{{left, 2, 1}, {right, 2, 1}};
+  constexpr topology_bound_input input{columns, 2, 3};
+  memory_budget memory{memory_bytes};
+  buffer<topology_projected_block> blocks{memory};
+  topology_bound_meter work{full_work};
+  topology_repartition_report report{};
+  error problem{};
+  CHECK(refine_topology_partition(input, nullptr, memory, work, blocks, report, problem));
+  CHECK(report.complete && report.available);
+  CHECK(report.initial_lower == 2 && report.lower == 3 && report.merges == 1 && report.scored);
+  CHECK(blocks.size() == 1 && blocks[0].count == 2);
+  CHECK(blocks[0].sites[0] != blocks[0].sites[1] && (blocks[0].sites[0] | blocks[0].sites[1]) == 3);
+
+  const auto sealed = blocks[0];
+  topology_bound_meter cap{0};
+  CHECK(!refine_topology_partition(input, nullptr, memory, cap, blocks, report, problem));
+  CHECK(cap.stop == topology_bound_stop::work_limit && !report.available && !report.complete);
+  CHECK(blocks.size() == 1 && blocks[0].count == 2 &&
+        blocks[0].sites[0] == sealed.sites[0] && blocks[0].sites[1] == sealed.sites[1]);
+
+  CHECK(blocks.push(sealed, problem));
+  topology_bound_meter duplicate{full_work};
+  CHECK(!refine_topology_partition(input, nullptr, memory, duplicate, blocks, report, problem));
+  CHECK(problem.code == errc::invalid_graph && !report.available && blocks.size() == 2);
+}
+
+void three_block_repartition() {
+  // The three pairs start at seven. Every single swap and block merge
+  // stays at or below seven. Cycling one coordinate through all three
+  // pairs reaches eight.
+  constexpr size_t leaves = 3, sites = 6;
+  constexpr char data[leaves][sites + 1]{"CCACCC", "CCCACA", "CACCAA"};
+  topology_bound_deviation rows[sites][leaves]{};
+  topology_bound_column columns[sites]{};
+  for (size_t site = 0; site < sites; ++site) {
+    auto& column = columns[site];
+    column.deviations = rows[site];
+    column.reference_mask = 1;
+    for (size_t leaf = 0; leaf < leaves; ++leaf)
+      if (data[leaf][site] == 'C') rows[site][column.size++] = {leaf, 2};
+  }
+  memory_budget memory{memory_bytes};
+  buffer<topology_projected_block> blocks{memory};
+  error problem{};
+  CHECK(blocks.push({{1, 2}, 2}, problem));
+  CHECK(blocks.push({{3, 4}, 2}, problem));
+  CHECK(blocks.push({{5, 6}, 2}, problem));
+  topology_bound_meter work{full_work};
+  topology_repartition_report report{};
+  CHECK(refine_topology_partition({columns, sites, leaves}, nullptr, memory, work, blocks, report, problem));
+  CHECK(report.complete && report.available && report.initial_lower == 7 && report.lower >= 8 && report.cycles);
+  unsigned owned{};
+  for (const auto& block : blocks) {
+    for (size_t i = 0; i < block.count; ++i) {
+      const auto site = block.sites[i];
+      CHECK(site >= 1 && site <= sites && !(owned & (1u << (site - 1))));
+      owned |= 1u << (site - 1);
+    }
+  }
+  CHECK(owned == (1u << sites) - 1);
+}
+
 } // namespace
 
 int main() {
   exact_connector_chart();
   bridge_composition();
   full_width_projection();
+  repartition_ownership();
+  three_block_repartition();
 }

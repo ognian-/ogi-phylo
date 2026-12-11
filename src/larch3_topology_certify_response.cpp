@@ -1,8 +1,12 @@
 #include "larch3_topology_certify_response.hpp"
+#include "larch3_topology_certify_combined.hpp"
 
 #include <ogi/io/stdio_row.hpp>
 
 namespace matsen::larch3 {
+bool write_topology_combined_header(ogi::io::stdio_row&, const topology_certify_combined&, size_t) noexcept;
+bool write_topology_combined_rows(FILE*, const char*, const topology_certify_combined&, size_t) noexcept;
+
 namespace {
 
 const char* phase_name(topology_certify_phase phase) noexcept {
@@ -16,6 +20,12 @@ const char* phase_name(topology_certify_phase phase) noexcept {
     case topology_certify_phase::partition: return "partition";
     case topology_certify_phase::multiblock: return "multiblock";
     case topology_certify_phase::complete: return "complete";
+    case topology_certify_phase::repartition: return "repartition";
+    case topology_certify_phase::structure: return "structure";
+    case topology_certify_phase::surplus: return "surplus";
+    case topology_certify_phase::weighted: return "weighted";
+    case topology_certify_phase::cutoff: return "cutoff";
+    case topology_certify_phase::refinement: return "refinement";
   }
   return "invalid";
 }
@@ -144,11 +154,14 @@ bool write_topology_certify_response(FILE* output,const char* source,const char*
       (optimal && bracket.lower_bound != bracket.upper_bound))) return false;
   const char* status = !accepted ? "invalid" : optimal ? "optimal" :
     lower_available || upper_available ? "bounded" : "unavailable";
+  const auto* combined = accepted && certificate.combined && certificate.combined->enabled
+                       ? certificate.combined : nullptr;
+  const size_t words = size_t(bracket.leaves / 64 + 1);
   ogi::io::stdio_row row{output};
   if (!row.begin("topology_certify",source) ||
       fprintf(output," scope=all_topologies scoring=unit_free_internal_fixed_reference_ua"
-        " proof_version=1 status=%s phase=%s stop=%s stage_stop=%s limited_phase=%s incumbent=%s",
-        status,phase_name(report.phase),accepted ? stop_name(bracket.stop) : "invalid",stop_name(report.stage_stop),
+        " proof_version=%u status=%s phase=%s stop=%s stage_stop=%s limited_phase=%s incumbent=%s",
+        combined ? 2u : 1u,status,phase_name(report.phase),accepted ? stop_name(bracket.stop) : "invalid",stop_name(report.stage_stop),
         report.stage_stop == topology_bound_stop::none ? "none" : phase_name(report.limited_phase),
         kind_name(accepted ? report.incumbent : topology_incumbent_kind::none)) < 0 ||
       (witness && fprintf(output," witness=%s",witness) < 0)) return false;
@@ -214,6 +227,9 @@ bool write_topology_certify_response(FILE* output,const char* source,const char*
     {"choice_rows",choice_rows},{"pair_rows",pair_rows},{"group_rows",group_rows},
     {"complement_site_rows",site_rows},{"trial_rows",trial_rows},{"stage_rows",stage_rows}
   };
+  if (combined && (!write_topology_combined_header(row,*combined,words) ||
+      !row.u64("first_floor_ns",report.first_floor_ns) || !row.u64("intake_peak_bytes",report.intake_peak_bytes) ||
+      fprintf(output," lower_phase=%s",phase_name(report.lower_phase)) < 0)) return false;
   if (!finish_fields(row,values)) return false;
   if (!accepted) return true;
 
@@ -253,6 +269,9 @@ bool write_topology_certify_response(FILE* output,const char* source,const char*
     ogi::io::stdio_row item{output};
     if (!item.begin("topology_certify_stage",source) ||
         fprintf(output," phase=%s stop=%s",phase_name(stage.phase),stop_name(stage.stop)) < 0) return false;
+    if (combined && (!item.u64("elapsed_ns",stage.elapsed_ns) || !item.u64("peak_bytes",stage.peak_bytes) ||
+                     !item.u64("lower_available",stage.lower_available) ||
+                     !item.u64("lower",stage.lower_available ? stage.lower : 0))) return false;
     const field entry[]{{"ordinal",i},{"before",stage.before},{"limit",stage.limit},{"after",stage.after}};
     if (!finish_fields(item,entry)) return false;
   }
@@ -281,6 +300,7 @@ bool write_topology_certify_response(FILE* output,const char* source,const char*
       {"right_first",pair.right_first},{"right_second",pair.right_second}};
     if (!item.begin("topology_certify_count_pair",source) || !finish_fields(item,entry)) return false;
   }
+  if (combined && !write_topology_combined_rows(output,source,*combined,words)) return false;
   ogi::io::stdio_row end{output};
   return end.begin("topology_certify_end",source) && end.u64("work",bracket.work) && end.finish();
 }

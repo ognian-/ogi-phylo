@@ -70,6 +70,13 @@ target_sources(ogi_phylo PRIVATE src/topology_certify_attainment.cpp src/topolog
 target_sources(ogi_phylo PRIVATE src/topology_certify_block_count.cpp src/topology_certify_block_partition.cpp
   src/topology_certify_block_splits.cpp src/topology_certify_block_witness.cpp
   src/topology_certify_connector_chart.cpp src/topology_certify_multiblock.cpp)
+if(NOT LARCH3_PUBLIC_RELEASE)
+  target_sources(ogi_phylo PRIVATE
+    src/topology_certify_structure.cpp src/topology_certify_structure_prices.cpp
+    src/topology_certify_network.cpp src/topology_certify_network_catalog.cpp src/topology_certify_network_decision.cpp
+    src/topology_certify_surplus.cpp src/topology_certify_weighted.cpp src/topology_certify_weighted_plan.cpp
+    src/topology_certify_reprice.cpp src/topology_certify_refinement.cpp)
+endif()
 target_sources(ogi_phylo PRIVATE src/chart_spr_guidance.cpp)
 target_sources(ogi_phylo PRIVATE src/chart_hot_clades.cpp)
 target_sources(ogi_phylo PRIVATE src/dag_witness_tension.cpp)
@@ -284,7 +291,8 @@ target_sources(ogi_larch3 PRIVATE src/larch3_score_histogram.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_native_chart_part.cpp src/larch3_native_chart_part_grammar.cpp src/larch3_native_chart_part_response.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_topology_bound.cpp src/larch3_topology_bound_grammar.cpp
     src/larch3_topology_bound_response.cpp)
-  target_sources(ogi_larch3 PRIVATE src/larch3_topology_certify.cpp src/topology_certify_plan.cpp
+  target_sources(ogi_larch3 PRIVATE src/larch3_topology_certify.cpp src/larch3_topology_certify_combined.cpp
+    src/larch3_topology_certify_combined_response.cpp src/topology_certify_plan.cpp
     src/larch3_topology_certify_grammar.cpp src/larch3_topology_certify_response.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_native_chart_context.cpp src/larch3_native_chart_context_grammar.cpp src/larch3_native_chart_context_response.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_native_chart_portfolio.cpp src/larch3_native_chart_portfolio_grammar.cpp src/larch3_native_chart_portfolio_response.cpp)
@@ -2422,12 +2430,24 @@ if(BUILD_TESTING)
   add_executable(test_topology_certify_multiblock tests/topology_certify/multiblock.cpp)
   target_link_libraries(test_topology_certify_multiblock PRIVATE ogi_phylo)
   add_test(NAME TopologyCertify_Multiblock COMMAND test_topology_certify_multiblock)
+  foreach(proof IN ITEMS network surplus weighted refinement structure reprice)
+    add_executable(test_topology_certify_${proof} tests/topology_certify/${proof}.cpp)
+    target_link_libraries(test_topology_certify_${proof} PRIVATE ogi_phylo)
+    add_test(NAME TopologyCertify_${proof} COMMAND test_topology_certify_${proof})
+  endforeach()
   if(LARCH3_BUILD_LARCH3)
     include(tests/larch3_plateau/registration.cmake)
     add_test(NAME TopologyBound_REPL COMMAND "${Python3_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_bound/repl.py" "$<TARGET_FILE:larch3>")
     add_test(NAME Larch3_TopologyCertify COMMAND "${Python3_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/repl.py" "$<TARGET_FILE:larch3>")
+    set(topology_session_test_arg)
+    if(LARCH3_HAVE_FOPENCOOKIE)
+      set(topology_session_test_arg --machine-session)
+    endif()
+    add_test(NAME TopologyCertify_Combined_REPL COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/combined_repl.py" "$<TARGET_FILE:larch3>"
+      ${topology_session_test_arg})
     add_executable(test_plateau_regions tests/native_context_search/plateau_regions.cpp)
     target_link_libraries(test_plateau_regions PRIVATE ogi_larch3)
     add_test(NAME PlateauRegions_Original COMMAND test_plateau_regions)

@@ -89,6 +89,16 @@ class memory_budget {
   uint64_t limit() const noexcept { return limit_; }
   uint64_t current() const noexcept { return current_; }
   uint64_t peak() const noexcept { return peak_; }
+  uint64_t begin_peak_window() noexcept {
+    const auto previous = peak_;
+    peak_ = current_;
+    return previous;
+  }
+  uint64_t end_peak_window(uint64_t previous) noexcept {
+    const auto window = peak_;
+    if (previous > peak_) peak_ = previous;
+    return window;
+  }
   uint64_t allocation_count() const noexcept { return allocations_; }
   uint64_t tracked_copy_bytes() const noexcept { return copied_; }
   // Opt-in temporary workspace accounting, including allocation headers and
