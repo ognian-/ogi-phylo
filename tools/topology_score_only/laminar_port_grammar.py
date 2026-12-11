@@ -36,6 +36,7 @@ class PortMetrics:
     factor_trees: int = 0
     factor_rejected_positive: int = 0
     factor_rejected_required: int = 0
+    factor_rejected_unnamed: int = 0
     spanning_trees: int = 0
     rejected_unnamed: int = 0
     rejected_required: int = 0
@@ -464,18 +465,40 @@ def _factor_boundary(graph, edges, vertices, work):
     return tuple(groups), root
 
 
-def _factor_trees(graph, edges, grammar, required, forbidden, work, trial_limit):
+def _iter_factor_trees(graph, edges, grammar, required, forbidden, work, trial_limit, internal=()):
     vertices = sorted({vertex for edge in edges for vertex in edge})
     local_ids = {vertex: at for at, vertex in enumerate(vertices)}
-    groups, root = _factor_boundary(graph, edges, vertices, work)
     needed = len(vertices) - 1
     grammar.metrics.largest_factor_vertices = max(grammar.metrics.largest_factor_vertices, len(vertices))
-    permitted = []
-    for chosen in combinations(edges, needed):
+    fixed = set()
+    for vertex in internal:
+        work.take(len(edges))
+        incident = tuple(edge for edge in edges if vertex in edge)
+        if len(incident) < 2:
+            return
+        if len(incident) == 2:
+            fixed.update(incident)
+    if len(fixed) > needed:
+        return
+    other = tuple(edge for edge in edges if edge not in fixed)
+    groups, root = _factor_boundary(graph, edges, vertices, work)
+    for free in combinations(other, needed - len(fixed)):
         if grammar.metrics.edge_subsets == trial_limit:
             raise PortLimit('trial_cap')
-        work.take(1 + len(chosen))
+        work.take(1 + needed)
         grammar.metrics.edge_subsets += 1
+        chosen = tuple(sorted((*fixed, *free))) if fixed else free
+        if internal:
+            work.take(len(chosen) + len(internal))
+            degree = dict.fromkeys(internal, 0)
+            for first, second in chosen:
+                if first in degree:
+                    degree[first] += 1
+                if second in degree:
+                    degree[second] += 1
+            if min(degree.values()) < 2:
+                grammar.metrics.factor_rejected_unnamed += 1
+                continue
         parent = {vertex: vertex for vertex in vertices}
 
         def find(vertex):
@@ -502,8 +525,7 @@ def _factor_trees(graph, edges, grammar, required, forbidden, work, trial_limit)
                 if any(_cross(cut, side) for cut in required for side in sides):
                     grammar.metrics.factor_rejected_required += 1
                     continue
-            permitted.append(chosen)
-    return tuple(permitted)
+            yield chosen
 
 
 def compile_network_languages(graphs, required, forbidden, work, *, trial_limit=25_000,
@@ -548,7 +570,7 @@ def compile_network_languages(graphs, required, forbidden, work, *, trial_limit=
             grammar.metrics.factors += len(factors)
             span = []
             for edges in sorted(factors, key=lambda edges: (len(edges), edges)):
-                choices = _factor_trees(graph, edges, grammar, required, forbidden, work, trial_limit)
+                choices = tuple(_iter_factor_trees(graph, edges, grammar, required, forbidden, work, trial_limit))
                 span.append(choices)
                 if not choices:
                     break

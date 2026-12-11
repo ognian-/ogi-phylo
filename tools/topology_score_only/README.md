@@ -8,6 +8,49 @@ binary refinements of a chosen scaffold. It keeps numerical responses without
 storing reconstruction choices. A scaffold chosen from the DAG supplies
 conditional scope. Global proof stages establish any universal constraints.
 
+## Replay the latest cutoff proofs
+
+Native `topology_certify` emits the Source receipt, its checked interval and
+the cutoff scope it proved. The private tools below independently replay that
+receipt and use it to start additional proof steps. Use the same Source file
+that the receipt names. Each tool writes a fresh receipt. A cutoff exclusion
+establishes an unrestricted lower bound of at least one above the tested
+score. A work or size cap can leave the cutoff open.
+
+These commands use the pinned Source and native receipt for the dataset on
+each row. Set `proof` to an external output directory before running them
+from the repository root.
+
+```sh
+tools=tools/topology_score_only
+# d2
+python3 -B "$tools/cutoff_one_spend.py" "$receipt" "$source" "$proof/d2.json" \
+  --cutoff 489 --lock 265,532 --lock 427,780
+# d3 or d4
+python3 -B "$tools/cutoff_residual_caps.py" "$receipt" "$source" 7770 "$proof/d3.json"
+python3 -B "$tools/cutoff_residual_caps.py" "$receipt" "$source" 10564 "$proof/d4.json" \
+  --residual-probes 150
+# d7 or d8
+python3 -B "$tools/cutoff_split_propagation.py" "$receipt" "$source" 4198 "$proof/d7.json" --pairs 0
+python3 -B "$tools/cutoff_split_propagation.py" "$receipt" "$source" 2210 "$proof/d8.json"
+# d10
+python3 -B "$tools/laminar_branch_cutoff.py" "$receipt" "$source" 603 "$proof/d10.json" \
+  --block 7 --prior-cutoff 602 --joint-cover --skip-shared-cover
+# Startmat with its separately pinned upper-bound witness
+python3 -B "$tools/cutoff_complement_components.py" "$receipt" "$source" "$proof/startmat.json" \
+  --witness "$witness"
+```
+
+The d2 proof enumerates the owner of the last available change and uses
+required clades to fix repeated named attachments in the final connector
+test. D3 and d4 infer necessary splits from the residual threshold graph.
+D7 and d8 price the checked scope and then optional paired binary split
+cases. D10 composes complete projected arrangement covers with an exact
+search over the named attachment constraints. Startmat independently
+rechecks the original disjoint column split and improves the complementary
+component charges. The recorded inputs, endpoints, caps and timings are
+linked from the [research frontier](RESEARCH-FRONTIER.md).
+
 ## Reproduce the d1 baseline
 
 Set `control` to the directory containing the DAG-only `d1.l3` and `d1.stdout`

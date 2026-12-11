@@ -8,12 +8,20 @@ repeat allocations. Equal genotype occurrences have separate node IDs and
 no mutual unit edge. Each named observation chooses one zero attachment to
 an occurrence of its own genotype.
 
-A cap leaves the affected score open. At the caller's option, exact minimum
-distinct supports can use the existing observed-allele normal form. It
-preserves the possible named topology and its score: replacing an absent
-allele cannot raise any edge cost. A collapse in the distinct quotient
-would give a connected graph with fewer than floor + 1 vertices, contradicting
-the minimum. No normalization is used on nonminimum distinct supports.
+A cap leaves the affected score open. Minimum-score mode keeps only
+states observed in named terminals or the fixed reference. For each
+coordinate, replacing every unobserved state by one observed state is
+nonexpansive and preserves the observations. A minimum assignment of a
+fixed named topology therefore has an observed-state assignment of the
+same score. Subdividing its unit changes needs only those states.
+
+At the intrinsic floor no literal support uses an unobserved state.
+Choose any path in a realizing spanning tree from an unobserved state
+to an observed state in that coordinate. Replace all unobserved states
+by the first observed state on the path. This makes its entering step
+free and contradicts the floor. The observed-state floor archive is
+therefore also complete for both above-floor search modes.
+
 """
 
 from collections import Counter
@@ -23,8 +31,8 @@ from itertools import combinations_with_replacement
 from math import floor as rational_floor
 
 from connector_signatures import SearchLimit, floor_networks
-from exact_connectors import (ConnectorTrial, VertexLimit, contracted_graph, cutoff_catalog,
-                              neighbors, observed_components)
+from exact_connectors import (ConnectorTrial, VertexLimit, axes_for, contracted_graph,
+                              cutoff_catalog, neighbors, observed_components)
 from near_floor_signatures import enumerate_distinct
 from replay import ReplayLimit
 from signature_case_proof import Network
@@ -245,6 +253,7 @@ class ScoreCases:
     families: tuple[AttachmentFamily, ...]
     work: int
     explicit_placements: bool
+    minimum_score: bool = False
 
 
 def _family(graph, extra, universe, score, work):
@@ -300,9 +309,29 @@ class _PrefixCounts(Counter):
         super().__setitem__(key, amount)
 
 
+def _augment_floor(observed, archive, axes, pool, vertex_limit, work):
+    """Stream distinct supports that are a floor support plus one leaf."""
+    for choice in archive:
+        support = observed | set(choice)
+        extras = set()
+        for row in sorted(support):
+            for peer in neighbors(row, axes, work):
+                if peer in support or peer in extras:
+                    continue
+                work.take()
+                if peer not in pool:
+                    if len(pool) == vertex_limit:
+                        raise VertexLimit
+                    pool.add(peer)
+                extras.add(peer)
+        for peer in sorted(extras):
+            work.take(1 + len(choice))
+            yield tuple(sorted((*choice, peer)))
+
+
 def _distinct(projected, width, unseen, minimum, work, *, vertex_limit, network_limit,
-              prefix_limit, component_limit, normalize_floor):
-    if unseen == minimum and normalize_floor:
+              prefix_limit, component_limit, observed_only, floor_archive):
+    if unseen == minimum and observed_only:
         catalogue = floor_networks(projected, width, len(projected) + unseen - 1, work,
                                    vertex_limit=vertex_limit, network_limit=network_limit,
                                    prefix_limit=prefix_limit, component_limit=component_limit,
@@ -311,11 +340,12 @@ def _distinct(projected, width, unseen, minimum, work, *, vertex_limit, network_
             raise SearchLimit(catalogue.reason)
         return catalogue.configurations
 
-    # Every allele belongs to the literal near-floor catalogue. The
-    # observed-allele relaxation need not preserve a nonminimal score.
-    axes = tuple((3 << shift, tuple(a << shift for a in range(4)))
-                 for shift in range(0, 2 * width, 2))
     observed = set(projected)
+    if observed_only:
+        axes = axes_for(observed, width, work)
+    else:
+        axes = tuple((3 << shift, tuple(a << shift for a in range(4)))
+                     for shift in range(0, 2 * width, 2))
     groups, owner = observed_components(observed, axes, work)
     if len(groups) > component_limit:
         raise SearchLimit('component_cap')
@@ -337,33 +367,47 @@ def _distinct(projected, width, unseen, minimum, work, *, vertex_limit, network_
     # unseen - minimum pruned vertices need to be recovered by shells.
     trial = ConnectorTrial(unseen)
     core = cutoff_catalog(observed, groups, axes, vertex_limit, trial, work)
-    rows = _extend(observed, core, unseen - minimum, axes, vertex_limit, work)
-    graph = contracted_graph(owner, rows, axes, len(groups), trial, work)
-    found = []
+    narrow_plus_one = unseen == minimum + 1 and floor_archive is not None
+    if narrow_plus_one:
+        # One removable leaf spends the entire slack. Its removal gives
+        # an exact floor support, so handle this class directly. A support
+        # with no removable leaf is entirely in the cutoff core.
+        rows = core
+    else:
+        rows = _extend(observed, core, unseen - minimum, axes, vertex_limit, work)
+    found = set()
 
     def record(choice):
-        if len(found) == network_limit:
-            raise SearchLimit('network_cap')
-        found.append(choice)
+        if choice not in found:
+            if len(found) == network_limit:
+                raise SearchLimit('network_cap')
+            found.add(choice)
         return None
 
     counts = _PrefixCounts(prefix_limit)
-    enumerate_distinct(rows, graph, len(groups), unseen, work, record, counts)
+    if rows or not narrow_plus_one:
+        graph = contracted_graph(owner, rows, axes, len(groups), trial, work)
+        enumerate_distinct(rows, graph, len(groups), unseen, work, record, counts)
+    if narrow_plus_one:
+        for choice in _augment_floor(observed, floor_archive, axes, set(core), vertex_limit, work):
+            counts['prefixes'] += 1
+            record(choice)
     return tuple(sorted(found))
 
 
 def iter_connector_realizations(projected, width, universe, floor, maximum, work, *,
                            vertex_limit=35_000, network_limit=20_000, prefix_limit=250_000,
                            placement_limit=20_000, component_limit=12, unseen_limit=10,
-                           repeat_limit=3, normalize_floor=False, expand_placements=True):
+                           repeat_limit=3, normalize_floor=False, expand_placements=True,
+                           minimum_score=False, stream_plus_one=False):
     """Yield one realization family per integer score, in ascending order.
 
-    Literal mode preserves all four alleles and generates explicit name
-    placements for distinct repeat IDs. In normal form, scores at which
-    the distinct quotient is a minimum may relabel absent alleles. Both
-    modes cover every topology attainable at each stated score. A caller
-    that can consume symbolic named attachment families may defer the
-    explicit placement expansion.
+    Literal mode preserves all four alleles, except that a checked
+    floor may use the existing observed-allele normal form. Minimum-
+    score mode covers the minimum assigned cost of every topology.
+    At plus one it handles pendant extensions directly when the exact
+    floor archive is complete. Literal callers may request the same
+    split enumeration. Explicit name placements may be deferred.
     """
     limits = (vertex_limit, network_limit, prefix_limit, placement_limit,
               component_limit, unseen_limit, repeat_limit)
@@ -372,6 +416,7 @@ def iter_connector_realizations(projected, width, universe, floor, maximum, work
             type(maximum) is not int or maximum < 0 or
             any(type(n) is not int or n < 0 for n in limits) or
             not 1 <= component_limit <= 12 or unseen_limit > 10 or
+            any(type(flag) is not bool for flag in (minimum_score, stream_plus_one)) or
             type(universe) is not int or universe <= 0 or universe & (universe + 1)):
         raise ValueError('invalid near-floor projection or allowance')
     names = 0
@@ -385,6 +430,7 @@ def iter_connector_realizations(projected, width, universe, floor, maximum, work
 
     minimum = floor + 1 - len(projected)
     catalogues = {}
+    floor_key = minimum_score or normalize_floor, minimum
     for score in range(floor, maximum + 1):
         start = work.left
         families, networks = [], []
@@ -396,11 +442,14 @@ def iter_connector_realizations(projected, width, universe, floor, maximum, work
                 unseen = score + 1 - len(projected) - extra
                 if unseen > unseen_limit:
                     raise SearchLimit('unseen_cap')
-                if unseen not in catalogues:
-                    catalogues[unseen] = _distinct(projected, width, unseen, minimum, work,
+                observed_only = minimum_score or (unseen == minimum and normalize_floor)
+                key = observed_only, unseen
+                if key not in catalogues:
+                    archive = catalogues.get(floor_key) if minimum_score or stream_plus_one else None
+                    catalogues[key] = _distinct(projected, width, unseen, minimum, work,
                        vertex_limit=vertex_limit, network_limit=network_limit, prefix_limit=prefix_limit,
-                       component_limit=component_limit, normalize_floor=normalize_floor)
-                for connectors in catalogues[unseen]:
+                       component_limit=component_limit, observed_only=observed_only, floor_archive=archive)
+                for connectors in catalogues[key]:
                     size = len(projected) + len(connectors)
                     work.take(size * (1 + 3 * width))
                     graph = Network(projected, connectors, width, universe)
@@ -421,7 +470,7 @@ def iter_connector_realizations(projected, width, universe, floor, maximum, work
         except SearchLimit as stop:
             reason = str(stop)
         yield ScoreCases(score, reason == 'complete', reason, tuple(networks), tuple(families),
-                         start - work.left, expand_placements)
+                         start - work.left, expand_placements, minimum_score)
 
 
 def connector_realizations(projected, width, universe, floor, maximum, work, **limits):

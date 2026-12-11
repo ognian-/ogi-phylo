@@ -196,7 +196,7 @@ def native_charges(basis, structure, weighted, pricing, required, forbidden):
     return tuple(ledgers)
 
 
-def fresh_native(receipt_path, source, target, limits):
+def fresh_native(receipt_path, source, target, limits, *, keep_pricer=False):
     """Cold-replay native observations and recheck only facts scoped to this cutoff."""
     from replay import native, parse_tree, scaffold_floors, verify
     from replay_combined import (ObservationBasis, ScopedPricing, split_rows, verify_reprice,
@@ -258,11 +258,22 @@ def fresh_native(receipt_path, source, target, limits):
             clauses.append(clause)
         model = dict(terms=disjoint.terms, residue=int(disjoint.residue),
                      ranks=structure.ranks, clauses=tuple(clauses))
-    return dict(columns=basis.active, reference_bit=basis.reference_bit, universe=basis.universe,
+    state = dict(columns=basis.active, reference_bit=basis.reference_bit, universe=basis.universe,
                 required=required, forbidden=forbidden, lower=checked_lower, upper=checked_upper,
                 excluded=False, ledgers=ledgers, caps=cap, model=model,
                 evidence=dict(kind=method, attempt=index, receipt=pin(receipt_path), source=pin(source),
                               additional_replay_work=limits['replay_work'] - work.left))
+    if keep_pricer:
+        def reprice(must, ban):
+            start = work.left
+            try:
+                ledgers = native_charges(basis, structure, weighted, pricing, tuple(sorted(must)), ban)
+            except ReplayLimit:
+                return (), start - work.left
+            return ledgers, start - work.left
+
+        state['reprice'] = reprice
+    return state
 
 
 def disjoint_excludes(model, proved, cutoff, work, extra=None):

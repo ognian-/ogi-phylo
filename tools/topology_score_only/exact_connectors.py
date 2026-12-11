@@ -128,12 +128,15 @@ def cutoff_catalog(observed, groups, axes, vertex_limit, trial, work):
     # distinct observed components, so their two distances sum to at most
     # budget + 1. Enumerating all such terminal pairs covers every witness.
     catalog = set()
+    lane_mask = sum(mask & -mask for mask, _ in axes)
     for before, after in combinations(groups, 2):
         for first in before:
             for second in after:
                 work.take()
                 trial.tested_pairs += 1
-                spare = trial.budget + 1 - hamming(first, second)
+                changed = first ^ second
+                distance = ((changed | changed >> 1) & lane_mask).bit_count()
+                spare = trial.budget + 1 - distance
                 if spare >= 0:
                     pair_catalog(first, second, axes, spare, observed, catalog, vertex_limit, trial, work)
     return tuple(sorted(catalog))

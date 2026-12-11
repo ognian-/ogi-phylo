@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from fractions import Fraction
+from functools import lru_cache
 from itertools import combinations_with_replacement, product
 from types import SimpleNamespace
 
@@ -172,6 +173,100 @@ def check_scope_placements():
     assert compared == 12
 
 
+@lru_cache(maxsize=None)
+def binary_shapes(mask):
+    if mask.bit_count() == 1:
+        return (mask,)
+    anchor = mask & -mask
+    assembled = []
+    left = (mask - 1) & mask
+    while left:
+        if left & anchor:
+            assembled.extend(product(binary_shapes(left), binary_shapes(mask ^ left)))
+        left = (left - 1) & mask
+    return tuple(assembled)
+
+
+def clades(tree):
+    if type(tree) is int:
+        return tree, {tree}
+    a, b = map(clades, tree)
+    union = a[0] | b[0]
+    return union, a[1] | b[1] | {union}
+
+
+def minimum_tree_score(tree, projected, width, reference):
+    """Independent literal four-state recurrence on one fixed topology."""
+    label = {1 << tip: genome for genome, names in projected.items() for tip in bits(names)}
+
+    def profile(node, shift):
+        if type(node) is int:
+            allele = label[node] >> shift & 3
+            return tuple(0 if state == allele else 1000 for state in range(4))
+        left, right = (profile(child, shift) for child in node)
+        return tuple(min(x + (state != a) for a, x in enumerate(left)) +
+                     min(y + (state != b) for b, y in enumerate(right)) for state in range(4))
+
+    total = 0
+    for shift in range(0, 2 * width, 2):
+        outside = label[reference] >> shift & 3
+        total += min(score + (state != outside) for state, score in enumerate(profile(tree, shift)))
+    return total
+
+
+def tree_in(grammar, root, tree):
+    if root is None:
+        return False
+    if type(tree) is int:
+        return grammar.cover(root) == tree
+    left, right = tree
+    ask = clades(left)[0]
+    return any(tree_in(grammar, a, left) and tree_in(grammar, b, right)
+               for a, b in grammar.branches_for(root, ask, Work(500_000)))
+
+
+def check_minimum_score_language():
+    tested, smaller = 0, 0
+    cases = (
+        ({0: 0b10011, 1: 0b01100}, 1, (3,), (5,)),
+        ({0: 0b10001, 5: 0b00110, 4: 0b01000}, 2, (), (3,)),
+        ({0: 0b10001, 5: 0b00010, 10: 0b01100}, 2, (12,), (5,)),
+    )
+    for projected, width, required, forbidden in cases:
+        universe, reference = 31, 16
+        trees = binary_shapes(universe ^ reference)
+        costs = {tree: minimum_tree_score(tree, projected, width, reference) for tree in trees}
+        floor = min(costs.values())
+        maximum = floor + 1
+        modes = (
+            connector_realizations(projected, width, universe, floor, maximum, Work(3_000_000)),
+            connector_realizations(projected, width, universe, floor, maximum, Work(3_000_000),
+                                   normalize_floor=True, stream_plus_one=True),
+            connector_realizations(projected, width, universe, floor, maximum, Work(3_000_000),
+                                   minimum_score=True),
+        )
+        literal, streamed, minimum = modes
+        assert all(g.complete for mode in modes for g in mode)
+        assert all(l.families == r.families and l.networks == r.networks
+                   for l, r in zip(literal, streamed, strict=True))
+        assert not any(row.minimum_score for row in literal + streamed)
+        assert all(row.minimum_score for row in minimum)
+        smaller += len(literal[-1].families) > len(minimum[-1].families)
+        for k, row in enumerate(minimum):
+            observed = tuple({g >> (2 * p) & 3 for g in projected} for p in range(width))
+            assert all(all((g >> (2 * p) & 3) in states for p, states in enumerate(observed))
+                       for f in row.families for g in f.genomes)
+            feasible = {t for t, score in costs.items() if score <= row.score and
+                        set(required) <= clades(t)[1] and not set(forbidden) & clades(t)[1]}
+            for mode in modes:
+                graphs = tuple(g for previous in mode[:k + 1] for g in previous.networks)
+                grammar = compile_network_languages(graphs, required, forbidden, Work(5_000_000))
+                assert grammar.complete
+                assert {t for t in trees if tree_in(grammar, grammar.root, t)} == feasible
+                tested += len(trees)
+    assert tested == 270 and smaller == 3, (tested, smaller)
+
+
 def check_slack():
     floors = {1: 1, 2: 2, 3: 1, 4: 2}
     half = Fraction(1, 2)
@@ -213,6 +308,7 @@ def main():
     assert all(a.complete and a.families == b.families for a, b in zip(normal, literal, strict=True))
     check_limits()
     check_scope_placements()
+    check_minimum_score_language()
     check_slack()
     print(f'near-floor controls passed for {len(tested)} scores and '
           f'{sum(len(row.networks) for row in tested)} explicit cases')

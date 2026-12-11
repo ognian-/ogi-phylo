@@ -40,7 +40,7 @@ class Network:
         self.index = {genome: index for index, genome in enumerate(self.genomes)}
         self.groups = tuple(projected.get(row, 0) for row in self.genomes)
         self.universe = universe
-        if not projected or not 1 <= width <= 32 or len(self.index) != len(self.genomes):
+        if not projected or not 1 <= width <= 64 or len(self.index) != len(self.genomes):
             raise ValueError('invalid fixed connector realization')
         covered = 0
         for genome, tips in zip(self.genomes, self.groups):

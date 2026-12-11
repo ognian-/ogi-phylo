@@ -102,3 +102,77 @@ through direct lookup of named child partitions. Bounded results distinguish
 complete projected covers from witness searches over a subset of alternatives.
 D10 at 603 and d1 at 10,953 remain open. The d9 control excludes 1,769 and
 proves attainment at 1,770 without reconstructing a tree. [Native and research results](../../../ogi-phylo-results/topology-tlf-full.FjSKvHiN/REPORT.md)
+
+## d10 score spending and conditional split cases
+
+At cutoff 603, native original block 7 has two exact score cases. Paying
+13 consumes the weighted ledger's last unit, fixes 11 further multi-column
+projections, and forces 29 additional splits. A replayed two-premise split
+rule excludes score 12 when the first cut is displayed and the second is
+omitted. Repricing the split cases independently leaves three cases open.
+
+Minimum-score observed-allele coverage shrinks the score-13 numeric catalogue
+from 159 families to 45. A separate bounded Boolean check finds a projected
+survivor in the tight score-13 case. Joining three complete floor languages
+reaches 22,421 original-column chart joins before its cap. Independent
+replay verifies the scope and the unrestricted interval of 603–629.
+[Commands and branch receipts](../../../ogi-phylo-results/topology-d10-budget-cases.LjXiNoD3/REPORT.md)
+
+## d10 common-topology proof at cutoff 603
+
+Two projected survivors can still be incompatible on one named tree. At
+pivot score 12 with both split premises absent, the six-column pivot and
+the four-column owner at score 10 have 33 and 13 complete positive-cut
+menus. All 429 pairs contain crossing clades. With both premises present,
+the 31-change twelve-column owner and the 12-change pivot yield 18 and 15
+menus. All 270 pairs cross. Independent checks enumerate the original
+projected Hamming graphs and replay the saturated original-column ledgers
+for both exclusions.
+
+The eight-way partition leaves the score-13 case with the first split
+present and the second absent for a final check. Ten complete projected
+floor covers restrict it to 32 arrangements of necessary clades. Repricing each
+arrangement against the original-column ledger excludes 17 at a floor of
+604 and eight at a floor of 605. Exact single-column state projections
+add seven mandatory clades across the seven remaining arrangements. The
+three possible minimum-cost state trees for coordinate 429 give 21
+covering scopes, each with a scoped floor of 603.
+
+A symbolic positive-cut check excludes all seven original arrangements.
+It exhausts the 45 minimum-score connector families. The last family has
+60,200 positive spanning trees and 273 names that can attach to either copy
+of a repeated genotype. For each spanning tree the checker uses partial
+assignments for cut compatibility and forbidden positive cuts. This covers
+every placement without expanding the named attachments. The decisive
+search used 45,160,038 work units with no cap. Independent checks reproduce
+the arrangement cover and the score-12 exclusions, and the cold symbolic
+replay reproduces the score-13 exclusion. An independent two-cut check of
+the last family excludes 52,360 spanning trees by the first required clade
+and the other 7,840 by a second required clade. TOTAL 603 is infeasible. The
+verified unrestricted interval is now 604–629 and attainment at 604 is open.
+[Proof and reproduction](../../../ogi-phylo-results/topology-d10-remaining-proof.h07YktQK/REPORT.md)
+
+## Transfer to the rest of the proof panel
+
+The generalized arrangement and symbolic occurrence checks reproduce the
+d10 cutoff proof. Across d1–d9, the strongest new exclusions are 489 on
+d2, 7,770 on d3, 10,564 on d4, 4,198 on d7, and 2,210 on d8. D3 and d4 use the
+residual threshold graph to derive mandatory named splits. D7 closes with
+a checked vertex-cover bound on the scoped disjoint surplus model. D8 uses
+paired split propagation. Its eight additional mandatory clades reduce maximum scaffold
+arity from 16 to 9. The original-column chart then exhausts the cutoff in
+3.39 million work units. The same chart reaches its production cap on the
+original scaffold after 48.65 million work units.
+
+D2 has a unit score budget over its weighted owners. The one-spend partition
+closes 179 of 181 scalar cases. Complete 33-column connector checks close the
+other two. In the last case a required split fixes the named placements of
+the single repeated genotype. D6 closes 101 of its 131 scalar cases, and its
+cutoff and d1's stay open. The independently replayed exact controls are 392
+on d5 and 1,770 on d9.
+
+Startmat has an unrestricted disjoint original-column allocation at 48,516.
+Checking the full complementary weighted conflict cover adds 47, and
+small disjoint genotype and connector checks add 13. The verified interval
+is 48,576–59,420, with the upper from the existing independently scored
+witness. [Panel and replay receipts](../../../ogi-phylo-results/topology-d10-recipe-panel.zEBaKsxC/REPORT.md)

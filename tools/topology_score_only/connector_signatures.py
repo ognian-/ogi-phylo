@@ -129,7 +129,7 @@ def floor_networks(projected, width, floor, work, *, vertex_limit=12000, network
     """
     count = len(projected)
     unseen = floor - count + 1
-    if not 1 <= width <= 32 or not count or unseen < 0 or min(vertex_limit, network_limit, prefix_limit,
+    if not 1 <= width <= 64 or not count or unseen < 0 or min(vertex_limit, network_limit, prefix_limit,
                                                              component_limit, unseen_limit) < 0:
         raise ValueError("invalid projection or network allowance")
     if component_limit > 12 or unseen_limit > 10:
