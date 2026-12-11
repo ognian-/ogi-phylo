@@ -250,6 +250,12 @@ bool priced_row(topology_bound_input input, const topology_structure_bank& struc
 
 } // namespace
 
+bool replay_topology_weighted_term(topology_bound_input input, const topology_structure_bank& structure,
+                                   const topology_weight_term_proposal& proposal, topology_weighted_bank& bank,
+                                   memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
+  return priced_row(input,structure,proposal,bank,memory,work,err);
+}
+
 bool read_topology_weighted_plan_line(ogi::string_view directive, ogi::string_view line, size_t sites,
                                      topology_weighted_plan& plan, topology_bound_meter& work,
                                      error& err) noexcept {

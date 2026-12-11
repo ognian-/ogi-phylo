@@ -1639,9 +1639,109 @@ bool select_topology_weighted(topology_weighted_certificate& proof, topology_wei
   return true;
 }
 
+namespace {
+
+struct component_piece {
+  size_t row{};
+  uint64_t excess{}, low{}, high{};
+};
+
+bool component_covers(const topology_weighted_bank& bank, const topology_weight_row& outer,
+                      const topology_weight_row& inner, topology_bound_meter& work,
+                      component_piece& mask) noexcept {
+  size_t at{};
+  for (size_t i = 0; i < inner.count; ++i) {
+    const auto& wanted = bank.coordinates[inner.first + i];
+    if (compare(wanted.factor, one)) return true;
+    while (at < outer.count && bank.coordinates[outer.first + at].site < wanted.site) {
+      if (!work.take()) return false;
+      ++at;
+    }
+    if (!work.take()) return false;
+    if (at == outer.count || bank.coordinates[outer.first + at].site != wanted.site) return true;
+    auto& word = at < 64 ? mask.low : mask.high;
+    word |= uint64_t{1} << (at % 64);
+  }
+  mask.excess = inner.excess.numerator;
+  return true;
+}
+
+bool expose_component_clauses(topology_weighted_certificate& proof, topology_weighted_report& report,
+                              memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
+  constexpr size_t maximum_pieces = 24, maximum_nodes = 4096;
+  const auto& bank = proof.bank;
+  buffer<topology_weight_selection> selected{memory};
+  bool changed{};
+  for (const auto& owner : proof.selected) {
+    if (!work.take()) return false;
+    const auto& outer = bank.rows[owner.row];
+    component_piece offers[maximum_pieces]{};
+    size_t count{}, nodes{}, chosen[maximum_pieces]{}, used{};
+    bool found{};
+    if (outer.kind == topology_weight_kind::component && !compare(owner.weight, one) &&
+        outer.count <= 128 && outer.excess.denominator == 1 && outer.excess.numerator) {
+      bool unit = true;
+      for (size_t i = 0; i < outer.count; ++i) {
+        if (!work.take()) return false;
+        unit &= !compare(bank.coordinates[outer.first + i].factor, one);
+      }
+      for (size_t i = 0; unit && i < bank.rows.size() && count < maximum_pieces; ++i) {
+        if (!work.take()) return false;
+        const auto& inner = bank.rows[i];
+        if (inner.kind != topology_weight_kind::threshold || inner.count >= outer.count ||
+            inner.excess.denominator != 1 || !inner.excess.numerator ||
+            inner.excess.numerator >= outer.excess.numerator) continue;
+        auto& piece = offers[count];
+        piece = {i, 0, 0, 0};
+        if (!component_covers(bank, outer, inner, work, piece)) return false;
+        if (piece.excess) ++count;
+      }
+      // Retain a disjoint equivalent slate of the original checked
+      // clause rows. Unlike a scalar component charge, each row can be
+      // repriced after choosing one arm of its named split.
+      const auto search = [&](auto&& recurse, size_t next, uint64_t left, uint64_t low,
+                              uint64_t high, size_t depth) noexcept -> bool {
+        if (nodes == maximum_nodes) return true;
+        ++nodes;
+        if (!work.take()) return false;
+        if (!left) { used = depth; found = true; return true; }
+        for (size_t i = next; i < count && !found && nodes < maximum_nodes; ++i) {
+          if (!work.take()) return false;
+          const auto& piece = offers[i];
+          if (piece.excess > left || (low & piece.low) || (high & piece.high)) continue;
+          chosen[depth] = piece.row;
+          if (!recurse(recurse, i + 1, left - piece.excess, low | piece.low, high | piece.high, depth + 1))
+            return false;
+        }
+        return true;
+      };
+      if (!search(search, 0, outer.excess.numerator, 0, 0, 0)) return false;
+    }
+    if (!found) {
+      if (!grow_for(selected, 1, work, err) || !selected.push(owner, err)) return false;
+      continue;
+    }
+    changed = true;
+    for (size_t i = 0; i < used; ++i)
+      if (!grow_for(selected, 1, work, err) || !selected.push({chosen[i], one}, err)) return false;
+  }
+  if (!changed) return true;
+  topology_weighted_report checked{};
+  const auto* dual = report.dual_available ? proof.dual_prices.data() : nullptr;
+  if (!check_topology_weighted(bank, {selected.data(), selected.size()}, dual, memory, work, checked, err))
+    return false;
+  if (compare(checked.rational, report.rational))
+    return fail(err, errc::invalid_graph, 0, "decomposed component changes the weighted lower bound");
+  proof.selected = static_cast<buffer<topology_weight_selection>&&>(selected);
+  return true;
+}
+
+} // namespace
+
 bool polish_topology_weighted(topology_weighted_certificate& proof, topology_weighted_report& report,
                              memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
-  if (!report.available || proof.bank.rows.empty() || report.portfolio_optimal) return true;
+  if (!report.available || proof.bank.rows.empty()) return true;
+  if (report.portfolio_optimal) return expose_component_clauses(proof, report, memory, work, err);
   constexpr size_t variables = 144;
   constexpr uint64_t allowance = 10'000'000;
   const auto ceiling = work.limit;
@@ -1661,16 +1761,16 @@ bool polish_topology_weighted(topology_weighted_certificate& proof, topology_wei
     return model.prepare() && model.propose(proof, report);
   }();
   work.limit = ceiling;
-  if (finished) return true;
+  if (finished) return expose_component_clauses(proof, report, memory, work, err);
   if (sliced && work.stop == topology_bound_stop::work_limit && err.code == errc::none) {
     work.stop = topology_bound_stop::none;
     report.complete = false;
-    return true;
+    return expose_component_clauses(proof, report, memory, work, err);
   }
   if (work.stop == topology_bound_stop::none && (err.code == errc::overflow || err.code == errc::resource_limit)) {
     err = {};
     report.complete = false;
-    return true;
+    return expose_component_clauses(proof, report, memory, work, err);
   }
   return false;
 }

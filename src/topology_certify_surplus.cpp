@@ -1,5 +1,8 @@
 #include "topology_certify_surplus.hpp"
 
+#include <ogi/fallible_sort_u64.hpp>
+#include <ogi/magic/bit.hpp>
+
 namespace matsen::topology_certify_detail {
 namespace {
 
@@ -36,10 +39,26 @@ bool valid(const topology_surplus_input& model, const uint64_t* values,
 }
 
 bool propagate(const topology_surplus_input& model, bounds* domain, bool& feasible,
-               topology_bound_meter& work) noexcept {
+               topology_bound_meter& work, const uint64_t* budget = nullptr) noexcept {
   bool changed;
   do {
     changed = false;
+    if (budget) {
+      auto room = *budget;
+      for (size_t i = 0; i < model.blocks; ++i) {
+        if (!work.take()) return false;
+        if (domain[i].low > room) {
+          feasible = false;
+          return true;
+        }
+        room -= domain[i].low;
+      }
+      if (!work.take(model.blocks)) return false;
+      for (size_t i = 0; i < model.blocks; ++i) {
+        const auto cap = domain[i].low + room;
+        if (domain[i].high > cap) domain[i].high = cap;
+      }
+    }
     for (size_t i = 0; i < model.rank_count; ++i) {
       if (!work.take()) return false;
       const auto& row = model.ranks[i];
@@ -73,6 +92,12 @@ bool propagate(const topology_surplus_input& model, bounds* domain, bool& feasib
 }
 
 struct arc { size_t to{}, next{}; uint64_t room{}, capacity{}; };
+
+struct residual_probe {
+  buffer<uint64_t> room;
+  buffer<size_t> touched;
+  explicit residual_probe(memory_budget& memory) noexcept : room{memory, true}, touched{memory, true} {}
+};
 
 // Each augmenting path carries one unit because the source arcs have unit
 // capacity. The traversal stack is an explicitly budgeted scratch array.
@@ -212,9 +237,11 @@ class threshold_flow {
   }
 
   bool side(size_t node) const noexcept { return levels_[node] != no_index; }
+  size_t node_count() const noexcept { return heads_.size(); }
   size_t forward_count() const noexcept { return arcs_.size() / 2; }
 
-  bool union_closure(const size_t* sources, size_t count) noexcept {
+  bool union_closure(const size_t* sources, size_t count, uint64_t slack = 0,
+                     bool reverse = false) noexcept {
     if (!work_.take(heads_.size())) return false;
     for (auto& level : levels_) level = no_index;
     size_t tail = 0;
@@ -228,12 +255,83 @@ class threshold_flow {
       for (auto e = heads_[queue_[head]]; e != no_index; e = arcs_[e].next) {
         if (!work_.take()) return false;
         const auto& edge = arcs_[e];
-        if (edge.room && !side(edge.to)) {
+        if (arcs_[reverse ? e ^ 1 : e].room > slack && !side(edge.to)) {
           levels_[edge.to] = 0;
           queue_[tail++] = edge.to;
         }
       }
     }
+    return true;
+  }
+
+  // Additional flow from the two fixed source-side vertices to either
+  // fixed sink-side vertex lower-bounds the outgoing residual cut toll.
+  // An overlay belongs to this query. The checked original flow is immutable.
+  bool probe_toll(size_t source, size_t here, size_t sink, size_t other,
+                  uint64_t slack, residual_probe& overlay, bool& blocked) noexcept {
+    constexpr uint64_t unchanged = __UINT64_MAX__;
+    if (overlay.room.empty()) {
+      if (!work_.take(arcs_.size()) || !overlay.room.resize(arcs_.size(), err_)) return false;
+      for (auto& room : overlay.room) room = unchanged;
+    } else {
+      if (!work_.take(overlay.touched.size())) return false;
+      for (const auto arc : overlay.touched) overlay.room[arc] = unchanged;
+      overlay.touched.clear();
+    }
+    const auto room = [&](size_t arc) noexcept {
+      return overlay.room[arc] == unchanged ? arcs_[arc].room : overlay.room[arc];
+    };
+    const auto record = [&](size_t arc, uint64_t value) noexcept {
+      if (overlay.room[arc] == unchanged &&
+          ((overlay.touched.size() == overlay.touched.capacity() && !work_.take(overlay.touched.size())) ||
+           !overlay.touched.push(arc, err_))) return false;
+      overlay.room[arc] = value;
+      return true;
+    };
+    blocked = false;
+    for (uint64_t left = slack + 1; left;) {
+      if (!work_.take(heads_.size())) return false;
+      for (auto& level : levels_) level = no_index;
+      queue_[0] = source;
+      queue_[1] = here;
+      levels_[source] = levels_[here] = arcs_.size();
+      size_t tail = 2, at = no_index;
+      for (size_t head = 0; head < tail; ++head) {
+        const auto vertex = queue_[head];
+        if (vertex == sink || vertex == other) {
+          at = vertex;
+          break;
+        }
+        for (auto e = heads_[vertex]; e != no_index; e = arcs_[e].next) {
+          if (!work_.take()) return false;
+          const auto to = arcs_[e].to;
+          if (levels_[to] != no_index || !room(e)) continue;
+          levels_[to] = e;
+          queue_[tail++] = to;
+        }
+      }
+      if (at == no_index) return true;
+      auto amount = left;
+      size_t depth = 0;
+      while (at != source && at != here) {
+        if (!work_.take()) return false;
+        const auto e = levels_[at];
+        path_[depth++] = e;
+        const auto capacity = room(e);
+        if (capacity < amount) amount = capacity;
+        at = arcs_[e ^ 1].to;
+      }
+      if (!work_.take(depth)) return false;
+      for (size_t i = 0; i < depth; ++i) {
+        const auto e = path_[i];
+        uint64_t back{};
+        if (!checked_add(room(e ^ 1), amount, back) || back == unchanged)
+          return fail(err_, errc::overflow, e, "surplus residual reverse room overflows");
+        if (!record(e, room(e) - amount) || !record(e ^ 1, back)) return false;
+      }
+      left -= amount;
+    }
+    blocked = true;
     return true;
   }
 };
@@ -250,6 +348,15 @@ struct layered_bounds {
     return unsigned(graph.side(i)) + unsigned(!graph.side(i + count));
   }
 };
+
+struct residual_admission {
+  uint64_t limit{};
+  bool capped{};
+};
+
+bool charge_swap(void* context, ogi::u64_sort_swap_kind) noexcept {
+  return static_cast<topology_bound_meter*>(context)->take();
+}
 
 template<class Rank, class Clause>
 bool residual_rows(const topology_surplus_input& model, const bounds* domain,
@@ -273,7 +380,7 @@ bool residual_rows(const topology_surplus_input& model, const bounds* domain,
 
 bool relax(const topology_surplus_input& model, const bounds* domain, layered_bounds& levels,
            threshold_flow& graph, uint64_t& value, memory_budget& memory,
-           topology_bound_meter& work, error& err) noexcept {
+           topology_bound_meter& work, error& err, residual_admission* admission = nullptr) noexcept {
   if (!work.take(model.blocks) || !levels.heights.resize(model.blocks, err) ||
       !levels.offsets.resize(model.blocks + 1, err))
     return false;
@@ -303,6 +410,46 @@ bool relax(const topology_surplus_input& model, const bounds* domain, layered_bo
     if (h) prefix += h - 1;
   }
   levels.offsets[model.blocks] = levels.count = size_t(count);
+  buffer<uint64_t> unique_pairs{memory, true};
+  if (admission) {
+    // Drop paid rows and collapse repeated threshold links before sizing
+    // the admitted graph. The compact key is scoped to these layer IDs.
+    uint64_t nodes{};
+    if (!checked_mul(count, 4, nodes) || nodes > admission->limit ||
+        (count && count > __UINT64_MAX__ / count)) {
+      admission->capped = true;
+      return true;
+    }
+    if (pairs > __SIZE_MAX__)
+      return fail(err, errc::resource_limit, pairs, "surplus residual pair storage exceeds capacity");
+    if (!work.take(pairs) || !unique_pairs.reserve(size_t(pairs), err)) return false;
+    const auto offer = [&](size_t i, uint64_t a, size_t j, uint64_t b) noexcept {
+      const auto left = levels.offsets[i] + a - 1, right = levels.offsets[j] + b - 1;
+      const auto key = left < right ? left * count + right : right * count + left;
+      return unique_pairs.push(key, err);
+    };
+    if (!residual_rows(model, domain, work,
+        [&](size_t i, size_t j, uint64_t r) noexcept {
+          for (uint64_t k = 1; k <= r; ++k)
+            if (!offer(i, k, j, r + 1 - k)) return false;
+          return true;
+        }, offer)) return false;
+    const auto compare = [](void* context, uint64_t a, uint64_t b, int& order) noexcept {
+      order = a < b ? -1 : (a > b ? 1 : 0);
+      return static_cast<topology_bound_meter*>(context)->take();
+    };
+    if (!ogi::controlled_fallible_sort_u64(unique_pairs.data(), unique_pairs.size(), compare, &work,
+                                          {&work, charge_swap}) || !work.take(unique_pairs.size())) return false;
+    size_t kept = 0;
+    for (const auto key : unique_pairs)
+      if (!kept || key != unique_pairs[kept - 1]) unique_pairs[kept++] = key;
+    if ((admission->limit - nodes) / 2 < kept) {
+      admission->capped = true;
+      return true;
+    }
+    if (!unique_pairs.resize(kept, err)) return false;
+    pairs = kept;
+  }
   uint64_t forward{};
   if (!checked_add(pairs, prefix, forward) || !checked_add(forward, count, forward) ||
       !checked_mul(forward, 2, forward))
@@ -318,18 +465,25 @@ bool relax(const topology_surplus_input& model, const bounds* domain, layered_bo
           !graph.add(k - 1 + levels.count, k + levels.count, infinity))
         return false;
   }
-  const auto linked = [&](size_t i, uint64_t a, size_t j, uint64_t b) noexcept {
-    const auto left = levels.offsets[i] + size_t(a - 1), right = levels.offsets[j] + size_t(b - 1);
+  const auto link = [&](size_t left, size_t right) noexcept {
     return graph.add(left + levels.count, right, infinity) &&
            graph.add(right + levels.count, left, infinity);
   };
-  if (!residual_rows(model, domain, work,
-      [&](size_t i, size_t j, uint64_t r) noexcept {
-        for (uint64_t k = 1; k <= r; ++k)
-          if (!linked(i, k, j, r + 1 - k)) return false;
-        return true;
-      }, linked) || !graph.solve(levels.source(), levels.sink(), value, memory))
-    return false;
+  if (admission) {
+    for (const auto key : unique_pairs)
+      if (!link(size_t(key / count), size_t(key % count))) return false;
+  } else {
+    const auto linked = [&](size_t i, uint64_t a, size_t j, uint64_t b) noexcept {
+      return link(levels.offsets[i] + size_t(a - 1), levels.offsets[j] + size_t(b - 1));
+    };
+    if (!residual_rows(model, domain, work,
+        [&](size_t i, size_t j, uint64_t r) noexcept {
+          for (uint64_t k = 1; k <= r; ++k)
+            if (!linked(i, k, j, r + 1 - k)) return false;
+          return true;
+        }, linked)) return false;
+  }
+  if (!graph.solve(levels.source(), levels.sink(), value, memory)) return false;
   if (!work.take(levels.count)) return false;
   uint64_t cut_score{};
   for (size_t i = 0; i < levels.count; ++i) cut_score += levels.twice(graph, i);
@@ -360,6 +514,164 @@ bool intrinsic_rows(const topology_surplus_input& model, bounds* domain, uint64_
     if (row.left_threshold > domain[row.left].high) domain[row.left].high = row.left_threshold;
     if (row.right_threshold && row.right_threshold > domain[row.right].high)
       domain[row.right].high = row.right_threshold;
+  }
+  return true;
+}
+
+constexpr size_t unit_words = 4, unit_vertices = 64 * unit_words;
+
+struct unit_set {
+  uint64_t words[unit_words]{};
+
+  void insert(size_t id) noexcept { words[id / 64] |= uint64_t{1} << (id % 64); }
+  void erase(size_t id) noexcept { words[id / 64] &= ~(uint64_t{1} << (id % 64)); }
+  bool contains(size_t id) const noexcept { return (words[id / 64] >> (id % 64)) & 1; }
+  size_t first() const noexcept {
+    for (size_t w = 0; w < unit_words; ++w)
+      if (words[w]) return 64 * w + size_t(ogi::magic::countr_zero(static_cast<unsigned long long>(words[w])));
+    return no_index;
+  }
+  bool same(unit_set other) const noexcept {
+    for (size_t w = 0; w < unit_words; ++w)
+      if (words[w] != other.words[w]) return false;
+    return true;
+  }
+  void remove(unit_set other) noexcept {
+    for (size_t w = 0; w < unit_words; ++w) words[w] &= ~other.words[w];
+  }
+};
+
+size_t unit_degree(const unit_set* edges, unit_set active, size_t id, size_t& neighbor) noexcept {
+  size_t degree{};
+  for (size_t w = 0; w < unit_words; ++w) {
+    const auto members = static_cast<unsigned long long>(edges[id].words[w] & active.words[w]);
+    if (!members) continue;
+    neighbor = 64 * w + size_t(ogi::magic::countr_zero(members));
+    degree += size_t(ogi::magic::popcount(members));
+  }
+  return degree;
+}
+
+bool unit_reduce(const unit_set* edges, unit_set& active, size_t& fixed,
+                 size_t& branch, size_t& degree, topology_bound_meter& work) noexcept {
+  bool changed;
+  do {
+    changed = false;
+    branch = no_index;
+    degree = 0;
+    auto visit = active;
+    for (auto v = visit.first(); v != no_index; v = visit.first()) {
+      if (!work.take(unit_words * 2)) return false;
+      visit.erase(v);
+      size_t neighbor{};
+      const auto count = unit_degree(edges, active, v, neighbor);
+      if (!count) active.erase(v);
+      if (count == 1) {
+        // A cover using only this leaf on its sole edge can exchange it
+        // for its neighbor with the same cost and cover every other edge.
+        active.erase(v);
+        active.erase(neighbor);
+        ++fixed;
+        changed = true;
+        break;
+      }
+      if (count > degree) {
+        branch = v;
+        degree = count;
+      }
+    }
+  } while (changed);
+  return true;
+}
+
+bool unit_component(const unit_set* edges, unit_set active, size_t from,
+                    unit_set& component, topology_bound_meter& work) noexcept {
+  unit_set frontier{};
+  frontier.insert(from);
+  component = frontier;
+  for (auto v = frontier.first(); v != no_index; v = frontier.first()) {
+    if (!work.take(unit_words * 2)) return false;
+    frontier.erase(v);
+    for (size_t w = 0; w < unit_words; ++w) {
+      const auto next = edges[v].words[w] & active.words[w] & ~component.words[w];
+      frontier.words[w] |= next;
+      component.words[w] |= next;
+    }
+  }
+  return true;
+}
+
+enum class unit_step : uint8_t { enter, first_component, second_component, included, excluded };
+struct unit_frame {
+  unit_set active{};
+  size_t fixed{}, branch{}, degree{}, first{};
+  unit_step step{};
+};
+
+bool exact_unit_cover(const unit_set* edges, unit_set active, uint64_t limit, memory_budget& memory,
+                      topology_bound_meter& work, topology_unit_surplus_report& out,
+                      size_t& returned, error& err) noexcept {
+  // Charge the explicit search stack to the request. Each descent removes
+  // at least one active vertex or restricts to a strict component.
+  const auto stack_size = size_t(out.vertices + 1);
+  buffer<unit_frame> frames{memory, true};
+  if (!work.take(stack_size) || !frames.resize(stack_size, err)) return false;
+  size_t depth = 1;
+  frames[0].active = active;
+  const auto push = [&](unit_set vertices) noexcept {
+    frames[depth++] = {vertices};
+  };
+  while (depth) {
+    if (!work.take()) return false;
+    auto& frame = frames[depth - 1];
+    switch (frame.step) {
+      case unit_step::enter: {
+        if (out.states == limit) {
+          out.state_cap = true;
+          return true;
+        }
+        ++out.states;
+        if (!unit_reduce(edges, frame.active, frame.fixed, frame.branch, frame.degree, work)) return false;
+        if (frame.branch == no_index) {
+          returned = frame.fixed;
+          --depth;
+          break;
+        }
+        unit_set component{};
+        if (!unit_component(edges, frame.active, frame.branch, component, work)) return false;
+        if (!component.same(frame.active)) {
+          frame.active.remove(component);
+          frame.step = unit_step::first_component;
+          push(component);
+        } else {
+          frame.active.erase(frame.branch);
+          frame.step = unit_step::included;
+          push(frame.active);
+        }
+        break;
+      }
+      case unit_step::first_component:
+        frame.fixed += returned;
+        frame.step = unit_step::second_component;
+        push(frame.active);
+        break;
+      case unit_step::second_component:
+        returned += frame.fixed;
+        --depth;
+        break;
+      case unit_step::included:
+        frame.first = 1 + returned;
+        frame.active.remove(edges[frame.branch]);
+        frame.step = unit_step::excluded;
+        push(frame.active);
+        break;
+      case unit_step::excluded: {
+        const auto alternative = frame.degree + returned;
+        returned = frame.fixed + (frame.first < alternative ? frame.first : alternative);
+        --depth;
+        break;
+      }
+    }
   }
   return true;
 }
@@ -447,6 +759,110 @@ bool check_bindings(const topology_surplus_input& model, const bounds* domain,
   out.ranges = static_cast<buffer<topology_surplus_range>&&>(ranges);
   out.binding_values = static_cast<buffer<uint64_t>&&>(values);
   out.report.bindings_complete = true;
+  return true;
+}
+
+bool cutoff_ranges(const topology_surplus_cutoff_input& in, topology_surplus_cutoff_limits limits,
+                   const bounds* domain, const layered_bounds& levels, threshold_flow& graph,
+                   memory_budget& memory, topology_bound_meter& work,
+                   topology_surplus_cutoff_result& out, error& err) noexcept {
+  auto& report = out.report;
+  const auto slack = report.doubled_slack;
+  const auto spare = in.cutoff - report.lower;
+  const auto source = levels.source(), sink = levels.sink(), blocks = in.model.blocks;
+  const bool check_paths = levels.count && slack < 2 * levels.count + 1;
+  buffer<uint8_t> boundary{memory, true};
+  if (check_paths) {
+    const auto nodes = graph.node_count();
+    if (!work.take(nodes) || !boundary.resize(nodes, err) ||
+        !graph.union_closure(&source, 1, slack)) return false;
+    for (size_t i = 0; i < nodes; ++i) boundary[i] = uint8_t(graph.side(i));
+    if (boundary[sink])
+      return fail(err, errc::invalid_graph, sink, "checked surplus flow has an augmenting path");
+    if (!work.take(nodes) || !graph.union_closure(&sink, 1, slack, true)) return false;
+    for (size_t i = 0; i < nodes; ++i) boundary[i] |= graph.side(i) ? uint8_t{2} : uint8_t{0};
+  }
+  buffer<uint64_t> order{memory, true};
+  if (limits.residual_probes && check_paths && slack <= 2) {
+    if (!work.take(blocks) || !order.resize(blocks, err)) return false;
+    for (size_t i = 0; i < blocks; ++i) order[i] = i;
+    struct quote_order {
+      const size_t* widths;
+      const uint64_t* heights;
+      topology_bound_meter& work;
+    } ordered{in.block_widths, levels.heights.data(), work};
+    const auto compare = [](void* raw, uint64_t a, uint64_t b, int& cmp) noexcept {
+      const auto& policy = *static_cast<const quote_order*>(raw);
+      if (policy.widths && policy.widths[a] != policy.widths[b])
+        cmp = policy.widths[a] < policy.widths[b] ? -1 : 1;
+      else if (policy.heights[a] != policy.heights[b])
+        cmp = policy.heights[a] < policy.heights[b] ? -1 : 1;
+      else cmp = a < b ? -1 : (a > b ? 1 : 0);
+      return policy.work.take();
+    };
+    if (!ogi::controlled_fallible_sort_u64(order.data(), order.size(), compare, &ordered,
+                                          {&work, charge_swap})) return false;
+  }
+  residual_probe overlay{memory};
+  const auto probe = [&](size_t here, size_t other, uint64_t room, bool& blocked) noexcept {
+    ++report.residual_probes;
+    if (!graph.probe_toll(source, here, sink, other, room, overlay, blocked)) return false;
+    report.residual_vetoes += blocked;
+    return true;
+  };
+  buffer<topology_surplus_cutoff_range> ranges{memory};
+  if (!work.take(blocks) || !ranges.resize(blocks, err)) return false;
+  for (size_t pick = 0; pick < blocks; ++pick) {
+    if (!work.take()) return false;
+    const auto i = order.empty() ? pick : size_t(order[pick]);
+    const auto first = levels.offsets[i], end = levels.offsets[i + 1];
+    const auto fixed = in.model.floors[i] + domain[i].low;
+    const auto clipped = fixed + levels.heights[i];
+    auto minimum = fixed, maximum = clipped;
+    if (check_paths) {
+      for (auto k = first; k < end; ++k) {
+        for (unsigned arm = 0; arm < 2; ++arm) {
+          if (!work.take()) return false;
+          const bool present = arm == 0;
+          const auto here = present ? k : k + levels.count;
+          const auto other = present ? k + levels.count : k;
+          bool blocked = (boundary[other] & 1) || (boundary[here] & 2);
+          if (!blocked) {
+            if (!graph.union_closure(&here, 1, slack)) return false;
+            blocked = graph.side(other);
+          }
+          if (!blocked && slack <= 2 && report.residual_probes < limits.residual_probes &&
+              !probe(here, other, slack, blocked)) return false;
+          if (!blocked) continue;
+          const auto score = fixed + (k - first) + 1;
+          if (present && score - 1 < maximum) maximum = score - 1;
+          if (!present && score > minimum) minimum = score;
+        }
+      }
+    }
+    if (minimum > maximum) {
+      report.excluded = true;
+      return checked_add(in.cutoff, 1, report.lower) ||
+             fail(err, errc::overflow, i, "excluded surplus cutoff exceeds the score type");
+    }
+    // The integer cut encoded only this prefix. Every additional original
+    // payment costs two units and requires the last threshold to be present.
+    auto restored = maximum;
+    if (maximum == clipped) {
+      const auto absolute_cap = in.cutoff - (report.fixed_total - fixed);
+      const auto room = absolute_cap - maximum;
+      restored += room < spare ? room : spare;
+      if (restored > maximum && end != first && slack == 2 &&
+          report.residual_probes < limits.residual_probes) {
+        bool blocked{};
+        if (!probe(end - 1, end - 1 + levels.count, 0, blocked)) return false;
+        if (blocked) restored = maximum;
+      }
+    }
+    ranges[i] = {minimum, restored, maximum};
+  }
+  out.ranges = static_cast<buffer<topology_surplus_cutoff_range>&&>(ranges);
+  report.ranges_complete = true;
   return true;
 }
 
@@ -626,6 +1042,154 @@ bool solve_topology_surplus(topology_surplus_input model, topology_surplus_limit
     if (!check_bindings(model, root.data(), layers, graph, out, memory, work, err)) return false;
   }
   return true;
+}
+
+bool solve_topology_unit_surplus(topology_surplus_input model, uint64_t state_limit,
+                                 memory_budget& memory, topology_bound_meter& work,
+                                 topology_unit_surplus_report& out, error& err) noexcept {
+  out = {};
+  if ((model.blocks && !model.floors) || (model.rank_count && !model.ranks) ||
+      (model.clause_count && !model.clauses) || model.blocks == __SIZE_MAX__)
+    return fail(err, errc::malformed, 0, "missing unit surplus model data");
+  buffer<bounds> domain{memory, true};
+  uint64_t fixed{};
+  bool feasible{};
+  if (!work.take(model.blocks) || !domain.resize(model.blocks, err) ||
+      !intrinsic_rows(model, domain.data(), fixed, work, err) ||
+      !propagate(model, domain.data(), feasible, work)) return false;
+  if (!feasible) return fail(err, errc::invalid_graph, 0, "unit surplus fixed payments disagree");
+  buffer<size_t> positions{memory, true};
+  if (!work.take(model.blocks) || !positions.resize(model.blocks, err)) return false;
+  for (size_t i = 0; i < model.blocks; ++i) {
+    positions[i] = no_index;
+    if (!checked_add(fixed, domain[i].low, fixed))
+      return fail(err, errc::overflow, i, "unit surplus fixed payments overflow");
+  }
+  size_t vertices{};
+  bool fits = true, relaxed = false;
+  const auto compact = [&](size_t i) noexcept {
+    if (positions[i] != no_index) return;
+    if (vertices == unit_vertices) fits = false;
+    else positions[i] = vertices++;
+  };
+  const auto inspect = [&](size_t i, uint64_t a, size_t j, uint64_t b) noexcept {
+    relaxed |= a != 1 || b != 1;
+    if (fits) {
+      compact(i);
+      compact(j);
+    }
+    return true;
+  };
+  if (!residual_rows(model, domain.data(), work,
+      [&](size_t i, size_t j, uint64_t r) noexcept { return inspect(i, r, j, r); }, inspect)) return false;
+  if (!fits) return true;
+  out.applicable = true;
+  out.relaxed = relaxed;
+  out.lower = fixed;
+  out.vertices = vertices;
+  if (!vertices) {
+    out.complete = true;
+    return true;
+  }
+  unit_set active{};
+  buffer<unit_set> edges{memory, true};
+  if (!work.take(vertices) || !edges.resize(vertices, err)) return false;
+  for (size_t i = 0; i < vertices; ++i) active.insert(i);
+  const auto add = [&](size_t i, uint64_t, size_t j, uint64_t) noexcept {
+    const auto left = positions[i], right = positions[j];
+    out.edges += !edges[left].contains(right);
+    edges[left].insert(right);
+    edges[right].insert(left);
+    return true;
+  };
+  if (!residual_rows(model, domain.data(), work,
+      [&](size_t i, size_t j, uint64_t r) noexcept { return add(i, r, j, r); }, add)) return false;
+  auto unmatched = active;
+  size_t matching = 0;
+  for (auto v = unmatched.first(); v != no_index; v = unmatched.first()) {
+    if (!work.take(unit_words * 2)) return false;
+    unmatched.erase(v);
+    size_t neighbor{};
+    if (unit_degree(edges.data(), unmatched, v, neighbor)) {
+      unmatched.erase(neighbor);
+      ++matching;
+    }
+  }
+  if (!checked_add(fixed, matching, out.lower))
+    return fail(err, errc::overflow, matching, "unit surplus edge debit overflows");
+  size_t cover{};
+  if (!exact_unit_cover(edges.data(), active, state_limit, memory, work, out, cover, err)) return false;
+  if (out.state_cap) return true;
+  if (cover < matching)
+    return fail(err, errc::invalid_graph, cover, "unit surplus cover misses disjoint edge debit");
+  if (!checked_add(fixed, cover, out.lower))
+    return fail(err, errc::overflow, cover, "unit surplus cover score overflows");
+  out.complete = true;
+  return true;
+}
+
+bool bound_topology_surplus_cutoff(topology_surplus_cutoff_input in, topology_surplus_cutoff_limits limits,
+                                   memory_budget& memory, topology_bound_meter& work,
+                                   topology_surplus_cutoff_result& out, error& err) noexcept {
+  out.report = {};
+  out.ranges.clear();
+  auto& report = out.report;
+  const auto& model = in.model;
+  if ((model.blocks && !model.floors) || (model.rank_count && !model.ranks) ||
+      (model.clause_count && !model.clauses) || model.blocks == __SIZE_MAX__)
+    return fail(err, errc::malformed, 0, "missing surplus cutoff model data");
+  buffer<bounds> domain{memory, true};
+  report.fixed_total = in.residue;
+  if (!work.take(model.blocks) || !domain.resize(model.blocks, err) ||
+      !intrinsic_rows(model, domain.data(), report.fixed_total, work, err)) return false;
+  report.lower = report.fixed_total;
+  if (report.lower > in.cutoff) {
+    report.excluded = true;
+    return true;
+  }
+  if (in.scoped_floors) {
+    if (!work.take(model.blocks)) return false;
+    for (size_t i = 0; i < model.blocks; ++i) {
+      auto& range = domain[i];
+      range.low = remainder(in.scoped_floors[i], model.floors[i]);
+      if (range.high < range.low) range.high = range.low;
+    }
+  }
+  const auto budget = in.cutoff - report.fixed_total;
+  bool feasible{};
+  if (!propagate(model, domain.data(), feasible, work, &budget)) return false;
+  if (!feasible) {
+    report.excluded = true;
+    return checked_add(in.cutoff, 1, report.lower) ||
+           fail(err, errc::overflow, in.cutoff, "excluded surplus cutoff exceeds the score type");
+  }
+  if (!work.take(model.blocks)) return false;
+  // Propagation has checked that the sum of these additional payments fits.
+  for (const auto& range : domain) report.fixed_total += range.low;
+  report.lower = report.fixed_total;
+  residual_admission admission{limits.flow_arcs};
+  layered_bounds levels{memory};
+  threshold_flow graph{memory, work, err};
+  if (!relax(model, domain.data(), levels, graph, report.doubled_flow, memory, work, err, &admission)) return false;
+  report.thresholds = levels.count;
+  report.graph_cap = admission.capped;
+  if (report.graph_cap) return true;
+  report.flow_arcs = graph.forward_count();
+  const auto rounded = report.doubled_flow / 2 + report.doubled_flow % 2;
+  if (!checked_add(report.fixed_total, rounded, report.lower))
+    return fail(err, errc::overflow, rounded, "surplus cutoff lower exceeds the score type");
+  if (report.lower > in.cutoff) {
+    report.excluded = true;
+    return true;
+  }
+  const auto spare = in.cutoff - report.lower;
+  if (!checked_mul(spare, 2, report.doubled_slack)) {
+    report.doubled_slack = __UINT64_MAX__;
+    report.slack_saturated = true;
+  } else {
+    report.doubled_slack += report.doubled_flow % 2;
+  }
+  return cutoff_ranges(in, limits, domain.data(), levels, graph, memory, work, out, err);
 }
 
 } // namespace matsen::topology_certify_detail

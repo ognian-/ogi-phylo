@@ -7,45 +7,10 @@
 #include "topology_certify_multiblock.hpp"
 #include "topology_certify_plan.hpp"
 #include "topology_certify_projection.hpp"
+#include "topology_certify_verify.hpp"
 
 namespace matsen::larch3 {
 namespace {
-
-bool pin_literal(const graph& tree, const buffer<uint64_t>& names, memory_budget& memory, topology_bound_meter& work,
-                 ogi::sha256_digest& digest, error& err) noexcept {
-  constexpr char domain[]{"larch3-topology-certify-literal:v1"};
-  uint64_t words{}, fields{}, bytes{};
-  if (!checked_mul(tree.edges.size(), 4, fields) || !checked_add(fields, 4, words) ||
-      !checked_add(words, names.size(), words))
-    return fail(err, errc::overflow, 0, "literal witness topology pin overflows");
-  for (const auto& edge : tree.edges) {
-    if (!work.take() || !checked_mul(edge.mutation_count, 2, fields) || !checked_add(words, fields, words))
-      return work.stop != topology_bound_stop::none ? false :
-        fail(err, errc::overflow, edge.child, "literal witness mutation pin overflows");
-  }
-  if (!checked_mul(words, 8, bytes) || !checked_add(bytes, sizeof(domain), bytes) || bytes > __SIZE_MAX__)
-    return fail(err, errc::overflow, 0, "literal witness pin extent overflows");
-  buffer<uint8_t> payload{memory, true};
-  if (!work.take(bytes) || !payload.resize(size_t(bytes), err)) return false;
-  size_t offset{};
-  for (const auto byte : domain) payload[offset++] = uint8_t(byte);
-  const auto append = [&](uint64_t value) noexcept {
-    for (unsigned i = 0; i < 8; ++i) { payload[offset++] = uint8_t(value); value >>= 8; }
-  };
-  append(tree.nodes.size()); append(tree.edges.size()); append(tree.root); append(names.size());
-  for (const auto id : names) append(id);
-  for (const auto& edge : tree.edges) {
-    if (!work.take(0)) return false;
-    append(edge.parent); append(edge.clade); append(edge.child); append(edge.mutation_count);
-    for (uint64_t i = 0; i < edge.mutation_count; ++i) {
-      const auto& mutation = tree.mutations[edge.mutation_begin + i];
-      append(uint64_t(mutation.position)); append(uint64_t(tree.alleles[mutation.alleles_begin]));
-    }
-  }
-  if (offset != payload.size() || !ogi::sha256({payload.data(), payload.size()}, digest))
-    return fail(err, errc::invalid_graph, offset, "literal witness pin could not be sealed");
-  return work.take(0);
-}
 
 struct certification_run {
   topology_bound_input input;
@@ -184,6 +149,8 @@ struct certification_run {
     topology_connector_report retained{};
     topology_mixed_report other{};
     topology_mixed_certificate other_proof{memory};
+    topology_certify_detail::topology_complement_report components{};
+    buffer<topology_certify_detail::topology_complement_component> component_rows{memory};
     if (!work.take(input.sites) || !retained_sites.resize(input.sites, err) ||
         !proof.trials.reserve(proof.trials.size() + 1, err)) return false;
 
@@ -207,7 +174,28 @@ struct certification_run {
     const bool connected = prove_topology_connectors(input, retained_sites.data(), memory, work, packing, retained, err);
     if (err.code != errc::none && err.code != errc::resource_limit) return false;
     bool mixed_complete{};
-    if (connected && retained.available) {
+    if (connected && retained.available && id >= 3 && !proposals.supplied && proof.combined && proof.combined->enabled) {
+      if (!topology_certify_detail::prove_topology_complement_components(input, complement.data(), memory,
+          work, component_rows, components, err) && err.code != errc::none && err.code != errc::resource_limit)
+        return false;
+      if (components.complete) {
+        uint64_t baseline{}, rows_work{};
+        if (components.singleton_floor != base ||
+            !checked_add(base, components.cover_floor, baseline) ||
+            !checked_mul(component_rows.size(), 24, rows_work))
+          return fail(err, errc::invalid_graph, id, "complement component accounting mismatch");
+        if (!work.take(rows_work) || !work.take(16)) return false;
+        other.available = other.completed = other.cover_complete = true;
+        other.residual_floor = base;
+        other.cover_floor = components.cover_floor;
+        other.initial_lower = other.conditional_lower = other.lower = baseline;
+        other.partitions = components.groups;
+        other.conflicts = components.conflict_edges;
+        mixed_complete = true;
+      }
+    }
+    if (!components.complete && connected && retained.available && work.stop == topology_bound_stop::none &&
+        err.code == errc::none) {
       const auto& bracket = report.bracket;
       if (!bracket.upper_available || retained.lower < bracket.upper_bound) {
         const auto conditional = report.target_available && retained.lower <= report.target;
@@ -234,10 +222,11 @@ struct certification_run {
         other.available = true;
         other.lower = base;
       }
-      if (!checked_add(retained.lower, other.lower, total))
+      if (!checked_add(retained.lower, components.complete ? components.lower : other.lower, total))
         return fail(err, errc::overflow, id, "combined topology floor overflows");
     }
-    const auto measured = topology_partition_trial{id, sites.size(), retained.lower, other.lower,
+    const auto measured = topology_partition_trial{id, sites.size(), retained.lower,
+                                                    components.complete ? components.lower : other.lower,
                                                     total, work.used - began, retained.available,
                                                     connected && mixed_complete && other.completed};
     if (!proof.trials.push(measured, err)) return false;
@@ -249,6 +238,11 @@ struct certification_run {
       proof.retained_packing = static_cast<buffer<uint64_t>&&>(packing);
       proof.complement_sites = static_cast<buffer<uint64_t>&&>(sites);
       proof.complement = static_cast<topology_mixed_certificate&&>(other_proof);
+      if (proof.combined) {
+        proof.combined->complement_components = components;
+        proof.combined->complement_component_rows = static_cast<decltype(component_rows)&&>(component_rows);
+        proof.combined->complement_components_sealed = components.complete;
+      }
       if (!seal_lower(total)) return false;
     }
     return connected && (mixed_complete || !retained.available);
@@ -279,6 +273,39 @@ struct certification_run {
 };
 
 } // namespace
+
+bool workspace::topology_verify(object_handle source, object_handle witness, const char* source_name,
+                                const char* receipt, uint64_t millis, memory_budget& memory,
+                                topology_bound_meter& work, topology_receipt_verification& report,
+                                error& err) noexcept {
+  report = {};
+  err = {};
+  if (!source_name || !receipt || !*receipt || !work.limit || work.limit == UINT64_MAX || work.used ||
+      work.stop != topology_bound_stop::none || work.deadline_ns || !memory.limit() ||
+      memory.limit() == UINT64_MAX || memory.current())
+    return fail(err, errc::invalid_graph, 0, "topology_verify requires a receipt and unused finite limits");
+  if (millis) {
+    const auto now = clock_ns();
+    uint64_t duration{};
+    if (!now || !checked_mul(millis, 1'000'000, duration) || !checked_add(now, duration, work.deadline_ns))
+      return fail(err, errc::overflow, millis, "topology_verify deadline is unrepresentable");
+  }
+  if (work.cancellation.stop_possible() && options_.cancellation.stop_possible() &&
+      work.cancellation != options_.cancellation)
+    return fail(err, errc::invalid_graph, 0, "topology verification and workspace must share a cancellation token");
+  if (!work.cancellation.stop_possible()) work.cancellation = options_.cancellation;
+  const auto* graph = graph_view(source, err);
+  if (!graph) return false;
+  if (!witness.owner && (witness.slot != UINT32_MAX || witness.generation))
+    return fail(err, errc::invalid_graph, 0, "invalid optional verification witness handle");
+  const auto* tree = witness.owner ? graph_view(witness, err) : nullptr;
+  if (witness.owner && !tree) return false;
+  if (objects_[source.slot].kind == object_kind::anchored_fragment ||
+      (tree && objects_[witness.slot].kind == object_kind::anchored_fragment))
+    return fail(err, errc::unsupported, 0, "topology verification requires whole Source and witness objects");
+  if (!admission(memory.limit(), false, err)) return false;
+  return verify_topology_receipt_file(*graph, tree, receipt, source_name, nullptr, memory, work, report, err);
+}
 
 bool workspace::topology_certify(object_handle source, object_handle witness, const char* plan_path, uint64_t millis,
                                  memory_budget& memory, topology_bound_meter& work,
@@ -419,6 +446,16 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
     });
     if (!chart) return finish(false);
     if (bracket.globally_optimal) return finish_optimum();
+  }
+  // When the large-data projection has sealed a complementary proof, use
+  // the remaining scale allowance on the other genome-preserving cut.
+  // Dense named-cut banks grow across both the rank and column axes here.
+  if (projection_first && combined->complement_components_sealed && !report.plan_available) {
+    if (!run.phase(topology_certify_phase::partition, run.share(8), [&]() noexcept {
+          return run.automatic_partition(4);
+        })) return finish(false);
+    if (bracket.globally_optimal) return finish_optimum();
+    return finish(true);
   }
   auto proposals = plan.proposals();
   if (!report.target_available && proposals.split_count) {
@@ -608,6 +645,17 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
           })) return finish(false);
       if (bracket.globally_optimal) return finish_optimum();
       if (bracket.lower_bound > target) continue;
+      if (automatic && bracket.leaves <= 512 && combined->cutoffs.size() > attempt) {
+        const auto count = combined->continuations.size();
+        if (!run.phase(topology_certify_phase::cutoff, run.share(2), [&]() noexcept {
+              const auto finished = continue_certification_cutoff(run.input, plan, attempt, target,
+                                                                   memory, work, *combined, err);
+              return (combined->continuations.size() == count ||
+                      run.seal_lower(combined->continuations[count].lower)) && finished;
+            })) return finish(false);
+        if (bracket.globally_optimal) return finish_optimum();
+        if (bracket.lower_bound > target) continue;
+      }
       if ((automatic || bracket.leaves <= 48) && combined->cutoffs.size() > attempt &&
           (bracket.leaves <= topology_certify_detail::topology_refinement_chart_arity ||
            !combined->cutoffs[attempt].required.empty()) && !combined->refinement_sealed) {

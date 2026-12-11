@@ -1,6 +1,8 @@
 #pragma once
 
 #include "topology_certify_block_partition.hpp"
+#include "topology_certify_complement.hpp"
+#include "topology_certify_continuation.hpp"
 #include "topology_certify_refinement.hpp"
 #include "topology_certify_reprice.hpp"
 #include "topology_certify_structure.hpp"
@@ -22,14 +24,18 @@ struct topology_certify_combined {
   topology_weighted_certificate weighted;
   topology_weighted_report weighted_report{};
   ogi::owned_object_array<topology_certify_detail::topology_reprice_result> cutoffs;
+  buffer<topology_certify_detail::topology_cutoff_continuation> continuations;
   topology_certify_detail::topology_refinement_report refinement{};
+  topology_certify_detail::topology_complement_report complement_components{};
+  buffer<topology_certify_detail::topology_complement_component> complement_component_rows;
   topology_repartition_report partition{};
   uint64_t refinement_target{};
   size_t refinement_attempt{};
   bool refinement_legacy{}, enabled{}, structure_sealed{}, surplus_sealed{}, weighted_sealed{}, refinement_sealed{};
+  bool complement_components_sealed{};
 
   explicit topology_certify_combined(memory_budget& m) noexcept
-      : structure{m}, surplus{m}, weighted{m} {}
+      : structure{m}, surplus{m}, weighted{m}, continuations{m}, complement_component_rows{m} {}
 };
 
 bool build_certification_structure(topology_bound_input, const certification_plan&,
@@ -40,6 +46,9 @@ bool build_certification_weights(topology_bound_input, const certification_plan&
                                  memory_budget&, topology_bound_meter&, topology_certify_combined&, error&) noexcept;
 bool price_certification_cutoff(topology_bound_input, const certification_plan&, uint64_t target,
                                 memory_budget&, topology_bound_meter&, topology_certify_combined&, error&) noexcept;
+bool continue_certification_cutoff(topology_bound_input, const certification_plan&, size_t attempt,
+                                   uint64_t checked_lower, memory_budget&, topology_bound_meter&,
+                                   topology_certify_combined&, error&) noexcept;
 bool refine_certification_cutoff(topology_bound_input, const topology_mixed_certificate*, uint64_t target, size_t attempt,
                                  memory_budget&, topology_bound_meter&, topology_certify_combined&, error&) noexcept;
 

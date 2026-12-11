@@ -1,21 +1,20 @@
 #include "larch3_topology_certify_combined.hpp"
-
-#include <ogi/io/stdio_row.hpp>
+#include "larch3_topology_certify_response.hpp"
 
 namespace matsen::larch3 {
 namespace {
 struct field { const char* name; uint64_t value; };
 
 template<size_t N>
-bool emit(FILE* output, const char* tag, const char* name, const field (&fields)[N]) noexcept {
-  ogi::io::stdio_row row{output};
+bool emit(ogi::io::byte_sink output, const char* tag, const char* name, const field (&fields)[N]) noexcept {
+  topology_receipt_row row{output};
   if (!row.begin(tag, name)) return false;
   for (const auto& entry : fields)
     if (!row.u64(entry.name, entry.value)) return false;
   return row.finish();
 }
 
-bool write_structure(FILE* output, const char* name, size_t words,
+bool write_structure(ogi::io::byte_sink output, const char* name, size_t words,
                      const topology_certify_combined& proof) noexcept {
   const auto& structure = proof.structure;
   const auto cuts = structure.cuts.size() / words;
@@ -61,7 +60,7 @@ bool write_structure(FILE* output, const char* name, size_t words,
   return true;
 }
 
-bool write_weighted(FILE* output, const char* name, const topology_weighted_certificate& proof) noexcept {
+bool write_weighted(ogi::io::byte_sink output, const char* name, const topology_weighted_certificate& proof) noexcept {
   const auto& bank = proof.bank;
   for (size_t i = 0; i < bank.rows.size(); ++i) {
     const auto& row = bank.rows[i];
@@ -107,15 +106,15 @@ bool write_weighted(FILE* output, const char* name, const topology_weighted_cert
   }
   for (size_t i = 0; i < proof.parity_equations.size(); ++i) {
     const auto& part = proof.parity_equations[i];
-    ogi::io::stdio_row row{output};
+    topology_receipt_row row{output};
     if (!row.begin("topology_certify_weight_congruence",name) || !row.u64("ordinal",i) ||
-        !row.u64("row",part.row) || fprintf(output," multiplier=%lld",static_cast<long long>(part.multiplier)) < 0 ||
+        !row.u64("row",part.row) || !row.i64("multiplier",part.multiplier) ||
         !row.finish()) return false;
   }
   return true;
 }
 
-bool write_cutoff(FILE* output, const char* name, size_t attempt,
+bool write_cutoff(ogi::io::byte_sink output, const char* name, size_t attempt,
                   const topology_certify_detail::topology_reprice_result& result) noexcept {
   const size_t words = result.words;
   if (!words) return false;
@@ -161,10 +160,48 @@ bool write_cutoff(FILE* output, const char* name, size_t attempt,
   return true;
 }
 
+bool write_complement_components(ogi::io::byte_sink output,const char* name,
+                                 const topology_certify_combined& proof) noexcept {
+  if (!proof.complement_components_sealed) return true;
+  const auto& report=proof.complement_components;
+  const auto& rows=proof.complement_component_rows;
+  if (!report.complete||!emit(output,"topology_certify_complement_components",name,{
+      {"singleton_floor",report.singleton_floor},{"cover_floor",report.cover_floor},
+      {"surplus",report.surplus},{"lower",report.lower},{"groups",report.groups},
+      {"conflict_edges",report.conflict_edges},{"components",report.components},
+      {"checked_projections",report.checked_projections},{"rows",rows.size()},{"complete",report.complete}
+    })) return false;
+  static_assert(topology_certify_detail::topology_complement_component::capacity==6);
+  for (size_t i=0;i<rows.size();++i) {
+    const auto& row=rows[i];
+    if (!emit(output,"topology_certify_complement_component",name,{
+        {"ordinal",i},{"count",row.count},{"site1",row.sites[0]},{"site2",row.sites[1]},
+        {"site3",row.sites[2]},{"site4",row.sites[3]},{"site5",row.sites[4]},{"site6",row.sites[5]},
+        {"genotypes",row.genotypes},{"hamming_components",row.hamming_components},
+        {"singleton_floor",row.singleton_floor},{"local_cover",row.local_cover},
+        {"connector_floor",row.connector_floor},{"surplus",row.surplus},{"one_connector",row.one_connector}
+      })) return false;
+  }
+  return true;
+}
+
+bool write_continuations(ogi::io::byte_sink output,const char* name,
+                         const topology_certify_combined& proof) noexcept {
+  for (const auto& row : proof.continuations) {
+    if (!emit(output,"topology_certify_continuation",name,{
+        {"ordinal",row.ordinal},{"target",row.target},{"method",uint64_t(row.method)},
+        {"lower",row.lower},{"pivot",row.pivot},{"score_arms",row.score_arms},
+        {"split_arms",row.split_arms},{"cover_groups",row.cover_groups},
+        {"cover_cases",row.cover_cases},{"symbolic_cases",row.symbolic_cases}
+      })) return false;
+  }
+  return true;
+}
+
 } // namespace
 
-bool write_topology_combined_header(ogi::io::stdio_row& row, const topology_certify_combined& proof,
-                                    size_t words) noexcept {
+bool write_topology_combined_header(topology_receipt_row& row, const topology_certify_combined& proof,
+                                    size_t words,uint64_t version) noexcept {
   const auto& bank = proof.structure;
   const auto& surplus = proof.surplus.report;
   const auto& weighted = proof.weighted_report;
@@ -205,10 +242,13 @@ bool write_topology_combined_header(ogi::io::stdio_row& row, const topology_cert
   };
   for (const auto& entry : values)
     if (!row.u64(entry.name, entry.value)) return false;
-  return true;
+  return version<3 ||
+      (row.u64("complement_components_rows",proof.complement_components_sealed) &&
+       row.u64("complement_component_rows",proof.complement_components_sealed?proof.complement_component_rows.size():0) &&
+       row.u64("continuation_rows",proof.continuations.size()));
 }
 
-bool write_topology_combined_rows(FILE* output, const char* source, const topology_certify_combined& proof,
+bool write_topology_combined_rows(ogi::io::byte_sink output, const char* source, const topology_certify_combined& proof,
                                   size_t words) noexcept {
   if (proof.structure_sealed && !write_structure(output, source, words, proof)) return false;
   if (proof.weighted_sealed && !write_weighted(output, source, proof.weighted)) return false;
@@ -216,9 +256,9 @@ bool write_topology_combined_rows(FILE* output, const char* source, const topolo
     if (!write_cutoff(output, source, attempt, proof.cutoffs[attempt])) return false;
   if (proof.refinement_sealed) {
     const auto& r = proof.refinement;
-    ogi::io::stdio_row row{output};
+    topology_receipt_row row{output};
     if (!row.begin("topology_certify_refinement",source) ||
-        fprintf(output," scope=%s",proof.refinement_legacy ? "legacy" : "reprice") < 0 ||
+        !row.text("scope",proof.refinement_legacy ? "legacy" : "reprice") ||
         !row.u64("ordinal",0) || !row.u64("attempt",proof.refinement_attempt) ||
         !row.u64("target",proof.refinement_target) || !row.u64("minimum",r.minimum) ||
         !row.u64("possible",r.possible) || !row.u64("tested",r.tested) || !row.u64("feasible",r.feasible) ||
@@ -230,7 +270,7 @@ bool write_topology_combined_rows(FILE* output, const char* source, const topolo
                      !row.u64("skipped_regions",r.skipped_regions) || !row.u64("local_exclusion",r.local_exclusion))) ||
         !row.finish()) return false;
   }
-  return true;
+  return write_complement_components(output,source,proof) && write_continuations(output,source,proof);
 }
 
 } // namespace matsen::larch3

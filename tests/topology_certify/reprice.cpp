@@ -38,9 +38,20 @@ void crossing_columns() {
   const auto& row = proof.cases[0];
   CHECK(row.site == 1 && row.omitted_lower == 3 && row.present_lower == 3 &&
         row.admitted == topology_reprice_admission::excluded);
+  const auto producer_work = work.used;
+
+  topology_reprice_result replayed{memory};
+  CHECK(replay_topology_reprice(input, proof, 0, memory, work, replayed, problem));
+  CHECK(replayed.excluded && replayed.lower == proof.lower && replayed.checks == proof.checks);
+
+  proof.cases[0].admitted = topology_reprice_admission::required;
+  topology_reprice_result invalid{memory};
+  CHECK(!replay_topology_reprice(input, proof, 0, memory, work, invalid, problem));
+  CHECK(problem.code == errc::invalid_graph && !invalid.excluded);
+  problem = {};
 
   memory_budget capped_memory{memory_bytes};
-  topology_bound_meter capped{work.used - 1};
+  topology_bound_meter capped{producer_work - 1};
   topology_reprice_result open{capped_memory};
   CHECK(!prove_topology_reprice(input, limits, capped_memory, capped, open, problem));
   CHECK(!open.excluded && !open.lower && open.cases.empty() &&
@@ -184,6 +195,93 @@ void checked_scoped_surplus() {
   CHECK(bound.cases[0].present_lower == 5 && bound.cases[0].omitted_lower == 5);
 }
 
+void compact_scoped_surplus() {
+  constexpr size_t width = 520;
+  constexpr topology_bound_deviation a[]{{0, 2}, {1, 2}}, b[]{{0, 2}, {2, 2}}, c[]{{0, 2}, {3, 2}};
+  topology_bound_column columns[width]{{a, 2, 1}, {b, 2, 1}, {c, 2, 1}};
+  topology_reprice_block blocks[width]{};
+  memory_budget memory{memory_bytes};
+  topology_bound_meter work{full_work};
+  error problem{};
+  topology_structure_bank structure{memory};
+  for (size_t i = 0; i < width; ++i) {
+    if (i >= 3) columns[i].reference_mask = 1;
+    blocks[i] = {{{i + 1}, 1}, i < 3 ? 1u : 0u};
+    CHECK(structure.blocks.push({blocks[i].block, blocks[i].floor}, problem));
+  }
+  // Insert the high index first so the dense id order differs from the original.
+  CHECK(structure.ranks.push({1, 2, 1}, problem));
+  CHECK(structure.ranks.push({0, 1, 1}, problem));
+  CHECK(structure.ranks.push({0, 2, 1}, problem));
+  topology_reprice_input input{{columns, width, 4}, 4, blocks, width};
+  input.structure = &structure;
+  topology_reprice_limits limits{};
+  limits.cuts = 0;
+  limits.networks = false;
+  limits.palettes = false;
+  limits.automatic_search = true;
+  topology_reprice_result proof{memory};
+  CHECK(prove_topology_reprice(input, limits, memory, work, proof, problem));
+  CHECK(proof.excluded && proof.scope_lower == 5 && proof.cases.empty());
+}
+
+void explicit_score_scope() {
+  static constexpr topology_bound_deviation a[]{{0, 2}, {1, 2}}, b[]{{0, 2}, {2, 2}}, c[]{{3, 2}};
+  constexpr topology_bound_column columns[]{{a, 2, 1}, {b, 2, 1}, {c, 1, 1}};
+  constexpr topology_reprice_block blocks[]{{{{1, 2}, 2}, 3}};
+  constexpr uint64_t split = 3, paid[] = {1, 2}, untouched = 3;
+  topology_reprice_input input{{columns, 3, 4}, 4, blocks, 1};
+  const topology_reprice_scope scope{&split, 1};
+  const topology_reprice_equality case_open{paid, 2, 3}, case_closed{paid, 2, 2};
+  memory_budget memory{memory_bytes};
+  topology_bound_meter work{full_work};
+  error problem{};
+  topology_reprice_scoped_budget budget{memory};
+  uint64_t lower{};
+  CHECK(price_topology_cutoff_scope(input, scope, &case_open, 1, memory, work, lower, problem, &budget));
+  CHECK(lower == 4 && budget.blocks.size() == 1 && budget.points.size() == 3);
+  CHECK(budget.blocks[0].minimum == 3 && budget.blocks[0].maximum == 3);
+  CHECK(budget.points[0].minimum == 1 && budget.points[0].maximum == 1);
+  CHECK(budget.points[1].minimum == 2 && budget.points[1].maximum == 2);
+  CHECK(budget.points[2].minimum == 1 && budget.points[2].maximum == 1);
+  CHECK(price_topology_cutoff_scope(input, scope, &case_closed, 1, memory, work, lower, problem));
+  CHECK(lower > input.cutoff);
+  CHECK(price_topology_cutoff_scope(input, {}, &case_closed, 1, memory, work, lower, problem));
+  CHECK(lower > input.cutoff);
+
+  const topology_reprice_equality disjoint[]{{paid, 2, 3}, {&untouched, 1, 2}};
+  CHECK(price_topology_cutoff_scope(input, scope, disjoint, 2, memory, work, lower, problem));
+  CHECK(lower > input.cutoff);
+  constexpr uint64_t descending[] = {2, 1}, repeated[] = {1, 1};
+  const topology_reprice_equality reordered{descending, 2, 3}, malformed{repeated, 2, 3};
+  CHECK(price_topology_cutoff_scope(input, scope, &reordered, 1, memory, work, lower, problem));
+  CHECK(lower == input.cutoff);
+  CHECK(!price_topology_cutoff_scope(input, scope, &malformed, 1, memory, work, lower, problem));
+  CHECK(problem.code == errc::invalid_graph);
+}
+
+void paired_score_scope() {
+  static constexpr topology_bound_deviation a[]{{0, 2}, {1, 2}}, b[]{{0, 2}, {2, 2}};
+  constexpr topology_bound_column columns[]{{a, 2, 1}, {a, 2, 1}, {b, 2, 1}};
+  constexpr uint64_t sites[]{1, 2, 3};
+  const topology_reprice_input input{{columns, 3, 4}, 4};
+  const topology_reprice_equality equality{sites, 3, 4};
+  memory_budget memory{memory_bytes};
+  topology_bound_meter work{full_work};
+  error problem{};
+  buffer<uint64_t> required{memory}, forbidden{memory};
+  topology_reprice_scoped_budget budget{memory};
+  topology_reprice_branch_report branch{};
+  CHECK(tighten_topology_cutoff_branch(input, equality, required, forbidden, memory, work, budget,
+                                      branch, problem, {4, 0}));
+  CHECK(branch.work_cap && !branch.excluded && branch.lower == 4 && !branch.checked &&
+        required.empty() && budget.points.size() == 3 && work.stop == topology_bound_stop::none);
+  CHECK(tighten_topology_cutoff_branch(input, equality, required, forbidden, memory, work, budget, branch, problem));
+  CHECK(!branch.work_cap && !branch.excluded && branch.lower == 4 && branch.admitted == 1 && branch.checked == 1);
+  CHECK(required.size() == 1 && required[0] == 3 && forbidden.empty());
+  CHECK(budget.points[0].minimum == 1 && budget.points[0].maximum == 1 && budget.points[2].minimum == 2);
+}
+
 void selected_marker_uses_anchor_scope() {
   constexpr topology_bound_deviation a[]{{0, 2}, {1, 2}}, b[]{{0, 2}, {2, 2}}, c[]{{1, 2}, {2, 2}};
   const topology_bound_column columns[]{{a, 2, 1}, {b, 2, 1}, {c, 2, 1}, {a, 2, 1}, {b, 2, 1}};
@@ -256,6 +354,9 @@ int main() {
   selected_cut_priority();
   surplus_binding_cut_priority();
   checked_scoped_surplus();
+  compact_scoped_surplus();
+  explicit_score_scope();
+  paired_score_scope();
   selected_marker_uses_anchor_scope();
   wide_paid_group();
 }

@@ -254,27 +254,30 @@ bool build_certification_weights(topology_bound_input input, const certification
   return finish_receipt(limited, work);
 }
 
-bool price_certification_cutoff(topology_bound_input input, const certification_plan& plan, uint64_t target,
-                                memory_budget& memory, topology_bound_meter& work,
-                                topology_certify_combined& state, error& err) noexcept {
+namespace {
+
+bool prepare_cutoff_request(const certification_plan& plan, const topology_certify_combined& state,
+                            topology_certify_detail::topology_reprice_input& request,
+                            buffer<topology_certify_detail::topology_reprice_block>& blocks,
+                            topology_bound_meter& work, error& err) noexcept {
   using namespace topology_certify_detail;
-  buffer<topology_reprice_block> blocks{memory, true};
   if (state.structure_sealed) {
     const auto& source = state.structure.blocks;
     if (!work.take(source.size()) || !blocks.resize(source.size(), err)) return false;
     for (size_t i = 0; i < blocks.size(); ++i)
       blocks[i] = {source[i].block, source[i].lower};
   }
-  topology_reprice_result result{memory};
-  topology_reprice_input request{input, target, blocks.data(), blocks.size(),
-                                  plan.cutoff_sites.data(), plan.cutoff_sites.size()};
+  request.blocks = blocks.data();
+  request.block_count = blocks.size();
+  request.candidate_sites = plan.cutoff_sites.data();
+  request.candidate_count = plan.cutoff_sites.size();
   request.candidate_masks = plan.cutoff_cuts.data();
-  request.mask_count = plan.cutoff_cuts.size() / (input.leaves / 64 + 1);
+  request.mask_count = plan.cutoff_cuts.size() / (request.original.leaves / 64 + 1);
   request.prefer_selected_cuts = !plan.version || plan.discover;
   if (state.structure_sealed) request.structure = &state.structure;
   const auto& surplus = state.surplus;
   if (request.prefer_selected_cuts && request.structure && state.surplus_sealed &&
-      surplus.report.bindings_complete && surplus.report.lower == target &&
+      surplus.report.bindings_complete && surplus.report.lower == request.cutoff &&
       surplus.ranges.size() == request.block_count)
     request.binding_ranges = surplus.ranges.data();
   if (state.weighted_sealed) {
@@ -282,6 +285,19 @@ bool price_certification_cutoff(topology_bound_input input, const certification_
     request.selection = state.weighted.selected.data();
     request.selection_count = state.weighted.selected.size();
   }
+  return true;
+}
+
+} // namespace
+
+bool price_certification_cutoff(topology_bound_input input, const certification_plan& plan, uint64_t target,
+                                memory_budget& memory, topology_bound_meter& work,
+                                topology_certify_combined& state, error& err) noexcept {
+  using namespace topology_certify_detail;
+  topology_reprice_result result{memory};
+  topology_reprice_input request{input, target};
+  buffer<topology_reprice_block> blocks{memory, true};
+  if (!prepare_cutoff_request(plan, state, request, blocks, work, err)) return false;
   buffer<topology_reprice_network_hint> network_hints{memory, true};
   if (request.prefer_selected_cuts && state.cutoffs.size()) {
     const auto& prior = state.cutoffs[state.cutoffs.size() - 1];
@@ -313,6 +329,28 @@ bool price_certification_cutoff(topology_bound_input input, const certification_
   if (!receipt_work(result.cuts.size(), result.cases.size(), 1, work, err) ||
       !work.take(result.catalogues.size())) return false;
   if (!append_cutoff(state, static_cast<topology_reprice_result&&>(result), memory, work, err)) return false;
+  return finish_receipt(limited, work);
+}
+
+bool continue_certification_cutoff(topology_bound_input input, const certification_plan& plan, size_t attempt,
+                                   uint64_t checked_lower, memory_budget& memory, topology_bound_meter& work,
+                                   topology_certify_combined& state, error& err) noexcept {
+  using namespace topology_certify_detail;
+  if (attempt >= state.cutoffs.size() || input.leaves > 512) return true;
+  const auto& cutoff = state.cutoffs[attempt];
+  topology_reprice_input request{input, cutoff.cutoff};
+  buffer<topology_reprice_block> blocks{memory, true};
+  if (!prepare_cutoff_request(plan, state, request, blocks, work, err)) return false;
+  topology_cutoff_continuation record{};
+  record.ordinal = attempt;
+  const auto* previous = attempt ? &state.cutoffs[attempt - 1] : nullptr;
+  bool limited{};
+  if (!search_before_receipt(work, err, limited, [&] {
+        return prove_topology_cutoff_continuation(request, cutoff, previous, checked_lower,
+                                                  memory, work, record, err);
+      })) return false;
+  if (record.method != topology_continuation_method::none &&
+      (!work.take(10) || !state.continuations.push(record, err))) return false;
   return finish_receipt(limited, work);
 }
 

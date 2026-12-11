@@ -913,10 +913,6 @@ class ScopedPricing:
         if not structural:
             return False
         bindings = structural.binding_score == target and structural.binding_maxima
-        small_model = (len(structural.blocks) <= 512 and len(structural.ranks) <= 256 and
-                       len(structural.clauses) <= 256)
-        if not bindings and not small_model:
-            return False
         required, forbidden = tuple(sorted(required)), frozenset(forbidden)
         prices = self.sites(required, forbidden, deep) if required or forbidden else self.basis.singleton
         paid = set()
@@ -935,8 +931,6 @@ class ScopedPricing:
         charges = [floor - block.lower for floor, block in zip(floors, structural.blocks, strict=True)]
         if bindings and any(charge > upper for charge, upper in zip(charges, bindings, strict=True)):
             return True
-        if not small_model:
-            return False
         ranks = [(a, b, effective) for a, b, rank in structural.ranks
                  if (effective := rank - charges[a] - charges[b]) > 0]
         clauses = []
@@ -950,8 +944,17 @@ class ScopedPricing:
             effective = tuple((index, threshold - charges[index]) for index, threshold in choices)
             if all(threshold > 0 for _, threshold in effective):
                 clauses.append(effective)
-        return bool(ranks or clauses) and model_excludes(dict(floors=floors, ranks=ranks, clauses=clauses),
-                                                         target - covered, self.basis.work)
+        if not ranks and not clauses:
+            return False
+        # All original owners were charged above. Extra score in an owner
+        # absent from the residual model cannot satisfy any remaining row.
+        active = sorted({slot for a, b, _ in ranks for slot in (a, b)} |
+                        {slot for clause in clauses for slot, _ in clause})
+        compact = {slot: index for index, slot in enumerate(active)}
+        model = dict(floors=[floors[slot] for slot in active],
+                     ranks=[(compact[a], compact[b], rank) for a, b, rank in ranks],
+                     clauses=[tuple((compact[slot], need) for slot, need in clause) for clause in clauses])
+        return model_excludes(model, target - covered, self.basis.work)
 
 
 def verify_reprice(header, rows, basis, structural, weighted, palette_floor, prior_floor):

@@ -1,5 +1,7 @@
 # Combined topology lower bounds in the REPL
 
+The next delivery is the [native port and public export plan](TOPOLOGY-CERTIFY-NATIVE-PORT.md). It covers the newer proof stages, Python-free receipt replay, and the public build.
+
 ## Command and result
 
 Make the existing `topology_certify` command the canonical REPL

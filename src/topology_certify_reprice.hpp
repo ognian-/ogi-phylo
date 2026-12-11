@@ -28,6 +28,37 @@ struct topology_reprice_block {
   uint64_t floor{};
 };
 
+struct topology_reprice_equality {
+  const uint64_t* sites{}; // Distinct one-based original coordinates, in any order.
+  size_t count{};
+  uint64_t score{};
+};
+
+struct topology_reprice_score_range {
+  uint64_t minimum{};
+  uint64_t maximum{UINT64_MAX};
+};
+
+struct topology_reprice_scoped_budget {
+  buffer<topology_reprice_score_range> points;   // Original coordinate minus one.
+  buffer<topology_reprice_score_range> blocks;   // Index in input.blocks.
+  buffer<topology_reprice_score_range> weighted; // Index in input.selection. Nonunit rows are open.
+
+  explicit topology_reprice_scoped_budget(memory_budget& m) noexcept
+      : points{m, true}, blocks{m, true}, weighted{m, true} {}
+};
+
+struct topology_reprice_branch_limits {
+  size_t pairs{150};
+  uint64_t probe_work{80'000'000};
+};
+
+struct topology_reprice_branch_report {
+  uint64_t lower{};
+  size_t checked{}, admitted{};
+  bool excluded{}, work_cap{};
+};
+
 struct topology_reprice_network_hint {
   size_t ordinal{};
   bool weighted{};
@@ -105,6 +136,29 @@ struct topology_reprice_result {
 bool prove_topology_reprice(const topology_reprice_input&, const topology_reprice_limits&,
                             memory_budget&, topology_bound_meter&, topology_reprice_result&,
                             error&) noexcept;
+
+// Price an explicit named scope with exact projected score assumptions. All
+// dependencies remain conditional. A false return grants no new proof.
+// Optional budget intervals apply when lower <= cutoff, on successful return.
+bool price_topology_cutoff_scope(const topology_reprice_input&, topology_reprice_scope,
+                                 const topology_reprice_equality*, size_t equality_count,
+                                 memory_budget&, topology_bound_meter&, uint64_t& lower,
+                                 error&, topology_reprice_scoped_budget* = nullptr) noexcept;
+
+// Test Source binary splits under one exact component score. The supplied
+// owned scope grows only by independently excluded opposite arms. A local
+// probe cap preserves the last fully checked scope and score budget.
+bool tighten_topology_cutoff_branch(const topology_reprice_input&, const topology_reprice_equality&,
+                                    buffer<uint64_t>& required, buffer<uint64_t>& forbidden,
+                                    memory_budget&, topology_bound_meter&, topology_reprice_scoped_budget&,
+                                    topology_reprice_branch_report&, error&,
+                                    topology_reprice_branch_limits = {}) noexcept;
+
+// Recheck a sealed cutoff transcript from an empty scope. Prior_lower is an
+// independently confirmed unconditional floor on the same observations.
+bool replay_topology_reprice(const topology_reprice_input&, const topology_reprice_result& transcript,
+                             uint64_t prior_lower, memory_budget&, topology_bound_meter&,
+                             topology_reprice_result& checked, error&) noexcept;
 
 // Price an independently checked packed projection under explicit split
 // assumptions. The result is conditional on the supplied scope.

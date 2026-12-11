@@ -48,6 +48,7 @@ struct topology_certify_certificate;
 struct topology_certify_report;
 }
 namespace matsen::larch3 {
+struct topology_receipt_verification;
 struct resident_native_enrichment_report;struct resident_native_grammar_price_report;
 struct resident_merger_enrichment_report;
 struct resident_native_chart_part_plan_report;struct resident_native_chart_part_extraction_report;struct resident_native_chart_part_summary_report;
@@ -2385,7 +2386,6 @@ class workspace {
   // REPORT; incomplete/score-only queries can succeed without publishing a tree.
   bool chart_free(const char* name,object_handle source,object_handle& result,
                   resident_native_dag_chart_report&,error&) noexcept;
-#if !defined(LARCH3_PUBLIC_RELEASE)
   // Read-only all-topology bound on the Source's named observations and reference.
   // An optional ordinary witness need not belong to the Source family. The
   // meter, certificate and private memory are caller-owned, empty on entry.
@@ -2394,7 +2394,9 @@ class workspace {
   bool topology_certify(object_handle source,object_handle witness,const char* plan_path,uint64_t millis,
                         memory_budget&,topology_bound_meter&,topology_certify_certificate&,
                         topology_certify_report&,error&) noexcept;
-#endif
+  bool topology_verify(object_handle source,object_handle witness,const char* source_name,const char* receipt,
+                       uint64_t millis,memory_budget&,topology_bound_meter&,
+                       topology_receipt_verification&,error&) noexcept;
   // Descriptor-free structural price; no chart/pattern/witness work. Source is
   // borrowed synchronously. Positive finite bounds narrow against workspace
   // graph and native-chart work caps; query uses the held score_bytes limit.

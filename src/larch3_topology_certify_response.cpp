@@ -1,11 +1,10 @@
 #include "larch3_topology_certify_response.hpp"
 #include "larch3_topology_certify_combined.hpp"
-
-#include <ogi/io/stdio_row.hpp>
+#include "topology_certify_verify.hpp"
 
 namespace matsen::larch3 {
-bool write_topology_combined_header(ogi::io::stdio_row&, const topology_certify_combined&, size_t) noexcept;
-bool write_topology_combined_rows(FILE*, const char*, const topology_certify_combined&, size_t) noexcept;
+bool write_topology_combined_header(topology_receipt_row&, const topology_certify_combined&, size_t, uint64_t) noexcept;
+bool write_topology_combined_rows(ogi::io::byte_sink, const char*, const topology_certify_combined&, size_t) noexcept;
 
 namespace {
 
@@ -53,33 +52,32 @@ const char* kind_name(topology_incumbent_kind kind) noexcept {
   return "invalid";
 }
 
-bool write_digest(FILE* file,const char* key,const ogi::sha256_digest& digest) noexcept {
+bool write_digest(topology_receipt_row& row,const char* key,const ogi::sha256_digest& digest) noexcept {
   constexpr char digits[] = "0123456789abcdef";
-  char text[65]{};
-  static_assert(sizeof(digest.bytes) * 2 + 1 == sizeof(text));
+  char text[sizeof(digest.bytes) * 2];
   for (size_t i = 0; i < sizeof(digest.bytes); ++i) {
     text[2*i] = digits[digest.bytes[i] >> 4];
     text[2*i+1] = digits[digest.bytes[i] & 15];
   }
-  return fprintf(file," %s=%s",key,text) >= 0;
+  return row.text(key,{text,sizeof(text)});
 }
 
 struct field { const char* name; uint64_t value; };
 
 template<size_t N>
-bool finish_fields(ogi::io::stdio_row& row,const field (&values)[N]) noexcept {
+bool finish_fields(topology_receipt_row& row,const field (&values)[N]) noexcept {
   for (const auto& value : values)
     if (!row.u64(value.name,value.value)) return false;
   return row.finish();
 }
 
-bool begin_domain(ogi::io::stdio_row& row,FILE* output,const char* tag,const char* source,const char* domain) noexcept {
-  return row.begin(tag,source) && fprintf(output," domain=%s",domain) >= 0;
+bool begin_domain(topology_receipt_row& row,const char* tag,const char* source,const char* domain) noexcept {
+  return row.begin(tag,source) && row.text("domain",domain);
 }
 
-bool write_connector(FILE* output,const char* source,const char* domain,
+bool write_connector(ogi::io::byte_sink output,const char* source,const char* domain,
     const topology_connector_report& report,const buffer<uint64_t>& packing) noexcept {
-  ogi::io::stdio_row row{output};
+  topology_receipt_row row{output};
   const field values[]{
     {"available",report.available},{"genomes",report.genomes},{"components",report.components},
     {"forest_edges",report.forest_edges},{"isolates",report.isolates},{"packed",report.packed},
@@ -88,18 +86,18 @@ bool write_connector(FILE* output,const char* source,const char* domain,
     {"steiner_vertices",report.steiner_vertices},{"steiner_floor",report.steiner_floor},
     {"steiner_complete",report.steiner_complete}
   };
-  if (!begin_domain(row,output,"topology_certify_connector",source,domain) || !finish_fields(row,values)) return false;
+  if (!begin_domain(row,"topology_certify_connector",source,domain) || !finish_fields(row,values)) return false;
   for (size_t i = 0; i < packing.size(); ++i) {
-    ogi::io::stdio_row item{output};
+    topology_receipt_row item{output};
     const field entry[]{{"ordinal",i},{"rank",packing[i]}};
-    if (!begin_domain(item,output,"topology_certify_packing",source,domain) || !finish_fields(item,entry)) return false;
+    if (!begin_domain(item,"topology_certify_packing",source,domain) || !finish_fields(item,entry)) return false;
   }
   return true;
 }
 
-bool write_mixed(FILE* output,const char* source,const char* domain,
+bool write_mixed(ogi::io::byte_sink output,const char* source,const char* domain,
     const topology_mixed_report& report,const topology_mixed_certificate& certificate) noexcept {
-  ogi::io::stdio_row row{output};
+  topology_receipt_row row{output};
   const field values[]{
     {"available",report.available},{"lower",report.lower},{"initial_lower",report.initial_lower},
     {"conditional_lower",report.conditional_lower},{"residual_floor",report.residual_floor},
@@ -110,40 +108,40 @@ bool write_mixed(FILE* output,const char* source,const char* domain,
     {"block_rows",certificate.blocks.size()},{"split_rows",certificate.splits.size()},{"round_rows",certificate.rounds.size()},
     {"case_rows",certificate.cases.size()}
   };
-  if (!begin_domain(row,output,"topology_certify_mixed",source,domain) || !finish_fields(row,values)) return false;
+  if (!begin_domain(row,"topology_certify_mixed",source,domain) || !finish_fields(row,values)) return false;
   for (size_t i = 0; i < certificate.blocks.size(); ++i) {
     const auto& block = certificate.blocks[i];
-    ogi::io::stdio_row item{output};
+    topology_receipt_row item{output};
     const field entry[]{{"ordinal",i},{"count",block.block.count},{"site1",block.block.sites[0]},
       {"site2",block.block.sites[1]},{"site3",block.block.sites[2]},{"site4",block.block.sites[3]},
       {"distinct",block.distinct},{"floor",block.floor}};
-    if (!begin_domain(item,output,"topology_certify_block",source,domain) || !finish_fields(item,entry)) return false;
+    if (!begin_domain(item,"topology_certify_block",source,domain) || !finish_fields(item,entry)) return false;
   }
   for (size_t i = 0; i < certificate.splits.size(); ++i) {
     const auto& split = certificate.splits[i];
-    ogi::io::stdio_row item{output};
+    topology_receipt_row item{output};
     const field entry[]{{"ordinal",i},{"site",split.site},{"round",split.round},{"weight",split.weight},
       {"omission_floor",split.omission_floor},{"target",split.target}};
-    if (!begin_domain(item,output,"topology_certify_split",source,domain) || !finish_fields(item,entry)) return false;
+    if (!begin_domain(item,"topology_certify_split",source,domain) || !finish_fields(item,entry)) return false;
   }
   for (const auto& round : certificate.rounds) {
-    ogi::io::stdio_row item{output};
+    topology_receipt_row item{output};
     const field entry[]{{"round",round.round},{"required",round.required},{"residual_floor",round.residual_floor},
       {"block_floor",round.block_floor},{"cover_floor",round.cover_floor},{"conditional_floor",round.conditional_floor}};
-    if (!begin_domain(item,output,"topology_certify_round",source,domain) || !finish_fields(item,entry)) return false;
+    if (!begin_domain(item,"topology_certify_round",source,domain) || !finish_fields(item,entry)) return false;
   }
   for (const auto& branch : certificate.cases) {
-    ogi::io::stdio_row item{output};
+    topology_receipt_row item{output};
     const field entry[]{{"site",branch.site},{"required",branch.required},{"target",branch.target},
       {"omission_floor",branch.omission_floor},{"presence_floor",branch.presence_floor},{"lower",branch.lower}};
-    if (!begin_domain(item,output,"topology_certify_case",source,domain) || !finish_fields(item,entry)) return false;
+    if (!begin_domain(item,"topology_certify_case",source,domain) || !finish_fields(item,entry)) return false;
   }
   return true;
 }
 
 } // namespace
 
-bool write_topology_certify_response(FILE* output,const char* source,const char* witness,
+bool write_topology_certify_response(ogi::io::byte_sink output,const char* source,const char* witness,
     const topology_certify_report& report,const topology_certify_certificate& certificate,
     bool accepted,const error& problem) noexcept {
   const auto& bracket = report.bracket;
@@ -157,15 +155,18 @@ bool write_topology_certify_response(FILE* output,const char* source,const char*
     lower_available || upper_available ? "bounded" : "unavailable";
   const auto* combined = accepted && certificate.combined && certificate.combined->enabled
                        ? certificate.combined : nullptr;
+  const uint64_t proof_version = !combined ? 1 :
+      (combined->complement_components_sealed || !combined->continuations.empty()) ? 3 : 2;
   const size_t words = size_t(bracket.leaves / 64 + 1);
-  ogi::io::stdio_row row{output};
+  topology_receipt_row row{output};
   if (!row.begin("topology_certify",source) ||
-      fprintf(output," scope=all_topologies scoring=unit_free_internal_fixed_reference_ua"
-        " proof_version=%u status=%s phase=%s stop=%s stage_stop=%s limited_phase=%s incumbent=%s",
-        combined ? 2u : 1u,status,phase_name(report.phase),accepted ? stop_name(bracket.stop) : "invalid",stop_name(report.stage_stop),
-        report.stage_stop == topology_bound_stop::none ? "none" : phase_name(report.limited_phase),
-        kind_name(accepted ? report.incumbent : topology_incumbent_kind::none)) < 0 ||
-      (witness && fprintf(output," witness=%s",witness) < 0)) return false;
+      !row.text("scope","all_topologies") || !row.text("scoring","unit_free_internal_fixed_reference_ua") ||
+      !row.u64("proof_version",proof_version) || !row.text("status",status) ||
+      !row.text("phase",phase_name(report.phase)) || !row.text("stop",accepted ? stop_name(bracket.stop) : "invalid") ||
+      !row.text("stage_stop",stop_name(report.stage_stop)) ||
+      !row.text("limited_phase",report.stage_stop == topology_bound_stop::none ? "none" : phase_name(report.limited_phase)) ||
+      !row.text("incumbent",kind_name(accepted ? report.incumbent : topology_incumbent_kind::none)) ||
+      (witness && !row.text("witness",witness))) return false;
 
   const bool identity_available = accepted && bracket.identity_available;
   const bool source_pin_available = accepted && report.attained.source_pin_available;
@@ -180,11 +181,11 @@ bool write_topology_certify_response(FILE* output,const char* source,const char*
   const auto stage_rows = accepted ? certificate.stages.size() : 0;
   const auto multiblock_rows = accepted ? certificate.multiblock.blocks.size() : 0;
   const auto multiblock_pair_rows = accepted ? certificate.multiblock.pairs.size() : 0;
-  if (identity_available && (!write_digest(output,"observations_sha256",bracket.observations_sha256) ||
-      !write_digest(output,"reference_sha256",bracket.reference_sha256))) return false;
-  if (source_pin_available && !write_digest(output,"source_sha256",report.attained.source_sha256)) return false;
-  if (plan_available && !write_digest(output,"plan_sha256",report.plan_sha256)) return false;
-  if (witness_pin && !write_digest(output,"witness_sha256",report.witness_sha256)) return false;
+  if (identity_available && (!write_digest(row,"observations_sha256",bracket.observations_sha256) ||
+      !write_digest(row,"reference_sha256",bracket.reference_sha256))) return false;
+  if (source_pin_available && !write_digest(row,"source_sha256",report.attained.source_sha256)) return false;
+  if (plan_available && !write_digest(row,"plan_sha256",report.plan_sha256)) return false;
+  if (witness_pin && !write_digest(row,"witness_sha256",report.witness_sha256)) return false;
   if (accepted && report.incumbent == topology_incumbent_kind::refinement &&
       (!row.u64("pre_refinement_target_available",report.pre_refinement_target_available) ||
        !row.u64("pre_refinement_target",report.pre_refinement_target))) return false;
@@ -231,38 +232,38 @@ bool write_topology_certify_response(FILE* output,const char* source,const char*
     {"choice_rows",choice_rows},{"pair_rows",pair_rows},{"group_rows",group_rows},
     {"complement_site_rows",site_rows},{"trial_rows",trial_rows},{"stage_rows",stage_rows}
   };
-  if (combined && (!write_topology_combined_header(row,*combined,words) ||
+  if (combined && (!write_topology_combined_header(row,*combined,words,proof_version) ||
       !row.u64("first_floor_ns",report.first_floor_ns) || !row.u64("intake_peak_bytes",report.intake_peak_bytes) ||
-      fprintf(output," lower_phase=%s",phase_name(report.lower_phase)) < 0)) return false;
+      !row.text("lower_phase",phase_name(report.lower_phase)))) return false;
   if (!finish_fields(row,values)) return false;
   if (!accepted) return true;
 
   for (size_t i = 0; i < choice_rows; ++i) {
     const auto& choice = certificate.choices[i];
-    ogi::io::stdio_row item{output};
+    topology_receipt_row item{output};
     const field entry[]{{"ordinal",i},{"parent",choice.parent},{"group",choice.group},{"edge",choice.edge}};
     if (!item.begin("topology_certify_choice",source) || !finish_fields(item,entry)) return false;
   }
   for (size_t i = 0; i < pair_rows; ++i) {
     const auto& pair = certificate.cheap.pairs[i];
-    ogi::io::stdio_row item{output};
+    topology_receipt_row item{output};
     const field entry[]{{"ordinal",i},{"first_site",pair.left},{"second_site",pair.right}};
     if (!item.begin("topology_certify_pair",source) || !finish_fields(item,entry)) return false;
   }
   for (size_t i = 0; i < group_rows; ++i) {
     const auto& group = certificate.cheap.groups[i];
-    ogi::io::stdio_row item{output};
+    topology_receipt_row item{output};
     const field entry[]{{"ordinal",i},{"representative_site",group.representative_site},{"weight",group.weight}};
     if (!item.begin("topology_certify_group",source) || !finish_fields(item,entry)) return false;
   }
   for (size_t i = 0; i < site_rows; ++i) {
-    ogi::io::stdio_row item{output};
+    topology_receipt_row item{output};
     const field entry[]{{"ordinal",i},{"site",certificate.complement_sites[i]}};
-    if (!begin_domain(item,output,"topology_certify_site",source,"complement") || !finish_fields(item,entry)) return false;
+    if (!begin_domain(item,"topology_certify_site",source,"complement") || !finish_fields(item,entry)) return false;
   }
   for (size_t i = 0; i < trial_rows; ++i) {
     const auto& trial = certificate.trials[i];
-    ogi::io::stdio_row item{output};
+    topology_receipt_row item{output};
     const field entry[]{{"ordinal",i},{"id",trial.id},{"complement_sites",trial.complement_sites},
       {"retained_lower",trial.retained_lower},{"complement_lower",trial.complement_lower},
       {"lower",trial.lower},{"work",trial.work},{"available",trial.available},{"complete",trial.complete}};
@@ -270,9 +271,9 @@ bool write_topology_certify_response(FILE* output,const char* source,const char*
   }
   for (size_t i = 0; i < stage_rows; ++i) {
     const auto& stage = certificate.stages[i];
-    ogi::io::stdio_row item{output};
-    if (!item.begin("topology_certify_stage",source) ||
-        fprintf(output," phase=%s stop=%s",phase_name(stage.phase),stop_name(stage.stop)) < 0) return false;
+    topology_receipt_row item{output};
+    if (!item.begin("topology_certify_stage",source) || !item.text("phase",phase_name(stage.phase)) ||
+        !item.text("stop",stop_name(stage.stop))) return false;
     if (combined && (!item.u64("elapsed_ns",stage.elapsed_ns) || !item.u64("peak_bytes",stage.peak_bytes) ||
                      !item.u64("lower_available",stage.lower_available) ||
                      !item.u64("lower",stage.lower_available ? stage.lower : 0))) return false;
@@ -285,28 +286,48 @@ bool write_topology_certify_response(FILE* output,const char* source,const char*
       !write_mixed(output,source,"complement",report.complement,certificate.complement)) return false;
   for (size_t i = 0; i < multiblock_rows; ++i) {
     const auto& block = certificate.multiblock.blocks[i];
-    ogi::io::stdio_row item{output};
+    topology_receipt_row item{output};
     const field entry[]{{"ordinal",i},{"width",block.block.count},{"distinct",block.distinct},
       {"components",block.components},{"connectors",block.connectors},{"chart_gain",block.chart_gain},
       {"lower",block.lower}};
     if (!item.begin("topology_certify_count_block",source) || !finish_fields(item,entry)) return false;
     for (size_t j = 0; j < block.block.count; ++j) {
-      ogi::io::stdio_row site{output};
+      topology_receipt_row site{output};
       const field coordinate[]{{"block",i},{"ordinal",j},{"site",block.block.sites[j]}};
       if (!site.begin("topology_certify_count_site",source) || !finish_fields(site,coordinate)) return false;
     }
   }
   for (size_t i = 0; i < multiblock_pair_rows; ++i) {
     const auto& pair = certificate.multiblock.pairs[i];
-    ogi::io::stdio_row item{output};
+    topology_receipt_row item{output};
     const field entry[]{{"ordinal",i},{"left",pair.left},{"right",pair.right},
       {"left_first",pair.left_first},{"left_second",pair.left_second},
       {"right_first",pair.right_first},{"right_second",pair.right_second}};
     if (!item.begin("topology_certify_count_pair",source) || !finish_fields(item,entry)) return false;
   }
   if (combined && !write_topology_combined_rows(output,source,*combined,words)) return false;
-  ogi::io::stdio_row end{output};
+  topology_receipt_row end{output};
   return end.begin("topology_certify_end",source) && end.u64("work",bracket.work) && end.finish();
+}
+
+bool write_topology_verify_response(ogi::io::byte_sink output,const char* source,
+    const topology_receipt_verification& report,bool accepted,const error& problem) noexcept {
+  topology_receipt_row row{output};
+  const bool lower = accepted && report.lower_available;
+  const bool upper = accepted && report.upper_available;
+  const bool ua = upper && report.ua_available;
+  const auto* status = !accepted ? "invalid" :
+      report.status == topology_receipt_status::verified ? "verified" : "unresolved";
+  const field values[]{
+    {"accepted",accepted},{"code",uint64_t(problem.code)},{"offset",problem.offset},
+    {"proof_version",report.proof_version},{"lower_available",lower},{"upper_available",upper},
+    {"lower_bound",lower ? report.lower_bound : 0},{"upper_bound",upper ? report.upper_bound : 0},
+    {"ua_available",ua},{"actual_ua",ua ? report.actual_ua : 0},
+    {"globally_optimal",lower && upper && report.globally_optimal},
+    {"work",report.work},{"peak_bytes",report.peak_bytes}
+  };
+  return row.begin("topology_verify",source) && row.text("status",status) &&
+      row.text("stop",accepted ? stop_name(report.stop) : "invalid") && finish_fields(row,values);
 }
 
 } // namespace matsen::larch3

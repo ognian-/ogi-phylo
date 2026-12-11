@@ -1,5 +1,8 @@
 #include "larch3_public.hpp"
 #include "larch3_numeric_grammar.hpp"
+#include "larch3_topology_certify_combined.hpp"
+#include "larch3_topology_certify_response.hpp"
+#include "topology_certify_verify.hpp"
 
 #include <ogi/c_string_build.hpp>
 #include <ogi/format.hpp>
@@ -20,7 +23,9 @@ constexpr uint64_t optimize_thread_limit = uint64_t{1}<<16;
 constexpr size_t argument_limit = 10, number_tokens = 32, constant_limit = 22;
 constexpr size_t region_limit = argument_limit * (number_tokens + 1) + 4;
 
-enum class command : uint8_t { empty, constant, load, save, load_usher, chart_free, optimize, help, quit };
+enum class command : uint8_t {
+  empty, constant, load, save, load_usher, chart_free, optimize, help, quit, topology_certify, topology_verify
+};
 enum class role : uint8_t { name, path, number, unpinned };
 enum class constant_type : uint8_t { number, path };
 
@@ -36,6 +41,14 @@ constexpr form forms[] {
   {"save", command::save, 2, {role::name,role::path}},
   {"load_usher", command::load_usher, 3, {role::name,role::path,role::path}},
   {"chart_free", command::chart_free, 2, {role::name,role::name}},
+  {"topology_certify", command::topology_certify, 3, {role::name,role::number,role::number}},
+  {"topology_certify", command::topology_certify, 4, {role::name,role::number,role::number,role::number}},
+  {"topology_certify", command::topology_certify, 4, {role::name,role::name,role::number,role::number}},
+  {"topology_certify", command::topology_certify, 5, {role::name,role::name,role::number,role::number,role::number}},
+  {"topology_verify", command::topology_verify, 4, {role::name,role::path,role::number,role::number}},
+  {"topology_verify", command::topology_verify, 5, {role::name,role::path,role::number,role::number,role::number}},
+  {"topology_verify", command::topology_verify, 5, {role::name,role::name,role::path,role::number,role::number}},
+  {"topology_verify", command::topology_verify, 6, {role::name,role::name,role::path,role::number,role::number,role::number}},
   {"optimize", command::optimize, 2, {role::path,role::path}},
   {"optimize", command::optimize, 3, {role::path,role::path,role::unpinned}},
   {"optimize", command::optimize, 3, {role::path,role::path,role::number},true},
@@ -392,10 +405,30 @@ bool resolve_constant(evaluation& e,const ckit::fact_value& syntax,ckit::fact_va
   return true;
 }
 
+bool matches_topology_form(evaluation& e,const ckit::fact_value& syntax,const form& rule) noexcept {
+  // The numeric grammar admits an identifier before its type is known.
+  // Resolve the shared-arity forms here, after the constant environment
+  // is available. The syntax captures whole arguments for either form.
+  const bool certify = rule.kind==command::topology_certify && rule.count==4;
+  const bool verify = rule.kind==command::topology_verify && rule.count==5;
+  if (!certify&&!verify) return true;
+  const auto range=unpack(syntax.words[certify?2:3]);
+  const auto token=tokens::at(&e.input,range.begin);
+  const bool single=range.end-range.begin==1;
+  const bool identifier=single&&token.kind==token_kind::identifier;
+  const auto binding=identifier?e.find(token.text):resolved_constant{};
+  const bool has_witness=certify ? identifier&&(!binding.found||binding.type!=constant_type::number) :
+    single&&(token.kind==token_kind::quoted||(binding.found&&binding.type==constant_type::path));
+  return (rule.roles[1]==role::name)==has_witness;
+}
+
 bool resolve_call(evaluation& e,const ckit::fact_value& syntax,ckit::fact_value& output) noexcept {
   size_t names{},paths{},values{};
   const bool thread_limit=syntax.words[0]&optimize_thread_limit;
   for (const auto& rule:forms) if (rule.kind==kind(syntax)&&rule.count==count(syntax)&&rule.thread_limit==thread_limit) {
+    const bool typed=matches_topology_form(e,syntax,rule);
+    if (e.blocked||e.problem.code!=errc::none) return false;
+    if (!typed) continue;
     for (size_t i=0;i<rule.count;++i) {
       const auto range=unpack(syntax.words[i+1]);
       switch (rule.roles[i]) {
@@ -428,6 +461,12 @@ bool resolve_call(evaluation& e,const ckit::fact_value& syntax,ckit::fact_value&
       if (const auto* problem=plateau_options_error(options))
         return fail(e.problem,errc::malformed,0,problem);
     }
+    if (rule.kind==command::topology_certify||rule.kind==command::topology_verify)
+      for (size_t i=0;i<values;++i) {
+        const auto limit=output.words[8+i];
+        if (!limit||limit==UINT64_MAX)
+          return fail(e.problem,errc::malformed,0,"topology limits must be positive finite integers");
+      }
     return true;
   }
   return kind(syntax)==command::empty||kind(syntax)==command::help||kind(syntax)==command::quit;
@@ -504,6 +543,8 @@ bool write_chart(ogi::io::byte_sink output,const char* name,const resident_nativ
 
 constexpr char help_text[]{
   "load(NAME, PATH); save(NAME, PATH); chart_free(DEST, DAG); load_usher(NAME, MAT, REF);\n"
+  "topology_certify(SOURCE [, WITNESS], WORK, BYTES [, MILLIS]);\n"
+  "topology_verify(SOURCE [, WITNESS], RECEIPT, WORK, BYTES [, MILLIS]);\n"
   "optimize(SOURCE, OUT [, SPR_SECONDS, SECONDS, MEMORY_MIB, SEED [, CPU0, CPU1, CPU2, CPU3]]);\n"
   "optimize(SOURCE, OUT [, SPR_SECONDS, SECONDS, MEMORY_MIB, SEED], unpinned);\n"
   "optimize(SOURCE, OUT [, SPR_SECONDS, SECONDS, MEMORY_MIB, SEED], THREADS);\n"
@@ -600,6 +641,38 @@ bool frontend::dispatch(workspace& space,ogi::io::byte_sink output,ogi::io::byte
         resident_native_dag_chart_report report{};
         okay=space.lookup(names[1],input,err)&&space.chart_free(names[0],input,saved,report,err);
         reported=write_chart(output,names[0],report);
+        break;
+      }
+      case command::topology_certify: {
+        const auto* limits=value.words+8;
+        const char* witness_name=names[1][0]?names[1]:nullptr;
+        const auto millis=count(value)==(witness_name?5u:4u)?limits[2]:0;
+        memory_budget memory{limits[1]};
+        topology_bound_meter meter{limits[0]};
+        topology_certify_certificate certificate{memory};
+        topology_certify_combined combined{memory};
+        certificate.combined=&combined;
+        topology_certify_report report{};
+        report.bracket.work_limit=meter.limit;
+        report.bracket.bytes_limit=memory.limit();
+        report.millis_limit=millis;
+        object_handle witness{};
+        okay=space.lookup(names[0],input,err)&&(!witness_name||space.lookup(witness_name,witness,err))&&
+             space.topology_certify(input,witness,nullptr,millis,memory,meter,certificate,report,err);
+        reported=write_topology_certify_response(output,names[0],witness_name,report,certificate,okay,err);
+        break;
+      }
+      case command::topology_verify: {
+        const auto* limits=value.words+8;
+        const bool with_witness=names[1][0];
+        const auto millis=count(value)==(with_witness?6u:5u)?limits[2]:0;
+        memory_budget memory{limits[1]};
+        topology_bound_meter meter{limits[0]};
+        topology_receipt_verification report{};
+        object_handle witness{};
+        okay=space.lookup(names[0],input,err)&&(!with_witness||space.lookup(names[1],witness,err))&&
+             space.topology_verify(input,witness,names[0],paths[0],millis,memory,meter,report,err);
+        reported=write_topology_verify_response(output,names[0],report,okay,err);
         break;
       }
       case command::optimize: {

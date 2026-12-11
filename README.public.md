@@ -25,7 +25,8 @@ building with matching instrumented dependencies.
 
 The source build uses libogi and ckit with the Linux C/POSIX runtime and
 compiler support libraries. Gzip decoding is provided by libogi. Python is
-used by the optional regression harness.
+required only for the legacy test harness enabled by
+`LARCH3_PUBLIC_PYTHON_TESTS=ON`.
 
 ## Optimize
 
@@ -82,6 +83,40 @@ Run named scripts with `larch3 --script PATH`. Use `--script-mode submission`
 to check the whole script before execution, and add `--check` to validate it
 without performing commands. In submission mode, `const` can name a path or a
 checked integer expression used by later commands.
+
+## Certify a topology score
+
+`topology_certify(SOURCE[, WITNESS], WORK, BYTES[, MILLIS])` computes an
+interval for the minimum TOTAL over all topologies on the named observations
+with the Source reference fixed at the universal ancestor. A Source DAG
+provides an upper endpoint when a derivation is scored. An optional literal
+tree `WITNESS` supplies another upper endpoint after its observations,
+reference, and score are checked. When both proved endpoints agree,
+`globally_optimal=1` certifies the optimum. A bounded interval retains the
+best proved endpoints when the proof budget runs out.
+
+Save stdout to keep the complete receipt. For example, run the following
+script with `larch3 --script-mode submission --script certify.l3 > proof.txt`.
+
+```text
+load(S, "source.pb");
+topology_certify(S, 12000000000, 1073741824, 40000);
+```
+
+In a new process, load the same Source under the same name and replay the
+receipt under independent limits. If the receipt uses a literal witness,
+load it and pass its object name after `S`.
+
+```text
+load(S, "source.pb");
+topology_verify(S, "proof.txt", 24000000000, 1073741824, 80000);
+```
+
+Use positive finite integers for `WORK`, `BYTES`, and the optional deadline
+`MILLIS`. The report includes charged work, peak owned bytes, the stop reason,
+and which endpoints are available. Replay reports `verified` when the saved
+endpoints have been checked, `unresolved` when verification leaves an
+endpoint outstanding, and `invalid` for malformed or incompatible evidence.
 
 ## License
 

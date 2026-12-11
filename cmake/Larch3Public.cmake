@@ -116,6 +116,39 @@ add_library(larch3_core STATIC
   src/native_context_local_materialize.cpp
   src/native_context_checked.cpp
   src/native_context_active.cpp
+  src/topology_bound.cpp
+  src/topology_bound_cover.cpp
+  src/topology_certify_arrangements.cpp
+  src/topology_certify_arrangement_cuts.cpp
+  src/topology_certify_attainment.cpp
+  src/topology_certify_backbone.cpp
+  src/topology_certify_block_count.cpp
+  src/topology_certify_block_partition.cpp
+  src/topology_certify_block_splits.cpp
+  src/topology_certify_block_witness.cpp
+  src/topology_certify_complement.cpp
+  src/topology_certify_conflict.cpp
+  src/topology_certify_connector.cpp
+  src/topology_certify_connector_chart.cpp
+  src/topology_certify_continuation.cpp
+  src/topology_certify_multiblock.cpp
+  src/topology_certify_near_floor.cpp
+  src/topology_certify_near_floor_symbolic.cpp
+  src/topology_certify_network.cpp
+  src/topology_certify_network_catalog.cpp
+  src/topology_certify_network_decision.cpp
+  src/topology_certify_one_spend.cpp
+  src/topology_certify_pivot.cpp
+  src/topology_certify_projection.cpp
+  src/topology_certify_refinement.cpp
+  src/topology_certify_reprice.cpp
+  src/topology_certify_structure.cpp
+  src/topology_certify_structure_prices.cpp
+  src/topology_certify_surplus.cpp
+  src/topology_certify_weighted.cpp
+  src/topology_certify_weighted_congruence.cpp
+  src/topology_certify_weighted_plan.cpp
+  src/topology_certify_wide_connector.cpp
 )
 target_include_directories(larch3_core PUBLIC include)
 target_compile_definitions(larch3_core PUBLIC
@@ -144,6 +177,15 @@ add_library(larch3_runtime STATIC
   src/larch3_native_dag_chart.cpp
   src/larch3_native_chart_session.cpp
   src/larch3_spr_checkpoint.cpp
+  src/larch3_topology_bound.cpp
+  src/larch3_topology_certify.cpp
+  src/larch3_topology_certify_combined.cpp
+  src/larch3_topology_certify_combined_response.cpp
+  src/larch3_topology_certify_response.cpp
+  src/topology_certify_plan.cpp
+  src/topology_certify_verify.cpp
+  src/topology_certify_verify_banks.cpp
+  src/topology_certify_verify_cutoff.cpp
   src/staged_graph_output.cpp
   src/larch3_plateau.cpp
   src/larch3_plateau_owner.cpp
@@ -181,6 +223,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/README.public.md")
 endif()
 install(FILES "${larch3_public_readme}" DESTINATION "${CMAKE_INSTALL_DOCDIR}" RENAME README.md)
 
+option(LARCH3_PUBLIC_PYTHON_TESTS "Enable the Python-based legacy public regression harness" OFF)
 if(BUILD_TESTING)
   add_executable(test_save_native tests/test_save_native.cpp)
   target_link_libraries(test_save_native PRIVATE larch3_core)
@@ -198,6 +241,25 @@ if(BUILD_TESTING)
   target_link_libraries(test_plateau_producers PRIVATE larch3_runtime)
   add_test(NAME PlateauProducers_Original COMMAND test_plateau_producers)
 
-  find_package(Python3 REQUIRED COMPONENTS Interpreter)
-  include(tests/larch3_plateau/registration.cmake)
+  add_executable(test_topology_bound tests/topology_bound/oracle.cpp)
+  target_link_libraries(test_topology_bound PRIVATE larch3_core)
+  add_test(NAME TopologyBound_Oracle COMMAND test_topology_bound)
+  foreach(proof IN ITEMS arrangement_cuts arrangements backbone complement congruence connector multiblock near_floor network
+                        one_spend pivot refinement reprice structure surplus weighted)
+    add_executable(test_topology_certify_${proof} tests/topology_certify/${proof}.cpp)
+    target_link_libraries(test_topology_certify_${proof} PRIVATE larch3_core)
+    add_test(NAME TopologyCertify_${proof} COMMAND test_topology_certify_${proof})
+  endforeach()
+  add_executable(test_topology_certify_verify tests/topology_certify/verify.cpp)
+  target_link_libraries(test_topology_certify_verify PRIVATE larch3_runtime)
+  add_test(NAME TopologyCertify_Verify COMMAND test_topology_certify_verify)
+  add_test(NAME TopologyCertify_Public_REPL COMMAND "${CMAKE_COMMAND}"
+    "-DLARCH3=$<TARGET_FILE:larch3>"
+    "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/topology-certify-public"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/public_cli.cmake")
+
+  if(LARCH3_PUBLIC_PYTHON_TESTS)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    include(tests/larch3_plateau/registration.cmake)
+  endif()
 endif()

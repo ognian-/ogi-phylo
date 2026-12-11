@@ -1,7 +1,9 @@
 #include "../src/larch3_public.hpp"
 
+#include <ogi/io/buffered_fd_sink.hpp>
 #include <ogi/io/owned_readonly_file.hpp>
 #include <ogi/io/read_fd.hpp>
+#include <ogi/io/text_output.hpp>
 #include <ogi/parse_decimal_u64.hpp>
 #include <larch3/larch3_plateau.hpp>
 #include <larch3/larch3_workspace.hpp>
@@ -227,14 +229,22 @@ bool open_script(const char* path,io::owned_readonly_file& file,int& descriptor,
 } // namespace
 
 int main(int argc,char** argv) {
-  const auto output=io::descriptor_sink(io::standard_output);
+  const auto direct_output=io::descriptor_sink(io::standard_output);
   const auto diagnostics=io::descriptor_sink(io::standard_error);
-  if(argc>1&&string_view{argv[1]}=="optimize")return optimize(argc,argv,output,diagnostics);
+  if(argc>1&&string_view{argv[1]}=="optimize")return optimize(argc,argv,direct_output,diagnostics);
   script_options options{};
   if(!parse(argc,argv,options))return write_usage(diagnostics,usage,2);
-  if(options.help)return write_usage(output,usage,0);
+  if(options.help)return write_usage(direct_output,usage,0);
 
   error err{};
+  uint8_t output_bytes[16u<<10];
+  io::buffered_fd_sink output_buffer;
+  if(output_buffer.bind(io::standard_output,{output_bytes,sizeof(output_bytes)})) {
+    fail(err,errc::io,0,"command output buffer could not be bound");
+    (void)cli::report_failure(diagnostics,0,err);
+    return 1;
+  }
+  const auto output=io::buffered_writer_sink(output_buffer);
   io::owned_readonly_file file;
   int descriptor{};
   if(!open_script(options.script,file,descriptor,err)) {
