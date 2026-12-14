@@ -826,7 +826,8 @@ bool dag_fitch_chart::initialize_impl(const graph& source,const graph& observati
  return valid||(err.code==errc::none&&s.m.status==dag_fitch_chart_status::incomplete);
 }
 bool dag_fitch_chart::extend_source(const graph& enlarged,memory_budget& scratch,
- dag_fitch_chart_extension_limits mapping_limits,dag_fitch_chart_metrics& out,error& err,ogi::stop_token stop,uint64_t max_call_work) noexcept {
+ dag_fitch_chart_extension_limits mapping_limits,dag_fitch_chart_metrics& out,error& err,ogi::stop_token stop,uint64_t max_call_work,
+ dag_fitch_chart_extension_observer observer) noexcept {
  if(!state_){out=dag_fitch_chart_metrics{};return fail(err,errc::invalid_graph,0,"chart extension needs a completed owner");}
  auto& s=*state_;s.m.extension.adopted=false;out=s.m;err={};
  const auto finite=[](uint64_t n) noexcept{return n&&n!=none;};
@@ -976,7 +977,9 @@ bool dag_fitch_chart::extend_source(const graph& enlarged,memory_budget& scratch
  s.seed_nodes.clear();s.active_options.clear();s.active_picked.clear();s.active_profile.clear();s.active_offsets.clear();s.active_digits.clear();s.active_index.clear();s.active_old.clear();s.active_low.clear();s.active_high.clear();
  s.source=&enlarged;if(rebind)s.observations=&enlarged;s.m=operation;s.last_error={};s.repair_mode=true;
  s.seed_at=0;s.full_at=map.new_nodes;s.root_edge_at=s.root_candidate_at=s.relaxed_total=0;s.best_edge=s.best_state=none;s.active_ready=s.active_product=s.delta_cursor=false;
- observed.adopted=true;err={};return true;
+ observed.adopted=true;
+ if(observer.adopted)observer.adopted(observer.context,enlarged,map);
+ err={};return true;
 }
 bool dag_fitch_chart::inspect(dag_fitch_chart_metrics& out,error& err) const noexcept {
  if(!state_)return fail(err,errc::invalid_graph,0,"native DAG chart is unavailable");

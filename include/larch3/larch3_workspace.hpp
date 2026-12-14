@@ -2168,6 +2168,7 @@ struct resident_usher_import_report {
   bool attempted{},completed{},published{},cancelled{};
 };
 class workspace {
+  friend class joint_trace;
   struct entry {
     char name[64]{}; graph* value{}; uint64_t generation{1}, load_number{};
 #if !defined(LARCH3_PUBLIC_RELEASE)
@@ -2487,7 +2488,8 @@ class workspace {
   // binding; true pins the adopted Source, with numerical readiness explicit.
   // Existing lifetime caps and the single finish allowance never refill.
   bool extend_native_chart_session(native_chart_session_handle,object_handle,
-                                    resident_native_chart_session_report&,error&) noexcept;
+                                    resident_native_chart_session_report&,error&,
+                                    dag_fitch_chart_extension_observer={}) noexcept;
   bool inspect_native_chart_session(native_chart_session_handle,resident_native_chart_session_report&,error&) const noexcept;
   bool inspect_native_chart_node(native_chart_session_handle,uint64_t node,
                                  dag_fitch_chart_node_metrics&,error&) const noexcept;

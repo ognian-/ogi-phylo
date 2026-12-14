@@ -1,6 +1,8 @@
 #include <larch3/larch3_plateau.hpp>
 
 #include "larch3_plateau_internal.hpp"
+#include "larch3_plateau_session.hpp"
+#include "larch3_joint_trace.hpp"
 #include "larch3_plateau_exchange.hpp"
 #include "larch3_plateau_owner.hpp"
 #include "larch3_plateau_pairs.hpp"
@@ -9,6 +11,8 @@
 #include "larch3_plateau_spr.hpp"
 
 #include <larch3/larch3_workspace.hpp>
+#include <larch3/native_grammar_literal.hpp>
+#include <larch3/native_witness.hpp>
 #include <larch3/save_native.hpp>
 #include <ogi/c_string_build.hpp>
 #include <ogi/coro/deadline_stop.hpp>
@@ -111,7 +115,8 @@ bool start_deadline(ogi::deadline_stop& timer,uint64_t end,error& err) noexcept 
   return !status||fail(err,errc::resource_limit,unsigned(status),"could not start optimization deadline watcher");
 }
 
-workspace_options owner_options(uint64_t bytes,ogi::stop_token stop,bool sparse,bool adaptive) noexcept {
+workspace_options owner_options(uint64_t bytes,ogi::stop_token stop,bool sparse,bool adaptive,
+    plateau_session_limits limits={}) noexcept {
   workspace_options options{};
   options.aggregate_bytes=bytes;
   options.controller_bytes=low(2048*mib,bytes/5);
@@ -127,7 +132,7 @@ workspace_options owner_options(uint64_t bytes,ogi::stop_token stop,bool sparse,
   options.max_journal_entries=10000000;
   options.cancellation=stop;
   auto& chart=options.native_chart.limits;
-  chart={.max_work=300000000000,.max_combinations=1000000,.max_states=1000000,.max_patterns=1000000,
+  chart={.max_work=limits.chart_work,.max_combinations=limits.combinations,.max_states=limits.states,.max_patterns=1000000,
     .max_nodes=source_nodes,.max_edges=source_edges,.cancellation=stop,.relaxation=false,
     .sparse_profiles=sparse,.adaptive_profiles=adaptive};
   return options;
@@ -222,10 +227,7 @@ bool duplicate_file(const char* a,const char* b,bool& same,uint64_t& compared,er
     fail(err,errc::io,0,"cannot compare exchange donors");
 }
 
-struct output_state {
-  const char* dir{};
-  uint8_t ledger_bytes[16*1024]{};
-  ogi::io::owned_buffered_fd_sink ledger{};
+struct offer_history {
   uint64_t best_total{no_score},best_ua{};
   bool have_best{};
   path_buffer best{};
@@ -237,10 +239,17 @@ struct output_state {
   struct retained_offer {path_buffer path{};uint64_t total{},sequence{};};
   retained_offer history[history_capacity]{};
   path_buffer spr_paths[spr_donor_capacity]{};
-  path_buffer explicit_paths[plateau_options::donor_capacity]{};
   size_t spr_count{};
   uint64_t history_sequence{},history_duplicates{},history_compare_bytes{},exchange_tie_at{no_score};
+  uint64_t producer_work{},publication_work{},membership_work{};
   bool collect_history{};
+};
+
+struct output_state : offer_history {
+  const char* dir{};
+  uint8_t ledger_bytes[16*1024]{};
+  ogi::io::owned_buffered_fd_sink ledger{};
+  path_buffer explicit_paths[plateau_options::donor_capacity]{};
 
   byte_sink ledger_sink() noexcept {return ogi::io::buffered_writer_sink(ledger);}
 
@@ -317,6 +326,8 @@ bool offer_file(plateau_owner& owner,output_state& output,const char* path,uint6
   plateau_admission receipt{};
   const char* files[]{path};
   const bool handled=owner.offer(files,1,receipt,err);
+  if(!checked_add(output.membership_work,receipt.membership_work,output.membership_work))
+    return fail(err,errc::overflow,0,"cumulative proposal membership work overflow");
   if(!handled&&(!owner.healthy()||!owner.exact()||
       (err.code!=errc::resource_limit&&err.code!=errc::unsupported)))return false;
   if(!handled)complete=false;
@@ -358,7 +369,7 @@ bool offer_file(plateau_owner& owner,output_state& output,const char* path,uint6
 
 bool stage_pairs_or_pure(plateau_owner& owner,output_state& output,const graph& basis,const menu_item& item,
     uint64_t bytes,uint64_t work,uint64_t producer_end,uint64_t search_end,const site_guidance& guide,
-    job_result& job,error& err) noexcept {
+    job_result& job,error& err,bool detached=false) noexcept {
   using namespace plateau_detail;
   const auto scratch_bytes=bytes/2;
   const auto staging_bytes=bytes/4;
@@ -396,7 +407,7 @@ bool stage_pairs_or_pure(plateau_owner& owner,output_state& output,const graph& 
   if(!success&&err.code!=errc::resource_limit)return false;
   err={};
   if(!verified)return true;
-  ++job.offers;
+  if(!detached)++job.offers;
   path_buffer path{};
   if(!numbered_path(path,output.dir,"enrichment-",output.serial,".pb",err))return false;
   memory_budget writer{writer_bytes};
@@ -404,6 +415,7 @@ bool stage_pairs_or_pure(plateau_owner& owner,output_state& output,const graph& 
   if(!save_native_bounded_atomic(candidate,path,__UINT64_MAX__,writer,err,saved))return false;
   job.bytes_written=saved.bytes_written;
   job.save_ns=output.last_write_ns=saved.total_ns;
+  if(detached)return output.remember(path,total,ua,err);
   return offer_file(owner,output,path,total,ua,search_end,job.complete,err);
 }
 
@@ -639,19 +651,35 @@ bool write_job(byte_sink sink,const menu_item& item,uint64_t generation,uint64_t
   return record.finish_line()||fail(err,errc::io,0,"could not write optimization job receipt");
 }
 
+struct enrichment_cursor {
+  uint64_t regional_attempt{},neutral_at{no_score},generation{},history{},opening{};
+  uint64_t jobs_per_slice{no_score};
+  size_t next{};
+  bool active{},complete{};
+};
+
 const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end,uint64_t bytes,const plateau_options& options,
-    bool deep,uint64_t& rounds,error& err) noexcept {
+    bool deep,uint64_t& rounds,error& err,enrichment_cursor* retained=nullptr) noexcept {
   const job_menu menu{options,deep};
-  uint64_t regional_attempt{};
-  uint64_t neutral_at=no_score;
+  enrichment_cursor local{};
+  auto& cursor=retained?*retained:local;
+  const auto guided_generation=owner.generation();
+  const auto initial_jobs=output.serial;
   while(clock_ns()<search_end){
     plateau_tree opening{};
     if(!owner.exact_tree(opening,err))return "enrichment_chart_incomplete";
     if(!output.checkpoint(owner,opening,err))return "enrichment_checkpoint_failed";
-    const auto generation=owner.generation();
-    const auto history=output.history_sequence;
-    bool complete=true;
-    for(size_t index=0;index<menu.count;++index){
+    if(!cursor.active||cursor.generation!=owner.generation()){
+      cursor.generation=owner.generation();
+      cursor.opening=opening.total;
+      cursor.history=output.history_sequence;
+      cursor.next=0;
+      cursor.active=cursor.complete=true;
+    }
+    const auto generation=cursor.generation;
+    bool& complete=cursor.complete;
+    for(size_t index=cursor.next;index<menu.count;++index){
+      if(output.serial-initial_jobs>=cursor.jobs_per_slice)return "enrichment_slice_limit";
       const auto item=menu.items[index];
       const auto now=clock_ns();
       auto repair_reserve=high(4*ns,output.last_chart_ns);
@@ -671,34 +699,44 @@ const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end
       const auto producer_end=now+low(allowance,search_end-now-repair_reserve);
       if(producer_end<=now)return "enrichment_time_limit";
       const auto job_generation=owner.generation();
+      // A retained owner can change its attaining literal mid-slice. Never
+      // apply an old proof's ordering after that adoption.
+      auto policy=options;
+      if(retained&&job_generation!=guided_generation)policy.guide={};
       ++output.serial;
       job_result job{};
       bool okay{};
       if(item.kind==producer_kind::exchange){
         okay=stage_exchange(owner,output,current,options,bytes,producer_end,search_end,job,err);
       }else if(item.kind==producer_kind::regional){
-        const unsigned neutral=current.total==neutral_at?0:(options.clade_exchange?4:1);
-        neutral_at=current.total;
-        job.regional_seed=options.paired_seeds?worker_seed(options.seed,0x524547,regional_attempt++):options.seed+output.serial;
+        const unsigned neutral=current.total==cursor.neutral_at?0:(options.clade_exchange?4:1);
+        cursor.neutral_at=current.total;
+        job.regional_seed=options.paired_seeds?worker_seed(options.seed,0x524547,cursor.regional_attempt++):options.seed+output.serial;
         okay=stage_regions(owner,output,*basis,current,bytes,producer_end,search_end,job.regional_seed,deep,neutral,
-          options,job,err);
+          policy,job,err);
       }else okay=stage_pairs_or_pure(owner,output,*basis,item,bytes,work,producer_end,search_end,
-        options.guide,job,err);
+        policy.guide,job,err);
       job.reserve_ns=repair_reserve;
-      if(!write_job(output.ledger_sink(),item,job_generation,current.total,job,now,options.guide,err))return "ledger_failed";
-      if(!okay||!owner.exact())return "enrichment_repair_incomplete";
+      if(!write_job(output.ledger_sink(),item,job_generation,current.total,job,now,policy.guide,err))return "ledger_failed";
+      if(!checked_add(output.producer_work,job.work,output.producer_work)||
+         !checked_add(output.publication_work,job.publication_work,output.publication_work)){
+        fail(err,errc::overflow,0,"cumulative producer work overflow");return "ledger_failed";
+      }
+      cursor.next=index+1;
       complete=complete&&job.complete;
-      if(owner.exact_total()<opening.total){complete=false;break;}
+      if(!okay||!owner.exact())return "enrichment_repair_incomplete";
+      if(owner.exact_total()<cursor.opening){complete=false;break;}
     }
     ++rounds;
     // When explicit donors ran first, a newly retained complementary tree
     // changes the exchange menu even if its owner admission was screened.
-    const bool repeat_exchange=options.donor_count&&history!=output.history_sequence;
+    const bool repeat_exchange=options.donor_count&&cursor.history!=output.history_sequence;
     complete=complete&&!repeat_exchange;
+    cursor.active=false;
     json_writer record{output.ledger_sink()};
     record.object().field("event","plateau-enrichment-round").field("round",rounds)
       .field("start_generation",generation).field("end_generation",owner.generation())
-      .field("start_TOTAL",opening.total).field("end_TOTAL",owner.exact_total())
+      .field("start_TOTAL",cursor.opening).field("end_TOTAL",owner.exact_total())
       .field("menu_complete",complete).end();
     if(!record.finish_line()){
       fail(err,errc::io,0,"could not write enrichment round receipt");return "ledger_failed";
@@ -802,36 +840,10 @@ void retain_error(error& primary,const error& secondary) noexcept {
     primary=secondary;
 }
 
-void run_search(workspace& space,plateau_owner& owner,output_state& output,const plateau_options& options,
+void search_open_owner(workspace& space,plateau_owner& owner,output_state& output,const plateau_options& options,
     const cpu_placement& placement,uint64_t started,uint64_t search_end,uint64_t worker_bytes,ogi::stop_token cancel,
-    run_result& result,error& err) noexcept {
-  object_handle source{};bool deep{};
-  if(!space.load("plateau_founder",options.source,source,err))return;
-  if(!ordinary_founder(space,source,deep,err)){
-    result.stop="plateau_requires_single_tree";return;
-  }
-  if(!owner.open(source,err)||!owner.settle(search_end,err)){
-    // Keep a checked feasible TREE even when the opening chart is bounded.
-    error fallback_error{};
-    uint64_t total{},ua{};
-    path_buffer fallback{};
-    memory_budget writer{4*mib};
-    native_save_metrics metrics{};
-    const resident_fitch_request request{source,"plateau_checked_founder"};
-    object_handle checked[4]{};
-    resident_fitch_report receipt{};
-    if(space.fitch_trees(&request,1,checked,receipt,fallback_error)&&receipt.published==1){
-      const auto* graph=space.graph_view(checked[0],fallback_error);
-      if(graph&&plateau_tree_score(*graph,total,ua,fallback_error)&&
-         total==receipt.jobs[0].validation.score&&ua==receipt.jobs[0].validation.ua_score&&
-         run_path(fallback,output.dir,"founder.pb",fallback_error)&&
-         save_native_bounded_atomic(*graph,fallback,__UINT64_MAX__,writer,fallback_error,metrics))
-        (void)output.remember(fallback,total,ua,fallback_error);
-    }
-    if(!output.have_best)retain_error(err,fallback_error);
-    result.stop="opening_chart_incomplete";
-    return;
-  }
+    bool deep,run_result& result,error& err,enrichment_cursor* retained=nullptr) noexcept {
+  const auto initial=owner.generation();
   plateau_tree founder{};
   if(!owner.exact_tree(founder,err)||!output.checkpoint(owner,founder,err))return;
   result.stop="plateau_spr_window_exhausted_during_startup";
@@ -874,13 +886,48 @@ void run_search(workspace& space,plateau_owner& owner,output_state& output,const
   }
   if(!result.spr.checked&&!options.clade_exchange){result.stop="plateau_spr_without_checked_endpoint";return;}
   output.neutral_retained=result.spr.neutral_retained;
-  result.stop=enrich(owner,output,search_end,worker_bytes,options,deep,result.rounds,err);
+  auto menu=options;
+  if(retained&&initial!=owner.generation())menu.guide={};
+  result.stop=enrich(owner,output,search_end,worker_bytes,menu,deep,result.rounds,err,retained);
   if(result.spr.offers_deferred&&ogi::string_view{result.stop}=="declared_enrichment_plateau")
     result.stop="spr_offers_pending";
   if(result.spr.donor_open&&ogi::string_view{result.stop}=="declared_enrichment_plateau")
     result.stop="spr_donor_budget";
   if(options.spr_seconds&&!result.spr.checked&&ogi::string_view{result.stop}=="declared_enrichment_plateau")
     result.stop="plateau_spr_without_checked_endpoint";
+}
+
+void run_search(workspace& space,plateau_owner& owner,output_state& output,const plateau_options& options,
+    const cpu_placement& placement,uint64_t started,uint64_t search_end,uint64_t worker_bytes,ogi::stop_token cancel,
+    run_result& result,error& err) noexcept {
+  object_handle source{};bool deep{};
+  if(!space.load("plateau_founder",options.source,source,err))return;
+  if(!ordinary_founder(space,source,deep,err)){
+    result.stop="plateau_requires_single_tree";return;
+  }
+  if(!owner.open(source,err)||!owner.settle(search_end,err)){
+    // Keep a checked feasible TREE even when the opening chart is bounded.
+    error fallback_error{};
+    uint64_t total{},ua{};
+    path_buffer fallback{};
+    memory_budget writer{4*mib};
+    native_save_metrics metrics{};
+    const resident_fitch_request request{source,"plateau_checked_founder"};
+    object_handle checked[4]{};
+    resident_fitch_report receipt{};
+    if(space.fitch_trees(&request,1,checked,receipt,fallback_error)&&receipt.published==1){
+      const auto* graph=space.graph_view(checked[0],fallback_error);
+      if(graph&&plateau_tree_score(*graph,total,ua,fallback_error)&&
+         total==receipt.jobs[0].validation.score&&ua==receipt.jobs[0].validation.ua_score&&
+         run_path(fallback,output.dir,"founder.pb",fallback_error)&&
+         save_native_bounded_atomic(*graph,fallback,__UINT64_MAX__,writer,fallback_error,metrics))
+        (void)output.remember(fallback,total,ua,fallback_error);
+    }
+    if(!output.have_best)retain_error(err,fallback_error);
+    result.stop="opening_chart_incomplete";
+    return;
+  }
+  search_open_owner(space,owner,output,options,placement,started,search_end,worker_bytes,cancel,deep,result,err);
 }
 } // namespace
 
@@ -948,7 +995,8 @@ static int execute_plateau(const plateau_options& options,byte_sink progress,byt
     diagnostic("resolved optimization output path must be valid UTF-8");return 2;
   }
   path_buffer source_path{},winner_path{};
-  output_state out{.dir=resolved};
+  output_state out{};
+  out.dir=resolved;
   if(!run_path(source_path,resolved,"source.pb",err)||!run_path(winner_path,resolved,"witness.pb",err)||!out.begin(err)){
     diagnostic(err.message);return 2;
   }
@@ -1042,6 +1090,443 @@ int optimize_plateau(const plateau_options& options,byte_sink progress,byte_sink
 int optimize_plateau(const plateau_options& options) noexcept {
   return optimize_plateau(options,ogi::io::descriptor_sink(ogi::io::standard_output),
     ogi::io::descriptor_sink(ogi::io::standard_error));
+}
+
+
+// All graph handles, the workspace, its stop source and the observer live in
+// one non-moving allocation. Destruction order releases the borrows first.
+struct plateau_session::state {
+  static constexpr uint64_t observer_bytes=64*mib;
+  const plateau_session_limits limits;
+  const uint64_t deadline,memory_mib,total,host,shared,owner_bytes,worker_bytes;
+  const bool sparse,adaptive;
+  ogi::deadline_stop timer{};
+  memory_budget observer{observer_bytes};
+  joint_trace trace{observer};
+  memory_budget memory;
+  workspace space;
+  plateau_owner owner;
+  offer_history history{};
+  enrichment_cursor cursor{};
+  uint64_t rounds{},slices{};
+  bool deep{},spr_open{},blocked{},literal_used{};
+
+  state(const plateau_options& config,uint64_t end,plateau_session_limits reduced) noexcept
+    :limits{reduced},deadline{end},memory_mib{config.memory_mib},total{memory_mib*mib},host{low(total/4,512*mib)},
+     shared{(total-host)/100*55},owner_bytes{shared-observer_bytes-8*mib},worker_bytes{total-host-shared},
+     sparse{config.sparse_chart},adaptive{config.adaptive_chart},
+     memory{low(512*mib,owner_bytes/12)},space{memory,owner_options(owner_bytes,timer.token(),sparse,adaptive,reduced)},
+     owner{space,{.max_repair_slices=reduced.repair_slices,
+                  .membership_owner_bytes=low(64*mib,host/4),.membership_query_bytes=low(128*mib,host/2),
+                  .cancellation=timer.token(),.trace=&trace}} {cursor.jobs_per_slice=limits.jobs_per_slice;}
+
+  uint64_t reservation() const noexcept {
+    workspace_snapshot held{};
+    error ignored{};
+    // Include the bounded state, trace owner and watchdog. All producer,
+    // merger and membership temporaries have retired at this barrier.
+    return space.list_objects(held,ignored)&&held.reserved_bytes<=owner_bytes?
+      held.reserved_bytes+observer_bytes+5*mib:shared;
+  }
+
+  bool available(error& err) const noexcept {
+    if(!owner.healthy())return fail(err,errc::invalid_graph,0,"persistent chart owner unavailable");
+    return (!blocked&&clock_ns()<deadline)||
+      fail(err,errc::resource_limit,owner.generation(),"persistent chart lifetime exhausted");
+  }
+
+  // This is a union of physical productions. Feed the original donor handle
+  // into adopt so every input production is checked against the prospective
+  // graph before any old Source handle can be retired.
+  bool merge_dag(object_handle donor,plateau_admission& admission,error& err) noexcept {
+    resident_merger_begin_report begun{};
+    merger_handle merger{};
+    if(!space.begin_merger("session_merge",owner.source(),merger,begun,err))return false;
+    object_handle prospective{};
+    const auto staged=[&]() noexcept {
+      resident_merger_add_report added{};
+      if(!space.add_merger(merger,donor,added,err))return false;
+      if(!added.input.added)return fail(err,errc::invalid_graph,0,"session merger refused donor");
+      if(added.status.nodes>source_nodes||added.status.edges>source_edges)
+        return fail(err,errc::resource_limit,added.status.nodes,"session union exceeds Source limits");
+      const auto* name=owner.generation()%2?"session_union0":"session_union1";
+      resident_merger_publish_report published{};
+      return space.publish_merger_preserving_reference(name,merger,prospective,published,err)&&
+        ((published.published&&published.validated)||fail(err,errc::invalid_graph,0,"unvalidated session union"));
+    }();
+    resident_merger_retire_report retired{};
+    error cleanup{};
+    const bool released=space.retire_merger(merger,retired,cleanup);
+    if(!released)retain_error(err,cleanup);
+    bool okay=staged&&released&&owner.adopt(prospective,admission,err,donor);
+    if(prospective.owner&&!admission.accepted&&!space.drop_graph(prospective,cleanup)){
+      retain_error(err,cleanup);okay=false;
+    }
+    return okay;
+  }
+
+  bool seed(const char* path,output_state* output,plateau_admission& admission,error& err) noexcept {
+    ogi::io::readonly_file_status info{};
+    if(!path||!*path||ogi::io::inspect_path(path,info)||!info.regular||info.negative_size||!info.bytes)
+      return fail(err,errc::io,0,"session donor needs a readable regular file");
+    if(info.bytes>plateau_owner_limits{}.max_snapshot_bytes)
+      return fail(err,errc::resource_limit,info.bytes,"session donor exceeds snapshot allowance");
+    object_handle donor{};
+    if(!space.load("session_input",path,donor,err))return false;
+    const auto* graph=space.graph_view(donor,err);
+    const bool tree=graph&&graph->nodes.size()==graph->edges.size()+1;
+    auto& work=output?output->membership_work:history.membership_work;
+    auto okay=graph&&(tree?owner.offer(&donor,1,admission,err):merge_dag(donor,admission,err));
+    if(!checked_add(work,admission.membership_work,work))
+      okay=fail(err,errc::overflow,0,"session membership work overflow");
+    if(tree&&output&&admission.verified&&(okay||err.code==errc::resource_limit)){
+      // Preserve the actual admitted literal even if subsequent repair caps.
+      path_buffer copy{};
+      native_save_metrics metrics{};
+      memory_budget writer{4*mib};
+      error saved{};
+      if(!run_path(copy,output->dir,"donor.pb",saved)||
+         !save_checkpoint(space,donor,copy,writer,metrics,saved)||
+         !output->remember(copy,admission.best_total,admission.best_ua,saved)){
+        retain_error(err,saved);okay=false;
+      }
+    }
+    error cleanup{};
+    if(!space.drop_graph(donor,cleanup)){retain_error(err,cleanup);return false;}
+    return okay;
+  }
+
+  bool bootstrap(const plateau_options& config,error& err) noexcept {
+    if(!start_deadline(timer,deadline,err))return false;
+    object_handle first{};
+    if(!space.load("session_founder",config.source,first,err)||!owner.open(first,err)||
+       !owner.settle(deadline,err))return false;
+    for(unsigned i=0;i<config.donor_count;++i){
+      plateau_admission admission{};
+      if(!seed(config.donors[i],nullptr,admission,err)||!owner.settle(deadline,err))return false;
+    }
+    plateau_tree current{};
+    if(!owner.exact_tree(current,err))return false;
+    const auto* tree=space.graph_view(current.handle,err);
+    if(!tree)return false;
+    deep=tree->nodes.size()>12000;
+    return true;
+  }
+
+  bool member(const char* path,error& err) noexcept {
+    if(!available(err))return false;
+    if(!owner.exact())return fail(err,errc::resource_limit,0,"cannot check a pending grammar generation");
+    ogi::io::readonly_file_status info{};
+    if(!path||!*path||ogi::io::inspect_path(path,info)||!info.regular||info.negative_size||!info.bytes)
+      return fail(err,errc::io,0,"restored witness needs a readable regular file");
+    if(info.bytes>plateau_owner_limits{}.max_snapshot_bytes)
+      return fail(err,errc::resource_limit,info.bytes,"restored witness exceeds snapshot allowance");
+    object_handle input{};
+    if(!space.load("session_member",path,input,err))return false;
+    const auto checked=[&]() noexcept {
+      const auto* source=space.graph_view(owner.source(),err);
+      if(!source)return false;
+      const auto* witness=space.graph_view(input,err);
+      if(!witness)return false;
+      // Check one coherent derivation including the physical UA root.
+      // Reassigned internal labels need not occur in the stored grammar.
+      const auto map_bytes=low(32*mib,worker_bytes/8);
+      const auto scratch=(worker_bytes-map_bytes)/2;
+      memory_budget facts{scratch},query{scratch},maps{map_bytes};
+      native_grammar_literal_preparation prepared;
+      native_grammar_literal_witness_map selected{maps};
+      native_grammar_literal_preparation_report setup{};
+      native_grammar_literal_witness_report match{};
+      const native_grammar_literal_limits bounds{.max_source_nodes=source_nodes,.max_source_edges=source_edges,
+        .max_literal_nodes=source_nodes,.max_literal_edges=source_edges};
+      const bool okay=prepared.initialize(*source,facts,query,bounds,setup,err,timer.token())&&
+        prepared.capture_witness(*source,*witness,selected,query,match,err,timer.token());
+      auto& work=history.membership_work;
+      if(!checked_add(work,setup.work,work)||!checked_add(work,match.work,work))
+        return fail(err,errc::overflow,0,"restored witness membership work overflow");
+      return okay&&((match.completed&&match.member&&match.maps_ready&&match.observations_verified&&
+        selected.usable()&&selected.edge_count()==witness->edges.size())||
+        fail(err,errc::invalid_graph,0,"restored witness has no complete derivation in the committed grammar"));
+    }();
+    error cleanup{};
+    if(!space.drop_graph(input,cleanup)){retain_error(err,cleanup);return false;}
+    return checked;
+  }
+
+  bool snapshot(output_state& out,run_result& result,const plateau_options& options,
+                uint64_t started,uint64_t previous,plateau_snapshot& snap,error& err) noexcept {
+    auto& chart=owner.chart().operation.chart;
+    result.generation=owner.generation();
+    result.effective_sparse=chart.sparse_profiles;
+    path_buffer source{},witness{},trace_file{};
+    if(!run_path(source,out.dir,"source.pb",err)||!run_path(witness,out.dir,"witness.pb",err)||
+       !run_path(trace_file,out.dir,"trace.jsonl",err))return false;
+    const auto* graph=space.graph_view(owner.source(),err);
+    if(!graph)return false;
+    memory_budget writer{4*mib};
+    native_save_metrics saved{};
+    if(!save_checkpoint(space,owner.source(),source,writer,saved,err))return false;
+    result.have_source=true;
+    if(owner.exact()){
+      if(!owner.exact_tree(result.terminal,err)||
+         !save_checkpoint(space,result.terminal.handle,witness,writer,saved,err))return false;
+      result.exact=true;
+      if(!out.remember(witness,result.terminal.total,result.terminal.ua,err))return false;
+    }
+    if(!out.have_best)return fail(err,errc::resource_limit,0,"session has no checked witness");
+    if(!trace.save(trace_file,err,source))return false;
+    result.qualified=result.exact&&!spr_open&&result.terminal.total==out.best_total&&
+      ogi::string_view{result.stop}=="declared_enrichment_plateau";
+    if(!checked_add(rounds,result.rounds,rounds))return fail(err,errc::overflow,0,"session round counter overflow");
+    const auto stats=trace.report();
+    snap={.generation=result.generation,.total=result.terminal.total,.ua=result.terminal.ua,
+      .nodes=graph->nodes.size(),.edges=graph->edges.size(),.chart_work=chart.work,
+      .combinations=chart.combinations,.states=chart.states,.jobs=out.serial,.rounds=rounds,
+      .producer_work=out.producer_work,.publication_work=out.publication_work,.membership_work=out.membership_work,
+      .trace_work=stats.work,.trace_retained=stats.retained,.reserved_bytes=reservation(),
+      .exact=result.exact,.pending=!result.exact,.accepted=result.generation!=previous,
+      .exhausted=!result.exact&&(chart.terminal||chart.advances>=limits.repair_slices||clock_ns()>=deadline)};
+    json_writer record{out.ledger_sink()};
+    record.object().field("event","plateau-snapshot").field("generation",snap.generation)
+      .field("previous_generation",previous).field("exact",snap.exact).field("pending",snap.pending)
+      .field("accepted",snap.accepted).field("exhausted",snap.exhausted)
+      .field("nodes",snap.nodes).field("edges",snap.edges).field("chart_work",snap.chart_work)
+      .field("combinations",snap.combinations).field("states",snap.states).field("jobs",snap.jobs)
+      .field("rounds",snap.rounds).field("producer_work",snap.producer_work)
+      .field("publication_work",snap.publication_work).field("membership_work",snap.membership_work)
+      .field("trace_work",snap.trace_work).field("trace_retained",snap.trace_retained)
+      .field("reserved_bytes",snap.reserved_bytes).field("menu_cursor",cursor.active?cursor.next:0)
+      .field("regional_attempt",cursor.regional_attempt).end();
+    if(!record.finish_line())return fail(err,errc::io,0,"cannot write persistent snapshot receipt");
+    if(!out.clean_ledger(err))return false;
+    result.elapsed=clock_ns()-started;
+    if(!write_result(out,result,options,{1,false},source,witness,result.qualified?0:3,err))return false;
+    snap.best={.total=out.best_total,.ua=out.best_ua,.generation=snap.generation,.checked=true,
+               .exact=snap.exact,.qualified=result.qualified,.stop=result.stop};
+    const ogi::string_view parts[]{out.best};
+    if(!ogi::try_build_c_string(snap.best.witness,sizeof(snap.best.witness),parts,1))
+      return fail(err,errc::overflow,0,"session witness path overflow");
+    history=out;
+    blocked=snap.exhausted;
+    return true;
+  }
+
+  // Keep the search policy fixed across a partially executed menu. A change
+  // to the menu or to its explicit donor list starts a new round. Attempts,
+  // chart quotas, neutral allowances and paid work are never reset here.
+  plateau_options last{};
+  path_buffer previous_donors[plateau_options::donor_capacity]{};
+  bool menu(const plateau_options& p,error& err) noexcept {
+    bool changed=last.repair!=p.repair||last.wide_releases!=p.wide_releases||
+      last.chain_releases!=p.chain_releases||last.paid_first!=p.paid_first||
+      last.repair_portfolio!=p.repair_portfolio||last.repair_loss_rows!=p.repair_loss_rows||
+      last.path_releases!=p.path_releases||last.path_work!=p.path_work||
+      last.clade_exchange!=p.clade_exchange||last.exchange_source!=p.exchange_source||
+      last.donor_count!=p.donor_count;
+    for(unsigned i=0;i<p.donor_count;++i){
+      const ogi::string_view path[]{p.donors[i]};
+      changed=changed||path[0]!=previous_donors[i];
+      if(!ogi::try_build_c_string(previous_donors[i],sizeof(previous_donors[i]),path,1))
+        return fail(err,errc::overflow,i,"persistent exchange donor path overflow");
+    }
+    if(changed)cursor.active=false;
+    last=p;
+    last.source=last.out=nullptr;
+    last.guide={};last.outcome=nullptr;
+    for(auto& path:last.donors)path=nullptr;
+    return true;
+  }
+
+  bool literal_pass(output_state& out,const plateau_options& p,uint64_t end,run_result& result,error& err) noexcept {
+    // This pass has no chart authority. Keep all pending handles and their
+    // counters intact while repricing the independently verified literal.
+    literal_used=true;
+    ++slices;
+    const uint64_t began=clock_ns(),previous=out.best_total;
+    object_handle input{};
+    if(!space.load("literal_input",out.best,input,err))return false;
+    const auto checked=[&]() noexcept {
+      const auto* basis=space.graph_view(input,err);
+      if(!basis)return false;
+      const auto* source=space.graph_view(owner.source(),err);
+      if(!source)return false;
+      uint64_t total{},ua{};
+      {
+        memory_budget query{worker_bytes};
+        if(!plateau_tree_score(*basis,total,ua,err)||!check_native_observations(*source,*basis,query,err))return false;
+      }
+      if(total!=previous||ua!=out.best_ua)
+        return fail(err,errc::invalid_graph,0,"checked literal changed before indexed repair");
+      const menu_item item{producer_kind::paths,3,false,false,p.repair_portfolio,p.repair_loss_rows};
+      job_result job{};
+      ++out.serial;
+      const auto limit=began+low(205*ns,end>began?end-began:0);
+      if(clock_ns()>=limit)job.stop="time_budget";
+      else if(!stage_pairs_or_pure(owner,out,*basis,item,worker_bytes,p.path_work,limit,end,p.guide,job,err,true))
+        return false;
+      if(!write_job(out.ledger_sink(),item,owner.generation(),total,job,began,p.guide,err))return false;
+      if(!checked_add(out.producer_work,job.work,out.producer_work)||
+         !checked_add(out.publication_work,job.publication_work,out.publication_work))
+        return fail(err,errc::overflow,0,"cumulative literal work overflow");
+      result.stop=out.best_total<previous?"literal_repair_improved":
+        job.complete?"literal_repair_flat":"literal_repair_incomplete";
+      json_writer row{out.ledger_sink()};
+      row.object().field("event","literal-repair").field("generation",owner.generation())
+        .field("input_TOTAL",total).field("checked_TOTAL",out.best_total).field("admitted",false)
+        .field("work_limit",p.path_work).field("stop",result.stop).end();
+      return row.finish_line()||fail(err,errc::io,0,"literal repair ledger failed");
+    }();
+    error cleanup{};
+    if(!space.drop_graph(input,cleanup)){retain_error(err,cleanup);return false;}
+    return checked;
+  }
+
+  bool barrier(const char* directory,const plateau_options* search,const char* external,
+               plateau_snapshot& receipt,error& err,uint64_t repair_end=0,bool detached=false) noexcept {
+    receipt={};err={};
+    if(detached){
+      if(!search||!search->path_releases||!history.have_best||!blocked||!owner.healthy()||owner.exact())
+        return fail(err,errc::invalid_graph,0,"indexed literal repair needs a checked pending chart at its lifetime cap");
+      if(literal_used)return fail(err,errc::resource_limit,0,"literal repair allowance exhausted");
+    }else if(!available(err))return false;
+    const auto started=clock_ns();
+    if(started>=deadline)return fail(err,errc::resource_limit,0,"persistent search deadline expired");
+    plateau_options options{.memory_mib=memory_mib,.spr_seconds=0,.seconds=0,.threads=1,
+      .sparse_chart=sparse,.adaptive_chart=adaptive};
+    uint64_t end=deadline;
+    if(search){
+      options=*search;
+      if(!options.source)options.source="retained";
+      if(const auto* reason=plateau_options_error(options))return fail(err,errc::invalid_graph,0,reason);
+      if(options.memory_mib!=memory_mib||options.sparse_chart!=sparse||options.adaptive_chart!=adaptive||
+         options.explicit_cpu_list||options.threads>1)
+        return fail(err,errc::invalid_graph,0,"persistent search requires one worker and the opening memory and chart policy");
+      const auto window=low(deadline-started,options.seconds*ns);
+      end=started+window-low(window/3,high(2*ns,history.last_write_ns));
+      if(!detached&&!menu(options,err))return false;
+    }
+    path_buffer resolved{};
+    if(!directory||!*directory||!ogi::io::valid_utf8_string(directory)||
+       ogi::string_view{directory}.size()>=path_capacity-128||ogi::io::create_directory_exclusive(directory)||
+       ogi::io::canonical_path(directory,{resolved,sizeof(resolved)})||!ogi::io::valid_utf8_string(resolved))
+      return fail(err,errc::io,0,"session snapshot requires a new output directory");
+    output_state out{};
+    static_cast<offer_history&>(out)=history;
+    out.dir=resolved;
+    if(!out.begin(err))return false;
+    run_result result{.stop="session_checkpoint"};
+    const auto before=owner.generation();
+    if(detached){
+      if(!literal_pass(out,options,end,result,err))return false;
+    }else if(search||external){
+      if(!owner.exact())options.guide={};
+      if(!owner.exact()&&!owner.settle(end,err)){
+        if(err.code!=errc::resource_limit)return false;
+        result.stop="session_repair_pending";
+      }else if(external){
+        plateau_tree current{};
+        if(!owner.exact_tree(current,err)||!out.checkpoint(owner,current,err))return false;
+        plateau_admission entry{};
+        const bool admitted=seed(external,&out,entry,err);
+        if(!admitted&&err.code!=errc::resource_limit)return false;
+        result.stop=!admitted?"session_admission_capped":entry.accepted?"session_admitted":"session_unchanged";
+        const auto limit=repair_end?low(end,repair_end):end;
+        if(admitted&&!owner.settle(limit,err))result.stop="session_repair_pending";
+        json_writer offer{out.ledger_sink()};
+        offer.object().field("event","session-admission").field("accepted",entry.accepted)
+          .field("unchanged",entry.unchanged).field("verified",entry.verified)
+          .field("membership_work",entry.membership_work).field("extension_work",entry.extension_work)
+          .field("generation",entry.generation).field("settled",owner.exact()).end();
+        if(!offer.finish_line())return fail(err,errc::io,0,"session admission ledger failed");
+      }else if(!slices++){
+        search_open_owner(space,owner,out,options,{1,false},started,end,worker_bytes,timer.token(),
+                          deep,result,err,&cursor);
+        spr_open=result.spr.donor_open||result.spr.offers_deferred||(options.spr_seconds&&!result.spr.checked);
+      }else{
+        options.spr_seconds=0;
+        result.spr.reason="retained_owner";
+        result.handoff=owner.exact_total();
+        result.stop=enrich(owner,out,end,worker_bytes,options,deep,result.rounds,err,&cursor);
+        if(spr_open&&ogi::string_view{result.stop}=="declared_enrichment_plateau")result.stop="spr_offers_pending";
+      }
+    }
+    if(!owner.healthy()||(err.code!=errc::none&&err.code!=errc::resource_limit))return false;
+    err={};
+    plateau_snapshot published{};
+    if(!snapshot(out,result,options,started,before,published,err)){
+      blocked=true;
+      return false;
+    }
+    receipt=published;
+    return true;
+  }
+};
+
+plateau_session::~plateau_session(){close();}
+
+void plateau_session::close() noexcept {
+  if(!state_)return;
+  state_->~state();
+  control_.deallocate(state_);
+  state_=nullptr;
+}
+
+uint64_t plateau_session::reserved_bytes() const noexcept {
+  return state_?state_->reservation():0;
+}
+
+bool plateau_session::open(const plateau_options& config,uint64_t end,error& err,plateau_session_limits limits) noexcept {
+  err={};
+  if(state_||!config.source||!*config.source||!end||end==no_score||
+     config.memory_mib<1024||config.memory_mib>no_score/mib||config.donor_count>plateau_options::donor_capacity||
+     (config.sparse_chart&&config.adaptive_chart)||!limits.jobs_per_slice||
+     !limits.chart_work||limits.chart_work>plateau_session_limits{}.chart_work||
+     !limits.combinations||limits.combinations>plateau_session_limits{}.combinations||
+     !limits.states||limits.states>plateau_session_limits{}.states||
+     !limits.repair_slices||limits.repair_slices>plateau_session_limits{}.repair_slices)
+    return fail(err,errc::invalid_graph,0,"invalid persistent grammar configuration");
+  if(clock_ns()>=end)return fail(err,errc::resource_limit,0,"persistent grammar deadline expired");
+  void* data=control_.allocate(sizeof(state),err);
+  if(!data)return false;
+  state_=::new(data) state{config,end,limits};
+  if(state_->bootstrap(config,err))return true;
+  close();
+  return false;
+}
+
+bool plateau_session::checkpoint(const char* dir,plateau_snapshot& snap,error& err) noexcept {
+  snap={};
+  if(!state_)return fail(err,errc::invalid_graph,0,"persistent grammar is closed");
+  return state_->barrier(dir,nullptr,nullptr,snap,err);
+}
+
+bool plateau_session::verify_member(const char* witness,error& err) noexcept {
+  err={};
+  if(!state_)return fail(err,errc::invalid_graph,0,"persistent grammar is closed");
+  return state_->member(witness,err);
+}
+
+bool plateau_session::advance_slice(const plateau_options& p,plateau_snapshot& snap,error& err) noexcept {
+  snap={};
+  if(!state_)return fail(err,errc::invalid_graph,0,"persistent grammar is closed");
+  return state_->barrier(p.out,&p,nullptr,snap,err);
+}
+
+bool plateau_session::repair_literal(const plateau_options& p,plateau_snapshot& snap,error& err) noexcept {
+  snap={};
+  if(!state_)return fail(err,errc::invalid_graph,0,"persistent grammar is closed");
+  return state_->barrier(p.out,&p,nullptr,snap,err,0,true);
+}
+
+bool plateau_session::admit(const char* input,const char* dir,plateau_snapshot& snap,error& err) noexcept {
+  return admit(input,dir,snap,err,0);
+}
+
+bool plateau_session::admit(const char* input,const char* dir,plateau_snapshot& snap,error& err,
+                            uint64_t repair_end) noexcept {
+  snap={};
+  if(!state_||!input||!*input)return fail(err,errc::invalid_graph,0,"persistent grammar needs an open session and donor");
+  return state_->barrier(dir,nullptr,input,snap,err,repair_end);
 }
 
 } // namespace matsen::larch3

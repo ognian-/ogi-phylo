@@ -624,7 +624,7 @@ class reprice_model {
   bool prepare_selection() noexcept;
   bool prepare_block_parts(const topology_weight_row&, bool&) noexcept;
   bool add_candidate(uint64_t, const uint64_t*, size_t) noexcept;
-  bool prepare_candidates(size_t) noexcept;
+  bool prepare_candidates(size_t, size_t) noexcept;
   bool prepare_model() noexcept;
   bool prepare_equalities() noexcept;
   bool price_equalities(const topology_reprice_scope&, uint64_t&) noexcept;
@@ -850,7 +850,11 @@ bool reprice_model::add_candidate(uint64_t site, const uint64_t* native_mask, si
   return true;
 }
 
-bool reprice_model::prepare_candidates(size_t limit) noexcept {
+bool reprice_model::prepare_candidates(size_t limit, size_t priority) noexcept {
+  // Only nomination order changes. Keep the selected-bank schedule and
+  // charge both arms of every actual test through the ordinary kernel.
+  for (size_t i = 0; i < priority && !candidate_clipped_; ++i)
+    if (!add_candidate(0, in_.candidate_masks + i * result_.words, limit)) return false;
   if (in_.bank && (in_.prefer_selected_cuts || (!in_.candidate_count && !in_.mask_count))) {
     for (size_t i = 0; i < in_.selection_count && !candidate_clipped_; ++i) {
       if (!work_.take()) return false;
@@ -906,7 +910,7 @@ bool reprice_model::prepare_candidates(size_t limit) noexcept {
           !add_candidate(0, structure.cuts.data() + clause.right_cut * result_.words, limit)) return false;
     }
   }
-  for (size_t at = 0; at < in_.mask_count && !candidate_clipped_; ++at) {
+  for (size_t at = priority; at < in_.mask_count && !candidate_clipped_; ++at) {
     if (!add_candidate(0, in_.candidate_masks + at * result_.words, limit)) return false;
   }
   if (!in_.candidate_count) {
@@ -2256,7 +2260,7 @@ bool reprice_model::replay(const topology_reprice_result& transcript, uint64_t p
 
 bool reprice_model::run(const topology_reprice_limits& limits) noexcept {
   automatic_ = limits.automatic_search;
-  if (!prepare_model() || !prepare_candidates(limits.cuts)) return false;
+  if (!prepare_model() || !prepare_candidates(limits.cuts, limits.priority_masks)) return false;
   for (size_t i = 0; i < in_.network_hint_count; ++i) {
     if (!work_.take()) return false;
     const auto& hint = in_.network_hints[i];
@@ -2304,7 +2308,7 @@ bool reprice_model::run(const topology_reprice_limits& limits) noexcept {
 bool prove_topology_reprice(const topology_reprice_input& in, const topology_reprice_limits& limits,
                             memory_budget& memory, topology_bound_meter& work,
                             topology_reprice_result& result, error& err) noexcept {
-  if (in.cutoff == UINT64_MAX || in.original.leaves >= SIZE_MAX ||
+  if (in.cutoff == UINT64_MAX || in.original.leaves >= SIZE_MAX || limits.priority_masks > in.mask_count ||
       (in.block_count && !in.blocks) || (in.candidate_count && !in.candidate_sites) ||
       (in.mask_count && !in.candidate_masks) || (in.selection_count && (!in.bank || !in.selection)) ||
       (in.network_hint_count && !in.network_hints) ||

@@ -103,6 +103,8 @@ add_library(larch3_core STATIC
   src/rs_tree.cpp
   src/rs_site_patterns.cpp
   src/native_enrichment_witness.cpp
+  src/native_grammar_literal_facts.cpp
+  src/native_grammar_literal_plan.cpp
   src/native_context_search.cpp
   src/native_context_search_prepare.cpp
   src/native_context_search_publication.cpp
@@ -198,6 +200,12 @@ add_library(larch3_runtime STATIC
   src/larch3_joint_guidance.cpp
   src/larch3_joint_profile.cpp
   src/larch3_joint_proof.cpp
+  src/larch3_joint_condition.cpp
+  src/larch3_joint_recover.cpp
+  src/larch3_joint_refinement.cpp
+  src/larch3_joint_request.cpp
+  src/larch3_joint_snapshot.cpp
+  src/larch3_joint_trace.cpp
   src/larch3_plateau.cpp
   src/larch3_plateau_owner.cpp
   src/larch3_plateau_exchange.cpp
@@ -252,6 +260,12 @@ if(BUILD_TESTING)
   add_executable(test_plateau_producers tests/larch3_plateau/producers.cpp)
   target_link_libraries(test_plateau_producers PRIVATE larch3_runtime)
   add_test(NAME PlateauProducers_Original COMMAND test_plateau_producers)
+  add_executable(test_plateau_trace tests/larch3_plateau/trace.cpp)
+  target_link_libraries(test_plateau_trace PRIVATE larch3_runtime)
+  add_test(NAME PlateauTrace_Original COMMAND test_plateau_trace)
+  add_executable(test_plateau_session tests/larch3_plateau/session.cpp)
+  target_link_libraries(test_plateau_session PRIVATE larch3_runtime)
+  add_test(NAME PlateauSession_Original COMMAND test_plateau_session)
   add_executable(test_plateau_exchange tests/larch3_plateau/exchange.cpp)
   target_link_libraries(test_plateau_exchange PRIVATE larch3_runtime)
   add_test(NAME PlateauExchange_Original COMMAND test_plateau_exchange)
@@ -265,7 +279,7 @@ if(BUILD_TESTING)
     target_link_libraries(test_topology_certify_${proof} PRIVATE larch3_core)
     add_test(NAME TopologyCertify_${proof} COMMAND test_topology_certify_${proof})
   endforeach()
-  foreach(component IN ITEMS joint_profile joint_guidance)
+  foreach(component IN ITEMS joint_profile joint_guidance joint_condition joint_recover joint_request)
     add_executable(test_${component} tests/topology_certify/${component}.cpp)
     target_link_libraries(test_${component} PRIVATE larch3_runtime)
     add_test(NAME TopologyCertify_${component} COMMAND test_${component})
@@ -287,6 +301,12 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_JointCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/joint_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_JointCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_GrammarJointCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/grammar_joint_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_GrammarJointCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_GrammarRefinement COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/grammar_refinement.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_GrammarRefinement PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_HybridReplay COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/hybrid_replay.py" "$<TARGET_FILE:larch3>")
     include(tests/larch3_plateau/registration.cmake)

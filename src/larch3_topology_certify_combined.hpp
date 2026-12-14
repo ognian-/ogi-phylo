@@ -16,10 +16,39 @@ namespace matsen::larch3 {
 
 struct certification_plan;
 
+// Optional, synchronous nomination of cuts in a frozen Source. The producer
+// records suggestions separately from receipt authority. Every priced cut is
+// still a bitset over the usual named ranks with the fixed UA bit clear.
+struct topology_grammar_pricing {
+  enum class origin : uint8_t { proposal, touched, alternative, source };
+  struct nomination { origin kind{}; uint64_t node{}, tips{}; };
+  const uint64_t* touched{};
+  size_t touched_count{};
+  uint64_t cut{};
+  const uint64_t* cut_mask{};
+  size_t cut_words{};
+  ogi::sha256_digest source{};
+  bool pinned{}, truncated{};
+  uint64_t nomination_work{}, probe_work{}, pricing_work{};
+  buffer<nomination> offered;
+  buffer<uint64_t> masks;
+  topology_certify_detail::topology_reprice_result probe;
+
+  explicit topology_grammar_pricing(memory_budget& m) noexcept
+      : offered{m, true}, masks{m, true}, probe{m} {}
+};
+
 bool offer_certification_source_cuts(const graph&, const buffer<uint64_t>& names,
                                      certification_plan&, memory_budget&, topology_bound_meter&, error&) noexcept;
 
+bool offer_grammar_cuts(const graph&, const buffer<uint64_t>& names, topology_bound_input,
+                        certification_plan&, topology_grammar_pricing&,
+                        memory_budget&, topology_bound_meter&, error&) noexcept;
+bool probe_grammar_cuts(topology_bound_input, uint64_t target, topology_grammar_pricing&,
+                        memory_budget&, topology_bound_meter&, error&) noexcept;
+
 struct topology_certify_combined {
+  topology_grammar_pricing* grammar{}; // Borrowed for this call and its diagnostics only.
   topology_structure_bank structure;
   topology_certify_detail::topology_surplus_result surplus;
   topology_weighted_certificate weighted;
@@ -33,7 +62,7 @@ struct topology_certify_combined {
   uint64_t refinement_target{};
   size_t refinement_attempt{};
   bool refinement_legacy{}, enabled{}, structure_sealed{}, surplus_sealed{}, weighted_sealed{}, refinement_sealed{};
-  bool complement_components_sealed{};
+  bool complement_components_sealed{}, prefer_literal{};
   // An independent partition. Never mix these sites with the legacy
   // complement, even if one of the two projections has a higher floor.
   buffer<uint64_t> shell_sites;

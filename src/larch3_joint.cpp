@@ -2,7 +2,11 @@
 #include "larch3_joint_guidance.hpp"
 #include "larch3_joint_profile.hpp"
 #include "larch3_joint_proof.hpp"
-#include <larch3/larch3_plateau.hpp>
+#include "larch3_joint_condition.hpp"
+#include "larch3_joint_recover.hpp"
+#include "larch3_joint_request.hpp"
+#include "larch3_joint_snapshot.hpp"
+#include "larch3_plateau_session.hpp"
 #include <ogi/c_string_build.hpp>
 #include <ogi/format.hpp>
 #include <ogi/io/file_path.hpp>
@@ -22,12 +26,20 @@ using path = char[4096];
 constexpr uint64_t mib = 1ULL << 20, second = 1'000'000'000;
 constexpr size_t max_inputs = plateau_options::donor_capacity, max_rounds = 8;
 // Each prior may contain both a literal Source and a different witness.
-constexpr size_t max_profiles = 1 + 3 * max_inputs + 2 * max_rounds;
+// Plus a cold restore, a chart and a checked literal per barrier, and
+// separate request and recovery offers. Backing storage is charged up front.
+constexpr size_t max_profiles = 16 + 6 * max_inputs + 12 * max_rounds;
 constexpr size_t max_proofs = max_inputs + max_profiles;
 constexpr uint64_t profile_bytes = 128 * mib;
 
 constexpr char usage[]{
     "usage: larch3 joint --source TREE.pb --out NEW_DIR [options]\n"
+    "  --shared-grammar      keep an additive TREE/DAG owner across searches (minimum 2048 MiB)\n"
+    "  --grammar-snapshot DIR restore a committed shared snapshot on the source basis\n"
+    "  --grammar-combinations N  lifetime chart combination cap (up to 1000000)\n"
+    "  --slice-jobs N        interrupt a shared search slice after N jobs\n"
+    "  --request-work N      work per named construction (default 100000000)\n"
+    "  --recovery-work N     work per score reconstruction method (default 2000000000)\n"
     "  --donor PATH          additional TREE or DAG (up to 6)\n"
     "  --prior DIR           replay source.pb, optional witness.pb and proof.txt (up to 6)\n"
     "  --seconds N           shared wall budget, including replay (default 300)\n"
@@ -53,21 +65,28 @@ struct settings {
   uint64_t seconds{300}, memory{4096}, rounds{2}, search{120}, spr{};
   uint64_t proof_work{12'000'000'000}, verify_work{120'000'000'000}, candidates{1};
   uint64_t path_work{500'000'000}, seed{799403361};
-  bool unguided{}, diverse{};
+  const char* restore{};
+  uint64_t request_work{100'000'000}, recovery_work{2'000'000'000};
+  uint64_t combinations{1'000'000}, slice_jobs{UINT64_MAX};
+  bool unguided{}, diverse{}, shared{};
 
   bool parse(int argc, char** argv) noexcept {
     struct option { const char* name; uint64_t& value; bool seen{}; };
     option options[]{{"--seconds", seconds}, {"--memory-mib", memory}, {"--rounds", rounds},
                      {"--search-seconds", search}, {"--spr-seconds", spr}, {"--proof-work", proof_work},
                      {"--verify-work", verify_work}, {"--proof-candidates", candidates},
-                     {"--path-work", path_work}, {"--seed", seed}};
+                     {"--path-work", path_work}, {"--seed", seed},
+                     {"--grammar-combinations", combinations}, {"--slice-jobs", slice_jobs},
+                     {"--request-work", request_work}, {"--recovery-work", recovery_work}};
     for (int i = 2; i < argc; ++i) {
       string_view opt{argv[i]};
+      if (opt == "--shared-grammar" && !shared) { shared = true; continue; }
       if (opt == "--unguided" && !unguided) { unguided = true; continue; }
       if (opt == "--diverse-proofs" && !diverse) { diverse = true; continue; }
       if (++i == argc || !*argv[i]) return false;
       const auto* arg = argv[i];
       if (opt == "--source" && !source) source = arg;
+      else if (opt == "--grammar-snapshot" && !restore) restore = arg;
       else if (opt == "--out" && !out) out = arg;
       else if (opt == "--donor" && donor_count < max_inputs) donors[donor_count++] = arg;
       else if (opt == "--prior" && prior_count < max_inputs) priors[prior_count++] = arg;
@@ -80,7 +99,15 @@ struct settings {
         if (!set) return false;
       }
     }
-    return source && out && seconds && seconds <= UINT64_MAX / second &&
+    if (!shared) {
+      if (restore) return false;
+      for (const auto& o : options)
+        if (o.seen && (&o.value == &request_work || &o.value == &recovery_work ||
+                       &o.value == &combinations || &o.value == &slice_jobs)) return false;
+    }
+    return (!shared || memory >= 2048) && combinations && combinations <= 1'000'000 && slice_jobs &&
+           request_work && request_work != UINT64_MAX && recovery_work && recovery_work != UINT64_MAX &&
+           source && out && seconds && seconds <= UINT64_MAX / second &&
            memory >= 1024 && memory < UINT64_MAX / mib && rounds <= max_rounds &&
            search >= 16 && search <= UINT64_MAX / second && (!spr || (spr >= 10 && spr < search-15)) &&
            candidates <= max_inputs && proof_work && proof_work != UINT64_MAX &&
@@ -190,6 +217,18 @@ struct controller {
   size_t attempts{}, searches{}, extras{}, proof_count{};
   size_t verified_ids[max_proofs]{};
   uint64_t last_proof_ns{}, last_verify_ns{}, last_gain{};
+  // The resident writer never lends a mutable object to the proof side.
+  plateau_session session{};
+  grammar_commit committed{};
+  path grammar_source{};
+  char snapshot[32]{};
+  size_t grammar_owner{SIZE_MAX}, session_best{SIZE_MAX}, barriers{}, requests{}, recoveries{}, recovered_from{SIZE_MAX};
+  uint64_t epoch{}, cut{}, request_work{}, recovery_work{}, conditional_work{};
+  buffer<uint64_t> cut_mask{retained, true};
+  bool pending{}, exhausted{}, score_only{}, deferred{}, repaired{};
+  size_t requested_on{SIZE_MAX};
+  uint64_t requested_generation{}, requested_upper{};
+  const char* recovery_stop{"unneeded"};
   interval bounds{};
   const char* stop{"round_limit"};
 
@@ -227,7 +266,9 @@ struct controller {
       digest(j, "literal_sha256", p.literal);
       digest(j, "topology_sha256", p.topology);
       j.field("total", p.total).field("actual_ua", p.ua);
-      if (p.total < pool[best].profile.total) best = id;
+      if (bounds.have_lower && p.total < bounds.lower)
+        return fail(err, errc::invalid_graph, id, "checked literal contradicts verified floor");
+      if (!pool[best].profile.tree || p.total < pool[best].profile.total) best = id;
       for (size_t i = 0; i < id; ++i) {
         if (pool[i].profile.tree && same(pool[i].profile.literal, p.literal)) {
           j.field("duplicate", i);
@@ -264,7 +305,7 @@ struct controller {
     if (!pool.try_allocate(max_profiles, {&retained, acquire, buffer_detail::release}))
       return fail(err, errc::resource_limit, 0, "joint profile allocation failed");
     size_t index{};
-    if (!join(name, root, "source.pb", err) || !add(name, "founder", false, index, options.source)) return false;
+    if (!join(name, root, "source.pb", err) || !add(name, "founder", options.shared, index, options.source)) return false;
     for (size_t i = 0; i < options.donor_count; ++i) {
       label donor{"donor-", i, ".pb"};
       if (!join(name, root, donor.name, err) || !add(name, "donor", true, index, options.donors[i])) return false;
@@ -301,7 +342,15 @@ struct controller {
       if (!status) req.witness = witness;
       else if (status != ENOENT) return fail(err, errc::io, status, "cannot inspect prior witness");
     } else {
-      req.source = pool[0].file;
+      req.source = snapshot[0] ? grammar_source : pool[0].file;
+      req.prefer_literal = snapshot[0] != 0;
+      req.grammar = snapshot[0] && !options.unguided;
+      req.grammar_epoch = epoch;
+      req.grammar_generation = committed.generation;
+      if (!cut_mask.empty()) {
+        req.cut_mask = cut_mask.data();
+        req.cut_words = cut_mask.size();
+      } else req.cut = cut;
       req.witness = pool[id].file;
       pool[id].probed = true;
     }
@@ -310,7 +359,7 @@ struct controller {
     buffer<uint64_t> provisional{retained, true};
     topology_site_prices extraction{};
     if (prior && !options.unguided && options.rounds) {
-      const auto count = pool[0].profile.scores.size();
+      const auto count = pool[best].profile.scores.size();
       error skipped{};
       if (price_work.take(count) && provisional.resize(count, skipped)) {
         extraction = {provisional.data(), count, 0, &price_work};
@@ -339,6 +388,13 @@ struct controller {
     }
     if (verified) {
       if (!bounds.admit(v, ordinal, err)) return false;
+      // Prefer a replay carrying an attaining literal when both upper
+      // bounds agree. Never invent a UA for a score-only certificate.
+      if (v.upper_available && v.upper_bound == bounds.upper &&
+          (bounds.upper_id == ordinal || (score_only && v.ua_available))) {
+        bounds.upper_id = ordinal;
+        score_only = !v.ua_available;
+      }
       verified_ids[proof_count++] = ordinal;
       last_verify_ns = proof.verification_ns;
       if (!prior) last_proof_ns = proof.production_ns + proof.guidance_ns;
@@ -373,6 +429,15 @@ struct controller {
       .field("verify_work", v.work).field("verify_peak", v.peak_bytes)
       .field("production_ns", proof.production_ns).field("guidance_ns", proof.guidance_ns)
       .field("verification_ns", proof.verification_ns).field("lower_gain", raised).field("upper_gain", reduced);
+    if (!prior && snapshot[0]) {
+      j.field("snapshot", snapshot).field("epoch", epoch).field("generation", committed.generation)
+       .field("grammar_cuts", proof.grammar_cuts).field("grammar_cases", proof.grammar_cases)
+       .field("grammar_required", proof.grammar_required).field("grammar_forbidden", proof.grammar_forbidden)
+       .field("grammar_excluded", proof.grammar_excluded).field("grammar_work", proof.grammar_work)
+       .field("grammar_receipt_cases", proof.grammar_receipt_cases);
+      if (string_view{reason} == "request") j.field("request", requests-1);
+    }
+    optional(j, "actual_ua", verified && v.ua_available, v.actual_ua);
     if (priced) j.field("price_proof", label{"proof-", price_proof}.name);
     optional(j, "candidate", !prior, id);
     optional(j, "lower_bound", verified && v.lower_available, v.lower_bound);
@@ -430,14 +495,8 @@ struct controller {
     return prove(index, reason, spread);
   }
 
-  // Keep the expanded owner on disk, but use the best checked literal as
-  // a fresh founder if that owner's combination cap prevented settlement.
-  bool search(bool restart, uint64_t seconds, bool& improved, bool& capped) noexcept {
+  void search_options(plateau_options& p, const char* folder, uint64_t seconds) noexcept {
     const auto current = best;
-    const label dir{"search-", searches};
-    path folder{};
-    if (!join(folder, root, dir.name, err)) return false;
-    plateau_options p{};
     p.source = pool[current].file;
     p.out = folder;
     p.seconds = seconds;
@@ -450,6 +509,387 @@ struct controller {
     p.repair_loss_rows = 3;
     p.path_work = options.path_work;
     if (guide_owner == current) p.guide = guide.view();
+  }
+
+  // The resident chart is paused during independent intake and proof work.
+  // Reserve the same graph pool as run_joint_proof before lending any scratch.
+  bool reserve() noexcept {
+    const auto available = options.memory*mib - profile_bytes - 512*mib;
+    const auto held = session.reserved_bytes();
+    if (held >= available) return fail(err, errc::resource_limit, held, "no scratch beside resident chart");
+    proof_budget = available - held;
+    return true;
+  }
+
+  bool check_tree(const char* file, const char* role, uint64_t total, uint64_t ua, size_t& index) noexcept {
+    if (!add(file, role, false, index)) return false;
+    const auto& p = pool[index].profile;
+    return (p.total == total && p.ua == ua) ||
+           fail(err, errc::invalid_graph, index, "shared witness disagrees with original-column score");
+  }
+
+  // A checked literal may outlive a failed adoption. The reverse is unsafe:
+  // a partially repaired graph must never displace a committed proof source.
+  bool settle(const char* dir, const char* folder, const char* role, const plateau_snapshot& s,
+              size_t donor = SIZE_MAX, const grammar_commit* restored = nullptr) noexcept {
+    if (!reserve()) return false;
+    if (!s.best.checked) return fail(err, errc::invalid_graph, 0, "missing shared witness");
+    size_t index{};
+    if (!check_tree(s.best.witness, "checked", s.best.total, s.best.ua, index)) return false;
+    session_best = index;
+    pending = s.pending;
+    exhausted = s.exhausted;
+    if (s.exact) {
+      path file{}, source{};
+      if (!join(file, folder, "witness.pb", err) || !join(source, folder, "source.pb", err)) return false;
+      if (string_view{file} != s.best.witness) {
+        if (!check_tree(file, "chart", s.total, s.ua, index)) return false;
+      } else if (s.total != s.best.total || s.ua != s.best.ua) {
+        return fail(err, errc::invalid_graph, index, "inconsistent chart and witness");
+      }
+      if (s.pending || (snapshot[0] && (committed.total < s.total || committed.generation > s.generation)) ||
+          (s.accepted && donor != SIZE_MAX && pool[donor].profile.tree &&
+           pool[donor].profile.total < s.total))
+        return fail(err, errc::invalid_graph, s.generation, "exact additive chart lost an embedded witness");
+      if (restored && (s.total != restored->total || s.nodes != restored->nodes || s.edges != restored->edges))
+        return fail(err, errc::invalid_graph, s.generation, "cold chart disagrees with grammar commit");
+      grammar_commit next{epoch, s.generation, s.total, s.ua, s.nodes, s.edges};
+      if (!next.publish(folder, intake, err)) return false;
+      const string_view parts[]{dir}, path_parts[]{source};
+      if (!ogi::try_build_c_string(snapshot, sizeof(snapshot), parts, 1) ||
+          !ogi::try_build_c_string(grammar_source, sizeof(grammar_source), path_parts, 1))
+        return fail(err, errc::overflow, 0, "grammar snapshot name overflow");
+      committed = next;
+      grammar_owner = index;
+      if (pool[best].profile.total == s.total) best = index;
+    }
+    json_writer j{log()};
+    j.object().field("event", s.exact ? "commit" : "pending").field("snapshot", dir)
+      .field("reason", role).field("accepted", s.accepted).field("exhausted", exhausted)
+      .field("stop", s.best.stop).field("chart_work", s.chart_work).field("combinations", s.combinations)
+      .field("states", s.states).field("jobs", s.jobs).field("rounds", s.rounds)
+      .field("trace_work", s.trace_work).field("trace_retained", s.trace_retained)
+      .field("producer_work", s.producer_work).field("membership_work", s.membership_work)
+      .field("publication_work", s.publication_work).field("reserved_bytes", session.reserved_bytes());
+    optional(j, "donor", donor != SIZE_MAX, donor);
+    if (string_view{role} == "request") j.field("request", requests-1);
+    if (string_view{role} == "attainment") j.field("proof", label{"proof-", recovered_from}.name);
+    if (donor != SIZE_MAX && pool[donor].profile.tree && snapshot[0]) {
+      const auto score = pool[donor].profile.total;
+      j.field("offered_total", score);
+      optional(j, "chart_below_offer", s.exact && s.accepted,
+               s.exact && s.total < score ? score - s.total : 0);
+    }
+    if (s.exact) committed.fields(j);
+    else j.field("generation", s.generation).field("epoch", epoch);
+    return write(j);
+  }
+
+  bool offer(size_t donor, const char* reason) noexcept {
+    if (pending || exhausted || !left()) return true;
+    const label dir{"grammar-", barriers++};
+    path folder{};
+    plateau_snapshot s{};
+    return join(folder, root, dir.name, err) && session.admit(pool[donor].file, folder, s, err) &&
+           settle(dir.name, folder, reason, s, donor);
+  }
+
+  bool open_grammar() noexcept {
+    grammar_commit imported{};
+    plateau_options config{};
+    config.memory_mib = options.memory - profile_bytes/mib;
+    config.adaptive_chart = true;
+    config.source = pool[0].file;
+    path resume{}, from{}, to{}, staged{};
+    if (options.restore) {
+      if (!join(resume, root, "import", err) || io::create_directory_exclusive(resume))
+        return fail(err, errc::io, 0, "cannot stage shared grammar");
+      const char* files[]{"source.pb", "witness.pb", "trace.jsonl", "COMMIT.txt"};
+      for (auto file : files)
+        if (!join(from, options.restore, file, err) || !join(to, resume, file, err) ||
+            !copy_input(from, to, err)) return false;
+      size_t source{}, tree{};
+      if (!imported.read(resume, intake, err) || !join(staged, resume, files[0], err) ||
+          !add(staged, "restored_source", true, source) || !join(to, resume, files[1], err) ||
+          !check_tree(to, "restored_witness", imported.total, imported.ua, tree)) return false;
+      if (!checked_add(imported.epoch, 1, epoch)) return fail(err, errc::overflow, 0, "epoch overflow");
+      config.source = staged;
+      json_writer j{log()};
+      j.object().field("event", "restore");
+      imported.fields(j);
+      if (!write(j)) return false;
+    }
+    const label dir{"grammar-", barriers++};
+    path folder{};
+    plateau_snapshot initial{};
+    if (!join(folder, root, dir.name, err) ||
+        !session.open(config, deadline, err, {.combinations=options.combinations,.jobs_per_slice=options.slice_jobs}) ||
+        (options.restore && !session.verify_member(to, err)) ||
+        !session.checkpoint(folder, initial, err) ||
+        !settle(dir.name, folder, "bootstrap", initial, SIZE_MAX, options.restore ? &imported : nullptr))
+      return false;
+    // A broad union can consume the whole combination quota before a
+    // producer runs. Use the existing deep-tree portfolio boundary. Keep
+    // the frozen inputs as exchange donors and admit only materializations.
+    if (initial.nodes > 12000 && options.rounds && options.donor_count) {
+      deferred = true;
+      json_writer j{log()};
+      j.object().field("event", "defer").field("reason", "deep_exchange")
+        .field("donors", options.donor_count).field("snapshot", snapshot);
+      return write(j);
+    }
+    for (size_t i = 0; i < options.donor_count && !pending; ++i)
+      if (!offer(i+1, "donor")) return false;
+    return true;
+  }
+
+  bool limited(const topology_bound_meter& work) noexcept {
+    if (err.code != errc::resource_limit && (err.code != errc::none || work.stop == topology_bound_stop::none))
+      return false;
+    err = {};
+    return true;
+  }
+
+  // Only an independently replayed upper can sponsor a recovery. Recompute
+  // the topology from the *same* frozen evidence, including any branch cuts.
+  bool recover() noexcept {
+    if (!bounds.have_upper || !score_only || bounds.upper >= pool[best].profile.total ||
+        recovered_from == bounds.upper_id || !left()) return true;
+    recovered_from = bounds.upper_id;
+    const auto target = bounds.upper;
+    label proof{"proof-", recovered_from}, file{"attainment-", recovered_from, ".pb"};
+    path folder{}, source{}, receipt{}, output{};
+    if (!join(folder, root, proof.name, err) || !join(source, folder, "source.pb", err) ||
+        !join(receipt, folder, "proof.txt", err) || !join(output, root, file.name, err)) return false;
+    bool found{};
+    for (unsigned step = 0; step < 2 && !found && left(); ++step) {
+      topology_bound_meter work{options.recovery_work};
+      work.deadline_ns = deadline - left()/4;
+      memory_budget scratch{proof_budget};
+      const bool done = step ? recover_joint_refinement(source, target, output, receipt, scratch, work, found, err)
+                             : recover_joint_connector(source, target, output, scratch, work, found, err);
+      if (!done && !limited(work)) return false;
+      if (!checked_add(recovery_work, work.used, recovery_work))
+        return fail(err, errc::overflow, 0, "recovery work overflow");
+      if (!done) recovery_stop = "resource_limit";
+      else if (found) recovery_stop = "recovered";
+      else if (string_view{recovery_stop} != "resource_limit") recovery_stop = "unavailable";
+      json_writer j{log()};
+      j.object().field("event", "recovery").field("proof", proof.name).field("target", target)
+        .field("method", step ? "refinement" : "connector").field("recovered", found)
+        .field("stop", recovery_stop).field("work", work.used).field("peak_bytes", scratch.peak());
+      if (!write(j)) return false;
+    }
+    if (!found) return true;
+    ++recoveries;
+    size_t index{};
+    if (!add(output, "attainment", false, index)) return false;
+    if (pool[index].profile.total != target)
+      return fail(err, errc::invalid_graph, index, "recovered score changed at readback");
+    return offer(index, "attainment") && prove(index, "attainment");
+  }
+
+  // The queried originals share one legal physical parse. Its excess over
+  // the incumbent can only prioritize search when that literal still belongs
+  // to this generation. This price has no all-topology authority.
+  bool condition(size_t id, const joint_request_report& request) noexcept {
+    const auto& scores = pool[best].profile.scores;
+    uint64_t sites[]{request.site,request.other_site};
+    if (!sites[0] || sites[0] > scores.size() || sites[1] > scores.size()) return true;
+    const size_t count = sites[1] && sites[1] != sites[0] ? 2 : 1;
+    memory_budget memory{proof_budget};
+    topology_bound_meter work{options.request_work};
+    work.deadline_ns = deadline - left()/2;
+    graph source;
+    joint_condition_result result{memory};
+    const bool done = load_joint_graph(grammar_source, source, memory, work, err) &&
+        joint_condition(source, {.sites=sites,.count=count,.trace=true}, memory, work, result, err);
+    if (!done && !limited(work)) return false;
+    if (!checked_add(conditional_work, work.used, conditional_work))
+      return fail(err, errc::overflow, 0, "conditional work overflow");
+    bool boosted{};
+    const auto incumbent = scores[sites[0]-1] + (count > 1 ? scores[sites[1]-1] : 0);
+    if (done && result.feasible && guide_owner == best && best == grammar_owner &&
+        (incumbent > result.minimum || (request.required && !request.represented))) {
+      // Preserve coverage of the unconstrained portfolio. Boost either a
+      // reachable cheaper pair or a flat pair blocked by a missing carrier.
+      for (size_t i = 0; i < count; ++i) {
+        auto& value = guide.priorities[sites[i]-1];
+        value = uint32_t(smaller(UINT32_MAX, uint64_t(value)*2 + 1));
+      }
+      boosted = true;
+    }
+    json_writer j{log()};
+    j.object().field("event", "condition").field("id", id).field("snapshot", snapshot)
+      .field("epoch", epoch).field("generation", committed.generation).field("scope", "restricted")
+      .field("complete", done).field("feasible", result.feasible).field("boosted", boosted)
+      .field("work", work.used).field("peak_bytes", memory.peak()).field("literal_cost", incumbent)
+      .field("actions", result.actions.size()).field("trace", result.trace.size());
+    optional(j, "minimum", done && result.feasible, result.minimum);
+    // Keep diagnostic output finite. The in-memory query retains every
+    // action and one full traceback even when the ledger truncates them.
+    constexpr size_t limit = 256;
+    j.field("sampled", result.actions.size() > limit || result.trace.size() > limit).key("prices").array();
+    for (size_t i = 0; i < result.actions.size() && i < limit; ++i) {
+      const auto& a = result.actions[i];
+      j.object().field("parent", a.parent).field("slot", a.slot).field("parent_words", a.parent_words);
+      optional(j, "edge", a.edge != UINT64_MAX, a.edge);
+      optional(j, "minimum", a.minimum != UINT64_MAX, a.minimum);
+      j.end();
+    }
+    j.end().key("steps").array();
+    for (size_t i = 0; i < result.trace.size() && i < limit; ++i) {
+      const auto& t = result.trace[i];
+      j.array().number(t.edge).number(t.parent_word).number(t.child_word).end();
+    }
+    j.end();
+    return write(j);
+  }
+
+  bool request() noexcept {
+    // At most one named trial per slice. The ordinary signed producers
+    // retain their own opportunity even if all named trials fail.
+    if (options.unguided || !bounds.have_upper || !bounds.upper || pending || exhausted ||
+        best != grammar_owner || !left()) return true;
+    if (requested_on == best && requested_generation == committed.generation &&
+        requested_upper == bounds.upper) return true;
+    requested_on = best;
+    requested_generation = committed.generation;
+    requested_upper = bounds.upper;
+    const auto id = requests++;
+    // If replay established a better score without a literal, asking for a
+    // strictly lower one would also exclude the construction we need.
+    const auto cutoff = bounds.upper < pool[best].profile.total ? bounds.upper : bounds.upper - 1;
+    const label file{"request-", id, ".pb"}, trace{"request-", id, ".json"};
+    path output{}, detail{};
+    if (!join(output, root, file.name, err) || !join(detail, root, trace.name, err)) return false;
+    joint_request_report q{};
+    topology_bound_meter work{options.request_work};
+    work.deadline_ns = deadline - left()/2;
+    memory_budget scratch{proof_budget};
+    const bool done = build_joint_request(grammar_source, pool[best].file, output, detail,
+                                          committed.generation, cutoff, scratch, work, q, err, &cut_mask);
+    if (!done && !limited(work)) return false;
+    // A speculative losing donor can be very expensive to admit. Require
+    // an actual missing clade and a live conditional obligation to buy it.
+    const bool eligible = done && q.verified && (q.total <= pool[best].profile.total ||
+        ((q.required || q.forbidden) && q.new_clade));
+    if (!checked_add(request_work, work.used, request_work))
+      return fail(err, errc::overflow, 0, "request work overflow");
+    json_writer j{log()};
+    j.object().field("event", "request").field("id", id).field("proof", label{"proof-", bounds.upper_id}.name)
+      .field("epoch", epoch).field("generation", committed.generation).field("snapshot", snapshot)
+      .field("candidate", best).field("cutoff", cutoff).field("scope", "advisory")
+      .field("status", done ? q.status : "resource_limit").field("verified", done && q.verified)
+      .field("eligible", eligible).field("new_clade", q.new_clade).field("cut_words", cut_mask.size())
+      .field("cut", q.cut).field("required", q.required).field("forbidden", q.forbidden)
+      .field("represented", q.represented).field("present", q.present).field("absent", q.absent)
+      .field("site", q.site).field("other_site", q.other_site).field("positions", q.positions)
+      .field("scanned", q.scanned).field("work", work.used).field("peak_bytes", scratch.peak());
+    optional(j, "total", done && q.verified, q.total);
+    optional(j, "actual_ua", done && q.verified, q.ua);
+    if (!write(j)) return false;
+    if (!done) return true;
+    cut = q.cut;
+    if (!condition(id, q)) return false;
+    if (!q.verified) return true;
+    size_t index{};
+    const auto previous = best, generation = committed.generation;
+    if (!check_tree(output, "request", q.total, q.ua, index)) return false;
+    json_writer decision{log()};
+    decision.object().field("event", "offer").field("request", id).field("snapshot", snapshot)
+      .field("candidate", index).field("previous", previous).field("generation", committed.generation)
+      .field("epoch", epoch).field("total", q.total).field("actual_ua", q.ua)
+      .field("decision", index == previous ? "duplicate" : eligible ? "submit" : "screened")
+      .field("direct_gain", pool[previous].profile.total > q.total ? pool[previous].profile.total-q.total : 0);
+    if (!write(decision)) return false;
+    if (!eligible || index == previous) return true;
+    if (!offer(index, "request")) return false;
+    // Reprice a forced new cut even if admitting it did not lower TOTAL.
+    if (previous == best && (generation == committed.generation || (!q.required && !q.forbidden)))
+      return true;
+    return prove(best, "request") && recover();
+  }
+
+  bool can_repair() const noexcept {
+    return exhausted && pending && !repaired && snapshot[0] && session_best == best &&
+           pool[best].profile.total < committed.total;
+  }
+
+  bool shared_run() noexcept {
+    // A prior receipt can bring a better literal on exactly this basis.
+    if (best != grammar_owner && best > options.donor_count && !pending &&
+        pool[best].profile.total < committed.total && !offer(best, "prior")) return false;
+    if (!bounds.closed() && !prove(best, "incumbent")) return false;
+    if (!recover()) return false;
+    if (bounds.closed() && score_only && pool[best].profile.total == bounds.upper &&
+        !pool[best].probed && !prove(best, "attainment")) return false;
+    while (!bounds.closed() && left() && (!exhausted || can_repair()) && searches < options.rounds) {
+      if (!request()) return false;
+      if (bounds.closed() || (exhausted && !can_repair())) break;
+      const auto available = left();
+      const auto reserve_ns = smaller(available/3, last_proof_ns + last_verify_ns + second);
+      const auto seconds = smaller(options.search, (available-reserve_ns)/second);
+      if (seconds < 16) { stop = "search_reserve"; break; }
+      const auto current = best;
+      const label dir{"search-", searches};
+      path folder{};
+      if (!join(folder, root, dir.name, err)) return false;
+      plateau_options p{};
+      search_options(p, folder, seconds);
+      p.memory_mib = options.memory - profile_bytes/mib;
+      p.exchange_source = committed.edges + 1 > committed.nodes;
+      if (deferred)
+        for (size_t i = 1; i <= options.donor_count; ++i)
+          if (i != grammar_owner && !pool[i].duplicate) p.donors[p.donor_count++] = pool[i].file;
+      if (current != grammar_owner || pending) p.guide = {};
+      plateau_snapshot s{};
+      const auto started = clock_ns();
+      if (can_repair()) {
+        repaired = true;
+        p.spr_seconds = 0;
+        if (guide_owner == current) p.guide = guide.view();
+        if (!session.repair_literal(p, s, err) || !settle(dir.name, folder, "literal_repair", s)) return false;
+      } else if (!session.advance_slice(p, s, err) || !settle(dir.name, folder, "search", s)) return false;
+      const bool improved = pool[best].profile.total < pool[current].profile.total;
+      json_writer j{log()};
+      j.object().field("event", "search").field("dir", dir.name)
+        .field("literal_repair", repaired).field("donors", p.donor_count)
+        .field("start_total", pool[current].profile.total).field("total", s.best.total)
+        .field("actual_ua", s.best.ua).field("seed", p.seed).field("seconds", p.seconds)
+        .field("spr_seconds", p.spr_seconds).field("elapsed_ns", clock_ns()-started)
+        .field("epoch", epoch).field("generation", s.generation).field("qualified", s.best.qualified)
+        .field("exact", s.exact).field("stop", s.best.stop).field("restart", false)
+        .field("guided", p.guide.active()).field("improved", improved);
+      if (p.guide.active()) j.field("guide_proof", label{"proof-", guide_proof}.name);
+      if (!write(j)) return false;
+      ++searches;
+      // A settled expansion with the same literal can wait for the next
+      // proof job. Its old guide belongs to the exact same original tree.
+      if (current != best) {
+        if (!prove(best, improved ? "improvement" : "grammar") || !recover()) return false;
+      }
+      if (s.best.qualified) { stop = "plateau"; break; }
+    }
+    if (exhausted) stop = "repair_exhausted";
+    while (!bounds.closed() && left() && extras < options.candidates) {
+      bool tried{};
+      if (!probe_alternative(tried) || !recover()) return false;
+      if (!tried) break;
+    }
+    if (!left()) stop = "deadline";
+    return true;
+  }
+
+  // Keep the expanded owner on disk, but use the best checked literal as
+  // a fresh founder if that owner's combination cap prevented settlement.
+  bool search(bool restart, uint64_t seconds, bool& improved, bool& capped) noexcept {
+    const auto current = best;
+    const label dir{"search-", searches};
+    path folder{};
+    if (!join(folder, root, dir.name, err)) return false;
+    plateau_options p{};
+    search_options(p, folder, seconds);
     if (!restart) {
       for (size_t n = 0; n < pool.size() && p.donor_count < max_inputs; ++n) {
         if (n == current || pool[n].duplicate) continue;
@@ -499,8 +939,10 @@ struct controller {
   }
 
   bool run() noexcept {
+    if (options.shared && !open_grammar()) return false;
     for (size_t i = 0; i < options.prior_count && left(); ++i)
       if (!prove(0, "prior", 0, options.priors[i])) return false;
+    if (options.shared) return shared_run();
     if (bounds.closed()) return true;
     if (!prove(best, "incumbent")) return false;
     bool restart{};
@@ -533,6 +975,7 @@ struct controller {
 
   bool publish() noexcept {
     const auto& c = pool[best];
+    if (!c.profile.tree) return fail(err, errc::resource_limit, 0, "could not settle initial grammar");
     if (bounds.have_lower && bounds.lower > c.profile.total)
       return fail(err, errc::invalid_graph, best, "joint lower exceeds exported literal");
     if (bounds.closed()) stop = "optimum";
@@ -557,6 +1000,20 @@ struct controller {
     optional(j, "gap", bracket, bracket ? bounds.upper-bounds.lower : 0);
     if (bounds.have_lower) j.field("lower_proof", label{"proof-", bounds.lower_id}.name);
     if (bounds.have_upper) j.field("upper_proof", label{"proof-", bounds.upper_id}.name);
+    if (options.shared) {
+      if (snapshot[0]) {
+        j.key("grammar").object().field("snapshot", snapshot);
+        committed.fields(j);
+        j.end();
+      }
+      j.field("pending", pending).field("exhausted", exhausted)
+       .field("deferred_donors", deferred).field("literal_repair", repaired)
+       .field("requests", requests).field("request_work", request_work)
+       .field("conditional_work", conditional_work).field("recovery_work", recovery_work)
+       .field("recoveries", recoveries).field("recovery_stop", recovery_stop);
+      optional(j, "witness_gap", bounds.have_upper,
+               bounds.have_upper && c.profile.total > bounds.upper ? c.profile.total - bounds.upper : 0);
+    }
     j.key("best_checked").object().field("path", winner).field("TOTAL", c.profile.total)
       .field("actual_UA", c.profile.ua).field("candidate", best);
     digest(j, "literal_sha256", c.profile.literal);
@@ -567,7 +1024,10 @@ struct controller {
       .field("search_seconds", options.search).field("spr_seconds", options.spr).field("rounds", options.rounds)
       .field("proof_candidates", options.candidates).field("memory_mib", options.memory).field("seed", options.seed)
       .field("proof_work", options.proof_work).field("verify_work", options.verify_work)
-      .field("path_work", options.path_work).end().end();
+      .field("path_work", options.path_work).field("shared_grammar", options.shared);
+    if (options.shared) j.field("request_work", options.request_work).field("recovery_work", options.recovery_work)
+      .field("grammar_combinations", options.combinations).field("slice_jobs", options.slice_jobs);
+    j.end().end();
     return (j.finish_line(false) && !file.finish() && !file.publish_no_replace()) ||
            fail(err, errc::io, 0, "could not publish joint result");
   }

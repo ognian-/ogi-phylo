@@ -45,7 +45,7 @@ struct region {
 struct piece { size_t id{}; bool subregion{}; };
 struct forbidden_piece_set { size_t next{no_node}; uint64_t pieces{}; };
 
-struct fork { size_t left{}, right{}; };
+using fork = topology_refinement_join;
 struct local_node {
   fork children{};
   size_t parent{no_node}, output{};
@@ -83,14 +83,15 @@ class refinement_chart {
                    const buffer<region>& regions, const buffer<piece>& pieces,
                    const buffer<forbidden_piece_set>& prohibited, uint64_t cutoff,
                    memory_budget& memory, topology_bound_meter& work,
-                   topology_refinement_report& report, error& err) noexcept
+                   topology_refinement_report& report, error& err, buffer<fork>* trace) noexcept
       : input_{input}, active_{active}, regions_{regions}, pieces_{pieces}, prohibited_{prohibited},
         cutoff_{cutoff}, work_{work}, report_{report}, err_{err},
         width_{active.size() / 64 + (active.size() % 64 != 0)},
         response_{memory, true}, masks_{memory, true}, alphabet_{memory, true},
         reference_{memory, true}, outside_region_{memory, true}, outside_{memory, true},
         candidate_{memory, true}, roots_{memory, true}, cells_{memory, true},
-        available_{memory, true}, forbidden_{memory, true}, table_{memory, true} {}
+        available_{memory, true}, forbidden_{memory, true}, table_{memory, true},
+        trace_{trace}, trace_ids_{memory, true}, trace_nodes_{memory, true} {}
 
   bool run() noexcept {
     if (!prepare()) return false;
@@ -118,6 +119,7 @@ class refinement_chart {
         break;
       }
     }
+    if (trace_ && attained_ && !extract_tree()) return false;
     if (!work_.take(0)) return false;
     report_.local_exclusion = exclusion;
     report_.complete = complete;
@@ -145,6 +147,55 @@ class refinement_chart {
   buffer<size_t> table_;
   bool attained_{};
   uint64_t minimum_{};
+  buffer<fork>* trace_;
+  buffer<size_t> trace_ids_;
+  buffer<fork> trace_nodes_;
+  fork winning_join_{};
+
+  // Profiles move at region compaction. Give each retained join a stable
+  // ID and compact just the map from live profiles to their IDs. Updating
+  // an equal-mask representative to a cheaper join is safe until its
+  // subset closes. Every parent is in a later subset or a later region.
+  size_t trace_id(size_t profile) const noexcept {
+    const auto tips = size_t(input_.leaves);
+    return profile < tips ? profile : trace_ids_[profile - tips];
+  }
+
+  bool store_join(size_t first, size_t second) noexcept {
+    const auto tips = size_t(input_.leaves);
+    if (trace_nodes_.size() >= SIZE_MAX - tips)
+      return fail(err_, errc::overflow, tips, "refinement traceback extent overflows");
+    if (!work_.take() ||
+        (trace_nodes_.size() == trace_nodes_.capacity() && !work_.take(trace_nodes_.size())) ||
+        (trace_ids_.size() == trace_ids_.capacity() && !work_.take(trace_ids_.size()))) return false;
+    const fork children{trace_id(first), trace_id(second)};
+    return trace_ids_.push(tips + trace_nodes_.size(), err_) && trace_nodes_.push(children, err_);
+  }
+
+  bool extract_tree() noexcept {
+    const auto tips = size_t(input_.leaves);
+    if (tips == 1) return true;
+    if (!work_.take(tips - 1) || !trace_->resize(tips - 1, err_)) return false;
+    // Expand the winner in reverse topological order using the output
+    // itself as a queue, without recursion on the named tree depth.
+    size_t next = tips - 2;
+    (*trace_)[next] = winning_join_;
+    const auto expand = [&](size_t& child) noexcept {
+      if (child < tips) return true;
+      if (!next || child - tips >= trace_nodes_.size())
+        return fail(err_, errc::invalid_graph, child, "invalid refinement traceback child");
+      (*trace_)[--next] = trace_nodes_[child - tips];
+      child = tips + next;
+      return true;
+    };
+    for (size_t i = tips - 1; i; --i) {
+      if (!work_.take()) return false;
+      if (i <= next) return fail(err_, errc::invalid_graph, i, "incomplete refinement traceback");
+      auto& children = (*trace_)[i - 1];
+      if (!expand(children.left) || !expand(children.right)) return false;
+    }
+    return true;
+  }
 
   bool mask_extent(size_t rows, size_t& lanes) noexcept {
     if (width_ && rows > SIZE_MAX / width_)
@@ -275,7 +326,7 @@ class refinement_chart {
     return true;
   }
 
-  bool retain(chart_range& out, uint64_t cost, uint64_t hash) noexcept {
+  bool retain(chart_range& out, uint64_t cost, uint64_t hash, size_t first, size_t second) noexcept {
     if (!ensure_table(out)) return false;
     const auto mask = table_.size() - 1;
     size_t slot = size_t(hash) & mask;
@@ -289,7 +340,14 @@ class refinement_chart {
         bool matches{};
         if (!match_profile(table_[slot] - 1, matches)) return false;
         if (matches) {
-          if (cost < present.cost) present.cost = cost;
+          if (cost < present.cost) {
+            present.cost = cost;
+            if (trace_) {
+              if (!work_.take()) return false;
+              trace_nodes_[trace_id(table_[slot] - 1) - size_t(input_.leaves)] =
+                  {trace_id(first), trace_id(second)};
+            }
+          }
           return true;
         }
       }
@@ -305,6 +363,7 @@ class refinement_chart {
       const auto capacity = old <= SIZE_MAX / 2 && old * 2 > lanes ? old * 2 : lanes;
       if (!work_.take(masks_.size()) || !masks_.reserve(capacity, err_)) return false;
     }
+    if (trace_ && !store_join(first, second)) return false;
     if (!work_.take(width_) || !response_.push({cost, hash}, err_) || !masks_.resize(lanes, err_)) return false;
     for (size_t w = 0; w < width_; ++w) masks_[id * width_ + w] = candidate_[w];
     table_[slot] = id + 1;
@@ -354,7 +413,11 @@ class refinement_chart {
       remaining -= extra + misses;
       inside += extra;
     }
-    if (!root) return retain(output, inside, hash);
+    if (!root) return retain(output, inside, hash, first, second);
+    if (trace_ && (!attained_ || ceiling - remaining < minimum_)) {
+      if (!work_.take()) return false;
+      winning_join_ = {trace_id(first), trace_id(second)};
+    }
     attained_ = true;
     minimum_ = ceiling - remaining;
     return true;
@@ -363,6 +426,13 @@ class refinement_chart {
   bool keep_region(size_t begin, chart_range result, chart_range& kept) noexcept {
     size_t lanes{};
     if (!mask_extent(begin + result.count, lanes) || !work_.take(result.count)) return false;
+    if (trace_) {
+      const auto tips = size_t(input_.leaves);
+      if (!work_.take(result.count)) return false;
+      for (size_t i = 0; i < result.count; ++i)
+        trace_ids_[begin + i - tips] = trace_ids_[result.begin + i - tips];
+      if (!trace_ids_.resize(begin + result.count - tips, err_)) return false;
+    }
     for (size_t i = 0; i < result.count; ++i) {
       if (!work_.take(width_)) return false;
       response_[begin + i] = response_[result.begin + i];
@@ -439,9 +509,10 @@ class refinement_search {
  public:
   refinement_search(topology_bound_input input, topology_refinement_scope scope, uint64_t target,
                     memory_budget& memory, topology_bound_meter& work,
-                    topology_refinement_report& report, error& err, topology_refinement_method method) noexcept
+                    topology_refinement_report& report, error& err, topology_refinement_method method,
+                    buffer<fork>* trace) noexcept
       : input_{input}, scope_{scope}, target_{target}, memory_{memory}, work_{work}, report_{report},
-        err_{err}, method_{method}, regions_{memory, true}, pieces_{memory, true}, prohibited_{memory, true},
+        err_{err}, method_{method}, trace_{trace}, regions_{memory, true}, pieces_{memory, true}, prohibited_{memory, true},
         local_{memory, true}, walk_{memory, true}, tree_{memory, true},
         states_{memory, true}, active_{memory, true}, responses_{memory, true} {}
 
@@ -460,7 +531,7 @@ class refinement_search {
     if (!make_prohibited_subsets()) return false;
     if (report_.complete) return true;
     if (chart) {
-      refinement_chart search{input_, active_, regions_, pieces_, prohibited_, target_, memory_, work_, report_, err_};
+      refinement_chart search{input_, active_, regions_, pieces_, prohibited_, target_, memory_, work_, report_, err_, trace_};
       return search.run();
     }
     const auto tips = size_t(input_.leaves);
@@ -469,7 +540,7 @@ class refinement_search {
         !states_.resize(tips * 2 - 1, err_) ||
         !local_.resize(arity * 2 - 1, err_) || !walk_.resize(arity - 1, err_)) return false;
     if (!prepare_responses()) return false;
-    uint64_t minimum = __UINT64_MAX__;
+    uint64_t minimum = __UINT64_MAX__, best_number{};
     for (uint64_t number = 0; number < report_.possible; ++number) {
       uint64_t rest = number;
       bool allowed = true;
@@ -494,10 +565,26 @@ class refinement_search {
       if (allowed) {
         uint64_t score{};
         if (!(responses_.empty() ? score_tree(score) : compose_score(score))) return false;
-        if (score < minimum) minimum = score;
+        if (!report_.feasible || score < minimum) {
+          minimum = score;
+          best_number = number;
+        }
         ++report_.feasible;
       }
       ++report_.tested;
+    }
+    if (trace_ && report_.feasible) {
+      // Reconstruct just the chosen mixed-radix index. No per-tree
+      // storage is needed for enumeration, even with cached responses.
+      for (size_t i = regions_.size(); i; --i) {
+        const auto count = regions_[i - 1].alternatives;
+        bool allowed = true;
+        if (!make_refinement(i - 1, best_number % count, allowed)) return false;
+        if (!allowed) return fail(err_, errc::invalid_graph, i, "forbidden refinement traceback");
+        best_number /= count;
+      }
+      if (!work_.take(tree_.size()) || !trace_->resize(tree_.size(), err_)) return false;
+      for (size_t i = 0; i < tree_.size(); ++i) (*trace_)[i] = tree_[i];
     }
     if (!work_.take(0)) return false;
     report_.complete = true;
@@ -516,6 +603,7 @@ class refinement_search {
   topology_refinement_report& report_;
   error& err_;
   const topology_refinement_method method_;
+  buffer<fork>* trace_;
   buffer<region> regions_;
   buffer<piece> pieces_;
   buffer<forbidden_piece_set> prohibited_;
@@ -887,10 +975,13 @@ class refinement_search {
 bool prove_topology_refinements(topology_bound_input input, topology_refinement_scope scope,
                                uint64_t target, memory_budget& memory, topology_bound_meter& work,
                                topology_refinement_report& report, error& err,
-                               topology_refinement_method method) noexcept {
+                               topology_refinement_method method, buffer<topology_refinement_join>* traceback) noexcept {
   report = {};
-  refinement_search search{input, scope, target, memory, work, report, err, method};
-  return search.run();
+  if (traceback) traceback->clear();
+  refinement_search search{input, scope, target, memory, work, report, err, method, traceback};
+  if (search.run()) return true;
+  if (traceback) traceback->clear();
+  return false;
 }
 
 bool topology_refinement_site_masks(topology_bound_input input, const uint64_t* sites, size_t count,

@@ -2,7 +2,11 @@
 
 #include <larch3/topology_bound.hpp>
 
+namespace matsen { struct graph; }
+
 namespace matsen::larch3 {
+
+bool load_joint_graph(const char* path, graph&, memory_budget&, topology_bound_meter&, error&) noexcept;
 
 struct joint_profile {
   // Original-coordinate endpoint differences, including the actual UA

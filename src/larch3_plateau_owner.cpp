@@ -96,6 +96,7 @@ bool plateau_owner::observe(const resident_native_chart_session_report& report, 
     return fail(err, errc::invalid_graph, generation_, "plateau chart lost Source binding or contradicted its verified bound");
   }
   if (exact()) upper_ = exact_total();
+  if (limits_.trace) limits_.trace->stats_.settled = exact();
   return true;
 }
 
@@ -111,7 +112,15 @@ bool plateau_owner::open(object_handle source, error& err) noexcept {
   resident_native_chart_session_report report{};
   if (!space_.begin_native_chart_session("plateau_chart", source, session_, report, err)) return false;
   source_ = source;
-  if (observe(report, err)) return true;
+  if (observe(report, err)) {
+    if (limits_.trace) {
+      error ignored{};
+      if (const auto* initial_source = space_.graph_view(source_, ignored))
+        limits_.trace->open(source_, *initial_source);
+      limits_.trace->stats_.settled = exact();
+    }
+    return true;
+  }
   error cleanup{};
   space_.end_native_chart_session(session_, report, cleanup);
   session_ = {};
@@ -159,7 +168,8 @@ bool plateau_owner::can_offer(plateau_admission& report, error& err) const noexc
 }
 
 bool plateau_owner::map(const graph& old, const graph& candidate, uint64_t& work,
-                        bool& changed, error& err) const noexcept {
+                        bool& changed, error& err, joint_trace_record* draft,
+                        object_handle input, joint_trace_kind kind) const noexcept {
   workspace_snapshot inventory{};
   if (!space_.list_objects(inventory, err)) return false;
   if (inventory.reserved_bytes >= inventory.aggregate_limit_bytes)
@@ -184,8 +194,13 @@ bool plateau_owner::map(const graph& old, const graph& candidate, uint64_t& work
   work += report.work;
   changed = report.changed_nodes || report.changed_groups;
   if (!embedded) return false;
-  return (report.completed && report.observations_preserved && report.productions_preserved) ||
-      fail(err, errc::invalid_graph, work, "plateau membership check did not establish exact embedding");
+  if (!report.completed || !report.observations_preserved || !report.productions_preserved)
+    return fail(err, errc::invalid_graph, work, "plateau membership check did not establish exact embedding");
+  if (limits_.trace && draft) {
+    const auto view = mapping.view();
+    limits_.trace->stage_tree(*draft, input, old, candidate, &view, kind);
+  }
+  return true;
 }
 
 bool plateau_owner::extend(object_handle candidate, uint64_t checked_upper,
@@ -195,7 +210,15 @@ bool plateau_owner::extend(object_handle candidate, uint64_t checked_upper,
   const auto previous = source_;
   const auto previous_total = exact_total();
   resident_native_chart_session_report extension{};
-  if (!space_.extend_native_chart_session(session_, candidate, extension, err)) {
+  struct capture { joint_trace* trace; object_handle next; } stage{limits_.trace, candidate};
+  dag_fitch_chart_extension_observer observer{};
+  if (stage.trace) {
+    observer = {&stage, [](void* data, const graph& next, const dag_fitch_chart_extension_view& map) noexcept {
+      const auto& c = *static_cast<capture*>(data);
+      c.trace->advance(c.next, next, map);
+    }};
+  }
+  if (!space_.extend_native_chart_session(session_, candidate, extension, err, observer)) {
     const auto cause = err;
     resident_native_chart_session_report current{};
     if (!space_.inspect_native_chart_session(session_, current, err) || !observe(current, err) ||
@@ -225,9 +248,10 @@ bool plateau_owner::extend(object_handle candidate, uint64_t checked_upper,
   return true;
 }
 
-bool plateau_owner::adopt(object_handle candidate, plateau_admission& report, error& err) noexcept {
+bool plateau_owner::adopt(object_handle candidate, plateau_admission& report, error& err,
+                          object_handle donor) noexcept {
   if (!can_offer(report, err)) return false;
-  if (same(source_, candidate)) {
+  if (same(source_, candidate) && !donor.owner) {
     report.unchanged = true;
     return true;
   }
@@ -237,15 +261,26 @@ bool plateau_owner::adopt(object_handle candidate, plateau_admission& report, er
   const auto* old = space_.graph_view(source_, err);
   const auto* proposed = space_.graph_view(candidate, err);
   if (!old || !proposed) return false;
-  if (report.nodes <= old->nodes.size() && report.edges <= old->edges.size()) {
-    bool changed{};
+  bool changed = !same(source_, candidate);
+  if (changed && report.nodes <= old->nodes.size() && report.edges <= old->edges.size()) {
     if (!map(*old, *proposed, report.membership_work, changed, err)) return false;
-    if (!changed) {
-      report.unchanged = true;
-      return true;
-    }
   }
-  return extend(candidate, __UINT64_MAX__, report, err);
+  joint_trace_record draft{};
+  if (donor.owner) {
+    const auto* input = space_.graph_view(donor, err);
+    bool ignored{};
+    if (!input || !map(*input, changed ? *proposed : *old, report.membership_work, ignored, err,
+                       &draft, donor, joint_trace_kind::seed)) return false;
+  }
+  if (changed) {
+    if (!extend(candidate, __UINT64_MAX__, report, err)) return false;
+  } else report.unchanged = true;
+  if (limits_.trace && (changed || donor.owner)) {
+    if (!donor.owner)
+      limits_.trace->stage_tree(draft, candidate, *proposed, *proposed, nullptr, joint_trace_kind::seed);
+    limits_.trace->commit(draft, changed);
+  }
+  return true;
 }
 
 bool plateau_owner::offer(const object_handle* requested, size_t count, plateau_admission& report, error& err) noexcept {
@@ -291,10 +326,14 @@ bool plateau_owner::offer_loaded(const object_handle* donors, size_t count, bool
                                  plateau_admission& report, error& err) noexcept {
   plateau_tree best{};
   const graph* inputs[4]{};
+  joint_trace_record drafts[4]{};
   for (size_t i = 0; i < count; ++i) {
     inputs[i] = space_.graph_view(donors[i], err);
     plateau_tree candidate{donors[i]};
     if (!inputs[i] || !plateau_tree_score(*inputs[i], candidate.total, candidate.ua, err)) return false;
+    drafts[i].total = candidate.total;
+    drafts[i].ua = candidate.ua;
+    drafts[i].score_known = true;
     if (!best.handle.owner || candidate.total < best.total) best = candidate;
   }
 
@@ -332,7 +371,7 @@ bool plateau_owner::offer_loaded(const object_handle* donors, size_t count, bool
     if (!candidate) return false;
     for (size_t i = 0; i < count; ++i) {
       bool changed{};
-      if (!map(*inputs[i], *candidate, report.membership_work, changed, err)) return false;
+      if (!map(*inputs[i], *candidate, report.membership_work, changed, err, &drafts[i], donors[i])) return false;
     }
     report.verified = true;
     report.best_total = best.total;
@@ -347,9 +386,17 @@ bool plateau_owner::offer_loaded(const object_handle* donors, size_t count, bool
       }
       report.unchanged = true;
     }
+    uint64_t best_trace{};
+    if (limits_.trace) {
+      for (size_t i = 0; i < count; ++i) {
+        const auto id = limits_.trace->commit(drafts[i], report.accepted);
+        if (same(donors[i], best.handle)) best_trace = id;
+      }
+    }
     if (owned && (!witness_.handle.owner || best.total < witness_.total)) {
       drop(space_, witness_.handle);
       witness_ = best;
+      if (limits_.trace) limits_.trace->stats_.witness_id = best_trace;
     }
     return true;
   }();
@@ -376,8 +423,18 @@ bool plateau_owner::materialize(bool finishing, plateau_tree& result, error& err
   const auto total = exact_total();
   object_handle output{};
   resident_native_chart_session_report published{};
+  // Capture the exact chart backpointers before reassignment can change
+  // ancestral genomes. A failed membership/verification never enters history.
+  joint_trace_record draft{};
+  if (limits_.trace) limits_.trace->stage_chart(draft, space_, session_, source_, limits_.cancellation);
+  // Keep the old checked witness alive until the new generation publishes.
+  // Consecutive recombination gains can both need chart materialization.
+  const char* checkpoint = "plateau_checkpoint";
+  object_handle held{};
+  error lookup{};
+  if (!finishing && space_.lookup(checkpoint, held, lookup)) checkpoint = "plateau_checkpoint2";
   const bool ready = finishing ? space_.finish_native_chart_session("plateau_final", session_, output, published, err)
-                              : space_.checkpoint_native_chart_session("plateau_checkpoint", session_, output, published, err);
+                              : space_.checkpoint_native_chart_session(checkpoint, session_, output, published, err);
   const auto cause = err;
   if (!observe(published, err)) {
     drop(space_, output);
@@ -399,6 +456,12 @@ bool plateau_owner::materialize(bool finishing, plateau_tree& result, error& err
   }
   drop(space_, witness_.handle);
   witness_ = {output, total, published.checked_ua};
+  if (limits_.trace) {
+    draft.score_known = true;
+    draft.total = total;
+    draft.ua = published.checked_ua;
+    limits_.trace->stats_.witness_id = limits_.trace->commit(draft, false);
+  }
   result = witness_;
   if (finishing) finished_ = true;
   return true;

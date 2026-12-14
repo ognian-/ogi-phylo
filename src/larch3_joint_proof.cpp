@@ -7,6 +7,7 @@
 #include <larch3/larch3_workspace.hpp>
 #include <ogi/c_string_build.hpp>
 #include <ogi/io/file_path.hpp>
+#include <ogi/io/json_writer.hpp>
 #include <ogi/io/owned_readonly_file.hpp>
 #include <ogi/io/prepared_output.hpp>
 #include <ogi/io/read_fd.hpp>
@@ -54,6 +55,93 @@ bool publish(const char* to, Writer write, error& err) noexcept {
   return (!file.create_temporary(to, temporary) && !file.bind_buffer({bytes, sizeof(bytes)}) &&
           write(ogi::io::buffered_writer_sink(file)) && !file.finish() && !file.publish_no_replace()) ||
          fail(err, errc::io, 0, "could not publish joint proof output");
+}
+
+// This sidecar records discovery, including the final open attempt that
+// a verifier may skip. Only proof.txt is an input to topology_verify.
+bool record_grammar(byte_sink out, const joint_proof_request& request, const topology_bound_report& basis,
+                    const topology_certify_combined& proof, joint_proof_result& result) noexcept {
+  using ogi::io::json_writer;
+  using namespace topology_certify_detail;
+  const auto& g = *proof.grammar;
+  const auto words = size_t(basis.leaves / 64 + 1);
+  const auto digest = [](json_writer& row, const char* key, const ogi::sha256_digest& value) noexcept {
+    constexpr char hex[] = "0123456789abcdef";
+    char text[64];
+    for (size_t i = 0; i < sizeof(value.bytes); ++i) {
+      text[i*2] = hex[value.bytes[i] >> 4];
+      text[i*2+1] = hex[value.bytes[i] & 15];
+    }
+    row.key(key).string({text, sizeof(text)});
+  };
+  result.grammar_cuts = g.offered.size();
+  result.grammar_work = g.nomination_work + g.probe_work + g.pricing_work;
+  json_writer header{out};
+  header.object().field("event", "grammar").field("authority", "advisory")
+    .field("epoch", request.grammar_epoch).field("generation", request.grammar_generation)
+    .field("leaves", basis.leaves).field("sites", basis.sites).field("words", words)
+    .field("nominated", g.offered.size()).field("truncated", g.truncated)
+    .field("nomination_work", g.nomination_work).field("probe_work", g.probe_work)
+    .field("cutoff_work", g.pricing_work).field("production_work", basis.work);
+  if (g.pinned) digest(header, "source_sha256", g.source);
+  if (basis.identity_available) {
+    digest(header, "observations_sha256", basis.observations_sha256);
+    digest(header, "reference_sha256", basis.reference_sha256);
+  }
+  if (!header.end().finish_line(false)) return false;
+  constexpr const char* origins[]{"proposal", "touched", "alternative", "source"};
+  for (size_t i = 0; i < g.offered.size(); ++i) {
+    const auto& item = g.offered[i];
+    json_writer row{out};
+    row.object().field("event", "nomination").field("cut", i).field("origin", origins[size_t(item.kind)])
+      .field("tips", item.tips);
+    if (item.kind != topology_grammar_pricing::origin::proposal) row.field("source_node", item.node);
+    row.key("mask").array();
+    for (size_t j = 0; j < words; ++j) row.number(g.masks[i*words+j]);
+    if (!row.end().end().finish_line(false)) return false;
+  }
+  const auto cases = [&](const topology_reprice_result& prices, size_t attempt, bool probe) noexcept {
+    if (!prices.words) return true;
+    if (prices.words != words) return false;
+    const auto channel = probe ? "probe" : "receipt";
+    // Both schedules place distinct nontrivial nominations at the front
+    // of the mask table. Check actual words before attributing any case.
+    const auto prefix = prices.cuts.size() / words < g.offered.size() ?
+        prices.cuts.size() / words : g.offered.size();
+    for (size_t i = 0; i < prefix * words; ++i) if (g.masks[i] != prices.cuts[i]) return false;
+    json_writer scope{out};
+    scope.object().field("event", "scope").field("channel", channel).field("attempt", attempt)
+      .field("target", prices.cutoff).field("matched_cuts", prefix).field("cases", prices.cases.size())
+      .field("excluded", prices.excluded).field("complete", prices.complete);
+    if (!scope.end().finish_line(false)) return false;
+    for (size_t i = 0; i < prices.cases.size(); ++i) {
+      const auto& arm = prices.cases[i];
+      const auto cut = arm.cut_offset / words;
+      if (cut >= prefix) continue;
+      const auto decision = arm.admitted;
+      ++result.grammar_cases;
+      result.grammar_receipt_cases += !probe;
+      result.grammar_required += decision == topology_reprice_admission::required;
+      result.grammar_forbidden += decision == topology_reprice_admission::forbidden;
+      result.grammar_excluded += decision == topology_reprice_admission::excluded;
+      constexpr const char* decisions[]{"neither", "required", "forbidden", "excluded"};
+      // Match the K+1 ceiling used by the native cutoff receipt.
+      const auto price = [&](uint64_t value) noexcept { return value > prices.cutoff ? prices.cutoff + 1 : value; };
+      json_writer row{out};
+      row.object().field("event", "case").field("channel", channel).field("attempt", attempt)
+        .field("ordinal", i).field("target", prices.cutoff).field("cut", cut)
+        .field("prior_required", arm.prior_required).field("prior_forbidden", arm.prior_forbidden)
+        .field("prior_catalogues", arm.prior_catalogues).field("palettes", arm.palettes)
+        .field("present_lower", price(arm.present_lower)).field("omitted_lower", price(arm.omitted_lower))
+        .field("admitted", decisions[size_t(decision)]);
+      if (!row.end().finish_line(false)) return false;
+    }
+    return true;
+  };
+  if (!cases(g.probe, 0, true)) return false;
+  for (size_t i = 0; i < proof.cutoffs.size(); ++i)
+    if (!cases(proof.cutoffs[i], i, false)) return false;
+  return true;
 }
 
 struct evidence {
@@ -175,6 +263,16 @@ struct proof_cycle {
     if (!remaining(request.produce_end, millis)) return true;
     topology_bound_meter work{request.work};
     topology_certify_combined combined{scratch};
+    combined.prefer_literal = request.prefer_literal;
+    topology_grammar_pricing grammar{scratch};
+    if (request.grammar) {
+      grammar.touched = request.touched;
+      grammar.touched_count = request.touched_count;
+      grammar.cut = request.cut;
+      grammar.cut_mask = request.cut_mask;
+      grammar.cut_words = request.cut_words;
+      combined.grammar = &grammar;
+    }
     topology_certify_certificate proof{scratch};
     proof.combined = &combined;
     topology_certify_report report{};
@@ -186,6 +284,13 @@ struct proof_cycle {
           return write_topology_certify_response(out, "S", request.witness ? "W" : nullptr,
                                                   report, proof, true, err);
         }, err)) return false;
+    if (request.grammar) {
+      path diagnostics{};
+      if (!make_path(diagnostics, request.dir, "/grammar.jsonl", err) ||
+          !publish(diagnostics, [&](byte_sink out) noexcept {
+            return record_grammar(out, request, report.bracket, combined, result);
+          }, err)) return false;
+    }
     written = true;
     pinned = report.bracket.identity_available && (!request.witness || report.witness_pin_available);
     if (!pinned || !guide || !request.witness || !request.guide_work || !report.bracket.lower_available)

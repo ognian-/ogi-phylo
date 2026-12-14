@@ -1,0 +1,61 @@
+#pragma once
+
+#include <larch3/larch3_plateau.hpp>
+
+namespace matsen::larch3 {
+
+// best is an independently checked TREE, possibly better than an unsettled
+// Source. Only exact permits interpreting total and ua as the Source optimum
+// attained by witness.pb. Pending generations have no numerical authority.
+struct plateau_snapshot {
+  plateau_outcome best{};
+  uint64_t generation{},total{},ua{},nodes{},edges{},chart_work{},combinations{},states{};
+  uint64_t jobs{},rounds{},producer_work{},publication_work{},membership_work{};
+  uint64_t trace_work{},trace_retained{},reserved_bytes{};
+  bool exact{},pending{},accepted{},exhausted{};
+};
+
+// Optional reductions of the existing lifetime bounds. The menu slice quota
+// controls where to yield, with the next unpaid producer kept across calls.
+struct plateau_session_limits {
+  uint64_t chart_work{300'000'000'000},combinations{1'000'000},states{1'000'000};
+  uint64_t repair_slices{512},jobs_per_slice{__UINT64_MAX__};
+};
+
+// One writer, one fixed workspace and deadline. Slices borrow their inputs for
+// the call. Keep all output directories immutable while history is in use.
+// Every successful barrier writes a fresh directory, with RESULT.json last.
+// The controller commits only exact snapshots to its durable manifest.
+class plateau_session {
+  struct state;
+  state* state_{};
+  memory_budget control_{4ULL<<20};
+ public:
+  plateau_session() noexcept=default;
+  ~plateau_session();
+  plateau_session(const plateau_session&)=delete;
+  plateau_session& operator=(const plateau_session&)=delete;
+
+  // Bootstrap from a native TREE or DAG. Initial donors are checked additive
+  // offers. The deadline is absolute CLOCK_MONOTONIC time in nanoseconds.
+  bool open(const plateau_options& config,uint64_t absolute_deadline_ns,error&,
+            plateau_session_limits limits={}) noexcept;
+  // Whole rooted named topology membership only. The caller verifies the
+  // restored literal score and actual UA independently of internal labels.
+  bool verify_member(const char* restored_witness,error&) noexcept;
+  bool checkpoint(const char* new_dir,plateau_snapshot&,error&) noexcept;
+  bool advance_slice(const plateau_options&,plateau_snapshot&,error&) noexcept;
+  // One scheduled slice after terminal chart exhaustion. Check an indexed
+  // repair on the retained literal without reopening or changing the Source.
+  bool repair_literal(const plateau_options&,plateau_snapshot&,error&) noexcept;
+  bool admit(const char* verified_tree_or_dag,const char* new_dir,plateau_snapshot&,error&) noexcept;
+  // This optional earlier absolute deadline applies only to repairing the new
+  // generation. A soft yield preserves the cursor for the next search slice.
+  bool admit(const char* verified_tree_or_dag,const char* new_dir,plateau_snapshot&,error&,
+             uint64_t repair_deadline_ns) noexcept;
+  // Conservative quiescent reservation for scheduling independent proof work.
+  uint64_t reserved_bytes() const noexcept;
+  void close() noexcept;
+};
+
+} // namespace matsen::larch3

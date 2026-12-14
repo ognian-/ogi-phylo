@@ -1,6 +1,7 @@
 #pragma once
 
 #include <larch3/larch3_workspace.hpp>
+#include "larch3_joint_trace.hpp"
 
 namespace matsen::larch3::plateau {
 
@@ -21,6 +22,7 @@ struct plateau_owner_limits {
   uint64_t membership_query_bytes{uint64_t{128} << 20};
   size_t max_batch{3};
   ogi::stop_token cancellation{};
+  joint_trace* trace{};
 };
 
 struct plateau_admission {
@@ -47,7 +49,9 @@ class plateau_owner {
   bool checked_tree(plateau_tree&) const noexcept;
   bool offer(const object_handle*, size_t count, plateau_admission&, error&) noexcept;
   bool offer(const char* const* paths, size_t count, plateau_admission&, error&) noexcept;
-  bool adopt(object_handle prospective, plateau_admission&, error&) noexcept;
+  // An optional actual donor (TREE or DAG) must also embed in the adopted
+  // Source. Its handle stays with the caller.
+  bool adopt(object_handle prospective, plateau_admission&, error&, object_handle donor = {}) noexcept;
   bool finish(plateau_tree&, error&) noexcept;
 
   workspace& space() const noexcept { return space_; }
@@ -72,7 +76,8 @@ class plateau_owner {
   bool observe(const resident_native_chart_session_report&, error&) noexcept;
   bool can_offer(plateau_admission&, error&) const noexcept;
   bool map(const graph& old, const graph& candidate, uint64_t& work,
-           bool& changed, error&) const noexcept;
+           bool& changed, error&, joint_trace_record* = nullptr, object_handle input = {},
+           joint_trace_kind = joint_trace_kind::donor) const noexcept;
   bool extend(object_handle, uint64_t checked_upper, plateau_admission&, error&) noexcept;
   bool offer_loaded(const object_handle*, size_t, bool owned,
                     plateau_admission&, error&) noexcept;

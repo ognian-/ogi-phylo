@@ -106,6 +106,7 @@ struct topology_reprice_limits {
   bool palettes = true;
   bool networks = true;
   bool automatic_search{};
+  size_t priority_masks{}; // Optional prefix of candidate_masks, ahead of the selected-bank candidates.
 };
 
 struct topology_reprice_network {

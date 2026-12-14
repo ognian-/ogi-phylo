@@ -134,6 +134,45 @@ class oracle {
     CHECK(report.target_excluded == (!feasible || best > target));
     CHECK(report.minimum_available == (feasible && best <= target));
     CHECK(!report.minimum_available || report.minimum == best);
+
+    // Identify each emitted topology in the independent four-state
+    // oracle. A minimizing number alone does not test the stored joins.
+    const topology_refinement_method methods[]{topology_refinement_method::automatic,
+                                                topology_refinement_method::chart};
+    buffer<topology_refinement_join> trace{memory};
+    for (auto method : methods) {
+      topology_bound_meter repeat{10'000'000};
+      CHECK(prove_topology_refinements(input, {required, required_count, forbidden, forbidden_count, 1},
+                                       target, memory, repeat, report, err, method, &trace));
+      const auto present = feasible && (method == topology_refinement_method::automatic || best <= target);
+      CHECK(report.complete && report.minimum_available == present);
+      if (!present) {
+        CHECK(trace.empty());
+        continue;
+      }
+      CHECK(trace.size() == taxa_count - 1 && report.minimum == best);
+      uint32_t clades{}, subsets[2 * taxa_count - 1]{};
+      for (size_t i = 0; i < taxa_count; ++i) subsets[i] = 1u << i;
+      for (size_t i = 0; i < trace.size(); ++i) {
+        const auto [left, right] = trace[i];
+        CHECK(left < taxa_count + i && right < taxa_count + i);
+        CHECK(!(subsets[left] & subsets[right]));
+        subsets[taxa_count + i] = subsets[left] | subsets[right];
+        clades |= uint32_t{1} << subsets[taxa_count + i];
+      }
+      CHECK(subsets[2 * taxa_count - 2] == full && (clades & need) == need && !(clades & reject));
+      size_t found{};
+      for (size_t i = 0; i < entries_[full].count; ++i) {
+        const auto& row = entries_[full].rows[i];
+        if (row.clades != clades) continue;
+        unsigned score{};
+        for (size_t site = 0; site < site_count; ++site)
+          score += minimum(row, site, bases[site][taxa_count]);
+        CHECK(score == best);
+        ++found;
+      }
+      CHECK(found == 1);
+    }
   }
 
  private:
@@ -256,6 +295,35 @@ void count_free_scaffold() {
   CHECK(report.chart && report.complete && !report.possible_available && report.minimum_available);
   CHECK(report.minimum == sites && !report.target_excluded && report.maximum_arity == 3);
   CHECK(report.active_columns == sites && report.subsets && report.joins && report.profiles);
+
+  {
+    // Every required child has compacted its local chart before its
+    // parent is evaluated. Trace through all of those compactions.
+    buffer<topology_refinement_join> trace{memory};
+    topology_bound_meter repeat{500'000};
+    CHECK(prove_topology_refinements(input, scope, sites, memory, repeat, report, err,
+                                     topology_refinement_method::chart, &trace));
+    CHECK(report.minimum_available && report.minimum == sites && trace.size() == leaves - 1);
+    uint64_t subsets[2 * leaves - 1][2]{};
+    for (size_t i = 0; i < leaves; ++i) subsets[i][i / 64] = uint64_t{1} << (i % 64);
+    size_t matches{};
+    for (size_t i = 0; i < trace.size(); ++i) {
+      const auto [left, right] = trace[i];
+      CHECK(left < leaves + i && right < leaves + i);
+      for (size_t w = 0; w < 2; ++w) {
+        CHECK(!(subsets[left][w] & subsets[right][w]));
+        subsets[leaves + i][w] = subsets[left][w] | subsets[right][w];
+      }
+      for (size_t k = 0; k < region_count; ++k)
+        matches += subsets[leaves + i][0] == ladder[2 * k] && subsets[leaves + i][1] == ladder[2 * k + 1];
+    }
+    CHECK(matches == region_count);
+    topology_bound_meter interrupted{repeat.used - 1};
+    CHECK(!prove_topology_refinements(input, scope, sites, memory, interrupted, report, err,
+                                      topology_refinement_method::chart, &trace));
+    CHECK(interrupted.stop == topology_bound_stop::work_limit && err.code == errc::none);
+    CHECK(trace.empty() && !report.minimum_available && !report.complete);
+  }
 
   topology_bound_meter prefix{work.used - 1};
   CHECK(!prove_topology_refinements(input, scope, sites, memory, prefix, report, err));

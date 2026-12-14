@@ -1,5 +1,6 @@
 #include "larch3_topology_certify_combined.hpp"
 
+#include "topology_certify_attainment.hpp"
 #include "topology_certify_plan.hpp"
 #include "topology_certify_weighted_congruence.hpp"
 
@@ -60,6 +61,140 @@ bool append_cutoff(topology_certify_combined& state, topology_certify_detail::to
 }
 
 } // namespace
+
+bool offer_grammar_cuts(const graph& source, const buffer<uint64_t>& names, topology_bound_input input,
+                        certification_plan& plan, topology_grammar_pricing& trace,
+                        memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
+  using origin = topology_grammar_pricing::origin;
+  const auto words = names.size() / 64 + 1;
+  const size_t cap = names.size() > 4096 ? 12 : 32;
+  if (!plan.cutoff_cuts.empty() || !trace.offered.empty() || !trace.masks.empty() ||
+      names.size() != input.leaves || words > SIZE_MAX / cap ||
+      (trace.touched_count && !trace.touched) || (trace.cut && (names.size() > 64 || trace.cut_mask)) ||
+      (trace.cut_mask ? trace.cut_words != words : trace.cut_words != 0))
+    return fail(err, errc::invalid_graph, names.size(), "invalid grammar nomination basis or mask stride");
+  if (!pin_topology_source(source, input, names.data(), memory, work, trace.source, err)) return false;
+  trace.pinned = true;
+  // The graph loader and ordinary intake check genomes, but this operation
+  // also needs exact descendant covers shared by alternatives within a slot.
+  validation_metrics stats{};
+  const bool valid = validate_semantics(source, {.memory = &memory}, err, &stats);
+  if (!work.take(stats.nodes_checked) || !work.take(stats.edges_checked) ||
+      !work.take(stats.leaf_union_visits) || !work.take(stats.leaf_multiway_node_visits) ||
+      !work.take(stats.genome_branch_visits) || !work.take(stats.genome_leaf_visits) ||
+      !work.take(stats.genome_shared_subtrees_skipped) || !valid || !work.take(0)) return false;
+  buffer<uint64_t> mask{memory, true};
+  if (!work.take(cap) || !work.take(words) || !work.take(words * cap) || !work.take(words * cap) ||
+      !trace.offered.reserve(cap, err) || !mask.resize(words, err) ||
+      !trace.masks.reserve(words * cap, err) || !plan.cutoff_cuts.reserve(words * cap, err)) return false;
+  const auto append = [&](origin kind, uint64_t node, size_t count) noexcept {
+    if (count < 2 || count >= names.size()) return true;
+    for (size_t i = 0; i < trace.masks.size(); i += words) {
+      if (!work.take(words)) return false;
+      size_t k{};
+      while (k < words && trace.masks[i+k] == mask[k]) ++k;
+      if (k == words) return true;
+    }
+    // Reserve all copies before publishing even one proposal. A sliced
+    // stop leaves a complete ordered prefix usable by automatic pricing.
+    const auto at = trace.masks.size();
+    if (!work.take(words) || !work.take(words) || !work.take() ||
+        !trace.masks.resize(at + words, err) || !plan.cutoff_cuts.resize(at + words, err) ||
+        !trace.offered.push({kind, node, count}, err)) return false;
+    for (size_t k = 0; k < words; ++k) plan.cutoff_cuts[at+k] = trace.masks[at+k] = mask[k];
+    return true;
+  };
+  if (trace.cut || trace.cut_mask) {
+    if (!work.take(words)) return false;
+    if (trace.cut_mask) for (size_t k = 0; k < words; ++k) mask[k] = trace.cut_mask[k];
+    else mask[0] = trace.cut;
+    size_t count{};
+    if (!topology_structure_detail::valid_cut(mask.data(), names.size(), work, count, err) ||
+        !append(origin::proposal, 0, count)) return false;
+  }
+  // Keep O(nodes + cap * words) storage even when the ordinary all-node
+  // bit matrix is too large. Walk each touched cover once using a stamp
+  // to avoid traversing shared descendants through several alternatives.
+  struct visit { size_t rank{}, stamp{}; bool tried{}; };
+  buffer<visit> marks{memory, true};
+  buffer<uint64_t> queue{memory, true};
+  const auto nodes = source.nodes.size();
+  if (!work.take(nodes) || !work.take(nodes) || !work.take(names.size()) ||
+      !marks.resize(nodes, err) || !queue.reserve(nodes, err)) return false;
+  for (size_t i = 0; i < names.size(); ++i) marks[names[i]].rank = i;
+  const auto offer = [&](uint64_t root, origin kind) noexcept {
+    if (!work.take()) return false;
+    if (root >= nodes)
+      return fail(err, errc::invalid_graph, root, "touched grammar node is outside the frozen Source");
+    if (trace.offered.size() == cap) { trace.truncated = true; return true; }
+    if (source.nodes[root].kind != node_kind::inner || marks[root].tried) return true;
+    marks[root].tried = true;
+    const auto stamp = size_t(root) + 1;
+    if (!work.take(words)) return false;
+    for (auto& word : mask) word = 0;
+    queue.clear();
+    marks[root].stamp = stamp;
+    if (!queue.push(root, err)) return false;
+    size_t tips{};
+    for (size_t i = 0; i < queue.size(); ++i) {
+      const auto id = queue[i];
+      const auto& node = source.nodes[id];
+      if (!work.take() || !work.take(node.outgoing_count)) return false;
+      if (node.kind == node_kind::leaf) {
+        const auto rank = marks[id].rank;
+        mask[rank / 64] |= uint64_t{1} << (rank % 64);
+        ++tips;
+      }
+      for (size_t j = 0; j < node.outgoing_count; ++j) {
+        const auto child = source.edges[source.outgoing[node.outgoing_begin+j]].child;
+        if (marks[child].stamp == stamp) continue;
+        marks[child].stamp = stamp;
+        if (!queue.push(child, err)) return false;
+      }
+    }
+    return append(kind, root, tips);
+  };
+  for (size_t i = 0; i < trace.touched_count; ++i)
+    if (!offer(trace.touched[i], origin::touched)) return false;
+  // Alternatives have identical parent covers. Their *children* are
+  // where distinct partitions offer new universal questions.
+  for (const auto id : source.topological) {
+    if (trace.offered.size() == cap) { trace.truncated = true; break; }
+    if (!work.take()) return false;
+    const auto& parent = source.nodes[id];
+    const auto edge = [&](size_t i) noexcept -> const auto& {
+      return source.edges[source.outgoing[parent.outgoing_begin+i]];
+    };
+    for (size_t i = 0; i < parent.outgoing_count && trace.offered.size() < cap; ++i) {
+      if (!work.take()) return false;
+      const auto& option = edge(i);
+      if ((!i || edge(i-1).clade != option.clade) &&
+          (i+1 == parent.outgoing_count || edge(i+1).clade != option.clade)) continue;
+      const auto& role = source.nodes[option.child];
+      for (size_t j = 0; j < role.outgoing_count && trace.offered.size() < cap; ++j)
+        if (!offer(source.edges[source.outgoing[role.outgoing_begin+j]].child, origin::alternative)) return false;
+    }
+  }
+  for (size_t i = source.topological.size(); i; --i) {
+    if (trace.offered.size() == cap) { trace.truncated = true; break; }
+    if (!offer(source.topological[i-1], origin::source)) return false;
+  }
+  return true;
+}
+
+bool probe_grammar_cuts(topology_bound_input input, uint64_t target, topology_grammar_pricing& trace,
+                        memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
+  using namespace topology_certify_detail;
+  // This short, separate pass can still observe both arms on problems
+  // that close before the main cutoff loop or follow the shell schedule.
+  // It carries no authority and cannot contribute a floor to the receipt.
+  topology_reprice_input request{input, target};
+  request.candidate_masks = trace.masks.data();
+  request.mask_count = trace.offered.size();
+  const topology_reprice_limits limits{.rounds = 1, .pairs = request.mask_count,
+      .cuts = request.mask_count, .palettes = false, .networks = false, .automatic_search = true};
+  return prove_topology_reprice(request, limits, memory, work, trace.probe, err);
+}
 
 bool offer_certification_source_cuts(const graph& source, const buffer<uint64_t>& names,
                                      certification_plan& plan, memory_budget& memory,
@@ -313,6 +448,7 @@ bool price_certification_cutoff(topology_bound_input input, const certification_
   }
   topology_reprice_limits limits{};
   limits.automatic_search = !plan.version || plan.discover;
+  if (state.grammar) limits.priority_masks = state.grammar->offered.size();
   if (limits.automatic_search) {
     limits.rounds = 6;
     limits.pairs = 3000;

@@ -102,7 +102,10 @@ bool check_shells(const frame& proof, topology_bound_input input, memory_budget&
   return true;
 }
 
-bool load_bytes(const char* path, buffer<uint8_t>& bytes, topology_bound_meter& work, error& err) noexcept {
+} // namespace
+
+bool topology_receipt_detail::load_bytes(const char* path, buffer<uint8_t>& bytes, topology_bound_meter& work,
+                                         error& err) noexcept {
   if (!work.take()) return false;
   ogi::io::owned_readonly_file file;
   ogi::io::readonly_file_status size{};
@@ -124,6 +127,8 @@ bool load_bytes(const char* path, buffer<uint8_t>& bytes, topology_bound_meter& 
   if (file.finish()) return fail(err, errc::io, consumed, "cannot close topology verification input");
   return true;
 }
+
+namespace {
 
 using topology_bound_detail::partition;
 

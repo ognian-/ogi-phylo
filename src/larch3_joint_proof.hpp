@@ -15,6 +15,16 @@ struct joint_proof_request {
   uint64_t produce_end{}, verify_end{};    // Absolute CLOCK_MONOTONIC nanoseconds.
   uint64_t guide_work{};
   topology_site_prices* prices{}; // Optional. Denominator stays zero unless a verified replay was saved.
+  // Optional discovery inputs for a fresh proof. Nodes are in the frozen
+  // Source's numbering. For n <= 64 a nonzero cut is a bitset of named
+  // ranks, in bytewise order. Larger inputs can nominate a full mask.
+  bool grammar{};
+  const uint64_t* touched{};
+  size_t touched_count{};
+  uint64_t grammar_epoch{}, grammar_generation{}, cut{};
+  const uint64_t* cut_mask{};
+  size_t cut_words{}; // n/64 + 1, including the zero UA bit.
+  bool prefer_literal{}; // On tied TOTAL, seed the search from W's per-site scores.
 };
 
 struct joint_proof_result {
@@ -23,6 +33,10 @@ struct joint_proof_result {
   uint64_t production_ns{}, verification_ns{}, guidance_ns{};
   bool guided{};
   const char* stop{"unavailable"};
+  // Discovery diagnostics only. A case is one complete pair of arm
+  // prices, possibly revisiting a cut in a stronger parent scope.
+  uint64_t grammar_cuts{}, grammar_cases{}, grammar_required{}, grammar_forbidden{}, grammar_excluded{};
+  uint64_t grammar_work{}, grammar_receipt_cases{};
 };
 
 // Invalid inputs or IO failures return false. A budget stop may leave an

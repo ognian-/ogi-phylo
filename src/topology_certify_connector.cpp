@@ -1,5 +1,7 @@
 #include <larch3/topology_certify.hpp>
 
+#include "topology_certify_connector.hpp"
+
 #include <ogi/fallible_sort_u64.hpp>
 #include <ogi/hash.hpp>
 
@@ -59,7 +61,7 @@ struct projected_rows {
   }
 
   bool read(topology_bound_input input, const uint8_t* retained, memory_budget& memory,
-            topology_bound_meter& work, error& err) noexcept {
+            topology_bound_meter& work, error& err, buffer<uint64_t>* ordered_names = nullptr) noexcept {
     if (!input.leaves || input.leaves >= SIZE_MAX || input.sites > UINT64_MAX / 16 ||
         (input.sites && !input.columns))
       return fail(err, errc::invalid_graph, 0, "invalid connector observation extent");
@@ -131,6 +133,7 @@ struct projected_rows {
       if (comparison && (!work.take() || !distinct.push(rank, err))) return false;
       last = rank;
     }
+    if (ordered_names) *ordered_names = static_cast<buffer<uint64_t>&&>(sorted);
     return true;
   }
 
@@ -352,16 +355,104 @@ struct steiner_axis {
   uint8_t observed{}, reference{};
 };
 
+constexpr size_t terminal_limit = 9;
+
+struct steiner_trace {
+  uint64_t target;
+  buffer<uint64_t>& names;
+  buffer<topology_certify_detail::topology_refinement_join>& joins;
+  topology_bound_meter& work;
+  error& err;
+  size_t roots[terminal_limit]{};
+
+  bool join(size_t left, size_t right, size_t& id) noexcept {
+    id = names.size() - 1 + joins.size();
+    return work.take() && joins.push({left, right}, err);
+  }
+
+  // Give every named leaf its own slot. Equal genotypes can be joined in
+  // balanced rounds at zero cost. The synthetic UA is never a named tip.
+  bool terminals(const projected_rows& basis, size_t& active) noexcept {
+    const auto leaves = names.size() - 1;
+    if (leaves > SIZE_MAX / 2)
+      return fail(err, errc::overflow, leaves, "connector traceback extent overflows");
+    if (!work.take(leaves) || !joins.reserve(leaves - 1, err)) return false;
+    size_t first{};
+    for (size_t t = 0; t < basis.distinct.size(); ++t) {
+      if (!work.take()) return false;
+      if (first >= names.size() || names[first] != basis.distinct[t])
+        return fail(err, errc::invalid_graph, t, "connector traceback terminal order changed");
+      size_t end = first + 1;
+      while (end < names.size()) {
+        int cmp{};
+        if (!basis.compare(names[first], names[end], work, cmp)) return false;
+        if (cmp) break;
+        ++end;
+      }
+      // The tie break is increasing rank, so the UA, if present, is last.
+      size_t length = end - first - (names[end - 1] == leaves);
+      while (length > 1) {
+        size_t used{};
+        for (size_t i = 0; i + 1 < length; i += 2)
+          if (!join(names[first + i], names[first + i + 1], names[first + used++])) return false;
+        if (length % 2) names[first + used++] = names[first + length - 1];
+        length = used;
+      }
+      if (length) {
+        active |= size_t{1} << t;
+        roots[t] = names[first];
+      }
+      first = end;
+    }
+    return (first == names.size() && active) ||
+           fail(err, errc::invalid_graph, first, "connector traceback lost named terminals");
+  }
+
+  // Each split decreases the terminal count, bounding recursion by nine.
+  // Between splits follow unit neighbors of strictly smaller closed cost.
+  // No backpointer table is needed and the proof path stays unchanged.
+  bool descend(const uint32_t* costs, size_t vertices, const steiner_axis* axes, size_t count,
+               size_t subset, size_t v, size_t& root) noexcept {
+    if (!(subset & (subset - 1))) {
+      root = roots[__builtin_ctzll(subset)];
+      return true;
+    }
+    const auto* row = costs + subset * vertices;
+    for (;;) {
+      for (auto left = (subset - 1) & subset; left; left = (left - 1) & subset) {
+        if (!work.take()) return false;
+        const auto right = subset ^ left;
+        if (left > right || costs[left * vertices + v] + costs[right * vertices + v] != row[v]) continue;
+        size_t a{}, b{};
+        return descend(costs, vertices, axes, count, left, v, a) &&
+               descend(costs, vertices, axes, count, right, v, b) && join(a, b, root);
+      }
+      size_t next = v;
+      for (size_t i = 0; i < count && next == v; ++i) {
+        const auto& axis = axes[i];
+        if (!work.take(axis.states)) return false;
+        const auto base = v - ((v / axis.stride) % axis.states) * axis.stride;
+        for (size_t j = 0; j < axis.states; ++j) {
+          const auto neighbor = base + j * axis.stride;
+          if (row[neighbor] + 1 == row[v]) { next = neighbor; break; }
+        }
+      }
+      if (next == v) return fail(err, errc::invalid_graph, v, "connector traceback lacks a predecessor");
+      v = next;
+    }
+  }
+};
+
 // Minimize over the complete projected Hamming graph, using observed states
 // as its alphabet. Relabeling an unobserved state to a surviving state cannot
 // increase any edge cost. Small state products fit an exact subset DP in
 // which each cell records a minimum connector tree through one vertex.
 bool small_steiner(topology_bound_input input, const uint8_t* included, const projected_rows& basis,
                    memory_budget& memory, topology_bound_meter& work,
-                   topology_connector_report& report, error& err) noexcept {
-  constexpr size_t terminal_limit = 9, vertex_limit = 4096, cell_limit = 1u << 20;
+                   topology_connector_report& report, error& err, steiner_trace* trace = nullptr) noexcept {
+  constexpr size_t vertex_limit = 4096, cell_limit = 1u << 20;
   const auto terminals = basis.distinct.size();
-  if (terminals > terminal_limit || report.components <= 1) return true;
+  if (terminals > terminal_limit || (!trace && report.components <= 1)) return true;
   steiner_axis axes[12]{};
   size_t axes_count = 0, vertices = 1;
   for (size_t site = 0; site < input.sites; ++site) {
@@ -381,7 +472,7 @@ bool small_steiner(topology_bound_input input, const uint8_t* included, const pr
   const auto subsets = size_t{1} << terminals;
   if (vertices > cell_limit / subsets) return true;
   const auto cells = subsets * vertices;
-  if (cells > (memory.limit() - memory.current()) / sizeof(uint32_t)) return true;
+  if (!trace && cells > (memory.limit() - memory.current()) / sizeof(uint32_t)) return true;
 
   // Every proper split of a nonempty terminal subset chooses one of three
   // roles for each terminal. Remove the empty-side cases and divide by two
@@ -391,7 +482,7 @@ bool small_steiner(topology_bound_input input, const uint8_t* included, const pr
   const auto orientations = ternary - 2 * subsets + 1;
   const uint64_t projected_work = cells + terminals * axes_count + orientations +
       orientations / 2 * vertices + (subsets - 1) * vertices * (1 + 2 * axes_count);
-  if (projected_work > work.limit - work.used) return true;
+  if (projected_work > work.limit - work.used) return !trace || work.take(projected_work);
   buffer<uint32_t> costs{memory, true};
   if (!work.take(cells) || !costs.resize(cells, err)) return false;
   size_t terminal_vertices[terminal_limit]{};
@@ -459,6 +550,17 @@ bool small_steiner(topology_bound_input input, const uint8_t* included, const pr
   const auto exact = costs[(subsets - 1) * vertices + reference_vertex];
   if (exact < report.lower || exact >= infinity)
     return fail(err, errc::invalid_graph, 0, "connector exact Steiner score contradicts the sealed floor");
+  if (trace && trace->target == exact) {
+    size_t active{}, root{};
+    if (!trace->terminals(basis, active)) return false;
+    // The UA is already imposed at the root vertex, so an otherwise
+    // unnamed reference terminal can be dropped without changing cost.
+    if (costs[active * vertices + reference_vertex] != exact)
+      return fail(err, errc::invalid_graph, active, "connector traceback lost its fixed reference");
+    if (!trace->descend(costs.data(), vertices, axes, axes_count, active, reference_vertex, root)) return false;
+    if (trace->joins.size() != input.leaves - 1 || root != 2 * input.leaves - 2)
+      return fail(err, errc::invalid_graph, root, "connector traceback is incomplete");
+  }
   report.steiner_vertices = vertices;
   report.steiner_floor = exact;
   report.steiner_complete = true;
@@ -467,6 +569,25 @@ bool small_steiner(topology_bound_input input, const uint8_t* included, const pr
 }
 
 } // namespace
+
+bool topology_certify_detail::trace_topology_connector(topology_bound_input input, uint64_t target,
+                                                        memory_budget& memory, topology_bound_meter& work,
+                                                        buffer<topology_refinement_join>& joins,
+                                                        bool& traced, error& err) noexcept {
+  traced = false;
+  joins.clear();
+  projected_rows basis{memory};
+  buffer<uint64_t> names{memory, true};
+  topology_connector_report report{};
+  steiner_trace trace{target, names, joins, work, err};
+  if (!basis.read(input, nullptr, memory, work, err, &names) ||
+      !small_steiner(input, nullptr, basis, memory, work, report, err, &trace) || !work.take(0)) {
+    joins.clear();
+    return false;
+  }
+  traced = report.steiner_complete && report.steiner_floor == target;
+  return true;
+}
 
 bool prove_topology_connectors(topology_bound_input input, const uint8_t* included,
                                memory_budget& memory, topology_bound_meter& work,

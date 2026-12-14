@@ -132,7 +132,7 @@ reorder path repairs and regional search. Use `--unguided` for the
 score-ordered control. The default skips initial SPR. See
 `build/larch3 joint --help` for the available budgets and search options.
 
-* `--rounds 0` runs only certification. `--proof-candidates N` permits up
+* `--rounds 0` skips search slices. `--proof-candidates N` permits up
   to N extra attempts on trees with different per-site costs, including
   ties. The default is one. Set it to zero to certify only incumbents.
   Among eligible trees the controller prefers lower TOTAL, breaking ties
@@ -165,9 +165,55 @@ python3 tools/larch3_joint_replay.py trial --larch3 build/larch3
 ```
 
 This checks the proof evidence and its agreement with the ledger and
-summary. It does not validate search history or an exported tree outside
-that evidence. For an individual receipt, run its saved `verify.l3` from
-its own proof directory with a trusted Larch3 executable.
+summary. For an individual receipt, run its saved `verify.l3` from its own
+proof directory with a trusted Larch3 executable.
+
+### Keep a shared grammar
+
+The experimental `--shared-grammar` mode accepts a native TREE or DAG as
+the source and needs at least 2048 MiB. It holds a single search owner
+across slices. Each fresh proof receives the last settled Source and an
+independently scored witness. Only replayed all-topology certificates
+change the global interval.
+
+```sh
+build/larch3 joint --shared-grammar --source founder.pb --donor second.pb \
+  --out shared --memory-mib 4096 --seconds 300 --rounds 2 --search-seconds 90
+python3 tools/larch3_joint_replay.py shared --larch3 build/larch3
+```
+
+Look up `grammar.snapshot` in `shared/RESULT.json`. To start another run
+from that directory, pass `--grammar-snapshot shared/grammar-000001` with
+the actual directory name, `--shared-grammar`, the original `--source`
+and a new `--out`. Keep the old directory unchanged. A valid commit
+contains `COMMIT.txt`, `source.pb`, `witness.pb` and `trace.jsonl`. A cold
+start verifies the files, observation basis, witness membership and chart
+score. It starts a new epoch with the specified budgets. It does not
+resume the previous menu cursor or infer donor history from a merged DAG.
+Use `--prior` separately to bring forward proof evidence.
+
+* The resident chart keeps cumulative work and combination counts.
+  `--grammar-combinations N` lowers its one-million combination limit.
+  `--slice-jobs N` yields after N producer jobs in a slice. Deep searches
+  first use additional inputs for clade exchange to avoid an expensive
+  up-front union.
+* `--request-work N` bounds a named construction and, separately, its
+  conditional site query. Both are advisory. `--unguided` disables the
+  named producer, grammar cut nominations and site ordering.
+* Even with `--rounds 0` or `--unguided`, a verified score better than
+  the available tree can trigger reconstruction. `--recovery-work N`
+  limits each reconstruction method. A positive `witness_gap` means the
+  exported tree still costs more than the verified upper bound.
+* A pending chart has no commit. Its checked tree can still be priced
+  against the last committed Source. One remaining search slice can try
+  indexed repair on a strict improvement if chart work is exhausted.
+  `grammar.total` is the minimum over the committed DAG. It can exceed
+  the exported tree's TOTAL and the verified upper bound.
+
+For shared runs the replay helper additionally checks commit hashes,
+source bindings and the exported tree's score and actual UA. These
+checks do not reconstruct the optimizer's history or prove that one
+grammar contains another.
 
 ## Prepare a founder
 

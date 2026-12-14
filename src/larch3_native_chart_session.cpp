@@ -163,7 +163,7 @@ bool workspace::advance_native_chart_session(native_chart_session_handle handle,
   report.advanced=advanced;report.operation.attempted=true;report.operation.total_ns=clock_ns()-started;err=cause;return advanced;
 }
 bool workspace::extend_native_chart_session(native_chart_session_handle handle,object_handle proposed,
-    resident_native_chart_session_report& report,error& err) noexcept {
+    resident_native_chart_session_report& report,error& err,dag_fitch_chart_extension_observer observer) noexcept {
   err={};if(!valid_native_chart_session(handle,err)||!describe_native_chart_session(report,err))return false;
   auto& owner=*native_chart_session_;const auto previous=owner.source;
   report.previous_source_slot=previous.slot;report.previous_source_generation=previous.generation;
@@ -181,7 +181,8 @@ bool workspace::extend_native_chart_session(native_chart_session_handle handle,o
   if(source->nodes.size()>limits.max_nodes||source->edges.size()>limits.max_edges)
     return fail(err,errc::resource_limit,0,"native chart extension Source exceeds captured graph bounds");
   const auto before=report.operation.chart;const auto started=clock_ns();auto progress=before;
-  bool accepted=owner.value.extend_source(*source,owner.scratch,limits,progress,err,cancellation(options_));
+  bool accepted=owner.value.extend_source(*source,owner.scratch,limits,progress,err,cancellation(options_),
+                                           __UINT64_MAX__,observer);
   if(accepted){
     // Both graph objects stay live through adoption. The Native contract
     // rebases the ordinary aliased observation borrow before old pin release.

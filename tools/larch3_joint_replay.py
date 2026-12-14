@@ -2,6 +2,8 @@
 
 Use a trusted Larch3 executable. Only the data files are read from a run.
 Each verification uses a new process, private copies and a generated script.
+Shared snapshots are checked for transport integrity. File hashes alone grant
+no score, chart completion, language inclusion or lower bound.
 """
 
 import argparse
@@ -22,6 +24,9 @@ SCORING = "unit_free_internal_fixed_reference_ua"
 PINS = ("observations_sha256", "reference_sha256")
 MAX_UINT = (1 << 64) - 1
 READ_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+COMMIT_NUMBERS = ("epoch", "generation", "total", "ua", "nodes", "edges")
+COMMIT_FILES = ("source.pb", "witness.pb", "trace.jsonl")
+COMMIT_BYTES = 512 << 20
 
 
 def require(condition, reason):
@@ -47,7 +52,7 @@ def regular(parent, name):
     return os.fdopen(fd, "rb")
 
 
-def stage(parent, path, optional=False):
+def stage(parent, path, optional=False, limit=None):
     """Hash precisely the bytes supplied to the subprocess."""
     try:
         source = regular(parent, path.name)
@@ -58,6 +63,8 @@ def stage(parent, path, optional=False):
     digest = hashlib.sha256()
     with source, path.open("xb") as target:
         while chunk := source.read(1 << 20):
+            if limit is not None:
+                require(target.tell() + len(chunk) <= limit, "oversized joint input")
             target.write(chunk)
             digest.update(chunk)
     return digest.hexdigest()
@@ -106,6 +113,66 @@ def proof_name(value):
     return value
 
 
+def unsigned(value):
+    require(type(value) is int and 0 <= value <= MAX_UINT, "expected a uint64")
+    return value
+
+
+def snapshot_fields(entry, restoring=False):
+    """Project a commit event or result onto the transport fields."""
+    snapshot = "import" if restoring else entry["snapshot"]
+    require(
+        restoring
+        or isinstance(snapshot, str)
+        and re.fullmatch("(?:grammar|search)-[0-9]{6}", snapshot),
+        "invalid grammar snapshot name",
+    )
+    fields = {"snapshot": snapshot}
+    for k in COMMIT_NUMBERS:
+        fields[k] = unsigned(entry[k])
+    require(
+        fields["ua"] <= fields["total"]
+        and fields["nodes"] >= 2
+        and fields["edges"] >= fields["nodes"] - 1,
+        "invalid grammar commit dimensions",
+    )
+    for k in ("source_sha256", "witness_sha256", "trace_sha256", "commit_sha256"):
+        fields[k] = entry[k]
+    return fields
+
+
+def snapshot_hash(owner, name):
+    digest = hashlib.sha256()
+    size = 0
+    with regular(owner, name) as f:
+        while chunk := f.read(1 << 20):
+            size += len(chunk)
+            require(size <= COMMIT_BYTES, f"oversized snapshot member {name}")
+            digest.update(chunk)
+    require(size, f"empty snapshot member {name}")
+    return digest.hexdigest()
+
+
+def check_snapshot(run, row):
+    name = row["snapshot"]
+    with directory(name, run) as owner:
+        numbers = " ".join(str(row[k]) for k in COMMIT_NUMBERS)
+        envelope = f"LARCH3-G1 {numbers}\n".encode("ascii")
+        for member in COMMIT_FILES:
+            digest = snapshot_hash(owner, member)
+            key = member.split(".")[0] + "_sha256"
+            require(digest == row[key], f"{name} disagrees with {key}")
+            envelope += digest.encode("ascii") + b"\n"
+        # The checksum covers the first four lines, including the final LF.
+        checksum = hashlib.sha256(envelope).hexdigest()
+        require(checksum == row["commit_sha256"], f"wrong commit digest for {name}")
+        with regular(owner, "COMMIT.txt") as stream:
+            require(
+                stream.read(513) == envelope + checksum.encode("ascii") + b"\n",
+                f"noncanonical or stale grammar manifest for {name}",
+            )
+
+
 def records(run):
     with regular(run, "RESULT.json") as f:
         summary = metadata(f.read())
@@ -114,11 +181,50 @@ def records(run):
     require(isinstance(names, list), "expected a proof list")
     names = [proof_name(name) for name in names]
     require(len(names) == len(set(names)), "duplicate proof in RESULT.json")
+    settings = summary.get("settings", {})
+    require(isinstance(settings, dict), "invalid joint settings")
+    shared = settings.get("shared_grammar", False)
+    require(type(shared) is bool, "invalid shared grammar flag")
     verified = {}
     attempts = set()
+    snapshots = set()
+    bindings = {}
+    current = restored = None
     with regular(run, "LEDGER.jsonl") as stream:
         for line in stream:
             entry = metadata(line)
+            if entry["event"] == "restore":
+                require(
+                    shared and restored is None and current is None,
+                    "unexpected grammar restore",
+                )
+                restored = snapshot_fields(entry, restoring=True)
+                check_snapshot(run, restored)
+                continue
+            if entry["event"] == "commit":
+                require(shared, "commit without shared grammar")
+                row = snapshot_fields(entry)
+                require(row["snapshot"] not in snapshots, "duplicate grammar snapshot")
+                if current is not None:
+                    require(
+                        row["epoch"] == current["epoch"]
+                        and row["generation"] >= current["generation"]
+                        and row["total"] <= current["total"],
+                        "inconsistent grammar commit order",
+                    )
+                elif restored:
+                    # The cold chart can resolve a tie with a different UA.
+                    require(
+                        row["epoch"] == restored["epoch"] + 1
+                        and all(
+                            row[k] == restored[k] for k in ("nodes", "edges", "total")
+                        ),
+                        "first grammar commit differs from the restored snapshot",
+                    )
+                check_snapshot(run, row)
+                snapshots.add(row["snapshot"])
+                current = row
+                continue
             if entry["event"] != "proof":
                 continue
             name = proof_name(entry["dir"])
@@ -127,13 +233,46 @@ def records(run):
             require(
                 type(entry["verified"]) is bool, f"invalid verified flag for {name}"
             )
+            if entry.get("reason") != "prior" and (current or "snapshot" in entry):
+                require(
+                    current
+                    and entry["snapshot"] == current["snapshot"]
+                    and unsigned(entry["epoch"]) == current["epoch"]
+                    and unsigned(entry["generation"]) == current["generation"],
+                    f"{name} does not cite its current grammar snapshot",
+                )
+                if entry["verified"]:
+                    bindings[name] = current
+                else:
+                    # A stop while staging can precede publication of source.pb.
+                    with directory(name, run) as owner:
+                        try:
+                            source = snapshot_hash(owner, "source.pb")
+                        except FileNotFoundError:
+                            require(
+                                entry.get("stop")
+                                in ("production_deadline", "memory_limit"),
+                                f"missing staged source for {name}",
+                            )
+                        else:
+                            require(
+                                source == current["source_sha256"],
+                                f"stale source for {name}",
+                            )
             if entry["verified"]:
                 verified[name] = entry
+    if "grammar" in summary:
+        require(
+            snapshot_fields(summary["grammar"]) == current,
+            "RESULT.json differs from the last grammar commit",
+        )
+    else:
+        require(current is None, "missing final grammar snapshot")
     require(
         set(names) == verified.keys(),
         "verified proofs differ between RESULT.json and LEDGER.jsonl",
     )
-    return summary, verified
+    return summary, verified, bindings, len(snapshots), shared
 
 
 def fields(path, command):
@@ -199,11 +338,16 @@ def provenance(header):
     return identity(header)
 
 
-def replay_proof(run, name, entry, pins, options):
+def replay_proof(run, name, entry, pins, options, snapshot=None):
     with directory(name, run) as owner, tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp) / name
         folder.mkdir()
         source = stage(owner, folder / "source.pb")
+        if snapshot:
+            require(
+                source == snapshot["source_sha256"],
+                f"{name} source differs from its grammar snapshot",
+            )
         witness = stage(owner, folder / "witness.pb", optional=True)
         proof = stage(owner, folder / "proof.txt")
         header = fields(folder / "proof.txt", b"topology_certify")
@@ -237,6 +381,9 @@ def replay_proof(run, name, entry, pins, options):
             "witness_file_sha256": witness,
             "proof_sha256": proof,
         }
+        if snapshot:
+            details["snapshot"] = snapshot["snapshot"]
+            details["commit_sha256"] = snapshot["commit_sha256"]
         for side in ("lower", "upper"):
             key = side + "_bound"
             value = int(checked[key]) if checked[side + "_available"] == "1" else None
@@ -247,14 +394,75 @@ def replay_proof(run, name, entry, pins, options):
         return details
 
 
+def check_best(run, root, summary, pins, options):
+    """Reprofile the exported literal without using it to tighten the interval."""
+    best = summary["best_checked"]
+    # Older absolute paths can refer to a machine that no longer exists.
+    # Never open filenames supplied by the run, including absolute paths.
+    require(
+        isinstance(best["path"], str) and Path(best["path"]).name == "witness.pb",
+        "unexpected exported witness name",
+    )
+    digest = stage(run, root / "witness.pb", limit=COMMIT_BYTES)
+    # The standard profiler counts the literal edge differences. A separate
+    # certification could find a better attainment on the very same input.
+    command = [
+        options.larch3,
+        "joint",
+        "--source",
+        "witness.pb",
+        "--out",
+        "profile",
+        "--rounds",
+        "0",
+        "--proof-candidates",
+        "0",
+        "--proof-work",
+        "1",
+        "--verify-work",
+        "1",
+        "--seconds",
+        str(max(1, (options.millis + 999) // 1000)),
+        "--memory-mib",
+        str(max(1024, (options.bytes >> 20) + 640)),
+    ]
+    job = subprocess.run(
+        command,
+        cwd=root,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        timeout=30 + options.millis / 1000,
+        check=False,
+    )
+    require(job.returncode in (0, 3), f"literal profiling failed: {job.stderr[:300]!r}")
+    profile = metadata((root / "profile" / "RESULT.json").read_bytes())
+    require(identity(profile) == pins, "exported witness has a different identity")
+    actual = profile["best_checked"]
+    for key in ("TOTAL", "actual_UA"):
+        require(
+            unsigned(best[key]) == actual[key], f"exported witness differs in {key}"
+        )
+    require(
+        best["literal_sha256"] == actual["literal_sha256"],
+        "exported witness has a different literal pin",
+    )
+    return {
+        "file_sha256": digest,
+        "literal_sha256": actual["literal_sha256"],
+        "TOTAL": actual["TOTAL"],
+        "actual_UA": actual["actual_UA"],
+    }
+
+
 def replay(options):
     with directory(options.run) as run, tempfile.TemporaryDirectory() as tmp:
-        summary, verified = records(run)
+        summary, verified, bindings, commits, shared = records(run)
         pins = identity(summary)
         root = Path(tmp)
         source = stage(run, root / "source.pb")
         checked = [
-            replay_proof(run, name, verified[name], pins, options)
+            replay_proof(run, name, verified[name], pins, options, bindings.get(name))
             for name in summary["proofs"]
         ]
         if not any(proof["source_file_sha256"] == source for proof in checked):
@@ -266,6 +474,8 @@ def replay(options):
             if census["identity_available"] != "1" and initial < options.work:
                 census = native(root, options, census_work=options.work)
             require(provenance(census) == pins, "run source identity differs")
+        if shared:
+            best = check_best(run, root, summary, pins, options)
 
     lo = max(
         (x["lower_bound"] for x in checked if x["lower_bound"] is not None),
@@ -296,7 +506,7 @@ def replay(options):
         summary["globally_optimal"] is (gap == 0),
         "RESULT.json disagrees with replayed optimality",
     )
-    return {
+    result = {
         "status": status,
         "lower_bound": lo,
         "upper_bound": hi,
@@ -310,6 +520,23 @@ def replay(options):
         "source_file_sha256": source,
         "evidence": checked,
     }
+    if shared:
+        require(lo is None or lo <= best["TOTAL"], "lower bound exceeds exported TREE")
+        if "witness_gap" in summary:
+            require(
+                score(summary["witness_gap"])
+                == (None if hi is None else max(0, best["TOTAL"] - hi)),
+                "RESULT.json differs from exported TREE gap",
+            )
+        result["best_checked"] = best
+        result["grammar_commits"] = commits
+        if commits:
+            result["grammar"] = snapshot_fields(summary["grammar"])
+            require(
+                best["TOTAL"] <= result["grammar"]["total"],
+                "exported TREE exceeds the committed witness",
+            )
+    return result
 
 
 def limit(value):

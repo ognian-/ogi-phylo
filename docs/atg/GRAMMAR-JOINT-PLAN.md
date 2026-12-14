@@ -1,6 +1,6 @@
 # A shared grammar for optimization, global proof and spectral discovery
 
-**Implementation plan from `e1e8129`, 14 December 2026.** [Current joint results](NATIVE-C.md) · [Earlier workstreams](IMPLEMENTATION-PLAN.md) · [Global proof design](shared-topology.md) · [Phase D](spectral-discovery.md) · [Runnable examples](grammar_plan_oracles.py)
+**Implementation plan from `e1e8129`, 14 December 2026.** [Native G0–G3 results](NATIVE-G.md) · [Phase C controls](NATIVE-C.md) · [Earlier workstreams](IMPLEMENTATION-PLAN.md) · [Global proof design](shared-topology.md) · [Phase D](spectral-discovery.md) · [Runnable examples](grammar_plan_oracles.py)
 
 **Give both engines a reason to enrich the same persistent grammar.** The optimizer wants better realizable trees. The certifier wants to isolate the remaining ways any tree could beat the bound. A useful interaction ends with a checked construction, a replayable exclusion or a measured reduction in the cost of obtaining either. A failed search leaves the proof question open.
 

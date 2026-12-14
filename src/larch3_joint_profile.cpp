@@ -6,11 +6,9 @@
 #include <ogi/fallible_sort_u64.hpp>
 
 namespace matsen::larch3 {
-namespace {
-using digest = ogi::sha256_digest;
 
-bool load_graph(const char* path, graph& g, memory_budget& memory,
-                topology_bound_meter& work, error& err) noexcept {
+bool load_joint_graph(const char* path, graph& g, memory_budget& memory,
+                      topology_bound_meter& work, error& err) noexcept {
   if (!path || !*path) return fail(err, errc::io, 0, "missing joint profile input path");
   input_source file;
   // Mapped file pages are bounded separately from the graph's owned bytes.
@@ -29,6 +27,9 @@ bool load_graph(const char* path, graph& g, memory_budget& memory,
          work.take(stats.genome_branch_visits) && work.take(stats.genome_leaf_visits) &&
          work.take(stats.genome_shared_subtrees_skipped) && valid && work.take(0);
 }
+
+namespace {
+using digest = ogi::sha256_digest;
 
 int compare(const digest& a, const digest& b) noexcept {
   for (size_t i = 0; i < sizeof(a.bytes); ++i)
@@ -98,7 +99,7 @@ bool inspect(const char* path, const char* basis, bool allow_dag, memory_budget&
              topology_bound_meter& work, joint_profile& candidate, error& err) noexcept {
   using namespace topology_intake;
   graph input;
-  if (!load_graph(path, input, memory, work, err)) return false;
+  if (!load_joint_graph(path, input, memory, work, err)) return false;
   candidate.tree = input.edges.size() == input.nodes.size() - 1 &&
                    input.nodes[input.root].outgoing_count == 1;
   buffer<uint64_t> names{memory, true};
@@ -108,7 +109,7 @@ bool inspect(const char* path, const char* basis, bool allow_dag, memory_budget&
   if (basis) {
     graph source;
     buffer<uint64_t> source_names{memory, true};
-    if (!load_graph(basis, source, memory, work, err) ||
+    if (!load_joint_graph(basis, source, memory, work, err) ||
         !collect_leaves(source, false, source_names, work, err) ||
         !check_routes(source, memory, work, nullptr, nullptr, err) ||
         !same_observations(source, source_names, input, names, work, err)) return false;

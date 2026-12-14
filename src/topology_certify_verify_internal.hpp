@@ -14,6 +14,8 @@ namespace matsen::larch3::topology_receipt_detail {
 
 using ogi::string_view;
 
+bool load_bytes(const char* path, buffer<uint8_t>&, topology_bound_meter&, error&) noexcept;
+
 inline bool blank(char c) noexcept { return c == ' ' || c == '\t' || c == '\r'; }
 
 inline string_view token(string_view& line) noexcept {

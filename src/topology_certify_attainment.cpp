@@ -342,6 +342,12 @@ bool chart_candidate(const graph& source, memory_budget& memory, topology_bound_
 
 } // namespace
 
+bool pin_topology_source(const graph& source, topology_bound_input input, const uint64_t* named,
+                         memory_budget& memory, topology_bound_meter& work,
+                         ogi::sha256_digest& digest, error& err) noexcept {
+  return pin_source(source, input, named, memory, work, digest, err);
+}
+
 bool replay_topology_attainment(const graph& source, topology_bound_input input, const uint64_t* names,
                                 const topology_attainment_choice* choices, size_t count,
                                 const ogi::sha256_digest& expected, memory_budget& memory,

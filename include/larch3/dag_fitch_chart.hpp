@@ -3,6 +3,14 @@
 #include <larch3/dag_fitch_chart_boundary.hpp>
 namespace matsen {
 struct dag_fitch_chart_extension_limits;
+struct dag_fitch_chart_extension_view;
+// Synchronous read-only observation after successful adoption only. The map
+// expires on return. Do not retain it or reenter the chart. The observer
+// owns its separate resource accounting and cannot reject the handoff.
+struct dag_fitch_chart_extension_observer {
+  void* context{};
+  void (*adopted)(void*,const graph&,const dag_fitch_chart_extension_view&) noexcept {};
+};
 enum class dag_fitch_chart_status : uint8_t {unavailable,ready,optimal,incomplete,invalid,unsupported};
 enum class dag_fitch_chart_stop : uint8_t {none,work_limit,combination_limit,state_limit,pattern_limit,memory_limit,cancelled,invalid,unsupported};
 enum class dag_fitch_chart_phase : uint8_t {unavailable,seed,seed_root,relaxation,frontier,root,complete,stopped};
@@ -274,7 +282,8 @@ class dag_fitch_chart {
   // Exact root LB can be ready with optional relaxation unavailable. Fresh bounded tension
   // may use copied original descriptors, never an invented relaxed receipt.
   bool extend_source(const graph& new_source,memory_budget& scratch,dag_fitch_chart_extension_limits,
-      dag_fitch_chart_metrics&,error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__) noexcept;
+      dag_fitch_chart_metrics&,error&,ogi::stop_token={},uint64_t max_call_work=__UINT64_MAX__,
+      dag_fitch_chart_extension_observer={}) noexcept;
   bool inspect(dag_fitch_chart_metrics&,error&) const noexcept;
   // Identity within this live chart object's lifetime. Every reset invalidates
   // captured values, including an identical reinitialization at the same graph

@@ -544,6 +544,26 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
 
   const bool small = bracket.leaves < 2048;
   const bool automatic = combined && (!plan.version || plan.discover);
+  if (automatic && !report.plan_available && combined->grammar) {
+    auto& grammar = *combined->grammar;
+    // Both nomination and the optional advisory pass use bounded slices
+    // of this call's allowance. The ordinary producer has neither cost.
+    if (!run.phase(topology_certify_phase::cutoff, run.share(100), [&]() noexcept {
+          const auto before = work.used;
+          const auto okay = offer_grammar_cuts(*graph, names, run.input, plan, grammar, memory, work, err);
+          grammar.nomination_work = work.used - before;
+          grammar.truncated |= !okay;
+          return okay;
+        })) return finish(false);
+    if (!grammar.offered.empty() &&
+        !run.phase(topology_certify_phase::cutoff, run.share(32), [&]() noexcept {
+          const auto target = report.target_available ? report.target : bracket.lower_bound;
+          const auto before = work.used;
+          const auto okay = probe_grammar_cuts(run.input, target, grammar, memory, work, err);
+          grammar.probe_work = work.used - before;
+          return okay;
+        })) return finish(false);
+  }
   const bool projection_first = automatic && bracket.leaves > 4096 && plan.complement.empty();
   if (projection_first && !run.phase(topology_certify_phase::partition, run.share(5),
                                      [&]() noexcept { return run.automatic_partition(3); })) return finish(false);
@@ -626,19 +646,28 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
   if (counted_plan || (!report.plan_available && bracket.active_sites > 1)) {
     auto score_witness = topology_incumbent_kind::none;
     const auto& attained = report.attained;
-    if (attained.available && attained.total == bracket.upper_bound) {
+    // In a shared DAG the chart can select the same derivation for
+    // different witnesses tied on TOTAL. Give each checked W a chance
+    // to seed its own block partition. The verifier still checks the
+    // resulting blocks against the unmodified observation basis.
+    const bool literal = tree && report.incumbent == topology_incumbent_kind::witness;
+    const bool prefer_literal = literal && combined && combined->prefer_literal;
+    const auto score_literal = [&]() noexcept {
+      if (!run.phase(topology_certify_phase::multiblock, run.share(30), [&]() noexcept {
+            return score_topology_block_literal(*tree, bracket.upper_bound, memory, work, scores, err);
+          })) return false;
+      if (!scores.empty()) score_witness = topology_incumbent_kind::witness;
+      return true;
+    };
+    if (prefer_literal && !score_literal()) return finish(false);
+    if (scores.empty() && attained.available && attained.total == bracket.upper_bound) {
       if (!run.phase(topology_certify_phase::multiblock, run.share(30), [&]() noexcept {
             return score_topology_block_selection(*graph, run.input, names.data(), proof.choices.data(),
                                                    proof.choices.size(), attained, memory, work, scores, err);
           })) return finish(false);
       if (!scores.empty()) score_witness = topology_incumbent_kind::source;
     }
-    if (scores.empty() && tree && report.incumbent == topology_incumbent_kind::witness) {
-      if (!run.phase(topology_certify_phase::multiblock, run.share(30), [&]() noexcept {
-            return score_topology_block_literal(*tree, bracket.upper_bound, memory, work, scores, err);
-          })) return finish(false);
-      if (!scores.empty()) score_witness = topology_incumbent_kind::witness;
-    }
+    if (scores.empty() && literal && !prefer_literal && !score_literal()) return finish(false);
     names = buffer<uint64_t>{memory, true};
       if (!run.phase(topology_certify_phase::multiblock, count_only ? work.limit :
                        run.share(projection_first ? 30 : combined ? 5 : 3), [&]() noexcept {
@@ -816,8 +845,10 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
       const auto target = bracket.lower_bound;
       const auto remaining = work.limit - work.used;
       if (!run.phase(topology_certify_phase::cutoff, automatic ? remaining - remaining / 3 : run.share(7), [&]() noexcept {
+            const auto before = work.used;
             const auto finished = price_certification_cutoff(run.input, plan, target, memory, work,
                                                                *combined, err);
+            if (combined->grammar) combined->grammar->pricing_work += work.used - before;
             return (combined->cutoffs.size() <= attempt || !combined->cutoffs[attempt].excluded ||
                     run.seal_lower(target + 1)) && finished;
           })) return finish(false);
