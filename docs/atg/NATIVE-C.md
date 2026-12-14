@@ -4,6 +4,8 @@
 
 **The new `joint` command alternates native search, proof discovery and verification.** It stopped before search on d5 and d9, recovered the two Startmat improvements in one invocation and retained independently verified bounds across changes of tree. The paired trials showed no score advantage for proof-guided ordering. Keep it experimental. The existing `optimize`, `topology_certify` and `topology_verify` interfaces remain independently usable.
 
+**Next phase** · [The shared grammar plan](GRAMMAR-JOINT-PLAN.md) keeps the owner alive across search rounds and turns proof requests into candidate productions. [Phase D](spectral-discovery.md) uses the resulting derivation traces to discover complementary edits.
+
 ## What changes during a run
 
 1. **Fix the problem.** The [controller](../../src/larch3_joint.cpp) freezes a founder TREE and up to six additional TREE or DAG inputs. [Profiling](../../src/larch3_joint_profile.cpp) compares named observations and the complete fixed reference, including its identity. For trees it records actual edge differences on original columns, including the edge to the universal ancestor (UA), the literal witness pin and an unordered named topology hash. DAGs supply structural choices. They get no invented per-site score.

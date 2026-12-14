@@ -2,6 +2,8 @@
 
 [First implementation](IMPLEMENTATION-RESULTS.md) · [Native phases A and B, replay commands and open work](NATIVE-AB.md) · [Phase C, joint steering and trials](NATIVE-C.md)
 
+**After phase C** · Use the [shared grammar plan](GRAMMAR-JOINT-PLAN.md#delivery-sequence) to integrate O4–O6 with unrestricted proof search. It includes [global coverage and replay](shared-topology.md), [higher-order spectral discovery](spectral-discovery.md) and [runnable acceptance cases](grammar_plan_oracles.py).
+
 *Proposed work, 14 December 2026. Starting code at `2b7cf56`, calibration files at `b27ac30`. [Research results](README.md) · [Multi-representation study](continuation.md) · [Native workflows](../../README.public.md)*
 
 **Deliver a better checked tree sooner and a tighter independently verifiable interval for the same observations.** A useful bounded run leaves a recoverable witness and the strongest completed proof it can afford. Global optimality is established when the verified endpoints meet. Some instances will remain open.
