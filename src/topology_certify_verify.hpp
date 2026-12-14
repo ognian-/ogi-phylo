@@ -7,6 +7,16 @@ namespace matsen::larch3 {
 
 enum class topology_receipt_status : uint8_t { invalid, unresolved, verified };
 
+// Optional caller-owned space for a completed v5 packing's unspent
+// original-site prices. A nonzero denominator is published only on a
+// verified replay. The consumer pays for the copy on its separate meter.
+struct topology_site_prices {
+  uint64_t* values{};
+  size_t count{};
+  uint64_t denominator{};
+  topology_bound_meter* extraction{};
+};
+
 struct topology_receipt_verification {
   topology_receipt_status status{};
   topology_bound_stop stop{};
@@ -22,6 +32,7 @@ bool verify_topology_receipt(const graph& source, const graph* witness, byte_vie
                              topology_bound_meter&, topology_receipt_verification&, error&) noexcept;
 bool verify_topology_receipt_file(const graph& source, const graph* witness, const char* path,
                                   ogi::string_view source_name, const char* plan_path, memory_budget&,
-                                  topology_bound_meter&, topology_receipt_verification&, error&) noexcept;
+                                  topology_bound_meter&, topology_receipt_verification&, error&,
+                                  topology_site_prices* = nullptr) noexcept;
 
 } // namespace matsen::larch3

@@ -1,6 +1,6 @@
 # Native search and global certificates, phases A and B
 
-[Plan](IMPLEMENTATION-PLAN.md) · [Earlier measurements](IMPLEMENTATION-RESULTS.md) · [Public interface](../../README.public.md) · [Run archive](../../../ogi-phylo-results/atg-ab.AcpRA1PF/) · [Portable replay bundle](../../../ogi-phylo-results/atg-ab.AcpRA1PF/Larch3-proofs.zip)
+[Plan](IMPLEMENTATION-PLAN.md) · [Phase C, joint steering](NATIVE-C.md) · [Earlier measurements](IMPLEMENTATION-RESULTS.md) · [Public interface](../../README.public.md) · [Run archive](../../../ogi-phylo-results/atg-ab.AcpRA1PF/) · [Portable replay bundle](../../../ogi-phylo-results/atg-ab.AcpRA1PF/Larch3-proofs.zip)
 
 **Two different Startmat trees tied at 59,408. Exchanging their clades produced 59,407 and an indexed path repair reached 59,406.** Both stages ran in C++ and both witness files were reproduced by the public optimizer. On d4, preserving two candidates per width through metric pricing raised the automatic lower bound to **10,920**. A separate proposal extended that receipt to **11,004**, now independently checked by native Larch3.
 

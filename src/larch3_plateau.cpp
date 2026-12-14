@@ -194,7 +194,7 @@ struct job_result {
   uint64_t exchange_inputs{},exchange_duplicates{},tie_products{},remaining_products{};
   bool complete{},regional_sparse{},regional_adaptive{};
   unsigned regional_chart_stop{};
-  uint64_t regional_chart_work{};
+  uint64_t regional_chart_work{},guided_targets{},moved_targets{},top_priority{};
 };
 
 bool save_checkpoint(workspace& space,object_handle handle,const char* path,memory_budget& writer,
@@ -357,7 +357,8 @@ bool offer_file(plateau_owner& owner,output_state& output,const char* path,uint6
 }
 
 bool stage_pairs_or_pure(plateau_owner& owner,output_state& output,const graph& basis,const menu_item& item,
-    uint64_t bytes,uint64_t work,uint64_t producer_end,uint64_t search_end,job_result& job,error& err) noexcept {
+    uint64_t bytes,uint64_t work,uint64_t producer_end,uint64_t search_end,const site_guidance& guide,
+    job_result& job,error& err) noexcept {
   using namespace plateau_detail;
   const auto scratch_bytes=bytes/2;
   const auto staging_bytes=bytes/4;
@@ -386,7 +387,7 @@ bool stage_pairs_or_pure(plateau_owner& owner,output_state& output,const graph& 
     const pair_policy policy{.deep=item.depth>0,.rung=item.depth,.search_work=work,
       .publication_work=full_work,.deadline_ns=producer_end,.replacement=repair,
       .wide=item.wide,.chains=item.chains,.repair_only=repair,.repair_limit=paths?work-work/5:20'000'000,
-      .portfolio=item.portfolio,.loss_rows=item.loss_rows,.skip_tiny=repair,.paths=paths};
+      .portfolio=item.portfolio,.loss_rows=item.loss_rows,.skip_tiny=repair,.paths=paths,.guide=guide};
     success=produce_pairs(basis,candidate,limits,scratch,staging,producer_fitch(),policy,report,err,cancellation.token());
     verified=report.verified;total=report.total;ua=report.ua;
     job.complete=report.completed_menu&&!verified;
@@ -428,13 +429,14 @@ bool stage_regions(plateau_owner& owner,output_state& output,const graph& basis,
   plateau_region_result result{};
   const plateau_region_options options{.prefix=prefix,.memory_bytes=bytes,.deadline_ns=producer_end,.seed=seed,
     .neutrals=neutral,.geometry_plan=deep,.sparse_profiles=policy.sparse_chart,
-    .adaptive_profiles=policy.adaptive_chart};
+    .adaptive_profiles=policy.adaptive_chart,.guide=policy.guide};
   const bool success=plateau_search_regions(*source,basis,current.total,current.ua,options,result,err,cancellation.token());
   job={.stop=region_stop(result.status),.work=result.work,.trials=result.trials,.selected=result.selected,
     .attempted=result.attempted_targets,.offers=result.offer_count,.regional_seed=seed,
     .complete=result.registered_plan_complete,.regional_sparse=result.sparse_profiles,
     .regional_adaptive=result.adaptive_profiles,.regional_chart_stop=result.chart_stop,
-    .regional_chart_work=result.chart_work};
+    .regional_chart_work=result.chart_work,.guided_targets=result.guided_targets,
+    .moved_targets=result.moved_targets,.top_priority=result.top_priority};
   if(!success&&err.code!=errc::resource_limit)return false;
   err={};
   // Selection and publication finished before any Source mutation. The old
@@ -585,7 +587,7 @@ bool stage_exchange(plateau_owner& owner,output_state& output,const plateau_tree
 }
 
 bool write_job(byte_sink sink,const menu_item& item,uint64_t generation,uint64_t total,
-    const job_result& job,uint64_t began,error& err) noexcept {
+    const job_result& job,uint64_t began,const site_guidance& guide,error& err) noexcept {
   json_writer record{sink};
   record.object().field("event","enrichment-job").field("kind",producer_name(item.kind))
     .field("depth",unsigned(item.depth)).field("generation",generation).field("input_TOTAL",total)
@@ -596,6 +598,9 @@ bool write_job(byte_sink sink,const menu_item& item,uint64_t generation,uint64_t
   if(item.kind==producer_kind::regional)record.field("regional_seed",job.regional_seed)
     .field("effective_sparse_chart",job.regional_sparse).field("adaptive_chart",job.regional_adaptive)
     .field("chart_stop",job.regional_chart_stop).field("chart_work",job.regional_chart_work);
+  if(item.kind==producer_kind::regional&&guide.active())
+    record.field("guide_sites",guide.sites).field("guided_targets",job.guided_targets)
+      .field("moved_targets",job.moved_targets).field("top_priority",job.top_priority);
   if(item.kind==producer_kind::exchange){
     const auto& q=job.exchanged;
     record.field("exchange_inputs",job.exchange_inputs).field("verified",q.verified)
@@ -621,6 +626,10 @@ bool write_job(byte_sink sink,const menu_item& item,uint64_t generation,uint64_t
       .field("repair_strict",p.repair_strict).field("repair_open",p.repair_open)
       .field("repair_stop",p.repair_stop?p.repair_stop:"none")
       .field("portfolio_members",p.portfolio_members).field("portfolio_work",p.portfolio_work);
+    if(guide.active())
+      record.field("guide_sites",guide.sites).field("guided_paths",p.guided_paths)
+        .field("guided_seeds",p.guided_seeds).field("first_path_site",p.first_path_site)
+        .field("first_path_priority",guide.priority(p.first_path_site));
     if(p.verified)record.field("offered_TOTAL",p.total).field("offered_UA",p.ua);
     if(item.kind==producer_kind::paths)
       record.field("path_nominated",p.path_nominated).field("path_seed_rows",p.path_seed_rows)
@@ -673,9 +682,10 @@ const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end
         job.regional_seed=options.paired_seeds?worker_seed(options.seed,0x524547,regional_attempt++):options.seed+output.serial;
         okay=stage_regions(owner,output,*basis,current,bytes,producer_end,search_end,job.regional_seed,deep,neutral,
           options,job,err);
-      }else okay=stage_pairs_or_pure(owner,output,*basis,item,bytes,work,producer_end,search_end,job,err);
+      }else okay=stage_pairs_or_pure(owner,output,*basis,item,bytes,work,producer_end,search_end,
+        options.guide,job,err);
       job.reserve_ns=repair_reserve;
-      if(!write_job(output.ledger_sink(),item,job_generation,current.total,job,now,err))return "ledger_failed";
+      if(!write_job(output.ledger_sink(),item,job_generation,current.total,job,now,options.guide,err))return "ledger_failed";
       if(!okay||!owner.exact())return "enrichment_repair_incomplete";
       complete=complete&&job.complete;
       if(owner.exact_total()<opening.total){complete=false;break;}
@@ -744,7 +754,9 @@ bool write_result(const output_state& out,const run_result& result,const plateau
     .field("clade_exchange",options.clade_exchange)
     .field("exchange_source",options.exchange_source).key("donors").array();
   for(unsigned i=0;i<options.donor_count;++i)json.string(options.donors[i]);
-  json.end().end();
+  json.end();
+  if(options.guide.active())json.field("guide_sites",options.guide.sites);
+  json.end();
 
   json.key("handoff");
   const auto& spr=result.spr;
@@ -783,6 +795,13 @@ bool ordinary_founder(workspace& space,object_handle source,bool& deep,error& er
   return true;
 }
 
+// A secondary budget stop must never mask invalid data or a failed write.
+void retain_error(error& primary,const error& secondary) noexcept {
+  if(primary.code==errc::none||
+     (primary.code==errc::resource_limit&&secondary.code!=errc::none&&secondary.code!=errc::resource_limit))
+    primary=secondary;
+}
+
 void run_search(workspace& space,plateau_owner& owner,output_state& output,const plateau_options& options,
     const cpu_placement& placement,uint64_t started,uint64_t search_end,uint64_t worker_bytes,ogi::stop_token cancel,
     run_result& result,error& err) noexcept {
@@ -809,6 +828,7 @@ void run_search(workspace& space,plateau_owner& owner,output_state& output,const
          save_native_bounded_atomic(*graph,fallback,__UINT64_MAX__,writer,fallback_error,metrics))
         (void)output.remember(fallback,total,ua,fallback_error);
     }
+    if(!output.have_best)retain_error(err,fallback_error);
     result.stop="opening_chart_incomplete";
     return;
   }
@@ -898,7 +918,9 @@ const char* plateau_options_error(const plateau_options& options) noexcept {
   }
   return nullptr;
 }
-int optimize_plateau(const plateau_options& options,byte_sink progress,byte_sink diagnostics) noexcept {
+
+static int execute_plateau(const plateau_options& options,byte_sink progress,byte_sink diagnostics,
+    bool& resource_stop) noexcept {
   const auto diagnostic=[&](const char* reason) noexcept {
     if(diagnostics.write("larch3 optimize: ")&&diagnostics.write(reason)&&diagnostics.write("\n"))
       (void)diagnostics.flush();
@@ -940,7 +962,10 @@ int optimize_plateau(const plateau_options& options,byte_sink progress,byte_sink
   const auto reserve=low(options.seconds/3,large_file?92:10)*ns;
   const auto search_end=deadline-reserve;
   ogi::deadline_stop cancellation;
-  if(!start_deadline(cancellation,deadline,err)){diagnostic(err.message);return 2;}
+  if(!start_deadline(cancellation,deadline,err)){
+    resource_stop=err.code==errc::resource_limit;
+    diagnostic(err.message);return 2;
+  }
   auto token=cancellation.token();
   int code{};run_result result{};
   {
@@ -960,11 +985,11 @@ int optimize_plateau(const plateau_options& options,byte_sink progress,byte_sink
         const auto publication_reserve=low(reserve/2,high(4*ns,out.last_chart_ns));
         error settlement_error{};
         (void)owner.settle(deadline-publication_reserve,settlement_error);
-        if(err.code==errc::none)err=settlement_error;
+        retain_error(err,settlement_error);
       }
       result.have_source=save_checkpoint(space,owner.source(),source_path,writer,saved,output_error);
       if(!result.have_source){
-        result.stop="source_publication_failed";err=output_error;
+        result.stop="source_publication_failed";retain_error(err,output_error);
       }
       if(result.have_source&&owner.exact()&&owner.finish(result.terminal,output_error)){
         result.exact=save_checkpoint(space,result.terminal.handle,winner_path,writer,saved,output_error);
@@ -972,7 +997,7 @@ int optimize_plateau(const plateau_options& options,byte_sink progress,byte_sink
       }
       if(result.have_source&&output_error.code!=errc::none){
         result.stop="terminal_publication_incomplete";
-        if(err.code==errc::none)err=output_error;
+        retain_error(err,output_error);
       }
     }
     result.generation=owner.generation();
@@ -986,12 +1011,31 @@ int optimize_plateau(const plateau_options& options,byte_sink progress,byte_sink
   if(!out.clean_ledger(err)||!write_result(out,result,options,placement,source_path,winner_path,code,err)){
     diagnostic(err.message);return 2;
   }
+  resource_stop=code==2&&!out.have_best&&err.code==errc::resource_limit;
+  if(code!=2&&options.outcome){
+    auto& receipt=*options.outcome;
+    receipt={.total=out.best_total,.ua=out.best_ua,.generation=result.generation,
+      .checked=true,.exact=result.exact,.qualified=result.qualified,.stop=result.stop};
+    const ogi::string_view path[]{out.best};
+    static_assert(sizeof(receipt.witness)==sizeof(out.best));
+    if(!ogi::try_build_c_string(receipt.witness,sizeof(receipt.witness),path,1)){
+      diagnostic("could not return checked witness path");return 2;
+    }
+  }
   if(progress&&progress.write("optimize status=")&&progress.write(result.qualified?"qualified":code==3?"bounded":"failed")&&
      progress.write(" stop=")&&progress.write(result.stop)&&progress.write(out.have_best?" checked=1 total=":" checked=0 total=")&&
      ogi::io::decimal_u64(progress,out.have_best?out.best_total:0)&&progress.write(" actual_ua=")&&
      ogi::io::decimal_u64(progress,out.have_best?out.best_ua:0)&&progress.write("\n"))
     (void)progress.flush();
   if(code==2)diagnostic(err.code==errc::none?result.stop:err.message);
+  return code;
+}
+
+int optimize_plateau(const plateau_options& options,byte_sink progress,byte_sink diagnostics) noexcept {
+  // The caller can reuse a previous outcome's witness as the next source.
+  bool resource_stop{};
+  const int code=execute_plateau(options,progress,diagnostics,resource_stop);
+  if(code==2&&options.outcome)*options.outcome={.resource_stop=resource_stop};
   return code;
 }
 

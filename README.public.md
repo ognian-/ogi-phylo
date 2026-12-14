@@ -25,8 +25,8 @@ building with matching instrumented dependencies.
 
 The source build uses libogi and ckit with the Linux C/POSIX runtime and
 compiler support libraries. Gzip decoding is provided by libogi. Python is
-required only for the legacy test harness enabled by
-`LARCH3_PUBLIC_PYTHON_TESTS=ON`.
+optional. It runs the independent joint replay script and the tests enabled
+by `LARCH3_PUBLIC_PYTHON_TESTS=ON`.
 
 ## Optimize
 
@@ -113,6 +113,61 @@ build/larch3 optimize --source founder.pb --out exchange-run \
 
 These options are off by default. A qualified plateau covers the selected
 finite menu. Check the job receipts for skipped, incomplete and capped work.
+
+## Joint optimization and global certification
+
+Use `joint` to alternate native tree search and proof generation on one
+fixed set of named observations. Start from a TREE and give the run a new
+directory. Each donor can be a TREE or a DAG on the same reference and
+observations. The experimental controller uses one search worker.
+
+```sh
+build/larch3 joint --source founder.pb --donor second.pb --out trial \
+  --seconds 300 --rounds 2 --search-seconds 90 --memory-mib 4096
+```
+
+The controller checks each new best tree and uses its per-site changes to
+guide proof discovery. After independent verification, the proof can
+reorder path repairs and regional search. Use `--unguided` for the
+score-ordered control. The default skips initial SPR. See
+`build/larch3 joint --help` for the available budgets and search options.
+
+* `--rounds 0` runs only certification. `--proof-candidates N` permits up
+  to N extra attempts on trees with different per-site costs, including
+  ties. The default is one. Set it to zero to certify only incumbents.
+  Among eligible trees the controller prefers lower TOTAL, breaking ties
+  by distance from already priced profiles. Use `--diverse-proofs` to
+  try distance first even when a tree costs more.
+* Repeat `--prior trial/proof-000000` to import earlier evidence. Each
+  folder must contain `source.pb`, `proof.txt` for S and, when needed,
+  `witness.pb` for W. The originals are copied and replayed. A verified
+  source or witness can also supply search material.
+* `--seconds` covers the whole run, including native replay. Proof work,
+  verification work and search time have separate per-attempt caps.
+  Search may stop early to leave time for proof replay and publication.
+  The memory allowance applies per worker phase. Up to 128 MiB of
+  controller state can remain live during search.
+
+`RESULT.json` reports the maximum verified global lower bound, minimum
+verified upper bound, gap and contributing proof folders. Exit 0 means the
+verified bounds meet. Exit 3 means bounded or unresolved. Exit 2 reports
+an error. A local plateau alone cannot close a global gap.
+`best_checked` describes the exported `witness.pb`. Its score can differ
+from the verified upper bound when a proof used another attainment or
+the final tree ran out of verification time.
+
+The controller verifies receipts in fresh native workspaces. To check the
+reported interval again in separate processes, use the Python helper from
+the source tree or the installed `share/larch3` directory.
+
+```sh
+python3 tools/larch3_joint_replay.py trial --larch3 build/larch3
+```
+
+This checks the proof evidence and its agreement with the ledger and
+summary. It does not validate search history or an exported tree outside
+that evidence. For an individual receipt, run its saved `verify.l3` from
+its own proof directory with a trusted Larch3 executable.
 
 ## Prepare a founder
 

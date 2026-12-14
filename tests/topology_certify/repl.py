@@ -349,6 +349,42 @@ def check_count_block_plan(executable, directory):
     require(result["status"] == "invalid" and not result["globally_optimal"], result)
 
 
+def check_tied_attainment(executable, directory):
+    # Each topology has TOTAL two. The literal assignment keeps A at
+    # the biological root. The Source checker puts C there, paying UA one.
+    reference = b"A"
+    leaves = {"a": b"A", "b": b"C", "c": b"C"}
+    shapes = [(("a", "b"), "c"), (("a", "c"), "b")]
+    source = load_fixture(directory / "tied-source.pb", reference, leaves, shapes)
+    witness = load_fixture(directory / "tied-witness.pb", reference, leaves, shapes[:1])
+    load = [f"load(S,{quote(source)});", f"load(W,{quote(witness)});"]
+    run = invoke(executable, directory, "tied", [*load, f"topology_certify(S,W,{WORK},{MEMORY});"], 0)
+    result, _ = receipt(run.stdout)
+    require(result["incumbent"] == "witness" and result["source_total"] == result["upper_bound"] == 2, result)
+    require(result["source_ua_available"] and result["source_actual_ua"] == 1 and
+            result["ua_available"] and result["actual_ua"] == 0, result)
+
+    def replay(name, text, expected_ua):
+        proof = directory / f"tied-{name}.txt"
+        proof.write_text(text)
+        command = f"topology_verify(S,W,{quote(proof)},{WORK},{MEMORY});"
+        checked = invoke(executable, directory, f"tied-{name}", [*load, command], int(expected_ua is None))
+        row, = [bound["fields"](line.split()[2:]) for line in checked.stdout.splitlines()
+                if line.startswith("topology_verify S ")]
+        if expected_ua is None:
+            require(row["status"] == "invalid" and not row["upper_available"], row)
+        else:
+            require(row["status"] == "verified" and row["upper_bound"] == 2 and
+                    row["ua_available"] and row["actual_ua"] == expected_ua, row)
+
+    replay("literal", run.stdout, 0)
+    other = run.stdout.replace(" incumbent=witness ", " incumbent=source ", 1)
+    replay("source", other.replace(" actual_ua=0 ", " actual_ua=1 ", 1), 1)
+    replay("bad-source", other, None)
+    replay("bad-literal", run.stdout.replace(" actual_ua=0 ", " actual_ua=1 ", 1), None)
+    replay("bad-secondary", run.stdout.replace(" source_actual_ua=1 ", " source_actual_ua=0 ", 1), None)
+
+
 def synthetic(executable, directory):
     reference = b"AGCTAGCAGAA"
     leaves = {"alpha": b"CTGAAGCAGCA", "beta": b"AGCTCTGAGCA",
@@ -444,6 +480,7 @@ def synthetic(executable, directory):
         require(result["ua_available"] and result["actual_ua"] == expected_ua, result)
         if expected_ua:
             replay_source_choice(unary, result, rows["topology_certify_choice"], {b"c": ((1, 2),)}, b"A")
+    check_tied_attainment(executable, directory)
 
     for label, work, memory in (("work", 1, MEMORY), ("memory", WORK, 1)):
         run = invoke(executable, directory, f"cap-{label}",

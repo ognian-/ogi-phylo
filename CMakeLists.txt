@@ -295,7 +295,9 @@ target_sources(ogi_larch3 PRIVATE src/larch3_score_histogram.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_native_chart_grammar.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_native_chart_session.cpp src/larch3_native_chart_session_workbench.cpp
     src/larch3_native_chart_session_response.cpp)
-  target_sources(ogi_larch3 PRIVATE src/larch3_plateau.cpp src/larch3_plateau_owner.cpp
+  target_sources(ogi_larch3 PRIVATE src/larch3_joint.cpp src/larch3_joint_guidance.cpp
+    src/larch3_joint_profile.cpp src/larch3_joint_proof.cpp
+    src/larch3_plateau.cpp src/larch3_plateau_owner.cpp
     src/larch3_plateau_exchange.cpp
     src/larch3_plateau_pairs.cpp src/larch3_plateau_pure.cpp src/larch3_plateau_regions.cpp src/larch3_plateau_spr.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_native_enrichment.cpp src/larch3_native_enrichment_grammar.cpp src/larch3_native_enrichment_response.cpp)
@@ -2450,6 +2452,11 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_${proof} COMMAND test_topology_certify_${proof})
   endforeach()
   if(LARCH3_BUILD_LARCH3)
+    foreach(component IN ITEMS joint_profile joint_guidance)
+      add_executable(test_${component} tests/topology_certify/${component}.cpp)
+      target_link_libraries(test_${component} PRIVATE ogi_larch3)
+      add_test(NAME TopologyCertify_${component} COMMAND test_${component})
+    endforeach()
     add_executable(test_topology_certify_verify tests/topology_certify/verify.cpp)
     target_link_libraries(test_topology_certify_verify PRIVATE ogi_larch3)
     add_test(NAME TopologyCertify_Verify COMMAND test_topology_certify_verify)
@@ -2472,6 +2479,11 @@ if(BUILD_TESTING)
       ${topology_session_test_arg})
     add_test(NAME TopologyCertify_ShellReplay COMMAND "${Python3_EXECUTABLE}"
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/shell_replay.py" "$<TARGET_FILE:larch3>")
+    add_test(NAME TopologyCertify_JointReplay COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/joint_replay.py" "$<TARGET_FILE:larch3>")
+    add_test(NAME TopologyCertify_JointCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/joint_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_JointCLI PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_HybridReplay COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/hybrid_replay.py" "$<TARGET_FILE:larch3>")
     add_executable(test_plateau_regions tests/native_context_search/plateau_regions.cpp)

@@ -899,6 +899,12 @@ struct path_hint {
   int32_t site{};
   uint8_t length{}, second_length{};
 };
+struct path_priority { uint32_t value{}; int32_t site{}; };
+
+bool charge_sort(meter& work, size_t n) noexcept {
+  for (auto k = n; k > 1; k = (k + 1) / 2) if (!work.take(n)) return false;
+  return true;
+}
 
 bool path_seeds(profiles& profiles, meter& work, const region& space, uint64_t host,
                 const path_hint* hints, size_t count, bool& feasible) noexcept {
@@ -921,7 +927,7 @@ bool path_seeds(profiles& profiles, meter& work, const region& space, uint64_t h
 
 template <class Visit>
 bool for_paths(const tree& tree, profiles& profiles, const buffer<charge>& charges,
-               meter& work, pair_report& report, Visit&& visit) noexcept {
+               meter& work, pair_report& report, site_guidance guide, Visit&& visit) noexcept {
   auto& err = work.problem;
   buffer<path_end> ends{tree.memory, true};
   buffer<path_hint> hints{tree.memory, true};
@@ -945,11 +951,7 @@ bool for_paths(const tree& tree, profiles& profiles, const buffer<charge>& charg
   }
   // Use sorted runs rather than a matrix of all node pairs. Charge for
   // sorting first. Joins within any popular run are separately bounded.
-  const auto charge_sort = [&](size_t n) noexcept {
-    for (auto k = n; k > 1; k = (k + 1) / 2) if (!work.take(n)) return false;
-    return true;
-  };
-  if (!charge_sort(ends.size())) return false;
+  if (!charge_sort(work, ends.size())) return false;
   if (ends.size() > 1)
     ogi::sort(ends.begin(), ends.end(), [](const path_end& a, const path_end& b) noexcept {
       if (a.host != b.host) return a.host < b.host;
@@ -973,7 +975,7 @@ bool for_paths(const tree& tree, profiles& profiles, const buffer<charge>& charg
 
   // All originals nominating an identical aperture share one preparation
   // and repair. Visit short paths first, then in endpoint discovery order.
-  if (!charge_sort(hints.size())) return false;
+  if (!charge_sort(work, hints.size())) return false;
   const auto before = [](const path_hint& a, const path_hint& b, bool by_site) noexcept {
     if (a.length != b.length) return a.length < b.length;
     if (a.second != b.second) return a.second < b.second;
@@ -994,9 +996,27 @@ bool for_paths(const tree& tree, profiles& profiles, const buffer<charge>& charg
     if (!work.take(next - i) || !order.push({i, next - i}, err)) return false;
   }
   report.path_nominated = order.size();
-  if (!charge_sort(order.size())) return false;
+  // Only rank completed groups. An original can nominate the same path
+  // through both an endpoint and an exterior mismatch. Use the maximum,
+  // so repeating such a nomination gives it no additional weight.
+  buffer<path_priority> ranks{tree.memory, true};
+  if (guide.active()) {
+    if (!work.take(hints.size()) || !ranks.resize(hints.size(), err)) return false;
+    for (const auto group : order) {
+      if (!work.take(group.count)) return false;
+      auto& rank = ranks[group.begin];
+      for (size_t j = group.begin; j < group.begin + group.count; ++j) {
+        const auto site = hints[j].site;
+        const auto value = guide.priority(site);
+        if (value > rank.value) rank = {value, site};
+      }
+    }
+  }
+  if (!charge_sort(work, order.size())) return false;
   if (order.size() > 1)
     ogi::sort(order.begin(), order.end(), [&](row_span a, row_span b) noexcept {
+      if (guide.active() && ranks[a.begin].value != ranks[b.begin].value)
+        return ranks[a.begin].value > ranks[b.begin].value;
       return before(hints[a.begin], hints[b.begin], true);
     });
   for (auto group : order) {
@@ -1016,7 +1036,8 @@ bool for_paths(const tree& tree, profiles& profiles, const buffer<charge>& charg
     if (key.first && other != host) return fail(err, errc::invalid_graph, host, "inconsistent indexed path");
     aperture location{host, released[0], released[1]};
     for (size_t i = 2; i < key.length; ++i) location.extra[i - 2] = released[i];
-    if (!visit(location, &key, group.count)) return false;
+    const auto rank = guide.active() ? ranks[group.begin] : path_priority{};
+    if (!visit(location, &key, group.count, rank)) return false;
   }
   return work.take(0);
 }
@@ -1265,8 +1286,9 @@ struct refinement {
 };
 
 class replacements {
-  struct seed { clade mask{}; int32_t site{}; };
-  struct term { const original_row* row{}; uint64_t weight{}; };
+  struct seed { clade mask{}; int32_t site{}; uint32_t priority{}; };
+  // Multiplicity cannot exceed the number of original reference sites.
+  struct term { const original_row* row{}; uint32_t weight{}, priority{}; };
   struct request { row_span options{}; uint64_t weight{}; };
   struct substitute { clade mask{}; unsigned distance{}; };
   meter& work_;
@@ -1275,6 +1297,7 @@ class replacements {
   winner& best_;
   buffer<winner>* offers_;
   uint64_t loss_rows_;
+  site_guidance guide_;
   buffer<seed> seeds_;
   buffer<clade> choices_;
   buffer<term> terms_;
@@ -1289,7 +1312,7 @@ class replacements {
 
   // With the exterior on the anchor side, all atoms lacking that state
   // must be on the away side. Every atom there must accept the away state.
-  bool intervals(const original_row& row, uint64_t weight) noexcept {
+  bool intervals(const original_row& row, uint64_t weight, uint32_t priority) noexcept {
     auto& err = work_.problem;
     const auto width = space_->width;
     if (!work_.take(4 * width + 12)) return false;
@@ -1338,8 +1361,13 @@ class replacements {
       const auto mask = choices_[j];
       if (!work_.take(seeds_.size() + 1)) return false;
       bool known{};
-      for (const auto& candidate : seeds_) if (candidate.mask == mask) { known = true; break; }
-      if (!known && !seeds_.push({mask, row.site}, err)) return false;
+      for (auto& candidate : seeds_) {
+        if (candidate.mask != mask) continue;
+        if (priority > candidate.priority) candidate = {mask, row.site, priority};
+        known = true;
+        break;
+      }
+      if (!known && !seeds_.push({mask, row.site, priority}, err)) return false;
     }
     while (choices_.size() > begin) choices_.pop();
     return true;
@@ -1450,7 +1478,7 @@ class replacements {
     connector_shape skeleton{};
     if (!keep.build(space_->width, false, skeleton, work_)) return false;
     int64_t lower{};
-    struct loss { const original_row* row{}; uint64_t value{}; refinement reply{}; };
+    struct loss { const original_row* row{}; uint64_t value{}; refinement reply{}; uint32_t priority{}; };
     loss ranked[3]{};
     for (const auto& term : terms_) {
       const auto& row = *term.row;
@@ -1460,15 +1488,24 @@ class replacements {
       const auto cost = exact_cost(balanced, row);
       if (cost < reply.cost) return fail(err, errc::invalid_graph, row.site, "replacement refinement floor contradicted");
       lower += int64_t(term.weight) * (int64_t(reply.cost) - row.old);
-      const auto weighted = term.weight * (cost - reply.cost);
+      const auto weighted = uint64_t(term.weight) * (cost - reply.cost);
       for (size_t j = 0; j < loss_rows_; ++j) {
         if (weighted <= ranked[j].value) continue;
         for (size_t k = loss_rows_ - 1; k > j; --k) ranked[k] = ranked[k - 1];
-        ranked[j] = {&row, weighted, reply};
+        ranked[j] = {&row, weighted, reply, term.priority};
         break;
       }
     }
     if (lower >= 0) return true;
+    // Keep exactly the top weighted losses admitted by the original
+    // policy. Guidance only changes the order of those backtraces.
+    if (guide_.active()) {
+      for (size_t j = 1; j < loss_rows_ && ranked[j].row; ++j) {
+        if (!work_.take(j)) return false;
+        for (size_t k = j; k && ranked[k].priority > ranked[k - 1].priority; --k)
+          ogi::swap(ranked[k], ranked[k - 1]);
+      }
+    }
     for (const auto& chosen : ranked) {
       if (!chosen.row) break;
       ++report_.repair_resolved;
@@ -1485,8 +1522,9 @@ class replacements {
 
  public:
   replacements(memory_budget& scratch, meter& work, pair_report& report, region_pricer& price, winner& best,
-               buffer<winner>* offers, uint64_t loss_rows) noexcept
+               buffer<winner>* offers, uint64_t loss_rows, site_guidance guide) noexcept
       : work_{work}, report_{report}, price_{price}, best_{best}, offers_{offers}, loss_rows_{loss_rows},
+        guide_{guide},
         seeds_{scratch, true}, choices_{scratch, true},
         terms_{scratch, true}, demands_{scratch, true}, alternatives_{scratch, true}, requests_{scratch, true},
         seen_{scratch, true} {}
@@ -1511,23 +1549,37 @@ class replacements {
     // every original exactly once, including rows constant on refinements.
     for (const auto& row : price_.rows) {
       if (row.flat == row.floor) continue;
-      if (!work_.take(space.width + terms_.size())) return false;
+      if (!work_.take(space.width + terms_.size() + guide_.active())) return false;
+      const auto priority = guide_.active() ? guide_.priority(row.site) : 0;
       bool known{};
       for (auto& term : terms_) {
         if (term.row->exterior == row.exterior &&
             !ogi::magic::memcmp(term.row->masks, row.masks, space.width)) {
           ++term.weight;
+          // Identical mask words can have different original-coordinate
+          // priorities. Retain all multiplicities and the strongest hint.
+          if (priority > term.priority) {
+            term.priority = priority;
+            term.row = &row;
+          }
           known = true;
           break;
         }
       }
-      if (!known && !terms_.push({&row, 1}, work_.problem)) return false;
+      if (!known && !terms_.push({&row, 1, priority}, work_.problem)) return false;
     }
     for (const auto& term : terms_)
-      if (term.row->floor == 1 && !intervals(*term.row, term.weight)) return false;
+      if (term.row->floor == 1 && !intervals(*term.row, term.weight, term.priority)) return false;
     report_.repair_seeds += seeds_.size();
+    if (guide_.active() && !seeds_.empty()) {
+      if (!work_.take(seeds_.size())) return false;
+      for (const auto& item : seeds_) report_.guided_seeds += item.priority != 0;
+      if (!charge_sort(work_, seeds_.size())) return false;
+    }
     if (seeds_.size() > 1)
-      ogi::sort(seeds_.begin(), seeds_.end(), [](seed a, seed b) noexcept { return a.mask < b.mask; });
+      ogi::sort(seeds_.begin(), seeds_.end(), [](seed a, seed b) noexcept {
+        return a.priority == b.priority ? a.mask < b.mask : a.priority > b.priority;
+      });
     for (auto a : seeds_) if (!attempt(a, {})) return false;
     for (size_t i = 0; i < seeds_.size(); ++i)
       for (size_t j = i + 1; j < seeds_.size(); ++j) {
@@ -1549,7 +1601,8 @@ bool search(const tree& tree, const pair_policy& policy, meter& work, pair_repor
   if (!contexts.initialize(policy.paths ? &charges : nullptr)) return false;
   region_pricer price{tree, contexts, work};
   buffer<winner> offers{tree.memory, true};
-  replacements repairs{tree.memory, work, report, price, best, policy.portfolio ? &offers : nullptr, policy.loss_rows};
+  replacements repairs{tree.memory, work, report, price, best, policy.portfolio ? &offers : nullptr,
+                       policy.loss_rows, policy.guide};
   product_supports products{tree.memory, work};
   binary_layouts binary{tree.memory, work};
   buffer<row_pair> pairs{tree.memory, true};
@@ -1573,9 +1626,14 @@ bool search(const tree& tree, const pair_policy& policy, meter& work, pair_repor
     level.allow_zero_debit = index >= 2;
     level.unbounded_pair_prefix = rule.quota == __SIZE_MAX__;
     level.pairs_per_region = level.unbounded_pair_prefix ? 0 : rule.quota;
-    const auto inspect = [&](aperture location, const path_hint* hints = nullptr, size_t count = 0) noexcept {
+    const auto inspect = [&](aperture location, const path_hint* hints = nullptr, size_t count = 0,
+                             path_priority rank = {}) noexcept {
       if (!work.take()) return false;
       ++level.inspected;
+      if (hints) {
+        if (!report.first_path_site) report.first_path_site = rank.value ? rank.site : hints->site;
+        if (rank.value) ++report.guided_paths;
+      }
       if (policy.chains && tree.parents[location.second] != location.first) return true;
       region space{};
       if (!open(tree, location, space, err)) return false;
@@ -1704,7 +1762,7 @@ bool search(const tree& tree, const pair_policy& policy, meter& work, pair_repor
       }
       return true;
     };
-    const bool scanned = policy.paths ? for_paths(tree, contexts, charges, work, report, inspect) :
+    const bool scanned = policy.paths ? for_paths(tree, contexts, charges, work, report, policy.guide, inspect) :
         ((!joint || policy.wide || policy.skip_tiny || for_apertures(tree, joint_atoms, 1, inspect)) &&
           for_apertures(tree, rule.width, rule.opened, inspect));
     if (!scanned || !work.take(0)) {

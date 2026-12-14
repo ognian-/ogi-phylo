@@ -1,6 +1,7 @@
 #include <larch3/larch3.hpp>
 #include <larch3/larch3_grammar_union_trace.hpp>
 #include "../src/larch3_plateau_cli.hpp"
+#include "../src/larch3_joint.hpp"
 #include <ogi/parse_decimal_u64.hpp>
 #include <larch3/save_native.hpp>
 #include <stdio.h>
@@ -88,6 +89,7 @@ int optimize_cli(int argc,char** argv) noexcept {
 }
 void usage(FILE* out) {
   fprintf(out, "usage: larch3 [--script PATH|-] [options]\n"
+    "       larch3 joint --help       joint optimization and proof replay\n"
     "       larch3 optimize --help    native single-TREE drift and grammar optimization\n"
     "  --script-mode lines|submission  per-line execution (default) or one whole file\n"
     "  --check              refine a submission file without executing commands\n"
@@ -496,6 +498,9 @@ bool run_submission(FILE* input, FILE* output, FILE* diagnostics,
 }
 }
 int main(int argc, char** argv) {
+  if (argc > 1 && !strcmp(argv[1], "joint"))
+    return larch3::joint_cli(argc, argv, ogi::io::descriptor_sink(ogi::io::standard_output),
+                             ogi::io::descriptor_sink(ogi::io::standard_error));
   if (argc > 1 && !strcmp(argv[1], "optimize")) return optimize_cli(argc, argv);
   uint64_t memory_bytes = uint64_t{512} << 20;
   larch3::workspace_options options{}; larch3::frontend_options parser{};

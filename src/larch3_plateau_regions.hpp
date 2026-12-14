@@ -1,5 +1,6 @@
 #pragma once
 #include <larch3/native_context_search.hpp>
+#include <larch3/site_guidance.hpp>
 
 namespace matsen {
 inline constexpr size_t plateau_region_offer_capacity=8;
@@ -15,6 +16,7 @@ struct plateau_region_options {
   uint64_t small_starts{8},large_starts{5},full_sweeps{20},inc_phases{12},sample_destinations{40};
   uint64_t offers{8},neutrals{1},regret{1};
   bool geometry_plan{},sparse_profiles{},adaptive_profiles{};
+  matsen::site_guidance guide{};
 };
 struct plateau_region_offer {
   char path[4096]{};
@@ -31,6 +33,9 @@ struct plateau_region_result {
   bool registered_plan_complete{},sparse_profiles{},adaptive_profiles{};
   unsigned chart_stop{};
   uint64_t chart_work{};
+  // Counts of positive burdens and changed ordinals on the complete plan,
+  // then the largest sum of priorities over scored transitions on a cut.
+  uint64_t guided_targets{},moved_targets{},top_priority{};
 };
 // Read-only Source and verified attaining TREE. Geometry mode builds its
 // numerical basis from the TREE, while tension mode solves the Source and

@@ -398,6 +398,7 @@ struct verification_run {
   topology_bound_meter& work;
   topology_receipt_verification& result;
   error& err;
+  topology_site_prices* prices{};
 
   bool error_result() noexcept {
     if (err.code == errc::resource_limit && work.stop == topology_bound_stop::none) {
@@ -430,9 +431,12 @@ struct verification_run {
     result.lower_available = true;
   }
 
-  void upper(uint64_t total, uint64_t ua, bool have_ua) noexcept {
+  void upper(uint64_t total, uint64_t ua, bool have_ua, bool incumbent = false) noexcept {
+    // Equal TOTAL can come from different assignments on the UA edge.
+    // Preserve a checked UA on a tie, preferring the receipt's named
+    // incumbent when both attainments supply an actual UA.
     if (result.upper_available && (result.upper_bound < total ||
-        (result.upper_bound == total && result.ua_available && !have_ua))) return;
+        (result.upper_bound == total && result.ua_available && (!have_ua || !incumbent)))) return;
     result.upper_available = true;
     result.upper_bound = total;
     result.actual_ua = have_ua ? ua : 0;
@@ -462,7 +466,7 @@ struct verification_run {
                                     memory,work,total,ua,err)) return false;
     if (total != expected.source_total || (expected.source_ua_available && ua != expected.source_ua))
       return fail(err,errc::malformed,0,"checked Source TOTAL or UA differs from its receipt");
-    upper(total,ua,expected.source_ua_available);
+    upper(total,ua,expected.source_ua_available,expected.incumbent == topology_incumbent_kind::source);
     if (expected.incumbent == topology_incumbent_kind::source &&
         (total != expected.upper || expected.have_ua != expected.source_ua_available ||
          (expected.have_ua && ua != expected.ua)))
@@ -490,7 +494,7 @@ struct verification_run {
       return fail(err,errc::malformed,0,"checked literal witness pin differs from its receipt");
     if (expected.incumbent == topology_incumbent_kind::witness && (total != expected.upper || ua != expected.ua))
       return fail(err,errc::malformed,0,"literal witness TOTAL or UA differs from its claimed endpoint");
-    upper(total,ua,true);
+    upper(total,ua,true,expected.incumbent == topology_incumbent_kind::witness);
     return true;
   }
 
@@ -668,7 +672,7 @@ struct verification_run {
       if (!structural.complete || !weighted.complete) return complete(expected,true);
       uint64_t mixed{};
       bool finished{};
-      if (!check_hybrid(proof,input,structural,weighted,memory,work,mixed,finished,err)) return error_result();
+      if (!check_hybrid(proof,input,structural,weighted,memory,work,mixed,finished,err,prices)) return error_result();
       if (!finished) return complete(expected,true);
       const bool missing_prior = !result.lower_available || result.lower_bound < prior.lower;
       if ((missing_prior && !unresolved) || expected.lower != (mixed > prior.lower ? mixed : prior.lower)) {
@@ -729,13 +733,21 @@ bool verify_topology_receipt(const graph& source, const graph* witness, byte_vie
 bool verify_topology_receipt_file(const graph& source, const graph* witness, const char* path,
                                   string_view name, const char* plan_path, memory_budget& memory,
                                   topology_bound_meter& work, topology_receipt_verification& result,
-                                  error& err) noexcept {
+                                  error& err, topology_site_prices* prices) noexcept {
   result = {};
   err = {};
-  verification_run run{source,witness,plan_path,memory,work,result,err};
+  topology_site_prices pending{};
+  if (prices) {
+    prices->denominator = 0;
+    pending = *prices;
+  }
+  verification_run run{source,witness,plan_path,memory,work,result,err,prices ? &pending : nullptr};
   buffer<uint8_t> receipt{memory,true};
   if (!run.finite_limits() || !load_bytes(path,receipt,work,err)) return run.error_result();
-  return run.verify({receipt.data(),receipt.size()},name);
+  const bool okay = run.verify({receipt.data(),receipt.size()},name);
+  if (okay && prices && result.status == topology_receipt_status::verified)
+    prices->denominator = pending.denominator;
+  return okay;
 }
 
 } // namespace matsen::larch3

@@ -104,7 +104,7 @@ bool matches(uint64_t a, uint64_t b, uint64_t n, uint64_t d) noexcept {
 
 bool check_hybrid(const frame& proof, topology_bound_input input, const structural_check& structure,
                   const weighted_check& weighted, memory_budget& memory, topology_bound_meter& work,
-                  uint64_t& lower, bool& complete, error& err) noexcept {
+                  uint64_t& lower, bool& complete, error& err, topology_site_prices* prices) noexcept {
   complete = false;
   const auto& h = proof.header;
   uint64_t n{}, d{}, extra_n{}, extra_d{}, prime{}, claimed{}, base{};
@@ -148,6 +148,13 @@ bool check_hybrid(const frame& proof, topology_bound_input input, const structur
   const auto floor = total/packing.denominator + uint64_t(total%packing.denominator != 0);
   if (!matches(extra,packing.denominator,extra_n,extra_d) || floor != claimed)
     return fail(err,errc::malformed,h.offset,"mixed residue or rounded endpoint differs");
+  // Expose only original-site columns. Occurrence and slack variables
+  // have different meanings. No hint can change a proof or consume its meter.
+  if (prices && prices->values && prices->count == bank.sites && prices->extraction &&
+      prices->extraction != &work && prices->extraction->take(bank.sites)) {
+    for (size_t i = 0; i < bank.sites; ++i) prices->values[i] = packing.prices[i];
+    prices->denominator = packing.denominator;
+  }
   lower = floor;
   complete = true;
   return true;

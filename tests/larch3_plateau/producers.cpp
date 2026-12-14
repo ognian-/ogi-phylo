@@ -5,6 +5,7 @@
 #include <larch3/input.hpp>
 #include <larch3/native_witness.hpp>
 #include <larch3/save_native.hpp>
+#include <ogi/parse_decimal_u64.hpp>
 #include <inttypes.h>
 
 namespace {
@@ -503,6 +504,137 @@ void indexed_path_controls() {
   NC_CHECK(!owner.current() && !output.current());
 }
 
+void guidance_controls() {
+  memory_budget owner{32 * mib}, scratch{32 * mib}, staging{32 * mib}, output{32 * mib};
+  const fitch_options algorithm{.genome_access = fitch_genome_access::stream_bulk};
+  error problem{};
+  const pair_policy base_policy{.deep = true, .rung = 3, .search_work = allowance, .publication_work = allowance,
+    .replacement = true, .repair_only = true, .loss_rows = 3, .paths = true};
+  constexpr uint32_t first[]{9}, second[]{0, 9}, tied[]{9, 9}, zeros[]{0, 0};
+  const auto run = [&](const graph& witness, graph& candidate, const pair_policy& policy) {
+    pair_report report{};
+    checked(produce_pairs(witness, candidate, options(output), scratch, staging, algorithm, policy, report, problem), problem);
+    NC_CHECK(report.repair_work <= policy.repair_limit && report.work <= policy.search_work);
+    NC_CHECK(!scratch.current() && !staging.current());
+    return report;
+  };
+  {
+    stage = "guide-two-independent-indexed-paths";
+    // Two copies of the three-release path. One original pays in each.
+    // Both produce a strict offer. With only one offer allowed, the
+    // first path determines which region changes.
+    fixture f{"guided-paths", "AA", 20};
+    add(f, 0, 1, 0);
+    const char* names[]{"a","b","c","d","e","f","g","h","i","j"};
+    for (size_t j = 0; j < 2; ++j) {
+      const auto root = 2 + j * 9;
+      add(f, 1, root, j);
+      add(f, root, root + 1, 0); add(f, root, root + 2, 1);
+      add(f, root + 1, root + 4, 0); add(f, root + 1, root + 5, 1);
+      add(f, root + 2, root + 3, 0); add(f, root + 2, root + 6, 1);
+      add(f, root + 3, root + 7, 0); add(f, root + 3, root + 8, 1);
+      for (size_t k = 0; k < 5; ++k) f.names[root + 4 + k] = names[j * 5 + k];
+      f.states[root + 5] = f.states[root + 8] = j ? "AC" : "CA";
+    }
+    graph witness, baseline, guided;
+    prepare(f, witness, owner, {4, 0}, problem);
+    const auto frozen = fingerprint(witness);
+    const auto plain = run(witness, baseline, base_policy);
+    NC_CHECK(plain.verified && plain.path_nominated == 2 && plain.first_path_site == 1 && plain.first_original == 1);
+    NC_CHECK(!plain.guided_paths && !plain.guided_seeds && plain.repair_strict == 2);
+    expect_witness(f, baseline, {3, 0}, problem);
+    auto policy = base_policy;
+    policy.guide = {second, 2};
+    const auto ranked = run(witness, guided, policy);
+    NC_CHECK(ranked.verified && ranked.guided_paths == 1 && ranked.guided_seeds == 1);
+    NC_CHECK(ranked.first_path_site == 2 && ranked.first_original == 2 && ranked.carrier != plain.carrier);
+    NC_CHECK(ranked.repair_quotes == plain.repair_quotes && ranked.repair_strict == plain.repair_strict);
+    NC_CHECK(ranked.work > plain.work && ranked.repair_work > plain.repair_work);
+    expect_witness(f, guided, {3, 0}, problem);
+
+    stage = "guide-retains-order-on-tied-priorities";
+    const auto same_topology = [&](const graph& a, const graph& b) {
+      const auto x = model_of(f, a), y = model_of(f, b);
+      return same_tree(x, x.ua, y, y.ua);
+    };
+    const site_guidance cases[]{{tied, 2}, {zeros, 2}};
+    for (const auto guide : cases) {
+      graph same;
+      policy.guide = guide;
+      const auto p = run(witness, same, policy);
+      NC_CHECK(p.first_path_site == 1 && p.carrier == plain.carrier && p.first_original == plain.first_original);
+      NC_CHECK(p.guided_paths == (guide.priority(1) ? 2u : 0u));
+      NC_CHECK(p.repair_quotes == plain.repair_quotes && same_topology(same, baseline));
+      expect_witness(f, same, {3, 0}, problem);
+    }
+
+    stage = "guided-repair-cap-keeps-first-verified-edit";
+    policy.guide = {second, 2};
+    policy.repair_limit = ranked.repair_work / 2;
+    graph limited;
+    const auto bounded = run(witness, limited, policy);
+    NC_CHECK(!bounded.completed_menu && bounded.verified && bounded.repair_open == 1);
+    NC_CHECK(!strcmp(bounded.repair_stop, "repair_work_cap") && bounded.repair_work == policy.repair_limit);
+    NC_CHECK(bounded.first_path_site == 2 && bounded.first_original == 2 && bounded.repair_strict == 1);
+    NC_CHECK(same_topology(guided, limited) && fingerprint(witness) == frozen);
+    expect_witness(f, limited, {3, 0}, problem);
+  }
+  {
+    stage = "guide-competing-seed-masks";
+    // Both columns nominate the same path, but want incompatible
+    // clades {b,e} and {b,d}. The second has the smaller atom bitset.
+    auto f = indexed_path_fixture(false);
+    f.reference = "AA";
+    f.states[5] = f.states[7] = "AA";
+    f.states[6] = "CC"; f.states[8] = "AC"; f.states[9] = "CA";
+    graph witness, baseline, guided;
+    prepare(f, witness, owner, {4, 0}, problem);
+    const auto plain = run(witness, baseline, base_policy);
+    auto policy = base_policy;
+    policy.guide = {first, 1};
+    const auto ranked = run(witness, guided, policy);
+    NC_CHECK(plain.first_original == 2 && ranked.first_original == 1);
+    NC_CHECK(ranked.guided_paths == 1 && ranked.guided_seeds == 1 && ranked.repair_seeds == 2);
+    NC_CHECK(ranked.repair_quotes == plain.repair_quotes && ranked.repair_strict == plain.repair_strict);
+    expect_witness(f, baseline, {3, 0}, problem);
+    expect_witness(f, guided, {3, 0}, problem);
+  }
+  {
+    stage = "guide-repeated-column-keeps-all-multiplicities";
+    const auto f = indexed_path_fixture(true);
+    graph witness, guided;
+    prepare(f, witness, owner, {4, 2}, problem);
+    auto policy = base_policy;
+    policy.guide = {second, 2};
+    const auto ranked = run(witness, guided, policy);
+    NC_CHECK(ranked.guided_paths == 1 && ranked.path_nominated == 1 && ranked.first_path_site == 2);
+    NC_CHECK(ranked.guided_seeds == 1 && ranked.repair_seeds == 1 && ranked.first_original == 2);
+    expect_witness(f, guided, {2, 0}, problem);
+  }
+  {
+    stage = "guide-loss-order-preserves-shortlist";
+    const auto f = wide_fixture();
+    graph witness, baseline;
+    prepare(f, witness, owner, {8, 0}, problem);
+    auto policy = base_policy;
+    policy.paths = false;
+    policy.wide = true;
+    const auto plain = run(witness, baseline, policy);
+    NC_CHECK(plain.verified && plain.repair_resolved && plain.total == 7);
+    for (size_t j = 0; j < f.sites(); ++j) {
+      uint32_t values[4]{};
+      values[j] = 1;
+      policy.guide = {values, 4};
+      graph guided;
+      const auto ranked = run(witness, guided, policy);
+      NC_CHECK(ranked.verified && ranked.total == plain.total && ranked.ua == plain.ua);
+      NC_CHECK(ranked.repair_quotes == plain.repair_quotes && ranked.repair_resolved == plain.repair_resolved);
+      NC_CHECK(ranked.repair_strict == plain.repair_strict);
+    }
+  }
+  NC_CHECK(!owner.current() && !output.current());
+}
+
 void pure_controls() {
   const auto data = pure_fixture();
   memory_budget owner{32 * mib}, scratch{32 * mib}, staging{32 * mib}, output{32 * mib}, unused{32 * mib};
@@ -558,11 +690,14 @@ int frozen_repair(int argc, char** argv) {
   const bool paths = !strcmp(scope, "paths");
   const bool portfolio = !strcmp(arm, "portfolio");
   const bool replacement = portfolio || !strcmp(arm, "repair");
-  if (argc < 4 || argc > 7 || strcmp(argv[1], "--frozen-repair") || (!wide && !paths && strcmp(scope, "current")) ||
-      (paths && !replacement) ||
+  uint64_t guide_site{}, path_work{500'000'000};
+  if (argc < 4 || argc > 9 || strcmp(argv[1], "--frozen-repair") || (!wide && !paths && strcmp(scope, "current")) ||
+      (paths && !replacement) || (argc >= 8 && (!replacement || !ogi::parse_decimal_u64(argv[7], guide_site))) ||
+      (argc >= 9 && (!paths || !ogi::parse_decimal_u64(argv[8], path_work) || !path_work || path_work == none)) ||
       (!replacement && strcmp(arm, "pairs")) || rows[0] < '1' || rows[0] > '3' || rows[1]) {
-    fprintf(stderr, "usage: %s --frozen-repair INPUT OUTPUT [current|wide|chains|paths] [pairs|repair|portfolio] [1|2|3]\n"
-                    "       paths requires repair or portfolio\n",
+    fprintf(stderr, "usage: %s --frozen-repair INPUT OUTPUT [current|wide|chains|paths] [pairs|repair|portfolio] [1|2|3]"
+                    " [GUIDE_SITE|0] [PATH_WORK]\n"
+                    "       paths and GUIDE_SITE require repair or portfolio. PATH_WORK requires paths.\n",
             argv[0]);
     return 2;
   }
@@ -579,10 +714,22 @@ int frozen_repair(int argc, char** argv) {
   if (!file.open(argv[2], {.max_input_bytes = gib, .max_spool_bytes = gib}, original, problem) ||
       !load_native(file.view(), limits, source, problem) || !finalize_graph(source, limits, problem) ||
       !validate_semantics(source, limits, problem)) return failure();
-  const pair_policy policy{.deep = true, .rung = 3, .search_work = paths ? 500'000'000u : 120'000'000u,
+  // One manually selected reference coordinate is sufficient to check
+  // ordering in isolation. No proof input is required by this test driver.
+  buffer<uint32_t> priorities{original, true};
+  if (guide_site) {
+    if (guide_site > source.reference_sequence.size || guide_site > __INT32_MAX__) {
+      fprintf(stderr, "guide site outside original reference\n");
+      return 2;
+    }
+    if (!priorities.resize(size_t(guide_site), problem)) return failure();
+    priorities[guide_site - 1] = 1;
+  }
+  const pair_policy policy{.deep = true, .rung = 3, .search_work = paths ? path_work : 120'000'000u,
     .publication_work = 600'000'000'000, .replacement = replacement, .wide = wide,
-    .chains = chains, .repair_only = replacement, .repair_limit = paths ? 400'000'000u : 20'000'000u,
-    .portfolio = portfolio, .loss_rows = uint64_t(rows[0] - '0'), .paths = paths};
+    .chains = chains, .repair_only = replacement, .repair_limit = paths ? path_work - path_work / 5 : 20'000'000u,
+    .portfolio = portfolio, .loss_rows = uint64_t(rows[0] - '0'), .paths = paths,
+    .guide = {priorities.data(), priorities.size()}};
   const fitch_options algorithm{.tile_sites = 64, .max_active_sites = 30000,
     .max_node_site_work = policy.publication_work, .genome_access = fitch_genome_access::stream_bulk,
     .emission = fitch_emission::transition_journal, .max_journal_entries = 10'000'000};
@@ -594,13 +741,18 @@ int frozen_repair(int argc, char** argv) {
          " search=%" PRIu64 " repair=%" PRIu64 " joint=%" PRIu64 " publication=%" PRIu64
          " repair_scopes=%" PRIu64 " repair_quotes=%" PRIu64 " repair_strict=%" PRIu64 " repair_open=%" PRIu64
          " path_joins=%" PRIu64 " path_nominated=%" PRIu64 " path_seed_rows=%" PRIu64 " inspected=%" PRIu64
-         " pair_quotes=%" PRIu64 " tiny_completed=%" PRIu64 " producer_ns=%" PRIu64 "\n",
+         " pair_quotes=%" PRIu64 " tiny_completed=%" PRIu64 " producer_ns=%" PRIu64,
          scope, arm, rows, r.stop, r.incumbent, r.completed_menu, r.verified,
          r.work, r.repair_work, r.portfolio_work, r.publication_work,
          r.repair_scopes, r.repair_quotes, r.repair_strict, r.repair_open,
          r.path_joins, r.path_nominated, r.path_seed_rows, r.depths[0].inspected,
          r.depths[0].pair_quotes, r.depths[0].all_original_scopes_completed, clock_ns() - began);
-  if (!ok) return failure();
+  if (argc >= 8)
+    printf(" guide_site=%" PRIu64 " guided_paths=%" PRIu64 " guided_seeds=%" PRIu64
+           " first_path_site=%" PRIu64 " search_limit=%" PRIu64,
+           guide_site, r.guided_paths, r.guided_seeds, r.first_path_site, policy.search_work);
+  puts("");
+  if (!ok) return argc >= 9 && problem.code == errc::resource_limit ? 3 : failure();
   if (!r.verified) return r.completed_menu ? 0 : 3;
   native_save_metrics saved{};
   if (!save_native_bounded_atomic(candidate, argv[3], gib, scratch, problem, saved)) return failure();
@@ -620,6 +772,7 @@ int main(int argc, char** argv) {
   paid_controls();
   replacement_controls();
   indexed_path_controls();
+  guidance_controls();
   pure_controls();
   puts("plateau producer controls passed");
 }

@@ -1,8 +1,19 @@
 #pragma once
 
+#include <larch3/site_guidance.hpp>
 #include <ogi/io/byte_sink.hpp>
 
 namespace matsen::larch3 {
+
+// Mirrors best_checked after publication, including bounded runs. The exact
+// flag describes the terminal owner chart, which may have a different score.
+struct plateau_outcome {
+  char witness[4096]{};
+  ogi::uint64_t total{}, ua{}, generation{};
+  bool checked{}, exact{}, qualified{};
+  const char* stop{};
+  bool resource_stop{}; // Exit 2 solely due to a resource limit, without a checked witness.
+};
 
 struct plateau_options {
   const char* source{};
@@ -29,6 +40,8 @@ struct plateau_options {
   static constexpr unsigned donor_capacity=6;
   unsigned donor_count{};
   const char* donors[donor_capacity]{}; // Optional TREE or DAG paths borrowed for this call.
+  matsen::site_guidance guide{}; // Borrowed for this call. Used for proposal ordering only.
+  plateau_outcome* outcome{}; // Failure clears the receipt except for resource_stop.
 };
 
 // Argument validation. The output path must be valid UTF-8 for the JSON receipt.

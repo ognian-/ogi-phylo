@@ -1,6 +1,7 @@
 #pragma once
 
 #include <larch3/fitch.hpp>
+#include <larch3/site_guidance.hpp>
 
 namespace matsen::plateau_detail {
 
@@ -61,6 +62,7 @@ struct pair_policy {
   uint64_t loss_rows{1}; // Resolve each of the top 1..3 weighted losses independently.
   bool skip_tiny{}; // Live repair job paired with a separate exact enumeration job.
   bool paths{}; // Separate indexed 3..6-release repair job, debit <=40, width <=48.
+  matsen::site_guidance guide{}; // Ordering only. Zero priority preserves the existing order.
 };
 
 struct pair_rung_report {
@@ -87,6 +89,9 @@ struct pair_report {
   uint64_t portfolio_members{}, portfolio_work{};
   int64_t portfolio_delta{};
   uint64_t path_nominated{}, path_seed_rows{}, path_joins{};
+  // Inspected openings and compiled seed masks with a positive priority.
+  // The first visited opening reports its highest-priority nominating site.
+  uint64_t guided_paths{}, guided_seeds{}, first_path_site{};
   size_t depth_count{};
   pair_rung_report depths[4]{};
 };

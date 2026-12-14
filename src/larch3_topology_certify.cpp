@@ -412,7 +412,8 @@ struct certification_run {
 bool workspace::topology_verify(object_handle source, object_handle witness, const char* source_name,
                                 const char* receipt, uint64_t millis, memory_budget& memory,
                                 topology_bound_meter& work, topology_receipt_verification& report,
-                                error& err) noexcept {
+                                error& err, topology_site_prices* prices) noexcept {
+  if (prices) prices->denominator = 0;
   report = {};
   err = {};
   if (!source_name || !receipt || !*receipt || !work.limit || work.limit == UINT64_MAX || work.used ||
@@ -439,7 +440,7 @@ bool workspace::topology_verify(object_handle source, object_handle witness, con
       (tree && objects_[witness.slot].kind == object_kind::anchored_fragment))
     return fail(err, errc::unsupported, 0, "topology verification requires whole Source and witness objects");
   if (!admission(memory.limit(), false, err)) return false;
-  return verify_topology_receipt_file(*graph, tree, receipt, source_name, nullptr, memory, work, report, err);
+  return verify_topology_receipt_file(*graph, tree, receipt, source_name, nullptr, memory, work, report, err, prices);
 }
 
 bool workspace::topology_certify(object_handle source, object_handle witness, const char* plan_path, uint64_t millis,

@@ -49,6 +49,7 @@ struct topology_certify_report;
 }
 namespace matsen::larch3 {
 struct topology_receipt_verification;
+struct topology_site_prices;
 struct resident_native_enrichment_report;struct resident_native_grammar_price_report;
 struct resident_merger_enrichment_report;
 struct resident_native_chart_part_plan_report;struct resident_native_chart_part_extraction_report;struct resident_native_chart_part_summary_report;
@@ -2396,7 +2397,7 @@ class workspace {
                         topology_certify_report&,error&) noexcept;
   bool topology_verify(object_handle source,object_handle witness,const char* source_name,const char* receipt,
                        uint64_t millis,memory_budget&,topology_bound_meter&,
-                       topology_receipt_verification&,error&) noexcept;
+                       topology_receipt_verification&,error&,topology_site_prices* = nullptr) noexcept;
   // Descriptor-free structural price; no chart/pattern/witness work. Source is
   // borrowed synchronously. Positive finite bounds narrow against workspace
   // graph and native-chart work caps; query uses the held score_bytes limit.

@@ -360,7 +360,8 @@ bool check_structure(const frame& proof, topology_bound_input input, memory_budg
 bool check_weighted(const frame& receipt, topology_bound_input input, const structural_check& structure,
                     memory_budget& memory, topology_bound_meter& work, weighted_check& checked, error& err) noexcept;
 bool check_hybrid(const frame&, topology_bound_input, const structural_check&, const weighted_check&,
-                  memory_budget&, topology_bound_meter&, uint64_t& lower, bool& complete, error&) noexcept;
+                  memory_budget&, topology_bound_meter&, uint64_t& lower, bool& complete, error&,
+                  topology_site_prices*) noexcept;
 bool check_legacy(const frame& receipt, topology_bound_input input, const uint8_t* included, size_t domain,
                    bool target_available, uint64_t target, uint64_t known_floor,
                    memory_budget& memory, topology_bound_meter& work,

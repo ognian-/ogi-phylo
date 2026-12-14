@@ -290,6 +290,67 @@ bool search_geometry(run& phase,const native_context_detail::checked_context_ses
   return true;
 }
 
+// Only the freshly reassigned TREE has one record per scored transition.
+// Accumulate once, including each clade's incoming edge. A transition in a
+// nested cut can steer both cuts. These burdens have no bound semantics.
+bool order_targets(run& phase,const graph& baseline,const buffer<context_target>& plan,
+    buffer<uint64_t>& selected,error& err) noexcept {
+  const auto& guide=phase.options.guide;
+  if(!guide.active()||selected.empty())return true;
+  const auto n=baseline.nodes.size(),count=selected.size();
+  if(count!=plan.size()||count>target_capacity||n>max_nodes||baseline.topological.size()!=n)
+    return fail(err,errc::invalid_graph,count,"regional guide needs a complete target plan and TREE");
+
+  // Precharge initialization, reverse traversal, the checked literal TOTAL
+  // and a quadratic bound on the at-most-64-target stable insertion sort.
+  // If this extra pass would exceed its allowance, use the unmodified plan.
+  const uint64_t fixed=3*n+count*(count+3);
+  if(fixed>phase.options.max_work||phase.expected>phase.options.max_work-fixed)return true;
+  if(!phase.add_work(fixed+phase.expected,err))return false;
+  buffer<uint64_t> burden{phase.memory.query,true};
+  if(!burden.resize(n,err))return false;
+  uint64_t visits{};
+  for(size_t at=n;at;--at){
+    if(!(++visits%1024)&&!phase.joined(err))return false;
+    const auto id=baseline.topological[at-1];
+    if(id==baseline.root)continue;
+    const auto& node=baseline.nodes[id];
+    const auto& edge=baseline.edges[baseline.incoming[node.incoming_begin]];
+    auto& score=burden[id];
+    for(uint64_t j=0;j<edge.mutation_count;++j){
+      if(!(++visits%1024)&&!phase.joined(err))return false;
+      const auto site=baseline.mutations[edge.mutation_begin+j].position;
+      if(!checked_add(score,guide.priority(uint64_t(site)),score))
+        return fail(err,errc::overflow,id,"regional mutation priority overflow");
+    }
+    if(!checked_add(burden[edge.parent],score,burden[edge.parent]))
+      return fail(err,errc::overflow,id,"regional subtree priority overflow");
+  }
+  if(!phase.joined(err))return false;
+
+  // Preserve the planner's coverage prefix and all selected row identities.
+  // Keep the original ranking when guidance has no preference.
+  uint64_t priority[target_capacity]{};
+  for(size_t i=0;i<count;++i){
+    const auto& target=plan[i];
+    if(target.witness_node>=n||target.tension_row!=selected[i])
+      return fail(err,errc::invalid_graph,i,"regional guide lost the selected target identity");
+    const auto score=burden[target.witness_node];
+    phase.result.guided_targets+=score!=0;
+    if(score>phase.result.top_priority)phase.result.top_priority=score;
+    size_t j=i;
+    while(j&&plan[j-1].origin==target.origin&&priority[j-1]<score){
+      priority[j]=priority[j-1];
+      selected[j]=selected[j-1];
+      --j;
+    }
+    priority[j]=score;
+    selected[j]=target.tension_row;
+  }
+  for(size_t i=0;i<count;++i)phase.result.moved_targets+=selected[i]!=plan[i].tension_row;
+  return true;
+}
+
 bool execute(run& phase,const graph& source,const graph& witness,uint64_t expected_ua,error& err) noexcept {
   const auto& options=phase.options;
   auto& memory=phase.memory;
@@ -396,7 +457,7 @@ bool execute(run& phase,const graph& source,const graph& witness,uint64_t expect
   result.selected=selected.size();
   result.status=plateau_region_status::incomplete;
   chart.reset();
-  if(!phase.joined(err))return false;
+  if(!phase.joined(err)||!order_targets(phase,baseline,planned,selected,err))return false;
   if(options.geometry_plan&&!selected.empty()){
     const bool prepared=checked.prepare_shared(err,phase.stop);
     if(!phase.add_work(checked.receipt().observations.work,err)||!prepared||

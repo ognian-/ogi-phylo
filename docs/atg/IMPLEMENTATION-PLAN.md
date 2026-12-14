@@ -1,6 +1,6 @@
 # Larch3 implementation plan for scalable search and global certification
 
-[First implementation](IMPLEMENTATION-RESULTS.md) · [Native phases A and B, replay commands and open work](NATIVE-AB.md)
+[First implementation](IMPLEMENTATION-RESULTS.md) · [Native phases A and B, replay commands and open work](NATIVE-AB.md) · [Phase C, joint steering and trials](NATIVE-C.md)
 
 *Proposed work, 14 December 2026. Starting code at `2b7cf56`, calibration files at `b27ac30`. [Research results](README.md) · [Multi-representation study](continuation.md) · [Native workflows](../../README.public.md)*
 
@@ -204,6 +204,8 @@ For an all-topology cutoff, build a complete cover of cases. Each branch retains
 ## I. Integration, scale and release decisions
 
 ### Integrate without coupling correctness to research code
+
+**Phase C update.** [The native controller and paired trials](NATIVE-C.md) exercise both directions of feedback under a shared deadline. Keep this option experimental. On d4, proof quality depends on the distribution of changes and the work budget. Test the choice between deepening one attempt and pricing another at equal total cost. On Startmat, distinct trees can have identical site costs, so keep topology diversity for donor exchange even when it supplies no new proof order.
 
 Keep `optimize`, `topology_certify` and `topology_verify` independently usable. First integrate them in a benchmark driver. Give the certifier the original observation basis and the best checked literal or verified Source. Attach a new witness only after an exact basis check. Preserve the receipt and its pinned inputs when the optimizer changes generations. Combine independently verified intervals on the same basis by maximum lower and minimum upper. Recheck receipt dependencies when changing input objects. If the endpoints meet, verify in a fresh process before reporting global optimality.
 
