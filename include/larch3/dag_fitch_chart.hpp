@@ -23,6 +23,12 @@ struct dag_fitch_chart_limits {
   // result interrupts a charged operation without withdrawing a closed seed.
   void* interruption_context{};
   bool (*interrupted)(void*) noexcept {};
+  // Opt in to reference-relative rows. Dense storage remains available per
+  // row when packed exceptions would be larger than a full mask vector.
+  bool sparse_profiles{};
+  // Select once at preparation from compressed terminal support and setup
+  // costs. Explicit sparse_profiles takes precedence. Both false forces dense.
+  bool adaptive_profiles{};
 };
 struct dag_fitch_chart_extension_metrics {
   // Lifetime counters share the originally captured chart limits.
@@ -81,6 +87,14 @@ struct dag_fitch_chart_metrics {
   // Explicit independent profile-emission calls do not debit kernel WORK.
   // Cumulative independent work saturates at UINT64_MAX (unknown on overflow).
   uint64_t independent_materialization_work{};
+  // Sparse profiles encode (pattern, mask) in 32 bits. PROFILE_BYTES includes
+  // packed rows, including compressed terminal copies. Sparse join counters
+  // cover products and distinct visited classes, excluding root closure.
+  uint64_t sparse_profile_bytes{},sparse_join_products{},sparse_join_patterns{};
+  uint64_t sparse_to_dense{},dense_to_sparse{},dense_join_products{};
+  // Effective row policy and whether automatic selection was used. Additive
+  // repair keeps both fixed for the lifetime of the prepared observation basis.
+  bool sparse_profiles{},adaptive_profiles{};
 };
 struct dag_fitch_chart_node_metrics {
   // Same SOURCE-qualified subtree domain. Proper-node INSIDE values are local

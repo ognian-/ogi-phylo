@@ -5,7 +5,7 @@
 #include <ogi/io/read_fd.hpp>
 #include <ogi/io/text_output.hpp>
 #include <ogi/parse_decimal_u64.hpp>
-#include <larch3/larch3_plateau.hpp>
+#include "../src/larch3_plateau_cli.hpp"
 #include <larch3/larch3_workspace.hpp>
 
 namespace {
@@ -26,71 +26,16 @@ constexpr char usage[]{
   "  --memory-bytes N  Named graph storage limit, default 512 MiB.\n"
   "  --chart-work N    Exact founder chart work limit.\n"
 };
-constexpr char optimize_usage[]{
-  "usage: larch3 optimize --source TREE.pb --out NEW_DIR [options]\n"
-  "  --threads N             cap SPR parallelism (default: available CPUs, unpinned)\n"
-  "  --cpus A,B,C,D          pin to four CPUs on distinct physical cores\n"
-  "  --no-affinity           run unpinned (the default)\n"
-  "  --memory-mib N          controller memory budget (default 16384)\n"
-  "  --seed N                deterministic selection seed (default 799403361)\n"
-  "  --plateau-spr-seconds N SPR handoff deadline from the start (default 900)\n"
-  "  --seconds N             total optimization budget (default 2400)\n"
-  "  Exit status: 0 qualified plateau, 3 checked bounded result, 2 failure.\n"
-};
-
 int write_usage(io::byte_sink sink,string_view text,int status) noexcept {
   return sink.write(text)&&sink.flush()?status:2;
 }
 
-bool parse_affinity(string_view csv,unsigned (&cpus)[4]) noexcept {
-  size_t first{};
-  for (size_t i=0;i<4;++i) {
-    auto last=first;
-    while(last<csv.size()&&csv[last]!=',')++last;
-    if((i<3)!=(last<csv.size()))return false;
-    uint64_t value{};
-    if(!ogi::parse_decimal_u64({csv.data()+first,last-first},value)||value>__UINT32_MAX__)return false;
-    cpus[i]=unsigned(value);
-    first=last+1;
-  }
-  return true;
-}
-
 int optimize(int argc,char** argv,io::byte_sink output,io::byte_sink diagnostics) noexcept {
+  using namespace larch3::plateau_cli;
   larch3::plateau_options options{};
-  enum class option : unsigned { source,out,cpus,threads,memory,seed,spr,seconds,unknown };
-  constexpr string_view names[]{"--source","--out","--cpus","--threads","--memory-mib","--seed",
-                               "--plateau-spr-seconds","--seconds"};
-  unsigned seen{};
-  for (int i=2;i<argc;++i) {
-    const string_view key{argv[i]};
-    if (key=="--help") return write_usage(output,optimize_usage,0);
-    if (key=="--no-affinity") {
-      if (options.disable_affinity) return write_usage(diagnostics,optimize_usage,2);
-      options.disable_affinity=true;
-      continue;
-    }
-    unsigned index{};
-    while(index<unsigned(option::unknown)&&key!=names[index])++index;
-    if(index==unsigned(option::unknown)||i+1==argc||(seen&(1u<<index)))
-      return write_usage(diagnostics,optimize_usage,2);
-    seen|=1u<<index;
-    auto* value=argv[++i];
-    bool good{};
-    switch(option(index)) {
-      case option::source:options.source=value;good=*value!=0;break;
-      case option::out:options.out=value;good=*value!=0;break;
-      case option::cpus:good=options.explicit_cpu_list=parse_affinity(value,options.cpus);break;
-      case option::threads:good=ogi::parse_decimal_u64(value,options.threads)&&options.threads;break;
-      case option::memory:good=ogi::parse_decimal_u64(value,options.memory_mib);break;
-      case option::seed:good=ogi::parse_decimal_u64(value,options.seed);break;
-      case option::spr:good=ogi::parse_decimal_u64(value,options.spr_seconds);break;
-      case option::seconds:good=ogi::parse_decimal_u64(value,options.seconds);break;
-      case option::unknown:break;
-    }
-    if(!good) return write_usage(diagnostics,optimize_usage,2);
-  }
-  if(!options.source||!options.out)return write_usage(diagnostics,optimize_usage,2);
+  const auto status=parse_optimize(argc,argv,options);
+  if(status==parse_result::help)return write_usage(output,optimize_usage,0);
+  if(status==parse_result::invalid)return write_usage(diagnostics,optimize_usage,2);
   return larch3::optimize_plateau(options,output,diagnostics);
 }
 

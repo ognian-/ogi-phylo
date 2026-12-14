@@ -15,6 +15,20 @@ struct plateau_options {
   ogi::uint64_t seconds{2400};
   bool disable_affinity{};
   ogi::uint64_t threads{}; // Zero uses the available CPU count.
+  // Experimental producers, ordering and chart representation are independent.
+  bool repair{}, wide_releases{}, chain_releases{}, paid_first{}, sparse_chart{};
+  bool paired_seeds{}; // Match regional attempts across different job menus.
+  bool repair_portfolio{}; // Check compatible proposals together.
+  ogi::uint64_t repair_loss_rows{1};
+  bool path_releases{}; // Indexed 3–6 edge paths, requires repair.
+  ogi::uint64_t path_work{500'000'000}; // Includes the four-fifths repair allowance.
+  bool adaptive_chart{}; // Owner and regional charts choose independently, excludes sparse_chart.
+  // Named-clade exchanges use bounded checked SPR and enrichment history.
+  // A zero spr_seconds budget explicitly hands off the exact founder.
+  bool clade_exchange{}, exchange_source{};
+  static constexpr unsigned donor_capacity=6;
+  unsigned donor_count{};
+  const char* donors[donor_capacity]{}; // Optional TREE or DAG paths borrowed for this call.
 };
 
 // Argument validation. The output path must be valid UTF-8 for the JSON receipt.

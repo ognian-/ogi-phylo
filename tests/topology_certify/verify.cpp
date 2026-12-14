@@ -151,6 +151,8 @@ int main() {
   changed = selected;
   changed.at("proof_version=") = '4';
   replay(source,nullptr,changed,invalid);
+  changed.at("proof_version=") = '5';
+  replay(source,nullptr,changed,invalid);
   changed = selected;
   changed.at("topology_certify_choice S ordinal=") = '5';
   replay(source,nullptr,changed,invalid);

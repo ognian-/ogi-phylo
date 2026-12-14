@@ -337,6 +337,15 @@ struct connector_shape {
 
 struct aperture {
   uint64_t carrier{}, first{none}, second{none};
+  uint64_t extra[4]{none, none, none, none};
+  bool released(uint64_t node) const noexcept {
+    if (node == first || node == second) return true;
+    for (auto v : extra) {
+      if (v == none) break;
+      if (node == v) return true;
+    }
+    return false;
+  }
 };
 struct region {
   uint64_t atoms[max_atoms]{};
@@ -349,7 +358,7 @@ bool open(const tree& t, aperture choice, region& out, error& err) noexcept {
   if (count < 2 || count > max_atoms)
     return fail(err, errc::invalid_graph, choice.carrier, "paid carrier width exceeds its connector layout");
   const auto collect = [&](auto&& recurse, uint64_t node) noexcept -> bool {
-    if (node == choice.first || node == choice.second) {
+    if (choice.released(node)) {
       const auto degree = t.degree(node);
       if (degree < 2 || degree > max_atoms)
         return fail(err, errc::invalid_graph, node, "paid released branch exceeds its connector layout");
@@ -364,7 +373,7 @@ bool open(const tree& t, aperture choice, region& out, error& err) noexcept {
   out.old.initialize(out.width);
   uint8_t next{};
   const auto build = [&](auto&& recurse, uint64_t node) noexcept -> uint8_t {
-    if (node != choice.first && node != choice.second) return next++;
+    if (!choice.released(node)) return next++;
     uint8_t children[max_atoms]{};
     const auto count = size_t(t.degree(node));
     for (size_t j = 0; j < count; ++j) children[j] = recurse(recurse, t.child(node, j));
@@ -381,6 +390,8 @@ bool open(const tree& t, aperture choice, region& out, error& err) noexcept {
 // the singleton reference; propagating sparse masks preserves the exact
 // recurrence across arbitrary polytomies and exterior paths.
 struct profile { uint64_t value{}; row_span row{}; bool done{}; };
+struct charge { size_t rank{}; int32_t site{}; };
+struct winner;
 class profiles {
   const tree& tree_;
   meter& work_;
@@ -391,7 +402,7 @@ class profiles {
   buffer<support> support_;
   buffer<int32_t> sites_;
   uint64_t stamp_{};
-  bool fold(profile& output) noexcept {
+  bool fold(profile& output, buffer<charge>* charges = nullptr, size_t rank = 0) noexcept {
     auto& err = work_.problem;
     if (terms_.size() == 1) { output = terms_[0]; return true; }
     ++stamp_;
@@ -424,6 +435,9 @@ class profiles {
         if (counts.modes[b] == best) mask |= bases[b];
       }
       if (!checked_add(value, terms_.size() - best, value)) return fail(err, errc::overflow, site, "plateau profile site score overflows");
+      // Positive inside charge = no state can match every child at this
+      // original. Record the endpoint once, even when it pays several units.
+      if (charges && best < terms_.size() && (!work_.take() || !charges->push({rank, site}, err))) return false;
       if (mask != reference && !masks_.push({site, mask}, err)) return false;
     }
     output = {value, {begin, masks_.size() - begin}, true};
@@ -433,7 +447,7 @@ class profiles {
   profiles(const tree& t, meter& m) noexcept
       : tree_{t}, work_{m}, inside_{t.memory, true}, outside_{t.memory, true}, terms_{t.memory, true}, masks_{t.memory, true},
         pending_{t.memory, true}, support_{t.memory, true}, sites_{t.memory, true} {}
-  bool initialize() noexcept {
+  bool initialize(buffer<charge>* charges = nullptr) noexcept {
     auto& err = work_.problem;
     const auto n = tree_.order.size();
     if (!inside_.resize(n, err) || !outside_.resize(n, err) || !masks_.resize(tree_.leaf_masks.size(), err) ||
@@ -449,7 +463,7 @@ class profiles {
       }
       terms_.clear();
       for (size_t j = 0; j < degree; ++j) if (!terms_.push(inside_[tree_.child(id, j)], err)) return false;
-      if (!fold(inside_[id])) return false;
+      if (!fold(inside_[id], charges, i - 1)) return false;
     }
     const auto complete = inside_[tree_.root];
     uint64_t total = complete.value;
@@ -460,8 +474,19 @@ class profiles {
     if (total != tree_.total) return fail(err, errc::invalid_graph, total, "exact sparse recurrence disagrees with checked TREE TOTAL");
     return work_.take(0);
   }
+  bool joint_price(const buffer<winner>& selected, uint64_t& total) noexcept;
   row_span inside(uint64_t id) const noexcept { return inside_[id].row; }
   const mask_entry& at(size_t index) const noexcept { return masks_[index]; }
+  uint8_t mask_at(row_span row, int32_t site) const noexcept {
+    auto lo = row.begin, hi = lo + row.count;
+    while (lo < hi) {
+      const auto mid = lo + (hi - lo) / 2;
+      if (masks_[mid].site < site) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo < row.begin + row.count && masks_[lo].site == site) return masks_[lo].mask;
+    return tree_.reference(site);
+  }
   bool exterior(uint64_t id, row_span& output) noexcept {
     auto& err = work_.problem;
     pending_.clear();
@@ -605,11 +630,13 @@ class region_pricer {
     eligible = floor_delta < 0;
     return true;
   }
-  bool quote(const connector_shape& layout, int64_t& delta) noexcept {
+  bool quote(const connector_shape& layout, int64_t& delta, uint64_t* loss = nullptr) noexcept {
     delta = 0;
     for (const auto& row : rows) {
       if (!work_.take(layout.atoms)) return false;
-      delta += int64_t(exact_cost(layout, row)) - row.old;
+      const auto change = int64_t(exact_cost(layout, row)) - row.old;
+      delta += change;
+      if (loss && change > 0) *loss += uint64_t(change);
     }
     return true;
   }
@@ -853,6 +880,147 @@ bool for_apertures(const tree& tree, size_t width, size_t opened, Visit&& visit)
   return true;
 }
 
+// Two endpoints in different branches can pay for the same original. Also
+// consider the path from an endpoint to a host paying on its exterior edge.
+// In either case reducing this original to one change could be profitable.
+// These paths are just nominations. The exact all-original quote still pays
+// for every split lost when the whole path is opened.
+constexpr size_t min_path = 3, max_path = 6;
+struct path_end {
+  uint64_t host{}, branch{};
+  size_t rank{};
+  int32_t site{};
+  uint8_t distance{}, width{};
+};
+struct path_hint {
+  // Preorder ranks. Rank zero (the UA) denotes a first endpoint at the
+  // host itself. This also merges the exterior nomination of the same path.
+  size_t first{}, second{};
+  int32_t site{};
+  uint8_t length{}, second_length{};
+};
+
+bool path_seeds(profiles& profiles, meter& work, const region& space, uint64_t host,
+                const path_hint* hints, size_t count, bool& feasible) noexcept {
+  row_span exterior{};
+  if (!profiles.exterior(host, exterior)) return false;
+  for (size_t j = 0; j < count; ++j) {
+    const auto site = hints[j].site;
+    if (j && hints[j - 1].site == site) continue;
+    if (!work.take(1 + space.width)) return false;
+    original_row row{.site = site, .exterior = profiles.mask_at(exterior, site)};
+    for (size_t i = 0; i < space.width; ++i)
+      row.masks[i] = profiles.mask_at(profiles.inside(space.atoms[i]), site);
+    if (hitting_floor(row, space.width) == 1) {
+      feasible = true;
+      return true;
+    }
+  }
+  return true;
+}
+
+template <class Visit>
+bool for_paths(const tree& tree, profiles& profiles, const buffer<charge>& charges,
+               meter& work, pair_report& report, Visit&& visit) noexcept {
+  auto& err = work.problem;
+  buffer<path_end> ends{tree.memory, true};
+  buffer<path_hint> hints{tree.memory, true};
+  for (const auto& charge : charges) {
+    auto host = tree.order[charge.rank];
+    uint64_t branch = none, width = tree.degree(host);
+    for (uint8_t depth = 0; depth <= max_path && host != tree.ua && width <= max_atoms; ++depth) {
+      // Unary interiors are outside the connector language.
+      if (tree.degree(host) < 2) break;
+      if (!work.take() || !ends.push({host, branch, charge.rank, charge.site, depth, uint8_t(width)}, err)) return false;
+      if (depth >= min_path) {
+        row_span exterior{};
+        if (!profiles.exterior(host, exterior)) return false;
+        if (!(profiles.mask_at(profiles.inside(host), charge.site) & profiles.mask_at(exterior, charge.site)) &&
+            !hints.push({0, charge.rank, charge.site, depth, depth}, err)) return false;
+      }
+      branch = host;
+      host = tree.parents[host];
+      width += tree.degree(host) - 1;
+    }
+  }
+  // Use sorted runs rather than a matrix of all node pairs. Charge for
+  // sorting first. Joins within any popular run are separately bounded.
+  const auto charge_sort = [&](size_t n) noexcept {
+    for (auto k = n; k > 1; k = (k + 1) / 2) if (!work.take(n)) return false;
+    return true;
+  };
+  if (!charge_sort(ends.size())) return false;
+  if (ends.size() > 1)
+    ogi::sort(ends.begin(), ends.end(), [](const path_end& a, const path_end& b) noexcept {
+      if (a.host != b.host) return a.host < b.host;
+      if (a.site != b.site) return a.site < b.site;
+      return a.rank < b.rank;
+    });
+  for (size_t i = 0, begin = 0; i < ends.size(); ++i) {
+    if (!work.take()) return false;
+    const auto& b = ends[i];
+    if (ends[begin].host != b.host || ends[begin].site != b.site) begin = i;
+    for (size_t j = begin; j < i; ++j) {
+      if (!work.take()) return false;
+      ++report.path_joins;
+      const auto& a = ends[j];
+      if (a.branch == b.branch) continue; // This is not their lowest common ancestor.
+      const auto length = size_t(a.distance) + b.distance;
+      if (length < min_path || length > max_path || size_t(a.width) + b.width > max_atoms + tree.degree(a.host)) continue;
+      if (!hints.push({a.distance ? a.rank : 0, b.rank, b.site, uint8_t(length), b.distance}, err)) return false;
+    }
+  }
+
+  // All originals nominating an identical aperture share one preparation
+  // and repair. Visit short paths first, then in endpoint discovery order.
+  if (!charge_sort(hints.size())) return false;
+  const auto before = [](const path_hint& a, const path_hint& b, bool by_site) noexcept {
+    if (a.length != b.length) return a.length < b.length;
+    if (a.second != b.second) return a.second < b.second;
+    if (a.second_length != b.second_length) return a.second_length < b.second_length;
+    if (by_site && a.site != b.site) return a.site < b.site;
+    if (a.first != b.first) return a.first < b.first;
+    return a.site < b.site;
+  };
+  if (hints.size() > 1)
+    ogi::sort(hints.begin(), hints.end(), [&](const path_hint& a, const path_hint& b) noexcept { return before(a, b, false); });
+  buffer<row_span> order{tree.memory, true};
+  for (size_t i = 0, next = 0; i < hints.size(); i = next) {
+    const auto& a = hints[i];
+    for (next = i + 1; next < hints.size(); ++next) {
+      const auto& b = hints[next];
+      if (a.length != b.length || a.second != b.second || a.second_length != b.second_length || a.first != b.first) break;
+    }
+    if (!work.take(next - i) || !order.push({i, next - i}, err)) return false;
+  }
+  report.path_nominated = order.size();
+  if (!charge_sort(order.size())) return false;
+  if (order.size() > 1)
+    ogi::sort(order.begin(), order.end(), [&](row_span a, row_span b) noexcept {
+      return before(hints[a.begin], hints[b.begin], true);
+    });
+  for (auto group : order) {
+    const auto& key = hints[group.begin];
+    if (!work.take(key.length)) return false;
+    uint64_t released[max_path]{};
+    auto host = tree.order[key.second];
+    for (size_t i = 0; i < key.second_length; ++i) {
+      released[i] = host;
+      host = tree.parents[host];
+    }
+    auto other = tree.order[key.first];
+    for (size_t i = key.second_length; i < key.length; ++i) {
+      released[i] = other;
+      other = tree.parents[other];
+    }
+    if (key.first && other != host) return fail(err, errc::invalid_graph, host, "inconsistent indexed path");
+    aperture location{host, released[0], released[1]};
+    for (size_t i = 2; i < key.length; ++i) location.extra[i - 2] = released[i];
+    if (!visit(location, &key, group.count)) return false;
+  }
+  return work.take(0);
+}
+
 struct winner {
   aperture location{};
   region space{};
@@ -861,13 +1029,527 @@ struct winner {
   size_t active{};
   uint64_t debit{}, rung{};
   int32_t first_original{}, second_original{};
+  const char* method{};
+  uint64_t loss{}, ordinal{};
 };
+
+// Final operation on the profiles. Strict local deltas share a frozen
+// outside context and need not add, even on disjoint subtrees. Rebuild
+// affected inside replies through the UA before selecting a joint witness.
+bool profiles::joint_price(const buffer<winner>& selected, uint64_t& total) noexcept {
+  auto& err = work_.problem;
+  buffer<uint64_t> dirty{tree_.memory, true};
+  if (!work_.take(tree_.order.size()) || !dirty.resize(tree_.order.size(), err)) return false;
+  for (size_t j = 0; j < selected.size(); ++j) {
+    auto carrier = selected[j].location.carrier;
+    dirty[carrier] = j + 1;
+    for (auto v = tree_.parents[carrier]; v != tree_.ua && !dirty[v]; v = tree_.parents[v])
+      dirty[v] = none;
+  }
+  for (size_t i = tree_.order.size(); i > 1; --i) {
+    const auto id = tree_.order[i - 1];
+    if (!dirty[id]) continue;
+    if (dirty[id] == none) {
+      terms_.clear();
+      for (size_t j = 0; j < tree_.degree(id); ++j)
+        if (!terms_.push(inside_[tree_.child(id, j)], err)) return false;
+      if (!fold(inside_[id])) return false;
+      continue;
+    }
+    const auto& edit = selected[dirty[id] - 1];
+    const auto& shape = edit.shape;
+    profile local[2 * max_atoms - 1]{};
+    for (size_t j = 0; j < shape.atoms; ++j) local[j] = inside_[edit.space.atoms[j]];
+    for (size_t j = shape.atoms; j < shape.nodes; ++j) {
+      terms_.clear();
+      for (size_t k = 0; k < shape.count[j]; ++k)
+        if (!terms_.push(local[shape.children[shape.first[j] + k]], err)) return false;
+      if (!fold(local[j])) return false;
+    }
+    inside_[id] = local[shape.root];
+  }
+  const auto& root = inside_[tree_.root];
+  total = root.value;
+  if (!work_.take(root.row.count)) return false;
+  for (size_t i = 0; i < root.row.count; ++i) {
+    const auto cell = masks_[root.row.begin + i];
+    total += !(cell.mask & tree_.reference(cell.site));
+  }
+  return true;
+}
+
+bool combine(const tree& tree, profiles& contexts, buffer<winner>& offers, buffer<winner>& chosen,
+             meter& work, pair_report& report, winner& best) noexcept {
+  if (offers.size() < 2) return true;
+  auto& err = work.problem;
+  buffer<row_span> ranges{tree.memory, true};
+  if (!work.take(2 * tree.order.size() + offers.size()) || !ranges.resize(tree.order.size(), err)) return false;
+  for (size_t i = 0; i < tree.order.size(); ++i) ranges[tree.order[i]] = {i, 1};
+  for (size_t i = tree.order.size(); i > 1; --i) {
+    const auto id = tree.order[i - 1];
+    ranges[tree.parents[id]].count += ranges[id].count;
+  }
+  ogi::sort(offers.begin(), offers.end(), [](const winner& a, const winner& b) noexcept {
+    if (a.delta != b.delta) return a.delta < b.delta;
+    if (a.loss != b.loss) return a.loss < b.loss;
+    return a.ordinal < b.ordinal;
+  });
+  for (const auto& item : offers) {
+    if (!work.take(1 + chosen.size())) return false;
+    const auto x = ranges[item.location.carrier];
+    bool overlaps{};
+    for (const auto& prior : chosen) {
+      const auto y = ranges[prior.location.carrier];
+      overlaps |= x.begin < y.begin + y.count && y.begin < x.begin + x.count;
+    }
+    if (!overlaps && !chosen.push(item, err)) return false;
+    if (chosen.size() == 8) break;
+  }
+  if (chosen.size() < 2) return true;
+  uint64_t total{};
+  if (!contexts.joint_price(chosen, total)) return false;
+  if (total >= tree.total || tree.total - total <= uint64_t(-best.delta)) return true;
+  if (tree.total - total > uint64_t(__INT64_MAX__))
+    return fail(err, errc::overflow, total, "replacement portfolio delta overflows");
+  report.portfolio_members = chosen.size();
+  report.portfolio_delta = -int64_t(tree.total - total);
+  best = chosen[0];
+  best.method = "replacement_portfolio";
+  best.delta = report.portfolio_delta;
+  return true;
+}
+
+// A clade is a subset of the intact atoms of ONE aperture. Atom numbers
+// uniquely identify named covers only while this aperture remains fixed.
+static_assert(max_atoms < 64);
+using clade = uint64_t;
+unsigned population(clade c) noexcept { return unsigned(__builtin_popcountll(c)); }
+bool laminar(clade a, clade b) noexcept { return !(a & b) || !(a & ~b) || !(b & ~a); }
+
+struct hierarchy {
+  // Singletons are implicit. At most width-1 nontrivial clades can coexist.
+  clade groups[max_atoms - 1]{};
+  size_t count{};
+  bool contains(clade c) const noexcept {
+    for (size_t i = 0; i < count; ++i) if (groups[i] == c) return true;
+    return false;
+  }
+  bool compatible(clade c) const noexcept {
+    for (size_t i = 0; i < count; ++i) if (!laminar(groups[i], c)) return false;
+    return true;
+  }
+  bool add(clade c, error& err) noexcept {
+    if (population(c) < 2 || contains(c)) return true;
+    if (count == max_atoms - 1 || !compatible(c))
+      return fail(err, errc::invalid_graph, c, "replacement produced incompatible atom covers");
+    groups[count++] = c;
+    return true;
+  }
+
+  // Collect the children of each required clade bottom-up. For a concrete
+  // completion, repeatedly combine the two smallest children, breaking ties
+  // by atom bitset. Keep multifurcations for the free-refinement calculation.
+  bool build(size_t width, bool balance, connector_shape& shape, meter& work) noexcept {
+    if (!work.take(width * (count + 1))) return false;
+    const auto smaller = [](clade a, clade b) noexcept {
+      return population(a) != population(b) ? population(a) < population(b) : a < b;
+    };
+    ogi::sort(groups, groups + count, smaller);
+    shape = {};
+    shape.initialize(width);
+    uint8_t forest[max_atoms]{};
+    clade covers[2 * max_atoms - 1]{};
+    for (size_t i = 0; i < width; ++i) {
+      forest[i] = uint8_t(i);
+      covers[i] = clade{1} << i;
+    }
+    size_t live = width;
+    for (size_t i = 0; i < count; ++i) {
+      const auto parent = groups[i];
+      uint8_t children[max_atoms]{};
+      size_t n{}, kept{};
+      for (size_t j = 0; j < live; ++j) {
+        const auto id = forest[j];
+        if (!(covers[id] & ~parent)) children[n++] = id;
+        else forest[kept++] = id;
+      }
+      if (n < 2) return fail(work.problem, errc::invalid_graph, parent, "invalid replacement skeleton");
+      if (balance) {
+        if (!work.take(n * n)) return false;
+        while (n > 1) {
+          for (size_t k = 0; k < 2; ++k)
+            for (size_t j = k + 1; j < n; ++j)
+              if (smaller(covers[children[j]], covers[children[k]])) ogi::swap(children[j], children[k]);
+          if (covers[children[0]] > covers[children[1]]) ogi::swap(children[0], children[1]);
+          const auto id = shape.join(children, 2);
+          covers[id] = covers[children[0]] | covers[children[1]];
+          children[0] = id;
+          children[1] = children[--n];
+        }
+        forest[kept] = children[0];
+      } else {
+        forest[kept] = shape.join(children, n);
+        covers[forest[kept]] = parent;
+      }
+      live = kept + 1;
+    }
+    shape.root = forest[0];
+    return live == 1 || fail(work.problem, errc::invalid_graph, live, "incomplete replacement skeleton");
+  }
+};
+
+void atom_covers(const connector_shape& shape, clade* covers) noexcept {
+  for (size_t i = 0; i < shape.atoms; ++i) covers[i] = clade{1} << i;
+  for (size_t i = shape.atoms; i < shape.nodes; ++i)
+    for (size_t j = 0; j < shape.count[i]; ++j)
+      covers[i] |= covers[shape.children[shape.first[i] + j]];
+}
+
+// Given a mandatory multifurcation, a minimum hitting set of child masks
+// costs |set|-1 changes after free refinement. Every member can be the root.
+// Retain the union for the parent and recover one realizing set on descent.
+struct refinement {
+  uint8_t masks[2 * max_atoms - 1]{};
+  unsigned cost{};
+
+  uint8_t hits(const connector_shape& shape, size_t i, uint8_t required, uint8_t& possible) const noexcept {
+    uint8_t best{};
+    possible = 0;
+    for (uint8_t states = 1; states <= 15; ++states) {
+      if (!(states & required) || (best && bits(states) > bits(best))) continue;
+      size_t j{};
+      while (j < shape.count[i] && (masks[shape.children[shape.first[i] + j]] & states)) ++j;
+      if (j != shape.count[i]) continue;
+      if (!best || bits(states) < bits(best)) {
+        best = states;
+        possible = 0;
+      }
+      possible |= states;
+    }
+    return best;
+  }
+
+  void price(const connector_shape& skeleton, const original_row& row) noexcept {
+    for (size_t i = 0; i < skeleton.atoms; ++i) masks[i] = row.masks[i];
+    for (size_t i = skeleton.atoms; i < skeleton.nodes; ++i)
+      cost += bits(hits(skeleton, i, 15, masks[i])) - 1;
+    cost += !(masks[skeleton.root] & row.exterior);
+  }
+
+  bool realize(const connector_shape& shape, uint8_t exterior, hierarchy& keep, error& err) const noexcept {
+    clade covers[2 * max_atoms - 1]{};
+    atom_covers(shape, covers);
+    uint8_t desired[2 * max_atoms - 1]{};
+    desired[shape.root] = exterior;
+    for (size_t i = shape.nodes; i-- > shape.atoms;) {
+      const auto match = masks[i] & desired[i];
+      const uint8_t root = uint8_t(1u << first_bit(match ? match : masks[i]));
+      uint8_t ignored{};
+      const auto states = hits(shape, i, root, ignored);
+      clade groups[4]{};
+      for (size_t j = 0; j < shape.count[i]; ++j) {
+        const auto child = shape.children[shape.first[i] + j];
+        const unsigned allowed = masks[child] & states;
+        if (!allowed) return fail(err, errc::invalid_graph, i, "replacement lost a refining state");
+        if (allowed & root) desired[child] = root;
+        else {
+          const auto b = first_bit(allowed);
+          desired[child] = bases[b];
+          groups[b] |= covers[child];
+        }
+      }
+      for (auto c : groups) if (!keep.add(c, err)) return false;
+    }
+    return true;
+  }
+};
+
+class replacements {
+  struct seed { clade mask{}; int32_t site{}; };
+  struct term { const original_row* row{}; uint64_t weight{}; };
+  struct request { row_span options{}; uint64_t weight{}; };
+  struct substitute { clade mask{}; unsigned distance{}; };
+  meter& work_;
+  pair_report& report_;
+  region_pricer& price_;
+  winner& best_;
+  buffer<winner>* offers_;
+  uint64_t loss_rows_;
+  buffer<seed> seeds_;
+  buffer<clade> choices_;
+  buffer<term> terms_;
+  buffer<request> demands_;
+  buffer<substitute> alternatives_;
+  buffer<request> requests_;
+  buffer<connector_shape> seen_;
+  hierarchy old_{};
+  const region* space_{};
+  aperture location_{};
+  uint64_t rung_{};
+
+  // With the exterior on the anchor side, all atoms lacking that state
+  // must be on the away side. Every atom there must accept the away state.
+  bool intervals(const original_row& row, uint64_t weight) noexcept {
+    auto& err = work_.problem;
+    const auto width = space_->width;
+    if (!work_.take(4 * width + 12)) return false;
+    clade accepts[4]{};
+    for (size_t i = 0; i < width; ++i)
+      for (size_t b = 0; b < 4; ++b)
+        if (row.masks[i] & bases[b]) accepts[b] |= clade{1} << i;
+    const auto full = (clade{1} << width) - 1;
+    const auto begin = choices_.size();
+    struct interval { clade low{}, high{}; };
+    interval emitted[12]{};
+    size_t count{};
+    for (size_t a = 0; a < 4; ++a) {
+      if (!(row.exterior & bases[a])) continue;
+      const auto required = full ^ accepts[a];
+      for (size_t b = 0; b < 4; ++b) {
+        if (a == b || (required & ~accepts[b])) continue;
+        bool duplicate{};
+        for (size_t j = 0; j < count; ++j)
+          duplicate |= emitted[j].low == required && emitted[j].high == accepts[b];
+        if (duplicate) continue;
+        emitted[count++] = {required, accepts[b]};
+        const auto free = accepts[b] & ~required;
+        // Bound each row even in the presence of many ambiguous atom masks.
+        // An interrupted expansion cannot certify a completed menu.
+        const auto n = clade{1} << population(free);
+        if (n > 4096 - (choices_.size() - begin)) {
+          work_.stop = "repair_interval_cap";
+          return fail(err, errc::resource_limit, row.site, "replacement interval expansion cap");
+        }
+        if (!work_.take(n)) return false;
+        for (auto q = free;; q = (q - 1) & free) {
+          if (!choices_.push(required | q, err)) return false;
+          if (!q) break;
+        }
+      }
+    }
+    if (begin == choices_.size()) return true;
+    ogi::sort(choices_.begin() + begin, choices_.end());
+    size_t end = begin;
+    for (size_t j = begin; j < choices_.size(); ++j)
+      if (end == begin || choices_[j] != choices_[end - 1]) choices_[end++] = choices_[j];
+    while (choices_.size() > end) choices_.pop();
+    if (row.old == 1) return demands_.push({{begin, end - begin}, weight}, err);
+    for (size_t j = begin; j < end; ++j) {
+      const auto mask = choices_[j];
+      if (!work_.take(seeds_.size() + 1)) return false;
+      bool known{};
+      for (const auto& candidate : seeds_) if (candidate.mask == mask) { known = true; break; }
+      if (!known && !seeds_.push({mask, row.site}, err)) return false;
+    }
+    while (choices_.size() > begin) choices_.pop();
+    return true;
+  }
+
+  // Only sites losing their last one-change witness request restoration.
+  // Most constrained first, then higher multiplicity. For a given row
+  // prefer the clade closest to an old witness, rechecking after each edit.
+  bool restore(hierarchy& keep) noexcept {
+    requests_.clear();
+    alternatives_.clear();
+    for (const auto& demand : demands_) {
+      const auto options = demand.options;
+      if (!work_.take(options.count * (keep.count + old_.count))) return false;
+      hierarchy witnesses{};
+      bool satisfied{};
+      for (size_t j = options.begin; j < options.begin + options.count; ++j) {
+        const auto c = choices_[j];
+        if (keep.contains(c)) { satisfied = true; break; }
+        if (old_.contains(c) && !witnesses.add(c, work_.problem)) return false;
+      }
+      if (satisfied) continue;
+      if (!witnesses.count)
+        return fail(work_.problem, errc::invalid_graph, options.begin, "missing old one-change witness");
+      const auto begin = alternatives_.size();
+      for (size_t j = options.begin; j < options.begin + options.count; ++j) {
+        const auto c = choices_[j];
+        if (!keep.compatible(c)) continue;
+        unsigned distance = max_atoms + 1;
+        for (size_t k = 0; k < witnesses.count; ++k) {
+          const auto edits = population(c ^ witnesses.groups[k]);
+          if (edits < distance) distance = edits;
+        }
+        if (!alternatives_.push({c, distance}, work_.problem)) return false;
+      }
+      const auto count = alternatives_.size() - begin;
+      if (!count) continue;
+      ogi::sort(alternatives_.begin() + begin, alternatives_.end(), [](substitute a, substitute b) noexcept {
+        return a.distance != b.distance ? a.distance < b.distance : a.mask < b.mask;
+      });
+      if (!requests_.push({{begin, count}, demand.weight}, work_.problem)) return false;
+    }
+    if (requests_.size() > 1)
+      ogi::sort(requests_.begin(), requests_.end(), [&](request a, request b) noexcept {
+        if (a.options.count != b.options.count) return a.options.count < b.options.count;
+        if (a.weight != b.weight) return a.weight > b.weight;
+        for (size_t j = 0; j < a.options.count; ++j) {
+          const auto x = alternatives_[a.options.begin + j].mask;
+          const auto y = alternatives_[b.options.begin + j].mask;
+          if (x != y) return x < y;
+        }
+        return false;
+      });
+    for (const auto& item : requests_) {
+      const auto options = item.options;
+      if (!work_.take(options.count * keep.count)) return false;
+      clade selected{};
+      for (size_t j = options.begin; j < options.begin + options.count; ++j) {
+        const auto c = alternatives_[j].mask;
+        if (keep.contains(c)) { selected = 0; break; }
+        if (!selected && keep.compatible(c)) selected = c;
+      }
+      if (selected) {
+        if (!keep.add(selected, work_.problem)) return false;
+        ++report_.repair_restored;
+      }
+    }
+    return true;
+  }
+
+  bool grade(const connector_shape& shape, seed a, seed b, const char* method) noexcept {
+    const auto canonical = shape.ordered();
+    for (const auto& prior : seen_) {
+      if (!work_.take()) return false;
+      if (!ogi::magic::memcmp(&canonical, &prior, sizeof(prior))) {
+        ++report_.repair_duplicates;
+        return true;
+      }
+    }
+    if (!seen_.push(canonical, work_.problem)) return false;
+    int64_t delta{};
+    uint64_t loss{};
+    if (!price_.quote(canonical, delta, &loss)) return false;
+    ++report_.repair_quotes;
+    if (delta < 0) {
+      ++report_.repair_strict;
+      const winner item{location_, *space_, canonical, delta, price_.rows.size(), price_.debit, rung_,
+                        a.site, b.site, method, loss, report_.repair_quotes};
+      if (delta < best_.delta) best_ = item;
+      if (offers_ && !offers_->push(item, work_.problem)) return false;
+    }
+    return true;
+  }
+
+  bool attempt(seed a, seed b) noexcept {
+    auto& err = work_.problem;
+    hierarchy keep{};
+    if (!keep.add(a.mask, err) || !keep.add(b.mask, err)) return false;
+    for (size_t i = 0; i < old_.count; ++i)
+      if (keep.compatible(old_.groups[i]) && !keep.add(old_.groups[i], err)) return false;
+    connector_shape balanced{};
+    if (!keep.build(space_->width, true, balanced, work_) || !grade(balanced, a, b, "replacement_direct")) return false;
+    const auto before = keep.count;
+    if (!restore(keep)) return false;
+    if (keep.count != before && (!keep.build(space_->width, true, balanced, work_) ||
+                                !grade(balanced, a, b, "replacement_restore"))) return false;
+
+    connector_shape skeleton{};
+    if (!keep.build(space_->width, false, skeleton, work_)) return false;
+    int64_t lower{};
+    struct loss { const original_row* row{}; uint64_t value{}; refinement reply{}; };
+    loss ranked[3]{};
+    for (const auto& term : terms_) {
+      const auto& row = *term.row;
+      if (!work_.take(15 * skeleton.arcs + space_->width)) return false;
+      refinement reply{};
+      reply.price(skeleton, row);
+      const auto cost = exact_cost(balanced, row);
+      if (cost < reply.cost) return fail(err, errc::invalid_graph, row.site, "replacement refinement floor contradicted");
+      lower += int64_t(term.weight) * (int64_t(reply.cost) - row.old);
+      const auto weighted = term.weight * (cost - reply.cost);
+      for (size_t j = 0; j < loss_rows_; ++j) {
+        if (weighted <= ranked[j].value) continue;
+        for (size_t k = loss_rows_ - 1; k > j; --k) ranked[k] = ranked[k - 1];
+        ranked[j] = {&row, weighted, reply};
+        break;
+      }
+    }
+    if (lower >= 0) return true;
+    for (const auto& chosen : ranked) {
+      if (!chosen.row) break;
+      ++report_.repair_resolved;
+      auto resolved = keep;
+      if (!work_.take(15 * skeleton.arcs + space_->width) ||
+          !chosen.reply.realize(skeleton, chosen.row->exterior, resolved, err) ||
+          !resolved.build(space_->width, true, balanced, work_)) return false;
+      if (exact_cost(balanced, *chosen.row) != chosen.reply.cost)
+        return fail(err, errc::invalid_graph, chosen.row->site, "replacement failed to realize a refining price");
+      if (!grade(balanced, a, b, "replacement_resolve")) return false;
+    }
+    return true;
+  }
+
+ public:
+  replacements(memory_budget& scratch, meter& work, pair_report& report, region_pricer& price, winner& best,
+               buffer<winner>* offers, uint64_t loss_rows) noexcept
+      : work_{work}, report_{report}, price_{price}, best_{best}, offers_{offers}, loss_rows_{loss_rows},
+        seeds_{scratch, true}, choices_{scratch, true},
+        terms_{scratch, true}, demands_{scratch, true}, alternatives_{scratch, true}, requests_{scratch, true},
+        seen_{scratch, true} {}
+
+  bool run(const region& space, aperture location, uint64_t rung) noexcept {
+    ++report_.repair_scopes;
+    old_ = {};
+    space_ = &space;
+    location_ = location;
+    rung_ = rung;
+    seeds_.clear();
+    terms_.clear();
+    demands_.clear();
+    choices_.clear();
+    seen_.clear();
+    clade covers[2 * max_atoms - 1]{};
+    atom_covers(space.old, covers);
+    for (size_t i = space.width; i < space.old.nodes; ++i)
+      if (!old_.add(covers[i], work_.problem)) return false;
+    if (!work_.take(space.width + price_.rows.size())) return false;
+    // Discovery uses weighted, identical mask words. Final grading visits
+    // every original exactly once, including rows constant on refinements.
+    for (const auto& row : price_.rows) {
+      if (row.flat == row.floor) continue;
+      if (!work_.take(space.width + terms_.size())) return false;
+      bool known{};
+      for (auto& term : terms_) {
+        if (term.row->exterior == row.exterior &&
+            !ogi::magic::memcmp(term.row->masks, row.masks, space.width)) {
+          ++term.weight;
+          known = true;
+          break;
+        }
+      }
+      if (!known && !terms_.push({&row, 1}, work_.problem)) return false;
+    }
+    for (const auto& term : terms_)
+      if (term.row->floor == 1 && !intervals(*term.row, term.weight)) return false;
+    report_.repair_seeds += seeds_.size();
+    if (seeds_.size() > 1)
+      ogi::sort(seeds_.begin(), seeds_.end(), [](seed a, seed b) noexcept { return a.mask < b.mask; });
+    for (auto a : seeds_) if (!attempt(a, {})) return false;
+    for (size_t i = 0; i < seeds_.size(); ++i)
+      for (size_t j = i + 1; j < seeds_.size(); ++j) {
+        if (!work_.take()) return false;
+        if (!laminar(seeds_[i].mask, seeds_[j].mask)) continue;
+        ++report_.repair_seed_pairs;
+        if (!attempt(seeds_[i], seeds_[j])) return false;
+      }
+    return true;
+  }
+};
+
 struct row_pair { uint32_t first{}, second{}; };
 
-bool search(const tree& tree, const pair_policy& policy, meter& work, pair_report& report, winner& best) noexcept {
+bool search(const tree& tree, const pair_policy& policy, meter& work, pair_report& report, winner& best,
+            buffer<winner>& chosen) noexcept {
   profiles contexts{tree, work};
-  if (!contexts.initialize()) return false;
+  buffer<charge> charges{tree.memory, true};
+  if (!contexts.initialize(policy.paths ? &charges : nullptr)) return false;
   region_pricer price{tree, contexts, work};
+  buffer<winner> offers{tree.memory, true};
+  replacements repairs{tree.memory, work, report, price, best, policy.portfolio ? &offers : nullptr, policy.loss_rows};
   product_supports products{tree.memory, work};
   binary_layouts binary{tree.memory, work};
   buffer<row_pair> pairs{tree.memory, true};
@@ -879,7 +1561,9 @@ bool search(const tree& tree, const pair_policy& policy, meter& work, pair_repor
   const size_t levels = policy.deep ? 4 : 1;
   for (size_t index = 0; index < levels; ++index) {
     if (policy.rung >= 0 && size_t(policy.rung) != index) continue;
-    const auto rule = rungs[index];
+    auto rule = rungs[index];
+    if (policy.wide) rule.debit = 20;
+    if (policy.paths) rule = {max_atoms, 40, 0, max_path};
     const bool joint = rule.opened == 2;
     auto& level = report.depths[report.depth_count++];
     level.index = index + 1;
@@ -889,15 +1573,34 @@ bool search(const tree& tree, const pair_policy& policy, meter& work, pair_repor
     level.allow_zero_debit = index >= 2;
     level.unbounded_pair_prefix = rule.quota == __SIZE_MAX__;
     level.pairs_per_region = level.unbounded_pair_prefix ? 0 : rule.quota;
-    const auto inspect = [&](aperture location) noexcept {
+    const auto inspect = [&](aperture location, const path_hint* hints = nullptr, size_t count = 0) noexcept {
       if (!work.take()) return false;
       ++level.inspected;
+      if (policy.chains && tree.parents[location.second] != location.first) return true;
       region space{};
       if (!open(tree, location, space, err)) return false;
+      if (hints) {
+        bool feasible{};
+        if (!path_seeds(contexts, work, space, location.carrier, hints, count, feasible)) return false;
+        if (!feasible) return true;
+        ++report.path_seed_rows;
+      }
       if (!price.prepare(space, location, rule.debit)) return false;
       if (!price.eligible || (!price.debit && !level.allow_zero_debit)) return true;
+      if (policy.wide && price.debit <= rungs[index].debit) return true;
+      if (policy.chains) {
+        if (!work.take(price.rows.size())) return false;
+        size_t active{};
+        for (const auto& row : price.rows) active += row.flat > row.floor;
+        if (active > 4) return true;
+      }
+      ++level.eligible_scopes;
       if (joint && space.width <= joint_atoms) {
         const auto needed = joint_work(space.width, price.rows.size());
+        if (policy.skip_tiny && needed <= joint_scope_work) {
+          ++level.tiny_skipped;
+          return true;
+        }
         const auto left = work.limit - work.spent;
         if (needed <= joint_scope_work && left >= 2048 && needed <= left - 2048) {
           ++level.all_original_scopes_started;
@@ -924,6 +1627,26 @@ bool search(const tree& tree, const pair_policy& policy, meter& work, pair_repor
         else ++level.all_original_scopes_over_policy;
       }
       if (joint && location.second == none) return true;
+      if (policy.replacement) {
+        // Nest the compiler allowance inside the job budget. A local
+        // repair cap leaves ordinary paid pairs available on this aperture.
+        const auto began = work.spent, saved = work.limit;
+        const auto remaining = policy.repair_limit - report.repair_work;
+        if (remaining < saved - began) work.limit = began + remaining;
+        const bool complete = repairs.run(space, location, index + 1);
+        work.limit = saved;
+        report.repair_work += work.spent - began;
+        if (!complete) {
+          const auto reason = work.stop ? ogi::string_view{work.stop} : ogi::string_view{};
+          const bool local_cap = remaining < saved - began && reason == "work_cap";
+          if (!local_cap && reason != "repair_interval_cap") return false;
+          ++report.repair_open;
+          report.repair_stop = local_cap ? "repair_work_cap" : "repair_interval_cap";
+          work.stop = nullptr;
+          err = {};
+        }
+        if (policy.repair_only) return true;
+      }
       pairs.clear();
       potential.clear();
       for (size_t i = 0; i < price.rows.size(); ++i) {
@@ -981,16 +1704,31 @@ bool search(const tree& tree, const pair_policy& policy, meter& work, pair_repor
       }
       return true;
     };
-    if ((joint && !for_apertures(tree, joint_atoms, 1, inspect)) ||
-        !for_apertures(tree, rule.width, rule.opened, inspect) || !work.take(0)) {
+    const bool scanned = policy.paths ? for_paths(tree, contexts, charges, work, report, inspect) :
+        ((!joint || policy.wide || policy.skip_tiny || for_apertures(tree, joint_atoms, 1, inspect)) &&
+          for_apertures(tree, rule.width, rule.opened, inspect));
+    if (!scanned || !work.take(0)) {
       level.status = work.stop ? work.stop : err.code == errc::resource_limit ? "search_memory_cap" : "producer_failure";
       return false;
     }
-    if (best.delta < 0) { report.stop = "found_strict_local_quote"; return true; }
+    if (best.delta < 0) {
+      if (policy.portfolio) {
+        const auto began = work.spent;
+        const bool ok = combine(tree, contexts, offers, chosen, work, report, best);
+        report.portfolio_work = work.spent - began;
+        if (!ok) return false;
+      }
+      report.stop = "found_strict_local_quote";
+      return true;
+    }
     if (joint && level.all_original_scopes_deferred) {
       report.stop = level.status = "joint_work_cap";
       return true;
     }
+  }
+  if (report.repair_open) {
+    report.stop = report.repair_stop;
+    return true;
   }
   report.stop = "completed_declared_menu";
   report.completed_menu = true;
@@ -1000,14 +1738,15 @@ bool search(const tree& tree, const pair_policy& policy, meter& work, pair_repor
 bool encode(const winner& best, buffer<layout_node>& layouts, buffer<uint64_t>& children,
             buffer<connector>& connectors, error& err) noexcept {
   const auto& shape = best.shape;
+  const auto base = layouts.size();
   for (size_t i = 0; i < shape.atoms; ++i) if (!layouts.push({.atom = best.space.atoms[i]}, err)) return false;
   for (size_t i = shape.atoms; i < shape.nodes; ++i) {
     const auto first = children.size();
     for (size_t j = 0; j < shape.count[i]; ++j)
-      if (!children.push(shape.children[shape.first[i] + j], err)) return false;
+      if (!children.push(base + shape.children[shape.first[i] + j], err)) return false;
     if (!layouts.push({.first = first, .count = shape.count[i]}, err)) return false;
   }
-  return connectors.push({best.location.carrier, shape.root}, err);
+  return connectors.push({best.location.carrier, base + shape.root}, err);
 }
 } // namespace
 
@@ -1017,6 +1756,10 @@ bool produce_pairs(const graph& witness, graph& output, const load_options& opti
   report = pair_report{};
   err = {};
   if (!policy.search_work || policy.search_work == none || !policy.publication_work || policy.publication_work == none ||
+      (policy.portfolio && !policy.replacement) || (policy.replacement && (!policy.repair_limit || policy.repair_limit == none)) ||
+      !policy.loss_rows || policy.loss_rows > 3 || (policy.skip_tiny && !policy.repair_only) ||
+      (policy.paths && (policy.rung != 3 || policy.wide || !policy.repair_only)) ||
+      (policy.wide && policy.rung != 3) || (policy.chains && !policy.wide) || (policy.repair_only && !policy.replacement) ||
       policy.rung < -1 || policy.rung >= (policy.deep ? 4 : 1) || !options.memory ||
       &scratch == &staging || &scratch == witness.memory || &staging == witness.memory || &scratch == options.memory ||
       &staging == options.memory || witness.memory == options.memory || output.memory || output.finalized)
@@ -1033,7 +1776,8 @@ bool produce_pairs(const graph& witness, graph& output, const load_options& opti
     report.original_columns = witness.reference_sequence.size;
     report.named_observations = basis.named_observations;
   }
-  const bool searched = initial && search(basis, policy, work, report, best);
+  buffer<winner> chosen{scratch, true};
+  const bool searched = initial && search(basis, policy, work, report, best, chosen);
   report.work = work.spent;
   if (!searched) {
     report.stop = work.stop ? work.stop : err.code == errc::resource_limit ? "search_memory_cap" : "producer_failure";
@@ -1044,7 +1788,7 @@ bool produce_pairs(const graph& witness, graph& output, const load_options& opti
   report.carrier = best.location.carrier;
   report.first_original = best.first_original;
   report.second_original = best.second_original;
-  report.method = best.first_original ? "original_column_pair" : "all_active_originals";
+  report.method = best.method ? best.method : best.first_original ? "original_column_pair" : "all_active_originals";
   report.delta = best.delta;
   report.depth = best.rung;
   report.debit = best.debit;
@@ -1054,7 +1798,13 @@ bool produce_pairs(const graph& witness, graph& output, const load_options& opti
   buffer<connector> connectors{scratch, true};
   meter publication{.limit = policy.publication_work, .deadline = policy.deadline_ns, .started = start,
                     .problem = err, .cancellation = cancellation};
-  if (!publication.take(0) || !encode(best, layouts, children, connectors, err) ||
+  const auto encode_selection = [&]() noexcept {
+    if (!report.portfolio_members) return encode(best, layouts, children, connectors, err);
+    for (const auto& edit : chosen)
+      if (!encode(edit, layouts, children, connectors, err)) return false;
+    return true;
+  };
+  if (!publication.take(0) || !encode_selection() ||
       !publish(basis, layouts, children, connectors, output, options, scratch, staging, algorithm, publication, report.total, report.ua)) {
     report.publication_work = publication.spent;
     report.stop = publication.stop && ogi::string_view{publication.stop} == "search_time_cap" ? "verification_time_cap" :

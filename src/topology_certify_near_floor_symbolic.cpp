@@ -1,4 +1,5 @@
 #include "topology_certify_near_floor.hpp"
+#include "topology_certify_near_floor_basis.hpp"
 
 #include "topology_certify_network_catalog.hpp"
 
@@ -378,6 +379,11 @@ class symbolic_search {
   }
 
   bool open() const noexcept { return open_ != 0; }
+
+  cut_basis_request cuts() const noexcept {
+    return {scopes_, outcomes_, scope_count_,
+            {shared_required_.data(), nullptr, shared_required_.size() / words_, 0}};
+  }
 };
 
 } // namespace
@@ -413,8 +419,9 @@ bool check_topology_near_floor(const topology_counted_block& block, size_t width
     slice.families -= report.families;
     slice.edge_sets -= report.edge_sets;
     slice.shapes -= report.shapes;
-    const bool success = visit_topology_near_floor(block, width, checked_floor, score, memory, work, shapes,
-                                                  visit, &search, err, slice);
+    const auto cuts = search.cuts();
+    const bool success = visit_filtered_near_floor(block, width, checked_floor, score, memory, work, shapes,
+                                                  visit, &search, err, slice, limits.cut_basis ? &cuts : nullptr);
     report.catalogue_complete &= shapes.catalogue_complete;
     if (report.catalogue_vertices < shapes.catalogue_vertices) report.catalogue_vertices = shapes.catalogue_vertices;
     report.prefixes += shapes.prefixes;
@@ -422,6 +429,14 @@ bool check_topology_near_floor(const topology_counted_block& block, size_t width
     report.repeated_families += shapes.repeated_families;
     report.edge_sets += shapes.edge_sets;
     report.shapes += shapes.shapes;
+    report.basis_families += shapes.basis_families;
+    if (report.basis_max_unpinned < shapes.basis_max_unpinned)
+      report.basis_max_unpinned = shapes.basis_max_unpinned;
+    report.basis_assignments += shapes.basis_assignments;
+    report.basis_ranks += shapes.basis_ranks;
+    report.basis_vetoes += shapes.basis_vetoes;
+    report.basis_singles += shapes.basis_singles;
+    report.basis_pairs += shapes.basis_pairs;
     report.catalogue_cap = shapes.catalogue_cap;
     if (report.cap == topology_near_floor_cap::none) report.cap = shapes.cap;
     if (!success) return false;

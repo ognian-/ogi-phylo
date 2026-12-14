@@ -1,0 +1,34 @@
+#pragma once
+
+#include "topology_certify_hybrid_math.hpp"
+#include "topology_certify_structure.hpp"
+
+namespace matsen {
+
+enum class hybrid_kind : uint8_t { weight, clause, bridge, incidence };
+
+struct hybrid_primitive {
+  hybrid_kind kind{};
+  // Zero-based weight row, clause or block ordinal in the verified receipt.
+  // For incidence, index is the requested debit and [first,first+count)
+  // identifies all of the charged labels in the supplied label array.
+  uint64_t index{};
+  size_t first{}, count{};
+};
+
+struct hybrid_label {
+  // A genotype is identified by its first occurrence among named ranks,
+  // followed by the fixed reference. Both block and tip are zero based.
+  uint64_t block{}, tip{};
+};
+
+// The caller must have completely replayed both premise banks on input.
+// Only unconditional structural floors may be used for bridge rows.
+// Reconstruct one integer-scaled inequality per term, in supplied order.
+// Failure clears the output. Success confers no bound until packing replay.
+bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank& structure,
+                       const topology_weighted_bank& weights, const hybrid_primitive* terms,
+                       size_t count, const hybrid_label* labels, size_t label_count,
+                       memory_budget&, topology_bound_meter&, hybrid_bank&, error&) noexcept;
+
+} // namespace matsen

@@ -60,6 +60,60 @@ checked bounded result, and code 2 reports failure. `RESULT.json` records
 the CPU budget, affinity mode, stop reason, and paths to the checked artifacts.
 `LEDGER.jsonl` records the worker widths, source admissions, and search stages.
 
+### Experimental optimization options
+
+The command line exposes separate controls for proposing repairs, widening
+the search, scheduling jobs and storing the exact chart. For example, run
+
+```sh
+build/larch3 optimize --source founder.pb --out trial \
+  --repair --repair-portfolio --sparse-chart --paired-seeds
+```
+
+* `--repair` adds a separately metered replacement job after each paid job.
+  It tries to realize a single original column with one change and repair
+  other columns disrupted by that choice. `--repair-loss-rows N` tries one
+  to three displaced demands independently, starting with the largest
+  weighted loss. The default is one.
+* `--repair-portfolio` combines at most eight disjoint strict repairs and
+  checks their joint price before publication. It requires `--repair`.
+* `--wide-releases` adds a two-edge pass with flattening cost increases
+  of 9 through 20. Use `--chain-releases` for the subset of nested releases
+  with at most four potential pair rows. Choose one of these flags.
+* `--path-releases` adds an indexed search for three to six edges on a
+  path between changes at the same original site. It requires `--repair`.
+  `--path-work N` controls the path pass (default 500,000,000 work units).
+  Its repair subtask can use up to four fifths of this allowance.
+* `--clade-exchange` keeps a bounded set of checked candidates, including
+  ties. It tries combining choices at equal named clades. Only a whole
+  tree with independently checked assignments can enter the live owner.
+  Supply up to six additional trees or DAGs with repeated `--donor PATH`
+  and optionally include the current DAG with `--exchange-source`.
+  These inputs must agree on named observations and reference.
+  `--plateau-spr-seconds 0` skips the initial SPR phase in this mode.
+* `--paid-first` runs paid depths zero and one and the optional indexed
+  path pass before the regional job.
+  For a matched comparison, pass `--paired-seeds` to **both** policies.
+  This ties regional seeds to the regional attempt count.
+* `--sparse-chart` stores differences from reference masks in the owner
+  and regional charts. It can reduce memory and work on sparse inputs. Dense and
+  small inputs can pay extra indexing costs.
+* `--adaptive-chart` selects dense or sparse storage from the observed
+  terminal occupancy and estimated memory costs. Use either this option
+  or `--sparse-chart`. Dense storage remains the default.
+
+To try donor exchange immediately with a saved founder and two donors, run
+
+```sh
+build/larch3 optimize --source founder.pb --out exchange-run \
+  --clade-exchange --donor second.pb --donor third.pb \
+  --plateau-spr-seconds 0 --adaptive-chart \
+  --repair --repair-portfolio --path-releases
+```
+
+These options are off by default. A qualified plateau covers the selected
+finite menu. Check the job receipts for skipped, incomplete and capped work.
+
 ## Prepare a founder
 
 Import an UShER MAT with its reference in the REPL. Both files may be gzip
@@ -117,6 +171,27 @@ Use positive finite integers for `WORK`, `BYTES`, and the optional deadline
 and which endpoints are available. Replay reports `verified` when the saved
 endpoints have been checked, `unresolved` when verification leaves an
 endpoint outstanding, and `invalid` for malformed or incompatible evidence.
+
+Large Sources with a completed complementary partition can spend remaining
+work on nested Hamming shells and disjoint site conflicts. The search tries
+moving sites in both directions. Each complete partition supplies a separate
+lower bound, and the strongest completed bound survives interruption.
+Version 4 receipts include the selected coordinates, conflict groups and
+shell radius. The verifier reconstructs distances and rechecks every group
+from the original observations. Versions 1 through 3 remain replayable.
+Allow extra time for the quadratic scan over distinct projected genomes.
+
+On eligible smaller inputs, automatic certification also keeps competing
+block widths through metric pricing. The ordinary structural proof is
+sealed before the extra search. A better partition can replace it.
+
+Version 5 receipts extend a structural proof with a proposed combination
+of weighted site inequalities, structural clauses, block and genotype
+occurrence costs, integer cuts and optional modular evidence. The same
+`topology_verify` command reconstructs these rows from checked premises,
+tests the shared capacities and recomputes the bound with exact arithmetic.
+The verifier requires only the receipt and its pinned inputs. The proposal
+search and conversion to this format are separate research tools.
 
 ## License
 

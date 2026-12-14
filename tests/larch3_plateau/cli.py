@@ -1,13 +1,12 @@
-#!/usr/bin/env python3
 """Exercise the native optimizer with no tools or interpreter on its PATH."""
 
 import argparse
 import gzip
 import json
 import os
-from pathlib import Path
 import subprocess
 import tempfile
+from pathlib import Path
 
 
 def require(condition, message):
@@ -17,7 +16,7 @@ def require(condition, message):
 
 def invoke(executable, args, directory, expected, *, timeout=10):
     command = [executable, *args]
-    result = subprocess.run(command, cwd=directory, text=True, capture_output=True,
+    result = subprocess.run(command, cwd=directory, text=True, capture_output=True, check=False,
                             stdin=subprocess.DEVNULL, timeout=timeout,
                             env=os.environ | {"PATH": str(directory / "empty-path")})
     accepted = (expected,) if isinstance(expected, int) else expected
@@ -59,6 +58,11 @@ def argument_checks(executable, directory):
     help_result = invoke(executable, ["optimize", "--help"], directory, 0)
     require("--plateau-spr-seconds" in help_result.stdout and "--threads" in help_result.stdout,
             "optimizer CLI help missing")
+    switches = ["--sparse-chart", "--adaptive-chart", "--paid-first", "--paired-seeds", "--repair",
+                "--path-releases", "--clade-exchange", "--exchange-source",
+                "--repair-portfolio", "--wide-releases", "--chain-releases"]
+    require(all(flag in help_result.stdout for flag in [*switches, "--repair-loss-rows", "--path-work", "--donor"]),
+            "optimizer experiment help missing")
     source = directory / "missing.pb"
     output = directory / "unchecked"
     command = ["optimize", "--source", source, "--out", output]
@@ -66,7 +70,20 @@ def argument_checks(executable, directory):
                     ["--threads", "0"], ["--threads", "-1"], ["--threads", "18446744073709551616"],
                     ["--threads", "2", "--threads", "3"], ["--threads", "2", "--cpus", "0,2,4,6"],
                     ["--memory-mib", "1023"], ["--plateau-spr-seconds", "9"],
-                    ["--seconds", "18446744073709551616"], ["--out", output]):
+                    ["--seconds", "18446744073709551616"], ["--out", output],
+                    ["--wide-releases", "--chain-releases"], ["--repair-portfolio"],
+                    ["--sparse-chart", "--adaptive-chart"], ["--path-releases"], ["--exchange-source"],
+                    ["--path-work", "500000000"], ["--repair", "--path-releases", "--path-work", "0"],
+                    ["--repair", "--path-releases", "--path-work", "18446744073709551615"],
+                    ["--repair", "--path-releases", "--path-work", "3", "--path-work", "4"],
+                    ["--donor", source], ["--clade-exchange", "--donor"],
+                    ["--clade-exchange", "--donor", source, "--donor", source],
+                    ["--clade-exchange", *[v for i in range(7) for v in ("--donor", str(i))]],
+                    ["--plateau-spr-seconds", "0"], ["--clade-exchange", "--plateau-spr-seconds", "1"],
+                    ["--repair-loss-rows", "1"], ["--repair", "--repair-loss-rows", "0"],
+                    ["--repair", "--repair-loss-rows", "4"],
+                    ["--repair", "--repair-loss-rows", "2", "--repair-loss-rows", "3"],
+                    *([flag, flag] for flag in switches)):
         invoke(executable, [*command, *invalid], directory, 2)
         require(not output.exists(), f"rejected CLI option created output: {invalid}")
 
@@ -119,7 +136,7 @@ def verify_tree(oracle, directory, tree, total, ua, retained=None):
         require("source_member=1" in checked, checked)
 
 
-def check_complete(oracle, directory, output, result, ledger):
+def check_complete(oracle, directory, output, result, ledger, *, experimental=False):
     require(result["status"] == "checked" and result["plateau"]["status"] == "qualified",
             f"completed CLI did not report a verified menu plateau: {result}")
     require(result["terminal_chart_exact"], "terminal witness has no exact Source chart")
@@ -151,7 +168,32 @@ def check_complete(oracle, directory, output, result, ledger):
     start = rounds[-2] + 1 if len(rounds) > 1 else 0
     jobs = [(row["kind"], row["depth"]) for row in ledger[start:rounds[-1]]
             if row["event"] == "enrichment-job" and row["generation"] == last["end_generation"] and row["complete"]]
-    require(jobs == [("pure", 0), ("regional", 0), ("paid", 0), ("paid", 1), ("paid", 2), ("paid", 3)],
+    regions = [row for row in ledger[start:rounds[-1]] if row.get("kind") == "regional"]
+    require(any(r["effective_sparse_chart"] == experimental and not r["adaptive_chart"]
+                and r["chart_stop"] == 0 and r["chart_work"] > 0 for r in regions),
+            "regional chart did not respect the selected dense or forced sparse profile mode")
+    expected = [("pure", 0), ("regional", 0), ("paid", 0), ("paid", 1), ("paid", 2), ("paid", 3)]
+    if experimental:
+        expected = [("pure", 0), ("paid", 0), ("repair", 0), ("paid", 1), ("repair", 1),
+                    ("regional", 0), ("paid", 2), ("repair", 2), ("paid", 3), ("repair", 3),
+                    ("paid", 3), ("repair", 3), ("exchange", 0)]
+        reports = [r for r in ledger[start:rounds[-1]] if r["event"] == "enrichment-job"]
+        require(all(r["wide"] and r["chains"] for r in reports[-3:-1]), "chain pass missing")
+        require(all(not r.get("wide") for r in reports[:-3]), "ordinary paid pass widened")
+        require(reports[-1]["verified"] and reports[-1]["exchange_inputs"] >= 2,
+                "live Source and current witness were not exchanged")
+        donors = [r for r in ledger if r["event"] == "spr-donor"]
+        require(result["handoff"]["spr_donors"] == len(donors) <= 4 and
+                result["handoff"]["spr_donor_work"] > 0 and not result["handoff"]["spr_donor_open"],
+                "checked SPR history exceeds its cap or did not complete")
+        for donor in donors:
+            verify_tree(oracle, directory, Path(donor["path"]), donor["TOTAL"], donor["actual_UA"])
+        require(all(not r["tiny_solves"] and not r["pair_quotes"] for r in reports
+                    if r["kind"] == "repair"), "repair job repeated the paid menu")
+        require(all(r["repair_work"] <= r["work"] and not r["repair_open"] for r in reports
+                    if r["kind"] == "repair"), "repair job not fully metered")
+        require(any(r.get("regional_seed") for r in reports), "regional seed missing")
+    require(jobs == expected,
             f"completed generation skipped or repeated a registered producer: {jobs}")
 
 
@@ -196,10 +238,72 @@ def write_fixtures(oracle, directory):
     return fixtures[2], fixtures[5]
 
 
+def check_exchange(executable, oracle, directory, founder, dag):
+    output = directory / "direct-exchange"
+    args = optimize_arguments(founder, output, None, 0, 60, threads=1)
+    args += ["--adaptive-chart", "--clade-exchange", "--exchange-source", "--donor", dag,
+             "--donor", directory / "source1.pb", "--repair", "--path-releases", "--path-work", "10000000",
+             "--repair-portfolio", "--paid-first"]
+    invoke(executable, args, directory, 0, timeout=70)
+    result, ledger = read_receipts(output)
+    settings = result["settings"]
+    require(settings["clade_exchange"] and settings["exchange_source"] and settings["adaptive_chart"]
+            and settings["path_releases"] and settings["path_work"] == 10_000_000 and not settings["sparse_chart"]
+            and settings["donors"] == [str(dag), str(directory / "source1.pb")],
+            f"missing exchange policy: {settings}")
+    require(result["handoff"]["reason"] == "direct_handoff" and result["handoff"]["checked"] == 0
+            and not any(r["event"] == "spr-worker" for r in ledger), "unexpected SPR on direct handoff")
+    require((output / "donor-000000.pb").read_bytes() == dag.read_bytes(), "input donor changed")
+    jobs = [r for r in ledger if r["event"] == "enrichment-job"]
+    require(any(j["kind"] == "regional" and j["adaptive_chart"] and not j["effective_sparse_chart"]
+                and j["chart_stop"] == 0 and j["chart_work"] > 0 for j in jobs),
+            "regional chart did not independently select a dense profile for the tiny fixture")
+    first = jobs[0]
+    require(first["kind"] == "exchange" and first["exchange_inputs"] == 4 and first["verified"]
+            and first["input_TOTAL"] == 5 and first["offered_TOTAL"] <= 3 and first["work"] > 0,
+            f"external exchange failed to produce a checked improvement: {first}")
+    first_candidate = Path(next(r["output"] for r in ledger if r["event"] == "exchange-inputs"))
+    verify_tree(oracle, directory, first_candidate, first["offered_TOTAL"], first["offered_UA"])
+    require(any(j["kind"] == "paths" and j["complete"] and "path_nominated" in j
+                and j["repair_work"] <= j["work"] <= settings["path_work"] and j["pair_quotes"] == 0 for j in jobs),
+            "indexed path pass missing or not metered")
+    kinds = [j["kind"] for j in jobs]
+    require(kinds.index("paths") < kinds.index("regional"),
+            "paid-first left the indexed path pass behind regional search")
+    require(all("chart_combinations" in r and "chart_work" in r and r["settled"]
+                for r in ledger if r["event"] == "enrichment-offer"), "missing settlement checks")
+    last = [r for r in ledger if r["event"] == "plateau-enrichment-round"][-1]
+    require(last["menu_complete"] and last["start_generation"] == last["end_generation"]
+            and last["start_TOTAL"] == last["end_TOTAL"], "missing final unchanged exchange round")
+    score = result["terminal_chart"]["score"]
+    verify_tree(oracle, directory, output / "witness.pb", score["TOTAL"], score["actual_UA"], output / "source.pb")
+
+    wrong = directory / "changed.pb"
+    rejected = directory / "incompatible-donor"
+    args = optimize_arguments(founder, rejected, None, 0, 30, threads=1)
+    invoke(executable, [*args, "--clade-exchange", "--donor", dag, "--donor", wrong], directory, 2)
+    failed, rows = read_receipts(rejected)
+    require(failed["status"] == "failed" and failed["best_checked"]["score"]["TOTAL"] == 5
+            and not any(r["event"] == "enrichment-offer" for r in rows),
+            "an exchange with mismatched observations affected the retained owner")
+
+    limited = directory / "capped-path"
+    args = optimize_arguments(founder, limited, None, 0, 60, threads=1)
+    invoke(executable, [*args, "--clade-exchange", "--donor", dag, "--repair",
+                        "--path-releases", "--path-work", "1"], directory, 3)
+    bounded, rows = read_receipts(limited)
+    require(bounded["plateau"]["status"] == "unresolved" and bounded["terminal_chart_exact"]
+            and bounded["best_checked"]["score"]["TOTAL"] <= 3,
+            "capped paths lost the admitted tree or incorrectly qualified")
+    require(any(r.get("kind") == "paths" and not r["complete"] and r["work"] <= 1 for r in rows),
+            "capped path job missing")
+
+
 def run_checks(executable, oracle, directory, cpus):
     dag, founder = write_fixtures(oracle, directory)
     founder_bytes = founder.read_bytes()
     verify_tree(oracle, directory, founder, 5, 0)
+    check_exchange(executable, oracle, directory, founder, dag)
 
     existing = directory / "existing"
     existing.mkdir()
@@ -228,6 +332,18 @@ def run_checks(executable, oracle, directory, cpus):
     require(settings["threads"] == 4 and settings["affinity"] == "pinned" and settings["cpus"] == cpus,
             f"explicit four-core run changed its CPU placement: {settings}")
     check_complete(oracle, directory, output, result, ledger)
+    trial = directory / "experimental"
+    args = optimize_arguments(founder, trial, cpus, 24, 60)
+    args += ["--repair", "--repair-portfolio", "--repair-loss-rows", "3", "--chain-releases",
+             "--paid-first", "--paired-seeds", "--sparse-chart", "--clade-exchange", "--exchange-source"]
+    invoke(executable, args, directory, 0, timeout=75)
+    result, ledger = read_receipts(trial)
+    settings = result["settings"]
+    require(all(settings[key] for key in ("repair", "repair_portfolio", "paired_seeds", "paid_first",
+                                         "sparse_chart", "chain_releases", "clade_exchange", "exchange_source")) and
+            settings["repair_loss_rows"] == 3 and not settings["wide_releases"],
+            f"missing experimental settings: {settings}")
+    check_complete(oracle, directory, trial, result, ledger, experimental=True)
     check_bounded(executable, oracle, directory, founder, cpus)
     require(founder.read_bytes() == founder_bytes, "native optimizer changed founder bytes")
 

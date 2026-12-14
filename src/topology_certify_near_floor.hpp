@@ -8,6 +8,9 @@ struct topology_near_floor_limits {
   topology_network_limits catalogue{35'000, 250'000, 20'000, 12, 10, 50'000};
   size_t vertices{256}, families{20'000}, edge_sets{2'500'000}, shapes{400'000};
   size_t factor_rows{80'000}, scopes{64}, dpll_states{4096};
+  // Test one or two required cuts on each occurrence graph before
+  // generating its spanning trees. The unfiltered visitor is unchanged.
+  bool cut_basis{};
 };
 
 enum class topology_near_floor_cap : uint8_t {
@@ -20,6 +23,8 @@ struct topology_near_floor_report {
   size_t catalogue_vertices{}, prefixes{}, families{}, edge_sets{}, shapes{};
   size_t repeated_families{}, symbolic_states{}, shared_vetoes{}, scoped_checks{};
   bool catalogue_complete{}, complete{}, retained{};
+  size_t basis_families{}, basis_max_unpinned{}, basis_assignments{}, basis_ranks{};
+  size_t basis_vetoes{}, basis_singles{}, basis_pairs{};
 };
 
 // Views are valid only during the call to the visitor. The named masks have

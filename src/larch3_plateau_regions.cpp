@@ -311,14 +311,23 @@ bool execute(run& phase,const graph& source,const graph& witness,uint64_t expect
   dag_fitch_chart_metrics charted{};
   const dag_fitch_chart_limits chart_limits{.max_work=options.max_work,
     .max_combinations=1000000,.max_states=1000000,.max_patterns=1000000,
-    .max_nodes=max_nodes,.max_edges=max_edges,.cancellation=phase.stop};
+    .max_nodes=max_nodes,.max_edges=max_edges,.cancellation=phase.stop,
+    .sparse_profiles=options.sparse_profiles,.adaptive_profiles=options.adaptive_profiles};
+  const auto record_chart=[&]() noexcept {
+    result.sparse_profiles=charted.sparse_profiles;
+    result.adaptive_profiles=charted.adaptive_profiles;
+    result.chart_stop=unsigned(charted.stop);
+    result.chart_work=charted.work;
+  };
   const bool initialized=chart.initialize(basis,basis,memory.chart,memory.scratch,chart_limits,charted,err);
   if(!initialized||!charted.initialized){
+    record_chart();
     if(!phase.add_work(charted.work,err)||!initialized)return false;
     return fail(err,errc::resource_limit,0,"regional chart basis did not initialize");
   }
   const bool solved=options.geometry_plan?chart.seed_witness(memory.scratch,charted,err,phase.stop):
     chart.solve(memory.scratch,charted,err,phase.stop);
+  record_chart();
   if(!solved||!charted.pattern_descriptors_ready||!charted.witness_available||
      (!options.geometry_plan&&(!charted.completed||!charted.optimal||!charted.relaxation_complete))){
     if(!phase.add_work(charted.work,err)||!solved)return false;

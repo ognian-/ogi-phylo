@@ -1,0 +1,373 @@
+#include "topology_certify_hybrid_rows.hpp"
+
+#include <ogi/fallible_sort_u64.hpp>
+
+namespace matsen {
+namespace {
+
+// Preserve the *least* common denominator of each row. Clearing a raw,
+// unreduced fraction differently would change a subsequent integer cut.
+bool common_denominator(topology_weight_fraction value, uint64_t& d,
+                        topology_bound_meter& work, error& err) noexcept {
+  if (!value.denominator) return fail(err, errc::malformed, 0, "zero hybrid denominator");
+  const auto reduce = [&](uint64_t a, uint64_t& b) noexcept {
+    auto x = b;
+    while (x) {
+      if (!work.take()) return false;
+      const auto rest = a % x;
+      a = x;
+      x = rest;
+    }
+    b /= a;
+    return true;
+  };
+  auto factor = value.denominator;
+  if (!reduce(value.numerator, factor) || !reduce(d, factor)) return false;
+  return checked_mul(d, factor, d) || fail(err, errc::overflow, 0, "hybrid row denominator overflows");
+}
+
+bool scaled(topology_weight_fraction value, uint64_t d, uint64_t& result, error& err) noexcept {
+  // common_denominator already checked positivity and exact divisibility.
+  const auto n = __uint128_t{value.numerator} * d / value.denominator;
+  if (n > UINT64_MAX) return fail(err, errc::overflow, 0, "hybrid integer coefficient overflows");
+  result = uint64_t(n);
+  return true;
+}
+
+// The transpose of the one-hot incidence matrix is stored as packed rows.
+// Deduplicate *before* elimination. Repeated observations of one tuple
+// supply a single column and cannot create extra dependencies.
+bool check_nullity(buffer<uint64_t>& matrix, buffer<uint64_t>& order, size_t width,
+                    uint64_t debit, memory_budget& memory, topology_bound_meter& work,
+                    error& err) noexcept {
+  if (order.size() <= debit)
+    return fail(err, errc::malformed, debit, "insufficient hybrid incidence tuples");
+  const size_t words = (width - 1) / 64 + 1;
+  struct compare_rows {
+    const uint64_t* matrix;
+    size_t words;
+    topology_bound_meter& work;
+  } ctx{matrix.data(), words, work};
+  const auto compare = [](void* raw, uint64_t a, uint64_t b, int& cmp) noexcept {
+    auto& c = *static_cast<compare_rows*>(raw);
+    for (size_t w = 0; w < c.words; ++w) {
+      if (!c.work.take()) return false;
+      const auto x = c.matrix[a * c.words + w], y = c.matrix[b * c.words + w];
+      if (x != y) { cmp = x < y ? -1 : 1; return true; }
+    }
+    cmp = 0;
+    return true;
+  };
+  const auto charge = [](void* raw, ogi::u64_sort_swap_kind) noexcept {
+    return static_cast<topology_bound_meter*>(raw)->take();
+  };
+  if (!ogi::controlled_fallible_sort_u64(order.data(), order.size(), compare, &ctx,
+                                         {&work, charge})) return false;
+  size_t distinct{};
+  for (const auto id : order) {
+    int cmp{};
+    if (distinct && !compare(&ctx, order[distinct - 1], id, cmp)) return false;
+    if (!distinct || cmp) order[distinct++] = id;
+  }
+  buffer<size_t> pivot{memory, true};
+  if (!work.take(width) || !pivot.resize(width, err)) return false;
+  uint64_t dependent{};
+  for (size_t i = 0; i < distinct; ++i) {
+    auto* bits = matrix.data() + order[i] * words;
+    size_t w{};
+    while (w < words) {
+      if (!work.take()) return false;
+      if (!bits[w]) { ++w; continue; }
+      auto& slot = pivot[64 * w + unsigned(__builtin_ctzll(bits[w]))];
+      if (!slot) { slot = i + 1; break; }
+      const auto* basis = matrix.data() + order[slot - 1] * words;
+      if (!work.take(words - w)) return false;
+      for (size_t k = w; k < words; ++k) bits[k] ^= basis[k];
+    }
+    if (w == words && ++dependent >= debit) return true;
+  }
+  return fail(err, errc::malformed, debit, "hybrid incidence debit exceeds binary nullity");
+}
+
+struct block_info {
+  uint64_t excess{};
+  size_t first{}, projection{SIZE_MAX};
+  bool touched{};
+};
+struct genotype {
+  size_t column{}, first_tip{};
+};
+
+struct row_builder {
+  topology_bound_input input;
+  const topology_structure_bank& structure;
+  const topology_weighted_bank& weights;
+  memory_budget& memory;
+  topology_bound_meter& work;
+  error& err;
+  hybrid_bank& out;
+  buffer<block_info> blocks{memory, true};
+  buffer<genotype> tips{memory, true};
+
+  bool prepare() noexcept {
+    // Reconstruct the baseline even in a structural-only receipt. This
+    // also checks the sparse ranks and all concrete alleles before packing.
+    topology_weighted_bank basis{memory};
+    if (!initialize_topology_weighted(input, basis, memory, work, err)) return false;
+    out.sites = out.columns = input.sites;
+    out.base = basis.baseline;
+    if (!weights.rows.empty() &&
+        (!weights.initialized || weights.basis.columns != input.columns ||
+         weights.basis.sites != input.sites || weights.basis.leaves != input.leaves ||
+         weights.baseline != out.base))
+      return fail(err, errc::malformed, 0, "hybrid weighted premise has a different basis");
+    if (structure.blocks.empty()) return true;
+    if (!structure.available)
+      return fail(err, errc::malformed, 0, "hybrid structural premises unavailable");
+    buffer<uint8_t> owner{memory, true};
+    if (!work.take(input.sites) || !owner.resize(input.sites, err) ||
+        !work.take(structure.blocks.size()) || !blocks.resize(structure.blocks.size(), err))
+      return false;
+    uint64_t total{};
+    for (size_t i = 0; i < blocks.size(); ++i) {
+      const auto& row = structure.blocks[i];
+      const auto& block = row.block;
+      if (!block.count || block.count > topology_projected_block::capacity ||
+          !row.distinct || row.distinct > input.leaves + 1)
+        return fail(err, errc::malformed, i, "invalid hybrid structural block");
+      uint64_t baseline{};
+      if (!work.take(block.count)) return false;
+      for (size_t j = 0; j < block.count; ++j) {
+        const auto s = block.sites[j];
+        if (!s || s > input.sites || owner[s - 1])
+          return fail(err, errc::malformed, s, "invalid or overlapping hybrid structural ownership");
+        owner[s - 1] = 1;
+        baseline += basis.singleton[s - 1];
+      }
+      if (row.lower < baseline || !checked_add(total, row.lower, total))
+        return fail(err, errc::malformed, i, "invalid hybrid structural floor");
+      blocks[i].excess = row.lower - baseline;
+      blocks[i].first = out.columns;
+      if (row.distinct > SIZE_MAX - out.columns)
+        return fail(err, errc::overflow, i, "hybrid occurrence extent overflows");
+      out.columns += size_t(row.distinct);
+    }
+    return total == structure.intrinsic ||
+           fail(err, errc::malformed, 0, "hybrid structural aggregate differs");
+  }
+
+  // Pack at most 32 concrete states in two bits each. Relabel the
+  // reference as zero independently in each lane. The final rank is UA.
+  // The lookup always compares the entire word, including on collisions.
+  bool project(size_t i) noexcept {
+    auto& info = blocks[i];
+    if (info.projection != SIZE_MAX) return true;
+    const auto& row = structure.blocks[i];
+    const auto n = size_t(input.leaves) + 1;
+    if (row.distinct > (SIZE_MAX - 1) / 2)
+      return fail(err, errc::overflow, i, "hybrid projection extent overflows");
+    const auto slots = 2 * size_t(row.distinct) + 1;
+    buffer<uint64_t> packed{memory, true};
+    buffer<size_t> first{memory, true};
+    if (!work.take(n) || !packed.resize(n, err) ||
+        !work.take(slots) || !first.resize(slots, err)) return false;
+    for (size_t j = 0; j < row.block.count; ++j) {
+      if (!work.take()) return false;
+      const auto& col = input.columns[row.block.sites[j] - 1];
+      const auto ref = __builtin_ctz(unsigned(col.reference_mask));
+      for (size_t k = 0; k < col.size; ++k) {
+        if (!work.take()) return false;
+        const auto [tip, mask] = col.deviations[k];
+        packed[tip] |= uint64_t(ref ^ __builtin_ctz(unsigned(mask))) << (2 * j);
+      }
+    }
+    info.projection = tips.size();
+    size_t distinct{};
+    for (size_t t = 0; t < n; ++t) {
+      if (!work.take()) return false;
+      const auto key = packed[t];
+      auto p = size_t((key ^ (key >> 32)) % slots);
+      while (first[p] && packed[first[p] - 1] != key) {
+        if (!work.take()) return false;
+        if (++p == slots) p = 0;
+      }
+      if (first[p]) {
+        const auto prior = tips[info.projection + first[p] - 1];
+        if (!tips.push(prior, err)) return false;
+      } else {
+        if (distinct >= row.distinct)
+          return fail(err, errc::malformed, i, "too many projected hybrid genotypes");
+        first[p] = t + 1;
+        if (!tips.push({info.first + distinct++, t}, err)) return false;
+      }
+    }
+    return distinct == row.distinct ||
+           fail(err, errc::malformed, i, "hybrid genotype census differs");
+  }
+
+  bool weight(uint64_t index, hybrid_inequality& row) noexcept {
+    // check_weighted retains every independently validated row in its
+    // original ordinal, including rows unused in the old winning slate.
+    if (index >= weights.rows.size())
+      return fail(err, errc::malformed, index, "unknown hybrid weighted premise");
+    const auto& w = weights.rows[index];
+    if (!w.count || w.first > weights.coordinates.size() ||
+        w.count > weights.coordinates.size() - w.first || !w.excess.numerator)
+      return fail(err, errc::malformed, index, "invalid hybrid weighted extent or excess");
+    if (!common_denominator(w.excess, row.divisor, work, err)) return false;
+    uint64_t last{};
+    for (size_t i = 0; i < w.count; ++i) {
+      const auto& cell = weights.coordinates[w.first + i];
+      if (cell.site <= last || cell.site > input.sites || !cell.factor.numerator)
+        return fail(err, errc::malformed, index, "invalid hybrid weighted coordinate");
+      if (!common_denominator(cell.factor, row.divisor, work, err)) return false;
+      last = cell.site;
+    }
+    if (!scaled(w.excess, row.divisor, row.rhs, err)) return false;
+    for (size_t i = 0; i < w.count; ++i) {
+      const auto& cell = weights.coordinates[w.first + i];
+      uint64_t value{};
+      if (!work.take() || !scaled(cell.factor, row.divisor, value, err)) return false;
+      if (value > INT64_MAX) return fail(err, errc::overflow, index, "hybrid site coefficient overflows");
+      if (!out.coefficients.push({size_t(cell.site - 1), int64_t(value)}, err)) return false;
+    }
+    return true;
+  }
+
+  bool add_sites(size_t i, uint64_t factor, uint64_t& rhs) noexcept {
+    uint64_t extra{};
+    if (factor > INT64_MAX || !checked_mul(blocks[i].excess, factor, extra) ||
+        !checked_add(rhs, extra, rhs))
+      return fail(err, errc::overflow, i, "hybrid structural row overflows");
+    const auto& block = structure.blocks[i].block;
+    for (size_t j = 0; j < block.count; ++j)
+      if (!work.take() ||
+          !out.coefficients.push({size_t(block.sites[j] - 1), int64_t(factor)}, err)) return false;
+    return true;
+  }
+
+  bool clause(uint64_t index, hybrid_inequality& row) noexcept {
+    if (index >= structure.clauses.size())
+      return fail(err, errc::malformed, index, "unknown hybrid clause");
+    const auto& c = structure.clauses[index];
+    if (c.left >= blocks.size() || c.right >= blocks.size() || c.left == c.right ||
+        !c.left_debit || !c.right_debit)
+      return fail(err, errc::malformed, index, "invalid hybrid clause");
+    // x_A >= a or x_B >= b, with both excesses nonnegative.
+    // Charge x_A / a + x_B / b >= 1 with the two distinct denominators.
+    row.divisor = c.left_debit;
+    if (!common_denominator({1, c.right_debit}, row.divisor, work, err)) return false;
+    row.rhs = row.divisor;
+    return add_sites(c.left, row.divisor / c.left_debit, row.rhs) &&
+           add_sites(c.right, row.divisor / c.right_debit, row.rhs);
+  }
+
+  bool bridge(uint64_t index, hybrid_inequality& row) noexcept {
+    if (index >= blocks.size())
+      return fail(err, errc::malformed, index, "unknown hybrid bridge");
+    if (!add_sites(size_t(index), 1, row.rhs)) return false;
+    // Identifying repeated observed genotypes in this projection can
+    // save one edge per merge. Only use the unconditional block floor.
+    for (size_t j = 0; j < structure.blocks[index].distinct; ++j)
+      if (!work.take() || !out.coefficients.push({blocks[index].first + j, -1}, err)) return false;
+    return true;
+  }
+
+  bool incidence(const hybrid_label* labels, size_t count, uint64_t debit, hybrid_inequality& row) noexcept {
+    if (!debit || count < 2 || count > out.columns - out.sites)
+      return fail(err, errc::malformed, debit, "invalid hybrid incidence extent or debit");
+    buffer<size_t> owners{memory, true}, local{memory, true};
+    const auto occurrences = out.columns - out.sites;
+    if (!work.take(occurrences) || !local.resize(occurrences, err)) return false;
+    for (size_t j = 0; j < count; ++j) {
+      if (!work.take()) return false;
+      const auto [i, tip] = labels[j];
+      if (i >= blocks.size() || tip > input.leaves)
+        return fail(err, errc::malformed, j, "foreign hybrid label");
+      if (!project(size_t(i))) return false;
+      auto& block = blocks[i];
+      const auto g = tips[block.projection + tip];
+      if (g.first_tip != tip || local[g.column - out.sites])
+        return fail(err, errc::malformed, j, "hybrid label is repeated or not a representative");
+      local[g.column - out.sites] = j + 1;
+      if (!block.touched && !owners.push(size_t(i), err)) return false;
+      block.touched = true;
+      if (!out.coefficients.push({g.column, 1}, err)) return false;
+    }
+    if (owners.size() < 2)
+      return fail(err, errc::malformed, 0, "hybrid incidence needs multiple blocks");
+    const auto words = (count - 1) / 64 + 1;
+    const auto n = size_t(input.leaves) + 1;
+    uint64_t cells{};
+    if (!checked_mul(n, words, cells) || cells > SIZE_MAX)
+      return fail(err, errc::overflow, 0, "hybrid incidence matrix overflows");
+    buffer<uint64_t> matrix{memory, true}, order{memory, true};
+    if (!work.take(cells) || !matrix.resize(size_t(cells), err) ||
+        !order.reserve(n, err)) return false;
+    for (size_t t = 0; t < n; ++t) {
+      bool keep = true;
+      for (const auto i : owners) {
+        if (!work.take()) return false;
+        const auto g = tips[blocks[i].projection + t];
+        const auto slot = local[g.column - out.sites];
+        if (!slot) { keep = false; break; }
+        const auto bit = slot - 1;
+        matrix[t * words + bit / 64] |= uint64_t{1} << (bit % 64);
+      }
+      if (keep && !order.push(t, err)) return false;
+    }
+    for (const auto i : owners) {
+      if (!work.take()) return false;
+      blocks[i].touched = false;
+    }
+    row.rhs = debit;
+    return check_nullity(matrix, order, count, debit, memory, work, err);
+  }
+};
+
+} // namespace
+
+bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank& structure,
+                       const topology_weighted_bank& weights, const hybrid_primitive* terms,
+                       size_t count, const hybrid_label* labels, size_t label_count,
+                       memory_budget& memory, topology_bound_meter& work,
+                       hybrid_bank& out, error& err) noexcept {
+  out = hybrid_bank{memory};
+  if (!count || !terms || (label_count && !labels) || input.leaves >= SIZE_MAX)
+    return fail(err, errc::malformed, count, "invalid hybrid premise extent");
+  hybrid_bank built{memory};
+  row_builder builder{input, structure, weights, memory, work, err, built};
+  if (!builder.prepare() || !built.rows.reserve(count, err)) return false;
+  for (size_t i = 0; i < count; ++i) {
+    if (!work.take()) return false;
+    const auto& term = terms[i];
+    if (term.kind != hybrid_kind::incidence && (term.first || term.count))
+      return fail(err, errc::malformed, i, "unexpected labels for hybrid premise");
+    hybrid_inequality row{};
+    row.first = built.coefficients.size();
+    switch (term.kind) {
+      case hybrid_kind::weight:
+        if (!builder.weight(term.index, row)) return false;
+        break;
+      case hybrid_kind::clause:
+        if (!builder.clause(term.index, row)) return false;
+        break;
+      case hybrid_kind::bridge:
+        if (!builder.bridge(term.index, row)) return false;
+        break;
+      case hybrid_kind::incidence:
+        if (!term.count || term.first > label_count || term.count > label_count - term.first)
+          return fail(err, errc::malformed, i, "invalid hybrid incidence label range");
+        if (!builder.incidence(labels + term.first, term.count, term.index, row)) return false;
+        break;
+      default:
+        return fail(err, errc::malformed, i, "unknown hybrid premise");
+    }
+    row.count = built.coefficients.size() - row.first;
+    if (!built.rows.push(row, err)) return false;
+  }
+  out = static_cast<hybrid_bank&&>(built);
+  return true;
+}
+
+} // namespace matsen

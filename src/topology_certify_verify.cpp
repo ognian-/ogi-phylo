@@ -4,6 +4,7 @@
 #include "topology_certify_complement.hpp"
 #include "topology_certify_conflict.hpp"
 #include "topology_certify_intake.hpp"
+#include "topology_certify_shells.hpp"
 
 #include <ogi/io/owned_readonly_file.hpp>
 #include <ogi/io/read_fd.hpp>
@@ -53,6 +54,53 @@ namespace matsen::larch3 {
 namespace {
 
 using namespace topology_receipt_detail;
+
+// v4 is a deterministic proof recipe, not a list of trusted distances.
+// The verifier materializes the complement from this independent section
+// and reruns the complete distance and incompatibility checks.
+bool check_shells(const frame& proof, topology_bound_input input, memory_budget& memory,
+                  topology_bound_meter& work, uint64_t& lower, error& err) noexcept {
+  using namespace topology_certify_detail;
+  const auto& h = proof.header;
+  uint64_t radius{}, distinct{}, charges{}, retained{}, singleton{}, complement{}, total{};
+  if (!h.number("shell_radius",radius,err) || !h.number("shell_distinct",distinct,err) ||
+      !h.number("shell_charges",charges,err) || !h.number("shell_retained",retained,err) ||
+      !h.number("shell_singleton",singleton,err) || !h.number("shell_complement",complement,err) ||
+      !h.number("shell_lower",total,err)) return false;
+  if (!radius || radius > 512 || proof.counts[size_t(row_kind::shell_site)][0] >= input.sites ||
+      proof.counts[size_t(row_kind::shell_group)][0] > proof.counts[size_t(row_kind::shell_site)][0] / 2)
+    return fail(err,errc::malformed,h.offset,"invalid shell proof extent");
+  buffer<uint64_t> sites{memory,true};
+  buffer<topology_shell_group> groups{memory,true};
+  fields row{memory};
+  for (const auto& item : proof.rows) {
+    if (!work.take()) return false;
+    if (item.kind == row_kind::shell_site) {
+      uint64_t site{};
+      if (!row.parse(item.payload,item.offset,work,err) || !row.number("site",site,err)) return false;
+      if (row.entries.size() != 2 || !site || site > input.sites ||
+          (!sites.empty() && site <= sites[sites.size()-1]))
+        return fail(err,errc::malformed,item.offset,"invalid shell site row");
+      if (!sites.push(site,err)) return false;
+    } else if (item.kind == row_kind::shell_group) {
+      topology_shell_group group{};
+      if (!row.parse(item.payload,item.offset,work,err) || !row.number("left",group.left,err) ||
+          !row.number("right",group.right,err) || !row.number("third",group.third,err)) return false;
+      if (row.entries.size() != 4)
+        return fail(err,errc::malformed,item.offset,"invalid shell group row");
+      if (!groups.push(group,err)) return false;
+    }
+  }
+  topology_shell_report checked{};
+  if (!prove_topology_shells(input,sites.data(),sites.size(),groups.data(),groups.size(),radius,
+                             memory,work,checked,err)) return false;
+  if (!checked.complete || distinct != checked.distinct || charges != checked.shells ||
+      retained != checked.retained_lower || singleton != checked.singleton_floor ||
+      complement != checked.complement_lower || total != checked.lower)
+    return fail(err,errc::malformed,h.offset,"shell claims differ from reconstructed partition");
+  lower = checked.lower;
+  return true;
+}
 
 bool load_bytes(const char* path, buffer<uint8_t>& bytes, topology_bound_meter& work, error& err) noexcept {
   if (!work.take()) return false;
@@ -488,6 +536,11 @@ struct verification_run {
         !gather_columns(source,leaves,columns,entries,memory,deviations,work,err)) return error_result();
     const topology_bound_input input{columns.data(),columns.size(),leaves.size()};
     if (!score_source(proof,expected,input,leaves)) return error_result();
+    if (expected.version == 4) {
+      uint64_t shell_floor{};
+      if (!check_shells(proof,input,memory,work,shell_floor,err)) return error_result();
+      lower(shell_floor);
+    }
 
     uint64_t pair_floor = basis.distinct_floor;
     const auto checked_pairs = check_pairs(proof,input,memory,work,pair_floor,err);
@@ -595,12 +648,35 @@ struct verification_run {
     if (!checked_weighted) return error_result();
     unresolved |= !structural.complete || !weighted.complete;
     uint64_t refreshed = result.lower_available ? result.lower_bound : 0;
-    const auto repriced = check_reprices(proof,expected,input,structural,weighted,memory,work,refreshed,
+    // Cutoff transcripts were issued before any mixed packing. Replaying a
+    // different target here could reopen an unfinished final attempt.
+    auto prior = expected;
+    if (expected.version == 5) {
+      if (!proof.header.number("hybrid_prior",prior.lower,err)) return error_result();
+      if (prior.lower < expected.base || prior.lower > expected.lower) {
+        fail(err,errc::malformed,0,"mixed capacity prior leaves the claimed interval");
+        return error_result();
+      }
+    }
+    const auto repriced = check_reprices(proof,prior,input,structural,weighted,memory,work,refreshed,
                                          refinement,unresolved,err);
     if (expected.have_lower && refreshed) lower(refreshed);
     if (expected.incumbent == topology_incumbent_kind::refinement && refinement.upper_available)
       upper(refinement.upper,0,false);
     if (!repriced) return error_result();
+    if (expected.version == 5) {
+      if (!structural.complete || !weighted.complete) return complete(expected,true);
+      uint64_t mixed{};
+      bool finished{};
+      if (!check_hybrid(proof,input,structural,weighted,memory,work,mixed,finished,err)) return error_result();
+      if (!finished) return complete(expected,true);
+      const bool missing_prior = !result.lower_available || result.lower_bound < prior.lower;
+      if ((missing_prior && !unresolved) || expected.lower != (mixed > prior.lower ? mixed : prior.lower)) {
+        fail(err,errc::malformed,0,"mixed capacity receipt differs from its checked endpoints");
+        return error_result();
+      }
+      lower(mixed);
+    }
     if (expected.incumbent == topology_incumbent_kind::refinement &&
         (!refinement.upper_available || refinement.upper != expected.upper)) {
       if (unresolved) return complete(expected,true);

@@ -14,7 +14,7 @@ struct plateau_region_options {
   uint64_t scan_ns{6000000000ULL},max_trials{3000000},max_work{60000000000ULL};
   uint64_t small_starts{8},large_starts{5},full_sweeps{20},inc_phases{12},sample_destinations{40};
   uint64_t offers{8},neutrals{1},regret{1};
-  bool geometry_plan{};
+  bool geometry_plan{},sparse_profiles{},adaptive_profiles{};
 };
 struct plateau_region_offer {
   char path[4096]{};
@@ -28,7 +28,9 @@ struct plateau_region_result {
   uint64_t work{},trials{},elapsed_ns{},retained_bytes{},summed_role_peaks{},outcome_peak_bytes{};
   uint64_t offer_count{};
   plateau_region_offer offers[plateau_region_offer_capacity]{};
-  bool registered_plan_complete{};
+  bool registered_plan_complete{},sparse_profiles{},adaptive_profiles{};
+  unsigned chart_stop{};
+  uint64_t chart_work{};
 };
 // Read-only Source and verified attaining TREE. Geometry mode builds its
 // numerical basis from the TREE, while tension mode solves the Source and

@@ -155,7 +155,7 @@ bool write_topology_certify_response(ogi::io::byte_sink output,const char* sourc
     lower_available || upper_available ? "bounded" : "unavailable";
   const auto* combined = accepted && certificate.combined && certificate.combined->enabled
                        ? certificate.combined : nullptr;
-  const uint64_t proof_version = !combined ? 1 :
+  const uint64_t proof_version = !combined ? 1 : combined->shell.complete ? 4 :
       (combined->complement_components_sealed || !combined->continuations.empty()) ? 3 : 2;
   const size_t words = size_t(bracket.leaves / 64 + 1);
   topology_receipt_row row{output};

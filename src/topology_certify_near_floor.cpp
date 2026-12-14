@@ -1,4 +1,5 @@
 #include "topology_certify_near_floor.hpp"
+#include "topology_certify_near_floor_basis.hpp"
 
 #include "topology_certify_network_catalog.hpp"
 
@@ -20,6 +21,8 @@ struct dfs_row {
 
 class shape_visitor {
   const topology_counted_block& block_;
+  memory_budget& memory_;
+  const cut_basis_request* cuts_;
   topology_bound_meter& work_;
   topology_near_floor_report& report_;
   topology_near_floor_limits limits_;
@@ -261,8 +264,9 @@ class shape_visitor {
  public:
   shape_visitor(const topology_counted_block& block, memory_budget& memory, topology_bound_meter& work,
                 topology_near_floor_report& report, topology_near_floor_limits limits,
-                topology_near_floor_visit visit, void* context, error& err) noexcept
-      : block_{block}, work_{work}, report_{report}, limits_{limits}, visit_{visit}, context_{context}, err_{err},
+                topology_near_floor_visit visit, void* context, error& err, const cut_basis_request* cuts) noexcept
+      : block_{block}, memory_{memory}, cuts_{cuts}, work_{work}, report_{report}, limits_{limits},
+        visit_{visit}, context_{context}, err_{err},
         names_{block.names_to_row.size()}, words_{words_for(names_)}, genomes_{memory, true},
         groups_{memory, true}, sides_{memory, true}, free_{memory, true}, heads_{memory, true},
         edge_stack_{memory, true}, bridge_component_{memory, true}, marks_{memory, true}, stack_{memory, true},
@@ -277,7 +281,15 @@ class shape_visitor {
     }
     ++report_.families;
     report_.repeated_families += duplicate != absent;
-    if (!project_graph(row, duplicate) || !partition_factors()) return false;
+    if (!project_graph(row, duplicate)) return false;
+    if (cuts_) {
+      const occurrence_view view{genomes_.data(), groups_.data(), free_.data(), size_, words_,
+                                 first_clone_, second_clone_};
+      bool veto{};
+      if (!veto_cut_basis(*cuts_, view, memory_, work_, report_, veto, err_)) return false;
+      if (veto) return true;
+    }
+    if (!partition_factors()) return false;
     if (report_.cap != topology_near_floor_cap::none) return true;
     if (!work_.take(factors_.size()) || !cascade_.resize(factors_.size(), err_)) return false;
     for (auto& picked : cascade_) picked = 0;
@@ -316,6 +328,15 @@ bool visit_topology_near_floor(const topology_counted_block& block, size_t width
                                uint64_t score, memory_budget& memory, topology_bound_meter& work,
                                topology_near_floor_report& report, topology_near_floor_visit visit,
                                void* context, error& err, topology_near_floor_limits limits) noexcept {
+  return topology_network_detail::visit_filtered_near_floor(block, width, checked_floor, score, memory,
+                                                            work, report, visit, context, err, limits, nullptr);
+}
+
+bool topology_network_detail::visit_filtered_near_floor(
+    const topology_counted_block& block, size_t width, uint64_t checked_floor, uint64_t score,
+    memory_budget& memory, topology_bound_meter& work, topology_near_floor_report& report,
+    topology_near_floor_visit visit, void* context, error& err, topology_near_floor_limits limits,
+    const cut_basis_request* cuts) noexcept {
   report = {};
   if (!visit || score < checked_floor)
     return fail(err, errc::invalid_graph, score, "invalid near-floor score or visitor");
@@ -363,7 +384,7 @@ bool visit_topology_near_floor(const topology_counted_block& block, size_t width
     return true;
   }
 
-  shape_visitor shapes{block, memory, work, report, limits, visit, context, err};
+  shape_visitor shapes{block, memory, work, report, limits, visit, context, err, cuts};
   if (score == checked_floor) {
     report.catalogue_complete = true;
     for (const auto& row : archive.cases) {

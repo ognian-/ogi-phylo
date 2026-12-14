@@ -5,6 +5,7 @@
 #include "topology_certify_continuation.hpp"
 #include "topology_certify_refinement.hpp"
 #include "topology_certify_reprice.hpp"
+#include "topology_certify_shells.hpp"
 #include "topology_certify_structure.hpp"
 #include "topology_certify_surplus.hpp"
 #include "topology_certify_weighted.hpp"
@@ -33,9 +34,16 @@ struct topology_certify_combined {
   size_t refinement_attempt{};
   bool refinement_legacy{}, enabled{}, structure_sealed{}, surplus_sealed{}, weighted_sealed{}, refinement_sealed{};
   bool complement_components_sealed{};
+  // An independent partition. Never mix these sites with the legacy
+  // complement, even if one of the two projections has a higher floor.
+  buffer<uint64_t> shell_sites;
+  buffer<topology_certify_detail::topology_shell_group> shell_groups;
+  topology_certify_detail::topology_shell_report shell{};
+  uint64_t shell_radius{};
 
   explicit topology_certify_combined(memory_budget& m) noexcept
-      : structure{m}, surplus{m}, weighted{m}, continuations{m}, complement_component_rows{m} {}
+      : structure{m}, surplus{m}, weighted{m}, continuations{m}, complement_component_rows{m},
+        shell_sites{m}, shell_groups{m} {}
 };
 
 bool build_certification_structure(topology_bound_input, const certification_plan&,

@@ -39,14 +39,14 @@ uint32_t worker_width(uint32_t requested,uint64_t memory) noexcept {
 
 struct topology_profile {
   buffer<uint64_t> partitions{};
-  uint64_t identity{};
+  uint64_t identity{},full_identity{},raw_work{};
 };
 
 // Contract zero-change inner edges for lane steering. The sorted partition
 // keys are a scheduling fingerprint; whole-tree verification and merge check
 // actual named observations and never use these keys as evidence.
 bool topology(const graph& tree,uint64_t total,uint64_t ua,memory_budget& memory,
-              topology_profile& out,error& err) noexcept {
+              topology_profile& out,error& err,bool donor=false) noexcept {
   struct row {uint64_t parent{},into{},cover{},partition{},identity{},children{};};
   buffer<row> nodes{memory,true};buffer<uint64_t> partitions{memory};
   if(!tree.finalized||!tree.nodes.size()||tree.edges.size()!=tree.nodes.size()-1||
@@ -98,6 +98,22 @@ bool topology(const graph& tree,uint64_t total,uint64_t ua,memory_budget& memory
   (void)ogi::fallible_sort_u64(partitions.data(),partitions.size(),
     [](void*,uint64_t a,uint64_t b,int& order) noexcept {order=a<b?-1:a>b?1:0;return true;},nullptr);
   out.partitions=ogi::move(partitions);out.identity=nodes[size_t(tree.root)].identity;
+  if(donor){
+    // Keep neutral resolutions distinct for clade exchange. The contracted
+    // partition distance still controls steering. Neither key proves equality.
+    for(size_t i=0;i<nodes.size();++i)nodes[i].children=nodes[i].partition=0;
+    for(uint64_t index=tree.topological.size();index;--index){
+      const auto id=tree.topological[index-1];auto& row=nodes[size_t(id)];
+      const auto& node=tree.nodes[id];
+      row.identity=node.kind==node_kind::leaf?row.cover:mix(row.partition^mix(row.children));
+      if(id!=tree.root){
+        const auto parent=tree.edges[tree.incoming[node.incoming_begin]].parent;
+        auto& next=nodes[size_t(parent)];++next.children;next.partition+=row.identity;
+      }
+    }
+    out.full_identity=nodes[size_t(tree.root)].identity;
+    out.raw_work=2*nodes.size();
+  }
   return true;
 }
 
@@ -163,7 +179,7 @@ struct worker_job {
   ogi::platform::cpu_mask cpu_mask{};
   ogi::stop_source stop{};
   ogi::thread thread{};
-  bool done{},checked{},invalid_receipt{};
+  bool done{},checked{},invalid_receipt{},donor{};
   error problem{};
   radius_spr_optimizer_report report{};
   memory_budget profile_memory{16*mib};
@@ -217,7 +233,7 @@ struct worker_job {
       return;
     }
     const auto* value=private_workspace.graph_view(output_handle,problem);
-    if(!value||!topology(*value,receipt.score,receipt.ua_score,profile_memory,profile,problem)){
+    if(!value||!topology(*value,receipt.score,receipt.ua_score,profile_memory,profile,problem,donor)){
       invalid_receipt=problem.code==errc::invalid_graph;
       return;
     }
@@ -298,13 +314,15 @@ class spr_controller {
     size_t slot{};
     if(!configure_slot(slot,err))return false;
     auto& tree=artifacts_.entries[slot];tree.total=anchor.total;tree.ua=anchor.ua;
-    while(!topology(*graph,tree.total,tree.ua,cache_,tree.profile,err)){
+    while(!topology(*graph,tree.total,tree.ua,cache_,tree.profile,err,options_.donor_paths!=nullptr)){
       if(!release_profile(err)){tree.clear();return false;}
     }
+    report_.donor_work+=tree.profile.raw_work;
     native_save_metrics saved{};
     if(!save_native_bounded_atomic(*graph,tree.path,smaller(2*gib,options_.worker_bytes/7),cache_,err,saved)){
       tree.clear();return false;
     }
+    tree.bytes=saved.bytes_written;
     tree.published=tree.ready=true;tree.retained=anchor_==no_slot;
     if(tree.retained)literal_upper_=tree.total;
     anchor_=slot;anchor_generation_=owner_.generation();
@@ -392,6 +410,7 @@ class spr_controller {
     if(lease<4*second||lease-tail<second)return true;
     if(!configure_slot(job.slot,err))return false;
     job.input=&artifacts_.entries[lanes_[lane].current];job.output=&artifacts_.entries[job.slot];
+    job.donor=options_.donor_paths!=nullptr;
     job.memory=memory;job.seed=seed;job.radius=radius;job.scan_ns=lease-tail;
     job.started_ns=clock_ns();job.deadline_ns=job.started_ns+lease;
     job.width=job.requested_width=width;job.input_generation=owner_.generation();
@@ -517,6 +536,8 @@ class spr_controller {
         auto& output=*job.output;
         output.total=native.score;output.ua=native.ua_score;output.bytes=job.bytes;
         output.profile.identity=job.profile.identity;
+        output.profile.full_identity=job.profile.full_identity;
+        report_.donor_work+=job.profile.raw_work;
         output.profile.partitions=buffer<uint64_t>{cache_};
         // The representative cache may retire a passive seed when active
         // lanes or the latest exact witness need the space.
@@ -635,6 +656,74 @@ class spr_controller {
     report_.unadmitted_published=true;
     return true;
   }
+
+  bool preserve_donors(error& err) noexcept {
+    if(!options_.donor_paths||!owner_.exact()||anchor_==no_slot)return true;
+    // Export only checked endpoints. Distances are measured to the closest
+    // representative already selected, starting with the last exact anchor.
+    constexpr uint64_t max_distance_work=40'000'000,max_bytes=128*mib;
+    uint64_t work{},nearest[artifact_count]{};
+    bool skip[artifact_count]{};
+    const auto exact=owner_.exact_total();
+    const topology_profile* reference=&artifacts_.entries[anchor_].profile;
+    // The final settlement may have advanced the owner after the last
+    // worker wave. Avoid spending a slot on the new incumbent itself.
+    memory_budget memory{32*mib};
+    topology_profile handoff{};
+    if(owner_.generation()!=anchor_generation_){
+      plateau_tree current{};
+      if(!remaining(options_.handoff_deadline_ns)||options_.cancellation.stop_requested()||
+         !owner_.checked_tree(current)||current.total!=exact){
+        report_.donor_open=true;return true;
+      }
+      const auto* graph=workspace_.graph_view(current.handle,err);
+      if(!graph||!topology(*graph,current.total,current.ua,memory,handoff,err,true))return false;
+      report_.donor_work+=handoff.raw_work;
+      reference=&handoff;
+    }
+    for(size_t n=0;n<spr_donor_capacity;++n){
+      size_t pick=no_slot;
+      for(size_t i=0;i<artifact_count;++i){
+        const auto& candidate=artifacts_.entries[i];
+        if(skip[i]||!candidate.ready||!candidate.published||
+           (candidate.total>exact&&candidate.total-exact>4))continue;
+        if(candidate.profile.full_identity==reference->full_identity){skip[i]=true;continue;}
+        const auto charge=1+reference->partitions.size()+candidate.profile.partitions.size();
+        if(charge>max_distance_work-work||options_.cancellation.stop_requested()||
+           !remaining(options_.handoff_deadline_ns)){
+          report_.donor_open=true;return true;
+        }
+        work+=charge;report_.donor_work+=charge;
+        const auto d=distance(*reference,candidate.profile);
+        nearest[i]=n?smaller(nearest[i],d):d;
+        if(pick==no_slot||candidate.total<artifacts_.entries[pick].total||
+           (candidate.total==artifacts_.entries[pick].total&&nearest[i]>nearest[pick]))pick=i;
+      }
+      if(pick==no_slot)break;
+      const auto& candidate=artifacts_.entries[pick];
+      if(candidate.bytes>max_bytes-report_.donor_bytes||!remaining(options_.handoff_deadline_ns)){
+        report_.donor_open=true;return true;
+      }
+      const auto* path=options_.donor_paths[n];
+      const ogi::string_view parts[]{path,".XXXXXX"};
+      char temp[4096];uint8_t scratch[64*1024];
+      ogi::io::prepared_output file{};
+      if(!ogi::try_build_c_string(temp,sizeof(temp),parts,2)||
+         file.copy_temporary_from_path(path,temp,candidate.path,candidate.bytes,{scratch,sizeof(scratch)},0600)||
+         file.publish_no_replace())
+        return fail(err,errc::io,n,"could not preserve SPR exchange donor");
+      ++report_.donor_count;report_.donor_bytes+=candidate.bytes;
+      if(options_.ledger){
+        ogi::io::json_writer record{options_.ledger};
+        record.object().field("event","spr-donor").field("path",path)
+          .field("TOTAL",candidate.total).field("actual_UA",candidate.ua)
+          .field("nearest_partitions",nearest[pick]).field("bytes",candidate.bytes).end();
+        if(!record.finish_line(false))return fail(err,errc::io,n,"could not write SPR donor ledger");
+      }
+      reference=&candidate.profile;
+    }
+    return true;
+  }
 };
 } // namespace
 
@@ -657,6 +746,6 @@ bool run_plateau_spr(workspace& workspace,plateau_owner& owner,const plateau_spr
   error publication{};
   const bool saved=controller.preserve_best(publication);
   if(!saved&&ran)err=publication;
-  return ran&&saved;
+  return ran&&saved&&controller.preserve_donors(err);
 }
 } // namespace matsen::larch3::plateau

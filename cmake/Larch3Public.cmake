@@ -134,6 +134,7 @@ add_library(larch3_core STATIC
   src/topology_certify_multiblock.cpp
   src/topology_certify_near_floor.cpp
   src/topology_certify_near_floor_symbolic.cpp
+  src/topology_certify_near_floor_basis.cpp
   src/topology_certify_network.cpp
   src/topology_certify_network_catalog.cpp
   src/topology_certify_network_decision.cpp
@@ -143,6 +144,11 @@ add_library(larch3_core STATIC
   src/topology_certify_refinement.cpp
   src/topology_certify_reprice.cpp
   src/topology_certify_structure.cpp
+  src/topology_certify_hybrid_rows.cpp
+  src/topology_certify_hybrid_math.cpp
+  src/topology_certify_hybrid_dp.cpp
+  src/topology_certify_shells.cpp
+  src/topology_certify_shell_groups.cpp
   src/topology_certify_structure_prices.cpp
   src/topology_certify_surplus.cpp
   src/topology_certify_weighted.cpp
@@ -183,12 +189,14 @@ add_library(larch3_runtime STATIC
   src/larch3_topology_certify_combined_response.cpp
   src/larch3_topology_certify_response.cpp
   src/topology_certify_plan.cpp
+  src/topology_certify_hybrid.cpp
   src/topology_certify_verify.cpp
   src/topology_certify_verify_banks.cpp
   src/topology_certify_verify_cutoff.cpp
   src/staged_graph_output.cpp
   src/larch3_plateau.cpp
   src/larch3_plateau_owner.cpp
+  src/larch3_plateau_exchange.cpp
   src/larch3_plateau_pairs.cpp
   src/larch3_plateau_pure.cpp
   src/larch3_plateau_regions.cpp
@@ -240,12 +248,15 @@ if(BUILD_TESTING)
   add_executable(test_plateau_producers tests/larch3_plateau/producers.cpp)
   target_link_libraries(test_plateau_producers PRIVATE larch3_runtime)
   add_test(NAME PlateauProducers_Original COMMAND test_plateau_producers)
+  add_executable(test_plateau_exchange tests/larch3_plateau/exchange.cpp)
+  target_link_libraries(test_plateau_exchange PRIVATE larch3_runtime)
+  add_test(NAME PlateauExchange_Original COMMAND test_plateau_exchange)
 
   add_executable(test_topology_bound tests/topology_bound/oracle.cpp)
   target_link_libraries(test_topology_bound PRIVATE larch3_core)
   add_test(NAME TopologyBound_Oracle COMMAND test_topology_bound)
   foreach(proof IN ITEMS arrangement_cuts arrangements backbone complement congruence connector multiblock near_floor network
-                        one_spend pivot refinement reprice structure surplus weighted)
+                        hybrid_dp hybrid_math hybrid_rows one_spend pivot refinement reprice shells shell_groups structure surplus weighted)
     add_executable(test_topology_certify_${proof} tests/topology_certify/${proof}.cpp)
     target_link_libraries(test_topology_certify_${proof} PRIVATE larch3_core)
     add_test(NAME TopologyCertify_${proof} COMMAND test_topology_certify_${proof})
@@ -260,6 +271,10 @@ if(BUILD_TESTING)
 
   if(LARCH3_PUBLIC_PYTHON_TESTS)
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_test(NAME TopologyCertify_ShellReplay COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/shell_replay.py" "$<TARGET_FILE:larch3>" --public)
+    add_test(NAME TopologyCertify_HybridReplay COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/hybrid_replay.py" "$<TARGET_FILE:larch3>")
     include(tests/larch3_plateau/registration.cmake)
   endif()
 endif()

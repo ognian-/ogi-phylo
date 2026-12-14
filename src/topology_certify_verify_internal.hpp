@@ -102,6 +102,7 @@ enum class row_kind : uint8_t {
   weight, weight_site, marker, component, selection, dual, bank, congruence,
   reprice, reprice_case, reprice_cut, catalogue, refinement,
   complement_components, complement_component, continuation,
+  shell_site, shell_group, hybrid,
   count
 };
 
@@ -122,7 +123,9 @@ inline constexpr row_rule rules[]{
   {"weight_congruence","weight_congruence_rows",true},{"reprice","reprice_rows",true},{"reprice_case","",false},
   {"reprice_cut","",false},{"reprice_catalogue","",false},{"refinement","refinement_rows",true},
   {"complement_components","complement_components_rows",false},
-  {"complement_component","complement_component_rows",true},{"continuation","continuation_rows",false}
+  {"complement_component","complement_component_rows",true},{"continuation","continuation_rows",false},
+  {"shell_site","shell_site_rows",true},{"shell_group","shell_group_rows",true},
+  {"hybrid","hybrid_rows",true}
 };
 inline constexpr auto row_kinds = size_t(row_kind::count);
 static_assert(sizeof(rules) / sizeof(*rules) == row_kinds);
@@ -223,6 +226,14 @@ struct frame {
   bool check_counts(uint64_t version, uint64_t leaves, error& err) const noexcept {
     for (size_t i = 0; i < row_kinds; ++i) {
       const auto actual = counts[i][0] + counts[i][1] + counts[i][2];
+      if (i == size_t(row_kind::hybrid) && version != 5) {
+        if (actual) return fail(err, errc::malformed, i, "mixed capacity rows require a version 5 receipt");
+        continue;
+      }
+      if (i >= size_t(row_kind::shell_site) && i < size_t(row_kind::hybrid) && version != 4) {
+        if (actual) return fail(err, errc::malformed, i, "shell evidence requires a version 4 receipt");
+        continue;
+      }
       if (i >= size_t(row_kind::structure) && version == 1) {
         if (actual) return fail(err, errc::malformed, i, "combined proof row in legacy topology receipt");
         continue;
@@ -272,8 +283,19 @@ struct claim {
         !h.number("cover_floor",cover,err) || !h.number("gap",gap,err) ||
         !h.number("site_coordinate_base",site_base,err) || !h.number("leaf_rank_base",rank_base,err))
       return false;
-    if (version < 1 || version > 3)
+    if (version < 1 || version > 5)
       return fail(err, errc::unsupported, version, "unsupported topology receipt version");
+    if (version == 4 && !have_lower)
+      return fail(err, errc::malformed, h.offset, "shell proof requires a lower endpoint");
+    if (version == 5 && (!have_lower || !f.counts[size_t(row_kind::hybrid)][0] ||
+                         !f.counts[size_t(row_kind::structure)][0]))
+      return fail(err,errc::malformed,h.offset,"mixed capacity proof requires a structural partition and rows");
+    for (const auto& entry : h.entries) {
+      if (version != 4 && entry.key.starts_with("shell_"))
+        return fail(err,errc::malformed,h.offset,"shell fields require a version 4 receipt");
+      if (version != 5 && entry.key.starts_with("hybrid_"))
+        return fail(err,errc::malformed,h.offset,"mixed capacity fields require a version 5 receipt");
+    }
     if (!accepted || h.find("scope") != "all_topologies" ||
         h.find("scoring") != "unit_free_internal_fixed_reference_ua" || site_base != 1 || rank_base != 0 ||
         active > sites || ((have_lower || have_upper) && !identity) ||
@@ -337,6 +359,8 @@ bool check_structure(const frame& proof, topology_bound_input input, memory_budg
                      topology_bound_meter& work, structural_check& checked, error& err) noexcept;
 bool check_weighted(const frame& receipt, topology_bound_input input, const structural_check& structure,
                     memory_budget& memory, topology_bound_meter& work, weighted_check& checked, error& err) noexcept;
+bool check_hybrid(const frame&, topology_bound_input, const structural_check&, const weighted_check&,
+                  memory_budget&, topology_bound_meter&, uint64_t& lower, bool& complete, error&) noexcept;
 bool check_legacy(const frame& receipt, topology_bound_input input, const uint8_t* included, size_t domain,
                    bool target_available, uint64_t target, uint64_t known_floor,
                    memory_budget& memory, topology_bound_meter& work,

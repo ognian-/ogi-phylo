@@ -138,7 +138,98 @@ void symbolic_control() {
     for (size_t i = 0; i < used; ++i)
       CHECK(actual[i] == (expected[i] ? topology_near_floor_outcome::relaxed_survivor :
                                         topology_near_floor_outcome::excluded));
+
+    // Test each scope independently so an unrelated survivor cannot
+    // mask a spurious veto. This includes a repeated reference and an
+    // unobserved (hence freely colored) repeated connector.
+    topology_near_floor_limits filtered{};
+    filtered.cut_basis = true;
+    for (size_t i = 0; i < used; ++i) {
+      topology_near_floor_outcome found{};
+      CHECK(check_topology_near_floor(block, 2, 2, score, score, scopes + i, 1,
+                                      memory, work, report, &found, err, filtered));
+      CHECK(report.complete && found == actual[i]);
+    }
   }
+}
+
+void common_basis() {
+  // The square 0-1-5-4-0 has a pendant UA at 16. Each of the two
+  // nested cuts permits a tree, but each requires breaking a different
+  // edge of the square. No single spanning tree serves both.
+  constexpr uint64_t genomes[]{0, 1, 4, 5, 16}, names[]{0, 1, 2, 3, 4};
+  constexpr uint64_t cuts[]{3, 11};
+  const topology_network_scope scopes[]{{cuts, nullptr, 2, 0}, {cuts, nullptr, 1, 0},
+                                        {cuts + 1, nullptr, 1, 0}};
+  memory_budget memory{4 * 1024 * 1024};
+  topology_bound_meter work{10'000'000};
+  error err{};
+  topology_counted_block block{memory};
+  projection(block, memory, genomes, 5, 3, names, 5, work, err);
+  topology_near_floor_report report{};
+  topology_near_floor_outcome actual[3]{};
+  CHECK(check_topology_near_floor(block, 3, 4, 4, 4, scopes, 3, memory, work, report, actual, err));
+  CHECK(report.complete && report.shapes == 4 && !report.basis_ranks);
+  CHECK(actual[0] == topology_near_floor_outcome::excluded);
+  CHECK(actual[1] == topology_near_floor_outcome::relaxed_survivor && actual[1] == actual[2]);
+  topology_near_floor_limits limits{};
+  limits.cut_basis = true;
+  topology_near_floor_outcome compared[3]{};
+  CHECK(check_topology_near_floor(block, 3, 4, 4, 4, scopes, 3, memory, work, report, compared, err, limits));
+  CHECK(report.complete && !report.basis_vetoes && report.shapes == 4);
+  for (size_t i = 0; i < 3; ++i) CHECK(compared[i] == actual[i]);
+
+  limits.edge_sets = 0;
+  const auto before = work.used;
+  CHECK(check_topology_near_floor(block, 3, 4, 4, 4, scopes, 1, memory, work, report, compared, err, limits));
+  CHECK(report.complete && !report.edge_sets && !report.shapes && report.basis_families == 1);
+  CHECK(report.basis_vetoes == 1 && report.basis_pairs == 1 && !report.basis_singles);
+  CHECK(compared[0] == topology_near_floor_outcome::excluded);
+  topology_bound_meter short_work{work.used - before - 1};
+  CHECK(!check_topology_near_floor(block, 3, 4, 4, 4, scopes, 1, memory, short_work,
+                                   report, compared, err, limits));
+  CHECK(!report.complete && short_work.stop == topology_bound_stop::work_limit);
+  CHECK(compared[0] == topology_near_floor_outcome::open);
+  CHECK(check_topology_near_floor(block, 3, 4, 4, 4, scopes + 1, 1, memory, work, report, compared, err, limits));
+  CHECK(!report.complete && report.cap == topology_near_floor_cap::edge_sets);
+  CHECK(compared[0] == topology_near_floor_outcome::open);
+}
+
+void over_word_survivor() {
+  // A 65-vertex induced path exceeds the one-word graphic filter. Take
+  // 33 Gray words with each bit doubled and subdivide every transition.
+  // The unfiltered checker still has to find the required cut.
+  uint64_t rows[65]{}, names[65]{};
+  for (size_t i = 1; i < 33; ++i) {
+    const uint64_t code = i ^ (i >> 1);
+    uint64_t packed{};
+    for (size_t j = 0; j < 6; ++j)
+      if ((code >> j) & 1) packed |= uint64_t{5} << (4 * j);
+    rows[2 * i] = packed;
+    const auto prior = rows[2 * i - 2];
+    rows[2 * i - 1] = prior ^ (uint64_t{1} << __builtin_ctzll(prior ^ packed));
+  }
+  for (size_t i = 0; i < 65; ++i) {
+    names[i] = i;
+    const auto row = rows[i];
+    auto j = i;
+    while (j && rows[j - 1] > row) { rows[j] = rows[j - 1]; --j; }
+    rows[j] = row;
+  }
+  memory_budget memory{4 * 1024 * 1024};
+  topology_bound_meter work{10'000'000};
+  error err{};
+  topology_counted_block block{memory};
+  projection(block, memory, rows, 65, 12, names, 65, work, err);
+  constexpr uint64_t cut[]{3, 0};
+  const topology_network_scope scope{cut, nullptr, 1, 0};
+  topology_near_floor_limits limits{};
+  limits.cut_basis = true;
+  topology_near_floor_report report{};
+  topology_near_floor_outcome actual{};
+  CHECK(check_topology_near_floor(block, 12, 64, 64, 64, &scope, 1, memory, work, report, &actual, err, limits));
+  CHECK(report.complete && !report.basis_families && !report.basis_vetoes && report.shapes == 1);
+  CHECK(actual == topology_near_floor_outcome::relaxed_survivor);
 }
 
 void wide_names_and_caps() {
@@ -232,6 +323,7 @@ void replay_fixture(const char* path) {
   CHECK(fclose(input) == 0);
   topology_counted_block block{memory};
   projection(block, memory, rows.data(), rows.size(), size_t(width), labels.data(), labels.size(), work, err);
+  const auto projection_work = work.used, projection_peak = memory.peak();
   topology_near_floor_report report{};
   topology_near_floor_outcome actual[64]{};
   const bool finished = check_topology_near_floor(block, size_t(width), floor, lower, upper, scopes,
@@ -243,12 +335,30 @@ void replay_fixture(const char* path) {
          static_cast<unsigned long long>(work.used), static_cast<unsigned long long>(memory.peak()));
   CHECK(finished && report.complete);
   for (size_t i = 0; i < scopes_count; ++i) CHECK(actual[i] == topology_near_floor_outcome::excluded);
+
+  topology_near_floor_limits limits{};
+  limits.cut_basis = true;
+  topology_bound_meter filtered{work.limit, projection_work};
+  const auto previous = memory.begin_peak_window();
+  CHECK(check_topology_near_floor(block, size_t(width), floor, lower, upper, scopes,
+                                  size_t(scopes_count), memory, filtered, report, actual, err, limits));
+  const auto peak = memory.end_peak_window(previous);
+  printf("basis complete=%d families=%zu checked=%zu vetoed=%zu single=%zu pair=%zu max_unpinned=%zu "
+         "assignments=%zu ranks=%zu edge_sets=%zu shapes=%zu work=%llu peak=%llu\n",
+         report.complete, report.families, report.basis_families, report.basis_vetoes, report.basis_singles,
+         report.basis_pairs, report.basis_max_unpinned, report.basis_assignments, report.basis_ranks,
+         report.edge_sets, report.shapes, static_cast<unsigned long long>(filtered.used),
+         static_cast<unsigned long long>(peak > projection_peak ? peak : projection_peak));
+  CHECK(report.complete);
+  for (size_t i = 0; i < scopes_count; ++i) CHECK(actual[i] == topology_near_floor_outcome::excluded);
 }
 
 } // namespace
 
 int main(int argc, char** argv) {
   symbolic_control();
+  common_basis();
+  over_word_survivor();
   wide_names_and_caps();
   dpll_cap();
   if (argc == 2) replay_fixture(argv[1]);

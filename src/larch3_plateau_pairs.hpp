@@ -52,11 +52,20 @@ struct pair_policy {
   bool deep{true};
   int rung{-1}; // Zero-based. -1 runs the full selected menu.
   uint64_t search_work{}, publication_work{}, deadline_ns{};
+  // Optional comparison arms. Wide is a separate two-release pass on
+  // debits 9..20. Chains further restricts it to nested releases and at
+  // most four potential pair rows. A repair-only job has its own meter.
+  bool replacement{}, wide{}, chains{}, repair_only{};
+  uint64_t repair_limit{20'000'000}; // Included in search_work.
+  bool portfolio{}; // Combine disjoint strict repairs after a fresh joint quote.
+  uint64_t loss_rows{1}; // Resolve each of the top 1..3 weighted losses independently.
+  bool skip_tiny{}; // Live repair job paired with a separate exact enumeration job.
+  bool paths{}; // Separate indexed 3..6-release repair job, debit <=40, width <=48.
 };
 
 struct pair_rung_report {
   uint64_t index{}, width{}, debit{}, pairs_per_region{}, opened_edges{};
-  uint64_t inspected{}, eligible{}, pair_quotes{}, candidate_quotes{}, strict{};
+  uint64_t inspected{}, eligible_scopes{}, eligible{}, pair_quotes{}, candidate_quotes{}, strict{}, tiny_skipped{};
   uint64_t all_original_scopes_started{}, all_original_scopes_completed{}, all_original_scopes_deferred{};
   uint64_t all_original_scopes_over_policy{}, all_original_shapes{}, all_original_bound_closed{};
   bool allow_zero_debit{}, unbounded_pair_prefix{};
@@ -71,6 +80,13 @@ struct pair_report {
   int32_t first_original{}, second_original{};
   int64_t delta{};
   const char* method{};
+  uint64_t repair_scopes{}, repair_quotes{}, repair_seeds{}, repair_strict{}, repair_work{};
+  uint64_t repair_restored{}, repair_resolved{}, repair_duplicates{}, repair_seed_pairs{};
+  uint64_t repair_open{};
+  const char* repair_stop{};
+  uint64_t portfolio_members{}, portfolio_work{};
+  int64_t portfolio_delta{};
+  uint64_t path_nominated{}, path_seed_rows{}, path_joins{};
   size_t depth_count{};
   pair_rung_report depths[4]{};
 };

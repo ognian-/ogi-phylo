@@ -822,7 +822,8 @@ plateau_options plateau_command_options(const ckit::fact_value& value,const char
   options.source=source;options.out=out;
   const auto count=value.words[grammar_detail::plateau_count_word];
   const auto numbers=value.words+grammar_detail::plateau_number_word;
-  if(count){
+  if(count==1||count==5)options.threads=numbers[count-1];
+  if(count>=4){
     options.spr_seconds=numbers[0];options.seconds=numbers[1];
     options.memory_mib=numbers[2];options.seed=numbers[3];
   }
@@ -2044,11 +2045,15 @@ ckit::grammar::native_result prepare_object_command(ckit::context& context,
       if(path.begin>__UINT32_MAX__||path.end>__UINT32_MAX__){diagnostics.fail("optimize path extent exceeds uint32",use);return failed();}
       value.words[1+i]=path.begin|(path.end<<32);value.words[3+i]=path.owner;
     }
-    for(size_t i=0;i<value.words[grammar_detail::plateau_count_word];++i){
+    const auto count=value.words[grammar_detail::plateau_count_word];
+    for(size_t i=0;i<count;++i){
       auto& word=value.words[grammar_detail::plateau_number_word+i];
       const raw_token_range range{uint32_t(word),uint32_t(word>>32)};
       if(!numeric_expression{context,diagnostics,range,true,environment}.read(word))return failed();
-      if(i>=4&&word>__UINT32_MAX__){diagnostics.fail("CPU ID exceeds uint32",range_source(context,range));return failed();}
+      if((count==1||count==5)&&i+1==count&&!word){
+        diagnostics.fail("thread limit must be positive",range_source(context,range));return failed();
+      }
+      if(count==8&&i>=4&&word>__UINT32_MAX__){diagnostics.fail("CPU ID exceeds uint32",range_source(context,range));return failed();}
     }
     if(const auto* issue=plateau_options_error(plateau_command_options(value,paths[0],paths[1]))){
       diagnostics.fail(issue,context.subject().source);return failed();

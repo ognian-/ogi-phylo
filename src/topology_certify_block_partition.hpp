@@ -11,12 +11,15 @@ bool propose_topology_blocks(topology_bound_input, uint64_t schedule,
                             memory_budget&, topology_bound_meter&,
                             buffer<topology_projected_block>&, error&) noexcept;
 
+// Configured maximum width, even if a particular proposal fills no block.
+size_t topology_block_schedule_width(uint64_t schedule) noexcept;
+
 struct topology_repartition_report {
   uint64_t initial_lower{}, lower{}, screened{}, scored{}, swaps{}, merges{}, cycles{}, rounds{};
   bool available{}, complete{};
 };
 
-enum class topology_repartition_pricing : uint8_t { adaptive, counted };
+enum class topology_repartition_pricing : uint8_t { adaptive, counted, metric_only };
 
 // Improves the disjoint column floor on a bounded deterministic menu.
 // Unlisted original columns keep their singleton floors. A cap leaves the
@@ -24,6 +27,8 @@ enum class topology_repartition_pricing : uint8_t { adaptive, counted };
 // Count-only refinement uses the smaller exchange menu and only projected
 // block counts when choosing moves. The resulting partition can still be
 // strengthened independently by later proof stages.
+// Metric-only pricing measures the seed and never changes its coordinates.
+// It ranks proposals only. A proof must rebuild the selected partition.
 bool refine_topology_partition(topology_bound_input, const uint64_t* optional_original_witness_scores,
                                memory_budget&, topology_bound_meter&,
                                buffer<topology_projected_block>& owned_blocks,

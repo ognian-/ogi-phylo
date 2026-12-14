@@ -242,6 +242,15 @@ bool write_topology_combined_header(topology_receipt_row& row, const topology_ce
   };
   for (const auto& entry : values)
     if (!row.u64(entry.name, entry.value)) return false;
+  if (version >= 4) {
+    const auto& s = proof.shell;
+    if (!s.complete || !row.u64("shell_radius", proof.shell_radius) ||
+        !row.u64("shell_site_rows", proof.shell_sites.size()) ||
+        !row.u64("shell_group_rows", proof.shell_groups.size()) ||
+        !row.u64("shell_distinct", s.distinct) || !row.u64("shell_charges", s.shells) ||
+        !row.u64("shell_retained", s.retained_lower) || !row.u64("shell_singleton", s.singleton_floor) ||
+        !row.u64("shell_complement", s.complement_lower) || !row.u64("shell_lower", s.lower)) return false;
+  }
   return version<3 ||
       (row.u64("complement_components_rows",proof.complement_components_sealed) &&
        row.u64("complement_component_rows",proof.complement_components_sealed?proof.complement_component_rows.size():0) &&
@@ -270,7 +279,18 @@ bool write_topology_combined_rows(ogi::io::byte_sink output, const char* source,
                      !row.u64("skipped_regions",r.skipped_regions) || !row.u64("local_exclusion",r.local_exclusion))) ||
         !row.finish()) return false;
   }
-  return write_complement_components(output,source,proof) && write_continuations(output,source,proof);
+  if (!write_complement_components(output,source,proof) || !write_continuations(output,source,proof)) return false;
+  if (proof.shell.complete) {
+    for (size_t i = 0; i < proof.shell_sites.size(); ++i)
+      if (!emit(output,"topology_certify_shell_site",source,{{"ordinal",i},{"site",proof.shell_sites[i]}}))
+        return false;
+    for (size_t i = 0; i < proof.shell_groups.size(); ++i) {
+      const auto& g = proof.shell_groups[i];
+      if (!emit(output,"topology_certify_shell_group",source,
+                {{"ordinal",i},{"left",g.left},{"right",g.right},{"third",g.third}})) return false;
+    }
+  }
+  return true;
 }
 
 } // namespace matsen::larch3

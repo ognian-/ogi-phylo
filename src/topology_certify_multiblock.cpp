@@ -158,12 +158,37 @@ struct partition_proof {
 
 } // namespace
 
+bool select_topology_width(topology_bound_input input, topology_width_candidates& widths,
+                           uint64_t incumbent, memory_budget& memory, topology_bound_meter& work,
+                           topology_width_candidates::entry*& selected, error& err) noexcept {
+  selected = nullptr;
+  // Measure every represented width before revisiting a width. Wide
+  // projections can hide the greatest number of unseen vertices.
+  // Keep the first candidate on an exact tie.
+  for (unsigned pass = 0; pass < 2; ++pass) {
+    for (size_t width = topology_projected_block::capacity; width > 1; --width) {
+      if (!work.take()) return false;
+      auto& other = pass ? widths.runners[width] : widths.by_width[width];
+      if (other.blocks.empty() || (!pass && width == widths.primary)) continue;
+      topology_repartition_report price{};
+      if (!refine_topology_partition(input, nullptr, memory, work, other.blocks, price, err,
+                                     topology_repartition_pricing::metric_only)) return false;
+      if (price.available && price.lower > incumbent) {
+        incumbent = price.lower;
+        selected = &other;
+      }
+    }
+  }
+  return true;
+}
+
 bool prove_topology_multiblock(topology_bound_input input, uint64_t singleton_floor,
                               const buffer<topology_projected_block>& supplied, const uint64_t* scores,
                               topology_incumbent_kind witness, memory_budget& memory, topology_bound_meter& work,
                               topology_multiblock_certificate& proof, topology_multiblock_report& report,
-                              error& err) noexcept {
+                              error& err, topology_width_candidates* widths) noexcept {
   report = {};
+  if (widths) *widths = topology_width_candidates{};
   report.witness = witness;
   const auto started = clock_ns();
   const auto trials = !supplied.empty() ? 1u : input.leaves <= 1024 ? (input.sites <= 1024 ? 64u : 16u)
@@ -183,6 +208,19 @@ bool prove_topology_multiblock(topology_bound_input input, uint64_t singleton_fl
     partition_proof test{input, singleton_floor, scores, memory, work, receipt, candidate, err};
     finished = test.run(supplied.empty() ? proposed : supplied);
     const auto attempted = report.trials + 1;
+    if (widths && supplied.empty() && candidate.available && candidate.lower >= singleton_floor) {
+      const auto width = topology_block_schedule_width(schedule);
+      auto& best = widths->by_width[width];
+      auto& next = widths->runners[width];
+      const bool first = best.blocks.empty() || candidate.lower > best.counted;
+      if (first || next.blocks.empty() || candidate.lower > next.counted) {
+        if (first) next = static_cast<topology_width_candidates::entry&&>(best);
+        auto& slot = first ? best : next;
+        slot.blocks = static_cast<decltype(proposed)&&>(proposed);
+        slot.counted = candidate.lower;
+      }
+      if (!report.available || candidate.lower > report.lower) widths->primary = width;
+    }
     if (candidate.available && candidate.lower >= singleton_floor &&
         (!report.available || candidate.lower > report.lower)) {
       const auto now = clock_ns();

@@ -1,0 +1,573 @@
+#include "larch3_plateau_exchange.hpp"
+#include "larch3_plateau_pairs.hpp"
+
+#include <larch3/input.hpp>
+#include <larch3/native_witness.hpp>
+#include <larch3/save_native.hpp>
+#include <ogi/sort.hpp>
+
+namespace matsen::larch3::plateau {
+namespace {
+using plateau_detail::mask_entry;
+using plateau_detail::meter;
+using plateau_detail::none;
+using plateau_detail::row_span;
+using plateau_detail::tree;
+
+constexpr uint64_t max_nodes = 200'000, max_edges = 400'000;
+constexpr uint64_t max_sites = 1'000'000;
+constexpr uint64_t max_input = uint64_t{512} << 20;
+constexpr uint8_t bases[]{1, 2, 4, 8};
+
+bool invalid(error& err, const char* message) noexcept {
+  return fail(err, errc::invalid_graph, 0, message);
+}
+
+bool read(const char* path, graph& g, memory_budget& memory, meter& work) noexcept {
+  auto& err = work.problem;
+  input_source file;
+  if (!path || !*path) return invalid(err, "empty exchange input path");
+  if (!work.take(0) ||
+      !file.open(path, {.max_input_bytes = max_input, .max_spool_bytes = max_input,
+                        .cancellation = work.cancellation}, memory, err) ||
+      !work.take(file.view().size)) return false;
+  const load_options limits{.memory = &memory, .max_nodes = max_nodes, .max_edges = max_edges,
+      .max_native_clade_work = work.limit - work.spent, .native_clade_cancellation = work.cancellation};
+  // The importer's local cap is the unspent part of the one job budget.
+  // Debit it even on a failed load before moving to the next donor.
+  const bool loaded = load_native(file.view(), limits, g, err);
+  if (!work.take(g.metrics.native_clade_repair_work) || !loaded || !work.take(0) ||
+      !finalize_graph(g, limits, err) || !work.take(0) || !validate_semantics(g, limits, err) ||
+      !work.take(0)) return false;
+  if (g.reference_sequence.size > max_sites || g.nodes[g.root].genome.count)
+    return fail(err, errc::unsupported, 0, "exchange requires an ordinary bounded reference");
+  return true;
+}
+
+text_ref primary(const graph& g, const node& n) noexcept {
+  return n.compat_sample_present && n.compat_sample.size ? n.compat_sample :
+      n.sample_count ? g.samples[n.samples_begin] : text_ref{};
+}
+
+bool same_text(const graph& a, text_ref x, const graph& b, text_ref y) noexcept {
+  if (x.size != y.size) return false;
+  for (uint64_t i = 0; i < x.size; ++i)
+    if (a.strings[x.offset + i] != b.strings[y.offset + i]) return false;
+  return true;
+}
+
+// Primary identities are unique and genome-checked by check_native_observations.
+// Also require the exact alias list. A grouped sample cannot change owners.
+bool ranked(const graph& g, buffer<uint64_t>& leaves, meter& work) noexcept {
+  if (!work.take(g.nodes.size() + g.strings.size())) return false;
+  for (size_t i = 0; i < g.nodes.size(); ++i)
+    if (g.nodes[i].kind == node_kind::leaf && !leaves.push(i, work.problem)) return false;
+  ogi::sort(leaves.begin(), leaves.end(), [&](uint64_t i, uint64_t j) {
+    const auto x = primary(g, g.nodes[i]), y = primary(g, g.nodes[j]);
+    for (uint64_t k = 0; k < x.size && k < y.size; ++k)
+      if (g.strings[x.offset + k] != g.strings[y.offset + k])
+        return g.strings[x.offset + k] < g.strings[y.offset + k];
+    return x.size < y.size;
+  });
+  return work.take(0);
+}
+
+bool matching(const graph& original, const buffer<uint64_t>& leaves, const graph& donor,
+              buffer<uint64_t>& ids, memory_budget& memory, meter& work) noexcept {
+  auto& err = work.problem;
+  if (!check_native_observations(original, donor, memory, err) || !ranked(donor, ids, work)) return false;
+  if (ids.size() != leaves.size()) return invalid(err, "exchange leaf counts differ");
+  for (size_t i = 0; i < leaves.size(); ++i) {
+    const auto& a = original.nodes[leaves[i]];
+    const auto& b = donor.nodes[ids[i]];
+    if (!work.take(a.sample_count + a.genome.count + 1)) return false;
+    if (a.sample_count != b.sample_count ||
+        !same_text(original, primary(original, a), donor, primary(donor, b)))
+      return invalid(err, "exchange named leaf or alias count differs");
+    for (uint64_t k = 0; k < a.sample_count; ++k)
+      if (!same_text(original, original.samples[a.samples_begin + k], donor, donor.samples[b.samples_begin + k]))
+        return invalid(err, "exchange leaf aliases differ");
+  }
+  return true;
+}
+
+struct cover {
+  row_span leaves{}, replies{};
+  uint64_t hash{}, next{none}, first{none};
+};
+struct production { row_span parts{}; uint64_t next{none}; };
+
+// All slots refer to complete named leaf sets. The hash is an index only.
+// A distinct production is one entire partition of its parent's names.
+struct grammar {
+  memory_budget& memory;
+  meter& work;
+  error& err;
+  buffer<cover> sets{memory, true};
+  buffer<uint64_t> buckets{memory, true}, members{memory, true}, slots{memory, true};
+  buffer<production> rules{memory, true};
+  uint64_t root{none};
+
+  bool intern(const buffer<uint64_t>& key, uint64_t& id) noexcept {
+    if (!work.take(key.size() + 1)) return false;
+    uint64_t hash = 14695981039346656037ULL;
+    for (const auto rank : key) hash = (hash ^ rank) * 1099511628211ULL;
+    if (sets.size() >= buckets.size()) {
+      if (!work.take(sets.size()) || !buckets.resize(sets.empty() ? 1024 : sets.size() * 2, err)) return false;
+      for (auto& head : buckets) head = none;
+      for (size_t i = 0; i < sets.size(); ++i) {
+        auto& head = buckets[sets[i].hash % buckets.size()];
+        sets[i].next = head;
+        head = i;
+      }
+    }
+    auto& head = buckets[hash % buckets.size()];
+    for (auto k = head; k != none; k = sets[k].next) {
+      if (!work.take()) return false;
+      const auto& prior = sets[k];
+      if (prior.hash != hash || prior.leaves.count != key.size()) continue;
+      if (!work.take(key.size())) return false;
+      size_t i = 0;
+      while (i < key.size() && members[prior.leaves.begin + i] == key[i]) ++i;
+      if (i == key.size()) { id = k; return true; }
+    }
+    id = sets.size();
+    if (!sets.push({.leaves = {members.size(), key.size()}, .hash = hash, .next = head}, err)) return false;
+    head = id;
+    for (auto rank : key) if (!members.push(rank, err)) return false;
+    return true;
+  }
+
+  bool insert(uint64_t id, const buffer<uint64_t>& parts) noexcept {
+    auto& head = sets[id].first;
+    for (auto k = head; k != none; k = rules[k].next) {
+      if (!work.take()) return false;
+      const auto prior = rules[k].parts;
+      if (prior.count != parts.size()) continue;
+      if (!work.take(parts.size())) return false;
+      size_t i = 0;
+      while (i < parts.size() && slots[prior.begin + i] == parts[i]) ++i;
+      if (i == parts.size()) return true;
+    }
+    if (!rules.push({{slots.size(), parts.size()}, head}, err)) return false;
+    head = rules.size() - 1;
+    for (auto v : parts) if (!slots.push(v, err)) return false;
+    return true;
+  }
+
+  bool add(const graph& g, const buffer<uint64_t>& leaves) noexcept {
+    buffer<uint64_t> mapped{memory, true}, parts{memory, true}, key{memory, true};
+    if (!mapped.resize(g.nodes.size(), err)) return false;
+    for (size_t i = 0; i < leaves.size(); ++i) {
+      key.clear();
+      if (!key.push(i, err) || !intern(key, mapped[leaves[i]])) return false;
+    }
+    for (size_t pos = g.topological.size(); pos; --pos) {
+      const auto u = g.topological[pos - 1];
+      const auto& parent = g.nodes[u];
+      if (parent.kind == node_kind::leaf) continue;
+      if (!work.take(parent.outgoing_count + 1)) return false;
+      parts.clear();
+      for (size_t i = 0; i < parent.outgoing_count; ++i) {
+        const auto& edge = g.edges[g.outgoing[parent.outgoing_begin + i]];
+        const auto child = mapped[edge.child];
+        if (edge.clade == parts.size()) {
+          if (!parts.push(child, err)) return false;
+        } else if (edge.clade >= parts.size() || parts[edge.clade] != child) {
+          return invalid(err, "exchange alternatives disagree on the named cover");
+        }
+      }
+      if (u == g.root) {
+        if (parts.size() != 1 || sets[parts[0]].leaves.count != leaves.size() ||
+            (root != none && root != parts[0])) return invalid(err, "exchange UA does not cover every name");
+        root = parts[0];
+        continue;
+      }
+      if (parts.size() < 2) return fail(err, errc::unsupported, u, "unary exchange production");
+      key.clear();
+      for (auto v : parts) {
+        const auto slice = sets[v].leaves;
+        if (!work.take(slice.count * 20)) return false;
+        for (size_t i = 0; i < slice.count; ++i)
+          if (!key.push(members[slice.begin + i], err)) return false;
+      }
+      ogi::sort(key.begin(), key.end(), [](auto a, auto b) { return a < b; });
+      for (size_t i = 1; i < key.size(); ++i)
+        if (key[i - 1] == key[i]) return invalid(err, "overlapping exchange child covers");
+      ogi::sort(parts.begin(), parts.end(), [](auto a, auto b) { return a < b; });
+      if (!intern(key, mapped[u]) || !insert(mapped[u], parts)) return false;
+    }
+    return true;
+  }
+};
+
+struct row {
+  uint64_t cost{}, atom{none};
+  row_span masks{}, children{};
+};
+struct slot { size_t begin{}, count{}, cursor{}; };
+struct support {
+  // Voting bounds over independent sibling choices. The two arrays coincide
+  // for ordinary joins. Untouched sites have unanimous reference votes.
+  uint32_t lower[4]{}, upper[4]{}, seen{};
+  uint8_t common{}, possible{}, forced{};
+  bool active{};
+};
+
+struct chart {
+  grammar& lang;
+  const tree& source;
+  const buffer<uint64_t>& leaves;
+  const exchange_limits& limits;
+  exchange_result& result;
+  memory_budget& memory{lang.memory};
+  meter& work{lang.work};
+  error& err{lang.err};
+  buffer<row> table{memory, true}, best{memory, true};
+  buffer<mask_entry> masks{memory, true}, response{memory, true};
+  buffer<uint64_t> choices{memory, true}, pool{memory, true}, selected{memory, true};
+  buffer<slot> pools{memory, true};
+  buffer<support> votes{memory, true};
+  buffer<int32_t> touched{memory, true}, local{memory, true};
+  buffer<int64_t> adjusted{memory, true};
+
+  bool cap(const char* reason) noexcept {
+    work.stop = reason;
+    return fail(err, errc::resource_limit, work.spent, reason);
+  }
+
+  // Supremum over all possible concrete parent assignments of a's excess
+  // over b. An absent coordinate is exactly the reference singleton.
+  bool dominates(const row& a, const row& b) const noexcept {
+    if (a.cost > b.cost) return false;
+    auto margin = b.cost - a.cost;
+    size_t i = 0, j = 0;
+    while (i < a.masks.count || j < b.masks.count) {
+      const auto x = i == a.masks.count ? mask_entry{__INT32_MAX__, 0} : masks[a.masks.begin + i];
+      const auto y = j == b.masks.count ? mask_entry{__INT32_MAX__, 0} : masks[b.masks.begin + j];
+      const auto s = x.site < y.site ? x.site : y.site;
+      const auto am = x.site == s ? x.mask : source.reference(s);
+      const auto bm = y.site == s ? y.mask : source.reference(s);
+      if (bm & ~am) {
+        if (!margin) return false;
+        --margin;
+      }
+      i += x.site == s;
+      j += y.site == s;
+    }
+    return true;
+  }
+
+  bool keep(uint64_t cost, uint64_t atom = none) noexcept {
+    const row proposed{cost, atom, {masks.size(), response.size()}, {choices.size(), selected.size()}};
+    for (auto m : response) if (!masks.push(m, err)) return false;
+    size_t kept = 0;
+    for (size_t i = 0; i < best.size(); ++i) {
+      const auto other = best[i];
+      if (!work.take(other.masks.count + proposed.masks.count + 1)) return false;
+      if (dominates(other, proposed)) {
+        // Earlier removals would contradict the minimality of the old frontier.
+        if (kept != i) return invalid(err, "inconsistent exchange dominance");
+        return masks.resize(proposed.masks.begin, err);
+      }
+      if (!dominates(proposed, other)) best[kept++] = other;
+    }
+    if (kept >= limits.max_width) return cap("width_cap");
+    if (result.rows >= limits.max_rows) return cap("row_cap");
+    ++result.rows;
+    for (auto child : selected) if (!choices.push(child, err)) return false;
+    if (!best.resize(kept, err) || !best.push(proposed, err)) return false;
+    if (best.size() > result.width) result.width = best.size();
+    return true;
+  }
+
+  bool touch(int32_t site, size_t degree) noexcept {
+    auto& v = votes[site];
+    if (v.active) return true;
+    v.active = true;
+    const auto ref = __builtin_ctz(unsigned(source.reference(site)));
+    v.lower[ref] = v.upper[ref] = uint32_t(degree);
+    return touched.push(site, err);
+  }
+
+  bool join() noexcept {
+    uint64_t cost = 0;
+    selected.clear();
+    touched.clear();
+    for (const auto& group : pools) {
+      const auto id = pool[group.begin + group.cursor];
+      const auto& child = table[id];
+      if (!work.take(1 + child.masks.count) || !selected.push(id, err)) return false;
+      cost += child.cost;
+      for (size_t i = 0; i < child.masks.count; ++i) {
+        const auto m = masks[child.masks.begin + i];
+        if (!touch(m.site, pools.size())) return false;
+        auto& v = votes[m.site];
+        --v.lower[__builtin_ctz(unsigned(source.reference(m.site)))];
+        for (size_t j = 0; j < 4; ++j) v.lower[j] += !!(m.mask & bases[j]);
+      }
+    }
+    if (!work.take(touched.size() * 20)) return false;
+    if (touched.size() > 1) ogi::sort(touched.begin(), touched.end(), [](auto a, auto b) { return a < b; });
+    response.clear();
+    for (auto site : touched) {
+      auto& v = votes[site];
+      uint32_t max = 0;
+      uint8_t mask = 0;
+      for (size_t i = 0; i < 4; ++i) {
+        if (v.lower[i] > max) { max = v.lower[i]; mask = 0; }
+        if (v.lower[i] == max) mask |= bases[i];
+      }
+      cost += pools.size() - max;
+      if (mask != source.reference(site) && !response.push({site, mask}, err)) return false;
+      v = {};
+    }
+    return keep(cost);
+  }
+
+  bool equal_remaining(const row& a, const row& b) const noexcept {
+    size_t i = 0, j = 0;
+    for (;;) {
+      while (i < a.masks.count && votes[masks[a.masks.begin + i].site].forced) ++i;
+      while (j < b.masks.count && votes[masks[b.masks.begin + j].site].forced) ++j;
+      if (i == a.masks.count || j == b.masks.count) return i == a.masks.count && j == b.masks.count;
+      const auto x = masks[a.masks.begin + i++], y = masks[b.masks.begin + j++];
+      if (x.site != y.site || x.mask != y.mask) return false;
+    }
+  }
+
+  // A state with more guaranteed votes than any rival's possible votes
+  // wins for every legal combination. On such sites the cost separates by
+  // slot. Keep the cheapest adjusted row per remaining profile, then run
+  // the ordinary join with the original costs to avoid double charging.
+  bool stabilize() noexcept {
+    touched.clear();
+    for (const auto& group : pools) {
+      local.clear();
+      for (size_t i = 0; i < group.count; ++i) {
+        const auto& child = table[pool[group.begin + i]];
+        if (!work.take(1 + child.masks.count)) return false;
+        for (size_t j = 0; j < child.masks.count; ++j) {
+          const auto m = masks[child.masks.begin + j];
+          auto& v = votes[m.site];
+          if (!v.seen) {
+            if (!touch(m.site, pools.size()) || !local.push(m.site, err)) return false;
+            v.common = 15;
+            v.possible = 0;
+          }
+          ++v.seen;
+          v.common &= m.mask;
+          v.possible |= m.mask;
+        }
+      }
+      for (auto site : local) {
+        auto& v = votes[site];
+        const auto ref = source.reference(site);
+        if (v.seen < group.count) { v.common &= ref; v.possible |= ref; }
+        v.seen = 0;
+        --v.lower[__builtin_ctz(unsigned(ref))];
+        --v.upper[__builtin_ctz(unsigned(ref))];
+        for (size_t j = 0; j < 4; ++j) {
+          v.lower[j] += !!(v.common & bases[j]);
+          v.upper[j] += !!(v.possible & bases[j]);
+        }
+      }
+    }
+    for (auto site : touched) {
+      auto& v = votes[site];
+      for (size_t i = 0; i < 4; ++i) {
+        bool wins = true;
+        for (size_t j = 0; j < 4; ++j) if (j != i && v.upper[j] >= v.lower[i]) wins = false;
+        if (wins) v.forced = bases[i];
+      }
+    }
+    for (auto& group : pools) {
+      if (group.count == 1) continue;
+      adjusted.clear();
+      for (size_t i = 0; i < group.count; ++i) {
+        const auto id = pool[group.begin + i];
+        const auto& child = table[id];
+        if (!work.take(1 + child.masks.count)) return false;
+        // Subtract the same all-reference cost in every alternative, so
+        // absent positions need no visits. Graph and site caps bound this
+        // signed quantity by (2 * max_nodes + 1) * max_sites.
+        int64_t price = int64_t(child.cost);
+        for (size_t j = 0; j < child.masks.count; ++j) {
+          const auto m = masks[child.masks.begin + j];
+          const auto b = votes[m.site].forced;
+          if (b) price += !(b & m.mask) - !(b & source.reference(m.site));
+        }
+        size_t k = 0;
+        for (; k < adjusted.size(); ++k) {
+          const auto& prior = table[pool[group.begin + k]];
+          if (!work.take(1 + prior.masks.count + child.masks.count)) return false;
+          if (equal_remaining(child, prior)) break;
+        }
+        if (k == adjusted.size()) {
+          if (!adjusted.push(price, err)) return false;
+        } else if (price >= adjusted[k]) continue;
+        adjusted[k] = price;
+        pool[group.begin + k] = id;
+      }
+      group.count = adjusted.size();
+    }
+    for (auto site : touched) votes[site] = {};
+    return true;
+  }
+
+  bool apply(const production& rule) noexcept {
+    pools.clear();
+    pool.clear();
+    uint64_t count = 1;
+    for (size_t j = 0; j < rule.parts.count; ++j) {
+      const auto span = lang.sets[lang.slots[rule.parts.begin + j]].replies;
+      if (!span.count) return invalid(err, "empty exchange child frontier");
+      if (!work.take(span.count) || !pools.push({pool.size(), span.count}, err)) return false;
+      for (size_t i = 0; i < span.count; ++i) if (!pool.push(span.begin + i, err)) return false;
+      if (count <= 128) count *= span.count;
+    }
+    if (count > 128 && !stabilize()) return false;
+    uint64_t combinations = 1;
+    for (const auto& group : pools) {
+      if (group.count > (limits.max_products - result.products) / combinations) return cap("product_cap");
+      combinations *= group.count;
+    }
+    for (uint64_t j = 0; j < combinations; ++j) {
+      ++result.products;
+      if (!join()) return false;
+      for (auto& group : pools) {
+        if (++group.cursor < group.count) break;
+        group.cursor = 0;
+      }
+    }
+    return true;
+  }
+
+  bool solve(uint64_t& winner, uint64_t& value) noexcept {
+    buffer<size_t> by_size{memory, true};
+    if (!work.take(lang.sets.size() * 32 + source.input->reference_sequence.size) ||
+        !votes.resize(source.input->reference_sequence.size + 1, err) ||
+        !by_size.resize(lang.sets.size(), err)) return false;
+    for (size_t i = 0; i < by_size.size(); ++i) by_size[i] = i;
+    ogi::sort(by_size.begin(), by_size.end(), [&](size_t i, size_t j) {
+      const auto a = lang.sets[i].leaves.count, b = lang.sets[j].leaves.count;
+      return a < b || (a == b && i < j);
+    });
+    for (auto id : by_size) {
+      auto& group = lang.sets[id];
+      best.clear();
+      if (group.leaves.count == 1) {
+        const auto atom = leaves[lang.members[group.leaves.begin]];
+        const auto entries = source.leaf_rows[atom];
+        if (!work.take(entries.count + 1)) return false;
+        selected.clear();
+        response.clear();
+        for (size_t i = 0; i < entries.count; ++i)
+          if (!response.push(source.leaf_masks[entries.begin + i], err)) return false;
+        if (!keep(0, atom)) return false;
+      } else {
+        for (auto k = group.first; k != none; k = lang.rules[k].next)
+          if (!apply(lang.rules[k])) return false;
+      }
+      if (best.empty()) return invalid(err, "empty exchange frontier");
+      group.replies = {table.size(), best.size()};
+      for (auto r : best) if (!table.push(r, err)) return false;
+    }
+    const auto top = lang.sets[lang.root].replies;
+    value = none;
+    for (size_t i = 0; i < top.count; ++i) {
+      const auto& r = table[top.begin + i];
+      if (!work.take(r.masks.count + 1)) return false;
+      uint64_t price = r.cost;
+      for (size_t j = 0; j < r.masks.count; ++j) {
+        const auto m = masks[r.masks.begin + j];
+        price += !(m.mask & source.reference(m.site));
+      }
+      if (price < value) { value = price; winner = top.begin + i; }
+    }
+    if (value > source.total) return invalid(err, "exchange lost its incumbent derivation");
+    return true;
+  }
+
+  bool traceback(uint64_t winner, buffer<plateau_detail::layout_node>& layouts,
+                 buffer<uint64_t>& children) noexcept {
+    buffer<uint64_t> queue{memory, true};
+    if (!queue.push(winner, err)) return false;
+    for (size_t i = 0; i < queue.size(); ++i) {
+      const auto& r = table[queue[i]];
+      if (!work.take(1 + r.children.count) ||
+          !layouts.push({r.atom, children.size(), r.children.count}, err)) return false;
+      for (size_t j = 0; j < r.children.count; ++j) {
+        if (!children.push(queue.size(), err) || !queue.push(choices[r.children.begin + j], err)) return false;
+      }
+    }
+    return true;
+  }
+};
+
+bool run(const char* const* paths, size_t count, const char* output, const exchange_limits& limits,
+         exchange_result& result, meter& work, memory_budget& original, memory_budget& scratch,
+         memory_budget& staging, memory_budget& destination) noexcept {
+  auto& err = work.problem;
+  if (!paths || !count || count > 64 || !output || !*output)
+    return invalid(err, "exchange requires 1..64 inputs and a new output path");
+  graph incumbent;
+  tree source{original};
+  buffer<uint64_t> leaves{scratch, true}, children{scratch, true};
+  buffer<plateau_detail::layout_node> layouts{scratch, true};
+  buffer<plateau_detail::connector> connectors{scratch, true};
+  if (!read(paths[0], incumbent, original, work) || !source.initialize(incumbent, work) ||
+      !ranked(incumbent, leaves, work)) return false;
+  if (leaves.size() < 2) return fail(err, errc::unsupported, 0, "exchange requires at least two leaves");
+  uint64_t value{};
+  {
+    grammar lang{scratch, work, err};
+    if (!lang.add(incumbent, leaves)) return false;
+    for (size_t i = 1; i < count; ++i) {
+      graph donor;
+      buffer<uint64_t> ranks{scratch, true};
+      if (!read(paths[i], donor, scratch, work) ||
+          !matching(incumbent, leaves, donor, ranks, scratch, work) || !lang.add(donor, ranks)) return false;
+    }
+    uint64_t winner{};
+    chart dp{lang, source, leaves, limits, result};
+    if (!dp.solve(winner, value) || !dp.traceback(winner, layouts, children)) return false;
+  }
+  if (!connectors.push({source.root, 0}, err)) return false;
+  const load_options options{.memory = &destination, .max_nodes = 2 * max_nodes, .max_edges = 2 * max_nodes};
+  const fitch_options algorithm{.tile_sites = 64, .max_active_sites = max_sites,
+      .max_node_site_work = limits.work_limit, .genome_access = fitch_genome_access::stream_bulk,
+      .emission = fitch_emission::transition_journal, .max_journal_entries = 10'000'000};
+  graph candidate;
+  buffer<uint64_t> ranks{scratch, true};
+  if (!plateau_detail::publish(source, layouts, children, connectors, candidate, options, scratch,
+                               staging, algorithm, work, result.total, result.ua) ||
+      !matching(incumbent, leaves, candidate, ranks, scratch, work)) return false;
+  if (value != result.total) return invalid(err, "exchange chart and verified TOTAL differ");
+  native_save_metrics metrics{};
+  if (!work.take(candidate.nodes.size() + candidate.mutations.size()) || !work.take(0) ||
+      !save_native_bounded_atomic(candidate, output, max_input, scratch, err, metrics)) return false;
+  result.verified = true;
+  result.stop = "verified";
+  return true;
+}
+} // namespace
+
+bool exchange(const char* const* paths, size_t count, const char* output,
+              const exchange_limits& limits, exchange_result& result, error& err) noexcept {
+  result = {};
+  err = {};
+  const auto unit = limits.memory_bytes / 5;
+  memory_budget original{unit}, scratch{2 * unit}, staging{unit}, destination{unit};
+  meter work{limits.work_limit, 0, limits.deadline_ns, clock_ns(), nullptr, err, limits.cancellation};
+  const bool ok = run(paths, count, output, limits, result, work, original, scratch, staging, destination);
+  result.work = work.spent;
+  result.peak_bytes = original.peak() + scratch.peak() + staging.peak() + destination.peak();
+  if (work.stop) result.stop = work.stop;
+  else if (!ok) {
+    result.stop = err.code == errc::resource_limit ? "resource_cap" :
+                  err.code == errc::io ? "io" : err.code == errc::unsupported ? "unsupported" : "invalid";
+  }
+  return ok;
+}
+} // namespace matsen::larch3::plateau

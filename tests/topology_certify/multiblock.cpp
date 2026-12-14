@@ -77,8 +77,12 @@ void bridge_composition() {
   error problem{};
   CHECK(supplied.push({{1, 2}, 2}, problem));
   CHECK(supplied.push({{3, 4}, 2}, problem));
+  topology_width_candidates widths{};
   CHECK(prove_topology_multiblock({columns, sites, leaves}, 5, supplied, nullptr,
-                                  topology_incumbent_kind::none, memory, work, proof, report, problem));
+                                  topology_incumbent_kind::none, memory, work, proof, report, problem, &widths));
+  CHECK(!widths.primary);
+  for (const auto& entry : widths.by_width) CHECK(entry.blocks.empty());
+  for (const auto& entry : widths.runners) CHECK(entry.blocks.empty());
   CHECK(report.available && report.complete && report.lower == 6);
   CHECK(proof.blocks.size() == 2 && proof.pairs.size() == 1);
   for (const auto& block : proof.blocks) {
@@ -108,6 +112,72 @@ void full_width_projection() {
   CHECK(counted.components == 1 && counted.lower == 1);
   CHECK(counted.rows.size() == 2 && counted.rows[0] == 0 && counted.rows[1] == (uint64_t{3} << 62));
   CHECK(counted.names_to_row[0] == 1 && counted.names_to_row[1] == 0);
+}
+
+void metric_width_reversal() {
+  // Sparse binary panel where the best counted seed (width 20)
+  // loses after metric pricing to two wider, lower-count seeds.
+  constexpr size_t leaves = 96, sites = 64;
+  topology_bound_deviation rows[sites][leaves]{};
+  topology_bound_column columns[sites]{};
+  uint32_t state = 1;
+  for (size_t site = 0; site < sites; ++site) {
+    auto& column = columns[site];
+    column = {rows[site], 0, 1};
+    for (size_t leaf = 0; leaf < leaves; ++leaf) {
+      state = state * 1664525u + 1013904223u;
+      if ((state >> 24) % 100 < 5 || leaf == site) rows[site][column.size++] = {leaf, 2};
+    }
+  }
+  const topology_bound_input input{columns, sites, leaves};
+  memory_budget memory{64 * memory_bytes};
+  topology_bound_meter discovery{500'000'000};
+  topology_width_candidates widths{};
+  topology_multiblock_certificate proof{memory};
+  topology_multiblock_report report{};
+  buffer<topology_projected_block> empty{memory};
+  error problem{};
+  CHECK(prove_topology_multiblock(input, sites, empty, nullptr, topology_incumbent_kind::none,
+                                  memory, discovery, proof, report, problem, &widths));
+  CHECK(report.available && report.trials == 64 && report.lower == 236 && widths.primary == 20);
+  CHECK(widths.by_width[24].counted == 218 && widths.by_width[32].counted == 229);
+  CHECK(widths.runners[32].counted == 221);
+  for (size_t width = 2; width <= topology_projected_block::capacity; ++width) {
+    CHECK(widths.runners[width].counted <= widths.by_width[width].counted);
+    uint64_t owned{};
+    for (const auto& block : widths.by_width[width].blocks) {
+      CHECK(block.count >= 2 && block.count <= width);
+      for (size_t i = 0; i < block.count; ++i) {
+        CHECK(block.sites[i] && block.sites[i] <= sites);
+        const auto bit = uint64_t{1} << (block.sites[i] - 1);
+        CHECK(!(owned & bit));
+        owned |= bit;
+      }
+    }
+  }
+
+  // The counted winner prices at 240, width 32 at 249 and width 24
+  // at 253. The width-32 runner-up also reaches 253. Ties keep the
+  // first seed or a sealed incumbent. An interruption preserves both
+  // the best full measurement and the original proof.
+  topology_width_candidates::entry* selected{};
+  topology_bound_meter pricing{100'000'000};
+  CHECK(select_topology_width(input, widths, 240, memory, pricing, selected, problem));
+  CHECK(selected == &widths.by_width[24]);
+  topology_bound_meter tie{pricing.used};
+  CHECK(select_topology_width(input, widths, 253, memory, tie, selected, problem));
+  CHECK(!selected);
+  topology_bound_meter partial{pricing.used - 1};
+  CHECK(!select_topology_width(input, widths, 240, memory, partial, selected, problem));
+  CHECK(partial.stop == topology_bound_stop::work_limit && selected == &widths.by_width[24]);
+  topology_bound_meter empty_budget{0};
+  CHECK(!select_topology_width(input, widths, 240, memory, empty_budget, selected, problem));
+  CHECK(empty_budget.stop == topology_bound_stop::work_limit && !selected);
+  widths.by_width[24].blocks.clear();
+  topology_bound_meter runner{pricing.used};
+  CHECK(select_topology_width(input, widths, 249, memory, runner, selected, problem));
+  CHECK(selected == &widths.runners[32]);
+  CHECK(report.lower == 236 && !proof.blocks.empty() && widths.primary == 20);
 }
 
 void repartition_ownership() {
@@ -184,6 +254,7 @@ int main() {
   exact_connector_chart();
   bridge_composition();
   full_width_projection();
+  metric_width_reversal();
   repartition_ownership();
   three_block_repartition();
 }

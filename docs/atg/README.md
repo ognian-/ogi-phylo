@@ -1,6 +1,8 @@
 # Arithmetic tensor geometry and Larch3
 *Research report, 14 December 2026 · Larch3 revision `2b7cf56` · Archived proofs and new standalone experiments*
 
+**Later results** · [Native optimizer and certificate replay](NATIVE-AB.md) updates the historical baselines below, including all ten d-series intervals and Startmat.
+
 **The strongest result is a Startmat lower bound of 52,738, up from 48,615.** The best verified tree still costs 59,420. This closes 4,123 of the previous 10,805 points of uncertainty, or 38.2%. [The proof](shells.md) is short enough to check without a numerical optimizer. It counts unavoidable intermediate states on one projection and disjoint incompatibilities on the other.
 
 **For adaptive optimization, first change what is worth scoring.** On the historical early evaluation set, a test of connectedness retained all 17 strict improvements in 42 of 169 candidates. A rule using the losses of already priced pairs then found all eight improvable scopes within ten table purchases. A direct ranking found six and the ATG-inspired scored basis found five under the same filter. These are retrospective acquisition results. A fresh end-to-end search is needed to establish an improvement in the tree or the time to reach it.

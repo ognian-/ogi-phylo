@@ -80,6 +80,7 @@ bool read_certification_plan(const char* path, size_t sites, size_t leaves, memo
     return fail(err, errc::overflow, 0, "cannot pin topology certification plan");
 
   size_t offset{};
+  bool other_recipes{};
   while (offset < text.size()) {
     if (!work.take(0)) return false;
     const auto start = offset;
@@ -102,6 +103,22 @@ bool read_certification_plan(const char* path, size_t sites, size_t leaves, memo
     };
     const auto number = [&](uint64_t& value) noexcept {return ogi::parse_decimal_u64(word(line), value);};
     const auto block_id = [&](uint64_t& value) noexcept {return number(value) && value < sites;};
+    if (plan.version == 2 && directive == "shells") {
+      if (plan.shell_radius || !number(plan.shell_radius) || !plan.shell_radius ||
+          plan.shell_radius > 512 || !word(line).empty())
+        return fail(err, errc::malformed, start, "expected one shell radius between 1 and 512");
+      continue;
+    }
+    if (plan.version == 2 && directive == "shell_group") {
+      topology_certify_detail::topology_shell_group group{};
+      if (!site(group.left) || !site(group.right) || !number(group.third) ||
+          group.left >= group.right || (group.third && group.third <= group.right) ||
+          group.third > sites || !word(line).empty())
+        return fail(err, errc::malformed, start, "invalid shell conflict group");
+      if (!work.take() || !plan.shell_groups.push(group, err)) return false;
+      continue;
+    }
+    other_recipes |= directive != "complement";
     if (plan.version == 2 && directive == "discover") {
       if (plan.discover || !word(line).empty())
         return fail(err, errc::malformed, start, "invalid topology discovery directive");
@@ -219,6 +236,27 @@ bool read_certification_plan(const char* path, size_t sites, size_t leaves, memo
     }
   }
   if (!plan.version) return fail(err, errc::malformed, 0, "empty topology certification plan");
+  if ((!plan.shell_groups.empty() && (!plan.shell_radius || plan.complement.empty())) ||
+      (plan.shell_radius && other_recipes))
+    return fail(err, errc::malformed, 0, "shell plan accepts only shells, complement and shell_group");
+  if (plan.shell_radius && !plan.complement.empty()) {
+    bool retained{};
+    if (!work.take(sites)) return false;
+    for (auto flag : plan.complement) retained |= !flag;
+    if (!retained) return fail(err,errc::malformed,0,"shell plan requires a retained projection");
+    buffer<uint8_t> taken{memory, true};
+    if (!work.take(sites) || !taken.resize(sites, err)) return false;
+    for (const auto& group : plan.shell_groups) {
+      if (!work.take(3)) return false;
+      const uint64_t positions[]{group.left, group.right, group.third};
+      for (const auto at : positions) {
+        if (!at) continue;
+        if (!plan.complement[at-1] || taken[at-1])
+          return fail(err, errc::malformed, at, "shell groups overlap or leave the complement");
+        taken[at-1] = 1;
+      }
+    }
+  }
   const auto& weighted = plan.weighted_proof;
   if ((weighted.terms.empty() && !weighted.picks.empty()) ||
       (weighted.picks.empty() && (!weighted.dual.empty() || !weighted.equations.empty())))

@@ -1,5 +1,7 @@
 # Larch3 implementation plan for scalable search and global certification
 
+[First implementation](IMPLEMENTATION-RESULTS.md) · [Native phases A and B, replay commands and open work](NATIVE-AB.md)
+
 *Proposed work, 14 December 2026. Starting code at `2b7cf56`, calibration files at `b27ac30`. [Research results](README.md) · [Multi-representation study](continuation.md) · [Native workflows](../../README.public.md)*
 
 **Deliver a better checked tree sooner and a tighter independently verifiable interval for the same observations.** A useful bounded run leaves a recoverable witness and the strongest completed proof it can afford. Global optimality is established when the verified endpoints meet. Some instances will remain open.

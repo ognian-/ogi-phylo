@@ -5,6 +5,7 @@
 
 namespace matsen::larch3::plateau {
 class plateau_owner;
+inline constexpr size_t spr_donor_capacity=4;
 
 struct plateau_spr_options {
   uint64_t deadline_ns{}, handoff_deadline_ns{}, worker_bytes{}, seed{2718};
@@ -15,6 +16,8 @@ struct plateau_spr_options {
   ogi::io::byte_sink ledger{};
   const char* unadmitted_witness_path{};
   ogi::stop_token cancellation{};
+  // Optional caller-owned array of spr_donor_capacity fresh output paths.
+  const char* const* donor_paths{};
 };
 
 struct plateau_spr_report {
@@ -24,6 +27,9 @@ struct plateau_spr_report {
   uint64_t offers_admitted{}, neutral_retained{}, offers_refused{}, offers_deferred{}, waves{};
   uint64_t best_worker_total{},best_worker_ua{};
   bool exact{}, unadmitted_witness{}, unadmitted_published{};
+  size_t donor_count{};
+  uint64_t donor_work{},donor_bytes{};
+  bool donor_open{};
 };
 
 bool run_plateau_spr(workspace&, plateau_owner&, const plateau_spr_options&,

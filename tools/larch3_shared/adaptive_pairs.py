@@ -1,6 +1,7 @@
 """Bounded fixed-exterior original-column pair proposals for one checked TREE."""
 
 from collections import Counter, defaultdict
+from dataclasses import asdict
 from functools import cache
 from itertools import chain, combinations
 from math import isfinite
@@ -9,9 +10,8 @@ from resource import RUSAGE_SELF, getrusage
 from time import monotonic
 
 from ..generate_workloads import integer, message, varint
-from . import worker
+from . import repair, worker
 from .geometry import _ALLELE, _decode
-
 
 BASES = (1, 2, 4, 8)
 HITTING_SETS = sorted(range(1, 16), key=int.bit_count)
@@ -411,7 +411,21 @@ def quote_layout(shape, rows, width, meter, operation):
     return changes
 
 
-def search(tree, deep, scope):
+def archive(level, kind, offer, policy):
+    """Keep distinct counters for proposals and their bounded study archives."""
+    level[kind + "_strict"] += 1
+    records = level[kind + "_wins"]
+    if len(records) < policy.archive_limit:
+        records.append(offer)
+    else:
+        level["archive_truncated"] = True
+
+
+def search(tree, deep, scope, *, repair_policy=None):
+    wide = repair_policy is not None and repair_policy.wide
+    if wide and not (deep and scope == 3):
+        raise ValueError("a wide pass must be run separately at depth 3")
+    budget = repair.Budget(tree.meter, repair_policy) if repair_policy and repair_policy.replacement else None
     profiles = Profiles(tree)
     product = Product(tree.meter)
     layouts = binary_layouts(tree.meter)
@@ -428,6 +442,14 @@ def search(tree, deep, scope):
                  "opened_edges": opened, "allow_zero_debit": index >= 2, "inspected": 0, "eligible": 0, "pair_quotes": 0,
                  "candidate_quotes": 0, "strict": 0, "status": "completed"}
         joint = opened == 2
+        if wide:
+            debit_cap = 20
+            level.update(debit=debit_cap, minimum_debit=9, wide_eligible=0, wide_selected=0)
+        if budget is not None:
+            level.update(repair_scopes=0, repair_prices=0, repair_duplicates=0, repair_strict=0,
+                         repair_open=0, repair_wins=[], repair_work=0, paid_wins=[], paid_strict=0,
+                         archive_truncated=False)
+            repair_start = budget.spent
         if joint:
             level.update(all_original_max_atoms=JOINT_ATOMS, all_original_scope_work=JOINT_SCOPES_WORK,
                          all_original_scopes_started=0, all_original_scopes_completed=0,
@@ -436,7 +458,7 @@ def search(tree, deep, scope):
         depths.append(level)
         try:
             apertures = scopes(tree, width, opened)
-            if joint:
+            if joint and not wide:
                 apertures = chain(scopes(tree, JOINT_ATOMS, 1), apertures)
             for host, edges in apertures:
                 tree.meter.add("inspected_regions")
@@ -445,13 +467,23 @@ def search(tree, deep, scope):
                 if key in cache:
                     space = cache[key]
                 else:
-                    space = prepare(tree, profiles, host, edges, RUNGS[-1][1] if deep else debit_cap)
+                    cap = RUNGS[-1][1] if deep and not wide else debit_cap
+                    space = prepare(tree, profiles, host, edges, cap)
                     if cache_rows < cache_cap:
                         cache[key] = space
                         cache_rows += 1 + (0 if space is None else len(space[1]))
                 if space is None or space[2] > debit_cap or (space[2] == 0 and index < 2):
                     continue
                 atoms, rows, debit = space
+                if wide:
+                    if debit < 9:
+                        continue
+                    level["wide_eligible"] += 1
+                    if repair_policy.chains:
+                        tree.meter.add("wide_filter", 1 + len(rows))
+                        if tree.parent[edges[1]] != edges[0] or sum(r[4] > r[5] for r in rows) > 4:
+                            continue
+                    level["wide_selected"] += 1
                 if joint and len(atoms) <= JOINT_ATOMS:
                     needed = joint_work(len(atoms), len(rows))
                     # Permit one finite solve only when its whole declared menu
@@ -464,12 +496,16 @@ def search(tree, deep, scope):
                             changes = quote_layout(shape, rows, len(atoms), tree.meter, "joint_original_prices")
                             level["all_original_shapes"] += 1
                             delta = sum(changes.values())
-                            if delta < 0 and (best is None or delta < best["delta"]):
-                                level["strict"] += 1
-                                best = {"carrier": host, "released": edges, "shape": wire_shape(shape, atoms),
-                                        "pair": None, "method": "all_active_originals", "delta": delta,
-                                        "original_deltas": changes, "debit": debit, "depth": index + 1,
-                                        "active_originals": len(rows)}
+                            if delta < 0:
+                                offer = {"carrier": host, "released": edges, "shape": wire_shape(shape, atoms),
+                                         "pair": None, "method": "all_active_originals", "delta": delta,
+                                         "original_deltas": changes, "debit": debit, "depth": index + 1,
+                                         "active_originals": len(rows)}
+                                if budget is not None:
+                                    archive(level, "paid", offer, repair_policy)
+                                if best is None or delta < best["delta"]:
+                                    level["strict"] += 1
+                                    best = offer
                             if delta == floor:
                                 level["all_original_bound_closed"] += 1
                                 break
@@ -481,6 +517,36 @@ def search(tree, deep, scope):
                     level[deferred] += 1
                 if joint and len(edges) == 1:
                     continue
+                if budget is not None:
+                    # Preserve the all-original tiny solve. Else try even a single
+                    # eligible original before the empty pair-prefix return.
+                    level["repair_scopes"] += 1
+                    try:
+                        budget.add("repair_atoms", len(atoms))
+                        _, old = parts(tree.children, host, edges)
+                        seen = set()
+                        for stage, sites, shape in repair.proposals(old, rows, budget):
+                            budget.add("repair_layout_keys", len(atoms))
+                            if shape in seen:
+                                level["repair_duplicates"] += 1
+                                continue
+                            seen.add(shape)
+                            changes = quote_layout(shape, rows, len(atoms), budget, "repair_original_prices")
+                            level["repair_prices"] += 1
+                            delta = sum(changes.values())
+                            if delta < 0:
+                                offer = {"carrier": host, "released": edges, "shape": wire_shape(shape, atoms),
+                                         "pair": None, "method": "repair_" + stage, "selected_originals": sites,
+                                         "delta": delta, "original_deltas": changes, "debit": debit,
+                                         "depth": index + 1, "active_originals": len(rows)}
+                                archive(level, "repair", offer, repair_policy)
+                                if best is None or delta < best["delta"]:
+                                    best = offer
+                    except repair.Cap as error:
+                        level["repair_open"] += 1
+                        level["repair_stop"] = str(error)
+                    if repair_policy.repair_only:
+                        continue
                 potential = [row for row in rows if row[4] > row[5]]
                 pairs = []
                 for a, b in combinations(potential, 2):
@@ -507,21 +573,30 @@ def search(tree, deep, scope):
                         level["candidate_quotes"] += 1
                         if delta < 0:
                             level["strict"] += 1
+                            offer = {"carrier": host, "released": edges, "shape": wire_shape(shape, atoms),
+                                     "pair": (a[0] + 1, b[0] + 1), "method": "original_column_pair", "delta": delta,
+                                     "original_deltas": changes, "debit": debit, "depth": index + 1}
+                            if budget is not None:
+                                archive(level, "paid", offer, repair_policy)
                             if best is None or delta < best["delta"]:
-                                best = {"carrier": host, "released": edges, "shape": wire_shape(shape, atoms),
-                                        "pair": (a[0] + 1, b[0] + 1), "method": "original_column_pair", "delta": delta,
-                                        "original_deltas": changes, "debit": debit, "depth": index + 1}
+                                best = offer
                     begin += 1
                     tried[key] = begin
         except Limit as error:
             stop = level["status"] = str(error)
             break
+        finally:
+            if budget is not None:
+                level["repair_work"] = budget.spent - repair_start
+                level["repair_status"] = "incomplete" if level["repair_open"] else level["status"]
         if best is not None:
             stop = "found_strict_local_quote"
             break
         if joint and level["all_original_scopes_deferred"]:
             stop = level["status"] = "joint_work_cap"
             break
+    if stop == "completed_declared_menu" and any(d.get("repair_open") for d in depths):
+        stop = "incomplete_replacement_search"
     return best, depths, stop
 
 
@@ -557,20 +632,20 @@ def emit(tree, proposal, path):
         children[node] = tuple(install(carrier, branch) for branch in shape)
         return node
 
-    for proposal in proposals:
-        carrier = proposal["carrier"]
-        expected, _ = parts(tree.children, carrier, proposal["released"])
+    for edit in proposals:
+        carrier = edit["carrier"]
+        expected, _ = parts(tree.children, carrier, edit["released"])
         found = []
-        pending = list(proposal["shape"])
+        pending = list(edit["shape"])
         while pending:
             branch = pending.pop()
             if type(branch) is int:
                 found.append(branch)
             else:
                 pending.extend(branch)
-        if sorted(expected) != sorted(found) or len(proposal["shape"]) < 2:
+        if sorted(expected) != sorted(found) or len(edit["shape"]) < 2:
             raise ValueError("connector differs from the original named atom boundary")
-        children[carrier] = tuple(install(carrier, branch) for branch in proposal["shape"])
+        children[carrier] = tuple(install(carrier, branch) for branch in edit["shape"])
     ids = {node: i for i, node in enumerate(labels)}
     states = {}
     stack = [(None, tree.ua, 0, None)]
@@ -638,7 +713,8 @@ def verify_tree(binary, tree, directory, *, cpus, seconds, memory_bytes=None):
 
 
 def produce_pairs(binary, witness, observations, directory, *, cpus, seconds,
-                  memory_bytes=worker.GIB, work_limit=24_000_000, deep=True, scope=None, verify_memory_bytes=None):
+                  memory_bytes=worker.GIB, work_limit=24_000_000, deep=True, scope=None, verify_memory_bytes=None,
+                  repair_policy=None):
     """Price nearby release geometry, then independently verify at most one TREE.
 
     This proposal function has no Source mutation or retained acceptance authority.
@@ -650,6 +726,9 @@ def produce_pairs(binary, witness, observations, directory, *, cpus, seconds,
         raise ValueError("pair enrichment needs positive resource allowances")
     if scope is not None and not 0 <= scope < (len(RUNGS) if deep else 1):
         raise ValueError("unknown pair-search rung")
+    if repair_policy is not None and (not isinstance(repair_policy, repair.RepairPolicy) or
+                                      (repair_policy.wide and not (deep and scope == 3))):
+        raise ValueError("pass a RepairPolicy, with scope=3 and deep=True for a wide pass")
     began = monotonic()
     deadline = began + seconds
     directory = Path(directory).resolve()
@@ -660,6 +739,8 @@ def produce_pairs(binary, witness, observations, directory, *, cpus, seconds,
     report = {"status": "unresolved", "stop": None, "offers": [], "basis": witness, "observations": observations,
               "policy": {"seconds": seconds, "work_limit": work_limit, "memory_bytes": memory_bytes, "deep": deep,
                          "scope": scope, "verify_memory_bytes": verify_memory_bytes}, "depths": []}
+    if repair_policy is not None:
+        report["policy"]["repair"] = asdict(repair_policy)
     try:
         before = Tree(witness, meter)
         truth = before if witness["sha256"] == observations["sha256"] else Tree(observations, meter)
@@ -668,7 +749,7 @@ def produce_pairs(binary, witness, observations, directory, *, cpus, seconds,
         report["input_score"] = {"TOTAL": before.total, "actual_UA": before.actual_ua}
         report["named_observations"] = len(before.originals)
         report["original_columns"] = len(before.reference)
-        best, depths, stop = search(before, deep, scope)
+        best, depths, stop = search(before, deep, scope, repair_policy=repair_policy)
         report.update(stop=stop, depths=depths, candidate=best, status="flat" if stop == "completed_declared_menu" else "unresolved")
         if best is not None:
             candidate = directory / "candidate.pb"

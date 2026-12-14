@@ -30,6 +30,7 @@ void usage(){puts("usage: incremental_chart_repair_probe_original --source FILE 
  " [--chart-bytes N] [--role-bytes N] [--source-bytes N] [--raw-bytes N] [--output-bytes N] [--aggregate-bytes N]\n"
  " [--chart-states N] [--chart-combinations N] [--chart-patterns N] [--max-nodes N] [--max-edges N] [--publication-work N]\n"
  " [--chart-seed-mode first-parse|all-nodes] [--chart-singleton-reuse on|off] [--chart-reductions unit|general] [--chart-relaxation on|off]\n"
+ " [--chart-sparse-profiles on|off|auto] (cold comparison always uses dense profiles)\n"
  "All limits are positive finite; event quota may be zero. At most 16 additive Source snapshots. Plain protobuf; output exclusive.");}
 bool number(const char* text,uint64_t& out){if(!text||!*text)return false;for(auto p=text;*p;++p)if(*p<'0'||*p>'9')return false;errno=0;char* end{};auto n=strtoull(text,&end,10);if(errno||!end||*end||!n||n>=__UINT64_MAX__)return false;out=uint64_t(n);return true;}
 bool parse(int argc,char** argv,options& o){
@@ -49,6 +50,10 @@ bool parse(int argc,char** argv,options& o){
   if(!strcmp(key,"--chart-seed-mode")){if(strcmp(v,"first-parse")&&strcmp(v,"all-nodes"))return false;o.chart.first_parse_seed=!strcmp(v,"first-parse");continue;}
   if(!strcmp(key,"--chart-singleton-reuse")){if(strcmp(v,"on")&&strcmp(v,"off"))return false;o.chart.singleton_reuse=!strcmp(v,"on");continue;}
   if(!strcmp(key,"--chart-relaxation")){if(strcmp(v,"on")&&strcmp(v,"off"))return false;o.chart.relaxation=!strcmp(v,"on");continue;}
+  if(!strcmp(key,"--chart-sparse-profiles")){
+   if(strcmp(v,"on")&&strcmp(v,"off")&&strcmp(v,"auto"))return false;
+   o.chart.sparse_profiles=!strcmp(v,"on");o.chart.adaptive_profiles=!strcmp(v,"auto");continue;
+  }
   if(!strcmp(key,"--chart-reductions")){if(strcmp(v,"unit")&&strcmp(v,"general"))return false;o.chart.unit_reductions=!strcmp(v,"unit");continue;}
   bool found{};for(auto& f:flags)if(!strcmp(key,f.key)){found=true;if(!number(v,*f.destination))return false;break;}if(!found)return false;
  }
@@ -74,6 +79,8 @@ void chart_row(uint64_t generation,const char* mode,const char* phase,const dag_
  FIELD(initialized);FIELD(completed);FIELD(optimal);FIELD(terminal);value("phase",unsigned(m.phase));value("stop",unsigned(m.stop));
  FIELD(nodes);FIELD(edges);FIELD(patterns);FIELD(sites);FIELD(work);FIELD(preparation_work);FIELD(seed_work);FIELD(bound_work);FIELD(frontier_work);FIELD(materialization_work);FIELD(states);FIELD(combinations);FIELD(events);FIELD(advances);FIELD(completed_nodes);FIELD(bound_patterns_completed);FIELD(profile_bytes);FIELD(backpointer_bytes);
  FIELD(relaxation);FIELD(first_parse_seed);FIELD(singleton_reuse);FIELD(unit_reductions);FIELD(seed_plan_ready);FIELD(seed_planned_nodes);FIELD(seeded_nodes);FIELD(seed_skipped_nodes);FIELD(singleton_frontiers);
+ FIELD(sparse_profiles);FIELD(sparse_join_products);FIELD(sparse_join_patterns);FIELD(sparse_profile_bytes);FIELD(sparse_to_dense);FIELD(dense_to_sparse);FIELD(dense_join_products);FIELD(owner_peak_bytes);
+ FIELD(adaptive_profiles);FIELD(leaves);FIELD(sparse_pattern_payload_bytes);
 #undef FIELD
  value("upper_available",m.witness_available);optional("upper",m.witness_available,m.best_score);value("lower_available",m.lower_bound_available);optional("lower",m.lower_bound_available,m.lower_bound);value("relaxation_complete",m.relaxation_complete);optional("relaxed_lower",m.relaxation_complete,m.relaxed_lower_bound);
  optional("current_node",m.current_node!=__UINT64_MAX__,m.current_node);optional("current_pattern",m.current_pattern!=__UINT64_MAX__,m.current_pattern);
@@ -141,7 +148,8 @@ bool compare_frontiers(dag_fitch_chart& warm,dag_fitch_chart& cold,const graph& 
 }
 bool cold_compare(const graph& source,const options& o,uint64_t generation,dag_fitch_chart& retained,const dag_fitch_chart_metrics& warm){
  memory_budget owner{o.chart_bytes},scratch{o.role_bytes};dag_fitch_chart chart;dag_fitch_chart_metrics m{};error err{};
- const auto start=clock_ns();bool ok=chart.initialize(source,source,owner,scratch,o.chart,m,err,o.call_work);chart_row(generation,"cold_comparison","initialize",m);
+ auto limits=o.chart;limits.sparse_profiles=limits.adaptive_profiles=false;
+ const auto start=clock_ns();bool ok=chart.initialize(source,source,owner,scratch,limits,m,err,o.call_work);chart_row(generation,"cold_comparison","initialize",m);
  if(ok&&m.initialized&&!m.terminal)ok=chart.solve(scratch,m,err,{},o.call_work);chart_row(generation,"cold_comparison","solve",m);
  const bool cold_exact=ok&&m.completed&&m.optimal;const bool warm_exact=warm.completed&&warm.optimal;
  const bool checked=cold_exact||warm_exact;
@@ -185,8 +193,10 @@ int run(const options& o){
  printf("repair_probe_config unit_edges=1 original_weights=1 total_includes_ua=1 closure_gap_is_actual_ua=0");value("updates",o.update_count);value("source_bytes_each",o.source_bytes);value("chart_bytes_each",o.chart_bytes);value("role_bytes_each",o.role_bytes);value("raw_bytes",o.raw_bytes);value("output_bytes",o.output_bytes);value("aggregate_bytes",o.aggregate_bytes);value("reserved_bytes",reserved);value("chart_lifetime_work",o.chart.max_work);value("call_work_is_remaining",o.call_work==__UINT64_MAX__);optional("call_work",o.call_work!=__UINT64_MAX__,o.call_work);value("map_work_each",o.extension.max_work);value("chart_states",o.chart.max_states);value("chart_combinations",o.chart.max_combinations);value("chart_patterns",o.chart.max_patterns);value("max_nodes",o.chart.max_nodes);value("max_edges",o.chart.max_edges);value("publication_work",o.publication_work);value("cold_comparison",o.cold_comparison);value("frontier_comparison",o.frontier_comparison);value("comparison_work",o.comparison_work);value("cold_updates",o.cold_updates);value("relaxation",o.chart.relaxation);value("first_parse_seed",o.chart.first_parse_seed);value("singleton_reuse",o.chart.singleton_reuse);value("unit_reductions",o.chart.unit_reductions);value("event_quota",o.event_quota);value("advance_calls",o.advance_calls);puts("");
  memory_budget source_memory[]{memory_budget{o.source_bytes},memory_budget{o.source_bytes}};graph sources[2];memory_budget owner{o.chart_bytes},scratch{o.role_bytes};dag_fitch_chart chart;dag_fitch_chart_metrics m{};error err{};size_t current{};uint64_t ordinal{},retired_work{},driver_work{};const auto start=clock_ns();
  bool ok=load(o.source,o,source_memory[0],sources[0],err);
+ const auto chart_start=clock_ns();
  if(ok){ok=chart.initialize(sources[0],sources[0],owner,scratch,o.chart,m,err,o.call_work);chart_row(0,"retained","initialize",m);}
  if(ok)ok=operate(chart,scratch,o,0,"retained",m,err);
+ if(ok){printf("repair_probe_timing mode=retained input_ordinal=0");value("elapsed_ns",clock_ns()-chart_start);puts("");}
  if(ok&&o.cold_comparison)ok=cold_compare(sources[0],o,0,chart,m);
  for(size_t step=0;ok&&step<o.update_count;++step){
   const size_t next=1-current;const uint64_t requested=step+1;

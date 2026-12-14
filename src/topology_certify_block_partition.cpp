@@ -32,6 +32,10 @@ constexpr schedule_policy schedules[]{
 };
 static_assert(topology_projected_block::capacity >= 32);
 
+constexpr schedule_policy policy_for(uint64_t schedule) noexcept {
+  return schedules[schedule % (sizeof(schedules) / sizeof(*schedules))];
+}
+
 struct site_priority {
   size_t site{}, support{};
   uint64_t headroom{}, shuffle{};
@@ -337,7 +341,7 @@ class block_proposer {
  public:
   block_proposer(topology_bound_input input, uint64_t schedule, memory_budget& memory,
                  topology_bound_meter& work, error& err) noexcept
-      : input_{input}, policy_{schedules[schedule % (sizeof(schedules) / sizeof(*schedules))]},
+      : input_{input}, policy_{policy_for(schedule)},
         work_{work}, err_{err}, random_{ogi::hash<uint64_t>{}(schedule)}, facts_{memory, true},
         order_{memory, true}, remaining_{memory, true}, singles_{memory, true}, positions_{memory, true},
         projection_{size_t(input.leaves) + 1, memory} {}
@@ -435,7 +439,7 @@ class partition_refinement {
   topology_bound_meter& work_;
   error& err_;
   topology_repartition_report& report_;
-  const bool count_only_, wide_search_;
+  const bool count_only_, price_only_, wide_search_;
   buffer<partition_entry> entries_;
   buffer<cached_block> prices_;
   buffer<uint8_t> floors_;
@@ -444,7 +448,9 @@ class partition_refinement {
 
   bool metric_price(const topology_counted_block& counted, size_t width, uint64_t& lower) noexcept {
     if (counted.rows.size() > 5 && counted.components <= 1) return true;
-    const uint64_t allowance = counted.components >= 64 ? 1'000'000 : 250'000;
+    // A one-time measurement can afford the structural proof's full metric
+    // allowance. Many repeated exchange prices still use the smaller cap.
+    const uint64_t allowance = counted.components >= 64 ? (price_only_ ? 2'000'000 : 1'000'000) : 250'000;
     const auto limit = work_.limit;
     const bool sliced = allowance < limit - work_.used;
     if (sliced) work_.limit = work_.used + allowance;
@@ -537,6 +543,7 @@ class partition_refinement {
     }
     report_.initial_lower = report_.lower = lower;
     report_.available = true;
+    if (price_only_) return true;
 
     // Keep a small window of unused coordinates. Columns outside it retain
     // their singleton floor and never enter a speculative move.
@@ -863,12 +870,14 @@ class partition_refinement {
                        topology_repartition_pricing pricing) noexcept
       : input_{input}, scores_{scores}, memory_{memory}, work_{work}, err_{err}, report_{report},
         count_only_{pricing == topology_repartition_pricing::counted},
-        wide_search_{!count_only_ && input.leaves <= 1024 && work.limit - work.used >= 100'000'000},
+        price_only_{pricing == topology_repartition_pricing::metric_only},
+        wide_search_{price_only_ || (!count_only_ && input.leaves <= 1024 && work.limit - work.used >= 100'000'000)},
         entries_{memory, true}, prices_{memory, true}, floors_{memory, true}, priorities_{memory, true},
         projection_{size_t(input.leaves) + 1, memory} {}
 
   bool run(buffer<topology_projected_block>& owned) noexcept {
     if (!initialize(owned)) return false;
+    if (price_only_) { report_.complete = true; return true; }
     const size_t rounds = wide_search_ ? SIZE_MAX : input_.leaves <= 300 ? 8 : input_.leaves <= 1024 ? 5
                                                                    : input_.leaves <= 4096 ? 2 : 1;
     const size_t stall_windows = wide_search_ ? 3 : input_.leaves <= 1024 ? 2 : 1;
@@ -898,6 +907,10 @@ class partition_refinement {
 };
 
 } // namespace
+
+size_t topology_block_schedule_width(uint64_t schedule) noexcept {
+  return policy_for(schedule).width;
+}
 
 bool propose_topology_blocks(topology_bound_input input, uint64_t schedule, const uint64_t* scores,
                             memory_budget& memory, topology_bound_meter& work,

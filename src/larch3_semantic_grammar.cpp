@@ -1098,6 +1098,10 @@ constexpr clause score_work_clauses[]{
 constexpr semantic_description score_work_meaning{inputs,2,score_work_clauses,1,command_key,ckit::fact_domain::semantic};
 constexpr predicate plateau_matches[][3]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::plateau_optimize)},
+    {0,plateau_count_word,__UINT64_MAX__,1}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::plateau_optimize)},
+    {0,plateau_count_word,__UINT64_MAX__,5}},
+  {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::plateau_optimize)},
     {0,plateau_count_word,__UINT64_MAX__,0}},
   {{0,0,__UINT64_MAX__,stats_kind},{0,object_query_word,__UINT64_MAX__,uint64_t(object_query::plateau_optimize)},
     {0,plateau_count_word,__UINT64_MAX__,4}},
@@ -1107,9 +1111,11 @@ constexpr predicate plateau_matches[][3]{
 constexpr clause plateau_clauses[]{
   {plateau_matches[0],3,uint16_t(object_action::plateau_optimize),0,{},false,true,0},
   {plateau_matches[1],3,uint16_t(object_action::plateau_optimize),0,{},false,true,0},
-  {plateau_matches[2],3,uint16_t(object_action::plateau_optimize),0,{},false,true,0}
+  {plateau_matches[2],3,uint16_t(object_action::plateau_optimize),0,{},false,true,0},
+  {plateau_matches[3],3,uint16_t(object_action::plateau_optimize),0,{},false,true,0},
+  {plateau_matches[4],3,uint16_t(object_action::plateau_optimize),0,{},false,true,0}
 };
-constexpr semantic_description plateau_meaning{inputs,2,plateau_clauses,3,command_key,ckit::fact_domain::semantic};
+constexpr semantic_description plateau_meaning{inputs,2,plateau_clauses,5,command_key,ckit::fact_domain::semantic};
 constexpr predicate rs_part_bank_file_matches[][3]{
   {{0,0,__UINT64_MAX__,stats_kind},{0,15,__UINT64_MAX__,uint64_t(object_path::quoted)},
    {0,object_query_word,__UINT64_MAX__,uint64_t(object_query::rs_part_bank_checkpoint)}},

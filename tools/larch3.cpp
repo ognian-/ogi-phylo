@@ -1,6 +1,6 @@
 #include <larch3/larch3.hpp>
 #include <larch3/larch3_grammar_union_trace.hpp>
-#include <larch3/larch3_plateau.hpp>
+#include "../src/larch3_plateau_cli.hpp"
 #include <ogi/parse_decimal_u64.hpp>
 #include <larch3/save_native.hpp>
 #include <stdio.h>
@@ -78,58 +78,12 @@ bool number(const char* input, uint64_t& value) {
   if (!input || !*input) return false;
   return ogi::parse_decimal_u64(ogi::string_view{input}, value);
 }
-void optimize_usage(FILE* out) {
-  fputs("usage: larch3 optimize --source TREE.pb --out NEW_DIR [options]\n"
-    "  --cpus A,B,C,D          four logical CPUs (default: select from the current affinity)\n"
-    "  --memory-mib N          controller memory budget (default 16384)\n"
-    "  --seed N                deterministic selection seed (default 799403361)\n"
-    "  --plateau-spr-seconds N SPR handoff deadline from the start (default 900)\n"
-    "  --seconds N             total optimization budget (default 2400)\n"
-    "  Reads one native Larch3 protobuf TREE. Writes RESULT.json and checked artifacts to NEW_DIR.\n"
-    "  Exit status: 0 qualified plateau, 3 checked bounded result, 2 failure.\n", out);
-}
-bool optimize_cpus(const char* begin, unsigned (&cpus)[4]) noexcept {
-  for (size_t i = 0; i < 4; ++i) {
-    const auto* separator = strchr(begin, ',');
-    if ((i < 3) != bool(separator)) return false;
-    uint64_t value{};
-    const auto length = separator ? size_t(separator - begin) : strlen(begin);
-    if (!length || !ogi::parse_decimal_u64(ogi::string_view{begin, length}, value) ||
-        value > __UINT32_MAX__) return false;
-    cpus[i] = unsigned(value);
-    if (separator) begin = separator + 1;
-  }
-  return true;
-}
-int optimize_cli(int argc, char** argv) noexcept {
+int optimize_cli(int argc,char** argv) noexcept {
+  using namespace larch3::plateau_cli;
   larch3::plateau_options options{};
-  bool memory_seen{}, seed_seen{}, spr_seen{}, time_seen{};
-  for (int i = 2; i < argc; ++i) {
-    const auto* key = argv[i];
-    if (!strcmp(key, "--help")) { optimize_usage(stdout); return 0; }
-    if (i + 1 == argc) { optimize_usage(stderr); return 2; }
-    const auto* value = argv[++i];
-    bool valid = true;
-    if (!strcmp(key, "--source") && !options.source && *value) options.source = value;
-    else if (!strcmp(key, "--out") && !options.out && *value) options.out = value;
-    else if (!strcmp(key, "--cpus") && !options.explicit_cpu_list)
-      valid = options.explicit_cpu_list = optimize_cpus(value, options.cpus);
-    else if (!strcmp(key, "--memory-mib") && !memory_seen)
-      valid = memory_seen = number(value, options.memory_mib);
-    else if (!strcmp(key, "--seed") && !seed_seen)
-      valid = seed_seen = number(value, options.seed);
-    else if (!strcmp(key, "--plateau-spr-seconds") && !spr_seen)
-      valid = spr_seen = number(value, options.spr_seconds);
-    else if (!strcmp(key, "--seconds") && !time_seen)
-      valid = time_seen = number(value, options.seconds);
-    else valid = false;
-    if (!valid) {
-      fprintf(stderr, "larch3 optimize: invalid, unknown, or repeated option %s\n", key);
-      optimize_usage(stderr);
-      return 2;
-    }
-  }
-  if (!options.source || !options.out) { optimize_usage(stderr); return 2; }
+  const auto status=parse_optimize(argc,argv,options);
+  if(status==parse_result::help){fputs(optimize_usage,stdout);return 0;}
+  if(status==parse_result::invalid){fputs(optimize_usage,stderr);return 2;}
   return larch3::optimize_plateau(options);
 }
 void usage(FILE* out) {

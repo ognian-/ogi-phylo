@@ -134,9 +134,9 @@ struct certification_run {
   }
 
   bool multiblock(const buffer<topology_projected_block>& supplied, const uint64_t* scores,
-                  topology_incumbent_kind witness) noexcept {
+                  topology_incumbent_kind witness, topology_width_candidates* widths) noexcept {
     const auto complete = prove_topology_multiblock(input, report.bracket.distinct_floor, supplied, scores, witness,
-                                                    memory, work, proof.multiblock, report.multiblock, err);
+                                                    memory, work, proof.multiblock, report.multiblock, err, widths);
     if (report.multiblock.available && !seal_lower(report.multiblock.lower)) return false;
     return complete;
   }
@@ -269,6 +269,141 @@ struct certification_run {
       if (id == 1 ? active % 4 == 0 : count > 1 && active % 3 == 0) complement[i] = 1;
     }
     return complement_trial(complement, {}, id);
+  }
+
+  // Keep the entire sealed recipe independent of the current proposal.
+  // A stopped second pass must not alter any row of the previous proof.
+  bool shell_trial(const buffer<uint64_t>& sites,
+                   const buffer<topology_certify_detail::topology_shell_group>& groups,
+                   uint64_t radius, buffer<uint64_t>* exposure = nullptr) noexcept {
+    using namespace topology_certify_detail;
+    topology_shell_report candidate{};
+    if (!prove_topology_shells(input, sites.data(), sites.size(), groups.data(), groups.size(), radius,
+                               memory, work, candidate, err, exposure)) return false;
+    if (!candidate.complete)
+      return fail(err, errc::invalid_graph, 0, "shell calculation did not seal");
+    auto& combined = *proof.combined;
+    if (combined.shell.complete && candidate.lower <= combined.shell.lower) return true;
+    if (!report.plan_available && candidate.lower <= report.bracket.lower_bound) return true;
+    buffer<uint64_t> kept_sites{memory};
+    buffer<topology_shell_group> kept_groups{memory};
+    if (!work.take(16) || !kept_sites.reserve(sites.size(),err) || !kept_groups.reserve(groups.size(),err))
+      return false;
+    for (const auto site : sites)
+      if (!work.take(4) || !kept_sites.push(site,err)) return false;
+    for (const auto& group : groups)
+      if (!work.take(6) || !kept_groups.push(group,err)) return false;
+    if (!seal_lower(candidate.lower)) return false;
+    combined.shell_sites = static_cast<decltype(kept_sites)&&>(kept_sites);
+    combined.shell_groups = static_cast<decltype(kept_groups)&&>(kept_groups);
+    combined.shell_radius = radius;
+    combined.shell = candidate;
+    return true;
+  }
+
+  bool supplied_shells(const certification_plan& plan) noexcept {
+    buffer<uint64_t> sites{memory,true};
+    for (size_t s = 0; s < plan.complement.size(); ++s) {
+      if (!work.take()) return false;
+      if (plan.complement[s] && !sites.push(s + 1,err)) return false;
+    }
+    return shell_trial(sites, plan.shell_groups, plan.shell_radius);
+  }
+
+  bool expand_shell_complement(const buffer<uint64_t>& previous, const buffer<uint64_t>& exposure,
+                               buffer<uint64_t>& trial) noexcept {
+    using namespace topology_certify_detail;
+    if (exposure.size() != input.sites)
+      return fail(err,errc::invalid_graph,0,"missing shell exposure coordinates");
+    buffer<topology_shell_group> groups{memory,true};
+
+    // Propose moving low-exposure sites to the complement. This heuristic
+    // has no proof authority. Reprice both sides after every exchange.
+    buffer<uint8_t> selected{memory,true};
+    buffer<uint64_t> pool{memory,true};
+    if (!work.take(input.sites) || !selected.resize(input.sites,err)) return false;
+    if (!work.take(previous.size())) return false;
+    for (const auto site : previous) selected[site-1] = 1;
+    for (size_t s = 0; s < input.sites; ++s) {
+      if (!work.take()) return false;
+      const auto& column = input.columns[s];
+      unsigned states = column.reference_mask;
+      if (!work.take(column.size)) return false;
+      for (size_t j = 0; j < column.size; ++j) states |= column.deviations[j].mask;
+      const auto floor = uint64_t(__builtin_popcount(states) - 1);
+      if (!selected[s] && (!floor || exposure[s] > floor)) continue;
+      if (floor > 1) selected[s] = 1;
+      if (!pool.push(s + 1,err)) return false;
+    }
+    if (pool.size() == previous.size()) return true;
+    if (!select_topology_shell_groups(input,pool.data(),pool.size(),memory,work,groups,err)) return false;
+    for (const auto& group : groups) {
+      if (!work.take(3)) return false;
+      selected[group.left-1] = selected[group.right-1] = 1;
+      if (group.third) selected[group.third-1] = 1;
+    }
+    for (const auto site : pool)
+      if (!work.take() || (selected[site-1] && !trial.push(site,err))) return false;
+    if (trial.size() == previous.size() || trial.size() == input.sites) trial.clear();
+    return true;
+  }
+
+  bool automatic_shells() noexcept {
+    using namespace topology_certify_detail;
+    if (proof.complement_sites.size() >= input.sites) return true;
+    buffer<topology_shell_group> groups{memory,true};
+    buffer<uint64_t> exposure{memory,true}, current{memory,true};
+    // Exposure requires a second all-pairs pass. On a tight allowance
+    // prioritize a complete packing over proposals for a further pass.
+    uint64_t estimate{};
+    const auto n = report.retained.genomes;
+    if (!checked_mul(n,n,estimate) || !checked_mul(estimate,5,estimate)) estimate = UINT64_MAX;
+    for (unsigned round = 0; round < 3; ++round) {
+      bool sealed{}, measured{};
+      const auto began = work.used;
+      if (!phase(topology_certify_phase::partition,work.limit,[&]() noexcept {
+        if (round) {
+          buffer<uint64_t> next{memory,true};
+          if (!expand_shell_complement(round == 1 ? proof.complement_sites : current,exposure,next)) return false;
+          if (next.empty()) return true;
+          current = static_cast<decltype(current)&&>(next);
+        }
+        const auto& sites = round ? current : proof.complement_sites;
+        if (!select_topology_shell_groups(input,sites.data(),sites.size(),memory,work,groups,err)) return false;
+        measured = round < 2 && work.limit - work.used >= estimate;
+        sealed = shell_trial(sites,groups,12,measured ? &exposure : nullptr);
+        return sealed;
+      })) return false;
+      if (report.bracket.globally_optimal) return true;
+      if (!sealed || !measured) break;
+      estimate = work.used - began;
+    }
+    // Try the opposite direction on the best sealed recipe. A failed
+    // proposal, allocation or interrupted scan cannot replace its receipt.
+    const auto& best = *proof.combined;
+    if (!best.shell.complete || best.shell_sites.empty()) return true;
+    buffer<uint64_t> restored{memory,true};
+    bool retry{};
+    if (!phase(topology_certify_phase::partition,work.limit,[&]() noexcept {
+      if (!propose_topology_shell_restoration(input,best.shell_sites.data(),best.shell_sites.size(),
+            best.shell_groups.data(),best.shell_groups.size(),memory,work,restored,err)) return false;
+      if (restored.size() >= best.shell_sites.size()) return true;
+      if (!select_topology_shell_groups(input,restored.data(),restored.size(),memory,work,groups,err)) return false;
+      const bool measure = (work.limit - work.used) / 2 >= estimate;
+      if (!shell_trial(restored,groups,12,measure ? &exposure : nullptr)) return false;
+      retry = measure;
+      return true;
+    })) return false;
+    if (!retry || report.bracket.globally_optimal) return true;
+    // Restoration can make additional conflicts affordable. One last
+    // expansion uses fresh exposures on this particular restored basis.
+    return phase(topology_certify_phase::partition,work.limit,[&]() noexcept {
+      buffer<uint64_t> next{memory,true};
+      if (!expand_shell_complement(restored,exposure,next)) return false;
+      if (next.empty()) return true;
+      return select_topology_shell_groups(input,next.data(),next.size(),memory,work,groups,err) &&
+             shell_trial(next,groups,12);
+    });
   }
 };
 
@@ -447,6 +582,13 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
     if (!chart) return finish(false);
     if (bracket.globally_optimal) return finish_optimum();
   }
+  if (plan.shell_radius) {
+    if (!combined) return finish(fail(err,errc::unsupported,0,"shell plan requires a combined certificate"));
+    if (!run.phase(topology_certify_phase::partition, work.limit, [&]() noexcept {
+          return run.supplied_shells(plan);
+        })) return finish(false);
+    return bracket.globally_optimal ? finish_optimum() : finish(true);
+  }
   // When the large-data projection has sealed a complementary proof, use
   // the remaining scale allowance on the other genome-preserving cut.
   // Dense named-cut banks grow across both the rank and column axes here.
@@ -454,6 +596,8 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
     if (!run.phase(topology_certify_phase::partition, run.share(8), [&]() noexcept {
           return run.automatic_partition(4);
         })) return finish(false);
+    if (bracket.globally_optimal) return finish_optimum();
+    if (!run.automatic_shells()) return finish(false);
     if (bracket.globally_optimal) return finish_optimum();
     return finish(true);
   }
@@ -470,6 +614,14 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
         [&]() noexcept { return offer_certification_source_cuts(*graph, names, plan, memory, work, err); }))
     return finish(false);
   buffer<uint64_t> scores{memory, true};
+  topology_width_candidates widths{};
+  // Only the automatic medium-panel schedules span the full width menu.
+  // Budget one block per active site per width for each saved buffer,
+  // limiting that estimate to one eighth of the remaining memory.
+  const bool compare_widths = automatic && !report.plan_available && bracket.leaves <= 1024 &&
+      bracket.active_sites >= topology_projected_block::capacity && run.share(32) >= 100'000'000 &&
+      bracket.active_sites <= (memory.limit() - memory.current()) /
+          (8 * 2 * topology_projected_block::capacity * sizeof(topology_projected_block));
   if (counted_plan || (!report.plan_available && bracket.active_sites > 1)) {
     auto score_witness = topology_incumbent_kind::none;
     const auto& attained = report.attained;
@@ -490,7 +642,8 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
       if (!run.phase(topology_certify_phase::multiblock, count_only ? work.limit :
                        run.share(projection_first ? 30 : combined ? 5 : 3), [&]() noexcept {
           buffer<topology_projected_block> empty{memory, true};
-          return run.multiblock(combined ? empty : plan.count_blocks, scores.data(), score_witness);
+          return run.multiblock(combined ? empty : plan.count_blocks, scores.data(), score_witness,
+                                compare_widths ? &widths : nullptr);
         })) return finish(false);
     if (bracket.globally_optimal) return finish_optimum();
     if (count_only) {
@@ -576,7 +729,7 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
                                              topology_repartition_pricing::counted);
           })) return finish(false);
     }
-    scores = buffer<uint64_t>{memory, true};
+    if (!compare_widths) scores = buffer<uint64_t>{memory, true};
     const auto& original_partition = plan.count_blocks.empty() ? seed : plan.count_blocks;
     const auto structural_lower = [](const topology_certify_combined& candidate) noexcept {
       if (candidate.surplus_sealed) return candidate.surplus.report.lower;
@@ -599,8 +752,9 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
       return finish(false);
     if (bracket.globally_optimal) return finish_optimum();
     const auto compare_partition = [&](const buffer<topology_projected_block>& partition,
-                                       const topology_repartition_report& changes) noexcept {
-      if (!automatic || (!changes.swaps && !changes.merges && !changes.cycles)) return true;
+                                       const topology_repartition_report& changes,
+                                       bool new_seed = false) noexcept {
+      if (!automatic || (!new_seed && !changes.swaps && !changes.merges && !changes.cycles)) return true;
       topology_certify_combined alternative{memory};
       const auto finished = check_partition(partition, alternative, run.share(4), false);
       const auto candidate_floor = structural_lower(alternative);
@@ -624,6 +778,29 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
     if (bracket.globally_optimal) return finish_optimum();
     if (!compare_partition(counted, counted_changes)) return finish(false);
     if (bracket.globally_optimal) return finish_optimum();
+    // The highest count can conceal a much stronger metric projection.
+    // Compare the other widths after sealing the ordinary structural proof.
+    // Rebuild the selected proposal through the structural and integer
+    // checks. Only those checks can raise the certified bound.
+    if (widths.primary) {
+      topology_width_candidates::entry* selected{};
+      if (combined->structure_sealed && work.limit - work.used >= run.share(3) &&
+          !run.phase(topology_certify_phase::repartition, run.share(32), [&]() noexcept {
+              return select_topology_width(run.input, widths, bracket.lower_bound, memory, work, selected, err);
+            })) return finish(false);
+      buffer<topology_projected_block> challenger{memory, true};
+      if (selected) challenger = static_cast<decltype(challenger)&&>(selected->blocks);
+      widths = topology_width_candidates{};
+      if (!challenger.empty()) {
+        topology_repartition_report changes{};
+        if (!run.phase(topology_certify_phase::repartition, run.share(8), [&]() noexcept {
+              return refine_topology_partition(run.input, scores.data(), memory, work, challenger, changes, err);
+            })) return finish(false);
+        if (!compare_partition(challenger, changes, true)) return finish(false);
+        if (bracket.globally_optimal) return finish_optimum();
+      }
+    }
+    scores = buffer<uint64_t>{memory, true};
     if (combined->structure_sealed) {
       if (!run.phase(topology_certify_phase::weighted, run.share(automatic ? 5 : 8), [&]() noexcept {
             const auto finished = build_certification_weights(run.input, plan, memory, work, *combined, err);
