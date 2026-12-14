@@ -1,0 +1,83 @@
+# Arithmetic tensor geometry and Larch3
+*Research report, 14 December 2026 · Larch3 revision `2b7cf56` · Archived proofs and new standalone experiments*
+
+**The strongest result is a Startmat lower bound of 52,738, up from 48,615.** The best verified tree still costs 59,420. This closes 4,123 of the previous 10,805 points of uncertainty, or 38.2%. [The proof](shells.md) is short enough to check without a numerical optimizer. It counts unavoidable intermediate states on one projection and disjoint incompatibilities on the other.
+
+**For adaptive optimization, first change what is worth scoring.** On the historical early evaluation set, a test of connectedness retained all 17 strict improvements in 42 of 169 candidates. A rule using the losses of already priced pairs then found all eight improvable scopes within ten table purchases. A direct ranking found six and the ATG-inspired scored basis found five under the same filter. These are retrospective acquisition results. A fresh end-to-end search is needed to establish an improvement in the tree or the time to reach it.
+
+**For spectral work, try ordering the proof DP by actual cut rank.** There is an exact connection to the affine-code case of the ATG cut formula. There is also ample historical evidence that graph modes can predict interactions without changing a single useful purchase. The [paper analysis](papers.md) gives the transfer conditions, mathematical counterexamples, two proposed algorithms and tests that would reject them.
+
+## Global minimum of TOTAL
+
+The target includes the edge to the fixed reference unary ancestor (UA), with unit changes on original columns and free internal states. A tree is an upper bound. An exact grammar chart restricts which trees can be chosen. The lower endpoints below apply to **all topologies** on each pinned observation basis.
+
+| Input | Archived automatic lower | Best native lower tested | Best lower including standalone proofs | Attained upper | Remaining gap |
+|---|---:|---:|---:|---:|---:|
+| d1 | 10,962 | 10,965 | **10,988** | 11,870 | 882 |
+| d2 | 490 | 490 | 490 | 493 | 3 |
+| d3 | 7,771 | 7,778 | **7,826** | 9,364 | 1,538 |
+| d4 | 10,565 | 10,565 | **10,607** | 14,229 | 3,622 |
+| d5 | 392 | 392 | 392 | 392 | **0** |
+| d6 | 839 | 839 | 839 | 853 | 14 |
+| d7 | 4,205 | **4,207** | **4,207** | 4,247 | 40 |
+| d8 | 2,212 | 2,212 | 2,212 | 2,217 | 5 |
+| d9 | 1,770 | 1,770 | 1,770 | 1,770 | **0** |
+| d10 | 604 | 604 | 604 | 629 | 25 |
+| Startmat, Source alone | 48,615 | 48,615 | **52,738** | 59,423 | 6,685 |
+| Startmat, literal witness | 48,615 | 48,615 | **52,738** | 59,420 | 6,682 |
+
+The two Startmat rows share observations. The better upper uses the historical 59,422 witness in a union with the graft. The graft alone cost 59,426. Actual UA was one for Startmat and zero on d1–d10. Only d5 and d9 have proofs of optimality. None of the new experiments improved an upper endpoint.
+
+* [All 12 archived receipts](../../../ogi-phylo-results/atg-replay.XaMECliN/native-verifier.log) passed fresh verification. The [historical trajectory](bound-history.md) records the distinct budgets, anchors, failed trials and cutoff dependencies. A plateau, a surviving integer allocation and an unattained lower bound each leave open different questions.
+* [Repacking the full bank of weighted constraints](residue.md) yielded plans the unchanged native verifier accepted on d1, d3 and d7. Gains were 3, 7 and 2 over automatic discovery, or 3, 5 and 1 over matched supplied plans using the old weights. Preparation included a separate LP solve. These results do not measure automatic performance.
+* [Nested Hamming components and projection exchange](shells.md) and [localized incidence constraints](incidence.md) use new standalone proofs. Their stronger scores need new receipt support before the native verifier can accept them directly. The table takes the maximum of competing proofs. It adds costs only for disjoint columns or under explicit capacity inequalities.
+
+## What ATG actually contributed
+
+OpenAI's [Arithmetic tensor geometry](https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/Arithmetic-tensor-geometry-December-11-2026/build/main.tex#L125-L216) studies the cost of shared indices. [Adelic comparison for tensors and Hodge filtrations](https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/Adelic-comparison-for-tensors-and-Hodge-filtrations-December-11-2026/build/main.tex#L151-L212) compares measurements of a common algebraic object under arithmetic constraints. Read with the [November Euclidean precursor](https://github.com/openai/math/blob/main/preprints/Euclidean-geometry-in-the-asymptotic-spectrum-of-tensors-November-24-2026/README.md), they suggest asking exactly which choice must be shared, which cuts expose it, and how much information has to survive a cut.
+
+| Idea | Larch3 use | Strength of evidence |
+|---|---|---|
+| Affine-code flattening rank | A mod-$p$ proof with matrix $M$ needs $p^{r(L)+r(R)-r(M)}$ extendible syndromes at a cut. Quotient out free columns first. | [Exact finite transfer](residue.md). Passed 120 exhaustive controls and reproduced d3 parity. No extra unit on the new native proofs. |
+| Integrating cut obligations | Follow nested Hamming components as radius grows. A shared point cannot pay two separated shells. | [Independent finite proof](shells.md). All nine layers were already optimally packed on the initial retained projection. Changing the projection gained another 464. |
+| Multiway support and shared labels | Charge a linear dependency only to the block genotypes it touches. This lets a second dependency spend unused capacity in the same block. | [Two checkers](incidence.md) agreed on gains of 26, 55 and 42 over automatic d1, d3 and d4. Triples helped. Quadruples added no integer gain. |
+| A common basis | Intersect edge sets allowed by one or two required splits. If the intersection is disconnected there is no spanning tree satisfying both. | [d10 replay](cut-basis.md) closed all 315 family–scope combinations of the last score-13 pivot using 983 distinct rank tests. One split alone excludes its 60,200-tree family. The global cutoff remains 603 excluded. |
+| A common random direction in scored bases | Couple which numerical requests are selected together. Compare with signed costs and a simple distinct-scope pass. | [Exact integration over static orders](scored-basis.md) beat unscreened direct pressure at 20 purchases, 5 scopes versus 4. The simple rescue rule found 8. |
+| Euclidean perimeter | Project three binary columns into the plane and price each side of a marker change. | [No added exclusions](spectral-probe.md). Keeping the discrete connectivity requirement closed four more early scopes than the direct integer model. |
+
+The large score gains come from finite combinatorics. None relies on interpreting a tensor wire, a graph eigenvalue or a modular zero as a parsimony lower bound. Keep a single cost vector across all overlapping constraints. Keep a single legal production choice across every site in a grammar row. This is the common design principle.
+
+## A practical steering policy to test
+
+The [native plateau loop](../../src/larch3_plateau.cpp#L141), [DAG research host](../../tools/larch3_shared/adaptive.py#L439) and [experimental graph ranker](../../tools/grammar_spectral_rank.py) have different inputs and responsibilities. The replay suggests the following order for a new comparison.
+
+1. **Keep the long SPR lead and protect time for admission.** On large inputs test moving paid depth one ahead of the long regional pass. At 59,423 a flat 201.65 s regional pass preceded a winning 10.05 s paid job. Regional work also won on other inputs. Compare both orders with separate seeds per operator and preserve the complete unchanged final round for plateau claims. [Paired histories and timing](steering-history.md)
+2. **Buy cheap decisions first.** For two compatible NNI edits compare recoverable signed changes against the best feasible additive result. Across seven frozen witnesses the old bound left 710 overlapping pairs worth checking, the one-sided test left 17, and a second edge test left five, including both wins. These edit pairs are distinct from two-site layout proposals. [Derivation and full panel](steering-history.md)
+3. **For paid layouts, price both connected sides of a single change.** Test the common integer vector before backtrace. Among survivors prioritize a third original if reversing its collateral loss on a paid pair would beat the target. Cover different physical scopes first. Buy identical numerical tables once, then check legality, exterior and whole score separately for every recipient. Preserve exploration and useful tied productions. [Filter](spectral-probe.md) · [Ranking controls](scored-basis.md)
+4. **Reduce the cost of exact answers.** Carry one baseline and weighted exceptions to the reference mask through each coherent chart row. All 18 [sparse replays](earlier-history.md) matched, including the 59,420 union at 740,966 touched pattern positions versus 566,148,814 dense positions. Benchmark native time and bytes with dense fallback. For coherent exterior menus, [two-competitor dominance](spectral-history.md) reduced 94,005 crossings after ordinary dominance to 87,222. Exact finite domains left 6,345. Restrict this optimization to numerical minima and invalidate restricted filters when the menu widens.
+5. **Use spectral effort only when it can change an expensive decision.** Try low graph modes to propose variable orders for a congruence or connector DP. Choose the order by its actual peak cut rank. For acquisition, use the graph of still-unpaid tables and live physical recipients. Compare against direct cost, distinct recipients and one-hop interpolation. Skip components where every policy would buy the same table. [Proposed ordering and exterior-product DP](papers.md) · [Spectral experiments and controls](spectral-history.md)
+
+## Implementation order and falsification
+
+| Priority | What to implement | Decisive test |
+|---|---|---|
+| 1 | Add shell labels and disjoint conflict groups to native certificate replay. Keep the existing proof as fallback. | Recompute 52,738 from the Source. Reject a missing close pair, touching labels, reused conflict site, changed reference or wrong projection. Verify a completed prefix under interruption. |
+| 2 | Repack connected parts of the weighted bank. Add sparse genotype supports and exact rational capacities for selected triples. | Reproduce the d1/d3/d4 floors with proposal time charged. Compare whole blocks, localized pairs and localized triples. Keep d5/d9 as exact controls. |
+| 3 | Test split masks before enumerating connector trees, then carry one integer vector through conditional side prices. | Reproduce d10's 603 exclusion and preserve the known wider surviving projections. For 604 regenerate every premise. Target d2's last three points, the 30 surviving d6 one-spend cases and d8's expensive arity before larger unconstrained charts. |
+| 4 | Add sparse weighted rows and the paid-first scheduling experiment separately. Then test the signed and spectral policies on the same menus. | Compare cold and repaired dictionaries, legal backtraces, peak live bytes, time to first strict gain and verified TOTAL by deadline. Retain the old policy if extra preparation consumes the gain. |
+
+For a prospective study hold out entire owners, attachments and aliased table keys together. Include early, intermediate and late Startmat, d1/d4, the small panel and 20C. Separate fixed-menu replay from live generation. Pair seeds, starting grammar, cores, CPU and wall limits. Charge all preparation, failed probes, materialization, repair and publication. Report the best checked private literal, admitted witness, recombined score, global lower endpoint, verified closures and unfinished work. A change in projected price, search width or forecast error alone cannot establish better optimization.
+
+## Historical coverage and reproduction
+
+[Campaign index](campaigns.tsv) covers all 389 numbered application entries. [Additional study index](studies.tsv) records evidence and a proposed comparison for the other 211 archive directories, including early resident attempts and build controls. Together the indices account for all 543 pre-existing top-level directories, including the 332 paired campaign directories. These are overlapping records. The review groups related experiments by setup and uses targeted new replays. It did **not** rerun every historical job.
+
+[Earlier algorithms and charts](earlier-history.md) · [Adaptive optimization](steering-history.md) · [Spectral work](spectral-history.md) · [Global proof history](bound-history.md) · [Primary papers and mathematical scope](papers.md)
+
+From the repository root with the trusted sibling archive at `~/github/ogi-phylo-results`, run the [core replay](replay.sh) with Python 3.11 or newer, assertions enabled, and a C++17 compiler. It uses the pinned archived Larch3 binary and the saved proposals. Individual reports include regeneration commands. Numerical proposal discovery and the optional midpoint-cover search need NumPy and SciPy.
+
+```sh
+bash docs/atg/replay.sh
+```
+
+[Verification logs](../../../ogi-phylo-results/atg-replay.XaMECliN/README.md) · [New native plans, receipts and controls](../../../ogi-phylo-results/atg-residue.gleyu9KM/README.md). These research files leave the production optimizer, verifier and historical archive entries unchanged.

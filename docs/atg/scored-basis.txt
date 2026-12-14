@@ -1,0 +1,41 @@
+early-dev screen False keys 31 rank 17 rescue 14
+direct first 1 at 5/10/20/all [1, 1, 3, 4] by quote work [1, 1, 3, 4] full work 74036 vs direct changes 0
+distinct first 1 at 5/10/20/all [1, 2, 3, 4] by quote work [1, 2, 3, 4] full work 74036 vs direct changes 17
+rescue first 1 at 5/10/20/all [1, 3, 4, 4] by quote work [1, 3, 4, 4] full work 74036 vs direct changes 29
+rescue_distinct first 1 at 5/10/20/all [3, 3, 4, 4] by quote work [2, 3, 4, 4] full work 74036 vs direct changes 29
+basis first 1 at 5/10/20/all [1, 2, 4, 4] by quote work [1, 3, 4, 4] full work 74036 vs direct changes 25
+shared first 1 at 5/10/20/all [1, 1, 3, 4] by quote work [1, 1, 3, 4] full work 74036 vs direct changes 19
+shared_basis first 1 at 5/10/20/all [1, 3, 4, 4] by quote work [1, 3, 4, 4] full work 74036 vs direct changes 24
+early-held screen False keys 87 rank 42 rescue 25
+direct first 6 at 5/10/20/all [0, 2, 4, 8] by quote work [0, 2, 4, 6] full work 235875 vs direct changes 0
+distinct first 6 at 5/10/20/all [0, 1, 5, 8] by quote work [1, 2, 5, 7] full work 235875 vs direct changes 71
+rescue first 2 at 5/10/20/all [3, 5, 8, 8] by quote work [2, 5, 8, 8] full work 235875 vs direct changes 87
+rescue_distinct first 2 at 5/10/20/all [3, 5, 8, 8] by quote work [2, 5, 8, 8] full work 235875 vs direct changes 86
+basis first 6 at 5/10/20/all [0, 2, 5, 8] by quote work [0, 3, 5, 8] full work 235875 vs direct changes 81
+shared first 4 at 5/10/20/all [1, 2, 5, 8] by quote work [1, 3, 5, 8] full work 235875 vs direct changes 86
+shared_basis first 4 at 5/10/20/all [1, 3, 5, 8] by quote work [1, 4, 5, 8] full work 235875 vs direct changes 82
+late-held screen False keys 73 rank 6 rescue 1
+direct first None at 5/10/20/all [0, 0, 0, 0] by quote work [0, 0, 0, 0] full work 141767 vs direct changes 0
+distinct first None at 5/10/20/all [0, 0, 0, 0] by quote work [0, 0, 0, 0] full work 141767 vs direct changes 14
+rescue first None at 5/10/20/all [0, 0, 0, 0] by quote work [0, 0, 0, 0] full work 141767 vs direct changes 68
+rescue_distinct first None at 5/10/20/all [0, 0, 0, 0] by quote work [0, 0, 0, 0] full work 141767 vs direct changes 66
+basis first None at 5/10/20/all [0, 0, 0, 0] by quote work [0, 0, 0, 0] full work 141767 vs direct changes 67
+shared first None at 5/10/20/all [0, 0, 0, 0] by quote work [0, 0, 0, 0] full work 141767 vs direct changes 64
+shared_basis first None at 5/10/20/all [0, 0, 0, 0] by quote work [0, 0, 0, 0] full work 141767 vs direct changes 66
+early-dev screen True keys 18 rank 11 rescue 7
+direct first 1 at 5/10/20/all [1, 3, 4] by quote work [1, 3, 3, 4] full work 53525 vs direct changes 0
+distinct first 1 at 5/10/20/all [2, 3, 4] by quote work [2, 2, 3, 4] full work 53525 vs direct changes 10
+rescue first 1 at 5/10/20/all [3, 4, 4] by quote work [2, 4, 4, 4] full work 53525 vs direct changes 16
+rescue_distinct first 1 at 5/10/20/all [3, 4, 4] by quote work [3, 4, 4, 4] full work 53525 vs direct changes 16
+basis first 1 at 5/10/20/all [3, 3, 4] by quote work [2, 3, 4, 4] full work 53525 vs direct changes 15
+shared first 1 at 5/10/20/all [1, 3, 4] by quote work [1, 3, 4, 4] full work 53525 vs direct changes 9
+shared_basis first 1 at 5/10/20/all [3, 3, 4] by quote work [2, 3, 4, 4] full work 53525 vs direct changes 15
+early-held screen True keys 27 rank 19 rescue 13
+direct first 2 at 5/10/20/all [3, 6, 8, 8] by quote work [3, 6, 8, 8] full work 65816 vs direct changes 0
+distinct first 2 at 5/10/20/all [4, 8, 8, 8] by quote work [3, 8, 8, 8] full work 65816 vs direct changes 17
+rescue first 1 at 5/10/20/all [4, 7, 8, 8] by quote work [4, 7, 8, 8] full work 65816 vs direct changes 26
+rescue_distinct first 1 at 5/10/20/all [5, 8, 8, 8] by quote work [4, 8, 8, 8] full work 65816 vs direct changes 26
+basis first 2 at 5/10/20/all [4, 6, 8, 8] by quote work [4, 6, 8, 8] full work 65816 vs direct changes 22
+shared first 2 at 5/10/20/all [3, 4, 8, 8] by quote work [3, 5, 8, 8] full work 65816 vs direct changes 17
+shared_basis first 2 at 5/10/20/all [3, 5, 8, 8] by quote work [2, 6, 8, 8] full work 65816 vs direct changes 22
+late-held screen True keys 0 rank 0 rescue 0

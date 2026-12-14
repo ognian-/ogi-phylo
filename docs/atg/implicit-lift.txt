@@ -1,0 +1,754 @@
+d4-early historical
+sites [1764, 1762, 287, 2129, 704, 1143, 2005, 2995, 2367, 2814, 759, 1530]
+checked_prior 9 pairs plus four and six, conditional cards 56
+d4-early groups 119 arcs 253 optional_parents 86 distinct_nontrivial 2 products 2037 width 4 root_vectors 4 max_vectors 3
+subset tested exact_positive one_positive common_positive one_tight common_tight exact_sum one_sum common_sum
+2 66 4 4 4 4 4 4 4 4
+3 220 36 36 36 34 36 38 36 38
+4 495 145 145 145 128 145 162 145 162
+6 924 532 532 532 392 532 672 532 672
+12 1 1 1 1 0 1 2 1 2
+minimal 3 0 detected 0 0
+minimal 4 0 detected 0 0
+first 4 base 357 gaps 1 2 2
+first 12 base 369 gaps 1 2 2
+over_exact_pairs 2 2 0 2 example ([1764, 287, 2129], (1, 1, 0), 1, 1, 2, 2)
+conditional_cover 2 tightened 0
+local_triple_holes 0
+rank d4-early historical random 0 0.000000 0.000000 0.000000
+rank d4-early historical pair 0 0.000000 0.000000 0.000000
+rank d4-early historical one 0 0.000000 0.000000 0.000000
+rank d4-early historical common 0 0.000000 0.000000 0.000000
+rank d4-early historical pair_sum 0 0.000000 0.000000 0.000000
+rank d4-early historical pair_sum_minus_strongest_pair 0 0.000000 0.000000 0.000000
+rank d4-early historical pair_sum_minus_covered 0 0.000000 0.000000 0.000000
+rank d4-early historical tie_less_coverage 0 0.000000 0.000000 0.000000
+rank d4-early historical tie_less_largest 0 0.000000 0.000000 0.000000
+rank d4-early historical overlap@0 0 0.000000 0.000000 0.000000
+rank d4-early historical tie_overlap@0 0 0.000000 0.000000 0.000000
+rank d4-early historical overlap2@0 0 0.000000 0.000000 0.000000
+rank d4-early historical tie_overlap2@0 0 0.000000 0.000000 0.000000
+rank d4-early historical centered@0 0 0.000000 0.000000 0.000000
+rank d4-early historical tie_centered@0 0 0.000000 0.000000 0.000000
+rank d4-early historical centered2@0 0 0.000000 0.000000 0.000000
+rank d4-early historical tie_centered2@0 0 0.000000 0.000000 0.000000
+rank d4-early historical overlap@0.5 0 0.000000 0.000000 0.000000
+rank d4-early historical tie_overlap@0.5 0 0.000000 0.000000 0.000000
+rank d4-early historical overlap2@0.5 0 0.000000 0.000000 0.000000
+rank d4-early historical tie_overlap2@0.5 0 0.000000 0.000000 0.000000
+rank d4-early historical centered@0.5 0 0.000000 0.000000 0.000000
+rank d4-early historical tie_centered@0.5 0 0.000000 0.000000 0.000000
+rank d4-early historical centered2@0.5 0 0.000000 0.000000 0.000000
+rank d4-early historical tie_centered2@0.5 0 0.000000 0.000000 0.000000
+joint d4-early historical random 0 0.000000 0.000000 0.000000
+joint d4-early historical pair 0 0.000000 0.000000 0.000000
+joint d4-early historical one 0 0.000000 0.000000 0.000000
+joint d4-early historical common 0 0.000000 0.000000 0.000000
+joint d4-early historical pair_sum 0 0.000000 0.000000 0.000000
+joint d4-early historical pair_sum_minus_strongest_pair 0 0.000000 0.000000 0.000000
+joint d4-early historical pair_sum_minus_covered 0 0.000000 0.000000 0.000000
+joint d4-early historical tie_less_coverage 0 0.000000 0.000000 0.000000
+joint d4-early historical tie_less_largest 0 0.000000 0.000000 0.000000
+joint d4-early historical overlap@0 0 0.000000 0.000000 0.000000
+joint d4-early historical tie_overlap@0 0 0.000000 0.000000 0.000000
+joint d4-early historical overlap2@0 0 0.000000 0.000000 0.000000
+joint d4-early historical tie_overlap2@0 0 0.000000 0.000000 0.000000
+joint d4-early historical centered@0 0 0.000000 0.000000 0.000000
+joint d4-early historical tie_centered@0 0 0.000000 0.000000 0.000000
+joint d4-early historical centered2@0 0 0.000000 0.000000 0.000000
+joint d4-early historical tie_centered2@0 0 0.000000 0.000000 0.000000
+joint d4-early historical overlap@0.5 0 0.000000 0.000000 0.000000
+joint d4-early historical tie_overlap@0.5 0 0.000000 0.000000 0.000000
+joint d4-early historical overlap2@0.5 0 0.000000 0.000000 0.000000
+joint d4-early historical tie_overlap2@0.5 0 0.000000 0.000000 0.000000
+joint d4-early historical centered@0.5 0 0.000000 0.000000 0.000000
+joint d4-early historical tie_centered@0.5 0 0.000000 0.000000 0.000000
+joint d4-early historical centered2@0.5 0 0.000000 0.000000 0.000000
+joint d4-early historical tie_centered2@0.5 0 0.000000 0.000000 0.000000
+joint d4-early historical pair_sum_minus_joint 0 0.000000 0.000000 0.000000
+end d4-early historical
+d4-early witness
+sites [1764, 1762, 287, 53, 2129, 1753, 286, 1368, 1479, 1766, 1221, 1126]
+d4-early groups 119 arcs 253 optional_parents 86 distinct_nontrivial 13 products 2664 width 32 root_vectors 32 max_vectors 12
+subset tested exact_positive one_positive common_positive one_tight common_tight exact_sum one_sum common_sum
+2 66 17 17 17 15 16 21 19 20
+3 220 107 107 107 79 92 167 135 151
+4 495 335 335 335 195 262 641 461 560
+6 924 848 848 848 246 559 2392 1394 2044
+12 1 1 1 1 0 1 7 3 7
+minimal 3 0 detected 0 0
+minimal 4 0 detected 0 0
+first 4 base 355 gaps 1 1 1
+first 12 base 877 gaps 3 7 7
+over_exact_pairs 19 19 6 10 example ([1764, 287, 2129], (1, 1, 0), 1, 1, 2, 2)
+conditional_cover 11 tightened 1
+local_triple_holes 2
+rank d4-early witness random 9 0.409091 1.227273 2.454545
+rank d4-early witness pair 9 2.000000 7.714286 8.381579
+rank d4-early witness one 9 2.076923 6.112500 7.237500
+rank d4-early witness common 9 2.000000 6.347826 7.729730
+rank d4-early witness pair_sum 9 2.875000 8.195652 8.847826
+rank d4-early witness pair_sum_minus_strongest_pair 9 4.208333 6.291667 9.000000
+rank d4-early witness pair_sum_minus_covered 9 3.714286 6.571429 9.000000
+rank d4-early witness tie_less_coverage 9 3.000000 8.333333 9.000000
+rank d4-early witness tie_less_largest 9 3.000000 8.250000 9.000000
+rank d4-early witness overlap@0 9 0.841121 2.523364 5.046729
+rank d4-early witness tie_overlap@0 9 2.875000 8.195652 8.847826
+rank d4-early witness overlap2@0 9 2.000000 2.928571 5.000000
+rank d4-early witness tie_overlap2@0 9 3.000000 8.000000 8.000000
+rank d4-early witness centered@0 9 1.372549 4.117647 7.132353
+rank d4-early witness tie_centered@0 9 3.000000 8.000000 9.000000
+rank d4-early witness centered2@0 9 1.400000 4.200000 7.132353
+rank d4-early witness tie_centered2@0 9 3.000000 8.000000 9.000000
+rank d4-early witness overlap@0.5 9 2.000000 5.000000 5.000000
+rank d4-early witness tie_overlap@0.5 9 2.000000 8.000000 8.400000
+rank d4-early witness overlap2@0.5 9 2.000000 5.000000 5.000000
+rank d4-early witness tie_overlap2@0.5 9 2.000000 8.000000 8.400000
+rank d4-early witness centered@0.5 9 3.000000 5.750000 7.125000
+rank d4-early witness tie_centered@0.5 9 3.000000 8.000000 9.000000
+rank d4-early witness centered2@0.5 9 3.000000 5.750000 7.125000
+rank d4-early witness tie_centered2@0.5 9 3.000000 8.000000 9.000000
+joint d4-early witness random 8 0.363636 1.090909 2.181818
+joint d4-early witness pair 8 2.000000 6.761905 7.381579
+joint d4-early witness one 8 1.730769 5.112500 6.237500
+joint d4-early witness common 8 2.000000 5.478261 6.729730
+joint d4-early witness pair_sum 8 2.000000 7.195652 7.847826
+joint d4-early witness pair_sum_minus_strongest_pair 8 3.208333 5.291667 8.000000
+joint d4-early witness pair_sum_minus_covered 8 2.714286 5.571429 8.000000
+joint d4-early witness tie_less_coverage 8 2.000000 7.333333 8.000000
+joint d4-early witness tie_less_largest 8 2.000000 7.250000 8.000000
+joint d4-early witness overlap@0 8 0.747664 2.242991 4.485981
+joint d4-early witness tie_overlap@0 8 2.000000 7.195652 7.847826
+joint d4-early witness overlap2@0 8 2.000000 2.000000 4.000000
+joint d4-early witness tie_overlap2@0 8 2.000000 7.000000 7.000000
+joint d4-early witness centered@0 8 1.176471 3.529412 6.132353
+joint d4-early witness tie_centered@0 8 2.000000 7.000000 8.000000
+joint d4-early witness centered2@0 8 1.200000 3.600000 6.132353
+joint d4-early witness tie_centered2@0 8 2.000000 7.000000 8.000000
+joint d4-early witness overlap@0.5 8 2.000000 4.000000 4.000000
+joint d4-early witness tie_overlap@0.5 8 2.000000 7.000000 7.400000
+joint d4-early witness overlap2@0.5 8 2.000000 4.000000 4.000000
+joint d4-early witness tie_overlap2@0.5 8 2.000000 7.000000 7.400000
+joint d4-early witness centered@0.5 8 2.000000 4.750000 6.125000
+joint d4-early witness tie_centered@0.5 8 2.000000 7.000000 8.000000
+joint d4-early witness centered2@0.5 8 2.000000 4.750000 6.125000
+joint d4-early witness tie_centered2@0.5 8 2.000000 7.000000 8.000000
+joint d4-early witness pair_sum_minus_joint 8 2.837209 5.627907 8.000000
+end d4-early witness
+d4-early label
+sites [1762, 1764, 774, 1484, 1329, 505, 619, 832, 1390, 1753, 1814, 1961]
+d4-early groups 119 arcs 253 optional_parents 86 distinct_nontrivial 14 products 2839 width 20 root_vectors 20 max_vectors 9
+subset tested exact_positive one_positive common_positive one_tight common_tight exact_sum one_sum common_sum
+2 66 23 23 23 21 21 31 29 29
+3 220 151 151 151 126 131 251 222 231
+4 495 440 440 440 277 349 989 786 895
+6 924 921 921 921 227 536 3682 2567 3242
+12 1 1 1 1 0 0 11 7 9
+minimal 3 0 detected 0 0
+minimal 4 0 detected 0 0
+first 4 base 271 gaps 3 3 4
+first 12 base 566 gaps 7 9 11
+over_exact_pairs 20 22 7 13 example ([1762, 774, 1484], (1, 3, 0), 3, 3, 3, 4)
+conditional_cover 19 tightened 6
+local_triple_holes 0
+rank d4-early label random 9 0.409091 1.227273 2.454545
+rank d4-early label pair 9 3.411765 6.941176 8.180180
+rank d4-early label one 9 2.941176 6.736842 8.165138
+rank d4-early label common 9 2.705882 8.000000 8.141509
+rank d4-early label pair_sum 9 4.800000 8.000000 8.425532
+rank d4-early label pair_sum_minus_strongest_pair 9 3.500000 5.578947 8.210526
+rank d4-early label pair_sum_minus_covered 9 4.370370 6.222222 9.000000
+rank d4-early label tie_less_coverage 9 5.333333 8.000000 8.476190
+rank d4-early label tie_less_largest 9 4.800000 8.000000 8.425532
+rank d4-early label overlap@0 9 0.596026 1.788079 3.576159
+rank d4-early label tie_overlap@0 9 4.800000 8.000000 8.425532
+rank d4-early label overlap2@0 9 3.000000 3.375000 4.555556
+rank d4-early label tie_overlap2@0 9 4.000000 8.000000 9.000000
+rank d4-early label centered@0 9 0.967742 2.903226 5.806452
+rank d4-early label tie_centered@0 9 4.800000 8.000000 9.000000
+rank d4-early label centered2@0 9 1.539326 3.337079 6.033708
+rank d4-early label tie_centered2@0 9 4.800000 8.000000 9.000000
+rank d4-early label overlap@0.5 9 2.000000 8.000000 8.000000
+rank d4-early label tie_overlap@0.5 9 4.000000 8.000000 8.000000
+rank d4-early label overlap2@0.5 9 2.000000 8.000000 8.000000
+rank d4-early label tie_overlap2@0.5 9 4.000000 8.000000 8.000000
+rank d4-early label centered@0.5 9 4.000000 7.666667 9.000000
+rank d4-early label tie_centered@0.5 9 5.500000 8.000000 9.000000
+rank d4-early label centered2@0.5 9 4.000000 7.666667 9.000000
+rank d4-early label tie_centered2@0.5 9 5.500000 8.000000 9.000000
+joint d4-early label random 3 0.136364 0.409091 0.818182
+joint d4-early label pair 3 2.000000 2.000000 2.180180
+joint d4-early label one 3 2.000000 2.000000 2.165138
+joint d4-early label common 3 2.000000 2.000000 2.141509
+joint d4-early label pair_sum 3 2.000000 2.000000 2.425532
+joint d4-early label pair_sum_minus_strongest_pair 3 2.000000 2.315789 2.842105
+joint d4-early label pair_sum_minus_covered 3 2.074074 2.444444 3.000000
+joint d4-early label tie_less_coverage 3 2.000000 2.000000 2.476190
+joint d4-early label tie_less_largest 3 2.000000 2.000000 2.425532
+joint d4-early label overlap@0 3 0.198675 0.596026 1.192053
+joint d4-early label tie_overlap@0 3 2.000000 2.000000 2.425532
+joint d4-early label overlap2@0 3 3.000000 3.000000 3.000000
+joint d4-early label tie_overlap2@0 3 2.000000 2.000000 3.000000
+joint d4-early label centered@0 3 0.322581 0.967742 1.935484
+joint d4-early label tie_centered@0 3 2.000000 2.000000 3.000000
+joint d4-early label centered2@0 3 1.134831 1.584270 2.258427
+joint d4-early label tie_centered2@0 3 2.000000 2.000000 3.000000
+joint d4-early label overlap@0.5 3 2.000000 2.000000 2.000000
+joint d4-early label tie_overlap@0.5 3 2.000000 2.000000 2.000000
+joint d4-early label overlap2@0.5 3 2.000000 2.000000 2.000000
+joint d4-early label tie_overlap2@0.5 3 2.000000 2.000000 2.000000
+joint d4-early label centered@0.5 3 2.000000 2.000000 3.000000
+joint d4-early label tie_centered@0.5 3 2.000000 2.000000 3.000000
+joint d4-early label centered2@0.5 3 2.000000 2.000000 3.000000
+joint d4-early label tie_centered2@0.5 3 2.000000 2.000000 3.000000
+joint d4-early label pair_sum_minus_joint 3 2.115385 2.500000 3.000000
+end d4-early label
+d4-late historical
+sites [1764, 287, 1762, 2129, 704, 1143, 2005, 2995, 2367, 2814, 759, 1530]
+checked_prior 9 pairs plus four and six, conditional cards 40
+d4-late groups 161 arcs 371 optional_parents 158 distinct_nontrivial 8 products 3539 width 9 root_vectors 9 max_vectors 7
+subset tested exact_positive one_positive common_positive one_tight common_tight exact_sum one_sum common_sum
+2 66 4 4 4 3 4 11 10 11
+3 220 36 36 36 24 34 107 94 105
+4 495 145 145 145 84 128 468 398 451
+6 924 532 532 532 210 392 2058 1652 1918
+12 1 1 1 1 0 0 8 6 7
+minimal 3 0 detected 0 0
+minimal 4 0 detected 0 0
+first 4 base 325 gaps 6 7 8
+first 12 base 337 gaps 6 7 8
+over_exact_pairs 3 4 0 2 example ([1764, 287, 2129], (3, 5, 0), 5, 5, 5, 6)
+conditional_cover 2 tightened 0
+local_triple_holes 0
+rank d4-late historical random 2 0.090909 0.272727 0.545455
+rank d4-late historical pair 2 1.000000 2.000000 2.000000
+rank d4-late historical one 2 1.000000 2.000000 2.000000
+rank d4-late historical common 2 1.000000 2.000000 2.000000
+rank d4-late historical pair_sum 2 1.000000 2.000000 2.000000
+rank d4-late historical pair_sum_minus_strongest_pair 2 2.000000 2.000000 2.000000
+rank d4-late historical pair_sum_minus_covered 2 2.000000 2.000000 2.000000
+rank d4-late historical tie_less_coverage 2 1.000000 2.000000 2.000000
+rank d4-late historical tie_less_largest 2 1.000000 2.000000 2.000000
+rank d4-late historical overlap@0 2 0.555556 1.666667 2.000000
+rank d4-late historical tie_overlap@0 2 1.000000 2.000000 2.000000
+rank d4-late historical overlap2@0 2 1.000000 2.000000 2.000000
+rank d4-late historical tie_overlap2@0 2 1.000000 2.000000 2.000000
+rank d4-late historical centered@0 2 2.000000 2.000000 2.000000
+rank d4-late historical tie_centered@0 2 1.000000 2.000000 2.000000
+rank d4-late historical centered2@0 2 2.000000 2.000000 2.000000
+rank d4-late historical tie_centered2@0 2 1.000000 2.000000 2.000000
+rank d4-late historical overlap@0.5 2 1.000000 2.000000 2.000000
+rank d4-late historical tie_overlap@0.5 2 1.000000 2.000000 2.000000
+rank d4-late historical overlap2@0.5 2 1.000000 2.000000 2.000000
+rank d4-late historical tie_overlap2@0.5 2 1.000000 2.000000 2.000000
+rank d4-late historical centered@0.5 2 2.000000 2.000000 2.000000
+rank d4-late historical tie_centered@0.5 2 1.000000 2.000000 2.000000
+rank d4-late historical centered2@0.5 2 2.000000 2.000000 2.000000
+rank d4-late historical tie_centered2@0.5 2 1.000000 2.000000 2.000000
+joint d4-late historical random 2 0.090909 0.272727 0.545455
+joint d4-late historical pair 2 1.000000 2.000000 2.000000
+joint d4-late historical one 2 1.000000 2.000000 2.000000
+joint d4-late historical common 2 1.000000 2.000000 2.000000
+joint d4-late historical pair_sum 2 1.000000 2.000000 2.000000
+joint d4-late historical pair_sum_minus_strongest_pair 2 2.000000 2.000000 2.000000
+joint d4-late historical pair_sum_minus_covered 2 2.000000 2.000000 2.000000
+joint d4-late historical tie_less_coverage 2 1.000000 2.000000 2.000000
+joint d4-late historical tie_less_largest 2 1.000000 2.000000 2.000000
+joint d4-late historical overlap@0 2 0.555556 1.666667 2.000000
+joint d4-late historical tie_overlap@0 2 1.000000 2.000000 2.000000
+joint d4-late historical overlap2@0 2 1.000000 2.000000 2.000000
+joint d4-late historical tie_overlap2@0 2 1.000000 2.000000 2.000000
+joint d4-late historical centered@0 2 2.000000 2.000000 2.000000
+joint d4-late historical tie_centered@0 2 1.000000 2.000000 2.000000
+joint d4-late historical centered2@0 2 2.000000 2.000000 2.000000
+joint d4-late historical tie_centered2@0 2 1.000000 2.000000 2.000000
+joint d4-late historical overlap@0.5 2 1.000000 2.000000 2.000000
+joint d4-late historical tie_overlap@0.5 2 1.000000 2.000000 2.000000
+joint d4-late historical overlap2@0.5 2 1.000000 2.000000 2.000000
+joint d4-late historical tie_overlap2@0.5 2 1.000000 2.000000 2.000000
+joint d4-late historical centered@0.5 2 2.000000 2.000000 2.000000
+joint d4-late historical tie_centered@0.5 2 1.000000 2.000000 2.000000
+joint d4-late historical centered2@0.5 2 2.000000 2.000000 2.000000
+joint d4-late historical tie_centered2@0.5 2 1.000000 2.000000 2.000000
+joint d4-late historical pair_sum_minus_joint 2 2.000000 2.000000 2.000000
+end d4-late historical
+d4-late witness
+sites [1764, 287, 1762, 2129, 1753, 53, 286, 1368, 1479, 1766, 1221, 1613]
+d4-late groups 161 arcs 371 optional_parents 158 distinct_nontrivial 33 products 6959 width 159 root_vectors 136 max_vectors 26
+subset tested exact_positive one_positive common_positive one_tight common_tight exact_sum one_sum common_sum
+2 66 33 33 33 31 33 57 55 57
+3 220 177 177 177 125 166 450 391 439
+4 495 469 469 469 223 396 1672 1336 1598
+6 924 924 924 924 116 549 5940 4223 5538
+12 1 1 1 1 0 0 18 9 16
+minimal 3 0 detected 0 0
+minimal 4 0 detected 0 0
+first 4 base 325 gaps 6 7 8
+first 12 base 823 gaps 9 16 18
+over_exact_pairs 67 77 32 66 example ([1764, 287, 2129], (3, 5, 0), 5, 5, 5, 6)
+conditional_cover 66 tightened 0
+local_triple_holes 4
+rank d4-late witness random 11 0.500000 1.500000 3.000000
+rank d4-late witness pair 11 1.000000 1.382979 2.071429
+rank d4-late witness one 11 0.714286 1.218750 2.223881
+rank d4-late witness common 11 0.400000 1.875000 2.000000
+rank d4-late witness pair_sum 11 1.066667 2.000000 2.000000
+rank d4-late witness pair_sum_minus_strongest_pair 11 0.588235 2.666667 5.093750
+rank d4-late witness pair_sum_minus_covered 11 1.206897 1.896552 4.571429
+rank d4-late witness tie_less_coverage 11 1.000000 2.000000 2.000000
+rank d4-late witness tie_less_largest 11 1.000000 2.000000 2.000000
+rank d4-late witness overlap@0 11 0.621469 1.864407 3.728814
+rank d4-late witness tie_overlap@0 11 1.066667 2.000000 2.000000
+rank d4-late witness overlap2@0 11 0.000000 2.142857 4.000000
+rank d4-late witness tie_overlap2@0 11 1.000000 2.000000 2.000000
+rank d4-late witness centered@0 11 0.238095 0.714286 1.537313
+rank d4-late witness tie_centered@0 11 1.000000 2.000000 2.000000
+rank d4-late witness centered2@0 11 0.058824 0.647059 1.537313
+rank d4-late witness tie_centered2@0 11 1.000000 2.000000 2.000000
+rank d4-late witness overlap@0.5 11 1.000000 1.000000 1.000000
+rank d4-late witness tie_overlap@0.5 11 1.000000 2.000000 2.000000
+rank d4-late witness overlap2@0.5 11 0.000000 1.000000 1.000000
+rank d4-late witness tie_overlap2@0.5 11 1.000000 2.000000 2.000000
+rank d4-late witness centered@0.5 11 0.000000 0.000000 2.000000
+rank d4-late witness tie_centered@0.5 11 1.000000 2.000000 2.000000
+rank d4-late witness centered2@0.5 11 0.000000 0.000000 2.000000
+rank d4-late witness tie_centered2@0.5 11 1.000000 2.000000 2.000000
+joint d4-late witness random 11 0.500000 1.500000 3.000000
+joint d4-late witness pair 11 1.000000 1.382979 2.071429
+joint d4-late witness one 11 0.714286 1.218750 2.223881
+joint d4-late witness common 11 0.400000 1.875000 2.000000
+joint d4-late witness pair_sum 11 1.066667 2.000000 2.000000
+joint d4-late witness pair_sum_minus_strongest_pair 11 0.588235 2.666667 5.093750
+joint d4-late witness pair_sum_minus_covered 11 1.206897 1.896552 4.571429
+joint d4-late witness tie_less_coverage 11 1.000000 2.000000 2.000000
+joint d4-late witness tie_less_largest 11 1.000000 2.000000 2.000000
+joint d4-late witness overlap@0 11 0.621469 1.864407 3.728814
+joint d4-late witness tie_overlap@0 11 1.066667 2.000000 2.000000
+joint d4-late witness overlap2@0 11 0.000000 2.142857 4.000000
+joint d4-late witness tie_overlap2@0 11 1.000000 2.000000 2.000000
+joint d4-late witness centered@0 11 0.238095 0.714286 1.537313
+joint d4-late witness tie_centered@0 11 1.000000 2.000000 2.000000
+joint d4-late witness centered2@0 11 0.058824 0.647059 1.537313
+joint d4-late witness tie_centered2@0 11 1.000000 2.000000 2.000000
+joint d4-late witness overlap@0.5 11 1.000000 1.000000 1.000000
+joint d4-late witness tie_overlap@0.5 11 1.000000 2.000000 2.000000
+joint d4-late witness overlap2@0.5 11 0.000000 1.000000 1.000000
+joint d4-late witness tie_overlap2@0.5 11 1.000000 2.000000 2.000000
+joint d4-late witness centered@0.5 11 0.000000 0.000000 2.000000
+joint d4-late witness tie_centered@0.5 11 1.000000 2.000000 2.000000
+joint d4-late witness centered2@0.5 11 0.000000 0.000000 2.000000
+joint d4-late witness tie_centered2@0.5 11 1.000000 2.000000 2.000000
+joint d4-late witness pair_sum_minus_joint 11 1.206897 1.896552 4.571429
+end d4-late witness
+d4-late label
+sites [1762, 1764, 2665, 774, 1329, 1350, 1888, 1, 28, 285, 505, 514]
+d4-late groups 161 arcs 371 optional_parents 158 distinct_nontrivial 17 products 3611 width 18 root_vectors 16 max_vectors 9
+subset tested exact_positive one_positive common_positive one_tight common_tight exact_sum one_sum common_sum
+2 66 19 19 19 19 19 19 19 19
+3 220 125 125 125 120 125 145 140 145
+4 495 380 380 380 340 380 526 486 526
+6 924 884 884 884 627 884 1805 1545 1805
+12 1 1 1 1 0 1 5 4 5
+minimal 3 0 detected 0 0
+minimal 4 0 detected 0 0
+first 4 base 228 gaps 1 1 1
+first 12 base 457 gaps 4 5 5
+over_exact_pairs 10 10 9 10 example ([1764, 2665, 1888], (1, 1, 0), 1, 2, 2, 2)
+conditional_cover 10 tightened 0
+local_triple_holes 0
+rank d4-late label random 0 0.000000 0.000000 0.000000
+rank d4-late label pair 0 0.000000 0.000000 0.000000
+rank d4-late label one 0 0.000000 0.000000 0.000000
+rank d4-late label common 0 0.000000 0.000000 0.000000
+rank d4-late label pair_sum 0 0.000000 0.000000 0.000000
+rank d4-late label pair_sum_minus_strongest_pair 0 0.000000 0.000000 0.000000
+rank d4-late label pair_sum_minus_covered 0 0.000000 0.000000 0.000000
+rank d4-late label tie_less_coverage 0 0.000000 0.000000 0.000000
+rank d4-late label tie_less_largest 0 0.000000 0.000000 0.000000
+rank d4-late label overlap@0 0 0.000000 0.000000 0.000000
+rank d4-late label tie_overlap@0 0 0.000000 0.000000 0.000000
+rank d4-late label overlap2@0 0 0.000000 0.000000 0.000000
+rank d4-late label tie_overlap2@0 0 0.000000 0.000000 0.000000
+rank d4-late label centered@0 0 0.000000 0.000000 0.000000
+rank d4-late label tie_centered@0 0 0.000000 0.000000 0.000000
+rank d4-late label centered2@0 0 0.000000 0.000000 0.000000
+rank d4-late label tie_centered2@0 0 0.000000 0.000000 0.000000
+rank d4-late label overlap@0.5 0 0.000000 0.000000 0.000000
+rank d4-late label tie_overlap@0.5 0 0.000000 0.000000 0.000000
+rank d4-late label overlap2@0.5 0 0.000000 0.000000 0.000000
+rank d4-late label tie_overlap2@0.5 0 0.000000 0.000000 0.000000
+rank d4-late label centered@0.5 0 0.000000 0.000000 0.000000
+rank d4-late label tie_centered@0.5 0 0.000000 0.000000 0.000000
+rank d4-late label centered2@0.5 0 0.000000 0.000000 0.000000
+rank d4-late label tie_centered2@0.5 0 0.000000 0.000000 0.000000
+joint d4-late label random 0 0.000000 0.000000 0.000000
+joint d4-late label pair 0 0.000000 0.000000 0.000000
+joint d4-late label one 0 0.000000 0.000000 0.000000
+joint d4-late label common 0 0.000000 0.000000 0.000000
+joint d4-late label pair_sum 0 0.000000 0.000000 0.000000
+joint d4-late label pair_sum_minus_strongest_pair 0 0.000000 0.000000 0.000000
+joint d4-late label pair_sum_minus_covered 0 0.000000 0.000000 0.000000
+joint d4-late label tie_less_coverage 0 0.000000 0.000000 0.000000
+joint d4-late label tie_less_largest 0 0.000000 0.000000 0.000000
+joint d4-late label overlap@0 0 0.000000 0.000000 0.000000
+joint d4-late label tie_overlap@0 0 0.000000 0.000000 0.000000
+joint d4-late label overlap2@0 0 0.000000 0.000000 0.000000
+joint d4-late label tie_overlap2@0 0 0.000000 0.000000 0.000000
+joint d4-late label centered@0 0 0.000000 0.000000 0.000000
+joint d4-late label tie_centered@0 0 0.000000 0.000000 0.000000
+joint d4-late label centered2@0 0 0.000000 0.000000 0.000000
+joint d4-late label tie_centered2@0 0 0.000000 0.000000 0.000000
+joint d4-late label overlap@0.5 0 0.000000 0.000000 0.000000
+joint d4-late label tie_overlap@0.5 0 0.000000 0.000000 0.000000
+joint d4-late label overlap2@0.5 0 0.000000 0.000000 0.000000
+joint d4-late label tie_overlap2@0.5 0 0.000000 0.000000 0.000000
+joint d4-late label centered@0.5 0 0.000000 0.000000 0.000000
+joint d4-late label tie_centered@0.5 0 0.000000 0.000000 0.000000
+joint d4-late label centered2@0.5 0 0.000000 0.000000 0.000000
+joint d4-late label tie_centered2@0.5 0 0.000000 0.000000 0.000000
+joint d4-late label pair_sum_minus_joint 0 0.000000 0.000000 0.000000
+end d4-late label
+startmat-early historical
+sites [7328, 7124, 27752, 29402, 6506, 22897, 641, 1659, 25285, 4480, 17233, 27411]
+checked_prior 8 pairs plus four and six, conditional cards 0
+startmat-early groups 8 arcs 16 optional_parents 0 distinct_nontrivial 0 products 11995 width 1 root_vectors 1 max_vectors 1
+subset tested exact_positive one_positive common_positive one_tight common_tight exact_sum one_sum common_sum
+2 66 0 0 0 0 0 0 0 0
+3 220 0 0 0 0 0 0 0 0
+4 495 0 0 0 0 0 0 0 0
+6 924 0 0 0 0 0 0 0 0
+12 1 0 0 0 0 0 0 0 0
+minimal 3 0 detected 0 0
+minimal 4 0 detected 0 0
+first 4 base 1505 gaps 0 0 0
+first 12 base 1514 gaps 0 0 0
+over_exact_pairs 0 0 0 0 example None
+conditional_cover 0 tightened 0
+local_triple_holes 0
+rank startmat-early historical random 0 0.000000 0.000000 0.000000
+rank startmat-early historical pair 0 0.000000 0.000000 0.000000
+rank startmat-early historical one 0 0.000000 0.000000 0.000000
+rank startmat-early historical common 0 0.000000 0.000000 0.000000
+rank startmat-early historical pair_sum 0 0.000000 0.000000 0.000000
+rank startmat-early historical pair_sum_minus_strongest_pair 0 0.000000 0.000000 0.000000
+rank startmat-early historical pair_sum_minus_covered 0 0.000000 0.000000 0.000000
+rank startmat-early historical tie_less_coverage 0 0.000000 0.000000 0.000000
+rank startmat-early historical tie_less_largest 0 0.000000 0.000000 0.000000
+rank startmat-early historical overlap@0 0 0.000000 0.000000 0.000000
+rank startmat-early historical tie_overlap@0 0 0.000000 0.000000 0.000000
+rank startmat-early historical overlap2@0 0 0.000000 0.000000 0.000000
+rank startmat-early historical tie_overlap2@0 0 0.000000 0.000000 0.000000
+rank startmat-early historical centered@0 0 0.000000 0.000000 0.000000
+rank startmat-early historical tie_centered@0 0 0.000000 0.000000 0.000000
+rank startmat-early historical centered2@0 0 0.000000 0.000000 0.000000
+rank startmat-early historical tie_centered2@0 0 0.000000 0.000000 0.000000
+rank startmat-early historical overlap@0.5 0 0.000000 0.000000 0.000000
+rank startmat-early historical tie_overlap@0.5 0 0.000000 0.000000 0.000000
+rank startmat-early historical overlap2@0.5 0 0.000000 0.000000 0.000000
+rank startmat-early historical tie_overlap2@0.5 0 0.000000 0.000000 0.000000
+rank startmat-early historical centered@0.5 0 0.000000 0.000000 0.000000
+rank startmat-early historical tie_centered@0.5 0 0.000000 0.000000 0.000000
+rank startmat-early historical centered2@0.5 0 0.000000 0.000000 0.000000
+rank startmat-early historical tie_centered2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-early historical random 0 0.000000 0.000000 0.000000
+joint startmat-early historical pair 0 0.000000 0.000000 0.000000
+joint startmat-early historical one 0 0.000000 0.000000 0.000000
+joint startmat-early historical common 0 0.000000 0.000000 0.000000
+joint startmat-early historical pair_sum 0 0.000000 0.000000 0.000000
+joint startmat-early historical pair_sum_minus_strongest_pair 0 0.000000 0.000000 0.000000
+joint startmat-early historical pair_sum_minus_covered 0 0.000000 0.000000 0.000000
+joint startmat-early historical tie_less_coverage 0 0.000000 0.000000 0.000000
+joint startmat-early historical tie_less_largest 0 0.000000 0.000000 0.000000
+joint startmat-early historical overlap@0 0 0.000000 0.000000 0.000000
+joint startmat-early historical tie_overlap@0 0 0.000000 0.000000 0.000000
+joint startmat-early historical overlap2@0 0 0.000000 0.000000 0.000000
+joint startmat-early historical tie_overlap2@0 0 0.000000 0.000000 0.000000
+joint startmat-early historical centered@0 0 0.000000 0.000000 0.000000
+joint startmat-early historical tie_centered@0 0 0.000000 0.000000 0.000000
+joint startmat-early historical centered2@0 0 0.000000 0.000000 0.000000
+joint startmat-early historical tie_centered2@0 0 0.000000 0.000000 0.000000
+joint startmat-early historical overlap@0.5 0 0.000000 0.000000 0.000000
+joint startmat-early historical tie_overlap@0.5 0 0.000000 0.000000 0.000000
+joint startmat-early historical overlap2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-early historical tie_overlap2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-early historical centered@0.5 0 0.000000 0.000000 0.000000
+joint startmat-early historical tie_centered@0.5 0 0.000000 0.000000 0.000000
+joint startmat-early historical centered2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-early historical tie_centered2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-early historical pair_sum_minus_joint 0 0.000000 0.000000 0.000000
+end startmat-early historical
+startmat-early witness
+sites [7328, 7124, 27752, 29402, 27638, 29742, 3037, 21618, 9559, 22917, 6402, 28007]
+startmat-early groups 8 arcs 16 optional_parents 0 distinct_nontrivial 0 products 11995 width 1 root_vectors 1 max_vectors 1
+subset tested exact_positive one_positive common_positive one_tight common_tight exact_sum one_sum common_sum
+2 66 0 0 0 0 0 0 0 0
+3 220 0 0 0 0 0 0 0 0
+4 495 0 0 0 0 0 0 0 0
+6 924 0 0 0 0 0 0 0 0
+12 1 0 0 0 0 0 0 0 0
+minimal 3 0 detected 0 0
+minimal 4 0 detected 0 0
+first 4 base 1505 gaps 0 0 0
+first 12 base 3371 gaps 0 0 0
+over_exact_pairs 0 0 0 0 example None
+conditional_cover 0 tightened 0
+local_triple_holes 0
+rank startmat-early witness random 0 0.000000 0.000000 0.000000
+rank startmat-early witness pair 0 0.000000 0.000000 0.000000
+rank startmat-early witness one 0 0.000000 0.000000 0.000000
+rank startmat-early witness common 0 0.000000 0.000000 0.000000
+rank startmat-early witness pair_sum 0 0.000000 0.000000 0.000000
+rank startmat-early witness pair_sum_minus_strongest_pair 0 0.000000 0.000000 0.000000
+rank startmat-early witness pair_sum_minus_covered 0 0.000000 0.000000 0.000000
+rank startmat-early witness tie_less_coverage 0 0.000000 0.000000 0.000000
+rank startmat-early witness tie_less_largest 0 0.000000 0.000000 0.000000
+rank startmat-early witness overlap@0 0 0.000000 0.000000 0.000000
+rank startmat-early witness tie_overlap@0 0 0.000000 0.000000 0.000000
+rank startmat-early witness overlap2@0 0 0.000000 0.000000 0.000000
+rank startmat-early witness tie_overlap2@0 0 0.000000 0.000000 0.000000
+rank startmat-early witness centered@0 0 0.000000 0.000000 0.000000
+rank startmat-early witness tie_centered@0 0 0.000000 0.000000 0.000000
+rank startmat-early witness centered2@0 0 0.000000 0.000000 0.000000
+rank startmat-early witness tie_centered2@0 0 0.000000 0.000000 0.000000
+rank startmat-early witness overlap@0.5 0 0.000000 0.000000 0.000000
+rank startmat-early witness tie_overlap@0.5 0 0.000000 0.000000 0.000000
+rank startmat-early witness overlap2@0.5 0 0.000000 0.000000 0.000000
+rank startmat-early witness tie_overlap2@0.5 0 0.000000 0.000000 0.000000
+rank startmat-early witness centered@0.5 0 0.000000 0.000000 0.000000
+rank startmat-early witness tie_centered@0.5 0 0.000000 0.000000 0.000000
+rank startmat-early witness centered2@0.5 0 0.000000 0.000000 0.000000
+rank startmat-early witness tie_centered2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-early witness random 0 0.000000 0.000000 0.000000
+joint startmat-early witness pair 0 0.000000 0.000000 0.000000
+joint startmat-early witness one 0 0.000000 0.000000 0.000000
+joint startmat-early witness common 0 0.000000 0.000000 0.000000
+joint startmat-early witness pair_sum 0 0.000000 0.000000 0.000000
+joint startmat-early witness pair_sum_minus_strongest_pair 0 0.000000 0.000000 0.000000
+joint startmat-early witness pair_sum_minus_covered 0 0.000000 0.000000 0.000000
+joint startmat-early witness tie_less_coverage 0 0.000000 0.000000 0.000000
+joint startmat-early witness tie_less_largest 0 0.000000 0.000000 0.000000
+joint startmat-early witness overlap@0 0 0.000000 0.000000 0.000000
+joint startmat-early witness tie_overlap@0 0 0.000000 0.000000 0.000000
+joint startmat-early witness overlap2@0 0 0.000000 0.000000 0.000000
+joint startmat-early witness tie_overlap2@0 0 0.000000 0.000000 0.000000
+joint startmat-early witness centered@0 0 0.000000 0.000000 0.000000
+joint startmat-early witness tie_centered@0 0 0.000000 0.000000 0.000000
+joint startmat-early witness centered2@0 0 0.000000 0.000000 0.000000
+joint startmat-early witness tie_centered2@0 0 0.000000 0.000000 0.000000
+joint startmat-early witness overlap@0.5 0 0.000000 0.000000 0.000000
+joint startmat-early witness tie_overlap@0.5 0 0.000000 0.000000 0.000000
+joint startmat-early witness overlap2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-early witness tie_overlap2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-early witness centered@0.5 0 0.000000 0.000000 0.000000
+joint startmat-early witness tie_centered@0.5 0 0.000000 0.000000 0.000000
+joint startmat-early witness centered2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-early witness tie_centered2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-early witness pair_sum_minus_joint 0 0.000000 0.000000 0.000000
+end startmat-early witness
+startmat-early label
+fewer than twelve varying coordinates
+startmat-late historical
+sites [7124, 7328, 27752, 29402, 6506, 22897, 641, 1659, 25285, 4480, 17233, 27411]
+checked_prior 9 pairs plus four and six, conditional cards 72
+startmat-late groups 1320 arcs 2737 optional_parents 1237 distinct_nontrivial 3 products 30380 width 2 root_vectors 2 max_vectors 2
+subset tested exact_positive one_positive common_positive one_tight common_tight exact_sum one_sum common_sum
+2 66 3 3 3 3 3 8 8 8
+3 220 27 27 27 27 27 80 80 80
+4 495 109 109 109 109 109 358 358 358
+6 924 406 406 406 406 406 1624 1624 1624
+12 1 1 1 1 1 1 6 6 6
+minimal 3 0 detected 0 0
+minimal 4 0 detected 0 0
+first 4 base 1462 gaps 6 6 6
+first 12 base 1471 gaps 6 6 6
+over_exact_pairs 3 6 6 6 example ([7124, 7328, 27752], (2, 0, 4), 4, 6, 6, 6)
+conditional_cover 6 tightened 0
+local_triple_holes 0
+rank startmat-late historical random 0 0.000000 0.000000 0.000000
+rank startmat-late historical pair 0 0.000000 0.000000 0.000000
+rank startmat-late historical one 0 0.000000 0.000000 0.000000
+rank startmat-late historical common 0 0.000000 0.000000 0.000000
+rank startmat-late historical pair_sum 0 0.000000 0.000000 0.000000
+rank startmat-late historical pair_sum_minus_strongest_pair 0 0.000000 0.000000 0.000000
+rank startmat-late historical pair_sum_minus_covered 0 0.000000 0.000000 0.000000
+rank startmat-late historical tie_less_coverage 0 0.000000 0.000000 0.000000
+rank startmat-late historical tie_less_largest 0 0.000000 0.000000 0.000000
+rank startmat-late historical overlap@0 0 0.000000 0.000000 0.000000
+rank startmat-late historical tie_overlap@0 0 0.000000 0.000000 0.000000
+rank startmat-late historical overlap2@0 0 0.000000 0.000000 0.000000
+rank startmat-late historical tie_overlap2@0 0 0.000000 0.000000 0.000000
+rank startmat-late historical centered@0 0 0.000000 0.000000 0.000000
+rank startmat-late historical tie_centered@0 0 0.000000 0.000000 0.000000
+rank startmat-late historical centered2@0 0 0.000000 0.000000 0.000000
+rank startmat-late historical tie_centered2@0 0 0.000000 0.000000 0.000000
+rank startmat-late historical overlap@0.5 0 0.000000 0.000000 0.000000
+rank startmat-late historical tie_overlap@0.5 0 0.000000 0.000000 0.000000
+rank startmat-late historical overlap2@0.5 0 0.000000 0.000000 0.000000
+rank startmat-late historical tie_overlap2@0.5 0 0.000000 0.000000 0.000000
+rank startmat-late historical centered@0.5 0 0.000000 0.000000 0.000000
+rank startmat-late historical tie_centered@0.5 0 0.000000 0.000000 0.000000
+rank startmat-late historical centered2@0.5 0 0.000000 0.000000 0.000000
+rank startmat-late historical tie_centered2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-late historical random 0 0.000000 0.000000 0.000000
+joint startmat-late historical pair 0 0.000000 0.000000 0.000000
+joint startmat-late historical one 0 0.000000 0.000000 0.000000
+joint startmat-late historical common 0 0.000000 0.000000 0.000000
+joint startmat-late historical pair_sum 0 0.000000 0.000000 0.000000
+joint startmat-late historical pair_sum_minus_strongest_pair 0 0.000000 0.000000 0.000000
+joint startmat-late historical pair_sum_minus_covered 0 0.000000 0.000000 0.000000
+joint startmat-late historical tie_less_coverage 0 0.000000 0.000000 0.000000
+joint startmat-late historical tie_less_largest 0 0.000000 0.000000 0.000000
+joint startmat-late historical overlap@0 0 0.000000 0.000000 0.000000
+joint startmat-late historical tie_overlap@0 0 0.000000 0.000000 0.000000
+joint startmat-late historical overlap2@0 0 0.000000 0.000000 0.000000
+joint startmat-late historical tie_overlap2@0 0 0.000000 0.000000 0.000000
+joint startmat-late historical centered@0 0 0.000000 0.000000 0.000000
+joint startmat-late historical tie_centered@0 0 0.000000 0.000000 0.000000
+joint startmat-late historical centered2@0 0 0.000000 0.000000 0.000000
+joint startmat-late historical tie_centered2@0 0 0.000000 0.000000 0.000000
+joint startmat-late historical overlap@0.5 0 0.000000 0.000000 0.000000
+joint startmat-late historical tie_overlap@0.5 0 0.000000 0.000000 0.000000
+joint startmat-late historical overlap2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-late historical tie_overlap2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-late historical centered@0.5 0 0.000000 0.000000 0.000000
+joint startmat-late historical tie_centered@0.5 0 0.000000 0.000000 0.000000
+joint startmat-late historical centered2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-late historical tie_centered2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-late historical pair_sum_minus_joint 0 0.000000 0.000000 0.000000
+end startmat-late historical
+startmat-late witness
+sites [7124, 7328, 27752, 29402, 27638, 29742, 3037, 21618, 9559, 22917, 6402, 28007]
+startmat-late groups 1320 arcs 2737 optional_parents 1237 distinct_nontrivial 8 products 30566 width 20 root_vectors 24 max_vectors 6
+subset tested exact_positive one_positive common_positive one_tight common_tight exact_sum one_sum common_sum
+2 66 29 28 29 26 27 45 41 42
+3 220 169 164 169 138 147 359 312 325
+4 495 459 449 459 324 365 1352 1131 1200
+6 924 922 917 922 395 536 4920 3930 4228
+12 1 1 1 1 0 0 16 12 13
+minimal 3 0 detected 0 0
+minimal 4 0 detected 0 0
+first 4 base 1462 gaps 6 6 6
+first 12 base 3300 gaps 12 13 16
+over_exact_pairs 41 49 30 35 example ([7124, 7328, 27752], (2, 0, 4), 4, 6, 6, 6)
+conditional_cover 39 tightened 3
+local_triple_holes 0
+rank startmat-late witness random 14 0.636364 1.909091 3.818182
+rank startmat-late witness pair 14 3.800000 7.454545 9.285714
+rank startmat-late witness one 14 2.000000 3.538462 5.472727
+rank startmat-late witness common 14 2.625000 4.000000 6.232143
+rank startmat-late witness pair_sum 14 5.333333 7.655172 10.406250
+rank startmat-late witness pair_sum_minus_strongest_pair 14 5.000000 7.068966 10.100000
+rank startmat-late witness pair_sum_minus_covered 14 5.352941 9.015385 11.784615
+rank startmat-late witness tie_less_coverage 14 6.000000 8.000000 10.565217
+rank startmat-late witness tie_less_largest 14 5.000000 7.200000 10.409091
+rank startmat-late witness overlap@0 14 0.853659 2.560976 5.121951
+rank startmat-late witness tie_overlap@0 14 5.333333 7.655172 10.406250
+rank startmat-late witness overlap2@0 14 2.000000 3.000000 6.964286
+rank startmat-late witness tie_overlap2@0 14 5.000000 9.222222 11.000000
+rank startmat-late witness centered@0 14 2.000000 5.000000 7.000000
+rank startmat-late witness tie_centered@0 14 5.000000 9.272727 11.000000
+rank startmat-late witness centered2@0 14 2.000000 5.000000 7.000000
+rank startmat-late witness tie_centered2@0 14 5.000000 9.272727 11.000000
+rank startmat-late witness overlap@0.5 14 2.000000 4.000000 6.000000
+rank startmat-late witness tie_overlap@0.5 14 5.000000 6.333333 10.000000
+rank startmat-late witness overlap2@0.5 14 2.000000 4.000000 6.000000
+rank startmat-late witness tie_overlap2@0.5 14 5.000000 6.333333 10.000000
+rank startmat-late witness centered@0.5 14 4.000000 4.666667 7.000000
+rank startmat-late witness tie_centered@0.5 14 5.000000 9.000000 11.000000
+rank startmat-late witness centered2@0.5 14 4.000000 4.666667 7.000000
+rank startmat-late witness tie_centered2@0.5 14 5.000000 9.000000 11.000000
+joint startmat-late witness random 10 0.454545 1.363636 2.727273
+joint startmat-late witness pair 10 2.000000 3.727273 5.285714
+joint startmat-late witness one 10 2.000000 2.000000 3.472727
+joint startmat-late witness common 10 2.000000 2.000000 3.339286
+joint startmat-late witness pair_sum 10 2.000000 3.655172 6.406250
+joint startmat-late witness pair_sum_minus_strongest_pair 10 2.000000 3.379310 6.100000
+joint startmat-late witness pair_sum_minus_covered 10 1.882353 5.015385 7.784615
+joint startmat-late witness tie_less_coverage 10 2.000000 4.000000 6.565217
+joint startmat-late witness tie_less_largest 10 2.000000 3.200000 6.409091
+joint startmat-late witness overlap@0 10 0.609756 1.829268 3.658537
+joint startmat-late witness tie_overlap@0 10 2.000000 3.655172 6.406250
+joint startmat-late witness overlap2@0 10 2.000000 3.000000 6.964286
+joint startmat-late witness tie_overlap2@0 10 2.000000 5.222222 7.000000
+joint startmat-late witness centered@0 10 2.000000 5.000000 7.000000
+joint startmat-late witness tie_centered@0 10 2.000000 5.272727 7.000000
+joint startmat-late witness centered2@0 10 2.000000 5.000000 7.000000
+joint startmat-late witness tie_centered2@0 10 2.000000 5.272727 7.000000
+joint startmat-late witness overlap@0.5 10 2.000000 2.000000 4.000000
+joint startmat-late witness tie_overlap@0.5 10 2.000000 2.333333 6.000000
+joint startmat-late witness overlap2@0.5 10 2.000000 2.000000 4.000000
+joint startmat-late witness tie_overlap2@0.5 10 2.000000 2.333333 6.000000
+joint startmat-late witness centered@0.5 10 4.000000 4.666667 7.000000
+joint startmat-late witness tie_centered@0.5 10 2.000000 5.000000 7.000000
+joint startmat-late witness centered2@0.5 10 4.000000 4.666667 7.000000
+joint startmat-late witness tie_centered2@0.5 10 2.000000 5.000000 7.000000
+joint startmat-late witness pair_sum_minus_joint 10 2.222222 5.090909 7.818182
+end startmat-late witness
+startmat-late label
+sites [21618, 105, 362, 532, 808, 823, 1625, 3770, 3903, 5094, 5173, 5812]
+startmat-late groups 1320 arcs 2737 optional_parents 1237 distinct_nontrivial 3 products 30408 width 3 root_vectors 4 max_vectors 3
+subset tested exact_positive one_positive common_positive one_tight common_tight exact_sum one_sum common_sum
+2 66 1 1 1 0 0 4 3 3
+3 220 10 10 10 0 0 40 30 30
+4 495 45 45 45 0 0 180 135 135
+6 924 210 210 210 0 0 840 630 630
+12 1 1 1 1 0 0 4 3 3
+minimal 3 0 detected 0 0
+minimal 4 0 detected 0 0
+first 4 base 227 gaps 0 0 0
+first 12 base 380 gaps 3 3 4
+over_exact_pairs 0 0 0 0 example None
+conditional_cover 0 tightened 0
+local_triple_holes 0
+rank startmat-late label random 0 0.000000 0.000000 0.000000
+rank startmat-late label pair 0 0.000000 0.000000 0.000000
+rank startmat-late label one 0 0.000000 0.000000 0.000000
+rank startmat-late label common 0 0.000000 0.000000 0.000000
+rank startmat-late label pair_sum 0 0.000000 0.000000 0.000000
+rank startmat-late label pair_sum_minus_strongest_pair 0 0.000000 0.000000 0.000000
+rank startmat-late label pair_sum_minus_covered 0 0.000000 0.000000 0.000000
+rank startmat-late label tie_less_coverage 0 0.000000 0.000000 0.000000
+rank startmat-late label tie_less_largest 0 0.000000 0.000000 0.000000
+rank startmat-late label overlap@0 0 0.000000 0.000000 0.000000
+rank startmat-late label tie_overlap@0 0 0.000000 0.000000 0.000000
+rank startmat-late label overlap2@0 0 0.000000 0.000000 0.000000
+rank startmat-late label tie_overlap2@0 0 0.000000 0.000000 0.000000
+rank startmat-late label centered@0 0 0.000000 0.000000 0.000000
+rank startmat-late label tie_centered@0 0 0.000000 0.000000 0.000000
+rank startmat-late label centered2@0 0 0.000000 0.000000 0.000000
+rank startmat-late label tie_centered2@0 0 0.000000 0.000000 0.000000
+rank startmat-late label overlap@0.5 0 0.000000 0.000000 0.000000
+rank startmat-late label tie_overlap@0.5 0 0.000000 0.000000 0.000000
+rank startmat-late label overlap2@0.5 0 0.000000 0.000000 0.000000
+rank startmat-late label tie_overlap2@0.5 0 0.000000 0.000000 0.000000
+rank startmat-late label centered@0.5 0 0.000000 0.000000 0.000000
+rank startmat-late label tie_centered@0.5 0 0.000000 0.000000 0.000000
+rank startmat-late label centered2@0.5 0 0.000000 0.000000 0.000000
+rank startmat-late label tie_centered2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-late label random 0 0.000000 0.000000 0.000000
+joint startmat-late label pair 0 0.000000 0.000000 0.000000
+joint startmat-late label one 0 0.000000 0.000000 0.000000
+joint startmat-late label common 0 0.000000 0.000000 0.000000
+joint startmat-late label pair_sum 0 0.000000 0.000000 0.000000
+joint startmat-late label pair_sum_minus_strongest_pair 0 0.000000 0.000000 0.000000
+joint startmat-late label pair_sum_minus_covered 0 0.000000 0.000000 0.000000
+joint startmat-late label tie_less_coverage 0 0.000000 0.000000 0.000000
+joint startmat-late label tie_less_largest 0 0.000000 0.000000 0.000000
+joint startmat-late label overlap@0 0 0.000000 0.000000 0.000000
+joint startmat-late label tie_overlap@0 0 0.000000 0.000000 0.000000
+joint startmat-late label overlap2@0 0 0.000000 0.000000 0.000000
+joint startmat-late label tie_overlap2@0 0 0.000000 0.000000 0.000000
+joint startmat-late label centered@0 0 0.000000 0.000000 0.000000
+joint startmat-late label tie_centered@0 0 0.000000 0.000000 0.000000
+joint startmat-late label centered2@0 0 0.000000 0.000000 0.000000
+joint startmat-late label tie_centered2@0 0 0.000000 0.000000 0.000000
+joint startmat-late label overlap@0.5 0 0.000000 0.000000 0.000000
+joint startmat-late label tie_overlap@0.5 0 0.000000 0.000000 0.000000
+joint startmat-late label overlap2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-late label tie_overlap2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-late label centered@0.5 0 0.000000 0.000000 0.000000
+joint startmat-late label tie_centered@0.5 0 0.000000 0.000000 0.000000
+joint startmat-late label centered2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-late label tie_centered2@0.5 0 0.000000 0.000000 0.000000
+joint startmat-late label pair_sum_minus_joint 0 0.000000 0.000000 0.000000
+end startmat-late label

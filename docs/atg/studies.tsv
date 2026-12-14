@@ -1,0 +1,212 @@
+archive_directory	category	evidence_in_directory	historical_scope	proposed_test_or_control
+20c-adaptive-comparison.i7hApPPB	benchmark	REPORT.md	20C adaptive handoff	Compare best checked private and retained totals at a common cutoff including admission
+active-scaffold-chart.dn86ox0b	chart	RESULTS.md	Fixed scaffold active patterns	Use a dense original-column fold as a control for sparse joins
+adaptive-incumbent-control.ed_nvo6x	fixture	healthy-first/RESULT.json	Incumbent admission	Preserve checked fallback and exercise mismatching observations and reference
+adaptive-optimizer.yA9zIqzm	benchmark	REPORT.md	Adaptive controller qualification	Charge lead, scouts, retained repair and terminal publication separately
+adaptive-records.5j5jcjNX	benchmark	REPORT.md	Adaptive raw record recovery	Compare regional reserve with tied-endpoint refinement on the exact same founder
+admitted-enrichment-parts.aj8mo9he	chart	RESULTS.json	Admitted enrichment parts	Charge both acquisition and exact whole-chart reassembly
+anchored-exterior-spectral	spectral	REPORT.md	Anchored exterior acquisition	Use complete context IDs and compare against a direct residual shortlist
+auto-chart-enrichment.wjszqlsr	chart	RESULTS.json	Automatic chart enrichment	Use unchanged automatic allocation as the baseline for scope selection
+backups	backup	ogi-phylo-before-results-move.bundle	Pre-move repository bundle	Historical provenance only, exclude from score comparisons
+bounded-enrichment-round.05lfk1cj	chart	RESULTS.json	Bounded enrichment round	Keep incomplete jobs separate from confirmed flat scopes
+campaign34-resident-science	control	../campaign34-resident-science.tsv.failure.json	resident owned-tree sampling and retained search (first attempt failed chain audit)	Check continuation of the per-trial RNG and score chain at each worker count
+campaign34-resident-science-attempt2	control	full20b-cdra-workers-4.jobs.tsv	resident owned-tree sampling and retained search	Check continuation of the per-trial RNG and score chain at each worker count
+campaign35-resident-lifecycle	control	full20b-cdra-workers-4.inventory.tsv	resident discovery, retirement and restart	Verify matching output on a fresh resident restart and retain job and worker counts
+campaign36-resident-graph-drop-attempt1	control	full20b-cdra-workers-4.inventory.tsv	graph drop, quota recovery and checked name reuse	Drop and re-add a name and confirm stale row handles cannot reach the new graph
+campaign37-resident-workspace-inventory-attempt1	control	full20b-cdra-workers-4.jobs.tsv	copied read-only workspace inventory	Measure peak live bytes and confirm a read-only inventory does not perturb the search
+campaign38-resident-save-reload-attempt1	control	full20b-cdra-workers-4.jobs.tsv	explicit native save and projected reload	Check observation identity, reference and score after projected reload
+campaign39-resident-fitch-batch-attempt1	control	real10k-cdra-workers-1.jobs.tsv	owned bounded parallel Fitch outputs	Preserve slot and worker determinism of assigned Fitch results
+campaign40-resident-named-merge-attempt1	control	real10k-cdra-workers-4.lifecycle.tsv	explicit owned named graph merge	Compare named graph contents before and after the union and check rollback
+campaign41-resident-sample-batch-attempt1	control	real10k-cdra-workers-1.jobs.tsv	owned one-shot sampling batches	Preserve sampling multiplicity and seed-to-slot assignment
+campaign42-resident-spr-batch-attempt1	control	real10k-cdra-workers-1.jobs.tsv	owned multi-input retained-SPR	Check best private and retained results separately with identical per-input budgets
+campaign43-fitch-stream-attempt1	control	real10k-cdra-workers-1-point.jobs.tsv	streamed assigned Fitch and exact verification	Compare streamed and point verification on the same assigned tree
+campaign44-fitch-journal-attempt1	control	real10k-cdra-workers-1.jobs.tsv	one-pass sparse Fitch emission	Check sparse increments against the dense fold including reference defaults
+campaign45-fitch-candidate-events-attempt1	control	real10k-cdra-workers-1.jobs.tsv	sparse-event exact Fitch verification	Require exact verification of accepted candidates and failure on a corrupt event
+campaign46-fitch-bulk-leaves-attempt1	control	real10k-cdra-workers-1.jobs.tsv	bulk reference-gap leaf projection	Rebuild the same named observations across reference gaps
+campaign47-sample-batch-expressions-attempt1	control	real10k-cdra-workers-1.jobs.tsv	checked numeric command expressions	Keep work and score expressions identical across script and direct control
+campaign48-sample-batch-constants-attempt1	control	real10k-cdra-workers-1.jobs.tsv	source-local numeric constant recipes	Pin constants to the corresponding observation revision
+campaign49-sample-batch-path-constants-attempt1	control	real10k-cdra-workers-1.jobs.tsv	typed path aliases and pure script checking	Check script rejection has no side effects on queued work
+campaign50-cli-stay-attempt1	control	cdra-P1-literal.sample-12.pb	setup-file to resident-stdin continuation	Compare fresh input with the resident continuation including source identity and seed
+campaign63-cli-syntax.KB13Vq	control	attempt1.log	Empty CLI syntax log	No outcome can be inferred from an empty syntax log
+campaign73-larch-off.yTmC0B	control	CMakeCache.txt	OGI_PHYLO_BUILD_LARCH3 OFF	Keep the build without Larch3 as a configuration control only
+chart-propagation.ftoctmia	chart	RESULTS.md	Endpoint capture and propagation	Trace changed messages until both mask and scalar stabilize
+controller-commit-check.2f3LGMjY	build	d2-smoke.log	Controller smoke tests	Repeat d2 after any change in ordering or publication
+coupled-context-chart.kbzok7nq	chart	RESULTS.md	Coupled fixed exteriors	Verify one coherent outside per derivation when changing joins
+d1-break-10741.cWDpNvwF	bound	stage2/REPORT.md	d1 original block bounds	Compare residual conflict packing and the original disjoint partition
+d1-context-restarts.s7m_698p	search	RESULTS.json	d1 context restarts	Compare reusing a fixed context against buying a new one
+d1-d10-adaptive-comparison.3GiH1X2E	benchmark	REPORT.md	d1 through d10 adaptive comparison	Separate missed handoff targets from completed grammar rounds
+d1-d4-matoptimize-handoff.hXpdCl8F	benchmark	REPORT.md	d1 through d4 score gate	Hold the original Source and matched founder fixed across new scheduling policies
+d1-d4-pair-release.ull2egcZ	search	REPORT.md	Paid release on d1 through d4	Use the flat registered pair menu as a negative control
+d1-grammar-native.1rvm0tcf	grammar	RESULTS.md	d1 first proper port	Validate all proposed closures against original observations and full root repair
+d1-grammar-preflight.cj1ux4c9	grammar	RESULTS.md	d1 preflight	Record represented, refused and unresolved candidates apart from priced failures
+d1-grammar-reuse.dldqp1hw	grammar	RESULTS.md	d1 regional profile reuse	Include preparation in comparisons of cached and cold joins
+fifteen229-baseline.piru96ua	baseline	preservation-baseline.json	Campaign 229 preservation	Use archived source identities when reproducing earlier measurements
+five284-baseline.7vpyq9zf	baseline	preservation-baseline.json	Campaign 284 preservation	Keep frontier data and compiler versions fixed in ablations
+five289-baseline.57g41prg	baseline	preservation-baseline.json	Campaign 289 preservation	Audit predecessor revision and test pins before timing
+global-chart-feedback-scope.bq19fcwr	protocol	entry.json	Global feedback scope	Check the definition of a whole-Source response before comparing policies
+global-chart-feedback.66cpmi3j	chart	RESULTS.md	Global chart feedback	Measure chart advantage below the best literal after every accepted batch
+grammar-adaptive-strategy.lPckYhw3	grammar	RESULTS.md	d1 and d4 paired-edit strategy	Recompute signed and one-sided capacity screens with singleton and disjoint thresholds
+grammar-cellular-sheaf	spectral	REPORT.md	Cellular sheaf	Ablate orientation and incidence weights on identical legal pairs
+grammar-coupled-coordinates	grammar	RESULTS.md	Coupled production coordinates	Measure joint-only gains after additive combinations have been priced
+grammar-crossed-exteriors.cMY85GN9	grammar	RESULTS.md	Crossed exteriors	Demand a change at the funded rank boundary as well as a preference reversal
+grammar-current-continuation.8inm5ata	grammar	RESULTS.md	Current grammar continuation	Rebind prices and invalidate stale structural keys after each adoption
+grammar-demand-coupling-sheaf.hCEvJ1XD	spectral	RESULTS.md	Demand and coupling probes	Retain direct demand and simple overlap as controls
+grammar-demand-donors.allykni7	grammar	RESULTS.md	Demand-selected donors	Measure legal new attachments separately from donor seed scores
+grammar-edit-classification.Ux9Rz5OX	grammar	RESULTS.md	Classification on productive starts	Calibrate by edit family and test on a different owner
+grammar-endpoint-pool.nt_xq9l_	grammar	RESULTS.md	Endpoint reconstruction and pooling	Compare equal promotion budgets and keep target-assisted reconstruction separate
+grammar-exterior-refinement.xJu93V4s	grammar	RESULTS.md	Exterior refinement	Skip wider ranking work when every candidate has the same correction
+grammar-fourblock.idcgx2ra	grammar	RESULTS.md	Four-block enrichment	Compare prepared trials, unsupported calls and actual complete Source updates
+grammar-goal-selection.bul2thxc	grammar	RESULTS.md	Goal-directed replay	Use target-aware closure only as a reach diagnostic
+grammar-interior-fragments.0mvfei7r	grammar	RESULTS.md	Interior fragments	Track newly constructible clades and opportunities lost at catalogue caps
+grammar-native-exactness.62f4xx2c	fixture	RESULTS.md	Grammar exactness	Require agreement with the finite original-column oracle on every accepted change
+grammar-native-sweep-union	grammar	RESULTS.md	Equal quote sweeps and unions	Hold member scores and family size fixed while varying retained diversity
+grammar-production-closure.dkbk8hbe	grammar	RESULTS.md	Literal closure	Require a complete dependency order including old-node attachments
+grammar-productive-ports.8h7s72iz	grammar	RESULTS.md	Productive ports	Compare existing preflight with new projection priorities at fixed promotion count
+grammar-productive-signals.GZopaC1K	grammar	RESULTS.md	Productive signal ranking	Use first coherent exterior and structural order as direct controls
+grammar-profile-trial.qf1j8495	grammar	RESULTS.md	Regional trials	Charge preview, construction and committed repair independently
+grammar-regional-producer.ed_bsgjt	grammar	RESULTS.md	Target-hidden regions	Hide endpoint evidence until after acquisition and record censored regions
+grammar-shared-union.dsu9jsie	grammar	RESULTS.md	Shared base and root union	Reuse preparation but preserve physical support and adoption rights
+grammar-spectral-five-hour	spectral	REPORT.md	Five-hour spectral steering	Score enlarged Sources against direct methods at matched acquisition cost
+grammar-spectral-prospective	spectral	RESULTS.md	Prospective pair arbitration	Compare new pair bounds before paying for spectral features
+grammar-spectral-sieve	spectral	RESULTS.md	Spectral sieve	Benchmark direct filtering and wave selection on the same proposal bank
+grammar-spectral-twelve-hour	spectral	REPORT.md	Twelve-hour stalk study	Test transferred modes after the strongest structural filter
+grammar-spr-mode	search	DELIVERY.md	Productive grammar SPR	Compare identical edit and drift tapes against the radius engine
+grammar-union-mode	grammar	RESULTS.md	Grammar union trace	Separate new edge provenance from current-best literal value
+hierarchical-site-patterns	chart	RESULTS.md	Hierarchical site patterns	Check child class tuples and weighted reconstruction against raw sites
+hierarchical-spectral-3h	spectral	RESULTS.md	Hierarchical spectral study	Separate exact pattern reuse savings from proposal order effects
+hot-clade-spr.0cbbl3of	search	RESULTS.json	Hot-clade SPR	Compare fixed high-tension targeting with fresh coverage
+incremental-chart-repair.he2w9i0o	chart	RESULTS.md	Incremental repair	Check cold equality, typed generation binding and incomplete repair semantics
+larch2-upstream-20261105.nsjo6xx7	baseline	review.json	Larch2 upstream review	Require stable named identities across renumbering
+larch3-affinity-link.SJO4YNH3	build	fixed-ctest.log	CPU affinity linkage	Control effective placement during paired timing
+larch3-build-cleanup-20261112T045710Z	maintenance	result.json	Build cleanup	Treat filesystem accounting as maintenance evidence only
+larch3-build-options.EIAwvTrp	build	private-ctest.log	Build option matrix	Compare policies with the same build configuration
+larch3-github-build.V3PtOObA	build	ctest.log	GitHub build	Verify the tested commands exist in the chosen distribution
+larch3-matsen.5vzzLS5C	build	relocated-ctest.log	Namespace and relocation	Exercise relocated and fault-instrumented builds before profiling
+larch3-public-prep.RGE8jY2T	build	REPORT.md	Release preparation	Distinguish public optimizer features from private proof experiments
+larch3-stack-minimum.TExOeInh	build	fixed-ctest.log	Minimum stack size	Protect recursive chart and proof workers against stack limits
+larch3-thread-sanitized.dRZDSI3M	build	ctest.log	Thread sanitizer	Recheck synchronization when sharing numeric profile caches
+larch3-unpinned.b90VFkBl	build	ctest.log	Unpinned operation	Report affinity and CPU availability beside elapsed time
+late-arity-and-bundles	spectral	REPORT.md	Triplets, quads and prerequisite bundles	Track higher-order contradictions missed by pair-only predictions
+masked-pair-first	spectral	RESULTS.md	Masked pairs	Compare direct masked compatibility with matched spectral acquisition
+masked-split-intervals	spectral	RESULTS.md	Masked split intervals	Prioritize intervals crossing the strict score threshold
+native-chart-sessions.ivm8us8i	chart	RESULTS.json	Retained chart sessions	Compare repeated warm advances with cold reinitialization
+native-cutoff-calibration.prjeXnJN	bound	d2-scope-oracle.log	Cutoff calibration	Use the d2 oracle to test small scope budget exits
+native-dag-chart.wcru5qsx	chart	RESULTS.json	Native DAG chart	Use complete coherent chart scores as the sparse DP reference
+native-plateau-port.V9eldLOr	benchmark	REPORT.md	Native plateau port	Compare paid-first and regional-first schedules with fixed per-producer seeds
+ordinary-scaffold-round.i64s0uke	chart	RESULTS.md	Ordinary scaffold enrichment	Separate gain from the literal proposal and from retained recombination
+ordinary-spr-publication-source.9zcvza1i	protocol	SOURCE-NOTE.md	Ordinary SPR publication	Check observation and witness custody independently of search
+pair-optimal-layout-study	search	REPORT.md	Constructive pair-optimal layouts	Vary tied layout witnesses and grade all original columns
+parent-context.apuoixy7	chart	RESULTS.md	Coupled parent contexts	Require compatible parent choices at each shared junction
+pattern-directed-closures	grammar	RESULTS.md	Pattern-directed closure	Compare against equally funded direct closure generation
+pp-transfer-build-review-20261112T052501Z	empty	-	First transfer build review directory	No artifact available, use the subsequent build review for evidence
+pp-transfer-build-review-20261112T052547Z	build	compile-measurements.json	Transfer build review	Use compiler timings only for build comparisons
+productive-loop-integration.cg1_tzsc	search	RESULTS.md	Productive optimization loop	Preserve the complete sample, optimize, merge control
+public-fetch-chain.KcPMcudn	build	larch3-fetch-ctest.log	Dependency fetch chain	Pin the complete resolved toolchain for reproduction
+public-release-audit.s7bs2XtC	build	AUDIT.md	Public release audit	Check public availability before assigning a proposed feature to a binary
+public-source-initial.CTD6Zql9	build	larch3-ctest.log	Initial public sources	Repeat public integration tests after changing profile interfaces
+retained-local-families.j0hgrjsq	chart	RESULTS.md	Retained local families	Audit delayed publication and downstream gain under a fixed future
+rs-auto-rich.ivroiphp	search	RESULTS.md	Automatic rich regional optimization	Compare automatic selection with seeded and explicit partitions
+rs-induced-restriction.m7br48qa	chart	RESULTS.md	Induced restriction	Check the induced language before counting new search alternatives
+rs-parity-batch.b4z3qcly	search	RESULTS.md	RS parity batches	Match original tree starts and compare exact scorer parity
+rs-rich-carriers.l6qhkqhs	search	RESULTS.md	Rich induced carriers	Distinguish useful new carrier reach from larger local languages
+rs-rich-splits.zry6l6ff	search	RESULTS.md	Rich split integration	Verify reconstruction of a coherent whole after repartition
+rs-session-completion.ddfrtov5	search	RESULTS.md	Regional search sessions	Retain completed work and report unresolved scopes separately
+same-tree-drift-qualification.lvUGGl18	benchmark	REPORT.md	Same-tree drift	Compare elapsed time through checked publication under the same founder and CPU budget
+shared-owner-generations.nf9p73q2	fixture	sequence/owner/000007-finish.json	Shared owner generations	Check batch versus sequential admission and final chart equality
+shared-owner-limits.r1_qag1o	fixture	shape/owner/000003-offer.json	Shared owner limits	Preserve the last exact generation on staged refusal
+shared-owner-repair-limit.q1o9dic3	fixture	owner/000005-finish.json	Shared owner repair limit	Keep checked upper and historical exact values distinct on capped repair
+shared-owner-rf._dpwai_v	fixture	owner/000005-sample.json	Shared owner RF selection	Compare RF sampling with decision-relevant response diversity
+shared-owner-tiny.9dgsbyw9	fixture	owner/000008-finish.json	Tiny shared owner	Check literal and retained outcome under repeated repair advances
+source-chart-seeding.hcq3pczr	chart	RESULTS.md	Source chart seeding	Compare the exact starting winner with individual sampled trees
+spectral-cold-acquisition	spectral	REPORT.md	Cold joint-original acquisition	Include matrix preparation and exact shared-face costs
+spectral-raised-cap	spectral	REPORT.md	Raised fitting cap early	Compare direct and spectral orders after charging the higher fit cap
+spectral-raised-cap-late	spectral	REPORT.md	Raised fitting cap late	Keep late plateau cases as negative controls for overfitting
+spectral-test-design	protocol	REPORT.md	Spectral test design	Freeze admissible features and charged acquisition before testing
+spectral-triplet-acquisition	spectral	REPORT.md	Three-original acquisition	Compare direct triplet selection with spectral residual selection
+spr-20c-lnhuc22q	benchmark	final-receipt.json	20C SPR	Pin starting equivalence and use matched budget outcomes
+spr-chart-pilot.fy15dxgy	chart	RESULTS.md	SPR and chart pilot	Split witness score, exact retained score and global certificate
+spr-chart-targets.tx71at59	chart	RESULTS.md	SPR chart targets	Compare prioritizing eligible receiver cuts against fixed target lists
+startmat-59443-matched-frontiers	benchmark	REPORT.md	Matched late 59443 Source	Retain the pure-refinement donor ablation and separately timed cross-arm union
+startmat-59918-matched-current	benchmark	REPORT.md	Matched early 59918 tree	Measure time to the same score and chart gain below every supplied tree
+startmat-adaptive-allocation.Wq1dWmti	search	POLICY.md	Startmat adaptive allocation	Compare live gain per paid work with a fixed portfolio
+startmat-adaptive-arity	grammar	REPORT.md	Adaptive arity and solver routing	Compare complete-reply yield versus raising arity uniformly
+startmat-adaptive-continuation.ER8SonxC	search	RESULTS.md	Cold adaptive continuation	Compare a fresh restart with retained proposal state
+startmat-adaptive-discovery.3cApWh04	grammar	RESULTS.md	Adaptive discovery	Keep closure, regrouping and transfer ablations at equal wall time
+startmat-adaptive-native.Ujy7O4Fi	protocol	METHOD.md	Adaptive native chart method	Require full-product and winner-projection receipts to stay separate
+startmat-budget-and-pattern-transfer	grammar	REPORT.md	Budget and pattern transfer	Use held owners to test transfer after feature acquisition costs
+startmat-chartability.X6YpzNTs	chart	REPORT.md	Hamming split chartability	Compare sparse exact joins with complete coherent charts before buying separate bounds
+startmat-compound-exchange.tbnYJnLX	grammar	RESULTS.md	Compound exchanges	Use exhausted late paired moves to test safe filtering and scope changes
+startmat-crossed-vector.8XxXqGd6	spectral	RESULTS.md	Crossed vector stalks	Track whole-score rank reversals after mask-preserving reduction
+startmat-crossed.abKh3IY1	grammar	RESULTS.md	Crossed Startmat exteriors	Verify one coherent exterior for each changed preference
+startmat-deep-streaming.H0QRZ4ZW	search	REPORT.md	Deep streaming	Protect uninterrupted drift time and account for earlier retained work
+startmat-demand-exterior-combined	spectral	REPORT.md	Demand plus crossed exteriors	Compare exact exterior corrections with direct acquisition on equal panels
+startmat-demand-study.dgB1fmLn	grammar	RESULTS.md	Demand and response	Separate witness-response changes from alternatives available only in the Source
+startmat-drift-delivery.sph8fovk	search	DELIVERY-RESULTS.md	Drift delivery	Compare neutral escape and strict-only trajectories from the same raw founder
+startmat-epoch-comparison.ejfG2TVz	benchmark	RESULTS.md	Matched early epochs	Keep the native-only, hybrid and SPR reference at equal checkpoints
+startmat-epoch-hybrid.gbdRFIu4	grammar	RESULTS.md	Hybrid epochs	Reuse unchanged verified charts and measure continuation state separately
+startmat-expanded-view.UREo38Uv	grammar	EXPANDED-VIEW.md	Expanded view	Compare candidate reach before and after score-preserving contractions
+startmat-extended-bundles.QKTAfF96	grammar	BUNDLE-STUDY.md	Extended bundles	Verify three-way residuals after predicting from singleton and pair prices
+startmat-extended-exteriors.A6EsqsUz	grammar	RESULTS.md	Extended exteriors	Use constant offsets as a negative control for expensive refinement
+startmat-extended-regions.xAZwexJK	grammar	RESULTS.md	Extended regions	Vary legal carrier geometry under fixed exterior prices
+startmat-extended-replay.lZPzAZkL	grammar	METHODS.md	Extended replay	Match projected and full products against known attainable layouts
+startmat-extended-search.g3ksc152	grammar	RESULTS.md	Extended search	Compare local filters jointly across bundles, regions and actual exteriors
+startmat-geometry-response.ott5mt9v	grammar	RESULTS.md	Immutable geometry reuse	Measure rebind cost separately from numeric row reuse
+startmat-grammar-continuation.upkc5qpo	grammar	RESULTS.md	Full grammar continuation	Distinguish cap-limited ports from flat or unsupported geometry
+startmat-grammar-oracle.Ek22kR1m	fixture	ORACLE.md	Startmat grammar oracle	Validate scores and held candidate identities independently
+startmat-grammar-research.OHZkAW3t	grammar	RESULTS.md	Grammar research portfolio	Repeat early, intermediate and rich late starts with matched exploration
+startmat-hamming-one.js9vnYuf	benchmark	REPORT.md	Hamming split and rejoin	Compare graft-only, original-founder union and incumbent-assisted union
+startmat-lane-scheduling	search	REPORT.md	Lane scheduling	Compare fresh coverage, repeated lanes and wider radii
+startmat-live-grammar-targets	search	REPORT.md	Live grammar targets	Requote changed targets after admissions and check stale-generation rejection
+startmat-matched-drift.X3updp6x	benchmark	CONTROL.md	Matched drift	Keep the seed and resolved founder fixed in drift controls
+startmat-matoptimize-plateau.vovZicRi	benchmark	REPORT.md	Long MAT drift	Use the original MAT and distinguish native stopping from wall expiry
+startmat-multifurcation.S1ayIosH	grammar	IMPLEMENTATION.md	Multifurcation exchanges	Retain the fixed-degree negative control and score sharing across exterior queries
+startmat-native-chart.zTjfs90g	chart	METHODS.md	Native active chart	Test identical complete products before counting any pruning savings
+startmat-native-continuous.b2UELvMi	grammar	RESULTS.md	Twelve-hour continuous search	Compare composition under the same future and charge all continuation work
+startmat-native-epochs.EVvnnNGs	grammar	DIRECT-EDIT-ARM.md	Direct production epochs	Compare closure widths and guided zero-edge regrouping under the same cap
+startmat-native-transfer.kOhClg8M	grammar	RESULTS.md	Donor transfer	Vary donor discovery separately from receiver enumeration
+startmat-pair-release-handoff.KvwdPgoP	search	REPORT.md	Paid pair handoff	Track the same 17-atom positive layout across distinct checked handoffs
+startmat-pair-search.uwX1YG1e	grammar	RESULTS.md	Shared-witness nested pairs	Test positive-channel indexing against the already inexpensive direct price
+startmat-plain-spr-onepass-20261114	incomplete	user-stop.json	One-pass SPR stopped by request	Exclude from endpoint comparisons and retain timing for diagnostics only
+startmat-radius-band-comparison	search	REPORT.md	Radius bands	Separate early reach from late drift and record actual exact grades
+startmat-regroup-loop.PNq1vSoV	grammar	REGROUP-IMPLEMENTATION.md	Regroup loop	Compare co-paid guided grouping with random proposals on the same eligible ports
+startmat-response-bridge.loo3mujz	chart	RESULTS.md	Response bridge	Test whether the chosen outside actually supports the selected inside response
+startmat-response-retention.0qd7sfm8	chart	RESULTS.md	Response retention	Control physical retention budget and compare equal future additions
+startmat-richer-dag.ro2gojn8	chart	RESULTS.md	Richer DAG	Measure new compatible alternatives beyond the best literal
+startmat-rs-drewqsup	search	final-assignment.json	Startmat RS	Keep final assignment and original observation checks independent
+startmat-shared-dag	chart	REPORT.md	Live shared DAG	Charge unchanged offers and record reuse at each accepted generation
+startmat-spectral-components.NQQb2ScW	spectral	RESULTS.md	Spectral components	Test component decomposition against direct support incidence
+startmat-spectral-delta	spectral	RESULTS.md	Spectral response delta	Compare pre-edit and post-edit signals while hiding realized effects from ranking
+startmat-spr-delivery.bdptj4e4	benchmark	matched32-Original-fair-comparison-audit.json	Startmat strict SPR delivery	Keep the originally registered one-pass and sustained protocols
+startmat-streaming-comparison	benchmark	REPORT.md	Streaming policies	Compare ordinary, fixed and adaptive workers under one terminal reserve
+startmat-strict-frozen-replay.XSdMlHMI	benchmark	REPORT.md	Frozen strict SPR replay	Require interleaved repetitions before inferring a timing advantage
+startmat-three-frontiers	grammar	REPORT.md	Three frontiers	Separate opening new regions, future retention and cold product acquisition
+startmat-vector-stalks.gfEIagUF	spectral	RESULTS.md	Site-state vector stalks	Compare signed response features with scalar and exact mask controls
+ten209-baseline.agtgn5vv	baseline	preservation-baseline.json	Campaign 209 preservation	Recover historical source revisions for matched controls
+ten219-baseline.u2nby37d	baseline	seedtree-provenance.json	Campaign 219 preservation	Pin seedtree provenance before any comparison
+ten244-baseline.jvu7skz0	baseline	preservation-baseline.json	Campaign 244 preservation	Keep the earlier toolchain explicit when reviewing timings
+ten274-baseline.b1xc5h5v	baseline	original-test-baseline.json	Campaign 274 preservation	Use original tests as compatibility controls
+ten294-baseline.i2b9euzd	baseline	setup-summary.json	Campaign 294 setup	Check tracked input identities for prior campaign comparisons
+ten304-baseline.0ib96a3x	baseline	baseline.json	Campaign 304 inputs	Track source revisions independently of score results
+ten314-baseline.re3j5lwb	baseline	baseline.json	Campaign 314 inputs	Recover the frozen starting code for matched tests
+ten334-user-baseline	baseline	ogi-phylo/RS-STARTMAT-59699-HANDOFF.md	Campaign 334 user snapshot	Separate historical RS handoff assumptions from native controls
+ten344-builds	build	App-R/CMakeCache.txt	Campaign 344 builds	Pin release versus instrumented builds before comparing runtime
+ten344-revised-SPR-RS-inputs	baseline	larch3-matOptimize.md	Campaign 344 revised inputs	Check the revised SPR and RS objectives before comparing timings
+ten344-user-baseline	baseline	ogi-phylo/PLAN.md	Campaign 344 user snapshot	Preserve the historical experimental plan as provenance
+topology-automatic-qualification.toPbaDbw	bound	source-only-manifest.json	Automatic proof qualification	Check source-only replay before allowing any incumbent hint
+topology-bound.XPZT3Vfe	bound	REPORT.md	Native topology bound	Compare original unconditional floors under the same unit score convention
+topology-certify-combined-repl.eRTzWkKx	bound	REPORT.md	Combined REPL certification	Replay the composed certificate independently of discovery
+topology-certify.lD1gEaw1	bound	REPORT.md	Score-only certification	Verify coherent Source and literal upper witnesses against the same global lower proof
+topology-combined-acceptance.4cywo5ts	bound	automatic-manifest.json	Combined acceptance	Exercise automatic discovery with frozen replay logs
+topology-d10-budget-cases.LjXiNoD3	bound	REPORT.md	d10 score-budget branches	Track unresolved allocations explicitly and compare total surviving cases
+topology-d10-laminar-602.9dYmN6j9	bound	REPORT.md	d10 laminar connector at 602	Check split compatibility on one spanning realization
+topology-d10-recipe-panel.zEBaKsxC	bound	REPORT.md	Recipe transfer	Test the same proof mechanism on d1 through d9 and Startmat without dataset tuning
+topology-d10-remaining-proof.h07YktQK	bound	REPORT.md	d10 remaining cutoff 603	Retain all-case replay as the positive test before attacking 604
+topology-d4-budget-control.MeRH7OXI	bound	combined-summary.json	d4 budget control	Separate greater work allowance from a stronger inequality
+topology-d4-floor-ablation.yakqdQVY	bound	combined-summary.json	d4 floor ablation	Remove the floor at equal budget and compare the replayed lower endpoint
+topology-independent-discovery.1YLaNJsN	bound	REPORT.md	Independent discovery	Hide recipe and witness during proof search and test replay independently
+topology-native-port.XbBPZMJT	bound	REPORT.md	Native certification suite	Use all eleven datasets and distinguish Startmat Source and literal upper pins
+topology-recipe-private-commit.40K2AYLO	fixture	check_weighted_signature_proofs.log	Private proof checks	Validate weighted proof arithmetic independently of candidate discovery
+topology-tlf-budget-followup.aaEOZJcq	bound	REPORT.md	Higher proof budgets	Compare d1 and d8 marginal certified gain per work on identical Sources
+topology-tlf-full.FjSKvHiN	bound	REPORT.md	Shared topology cutoff	Retain the coherent spanning obstruction as a control against independent split checks
+universal-spr-grammar.Y6PJCZcr	benchmark	REPORT.md	Unified SPR and grammar	Use the same retained Source for handoff and count gain over the best admitted literal
+warm-context-portfolio.tlr_4zs0	chart	RESULTS.md	Warm portfolios	Compare shared witness acquisition with cold per-context work

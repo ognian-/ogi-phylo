@@ -1,0 +1,33 @@
+panel carrier status target [count best_delta] for direct restore pair_direct pair_restore pair_resolve
+FROZEN-59442 7439 complete 0 3 0 3 0 6 0 6 0 3 0
+FROZEN-59442 15265 complete -1 4 0 4 0 6 0 6 0 3 -1
+resolve (((1, ((((0, 2), 4), (3, 7)), ((8, 9), ((5, 6), 10)))), 17), (((13, 14), (15, 16)), ((11, 12), 18))) {5173: -1, 7328: 1, 9491: -1}
+resolve (((1, (((0, 2), (3, 4)), (((5, 6), (7, 8)), (9, 10)))), 17), (((13, 14), (15, 16)), ((11, 12), 18))) {5173: -1}
+FROZEN-59442 42456 complete 0 3 0 3 0 5 0 5 0 3 0
+FROZEN-59442 20116 complete 0 3 0 3 0 4 0 4 0 2 0
+FROZEN-59442 16206 complete 0 2 0 2 0 2 0 2 0 0 0
+FROZEN-59442 22039 complete 0 5 0 5 0 12 0 12 0 6 0
+FROZEN-59442 43465 complete 0 2 0 2 0 2 0 2 0 0 0
+FROZEN-59442 44460 complete 0 3 0 3 0 4 0 4 0 0 0
+FROZEN-59442 43923 complete 0 4 0 4 0 8 0 8 0 0 0
+FROZEN-59442 39698 complete 0 2 0 2 0 2 0 2 0 0 0
+FROZEN-59442 21000 complete 0 2 0 2 0 3 0 3 0 1 0
+FROZEN-59442 26985 complete 0 3 0 3 0 4 0 4 0 6 0
+EARLY 11468 complete 0 3 0 3 0 4 0 4 0 0 0
+EARLY 2409 complete 0 2 0 2 0 2 0 2 0 0 0
+EARLY-WIDE 8700 complete -1 2 -1 2 -1 2 -1 2 -1 1 -1
+EARLY-WIDE 4121 complete -1 2 0 2 -1 3 0 3 -1 1 -1
+restore ((7, (((8, 9), 10), 11)), (((1, 2), (3, 4)), ((5, 6), (0, 12)))) {23131: -1}
+EARLY-WIDE 10064 complete 0 3 0 3 0 4 0 4 0 0 0
+LATE 695 complete 0 2 0 2 0 2 0 2 0 0 0
+LATE 20116 complete 0 3 0 3 0 4 0 4 0 2 0
+LATE 43923 capped 0 5 0 5 0 12 0 12 0 4 0
+PLATEAU 20066 complete 0 3 0 3 0 4 0 4 0 2 0
+PLATEAU 13161 complete 0 4 0 4 0 8 0 8 0 5 0
+PLATEAU 20950 complete 0 2 0 2 0 3 0 3 0 1 0
+beat prior menu ca925bae5872ca240fe3244bb041f4344595e4481e03a720b1bc3a7cfbbe58bf {'label': 'd4-early', 'shape': ((0, (1, 2)), (((3, 4), 5), 6)), 'delta': -1, 'menu': 0, 'carrier': 1010} same direct True same paid only True
+d4-early {'scopes': 12, 'direct_bodies': 122, 'direct_wins': 5, 'direct_new': 116, 'direct_strict_new': 5, 'direct_better': 1, 'restore_bodies': 122, 'restore_wins': 5, 'restore_new': 116, 'restore_strict_new': 5, 'restore_better': 1, 'paid_only_bodies': 92, 'paid_only_wins': 5, 'paid_only_new': 86, 'paid_only_strict_new': 4, 'paid_only_better': 1}
+d4-late {'scopes': 24, 'direct_bodies': 730, 'direct_wins': 0, 'direct_new': 543, 'direct_strict_new': 0, 'direct_better': 0, 'restore_bodies': 738, 'restore_wins': 0, 'restore_new': 547, 'restore_strict_new': 0, 'restore_better': 0, 'paid_only_bodies': 234, 'paid_only_wins': 0, 'paid_only_new': 174, 'paid_only_strict_new': 0, 'paid_only_better': 0}
+beat prior menu f58360bae718d3c6cab32b4f0e64fb2dddb31af7d6c889c02367e4d8867a2095 {'label': 'startmat-early', 'shape': ((((3, 5), ((0, 1), 7)), ((6, 8), ((2, 4), 9))), (((12, 13), ((10, 11), 14)), 15)), 'delta': -4, 'menu': -2, 'carrier': 9398} same direct True same paid only False
+startmat-early {'scopes': 24, 'direct_bodies': 49, 'direct_wins': 6, 'direct_new': 4, 'direct_strict_new': 1, 'direct_better': 1, 'restore_bodies': 49, 'restore_wins': 6, 'restore_new': 4, 'restore_strict_new': 1, 'restore_better': 1, 'paid_only_bodies': 44, 'paid_only_wins': 5, 'paid_only_new': 1, 'paid_only_strict_new': 0, 'paid_only_better': 0}
+startmat-late {'scopes': 14, 'direct_bodies': 9, 'direct_wins': 0, 'direct_new': 5, 'direct_strict_new': 0, 'direct_better': 0, 'restore_bodies': 9, 'restore_wins': 0, 'restore_new': 5, 'restore_strict_new': 0, 'restore_better': 0, 'paid_only_bodies': 9, 'paid_only_wins': 0, 'paid_only_new': 5, 'paid_only_strict_new': 0, 'paid_only_better': 0}

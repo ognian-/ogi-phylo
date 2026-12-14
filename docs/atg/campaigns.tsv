@@ -1,0 +1,390 @@
+application	scope	notes	evidence_path_or_glob
+1	implementation and measurements	RESULTS.md#L14708	results/{native,usher}-*
+2	shared genomes and incremental merge	RESULTS.md#L14882	results/campaign2-*
+3	persistent sets and cheaper snapshots	RESULTS.md#L15113	results/campaign3-*
+4	20B validation and exploratory SPR	RESULTS.md#L15328	results/campaign4-*
+5	planned multiway construction	RESULTS.md#L15604	results/campaign5-*
+6	planned canonical snapshot keys	RESULTS.md#L15881	results/campaign6-*
+7	comparison-efficient internal-node ordering	RESULTS.md#L16295	results/campaign7-*
+8	planned owned snapshot genome transfer	RESULTS.md#L16666	results/campaign8-*
+9	owned genome transfer for SPR snapshots	RESULTS.md#L17056	results/campaign9-*
+10	phase-attributed merge ingestion	RESULTS.md#L17316	results/campaign10-*
+11	merge-owned canonical leaf-recipe reuse	RESULTS.md#L17519	results/campaign11-*
+12	initial lexical sample-rank ordering	RESULTS.md#L17755	results/campaign12-*
+13	deterministic sampling and planned parallel batches	RESULTS.md#L17992	results/campaign13-*
+14	bounded tree Fitch and parallel scoring	RESULTS.md#L18245	results/campaign14-*
+15	one bounded scored-SPR round	RESULTS.md#L18543	results/campaign15-*
+16	bounded evolving-incumbent scored-SPR sessions	RESULTS.md#L18833	results/campaign16-*
+17	bounded anchored-clade evaluation and merging	RESULTS.md#L19050	results/campaign17-*
+18	persistent frozen-source clade sessions	RESULTS.md#L19269	results/campaign18-*
+19	exploratory anchored variant collection	RESULTS.md#L19481	results/campaign19-*
+20	explicit heterogeneous anchor schedules	RESULTS.md#L19688	results/campaign20-*
+21	persistent parallel sampling sessions	RESULTS.md#L19899	results/campaign21-*
+22	immutable source-backed sampled-tree views	RESULTS.md#L20092	results/campaign22-*
+23	direct sampled-view native serialization	RESULTS.md#L20267	results/campaign23-*
+24	bounded parallel per-slot native export	RESULTS.md#L20467	results/campaign24-*
+25	source-backed SPR initialization and parallel sampled-tree jobs	RESULTS.md#L20637	results/campaign25-*
+26	direct working-tree MergeDAG ingestion	RESULTS.md#L20842	results/campaign26-*
+27	bounded score-only Fitch on retained working trees	RESULTS.md#L21096	results/campaign27-*
+28	reversible retained SPR trajectories	RESULTS.md#L21369	results/campaign28-*
+29	bounded streaming leaf-state projection	RESULTS.md#L21557	results/campaign29-*
+30	borrowed anchored retained-SPR and compact late publication	RESULTS.md#L21778	results/campaign30-*
+31	persistent repeated-anchor retained sessions	RESULTS.md#L22027	results/campaign31-*
+32	bounded multi-clade retained trajectories	RESULTS.md#L22250	results/campaign32-*
+33	live frontends, resident larch3 and publication checkpoints	RESULTS.md#L14504	results/campaign33-*
+34	resident owned-tree sampling and retained search	RESULTS.md#L14301	results/campaign34-*
+35	resident discovery, retirement and restart	RESULTS.md#L14108	results/campaign35-*
+36	graph drop, quota recovery and checked name reuse	RESULTS.md#L13964	results/campaign36-*
+37	copied read-only workspace inventory	RESULTS.md#L13825	results/campaign37-*
+38	explicit native save and projected reload	RESULTS.md#L13661	results/campaign38-*
+39	owned bounded parallel Fitch outputs	RESULTS.md#L13554	results/campaign39-*
+40	explicit owned named graph merge	RESULTS.md#L13433	results/campaign40-*
+41	owned one-shot sampling batches	RESULTS.md#L13336	results/campaign41-*
+42	owned multi-input retained-SPR	RESULTS.md#L13191	results/campaign42-*
+43	streamed assigned Fitch and exact verification	RESULTS.md#L13007	results/campaign43-*
+44	one-pass sparse Fitch emission	RESULTS.md#L12856	results/campaign44-*
+45	sparse-event exact Fitch verification	RESULTS.md#L12698	results/campaign45-*
+46	bulk reference-gap leaf projection	RESULTS.md#L12551	results/campaign46-*
+47	checked numeric command expressions	RESULTS.md#L12397	results/campaign47-*
+48	source-local numeric constant recipes	RESULTS.md#L12305	results/campaign48-*
+49	typed path aliases and pure script checking	RESULTS.md#L12196	results/campaign49-*
+50	setup-file to resident-stdin continuation	RESULTS.md#L12090	results/campaign50-*
+51	explicit parallel resident validation	RESULTS.md#L11986	results/campaign51-*
+52	independently owned bounded clades	RESULTS.md#L11837	results/campaign52-*
+53	fragment-local fixed-boundary Fitch	RESULTS.md#L11743	results/campaign53-*
+54	bounded shared-atlas multi-extraction	RESULTS.md#L11632	results/campaign54-*
+55	fragment-local fixed-UA SPR	RESULTS.md#L11492	results/campaign55-*
+56	checked clade-to-whole-DAG publication	RESULTS.md#L11336	results/campaign56-*
+57	bounded shared-owner clade merge transaction	RESULTS.md#L11200	results/campaign57-*
+58	fused clade accumulation	RESULTS.md#L11027	../ogi-phylo-results/campaign26-larch58-verification.QAOKvc
+59	native proper-subset context enrichment	RESULTS.md#L10921	../ogi-phylo-results/campaign27-larch59-verification.4whV4f
+60	resident fragment-context composition	RESULTS.md#L10774	../ogi-phylo-results/campaign28-larch60-verification.YsuMbg
+61	ordered fragment-context batching	RESULTS.md#L10631	../ogi-phylo-results/campaign29-larch61-verification.gx55dl
+62	request-final-context reconciliation	RESULTS.md#L10463	../ogi-phylo-results/campaign30-larch62-verification.f4xl1N
+63	direct selected-DAG context merge-back	RESULTS.md#L10273	../ogi-phylo-results/campaign31-larch63-verification.DnmLbk
+64	request-final multi-DONOR DAG merge-back	RESULTS.md#L10110	../ogi-phylo-results/campaign32-larch64-verification.MvcNIG
+65	retained root intents and historical backfill	RESULTS.md#L9927	../ogi-phylo-results/campaign33-larch65-verification.RRvgLS
+66	optional owner-local prepared snapshots	RESULTS.md#L9789	../ogi-phylo-results/campaign34-larch66-verification.Sepu7C
+67	retained whole-DAG ingestion	RESULTS.md#L9600	../ogi-phylo-results/campaign35-larch67-verification.JSIAMy
+68	retained compact anchored TREE handoff	RESULTS.md#L9469	../ogi-phylo-results/campaign36-larch68-verification.MrCOTq
+69	explicit minimum-mutation DAG sampling	RESULTS.md#L9356	../ogi-phylo-results/campaign37-larch69-verification.tRB0DK
+70	minimum source views into retained SPR	RESULTS.md#L9242	../ogi-phylo-results/campaign38-larch70-verification.UtMzxE
+71	bounded complete radius-best SPR	RESULTS.md#L9106	../ogi-phylo-results/campaign39-larch71-verification.XuK2bJ
+72	bounded repeated complete radius-best descent	RESULTS.md#L8913	../ogi-phylo-results/campaign40-larch72-verification.QjOdVq
+73	private baseline-first minimum-descent feedback	RESULTS.md#L8777	../ogi-phylo-results/campaign41-larch73-verification.P6mawF
+74	complete ranked profitable-move merge-back	RESULTS.md#L8651	../ogi-phylo-results/campaign42-larch74-verification.EUhbSe
+75	ranked collection into the retained merger	RESULTS.md#L8569	../ogi-phylo-results/campaign43-larch75-verification.YO0FQV
+76	opt-in nonworsening retained collection	RESULTS.md#L8502	../ogi-phylo-results/campaign44-larch76-verification.q8bX6x
+77	evolving uniform nonworsening walk	RESULTS.md#L8419	../ogi-phylo-results/campaign45-larch77-verification.QYksi3
+78	private merge preparation and five-command grammars	RESULTS.md#L8360	../ogi-phylo-results/campaign46-larch78.7UeyO8
+79	opt-in resident prepared merge	RESULTS.md#L8290	../ogi-phylo-results/campaign47-larch79.MmoRjh
+80	retained prepared ingestion and control grammars	RESULTS.md#L8217	../ogi-phylo-results/campaign48-larch80.RKLJkZ
+81	budgeted worsening and original-range command grammars	RESULTS.md#L8154	../ogi-phylo-results/campaign49-larch81.S7n2Se
+82	typed retained budgeted walks and final command migration	RESULTS.md#L8090	../ogi-phylo-results/campaign50-larch82.ABhlwH
+83	budgeted retained-walk scripting	RESULTS.md#L8037	../ogi-phylo-results/campaign51-larch83.5w8rfn
+84	joined native walk continuation	RESULTS.md#L8002	../ogi-phylo-results/campaign52-larch84.nZoWNH
+85	every accepted checkpoint merge-back	RESULTS.md#L7961	../ogi-phylo-results/campaign53-larch85.FapYFA
+86	checkpoint retained-walk scripting	RESULTS.md#L7915	../ogi-phylo-results/campaign54-larch86.JdJ1e1
+87	same walked-endpoint strict fanout	RESULTS.md#L7867	../ogi-phylo-results/campaign55-larch87.KEaIVA
+88	scripting same-endpoint fanout	RESULTS.md#L7823	../ogi-phylo-results/campaign56-larch88.DtY5qa
+89	checkpoint-retaining same-endpoint fanout	RESULTS.md#L7778	../ogi-phylo-results/campaign57-larch89.jCstPz
+90	scripting checkpoint-retaining fanout	RESULTS.md#L7724	../ogi-phylo-results/campaign58-larch90.klRnHV
+91	opt-in cooled weighted SPR selection	RESULTS.md#L7670	../ogi-phylo-results/campaign59-larch91.BewcLK
+92	interactive weighted/cooled retained walks	RESULTS.md#L7614	../ogi-phylo-results/campaign60-larch92.VUEL42
+93	ALL-profitable directed collection	RESULTS.md#L7555	../ogi-phylo-results/campaign61-larch93.3Z9hjx
+94	checked ALL-collector scripting	RESULTS.md#L7496	../ogi-phylo-results/campaign62-larch94.9caItb
+95	bounded retained ALL rounds	RESULTS.md#L7433	../ogi-phylo-results/campaign63-larch95.n46T7T
+96	checked ALL-round scripting	RESULTS.md#L7373	../ogi-phylo-results/campaign64-larch96.dQzuEo
+97	fixed-boundary fragment ALL collection	RESULTS.md#L7291	../ogi-phylo-results/campaign65-larch97.P4gAzm
+98	opt-in structural merge preparation	RESULTS.md#L7222	../ogi-phylo-results/campaign66-larch98.Fj9te3
+99	resident structural prepared transactions	RESULTS.md#L7145	../ogi-phylo-results/campaign67-larch99.TatOZD
+100	prepared anchored TREE contexts and numeric expression composition	RESULTS.md#L7069	../ogi-phylo-results/campaign68-larch100.u6es8C
+101	resident request-final prepared fragments	RESULTS.md#L7004	../ogi-phylo-results/campaign69-larch101.lsM3yU
+102	automatic clade-routing ALL over owned Fitch trees	RESULTS.md#L6935	../ogi-phylo-results/campaign70-larch102.lAyRgd
+103	read-only CURRENT novelty and opt-in positive ALL penalty	RESULTS.md#L6858	../ogi-phylo-results/campaign71-larch103.qxSXvd
+104	signed weighted best-K over complete scored SPR journals	RESULTS.md#L6788	../ogi-phylo-results/campaign72-larch104.bcScQm
+105	retained-source weighted radius ladder	RESULTS.md#L6713	../ogi-phylo-results/campaign73-larch105.Jq1qv5
+106	conditional whole-tree CURRENT refresh	RESULTS.md#L6639	../ogi-phylo-results/campaign74-larch106.V1VWrU
+107	CURRENT-source automatic rounds with raw-DP patience	RESULTS.md#L6562	../ogi-phylo-results/campaign75-larch107.la2rpY
+108	objective-gated drift and round resume	RESULTS.md#L6538	../ogi-phylo-results/campaign76-larch108.pe4Vvn
+109	native prepared selected-DAG final contexts	RESULTS.md#L6516	../ogi-phylo-results/campaign77-larch109.4UjLaI
+110	resident prepared selected-DAG transactions	RESULTS.md#L6494	../ogi-phylo-results/campaign78-larch110.U3zC58
+111	parallel extraction-only batches	RESULTS.md#L6473	../ogi-phylo-results/campaign79-larch111.wM59aK
+112	repeated drift with global escape	RESULTS.md#L6451	../ogi-phylo-results/campaign80-larch112.ETFBtZ
+113	actual endpoint-depth fanout	RESULTS.md#L6430	../ogi-phylo-results/campaign81-larch113.jALWn5
+114	exact64 full-minimum-tree sampling	RESULTS.md#L6409	../ogi-phylo-results/campaign82-larch114.2ZFUeY
+115	counted sampling throughout the optimizer	RESULTS.md#L6388	../ogi-phylo-results/campaign83-larch115.OuLCMR
+116	prepared-DAG canonical-label novelty	RESULTS.md#L6369	../ogi-phylo-results/campaign84-larch116.ZT106t
+117	resident prepared selected-DAG novelty diagnostics	RESULTS.md#L6351	../ogi-phylo-results/campaign85-larch117.4oyiyw
+118	owned all-minimum DAG trim	RESULTS.md#L6332	../ogi-phylo-results/campaign86-larch118.EBLP4e
+119	retained CURRENT trimmed publication	RESULTS.md#L6312	../ogi-phylo-results/campaign87-larch119.kkNcEa
+120	authored trimmed-publication and save workflow	RESULTS.md#L6293	../ogi-phylo-results/campaign88-larch120.mIjYRs
+121	unrestricted optimizer source selection	RESULTS.md#L6273	../ogi-phylo-results/campaign89-larch121.TEj3i9
+122	exact full-tree-uniform optimizer sources	RESULTS.md#L6253	../ogi-phylo-results/campaign90-larch122.wnjO47
+123	scripted whole-CURRENT optimizer pipeline	RESULTS.md#L6234	../ogi-phylo-results/campaign91-larch123.rZbBi1
+124	shared donor preparation	RESULTS.md#L6186	../ogi-phylo-results/campaign92-larch124.E4K6Jf
+125	reachable shared-donor import maps	RESULTS.md#L6160	../ogi-phylo-results/campaign93-larch125.eeMwhp
+126	ordered exact-donor transfer reuse	RESULTS.md#L6132	../ogi-phylo-results/campaign94-larch126.edgaTE
+127	scripted prepared selected-DAG merging	RESULTS.md#L6113	../ogi-phylo-results/campaign95-larch127.X2Ypfn
+128	one-TREE parallel radius scoring	RESULTS.md#L6084	../ogi-phylo-results/campaign96-larch128.y3HdTK
+129	parallel scoring in adaptive weighted rounds	RESULTS.md#L6055	../ogi-phylo-results/campaign97-larch129.ZwFYum
+130	resumable CURRENT rounds and policy profiling	RESULTS.md#L6027	../ogi-phylo-results/campaign98-larch130.tOl7Wc
+131	persistent scripted optimizer sessions	RESULTS.md#L6006	../ogi-phylo-results/campaign99-larch131.1NIKvB
+132	parallel exact Fitch verification	RESULTS.md#L5979	../ogi-phylo-results/campaign100-larch132.z3qznJ
+133	tile-parallel journal generation	RESULTS.md#L5952	../ogi-phylo-results/campaign101-larch133.Oa2K27
+134	authored automatic drift sessions	RESULTS.md#L5931	../ogi-phylo-results/campaign102-larch134.gjuqOs
+135	scan-local affected-ancestor Fitch scoring	RESULTS.md#L5904	../ogi-phylo-results/campaign103-larch135.gJ9A68
+136	one shared Fitch index across parallel lanes	RESULTS.md#L5875	../ogi-phylo-results/campaign104-larch136.HESugZ
+137	cached scoring in CURRENT optimizer workflows	RESULTS.md#L5846	../ogi-phylo-results/campaign105-larch137.HqNz9H
+138	cached retained inner walks	RESULTS.md#L5839	../ogi-phylo-results/campaign106-larch138.zX1EUF
+139	native minimum stored-edge-weight sampling	RESULTS.md#L5833	../ogi-phylo-results/campaign107-larch139.k7xaut
+140	typed weight-domain automatic optimization and resume	RESULTS.md#L5827	../ogi-phylo-results/campaign108-larch140.G8CBiF
+141	scripted weight-domain optimization and observations	RESULTS.md#L5820	../ogi-phylo-results/campaign109-larch141.DJrGwP
+142	parallel weight batches and minimum original-sample observation	RESULTS.md#L5813	../ogi-phylo-results/campaign110-larch142.cd3tEe
+143	native exact self-reference RF min/max sampling	RESULTS.md#L5805	../ogi-phylo-results/campaign111-larch143.cVA9ZP
+144	typed resident RF optimization and resume	RESULTS.md#L5797	../ogi-phylo-results/campaign112-larch144.5jS6yH
+145	scripted RF objectives and factored mode grammar	RESULTS.md#L5787	../ogi-phylo-results/campaign113-larch145.WhBrAS
+146	native UA-free mutation-record sampling	RESULTS.md#L5777	../ogi-phylo-results/campaign114-larch146.hDOA4c
+147	UA-free resident/script optimization and full drift probes	RESULTS.md#L5767	../ogi-phylo-results/campaign115-larch147.7Pa2Rq
+148	native strict automatic ALL	RESULTS.md#L5752	../ogi-phylo-results/campaign116-larch148.wPcbFB
+149	scripted strict automatic ALL	RESULTS.md#L5746	../ogi-phylo-results/campaign117-larch149.adKEnK
+150	native accepted-only walk drift	RESULTS.md#L5740	../ogi-phylo-results/campaign118-larch150.tZscZd
+151	scripted accepted-only walk drift	RESULTS.md#L5734	../ogi-phylo-results/campaign119-larch151.LDwlsW
+152	ALL normal rounds with independent drift	RESULTS.md#L5728	../ogi-phylo-results/campaign120-larch152.ua5L7b
+153	streamed native random alternatives	RESULTS.md#L5722	../ogi-phylo-results/campaign121-larch153.1yEzcH
+154	scripted random outer optimization	RESULTS.md#L5716	../ogi-phylo-results/campaign122-larch154.6bHuHx
+155	native random continuation and owned cursors	RESULTS.md#L5712	../ogi-phylo-results/campaign123-larch155.HJWJof
+156	scripted random continuation	RESULTS.md#L5706	../ogi-phylo-results/campaign124-larch156.fDNjEy
+157	optional saved automatic patience	RESULTS.md#L5700	../ogi-phylo-results/campaign125-larch157.F9NG2g
+158	refresh after cost-rejected native candidates	RESULTS.md#L5694	../ogi-phylo-results/campaign126-larch158.UR6pcJ
+159	COUNT1 weighted novelty evaluation waves	RESULTS.md#L5677	../ogi-phylo-results/campaign127-larch159.R0qPg5
+160	strict-ALL candidate materialization waves	RESULTS.md#L5671	../ogi-phylo-results/campaign128-larch160.E2vlxI
+161	authored execution and copied wave responses	RESULTS.md#L5665	../ogi-phylo-results/campaign129-larch161.sGcPL8
+162	authored weighted execution scoring	RESULTS.md#L5659	../ogi-phylo-results/campaign130-larch162.67Km6H
+163	original fresh ALL-source patience objectives	RESULTS.md#L5641	../ogi-phylo-results/campaign131-larch163.Hs44o2
+164	weighted K1..50 and bounded report metadata	RESULTS.md#L5635	../ogi-phylo-results/campaign132-larch164.yrz9sQ
+165	automatic raw-score windows before novelty	RESULTS.md#L5629	../ogi-phylo-results/campaign133-larch165.QZvsrr
+166	native exhaustive weighted automatic workflow	RESULTS.md#L5623	../ogi-phylo-results/campaign134-larch166.58j2fR
+167	authored ordinary and saved exhaustive weighted workflows	RESULTS.md#L5615	../ogi-phylo-results/campaign135-larch167.4g1ndy
+168	COUNT row-local weighted evaluation waves	RESULTS.md#L5595	../ogi-phylo-results/campaign136-larch168.4Haney
+169	packed cross-row weighted candidate waves	RESULTS.md#L5574	../ogi-phylo-results/campaign137-larch169.OorN75
+170	strict-ALL COUNT packet materialization	RESULTS.md#L5543	../ogi-phylo-results/campaign138-larch170.XftIPQ
+171	alternatives before automatic baseline	RESULTS.md#L5507	../ogi-phylo-results/campaign139-larch171.wxsus6
+172	native COUNT	RESULTS.md#L5485	../ogi-phylo-results/campaign140-larch172.wHNKoN
+173	scripted COUNT	RESULTS.md#L5464	../ogi-phylo-results/campaign141-larch173.kDwwWe
+174	counted drift	RESULTS.md#L5444	../ogi-phylo-results/campaign142-larch174.eHWFha
+175	parallel structural ALL	RESULTS.md#L5421	../ogi-phylo-results/campaign143-larch175.W0cAGX
+176	weighted recipe regeneration	RESULTS.md#L5402	../ogi-phylo-results/campaign144-larch176.gMQgFJ
+177	NC0 parallel	RESULTS.md#L5383	../ogi-phylo-results/campaign145-larch177.CIsSOc
+178	NC0 serial	RESULTS.md#L5361	../ogi-phylo-results/campaign146-larch178.4UDc7D
+179	endpoint fanout	RESULTS.md#L5336	../ogi-phylo-results/campaign147-larch179.0j_r8oau
+180	longer final walks	RESULTS.md#L5313	../ogi-phylo-results/campaign148-larch180.13goo3fs
+181	parallel fanout preparation	RESULTS.md#L5262	../ogi-phylo-results/campaign149-larch181.lyx_4le5
+182	retained endpoint scan	RESULTS.md#L5238	../ogi-phylo-results/campaign150-larch182.cd87vkyu
+183	saved ordinary K	RESULTS.md#L5212	../ogi-phylo-results/campaign151-larch183.Jyg5XsOS
+184	saved fanout	RESULTS.md#L5191	../ogi-phylo-results/campaign152-larch184.C8OwsDMW
+185	random sibling regrafts	RESULTS.md#L5154	../ogi-phylo-results/campaign153-larch185.6u0LPA53
+186	parallel random attempts	RESULTS.md#L5125	../ogi-phylo-results/campaign154-larch186.rogU27hq
+187	parallel one-step walk	RESULTS.md#L5109	../ogi-phylo-results/campaign155-larch187.10JjMvqR
+188	parallel trajectory	RESULTS.md#L5092	../ogi-phylo-results/campaign156-larch188.z6OD3ChP
+189	final parallel fanout	RESULTS.md#L5086	../ogi-phylo-results/campaign157-larch189.NQNrMhBn
+190	multi-source parallel fanout	RESULTS.md#L5048	../ogi-phylo-results/campaign158-larch190.nStj3fvv
+191	every-step fanout	RESULTS.md#L5017	../ogi-phylo-results/campaign159-larch191.D54NtcD4
+192	commits-only history	RESULTS.md#L5001	../ogi-phylo-results/campaign160-larch192.K6Edx6pS
+193	default commits-only fanout	RESULTS.md#L4984	../ogi-phylo-results/campaign161-larch193.ACYcQLlo
+194	scratch reuse	RESULTS.md#L4961	../ogi-phylo-results/campaign162-larch194.ZwhfFJlL
+195	resident scratch reuse	RESULTS.md#L4924	../ogi-phylo-results/campaign163-larch195.maC1jDzs
+196	strict packet rank	RESULTS.md#L4891	../ogi-phylo-results/campaign164-larch196.GUT1lm1T
+197	shared uniform packet	RESULTS.md#L4874	../ogi-phylo-results/campaign165-larch197.7X9yRh9K
+198	sibling filtering	RESULTS.md#L4851	../ogi-phylo-results/campaign166-larch198.WxQ8FNCn
+199	saved source filtering	RESULTS.md#L4826	../ogi-phylo-results/campaign167-larch199.7wbjIsD3
+200	retained packet walk	RESULTS.md#L4801	../ogi-phylo-results/campaign168-larch200.Fnie3mLR
+201	retained walk deployment	RESULTS.md#L4775	../ogi-phylo-results/campaign169-larch201.jd5vBhcd
+202	incremental Fitch	RESULTS.md#L4751	../ogi-phylo-results/campaign170-larch202.00SSDNzn
+203	incremental cache selection	RESULTS.md#L4728	../ogi-phylo-results/campaign171-larch203.O45Nlcws
+204	reusable score lanes	RESULTS.md#L4704	../ogi-phylo-results/campaign172-larch204.gunf8_j8
+205	persistent cohort buffers	RESULTS.md#L4669	../ogi-phylo-results/campaign173-larch205.iw_sbjwh
+206	scripted routing	RESULTS.md#L4621	../ogi-phylo-results/campaign174-larch206.8w77fxv_
+207	Newick projection	RESULTS.md#L4595	../ogi-phylo-results/campaign175-larch207.ytvl559c
+208	FASTA and Newick	RESULTS.md#L4569	../ogi-phylo-results/campaign176-larch208.c8cs5clt
+209	VCF overlay	RESULTS.md#L4539	../ogi-phylo-results/campaign177-larch209.lo43wbyd
+210	scripted FASTA and VCF	RESULTS.md#L4507	../ogi-phylo-results/campaign178-larch210.hhf2383r
+211	min-max mutation plans	RESULTS.md#L4481	../ogi-phylo-results/campaign179-larch211.7fxroegu
+212	RF references	RESULTS.md#L4455	../ogi-phylo-results/campaign180-larch212.x6vs008z
+213	diverse optimal extraction	RESULTS.md#L4426	../ogi-phylo-results/campaign181-larch213.isccycdz
+214	edge penalties	RESULTS.md#L4390	../ogi-phylo-results/campaign182-larch214.vhz_l_st
+215	mutation histograms	RESULTS.md#L4355	../ogi-phylo-results/campaign183-larch215.3oyld_hb
+216	prefix checkpoint	RESULTS.md#L4217	../ogi-phylo-results/campaign184-larch216.s9v0apgg
+217	high-degree counts	RESULTS.md#L4204	../ogi-phylo-results/campaign185-larch217.htagw0qt
+218	checkpoint support rows	RESULTS.md#L4181	../ogi-phylo-results/campaign186-larch218.h84xgfjv
+219	frequency-weighted cache	RESULTS.md#L4149	../ogi-phylo-results/campaign187-larch219.2tju954p
+220	soft budgets	RESULTS.md#L4128	../ogi-phylo-results/campaign188-larch220.2sh4k8kw
+221	retained support maintenance	RESULTS.md#L4115	../ogi-phylo-results/campaign189-larch221.68w1gan0
+222	strict prefix commits	RESULTS.md#L4100	../ogi-phylo-results/campaign190-larch222.nqz52v9s
+223	grouped checkpoint	RESULTS.md#L4084	../ogi-phylo-results/campaign191-larch223.mqzilfuc
+224	parallel index	RESULTS.md#L4058	../ogi-phylo-results/campaign192-larch224.tky6vs71
+225	host measurement	RESULTS.md#L4026	../ogi-phylo-results/campaign193-larch225.lbtw3lml
+226	spare cache slots	RESULTS.md#L3967	../ogi-phylo-results/campaign194-larch226.aXjQQeVI
+227	checkpoint metrics	RESULTS.md#L3924	../ogi-phylo-results/campaign195-larch227.jja_5efx
+228	parallel publication	RESULTS.md#L3892	../ogi-phylo-results/campaign196-larch228.hxynzqo5
+229	support refill	RESULTS.md#L3853	../ogi-phylo-results/campaign197-larch229.owlfhf1i
+230	cache replacement	RESULTS.md#L3814	../ogi-phylo-results/campaign198-larch230.c5tpca7u
+231	native observation classes	RESULTS.md#L3734	../ogi-phylo-results/campaign199-larch231.wyg85u61
+232	canonical fold	RESULTS.md#L3673	../ogi-phylo-results/campaign200-larch232.wqvrg0j5
+233	fold sharing	RESULTS.md#L3635	../ogi-phylo-results/campaign201-larch233.0mfd2ngc
+234	root union	RESULTS.md#L3594	../ogi-phylo-results/campaign202-larch234.4oiizob_
+235	per-class envelopes	RESULTS.md#L3554	../ogi-phylo-results/campaign203-larch235.sln2h8sy
+236	outside responses	RS-DIRECTION.md#L1772	../ogi-phylo-results/campaign204-larch236.6l48lo_n
+237	contextual envelopes	RS-DIRECTION.md#L1776	../ogi-phylo-results/campaign205-larch237.fd51ezrr
+238	joint root witness	RS-DIRECTION.md#L1781	../ogi-phylo-results/campaign206-larch238.v1_du6p1
+239	one-slot witness	RS-DIRECTION.md#L1787	../ogi-phylo-results/campaign207-larch239.yc00m7wb
+240	fixed checkpoint	RS-DIRECTION.md#L1795	../ogi-phylo-results/campaign208-larch240.sdhct07a
+241	sparse classes	RS-DIRECTION.md#L1805	../ogi-phylo-results/campaign209-larch241.etk18g41
+242	sparse scans	RS-DIRECTION.md#L1816	../ogi-phylo-results/campaign210-larch242.ed9wuq0x
+243	slot equivalence	RS-DIRECTION.md#L1828	../ogi-phylo-results/campaign211-larch243.ywjyisca
+244	prefix pruning	RESULTS.md#L3431	../ogi-phylo-results/campaign212-larch244.cmra_lk2
+245	attached mask reuse	RESULTS.md#L3384	../ogi-phylo-results/campaign213-larch245.wjmk2nyl
+246	prefix early cutoff	RESULTS.md#L3338	../ogi-phylo-results/campaign214-larch246.4bgbht1p
+247	early rejection	RESULTS.md#L3270	../ogi-phylo-results/campaign215-larch247.03xg3cvj
+248	attached minima	RESULTS.md#L3202	../ogi-phylo-results/campaign216-larch248.wbnp795s
+249	dominance	RESULTS.md#L3120	../ogi-phylo-results/campaign217-larch249.o33bv5f9
+250	bounded one-cut	RESULTS.md#L3043	../ogi-phylo-results/campaign218-larch250.buom6gyq
+251	input order	RESULTS.md#L2994	../ogi-phylo-results/campaign219-larch251.rmdf24au
+252	full SPR sweep	RESULTS.md#L2960	../ogi-phylo-results/campaign220-larch252._3c1jauk
+253	bounded descent	RESULTS.md#L2917	../ogi-phylo-results/campaign221-larch253.1p57076c
+254	cut-batch reuse	RESULTS.md#L2884	../ogi-phylo-results/campaign222-larch254.xnxq9jy7
+255	part display	RESULTS.md#L2852	../ogi-phylo-results/campaign223-larch255.ct88bnzi
+256	part product bounds	RESULTS.md#L2802	../ogi-phylo-results/campaign224-larch256.nsgpcdf1
+257	right cache	RESULTS.md#L2739	../ogi-phylo-results/campaign225-larch257.bo7vhvwf
+258	early right bound	RESULTS.md#L2727	../ogi-phylo-results/campaign226-larch258.pnj7hlml
+259	three donors	RESULTS.md#L2715	../ogi-phylo-results/campaign227-larch259.ami7qiwu
+260	scripted prefix	RESULTS.md#L2700	../ogi-phylo-results/campaign228-larch260.f2hb_74n
+261	named clade	RESULTS.md#L2649	../ogi-phylo-results/campaign229-larch261.tj4kw5wz
+262	resident bank	RESULTS.md#L2639	../ogi-phylo-results/campaign230-larch262.eq3u6xay
+263	bank restore	RESULTS.md#L2618	../ogi-phylo-results/campaign231-larch263.0puof3a4
+264	atomic publication	RESULTS.md#L2604	../ogi-phylo-results/campaign232-larch264.bz934ljb
+265	partitioned two donors	RESULTS.md#L2584	../ogi-phylo-results/campaign233-larch265.i0kl3tv5
+266	partitioned three donors	RESULTS.md#L2564	../ogi-phylo-results/campaign234-larch266.dn2uzl16
+267	identity shortcut	RESULTS.md#L2527	../ogi-phylo-results/campaign235-larch267.xohhb0zo
+268	partitioned bank	RESULTS.md#L2517	../ogi-phylo-results/campaign236-larch268.y1_bv2dt
+269	partitioned restore	RESULTS.md#L2499	../ogi-phylo-results/campaign237-larch269.mwp32yve
+270	disjoint pair	RESULTS.md#L2483	../ogi-phylo-results/campaign238-larch270._uyrc6cy
+271	conditioned pair	RESULTS.md#L2467	../ogi-phylo-results/campaign239-larch271.208y5yyw
+272	cached pair	RESULTS.md#L2451	../ogi-phylo-results/campaign240-larch272.kvopbfm2
+273	numeric pair	RESULTS.md#L2435	../ogi-phylo-results/campaign241-larch273.xicnod0h
+274	cached B reuse	RESULTS.md#L2419	../ogi-phylo-results/campaign242-larch274.eillyry_
+275	cached A identity	RESULTS.md#L2401	../ogi-phylo-results/campaign243-larch275.a7l36ru1
+276	paired donor	RESULTS.md#L2381	../ogi-phylo-results/campaign244-larch276.2l_ji6cq
+277	uncached numeric selection	RESULTS.md#L2368	../ogi-phylo-results/campaign245-larch277.brsgzvzt
+278	uncached B reuse	RESULTS.md#L2355	../ogi-phylo-results/campaign246-larch278.2x07kmhb
+279	uncached A identity	RESULTS.md#L2341	../ogi-phylo-results/campaign247-larch279.irlpmr2g
+280	fused B preparation	RESULTS.md#L2327	../ogi-phylo-results/campaign248-larch280.9n5ogsif
+281	fused A and B	RESULTS.md#L2311	../ogi-phylo-results/campaign249-larch281.ev3p2jja
+282	left boundary reuse	RESULTS.md#L2297	../ogi-phylo-results/campaign250-larch282.xtxey5yz
+283	shared subtree preparation	RESULTS.md#L2283	../ogi-phylo-results/campaign251-larch283._afneuj6
+284	B context rebuild	RESULTS.md#L2269	../ogi-phylo-results/campaign252-larch284.bm_02ffo
+285	bank early cutoff	RESULTS.md#L2255	../ogi-phylo-results/campaign253-larch285.ye3cfepl
+286	three disjoint parts	RESULTS.md#L2162	../ogi-phylo-results/campaign254-larch286.pujje62k
+287	conditional C	RESULTS.md#L2126	../ogi-phylo-results/campaign255-larch287.utm8tt_9
+288	structural AB	RESULTS.md#L2116	../ogi-phylo-results/campaign256-larch288.3rz4hl9f
+289	global three-clade bound	RESULTS.md#L2104	../ogi-phylo-results/campaign257-larch289.xez362u2
+290	compiled B and C	RESULTS.md#L2084	../ogi-phylo-results/campaign258-larch290.shuppztn
+291	auxiliary B0	RESULTS.md#L2066	../ogi-phylo-results/campaign259-larch291.l3blj2gx
+292	complementary reuse	RESULTS.md#L2048	../ogi-phylo-results/campaign260-larch292.p1pbjrin
+293	tiled B and C	RESULTS.md#L2040	../ogi-phylo-results/campaign261-larch293.342ne2jq
+294	selected A reuse	RESULTS.md#L2028	../ogi-phylo-results/campaign262-larch294.hwkgnxwh
+295	auxiliary B1	RESULTS.md#L2016	../ogi-phylo-results/campaign263-larch295.6uogu3ul
+296	seeded enrichment	RESULTS.md#L2007	../ogi-phylo-results/campaign264-larch296.xvadjijf
+297	sampled round	RESULTS.md#L1992	../ogi-phylo-results/campaign265-larch297.m_fb8ra3
+298	continued RNG	RESULTS.md#L1975	../ogi-phylo-results/campaign266-larch298.lqes42lu
+299	certified whole reuse	RESULTS.md#L1957	../ogi-phylo-results/campaign267-larch299.1cafvumt
+300	certified preparation skip	RESULTS.md#L1939	../ogi-phylo-results/campaign268-larch300.gkblfbg8
+301	sampled search	RESULTS.md#L1921	../ogi-phylo-results/campaign269-larch301._b1ntle5
+302	current score reuse	RESULTS.md#L1899	../ogi-phylo-results/campaign270-larch302.7la31vvc
+303	sampled continuation	RESULTS.md#L1873	../ogi-phylo-results/campaign271-larch303.gy3pobos
+304	fixed scaffold	RESULTS.md#L1847	../ogi-phylo-results/campaign272-larch304.3o3sd_tl
+305	lexicographic optimization	RESULTS.md#L1734	../ogi-phylo-results/campaign273-larch305.xdrp4hr2
+306	scaffold prefix bound	RESULTS.md#L1713	../ogi-phylo-results/campaign274-larch306.bbuwmeun
+307	nested chart	RESULTS.md#L1673	../ogi-phylo-results/campaign275-larch307.5nhc_7f1
+308	nested prefix bound	RESULTS.md#L1641	../ogi-phylo-results/campaign276-larch308.0alnqr4a
+309	sibling fanout	RESULTS.md#L1623	../ogi-phylo-results/campaign277-larch309.uzj6upyb
+310	nested optimization	RESULTS.md#L1607	../ogi-phylo-results/campaign278-larch310.dcs6m8o_
+311	whole accumulation	RESULTS.md#L1593	../ogi-phylo-results/campaign279-larch311.nlh7c2r1
+312	multi-locus	RESULTS.md#L1579	../ogi-phylo-results/campaign280-larch312.rhdp_nn0
+313	preserving accumulation	RESULTS.md#L1565	../ogi-phylo-results/campaign281-larch313.s24us4d7
+314	preserving RNG	RESULTS.md#L1551	../ogi-phylo-results/campaign282-larch314._a724fyt
+315	durable preserving stream	RESULTS.md#L1537	../ogi-phylo-results/campaign283-larch315.wta6bwa7
+316	cooperative refinement	RESULTS.md#L1519	../ogi-phylo-results/campaign284-larch316.9e8u1tr4
+317	frontend separation	RESULTS.md#L1499	../ogi-phylo-results/campaign285-larch317.0l_1bi7x
+318	stream status	RESULTS.md#L1479	../ogi-phylo-results/campaign286-larch318.cl4vt3sc
+319	eligible locus index	RESULTS.md#L1459	../ogi-phylo-results/campaign287-larch319.5fsvvkz5
+320	path transport	RESULTS.md#L1437	../ogi-phylo-results/campaign288-larch320.k91kkl5l
+321	singleton preparation	RESULTS.md#L1422	../ogi-phylo-results/campaign289-larch321.0zxnfmru
+322	cross-batch reuse	RESULTS.md#L1416	../ogi-phylo-results/campaign290-larch322.sick1un_
+323	triple join	RESULTS.md#L1410	../ogi-phylo-results/campaign291-larch323.i8y0eppe
+324	lazy cut row	RESULTS.md#L1402	../ogi-phylo-results/campaign292-larch324.l67gbcb8
+325	incoming target reuse	RESULTS.md#L1387	../ogi-phylo-results/campaign293-larch325.msdbjgou
+326	closed pair	RESULTS.md#L1375	../ogi-phylo-results/campaign294-larch326.m__f66bt
+327	class weight cache	RESULTS.md#L1361	../ogi-phylo-results/campaign295-larch327.lx64e0pp
+328	checked bindings	RESULTS.md#L1351	../ogi-phylo-results/campaign296-larch328.w9zjx56l
+329	complete row bindings	RESULTS.md#L1339	../ogi-phylo-results/campaign297-larch329.rb81xx6q
+330	outside memo	RESULTS.md#L1301	../ogi-phylo-results/campaign298-larch330.lr6ct375
+331	packed outside	RESULTS.md#L1288	../ogi-phylo-results/campaign299-larch331.6n2u8cgc
+332	packed inside	RESULTS.md#L1273	../ogi-phylo-results/campaign300-larch332.srg3976x
+333	checked inside getter	RESULTS.md#L1258	../ogi-phylo-results/campaign301-larch333.txu2qpzs
+334	message value joins	RESULTS.md#L1239	../ogi-phylo-results/campaign302-larch334.d_63z_68
+335	outside matcher	RESULTS.md#L1222	../ogi-phylo-results/campaign303-larch335.pbfhi5_d
+336	adaptive outside width	RS-DIRECTION.md#L318	../ogi-phylo-results/campaign304-larch336.g8hn86nj
+337	adaptive inside width	RS-DIRECTION.md#L298	../ogi-phylo-results/campaign305-larch337.y8ip5ua2
+338	sibling alias	RS-DIRECTION.md#L290	../ogi-phylo-results/campaign306-larch338.yiomv9g5
+339	neutral reuse	RS-DIRECTION.md#L282	../ogi-phylo-results/campaign307-larch339.rkmul07x
+340	pair reuse	RS-DIRECTION.md#L276	../ogi-phylo-results/campaign308-larch340.vg_5fzt3
+341	direct triples	RS-DIRECTION.md#L269	../ogi-phylo-results/campaign309-larch341._lvjd8hk
+342	direct ancestor pairs	RS-DIRECTION.md#L262	../ogi-phylo-results/campaign310-larch342.a2tetqt6
+343	shared pairs	RS-DIRECTION.md#L255	../ogi-phylo-results/campaign311-larch343.rlyf18i_
+344	ceiling reuse	RS-DIRECTION.md#L248	../ogi-phylo-results/campaign312-larch344.gw2wwppe
+345	product unification	RS-DIRECTION.md#L241	../ogi-phylo-results/campaign313-larch345.bbdd7gt7
+346	resident SPR sweep	RESULTS.md#L1141	../ogi-phylo-results/campaign314-larch346.iajw9sa0
+347	fresh-process continuation of a full-pattern SPR sweep	RESULTS.md#L1135	../ogi-phylo-results/campaign315-larch347.06hratdq
+348	MAT import, explicit reference policy and full-alias output	RESULTS.md#L1075	../ogi-phylo-results/campaign316-larch348.y91tnflz
+349	durable repeated full-pattern SPR descent	RESULTS.md#L1057	../ogi-phylo-results/campaign317-larch349.xm5nmq8j
+350	retained full-pattern coherent chart continuation	RESULTS.md#L1045	../ogi-phylo-results/campaign318-larch350.32jncvux
+351	parallel full-pattern durable chart execution	RESULTS.md#L1037	../ogi-phylo-results/campaign319-larch351.ev28vzz8
+352	parallel resident full-pattern SPR and descent	RESULTS.md#L1025	../ogi-phylo-results/campaign320-larch352.56d0x3gf
+353	retained compatible chart appends	RESULTS.md#L1009	../ogi-phylo-results/campaign321-larch353.xn5fcg41
+354	full-pattern conditional chart and owned reload	RESULTS.md#L995	../ogi-phylo-results/campaign322-larch354.sr5jm40x
+355	integrated accumulation transaction and durable stream	RESULTS.md#L983	../ogi-phylo-results/campaign323-larch355.jcw22zf3
+356	retained preparation and verified real-data continuation	RESULTS.md#L938	../ogi-phylo-results/campaign324-larch356.qolwpgta
+357	local SPR trials and retained BANK ownership	RESULTS.md#L889	../ogi-phylo-results/campaign325-larch357.hn4d0voz
+358	local multistart descent and paired donor publication	RESULTS.md#L824	../ogi-phylo-results/campaign326-larch358.s7nzw8l3
+359	verified two-locus chaining and transactional refresh	RESULTS.md#L796	../ogi-phylo-results/campaign327-larch359.0x2673kq
+360	protected local search composed with existing verified transactions	RESULTS.md#L780	../ogi-phylo-results/campaign328-larch360.xkeeyumq
+361	real full-pattern persistence and authored scoring	RESULTS.md#L760	../ogi-phylo-results/campaign329-larch361.q6ahhja6
+362	Protected multi-locus transactions	RESULTS.md#L754	../ogi-phylo-results/campaign330-larch362.gdudrskt
+363	Parallel four-state local sweeps	RESULTS.md#L687	../ogi-phylo-results/campaign331-larch363.t5uy8m4x
+364	Inactive local class factoring	RESULTS.md#L651	../ogi-phylo-results/campaign332-larch364.4jdghupn
+365	Owned multistart and BASIS archive	RESULTS.md#L616	../ogi-phylo-results/campaign333-larch365.tgif5lff
+366	whole-locus search and exact continuation replay	RESULTS.md#L596	../ogi-phylo-results/campaign334-larch366.tx3pdmj5
+367	new winner and exact full continuation replay	RESULTS.md#L22492	../ogi-phylo-results/campaign335-larch367.7v_98euv
+368	source-free local enrichment and qualified 59883/UA2	RESULTS.md#L22508	../ogi-phylo-results/campaign336-larch368.3fpm8w6p
+369	Charged owned queries and durable failed/successful history	RESULTS.md#L22524	../ogi-phylo-results/campaign337-larch369.tngj5oyi
+370	Sufficient prefix bounds; verified full-domain query	RESULTS.md#L590	../ogi-phylo-results/campaign338-larch370.tg1ih2zo
+371	Prepared fixed-island/path responses make owned prefix queries practical	RESULTS.md#L579	../ogi-phylo-results/campaign339-larch371.3ff3uxnz
+372	Useful moderate contexts, full restore/replay and 59882 / UA 2	RESULTS.md#L499	../ogi-phylo-results/campaign340-larch372.6r00f150
+373	Complete local NNI/SPR plateau and durable neutral enrichment	RESULTS.md#L479	../ogi-phylo-results/campaign341-larch373.5j_coyao
+374	Response reuse and finite current-language closure	RESULTS.md#L459	../ogi-phylo-results/campaign342-larch374.hbfifwy8
+375	Genuine local starts, useful retention and verified 59879	RESULTS.md#L441	../ogi-phylo-results/campaign343-larch375.0ox6sn5f
+376	Prepared multistart descent and a broader retained language	RESULTS.md#L425	../ogi-phylo-results/campaign344-larch376.k49pczfx
+377	Large hierarchical search	RESULTS.md#L407	../ogi-phylo-results/campaign345-larch377.ews_z_vz
+378	Structural continuation	RESULTS.md#L393	../ogi-phylo-results/campaign346-larch378.2_v96lid
+379	Ordered preprocessing, stable edits and prepared cut scoring	RESULTS.md#L381	../ogi-phylo-results/campaign347-larch379.0zdawkpp
+380	Large domain handoff	RESULTS.md#L356	../ogi-phylo-results/campaign348-larch380.hdjt91hh
+381	Complete-cut continuation	RESULTS.md#L332	../ogi-phylo-results/campaign349-larch381.myksir2f
+382	Contracted scaffold NNI	RESULTS.md#L287	../ogi-phylo-results/campaign350-larch382.mw5o3x5u
+383	Scalable scaffold workflow	RESULTS.md#L271	../ogi-phylo-results/campaign351-larch383.jxl6kwhk
+384	Sparse ordinary promotion and rebuild	RESULTS.md#L228	../ogi-phylo-results/campaign352-larch384.qho72493
+385	Two-part sparse enrichment	RESULTS.md#L202	../ogi-phylo-results/campaign353-larch385.r8qxk2i5
+386	Multi-part enrichment and one-away search	RESULTS.md#L119	../ogi-phylo-results/campaign354-larch386.z43pi1fl
+387	Contextual part optimization	RESULTS.md#L101	../ogi-phylo-results/campaign355-larch387.6x4zqpf9
+388	Source removal and sparse support construction	RESULTS.md#L93	../ogi-phylo-results/campaign356-larch388.sm6e_p4u
+389	Numerical removal forests	RESULTS.md#L83	../ogi-phylo-results/campaign357-larch389.juyh99cf

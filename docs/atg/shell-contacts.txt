@@ -1,0 +1,10 @@
+radius components contacts packed cover gap method shared_midpoints distinct_contact_sets
+1 10671 6946 9127 9127 0 midpoints 13609 7376
+2 1849 995 1753 1753 0 midpoints 7675 1010
+3 471 205 461 461 0 pairs - -
+4 167 67 164 164 0 pairs - -
+5 63 25 62 62 0 pairs - -
+6 23 5 22 22 0 pairs - -
+7 9 3 8 8 0 pairs - -
+8 4 1 3 3 0 pairs - -
+9 2 0 2 2 0 pairs - -
