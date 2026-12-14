@@ -1,6 +1,6 @@
 # Which grammar choices have to agree?
 
-*Research continuation, 14 December 2026 · Larch3 revision `2b7cf56` · [Earlier ATG study and historical index](README.md)*
+*Research continuation, 14 December 2026 · Larch3 revision `2b7cf56` · [Implementation plan](IMPLEMENTATION-PLAN.md) · [Earlier ATG study and historical index](README.md)*
 
 **Keep the hypothesis that spectral work should discover new constructions. Change the unit of discovery to a replacement, what it displaces, and a way to restore that value in context.** The most promising question for a model is which second decision can make an otherwise damaging first edit pay. A triple of sites that would prefer the same production can be a useful clue, but satisfying all three is a poor objective on the historical menus.
 
