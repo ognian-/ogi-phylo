@@ -539,6 +539,9 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
     if (report.target_available) report.target = bracket.upper_bound - 1;
     if (!run.seal_lower(bracket.lower_bound)) return finish(false);
     if (bracket.globally_optimal) return finish_optimum();
+    // A refresh carries the checked TREE and the observation census only.
+    // Stop before any grammar probes, score chart or stronger lower search.
+    if (combined && combined->witness_only && !plan_path) return finish(true);
   }
   if (!gather_columns(*graph, names, columns, entries, memory, deviations, work, err)) return finish(false);
 

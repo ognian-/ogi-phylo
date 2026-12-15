@@ -4,6 +4,253 @@
 
 namespace matsen::larch3::root_detail {
 namespace {
+constexpr uint64_t bank_limit = 16u << 20;
+struct billing {
+  screen_reuse& r;
+  uint64_t start{r.p.work.spent};
+  ~billing() { r.stats.cache_work += r.p.work.spent - start; }
+};
+
+// The hash indexes previously priced productions. A successful lookup
+// subsequently checks each child, slot boundary and installed/missing bit.
+bool signature(problem& p, row_span span, const buffer<row_span>& slots,
+               const buffer<alternative>& choices, const buffer<uint64_t>* map,
+               uint64_t& hash, bool& possible) noexcept {
+  hash = span.count;
+  possible = true;
+  if (!p.work.take(1+span.count)) return false;
+  for (size_t j=0; j<span.count; ++j) {
+    const auto slot = slots[span.begin+j];
+    if (!p.work.take(slot.count)) return false;
+    hash = (hash ^ slot.count)*1099511628211ULL;
+    for (size_t k=0; k<slot.count; ++k) {
+      const auto a = choices[slot.begin+k];
+      const auto child = map ? (*map)[a.child] : a.child;
+      if (child == none) { possible = false; return true; }
+      hash = (hash ^ (child*2 + (a.mark != none)))*1099511628211ULL;
+    }
+  }
+  return true;
+}
+
+bool same_rule(screen_reuse& r, row_span now, row_span old, bool& same) noexcept {
+  auto& p = r.p;
+  same = false;
+  if (!p.work.take()) return false;
+  if (now.count != old.count) return true;
+  if (!p.work.take(now.count)) return false;
+  for (size_t j=0; j<now.count; ++j) {
+    const auto a = p.slots[now.begin+j], b = r.old.slots[old.begin+j];
+    if (a.count != b.count) return true;
+    if (!p.work.take(a.count)) return false;
+    for (size_t k=0; k<a.count; ++k) {
+      const auto x = p.alternatives[a.begin+k], y = r.old.choices[b.begin+k];
+      if (r.before[x.child] != y.child || (x.mark == none) != (y.mark == none)) return true;
+    }
+  }
+  same = true;
+  return true;
+}
+} // namespace
+
+bool screen_reuse::bind() noexcept {
+  billing billed{*this};
+  auto& w = p.work;
+  auto& err = p.err;
+  const auto n = p.nodes.size(), m = p.stats.marks, nr = p.roots.size();
+  // Root x contact forced prices are optional. A large panel can still
+  // retain reduced chart rows without allocating the dense screen.
+  next.threshold = p.source.total;
+  if (m && nr <= (bank_limit/4/sizeof(uint64_t))/m &&
+      nr*m*sizeof(uint64_t)+16 <= (memory.limit()-memory.current())/4) {
+    if (!w.take(2*nr*m) || !next.forced.resize(nr*m,err)) return false;
+    for (auto& x : next.forced) x = none;
+  }
+  const auto sites = p.source.input->reference_sequence.size;
+  if (old.nodes.empty() || old.leaves != p.leaves.size() || old.reference.size() != sites)
+    return true;
+  if (!w.take(sites)) return false;
+  for (size_t i=0; i<sites; ++i)
+    if (old.reference[i] != p.source.reference(int32_t(i+1))) return true;
+
+  const auto size = old.nodes.size();
+  buffer<uint64_t> head{p.memory,true}, link{p.memory,true}, root{p.memory,true};
+  if (!w.take(3*n + 7*size + 2*m + 2*old.allow.size() + nr + old.roots.size()) ||
+      !before.resize(n,err) || !after.resize(size,err) || !clean.resize(n,err) ||
+      !old_mark.resize(m,err) || !new_mark.resize(old.allow.size(),err) ||
+      !old_top.resize(nr,err) || !head.resize(size,err) || !link.resize(size,err) ||
+      !root.resize(size,err)) return false;
+  for (auto& x : before) x = none;
+  for (auto& x : after) x = none;
+  for (auto& x : old_mark) x = none;
+  for (auto& x : new_mark) x = none;
+  for (auto& x : root) x = none;
+  for (size_t j=0; j<old.roots.size(); ++j) root[old.roots[j].node] = j;
+  for (size_t u=0; u<size; ++u) {
+    const auto& node = old.nodes[u];
+    if (node.rank != none) {
+      // Identify terminals by their checked rank, then compare the entire
+      // absolute mask vector. A changed tip dirties only its ancestors.
+      const auto v = n-p.leaves.size()+node.rank;
+      if (p.nodes[v].rank != node.rank) return p.invalid("invalid incremental tip rank");
+      const auto a = p.source.leaf_rows[p.leaves[node.rank]];
+      const auto b = old.rows[node.replies.begin].masks;
+      if (a.count != b.count) continue;
+      if (!w.take(a.count)) return false;
+      bool same = true;
+      for (size_t j=0; j<a.count; ++j) {
+        const auto x = p.source.leaf_masks[a.begin+j], y = old.masks[b.begin+j];
+        if (x.site != y.site || x.mask != y.mask) { same = false; break; }
+      }
+      if (same) { before[v] = u; after[u] = v; clean[v] = 1; }
+      continue;
+    }
+    uint64_t hash{};
+    bool possible{};
+    if (!signature(p,node.slots,old.slots,old.choices,nullptr,hash,possible)) return false;
+    link[u] = head[hash%size];
+    head[hash%size] = u+1;
+  }
+  for (auto v : p.order) {
+    const auto& node = p.nodes[v];
+    if (node.rank != none) continue;
+    uint64_t hash{};
+    bool possible{};
+    if (!signature(p,node.slots,p.slots,p.alternatives,&before,hash,possible)) return false;
+    if (!possible) continue;
+    for (auto h = head[hash%size]; h; h = link[h-1]) {
+      const auto u = h-1;
+      bool same{};
+      if (!same_rule(*this,node.slots,old.nodes[u].slots,same)) return false;
+      if (!same || after[u] != none) continue;
+      before[v] = u;
+      after[u] = v;
+      for (size_t j=0; j<node.slots.count; ++j) {
+        const auto a = p.slots[node.slots.begin+j], b = old.slots[old.nodes[u].slots.begin+j];
+        if (!w.take(1+a.count)) return false;
+        for (size_t k=0; k<a.count; ++k) {
+          const auto x = p.alternatives[a.begin+k].mark;
+          if (x == none) continue;
+          const auto y = old.choices[b.begin+k].mark;
+          old_mark[x] = y;
+          new_mark[y] = x;
+        }
+      }
+      break;
+    }
+  }
+  for (size_t j=0; j<nr; ++j) {
+    const auto u = before[p.roots[j]];
+    auto& t = old_top[j];
+    t = u == none ? none : root[u];
+    if (t == none || !m) continue;
+    // A formerly dead root has no saved forced prices. Reopen it if
+    // the incumbent threshold has risen enough to make it live.
+    const auto lower = old.roots[t].lower;
+    if (lower < next.threshold && (lower >= old.threshold || old.forced.empty())) t = none;
+  }
+  return w.take(0);
+}
+
+bool screen_reuse::restore(uint64_t v, bool& hit) noexcept {
+  billing billed{*this};
+  auto& w = p.work;
+  auto& node = p.nodes[v];
+  hit = false;
+  if (node.rank != none) return true;
+  ++stats.invalidated;
+  if (before.empty() || before[v] == none) return true;
+  // A different root can make a previously pruned contact viable. Check
+  // current eligibility all the way up before using an old reply set.
+  for (size_t j=0; j<node.slots.count; ++j) {
+    const auto a = p.slots[node.slots.begin+j];
+    if (!w.take(1+a.count)) return false;
+    for (size_t k=0; k<a.count; ++k) {
+      const auto x = p.alternatives[a.begin+k];
+      if (x.mark != none) {
+        if (p.allow[x.mark] != old.allow[old_mark[x.mark]]) return true;
+        if (!p.allow[x.mark]) continue;
+      }
+      if (!clean[x.child]) return true;
+    }
+  }
+  const auto replies = old.nodes[before[v]].replies;
+  if (replies.count > p.cap.max_width) return p.stop("width_cap");
+  if (replies.count > p.cap.max_rows-p.stats.rows) return p.stop("row_cap");
+  node.replies = {p.rows.size(),replies.count};
+  for (size_t j=0; j<replies.count; ++j) {
+    auto row = old.rows[replies.begin+j];
+    if (!w.take(2+row.masks.count+row.children.count)) return false;
+    row.node = v;
+    row.total = none; // UA is always recomputed at the current roots.
+    if (row.marks[0] != none) {
+      row.marks[0] = new_mark[row.marks[0]];
+      if (row.marks[0] == none) return p.invalid("unbound incremental contact");
+    }
+    const auto first = p.masks.size();
+    for (size_t k=0; k<row.masks.count; ++k)
+      if (!p.masks.push(old.masks[row.masks.begin+k],p.err)) return false;
+    row.masks.begin = first;
+    const auto offset = p.children.size();
+    for (size_t k=0; k<row.children.count; ++k) {
+      const auto id = old.children[row.children.begin+k], u = old.rows[id].node;
+      const auto child = after[u], pos = id-old.nodes[u].replies.begin;
+      if (child == none || !clean[child] || pos >= p.nodes[child].replies.count)
+        return p.invalid("unbound incremental traceback");
+      if (!p.children.push(p.nodes[child].replies.begin+pos,p.err)) return false;
+    }
+    row.children.begin = offset;
+    if (!p.rows.push(row,p.err)) return false;
+  }
+  clean[v] = 1;
+  p.stats.rows += replies.count;
+  if (p.stats.width < replies.count) p.stats.width = replies.count;
+  hit = true;
+  --stats.invalidated;
+  ++stats.reused_nodes;
+  stats.reused_rows += replies.count;
+  return true;
+}
+
+bool screen_reuse::capture(const buffer<uint64_t>& bounds, uint64_t reserve) noexcept {
+  billing billed{*this};
+  auto& w = p.work;
+  auto& err = p.err;
+  const auto sites = p.source.input->reference_sequence.size;
+  const auto start = memory.current();
+  const auto held = next.forced.size()*sizeof(uint64_t) + (next.forced.empty() ? 0 : 16);
+  // All source buffers fit in the already allocated scratch budget.
+  const auto bytes = 9*16 + sites + p.nodes.size()*sizeof(partition) +
+    p.slots.size()*sizeof(row_span) + p.alternatives.size()*sizeof(alternative) +
+    p.rows.size()*sizeof(response) + p.masks.size()*sizeof(plateau_detail::mask_entry) +
+    p.children.size()*sizeof(uint64_t) + p.allow.size() + bounds.size()*sizeof(screen_bank::top);
+  const auto entries = sites + bounds.size() + p.nodes.size() + p.slots.size() +
+      p.alternatives.size() + p.allow.size() + p.rows.size() + p.masks.size() + p.children.size();
+  if (bytes > bank_limit-held || bytes > (memory.limit()-start)/2 ||
+      reserve >= w.limit-w.spent || entries > w.limit-w.spent-reserve) {
+    next = screen_bank{memory}; // The exact cold result remains valid.
+    return w.take(0);
+  }
+  const auto copy = [&](auto& out, const auto& src) {
+    if (!w.take(src.size()) || !out.reserve(src.size(),err)) return false;
+    for (const auto& x : src) if (!out.push(x,err)) return false;
+    return true;
+  };
+  if (!copy(next.nodes,p.nodes) || !copy(next.slots,p.slots) ||
+      !copy(next.choices,p.alternatives) || !copy(next.allow,p.allow) ||
+      !copy(next.rows,p.rows) || !copy(next.masks,p.masks) ||
+      !copy(next.children,p.children) || !w.take(sites+bounds.size()) ||
+      !next.roots.reserve(bounds.size(),err) || !next.reference.reserve(sites,err)) return false;
+  for (size_t i=0; i<sites; ++i)
+    if (!next.reference.push(p.source.reference(int32_t(i+1)),err)) return false;
+  for (size_t j=0; j<bounds.size(); ++j)
+    if (!next.roots.push({p.roots[j],bounds[j]},err)) return false;
+  next.leaves = p.leaves.size();
+  stats.cache_bytes = memory.current()-start+held;
+  return w.take(0);
+}
+
+namespace {
 
 // Four-base unit-cost Sankoff messages. On a partition with n tips one
 // can assign every internal node the same base at cost at most n+1,
@@ -41,6 +288,7 @@ struct screening {
   buffer<uint8_t>& keep;
   buffer<uint64_t>& bounds;
   screen_stats& s;
+  screen_reuse* reuse{};
   plateau_detail::meter& work{p.work};
   error& err{p.err};
   const size_t n{p.nodes.size()}, stride{2*n+p.slots.size()};
@@ -203,20 +451,38 @@ struct screening {
     if (!work.take(32+s.roots+s.marks+p.leaves.size()) || !keep.resize(s.marks,err) ||
         !bounds.resize(s.roots,err) || !states.resize(p.leaves.size(),err) ||
         !columns(sites)) return false;
+    if (reuse && !reuse->bind()) return false;
+    const auto previous = [&](size_t j) {
+      return !reuse || reuse->old_top.empty() ? none : reuse->old_top[j];
+    };
+    bool cold = true;
+    if (reuse) {
+      billing billed{*reuse};
+      cold = false;
+      if (!work.take(s.roots)) return false;
+      for (size_t j=0; j<s.roots; ++j) {
+        const auto old = previous(j);
+        if (old == none) cold = true;
+        else {
+          ++reuse->stats.reused_roots;
+          bounds[j] = reuse->old.roots[old].lower;
+        }
+      }
+    }
     // Cache small panels once. Stream larger inputs, charging every
     // repeated inside pass rather than allocating a sites × nodes table.
     const auto headroom = (p.memory.limit()-p.memory.current())/4;
     constexpr uint64_t ceiling = 8*1024*1024;
     const auto cells = (headroom < ceiling ? headroom : ceiling)/sizeof(cost);
     cached = s.patterns <= cells/stride;
-    const auto size = cached ? s.patterns*stride : stride;
+    const auto size = !cold ? 0 : cached ? s.patterns*stride : stride;
     if (!work.take(size) || !tables.resize(size,err)) return false;
-    for (size_t i = 0; i < s.patterns; ++i) {
+    for (size_t i = 0; cold && i < s.patterns; ++i) {
       if (!inside(i) || !work.take(s.roots)) return false;
       const auto& col = patterns[i];
       const auto ua = __builtin_ctz(unsigned(col.ref));
       for (size_t j = 0; j < s.roots; ++j)
-        bounds[j] += col.weight*table(i)[p.roots[j]].x[ua];
+        if (previous(j) == none) bounds[j] += col.weight*table(i)[p.roots[j]].x[ua];
     }
     if (!work.take(s.roots)) return false;
     for (auto bound : bounds) s.live_roots += bound < s.threshold;
@@ -226,9 +492,23 @@ struct screening {
     for (size_t j = 0; j < s.roots; ++j) {
       if (bounds[j] >= s.threshold) continue;
       if (!work.take(2*s.marks)) return false;
-      for (auto& total : forced) total = none;
-      for (size_t i = 0; i < s.patterns; ++i)
-        if ((!cached && !inside(i)) || !exterior(i,p.roots[j])) return false;
+      const auto old = previous(j);
+      if (old == none) {
+        for (auto& total : forced) total = none;
+        for (size_t i = 0; i < s.patterns; ++i)
+          if ((!cached && !inside(i)) || !exterior(i,p.roots[j])) return false;
+      } else {
+        const auto offset = old*reuse->old.allow.size();
+        for (size_t k=0; k<s.marks; ++k) {
+          const auto prior = reuse->old_mark[k];
+          forced[k] = prior == none ? none : reuse->old.forced[offset+prior];
+        }
+      }
+      if (reuse && !reuse->next.forced.empty()) {
+        billing billed{*reuse};
+        if (!work.take(s.marks)) return false;
+        for (size_t k=0; k<s.marks; ++k) reuse->next.forced[j*s.marks+k] = forced[k];
+      }
       for (size_t k = 0; k < s.marks; ++k) {
         const auto total = forced[k];
         if (total == none) continue;
@@ -252,11 +532,11 @@ struct screening {
 } // namespace
 
 bool screen(problem& p, uint64_t threshold, buffer<uint8_t>& keep,
-            buffer<uint64_t>& root_bounds, screen_stats& stats) noexcept {
+            buffer<uint64_t>& root_bounds, screen_stats& stats, screen_reuse* reuse) noexcept {
   const auto start = p.work.spent;
   stats = {};
   stats.threshold = threshold;
-  const bool ok = screening{p,keep,root_bounds,stats}.run();
+  const bool ok = screening{p,keep,root_bounds,stats,reuse}.run();
   stats.work = p.work.spent-start;
   if (!ok) {
     keep.clear();

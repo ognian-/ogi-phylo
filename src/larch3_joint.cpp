@@ -83,6 +83,8 @@ constexpr char usage[]{
     "  --access-rounds N     observe the first N routed rounds (default all)\n"
     "  --access-request-only measure only after a named request (no new-contact comparison)\n"
     "  --access-screen       screen optional marks with per-root inside and outside costs\n"
+    "  --access-singleton    price only up to one contact in screened request-only single repair\n"
+    "  --access-incremental  same singleton prices, reuse exact subcharts across requests\n"
     "  --access-gate MODE    screened request-only single after exchange: novelty, transfer or loss\n"
     "  --access-explore PPM  sample declined access calls (1..1000000, default off)\n"
     "  --post-request MODE   try new singles (new), any single (single) or up to two (pair)\n"
@@ -139,6 +141,9 @@ constexpr char usage[]{
     "  --verify-total-work N across their replays (excludes priors and G4)\n"
     "  --proof-reserve       hold work for a final shared proof (requires both totals and rounds)\n"
     "  --proof-compact       use a sufficient unconditional cover for eligible shared proofs\n"
+    "  --proof-refresh       verify improved shared witnesses separately from lower discovery\n"
+    "  --proof-keep-guide    keep pre-compaction ranking hints (requires guided --proof-compact)\n"
+    "  --proof-refresh-guide reprice structural hints on each new witness (guided --proof-refresh)\n"
     "  --proof-candidates N  extra distinct profiles for proof search (0 to 6, default 1)\n"
     "  --path-work N         per indexed repair pass (default 500000000)\n"
     "  --seed N              initial search seed (default 799403361)\n"
@@ -156,7 +161,7 @@ struct settings {
   uint64_t seconds{300}, memory{4096}, rounds{2}, search{120}, spr{};
   uint64_t proof_work{12'000'000'000}, verify_work{120'000'000'000}, candidates{1};
   uint64_t proof_total_work{UINT64_MAX}, verify_total_work{UINT64_MAX};
-  bool proof_reserve{}, proof_compact{};
+  bool proof_reserve{}, proof_compact{}, proof_refresh{}, proof_keep_guide{}, proof_refresh_guide{};
   bool metered_proofs() const noexcept {
     return proof_total_work != UINT64_MAX || verify_total_work != UINT64_MAX;
   }
@@ -173,6 +178,7 @@ struct settings {
   const char* rank_hub{};
   const char* neutral_mode{};
   bool watch{}, access_screen{}, access_request_only{};
+  bool access_singleton{}, access_incremental{};
   const char* access_gate{};
   uint64_t access_explore{};
   uint64_t access_work{}, access_panel{32}, access_rounds{};
@@ -209,6 +215,8 @@ struct settings {
     }
     if (access_request_only && (unguided || action == root_detail::access_mode::new_single))
       return false;
+    if (access_singleton && (access_gate || !access_request_only || !access_screen ||
+                             action != root_detail::access_mode::single)) return false;
     if (access_gate) {
       const string_view m{access_gate};
       if (menu.policy != arm::exchange || !access_request_only || !access_screen ||
@@ -392,7 +400,15 @@ struct settings {
       string_view opt{argv[i]};
       if (opt == "--proof-reserve" && !proof_reserve) { proof_reserve = true; continue; }
       if (opt == "--proof-compact" && !proof_compact) { proof_compact = true; continue; }
+      if (opt == "--proof-refresh" && !proof_refresh) { proof_refresh = true; continue; }
+      if (opt == "--proof-keep-guide" && !proof_keep_guide) { proof_keep_guide = true; continue; }
+      if (opt == "--proof-refresh-guide" && !proof_refresh_guide) { proof_refresh_guide = true; continue; }
       if (opt == "--access-screen" && !access_screen) { access_screen = true; continue; }
+      if ((opt == "--access-singleton" || opt == "--access-incremental") && !access_singleton) {
+        access_singleton = true;
+        access_incremental = opt == "--access-incremental";
+        continue;
+      }
       if (opt == "--access-request-only" && !access_request_only) { access_request_only = true; continue; }
       if (opt == "--rank-watch" && !watch) { watch = true; continue; }
       if (opt == "--neutral-rotate" && !repair.neutral.rotate) { repair.neutral.rotate = true; continue; }
@@ -448,7 +464,9 @@ struct settings {
       }
     }
     const bool standalone = repair_only || exchange_only;
-    if (proof_compact && !shared) return false;
+    if (((proof_compact || proof_refresh) && !shared) ||
+        (proof_keep_guide && (!proof_compact || unguided)) ||
+        (proof_refresh_guide && (!proof_refresh || unguided))) return false;
     if (proof_reserve && (!shared || !rounds || proof_total_work == UINT64_MAX ||
                           verify_total_work == UINT64_MAX)) return false;
     for (const auto& o : options) if (&o.value == &repair.additions) repair.expand = o.seen;
@@ -654,6 +672,8 @@ void root_settings(json_writer& j, const settings& options) noexcept {
      .field("access_rounds", options.access_rounds).field("access_screen", options.access_screen);
     if (options.post_request) j.field("post_request", options.post_request);
     if (options.access_request_only) j.field("access_request_only", true);
+    if (options.access_singleton)
+      j.field("access_singleton", true).field("access_incremental", options.access_incremental);
     if (options.access_gate) j.field("access_gate", options.access_gate).field("access_explore", options.access_explore);
   }
   if (options.neutral_mode) {
@@ -794,11 +814,15 @@ struct controller {
   uint64_t start{}, deadline{}, proof_budget{};
   uint64_t fresh_proof_work{}, fresh_verify_work{}, proof_skips{};
   uint64_t proof_deferrals{}, predicted_replay{};
+  uint64_t proof_refreshes{}, verified_refreshes{}, kept_guides{};
+  uint64_t refreshed_guides{}, refresh_cost{1}, refresh_replay{1};
   uint8_t storage[16384]{};
   io::owned_buffered_fd_sink ledger{};
   memory_budget retained{profile_bytes};
   ogi::owned_object_array<candidate> pool{};
   joint_guidance guide{retained};
+  joint_guide_partition guide_cache{retained};
+  size_t guide_origin{SIZE_MAX};
   buffer<uint64_t> prices{retained, true};
   uint64_t denominator{}, price_floor{};
   size_t price_proof{SIZE_MAX};
@@ -948,6 +972,10 @@ struct controller {
     // can still be checked after exhaustion, but cannot update the bracket.
     const bool metered = !prior && options.metered_proofs();
     const bool final_pass = string_view{reason} == "final";
+    // Keep the earlier independently replayed lower. The new receipt
+    // must establish this literal's upper from scratch on the same basis.
+    const bool refresh = !prior && options.proof_refresh && id == best && bounds.have_lower &&
+                         (!bounds.have_upper || pool[id].profile.total < bounds.upper);
     auto production_left = options.proof_total_work - fresh_proof_work;
     auto replay_left = options.verify_total_work - fresh_verify_work;
     if (metered && (!production_left || !replay_left)) {
@@ -958,6 +986,7 @@ struct controller {
       j.object().field("event", "proof_skip").field("reason", reason).field("candidate", id)
         .field("stop", !production_left ? "proof_total_work" : "verify_total_work")
         .field("fresh_proof_work", fresh_proof_work).field("fresh_verify_work", fresh_verify_work);
+      if (options.proof_refresh) j.field("refresh", refresh);
       return write(j);
     }
     // Let the first fresh proof establish a bracket and measure replay.
@@ -967,8 +996,15 @@ struct controller {
     if (!prior && options.proof_reserve && !final_pass && predicted_replay) {
       production_reserve = options.proof_work;
       verification_reserve = predicted_replay;
-      const bool short_production = production_left/2 < production_reserve;
-      if (short_production || replay_left/2 < verification_reserve) {
+      // Refresh costs only intake and the witness pass. It may try the
+      // excess above the held balances even if another full job cannot fit.
+      const bool short_production = refresh ? production_left <= production_reserve ||
+                                              production_left-production_reserve < refresh_cost :
+                                              production_left/2 < production_reserve;
+      const bool short_replay = refresh ? replay_left <= verification_reserve ||
+                                          replay_left-verification_reserve < refresh_replay :
+                                          replay_left/2 < verification_reserve;
+      if (short_production || short_replay) {
         ++proof_deferrals;
         last_gain = 0;
         if (id == best) guide_owner = SIZE_MAX;
@@ -977,6 +1013,7 @@ struct controller {
           .field("stop", short_production ? "production_reserve" : "verification_reserve")
           .field("production_reserve", production_reserve).field("verification_reserve", verification_reserve)
           .field("fresh_proof_work", fresh_proof_work).field("fresh_verify_work", fresh_verify_work);
+        if (options.proof_refresh) j.field("refresh", refresh);
         return write(j);
       }
       production_left -= production_reserve;
@@ -992,8 +1029,10 @@ struct controller {
     req.work = options.proof_work;
     req.verify_work = options.verify_work;
     req.bytes = proof_budget;
-    req.guide_work = 2'000'000'000;
-    req.compact = !prior && options.proof_compact;
+    req.guide_work = refresh && !options.proof_refresh_guide ? 0 : 2'000'000'000;
+    req.refresh = refresh;
+    req.compact = !prior && !refresh && options.proof_compact;
+    req.keep_guide = req.compact && options.proof_keep_guide;
     if (metered) {
       req.production_remaining = production_left;
       req.work = smaller(req.work, production_left);
@@ -1015,7 +1054,7 @@ struct controller {
     } else {
       req.source = snapshot[0] ? grammar_source : pool[0].file;
       req.prefer_literal = snapshot[0] != 0;
-      req.grammar = snapshot[0] && !options.unguided;
+      req.grammar = snapshot[0] && !options.unguided && !refresh;
       req.grammar_epoch = epoch;
       req.grammar_generation = committed.generation;
       if (req.grammar && options.priority_mode) {
@@ -1048,8 +1087,10 @@ struct controller {
     // Never use a profile from a previous winner as if it described a new
     // literal. Alternative probes retain their own proof, without changing
     // the incumbent's path ordering.
-    const bool propose = !options.unguided && !prior && !final_pass && id == best && searches < options.rounds;
-    if (propose) guide_owner = SIZE_MAX;
+    const bool propose = !options.unguided && !prior && !final_pass && id == best &&
+                         searches < options.rounds && (!refresh || options.proof_refresh_guide);
+    if (propose && options.proof_refresh_guide) req.guide_cache = &guide_cache;
+    if (propose || refresh) guide_owner = SIZE_MAX;
     if (!run_joint_proof(req, propose ? &guide : nullptr, proof, err)) return false;
     const auto& v = proof.replay;
     if (metered) {
@@ -1066,6 +1107,18 @@ struct controller {
       }
     }
     const bool verified = v.status == topology_receipt_status::verified;
+    if (refresh) {
+      ++proof_refreshes;
+      if (verified && v.upper_available) {
+        ++verified_refreshes;
+        // Estimate the next refresh without optional guidance work.
+        refresh_cost = proof.production_work;
+        refresh_replay = v.work;
+      }
+    }
+    if (proof.guide_cached) guide_origin = ordinal;
+    if (proof.refreshed_guide) ++refreshed_guides;
+    if (proof.kept_guide) ++kept_guides;
     bool priced{};
     if (verified && prior) {
       // Validate the actual frozen source that replay consumed. Supplied
@@ -1124,6 +1177,16 @@ struct controller {
       .field("fresh_proof_work", fresh_proof_work).field("fresh_verify_work", fresh_verify_work);
     if (metered && options.proof_reserve) j.field("production_reserve", production_reserve)
       .field("verification_reserve", verification_reserve);
+    if (options.proof_refresh && !prior) {
+      j.field("refresh", refresh);
+      if (refresh) j.field("previous_lower_proof", label{"proof-", before.lower_id}.name);
+    }
+    if (options.proof_keep_guide && !prior) j.field("kept_guide", proof.kept_guide);
+    if (options.proof_refresh_guide && !prior) {
+      j.field("guide_cached", proof.guide_cached).field("guide_cache_work", proof.guide_cache_work)
+       .field("guide_cache_bytes", guide_cache.bytes).field("refreshed_guide", proof.refreshed_guide);
+      if (proof.refreshed_guide) j.field("guide_origin", label{"proof-", guide_origin}.name);
+    }
     if (req.compact) j.field("compact_cover", proof.cover_credit != 0).field("cover_credit", proof.cover_credit)
       .field("omitted_cutoffs", proof.omitted_cutoffs).field("omitted_clauses", proof.omitted_clauses)
       .field("omitted_weights", proof.omitted_weights);
@@ -2119,6 +2182,8 @@ struct controller {
     if (intervene) cap.mode = options.action;
     cap.panel = options.access_panel;
     cap.screen = options.access_screen;
+    cap.singleton = options.access_singleton;
+    cap.incremental = options.access_incremental;
     cap.work_limit = allowance;
     cap.deadline_ns = deadline - left()/2;
     cap.memory_bytes = proof_budget;
@@ -2154,6 +2219,13 @@ struct controller {
       .field("chart_work", r.chart_work).field("quote_work", r.quote_work)
       .field("repair_work", r.repair_work).field("publication_work", r.publication_work).field("products", r.products)
       .field("rows", r.rows).field("marks", r.marks).field("roots", r.roots);
+    if (cap.singleton) {
+      j.field("singleton", true).field("incremental", cap.incremental);
+      if (cap.incremental)
+        j.field("reused_nodes", r.reused_nodes).field("reused_rows", r.reused_rows)
+          .field("reused_roots", r.reused_roots).field("invalidated", r.invalidated)
+          .field("cache_bytes", r.cache_bytes).field("cache_work", r.cache_work);
+    }
     if (routes) j.field("route", routes-1);
     if (after_request) j.field("request", requests-1);
     optional(j, "lower_bound", bounds.have_lower, bounds.lower);
@@ -2163,7 +2235,7 @@ struct controller {
     if (complete) {
       j.field("trace", trace.name).field("newly", r.newly);
       j.key("curve").array();
-      for (const auto price : r.a) j.number(price);
+      for (unsigned i = 0; i < (cap.singleton ? 2u : 3u); ++i) j.number(r.a[i]);
       j.end().key("selected").array();
       for (const auto k : r.selected) if (k != root_detail::none) j.number(k);
       j.end();
@@ -2253,7 +2325,11 @@ struct controller {
       if (!probe_alternative(tried) || !recover()) return false;
       if (!tried) break;
     }
-    if (proof_deferrals && !bounds.closed() && !prove(best, "final")) return false;
+    // A clipped refresh may run out of work without ever deferring.
+    // Release the held balances for the last improved witness as well.
+    const bool lag = options.proof_reserve && proof_refreshes > verified_refreshes &&
+                     bounds.have_lower && (!bounds.have_upper || pool[best].profile.total < bounds.upper);
+    if ((proof_deferrals || lag) && !bounds.closed() && !prove(best, "final")) return false;
     if (!left()) stop = "deadline";
     return true;
   }
@@ -2375,6 +2451,10 @@ struct controller {
     if (options.metered_proofs()) j.field("fresh_proof_work", fresh_proof_work)
       .field("fresh_verify_work", fresh_verify_work).field("proof_skips", proof_skips);
     if (options.proof_reserve) j.field("proof_deferrals", proof_deferrals);
+    if (options.proof_refresh)
+      j.field("proof_refreshes", proof_refreshes).field("verified_refreshes", verified_refreshes);
+    if (options.proof_keep_guide) j.field("kept_guides", kept_guides);
+    if (options.proof_refresh_guide) j.field("refreshed_guides", refreshed_guides);
     digest(j, "observations_sha256", pool[0].profile.observations);
     digest(j, "reference_sha256", pool[0].profile.reference);
     optional(j, "lower_bound", bounds.have_lower, bounds.lower);
@@ -2424,6 +2504,9 @@ struct controller {
     if (options.verify_total_work != UINT64_MAX) j.field("verify_total_work", options.verify_total_work);
     if (options.proof_reserve) j.field("proof_reserve", true);
     if (options.proof_compact) j.field("proof_compact", true);
+    if (options.proof_refresh) j.field("proof_refresh", true);
+    if (options.proof_keep_guide) j.field("proof_keep_guide", true);
+    if (options.proof_refresh_guide) j.field("proof_refresh_guide", true);
     if (options.shared) j.field("request_work", options.request_work).field("recovery_work", options.recovery_work)
       .field("grammar_combinations", options.combinations).field("slice_jobs", options.slice_jobs);
     if (options.contacts) j.field("contacts", options.contacts).field("bundle_trials", options.trials)

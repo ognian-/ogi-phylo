@@ -596,6 +596,41 @@ The shared command above also supports these experimental options.
   and sampled quotes consume the route budget. Any gate can miss an
   improvement. Consult the `access_gate` events for the decision and cost.
 
+### Refresh an improved witness and reuse singleton charts
+
+The following experimental configuration retains work for final proof
+replay, verifies improvements separately and tries exact single-contact
+repairs after guided requests.
+
+~~~sh
+larch3 joint --shared-grammar --source A.pb --donor B.pb --donor C.pb \
+  --out refreshed --rounds 4 --slice-jobs 1 --proof-candidates 0 \
+  --route exchange --route-work 300000000 --access-work 30000000 \
+  --access-screen --access-request-only --post-request single \
+  --access-incremental --proof-work 5000000 --proof-total-work 30000000 \
+  --verify-total-work 120000000 --proof-reserve --proof-refresh \
+  --proof-compact --proof-keep-guide --proof-refresh-guide
+~~~
+
+* `--proof-refresh` applies once there is a verified lower and a best
+  literal that improves the certified upper or supplies a missing upper.
+  The new receipt verifies the witness and the distinct-state floor.
+  The stronger earlier lower retains its own proof. See `lower_proof`
+  and `upper_proof` in the result. A refresh skips stronger lower-bound
+  discovery and can reduce guidance. It can still exhaust either budget.
+* `--proof-keep-guide` lets guided compact runs rank moves using structural
+  evidence from the original full proof. With guided `--proof-refresh`,
+  `--proof-refresh-guide` can also retain up to 16 MiB of structural data
+  and recompute priorities on new witnesses. Only successful replay can
+  activate guidance. Neither option changes verification requirements.
+* Choose `--access-singleton` for fresh single-contact pricing or
+  `--access-incremental` for reuse across requests. Both require
+  `--access-screen --access-request-only --post-request single` and
+  exclude heuristic gates. The price curve has two entries, for zero
+  and at most one optional contact. Pair prices are absent. An incomplete
+  attempt can never publish a repair. Cache creation consumes work and
+  can be skipped under tight limits.
+
 ### Try contacts that cost more in isolation
 
 ~~~sh

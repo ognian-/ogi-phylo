@@ -154,6 +154,7 @@ struct solver {
   problem& p;
   expansion* extra{};
   const buffer<uint8_t>* keep{};
+  screen_reuse* reuse{};
   const bool exact{!extra && p.cap.forced};
   const uint64_t degree{extra ? extra->degree : exact ? p.cap.force_degree : p.cap.degree};
   const uint64_t product_limit{p.cap.max_products - (extra ? p.stats.products : 0)};
@@ -554,7 +555,9 @@ struct solver {
           return p.invalid("invalid reused root chart prefix");
         continue;
       }
-      if (!compute(v)) return false;
+      bool hit{};
+      if (reuse && !reuse->restore(v,hit)) return false;
+      if (!hit && !compute(v)) return false;
     }
     for (auto root : p.roots) {
       if (extra && !extra->active[root]) continue;
@@ -590,10 +593,12 @@ bool chart(problem& p) noexcept {
   return dp.run();
 }
 
-bool screened_chart(problem& p, const buffer<uint8_t>& keep) noexcept {
+bool screened_chart(problem& p, const buffer<uint8_t>& keep, screen_reuse* reuse) noexcept {
   if (p.cap.forced || p.cap.degree > 2 || keep.size() != p.stats.marks)
     return p.invalid("invalid optional root screen");
-  solver dp{p, nullptr, &keep};
+  if (reuse && (p.cap.degree != 1 || &keep != &p.allow || &p != &reuse->p))
+    return p.invalid("invalid incremental chart");
+  solver dp{p, nullptr, &keep, reuse};
   return dp.run();
 }
 

@@ -7,6 +7,7 @@
 
 namespace matsen::larch3 {
 struct joint_guidance;
+struct joint_guide_partition;
 
 enum class proof_priority : uint8_t { normal, changed, shuffle, obligation, obligation_shuffle };
 const char* proof_priority_name(proof_priority) noexcept;
@@ -48,6 +49,9 @@ struct joint_proof_request {
   uint64_t previous_generation{}, priority_seed{};
   uint64_t production_remaining{UINT64_MAX}; // Lifetime work available to production and guidance.
   bool compact{}; // Emit an independently sufficient full-domain cover when available.
+  bool refresh{}; // Fresh W only. Stop after the distinct floor and literal checks.
+  bool keep_guide{}; // On compact full proofs, rank moves using pre-omission evidence.
+  joint_guide_partition* guide_cache{};
 };
 
 struct joint_proof_result {
@@ -62,6 +66,9 @@ struct joint_proof_result {
   uint64_t grammar_work{}, grammar_receipt_cases{};
   proof_priority_stats priority{};
   uint64_t cover_credit{}, omitted_cutoffs{}, omitted_clauses{}, omitted_weights{};
+  bool refresh{}, kept_guide{};
+  bool guide_cached{}, refreshed_guide{};
+  uint64_t guide_cache_work{};
 };
 
 // Allocations are released before the ordinary proof producer starts.

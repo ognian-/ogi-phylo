@@ -279,6 +279,7 @@ struct proof_cycle {
     const auto left = request.production_remaining - result.production_work;
     topology_bound_meter work{request.guide_work < left ? request.guide_work : left};
     work.deadline_ns = request.produce_end;
+    const auto* previous = request.refresh ? &request.guide_cache->bank : nullptr;
     // The producer can find a cheaper incumbent than the supplied TREE.
     // In that case recover the literal's actual genome differences under
     // the guidance meter. Raw mutation tape length can include overwritten records.
@@ -286,7 +287,12 @@ struct proof_cycle {
     const bool ready = work.take(0) &&
         (report.incumbent == topology_incumbent_kind::witness ||
          topology_intake::check_routes(tree, scratch, work, &total, nullptr, err)) &&
-        build_joint_guidance(tree, total, proof, report, scratch, work, *guide, err);
+        build_joint_guidance(tree, total, proof, report, scratch, work, *guide, err, previous);
+    if (ready && !previous && request.guide_cache && ogi::string_view{guide->method} == "structure") {
+      const auto before = work.used;
+      result.guide_cached = request.guide_cache->capture(proof.combined->structure, report.bracket, work);
+      result.guide_cache_work = work.used - before;
+    }
     result.guide_work = work.used;
     result.guide_peak = scratch.peak();
     result.guidance_ns = elapsed(started);
@@ -313,7 +319,8 @@ struct proof_cycle {
     if (!files.load(space, s, w, err)) return false;
     if (!remaining(request.produce_end, millis)) return true;
     auto& priority = result.priority;
-    const bool schedule = request.grammar && request.priority != proof_priority::normal;
+    const bool price_grammar = request.grammar && !request.refresh;
+    const bool schedule = price_grammar && request.priority != proof_priority::normal;
     const bool obligations = schedule && (request.priority == proof_priority::obligation ||
                                           request.priority == proof_priority::obligation_shuffle);
     if (schedule && (request.touched_count || request.priority > proof_priority::obligation_shuffle))
@@ -330,8 +337,9 @@ struct proof_cycle {
     topology_bound_meter work{request.work - priority.work};
     topology_certify_combined combined{scratch};
     combined.prefer_literal = request.prefer_literal;
+    combined.witness_only = request.refresh;
     topology_grammar_pricing grammar{scratch};
-    if (request.grammar) {
+    if (price_grammar) {
       if (obligations) {
         priority.obligation.seed = request.priority_seed;
         priority.obligation.shuffle = request.priority == proof_priority::obligation_shuffle;
@@ -353,12 +361,14 @@ struct proof_cycle {
     if (report.bracket.peak_bytes > result.production_peak) result.production_peak = report.bracket.peak_bytes;
     if (!accepted) return false;
     topology_certify_combined direct{scratch};
-    if (request.compact) compact_cover(report, proof, direct, result);
+    const auto original_cover = report.bracket.cover_floor;
+    const auto original_complete = report.bracket.cover_complete;
+    const bool compacted = !request.refresh && request.compact && compact_cover(report, proof, direct, result);
     if (!publish(files.receipt, [&](byte_sink out) noexcept {
           return write_topology_certify_response(out, "S", request.witness ? "W" : nullptr,
                                                   report, proof, true, err);
         }, err)) return false;
-    if (request.grammar) {
+    if (price_grammar) {
       path diagnostics{};
       if (!make_path(diagnostics, request.dir, "/grammar.jsonl", err) ||
           !publish(diagnostics, [&](byte_sink out) noexcept {
@@ -368,9 +378,18 @@ struct proof_cycle {
     written = true;
     pinned = report.bracket.identity_available && (!request.witness || report.witness_pin_available);
     if (!pinned || !guide || !request.witness || !request.guide_work || !report.bracket.lower_available ||
+        (request.refresh && (!request.guide_cache || !request.guide_cache->matches(report.bracket))) ||
         result.production_work >= request.production_remaining)
       return true;
     const auto* tree = space.graph_view(w, err);
+    if (compacted && request.keep_guide) {
+      // The receipt and discovery sidecar are already published. Restore
+      // only this producer's input to the advisory move ranker. Neither
+      // replay nor price extraction has access to these omitted rows.
+      proof.combined = &combined;
+      report.bracket.cover_floor = original_cover;
+      report.bracket.cover_complete = original_complete;
+    }
     return tree && guidance(*tree, proof, report, scratch.current());
   }
 
@@ -396,6 +415,7 @@ struct proof_cycle {
     const auto started = clock_ns();
     if (!request.dir || !*request.dir || !request.source || !*request.source ||
         (request.witness && !*request.witness) || (request.receipt && !*request.receipt) ||
+        (request.refresh && (request.receipt || !request.witness)) ||
         (!request.receipt && (!finite(request.work) || request.work > request.production_remaining)) ||
         !finite(request.verify_work) ||
         !request.bytes || request.bytes >= UINT64_MAX - graph_bytes || request.guide_work == UINT64_MAX)
@@ -437,6 +457,9 @@ struct proof_cycle {
     if (checked.status == topology_receipt_status::verified) {
       result.stop = "verified";
       result.guided = guide && guide->view().active();
+      result.refreshed_guide = result.guided && request.refresh;
+      result.kept_guide = result.guided && request.keep_guide && result.cover_credit &&
+                          ogi::string_view{guide->method} == "structure";
     } else {
       result.stop = !pinned ? "production_incomplete" :
           checked.stop == topology_bound_stop::deadline ? "verification_deadline" : "verification_unresolved";
@@ -450,6 +473,7 @@ struct proof_cycle {
 bool run_joint_proof(const joint_proof_request& request, joint_guidance* guide,
                      joint_proof_result& result, error& err) noexcept {
   result = {};
+  result.refresh = request.refresh;
   err = {};
   if (guide) guide->clear();
   if (request.prices) request.prices->denominator = 0;
@@ -465,6 +489,10 @@ bool run_joint_proof(const joint_proof_request& request, joint_guidance* guide,
   if (!okay || result.replay.status != topology_receipt_status::verified) {
     // Never let a provisional priority or a partial replay steer a later run.
     if (guide) guide->clear();
+    if (result.guide_cached) {
+      request.guide_cache->reset();
+      result.guide_cached = false;
+    }
     if (request.prices) request.prices->denominator = 0;
     result.guided = false;
     auto& replay = result.replay;

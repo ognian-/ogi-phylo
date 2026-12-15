@@ -55,6 +55,10 @@ priorities are recorded separately from verified gains in priorities.tsv.
 For --access-gate, access_gates.tsv includes declined and incomplete
 comparisons. The index cost in exchange events is part of exchange_work.
 The comparison and any subsequent quote share one access allowance.
+For singleton-only measurements the pair price is absent. Incremental
+cache work is already in screen and chart work. Witness refreshes cite
+the preceding strongest lower proof. Advisory guide retention is tracked
+independently of receipt verification.
 With obligation scheduling, obligations.tsv reports work already included
 in production. In first_queue.tsv, before is the old cut at this position.
 Tier, score, cost and measured prices describe the new cut. Lifetime proof
@@ -223,6 +227,18 @@ def table_writer(stack, folder, run_id, settings):
         schema["events"] += (
             " compact_cover cover_credit omitted_cutoffs omitted_clauses omitted_weights"
         )
+    if settings.get("proof_refresh"):
+        schema["runs"] += " proof_refresh proof_refreshes verified_refreshes"
+        schema["events"] += " refresh previous_lower_proof"
+    if settings.get("proof_keep_guide"):
+        schema["runs"] += " proof_keep_guide kept_guides"
+        schema["events"] += " kept_guide"
+    if settings.get("proof_refresh_guide"):
+        schema["runs"] += " proof_refresh_guide refreshed_guides"
+        schema["events"] += """ guide_cached guide_cache_work guide_cache_bytes
+            refreshed_guide guide_origin"""
+    if settings.get("proof_keep_guide") or settings.get("proof_refresh_guide"):
+        schema["events"] += " guided guide_method"
     if "proof_total_work" in settings or "verify_total_work" in settings:
         schema["runs"] += """ proof_total_work verify_total_work fresh_proof_work
             fresh_verify_work proof_skips"""
@@ -265,6 +281,10 @@ def table_writer(stack, folder, run_id, settings):
                 roots marks newly a0 a1 a2 selected products rows peak_bytes grammar_work
                 identity_work screen_work chart_work quote_work repair_work publication_work trace"""
             schema["snapshots"] += " access"
+            if settings.get("access_singleton"):
+                schema["runs"] += " access_singleton access_incremental"
+                schema["access"] += """ singleton incremental reused_nodes reused_rows
+                    reused_roots invalidated cache_bytes cache_work"""
             if "access_gate" in settings:
                 schema[
                     "runs"
@@ -2131,6 +2151,15 @@ class RouteBudget:
         self.last_stage = (-1, -1)
         if "access_work" in settings:
             self.counts["access"] = 0
+            if settings.get("access_singleton") or settings.get("access_incremental"):
+                require(
+                    settings["access_singleton"]
+                    and settings["access_screen"]
+                    and settings["access_request_only"]
+                    and settings["post_request"] == "single"
+                    and "access_gate" not in settings,
+                    "invalid singleton access settings",
+                )
             if "access_gate" in settings:
                 self.counts["access_gate"] = 0
                 require(
@@ -2393,6 +2422,15 @@ def check_access(run, settings, e, owner, emit):
     """Reconcile the charged observation with the published, local-ID sidecar."""
     matches(e, incumbent=owner["total"], eligible=e["verified"])
     row = dict(e)
+    singleton = settings.get("access_singleton", False)
+    if singleton:
+        matches(e, singleton=True, incremental=settings["access_incremental"])
+        if e["incremental"]:
+            require(
+                replay.unsigned(e["cache_work"]) <= e["screen_work"] + e["chart_work"]
+                and e["reused_roots"] <= e["roots"],
+                "inconsistent chart reuse",
+            )
     if not e["complete"]:
         require("trace" not in e and not e["verified"], "partial access publication")
     else:
@@ -2409,9 +2447,32 @@ def check_access(run, settings, e, owner, emit):
             panel=settings["access_panel"],
             prior=e["prior"],
         )
-        a, b, c = map(replay.unsigned, e["curve"])
+        if singleton:
+            matches(t, singleton=True)
+            if e["incremental"]:
+                matches(
+                    t["incremental"],
+                    **{
+                        k: e[k]
+                        for k in (
+                            "reused_nodes",
+                            "reused_rows",
+                            "reused_roots",
+                            "invalidated",
+                            "cache_work",
+                            "cache_bytes",
+                        )
+                    },
+                )
+            matches(t["envelope"], pairs=[], priced=0)
+            a, b = map(replay.unsigned, e["curve"])
+            c = None
+        else:
+            a, b, c = map(replay.unsigned, e["curve"])
         require(
-            e["incumbent"] >= a >= b >= c and len(t["roots"]) == e["roots"],
+            e["incumbent"] >= a >= b
+            and (singleton or b >= c)
+            and len(t["roots"]) == e["roots"],
             "inconsistent access curve",
         )
         matches(t["envelope"], curve=e["curve"])
@@ -2429,7 +2490,7 @@ def check_access(run, settings, e, owner, emit):
             )
             require(
                 e["mode"] in ("new", "single", "pair")
-                and c <= e["total"] < a
+                and (b if singleton else c) <= e["total"] < a
                 and 1 <= len(e["selected"]) <= (2 if e["mode"] == "pair" else 1)
                 and all(replay.unsigned(k) < e["marks"] for k in e["selected"]),
                 "invalid post-request support",
@@ -2466,6 +2527,7 @@ def extract(run, result, receipt, emit):
                 "proof_total_work",
                 "verify_total_work",
                 "proof_compact",
+                "proof_refresh",
             )
         ),
         "expected a temporal, retention, routing or proof scheduling run",
@@ -2482,6 +2544,10 @@ def extract(run, result, receipt, emit):
     last_snapshot = {}
     post = None
     names = set()
+    lower_source = None
+    floor = upper = None
+    refreshes = verified_refreshes = kept_guides = refreshed_guides = 0
+    guide_origin = None
 
     def flush(search=None):
         for c in waiting:
@@ -2511,6 +2577,71 @@ def extract(run, result, receipt, emit):
             e.update(seq=seq, parent=parent.get("snapshot"))
             if routed:
                 routed.visit(e, searches, parent)
+            if event == "proof" and (
+                settings.get("proof_refresh") or settings.get("proof_keep_guide")
+            ):
+                if "guide_cached" in e:
+                    require(
+                        settings.get("proof_refresh_guide")
+                        and e["guide_cache_work"] <= e["guide_work"]
+                        and e["guide_cache_bytes"] <= 16 << 20,
+                        "invalid guide cache accounting",
+                    )
+                    if not e["guide_cache_bytes"]:
+                        guide_origin = None
+                    if e["guide_cached"]:
+                        matches(e, verified=True, refresh=False)
+                        require(e["guide_cache_bytes"] > 0, "missing guide cache")
+                        guide_origin = e["dir"]
+                    if e["refreshed_guide"]:
+                        refreshed_guides += 1
+                        require(guide_origin is not None, "missing guide source")
+                        matches(
+                            e,
+                            refresh=True,
+                            verified=True,
+                            guided=True,
+                            guide_method="structure",
+                            guide_origin=guide_origin,
+                        )
+                if e.get("refresh"):
+                    refreshes += 1
+                    profile = profiles[e["candidate"]]
+                    require(
+                        settings.get("proof_refresh")
+                        and floor is not None
+                        and e["previous_lower_proof"] == lower_source
+                        and (upper is None or profile["total"] < upper)
+                        and e["guided"] == e.get("refreshed_guide", False)
+                        and (settings.get("proof_refresh_guide") or not e["guide_work"])
+                        and not e.get("grammar_work")
+                        and not e.get("compact_cover")
+                        and "proof_priority" not in e,
+                        "invalid witness refresh",
+                    )
+                    if e["verified"] and e["upper_bound"] is not None:
+                        verified_refreshes += 1
+                        matches(
+                            e,
+                            upper_bound=profile["total"],
+                            actual_ua=profile["actual_ua"],
+                        )
+                if e.get("kept_guide"):
+                    kept_guides += 1
+                    require(
+                        settings.get("proof_keep_guide")
+                        and e["verified"]
+                        and e["compact_cover"]
+                        and e["guided"]
+                        and e["guide_method"] == "structure",
+                        "invalid retained guidance",
+                    )
+                if e["verified"]:
+                    lo, hi = e["lower_bound"], e["upper_bound"]
+                    if lo is not None and (floor is None or lo > floor):
+                        floor, lower_source = lo, e["dir"]
+                    if hi is not None and (upper is None or hi < upper):
+                        upper = hi
             if event == "access":
                 require(routed and not pending, "access without routed commit")
                 check_access(run, settings, e, profiles[e["candidate"]], emit)
@@ -2812,6 +2943,16 @@ def extract(run, result, receipt, emit):
     )
     if routed:
         routed.check(result)
+    if settings.get("proof_refresh"):
+        matches(
+            result, proof_refreshes=refreshes, verified_refreshes=verified_refreshes
+        )
+    if settings.get("proof_keep_guide"):
+        matches(result, kept_guides=kept_guides)
+    if settings.get("proof_refresh_guide"):
+        matches(result, refreshed_guides=refreshed_guides)
+    if settings.get("proof_refresh") or settings.get("proof_keep_guide"):
+        matches(result, lower_bound=floor, upper_bound=upper)
     if settings.get("root_work") or routed:
         matches(result, root_work=work, root_requests=roots)
     else:

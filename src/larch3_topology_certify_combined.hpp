@@ -70,6 +70,8 @@ struct topology_certify_combined {
   buffer<topology_certify_detail::topology_shell_group> shell_groups;
   topology_certify_detail::topology_shell_report shell{};
   uint64_t shell_radius{};
+  // Internal joint producer option. No effect on receipt format or replay.
+  bool witness_only{};
 
   explicit topology_certify_combined(memory_budget& m) noexcept
       : structure{m}, surplus{m}, weighted{m}, continuations{m}, complement_component_rows{m},

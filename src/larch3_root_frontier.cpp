@@ -243,12 +243,13 @@ bool frontier(problem& p, expansion& x, buffer<layout_node>& layouts, buffer<uin
 // child span, leaf and UA checks as the expanded and forced-use charts.
 bool access_layout(problem& p, uint64_t id, buffer<layout_node>& layouts, buffer<uint64_t>& links) noexcept {
   if (!p.work.take(1 + p.roots.size())) return false;
-  if (p.cap.forced || p.cap.degree != 2 || id >= p.rows.size() || p.allow.size() != p.stats.marks)
+  if (p.cap.forced || !p.cap.degree || p.cap.degree > 2 || id >= p.rows.size() ||
+      p.allow.size() != p.stats.marks)
     return p.invalid("invalid access traceback request");
   const auto& row = p.rows[id];
   bool root = false;
   for (auto v : p.roots) root |= v == row.node;
-  if (!root || !degree(row) || degree(row) > 2 || row.total >= p.stats.baseline)
+  if (!root || !degree(row) || degree(row) > p.cap.degree || row.total >= p.stats.baseline)
     return p.invalid("access traceback requires a strict marked root");
   const auto span = p.nodes[row.node].replies;
   if (!fits(span, p.rows.size()) || id < span.begin || id - span.begin >= span.count)

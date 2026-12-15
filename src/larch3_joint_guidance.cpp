@@ -209,11 +209,11 @@ struct guide_builder {
   }
 
   bool build(const topology_certify_certificate& proof, const topology_certify_report& report,
-             joint_guidance& out) noexcept {
-    switch (choose(proof, report)) {
+             joint_guidance& out, const topology_structure_bank* previous) noexcept {
+    switch (previous ? partition::structure : choose(proof, report)) {
       case partition::structure:
         out.method = "structure";
-        if (!structure(proof.combined->structure)) return false;
+        if (!structure(previous ? *previous : proof.combined->structure)) return false;
         break;
       case partition::counted:
         out.method = "multiblock";
@@ -260,16 +260,52 @@ struct guide_builder {
 
 } // namespace
 
+bool joint_guide_partition::matches(const topology_bound_report& b) const noexcept {
+  if (!bytes || !b.identity_available) return false;
+  for (size_t i = 0; i < sizeof(observations.bytes); ++i)
+    if (observations.bytes[i] != b.observations_sha256.bytes[i] ||
+        reference.bytes[i] != b.reference_sha256.bytes[i]) return false;
+  return true;
+}
+
+bool joint_guide_partition::capture(const topology_structure_bank& input,
+                                    const topology_bound_report& b, topology_bound_meter& work) noexcept {
+  constexpr uint64_t cap = 16u << 20;
+  if (!b.identity_available || !input.available || input.blocks.empty()) return false;
+  const auto size = input.blocks.size()*sizeof(topology_structure_block) +
+                    input.ranks.size()*sizeof(topology_structure_rank) +
+                    input.clauses.size()*sizeof(topology_structure_clause) + 3*16;
+  // An unaffordable optional copy cannot invalidate this pass's guide.
+  if (size > cap || size > (memory.limit()-memory.current())/2 ||
+      !work.take(input.blocks.size()+input.ranks.size()+input.clauses.size()+64)) return false;
+  const auto start = memory.current();
+  topology_structure_bank next{memory};
+  error skipped{};
+  const auto copy = [&](auto& out, const auto& rows) {
+    if (!out.reserve(rows.size(), skipped)) return false;
+    for (const auto& row : rows) if (!out.push(row, skipped)) return false;
+    return true;
+  };
+  if (!copy(next.blocks, input.blocks) || !copy(next.ranks, input.ranks) ||
+      !copy(next.clauses, input.clauses) || !work.take(0)) return false;
+  bytes = memory.current()-start;
+  bank = static_cast<topology_structure_bank&&>(next);
+  observations = b.observations_sha256;
+  reference = b.reference_sha256;
+  return true;
+}
+
 bool build_joint_guidance(const graph& literal, uint64_t total, const topology_certify_certificate& proof,
                           const topology_certify_report& report, memory_budget& scratch,
-                          topology_bound_meter& work, joint_guidance& output, error& err) noexcept {
+                          topology_bound_meter& work, joint_guidance& output, error& err,
+                          const topology_structure_bank* previous) noexcept {
   output.clear();
   buffer<uint64_t> excess{scratch, true};
   buffer<uint8_t> singleton{scratch, true};
   if (!score_topology_block_literal(literal, total, scratch, work, excess, err) ||
       !singleton_excess(literal, singleton, excess, work, err)) return false;
   guide_builder builder{singleton, excess, work, err, buffer<size_t>{scratch, true}, buffer<group>{scratch, true}};
-  if (builder.build(proof, report, output)) return true;
+  if (builder.build(proof, report, output, previous)) return true;
   output.clear();
   return false;
 }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "larch3_root.hpp"
+#include "larch3_root_screen.hpp"
 
 namespace matsen::larch3::root_detail {
 enum class access_mode { observe, new_single, single, pair };
@@ -8,10 +8,10 @@ inline constexpr size_t access_panel_limit = 64;
 
 struct access_limits : limits {
   access_mode mode{access_mode::observe};
-  bool screen{};
+  bool screen{}, singleton{}, incremental{};
 };
 
-struct access_result : result {
+struct access_result : result, reuse_stats {
   uint64_t a[3]{none, none, none}, newly{}, selected[2]{none, none};
   uint64_t screen_work{}, identity_work{}, quote_work{}, publication_work{};
   bool complete{};
@@ -25,11 +25,13 @@ struct access_bank {
   memory_budget& memory;
   buffer<entry> edges{memory}, roots{memory};
   buffer<tracked> contacts{memory};
+  screen_bank cache{memory};
   bool valid{};
 
   explicit access_bank(memory_budget& m) noexcept : memory{m} {}
   void invalidate() noexcept {
     valid = false;
+    cache = screen_bank{memory};
     edges.clear();
     roots.clear();
     contacts.clear();

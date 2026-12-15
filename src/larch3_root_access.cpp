@@ -108,7 +108,9 @@ struct prices {
   buffer<uint64_t> single, pair;
   explicit prices(memory_budget& m) noexcept : single{m,true}, pair{m,true} {}
   bool reset(problem& p, size_t n) noexcept {
-    if (!p.work.take(2*n*(n+1)) || !single.resize(n,p.err) || !pair.resize(n*n,p.err)) return false;
+    const size_t cells = p.cap.degree == 1 ? 0 : n*n;
+    if (!p.work.take(2*(n+cells)) || !single.resize(n,p.err) || !pair.resize(cells,p.err))
+      return false;
     for (auto& x : single) x = none;
     for (auto& x : pair) x = none;
     return true;
@@ -141,6 +143,7 @@ struct measurement {
   uint64_t ties[3]{}, candidate{none};
   prices global{p.memory}, local{p.memory};
   bool censored{};
+  unsigned levels() const noexcept { return cap.singleton ? 2 : 3; }
 
   bool classify(const buffer<entry>& data, const buffer<entry>& before,
                 buffer<identity>& flags) noexcept {
@@ -221,15 +224,15 @@ struct measurement {
         const auto& row = p.rows[id];
         const auto a = row.marks[0], b = row.marks[1];
         if (row.node != r || row.total == none || row.pivot_used || row.marks[2] != none ||
-            (a != none && a >= edge.size()) || (b != none && (b >= edge.size() || a >= b)))
+            (a != none && a >= edge.size()) || (b != none && (cap.singleton || b >= edge.size() || a >= b)))
           return p.invalid("invalid access reply");
-        for (auto d = degree(row); d < 3; ++d)
+        for (auto d = degree(row); d < levels(); ++d)
           if (better(p,id,c.ids[d])) c.ids[d] = id;
         if (a == none) continue;
         if (b == none && identities[edge[a]].novel && better(p,id,candidate)) candidate = id;
         price_row(global,row);
       }
-      for (unsigned d = 0; d < 3; ++d) {
+      for (unsigned d = 0; d < levels(); ++d) {
         const auto row = c.ids[d];
         if (row == none) return p.invalid("missing access baseline");
         auto& winner = envelope.ids[d];
@@ -238,7 +241,7 @@ struct measurement {
         if (p.rows[row].total == p.rows[winner].total) ++ties[d];
       }
     }
-    for (unsigned d = 0; d < 3; ++d) out.a[d] = p.rows[envelope.ids[d]].total;
+    for (unsigned d = 0; d < levels(); ++d) out.a[d] = p.rows[envelope.ids[d]].total;
     if (out.a[0] != out.baseline) return p.invalid("access baseline mismatch");
     switch (cap.mode) {
       case access_mode::observe: candidate = none; break;
@@ -304,28 +307,28 @@ struct measurement {
     const auto n = panel.size();
     if (!work.take(32 + 3*n)) return false;
     j.key("curve").array();
-    for (unsigned k = 0; k < 3; ++k) {
+    for (unsigned k = 0; k < levels(); ++k) {
       if (masked && k) j.null();
       else j.number(p.rows[c.ids[k]].total);
     }
     j.end().key("supports").array();
-    for (unsigned k = 0; k < 3; ++k) {
+    for (unsigned k = 0; k < levels(); ++k) {
       if (masked && k) j.null();
       else marks(j,c.ids[k]);
     }
     j.end();
     if (top) {
       j.key("margin").array();
-      for (unsigned k = 0; k < 3; ++k) {
+      for (unsigned k = 0; k < levels(); ++k) {
         if (masked && k) j.null();
         else j.number(p.rows[c.ids[k]].total-out.a[k]);
       }
       j.end();
     } else {
       j.key("winners").array();
-      for (auto id : c.ids) j.number(p.rows[id].node);
+      for (unsigned k=0; k<levels(); ++k) j.number(p.rows[c.ids[k]].node);
       j.end().key("ties").array();
-      for (unsigned k = 0; k < 3; ++k) {
+      for (unsigned k = 0; k < levels(); ++k) {
         if (censored && k) j.null();
         else j.number(ties[k]);
       }
@@ -343,7 +346,7 @@ struct measurement {
     uint64_t priced{};
     for (size_t i = 0; i < n; ++i) {
       const auto a = data.single[i];
-      if (a == none) continue;
+      if (cap.singleton || a == none) continue;
       if (!work.take(n-i)) return false;
       for (size_t k = i+1; k < n; ++k) {
         const auto b = data.single[k];
@@ -367,6 +370,14 @@ struct measurement {
     j.object().field("version",1u).field("scope","advisory").field("mode",access_name(cap.mode))
      .field("prior",prior.valid).field("screened",cap.screen)
      .field("marks",out.marks).field("newly",out.newly).field("panel",cap.panel);
+    if (cap.singleton) j.field("singleton",true);
+    if (cap.incremental) {
+      if (!work.take(16)) return false;
+      j.key("incremental").object().field("reused_roots",out.reused_roots)
+       .field("reused_nodes",out.reused_nodes).field("reused_rows",out.reused_rows)
+       .field("invalidated",out.invalidated).field("cache_bytes",out.cache_bytes)
+       .field("cache_work",out.cache_work).end();
+    }
     if (cap.screen) {
       j.key("screen").object();
       screen_fields(j,filter);
@@ -444,6 +455,9 @@ bool run(const char* const* paths, size_t count, const char* output, const char*
       (!output && cap.mode != access_mode::observe) ||
       (output && (!*output || ogi::string_view{trace} == output)) ||
       !cap.panel || cap.panel > access_panel_limit || cap.degree != 2 || cap.forced ||
+      (cap.incremental && !cap.singleton) ||
+      (cap.singleton && (!cap.screen || (cap.mode != access_mode::single &&
+                                         cap.mode != access_mode::observe))) ||
       cap.mode > access_mode::pair)
     return fail(err,errc::invalid_graph,0,"invalid access inputs or limits");
   graph incumbent;
@@ -459,7 +473,9 @@ bool run(const char* const* paths, size_t count, const char* output, const char*
   uint8_t bytes[8192];
   io::prepared_output file{};
   {
-    problem p{source,leaves,cap,out,scratch,work};
+    limits chart_cap = cap;
+    if (cap.singleton) chart_cap.degree = 1;
+    problem p{source,leaves,chart_cap,out,scratch,work};
     measurement m{p,cap,prior,next,out};
     auto start = work.spent;
     const auto step = [&](bool ok, uint64_t& used) {
@@ -469,10 +485,12 @@ bool run(const char* const* paths, size_t count, const char* output, const char*
     };
     if (!step(build_root_grammar(p,paths,count),out.grammar_work) ||
         !step(m.identify(),out.identity_work)) return false;
+    screen_reuse cache{p,prior.cache,next.cache,next.memory,out};
     if (cap.screen) {
-      if (!step(screen(p,source.total,p.allow,m.bounds,m.filter),out.screen_work)) return false;
+      auto* reuse = cap.incremental ? &cache : nullptr;
+      if (!step(screen(p,source.total,p.allow,m.bounds,m.filter,reuse),out.screen_work)) return false;
       if (m.bounds.size() != p.roots.size()) return p.invalid("incomplete access root bounds");
-      if (!step(screened_chart(p,p.allow),out.chart_work)) return false;
+      if (!step(screened_chart(p,p.allow,reuse),out.chart_work)) return false;
     } else {
       if (!work.take(out.marks) || !p.allow.resize(out.marks,err)) return false;
       for (auto& x : p.allow) x = 1;
@@ -481,6 +499,17 @@ bool run(const char* const* paths, size_t count, const char* output, const char*
     if (!step(m.minima(),out.quote_work)) return false;
     if (m.candidate != none && !step(access_layout(p,m.candidate,layouts,links),out.repair_work))
       return false;
+    if (cap.incremental) {
+      // Copying a chart is optional. Give a winning repair headroom for
+      // independent Fitch assignment and replay before funding the next
+      // round. This estimate affects storage only, never admissibility.
+      const auto cells = (__uint128_t{layouts.size()}+1)*source.input->reference_sequence.size;
+      const auto hold = out.quote_work + (m.candidate == none ? 0 : 3*cells + out.identity_work);
+      const bool saved = cache.capture(m.bounds, hold > UINT64_MAX ? UINT64_MAX : uint64_t(hold));
+      out.chart_work += work.spent-start;
+      if (!saved) return false;
+      start = work.spent;
+    }
     if (!ogi::try_build_c_string(tmp,sizeof(tmp),parts,2) ||
         file.create_temporary(trace,tmp) || file.bind_buffer({bytes,sizeof(bytes)}))
       return fail(err,errc::io,0,"could not prepare access trace");
@@ -526,6 +555,7 @@ bool access(const char* const* paths, size_t count, const char* output, const ch
     out.stop = reason;
     return false;
   }
+  ogi::swap(bank.cache,next.cache);
   ogi::swap(bank.edges,next.edges);
   ogi::swap(bank.roots,next.roots);
   ogi::swap(bank.contacts,next.contacts);
