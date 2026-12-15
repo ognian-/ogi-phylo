@@ -5,6 +5,7 @@
 #include "larch3_joint_route.hpp"
 #include "larch3_joint_rank.hpp"
 #include "larch3_root_watch.hpp"
+#include "larch3_root_access.hpp"
 #include "larch3_joint_g4.hpp"
 #include "larch3_joint_guidance.hpp"
 #include "larch3_joint_profile.hpp"
@@ -38,7 +39,10 @@ constexpr size_t max_inputs = plateau_options::donor_capacity, max_rounds = 8;
 // Plus a cold restore, a chart and a checked literal per barrier, and
 // separate request and recovery offers. Backing storage is charged up front.
 constexpr size_t max_profiles = 16 + 6 * max_inputs + 19 * max_rounds; // Up to eight more tied offers.
-constexpr size_t max_proofs = max_inputs + max_profiles;
+// Each optional post-request publication may add a literal, a checked
+// donor and a chart profile, and trigger another attainment recovery.
+constexpr size_t extra_profiles = 6 * max_rounds;
+constexpr size_t max_proofs = max_inputs + max_profiles + extra_profiles;
 constexpr uint64_t profile_bytes = 128 * mib;
 
 constexpr char usage[]{
@@ -70,7 +74,14 @@ constexpr char usage[]{
     "  --rank-work N         first-fork conditional probe cap or standalone --root-repair diagnostic\n"
     "  --rank-panel K        maximum number of conditional voters (2..12, default 8)\n"
     "  --rank-hub MODE       choose the partner by votes (default) or interaction\n"
-    "  --neutral-mode MODE   discover or standalone root repair: slots, random or positive\n"
+    "  --access-work N       per-stage optional chart work charged to --route-work\n"
+    "  --access-panel K      tracked contacts (1..64, default 32)\n"
+    "  --access-rounds N     observe the first N routed rounds (default all)\n"
+    "  --access-request-only measure only after a named request (no new-contact comparison)\n"
+    "  --access-screen       screen optional marks with per-root inside and outside costs\n"
+    "  --post-request MODE   try new singles (new), any single (single) or up to two (pair)\n"
+    "  --proof-priority MODE prioritize changed covers or a matched shuffle (changed, shuffle)\n"
+    "  --neutral-mode MODE   discover or standalone: slots, random, positive, parent or context\n"
     "  --neutral-panel K     voter and neutral contact limit (2..12, default 8)\n"
     "  --neutral-triples N   independent flat triple checks (0..64, default 4)\n"
     "  --neutral-rotate      also try other children in a slot before leaving its parent\n"
@@ -146,7 +157,12 @@ struct settings {
   const char* route{};
   const char* rank_hub{};
   const char* neutral_mode{};
-  bool watch{};
+  bool watch{}, access_screen{}, access_request_only{};
+  uint64_t access_work{}, access_panel{32}, access_rounds{};
+  const char* post_request{};
+  const char* priority_mode{};
+  proof_priority priority{proof_priority::normal};
+  root_detail::access_mode action{root_detail::access_mode::observe};
   const char* uphill_order{};
   const char* uphill_source{};
   const char* uphill_marks{};
@@ -160,12 +176,37 @@ struct settings {
 
   bool producer_options() noexcept {
     if (!routing::parse(menu, route)) return false;
+    if (access_work) {
+      if (!route || access_work == UINT64_MAX || !access_panel ||
+          access_panel > root_detail::access_panel_limit || access_rounds > rounds) return false;
+      if (!access_rounds) access_rounds = rounds;
+    } else if (post_request || access_screen || access_request_only) return false;
+    if (post_request) {
+      if (unguided) return false;
+      using mode = root_detail::access_mode;
+      const string_view m{post_request};
+      if (m == "new") action = mode::new_single;
+      else if (m == "single") action = mode::single;
+      else if (m == "pair") action = mode::pair;
+      else return false;
+    }
+    if (access_request_only && (unguided || action == root_detail::access_mode::new_single))
+      return false;
+    if (priority_mode) {
+      if (!shared || unguided) return false;
+      const string_view m{priority_mode};
+      if (m == "changed") priority = proof_priority::changed;
+      else if (m == "shuffle") priority = proof_priority::shuffle;
+      else return false;
+    }
     if (watch && (!route || !menu.rank_work || menu.policy == arm::rank || rounds < 2)) return false;
     if (neutral_mode) {
       auto& c = repair.neutral;
       using mode = root_detail::neutral_mode;
       const string_view m{neutral_mode};
       if (m == "slots") c.mode = mode::slots;
+      else if (m == "context") c.mode = mode::context;
+      else if (m == "parent") c.mode = mode::parent;
       else if (m == "random") c.mode = mode::random;
       else if (m == "positive") c.mode = mode::positive;
       else return false;
@@ -306,6 +347,8 @@ struct settings {
                      {"--request-work", request_work}, {"--recovery-work", recovery_work},
                      {"--contacts", contacts}, {"--bundle-trials", trials},
                      {"--persistent-mib", persistent_mib}, {"--root-work", root_work},
+                     {"--access-work", access_work}, {"--access-panel", access_panel},
+                     {"--access-rounds", access_rounds},
                      {"--rank-work", menu.rank_work}, {"--rank-panel", menu.panel},
                      {"--neutral-panel", repair.neutral.panel}, {"--neutral-triples", repair.neutral.triples},
                      {"--route-work", menu.budget}, {"--uphill", joint.uphill.debit},
@@ -320,6 +363,8 @@ struct settings {
                      {"--shape-work", shape_work}, {"--coverage-work", coverage_work}};
     for (int i = 2; i < argc; ++i) {
       string_view opt{argv[i]};
+      if (opt == "--access-screen" && !access_screen) { access_screen = true; continue; }
+      if (opt == "--access-request-only" && !access_request_only) { access_request_only = true; continue; }
       if (opt == "--rank-watch" && !watch) { watch = true; continue; }
       if (opt == "--neutral-rotate" && !repair.neutral.rotate) { repair.neutral.rotate = true; continue; }
       if (opt == "--uphill-close" && !joint.uphill.close) { joint.uphill.close = true; continue; }
@@ -339,6 +384,8 @@ struct settings {
       else if (opt == "--out" && !out) out = arg;
       else if (opt == "--bundle-pricing" && !pricing) pricing = arg;
       else if (opt == "--route" && !route) route = arg;
+      else if (opt == "--post-request" && !post_request) post_request = arg;
+      else if (opt == "--proof-priority" && !priority_mode) priority_mode = arg;
       else if (opt == "--rank-hub" && !rank_hub) rank_hub = arg;
       else if (opt == "--rank-gate" && !menu.gate) menu.gate = arg;
       else if (opt == "--neutral-mode" && !neutral_mode) neutral_mode = arg;
@@ -378,6 +425,8 @@ struct settings {
     repair.seed = seed;
     for (const auto& o : options) {
       if (!o.seen) continue;
+      if ((&o.value == &access_work || &o.value == &access_panel || &o.value == &access_rounds) &&
+          (!access_work || !o.value)) return false;
       if (((&o.value == &menu.rank_work || &o.value == &menu.panel) && !menu.rank_work) ||
           (&o.value == &menu.budget && !route) ||
           ((&o.value == &joint.uphill.debit || &o.value == &retain) && !o.value) ||
@@ -564,6 +613,12 @@ void root_settings(json_writer& j, const settings& options) noexcept {
     if (options.menu.gate) j.field("rank_gate", options.menu.gate);
   }
   if (options.watch) j.field("rank_watch", true);
+  if (options.access_work) {
+    j.field("access_work", options.access_work).field("access_panel", options.access_panel)
+     .field("access_rounds", options.access_rounds).field("access_screen", options.access_screen);
+    if (options.post_request) j.field("post_request", options.post_request);
+    if (options.access_request_only) j.field("access_request_only", true);
+  }
   if (options.neutral_mode) {
     j.field("neutral_mode", options.neutral_mode).field("neutral_panel", cap.neutral.panel)
       .field("neutral_triples", cap.neutral.triples);
@@ -718,7 +773,11 @@ struct controller {
   plateau_session session{};
   grammar_commit committed{};
   path grammar_source{};
-  char snapshot[32]{};
+  char snapshot[32]{}, previous_snapshot[32]{};
+  path previous_source{};
+  uint64_t previous_generation{};
+  root_detail::access_bank access_history{retained};
+  uint64_t access_calls{}, access_work{}, post_repairs{};
   size_t grammar_owner{SIZE_MAX}, session_best{SIZE_MAX}, barriers{}, requests{}, recoveries{}, recovered_from{SIZE_MAX};
   uint64_t epoch{}, cut{}, request_work{}, recovery_work{}, conditional_work{};
   buffer<uint64_t> cut_mask{retained, true};
@@ -828,7 +887,7 @@ struct controller {
       error ignored{};
       return static_cast<memory_budget*>(data)->allocate(n, ignored, true);
     };
-    if (!pool.try_allocate(max_profiles, {&retained, acquire, buffer_detail::release}))
+    if (!pool.try_allocate(max_profiles + (options.post_request ? extra_profiles : 0), {&retained, acquire, buffer_detail::release}))
       return fail(err, errc::resource_limit, 0, "joint profile allocation failed");
     size_t index{};
     if (!join(name, root, "source.pb", err) || !add(name, "founder", options.shared, index, options.source)) return false;
@@ -873,6 +932,12 @@ struct controller {
       req.grammar = snapshot[0] && !options.unguided;
       req.grammar_epoch = epoch;
       req.grammar_generation = committed.generation;
+      if (req.grammar && options.priority_mode) {
+        req.priority = options.priority;
+        req.priority_seed = options.seed;
+        req.previous_generation = previous_generation;
+        if (previous_snapshot[0]) req.previous_source = previous_source;
+      }
       if (!cut_mask.empty()) {
         req.cut_mask = cut_mask.data();
         req.cut_words = cut_mask.size();
@@ -962,6 +1027,10 @@ struct controller {
        .field("grammar_excluded", proof.grammar_excluded).field("grammar_work", proof.grammar_work)
        .field("grammar_receipt_cases", proof.grammar_receipt_cases);
       if (string_view{reason} == "request") j.field("request", requests-1);
+      if (string_view{reason} == "post_request")
+        j.field("access", access_calls-1).field("request", requests-1);
+      if (req.previous_source) j.field("previous_snapshot", previous_snapshot);
+      if (req.priority != proof_priority::normal) proof_priority_fields(j, req, proof);
     }
     optional(j, "actual_ua", verified && v.ua_available, v.actual_ua);
     if (priced) j.field("price_proof", label{"proof-", price_proof}.name);
@@ -1081,6 +1150,13 @@ struct controller {
         return fail(err, errc::invalid_graph, s.generation, "cold chart disagrees with grammar commit");
       grammar_commit next{epoch, s.generation, s.total, s.ua, s.nodes, s.edges};
       if (!next.publish(folder, intake, err)) return false;
+      if (snapshot[0] && options.priority_mode) {
+        const string_view prior[]{snapshot}, prior_path[]{grammar_source};
+        if (!ogi::try_build_c_string(previous_snapshot, sizeof(previous_snapshot), prior, 1) ||
+            !ogi::try_build_c_string(previous_source, sizeof(previous_source), prior_path, 1))
+          return fail(err, errc::overflow, 0, "previous grammar snapshot name overflow");
+        previous_generation = committed.generation;
+      }
       const string_view parts[]{dir}, path_parts[]{source};
       if (!ogi::try_build_c_string(snapshot, sizeof(snapshot), parts, 1) ||
           !ogi::try_build_c_string(grammar_source, sizeof(grammar_source), path_parts, 1))
@@ -1103,6 +1179,8 @@ struct controller {
     if (string_view{role} == "exchange") j.field("exchange_request", exchange_calls-1);
     if (string_view{role} == "root_repair") j.field("root_request", root_requests-1);
     if (string_view{role} == "request") j.field("request", requests-1);
+    if (string_view{role} == "post_request")
+      j.field("access", access_calls-1).field("request", requests-1);
     if (string_view{role} == "attainment") j.field("proof", label{"proof-", recovered_from}.name);
     if (donor != SIZE_MAX && pool[donor].profile.tree && snapshot[0]) {
       const auto score = pool[donor].profile.total;
@@ -1819,6 +1897,83 @@ struct controller {
     return prove(best, "request") && recover();
   }
 
+  // Measure at a committed barrier. A failed stage breaks the comparison,
+  // even when an older observation had the same owner or generation.
+  bool access_stage(const char* stage, size_t round, bool after_request = false) noexcept {
+    if (round >= options.access_rounds || (options.access_request_only && !after_request)) return true;
+    if (!snapshot[0] || pending || best != grammar_owner || !remaining() ||
+        !left() || bounds.closed()) {
+      access_history.invalidate();
+      return true;
+    }
+    const auto id = access_calls++;
+    const label file{"access-", id, ".pb"}, trace{"access-", id, ".json"};
+    path output{}, detail{};
+    if (!join(output, root, file.name, err) || !join(detail, root, trace.name, err)) return false;
+    const char* paths[2+max_inputs]{};
+    const auto n = root_inputs(paths);
+    const bool intervene = after_request && options.post_request && !exhausted;
+    root_detail::access_limits cap{};
+    if (intervene) cap.mode = options.action;
+    cap.panel = options.access_panel;
+    cap.screen = options.access_screen;
+    cap.work_limit = smaller(options.access_work, remaining());
+    cap.deadline_ns = deadline - left()/2;
+    cap.memory_bytes = proof_budget;
+    cap.improve_on = pool[best].profile.total;
+    cap.context.epoch = epoch;
+    cap.context.generation = committed.generation;
+    cap.context.request = id;
+    root_detail::access_result r{};
+    const auto prior = access_history.valid;
+    const bool done = root_detail::access(paths, n, intervene ? output : nullptr, detail,
+                                         cap, access_history, r, err);
+    if (!charge(r.work)) return false;
+    access_work += r.work; // A subset of the finite route allowance.
+    const bool complete = done && r.complete;
+    if (!complete) access_history.invalidate();
+    const bool unsupported = !done && err.code == errc::unsupported;
+    if (!done) {
+      if (!unsupported && err.code != errc::resource_limit) return false;
+      err = {};
+    }
+    const bool eligible = complete && intervene && r.verified && r.total < cap.improve_on;
+    json_writer j{log()};
+    j.object().field("event", "access").field("id", id).field("scope", "advisory")
+      .field("stage", stage).field("round", round).field("candidate", best)
+      .field("snapshot", snapshot).field("epoch", epoch).field("generation", committed.generation)
+      .field("mode", intervene ? options.post_request : "observe").field("screened", cap.screen)
+      .field("prior", prior).field("incumbent", cap.improve_on).field("inputs", n)
+      .field("allowance", cap.work_limit).field("work", r.work).field("remaining", remaining())
+      .field("complete", complete).field("eligible", eligible).field("verified", complete && r.verified)
+      .field("stop", done ? r.stop : unsupported ? "unsupported" : "resource_limit")
+      .field("peak_bytes", r.peak_bytes).field("grammar_work", r.grammar_work)
+      .field("identity_work", r.identity_work).field("screen_work", r.screen_work)
+      .field("chart_work", r.chart_work).field("quote_work", r.quote_work)
+      .field("repair_work", r.repair_work).field("publication_work", r.publication_work).field("products", r.products)
+      .field("rows", r.rows).field("marks", r.marks).field("roots", r.roots);
+    if (routes) j.field("route", routes-1);
+    if (after_request) j.field("request", requests-1);
+    optional(j, "lower_bound", bounds.have_lower, bounds.lower);
+    optional(j, "upper_bound", bounds.have_upper, bounds.upper);
+    optional(j, "total", complete && r.verified, r.total);
+    optional(j, "actual_ua", complete && r.verified, r.ua);
+    if (complete) {
+      j.field("trace", trace.name).field("newly", r.newly);
+      j.key("curve").array();
+      for (const auto price : r.a) j.number(price);
+      j.end().key("selected").array();
+      for (const auto k : r.selected) if (k != root_detail::none) j.number(k);
+      j.end();
+    }
+    if (!write(j)) return false;
+    if (!eligible) return true;
+    ++post_repairs;
+    size_t index{};
+    return check_tree(output, "post_request", r.total, r.ua, index) &&
+           offer(index, "post_request") && prove(best, "post_request") && recover();
+  }
+
   bool can_repair() const noexcept {
     return exhausted && pending && !repaired && snapshot[0] && session_best == best &&
            pool[best].profile.total < committed.total;
@@ -1835,7 +1990,12 @@ struct controller {
         !pool[best].probed && !prove(best, "attainment")) return false;
     while (!bounds.closed() && left() && (!exhausted || can_repair()) && searches < options.rounds) {
       const auto before = route_work;
-      if (!producers() || (!bounds.closed() && !request())) return false;
+      // The preceding search observation is also the next initial state.
+      if ((!searches && !access_stage("before", searches)) || !producers() ||
+          !access_stage("repair", searches)) return false;
+      const auto prior_requests = requests;
+      if (!bounds.closed() && !request()) return false;
+      if (requests != prior_requests && !access_stage("request", searches, true)) return false;
       if (options.route) previous_cost = route_work - before;
       if (bounds.closed() || (exhausted && !can_repair())) break;
       const auto available = left();
@@ -1880,6 +2040,7 @@ struct controller {
       if (current != best) {
         if (!prove(best, improved ? "improvement" : "grammar") || !recover()) return false;
       }
+      if (!access_stage("search", searches-1)) return false;
       if (s.best.qualified) { stop = "plateau"; break; }
     }
     if (exhausted) stop = "repair_exhausted";
@@ -2022,6 +2183,8 @@ struct controller {
       if (options.retain) j.field("retentions", retentions).field("retention_work", retention_work);
       if (options.root_work || options.route) j.field("root_requests", root_requests).field("root_work", root_work);
       if (options.menu.rank_work) j.field("rank_work",rank_work);
+      if (options.access_work)
+        j.field("access_calls",access_calls).field("access_work",access_work).field("post_repairs",post_repairs);
       if (options.route) j.field("routes", routes).field("route_work", route_work)
         .field("route_remaining", remaining()).field("decision_work", decision_work)
         .field("uphill_calls", uphill_calls).field("uphill_work", uphill_work)
@@ -2051,6 +2214,7 @@ struct controller {
       .field("bundle_pricing", options.pricing).field("bundle_order", options.order)
       .field("preserve_clade", options.preserve);
     if (options.root_work || options.retain || options.route) root_settings(j, options);
+    if (options.priority_mode) j.field("proof_priority", options.priority_mode);
     if (options.shape_work) j.field("shape_work", options.shape_work);
     if (options.adaptive) j.field("adaptive_profiles", true);
     if (options.persistent_mib) j.field("persistent_mib", options.persistent_mib)

@@ -48,6 +48,11 @@ route_skip on an unchanged fork. Join the route event's id to route in
 subsequent events and calls. In calls, eligible indicates a verified
 strict improvement. A verified exchange tie has no admission.
 
+With --access-work, access.tsv records the per-stage paid quote, including
+incomplete observations. Each completed trace uses its own local mark IDs.
+Only the selected post-request tree can be offered for admission. Proof
+priorities are recorded separately from verified gains in priorities.tsv.
+
 With --rank-work, rank.tsv records each paid probe and its 48 inputs.
 Join on run and route to the signed cells in rank_matrix.tsv. Probe
 work is included in decision_work. A wide call reusing the prefix reports
@@ -216,6 +221,23 @@ def table_writer(stack, folder, run_id, settings):
             can_retain estimate previous_cost searches incumbent complete admissible
             uphill_request exchange_request {ROUTE_FEATURES}"""
         schema["snapshots"] += " uphill_request exchange_request"
+        if "access_work" in settings:
+            schema[
+                "runs"
+            ] += """ access_work_limit access_work access_rounds access_calls
+                access_panel access_screen access_request_only post_request post_repairs"""
+            schema["access"] = """seq id round stage snapshot generation epoch candidate
+                mode screened prior incumbent inputs request route allowance work remaining
+                complete stop eligible verified total actual_ua lower_bound upper_bound
+                roots marks newly a0 a1 a2 selected products rows peak_bytes grammar_work
+                identity_work screen_work chart_work quote_work repair_work publication_work trace"""
+            schema["snapshots"] += " access"
+        if "proof_priority" in settings:
+            schema["runs"] += " proof_priority"
+            schema["priorities"] = """seq dir snapshot previous_snapshot mode status
+                seed previous_generation allowance work peak_bytes previous_covers
+                current_covers added removed eligible count nominated changed_nominated
+                probe_cases receipt_cases verified lower_gain upper_gain"""
         schema["calls"] += """ route allowance producer complete admitted panel
             panel_work price_work seed_work rank_work layout_work
             anchor debit gain closure_stop closure_selected closure_total closure_work"""
@@ -248,6 +270,13 @@ def table_writer(stack, folder, run_id, settings):
                 triple scanned work reserve selection_work panel_work triple_work
                 products rows width"""
             schema["neutral_trials"] = "call route trial a b c total selected"
+            if settings["neutral_mode"] in ("parent", "context"):
+                schema["neutral"] += " fallback fallback_total fallback_work"
+            if settings["neutral_mode"] == "context":
+                schema["neutral"] += (
+                    " context_work local checks distinct targets arrow_count arrows_logged"
+                )
+                schema["neutral_arrows"] = "call route id source target c_hi c_ij c_hij"
     for name, fields in schema.items():
         stream = stack.enter_context(
             (folder / f"{name}.tsv").open("x", encoding="utf-8", newline="")
@@ -1794,21 +1823,29 @@ def check_neutral(run, settings, call, emit):
     panel, marks, trials = q["panel"], q["marks"], q["trials"]
     ref = {"call": call["call"], "route": call["route"]}
     parts = ("selection_work", "panel_work", "triple_work")
+    protected = q["mode"] in ("parent", "context")
+    context = q["mode"] == "context"
+    extra = {}
     matches(
         q,
         mode=settings["neutral_mode"],
-        complete=q["stop"] in ("complete", "scan_cap"),
+        complete=q["stop"] in ("complete", "scan_cap", "context_cap"),
         work=sum(replay.unsigned(q[k]) for k in parts),
     )
     matches(call, discovery_work=q["work"])
     require(
-        q["mode"] in ("positive", "slots", "random")
+        (protected or q["mode"] in ("positive", "slots", "random"))
+        and ("fallback" in q) == protected
+        and ("arrows" in q) == context
+        and (q["stop"] != "context_cap" or context)
         and 2 <= cap <= 12
         and 0 <= triples <= 64
         and len(trials) <= triples
         and len(trials) <= q["scanned"] <= 64 + 128 * triples
         and len(set(panel)) == len(panel) == q["positive"] + q["zero"] <= cap
-        and 0 <= q["zero"] <= (0 if q["mode"] == "positive" else 2)
+        and replay.unsigned(q["zero"])
+        <= {"positive": 0, "parent": cap}.get(q["mode"], 2)
+        and replay.unsigned(q["positive"]) <= replay.unsigned(q["votes"])
         and q["hub"] not in panel
         and marks == sorted(set(marks))
         and all(replay.unsigned(m) < call["marks"] for m in panel + marks)
@@ -1820,13 +1857,15 @@ def check_neutral(run, settings, call, emit):
     if q["complete"]:
         matches(
             q,
-            truncated=q["stop"] == "scan_cap",
+            truncated=q["stop"] in ("scan_cap", "context_cap"),
             positive=min(q["votes"], cap - q["zero"]),
         )
         require(
             (q["hub"] is None) == (q["panel_total"] is None) == (not panel),
             "incomplete discovery panel",
         )
+        scan_cap = q["scanned"] == 64 + 128 * triples and len(trials) < triples
+        require(scan_cap == (q["stop"] == "scan_cap"), "wrong neutral scan stop")
     winner, best, index = "base", q["base_total"], None
     if best is not None:
         require(
@@ -1839,6 +1878,132 @@ def check_neutral(run, settings, call, emit):
             and best <= q["hub_cost"] <= call["baseline"],
             "invalid discovery hub",
         )
+    if protected:
+        fallback, paid = q["fallback"], q["fallback_total"]
+        extra["fallback"] = ",".join(map(str, fallback))
+        require(
+            replay.unsigned(q["fallback_work"]) <= q["panel_work"]
+            and len(fallback) == len(set(fallback)) <= cap
+            and q["hub"] not in fallback
+            and all(replay.unsigned(i) < call["marks"] for i in fallback)
+            and (not fallback or len(fallback) == min(q["votes"], cap))
+            and panel[: q["positive"]] == fallback[: q["positive"]]
+            and not set(fallback).intersection(panel[q["positive"] :])
+            and (paid is not None or not panel)
+            and (not q["complete"] or (paid is None) == (q["hub"] is None)),
+            "invalid protected positive prefix",
+        )
+        if paid is not None:
+            require(
+                fallback
+                and q["fallback_work"]
+                and replay.unsigned(paid) < q["hub_cost"],
+                "fallback lost a positive voter",
+            )
+            if paid < best:
+                winner, best = "fallback", paid
+        if q["mode"] == "parent" and q["panel_total"] is not None:
+            matches(q, positive=len(fallback))
+        if q["panel_total"] is not None and q["positive"] == len(fallback):
+            require(
+                q["panel_total"] <= paid and (q["zero"] or q["panel_total"] == paid),
+                "larger panel lost the protected price",
+            )
+    if context:
+        local, checks, distinct, count = (
+            replay.unsigned(q[k])
+            for k in ("local", "checks", "distinct", "arrow_count")
+        )
+        targets, arrows = q["targets"], q["arrows"]
+        prefix = panel[: q["positive"]]
+        n = min(local, 24)
+        pairs = n * (n - 1) // 2
+        extra.update(targets=",".join(map(str, targets)), arrows_logged=len(arrows))
+        require(
+            replay.unsigned(q["context_work"]) <= q["selection_work"]
+            and local + q["votes"] + (q["hub"] is not None) <= call["marks"]
+            and distinct <= checks <= pairs + n * len(prefix)
+            and count <= checks + pairs
+            and len(arrows) == min(32, count)
+            and len(targets) == len(set(targets)) <= min(count, n)
+            and all(replay.unsigned(i) < call["marks"] for i in targets)
+            and not set(targets).intersection([q["hub"], *fallback])
+            and (not local or (q["context_work"] and q["fallback_total"] is not None))
+            and (
+                not q["complete"]
+                or q["stop"] == "scan_cap"
+                or (q["stop"] == "context_cap") == (local > 24)
+            ),
+            "invalid conditional pair accounting",
+        )
+        if checks or q["panel_total"] is not None:
+            require(
+                checks >= pairs and (not n or (checks - pairs) % n == 0),
+                "partial conditional pair set",
+            )
+        slots = min(len(targets), q["zero"])
+        require(
+            panel[len(prefix) : len(prefix) + slots] == targets[:slots],
+            "missed a stronger target",
+        )
+        edges, strength, strict, sources = set(), {}, set(), {}
+        previous = ()
+        for k, row in enumerate(arrows):
+            i, j, hi, ij, hij = map(replay.unsigned, row)
+            require(
+                i != j
+                and (i, j) not in edges
+                and j in targets
+                and (i in prefix or i in targets)
+                and q["base_total"] <= hi <= q["hub_cost"]
+                and q["base_total"] <= ij <= call["baseline"]
+                and hij < hi
+                and hij <= ij
+                and (hi == q["hub_cost"]) == (i in targets),
+                "invalid conditional arrow",
+            )
+            if i in targets:
+                # Neutral partners always generate two consecutive
+                # opposite arrows. Only the final logged row can be cut.
+                other = k + (1 if i < j else -1)
+                require(
+                    (0 <= other < len(arrows) and arrows[other] == [j, i, hi, ij, hij])
+                    or (other == 32 and count > 32),
+                    "missing reciprocal neutral arrow",
+                )
+                order = (1, min(i, j), max(i, j), i > j)
+            else:
+                require(sources.setdefault(i, hi) == hi, "inconsistent voter price")
+                order = (0, prefix.index(i), j)
+            require(order > previous, "conditional arrows out of order")
+            previous = order
+            if hij < ij:
+                strict.add(tuple(sorted((i, j))))
+            if i in panel and j in panel and q["panel_total"] is not None:
+                require(q["panel_total"] <= hij, "panel lost a measured opportunity")
+            edges.add((i, j))
+            strength[j] = max(strength.get(j, 0), hi - hij)
+            emit(
+                "neutral_arrows",
+                {
+                    **ref,
+                    "id": k,
+                    "source": i,
+                    "target": j,
+                    "c_hi": hi,
+                    "c_ij": ij,
+                    "c_hij": hij,
+                },
+            )
+        if sources:
+            require(
+                n * len(sources) + pairs <= checks
+                and list(sources) == sorted(sources, key=lambda i: (sources[i], i)),
+                "wrong conditional voters",
+            )
+        require(len(strict) <= distinct, "too many strict three-contact gains")
+        if len(arrows) == count:
+            matches(q, targets=sorted(strength, key=lambda j: (-strength[j], j)))
     if q["panel_total"] is not None:
         price = replay.unsigned(q["panel_total"])
         require(price <= q["hub_cost"], "panel lost its hub price")
@@ -1870,9 +2035,10 @@ def check_neutral(run, settings, call, emit):
     matches(q, total=best, winner=winner, triple=index)
     if winner == "base":
         require(len(marks) <= 2, "wrong base support")
-    elif winner == "panel":
+    elif winner in ("panel", "fallback"):
+        selected = q[winner]
         require(
-            3 <= len(marks) <= 4 and set(marks) <= {q["hub"], *panel},
+            3 <= len(marks) <= 4 and set(marks) <= {q["hub"], *selected},
             "wrong panel support",
         )
     else:
@@ -1900,6 +2066,7 @@ def check_neutral(run, settings, call, emit):
         {
             **q,
             **ref,
+            **extra,
             "panel": ",".join(map(str, panel)),
             "marks": ",".join(map(str, marks)),
         },
@@ -1915,6 +2082,17 @@ class RouteBudget:
         self.counts = dict.fromkeys(
             ("route", "uphill", "exchange", "request", "condition"), 0
         )
+        self.post_repairs = 0
+        self.last_stage = (-1, -1)
+        if "access_work" in settings:
+            self.counts["access"] = 0
+            require(
+                1 <= settings["access_rounds"] <= settings["rounds"]
+                and 1 <= settings["access_panel"] <= 64
+                and settings.get("post_request", "observe")
+                in ("observe", "new", "single", "pair"),
+                "access settings",
+            )
         self.costs = dict.fromkeys(self.counts, 0)
         self.tried = set()
         if "rank_work" not in settings:
@@ -1962,6 +2140,7 @@ class RouteBudget:
             )
             return
         if event not in self.counts and event not in ("root_repair", "retention"):
+            require(event != "access", "unbudgeted access")
             return
         matches(
             e,
@@ -1969,7 +2148,42 @@ class RouteBudget:
             **{k: parent[k] for k in ("epoch", "generation", "snapshot")},
         )
         cap = self.left
-        if event == "route":
+        if event == "access":
+            phase = ("before", "repair", "request", "search").index(e["stage"])
+            if self.settings.get("access_request_only"):
+                require(phase == 2, "unexpected access outside the request boundary")
+            arm = (
+                self.settings.get("post_request", "observe")
+                if phase == 2
+                else "observe"
+            )
+            k = searches - int(phase == 3)
+            require(
+                0 <= k < self.settings["access_rounds"]
+                and (k, phase) > self.last_stage,
+                "misordered access observation",
+            )
+            self.last_stage = k, phase
+            cap = min(cap, self.settings["access_work"])
+            matches(
+                e,
+                allowance=cap,
+                round=k,
+                remaining=self.left - e["work"],
+                screened=self.settings["access_screen"],
+                incumbent=parent["total"],
+            )
+            require(
+                e["mode"] == arm or (phase == 2 and e["mode"] == "observe"),
+                "unexpected access action",
+            )
+            if phase == 2:
+                require(self.counts["request"] > 0, "orphan request observation")
+                matches(e, request=self.counts["request"] - 1)
+            if self.counts["route"]:
+                matches(e, route=self.counts["route"] - 1)
+            self.post_repairs += e["eligible"]
+        elif event == "route":
             matches(e, searches=searches, policy=self.settings["route"], budget=cap)
             if self.rank:
                 self.rank.decide(e)
@@ -2008,6 +2222,13 @@ class RouteBudget:
             self.costs[event] += work
 
     def check(self, result):
+        if "access" in self.counts:
+            matches(
+                result,
+                access_calls=self.counts["access"],
+                access_work=self.costs["access"],
+                post_repairs=self.post_repairs,
+            )
         if self.rank and self.rank.limit:
             matches(result, rank_work=self.rank.work)
         else:
@@ -2026,6 +2247,61 @@ class RouteBudget:
             request_work=self.costs["request"],
             conditional_work=self.costs["condition"],
         )
+
+
+def check_access(run, settings, e, owner, emit):
+    """Reconcile the charged observation with the published, local-ID sidecar."""
+    matches(e, incumbent=owner["total"], eligible=e["verified"])
+    row = dict(e)
+    if not e["complete"]:
+        require("trace" not in e and not e["verified"], "partial access publication")
+    else:
+        matches(e, trace=f"access-{e['id']:06d}.json")
+        t = load(run, e["trace"])
+        matches(
+            t,
+            version=1,
+            scope="advisory",
+            mode="new_single" if e["mode"] == "new" else e["mode"],
+            marks=e["marks"],
+            newly=e["newly"],
+            screened=e["screened"],
+            panel=settings["access_panel"],
+            prior=e["prior"],
+        )
+        a, b, c = map(replay.unsigned, e["curve"])
+        require(
+            e["incumbent"] >= a >= b >= c and len(t["roots"]) == e["roots"],
+            "inconsistent access curve",
+        )
+        matches(t["envelope"], curve=e["curve"])
+        selected = t["selected"]
+        if selected is None:
+            matches(e, eligible=False, total=None, actual_ua=None, selected=[])
+        else:
+            matches(
+                e,
+                stage="request",
+                eligible=True,
+                total=selected["total"],
+                actual_ua=selected["ua"],
+                selected=selected["marks"],
+            )
+            require(
+                e["mode"] in ("new", "single", "pair")
+                and c <= e["total"] < a
+                and 1 <= len(e["selected"]) <= (2 if e["mode"] == "pair" else 1)
+                and all(replay.unsigned(k) < e["marks"] for k in e["selected"]),
+                "invalid post-request support",
+            )
+            if e["mode"] == "new":
+                require(
+                    e["prior"] and e["newly"] and e["total"] >= b, "invalid new contact"
+                )
+            else:
+                matches(e, total=c if e["mode"] == "pair" else b)
+        row.update(a0=a, a1=b, a2=c, selected=",".join(map(str, e["selected"])))
+    emit("access", row)
 
 
 def extract(run, result, receipt, emit):
@@ -2049,6 +2325,7 @@ def extract(run, result, receipt, emit):
     history = History()
     waiting = []
     last_snapshot = {}
+    post = None
     names = set()
 
     def flush(search=None):
@@ -2079,12 +2356,33 @@ def extract(run, result, receipt, emit):
             e.update(seq=seq, parent=parent.get("snapshot"))
             if routed:
                 routed.visit(e, searches, parent)
-            if event == "profile":
+            if event == "access":
+                require(routed and not pending, "access without routed commit")
+                check_access(run, settings, e, profiles[e["candidate"]], emit)
+                if e["eligible"]:
+                    post = dict(e)
+            elif event == "proof" and "proof_priority" in e:
+                q = e["proof_priority"]
+                matches(q, mode=settings["proof_priority"], seed=settings["seed"])
+                require(
+                    q["work"] <= q["allowance"]
+                    and q["count"] == len(q["selected_nodes"]),
+                    "inconsistent proof priority",
+                )
+                emit("priorities", {**e, **q})
+            elif event == "profile":
                 require(
                     replay.identity(e) == pins and e["index"] == len(profiles),
                     "inconsistent profile",
                 )
                 profiles[e["index"]] = e
+                if e["kind"] == "post_request":
+                    require(
+                        post and "publication" not in post,
+                        "orphan post-request witness",
+                    )
+                    matches(e, total=post["total"], actual_ua=post["actual_ua"])
+                    post["publication"] = e.get("duplicate", e["index"])
                 if e["kind"] in PRODUCER_REFS:
                     require(
                         waiting and waiting[-1]["event"] == e["kind"],
@@ -2126,6 +2424,19 @@ def extract(run, result, receipt, emit):
                     commits += event == "commit"
                 if event != "restore":
                     pending, exhausted = event == "pending", e["exhausted"]
+                    if e["reason"] == "post_request":
+                        require(
+                            post and "publication" in post,
+                            "orphan post-request admission",
+                        )
+                        matches(
+                            e,
+                            access=post["id"],
+                            request=post["request"],
+                            donor=post["publication"],
+                            offered_total=post["total"],
+                        )
+                        post = None
                     if e["reason"] in PRODUCER_REFS:
                         require(
                             waiting and waiting[-1]["event"] == e["reason"],
@@ -2328,6 +2639,7 @@ def extract(run, result, receipt, emit):
             **end,
             "retain_work_limit": settings.get("retain_work"),
             "route_work_limit": settings.get("route_work"),
+            "access_work_limit": settings.get("access_work"),
             "rank_work_limit": settings.get("rank_work"),
             "literal_sha256": final["literal_sha256"],
             "replay_checked": receipt is not None,

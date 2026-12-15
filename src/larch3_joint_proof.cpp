@@ -75,14 +75,20 @@ bool record_grammar(byte_sink out, const joint_proof_request& request, const top
     row.key(key).string({text, sizeof(text)});
   };
   result.grammar_cuts = g.offered.size();
-  result.grammar_work = g.nomination_work + g.probe_work + g.pricing_work;
+  auto& priority = result.priority;
+  const bool scheduled = request.priority != proof_priority::normal;
+  result.grammar_work = priority.work + g.nomination_work + g.probe_work + g.pricing_work;
   json_writer header{out};
   header.object().field("event", "grammar").field("authority", "advisory")
     .field("epoch", request.grammar_epoch).field("generation", request.grammar_generation)
     .field("leaves", basis.leaves).field("sites", basis.sites).field("words", words)
     .field("nominated", g.offered.size()).field("truncated", g.truncated)
     .field("nomination_work", g.nomination_work).field("probe_work", g.probe_work)
-    .field("cutoff_work", g.pricing_work).field("production_work", basis.work);
+    .field("cutoff_work", g.pricing_work).field("production_work", basis.work + priority.work);
+  if (scheduled)
+    header.field("priority_work", priority.work).field("previous_generation",request.previous_generation)
+      .field("priority_status",priority.status)
+      .field("proof_priority",request.priority == proof_priority::changed ? "changed" : "shuffle");
   if (g.pinned) digest(header, "source_sha256", g.source);
   if (basis.identity_available) {
     digest(header, "observations_sha256", basis.observations_sha256);
@@ -96,6 +102,13 @@ bool record_grammar(byte_sink out, const joint_proof_request& request, const top
     row.object().field("event", "nomination").field("cut", i).field("origin", origins[size_t(item.kind)])
       .field("tips", item.tips);
     if (item.kind != topology_grammar_pricing::origin::proposal) row.field("source_node", item.node);
+    if (scheduled && item.kind == topology_grammar_pricing::origin::touched) {
+      const auto position = priority.nominated++;
+      if (position >= priority.count || priority.selected_nodes[position] != item.node) return false;
+      const auto born = priority.selected_changed[position];
+      row.field("changed",born).field("priority_index",position);
+      priority.changed_nominated += born;
+    }
     row.key("mask").array();
     for (size_t j = 0; j < words; ++j) row.number(g.masks[i*words+j]);
     if (!row.end().end().finish_line(false)) return false;
@@ -121,6 +134,10 @@ bool record_grammar(byte_sink out, const joint_proof_request& request, const top
       const auto decision = arm.admitted;
       ++result.grammar_cases;
       result.grammar_receipt_cases += !probe;
+      if (scheduled && g.offered[cut].kind == topology_grammar_pricing::origin::touched) {
+        priority.probe_cases += probe;
+        priority.receipt_cases += !probe;
+      }
       result.grammar_required += decision == topology_reprice_admission::required;
       result.grammar_forbidden += decision == topology_reprice_admission::forbidden;
       result.grammar_excluded += decision == topology_reprice_admission::excluded;
@@ -261,13 +278,26 @@ struct proof_cycle {
     object_handle s{}, w{};
     if (!files.load(space, s, w, err)) return false;
     if (!remaining(request.produce_end, millis)) return true;
-    topology_bound_meter work{request.work};
+    auto& priority = result.priority;
+    const bool schedule = request.grammar && request.priority != proof_priority::normal;
+    if (schedule) {
+      if (request.touched_count || request.priority > proof_priority::shuffle)
+        return fail(err,errc::malformed,0,"conflicting joint proof priorities");
+      const auto* graph = space.graph_view(s,err);
+      if (!graph || !select_proof_priority(*graph,request,priority,err)) return false;
+      result.production_work = priority.work;
+      result.production_peak = priority.peak_bytes;
+      if (!remaining(request.produce_end,millis)) return true;
+    }
+    // The topology workspace requires a fresh meter. Debit the completed
+    // comparison first, including any unsuccessful bounded attempt.
+    topology_bound_meter work{request.work - priority.work};
     topology_certify_combined combined{scratch};
     combined.prefer_literal = request.prefer_literal;
     topology_grammar_pricing grammar{scratch};
     if (request.grammar) {
-      grammar.touched = request.touched;
-      grammar.touched_count = request.touched_count;
+      grammar.touched = schedule ? priority.selected_nodes : request.touched;
+      grammar.touched_count = schedule ? priority.count : request.touched_count;
       grammar.cut = request.cut;
       grammar.cut_mask = request.cut_mask;
       grammar.cut_words = request.cut_words;
@@ -277,8 +307,8 @@ struct proof_cycle {
     proof.combined = &combined;
     topology_certify_report report{};
     const bool accepted = space.topology_certify(s, w, nullptr, millis, scratch, work, proof, report, err);
-    result.production_work = work.used;
-    result.production_peak = report.bracket.peak_bytes;
+    result.production_work = work.used + priority.work;
+    if (report.bracket.peak_bytes > result.production_peak) result.production_peak = report.bracket.peak_bytes;
     if (!accepted) return false;
     if (!publish(files.receipt, [&](byte_sink out) noexcept {
           return write_topology_certify_response(out, "S", request.witness ? "W" : nullptr,

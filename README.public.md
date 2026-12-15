@@ -504,11 +504,49 @@ find gains even without a profitable pair. Set `--neutral-triples` to
 0 through 64, default 4. With a positive limit `--neutral-rotate`
 also tries alternate children at a common parent.
 
+Two more modes first price a positive-only fallback. `parent` fills
+spare places with neutral alternatives under the same parent. `context`
+checks which of up to 24 local neutral contacts become profitable together
+or alongside a retained voter, conditional on the optional partner. It
+reserves at most two places for those targets. Both use the same chart
+and publish only a checked strict improvement in a routed run.
+
 For a frozen comparison use `joint --root-repair --neutral-mode slots`
 with the source, donors, output and optional `--root-work`. Inspect
 `neutral` in the result or the shared `root_repair` event. Only checked
 improvements can enter the joint writer. Global bounds still require
 independently verified proofs.
+
+### Measure grammar changes and repair after a named request
+
+~~~sh
+larch3 joint --shared-grammar --source A.pb --donor B.pb --donor C.pb \
+  --out access --rounds 4 --route discover --route-work 12000000 \
+  --neutral-mode slots --access-work 3000000 --access-rounds 1 \
+  --access-panel 40 --post-request new
+~~~
+
+`--access-work` pays for each observation from the lifetime routing allowance.
+The first observation precedes production. Further observations follow
+production, a named request when attempted and each search. `--access-rounds`
+defaults to all routed rounds. A completed `access-*.json` records prices
+with zero, one or two optional contacts for each named root and their
+minimum. `--access-panel` bounds partner measurements (1–64, default 32).
+Mark numbers are local to the observation. Join contacts by their two
+identity words on the same input basis.
+
+Omit `--post-request` for measurement alone. `new` tries a singleton
+absent from the preceding complete catalog, `single` allows any singleton,
+and `pair` allows up to two contacts. `--access-request-only` skips the other
+measurements and precludes `new`. `--access-screen` uses relaxed per-site costs
+to omit marks that cannot improve the installed score. Affected root prices
+are marked as censored. Only the optional envelope prices are preserved.
+
+For guided shared runs, `--proof-priority changed` gives newly introduced
+child covers priority in proof discovery. `shuffle` uses the same number
+of seeded control nominations. Comparison work comes from the proof
+allowance. All these options are experimental. Only verified proof
+receipts can establish global endpoints.
 
 ### Try contacts that cost more in isolation
 

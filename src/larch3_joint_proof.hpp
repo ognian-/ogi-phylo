@@ -1,10 +1,23 @@
 #pragma once
 
 #include <larch3/topology_certify.hpp>
+#include <ogi/io/json_writer.hpp>
 #include "topology_certify_verify.hpp"
 
 namespace matsen::larch3 {
 struct joint_guidance;
+
+enum class proof_priority : uint8_t { normal, changed, shuffle };
+
+struct proof_priority_stats {
+  const char* status{"not_started"};
+  uint64_t allowance{}, work{}, peak_bytes{}, previous_covers{}, current_covers{};
+  uint64_t added{}, removed{}, eligible{}, count{}, nominated{}, changed_nominated{};
+  uint64_t probe_cases{}, receipt_cases{};
+  // Both lists use node numbers from the current frozen Source.
+  uint64_t changed_nodes[32]{}, selected_nodes[32]{};
+  bool selected_changed[32]{};
+};
 
 struct joint_proof_request {
   const char* dir{};       // New private evidence directory.
@@ -25,6 +38,11 @@ struct joint_proof_request {
   const uint64_t* cut_mask{};
   size_t cut_words{}; // n/64 + 1, including the zero UA bit.
   bool prefer_literal{}; // On tied TOTAL, seed the search from W's per-site scores.
+  // For a fresh grammar proof only. The previous Source provides advisory
+  // priorities and is never a verifier input or an additional premise.
+  proof_priority priority{proof_priority::normal};
+  const char* previous_source{};
+  uint64_t previous_generation{}, priority_seed{};
 };
 
 struct joint_proof_result {
@@ -37,7 +55,12 @@ struct joint_proof_result {
   // prices, possibly revisiting a cut in a stronger parent scope.
   uint64_t grammar_cuts{}, grammar_cases{}, grammar_required{}, grammar_forbidden{}, grammar_excluded{};
   uint64_t grammar_work{}, grammar_receipt_cases{};
+  proof_priority_stats priority{};
 };
+
+// Allocations are released before the ordinary proof producer starts.
+bool select_proof_priority(const graph&, const joint_proof_request&, proof_priority_stats&, error&) noexcept;
+void proof_priority_fields(ogi::io::json_writer&, const joint_proof_request&, const joint_proof_result&) noexcept;
 
 // Invalid inputs or IO failures return false. A budget stop may leave an
 // unresolved receipt. Only verified replays contribute endpoints.

@@ -1,4 +1,4 @@
-#include "larch3_root.hpp"
+#include "larch3_root_access.hpp"
 #include "larch3_joint_rank.hpp"
 #include "larch3_root_sheaf.hpp"
 #include "larch3_exchange_io.hpp"
@@ -47,9 +47,11 @@ namespace io = ogi::io;
 namespace exchange_io = plateau::exchange_io;
 using plateau_detail::meter;
 
+} // namespace
+
 // Only the bounded language is pooled. Tip occurrences are always those
 // of the independently validated literal. Release donor graphs before DP.
-bool build(problem& p, const char* const* paths, size_t count) noexcept {
+bool build_root_grammar(problem& p, const char* const* paths, size_t count) noexcept {
   graph donors[input_limit-1];
   buffer<uint64_t> ids[input_limit-1];
   const graph* graphs[input_limit]{p.source.input};
@@ -65,8 +67,6 @@ bool build(problem& p, const char* const* paths, size_t count) noexcept {
   }
   return grammar(p, graphs, ranks, count);
 }
-
-} // namespace
 
 // Dirty partitions are exactly those with an enabled outgoing contact or
 // an unmarked edge to a dirty child. Marked edges that remain closed do
@@ -234,7 +234,7 @@ bool trace(problem& p, const expansion& x, const char* path) noexcept {
   j.end();
   if (p.cap.expand && !details(p, x, j)) return false;
   if (p.cap.neutral.mode != neutral_mode::off) {
-    if (!p.work.take(96+5*p.stats.neutral.count)) return false;
+    if (!p.work.take(96+5*p.stats.neutral.count+neutral_trace_work(p.stats.neutral))) return false;
     j.key("neutral").object();
     neutral_fields(j,p.stats.neutral);
     j.end();
@@ -282,7 +282,7 @@ bool run(const char* const* paths, size_t count, const char* output, const char*
       start = work.spent;
       return ok && work.take(0);
     };
-    if (!step(build(p, paths, count), stats.grammar_work)) return false;
+    if (!step(build_root_grammar(p, paths, count), stats.grammar_work)) return false;
     if (cap.forced) {
       if (!retain(p, layouts, links, log)) return false;
       if (stats.retention.skipped) return work.take(0);

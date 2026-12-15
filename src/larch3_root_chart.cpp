@@ -1,4 +1,5 @@
 #include "larch3_root.hpp"
+#include "larch3_root_screen.hpp"
 
 #include <ogi/sort.hpp>
 
@@ -152,6 +153,7 @@ struct slot {
 struct solver {
   problem& p;
   expansion* extra{};
+  const buffer<uint8_t>* keep{};
   const bool exact{!extra && p.cap.forced};
   const uint64_t degree{extra ? extra->degree : exact ? p.cap.force_degree : p.cap.degree};
   const uint64_t product_limit{p.cap.max_products - (extra ? p.stats.products : 0)};
@@ -411,6 +413,7 @@ struct solver {
       const auto start = pool.size();
       for (size_t i = 0; i < alternatives.count; ++i) {
         const auto choice = p.alternatives[alternatives.begin + i];
+        if (keep && choice.mark != none && !(*keep)[choice.mark]) continue;
         if (extra && choice.mark != none && !extra->enabled[choice.mark]) continue;
         if (exact && choice.mark != none) {
           if (choice.mark >= p.allow.size() || p.allow[choice.mark] > 1)
@@ -584,6 +587,13 @@ bool chart(problem& p) noexcept {
       return p.invalid("invalid forced chart dimensions");
   } else if (p.cap.degree > 2) return p.invalid("root chart supports at most two contacts");
   solver dp{p};
+  return dp.run();
+}
+
+bool screened_chart(problem& p, const buffer<uint8_t>& keep) noexcept {
+  if (p.cap.forced || p.cap.degree > 2 || keep.size() != p.stats.marks)
+    return p.invalid("invalid optional root screen");
+  solver dp{p, nullptr, &keep};
   return dp.run();
 }
 

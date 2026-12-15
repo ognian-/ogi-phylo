@@ -1,4 +1,4 @@
-#include "larch3_root.hpp"
+#include "larch3_root_access.hpp"
 
 #include <ogi/sort.hpp>
 
@@ -236,6 +236,29 @@ bool frontier(problem& p, expansion& x, buffer<layout_node>& layouts, buffer<uin
     p.stats.total = winner.total;
     p.stats.ua = f.ua;
   }
+  return true;
+}
+
+// Only materialize the chosen chart row, using the same edge, support,
+// child span, leaf and UA checks as the expanded and forced-use charts.
+bool access_layout(problem& p, uint64_t id, buffer<layout_node>& layouts, buffer<uint64_t>& links) noexcept {
+  if (!p.work.take(1 + p.roots.size())) return false;
+  if (p.cap.forced || p.cap.degree != 2 || id >= p.rows.size() || p.allow.size() != p.stats.marks)
+    return p.invalid("invalid access traceback request");
+  const auto& row = p.rows[id];
+  bool root = false;
+  for (auto v : p.roots) root |= v == row.node;
+  if (!root || !degree(row) || degree(row) > 2 || row.total >= p.stats.baseline)
+    return p.invalid("access traceback requires a strict marked root");
+  const auto span = p.nodes[row.node].replies;
+  if (!fits(span, p.rows.size()) || id < span.begin || id - span.begin >= span.count)
+    return p.invalid("stale access traceback");
+  extractor f{p};
+  if (!f.price(row) || !f.emit(id) || !p.work.take(0)) return false;
+  ogi::swap(layouts, f.layout);
+  ogi::swap(links, f.links);
+  p.stats.total = row.total;
+  p.stats.ua = f.ua;
   return true;
 }
 

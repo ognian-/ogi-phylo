@@ -1,4 +1,4 @@
-#include "larch3_root.hpp"
+#include "larch3_root_access.hpp"
 
 #include <ogi/io/json_writer.hpp>
 
@@ -37,7 +37,9 @@ bool fits(row_span span, size_t size) noexcept {
 
 } // namespace
 
-bool lineage(problem& p) noexcept {
+bool lineage(problem& p) noexcept { return lineage(p, nullptr); }
+
+bool lineage(problem& p, buffer<lineage_id>* rules) noexcept {
   p.lineage.clear();
   const auto n = p.nodes.size(), m = p.alternatives.size();
   if (!n || !m || p.order.size() != n) return p.invalid("incomplete root lineage grammar");
@@ -104,6 +106,10 @@ bool lineage(problem& p) noexcept {
     nodes[v] = parent;
   }
   if (used != m) return p.invalid("incomplete root lineage catalog");
+  if (rules) {
+    if (!p.work.take(n) || !rules->resize(n, p.err)) return false;
+    for (size_t i = 0; i < n; ++i) (*rules)[i] = nodes[i].rule;
+  }
   if (!p.work.take(0)) return false;
   ogi::swap(p.lineage, ids);
   return true;
