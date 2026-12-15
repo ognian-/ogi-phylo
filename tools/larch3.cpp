@@ -2,6 +2,7 @@
 #include <larch3/larch3_grammar_union_trace.hpp>
 #include "../src/larch3_plateau_cli.hpp"
 #include "../src/larch3_joint.hpp"
+#include "../src/larch3_companion.hpp"
 #include <ogi/parse_decimal_u64.hpp>
 #include <larch3/save_native.hpp>
 #include <stdio.h>
@@ -89,6 +90,7 @@ int optimize_cli(int argc,char** argv) noexcept {
 }
 void usage(FILE* out) {
   fprintf(out, "usage: larch3 [--script PATH|-] [options]\n"
+    "       larch3 companions --help  minimum physical donor completion\n"
     "       larch3 joint --help       joint optimization and proof replay\n"
     "       larch3 optimize --help    native single-TREE drift and grammar optimization\n"
     "  --script-mode lines|submission  per-line execution (default) or one whole file\n"
@@ -498,6 +500,7 @@ bool run_submission(FILE* input, FILE* output, FILE* diagnostics,
 }
 }
 int main(int argc, char** argv) {
+  if (argc > 1 && !strcmp(argv[1], "companions")) return larch3::companions_main(argc, argv);
   if (argc > 1 && !strcmp(argv[1], "joint"))
     return larch3::joint_cli(argc, argv, ogi::io::descriptor_sink(ogi::io::standard_output),
                              ogi::io::descriptor_sink(ogi::io::standard_error));

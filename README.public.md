@@ -631,6 +631,63 @@ larch3 joint --shared-grammar --source A.pb --donor B.pb --donor C.pb \
   attempt can never publish a repair. Cache creation consumes work and
   can be skipped under tight limits.
 
+### Spend the remaining proof budget on the lower endpoint
+
+~~~sh
+larch3 joint --source A.pb --out discover --shared-grammar \
+  --rounds 16 --slice-jobs 1 --search-seconds 16 --seconds 420 \
+  --proof-candidates 0 --proof-work 20000000 --proof-total-work 65000000 \
+  --verify-total-work 120000000 --proof-compact --proof-reserve \
+  --proof-refresh --proof-discover
+~~~
+
+`--proof-discover` requires shared grammar, witness refresh and both
+lifetime work limits. Once the final witness has had its turn, an open
+verified interval can trigger at most two further proof attempts. The
+scheduler uses the previous block coverage, the current tree, the size
+of the problem and the first attempt's verified gain. A failed replay
+cannot replace an endpoint. Neither discovery pass affects the search.
+`--proof-discover-ordinary` added to the same command buys ordinary
+proofs as a control, including a different profile when affordable.
+
+In `RESULT.json`, `discovery_gain` is the net increase in the verified
+lower bound. `discovery_work` counts the scheduler's part of production.
+For the full cost, sum `work` and `verify_work` on the `discovery` proof
+events. These costs already appear in the lifetime meters.
+
+### Plan physical donors for one parent
+
+~~~sh
+cat > parent.txt <<'END'
+c2 2 2 2 1
+1 0
+1 0
+1 1
+1 1
+0 2 0
+1 0 1 0
+0 1 1 1
+END
+larch3 companions --input parent.txt --volume-extra 1
+~~~
+
+The header gives the slot, label, target and request counts. Each
+label lists a nonempty sorted set of installed values per slot, encoded
+as a count followed by the values. Each request gives a zero-based slot
+and a missing value. Each target lists a value per slot. In version
+`c2`, append a sorted label set to every request and target. A zero
+count allows any label. Version `c1` omits these sets entirely.
+
+The planner minimizes the number of donor vectors needed to expose
+the requests and make each target available at one eligible label.
+With `--volume-extra 0` it then minimizes the sum of the label-specific
+products of slot sizes at that count. With `1` it may use one more
+donor. The JSON contains local vectors, one label followed by one value
+per slot. The caller must materialize and check the corresponding trees.
+This operation makes no change to the DAG and supplies no parsimony
+certificate. Exit status 3 means no complete plan within the limits.
+Use `larch3 companions --help` for resource settings.
+
 ### Try contacts that cost more in isolation
 
 ~~~sh

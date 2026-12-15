@@ -28,6 +28,6 @@ bool prove_topology_multiblock(topology_bound_input, uint64_t singleton_floor,
                               const uint64_t* scores, topology_incumbent_kind witness,
                               memory_budget&, topology_bound_meter&, topology_multiblock_certificate&,
                               topology_multiblock_report&, error&,
-                              topology_width_candidates* = nullptr) noexcept;
+                              topology_width_candidates* = nullptr, bool seal_prefix = false) noexcept;
 
 } // namespace matsen

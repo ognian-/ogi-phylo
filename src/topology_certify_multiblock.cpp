@@ -42,6 +42,7 @@ struct partition_proof {
   topology_multiblock_certificate& proof;
   topology_multiblock_report& report;
   error& err;
+  bool seal_prefix{};
 
   bool chart(size_t index, uint64_t allowance, bool& limited) noexcept {
     auto& receipt = proof.blocks[index];
@@ -121,6 +122,13 @@ struct partition_proof {
         return fail(err, errc::overflow, index, "counted partition floor overflows");
       if (!proof.blocks.push({block, counted.rows.size(), counted.components, counted.connectors, 0, counted.lower}, err))
         return false;
+      // Each published row replaces a disjoint set of singleton credits.
+      // No cross-block splits or chart gains exist at this point. If the
+      // next block stops, this prefix is a complete proof in its own right.
+      if (seal_prefix) {
+        report.lower = report.connector_lower = report.split_lower = lower;
+        report.available = true;
+      }
       if (counted.components == 1 &&
           !append_topology_block_splits(index, block.count, counted, size_t(input.leaves), split_index, memory, work, err))
         return false;
@@ -186,7 +194,7 @@ bool prove_topology_multiblock(topology_bound_input input, uint64_t singleton_fl
                               const buffer<topology_projected_block>& supplied, const uint64_t* scores,
                               topology_incumbent_kind witness, memory_budget& memory, topology_bound_meter& work,
                               topology_multiblock_certificate& proof, topology_multiblock_report& report,
-                              error& err, topology_width_candidates* widths) noexcept {
+                              error& err, topology_width_candidates* widths, bool seal_prefix) noexcept {
   report = {};
   if (widths) *widths = topology_width_candidates{};
   report.witness = witness;
@@ -205,7 +213,7 @@ bool prove_topology_multiblock(topology_bound_input input, uint64_t singleton_fl
     }
     topology_multiblock_report candidate{};
     topology_multiblock_certificate receipt{memory};
-    partition_proof test{input, singleton_floor, scores, memory, work, receipt, candidate, err};
+    partition_proof test{input, singleton_floor, scores, memory, work, receipt, candidate, err, seal_prefix};
     finished = test.run(supplied.empty() ? proposed : supplied);
     const auto attempted = report.trials + 1;
     if (widths && supplied.empty() && candidate.available && candidate.lower >= singleton_floor) {

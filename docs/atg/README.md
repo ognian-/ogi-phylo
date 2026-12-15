@@ -3,6 +3,8 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**Intervention survival and complementary lower proofs** · [Integrated findings](survive_results.md) · [Native discovery](NATIVE-SURVIVE.md) · [d1–d10](survive_natural.md) · [Longer ordinary proofs](survive_long.md) · [Historical records](survive_record.md) · [Exploratory partitions](survive_probes.md) · [Survival forecasts](survive_predict.md) · [Fresh interventions](survive_actions.md) · [Physical donor planner](survive_native_companion.md) · [Ternary experiments](survive_companion.md)
+
 **Witness refresh and physical realization** · [Native implementation](NATIVE-REALIZE.md) · [Results and integrated experiment](realize_results.md) · [Natural trajectories](realize_natural.md) · [Independent receipts](realize_receipts.md) · [Structural guide reuse](realize_reguide.md) · [Incremental singleton pricing](realize_screen.md) · [Constructive donors](realize_trials.md) · [Physical interventions](realize_actions.md) · [Spectral forecasts](realize_geometry.md)
 
 **Longer runs and selective work** · [Native gates and compact proofs](NATIVE-FRONTIER.md) · [Repair decisions and signed temporal interventions](frontier_results.md) · [16-round natural trajectories](frontier_natural.md) · [Proof costs and compact replay](frontier_queue.md) · [Competing roots and retiring donors](frontier_trials.md)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "topology_certify_block_partition.hpp"
+#include "larch3_discovery.hpp"
 #include "topology_certify_complement.hpp"
 #include "topology_certify_continuation.hpp"
 #include "topology_certify_refinement.hpp"
@@ -72,6 +73,8 @@ struct topology_certify_combined {
   uint64_t shell_radius{};
   // Internal joint producer option. No effect on receipt format or replay.
   bool witness_only{};
+  lower_method method{lower_method::ordinary};
+  lower_feedback feedback{};
 
   explicit topology_certify_combined(memory_budget& m) noexcept
       : structure{m}, surplus{m}, weighted{m}, continuations{m}, complement_component_rows{m},

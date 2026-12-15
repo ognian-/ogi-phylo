@@ -346,7 +346,51 @@ class block_proposer {
         order_{memory, true}, remaining_{memory, true}, singles_{memory, true}, positions_{memory, true},
         projection_{size_t(input.leaves) + 1, memory} {}
 
-  bool run(const uint64_t* scores, buffer<topology_projected_block>& output) noexcept {
+  // Preserve the sorted order as winners are removed from the shortlist.
+  bool excess(const uint64_t* scores, size_t shortlist, size_t width,
+              buffer<topology_projected_block>& output) noexcept {
+    if (!inspect_sites(input_, scores, random_, facts_, work_, err_)) return false;
+    for (size_t i = 0; i < facts_.size(); ++i) {
+      if (!work_.take()) return false;
+      facts_[i].shuffle = 0; // excess, support, coordinate
+      if (facts_[i].headroom && !order_.push(i, err_)) return false;
+    }
+    const auto count = order_.size();
+    if (count < 2) return true;
+    order_context context{facts_, work_, seed_order::witness};
+    if (!ogi::controlled_fallible_sort_u64(order_.data(), count, by_seed, &context, {&work_, charge_swap}) ||
+        !projection_.prepare(work_, err_) || !work_.take(count) || !positions_.resize(count, err_)) return false;
+    auto& next = positions_;
+    for (size_t i = 0; i < count; ++i) next[i] = i + 1;
+    size_t first{};
+    while (first < count) {
+      if (!projection_.reset(work_)) return false;
+      topology_projected_block block{};
+      while (block.count < width && first < count && !projection_.saturated()) {
+        size_t* best{};
+        size_t gain{}, seen{};
+        for (auto* link = &first; *link < count && seen < shortlist; link = &next[*link], ++seen) {
+          const auto& c = facts_[order_[*link]];
+          size_t delta{};
+          if (!projection_.splits(input_.columns[c.site], work_, delta)) return false;
+          if (delta < c.floor || (best && delta - c.floor <= gain)) continue;
+          best = link;
+          gain = delta - c.floor;
+          if (!block.count) break; // all singleton seeds have zero gain
+        }
+        if (!best) break;
+        const auto site = facts_[order_[*best]].site;
+        if (!projection_.refine(input_.columns[site], work_, err_)) return false;
+        block.sites[block.count++] = site + 1;
+        *best = next[*best];
+      }
+      if (!block.count) return fail(err_, errc::invalid_graph, first, "empty excess block");
+      if (block.count > 1 && (!work_.take(block.count) || !output.push(block, err_))) return false;
+    }
+    return true;
+  }
+
+  bool run(const uint64_t* scores, buffer<topology_projected_block>& output, size_t cap) noexcept {
     if (!inspect_sites(input_, scores, random_, facts_, work_, err_)) return false;
     const auto count = facts_.size();
     if (count < 2) return true;
@@ -360,8 +404,9 @@ class block_proposer {
                                          {&work_, charge_swap})) return false;
     // Medium cohorts use the 400-column shortlist from the independent probe.
     // Larger cohorts spend proportionately less on repeated sparse row scans.
-    const size_t shortlist = input_.leaves > 16384 ? 32 : input_.leaves > 4096 ? 64
+    size_t shortlist = input_.leaves > 16384 ? 32 : input_.leaves > 4096 ? 64
                             : input_.leaves > 1024 ? 128 : 400;
+    if (cap && cap < shortlist) shortlist = cap;
     const bool polish = policy_.polish && input_.leaves <= 1024;
     for (const auto seed : order_) {
       if (!work_.take()) return false;
@@ -914,13 +959,26 @@ size_t topology_block_schedule_width(uint64_t schedule) noexcept {
 
 bool propose_topology_blocks(topology_bound_input input, uint64_t schedule, const uint64_t* scores,
                             memory_budget& memory, topology_bound_meter& work,
-                            buffer<topology_projected_block>& output, error& err) noexcept {
+                            buffer<topology_projected_block>& output, error& err, size_t cap) noexcept {
   output.clear();
   if (!input.leaves || input.leaves >= SIZE_MAX / 4 || (input.sites && !input.columns))
     return fail(err, errc::invalid_graph, 0, "invalid topology block projection extent");
   if (!work.take(0)) return false;
   block_proposer proposal{input, schedule, memory, work, err};
-  const bool ready = proposal.run(scores, output);
+  const bool ready = proposal.run(scores, output, cap);
+  if (!ready) output.clear();
+  return ready;
+}
+
+bool propose_excess_blocks(topology_bound_input input, const uint64_t* scores, size_t shortlist,
+                           size_t width, memory_budget& memory, topology_bound_meter& work,
+                           buffer<topology_projected_block>& output, error& err) noexcept {
+  output.clear();
+  if (!scores || !shortlist || width < 2 || width > topology_projected_block::capacity ||
+      !input.leaves || input.leaves >= SIZE_MAX / 4 || (input.sites && !input.columns))
+    return fail(err, errc::invalid_graph, 0, "invalid excess block proposal");
+  block_proposer proposal{input, 0, memory, work, err};
+  const auto ready = proposal.excess(scores, shortlist, width, output);
   if (!ready) output.clear();
   return ready;
 }

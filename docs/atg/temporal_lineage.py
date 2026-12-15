@@ -227,6 +227,13 @@ def table_writer(stack, folder, run_id, settings):
         schema["events"] += (
             " compact_cover cover_credit omitted_cutoffs omitted_clauses omitted_weights"
         )
+    if settings.get("proof_discover"):
+        schema["runs"] += """ proof_discover proof_discover_ordinary proof_discoveries
+            verified_discoveries discovery_gain discovery_work"""
+        schema[
+            "events"
+        ] += """ discovery_method discovery_work discovery_ns basis_blocks proposed_blocks
+            block_shortlist block_width lower_gain upper_gain"""
     if settings.get("proof_refresh"):
         schema["runs"] += " proof_refresh proof_refreshes verified_refreshes"
         schema["events"] += " refresh previous_lower_proof"
@@ -2546,6 +2553,8 @@ def extract(run, result, receipt, emit):
     names = set()
     lower_source = None
     floor = upper = None
+    discoveries = verified_discoveries = discovery_gain = discovery_work = 0
+    production = verification = 0
     refreshes = verified_refreshes = kept_guides = refreshed_guides = 0
     guide_origin = None
 
@@ -2577,6 +2586,19 @@ def extract(run, result, receipt, emit):
             e.update(seq=seq, parent=parent.get("snapshot"))
             if routed:
                 routed.visit(e, searches, parent)
+            if discoveries:
+                require(
+                    event == "proof" and e["reason"] == "discovery",
+                    "nonterminal discovery",
+                )
+            if (
+                settings.get("proof_discover")
+                and event == "proof"
+                and e["reason"] not in {"prior", "g4"}
+            ):
+                production += e["work"] + e["guide_work"]
+                verification += e["verify_work"]
+                matches(e, fresh_proof_work=production, fresh_verify_work=verification)
             if event == "proof" and (
                 settings.get("proof_refresh") or settings.get("proof_keep_guide")
             ):
@@ -2604,6 +2626,58 @@ def extract(run, result, receipt, emit):
                             guide_method="structure",
                             guide_origin=guide_origin,
                         )
+                if e["reason"] == "discovery":
+                    discoveries += 1
+                    require(
+                        settings.get("proof_discover")
+                        and discoveries <= 2
+                        and floor is not None
+                        and upper is not None
+                        and floor < upper
+                        and upper <= profiles[e["candidate"]]["total"]
+                        and e["previous_lower_proof"] == lower_source
+                        and e["discovery_method"]
+                        in {
+                            "ordinary",
+                            "cover",
+                            "witness_blocks",
+                            "support_blocks",
+                            "complement",
+                        }
+                        and (
+                            not settings["proof_discover_ordinary"]
+                            or e["discovery_method"] == "ordinary"
+                        )
+                        and 0
+                        < e["discovery_work"]
+                        <= e["work"]
+                        <= e["proof_allowance"]
+                        <= settings["proof_work"]
+                        and e["verify_work"]
+                        <= e["verify_allowance"]
+                        <= settings["verify_work"]
+                        and not e.get("production_reserve")
+                        and not e.get("verification_reserve"),
+                        "invalid terminal proof discovery",
+                    )
+                    matches(e, refresh=False, guided=False, guide_work=0)
+                    require(
+                        0 <= e.get("discovery_ns", 0) <= e["production_ns"],
+                        "discovery timing",
+                    )
+                    if e["discovery_method"] != "ordinary":
+                        require(
+                            "proof_priority" not in e and not e.get("grammar_work"),
+                            "focused proof paid for grammar cuts",
+                        )
+                    if e["verified"]:
+                        verified_discoveries += 1
+                    gain = (
+                        max(0, (e["lower_bound"] or 0) - floor) if e["verified"] else 0
+                    )
+                    matches(e, lower_gain=gain)
+                    discovery_gain += gain
+                    discovery_work += e["discovery_work"]
                 if e.get("refresh"):
                     refreshes += 1
                     profile = profiles[e["candidate"]]
@@ -2943,6 +3017,22 @@ def extract(run, result, receipt, emit):
     )
     if routed:
         routed.check(result)
+    if settings.get("proof_discover"):
+        require(
+            settings.get("proof_refresh")
+            and production <= settings["proof_total_work"]
+            and verification <= settings["verify_total_work"],
+            "invalid discovery budget",
+        )
+        matches(
+            result,
+            proof_discoveries=discoveries,
+            verified_discoveries=verified_discoveries,
+            discovery_gain=discovery_gain,
+            discovery_work=discovery_work,
+            fresh_proof_work=production,
+            fresh_verify_work=verification,
+        )
     if settings.get("proof_refresh"):
         matches(
             result, proof_refreshes=refreshes, verified_refreshes=verified_refreshes

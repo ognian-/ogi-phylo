@@ -1,6 +1,7 @@
 #pragma once
 
 #include <larch3/topology_certify.hpp>
+#include "larch3_discovery.hpp"
 #include <ogi/io/json_writer.hpp>
 #include "topology_certify_verify.hpp"
 #include "topology_certify_reprice.hpp"
@@ -48,6 +49,7 @@ struct joint_proof_request {
   const char* previous_source{};
   uint64_t previous_generation{}, priority_seed{};
   uint64_t production_remaining{UINT64_MAX}; // Lifetime work available to production and guidance.
+  lower_method method{lower_method::ordinary};
   bool compact{}; // Emit an independently sufficient full-domain cover when available.
   bool refresh{}; // Fresh W only. Stop after the distinct floor and literal checks.
   bool keep_guide{}; // On compact full proofs, rank moves using pre-omission evidence.
@@ -56,6 +58,7 @@ struct joint_proof_request {
 
 struct joint_proof_result {
   topology_receipt_verification replay{};
+  lower_feedback feedback{};
   uint64_t production_work{}, production_peak{}, guide_work{}, guide_peak{};
   uint64_t production_ns{}, verification_ns{}, guidance_ns{};
   bool guided{};

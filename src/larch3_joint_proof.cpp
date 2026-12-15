@@ -338,6 +338,7 @@ struct proof_cycle {
     topology_certify_combined combined{scratch};
     combined.prefer_literal = request.prefer_literal;
     combined.witness_only = request.refresh;
+    combined.method = request.method;
     topology_grammar_pricing grammar{scratch};
     if (price_grammar) {
       if (obligations) {
@@ -360,6 +361,10 @@ struct proof_cycle {
     result.production_work = work.used + priority.work;
     if (report.bracket.peak_bytes > result.production_peak) result.production_peak = report.bracket.peak_bytes;
     if (!accepted) return false;
+    result.feedback = combined.feedback;
+    result.feedback.leaves = report.bracket.leaves;
+    result.feedback.cover_won = report.lower_phase == topology_certify_phase::blocks;
+    if (request.method == lower_method::ordinary) result.feedback.blocks = proof.multiblock.blocks.size();
     topology_certify_combined direct{scratch};
     const auto original_cover = report.bracket.cover_floor;
     const auto original_complete = report.bracket.cover_complete;

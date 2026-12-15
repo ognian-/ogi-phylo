@@ -7,6 +7,7 @@
 #include <ogi/parse_decimal_u64.hpp>
 #include "../src/larch3_plateau_cli.hpp"
 #include "../src/larch3_joint.hpp"
+#include "../src/larch3_companion.hpp"
 #include <larch3/larch3_workspace.hpp>
 
 namespace {
@@ -21,6 +22,7 @@ using ogi::string_view;
 
 constexpr char usage[]{
   "usage: larch3 [--script PATH|-] [--script-mode lines|submission] [--check|--stay]\n"
+  "       larch3 companions --help  minimum physical donor completion\n"
   "       larch3 joint --help       joint optimization and proof replay\n"
   "       larch3 optimize --help\n"
   "  --check  Validate a named submission without running commands.\n"
@@ -178,6 +180,7 @@ bool open_script(const char* path,io::owned_readonly_file& file,int& descriptor,
 int main(int argc,char** argv) {
   const auto direct_output=io::descriptor_sink(io::standard_output);
   const auto diagnostics=io::descriptor_sink(io::standard_error);
+  if(argc>1&&string_view{argv[1]}=="companions") return larch3::companions_main(argc, argv);
   if(argc>1&&string_view{argv[1]}=="joint")return larch3::joint_cli(argc,argv,direct_output,diagnostics);
   if(argc>1&&string_view{argv[1]}=="optimize")return optimize(argc,argv,direct_output,diagnostics);
   script_options options{};

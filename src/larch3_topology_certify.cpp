@@ -136,7 +136,8 @@ struct certification_run {
   bool multiblock(const buffer<topology_projected_block>& supplied, const uint64_t* scores,
                   topology_incumbent_kind witness, topology_width_candidates* widths) noexcept {
     const auto complete = prove_topology_multiblock(input, report.bracket.distinct_floor, supplied, scores, witness,
-                                                    memory, work, proof.multiblock, report.multiblock, err, widths);
+                                                    memory, work, proof.multiblock, report.multiblock, err, widths,
+                                                    proof.combined && proof.combined->method == lower_method::witness_blocks);
     if (report.multiblock.available && !seal_lower(report.multiblock.lower)) return false;
     return complete;
   }
@@ -539,11 +540,75 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
     if (report.target_available) report.target = bracket.upper_bound - 1;
     if (!run.seal_lower(bracket.lower_bound)) return finish(false);
     if (bracket.globally_optimal) return finish_optimum();
+    if (combined) combined->feedback.intake = work.used;
     // A refresh carries the checked TREE and the observation census only.
     // Stop before any grammar probes, score chart or stronger lower search.
     if (combined && combined->witness_only && !plan_path) return finish(true);
   }
   if (!gather_columns(*graph, names, columns, entries, memory, deviations, work, err)) return finish(false);
+
+  // Discovery buys one different proof from scratch. In particular, the
+  // incumbent lower never becomes a cutoff premise. The ordinary verifier
+  // reconstructs all unlisted singleton columns, blocks and global credits.
+  if (combined && combined->method != lower_method::ordinary && !plan_path && tree) {
+    auto& feedback = combined->feedback;
+    if (combined->method == lower_method::cover) {
+      if (!run.phase(topology_certify_phase::blocks, work.limit, [&]() noexcept {
+            return run.all_mixed({});
+          })) return finish(false);
+    } else if (combined->method == lower_method::complement) {
+      // The large-panel default tries cut 3 first. Give the alternate
+      // genome-preserving projection first use of the available work.
+      if (!run.phase(topology_certify_phase::partition, run.share(2), [&]() noexcept {
+            return run.automatic_partition(4);
+          })) return finish(false);
+      if (!bracket.globally_optimal && combined->complement_components_sealed &&
+          !run.automatic_shells()) return finish(false);
+    } else if (combined->method == lower_method::witness_blocks) {
+      // Price only the columns where W pays more than the intrinsic
+      // floor. All remaining columns keep their singleton credit.
+      buffer<topology_projected_block> blocks{memory, true};
+      buffer<uint64_t> scores{memory, true};
+      const bool wide = bracket.active_sites > 3000 || bracket.leaves > 512;
+      feedback.shortlist = wide ? 24 : 128;
+      feedback.width = wide ? 8 : 12;
+      if (!run.phase(topology_certify_phase::multiblock, work.limit, [&]() noexcept {
+            if (!score_topology_block_literal(*tree, bracket.upper_bound, memory, work, scores, err) ||
+                !propose_excess_blocks(run.input, scores.data(), feedback.shortlist, feedback.width,
+                                       memory, work, blocks, err)) return false;
+            feedback.blocks = blocks.size();
+            return blocks.empty() || run.multiblock(blocks, scores.data(), topology_incumbent_kind::witness, nullptr);
+          })) return finish(false);
+    } else {
+      // A low-budget run can spend the entire multiblock slice proposing
+      // the first partition. Limit sampled columns using the measured
+      // sparse input size, then send disjoint blocks straight to the
+      // structural checker. The proposer supplies no lower credit itself.
+      buffer<topology_projected_block> blocks{memory, true};
+      feedback.width = topology_block_schedule_width(1);
+      if (!run.phase(topology_certify_phase::multiblock, run.share(3), [&]() noexcept {
+            const auto debit = __uint128_t{entries} * 2 + __uint128_t{bracket.active_sites} * 10 + 1;
+            const auto count = (work.limit - work.used) / debit;
+            feedback.shortlist = count > 128 ? 128 : count ? uint64_t(count) : 1;
+            return propose_topology_blocks(run.input, 1, nullptr, memory, work,
+                                           blocks, err, feedback.shortlist);
+          })) return finish(false);
+      feedback.blocks = blocks.size();
+      // A stopped proposal leaves the empty (singleton) partition.
+      // Keep time for the integer surplus after structural checks.
+      const auto remaining = work.limit - work.used;
+      if (!run.phase(topology_certify_phase::structure, remaining - remaining / 5, [&]() noexcept {
+            const auto done = build_certification_structure(run.input, plan, blocks, memory, work, *combined, err);
+            return (!combined->structure_sealed || run.seal_lower(combined->structure.intrinsic)) && done;
+          })) return finish(false);
+      if (!bracket.globally_optimal && combined->structure_sealed &&
+          !run.phase(topology_certify_phase::surplus, work.limit, [&]() noexcept {
+            const auto done = solve_certification_surplus(memory, work, *combined, err);
+            return (!combined->surplus_sealed || run.seal_lower(combined->surplus.report.lower)) && done;
+          })) return finish(false);
+    }
+    return bracket.globally_optimal ? finish_optimum() : finish(true);
+  }
 
   const bool small = bracket.leaves < 2048;
   const bool automatic = combined && (!plan.version || plan.discover);

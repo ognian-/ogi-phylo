@@ -224,6 +224,7 @@ add_library(larch3_runtime STATIC
   src/larch3_root_modes.cpp
   src/larch3_root_grammar.cpp
   src/larch3_root_repair.cpp
+  src/larch3_companion.cpp
   src/larch3_joint.cpp
   src/larch3_joint_guidance.cpp
   src/larch3_joint_profile.cpp
@@ -396,6 +397,12 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_Realize COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/realize.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_Realize PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_Discover COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/discover.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_Discover PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_Companion COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/companion.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_Companion PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_JointRoot COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/joint_root.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_JointRoot PROPERTIES TIMEOUT 120)

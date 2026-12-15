@@ -142,6 +142,8 @@ constexpr char usage[]{
     "  --proof-reserve       hold work for a final shared proof (requires both totals and rounds)\n"
     "  --proof-compact       use a sufficient unconditional cover for eligible shared proofs\n"
     "  --proof-refresh       verify improved shared witnesses separately from lower discovery\n"
+    "  --proof-discover      reinvest remaining shared work in lower proofs (refresh, both totals)\n"
+    "  --proof-discover-ordinary  use the ordinary producer for discovery (control)\n"
     "  --proof-keep-guide    keep pre-compaction ranking hints (requires guided --proof-compact)\n"
     "  --proof-refresh-guide reprice structural hints on each new witness (guided --proof-refresh)\n"
     "  --proof-candidates N  extra distinct profiles for proof search (0 to 6, default 1)\n"
@@ -161,6 +163,7 @@ struct settings {
   uint64_t seconds{300}, memory{4096}, rounds{2}, search{120}, spr{};
   uint64_t proof_work{12'000'000'000}, verify_work{120'000'000'000}, candidates{1};
   uint64_t proof_total_work{UINT64_MAX}, verify_total_work{UINT64_MAX};
+  bool proof_discover{}, proof_discover_ordinary{};
   bool proof_reserve{}, proof_compact{}, proof_refresh{}, proof_keep_guide{}, proof_refresh_guide{};
   bool metered_proofs() const noexcept {
     return proof_total_work != UINT64_MAX || verify_total_work != UINT64_MAX;
@@ -401,6 +404,8 @@ struct settings {
       if (opt == "--proof-reserve" && !proof_reserve) { proof_reserve = true; continue; }
       if (opt == "--proof-compact" && !proof_compact) { proof_compact = true; continue; }
       if (opt == "--proof-refresh" && !proof_refresh) { proof_refresh = true; continue; }
+      if (opt == "--proof-discover" && !proof_discover) { proof_discover = true; continue; }
+      if (opt == "--proof-discover-ordinary" && !proof_discover_ordinary) { proof_discover_ordinary = true; continue; }
       if (opt == "--proof-keep-guide" && !proof_keep_guide) { proof_keep_guide = true; continue; }
       if (opt == "--proof-refresh-guide" && !proof_refresh_guide) { proof_refresh_guide = true; continue; }
       if (opt == "--access-screen" && !access_screen) { access_screen = true; continue; }
@@ -467,6 +472,9 @@ struct settings {
     if (((proof_compact || proof_refresh) && !shared) ||
         (proof_keep_guide && (!proof_compact || unguided)) ||
         (proof_refresh_guide && (!proof_refresh || unguided))) return false;
+    if ((proof_discover_ordinary && !proof_discover) ||
+        (proof_discover && (!proof_refresh || proof_total_work == UINT64_MAX ||
+                            verify_total_work == UINT64_MAX))) return false;
     if (proof_reserve && (!shared || !rounds || proof_total_work == UINT64_MAX ||
                           verify_total_work == UINT64_MAX)) return false;
     for (const auto& o : options) if (&o.value == &repair.additions) repair.expand = o.seen;
@@ -814,6 +822,9 @@ struct controller {
   uint64_t start{}, deadline{}, proof_budget{};
   uint64_t fresh_proof_work{}, fresh_verify_work{}, proof_skips{};
   uint64_t proof_deferrals{}, predicted_replay{};
+  lower_feedback basis{};
+  size_t basis_owner{SIZE_MAX};
+  uint64_t proof_discoveries{}, verified_discoveries{}, discovery_gain{}, discovery_work{};
   uint64_t proof_refreshes{}, verified_refreshes{}, kept_guides{};
   uint64_t refreshed_guides{}, refresh_cost{1}, refresh_replay{1};
   uint8_t storage[16384]{};
@@ -966,15 +977,18 @@ struct controller {
 
   // Give verification its own clock window, adjusting to the most recent
   // completed replay. A bounded attempt cannot replace a sealed endpoint.
-  bool prove(size_t id, const char* reason, uint64_t distance = 0, const char* prior = nullptr) noexcept {
-    if (!left()) return true;
+  bool prove(size_t id, const char* reason, uint64_t distance = 0, const char* prior = nullptr,
+             const lower_probe* probe = nullptr) noexcept {
+    // A scheduled probe already spent selection work. Even if the
+    // deadline passed, record its debit as an unresolved attempt.
+    if (!probe && !left()) return true;
     // Imported evidence has its own replay contract. A new search literal
     // can still be checked after exhaustion, but cannot update the bracket.
     const bool metered = !prior && options.metered_proofs();
-    const bool final_pass = string_view{reason} == "final";
+    const bool final_pass = probe || string_view{reason} == "final";
     // Keep the earlier independently replayed lower. The new receipt
     // must establish this literal's upper from scratch on the same basis.
-    const bool refresh = !prior && options.proof_refresh && id == best && bounds.have_lower &&
+    const bool refresh = !probe && !prior && options.proof_refresh && id == best && bounds.have_lower &&
                          (!bounds.have_upper || pool[id].profile.total < bounds.upper);
     auto production_left = options.proof_total_work - fresh_proof_work;
     auto replay_left = options.verify_total_work - fresh_verify_work;
@@ -1029,7 +1043,8 @@ struct controller {
     req.work = options.proof_work;
     req.verify_work = options.verify_work;
     req.bytes = proof_budget;
-    req.guide_work = refresh && !options.proof_refresh_guide ? 0 : 2'000'000'000;
+    if (probe) req.method = probe->method;
+    req.guide_work = probe || (refresh && !options.proof_refresh_guide) ? 0 : 2'000'000'000;
     req.refresh = refresh;
     req.compact = !prior && !refresh && options.proof_compact;
     req.keep_guide = req.compact && options.proof_keep_guide;
@@ -1054,7 +1069,7 @@ struct controller {
     } else {
       req.source = snapshot[0] ? grammar_source : pool[0].file;
       req.prefer_literal = snapshot[0] != 0;
-      req.grammar = snapshot[0] && !options.unguided && !refresh;
+      req.grammar = snapshot[0] && !options.unguided && !refresh && req.method == lower_method::ordinary;
       req.grammar_epoch = epoch;
       req.grammar_generation = committed.generation;
       if (req.grammar && options.priority_mode) {
@@ -1091,7 +1106,15 @@ struct controller {
                          searches < options.rounds && (!refresh || options.proof_refresh_guide);
     if (propose && options.proof_refresh_guide) req.guide_cache = &guide_cache;
     if (propose || refresh) guide_owner = SIZE_MAX;
+    // Planning is a debit inside this call, including an unresolved
+    // producer or replay. Restore the gross allowance for the ledger.
+    if (probe) req.work -= probe->selection;
     if (!run_joint_proof(req, propose ? &guide : nullptr, proof, err)) return false;
+    if (probe) {
+      req.work += probe->selection;
+      proof.production_work += probe->selection;
+      proof.production_ns += probe->selection_ns;
+    }
     const auto& v = proof.replay;
     if (metered) {
       if (proof.production_work > req.work || proof.guide_work > production_left - proof.production_work ||
@@ -1162,6 +1185,16 @@ struct controller {
     const auto raised = before.have_lower && bounds.lower > before.lower ? bounds.lower-before.lower : 0;
     const auto reduced = before.have_upper && bounds.upper < before.upper ? before.upper-bounds.upper : 0;
     if (!prior) last_gain = raised;
+    if (probe) {
+      ++proof_discoveries;
+      verified_discoveries += verified;
+      discovery_gain += raised;
+      discovery_work += probe->selection;
+    } else if (options.proof_discover && !prior && !refresh && verified && v.lower_available &&
+               (basis_owner == SIZE_MAX || raised)) {
+      basis = proof.feedback;
+      basis_owner = id;
+    }
     json_writer j{log()};
     j.object().field("event", "proof").field("dir", dir.name).field("reason", reason)
       .field("verified", verified).field("stop", proof.stop).field("version", v.proof_version)
@@ -1180,6 +1213,14 @@ struct controller {
     if (options.proof_refresh && !prior) {
       j.field("refresh", refresh);
       if (refresh) j.field("previous_lower_proof", label{"proof-", before.lower_id}.name);
+    }
+    if (probe) {
+      const auto& f = proof.feedback;
+      j.field("discovery_method", lower_method_name(probe->method)).field("discovery_work", probe->selection)
+       .field("discovery_ns", probe->selection_ns)
+       .field("previous_lower_proof", label{"proof-", before.lower_id}.name)
+       .field("basis_blocks", basis.blocks).field("proposed_blocks", f.blocks)
+       .field("block_shortlist", f.shortlist).field("block_width", f.width);
     }
     if (options.proof_keep_guide && !prior) j.field("kept_guide", proof.kept_guide);
     if (options.proof_refresh_guide && !prior) {
@@ -2253,6 +2294,73 @@ struct controller {
            pool[best].profile.total < committed.total;
   }
 
+  // Only after the writer and final witness have had their opportunity.
+  // Never combine credits from two partitions. Admission takes the maximum
+  // of independently replayed complete-domain bounds.
+  bool discover_lower() noexcept {
+    if (!bounds.have_lower || !bounds.have_upper || pool[best].profile.total < bounds.upper) return true;
+    lower_method first = lower_method::ordinary;
+    for (unsigned round = 0; round < 2 && left() && !bounds.closed(); ++round) {
+      const auto allowance = smaller(options.proof_work, options.proof_total_work - fresh_proof_work);
+      const auto verify = smaller(options.verify_work, options.verify_total_work - fresh_verify_work);
+      // A smaller allowance than the last observed intake cannot reliably
+      // pay even for the common witness and census. Do not retry a stop.
+      if (allowance < 2 || allowance - 1 <= basis.intake || !verify || (round && !verified_discoveries)) break;
+      const auto began = clock_ns();
+      lower_probe probe{};
+      size_t id = best;
+      probe.selection = 1;
+      if (!round) {
+        // A missing counted partition is evidence that the first proposal
+        // was too expensive. Concentrate work on W's excess columns. If a
+        // partition already sealed, try a changed witness or another width.
+        if (basis.leaves > 4096) first = lower_method::complement;
+        else if (!basis.blocks) first = lower_method::witness_blocks;
+        else if (basis_owner == best) first = lower_method::support_blocks;
+        probe.method = first;
+      } else {
+        // A witness partition that failed to lift the floor may have
+        // missed correlations with zero-excess columns. Give the complete
+        // conflict cover a turn unless it already won the ordinary proof.
+        if (first == lower_method::witness_blocks && !last_gain && !basis.cover_won)
+          probe.method = lower_method::cover;
+        else if (first == lower_method::support_blocks || first == lower_method::complement)
+          probe.method = lower_method::witness_blocks;
+        else
+          probe.method = lower_method::support_blocks;
+      }
+      if (options.proof_discover_ordinary) probe.method = lower_method::ordinary;
+      if (round && probe.method == lower_method::ordinary) {
+        // The ordinary control may buy a second distinct profile. Spend
+        // at most 1% on comparisons, never trusting a partial distance.
+        // Preserve the last intake estimate plus at least one unit of
+        // new work after paying for scheduling and witness comparison.
+        topology_bound_meter meter{smaller(allowance / 100, allowance - 2 - basis.intake)};
+        meter.deadline_ns = deadline;
+        for (size_t i = 0; i < pool.size() && meter.take(); ++i) {
+          const auto& c = pool[i];
+          if (i == best || !c.profile.tree || c.duplicate) continue;
+          if (c.profile.scores.size() > meter.limit - meter.used) break;
+          uint64_t distance{};
+          if (!joint_profile_distance(c.profile, pool[best].profile, meter, distance, err)) {
+            if (err.code != errc::resource_limit) return false;
+            err = {};
+            break;
+          }
+          if (distance > probe.distance) {
+            probe.distance = distance;
+            id = i;
+          }
+        }
+        probe.selection += meter.used;
+      }
+      const auto end = clock_ns();
+      if (began && end >= began) probe.selection_ns = end - began;
+      if (!prove(id, "discovery", probe.distance, nullptr, &probe)) return false;
+    }
+    return true;
+  }
+
   bool shared_run() noexcept {
     // A prior receipt can bring a better literal on exactly this basis.
     if (best != grammar_owner && best > options.donor_count && !pending &&
@@ -2330,6 +2438,7 @@ struct controller {
     const bool lag = options.proof_reserve && proof_refreshes > verified_refreshes &&
                      bounds.have_lower && (!bounds.have_upper || pool[best].profile.total < bounds.upper);
     if ((proof_deferrals || lag) && !bounds.closed() && !prove(best, "final")) return false;
+    if (options.proof_discover && !discover_lower()) return false;
     if (!left()) stop = "deadline";
     return true;
   }
@@ -2453,6 +2562,9 @@ struct controller {
     if (options.proof_reserve) j.field("proof_deferrals", proof_deferrals);
     if (options.proof_refresh)
       j.field("proof_refreshes", proof_refreshes).field("verified_refreshes", verified_refreshes);
+    if (options.proof_discover)
+      j.field("proof_discoveries", proof_discoveries).field("verified_discoveries", verified_discoveries)
+       .field("discovery_gain", discovery_gain).field("discovery_work", discovery_work);
     if (options.proof_keep_guide) j.field("kept_guides", kept_guides);
     if (options.proof_refresh_guide) j.field("refreshed_guides", refreshed_guides);
     digest(j, "observations_sha256", pool[0].profile.observations);
@@ -2505,6 +2617,8 @@ struct controller {
     if (options.proof_reserve) j.field("proof_reserve", true);
     if (options.proof_compact) j.field("proof_compact", true);
     if (options.proof_refresh) j.field("proof_refresh", true);
+    if (options.proof_discover) j.field("proof_discover", true)
+      .field("proof_discover_ordinary", options.proof_discover_ordinary);
     if (options.proof_keep_guide) j.field("proof_keep_guide", true);
     if (options.proof_refresh_guide) j.field("proof_refresh_guide", true);
     if (options.shared) j.field("request_work", options.request_work).field("recovery_work", options.recovery_work)
