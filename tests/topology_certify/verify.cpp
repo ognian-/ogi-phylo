@@ -1,6 +1,8 @@
 #include "../../src/larch3_topology_certify_response.hpp"
+#include "../../src/topology_certify_connector.hpp"
 #include "../../src/topology_certify_intake.hpp"
 #include "../../src/topology_certify_verify.hpp"
+#include "../../src/topology_certify_verify_internal.hpp"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -110,9 +112,60 @@ topology_receipt_verification replay(const graph& source, const graph* witness, 
   return result;
 }
 
+void required_steiner() {
+  const topology_bound_deviation change{0,2};
+  topology_bound_column columns[8]{};
+  for (auto& site : columns) site = {&change,1,1};
+  topology_bound_meter work{cap};
+  memory_budget memory{bytes_cap};
+  topology_connector_report report{};
+  error problem{};
+  const auto evaluate = [&](size_t sites, memory_budget& scratch, topology_bound_meter& meter) {
+    problem = {};
+    buffer<uint64_t> packing{scratch};
+    return topology_certify_detail::evaluate_topology_connectors(
+        {columns,sites,1},nullptr,scratch,meter,packing,report,true,problem);
+  };
+  CHECK(evaluate(8,memory,work) && report.steiner_complete && report.steiner_floor == 8);
+  topology_bound_meter short_job{work.used - 1};
+  CHECK(!evaluate(8,memory,short_job) && short_job.stop == topology_bound_stop::work_limit);
+  memory_budget tiny{2048}; // 4 subsets x 256 vertices x 4 bytes exceeds this limit.
+  CHECK(!evaluate(8,tiny,work) && problem.code == errc::resource_limit && report.packing_complete);
+  // A connected projection cannot have an exact Steiner transcript.
+  CHECK(evaluate(1,memory,work) && !report.steiner_complete && work.stop == topology_bound_stop::none);
+}
+
+void complementary_split() {
+  using namespace topology_receipt_detail;
+  // The complement is AB, AC and A. Its last two sites form a block.
+  // Omitting AB costs two at AB, displaying AB costs two at AC. The
+  // duplicate AB at site one has already been paid on the retained side.
+  const topology_bound_deviation ab[]{{0,2},{1,2}}, ac[]{{0,2},{2,2}};
+  const topology_bound_column columns[]{{ab,2,1},{ab,2,1},{ac,2,1},{ab,1,1}};
+  const uint8_t included[]{0,1,1,1};
+  const auto replay_case = [&](ogi::string_view arms, bool valid) {
+    memory_budget memory{bytes_cap};
+    topology_bound_meter work{cap};
+    error problem{};
+    frame proof{memory};
+    CHECK(proof.rows.push({row_kind::mixed,2,0,"available=1 lower=4"},problem));
+    CHECK(proof.rows.push({row_kind::block,2,0,
+                           "count=2 site1=3 site2=4 site3=0 site4=0 distinct=3 floor=2"},problem));
+    CHECK(proof.rows.push({row_kind::split_case,2,0,arms},problem));
+    legacy_scope got{memory};
+    CHECK(check_legacy(proof,{columns,4,3},included,2,true,6,3,memory,work,got,problem));
+    CHECK(got.complete == valid && got.lower == (valid ? 4u : 3u));
+  };
+  replay_case("site=2 required=0 target=6 omission_floor=4 presence_floor=4 lower=4",true);
+  replay_case("site=2 required=0 target=6 omission_floor=5 presence_floor=4 lower=4",false);
+  replay_case("site=2 required=0 target=6 omission_floor=4 presence_floor=5 lower=4",false);
+}
+
 } // namespace
 
 int main() {
+  required_steiner();
+  complementary_split();
   constexpr auto valid = topology_receipt_status::verified;
   constexpr auto invalid = topology_receipt_status::invalid;
   constexpr auto unresolved = topology_receipt_status::unresolved;

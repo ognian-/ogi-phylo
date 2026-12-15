@@ -1,8 +1,15 @@
 #pragma once
 
 #include "topology_certify_refinement.hpp"
+#include <larch3/topology_certify.hpp>
 
 namespace matsen::topology_certify_detail {
+
+// Exact Steiner pricing is optional during discovery. Replaying a receipt
+// that claims it requires a resource stop if the table cannot fit.
+bool evaluate_topology_connectors(topology_bound_input, const uint8_t* included, memory_budget&,
+                                  topology_bound_meter&, buffer<uint64_t>& packing,
+                                  topology_connector_report&, bool require_steiner, error&) noexcept;
 
 // Full original coordinates only. Produces a named binary topology in the
 // same postorder format as the refinement chart, without ancestral labels.

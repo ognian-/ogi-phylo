@@ -449,7 +449,8 @@ struct steiner_trace {
 // which each cell records a minimum connector tree through one vertex.
 bool small_steiner(topology_bound_input input, const uint8_t* included, const projected_rows& basis,
                    memory_budget& memory, topology_bound_meter& work,
-                   topology_connector_report& report, error& err, steiner_trace* trace = nullptr) noexcept {
+                   topology_connector_report& report, error& err, steiner_trace* trace = nullptr,
+                   bool require_steiner = false) noexcept {
   constexpr size_t vertex_limit = 4096, cell_limit = 1u << 20;
   const auto terminals = basis.distinct.size();
   if (terminals > terminal_limit || (!trace && report.components <= 1)) return true;
@@ -472,7 +473,8 @@ bool small_steiner(topology_bound_input input, const uint8_t* included, const pr
   const auto subsets = size_t{1} << terminals;
   if (vertices > cell_limit / subsets) return true;
   const auto cells = subsets * vertices;
-  if (!trace && cells > (memory.limit() - memory.current()) / sizeof(uint32_t)) return true;
+  const bool optional = !trace && !require_steiner;
+  if (optional && cells > (memory.limit() - memory.current()) / sizeof(uint32_t)) return true;
 
   // Every proper split of a nonempty terminal subset chooses one of three
   // roles for each terminal. Remove the empty-side cases and divide by two
@@ -482,7 +484,7 @@ bool small_steiner(topology_bound_input input, const uint8_t* included, const pr
   const auto orientations = ternary - 2 * subsets + 1;
   const uint64_t projected_work = cells + terminals * axes_count + orientations +
       orientations / 2 * vertices + (subsets - 1) * vertices * (1 + 2 * axes_count);
-  if (projected_work > work.limit - work.used) return !trace || work.take(projected_work);
+  if (projected_work > work.limit - work.used) return optional || work.take(projected_work);
   buffer<uint32_t> costs{memory, true};
   if (!work.take(cells) || !costs.resize(cells, err)) return false;
   size_t terminal_vertices[terminal_limit]{};
@@ -593,6 +595,13 @@ bool prove_topology_connectors(topology_bound_input input, const uint8_t* includ
                                memory_budget& memory, topology_bound_meter& work,
                                buffer<uint64_t>& packing, topology_connector_report& report,
                                error& err) noexcept {
+  return topology_certify_detail::evaluate_topology_connectors(input, included, memory, work,
+                                                               packing, report, false, err);
+}
+
+bool topology_certify_detail::evaluate_topology_connectors(
+    topology_bound_input input, const uint8_t* included, memory_budget& memory, topology_bound_meter& work,
+    buffer<uint64_t>& packing, topology_connector_report& report, bool require_steiner, error& err) noexcept {
   report = {};
   packing.clear();
   projected_rows basis{memory};
@@ -623,7 +632,7 @@ bool prove_topology_connectors(topology_bound_input input, const uint8_t* includ
         !pack_isolates(basis, candidates, memory, work, packing, report, err)) return false;
   }
   report.packing_complete = true;
-  return small_steiner(input, included, basis, memory, work, report, err);
+  return small_steiner(input, included, basis, memory, work, report, err, nullptr, require_steiner);
 }
 
 } // namespace matsen

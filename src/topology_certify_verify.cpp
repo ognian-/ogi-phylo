@@ -3,6 +3,7 @@
 #include "topology_certify_attainment.hpp"
 #include "topology_certify_complement.hpp"
 #include "topology_certify_conflict.hpp"
+#include "topology_certify_connector.hpp"
 #include "topology_certify_intake.hpp"
 #include "topology_certify_shells.hpp"
 
@@ -577,7 +578,8 @@ struct verification_run {
       if (!got.available) continue;
       topology_connector_report checked{};
       buffer<uint64_t> packing{memory,true};
-      if (!prove_topology_connectors(input,i ? retained.data() : nullptr,memory,work,packing,checked,err))
+      if (!topology_certify_detail::evaluate_topology_connectors(input,i ? retained.data() : nullptr,
+          memory,work,packing,checked,got.steiner_complete,err))
         return error_result();
       if (!checked.available || got.genomes != checked.genomes ||
           (got.component_complete && (!checked.components_complete || got.components != checked.components)) ||

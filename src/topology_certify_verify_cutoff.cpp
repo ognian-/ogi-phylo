@@ -132,7 +132,18 @@ bool check_legacy(const frame& receipt, topology_bound_input input, const uint8_
       return fail(err,errc::malformed,i,"legacy topology round exceeds its checked floor");
   }
   verified.lower = report.lower;
-  if (verified.lower < wanted) {
+  if (verified.lower < wanted && !cases.empty()) {
+    // The branch repricer charges every active column. Make retained
+    // coordinates constant at the UA state so their cost is zero on both
+    // arms, preserving the original site numbers of all blocks and cuts.
+    buffer<topology_bound_column> projected{memory,true};
+    if (included) {
+      if (!work.take(input.sites) || !projected.resize(input.sites,err)) return false;
+      for (size_t i = 0; i < input.sites; ++i)
+        projected[i] = included[i] ? input.columns[i] :
+            topology_bound_column{nullptr,0,input.columns[i].reference_mask};
+      input.columns = projected.data();
+    }
     for (const auto& c : cases) {
       if (c.lower > wanted || c.required > pinned) continue;
       buffer<uint64_t> one{memory,true}, present{memory,true};
@@ -149,9 +160,6 @@ bool check_legacy(const frame& receipt, topology_bound_input input, const uint8_
         for (size_t i = 0; i < block.count; ++i) block.sites[i] = b.block.sites[i];
         if (!terms.push({block,b.floor},err)) return false;
       }
-      // The generic full-coordinate repricer cannot consume a complement
-      // alone. Do not mix residual columns into a legacy partition proof.
-      if (included) continue;
       const topology_reprice_input request{input,target,terms.data(),terms.size()};
       uint64_t off{}, on{};
       if (!price_topology_cutoff_scope(request,{verified.required.data(),size_t(c.required),one.data(),1},
