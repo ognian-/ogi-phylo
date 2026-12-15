@@ -1,4 +1,4 @@
-"""Export one shared `joint` run with --temporal, --retain or both.
+"""Export one shared `joint` run with --temporal, --retain or --route.
 
     python3 docs/atg/temporal_lineage.py RUN --out NEW_DIR [--replay FILE]
 
@@ -33,6 +33,21 @@ An explicit rank overrides predictive abstention. The admitted column
 requires an accepted, committed offer. Pending offers have no settled price.
 Horizon rows follow the realized path, including subsequent interventions.
 Root and retention features use distinct coordinates and model weights.
+
+For --retain-focus, models.tsv separates the retain_base direct weights
+from the retain history weights. Compare direct_rank and rank in rights.tsv.
+An alias matches the direct leader's first 12 features exactly. A bucket
+of one allows history to reorder the alias group. In retention.tsv,
+changed_top records a switch of the top-ranked mark even for a skipped
+or overridden action. Motion counts compare shared partner identities.
+
+For --route, route_work_limit covers all routing decisions,
+producer attempts, named requests and conditional queries. Events show
+the selected arm, the producer actually run, its allowance and any
+route_skip on an unchanged fork. Join the route event's id to route in
+subsequent events and calls. In calls, eligible indicates a verified
+strict improvement. A verified exchange tie has no admission. The route
+is recorded as observed, without rerunning the scheduling model.
 
 Reads the ledger sequentially and loads one detail file at a time. Checks
 commit transport pins, history, feature and decision consistency. If present,
@@ -114,10 +129,50 @@ RETAIN_TABLES = {
 }
 
 
-def table_writer(stack, folder, run_id, retain=False):
+FOCUS_FIELDS = """focus alias_work aliases overlap births losses moves flips
+    distinct intervention evidence"""
+FOCUS_TABLES = {
+    **RETAIN_TABLES,
+    "runs": RETAIN_TABLES["runs"] + " retain_focus retain_base",
+    "events": RETAIN_TABLES["events"] + " " + FOCUS_FIELDS,
+    "retention": RETAIN_TABLES["retention"]
+    + " "
+    + FOCUS_FIELDS
+    + " direct_leader leader changed_top",
+    "rights": RETAIN_TABLES["rights"]
+    + " direct effective bucket motion flips rises falls alias direct_rank",
+}
+ROUTE_FEATURES = """route_nodes route_edges route_sites route_total route_ua
+    route_gap route_donors route_gain route_loss route_better route_worse route_opposed"""
+PRODUCER_REFS = {
+    "root_repair": "root_request",
+    "retention": "retention",
+    "uphill": "uphill_request",
+    "exchange": "exchange_request",
+}
+
+
+def table_writer(stack, folder, run_id, retain=False, focus=False, routed=False):
     tables = {}
     folder.mkdir()
-    for name, fields in (RETAIN_TABLES if retain else TABLES).items():
+    schema = FOCUS_TABLES if focus else RETAIN_TABLES if retain else TABLES
+    if routed:
+        schema = dict(schema)
+        schema["runs"] += """ route route_model route_work_limit routes route_work
+            route_remaining decision_work uphill_calls uphill_work exchange_calls exchange_work
+            uphill uphill_panel uphill_order uphill_source uphill_trials uphill_close"""
+        schema[
+            "events"
+        ] += f""" policy selected producer route budget allowance contested
+            can_retain estimate previous_cost searches incumbent complete admissible
+            uphill_request exchange_request {ROUTE_FEATURES}"""
+        schema["snapshots"] += " uphill_request exchange_request"
+        schema["calls"] += """ route allowance producer complete admitted panel
+            panel_work price_work seed_work rank_work layout_work
+            anchor debit gain closure_stop closure_selected closure_total closure_work"""
+        if retain:
+            schema["retention"] += " route allowance"
+    for name, fields in schema.items():
         stream = stack.enter_context(
             (folder / f"{name}.tsv").open("x", encoding="utf-8", newline="")
         )
@@ -404,6 +459,28 @@ def decision(trace, contacts, model):
     return i
 
 
+def expansion_summary(call, x):
+    call.update(
+        expansion_stop=x["stop"],
+        expansion_chart_work=x["chart_work"],
+        **{
+            k: x[k]
+            for k in (
+                "seeds",
+                "neighbors",
+                "added",
+                "pivot",
+                "supports",
+                "order",
+                "selection_work",
+                "mode_work",
+                "index_work",
+                "frontier_work",
+            )
+        },
+    )
+
+
 def inspect_trace(e, trace, call, settings, emit):
     """Recover both contenders, including rejected offers and exact fallback."""
     for k in ("scope", "baseline", "winner", "exact_row", "truncated", "temporal"):
@@ -430,25 +507,7 @@ def inspect_trace(e, trace, call, settings, emit):
             seeds=len(x["seed_ids"]),
             neighbors=len(x["menu"]),
         )
-        call.update(
-            expansion_stop=x["stop"],
-            expansion_chart_work=x["chart_work"],
-            **{
-                k: x[k]
-                for k in (
-                    "seeds",
-                    "neighbors",
-                    "added",
-                    "pivot",
-                    "supports",
-                    "order",
-                    "selection_work",
-                    "mode_work",
-                    "index_work",
-                    "frontier_work",
-                )
-            },
-        )
+        expansion_summary(call, x)
     complete = x.get("stop") == "complete"
     seeds = set(x.get("seed_ids", []))
     menu = {q["id"]: (rank, q) for rank, q in enumerate(x.get("menu", []), 1)}
@@ -635,7 +694,7 @@ def retention_pairs(trace, rows, name, emit):
     return prices
 
 
-def retention_signals(trace, rows, prices, previous, weights):
+def retention_signals(trace, rows, prices, previous, weights, focused=False):
     """Align the two endpoints by lineage and check all 28 retention features."""
     ceiling = 10**7
     base, tick = trace["baseline"], trace["tick"]
@@ -661,6 +720,7 @@ def retention_signals(trace, rows, prices, previous, weights):
         effects = []
         old = [0] * 6
         shared = drift = stable = 0
+        rises = falls = flips = 0
         for j, both in prices[i].items():
             own, other = r["single"], rows[j]["single"]
             z = (own + other - base - both, own - both, other - both)
@@ -675,6 +735,11 @@ def retention_signals(trace, rows, prices, previous, weights):
             delta = sum(abs(x - y) for x, y in zip(z, past[partner]))
             drift += delta
             stable += delta == 0
+            if focused:
+                before, after = past[partner][0], z[0]
+                rises += after > before
+                falls += after < before
+                flips += after * before < 0
             for n, v in enumerate(past[partner]):
                 old[2 * n + (v < 0)] += abs(v)
         up = [d for d in effects if d > 0]
@@ -715,6 +780,8 @@ def retention_signals(trace, rows, prices, previous, weights):
             + mean(f[26] - f[27], f[14] + f[16])
         )
         matches(r, features=f, value=value, temporal=temporal)
+        if focused:
+            matches(r, motion=shared - stable, rises=rises, falls=falls, flips=flips)
         r.update(zip(FEATURES.split(), f))
         r["ambiguous"] = key not in unique
         if key in unique:
@@ -729,6 +796,51 @@ def retention_signals(trace, rows, prices, previous, weights):
     return current
 
 
+def check_focus(c, rows, weights, priority):
+    """Rebuild the direct tie class and check the gate before intervention."""
+    for r in rows.values():
+        direct = sum(w * v for w, v in zip(weights, [1, *r["features"]]))
+        matches(r, direct=direct)
+    eligible = sorted((r for r in rows.values() if r["eligible"]), key=priority)
+    for rank, r in enumerate(eligible):
+        r["direct_rank"] = rank
+    c["direct_leader"] = eligible[0]["mark"] if eligible else None
+    group = [r for r in eligible if r["features"][:12] == eligible[0]["features"][:12]]
+    distinct = len({tuple(r["features"][12:]) for r in group}) > 1
+    moves = sum(r["rises"] + r["falls"] for r in group)
+    flips = sum(r["flips"] for r in group)
+    if not distinct:
+        evidence = "none"
+    elif flips:
+        evidence = "flip"
+    elif moves:
+        evidence = "motion"
+    elif any(r["motion"] for r in group):
+        evidence = "drift"
+    else:
+        evidence = "exposure"
+    intervene = (
+        distinct and {"ties": True, "motion": moves > 0, "flip": flips > 0}[c["focus"]]
+    )
+    matches(
+        c,
+        aliases=len(group),
+        distinct=distinct,
+        evidence=evidence,
+        intervention=intervene,
+        overlap=sum(r["f14"] for r in group),
+        births=sum(r["f15"] for r in group),
+        losses=sum(r["f16"] for r in group),
+        moves=moves,
+        flips=flips,
+    )
+    members = {r["mark"] for r in group}
+    for r in rows.values():
+        r["alias"] = r["mark"] in members
+        active = intervene and r["alias"]
+        matches(r, bucket=int(active), effective=r["value" if active else "direct"])
+
+
 class Retention:
     """Keep one previous panel and at most eight actions per native run."""
 
@@ -738,6 +850,27 @@ class Retention:
         self.calls = []
         self.previous = {}
         self.weights = [0] * 29
+        self.focus = settings.get("retain_focus")
+        require(
+            (self.focus is not None) == ("retain_base" in settings),
+            "incomplete focus settings",
+        )
+        if self.focus is not None:
+            require(
+                self.focus in ("ties", "motion", "flip")
+                and settings["retain_order"] == "predictive",
+                "invalid focus settings",
+            )
+            self.base = coefficients(settings["retain_base"])
+            require(not any(self.base[13:]), "direct model contains history terms")
+            emit(
+                "models",
+                {
+                    "kind": "retain_base",
+                    "version": "v1",
+                    **dict(zip(WEIGHTS.split(), self.base)),
+                },
+            )
         self.plan = (
             settings["retain_plan"].split(",") if "retain_plan" in settings else []
         )
@@ -787,11 +920,18 @@ class Retention:
             degree=s["retain_degree"],
             order=s["retain_order"],
         )
+        require(c.get("focus") == self.focus, "ledger focus differs from settings")
+        if self.focus:
+            require(
+                replay.unsigned(c["alias_work"]) <= c["work"]
+                and (not c["complete"] or c["alias_work"] > 0),
+                "inconsistent focus work",
+            )
         batch = sum(r["round"] == searches for r in self.calls)
         require(
             index < s["retain"]
             and batch < s["retain_batch"]
-            and c["work"] <= s["retain_work"],
+            and c["work"] <= (c["allowance"] if "route" in s else s["retain_work"]),
             "retention budget exceeded",
         )
         name = f"retain-{index:06d}"
@@ -812,6 +952,7 @@ class Retention:
         except FileNotFoundError:
             require(not c["complete"], "missing retention detail")
             return
+        require(trace.get("focus") == self.focus, "detail focus differs from settings")
         matches(
             trace,
             version=1,
@@ -843,6 +984,7 @@ class Retention:
             "transport_work",
             "selection_work",
             "layout_work",
+            *(FOCUS_FIELDS.split() if self.focus else ()),
         ):
             matches(c, **{k: trace[k]})
         rows = {}
@@ -864,7 +1006,11 @@ class Retention:
                 eligible=r["cost"] == trace["baseline"],
                 selected=m == trace["mark"],
             )
-            for key in ("value", "temporal"):
+            for key in (
+                "value",
+                "temporal",
+                *(("direct", "effective") if self.focus else ()),
+            ):
                 require(
                     isinstance(r[key], str) and re.fullmatch(r"-?[0-9]+", r[key]),
                     "invalid signed decimal",
@@ -873,7 +1019,9 @@ class Retention:
             rows[m] = r
         require(list(rows) == sorted(rows), "unsorted retention panel")
         prices = retention_pairs(trace, rows, name, self.emit)
-        current = retention_signals(trace, rows, prices, self.previous, self.weights)
+        current = retention_signals(
+            trace, rows, prices, self.previous, self.weights, bool(self.focus)
+        )
         self.select(c, rows)
         if c["mark"] is not None:
             matches(trace, hi=c["hi"], lo=c["lo"])
@@ -891,12 +1039,16 @@ class Retention:
             x = ((x ^ (x >> 27)) * 0x94D049BB133111EB) & mask
             return x ^ (x >> 31)
 
-        def priority(r):
+        def priority(r, direct=False):
             if order == "random":
                 seed = self.settings["seed"] ^ 0x9E3779B97F4A7C15
                 return mix(r["lo"] ^ mix(r["hi"] ^ seed)), r["mark"]
             values = []
-            if order in ("predictive", "temporal"):
+            if self.focus:
+                values.extend(
+                    (0, r["direct"]) if direct else (r["bucket"], r["effective"])
+                )
+            elif order in ("predictive", "temporal"):
                 values.append(r["value" if order == "predictive" else "temporal"])
             if order in ("triple", "predictive", "temporal"):
                 values.extend((r["triple_best"], r["triple_sum"]))
@@ -904,7 +1056,12 @@ class Retention:
                 values.extend((r["pair_best"], r["pair_sum"]))
             return (*(-v for v in values), r["mark"])
 
+        if self.focus:
+            check_focus(c, rows, self.base, lambda r: priority(r, True))
         eligible = sorted((r for r in rows.values() if r["eligible"]), key=priority)
+        if self.focus and eligible:
+            c["leader"] = eligible[0]["mark"]
+            c["changed_top"] = c["leader"] != c["direct_leader"]
         matches(c, eligible=len(eligible))
         for i, r in enumerate(eligible):
             r["rank"] = i
@@ -919,7 +1076,11 @@ class Retention:
             skip = "no_neutral"
         elif rank >= len(eligible):
             skip = "rank_unavailable"
-        elif order == "predictive" and plan == "*" and eligible[0]["value"] <= 0:
+        elif (
+            order == "predictive"
+            and plan == "*"
+            and eligible[0]["direct" if self.focus else "value"] <= 0
+        ):
             skip = "abstain"
         if skip:
             matches(
@@ -1011,13 +1172,101 @@ def check_receipt(run, result, path, commits):
     )
 
 
+class RouteBudget:
+    """Reconcile the shared allowance with dispatch and unchanged-fork skips."""
+
+    def __init__(self, settings):
+        self.settings = settings
+        self.left = replay.unsigned(settings["route_work"])
+        self.counts = dict.fromkeys(
+            ("route", "uphill", "exchange", "request", "condition"), 0
+        )
+        self.costs = dict.fromkeys(self.counts, 0)
+        self.tried = set()
+        require(
+            self.left > 0 and not {"root_work", "retain_work"}.intersection(settings),
+            "inconsistent routing limits",
+        )
+
+    def visit(self, e, searches, parent):
+        event = e["event"]
+        if event == "route_skip":
+            matches(
+                e,
+                route=self.counts["route"] - 1,
+                generation=parent["generation"],
+                reason="unchanged",
+            )
+            require(
+                (e["candidate"], e["generation"], e["producer"]) in self.tried,
+                "skipped producer has no earlier attempt on this fork",
+            )
+            return
+        if event not in self.counts and event not in ("root_repair", "retention"):
+            return
+        matches(
+            e,
+            scope="restricted" if event == "condition" else "advisory",
+            **{k: parent[k] for k in ("epoch", "generation", "snapshot")},
+        )
+        cap = self.left
+        if event == "route":
+            matches(e, searches=searches, policy=self.settings["route"], budget=cap)
+            e.update(
+                zip(
+                    ROUTE_FEATURES.split(),
+                    map(replay.unsigned, e["features"]),
+                    strict=True,
+                )
+            )
+        else:
+            require(self.counts["route"] > 0, "missing route decision")
+            if event in ("request", "condition"):
+                cap = min(cap, self.settings["request_work"])
+            matches(e, route=self.counts["route"] - 1, allowance=cap)
+            if event in ("root_repair", "exchange", "uphill"):
+                self.tried.add((e["candidate"], e["generation"], e["producer"]))
+        work = replay.unsigned(e["work"])
+        require(0 < cap and work <= cap, "routing allowance exceeded")
+        self.left -= work
+        if event in self.counts:
+            index = (
+                self.counts["request"] - 1
+                if event == "condition"
+                else self.counts[event]
+            )
+            matches(e, id=index)
+            self.counts[event] += 1
+            self.costs[event] += work
+
+    def check(self, result):
+        matches(
+            result,
+            routes=self.counts["route"],
+            route_work=self.settings["route_work"] - self.left,
+            route_remaining=self.left,
+            decision_work=self.costs["route"],
+            uphill_calls=self.counts["uphill"],
+            uphill_work=self.costs["uphill"],
+            exchange_calls=self.counts["exchange"],
+            exchange_work=self.costs["exchange"],
+            requests=self.counts["request"],
+            request_work=self.costs["request"],
+            conditional_work=self.costs["condition"],
+        )
+
+
 def extract(run, result, receipt, emit):
     settings = result["settings"]
     matches(result, controller="joint")
     matches(settings, shared_grammar=True)
     temporal = settings.get("temporal", False)
     retained = Retention(settings, emit) if settings.get("retain") else None
-    require(temporal is True or retained is not None, "expected --temporal or --retain")
+    routed = RouteBudget(settings) if "route" in settings else None
+    require(
+        temporal is True or retained is not None or routed is not None,
+        "expected --temporal, --retain or --route",
+    )
     pins = replay.identity(result)
     final = result["best_checked"]
     end = {"final_total": final["TOTAL"], "final_ua": final["actual_UA"]}
@@ -1034,7 +1283,7 @@ def extract(run, result, receipt, emit):
         for c in waiting:
             # Intake can run out of work after root publication but before
             # the controller adds its independently checked profile.
-            if c["verified"] and "publication" not in c:
+            if c["verified"] and c.get("eligible", True) and "publication" not in c:
                 require(
                     search is None and result["stop"] == "resource_limit",
                     "published root TREE lacks matching profile",
@@ -1056,19 +1305,24 @@ def extract(run, result, receipt, emit):
             e = replay.metadata(raw)
             event = e["event"]
             e.update(seq=seq, parent=parent.get("snapshot"))
+            if routed:
+                routed.visit(e, searches, parent)
             if event == "profile":
                 require(
                     replay.identity(e) == pins and e["index"] == len(profiles),
                     "inconsistent profile",
                 )
                 profiles[e["index"]] = e
-                if e["kind"] in ("root_repair", "retention"):
+                if e["kind"] in PRODUCER_REFS:
                     require(
                         waiting and waiting[-1]["event"] == e["kind"],
                         "orphan published TREE",
                     )
                     c = waiting[-1]
-                    require(c["verified"] and "publication" not in c, "unexpected TREE")
+                    require(
+                        c["verified"] and c["eligible"] and "publication" not in c,
+                        "unexpected TREE",
+                    )
                     matches(e, total=c["total"], actual_ua=c["ua"])
                     c["publication"] = e.get("duplicate", e["index"])
             elif event in ("commit", "pending", "restore"):
@@ -1100,7 +1354,7 @@ def extract(run, result, receipt, emit):
                     commits += event == "commit"
                 if event != "restore":
                     pending, exhausted = event == "pending", e["exhausted"]
-                    if e["reason"] in ("root_repair", "retention"):
+                    if e["reason"] in PRODUCER_REFS:
                         require(
                             waiting and waiting[-1]["event"] == e["reason"],
                             "orphan admission",
@@ -1110,9 +1364,7 @@ def extract(run, result, receipt, emit):
                             c["verified"] and not c.get("admission"),
                             "unexpected admission",
                         )
-                        ref = (
-                            "retention" if c["event"] == "retention" else "root_request"
-                        )
+                        ref = PRODUCER_REFS[c["event"]]
                         matches(
                             e,
                             **{ref: c["id"]},
@@ -1129,7 +1381,7 @@ def extract(run, result, receipt, emit):
                         )
                 last_snapshot = e
                 emit("snapshots", e)
-            elif event in ("root_repair", "root_prefix", "retention"):
+            elif event in PRODUCER_REFS or event == "root_prefix":
                 observe = event == "root_prefix"
                 require(
                     parent and not pending and not exhausted,
@@ -1157,6 +1409,37 @@ def extract(run, result, receipt, emit):
                     retained.visit(run, c, pins, searches)
                     emit("events", e)
                     continue
+                if event in ("uphill", "exchange"):
+                    require(routed is not None, "producer without routing")
+                    matches(e, producer=event, incumbent=owner["total"])
+                    strict = e["verified"] and e["total"] < owner["total"]
+                    matches(
+                        e, **{"admissible" if event == "uphill" else "eligible": strict}
+                    )
+                    if e["verified"]:
+                        matches(e, complete=True)
+                    c.update(call=f"{event}-{e['id']:06d}", eligible=strict)
+                    if event == "uphill":
+                        q = e["uphill"]
+                        for k in (
+                            "order",
+                            "probe_work",
+                            "rank_work",
+                            "layout_work",
+                            "anchor",
+                            "debit",
+                            "gain",
+                        ):
+                            c[k] = q[k]
+                        closure = q.get("closure", {})
+                        c.update(
+                            closure_stop=closure.get("stop"),
+                            closure_selected=closure.get("selected"),
+                            closure_total=closure.get("total"),
+                            closure_work=closure.get("work"),
+                        )
+                    emit("events", e)
+                    continue
                 if observe:
                     require(
                         not prefix and roots == 0 and settings.get("root_prefix_work"),
@@ -1172,6 +1455,14 @@ def extract(run, result, receipt, emit):
                     name = f"root-{roots:06d}"
                     roots += 1
                 c["call"] = name
+                if routed and "expansion" in e:
+                    x = e["expansion"]
+                    expansion_summary(c, x)
+                    c.update(
+                        first_total=x["before"],
+                        expanded_total=x["best"],
+                        chosen=x["winner"] is not None,
+                    )
                 if temporal:
                     t = e["temporal"]
                     matches(
@@ -1187,11 +1478,12 @@ def extract(run, result, receipt, emit):
                         previous_gain=max(0, previous - owner["total"]),
                     )
                     c.update({**t, **c, **dict(zip(FEATURES.split(), t["features"]))})
-                require(
-                    e["work"]
-                    <= settings["root_prefix_work" if observe else "root_work"],
-                    "work limit exceeded",
-                )
+                if not routed:
+                    require(
+                        e["work"]
+                        <= settings["root_prefix_work" if observe else "root_work"],
+                        "work limit exceeded",
+                    )
                 work += e["work"]
                 done = e["verified"] or e["stop"] == "no_strict_gain"
                 if done:
@@ -1234,7 +1526,9 @@ def extract(run, result, receipt, emit):
         pending=pending,
         exhausted=exhausted,
     )
-    if settings.get("root_work"):
+    if routed:
+        routed.check(result)
+    if settings.get("root_work") or routed:
         matches(result, root_work=work, root_requests=roots)
     else:
         require(not roots and not prefix, "unexpected root calls")
@@ -1256,6 +1550,7 @@ def extract(run, result, receipt, emit):
             **result,
             **end,
             "retain_work_limit": settings.get("retain_work"),
+            "route_work_limit": settings.get("route_work"),
             "literal_sha256": final["literal_sha256"],
             "replay_checked": receipt is not None,
         },
@@ -1281,6 +1576,8 @@ def export(run, out, receipt=None):
                 data,
                 hashlib.sha256(raw).hexdigest(),
                 result["settings"].get("retain"),
+                result["settings"].get("retain_focus"),
+                result["settings"].get("route"),
             )
             extract(owner, result, receipt, emit)
         data.rename(out)
