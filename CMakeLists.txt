@@ -295,7 +295,9 @@ target_sources(ogi_larch3 PRIVATE src/larch3_score_histogram.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_native_chart_grammar.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_native_chart_session.cpp src/larch3_native_chart_session_workbench.cpp
     src/larch3_native_chart_session_response.cpp)
-  target_sources(ogi_larch3 PRIVATE src/larch3_joint.cpp src/larch3_joint_guidance.cpp
+  target_sources(ogi_larch3 PRIVATE src/larch3_root.cpp src/larch3_root_chart.cpp src/larch3_root_discover.cpp
+    src/larch3_root_grammar.cpp src/larch3_root_repair.cpp
+    src/larch3_joint.cpp src/larch3_joint_guidance.cpp
     src/larch3_joint_profile.cpp src/larch3_joint_proof.cpp
     src/larch3_joint_condition.cpp
     src/larch3_joint_recover.cpp
@@ -2516,6 +2518,12 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_JointD2 COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/joint_d2.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_JointD2 PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_RootRepair COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/root_repair.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_RootRepair PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_JointRoot COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/joint_root.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_JointRoot PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_GrammarRefinement COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/grammar_refinement.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_GrammarRefinement PROPERTIES TIMEOUT 120)

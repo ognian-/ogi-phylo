@@ -176,19 +176,22 @@ void exercise(bool flat) {
 }
 
 enum class variant { ordinary, renumbered, relabeled, refined, name, allele, coordinate,
-                     reference, reference_id, match, interleave,
+                     reference, reference_id, match, interleave, stale,
                      duplicates, renamed_duplicates, regrouped, multiplicity,
                      nonref, nonref_shift };
 enum class outcome { success, invalid, limited, expired };
 struct quote {
   uint64_t total{}, ua{}, hits{}, misses{}, resets{}, fallbacks{}, work{};
+  const char* policy{};
+  uint64_t age{}, binding{}, direct{};
 };
 
 // Each request destroys its graph, immutable tree, layout and scratch. Only
 // the persistent provider can retain the basis and structural profile rows.
 quote request(joint_profile_bank& store, variant change = variant::ordinary,
               outcome expected = outcome::success, uint64_t limit = cap,
-              joint_bundle_pricing mode = joint_bundle_pricing::bank) {
+              joint_bundle_pricing mode = joint_bundle_pricing::bank,
+              uint64_t local_limit = 1) {
   auto f = make_literal(false);
   uint64_t carrier = 3;
   const auto tip = [change](size_t i) { return change == variant::renumbered ? 15-i : i; };
@@ -260,8 +263,7 @@ quote request(joint_profile_bank& store, variant change = variant::ordinary,
   const auto before = memory.current();
   quote result{42};
   {
-    // The independently reserved session supersedes the tiny local limit.
-    joint_pricer bank{initial, memory, work, err, mode, 1, &store};
+    joint_pricer bank{initial, memory, work, err, mode, local_limit, &store};
     const bool ok = bank.price(layout, links, changes, result.total);
     if (expected == outcome::success) checked(ok, err);
     else {
@@ -281,9 +283,31 @@ quote request(joint_profile_bank& store, variant change = variant::ordinary,
       NC_CHECK(again == result.total && bank.ua && bank.persistent_resets && bank.bank_misses == 6);
       NC_CHECK(!bank.persistent_hits);
     }
+    if (change == variant::stale) {
+      // Another owner promotes a different reference while this pricer
+      // is still alive. The old map must neither read nor evict its rows.
+      ogi::sha256_digest pin{};
+      pin.bytes[0] = 2;
+      store.observe(pin);
+      const auto local = request(store, variant::match, outcome::success, cap, mode, mib);
+      NC_CHECK(local.age == 1 && local.total + 1 == result.total && !local.ua);
+      store.observe(pin);
+      const auto other = request(store, variant::match);
+      NC_CHECK(other.age == 2 && !other.hits && other.total == local.total && store.bytes());
+      uint64_t again{};
+      checked(bank.price(layout, links, changes, again), err);
+      NC_CHECK(again == result.total && bank.ua && !bank.persistent_hits && !bank.bank_fallbacks);
+      store.observe(pin);
+      NC_CHECK(request(store, variant::match).hits == 3);
+    }
     NC_CHECK(work.used <= limit && bank.bank_work + bank.direct_work == work.used);
     NC_CHECK(bank.persistent_work <= bank.bank_work && bank.persistent_hits <= bank.bank_hits);
-    if (expected == outcome::success && mode != joint_bundle_pricing::direct) {
+    result.policy = bank.reuse_policy;
+    result.age = bank.reuse_age;
+    result.binding = bank.persistent_work;
+    result.direct = bank.direct_work;
+    if (expected == outcome::success && mode != joint_bundle_pricing::direct &&
+        strcmp(result.policy, "local")) {
       NC_CHECK(bank.persistent_work && bank.persistent_bytes == store.bytes());
       NC_CHECK(bank.bank_bytes == store.peak_bytes());
     }
@@ -312,6 +336,7 @@ void persistent() {
   stage = "persistent identities survive owner destruction and node renumbering";
   joint_profile_bank store{8*mib};
   const auto cold = request(store);
+  NC_CHECK(!strcmp(cold.policy, "persistent"));
   NC_CHECK(!cold.hits && cold.misses == 3 && !cold.fallbacks && store.bytes() && cold.ua);
   const auto initial_peak = store.peak_bytes();
   const auto warm = request(store, variant::renumbered, outcome::success, cap, joint_bundle_pricing::check);
@@ -341,6 +366,7 @@ void persistent() {
   stage = "direct quotes and expired work do not touch the retained store";
   const auto retained = store.bytes();
   const auto direct = request(store, variant::match, outcome::success, cap, joint_bundle_pricing::direct);
+  NC_CHECK(!strcmp(direct.policy, "direct"));
   NC_CHECK(!direct.hits && !direct.resets && store.bytes() == retained);
   request(store, variant::match, outcome::expired);
   NC_CHECK(store.bytes() == retained && request(store).hits == 3);
@@ -413,6 +439,103 @@ void duplicates() {
   NC_CHECK(shifted.resets && !shifted.hits && shifted.total == 9 && shifted.ua == 6);
   NC_CHECK(request(store, variant::nonref_shift).hits == 3);
 }
+
+void adaptive() {
+  stage = "adaptive storage waits for two consecutive matching observations";
+  joint_profile_bank store{8*mib, true};
+  ogi::sha256_digest pin{};
+  pin.bytes[0] = 1;
+  const auto ask = [&](variant tree = variant::ordinary, bool check = false) {
+    store.observe(pin);
+    return request(store, tree, outcome::success, cap,
+                   check ? joint_bundle_pricing::check : joint_bundle_pricing::bank, mib);
+  };
+  const auto local = [&]() {
+    return request(store, variant::ordinary, outcome::success, cap, joint_bundle_pricing::bank, mib);
+  };
+  const auto fresh = local();
+  NC_CHECK(!strcmp(fresh.policy, "local") && !fresh.age && !fresh.hits && !store.bytes());
+  const auto first = ask();
+  NC_CHECK(!strcmp(first.policy, "local") && first.age == 1 && !first.fallbacks && !store.bytes());
+  NC_CHECK(first.binding && first.work - first.binding == fresh.work - fresh.binding);
+  const auto promoted = ask();
+  NC_CHECK(!strcmp(promoted.policy, "promote") && promoted.age == 2 && !promoted.hits && store.bytes());
+  const auto warm = ask(variant::ordinary, true);
+  NC_CHECK(!strcmp(warm.policy, "reuse") && warm.age == 3 && warm.hits == 3 && warm.direct && warm.binding);
+  NC_CHECK(warm.total == fresh.total && warm.ua == fresh.ua);
+  // Only the last digest byte changes. Returning to an older digest also
+  // starts a new streak, even when the literal itself never changed.
+  pin.bytes[31] = 1;
+  const auto changed = ask();
+  NC_CHECK(!strcmp(changed.policy, "local") && changed.age == 1 && !changed.hits && !store.bytes());
+  pin.bytes[31] = 0;
+  NC_CHECK(ask().age == 1 && !store.bytes());
+  NC_CHECK(ask().age == 2 && store.bytes());
+
+  stage = "a stale digest never authorizes reuse of a different response";
+  NC_CHECK(ask(variant::renumbered).hits == 3);
+  const auto refined = ask(variant::refined);
+  NC_CHECK(refined.hits == 1 && refined.total < fresh.total);
+  const auto ref = ask(variant::match);
+  NC_CHECK(!ref.hits && ref.resets && !ref.ua && ref.total + 1 == fresh.total);
+  NC_CHECK(ask().resets);
+  const auto allele = ask(variant::allele);
+  NC_CHECK(!allele.hits && allele.resets && allele.total != fresh.total);
+  const auto tied = ask(variant::duplicates);
+  const auto shifted = ask(variant::multiplicity);
+  NC_CHECK(!shifted.hits && shifted.resets && tied.total == shifted.total && tied.ua != shifted.ua);
+  const auto missing = local();
+  NC_CHECK(!strcmp(missing.policy, "local") && !missing.age && !missing.hits && !store.bytes());
+
+  stage = "an old adaptive writer cannot displace a newly promoted owner";
+  NC_CHECK(ask().age == 1);
+  NC_CHECK(ask(variant::stale).total == fresh.total);
+}
+
+void adaptive_limits() {
+  stage = "adaptive allocation failure falls back to exact direct pricing";
+  joint_profile_bank tiny{1, true};
+  ogi::sha256_digest pin{};
+  pin.bytes[0] = 1;
+  for (uint64_t age = 1; age <= 3; ++age) {
+    tiny.observe(pin);
+    const auto price = request(tiny);
+    NC_CHECK(price.age == age && price.fallbacks == 1 && price.direct && !tiny.bytes());
+    NC_CHECK(!strcmp(price.policy, age == 1 ? "local" : "promote"));
+  }
+
+  stage = "a capped adaptive rebind cannot leave partial rows or publish a score";
+  joint_profile_bank store{8*mib, true};
+  store.observe(pin);
+  request(store, variant::ordinary, outcome::success, cap, joint_bundle_pricing::bank, mib);
+  store.observe(pin);
+  NC_CHECK(!request(store).hits && store.bytes());
+  store.observe(pin);
+  const auto warm = request(store);
+  NC_CHECK(warm.hits == 3);
+  // Neither expiry nor insufficient work to inspect a new pin may
+  // interrupt the previous streak or discard its completed rows.
+  auto different = pin;
+  different.bytes[31] = 1;
+  store.observe(different);
+  request(store, variant::ordinary, outcome::expired);
+  store.observe(different);
+  request(store, variant::ordinary, outcome::limited, 1);
+  const auto direct = request(store, variant::match, outcome::success, cap, joint_bundle_pricing::direct);
+  NC_CHECK(!strcmp(direct.policy, "direct") && !direct.binding && !direct.age && store.bytes());
+  store.observe(pin);
+  const auto prior = request(store);
+  NC_CHECK(prior.age == warm.age + 1 && prior.hits == 3);
+  store.observe(pin);
+  request(store, variant::ordinary, outcome::limited, warm.work - 1);
+  NC_CHECK(!store.bytes());
+  store.observe(pin);
+  const auto retry = request(store);
+  NC_CHECK(!strcmp(retry.policy, "promote") && !retry.hits && retry.total == warm.total);
+  store.observe(pin);
+  request(store, variant::ordinary, outcome::invalid);
+  NC_CHECK(!store.bytes());
+}
 } // namespace
 
 int main() {
@@ -421,4 +544,6 @@ int main() {
   exercise(true);
   persistent();
   duplicates();
+  adaptive();
+  adaptive_limits();
 }

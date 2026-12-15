@@ -1,5 +1,4 @@
-#include "larch3_plateau_exchange.hpp"
-#include "larch3_plateau_pairs.hpp"
+#include "larch3_exchange_io.hpp"
 
 #include <larch3/input.hpp>
 #include <larch3/native_witness.hpp>
@@ -23,6 +22,9 @@ bool invalid(error& err, const char* message) noexcept {
   return fail(err, errc::invalid_graph, 0, message);
 }
 
+} // namespace
+
+namespace exchange_io {
 bool read(const char* path, graph& g, memory_budget& memory, meter& work) noexcept {
   auto& err = work.problem;
   input_source file;
@@ -37,8 +39,13 @@ bool read(const char* path, graph& g, memory_budget& memory, meter& work) noexce
   // Debit it even on a failed load before moving to the next donor.
   const bool loaded = load_native(file.view(), limits, g, err);
   if (!work.take(g.metrics.native_clade_repair_work) || !loaded || !work.take(0) ||
-      !finalize_graph(g, limits, err) || !work.take(0) || !validate_semantics(g, limits, err) ||
-      !work.take(0)) return false;
+      !finalize_graph(g, limits, err) || !work.take(0)) return false;
+  validation_metrics stats{};
+  const bool valid = validate_semantics(g, limits, err, &stats);
+  if (!work.take(stats.nodes_checked) || !work.take(stats.edges_checked) ||
+      !work.take(stats.leaf_union_visits) || !work.take(stats.leaf_multiway_node_visits) ||
+      !work.take(stats.genome_branch_visits) || !work.take(stats.genome_leaf_visits) ||
+      !work.take(stats.genome_shared_subtrees_skipped) || !valid || !work.take(0)) return false;
   if (g.reference_sequence.size > max_sites || g.nodes[g.root].genome.count)
     return fail(err, errc::unsupported, 0, "exchange requires an ordinary bounded reference");
   return true;
@@ -91,6 +98,12 @@ bool matching(const graph& original, const buffer<uint64_t>& leaves, const graph
   return true;
 }
 
+} // namespace exchange_io
+
+namespace {
+using exchange_io::read;
+using exchange_io::ranked;
+using exchange_io::matching;
 struct cover {
   row_span leaves{}, replies{};
   uint64_t hash{}, next{none}, first{none};
@@ -515,7 +528,6 @@ bool run(const char* const* paths, size_t count, const char* output, const excha
   tree source{original};
   buffer<uint64_t> leaves{scratch, true}, children{scratch, true};
   buffer<plateau_detail::layout_node> layouts{scratch, true};
-  buffer<plateau_detail::connector> connectors{scratch, true};
   if (!read(paths[0], incumbent, original, work) || !source.initialize(incumbent, work) ||
       !ranked(incumbent, leaves, work)) return false;
   if (leaves.size() < 2) return fail(err, errc::unsupported, 0, "exchange requires at least two leaves");
@@ -533,17 +545,30 @@ bool run(const char* const* paths, size_t count, const char* output, const excha
     chart dp{lang, source, leaves, limits, result};
     if (!dp.solve(winner, value) || !dp.traceback(winner, layouts, children)) return false;
   }
+  return exchange_io::save(source, leaves, layouts, children, output, value, none, result,
+                           work, scratch, staging, destination);
+}
+} // namespace
+
+bool exchange_io::save(const tree& source, const buffer<uint64_t>& leaves,
+                       const buffer<plateau_detail::layout_node>& layouts, const buffer<uint64_t>& children,
+                       const char* output, uint64_t expected, uint64_t expected_ua, exchange_result& result,
+                       meter& work, memory_budget& scratch, memory_budget& staging,
+                       memory_budget& destination) noexcept {
+  auto& err = work.problem;
+  buffer<plateau_detail::connector> connectors{scratch, true};
   if (!connectors.push({source.root, 0}, err)) return false;
   const load_options options{.memory = &destination, .max_nodes = 2 * max_nodes, .max_edges = 2 * max_nodes};
   const fitch_options algorithm{.tile_sites = 64, .max_active_sites = max_sites,
-      .max_node_site_work = limits.work_limit, .genome_access = fitch_genome_access::stream_bulk,
+      .max_node_site_work = work.limit, .genome_access = fitch_genome_access::stream_bulk,
       .emission = fitch_emission::transition_journal, .max_journal_entries = 10'000'000};
   graph candidate;
   buffer<uint64_t> ranks{scratch, true};
   if (!plateau_detail::publish(source, layouts, children, connectors, candidate, options, scratch,
                                staging, algorithm, work, result.total, result.ua) ||
-      !matching(incumbent, leaves, candidate, ranks, scratch, work)) return false;
-  if (value != result.total) return invalid(err, "exchange chart and verified TOTAL differ");
+      !matching(*source.input, leaves, candidate, ranks, scratch, work)) return false;
+  if (expected != result.total || (expected_ua != none && expected_ua != result.ua))
+    return invalid(err, "exchange chart and verified TREE price differ");
   native_save_metrics metrics{};
   if (!work.take(candidate.nodes.size() + candidate.mutations.size()) || !work.take(0) ||
       !save_native_bounded_atomic(candidate, output, max_input, scratch, err, metrics)) return false;
@@ -551,7 +576,6 @@ bool run(const char* const* paths, size_t count, const char* output, const excha
   result.stop = "verified";
   return true;
 }
-} // namespace
 
 bool exchange(const char* const* paths, size_t count, const char* output,
               const exchange_limits& limits, exchange_result& result, error& err) noexcept {

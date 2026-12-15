@@ -216,6 +216,52 @@ source bindings and the exported tree's score and actual UA. These
 checks do not reconstruct the optimizer's history or prove that one
 grammar contains another.
 
+### Combine repairs within each root alternative
+
+Use `--root-work N` to try this producer before the ordinary requests in a
+shared search slice. It takes the checked incumbent, the committed DAG and
+the donors, including deferred donors. A contact adds a child partition
+to a particular parent slot with the same named leaf cover. The producer
+can switch to a root that initially costs more if compatible repairs on
+that root together cover the difference.
+
+```sh
+build/larch3 joint --shared-grammar --source founder.pb --donor second.pb \
+  --out repaired --root-work 60000000000 --rounds 2 --seconds 300
+python3 tools/larch3_joint_replay.py repaired --larch3 build/larch3
+```
+
+Each pass uses at most N work units and half the remaining search time.
+It skips pending grammars and repeated requests on the same incumbent
+and generation. Only a strictly better, reassigned and checked TREE goes
+to the grammar writer. The ledger records a `root_repair` event, followed
+by any admission and proof attempt. A pass with `no_strict_gain` skips
+witness publication. Only independently replayed proofs affect the
+global bounds.
+
+* `--root-degree 1|2` sets the number of contacts tracked together in the
+  chart. The default is 2. `--root-contacts N` allows 1–4 in a repair
+  (default 4). Combinations beyond the chart degree are heuristic.
+* `--root-combinations N` limits partial combinations (default 1,000,000).
+  `--root-trials N` limits repriced proposals (default 512, range 1–65,536).
+  Check `truncated` for either limit. The best eligible chart row remains
+  available even when a proposal limit is reached.
+
+For a fixed comparison, use a literal TREE as source and up to six TREE
+or DAG donors. The second command allows unrestricted named clade exchange
+within this pool. Both use a default work allowance of 60 billion.
+
+```sh
+build/larch3 joint --root-repair --source founder.pb --donor second.pb --out repair
+build/larch3 joint --root-exchange --source founder.pb --donor second.pb --out exchange
+```
+
+These two standalone commands return 0 for a checked `witness.pb`, 3 for
+a resource stop and 2 for invalid inputs or failure. Each requires a new
+output directory. `RESULT.json` reports the score, UA contribution and work.
+Repair also writes advisory `trace.json` with root baselines, forecasts
+and actual prices. A checked TREE supplies no global lower bound.
+
 ### Price several changes together
 
 The following experimental settings keep the older single proposal as
@@ -247,6 +293,12 @@ python3 tools/larch3_joint_replay.py bundles --larch3 build/larch3
   when the incumbent changes little between requests. A new basis or a
   full bank can discard cached rows. The ledger reports hits on earlier
   requests, resets, live bytes and the work spent matching observations.
+* With `--persistent-mib N --adaptive-profiles`, the first request on a
+  changed incumbent uses a local bank. The next request on that same
+  incumbent populates the persistent bank. Later repeats can reuse it
+  after exact checks. The N MiB reservation stays in force. See
+  `reuse_policy` and `reuse_age` in the request events. This option is
+  independent of the root repair chart.
 * `--bundle-order signed` prioritizes estimated site savings after charging
   displaced one-change supports. `direct` orders the structural candidates,
   `random` uses the run seed, and `exposure` considers mutations on displaced

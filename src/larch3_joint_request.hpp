@@ -48,6 +48,8 @@ struct joint_request_report {
   uint64_t trials{}, contacts{}, bank_hits{}, bank_misses{}, bank_fallbacks{};
   uint64_t bank_bytes{}, bank_work{}, direct_work{};
   uint64_t persistent_hits{}, persistent_resets{}, persistent_bytes{}, persistent_work{};
+  const char* reuse_policy{"unused"};
+  uint64_t reuse_age{};
   uint64_t pilot_triples{}, positive_triples{}, pilot_work{}, mode_iterations{};
   bool triple_realized{}, preserved_clade{};
 };

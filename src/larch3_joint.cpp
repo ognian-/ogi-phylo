@@ -1,4 +1,5 @@
 #include "larch3_joint.hpp"
+#include "larch3_root.hpp"
 #include "larch3_joint_g4.hpp"
 #include "larch3_joint_guidance.hpp"
 #include "larch3_joint_profile.hpp"
@@ -30,7 +31,7 @@ constexpr size_t max_inputs = plateau_options::donor_capacity, max_rounds = 8;
 // Each prior may contain both a literal Source and a different witness.
 // Plus a cold restore, a chart and a checked literal per barrier, and
 // separate request and recovery offers. Backing storage is charged up front.
-constexpr size_t max_profiles = 16 + 6 * max_inputs + 12 * max_rounds;
+constexpr size_t max_profiles = 16 + 6 * max_inputs + 16 * max_rounds;
 constexpr size_t max_proofs = max_inputs + max_profiles;
 constexpr uint64_t profile_bytes = 128 * mib;
 
@@ -47,6 +48,15 @@ constexpr char usage[]{
     "  --bundle-order MODE   signed (default), random, direct, exposure, pilot, contraction or spectral\n"
     "                        pilot, contraction and spectral require at least three contacts\n"
     "  --persistent-mib N    reserve N MiB for cross-request profiles (bank or check)\n"
+    "  --root-work N         native root repair work per shared round (off by default)\n"
+    "  --root-degree N       1 or 2 marks per chart response (default 2)\n"
+    "  --root-contacts N     combine up to 1..4 marks (default 4)\n"
+    "  --root-trials N       price 1..65536 forecast supports (default 512)\n"
+    "  --root-combinations N partial package budget (default 1000000)\n"
+    "  --root-repair         standalone frozen root repair (default 60000000000 work)\n"
+    "  --root-exchange       standalone unrestricted clade exchange comparator\n"
+    "                        standalone exit 0 checked TREE, 3 capped, 2 error\n"
+    "  --adaptive-profiles   use the persistent bank on repeated incumbents only\n"
     "  --preserve-clade      try compatible reattachments for an unforced omission (signed only)\n"
     "  --shape-work N        prove a shared rooted triple over disjoint blocks\n"
     "  --coverage-work N     certify binary grammar and complement (up to 12 leaves)\n"
@@ -83,9 +93,12 @@ struct settings {
   uint64_t request_work{100'000'000}, recovery_work{2'000'000'000};
   uint64_t combinations{1'000'000}, slice_jobs{UINT64_MAX};
   uint64_t contacts{}, trials{16}, shape_work{}, coverage_work{}, persistent_mib{};
+  root_detail::limits repair{};
+  uint64_t root_work{};
+  bool repair_only{}, exchange_only{};
   const char* pricing{};
   const char* order{};
-  bool unguided{}, diverse{}, shared{}, preserve{};
+  bool unguided{}, diverse{}, shared{}, preserve{}, adaptive{};
 
   // Both residents outlive the grammar writer's individual search slices.
   uint64_t phase_mib() const noexcept { return memory - profile_bytes/mib - persistent_mib; }
@@ -99,11 +112,16 @@ struct settings {
                      {"--grammar-combinations", combinations}, {"--slice-jobs", slice_jobs},
                      {"--request-work", request_work}, {"--recovery-work", recovery_work},
                      {"--contacts", contacts}, {"--bundle-trials", trials},
-                     {"--persistent-mib", persistent_mib},
+                     {"--persistent-mib", persistent_mib}, {"--root-work", root_work},
+                     {"--root-degree", repair.degree}, {"--root-contacts", repair.contacts},
+                     {"--root-trials", repair.trials}, {"--root-combinations", repair.combinations},
                      {"--shape-work", shape_work}, {"--coverage-work", coverage_work}};
     for (int i = 2; i < argc; ++i) {
       string_view opt{argv[i]};
+      if (opt == "--root-repair" && !repair_only) { repair_only = true; continue; }
+      if (opt == "--root-exchange" && !exchange_only) { exchange_only = true; continue; }
       if (opt == "--shared-grammar" && !shared) { shared = true; continue; }
+      if (opt == "--adaptive-profiles" && !adaptive) { adaptive = true; continue; }
       if (opt == "--preserve-clade" && !preserve) { preserve = true; continue; }
       if (opt == "--unguided" && !unguided) { unguided = true; continue; }
       if (opt == "--diverse-proofs" && !diverse) { diverse = true; continue; }
@@ -129,23 +147,37 @@ struct settings {
         if (!set) return false;
       }
     }
+    const bool standalone = repair_only || exchange_only;
+    if (standalone && (shared || (repair_only && exchange_only) || restore || prior_count ||
+                       unguided || diverse || adaptive || preserve || pricing || order)) return false;
+    if (!repair.degree || repair.degree > 2 || !repair.contacts || repair.contacts > 4 ||
+        !repair.trials || repair.trials > 65536 || !repair.combinations ||
+        repair.combinations == UINT64_MAX) return false;
     if (contacts > 4 || !trials || trials > 4096 || shape_work == UINT64_MAX ||
         coverage_work == UINT64_MAX || (contacts && unguided) || (!contacts && (order || pricing)))
       return false;
     for (const auto& o : options) {
       if (!o.seen) continue;
+      const bool tuning = &o.value == &repair.degree || &o.value == &repair.contacts ||
+                          &o.value == &repair.trials || &o.value == &repair.combinations;
+      if (tuning && !(repair_only || (shared && root_work))) return false;
+      if (&o.value == &root_work && ((!standalone && !shared) || !root_work || root_work == UINT64_MAX))
+        return false;
+      if (standalone && !tuning && &o.value != &seconds && &o.value != &memory && &o.value != &root_work)
+        return false;
       if (&o.value == &trials && !contacts) return false;
       if (&o.value == &persistent_mib && (!o.value || !contacts || o.value > memory ||
           memory - o.value < 1024 + profile_bytes/mib)) return false;
       if ((&o.value == &shape_work || &o.value == &coverage_work || &o.value == &contacts) &&
           (!o.value || !shared)) return false;
     }
+    if (standalone && !root_work) root_work = repair.work_limit;
     if (!order) order = "signed";
     if (!pricing) pricing = "bank";
     const string_view rank{order}, price{pricing};
     if (preserve && (!contacts || rank != "signed")) return false;
     const bool pilot = rank == "pilot" || rank == "spectral" || rank == "contraction";
-    if ((pilot && contacts < 3) || (persistent_mib && price == "direct") ||
+    if ((pilot && contacts < 3) || (persistent_mib && price == "direct") || (adaptive && !persistent_mib) ||
         (!pilot && rank != "signed" && rank != "random" && rank != "direct" && rank != "exposure") ||
         (price != "direct" && price != "bank" && price != "check")) return false;
     if (!shared) {
@@ -216,6 +248,77 @@ void optional(json_writer& j, const char* key, bool have, uint64_t value) noexce
   else j.null();
 }
 
+void root_fields(json_writer& j, const root_detail::result& r) noexcept {
+  j.field("verified", r.verified).field("stop", r.stop);
+  optional(j, "total", r.verified, r.total);
+  optional(j, "ua", r.verified, r.ua);
+  optional(j, "baseline", r.baseline != root_detail::none, r.baseline);
+  optional(j, "baseline_row", r.baseline_row != root_detail::none, r.baseline_row);
+  optional(j, "exact_row", r.exact_row != root_detail::none, r.exact_row);
+  optional(j, "winner", r.winner != root_detail::none, r.winner);
+  j.field("work", r.work).field("products", r.products).field("rows", r.rows)
+    .field("width", r.width).field("peak_bytes", r.peak_bytes).field("partitions", r.partitions)
+    .field("roots", r.roots).field("marks", r.marks).field("actions", r.actions)
+    .field("combinations", r.combinations).field("forecasts", r.forecasts)
+    .field("priced", r.priced).field("rejected", r.rejected).field("truncated", r.truncated)
+    .field("grammar_work", r.grammar_work).field("chart_work", r.chart_work)
+    .field("discovery_work", r.discovery_work).field("repair_work", r.repair_work);
+}
+
+void root_settings(json_writer& j, const settings& options) noexcept {
+  const auto& cap = options.repair;
+  j.field("root_work", options.root_work);
+  if (!options.exchange_only)
+    j.field("root_degree", cap.degree).field("root_contacts", cap.contacts)
+      .field("root_trials", cap.trials).field("root_combinations", cap.combinations);
+}
+
+// A frozen diagnostic emits a checked TREE or reports a cap. Only the joint
+// controller can submit the checked tree to the proof/replay path.
+int standalone_root(const settings& options, error& err) noexcept {
+  auto cap = options.repair;
+  cap.memory_bytes = options.memory * mib;
+  cap.work_limit = options.root_work;
+  const auto now = clock_ns();
+  if (!now || !checked_add(now, options.seconds*second, cap.deadline_ns)) {
+    fail(err, errc::overflow, 0, "root deadline cannot be represented");
+    return 2;
+  }
+  path output{}, detail{}, manifest{}, tmp{};
+  if (!join(output, options.out, "witness.pb", err) || !join(detail, options.out, "trace.json", err) ||
+      !join(manifest, options.out, "RESULT.json", err) || !join(tmp, options.out, ".RESULT.XXXXXX", err))
+    return 2;
+  if (!io::valid_utf8_string(options.out) || io::create_directory_exclusive(options.out)) {
+    fail(err, errc::io, 0, "root diagnostics require a new output directory");
+    return 2;
+  }
+  const char* paths[1+max_inputs]{options.source};
+  for (size_t i = 0; i < options.donor_count; ++i) paths[i+1] = options.donors[i];
+  root_detail::result r{};
+  const auto n = options.donor_count + 1;
+  const bool ok = options.exchange_only ? plateau::exchange(paths, n, output, cap, r, err)
+                                         : root_detail::solve(paths, n, output, detail, cap, r, err);
+  if (!ok && err.code != errc::resource_limit) return 2;
+  uint8_t bytes[8192];
+  io::prepared_output file{};
+  if (file.create_temporary(manifest, tmp) || file.bind_buffer({bytes, sizeof(bytes)})) {
+    fail(err, errc::io, 0, "could not prepare root result");
+    return 2;
+  }
+  json_writer j{io::buffered_writer_sink(file)};
+  j.object().field("controller", options.exchange_only ? "root_exchange" : "root_repair")
+    .field("scope", "witness_only").field("inputs", n);
+  root_fields(j, r);
+  j.key("settings").object().field("seconds", options.seconds).field("memory_mib", options.memory);
+  root_settings(j, options);
+  j.end().end();
+  if (!j.finish_line(false) || file.finish() || file.publish_no_replace()) {
+    fail(err, errc::io, 0, "could not publish root result");
+    return 2;
+  }
+  return ok ? 0 : 3;
+}
+
 struct candidate {
   path file{};
   joint_profile profile;
@@ -276,11 +379,13 @@ struct controller {
   uint64_t epoch{}, cut{}, request_work{}, recovery_work{}, conditional_work{};
   buffer<uint64_t> cut_mask{retained, true};
   bool pending{}, exhausted{}, score_only{}, deferred{}, repaired{};
+  size_t root_owner{SIZE_MAX}, root_requests{};
+  uint64_t root_generation{}, root_work{};
   size_t requested_on{SIZE_MAX};
   uint64_t requested_generation{}, requested_upper{};
   const char* recovery_stop{"unneeded"};
   joint_bundle_options bundles{};
-  joint_profile_bank bank{options.persistent_mib * mib};
+  joint_profile_bank bank{options.persistent_mib * mib, options.adaptive};
   size_t triple_proof{SIZE_MAX};
   interval bounds{};
   const char* stop{"round_limit"};
@@ -639,6 +744,7 @@ struct controller {
       .field("producer_work", s.producer_work).field("membership_work", s.membership_work)
       .field("publication_work", s.publication_work).field("reserved_bytes", session.reserved_bytes());
     optional(j, "donor", donor != SIZE_MAX, donor);
+    if (string_view{role} == "root_repair") j.field("root_request", root_requests-1);
     if (string_view{role} == "request") j.field("request", requests-1);
     if (string_view{role} == "attainment") j.field("proof", label{"proof-", recovered_from}.name);
     if (donor != SIZE_MAX && pool[donor].profile.tree && snapshot[0]) {
@@ -943,6 +1049,52 @@ struct controller {
     return !verified || shape || coverage_tree(source, r.coverage, id);
   }
 
+  // Borrow the immutable snapshot while the writer is paused. Include deep
+  // donors even when a broad union would exhaust the writer's chart quota.
+  bool root_request() noexcept {
+    if (!options.root_work || !snapshot[0] || pending || exhausted || !left() ||
+        (root_owner == best && root_generation == committed.generation)) return true;
+    static_assert(max_inputs + 2 <= root_detail::input_limit);
+    root_owner = best;
+    root_generation = committed.generation;
+    const auto id = root_requests++;
+    const label file{"root-", id, ".pb"}, trace{"root-", id, ".json"};
+    path output{}, detail{};
+    if (!join(output, root, file.name, err) || !join(detail, root, trace.name, err)) return false;
+    const char* paths[2+max_inputs]{pool[best].file, grammar_source};
+    size_t n = 2;
+    for (size_t i = 1; i <= options.donor_count; ++i)
+      if (i != best && !pool[i].duplicate) paths[n++] = pool[i].file;
+    auto cap = options.repair;
+    cap.memory_bytes = proof_budget;
+    cap.improve_on = pool[best].profile.total;
+    cap.deadline_ns = deadline - left()/2;
+    cap.work_limit = options.root_work;
+    root_detail::result r{};
+    const bool done = root_detail::solve(paths, n, output, detail, cap, r, err);
+    if (!done) {
+      if (err.code != errc::resource_limit && err.code != errc::unsupported) return false;
+      err = {};
+    }
+    if (!checked_add(root_work, r.work, root_work))
+      return fail(err, errc::overflow, id, "root work overflow");
+    const auto previous = pool[best].profile.total;
+    const bool eligible = done && r.verified && r.total < previous;
+    json_writer j{log()};
+    j.object().field("event", "root_repair").field("id", id).field("scope", "advisory")
+      .field("epoch", epoch).field("generation", committed.generation).field("snapshot", snapshot)
+      .field("candidate", best).field("inputs", n).field("incumbent", previous)
+      .field("eligible", eligible);
+    root_fields(j, r);
+    if (!write(j)) return false;
+    if (!eligible) return true;
+    // The intake pass checks the saved literal against the pinned basis. A
+    // pending admission never turns the repair forecast into a certificate.
+    size_t index{};
+    return check_tree(output, "root_repair", r.total, r.ua, index) &&
+           offer(index, "root_repair") && prove(best, "root_repair") && recover();
+  }
+
   bool request() noexcept {
     // At most one named batch per slice. The ordinary signed producers
     // retain their own opportunity even if all named trials fail.
@@ -989,6 +1141,7 @@ struct controller {
        .field("bank_misses", q.bank_misses).field("bank_fallbacks", q.bank_fallbacks)
        .field("bank_bytes", q.bank_bytes).field("bank_work", q.bank_work)
        .field("direct_work", q.direct_work).field("triple_realized", q.triple_realized);
+      if (options.adaptive) j.field("reuse_policy", q.reuse_policy).field("reuse_age", q.reuse_age);
       if (options.persistent_mib)
         j.field("persistent_hits", q.persistent_hits).field("persistent_resets", q.persistent_resets)
          .field("persistent_bytes", bank.bytes()).field("persistent_work", q.persistent_work);
@@ -1038,7 +1191,7 @@ struct controller {
     if (bounds.closed() && score_only && pool[best].profile.total == bounds.upper &&
         !pool[best].probed && !prove(best, "attainment")) return false;
     while (!bounds.closed() && left() && (!exhausted || can_repair()) && searches < options.rounds) {
-      if (!request()) return false;
+      if (!root_request() || (!bounds.closed() && !request())) return false;
       if (bounds.closed() || (exhausted && !can_repair())) break;
       const auto available = left();
       const auto reserve_ns = smaller(available/3, last_proof_ns + last_verify_ns + second);
@@ -1221,6 +1374,7 @@ struct controller {
         committed.fields(j);
         j.end();
       }
+      if (options.root_work) j.field("root_requests", root_requests).field("root_work", root_work);
       j.field("pending", pending).field("exhausted", exhausted)
        .field("deferred_donors", deferred).field("literal_repair", repaired)
        .field("requests", requests).field("request_work", request_work)
@@ -1245,7 +1399,9 @@ struct controller {
     if (options.contacts) j.field("contacts", options.contacts).field("bundle_trials", options.trials)
       .field("bundle_pricing", options.pricing).field("bundle_order", options.order)
       .field("preserve_clade", options.preserve);
+    if (options.root_work) root_settings(j, options);
     if (options.shape_work) j.field("shape_work", options.shape_work);
+    if (options.adaptive) j.field("adaptive_profiles", true);
     if (options.persistent_mib) j.field("persistent_mib", options.persistent_mib)
                                  .field("persistent_peak_bytes", bank.peak_bytes());
     if (options.coverage_work) j.field("coverage_work", options.coverage_work);
@@ -1274,6 +1430,10 @@ int joint_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
       (void)diagnostics.flush();
     return 2;
   };
+  if (options.repair_only || options.exchange_only) {
+    const int status = standalone_root(options, err);
+    return status == 2 ? failed() : status;
+  }
   if (!run.prepare()) return failed();
   if (!run.run()) {
     if (err.code != errc::resource_limit) return failed();

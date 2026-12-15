@@ -987,6 +987,7 @@ struct engine {
     topology_bound_meter meter{left > reserve ? left - reserve : 0};
     meter.deadline_ns = work.deadline_ns;
     meter.cancellation = work.cancellation;
+    if (bundles->persistent) bundles->persistent->observe(input_pin);
     joint_pricer pricer{initial, memory, meter, err, bundles->pricing, 64ULL << 20, bundles->persistent};
     const bool done = menu(initial, meter, pricer, legacy);
     report.bank_hits = pricer.bank_hits;
@@ -998,6 +999,8 @@ struct engine {
     report.persistent_hits = pricer.persistent_hits;
     report.persistent_resets = pricer.persistent_resets;
     report.persistent_work = pricer.persistent_work;
+    report.reuse_policy = pricer.reuse_policy;
+    report.reuse_age = pricer.reuse_age;
     report.persistent_bytes = bundles->persistent ? bundles->persistent->bytes() : 0;
     report.pilot_triples = pilot.pilot_triples;
     report.positive_triples = pilot.positive_triples;
@@ -1151,6 +1154,8 @@ struct engine {
         .field("bank_fallbacks", report.bank_fallbacks).field("bank_bytes", report.bank_bytes)
         .field("bank_work", report.bank_work).field("direct_work", report.direct_work);
       number("winner", winner);
+      if (bundles->persistent && bundles->persistent->is_adaptive())
+        j.field("reuse_policy", report.reuse_policy).field("reuse_age", report.reuse_age);
       if (bundles->persistent)
         j.field("persistent_hits", report.persistent_hits).field("persistent_resets", report.persistent_resets)
          .field("persistent_bytes", bundles->persistent->bytes()).field("persistent_work", report.persistent_work);

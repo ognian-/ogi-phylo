@@ -106,7 +106,15 @@ joint_pricer::joint_pricer(const tree& t, memory_budget& m, topology_bound_meter
                            joint_profile_bank* shared) noexcept
     : initial{t}, memory{m}, work{w}, err{e}, mode{p},
       storage{limit < (m.limit() - m.current()) / 4 ? limit : (m.limit() - m.current()) / 4},
-      session{p == joint_bundle_pricing::direct ? nullptr : shared} {}
+      session{p == joint_bundle_pricing::direct ? nullptr : shared} {
+  if (mode == joint_bundle_pricing::direct) reuse_policy = "direct";
+  else if (session && !session->adaptive) reuse_policy = "persistent";
+  else if (session && session->pending) {
+    observation = session->observation;
+    observed = true;
+    session->pending = false;
+  }
+}
 
 void joint_pricer::release() noexcept {
   retained = pool{storage};
@@ -119,6 +127,48 @@ void joint_pricer::reset_session() noexcept {
   session->original = joint_profile_bank::basis{session->storage};
   ticket = prior_rows = persistent_bytes = 0;
   ++persistent_resets;
+}
+
+bool joint_pricer::schedule() noexcept {
+  if (!session || !session->adaptive) return true;
+  if (scheduled) {
+    // A caller can interleave two live pricers. Never disturb the newer
+    // writer's contents when an older request resumes with an expired lease.
+    if (!ticket || ticket != session->serial) {
+      session = nullptr;
+      reuse_policy = "local";
+      ticket = prior_rows = persistent_bytes = 0;
+      leaf_keys = buffer<uint64_t>{memory, true};
+    }
+    return true;
+  }
+  const uint64_t cost = 1 + (observed ? sizeof(observation.bytes) : 0);
+  if (!work.take(cost)) return false;
+  persistent_work += cost;
+  bank_work += cost;
+  scheduled = true;
+  bool repeat = observed && session->age;
+  if (repeat) {
+    for (size_t i = 0; i < sizeof(observation.bytes); ++i)
+      if (observation.bytes[i] != session->last.bytes[i]) { repeat = false; break; }
+  }
+  if (repeat) {
+    if (session->age != none) ++session->age;
+    reuse_policy = session->retained.rows.empty() ? "promote" : "reuse";
+  } else {
+    // The first observation cannot demonstrate cross-request reuse. Pay
+    // only for local pricing. A repeated literal earns a retained bank on
+    // the next request, without copying or retaining this local bank.
+    session->last = observation;
+    session->age = observed ? 1 : 0;
+    if (session->bytes()) {
+      if (session->serial != none) ++session->serial;
+      reset_session();
+    }
+  }
+  reuse_age = session->age;
+  if (!repeat) session = nullptr;
+  return true;
 }
 
 bool joint_pricer::bind() noexcept {
@@ -329,7 +379,7 @@ bool joint_pricer::price(const buffer<layout_node>& layout, const buffer<uint64_
                          const buffer<connector>& changes, uint64_t& total) noexcept {
   total = ua = 0;
   err = {};
-  if (!work.take(0)) return false;
+  if (!work.take(0) || !schedule()) return false;
   bool cached{};
   uint64_t candidate{}, root_edge{};
   if (mode != joint_bundle_pricing::direct && !disabled) {
