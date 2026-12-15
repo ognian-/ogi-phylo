@@ -48,12 +48,21 @@ route_skip on an unchanged fork. Join the route event's id to route in
 subsequent events and calls. In calls, eligible indicates a verified
 strict improvement. A verified exchange tie has no admission.
 
-With --rank-work, rank.tsv records the first probe and its 48 inputs.
-Join on run and route to the signed cells in rank_matrix.tsv. The probe
+With --rank-work, rank.tsv records each paid probe and its 48 inputs.
+Join on run and route to the signed cells in rank_matrix.tsv. Probe
 work is included in decision_work. A wide call reusing the prefix reports
-only additional work. rank_models.tsv separates the three r1 utility
-models. The extractor checks r1 dispatch against the observed inputs.
-It does not refit the models or recompute phylogenetic costs.
+only additional work. rank_models.tsv separates r1, r2 and g1 coefficients.
+rank_gate.tsv records the decision to buy or bypass the initial probe.
+A wait arm skips strict production on the first fork and starts its method
+on the next decision. With --rank-watch, join rank_watch.tsv on run and
+slot to compare the original contacts across the first two decisions.
+The new matrix can have a different panel. A missing mark can still be
+installed. Absent and ambiguous contacts have unknown gains.
+
+With --route discover, neutral.tsv records the panel and retained winner,
+and neutral_trials.tsv records the extra triples. The extractor checks
+dispatch and prices against the observed inputs. It does not refit the
+models or recompute phylogenetic costs.
 
 Reads the ledger sequentially and loads one detail file at a time. Checks
 commit transport pins, history, feature and decision consistency. If present,
@@ -157,7 +166,8 @@ PRODUCER_REFS = {
     "uphill": "uphill_request",
     "exchange": "exchange_request",
 }
-RANK_ARMS = ("wide", "exchange", "abstain")
+RANK_ARMS = ("wide", "exchange", "abstain", "wait-wide", "wait-exchange")
+RANK_FIXED = (*RANK_ARMS, "discover")
 RANK_FEATURES = " ".join(f"x{i}" for i in range(48))
 RANK_INPUTS = """marks partitions roots root_replies root_width at_incumbent
     near_incumbent near_cheapest root_gain single_gain branching max_fan
@@ -181,19 +191,21 @@ RANK_TABLES = {
         vote_gain lift complements count chosen pick0 pick1 pick2 gain0 gain1 gain2
         rank positive negative modular distinct mass participation_ppm
         stable_ppm largest_ppm wide_score exchange_score abstain_score
+        wait_wide_score wait_exchange_score
         {RANK_STRUCTURE} {RANK_FEATURES}""",
     "rank_matrix": """route i j mark_i mark_j gain_i gain_j value""",
-    "rank_models": f"""version arm margin cost intercept {RANK_WEIGHTS}""",
+    "rank_models": f"""version arm margin threshold cost intercept {RANK_WEIGHTS}""",
 }
+WATCH_FIELDS = """complete initial work baseline count present missing absent
+    ambiguous changed_single changed_conditional"""
 
 
-def table_writer(
-    stack, folder, run_id, retain=False, focus=False, routed=False, ranked=False
-):
+def table_writer(stack, folder, run_id, settings):
     tables = {}
     folder.mkdir()
+    retain, focus = settings.get("retain"), settings.get("retain_focus")
     schema = FOCUS_TABLES if focus else RETAIN_TABLES if retain else TABLES
-    if routed:
+    if "route" in settings:
         schema = dict(schema)
         schema["runs"] += """ route route_model route_work_limit routes route_work
             route_remaining decision_work uphill_calls uphill_work exchange_calls exchange_work
@@ -209,13 +221,33 @@ def table_writer(
             anchor debit gain closure_stop closure_selected closure_total closure_work"""
         if retain:
             schema["retention"] += " route allowance"
-        if ranked:
+        if "rank_work" in settings:
             schema.update(RANK_TABLES)
             schema["runs"] += " rank_hub rank_panel rank_work_limit rank_work"
             schema["events"] += (
                 " rank_complete rank_stop rank_allowance rank_work reused_rank"
             )
             schema["calls"] += " reused_rank"
+            if settings.get("rank_watch"):
+                schema["runs"] += " rank_watch"
+                schema["rank"] += "".join(" watch_" + k for k in WATCH_FIELDS.split())
+                schema["rank_watch"] = """route slot hi lo status mark single_gain
+                    conditional_gain changed_single changed_conditional"""
+            if settings.get("rank_gate"):
+                schema["runs"] += " rank_gate"
+                schema[
+                    "rank_gate"
+                ] = """route available threshold gap buy choice estimate
+                    wide_score exchange_score abstain_score wait_wide_score wait_exchange_score"""
+        if settings["route"] == "discover":
+            schema["runs"] += (
+                " neutral_mode neutral_panel neutral_triples neutral_rotate"
+            )
+            schema["neutral"] = """call route mode stop complete truncated hub hub_cost
+                votes lift panel positive zero base_total panel_total total marks winner
+                triple scanned work reserve selection_work panel_work triple_work
+                products rows width"""
+            schema["neutral_trials"] = "call route trial a b c total selected"
     for name, fields in schema.items():
         stream = stack.enter_context(
             (folder / f"{name}.tsv").open("x", encoding="utf-8", newline="")
@@ -1216,39 +1248,66 @@ def check_receipt(run, result, path, commits):
     )
 
 
-def rank_model(token, emit):
-    """Parse the native r1 ordering. Costs exclude the initial measurement."""
+def rank_model(token, emit, gate=False):
+    """Parse gates and utility models in the native tie-breaking order."""
+    require(isinstance(token, str), "expected model token")
     parts = token.split(",")
-    require(len(parts) == 152 and parts[0] == "r1", "invalid r1 token")
-    require(re.fullmatch(r"[0-9]+", parts[1]), "expected an unsigned r1 margin")
-    margin = int(parts[1])
-    require(margin <= 10**9, "r1 margin exceeds the native limit")
+    version = parts[0]
+    arms = RANK_ARMS[:3] if version == "r1" else RANK_ARMS
+    width = 14 if gate else 50
+    require(
+        version in (("g1",) if gate else ("r1", "r2"))
+        and len(parts) == 2 + width * len(arms),
+        "invalid rank model token",
+    )
+    if gate:
+        margin = signed_cell(parts[1])
+        require(
+            parts[1] == "-1" or (parts[1].isdigit() and margin <= 10**18),
+            "invalid gate threshold",
+        )
+    else:
+        require(re.fullmatch(r"[0-9]+", parts[1]), "expected unsigned rank margin")
+        margin = int(parts[1])
+        require(margin <= 10**9, "rank margin exceeds the native limit")
     models = {}
-    for i, arm in enumerate(RANK_ARMS):
-        cost, *weights = parts[2 + 50 * i : 52 + 50 * i]
+    for i, arm in enumerate(arms):
+        cost, *weights = parts[2 + width * i : 2 + width * (i + 1)]
         require(
             re.fullmatch(r"[0-9]+", cost) and int(cost) < replay.MAX_UINT,
-            "invalid r1 cost",
+            "invalid rank cost",
         )
         require(arm != "abstain" or int(cost) == 0, "abstention must be free")
         require(
             all(re.fullmatch(r"-?[0-9]+", v) and abs(int(v)) <= 10**9 for v in weights),
-            "invalid r1 weight",
+            "invalid rank weight",
         )
         w = list(map(int, weights))
         models[arm] = int(cost), w
         emit(
             "rank_models",
             {
-                "version": "r1",
+                "version": version,
                 "arm": arm,
-                "margin": margin,
+                "threshold" if gate else "margin": margin,
                 "cost": int(cost),
                 "intercept": w[0],
                 **dict(zip(RANK_WEIGHTS.split(), w[1:])),
             },
         )
     return margin, models
+
+
+def utilities(models, inputs, reported, row):
+    scores = {}
+    for arm, (_, weights) in models.items():
+        score = sum(w * v for w, v in zip(weights, [1, *inputs], strict=True))
+        scores[arm] = row[arm.replace("-", "_") + "_score"] = score
+    require(
+        list(map(signed_cell, reported)) == list(scores.values()),
+        "wrong utility scores",
+    )
+    return scores
 
 
 def exact_rank(matrix):
@@ -1276,7 +1335,7 @@ def signed_cell(v):
     return int(v)
 
 
-def rank_matrix(q, panel, emit):
+def rank_matrix(q, panel, route, emit):
     if not q["complete"]:
         return
     n = replay.unsigned(q["count"])
@@ -1307,7 +1366,7 @@ def rank_matrix(q, panel, emit):
             emit(
                 "rank_matrix",
                 {
-                    "route": 0,
+                    "route": route,
                     "i": i,
                     "j": j,
                     "mark_i": ids[i],
@@ -1375,8 +1434,8 @@ def check_probe(e, row, panel):
         >= replay.unsigned(row["grammar_work"]) + replay.unsigned(row["base_work"]),
         "invalid rank prefix",
     )
-    if row["complete"] or probe:
-        matches(row, work=prefix + reserve + probe)
+    if row["complete"] or probe or row.get("watch_work"):
+        matches(row, work=prefix + reserve + probe + row.get("watch_work", 0))
     elif prefix:
         require(row["work"] in (prefix, prefix + reserve), "invalid rank charge")
     # Failure before entering the probe can still consume some initial work.
@@ -1416,43 +1475,129 @@ def check_probe(e, row, panel):
         )
 
 
+def check_watch(row, original, emit):
+    """Track the original hub and panel in order, even after the local IDs change."""
+    watch = row["watch"]
+    first = row["route"] == 0
+    matches(watch, initial=first, complete=row["complete"])
+    row.update({"watch_" + k: watch.get(k) for k in WATCH_FIELDS.split()})
+    replay.unsigned(watch["work"])
+    if not watch["complete"]:
+        require(not watch.get("contacts"), "partial watch contains contacts")
+        return
+    contacts = watch["contacts"]
+    ids = [row["hub"], *row["ids"]] if row["count"] else []
+    matches(watch, baseline=row["baseline"], count=len(ids if first else original))
+    require(
+        len(contacts) == watch["count"] and watch["work"] >= 32 + 24 * len(contacts),
+        "wrong watch contact count or work",
+    )
+    counts = dict.fromkeys(("present", "missing", "absent", "ambiguous"), 0)
+    changes = {"changed_single": 0, "changed_conditional": 0}
+    for i, c in enumerate(contacts):
+        state = c["status"]
+        counts[state] += 1
+        slot = {"route": row["route"], "slot": i, **c}
+        hi, lo = replay.unsigned(c["hi"]), replay.unsigned(c["lo"])
+        if first:
+            if state != "ambiguous":
+                matches(c, status="missing", mark=ids[i])
+                if not i:
+                    matches(c, single_gain=row["baseline"] - row["hub_cost"])
+                elif contacts[0]["single_gain"] is not None:
+                    matches(c, conditional_gain=row["gains"][i - 1])
+        else:
+            matches(original[i], hi=hi, lo=lo)
+            if original[i]["status"] == "ambiguous":
+                matches(c, status="ambiguous")
+        if state == "missing":
+            require(replay.unsigned(c["mark"]) < row["marks"], "invalid watch mark")
+        else:
+            matches(c, mark=None)
+        for kind in ("single", "conditional"):
+            key = kind + "_gain"
+            known = state in ("present", "missing") and (
+                kind == "single" or (i and contacts[0]["single_gain"] is not None)
+            )
+            gain = c[key]
+            if known:
+                if kind == "single":
+                    require(
+                        replay.unsigned(gain) <= row["single_gain"],
+                        "invalid singleton gain",
+                    )
+                else:
+                    joint = replay.unsigned(gain) + contacts[0]["single_gain"]
+                    require(
+                        c["single_gain"] <= joint <= row["root_gain"],
+                        "invalid joint gain",
+                    )
+                    if contacts[0]["status"] == "present":
+                        matches(c, conditional_gain=c["single_gain"])
+                if state == "present":
+                    matches(c, **{key: 0})
+            else:
+                matches(c, **{key: None})
+            if not first and known and original[i][key] is not None:
+                changed = gain != original[i][key]
+                slot["changed_" + kind] = changed
+                changes["changed_" + kind] += changed
+        emit("rank_watch", slot)
+    matches(watch, **counts, **changes)
+    if first:
+        original.extend(contacts)
+
+
 class RankSchedule:
-    """Audit the common first probe, then follow that schedule without rescoring."""
+    """Audit fixed and rank schedules, with optional gate and second measurement."""
 
     def __init__(self, settings, emit):
         self.emit = emit
         self.policy = settings["route"]
-        self.panel = replay.unsigned(settings["rank_panel"])
-        self.limit = replay.unsigned(settings["rank_work"])
-        self.hub = settings["rank_hub"]
-        require(
-            self.policy in (*RANK_ARMS, "rank")
-            and 2 <= self.panel <= 12
-            and 0 < self.limit < replay.MAX_UINT
-            and self.hub in ("votes", "interaction"),
-            "invalid rank settings",
-        )
+        self.limit = replay.unsigned(settings.get("rank_work", 0))
+        if "rank_work" in settings:
+            self.panel = replay.unsigned(settings["rank_panel"])
+            self.hub = settings["rank_hub"]
+            require(
+                self.policy in (*RANK_ARMS, "rank")
+                and 2 <= self.panel <= 12
+                and 0 < self.limit < replay.MAX_UINT
+                and self.hub in ("votes", "interaction"),
+                "invalid rank settings",
+            )
+        else:
+            require(self.policy in RANK_FIXED, "missing rank settings")
         self.models = {}
         if "route_model" in settings:
             require(self.policy == "rank", "unexpected rank model")
             self.margin, self.models = rank_model(settings["route_model"], emit)
+        self.gate = {}
+        if "rank_gate" in settings:
+            require(len(self.models) == 5, "gate requires r2")
+            self.threshold, self.gate = rank_model(
+                settings["rank_gate"], emit, gate=True
+            )
+        self.watch = settings.get("rank_watch", False)
+        if "rank_watch" in settings:
+            require(
+                self.watch is True
+                and self.limit
+                and self.policy in RANK_ARMS
+                and settings["rounds"] >= 2,
+                "invalid watch settings",
+            )
+        self.original = []
+        self.remeasure = False
         self.work = 0
         self.schedule = None
         self.active = None
         self.reuse = False
 
     def predict(self, q, row, available):
-        scores = {}
-        for arm, (_, weights) in self.models.items():
-            score = sum(
-                w * v for w, v in zip(weights, [1, *q["features"]], strict=True)
-            )
-            scores[arm] = row[arm + "_score"] = score
-        require(
-            list(map(signed_cell, q["scores"])) == list(scores.values()),
-            "wrong r1 scores",
-        )
-        feasible = [a for a in RANK_ARMS[:2] if self.models[a][0] <= available]
+        scores = utilities(self.models, q["features"], q["scores"], row)
+        feasible = [
+            a for a in self.models if a != "abstain" and self.models[a][0] <= available
+        ]
         if not feasible:
             return "abstain", "rank_budget"
         best = max(feasible, key=scores.get)
@@ -1460,37 +1605,35 @@ class RankSchedule:
             return "abstain", "rank_abstain"
         return best, "rank_model"
 
-    def decide(self, e):
-        self.active = e["selected"]
-        available = e["budget"] - replay.unsigned(e["work"])
-        if e["selected"] == "off":
-            require(not available or e["reason"] == "deadline", "unexplained rank stop")
-        else:
-            require(available > 0, "producer selected after exhaustion")
-        if e["id"]:
-            require("rank" not in e, "repeated rank probe")
-            if e["selected"] != "off":
-                matches(
-                    e,
-                    selected=self.schedule,
-                    reason="continuation" if self.policy == "rank" else "fixed",
-                )
-            return
+    def gate_decision(self, e, available):
+        g = e["gate"]
+        row = {**g, "route": e["id"]}
+        scores = utilities(self.gate, e["features"], g["scores"], row)
+        feasible = [a for a in self.gate if self.gate[a][0] <= available]
+        feasible.sort(key=scores.get, reverse=True)
+        best = feasible[0]
+        gap = scores[best] - scores[feasible[1]] if len(feasible) > 1 else 10**18
+        matches(
+            g,
+            available=available,
+            choice=best,
+            estimate=self.gate[best][0],
+            threshold=str(self.threshold),
+            gap=gap,
+            buy=gap <= self.threshold,
+        )
+        self.emit("rank_gate", row)
+        return g
+
+    def measure(self, e, available):
         q = e["rank"]
-        self.work = replay.unsigned(q["work"])
+        work = replay.unsigned(q["work"])
+        self.work += work
         require(
-            self.work <= e["work"] and self.work <= q["allowance"],
+            work <= e["work"] and work <= q["allowance"],
             "rank subcharge exceeds allowance",
         )
-        matches(
-            q, allowance=min(self.limit, available + self.work), hub_policy=self.hub
-        )
-        if q["allowance"] and e["features"][2] < 10**7 and e["reason"] != "deadline":
-            # The ordinary route pass reserves six 12-feature dot products.
-            matches(
-                e,
-                work=self.work + 48 + 6 * 14 + 4 * e["features"][2] * e["features"][6],
-            )
+        matches(q, allowance=min(self.limit, available + work), hub_policy=self.hub)
         require(type(q["complete"]) is bool, "invalid rank status")
         f = list(map(replay.unsigned, q["features"]))
         require(
@@ -1503,7 +1646,7 @@ class RankSchedule:
             rank_complete=q["complete"],
             rank_stop=q["stop"],
             rank_allowance=q["allowance"],
-            rank_work=self.work,
+            rank_work=work,
         )
         row = {
             **q,
@@ -1521,13 +1664,16 @@ class RankSchedule:
                     "budget",
                 )
             },
-            "route": 0,
+            "route": e["id"],
             **dict(zip(RANK_FEATURES.split(), f)),
         }
         structure = q["structure"]
         for k in RANK_STRUCTURE.split():
             row[k] = replay.unsigned(structure[k])
-        rank_matrix(q, self.panel, self.emit)
+        rank_matrix(q, self.panel, e["id"], self.emit)
+        require(("watch" in q) == self.watch, "unexpected rank watch")
+        if self.watch:
+            check_watch(row, self.original, self.emit)
         check_probe(e, row, self.panel)
         if q["complete"]:
             for i, (pick, gain) in enumerate(
@@ -1548,18 +1694,73 @@ class RankSchedule:
             )
         evaluated = bool(q["complete"] and self.models)
         require(("scores" in q) == evaluated, "unexpected model evaluation")
-        if evaluated:
-            arm, reason = self.predict(q, row, available)
-        self.schedule = e["selected"]
-        if self.schedule == "off":
-            require(e["reason"] in ("deadline", "work_cap"), "invalid rank stop")
+        prediction = self.predict(q, row, available) if evaluated else None
+        self.remeasure = self.watch and not e["id"] and q["complete"]
+        self.reuse = self.active == "wide" and q["complete"]
+        self.emit("rank", row)
+        return prediction
+
+    def decide(self, e):
+        self.active = e["selected"]
+        self.fork = {k: e[k] for k in ("candidate", "generation")}
+        self.reuse = False
+        first = not e["id"]
+        available = e["budget"] - replay.unsigned(e["work"])
+        q = e.get("rank")
+        before = available + (replay.unsigned(q["work"]) if "rank" in e else 0)
+        if self.active == "off":
+            require(
+                (not available and e["reason"] == "work_cap")
+                or e["reason"] == "deadline",
+                "unexplained route stop",
+            )
+        else:
+            require(available > 0, "producer selected after exhaustion")
+        if before and e["features"][2] < 10**7 and e["reason"] != "deadline":
+            # The ordinary six-arm reserve covers the five gate evaluations.
+            matches(
+                e, budget=before + 48 + 6 * 14 + 4 * e["features"][2] * e["features"][6]
+            )
+        gated = bool(first and self.gate and before and e["reason"] != "deadline")
+        require(("gate" in e) == gated, "wrong gate timing")
+        gate = self.gate_decision(e, before) if gated else None
+        paid = (first and self.limit and not self.gate) or (gate and gate["buy"])
+        require(("rank" in e) == bool(paid or self.remeasure), "wrong probe timing")
+        prediction = self.measure(e, available) if q else None
+        if first:
+            self.schedule = self.active.removeprefix("wait-")
+        if self.active == "off":
+            return
+        if not first:
+            continued = self.policy == "rank" or self.policy.startswith("wait-")
+            matches(
+                e,
+                selected=self.schedule,
+                reason="continuation" if continued else "fixed",
+            )
         elif self.policy != "rank":
             matches(e, selected=self.policy, reason="fixed")
+        elif gate and not q:
+            matches(
+                e, selected=gate["choice"], reason="gate", estimate=gate["estimate"]
+            )
+        elif gate and not q["complete"]:
+            if gate["estimate"] <= available:
+                matches(
+                    e,
+                    selected=gate["choice"],
+                    reason="gate_incomplete",
+                    estimate=gate["estimate"],
+                )
+            else:
+                matches(e, selected="abstain", reason="gate_budget", estimate=0)
         elif not q["complete"]:
             matches(e, selected="abstain", reason="rank_incomplete")
         elif self.models:
+            arm, reason = prediction
             matches(e, selected=arm, reason=reason, estimate=self.models[arm][0])
         else:
+            structure = q["structure"]
             if available < q["prefix_work"] // 4 or q["cheapest"] >= q["incumbent"]:
                 arm = "abstain"
             elif (
@@ -1571,19 +1772,138 @@ class RankSchedule:
             else:
                 arm = "exchange"
             matches(e, selected=arm, reason="rank_heuristic")
-        self.reuse = self.schedule == "wide" and q["complete"]
-        self.emit("rank", row)
 
     def producer(self, e):
-        require(self.active in RANK_ARMS[:2], "unexpected strict producer")
-        matches(e, producer=self.active)
+        require(
+            self.active in ("wide", "exchange", "discover"),
+            "unexpected strict producer",
+        )
+        matches(e, producer=self.active, **self.fork)
         if e["event"] != "route_skip":
-            matches(e, event="root_repair" if self.active == "wide" else "exchange")
-            expected = self.reuse and e["route"] == 0
-            require(e.get("reused_rank", False) is expected, "wrong rank reuse")
-            if expected:
+            matches(e, event="exchange" if self.active == "exchange" else "root_repair")
+            require(e.get("reused_rank", False) is self.reuse, "wrong rank reuse")
+            if self.reuse:
                 matches(e, grammar_work=0, chart_work=0)
         self.active = None
+
+
+def check_neutral(run, settings, call, emit):
+    """Reconstruct the incumbent after each completed panel or triple price."""
+    q = call["neutral"]
+    cap, triples = settings["neutral_panel"], settings["neutral_triples"]
+    panel, marks, trials = q["panel"], q["marks"], q["trials"]
+    ref = {"call": call["call"], "route": call["route"]}
+    parts = ("selection_work", "panel_work", "triple_work")
+    matches(
+        q,
+        mode=settings["neutral_mode"],
+        complete=q["stop"] in ("complete", "scan_cap"),
+        work=sum(replay.unsigned(q[k]) for k in parts),
+    )
+    matches(call, discovery_work=q["work"])
+    require(
+        q["mode"] in ("positive", "slots", "random")
+        and 2 <= cap <= 12
+        and 0 <= triples <= 64
+        and len(trials) <= triples
+        and len(trials) <= q["scanned"] <= 64 + 128 * triples
+        and len(set(panel)) == len(panel) == q["positive"] + q["zero"] <= cap
+        and 0 <= q["zero"] <= (0 if q["mode"] == "positive" else 2)
+        and q["hub"] not in panel
+        and marks == sorted(set(marks))
+        and all(replay.unsigned(m) < call["marks"] for m in panel + marks)
+        and q["work"]
+        + sum(call[k] for k in ("grammar_work", "chart_work", "repair_work"))
+        <= call["work"],
+        "invalid discovery counters",
+    )
+    if q["complete"]:
+        matches(
+            q,
+            truncated=q["stop"] == "scan_cap",
+            positive=min(q["votes"], cap - q["zero"]),
+        )
+        require(
+            (q["hub"] is None) == (q["panel_total"] is None) == (not panel),
+            "incomplete discovery panel",
+        )
+    winner, best, index = "base", q["base_total"], None
+    if best is not None:
+        require(
+            replay.unsigned(best) <= call["baseline"] <= call["incumbent"],
+            "wrong base price",
+        )
+    if q["hub"] is not None:
+        require(
+            replay.unsigned(q["hub"]) < call["marks"]
+            and best <= q["hub_cost"] <= call["baseline"],
+            "invalid discovery hub",
+        )
+    if q["panel_total"] is not None:
+        price = replay.unsigned(q["panel_total"])
+        require(price <= q["hub_cost"], "panel lost its hub price")
+        if price < best:
+            winner, best = "panel", price
+    seen = set()
+    for i, (a, b, c, price) in enumerate(trials):
+        require(
+            0 <= a < b < c < call["marks"]
+            and (a, b, c) not in seen
+            and replay.unsigned(price) <= call["baseline"],
+            "invalid neutral trial",
+        )
+        seen.add((a, b, c))
+        if price < best:
+            winner, best, index = "triple", price, i
+        emit(
+            "neutral_trials",
+            {
+                **ref,
+                "trial": i,
+                "a": a,
+                "b": b,
+                "c": c,
+                "total": price,
+                "selected": i == q["triple"],
+            },
+        )
+    matches(q, total=best, winner=winner, triple=index)
+    if winner == "base":
+        require(len(marks) <= 2, "wrong base support")
+    elif winner == "panel":
+        require(
+            3 <= len(marks) <= 4 and set(marks) <= {q["hub"], *panel},
+            "wrong panel support",
+        )
+    else:
+        require(marks == trials[index][:3], "wrong triple support")
+    if call["complete"]:
+        matches(
+            call,
+            verified=best < call["incumbent"],
+            total=best if call["verified"] else None,
+        )
+        trace = load(run, call["call"] + ".json")
+        matches(
+            trace,
+            scope="advisory",
+            degree=2,
+            contacts=4,
+            baseline=call["baseline"],
+            exact_row=call["exact_row"],
+            exact_marks=marks if winner == "base" else [],
+            offers=[],
+            neutral=q,
+        )
+    emit(
+        "neutral",
+        {
+            **q,
+            **ref,
+            "panel": ",".join(map(str, panel)),
+            "marks": ",".join(map(str, marks)),
+        },
+    )
 
 
 class RouteBudget:
@@ -1597,10 +1917,28 @@ class RouteBudget:
         )
         self.costs = dict.fromkeys(self.counts, 0)
         self.tried = set()
-        self.rank = RankSchedule(settings, emit) if "rank_work" in settings else None
+        if "rank_work" not in settings:
+            require(
+                not {"rank_gate", "rank_watch", "rank_hub", "rank_panel"}.intersection(
+                    settings
+                ),
+                "rank options require an allowance",
+            )
         require(
-            self.rank or settings["route"] not in ("rank", "abstain"),
-            "missing rank settings",
+            ("neutral_mode" in settings) == (settings["route"] == "discover"),
+            "wrong discovery settings",
+        )
+        if "neutral_rotate" in settings:
+            require(
+                settings["route"] == "discover"
+                and settings["neutral_rotate"] is True
+                and settings["neutral_triples"] > 0,
+                "rotation requires discovery triples",
+            )
+        self.rank = (
+            RankSchedule(settings, emit)
+            if settings["route"] in (*RANK_FIXED, "rank") or "rank_work" in settings
+            else None
         )
         require(
             self.left > 0 and not {"root_work", "retain_work"}.intersection(settings),
@@ -1636,9 +1974,7 @@ class RouteBudget:
             if self.rank:
                 self.rank.decide(e)
             else:
-                require("rank" not in e, "unexpected rank probe")
-                if e["policy"] in RANK_ARMS[:2] and e["selected"] != "off":
-                    matches(e, selected=e["policy"], reason="fixed")
+                require("rank" not in e and "gate" not in e, "unexpected rank probe")
             e.update(
                 zip(
                     ROUTE_FEATURES.split(),
@@ -1652,7 +1988,12 @@ class RouteBudget:
                 cap = min(cap, self.settings["request_work"])
             matches(e, route=self.counts["route"] - 1, allowance=cap)
             if event in ("root_repair", "exchange", "uphill"):
-                self.tried.add((e["candidate"], e["generation"], e["producer"]))
+                fork = (e["candidate"], e["generation"], e["producer"])
+                require(
+                    not self.rank or fork not in self.tried,
+                    "repeated producer on unchanged fork",
+                )
+                self.tried.add(fork)
         work = replay.unsigned(e["work"])
         require(0 < cap and work <= cap, "routing allowance exceeded")
         self.left -= work
@@ -1667,8 +2008,10 @@ class RouteBudget:
             self.costs[event] += work
 
     def check(self, result):
-        if self.rank:
+        if self.rank and self.rank.limit:
             matches(result, rank_work=self.rank.work)
+        else:
+            require("rank_work" not in result, "unexpected rank costs")
         matches(
             result,
             routes=self.counts["route"],
@@ -1884,6 +2227,11 @@ def extract(run, result, receipt, emit):
                     name = f"root-{roots:06d}"
                     roots += 1
                 c["call"] = name
+                if routed:
+                    discover = settings["route"] == "discover"
+                    require(("neutral" in e) == discover, "unexpected discovery panel")
+                    if discover:
+                        check_neutral(run, settings, c, emit)
                 if routed and "expansion" in e:
                     x = e["expansion"]
                     expansion_summary(c, x)
@@ -2002,13 +2350,7 @@ def export(run, out, receipt=None):
         result = replay.metadata(raw)
         with ExitStack() as stack:
             emit = table_writer(
-                stack,
-                data,
-                hashlib.sha256(raw).hexdigest(),
-                result["settings"].get("retain"),
-                result["settings"].get("retain_focus"),
-                result["settings"].get("route"),
-                result["settings"].get("rank_work"),
+                stack, data, hashlib.sha256(raw).hexdigest(), result["settings"]
             )
             extract(owner, result, receipt, emit)
         data.rename(out)

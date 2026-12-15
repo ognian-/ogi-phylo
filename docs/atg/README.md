@@ -3,6 +3,8 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**Delayed search and neutral contacts** · [Native schedules, repeated measurements and selective gate](NATIVE-WAIT.md) · [Fresh evaluation](wait_results.md) · [When earlier gains expire](wait_watch.md) · [Neutral panels and rotating triple checks](wait_oracle.md) · [Historical applications](wait_frozen.md)
+
 **Conditional rank routing** · [Native pilot, signed operator and work accounting](NATIVE-RANK.md) · [Fresh founders and verified proof intervals](rank_results.md) · [Historical transfers and d4](rank_frozen.md) · [Exhaustive pricing and missed contacts](rank_oracle.md)
 
 **Producer selection and uphill combinations** · [Native implementation](NATIVE-ROUTE.md) · [Matched schedules and proof intervals](route_results.md) · [Exhaustive qualification](route_oracle.md) · [Historical inputs](route_frozen.md) · [Common-partner closure](route_close.md) · [Interleaved temporal steering](route_temporal.md)
