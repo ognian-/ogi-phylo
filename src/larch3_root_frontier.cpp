@@ -26,7 +26,7 @@ int compare(const response& a, const response& b) noexcept {
 
 struct extractor {
   problem& p;
-  expansion& x;
+  const expansion* expanded{}; // Otherwise use the exact-use chart's own reply spans.
   plateau_detail::meter& work{p.work};
   error& err{p.err};
   buffer<uint64_t> ids{p.memory,true};
@@ -34,19 +34,25 @@ struct extractor {
   buffer<uint64_t> links{p.memory,true};
   uint64_t best{none}, ua{};
 
+  uint64_t pivot() const noexcept { return expanded ? expanded->stats.pivot : none; }
+
   bool valid(const response& r) const noexcept {
     const auto count = degree(r);
-    if (count > x.degree || count + unsigned(r.pivot_used) > p.cap.contacts ||
-        (r.pivot_used && x.stats.pivot == none)) return false;
+    const auto& enabled = expanded ? expanded->enabled : p.allow;
+    if (count > (expanded ? expanded->degree : p.cap.force_degree) ||
+        (expanded && count + unsigned(r.pivot_used) > p.cap.contacts) ||
+        (r.pivot_used && pivot() == none)) return false;
     for (unsigned j = 0; j < count; ++j) {
       const auto m = r.marks[j];
-      if (m >= x.enabled.size() || !x.enabled[m] || m == x.stats.pivot ||
+      if (m >= enabled.size() || !enabled[m] || m == pivot() ||
           (j && m <= r.marks[j-1])) return false;
     }
     return true;
   }
 
   bool collect() noexcept {
+    if (!expanded) return p.invalid("missing expansion");
+    const auto& x = *expanded;
     if (&x.p != &p || x.degree > 3 || x.replies.size() != p.nodes.size() ||
         x.enabled.size() != p.stats.marks || (x.stats.pivot != none && x.stats.pivot >= p.stats.marks))
       return p.invalid("inconsistent expanded chart dimensions");
@@ -154,11 +160,11 @@ struct extractor {
 
   // Recheck each selected edge at its physical slot. Verify contact sets
   // locally by induction from the leaves, including optional pivot use.
-  bool emit() noexcept {
+  bool emit(uint64_t root) noexcept {
     buffer<uint64_t> queue{p.memory,true};
     buffer<uint8_t> seen{p.memory,true};
     if (!work.take(p.leaves.size()) || !seen.resize(p.leaves.size(), err) ||
-        !queue.push(ids[best], err)) return false;
+        !queue.push(root, err)) return false;
     size_t tips{};
     for (size_t i = 0; i < queue.size(); ++i) {
       const auto id = queue[i];
@@ -181,7 +187,7 @@ struct extractor {
       unsigned used{};
       auto use = [&](uint64_t mark) {
         if (mark == none) return true;
-        unsigned bit = mark == x.stats.pivot ? 8u : 0u;
+        unsigned bit = mark == pivot() ? 8u : 0u;
         for (unsigned j = 0; j < 3; ++j) if (r.marks[j] == mark) bit = 1u << j;
         if (!bit || (used & bit)) return false;
         used |= bit;
@@ -191,13 +197,13 @@ struct extractor {
         const auto child = p.children[r.children.begin + j];
         if (child >= id) return p.invalid("expanded child response is not bottom up");
         const auto& sub = p.rows[child];
-        if (sub.node >= x.replies.size()) return p.invalid("invalid expanded child partition");
-        const auto replies = x.replies[sub.node];
+        if (sub.node >= p.nodes.size()) return p.invalid("invalid expanded child partition");
+        const auto replies = expanded ? expanded->replies[sub.node] : p.nodes[sub.node].replies;
         if (!fits(replies, p.rows.size()) || child < replies.begin || child - replies.begin >= replies.count)
           return p.invalid("expanded trace uses a stale child response");
         uint64_t mark{};
         if (!edge(slots.begin + j, sub.node, mark)) return false;
-        if (!use(mark) || (sub.pivot_used && !use(x.stats.pivot)))
+        if (!use(mark) || (sub.pivot_used && !use(pivot())))
           return p.invalid("expanded trace repeats or changes an edge mark");
         for (auto m : sub.marks) if (!use(m)) return p.invalid("inconsistent expanded child support");
         if (!links.push(queue.size(), err) || !queue.push(child, err)) return false;
@@ -211,12 +217,12 @@ struct extractor {
 } // namespace
 
 bool frontier(problem& p, expansion& x, buffer<layout_node>& layouts, buffer<uint64_t>& links) noexcept {
-  extractor f{p,x};
+  extractor f{p,&x};
   if (!p.work.take(0) || !f.collect() || !f.filter()) return false;
   const auto& winner = p.rows[f.ids[f.best]];
   const bool improve = winner.total < p.stats.total;
   bool accept = improve;
-  if ((improve && (!f.price(winner) || !f.emit())) || !p.work.take(0) ||
+  if ((improve && (!f.price(winner) || !f.emit(f.ids[f.best]))) || !p.work.take(0) ||
       (p.cap.temporal && !decide(p, winner, accept))) return false;
   // No operation after this point can fail. A stopped expansion leaves
   // the existing checked candidate and the caller's layout buffers intact.
@@ -230,6 +236,30 @@ bool frontier(problem& p, expansion& x, buffer<layout_node>& layouts, buffer<uin
     p.stats.total = winner.total;
     p.stats.ua = f.ua;
   }
+  return true;
+}
+
+bool forced_layout(problem& p, uint64_t id, buffer<layout_node>& layouts, buffer<uint64_t>& links) noexcept {
+  if (!p.work.take(1 + p.roots.size())) return false;
+  if (!p.cap.forced || !p.cap.force_degree || p.cap.force_degree > 3 ||
+      p.allow.size() != p.stats.marks || id >= p.rows.size())
+    return p.invalid("invalid forced traceback request");
+  const auto& row = p.rows[id];
+  if (row.node >= p.nodes.size() || degree(row) != 1 || row.pivot_used ||
+      row.marks[0] >= p.allow.size() || p.allow[row.marks[0]] != 1 ||
+      row.total == none || row.total != p.stats.baseline)
+    return p.invalid("forced traceback requires a neutral singleton");
+  bool root = false;
+  for (auto v : p.roots) root |= v == row.node;
+  const auto span = p.nodes[row.node].replies;
+  if (!root || !fits(span, p.rows.size()) || id < span.begin || id - span.begin >= span.count)
+    return p.invalid("forced traceback requires a current root response");
+  extractor f{p};
+  if (!f.price(row) || !f.emit(id) || !p.work.take(0)) return false;
+  ogi::swap(layouts, f.layout);
+  ogi::swap(links, f.links);
+  p.stats.total = row.total;
+  p.stats.ua = f.ua;
   return true;
 }
 } // namespace matsen::larch3::root_detail

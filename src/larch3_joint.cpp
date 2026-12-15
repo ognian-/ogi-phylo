@@ -1,5 +1,6 @@
 #include "larch3_joint.hpp"
 #include "larch3_root.hpp"
+#include "larch3_root_sheaf.hpp"
 #include "larch3_joint_g4.hpp"
 #include "larch3_joint_guidance.hpp"
 #include "larch3_joint_profile.hpp"
@@ -31,7 +32,7 @@ constexpr size_t max_inputs = plateau_options::donor_capacity, max_rounds = 8;
 // Each prior may contain both a literal Source and a different witness.
 // Plus a cold restore, a chart and a checked literal per barrier, and
 // separate request and recovery offers. Backing storage is charged up front.
-constexpr size_t max_profiles = 16 + 6 * max_inputs + 16 * max_rounds;
+constexpr size_t max_profiles = 16 + 6 * max_inputs + 19 * max_rounds; // Up to eight more tied offers.
 constexpr size_t max_proofs = max_inputs + max_profiles;
 constexpr uint64_t profile_bytes = 128 * mib;
 
@@ -55,6 +56,14 @@ constexpr char usage[]{
     "  --root-combinations N partial package budget (default 1000000)\n"
     "  --root-expand N       second chart on seed contacts and 0..65536 neighbors\n"
     "  --root-order MODE     direct (default), random, contraction, spectral, residual or temporal\n"
+    "  --retain N            attempt 1..8 neutral admissions (standalone --root-repair: 1)\n"
+    "  --retain-batch N      attempts before each search slice, 1..8 (default 1)\n"
+    "  --retain-work N       per-attempt work (default 100000000)\n"
+    "  --retain-panel N      sample 1..128 stable contacts (default 32)\n"
+    "  --retain-degree N     forced support degree 2 or 3 (default 3)\n"
+    "  --retain-order MODE   direct, random, pair, triple (default), temporal or predictive\n"
+    "  --retain-model TOKEN  predictive retention only: v1,intercept,28 signed weights\n"
+    "  --retain-plan LIST    comma-separated overrides: - skip, * policy, or 0-based rank\n"
     "  --temporal            record advisory contact history and exact pair effects\n"
     "  --root-prefix-work N  observe a committed donor prefix before the final donor\n"
     "  --root-probes N       max explicit four-corner rows (default 256, 0 disables)\n"
@@ -102,7 +111,55 @@ struct settings {
   uint64_t request_work{100'000'000}, recovery_work{2'000'000'000};
   uint64_t combinations{1'000'000}, slice_jobs{UINT64_MAX};
   uint64_t contacts{}, trials{16}, shape_work{}, coverage_work{}, persistent_mib{};
-  root_detail::limits repair{};
+  root_detail::limits repair{}, neutral{};
+  uint64_t retain{}, batch{1}, retain_work{100'000'000};
+  const char* retain_order{};
+  const char* retain_model{};
+  const char* retain_plan{};
+  uint64_t rank[max_rounds]{};
+  bool skip[max_rounds]{};
+
+  bool retention_options() noexcept {
+    if (!retain) return !retain_order && !retain_model && !retain_plan;
+    if (retain > max_rounds || !batch || batch > max_rounds || !retain_work || retain_work == UINT64_MAX ||
+        !neutral.panel || neutral.panel > 128 || neutral.force_degree < 2 || neutral.force_degree > 3 ||
+        (!shared && !repair_only) || (shared && !rounds) ||
+        (repair_only && (retain != 1 || batch != 1 || root_work || repair.temporal))) return false;
+    neutral.forced = true;
+    neutral.seed = seed;
+    neutral.work_limit = retain_work;
+    using mode = root_detail::retain_order;
+    if (retain_order) {
+      const string_view name{retain_order};
+      if (name == "direct") neutral.retention = mode::direct;
+      else if (name == "random") neutral.retention = mode::random;
+      else if (name == "pair") neutral.retention = mode::pair;
+      else if (name == "temporal") neutral.retention = mode::temporal;
+      else if (name == "predictive") neutral.retention = mode::predictive;
+      else if (name != "triple") return false;
+    }
+    if ((neutral.retention == mode::predictive) != (retain_model != nullptr) ||
+        (retain_model && !root_detail::parse_model(retain_model, neutral.model))) return false;
+    for (auto& index : rank) index = root_detail::none;
+    const char* cursor = retain_plan;
+    for (size_t i = 0; cursor; ++i) {
+      if (i >= retain || !*cursor) return false;
+      const auto* begin = cursor;
+      while (*cursor && *cursor != ',') ++cursor;
+      const string_view field{begin, static_cast<size_t>(cursor-begin)};
+      if (field == "-") skip[i] = true;
+      else if (field != "*" && (!ogi::parse_decimal_u64(field, rank[i]) || rank[i] == root_detail::none))
+        return false;
+      cursor = *cursor ? cursor+1 : nullptr;
+    }
+    return true;
+  }
+  root_detail::limits retention_limits(size_t i) const noexcept {
+    auto cap = neutral;
+    cap.skip = skip[i];
+    cap.pick = rank[i];
+    return cap;
+  }
   uint64_t root_work{}, prefix_work{};
   bool repair_only{}, exchange_only{};
   const char* root_order{};
@@ -125,6 +182,8 @@ struct settings {
                      {"--request-work", request_work}, {"--recovery-work", recovery_work},
                      {"--contacts", contacts}, {"--bundle-trials", trials},
                      {"--persistent-mib", persistent_mib}, {"--root-work", root_work},
+                     {"--retain", retain}, {"--retain-batch", batch}, {"--retain-work", retain_work},
+                     {"--retain-degree", neutral.force_degree}, {"--retain-panel", neutral.panel},
                      {"--root-expand", repair.additions}, {"--root-expand-work", repair.expansion_work},
                      {"--root-probes", repair.probes}, {"--root-prefix-work", prefix_work},
                      {"--root-degree", repair.degree}, {"--root-contacts", repair.contacts},
@@ -147,6 +206,9 @@ struct settings {
       else if (opt == "--grammar-snapshot" && !restore) restore = arg;
       else if (opt == "--out" && !out) out = arg;
       else if (opt == "--bundle-pricing" && !pricing) pricing = arg;
+      else if (opt == "--retain-order" && !retain_order) retain_order = arg;
+      else if (opt == "--retain-model" && !retain_model) retain_model = arg;
+      else if (opt == "--retain-plan" && !retain_plan) retain_plan = arg;
       else if (opt == "--root-order" && !root_order) root_order = arg;
       else if (opt == "--root-gate" && !gate) gate = arg;
       else if (opt == "--root-model" && !token) token = arg;
@@ -172,6 +234,7 @@ struct settings {
         (repair.expand && (repair.contacts < 2 || repair.additions > 65536 ||
                           !repair.expansion_work || repair.expansion_work == UINT64_MAX))) return false;
     repair.seed = seed;
+    if (!retention_options()) return false;
     if (repair.temporal && !(repair_only || (shared && root_work))) return false;
     if (gate) {
       if (!repair.temporal || !repair.expand || !shared) return false;
@@ -210,10 +273,13 @@ struct settings {
       const bool tuning = &o.value == &repair.probes || &o.value == &repair.additions || &o.value == &repair.expansion_work ||
                           &o.value == &repair.degree || &o.value == &repair.contacts ||
                           &o.value == &repair.trials || &o.value == &repair.combinations;
+      const bool retention = &o.value == &retain || &o.value == &batch || &o.value == &retain_work ||
+                             &o.value == &neutral.force_degree || &o.value == &neutral.panel;
+      if ((retention && !retain) || (tuning && retain && standalone)) return false;
       if (tuning && !(repair_only || (shared && root_work))) return false;
       if (&o.value == &root_work && ((!standalone && !shared) || !root_work || root_work == UINT64_MAX))
         return false;
-      if (standalone && !tuning && !(repair.expand && &o.value == &seed) &&
+      if (standalone && !tuning && !retention && !((repair.expand || retain) && &o.value == &seed) &&
           &o.value != &seconds && &o.value != &memory && &o.value != &root_work)
         return false;
       if (&o.value == &trials && !contacts) return false;
@@ -222,7 +288,7 @@ struct settings {
       if ((&o.value == &shape_work || &o.value == &coverage_work || &o.value == &contacts) &&
           (!o.value || !shared)) return false;
     }
-    if (standalone && !root_work) root_work = repair.work_limit;
+    if (standalone && !retain && !root_work) root_work = repair.work_limit;
     if (!order) order = "signed";
     if (!pricing) pricing = "bank";
     const string_view rank{order}, price{pricing};
@@ -314,6 +380,7 @@ void root_fields(json_writer& j, const root_detail::result& r, const root_detail
     .field("priced", r.priced).field("rejected", r.rejected).field("truncated", r.truncated)
     .field("grammar_work", r.grammar_work).field("chart_work", r.chart_work)
     .field("discovery_work", r.discovery_work).field("repair_work", r.repair_work);
+  if (cap.forced) root_detail::retention_fields(j, cap, r);
   if (cap.expand) {
     j.key("expansion").object();
     root_detail::expansion_fields(j, cap, r.expansion);
@@ -328,6 +395,16 @@ void root_fields(json_writer& j, const root_detail::result& r, const root_detail
 
 void root_settings(json_writer& j, const settings& options) noexcept {
   const auto& cap = options.repair;
+  if (options.retain) {
+    const auto& r = options.neutral;
+    j.field("retain", options.retain).field("retain_batch", options.batch)
+      .field("retain_work", options.retain_work).field("retain_panel", r.panel)
+      .field("retain_degree", r.force_degree).field("retain_order", root_detail::retention_name(r.retention));
+    if (options.retain_plan) j.field("retain_plan", options.retain_plan);
+    if (options.retain_model) j.field("retain_model", options.retain_model);
+    if (options.repair_only) j.field("seed", r.seed);
+    if (!options.root_work) return;
+  }
   j.field("root_work", options.root_work);
   if (cap.temporal) {
     j.field("temporal", true).field("root_probes", cap.probes).field("root_gate", root_detail::gate_name(cap.gate));
@@ -347,9 +424,9 @@ void root_settings(json_writer& j, const settings& options) noexcept {
 // A frozen diagnostic emits a checked TREE or reports a cap. Only the joint
 // controller can submit the checked tree to the proof/replay path.
 int standalone_root(const settings& options, error& err) noexcept {
-  auto cap = options.repair;
+  auto cap = options.retain ? options.retention_limits(0) : options.repair;
   cap.memory_bytes = options.memory * mib;
-  cap.work_limit = options.root_work;
+  if (!options.retain) cap.work_limit = options.root_work;
   const auto now = clock_ns();
   if (!now || !checked_add(now, options.seconds*second, cap.deadline_ns)) {
     fail(err, errc::overflow, 0, "root deadline cannot be represented");
@@ -387,7 +464,7 @@ int standalone_root(const settings& options, error& err) noexcept {
     fail(err, errc::io, 0, "could not publish root result");
     return 2;
   }
-  return ok ? 0 : 3;
+  return ok && r.verified ? 0 : 3;
 }
 
 struct candidate {
@@ -453,6 +530,9 @@ struct controller {
   size_t root_owner{SIZE_MAX}, root_requests{};
   uint64_t root_generation{}, root_work{};
   root_detail::history_bank history{retained};
+  root_detail::sheaf_bank sheaf{retained};
+  size_t retentions{};
+  uint64_t retention_work{};
   uint64_t previous_root{}, previous_root_ua{};
   size_t requested_on{SIZE_MAX};
   uint64_t requested_generation{}, requested_upper{};
@@ -817,6 +897,7 @@ struct controller {
       .field("producer_work", s.producer_work).field("membership_work", s.membership_work)
       .field("publication_work", s.publication_work).field("reserved_bytes", session.reserved_bytes());
     optional(j, "donor", donor != SIZE_MAX, donor);
+    if (string_view{role} == "retention") j.field("retention", retentions-1);
     if (string_view{role} == "root_repair") j.field("root_request", root_requests-1);
     if (string_view{role} == "request") j.field("request", requests-1);
     if (string_view{role} == "attainment") j.field("proof", label{"proof-", recovered_from}.name);
@@ -1199,6 +1280,54 @@ struct controller {
 
   // Borrow the immutable snapshot while the writer is paused. Include deep
   // donors even when a broad union would exhaust the writer's chart quota.
+  // Every slot, including a deliberate hold, sees the same complete pricing
+  // pass. Admission goes through the single writer and can itself expose a
+  // strict recombinant. Re-read the committed literal before the next slot.
+  bool retain_batch() noexcept {
+    const auto initial = grammar_owner;
+    for (size_t slot = 0; slot < options.batch && retentions < options.retain; ++slot) {
+      if (!snapshot[0] || pending || exhausted || !left() || bounds.closed() ||
+          pool[best].profile.total != committed.total) break;
+      const auto id = retentions++;
+      const label file{"retain-", id, ".pb"}, trace{"retain-", id, ".json"};
+      path output{}, detail{};
+      if (!join(output, root, file.name, err) || !join(detail, root, trace.name, err)) return false;
+      const char* paths[2+max_inputs]{pool[grammar_owner].file, grammar_source};
+      size_t n = 2;
+      for (size_t i = 1; i <= options.donor_count; ++i)
+        if (i != grammar_owner && !pool[i].duplicate) paths[n++] = pool[i].file;
+      auto cap = options.retention_limits(id);
+      cap.memory_bytes = proof_budget;
+      cap.deadline_ns = deadline - left()/2;
+      cap.sheaf = &sheaf;
+      cap.tick = retention_work;
+      cap.context.epoch = epoch;
+      cap.context.generation = committed.generation;
+      cap.context.request = id;
+      root_detail::result r{};
+      const bool done = root_detail::solve(paths, n, output, detail, cap, r, err);
+      if (!done) {
+        if (err.code != errc::resource_limit && err.code != errc::unsupported) return false;
+        err = {};
+      }
+      if (!checked_add(retention_work, r.work, retention_work))
+        return fail(err, errc::overflow, id, "retention work overflow");
+      json_writer j{log()};
+      j.object().field("event", "retention").field("id", id).field("scope", "advisory")
+        .field("epoch", epoch).field("generation", committed.generation).field("snapshot", snapshot)
+        .field("candidate", grammar_owner).field("inputs", n).field("incumbent", committed.total)
+        .field("searches", searches).field("complete", done);
+      root_fields(j, r, cap);
+      if (!write(j)) return false;
+      if (!done || !r.verified) continue;
+      if (r.total != committed.total || r.retention.mark == root_detail::none)
+        return fail(err, errc::invalid_graph, id, "ineligible retention witness");
+      size_t index{};
+      if (!check_tree(output, "retention", r.total, r.ua, index) || !offer(index, "retention")) return false;
+    }
+    return initial == grammar_owner || (prove(best, "retention") && recover());
+  }
+
   bool root_request() noexcept {
     if (!options.root_work || !snapshot[0] || pending || exhausted || !left() ||
         (root_owner == best && root_generation == committed.generation)) return true;
@@ -1345,7 +1474,8 @@ struct controller {
     if (bounds.closed() && score_only && pool[best].profile.total == bounds.upper &&
         !pool[best].probed && !prove(best, "attainment")) return false;
     while (!bounds.closed() && left() && (!exhausted || can_repair()) && searches < options.rounds) {
-      if (!root_request() || (!bounds.closed() && !request())) return false;
+      if (!retain_batch() || (!bounds.closed() && !root_request()) ||
+          (!bounds.closed() && !request())) return false;
       if (bounds.closed() || (exhausted && !can_repair())) break;
       const auto available = left();
       const auto reserve_ns = smaller(available/3, last_proof_ns + last_verify_ns + second);
@@ -1528,6 +1658,7 @@ struct controller {
         committed.fields(j);
         j.end();
       }
+      if (options.retain) j.field("retentions", retentions).field("retention_work", retention_work);
       if (options.root_work) j.field("root_requests", root_requests).field("root_work", root_work);
       j.field("pending", pending).field("exhausted", exhausted)
        .field("deferred_donors", deferred).field("literal_repair", repaired)
@@ -1553,7 +1684,7 @@ struct controller {
     if (options.contacts) j.field("contacts", options.contacts).field("bundle_trials", options.trials)
       .field("bundle_pricing", options.pricing).field("bundle_order", options.order)
       .field("preserve_clade", options.preserve);
-    if (options.root_work) root_settings(j, options);
+    if (options.root_work || options.retain) root_settings(j, options);
     if (options.shape_work) j.field("shape_work", options.shape_work);
     if (options.adaptive) j.field("adaptive_profiles", true);
     if (options.persistent_mib) j.field("persistent_mib", options.persistent_mib)

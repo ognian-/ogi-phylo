@@ -1,4 +1,5 @@
 #include "larch3_root.hpp"
+#include "larch3_root_sheaf.hpp"
 #include "larch3_exchange_io.hpp"
 
 #include <ogi/c_string_build.hpp>
@@ -249,6 +250,8 @@ bool run(const char* const* paths, size_t count, const char* output, const char*
       (log && (!*log || ogi::string_view{log} == output)) ||
       !cap.degree || cap.degree > 2 || !cap.contacts || cap.contacts > 4 ||
       (cap.expand && (cap.contacts < 2 || !cap.expansion_work || cap.additions > 65536)) ||
+      (cap.forced && (!cap.panel || cap.panel > 128 || cap.force_degree < 2 || cap.force_degree > 3 ||
+                      cap.temporal || cap.expand || cap.history)) ||
       !cap.trials || !cap.combinations || !cap.work_limit)
     return fail(err, errc::invalid_graph, count, "invalid root repair inputs or limits");
   graph incumbent;
@@ -266,27 +269,32 @@ bool run(const char* const* paths, size_t count, const char* output, const char*
       start = work.spent;
       return ok && work.take(0);
     };
-    if (!step(build(p, paths, count), stats.grammar_work) ||
-        !step(chart(p), stats.chart_work) ||
-        !step(discover(p), stats.discovery_work) ||
-        !step(repair(p, layouts, links), stats.repair_work)) return false;
-    expansion x{p};
-    if (cap.temporal) {
-      auto& t = stats.temporal;
-      if (!step(lineage(p), t.lineage_work) ||
-          (cap.probes && !step(probe_prices(p), t.probe_work)) ||
-          !step(history_lookup(p), t.lookup_work)) return false;
-      stats.measured = p.measured;
+    if (!step(build(p, paths, count), stats.grammar_work)) return false;
+    if (cap.forced) {
+      if (!retain(p, layouts, links, log)) return false;
+      if (stats.retention.skipped) return work.take(0);
+    } else {
+      if (!step(chart(p), stats.chart_work) ||
+          !step(discover(p), stats.discovery_work) ||
+          !step(repair(p, layouts, links), stats.repair_work)) return false;
+      expansion x{p};
+      if (cap.temporal) {
+        auto& t = stats.temporal;
+        if (!step(lineage(p), t.lineage_work) ||
+            (cap.probes && !step(probe_prices(p), t.probe_work)) ||
+            !step(history_lookup(p), t.lookup_work)) return false;
+        stats.measured = p.measured;
+      }
+      if (cap.expand && !expand(p, x, layouts, links)) return false;
+      if (cap.temporal && cap.history) {
+        start = work.spent;
+        if (!step(history_update(p, x), stats.temporal.update_work)) return false;
+      }
+      if (stats.total > stats.baseline || stats.baseline > source.total || layouts.empty() ||
+          stats.priced + stats.rejected != p.offers.size())
+        return p.invalid("root repair lost its incumbent or omitted a price");
+      if (!trace(p, x, log)) return false;
     }
-    if (cap.expand && !expand(p, x, layouts, links)) return false;
-    if (cap.temporal && cap.history) {
-      start = work.spent;
-      if (!step(history_update(p, x), stats.temporal.update_work)) return false;
-    }
-    if (stats.total > stats.baseline || stats.baseline > source.total || layouts.empty() ||
-        stats.priced + stats.rejected != p.offers.size())
-      return p.invalid("root repair lost its incumbent or omitted a price");
-    if (!trace(p, x, log)) return false;
   }
   if (stats.total >= cap.improve_on) {
     stats.stop = "no_strict_gain";
@@ -304,9 +312,11 @@ bool solve(const char* const* paths, size_t count, const char* output, const cha
   const auto unit = cap.memory_bytes / 5;
   memory_budget original{unit}, scratch{2*unit}, staging{unit}, destination{unit};
   meter work{cap.work_limit, 0, cap.deadline_ns, clock_ns(), nullptr, err, cap.cancellation};
+  if (cap.sheaf) cap.sheaf->begin();
   if (cap.history) cap.history->begin();
   const bool ok = run(paths, count, output, log, cap, stats, work, original, scratch, staging, destination);
   if (cap.history) cap.history->finish(ok);
+  if (cap.sheaf) cap.sheaf->finish(ok);
   stats.work = work.spent;
   stats.peak_bytes = original.peak() + scratch.peak() + staging.peak() + destination.peak();
   if (work.stop) stats.stop = work.stop;

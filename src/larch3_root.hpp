@@ -3,6 +3,7 @@
 #include "larch3_plateau_exchange.hpp"
 #include "larch3_plateau_pairs.hpp"
 #include "larch3_root_history.hpp"
+#include "larch3_root_rights.hpp"
 
 namespace ogi::io { class json_writer; }
 
@@ -39,6 +40,10 @@ struct expansion_stats {
 };
 
 struct limits : plateau::exchange_limits {
+  bool forced{}, skip{};
+  uint64_t force_degree{3}, panel{32}, pick{none};
+  retain_order retention{retain_order::triple};
+  sheaf_bank* sheaf{};
   uint64_t degree{2}, contacts{4}, trials{512}, combinations{1'000'000};
   bool expand{}, cold{};
   expansion_order order{expansion_order::direct};
@@ -64,6 +69,7 @@ struct result : plateau::exchange_result {
   history_stats history{};
   temporal_stats temporal{};
   probe_stats measured{};
+  retention_stats retention{};
 };
 
 struct alternative { uint64_t child{}, mark{none}; };
@@ -104,6 +110,9 @@ struct problem {
   buffer<uint64_t> children{memory,true};
   buffer<patch> patches{memory,true};
   buffer<proposal> offers{memory,true};
+  buffer<uint8_t> allow{memory,true};
+  buffer<right> rights{memory,true};
+  buffer<relation> relations{memory,true};
   buffer<lineage_id> lineage{memory,true};
   buffer<probe> probes{memory,true};
   buffer<probe_effect> effects{memory,true};
@@ -133,6 +142,12 @@ struct expansion {
 };
 
 bool select_expansion(problem&, expansion&) noexcept;
+bool forced_layout(problem&, uint64_t, buffer<plateau_detail::layout_node>&, buffer<uint64_t>&) noexcept;
+bool price_rights(problem&) noexcept;
+bool transport(problem&) noexcept;
+bool retain(problem&, buffer<plateau_detail::layout_node>&, buffer<uint64_t>&, const char*) noexcept;
+const char* retention_name(retain_order) noexcept;
+void retention_fields(ogi::io::json_writer&, const limits&, const result&) noexcept;
 bool lineage(problem&) noexcept;
 bool lineage_trace(problem&, ogi::io::json_writer&) noexcept;
 bool probe_prices(problem&) noexcept;

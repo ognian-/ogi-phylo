@@ -205,6 +205,9 @@ add_library(larch3_runtime STATIC
   src/larch3_root_probes.cpp
   src/larch3_root_history.cpp
   src/larch3_root_temporal.cpp
+  src/larch3_root_rights.cpp
+  src/larch3_root_sheaf.cpp
+  src/larch3_root_retain.cpp
   src/larch3_root_modes.cpp
   src/larch3_root_grammar.cpp
   src/larch3_root_repair.cpp
@@ -354,6 +357,9 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_Temporal COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/temporal.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_Temporal PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_Retain COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/retain.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_Retain PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_JointRoot COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/joint_root.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_JointRoot PROPERTIES TIMEOUT 120)

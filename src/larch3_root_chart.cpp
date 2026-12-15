@@ -98,7 +98,8 @@ bool join_table::join(const buffer<uint64_t>& children, buffer<mask_entry>& out,
 }
 
 namespace {
-// A profile may replace another only if it needs a subset of its contacts.
+// In optional mode a dominating profile may replace another only if it
+// needs a subset of its contacts. Exact use requires identical supports.
 // A contact names a single parent, slot and child. Strictly disjoint child
 // covers imply no contact occurs twice in one derivation.
 struct rights {
@@ -151,7 +152,8 @@ struct slot {
 struct solver {
   problem& p;
   expansion* extra{};
-  const uint64_t degree{extra ? extra->degree : p.cap.degree};
+  const bool exact{!extra && p.cap.forced};
+  const uint64_t degree{extra ? extra->degree : exact ? p.cap.force_degree : p.cap.degree};
   const uint64_t product_limit{p.cap.max_products - (extra ? p.stats.products : 0)};
   const uint64_t row_limit{p.cap.max_rows - (extra ? p.stats.rows : 0)};
   uint64_t& products{extra ? extra->stats.products : p.stats.products};
@@ -202,7 +204,8 @@ struct solver {
     const rights keys[]{ {}, {a}, {b}, {a,b}, {c}, {a,c}, {b,c}, {a,b,c} };
     const size_t count = size_t{1} << x.used.degree();
     size_t pos = 0;
-    for (size_t i = 0; i < count; ++i) {
+    // The full support is last. In exact-use mode query only that bucket.
+    for (size_t i = exact ? count - 1 : 0; i < count; ++i) {
       const auto key = keys[i];
       uint64_t hash = key.hash();
       hash = (hash ^ (hash >> 30)) * 0xbf58476d1ce4e5b9ULL;
@@ -291,7 +294,7 @@ struct solver {
       size_t j = 0;
       for (; j < n; ++j) {
         const auto& other = data[j];
-        if (!other.used.subset(x.used)) continue;
+        if (exact ? !other.used.same(x.used) : !other.used.subset(x.used)) continue;
         if (!work.take(1 + x.masks.count + other.masks.count)) return false;
         if (dominates(other, x, masks)) break;
       }
@@ -409,6 +412,11 @@ struct solver {
       for (size_t i = 0; i < alternatives.count; ++i) {
         const auto choice = p.alternatives[alternatives.begin + i];
         if (extra && choice.mark != none && !extra->enabled[choice.mark]) continue;
+        if (exact && choice.mark != none) {
+          if (choice.mark >= p.allow.size() || p.allow[choice.mark] > 1)
+            return p.invalid("invalid forced contact panel");
+          if (!p.allow[choice.mark]) continue;
+        }
         const auto span = replies(choice.child);
         if (!span.count) return p.invalid("root chart child not priced");
         if (!work.take(span.count)) return false;
@@ -571,7 +579,10 @@ struct solver {
 } // namespace
 
 bool chart(problem& p) noexcept {
-  if (p.cap.degree > 2) return p.invalid("root chart supports at most two contacts");
+  if (p.cap.forced) {
+    if (!p.cap.force_degree || p.cap.force_degree > 3 || p.allow.size() != p.stats.marks)
+      return p.invalid("invalid forced chart dimensions");
+  } else if (p.cap.degree > 2) return p.invalid("root chart supports at most two contacts");
   solver dp{p};
   return dp.run();
 }

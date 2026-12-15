@@ -350,6 +350,50 @@ the best conditional price and the selection. With a gate,
 also records lineage keys, prior history and the sampled probe prices.
 These diagnostics can be large. Keys and predictions only guide the search.
 
+### Retain neutral productions
+
+Use this opt-in experiment to add a checked tree that uses exactly one
+previously missing contact and ties the unmarked minimum, including the
+reference edge. The current tree can stay unchanged while the grammar
+acquires a different combination of productions.
+
+~~~sh
+larch3 joint --shared-grammar --source A.pb --donor B.pb --donor C.pb \
+  --out retained --rounds 4 --slice-jobs 1 --root-work 100000000 \
+  --retain 3 --retain-batch 3 --retain-panel 32 --retain-degree 3 \
+  --retain-order triple --retain-work 100000000
+~~~
+
+* `--retain N` permits 1–8 attempts overall. At most `--retain-batch M`
+  attempts precede each search round (1–8, default 1). The controller can
+  finish early. Each attempt can submit one literal to the shared writer.
+  Normal proof, resource and admission checks still apply.
+* Each attempt samples up to `--retain-panel K` contacts (1–128, default
+  32) using stable identities and `--seed`. Degree 2 prices single contacts
+  and pairs. Degree 3, the default, also detects gains hidden from every
+  pair. Narrow the panel if the chart reaches its width or product cap.
+  `--retain-work` defaults to 100 million units per attempt. Writer and
+  proof work have separate budgets.
+* `--retain-order` accepts `direct` (local ID), `random`, `pair`, `triple`
+  (default), `temporal` and `predictive`. The last requires
+  `--retain-model TOKEN` and abstains if the best score is nonpositive.
+  The token has the same integer format as `--root-model`, with a
+  **different feature order and target**. Train each model separately.
+* `--retain-plan '0,-,*'` forces the highest-ranked eligible contact,
+  then measures without submitting a donor, then uses the policy.
+  Ranks are zero-based. Missing ranks cause a skip. Omitted entries use
+  the policy. A forced rank can override model abstention.
+* For a frozen diagnostic, use `joint --root-repair --retain 1` with
+  `--source`, optional donors and a fresh `--out`. Omit other root tuning
+  flags. A verified donor yields status 0. No selection or a resource cap
+  yields status 3. Check `RESULT.json` before using any trace.
+
+Shared runs record each attempt in `LEDGER.jsonl`. A completed pricing
+pass writes `retain-NNNNNN.json`. Check the event's `complete` and
+`verified` flags, then the associated writer commit, for the actual
+outcome. A score forecast, a trace or a retained tree cannot establish
+a global lower bound.
+
 ### Price several changes together
 
 The following experimental settings keep the older single proposal as
