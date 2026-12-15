@@ -72,6 +72,8 @@ The [29-snapshot replay](d2_profiles.md) measured pricing work relative to a fre
 * In the [held-out shape trial](d2_shapes.md), correct orientation produced no reliable advantage for the truncated spectrum over random relabeling. A shared proof question can still be useful as an opening request, as in [G4](NATIVE-G4.md).
 * Give the next native experiment a different target. Keep a small number of initially losing root alternatives and their exact local improvements. Combine repairs within each root, including relocated subtrees, then reconstruct the winner before buying a full price. The [retrospective Startmat results](d2_frozen.md) motivate testing that method on unseen donors. Compare against unrestricted exchange whenever it fits.
 
+The [next native experiment](NATIVE-ROOT.md) now implements this root comparison and adaptive retention. Its [generated cases](root_generated.md) illustrate where the additive forecast misses and how unrestricted exchange performs.
+
 ## Reproduction
 
 Run from the checkout with a fresh output directory name. The driver uses the standard library and the repository's existing fixture routines.

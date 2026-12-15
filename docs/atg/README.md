@@ -3,13 +3,15 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**Root-conditioned repairs and adaptive reuse** · [Implementation, shared run and proof replay](NATIVE-ROOT.md) · [Frozen donors and the 39 missed quartets](root_qualification.md) · [96 generated cases](root_generated.md) · [Reuse costs](root_profiles.md)
+
 **D2 and persistent profiles** · [Native implementation and joint experiments](NATIVE-D2.md) · [Contact circuit](d2_circuit.md) · [Startmat branch repairs](d2_frozen.md) · [Historical comparisons](d2_qualification.md) · [Reuse measurements](d2_profiles.md) · [Held-out shape controls](d2_shapes.md)
 
 **15 December implementation** · [Native contact batches, profile reuse and G4 proofs](NATIVE-G4.md) · [Historical qualification](bundle-qualification.md) · [D1 contact census](d1_results.md) · [Conditional prices](d1_responses.md) · [Physical labels](d1_labels.md)
 
 **Later results** · [Native optimizer and certificate replay](NATIVE-AB.md) updates the historical baselines below, including all ten d-series intervals and Startmat. [Joint optimizer and certifier steering](NATIVE-C.md) reports paired trials, witness-sensitive proof discovery and fresh-process replay. [Native G0–G3](NATIVE-G.md) adds a persistent shared DAG, conditional prices, named requests and proof-to-tree recovery.
 
-**The strongest result is a Startmat lower bound of 52,738, up from 48,615.** The best verified tree still costs 59,420. This closes 4,123 of the previous 10,805 points of uncertainty, or 38.2%. [The proof](shells.md) is short enough to check without a numerical optimizer. It counts unavoidable intermediate states on one projection and disjoint incompatibilities on the other.
+**The initial standalone Startmat result raised the lower bound from 48,615 to 52,738.** The best verified tree at that stage cost 59,420. This closed 4,123 of the previous 10,805 points of uncertainty, or 38.2%. [The proof](shells.md) is short enough to check without a numerical optimizer. It counts unavoidable intermediate states on one projection and disjoint incompatibilities on the other. A [fresh replay of later evidence](NATIVE-ROOT.md#the-live-startmat-run) gives **52,783–59,406**.
 
 **For adaptive optimization, first change what is worth scoring.** On the historical early evaluation set, a test of connectedness retained all 17 strict improvements in 42 of 169 candidates. A rule using the losses of already priced pairs then found all eight improvable scopes within ten table purchases. A direct ranking found six and the ATG-inspired scored basis found five under the same filter. These are retrospective acquisition results. A fresh end-to-end search is needed to establish an improvement in the tree or the time to reach it.
 

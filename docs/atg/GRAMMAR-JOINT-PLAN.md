@@ -4,6 +4,8 @@
 
 **15 December update.** [G3.1–G3.4, D1 and G4](NATIVE-G4.md) now have bounded implementations and [historical comparisons](bundle-qualification.md). The [D2 implementation](NATIVE-D2.md) compares contact pilots, spectral and direct orders against that [exact census](d1_results.md) and live batch controls. A bounded bank now reuses numerical profiles across grammar generations. The shape proof and small-language coverage use a distinct G4 v1 package. The original v1–5 receipts remain valid.
 
+**After D2.** [Native root-conditioned repair](NATIVE-ROOT.md) combines changes across several branches of one derivation, submits the winning literal to the shared writer and triggers an independent proof attempt. [Adaptive reuse](root_profiles.md) delays persistent profile storage until the incumbent repeats. Both remain optional after [frozen](root_qualification.md) and [generated](root_generated.md) comparisons.
+
 **Give both engines a reason to enrich the same persistent grammar.** The optimizer wants better realizable trees. The certifier wants to isolate the remaining ways any tree could beat the bound. A useful interaction ends with a checked construction, a replayable exclusion or a measured reduction in the cost of obtaining either. A failed search leaves the proof question open.
 
 The proposed architecture has **one writer for the physical DAG**, immutable views of its committed generations and a separate store of proof obligations on named leaves. Both engines can request new productions. The writer admits them through the same structural checks and chart repair. Each proof still has to account for every relevant topology outside the DAG.
