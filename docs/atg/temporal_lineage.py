@@ -46,8 +46,14 @@ producer attempts, named requests and conditional queries. Events show
 the selected arm, the producer actually run, its allowance and any
 route_skip on an unchanged fork. Join the route event's id to route in
 subsequent events and calls. In calls, eligible indicates a verified
-strict improvement. A verified exchange tie has no admission. The route
-is recorded as observed, without rerunning the scheduling model.
+strict improvement. A verified exchange tie has no admission.
+
+With --rank-work, rank.tsv records the first probe and its 48 inputs.
+Join on run and route to the signed cells in rank_matrix.tsv. The probe
+work is included in decision_work. A wide call reusing the prefix reports
+only additional work. rank_models.tsv separates the three r1 utility
+models. The extractor checks r1 dispatch against the observed inputs.
+It does not refit the models or recompute phylogenetic costs.
 
 Reads the ledger sequentially and loads one detail file at a time. Checks
 commit transport pins, history, feature and decision consistency. If present,
@@ -58,6 +64,7 @@ verification nor grants certification, pruning rights or counterfactual gains.
 import argparse
 import csv
 import hashlib
+import math
 import re
 import sys
 import tempfile
@@ -150,9 +157,39 @@ PRODUCER_REFS = {
     "uphill": "uphill_request",
     "exchange": "exchange_request",
 }
+RANK_ARMS = ("wide", "exchange", "abstain")
+RANK_FEATURES = " ".join(f"x{i}" for i in range(48))
+RANK_INPUTS = """marks partitions roots root_replies root_width at_incumbent
+    near_incumbent near_cheapest root_gain single_gain branching max_fan
+    local_products observed_products degree2_products wide_products exchange_products
+    exchange_width exchange_bits exchange_wide singles strict joint_only votes vote_gain
+    lift count mass distinct chosen modular positive negative participation_ppm
+    stable_ppm largest_ppm"""
+RANK_WEIGHTS = " ".join(f"w{i}" for i in range(48))
+RANK_STRUCTURE = """slots branching marked_slots max_arity max_fan height
+    local_products local_wide observed_products observed_width exchange_products
+    exchange_width exchange_wide degree2_products degree2_width wide_products
+    wide_width observed_bits degree2_bits wide_bits exchange_bits"""
+RANK_TABLES = {
+    "rank": f"""seq route policy selected reason candidate snapshot epoch generation
+        budget allowance complete stop work prefix_work grammar_work base_work
+        partitions roots probe_work hub_policy
+        structure_work collect_work index_work chart_work matrix_work spectrum_work
+        marks products rows width active reused baseline incumbent cheapest root_replies
+        root_width at_baseline at_incumbent at_cheapest near_baseline near_incumbent
+        near_cheapest root_gain single_gain singles strict joint_only hub hub_cost votes
+        vote_gain lift complements count chosen pick0 pick1 pick2 gain0 gain1 gain2
+        rank positive negative modular distinct mass participation_ppm
+        stable_ppm largest_ppm wide_score exchange_score abstain_score
+        {RANK_STRUCTURE} {RANK_FEATURES}""",
+    "rank_matrix": """route i j mark_i mark_j gain_i gain_j value""",
+    "rank_models": f"""version arm margin cost intercept {RANK_WEIGHTS}""",
+}
 
 
-def table_writer(stack, folder, run_id, retain=False, focus=False, routed=False):
+def table_writer(
+    stack, folder, run_id, retain=False, focus=False, routed=False, ranked=False
+):
     tables = {}
     folder.mkdir()
     schema = FOCUS_TABLES if focus else RETAIN_TABLES if retain else TABLES
@@ -172,6 +209,13 @@ def table_writer(stack, folder, run_id, retain=False, focus=False, routed=False)
             anchor debit gain closure_stop closure_selected closure_total closure_work"""
         if retain:
             schema["retention"] += " route allowance"
+        if ranked:
+            schema.update(RANK_TABLES)
+            schema["runs"] += " rank_hub rank_panel rank_work_limit rank_work"
+            schema["events"] += (
+                " rank_complete rank_stop rank_allowance rank_work reused_rank"
+            )
+            schema["calls"] += " reused_rank"
     for name, fields in schema.items():
         stream = stack.enter_context(
             (folder / f"{name}.tsv").open("x", encoding="utf-8", newline="")
@@ -1172,10 +1216,380 @@ def check_receipt(run, result, path, commits):
     )
 
 
+def rank_model(token, emit):
+    """Parse the native r1 ordering. Costs exclude the initial measurement."""
+    parts = token.split(",")
+    require(len(parts) == 152 and parts[0] == "r1", "invalid r1 token")
+    require(re.fullmatch(r"[0-9]+", parts[1]), "expected an unsigned r1 margin")
+    margin = int(parts[1])
+    require(margin <= 10**9, "r1 margin exceeds the native limit")
+    models = {}
+    for i, arm in enumerate(RANK_ARMS):
+        cost, *weights = parts[2 + 50 * i : 52 + 50 * i]
+        require(
+            re.fullmatch(r"[0-9]+", cost) and int(cost) < replay.MAX_UINT,
+            "invalid r1 cost",
+        )
+        require(arm != "abstain" or int(cost) == 0, "abstention must be free")
+        require(
+            all(re.fullmatch(r"-?[0-9]+", v) and abs(int(v)) <= 10**9 for v in weights),
+            "invalid r1 weight",
+        )
+        w = list(map(int, weights))
+        models[arm] = int(cost), w
+        emit(
+            "rank_models",
+            {
+                "version": "r1",
+                "arm": arm,
+                "margin": margin,
+                "cost": int(cost),
+                "intercept": w[0],
+                **dict(zip(RANK_WEIGHTS.split(), w[1:])),
+            },
+        )
+    return margin, models
+
+
+def exact_rank(matrix):
+    """Integer elimination for the small signed matrix, independent of the native primes."""
+    pivots = {}
+    for row in matrix:
+        for i in range(len(row)):
+            if not row[i]:
+                continue
+            if i not in pivots:
+                divisor = math.gcd(*row)
+                pivots[i] = [x // divisor for x in row]
+                break
+            pivot = pivots[i]
+            row = [x * pivot[i] - y * row[i] for x, y in zip(row, pivot)]
+    return len(pivots)
+
+
+def signed_cell(v):
+    require(
+        isinstance(v, str) and re.fullmatch(r"-?[0-9]+", v),
+        "expected a signed decimal string",
+    )
+    require(-(1 << 63) <= int(v) < (1 << 63), "signed value out of range")
+    return int(v)
+
+
+def rank_matrix(q, panel, emit):
+    if not q["complete"]:
+        return
+    n = replay.unsigned(q["count"])
+    ids, gains = q["ids"], q["gains"]
+    matrix = [list(map(signed_cell, row)) for row in q["matrix"]]
+    require(
+        n <= panel
+        and len(ids) == len(set(ids)) == len(gains) == len(matrix) == n
+        and all(replay.unsigned(m) < q["marks"] for m in ids)
+        and all(len(row) == n for row in matrix)
+        and q["hub"] not in ids
+        and n == min(q["votes"], panel)
+        and (not n or replay.unsigned(q["hub"]) < q["marks"]),
+        "invalid rank panel",
+    )
+    order = [(-replay.unsigned(g), m) for g, m in zip(gains, ids)]
+    require(order == sorted(order), "rank panel is out of order")
+    for i, row in enumerate(matrix):
+        require(
+            0 < replay.unsigned(gains[i]) == row[i], "gain differs from rank diagonal"
+        )
+        for j, v in enumerate(row):
+            require(
+                v == matrix[j][i]
+                and gains[i] + gains[j] - q["hub_cost"] <= v <= min(gains[i], gains[j]),
+                "inconsistent rank matrix",
+            )
+            emit(
+                "rank_matrix",
+                {
+                    "route": 0,
+                    "i": i,
+                    "j": j,
+                    "mark_i": ids[i],
+                    "mark_j": ids[j],
+                    "gain_i": gains[i],
+                    "gain_j": gains[j],
+                    "value": v,
+                },
+            )
+    picks = []
+    predicted = []
+    for _ in range(min(n, 3)):
+        gain, _, i = max(
+            (gains[i] - sum(matrix[i][j] for j in picks), -m, i)
+            for i, m in enumerate(ids)
+            if i not in picks
+        )
+        if gain <= 0:
+            break
+        picks.append(i)
+        predicted.append(gain)
+    matches(q, chosen=len(picks), picks=[ids[i] for i in picks], predicted=predicted)
+    matches(
+        q,
+        modular=exact_rank(matrix),
+        distinct=len(set(map(tuple, matrix))),
+        mass=sum(row[i] for i, row in enumerate(matrix)),
+        rank=q["positive"] + q["negative"],
+    )
+    require(
+        q["mass"] <= q["vote_gain"] and (n < q["votes"] or q["mass"] == q["vote_gain"]),
+        "invalid rank gains",
+    )
+    if not n:
+        matches(q, rank=0, participation_ppm=0, stable_ppm=0, largest_ppm=0)
+        return
+    # The trace of M^4 is the squared Frobenius norm of the symmetric M^2.
+    # Allow one final rounding unit for the native floating-point eigensolve.
+    norm2 = sum(v * v for row in matrix for v in row)
+    norm4 = sum(sum(x * y for x, y in zip(a, b)) ** 2 for a in matrix for b in matrix)
+    scale = math.gcd(*gains, *(v for row in matrix for v in row))
+    tolerance = int(max(abs(v) for row in matrix for v in row) > scale * (1 << 23))
+    ppm = (10**6 * norm2**2 + norm4 // 2) // norm4
+    require(
+        abs(q["participation_ppm"] - ppm) <= tolerance,
+        "inconsistent spectral participation",
+    )
+    require(
+        0 < q["rank"] <= n
+        and abs(q["largest_ppm"] * q["stable_ppm"] - 10**12) <= 10**6 * (n + 1),
+        "inconsistent spectral summary",
+    )
+
+
+def check_probe(e, row, panel):
+    """Reconstruct the work split, including partial probes under a cap."""
+    parts = ("structure", "collect", "index", "chart", "matrix", "spectrum")
+    probe = sum(replay.unsigned(row[k + "_work"]) for k in parts)
+    reserve = 256 + 3 * 48 + 2 * panel * panel
+    prefix = replay.unsigned(row["prefix_work"])
+    matches(row, probe_work=probe)
+    matches(row["structure"], work=row["structure_work"])
+    require(
+        prefix
+        >= replay.unsigned(row["grammar_work"]) + replay.unsigned(row["base_work"]),
+        "invalid rank prefix",
+    )
+    if row["complete"] or probe:
+        matches(row, work=prefix + reserve + probe)
+    elif prefix:
+        require(row["work"] in (prefix, prefix + reserve), "invalid rank charge")
+    # Failure before entering the probe can still consume some initial work.
+    stops = ("no_hub", "degenerate", "complete")
+    if not row["complete"]:
+        require(row["stop"] not in stops, "inconsistent incomplete rank status")
+        return
+    matches(
+        row,
+        stop=stops[min(row["count"], 2)],
+        incumbent=e["incumbent"],
+        root_gain=row["baseline"] - row["cheapest"],
+        features=e["features"]
+        + [min(10**7, replay.unsigned(row[k])) for k in RANK_INPUTS.split()],
+    )
+    require(
+        row["cheapest"] <= row["baseline"] <= row["incumbent"]
+        and row["marked_slots"] <= row["branching"] <= row["slots"]
+        and row["single_gain"] <= row["root_gain"]
+        and row["joint_only"] <= row["strict"],
+        "invalid rank counters",
+    )
+    for key in ("products", "width", "bits"):
+        counts = [
+            row[mode + "_" + key]
+            for mode in ("observed", "degree2", "wide", "exchange")
+        ]
+        require(counts == sorted(counts), "inconsistent structural counts")
+    for prefix in ("at_", "near_"):
+        require(
+            0
+            < row[prefix + "cheapest"]
+            <= row[prefix + "baseline"]
+            <= row[prefix + "incumbent"]
+            <= row["root_replies"],
+            "inconsistent reply counts",
+        )
+
+
+class RankSchedule:
+    """Audit the common first probe, then follow that schedule without rescoring."""
+
+    def __init__(self, settings, emit):
+        self.emit = emit
+        self.policy = settings["route"]
+        self.panel = replay.unsigned(settings["rank_panel"])
+        self.limit = replay.unsigned(settings["rank_work"])
+        self.hub = settings["rank_hub"]
+        require(
+            self.policy in (*RANK_ARMS, "rank")
+            and 2 <= self.panel <= 12
+            and 0 < self.limit < replay.MAX_UINT
+            and self.hub in ("votes", "interaction"),
+            "invalid rank settings",
+        )
+        self.models = {}
+        if "route_model" in settings:
+            require(self.policy == "rank", "unexpected rank model")
+            self.margin, self.models = rank_model(settings["route_model"], emit)
+        self.work = 0
+        self.schedule = None
+        self.active = None
+        self.reuse = False
+
+    def predict(self, q, row, available):
+        scores = {}
+        for arm, (_, weights) in self.models.items():
+            score = sum(
+                w * v for w, v in zip(weights, [1, *q["features"]], strict=True)
+            )
+            scores[arm] = row[arm + "_score"] = score
+        require(
+            list(map(signed_cell, q["scores"])) == list(scores.values()),
+            "wrong r1 scores",
+        )
+        feasible = [a for a in RANK_ARMS[:2] if self.models[a][0] <= available]
+        if not feasible:
+            return "abstain", "rank_budget"
+        best = max(feasible, key=scores.get)
+        if scores[best] <= scores["abstain"] + self.margin:
+            return "abstain", "rank_abstain"
+        return best, "rank_model"
+
+    def decide(self, e):
+        self.active = e["selected"]
+        available = e["budget"] - replay.unsigned(e["work"])
+        if e["selected"] == "off":
+            require(not available or e["reason"] == "deadline", "unexplained rank stop")
+        else:
+            require(available > 0, "producer selected after exhaustion")
+        if e["id"]:
+            require("rank" not in e, "repeated rank probe")
+            if e["selected"] != "off":
+                matches(
+                    e,
+                    selected=self.schedule,
+                    reason="continuation" if self.policy == "rank" else "fixed",
+                )
+            return
+        q = e["rank"]
+        self.work = replay.unsigned(q["work"])
+        require(
+            self.work <= e["work"] and self.work <= q["allowance"],
+            "rank subcharge exceeds allowance",
+        )
+        matches(
+            q, allowance=min(self.limit, available + self.work), hub_policy=self.hub
+        )
+        if q["allowance"] and e["features"][2] < 10**7 and e["reason"] != "deadline":
+            # The ordinary route pass reserves six 12-feature dot products.
+            matches(
+                e,
+                work=self.work + 48 + 6 * 14 + 4 * e["features"][2] * e["features"][6],
+            )
+        require(type(q["complete"]) is bool, "invalid rank status")
+        f = list(map(replay.unsigned, q["features"]))
+        require(
+            len(f) == 48
+            and f[:12] == e["features"]
+            and (q["complete"] or not any(f[12:])),
+            "inconsistent rank features",
+        )
+        e.update(
+            rank_complete=q["complete"],
+            rank_stop=q["stop"],
+            rank_allowance=q["allowance"],
+            rank_work=self.work,
+        )
+        row = {
+            **q,
+            **{
+                k: e[k]
+                for k in (
+                    "seq",
+                    "candidate",
+                    "snapshot",
+                    "epoch",
+                    "generation",
+                    "policy",
+                    "reason",
+                    "selected",
+                    "budget",
+                )
+            },
+            "route": 0,
+            **dict(zip(RANK_FEATURES.split(), f)),
+        }
+        structure = q["structure"]
+        for k in RANK_STRUCTURE.split():
+            row[k] = replay.unsigned(structure[k])
+        rank_matrix(q, self.panel, self.emit)
+        check_probe(e, row, self.panel)
+        if q["complete"]:
+            for i, (pick, gain) in enumerate(
+                zip(q["picks"], q["predicted"], strict=True)
+            ):
+                row[f"pick{i}"] = pick
+                row[f"gain{i}"] = gain
+        else:
+            matches(
+                q,
+                count=0,
+                chosen=0,
+                ids=[],
+                gains=[],
+                picks=[],
+                predicted=[],
+                matrix=[],
+            )
+        evaluated = bool(q["complete"] and self.models)
+        require(("scores" in q) == evaluated, "unexpected model evaluation")
+        if evaluated:
+            arm, reason = self.predict(q, row, available)
+        self.schedule = e["selected"]
+        if self.schedule == "off":
+            require(e["reason"] in ("deadline", "work_cap"), "invalid rank stop")
+        elif self.policy != "rank":
+            matches(e, selected=self.policy, reason="fixed")
+        elif not q["complete"]:
+            matches(e, selected="abstain", reason="rank_incomplete")
+        elif self.models:
+            matches(e, selected=arm, reason=reason, estimate=self.models[arm][0])
+        else:
+            if available < q["prefix_work"] // 4 or q["cheapest"] >= q["incumbent"]:
+                arm = "abstain"
+            elif (
+                not q["root_gain"]
+                or q["modular"] >= 2
+                or structure["exchange_bits"] > structure["wide_bits"] + 2
+            ):
+                arm = "wide"
+            else:
+                arm = "exchange"
+            matches(e, selected=arm, reason="rank_heuristic")
+        self.reuse = self.schedule == "wide" and q["complete"]
+        self.emit("rank", row)
+
+    def producer(self, e):
+        require(self.active in RANK_ARMS[:2], "unexpected strict producer")
+        matches(e, producer=self.active)
+        if e["event"] != "route_skip":
+            matches(e, event="root_repair" if self.active == "wide" else "exchange")
+            expected = self.reuse and e["route"] == 0
+            require(e.get("reused_rank", False) is expected, "wrong rank reuse")
+            if expected:
+                matches(e, grammar_work=0, chart_work=0)
+        self.active = None
+
+
 class RouteBudget:
     """Reconcile the shared allowance with dispatch and unchanged-fork skips."""
 
-    def __init__(self, settings):
+    def __init__(self, settings, emit):
         self.settings = settings
         self.left = replay.unsigned(settings["route_work"])
         self.counts = dict.fromkeys(
@@ -1183,6 +1597,11 @@ class RouteBudget:
         )
         self.costs = dict.fromkeys(self.counts, 0)
         self.tried = set()
+        self.rank = RankSchedule(settings, emit) if "rank_work" in settings else None
+        require(
+            self.rank or settings["route"] not in ("rank", "abstain"),
+            "missing rank settings",
+        )
         require(
             self.left > 0 and not {"root_work", "retain_work"}.intersection(settings),
             "inconsistent routing limits",
@@ -1190,6 +1609,8 @@ class RouteBudget:
 
     def visit(self, e, searches, parent):
         event = e["event"]
+        if self.rank and (event in PRODUCER_REFS or event == "route_skip"):
+            self.rank.producer(e)
         if event == "route_skip":
             matches(
                 e,
@@ -1212,6 +1633,12 @@ class RouteBudget:
         cap = self.left
         if event == "route":
             matches(e, searches=searches, policy=self.settings["route"], budget=cap)
+            if self.rank:
+                self.rank.decide(e)
+            else:
+                require("rank" not in e, "unexpected rank probe")
+                if e["policy"] in RANK_ARMS[:2] and e["selected"] != "off":
+                    matches(e, selected=e["policy"], reason="fixed")
             e.update(
                 zip(
                     ROUTE_FEATURES.split(),
@@ -1240,6 +1667,8 @@ class RouteBudget:
             self.costs[event] += work
 
     def check(self, result):
+        if self.rank:
+            matches(result, rank_work=self.rank.work)
         matches(
             result,
             routes=self.counts["route"],
@@ -1262,7 +1691,7 @@ def extract(run, result, receipt, emit):
     matches(settings, shared_grammar=True)
     temporal = settings.get("temporal", False)
     retained = Retention(settings, emit) if settings.get("retain") else None
-    routed = RouteBudget(settings) if "route" in settings else None
+    routed = RouteBudget(settings, emit) if "route" in settings else None
     require(
         temporal is True or retained is not None or routed is not None,
         "expected --temporal, --retain or --route",
@@ -1551,6 +1980,7 @@ def extract(run, result, receipt, emit):
             **end,
             "retain_work_limit": settings.get("retain_work"),
             "route_work_limit": settings.get("route_work"),
+            "rank_work_limit": settings.get("rank_work"),
             "literal_sha256": final["literal_sha256"],
             "replay_checked": receipt is not None,
         },
@@ -1578,6 +2008,7 @@ def export(run, out, receipt=None):
                 result["settings"].get("retain"),
                 result["settings"].get("retain_focus"),
                 result["settings"].get("route"),
+                result["settings"].get("rank_work"),
             )
             extract(owner, result, receipt, emit)
         data.rename(out)
