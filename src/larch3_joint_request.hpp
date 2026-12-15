@@ -5,7 +5,14 @@
 namespace matsen::larch3 {
 
 enum class joint_bundle_pricing : uint8_t { direct, bank, check };
-enum class joint_bundle_order : uint8_t { signed_rank, random, direct, exposure };
+enum class joint_bundle_order : uint8_t { signed_rank, random, direct, exposure, pilot, contraction, spectral };
+
+constexpr bool uses_contact_pilot(joint_bundle_order order) noexcept {
+  return order == joint_bundle_order::pilot || order == joint_bundle_order::contraction ||
+         order == joint_bundle_order::spectral;
+}
+
+class joint_profile_bank;
 
 struct joint_bundle_options {
   // At most four simultaneous contacts and 4096 fully priced layouts.
@@ -22,6 +29,9 @@ struct joint_bundle_options {
   // Keep the incumbent clade for an unforced absence question and
   // explore alternative attachments. Requires the signed control.
   bool preserve_clade{};
+  // Optional single-writer cache for the lifetime of a controller. The
+  // caller budgets its capacity separately from each request's scratch.
+  joint_profile_bank* persistent{};
 };
 
 struct joint_span { size_t begin{}, count{}; };
@@ -37,6 +47,8 @@ struct joint_request_report {
   uint64_t cut{};
   uint64_t trials{}, contacts{}, bank_hits{}, bank_misses{}, bank_fallbacks{};
   uint64_t bank_bytes{}, bank_work{}, direct_work{};
+  uint64_t persistent_hits{}, persistent_resets{}, persistent_bytes{}, persistent_work{};
+  uint64_t pilot_triples{}, positive_triples{}, pilot_work{}, mode_iterations{};
   bool triple_realized{}, preserved_clade{};
 };
 

@@ -240,18 +240,46 @@ python3 tools/larch3_joint_replay.py bundles --larch3 build/larch3
   `direct` disables reuse. `check` compares cached and cold TOTAL and UA.
   This prices edits on one literal exterior. A later grammar repair can
   discover a different combination.
+* `--persistent-mib N` lets `bank` or `check` retain responses across
+  requests in the same process. This replaces the batch ceiling. The
+  controller reserves N MiB from `--memory-mib` for the whole run and must
+  have at least 1,152 MiB left. A restored session starts cold. Use this
+  when the incumbent changes little between requests. A new basis or a
+  full bank can discard cached rows. The ledger reports hits on earlier
+  requests, resets, live bytes and the work spent matching observations.
 * `--bundle-order signed` prioritizes estimated site savings after charging
   displaced one-change supports. `direct` orders the structural candidates,
   `random` uses the run seed, and `exposure` considers mutations on displaced
   edges. These scores order trials. Every selected tree is reassigned
   independently on all original sites. Inspect `request-*.json` for the
   tried layouts, prices, winner, attachment and affected sites.
+* With three or four contacts, `--bundle-order pilot`, `contraction` and
+  `spectral` sample up to 256 compatible triples on up to eight original
+  coordinates. The pilot ranks by exact cost on the sample. Contraction
+  favors contacts shared by improving triples. Spectral iterates the
+  pair-by-contact Gram operator before decoding a real triple. The latter
+  two retain signed ordering if there is no positive signal. The pilot
+  consumes request work. A null pilot price means the layout was
+  unmeasured. These experiments never supply proof premises.
 * With signed ordering, `--preserve-clade` changes the experiment when the
   proposed omission concerns an existing clade and both branches remain
   open at the cutoff. It tries subtree reattachments that retain the clade.
   This replaces the ordinary batch for that request. The original cut
   remains available to proof search. Equal-score offers can be expensive
   to absorb into a deep chart.
+
+To check cross-request reuse and the spectral order together, run
+
+```sh
+build/larch3 joint --shared-grammar --source founder.pb --out discovery \
+  --rounds 3 --contacts 4 --bundle-trials 16 --bundle-order spectral \
+  --bundle-pricing check --persistent-mib 64 --shape-work 100000000
+python3 tools/larch3_joint_replay.py discovery --larch3 build/larch3
+```
+
+The controller can stop before another request is useful. Compare
+`persistent_hits` with `bank_hits` in the request events. The former counts
+hits on rows from earlier requests and the latter includes within-batch hits.
 
 ### Verify a common topology across proof blocks
 

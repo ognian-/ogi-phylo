@@ -1,4 +1,5 @@
 #include "larch3_joint_contacts.hpp"
+#include "larch3_joint_spectral.hpp"
 
 #include <ogi/sort.hpp>
 
@@ -21,11 +22,13 @@ struct node_key { uint64_t hash{}, next{}, id{}; key cover{}; };
 struct event {
   joint_contact contact{};
   uint64_t conflict{}, excess{};
-
 };
-struct support { uint64_t mask{}, weight{}; };
+struct support { uint64_t mask{}, weight{}, site{}; };
 struct fork_event { uint64_t mask{}, parent{}, changes{}, degree{}, path{}; };
-struct bundle { uint64_t mask{}, credit{}, debit{}, random{}, exposure{}, fanout{}; };
+struct bundle {
+  uint64_t mask{}, credit{}, debit{}, random{}, exposure{}, fanout{};
+  uint64_t pilot_total{none}, priority{none};
+};
 
 uint64_t saturating_add(uint64_t a, uint64_t b) noexcept {
   return a > UINT64_MAX - b ? UINT64_MAX : a + b;
@@ -199,6 +202,10 @@ struct generator {
     event next{};
     auto& c = next.contact;
     c.key = k;
+    if (uses_contact_pilot(policy.order)) {
+      if (!work.take(k.count)) return false;
+      c.key_hash = hash(k, 0);
+    }
     c.id = id == none ? in.patterns.size() + events.size() : id;
     c.donor = donor;
     if (id != none) {
@@ -386,7 +393,7 @@ struct generator {
       if (!work.take(lost.size())) return false;
       size_t j{};
       while (j < lost.size() && lost[j].mask != mask) ++j;
-      if (j == lost.size() && !lost.push({mask, 0}, err)) return false;
+      if (j == lost.size() && !lost.push({mask, 0, pattern.first}, err)) return false;
       lost[j].weight += pattern.weight;
     }
     return true;
@@ -490,7 +497,8 @@ struct generator {
       if (a.fanout != b.fanout) return a.fanout < b.fanout;
       if (a.exposure != b.exposure) return a.exposure < b.exposure;
     }
-    if (policy.order == joint_bundle_order::signed_rank || policy.order == joint_bundle_order::exposure) {
+    if (policy.order == joint_bundle_order::signed_rank || uses_contact_pilot(policy.order) ||
+        policy.order == joint_bundle_order::exposure) {
       const bool positive = a.credit >= a.debit;
       if (positive != (b.credit >= b.debit)) return positive;
       const auto x = positive ? a.credit - a.debit : a.debit - a.credit;
@@ -710,7 +718,7 @@ struct generator {
     return materialize(trial);
   }
 
-  bool emit(const bundle& row, bool& stop) noexcept {
+  bool prepare_trial(const bundle& row, joint_contact_trial& trial) noexcept {
     parts.clear();
     walk.clear();
     visit.clear();
@@ -719,12 +727,16 @@ struct generator {
     displaced.clear();
     donor_edges.clear();
     connectors.clear();
-    joint_contact_trial trial{layout, links, connectors, displaced, donor_edges};
+    trial.pilot_total = row.pilot_total;
+    if (__builtin_popcountll(row.mask) == 3) trial.mode_rank = row.priority;
     trial.credit = row.credit;
     trial.exposure = row.exposure;
     trial.fanout = row.fanout;
     trial.debit = row.debit;
-    trial.method = policy.order == joint_bundle_order::exposure ? "exposure" :
+    trial.method = policy.order == joint_bundle_order::spectral ? "spectral" :
+                   policy.order == joint_bundle_order::contraction ? "contraction" :
+                   policy.order == joint_bundle_order::pilot ? "pilot" :
+                   policy.order == joint_bundle_order::exposure ? "exposure" :
                    policy.order == joint_bundle_order::random ? "random" :
                    policy.order == joint_bundle_order::direct ? "direct" : "signed";
     for (auto bits = row.mask; bits; bits &= bits - 1) {
@@ -741,10 +753,151 @@ struct generator {
       if (found) ++trial.restored;
       else origin = none;
     }
-    return consume(payload, trial, stop);
+    return true;
+  }
+
+  bool emit(const bundle& row, bool& stop) noexcept {
+    joint_contact_trial trial{layout, links, connectors, displaced, donor_edges};
+    return prepare_trial(row, trial) && consume(payload, trial, stop);
+  }
+
+  // Every sampled layout gets the same distinct, unit-weight originals.
+  // Protect heavy current supports, cover requested and high-excess events,
+  // and add a seeded background coordinate independent of candidate score.
+  bool select_sites(joint_pilot_report& info) noexcept {
+    auto contains = [&](uint64_t site) {
+      for (size_t j = 0; j < info.pilot_sites; ++j)
+        if (info.pilot_positions[j] == site) return true;
+      return false;
+    };
+    auto add = [&](uint64_t site) {
+      if (site && info.pilot_sites < 8 && !contains(site)) info.pilot_positions[info.pilot_sites++] = site;
+    };
+    uint64_t id{};
+    if (!lookup(in.requested, 3, id)) return false;
+    if (id != none) add(in.patterns[id].first);
+    if (!lookup(primary, 3, id)) return false;
+    if (id != none) add(in.patterns[id].first);
+    for (size_t j = 0; j < 2; ++j) {
+      if (!work.take(8 * lost.size())) return false;
+      support best{};
+      for (const auto& s : lost) if (s.weight > best.weight && !contains(s.site)) best = s;
+      add(best.site);
+    }
+    const auto& active = t.original_costs;
+    const auto start = active.empty() ? 0 : mix(policy.seed) % active.size();
+    if (!active.empty()) add(uint64_t(active[start].site));
+    while (info.pilot_sites < 8) {
+      if (!work.take(8 * events.size())) return false;
+      uint64_t best{}, site{};
+      for (const auto& e : events) {
+        if (e.excess > best && e.contact.site && !contains(e.contact.site)) {
+          best = e.excess;
+          site = e.contact.site;
+        }
+      }
+      if (!site) break;
+      add(site);
+    }
+    for (size_t i = 0; i < active.size() && info.pilot_sites < 8; ++i) {
+      if (!work.take(8)) return false;
+      add(uint64_t(active[(start + i) % active.size()].site));
+    }
+    return true;
+  }
+
+  // Rebuild through the same coherent assembler used by emit(). Keep
+  // sampling work separate so a short prefix can safely fall back.
+  bool sample(buffer<bundle>& triples, joint_pilot_report& info,
+              buffer<joint_cubic_term>& positive) noexcept {
+    joint_panel panel{t, info, memory, work, err};
+    if (!panel.prepare(info.pilot_base)) return false;
+    const size_t count = triples.size() < 256 ? triples.size() : 256;
+    const size_t head = count / 2, tail = triples.size() - head;
+    const auto start = mix(policy.seed) % tail;
+    // Alternate signed leaders with stratified probes across the remainder.
+    for (size_t i = 0; i < count; ++i) {
+      const auto j = i / 2;
+      const auto index = !(i & 1) && j < head ? j :
+          head + (start + j * tail / (count - head)) % tail;
+      auto& b = triples[index];
+      joint_contact_trial trial{layout, links, connectors, displaced, donor_edges};
+      if (!prepare_trial(b, trial) || !panel.price(trial, b.pilot_total)) return false;
+      if (b.pilot_total < info.pilot_base &&
+          !positive.push({b.mask, info.pilot_base - b.pilot_total}, err)) return false;
+      ++info.pilot_triples;
+    }
+    return true;
+  }
+
+  bool rank_pilot(buffer<bundle>* menus, joint_pilot_report& info, bool& ranked) noexcept {
+    auto& triples = menus[2];
+    info.pilot_eligible = triples.size();
+    if (triples.empty()) return true;
+    if (!select_sites(info)) return false;
+    if (!info.pilot_sites) return true;
+    buffer<joint_cubic_term> terms{memory, true};
+    if (!work.take(events.size())) return false;
+    topology_bound_meter child{(work.limit - work.used) / 3, 0, work.cancellation, {}, work.deadline_ns};
+    bool sampled{};
+    {
+      generator tmp{in, payload, consume, memory, child, err};
+      tmp.base = base;
+      for (const auto& e : events) if (!tmp.events.push(e, err)) return false;
+      sampled = tmp.sample(triples, info, terms);
+    }
+    info.positive_triples = terms.size();
+    info.pilot_complete = info.pilot_triples == info.pilot_eligible;
+    // child.limit was reserved after the last parent charge. Even a
+    // cancelled call or a partially assembled trial incurs its work.
+    work.used += child.used;
+    if (!work.take(0)) return false;
+    if (!sampled && (child.stop != topology_bound_stop::work_limit || err.code != errc::none)) return false;
+    const bool direct = policy.order == joint_bundle_order::pilot;
+    if (!info.pilot_triples || (!direct && terms.empty())) return true;
+    // Leave room for full-site prices. Use identical eligibility for all
+    // three controls, billing only the products each order actually runs.
+    uint64_t rerank{};
+    for (size_t i = 0; i < policy.contacts; ++i) rerank += 72 * menus[i].size();
+    if (rerank + 18000 + terms.size() * (500 + terms.size()) > (work.limit - work.used) / 2) return true;
+    if (direct) {
+      if (!work.take(48 * terms.size())) return false;
+      if (terms.size() > 1) ogi::sort(terms.begin(), terms.end(), [](const auto& a, const auto& b) {
+        return a.gain != b.gain ? a.gain > b.gain : a.mask < b.mask;
+      });
+    } else if (!order_joint_cubic(terms, policy.order == joint_bundle_order::spectral,
+                                  info.mode_iterations, work, err)) return false;
+    // Only measured positive triples get decoder ranks. Their first 16
+    // still promote prerequisites and compatible one-contact extensions.
+    // The remaining singles, pairs and fours retain the signed fallback.
+    for (size_t i = 0; i < policy.contacts; ++i) {
+      auto& menu = menus[i];
+      if (!work.take(72 * menu.size())) return false;
+      for (auto& b : menu) {
+        if (i == 2) {
+          if (b.pilot_total >= info.pilot_base) continue;
+          if (!work.take(terms.size())) return false;
+          for (size_t j = 0; j < terms.size(); ++j)
+            if (terms[j].mask == b.mask) { b.priority = j + 1; break; }
+        } else {
+          for (size_t j = 0; j < terms.size() && j < 16; ++j) {
+            const auto term = terms[j].mask;
+            if ((b.mask & term) == (i < 2 ? b.mask : term)) { b.priority = j + 1; break; }
+          }
+        }
+      }
+      if (menu.size() > 1) ogi::sort(menu.begin(), menu.end(), [&](const auto& a, const auto& b) {
+        if (i == 2 && direct && a.pilot_total != b.pilot_total) return a.pilot_total < b.pilot_total;
+        if (a.priority != b.priority) return a.priority < b.priority;
+        return precedes(a, b);
+      });
+    }
+    ranked = true;
+    return work.take(0);
   }
 
   bool run() noexcept {
+    if (in.pilot) *in.pilot = {};
     if (!consume) return invalid("contact consumer is absent");
     if (!work.take(0) || !initialize()) return false;
     if (base == none || !policy.trials) return true;
@@ -759,13 +912,25 @@ struct generator {
       if (menu.size() > 1) ogi::sort(menu.begin(), menu.end(),
           [&](const bundle& a, const bundle& b) { return precedes(a, b); });
     }
+    size_t first{};
+    if (uses_contact_pilot(policy.order) && policy.contacts >= 3) {
+      joint_pilot_report local{};
+      auto& info = in.pilot ? *in.pilot : local;
+      const auto before = work.used;
+      bool ranked{};
+      const bool ok = rank_pilot(menus, info, ranked);
+      info.pilot_work = work.used - before;
+      if (!ok) return false;
+      if (ranked) first = 2;
+    }
     // A negative singleton never rules out its prerequisites or supersets.
     // Interleave orders before asking the consumer for another of one size.
     const auto limit = policy.trials < menu_cap ? policy.trials : menu_cap;
     size_t produced{};
     for (;;) {
       const auto before = produced;
-      for (size_t i = 0; i < policy.contacts && produced < limit; ++i) {
+      for (size_t j = 0; j < policy.contacts && produced < limit; ++j) {
+        const auto i = (j + first) % policy.contacts;
         if (cursor[i] == menus[i].size()) continue;
         bool stop{};
         if (!emit(menus[i][cursor[i]++], stop)) return false;

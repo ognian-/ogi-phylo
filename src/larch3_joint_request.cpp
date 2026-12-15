@@ -36,6 +36,7 @@ struct trial_price {
   const char* method{};
   uint64_t total{}, ua{}, work{}, opening{}, restored{}, displaced{}, credit{}, debit{}, exposure{}, fanout{};
   uint64_t contacts{}, ids[4]{none, none, none, none};
+  uint64_t key_hashes[4]{}, pilot_total{none}, mode_rank{none};
   bool nested{}, triple{};
   attachment move{};
 };
@@ -78,6 +79,7 @@ struct engine {
   buffer<uint64_t> displaced_nodes{memory, true};
   buffer<uint8_t> triple_tree{memory, true}, triple_layout{memory, true};
   joint_contact contacts[4]{};
+  joint_pilot_report pilot{};
   uint64_t winner{none}, exterior_edge{none}, menu_work{};
   bool bundled{}, work_capped{}, preserve{}, attachment_cap{};
 
@@ -745,11 +747,14 @@ struct engine {
       q.exposure = t->exposure;
       q.fanout = t->fanout;
       q.nested = t->nested;
+      q.pilot_total = t->pilot_total;
+      q.mode_rank = t->mode_rank;
       for (size_t j = 0; j < t->count; ++j) {
         const auto key = t->contacts[j].key;
         if (!key.count || key.begin > ranks.size() || key.count > ranks.size() - key.begin)
           return invalid("invalid contact ranks");
         q.ids[j] = t->contacts[j].id;
+        q.key_hashes[j] = t->contacts[j].key_hash;
       }
     }
     const bool better = (selected != none || q.triple) &&
@@ -954,7 +959,7 @@ struct engine {
     const span key = selected == none ? span{} : requests[selected].names;
     const span primary = include ? key : legacy && !old_parse ? requested : span{};
     const joint_contact_input input{initial, source, names, old_names, ranks, old, tree,
-        patterns, key, primary, include, *bundles, memory, meter, err};
+        patterns, key, primary, include, *bundles, memory, meter, err, &pilot};
     struct runner { engine& query; joint_pricer& pricer; topology_bound_meter& meter; };
     runner state{*this, pricer, meter};
     return generate_joint_contacts(input, &state, [](void* payload, const joint_contact_trial& t,
@@ -982,7 +987,7 @@ struct engine {
     topology_bound_meter meter{left > reserve ? left - reserve : 0};
     meter.deadline_ns = work.deadline_ns;
     meter.cancellation = work.cancellation;
-    joint_pricer pricer{initial, memory, meter, err, bundles->pricing};
+    joint_pricer pricer{initial, memory, meter, err, bundles->pricing, 64ULL << 20, bundles->persistent};
     const bool done = menu(initial, meter, pricer, legacy);
     report.bank_hits = pricer.bank_hits;
     report.bank_misses = pricer.bank_misses;
@@ -990,6 +995,14 @@ struct engine {
     report.bank_bytes = pricer.bank_bytes;
     report.bank_work = pricer.bank_work;
     report.direct_work = pricer.direct_work;
+    report.persistent_hits = pricer.persistent_hits;
+    report.persistent_resets = pricer.persistent_resets;
+    report.persistent_work = pricer.persistent_work;
+    report.persistent_bytes = bundles->persistent ? bundles->persistent->bytes() : 0;
+    report.pilot_triples = pilot.pilot_triples;
+    report.positive_triples = pilot.positive_triples;
+    report.pilot_work = pilot.pilot_work;
+    report.mode_iterations = pilot.mode_iterations;
     menu_work = meter.used;
     if (!work.take(meter.used) || !work.take(0)) return false;
     // Only the child work allowance can end early. Cancellation, deadline,
@@ -1127,6 +1140,9 @@ struct engine {
         .field("pricing", mode == joint_bundle_pricing::direct ? "direct" :
                mode == joint_bundle_pricing::check ? "check" : "bank")
         .field("order", order == joint_bundle_order::direct ? "direct" :
+               order == joint_bundle_order::pilot ? "pilot" :
+               order == joint_bundle_order::spectral ? "spectral" :
+               order == joint_bundle_order::contraction ? "contraction" :
                order == joint_bundle_order::exposure ? "exposure" :
                order == joint_bundle_order::random ? "random" : "signed")
         .field("trials", report.trials).field("contacts", report.contacts)
@@ -1135,6 +1151,19 @@ struct engine {
         .field("bank_fallbacks", report.bank_fallbacks).field("bank_bytes", report.bank_bytes)
         .field("bank_work", report.bank_work).field("direct_work", report.direct_work);
       number("winner", winner);
+      if (bundles->persistent)
+        j.field("persistent_hits", report.persistent_hits).field("persistent_resets", report.persistent_resets)
+         .field("persistent_bytes", bundles->persistent->bytes()).field("persistent_work", report.persistent_work);
+      if (uses_contact_pilot(order)) {
+        if (!work.take(10 + pilot.pilot_sites + 6 * prices.size())) return false;
+        j.field("pilot_sites", pilot.pilot_sites).field("pilot_base", pilot.pilot_base)
+         .field("pilot_eligible", pilot.pilot_eligible).field("pilot_triples", pilot.pilot_triples)
+         .field("positive_triples", pilot.positive_triples).field("pilot_work", pilot.pilot_work)
+         .field("mode_iterations", pilot.mode_iterations).field("pilot_complete", pilot.pilot_complete)
+         .key("pilot_positions").array();
+        for (size_t i = 0; i < pilot.pilot_sites; ++i) j.number(pilot.pilot_positions[i]);
+        j.end();
+      }
       if (bundles->preserve_clade)
         j.field("preserve_clade", preserve).field("preserved_clade", report.preserved_clade)
           .field("attachment_cap", attachment_cap);
@@ -1150,6 +1179,16 @@ struct engine {
           .field("credit", q.credit).field("debit", q.debit);
         if (order == joint_bundle_order::exposure && q.ids[0] != none)
           j.field("exposure", q.exposure).field("fanout", q.fanout);
+        if (uses_contact_pilot(order)) {
+          number("pilot_total", q.pilot_total);
+          number("mode_rank", q.mode_rank);
+          j.key("key_hashes").array();
+          for (size_t i = 0; i < q.contacts; ++i) {
+            if (q.ids[i] == none) j.null();
+            else j.number(q.key_hashes[i]);
+          }
+          j.end();
+        }
         if (bundles->triple) j.field("triple", q.triple);
         if (preserve) j.field("prune", q.move.from).field("regraft", q.move.to)
           .field("support_site", patterns[q.move.pattern].first).field("priority", q.move.priority);
@@ -1288,6 +1327,21 @@ struct engine {
     if (total != report.total || ua != report.ua)
       return invalid("joint request trial differs from its verified totals");
     if (bundles && !check_bundle(candidate, ids, scratch)) return false;
+    // The pilot only orders layouts. Audit its successful predictions on
+    // the published tree using a separate all-original calculation.
+    if (bundles && pilot.pilot_triples) {
+      uint64_t before{}, after{};
+      if (!work.take(pilot.pilot_sites)) return false;
+      for (size_t i = 0; i < pilot.pilot_sites; ++i) {
+        const auto site = pilot.pilot_positions[i];
+        if (!site || site > costs.size() || site > trial.size()) return invalid("invalid pilot position");
+        before += costs[site-1];
+        after += trial[site-1];
+      }
+      const auto predicted = prices[winner].pilot_total;
+      if (pilot.pilot_base != before || (predicted != none && predicted != after))
+        return invalid("contact pilot disagrees with reassigned original columns");
+    }
     if (selected == none) return true;
     if (!work.take(ids.size() + candidate.nodes.size()) ||
         !groups.resize(candidate.nodes.size(), err)) return false;
@@ -1385,7 +1439,9 @@ struct engine {
     if (log && ogi::string_view{log} == output) return invalid("joint request outputs must be distinct");
     if (bundles && (!bundles->contacts || bundles->contacts > 4 || !bundles->trials ||
         bundles->trials > 4096 || bundles->pricing > joint_bundle_pricing::check ||
-        bundles->order > joint_bundle_order::exposure ||
+        bundles->order > joint_bundle_order::spectral ||
+        (uses_contact_pilot(bundles->order) && bundles->contacts < 3) ||
+        (bundles->persistent && bundles->pricing == joint_bundle_pricing::direct) ||
         (bundles->preserve_clade && bundles->order != joint_bundle_order::signed_rank)))
       return invalid("joint contact options exceed the supported scope");
     if (!read(snapshot, path)) return false;

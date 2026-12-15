@@ -5,6 +5,14 @@
 
 namespace matsen::larch3 {
 
+// A finite pilot on the incumbent plus actual compatible three-contact
+// layouts. No unmeasured term has an implied cost or infeasibility.
+struct joint_pilot_report {
+  uint64_t pilot_sites{}, pilot_positions[8]{}, pilot_base{};
+  uint64_t pilot_eligible{}, pilot_triples{}, positive_triples{}, pilot_work{}, mode_iterations{};
+  bool pilot_complete{};
+};
+
 // All covers are sorted named ranks, already validated on the same basis.
 // Requested is the advisory clade. Primary is the preferred implementing
 // contact (possibly a crossing clade). Empty spans permit a triple-only job.
@@ -23,6 +31,7 @@ struct joint_contact_input {
   memory_budget& memory;
   topology_bound_meter& work;
   error& err;
+  joint_pilot_report* pilot{};
 };
 
 struct joint_contact {
@@ -33,6 +42,8 @@ struct joint_contact {
   // An old displaced node whose projected or expanded clade is realized.
   // This is a structural recovery. It grants no numerical site credit.
   uint64_t support_node{UINT64_MAX};
+  // FNV-1a-style fingerprint of the ordered rank list. Diagnostics only.
+  uint64_t key_hash{};
 };
 
 // Views are callback borrows. Contact key indices remain in input.ranks.
@@ -55,6 +66,9 @@ struct joint_contact_trial {
   uint64_t exposure{};
   // Predicted extra changes after splicing out the same forks.
   uint64_t fanout{};
+  // Both are unavailable off the priced three-contact panel. Only a
+  // positive term receives a one-based decoder rank.
+  uint64_t pilot_total{UINT64_MAX}, mode_rank{UINT64_MAX};
 };
 
 using joint_contact_consumer = bool (*)(void*, const joint_contact_trial&, bool& stop) noexcept;

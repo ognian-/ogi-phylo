@@ -3,6 +3,8 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**D2 and persistent profiles** · [Native implementation and joint experiments](NATIVE-D2.md) · [Contact circuit](d2_circuit.md) · [Startmat branch repairs](d2_frozen.md) · [Historical comparisons](d2_qualification.md) · [Reuse measurements](d2_profiles.md) · [Held-out shape controls](d2_shapes.md)
+
 **15 December implementation** · [Native contact batches, profile reuse and G4 proofs](NATIVE-G4.md) · [Historical qualification](bundle-qualification.md) · [D1 contact census](d1_results.md) · [Conditional prices](d1_responses.md) · [Physical labels](d1_labels.md)
 
 **Later results** · [Native optimizer and certificate replay](NATIVE-AB.md) updates the historical baselines below, including all ten d-series intervals and Startmat. [Joint optimizer and certifier steering](NATIVE-C.md) reports paired trials, witness-sensitive proof discovery and fresh-process replay. [Native G0–G3](NATIVE-G.md) adds a persistent shared DAG, conditional prices, named requests and proof-to-tree recovery.

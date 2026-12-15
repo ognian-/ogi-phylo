@@ -205,6 +205,7 @@ add_library(larch3_runtime STATIC
   src/larch3_joint_refinement.cpp
   src/larch3_joint_request.cpp
   src/larch3_joint_contacts.cpp
+  src/larch3_joint_spectral.cpp
   src/larch3_joint_pricing.cpp
   src/larch3_joint_g4.cpp
   src/larch3_coverage.cpp
@@ -320,6 +321,15 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_D1Contacts COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/docs/atg/d1_tests.py")
     set_tests_properties(TopologyCertify_D1Contacts PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_D2Circuit COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/docs/atg/d2_circuit_tests.py")
+    set_tests_properties(TopologyCertify_D2Circuit PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_D2Frozen COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/docs/atg/d2_frozen_tests.py")
+    set_tests_properties(TopologyCertify_D2Frozen PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_JointD2 COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/joint_d2.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_JointD2 PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_GrammarRefinement COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/grammar_refinement.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_GrammarRefinement PROPERTIES TIMEOUT 120)

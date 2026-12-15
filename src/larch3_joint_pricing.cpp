@@ -102,14 +102,117 @@ struct votes { uint64_t present{}, support[4]{}; };
 } // namespace
 
 joint_pricer::joint_pricer(const tree& t, memory_budget& m, topology_bound_meter& w,
-                           error& e, joint_bundle_pricing p, uint64_t limit) noexcept
+                           error& e, joint_bundle_pricing p, uint64_t limit,
+                           joint_profile_bank* shared) noexcept
     : initial{t}, memory{m}, work{w}, err{e}, mode{p},
-      storage{limit < (m.limit() - m.current()) / 4 ? limit : (m.limit() - m.current()) / 4} {}
+      storage{limit < (m.limit() - m.current()) / 4 ? limit : (m.limit() - m.current()) / 4},
+      session{p == joint_bundle_pricing::direct ? nullptr : shared} {}
 
 void joint_pricer::release() noexcept {
   retained = pool{storage};
   memory.uncharge(reserved);
   reserved = 0;
+}
+
+void joint_pricer::reset_session() noexcept {
+  session->retained = pool{session->storage};
+  session->original = joint_profile_bank::basis{session->storage};
+  ticket = prior_rows = persistent_bytes = 0;
+  ++persistent_resets;
+}
+
+bool joint_pricer::bind() noexcept {
+  if (ticket && ticket == session->serial) return true;
+  // Sequential requests may interleave. A different writer invalidates our
+  // local map even if the old and new graph happen to occupy the same address.
+  if (session->serial >= none - 1) {
+    session->serial = none;
+    return fail(err, errc::overflow, work.used, "joint pricing session counter overflow");
+  }
+  ++session->serial;
+  const bool first = !ticket;
+  const auto n = initial.order.size();
+  if (!initial.input || !n || initial.input->nodes.size() != n)
+    return fail(err, errc::invalid_graph, n, "joint pricing requires a complete literal");
+  if (!work.take(n) || !leaf_keys.resize(n, err)) return false;
+  const auto& g = *initial.input;
+  auto& basis = session->original;
+  const auto rid = g.reference_id, ref = g.reference_sequence;
+  // Names are deliberately excluded. Under the fixed reference and unit
+  // costs a tip's complete numeric message is its sparse absolute genotype.
+  // Referencing the message twice in a tuple still casts two separate votes.
+  // expand() checks the full named occurrence cover on EVERY price.
+  for (;;) {
+    const bool populate = basis.head.empty();
+    if (!work.take(rid.size) || !work.take(ref.size)) return false;
+    if (populate) {
+      if (!work.take(n) || !basis.head.resize(n, err)) return false;
+      basis.reference_id_bytes = rid.size;
+      const text_ref binding[]{rid, ref};
+      for (const auto text : binding)
+        for (size_t j = 0; j < text.size; ++j)
+          if (!basis.text.push(g.strings[text.offset + j], err)) return false;
+    } else {
+      if (basis.reference_id_bytes != rid.size || basis.text.size() - rid.size != ref.size ||
+          !g.text_equal(rid, {basis.text.data(), size_t(rid.size)}) ||
+          !g.text_equal(ref, {basis.text.data() + rid.size, size_t(ref.size)})) {
+        reset_session();
+        continue;
+      }
+      if (!work.take(basis.leaves.size())) return false;
+      for (auto& leaf : basis.leaves) leaf.seen = 0;
+    }
+    size_t found{};
+    bool mismatch{};
+    for (const auto id : initial.order) {
+      if (!work.take()) return false;
+      if (initial.degree(id)) continue;
+      const auto row = initial.leaf_rows[id];
+      // Sample up to five coordinates to select a bucket. Always compare
+      // complete (original position, mask) sequences, even on a unique hit.
+      uint64_t hash = (1469598103934665603ULL ^ row.count) * 1099511628211ULL;
+      for (size_t j = 0; j < row.count && j < 5; ++j) {
+        if (!work.take()) return false;
+        const auto i = row.count <= 5 ? j : ((row.count - 1) * j) / 4;
+        const auto a = initial.leaf_masks[row.begin + i];
+        hash = (hash ^ ((uint64_t(a.site) << 4) | a.mask)) * 1099511628211ULL;
+      }
+      auto& head = basis.head[hash % basis.head.size()];
+      uint64_t key = none;
+      for (auto k = head; k; k = basis.leaves[k - 1].next) {
+        if (!work.take()) return false;
+        const auto old = basis.leaves[k - 1].masks;
+        if (old.count != row.count) continue;
+        if (!work.take(row.count)) return false;
+        size_t i{};
+        for (; i < row.count; ++i) {
+          const auto a = basis.masks[old.begin + i], b = initial.leaf_masks[row.begin + i];
+          if (a.site != b.site || a.mask != b.mask) break;
+        }
+        if (i == row.count) { key = k - 1; break; }
+      }
+      if (key == none) {
+        if (!populate) { mismatch = true; break; }
+        key = basis.leaves.size();
+        if (!work.take(row.count) ||
+            !basis.leaves.push({{basis.masks.size(), row.count}, head}, err)) return false;
+        for (size_t i = 0; i < row.count; ++i)
+          if (!basis.masks.push(initial.leaf_masks[row.begin + i], err)) return false;
+        head = basis.leaves.size();
+      }
+      auto& leaf = basis.leaves[key];
+      if (populate) ++leaf.multiplicity;
+      else if (++leaf.seen > leaf.multiplicity) { mismatch = true; break; }
+      leaf_keys[id] = key;
+      ++found;
+    }
+    if (populate) basis.tips = found;
+    if (!mismatch && found == basis.tips) break;
+    reset_session();
+  }
+  ticket = session->serial;
+  prior_rows = first ? session->retained.rows.size() : 0;
+  return work.take(0);
 }
 
 bool joint_pricer::evaluate(pool& bank, bool cache, const buffer<layout_node>& layouts,
@@ -118,6 +221,8 @@ bool joint_pricer::evaluate(pool& bank, bool cache, const buffer<layout_node>& l
   buffer<item> order{memory, true};
   if (!expand(initial, layouts, links, changes, order, memory, work, err)) return false;
   const auto n = initial.order.size();
+  const bool persistent = cache && session;
+  const size_t base = persistent ? session->original.leaves.size() : n;
   if (cache && bank.head.empty() && (!work.take(n) || !bank.head.resize(n, err))) return false;
   buffer<votes> counts{memory, true};
   buffer<int32_t> touched{memory, true};
@@ -125,20 +230,20 @@ bool joint_pricer::evaluate(pool& bank, bool cache, const buffer<layout_node>& l
   const auto overflow = [&]() {
     return fail(err, errc::overflow, work.used, "joint profile score overflow");
   };
-  // Leaf keys are literal IDs. Larger keys address immutable completed rows
+  // Leaf keys are local or rebound IDs. Larger keys address completed rows
   // of this one pool. Hashes choose buckets only. The entire ordered tuple is
-  // compared before any reuse, including arity and every leaf identity.
+  // compared before any reuse, including arity and every leaf message.
   for (size_t i = order.size(); i; --i) {
     auto& node = order[i - 1];
     const auto [first, degree] = node.children;
-    if (!degree) { node.key = node.id; continue; }
+    if (!degree) { node.key = persistent ? leaf_keys[node.id] : node.id; continue; }
     if (!work.take(1 + degree)) return false;
     size_t bucket{};
     if (cache) {
       uint64_t hash = 1469598103934665603ULL;
       for (size_t j = 0; j < degree; ++j)
         hash = (hash ^ order[first + j].key) * 1099511628211ULL;
-      bucket = hash % n;
+      bucket = hash % bank.head.size();
       bool hit{};
       for (auto k = bank.head[bucket]; k; k = bank.rows[k - 1].next) {
         if (!work.take()) return false;
@@ -150,7 +255,8 @@ bool joint_pricer::evaluate(pool& bank, bool cache, const buffer<layout_node>& l
           if (bank.keys[tuple.begin + j] != order[first + j].key) break;
         }
         if (j != degree) continue;
-        node.key = n + k - 1;
+        node.key = base + k - 1;
+        if (persistent && k <= prior_rows) ++persistent_hits;
         hit = true;
         break;
       }
@@ -169,12 +275,12 @@ bool joint_pricer::evaluate(pool& bank, bool cache, const buffer<layout_node>& l
     for (size_t j = 0; j < degree; ++j) {
       const auto key = order[first + j].key;
       if (cache && !bank.keys.push(key, err)) return false;
-      const auto cells = key < n ? initial.leaf_rows[key] : bank.rows[key - n].masks;
-      if (key >= n && !checked_add(row.baseline, bank.rows[key - n].baseline, row.baseline))
+      const auto cells = key < base ? initial.leaf_rows[order[first + j].id] : bank.rows[key - base].masks;
+      if (key >= base && !checked_add(row.baseline, bank.rows[key - base].baseline, row.baseline))
         return overflow();
       if (cells.count && counts.empty() &&
           (!work.take(columns) || !counts.resize(size_t(columns), err))) return false;
-      const auto& masks = key < n ? initial.leaf_masks : bank.masks;
+      const auto& masks = key < base ? initial.leaf_masks : bank.masks;
       for (size_t p = 0; p < cells.count; ++p) {
         if (!work.take()) return false;
         const auto [site, mask] = masks[cells.begin + p];
@@ -203,12 +309,12 @@ bool joint_pricer::evaluate(pool& bank, bool cache, const buffer<layout_node>& l
     }
     row.masks.count = bank.masks.size() - row.masks.begin;
     if (cache) row.next = bank.head[bucket];
-    node.key = n + bank.rows.size();
+    node.key = base + bank.rows.size();
     if (!bank.rows.push(row, err)) return false;
     if (cache) bank.head[bucket] = bank.rows.size();
   }
 
-  const auto& root = bank.rows[order[0].key - n];
+  const auto& root = bank.rows[order[0].key - base];
   actual_ua = 0;
   for (size_t i = 0; i < root.masks.count; ++i) {
     if (!work.take()) return false;
@@ -227,11 +333,18 @@ bool joint_pricer::price(const buffer<layout_node>& layout, const buffer<uint64_
   bool cached{};
   uint64_t candidate{}, root_edge{};
   if (mode != joint_bundle_pricing::direct && !disabled) {
-    // At most a quarter of the initial free bytes. While the bank may grow,
-    // reserve its whole cap in the parent. Between calls charge only live
-    // bytes. Allocation pressure retires the optional bank for this batch.
     const auto start = work.used;
-    if (memory.charge(storage.limit() - reserved, err)) {
+    if (session) {
+      // The controller reserves this provider separately from request memory.
+      const auto ready = bind();
+      persistent_work += work.used - start;
+      if (ready) cached = evaluate(session->retained, true, layout, links, changes,
+                                   candidate, root_edge);
+      bank_bytes = session->peak_bytes();
+      persistent_bytes = session->bytes();
+    } else if (memory.charge(storage.limit() - reserved, err)) {
+      // Local mode reserves at most a quarter of the initial free bytes.
+      // Between calls charge only live bytes.
       reserved = storage.limit();
       cached = evaluate(retained, true, layout, links, changes, candidate, root_edge);
       bank_bytes = storage.peak();
@@ -240,7 +353,9 @@ bool joint_pricer::price(const buffer<layout_node>& layout, const buffer<uint64_
     }
     bank_work += work.used - start;
     if (!cached) {
-      release();
+      // Discard any partial keys or masks. Work and time are never refunded.
+      if (session) reset_session();
+      else release();
       disabled = true;
       if (err.code != errc::resource_limit || work.stop != topology_bound_stop::none) return false;
       err = {};
@@ -253,9 +368,14 @@ bool joint_pricer::price(const buffer<layout_node>& layout, const buffer<uint64_
     uint64_t direct{}, direct_ua{};
     const auto ok = evaluate(cold, false, layout, links, changes, direct, direct_ua);
     direct_work += work.used - start;
-    if (!ok) return false;
-    if (cached && (candidate != direct || root_edge != direct_ua))
+    if (!ok) {
+      if (session && cached) reset_session();
+      return false;
+    }
+    if (cached && (candidate != direct || root_edge != direct_ua)) {
+      if (session) reset_session();
       return fail(err, errc::invalid_graph, work.used, "joint bank disagrees with cold TOTAL or UA");
+    }
     candidate = direct;
     root_edge = direct_ua;
   }

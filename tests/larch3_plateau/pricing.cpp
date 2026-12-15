@@ -174,10 +174,251 @@ void exercise(bool flat) {
   joint_pricer late{initial, memory, expired, err, joint_bundle_pricing::check};
   NC_CHECK(!late.price(layout, links, changes, price) && expired.stop == topology_bound_stop::deadline);
 }
+
+enum class variant { ordinary, renumbered, relabeled, refined, name, allele, coordinate,
+                     reference, reference_id, match, interleave,
+                     duplicates, renamed_duplicates, regrouped, multiplicity,
+                     nonref, nonref_shift };
+enum class outcome { success, invalid, limited, expired };
+struct quote {
+  uint64_t total{}, ua{}, hits{}, misses{}, resets{}, fallbacks{}, work{};
+};
+
+// Each request destroys its graph, immutable tree, layout and scratch. Only
+// the persistent provider can retain the basis and structural profile rows.
+quote request(joint_profile_bank& store, variant change = variant::ordinary,
+              outcome expected = outcome::success, uint64_t limit = cap,
+              joint_bundle_pricing mode = joint_bundle_pricing::bank) {
+  auto f = make_literal(false);
+  uint64_t carrier = 3;
+  const auto tip = [change](size_t i) { return change == variant::renumbered ? 15-i : i; };
+  if (change == variant::renumbered) {
+    // Both inner and terminal IDs change while child order is preserved.
+    const auto old = f;
+    carrier = 2;
+    const auto id = [&](size_t i) { return i >= 4 ? tip(i) : (i >= 2 ? 5-i : i); };
+    for (size_t i = 0; i < f.node_count; ++i) {
+      f.names[id(i)] = old.names[i];
+      f.states[id(i)] = old.states[i];
+    }
+    for (size_t i = 0; i < f.edge_count; ++i) {
+      f.edges[i].parent = uint8_t(id(old.edges[i].parent));
+      f.edges[i].child = uint8_t(id(old.edges[i].child));
+    }
+  } else if (change == variant::refined) {
+    // Keep the entire right carrier but replace the exterior left star.
+    f.node_count = 14;
+    for (size_t i = 0; i < 4; ++i) {
+      f.edges[3+i].parent = uint8_t(12 + i/2);
+      f.edges[3+i].clade = uint8_t(i%2);
+    }
+    add(f, 2, 12, 0);
+    add(f, 2, 13, 1);
+  } else if (change == variant::duplicates || change == variant::renamed_duplicates ||
+             change == variant::regrouped || change == variant::multiplicity ||
+             change == variant::nonref || change == variant::nonref_shift) {
+    // Two hard stars with the same ordered tuple of responses. The empty
+    // sparse genotype (all reference) must participate at full multiplicity.
+    const bool collision = change == variant::nonref || change == variant::nonref_shift;
+    if (collision) f.reference = "AAAAAA";
+    const auto primary = collision ? "CCCCCC" : "CCGTA";
+    const auto other = collision ? "CCCCGC" : "ACGTA";
+    const char* names[]{"aa","bb","cc","dd","ee","ff","gg","hh"};
+    for (size_t j = 0; j < 8; ++j) {
+      const auto changed = change == variant::regrouped ? j < 4 : j%4 < 2;
+      f.states[4+j] = changed ? primary : other;
+      if (change == variant::renamed_duplicates) f.names[4+j] = names[7-j];
+    }
+    if (change == variant::multiplicity || change == variant::nonref_shift) f.states[10] = primary;
+  } else if (change == variant::relabeled) f.states[2] = "TGATT";
+  else if (change == variant::name) f.names[4] = "new-terminal";
+  else if (change == variant::allele) f.states[4] = "GCGTA"; // same sparse extent
+  else if (change == variant::coordinate) f.states[5] = "CCCTA"; // same masks, move site 5 to 3
+  else if (change == variant::reference) f.reference = "TCGTA"; // same sparse rows
+  else if (change == variant::match) f.reference = "CCGTA"; // remove the UA change
+
+  memory_budget provider{16*mib}, memory{16*mib};
+  error err{};
+  graph literal;
+  build_fixture(f, provider, literal, err);
+  if (change == variant::reference_id) literal.strings[literal.reference_id.offset] = 'R';
+  const auto original = fingerprint(literal);
+  tree initial{memory};
+  meter steps{.limit=cap, .problem=err};
+  checked(initial.initialize(literal, steps), err);
+  buffer<layout_node> layout{memory, true};
+  buffer<uint64_t> links{memory, true};
+  buffer<connector> changes{memory, true};
+  for (size_t j = 0; j < 4; ++j) {
+    NC_CHECK(layout.push({tip(j+8)}, err));
+    NC_CHECK(links.push(j, err));
+  }
+  NC_CHECK(layout.push({none, 0, 4}, err) && changes.push({carrier, 4}, err));
+  if (expected == outcome::invalid) links[0] = links[1];
+  topology_bound_meter work{limit};
+  if (expected == outcome::expired) work.deadline_ns = 1;
+  const auto before = memory.current();
+  quote result{42};
+  {
+    // The independently reserved session supersedes the tiny local limit.
+    joint_pricer bank{initial, memory, work, err, mode, 1, &store};
+    const bool ok = bank.price(layout, links, changes, result.total);
+    if (expected == outcome::success) checked(ok, err);
+    else {
+      NC_CHECK(!ok && !result.total && !bank.ua && !bank.bank_fallbacks);
+      if (expected == outcome::invalid) NC_CHECK(err.code == errc::invalid_graph);
+      if (expected == outcome::limited) NC_CHECK(work.stop == topology_bound_stop::work_limit);
+      if (expected == outcome::expired) NC_CHECK(work.stop == topology_bound_stop::deadline);
+    }
+    if (change == variant::interleave) {
+      uint64_t again{};
+      checked(bank.price(layout, links, changes, again), err);
+      NC_CHECK(again == result.total && bank.bank_hits == 3 && !bank.persistent_hits);
+      // Another writer invalidates the first pricer's map while it is alive.
+      const auto other = request(store, variant::match);
+      NC_CHECK(other.total + 1 == again && !other.ua && other.resets);
+      checked(bank.price(layout, links, changes, again), err);
+      NC_CHECK(again == result.total && bank.ua && bank.persistent_resets && bank.bank_misses == 6);
+      NC_CHECK(!bank.persistent_hits);
+    }
+    NC_CHECK(work.used <= limit && bank.bank_work + bank.direct_work == work.used);
+    NC_CHECK(bank.persistent_work <= bank.bank_work && bank.persistent_hits <= bank.bank_hits);
+    if (expected == outcome::success && mode != joint_bundle_pricing::direct) {
+      NC_CHECK(bank.persistent_work && bank.persistent_bytes == store.bytes());
+      NC_CHECK(bank.bank_bytes == store.peak_bytes());
+    }
+    result.ua = bank.ua;
+    result.hits = bank.persistent_hits;
+    result.misses = bank.bank_misses;
+    result.resets = bank.persistent_resets;
+    result.fallbacks = bank.bank_fallbacks;
+    result.work = work.used;
+  }
+  NC_CHECK(memory.current() == before && fingerprint(literal) == original);
+  if (expected == outcome::success) {
+    memory_budget scratch{8*mib}, staging{8*mib}, destination{8*mib};
+    meter publication{.limit=cap, .problem=err};
+    graph actual;
+    uint64_t total{}, ua{};
+    const fitch_options algorithm{.genome_access=fitch_genome_access::stream_bulk};
+    checked(publish(initial, layout, links, changes, actual, options(destination), scratch,
+                    staging, algorithm, publication, total, ua), err);
+    NC_CHECK(result.total == total && result.ua == ua);
+  }
+  return result;
+}
+
+void persistent() {
+  stage = "persistent identities survive owner destruction and node renumbering";
+  joint_profile_bank store{8*mib};
+  const auto cold = request(store);
+  NC_CHECK(!cold.hits && cold.misses == 3 && !cold.fallbacks && store.bytes() && cold.ua);
+  const auto initial_peak = store.peak_bytes();
+  const auto warm = request(store, variant::renumbered, outcome::success, cap, joint_bundle_pricing::check);
+  NC_CHECK(warm.hits == 3 && !warm.misses && !warm.resets && warm.total == cold.total);
+  NC_CHECK(request(store, variant::relabeled).hits == 3);
+  const auto renamed = request(store, variant::name);
+  NC_CHECK(renamed.hits == 3 && !renamed.resets && renamed.total == cold.total && renamed.ua == cold.ua);
+
+  stage = "a different exterior retains only the intact subtree";
+  const auto split = request(store, variant::refined);
+  NC_CHECK(split.hits == 1 && split.misses == 4 && split.total < cold.total);
+  NC_CHECK(request(store, variant::refined).hits == 5);
+
+  stage = "equal lengths do not imply equal sparse responses or references";
+  const variant changes[]{variant::allele, variant::coordinate, variant::reference,
+                          variant::reference_id, variant::match};
+  for (auto v : changes) {
+    const auto changed = request(store, v);
+    NC_CHECK(changed.resets && !changed.hits && changed.misses == 3);
+    if (v == variant::allele) NC_CHECK(changed.total != cold.total);
+    if (v == variant::match) NC_CHECK(changed.total + 1 == cold.total && !changed.ua);
+    NC_CHECK(request(store, v).hits == 3);
+    const auto restored = request(store);
+    NC_CHECK(restored.resets && !restored.hits && restored.total == cold.total && restored.ua == cold.ua);
+  }
+
+  stage = "direct quotes and expired work do not touch the retained store";
+  const auto retained = store.bytes();
+  const auto direct = request(store, variant::match, outcome::success, cap, joint_bundle_pricing::direct);
+  NC_CHECK(!direct.hits && !direct.resets && store.bytes() == retained);
+  request(store, variant::match, outcome::expired);
+  NC_CHECK(store.bytes() == retained && request(store).hits == 3);
+
+  stage = "failed validation and interrupted binding cannot leave stale hits";
+  request(store, variant::ordinary, outcome::invalid);
+  NC_CHECK(!store.bytes() && !request(store).hits);
+  request(store, variant::allele, outcome::limited, 1);
+  NC_CHECK(!store.bytes());
+  request(store, variant::ordinary, outcome::limited, cold.work - 1);
+  NC_CHECK(!store.bytes() && !request(store).hits && request(store).hits == 3);
+  NC_CHECK(store.peak_bytes() >= store.bytes() && store.peak_bytes() <= 8*mib);
+
+  stage = "a completed hit cannot mask an interrupted direct cross-check";
+  const auto paired = request(store, variant::ordinary, outcome::success, cap, joint_bundle_pricing::check);
+  NC_CHECK(paired.hits == 3);
+  const auto stopped = request(store, variant::ordinary, outcome::limited, paired.work - 1,
+                               joint_bundle_pricing::check);
+  NC_CHECK(stopped.hits == 3 && !store.bytes());
+
+  stage = "persistent storage too small for the basis falls back safely";
+  joint_profile_bank tiny{1};
+  const auto fallback = request(tiny);
+  NC_CHECK(!fallback.hits && fallback.fallbacks == 1 && fallback.total == cold.total);
+  NC_CHECK(!tiny.bytes() && tiny.peak_bytes() <= 1);
+
+  stage = "a full provider retires partial entries and can start cold again";
+  joint_profile_bank tight{initial_peak};
+  NC_CHECK(!request(tight).fallbacks && request(tight).hits == 3);
+  const auto grown = request(tight, variant::refined);
+  NC_CHECK(grown.fallbacks && grown.total == split.total && !tight.bytes());
+  NC_CHECK(!request(tight).hits && request(tight).hits == 3 && tight.peak_bytes() <= initial_peak);
+
+  stage = "interleaved writers must rebind before reading old keys";
+  joint_profile_bank serial{8*mib};
+  NC_CHECK(request(serial, variant::interleave).total == cold.total);
+}
+
+void duplicates() {
+  stage = "repeated genotype keys retain every physical contribution";
+  joint_profile_bank store{8*mib};
+  const auto first = request(store, variant::duplicates);
+  // Both stars vote C,C,A,A. One shared row costs two *per occurrence*.
+  NC_CHECK(!first.hits && first.misses == 2 && first.total == 4 && !first.ua);
+  const auto renamed = request(store, variant::renamed_duplicates);
+  NC_CHECK(renamed.hits == 3 && !renamed.misses && !renamed.resets && renamed.total == 4 && !renamed.ua);
+
+  stage = "same leaf multiset, different placements change the joint score";
+  const auto moved = request(store, variant::regrouped);
+  NC_CHECK(!moved.resets && !moved.hits && moved.misses == 3 && moved.total == 1 && !moved.ua);
+  NC_CHECK(request(store, variant::duplicates).hits == 3);
+
+  stage = "same distinct genotypes, changed multiplicity breaks a UA tie";
+  const auto changed = request(store, variant::multiplicity);
+  NC_CHECK(changed.resets && !changed.hits && changed.total == first.total && changed.ua == 1);
+  NC_CHECK(request(store, variant::multiplicity).hits == 3);
+  const auto restored = request(store, variant::duplicates);
+  NC_CHECK(restored.resets && !restored.hits && restored.total == 4 && !restored.ua);
+
+  stage = "equal responses cannot justify a repeated physical tip";
+  request(store, variant::duplicates, outcome::invalid);
+  NC_CHECK(!store.bytes());
+
+  stage = "equal sparse sizes still require exact per-genotype multiplicities";
+  // Every leaf changes all six sites. The fifth site is skipped by all
+  // five hash probes. C and G there change from 4:4 copies to 5:3.
+  const auto equal = request(store, variant::nonref);
+  NC_CHECK(equal.total == 10 && equal.ua == 6);
+  const auto shifted = request(store, variant::nonref_shift);
+  NC_CHECK(shifted.resets && !shifted.hits && shifted.total == 9 && shifted.ua == 6);
+  NC_CHECK(request(store, variant::nonref_shift).hits == 3);
+}
 } // namespace
 
 int main() {
   root_change();
   exercise(false);
   exercise(true);
+  persistent();
+  duplicates();
 }

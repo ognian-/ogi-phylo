@@ -6,6 +6,7 @@
 #include "larch3_joint_condition.hpp"
 #include "larch3_joint_recover.hpp"
 #include "larch3_joint_request.hpp"
+#include "larch3_joint_pricing.hpp"
 #include "larch3_joint_snapshot.hpp"
 #include "larch3_plateau_session.hpp"
 #include <ogi/c_string_build.hpp>
@@ -43,7 +44,9 @@ constexpr char usage[]{
     "  --contacts N          enable a bounded bundle search with 1 to 4 contacts\n"
     "  --bundle-trials N     price at most N layouts per request (default 16, maximum 4096)\n"
     "  --bundle-pricing MODE direct, bank or check (default bank)\n"
-    "  --bundle-order MODE   signed, random, direct or exposure (default signed)\n"
+    "  --bundle-order MODE   signed (default), random, direct, exposure, pilot, contraction or spectral\n"
+    "                        pilot, contraction and spectral require at least three contacts\n"
+    "  --persistent-mib N    reserve N MiB for cross-request profiles (bank or check)\n"
     "  --preserve-clade      try compatible reattachments for an unforced omission (signed only)\n"
     "  --shape-work N        prove a shared rooted triple over disjoint blocks\n"
     "  --coverage-work N     certify binary grammar and complement (up to 12 leaves)\n"
@@ -79,10 +82,13 @@ struct settings {
   const char* restore{};
   uint64_t request_work{100'000'000}, recovery_work{2'000'000'000};
   uint64_t combinations{1'000'000}, slice_jobs{UINT64_MAX};
-  uint64_t contacts{}, trials{16}, shape_work{}, coverage_work{};
+  uint64_t contacts{}, trials{16}, shape_work{}, coverage_work{}, persistent_mib{};
   const char* pricing{};
   const char* order{};
   bool unguided{}, diverse{}, shared{}, preserve{};
+
+  // Both residents outlive the grammar writer's individual search slices.
+  uint64_t phase_mib() const noexcept { return memory - profile_bytes/mib - persistent_mib; }
 
   bool parse(int argc, char** argv) noexcept {
     struct option { const char* name; uint64_t& value; bool seen{}; };
@@ -93,6 +99,7 @@ struct settings {
                      {"--grammar-combinations", combinations}, {"--slice-jobs", slice_jobs},
                      {"--request-work", request_work}, {"--recovery-work", recovery_work},
                      {"--contacts", contacts}, {"--bundle-trials", trials},
+                     {"--persistent-mib", persistent_mib},
                      {"--shape-work", shape_work}, {"--coverage-work", coverage_work}};
     for (int i = 2; i < argc; ++i) {
       string_view opt{argv[i]};
@@ -128,6 +135,8 @@ struct settings {
     for (const auto& o : options) {
       if (!o.seen) continue;
       if (&o.value == &trials && !contacts) return false;
+      if (&o.value == &persistent_mib && (!o.value || !contacts || o.value > memory ||
+          memory - o.value < 1024 + profile_bytes/mib)) return false;
       if ((&o.value == &shape_work || &o.value == &coverage_work || &o.value == &contacts) &&
           (!o.value || !shared)) return false;
     }
@@ -135,7 +144,9 @@ struct settings {
     if (!pricing) pricing = "bank";
     const string_view rank{order}, price{pricing};
     if (preserve && (!contacts || rank != "signed")) return false;
-    if ((rank != "signed" && rank != "random" && rank != "direct" && rank != "exposure") ||
+    const bool pilot = rank == "pilot" || rank == "spectral" || rank == "contraction";
+    if ((pilot && contacts < 3) || (persistent_mib && price == "direct") ||
+        (!pilot && rank != "signed" && rank != "random" && rank != "direct" && rank != "exposure") ||
         (price != "direct" && price != "bank" && price != "check")) return false;
     if (!shared) {
       for (size_t i = 0; i < prior_count; ++i) if (prior_g4[i]) return false;
@@ -269,6 +280,7 @@ struct controller {
   uint64_t requested_generation{}, requested_upper{};
   const char* recovery_stop{"unneeded"};
   joint_bundle_options bundles{};
+  joint_profile_bank bank{options.persistent_mib * mib};
   size_t triple_proof{SIZE_MAX};
   interval bounds{};
   const char* stop{"round_limit"};
@@ -327,10 +339,14 @@ struct controller {
     bundles.trials = options.trials;
     bundles.seed = options.seed;
     bundles.preserve_clade = options.preserve;
+    if (options.persistent_mib) bundles.persistent = &bank;
     const string_view rank{options.order}, price{options.pricing};
     bundles.pricing = price == "check" ? joint_bundle_pricing::check :
                       price == "bank" ? joint_bundle_pricing::bank : joint_bundle_pricing::direct;
     bundles.order = rank == "random" ? joint_bundle_order::random :
+                    rank == "pilot" ? joint_bundle_order::pilot :
+                    rank == "spectral" ? joint_bundle_order::spectral :
+                    rank == "contraction" ? joint_bundle_order::contraction :
                     rank == "exposure" ? joint_bundle_order::exposure :
                     rank == "direct" ? joint_bundle_order::direct : joint_bundle_order::signed_rank;
     start = clock_ns();
@@ -340,7 +356,7 @@ struct controller {
     deadline -= smaller(second, options.seconds*second/50);
     intake.deadline_ns = deadline;
     price_work.deadline_ns = deadline;
-    proof_budget = options.memory*mib - profile_bytes - 512*mib;
+    proof_budget = (options.phase_mib() - 512)*mib;
     if (!io::valid_utf8_string(options.out) || io::create_directory_exclusive(options.out) ||
         io::canonical_path(options.out, {root, sizeof(root)}) || !io::valid_utf8_string(root) ||
         string_view{root}.size() > sizeof(path)-300)
@@ -565,7 +581,7 @@ struct controller {
   // The resident chart is paused during independent intake and proof work.
   // Reserve the same graph pool as run_joint_proof before lending any scratch.
   bool reserve() noexcept {
-    const auto available = options.memory*mib - profile_bytes - 512*mib;
+    const auto available = (options.phase_mib() - 512)*mib;
     const auto held = session.reserved_bytes();
     if (held >= available) return fail(err, errc::resource_limit, held, "no scratch beside resident chart");
     proof_budget = available - held;
@@ -648,7 +664,7 @@ struct controller {
   bool open_grammar() noexcept {
     grammar_commit imported{};
     plateau_options config{};
-    config.memory_mib = options.memory - profile_bytes/mib;
+    config.memory_mib = options.phase_mib();
     config.adaptive_chart = true;
     config.source = pool[0].file;
     path resume{}, from{}, to{}, staged{};
@@ -973,6 +989,12 @@ struct controller {
        .field("bank_misses", q.bank_misses).field("bank_fallbacks", q.bank_fallbacks)
        .field("bank_bytes", q.bank_bytes).field("bank_work", q.bank_work)
        .field("direct_work", q.direct_work).field("triple_realized", q.triple_realized);
+      if (options.persistent_mib)
+        j.field("persistent_hits", q.persistent_hits).field("persistent_resets", q.persistent_resets)
+         .field("persistent_bytes", bank.bytes()).field("persistent_work", q.persistent_work);
+      if (uses_contact_pilot(bundles.order))
+        j.field("pilot_triples", q.pilot_triples).field("positive_triples", q.positive_triples)
+         .field("pilot_work", q.pilot_work).field("mode_iterations", q.mode_iterations);
       if (bundles.triple) j.field("shape_proof", label{"proof-", triple_proof}.name);
       if (options.preserve) j.field("preserved_clade", q.preserved_clade);
     }
@@ -1028,7 +1050,7 @@ struct controller {
       if (!join(folder, root, dir.name, err)) return false;
       plateau_options p{};
       search_options(p, folder, seconds);
-      p.memory_mib = options.memory - profile_bytes/mib;
+      p.memory_mib = options.phase_mib();
       p.exchange_source = committed.edges + 1 > committed.nodes;
       if (deferred)
         for (size_t i = 1; i <= options.donor_count; ++i)
@@ -1224,6 +1246,8 @@ struct controller {
       .field("bundle_pricing", options.pricing).field("bundle_order", options.order)
       .field("preserve_clade", options.preserve);
     if (options.shape_work) j.field("shape_work", options.shape_work);
+    if (options.persistent_mib) j.field("persistent_mib", options.persistent_mib)
+                                 .field("persistent_peak_bytes", bank.peak_bytes());
     if (options.coverage_work) j.field("coverage_work", options.coverage_work);
     j.end().end();
     return (j.finish_line(false) && !file.finish() && !file.publish_no_replace()) ||

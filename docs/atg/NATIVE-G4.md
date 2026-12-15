@@ -4,6 +4,8 @@
 
 The native controller can now propose several dependent edits, verify one complete tree and ask a separate checker for the minimum over a shared topology. Discovery and proof meet at the **named choices**. The optimization side can ask whether to retain a clade, move a subtree, or realize an induced triple. The proof side must account for every possible answer, including trees the grammar cannot yet express.
 
+For the subsequent [D2 orders and cross-request bank](NATIVE-D2.md), see the [reuse measurements](d2_profiles.md). The batch bank described here remains the default with contacts enabled.
+
 The extensions are opt-in. The [historical comparisons](bundle-qualification.md) have not established an advantage for the new default ordering within a batch. The strongest evidence for using the bank is repeated pricing on the same literal. The strongest evidence for shared shapes is a [controlled synthetic experiment](../../../ogi-phylo-results/atg-bundles.HFoqQ48S/shape/README.md).
 
 ## What happened when both engines ran

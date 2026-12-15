@@ -1,4 +1,5 @@
 #include "../../src/larch3_joint_contacts.hpp"
+#include "../../src/larch3_joint_spectral.hpp"
 #include "../native_dag_chart/fixture_graph.hpp"
 
 namespace {
@@ -60,11 +61,13 @@ struct context {
   buffer<joint_pattern> patterns{memory};
   topology_bound_meter work{100'000'000};
   joint_bundle_options policy{.contacts = 4, .trials = 128};
+  joint_pilot_report pilot{};
+  uint64_t measured{}, positive{}, previous{}, rank{};
   unsigned required{}, forbidden{}, seen{}, first[4]{}, total{};
   uint64_t hash{}, stop_at{};
   bool nested{}, donor{}, restored{}, expanded{}, shared_charge{}, check_shape{};
   uint64_t last[5]{};
-  bool amplified{};
+  bool amplified{}, fallback{};
 
   joint_span key(unsigned mask) {
     const auto start = ranks.size();
@@ -110,6 +113,21 @@ struct context {
     return exits;
   }
 
+  uint64_t panel_total(const graph& g) {
+    uint64_t total_cost{};
+    for (const auto& edge : g.edges) {
+      genome_difference_cursor cursor{};
+      genome_difference change{};
+      NC_CHECK(g.genome_storage.begin_difference(g.nodes[edge.parent].genome,
+          g.nodes[edge.child].genome, cursor, err));
+      while (g.genome_storage.next_difference(cursor, change)) {
+        for (size_t s = 0; s < pilot.pilot_sites; ++s)
+          total_cost += uint64_t(change.position) == pilot.pilot_positions[s];
+      }
+    }
+    return total_cost;
+  }
+
   static bool verify(void* payload, const joint_contact_trial& trial, bool& stop) noexcept {
     auto& c = *static_cast<context*>(payload);
     NC_CHECK(trial.count && trial.count <= 4 && trial.connectors.size() == 1);
@@ -122,6 +140,19 @@ struct context {
     uint64_t score{}, ua{};
     NC_CHECK(plateau_detail::publish(c.initial, trial.layout, trial.links, trial.connectors,
               actual, options(destination), scratch, staging, {}, work, score, ua));
+    if (trial.pilot_total != UINT64_MAX) {
+      NC_CHECK(trial.count == 3 && uses_contact_pilot(c.policy.order));
+      NC_CHECK(c.pilot.pilot_base == c.panel_total(c.literal));
+      NC_CHECK(trial.pilot_total == c.panel_total(actual));
+      ++c.measured;
+      if (c.policy.order == joint_bundle_order::pilot) NC_CHECK(c.previous <= trial.pilot_total);
+      c.previous = trial.pilot_total;
+      if (trial.pilot_total < c.pilot.pilot_base) {
+        ++c.positive;
+        if (c.fallback) NC_CHECK(trial.mode_rank == UINT64_MAX);
+        else NC_CHECK(trial.mode_rank == ++c.rank);
+      } else NC_CHECK(trial.mode_rank == UINT64_MAX);
+    } else NC_CHECK(trial.mode_rank == UINT64_MAX);
     bool sets[256]{};
     NC_CHECK(collect(actual, actual.root, sets) == 255);
     if (c.required) NC_CHECK(sets[c.required]);
@@ -159,6 +190,10 @@ struct context {
       const auto& x = trial.contacts[i];
       const auto mask = c.read(x.key);
       NC_CHECK(sets[mask]);
+      uint64_t expected = 14695981039346656037ULL;
+      for (uint64_t bit = 0; bit < 8; ++bit)
+        if ((mask >> bit) & 1) expected = (expected ^ bit) * 1099511628211ULL;
+      NC_CHECK(x.key_hash == (uses_contact_pilot(c.policy.order) ? expected : 0));
       ac |= mask == 5; bd |= mask == 10;
       if (x.support_node != UINT64_MAX) { NC_CHECK(removed[x.support_node]); ++restored; }
       if (x.donor != UINT64_MAX) {
@@ -191,11 +226,11 @@ struct context {
 
   bool run(unsigned request, unsigned primary, bool include) {
     seen = total = 0;
-    hash = 0;
+    hash = measured = positive = previous = rank = 0;
     required = include ? request : 0;
     forbidden = include ? 0 : request;
     const joint_contact_input input{initial, source, names, source_names, ranks, old,
-        tree, patterns, key(request), key(primary), include, policy, memory, work, err};
+        tree, patterns, key(request), key(primary), include, policy, memory, work, err, &pilot};
     return generate_joint_contacts(input, this, verify);
   }
 };
@@ -227,6 +262,53 @@ int main() {
   NC_CHECK(c.run(0, 0, true) && c.hash == digest);
   ++c.policy.seed;
   NC_CHECK(c.run(0, 0, true) && c.hash != digest);
+  stage = "pilot";
+  context d;
+  d.setup();
+  constexpr joint_bundle_order policies[]{joint_bundle_order::pilot, joint_bundle_order::contraction,
+                                         joint_bundle_order::spectral};
+  for (auto order : policies) {
+    d.policy.order = order;
+    d.policy.trials = 4096;
+    NC_CHECK(d.run(80, 80, true));
+    NC_CHECK(d.measured == d.pilot.pilot_triples && d.measured);
+    NC_CHECK(d.measured == d.pilot.pilot_eligible && d.pilot.pilot_complete);
+    NC_CHECK(d.positive == d.pilot.positive_triples && d.positive);
+    NC_CHECK(d.first[0] == 3 && d.pilot.pilot_work);
+    NC_CHECK(d.pilot.mode_iterations == (order == joint_bundle_order::spectral ? 12 : 0));
+  }
+  stage = "partial-pilot";
+  d.work = {50'000};
+  d.fallback = true;
+  NC_CHECK(d.run(80, 80, true));
+  NC_CHECK(d.pilot.pilot_work && !d.pilot.mode_iterations && d.work.used <= d.work.limit);
+  NC_CHECK(!d.pilot.pilot_complete && d.measured && d.measured == d.pilot.pilot_triples);
+  NC_CHECK(d.first[0] == 1 && d.work.stop == topology_bound_stop::none);
+  const auto fallback = d.hash;
+  d.policy.order = joint_bundle_order::signed_rank;
+  d.work = {100'000};
+  NC_CHECK(d.run(80, 80, true) && d.hash == fallback && !d.pilot.pilot_work);
+  stage = "sparse-power";
+  buffer<joint_cubic_term> terms{d.memory};
+  uint64_t iterations{};
+  // The maximum weighted degree is 6 on contact 0. In M^T M its
+  // diagonal is 18. The disjoint last term has diagonal 25.
+  NC_CHECK(terms.push({7, 3}, d.err) && terms.push({25, 3}, d.err) && terms.push({224, 5}, d.err));
+  NC_CHECK(order_joint_cubic(terms, false, iterations, d.work, d.err));
+  NC_CHECK(!iterations && terms[0].mask == 7 && terms[0].anchor == 0);
+  NC_CHECK(terms[0].partner == 1 && terms[0].third == 2);
+  NC_CHECK(order_joint_cubic(terms, true, iterations, d.work, d.err));
+  NC_CHECK(iterations == 12 && terms[0].mask == 224 && terms[0].anchor == 5);
+  NC_CHECK(terms[0].partner == 6 && terms[0].third == 7);
+  terms.clear();
+  NC_CHECK(order_joint_cubic(terms, true, iterations, d.work, d.err) && !iterations);
+  NC_CHECK(terms.push({7, 1}, d.err));
+  topology_bound_meter tiny{100};
+  NC_CHECK(!order_joint_cubic(terms, true, iterations, tiny, d.err));
+  NC_CHECK(tiny.stop == topology_bound_stop::work_limit && d.err.code == errc::none);
+  NC_CHECK(terms.push({6, 1}, d.err));
+  NC_CHECK(!order_joint_cubic(terms, true, iterations, d.work, d.err));
+  NC_CHECK(d.err.code == errc::invalid_graph);
   stage = "limits";
   c.work = {1};
   NC_CHECK(!c.run(0, 0, true) && !c.total && c.work.stop == topology_bound_stop::work_limit);

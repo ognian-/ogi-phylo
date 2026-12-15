@@ -5,12 +5,11 @@
 
 namespace matsen::larch3 {
 
-// One immutable literal and reference per batch. A price replaces all the
-// listed carriers simultaneously on that literal. It is an exact score for
-// that one topology, advisory until publication and independent verification.
-// The bank interns ordered child tuples, including unchanged exterior pieces.
-// No layout ID or donor ID survives a call. Leaf identities belong to initial.
-class joint_pricer {
+// Optional session storage, reserved independently of search scratch. One
+// writer at a time. Every retained byte belongs to this provider. No graph,
+// request or caller memory is borrowed. Rows carry no membership authority.
+class joint_profile_bank {
+  friend class joint_pricer;
   struct profile {
     plateau_detail::row_span children{}, masks{};
     uint64_t baseline{}, next{};
@@ -23,6 +22,43 @@ class joint_pricer {
         : rows{m, true}, head{m, true}, keys{m, true}, masks{m, true} {}
   };
 
+  struct leaf {
+    plateau_detail::row_span masks{};
+    uint64_t next{}, multiplicity{}, seen{};
+  };
+  struct basis {
+    buffer<leaf> leaves;
+    buffer<uint64_t> head;
+    uint64_t reference_id_bytes{}, tips{};
+    buffer<uint8_t> text;
+    buffer<plateau_detail::mask_entry> masks;
+    explicit basis(memory_budget& m) noexcept
+        : leaves{m}, head{m}, text{m}, masks{m} {}
+  };
+
+  memory_budget storage;
+  basis original{storage};
+  pool retained{storage};
+  uint64_t serial{};
+
+ public:
+  explicit joint_profile_bank(uint64_t bytes) noexcept : storage{bytes} {}
+  joint_profile_bank(const joint_profile_bank&) = delete;
+  joint_profile_bank& operator=(const joint_profile_bank&) = delete;
+  uint64_t bytes() const noexcept { return storage.current(); }
+  uint64_t peak_bytes() const noexcept { return storage.peak(); }
+};
+
+// One immutable literal and reference per batch. A price replaces all the
+// listed carriers simultaneously on that literal. It is an exact score for
+// that one topology, advisory until publication and independent verification.
+// The bank interns ordered child tuples, including unchanged exterior pieces.
+// Across requests, leaf messages depend only on absolute sparse genotype and
+// reference. Equal messages can be shared across different named samples.
+// Cover, attachment and publication checks still use actual literal IDs.
+class joint_pricer {
+  using profile = joint_profile_bank::profile;
+  using pool = joint_profile_bank::pool;
   const plateau_detail::tree& initial;
   memory_budget& memory;
   topology_bound_meter& work;
@@ -32,7 +68,12 @@ class joint_pricer {
   pool retained{storage};
   uint64_t reserved{};
   bool disabled{};
+  joint_profile_bank* session;
+  buffer<uint64_t> leaf_keys{memory, true};
+  uint64_t ticket{}, prior_rows{};
 
+  bool bind() noexcept;
+  void reset_session() noexcept;
   bool evaluate(pool&, bool cache, const buffer<plateau_detail::layout_node>&,
                 const buffer<uint64_t>&, const buffer<plateau_detail::connector>&,
                 uint64_t& total, uint64_t& actual_ua) noexcept;
@@ -44,9 +85,15 @@ class joint_pricer {
   // provider's peak, including overlapping old/new allocations during growth.
   uint64_t ua{}, bank_hits{}, bank_misses{}, bank_fallbacks{}, bank_bytes{},
            bank_work{}, direct_work{};
+  // Subsets of bank_hits and bank_work. Count hits on rows completed before
+  // the request and work spent rebinding the immutable basis, respectively.
+  uint64_t persistent_hits{}, persistent_resets{}, persistent_bytes{}, persistent_work{};
 
+  // A non-null session must outlive the pricer. Its own limit supersedes
+  // bank_limit. Direct mode never borrows or changes session contents.
   joint_pricer(const plateau_detail::tree&, memory_budget&, topology_bound_meter&,
-               error&, joint_bundle_pricing, uint64_t bank_limit = 64ULL << 20) noexcept;
+               error&, joint_bundle_pricing, uint64_t bank_limit = 64ULL << 20,
+               joint_profile_bank* session = nullptr) noexcept;
   ~joint_pricer() { release(); }
   joint_pricer(const joint_pricer&) = delete;
   joint_pricer& operator=(const joint_pricer&) = delete;

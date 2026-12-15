@@ -1,12 +1,14 @@
 # D. Higher-order spectral discovery from a shared grammar
 
+**D2 results.** [Native steering](NATIVE-D2.md) · [Exact circuit](d2_circuit.md) · [Frozen Startmat controls](d2_frozen.md) · [Shape experiment](d2_shapes.md) · [Historical qualification](d2_qualification.md)
+
 **D1 results.** [Exact enabled contacts](d1_results.md) · [Conditional price and lift controls](d1_responses.md) · [Stored-genome tests](d1_labels.md) · [Native batch construction](NATIVE-G4.md)
 
 [Delivery plan](GRAMMAR-JOINT-PLAN.md) · [Global proof design](shared-topology.md) · [Four-view hypothesis](continuation.md) · [ATG reading](papers.md) · [Historical spectral experiments](spectral-history.md)
 
 **Target decision.** Which missing attachments, replacement partitions and exteriors should be evaluated together? A second decision asks which universal proof obligations become stronger when they must use the same named topology. A useful answer names actual choices, supplies a legal construction or checkable proof request and changes the verified result or its cost.
 
-The [ATG opening construction](https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/Arithmetic-tensor-geometry-December-11-2026/build/main.tex#L125-L216) motivates choosing the right shared index before compressing data. The singular values below summarize finite Larch3 operators. They have no automatic parsimony interpretation. The contact circuit, projected proof tables and conflict certificates are proposals to test in Larch3. Only the small examples described below have been checked for the new methods. The full native algorithms and large-scale comparisons remain future work.
+The [ATG opening construction](https://github.com/openai/math/blob/0a7d702ba75db81ba09de7600adeefcd637588c1/preprints/Arithmetic-tensor-geometry-December-11-2026/build/main.tex#L125-L216) motivates choosing the right shared index before compressing data. The singular values below summarize finite Larch3 operators. They have no automatic parsimony interpretation. The contact circuit, projected proof tables and conflict certificates are proposals to test in Larch3. The experiments linked above cover bounded D2 implementations. D3 remains a research proposal.
 
 ## D1. Retain the actual construction
 
@@ -75,7 +77,7 @@ The covariance follows because distinct unordered pairs have zero cross expectat
 
 **Decode a proposal, then verify it.** Use a mode, a direct score or exploration to select contact $i$. Contract with its unit vector and a candidate direction to find partners $j$. Contract with $e_i,e_j$ to recover named thirds $k$. Reconstruct a legal backtrace using the required contacts, with all prerequisites and one coherent exterior. Compare exact pilot scores with direct enumeration on tiny scopes. Score all originals again, test single additions and legal proper subsets, then admit and repair via [G3](GRAMMAR-JOINT-PLAN.md#g3-turn-proof-information-into-constructions). No eigenvector entry implies two contacts can coexist.
 
-**Runnable example.** Three four-tip children each have two derived and two reference tips. Initially two derived singletons face a reference cherry. A switch groups the derived pair and separates the reference tips. A second option at the first child forms two cherries. The [oracle](grammar_plan_oracles.py) enumerates 12 physical parses. With fixed UA, the base costs 4, every single and pair costs at least 4, and exactly `{0,1,2}` and `{1,2,3}` cost 3. Contacts 0 and 3 share positive Gram similarity yet cannot coexist. All 256 pairs of sign vectors reproduce the covariance exactly on average. This tests the finite identity using explicit coefficients. The circuit implementation and prospective performance are still open.
+**Runnable example.** Three four-tip children each have two derived and two reference tips. Initially two derived singletons face a reference cherry. A switch groups the derived pair and separates the reference tips. A second option at the first child forms two cherries. The [oracle](grammar_plan_oracles.py) enumerates 12 physical parses. With fixed UA, the base costs 4, every single and pair costs at least 4, and exactly `{0,1,2}` and `{1,2,3}` cost 3. Contacts 0 and 3 share positive Gram similarity yet cannot coexist. All 256 pairs of sign vectors reproduce the covariance exactly on average. This tests the finite identity using explicit coefficients. The [circuit tests](d2_circuit_tests.py) now check both the named and physical versions, including multiplicity. See [Startmat measurements](d2_circuit.md) for a larger application.
 
 ### Learn only where the direct calculation is expensive
 
