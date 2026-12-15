@@ -3,6 +3,8 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**E0–E2 implementation** · [Results and reproduction](geo_results.md) · [Matched actions](geo_actions.md) · [Physical hulls](geo_hull.md) · [Shared stars](geo_stars.md) · [Sheaf](geo_sheaf.md) · [Natural transfer](geo_natural.md) · [Work](geo_work.md) · [Shape consistency](geo_shape.md) · [Prime powers](geo_residue.md)
+
 **Forecasting from local and temporal geometry** · [Experiment design and evaluation standard](geometry_design.md) · [Retrospective pilot on 200 founders](geometry_forecast.md) · [Planned configurations](geometry_design.py) · [Pilot results](geometry_forecast.tsv)
 
 **Intervention survival and complementary lower proofs** · [Integrated findings](survive_results.md) · [Native discovery](NATIVE-SURVIVE.md) · [d1–d10](survive_natural.md) · [Longer ordinary proofs](survive_long.md) · [Historical records](survive_record.md) · [Exploratory partitions](survive_probes.md) · [Survival forecasts](survive_predict.md) · [Fresh interventions](survive_actions.md) · [Physical donor planner](survive_native_companion.md) · [Ternary experiments](survive_companion.md)
