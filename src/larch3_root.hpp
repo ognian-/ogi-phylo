@@ -3,6 +3,7 @@
 #include "larch3_plateau_exchange.hpp"
 #include "larch3_plateau_pairs.hpp"
 #include "larch3_root_history.hpp"
+#include "larch3_root_neutral.hpp"
 #include "larch3_root_rights.hpp"
 #include "larch3_root_uphill.hpp"
 
@@ -55,6 +56,7 @@ struct limits : plateau::exchange_limits {
   gate_policy gate{gate_policy::expand};
   temporal_model model{}, base{};
   uphill_limits uphill{};
+  neutral_limits neutral{};
   retain_focus focus{retain_focus::off};
   bool seed_panel{true};
   const uint64_t* explicit_marks{};
@@ -80,6 +82,7 @@ struct result : plateau::exchange_result {
   probe_stats measured{};
   retention_stats retention{};
   uphill_stats uphill{};
+  neutral_stats neutral{};
   uint64_t seed_work{}, seed_products{}, seed_rows{}, seed_width{}, seed_count{}, seed_pairs{};
   uint64_t seed_ids[128]{};
 };

@@ -370,6 +370,16 @@ bool measure(problem& p, size_t panel, rank_summary& s, bool interaction) noexce
 }
 } // namespace
 
+bool rank_nominate(problem& p, size_t panel, rank_summary& s) noexcept {
+  s = {};
+  if (panel < 2 || panel > 12 || p.cap.forced || p.cap.degree != 2 ||
+      p.stats.baseline == none || p.source.total == none || p.stats.baseline > p.source.total)
+    return p.invalid("voter nomination requires a degree-two root chart");
+  s.baseline = p.stats.baseline;
+  s.incumbent = p.source.total;
+  return conditional_panel{p,s,panel,true}.run() && p.work.take(0);
+}
+
 bool rank_probe(problem& p, size_t panel, rank_summary& s, bool interaction) noexcept {
   s = {};
   const auto start = p.work.spent;

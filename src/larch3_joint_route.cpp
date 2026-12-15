@@ -13,6 +13,9 @@ const char* name(arm a) noexcept {
     case arm::automatic: return "auto";
     case arm::rank: return "rank";
     case arm::abstain: return "abstain";
+    case arm::wait_wide: return "wait-wide";
+    case arm::wait_exchange: return "wait-exchange";
+    case arm::discover: return "discover";
     case arm::off: return "off";
   }
   return "unknown";
@@ -29,9 +32,11 @@ bool number(const char*& p, uint64_t limit, uint64_t& value) noexcept {
   } while (*p >= '0' && *p <= '9');
   return true;
 }
-template<class Array>
-bool parse_rows(const char*& p, Array& models) noexcept {
-  for (auto& model : models) {
+template<size_t N, size_t M>
+bool parse_rows(const char*& p, predictor<N> (&models)[M], size_t count = M) noexcept {
+  if (count > M) return false;
+  for (size_t i = 0; i < count; ++i) {
+    auto& model = models[i];
     if (*p++ != ',' || !number(p, UINT64_MAX-1, model.cost)) return false;
     for (auto& c : model.coefficients) {
       if (*p++ != ',') return false;
@@ -46,27 +51,82 @@ bool parse_rows(const char*& p, Array& models) noexcept {
   return !*p;
 }
 
+constexpr uint64_t always = 1'000'000'000'000'000'000;
+bool parse_gate(menu& m) noexcept {
+  const char* p = m.gate;
+  if (m.rank_rows != schedules || *p++ != 'g' || *p++ != '1' || *p++ != ',') return false;
+  if (*p == '-') {
+    ++p;
+    if (*p++ != '1') return false;
+    m.threshold = -1;
+  } else {
+    uint64_t limit{};
+    if (!number(p, always, limit)) return false;
+    m.threshold = static_cast<int64_t>(limit);
+  }
+  return parse_rows(p, m.cheap) && !m.cheap[2].cost;
+}
+
+void screen(const menu& m, uint64_t available, decision& d) noexcept {
+  // Use only the first fork's ordinary twelve features. The ordinary
+  // six-arm reservation already covers all five gate scores.
+  d.gated = true;
+  auto& gate = d.gate;
+  gate.available = available;
+  gate.threshold = m.threshold;
+  int64_t first = INT64_MIN, second = INT64_MIN;
+  for (size_t i = 0; i < schedules; ++i) {
+    const auto& row = m.cheap[i];
+    auto value = row.coefficients[0];
+    for (size_t j = 0; j < dimensions; ++j)
+      value += row.coefficients[j+1] * static_cast<int64_t>(d.features[j]);
+    gate.scores[i] = value;
+    if (row.cost > available) continue;
+    if (value > first) {
+      second = first;
+      first = value;
+      gate.choice = rank_order[i];
+      gate.estimate = row.cost;
+    } else if (value > second) second = value;
+  }
+  // Abstention is always affordable. If it is the only feasible row,
+  // only the explicit always-buy threshold should trigger the pilot.
+  // Any real gap is at most 2 * (1e9 + 12 * 1e9 * 1e7).
+  gate.gap = second == INT64_MIN ? always : static_cast<uint64_t>(first-second);
+  d.buy = m.threshold >= 0 && gate.gap <= static_cast<uint64_t>(m.threshold);
+  if (!d.buy) {
+    d.choice = gate.choice;
+    d.estimate = gate.estimate;
+    d.reason = "gate";
+  }
+}
+
 constexpr uint64_t ceiling = 10'000'000;
 uint64_t clip(uint64_t a) noexcept { return a > ceiling ? ceiling : a; }
 void accumulate(uint64_t& x, uint64_t amount) noexcept { x = clip(x + clip(amount)); }
 } // namespace
 
 bool parse(menu& m, const char* policy) noexcept {
-  if (!policy) return !m.token && !m.budget;
+  if (!policy) return !m.token && !m.gate && !m.budget;
   if (!m.budget || m.budget == UINT64_MAX) return false;
+  m.policy = arm::off;
   for (size_t i = 0; i < static_cast<size_t>(arm::off); ++i) {
     const auto a = static_cast<arm>(i);
     if (ogi::string_view{policy} == name(a)) m.policy = a;
   }
-  if (m.policy == arm::off ||
-      ((m.policy == arm::rank || m.policy == arm::abstain) && !m.rank_work) ||
+  if (m.policy == arm::off || (m.gate && (m.policy != arm::rank || !m.token)) ||
+      (m.policy == arm::rank && !m.rank_work) ||
       (m.rank_work && m.policy != arm::rank && m.policy != arm::abstain &&
-       m.policy != arm::wide && m.policy != arm::exchange)) return false;
+       m.policy != arm::wide && m.policy != arm::exchange && !deferred(m.policy))) return false;
   const char* p = m.token;
   if (!p) return true;
-  if (m.policy == arm::rank)
-    return *p++ == 'r' && *p++ == '1' && *p++ == ',' && number(p, 1'000'000'000, m.margin) &&
-           parse_rows(p, m.ranks) && !m.ranks[2].cost;
+  if (m.policy == arm::rank) {
+    if (*p++ != 'r' || (*p != '1' && *p != '2')) return false;
+    m.rank_rows = *p++ == '1' ? 3 : schedules;
+    return *p++ == ',' && number(p, 1'000'000'000, m.margin) &&
+           parse_rows(p, m.ranks, m.rank_rows) && !m.ranks[2].cost &&
+           (!m.gate || parse_gate(m));
+  }
   if (m.policy != arm::automatic || *p++ != 'p' || *p++ != '1') return false;
   return parse_rows(p, m.models);
 }
@@ -75,6 +135,8 @@ bool decide(const menu& m, const joint_profile& owner, const joint_profile* cons
             size_t count, uint64_t nodes, uint64_t edges, uint64_t gap, uint64_t left,
             uint64_t deadline, bool can_retain, bool previous, arm schedule,
             uint64_t previous_cost, bool stalled, decision& d, error& err) noexcept {
+  d = {};
+  d.buy = !previous && m.rank_work && !m.gate;
   topology_bound_meter meter{left};
   meter.deadline_ns = deadline;
   const auto pay = [&](uint64_t n) {
@@ -113,8 +175,12 @@ bool decide(const menu& m, const joint_profile& owner, const joint_profile* cons
   const auto available = left-d.work;
   if (!available) return true;
   if (m.policy == arm::rank) {
-    d.choice = previous ? schedule : arm::abstain;
+    d.choice = previous ? continuation(schedule) : arm::abstain;
     d.reason = previous ? "continuation" : "rank_incomplete";
+    if (!previous && m.gate) screen(m, available, d);
+  } else if (previous && deferred(m.policy)) {
+    d.choice = continuation(m.policy);
+    d.reason = "continuation";
   } else if (m.policy != arm::automatic) {
     d.choice = m.policy;
     d.reason = "fixed";

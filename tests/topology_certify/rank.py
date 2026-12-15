@@ -482,7 +482,6 @@ def invalid(binary, root):
     pilot = ["--rank-work", "1000"]
     bad = [
         [*route, "rank"],
-        [*route, "abstain"],
         [*route, "wide", "--rank-panel", "8"],
         [*route, "exchange", "--rank-hub", "interaction"],
         [*route, "base", *pilot],

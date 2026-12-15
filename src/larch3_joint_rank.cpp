@@ -19,6 +19,17 @@ void decimal(json_writer& j, int64_t value) noexcept {
 }
 } // namespace
 
+void gate_fields(json_writer& j, const decision& d) noexcept {
+  if (!d.gated) return;
+  const auto& g = d.gate;
+  j.key("gate").object().field("choice",name(g.choice)).field("estimate",g.estimate)
+    .field("available",g.available).field("gap",g.gap).field("buy",d.buy).key("threshold");
+  decimal(j,g.threshold);
+  j.key("scores").array();
+  for (auto v : g.scores) decimal(j,v);
+  j.end().end();
+}
+
 pilot::pilot(const menu& config, decision& action, uint64_t available) noexcept
     : m{config}, d{action}, allowance{m.rank_work < available ? m.rank_work : available} {
   for (size_t i = 0; i < dimensions; ++i) features[i] = d.features[i];
@@ -30,6 +41,16 @@ void pilot::failed(const char* stop, uint64_t used) noexcept {
   work = used;
   // Do not expose a partial matrix as a complete feature vector.
   s.count = s.chosen = 0;
+  if (watch && !observed.complete) observed.initial = !watch->initialized;
+  if (d.gated && d.buy) {
+    // Keep the original cheap choice if still affordable after paying
+    // for the failed measurement. Do not select a different runner-up.
+    const auto& g = d.gate;
+    const bool fits = used <= g.available && g.estimate <= g.available-used;
+    d.choice = fits ? g.choice : arm::abstain;
+    d.estimate = fits ? g.estimate : 0;
+    d.reason = fits ? "gate_incomplete" : "gate_budget";
+  }
 }
 
 bool pilot::measure(root_detail::problem& p) noexcept {
@@ -39,16 +60,20 @@ bool pilot::measure(root_detail::problem& p) noexcept {
   marks = p.stats.marks;
   partitions = p.stats.partitions;
   roots = p.stats.roots;
-  // Reserve feature assembly, inference and the compact matrix record for
-  // every paid arm, including the fixed controls. Never charge the prefix twice.
+  // The same reserve covers inference for up to five 48-slope rows,
+  // feature assembly and the compact record in both models and controls.
   if (!p.work.take(256 + 3*rank_features + 2*m.panel*m.panel) ||
       !root_detail::rank_probe(p, m.panel, s, m.interaction)) return false;
+  if (watch && !root_detail::watch(p, s, *watch, observed)) {
+    s.complete = false;
+    return false;
+  }
   if (!s.complete || s.count > m.panel || s.chosen > 3 || p.work.spent > p.cap.work_limit)
     return p.invalid("inconsistent rank pilot");
   work = p.work.spent;
   const auto left = p.cap.work_limit - work;
   const auto& c = s.cost;
-  // r1. The pre-existing 12 site-demand features precede the grammar,
+  // r1 and r2. The pre-existing 12 site-demand features precede the grammar,
   // structural workload, direct response and spectral blocks respectively.
   const uint64_t x[]{
     marks, partitions, roots, s.root_replies, s.root_width, s.at_incumbent,
@@ -67,7 +92,7 @@ bool pilot::measure(root_detail::problem& p) noexcept {
   }
   if (m.policy == arm::rank && m.token) {
     evaluated = true;
-    for (size_t i = 0; i < 3; ++i) {
+    for (size_t i = 0; i < m.rank_rows; ++i) {
       const auto& weights = m.ranks[i].coefficients;
       auto value = weights[0];
       // Bound < 49 * 10^9 * 10^7 even at the clipping limits.
@@ -76,13 +101,15 @@ bool pilot::measure(root_detail::problem& p) noexcept {
       scores[i] = value;
     }
     auto best = scores[2] + static_cast<int64_t>(m.margin);
+    d.choice = arm::abstain;
+    d.estimate = 0;
     d.reason = "rank_budget";
-    for (size_t i = 0; i < 2; ++i) {
-      if (m.ranks[i].cost > left) continue;
+    for (size_t i = 0; i < m.rank_rows; ++i) {
+      if (i == 2 || m.ranks[i].cost > left) continue;
       if (scores[i] > best) {
         best = scores[i];
         d.estimate = m.ranks[i].cost;
-        d.choice = i ? arm::exchange : arm::wide;
+        d.choice = rank_order[i];
         d.reason = "rank_model";
       } else if (d.choice == arm::abstain) d.reason = "rank_abstain";
     }
@@ -99,7 +126,7 @@ bool pilot::measure(root_detail::problem& p) noexcept {
     else d.choice = arm::exchange;
   }
   if (!left) { d.choice = arm::off; d.reason = "work_cap"; }
-  resumed = d.choice == arm::wide;
+  resumed = reuse && d.choice == arm::wide;
   return true;
 }
 
@@ -135,6 +162,11 @@ void pilot::fields(json_writer& j) const noexcept {
     .field("largest_ppm",s.largest_ppm).field("products",s.products).field("rows",s.rows)
     .field("width",s.width).field("active",s.active).field("reused",s.reused);
   root_detail::rank_cost_fields(j,s.cost);
+  if (watch) {
+    j.key("watch").object();
+    root_detail::watch_fields(j, observed);
+    j.end();
+  }
   const auto vector = [&](const char* key, const uint64_t* values, size_t n) {
     j.key(key).array();
     for (size_t i = 0; i < n; ++i) j.number(values[i]);
@@ -147,7 +179,7 @@ void pilot::fields(json_writer& j) const noexcept {
   vector("predicted", s.predicted, s.chosen);
   if (evaluated) {
     j.key("scores").array();
-    for (auto v : scores) decimal(j,v);
+    for (size_t i = 0; i < m.rank_rows; ++i) decimal(j,scores[i]);
     j.end();
   }
   j.key("matrix").array();

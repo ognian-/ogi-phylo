@@ -233,6 +233,12 @@ bool trace(problem& p, const expansion& x, const char* path) noexcept {
   }
   j.end();
   if (p.cap.expand && !details(p, x, j)) return false;
+  if (p.cap.neutral.mode != neutral_mode::off) {
+    if (!p.work.take(96+5*p.stats.neutral.count)) return false;
+    j.key("neutral").object();
+    neutral_fields(j,p.stats.neutral);
+    j.end();
+  }
   if (p.cap.temporal) {
     if (!p.work.take(100) || !lineage_trace(p, j) || !history_trace(p, j) ||
         (p.cap.probes && !probe_trace(p, j))) return false;
@@ -253,6 +259,9 @@ bool run(const char* const* paths, size_t count, const char* output, const char*
   if (!paths || !count || count > input_limit || !output || !*output ||
       (log && (!*log || ogi::string_view{log} == output)) ||
       !cap.degree || cap.degree > 2 || !cap.contacts || cap.contacts > 4 ||
+      (cap.neutral.mode != neutral_mode::off &&
+       (cap.forced || cap.expand || cap.temporal || cap.probe || cap.degree != 2 || cap.contacts != 4 ||
+        cap.neutral.panel < 2 || cap.neutral.panel > 12 || cap.neutral.triples > 64)) ||
       (cap.expand && (cap.contacts < 2 || !cap.expansion_work || cap.additions > 65536)) ||
       (cap.forced && (!cap.panel || cap.panel > 128 || cap.force_degree < 2 || cap.force_degree > 3 ||
                       cap.temporal || cap.expand || cap.history)) ||
@@ -290,8 +299,13 @@ bool run(const char* const* paths, size_t count, const char* output, const char*
         work.limit = cap.work_limit;
         start = work.spent;
       }
-      if (!step(discover(p), stats.discovery_work) ||
-          !step(repair(p, layouts, links), stats.repair_work)) return false;
+      if (cap.neutral.mode != neutral_mode::off) {
+        // With no patch offers repair() emits the best paid degree-two
+        // response, preserving the original zero-contact incumbent on ties.
+        if (!step(repair(p, layouts, links), stats.repair_work) ||
+            !step(neutral_search(p, layouts, links), stats.discovery_work)) return false;
+      } else if (!step(discover(p), stats.discovery_work) ||
+                 !step(repair(p, layouts, links), stats.repair_work)) return false;
       expansion x{p};
       if (cap.temporal) {
         auto& t = stats.temporal;
@@ -324,6 +338,7 @@ bool solve(const char* const* paths, size_t count, const char* output, const cha
            const limits& cap, result& stats, error& err) noexcept {
   stats = {};
   stats.uphill.order = cap.uphill.order;
+  stats.neutral.mode = cap.neutral.mode;
   stats.uphill.closure.enabled = cap.uphill.close;
   err = {};
   const auto unit = cap.memory_bytes / 5;

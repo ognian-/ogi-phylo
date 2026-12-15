@@ -28,6 +28,8 @@ struct rank_summary {
 };
 
 bool rank_spectrum(problem&, rank_summary&) noexcept;
+// Select the interaction hub and its positive voters without expanding it.
+bool rank_nominate(problem&, size_t panel, rank_summary&) noexcept;
 // The optional expansion is temporary. Its response IDs never escape.
 bool rank_probe(problem&, size_t panel, rank_summary&, bool interaction = false) noexcept;
 } // namespace matsen::larch3::root_detail

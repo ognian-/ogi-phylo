@@ -449,12 +449,9 @@ named requests, search and proof attempts available.
   (default) counts profitable additions. `interaction` first rewards
   gains exceeding the sum of the two separate gains.
 * `--route rank` uses a heuristic unless supplied with a fitted
-  `--route-model r1,...` token. The first choice sets the schedule.
-  Incomplete probes cause the rank policy to abstain. For matched
-  controls use `--route wide`, `exchange` or `abstain` with the same
-  probe settings. Omit the probe settings on wide or exchange to
-  measure the cost of the probe itself.
-* The first `route` event contains `rank`. Its `work` is included in
+  `--route-model r1,...` or `r2,...` token. The first choice sets the schedule.
+  Without a gate, an incomplete probe causes the rank policy to abstain.
+* A measured `route` event contains `rank`. Its `work` is included in
   decision work. A first wide call with `reused_rank` continues from
   the paid chart. Its charge excludes the shared prefix. Matrix entries
   and fitted scores are signed decimal strings.
@@ -463,6 +460,55 @@ named requests, search and proof attempts available.
   Read `RESULT.json` at `rank`. A completed measurement returns 0,
   even without a useful partner. A cap returns 3. This mode emits no
   tree or certificate.
+
+### Delay a producer or buy a measurement selectively
+
+~~~sh
+larch3 joint --shared-grammar --source A.pb --donor B.pb --donor C.pb \
+  --out deferred --rounds 4 --slice-jobs 1 --route wait-wide --route-work 12000000 \
+  --rank-work 3000000 --rank-watch
+~~~
+
+`wait-wide` and `wait-exchange` leave the first search slice to named
+requests and ordinary search, then use the specified producer on the
+current committed grammar. `abstain` skips the producer throughout.
+For these three schedules and fixed `wide` or `exchange`, omit both rank
+options for an unmeasured run. With `--rank-work`, the first pilot runs.
+`--rank-watch` requires at least two rounds and repeats the pilot at the
+next eligible decision after a complete first pilot. Each pilot uses
+at most `--rank-work` from the same lifetime allowance. The second
+`rank.watch` reprices the original contacts by persistent identity.
+
+A fitted `r2` model can choose any of the five schedules. An optional
+`--rank-gate g1,...` screens the five choices using ordinary site and
+grammar features. The pilot runs only if the two best affordable
+scores are within the configured threshold. A capped purchase keeps
+the cheap choice if still affordable and otherwise abstains. Inspect
+the first `route.gate` record for the scores, margin and purchase.
+
+### Discover contacts with zero immediate gain
+
+~~~sh
+larch3 joint --shared-grammar --source A.pb --donor B.pb --donor C.pb \
+  --out discovery --rounds 4 --route discover --route-work 12000000 \
+  --neutral-mode slots --neutral-panel 8 --neutral-triples 8 --neutral-rotate
+~~~
+
+The discovery producer preserves the best two-contact reply and
+checks a larger panel exactly. `slots` reserves up to two places for
+contacts with zero conditional gain, preferring distinct slots on
+the partner's parent. `random` uses a seeded blind reservation and
+`positive` fills the panel with profitable contacts alone. The panel
+size ranges from 2 to 12 and defaults to 8. Independent triples can
+find gains even without a profitable pair. Set `--neutral-triples` to
+0 through 64, default 4. With a positive limit `--neutral-rotate`
+also tries alternate children at a common parent.
+
+For a frozen comparison use `joint --root-repair --neutral-mode slots`
+with the source, donors, output and optional `--root-work`. Inspect
+`neutral` in the result or the shared `root_repair` event. Only checked
+improvements can enter the joint writer. Global bounds still require
+independently verified proofs.
 
 ### Try contacts that cost more in isolation
 
