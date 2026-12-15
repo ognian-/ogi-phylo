@@ -301,6 +301,12 @@ target_sources(ogi_larch3 PRIVATE src/larch3_score_histogram.cpp)
     src/larch3_joint_recover.cpp
     src/larch3_joint_refinement.cpp
     src/larch3_joint_request.cpp
+    src/larch3_joint_contacts.cpp
+    src/larch3_joint_pricing.cpp
+    src/larch3_joint_g4.cpp
+    src/larch3_coverage.cpp
+    src/larch3_shape.cpp
+    src/larch3_shape_verify.cpp
     src/larch3_joint_snapshot.cpp
     src/larch3_joint_trace.cpp
     src/larch3_plateau.cpp src/larch3_plateau_owner.cpp
@@ -2458,7 +2464,8 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_${proof} COMMAND test_topology_certify_${proof})
   endforeach()
   if(LARCH3_BUILD_LARCH3)
-    foreach(component IN ITEMS joint_profile joint_guidance joint_condition joint_recover joint_request)
+    foreach(component IN ITEMS joint_profile joint_guidance joint_condition joint_recover joint_request
+                                joint_contacts coverage shape shape_verify)
       add_executable(test_${component} tests/topology_certify/${component}.cpp)
       target_link_libraries(test_${component} PRIVATE ogi_larch3)
       add_test(NAME TopologyCertify_${component} COMMAND test_${component})
@@ -2493,6 +2500,12 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_GrammarJointCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/grammar_joint_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_GrammarJointCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_JointG4 COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/joint_g4.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_JointG4 PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_D1Contacts COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/docs/atg/d1_tests.py")
+    set_tests_properties(TopologyCertify_D1Contacts PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_GrammarRefinement COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/grammar_refinement.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_GrammarRefinement PROPERTIES TIMEOUT 120)
@@ -2510,6 +2523,9 @@ if(BUILD_TESTING)
     add_executable(test_plateau_session tests/larch3_plateau/session.cpp)
     target_link_libraries(test_plateau_session PRIVATE ogi_larch3)
     add_test(NAME PlateauSession_Original COMMAND test_plateau_session)
+    add_executable(test_plateau_pricing tests/larch3_plateau/pricing.cpp)
+    target_link_libraries(test_plateau_pricing PRIVATE ogi_larch3)
+    add_test(NAME PlateauPricing_Original COMMAND test_plateau_pricing)
     add_executable(test_plateau_exchange tests/larch3_plateau/exchange.cpp)
     target_link_libraries(test_plateau_exchange PRIVATE ogi_larch3)
     add_test(NAME PlateauExchange_Original COMMAND test_plateau_exchange)

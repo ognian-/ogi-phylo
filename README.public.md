@@ -165,8 +165,9 @@ python3 tools/larch3_joint_replay.py trial --larch3 build/larch3
 ```
 
 This checks the proof evidence and its agreement with the ledger and
-summary. For an individual receipt, run its saved `verify.l3` from its own
-proof directory with a trusted Larch3 executable.
+summary. For an individual ordinary receipt, run its saved `verify.l3` from
+its own proof directory with a trusted Larch3 executable. G4 receipts use
+the native verifier described below.
 
 ### Keep a shared grammar
 
@@ -190,7 +191,7 @@ contains `COMMIT.txt`, `source.pb`, `witness.pb` and `trace.jsonl`. A cold
 start verifies the files, observation basis, witness membership and chart
 score. It starts a new epoch with the specified budgets. It does not
 resume the previous menu cursor or infer donor history from a merged DAG.
-Use `--prior` separately to bring forward proof evidence.
+Use `--prior` or `--prior-g4` separately to bring forward proof evidence.
 
 * The resident chart keeps cumulative work and combination counts.
   `--grammar-combinations N` lowers its one-million combination limit.
@@ -214,6 +215,70 @@ For shared runs the replay helper additionally checks commit hashes,
 source bindings and the exported tree's score and actual UA. These
 checks do not reconstruct the optimizer's history or prove that one
 grammar contains another.
+
+### Price several changes together
+
+The following experimental settings keep the older single proposal as
+the first trial when it exists. They allow up to four compatible named
+clades in one replacement. Singles, pairs, triples and quartets share a
+trial allowance and a single immutable incumbent. A losing pair can still
+participate in a winning triple.
+
+```sh
+build/larch3 joint --shared-grammar --source founder.pb --out bundles \
+  --contacts 4 --bundle-trials 16 --bundle-order signed --bundle-pricing bank \
+  --request-work 300000000 --shape-work 100000000
+python3 tools/larch3_joint_replay.py bundles --larch3 build/larch3
+```
+
+* `--contacts N` sets the batch's contact limit from 1 to 4. It requires guided
+  shared search. `--bundle-trials N` defaults to 16 and allows 1–4096 layouts.
+  The work cap may stop the batch earlier. A batch produces at most one
+  checked TREE for admission. Omit these flags for the original producer.
+* `--bundle-pricing bank` reuses exact subtree responses within the batch.
+  The bank has a 64 MiB ceiling and can fall back to direct scoring.
+  `direct` disables reuse. `check` compares cached and cold TOTAL and UA.
+  This prices edits on one literal exterior. A later grammar repair can
+  discover a different combination.
+* `--bundle-order signed` prioritizes estimated site savings after charging
+  displaced one-change supports. `direct` orders the structural candidates,
+  `random` uses the run seed, and `exposure` considers mutations on displaced
+  edges. These scores order trials. Every selected tree is reassigned
+  independently on all original sites. Inspect `request-*.json` for the
+  tried layouts, prices, winner, attachment and affected sites.
+* With signed ordering, `--preserve-clade` changes the experiment when the
+  proposed omission concerns an existing clade and both branches remain
+  open at the cutoff. It tries subtree reattachments that retain the clade.
+  This replaces the ordinary batch for that request. The original cut
+  remains available to proof search. Equal-score offers can be expensive
+  to absorb into a deep chart.
+
+### Verify a common topology across proof blocks
+
+`--shape-work N` buys one shared rooted-triple proof on the initial settled
+grammar after donor handling. Up to 64 disjoint original coordinates are
+grouped into blocks of one to three. Every block must use the same induced
+shape on three named tips. The verifier checks all three possibilities.
+Other coordinates retain their singleton floors. A preferred shape can
+guide batch construction. It imposes no restriction on the optimizer.
+
+`--coverage-work N` enables a separate exhaustive check on at most 12
+named tips. It computes the binary minimum inside and outside the grammar.
+A complete result is cross-checked against unrestricted refinement and can
+yield an attaining TREE. Costs can grow exponentially. Each method gets
+its own production cap and uses `--verify-work` independently. An unfinished
+check leaves earlier verified endpoints intact. Both options also work with
+`--rounds 0`.
+
+The proof ledger identifies these folders by `format` equal to `g4-v1`.
+Use `--prior-g4 DIR` to import one into a new shared run. To check a single
+folder containing `source.pb` and `proof.txt`, pass the directory, work
+limit, byte limit and milliseconds in that order. A successful replay
+prints JSON and exits 0.
+
+```sh
+build/larch3 joint --verify-g4 bundles/proof-000001 1000000000 1073741824 60000
+```
 
 ## Prepare a founder
 

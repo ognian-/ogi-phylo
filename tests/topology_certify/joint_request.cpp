@@ -84,6 +84,46 @@ void save_wide(const char* path) {
   NC_CHECK(finalize_graph(g, options(memory), err) && validate_semantics(g, options(memory), err));
   NC_CHECK(save_native(g, path, memory, err));
 }
+
+// Four compatible doubletons, two independent nested pairs, or a single
+// singleton deviation that leaves no named cut for the request selector.
+void save_contacts(const char* path, int kind) {
+  const char* names[]{"a", "b", "c", "d", "e", "f", "g", "h", "z"};
+  const char* disjoint[]{"CAAA", "CAAA", "ACAA", "ACAA", "AACA", "AACA", "AAAC", "AAAC", "AAAA"};
+  const char* nested[]{"CCAA", "CCAA", "ACAA", "AACC", "AACC", "AAAC", "AAAA", "AAAA", "AAAA"};
+  fixture f{"contacts", "AAAA", 11};
+  add(f, 0, 1, 0);
+  for (size_t i = 0; i < 9; ++i) {
+    add(f, 1, 2 + i, i);
+    f.names[2 + i] = names[i];
+    f.states[2 + i] = kind == 0 ? disjoint[i] : kind == 1 ? nested[i] : i ? "AAAA" : "CAAA";
+  }
+  memory_budget memory{16 * mib};
+  graph g;
+  error err{};
+  build_fixture(f, memory, g, err);
+  NC_CHECK(save_native(g, path, memory, err));
+}
+
+void save_preservation(const char* path) {
+  // Four crossings of ab and cd plus dz and az. Keeping ab allows
+  // dz and keeping cd allows az, even as the cheaper floor asks for absence.
+  fixture f{"preserve", "AAAAAA", 10};
+  add(f, 0, 1, 0); add(f, 1, 2, 0); add(f, 1, 9, 1);
+  add(f, 2, 3, 0); add(f, 2, 4, 1);
+  add(f, 3, 5, 0); add(f, 3, 6, 1); add(f, 4, 7, 0); add(f, 4, 8, 1);
+  const char* names[]{"a", "b", "c", "d", "z"};
+  const char* states[]{"CCAAAC", "AACCAA", "CACAAA", "ACACCA", "AAAACC"};
+  for (size_t i = 0; i < 5; ++i) {
+    f.names[i + 5] = names[i];
+    f.states[i + 5] = states[i];
+  }
+  memory_budget memory{16 * mib};
+  graph g;
+  error err{};
+  build_fixture(f, memory, g, err);
+  NC_CHECK(save_native(g, path, memory, err));
+}
 } // namespace
 
 int main() {
@@ -151,7 +191,42 @@ int main() {
   NC_CHECK(r.present == 8 && r.absent == 6 && r.total == 6 && r.ua == 0);
   NC_CHECK(r.site == 1 && r.other_site == 2 && r.positions == 0 && r.cut == 3);
   NC_CHECK(mask.size() == 1 && mask[0] == 3);
+  stage = "crossing with tied triple";
+  // The legacy ac,bd trial misses ad|b. The compatible ad,bc opening
+  // ties its TOTAL and realizes the preferred induced triple.
+  joint_bundle_options tied{2, 32, joint_bundle_pricing::check, joint_bundle_order::signed_rank,
+                            true, 0, 3, 1};
+  NC_CHECK(build_joint_request(paths[0], paths[0], paths[2], nullptr, 0, 6, memory, crossing,
+                               r, err, &mask, &tied));
+  NC_CHECK(r.verified && r.forbidden && r.triple_realized && r.total == 6 && !r.ua && r.trials > 1);
+  NC_CHECK(!unlink(paths[2]));
+  stage = "forced exclusion takes precedence";
+  tied.preserve_clade = true;
+  NC_CHECK(build_joint_request(paths[0], paths[0], paths[2], nullptr, 0, 6, memory, crossing,
+                               r, err, &mask, &tied));
+  NC_CHECK(r.verified && r.forbidden && !r.preserved_clade && r.total == 6 && r.triple_realized);
+  NC_CHECK(!unlink(paths[2]));
+  stage = "no safe companion";
+  NC_CHECK(build_joint_request(paths[0], paths[0], paths[2], nullptr, 0, 8, memory, crossing,
+                               r, err, &mask, &tied));
+  NC_CHECK(!r.verified && !r.trials && !r.preserved_clade && access(paths[2], F_OK));
   NC_CHECK(!unlink(paths[0]) && !unlink(paths[1]));
+  stage = "preserve incumbent clade";
+  save_preservation(paths[0]);
+  tied.triple = false;
+  NC_CHECK(build_joint_request(paths[0], paths[0], paths[1], paths[2], 0, 12, memory, crossing,
+                               r, err, &mask, &tied));
+  NC_CHECK(r.verified && r.preserved_clade && !r.required && !r.forbidden && r.contacts == 1);
+  NC_CHECK(r.present > r.absent && r.total >= r.present && mask.size() == 1 && mask[0] == r.cut);
+  {
+    FILE* input = fopen(paths[2], "rb");
+    NC_CHECK(input);
+    char text[8192]{};
+    NC_CHECK(fread(text, 1, sizeof(text) - 1, input) && !fclose(input));
+    NC_CHECK(strstr(text, "\"construction_direction\":\"preserve\"") &&
+             strstr(text, "\"direction\":\"absent\"") && strstr(text, "\"kind\":\"preserving_spr\""));
+  }
+  NC_CHECK(!unlink(paths[0]) && !unlink(paths[1]) && !unlink(paths[2]));
   stage = "multiword";
   save_wide(paths[0]);
   topology_bound_meter wide{10'000'000};
@@ -161,6 +236,67 @@ int main() {
   NC_CHECK(!build_joint_request(paths[0], paths[0], paths[1], nullptr, 0, 1, memory, wide, r, err, &mask));
   NC_CHECK(err.code == errc::io && mask.empty() && !r.verified && !memory.current());
   NC_CHECK(!unlink(paths[0]) && !unlink(paths[1]));
+  joint_bundle_options bundles{4, 64, joint_bundle_pricing::check};
+  const auto contact_run = [&](uint64_t cap = 10'000'000) {
+    topology_bound_meter meter{cap};
+    const bool ok = build_joint_request(paths[0], paths[0], paths[1], paths[2], 0, 4,
+                                         memory, meter, r, err, &mask, &bundles);
+    NC_CHECK(meter.used <= cap && !memory.current());
+    return ok;
+  };
+  for (int kind = 0; kind < 2; ++kind) {
+    stage = kind ? "nested contacts" : "disjoint contacts";
+    save_contacts(paths[0], kind);
+    // At arity one the first, old construction remains available.
+    bundles.contacts = bundles.trials = 1;
+    NC_CHECK(contact_run() && r.verified && r.contacts == 1 && r.trials == 1 && r.total > 4);
+    NC_CHECK(!unlink(paths[1]) && !unlink(paths[2]));
+    bundles.contacts = 4;
+    bundles.trials = 64;
+    if (!kind) {
+      // Stop midway through pricing. A completed winner must still fit
+      // its independent reassignment, validation and trace publication.
+      NC_CHECK(contact_run(16'000) && r.verified && r.total == 4 && r.contacts == 4);
+      FILE* input = fopen(paths[2], "rb");
+      NC_CHECK(input);
+      char text[8192]{};
+      NC_CHECK(fread(text, 1, sizeof(text) - 1, input) && !fclose(input));
+      NC_CHECK(strstr(text, "\"work_capped\":true"));
+      NC_CHECK(!unlink(paths[1]) && !unlink(paths[2]));
+    }
+    for (auto mode : {joint_bundle_pricing::direct, joint_bundle_pricing::bank,
+                      joint_bundle_pricing::check}) {
+      bundles.pricing = mode;
+      if (!contact_run()) { fprintf(stderr, "%s\n", err.message); NC_CHECK(false); }
+      NC_CHECK(r.verified && r.required && r.new_clade && r.contacts == 4 && r.trials > 1);
+      NC_CHECK(r.total == 4 && r.ua == 0 && !r.bank_fallbacks && r.trials <= bundles.trials);
+      NC_CHECK((mode == joint_bundle_pricing::direct) == !r.bank_work);
+      NC_CHECK((mode == joint_bundle_pricing::bank) == !r.direct_work);
+      if (mode != joint_bundle_pricing::direct) NC_CHECK(r.bank_hits && r.bank_misses && r.bank_bytes);
+      NC_CHECK(!unlink(paths[1]) && !unlink(paths[2]));
+    }
+    NC_CHECK(!unlink(paths[0]));
+  }
+  stage = "standalone triple";
+  save_contacts(paths[0], 2);
+  bundles.triple = true;
+  bundles.a = 0; bundles.b = 1; bundles.c = 2;
+  NC_CHECK(contact_run() && r.verified && r.triple_realized && r.total == 1 && !r.ua);
+  NC_CHECK(!r.cut && mask.empty() && !r.required && !r.forbidden);
+  NC_CHECK(!unlink(paths[1]) && !unlink(paths[2]));
+  stage = "invalid contact options";
+  bundles.c = 1;
+  NC_CHECK(!contact_run() && err.code == errc::invalid_graph);
+  bundles.c = 2;
+  bundles.contacts = 5;
+  NC_CHECK(!contact_run() && err.code == errc::invalid_graph);
+  bundles.contacts = 4;
+  bundles.trials = 4097;
+  NC_CHECK(!contact_run() && err.code == errc::invalid_graph);
+  bundles.trials = 12;
+  NC_CHECK(!contact_run(1) && err.code == errc::resource_limit);
+  NC_CHECK(!r.verified && mask.empty() && access(paths[1], F_OK) && access(paths[2], F_OK));
+  NC_CHECK(!unlink(paths[0]));
   NC_CHECK(!rmdir(dir));
   puts("joint request controls passed");
 }

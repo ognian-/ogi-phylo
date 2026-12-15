@@ -2,6 +2,8 @@
 
 **Implementation plan from `e1e8129`, 14 December 2026.** [Native G0–G3 results](NATIVE-G.md) · [Phase C controls](NATIVE-C.md) · [Earlier workstreams](IMPLEMENTATION-PLAN.md) · [Global proof design](shared-topology.md) · [Phase D](spectral-discovery.md) · [Runnable examples](grammar_plan_oracles.py)
 
+**15 December update.** [G3.1–G3.4, D1 and G4](NATIVE-G4.md) now have bounded implementations and [historical comparisons](bundle-qualification.md). D2 can use the [enabled contact census](d1_results.md) as an exact control. The shape proof and small-language coverage use a distinct G4 v1 package. The original v1–5 receipts remain valid.
+
 **Give both engines a reason to enrich the same persistent grammar.** The optimizer wants better realizable trees. The certifier wants to isolate the remaining ways any tree could beat the bound. A useful interaction ends with a checked construction, a replayable exclusion or a measured reduction in the cost of obtaining either. A failed search leaves the proof question open.
 
 The proposed architecture has **one writer for the physical DAG**, immutable views of its committed generations and a separate store of proof obligations on named leaves. Both engines can request new productions. The writer admits them through the same structural checks and chart repair. Each proof still has to account for every relevant topology outside the DAG.

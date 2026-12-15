@@ -1,5 +1,7 @@
 # G0–G3 in native Larch3
 
+This report describes the initial controller. The [next implementation](NATIVE-G4.md) adds opt-in batch pricing, contact construction, shared topology proofs and a separate G4 verifier.
+
 [Run the controller](../../README.public.md#keep-a-shared-grammar) · [Plan and acceptance cases](GRAMMAR-JOINT-PLAN.md) · [Paired experiments](grammar-qualification.md) · [Conditional pricing](native-condition.md) · [Research archive](../../../ogi-phylo-results/atg-grammar.a2rMLQZE/)
 
 The opt-in `joint --shared-grammar` loop keeps a single resident grammar through search slices. The global solver reads an immutable snapshot of that grammar, can propose named changes to it and can return a tree from a previously score-only proof. The usual `joint` command remains the phase C control.

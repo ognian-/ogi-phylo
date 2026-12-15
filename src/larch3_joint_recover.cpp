@@ -127,7 +127,7 @@ struct materializer {
     return true;
   }
 
-  bool save(uint64_t target, const char* path, bool& recovered) noexcept {
+  bool save(uint64_t target, const char* path, bool& recovered, uint64_t actual_ua = UINT64_MAX) noexcept {
     const load_options options{.memory = &memory};
     if (!prepare(target, options) || !assign(false)) return false;
     uint64_t total{};
@@ -148,11 +148,11 @@ struct materializer {
         !work.take(stats.genome_branch_visits) || !work.take(stats.genome_leaf_visits) ||
         !work.take(stats.genome_shared_subtrees_skipped) || !valid || !work.take(0)) return false;
     buffer<uint64_t> output_names{memory, true};
-    uint64_t checked{};
+    uint64_t checked{}, ua{};
     if (!topology_intake::collect_leaves(tree, true, output_names, work, err) ||
         !topology_intake::same_observations(source, names, tree, output_names, work, err) ||
-        !topology_intake::check_routes(tree, memory, work, &checked, nullptr, err)) return false;
-    if (checked != target)
+        !topology_intake::check_routes(tree, memory, work, &checked, &ua, err)) return false;
+    if (checked != target || (actual_ua != UINT64_MAX && ua != actual_ua))
       return fail(err, errc::invalid_graph, checked, "joint traceback edge differences changed on validation");
 
     // Prepay publication so a failed budget check never leaves an output.
@@ -195,6 +195,15 @@ bool recover(const char* source_path, uint64_t target, const char* output_path, 
 }
 
 } // namespace
+
+bool save_joint_traceback(const graph& source, const buffer<uint64_t>& names, topology_bound_input input,
+                          const buffer<joint_recovery_join>& joins, uint64_t target, uint64_t actual_ua,
+                          const char* path, memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
+  materializer build{source, names, input, joins, memory, work, err};
+  bool recovered{};
+  if (!build.save(target, path, recovered, actual_ua)) return false;
+  return recovered || fail(err, errc::invalid_graph, target, "traceback disagrees with proposed score");
+}
 
 bool recover_joint_connector(const char* source_path, uint64_t target, const char* output_path,
                              memory_budget& memory, topology_bound_meter& work,

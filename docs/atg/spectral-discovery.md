@@ -1,5 +1,7 @@
 # D. Higher-order spectral discovery from a shared grammar
 
+**D1 results.** [Exact enabled contacts](d1_results.md) · [Conditional price and lift controls](d1_responses.md) · [Stored-genome tests](d1_labels.md) · [Native batch construction](NATIVE-G4.md)
+
 [Delivery plan](GRAMMAR-JOINT-PLAN.md) · [Global proof design](shared-topology.md) · [Four-view hypothesis](continuation.md) · [ATG reading](papers.md) · [Historical spectral experiments](spectral-history.md)
 
 **Target decision.** Which missing attachments, replacement partitions and exteriors should be evaluated together? A second decision asks which universal proof obligations become stronger when they must use the same named topology. A useful answer names actual choices, supplies a legal construction or checkable proof request and changes the verified result or its cost.

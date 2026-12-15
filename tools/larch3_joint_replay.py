@@ -1,7 +1,8 @@
 """Replay verified joint-run receipts and independently reconstruct the interval.
 
 Use a trusted Larch3 executable. Only the data files are read from a run.
-Each verification uses a new process, private copies and a generated script.
+Each verification uses a new process and private copies. Ordinary receipts
+use a generated script. G4 receipts use the native joint verifier.
 Shared snapshots are checked for transport integrity. File hashes alone grant
 no score, chart completion, language inclusion or lower bound.
 """
@@ -233,7 +234,15 @@ def records(run):
             require(
                 type(entry["verified"]) is bool, f"invalid verified flag for {name}"
             )
-            if entry.get("reason") != "prior" and (current or "snapshot" in entry):
+            g4 = entry.get("format") == "g4-v1"
+            if g4 and entry.get("reason") == "prior":
+                require(
+                    not {"snapshot", "epoch", "generation"}.intersection(entry),
+                    f"imported G4 proof {name} claims a local grammar binding",
+                )
+            if entry.get("reason") != "prior" and (
+                g4 or current or "snapshot" in entry
+            ):
                 require(
                     current
                     and entry["snapshot"] == current["snapshot"]
@@ -338,18 +347,94 @@ def provenance(header):
     return identity(header)
 
 
+def replay_g4(folder, entry, pins, options):
+    """G4 v1 is a separate receipt family from topology_verify v1."""
+    name = folder.name
+    require(unsigned(entry["version"]) == 1, f"invalid G4 version in {name}")
+    method = entry["method"]
+    require(method in ("shape", "coverage"), f"invalid G4 method in {name}")
+    completed = subprocess.run(
+        [
+            options.larch3,
+            "joint",
+            "--verify-g4",
+            ".",
+            str(options.work),
+            str(options.bytes),
+            str(options.millis),
+        ],
+        cwd=folder,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=30 + options.millis / 1000,
+        check=False,
+    )
+    require(
+        completed.returncode == 0,
+        f"G4 replay failed in {name}: {completed.stderr[:300]!r}",
+    )
+    checked = metadata(completed.stdout)
+    require(
+        checked["format"] == "g4-v1" and checked["method"] == method,
+        f"{name} disagrees with the G4 ledger method",
+    )
+    require(identity(checked) == pins, f"wrong source identity in {name}")
+    lower = unsigned(checked["lower_bound"])
+    upper = score(checked["upper_bound"])
+    ua = score(checked["actual_ua"])
+    if method == "shape":
+        require(upper is None and ua is None, f"unexpected attainment in {name}")
+    else:
+        require(
+            upper == lower and ua is not None and ua <= upper,
+            f"missing or inconsistent G4 coverage attainment in {name}",
+        )
+    result = {"format": "g4-v1", "method": method, "proof_version": 1}
+    for key in ("lower_bound", "upper_bound", "actual_ua"):
+        require(
+            score(entry[key]) == checked[key], f"{name} differs from the ledger's {key}"
+        )
+        result[key] = checked[key]
+    return result
+
+
 def replay_proof(run, name, entry, pins, options, snapshot=None):
     with directory(name, run) as owner, tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp) / name
         folder.mkdir()
-        source = stage(owner, folder / "source.pb")
+        g4 = entry.get("format") == "g4-v1"
+        source = stage(owner, folder / "source.pb", limit=COMMIT_BYTES if g4 else None)
         if snapshot:
             require(
                 source == snapshot["source_sha256"],
                 f"{name} source differs from its grammar snapshot",
             )
-        witness = stage(owner, folder / "witness.pb", optional=True)
-        proof = stage(owner, folder / "proof.txt")
+        if g4:
+            try:
+                os.stat("witness.pb", dir_fd=owner, follow_symlinks=False)
+            except FileNotFoundError:
+                witness = None
+            else:
+                raise ValueError(f"unexpected G4 witness in {name}")
+        else:
+            witness = stage(owner, folder / "witness.pb", optional=True)
+        proof = stage(owner, folder / "proof.txt", limit=16384 if g4 else None)
+        details = {
+            "dir": name,
+            "source_file_sha256": source,
+            "witness_file_sha256": witness,
+            "proof_sha256": proof,
+        }
+        if snapshot:
+            details["snapshot"] = snapshot["snapshot"]
+            details["commit_sha256"] = snapshot["commit_sha256"]
+        if g4:
+            require(
+                entry["reason"] == "prior" or snapshot is not None,
+                f"missing G4 grammar binding in {name}",
+            )
+            details.update(replay_g4(folder, entry, pins, options))
+            return details
         header = fields(folder / "proof.txt", b"topology_certify")
         require(provenance(header) == pins, f"wrong source identity in {name}")
         checked = native(folder, options, witness=witness is not None)
@@ -374,16 +459,7 @@ def replay_proof(run, name, entry, pins, options, snapshot=None):
                 score(entry["version"]) == version,
                 f"{name} differs from the ledger's proof version",
             )
-        details = {
-            "dir": name,
-            "proof_version": version,
-            "source_file_sha256": source,
-            "witness_file_sha256": witness,
-            "proof_sha256": proof,
-        }
-        if snapshot:
-            details["snapshot"] = snapshot["snapshot"]
-            details["commit_sha256"] = snapshot["commit_sha256"]
+        details["proof_version"] = version
         for side in ("lower", "upper"):
             key = side + "_bound"
             value = int(checked[key]) if checked[side + "_available"] == "1" else None

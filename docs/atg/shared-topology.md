@@ -1,5 +1,7 @@
 # G4. How an evolving grammar can help prove a global minimum
 
+**Implementation update.** [Native G4 and replay](NATIVE-G4.md) implement the three-anchor panel and exact whole-language coverage for small grammars. The residual scaffold and unspent-capacity extensions below remain research directions.
+
 [Delivery plan](GRAMMAR-JOINT-PLAN.md) · [D3 spectral proof work](spectral-discovery.md#d3-spectral-work-on-universal-proofs) · [Existing unrestricted proofs](NATIVE-AB.md) · [Small checks](grammar_plan_oracles.py)
 
 Use the cheapest route that changes a decision. **First let the grammar nominate questions for the existing checker.** Next make several proof blocks agree on a small named topology. Attempt explicit coverage of the remaining topology language only where a required scaffold makes the residual choices small.

@@ -1,4 +1,5 @@
 #include "larch3_joint.hpp"
+#include "larch3_joint_g4.hpp"
 #include "larch3_joint_guidance.hpp"
 #include "larch3_joint_profile.hpp"
 #include "larch3_joint_proof.hpp"
@@ -39,6 +40,15 @@ constexpr char usage[]{
     "  --grammar-combinations N  lifetime chart combination cap (up to 1000000)\n"
     "  --slice-jobs N        interrupt a shared search slice after N jobs\n"
     "  --request-work N      work per named construction (default 100000000)\n"
+    "  --contacts N          enable a bounded bundle search with 1 to 4 contacts\n"
+    "  --bundle-trials N     price at most N layouts per request (default 16, maximum 4096)\n"
+    "  --bundle-pricing MODE direct, bank or check (default bank)\n"
+    "  --bundle-order MODE   signed, random, direct or exposure (default signed)\n"
+    "  --preserve-clade      try compatible reattachments for an unforced omission (signed only)\n"
+    "  --shape-work N        prove a shared rooted triple over disjoint blocks\n"
+    "  --coverage-work N     certify binary grammar and complement (up to 12 leaves)\n"
+    "  --prior-g4 DIR        replay a saved G4 proof on the same basis\n"
+    "  larch3 joint --verify-g4 DIR WORK BYTES MILLIS   replay one G4 receipt\n"
     "  --recovery-work N     work per score reconstruction method (default 2000000000)\n"
     "  --donor PATH          additional TREE or DAG (up to 6)\n"
     "  --prior DIR           replay source.pb, optional witness.pb and proof.txt (up to 6)\n"
@@ -61,6 +71,7 @@ struct settings {
   const char* out{};
   const char* donors[max_inputs]{};
   const char* priors[max_inputs]{};
+  bool prior_g4[max_inputs]{};
   size_t donor_count{}, prior_count{};
   uint64_t seconds{300}, memory{4096}, rounds{2}, search{120}, spr{};
   uint64_t proof_work{12'000'000'000}, verify_work{120'000'000'000}, candidates{1};
@@ -68,7 +79,10 @@ struct settings {
   const char* restore{};
   uint64_t request_work{100'000'000}, recovery_work{2'000'000'000};
   uint64_t combinations{1'000'000}, slice_jobs{UINT64_MAX};
-  bool unguided{}, diverse{}, shared{};
+  uint64_t contacts{}, trials{16}, shape_work{}, coverage_work{};
+  const char* pricing{};
+  const char* order{};
+  bool unguided{}, diverse{}, shared{}, preserve{};
 
   bool parse(int argc, char** argv) noexcept {
     struct option { const char* name; uint64_t& value; bool seen{}; };
@@ -77,10 +91,13 @@ struct settings {
                      {"--verify-work", verify_work}, {"--proof-candidates", candidates},
                      {"--path-work", path_work}, {"--seed", seed},
                      {"--grammar-combinations", combinations}, {"--slice-jobs", slice_jobs},
-                     {"--request-work", request_work}, {"--recovery-work", recovery_work}};
+                     {"--request-work", request_work}, {"--recovery-work", recovery_work},
+                     {"--contacts", contacts}, {"--bundle-trials", trials},
+                     {"--shape-work", shape_work}, {"--coverage-work", coverage_work}};
     for (int i = 2; i < argc; ++i) {
       string_view opt{argv[i]};
       if (opt == "--shared-grammar" && !shared) { shared = true; continue; }
+      if (opt == "--preserve-clade" && !preserve) { preserve = true; continue; }
       if (opt == "--unguided" && !unguided) { unguided = true; continue; }
       if (opt == "--diverse-proofs" && !diverse) { diverse = true; continue; }
       if (++i == argc || !*argv[i]) return false;
@@ -88,6 +105,12 @@ struct settings {
       if (opt == "--source" && !source) source = arg;
       else if (opt == "--grammar-snapshot" && !restore) restore = arg;
       else if (opt == "--out" && !out) out = arg;
+      else if (opt == "--bundle-pricing" && !pricing) pricing = arg;
+      else if (opt == "--bundle-order" && !order) order = arg;
+      else if (opt == "--prior-g4" && prior_count < max_inputs) {
+        prior_g4[prior_count] = true;
+        priors[prior_count++] = arg;
+      }
       else if (opt == "--donor" && donor_count < max_inputs) donors[donor_count++] = arg;
       else if (opt == "--prior" && prior_count < max_inputs) priors[prior_count++] = arg;
       else {
@@ -99,7 +122,23 @@ struct settings {
         if (!set) return false;
       }
     }
+    if (contacts > 4 || !trials || trials > 4096 || shape_work == UINT64_MAX ||
+        coverage_work == UINT64_MAX || (contacts && unguided) || (!contacts && (order || pricing)))
+      return false;
+    for (const auto& o : options) {
+      if (!o.seen) continue;
+      if (&o.value == &trials && !contacts) return false;
+      if ((&o.value == &shape_work || &o.value == &coverage_work || &o.value == &contacts) &&
+          (!o.value || !shared)) return false;
+    }
+    if (!order) order = "signed";
+    if (!pricing) pricing = "bank";
+    const string_view rank{order}, price{pricing};
+    if (preserve && (!contacts || rank != "signed")) return false;
+    if ((rank != "signed" && rank != "random" && rank != "direct" && rank != "exposure") ||
+        (price != "direct" && price != "bank" && price != "check")) return false;
     if (!shared) {
+      for (size_t i = 0; i < prior_count; ++i) if (prior_g4[i]) return false;
       if (restore) return false;
       for (const auto& o : options)
         if (o.seen && (&o.value == &request_work || &o.value == &recovery_work ||
@@ -229,6 +268,8 @@ struct controller {
   size_t requested_on{SIZE_MAX};
   uint64_t requested_generation{}, requested_upper{};
   const char* recovery_stop{"unneeded"};
+  joint_bundle_options bundles{};
+  size_t triple_proof{SIZE_MAX};
   interval bounds{};
   const char* stop{"round_limit"};
 
@@ -282,6 +323,16 @@ struct controller {
   }
 
   bool prepare() noexcept {
+    bundles.contacts = options.contacts;
+    bundles.trials = options.trials;
+    bundles.seed = options.seed;
+    bundles.preserve_clade = options.preserve;
+    const string_view rank{options.order}, price{options.pricing};
+    bundles.pricing = price == "check" ? joint_bundle_pricing::check :
+                      price == "bank" ? joint_bundle_pricing::bank : joint_bundle_pricing::direct;
+    bundles.order = rank == "random" ? joint_bundle_order::random :
+                    rank == "exposure" ? joint_bundle_order::exposure :
+                    rank == "direct" ? joint_bundle_order::direct : joint_bundle_order::signed_rank;
     start = clock_ns();
     if (!start || !checked_add(start, options.seconds*second, deadline))
       return fail(err, errc::overflow, 0, "joint deadline cannot be represented");
@@ -746,8 +797,138 @@ struct controller {
     return write(j);
   }
 
+  // A coverage proof supplies an explicit whole-tree traceback. Rebuild
+  // and reprofile it on a separate allowance before touching the writer.
+  bool coverage_tree(const char* source, const coverage_result& r, size_t id) noexcept {
+    if (r.minimum >= pool[best].profile.total || !left()) return true;
+    const label file{"coverage-", id, ".pb"};
+    path output{};
+    if (!join(output, root, file.name, err)) return false;
+    topology_bound_meter work{options.recovery_work};
+    work.deadline_ns = deadline;
+    bool saved{};
+    {
+      memory_budget memory{proof_budget};
+      graph g;
+      saved = load_joint_graph(source, g, memory, work, err) &&
+              save_coverage(g, r, output, memory, work, err);
+    }
+    if (!saved && !limited(work)) return false;
+    if (!checked_add(recovery_work, work.used, recovery_work))
+      return fail(err, errc::overflow, 0, "coverage reconstruction work overflow");
+    recovery_stop = saved ? "recovered" : "resource_limit";
+    json_writer j{log()};
+    j.object().field("event", "recovery").field("proof", label{"proof-", id}.name)
+     .field("target", r.minimum).field("method", "coverage").field("recovered", saved)
+     .field("stop", recovery_stop).field("work", work.used);
+    if (!write(j)) return false;
+    if (!saved) return true;
+    size_t index{};
+    if (!check_tree(output, "coverage", r.minimum, r.actual_ua, index)) return false;
+    ++recoveries;
+    return offer(index, "coverage");
+  }
+
+  bool g4(g4_method method, uint64_t limit, const char* prior = nullptr) noexcept {
+    if (!left() || (!prior && (!limit || !snapshot[0]))) return true;
+    if (attempts == max_proofs) return fail(err, errc::overflow, attempts, "joint evidence limit");
+    const auto id = attempts;
+    const label dir{"proof-", id};
+    path folder{}, source{}, receipt{}, input{};
+    if (!join(folder, root, dir.name, err) || io::create_directory_exclusive(folder) ||
+        !join(source, folder, "source.pb", err) || !join(receipt, folder, "proof.txt", err))
+      return fail(err, errc::io, id, "cannot stage G4 proof");
+    if (prior && !join(input, prior, "source.pb", err)) return false;
+    const auto start_ns = clock_ns();
+    if (!copy_input(prior ? input : grammar_source, source, err)) return false;
+    topology_bound_meter production{limit}, verification{options.verify_work};
+    production.deadline_ns = deadline - left()/3;
+    verification.deadline_ns = deadline;
+    memory_budget scratch{proof_budget}, replay_memory{proof_budget};
+    bool published{};
+    const char* status = "no_panel";
+    if (prior) {
+      if (!join(input, prior, "proof.txt", err) || !copy_input(input, receipt, err)) return false;
+      published = true;
+    } else if (!produce_g4(method, source, receipt, scratch, production, published, err)) {
+      if (!limited(production)) return false;
+      status = "production_limit";
+    } else if (!published && method == g4_method::coverage) status = "unsupported_scope";
+    const auto replay_ns = clock_ns();
+    g4_result r{};
+    if (published) {
+      if (replay_g4(source, receipt, replay_memory, verification, r, err)) {
+        if (!same(pool[0].profile.observations, r.observations) ||
+            !same(pool[0].profile.reference, r.reference))
+          return fail(err, errc::invalid_graph, id, "G4 receipt belongs to a different source basis");
+        status = "none";
+        method = r.method;
+      } else {
+        if (!limited(verification)) return false;
+        status = "verification_limit";
+      }
+    }
+    const auto verified_ns = clock_ns();
+    const auto& v = r.replay;
+    const bool verified = v.status == topology_receipt_status::verified;
+    const auto before = bounds;
+    if (verified) {
+      // Imported evidence may be on another grammar. Also check the
+      // actual source names, reference and observations against our founder.
+      size_t imported{};
+      if (prior && !add(source, "prior_source", true, imported)) return false;
+      if (!bounds.admit(v, id, err)) return false;
+      if (bounds.lower > pool[best].profile.total)
+        return fail(err, errc::invalid_graph, id, "G4 lower exceeds a checked literal");
+      verified_ids[proof_count++] = id;
+      if (v.upper_available && v.upper_bound == bounds.upper && (bounds.upper_id == id || score_only)) {
+        bounds.upper_id = id;
+        score_only = false;
+      }
+    }
+    const bool shape = method == g4_method::shape;
+    const auto raised = before.have_lower && bounds.lower > before.lower ? bounds.lower-before.lower : 0;
+    const auto reduced = before.have_upper && bounds.upper < before.upper ? before.upper-bounds.upper : 0;
+    json_writer j{log()};
+    j.object().field("event", "proof").field("dir", dir.name).field("reason", prior ? "prior" : "g4")
+     .field("format", "g4-v1").field("method", shape ? "shape" : "coverage").field("version", 1u)
+     .field("verified", verified).field("stop", status).field("work", production.used)
+     .field("peak_bytes", scratch.peak()).field("verify_work", verification.used)
+     .field("verify_peak", replay_memory.peak()).field("production_ns", replay_ns-start_ns)
+     .field("verification_ns", verified_ns-replay_ns).field("lower_gain", raised).field("upper_gain", reduced);
+    if (!prior) j.field("snapshot", snapshot).field("generation", committed.generation).field("epoch", epoch);
+    optional(j, "lower_bound", verified, v.lower_bound);
+    optional(j, "upper_bound", v.upper_available, v.upper_bound);
+    optional(j, "actual_ua", v.ua_available, v.actual_ua);
+    if (verified && shape) {
+      const auto& p = r.panel;
+      j.field("singleton", p.singleton).field("independent", p.independent).field("blocks", p.count)
+       .field("preferred", p.preferred).key("totals").array();
+      for (auto t : p.totals) j.number(t);
+      j.end().key("anchors").array();
+      for (auto a : p.anchors) j.number(a);
+      j.end();
+      // This is an induced triple on every topology. It does not force
+      // the closer two tips to be a cherry, or exclude either other arm.
+      bundles.triple = true;
+      triple_proof = id;
+      bundles.a = p.anchors[p.preferred == 2 ? 1 : 0];
+      bundles.b = p.anchors[p.preferred == 0 ? 1 : 2];
+      bundles.c = p.anchors[2-p.preferred];
+    } else if (verified) {
+      const auto& c = r.coverage;
+      j.field("inside_count", c.inside_count).field("outside_count", c.outside_count)
+       .field("states", c.states).field("transitions", c.transitions);
+      optional(j, "inside_minimum", c.inside_count, c.inside_minimum);
+      optional(j, "outside_minimum", c.outside_count, c.outside_minimum);
+    }
+    if (!write(j)) return false;
+    ++attempts;
+    return !verified || shape || coverage_tree(source, r.coverage, id);
+  }
+
   bool request() noexcept {
-    // At most one named trial per slice. The ordinary signed producers
+    // At most one named batch per slice. The ordinary signed producers
     // retain their own opportunity even if all named trials fail.
     if (options.unguided || !bounds.have_upper || !bounds.upper || pending || exhausted ||
         best != grammar_owner || !left()) return true;
@@ -768,7 +949,8 @@ struct controller {
     work.deadline_ns = deadline - left()/2;
     memory_budget scratch{proof_budget};
     const bool done = build_joint_request(grammar_source, pool[best].file, output, detail,
-                                          committed.generation, cutoff, scratch, work, q, err, &cut_mask);
+                                          committed.generation, cutoff, scratch, work, q, err, &cut_mask,
+                                          options.contacts ? &bundles : nullptr);
     if (!done && !limited(work)) return false;
     // A speculative losing donor can be very expensive to admit. Require
     // an actual missing clade and a live conditional obligation to buy it.
@@ -786,6 +968,14 @@ struct controller {
       .field("represented", q.represented).field("present", q.present).field("absent", q.absent)
       .field("site", q.site).field("other_site", q.other_site).field("positions", q.positions)
       .field("scanned", q.scanned).field("work", work.used).field("peak_bytes", scratch.peak());
+    if (options.contacts) {
+      j.field("trials", q.trials).field("contacts", q.contacts).field("bank_hits", q.bank_hits)
+       .field("bank_misses", q.bank_misses).field("bank_fallbacks", q.bank_fallbacks)
+       .field("bank_bytes", q.bank_bytes).field("bank_work", q.bank_work)
+       .field("direct_work", q.direct_work).field("triple_realized", q.triple_realized);
+      if (bundles.triple) j.field("shape_proof", label{"proof-", triple_proof}.name);
+      if (options.preserve) j.field("preserved_clade", q.preserved_clade);
+    }
     optional(j, "total", done && q.verified, q.total);
     optional(j, "actual_ua", done && q.verified, q.ua);
     if (!write(j)) return false;
@@ -821,7 +1011,8 @@ struct controller {
     if (best != grammar_owner && best > options.donor_count && !pending &&
         pool[best].profile.total < committed.total && !offer(best, "prior")) return false;
     if (!bounds.closed() && !prove(best, "incumbent")) return false;
-    if (!recover()) return false;
+    if (!g4(g4_method::shape, options.shape_work) || !g4(g4_method::coverage, options.coverage_work) ||
+        !recover()) return false;
     if (bounds.closed() && score_only && pool[best].profile.total == bounds.upper &&
         !pool[best].probed && !prove(best, "attainment")) return false;
     while (!bounds.closed() && left() && (!exhausted || can_repair()) && searches < options.rounds) {
@@ -941,7 +1132,9 @@ struct controller {
   bool run() noexcept {
     if (options.shared && !open_grammar()) return false;
     for (size_t i = 0; i < options.prior_count && left(); ++i)
-      if (!prove(0, "prior", 0, options.priors[i])) return false;
+      if (options.prior_g4[i]) {
+        if (!g4(g4_method::shape, 0, options.priors[i])) return false;
+      } else if (!prove(0, "prior", 0, options.priors[i])) return false;
     if (options.shared) return shared_run();
     if (bounds.closed()) return true;
     if (!prove(best, "incumbent")) return false;
@@ -1027,6 +1220,11 @@ struct controller {
       .field("path_work", options.path_work).field("shared_grammar", options.shared);
     if (options.shared) j.field("request_work", options.request_work).field("recovery_work", options.recovery_work)
       .field("grammar_combinations", options.combinations).field("slice_jobs", options.slice_jobs);
+    if (options.contacts) j.field("contacts", options.contacts).field("bundle_trials", options.trials)
+      .field("bundle_pricing", options.pricing).field("bundle_order", options.order)
+      .field("preserve_clade", options.preserve);
+    if (options.shape_work) j.field("shape_work", options.shape_work);
+    if (options.coverage_work) j.field("coverage_work", options.coverage_work);
     j.end().end();
     return (j.finish_line(false) && !file.finish() && !file.publish_no_replace()) ||
            fail(err, errc::io, 0, "could not publish joint result");
@@ -1035,6 +1233,8 @@ struct controller {
 } // namespace
 
 int joint_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnostics) noexcept {
+  if (argc >= 3 && string_view{argv[2]} == "--verify-g4")
+    return verify_g4_cli(argc, argv, output, diagnostics);
   if (argc == 3 && string_view{argv[2]} == "--help")
     return output.write(usage) && output.flush() ? 0 : 2;
   settings options{};
