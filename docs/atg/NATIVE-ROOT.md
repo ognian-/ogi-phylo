@@ -57,6 +57,8 @@ The [29-snapshot replay](root_profiles.md) matched the direct trial and winner h
 
 ## What to try next
 
+**Follow-up.** [Native adaptive expansion](NATIVE-EXPAND.md) now implements the optional pivot, neighborhood growth and incremental chart described below. [Joint experiments](expand_joint.md) track which improvements survive admission, further search and proof replay.
+
 The [retrospective expansion](root_qualification.md#recovering-the-39-missed-quartets) connects local savings to grammatical availability. One mark belonged to all six pairs with savings above additivity. Allowing that mark for free and applying the original repair procedure failed to recover any of the 39 missed quartets. Including neighbors that share a slot or a child with the original winners, then running a restricted degree-three DP, recovered all 39. The rule was designed after examining the misses. It adds coverage without improving TOTAL.
 
 Test this rule on new pools before extending the native chart. Also try the union of two beneficial pairs sharing one mark, as suggested by [generated case 16](root_generated.md). Charge the common mark once and recompute the actual joint cost. Freeze the pivot rule and compare it with random pivots, expansion alone, direct lexicographic exchange and an exact degree-four chart when feasible. Cache the unmarked rows and reprice only ancestors of affected slots. Measure work through export and the writer's next chart, including the cost of unsuccessful attempts. For reuse, test whether expected remaining repetitions justify promotion before the last scheduled batch. Keep discovery gains, verified score gains and global proof gains separate.

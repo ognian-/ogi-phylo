@@ -6,6 +6,8 @@
 
 **After D2.** [Native root-conditioned repair](NATIVE-ROOT.md) combines changes across several branches of one derivation, submits the winning literal to the shared writer and triggers an independent proof attempt. [Adaptive reuse](root_profiles.md) delays persistent profile storage until the incumbent repeats. Both remain optional after [frozen](root_qualification.md) and [generated](root_generated.md) comparisons.
 
+**Adaptive expansion.** [The conditional chart](NATIVE-EXPAND.md) now reuses unaffected responses and admits neighbors of measured improvements. [Higher-order rankings](expand_modes.md) nominate extra contacts. [Joint trials](expand_joint.md) show how improving an immediate repair can lose a better downstream search path. The next comparison should retain both candidates under one total work allowance and measure final trees and independently replayed proof intervals.
+
 **Give both engines a reason to enrich the same persistent grammar.** The optimizer wants better realizable trees. The certifier wants to isolate the remaining ways any tree could beat the bound. A useful interaction ends with a checked construction, a replayable exclusion or a measured reduction in the cost of obtaining either. A failed search leaves the proof question open.
 
 The proposed architecture has **one writer for the physical DAG**, immutable views of its committed generations and a separate store of proof obligations on named leaves. Both engines can request new productions. The writer admits them through the same structural checks and chart repair. Each proof still has to account for every relevant topology outside the DAG.

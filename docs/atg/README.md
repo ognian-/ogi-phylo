@@ -3,6 +3,8 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**Adaptive contact expansion** · [Native implementation and incremental chart](NATIVE-EXPAND.md) · [Frozen donors](expand_frozen.md) · [Higher-order and spectral rankings](expand_modes.md) · [Exhaustive comparisons](expand_generated.md) · [Joint search and proof replay](expand_joint.md)
+
 **Root-conditioned repairs and adaptive reuse** · [Implementation, shared run and proof replay](NATIVE-ROOT.md) · [Frozen donors and the 39 missed quartets](root_qualification.md) · [96 generated cases](root_generated.md) · [Reuse costs](root_profiles.md)
 
 **D2 and persistent profiles** · [Native implementation and joint experiments](NATIVE-D2.md) · [Contact circuit](d2_circuit.md) · [Startmat branch repairs](d2_frozen.md) · [Historical comparisons](d2_qualification.md) · [Reuse measurements](d2_profiles.md) · [Held-out shape controls](d2_shapes.md)
