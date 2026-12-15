@@ -8,6 +8,8 @@
 
 **Adaptive expansion.** [The conditional chart](NATIVE-EXPAND.md) now reuses unaffected responses and admits neighbors of measured improvements. [Higher-order rankings](expand_modes.md) nominate extra contacts. [Joint trials](expand_joint.md) show how improving an immediate repair can lose a better downstream search path. The next comparison should retain both candidates under one total work allowance and measure final trees and independently replayed proof intervals.
 
+**Temporal steering.** [T0–T2](NATIVE-TEMPORAL.md) link physical contacts over time, price future complementarity on the original chart and steer the menu and admission separately. [Neutral retention](temporal_probes.md) demonstrates delayed gains from explicit tied donors. The [four-job comparison](temporal_results.md) favors the current-only fit over the model with one previous donor observation. Next test retention across several actual interventions, with the current tree held fixed and different available productions.
+
 **Give both engines a reason to enrich the same persistent grammar.** The optimizer wants better realizable trees. The certifier wants to isolate the remaining ways any tree could beat the bound. A useful interaction ends with a checked construction, a replayable exclusion or a measured reduction in the cost of obtaining either. A failed search leaves the proof question open.
 
 The proposed architecture has **one writer for the physical DAG**, immutable views of its committed generations and a separate store of proof obligations on named leaves. Both engines can request new productions. The writer admits them through the same structural checks and chart repair. Each proof still has to account for every relevant topology outside the DAG.

@@ -57,6 +57,8 @@ The writer committed generation one. The following ordinary enrichment left gene
 
 ## Next experiments
 
+[Temporal steering](NATIVE-TEMPORAL.md) now measures both first-pass and expanded trajectories in paired runs. The [held evaluation](temporal_results.md) compares their admission policies and menu orders.
+
 * Preserve access to the first-pass and expanded derivations until a bounded downstream request has priced both. Compare against spending that same work on ordinary exchange and further search. Check whether inexpensive features predict when the extra branch pays for itself.
 * Separate missing marks from a wrong pivot. [Case 57](expand_generated.md#earlier-96-cases) needs a wider neighborhood. Case 75 needs another pivot. The [structural feasibility calculation](expand_frozen.md#a-cheaper-feasibility-screen-to-test) can defer expensive candidates while leaving a fallback for other roots.
 * Test the residual rule on new natural donor pools before tuning it further. Keep the contraction control, account for ID ties, and budget the first pass and the writer as well as mode construction. No scheduling score can justify pruning a global proof obligation.
