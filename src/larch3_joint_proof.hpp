@@ -3,11 +3,13 @@
 #include <larch3/topology_certify.hpp>
 #include <ogi/io/json_writer.hpp>
 #include "topology_certify_verify.hpp"
+#include "topology_certify_reprice.hpp"
 
 namespace matsen::larch3 {
 struct joint_guidance;
 
-enum class proof_priority : uint8_t { normal, changed, shuffle };
+enum class proof_priority : uint8_t { normal, changed, shuffle, obligation, obligation_shuffle };
+const char* proof_priority_name(proof_priority) noexcept;
 
 struct proof_priority_stats {
   const char* status{"not_started"};
@@ -17,6 +19,7 @@ struct proof_priority_stats {
   // Both lists use node numbers from the current frozen Source.
   uint64_t changed_nodes[32]{}, selected_nodes[32]{};
   bool selected_changed[32]{};
+  topology_certify_detail::topology_obligation_priority obligation{};
 };
 
 struct joint_proof_request {
@@ -43,6 +46,7 @@ struct joint_proof_request {
   proof_priority priority{proof_priority::normal};
   const char* previous_source{};
   uint64_t previous_generation{}, priority_seed{};
+  uint64_t production_remaining{UINT64_MAX}; // Lifetime work available to production and guidance.
 };
 
 struct joint_proof_result {

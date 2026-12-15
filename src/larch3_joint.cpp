@@ -80,7 +80,7 @@ constexpr char usage[]{
     "  --access-request-only measure only after a named request (no new-contact comparison)\n"
     "  --access-screen       screen optional marks with per-root inside and outside costs\n"
     "  --post-request MODE   try new singles (new), any single (single) or up to two (pair)\n"
-    "  --proof-priority MODE prioritize changed covers or a matched shuffle (changed, shuffle)\n"
+    "  --proof-priority MODE changed, shuffle, obligation or obligation-shuffle (shared, guided)\n"
     "  --neutral-mode MODE   discover or standalone: slots, random, positive, parent or context\n"
     "  --neutral-panel K     voter and neutral contact limit (2..12, default 8)\n"
     "  --neutral-triples N   independent flat triple checks (0..64, default 4)\n"
@@ -129,6 +129,9 @@ constexpr char usage[]{
     "  --spr-seconds N       initial SPR allowance (default 0, otherwise at least 10)\n"
     "  --proof-work N        per automatic proof (default 12000000000)\n"
     "  --verify-work N       per independent verification (default 120000000000)\n"
+    "  --proof-total-work N  across fresh automatic proofs including guidance (excludes G4)\n"
+    "  --verify-total-work N across their replays (excludes priors and G4)\n"
+    "  --proof-reserve       hold work for a final shared proof (requires both totals and rounds)\n"
     "  --proof-candidates N  extra distinct profiles for proof search (0 to 6, default 1)\n"
     "  --path-work N         per indexed repair pass (default 500000000)\n"
     "  --seed N              initial search seed (default 799403361)\n"
@@ -145,6 +148,11 @@ struct settings {
   size_t donor_count{}, prior_count{};
   uint64_t seconds{300}, memory{4096}, rounds{2}, search{120}, spr{};
   uint64_t proof_work{12'000'000'000}, verify_work{120'000'000'000}, candidates{1};
+  uint64_t proof_total_work{UINT64_MAX}, verify_total_work{UINT64_MAX};
+  bool proof_reserve{};
+  bool metered_proofs() const noexcept {
+    return proof_total_work != UINT64_MAX || verify_total_work != UINT64_MAX;
+  }
   uint64_t path_work{500'000'000}, seed{799403361};
   const char* restore{};
   uint64_t request_work{100'000'000}, recovery_work{2'000'000'000};
@@ -197,6 +205,8 @@ struct settings {
       const string_view m{priority_mode};
       if (m == "changed") priority = proof_priority::changed;
       else if (m == "shuffle") priority = proof_priority::shuffle;
+      else if (m == "obligation") priority = proof_priority::obligation;
+      else if (m == "obligation-shuffle") priority = proof_priority::obligation_shuffle;
       else return false;
     }
     if (watch && (!route || !menu.rank_work || menu.policy == arm::rank || rounds < 2)) return false;
@@ -342,6 +352,7 @@ struct settings {
     option options[]{{"--seconds", seconds}, {"--memory-mib", memory}, {"--rounds", rounds},
                      {"--search-seconds", search}, {"--spr-seconds", spr}, {"--proof-work", proof_work},
                      {"--verify-work", verify_work}, {"--proof-candidates", candidates},
+                     {"--proof-total-work", proof_total_work}, {"--verify-total-work", verify_total_work},
                      {"--path-work", path_work}, {"--seed", seed},
                      {"--grammar-combinations", combinations}, {"--slice-jobs", slice_jobs},
                      {"--request-work", request_work}, {"--recovery-work", recovery_work},
@@ -363,6 +374,7 @@ struct settings {
                      {"--shape-work", shape_work}, {"--coverage-work", coverage_work}};
     for (int i = 2; i < argc; ++i) {
       string_view opt{argv[i]};
+      if (opt == "--proof-reserve" && !proof_reserve) { proof_reserve = true; continue; }
       if (opt == "--access-screen" && !access_screen) { access_screen = true; continue; }
       if (opt == "--access-request-only" && !access_request_only) { access_request_only = true; continue; }
       if (opt == "--rank-watch" && !watch) { watch = true; continue; }
@@ -418,6 +430,8 @@ struct settings {
       }
     }
     const bool standalone = repair_only || exchange_only;
+    if (proof_reserve && (!shared || !rounds || proof_total_work == UINT64_MAX ||
+                          verify_total_work == UINT64_MAX)) return false;
     for (const auto& o : options) if (&o.value == &repair.additions) repair.expand = o.seen;
     if ((!repair.expand && (repair.cold || root_order)) ||
         (repair.expand && (repair.contacts < 2 || repair.additions > 65536 ||
@@ -425,6 +439,8 @@ struct settings {
     repair.seed = seed;
     for (const auto& o : options) {
       if (!o.seen) continue;
+      if ((&o.value == &proof_total_work || &o.value == &verify_total_work) &&
+          (!o.value || o.value == UINT64_MAX)) return false;
       if ((&o.value == &access_work || &o.value == &access_panel || &o.value == &access_rounds) &&
           (!access_work || !o.value)) return false;
       if (((&o.value == &menu.rank_work || &o.value == &menu.panel) && !menu.rank_work) ||
@@ -755,6 +771,8 @@ struct controller {
   error& err;
   path root{};
   uint64_t start{}, deadline{}, proof_budget{};
+  uint64_t fresh_proof_work{}, fresh_verify_work{}, proof_skips{};
+  uint64_t proof_deferrals{}, predicted_replay{};
   uint8_t storage[16384]{};
   io::owned_buffered_fd_sink ledger{};
   memory_budget retained{profile_bytes};
@@ -902,6 +920,44 @@ struct controller {
   // completed replay. A bounded attempt cannot replace a sealed endpoint.
   bool prove(size_t id, const char* reason, uint64_t distance = 0, const char* prior = nullptr) noexcept {
     if (!left()) return true;
+    // Imported evidence has its own replay contract. A new search literal
+    // can still be checked after exhaustion, but cannot update the bracket.
+    const bool metered = !prior && options.metered_proofs();
+    const bool final_pass = string_view{reason} == "final";
+    auto production_left = options.proof_total_work - fresh_proof_work;
+    auto replay_left = options.verify_total_work - fresh_verify_work;
+    if (metered && (!production_left || !replay_left)) {
+      ++proof_skips;
+      last_gain = 0;
+      if (id == best) guide_owner = SIZE_MAX;
+      json_writer j{log()};
+      j.object().field("event", "proof_skip").field("reason", reason).field("candidate", id)
+        .field("stop", !production_left ? "proof_total_work" : "verify_total_work")
+        .field("fresh_proof_work", fresh_proof_work).field("fresh_verify_work", fresh_verify_work);
+      return write(j);
+    }
+    // Let the first fresh proof establish a bracket and measure replay.
+    // Once either pool cannot fund two passes, leave the balance untouched
+    // until the writer has finished. The estimate never authorizes a claim.
+    uint64_t production_reserve{}, verification_reserve{};
+    if (!prior && options.proof_reserve && !final_pass && predicted_replay) {
+      production_reserve = options.proof_work;
+      verification_reserve = predicted_replay;
+      const bool short_production = production_left/2 < production_reserve;
+      if (short_production || replay_left/2 < verification_reserve) {
+        ++proof_deferrals;
+        last_gain = 0;
+        if (id == best) guide_owner = SIZE_MAX;
+        json_writer j{log()};
+        j.object().field("event", "proof_defer").field("reason", reason).field("candidate", id)
+          .field("stop", short_production ? "production_reserve" : "verification_reserve")
+          .field("production_reserve", production_reserve).field("verification_reserve", verification_reserve)
+          .field("fresh_proof_work", fresh_proof_work).field("fresh_verify_work", fresh_verify_work);
+        return write(j);
+      }
+      production_left -= production_reserve;
+      replay_left -= verification_reserve;
+    }
     if (attempts == max_proofs) return fail(err, errc::overflow, attempts, "joint evidence limit");
     const auto ordinal = attempts;
     const label dir{"proof-", ordinal};
@@ -913,6 +969,11 @@ struct controller {
     req.verify_work = options.verify_work;
     req.bytes = proof_budget;
     req.guide_work = 2'000'000'000;
+    if (metered) {
+      req.production_remaining = production_left;
+      req.work = smaller(req.work, production_left);
+      req.verify_work = smaller(req.verify_work, replay_left);
+    }
     const auto remaining = left();
     const auto reserve = smaller(remaining/3, last_verify_ns ? last_verify_ns + last_verify_ns/2 + second : remaining/5);
     req.verify_end = deadline;
@@ -962,10 +1023,23 @@ struct controller {
     // Never use a profile from a previous winner as if it described a new
     // literal. Alternative probes retain their own proof, without changing
     // the incumbent's path ordering.
-    const bool propose = !options.unguided && !prior && id == best && searches < options.rounds;
+    const bool propose = !options.unguided && !prior && !final_pass && id == best && searches < options.rounds;
     if (propose) guide_owner = SIZE_MAX;
     if (!run_joint_proof(req, propose ? &guide : nullptr, proof, err)) return false;
     const auto& v = proof.replay;
+    if (metered) {
+      if (proof.production_work > req.work || proof.guide_work > production_left - proof.production_work ||
+          v.work > req.verify_work)
+        return fail(err, errc::overflow, ordinal, "joint proof exceeded its metered allocation");
+      fresh_proof_work += proof.production_work + proof.guide_work;
+      fresh_verify_work += v.work;
+      if (options.proof_reserve) {
+        // Add 25% headroom to the largest prior replay, rounding up.
+        const auto estimate = v.work ? (__uint128_t{5}*v.work + 3)/4 : 1;
+        if (estimate > predicted_replay)
+          predicted_replay = estimate > options.verify_work ? options.verify_work : uint64_t(estimate);
+      }
+    }
     const bool verified = v.status == topology_receipt_status::verified;
     bool priced{};
     if (verified && prior) {
@@ -1020,6 +1094,11 @@ struct controller {
       .field("verify_work", v.work).field("verify_peak", v.peak_bytes)
       .field("production_ns", proof.production_ns).field("guidance_ns", proof.guidance_ns)
       .field("verification_ns", proof.verification_ns).field("lower_gain", raised).field("upper_gain", reduced);
+    if (metered) j.field("proof_allowance", req.work).field("verify_allowance", req.verify_work)
+      .field("guide_allowance", smaller(req.guide_work, production_left - proof.production_work))
+      .field("fresh_proof_work", fresh_proof_work).field("fresh_verify_work", fresh_verify_work);
+    if (metered && options.proof_reserve) j.field("production_reserve", production_reserve)
+      .field("verification_reserve", verification_reserve);
     if (!prior && snapshot[0]) {
       j.field("snapshot", snapshot).field("epoch", epoch).field("generation", committed.generation)
        .field("grammar_cuts", proof.grammar_cuts).field("grammar_cases", proof.grammar_cases)
@@ -1080,7 +1159,8 @@ struct controller {
 
   bool probe_alternative(bool& changed) noexcept {
     changed = false;
-    if (extras >= options.candidates || !left()) return true;
+    if (extras >= options.candidates || !left() || proof_deferrals || fresh_proof_work == options.proof_total_work ||
+        fresh_verify_work == options.verify_total_work) return true;
     size_t index{};
     uint64_t spread{};
     if (!alternative(index, spread) || index == SIZE_MAX) return err.code == errc::none;
@@ -1150,7 +1230,7 @@ struct controller {
         return fail(err, errc::invalid_graph, s.generation, "cold chart disagrees with grammar commit");
       grammar_commit next{epoch, s.generation, s.total, s.ua, s.nodes, s.edges};
       if (!next.publish(folder, intake, err)) return false;
-      if (snapshot[0] && options.priority_mode) {
+      if (snapshot[0] && (options.priority == proof_priority::changed || options.priority == proof_priority::shuffle)) {
         const string_view prior[]{snapshot}, prior_path[]{grammar_source};
         if (!ogi::try_build_c_string(previous_snapshot, sizeof(previous_snapshot), prior, 1) ||
             !ogi::try_build_c_string(previous_source, sizeof(previous_source), prior_path, 1))
@@ -2049,6 +2129,7 @@ struct controller {
       if (!probe_alternative(tried) || !recover()) return false;
       if (!tried) break;
     }
+    if (proof_deferrals && !bounds.closed() && !prove(best, "final")) return false;
     if (!left()) stop = "deadline";
     return true;
   }
@@ -2167,6 +2248,9 @@ struct controller {
       .field("globally_optimal", bounds.closed()).field("searches", searches).field("attempts", attempts)
       .field("wall_ns", clock_ns()-start).field("profile_work", intake.used).field("price_work", price_work.used)
       .field("retained_peak_bytes", retained.peak());
+    if (options.metered_proofs()) j.field("fresh_proof_work", fresh_proof_work)
+      .field("fresh_verify_work", fresh_verify_work).field("proof_skips", proof_skips);
+    if (options.proof_reserve) j.field("proof_deferrals", proof_deferrals);
     digest(j, "observations_sha256", pool[0].profile.observations);
     digest(j, "reference_sha256", pool[0].profile.reference);
     optional(j, "lower_bound", bounds.have_lower, bounds.lower);
@@ -2208,6 +2292,9 @@ struct controller {
       .field("proof_candidates", options.candidates).field("memory_mib", options.memory).field("seed", options.seed)
       .field("proof_work", options.proof_work).field("verify_work", options.verify_work)
       .field("path_work", options.path_work).field("shared_grammar", options.shared);
+    if (options.proof_total_work != UINT64_MAX) j.field("proof_total_work", options.proof_total_work);
+    if (options.verify_total_work != UINT64_MAX) j.field("verify_total_work", options.verify_total_work);
+    if (options.proof_reserve) j.field("proof_reserve", true);
     if (options.shared) j.field("request_work", options.request_work).field("recovery_work", options.recovery_work)
       .field("grammar_combinations", options.combinations).field("slice_jobs", options.slice_jobs);
     if (options.contacts) j.field("contacts", options.contacts).field("bundle_trials", options.trials)

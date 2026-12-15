@@ -544,9 +544,35 @@ are marked as censored. Only the optional envelope prices are preserved.
 
 For guided shared runs, `--proof-priority changed` gives newly introduced
 child covers priority in proof discovery. `shuffle` uses the same number
-of seeded control nominations. Comparison work comes from the proof
-allowance. All these options are experimental. Only verified proof
-receipts can establish global endpoints.
+of seeded control nominations. `obligation` keeps the standard nominations
+and reorders competing cuts using their measured costs and distance to
+the current cutoff. `obligation-shuffle` uses the same ranking allowance
+and a seeded order. Comparison work comes from the proof allowance.
+All these options are experimental. Only verified proof receipts can
+establish global endpoints.
+
+To try a single repair after the first request and hold work for a
+final proof, use a fresh output directory and choose limits for your data.
+
+~~~sh
+larch3 joint --shared-grammar --source A.pb --donor B.pb --donor C.pb \
+  --out joint-reserved --rounds 4 --slice-jobs 1 --proof-candidates 0 \
+  --route exchange --route-work 12000000 --access-work 3000000 \
+  --access-screen --access-request-only --access-rounds 1 --access-panel 40 \
+  --post-request single --proof-work 5000000 --proof-total-work 30000000 \
+  --verify-total-work 7500000 --proof-reserve
+~~~
+
+`--proof-total-work` limits fresh automatic proof production and new
+guidance across the run. `--verify-total-work` limits their replays.
+Each is optional. They exclude imported proofs, G4, prior price scaling,
+search, intake and file handling. The per-call caps still apply.
+`--proof-reserve` requires both totals and at least one shared search
+round. After the first proof it holds one production allowance and a
+replay estimate based on previous costs. Deferred attempts trigger one
+final proof on the best checked tree if the interval is open and time
+remains. Replay can still run out of work. Compare `best_checked.TOTAL`
+with `upper_bound` in `RESULT.json` to see whether certification kept up.
 
 ### Try contacts that cost more in isolation
 

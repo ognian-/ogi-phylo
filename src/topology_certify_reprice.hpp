@@ -99,6 +99,24 @@ struct topology_reprice_case {
   size_t prior_catalogues{};
 };
 
+// Optional producer-local memory for one frozen grammar prefix. Only an
+// order is exported to the search. No price in this table enters a proof.
+struct topology_obligation_priority {
+  static constexpr size_t capacity = 32;
+  struct observation {
+    uint64_t present{}, omitted{}, cost{};
+    bool feedback{};
+  };
+  observation last[capacity]{};
+  uint64_t seed{}, work{}, probe_updates{}, receipt_updates{}, rounds{}, ranked{}, feedback{}, moved{};
+  uint64_t competitive{}, reordered{}, first_target{};
+  size_t count{}, first_count{};
+  uint64_t first_order[capacity]{}, first_before[capacity]{}, first_tiers[capacity]{};
+  uint64_t first_scores[capacity]{}, first_costs[capacity]{};
+  uint64_t first_present[capacity]{}, first_omitted[capacity]{};
+  bool shuffle{};
+};
+
 struct topology_reprice_limits {
   size_t rounds = 4;
   size_t pairs = 1800;
@@ -107,6 +125,8 @@ struct topology_reprice_limits {
   bool networks = true;
   bool automatic_search{};
   size_t priority_masks{}; // Optional prefix of candidate_masks, ahead of the selected-bank candidates.
+  topology_obligation_priority* obligations{}; // Stable, distinct grammar masks only.
+  bool advisory_probe{};
 };
 
 struct topology_reprice_network {

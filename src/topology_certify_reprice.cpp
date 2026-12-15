@@ -647,7 +647,9 @@ class reprice_model {
   bool apply_network_floor(const priced_group&, uint64_t) noexcept;
   bool price(const topology_reprice_scope&, uint64_t&, bool palettes, bool deep_model) noexcept;
   bool price_arm(const uint64_t*, bool present, uint64_t&, bool deep) noexcept;
-  bool test_candidates(size_t, bool deep, bool& admitted, bool& exhausted) noexcept;
+  bool test_candidates(size_t, bool deep, bool& admitted, bool& exhausted,
+                       topology_obligation_priority* = nullptr, bool advisory = false) noexcept;
+  bool order_obligations(topology_obligation_priority&) noexcept;
   bool rank_scaffold_candidates(const topology_reprice_scope&) noexcept;
   bool nominate_residual_candidates(const topology_reprice_scope&, size_t limit) noexcept;
   bool order_candidates() noexcept;
@@ -1728,7 +1730,8 @@ bool reprice_model::price_arm(const uint64_t* mask, bool present, uint64_t& lowe
   return complete;
 }
 
-bool reprice_model::test_candidates(size_t pair_cap, bool deep, bool& admitted, bool& exhausted) noexcept {
+bool reprice_model::test_candidates(size_t pair_cap, bool deep, bool& admitted, bool& exhausted,
+                                    topology_obligation_priority* obligations, bool advisory) noexcept {
   const auto stride = result_.words;
   admitted = false;
   exhausted = true;
@@ -1743,8 +1746,15 @@ bool reprice_model::test_candidates(size_t pair_cap, bool deep, bool& admitted, 
       exhausted = false;
       return true;
     }
+    const bool observe = obligations && i < obligations->count;
+    if (observe) {
+      if (!work_.take(2)) return false;
+      obligations->work += 2;
+    }
+    const auto start = work_.used;
     uint64_t yes{}, no{};
     if (!price_arm(cut, true, yes, deep) || !price_arm(cut, false, no, deep)) return false;
+    const auto cost = work_.used - start;
     if (!work_.take()) return false;
     if (result_.cases.size() == result_.cases.capacity()) {
       const auto count = result_.cases.size();
@@ -1768,6 +1778,15 @@ bool reprice_model::test_candidates(size_t pair_cap, bool deep, bool& admitted, 
     if (automatic_) {
       probes_[i].weaker = yes < no ? yes : no;
       probes_[i].stronger = yes < no ? no : yes;
+    }
+    if (observe) {
+      // Only a completed pair can replace a prediction. These prices can
+      // belong to different scopes and cutoffs, so never reuse them as facts.
+      const auto ceiling = in_.cutoff + 1;
+      obligations->last[i] = {yes < ceiling ? yes : ceiling, no < ceiling ? no : ceiling,
+                              cost ? cost : 1, !advisory};
+      if (advisory) ++obligations->probe_updates;
+      else ++obligations->receipt_updates;
     }
     ++result_.checks;
     admitted |= decision != topology_reprice_admission::neither;
@@ -1913,6 +1932,102 @@ bool reprice_model::order_candidates() noexcept {
                                                                this, {&work_, charge_swap});
 }
 
+// The mask bank and receipt offsets stay fixed. Only exchange measured
+// grammar candidates of equal residual priority and predicted scaffold
+// width. Unmeasured, already decided and non-grammar positions stay put.
+bool reprice_model::order_obligations(topology_obligation_priority& stats) noexcept {
+  const auto n = stats.count;
+  if (!n) return true;
+  const auto start = work_.used;
+  struct account {
+    uint64_t& total;
+    const topology_bound_meter& work;
+    uint64_t start;
+    ~account() noexcept { total += work.used - start; }
+  } charge{stats.work, work_, start};
+  // Both arms build the same two priority keys and pay the same bounded
+  // insertion-sort envelope. Scope comparisons are separately metered.
+  if (!work_.take(order_.size()) || !work_.take(16*n + 2*n*n)) return false;
+  struct position { size_t slot{}, tier{}, id{}; };
+  position slots[topology_obligation_priority::capacity]{};
+  uint64_t scores[topology_obligation_priority::capacity]{};
+  uint64_t keys[topology_obligation_priority::capacity]{};
+  const auto hash = [](uint64_t x) noexcept {
+    x = (x^(x>>30))*0xbf58476d1ce4e5b9ULL;
+    x = (x^(x>>27))*0x94d049bb133111ebULL;
+    return x^(x>>31);
+  };
+  const auto slack = [&](uint64_t price) noexcept {
+    return price > in_.cutoff ? 0 : in_.cutoff + 1 - price;
+  };
+  constexpr auto scale = __uint128_t{1} << 20;
+  size_t count{}, tier{}, feedback{};
+  bool competitive{};
+  for (size_t at = 0; at < order_.size(); ++at) {
+    const auto i = size_t(order_[at]);
+    if (i >= n || !stats.last[i].cost) continue;
+    bool present{}, omit{};
+    if (!compare_known_cut(result_.cuts.data() + i * result_.words, scope(), result_.words,
+                           work_, present, omit)) return false;
+    if (!present || !omit) continue;
+    if (count) {
+      const auto& prior = probes_[slots[count-1].id];
+      if (prior.residual != probes_[i].residual || prior.arity != probes_[i].arity) ++tier;
+      else competitive = true;
+    }
+    const auto& row = stats.last[i];
+    const auto p = slack(row.present), q = slack(row.omitted);
+    // Both arms over K can raise the unconditional floor. A single arm
+    // over K can only force a decision in this scope. Value the former
+    // more highly, then divide by the measured work of the last pair.
+    scores[i] = uint64_t(4*scale / (__uint128_t{1}+p+q) +
+                         scale / (__uint128_t{1}+(p < q ? p : q)));
+    keys[i] = hash(stats.seed ^ i);
+    slots[count++] = {at,tier,i};
+    feedback += row.feedback;
+  }
+  const auto earlier = [&](size_t i, size_t j) noexcept {
+    const bool better = __uint128_t{scores[i]}*stats.last[j].cost >
+                        __uint128_t{scores[j]}*stats.last[i].cost;
+    return stats.shuffle ? keys[i] < keys[j] : better;
+  };
+  for (size_t i = 1; i < count; ++i) {
+    const auto id = slots[i].id;
+    size_t at = i;
+    while (at && slots[at-1].tier == slots[i].tier && earlier(id,slots[at-1].id)) {
+      slots[at].id = slots[at-1].id;
+      --at;
+    }
+    slots[at].id = id;
+  }
+  size_t moved{};
+  for (size_t j = 0; j < count; ++j) {
+    const auto [at,group,id] = slots[j];
+    moved += order_[at] != id;
+    if (!stats.rounds) {
+      stats.first_before[j] = order_[at];
+      stats.first_order[j] = id;
+      stats.first_tiers[j] = group;
+      stats.first_scores[j] = scores[id];
+      stats.first_costs[j] = stats.last[id].cost;
+      stats.first_present[j] = stats.last[id].present;
+      stats.first_omitted[j] = stats.last[id].omitted;
+    }
+    order_[at] = id;
+  }
+  if (!stats.rounds) {
+    stats.first_count = count;
+    stats.first_target = in_.cutoff;
+  }
+  ++stats.rounds;
+  stats.ranked += count;
+  stats.feedback += feedback;
+  stats.moved += moved;
+  stats.competitive += competitive;
+  stats.reordered += moved != 0;
+  return true;
+}
+
 bool reprice_model::run_automatic(const topology_reprice_limits& limits) noexcept {
   if (!work_.take(candidate_sites_.size()) || !order_.resize(candidate_sites_.size(), err_) ||
       !probes_.resize(candidate_sites_.size(), err_)) return false;
@@ -1948,6 +2063,7 @@ bool reprice_model::run_automatic(const topology_reprice_limits& limits) noexcep
     if (!nominate_residual_candidates(current, residual_limit)) return false;
     if (round >= 2 && !rank_scaffold_candidates(current)) return false;
     if ((round || !residual_ranges_.empty()) && !order_candidates()) return false;
+    if (limits.obligations && !limits.advisory_probe && !order_obligations(*limits.obligations)) return false;
     bool admitted{}, exhausted{};
     const auto global = work_.limit;
     const auto remaining = global - work_.used;
@@ -1956,7 +2072,8 @@ bool reprice_model::run_automatic(const topology_reprice_limits& limits) noexcep
     const auto portion = round < 2 ? remaining / 3 : remaining / 2;
     const auto sliced = round + 1 < limits.rounds && portion < remaining;
     if (sliced) work_.limit = work_.used + portion;
-    const auto tested = test_candidates(limits.pairs, deep, admitted, exhausted);
+    const auto tested = test_candidates(limits.pairs, deep, admitted, exhausted,
+                                        limits.obligations, limits.advisory_probe);
     work_.limit = global;
     bool clipped = false;
     if (!tested) {
@@ -2309,6 +2426,8 @@ bool prove_topology_reprice(const topology_reprice_input& in, const topology_rep
                             memory_budget& memory, topology_bound_meter& work,
                             topology_reprice_result& result, error& err) noexcept {
   if (in.cutoff == UINT64_MAX || in.original.leaves >= SIZE_MAX || limits.priority_masks > in.mask_count ||
+      (limits.obligations && (limits.obligations->count > topology_obligation_priority::capacity ||
+                              limits.obligations->count > in.mask_count)) ||
       (in.block_count && !in.blocks) || (in.candidate_count && !in.candidate_sites) ||
       (in.mask_count && !in.candidate_masks) || (in.selection_count && (!in.bank || !in.selection)) ||
       (in.network_hint_count && !in.network_hints) ||

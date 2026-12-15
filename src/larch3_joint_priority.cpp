@@ -265,11 +265,22 @@ bool select_proof_priority(const graph& source, const joint_proof_request& req,
   return true;
 }
 
+const char* proof_priority_name(proof_priority mode) noexcept {
+  switch (mode) {
+    case proof_priority::normal: return "normal";
+    case proof_priority::changed: return "changed";
+    case proof_priority::shuffle: return "shuffle";
+    case proof_priority::obligation: return "obligation";
+    case proof_priority::obligation_shuffle: return "obligation-shuffle";
+  }
+  return "unknown";
+}
+
 void proof_priority_fields(ogi::io::json_writer& j, const joint_proof_request& req,
                            const joint_proof_result& result) noexcept {
   if (req.priority == proof_priority::normal || !req.grammar || req.receipt) return;
   const auto& s = result.priority;
-  j.key("proof_priority").object().field("mode",req.priority == proof_priority::changed ? "changed" : "shuffle")
+  j.key("proof_priority").object().field("mode",proof_priority_name(req.priority))
    .field("status",s.status).field("seed",req.priority_seed).field("previous_generation",req.previous_generation)
    .field("allowance",s.allowance).field("work",s.work).field("peak_bytes",s.peak_bytes)
    .field("previous_covers",s.previous_covers).field("current_covers",s.current_covers)
@@ -279,6 +290,27 @@ void proof_priority_fields(ogi::io::json_writer& j, const joint_proof_request& r
   for (size_t i = 0; i < s.count; ++i) j.number(s.changed_nodes[i]);
   j.end().key("selected_nodes").array();
   for (size_t i = 0; i < s.count; ++i) j.number(s.selected_nodes[i]);
-  j.end().end();
+  j.end();
+  if (req.priority == proof_priority::obligation || req.priority == proof_priority::obligation_shuffle) {
+    const auto& a = s.obligation;
+    j.key("obligation").object().field("work",a.work).field("probe_updates",a.probe_updates)
+     .field("receipt_updates",a.receipt_updates).field("rounds",a.rounds).field("ranked",a.ranked)
+     .field("feedback",a.feedback).field("moved",a.moved).field("competitive",a.competitive)
+     .field("reordered",a.reordered).field("first_target",a.first_target);
+    const auto list = [&](const char* name, const uint64_t* values) noexcept {
+      j.key(name).array();
+      for (size_t i = 0; i < a.first_count; ++i) j.number(values[i]);
+      j.end();
+    };
+    list("first_before",a.first_before);
+    list("first_order",a.first_order);
+    list("first_tiers",a.first_tiers);
+    list("first_scores",a.first_scores);
+    list("first_costs",a.first_costs);
+    list("first_present",a.first_present);
+    list("first_omitted",a.first_omitted);
+    j.end();
+  }
+  j.end();
 }
 } // namespace matsen::larch3

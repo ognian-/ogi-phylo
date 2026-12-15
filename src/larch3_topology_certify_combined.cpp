@@ -191,8 +191,10 @@ bool probe_grammar_cuts(topology_bound_input input, uint64_t target, topology_gr
   topology_reprice_input request{input, target};
   request.candidate_masks = trace.masks.data();
   request.mask_count = trace.offered.size();
+  if (trace.obligations) trace.obligations->count = trace.offered.size();
   const topology_reprice_limits limits{.rounds = 1, .pairs = request.mask_count,
-      .cuts = request.mask_count, .palettes = false, .networks = false, .automatic_search = true};
+      .cuts = request.mask_count, .palettes = false, .networks = false, .automatic_search = true,
+      .obligations = trace.obligations, .advisory_probe = true};
   return prove_topology_reprice(request, limits, memory, work, trace.probe, err);
 }
 
@@ -448,7 +450,11 @@ bool price_certification_cutoff(topology_bound_input input, const certification_
   }
   topology_reprice_limits limits{};
   limits.automatic_search = !plan.version || plan.discover;
-  if (state.grammar) limits.priority_masks = state.grammar->offered.size();
+  if (state.grammar) {
+    limits.priority_masks = state.grammar->offered.size();
+    limits.obligations = state.grammar->obligations;
+    if (limits.obligations) limits.obligations->count = limits.priority_masks;
+  }
   if (limits.automatic_search) {
     limits.rounds = 6;
     limits.pairs = 3000;

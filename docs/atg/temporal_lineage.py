@@ -1,4 +1,4 @@
-"""Export one shared `joint` run with --temporal, --retain or --route.
+"""Export a shared joint run with temporal, retention, routing or proof scheduling.
 
     python3 docs/atg/temporal_lineage.py RUN --out NEW_DIR [--replay FILE]
 
@@ -52,6 +52,10 @@ With --access-work, access.tsv records the per-stage paid quote, including
 incomplete observations. Each completed trace uses its own local mark IDs.
 Only the selected post-request tree can be offered for admission. Proof
 priorities are recorded separately from verified gains in priorities.tsv.
+With obligation scheduling, obligations.tsv reports work already included
+in production. In first_queue.tsv, before is the old cut at this position.
+Tier, score, cost and measured prices describe the new cut. Lifetime proof
+allowances and cumulative charges appear in events.tsv when enabled.
 
 With --rank-work, rank.tsv records each paid probe and its 48 inputs.
 Join on run and route to the signed cells in rank_matrix.tsv. Probe
@@ -210,8 +214,29 @@ def table_writer(stack, folder, run_id, settings):
     folder.mkdir()
     retain, focus = settings.get("retain"), settings.get("retain_focus")
     schema = FOCUS_TABLES if focus else RETAIN_TABLES if retain else TABLES
+    schema = dict(schema)
+    if "proof_total_work" in settings or "verify_total_work" in settings:
+        schema["runs"] += """ proof_total_work verify_total_work fresh_proof_work
+            fresh_verify_work proof_skips"""
+        schema["events"] += """ proof_allowance guide_allowance verify_allowance
+            fresh_proof_work fresh_verify_work"""
+        if settings.get("proof_reserve"):
+            schema["runs"] += " proof_reserve proof_deferrals"
+            schema["events"] += " production_reserve verification_reserve"
+    if "proof_priority" in settings:
+        schema["runs"] += " proof_priority"
+        schema["priorities"] = """seq dir snapshot previous_snapshot mode status
+            seed previous_generation allowance work peak_bytes previous_covers
+            current_covers added removed eligible count nominated changed_nominated
+            probe_cases receipt_cases verified lower_gain upper_gain"""
+        if settings["proof_priority"] in ("obligation", "obligation-shuffle"):
+            schema["obligations"] = """seq dir snapshot mode status verified work
+                probe_updates receipt_updates rounds ranked feedback moved competitive
+                reordered first_target"""
+            schema["first_queue"] = (
+                """seq dir position before cut tier score cost present omitted"""
+            )
     if "route" in settings:
-        schema = dict(schema)
         schema["runs"] += """ route route_model route_work_limit routes route_work
             route_remaining decision_work uphill_calls uphill_work exchange_calls exchange_work
             uphill uphill_panel uphill_order uphill_source uphill_trials uphill_close"""
@@ -232,12 +257,6 @@ def table_writer(stack, folder, run_id, settings):
                 roots marks newly a0 a1 a2 selected products rows peak_bytes grammar_work
                 identity_work screen_work chart_work quote_work repair_work publication_work trace"""
             schema["snapshots"] += " access"
-        if "proof_priority" in settings:
-            schema["runs"] += " proof_priority"
-            schema["priorities"] = """seq dir snapshot previous_snapshot mode status
-                seed previous_generation allowance work peak_bytes previous_covers
-                current_covers added removed eligible count nominated changed_nominated
-                probe_cases receipt_cases verified lower_gain upper_gain"""
         schema["calls"] += """ route allowance producer complete admitted panel
             panel_work price_work seed_work rank_work layout_work
             anchor debit gain closure_stop closure_selected closure_total closure_work"""
@@ -2312,8 +2331,14 @@ def extract(run, result, receipt, emit):
     retained = Retention(settings, emit) if settings.get("retain") else None
     routed = RouteBudget(settings, emit) if "route" in settings else None
     require(
-        temporal is True or retained is not None or routed is not None,
-        "expected --temporal, --retain or --route",
+        temporal is True
+        or retained is not None
+        or routed is not None
+        or any(
+            k in settings
+            for k in ("proof_priority", "proof_total_work", "verify_total_work")
+        ),
+        "expected a temporal, retention, routing or proof scheduling run",
     )
     pins = replay.identity(result)
     final = result["best_checked"]
@@ -2370,6 +2395,47 @@ def extract(run, result, receipt, emit):
                     "inconsistent proof priority",
                 )
                 emit("priorities", {**e, **q})
+                if q["mode"] in ("obligation", "obligation-shuffle"):
+                    a = q["obligation"]
+                    require(
+                        a["reordered"] <= a["competitive"] <= a["rounds"]
+                        and a["moved"] <= a["ranked"]
+                        and a["feedback"] <= a["ranked"]
+                        and a["work"] <= e["work"],
+                        "inconsistent obligation schedule",
+                    )
+                    emit("obligations", {**e, **q, **a})
+                    fields = (
+                        "before",
+                        "order",
+                        "tiers",
+                        "scores",
+                        "costs",
+                        "present",
+                        "omitted",
+                    )
+                    queue = [a["first_" + f] for f in fields]
+                    require(
+                        sorted(queue[0]) == sorted(queue[1])
+                        and len(set(queue[0])) == len(queue[0]) <= a["ranked"]
+                        and all(len(col) == len(queue[0]) for col in queue)
+                        and all(c > 0 for c in queue[4]),
+                        "inconsistent obligation queue",
+                    )
+                    keys = (
+                        "before",
+                        "cut",
+                        "tier",
+                        "score",
+                        "cost",
+                        "present",
+                        "omitted",
+                    )
+                    for i, row in enumerate(zip(*queue)):
+                        emit(
+                            "first_queue",
+                            dict(zip(keys, row), seq=seq, dir=e["dir"], position=i),
+                        )
             elif event == "profile":
                 require(
                     replay.identity(e) == pins and e["index"] == len(profiles),

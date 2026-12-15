@@ -3,6 +3,8 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**Proof allocation and temporal prediction** · [Lifetime budgets, final replay and cutoff scheduling](NATIVE-OBLIGATION.md) · [Optimizer comparisons, d1–d10 proofs and held predictions](obligation_results.md) · [Overlapping contact construction](overlap_trials.md)
+
 **Grammar access and directed discovery** · [Native P0, P1, P3 and initial P5](NATIVE-DIRECTED.md) · [Timing, discovery and proof experiments](directed_results.md)
 
 **Delayed search and neutral contacts** · [Native schedules, repeated measurements and selective gate](NATIVE-WAIT.md) · [Fresh evaluation](wait_results.md) · [When earlier gains expire](wait_watch.md) · [Neutral panels and rotating triple checks](wait_oracle.md) · [Historical applications](wait_frozen.md)

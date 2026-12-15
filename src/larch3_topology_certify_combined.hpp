@@ -33,6 +33,7 @@ struct topology_grammar_pricing {
   buffer<nomination> offered;
   buffer<uint64_t> masks;
   topology_certify_detail::topology_reprice_result probe;
+  topology_certify_detail::topology_obligation_priority* obligations{};
 
   explicit topology_grammar_pricing(memory_budget& m) noexcept
       : offered{m, true}, masks{m, true}, probe{m} {}
