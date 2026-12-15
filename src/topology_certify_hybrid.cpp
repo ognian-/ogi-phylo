@@ -1,94 +1,76 @@
 #include "topology_certify_hybrid_dp.hpp"
-#include "topology_certify_hybrid_rows.hpp"
+#include "topology_certify_wide_recipe.hpp"
 #include "topology_certify_verify_internal.hpp"
 
 namespace matsen::larch3::topology_receipt_detail {
+
+bool wide_recipe::pairs(string_view text, bool rounding, size_t offset, topology_bound_meter& work, error& err) noexcept {
+  // Comma-separated block:tip or row:multiplier pairs. Charge a single
+  // linear scan, including invalid or excessively long decimal fields.
+  if (!work.take(text.size())) return false;
+  while (!text.empty()) {
+    if (!work.take()) return false;
+    const auto end = text.find(',');
+    const auto pair = text.substr(0,end);
+    const auto colon = pair.find(':');
+    uint64_t a{}, b{};
+    if (colon == string_view::npos ||
+        !ogi::parse_decimal_u64(pair.substr(0,colon),a) ||
+        !ogi::parse_decimal_u64(pair.substr(colon+1),b))
+      return fail(err,errc::malformed,offset,"invalid mixed capacity pair");
+    if (rounding) {
+      if (a >= primitives.size())
+        return fail(err,errc::malformed,offset,"integer cut requires a primitive ordinal");
+      if (!inputs.push({size_t(a),b},err)) return false;
+    } else if (!labels.push({a,b},err)) return false;
+    if (end == string_view::npos) break;
+    text = text.substr(end+1);
+    if (text.empty()) return fail(err,errc::malformed,offset,"trailing mixed capacity separator");
+  }
+  return true;
+}
+
+bool wide_recipe::decode(const frame& proof, memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
+  fields row{memory};
+  for (const auto& item : proof.rows) {
+    if (!work.take()) return false;
+    if (item.kind != row_kind::hybrid) continue;
+    uint64_t index{}, n{}, d{};
+    if (!row.parse(item.payload,item.offset,work,err) || !row.number("index",index,err) ||
+        !row.number("n",n,err) || !row.number("d",d,err)) return false;
+    const auto kind = row.find("kind");
+    const auto terms = row.find("terms");
+    const bool many = kind == "m" || kind == "g";
+    if (row.entries.size() != (many ? 6u : 5u) || many != !terms.empty() ||
+        !d || (!n && (d != 1 || kind == "g")))
+      return fail(err,errc::malformed,item.offset,"invalid mixed inequality fields");
+    const auto ordinal = primitives.size()+cuts.size();
+    if (n && !selection.push({ordinal,{n,d}},err)) return false;
+    if (kind == "g") {
+      const auto start = inputs.size();
+      if (!pairs(terms,true,item.offset,work,err) ||
+          !cuts.push({start,inputs.size()-start,index},err)) return false;
+      continue;
+    }
+    if (!cuts.empty()) return fail(err,errc::malformed,item.offset,"primitive follows an integer cut");
+    hybrid_primitive primitive{};
+    primitive.index = index;
+    if (kind == "w") primitive.kind = hybrid_kind::weight;
+    else if (kind == "c") primitive.kind = hybrid_kind::clause;
+    else if (kind == "b") primitive.kind = hybrid_kind::bridge;
+    else if (kind == "m") {
+      primitive.kind = hybrid_kind::incidence;
+      primitive.first = labels.size();
+      if (!pairs(terms,false,item.offset,work,err)) return false;
+      primitive.count = labels.size()-primitive.first;
+    } else return fail(err,errc::malformed,item.offset,"unknown mixed inequality kind");
+    if (!primitives.push(primitive,err)) return false;
+  }
+  return (!primitives.empty() && !selection.empty()) ||
+      fail(err,errc::malformed,0,"empty mixed capacity proof");
+}
+
 namespace {
-
-// A version 5 frame carries a flat list of primitive inequalities followed
-// by integer cuts. A cut references only primitive ordinals. Keeping its
-// inputs in this same list avoids a second, less constrained row decoder.
-struct cut {
-  size_t first{}, count{};
-  uint64_t divisor{};
-};
-
-struct recipe {
-  buffer<hybrid_primitive> primitives;
-  buffer<hybrid_label> labels;
-  buffer<cut> cuts;
-  buffer<hybrid_multiplier> inputs;
-  buffer<topology_weight_selection> selection;
-
-  explicit recipe(memory_budget& m) noexcept :
-      primitives{m,true}, labels{m,true}, cuts{m,true}, inputs{m,true}, selection{m,true} {}
-
-  bool pairs(string_view text, bool rounding, size_t offset, topology_bound_meter& work, error& err) noexcept {
-    // Comma-separated block:tip or row:multiplier pairs. Charge a single
-    // linear scan, including invalid or excessively long decimal fields.
-    if (!work.take(text.size())) return false;
-    while (!text.empty()) {
-      if (!work.take()) return false;
-      const auto end = text.find(',');
-      const auto pair = text.substr(0,end);
-      const auto colon = pair.find(':');
-      uint64_t a{}, b{};
-      if (colon == string_view::npos ||
-          !ogi::parse_decimal_u64(pair.substr(0,colon),a) ||
-          !ogi::parse_decimal_u64(pair.substr(colon+1),b))
-        return fail(err,errc::malformed,offset,"invalid mixed capacity pair");
-      if (rounding) {
-        if (a >= primitives.size())
-          return fail(err,errc::malformed,offset,"integer cut requires a primitive ordinal");
-        if (!inputs.push({size_t(a),b},err)) return false;
-      } else if (!labels.push({a,b},err)) return false;
-      if (end == string_view::npos) break;
-      text = text.substr(end+1);
-      if (text.empty()) return fail(err,errc::malformed,offset,"trailing mixed capacity separator");
-    }
-    return true;
-  }
-
-  bool decode(const frame& proof, memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
-    fields row{memory};
-    for (const auto& item : proof.rows) {
-      if (!work.take()) return false;
-      if (item.kind != row_kind::hybrid) continue;
-      uint64_t index{}, n{}, d{};
-      if (!row.parse(item.payload,item.offset,work,err) || !row.number("index",index,err) ||
-          !row.number("n",n,err) || !row.number("d",d,err)) return false;
-      const auto kind = row.find("kind");
-      const auto terms = row.find("terms");
-      const bool many = kind == "m" || kind == "g";
-      if (row.entries.size() != (many ? 6u : 5u) || many != !terms.empty() ||
-          !d || (!n && (d != 1 || kind == "g")))
-        return fail(err,errc::malformed,item.offset,"invalid mixed inequality fields");
-      const auto ordinal = primitives.size()+cuts.size();
-      if (n && !selection.push({ordinal,{n,d}},err)) return false;
-      if (kind == "g") {
-        const auto start = inputs.size();
-        if (!pairs(terms,true,item.offset,work,err) ||
-            !cuts.push({start,inputs.size()-start,index},err)) return false;
-        continue;
-      }
-      if (!cuts.empty()) return fail(err,errc::malformed,item.offset,"primitive follows an integer cut");
-      hybrid_primitive primitive{};
-      primitive.index = index;
-      if (kind == "w") primitive.kind = hybrid_kind::weight;
-      else if (kind == "c") primitive.kind = hybrid_kind::clause;
-      else if (kind == "b") primitive.kind = hybrid_kind::bridge;
-      else if (kind == "m") {
-        primitive.kind = hybrid_kind::incidence;
-        primitive.first = labels.size();
-        if (!pairs(terms,false,item.offset,work,err)) return false;
-        primitive.count = labels.size()-primitive.first;
-      } else return fail(err,errc::malformed,item.offset,"unknown mixed inequality kind");
-      if (!primitives.push(primitive,err)) return false;
-    }
-    return (!primitives.empty() && !selection.empty()) ||
-        fail(err,errc::malformed,0,"empty mixed capacity proof");
-  }
-};
 
 bool matches(uint64_t a, uint64_t b, uint64_t n, uint64_t d) noexcept {
   if (!b || !d) return false;
@@ -116,7 +98,7 @@ bool check_hybrid(const frame& proof, topology_bound_input input, const structur
     return fail(err,errc::malformed,h.offset,"unsupported mixed residue prime");
   if (!structure.complete || !weighted.complete)
     return fail(err,errc::malformed,h.offset,"incomplete mixed capacity premises");
-  recipe terms{memory};
+  wide_recipe terms{memory};
   hybrid_bank bank{memory};
   if (!terms.decode(proof,memory,work,err) ||
       !build_hybrid_rows(input,structure.bank,weighted.proof.bank,terms.primitives.data(),terms.primitives.size(),

@@ -1,0 +1,27 @@
+#pragma once
+
+#include "topology_certify_verify_internal.hpp"
+#include "topology_certify_widen.hpp"
+
+namespace matsen::larch3::topology_receipt_detail {
+
+struct wide_job {
+  widen_limits limits{};
+  uint64_t rounds{3};
+  buffer<uint8_t> candidate;
+  uint64_t solves{}, iterations{}, pivots{}, converged{}, groups{}, widest{}, seeds{}, pairs{};
+  uint64_t extensions{}, glues{}, doubles{}, circuits{}, duplicates{}, truncated{}, added{}, cuts{};
+  uint64_t primitives{}, selected{}, prime{}, dp_attempts{}, dp_complete{};
+  explicit wide_job(memory_budget& m) noexcept : candidate{m, true} {}
+};
+
+// Replay the source before exposing its premise banks to discovery. Candidate
+// bytes are tentative and must pass ordinary independent verification.
+bool discover_from_receipt(const graph&, const graph*, const char* path, memory_budget&,
+                           topology_bound_meter&, topology_receipt_verification&, wide_job&, error&) noexcept;
+
+bool extend_verified(const frame&, const claim&, topology_bound_input, const topology_structure_bank&,
+                     const topology_weighted_bank&, memory_budget&, topology_bound_meter&, wide_job&,
+                     error&) noexcept;
+
+} // namespace matsen::larch3::topology_receipt_detail

@@ -1,0 +1,303 @@
+#include "topology_certify_wide.hpp"
+#include "topology_certify_hybrid_dp.hpp"
+#include "topology_certify_repack.hpp"
+#include "topology_certify_wide_cuts.hpp"
+#include "topology_certify_wide_write.hpp"
+
+namespace matsen::larch3::topology_receipt_detail {
+namespace {
+
+// Primitives are append-only. Every insertion moves the *ordinals* of old
+// cuts, but never changes any of their primitive ingredients.
+bool shift(buffer<topology_weight_selection>& picks, size_t first, size_t count, topology_bound_meter& work,
+           error& err) noexcept {
+  if (!work.take(picks.size())) return false;
+  for (auto& pick : picks) {
+    if (pick.row < first) continue;
+    if (count > SIZE_MAX - pick.row) return fail(err, errc::overflow, first, "cut ordinal overflows");
+    pick.row += count;
+  }
+  return true;
+}
+
+struct search {
+  topology_bound_input input;
+  const topology_structure_bank& structure;
+  const topology_weighted_bank& weights;
+  memory_budget& memory;
+  topology_bound_meter& work;
+  wide_job& job;
+  error& err;
+  wide_recipe rows{memory};
+  buffer<topology_weight_selection> best{memory, true};
+  hybrid_packing objective{memory};
+  uint64_t lower{}, extra{};
+
+  bool initialize(const frame& proof, const claim& old) noexcept {
+    if ((old.version != 2 && old.version != 3 && old.version != 5) || !old.have_lower ||
+        structure.blocks.empty() || !structure.available)
+      return fail(err, errc::malformed, 0, "widen requires a verified structural v2, v3 or v5 premise");
+    lower = old.lower;
+    if (old.version == 5 && !rows.decode(proof, memory, work, err)) return false;
+    const auto previous = rows.primitives.size();
+    // Start from every checked ordinary inequality. A sparse paid receipt
+    // may omit bridges needed by a projection that has yet to be found.
+    const size_t sizes[]{weights.rows.size(), structure.clauses.size(), structure.blocks.size()};
+    for (size_t k = 0; k < 3; ++k) {
+      buffer<uint8_t> present{memory, true};
+      if (!work.take(sizes[k]) || !present.resize(sizes[k], err) || !work.take(previous)) return false;
+      for (size_t i = 0; i < previous; ++i) {
+        const auto& p = rows.primitives[i];
+        if (p.kind == hybrid_kind(k)) present[p.index] = 1;
+      }
+      if (!work.take(sizes[k])) return false;
+      for (size_t i = 0; i < sizes[k]; ++i) {
+        if (present[i] || (!k && !weights.rows[i].excess.numerator)) continue;
+        if (!rows.primitives.push({hybrid_kind(k), i}, err)) return false;
+      }
+    }
+    return shift(rows.selection, previous, rows.primitives.size() - previous, work, err);
+  }
+
+  // The graph and both premise banks are immutable for this search. Only
+  // materialize the new slice. A cut retains its old coefficient span and
+  // references only primitives already present when it was first checked.
+  // This cache never crosses receipts and the verifier never consults it.
+  bool extend_bank(hybrid_bank& bank, size_t built) noexcept {
+    const auto n = rows.primitives.size();
+    if (built > n || built > bank.rows.size() || n > SIZE_MAX - rows.cuts.size())
+      return fail(err, errc::overflow, built, "invalid incremental bank extent");
+    const auto cuts = bank.rows.size() - built;
+    if (cuts > rows.cuts.size()) return fail(err, errc::invalid_graph, cuts, "lost widening cut");
+    if (n != built) {
+      hybrid_bank fresh{memory};
+      if (!build_hybrid_rows(input, structure, weights, rows.primitives.data() + built, n - built,
+                             rows.labels.data(), rows.labels.size(), memory, work, fresh, err))
+        return false;
+      if (!built)
+        bank = static_cast<hybrid_bank&&>(fresh);
+      else {
+        const auto first = bank.coefficients.size();
+        if (bank.sites != fresh.sites || bank.columns != fresh.columns || bank.base != fresh.base ||
+            fresh.coefficients.size() > SIZE_MAX - first)
+          return fail(err, errc::invalid_graph, built, "widening column layout changed");
+        if (!work.take(n + cuts) || !bank.rows.resize(n + cuts, err)) return false;
+        for (size_t i = cuts; i; --i) bank.rows[n + i - 1] = bank.rows[built + i - 1];
+        for (size_t i = 0; i < fresh.rows.size(); ++i) {
+          auto& r = bank.rows[built + i];
+          r = fresh.rows[i];
+          r.first += first;
+        }
+        if (!work.take(fresh.coefficients.size())) return false;
+        for (const auto& cell : fresh.coefficients)
+          if (!bank.coefficients.push(cell, err)) return false;
+      }
+    }
+    for (size_t i = cuts; i < rows.cuts.size(); ++i) {
+      const auto& cut = rows.cuts[i];
+      if (!work.take() ||
+          !append_hybrid_cut(bank, rows.inputs.data() + cut.first, cut.count, cut.divisor, memory, work, err))
+        return false;
+    }
+    return true;
+  }
+
+  // Include zero-mass ingredients when their parent cut is paid.
+  bool seeds(buffer<hybrid_primitive>& out) noexcept {
+    const auto n = rows.primitives.size();
+    buffer<uint8_t> paid{memory, true};
+    if (!work.take(n) || !paid.resize(n, err)) return false;
+    for (const auto& pick : rows.selection) {
+      if (!work.take()) return false;
+      if (pick.row < n)
+        paid[pick.row] = 1;
+      else {
+        const auto& cut = rows.cuts[pick.row - n];
+        if (!work.take(cut.count)) return false;
+        for (size_t j = 0; j < cut.count; ++j) paid[rows.inputs[cut.first + j].row] = 1;
+      }
+    }
+    if (!work.take(n)) return false;
+    for (size_t i = 0; i < n; ++i)
+      if (paid[i] && rows.primitives[i].kind == hybrid_kind::incidence && !out.push(rows.primitives[i], err))
+        return false;
+    return true;
+  }
+
+  // Emitted labels are in projection order. Use the hash only as an
+  // accelerator and compare the entire ordered label list on a hit.
+  bool merge(const widen_batch& batch) noexcept {
+    if (batch.rows.empty()) return true;
+    const auto n = rows.primitives.size();
+    if (n > SIZE_MAX / 2 || batch.rows.size() > SIZE_MAX / 2 - n)
+      return fail(err, errc::overflow, n, "widening index overflows");
+    buffer<size_t> seen{memory, true};
+    const size_t cap = 2 * (n + batch.rows.size());
+    if (!work.take(cap) || !seen.resize(cap, err)) return false;
+    for (size_t i = 0; i < cap / 2; ++i) {
+      if (!work.take()) return false;
+      auto p = i < n ? rows.primitives[i] : batch.rows[i - n];
+      if (p.kind != hybrid_kind::incidence) continue;
+      const auto* labels = (i < n ? rows.labels : batch.labels).data() + p.first;
+      uint64_t hash = p.index;
+      if (!work.take(p.count)) return false;
+      for (size_t j = 0; j < p.count; ++j)
+        hash = ((hash * 1000003 + labels[j].block) * 1000033) ^ labels[j].tip;
+      size_t k = hash % cap;
+      while (seen[k]) {
+        if (!work.take()) return false;
+        const auto& other = rows.primitives[seen[k] - 1];
+        if (p.index == other.index && p.count == other.count) {
+          size_t j = 0;
+          while (j < p.count) {
+            if (!work.take()) return false;
+            const auto v = rows.labels[other.first + j];
+            if (labels[j].block != v.block || labels[j].tip != v.tip) break;
+            ++j;
+          }
+          if (j == p.count) break;
+        }
+        k = (k + 1) % cap;
+      }
+      if (seen[k]) {
+        if (i >= n) ++job.duplicates;
+        continue;
+      }
+      if (i < n) {
+        seen[k] = i + 1;
+        continue;
+      }
+      p.first = rows.labels.size();
+      if (!work.take(p.count)) return false;
+      for (size_t j = 0; j < p.count; ++j)
+        if (!rows.labels.push(labels[j], err)) return false;
+      if (!rows.primitives.push(p, err)) return false;
+      seen[k] = rows.primitives.size();
+    }
+    const auto delta = rows.primitives.size() - n;
+    job.added += delta;
+    return shift(rows.selection, n, delta, work, err) && shift(best, n, delta, work, err);
+  }
+
+  bool separate(const hybrid_bank& bank, const hybrid_repack& opt, uint64_t pass) noexcept {
+    const auto* prices = opt.dual.data();
+    wide_cuts rounding{memory};
+    if (!propose_wide_cuts(bank, rows.primitives.size(), prices, opt.dual.size(), pass, memory, work,
+                           rounding, err))
+      return false;
+    for (const auto& cut : rounding.cuts) {
+      if (!work.take(cut.count + 1) || !rows.cuts.push({rows.inputs.size(), cut.count, cut.divisor}, err))
+        return false;
+      for (size_t i = 0; i < cut.count; ++i)
+        if (!rows.inputs.push(rounding.terms[cut.first + i], err)) return false;
+      ++job.cuts;
+    }
+    buffer<hybrid_primitive> active{memory, true};
+    widen_batch batch{memory};
+    if (!seeds(active) ||
+        !discover_widen(input, structure, prices, opt.dual.size(), active.data(), active.size(),
+                        rows.labels.data(), rows.labels.size(), job.limits, memory, work, batch, err))
+      return false;
+    job.groups += batch.groups;
+    if (batch.widest > job.widest) job.widest = batch.widest;
+    job.seeds += batch.seeds;
+    job.pairs += batch.pairs;
+    job.extensions += batch.extensions;
+    job.glues += batch.glues;
+    job.doubles += batch.doubles;
+    job.circuits += batch.circuits;
+    job.duplicates += batch.duplicates;
+    job.truncated += batch.truncated;
+    return merge(batch);
+  }
+
+  bool consider(const hybrid_bank& bank, const hybrid_packing& packing) noexcept {
+    unsigned prime{};
+    uint64_t bonus{};
+    const unsigned primes[]{2, 3, 5};
+    for (const auto p : primes) {
+      hybrid_dp_report dp{};
+      ++job.dp_attempts;
+      if (!prove_hybrid_dp(bank, {rows.selection.data(), rows.selection.size()}, packing, p, 4096, memory,
+                           work, dp, err))
+        return false;
+      if (!dp.complete) continue;
+      ++job.dp_complete;
+      if (dp.extra > bonus) {
+        prime = p;
+        bonus = dp.extra;
+      }
+    }
+    uint64_t total{};
+    if (!checked_add(packing.numerator, bonus, total))
+      return fail(err, errc::overflow, 0, "widened packing overflows");
+    const auto floor = total / packing.denominator + uint64_t(total % packing.denominator != 0);
+    // Compare exact integral endpoints first. Prefer the latest equally
+    // strong packing for restarting separation on the next invocation.
+    if (floor < lower) return true;
+    lower = floor;
+    job.prime = prime;
+    extra = bonus;
+    objective.numerator = packing.numerator;
+    objective.denominator = packing.denominator;
+    objective.lower = floor;
+    best.clear();
+    if (!work.take(rows.selection.size())) return false;
+    for (const auto& pick : rows.selection)
+      if (!best.push(pick, err)) return false;
+    return true;
+  }
+
+  bool run(const frame& proof, const claim& old) noexcept {
+    if (!initialize(proof, old)) return false;
+    hybrid_bank bank{memory};
+    size_t built{};
+    for (uint64_t pass = 0;; ++pass) {
+      hybrid_repack opt{memory};
+      if (!extend_bank(bank, built)) return false;
+      job.primitives = built = rows.primitives.size();
+      if (!repack_hybrid(bank, memory, work, opt, err, {rows.selection.data(), rows.selection.size()}))
+        return false;
+      ++job.solves;
+      job.iterations += opt.iterations;
+      job.pivots += opt.pivots;
+      job.converged += opt.converged;
+      rows.selection = static_cast<buffer<topology_weight_selection>&&>(opt.selected);
+      if (opt.available && !consider(bank, opt.packing)) return false;
+      if (pass >= job.rounds || (old.have_upper && lower >= old.upper)) break;
+      const auto before = rows.cuts.size();
+      if (!separate(bank, opt, pass + 1)) return false;
+      if (before == rows.cuts.size() && job.primitives == rows.primitives.size()) break;
+    }
+    if (best.empty()) return true;
+    rows.selection = static_cast<buffer<topology_weight_selection>&&>(best);
+    job.selected = rows.selection.size();
+    return write_widened({this, append}, proof, old, rows, objective, unsigned(job.prime), extra, memory,
+                         work, err);
+  }
+
+  static bool append(void* context, string_view value) noexcept {
+    auto& self = *static_cast<search*>(context);
+    auto& dst = self.job.candidate;
+    if (value.size() > SIZE_MAX - dst.size())
+      return fail(self.err, errc::overflow, 0, "widened receipt size overflows");
+    const auto offset = dst.size(), end = offset + value.size();
+    if (end > dst.capacity()) {
+      const auto next = dst.capacity() <= SIZE_MAX / 2 ? dst.capacity() * 2 : end;
+      if (!self.work.take(offset) || !dst.reserve(next > end ? next : end, self.err)) return false;
+    }
+    if (!dst.resize(end, self.err)) return false;
+    __builtin_memcpy(dst.data() + offset, value.data(), value.size());
+    return true;
+  }
+};
+
+} // namespace
+
+bool extend_verified(const frame& proof, const claim& old, topology_bound_input input,
+                     const topology_structure_bank& structure, const topology_weighted_bank& weights,
+                     memory_budget& memory, topology_bound_meter& work, wide_job& job, error& err) noexcept {
+  return search{input, structure, weights, memory, work, job, err}.run(proof, old);
+}
+
+} // namespace matsen::larch3::topology_receipt_detail

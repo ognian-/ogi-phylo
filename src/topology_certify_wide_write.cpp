@@ -1,0 +1,191 @@
+#include "topology_certify_wide_write.hpp"
+#include "topology_certify_verify_internal.hpp"
+
+#include <ogi/io/text_output.hpp>
+
+namespace matsen::larch3::topology_receipt_detail {
+namespace {
+
+struct retained {
+  topology_weight_fraction mass{};
+  size_t ordinal{}, stamp{};
+  bool needed{};
+};
+
+// Only the masses of selected rows appear in the packed objective. A
+// zero-mass primitive may still be indispensable to a selected integer cut.
+bool compact(const wide_recipe& recipe, buffer<retained>& map, size_t& count, topology_bound_meter& work,
+             error& err) noexcept {
+  const auto n = recipe.primitives.size();
+  if (!n || recipe.selection.empty() || recipe.cuts.size() > SIZE_MAX - n)
+    return fail(err, errc::malformed, n, "invalid widened recipe extent");
+  if (!work.take(n + recipe.cuts.size()) || !map.resize(n + recipe.cuts.size(), err)) return false;
+  for (const auto& pick : recipe.selection) {
+    if (!work.take()) return false;
+    if (pick.row >= map.size() || map[pick.row].mass.numerator || !pick.weight.numerator ||
+        !pick.weight.denominator)
+      return fail(err, errc::malformed, pick.row, "invalid widened row selection");
+    map[pick.row].mass = pick.weight;
+    map[pick.row].needed = true;
+    if (pick.row < n) continue;
+    const auto& cut = recipe.cuts[pick.row - n];
+    if (cut.divisor < 2 || !cut.count || cut.first > recipe.inputs.size() ||
+        cut.count > recipe.inputs.size() - cut.first)
+      return fail(err, errc::malformed, pick.row, "invalid widened cut");
+    for (size_t j = 0; j < cut.count; ++j) {
+      if (!work.take()) return false;
+      const auto& term = recipe.inputs[cut.first + j];
+      if (term.row >= n || !term.multiplier || term.multiplier >= cut.divisor ||
+          map[term.row].stamp == pick.row)
+        return fail(err, errc::malformed, pick.row, "invalid widened primitive multiplier");
+      map[term.row].needed = true;
+      map[term.row].stamp = pick.row;
+    }
+  }
+  count = 0;
+  for (size_t i = 0; i < map.size(); ++i) {
+    if (!work.take()) return false;
+    if (!map[i].needed) continue;
+    map[i].ordinal = count++;
+    if (i >= n) continue;
+    const auto& term = recipe.primitives[i];
+    if (term.kind > hybrid_kind::incidence ||
+        (term.kind == hybrid_kind::incidence && (!term.count || term.first > recipe.labels.size() ||
+                                                 term.count > recipe.labels.size() - term.first)))
+      return fail(err, errc::malformed, i, "invalid widened primitive");
+  }
+  return true;
+}
+
+struct emitter {
+  ogi::io::byte_sink sink;
+  topology_bound_meter& work;
+  error& err;
+
+  bool rejected() noexcept {
+    // A buffered owner may have exhausted the same memory or work meter.
+    if (err.code != errc::none || work.stop != topology_bound_stop::none) return false;
+    return fail(err, errc::io, 0, "writing widened receipt failed");
+  }
+  bool text(string_view s) noexcept { return work.take(s.size()) && (sink.write(s) || rejected()); }
+  bool number(uint64_t value) noexcept {
+    return work.take(20) && (ogi::io::decimal_u64(sink, value) || rejected());
+  }
+  bool field(string_view prefix, uint64_t value) noexcept { return text(prefix) && number(value); }
+  bool fraction(string_view n, string_view d, uint64_t a, uint64_t b) noexcept {
+    // v5 checks the reduced fraction, including 0/1 when no residue is claimed.
+    auto x = a, y = b;
+    while (y) {
+      if (!work.take()) return false;
+      const auto t = x % y;
+      x = y;
+      y = t;
+    }
+    return field(n, a / x) && field(d, b / x);
+  }
+  bool pair(size_t j, uint64_t key, uint64_t value) noexcept {
+    return text(j ? "," : " terms=") && number(key) && text(":") && number(value);
+  }
+  bool rows(const wide_recipe& recipe, const buffer<retained>& map) noexcept {
+    constexpr const char* kinds[]{"w", "c", "b", "m"};
+    const auto n = recipe.primitives.size();
+    for (size_t i = 0; i < map.size(); ++i) {
+      if (!work.take()) return false;
+      const auto& info = map[i];
+      if (!info.needed) continue;
+      const auto kind = i < n ? kinds[size_t(recipe.primitives[i].kind)] : "g";
+      const auto index = i < n ? recipe.primitives[i].index : recipe.cuts[i - n].divisor;
+      if (!field("topology_certify_hybrid S ordinal=", info.ordinal) || !text(" kind=") || !text(kind) ||
+          !field(" index=", index) || !field(" n=", info.mass.numerator) ||
+          !field(" d=", info.mass.denominator))
+        return false;
+      if (i >= n) {
+        const auto& cut = recipe.cuts[i - n];
+        for (size_t j = 0; j < cut.count; ++j) {
+          const auto& in = recipe.inputs[cut.first + j];
+          if (!pair(j, map[in.row].ordinal, in.multiplier)) return false;
+        }
+      } else if (recipe.primitives[i].kind == hybrid_kind::incidence) {
+        const auto& term = recipe.primitives[i];
+        for (size_t j = 0; j < term.count; ++j) {
+          const auto& label = recipe.labels[term.first + j];
+          if (!pair(j, label.block, label.tip)) return false;
+        }
+      }
+      if (!text("\n")) return false;
+    }
+    return true;
+  }
+};
+
+} // namespace
+
+bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old, const wide_recipe& recipe,
+                   const hybrid_packing& packing, unsigned prime, uint64_t extra, memory_budget& memory,
+                   topology_bound_meter& work, error& err) noexcept {
+  if (!sink) return fail(err, errc::io, 0, "missing widened receipt sink");
+  if ((old.version != 2 && old.version != 3 && old.version != 5) || !old.have_lower ||
+      !proof.counts[size_t(row_kind::structure)][0] || !packing.denominator ||
+      (prime ? prime != 2 && prime != 3 && prime != 5 : extra != 0))
+    return fail(err, errc::malformed, 0, "invalid widened receipt premises");
+
+  const auto& h = proof.header;
+  uint64_t prior = old.lower, seal{}, total{};
+  // On a replacement, cutoff rows still refer to the original unmixed
+  // floor. The old hybrid endpoint cannot survive removal of its recipe.
+  for (const auto& entry : h.entries)
+    if (!work.take(2) || !work.take(entry.value.size())) return false;
+  if (!h.number("work", seal, err) || (old.version == 5 && !h.number("hybrid_prior", prior, err)))
+    return false;
+  if (!checked_add(packing.numerator, extra, total))
+    return fail(err, errc::overflow, 0, "widened endpoint overflows");
+  const auto mixed = total / packing.denominator + uint64_t(total % packing.denominator != 0);
+  const auto lower = mixed > prior ? mixed : prior;
+  if (prior < old.base || prior > old.lower || (old.have_upper && lower > old.upper))
+    return fail(err, errc::malformed, 0, "widened receipt contradicts existing interval");
+  const bool exact = old.have_upper && lower == old.upper;
+  buffer<retained> map{memory, true};
+  size_t count{};
+  if (!compact(recipe, map, count, work, err)) return false;
+
+  emitter out{sink, work, err};
+  if (!out.text("topology_certify S")) return false;
+  for (const auto& entry : h.entries) {
+    if (!work.take()) return false;
+    const auto k = entry.key;
+    if (k == "proof_version" || k == "lower_bound" || k == "gap" || k == "globally_optimal" ||
+        k == "status" || k.starts_with("hybrid_") ||
+        (old.version == 2 &&
+         (k == "complement_components_rows" || k == "complement_component_rows" || k == "continuation_rows")))
+      continue;
+    if (!out.text(" ") || !out.text(k) || !out.text("=") || !out.text(entry.value)) return false;
+  }
+  if (old.version == 2 &&
+      !out.text(" complement_components_rows=0 complement_component_rows=0 continuation_rows=0"))
+    return false;
+  if (!out.text(" proof_version=5") || !out.text(exact ? " status=optimal" : " status=bounded") ||
+      !out.field(" lower_bound=", lower) || !out.field(" gap=", old.have_upper ? old.upper - lower : 0) ||
+      !out.field(" globally_optimal=", exact) || !out.field(" hybrid_prior=", prior) ||
+      !out.field(" hybrid_rows=", count) || !out.field(" hybrid_prime=", prime) ||
+      !out.field(" hybrid_lower=", mixed) ||
+      !out.fraction(" hybrid_numerator=", " hybrid_denominator=", packing.numerator, packing.denominator) ||
+      !out.fraction(" hybrid_extra_numerator=", " hybrid_extra_denominator=", extra, packing.denominator) ||
+      !out.text("\n"))
+    return false;
+
+  for (const auto& row : proof.rows) {
+    if (!work.take()) return false;
+    if (row.kind == row_kind::hybrid) continue;
+    // frame::read preserves the whitespace after the source label and
+    // all subsequent fields, including ordinals and coordinate domains.
+    if (size_t(row.kind) >= row_kinds || row.payload.empty() || !blank(row.payload[0]))
+      return fail(err, errc::malformed, row.offset, "invalid widened premise row");
+    if (!out.text("topology_certify_") || !out.text(rules[size_t(row.kind)].suffix) || !out.text(" S") ||
+        !out.text(row.payload) || !out.text("\n"))
+      return false;
+  }
+  return out.rows(recipe, map) && out.field("topology_certify_end S work=", seal) && out.text("\n") &&
+         work.take(0);
+}
+
+} // namespace matsen::larch3::topology_receipt_detail

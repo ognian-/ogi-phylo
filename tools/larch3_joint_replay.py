@@ -2,7 +2,8 @@
 
 Use a trusted Larch3 executable. Only the data files are read from a run.
 Each verification uses a new process and private copies. Ordinary receipts
-use a generated script. G4 receipts use the native joint verifier.
+use a generated script. G4 receipts use the native joint verifier. A quartet
+extension must pass both native checks and contributes one maximum bound.
 Shared snapshots are checked for transport integrity. File hashes alone grant
 no score, chart completion, language inclusion or lower bound.
 """
@@ -28,6 +29,10 @@ READ_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
 COMMIT_NUMBERS = ("epoch", "generation", "total", "ua", "nodes", "edges")
 COMMIT_FILES = ("source.pb", "witness.pb", "trace.jsonl")
 COMMIT_BYTES = 512 << 20
+QUARTET_FORMAT = "g4-quartet-v1"
+G4_FORMATS = ("g4-v1", QUARTET_FORMAT)
+QUARTET_FILE = "quartet.txt"
+QUARTET_BYTES = 8 << 20
 
 
 def require(condition, reason):
@@ -51,6 +56,14 @@ def regular(parent, name):
         os.close(fd)
         raise ValueError(f"{name} must be a regular file")
     return os.fdopen(fd, "rb")
+
+
+def require_absent(parent, name, reason):
+    try:
+        os.stat(name, dir_fd=parent, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    raise ValueError(reason)
 
 
 def stage(parent, path, optional=False, limit=None):
@@ -234,7 +247,19 @@ def records(run):
             require(
                 type(entry["verified"]) is bool, f"invalid verified flag for {name}"
             )
-            g4 = entry.get("format") == "g4-v1"
+            g4 = entry.get("format") in G4_FORMATS
+            quartet = entry.get("format") == QUARTET_FORMAT
+            if quartet:
+                require(
+                    entry["reason"] == "prior"
+                    and entry["method"] == "shape"
+                    and unsigned(entry["version"]) == 1,
+                    f"invalid quartet metadata in {name}",
+                )
+            require(
+                ("quartet_lower" in entry) == (quartet and entry["verified"]),
+                f"inconsistent quartet field in {name}",
+            )
             if g4 and entry.get("reason") == "prior":
                 require(
                     not {"snapshot", "epoch", "generation"}.intersection(entry),
@@ -347,18 +372,12 @@ def provenance(header):
     return identity(header)
 
 
-def replay_g4(folder, entry, pins, options):
-    """G4 v1 is a separate receipt family from topology_verify v1."""
-    name = folder.name
-    require(unsigned(entry["version"]) == 1, f"invalid G4 version in {name}")
-    method = entry["method"]
-    require(method in ("shape", "coverage"), f"invalid G4 method in {name}")
+def joint_verify(folder, options, *command):
     completed = subprocess.run(
         [
             options.larch3,
             "joint",
-            "--verify-g4",
-            ".",
+            *command,
             str(options.work),
             str(options.bytes),
             str(options.millis),
@@ -371,9 +390,41 @@ def replay_g4(folder, entry, pins, options):
     )
     require(
         completed.returncode == 0,
-        f"G4 replay failed in {name}: {completed.stderr[:300]!r}",
+        f"{command[0]} failed in {folder.name}: {completed.stderr[:300]!r}",
     )
-    checked = metadata(completed.stdout)
+    return completed.stdout
+
+
+def replay_quartet(folder, entry, prior, options):
+    raw = joint_verify(folder, options, "--verify-quartet", ".", QUARTET_FILE)
+    # Resource stops can also exit successfully. Require a verified check
+    # of this staged sidecar, never a new certificate from discovery.
+    match = re.fullmatch(
+        rb"quartet status=verified published=0 stop=none((?: [a-z_]+=[0-9]+)+)\n", raw
+    )
+    require(match, f"unresolved quartet replay in {folder.name}")
+    fields = unique(token.split("=") for token in match[1].decode("ascii").split())
+    values = {key: unsigned(int(value)) for key, value in fields.items()}
+    quartet = unsigned(entry["quartet_lower"])
+    require(
+        values["prior"] == prior
+        and values["quartet"] == quartet
+        and values["lower"] == max(prior, quartet)
+        and 4 <= values["tips"] <= 7
+        and values["denominator"] > 0
+        and values["candidate_bytes"] == (folder / QUARTET_FILE).stat().st_size,
+        f"inconsistent quartet replay in {folder.name}",
+    )
+    return values["lower"]
+
+
+def replay_g4(folder, entry, pins, options):
+    """G4 v1 is a separate receipt family from topology_verify v1."""
+    name = folder.name
+    require(unsigned(entry["version"]) == 1, f"invalid G4 version in {name}")
+    method = entry["method"]
+    require(method in ("shape", "coverage"), f"invalid G4 method in {name}")
+    checked = metadata(joint_verify(folder, options, "--verify-g4", "."))
     require(
         checked["format"] == "g4-v1" and checked["method"] == method,
         f"{name} disagrees with the G4 ledger method",
@@ -389,7 +440,10 @@ def replay_g4(folder, entry, pins, options):
             upper == lower and ua is not None and ua <= upper,
             f"missing or inconsistent G4 coverage attainment in {name}",
         )
-    result = {"format": "g4-v1", "method": method, "proof_version": 1}
+    result = {"format": entry["format"], "method": method, "proof_version": 1}
+    if entry["format"] == QUARTET_FORMAT:
+        checked["lower_bound"] = replay_quartet(folder, entry, lower, options)
+        result.update(prior_lower=lower, quartet_lower=entry["quartet_lower"])
     for key in ("lower_bound", "upper_bound", "actual_ua"):
         require(
             score(entry[key]) == checked[key], f"{name} differs from the ledger's {key}"
@@ -402,7 +456,7 @@ def replay_proof(run, name, entry, pins, options, snapshot=None):
     with directory(name, run) as owner, tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp) / name
         folder.mkdir()
-        g4 = entry.get("format") == "g4-v1"
+        g4 = entry.get("format") in G4_FORMATS
         source = stage(owner, folder / "source.pb", limit=COMMIT_BYTES if g4 else None)
         if snapshot:
             require(
@@ -410,12 +464,8 @@ def replay_proof(run, name, entry, pins, options, snapshot=None):
                 f"{name} source differs from its grammar snapshot",
             )
         if g4:
-            try:
-                os.stat("witness.pb", dir_fd=owner, follow_symlinks=False)
-            except FileNotFoundError:
-                witness = None
-            else:
-                raise ValueError(f"unexpected G4 witness in {name}")
+            require_absent(owner, "witness.pb", f"unexpected G4 witness in {name}")
+            witness = None
         else:
             witness = stage(owner, folder / "witness.pb", optional=True)
         proof = stage(owner, folder / "proof.txt", limit=16384 if g4 else None)
@@ -425,6 +475,12 @@ def replay_proof(run, name, entry, pins, options, snapshot=None):
             "witness_file_sha256": witness,
             "proof_sha256": proof,
         }
+        if entry.get("format") == QUARTET_FORMAT:
+            details["quartet_sha256"] = stage(
+                owner, folder / QUARTET_FILE, limit=QUARTET_BYTES
+            )
+        else:
+            require_absent(owner, QUARTET_FILE, f"unexpected quartet in {name}")
         if snapshot:
             details["snapshot"] = snapshot["snapshot"]
             details["commit_sha256"] = snapshot["commit_sha256"]

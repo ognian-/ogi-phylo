@@ -817,6 +817,74 @@ prints JSON and exits 0.
 build/larch3 joint --verify-g4 bundles/proof-000001 1000000000 1073741824 60000
 ```
 
+### Extend a verified certificate
+
+The two discovery commands below are optional. Both read an existing
+certificate, build a candidate with finite work, byte and millisecond
+limits, then recheck its serialized bytes before publishing to a **new**
+file. Use `status=verified` and `published=1` to recognize a new file.
+A resource stop can exit successfully with `status=unresolved` and no
+file. Keep the original proof.
+
+**Extend a structural projection.** Start from an ordinary v2, v3 or v5
+receipt named `S` with structural blocks. This example assumes that the
+source itself supplies the upper witness.
+
+```sh
+mkdir wider
+cp original/source.pb wider/source.pb
+build/larch3 joint --widen wider/source.pb original/proof.txt wider/proof.txt \
+  16 24000 5 120000000000 4294967296 480000
+```
+
+The first three numbers cap the number of blocks per projection (2–16),
+groups examined per pass, and discovery rounds (1–64). The last three
+cap work, bytes and milliseconds for the whole command. If the receipt
+uses a separate witness, also copy `witness.pb` and pass its path as the
+last argument. A weaker attempt can return `status=verified published=0`
+with the old lower bound. A tie may publish a different packing.
+
+A published file is an ordinary v5 receipt. Check it with
+`topology_verify`, import the directory with `joint --prior wider`, or
+supply it as the starting point of another widening call. The numerical
+prices used to choose projections cannot certify an endpoint.
+
+**Link several quartet panels.** Begin with a G4 shape directory. Use a
+fresh copy so that the original ledger remains unchanged. This example
+selects the first seven named tips.
+
+```sh
+mkdir linked
+cp bundles/proof-000001/source.pb bundles/proof-000001/proof.txt linked/
+build/larch3 joint --quartet linked linked/quartet.txt 7 mixed 5000000000 536870912 120000
+build/larch3 joint --verify-quartet linked linked/quartet.txt 5000000000 536870912 120000
+build/larch3 joint --shared-grammar --source founder.pb --out continued --prior-quartet linked
+python3 tools/larch3_joint_replay.py continued --larch3 build/larch3
+```
+
+Choose 4–7 foreground tips by count, or give that many distinct
+zero-based ranks in bytewise name order as a comma-separated argument,
+for example `1,3,7,0` on a source with at least eight names. The order
+in the list determines panel coordinates. Every unprojected observation
+still contributes to the singleton floors.
+
+| Mode | Allowed payments |
+|---|---|
+| `single` | One block per row |
+| `plain` | Also allow one block pair chosen by its guaranteed gain |
+| `pressure` | Also allow one pair chosen by reduced cost |
+| `loose` | All block pairs, no messages |
+| `mixed` | All block pairs and shared-triple messages |
+
+Except in `loose`, the solver can transfer signed prices across panels
+that share a triple. It checks all fifteen rooted shapes per quartet and
+accounts for each block's total payments before rounding. The reported
+`quartet` is the extension alone. The field `lower` takes the larger of
+that result and the input shape proof. Use `--prior-quartet` for directories
+with `quartet.txt`. A ledger entry tagged as plain G4 must omit that file.
+A verified lower bound applies to all topologies. Claiming a global minimum
+also requires an attaining upper bound on the same observations.
+
 ## Prepare a founder
 
 Import an UShER MAT with its reference in the REPL. Both files may be gzip

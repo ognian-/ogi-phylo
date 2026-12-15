@@ -76,6 +76,9 @@ if(NOT LARCH3_PUBLIC_RELEASE)
     src/topology_certify_hybrid_rows.cpp
     src/topology_certify_hybrid_math.cpp
     src/topology_certify_hybrid_dp.cpp
+    src/topology_certify_widen.cpp
+    src/topology_certify_repack.cpp
+    src/topology_certify_wide_cuts.cpp
     src/topology_certify_shells.cpp src/topology_certify_shell_groups.cpp
     src/topology_certify_network.cpp src/topology_certify_network_catalog.cpp src/topology_certify_network_decision.cpp
     src/topology_certify_surplus.cpp src/topology_certify_weighted.cpp src/topology_certify_weighted_plan.cpp
@@ -321,6 +324,10 @@ target_sources(ogi_larch3 PRIVATE src/larch3_score_histogram.cpp)
     src/larch3_coverage.cpp
     src/larch3_shape.cpp
     src/larch3_shape_verify.cpp
+    src/larch3_quartet_prices.cpp
+    src/larch3_quartet_check.cpp
+    src/larch3_quartet_search.cpp
+    src/larch3_quartet_cli.cpp
     src/larch3_joint_snapshot.cpp
     src/larch3_joint_trace.cpp
     src/larch3_plateau.cpp src/larch3_plateau_owner.cpp
@@ -335,6 +342,9 @@ target_sources(ogi_larch3 PRIVATE src/larch3_score_histogram.cpp)
     src/larch3_topology_certify_combined_response.cpp src/topology_certify_plan.cpp
     src/larch3_topology_certify_grammar.cpp src/larch3_topology_certify_response.cpp
     src/topology_certify_hybrid.cpp
+    src/topology_certify_wide.cpp
+    src/topology_certify_wide_write.cpp
+    src/larch3_joint_widen.cpp
     src/topology_certify_verify.cpp src/topology_certify_verify_banks.cpp src/topology_certify_verify_cutoff.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_native_chart_context.cpp src/larch3_native_chart_context_grammar.cpp src/larch3_native_chart_context_response.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_native_chart_portfolio.cpp src/larch3_native_chart_portfolio_grammar.cpp src/larch3_native_chart_portfolio_response.cpp)
@@ -2473,14 +2483,14 @@ if(BUILD_TESTING)
   target_link_libraries(test_topology_certify_multiblock PRIVATE ogi_phylo)
   add_test(NAME TopologyCertify_Multiblock COMMAND test_topology_certify_multiblock)
   foreach(proof IN ITEMS network surplus weighted congruence refinement structure reprice complement arrangements shells shell_groups
-                        arrangement_cuts near_floor hybrid_dp hybrid_math hybrid_rows one_spend pivot)
+                        arrangement_cuts near_floor hybrid_dp hybrid_math hybrid_rows widen wide_cuts repack one_spend pivot)
     add_executable(test_topology_certify_${proof} tests/topology_certify/${proof}.cpp)
     target_link_libraries(test_topology_certify_${proof} PRIVATE ogi_phylo)
     add_test(NAME TopologyCertify_${proof} COMMAND test_topology_certify_${proof})
   endforeach()
   if(LARCH3_BUILD_LARCH3)
     foreach(component IN ITEMS joint_profile joint_guidance joint_condition joint_recover joint_request
-                                joint_contacts coverage shape shape_verify)
+                                joint_contacts coverage shape shape_verify quartet_prices)
       add_executable(test_${component} tests/topology_certify/${component}.cpp)
       target_link_libraries(test_${component} PRIVATE ogi_larch3)
       add_test(NAME TopologyCertify_${component} COMMAND test_${component})
@@ -2580,6 +2590,10 @@ if(BUILD_TESTING)
     set_tests_properties(TopologyCertify_GrammarRefinement PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_HybridReplay COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/hybrid_replay.py" "$<TARGET_FILE:larch3>")
+    add_test(NAME TopologyCertify_WideCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/wide_cli.py" "$<TARGET_FILE:larch3>")
+    add_test(NAME TopologyCertify_QuartetCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/quartet_cli.py" "$<TARGET_FILE:larch3>")
     add_executable(test_plateau_regions tests/native_context_search/plateau_regions.cpp)
     target_link_libraries(test_plateau_regions PRIVATE ogi_larch3)
     add_test(NAME PlateauRegions_Original COMMAND test_plateau_regions)

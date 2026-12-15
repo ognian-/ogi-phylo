@@ -8,6 +8,8 @@
 #include "larch3_root_access.hpp"
 #include "larch3_root_novelty.hpp"
 #include "larch3_joint_g4.hpp"
+#include "larch3_quartet.hpp"
+#include "larch3_joint_widen.hpp"
 #include "larch3_joint_guidance.hpp"
 #include "larch3_joint_profile.hpp"
 #include "larch3_joint_proof.hpp"
@@ -126,6 +128,11 @@ constexpr char usage[]{
     "  --shape-work N        prove a shared rooted triple over disjoint blocks\n"
     "  --coverage-work N     certify binary grammar and complement (up to 12 leaves)\n"
     "  --prior-g4 DIR        replay a saved G4 proof on the same basis\n"
+    "  --prior-quartet DIR   replay G4 shape plus the quartet.txt extension\n"
+    "  larch3 joint --quartet DIR OUTPUT N|RANKS MODE WORK BYTES MILLIS\n"
+    "                        4..7 tips or comma-separated ranks, modes single/plain/pressure/loose/mixed\n"
+    "  larch3 joint --verify-quartet DIR CERTIFICATE WORK BYTES MILLIS\n"
+    "  larch3 joint --widen SOURCE RECEIPT OUTPUT WIDTH GROUPS ROUNDS WORK BYTES MILLIS [WITNESS]\n"
     "  larch3 joint --verify-g4 DIR WORK BYTES MILLIS   replay one G4 receipt\n"
     "  --recovery-work N     work per score reconstruction method (default 2000000000)\n"
     "  --donor PATH          additional TREE or DAG (up to 6)\n"
@@ -158,7 +165,7 @@ struct settings {
   const char* out{};
   const char* donors[max_inputs]{};
   const char* priors[max_inputs]{};
-  bool prior_g4[max_inputs]{};
+  bool prior_g4[max_inputs]{}, prior_quartet[max_inputs]{};
   size_t donor_count{}, prior_count{};
   uint64_t seconds{300}, memory{4096}, rounds{2}, search{120}, spr{};
   uint64_t proof_work{12'000'000'000}, verify_work{120'000'000'000}, candidates{1};
@@ -453,7 +460,8 @@ struct settings {
       else if (opt == "--root-gate" && !gate) gate = arg;
       else if (opt == "--root-model" && !token) token = arg;
       else if (opt == "--bundle-order" && !order) order = arg;
-      else if (opt == "--prior-g4" && prior_count < max_inputs) {
+      else if ((opt == "--prior-g4" || opt == "--prior-quartet") && prior_count < max_inputs) {
+        prior_quartet[prior_count] = opt == "--prior-quartet";
         prior_g4[prior_count] = true;
         priors[prior_count++] = arg;
       }
@@ -1639,7 +1647,9 @@ struct controller {
     return offer(index, "coverage");
   }
 
-  bool g4(g4_method method, uint64_t limit, const char* prior = nullptr) noexcept {
+  bool g4(g4_method method, uint64_t limit, const char* prior = nullptr, bool quartet = false) noexcept {
+    path sidecar{};
+    uint64_t quartet_lower{};
     if (!left() || (!prior && (!limit || !snapshot[0]))) return true;
     if (attempts == max_proofs) return fail(err, errc::overflow, attempts, "joint evidence limit");
     const auto id = attempts;
@@ -1659,6 +1669,8 @@ struct controller {
     const char* status = "no_panel";
     if (prior) {
       if (!join(input, prior, "proof.txt", err) || !copy_input(input, receipt, err)) return false;
+      if (quartet && (!join(input, prior, "quartet.txt", err) ||
+                      !join(sidecar, folder, "quartet.txt", err) || !copy_input(input, sidecar, err))) return false;
       published = true;
     } else if (!produce_g4(method, source, receipt, scratch, production, published, err)) {
       if (!limited(production)) return false;
@@ -1667,7 +1679,10 @@ struct controller {
     const auto replay_ns = clock_ns();
     g4_result r{};
     if (published) {
-      if (replay_g4(source, receipt, replay_memory, verification, r, err)) {
+      const bool accepted = quartet ?
+          replay_quartet(source, receipt, sidecar, replay_memory, verification, r, quartet_lower, err) :
+          replay_g4(source, receipt, replay_memory, verification, r, err);
+      if (accepted) {
         if (!same(pool[0].profile.observations, r.observations) ||
             !same(pool[0].profile.reference, r.reference))
           return fail(err, errc::invalid_graph, id, "G4 receipt belongs to a different source basis");
@@ -1701,7 +1716,7 @@ struct controller {
     const auto reduced = before.have_upper && bounds.upper < before.upper ? before.upper-bounds.upper : 0;
     json_writer j{log()};
     j.object().field("event", "proof").field("dir", dir.name).field("reason", prior ? "prior" : "g4")
-     .field("format", "g4-v1").field("method", shape ? "shape" : "coverage").field("version", 1u)
+     .field("format", quartet ? "g4-quartet-v1" : "g4-v1").field("method", shape ? "shape" : "coverage").field("version", 1u)
      .field("verified", verified).field("stop", status).field("work", production.used)
      .field("peak_bytes", scratch.peak()).field("verify_work", verification.used)
      .field("verify_peak", replay_memory.peak()).field("production_ns", replay_ns-start_ns)
@@ -1711,6 +1726,7 @@ struct controller {
     optional(j, "upper_bound", v.upper_available, v.upper_bound);
     optional(j, "actual_ua", v.ua_available, v.actual_ua);
     if (verified && shape) {
+      if (quartet) j.field("quartet_lower", quartet_lower);
       const auto& p = r.panel;
       j.field("singleton", p.singleton).field("independent", p.independent).field("blocks", p.count)
        .field("preferred", p.preferred).key("totals").array();
@@ -2504,7 +2520,7 @@ struct controller {
     if (options.shared && !open_grammar()) return false;
     for (size_t i = 0; i < options.prior_count && left(); ++i)
       if (options.prior_g4[i]) {
-        if (!g4(g4_method::shape, 0, options.priors[i])) return false;
+        if (!g4(g4_method::shape, 0, options.priors[i], options.prior_quartet[i])) return false;
       } else if (!prove(0, "prior", 0, options.priors[i])) return false;
     if (options.shared) return shared_run();
     if (bounds.closed()) return true;
@@ -2641,6 +2657,10 @@ struct controller {
 } // namespace
 
 int joint_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnostics) noexcept {
+  if (argc >= 3 && (string_view{argv[2]} == "--quartet" || string_view{argv[2]} == "--verify-quartet"))
+    return quartet_cli(argc, argv, output, diagnostics);
+  if (argc >= 3 && string_view{argv[2]} == "--widen")
+    return widen_cli(argc, argv, output, diagnostics);
   if (argc >= 3 && string_view{argv[2]} == "--verify-g4")
     return verify_g4_cli(argc, argv, output, diagnostics);
   if (argc == 3 && string_view{argv[2]} == "--help")

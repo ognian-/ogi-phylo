@@ -1,4 +1,5 @@
 #include "topology_certify_verify_internal.hpp"
+#include "topology_certify_wide.hpp"
 #include "topology_bound_internal.hpp"
 #include "topology_certify_attainment.hpp"
 #include "topology_certify_complement.hpp"
@@ -405,6 +406,7 @@ struct verification_run {
   topology_receipt_verification& result;
   error& err;
   topology_site_prices* prices{};
+  wide_job* discovery{};
 
   bool error_result() noexcept {
     if (err.code == errc::resource_limit && work.stop == topology_bound_stop::none) {
@@ -696,7 +698,10 @@ struct verification_run {
     }
     if ((legacy.lower < expected.lower && !legacy.complete) || other_legacy_open)
       unresolved |= !result.lower_available || result.lower_bound < expected.lower;
-    return complete(expected,unresolved);
+    if (!complete(expected,unresolved)) return false;
+    if (!discovery || result.status != topology_receipt_status::verified) return true;
+    return extend_verified(proof,expected,input,structural.bank,weighted.proof.bank,
+                           memory,work,*discovery,err) || error_result();
   }
 
   bool complete(const claim& expected, bool unresolved) noexcept {
@@ -727,6 +732,20 @@ struct verification_run {
 };
 
 } // namespace
+
+bool topology_receipt_detail::discover_from_receipt(
+    const graph& source, const graph* witness, const char* path, memory_budget& memory,
+    topology_bound_meter& work, topology_receipt_verification& result, wide_job& job, error& err) noexcept {
+  result = {};
+  err = {};
+  job.candidate.clear();
+  verification_run run{source,witness,nullptr,memory,work,result,err,nullptr,&job};
+  buffer<uint8_t> receipt{memory,true};
+  if (!run.finite_limits() || !load_bytes(path,receipt,work,err)) return run.error_result();
+  const bool ok = run.verify({receipt.data(),receipt.size()},"S");
+  if (!ok || result.status != topology_receipt_status::verified) job.candidate.clear();
+  return ok;
+}
 
 bool verify_topology_receipt(const graph& source, const graph* witness, byte_view receipt,
                              string_view name, const char* plan_path, memory_budget& memory,

@@ -1,0 +1,202 @@
+#include "larch3_joint_widen.hpp"
+
+#include "larch3_joint_profile.hpp"
+#include "topology_certify_wide.hpp"
+
+#include <larch3/graph.hpp>
+#include <ogi/c_string_build.hpp>
+#include <ogi/io/prepared_output.hpp>
+#include <ogi/io/text_output.hpp>
+#include <ogi/parse_decimal_u64.hpp>
+
+namespace matsen::larch3 {
+namespace {
+namespace io = ogi::io;
+using topology_receipt_detail::wide_job;
+
+int invalid(io::byte_sink diagnostics, const char* message) noexcept {
+  if (diagnostics.write("joint --widen failed, ") && diagnostics.write(message) && diagnostics.write("\n"))
+    (void)diagnostics.flush();
+  return 2;
+}
+
+bool positive(const char* arg, uint64_t& n) noexcept {
+  return ogi::parse_decimal_u64(arg, n) && n && n < UINT64_MAX;
+}
+
+const char* reason(topology_bound_stop stop) noexcept {
+  switch (stop) {
+  case topology_bound_stop::none:
+    return "none";
+  case topology_bound_stop::work_limit:
+    return "work_limit";
+  case topology_bound_stop::memory_limit:
+    return "memory_limit";
+  case topology_bound_stop::deadline:
+    return "deadline";
+  case topology_bound_stop::cancelled:
+    return "cancelled";
+  case topology_bound_stop::optimum:
+    return "optimum";
+  }
+  return "unknown";
+}
+
+bool publish(const char* path, const buffer<uint8_t>& candidate, topology_bound_meter& work,
+             error& err) noexcept {
+  char tmp[4096];
+  const ogi::string_view parts[]{path, ".XXXXXX"};
+  uint8_t bytes[32 * 1024];
+  io::prepared_output file{};
+  if (!work.take(candidate.size())) return false;
+  if (!ogi::try_build_c_string(tmp, sizeof(tmp), parts, 2) || file.create_temporary(path, tmp) ||
+      file.bind_buffer({bytes, sizeof(bytes)}))
+    return fail(err, errc::io, 0, "could not prepare output");
+  size_t offset{};
+  while (offset < candidate.size()) {
+    if (!work.take(0)) return false;
+    const auto left = candidate.size() - offset;
+    const auto count = left < sizeof(bytes) ? left : sizeof(bytes);
+    if (file.raw({candidate.data() + offset, count}))
+      return fail(err, errc::io, offset, "receipt write failed");
+    offset += count;
+  }
+  if (file.finish()) return fail(err, errc::io, offset, "receipt close failed");
+  // Only rename after the writer is closed and the shared deadline still
+  // permits publication. An earlier file at path must survive unchanged.
+  if (!work.take(0)) return false;
+  return !file.publish_no_replace() || fail(err, errc::io, offset, "receipt publication failed");
+}
+
+struct widening {
+  memory_budget& memory;
+  topology_bound_meter& work;
+  wide_job job{memory};
+  error err{};
+  topology_receipt_verification prior{}, checked{};
+  uint64_t intake{}, discovery{}, replay{}, writing{};
+  bool published{};
+
+  bool run(char** argv, const char* witness_path) noexcept {
+    graph source{}, tree{};
+    const auto* witness = witness_path ? &tree : nullptr;
+    const bool loaded = load_joint_graph(argv[3], source, memory, work, err) &&
+                        (!witness || load_joint_graph(witness_path, tree, memory, work, err));
+    intake = work.used;
+    if (!loaded || !work.take(0)) return false;
+    const bool discovered = topology_receipt_detail::discover_from_receipt(source, witness, argv[4], memory,
+                                                                           work, prior, job, err);
+    discovery = work.used - intake;
+    if (!discovered || !work.take(0)) return false;
+    if (prior.status != topology_receipt_status::verified) return false;
+    if (!prior.lower_available)
+      return fail(err, errc::malformed, 0, "receipt has no verified lower endpoint");
+    if (job.candidate.empty()) return true;
+
+    // No discovery row or numerical price is an input to this second pass.
+    // The verifier sees the ordinary serialized frame and the same graphs.
+    const auto before = work.used;
+    const bool accepted =
+        verify_topology_receipt(source, witness, {job.candidate.data(), job.candidate.size()}, "S", nullptr,
+                                memory, work, checked, err);
+    replay = work.used - before;
+    if (!accepted || !work.take(0)) return false;
+    if (checked.status != topology_receipt_status::verified) return false;
+    if (!checked.lower_available || checked.lower_bound < prior.lower_bound)
+      return fail(err, errc::malformed, 0, "widening lost a verified lower endpoint");
+    const auto write_start = work.used;
+    published = publish(argv[5], job.candidate, work, err);
+    writing = work.used - write_start;
+    return published;
+  }
+
+  bool limited() const noexcept {
+    return work.stop != topology_bound_stop::none || err.code == errc::resource_limit ||
+           prior.status == topology_receipt_status::unresolved ||
+           checked.status == topology_receipt_status::unresolved;
+  }
+
+  bool report(io::byte_sink out, bool ok) const noexcept {
+    const auto field = [&](const char* name, uint64_t value) noexcept {
+      return out.write(" ") && out.write(name) && out.write("=") && io::decimal_u64(out, value);
+    };
+    auto stop = work.stop;
+    if (stop == topology_bound_stop::none) stop = checked.stop;
+    if (stop == topology_bound_stop::none) stop = prior.stop;
+    if (stop == topology_bound_stop::none && err.code == errc::resource_limit)
+      stop = topology_bound_stop::memory_limit;
+    if (!out.write(ok ? "widen status=verified" : "widen status=unresolved") ||
+        !field("published", published))
+      return false;
+    if (prior.status == topology_receipt_status::verified && prior.lower_available &&
+        !field("prior", prior.lower_bound))
+      return false;
+    if (ok && !field("lower", published ? checked.lower_bound : prior.lower_bound)) return false;
+    const auto& j = job;
+    if (!out.write(" stop=") || !out.write(reason(stop))) return false;
+    struct counter {
+      const char* name;
+      uint64_t value;
+    };
+    const counter stats[]{{"width", j.limits.width},
+                          {"group_limit", j.limits.groups},
+                          {"emission_limit", j.limits.emissions},
+                          {"rounds", j.rounds},
+                          {"solves", j.solves},
+                          {"iterations", j.iterations},
+                          {"pivots", j.pivots},
+                          {"converged", j.converged},
+                          {"groups", j.groups},
+                          {"widest", j.widest},
+                          {"seeds", j.seeds},
+                          {"pairs", j.pairs},
+                          {"extensions", j.extensions},
+                          {"glues", j.glues},
+                          {"doubles", j.doubles},
+                          {"circuits", j.circuits},
+                          {"duplicates", j.duplicates},
+                          {"truncated", j.truncated},
+                          {"added", j.added},
+                          {"cuts", j.cuts},
+                          {"primitives", j.primitives},
+                          {"selected", j.selected},
+                          {"prime", j.prime},
+                          {"dp_attempts", j.dp_attempts},
+                          {"dp_complete", j.dp_complete},
+                          {"candidate_bytes", j.candidate.size()},
+                          {"intake_work", intake},
+                          {"discovery_work", discovery},
+                          {"replay_work", replay},
+                          {"write_work", writing},
+                          {"work", work.used},
+                          {"peak_bytes", memory.peak()}};
+    for (const auto& stat : stats)
+      if (!field(stat.name, stat.value)) return false;
+    return out.write("\n") && out.flush();
+  }
+};
+} // namespace
+
+int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnostics) noexcept {
+  uint64_t width{}, groups{}, rounds{}, units{}, bytes{}, millis{}, delta{}, deadline{};
+  const auto now = clock_ns();
+  if ((argc != 12 && argc != 13) || !*argv[3] || !*argv[4] || !*argv[5] || (argc == 13 && !*argv[12]) ||
+      !positive(argv[6], width) || width < 2 || width > 16 || !positive(argv[7], groups) ||
+      !positive(argv[8], rounds) || rounds > 64 || !positive(argv[9], units) || !positive(argv[10], bytes) ||
+      !positive(argv[11], millis) || !now || !checked_mul(millis, 1'000'000, delta) ||
+      !checked_add(now, delta, deadline))
+    return invalid(diagnostics,
+                   "expected SOURCE RECEIPT OUTPUT WIDTH GROUPS ROUNDS WORK BYTES MILLIS [WITNESS]");
+  memory_budget memory{bytes};
+  topology_bound_meter work{units};
+  work.deadline_ns = deadline;
+  widening task{memory, work};
+  task.job.limits.width = width;
+  task.job.limits.groups = groups;
+  task.job.rounds = rounds;
+  const bool ok = task.run(argv, argc == 13 ? argv[12] : nullptr);
+  if (!ok && !task.limited())
+    return invalid(diagnostics, task.err.code == errc::none ? "receipt rejected" : task.err.message);
+  return task.report(output, ok) ? 0 : 2;
+}
+} // namespace matsen::larch3
