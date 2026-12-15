@@ -2,6 +2,7 @@
 
 #include "larch3_plateau_exchange.hpp"
 #include "larch3_plateau_pairs.hpp"
+#include "larch3_root_history.hpp"
 
 namespace ogi::io { class json_writer; }
 
@@ -9,7 +10,26 @@ namespace matsen::larch3::root_detail {
 using plateau_detail::none;
 using plateau_detail::row_span;
 
-enum class expansion_order { direct, random, contraction, spectral, residual };
+enum class expansion_order { direct, random, contraction, spectral, residual, temporal };
+enum class gate_policy { expand, base, direction, temporal, predictive };
+inline constexpr size_t direct_features = 12, feature_count = 28;
+struct temporal_model {
+  int64_t weights[1+feature_count]{}; // Intercept, direct, then interaction and history channels.
+};
+struct temporal_context {
+  uint64_t epoch{}, generation{}, request{}, tick{}, preview_work{};
+  uint64_t present{}, absent{}, positions{}, cut{}, previous{}, previous_ua{}, previous_gain{};
+  bool nominated{}, preview_capped{};
+};
+struct temporal_stats {
+  uint64_t lineage_work{}, probe_work{}, lookup_work{}, update_work{}, decision_work{};
+  uint64_t features[feature_count]{};
+  uint64_t candidate{none}, ua{none}, before_ua{none};
+  bool evaluated{}, chosen{};
+};
+struct probe { uint64_t a{},b{},ca{},cb{},cab{}; };
+struct probe_effect { uint64_t enabled{},displaced{},count{}; };
+struct probe_stats { uint64_t singles{}, strict{}, positive{}, negative{}, joint_only{}; };
 struct expansion_stats {
   bool residual_used{};
   const char* stop{"unused"};
@@ -22,6 +42,12 @@ struct limits : plateau::exchange_limits {
   uint64_t degree{2}, contacts{4}, trials{512}, combinations{1'000'000};
   bool expand{}, cold{};
   expansion_order order{expansion_order::direct};
+  bool temporal{};
+  gate_policy gate{gate_policy::expand};
+  temporal_model model{};
+  temporal_context context{};
+  history_bank* history{};
+  uint64_t probes{256}, tick{};
   uint64_t additions{}, seed{799403361}, expansion_work{1'000'000'000};
   uint64_t improve_on{none}; // Shared mode skips publication of ineligible candidates.
 };
@@ -35,6 +61,9 @@ struct result : plateau::exchange_result {
   uint64_t grammar_work{}, chart_work{}, discovery_work{}, repair_work{};
   bool truncated{};
   expansion_stats expansion{};
+  history_stats history{};
+  temporal_stats temporal{};
+  probe_stats measured{};
 };
 
 struct alternative { uint64_t child{}, mark{none}; };
@@ -75,6 +104,11 @@ struct problem {
   buffer<uint64_t> children{memory,true};
   buffer<patch> patches{memory,true};
   buffer<proposal> offers{memory,true};
+  buffer<lineage_id> lineage{memory,true};
+  buffer<probe> probes{memory,true};
+  buffer<probe_effect> effects{memory,true};
+  buffer<history_read> prior{memory,true};
+  probe_stats measured{};
   bool stop(const char* reason) noexcept {
     work.stop = reason;
     return fail(err, errc::resource_limit, work.spent, reason);
@@ -99,6 +133,18 @@ struct expansion {
 };
 
 bool select_expansion(problem&, expansion&) noexcept;
+bool lineage(problem&) noexcept;
+bool lineage_trace(problem&, ogi::io::json_writer&) noexcept;
+bool probe_prices(problem&) noexcept;
+bool probe_trace(problem&, ogi::io::json_writer&) noexcept;
+bool history_lookup(problem&) noexcept;
+bool history_rank(problem&, expansion&) noexcept;
+bool history_update(problem&, const expansion&) noexcept;
+bool history_trace(problem&, ogi::io::json_writer&) noexcept;
+bool decide(problem&, const response&, bool& accept) noexcept;
+const char* gate_name(gate_policy) noexcept;
+bool parse_model(const char*, temporal_model&) noexcept;
+void temporal_fields(ogi::io::json_writer&, const limits&, const result&) noexcept;
 bool rank_expansion(problem&, expansion&) noexcept;
 bool expanded_chart(problem&, expansion&) noexcept;
 bool frontier(problem&, expansion&, buffer<plateau_detail::layout_node>&, buffer<uint64_t>&) noexcept;

@@ -54,7 +54,12 @@ constexpr char usage[]{
     "  --root-trials N       price 1..65536 forecast supports (default 512)\n"
     "  --root-combinations N partial package budget (default 1000000)\n"
     "  --root-expand N       second chart on seed contacts and 0..65536 neighbors\n"
-    "  --root-order MODE     direct (default), random, contraction, spectral or residual\n"
+    "  --root-order MODE     direct (default), random, contraction, spectral, residual or temporal\n"
+    "  --temporal            record advisory contact history and exact pair effects\n"
+    "  --root-prefix-work N  observe a committed donor prefix before the final donor\n"
+    "  --root-probes N       max explicit four-corner rows (default 256, 0 disables)\n"
+    "  --root-gate MODE      shared expansion: expand, base, direction, temporal or predictive\n"
+    "  --root-model TOKEN    predictive gate only: v1,intercept,28 signed weights\n"
     "  --root-expand-work N  second-pass cap within root work (default 1000000000)\n"
     "  --root-cold           rebuild the entire second chart as a control\n"
     "  --root-repair         standalone frozen root repair (default 60000000000 work)\n"
@@ -98,9 +103,11 @@ struct settings {
   uint64_t combinations{1'000'000}, slice_jobs{UINT64_MAX};
   uint64_t contacts{}, trials{16}, shape_work{}, coverage_work{}, persistent_mib{};
   root_detail::limits repair{};
-  uint64_t root_work{};
+  uint64_t root_work{}, prefix_work{};
   bool repair_only{}, exchange_only{};
   const char* root_order{};
+  const char* gate{};
+  const char* token{};
   const char* pricing{};
   const char* order{};
   bool unguided{}, diverse{}, shared{}, preserve{}, adaptive{};
@@ -119,12 +126,14 @@ struct settings {
                      {"--contacts", contacts}, {"--bundle-trials", trials},
                      {"--persistent-mib", persistent_mib}, {"--root-work", root_work},
                      {"--root-expand", repair.additions}, {"--root-expand-work", repair.expansion_work},
+                     {"--root-probes", repair.probes}, {"--root-prefix-work", prefix_work},
                      {"--root-degree", repair.degree}, {"--root-contacts", repair.contacts},
                      {"--root-trials", repair.trials}, {"--root-combinations", repair.combinations},
                      {"--shape-work", shape_work}, {"--coverage-work", coverage_work}};
     for (int i = 2; i < argc; ++i) {
       string_view opt{argv[i]};
       if (opt == "--root-cold" && !repair.cold) { repair.cold = true; continue; }
+      if (opt == "--temporal" && !repair.temporal) { repair.temporal = true; continue; }
       if (opt == "--root-repair" && !repair_only) { repair_only = true; continue; }
       if (opt == "--root-exchange" && !exchange_only) { exchange_only = true; continue; }
       if (opt == "--shared-grammar" && !shared) { shared = true; continue; }
@@ -139,6 +148,8 @@ struct settings {
       else if (opt == "--out" && !out) out = arg;
       else if (opt == "--bundle-pricing" && !pricing) pricing = arg;
       else if (opt == "--root-order" && !root_order) root_order = arg;
+      else if (opt == "--root-gate" && !gate) gate = arg;
+      else if (opt == "--root-model" && !token) token = arg;
       else if (opt == "--bundle-order" && !order) order = arg;
       else if (opt == "--prior-g4" && prior_count < max_inputs) {
         prior_g4[prior_count] = true;
@@ -161,12 +172,25 @@ struct settings {
         (repair.expand && (repair.contacts < 2 || repair.additions > 65536 ||
                           !repair.expansion_work || repair.expansion_work == UINT64_MAX))) return false;
     repair.seed = seed;
+    if (repair.temporal && !(repair_only || (shared && root_work))) return false;
+    if (gate) {
+      if (!repair.temporal || !repair.expand || !shared) return false;
+      const string_view mode{gate};
+      if (mode == "base") repair.gate = root_detail::gate_policy::base;
+      else if (mode == "direction") repair.gate = root_detail::gate_policy::direction;
+      else if (mode == "temporal") repair.gate = root_detail::gate_policy::temporal;
+      else if (mode == "predictive") repair.gate = root_detail::gate_policy::predictive;
+      else if (mode != "expand") return false;
+    }
+    if ((repair.gate == root_detail::gate_policy::predictive) != (token != nullptr) ||
+        (token && !root_detail::parse_model(token, repair.model))) return false;
     if (root_order) {
       const string_view method{root_order};
       if (method == "random") repair.order = root_detail::expansion_order::random;
       else if (method == "contraction") repair.order = root_detail::expansion_order::contraction;
       else if (method == "spectral") repair.order = root_detail::expansion_order::spectral;
       else if (method == "residual") repair.order = root_detail::expansion_order::residual;
+      else if (method == "temporal" && repair.temporal) repair.order = root_detail::expansion_order::temporal;
       else if (method != "direct") return false;
     }
     if (standalone && (shared || (repair_only && exchange_only) || restore || prior_count ||
@@ -180,7 +204,10 @@ struct settings {
     for (const auto& o : options) {
       if (!o.seen) continue;
       if (&o.value == &repair.expansion_work && !repair.expand) return false;
-      const bool tuning = &o.value == &repair.additions || &o.value == &repair.expansion_work ||
+      if (&o.value == &repair.probes && (!repair.temporal || o.value > 65536)) return false;
+      if (&o.value == &prefix_work && (!repair.temporal || !shared || !rounds || donor_count < 2 ||
+                                     !prefix_work || prefix_work == UINT64_MAX)) return false;
+      const bool tuning = &o.value == &repair.probes || &o.value == &repair.additions || &o.value == &repair.expansion_work ||
                           &o.value == &repair.degree || &o.value == &repair.contacts ||
                           &o.value == &repair.trials || &o.value == &repair.combinations;
       if (tuning && !(repair_only || (shared && root_work))) return false;
@@ -292,11 +319,21 @@ void root_fields(json_writer& j, const root_detail::result& r, const root_detail
     root_detail::expansion_fields(j, cap, r.expansion);
     j.end();
   }
+  if (cap.temporal) {
+    j.key("temporal").object();
+    root_detail::temporal_fields(j, cap, r);
+    j.end();
+  }
 }
 
 void root_settings(json_writer& j, const settings& options) noexcept {
   const auto& cap = options.repair;
   j.field("root_work", options.root_work);
+  if (cap.temporal) {
+    j.field("temporal", true).field("root_probes", cap.probes).field("root_gate", root_detail::gate_name(cap.gate));
+    if (options.prefix_work) j.field("root_prefix_work", options.prefix_work);
+    if (options.token) j.field("root_model", options.token);
+  }
   if (cap.expand) {
     j.field("root_expand", cap.additions).field("root_order", root_detail::order_name(cap.order))
       .field("root_expand_work", cap.expansion_work).field("root_cold", cap.cold);
@@ -415,6 +452,8 @@ struct controller {
   bool pending{}, exhausted{}, score_only{}, deferred{}, repaired{};
   size_t root_owner{SIZE_MAX}, root_requests{};
   uint64_t root_generation{}, root_work{};
+  root_detail::history_bank history{retained};
+  uint64_t previous_root{}, previous_root_ua{};
   size_t requested_on{SIZE_MAX};
   uint64_t requested_generation{}, requested_upper{};
   const char* recovery_stop{"unneeded"};
@@ -801,6 +840,41 @@ struct controller {
            settle(dir.name, folder, reason, s, donor);
   }
 
+  // Observe only a committed prefix. A better literal from a donor that
+  // has not arrived at the writer yet cannot influence this measurement.
+  bool observe_prefix() noexcept {
+    path detail{}, unused{};
+    if (!join(detail, root, "root-prefix.json", err) ||
+        !join(unused, root, "root-prefix.pb", err)) return false;
+    auto cap = options.repair;
+    cap.expand = false;
+    cap.gate = root_detail::gate_policy::base;
+    cap.history = &history;
+    cap.work_limit = options.prefix_work;
+    cap.improve_on = 0; // No publication, pilot only.
+    cap.memory_bytes = proof_budget;
+    cap.deadline_ns = deadline - left()/2;
+    cap.context.epoch = epoch;
+    cap.context.generation = committed.generation;
+    const char* paths[]{pool[grammar_owner].file, grammar_source};
+    root_detail::result r{};
+    const bool done = root_detail::solve(paths, 2, unused, detail, cap, r, err);
+    if (!done) {
+      if (err.code != errc::resource_limit && err.code != errc::unsupported) return false;
+      err = {};
+    } else {
+      previous_root = committed.total;
+      previous_root_ua = committed.ua;
+    }
+    root_work = r.work;
+    json_writer j{log()};
+    j.object().field("event", "root_prefix").field("scope", "advisory")
+      .field("epoch", epoch).field("generation", committed.generation)
+      .field("snapshot", snapshot).field("candidate", grammar_owner).field("inputs", 2u);
+    root_fields(j, r, cap);
+    return write(j);
+  }
+
   bool open_grammar() noexcept {
     grammar_commit imported{};
     plateau_options config{};
@@ -845,8 +919,11 @@ struct controller {
         .field("donors", options.donor_count).field("snapshot", snapshot);
       return write(j);
     }
-    for (size_t i = 0; i < options.donor_count && !pending; ++i)
+    for (size_t i = 0; i < options.donor_count && !pending; ++i) {
+      if (options.prefix_work && i+1 == options.donor_count && !exhausted && left() &&
+          !observe_prefix()) return false;
       if (!offer(i+1, "donor")) return false;
+    }
     return true;
   }
 
@@ -1083,6 +1160,43 @@ struct controller {
     return !verified || shape || coverage_tree(source, r.coverage, id);
   }
 
+  // Nominate a request on the common parent before the root intervention.
+  // Neither branch has yet generated a witness or received a new proof.
+  bool preview(root_detail::limits& cap, size_t id) noexcept {
+    cap.history = &history;
+    cap.tick = root_work;
+    auto& c = cap.context;
+    c.epoch = epoch;
+    c.generation = committed.generation;
+    c.request = id;
+    c.tick = root_work;
+    c.previous = previous_root;
+    c.previous_ua = previous_root_ua;
+    const auto now = pool[best].profile.total;
+    if (previous_root > now) c.previous_gain = previous_root - now;
+    if (options.unguided || !bounds.have_upper || !bounds.upper || best != grammar_owner ||
+        cap.work_limit < 4) return true;
+    const auto cutoff = bounds.upper < now ? bounds.upper : bounds.upper - 1;
+    topology_bound_meter work{smaller(options.request_work, cap.work_limit / 4)};
+    work.deadline_ns = cap.deadline_ns;
+    memory_budget scratch{proof_budget};
+    joint_request_report q{};
+    if (!preview_joint_request(grammar_source, pool[best].file, committed.generation,
+                               cutoff, scratch, work, q, err)) {
+      if (!limited(work)) return false;
+      c.preview_capped = true;
+    } else if (string_view{q.status} == "nominated") {
+      c.nominated = true;
+      c.present = q.present;
+      c.absent = q.absent;
+      c.positions = q.positions;
+      c.cut = q.cut;
+    }
+    c.preview_work = work.used;
+    cap.work_limit -= work.used;
+    return true;
+  }
+
   // Borrow the immutable snapshot while the writer is paused. Include deep
   // donors even when a broad union would exhaust the writer's chart quota.
   bool root_request() noexcept {
@@ -1104,8 +1218,10 @@ struct controller {
     cap.improve_on = pool[best].profile.total;
     cap.deadline_ns = deadline - left()/2;
     cap.work_limit = options.root_work;
+    if (cap.temporal && !preview(cap, id)) return false;
     root_detail::result r{};
     const bool done = root_detail::solve(paths, n, output, detail, cap, r, err);
+    r.work += cap.context.preview_work;
     if (!done) {
       if (err.code != errc::resource_limit && err.code != errc::unsupported) return false;
       err = {};
@@ -1121,6 +1237,10 @@ struct controller {
       .field("eligible", eligible);
     root_fields(j, r, cap);
     if (!write(j)) return false;
+    if (done && cap.temporal) {
+      previous_root = pool[best].profile.total;
+      previous_root_ua = pool[best].profile.ua;
+    }
     if (!eligible) return true;
     // The intake pass checks the saved literal against the pinned basis. A
     // pending admission never turns the repair forecast into a certificate.

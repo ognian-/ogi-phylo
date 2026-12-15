@@ -54,6 +54,15 @@ struct joint_request_report {
   bool triple_realized{}, preserved_clade{};
 };
 
+// Inspect the same named-cut ranking as build_joint_request before any
+// construction. On success status is "nominated" (prefer presence when
+// present <= absent) or "none". A nomination may already be satisfied.
+// No TREE, trace or persistent state is produced. Errors and caps return false.
+bool preview_joint_request(const char* source, const char* incumbent,
+                           uint64_t generation, uint64_t cutoff,
+                           memory_budget& scratch, topology_bound_meter& work,
+                           joint_request_report& report, error& err) noexcept;
+
 // Source is a frozen native TREE/DAG, incumbent an independently checked TREE.
 // Both outputs must be fresh paths. A null trace disables the advisory JSON.
 // True includes completed queries with no construction. False covers invalid

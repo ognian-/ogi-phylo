@@ -13,6 +13,7 @@ const char* order_name(expansion_order mode) noexcept {
     case expansion_order::contraction: return "contraction";
     case expansion_order::spectral: return "spectral";
     case expansion_order::residual: return "residual";
+    case expansion_order::temporal: return "temporal";
   }
   ogi::trap();
 }
@@ -227,6 +228,13 @@ bool trace(problem& p, const expansion& x, const char* path) noexcept {
   }
   j.end();
   if (p.cap.expand && !details(p, x, j)) return false;
+  if (p.cap.temporal) {
+    if (!p.work.take(100) || !lineage_trace(p, j) || !history_trace(p, j) ||
+        (p.cap.probes && !probe_trace(p, j))) return false;
+    j.key("temporal").object();
+    temporal_fields(j, p.cap, p.stats);
+    j.end();
+  }
   j.end();
   if (!p.work.take(0)) return false;
   return (j.finish_line(false) && !file.finish() && !file.publish_no_replace()) ||
@@ -263,7 +271,18 @@ bool run(const char* const* paths, size_t count, const char* output, const char*
         !step(discover(p), stats.discovery_work) ||
         !step(repair(p, layouts, links), stats.repair_work)) return false;
     expansion x{p};
+    if (cap.temporal) {
+      auto& t = stats.temporal;
+      if (!step(lineage(p), t.lineage_work) ||
+          (cap.probes && !step(probe_prices(p), t.probe_work)) ||
+          !step(history_lookup(p), t.lookup_work)) return false;
+      stats.measured = p.measured;
+    }
     if (cap.expand && !expand(p, x, layouts, links)) return false;
+    if (cap.temporal && cap.history) {
+      start = work.spent;
+      if (!step(history_update(p, x), stats.temporal.update_work)) return false;
+    }
     if (stats.total > stats.baseline || stats.baseline > source.total || layouts.empty() ||
         stats.priced + stats.rejected != p.offers.size())
       return p.invalid("root repair lost its incumbent or omitted a price");
@@ -285,7 +304,9 @@ bool solve(const char* const* paths, size_t count, const char* output, const cha
   const auto unit = cap.memory_bytes / 5;
   memory_budget original{unit}, scratch{2*unit}, staging{unit}, destination{unit};
   meter work{cap.work_limit, 0, cap.deadline_ns, clock_ns(), nullptr, err, cap.cancellation};
+  if (cap.history) cap.history->begin();
   const bool ok = run(paths, count, output, log, cap, stats, work, original, scratch, staging, destination);
+  if (cap.history) cap.history->finish(ok);
   stats.work = work.spent;
   stats.peak_bytes = original.peak() + scratch.peak() + staging.peak() + destination.peak();
   if (work.stop) stats.stop = work.stop;

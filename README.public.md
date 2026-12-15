@@ -304,6 +304,52 @@ the pivot is absent. This option takes a contact limit of 2–4.
   `expansion.winner` indexes the new winner in that list. The original
   `winner` and `exact_row` always describe the first pass.
 
+### Steer expansion with grammar history
+
+Use `--temporal` with `--root-repair` or with shared `--root-work`. This
+opt-in experiment records contacts across successive root calls in the
+same controller. A new process starts with empty history, including after
+a restore. The usual admission checks and global proof verifier still apply.
+
+```sh
+build/larch3 joint --shared-grammar --source founder.pb --donor early.pb \
+  --donor later.pb --out history --rounds 4 --slice-jobs 1 \
+  --root-work 100000000 --temporal --root-prefix-work 100000000 \
+  --root-probes 256 --root-expand 3 --root-order temporal --root-gate temporal
+python3 tools/larch3_joint_replay.py history --larch3 build/larch3
+```
+
+* `--root-probes N` emits at most N explicit pair comparisons (0–65,536,
+  default 256). Zero disables pair analysis. A completed degree-two
+  first chart supplies exact prices for every **optional** pair in its
+  grammar. Degree one reports unavailable pairs. The interaction equals
+  the two singleton prices minus the baseline and the pair price.
+* `--root-prefix-work N` pays for one additional observation of the writer
+  before admitting the last of at least two donors. It uses its own cap
+  and submits no tree. Pending, exhausted or deferred donor sequences
+  can skip it. The reported aggregate root work includes the prefix.
+* `--root-order temporal` uses remembered complementary and competing
+  contacts to choose neighbors. It falls back to direct counts when
+  candidate history is absent.
+* Shared `--root-gate` selects which tree to submit when the expanded
+  candidate strictly beats the first pass. The default `expand` takes
+  that gain. `base` keeps the first pass. `direction` uses the next named
+  request's preferred branch. `temporal` also uses the reference-edge
+  contribution, branch margin and remembered interactions. The preview
+  uses at most a quarter of the root allowance, also limited by
+  `--request-work`. The later request is computed on its actual owner.
+* `predictive` requires `--root-model TOKEN`. A token is `v1,` followed
+  by an intercept and 28 comma-separated signed integer weights of
+  magnitude at most one billion. A positive dot product including the
+  intercept selects the expanded candidate. The training scripts in
+  `docs/atg` export these tokens. No fitted model is enabled by default.
+
+Inspect `temporal` in the root event for the pre-admission features,
+the best conditional price and the selection. With a gate,
+`expansion.winner` is null if the first pass was retained. The trace
+also records lineage keys, prior history and the sampled probe prices.
+These diagnostics can be large. Keys and predictions only guide the search.
+
 ### Price several changes together
 
 The following experimental settings keep the older single proposal as

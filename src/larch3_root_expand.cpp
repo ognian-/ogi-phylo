@@ -170,9 +170,9 @@ bool select(problem& p, expansion& x) noexcept {
   if (!neighbors(p, x)) return false;
   if (!x.menu.empty() && p.cap.additions &&
       (p.cap.order == expansion_order::contraction || p.cap.order == expansion_order::spectral ||
-       p.cap.order == expansion_order::residual)) {
+       p.cap.order == expansion_order::residual || p.cap.order == expansion_order::temporal)) {
     const auto start = p.work.spent;
-    const bool ranked = rank_expansion(p, x);
+    const bool ranked = p.cap.order == expansion_order::temporal ? history_rank(p, x) : rank_expansion(p, x);
     x.stats.mode_work = p.work.spent - start;
     if (!ranked) return false;
   }

@@ -215,14 +215,16 @@ bool frontier(problem& p, expansion& x, buffer<layout_node>& layouts, buffer<uin
   if (!p.work.take(0) || !f.collect() || !f.filter()) return false;
   const auto& winner = p.rows[f.ids[f.best]];
   const bool improve = winner.total < p.stats.total;
-  if ((improve && (!f.price(winner) || !f.emit())) || !p.work.take(0)) return false;
+  bool accept = improve;
+  if ((improve && (!f.price(winner) || !f.emit())) || !p.work.take(0) ||
+      (p.cap.temporal && !decide(p, winner, accept))) return false;
   // No operation after this point can fail. A stopped expansion leaves
   // the existing checked candidate and the caller's layout buffers intact.
   ogi::swap(x.frontier, f.ids);
   x.stats.supports = x.frontier.size();
   x.stats.best = winner.total;
-  x.stats.winner = improve ? f.best : none;
-  if (improve) {
+  x.stats.winner = accept ? f.best : none;
+  if (accept) {
     ogi::swap(layouts, f.layout);
     ogi::swap(links, f.links);
     p.stats.total = winner.total;

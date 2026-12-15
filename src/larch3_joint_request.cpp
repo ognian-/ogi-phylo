@@ -146,7 +146,7 @@ struct engine {
     return true;
   }
 
-  bool read(const char* snapshot, const char* path) noexcept {
+  bool read(const char* snapshot, const char* path, bool seal = true) noexcept {
     uint64_t cells{};
     return load_joint_graph(snapshot, source, memory, work, err) &&
            collect_leaves(source, false, old_names, work, err) &&
@@ -158,8 +158,8 @@ struct engine {
            score_topology_block_literal(literal, incumbent, memory, work, costs, err) &&
            census(literal, names, columns, cells, memory, work, basis, err) &&
            gather_columns(literal, names, columns, cells, memory, deviations, work, err) &&
-           pin_literal(source, old_names, memory, work, source_pin, err) &&
-           pin_literal(literal, names, memory, work, input_pin, err) &&
+           (!seal || (pin_literal(source, old_names, memory, work, source_pin, err) &&
+                      pin_literal(literal, names, memory, work, input_pin, err))) &&
            covers(source, old_names, old) && covers(literal, names, tree);
   }
 
@@ -1482,7 +1482,30 @@ struct engine {
     return offer(output, log, legacy && !preserve, 3 * estimate);
   }
 };
+
+bool request_failed(const topology_bound_meter& work, joint_request_report& report, error& err) noexcept {
+  if (work.stop != topology_bound_stop::none && err.code == errc::none)
+    fail(err, errc::resource_limit, work.used, "joint request meter stopped");
+  report = {};
+  if (err.code == errc::resource_limit) report.status = "capped";
+  return false;
+}
 } // namespace
+
+bool preview_joint_request(const char* source, const char* incumbent,
+                           uint64_t generation, uint64_t cutoff,
+                           memory_budget& scratch, topology_bound_meter& work,
+                           joint_request_report& report, error& err) noexcept {
+  report = {};
+  err = {};
+  engine query{scratch, work, report, err, generation, cutoff};
+  // The committed inputs still undergo full validation. Only trace pins
+  // and work downstream of the direction choice are unnecessary here.
+  if (!query.read(source, incumbent, false) || !query.collect() || !query.select() || !work.take(0))
+    return request_failed(work, report, err);
+  report.status = query.selected == none ? "none" : "nominated";
+  return true;
+}
 
 bool build_joint_request(const char* source, const char* incumbent, const char* output,
                          const char* trace, uint64_t generation, uint64_t cutoff,
@@ -1495,10 +1518,6 @@ bool build_joint_request(const char* source, const char* incumbent, const char* 
   engine query{scratch, work, report, err, generation, cutoff, bundles};
   if (query.run(source, incumbent, output, trace, cut_mask)) return true;
   if (cut_mask) cut_mask->clear();
-  if (work.stop != topology_bound_stop::none && err.code == errc::none)
-    fail(err, errc::resource_limit, work.used, "joint request meter stopped");
-  report = {};
-  if (err.code == errc::resource_limit) report.status = "capped";
-  return false;
+  return request_failed(work, report, err);
 }
 } // namespace matsen::larch3
