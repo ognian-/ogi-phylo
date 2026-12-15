@@ -3,6 +3,8 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**E4.1–E4.2 and native C3/G4** · [Results and next tests](diverge_results.md) · [Donor responses](diverge_labels.md) · [Partner geometry](diverge_spectrum.md) · [Forecast evaluation](diverge_grade.md) · [Startmat](diverge_natural.md) · [C3 widening](diverge_wide.md) · [G4 quartets](diverge_quartet.md) · [d1–d10](diverge_intervals.tsv)
+
 **E3–E4 implementation** · [Findings and d1–d10 records](flow_results.md) · [Reproduction](flow_methods.md) · [All configurations](flow_coverage.tsv) · [Natural donor histories](flow_natural.md) · [Native replication](flow_confirm_actions.md) · [Work and lineage](flow_lineage.md) · [Wider proofs](flow_bank.md) · [Shape pricing](flow_shape.md) · [Arithmetic DP](flow_modular.md)
 
 **E0–E2 implementation** · [Results and reproduction](geo_results.md) · [Matched actions](geo_actions.md) · [Physical hulls](geo_hull.md) · [Shared stars](geo_stars.md) · [Sheaf](geo_sheaf.md) · [Natural transfer](geo_natural.md) · [Work](geo_work.md) · [Shape consistency](geo_shape.md) · [Prime powers](geo_residue.md)
