@@ -1,4 +1,5 @@
 #include "larch3_root.hpp"
+#include "larch3_joint_rank.hpp"
 #include "larch3_root_sheaf.hpp"
 #include "larch3_exchange_io.hpp"
 
@@ -277,8 +278,19 @@ bool run(const char* const* paths, size_t count, const char* output, const char*
       if (!retain(p, layouts, links, log)) return false;
       if (stats.retention.skipped) return work.take(0);
     } else {
-      if (!step(chart(p), stats.chart_work) ||
-          !step(discover(p), stats.discovery_work) ||
+      if (!step(chart(p), stats.chart_work)) return false;
+      if (cap.probe) {
+        if (!cap.probe->measure(p)) return false;
+        if (!cap.probe->resumed) {
+          stats.stop = "diagnostic";
+          return true;
+        }
+        // The probe has released its temporary expansion. Continue from
+        // the identical ordinary chart and lift only the local work limit.
+        work.limit = cap.work_limit;
+        start = work.spent;
+      }
+      if (!step(discover(p), stats.discovery_work) ||
           !step(repair(p, layouts, links), stats.repair_work)) return false;
       expansion x{p};
       if (cap.temporal) {
@@ -316,7 +328,7 @@ bool solve(const char* const* paths, size_t count, const char* output, const cha
   err = {};
   const auto unit = cap.memory_bytes / 5;
   memory_budget original{unit}, scratch{2*unit}, staging{unit}, destination{unit};
-  meter work{cap.work_limit, 0, cap.deadline_ns, clock_ns(), nullptr, err, cap.cancellation};
+  meter work{cap.probe ? cap.probe->allowance : cap.work_limit, 0, cap.deadline_ns, clock_ns(), nullptr, err, cap.cancellation};
   if (cap.sheaf) cap.sheaf->begin();
   if (cap.history) cap.history->begin();
   const bool ok = run(paths, count, output, log, cap, stats, work, original, scratch, staging, destination);
@@ -328,6 +340,20 @@ bool solve(const char* const* paths, size_t count, const char* output, const cha
   else if (!ok) {
     stats.stop = err.code == errc::resource_limit ? "resource_cap" :
                  err.code == errc::io ? "io" : err.code == errc::unsupported ? "unsupported" : "invalid";
+  }
+  if (cap.probe && !cap.probe->s.complete) {
+    auto& probe = *cap.probe;
+    if (!probe.prefix) {
+      // Loading, grammar construction or the degree-two chart itself
+      // exhausted its allowance before the matrix routine was entered.
+      probe.prefix = stats.work;
+      probe.grammar = stats.grammar_work;
+      probe.chart = stats.chart_work;
+      probe.marks = stats.marks;
+      probe.partitions = stats.partitions;
+      probe.roots = stats.roots;
+    }
+    probe.failed(stats.stop,stats.work);
   }
   return ok;
 }

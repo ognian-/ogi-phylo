@@ -11,6 +11,8 @@ const char* name(arm a) noexcept {
     case arm::uphill: return "uphill";
     case arm::exchange: return "exchange";
     case arm::automatic: return "auto";
+    case arm::rank: return "rank";
+    case arm::abstain: return "abstain";
     case arm::off: return "off";
   }
   return "unknown";
@@ -27,23 +29,9 @@ bool number(const char*& p, uint64_t limit, uint64_t& value) noexcept {
   } while (*p >= '0' && *p <= '9');
   return true;
 }
-constexpr uint64_t ceiling = 10'000'000;
-uint64_t clip(uint64_t a) noexcept { return a > ceiling ? ceiling : a; }
-void accumulate(uint64_t& x, uint64_t amount) noexcept { x = clip(x + clip(amount)); }
-} // namespace
-
-bool parse(menu& m, const char* policy) noexcept {
-  if (!policy) return !m.token && !m.budget;
-  if (!m.budget || m.budget == UINT64_MAX) return false;
-  for (size_t i = 0; i <= arms; ++i) {
-    const auto a = static_cast<arm>(i);
-    if (ogi::string_view{policy} == name(a)) m.policy = a;
-  }
-  if (m.policy == arm::off) return false;
-  const char* p = m.token;
-  if (!p) return true;
-  if (m.policy != arm::automatic || *p++ != 'p' || *p++ != '1') return false;
-  for (auto& model : m.models) {
+template<class Array>
+bool parse_rows(const char*& p, Array& models) noexcept {
+  for (auto& model : models) {
     if (*p++ != ',' || !number(p, UINT64_MAX-1, model.cost)) return false;
     for (auto& c : model.coefficients) {
       if (*p++ != ',') return false;
@@ -56,6 +44,31 @@ bool parse(menu& m, const char* policy) noexcept {
     }
   }
   return !*p;
+}
+
+constexpr uint64_t ceiling = 10'000'000;
+uint64_t clip(uint64_t a) noexcept { return a > ceiling ? ceiling : a; }
+void accumulate(uint64_t& x, uint64_t amount) noexcept { x = clip(x + clip(amount)); }
+} // namespace
+
+bool parse(menu& m, const char* policy) noexcept {
+  if (!policy) return !m.token && !m.budget;
+  if (!m.budget || m.budget == UINT64_MAX) return false;
+  for (size_t i = 0; i < static_cast<size_t>(arm::off); ++i) {
+    const auto a = static_cast<arm>(i);
+    if (ogi::string_view{policy} == name(a)) m.policy = a;
+  }
+  if (m.policy == arm::off ||
+      ((m.policy == arm::rank || m.policy == arm::abstain) && !m.rank_work) ||
+      (m.rank_work && m.policy != arm::rank && m.policy != arm::abstain &&
+       m.policy != arm::wide && m.policy != arm::exchange)) return false;
+  const char* p = m.token;
+  if (!p) return true;
+  if (m.policy == arm::rank)
+    return *p++ == 'r' && *p++ == '1' && *p++ == ',' && number(p, 1'000'000'000, m.margin) &&
+           parse_rows(p, m.ranks) && !m.ranks[2].cost;
+  if (m.policy != arm::automatic || *p++ != 'p' || *p++ != '1') return false;
+  return parse_rows(p, m.models);
 }
 
 bool decide(const menu& m, const joint_profile& owner, const joint_profile* const* donors,
@@ -99,7 +112,10 @@ bool decide(const menu& m, const joint_profile& owner, const joint_profile* cons
   d.contested = x[11] || (x[7] && x[8]);
   const auto available = left-d.work;
   if (!available) return true;
-  if (m.policy != arm::automatic) {
+  if (m.policy == arm::rank) {
+    d.choice = previous ? schedule : arm::abstain;
+    d.reason = previous ? "continuation" : "rank_incomplete";
+  } else if (m.policy != arm::automatic) {
     d.choice = m.policy;
     d.reason = "fixed";
   } else if (previous && m.token) {

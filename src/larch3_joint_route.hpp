@@ -6,15 +6,18 @@ namespace matsen::larch3::routing {
 
 // The order is part of the p1 model format. The six regression targets
 // are signed utilities net of measured work, all on one common scale.
-enum class arm { base, expand, wide, retain, uphill, exchange, automatic, off };
-inline constexpr size_t arms = 6, dimensions = 12;
-struct predictor {
+enum class arm { base, expand, wide, retain, uphill, exchange, automatic, rank, abstain, off };
+inline constexpr size_t arms = 6, dimensions = 12, rank_features = 48;
+template<size_t N> struct predictor {
   uint64_t cost{};
-  int64_t coefficients[dimensions+1]{};
+  int64_t coefficients[N+1]{};
 };
 struct menu {
   arm policy{arm::off};
-  predictor models[arms]{};
+  predictor<dimensions> models[arms]{};
+  predictor<rank_features> ranks[3]{}; // wide, exchange, abstain
+  uint64_t rank_work{}, panel{8}, margin{};
+  bool interaction{};
   const char* token{};
   uint64_t budget{};
 };

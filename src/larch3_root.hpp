@@ -8,6 +8,8 @@
 
 namespace ogi::io { class json_writer; }
 
+namespace matsen::larch3::routing { struct pilot; }
+
 namespace matsen::larch3::root_detail {
 using plateau_detail::none;
 using plateau_detail::row_span;
@@ -41,6 +43,7 @@ struct expansion_stats {
 };
 
 struct limits : plateau::exchange_limits {
+  routing::pilot* probe{};
   bool forced{}, skip{};
   uint64_t force_degree{3}, panel{32}, pick{none};
   retain_order retention{retain_order::triple};

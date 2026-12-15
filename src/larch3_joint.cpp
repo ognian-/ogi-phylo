@@ -3,6 +3,7 @@
 #include "larch3_root_sheaf.hpp"
 #include "larch3_root_alias.hpp"
 #include "larch3_joint_route.hpp"
+#include "larch3_joint_rank.hpp"
 #include "larch3_joint_g4.hpp"
 #include "larch3_joint_guidance.hpp"
 #include "larch3_joint_profile.hpp"
@@ -59,9 +60,12 @@ constexpr char usage[]{
     "  --root-combinations N partial package budget (default 1000000)\n"
     "  --root-expand N       second chart on seed contacts and 0..65536 neighbors\n"
     "  --root-order MODE     direct (default), random, contraction, spectral, residual or temporal\n"
-    "  --route MODE          shared: auto, base, expand, wide, retain, uphill or exchange\n"
+    "  --route MODE          shared: auto, base, expand, wide, retain, uphill, exchange, rank or abstain\n"
     "  --route-work N        lifetime routing, producer and request allowance\n"
-    "  --route-model TOKEN   optional auto schedule model (p1)\n"
+    "  --route-model TOKEN   optional schedule model (p1 for auto, r1 for rank)\n"
+    "  --rank-work N         first-fork conditional probe cap or standalone --root-repair diagnostic\n"
+    "  --rank-panel K        maximum number of conditional voters (2..12, default 8)\n"
+    "  --rank-hub MODE       choose the partner by votes (default) or interaction\n"
     "  --uphill N            propose a jointly improving bundle with a 1..N debit anchor\n"
     "  --uphill-work N       standalone --root-repair allowance (default 100000000)\n"
     "  --uphill-panel N      1..128 repriced contacts (default 32)\n"
@@ -132,6 +136,7 @@ struct settings {
   const char* focus{};
   routing::menu menu{};
   const char* route{};
+  const char* rank_hub{};
   const char* uphill_order{};
   const char* uphill_source{};
   const char* uphill_marks{};
@@ -145,6 +150,14 @@ struct settings {
 
   bool producer_options() noexcept {
     if (!routing::parse(menu, route)) return false;
+    if (rank_hub) {
+      if (!menu.rank_work) return false;
+      if (string_view{rank_hub} == "interaction") menu.interaction = true;
+      else if (string_view{rank_hub} != "votes") return false;
+    }
+    if (menu.rank_work && (menu.rank_work == UINT64_MAX || menu.panel < 2 || menu.panel > 12 ||
+        (!route && (!repair_only || root_work || retain || joint.uphill.debit || repair.temporal))))
+      return false;
     const auto selected = menu.policy;
     const bool automatic = selected == arm::automatic;
     if (route && (!shared || !rounds || root_work || repair.temporal || repair.expand ||
@@ -270,6 +283,7 @@ struct settings {
                      {"--request-work", request_work}, {"--recovery-work", recovery_work},
                      {"--contacts", contacts}, {"--bundle-trials", trials},
                      {"--persistent-mib", persistent_mib}, {"--root-work", root_work},
+                     {"--rank-work", menu.rank_work}, {"--rank-panel", menu.panel},
                      {"--route-work", menu.budget}, {"--uphill", joint.uphill.debit},
                      {"--uphill-work", uphill_work}, {"--uphill-panel", joint.panel},
                      {"--uphill-trials", joint.uphill.trials},
@@ -299,6 +313,7 @@ struct settings {
       else if (opt == "--out" && !out) out = arg;
       else if (opt == "--bundle-pricing" && !pricing) pricing = arg;
       else if (opt == "--route" && !route) route = arg;
+      else if (opt == "--rank-hub" && !rank_hub) rank_hub = arg;
       else if (opt == "--route-model" && !menu.token) menu.token = arg;
       else if (opt == "--uphill-source" && !uphill_source) uphill_source = arg;
       else if (opt == "--uphill-marks" && !uphill_marks) uphill_marks = arg;
@@ -335,7 +350,8 @@ struct settings {
     repair.seed = seed;
     for (const auto& o : options) {
       if (!o.seen) continue;
-      if ((&o.value == &menu.budget && !route) ||
+      if (((&o.value == &menu.rank_work || &o.value == &menu.panel) && !menu.rank_work) ||
+          (&o.value == &menu.budget && !route) ||
           ((&o.value == &joint.uphill.debit || &o.value == &retain) && !o.value) ||
           (route && (&o.value == &uphill_work || &o.value == &retain_work || &o.value == &root_work)))
         return false;
@@ -384,11 +400,12 @@ struct settings {
       const bool uphill = &o.value == &joint.uphill.debit || &o.value == &joint.uphill.trials ||
                           &o.value == &uphill_work || &o.value == &joint.panel;
       if ((uphill && !joint.uphill.debit) || (retention && !retain) ||
-          (tuning && (retain || joint.uphill.debit) && standalone)) return false;
+          (tuning && (retain || joint.uphill.debit || menu.rank_work) && standalone)) return false;
       if (tuning && !(repair_only || (shared && root_work))) return false;
       if (&o.value == &root_work && ((!standalone && !shared) || !root_work || root_work == UINT64_MAX))
         return false;
-      if (standalone && !tuning && !retention && !uphill && !((repair.expand || retain || joint.uphill.debit) && &o.value == &seed) &&
+      if (standalone && &o.value != &menu.rank_work && &o.value != &menu.panel &&
+          !tuning && !retention && !uphill && !((repair.expand || retain || joint.uphill.debit) && &o.value == &seed) &&
           &o.value != &seconds && &o.value != &memory && &o.value != &root_work)
         return false;
       if (&o.value == &trials && !contacts) return false;
@@ -397,7 +414,7 @@ struct settings {
       if ((&o.value == &shape_work || &o.value == &coverage_work || &o.value == &contacts) &&
           (!o.value || !shared)) return false;
     }
-    if (standalone && !retain && !joint.uphill.debit && !root_work) root_work = repair.work_limit;
+    if (standalone && !retain && !joint.uphill.debit && !menu.rank_work && !root_work) root_work = repair.work_limit;
     if (!order) order = "signed";
     if (!pricing) pricing = "bank";
     const string_view rank{order}, price{pricing};
@@ -508,6 +525,9 @@ void root_settings(json_writer& j, const settings& options) noexcept {
     j.field("route", options.route).field("route_work", options.menu.budget);
     if (options.menu.token) j.field("route_model", options.menu.token);
   }
+  if (options.menu.rank_work)
+    j.field("rank_work",options.menu.rank_work).field("rank_panel",options.menu.panel)
+      .field("rank_hub",options.menu.interaction ? "interaction" : "votes");
   if (options.joint.uphill.debit) {
     const auto& q = options.joint;
     j.field("uphill", q.uphill.debit).field("uphill_panel", q.panel)
@@ -551,7 +571,12 @@ int standalone_root(const settings& options, error& err) noexcept {
   auto cap = options.retain ? options.retention_limits(0) :
              options.joint.uphill.debit ? options.joint : options.repair;
   cap.memory_bytes = options.memory * mib;
-  if (!cap.forced) cap.work_limit = options.root_work;
+  routing::decision decision{};
+  routing::pilot pilot{options.menu,decision,options.menu.rank_work};
+  if (options.menu.rank_work) {
+    cap.probe = &pilot;
+    cap.work_limit = pilot.allowance;
+  } else if (!cap.forced) cap.work_limit = options.root_work;
   const auto now = clock_ns();
   if (!now || !checked_add(now, options.seconds*second, cap.deadline_ns)) {
     fail(err, errc::overflow, 0, "root deadline cannot be represented");
@@ -580,7 +605,8 @@ int standalone_root(const settings& options, error& err) noexcept {
   }
   json_writer j{io::buffered_writer_sink(file)};
   j.object().field("controller", options.exchange_only ? "root_exchange" : "root_repair")
-    .field("scope", "witness_only").field("inputs", n);
+    .field("scope", cap.probe ? "diagnostic" : "witness_only").field("inputs", n);
+  if (cap.probe) pilot.fields(j);
   root_fields(j, r, cap);
   j.key("settings").object().field("seconds", options.seconds).field("memory_mib", options.memory);
   root_settings(j, options);
@@ -589,7 +615,7 @@ int standalone_root(const settings& options, error& err) noexcept {
     fail(err, errc::io, 0, "could not publish root result");
     return 2;
   }
-  return ok && r.verified ? 0 : 3;
+  return ok && (cap.probe ? pilot.s.complete : r.verified) ? 0 : 3;
 }
 
 struct candidate {
@@ -658,7 +684,7 @@ struct controller {
   root_detail::history_bank history{retained};
   root_detail::sheaf_bank sheaf{retained};
   size_t retentions{};
-  uint64_t retention_work{}, route_work{}, decision_work{}, previous_cost{};
+  uint64_t retention_work{}, route_work{}, decision_work{}, previous_cost{}, rank_work{};
   uint64_t uphill_work{}, exchange_work{}, last_owner_total{};
   size_t routes{}, uphill_calls{}, exchange_calls{};
   arm schedule{arm::off};
@@ -1475,11 +1501,63 @@ struct controller {
     return initial == grammar_owner || (prove(best, "retention") && recover());
   }
 
+  size_t root_inputs(const char** paths) const noexcept {
+    paths[0] = pool[best].file;
+    paths[1] = grammar_source;
+    size_t n = 2;
+    for (size_t i = 1; i <= options.donor_count; ++i)
+      if (i != best && !pool[i].duplicate) paths[n++] = pool[i].file;
+    return n;
+  }
+
+  struct resumed_call {
+    root_detail::result result{};
+    bool done{};
+  };
+
+  // Run the cheap prefix and make the schedule decision while its buffers
+  // are live. A winning wide call continues in-place. Its remaining work
+  // and any publication are accounted by root_request after the route event.
+  bool rank_first(routing::pilot& pilot, resumed_call& ready) noexcept {
+    if (!pilot.allowance) { pilot.failed("work_cap",0); return true; }
+    const label file{"root-",root_requests,".pb"}, trace{"root-",root_requests,".json"};
+    path output{}, detail{};
+    if (!join(output,root,file.name,err) || !join(detail,root,trace.name,err)) return false;
+    const char* paths[2+max_inputs]{};
+    const auto n = root_inputs(paths);
+    auto cap = options.repair;
+    cap.probe = &pilot;
+    cap.expand = true;
+    cap.additions = 65536;
+    cap.improve_on = pool[best].profile.total;
+    cap.memory_bytes = proof_budget;
+    cap.work_limit = remaining();
+    cap.deadline_ns = deadline - left()/2;
+    cap.context.epoch = epoch;
+    cap.context.generation = committed.generation;
+    cap.context.request = root_requests;
+    auto& r = ready.result;
+    ready.done = root_detail::solve(paths,n,output,detail,cap,r,err);
+    if (!ready.done && err.code != errc::resource_limit && err.code != errc::unsupported)
+      return false;
+    if (pilot.work > pilot.allowance || pilot.work > r.work || (!pilot.resumed && pilot.work != r.work))
+      return fail(err,errc::invalid_graph,0,"inconsistent rank work split");
+    if (pilot.resumed) {
+      r.work -= pilot.work;
+      r.grammar_work = r.chart_work = 0;
+    } else if (!ready.done) err = {};
+    if (!charge(pilot.work)) return false;
+    pilot.d.work += pilot.work;
+    if (!remaining()) { pilot.d.choice = arm::off; pilot.d.reason = "work_cap"; }
+    rank_work = pilot.work;
+    return true;
+  }
+
   // Every strict producer receives the same paused grammar and donor basis.
   // Exchange always checks its best tree, even when it ties the incumbent.
-  bool root_request(arm method = arm::base) noexcept {
+  bool root_request(arm method = arm::base, const resumed_call* ready = nullptr) noexcept {
     if (!(options.route ? remaining() : options.root_work) || !snapshot[0] || pending ||
-        exhausted || !left()) return true;
+        exhausted || (!ready && !left())) return true;
     // Unchanged frontiers can still admit a different producer on a later
     // slice. Suppress only methods already attempted at this exact fork.
     if (root_owner != best || root_generation != committed.generation) {
@@ -1505,10 +1583,8 @@ struct controller {
     const label file{prefix, id, ".pb"}, trace{prefix, id, ".json"};
     path output{}, detail{};
     if (!join(output, root, file.name, err) || !join(detail, root, trace.name, err)) return false;
-    const char* paths[2+max_inputs]{pool[best].file, grammar_source};
-    size_t n = 2;
-    for (size_t i = 1; i <= options.donor_count; ++i)
-      if (i != best && !pool[i].duplicate) paths[n++] = pool[i].file;
+    const char* paths[2+max_inputs]{};
+    const auto n = root_inputs(paths);
     auto cap = uphill ? options.joint : options.repair;
     if (options.route) {
       cap.expand = method == arm::expand || method == arm::wide;
@@ -1523,7 +1599,9 @@ struct controller {
     cap.work_limit = options.route ? remaining() : options.root_work;
     if (cap.temporal && !preview(cap, id)) return false;
     root_detail::result r{};
-    const bool done = exchange ? plateau::exchange(paths, n, output, cap, r, err)
+    if (ready) r = ready->result;
+    const bool done = ready ? ready->done :
+                      exchange ? plateau::exchange(paths, n, output, cap, r, err)
                                : root_detail::solve(paths, n, output, detail, cap, r, err);
     r.work += cap.context.preview_work;
     if (!charge(r.work)) return false;
@@ -1543,6 +1621,7 @@ struct controller {
       .field(uphill ? "admissible" : "eligible", eligible);
     if (options.route) j.field("route", routes-1).field("allowance", cap.work_limit)
       .field("complete", done).field("producer", routing::name(method));
+    if (ready) j.field("reused_rank",true);
     root_fields(j, r, cap);
     if (!write(j)) return false;
     if (done && cap.temporal) {
@@ -1573,6 +1652,10 @@ struct controller {
     if (!routing::decide(options.menu, owner, donors, count, committed.nodes, committed.edges,
                          gap, allowance, deadline, can_retain, routes != 0, schedule, previous_cost,
                          last_owner_total == owner.total, d, err) || !charge(d.work)) return false;
+    const bool measure = !routes && options.menu.rank_work;
+    routing::pilot pilot{options.menu,d,remaining()};
+    resumed_call ready{};
+    if (measure && !rank_first(pilot,ready)) return false;
     decision_work += d.work;
     if (!routes) schedule = d.choice;
     const auto id = routes++;
@@ -1587,10 +1670,12 @@ struct controller {
       .field("contested", d.contested).field("can_retain", can_retain).key("features").array();
     for (auto v : d.features) j.number(v);
     j.end();
+    if (measure) pilot.fields(j);
     if (!write(j)) return false;
-    if (d.choice == arm::off) return true;
+    if (d.choice == arm::off || d.choice == arm::abstain) return true;
     if (d.choice == arm::retain && !retain_batch()) return false;
-    if (!bounds.closed() && !root_request(d.choice == arm::retain ? arm::base : d.choice)) return false;
+    if (!bounds.closed() && !root_request(d.choice == arm::retain ? arm::base : d.choice,
+                                          pilot.resumed ? &ready : nullptr)) return false;
     return true;
   }
 
@@ -1879,6 +1964,7 @@ struct controller {
       }
       if (options.retain) j.field("retentions", retentions).field("retention_work", retention_work);
       if (options.root_work || options.route) j.field("root_requests", root_requests).field("root_work", root_work);
+      if (options.menu.rank_work) j.field("rank_work",rank_work);
       if (options.route) j.field("routes", routes).field("route_work", route_work)
         .field("route_remaining", remaining()).field("decision_work", decision_work)
         .field("uphill_calls", uphill_calls).field("uphill_work", uphill_work)

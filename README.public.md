@@ -429,6 +429,41 @@ producer allowance runs out. Omit `--root-work`, `--root-expand`,
   unchanged grammar. `RESULT.json` reports `route_work` and
   `route_remaining`. A selected policy alone establishes no improvement.
 
+### Compare widening and exchange with a conditional rank probe
+
+~~~sh
+larch3 joint --shared-grammar --source A.pb --donor B.pb --donor C.pb \
+  --out ranked --rounds 4 --slice-jobs 1 --route rank --route-work 12000000 \
+  --rank-work 3000000 --rank-panel 8 --rank-hub interaction
+~~~
+
+The first decision prices an ordinary two-contact chart. It selects a
+partner and measures how the gains of other contacts overlap when that
+partner is available. The router uses the signed spectrum, the number
+of competitive root replies and estimates of union size. It can choose
+wide expansion, exchange or abstention. Abstention leaves ordinary
+named requests, search and proof attempts available.
+
+* `--rank-work` bounds the probe **inside** the lifetime route allowance.
+  `--rank-panel` ranges from 2 to 12, default 8. `--rank-hub votes`
+  (default) counts profitable additions. `interaction` first rewards
+  gains exceeding the sum of the two separate gains.
+* `--route rank` uses a heuristic unless supplied with a fitted
+  `--route-model r1,...` token. The first choice sets the schedule.
+  Incomplete probes cause the rank policy to abstain. For matched
+  controls use `--route wide`, `exchange` or `abstain` with the same
+  probe settings. Omit the probe settings on wide or exchange to
+  measure the cost of the probe itself.
+* The first `route` event contains `rank`. Its `work` is included in
+  decision work. A first wide call with `reused_rank` continues from
+  the paid chart. Its charge excludes the shared prefix. Matrix entries
+  and fitted scores are signed decimal strings.
+* For a frozen diagnostic, run `joint --root-repair --rank-work N`
+  with a literal source, optional donors and a new output directory.
+  Read `RESULT.json` at `rank`. A completed measurement returns 0,
+  even without a useful partner. A cap returns 3. This mode emits no
+  tree or certificate.
+
 ### Try contacts that cost more in isolation
 
 ~~~sh

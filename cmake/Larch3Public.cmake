@@ -208,6 +208,10 @@ add_library(larch3_runtime STATIC
   src/larch3_root_rights.cpp
   src/larch3_root_sheaf.cpp
   src/larch3_root_retain.cpp
+  src/larch3_joint_rank.cpp
+  src/larch3_root_rank.cpp
+  src/larch3_root_rank_cost.cpp
+  src/larch3_root_rank_math.cpp
   src/larch3_root_uphill.cpp
   src/larch3_root_close.cpp
   src/larch3_root_seed.cpp
@@ -368,6 +372,9 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_Route COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/route.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_Route PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_Rank COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/rank.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_Rank PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_JointRoot COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/joint_root.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_JointRoot PROPERTIES TIMEOUT 120)
