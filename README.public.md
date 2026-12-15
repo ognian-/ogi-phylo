@@ -132,7 +132,9 @@ reorder path repairs and regional search. Use `--unguided` for the
 score-ordered control. The default skips initial SPR. See
 `build/larch3 joint --help` for the available budgets and search options.
 
-* `--rounds 0` skips search slices. `--proof-candidates N` permits up
+* `--rounds 0` skips search slices. The default is two rounds, with a
+  maximum of 16 for shared grammar runs and eight for ordinary runs.
+  `--proof-candidates N` permits up
   to N extra attempts on trees with different per-site costs, including
   ties. The default is one. Set it to zero to certify only incumbents.
   Among eligible trees the controller prefers lower TOTAL, breaking ties
@@ -573,6 +575,26 @@ replay estimate based on previous costs. Deferred attempts trigger one
 final proof on the best checked tree if the interval is open and time
 remains. Replay can still run out of work. Compare `best_checked.TOTAL`
 with `upper_bound` in `RESULT.json` to see whether certification kept up.
+
+The shared command above also supports these experimental options.
+
+* `--proof-compact` asks the existing verifier to establish a sufficient
+  unconditional conflict cover directly when that cover accounts for the
+  entire lower bound. Eligible fresh proofs can omit unused cutoff and
+  weighted evidence. This can reduce replay work and change the guide
+  used for subsequent search. It leaves prior receipts alone. A failed
+  replay supplies no endpoint.
+* `--access-gate novelty` buys the singleton measurement when a new
+  production introduces a root alternative or a missing contact.
+  `--access-gate transfer` also requires the sum of per-site cost increases
+  across the request to reach the number of such contacts, at least one.
+  `--access-gate loss` skips the structural comparison and requires at
+  least four units of site cost increase. These gates require guided
+  exchange with the screened request-only single settings shown above.
+* `--access-explore 100000` with a gate samples 10% of complete declines
+  by a seeded draw in parts per million. The default is off. Gate work
+  and sampled quotes consume the route budget. Any gate can miss an
+  improvement. Consult the `access_gate` events for the decision and cost.
 
 ### Try contacts that cost more in isolation
 

@@ -245,6 +245,7 @@ add_library(larch3_runtime STATIC
   src/larch3_plateau.cpp
   src/larch3_plateau_owner.cpp
   src/larch3_plateau_exchange.cpp
+  src/larch3_root_novelty.cpp
   src/larch3_plateau_pairs.cpp
   src/larch3_plateau_pure.cpp
   src/larch3_plateau_regions.cpp
@@ -389,6 +390,9 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_Obligation COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/obligation.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_Obligation PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_Frontier COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/frontier.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_Frontier PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_JointRoot COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/joint_root.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_JointRoot PROPERTIES TIMEOUT 120)

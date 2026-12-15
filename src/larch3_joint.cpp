@@ -6,6 +6,7 @@
 #include "larch3_joint_rank.hpp"
 #include "larch3_root_watch.hpp"
 #include "larch3_root_access.hpp"
+#include "larch3_root_novelty.hpp"
 #include "larch3_joint_g4.hpp"
 #include "larch3_joint_guidance.hpp"
 #include "larch3_joint_profile.hpp"
@@ -35,14 +36,17 @@ using path = char[4096];
 using routing::arm;
 constexpr uint64_t mib = 1ULL << 20, second = 1'000'000'000;
 constexpr size_t max_inputs = plateau_options::donor_capacity, max_rounds = 8;
+constexpr size_t max_shared_rounds = 16;
 // Each prior may contain both a literal Source and a different witness.
 // Plus a cold restore, a chart and a checked literal per barrier, and
 // separate request and recovery offers. Backing storage is charged up front.
-constexpr size_t max_profiles = 16 + 6 * max_inputs + 19 * max_rounds; // Up to eight more tied offers.
 // Each optional post-request publication may add a literal, a checked
 // donor and a chart profile, and trigger another attainment recovery.
-constexpr size_t extra_profiles = 6 * max_rounds;
-constexpr size_t max_proofs = max_inputs + max_profiles + extra_profiles;
+constexpr size_t profile_limit(size_t rounds, bool post_request) noexcept {
+  const auto capacity = rounds > max_rounds ? rounds : max_rounds;
+  return 16 + 6 * max_inputs + (post_request ? 25 : 19) * capacity;
+}
+constexpr size_t max_proofs = max_inputs + profile_limit(max_shared_rounds, true);
 constexpr uint64_t profile_bytes = 128 * mib;
 
 constexpr char usage[]{
@@ -79,6 +83,8 @@ constexpr char usage[]{
     "  --access-rounds N     observe the first N routed rounds (default all)\n"
     "  --access-request-only measure only after a named request (no new-contact comparison)\n"
     "  --access-screen       screen optional marks with per-root inside and outside costs\n"
+    "  --access-gate MODE    screened request-only single after exchange: novelty, transfer or loss\n"
+    "  --access-explore PPM  sample declined access calls (1..1000000, default off)\n"
     "  --post-request MODE   try new singles (new), any single (single) or up to two (pair)\n"
     "  --proof-priority MODE changed, shuffle, obligation or obligation-shuffle (shared, guided)\n"
     "  --neutral-mode MODE   discover or standalone: slots, random, positive, parent or context\n"
@@ -124,7 +130,7 @@ constexpr char usage[]{
     "  --prior DIR           replay source.pb, optional witness.pb and proof.txt (up to 6)\n"
     "  --seconds N           shared wall budget, including replay (default 300)\n"
     "  --memory-mib N        memory allowance per worker phase (default 4096, minimum 1024)\n"
-    "  --rounds N            up to 8 search rounds (default 2, 0 for certification only)\n"
+    "  --rounds N            up to 16 shared or 8 ordinary rounds (default 2, 0 for proof only)\n"
     "  --search-seconds N    cap per search round (default 120, minimum 16)\n"
     "  --spr-seconds N       initial SPR allowance (default 0, otherwise at least 10)\n"
     "  --proof-work N        per automatic proof (default 12000000000)\n"
@@ -132,6 +138,7 @@ constexpr char usage[]{
     "  --proof-total-work N  across fresh automatic proofs including guidance (excludes G4)\n"
     "  --verify-total-work N across their replays (excludes priors and G4)\n"
     "  --proof-reserve       hold work for a final shared proof (requires both totals and rounds)\n"
+    "  --proof-compact       use a sufficient unconditional cover for eligible shared proofs\n"
     "  --proof-candidates N  extra distinct profiles for proof search (0 to 6, default 1)\n"
     "  --path-work N         per indexed repair pass (default 500000000)\n"
     "  --seed N              initial search seed (default 799403361)\n"
@@ -149,7 +156,7 @@ struct settings {
   uint64_t seconds{300}, memory{4096}, rounds{2}, search{120}, spr{};
   uint64_t proof_work{12'000'000'000}, verify_work{120'000'000'000}, candidates{1};
   uint64_t proof_total_work{UINT64_MAX}, verify_total_work{UINT64_MAX};
-  bool proof_reserve{};
+  bool proof_reserve{}, proof_compact{};
   bool metered_proofs() const noexcept {
     return proof_total_work != UINT64_MAX || verify_total_work != UINT64_MAX;
   }
@@ -166,6 +173,8 @@ struct settings {
   const char* rank_hub{};
   const char* neutral_mode{};
   bool watch{}, access_screen{}, access_request_only{};
+  const char* access_gate{};
+  uint64_t access_explore{};
   uint64_t access_work{}, access_panel{32}, access_rounds{};
   const char* post_request{};
   const char* priority_mode{};
@@ -200,6 +209,12 @@ struct settings {
     }
     if (access_request_only && (unguided || action == root_detail::access_mode::new_single))
       return false;
+    if (access_gate) {
+      const string_view m{access_gate};
+      if (menu.policy != arm::exchange || !access_request_only || !access_screen ||
+          action != root_detail::access_mode::single || (m != "novelty" && m != "transfer" && m != "loss"))
+        return false;
+    }
     if (priority_mode) {
       if (!shared || unguided) return false;
       const string_view m{priority_mode};
@@ -360,6 +375,7 @@ struct settings {
                      {"--persistent-mib", persistent_mib}, {"--root-work", root_work},
                      {"--access-work", access_work}, {"--access-panel", access_panel},
                      {"--access-rounds", access_rounds},
+                     {"--access-explore", access_explore},
                      {"--rank-work", menu.rank_work}, {"--rank-panel", menu.panel},
                      {"--neutral-panel", repair.neutral.panel}, {"--neutral-triples", repair.neutral.triples},
                      {"--route-work", menu.budget}, {"--uphill", joint.uphill.debit},
@@ -375,6 +391,7 @@ struct settings {
     for (int i = 2; i < argc; ++i) {
       string_view opt{argv[i]};
       if (opt == "--proof-reserve" && !proof_reserve) { proof_reserve = true; continue; }
+      if (opt == "--proof-compact" && !proof_compact) { proof_compact = true; continue; }
       if (opt == "--access-screen" && !access_screen) { access_screen = true; continue; }
       if (opt == "--access-request-only" && !access_request_only) { access_request_only = true; continue; }
       if (opt == "--rank-watch" && !watch) { watch = true; continue; }
@@ -397,6 +414,7 @@ struct settings {
       else if (opt == "--bundle-pricing" && !pricing) pricing = arg;
       else if (opt == "--route" && !route) route = arg;
       else if (opt == "--post-request" && !post_request) post_request = arg;
+      else if (opt == "--access-gate" && !access_gate) access_gate = arg;
       else if (opt == "--proof-priority" && !priority_mode) priority_mode = arg;
       else if (opt == "--rank-hub" && !rank_hub) rank_hub = arg;
       else if (opt == "--rank-gate" && !menu.gate) menu.gate = arg;
@@ -430,6 +448,7 @@ struct settings {
       }
     }
     const bool standalone = repair_only || exchange_only;
+    if (proof_compact && !shared) return false;
     if (proof_reserve && (!shared || !rounds || proof_total_work == UINT64_MAX ||
                           verify_total_work == UINT64_MAX)) return false;
     for (const auto& o : options) if (&o.value == &repair.additions) repair.expand = o.seen;
@@ -441,6 +460,7 @@ struct settings {
       if (!o.seen) continue;
       if ((&o.value == &proof_total_work || &o.value == &verify_total_work) &&
           (!o.value || o.value == UINT64_MAX)) return false;
+      if (&o.value == &access_explore && (!access_gate || !o.value || o.value > 1'000'000)) return false;
       if ((&o.value == &access_work || &o.value == &access_panel || &o.value == &access_rounds) &&
           (!access_work || !o.value)) return false;
       if (((&o.value == &menu.rank_work || &o.value == &menu.panel) && !menu.rank_work) ||
@@ -530,7 +550,7 @@ struct settings {
     return (!shared || memory >= 2048) && combinations && combinations <= 1'000'000 && slice_jobs &&
            request_work && request_work != UINT64_MAX && recovery_work && recovery_work != UINT64_MAX &&
            source && out && seconds && seconds <= UINT64_MAX / second &&
-           memory >= 1024 && memory < UINT64_MAX / mib && rounds <= max_rounds &&
+           memory >= 1024 && memory < UINT64_MAX / mib && rounds <= (shared ? max_shared_rounds : max_rounds) &&
            search >= 16 && search <= UINT64_MAX / second && (!spr || (spr >= 10 && spr < search-15)) &&
            candidates <= max_inputs && proof_work && proof_work != UINT64_MAX &&
            verify_work && verify_work != UINT64_MAX && path_work && path_work != UINT64_MAX;
@@ -634,6 +654,7 @@ void root_settings(json_writer& j, const settings& options) noexcept {
      .field("access_rounds", options.access_rounds).field("access_screen", options.access_screen);
     if (options.post_request) j.field("post_request", options.post_request);
     if (options.access_request_only) j.field("access_request_only", true);
+    if (options.access_gate) j.field("access_gate", options.access_gate).field("access_explore", options.access_explore);
   }
   if (options.neutral_mode) {
     j.field("neutral_mode", options.neutral_mode).field("neutral_panel", cap.neutral.panel)
@@ -796,6 +817,8 @@ struct controller {
   uint64_t previous_generation{};
   root_detail::access_bank access_history{retained};
   uint64_t access_calls{}, access_work{}, post_repairs{};
+  root_detail::novelty_bank exchange_rules{retained};
+  uint64_t novelty_work{}, access_gate_work{}, access_gates{}, access_buys{}, access_explorations{};
   size_t grammar_owner{SIZE_MAX}, session_best{SIZE_MAX}, barriers{}, requests{}, recoveries{}, recovered_from{SIZE_MAX};
   uint64_t epoch{}, cut{}, request_work{}, recovery_work{}, conditional_work{};
   buffer<uint64_t> cut_mask{retained, true};
@@ -905,7 +928,8 @@ struct controller {
       error ignored{};
       return static_cast<memory_budget*>(data)->allocate(n, ignored, true);
     };
-    if (!pool.try_allocate(max_profiles + (options.post_request ? extra_profiles : 0), {&retained, acquire, buffer_detail::release}))
+    if (!pool.try_allocate(profile_limit(options.rounds, options.post_request != nullptr),
+                           {&retained, acquire, buffer_detail::release}))
       return fail(err, errc::resource_limit, 0, "joint profile allocation failed");
     size_t index{};
     if (!join(name, root, "source.pb", err) || !add(name, "founder", options.shared, index, options.source)) return false;
@@ -969,6 +993,7 @@ struct controller {
     req.verify_work = options.verify_work;
     req.bytes = proof_budget;
     req.guide_work = 2'000'000'000;
+    req.compact = !prior && options.proof_compact;
     if (metered) {
       req.production_remaining = production_left;
       req.work = smaller(req.work, production_left);
@@ -1099,6 +1124,9 @@ struct controller {
       .field("fresh_proof_work", fresh_proof_work).field("fresh_verify_work", fresh_verify_work);
     if (metered && options.proof_reserve) j.field("production_reserve", production_reserve)
       .field("verification_reserve", verification_reserve);
+    if (req.compact) j.field("compact_cover", proof.cover_credit != 0).field("cover_credit", proof.cover_credit)
+      .field("omitted_cutoffs", proof.omitted_cutoffs).field("omitted_clauses", proof.omitted_clauses)
+      .field("omitted_weights", proof.omitted_weights);
     if (!prior && snapshot[0]) {
       j.field("snapshot", snapshot).field("epoch", epoch).field("generation", committed.generation)
        .field("grammar_cuts", proof.grammar_cuts).field("grammar_cases", proof.grammar_cases)
@@ -1801,6 +1829,9 @@ struct controller {
     cap.improve_on = pool[best].profile.total;
     cap.deadline_ns = deadline - left()/2;
     cap.work_limit = options.route ? remaining() : options.root_work;
+    if (exchange && options.access_gate && string_view{options.access_gate} != "loss" &&
+        searches < options.access_rounds)
+      cap.novelty = &exchange_rules;
     if (cap.temporal && !preview(cap, id)) return false;
     root_detail::result r{};
     if (ready) r = ready->result;
@@ -1826,6 +1857,13 @@ struct controller {
     if (options.route) j.field("route", routes-1).field("allowance", cap.work_limit)
       .field("complete", done).field("producer", routing::name(method));
     if (ready) j.field("reused_rank",true);
+    if (cap.novelty) {
+      if (exchange_rules.work > r.work)
+        return fail(err, errc::overflow, id, "exchange index exceeded charged work");
+      novelty_work += exchange_rules.work;
+      j.field("novelty_work", exchange_rules.work).field("novelty_valid", exchange_rules.valid)
+        .field("novelty_bytes", exchange_rules.bytes);
+    }
     root_fields(j, r, cap);
     if (!write(j)) return false;
     if (done && cap.temporal) {
@@ -1977,14 +2015,98 @@ struct controller {
     return prove(best, "request") && recover();
   }
 
+  // Structural gates compare only with this round's exchange. The cheaper
+  // loss control reads the two profiles directly. An incomplete comparison
+  // leaves the ordinary quote eligible under its remaining cap.
+  bool gate_access(size_t round, size_t prior, uint64_t& allowance, bool& buy) noexcept {
+    const auto mix = [](uint64_t x) noexcept {
+      x = (x^(x>>30))*0xbf58476d1ce4e5b9ULL;
+      x = (x^(x>>27))*0x94d049bb133111ebULL;
+      return x^(x>>31);
+    };
+    uint64_t identity{};
+    for (size_t i = 0; i < 8; ++i) identity = (identity << 8) | pool[0].profile.observations.bytes[i];
+    const auto draw = mix(identity ^ options.seed ^ mix(requests)) % 1'000'000;
+    const auto overhead = smaller(allowance, 12);
+    plateau::exchange_limits cap{};
+    cap.memory_bytes = proof_budget;
+    cap.work_limit = allowance - overhead;
+    cap.deadline_ns = deadline - left()/2;
+    root_detail::novelty_result r{};
+    const string_view mode{options.access_gate};
+    if (mode == "loss") {
+      r.complete = cap.work_limit != 0;
+      r.stop = "complete";
+    } else if (cap.work_limit && !root_detail::novelty(grammar_source, cap, exchange_rules, r, err)) {
+      if (err.code != errc::resource_limit && err.code != errc::unsupported) return false;
+      err = {};
+    }
+    if (r.work > cap.work_limit) return fail(err, errc::overflow, round, "novelty work overflow");
+    topology_bound_meter profile{cap.work_limit-r.work};
+    profile.deadline_ns = cap.deadline_ns;
+    uint64_t lost{}, gained{};
+    bool complete = r.complete;
+    if (complete && mode != "novelty") {
+      const auto& a = pool[prior].profile;
+      const auto& b = pool[best].profile;
+      uint64_t distance{};
+      if (!joint_profile_distance(a, b, profile, distance, err)) {
+        if (!limited(profile)) return false;
+        complete = false;
+      } else {
+        // L1 distance equals the sum of gains and losses. Each side
+        // fits its own checked total even if their sum with TOTAL does not.
+        lost = uint64_t((__uint128_t{distance} + b.total - a.total) / 2);
+        gained = distance - lost;
+      }
+    }
+    const auto spent = overhead + r.work + profile.used;
+    if (!charge(spent)) return false;
+    access_gate_work += spent;
+    const bool structural = r.novel && (r.new_roots || r.opportunities);
+    const bool pass = mode == "loss" ? lost >= 4 :
+                      structural && (mode == "novelty" || (lost && lost >= r.opportunities));
+    const bool explore = spent < allowance && complete && !pass && draw < options.access_explore;
+    buy = spent < allowance && (!complete || pass || explore);
+    const auto* reason = spent == allowance ? "work_cap" : !complete ? "unavailable" :
+                         explore ? "explore" : pass ? options.access_gate :
+                         mode != "loss" && !structural ? "no_opportunity" : "low_transfer";
+    json_writer j{log()};
+    j.object().field("event", "access_gate").field("id", access_gates++).field("scope", "advisory")
+      .field("mode", options.access_gate).field("snapshot", snapshot).field("epoch", epoch)
+      .field("generation", committed.generation).field("round", round).field("route", routes-1)
+      .field("request", requests-1).field("candidate", best).field("prior_candidate", prior)
+      .field("allowance", allowance).field("work", spent).field("remaining", remaining())
+      .field("peak_bytes", r.peak_bytes).field("complete", complete)
+      .field("stop", !cap.work_limit ? "decision_limit" : r.complete && !complete ? "profile_limit" : r.stop)
+      .field("novel", r.novel).field("new_rules", r.new_rules).field("new_roots", r.new_roots)
+      .field("opportunities", r.opportunities).field("profile_work", profile.used)
+      .field("lost", lost).field("gained", gained).field("draw", draw)
+      .field("explore", explore).field("buy", buy).field("reason", reason);
+    access_buys += buy;
+    access_explorations += buy && explore;
+    allowance -= spent;
+    return write(j);
+  }
+
   // Measure at a committed barrier. A failed stage breaks the comparison,
   // even when an older observation had the same owner or generation.
-  bool access_stage(const char* stage, size_t round, bool after_request = false) noexcept {
+  bool access_stage(const char* stage, size_t round, size_t request_owner = SIZE_MAX) noexcept {
+    const bool after_request = request_owner != SIZE_MAX;
     if (round >= options.access_rounds || (options.access_request_only && !after_request)) return true;
     if (!snapshot[0] || pending || best != grammar_owner || !remaining() ||
         !left() || bounds.closed()) {
       access_history.invalidate();
       return true;
+    }
+    auto allowance = smaller(options.access_work, remaining());
+    if (options.access_gate && after_request) {
+      bool buy{};
+      if (!gate_access(round, request_owner, allowance, buy)) return false;
+      if (!buy) {
+        access_history.invalidate();
+        return true;
+      }
     }
     const auto id = access_calls++;
     const label file{"access-", id, ".pb"}, trace{"access-", id, ".json"};
@@ -1997,7 +2119,7 @@ struct controller {
     if (intervene) cap.mode = options.action;
     cap.panel = options.access_panel;
     cap.screen = options.access_screen;
-    cap.work_limit = smaller(options.access_work, remaining());
+    cap.work_limit = allowance;
     cap.deadline_ns = deadline - left()/2;
     cap.memory_bytes = proof_budget;
     cap.improve_on = pool[best].profile.total;
@@ -2074,8 +2196,10 @@ struct controller {
       if ((!searches && !access_stage("before", searches)) || !producers() ||
           !access_stage("repair", searches)) return false;
       const auto prior_requests = requests;
+      const auto request_owner = best;
       if (!bounds.closed() && !request()) return false;
-      if (requests != prior_requests && !access_stage("request", searches, true)) return false;
+      if (requests != prior_requests && !access_stage("request", searches, request_owner)) return false;
+      if (options.access_gate) exchange_rules.reset();
       if (options.route) previous_cost = route_work - before;
       if (bounds.closed() || (exhausted && !can_repair())) break;
       const auto available = left();
@@ -2269,6 +2393,10 @@ struct controller {
       if (options.menu.rank_work) j.field("rank_work",rank_work);
       if (options.access_work)
         j.field("access_calls",access_calls).field("access_work",access_work).field("post_repairs",post_repairs);
+      if (options.access_gate)
+        j.field("access_gates", access_gates).field("access_buys", access_buys)
+         .field("access_explorations", access_explorations).field("access_gate_work", access_gate_work)
+         .field("novelty_work", novelty_work);
       if (options.route) j.field("routes", routes).field("route_work", route_work)
         .field("route_remaining", remaining()).field("decision_work", decision_work)
         .field("uphill_calls", uphill_calls).field("uphill_work", uphill_work)
@@ -2295,6 +2423,7 @@ struct controller {
     if (options.proof_total_work != UINT64_MAX) j.field("proof_total_work", options.proof_total_work);
     if (options.verify_total_work != UINT64_MAX) j.field("verify_total_work", options.verify_total_work);
     if (options.proof_reserve) j.field("proof_reserve", true);
+    if (options.proof_compact) j.field("proof_compact", true);
     if (options.shared) j.field("request_work", options.request_work).field("recovery_work", options.recovery_work)
       .field("grammar_combinations", options.combinations).field("slice_jobs", options.slice_jobs);
     if (options.contacts) j.field("contacts", options.contacts).field("bundle_trials", options.trials)

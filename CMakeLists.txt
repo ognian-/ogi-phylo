@@ -324,6 +324,7 @@ target_sources(ogi_larch3 PRIVATE src/larch3_score_histogram.cpp)
     src/larch3_joint_trace.cpp
     src/larch3_plateau.cpp src/larch3_plateau_owner.cpp
     src/larch3_plateau_exchange.cpp
+    src/larch3_root_novelty.cpp
     src/larch3_plateau_pairs.cpp src/larch3_plateau_pure.cpp src/larch3_plateau_regions.cpp src/larch3_plateau_spr.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_native_enrichment.cpp src/larch3_native_enrichment_grammar.cpp src/larch3_native_enrichment_response.cpp)
   target_sources(ogi_larch3 PRIVATE src/larch3_native_chart_part.cpp src/larch3_native_chart_part_grammar.cpp src/larch3_native_chart_part_response.cpp)
@@ -2558,6 +2559,9 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_Obligation COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/obligation.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_Obligation PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_Frontier COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/frontier.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_Frontier PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_JointRoot COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/joint_root.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_JointRoot PROPERTIES TIMEOUT 120)

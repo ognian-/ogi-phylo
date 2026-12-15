@@ -3,6 +3,8 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**Longer runs and selective work** · [Native gates and compact proofs](NATIVE-FRONTIER.md) · [Repair decisions and signed temporal interventions](frontier_results.md) · [16-round natural trajectories](frontier_natural.md) · [Proof costs and compact replay](frontier_queue.md) · [Competing roots and retiring donors](frontier_trials.md)
+
 **Proof allocation and temporal prediction** · [Lifetime budgets, final replay and cutoff scheduling](NATIVE-OBLIGATION.md) · [Optimizer comparisons, d1–d10 proofs and held predictions](obligation_results.md) · [Overlapping contact construction](overlap_trials.md)
 
 **Grammar access and directed discovery** · [Native P0, P1, P3 and initial P5](NATIVE-DIRECTED.md) · [Timing, discovery and proof experiments](directed_results.md)

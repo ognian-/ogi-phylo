@@ -2,6 +2,8 @@
 
 #include <larch3/fitch.hpp>
 
+namespace matsen::larch3::root_detail { struct novelty_bank; }
+
 namespace matsen::larch3::plateau {
 
 // Whole-run allocation budget and metered work, including publication. The
@@ -10,6 +12,7 @@ struct exchange_limits {
   uint64_t memory_bytes{uint64_t{2} << 30}, work_limit{60'000'000'000}, deadline_ns{};
   uint64_t max_products{1'000'000}, max_rows{1'000'000}, max_width{4096};
   ogi::stop_token cancellation{};
+  root_detail::novelty_bank* novelty{};
 };
 
 struct exchange_result {

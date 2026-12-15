@@ -52,6 +52,9 @@ With --access-work, access.tsv records the per-stage paid quote, including
 incomplete observations. Each completed trace uses its own local mark IDs.
 Only the selected post-request tree can be offered for admission. Proof
 priorities are recorded separately from verified gains in priorities.tsv.
+For --access-gate, access_gates.tsv includes declined and incomplete
+comparisons. The index cost in exchange events is part of exchange_work.
+The comparison and any subsequent quote share one access allowance.
 With obligation scheduling, obligations.tsv reports work already included
 in production. In first_queue.tsv, before is the old cut at this position.
 Tier, score, cost and measured prices describe the new cut. Lifetime proof
@@ -215,6 +218,11 @@ def table_writer(stack, folder, run_id, settings):
     retain, focus = settings.get("retain"), settings.get("retain_focus")
     schema = FOCUS_TABLES if focus else RETAIN_TABLES if retain else TABLES
     schema = dict(schema)
+    if settings.get("proof_compact"):
+        schema["runs"] += " proof_compact"
+        schema["events"] += (
+            " compact_cover cover_credit omitted_cutoffs omitted_clauses omitted_weights"
+        )
     if "proof_total_work" in settings or "verify_total_work" in settings:
         schema["runs"] += """ proof_total_work verify_total_work fresh_proof_work
             fresh_verify_work proof_skips"""
@@ -257,6 +265,18 @@ def table_writer(stack, folder, run_id, settings):
                 roots marks newly a0 a1 a2 selected products rows peak_bytes grammar_work
                 identity_work screen_work chart_work quote_work repair_work publication_work trace"""
             schema["snapshots"] += " access"
+            if "access_gate" in settings:
+                schema[
+                    "runs"
+                ] += """ access_gate access_explore access_gates access_gate_work
+                    access_buys access_explorations novelty_work"""
+                schema["events"] += " novelty_work novelty_bytes novelty_valid"
+                schema[
+                    "access_gates"
+                ] = """seq id round snapshot generation epoch candidate
+                    prior_candidate mode request route allowance work remaining complete stop
+                    peak_bytes novel new_rules new_roots opportunities profile_work lost gained
+                    draw explore buy reason"""
         schema["calls"] += """ route allowance producer complete admitted panel
             panel_work price_work seed_work rank_work layout_work
             anchor debit gain closure_stop closure_selected closure_total closure_work"""
@@ -313,6 +333,13 @@ def table_writer(stack, folder, run_id, settings):
         tables[table].writerow(dict(row, run=run_id))
 
     return emit
+
+
+def mix(value):
+    mask = (1 << 64) - 1
+    value = ((value ^ (value >> 30)) * 0xBF58476D1CE4E5B9) & mask
+    value = ((value ^ (value >> 27)) * 0x94D049BB133111EB) & mask
+    return value ^ (value >> 31)
 
 
 def matches(row, **expected):
@@ -1156,12 +1183,6 @@ class Retention:
 
     def select(self, c, rows):
         order = c["order"]
-
-        def mix(x):
-            mask = (1 << 64) - 1
-            x = ((x ^ (x >> 30)) * 0xBF58476D1CE4E5B9) & mask
-            x = ((x ^ (x >> 27)) * 0x94D049BB133111EB) & mask
-            return x ^ (x >> 31)
 
         def priority(r, direct=False):
             if order == "random":
@@ -2095,8 +2116,13 @@ def check_neutral(run, settings, call, emit):
 class RouteBudget:
     """Reconcile the shared allowance with dispatch and unchanged-fork skips."""
 
-    def __init__(self, settings, emit):
+    def __init__(self, settings, emit, observations):
         self.settings = settings
+        self.seed = int(observations[:16], 16) ^ settings["seed"]
+        self.emit = emit
+        self.novelty_work = self.buys = self.explorations = 0
+        self.pending_quote = None
+        self.last_gate_round = -1
         self.left = replay.unsigned(settings["route_work"])
         self.counts = dict.fromkeys(
             ("route", "uphill", "exchange", "request", "condition"), 0
@@ -2105,6 +2131,17 @@ class RouteBudget:
         self.last_stage = (-1, -1)
         if "access_work" in settings:
             self.counts["access"] = 0
+            if "access_gate" in settings:
+                self.counts["access_gate"] = 0
+                require(
+                    settings["route"] == "exchange"
+                    and settings["access_request_only"]
+                    and settings["access_screen"]
+                    and settings["post_request"] == "single"
+                    and settings["access_gate"] in ("novelty", "transfer", "loss")
+                    and 0 <= settings["access_explore"] <= 1_000_000,
+                    "invalid access gate",
+                )
             require(
                 1 <= settings["access_rounds"] <= settings["rounds"]
                 and 1 <= settings["access_panel"] <= 64
@@ -2144,6 +2181,8 @@ class RouteBudget:
 
     def visit(self, e, searches, parent):
         event = e["event"]
+        if self.pending_quote:
+            require(event == "access", "paid gate missing its quote")
         if self.rank and (event in PRODUCER_REFS or event == "route_skip"):
             self.rank.producer(e)
         if event == "route_skip":
@@ -2159,7 +2198,7 @@ class RouteBudget:
             )
             return
         if event not in self.counts and event not in ("root_repair", "retention"):
-            require(event != "access", "unbudgeted access")
+            require(event not in ("access", "access_gate"), "unbudgeted access")
             return
         matches(
             e,
@@ -2167,7 +2206,56 @@ class RouteBudget:
             **{k: parent[k] for k in ("epoch", "generation", "snapshot")},
         )
         cap = self.left
-        if event == "access":
+        if event == "access_gate":
+            cap = min(cap, self.settings["access_work"])
+            request = self.counts["request"] - 1
+            require(
+                request >= 0
+                and self.last_gate_round < searches < self.settings["access_rounds"]
+                and e["new_roots"] <= e["new_rules"]
+                and e["profile_work"] <= e["work"],
+                "inconsistent access comparison",
+            )
+            self.last_gate_round = searches
+            draw = mix(self.seed ^ mix(request + 1)) % 1_000_000
+            passed = bool(e["novel"] and (e["new_roots"] or e["opportunities"]))
+            if self.settings["access_gate"] == "transfer":
+                passed &= e["lost"] >= max(1, e["opportunities"])
+            elif self.settings["access_gate"] == "loss":
+                matches(
+                    e,
+                    new_rules=0,
+                    new_roots=0,
+                    opportunities=0,
+                    work=min(12, cap) + e["profile_work"],
+                )
+                passed = e["lost"] >= 4
+            explore = (
+                e["work"] < cap
+                and e["complete"]
+                and not passed
+                and draw < self.settings["access_explore"]
+            )
+            buy = e["work"] < cap and (not e["complete"] or passed or explore)
+            matches(
+                e,
+                allowance=cap,
+                round=searches,
+                mode=self.settings["access_gate"],
+                route=self.counts["route"] - 1,
+                request=request,
+                remaining=self.left - e["work"],
+                draw=draw,
+                novel=bool(e["new_rules"]),
+                explore=explore,
+                buy=buy,
+            )
+            self.buys += buy
+            self.explorations += explore
+            if buy:
+                self.pending_quote = e
+            self.emit("access_gates", e)
+        elif event == "access":
             phase = ("before", "repair", "request", "search").index(e["stage"])
             if self.settings.get("access_request_only"):
                 require(phase == 2, "unexpected access outside the request boundary")
@@ -2184,6 +2272,18 @@ class RouteBudget:
             )
             self.last_stage = k, phase
             cap = min(cap, self.settings["access_work"])
+            if "access_gate" in self.counts:
+                gate = self.pending_quote
+                require(gate is not None, "quote missing its gate")
+                matches(
+                    e,
+                    **{
+                        k: gate[k]
+                        for k in ("candidate", "round", "route", "request", "snapshot")
+                    },
+                )
+                cap = gate["allowance"] - gate["work"]
+                self.pending_quote = None
             matches(
                 e,
                 allowance=cap,
@@ -2221,6 +2321,17 @@ class RouteBudget:
                 cap = min(cap, self.settings["request_work"])
             matches(e, route=self.counts["route"] - 1, allowance=cap)
             if event in ("root_repair", "exchange", "uphill"):
+                if (
+                    event == "exchange"
+                    and "access_gate" in self.counts
+                    and self.settings["access_gate"] != "loss"
+                    and searches < self.settings["access_rounds"]
+                ):
+                    require(
+                        0 <= e["novelty_work"] <= e["work"],
+                        "exchange index exceeded allowance",
+                    )
+                    self.novelty_work += e["novelty_work"]
                 fork = (e["candidate"], e["generation"], e["producer"])
                 require(
                     not self.rank or fork not in self.tried,
@@ -2241,6 +2352,16 @@ class RouteBudget:
             self.costs[event] += work
 
     def check(self, result):
+        if "access_gate" in self.counts:
+            require(self.pending_quote is None, "gate still awaiting a quote")
+            matches(
+                result,
+                access_gates=self.counts["access_gate"],
+                access_gate_work=self.costs["access_gate"],
+                access_buys=self.buys,
+                access_explorations=self.explorations,
+                novelty_work=self.novelty_work,
+            )
         if "access" in self.counts:
             matches(
                 result,
@@ -2329,14 +2450,23 @@ def extract(run, result, receipt, emit):
     matches(settings, shared_grammar=True)
     temporal = settings.get("temporal", False)
     retained = Retention(settings, emit) if settings.get("retain") else None
-    routed = RouteBudget(settings, emit) if "route" in settings else None
+    routed = (
+        RouteBudget(settings, emit, result["observations_sha256"])
+        if "route" in settings
+        else None
+    )
     require(
         temporal is True
         or retained is not None
         or routed is not None
         or any(
             k in settings
-            for k in ("proof_priority", "proof_total_work", "verify_total_work")
+            for k in (
+                "proof_priority",
+                "proof_total_work",
+                "verify_total_work",
+                "proof_compact",
+            )
         ),
         "expected a temporal, retention, routing or proof scheduling run",
     )

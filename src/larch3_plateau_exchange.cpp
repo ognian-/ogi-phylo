@@ -1,4 +1,5 @@
 #include "larch3_exchange_io.hpp"
+#include "larch3_root_novelty.hpp"
 
 #include <larch3/input.hpp>
 #include <larch3/native_witness.hpp>
@@ -518,6 +519,47 @@ struct chart {
   }
 };
 
+constexpr uint64_t max_index_bytes = uint64_t{32} << 20;
+
+// Compress the grammar only after the unrestricted witness has passed
+// publication. Failure here cannot revoke the exchange or poison its error.
+void remember(const grammar& lang, size_t leaves, root_detail::novelty_bank& bank,
+              meter& paid) noexcept {
+  const auto covers = lang.sets.size(), rules = lang.rules.size();
+  const auto names = lang.members.size(), parts = lang.slots.size();
+  const auto extent = covers * (sizeof(root_detail::novelty_bank::cover)+sizeof(uint64_t)) +
+                      rules * (sizeof(root_detail::novelty_bank::rule)+sizeof(uint64_t)) +
+                      (names+parts)*sizeof(uint64_t);
+  if (extent > max_index_bytes-128) return;
+  const auto before = bank.memory.current();
+  error skipped{};
+  meter work{paid.limit-paid.spent, 0, paid.deadline, clock_ns(), nullptr, skipped, paid.cancellation};
+  const auto copy = [&]() noexcept {
+    if (!work.take(2*(covers+rules+names+parts)) ||
+        !bank.covers.resize(covers,skipped) || !bank.rules.resize(rules,skipped) ||
+        !bank.names.resize(names,skipped) || !bank.parts.resize(parts,skipped)) return false;
+    bank.leaves = leaves;
+    for (size_t i = 0; i < names; ++i) bank.names[i] = lang.members[i];
+    for (size_t i = 0; i < parts; ++i) bank.parts[i] = lang.slots[i];
+    for (size_t i = 0; i < covers; ++i) {
+      bank.covers[i].names = lang.sets[i].leaves;
+      for (auto k = lang.sets[i].first; k != none; k = lang.rules[k].next) {
+        bank.rules[k].owner = i;
+        bank.rules[k].parts = lang.rules[k].parts;
+      }
+    }
+    return bank.index(work);
+  };
+  if (copy()) {
+    bank.bytes = bank.memory.current()-before;
+    bank.valid = true;
+  } else bank.reset();
+  // The submeter was clipped to unspent work. No additional poll on
+  // the primary meter may invalidate an already published witness.
+  bank.work = work.spent;
+  paid.spent += work.spent;
+}
+
 bool run(const char* const* paths, size_t count, const char* output, const exchange_limits& limits,
          exchange_result& result, meter& work, memory_budget& original, memory_budget& scratch,
          memory_budget& staging, memory_budget& destination) noexcept {
@@ -532,7 +574,12 @@ bool run(const char* const* paths, size_t count, const char* output, const excha
       !ranked(incumbent, leaves, work)) return false;
   if (leaves.size() < 2) return fail(err, errc::unsupported, 0, "exchange requires at least two leaves");
   uint64_t value{};
+  const auto save = [&](memory_budget& temporary) {
+    return exchange_io::save(source, leaves, layouts, children, output, value, none, result,
+                             work, temporary, staging, destination);
+  };
   {
+    const auto prior = scratch.current();
     grammar lang{scratch, work, err};
     if (!lang.add(incumbent, leaves)) return false;
     for (size_t i = 1; i < count; ++i) {
@@ -541,12 +588,27 @@ bool run(const char* const* paths, size_t count, const char* output, const excha
       if (!read(paths[i], donor, scratch, work) ||
           !matching(incumbent, leaves, donor, ranks, scratch, work) || !lang.add(donor, ranks)) return false;
     }
-    uint64_t winner{};
-    chart dp{lang, source, leaves, limits, result};
-    if (!dp.solve(winner, value) || !dp.traceback(winner, layouts, children)) return false;
+    const auto held = scratch.current()-prior;
+    {
+      uint64_t winner{};
+      chart dp{lang, source, leaves, limits, result};
+      if (!dp.solve(winner, value) || !dp.traceback(winner, layouts, children)) return false;
+    }
+    // Normally the grammar is released before publication. Transfer its
+    // charge temporarily to the controller so publication still has the
+    // exact same free scratch. Decline the index if that would not fit.
+    error unused{};
+    if (limits.novelty && held <= max_index_bytes && limits.novelty->memory.charge(held,unused)) {
+      const auto live = scratch.current()-held;
+      memory_budget publication{scratch.limit()-live};
+      const bool saved = save(publication);
+      result.peak_bytes = live+publication.peak();
+      limits.novelty->memory.uncharge(held);
+      if (saved) remember(lang,leaves.size(),*limits.novelty,work);
+      return saved;
+    }
   }
-  return exchange_io::save(source, leaves, layouts, children, output, value, none, result,
-                           work, scratch, staging, destination);
+  return save(scratch);
 }
 } // namespace
 
@@ -580,13 +642,15 @@ bool exchange_io::save(const tree& source, const buffer<uint64_t>& leaves,
 bool exchange(const char* const* paths, size_t count, const char* output,
               const exchange_limits& limits, exchange_result& result, error& err) noexcept {
   result = {};
+  if (limits.novelty) limits.novelty->reset();
   err = {};
   const auto unit = limits.memory_bytes / 5;
   memory_budget original{unit}, scratch{2 * unit}, staging{unit}, destination{unit};
   meter work{limits.work_limit, 0, limits.deadline_ns, clock_ns(), nullptr, err, limits.cancellation};
   const bool ok = run(paths, count, output, limits, result, work, original, scratch, staging, destination);
   result.work = work.spent;
-  result.peak_bytes = original.peak() + scratch.peak() + staging.peak() + destination.peak();
+  const auto peak = result.peak_bytes > scratch.peak() ? result.peak_bytes : scratch.peak();
+  result.peak_bytes = original.peak() + peak + staging.peak() + destination.peak();
   if (work.stop) result.stop = work.stop;
   else if (!ok) {
     result.stop = err.code == errc::resource_limit ? "resource_cap" :

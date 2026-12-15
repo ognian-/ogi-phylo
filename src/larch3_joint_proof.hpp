@@ -47,6 +47,7 @@ struct joint_proof_request {
   const char* previous_source{};
   uint64_t previous_generation{}, priority_seed{};
   uint64_t production_remaining{UINT64_MAX}; // Lifetime work available to production and guidance.
+  bool compact{}; // Emit an independently sufficient full-domain cover when available.
 };
 
 struct joint_proof_result {
@@ -60,6 +61,7 @@ struct joint_proof_result {
   uint64_t grammar_cuts{}, grammar_cases{}, grammar_required{}, grammar_forbidden{}, grammar_excluded{};
   uint64_t grammar_work{}, grammar_receipt_cases{};
   proof_priority_stats priority{};
+  uint64_t cover_credit{}, omitted_cutoffs{}, omitted_clauses{}, omitted_weights{};
 };
 
 // Allocations are released before the ordinary proof producer starts.

@@ -232,6 +232,39 @@ struct evidence {
   }
 };
 
+// A single full-domain round without any blocks or forced splits uses
+// exactly the same conflict problem as the receipt's cover field. Ask
+// replay to prove the required credit directly. A lower for a restricted
+// domain, a sum of overlapping floors or a partial upper cannot qualify.
+bool compact_cover(topology_certify_report& report, topology_certify_certificate& proof,
+                   topology_certify_combined& direct, joint_proof_result& result) noexcept {
+  const auto& c = *proof.combined;
+  const auto& m = proof.mixed;
+  auto& b = report.bracket;
+  if (!c.enabled || c.shell.complete || c.refinement_sealed || c.complement_components_sealed ||
+      !c.continuations.empty() || report.plan_available || !b.identity_available ||
+      !b.lower_available || !b.upper_available || !report.witness_pin_available ||
+      (report.incumbent != topology_incumbent_kind::witness && report.incumbent != topology_incumbent_kind::source) ||
+      !report.mixed.available || report.mixed.lower != b.lower_bound || !m.blocks.empty() ||
+      !m.cases.empty() || !m.splits.empty() || m.rounds.size() != 1) return false;
+  const auto& r = m.rounds[0];
+  if (r.round || r.required || r.block_floor || r.residual_floor != b.distinct_floor ||
+      r.cover_floor <= b.cover_floor || r.conditional_floor != b.lower_bound ||
+      __uint128_t{b.distinct_floor} + r.cover_floor != b.lower_bound) return false;
+  // Keep the ordinary v2 receipt and its exact Source, witness and mixed
+  // evidence. No cutoff or auxiliary bank is needed by either endpoint.
+  // The verifier still rebuilds and prices the full cover from observations.
+  result.omitted_cutoffs = c.cutoffs.size();
+  result.omitted_clauses = c.structure_sealed ? c.structure.clauses.size() : 0;
+  result.omitted_weights = c.weighted_sealed ? c.weighted.bank.rows.size() : 0;
+  result.cover_credit = b.cover_floor = r.cover_floor;
+  b.cover_complete = false;
+  direct.enabled = true;
+  direct.grammar = c.grammar;
+  proof.combined = &direct;
+  return true;
+}
+
 struct proof_cycle {
   const joint_proof_request& request;
   joint_guidance* guide;
@@ -319,6 +352,8 @@ struct proof_cycle {
     result.production_work = work.used + priority.work;
     if (report.bracket.peak_bytes > result.production_peak) result.production_peak = report.bracket.peak_bytes;
     if (!accepted) return false;
+    topology_certify_combined direct{scratch};
+    if (request.compact) compact_cover(report, proof, direct, result);
     if (!publish(files.receipt, [&](byte_sink out) noexcept {
           return write_topology_certify_response(out, "S", request.witness ? "W" : nullptr,
                                                   report, proof, true, err);
@@ -327,7 +362,7 @@ struct proof_cycle {
       path diagnostics{};
       if (!make_path(diagnostics, request.dir, "/grammar.jsonl", err) ||
           !publish(diagnostics, [&](byte_sink out) noexcept {
-            return record_grammar(out, request, report.bracket, combined, result);
+            return record_grammar(out, request, report.bracket, *proof.combined, result);
           }, err)) return false;
     }
     written = true;
