@@ -52,6 +52,7 @@ bool panel(problem& p) noexcept {
   struct entry { uint64_t mark, hash; lineage_id key; };
   entry keep[128]{};
   const auto k = p.cap.panel;
+  if (!k || k > 128) return p.invalid("invalid retention panel size");
   if (!lineage(p) || !p.work.take(p.stats.marks) || !p.allow.resize(p.stats.marks, p.err)) return false;
   size_t n{}, seen{};
   const auto before = [](entry a, entry b) {

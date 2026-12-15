@@ -1324,6 +1324,9 @@ struct controller {
         return fail(err, errc::invalid_graph, id, "ineligible retention witness");
       size_t index{};
       if (!check_tree(output, "retention", r.total, r.ua, index) || !offer(index, "retention")) return false;
+      // Prioritize a fresh proof at a known floor. The score comparison
+      // alone never seals an upper endpoint or establishes closure.
+      if (bounds.have_lower && committed.total == bounds.lower) break;
     }
     return initial == grammar_owner || (prove(best, "retention") && recover());
   }
