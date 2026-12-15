@@ -53,6 +53,10 @@ constexpr char usage[]{
     "  --root-contacts N     combine up to 1..4 marks (default 4)\n"
     "  --root-trials N       price 1..65536 forecast supports (default 512)\n"
     "  --root-combinations N partial package budget (default 1000000)\n"
+    "  --root-expand N       second chart on seed contacts and 0..65536 neighbors\n"
+    "  --root-order MODE     direct (default), random, contraction, spectral or residual\n"
+    "  --root-expand-work N  second-pass cap within root work (default 1000000000)\n"
+    "  --root-cold           rebuild the entire second chart as a control\n"
     "  --root-repair         standalone frozen root repair (default 60000000000 work)\n"
     "  --root-exchange       standalone unrestricted clade exchange comparator\n"
     "                        standalone exit 0 checked TREE, 3 capped, 2 error\n"
@@ -96,6 +100,7 @@ struct settings {
   root_detail::limits repair{};
   uint64_t root_work{};
   bool repair_only{}, exchange_only{};
+  const char* root_order{};
   const char* pricing{};
   const char* order{};
   bool unguided{}, diverse{}, shared{}, preserve{}, adaptive{};
@@ -113,11 +118,13 @@ struct settings {
                      {"--request-work", request_work}, {"--recovery-work", recovery_work},
                      {"--contacts", contacts}, {"--bundle-trials", trials},
                      {"--persistent-mib", persistent_mib}, {"--root-work", root_work},
+                     {"--root-expand", repair.additions}, {"--root-expand-work", repair.expansion_work},
                      {"--root-degree", repair.degree}, {"--root-contacts", repair.contacts},
                      {"--root-trials", repair.trials}, {"--root-combinations", repair.combinations},
                      {"--shape-work", shape_work}, {"--coverage-work", coverage_work}};
     for (int i = 2; i < argc; ++i) {
       string_view opt{argv[i]};
+      if (opt == "--root-cold" && !repair.cold) { repair.cold = true; continue; }
       if (opt == "--root-repair" && !repair_only) { repair_only = true; continue; }
       if (opt == "--root-exchange" && !exchange_only) { exchange_only = true; continue; }
       if (opt == "--shared-grammar" && !shared) { shared = true; continue; }
@@ -131,6 +138,7 @@ struct settings {
       else if (opt == "--grammar-snapshot" && !restore) restore = arg;
       else if (opt == "--out" && !out) out = arg;
       else if (opt == "--bundle-pricing" && !pricing) pricing = arg;
+      else if (opt == "--root-order" && !root_order) root_order = arg;
       else if (opt == "--bundle-order" && !order) order = arg;
       else if (opt == "--prior-g4" && prior_count < max_inputs) {
         prior_g4[prior_count] = true;
@@ -148,6 +156,19 @@ struct settings {
       }
     }
     const bool standalone = repair_only || exchange_only;
+    for (const auto& o : options) if (&o.value == &repair.additions) repair.expand = o.seen;
+    if ((!repair.expand && (repair.cold || root_order)) ||
+        (repair.expand && (repair.contacts < 2 || repair.additions > 65536 ||
+                          !repair.expansion_work || repair.expansion_work == UINT64_MAX))) return false;
+    repair.seed = seed;
+    if (root_order) {
+      const string_view method{root_order};
+      if (method == "random") repair.order = root_detail::expansion_order::random;
+      else if (method == "contraction") repair.order = root_detail::expansion_order::contraction;
+      else if (method == "spectral") repair.order = root_detail::expansion_order::spectral;
+      else if (method == "residual") repair.order = root_detail::expansion_order::residual;
+      else if (method != "direct") return false;
+    }
     if (standalone && (shared || (repair_only && exchange_only) || restore || prior_count ||
                        unguided || diverse || adaptive || preserve || pricing || order)) return false;
     if (!repair.degree || repair.degree > 2 || !repair.contacts || repair.contacts > 4 ||
@@ -158,12 +179,15 @@ struct settings {
       return false;
     for (const auto& o : options) {
       if (!o.seen) continue;
-      const bool tuning = &o.value == &repair.degree || &o.value == &repair.contacts ||
+      if (&o.value == &repair.expansion_work && !repair.expand) return false;
+      const bool tuning = &o.value == &repair.additions || &o.value == &repair.expansion_work ||
+                          &o.value == &repair.degree || &o.value == &repair.contacts ||
                           &o.value == &repair.trials || &o.value == &repair.combinations;
       if (tuning && !(repair_only || (shared && root_work))) return false;
       if (&o.value == &root_work && ((!standalone && !shared) || !root_work || root_work == UINT64_MAX))
         return false;
-      if (standalone && !tuning && &o.value != &seconds && &o.value != &memory && &o.value != &root_work)
+      if (standalone && !tuning && !(repair.expand && &o.value == &seed) &&
+          &o.value != &seconds && &o.value != &memory && &o.value != &root_work)
         return false;
       if (&o.value == &trials && !contacts) return false;
       if (&o.value == &persistent_mib && (!o.value || !contacts || o.value > memory ||
@@ -248,7 +272,7 @@ void optional(json_writer& j, const char* key, bool have, uint64_t value) noexce
   else j.null();
 }
 
-void root_fields(json_writer& j, const root_detail::result& r) noexcept {
+void root_fields(json_writer& j, const root_detail::result& r, const root_detail::limits& cap) noexcept {
   j.field("verified", r.verified).field("stop", r.stop);
   optional(j, "total", r.verified, r.total);
   optional(j, "ua", r.verified, r.ua);
@@ -263,11 +287,21 @@ void root_fields(json_writer& j, const root_detail::result& r) noexcept {
     .field("priced", r.priced).field("rejected", r.rejected).field("truncated", r.truncated)
     .field("grammar_work", r.grammar_work).field("chart_work", r.chart_work)
     .field("discovery_work", r.discovery_work).field("repair_work", r.repair_work);
+  if (cap.expand) {
+    j.key("expansion").object();
+    root_detail::expansion_fields(j, cap, r.expansion);
+    j.end();
+  }
 }
 
 void root_settings(json_writer& j, const settings& options) noexcept {
   const auto& cap = options.repair;
   j.field("root_work", options.root_work);
+  if (cap.expand) {
+    j.field("root_expand", cap.additions).field("root_order", root_detail::order_name(cap.order))
+      .field("root_expand_work", cap.expansion_work).field("root_cold", cap.cold);
+    if (options.repair_only) j.field("seed", cap.seed);
+  }
   if (!options.exchange_only)
     j.field("root_degree", cap.degree).field("root_contacts", cap.contacts)
       .field("root_trials", cap.trials).field("root_combinations", cap.combinations);
@@ -308,7 +342,7 @@ int standalone_root(const settings& options, error& err) noexcept {
   json_writer j{io::buffered_writer_sink(file)};
   j.object().field("controller", options.exchange_only ? "root_exchange" : "root_repair")
     .field("scope", "witness_only").field("inputs", n);
-  root_fields(j, r);
+  root_fields(j, r, cap);
   j.key("settings").object().field("seconds", options.seconds).field("memory_mib", options.memory);
   root_settings(j, options);
   j.end().end();
@@ -1085,7 +1119,7 @@ struct controller {
       .field("epoch", epoch).field("generation", committed.generation).field("snapshot", snapshot)
       .field("candidate", best).field("inputs", n).field("incumbent", previous)
       .field("eligible", eligible);
-    root_fields(j, r);
+    root_fields(j, r, cap);
     if (!write(j)) return false;
     if (!eligible) return true;
     // The intake pass checks the saved literal against the pinned basis. A

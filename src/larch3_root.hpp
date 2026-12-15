@@ -3,20 +3,38 @@
 #include "larch3_plateau_exchange.hpp"
 #include "larch3_plateau_pairs.hpp"
 
+namespace ogi::io { class json_writer; }
+
 namespace matsen::larch3::root_detail {
 using plateau_detail::none;
 using plateau_detail::row_span;
 
+enum class expansion_order { direct, random, contraction, spectral, residual };
+struct expansion_stats {
+  bool residual_used{};
+  const char* stop{"unused"};
+  uint64_t pivot{none}, positive_pairs{}, seeds{}, neighbors{}, added{}, triples{}, iterations{};
+  uint64_t before{none}, products{}, rows{}, width{}, active{}, reused{}, winner{none};
+  uint64_t supports{}, best{none}, selection_work{}, mode_work{}, index_work{}, chart_work{}, frontier_work{};
+};
+
 struct limits : plateau::exchange_limits {
   uint64_t degree{2}, contacts{4}, trials{512}, combinations{1'000'000};
+  bool expand{}, cold{};
+  expansion_order order{expansion_order::direct};
+  uint64_t additions{}, seed{799403361}, expansion_work{1'000'000'000};
   uint64_t improve_on{none}; // Shared mode skips publication of ineligible candidates.
 };
+
+const char* order_name(expansion_order) noexcept;
+void expansion_fields(ogi::io::json_writer&, const limits&, const expansion_stats&) noexcept;
 
 struct result : plateau::exchange_result {
   uint64_t partitions{}, roots{}, marks{}, baseline{none}, baseline_row{none};
   uint64_t actions{}, combinations{}, forecasts{}, priced{}, rejected{}, winner{none}, exact_row{none};
   uint64_t grammar_work{}, chart_work{}, discovery_work{}, repair_work{};
   bool truncated{};
+  expansion_stats expansion{};
 };
 
 struct alternative { uint64_t child{}, mark{none}; };
@@ -27,8 +45,9 @@ struct partition {
 struct response {
   uint64_t node{}, cost{};
   row_span masks{}, children{}; // Original sorted one-based masks, child response IDs.
-  uint64_t marks[2]{none, none}; // Ascending, padded by none.
+  uint64_t marks[3]{none, none, none}; // Ascending, padded by none.
   uint64_t total{none}; // UA-inclusive at roots only.
+  bool pivot_used{};
 };
 struct patch { uint64_t parent{}, slot{}, replacement{}; }; // Local slot, new response ID.
 struct proposal {
@@ -64,6 +83,25 @@ struct problem {
     return fail(err, errc::invalid_graph, work.spent, reason);
   }
 };
+
+struct adjacency { uint64_t slot{}, child{}; }; // Global slot ID.
+struct neighbor { uint64_t id{}, direct{}, score{}; };
+struct expansion {
+  problem& p;
+  expansion_stats& stats{p.stats.expansion};
+  uint64_t degree{3};
+  buffer<adjacency> catalog{p.memory,true}; // Indexed by original mark.
+  buffer<uint64_t> seeds{p.memory,true};
+  buffer<neighbor> menu{p.memory,true};
+  buffer<uint8_t> enabled{p.memory,true}, active{p.memory,true};
+  buffer<row_span> replies{p.memory,true};
+  buffer<uint64_t> frontier{p.memory,true}; // Root response IDs, with optional pivot.
+};
+
+bool select_expansion(problem&, expansion&) noexcept;
+bool rank_expansion(problem&, expansion&) noexcept;
+bool expanded_chart(problem&, expansion&) noexcept;
+bool frontier(problem&, expansion&, buffer<plateau_detail::layout_node>&, buffer<uint64_t>&) noexcept;
 
 struct join_table {
   struct support {

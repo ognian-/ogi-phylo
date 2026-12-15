@@ -102,18 +102,36 @@ namespace {
 // A contact names a single parent, slot and child. Strictly disjoint child
 // covers imply no contact occurs twice in one derivation.
 struct rights {
-  uint64_t a{none}, b{none};
-  size_t degree() const noexcept { return (a != none) + (b != none); }
+  uint64_t a{none}, b{none}, c{none};
+  // The pivot is freely enabled in this expansion, never required. Its
+  // occurrence belongs to the trace, not to the compatibility key.
+  bool pivot{};
+  size_t degree() const noexcept { return (a != none) + (b != none) + (c != none); }
+  bool same(rights other) const noexcept {
+    return a == other.a && b == other.b && c == other.c;
+  }
+  uint64_t hash() const noexcept {
+    const auto key = a * 1099511628211ULL + b;
+    return c == none ? key : key * 1099511628211ULL + c;
+  }
+  bool includes(uint64_t x) const noexcept {
+    return x == none || a == x || b == x || c == x;
+  }
   bool subset(rights other) const noexcept {
-    return a == none || (b == none ? a == other.a || a == other.b :
-                                   a == other.a && b == other.b);
+    return other.includes(a) && other.includes(b) && other.includes(c);
   }
   bool add(uint64_t x) noexcept {
     if (x == none) return true;
-    if (b != none || x == a) return false;
-    if (x < a) { b = a; a = x; }
-    else b = x;
+    if (c != none || x == a || x == b) return false;
+    if (x < a) { c = b; b = a; a = x; }
+    else if (x < b) { c = b; b = x; }
+    else c = x;
     return true;
+  }
+  bool merge(rights other) noexcept {
+    if (pivot && other.pivot) return false;
+    pivot |= other.pivot;
+    return add(other.a) && add(other.b) && add(other.c);
   }
 };
 
@@ -132,6 +150,13 @@ struct slot {
 
 struct solver {
   problem& p;
+  expansion* extra{};
+  const uint64_t degree{extra ? extra->degree : p.cap.degree};
+  const uint64_t product_limit{p.cap.max_products - (extra ? p.stats.products : 0)};
+  const uint64_t row_limit{p.cap.max_rows - (extra ? p.stats.rows : 0)};
+  uint64_t& products{extra ? extra->stats.products : p.stats.products};
+  uint64_t& rows{extra ? extra->stats.rows : p.stats.rows};
+  uint64_t& peak{extra ? extra->stats.width : p.stats.width};
   plateau_detail::meter& work{p.work};
   error& err{p.err};
   join_table joiner{p};
@@ -141,6 +166,10 @@ struct solver {
   buffer<size_t> heads{p.memory, true};
   buffer<mask_entry> temporary{p.memory, true}, scratch{p.memory, true};
   buffer<int32_t> local{p.memory, true};
+
+  row_span& replies(uint64_t node) noexcept {
+    return extra ? extra->replies[node] : p.nodes[node].replies;
+  }
 
   // Exact supremum of a's excess over b over every parent-state vector.
   // Missing entries denote the reference singleton. Forced positions have
@@ -169,18 +198,19 @@ struct solver {
   // points at the tail of a circular list of retained rows with identical
   // rights. Appending keeps their price and tie order, without moving rows.
   bool insert_indexed(option* data, size_t& n, option x, const buffer<mask_entry>& masks) noexcept {
-    const rights keys[]{ {}, {x.used.a}, {x.used.b}, x.used };
+    const auto a = x.used.a, b = x.used.b, c = x.used.c;
+    const rights keys[]{ {}, {a}, {b}, {a,b}, {c}, {a,c}, {b,c}, {a,b,c} };
     const size_t count = size_t{1} << x.used.degree();
     size_t pos = 0;
     for (size_t i = 0; i < count; ++i) {
       const auto key = keys[i];
-      uint64_t hash = key.a * 1099511628211ULL + key.b;
+      uint64_t hash = key.hash();
       hash = (hash ^ (hash >> 30)) * 0xbf58476d1ce4e5b9ULL;
       pos = (hash ^ (hash >> 32)) % heads.size();
       if (!work.take()) return false;
       while (heads[pos] != none) {
         const auto other = data[heads[pos]].used;
-        if (other.a == key.a && other.b == key.b) break;
+        if (other.same(key)) break;
         if (!work.take()) return false;
         if (++pos == heads.size()) pos = 0;
       }
@@ -195,7 +225,7 @@ struct solver {
         if (k == tail) break;
       }
     }
-    // The full support is always the last of the one, two or four keys.
+    // The full support is always the last of the queried subsets.
     const auto tail = heads[pos];
     x.next = tail == none ? n : data[tail].next;
     if (tail != none) data[tail].next = n;
@@ -214,7 +244,7 @@ struct solver {
     for (size_t i = 0; i < n; ++i) {
       auto x = data[i];
       if (!work.take(x.masks.count + 1)) return false;
-      uint64_t hash = x.used.a * 1099511628211ULL + x.used.b;
+      uint64_t hash = x.used.hash();
       for (size_t j = 0; j < x.masks.count; ++j) {
         const auto m = masks[x.masks.begin + j];
         if (!joiner.votes[m.site].forced)
@@ -225,7 +255,7 @@ struct solver {
       for (; k != none; k = data[k].next) {
         if (!work.take()) return false;
         auto& old = data[k];
-        if (x.used.a != old.used.a || x.used.b != old.used.b) continue;
+        if (!x.used.same(old.used)) continue;
         if (!work.take(x.masks.count + old.masks.count)) return false;
         if (!equal(x, old, masks)) continue;
         if (x.price < old.price || (projected && x.price == old.price)) {
@@ -345,24 +375,24 @@ struct solver {
   // later slot has a zero-contact reply, so an over-budget prefix suffices
   // to stop. Test before multiplying, even for an unlimited uint64_t cap.
   bool fits(uint64_t remaining) noexcept {
-    uint64_t prefix[3]{1};
+    uint64_t prefix[4]{1};
     for (const auto& group : slots) {
       if (!work.take(1 + group.count)) return false;
       if (group.count == 1) continue;
-      uint64_t counts[3]{}, next[3]{};
+      uint64_t counts[4]{}, next[4]{};
       for (size_t j = 0; j < group.count; ++j)
         ++counts[pool[group.begin + j].used.degree()];
       uint64_t room = remaining;
-      for (size_t i = 0; i <= p.cap.degree; ++i) {
+      for (size_t i = 0; i <= degree; ++i) {
         if (!counts[i]) continue;
-        for (size_t j = 0; j + i <= p.cap.degree; ++j) {
+        for (size_t j = 0; j + i <= degree; ++j) {
           if (prefix[j] > room / counts[i]) return p.stop("product_cap");
           const auto term = prefix[j] * counts[i];
           next[i + j] += term;
           room -= term;
         }
       }
-      for (size_t i = 0; i <= p.cap.degree; ++i) prefix[i] = next[i];
+      for (size_t i = 0; i <= degree; ++i) prefix[i] = next[i];
     }
     return true;
   }
@@ -378,15 +408,23 @@ struct solver {
       const auto start = pool.size();
       for (size_t i = 0; i < alternatives.count; ++i) {
         const auto choice = p.alternatives[alternatives.begin + i];
-        const auto replies = p.nodes[choice.child].replies;
-        if (!replies.count) return p.invalid("root chart child not priced");
-        if (!work.take(replies.count)) return false;
-        for (size_t k = 0; k < replies.count; ++k) {
-          const auto id = replies.begin + k;
+        if (extra && choice.mark != none && !extra->enabled[choice.mark]) continue;
+        const auto span = replies(choice.child);
+        if (!span.count) return p.invalid("root chart child not priced");
+        if (!work.take(span.count)) return false;
+        for (size_t k = 0; k < span.count; ++k) {
+          const auto id = span.begin + k;
           const auto& row = p.rows[id];
-          rights used{row.marks[0], row.marks[1]};
-          if (choice.mark != none && used.degree() >= p.cap.degree) continue;
-          if (!used.add(choice.mark)) return p.invalid("repeated root chart mark");
+          rights used{row.marks[0], row.marks[1], row.marks[2], row.pivot_used};
+          if (choice.mark != none) {
+            if (extra && choice.mark == extra->stats.pivot) {
+              if (used.pivot) return p.invalid("repeated root chart pivot");
+              used.pivot = true;
+            } else {
+              if (used.degree() >= degree) continue;
+              if (!used.add(choice.mark)) return p.invalid("repeated root chart mark");
+            }
+          }
           if (!pool.push({id, used, row.masks, int64_t(row.cost)}, err)) return false;
         }
       }
@@ -401,14 +439,14 @@ struct solver {
       }
     }
     if (wide && !stabilize()) return false;
-    if (p.stats.products >= p.cap.max_products) return p.stop("product_cap");
-    const auto remaining = p.cap.max_products - p.stats.products;
+    if (products >= product_limit) return p.stop("product_cap");
+    const auto remaining = product_limit - products;
     return (!wide && count <= remaining) || fits(remaining);
   }
 
   bool product(rights used) noexcept {
-    if (p.stats.products >= p.cap.max_products) return p.stop("product_cap");
-    ++p.stats.products;
+    if (products >= product_limit) return p.stop("product_cap");
+    ++products;
     uint64_t cost = 0;
     if (!joiner.join(selected, scratch, cost)) return false;
     const auto first = traces.size();
@@ -431,8 +469,8 @@ struct solver {
       if (group.cursor < group.count) {
         const auto& x = pool[group.begin + group.cursor];
         auto used = pos ? slots[pos - 1].prefix : rights{};
-        if (used.degree() + x.used.degree() <= p.cap.degree) {
-          if (!used.add(x.used.a) || !used.add(x.used.b))
+        if (used.degree() + x.used.degree() <= degree) {
+          if (!used.merge(x.used))
             return p.invalid("root chart sibling marks overlap");
           group.prefix = used;
           selected[pos] = x.id;
@@ -449,17 +487,17 @@ struct solver {
   }
 
   bool save(uint64_t v, const option& x, const buffer<mask_entry>& masks) noexcept {
-    if (p.stats.rows >= p.cap.max_rows) return p.stop("row_cap");
+    if (rows >= row_limit) return p.stop("row_cap");
     const size_t count = p.nodes[v].slots.count;
     response row{v, uint64_t(x.price), {p.masks.size(), x.masks.count},
-                 {p.children.size(), count}, {x.used.a, x.used.b}};
+                 {p.children.size(), count}, {x.used.a, x.used.b, x.used.c}, none, x.used.pivot};
     if (!work.take(1 + x.masks.count + count)) return false;
     for (size_t i = 0; i < x.masks.count; ++i)
       if (!p.masks.push(masks[x.masks.begin + i], err)) return false;
     for (size_t i = 0; i < count; ++i)
       if (!p.children.push(traces[x.id + i], err)) return false;
     if (!p.rows.push(row, err)) return false;
-    ++p.stats.rows;
+    ++rows;
     return true;
   }
 
@@ -482,18 +520,34 @@ struct solver {
       for (size_t i = 0; i < width; ++i)
         if (!save(v, outputs[i], temporary)) return false;
     }
-    node.replies = {start, p.rows.size() - start};
+    const auto count = p.rows.size() - start;
+    replies(v) = {start, count};
     if (p.rows[start].marks[0] != none) return p.invalid("root chart lost unmarked derivation");
-    if (p.stats.width < node.replies.count) p.stats.width = node.replies.count;
+    if (peak < count) peak = count;
     return true;
   }
 
   bool run() noexcept {
-    if (p.cap.degree > 2) return p.invalid("root chart supports at most two contacts");
     if (!joiner.init()) return false;
-    for (auto v : p.order) if (!compute(v)) return false;
+    if (extra && !work.take(p.order.size())) return false;
+    for (auto v : p.order) {
+      if (extra && !extra->active[v]) {
+        // The base chart orders rows by degree. Its unmarked prefix is
+        // complete for a clean subtree: no marked row could dominate an
+        // unmarked row. Reject a stale span before a parent consumes it.
+        const auto old = p.nodes[v].replies;
+        const auto kept = replies(v);
+        if (!kept.count || kept.begin != old.begin || kept.count > old.count ||
+            p.rows[kept.begin + kept.count - 1].marks[0] != none ||
+            (kept.count < old.count && p.rows[kept.begin + kept.count].marks[0] == none))
+          return p.invalid("invalid reused root chart prefix");
+        continue;
+      }
+      if (!compute(v)) return false;
+    }
     for (auto root : p.roots) {
-      const auto span = p.nodes[root].replies;
+      if (extra && !extra->active[root]) continue;
+      const auto span = replies(root);
       for (size_t i = 0; i < span.count; ++i) {
         const auto id = span.begin + i;
         auto& row = p.rows[id];
@@ -503,7 +557,7 @@ struct solver {
           const auto m = p.masks[row.masks.begin + j];
           row.total += !(m.mask & p.source.reference(m.site));
         }
-        if (row.marks[0] == none && row.total < p.stats.baseline) {
+        if (!extra && row.marks[0] == none && row.total < p.stats.baseline) {
           p.stats.baseline = row.total;
           p.stats.baseline_row = id;
         }
@@ -517,7 +571,19 @@ struct solver {
 } // namespace
 
 bool chart(problem& p) noexcept {
+  if (p.cap.degree > 2) return p.invalid("root chart supports at most two contacts");
   solver dp{p};
+  return dp.run();
+}
+
+bool expanded_chart(problem& p, expansion& x) noexcept {
+  if (&x.p != &p || !x.degree || x.degree > 3 || x.active.size() != p.nodes.size() ||
+      x.replies.size() != p.nodes.size() || x.enabled.size() != p.stats.marks ||
+      (x.stats.pivot != none && x.stats.pivot >= x.enabled.size()))
+    return p.invalid("invalid root chart expansion");
+  if (p.stats.products > p.cap.max_products) return p.stop("product_cap");
+  if (p.stats.rows > p.cap.max_rows) return p.stop("row_cap");
+  solver dp{p, &x};
   return dp.run();
 }
 } // namespace matsen::larch3::root_detail

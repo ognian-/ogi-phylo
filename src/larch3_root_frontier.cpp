@@ -1,0 +1,233 @@
+#include "larch3_root.hpp"
+
+#include <ogi/sort.hpp>
+
+namespace matsen::larch3::root_detail {
+namespace {
+using plateau_detail::layout_node;
+
+bool fits(row_span span, size_t size) noexcept {
+  return span.begin <= size && span.count <= size - span.begin;
+}
+
+unsigned degree(const response& row) noexcept {
+  return (row.marks[0] != none) + (row.marks[1] != none) + (row.marks[2] != none);
+}
+
+// The pivot is an optional right in every conditional price, including
+// the empty support. Its actual use belongs to the trace, never the key.
+int compare(const response& a, const response& b) noexcept {
+  const auto left = degree(a), right = degree(b);
+  if (left != right) return left < right ? -1 : 1;
+  for (unsigned j = 0; j < left; ++j)
+    if (a.marks[j] != b.marks[j]) return a.marks[j] < b.marks[j] ? -1 : 1;
+  return 0;
+}
+
+struct extractor {
+  problem& p;
+  expansion& x;
+  plateau_detail::meter& work{p.work};
+  error& err{p.err};
+  buffer<uint64_t> ids{p.memory,true};
+  buffer<layout_node> layout{p.memory,true};
+  buffer<uint64_t> links{p.memory,true};
+  uint64_t best{none}, ua{};
+
+  bool valid(const response& r) const noexcept {
+    const auto count = degree(r);
+    if (count > x.degree || count + unsigned(r.pivot_used) > p.cap.contacts ||
+        (r.pivot_used && x.stats.pivot == none)) return false;
+    for (unsigned j = 0; j < count; ++j) {
+      const auto m = r.marks[j];
+      if (m >= x.enabled.size() || !x.enabled[m] || m == x.stats.pivot ||
+          (j && m <= r.marks[j-1])) return false;
+    }
+    return true;
+  }
+
+  bool collect() noexcept {
+    if (&x.p != &p || x.degree > 3 || x.replies.size() != p.nodes.size() ||
+        x.enabled.size() != p.stats.marks || (x.stats.pivot != none && x.stats.pivot >= p.stats.marks))
+      return p.invalid("inconsistent expanded chart dimensions");
+    for (auto v : p.roots) {
+      if (!work.take()) return false;
+      if (v >= x.replies.size()) return p.invalid("unknown expanded root");
+      const auto span = x.replies[v];
+      if (!span.count || !fits(span, p.rows.size())) return p.invalid("invalid expanded root range");
+      for (size_t j = 0; j < span.count; ++j) {
+        if (!work.take()) return false;
+        const auto id = span.begin + j;
+        const auto& r = p.rows[id];
+        if (r.node != v || r.total == none || !valid(r)) return p.invalid("invalid expanded root reply");
+        if (ids.size() >= p.cap.max_rows) return p.stop("frontier_row_cap");
+        if (!ids.push(id, err)) return false;
+      }
+    }
+    if (ids.empty()) return p.invalid("empty expanded roots");
+    // A heap sort has at most two comparisons per level in each of
+    // construction and removal. All comparisons inspect at most three IDs.
+    for (size_t n = ids.size(); n; n >>= 1)
+      if (!work.take(4 * ids.size())) return false;
+    ogi::heap_sort_in_place(ids.begin(), ids.end(), [&](uint64_t left, uint64_t right) {
+      const auto& a = p.rows[left];
+      const auto& b = p.rows[right];
+      const int c = compare(a, b);
+      if (c) return c < 0;
+      if (a.total != b.total) return a.total < b.total;
+      if (a.pivot_used != b.pivot_used) return !a.pivot_used;
+      if (a.node != b.node) return a.node < b.node;
+      return left < right;
+    });
+    if (degree(p.rows[ids[0]])) return p.invalid("expanded chart lost conditional baseline");
+    return work.take(0);
+  }
+
+  // At most seven binary searches per distinct support. A discarded
+  // subset has a retained subset of its own with no greater price.
+  bool filter() noexcept {
+    size_t kept{};
+    for (size_t i = 0; i < ids.size();) {
+      const auto id = ids[i];
+      const auto& r = p.rows[id];
+      do {
+        if (!work.take()) return false;
+        ++i;
+      } while (i < ids.size() && !compare(r, p.rows[ids[i]]));
+      bool strict = true;
+      const auto count = degree(r);
+      for (unsigned mask = 0; strict && mask + 1 < (1u << count); ++mask) {
+        if (!work.take()) return false;
+        response subset{};
+        size_t k{};
+        for (unsigned j = 0; j < count; ++j)
+          if (mask & (1u << j)) subset.marks[k++] = r.marks[j];
+        size_t lo{}, hi = kept;
+        while (lo < hi) {
+          if (!work.take()) return false;
+          const auto mid = lo + (hi - lo) / 2;
+          const auto& small = p.rows[ids[mid]];
+          const int c = compare(small, subset);
+          if (!c) { strict = small.total > r.total; break; }
+          if (c < 0) lo = mid + 1;
+          else hi = mid;
+        }
+      }
+      if (!strict) continue;
+      ids[kept] = id;
+      if (best == none || r.total < p.rows[ids[best]].total) best = kept;
+      ++kept;
+    }
+    return ids.resize(kept, err);
+  }
+
+  bool price(const response& r) noexcept {
+    if (!p.source.input || !fits(r.masks, p.masks.size())) return p.invalid("invalid expanded root profile");
+    if (!work.take(1 + r.masks.count)) return false;
+    int32_t prior{};
+    for (size_t j = 0; j < r.masks.count; ++j) {
+      const auto [site, mask] = p.masks[r.masks.begin + j];
+      if (site <= prior || uint64_t(site) > p.source.input->reference_sequence.size || !mask || mask > 15)
+        return p.invalid("invalid expanded root coordinate");
+      ua += !(mask & p.source.reference(site));
+      prior = site;
+    }
+    uint64_t total{};
+    return (checked_add(r.cost, ua, total) && total == r.total) ||
+           p.invalid("expanded root price disagrees with UA");
+  }
+
+  bool edge(size_t slot, uint64_t child, uint64_t& mark) noexcept {
+    const auto span = p.slots[slot];
+    if (!fits(span, p.alternatives.size())) return p.invalid("invalid expansion slot choices");
+    size_t lo{}, hi = span.count;
+    while (lo < hi) {
+      if (!work.take()) return false;
+      const auto mid = lo + (hi - lo) / 2;
+      const auto& a = p.alternatives[span.begin + mid];
+      if (a.child == child) { mark = a.mark; return true; }
+      if (a.child < child) lo = mid + 1;
+      else hi = mid;
+    }
+    return p.invalid("expanded child partition is outside the named slot");
+  }
+
+  // Recheck each selected edge at its physical slot. Verify contact sets
+  // locally by induction from the leaves, including optional pivot use.
+  bool emit() noexcept {
+    buffer<uint64_t> queue{p.memory,true};
+    buffer<uint8_t> seen{p.memory,true};
+    if (!work.take(p.leaves.size()) || !seen.resize(p.leaves.size(), err) ||
+        !queue.push(ids[best], err)) return false;
+    size_t tips{};
+    for (size_t i = 0; i < queue.size(); ++i) {
+      const auto id = queue[i];
+      const auto& r = p.rows[id];
+      const auto& node = p.nodes[r.node];
+      const auto slots = node.slots;
+      if (!valid(r) || !fits(slots, p.slots.size()) || slots.count != r.children.count ||
+          !fits(r.children, p.children.size())) return p.invalid("invalid expanded traceback");
+      if (!work.take(1 + slots.count)) return false;
+      auto atom = none;
+      if (node.rank != none) {
+        if (slots.count || node.rank >= seen.size() || seen[node.rank]++)
+          return p.invalid("invalid expanded terminal");
+        atom = p.leaves[node.rank];
+        if (atom >= p.source.order.size() || p.source.degree(atom))
+          return p.invalid("expanded terminal lacks a literal leaf");
+        ++tips;
+      } else if (slots.count < 2) return p.invalid("expanded partition does not split");
+      if (!layout.push({atom, links.size(), slots.count}, err)) return false;
+      unsigned used{};
+      auto use = [&](uint64_t mark) {
+        if (mark == none) return true;
+        unsigned bit = mark == x.stats.pivot ? 8u : 0u;
+        for (unsigned j = 0; j < 3; ++j) if (r.marks[j] == mark) bit = 1u << j;
+        if (!bit || (used & bit)) return false;
+        used |= bit;
+        return true;
+      };
+      for (size_t j = 0; j < slots.count; ++j) {
+        const auto child = p.children[r.children.begin + j];
+        if (child >= id) return p.invalid("expanded child response is not bottom up");
+        const auto& sub = p.rows[child];
+        if (sub.node >= x.replies.size()) return p.invalid("invalid expanded child partition");
+        const auto replies = x.replies[sub.node];
+        if (!fits(replies, p.rows.size()) || child < replies.begin || child - replies.begin >= replies.count)
+          return p.invalid("expanded trace uses a stale child response");
+        uint64_t mark{};
+        if (!edge(slots.begin + j, sub.node, mark)) return false;
+        if (!use(mark) || (sub.pivot_used && !use(x.stats.pivot)))
+          return p.invalid("expanded trace repeats or changes an edge mark");
+        for (auto m : sub.marks) if (!use(m)) return p.invalid("inconsistent expanded child support");
+        if (!links.push(queue.size(), err) || !queue.push(child, err)) return false;
+      }
+      if (used != ((1u << degree(r)) - 1 + (r.pivot_used ? 8u : 0u)))
+        return p.invalid("expanded trace omitted a required contact");
+    }
+    return tips == seen.size() || p.invalid("expanded trace omitted a terminal");
+  }
+};
+} // namespace
+
+bool frontier(problem& p, expansion& x, buffer<layout_node>& layouts, buffer<uint64_t>& links) noexcept {
+  extractor f{p,x};
+  if (!p.work.take(0) || !f.collect() || !f.filter()) return false;
+  const auto& winner = p.rows[f.ids[f.best]];
+  const bool improve = winner.total < p.stats.total;
+  if ((improve && (!f.price(winner) || !f.emit())) || !p.work.take(0)) return false;
+  // No operation after this point can fail. A stopped expansion leaves
+  // the existing checked candidate and the caller's layout buffers intact.
+  ogi::swap(x.frontier, f.ids);
+  x.stats.supports = x.frontier.size();
+  x.stats.best = winner.total;
+  x.stats.winner = improve ? f.best : none;
+  if (improve) {
+    ogi::swap(layouts, f.layout);
+    ogi::swap(links, f.links);
+    p.stats.total = winner.total;
+    p.stats.ua = f.ua;
+  }
+  return true;
+}
+} // namespace matsen::larch3::root_detail

@@ -262,6 +262,48 @@ output directory. `RESULT.json` reports the score, UA contribution and work.
 Repair also writes advisory `trace.json` with root baselines, forecasts
 and actual prices. A checked TREE supplies no global lower bound.
 
+### Expand a promising contact set
+
+Add `--root-expand N` to `--root-repair` or to a shared run with
+`--root-work`. This optional second pass keeps the marks that appeared
+in measured improvements. It tries up to N additional marks that share a
+parent slot or a child partition with one of those marks. Use N from
+0 to 65,536. Zero prices the original marks together. Omitting the flag
+skips the pass.
+
+```sh
+build/larch3 joint --shared-grammar --source founder.pb --donor second.pb \
+  --out expanded --root-work 60000000000 --root-expand 16 \
+  --root-order direct --root-contacts 4 --rounds 2
+python3 tools/larch3_joint_replay.py expanded --larch3 build/larch3
+```
+
+The pass selects a pivot that occurs often in pairs with a gain above
+the sum of the measured singleton gains. It falls back to frequency in
+improving proposals. At every partition the pivot may be used or bypassed.
+The chart allows up to `--root-contacts` minus one other marks, even when
+the pivot is absent. This option takes a contact limit of 2–4.
+
+* `--root-order direct` counts adjacent seed marks. `random` uses `--seed`.
+  `contraction` ranks by measured gains in triples and quartets.
+  `spectral` uses six iterations on the sparse mark-by-pair matrix.
+  `residual` scores the remaining triple interactions after fitting pair
+  effects and divides each contribution among its neighbors at that
+  endpoint. These experimental rankings fall back to direct counting
+  when the signal is unavailable.
+* The chart reuses unmarked rows outside the affected partitions in the
+  current request. Use `--root-cold` to recompute the second chart from
+  scratch. The solver retains the better of the two actual tree prices.
+* `--root-expand-work N` limits the extra search within the overall
+  root budget (default one billion units). If that smaller cap stops
+  expansion, the first layout remains available. The outer budget
+  must still cover tracing, checking and writing the result.
+* Read `expansion` in the root event or standalone result for the stop,
+  costs and reuse counts. In the trace, `expansion.frontier` lists the
+  conditional supports and their actual marks. A non-null
+  `expansion.winner` indexes the new winner in that list. The original
+  `winner` and `exact_row` always describe the first pass.
+
 ### Price several changes together
 
 The following experimental settings keep the older single proposal as

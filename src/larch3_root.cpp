@@ -6,6 +6,39 @@
 #include <ogi/io/prepared_output.hpp>
 
 namespace matsen::larch3::root_detail {
+const char* order_name(expansion_order mode) noexcept {
+  switch (mode) {
+    case expansion_order::direct: return "direct";
+    case expansion_order::random: return "random";
+    case expansion_order::contraction: return "contraction";
+    case expansion_order::spectral: return "spectral";
+    case expansion_order::residual: return "residual";
+  }
+  ogi::trap();
+}
+
+void expansion_fields(ogi::io::json_writer& j, const limits& cap, const expansion_stats& s) noexcept {
+  const auto number = [&](const char* key, uint64_t value) {
+    j.key(key);
+    if (value == none) j.null();
+    else j.number(value);
+  };
+  j.field("stop", s.stop).field("order", order_name(cap.order)).field("cold", cap.cold)
+   .field("degree", cap.contacts - 1).field("positive_pairs", s.positive_pairs)
+   .field("seeds", s.seeds).field("neighbors", s.neighbors).field("added", s.added)
+   .field("triples", s.triples).field("iterations", s.iterations)
+   .field("residual_used", s.residual_used)
+   .field("products", s.products).field("rows", s.rows).field("width", s.width)
+   .field("active", s.active).field("reused", s.reused).field("supports", s.supports)
+   .field("selection_work", s.selection_work).field("mode_work", s.mode_work)
+   .field("index_work", s.index_work).field("chart_work", s.chart_work)
+   .field("frontier_work", s.frontier_work);
+  number("pivot", s.pivot);
+  number("before", s.before);
+  number("winner", s.winner);
+  number("best", s.best);
+}
+
 namespace {
 namespace io = ogi::io;
 namespace exchange_io = plateau::exchange_io;
@@ -30,9 +63,115 @@ bool build(problem& p, const char* const* paths, size_t count) noexcept {
   return grammar(p, graphs, ranks, count);
 }
 
+// Dirty partitions are exactly those with an enabled outgoing contact or
+// an unmarked edge to a dirty child. Marked edges that remain closed do
+// not propagate a dependency. Base responses are sorted by mark count.
+// A clean partition can therefore lend its whole unmarked prefix, without
+// moving masks or copying a single backpointer.
+bool dependencies(problem& p, expansion& x) noexcept {
+  const auto n = p.nodes.size();
+  if (x.enabled.size() != p.stats.marks || x.stats.pivot >= x.enabled.size() ||
+      !x.enabled[x.stats.pivot]) return p.invalid("incomplete expansion selection");
+  if (!p.work.take(3*n) || !x.active.resize(n, p.err) || !x.replies.resize(n, p.err)) return false;
+  for (auto v : p.order) {
+    const auto& node = p.nodes[v];
+    bool dirty = p.cap.cold;
+    for (size_t j = 0; !dirty && j < node.slots.count; ++j) {
+      const auto slot = p.slots[node.slots.begin+j];
+      if (!p.work.take(1 + slot.count)) return false;
+      for (size_t k = 0; k < slot.count; ++k) {
+        const auto choice = p.alternatives[slot.begin+k];
+        if (choice.mark == none ? x.active[choice.child] : x.enabled[choice.mark]) {
+          dirty = true;
+          break;
+        }
+      }
+    }
+    x.active[v] = dirty;
+    if (node.rank == none) {
+      if (dirty) ++x.stats.active;
+      else ++x.stats.reused;
+    }
+    if (!dirty) {
+      const auto base = node.replies;
+      size_t count{};
+      while (count < base.count) {
+        if (!p.work.take()) return false;
+        if (p.rows[base.begin+count].marks[0] != none) break;
+        ++count;
+      }
+      if (!count) return p.invalid("missing clean expansion profile");
+      x.replies[v] = {base.begin, count};
+    }
+  }
+  return p.work.take(0);
+}
+
+// A local cap leaves the first layout intact. The global wall, memory and
+// work limits still apply to tracing, reassignment and atomic publication.
+bool expand(problem& p, expansion& x, buffer<plateau_detail::layout_node>& layouts,
+            buffer<uint64_t>& links) noexcept {
+  auto& s = x.stats;
+  auto& w = p.work;
+  s.before = p.stats.total;
+  x.degree = p.cap.contacts - 1;
+  const auto limit = w.limit;
+  if (limit - w.spent > p.cap.expansion_work) w.limit = w.spent + p.cap.expansion_work;
+  auto start = w.spent;
+  const auto step = [&](bool ok, uint64_t& used) {
+    used = w.spent - start;
+    start = w.spent;
+    return ok;
+  };
+  const bool ok = step(select_expansion(p, x), s.selection_work) &&
+      (x.seeds.empty() || (step(dependencies(p, x), s.index_work) &&
+                           step(expanded_chart(p, x), s.chart_work) &&
+                           step(frontier(p, x, layouts, links), s.frontier_work)));
+  const bool local = w.limit < limit;
+  w.limit = limit;
+  if (ok) {
+    s.stop = x.seeds.empty() ? "no_seeds" : "complete";
+    return w.take(0);
+  }
+  s.stop = w.stop ? w.stop : p.err.code == errc::resource_limit ? "resource_cap" : "invalid";
+  if (p.err.code != errc::resource_limit ||
+      (!local && ogi::string_view{s.stop} == "work_cap")) return false;
+  w.stop = nullptr;
+  p.err = {};
+  return w.take(0);
+}
+
+bool details(problem& p, const expansion& x, io::json_writer& j) noexcept {
+  j.key("expansion").object();
+  expansion_fields(j, p.cap, x.stats);
+  if (!p.work.take(24 + x.seeds.size() + 3*x.menu.size() + 8*x.frontier.size())) return false;
+  j.key("seed_ids").array();
+  for (auto id : x.seeds) j.number(id);
+  j.end().key("menu").array();
+  for (const auto& m : x.menu) {
+    j.object().field("id", m.id).field("direct", m.direct).field("score", m.score).end();
+  }
+  j.end().key("frontier").array();
+  for (auto id : x.frontier) {
+    const auto& row = p.rows[id];
+    j.object().field("root", row.node).field("total", row.total).field("ua", row.total-row.cost)
+     .key("marks").array();
+    auto pivot = row.pivot_used ? x.stats.pivot : none;
+    for (auto mark : row.marks) {
+      if (mark == none) break;
+      if (pivot < mark) { j.number(pivot); pivot = none; }
+      j.number(mark);
+    }
+    if (pivot != none) j.number(pivot);
+    j.end().end();
+  }
+  j.end().end();
+  return true;
+}
+
 // Advisory diagnostics. A capped run cannot claim that any reported
 // conditional value applies to other roots or to the full tree space.
-bool trace(problem& p, const char* path) noexcept {
+bool trace(problem& p, const expansion& x, const char* path) noexcept {
   if (!path) return true;
   char tmp[4096]{};
   const ogi::string_view parts[]{path, ".XXXXXX"};
@@ -86,7 +225,9 @@ bool trace(problem& p, const char* path) noexcept {
     }
     j.end().end();
   }
-  j.end().end();
+  j.end();
+  if (p.cap.expand && !details(p, x, j)) return false;
+  j.end();
   if (!p.work.take(0)) return false;
   return (j.finish_line(false) && !file.finish() && !file.publish_no_replace()) ||
          fail(p.err, errc::io, 0, "could not publish root repair trace");
@@ -99,6 +240,7 @@ bool run(const char* const* paths, size_t count, const char* output, const char*
   if (!paths || !count || count > input_limit || !output || !*output ||
       (log && (!*log || ogi::string_view{log} == output)) ||
       !cap.degree || cap.degree > 2 || !cap.contacts || cap.contacts > 4 ||
+      (cap.expand && (cap.contacts < 2 || !cap.expansion_work || cap.additions > 65536)) ||
       !cap.trials || !cap.combinations || !cap.work_limit)
     return fail(err, errc::invalid_graph, count, "invalid root repair inputs or limits");
   graph incumbent;
@@ -120,10 +262,12 @@ bool run(const char* const* paths, size_t count, const char* output, const char*
         !step(chart(p), stats.chart_work) ||
         !step(discover(p), stats.discovery_work) ||
         !step(repair(p, layouts, links), stats.repair_work)) return false;
+    expansion x{p};
+    if (cap.expand && !expand(p, x, layouts, links)) return false;
     if (stats.total > stats.baseline || stats.baseline > source.total || layouts.empty() ||
         stats.priced + stats.rejected != p.offers.size())
       return p.invalid("root repair lost its incumbent or omitted a price");
-    if (!trace(p, log)) return false;
+    if (!trace(p, x, log)) return false;
   }
   if (stats.total >= cap.improve_on) {
     stats.stop = "no_strict_gain";
