@@ -3,6 +3,8 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**Forecasting from local and temporal geometry** · [Experiment design and evaluation standard](geometry_design.md) · [Retrospective pilot on 200 founders](geometry_forecast.md) · [Planned configurations](geometry_design.py) · [Pilot results](geometry_forecast.tsv)
+
 **Intervention survival and complementary lower proofs** · [Integrated findings](survive_results.md) · [Native discovery](NATIVE-SURVIVE.md) · [d1–d10](survive_natural.md) · [Longer ordinary proofs](survive_long.md) · [Historical records](survive_record.md) · [Exploratory partitions](survive_probes.md) · [Survival forecasts](survive_predict.md) · [Fresh interventions](survive_actions.md) · [Physical donor planner](survive_native_companion.md) · [Ternary experiments](survive_companion.md)
 
 **Witness refresh and physical realization** · [Native implementation](NATIVE-REALIZE.md) · [Results and integrated experiment](realize_results.md) · [Natural trajectories](realize_natural.md) · [Independent receipts](realize_receipts.md) · [Structural guide reuse](realize_reguide.md) · [Incremental singleton pricing](realize_screen.md) · [Constructive donors](realize_trials.md) · [Physical interventions](realize_actions.md) · [Spectral forecasts](realize_geometry.md)
