@@ -3,6 +3,8 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**Grammar retention and temporal transport** · [Native implementation and sheaf](NATIVE-RETENTION.md) · [Exhaustive qualification](retention_oracle.md) · [Historical donors](retention_frozen.md) · [Matched interventions and predictive results](retention_results.md)
+
 **Temporal steering** · [T0–T2 implementation and predictive operator](NATIVE-TEMPORAL.md) · [Neutral retention](temporal_probes.md) · [Historical donors](temporal_frozen.md) · [Held four-round trajectories](temporal_results.md)
 
 **Adaptive contact expansion** · [Native implementation and incremental chart](NATIVE-EXPAND.md) · [Frozen donors](expand_frozen.md) · [Higher-order and spectral rankings](expand_modes.md) · [Exhaustive comparisons](expand_generated.md) · [Joint search and proof replay](expand_joint.md)

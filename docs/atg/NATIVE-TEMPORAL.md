@@ -4,6 +4,8 @@
 
 **Keep these experiments opt-in.** Implementation `475b2f8` makes two decisions. Which extra contacts deserve a place in the conditional chart? When that chart improves the immediate tree, should the writer receive it or the original first-pass tree? The native controller measures the first decision before the conditional chart and the second after traceback. It still submits at most one checked tree per root call. Neither decision supplies a certificate.
 
+[The retention extension](NATIVE-RETENTION.md) now supports a third decision. Which verified tied tree should the grammar acquire before the next request? It has its own chronological state and separately trained predictor.
+
 ## T0. Identify the same opportunity across generations
 
 A local mark number belongs to one grammar. A missing contact can be renumbered, become an ordinary supported edge, disappear, or return. The [lineage catalog](../../src/larch3_root_lineage.cpp) fingerprints each adjacency by its parent partition, named slot cover and child partition. The two 64-bit lanes use bytewise terminal ranks on the same checked basis. Covers are accumulated bottom up. Changing a descendant resolution preserves its ancestral cover. Compare keys only within the same observation and reference basis. Hash agreement grants scheduling information only. It never establishes membership, availability, a cache hit on a numerical price or a global bound.

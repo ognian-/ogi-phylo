@@ -1,4 +1,4 @@
-"""Export one shared `joint --temporal` run as linked, advisory TSV tables.
+"""Export one shared `joint` run with --temporal, --retain or both.
 
     python3 docs/atg/temporal_lineage.py RUN --out NEW_DIR [--replay FILE]
 
@@ -23,7 +23,18 @@ session counters. Keep unobserved, censored and pending outcomes distinct
 from zero gains. Prices, chosen arms, published trees and settled grammar
 minima have separate columns. A published tree can beat the last commit.
 
-Reads the ledger sequentially and loads one root detail at a time. Checks
+Runs with --retain also export retention (attempts and interventions),
+rights (current forced singletons), retention_pairs (optional prices),
+retention_outcomes (each subsequent search) and models (integer weights).
+Retention ranks start at zero. A blank rank can mean no offer, abstention
+or a cap. An eligible mark has a realizable forced price equal to the
+unmarked baseline. Eligibility alone gives no prediction of later benefit.
+An explicit rank overrides predictive abstention. The admitted column
+requires an accepted, committed offer. Pending offers have no settled price.
+Horizon rows follow the realized path, including subsequent interventions.
+Root and retention features use distinct coordinates and model weights.
+
+Reads the ledger sequentially and loads one detail file at a time. Checks
 commit transport pins, history, feature and decision consistency. If present,
 replay.json is compared with RESULT.json. This tool neither runs proof
 verification nor grants certification, pruning rights or counterfactual gains.
@@ -32,6 +43,7 @@ verification nor grants certification, pruning rights or counterfactual gains.
 import argparse
 import csv
 import hashlib
+import re
 import sys
 import tempfile
 from contextlib import ExitStack
@@ -77,12 +89,35 @@ TABLES = {
     "offers": """call pass index root marks baseline forecast nested total ua winner selected""",
     "probes": "call a b baseline ca cb cab effect joint_only",
 }
+WEIGHTS = "intercept " + " ".join(f"w{i}" for i in range(28))
+RETAIN_TABLES = {
+    **TABLES,
+    "runs": TABLES["runs"]
+    + """ retain retain_batch retain_panel retain_degree retain_order
+        retain_plan retain_model retain_work_limit retentions retention_work""",
+    "events": TABLES["events"] + " retention mark rank skipped",
+    "snapshots": TABLES["snapshots"] + " retention",
+    "models": f"kind version {WEIGHTS}",
+    "retention": """seq call id snapshot epoch generation commit_sha256 candidate incumbent
+        incumbent_ua literal_sha256 round batch_index plan inputs degree order tick baseline complete
+        marks panel eligible skipped mark rank edge lineage forced_cost verified total ua
+        stop work peak_bytes grammar_work chart_work panel_work price_work transport_work
+        selection_work layout_work publication admission accepted admitted admission_snapshot
+        admission_total chart_below_offer request_seq request_total search_seq search
+        start_total search_total search_exact search_improved final_total final_ua""",
+    "rights": f"""call mark edge lineage ambiguous cost single eligible rank selected pair_sum pair_best
+        pair_count triple_sum triple_best triple_count partner other temporal value {FEATURES}""",
+    "retention_pairs": "call a b baseline ca cb cab effect joint_only",
+    "retention_outcomes": """call horizon search_seq search later_attempts later_admissions start_total
+        search_total search_ua search_exact search_improved snapshot commit_sha256
+        chart_total pending""",
+}
 
 
-def table_writer(stack, folder, run_id):
+def table_writer(stack, folder, run_id, retain=False):
     tables = {}
     folder.mkdir()
-    for name, fields in TABLES.items():
+    for name, fields in (RETAIN_TABLES if retain else TABLES).items():
         stream = stack.enter_context(
             (folder / f"{name}.tsv").open("x", encoding="utf-8", newline="")
         )
@@ -104,6 +139,21 @@ def table_writer(stack, folder, run_id):
 def matches(row, **expected):
     for k, v in expected.items():
         require(row[k] == v and type(row[k]) is type(v), f"{k} differs from {v!r}")
+
+
+def coefficients(model):
+    require(
+        isinstance(model, str) and re.fullmatch(r"v1(?:,-?[0-9]+){29}", model),
+        "expected v1 and 29 integer weights",
+    )
+    values = list(map(int, model.split(",")[1:]))
+    require(all(abs(v) <= 10**9 for v in values), "coefficient outside native range")
+    return values
+
+
+def fingerprint(namespace, hi, lo):
+    edge = f"{replay.unsigned(hi):016x}{replay.unsigned(lo):016x}"
+    return edge, hashlib.sha256(namespace + bytes.fromhex(edge)).hexdigest()
 
 
 @dataclass
@@ -173,8 +223,7 @@ class History:
             key = (replay.unsigned(hi), replay.unsigned(lo))
             require(key not in seen, "ambiguous lineage within a call")
             seen.add(key)
-            edge = f"{hi:016x}{lo:016x}"
-            lineage = hashlib.sha256(namespace + bytes.fromhex(edge)).hexdigest()
+            edge, lineage = fingerprint(namespace, hi, lo)
             old = current.get(key)
             row = {
                 "call": call["call"],
@@ -342,9 +391,7 @@ def decision(trace, contacts, model):
     direction = not t["nominated"] or bool(f[6])
     balance = max(0, f[2] - max(0, f[3] - f[4])) + f[7] + f[19] - f[8] - f[20]
     if t["gate"] == "predictive":
-        version, *values = model.split(",")
-        require(version == "v1" and len(values) == 29, "invalid temporal model")
-        allow = sum(int(w) * v for w, v in zip(values, [1, *f])) > 0
+        allow = sum(w * v for w, v in zip(coefficients(model), [1, *f])) > 0
     else:
         allow = {
             "expand": True,
@@ -525,6 +572,410 @@ def inspect_trace(e, trace, call, settings, emit):
     return contacts
 
 
+def retention_pairs(trace, rows, name, emit):
+    """Check optional prices, then recover the marginal gains of each tie."""
+    base = trace["baseline"]
+    prices = {m: {} for m in rows}
+    for a, b, ca, cb, both in trace["pairs"]:
+        require(
+            a in rows and b in rows and a < b and b not in prices[a],
+            "invalid panel pair",
+        )
+        require(
+            ca == rows[a]["single"]
+            and cb == rows[b]["single"]
+            and 0 <= both <= min(ca, cb),
+            "inconsistent optional price",
+        )
+        prices[a][b] = prices[b][a] = both
+        emit(
+            "retention_pairs",
+            {
+                "call": name,
+                "a": a,
+                "b": b,
+                "baseline": base,
+                "ca": ca,
+                "cb": cb,
+                "cab": both,
+                "effect": ca + cb - base - both,
+                "joint_only": ca == cb == base > both,
+            },
+        )
+    for i, r in rows.items():
+        require(len(prices[i]) == len(rows) - 1, "incomplete retention pairs")
+        cost = r["cost"]
+        matches(r, single=base if cost is None else min(base, replay.unsigned(cost)))
+        gains = {
+            m: rows[m]["single"] - p
+            for m, p in prices[i].items()
+            if r["eligible"] and p < rows[m]["single"]
+        }
+        top = max(gains.values(), default=0)
+        matches(r, pair_sum=sum(gains.values()), pair_count=len(gains), pair_best=top)
+        if not r["triple_count"]:
+            partner = min((m for m, g in gains.items() if g == top), default=None)
+            matches(r, partner=partner, other=None, triple_sum=0, triple_best=0)
+        else:
+            a, b = r["partner"], r["other"]
+            require(
+                trace["degree"] == 3
+                and r["eligible"]
+                and a < b
+                and a in prices[i]
+                and b in prices[i]
+                and a not in gains
+                and b not in gains
+                and 0 < r["triple_best"] <= prices[a][b]
+                and r["triple_best"]
+                <= r["triple_sum"]
+                <= r["triple_best"] * r["triple_count"],
+                "inconsistent hidden triple",
+            )
+    return prices
+
+
+def retention_signals(trace, rows, prices, previous, weights):
+    """Align the two endpoints by lineage and check all 28 retention features."""
+    ceiling = 10**7
+    base, tick = trace["baseline"], trace["tick"]
+    keys = [r["lineage"] for r in rows.values()]
+    unique = {k for k in keys if keys.count(k) == 1}
+    current = {}
+
+    def mean(value, n):
+        return (1 if value >= 0 else -1) * (1024 * abs(value) // n) if n else 0
+
+    for i, r in rows.items():
+        key = r["lineage"]
+        prior = previous.get(key) if key in unique else None
+        first, seen, positive, negative, partners, past = prior or (
+            tick,
+            0,
+            0,
+            0,
+            0,
+            {},
+        )
+        now = {}
+        effects = []
+        old = [0] * 6
+        shared = drift = stable = 0
+        for j, both in prices[i].items():
+            own, other = r["single"], rows[j]["single"]
+            z = (own + other - base - both, own - both, other - both)
+            effects.append(z[0])
+            partner = rows[j]["lineage"]
+            if partner not in unique:
+                continue
+            now[partner] = z
+            if partner not in past:
+                continue
+            shared += 1
+            delta = sum(abs(x - y) for x, y in zip(z, past[partner]))
+            drift += delta
+            stable += delta == 0
+            for n, v in enumerate(past[partner]):
+                old[2 * n + (v < 0)] += abs(v)
+        up = [d for d in effects if d > 0]
+        down = [-d for d in effects if d < 0]
+        f = [
+            base - r["single"],
+            r["pair_sum"],
+            r["pair_best"],
+            r["pair_count"],
+            r["triple_sum"],
+            r["triple_best"],
+            r["triple_count"],
+            ceiling if r["cost"] is None else r["cost"] - base,
+            sum(up),
+            sum(down),
+            max(up, default=0),
+            max(down, default=0),
+            seen,
+            (tick - first) // 1000,
+            shared,
+            len(effects) - shared,
+            partners - shared,
+            mean(old[0] + old[1], shared),
+            *old,
+            drift,
+            stable,
+            positive,
+            negative,
+        ]
+        f = [min(ceiling, max(0, v)) for v in f]
+        value = sum(w * v for w, v in zip(weights, [1, *f]))
+        temporal = (
+            1024 * (f[0] + f[2] + f[5])
+            + mean(f[1], f[3])
+            + mean(f[4], f[6])
+            + mean(f[8] - f[9], f[14] + f[15])
+            + mean(f[18] - f[19] + f[20] - f[21] + f[22] - f[23] - f[24], 3 * f[14])
+            + mean(f[26] - f[27], f[14] + f[16])
+        )
+        matches(r, features=f, value=value, temporal=temporal)
+        r.update(zip(FEATURES.split(), f))
+        r["ambiguous"] = key not in unique
+        if key in unique:
+            current[key] = (
+                first,
+                seen + 1,
+                (positive + f[8]) // 2 if prior else f[8],
+                (negative + f[9]) // 2 if prior else f[9],
+                len(effects),
+                now,
+            )
+    return current
+
+
+class Retention:
+    """Keep one previous panel and at most eight actions per native run."""
+
+    def __init__(self, settings, emit):
+        self.settings, self.emit = settings, emit
+        self.work = 0
+        self.calls = []
+        self.previous = {}
+        self.weights = [0] * 29
+        self.plan = (
+            settings["retain_plan"].split(",") if "retain_plan" in settings else []
+        )
+        require(
+            1 <= settings["retain"] <= 8
+            and 1 <= settings["retain_batch"] <= 8
+            and 1 <= settings["retain_panel"] <= 128
+            and settings["retain_degree"] in (2, 3)
+            and settings["retain_order"]
+            in ("direct", "random", "pair", "triple", "temporal", "predictive"),
+            "invalid retention settings",
+        )
+        require(
+            len(self.plan) <= settings["retain"]
+            and all(
+                p in ("-", "*")
+                or re.fullmatch("[0-9]+", p)
+                and int(p) < replay.MAX_UINT
+                for p in self.plan
+            ),
+            "invalid retention intervention plan",
+        )
+        for kind in ("root", "retain"):
+            token = settings.get(kind + "_model")
+            if token is None:
+                continue
+            weights = coefficients(token)
+            if kind == "retain":
+                self.weights = weights
+            emit(
+                "models",
+                {"kind": kind, "version": "v1", **dict(zip(WEIGHTS.split(), weights))},
+            )
+        require(
+            ("retain_model" in settings) == (settings["retain_order"] == "predictive"),
+            "retention model and order differ",
+        )
+
+    def visit(self, run, c, pins, searches):
+        s = self.settings
+        index = len(self.calls)
+        matches(
+            c,
+            id=index,
+            tick=self.work,
+            searches=searches,
+            degree=s["retain_degree"],
+            order=s["retain_order"],
+        )
+        batch = sum(r["round"] == searches for r in self.calls)
+        require(
+            index < s["retain"]
+            and batch < s["retain_batch"]
+            and c["work"] <= s["retain_work"],
+            "retention budget exceeded",
+        )
+        name = f"retain-{index:06d}"
+        plan = self.plan[index] if index < len(self.plan) else "*"
+        c.update(
+            call=name, round=searches, batch_index=batch, plan=plan, admitted=False
+        )
+        self.calls.append(c)
+        tick = self.work
+        self.work += c["work"]
+        namespace = bytes.fromhex("".join(pins)) + c["epoch"].to_bytes(8, "big")
+        if c["mark"] is not None:
+            c["edge"], c["lineage"] = fingerprint(namespace, c["hi"], c["lo"])
+        if c["verified"]:
+            matches(c, complete=True, total=c["incumbent"], skipped=False)
+        try:
+            trace = load(run, name + ".json")
+        except FileNotFoundError:
+            require(not c["complete"], "missing retention detail")
+            return
+        matches(
+            trace,
+            version=1,
+            scope="advisory",
+            tick=tick,
+            degree=s["retain_degree"],
+            order=s["retain_order"],
+            epoch=c["epoch"],
+            generation=c["generation"],
+            id=index,
+            panel=min(trace["marks"], s["retain_panel"]),
+            unmarked=trace["baseline"],
+        )
+        for k in (
+            "marks",
+            "baseline",
+            "unmarked",
+            "tick",
+            "order",
+            "degree",
+            "panel",
+            "eligible",
+            "mark",
+            "rank",
+            "skipped",
+            "forced_cost",
+            "panel_work",
+            "price_work",
+            "transport_work",
+            "selection_work",
+            "layout_work",
+        ):
+            matches(c, **{k: trace[k]})
+        rows = {}
+        require(
+            len(trace["rights"]) == trace["panel"] <= 128,
+            "invalid retention panel size",
+        )
+        for r in trace["rights"]:
+            m = replay.unsigned(r["mark"])
+            require(m < trace["marks"] and m not in rows, "invalid retention mark")
+            require(
+                all(type(v) is int for v in r["features"]), "invalid retention features"
+            )
+            edge, lineage = fingerprint(namespace, r["hi"], r["lo"])
+            r.update(
+                call=name,
+                edge=edge,
+                lineage=lineage,
+                eligible=r["cost"] == trace["baseline"],
+                selected=m == trace["mark"],
+            )
+            for key in ("value", "temporal"):
+                require(
+                    isinstance(r[key], str) and re.fullmatch(r"-?[0-9]+", r[key]),
+                    "invalid signed decimal",
+                )
+                r[key] = int(r[key])
+            rows[m] = r
+        require(list(rows) == sorted(rows), "unsorted retention panel")
+        prices = retention_pairs(trace, rows, name, self.emit)
+        current = retention_signals(trace, rows, prices, self.previous, self.weights)
+        self.select(c, rows)
+        if c["mark"] is not None:
+            matches(trace, hi=c["hi"], lo=c["lo"])
+        for r in rows.values():
+            self.emit("rights", r)
+        if c["complete"]:
+            self.previous = current
+
+    def select(self, c, rows):
+        order = c["order"]
+
+        def mix(x):
+            mask = (1 << 64) - 1
+            x = ((x ^ (x >> 30)) * 0xBF58476D1CE4E5B9) & mask
+            x = ((x ^ (x >> 27)) * 0x94D049BB133111EB) & mask
+            return x ^ (x >> 31)
+
+        def priority(r):
+            if order == "random":
+                seed = self.settings["seed"] ^ 0x9E3779B97F4A7C15
+                return mix(r["lo"] ^ mix(r["hi"] ^ seed)), r["mark"]
+            values = []
+            if order in ("predictive", "temporal"):
+                values.append(r["value" if order == "predictive" else "temporal"])
+            if order in ("triple", "predictive", "temporal"):
+                values.extend((r["triple_best"], r["triple_sum"]))
+            if order != "direct":
+                values.extend((r["pair_best"], r["pair_sum"]))
+            return (*(-v for v in values), r["mark"])
+
+        eligible = sorted((r for r in rows.values() if r["eligible"]), key=priority)
+        matches(c, eligible=len(eligible))
+        for i, r in enumerate(eligible):
+            r["rank"] = i
+        plan = c["plan"]
+        rank = 0 if plan in ("*", "-") else replay.unsigned(int(plan))
+        skip = None
+        if plan == "-":
+            skip = "skip"
+        elif c["incumbent"] != c["baseline"]:
+            skip = "owner_changed"
+        elif not eligible:
+            skip = "no_neutral"
+        elif rank >= len(eligible):
+            skip = "rank_unavailable"
+        elif order == "predictive" and plan == "*" and eligible[0]["value"] <= 0:
+            skip = "abstain"
+        if skip:
+            matches(
+                c,
+                skipped=True,
+                verified=False,
+                mark=None,
+                rank=None,
+                forced_cost=None,
+            )
+            if c["complete"]:
+                matches(c, stop=skip)
+        else:
+            chosen = eligible[rank]
+            matches(
+                c,
+                skipped=False,
+                rank=rank,
+                mark=chosen["mark"],
+                hi=chosen["hi"],
+                lo=chosen["lo"],
+                forced_cost=chosen["cost"],
+            )
+            c.update(edge=chosen["edge"], lineage=chosen["lineage"])
+            if c["complete"]:
+                matches(c, verified=True, total=chosen["cost"])
+
+    def search(self, e, searches, parent, pending):
+        for c in self.calls:
+            self.emit(
+                "retention_outcomes",
+                {
+                    "call": c["call"],
+                    "horizon": searches - c["round"],
+                    "search_seq": e["seq"],
+                    "search": e["dir"],
+                    "later_attempts": len(self.calls) - 1 - c["id"],
+                    "later_admissions": sum(
+                        x["admitted"] for x in self.calls[c["id"] + 1 :]
+                    ),
+                    "start_total": e["start_total"],
+                    "search_total": e["total"],
+                    "search_ua": e["actual_ua"],
+                    "search_exact": e["exact"],
+                    "search_improved": e["improved"],
+                    "snapshot": parent["snapshot"],
+                    "commit_sha256": parent["commit_sha256"],
+                    "chart_total": parent["total"],
+                    "pending": pending,
+                },
+            )
+
+    def check(self, result):
+        matches(result, retentions=len(self.calls), retention_work=self.work)
+
+
 def load(run, name):
     with replay.regular(run, name) as f:
         return replay.metadata(f.read())
@@ -563,7 +1014,10 @@ def check_receipt(run, result, path, commits):
 def extract(run, result, receipt, emit):
     settings = result["settings"]
     matches(result, controller="joint")
-    matches(settings, shared_grammar=True, temporal=True)
+    matches(settings, shared_grammar=True)
+    temporal = settings.get("temporal", False)
+    retained = Retention(settings, emit) if settings.get("retain") else None
+    require(temporal is True or retained is not None, "expected --temporal or --retain")
     pins = replay.identity(result)
     final = result["best_checked"]
     end = {"final_total": final["TOTAL"], "final_ua": final["actual_UA"]}
@@ -594,7 +1048,7 @@ def extract(run, result, receipt, emit):
                     search_exact=search["exact"],
                     search_improved=search["improved"],
                 )
-            emit("calls", c)
+            emit("retention" if c["event"] == "retention" else "calls", c)
         waiting.clear()
 
     with replay.regular(run, "LEDGER.jsonl") as stream:
@@ -608,15 +1062,13 @@ def extract(run, result, receipt, emit):
                     "inconsistent profile",
                 )
                 profiles[e["index"]] = e
-                if e["kind"] == "root_repair":
+                if e["kind"] in ("root_repair", "retention"):
                     require(
-                        waiting and waiting[-1]["event"] == "root_repair",
-                        "orphan root TREE",
+                        waiting and waiting[-1]["event"] == e["kind"],
+                        "orphan published TREE",
                     )
                     c = waiting[-1]
-                    require(
-                        c["verified"] and "publication" not in c, "unexpected root TREE"
-                    )
+                    require(c["verified"] and "publication" not in c, "unexpected TREE")
                     matches(e, total=c["total"], actual_ua=c["ua"])
                     c["publication"] = e.get("duplicate", e["index"])
             elif event in ("commit", "pending", "restore"):
@@ -648,36 +1100,40 @@ def extract(run, result, receipt, emit):
                     commits += event == "commit"
                 if event != "restore":
                     pending, exhausted = event == "pending", e["exhausted"]
-                    if e["reason"] == "root_repair":
+                    if e["reason"] in ("root_repair", "retention"):
                         require(
-                            waiting and waiting[-1]["event"] == "root_repair",
+                            waiting and waiting[-1]["event"] == e["reason"],
                             "orphan admission",
                         )
                         c = waiting[-1]
                         require(
-                            c["eligible"] and not c.get("admission"),
+                            c["verified"] and not c.get("admission"),
                             "unexpected admission",
+                        )
+                        ref = (
+                            "retention" if c["event"] == "retention" else "root_request"
                         )
                         matches(
                             e,
-                            root_request=c["id"],
+                            **{ref: c["id"]},
                             donor=c["publication"],
                             offered_total=c["total"],
                         )
                         c.update(
                             admission=event,
                             accepted=e["accepted"],
+                            admitted=event == "commit" and e["accepted"],
                             admission_snapshot=e["snapshot"],
                             admission_total=e.get("total"),
                             chart_below_offer=e["chart_below_offer"],
                         )
                 last_snapshot = e
                 emit("snapshots", e)
-            elif event in ("root_repair", "root_prefix"):
+            elif event in ("root_repair", "root_prefix", "retention"):
                 observe = event == "root_prefix"
                 require(
                     parent and not pending and not exhausted,
-                    "root without a committed parent",
+                    "attempt without a committed parent",
                 )
                 matches(
                     e,
@@ -685,6 +1141,22 @@ def extract(run, result, receipt, emit):
                     **{k: parent[k] for k in ("epoch", "generation", "snapshot")},
                 )
                 owner = profiles[e["candidate"]]
+                c = {
+                    **e,
+                    **end,
+                    "commit_sha256": parent["commit_sha256"],
+                    "incumbent": owner["total"],
+                    "incumbent_ua": owner["actual_ua"],
+                    "literal_sha256": owner["literal_sha256"],
+                }
+                waiting.append(c)
+                if event == "retention":
+                    require(retained is not None, "unexpected retention attempt")
+                    matches(e, incumbent=parent["total"])
+                    matches(owner, total=parent["total"], actual_ua=parent["ua"])
+                    retained.visit(run, c, pins, searches)
+                    emit("events", e)
+                    continue
                 if observe:
                     require(
                         not prefix and roots == 0 and settings.get("root_prefix_work"),
@@ -699,19 +1171,22 @@ def extract(run, result, receipt, emit):
                     )
                     name = f"root-{roots:06d}"
                     roots += 1
-                t = e["temporal"]
-                matches(
-                    t,
-                    version=1,
-                    epoch=e["epoch"],
-                    generation=e["generation"],
-                    tick=work,
-                    gate="base" if observe else settings["root_gate"],
-                    request=e.get("id", 0),
-                    previous=previous,
-                    previous_ua=previous_ua,
-                    previous_gain=max(0, previous - owner["total"]),
-                )
+                c["call"] = name
+                if temporal:
+                    t = e["temporal"]
+                    matches(
+                        t,
+                        version=1,
+                        epoch=e["epoch"],
+                        generation=e["generation"],
+                        tick=work,
+                        gate="base" if observe else settings["root_gate"],
+                        request=e.get("id", 0),
+                        previous=previous,
+                        previous_ua=previous_ua,
+                        previous_gain=max(0, previous - owner["total"]),
+                    )
+                    c.update({**t, **c, **dict(zip(FEATURES.split(), t["features"]))})
                 require(
                     e["work"]
                     <= settings["root_prefix_work" if observe else "root_work"],
@@ -721,26 +1196,15 @@ def extract(run, result, receipt, emit):
                 done = e["verified"] or e["stop"] == "no_strict_gain"
                 if done:
                     previous, previous_ua = owner["total"], owner["actual_ua"]
-                c = {
-                    **t,
-                    **e,
-                    **end,
-                    **dict(zip(FEATURES.split(), t["features"])),
-                    "call": name,
-                    "commit_sha256": parent["commit_sha256"],
-                    "incumbent": owner["total"],
-                    "incumbent_ua": owner["actual_ua"],
-                    "literal_sha256": owner["literal_sha256"],
-                }
-                try:
-                    detail = load(run, name + ".json")
-                except FileNotFoundError:
-                    require(not done, "missing completed root detail")
-                else:
-                    contacts = inspect_trace(e, detail, c, settings, emit)
-                    history.visit(detail, c, contacts, pins, emit, done)
-                    del contacts, detail
-                waiting.append(c)
+                if temporal:
+                    try:
+                        detail = load(run, name + ".json")
+                    except FileNotFoundError:
+                        require(not done, "missing completed root detail")
+                    else:
+                        contacts = inspect_trace(e, detail, c, settings, emit)
+                        history.visit(detail, c, contacts, pins, emit, done)
+                        del contacts, detail
             elif event == "request":
                 matches(
                     e, **{k: parent[k] for k in ("epoch", "generation", "snapshot")}
@@ -760,16 +1224,22 @@ def extract(run, result, receipt, emit):
                 e["parent"] = last_snapshot["parent"]
                 searches += 1
                 flush(e)
+                if retained:
+                    retained.search(e, searches, parent, pending)
             emit("events", e)
     flush()
     matches(
         result,
-        root_work=work,
-        root_requests=roots,
         searches=searches,
         pending=pending,
         exhausted=exhausted,
     )
+    if settings.get("root_work"):
+        matches(result, root_work=work, root_requests=roots)
+    else:
+        require(not roots and not prefix, "unexpected root calls")
+    if retained:
+        retained.check(result)
     require((result.get("grammar") or {}) == parent, "final committed grammar differs")
     matches(
         profiles[final["candidate"]],
@@ -785,6 +1255,7 @@ def extract(run, result, receipt, emit):
             **settings,
             **result,
             **end,
+            "retain_work_limit": settings.get("retain_work"),
             "literal_sha256": final["literal_sha256"],
             "replay_checked": receipt is not None,
         },
@@ -805,7 +1276,12 @@ def export(run, out, receipt=None):
             raw = f.read()
         result = replay.metadata(raw)
         with ExitStack() as stack:
-            emit = table_writer(stack, data, hashlib.sha256(raw).hexdigest())
+            emit = table_writer(
+                stack,
+                data,
+                hashlib.sha256(raw).hexdigest(),
+                result["settings"].get("retain"),
+            )
             extract(owner, result, receipt, emit)
         data.rename(out)
 
