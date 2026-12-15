@@ -1,0 +1,158 @@
+#include "larch3_joint_route.hpp"
+#include <ogi/string_view.hpp>
+
+namespace matsen::larch3::routing {
+const char* name(arm a) noexcept {
+  switch (a) {
+    case arm::base: return "base";
+    case arm::expand: return "expand";
+    case arm::wide: return "wide";
+    case arm::retain: return "retain";
+    case arm::uphill: return "uphill";
+    case arm::exchange: return "exchange";
+    case arm::automatic: return "auto";
+    case arm::off: return "off";
+  }
+  return "unknown";
+}
+
+namespace {
+bool number(const char*& p, uint64_t limit, uint64_t& value) noexcept {
+  if (*p < '0' || *p > '9') return false;
+  value = 0;
+  do {
+    const auto digit = static_cast<uint64_t>(*p++ - '0');
+    if (value > (limit - digit)/10) return false;
+    value = 10*value + digit;
+  } while (*p >= '0' && *p <= '9');
+  return true;
+}
+constexpr uint64_t ceiling = 10'000'000;
+uint64_t clip(uint64_t a) noexcept { return a > ceiling ? ceiling : a; }
+void accumulate(uint64_t& x, uint64_t amount) noexcept { x = clip(x + clip(amount)); }
+} // namespace
+
+bool parse(menu& m, const char* policy) noexcept {
+  if (!policy) return !m.token && !m.budget;
+  if (!m.budget || m.budget == UINT64_MAX) return false;
+  for (size_t i = 0; i <= arms; ++i) {
+    const auto a = static_cast<arm>(i);
+    if (ogi::string_view{policy} == name(a)) m.policy = a;
+  }
+  if (m.policy == arm::off) return false;
+  const char* p = m.token;
+  if (!p) return true;
+  if (m.policy != arm::automatic || *p++ != 'p' || *p++ != '1') return false;
+  for (auto& model : m.models) {
+    if (*p++ != ',' || !number(p, UINT64_MAX-1, model.cost)) return false;
+    for (auto& c : model.coefficients) {
+      if (*p++ != ',') return false;
+      const bool negative = *p == '-';
+      if (negative) ++p;
+      uint64_t x{};
+      if (!number(p, 1'000'000'000, x)) return false;
+      c = static_cast<int64_t>(x);
+      if (negative) c = -c;
+    }
+  }
+  return !*p;
+}
+
+bool decide(const menu& m, const joint_profile& owner, const joint_profile* const* donors,
+            size_t count, uint64_t nodes, uint64_t edges, uint64_t gap, uint64_t left,
+            uint64_t deadline, bool can_retain, bool previous, arm schedule,
+            uint64_t previous_cost, bool stalled, decision& d, error& err) noexcept {
+  topology_bound_meter meter{left};
+  meter.deadline_ns = deadline;
+  const auto pay = [&](uint64_t n) {
+    const bool ok = meter.take(n);
+    d.work = meter.stop == topology_bound_stop::work_limit ? left : meter.used;
+    if (!ok && meter.stop == topology_bound_stop::deadline) d.reason = "deadline";
+    return ok;
+  };
+  if (!pay(48 + arms*(dimensions + 2))) return true;
+  // Only previously checked original-coordinate costs are available here.
+  // Reserve the same feature pass in the fixed arms used for training.
+  auto& x = d.features;
+  x[0] = clip(nodes);
+  x[1] = clip(edges);
+  x[2] = clip(owner.scores.size());
+  x[3] = clip(owner.total);
+  x[4] = clip(owner.ua);
+  x[5] = clip(gap);
+  for (size_t i = 0; i < count; ++i) {
+    const auto& donor = *donors[i];
+    if (!donor.tree) continue;
+    if (donor.scores.size() != owner.scores.size())
+      return fail(err, errc::invalid_graph, i, "router profile basis changed");
+    ++x[6];
+    bool better{}, worse{};
+    for (size_t k = 0; k < owner.scores.size(); ++k) {
+      if (!pay(4)) return true;
+      const auto a = owner.scores[k], b = donor.scores[k];
+      if (a > b) { better = true; accumulate(x[7], a-b); accumulate(x[9], 1); }
+      if (a < b) { worse = true; accumulate(x[8], b-a); accumulate(x[10], 1); }
+    }
+    if (better && worse) ++x[11];
+  }
+  if (!pay(0)) return true;
+  d.contested = x[11] || (x[7] && x[8]);
+  const auto available = left-d.work;
+  if (!available) return true;
+  if (m.policy != arm::automatic) {
+    d.choice = m.policy;
+    d.reason = "fixed";
+  } else if (previous && m.token) {
+    // The exported model predicts whole trajectories from their common
+    // initial fork. Do not query it again on a post-treatment observation.
+    d.choice = schedule;
+    d.reason = "continuation";
+  } else if (m.token) {
+    d.choice = arm::base;
+    d.reason = "utility";
+    int64_t best = INT64_MIN;
+    for (size_t i = 0; i < arms; ++i) {
+      const auto a = static_cast<arm>(i);
+      const auto& model = m.models[i];
+      if (model.cost > available ||
+          ((a == arm::retain || a == arm::uphill) && !d.contested) ||
+          (a == arm::retain && !can_retain)) continue;
+      auto value = model.coefficients[0];
+      for (size_t k = 0; k < dimensions; ++k)
+        value += model.coefficients[k+1]*static_cast<int64_t>(x[k]);
+      if (value > best) {
+        best = value;
+        d.choice = a;
+        d.estimate = model.cost;
+      }
+    }
+    if (best == INT64_MIN) d.reason = "budget_fallback";
+  } else {
+    // A cold chart estimate is only an advisory trigger. The hard cap
+    // below the controller always limits actual work, including failure.
+    d.estimate = previous ? previous_cost : 256*(1+x[0]+x[1]+x[2]);
+    d.choice = arm::base;
+    d.reason = "no_competition";
+    if (d.contested) {
+      if (d.estimate > available/2) d.reason = "budget_fallback";
+      else if (stalled && previous) { d.choice = arm::uphill; d.reason = "stalled"; }
+      else if (can_retain && x[11] >= 2 && d.estimate <= available/4) {
+        d.choice = arm::retain;
+        d.reason = "opposed_donors";
+      } else {
+        d.choice = arm::expand;
+        d.reason = "competition";
+      }
+    }
+  }
+  if (m.policy == arm::automatic && !m.token && previous && (!d.contested || previous_cost > available)) {
+    d.choice = arm::base;
+    d.reason = d.contested ? "budget_fallback" : "no_competition";
+  }
+  if (d.choice == arm::retain && !can_retain) {
+    d.choice = arm::base;
+    d.reason = "retention_unavailable";
+  }
+  return true;
+}
+} // namespace matsen::larch3::routing

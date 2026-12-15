@@ -4,6 +4,7 @@
 #include "larch3_plateau_pairs.hpp"
 #include "larch3_root_history.hpp"
 #include "larch3_root_rights.hpp"
+#include "larch3_root_uphill.hpp"
 
 namespace ogi::io { class json_writer; }
 
@@ -49,7 +50,12 @@ struct limits : plateau::exchange_limits {
   expansion_order order{expansion_order::direct};
   bool temporal{};
   gate_policy gate{gate_policy::expand};
-  temporal_model model{};
+  temporal_model model{}, base{};
+  uphill_limits uphill{};
+  retain_focus focus{retain_focus::off};
+  bool seed_panel{true};
+  const uint64_t* explicit_marks{};
+  size_t mark_count{};
   temporal_context context{};
   history_bank* history{};
   uint64_t probes{256}, tick{};
@@ -70,6 +76,9 @@ struct result : plateau::exchange_result {
   temporal_stats temporal{};
   probe_stats measured{};
   retention_stats retention{};
+  uphill_stats uphill{};
+  uint64_t seed_work{}, seed_products{}, seed_rows{}, seed_width{}, seed_count{}, seed_pairs{};
+  uint64_t seed_ids[128]{};
 };
 
 struct alternative { uint64_t child{}, mark{none}; };
@@ -144,6 +153,7 @@ struct expansion {
 bool select_expansion(problem&, expansion&) noexcept;
 bool forced_layout(problem&, uint64_t, buffer<plateau_detail::layout_node>&, buffer<uint64_t>&) noexcept;
 bool price_rights(problem&) noexcept;
+bool support_panel(problem&, buffer<uint64_t>&) noexcept;
 bool transport(problem&) noexcept;
 bool retain(problem&, buffer<plateau_detail::layout_node>&, buffer<uint64_t>&, const char*) noexcept;
 const char* retention_name(retain_order) noexcept;
@@ -161,6 +171,7 @@ const char* gate_name(gate_policy) noexcept;
 bool parse_model(const char*, temporal_model&) noexcept;
 void temporal_fields(ogi::io::json_writer&, const limits&, const result&) noexcept;
 bool rank_expansion(problem&, expansion&) noexcept;
+bool expansion_dependencies(problem&, expansion&) noexcept;
 bool expanded_chart(problem&, expansion&) noexcept;
 bool frontier(problem&, expansion&, buffer<plateau_detail::layout_node>&, buffer<uint64_t>&) noexcept;
 

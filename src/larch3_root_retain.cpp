@@ -1,4 +1,5 @@
 #include "larch3_root.hpp"
+#include "larch3_root_alias.hpp"
 
 #include <ogi/c_string_build.hpp>
 #include <ogi/io/json_writer.hpp>
@@ -54,6 +55,19 @@ bool panel(problem& p) noexcept {
   const auto k = p.cap.panel;
   if (!k || k > 128) return p.invalid("invalid retention panel size");
   if (!lineage(p) || !p.work.take(p.stats.marks) || !p.allow.resize(p.stats.marks, p.err)) return false;
+  // Reserve seats for repriced pilot contacts. Explicit diagnostic menus
+  // are exact. Unfilled seats in a pilot are sampled by stable identity.
+  const bool explicit_panel = p.cap.mark_count != 0;
+  if (p.stats.seed_count > k || p.cap.mark_count > k || (explicit_panel && !p.cap.explicit_marks))
+    return p.invalid("invalid forced panel seed count");
+  const auto pinned = explicit_panel ? p.cap.mark_count : p.stats.seed_count;
+  const auto* ids = explicit_panel ? p.cap.explicit_marks : p.stats.seed_ids;
+  for (size_t i = 0; i < pinned; ++i) {
+    if (!p.work.take()) return false;
+    if (ids[i] >= p.stats.marks || p.allow[ids[i]]) return p.invalid("invalid forced panel mark");
+    p.allow[ids[i]] = 1;
+  }
+  const auto size = explicit_panel ? pinned : k;
   size_t n{}, seen{};
   const auto before = [](entry a, entry b) {
     return a.hash == b.hash ? a.mark < b.mark : a.hash < b.hash;
@@ -64,10 +78,13 @@ bool panel(problem& p) noexcept {
     if (mark == none) continue;
     ++seen;
     const auto key = p.lineage[i];
-    const entry candidate{mark, priority(key, p.cap.seed), key};
+    if (explicit_panel && !p.allow[mark]) continue;
+    auto hash = priority(key, p.cap.seed);
+    if (pinned) hash = p.allow[mark] ? 0 : (hash ? hash : 1);
+    const entry candidate{mark, hash, key};
     if (!p.work.take(3)) return false;
-    if (n == k && !before(candidate, keep[n-1])) continue;
-    auto pos = n < k ? n++ : n-1;
+    if (n == size && !before(candidate, keep[n-1])) continue;
+    auto pos = n < size ? n++ : n-1;
     while (pos && before(candidate, keep[pos-1])) {
       if (!p.work.take()) return false;
       keep[pos] = keep[pos-1];
@@ -107,7 +124,10 @@ bool precedes(const limits& cap, const right& a, const right& b) noexcept {
     case retain_order::temporal:
     case retain_order::predictive:
       if (cap.retention == retain_order::predictive) {
-        if (a.value != b.value) return a.value > b.value;
+        if (cap.focus != retain_focus::off) {
+          if (a.bucket != b.bucket) return a.bucket > b.bucket;
+          if (a.effective != b.effective) return a.effective > b.effective;
+        } else if (a.value != b.value) return a.value > b.value;
       } else if (a.temporal != b.temporal) return a.temporal > b.temporal;
       [[fallthrough]];
     case retain_order::triple:
@@ -149,7 +169,8 @@ bool select(problem& p, uint64_t& row) noexcept {
   else if (rank >= r.eligible) stats.stop = "rank_unavailable";
   else {
     const auto& chosen = p.rights[order[rank]];
-    if (cap.retention == retain_order::predictive && cap.pick == none && chosen.value <= 0) {
+    const auto decision = cap.focus == retain_focus::off ? chosen.value : chosen.direct;
+    if (cap.retention == retain_order::predictive && cap.pick == none && decision <= 0) {
       stats.stop = "abstain";
       return true;
     }
@@ -166,6 +187,8 @@ bool select(problem& p, uint64_t& row) noexcept {
 bool trace(problem& p, const char* path) noexcept {
   if (!path) return true;
   if (!p.work.take(32 + 48*p.rights.size() + 5*p.relations.size())) return false;
+  if (p.cap.focus != retain_focus::off && !p.work.take(12 + 8*p.rights.size())) return false;
+  if (p.cap.uphill.debit && !p.work.take(12 + p.stats.seed_count)) return false;
   char tmp[4096]{};
   const ogi::string_view parts[]{path, ".XXXXXX"};
   uint8_t bytes[8192];
@@ -189,6 +212,12 @@ bool trace(problem& p, const char* path) noexcept {
     optional(j, "other", a.other);
     score(j, "value", a.value);
     score(j, "temporal", a.temporal);
+    if (p.cap.focus != retain_focus::off) {
+      score(j, "direct", a.direct);
+      score(j, "effective", a.effective);
+      j.field("bucket", a.bucket).field("motion", a.motion).field("rises", a.rises)
+        .field("falls", a.falls).field("flips", a.flips);
+    }
     j.key("features").array();
     for (auto f : a.features) j.number(f);
     j.end().end();
@@ -210,6 +239,22 @@ void retention_fields(json_writer& j, const limits& cap, const result& stats) no
     .field("skipped", r.skipped).field("panel_work", r.panel_work).field("price_work", r.price_work)
     .field("transport_work", r.transport_work).field("selection_work", r.selection_work)
     .field("layout_work", r.layout_work);
+  if (cap.uphill.debit) {
+    j.field("seed_work", stats.seed_work).field("seed_rows", stats.seed_rows)
+      .field("seed_width", stats.seed_width).field("seed_products", stats.seed_products)
+      .field("seed_pairs", stats.seed_pairs).key("seed_ids").array();
+    for (size_t i = 0; i < stats.seed_count; ++i) j.number(stats.seed_ids[i]);
+    j.end().key("uphill").object();
+    uphill_fields(j, stats.uphill);
+    j.end();
+  }
+  if (cap.focus != retain_focus::off) {
+    j.field("focus", focus_name(cap.focus)).field("alias_work", r.alias_work)
+      .field("aliases", r.aliases).field("overlap", r.overlap).field("births", r.births)
+      .field("losses", r.losses).field("moves", r.moves).field("flips", r.flips)
+      .field("distinct", r.distinct).field("intervention", r.intervention)
+      .field("evidence", r.evidence);
+  }
   optional(j, "mark", r.mark);
   optional(j, "rank", r.rank);
   optional(j, "forced_cost", r.forced_cost);
@@ -226,9 +271,29 @@ bool retain(problem& p, buffer<plateau_detail::layout_node>& layouts, buffer<uin
     start = p.work.spent;
     return ok && p.work.take(0);
   };
+  if (p.cap.uphill.debit && p.cap.seed_panel && !p.cap.mark_count && p.stats.marks > p.cap.panel) {
+    buffer<uint64_t> ids{p.memory,true};
+    if (!step(support_panel(p, ids), p.stats.seed_work)) return false;
+    if (ids.size() > p.cap.panel || ids.size() > 128) return p.invalid("oversized uphill seed panel");
+    for (auto id : ids) p.stats.seed_ids[p.stats.seed_count++] = id;
+  }
   auto row = none;
   if (!step(panel(p), r.panel_work) || !step(chart(p), p.stats.chart_work) ||
-      !step(price_rights(p), r.price_work) || !step(transport(p), r.transport_work) ||
+      !step(price_rights(p), r.price_work)) return false;
+  if (p.cap.uphill.debit) {
+    if (!uphill(p, layouts, links)) return false;
+    const auto& u = p.stats.uphill;
+    r.skipped = !u.selected;
+    r.unmarked = p.stats.baseline;
+    if (u.selected && (p.stats.total >= p.stats.baseline || p.stats.total >= p.source.total ||
+                      (u.closure.selected ? u.closure.total : u.cost) != p.stats.total ||
+                      u.marks[1] == none || !u.debit ||
+                      u.debit > p.cap.uphill.debit || layouts.empty()))
+      return p.invalid("invalid uphill joint proposal");
+    return trace(p, log);
+  }
+  if (!step(transport(p), r.transport_work) ||
+      (p.cap.focus != retain_focus::off && !step(alias_gate(p), r.alias_work)) ||
       !step(select(p, row), r.selection_work)) return false;
   if (!r.skipped && !step(forced_layout(p, row, layouts, links), r.layout_work)) return false;
   return trace(p, log);

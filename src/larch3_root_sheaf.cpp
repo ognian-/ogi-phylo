@@ -70,7 +70,7 @@ field section(quote q, uint64_t baseline) noexcept {
 struct reductions {
   wide positive{}, negative{}, best{}, worst{};
   wide d_plus{}, d_minus{}, g_plus{}, g_minus{}, h_plus{}, h_minus{}, drift{};
-  uint64_t shared{}, stable{};
+  uint64_t shared{}, stable{}, rises{}, falls{}, flips{};
 
   static void split(wide x, wide& plus, wide& minus) noexcept {
     if (x > 0) plus += x;
@@ -81,7 +81,7 @@ struct reductions {
     if (z.d > best) best = z.d;
     if (-z.d > worst) worst = -z.d;
   }
-  void compare(field z, field old) noexcept {
+  void compare(field z, field old, bool focused) noexcept {
     ++shared;
     split(old.d, d_plus, d_minus);
     split(old.g, g_plus, g_minus);
@@ -91,6 +91,13 @@ struct reductions {
     const auto delta = magnitude(z.d-old.d) + magnitude(z.g-old.g) + magnitude(z.h-old.h);
     drift += delta;
     stable += delta == 0;
+    if (focused) {
+      // Only after restricting both endpoints to the common partner
+      // stalk. Missing observations cannot induce a zero crossing.
+      rises += z.d > old.d;
+      falls += z.d < old.d;
+      flips += (z.d > 0 && old.d < 0) || (z.d < 0 && old.d > 0);
+    }
   }
 };
 
@@ -152,6 +159,10 @@ void summarize(problem& p, size_t i, const reductions& q, sheaf_bank::contact& a
   f[25] = q.stable;
   f[26] = prior ? prior->positive : 0;
   f[27] = prior ? prior->negative : 0;
+  r.motion = q.shared-q.stable;
+  r.rises = q.rises;
+  r.falls = q.falls;
+  r.flips = q.flips;
   predict(p.cap.model, r);
 
   // The prediction sees the *previous* exponential means only. A gap
@@ -189,8 +200,9 @@ bool transport(problem& p) noexcept {
       }
     }
   }
+  const bool focused = p.cap.focus != retain_focus::off;
   for (size_t i = 0; i < n; ++i) {
-    if (!p.work.take(4*feature_count + 20*n)) return false;
+    if (!p.work.take(4*feature_count + (focused ? 28 : 20)*n)) return false;
     reductions q;
     for (size_t j = 0; j < n; ++j) {
       const auto now = current.cells[i*n+j];
@@ -199,7 +211,7 @@ bool transport(problem& p) noexcept {
       q.observe(z);
       if (binding[i] == previous || binding[j] == previous) continue;
       const auto before = old->cells[binding[i]*previous + binding[j]];
-      if (before.both != none) q.compare(z, section(before, old->baseline));
+      if (before.both != none) q.compare(z, section(before, old->baseline), focused);
     }
     summarize(p, i, q, current.contacts[i],
               binding[i] == previous ? nullptr : &old->contacts[binding[i]]);

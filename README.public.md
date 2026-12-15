@@ -383,6 +383,13 @@ larch3 joint --shared-grammar --source A.pb --donor B.pb --donor C.pb \
   then measures without submitting a donor, then uses the policy.
   Ranks are zero-based. Missing ranks cause a skip. Omitted entries use
   the policy. A forced rank can override model abstention.
+* With predictive ordering, `--retain-focus ties` lets the history model
+  reorder the leader's group only when all 12 current features match
+  and at least one history feature differs. Supply a current-only
+  `--retain-base TOKEN` with zero history coefficients as well as
+  `--retain-model TOKEN`. The base model decides whether to abstain.
+  `motion` also requires a change in a matched pair's mixed effect,
+  and `flip` requires a strict change of sign.
 * For a frozen diagnostic, use `joint --root-repair --retain 1` with
   `--source`, optional donors and a fresh `--out`. Omit other root tuning
   flags. A verified donor yields status 0. No selection or a resource cap
@@ -393,6 +400,65 @@ pass writes `retain-NNNNNN.json`. Check the event's `complete` and
 `verified` flags, then the associated writer commit, for the actual
 outcome. A score forecast, a trace or a retained tree cannot establish
 a global lower bound.
+
+### Choose producers under a shared work allowance
+
+~~~sh
+larch3 joint --shared-grammar --source A.pb --donor B.pb --donor C.pb \
+  --out routed --rounds 4 --slice-jobs 1 --route auto --route-work 12000000 \
+  --retain 3 --uphill 1 --uphill-close
+~~~
+
+`--route-work` pays for routing, repair, retention, uphill proposals,
+exchange, named requests and conditional pricing across the whole run.
+Search, profile intake, grammar admission, recovery and proofs still
+have their own limits. The controller can keep searching after the
+producer allowance runs out. Omit `--root-work`, `--root-expand`,
+`--temporal`, `--retain-work` and `--uphill-work` when routing.
+
+* `--route auto` uses current site costs, remaining work and recent
+  progress. A fitted `--route-model` selects a schedule at the first
+  decision. Automatic mode defaults to one retention and debit one.
+* Fixed schedules are `base` for ordinary repair, `expand` or `wide`
+  for three or up to 65,536 extra neighbors, and `exchange` for the
+  unrestricted union search. Use `--route retain --retain N` to try
+  neutral retention before repair, or `--route uphill --uphill K` to try
+  a jointly improving proposal first. Omit unrelated tuning flags.
+* Check the `route` decisions and individual producer events in
+  `LEDGER.jsonl`. A `route_skip` records a repeated attempt on an
+  unchanged grammar. `RESULT.json` reports `route_work` and
+  `route_remaining`. A selected policy alone establishes no improvement.
+
+### Try contacts that cost more in isolation
+
+~~~sh
+larch3 joint --root-repair --source A.pb --donor B.pb --donor C.pb \
+  --out bundles --uphill 1 --uphill-panel 32 --uphill-order residual \
+  --uphill-trials 3 --uphill-close --uphill-work 100000000
+~~~
+
+An anchor must cost 1 to `--uphill K` extra changes when forced alone
+against the unmarked grammar, with K at most 65,535. The solver prices
+exact uses through triples on a bounded panel. Only a **strictly
+improving complete tree** can pass. The standalone command returns 0
+with a verified witness, 3 on no result or a resource stop, and 2 on
+invalid input or an error. It establishes no global proof.
+
+* `--uphill-panel` selects 1–128 marks, default 32. For larger catalogs
+  `--uphill-source supports` uses a charged pair pilot. `hash` skips the
+  pilot. For a frozen grammar, `--uphill-marks 0,3,7` replaces sampling
+  with explicit local IDs. Omit `--uphill-source` in that case.
+* `--uphill-order` accepts `sum`, `dedup` (default), `greedy`, `residual`,
+  `shuffle`, `best` and `conditional`. The first five shortlist up to
+  `--uphill-trials` anchors (1–8, default 3). `best` selects the cheapest
+  qualifying minimal bundle directly and keeps one anchor. `conditional`
+  uses the measured overlap of savings at a common partner to select
+  up to three anchors for joint testing.
+* `--uphill-close` optionally reprices up to three shortlisted anchors
+  together with one common partner. It reserves work for publication.
+  Check `uphill.closure` for the attempted support and the final
+  `verified` and `total` fields for the outcome. The standalone work
+  allowance defaults to 100 million units.
 
 ### Price several changes together
 

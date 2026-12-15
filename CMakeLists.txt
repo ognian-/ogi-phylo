@@ -299,6 +299,7 @@ target_sources(ogi_larch3 PRIVATE src/larch3_score_histogram.cpp)
     src/larch3_root_expand.cpp src/larch3_root_modes.cpp src/larch3_root_frontier.cpp
     src/larch3_root_lineage.cpp src/larch3_root_probes.cpp src/larch3_root_history.cpp src/larch3_root_temporal.cpp
     src/larch3_root_rights.cpp src/larch3_root_sheaf.cpp src/larch3_root_retain.cpp
+    src/larch3_root_uphill.cpp src/larch3_root_close.cpp src/larch3_root_seed.cpp src/larch3_root_alias.cpp src/larch3_joint_route.cpp
     src/larch3_root_grammar.cpp src/larch3_root_repair.cpp
     src/larch3_joint.cpp src/larch3_joint_guidance.cpp
     src/larch3_joint_profile.cpp src/larch3_joint_proof.cpp
@@ -2536,6 +2537,9 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_Retain COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/retain.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_Retain PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_Route COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/route.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_Route PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_JointRoot COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/joint_root.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_JointRoot PROPERTIES TIMEOUT 120)

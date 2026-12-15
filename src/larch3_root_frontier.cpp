@@ -262,4 +262,132 @@ bool forced_layout(problem& p, uint64_t id, buffer<layout_node>& layouts, buffer
   p.stats.ua = f.ua;
   return true;
 }
+
+bool uphill_layout(problem& p, const uphill_stats& choice, buffer<layout_node>& layouts,
+                   buffer<uint64_t>& links) noexcept {
+  if (!p.work.take(1 + p.roots.size() + p.rights.size() + p.relations.size())) return false;
+  const auto id = choice.row;
+  const auto base = p.stats.baseline;
+  if (!p.cap.forced || p.cap.force_degree < 2 || p.cap.force_degree > 3 ||
+      p.allow.size() != p.stats.marks || id >= p.rows.size() || base == none ||
+      !choice.debit || choice.debit > p.cap.uphill.debit || !choice.gain)
+    return p.invalid("invalid uphill traceback request");
+  extractor f{p};
+  const auto& row = p.rows[id];
+  if (row.node >= p.nodes.size() || !f.valid(row) || degree(row) < 2 ||
+      row.total != choice.cost || row.total >= base || row.total >= p.source.total)
+    return p.invalid("uphill traceback requires a strict joint gain");
+  bool root = false;
+  for (auto v : p.roots) root |= v == row.node;
+  const auto span = p.nodes[row.node].replies;
+  if (!root || !fits(span, p.rows.size()) || id < span.begin || id - span.begin >= span.count)
+    return p.invalid("uphill traceback requires a current root response");
+
+  // Recheck the obligation and the directed saving against the independently
+  // priced optional subsets. The exact trace must carry the entire support.
+  bool anchor = false;
+  uint64_t partner[2]{none, none};
+  size_t n{};
+  for (size_t i = 0; i < 3; ++i) {
+    const auto m = row.marks[i];
+    if (m != choice.marks[i]) return p.invalid("uphill traceback changed the support");
+    if (m == none) continue;
+    if (m == choice.anchor) anchor = true;
+    else if (n < 2) partner[n++] = m;
+  }
+  bool debit = false;
+  uint64_t before = none;
+  for (const auto& a : p.rights) {
+    if (a.mark == choice.anchor && a.cost != none && a.cost > base && a.cost-base == choice.debit)
+      debit = true;
+    if (n == 1 && a.mark == partner[0]) before = a.single;
+  }
+  unsigned flat{};
+  if (n == 2) {
+    for (const auto& pair : p.relations) {
+      if (pair.a == partner[0] && pair.b == partner[1]) before = pair.cab;
+      for (size_t i = 0; i < 2; ++i)
+        if ((pair.a == choice.anchor && pair.b == partner[i] && pair.cab == pair.cb) ||
+            (pair.b == choice.anchor && pair.a == partner[i] && pair.cab == pair.ca))
+          flat |= 1u << i;
+    }
+  }
+  if (!anchor || !debit || (n == 2 && flat != 3) || before > base ||
+      before <= row.total || before - row.total != choice.gain)
+    return p.invalid("uphill traceback has no minimal directed saving");
+  if (!f.price(row) || !f.emit(id) || !p.work.take(0)) return false;
+  ogi::swap(layouts, f.layout);
+  ogi::swap(links, f.links);
+  p.stats.total = row.total;
+  p.stats.ua = f.ua;
+  return true;
+}
+
+// The pivot is optional in the expanded chart. Only a reply actually
+// using it and at least two proposed anchors can replace the paid bundle.
+bool uphill_closure_layout(problem& p, const expansion& x, uphill_closure& c,
+                           buffer<layout_node>& layouts, buffer<uint64_t>& links) noexcept {
+  if (&x.p != &p || x.stats.pivot != c.hub || x.degree < 2 || x.degree > 3 ||
+      x.replies.size() != p.nodes.size() || x.enabled.size() != p.stats.marks ||
+      c.hub >= x.enabled.size() || !x.enabled[c.hub] || !p.stats.uphill.selected ||
+      p.stats.total != p.stats.uphill.cost)
+    return p.invalid("inconsistent uphill closure");
+  extractor f{p,&x};
+  uint64_t best = none;
+  for (auto v : p.roots) {
+    if (!p.work.take()) return false;
+    if (v >= x.replies.size()) return p.invalid("invalid closure root");
+    const auto span = x.replies[v];
+    if (!span.count || !fits(span,p.rows.size())) return p.invalid("invalid closure replies");
+    for (size_t id = span.begin; id < span.begin+span.count; ++id) {
+      if (!p.work.take()) return false;
+      const auto& row = p.rows[id];
+      if (row.node != v || !f.valid(row) || row.total == none)
+        return p.invalid("invalid closure root price");
+      if (!row.pivot_used || degree(row) < 2) continue;
+      for (auto m : row.marks)
+        if (m != none && m != c.anchors[0] && m != c.anchors[1] && m != c.anchors[2])
+          return p.invalid("closure uses an unproposed anchor");
+      if (best != none) {
+        const auto& prior = p.rows[best];
+        if (row.total > prior.total) continue;
+        if (row.total == prior.total) {
+          const auto order = compare(row,prior);
+          if (order > 0 || (!order && id >= best)) continue;
+        }
+      }
+      best = id;
+    }
+  }
+  if (best == none) {
+    c.complete = true;
+    c.stop = "no_joint_reply";
+    return true;
+  }
+  const auto& row = p.rows[best];
+  if (!f.price(row)) return false;
+  const bool improve = row.total < p.stats.total && row.total < p.source.total &&
+                       row.total < p.cap.improve_on;
+  if ((improve && !f.emit(best)) || !p.work.take(0)) return false;
+  c.row = best;
+  c.total = row.total;
+  c.ua = f.ua;
+  c.complete = true;
+  c.marks[0] = c.hub;
+  for (unsigned i = 0; i < degree(row); ++i) {
+    const auto m = row.marks[i];
+    unsigned j = i+1;
+    while (j && m < c.marks[j-1]) { c.marks[j] = c.marks[j-1]; --j; }
+    c.marks[j] = m;
+  }
+  if (!improve) { c.stop = "no_gain"; return true; }
+  c.selected = true;
+  c.stop = "improved";
+  c.savings = p.stats.total - row.total;
+  ogi::swap(layouts,f.layout);
+  ogi::swap(links,f.links);
+  p.stats.total = row.total;
+  p.stats.ua = f.ua;
+  return true;
+}
 } // namespace matsen::larch3::root_detail

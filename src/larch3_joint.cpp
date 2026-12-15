@@ -1,6 +1,8 @@
 #include "larch3_joint.hpp"
 #include "larch3_root.hpp"
 #include "larch3_root_sheaf.hpp"
+#include "larch3_root_alias.hpp"
+#include "larch3_joint_route.hpp"
 #include "larch3_joint_g4.hpp"
 #include "larch3_joint_guidance.hpp"
 #include "larch3_joint_profile.hpp"
@@ -27,6 +29,7 @@ namespace io = ogi::io;
 using io::json_writer;
 using ogi::string_view;
 using path = char[4096];
+using routing::arm;
 constexpr uint64_t mib = 1ULL << 20, second = 1'000'000'000;
 constexpr size_t max_inputs = plateau_options::donor_capacity, max_rounds = 8;
 // Each prior may contain both a literal Source and a different witness.
@@ -56,6 +59,19 @@ constexpr char usage[]{
     "  --root-combinations N partial package budget (default 1000000)\n"
     "  --root-expand N       second chart on seed contacts and 0..65536 neighbors\n"
     "  --root-order MODE     direct (default), random, contraction, spectral, residual or temporal\n"
+    "  --route MODE          shared: auto, base, expand, wide, retain, uphill or exchange\n"
+    "  --route-work N        lifetime routing, producer and request allowance\n"
+    "  --route-model TOKEN   optional auto schedule model (p1)\n"
+    "  --uphill N            propose a jointly improving bundle with a 1..N debit anchor\n"
+    "  --uphill-work N       standalone --root-repair allowance (default 100000000)\n"
+    "  --uphill-panel N      1..128 repriced contacts (default 32)\n"
+    "  --uphill-source MODE  supports (default) or hash\n"
+    "  --uphill-marks LIST   standalone explicit comma-separated contact IDs\n"
+    "  --uphill-order MODE   best, sum, dedup (default), greedy, residual, shuffle or conditional\n"
+    "  --uphill-close        jointly reprice up to three anchors sharing a partner\n"
+    "  --uphill-trials N     select up to 1..8 anchors (default 3)\n"
+    "  --retain-focus MODE   restrict history to direct ties, motion or flip\n"
+    "  --retain-base TOKEN   current-only predictor for focused decisions\n"
     "  --retain N            attempt 1..8 neutral admissions (standalone --root-repair: 1)\n"
     "  --retain-batch N      attempts before each search slice, 1..8 (default 1)\n"
     "  --retain-work N       per-attempt work (default 100000000)\n"
@@ -111,7 +127,15 @@ struct settings {
   uint64_t request_work{100'000'000}, recovery_work{2'000'000'000};
   uint64_t combinations{1'000'000}, slice_jobs{UINT64_MAX};
   uint64_t contacts{}, trials{16}, shape_work{}, coverage_work{}, persistent_mib{};
-  root_detail::limits repair{}, neutral{};
+  root_detail::limits repair{}, neutral{}, joint{};
+  const char* retain_base{};
+  const char* focus{};
+  routing::menu menu{};
+  const char* route{};
+  const char* uphill_order{};
+  const char* uphill_source{};
+  const char* uphill_marks{};
+  uint64_t mark_ids[128]{}, uphill_work{100'000'000};
   uint64_t retain{}, batch{1}, retain_work{100'000'000};
   const char* retain_order{};
   const char* retain_model{};
@@ -119,8 +143,62 @@ struct settings {
   uint64_t rank[max_rounds]{};
   bool skip[max_rounds]{};
 
+  bool producer_options() noexcept {
+    if (!routing::parse(menu, route)) return false;
+    const auto selected = menu.policy;
+    const bool automatic = selected == arm::automatic;
+    if (route && (!shared || !rounds || root_work || repair.temporal || repair.expand ||
+                  root_order || repair.cold || gate || token || prefix_work)) return false;
+    if (automatic && !retain) retain = 1;
+    auto& u = joint.uphill;
+    if (automatic && !u.debit) u.debit = 1;
+    if ((route && !automatic && (selected == arm::retain) != (retain != 0)) ||
+        (route && !automatic && (selected == arm::uphill) != (u.debit != 0))) return false;
+    if (!u.debit) return !u.close && !uphill_order && !uphill_marks && !uphill_source;
+    if ((!route && (!repair_only || root_work || repair.temporal || retain)) ||
+        u.debit > 65535 || !u.trials || u.trials > 8 || !joint.panel || joint.panel > 128 ||
+        !uphill_work || uphill_work == UINT64_MAX) return false;
+    joint.forced = true;
+    joint.seed = seed;
+    joint.work_limit = uphill_work;
+    using mode = root_detail::uphill_order;
+    if (uphill_order) {
+      const string_view order{uphill_order};
+      if (order == "best") u.order = mode::best;
+      else if (order == "conditional") u.order = mode::conditional;
+      else if (order == "sum") u.order = mode::sum;
+      else if (order == "greedy") u.order = mode::greedy;
+      else if (order == "residual") u.order = mode::residual;
+      else if (order == "shuffle") u.order = mode::shuffle;
+      else if (order != "dedup") return false;
+    }
+    if (uphill_source) {
+      if (string_view{uphill_source} == "hash") joint.seed_panel = false;
+      else if (string_view{uphill_source} != "supports") return false;
+    }
+    if (uphill_marks) {
+      if (route || uphill_source) return false;
+      joint.explicit_marks = mark_ids;
+      joint.seed_panel = false;
+      const auto* cursor = uphill_marks;
+      for (;;) {
+        const auto* begin = cursor;
+        while (*cursor && *cursor != ',') ++cursor;
+        const string_view field{begin, static_cast<size_t>(cursor-begin)};
+        uint64_t id{};
+        if (joint.mark_count == joint.panel || !ogi::parse_decimal_u64(field, id) || id == UINT64_MAX)
+          return false;
+        for (size_t j = 0; j < joint.mark_count; ++j) if (mark_ids[j] == id) return false;
+        mark_ids[joint.mark_count++] = id;
+        if (!*cursor) break;
+        ++cursor;
+      }
+    }
+    return true;
+  }
+
   bool retention_options() noexcept {
-    if (!retain) return !retain_order && !retain_model && !retain_plan;
+    if (!retain) return !focus && !retain_base && !retain_order && !retain_model && !retain_plan;
     if (retain > max_rounds || !batch || batch > max_rounds || !retain_work || retain_work == UINT64_MAX ||
         !neutral.panel || neutral.panel > 128 || neutral.force_degree < 2 || neutral.force_degree > 3 ||
         (!shared && !repair_only) || (shared && !rounds) ||
@@ -140,6 +218,16 @@ struct settings {
     }
     if ((neutral.retention == mode::predictive) != (retain_model != nullptr) ||
         (retain_model && !root_detail::parse_model(retain_model, neutral.model))) return false;
+    if (focus || retain_base) {
+      if (!focus || !retain_base || neutral.retention != mode::predictive ||
+          !root_detail::parse_model(retain_base, neutral.base) || !root_detail::direct_model(neutral.base))
+        return false;
+      using f = root_detail::retain_focus;
+      if (string_view{focus} == "ties") neutral.focus = f::ties;
+      else if (string_view{focus} == "motion") neutral.focus = f::motion;
+      else if (string_view{focus} == "flip") neutral.focus = f::flip;
+      else return false;
+    }
     for (auto& index : rank) index = root_detail::none;
     const char* cursor = retain_plan;
     for (size_t i = 0; cursor; ++i) {
@@ -182,6 +270,9 @@ struct settings {
                      {"--request-work", request_work}, {"--recovery-work", recovery_work},
                      {"--contacts", contacts}, {"--bundle-trials", trials},
                      {"--persistent-mib", persistent_mib}, {"--root-work", root_work},
+                     {"--route-work", menu.budget}, {"--uphill", joint.uphill.debit},
+                     {"--uphill-work", uphill_work}, {"--uphill-panel", joint.panel},
+                     {"--uphill-trials", joint.uphill.trials},
                      {"--retain", retain}, {"--retain-batch", batch}, {"--retain-work", retain_work},
                      {"--retain-degree", neutral.force_degree}, {"--retain-panel", neutral.panel},
                      {"--root-expand", repair.additions}, {"--root-expand-work", repair.expansion_work},
@@ -191,6 +282,7 @@ struct settings {
                      {"--shape-work", shape_work}, {"--coverage-work", coverage_work}};
     for (int i = 2; i < argc; ++i) {
       string_view opt{argv[i]};
+      if (opt == "--uphill-close" && !joint.uphill.close) { joint.uphill.close = true; continue; }
       if (opt == "--root-cold" && !repair.cold) { repair.cold = true; continue; }
       if (opt == "--temporal" && !repair.temporal) { repair.temporal = true; continue; }
       if (opt == "--root-repair" && !repair_only) { repair_only = true; continue; }
@@ -206,6 +298,13 @@ struct settings {
       else if (opt == "--grammar-snapshot" && !restore) restore = arg;
       else if (opt == "--out" && !out) out = arg;
       else if (opt == "--bundle-pricing" && !pricing) pricing = arg;
+      else if (opt == "--route" && !route) route = arg;
+      else if (opt == "--route-model" && !menu.token) menu.token = arg;
+      else if (opt == "--uphill-source" && !uphill_source) uphill_source = arg;
+      else if (opt == "--uphill-marks" && !uphill_marks) uphill_marks = arg;
+      else if (opt == "--uphill-order" && !uphill_order) uphill_order = arg;
+      else if (opt == "--retain-focus" && !focus) focus = arg;
+      else if (opt == "--retain-base" && !retain_base) retain_base = arg;
       else if (opt == "--retain-order" && !retain_order) retain_order = arg;
       else if (opt == "--retain-model" && !retain_model) retain_model = arg;
       else if (opt == "--retain-plan" && !retain_plan) retain_plan = arg;
@@ -234,7 +333,14 @@ struct settings {
         (repair.expand && (repair.contacts < 2 || repair.additions > 65536 ||
                           !repair.expansion_work || repair.expansion_work == UINT64_MAX))) return false;
     repair.seed = seed;
-    if (!retention_options()) return false;
+    for (const auto& o : options) {
+      if (!o.seen) continue;
+      if ((&o.value == &menu.budget && !route) ||
+          ((&o.value == &joint.uphill.debit || &o.value == &retain) && !o.value) ||
+          (route && (&o.value == &uphill_work || &o.value == &retain_work || &o.value == &root_work)))
+        return false;
+    }
+    if (!producer_options() || !retention_options()) return false;
     if (repair.temporal && !(repair_only || (shared && root_work))) return false;
     if (gate) {
       if (!repair.temporal || !repair.expand || !shared) return false;
@@ -275,11 +381,14 @@ struct settings {
                           &o.value == &repair.trials || &o.value == &repair.combinations;
       const bool retention = &o.value == &retain || &o.value == &batch || &o.value == &retain_work ||
                              &o.value == &neutral.force_degree || &o.value == &neutral.panel;
-      if ((retention && !retain) || (tuning && retain && standalone)) return false;
+      const bool uphill = &o.value == &joint.uphill.debit || &o.value == &joint.uphill.trials ||
+                          &o.value == &uphill_work || &o.value == &joint.panel;
+      if ((uphill && !joint.uphill.debit) || (retention && !retain) ||
+          (tuning && (retain || joint.uphill.debit) && standalone)) return false;
       if (tuning && !(repair_only || (shared && root_work))) return false;
       if (&o.value == &root_work && ((!standalone && !shared) || !root_work || root_work == UINT64_MAX))
         return false;
-      if (standalone && !tuning && !retention && !((repair.expand || retain) && &o.value == &seed) &&
+      if (standalone && !tuning && !retention && !uphill && !((repair.expand || retain || joint.uphill.debit) && &o.value == &seed) &&
           &o.value != &seconds && &o.value != &memory && &o.value != &root_work)
         return false;
       if (&o.value == &trials && !contacts) return false;
@@ -288,7 +397,7 @@ struct settings {
       if ((&o.value == &shape_work || &o.value == &coverage_work || &o.value == &contacts) &&
           (!o.value || !shared)) return false;
     }
-    if (standalone && !retain && !root_work) root_work = repair.work_limit;
+    if (standalone && !retain && !joint.uphill.debit && !root_work) root_work = repair.work_limit;
     if (!order) order = "signed";
     if (!pricing) pricing = "bank";
     const string_view rank{order}, price{pricing};
@@ -395,16 +504,31 @@ void root_fields(json_writer& j, const root_detail::result& r, const root_detail
 
 void root_settings(json_writer& j, const settings& options) noexcept {
   const auto& cap = options.repair;
+  if (options.route) {
+    j.field("route", options.route).field("route_work", options.menu.budget);
+    if (options.menu.token) j.field("route_model", options.menu.token);
+  }
+  if (options.joint.uphill.debit) {
+    const auto& q = options.joint;
+    j.field("uphill", q.uphill.debit).field("uphill_panel", q.panel)
+      .field("uphill_trials", q.uphill.trials).field("uphill_order", root_detail::uphill_name(q.uphill.order))
+      .field("uphill_source", options.uphill_marks ? "explicit" : q.seed_panel ? "supports" : "hash");
+    if (q.uphill.close) j.field("uphill_close", true);
+    if (options.uphill_marks) j.field("uphill_marks", options.uphill_marks);
+    if (options.repair_only) j.field("seed", q.seed).field("uphill_work", options.uphill_work);
+  }
   if (options.retain) {
     const auto& r = options.neutral;
     j.field("retain", options.retain).field("retain_batch", options.batch)
-      .field("retain_work", options.retain_work).field("retain_panel", r.panel)
+      .field("retain_panel", r.panel)
       .field("retain_degree", r.force_degree).field("retain_order", root_detail::retention_name(r.retention));
+    if (!options.route) j.field("retain_work", options.retain_work);
+    if (options.focus) j.field("retain_focus", options.focus).field("retain_base", options.retain_base);
     if (options.retain_plan) j.field("retain_plan", options.retain_plan);
     if (options.retain_model) j.field("retain_model", options.retain_model);
     if (options.repair_only) j.field("seed", r.seed);
-    if (!options.root_work) return;
   }
+  if (!options.root_work) return;
   j.field("root_work", options.root_work);
   if (cap.temporal) {
     j.field("temporal", true).field("root_probes", cap.probes).field("root_gate", root_detail::gate_name(cap.gate));
@@ -424,9 +548,10 @@ void root_settings(json_writer& j, const settings& options) noexcept {
 // A frozen diagnostic emits a checked TREE or reports a cap. Only the joint
 // controller can submit the checked tree to the proof/replay path.
 int standalone_root(const settings& options, error& err) noexcept {
-  auto cap = options.retain ? options.retention_limits(0) : options.repair;
+  auto cap = options.retain ? options.retention_limits(0) :
+             options.joint.uphill.debit ? options.joint : options.repair;
   cap.memory_bytes = options.memory * mib;
-  if (!options.retain) cap.work_limit = options.root_work;
+  if (!cap.forced) cap.work_limit = options.root_work;
   const auto now = clock_ns();
   if (!now || !checked_add(now, options.seconds*second, cap.deadline_ns)) {
     fail(err, errc::overflow, 0, "root deadline cannot be represented");
@@ -529,10 +654,14 @@ struct controller {
   bool pending{}, exhausted{}, score_only{}, deferred{}, repaired{};
   size_t root_owner{SIZE_MAX}, root_requests{};
   uint64_t root_generation{}, root_work{};
+  unsigned attempted_methods{};
   root_detail::history_bank history{retained};
   root_detail::sheaf_bank sheaf{retained};
   size_t retentions{};
-  uint64_t retention_work{};
+  uint64_t retention_work{}, route_work{}, decision_work{}, previous_cost{};
+  uint64_t uphill_work{}, exchange_work{}, last_owner_total{};
+  size_t routes{}, uphill_calls{}, exchange_calls{};
+  arm schedule{arm::off};
   uint64_t previous_root{}, previous_root_ua{};
   size_t requested_on{SIZE_MAX};
   uint64_t requested_generation{}, requested_upper{};
@@ -898,6 +1027,8 @@ struct controller {
       .field("publication_work", s.publication_work).field("reserved_bytes", session.reserved_bytes());
     optional(j, "donor", donor != SIZE_MAX, donor);
     if (string_view{role} == "retention") j.field("retention", retentions-1);
+    if (string_view{role} == "uphill") j.field("uphill_request", uphill_calls-1);
+    if (string_view{role} == "exchange") j.field("exchange_request", exchange_calls-1);
     if (string_view{role} == "root_repair") j.field("root_request", root_requests-1);
     if (string_view{role} == "request") j.field("request", requests-1);
     if (string_view{role} == "attainment") j.field("proof", label{"proof-", recovered_from}.name);
@@ -1063,13 +1194,15 @@ struct controller {
     if (!sites[0] || sites[0] > scores.size() || sites[1] > scores.size()) return true;
     const size_t count = sites[1] && sites[1] != sites[0] ? 2 : 1;
     memory_budget memory{proof_budget};
-    topology_bound_meter work{options.request_work};
+    if (options.route && !remaining()) return true;
+    topology_bound_meter work{options.route ? smaller(options.request_work, remaining()) : options.request_work};
     work.deadline_ns = deadline - left()/2;
     graph source;
     joint_condition_result result{memory};
     const bool done = load_joint_graph(grammar_source, source, memory, work, err) &&
         joint_condition(source, {.sites=sites,.count=count,.trace=true}, memory, work, result, err);
     if (!done && !limited(work)) return false;
+    if (!charge(work.used)) return false;
     if (!checked_add(conditional_work, work.used, conditional_work))
       return fail(err, errc::overflow, 0, "conditional work overflow");
     bool boosted{};
@@ -1090,6 +1223,7 @@ struct controller {
       .field("complete", done).field("feasible", result.feasible).field("boosted", boosted)
       .field("work", work.used).field("peak_bytes", memory.peak()).field("literal_cost", incumbent)
       .field("actions", result.actions.size()).field("trace", result.trace.size());
+    if (options.route) j.field("route", routes-1).field("allowance", work.limit);
     optional(j, "minimum", done && result.feasible, result.minimum);
     // Keep diagnostic output finite. The in-memory query retains every
     // action and one full traceback even when the ledger truncates them.
@@ -1278,15 +1412,22 @@ struct controller {
     return true;
   }
 
-  // Borrow the immutable snapshot while the writer is paused. Include deep
-  // donors even when a broad union would exhaust the writer's chart quota.
+  uint64_t remaining() const noexcept { return options.menu.budget - route_work; }
+
+  bool charge(uint64_t amount) noexcept {
+    if (!options.route) return true;
+    if (amount > remaining()) return fail(err, errc::overflow, amount, "producer budget overrun");
+    route_work += amount;
+    return true;
+  }
+
   // Every slot, including a deliberate hold, sees the same complete pricing
   // pass. Admission goes through the single writer and can itself expose a
   // strict recombinant. Re-read the committed literal before the next slot.
   bool retain_batch() noexcept {
     const auto initial = grammar_owner;
     for (size_t slot = 0; slot < options.batch && retentions < options.retain; ++slot) {
-      if (!snapshot[0] || pending || exhausted || !left() || bounds.closed() ||
+      if ((options.route && !remaining()) || !snapshot[0] || pending || exhausted || !left() || bounds.closed() ||
           pool[best].profile.total != committed.total) break;
       const auto id = retentions++;
       const label file{"retain-", id, ".pb"}, trace{"retain-", id, ".json"};
@@ -1297,6 +1438,7 @@ struct controller {
       for (size_t i = 1; i <= options.donor_count; ++i)
         if (i != grammar_owner && !pool[i].duplicate) paths[n++] = pool[i].file;
       auto cap = options.retention_limits(id);
+      if (options.route) cap.work_limit = remaining();
       cap.memory_bytes = proof_budget;
       cap.deadline_ns = deadline - left()/2;
       cap.sheaf = &sheaf;
@@ -1310,6 +1452,7 @@ struct controller {
         if (err.code != errc::resource_limit && err.code != errc::unsupported) return false;
         err = {};
       }
+      if (!charge(r.work)) return false;
       if (!checked_add(retention_work, r.work, retention_work))
         return fail(err, errc::overflow, id, "retention work overflow");
       json_writer j{log()};
@@ -1317,6 +1460,7 @@ struct controller {
         .field("epoch", epoch).field("generation", committed.generation).field("snapshot", snapshot)
         .field("candidate", grammar_owner).field("inputs", n).field("incumbent", committed.total)
         .field("searches", searches).field("complete", done);
+      if (options.route) j.field("route", routes-1).field("allowance", cap.work_limit);
       root_fields(j, r, cap);
       if (!write(j)) return false;
       if (!done || !r.verified) continue;
@@ -1331,61 +1475,130 @@ struct controller {
     return initial == grammar_owner || (prove(best, "retention") && recover());
   }
 
-  bool root_request() noexcept {
-    if (!options.root_work || !snapshot[0] || pending || exhausted || !left() ||
-        (root_owner == best && root_generation == committed.generation)) return true;
+  // Every strict producer receives the same paused grammar and donor basis.
+  // Exchange always checks its best tree, even when it ties the incumbent.
+  bool root_request(arm method = arm::base) noexcept {
+    if (!(options.route ? remaining() : options.root_work) || !snapshot[0] || pending ||
+        exhausted || !left()) return true;
+    // Unchanged frontiers can still admit a different producer on a later
+    // slice. Suppress only methods already attempted at this exact fork.
+    if (root_owner != best || root_generation != committed.generation) {
+      root_owner = best;
+      root_generation = committed.generation;
+      attempted_methods = 0;
+    }
+    const auto bit = 1u << static_cast<unsigned>(method);
+    if (attempted_methods & bit) {
+      if (!options.route) return true;
+      json_writer j{log()};
+      j.object().field("event", "route_skip").field("route", routes-1)
+        .field("producer", routing::name(method)).field("reason", "unchanged")
+        .field("candidate", best).field("generation", committed.generation);
+      return write(j);
+    }
+    attempted_methods |= bit;
     static_assert(max_inputs + 2 <= root_detail::input_limit);
-    root_owner = best;
-    root_generation = committed.generation;
-    const auto id = root_requests++;
-    const label file{"root-", id, ".pb"}, trace{"root-", id, ".json"};
+    const bool uphill = method == arm::uphill, exchange = method == arm::exchange;
+    const auto id = uphill ? uphill_calls++ : exchange ? exchange_calls++ : root_requests++;
+    const auto* prefix = uphill ? "uphill-" : exchange ? "exchange-" : "root-";
+    const auto* kind = uphill ? "uphill" : exchange ? "exchange" : "root_repair";
+    const label file{prefix, id, ".pb"}, trace{prefix, id, ".json"};
     path output{}, detail{};
     if (!join(output, root, file.name, err) || !join(detail, root, trace.name, err)) return false;
     const char* paths[2+max_inputs]{pool[best].file, grammar_source};
     size_t n = 2;
     for (size_t i = 1; i <= options.donor_count; ++i)
       if (i != best && !pool[i].duplicate) paths[n++] = pool[i].file;
-    auto cap = options.repair;
+    auto cap = uphill ? options.joint : options.repair;
+    if (options.route) {
+      cap.expand = method == arm::expand || method == arm::wide;
+      if (cap.expand) cap.additions = method == arm::wide ? 65536 : 3;
+      cap.context.epoch = epoch;
+      cap.context.generation = committed.generation;
+      cap.context.request = id;
+    }
     cap.memory_bytes = proof_budget;
     cap.improve_on = pool[best].profile.total;
     cap.deadline_ns = deadline - left()/2;
-    cap.work_limit = options.root_work;
+    cap.work_limit = options.route ? remaining() : options.root_work;
     if (cap.temporal && !preview(cap, id)) return false;
     root_detail::result r{};
-    const bool done = root_detail::solve(paths, n, output, detail, cap, r, err);
+    const bool done = exchange ? plateau::exchange(paths, n, output, cap, r, err)
+                               : root_detail::solve(paths, n, output, detail, cap, r, err);
     r.work += cap.context.preview_work;
+    if (!charge(r.work)) return false;
     if (!done) {
       if (err.code != errc::resource_limit && err.code != errc::unsupported) return false;
       err = {};
     }
-    if (!checked_add(root_work, r.work, root_work))
+    auto& used = uphill ? uphill_work : exchange ? exchange_work : root_work;
+    if (!checked_add(used, r.work, used))
       return fail(err, errc::overflow, id, "root work overflow");
     const auto previous = pool[best].profile.total;
     const bool eligible = done && r.verified && r.total < previous;
     json_writer j{log()};
-    j.object().field("event", "root_repair").field("id", id).field("scope", "advisory")
+    j.object().field("event", kind).field("id", id).field("scope", "advisory")
       .field("epoch", epoch).field("generation", committed.generation).field("snapshot", snapshot)
       .field("candidate", best).field("inputs", n).field("incumbent", previous)
-      .field("eligible", eligible);
+      .field(uphill ? "admissible" : "eligible", eligible);
+    if (options.route) j.field("route", routes-1).field("allowance", cap.work_limit)
+      .field("complete", done).field("producer", routing::name(method));
     root_fields(j, r, cap);
     if (!write(j)) return false;
     if (done && cap.temporal) {
       previous_root = pool[best].profile.total;
       previous_root_ua = pool[best].profile.ua;
     }
+    if (!eligible && uphill && remaining()) return root_request(arm::base);
     if (!eligible) return true;
     // The intake pass checks the saved literal against the pinned basis. A
     // pending admission never turns the repair forecast into a certificate.
     size_t index{};
-    return check_tree(output, "root_repair", r.total, r.ua, index) &&
-           offer(index, "root_repair") && prove(best, "root_repair") && recover();
+    return check_tree(output, kind, r.total, r.ua, index) &&
+           offer(index, kind) && prove(best, kind) && recover();
+  }
+
+  bool producers() noexcept {
+    if (!options.route) return retain_batch() && (bounds.closed() || root_request());
+    if (!remaining() || !snapshot[0] || pending || exhausted || !left()) return true;
+    const auto allowance = remaining();
+    const auto& owner = pool[best].profile;
+    const joint_profile* donors[max_inputs]{};
+    size_t count{};
+    for (size_t i = 1; i <= options.donor_count; ++i)
+      if (i != best && !pool[i].duplicate) donors[count++] = &pool[i].profile;
+    const auto gap = bounds.have_lower ? owner.total - bounds.lower : owner.total;
+    const bool can_retain = retentions < options.retain && committed.total == owner.total;
+    routing::decision d;
+    if (!routing::decide(options.menu, owner, donors, count, committed.nodes, committed.edges,
+                         gap, allowance, deadline, can_retain, routes != 0, schedule, previous_cost,
+                         last_owner_total == owner.total, d, err) || !charge(d.work)) return false;
+    decision_work += d.work;
+    if (!routes) schedule = d.choice;
+    const auto id = routes++;
+    last_owner_total = owner.total;
+    json_writer j{log()};
+    j.object().field("event", "route").field("id", id).field("policy", options.route)
+      .field("scope", "advisory").field("budget", allowance).field("work", d.work)
+      .field("snapshot", snapshot).field("epoch", epoch).field("generation", committed.generation)
+      .field("searches", searches).field("candidate", best).field("incumbent", owner.total)
+      .field("reason", d.reason).field("selected", routing::name(d.choice))
+      .field("estimate", d.estimate).field("previous_cost", previous_cost)
+      .field("contested", d.contested).field("can_retain", can_retain).key("features").array();
+    for (auto v : d.features) j.number(v);
+    j.end();
+    if (!write(j)) return false;
+    if (d.choice == arm::off) return true;
+    if (d.choice == arm::retain && !retain_batch()) return false;
+    if (!bounds.closed() && !root_request(d.choice == arm::retain ? arm::base : d.choice)) return false;
+    return true;
   }
 
   bool request() noexcept {
     // At most one named batch per slice. The ordinary signed producers
     // retain their own opportunity even if all named trials fail.
-    if (options.unguided || !bounds.have_upper || !bounds.upper || pending || exhausted ||
-        best != grammar_owner || !left()) return true;
+    if ((options.route && !remaining()) || options.unguided || !bounds.have_upper || !bounds.upper ||
+        pending || exhausted || best != grammar_owner || !left()) return true;
     if (requested_on == best && requested_generation == committed.generation &&
         requested_upper == bounds.upper) return true;
     requested_on = best;
@@ -1399,7 +1612,7 @@ struct controller {
     path output{}, detail{};
     if (!join(output, root, file.name, err) || !join(detail, root, trace.name, err)) return false;
     joint_request_report q{};
-    topology_bound_meter work{options.request_work};
+    topology_bound_meter work{options.route ? smaller(options.request_work, remaining()) : options.request_work};
     work.deadline_ns = deadline - left()/2;
     memory_budget scratch{proof_budget};
     const bool done = build_joint_request(grammar_source, pool[best].file, output, detail,
@@ -1410,6 +1623,7 @@ struct controller {
     // an actual missing clade and a live conditional obligation to buy it.
     const bool eligible = done && q.verified && (q.total <= pool[best].profile.total ||
         ((q.required || q.forbidden) && q.new_clade));
+    if (!charge(work.used)) return false;
     if (!checked_add(request_work, work.used, request_work))
       return fail(err, errc::overflow, 0, "request work overflow");
     json_writer j{log()};
@@ -1422,6 +1636,7 @@ struct controller {
       .field("represented", q.represented).field("present", q.present).field("absent", q.absent)
       .field("site", q.site).field("other_site", q.other_site).field("positions", q.positions)
       .field("scanned", q.scanned).field("work", work.used).field("peak_bytes", scratch.peak());
+    if (options.route) j.field("route", routes-1).field("allowance", work.limit);
     if (options.contacts) {
       j.field("trials", q.trials).field("contacts", q.contacts).field("bank_hits", q.bank_hits)
        .field("bank_misses", q.bank_misses).field("bank_fallbacks", q.bank_fallbacks)
@@ -1477,8 +1692,9 @@ struct controller {
     if (bounds.closed() && score_only && pool[best].profile.total == bounds.upper &&
         !pool[best].probed && !prove(best, "attainment")) return false;
     while (!bounds.closed() && left() && (!exhausted || can_repair()) && searches < options.rounds) {
-      if (!retain_batch() || (!bounds.closed() && !root_request()) ||
-          (!bounds.closed() && !request())) return false;
+      const auto before = route_work;
+      if (!producers() || (!bounds.closed() && !request())) return false;
+      if (options.route) previous_cost = route_work - before;
       if (bounds.closed() || (exhausted && !can_repair())) break;
       const auto available = left();
       const auto reserve_ns = smaller(available/3, last_proof_ns + last_verify_ns + second);
@@ -1662,7 +1878,11 @@ struct controller {
         j.end();
       }
       if (options.retain) j.field("retentions", retentions).field("retention_work", retention_work);
-      if (options.root_work) j.field("root_requests", root_requests).field("root_work", root_work);
+      if (options.root_work || options.route) j.field("root_requests", root_requests).field("root_work", root_work);
+      if (options.route) j.field("routes", routes).field("route_work", route_work)
+        .field("route_remaining", remaining()).field("decision_work", decision_work)
+        .field("uphill_calls", uphill_calls).field("uphill_work", uphill_work)
+        .field("exchange_calls", exchange_calls).field("exchange_work", exchange_work);
       j.field("pending", pending).field("exhausted", exhausted)
        .field("deferred_donors", deferred).field("literal_repair", repaired)
        .field("requests", requests).field("request_work", request_work)
@@ -1687,7 +1907,7 @@ struct controller {
     if (options.contacts) j.field("contacts", options.contacts).field("bundle_trials", options.trials)
       .field("bundle_pricing", options.pricing).field("bundle_order", options.order)
       .field("preserve_clade", options.preserve);
-    if (options.root_work || options.retain) root_settings(j, options);
+    if (options.root_work || options.retain || options.route) root_settings(j, options);
     if (options.shape_work) j.field("shape_work", options.shape_work);
     if (options.adaptive) j.field("adaptive_profiles", true);
     if (options.persistent_mib) j.field("persistent_mib", options.persistent_mib)

@@ -65,12 +65,14 @@ bool build(problem& p, const char* const* paths, size_t count) noexcept {
   return grammar(p, graphs, ranks, count);
 }
 
+} // namespace
+
 // Dirty partitions are exactly those with an enabled outgoing contact or
 // an unmarked edge to a dirty child. Marked edges that remain closed do
 // not propagate a dependency. Base responses are sorted by mark count.
 // A clean partition can therefore lend its whole unmarked prefix, without
 // moving masks or copying a single backpointer.
-bool dependencies(problem& p, expansion& x) noexcept {
+bool expansion_dependencies(problem& p, expansion& x) noexcept {
   const auto n = p.nodes.size();
   if (x.enabled.size() != p.stats.marks || x.stats.pivot >= x.enabled.size() ||
       !x.enabled[x.stats.pivot]) return p.invalid("incomplete expansion selection");
@@ -109,6 +111,7 @@ bool dependencies(problem& p, expansion& x) noexcept {
   return p.work.take(0);
 }
 
+namespace {
 // A local cap leaves the first layout intact. The global wall, memory and
 // work limits still apply to tracing, reassignment and atomic publication.
 bool expand(problem& p, expansion& x, buffer<plateau_detail::layout_node>& layouts,
@@ -126,7 +129,7 @@ bool expand(problem& p, expansion& x, buffer<plateau_detail::layout_node>& layou
     return ok;
   };
   const bool ok = step(select_expansion(p, x), s.selection_work) &&
-      (x.seeds.empty() || (step(dependencies(p, x), s.index_work) &&
+      (x.seeds.empty() || (step(expansion_dependencies(p, x), s.index_work) &&
                            step(expanded_chart(p, x), s.chart_work) &&
                            step(frontier(p, x, layouts, links), s.frontier_work)));
   const bool local = w.limit < limit;
@@ -308,6 +311,8 @@ bool run(const char* const* paths, size_t count, const char* output, const char*
 bool solve(const char* const* paths, size_t count, const char* output, const char* log,
            const limits& cap, result& stats, error& err) noexcept {
   stats = {};
+  stats.uphill.order = cap.uphill.order;
+  stats.uphill.closure.enabled = cap.uphill.close;
   err = {};
   const auto unit = cap.memory_bytes / 5;
   memory_budget original{unit}, scratch{2*unit}, staging{unit}, destination{unit};
