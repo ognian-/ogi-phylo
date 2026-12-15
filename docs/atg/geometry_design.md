@@ -1,5 +1,7 @@
 # Which local measurements predict a global change in Larch3?
 
+For implementation status see the [E0–E2 study](geo_results.md), [E3–E4 findings](flow_results.md) and [coverage by configuration](flow_coverage.tsv). The prospective targets below describe the evidence available at design time.
+
 **Research protocol, 15 December 2026.** [Retrospective pilot and its limitations](geometry_forecast.md) · [Configuration enumerator](geometry_design.py) · [Historical record to beat](survive_record.md)
 
 The first experiment I would run holds the immediate optimum fixed and changes which sibling choices could become useful under a *later* exterior. Give the same candidate several plausible future contexts at once, keep its whole response vector, and ask which components survive actual grammar evolution. Repeat with a proof question. A locally attractive cut can consume the only capacity needed by a better combination.

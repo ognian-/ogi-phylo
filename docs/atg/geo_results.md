@@ -1,5 +1,7 @@
 # What changes when local choices share a geometry?
 
+The [E3–E4 follow-up](flow_results.md) now reports the temporal experiments, full registered grid, independent replication and new lower proofs. The results below describe the earlier E0–E2 study.
+
 **Scientific progress.** No new d1–d10 or Startmat tree or global lower record. The [verified intervals](survive_record.md) stand. This initial implementation of [E0–E2](geometry_design.md) builds a reusable offline forecasting experiment, runs matched branches with the existing Larch3 executable and checks two proof mechanisms separately. The deployed optimizer and certifier are unchanged.
 
 **Primary predictive result.** On 60 fresh generated founders the combined model saved 30 terminal points against holding. The direct model saved 48. Relative to direct, combined saved **−18** with a paired 95% interval of **−45 to +2**. It changed 11 choices, won once, lost four times and tied on the other 55 founders. The study does not establish a policy advantage for the combined model.

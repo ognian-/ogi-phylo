@@ -1,5 +1,7 @@
 # What would count as a stronger lower proof?
 
+**Update.** The [E3–E4 study](flow_results.md) raised the d1, d3 and d4 records. Use the [new table with proof owners](flow_intervals.tsv) for future comparisons. This page preserves the starting thresholds.
+
 The strongest receipts I could verify in the reviewed archives give the following
 benchmarks for **unrestricted** unit-cost parsimony with free internal states and
 the fixed reference edge. These are historical targets for discovery. A fresh
