@@ -345,6 +345,14 @@ struct search {
       if (!extend_bank(bank, built)) return false;
       if (!pass && job.bank_in && !snapshot_counter(bank, rows, job, work, err)) return false;
       if (!points.filter(bank, job, pass == 0, work, err)) return false;
+      if (!pass && job.projection_path) {
+        const auto n = rows.primitives.size();
+        if (!import_projections(input, structure, weights, bank, points, rows, job, memory, work, err))
+          return false;
+        if (n != rows.primitives.size() &&
+            (!shift(rows.selection, n, rows.primitives.size() - n, work, err) ||
+             !extend_bank(bank, n) || !points.filter(bank, job, false, work, err))) return false;
+      }
       job.primitives = built = rows.primitives.size();
       if (!repack_hybrid(bank, memory, work, opt, err, {rows.selection.data(), rows.selection.size()},
                          job.pivot_limit(), nullptr, job.converge))

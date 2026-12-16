@@ -29,13 +29,15 @@ struct step {
   uint64_t debit{}, gain{};
 };
 
-enum class mode { ordered, lookahead, wide };
+enum class mode { ordered, lookahead, wide, band, band_direct, band_uniform, band_only };
 
 struct construction {
   buffer<node> first, final;
   step moves[2]{};
   uint64_t start{}, sixth{}, terminal{}, ties{}, offers{}, second_offers{}, hits{}, misses{};
   uint64_t low{}, high{}, sum{};
+  uint64_t scans{}, reserved{}, local_checks{};
+  size_t reserve_indices[2]{};
   size_t count{}, selected{};
   bool escalated{};
   explicit construction(memory_budget& m) noexcept : first{m}, final{m}, storage{&m} {}
@@ -84,7 +86,12 @@ class bank {
   // Emit the first and final ordered trees (tips-1 rows each). Ordered
   // takes the earliest best first move. Lookahead optimizes the terminal
   // price across first-move ties. Wide allows all strict NNIs at either
-  // step. selected indexes the evaluated first moves in traversal order.
+  // step. Band modes scan all positive first gains within three of the
+  // maximum. Except band_only they reserve up to two additional scans
+  // by adjacent continuation price (band), direct gain or fixed seeded
+  // uniform sampling. In all band modes offers and selected refer to
+  // the full strict menu. low/high/sum refer only to the scans performed.
+  // reserve_indices gives the original indices of the reserved scans.
   // With deeper enabled, an ordinary first-round stall can lead to just
   // one second-round move. The first tree is then the unchanged input.
   // Failure clears out. Outputs are proposals, never proof evidence.

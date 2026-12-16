@@ -12,8 +12,13 @@ namespace {
 using ogi::string_view;
 namespace io = ogi::io;
 
+bool window_policy(string_view name) noexcept {
+  return name == "window" || name == "larger" || name == "shift" || name == "neutral";
+}
+
 bool binary(string_view name) noexcept {
-  return name == "ordered" || name == "lookahead" || name == "wide" || name == "cross";
+  return window_policy(name) || name == "ordered" || name == "lookahead" || name == "wide" || name == "cross" ||
+         name == "band" || name == "band-only" || name == "band-direct" || name == "band-uniform";
 }
 
 // Use the saved child order, never a set of leaf names as an ordering key.
@@ -41,7 +46,7 @@ bool build(const char* witness, const char* policy, const char* output, report& 
     missing += degree-2;
   }
   const string_view name{policy};
-  const bool refine = missing && (name == "refine" || name == "cross" || (name == "auto" && missing > 1));
+  const bool refine = missing && (window_policy(name) || name == "refine" || name == "cross" || (name == "auto" && missing > 1));
   r.ternary = missing == 1 && !refine;
   if (!refine && (missing > 1 || (name != "auto" && name != "refine" &&
                                   r.ternary == binary(name)))) return true;
@@ -148,11 +153,31 @@ bool build(const char* witness, const char* policy, const char* output, report& 
       r.offers = p.candidates; r.ties = p.ties; r.debit = p.debit;
       r.low = r.high = p.total;
       r.count = p.available;
+    } else if (window_policy(name)) {
+      const auto mode = name == "neutral" ? window::mode::neutral :
+                        name == "window" ? window::mode::single :
+                        name == "larger" ? window::mode::larger : window::mode::shift;
+      auto& w=r.region;
+      buffer<temporal::node> dest{memory};
+      if (!work.take(tips-1) || !dest.resize(tips-1,err) ||
+          !window::construct(tips, sites, masks.data(), tree.data(), mode, dest.data(),
+                             w, memory, work, err)) return false;
+      tree=static_cast<buffer<temporal::node>&&>(dest);
+      r.start=r.sixth=w.start;
+      r.low=r.high=r.terminal=w.total;
+      r.offers=w.shapes; r.second_offers=w.replies;
+      r.count=w.shifted ? 2 : w.offered;
+      r.refinements=refine ? 1 : 0;
+      r.neutral=mode==window::mode::neutral && w.offered && w.total==r.literal;
     } else {
       temporal::bank bank{memory};
       temporal::construction p{memory};
       const auto mode = name == "ordered" ? temporal::mode::ordered :
-                        name == "lookahead" ? temporal::mode::lookahead : temporal::mode::wide;
+                        name == "lookahead" ? temporal::mode::lookahead :
+                        name == "band" ? temporal::mode::band :
+                        name == "band-only" ? temporal::mode::band_only :
+                        name == "band-direct" ? temporal::mode::band_direct :
+                        name == "band-uniform" ? temporal::mode::band_uniform : temporal::mode::wide;
       if (!bank.prepare(tips, sites, masks.data(), work, err)) return false;
       buffer<temporal::node> winner{memory};
       r.refinements = refine ? 8 : 0;
@@ -160,6 +185,7 @@ bool build(const char* witness, const char* policy, const char* output, report& 
         if ((i && !encode(i)) || !bank.construct(tree.data(), mode, false, p, work, err)) return false;
         if (p.start > r.literal)
           return fail(err, errc::invalid_graph, p.start, "refinement exceeds literal score");
+        r.scans += p.scans; r.reserved += p.reserved; r.local_checks += p.local_checks;
         r.hits += p.hits; r.misses += p.misses;
         buffer<temporal::node> crossed{memory};
         five::report x{};
@@ -195,7 +221,7 @@ bool build(const char* witness, const char* policy, const char* output, report& 
     }
     if (r.start > r.literal)
       return fail(err, errc::invalid_graph, r.start, "conditional price exceeds literal score");
-    if (r.terminal >= (refine ? r.literal : r.start)) { r.reason = "no_gain"; return true; }
+    if (!r.neutral && r.terminal >= (refine ? r.literal : r.start)) { r.reason = "no_gain"; return true; }
     if (tree.size() != tips-1)
       return fail(err, errc::invalid_graph, tree.size(), "incomplete constructive traceback");
     if (!work.take(tree.size()) || !joins.resize(tree.size(), err)) return false;
@@ -206,7 +232,7 @@ bool build(const char* witness, const char* policy, const char* output, report& 
   if (!save_joint_traceback(g, names, input, joins, r.terminal, UINT64_MAX, output,
                             memory, work, err)) return false;
   r.status = "offered";
-  r.reason = "strict";
+  r.reason = r.neutral ? "neutral" : "strict";
   r.offered = true;
   return true;
 }
@@ -260,6 +286,11 @@ int cli(int argc, char** argv, io::byte_sink out, io::byte_sink diagnostics) noe
       !field(" selected=",r.selected) || !field(" low=",r.low) || !field(" high=",r.high) ||
       !field(" refinements=",r.refinements) || !field(" refinement=",r.refinement) ||
       !field(" crossings=",r.crossings) || !field(" crossed=",r.crossed) ||
+      !field(" scans=",r.scans) || !field(" reserved=",r.reserved) || !field(" local_checks=",r.local_checks) ||
+      !field(" windows=",r.region.windows) || !field(" equal=",r.region.equal) ||
+      !field(" different=",r.region.different) || !field(" kept=",r.region.kept) ||
+      !field(" carried=",r.region.carried) || !field(" span=",r.region.span) ||
+      !field(" changed_sites=",r.region.first) || !field(" shifted=",r.region.shifted) ||
       !field(" hits=",r.hits) || !field(" misses=",r.misses) || !field(" debit=",r.debit) ||
       !field(" work=",work.used) || !field(" peak_bytes=",memory.peak()) ||
       !field(" elapsed_ns=",clock_ns()-begin) || !out.write("\n") || !out.flush()) return 2;

@@ -20,6 +20,11 @@ struct plateau_snapshot {
 struct plateau_session_limits {
   uint64_t chart_work{300'000'000'000},combinations{1'000'000},states{1'000'000};
   uint64_t repair_slices{512},jobs_per_slice{__UINT64_MAX__};
+  // Place the path producer after this many other jobs per menu.
+  // UINT64_MAX preserves the original schedule. Omission never qualifies
+  // a complete plateau on the original menu.
+  uint64_t paths_after{__UINT64_MAX__};
+  bool omit_paths{};
 };
 
 // One writer, one fixed workspace and deadline. Slices borrow their inputs for

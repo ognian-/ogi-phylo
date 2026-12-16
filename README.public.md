@@ -200,6 +200,19 @@ Use `--prior` or `--prior-g4` separately to bring forward proof evidence.
   `--slice-jobs N` yields after N producer jobs in a slice. Deep searches
   first use additional inputs for clade exchange to avoid an expensive
   up-front union.
+* `--paths-after N` puts indexed path search after N other jobs on each
+  fresh producer menu. Specify 0 through 13, with larger positions clipped
+  at the end of the menu. The usual shared menu without external donors
+  runs five other jobs first. An improved grammar can restart the menu
+  before a delayed job runs. `--paths-after off` omits this producer and
+  disables a complete plateau claim. Use positive shared search rounds.
+  `--path-work` bounds one path job. An early path can run repeatedly.
+  For a bounded experiment on a fresh output directory, try
+
+  ```sh
+  build/larch3 joint --source tree.pb --out early --shared-grammar \
+    --unguided --rounds 4 --slice-jobs 2 --paths-after 0 --path-work 1000000
+  ```
 * `--request-work N` bounds a named construction and, separately, its
   conditional site query. Both are advisory. `--unguided` disables the
   named producer, grammar cut nominations and site ordering.
@@ -279,11 +292,16 @@ the earlier owner supplies a stronger lower bound.
 | `ordered` | On a binary tree take the earliest best eligible interchange and its best eligible reply. |
 | `lookahead` | Compare replies across all ties for the first eligible move. |
 | `wide` | Search all paths of up to two strictly improving nearest-neighbor interchanges on a binary tree. |
+| `band` | Keep strict first moves within three points of the largest gain. Reserve two further reply scans by pricing newly adjacent interchanges. |
+| `band-only`, `band-direct`, `band-uniform` | Use the same binary band with no reserve, the largest remaining first gains, or a deterministic uniform sample. |
 | `ordinary` | Resolve a single ternary in stored order, then take up to one ordered interchange. |
 | `resolve` | Try all three resolutions with that same continuation. |
 | `direct` | With a single ternary, compare all binary completions that remove at most one existing clade, including five-arm exchanges. |
 | `refine` | Use wide on binary input. On fans try eight deterministic binary layouts, including comb and balanced reductions in stored and shuffled orders. |
 | `cross` | On each layout used by refine, also exchange the outer pairs of arms across every adjacent pair of internal edges. Keep the cheaper result, favoring wide within a layout on ties. |
+| `window`, `larger` | Reconnect every five-arm or six-arm local window by exact subset search. Resolve fans once in stored comb order. |
+| `shift` | In addition to single five-arm changes, carry up to two different equal-score profiles along each directed edge and price a second disjoint five-arm window. |
+| `neutral` | Explore an equal-price five-arm donor that changes a conditional state profile. This is the only mode permitted to offer a tie. |
 | `auto` | Choose wide on binary input, direct for a single ternary and refine for larger or multiple fans. |
 
 To generate a donor separately, run
@@ -293,7 +311,9 @@ build/larch3 joint --construct-donor tree.pb cross proposal.pb 500000000 5368709
 ```
 
 The last three limits are work, bytes and milliseconds. Use a fresh
-output path. Status 0 with `status=offered` publishes a strict proposal.
+output path. Status 0 with `status=offered` publishes a strict proposal
+or an explicitly requested equal-price donor with `reason=neutral`.
+A tie ends the pass loop unless the chart improves after admission.
 A shape mismatch or no gain gives `status=skip` and no file. Invalid
 input or an exhausted limit returns 2. A proposal alone carries no
 grammar or certificate rights.
@@ -1075,13 +1095,33 @@ prove a higher lower bound. Only an independently verified integer
 improvement publishes a new file.
 
 To keep the full inequality bank across calls, supply
-`--bank-out NEW [--bank-in OLD] [--converge]` just before `--points FILE`.
+`--bank-out NEW [--bank-in OLD] [--projections FILE LIMIT MODE] [--converge]`
+just before `--points FILE`.
 Use a fresh bank path separate from the proof output. With bank export,
 zero rounds are allowed for inspection or repricing. A `BANK1` file
 contains integer rows and the recipes to regenerate them. Resume against
 the same input receipt. The loader reconstructs the rows and compares
 the entire file before use. Bank export can succeed on a tie. A bank is
 advisory and cannot replace a receipt.
+
+To reprice a pool of historical projections with the bank, supply
+`--projections` with a regular file up to 64 MiB in this format.
+
+```text
+PROJECTIONS1 SITES COUNT
+Q TIPS WIDTH DEBIT RANK0 ... RANKlast SITE1 FACTOR1 ... SITElast FACTORlast
+```
+
+Give COUNT rows. COUNT and LIMIT must each be 1 through 65,536. Give
+4–7 increasing zero-based leaf ranks, with the reference ranked last.
+Next give 2–64 increasing one-based sites with factors 1 through 65,535.
+Use zero for automatic debit or supply the exact debit. Larch3 rebuilds
+every row before selection, rejects incorrect claims and removes exact
+duplicates. Mode `all` keeps up to LIMIT in file order. `violating`
+prioritizes rows excluding new assignments. `combined` also admits
+rows tight on a surviving assignment, reserving a slot for a tight-only
+row after coverage when space permits. All chosen rows enter one
+packing. Use zero rounds to isolate the effect of this import.
 
 Use `POINTS2 COUNT COLUMNS` with the full width of the bank to include
 occurrence coordinates after the site excesses. The same row and size

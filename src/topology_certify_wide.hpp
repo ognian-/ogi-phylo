@@ -7,6 +7,8 @@
 
 namespace matsen::larch3::topology_receipt_detail {
 
+enum class projection_mode : uint8_t { all, violating, combined };
+
 struct wide_job {
   widen_limits limits{};
   uint64_t rounds{3};
@@ -29,6 +31,10 @@ struct wide_job {
   uint64_t bank_rows{}, bank_columns{}, bank_base{}, bank_loaded{};
   uint64_t point_initial{}, point_live{}, point_stale{}, point_eliminated{};
   uint64_t pack_n{}, pack_d{}, pack_extra{}, pack_prime{};
+  const char* projection_path{};
+  projection_mode mode{};
+  uint64_t proj_limit{}, proj_bytes{}, proj_read{}, proj_unique{}, proj_violating{}, proj_tight{};
+  uint64_t proj_kept{}, proj_kept_tight{}, proj_covered{}, proj_mask{};
   explicit wide_job(memory_budget& m) noexcept : candidate{m, true}, checkpoint{m, true} {}
 };
 

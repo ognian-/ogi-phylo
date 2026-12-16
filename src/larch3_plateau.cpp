@@ -653,16 +653,34 @@ bool write_job(byte_sink sink,const menu_item& item,uint64_t generation,uint64_t
 
 struct enrichment_cursor {
   uint64_t regional_attempt{},neutral_at{no_score},generation{},history{},opening{};
-  uint64_t jobs_per_slice{no_score};
+  uint64_t jobs_per_slice{no_score},paths_after{no_score};
+  bool omit_paths{};
   size_t next{};
   bool active{},complete{};
 };
 
 const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end,uint64_t bytes,const plateau_options& options,
     bool deep,uint64_t& rounds,error& err,enrichment_cursor* retained=nullptr) noexcept {
-  const job_menu menu{options,deep};
   enrichment_cursor local{};
   auto& cursor=retained?*retained:local;
+  job_menu menu{options,deep};
+  // Keep the remaining order and the menu cursor stable across slices.
+  // A changed generation restarts the entire reordered menu.
+  if(options.path_releases&&(cursor.omit_paths||cursor.paths_after!=no_score)){
+    size_t i{};
+    while(i<menu.count&&menu.items[i].kind!=producer_kind::paths)++i;
+    if(i<menu.count){
+      const auto item=menu.items[i];
+      for(;i+1<menu.count;++i)menu.items[i]=menu.items[i+1];
+      --menu.count;
+      if(!cursor.omit_paths){
+        const auto pos=low(cursor.paths_after,menu.count);
+        for(i=menu.count;i>pos;--i)menu.items[i]=menu.items[i-1];
+        menu.items[pos]=item;
+        ++menu.count;
+      }
+    }
+  }
   const auto guided_generation=owner.generation();
   const auto initial_jobs=output.serial;
   while(clock_ns()<search_end){
@@ -731,7 +749,7 @@ const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end
     // When explicit donors ran first, a newly retained complementary tree
     // changes the exchange menu even if its owner admission was screened.
     const bool repeat_exchange=options.donor_count&&cursor.history!=output.history_sequence;
-    complete=complete&&!repeat_exchange;
+    complete=complete&&!repeat_exchange&&!(cursor.omit_paths&&options.path_releases);
     cursor.active=false;
     json_writer record{output.ledger_sink()};
     record.object().field("event","plateau-enrichment-round").field("round",rounds)
@@ -1118,7 +1136,11 @@ struct plateau_session::state {
      memory{low(512*mib,owner_bytes/12)},space{memory,owner_options(owner_bytes,timer.token(),sparse,adaptive,reduced)},
      owner{space,{.max_repair_slices=reduced.repair_slices,
                   .membership_owner_bytes=low(64*mib,host/4),.membership_query_bytes=low(128*mib,host/2),
-                  .cancellation=timer.token(),.trace=&trace}} {cursor.jobs_per_slice=limits.jobs_per_slice;}
+                  .cancellation=timer.token(),.trace=&trace}} {
+    cursor.jobs_per_slice=limits.jobs_per_slice;
+    cursor.paths_after=limits.paths_after;
+    cursor.omit_paths=limits.omit_paths;
+  }
 
   uint64_t reservation() const noexcept {
     workspace_snapshot held{};

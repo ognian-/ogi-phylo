@@ -252,6 +252,53 @@ void materialize() {
   CHECK(!b.construct(balanced,mode::wide,false,denied,work,err));
   CHECK(work.stop == topology_bound_stop::memory_limit && !denied.count && !tiny.current());
 }
+
+void band() {
+  // Seven strict NNIs, three in the gain band. Only a gain-one start
+  // followed by a newly available gain-six reply reaches 71.
+  constexpr node shape[]{{6,3},{4,7},{0,5},{9,2},{8,10},{11,1}};
+  constexpr char rows[] =
+      "CACCACAAACACCCCCAAACCAAACCCACCA"
+      "CAACAACCACCCCCAAACCCCCACACCACCA"
+      "ACACACCACCCCAACCCAACCCAAACAAACC"
+      "AAAAAACAAACACCCCCACACCCCACCCACA"
+      "ACCCCCCACACCCCAACCCCAAAACACCCCA"
+      "CCCCAAACAAACAACAAAACCAAAACCACAC"
+      "CAAAAAACCACCCCCCCCCCAACCCCAAAAA"
+      "ACAACCACCAAAACCCAACACCAAAAACAAA";
+  static_assert(sizeof(rows) == 8*31+1);
+  uint8_t input[8*31]{};
+  for (size_t i = 0; i < sizeof(input); ++i) input[i] = rows[i] == 'A' ? 1 : 2;
+  memory_budget memory{};
+  bank b{memory};
+  construction out{memory};
+  error err{};
+  constexpr mode policies[]{mode::band_only,mode::band_direct,mode::band_uniform,mode::band,mode::wide};
+  for (auto policy : policies) {
+    topology_bound_meter work{allowance};
+    CHECK(b.prepare(7,31,input,work,err));
+    CHECK(b.construct(shape,policy,false,out,work,err));
+    CHECK(out.start == 78 && out.count == 2 && out.offers == 7 && out.ties == 1);
+    CHECK(out.scans == (policy == mode::wide ? 7u : policy == mode::band_only ? 3u : 5u));
+    CHECK(out.reserved == (out.scans == 5 ? 2u : 0u));
+    CHECK(out.local_checks == (policy == mode::band ? 9u : 0u));
+    if (policy == mode::band || policy == mode::wide) {
+      CHECK(out.sixth == 77 && out.terminal == 71 && out.selected == 3);
+      if (policy == mode::band) CHECK(out.reserve_indices[0] == 3 && out.sum == 363);
+    } else CHECK(out.sixth == 73 && out.terminal == 72 && out.selected == 1);
+  }
+  // A partial reserve calculation grants no selection. Retrying with a
+  // partially populated bank must recover the same path.
+  for (uint64_t cap = 300; cap < 800; cap += 13) {
+    topology_bound_meter work{cap};
+    CHECK(b.prepare(7,31,input,work,err));
+    if (b.construct(shape,mode::band,false,out,work,err)) continue;
+    CHECK(work.stop == topology_bound_stop::work_limit && out.first.empty() && !out.reserved);
+    topology_bound_meter again{allowance};
+    CHECK(b.construct(shape,mode::band,false,out,again,err));
+    CHECK(out.sixth == 77 && out.terminal == 71 && out.selected == 3);
+  }
+}
 } // namespace
 
 int main() {
@@ -261,4 +308,5 @@ int main() {
   boundaries();
   deep_tree();
   materialize();
+  band();
 }

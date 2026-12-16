@@ -13,6 +13,7 @@ namespace matsen::larch3 {
 namespace {
 namespace io = ogi::io;
 using topology_receipt_detail::wide_job;
+using topology_receipt_detail::projection_mode;
 
 int invalid(io::byte_sink diagnostics, const char* message) noexcept {
   if (diagnostics.write("joint --widen failed, ") && diagnostics.write(message) && diagnostics.write("\n"))
@@ -200,6 +201,20 @@ struct widening {
          !field("point_kept", j.point_kept) || !field("point_bundles", j.point_bundles)))
       return false;
     if (j.converge && (!field("converge", 1) || !field("pivot_limit", j.pivot_limit()))) return false;
+    if (j.projection_path) {
+      const counter projections[]{{"proj_limit", j.proj_limit},
+                                  {"proj_bytes", j.proj_bytes},
+                                  {"proj_read", j.proj_read},
+                                  {"proj_unique", j.proj_unique},
+                                  {"proj_violating", j.proj_violating},
+                                  {"proj_tight", j.proj_tight},
+                                  {"proj_kept", j.proj_kept},
+                                  {"proj_kept_tight", j.proj_kept_tight},
+                                  {"proj_covered", j.proj_covered},
+                                  {"proj_mask", j.proj_mask}};
+      for (const auto& stat : projections)
+        if (!field(stat.name, stat.value)) return false;
+    }
     if (j.bank_out) {
       const counter checkpoint[]{{"bank_rows", j.bank_rows},
                                  {"bank_columns", j.bank_columns},
@@ -226,7 +241,9 @@ struct widening {
 int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnostics) noexcept {
   uint64_t width{}, groups{}, rounds{}, units{}, bytes{}, millis{}, delta{}, deadline{};
   const auto now = clock_ns();
-  const char *points{}, *bank_in{}, *bank_out{};
+  const char *points{}, *bank_in{}, *bank_out{}, *projections{};
+  uint64_t projection_limit{};
+  projection_mode mode{};
   bool converge{};
   if (ogi::string_view{argv[2]} == "--widen-counter") {
     if (argc < 14 || ogi::string_view{argv[argc-2]} != "--points" || !*argv[argc-1])
@@ -237,6 +254,19 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
       converge = true;
       --argc;
     }
+    if (argc >= 16 && ogi::string_view{argv[argc - 4]} == "--projections") {
+      projections = argv[argc - 3];
+      if (!*projections || !positive(argv[argc - 2], projection_limit) || projection_limit > 65536)
+        return invalid(diagnostics, "expected --projections FILE LIMIT MODE with limit 1..65536");
+      const auto policy = ogi::string_view{argv[argc - 1]};
+      if (policy == "violating")
+        mode = projection_mode::violating;
+      else if (policy == "combined")
+        mode = projection_mode::combined;
+      else if (policy != "all")
+        return invalid(diagnostics, "expected projection mode all, violating or combined");
+      argc -= 4;
+    }
     if (argc >= 14 && ogi::string_view{argv[argc-2]} == "--bank-in") {
       bank_in = argv[argc-1];
       argc -= 2;
@@ -245,7 +275,7 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
       bank_out = argv[argc-1];
       argc -= 2;
     }
-    if ((bank_in && (!*bank_in || !bank_out)) ||
+    if ((projections && !bank_out) || (bank_in && (!*bank_in || !bank_out)) ||
         (bank_out && (!*bank_out || ogi::string_view{bank_out} == argv[5])))
       return invalid(diagnostics, "expected separate --bank-out FILE [--bank-in FILE] before points");
   }
@@ -278,6 +308,9 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   task.job.conflicts = conflicts;
   task.job.point_path = points;
   task.job.converge = converge;
+  task.job.projection_path = projections;
+  task.job.proj_limit = projection_limit;
+  task.job.mode = mode;
   task.job.bank_in = bank_in;
   task.job.bank_out = bank_out;
   task.job.tips = tips;

@@ -485,8 +485,97 @@ struct bank::search {
     return true;
   }
 
+  // After ((a,b),c) -> (a,(b,c)), only incident edges have immediate
+  // access to the newly formed group. Price these replies from directed
+  // messages. The central edge itself could only undo the move or reach
+  // the third resolution, which was already available at the start.
+  bool adjacent(move m, uint64_t& best, construction& out) noexcept {
+    const auto v = path[m.parent];
+    const auto a = m.stay, x = m.swap, y = m.sibling;
+    const auto test = [&](node pair, uint32_t sibling, uint32_t outside) noexcept {
+      quartet q{};
+      if (!price(pair,sibling,outside,q,true)) return false;
+      ++out.local_checks;
+      for (auto support : q.support)
+        if (support > q.debit && support-q.debit > best) best = support-q.debit;
+      return true;
+    };
+    if (x > b.tips_ || y > b.tips_) {
+      uint32_t d{};
+      if (!join(a,v.outside,d) ||
+          (x > b.tips_ && !test(b.entries[x].children,y,d)) ||
+          (y > b.tips_ && !test(b.entries[y].children,x,d))) return false;
+    }
+    if (a > b.tips_ || v.parent != UINT32_MAX) {
+      uint32_t group{};
+      if (!join(x,y,group) ||
+          (a > b.tips_ && !test(b.entries[a].children,group,v.outside))) return false;
+      if (v.parent != UINT32_MAX) {
+        const auto parent = path[v.parent];
+        const auto [l,r] = b.entries[parent.inside].children;
+        if (!test({a,group},l == v.inside ? r : l,parent.outside)) return false;
+      }
+    }
+    return true;
+  }
+
+  bool reserve(const buffer<choice>& options, uint64_t top, mode policy,
+               construction& out) noexcept {
+    if (policy == mode::band_only || top <= 4) return true;
+    size_t excluded{};
+    for (const auto& c : options) {
+      if (!work.take()) return false;
+      if (top-c.gain > 3 && ++excluded > 2) break;
+    }
+    if (!excluded) return true;
+    // No dependence on join IDs, cache state or the order of previous
+    // queries. Keep the first two priorities on ties. The random control
+    // uses reservoir sampling without replacement with unbiased draws.
+    uint64_t state = 0x7142f5e126a93b81ULL ^ (out.start << 32) ^ options.size();
+    uint64_t rank[2]{}, seen{};
+    auto* slots = out.reserve_indices;
+    for (size_t i = 0; i < options.size(); ++i) {
+      if (!work.take()) return false;
+      const auto c = options[i];
+      if (top-c.gain <= 3) continue;
+      if (excluded <= 2) {
+        slots[out.reserved++] = i;
+        continue;
+      }
+      if (policy == mode::band_uniform) {
+        if (++seen <= 2) {
+          slots[out.reserved++] = i;
+          continue;
+        }
+        uint64_t draw{};
+        do {
+          if (!work.take()) return false;
+          auto u = (state += 0x9e3779b97f4a7c15ULL);
+          u = (u ^ (u >> 30)) * 0xbf58476d1ce4e5b9ULL;
+          u = (u ^ (u >> 27)) * 0x94d049bb133111ebULL;
+          draw = u ^ (u >> 31);
+        } while (draw < (0-seen)%seen);
+        if (draw%seen < 2) slots[draw%seen] = i;
+        continue;
+      }
+      uint64_t gain{};
+      if (policy == mode::band && !adjacent(c.change,gain,out)) return false;
+      gain += c.gain;
+      if (gain > rank[0]) {
+        rank[1] = rank[0]; slots[1] = slots[0];
+        rank[0] = gain; slots[0] = i;
+      } else if (gain > rank[1]) {
+        rank[1] = gain; slots[1] = i;
+      }
+      if (out.reserved < 2) ++out.reserved;
+    }
+    return true;
+  }
+
   bool construct(const node* nodes, mode policy, bool deeper, construction& out) noexcept {
-    const bool wide = policy == mode::wide;
+    const bool band = policy == mode::band || policy == mode::band_direct ||
+                      policy == mode::band_uniform || policy == mode::band_only;
+    const bool wide = band || policy == mode::wide;
     if (!wide && policy != mode::ordered && policy != mode::lookahead)
       return fail(err, errc::malformed, 0, "unknown temporal construction policy");
     buffer<uint32_t> ids{b.memory,true};
@@ -520,8 +609,15 @@ struct bank::search {
     // override traversal order in lookahead and wide modes.
     uint32_t first_root{}, last_root{};
     choice chosen{}, following{};
+    if (band && !reserve(starts.candidates,first.gain,policy,out)) return false;
     for (size_t i = 0; i < starts.candidates.size(); ++i) {
       const auto candidate = starts.candidates[i];
+      if (band) {
+        if (!work.take()) return false;
+        if (first.gain-candidate.gain > 3 &&
+            !(out.reserved && i == out.reserve_indices[0]) &&
+            !(out.reserved > 1 && i == out.reserve_indices[1])) continue;
+      }
       uint32_t alt{};
       uint64_t total{};
       plan second{b.memory};
@@ -533,9 +629,10 @@ struct bank::search {
       const auto end = total - second.gain;
       if (!checked_add(out.sum,end,out.sum))
         return fail(err, errc::overflow, i, "temporal continuation sum overflow");
-      if (!i || end < out.low) out.low = end;
-      if (!i || end > out.high) out.high = end;
-      if (i && (policy == mode::ordered || end >= out.terminal)) continue;
+      if (!out.scans || end < out.low) out.low = end;
+      if (!out.scans || end > out.high) out.high = end;
+      ++out.scans;
+      if (out.scans > 1 && (policy == mode::ordered || end >= out.terminal)) continue;
       out.selected = i;
       out.sixth = total;
       out.terminal = end;

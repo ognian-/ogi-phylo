@@ -201,12 +201,14 @@ add_library(larch3_runtime STATIC
   src/topology_certify_conflicts.cpp
   src/topology_certify_counter.cpp
   src/topology_certify_counter_bank.cpp
+  src/topology_certify_projections.cpp
   src/topology_certify_spread.cpp
   src/larch3_joint_portfolio.cpp
   src/larch3_joint_menu.cpp
   src/larch3_joint_temporal.cpp
   src/larch3_joint_construct.cpp
   src/larch3_joint_five.cpp
+  src/larch3_joint_window.cpp
   src/larch3_joint_forecast.cpp
   src/larch3_joint_slots.cpp
   src/topology_certify_wide_write.cpp
@@ -345,7 +347,7 @@ if(BUILD_TESTING)
   endforeach()
   foreach(component IN ITEMS joint_profile joint_guidance joint_condition joint_recover joint_request
                               joint_contacts coverage shape shape_verify quartet_prices shape_search
-                              conflicts spread portfolio temporal five counter)
+                              conflicts spread portfolio temporal five window counter)
     add_executable(test_${component} tests/topology_certify/${component}.cpp)
     target_link_libraries(test_${component} PRIVATE larch3_runtime)
     add_test(NAME TopologyCertify_${component} COMMAND test_${component})
@@ -376,6 +378,9 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_ConstructCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/construct_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_ConstructCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_WindowCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/window_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_WindowCLI PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_CounterCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/counter_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_CounterCLI PROPERTIES TIMEOUT 120)

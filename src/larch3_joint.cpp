@@ -68,11 +68,14 @@ constexpr char usage[]{
     "  --shared-grammar      keep an additive TREE/DAG owner across searches (minimum 2048 MiB)\n"
     "  larch3 joint --construct-donor TREE POLICY OUTPUT WORK BYTES MILLIS\n"
     "  --construct POLICY    shared ordered, lookahead, wide, cross, direct, resolve, ordinary, refine or auto\n"
+    "                        band, band-only, band-direct, band-uniform, window, larger, shift, neutral\n"
+    "                        neutral allows one equal-price experimental offer per plateau\n"
     "  --construct-work N    cumulative proposal work (default 500000000)\n"
     "  --construct-passes N  consecutive strict admissions before search (1 to 16, default 1)\n"
     "  --construct-retain    attempt a proof before each constructive admission\n"
     "  --grammar-snapshot DIR restore a committed shared snapshot on the source basis\n"
     "  --grammar-combinations N  lifetime chart combination cap (up to 1000000)\n"
+    "  --paths-after N|off   shared menu jobs before path release (0..13), or omit it\n"
     "  --slice-jobs N        interrupt a shared search slice after N jobs\n"
     "  --request-work N      work per named construction (default 100000000)\n"
     "  --contacts N          enable a bounded bundle search with 1 to 4 contacts\n"
@@ -152,7 +155,8 @@ constexpr char usage[]{
     "  larch3 joint --widen SOURCE RECEIPT OUTPUT WIDTH GROUPS ROUNDS WORK BYTES MILLIS [WITNESS]\n"
     "  larch3 joint --widen-shapes SOURCE RECEIPT OUTPUT WIDTH GROUPS ROUNDS WORK BYTES MILLIS\n"
     "                        [WITNESS] [--panels TIPS COUNT]   price 4..7-tip rows in the same packing\n"
-    "  --widen-counter also accepts [--bank-out PATH [--bank-in PATH]] [--converge] before --points FILE\n"
+    "  --widen-counter also accepts [--bank-out PATH [--bank-in PATH]\n"
+    "                        [--projections FILE LIMIT MODE]] [--converge] before --points FILE\n"
     "  larch3 joint --widen-conflicts ...   same arguments, add pair and triangle separation\n"
     "  larch3 joint --widen-counter ... --points FILE   target integer excess vectors\n"
     "  larch3 joint --verify-g4 DIR WORK BYTES MILLIS   replay one G4 receipt\n"
@@ -204,6 +208,8 @@ struct settings {
   uint64_t construct_work{500'000'000}, construct_passes{1};
   bool construct_retain{};
   uint64_t request_work{100'000'000}, recovery_work{2'000'000'000};
+  const char* paths_position{};
+  uint64_t paths_after{UINT64_MAX};
   uint64_t combinations{1'000'000}, slice_jobs{UINT64_MAX};
   uint64_t contacts{}, trials{16}, shape_work{}, coverage_work{}, persistent_mib{};
   root_detail::limits repair{}, neutral{}, joint{};
@@ -466,6 +472,7 @@ struct settings {
       if (++i == argc || !*argv[i]) return false;
       const auto* arg = argv[i];
       if (opt == "--source" && !source) source = arg;
+      else if (opt == "--paths-after" && !paths_position) paths_position = arg;
       else if (opt == "--construct" && !construct) construct = arg;
       else if (opt == "--grammar-snapshot" && !restore) restore = arg;
       else if (opt == "--out" && !out) out = arg;
@@ -508,6 +515,8 @@ struct settings {
     }
     const bool standalone = repair_only || exchange_only;
     if (standalone && proof_preflight) return false;
+    if (paths_position && (!shared || !rounds || (string_view{paths_position} != "off" &&
+        (!ogi::parse_decimal_u64(paths_position, paths_after) || paths_after > 13)))) return false;
     if (construct && (!shared || !constructive::valid(construct) || !construct_work ||
                       construct_work == UINT64_MAX || !construct_passes ||
                       construct_passes > max_construct_passes)) return false;
@@ -1549,7 +1558,8 @@ struct controller {
     path folder{};
     plateau_snapshot initial{};
     if (!join(folder, root, dir.name, err) ||
-        !session.open(config, deadline, err, {.combinations=options.combinations,.jobs_per_slice=options.slice_jobs}) ||
+        !session.open(config, deadline, err, {.combinations=options.combinations,.jobs_per_slice=options.slice_jobs,
+          .paths_after=options.paths_after,.omit_paths=options.paths_position && options.paths_after==UINT64_MAX}) ||
         (options.restore && !session.verify_member(to, err)) ||
         !session.checkpoint(folder, initial, err) ||
         !settle(dir.name, folder, "bootstrap", initial, SIZE_MAX, options.restore ? &imported : nullptr))
@@ -2478,10 +2488,15 @@ struct controller {
         .field("low", r.low).field("high", r.high).field("ties", r.ties).field("selected", r.selected)
         .field("refinements", r.refinements).field("refinement", r.refinement)
         .field("crossings", r.crossings).field("crossed", r.crossed)
+        .field("scans",r.scans).field("reserved",r.reserved).field("local_checks",r.local_checks)
+        .field("windows", r.region.windows).field("equal",r.region.equal)
+        .field("different",r.region.different).field("kept",r.region.kept)
+        .field("carried",r.region.carried).field("span",r.region.span)
+        .field("changed_sites",r.region.first).field("shifted",r.region.shifted)
         .field("debit", r.debit).field("hits", r.hits).field("misses", r.misses)
         .field("work", work.used).field("remaining", balance).field("peak_bytes", peak)
         .field("elapsed_ns", clock_ns()-began).key("moves").array();
-      if (complete && !r.ternary && !r.crossed)
+      if (complete && !r.ternary && !r.crossed && !r.region.windows)
         for (size_t i = 0; i < r.count; ++i) {
           const auto& m = r.moves[i];
           j.object().field("parent", m.parent).field("stay", m.stay).field("swap", m.swap)
@@ -2490,7 +2505,8 @@ struct controller {
       j.end();
       if (!write(j)) return false;
       if (!complete || !r.offered) break;
-      if (r.literal != committed.total || r.terminal >= r.literal)
+      if (r.literal != committed.total || r.terminal > r.literal ||
+          (r.terminal == r.literal && (!r.neutral || string_view{options.construct}!="neutral")))
         return fail(err, errc::invalid_graph, pass, "constructive offer disagrees with snapshot");
       if (options.construct_retain && !prove(grammar_owner, "pre_construct")) return false;
       const auto before = committed.total;
@@ -2774,6 +2790,7 @@ struct controller {
     if (options.proof_refresh_guide) j.field("proof_refresh_guide", true);
     if (options.shared) j.field("request_work", options.request_work).field("recovery_work", options.recovery_work)
       .field("grammar_combinations", options.combinations).field("slice_jobs", options.slice_jobs);
+    if (options.paths_position) j.field("paths_after", options.paths_position);
     if (options.construct) j.field("construct", options.construct)
       .field("construct_work", options.construct_work).field("construct_passes", options.construct_passes)
       .field("construct_retain", options.construct_retain);

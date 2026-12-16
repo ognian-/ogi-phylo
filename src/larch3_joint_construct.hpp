@@ -1,6 +1,6 @@
 #pragma once
 
-#include "larch3_joint_temporal.hpp"
+#include "larch3_joint_window.hpp"
 #include <ogi/io/byte_sink.hpp>
 
 namespace matsen::larch3::constructive {
@@ -11,10 +11,12 @@ struct report {
   uint64_t literal{}, start{}, sixth{}, terminal{}, offers{}, second_offers{}, ties{}, selected{};
   uint64_t count{}, hits{}, misses{}, debit{}, low{}, high{};
   uint64_t refinements{}, refinement{}, crossings{};
+  uint64_t scans{}, reserved{}, local_checks{};
+  window::report region{};
   temporal::step moves[2]{};
   const char* status{"skip"};
   const char* reason{"shape"};
-  bool offered{}, ternary{}, crossed{};
+  bool offered{}, ternary{}, crossed{}, neutral{};
 };
 
 bool valid(const char* policy) noexcept;

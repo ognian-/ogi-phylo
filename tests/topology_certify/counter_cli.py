@@ -37,6 +37,7 @@ def run(
     rounds=3,
     bank_in=None,
     bank_out=None,
+    projections=None,
     converge=False,
     memory=MEMORY,
     invalid=False,
@@ -56,6 +57,8 @@ def run(
         panels = (*panels, "--bank-out", bank_out)
     if bank_in is not None:
         panels = (*panels, "--bank-in", bank_in)
+    if projections:
+        panels = (*panels, "--projections", *map(str, projections))
     if converge:
         panels = (*panels, "--converge")
     result = subprocess.run(
@@ -291,6 +294,131 @@ def checkpoint(binary, owner):
         require(not (owner / "bad-output.bank").exists(), "published bad bank")
 
 
+def projections(binary, owner):
+    pool = owner / "projection.txt"
+    points = owner / "points.txt"
+    header = "PROJECTIONS1 12 4\n"
+    q = "Q 4 2 1 0 8 9 10 "
+    # Equality, violation, equality and an exact alias.
+    valid = header + "".join(
+        q + x + "\n" for x in ("7 1 8 1", "8 1 9 1", "7 1 9 1", "7 1 8 1")
+    )
+    pool.write_text(valid)
+    x = [int(i in {1, 2, 4, 6}) for i in range(30)]
+    points.write_text("POINTS2 1 30 " + " ".join(map(str, x)))
+
+    def search(tag, mode="combined", limit=2, base="zero.bank", **kwargs):
+        previous = pool.read_bytes() if pool.exists() else None
+        result = run(
+            binary,
+            owner,
+            tag + ".txt",
+            bank_out=tag + ".bank",
+            bank_in=base,
+            projections=(pool.name, limit, mode),
+            converge=True,
+            rounds=0,
+            **kwargs,
+        )
+        if previous is not None:
+            require(pool.read_bytes() == previous, "changed proposals")
+        if kwargs.get("invalid") or kwargs.get("stop"):
+            require(not (owner / (tag + ".bank")).exists(), "partial bank")
+        return result
+
+    direct = search("direct", "violating")
+    both = search("both")
+    for s in direct, both:
+        require(
+            s["proj_bytes"] == len(valid)
+            and s["proj_read"] == 4
+            and s["proj_unique"] == 3
+            and s["proj_violating"] == 1
+            and s["proj_tight"] == 2,
+            s,
+        )
+        require(
+            s["proj_covered"] == s["point_initial"] == s["point_eliminated"] == 1
+            and s["point_live"] == 0
+            and s["bank_rows"] == 2 + s["proj_kept"],
+            s,
+        )
+    require(direct["proj_mask"] == 2 and direct["proj_kept_tight"] == 0, direct)
+    require(both["proj_mask"] == 3 and both["proj_kept_tight"] == 1, both)
+    retained = search("retained", "combined", base="both.bank")
+    require(
+        retained["proj_unique"] == 1
+        and retained["point_stale"] == 1
+        and retained["proj_kept"] == 0,
+        retained,
+    )
+    require(
+        (owner / "retained.bank").read_bytes() == (owner / "both.bank").read_bytes(),
+        "added stale rows",
+    )
+    force = search("force", "all", base="both.bank")
+    require(
+        force["proj_unique"] == force["proj_kept"] == 1 and force["proj_mask"] == 4,
+        force,
+    )
+    first = search("first-import", "all", limit=1, base=None)
+    require(first["proj_mask"] == 1 and first["point_live"] == 1, first)
+    # No selected recommendation, even on a tight point, bypasses checking.
+    search("no-mode", "missing", invalid=True)
+    for cap in (0, 65537):
+        search("no-limit", limit=cap, invalid=True)
+    run(
+        binary, owner, "bad-target.txt", projections=(pool.name, 1, "all"), invalid=True
+    )
+    for wrong in (
+        "",
+        "PROJECTIONS1 12 0",
+        "PROJECTIONS1 12 65537",
+        valid + "garbage",
+        valid[:-3],
+        valid.replace("12 4", "13 4"),
+        valid.replace("Q 4", "Q 8"),
+        valid.replace("0 8 9", "0 8 8"),
+        valid.replace("0 8 9", "0 8 7"),
+        valid.replace("8 9 10", "8 9 99"),
+        valid.replace("7 1 8 1", "7 0 8 1"),
+        valid.replace("7 1 8 1", "7 1 7 1"),
+        valid.replace("7 1 9 1", "7 1 9 65536"),
+        valid.replace("7 1 9 1", "7 1 13 1"),
+        # Only the last, unselected, duplicate entry has a forged debit.
+        valid[: valid.rindex("Q")]
+        + valid[valid.rindex("Q") :].replace("2 1 0", "2 2 0"),
+    ):
+        pool.write_text(wrong)
+        search("tamper", "all", limit=1, invalid=True)
+    pool.unlink()
+    search("missing", invalid=True)
+    pool.write_text(valid.replace("Q 4 2 1", "Q 4 2 0"))
+    free = search("automatic")
+    require(
+        free["proj_mask"] == both["proj_mask"]
+        and (owner / "automatic.bank").read_bytes()
+        == (owner / "both.bank").read_bytes(),
+        free,
+    )
+    search("limited-import", work=free["intake_work"] + 500, stop="work_limit")
+    # Recover all 12 incompatible pairs without their four rounded cuts.
+    rows = []
+    for line in (owner / "pass-3.bank").read_text().splitlines():
+        if line.startswith("P 4 4 6 "):
+            parts = line.split()
+            rows.append("Q 4 2 1 " + " ".join(parts[5:12:2] + parts[12:]))
+    require(len(rows) == 12, "triangle fixture changed")
+    pool.write_text("PROJECTIONS1 12 12\n" + "\n".join(rows))
+    publication = search("pooled", "all", limit=12)
+    require(
+        publication["published"]
+        and publication["lower"] >= 18
+        and publication["proj_kept"] == 12,
+        publication,
+    )
+
+
 def check(binary, owner):
     conflict_triangles(binary, owner)
     hints = owner / "points.txt"
@@ -335,6 +463,7 @@ def check(binary, owner):
     low = run(binary, owner, "all-low.txt")
     require(low["point_count"] == low["point_covered"] == 64, low)
     checkpoint(binary, owner)
+    projections(binary, owner)
     malformed(binary, owner)
     (owner / "witness.pb").write_bytes((owner / "source.pb").read_bytes())
     invoke(

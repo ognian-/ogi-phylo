@@ -4,23 +4,10 @@
 #include "topology_certify_wide.hpp"
 
 #include <ogi/io/owned_readonly_file.hpp>
-#include <ogi/parse_decimal_u64.hpp>
 
 namespace matsen::larch3::topology_receipt_detail {
 namespace {
 constexpr size_t byte_limit = 64U << 20;
-struct tokens {
-  ogi::string_view text;
-  size_t offset{};
-  static bool space(char c) noexcept { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
-  ogi::string_view next() noexcept {
-    while (offset < text.size() && space(text[offset])) ++offset;
-    const auto first = offset;
-    while (offset < text.size() && !space(text[offset])) ++offset;
-    return {text.data() + first, offset - first};
-  }
-  bool number(uint64_t& v) noexcept { return ogi::parse_decimal_u64(next(), v); }
-};
 } // namespace
 
 bool counter_points::load(const char* path, size_t columns, topology_bound_meter& work, error& err) noexcept {
@@ -41,7 +28,7 @@ bool counter_points::parse(ogi::string_view text, size_t columns, topology_bound
   for (auto& h : hits) h = 0;
   if (!bytes || bytes > byte_limit) return fail(err, errc::malformed, 0, "invalid point file size");
   if (!work.take(bytes * 2)) return false;
-  tokens r{text};
+  counter_tokens r{text};
   uint64_t n{}, width{};
   const auto tag = r.next();
   full = tag == "POINTS2";
