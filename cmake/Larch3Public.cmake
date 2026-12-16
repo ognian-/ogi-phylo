@@ -152,6 +152,7 @@ add_library(larch3_core STATIC
   src/topology_certify_hybrid_dp.cpp
   src/topology_certify_widen.cpp
   src/topology_certify_repack.cpp
+  src/topology_certify_active.cpp
   src/topology_certify_wide_cuts.cpp
   src/topology_certify_shells.cpp
   src/topology_certify_shell_groups.cpp
@@ -209,6 +210,7 @@ add_library(larch3_runtime STATIC
   src/topology_certify_diversity.cpp
   src/topology_certify_archive.cpp
   src/topology_certify_growth.cpp
+  src/topology_certify_retention.cpp
   src/topology_certify_spread.cpp
   src/larch3_joint_portfolio.cpp
   src/larch3_joint_menu.cpp
@@ -347,14 +349,14 @@ if(BUILD_TESTING)
   target_link_libraries(test_topology_bound PRIVATE larch3_core)
   add_test(NAME TopologyBound_Oracle COMMAND test_topology_bound)
   foreach(proof IN ITEMS arrangement_cuts arrangements backbone complement congruence connector multiblock near_floor network
-                        hybrid_dp hybrid_math hybrid_rows shape_prices widen wide_cuts repack carry one_spend pivot refinement reprice shells shell_groups structure surplus weighted)
+                        hybrid_dp hybrid_math hybrid_rows shape_prices widen wide_cuts repack carry active one_spend pivot refinement reprice shells shell_groups structure surplus weighted)
     add_executable(test_topology_certify_${proof} tests/topology_certify/${proof}.cpp)
     target_link_libraries(test_topology_certify_${proof} PRIVATE larch3_core)
     add_test(NAME TopologyCertify_${proof} COMMAND test_topology_certify_${proof})
   endforeach()
   foreach(component IN ITEMS joint_profile joint_guidance joint_condition joint_recover joint_request
                               joint_contacts coverage shape shape_verify quartet_prices shape_search
-                              conflicts spread portfolio temporal five window counter bridge)
+                              conflicts spread portfolio temporal five window counter bridge probe)
     add_executable(test_${component} tests/topology_certify/${component}.cpp)
     target_link_libraries(test_${component} PRIVATE larch3_runtime)
     add_test(NAME TopologyCertify_${component} COMMAND test_${component})
@@ -400,7 +402,7 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_ModularCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/modular_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_ModularCLI PROPERTIES TIMEOUT 120)
-    foreach(feature IN ITEMS Archive Carry Growth Parity)
+    foreach(feature IN ITEMS Archive Carry Growth Parity Retention Connector)
       string(TOLOWER "${feature}" feature_lower)
       add_test(NAME TopologyCertify_${feature}CLI COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/${feature_lower}_cli.py" "$<TARGET_FILE:larch3>")

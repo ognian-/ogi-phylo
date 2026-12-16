@@ -76,7 +76,7 @@ struct widening {
   error err{};
   topology_receipt_verification prior{}, checked{};
   uint64_t intake{}, discovery{}, replay{}, writing{};
-  bool published{}, bank_published{}, archive_published{};
+  bool published{}, bank_published{}, archive_published{}, compact_published{};
 
   bool run(char** argv, const char* witness_path) noexcept {
     graph source{}, tree{};
@@ -120,8 +120,11 @@ struct widening {
     bank_published = publish(job.bank_out, job.checkpoint, work, err);
     if (bank_published && job.archive_out)
       archive_published = publish(job.archive_out, job.archive_history, work, err);
+    const bool ready = bank_published && (!job.archive_out || archive_published);
+    if (ready && job.compact_out)
+      compact_published = publish(job.compact_out, job.compact_index, work, err);
     writing += work.used - start;
-    return bank_published && (!job.archive_out || archive_published);
+    return ready && (!job.compact_out || compact_published);
   }
 
   bool limited() const noexcept {
@@ -224,6 +227,30 @@ struct widening {
          !field("archive_priced", j.archive_priced) || !field("archive_kept", j.archive_kept) ||
          !field("archive_history_bytes", j.archive_history.size()) || !field("archive_work", j.archive_work) ||
          !field("archive_published", archive_published))) return false;
+    if (j.connectors &&
+        (!field("probe_connectors", j.probe_connectors) || !field("connector_probes", j.connector_probes) ||
+         !field("connector_scans", j.connector_scans) || !field("connector_raised", j.connector_raised) ||
+         !field("connector_extra", j.connector_extra) || !field("connector_cuts", j.connector_cuts)))
+      return false;
+    if (j.compact_out) {
+      const counter active[]{{"compact_bytes", j.compact_bytes},
+                             {"compact_published", compact_published},
+                             {"compact_loaded", j.compact_loaded},
+                             {"compact_kept", j.compact_kept},
+                             {"compact_paid", j.compact_paid},
+                             {"compact_basics", j.compact_basics},
+                             {"compact_dependencies", j.compact_dependencies},
+                             {"compact_forced", j.compact_forced},
+                             {"compact_exact", j.compact_exact},
+                             {"compact_hits", j.compact_hits},
+                             {"reactivate", j.reactivate},
+                             {"compact_priced", j.compact_priced},
+                             {"compact_restored", j.compact_restored},
+                             {"active_rows", j.active_rows},
+                             {"compact_work", j.compact_work}};
+      for (const auto& stat : active)
+        if (!field(stat.name, stat.value)) return false;
+    }
     if (j.exchange_passes &&
         (!field("exchange_passes", j.exchange_passes) || !field("exchange_limit", j.exchange_limit) ||
          !field("exchange_scans", j.exchange_scans) || !field("exchange_starts", j.exchange_starts) ||
@@ -312,8 +339,9 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   uint64_t diversity_passes{}, diversity_width{}, diversity_starts{};
   uint64_t projection_limit{}, target_n{}, target_d{};
   projection_mode mode{};
-  bool converge{}, carry{}, devex{};
-  const char *archive{}, *archive_out{};
+  bool converge{}, carry{}, devex{}, connectors{};
+  const char *archive{}, *archive_out{}, *compact_in{}, *compact_out{};
+  uint64_t reactivate{}, probe_connectors{};
   uint64_t archive_limit{}, pivot_override{}, parity_passes{}, parity_limit{};
   uint64_t exchange_passes{}, exchange_limit{};
   uint64_t growth_passes{}, growth_width{}, growth_limit{}, growth_seed{};
@@ -337,6 +365,29 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
     }
     if (argc >= 13 && ogi::string_view{argv[argc-1]} == "--carry") {
       carry = true;
+      --argc;
+    }
+    if (argc >= 14 && ogi::string_view{argv[argc-2]} == "--reactivate") {
+      if (!positive(argv[argc-1], reactivate) || reactivate > 65536)
+        return invalid(diagnostics, "expected --reactivate LIMIT in 1..65536");
+      argc -= 2;
+    }
+    if (argc >= 14 && ogi::string_view{argv[argc-2]} == "--compact-in") {
+      compact_in = argv[argc-1];
+      argc -= 2;
+    }
+    if (argc >= 14 && ogi::string_view{argv[argc-2]} == "--compact-out") {
+      compact_out = argv[argc-1];
+      carry = true;
+      argc -= 2;
+    }
+    if (argc >= 14 && ogi::string_view{argv[argc-2]} == "--probe-connectors") {
+      if (!positive(argv[argc-1], probe_connectors) || probe_connectors > 1000000)
+        return invalid(diagnostics, "expected --probe-connectors LIMIT in 1..1000000");
+      argc -= 2;
+    }
+    if (argc >= 13 && ogi::string_view{argv[argc-1]} == "--connectors") {
+      connectors = true;
       --argc;
     }
     if (argc >= 15 && ogi::string_view{argv[argc-3]} == "--exchange-growth") {
@@ -426,10 +477,19 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
     if (archive_out && (!archive || !*archive_out || ogi::string_view{archive_out} == argv[5] ||
                         (bank_out && ogi::string_view{archive_out} == bank_out)))
       return invalid(diagnostics, "expected --archive FILE LIMIT before a separate --archive-out FILE");
+    if (probe_connectors && (!connectors || !exchange_passes))
+      return invalid(diagnostics, "--probe-connectors requires --exchange-growth and --connectors");
+    if ((compact_in && (!*compact_in || !bank_in)) || ((compact_in || reactivate) && !compact_out) ||
+        (compact_out && (!*compact_out || !bank_out || ogi::string_view{compact_out} == bank_out ||
+                         ogi::string_view{compact_out} == argv[5] ||
+                         (archive_out && ogi::string_view{compact_out} == archive_out) ||
+                         (compact_in && ogi::string_view{compact_out} == compact_in) ||
+                         (bank_in && ogi::string_view{compact_out} == bank_in))))
+      return invalid(diagnostics, "expected separate --compact-out FILE [--compact-in FILE] [--reactivate LIMIT] with matching bank files");
     if (target_d && !projections)
       return invalid(diagnostics, "--target requires --projections FILE LIMIT MODE");
     const bool need_bank = mod_passes || parity_passes || separation_passes || diversity_passes ||
-                           archive || growth_passes || exchange_passes || carry || devex || pivot_override;
+                           archive || growth_passes || exchange_passes || carry || devex || pivot_override || connectors;
     if ((warm && (!*warm || !bank_out)) || (need_bank && !bank_out) ||
         (rounded && (!*rounded || !bank_out)) || (projections && !bank_out) ||
         (bank_in && (!*bank_in || !bank_out)) ||
@@ -465,6 +525,11 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   task.job.conflicts = conflicts;
   task.job.point_path = points;
   task.job.pivot_override = pivot_override;
+  task.job.connectors = connectors;
+  task.job.probe_connectors = probe_connectors;
+  task.job.compact_in = compact_in;
+  task.job.compact_out = compact_out;
+  task.job.reactivate = reactivate;
   task.job.carry = carry;
   task.job.devex = devex;
   task.job.archive_path = archive;

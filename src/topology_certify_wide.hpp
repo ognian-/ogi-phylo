@@ -63,8 +63,17 @@ struct wide_job {
   uint64_t exchange_offered{}, exchange_kept{}, exchange_work{};
   uint64_t growth_passes{}, growth_width{}, growth_limit{}, growth_seed{}, growth_scans{};
   uint64_t growth_patterns{}, growth_starts{}, growth_offered{}, growth_kept{};
+  bool connectors{};
+  uint64_t probe_connectors{}, connector_probes{};
+  uint64_t connector_scans{}, connector_raised{}, connector_extra{}, connector_cuts{};
+  const char* compact_in{};
+  const char* compact_out{};
+  buffer<uint8_t> compact_index;
+  uint64_t reactivate{}, compact_bytes{}, compact_loaded{}, compact_paid{}, compact_basics{};
+  uint64_t compact_dependencies{}, compact_exact{}, compact_hits{}, compact_priced{}, compact_restored{};
+  uint64_t compact_kept{}, active_rows{}, compact_work{}, compact_forced{};
   explicit wide_job(memory_budget& m) noexcept
-      : candidate{m, true}, checkpoint{m, true}, archive_history{m, true} {}
+      : candidate{m, true}, checkpoint{m, true}, archive_history{m, true}, compact_index{m, true} {}
 };
 
 // Replay the source before exposing its premise banks to discovery. Candidate

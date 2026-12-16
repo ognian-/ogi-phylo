@@ -1161,7 +1161,9 @@ the following options in order just before `--points FILE`.
 [--rounded FILE] [--warm FILE] [--modular PASSES LIMIT] [--parity PASSES LIMIT]
 [--separate-projections PASSES LIMIT] [--diversity PASSES WIDTH STARTS]
 [--archive FILE LIMIT [--archive-out FILE]] [--growth PASSES WIDTH STARTS SEED]
-[--exchange-growth PASSES LIMIT] [--carry] [--devex] [--pivots COUNT] [--converge]
+[--exchange-growth PASSES LIMIT] [--connectors [--probe-connectors LIMIT]]
+[--compact-out FILE [--compact-in FILE] [--reactivate LIMIT]]
+[--carry] [--devex] [--pivots COUNT] [--converge]
 ```
 
 Use a fresh bank path separate from the proof output. With bank export,
@@ -1269,7 +1271,7 @@ They require bank export and share the work and memory limits.
   later discoveries.
 * `--exchange-growth` takes 1–16 passes of up to 65,536 new proposals
   each. It searches extensions and single-site substitutions of paid
-  all-terminal `P 5` rows. Combine it with a checkpoint containing
+  all-terminal `P 5` or `P 6` rows. Combine it with a checkpoint containing
   those rows, or allow multiple passes alongside growth so later fits
   have positive-weight supports to search.
 
@@ -1279,7 +1281,7 @@ limits apply. Each widening step checks these vectors against the bank
 and excludes stale points from pricing. Inspect `point_initial`,
 `point_live` and `point_eliminated` to decide when to regenerate them.
 `--converge` continues pricing the warm support while it improves, then
-opens the full bank. It raises the numerical pivot cap per solve from
+opens all rows of the current solve. It raises the numerical pivot cap per solve from
 4,096 to 16,384. Work, time and memory limits still apply. Convergence
 alone supplies no certificate. Only a checked rational packing and
 its verified integer bound count.
@@ -1291,6 +1293,66 @@ and rejected transfers. A `BANK1` file retains the recipes across
 invocations. Use `--warm` for a separate checked restart. `--devex`
 enables a pivot rule that estimates squared edge lengths. `--pivots`
 overrides the per-fit cap with 1–131,072. All three are opt-in.
+
+**Strengthen all-terminal projections.** With `--connectors`, Larch3
+prices the observed genotypes in the unit Hamming graph. It combines
+the contact-cover lower bound on missing genotypes with the component
+distance bound, taking the larger floor. Each stronger `P 5` becomes a
+`P 6` row with the same site labels and the increased debit. An imported
+bank must first reproduce its original bytes. The affected rounded cuts
+keep their multipliers and receive updated right-hand sides. Inspect
+`connector_scans`, `connector_raised`, `connector_extra` and
+`connector_cuts`. These counts describe the bank. Only selected charges
+can raise the proof. A bank with `P 6` requires a reader supporting that
+recipe. A published receipt uses ordinary v5 weighted projections.
+
+With both `--exchange-growth` and `--connectors`, add
+`--probe-connectors LIMIT` for 1–1,000,000 exact projection probes per
+pass. This tries single deletions and insertions on paid projections
+before the usual exchange scan. It can find valuable rows even when
+the distinct tuple count gives no excess. Both searches share the
+exchange offer cap. The work meter includes all probes, including misses.
+
+**Refit a subset while keeping the full bank.** Add `--compact-out FILE`
+to retain the latest and best paid rows, zero-mass basic decisions and
+their primitive ingredients. This enables in-process basis carry. The
+first fit uses the whole bank unless `--compact-in FILE` is supplied
+with its matching `--bank-in`. A saved index lists zero-based ordinals
+in increasing order, primitives first, tied to the SHA-256 digest of
+the full canonical bank. Each file has a 256 MiB limit.
+
+```text
+ACTIVE1 BANK_SHA256 ROWS COUNT
+A ORDINAL
+```
+
+All prior recipes stay in `BANK1`. Each new batch starts active. On
+import, every `POINTS2` survivor of the indexed rows is tested against
+every dormant row, restoring all exclusions and their dependencies.
+`POINTS1` lacks the auxiliary coordinates for this test. Both modes
+can use `--reactivate LIMIT` to reprice dormant rows after each main fit,
+restore up to 1–65,536 fractional violations and run at most one extra
+fit before pruning. Omit this option to disable fractional restoration.
+Convergence applies to the fitted subset. A full-bank solve can still
+recover a stronger packing.
+
+`compact_loaded` and `compact_kept` give input and output counts.
+`active_rows` sums row counts over all fits. `compact_exact` counts rows
+recovered by integer checking and `compact_hits` counts excluded survivors.
+`compact_priced` and `compact_restored` count fractional violations and
+restorations over the run. `compact_work` is part of discovery work.
+The full bank, optional margins, active index and receipt publish
+individually to fresh paths in that order. Check `compact_published`
+separately. Only the receipt is required for verification.
+
+```sh
+build/larch3 joint --widen-counter source.pb prior.txt improved.txt \
+  16 24000 0 300000000000 4294967296 1200000 \
+  --bank-out next.bank --bank-in previous.bank \
+  --exchange-growth 8 1024 --connectors --probe-connectors 12000 \
+  --compact-out next.active --compact-in previous.active --reactivate 256 \
+  --devex --pivots 65536 --converge --points points.txt
+```
 
 **Recover dormant all-terminal projections.** Supply `--archive FILE LIMIT`
 to scan one regular file of up to 64 MiB after the first fit. Include

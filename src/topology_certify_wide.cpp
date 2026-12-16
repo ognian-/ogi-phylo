@@ -1,4 +1,5 @@
 #include "topology_certify_wide.hpp"
+#include "topology_certify_active.hpp"
 #include "topology_certify_archive.hpp"
 #include "topology_certify_growth.hpp"
 #include "topology_certify_bridge.hpp"
@@ -8,6 +9,7 @@
 #include "topology_certify_hybrid_dp.hpp"
 #include "topology_certify_repack.hpp"
 #include "topology_certify_restart.hpp"
+#include "topology_certify_retention.hpp"
 #include "topology_certify_round.hpp"
 #include "topology_certify_shape_search.hpp"
 #include "topology_certify_spread.hpp"
@@ -46,6 +48,9 @@ struct search {
   counter_points points{memory};
   hybrid_carry carry{memory};
   buffer<hybrid_basis_index> binding{memory, true};
+  buffer<uint8_t> keep{memory, true};
+  buffer<uint64_t> upgrades{memory, true};
+  size_t kept_primitives{};
   uint64_t lower{}, extra{};
 
   bool initialize(const frame& proof, const claim& old) noexcept {
@@ -74,6 +79,45 @@ struct search {
     return shift(rows.selection, previous, rows.primitives.size() - previous, work, err);
   }
 
+  // The charged coordinates never change. Delay any amendment to an
+  // imported row until the entire original BANK1 has replayed bytewise.
+  bool strengthen(hybrid_bank& bank, size_t built) noexcept {
+    if (!work.take(upgrades.size())) return false;
+    bool changed{};
+    for (size_t j = 0; j < upgrades.size(); ++j) {
+      const auto debit = upgrades[j];
+      if (!debit) continue;
+      auto& p = rows.primitives[built + j];
+      ++job.connector_scans;
+      if (debit <= p.index) continue;
+      job.connector_extra += debit - p.index;
+      ++job.connector_raised;
+      p.kind = hybrid_kind::connector;
+      p.index = bank.rows[built + j].rhs = debit;
+      changed = true;
+    }
+    // Existing cuts use only earlier primitives. Only the initial
+    // checkpoint can have cuts depending on a row just upgraded.
+    if (!changed || built) return true;
+    for (size_t i = 0; i < rows.cuts.size(); ++i) {
+      const auto& cut = rows.cuts[i];
+      if (!work.take(cut.count + 1)) return false;
+      __uint128_t sum{};
+      for (size_t j = 0; j < cut.count; ++j) {
+        const auto term = rows.inputs[cut.first + j];
+        if (term.row >= rows.primitives.size() ||
+            __builtin_add_overflow(sum, __uint128_t(term.multiplier) * bank.rows[term.row].rhs, &sum))
+          return fail(err, errc::overflow, i, "connector cut sum overflow");
+      }
+      const auto rhs = sum / cut.divisor + __uint128_t(sum % cut.divisor != 0);
+      if (rhs > UINT64_MAX) return fail(err, errc::overflow, i, "connector cut debit overflow");
+      auto& prior = bank.rows[rows.primitives.size() + i].rhs;
+      if (prior != rhs) ++job.connector_cuts;
+      prior = uint64_t(rhs);
+    }
+    return true;
+  }
+
   // The graph and both premise banks are immutable for this search. Only
   // materialize the new slice. A cut retains its old coefficient span and
   // references only primitives already present when it was first checked.
@@ -87,7 +131,8 @@ struct search {
     if (n != built) {
       hybrid_bank fresh{memory};
       if (!build_hybrid_rows(input, structure, weights, rows.primitives.data() + built, n - built,
-                             rows.labels.data(), rows.labels.size(), memory, work, fresh, err))
+                             rows.labels.data(), rows.labels.size(), memory, work, fresh, err,
+                             job.connectors ? &upgrades : nullptr))
         return false;
       if (!built)
         bank = static_cast<hybrid_bank&&>(fresh);
@@ -107,6 +152,7 @@ struct search {
         for (const auto& cell : fresh.coefficients)
           if (!bank.coefficients.push(cell, err)) return false;
       }
+      if (built && job.connectors && !strengthen(bank, built)) return false;
     }
     for (size_t i = cuts; i < rows.cuts.size(); ++i) {
       const auto& cut = rows.cuts[i];
@@ -153,12 +199,14 @@ struct search {
     for (size_t i = 0; i < cap / 2; ++i) {
       if (!work.take()) return false;
       auto p = i < n ? rows.primitives[i] : proposals[i - n];
-      if (p.kind != kind) continue;
+      const bool all_tips = job.connectors && kind == hybrid_kind::diversity;
+      if (all_tips ? !is_projection(p.kind) : p.kind != kind) continue;
       const auto& source = i < n ? rows.labels : terms;
       if (!p.count || p.first > source.size() || p.count > source.size() - p.first)
         return fail(err, errc::invalid_graph, i, "invalid widening proposal extent");
       const auto* labels = source.data() + p.first;
-      uint64_t hash = p.index;
+      // A connector row may dominate the same tuple projection.
+      uint64_t hash = all_tips ? 0 : p.index;
       if (!work.take(p.count)) return false;
       for (size_t j = 0; j < p.count; ++j)
         hash = ((hash * 1000003 + labels[j].block) * 1000033) ^ labels[j].tip;
@@ -166,7 +214,7 @@ struct search {
       while (seen[k]) {
         if (!work.take()) return false;
         const auto& other = rows.primitives[seen[k] - 1];
-        if (p.index == other.index && p.count == other.count) {
+        if ((p.index == other.index || (all_tips && p.index < other.index)) && p.count == other.count) {
           size_t j = 0;
           while (j < p.count) {
             if (!work.take()) return false;
@@ -335,12 +383,52 @@ struct search {
     return true;
   }
 
-  bool refit(const hybrid_bank& bank, hybrid_repack& opt) noexcept {
+  // Keep the full replayable bank and its ordinals. Only the simplex
+  // sees a restricted matrix. Insertions shift old cuts to the right.
+  bool expand_keep() noexcept {
+    const auto n = rows.primitives.size(), cuts = rows.cuts.size();
+    if (kept_primitives > n || kept_primitives > keep.size() ||
+        keep.size() - kept_primitives > cuts || n > SIZE_MAX - cuts)
+      return fail(err, errc::invalid_graph, n, "invalid active bank growth");
+    if (n + cuts == keep.size()) return true;
+    const auto old_cuts = keep.size() - kept_primitives;
+    if (!work.take(keep.size()) || !work.take(n + cuts) || !keep.resize(n + cuts, err)) return false;
+    for (size_t i = old_cuts; i; --i) keep[n + i - 1] = keep[kept_primitives + i - 1];
+    for (size_t i = kept_primitives; i < n; ++i) keep[i] = 1;
+    for (size_t i = old_cuts; i < cuts; ++i) keep[n + i] = 1;
+    kept_primitives = n;
+    return true;
+  }
+
+  bool prepare_active() noexcept {
+    if (!expand_keep()) return false;
+    // A restart may require rows outside the advisory index, including
+    // cut ingredients. Never elide the supplied basis or warm selection.
+    const auto protect = [&](size_t i) noexcept {
+      if (!work.take()) return false;
+      if (i >= keep.size()) return fail(err, errc::malformed, i, "invalid active restart");
+      if (!keep[i]) {
+        ++job.compact_forced;
+        keep[i] = 1;
+      }
+      return true;
+    };
+    for (const auto& k : binding)
+      if (!protect(k.row)) return false;
+    for (const auto& p : rows.selection)
+      if (!protect(p.row)) return false;
+    return close_retention(rows, keep, job, work, err);
+  }
+
+  bool fit_once(const hybrid_bank& bank, hybrid_repack& opt) noexcept {
     job.primitives = rows.primitives.size();
-    const bool solved = repack_hybrid(bank, memory, work, opt, err,
-                                      {rows.selection.data(), rows.selection.size()}, job.pivot_limit(),
-                                      nullptr, job.converge, binding.empty() ? nullptr : &binding,
-                                      job.carry ? &carry : nullptr, rows.primitives.size(), job.devex);
+    const topology_weight_slate_view warm{rows.selection.data(), rows.selection.size()};
+    const auto* keys = binding.empty() ? nullptr : &binding;
+    const bool solved = job.compact_out
+        ? repack_active(bank, memory, work, opt, err, warm, job.pivot_limit(), job.converge, keys,
+                        &carry, job.primitives, job.devex, keep, &job.compact_forced, &job.compact_work)
+        : repack_hybrid(bank, memory, work, opt, err, warm, job.pivot_limit(), nullptr, job.converge,
+                        keys, job.carry ? &carry : nullptr, job.primitives, job.devex);
     job.carry_restores = carry.restores;
     job.carry_fallbacks = carry.fallbacks;
     job.carry_basics = carry.basics;
@@ -351,6 +439,11 @@ struct search {
       job.warm_restarted = opt.restarted;
       binding.clear();
     }
+    if (job.compact_out) {
+      if (!work.take(keep.size())) return false;
+      job.compact_work += keep.size();
+      for (auto v : keep) job.active_rows += v;
+    }
     ++job.solves;
     job.iterations += opt.iterations;
     job.pivots += opt.pivots;
@@ -358,6 +451,30 @@ struct search {
     rows.selection = static_cast<buffer<topology_weight_selection>&&>(opt.selected);
     job.pack_n = job.pack_d = job.pack_extra = job.pack_prime = 0;
     return !opt.available || consider(bank, opt.packing);
+  }
+
+  bool refit(const hybrid_bank& bank, hybrid_repack& opt) noexcept {
+    if (!job.compact_out) return fit_once(bank, opt);
+    auto start = work.used;
+    if (!prepare_active()) return false;
+    job.compact_work += work.used - start;
+    if (!fit_once(bank, opt)) return false;
+    // Price dormant rows against the actual working set before pruning it.
+    // Bound the extra solves to one per batch, even on a degenerate face.
+    if (job.reactivate) {
+      start = work.used;
+      const auto before = job.compact_restored;
+      if (!restore_rows(bank, rows, points, &opt, keep, job, memory, work, err)) return false;
+      job.compact_work += work.used - start;
+      if (job.compact_restored != before) {
+        opt = hybrid_repack{memory};
+        if (!fit_once(bank, opt)) return false;
+      }
+    }
+    start = work.used;
+    if (!retain_rows(rows, carry, best, keep, job, work, err)) return false;
+    job.compact_work += work.used - start;
+    return true;
   }
 
   bool challenger(uint64_t pass, buffer<double>& point) noexcept {
@@ -395,7 +512,9 @@ struct search {
     wide_recipe batch{memory};
     growth_report report{};
     if (!exchange_growth(input, opt.dual.data(), opt.dual.size(), rows, job.exchange_scans,
-                         job.exchange_limit, memory, work, batch, report, err)) return false;
+                         job.exchange_limit, memory, work, batch, report, err, job.probe_connectors))
+      return false;
+    job.connector_probes += report.connector_probes;
     ++job.exchange_scans;
     job.exchange_starts += report.starts;
     job.exchange_patterns += report.patterns;
@@ -514,6 +633,17 @@ struct search {
       hybrid_repack opt{memory};
       if (!extend_bank(bank, built)) return false;
       if (!pass && job.bank_in && !snapshot_counter(bank, rows, job, work, err)) return false;
+      if (!pass && job.compact_in) {
+        const auto start = work.used;
+        if (!expand_keep() || !load_retention(job, keep, work, err)) return false;
+        job.compact_work += work.used - start;
+      }
+      if (!pass && job.connectors && !strengthen(bank, 0)) return false;
+      if (!pass && job.compact_in) {
+        const auto start = work.used;
+        if (!restore_rows(bank, rows, points, nullptr, keep, job, memory, work, err)) return false;
+        job.compact_work += work.used - start;
+      }
       if (!points.filter(bank, job, pass == 0, work, err)) return false;
       if (!pass && job.projection_path) {
         const auto n = rows.primitives.size();
@@ -550,6 +680,12 @@ struct search {
       if (before == rows.cuts.size() && job.primitives == rows.primitives.size()) break;
     }
     if (job.bank_out && !snapshot_counter(bank, rows, job, work, err)) return false;
+    if (job.compact_out) {
+      const auto start = work.used;
+      if (!save_retention(job, keep, work, err) || !work.take(keep.size())) return false;
+      for (auto v : keep) job.compact_kept += v;
+      job.compact_work += work.used - start;
+    }
     // A changed packing on the same integer endpoint buys no certificate
     // gain. Keep the prior file exactly as supplied in conflict mode.
     if (best.empty() || (job.conflicts && lower <= old.lower)) return true;

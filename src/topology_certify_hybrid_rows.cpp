@@ -112,7 +112,7 @@ struct row_builder {
   buffer<genotype> tips{memory, true};
 
   bool diversity(const hybrid_label* labels, size_t count, uint64_t debit,
-                 hybrid_inequality& row) noexcept {
+                 hybrid_inequality& row, bool strong, uint64_t* upgrade) noexcept {
     uint64_t sites[topology_block_sites_max]{}, base{};
     if (!debit || count < 2 || count > topology_block_sites_max)
       return fail(err,errc::malformed,count,"invalid diversity projection");
@@ -130,8 +130,17 @@ struct row_builder {
     }
     topology_counted_block computed{memory};
     if (!count_topology_block(input,sites,count,memory,work,computed,err)) return false;
-    if (computed.rows.size()<=base || debit>computed.rows.size()-1-base)
-      return fail(err,errc::malformed,debit,"diversity debit exceeds distinct tuple count");
+    const auto distinct = computed.rows.size() - 1;
+    if (!strong && (distinct <= base || debit > distinct - base))
+      return fail(err, errc::malformed, debit, "diversity debit exceeds distinct tuple count");
+    if (strong || upgrade) {
+      uint64_t metric{};
+      if (!topology_structure_detail::metric_floor(computed, count, memory, work, metric, err)) return false;
+      const auto floor = metric > computed.lower ? metric : computed.lower;
+      if (floor <= base || debit > floor - base)
+        return fail(err, errc::malformed, debit, "connector debit exceeds verified projection floor");
+      if (upgrade) *upgrade = floor - base;
+    }
     row.rhs=debit;
     return true;
   }
@@ -404,18 +413,20 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
                        const topology_weighted_bank& weights, const hybrid_primitive* terms,
                        size_t count, const hybrid_label* labels, size_t label_count,
                        memory_budget& memory, topology_bound_meter& work,
-                       hybrid_bank& out, error& err) noexcept {
+                       hybrid_bank& out, error& err, buffer<uint64_t>* upgrades) noexcept {
   out = hybrid_bank{memory};
   if (!count || !terms || (label_count && !labels) || input.leaves >= SIZE_MAX)
     return fail(err, errc::malformed, count, "invalid hybrid premise extent");
   hybrid_bank built{memory};
+  if (upgrades && (!work.take(count) || !upgrades->resize(count, err))) return false;
   row_builder builder{input, structure, weights, memory, work, err, built};
   if (!builder.prepare() || !built.rows.reserve(count, err)) return false;
   for (size_t i = 0; i < count; ++i) {
     if (!work.take()) return false;
+    if (upgrades) (*upgrades)[i] = 0;
     const auto& term = terms[i];
     if (term.kind != hybrid_kind::incidence && term.kind != hybrid_kind::shape &&
-        term.kind != hybrid_kind::diversity && (term.first || term.count))
+        !is_projection(term.kind) && (term.first || term.count))
       return fail(err, errc::malformed, i, "unexpected labels for hybrid premise");
     hybrid_inequality row{};
     row.first = built.coefficients.size();
@@ -429,10 +440,14 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
       case hybrid_kind::bridge:
         if (!builder.bridge(term.index, row)) return false;
         break;
+      case hybrid_kind::connector:
       case hybrid_kind::diversity:
         if (!term.count || term.first > label_count || term.count > label_count - term.first)
           return fail(err, errc::malformed, i, "invalid diversity label range");
-        if (!builder.diversity(labels + term.first, term.count, term.index, row)) return false;
+        if (!builder.diversity(labels + term.first, term.count, term.index, row,
+                               term.kind == hybrid_kind::connector,
+                               upgrades && term.kind == hybrid_kind::diversity ? &(*upgrades)[i] : nullptr))
+          return false;
         break;
       case hybrid_kind::shape:
         if (!term.count || term.first > label_count || term.count > label_count - term.first)

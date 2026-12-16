@@ -9,7 +9,7 @@ namespace {
 struct column {
   size_t first{}, count{}, stamp{}, group{SIZE_MAX}, next{SIZE_MAX};
   uint64_t hash{};
-  bool positive{};
+  bool positive{}, pinned{};
 };
 struct constraint {
   size_t representative{}, copies{}, basic{}, position{SIZE_MAX};
@@ -106,18 +106,27 @@ struct simplex {
 
   // Identical constraints share a slack. Only the exact ordered signature
   // authorizes a merge. All-nonpositive columns cannot bind x >= 0.
-  bool compress() noexcept {
+  bool compress(const buffer<hybrid_basis_index>* pins) noexcept {
+    // Removing decisions can make an old capacity representative
+    // redundant or identical to another one. Keep each basis slot
+    // distinct, including reentered slacks. Other copies still merge.
+    if (pins) {
+      if (!work.take(pins->size())) return false;
+      for (const auto& k : *pins)
+        if (k.column < columns.size()) columns[k.column].pinned = true;
+    }
     buffer<size_t> heads{memory, true};
     if (!work.take(bank.columns) || !heads.resize(bank.columns, err) || !work.take(bank.columns) ||
         !constraints.reserve(bank.columns, err))
       return false;
     for (size_t i = 0; i < columns.size(); ++i) {
       auto& c = columns[i];
-      if (!c.positive) continue;
+      if (!c.positive && !c.pinned) continue;
       auto& head = heads[c.hash % columns.size()];
       for (size_t h = head; h; h = columns[h - 1].next) {
         if (!work.take()) return false;
-        const auto& other = columns[h - 1];
+        auto& other = columns[h - 1];
+        if (c.pinned && other.pinned) continue;
         if ((i < bank.sites) != (h - 1 < bank.sites) || c.hash != other.hash || c.count != other.count)
           continue;
         if (!work.take(c.count)) return false;
@@ -131,6 +140,7 @@ struct simplex {
           }
         }
         if (equal) {
+          other.pinned |= c.pinned;
           c.group = other.group;
           ++constraints[c.group].copies;
           break;
@@ -856,8 +866,9 @@ struct simplex {
 bool initial(simplex& lp, hybrid_repack& out, topology_weight_slate_view warm, size_t limit,
              bool converge, bool reserve_goal, const hybrid_target* exclude = nullptr,
              const buffer<hybrid_basis_index>* binding = nullptr,
-             hybrid_carry* carry = nullptr, size_t primitives = 0, bool use_devex = false) noexcept {
-  if (!lp.index() || !lp.compress()) return false;
+             hybrid_carry* carry = nullptr, size_t primitives = 0, bool use_devex = false,
+             const buffer<hybrid_basis_index>* pins = nullptr) noexcept {
+  if (!lp.index() || !lp.compress(pins)) return false;
   if (exclude) {
     if (!lp.work.take(exclude->end - exclude->first)) return false;
     for (size_t j = exclude->first; j < exclude->end; ++j) lp.rows[j].excluded = true;
@@ -920,7 +931,8 @@ bool price_hybrid_target(const hybrid_bank& bank, memory_budget& memory, topolog
 bool repack_hybrid(const hybrid_bank& bank, memory_budget& memory, topology_bound_meter& work,
                    hybrid_repack& result, error& err, topology_weight_slate_view warm, size_t pivot_limit,
                    buffer<double>* raw, bool converge_warm, const buffer<hybrid_basis_index>* binding,
-                   hybrid_carry* carry, size_t primitives, bool use_devex) noexcept {
+                   hybrid_carry* carry, size_t primitives, bool use_devex,
+                   const buffer<hybrid_basis_index>* pins) noexcept {
   if (raw) raw->clear();
   // The caller may warm-start in place. Keep that storage alive while
   // clearing publication on every failure, even a failed warm replay.
@@ -928,7 +940,8 @@ bool repack_hybrid(const hybrid_bank& bank, memory_budget& memory, topology_boun
   result = hybrid_repack{memory};
   hybrid_repack out{memory};
   simplex lp{bank, memory, work, err};
-  if (!initial(lp, out, warm, pivot_limit, converge_warm, false, nullptr, binding, carry, primitives, use_devex))
+  if (!initial(lp, out, warm, pivot_limit, converge_warm, false, nullptr, binding, carry, primitives,
+               use_devex, pins))
     return false;
   if (raw) {
     if (!work.take(lp.rows.size()) || !raw->resize(lp.rows.size(), err)) return false;

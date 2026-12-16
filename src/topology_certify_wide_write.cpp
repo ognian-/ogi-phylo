@@ -49,7 +49,7 @@ bool compact(const wide_recipe& recipe, buffer<retained>& map, size_t& count, to
     map[i].ordinal = count++;
     if (i >= n) continue;
     const auto& term = recipe.primitives[i];
-    if (term.kind > hybrid_kind::diversity ||
+    if (term.kind > hybrid_kind::connector ||
         ((term.kind >= hybrid_kind::incidence) && (!term.count || term.first > recipe.labels.size() ||
                                                    term.count > recipe.labels.size() - term.first)))
       return fail(err, errc::malformed, i, "invalid widened primitive");
@@ -87,7 +87,7 @@ struct emitter {
     return text(j ? "," : " terms=") && number(key) && text(":") && number(value);
   }
   bool rows(const wide_recipe& recipe, const buffer<retained>& map) noexcept {
-    constexpr const char* kinds[]{"w", "c", "b", "m", "q", "w"};
+    constexpr const char* kinds[]{"w", "c", "b", "m", "q", "w", "w"};
     const auto n = recipe.primitives.size();
     for (size_t i = 0; i < map.size(); ++i) {
       if (!work.take()) return false;
@@ -95,7 +95,7 @@ struct emitter {
       if (!info.needed) continue;
       const auto kind = i < n ? kinds[size_t(recipe.primitives[i].kind)] : "g";
       const auto index = i >= n                                                ? recipe.cuts[i - n].divisor
-                         : recipe.primitives[i].kind == hybrid_kind::diversity ? info.weight
+                         : is_projection(recipe.primitives[i].kind) ? info.weight
                                                                                : recipe.primitives[i].index;
       if (!field("topology_certify_hybrid S ordinal=", info.ordinal) || !text(" kind=") || !text(kind) ||
           !field(" index=", index) || !field(" n=", info.mass.numerator) ||
@@ -157,7 +157,7 @@ bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old
   auto weights = original;
   if (!work.take(recipe.primitives.size())) return false;
   for (size_t i = 0; i < recipe.primitives.size(); ++i)
-    if (map[i].needed && recipe.primitives[i].kind == hybrid_kind::diversity) map[i].weight = weights++;
+    if (map[i].needed && is_projection(recipe.primitives[i].kind)) map[i].weight = weights++;
   emitter out{sink, work, err};
   if (!out.text("topology_certify S")) return false;
   for (const auto& entry : h.entries) {
@@ -214,7 +214,7 @@ bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old
   if (weights != original) {
     for (size_t i = 0; i < recipe.primitives.size(); ++i) {
       const auto& p = recipe.primitives[i];
-      if (!map[i].needed || p.kind != hybrid_kind::diversity) continue;
+      if (!map[i].needed || !is_projection(p.kind)) continue;
       const auto id = map[i].weight;
       if (!out.field("topology_certify_weight_row S ordinal=", id) || !out.field(" count=", p.count) ||
           !out.field(" kind=0 left=0 right=0 witness=0 numerator=", p.index) || !out.text(" denominator=1\n"))

@@ -51,7 +51,7 @@ struct reader {
       uint64_t kind{}, index{}, count{};
       if (!tag("P") || !number(kind) || !number(index) || !number(count) || count > text.size() ||
           (kind != unsigned(hybrid_kind::incidence) && kind != unsigned(hybrid_kind::shape) &&
-           kind != unsigned(hybrid_kind::diversity)) ||
+           kind != unsigned(hybrid_kind::diversity) && kind != unsigned(hybrid_kind::connector)) ||
           !count || !add(rows.primitives, {hybrid_kind(kind), index, rows.labels.size(), size_t(count)}))
         return false;
       for (size_t j = 0; j < count; ++j) {

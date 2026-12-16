@@ -5,7 +5,11 @@
 
 namespace matsen {
 
-enum class hybrid_kind : uint8_t { weight, clause, bridge, incidence, shape, diversity };
+enum class hybrid_kind : uint8_t { weight, clause, bridge, incidence, shape, diversity, connector };
+
+constexpr bool is_projection(hybrid_kind kind) noexcept {
+  return kind == hybrid_kind::diversity || kind == hybrid_kind::connector;
+}
 
 struct hybrid_primitive {
   hybrid_kind kind{};
@@ -15,6 +19,7 @@ struct hybrid_primitive {
   // For a shared shape, index counts the named tips. The label span holds
   // (0, rank) for each tip followed by (one-based site, integer factor).
   // Diversity is a checkpoint recipe with an excess and (site,1) labels.
+  // Connector uses the same labels with a checked contact or metric floor.
   // Publish it as an ordinary weighted projection after checking.
   uint64_t index{};
   size_t first{}, count{};
@@ -29,10 +34,12 @@ struct hybrid_label {
 // The caller must have completely replayed both premise banks on input.
 // Only unconditional structural floors may be used for bridge rows.
 // Reconstruct one integer-scaled inequality per term, in supplied order.
+// Optional upgrades receives one advisory debit per input, zero for
+// non-diversity rows. The supplied debit is still checked without it.
 // Failure clears the output. Success confers no bound until packing replay.
 bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank& structure,
                        const topology_weighted_bank& weights, const hybrid_primitive* terms,
                        size_t count, const hybrid_label* labels, size_t label_count,
-                       memory_budget&, topology_bound_meter&, hybrid_bank&, error&) noexcept;
+                       memory_budget&, topology_bound_meter&, hybrid_bank&, error&, buffer<uint64_t>* upgrades = nullptr) noexcept;
 
 } // namespace matsen
