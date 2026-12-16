@@ -46,6 +46,8 @@ def discovery(
     memory=MEMORY,
     stop="none",
     invalid=False,
+    conflicts=False,
+    preserve=False,
 ):
     args = [
         "source.pb",
@@ -63,8 +65,9 @@ def discovery(
     path = owner / target
     previous = path.read_bytes() if path.exists() else None
     original = (owner / proof).read_bytes()
+    mode = "--widen-conflicts" if conflicts else "--widen-shapes"
     run = subprocess.run(
-        [binary, "joint", "--widen-shapes", *map(str, args)],
+        [binary, "joint", mode, *map(str, args)],
         cwd=owner,
         check=False,
         env=os.environ | {"PATH": str(owner / "empty-path")},
@@ -74,7 +77,7 @@ def discovery(
     )
     require((owner / proof).read_bytes() == original, "input receipt changed")
     require(not list(owner.glob(target + ".*")), "temporary receipt left behind")
-    if invalid or stop != "none":
+    if invalid or preserve or stop != "none":
         require((path.read_bytes() if path.exists() else None) == previous, run)
     if invalid:
         require(run.returncode in (1, 2) and "published=1" not in run.stdout, run)
@@ -89,7 +92,14 @@ def discovery(
             s["status"] == "unresolved" and not s["published"] and "lower" not in s, s
         )
         return
+    if preserve:
+        require(s["status"] == "verified" and not s["published"], s)
+        require(s["prior"] == s["lower"] == s["best_lower"], s)
+        require(s["candidate_bytes"] == s["replay_work"] == s["write_work"] == 0, s)
+        return s
     require(s["status"] == "verified" and s["published"] == 1, s)
+    if conflicts:
+        require(s["prior"] < s["lower"] == s["best_lower"], s)
     require(s["candidate_bytes"] == s["write_work"] == path.stat().st_size, s)
     v, _ = verify(binary, owner, name="check-" + target, proof=target, witness=witness)
     require(v["proof_version"] == 5 and s["prior"] <= v["lower_bound"] == s["lower"], s)
@@ -199,6 +209,37 @@ def disjoint(binary, owner):
     )
     require(2 <= result["shape_widest"] <= 10 and result["lower"] == 17, result)
     require(" kind=q index=6 " in (owner / "generated.txt").read_text(), result)
+    # Both halves can cover the 84 possible six-rank choices. Work is
+    # shared across shape discovery, triangles, repacking and final replay.
+    adaptive = {"conflicts": True, "options": ("--panels", 6, 168)}
+    chosen = discovery(binary, owner, "adaptive.txt", **adaptive)
+    passes = chosen["solves"] - 1
+    require(chosen["lower"] == 17 and chosen["price_vectors"] == 2 * passes, chosen)
+    require(
+        0 < chosen["shape_panels"] <= 168 * passes and chosen["bundle_rows"], chosen
+    )
+    discovery(
+        binary,
+        owner,
+        "again-adaptive.txt",
+        proof="adaptive.txt",
+        conflicts=True,
+        preserve=True,
+        options=(),
+    )
+    discovery(
+        binary, owner, "bad-adaptive.txt", proof="bad-cut.txt", invalid=True, **adaptive
+    )
+    discovery(
+        binary,
+        owner,
+        "limited.txt",
+        work=chosen["work"] - 1,
+        stop="work_limit",
+        **adaptive,
+    )
+    discovery(binary, owner, "limited.txt", memory=1, stop="memory_limit", **adaptive)
+    discovery(binary, owner, "adaptive.txt", invalid=True, **adaptive)
     # The legacy mode can reuse and reserialize checked shape rows, even
     # though it generates none. The new mode also restarts from v5.
     restart = widen(
@@ -219,6 +260,56 @@ def disjoint(binary, owner):
     before = result["intake_work"] + result["discovery_work"]
     for work in (before - 1, before + 1, result["work"] - 1):
         discovery(binary, owner, "limited.txt", work=work, stop="work_limit")
+
+
+def conflict_triangles(binary, owner):
+    # Within each disjoint triplet every two sites cross using the fixed
+    # reference. The three pair inequalities imply two extra changes. This
+    # literal tree attains five per triplet, hence twenty overall.
+    ref = b"A" * 12
+    leaves = {
+        str(3 * i + j): b"A" * (3 * i) + block + b"A" * (9 - 3 * i)
+        for i in range(4)
+        for j, block in enumerate((b"CCA", b"CAC", b"ACC"))
+    }
+    a, b, c, d = [((str(i), str(i + 1)), str(i + 2)) for i in range(0, 12, 3)]
+    require(score_tree(((a, b), (c, d)), leaves, ref)[0] == 20, leaves)
+    load_fixture(owner / "source.pb", ref, leaves, [tuple(leaves)])
+    raw, _ = invoke(
+        binary, owner, "certify", "topology_certify(S,26000,67108864,10000)"
+    )
+    h, _ = receipt(raw)
+    require(h["lower_bound"] == 16, h)
+    args = {"options": ("--panels", 4, 1), "witness": False}
+    require(widen(binary, owner, "control.txt")["lower"] == 16, h)
+    require(discovery(binary, owner, "shapes.txt", **args)["lower"] == 16, h)
+    adaptive = discovery(binary, owner, "triangles.txt", conflicts=True, **args)
+    require(adaptive["lower"] == 20 and adaptive["conflict_triangles"] == 4, adaptive)
+    require(adaptive["conflict_pairs"] == 12, adaptive)
+    text = (owner / "triangles.txt").read_text()
+    _, ledger = receipt(text)
+    rows = ledger["topology_certify_hybrid"]
+    paid = [r for r in rows if r["kind"] == "g" and r["n"]]
+    require(len(paid) >= 3, paid)
+    for cut in paid:
+        terms = cut["terms"].split(",")
+        require(cut["index"] == 2 and len(terms) == 3, cut)
+        for term in terms:
+            index, multiplier = map(int, term.split(":"))
+            row = rows[index]
+            require(multiplier == 1 and row["kind"] == "q" and not row["n"], row)
+    # This warm restart needs to retain the selected cut ordinals. If the
+    # integer endpoint ties, leave even an existing output file untouched.
+    again = discovery(
+        binary,
+        owner,
+        "control.txt",
+        proof="triangles.txt",
+        conflicts=True,
+        preserve=True,
+        **args,
+    )
+    require(again["spread_moves"] > 0 and again["lower"] == 20, again)
 
 
 def omitted_states(binary, owner):
@@ -304,7 +395,7 @@ def duplicates(binary, owner):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
         binary = Path(sys.argv[1]).resolve(strict=True)
-        for test in (disjoint, omitted_states, duplicates):
+        for test in (disjoint, omitted_states, duplicates, conflict_triangles):
             owner = Path(folder) / test.__name__
             owner.mkdir()
             test(binary, owner)

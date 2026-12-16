@@ -218,6 +218,77 @@ source bindings and the exported tree's score and actual UA. These
 checks do not reconstruct the optimizer's history or prove that one
 grammar contains another.
 
+### Choose a portfolio of grammar branches
+
+Use a supplied forecast to decide which branches to run and when to
+stop. Each purchase gets its own joint search, output directory and
+proof ledger. For example, with four two-job slices, use five score
+positions per trajectory.
+
+```sh
+build/larch3 joint --portfolio model.txt new.pb 2 --bellman --insurance \
+  --shared-grammar --source founder.pb --donor prefix.pb --out trials \
+  --rounds 4 --slice-jobs 2 --unguided
+build/larch3 joint --portfolio-replay model.txt feedback.txt 2 --bellman --insurance
+build/larch3 joint --slot-signal founder.pb prefix.pb offer.pb new.pb
+```
+
+The first command buys up to two branches. Each starts from the same
+source, common donors, that action's extra files in order and the arrival
+`new.pb`. The usual six-donor limit includes the arrival. Larch3
+freezes the common literals on the first purchase. Search and proof
+limits apply per branch. The output directory must be new. Look for
+`action-N/RESULT.json` and replay that directory with the usual helper.
+The portfolio reports a winning branch by checked total. It never merges
+proof endpoints across branches. Exit 0 means the policy completed,
+including when every branch remains unresolved. Exit 2 means failure.
+
+Use whitespace-separated fields and unsigned decimal integers. Both
+files are limited to 4 MiB each. The model contains the following records
+in order.
+
+* `portfolio1 ACTIONS DONORS STAGES MATCH` declares 1–64 actions,
+  1–64 hypothetical donor scenarios, 1–9 stages and 1–STAGES initial
+  score positions to match. A scenario describes a possible arrival
+  across **all** actions. Live use requires STAGES equal to one plus
+  the number of rounds.
+* Give one positive weight per scenario. The sum must fit in 64 bits.
+* For each action give `COST INSURANCE_RANK COUNT [FILE ...]`. Cost
+  is positive. Rank one has first priority and zero opts out. COUNT
+  is 0–8 in the format. Zero adds no extra files. Use paths without
+  whitespace relative to the working directory or absolute paths.
+* For each scenario, then each action, give `SLOT SCORE_0 ... SCORE_LAST`.
+  Use zero for an unavailable slot. Predict the grammar score on arrival,
+  then at each search barrier. The last position always represents the
+  checked terminal score. If a branch stops early the remaining positions
+  repeat that score. With zero rounds only the terminal score is used.
+
+The replay command takes one `PROOF SLOT SCORE_0 ... SCORE_LAST` record
+per action in model order. PROOF is 0 or 1. Replay simulates decisions
+using only the selected records and opens no action files. It cannot
+certify any score or lower bound.
+
+By default the first call minimizes expected score and later calls seek
+the largest expected additional saving per unit of estimated cost.
+`--bellman` plans the first two calls together by expected best score,
+breaking ties by expected calls. Use a cap of at least two for this
+policy. The pilot estimates the value of its feedback under the model,
+which can be inaccurate with partial observations. `--insurance` may
+spend one remaining call after predicted score gains run out if no
+purchased branch has a verified lower bound. Put these flags before the
+usual joint settings.
+
+The optional slot signal is a hash of the arrival's top partition and
+positions of newly available child splits. Comparison uses the installed
+parents' physical genomes. It requires compatible TREE literals with at
+most 64 tips. Use all-zero slots to skip the measurement, including for
+snapshot restores. The scheduler filters by available slots, then keeps
+the longest common score prefix consistent with any remaining scenario.
+An empty slot match drops the slot restriction. The `support` field is a
+bit mask, `mass` the summed weight, and `stalls` counts observations
+requiring fallback. `work` meters the policy kernel. Slot work is separate,
+as are the per-branch ledgers and the cost of constructing the model.
+
 ### Combine repairs within each root alternative
 
 Use `--root-work N` to try this producer before the ordinary requests in a
@@ -883,6 +954,16 @@ against the same original site capacities as the other proof rows. A
 version 5 receipt with `kind=q` requires a verifier supporting this row
 kind. Both widening commands can restart from such a receipt. Keep the
 receipt with its original source and any witness for independent replay.
+
+**Search for complementary site conflicts.** Use `--widen-conflicts` with
+the same arguments as `--widen-shapes`. This mode keeps up to six price
+vectors over three rounds. It adds incompatible site pairs and rounded
+triangle inequalities, and splits each shape budget between two price
+vectors. The defaults are 256, 192, 96 and 48 panels per round for four
+through seven tips. For a small trial use `--panels 4 1`. The pair
+separator has a separate cap within the same overall work limit. Only a
+strictly higher verified integer bound publishes a file. On a tie keep
+the original receipt.
 
 **Link several quartet panels.** Begin with a G4 shape directory. Use a
 fresh copy so that the original ledger remains unchanged. This example

@@ -1,7 +1,9 @@
 #include "topology_certify_wide.hpp"
+#include "topology_certify_conflicts.hpp"
 #include "topology_certify_hybrid_dp.hpp"
 #include "topology_certify_repack.hpp"
 #include "topology_certify_shape_search.hpp"
+#include "topology_certify_spread.hpp"
 #include "topology_certify_wide_cuts.hpp"
 #include "topology_certify_wide_write.hpp"
 
@@ -32,13 +34,14 @@ struct search {
   wide_recipe rows{memory};
   buffer<topology_weight_selection> best{memory, true};
   hybrid_packing objective{memory};
+  spread_bank history{memory};
   uint64_t lower{}, extra{};
 
   bool initialize(const frame& proof, const claim& old) noexcept {
     if ((old.version != 2 && old.version != 3 && old.version != 5) || !old.have_lower ||
         structure.blocks.empty() || !structure.available)
       return fail(err, errc::malformed, 0, "widen requires a verified structural v2, v3 or v5 premise");
-    lower = old.lower;
+    job.best_lower = lower = old.lower;
     if (old.version == 5 && !rows.decode(proof, memory, work, err)) return false;
     const auto previous = rows.primitives.size();
     // Start from every checked ordinary inequality. A sparse paid receipt
@@ -184,24 +187,59 @@ struct search {
     return shift(rows.selection, n, delta, work, err) && shift(best, n, delta, work, err);
   }
 
-  bool shapes(const hybrid_repack& opt, uint64_t pass) noexcept {
+  bool shapes(const hybrid_repack& opt, uint64_t pass, const double* prices,
+              bool response = false) noexcept {
     // Enumerating every common tree grows from 15 to 10,395 possibilities.
     // Give each size a separate allowance so larger panels cannot crowd out
     // cheap quartet witnesses. All discovery and replay share the outer meter.
     constexpr uint64_t limits[]{512, 256, 48, 6};
+    constexpr uint64_t adaptive[]{256, 192, 96, 48};
+    buffer<unsigned> debits{memory, true};
+    const bool observe = job.conflicts && !response;
     for (size_t n = 4; n <= 7 && n <= input.leaves; ++n) {
       if (job.tips && n != job.tips) continue;
-      const auto cap = job.tips ? job.panels : limits[n - 4];
+      auto cap = job.tips ? job.panels : (job.conflicts ? adaptive : limits)[n - 4];
+      if (job.conflicts) cap = response ? cap / 2 : cap - cap / 2;
+      if (!cap) continue;
       wide_recipe batch{memory};
       shape_report report{};
-      if (!discover_shapes(input, opt.dual.data(), opt.dual.size(), n, cap, pass, memory, work,
-                           batch, report, err, opt.available ? &opt.packing : nullptr)) return false;
+      if (!discover_shapes(input, prices, input.sites, n, cap, pass, memory, work, batch, report, err,
+                           opt.available ? &opt.packing : nullptr, observe ? &debits : nullptr))
+        return false;
+      if (observe && !history.observe(batch, debits, work, err)) return false;
       job.shape_panels += report.panels;
       job.shape_candidates += report.candidates;
       if (report.widest > job.shape_widest) job.shape_widest = report.widest;
       if (!merge(batch.primitives, batch.labels, hybrid_kind::shape, job.shape_added)) return false;
     }
     return true;
+  }
+
+  bool conflicts(const hybrid_bank& bank, const hybrid_repack& opt, uint64_t pass) noexcept {
+    // All historical prices are proposals only. The first sweep nominates
+    // on a spread point. The second targets a weak point of a greedy bundle.
+    // Keep the entire union for joint repacking, including unvoted rows.
+    if (!history.begin(input, bank, opt.dual, pass, memory, work, err)) return false;
+    job.price_vectors += 2;
+    job.spread_moves = history.transfers;
+    if (!shapes(opt, 2 * pass + 9, history.spread()) || !history.respond(work, err)) return false;
+    job.bundle_rows = history.votes;
+    job.complementary = history.complementary;
+    if (!shapes(opt, 2 * pass + 10, history.reply.data(), true)) return false;
+
+    const auto n = rows.primitives.size();
+    conflict_report report{};
+    const auto* prices = pass % 2 ? history.spread() : history.reply.data();
+    if (!discover_conflicts(input, prices, input.sites, 512, pass, memory, work, rows, report, err,
+                            opt.available ? &opt.packing : nullptr)) return false;
+    job.conflict_probes += report.probes;
+    job.conflict_pairs += report.pairs;
+    job.conflict_triangles += report.triangles;
+    job.duplicates += report.duplicates;
+    job.cuts += report.triangles;
+    const auto delta = rows.primitives.size() - n;
+    job.shape_added += delta;
+    return shift(rows.selection, n, delta, work, err) && shift(best, n, delta, work, err);
   }
 
   bool separate(const hybrid_bank& bank, const hybrid_repack& opt, uint64_t pass) noexcept {
@@ -234,7 +272,8 @@ struct search {
     job.duplicates += batch.duplicates;
     job.truncated += batch.truncated;
     if (!merge(batch.rows, batch.labels, hybrid_kind::incidence, job.added)) return false;
-    return !job.shapes || shapes(opt, pass);
+    if (job.conflicts) return conflicts(bank, opt, pass);
+    return !job.shapes || shapes(opt, pass, prices);
   }
 
   bool consider(const hybrid_bank& bank, const hybrid_packing& packing) noexcept {
@@ -261,7 +300,7 @@ struct search {
     // Compare exact integral endpoints first. Prefer the latest equally
     // strong packing for restarting separation on the next invocation.
     if (floor < lower) return true;
-    lower = floor;
+    job.best_lower = lower = floor;
     job.prime = prime;
     extra = bonus;
     objective.numerator = packing.numerator;
@@ -295,7 +334,9 @@ struct search {
       if (!separate(bank, opt, pass + 1)) return false;
       if (before == rows.cuts.size() && job.primitives == rows.primitives.size()) break;
     }
-    if (best.empty()) return true;
+    // A changed packing on the same integer endpoint buys no certificate
+    // gain. Keep the prior file exactly as supplied in conflict mode.
+    if (best.empty() || (job.conflicts && lower <= old.lower)) return true;
     rows.selection = static_cast<buffer<topology_weight_selection>&&>(best);
     job.selected = rows.selection.size();
     return write_widened({this, append}, proof, old, rows, objective, unsigned(job.prime), extra, memory,

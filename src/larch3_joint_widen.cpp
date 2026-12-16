@@ -176,6 +176,12 @@ struct widening {
         (!field("shape_panels", j.shape_panels) || !field("shape_candidates", j.shape_candidates) ||
          !field("shape_added", j.shape_added) || !field("shape_widest", j.shape_widest)))
       return false;
+    if (j.conflicts &&
+        (!field("conflict_probes", j.conflict_probes) || !field("conflict_pairs", j.conflict_pairs) ||
+         !field("conflict_triangles", j.conflict_triangles) || !field("spread_moves", j.spread_moves) ||
+         !field("price_vectors", j.price_vectors) || !field("bundle_rows", j.bundle_rows) ||
+         !field("complementary", j.complementary) || (ok && !field("best_lower", j.best_lower))))
+      return false;
     return out.write("\n") && out.flush();
   }
 };
@@ -184,7 +190,8 @@ struct widening {
 int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnostics) noexcept {
   uint64_t width{}, groups{}, rounds{}, units{}, bytes{}, millis{}, delta{}, deadline{};
   const auto now = clock_ns();
-  const bool shapes = ogi::string_view{argv[2]} == "--widen-shapes";
+  const bool conflicts = ogi::string_view{argv[2]} == "--widen-conflicts";
+  const bool shapes = conflicts || ogi::string_view{argv[2]} == "--widen-shapes";
   uint64_t tips{}, panels{};
   if (shapes && (argc == 15 || argc == 16)) {
     if (ogi::string_view{argv[argc - 3]} != "--panels" || !positive(argv[argc - 2], tips) ||
@@ -208,6 +215,7 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   task.job.limits.groups = groups;
   task.job.rounds = rounds;
   task.job.shapes = shapes;
+  task.job.conflicts = conflicts;
   task.job.tips = tips;
   task.job.panels = panels;
   const bool ok = task.run(argv, argc == 13 ? argv[12] : nullptr);

@@ -483,7 +483,8 @@ struct separator {
 bool discover_shapes(topology_bound_input input, const double* prices, size_t columns, size_t tips,
                      uint64_t panels, uint64_t pass, memory_budget& memory, topology_bound_meter& work,
                      wide_recipe& batch, shape_report& report, error& err,
-                     const hybrid_packing* packing) noexcept {
+                     const hybrid_packing* packing, buffer<unsigned>* debits) noexcept {
+  if (debits) debits->clear();
   batch = wide_recipe{memory};
   report = {};
   if (!input.columns || !input.sites || input.leaves == UINT64_MAX || !prices || columns < input.sites ||
@@ -494,6 +495,10 @@ bool discover_shapes(topology_bound_input input, const double* prices, size_t co
   shape_report counts{};
   separator search{input, prices, packing, tips, panels, pass, memory, work, result, counts, err};
   if (!search.run()) return false;
+  if (debits) {
+    if (!work.take(search.saved.size()) || !debits->resize(search.saved.size(), err)) return false;
+    for (size_t j = 0; j < search.saved.size(); ++j) (*debits)[j] = search.saved[j].debit;
+  }
   batch = static_cast<wide_recipe&&>(result);
   report = counts;
   return true;

@@ -345,6 +345,11 @@ target_sources(ogi_larch3 PRIVATE src/larch3_score_histogram.cpp)
     src/topology_certify_hybrid.cpp
     src/topology_certify_wide.cpp
     src/topology_certify_shape_search.cpp
+    src/topology_certify_conflicts.cpp
+    src/topology_certify_spread.cpp
+    src/larch3_joint_portfolio.cpp
+    src/larch3_joint_menu.cpp
+    src/larch3_joint_slots.cpp
     src/topology_certify_wide_write.cpp
     src/larch3_joint_widen.cpp
     src/topology_certify_verify.cpp src/topology_certify_verify_banks.cpp src/topology_certify_verify_cutoff.cpp)
@@ -2492,7 +2497,8 @@ if(BUILD_TESTING)
   endforeach()
   if(LARCH3_BUILD_LARCH3)
     foreach(component IN ITEMS joint_profile joint_guidance joint_condition joint_recover joint_request
-                                joint_contacts coverage shape shape_verify quartet_prices shape_search)
+                                joint_contacts coverage shape shape_verify quartet_prices shape_search
+                                conflicts spread portfolio)
       add_executable(test_${component} tests/topology_certify/${component}.cpp)
       target_link_libraries(test_${component} PRIVATE ogi_larch3)
       add_test(NAME TopologyCertify_${component} COMMAND test_${component})
@@ -2524,6 +2530,9 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_JointCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/joint_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_JointCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_PortfolioCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/portfolio_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_PortfolioCLI PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_GrammarJointCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/grammar_joint_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_GrammarJointCLI PROPERTIES TIMEOUT 120)

@@ -10,6 +10,8 @@
 #include "larch3_joint_g4.hpp"
 #include "larch3_quartet.hpp"
 #include "larch3_joint_widen.hpp"
+#include "larch3_joint_slots.hpp"
+#include "larch3_joint_menu.hpp"
 #include "larch3_joint_guidance.hpp"
 #include "larch3_joint_profile.hpp"
 #include "larch3_joint_proof.hpp"
@@ -53,6 +55,10 @@ constexpr uint64_t profile_bytes = 128 * mib;
 
 constexpr char usage[]{
     "usage: larch3 joint --source TREE.pb --out NEW_DIR [options]\n"
+    "  larch3 joint --slot-signal SOURCE [DONORS ...] NEW\n"
+    "  larch3 joint --portfolio-replay MODEL FEEDBACK CALLS [--bellman] [--insurance]\n"
+    "  larch3 joint --portfolio MODEL ARRIVAL CALLS [--bellman] [--insurance] --shared-grammar ...\n"
+    "                        1..64 calls, limits per branch, status 0 on completion\n"
     "  --shared-grammar      keep an additive TREE/DAG owner across searches (minimum 2048 MiB)\n"
     "  --grammar-snapshot DIR restore a committed shared snapshot on the source basis\n"
     "  --grammar-combinations N  lifetime chart combination cap (up to 1000000)\n"
@@ -135,6 +141,7 @@ constexpr char usage[]{
     "  larch3 joint --widen SOURCE RECEIPT OUTPUT WIDTH GROUPS ROUNDS WORK BYTES MILLIS [WITNESS]\n"
     "  larch3 joint --widen-shapes SOURCE RECEIPT OUTPUT WIDTH GROUPS ROUNDS WORK BYTES MILLIS\n"
     "                        [WITNESS] [--panels TIPS COUNT]   price 4..7-tip rows in the same packing\n"
+    "  larch3 joint --widen-conflicts ...   same arguments, add pair and triangle separation\n"
     "  larch3 joint --verify-g4 DIR WORK BYTES MILLIS   replay one G4 receipt\n"
     "  --recovery-work N     work per score reconstruction method (default 2000000000)\n"
     "  --donor PATH          additional TREE or DAG (up to 6)\n"
@@ -891,6 +898,7 @@ struct controller {
   size_t triple_proof{SIZE_MAX};
   interval bounds{};
   const char* stop{"round_limit"};
+  portfolio::trajectory* observed{};
 
   io::byte_sink log() noexcept { return io::buffered_writer_sink(ledger); }
   bool write(json_writer& j) noexcept {
@@ -2465,6 +2473,7 @@ struct controller {
       if (p.guide.active()) j.field("guide_proof", label{"proof-", guide_proof}.name);
       if (!write(j)) return false;
       ++searches;
+      if (observed) observed->score[searches] = committed.total;
       // A settled expansion with the same literal can wait for the next
       // proof job. Its old guide belongs to the exact same original tree.
       if (current != best) {
@@ -2548,6 +2557,11 @@ struct controller {
 
   bool run() noexcept {
     if (options.shared && !open_grammar()) return false;
+    if (observed) {
+      if (deferred || pending || barriers != 1 + options.donor_count)
+        return fail(err, errc::resource_limit, barriers, "incomplete portfolio intake");
+      observed->score[0] = committed.total;
+    }
     for (size_t i = 0; i < options.prior_count && left(); ++i)
       if (options.prior_g4[i]) {
         if (!g4(g4_method::shape, 0, options.priors[i], options.prior_quartet[i])) return false;
@@ -2685,12 +2699,141 @@ struct controller {
            fail(err, errc::io, 0, "could not publish joint result");
   }
 };
+
+// A portfolio owns no interval. Every branch starts with its own grammar,
+// verifies its own receipts, and can be replayed as an ordinary joint run.
+// Reuse the frozen common inputs from the first purchase on subsequent calls.
+struct rollout {
+  settings base{};
+  const char* arrival{};
+  path common[2 + max_inputs]{};
+  bool frozen{};
+  uint64_t slot_work{};
+
+  bool buy(size_t index, portfolio::menu::action& a, io::byte_sink diagnostics, error& err) noexcept {
+    settings opt = base;
+    for (size_t j = 0; j < a.count; ++j) opt.donors[opt.donor_count++] = a.paths[j];
+    opt.donors[opt.donor_count++] = arrival;
+    char digits[20]{};
+    const auto n = ogi::try_format_decimal_u64(digits, sizeof(digits), index);
+    if (!n) return fail(err, errc::overflow, index, "portfolio index overflow");
+    const string_view parts[]{base.out, "/action-", {digits, *n}};
+    path folder{};
+    if (!ogi::try_build_c_string(folder, sizeof(folder), parts, 3))
+      return fail(err, errc::overflow, index, "portfolio output path too long");
+    opt.out = folder;
+    controller run{opt, diagnostics, err};
+    run.observed = &a.response;
+    if (!run.prepare()) return false;
+    if (!frozen) {
+      for (size_t j = 0; j <= base.donor_count+1; ++j) {
+        const string_view file[]{run.pool[j <= base.donor_count ? j : opt.donor_count].file};
+        if (!ogi::try_build_c_string(common[j], sizeof(path), file, 1))
+          return fail(err, errc::overflow, index, "portfolio input path too long");
+      }
+      base.source = common[0];
+      for (size_t j = 0; j < base.donor_count; ++j) base.donors[j] = common[j+1];
+      arrival = common[base.donor_count+1];
+      frozen = true;
+    }
+    if (a.sense_slot) {
+      memory_budget memory{run.proof_budget};
+      topology_bound_meter meter{500'000'000};
+      const char* donors[max_inputs]{};
+      for (size_t j = 0; j < opt.donor_count; ++j) donors[j] = run.pool[j+1].file;
+      if (!joint_slots(run.pool[0].file, donors, opt.donor_count, memory, meter, a.response.slot, err))
+        return false;
+      slot_work += meter.used;
+    }
+    if (!run.run() || !run.publish()) return false;
+    // A closed grammar may need fewer rounds. The terminal price always
+    // names the checked literal, even if recovery improved the last slice.
+    const auto total = run.pool[run.best].profile.total;
+    for (size_t k = run.searches + 1; k <= opt.rounds; ++k) a.response.score[k] = total;
+    a.response.score[opt.rounds] = total;
+    a.proof = run.bounds.have_lower;
+    return true;
+  }
+};
+
+bool portfolio_run(int argc, char** argv, io::byte_sink out, io::byte_sink diagnostics, error& err) noexcept {
+  const auto invalid = [&]() noexcept {
+    return fail(err, errc::malformed, 0, "invalid portfolio options or branch dimensions");
+  };
+  if (string_view{argv[2]} == "--slot-signal") {
+    if (argc < 5) return invalid();
+    memory_budget memory{1024*mib};
+    topology_bound_meter meter{500'000'000};
+    uint64_t slot{};
+    return joint_slots(argv[3], argv+4, size_t(argc-4), memory, meter, slot, err) &&
+           out.write("slot_signal=") && io::decimal_u64(out, slot) &&
+           out.write(" work=") && io::decimal_u64(out, meter.used) && out.write("\n") && out.flush();
+  }
+  const bool replay = string_view{argv[2]} == "--portfolio-replay";
+  uint64_t limit{};
+  if (argc < 6 || !ogi::parse_decimal_u64(argv[5], limit) || !limit || limit > 64) return invalid();
+  bool bellman{}, insure{};
+  int pos = 6;
+  for (; pos < argc; ++pos) {
+    if (string_view{argv[pos]} == "--bellman" && !bellman) bellman = true;
+    else if (string_view{argv[pos]} == "--insurance" && !insure) insure = true;
+    else break;
+  }
+  memory_budget memory{10*mib};
+  portfolio::menu data{memory};
+  if (!data.load(argv[3], replay ? argv[4] : nullptr, memory, err)) return false;
+  const auto& m = data.forecast[0];
+  portfolio::state state{};
+  topology_bound_meter meter{500'000'000};
+  if (!portfolio::prepare(m, state, meter, err)) return false;
+  rollout live{};
+  if (replay) {
+    if (pos != argc) return invalid();
+  } else {
+    auto& base = live.base;
+    live.arrival = argv[4];
+    if (!base.parse(argc-pos+2, argv+pos-2) || !base.shared || base.exchange_only || base.repair_only ||
+        base.rounds+1 != m.stages) return invalid();
+    for (size_t i = 0; i < m.actions; ++i)
+      if (base.donor_count + data.actions[i].count + 1 > max_inputs ||
+          (base.restore && data.actions[i].sense_slot)) return invalid();
+    if (!io::valid_utf8_string(base.out) || io::create_directory_exclusive(base.out))
+      return fail(err, errc::io, 0, "portfolio requires a new output directory");
+  }
+  size_t best_action{};
+  while (state.calls < limit) {
+    portfolio::decision pick{};
+    if (!portfolio::choose(m, state, bellman, insure, pick, meter, err)) return false;
+    if (pick.action == 64) break;
+    auto& a = data.actions[pick.action];
+    if (!replay && !live.buy(pick.action, a, diagnostics, err)) return false;
+    if (!state.calls || a.response.score[m.stages-1] < state.best) best_action = pick.action;
+    if (!portfolio::observe(m, state, pick, a.response, a.proof, meter, err) ||
+        !data.trace(out, state, pick)) return false;
+  }
+  return out.write("portfolio_stop calls=") && io::decimal_u64(out, state.calls) &&
+         out.write(" work=") && io::decimal_u64(out, state.work) &&
+         out.write(" slot_work=") && io::decimal_u64(out, live.slot_work) &&
+         out.write(" best_action=") && io::decimal_u64(out, best_action) &&
+         out.write(" best_total=") && io::decimal_u64(out, state.best) &&
+         out.write("\n") && out.flush();
+}
 } // namespace
 
 int joint_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnostics) noexcept {
+  if (argc >= 3 && (string_view{argv[2]} == "--portfolio" ||
+                    string_view{argv[2]} == "--portfolio-replay" || string_view{argv[2]} == "--slot-signal")) {
+    error err{};
+    if (portfolio_run(argc, argv, output, diagnostics, err)) return 0;
+    if (diagnostics.write("larch3 joint: ") &&
+        diagnostics.write(err.code == errc::none ? "portfolio work or output failure" : err.message) &&
+        diagnostics.write("\n")) (void)diagnostics.flush();
+    return 2;
+  }
   if (argc >= 3 && (string_view{argv[2]} == "--quartet" || string_view{argv[2]} == "--verify-quartet"))
     return quartet_cli(argc, argv, output, diagnostics);
-  if (argc >= 3 && (string_view{argv[2]} == "--widen" || string_view{argv[2]} == "--widen-shapes"))
+  if (argc >= 3 && (string_view{argv[2]} == "--widen" || string_view{argv[2]} == "--widen-shapes" ||
+                    string_view{argv[2]} == "--widen-conflicts"))
     return widen_cli(argc, argv, output, diagnostics);
   if (argc >= 3 && string_view{argv[2]} == "--verify-g4")
     return verify_g4_cli(argc, argv, output, diagnostics);
