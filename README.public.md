@@ -819,7 +819,7 @@ build/larch3 joint --verify-g4 bundles/proof-000001 1000000000 1073741824 60000
 
 ### Extend a verified certificate
 
-The two discovery commands below are optional. Both read an existing
+The discovery commands below are optional. Each reads an existing
 certificate, build a candidate with finite work, byte and millisecond
 limits, then recheck its serialized bytes before publishing to a **new**
 file. Use `status=verified` and `published=1` to recognize a new file.
@@ -848,6 +848,33 @@ A published file is an ordinary v5 receipt. Check it with
 `topology_verify`, import the directory with `joint --prior wider`, or
 supply it as the starting point of another widening call. The numerical
 prices used to choose projections cannot certify an endpoint.
+
+**Price shared shapes in the same packing.** Use `--widen-shapes` with
+the same arguments as `--widen`. This adds inequalities from small sets of
+named tips. It works directly from the structural receipt's observations.
+It needs no separate G4 package. For example, to focus on up to 200
+six-tip projections per pass, run
+
+```sh
+build/larch3 joint --widen-shapes original/source.pb original/proof.txt combined.txt \
+  16 24000 5 120000000000 4294967296 480000 --panels 6 200
+```
+
+Omitting `--panels` tests up to 512, 256, 48 and 6 projections of four,
+five, six and seven tips per pass, respectively. If present, supply
+`--panels TIPS COUNT` after the optional witness. The count must be between
+1 and 1,000,000. The work, memory and time limits still apply to the entire
+command. `shape_panels` counts projections examined, `shape_candidates`
+counts proposed weighted supports, `shape_added` counts admitted rows and
+`shape_widest` is the maximum support size offered in original sites.
+Only rows retained in the verified receipt can contribute to its bound.
+
+On each projection, Larch3 scores up to 64 sites on every common rooted
+tree with the fixed reference edge. It packs the resulting inequalities
+against the same original site capacities as the other proof rows. A
+version 5 receipt with `kind=q` requires a verifier supporting this row
+kind. Both widening commands can restart from such a receipt. Keep the
+receipt with its original source and any witness for independent replay.
 
 **Link several quartet panels.** Begin with a G4 shape directory. Use a
 fresh copy so that the original ledger remains unchanged. This example
@@ -957,12 +984,11 @@ block widths through metric pricing. The ordinary structural proof is
 sealed before the extra search. A better partition can replace it.
 
 Version 5 receipts extend a structural proof with a proposed combination
-of weighted site inequalities, structural clauses, block and genotype
-occurrence costs, integer cuts and optional modular evidence. The same
+of weighted site inequalities, shared shapes, structural clauses, block
+and genotype occurrence costs, integer cuts and optional modular evidence. The same
 `topology_verify` command reconstructs these rows from checked premises,
 tests the shared capacities and recomputes the bound with exact arithmetic.
-The verifier requires only the receipt and its pinned inputs. The proposal
-search and conversion to this format are separate research tools.
+The verifier requires only the receipt and its pinned inputs.
 
 ## License
 

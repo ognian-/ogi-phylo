@@ -12,6 +12,8 @@ struct wide_job {
   uint64_t solves{}, iterations{}, pivots{}, converged{}, groups{}, widest{}, seeds{}, pairs{};
   uint64_t extensions{}, glues{}, doubles{}, circuits{}, duplicates{}, truncated{}, added{}, cuts{};
   uint64_t primitives{}, selected{}, prime{}, dp_attempts{}, dp_complete{};
+  bool shapes{};
+  uint64_t tips{}, panels{}, shape_panels{}, shape_candidates{}, shape_added{}, shape_widest{};
   explicit wide_job(memory_budget& m) noexcept : candidate{m, true} {}
 };
 

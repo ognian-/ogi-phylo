@@ -49,9 +49,9 @@ bool compact(const wide_recipe& recipe, buffer<retained>& map, size_t& count, to
     map[i].ordinal = count++;
     if (i >= n) continue;
     const auto& term = recipe.primitives[i];
-    if (term.kind > hybrid_kind::incidence ||
-        (term.kind == hybrid_kind::incidence && (!term.count || term.first > recipe.labels.size() ||
-                                                 term.count > recipe.labels.size() - term.first)))
+    if (term.kind > hybrid_kind::shape ||
+        ((term.kind == hybrid_kind::incidence || term.kind == hybrid_kind::shape) &&
+         (!term.count || term.first > recipe.labels.size() || term.count > recipe.labels.size() - term.first)))
       return fail(err, errc::malformed, i, "invalid widened primitive");
   }
   return true;
@@ -87,7 +87,7 @@ struct emitter {
     return text(j ? "," : " terms=") && number(key) && text(":") && number(value);
   }
   bool rows(const wide_recipe& recipe, const buffer<retained>& map) noexcept {
-    constexpr const char* kinds[]{"w", "c", "b", "m"};
+    constexpr const char* kinds[]{"w", "c", "b", "m", "q"};
     const auto n = recipe.primitives.size();
     for (size_t i = 0; i < map.size(); ++i) {
       if (!work.take()) return false;
@@ -105,7 +105,8 @@ struct emitter {
           const auto& in = recipe.inputs[cut.first + j];
           if (!pair(j, map[in.row].ordinal, in.multiplier)) return false;
         }
-      } else if (recipe.primitives[i].kind == hybrid_kind::incidence) {
+      } else if (recipe.primitives[i].kind == hybrid_kind::incidence ||
+                 recipe.primitives[i].kind == hybrid_kind::shape) {
         const auto& term = recipe.primitives[i];
         for (size_t j = 0; j < term.count; ++j) {
           const auto& label = recipe.labels[term.first + j];

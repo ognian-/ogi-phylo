@@ -5,13 +5,15 @@
 
 namespace matsen {
 
-enum class hybrid_kind : uint8_t { weight, clause, bridge, incidence };
+enum class hybrid_kind : uint8_t { weight, clause, bridge, incidence, shape };
 
 struct hybrid_primitive {
   hybrid_kind kind{};
   // Zero-based weight row, clause or block ordinal in the verified receipt.
   // For incidence, index is the requested debit and [first,first+count)
   // identifies all of the charged labels in the supplied label array.
+  // For a shared shape, index counts the named tips. The label span holds
+  // (0, rank) for each tip followed by (one-based site, integer factor).
   uint64_t index{};
   size_t first{}, count{};
 };

@@ -1,4 +1,5 @@
 #include "topology_certify_hybrid_rows.hpp"
+#include "topology_certify_shape_prices.hpp"
 
 #include <ogi/fallible_sort_u64.hpp>
 
@@ -273,6 +274,52 @@ struct row_builder {
     return true;
   }
 
+  // Restricting a tree cannot increase excess over the distinct-state
+  // floor. In the connected graph of states joined by changes, contract
+  // a forest rooted at the retained states. Each omitted observed state
+  // removes at least one change, even if it occurred on an internal path.
+  // Now restrict the tree and suppress unary nodes. All sites see the same
+  // topology, so minimize *after* taking the weighted sum of excesses.
+  bool shape(const hybrid_label* labels, size_t count, uint64_t n, hybrid_inequality& row) noexcept {
+    if (n < 4 || n > 7 || count < n + 2 || count > n + 64)
+      return fail(err, errc::malformed, n, "invalid shared shape extent");
+    if (!work.take(count)) return false;
+    uint64_t ranks[7]{}, sites[64]{};
+    for (size_t j = 0; j < n; ++j) {
+      if (labels[j].block)
+        return fail(err, errc::malformed, j, "expected a shared shape tip");
+      ranks[j] = labels[j].tip;
+    }
+    labels += n;
+    count -= n;
+    for (size_t j = 0; j < count; ++j) {
+      const auto [site, factor] = labels[j];
+      if (!factor || factor > 65535)
+        return fail(err, errc::malformed, j, "invalid shared shape factor");
+      sites[j] = site;
+    }
+    buffer<uint8_t> prices{memory, true};
+    if (!shape_site_prices(input, ranks, n, sites, count, memory, work, prices, err)) return false;
+    const auto trees = shape_count(n);
+    if (!trees || prices.size() != count * trees)
+      return fail(err, errc::invalid_graph, n, "incomplete shared shape prices");
+    uint64_t debit = UINT64_MAX;
+    for (size_t t = 0; t < trees; ++t) {
+      if (!work.take(count)) return false;
+      uint64_t cost{};
+      // At most 64 factors of 65535 times a byte, including on malformed input.
+      for (size_t j = 0; j < count && cost < debit; ++j)
+        cost += prices[j * trees + t] * labels[j].tip;
+      if (cost < debit) debit = cost;
+    }
+    if (!debit) return fail(err, errc::malformed, n, "shared shape has no excess");
+    row.rhs = debit;
+    for (size_t j = 0; j < count; ++j)
+      if (!work.take() ||
+          !out.coefficients.push({size_t(sites[j] - 1), int64_t(labels[j].tip)}, err)) return false;
+    return true;
+  }
+
   bool incidence(const hybrid_label* labels, size_t count, uint64_t debit, hybrid_inequality& row) noexcept {
     if (!debit || count < 2 || count > out.columns - out.sites)
       return fail(err, errc::malformed, debit, "invalid hybrid incidence extent or debit");
@@ -341,7 +388,7 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
   for (size_t i = 0; i < count; ++i) {
     if (!work.take()) return false;
     const auto& term = terms[i];
-    if (term.kind != hybrid_kind::incidence && (term.first || term.count))
+    if (term.kind != hybrid_kind::incidence && term.kind != hybrid_kind::shape && (term.first || term.count))
       return fail(err, errc::malformed, i, "unexpected labels for hybrid premise");
     hybrid_inequality row{};
     row.first = built.coefficients.size();
@@ -354,6 +401,11 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
         break;
       case hybrid_kind::bridge:
         if (!builder.bridge(term.index, row)) return false;
+        break;
+      case hybrid_kind::shape:
+        if (!term.count || term.first > label_count || term.count > label_count - term.first)
+          return fail(err, errc::malformed, i, "invalid shared shape label range");
+        if (!builder.shape(labels + term.first, term.count, term.index, row)) return false;
         break;
       case hybrid_kind::incidence:
         if (!term.count || term.first > label_count || term.count > label_count - term.first)

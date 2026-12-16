@@ -18,7 +18,12 @@ def unsigned(value):
 
 
 def proposals(terms):
-    """Emit primitive rows before cuts and share their ordinal across uses."""
+    """Emit primitives before cuts and reuse each ordinal across all cuts.
+
+    A q index is [zero_based_tip_ranks, [[one_based_site, factor], ...]].
+    Preserve the supplied order. Native replay validates the domain, prices
+    the shared topology and charges the original site columns.
+    """
     primitives = {}
     cuts = []
 
@@ -30,6 +35,12 @@ def proposals(terms):
                 sorted(
                     (unsigned(i), unsigned(tip)) for i, tips in groups for tip in tips
                 )
+            )
+        elif kind == "q":
+            tips, sites = index
+            index = len(tips)
+            pairs = tuple((0, unsigned(t)) for t in tips) + tuple(
+                (unsigned(s), unsigned(f)) for s, f in sites
             )
         elif kind not in ("w", "b", "c"):
             raise ValueError("expected a primitive inequality")

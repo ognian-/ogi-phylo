@@ -133,6 +133,8 @@ constexpr char usage[]{
     "                        4..7 tips or comma-separated ranks, modes single/plain/pressure/loose/mixed\n"
     "  larch3 joint --verify-quartet DIR CERTIFICATE WORK BYTES MILLIS\n"
     "  larch3 joint --widen SOURCE RECEIPT OUTPUT WIDTH GROUPS ROUNDS WORK BYTES MILLIS [WITNESS]\n"
+    "  larch3 joint --widen-shapes SOURCE RECEIPT OUTPUT WIDTH GROUPS ROUNDS WORK BYTES MILLIS\n"
+    "                        [WITNESS] [--panels TIPS COUNT]   price 4..7-tip rows in the same packing\n"
     "  larch3 joint --verify-g4 DIR WORK BYTES MILLIS   replay one G4 receipt\n"
     "  --recovery-work N     work per score reconstruction method (default 2000000000)\n"
     "  --donor PATH          additional TREE or DAG (up to 6)\n"
@@ -2659,7 +2661,7 @@ struct controller {
 int joint_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnostics) noexcept {
   if (argc >= 3 && (string_view{argv[2]} == "--quartet" || string_view{argv[2]} == "--verify-quartet"))
     return quartet_cli(argc, argv, output, diagnostics);
-  if (argc >= 3 && string_view{argv[2]} == "--widen")
+  if (argc >= 3 && (string_view{argv[2]} == "--widen" || string_view{argv[2]} == "--widen-shapes"))
     return widen_cli(argc, argv, output, diagnostics);
   if (argc >= 3 && string_view{argv[2]} == "--verify-g4")
     return verify_g4_cli(argc, argv, output, diagnostics);

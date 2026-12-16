@@ -147,6 +147,7 @@ add_library(larch3_core STATIC
   src/topology_certify_reprice.cpp
   src/topology_certify_structure.cpp
   src/topology_certify_hybrid_rows.cpp
+  src/topology_certify_shape_prices.cpp
   src/topology_certify_hybrid_math.cpp
   src/topology_certify_hybrid_dp.cpp
   src/topology_certify_widen.cpp
@@ -196,6 +197,7 @@ add_library(larch3_runtime STATIC
   src/topology_certify_plan.cpp
   src/topology_certify_hybrid.cpp
   src/topology_certify_wide.cpp
+  src/topology_certify_shape_search.cpp
   src/topology_certify_wide_write.cpp
   src/larch3_joint_widen.cpp
   src/topology_certify_verify.cpp
@@ -325,13 +327,13 @@ if(BUILD_TESTING)
   target_link_libraries(test_topology_bound PRIVATE larch3_core)
   add_test(NAME TopologyBound_Oracle COMMAND test_topology_bound)
   foreach(proof IN ITEMS arrangement_cuts arrangements backbone complement congruence connector multiblock near_floor network
-                        hybrid_dp hybrid_math hybrid_rows widen wide_cuts repack one_spend pivot refinement reprice shells shell_groups structure surplus weighted)
+                        hybrid_dp hybrid_math hybrid_rows shape_prices widen wide_cuts repack one_spend pivot refinement reprice shells shell_groups structure surplus weighted)
     add_executable(test_topology_certify_${proof} tests/topology_certify/${proof}.cpp)
     target_link_libraries(test_topology_certify_${proof} PRIVATE larch3_core)
     add_test(NAME TopologyCertify_${proof} COMMAND test_topology_certify_${proof})
   endforeach()
   foreach(component IN ITEMS joint_profile joint_guidance joint_condition joint_recover joint_request
-                              joint_contacts coverage shape shape_verify quartet_prices)
+                              joint_contacts coverage shape shape_verify quartet_prices shape_search)
     add_executable(test_${component} tests/topology_certify/${component}.cpp)
     target_link_libraries(test_${component} PRIVATE larch3_runtime)
     add_test(NAME TopologyCertify_${component} COMMAND test_${component})
@@ -423,6 +425,8 @@ if(BUILD_TESTING)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/hybrid_replay.py" "$<TARGET_FILE:larch3>")
     add_test(NAME TopologyCertify_WideCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/wide_cli.py" "$<TARGET_FILE:larch3>")
+    add_test(NAME TopologyCertify_ShapeCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/shape_cli.py" "$<TARGET_FILE:larch3>")
     add_test(NAME TopologyCertify_QuartetCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/quartet_cli.py" "$<TARGET_FILE:larch3>")
     include(tests/larch3_plateau/registration.cmake)

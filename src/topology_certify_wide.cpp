@@ -1,6 +1,7 @@
 #include "topology_certify_wide.hpp"
 #include "topology_certify_hybrid_dp.hpp"
 #include "topology_certify_repack.hpp"
+#include "topology_certify_shape_search.hpp"
 #include "topology_certify_wide_cuts.hpp"
 #include "topology_certify_wide_write.hpp"
 
@@ -126,19 +127,23 @@ struct search {
 
   // Emitted labels are in projection order. Use the hash only as an
   // accelerator and compare the entire ordered label list on a hit.
-  bool merge(const widen_batch& batch) noexcept {
-    if (batch.rows.empty()) return true;
+  bool merge(const buffer<hybrid_primitive>& proposals, const buffer<hybrid_label>& terms,
+             hybrid_kind kind, uint64_t& added) noexcept {
+    if (proposals.empty()) return true;
     const auto n = rows.primitives.size();
-    if (n > SIZE_MAX / 2 || batch.rows.size() > SIZE_MAX / 2 - n)
+    if (n > SIZE_MAX / 2 || proposals.size() > SIZE_MAX / 2 - n)
       return fail(err, errc::overflow, n, "widening index overflows");
     buffer<size_t> seen{memory, true};
-    const size_t cap = 2 * (n + batch.rows.size());
+    const size_t cap = 2 * (n + proposals.size());
     if (!work.take(cap) || !seen.resize(cap, err)) return false;
     for (size_t i = 0; i < cap / 2; ++i) {
       if (!work.take()) return false;
-      auto p = i < n ? rows.primitives[i] : batch.rows[i - n];
-      if (p.kind != hybrid_kind::incidence) continue;
-      const auto* labels = (i < n ? rows.labels : batch.labels).data() + p.first;
+      auto p = i < n ? rows.primitives[i] : proposals[i - n];
+      if (p.kind != kind) continue;
+      const auto& source = i < n ? rows.labels : terms;
+      if (!p.count || p.first > source.size() || p.count > source.size() - p.first)
+        return fail(err, errc::invalid_graph, i, "invalid widening proposal extent");
+      const auto* labels = source.data() + p.first;
       uint64_t hash = p.index;
       if (!work.take(p.count)) return false;
       for (size_t j = 0; j < p.count; ++j)
@@ -175,8 +180,28 @@ struct search {
       seen[k] = rows.primitives.size();
     }
     const auto delta = rows.primitives.size() - n;
-    job.added += delta;
+    added += delta;
     return shift(rows.selection, n, delta, work, err) && shift(best, n, delta, work, err);
+  }
+
+  bool shapes(const hybrid_repack& opt, uint64_t pass) noexcept {
+    // Enumerating every common tree grows from 15 to 10,395 possibilities.
+    // Give each size a separate allowance so larger panels cannot crowd out
+    // cheap quartet witnesses. All discovery and replay share the outer meter.
+    constexpr uint64_t limits[]{512, 256, 48, 6};
+    for (size_t n = 4; n <= 7 && n <= input.leaves; ++n) {
+      if (job.tips && n != job.tips) continue;
+      const auto cap = job.tips ? job.panels : limits[n - 4];
+      wide_recipe batch{memory};
+      shape_report report{};
+      if (!discover_shapes(input, opt.dual.data(), opt.dual.size(), n, cap, pass, memory, work,
+                           batch, report, err, opt.available ? &opt.packing : nullptr)) return false;
+      job.shape_panels += report.panels;
+      job.shape_candidates += report.candidates;
+      if (report.widest > job.shape_widest) job.shape_widest = report.widest;
+      if (!merge(batch.primitives, batch.labels, hybrid_kind::shape, job.shape_added)) return false;
+    }
+    return true;
   }
 
   bool separate(const hybrid_bank& bank, const hybrid_repack& opt, uint64_t pass) noexcept {
@@ -208,7 +233,8 @@ struct search {
     job.circuits += batch.circuits;
     job.duplicates += batch.duplicates;
     job.truncated += batch.truncated;
-    return merge(batch);
+    if (!merge(batch.rows, batch.labels, hybrid_kind::incidence, job.added)) return false;
+    return !job.shapes || shapes(opt, pass);
   }
 
   bool consider(const hybrid_bank& bank, const hybrid_packing& packing) noexcept {

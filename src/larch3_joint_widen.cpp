@@ -172,6 +172,10 @@ struct widening {
                           {"peak_bytes", memory.peak()}};
     for (const auto& stat : stats)
       if (!field(stat.name, stat.value)) return false;
+    if (j.shapes &&
+        (!field("shape_panels", j.shape_panels) || !field("shape_candidates", j.shape_candidates) ||
+         !field("shape_added", j.shape_added) || !field("shape_widest", j.shape_widest)))
+      return false;
     return out.write("\n") && out.flush();
   }
 };
@@ -180,7 +184,16 @@ struct widening {
 int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnostics) noexcept {
   uint64_t width{}, groups{}, rounds{}, units{}, bytes{}, millis{}, delta{}, deadline{};
   const auto now = clock_ns();
+  const bool shapes = ogi::string_view{argv[2]} == "--widen-shapes";
+  uint64_t tips{}, panels{};
+  if (shapes && (argc == 15 || argc == 16)) {
+    if (ogi::string_view{argv[argc - 3]} != "--panels" || !positive(argv[argc - 2], tips) ||
+        tips < 4 || tips > 7 || !positive(argv[argc - 1], panels) || panels > 1000000)
+      return invalid(diagnostics, "expected --panels TIPS COUNT with 4..7 tips and 1..1000000 panels");
+    argc -= 3;
+  }
   if ((argc != 12 && argc != 13) || !*argv[3] || !*argv[4] || !*argv[5] || (argc == 13 && !*argv[12]) ||
+      (shapes && argc == 13 && ogi::string_view{argv[12]} == "--panels") ||
       !positive(argv[6], width) || width < 2 || width > 16 || !positive(argv[7], groups) ||
       !positive(argv[8], rounds) || rounds > 64 || !positive(argv[9], units) || !positive(argv[10], bytes) ||
       !positive(argv[11], millis) || !now || !checked_mul(millis, 1'000'000, delta) ||
@@ -194,6 +207,9 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   task.job.limits.width = width;
   task.job.limits.groups = groups;
   task.job.rounds = rounds;
+  task.job.shapes = shapes;
+  task.job.tips = tips;
+  task.job.panels = panels;
   const bool ok = task.run(argv, argc == 13 ? argv[12] : nullptr);
   if (!ok && !task.limited())
     return invalid(diagnostics, task.err.code == errc::none ? "receipt rejected" : task.err.message);

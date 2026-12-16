@@ -5,7 +5,7 @@
 namespace matsen::larch3::topology_receipt_detail {
 
 bool wide_recipe::pairs(string_view text, bool rounding, size_t offset, topology_bound_meter& work, error& err) noexcept {
-  // Comma-separated block:tip or row:multiplier pairs. Charge a single
+  // Comma-separated labels, shape terms or row:multiplier pairs. Charge a single
   // linear scan, including invalid or excessively long decimal fields.
   if (!work.take(text.size())) return false;
   while (!text.empty()) {
@@ -40,7 +40,7 @@ bool wide_recipe::decode(const frame& proof, memory_budget& memory, topology_bou
         !row.number("n",n,err) || !row.number("d",d,err)) return false;
     const auto kind = row.find("kind");
     const auto terms = row.find("terms");
-    const bool many = kind == "m" || kind == "g";
+    const bool many = kind == "m" || kind == "g" || kind == "q";
     if (row.entries.size() != (many ? 6u : 5u) || many != !terms.empty() ||
         !d || (!n && (d != 1 || kind == "g")))
       return fail(err,errc::malformed,item.offset,"invalid mixed inequality fields");
@@ -58,8 +58,8 @@ bool wide_recipe::decode(const frame& proof, memory_budget& memory, topology_bou
     if (kind == "w") primitive.kind = hybrid_kind::weight;
     else if (kind == "c") primitive.kind = hybrid_kind::clause;
     else if (kind == "b") primitive.kind = hybrid_kind::bridge;
-    else if (kind == "m") {
-      primitive.kind = hybrid_kind::incidence;
+    else if (kind == "m" || kind == "q") {
+      primitive.kind = kind == "q" ? hybrid_kind::shape : hybrid_kind::incidence;
       primitive.first = labels.size();
       if (!pairs(terms,false,item.offset,work,err)) return false;
       primitive.count = labels.size()-primitive.first;
