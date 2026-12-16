@@ -3,6 +3,8 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**Can the history of surviving assignments guide constraint discovery?** · [Violation spectra, pilot results and integration plan](violation_results.md) · [Rare d7 constraint](violation_d7.py) · [d8 parity](violation_d8.py)
+
 **Three more global optima and forecasting grammar changes** · [Results and next experiments](reach_results.md) · [Five verified optima](../../../ogi-phylo-results/atg-reach.AOhb4FEy/final/larch3-optima.tar.gz) · [Historical register](reach_intervals.tsv) · [Native refits](reach_diversity.md) · [d2 and d8](reach_records.md) · [d7](reach_bridge.md) · [Basis restart](reach_counter.md) · [Modular separation](reach_points.md) · [Regional and exchange search](reach_policy.md) · [Neutral parents](reach_temporal.md) · [Held decisions](reach_panel.md) · [Spectral study](reach_spectral.md)
 
 **Resuming search and four stronger global proofs** · [Results and next experiments](resume_results.md) · [Online work](resume_policy.md) · [Active alternatives](resume_panel.md) · [Propagation](resume_temporal.md) · [Directed forecasts](resume_spectral.md) · [Sparse pricing](resume_counter.md) · [Shared projections and panel limits](resume_bridge.md) · [Rounded cuts](resume_points.md) · [Verified intervals and pair limits](resume_records.md)
