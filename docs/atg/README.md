@@ -3,6 +3,8 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**Native temporal prediction, joint steering and integer separation** · [Main results](phase_results.md) · [Temporal tests](phase_temporal.md) · [Tied moves](phase_ties.md) · [Multistate and five-arm exchanges](phase_forecast_cli.md) · [Cache scaling](phase_scale.md) · [Joint steering](phase_policy.md) · [Spectral risk](phase_spectral.md) · [Global intervals](phase_records.md) · [Integer witnesses](phase_points.md) · [Directed separation](phase_counter.md)
+
 **Native scheduling and conflict discovery** · [Main results](next_results.md) · [Paid forecasts](next_paid.md) · [Policy comparison](next_policy.md) · [Physical slots](next_slots.md) · [Live controller](next_live.md) · [Global intervals](next_records.md) · [Native separation](next_conflicts.md) · [Integer ceilings](next_conflict_residue.md)
 
 **Adaptive portfolios and stronger global proofs** · [Main results](adapt_results.md) · [d1–d10 verified intervals](adapt_bounds.md) · [Prospective scheduling](adapt_grade.md) · [Sequential decisions](adapt_value.md) · [Trajectory spectrum](adapt_spectrum.md) · [Startmat](adapt_history.md) · [Proof preflight](adapt_gate.md) · [Optimal face](adapt_face.md) · [Price selection](adapt_separate.md) · [Integer cuts](adapt_pack.md)

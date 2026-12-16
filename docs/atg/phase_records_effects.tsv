@@ -1,0 +1,10 @@
+case	phase	mode	lower	omitted_mixed_cuts	eligible	training_covered	held_covered	restored_covered	trained_margin	held_margin	restored_margin	bundle_size
+d1	cold	conflicts	10965	0	179	16	16	16	8/7	13/28	9/14	6
+d1	cold	counter	10977	0	2	16	15	15	1/3	-1/3	0	2
+d1	cold	shuffled	10987	0	0	0	0	0				0
+d3	cold	conflicts	7811	0	31	16	16	16	1	1	1	1
+d3	cold	counter	7803	0	0	0	0	0				0
+d3	cold	shuffled	7797	0	0	0	0	0				0
+d4	cold	conflicts	10951	0	4	0	0	0	0	0	-1	1
+d4	cold	counter	10959	0	0	0	0	0				0
+d4	cold	shuffled	10934	0	0	0	0	0				0
