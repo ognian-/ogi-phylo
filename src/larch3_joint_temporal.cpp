@@ -1,0 +1,404 @@
+#include "larch3_joint_temporal.hpp"
+
+namespace matsen::larch3::temporal {
+namespace {
+
+bool stopped(topology_bound_meter& work, error& err) noexcept {
+  if (err.code == errc::resource_limit && work.stop == topology_bound_stop::none)
+    work.stop = topology_bound_stop::memory_limit;
+  if (err.code == errc::none)
+    return fail(err, errc::resource_limit, work.used, "temporal forecast meter stopped");
+  return false;
+}
+
+template<class T>
+bool grow(buffer<T>& data, size_t count, topology_bound_meter& work, error& err) noexcept {
+  if (count <= data.capacity()) return true;
+  if (!work.take(data.size())) return false;
+  const auto next = data.capacity() + data.capacity() / 2;
+  return data.reserve(next > count ? next : count, err);
+}
+
+uint64_t hash(node key) noexcept {
+  uint64_t x = (uint64_t{key.left} << 32) | key.right;
+  x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+  x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+  return x ^ (x >> 31);
+}
+
+// At most 25 active sites can be nominated. The ordinary pass needs
+// only nine. Crosses with the current edge are considered only for
+// debit <=3 and fewer than eight active-active pairs.
+struct vote {
+  uint32_t site{};
+  unsigned supports{}; // bit 0 for AC, bit 1 for BC, 0 for AB
+  bool higher{};
+};
+
+struct quartet {
+  uint64_t debit{}, support[2]{};
+  vote active[25]{}, old[3]{};
+  size_t count{}, taken{};
+
+  unsigned shallow() const noexcept {
+    unsigned used{};
+    size_t pairs{};
+    const auto nominate = [&](vote a, vote b) {
+      const unsigned selected = a.higher ? a.supports : b.supports;
+      if (!used && selected == 2) used = 4; // BC was nominated first
+      used |= selected;
+      ++pairs;
+    };
+    for (size_t i = 0; i < count && pairs < 8; ++i)
+      for (size_t j = i + 1; j < count && pairs < 8; ++j) nominate(active[i], active[j]);
+    // The remaining mixed pairs are ordered by (min site, max site).
+    size_t a{}, b{};
+    while (pairs < 8 && a < count && b < taken) {
+      if (active[a].site < old[b].site) {
+        for (size_t j = b; j < taken && pairs < 8; ++j) nominate(active[a], old[j]);
+        ++a;
+      } else {
+        for (size_t j = a; j < count && pairs < 8; ++j) nominate(old[b], active[j]);
+        ++b;
+      }
+    }
+    return used;
+  }
+
+  unsigned deep() const noexcept {
+    unsigned used{};
+    for (size_t j = 0; j < count; ++j) used |= active[j].supports;
+    return used;
+  }
+};
+
+} // namespace
+
+bool bank::initialize(size_t tips, size_t sites, const uint8_t* masks, topology_bound_meter& work,
+                      error& err) noexcept {
+  if (!masks || tips < 2 || tips > 1'000'000 || !sites || sites > 100'000'000)
+    return fail(err, errc::malformed, 0, "invalid temporal basis dimensions");
+  tips_ = static_cast<uint32_t>(tips);
+  words = (sites + 63) / 64;
+  last = UINT64_MAX >> ((64 - sites % 64) % 64);
+  if (!work.take((tips+1) * (words+1)) || !entries.resize(tips+1, err) ||
+      !bits.resize((tips+1) * words, err)) return false;
+  for (size_t i = 0; i <= tips; ++i) {
+    auto* dest = bits.data() + (i ? i-1 : tips) * words;
+    for (size_t j = 0; j < sites; ++j) {
+      if (!(j % 1024) && !work.take(sites-j < 1024 ? sites-j : 1024)) return false;
+      const auto mask = masks[i*sites+j];
+      if (!mask || mask > 15)
+        return fail(err, errc::malformed, i*sites+j, "invalid temporal DNA mask");
+      for (unsigned k = 0; k < 4; ++k)
+        if ((mask >> k) & 1) dest[j/64].plane[k] |= uint64_t{1} << (j % 64);
+    }
+  }
+  return work.take(0);
+}
+
+bool bank::prepare(size_t tips, size_t sites, const uint8_t* masks, topology_bound_meter& work,
+                   error& err) noexcept {
+  err = {};
+  entries = buffer<row>{memory};
+  bits = buffer<message>{memory};
+  index = buffer<uint32_t>{memory};
+  answers = buffer<quote>{memory};
+  ready = initialize(tips, sites, masks, work, err);
+  return ready || stopped(work, err);
+}
+
+struct bank::search {
+  bank& b;
+  topology_bound_meter& work;
+  error& err;
+  quote result{};
+
+  struct visit { uint32_t inside{}, outside{}, parent{}; };
+  struct move { uint32_t parent{}, stay{}, swap{}, sibling{}; };
+  struct plan {
+    uint64_t gain{}, offers{}, fallback{};
+    buffer<move> best;
+    explicit plan(memory_budget& m) noexcept : best{m,true} {}
+  };
+  buffer<visit> path{b.memory,true}, trial{b.memory,true};
+  buffer<uint32_t> todo{b.memory,true};
+
+  bool expand() noexcept {
+    buffer<uint32_t> map{b.memory,true};
+    const auto size = b.index.empty() ? 16 : b.index.size()*2;
+    if (!work.take(size) || !map.resize(size, err)) return false;
+    for (size_t i = b.tips_+1; i < b.entries.size(); ++i) {
+      if (!work.take()) return false;
+      auto pos = hash(b.entries[i].children) & (size-1);
+      while (map[pos]) {
+        if (!work.take()) return false;
+        pos = (pos+1) & (size-1);
+      }
+      map[pos] = static_cast<uint32_t>(i);
+    }
+    b.index = static_cast<buffer<uint32_t>&&>(map);
+    return true;
+  }
+
+  // A directed Fitch message is shared by its ordered child IDs. Outside
+  // messages use the very same cache, with the extra reference leaf.
+  bool join(uint32_t left, uint32_t right, uint32_t& id) noexcept {
+    if (!work.take()) return false;
+    const node key{left, right};
+    const auto h = hash(key);
+    size_t pos{};
+    for (;;) {
+      if (!b.index.empty()) {
+        pos = h & (b.index.size()-1);
+        while (const auto slot = b.index[pos]) {
+          if (!work.take()) return false;
+          const auto pair = b.entries[slot].children;
+          if (pair.left == left && pair.right == right) {
+            ++result.hits;
+            id = slot;
+            return true;
+          }
+          pos = (pos+1) & (b.index.size()-1);
+        }
+        if (b.entries.size()-b.tips_ <= b.index.size()/2) break;
+      }
+      if (!expand()) return false;
+    }
+    const size_t n = b.entries.size();
+    if (n >= UINT32_MAX || (n+1) > SIZE_MAX / b.words)
+      return fail(err, errc::overflow, n, "temporal cache capacity exceeded");
+    const auto size = (n+1)*b.words;
+    if (!work.take(b.words + 1) || !grow(b.entries, n+1, work, err) ||
+        !grow(b.bits, size, work, err) || !b.bits.resize(size, err)) return false;
+    auto cost = b.entries[left].cost + b.entries[right].cost;
+    for (size_t w = 0; w < b.words; ++w) {
+      if (!(w % 1024) && !work.take(0)) return false;
+      const auto& a = b.bits[left*b.words+w];
+      const auto& c = b.bits[right*b.words+w];
+      auto& dest = b.bits[n*b.words+w];
+      uint64_t overlap{};
+      for (unsigned k = 0; k < 4; ++k) overlap |= a.plane[k] & c.plane[k];
+      const auto clash = ~overlap & (w+1 == b.words ? b.last : UINT64_MAX);
+      cost += __builtin_popcountll(clash);
+      for (unsigned k = 0; k < 4; ++k)
+        dest.plane[k] = (a.plane[k] & c.plane[k]) | ((a.plane[k] | c.plane[k]) & clash);
+    }
+    if (!b.entries.push({cost, key}, err)) return false;
+    ++result.misses;
+    id = b.index[pos] = static_cast<uint32_t>(n);
+    return true;
+  }
+
+  // Relative to an unresolved star, a resolution saves one iff both
+  // pairs admit a common state and no state belongs to three arms.
+  // This includes multistate and ambiguous arms. Two resolutions can
+  // share a vote. Debit and both gains are exact. Nomination is heuristic.
+  bool price(node group, uint32_t sibling, uint32_t exterior, quartet& q) noexcept {
+    const auto* a = b.bits.data() + group.left*b.words;
+    const auto* c = b.bits.data() + sibling*b.words;
+    const auto* d = b.bits.data() + exterior*b.words;
+    const auto* z = b.bits.data() + group.right*b.words;
+    for (size_t w = 0; w < b.words; ++w) {
+      if (!work.take()) return false;
+      uint64_t ab{}, ac{}, bc{}, ad{}, bd{}, cd{}, triple{};
+      for (unsigned k = 0; k < 4; ++k) {
+        const auto x = a[w].plane[k], y = z[w].plane[k], v = c[w].plane[k], u = d[w].plane[k];
+        ab |= x & y;
+        ac |= x & v;
+        bc |= y & v;
+        ad |= x & u;
+        bd |= y & u;
+        cd |= v & u;
+        triple |= (x & y & (v | u)) | (v & u & (x | y));
+      }
+      const auto old = ab & cd & ~triple;
+      q.debit += __builtin_popcountll(old);
+      if (q.debit > 5) break;
+      const auto first = ac & bd & ~triple, second = bc & ad & ~triple;
+      q.support[0] += __builtin_popcountll(first);
+      q.support[1] += __builtin_popcountll(second);
+      auto votes = old | (q.count < 25 ? first | second : 0);
+      while (votes) {
+        if (!work.take()) return false;
+        const auto bit = votes & (0-votes);
+        votes ^= bit;
+        const auto site = static_cast<uint32_t>(64*w + __builtin_ctzll(bit));
+        const auto flags = bit & old ? 0u : (first & bit ? 1u : 0u) | (second & bit ? 2u : 0u);
+        if ((flags && q.count == 25) || (!flags && q.taken == 3)) continue;
+        // The biallelic pair-product traversal promotes the earlier
+        // vote if its exterior base has the higher nucleotide rank.
+        // On ambiguous data use the lowest shared base on each side.
+        const auto& with_d = !flags ? c[w] : flags & 1 ? z[w] : a[w];
+        const auto& left   = flags == 2 ? z[w] : a[w];
+        const auto& right  = !flags ? z[w] : c[w];
+        bool higher{};
+        for (unsigned k = 0; k < 4; ++k) {
+          if (bit & d[w].plane[k] & with_d.plane[k]) break;
+          if (bit & left.plane[k] & right.plane[k]) { higher = true; break; }
+        }
+        auto& dst = flags ? q.active[q.count++] : q.old[q.taken++];
+        dst = {site, flags, higher};
+        if (q.count == 25) votes &= old;
+      }
+    }
+    return true;
+  }
+
+  bool propose(uint32_t pos, uint32_t group, uint32_t sibling, uint32_t outside,
+               plan& p, bool keep) noexcept {
+    const auto children = b.entries[group].children;
+    quartet q{};
+    if (!price(children, sibling, outside, q)) return false;
+    if (!q.debit || q.debit > 5 || (q.support[0] <= q.debit && q.support[1] <= q.debit)) return true;
+    if (!work.take(8 + q.count)) return false;
+    const auto shallow = q.debit <= 3 ? q.shallow() : 0;
+    const auto deep = q.deep();
+    for (unsigned i = 0; i < 2; ++i) {
+      const auto which = i ^ (shallow >> 2);
+      if (q.support[which] <= q.debit) continue;
+      const auto gain = q.support[which] - q.debit;
+      if (((deep >> which) & 1) && gain > p.fallback) p.fallback = gain;
+      if (!((shallow >> which) & 1)) continue;
+      ++p.offers;
+      if (gain < p.gain) continue;
+      if (gain > p.gain) {
+        p.gain = gain;
+        p.best.clear();
+      }
+      if (!keep) continue;
+      const auto stay = which ? children.left : children.right;
+      const auto swap = which ? children.right : children.left;
+      if (!grow(p.best, p.best.size()+1, work, err) ||
+          !p.best.push({pos, stay, swap, sibling}, err)) return false;
+    }
+    return true;
+  }
+
+  // Preorder. Price both adjacent internal edges before descending left.
+  bool scan(uint32_t root, buffer<visit>& tree, plan& p, bool keep) noexcept {
+    tree.clear();
+    todo.clear();
+    if (!work.take(1) || !tree.reserve(b.tips_-1, err) || !todo.reserve(b.tips_-1, err) ||
+        !tree.push({root, b.tips_, UINT32_MAX}, err) || !todo.push(0, err)) return false;
+    while (!todo.empty()) {
+      if (!work.take(1)) return false;
+      const auto pos = todo[todo.size()-1];
+      todo.pop();
+      const auto v = tree[pos];
+      const auto [l,r] = b.entries[v.inside].children;
+      if (l > b.tips_ && !propose(pos,l,r,v.outside,p,keep)) return false;
+      if (r > b.tips_ && !propose(pos,r,l,v.outside,p,keep)) return false;
+      const auto next = [&](uint32_t group, uint32_t sibling) noexcept {
+        if (group <= b.tips_) return true;
+        uint32_t outside{};
+        return join(v.outside, sibling, outside) &&
+               todo.push(static_cast<uint32_t>(tree.size()), err) &&
+               tree.push({group, outside, pos}, err);
+      };
+      if (!next(r, l) || !next(l, r)) return false;
+    }
+    return true;
+  }
+
+  // Preserve the history-dependent producer order. Only intern changed
+  // nodes on the path back to the root. The other children keep their IDs.
+  bool rotate(move m, uint32_t& root) noexcept {
+    uint32_t fresh{};
+    if (!join(m.swap, m.sibling, fresh) || !join(m.stay, fresh, root)) return false;
+    auto child = path[m.parent];
+    while (child.parent != UINT32_MAX) {
+      const auto v = path[child.parent];
+      const auto [l,r] = b.entries[v.inside].children;
+      if (!(l == child.inside ? join(root,r,root) : join(l,root,root))) return false;
+      child = v;
+    }
+    return true;
+  }
+
+  bool score(uint32_t root, uint64_t& total) noexcept {
+    uint32_t with_ref{};
+    if (!join(root, b.tips_, with_ref)) return false;
+    total = b.entries[with_ref].cost;
+    return true;
+  }
+
+  bool compute(uint32_t root) noexcept {
+    if (const auto cached = b.entries[root].answer) {
+      const auto hits = result.hits, misses = result.misses;
+      result = b.answers[cached-1];
+      result.reused = true;
+      result.hits = hits;
+      result.misses = misses;
+      return true;
+    }
+    plan first{b.memory};
+    if (!score(root, result.start) || !scan(root, path, first, true)) return false;
+    result.edges = b.tips_-2;
+    result.offers = first.offers;
+    result.ties = first.best.size();
+    result.sixth = result.start-first.gain;
+    if (!result.ties) {
+      result.deep_gain = first.fallback;
+      result.low = result.high = result.sum = result.terminal = result.sixth;
+    }
+    for (size_t i = 0; i < first.best.size(); ++i) {
+      uint32_t alt{};
+      uint64_t total{};
+      plan second{b.memory};
+      if (!rotate(first.best[i], alt) || !score(alt, total)) return false;
+      if (total != result.sixth)
+        return fail(err, errc::invalid_graph, i, "temporal price disagrees with rerooted Fitch");
+      if (!scan(alt, trial, second, false)) return false;
+      const auto end = total - second.gain;
+      if (!i) {
+        result.terminal = result.low = result.high = end;
+        result.second_offers = second.offers;
+      }
+      if (!checked_add(result.sum, end, result.sum))
+        return fail(err, errc::overflow, i, "temporal tie sum overflow");
+      if (end < result.low) result.low = end;
+      if (end > result.high) result.high = end;
+    }
+    if (!grow(b.answers, b.answers.size()+1, work, err) || !work.take(1) ||
+        !b.answers.push(result, err)) return false;
+    b.entries[root].answer = static_cast<uint32_t>(b.answers.size());
+    return true;
+  }
+
+  bool forecast(const node* nodes) noexcept {
+    if (!nodes || !b.ready)
+      return fail(err, errc::malformed, 0, "temporal forecast needs prepared basis and tree");
+    const auto n = b.tips_;
+    buffer<uint32_t> ids{b.memory,true};
+    buffer<uint8_t> seen{b.memory,true};
+    if (!work.take(4*n) || !ids.resize(2*n-1, err) || !seen.resize(2*n-1, err)) return false;
+    for (uint32_t i = 0; i < n; ++i) ids[i] = i;
+    for (uint32_t i = n; i < 2*n-1; ++i) {
+      const auto [a,c] = nodes[i-n];
+      if (!work.take()) return false;
+      if (a >= i || c >= i || a == c || seen[a] || seen[c])
+        return fail(err, errc::malformed, i-n, "temporal input is not a rooted binary tree");
+      seen[a] = seen[c] = 1;
+    }
+    for (uint32_t i = n; i < 2*n-1; ++i) {
+      const auto [a,c] = nodes[i-n];
+      if (!join(ids[a], ids[c], ids[i])) return false;
+    }
+    return compute(ids[2*n-2]);
+  }
+};
+
+bool bank::forecast(const node* nodes, bool deeper, quote& out, topology_bound_meter& work,
+                    error& err) noexcept {
+  out = {};
+  err = {};
+  search run{*this, work, err};
+  if (!run.forecast(nodes) || !work.take(0)) return stopped(work, err);
+  out = run.result;
+  if (deeper && !out.ties)
+    out.low = out.high = out.sum = out.terminal = out.sixth - out.deep_gain;
+  return true;
+}
+
+} // namespace matsen::larch3::temporal

@@ -25,6 +25,7 @@ void reset(size_t actions, size_t donors, size_t stages) {
   m.donors = donors;
   m.stages = stages;
   m.match = 0;
+  m.joint = false;
   for (size_t j = 0; j < actions; ++j) {
     m.costs[j] = 1;
     m.insurance[j] = 0;
@@ -239,6 +240,54 @@ void reference() {
   }
 }
 
+void steering() {
+  reset(4, 2, 1);
+  m.joint = true;
+  m.weights[0] = UINT64_MAX - 1;
+  for (size_t r = 0; r < 2; ++r)
+    for (size_t j = 0; j < 4; ++j) {
+      m.values[r][j] = {r+1, {7}, UINT64_MAX - 1, 3};
+      m.insurance[j] = 4 - j;
+    }
+  // Weighted values exceed 64 bits. Both methods have a full score tie.
+  m.values[0][2].proof_utility = UINT64_MAX;
+  m.values[1][1].proof_utility = UINT64_MAX;
+  m.values[1][0].risk = 1;
+  m.values[1][3].risk = 2;
+  for (int b = 0; b < 2; ++b) {
+    topology_bound_meter work{allowance};
+    state s{};
+    decision d{};
+    CHECK(prepare(m, s, work, err));
+    CHECK(choose(m, s, b, true, d, work, err) && d.action == 2);
+    // Arrival identifies the second donor. If all scores are tied,
+    // insurance buys the most useful remaining proof before rank.
+    auto tied = s;
+    CHECK(observe(m, tied, d, m.values[1][2], false, work, err));
+    decision second{};
+    CHECK(choose(m, tied, b, false, second, work, err) && second.action == 64);
+    CHECK(choose(m, tied, b, true, second, work, err) && second.action == 1 && second.insurance);
+    // All remaining actions are common winners. With a proof in hand,
+    // the same posterior resolves ties using risk alone.
+    for (int proof = 0; proof < 2; ++proof) {
+      auto after = s;
+      CHECK(observe(m, after, d, {2, {9}}, proof, work, err));
+      CHECK(choose(m, after, b, true, second, work, err));
+      CHECK(second.action == (proof ? 0u : 1u) && !second.insurance);
+    }
+    topology_bound_meter tiny{1};
+    const auto prior = s.work;
+    CHECK(!choose(m, s, b, true, d, tiny, err) && s.work == prior && d.action == 64);
+  }
+  // A better expected score always overrides an appealing proof forecast.
+  m.values[1][3].score[0] = 6;
+  topology_bound_meter work{allowance};
+  state s{};
+  decision d{};
+  CHECK(prepare(m, s, work, err));
+  CHECK(choose(m, s, false, false, d, work, err) && d.action == 3);
+}
+
 void invalid() {
   reset(2, 2, 1);
   state s{};
@@ -284,5 +333,6 @@ int main() {
   prefix_and_insurance();
   ratios();
   reference();
+  steering();
   invalid();
 }

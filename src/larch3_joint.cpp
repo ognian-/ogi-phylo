@@ -12,6 +12,7 @@
 #include "larch3_joint_widen.hpp"
 #include "larch3_joint_slots.hpp"
 #include "larch3_joint_menu.hpp"
+#include "larch3_joint_forecast.hpp"
 #include "larch3_joint_guidance.hpp"
 #include "larch3_joint_profile.hpp"
 #include "larch3_joint_proof.hpp"
@@ -55,9 +56,11 @@ constexpr uint64_t profile_bytes = 128 * mib;
 
 constexpr char usage[]{
     "usage: larch3 joint --source TREE.pb --out NEW_DIR [options]\n"
+    "  larch3 joint --forecast FILE [--deeper] [--work N] [--bytes N]\n"
     "  larch3 joint --slot-signal SOURCE [DONORS ...] NEW\n"
-    "  larch3 joint --portfolio-replay MODEL FEEDBACK CALLS [--bellman] [--insurance]\n"
-    "  larch3 joint --portfolio MODEL ARRIVAL CALLS [--bellman] [--insurance] --shared-grammar ...\n"
+    "  larch3 joint --portfolio-replay MODEL FEEDBACK CALLS [--bellman] [--insurance] [--joint-steering]\n"
+    "  larch3 joint --portfolio MODEL ARRIVAL CALLS [--bellman] [--insurance] [--joint-steering] --shared-grammar ...\n"
+    "                        joint steering uses portfolio2 proof and risk predictions on ties\n"
     "                        1..64 calls, limits per branch, status 0 on completion\n"
     "  --shared-grammar      keep an additive TREE/DAG owner across searches (minimum 2048 MiB)\n"
     "  --grammar-snapshot DIR restore a committed shared snapshot on the source basis\n"
@@ -142,6 +145,7 @@ constexpr char usage[]{
     "  larch3 joint --widen-shapes SOURCE RECEIPT OUTPUT WIDTH GROUPS ROUNDS WORK BYTES MILLIS\n"
     "                        [WITNESS] [--panels TIPS COUNT]   price 4..7-tip rows in the same packing\n"
     "  larch3 joint --widen-conflicts ...   same arguments, add pair and triangle separation\n"
+    "  larch3 joint --widen-counter ... --points FILE   target integer excess vectors\n"
     "  larch3 joint --verify-g4 DIR WORK BYTES MILLIS   replay one G4 receipt\n"
     "  --recovery-work N     work per score reconstruction method (default 2000000000)\n"
     "  --donor PATH          additional TREE or DAG (up to 6)\n"
@@ -2772,16 +2776,19 @@ bool portfolio_run(int argc, char** argv, io::byte_sink out, io::byte_sink diagn
   const bool replay = string_view{argv[2]} == "--portfolio-replay";
   uint64_t limit{};
   if (argc < 6 || !ogi::parse_decimal_u64(argv[5], limit) || !limit || limit > 64) return invalid();
-  bool bellman{}, insure{};
+  bool bellman{}, insure{}, steering{};
   int pos = 6;
   for (; pos < argc; ++pos) {
     if (string_view{argv[pos]} == "--bellman" && !bellman) bellman = true;
     else if (string_view{argv[pos]} == "--insurance" && !insure) insure = true;
+    else if (string_view{argv[pos]} == "--joint-steering" && !steering) steering = true;
     else break;
   }
   memory_budget memory{10*mib};
   portfolio::menu data{memory};
   if (!data.load(argv[3], replay ? argv[4] : nullptr, memory, err)) return false;
+  if (steering && !data.annotated) return invalid();
+  data.forecast[0].joint = steering;
   const auto& m = data.forecast[0];
   portfolio::state state{};
   topology_bound_meter meter{500'000'000};
@@ -2821,6 +2828,8 @@ bool portfolio_run(int argc, char** argv, io::byte_sink out, io::byte_sink diagn
 } // namespace
 
 int joint_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnostics) noexcept {
+  if (argc >= 3 && string_view{argv[2]} == "--forecast")
+    return forecast_cli(argc, argv, output, diagnostics);
   if (argc >= 3 && (string_view{argv[2]} == "--portfolio" ||
                     string_view{argv[2]} == "--portfolio-replay" || string_view{argv[2]} == "--slot-signal")) {
     error err{};
@@ -2833,7 +2842,7 @@ int joint_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   if (argc >= 3 && (string_view{argv[2]} == "--quartet" || string_view{argv[2]} == "--verify-quartet"))
     return quartet_cli(argc, argv, output, diagnostics);
   if (argc >= 3 && (string_view{argv[2]} == "--widen" || string_view{argv[2]} == "--widen-shapes" ||
-                    string_view{argv[2]} == "--widen-conflicts"))
+                    string_view{argv[2]} == "--widen-conflicts" || string_view{argv[2]} == "--widen-counter"))
     return widen_cli(argc, argv, output, diagnostics);
   if (argc >= 3 && string_view{argv[2]} == "--verify-g4")
     return verify_g4_cli(argc, argv, output, diagnostics);

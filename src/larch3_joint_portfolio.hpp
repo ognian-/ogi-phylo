@@ -9,6 +9,8 @@ namespace matsen::larch3::portfolio {
 // Scores (including the terminal objective at stages-1) may rise or fall.
 struct trajectory {
   uint64_t slot{}, score[9]{};
+  // Advisory values, never part of a feedback key or a proof receipt.
+  uint64_t proof_utility{}, risk{};
 };
 
 struct model {
@@ -17,6 +19,7 @@ struct model {
   // Lower positive insurance ranks win. Zero opts that action out.
   uint64_t weights[64]{}, costs[64]{}, insurance[64]{};
   trajectory values[64][64]{};
+  bool joint{};
 };
 
 struct state {
@@ -43,7 +46,7 @@ struct decision {
   bool recovered{};
 };
 
-// Score-only advice. None of these calls checks a graph or grants a score,
+// Scheduling advice. None of these calls checks a graph or grants a score,
 // membership, or bound. The controller must verify every purchased branch.
 // state.work counts units of successful calls. The meter also debits failures.
 // Prepare resets state. Keep model alive and immutable until the last call.
@@ -57,7 +60,10 @@ bool prepare(const model&, state&, topology_bound_meter&, error&) noexcept;
 // deterministic feedback. For truncated forecasts the pilot integrates
 // over hidden terminal scores, while the actual second decision uses
 // the measured incumbent. After two calls continue with the greedy ratio.
-// Ties prefer earlier menu indices. Insurance may buy one final unused action
+// In joint mode, ties favor higher expected proof utility while missing
+// a lower bound, then lower expected risk. Both expectations integrate over
+// the current support. Remaining ties prefer earlier menu indices.
+// Insurance may buy one final unused action
 // after positive score gains run out and no purchased branch gave a proof.
 bool choose(const model&, state&, bool bellman, bool insure, decision&, topology_bound_meter&,
             error&) noexcept;

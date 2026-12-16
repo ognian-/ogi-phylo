@@ -10,6 +10,7 @@ namespace matsen::larch3::portfolio {
 struct menu {
   buffer<char> text;
   buffer<model> forecast;
+  bool annotated{};
   struct action {
     const char* paths[8]{};
     size_t count{};

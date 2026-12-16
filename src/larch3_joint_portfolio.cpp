@@ -54,8 +54,40 @@ struct policy {
   const model& m;
   const state& s;
   topology_bound_meter& work;
+  wide utility[64]{}, risk[64]{};
 
   uint64_t score(size_t r, size_t a) const noexcept { return m.values[r][a].score[m.stages - 1]; }
+
+  // One common denominator (the surviving mass) for every candidate.
+  // Rebuild after feedback as a shorter prefix may restore earlier donors.
+  bool condition() noexcept {
+    if (!m.joint) return true;
+    const auto unused = mask(m.actions) & ~s.used;
+    const auto charge = 1 + 2 * __builtin_popcountll(unused);
+    for (auto scan = s.support; scan;) {
+      if (!work.take(charge)) return false;
+      const auto r = pop(scan);
+      const wide weight = m.weights[r];
+      for (auto actions = unused; actions;) {
+        const auto j = pop(actions);
+        const auto& t = m.values[r][j];
+        if (!s.proof) utility[j] += weight * t.proof_utility;
+        risk[j] += weight * t.risk;
+      }
+    }
+    return true;
+  }
+
+  bool prefer(size_t j, size_t current, bool insurance = false) const noexcept {
+    if (current == 64) return true;
+    if (m.joint) {
+      if (utility[j] != utility[current]) return utility[j] > utility[current];
+      if (risk[j] != risk[current]) return risk[j] < risk[current];
+    }
+    if (insurance && m.insurance[j] != m.insurance[current])
+      return m.insurance[j] < m.insurance[current];
+    return j < current;
+  }
 
   bool first(size_t& action) noexcept {
     wide lowest{};
@@ -63,7 +95,7 @@ struct policy {
       if (!work.take(m.donors)) return false;
       wide cost{};
       for (size_t r = 0; r < m.donors; ++r) cost += wide{m.weights[r]} * score(r, j);
-      if (action == 64 || cost < lowest) {
+      if (action == 64 || cost < lowest || (cost == lowest && prefer(j, action))) {
         lowest = cost;
         action = j;
       }
@@ -125,7 +157,8 @@ struct policy {
         }
         loss += least;
       }
-      if (action == 64 || loss < minimum || (loss == minimum && calls < fewest)) {
+      if (action == 64 || loss < minimum ||
+          (loss == minimum && (calls < fewest || (calls == fewest && prefer(j, action))))) {
         minimum = loss;
         fewest = calls;
         action = j;
@@ -155,13 +188,15 @@ struct policy {
     for (auto scan = common; scan;) {
       if (!work.take()) return false;
       const auto j = pop(scan);
-      if (action == 64 || m.costs[j] < cost) {
+      const auto charge = per_cost ? m.costs[j] : 1;
+      if (action == 64 || charge < cost || (charge == cost && prefer(j, action))) {
         action = j;
-        if (!per_cost) return true;
+        if (!per_cost && !m.joint) return true;
         gain = possible;
-        cost = m.costs[j];
+        cost = charge;
       }
     }
+    if (common && !per_cost) return true;
     candidates &= ~common;
     while (candidates) {
       if (!work.take()) return false;
@@ -175,7 +210,8 @@ struct policy {
         if (end < s.best) value += wide{m.weights[r]} * (s.best - end);
       }
       const auto charge = per_cost ? m.costs[j] : 1;
-      if (better(value, charge, gain, cost) || (value && j < action && !better(gain, cost, value, charge))) {
+      if (better(value, charge, gain, cost) ||
+          (value && prefer(j, action) && !better(gain, cost, value, charge))) {
         gain = value;
         cost = charge;
         action = j;
@@ -237,6 +273,7 @@ bool choose(const model& m, state& s, bool bellman, bool insure, decision& out, 
   d.recovered = !s.slots || d.prefix != depth(m);
   policy p{m, s, work};
   if (!s.insured && s.calls < m.actions) {
+    if (!p.condition()) return false;
     if (!s.calls) {
       if (!(bellman ? p.pilot(d.action) : p.first(d.action))) return false;
     } else if (!p.next(!bellman || s.calls != 1, d.action))
@@ -244,8 +281,7 @@ bool choose(const model& m, state& s, bool bellman, bool insure, decision& out, 
     if (d.action == 64 && insure && !s.proof) {
       if (!work.take(m.actions)) return false;
       for (size_t j = 0; j < m.actions; ++j)
-        if (!(s.used & bit(j)) && m.insurance[j] &&
-            (d.action == 64 || m.insurance[j] < m.insurance[d.action]))
+        if (!(s.used & bit(j)) && m.insurance[j] && p.prefer(j, d.action, true))
           d.action = j;
       d.insurance = d.action != 64;
     }

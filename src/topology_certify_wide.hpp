@@ -13,6 +13,9 @@ struct wide_job {
   uint64_t extensions{}, glues{}, doubles{}, circuits{}, duplicates{}, truncated{}, added{}, cuts{};
   uint64_t primitives{}, selected{}, prime{}, dp_attempts{}, dp_complete{};
   bool shapes{}, conflicts{};
+  const char* point_path{};
+  uint64_t point_bytes{}, point_count{}, point_covered{}, point_single{};
+  uint64_t point_offers{}, point_hits{}, point_kept{}, point_bundles{};
   uint64_t conflict_probes{}, conflict_pairs{}, conflict_triangles{}, spread_moves{};
   uint64_t price_vectors{}, bundle_rows{}, complementary{}, best_lower{};
   uint64_t tips{}, panels{}, shape_panels{}, shape_candidates{}, shape_added{}, shape_widest{};

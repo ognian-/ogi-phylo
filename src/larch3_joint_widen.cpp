@@ -182,6 +182,12 @@ struct widening {
          !field("price_vectors", j.price_vectors) || !field("bundle_rows", j.bundle_rows) ||
          !field("complementary", j.complementary) || (ok && !field("best_lower", j.best_lower))))
       return false;
+    if (j.point_path &&
+        (!field("point_bytes", j.point_bytes) || !field("point_count", j.point_count) ||
+         !field("point_covered", j.point_covered) || !field("point_single", j.point_single) ||
+         !field("point_offers", j.point_offers) || !field("point_hits", j.point_hits) ||
+         !field("point_kept", j.point_kept) || !field("point_bundles", j.point_bundles)))
+      return false;
     return out.write("\n") && out.flush();
   }
 };
@@ -190,7 +196,14 @@ struct widening {
 int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnostics) noexcept {
   uint64_t width{}, groups{}, rounds{}, units{}, bytes{}, millis{}, delta{}, deadline{};
   const auto now = clock_ns();
-  const bool conflicts = ogi::string_view{argv[2]} == "--widen-conflicts";
+  const char* points{};
+  if (ogi::string_view{argv[2]} == "--widen-counter") {
+    if (argc < 14 || ogi::string_view{argv[argc-2]} != "--points" || !*argv[argc-1])
+      return invalid(diagnostics, "expected --points FILE at the end of the command");
+    points = argv[argc-1];
+    argc -= 2;
+  }
+  const bool conflicts = points || ogi::string_view{argv[2]} == "--widen-conflicts";
   const bool shapes = conflicts || ogi::string_view{argv[2]} == "--widen-shapes";
   uint64_t tips{}, panels{};
   if (shapes && (argc == 15 || argc == 16)) {
@@ -216,6 +229,7 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   task.job.rounds = rounds;
   task.job.shapes = shapes;
   task.job.conflicts = conflicts;
+  task.job.point_path = points;
   task.job.tips = tips;
   task.job.panels = panels;
   const bool ok = task.run(argv, argc == 13 ? argv[12] : nullptr);

@@ -147,6 +147,40 @@ def dry(binary, root):
     for cap in (0, -1, 65):
         run(invalid=True, cap=cap)
     run("--unknown", invalid=True)
+
+    # Tied gains are the only place where advice influences score purchases.
+    joint = "portfolio2 3 1 1 1\n1\n1 1 0\n1 2 0\n1 3 0\n0 7 0 0\n0 7 10 5\n0 7 10 4\n"
+    tied = "0 0 7\n0 0 7\n0 0 7\n"
+    options = {"model": joint, "feedback": tied}
+    choices([0], **options)
+    choices([2], "--joint-steering", **options)
+    chosen, _ = choices(
+        [2, 1], "--bellman", "--insurance", "--joint-steering", **options
+    )
+    require(chosen[1]["insurance"] == 1, chosen)
+    choices(
+        [2],
+        "--insurance",
+        "--joint-steering",
+        model=joint,
+        feedback=tied.replace("0 0", "1 0"),
+    )
+    choices(
+        [0],
+        "--joint-steering",
+        model=joint.replace("0 7 0 0", "0 6 0 0"),
+        feedback="0 0 6\n0 0 7\n0 0 7\n",
+    )
+    run("--joint-steering", invalid=True)
+    run("--joint-steering", "--joint-steering", invalid=True, **options)
+    for bad in (
+        joint.rstrip()[:-1],
+        joint + "1",
+        joint.replace("10 5", "-1 5"),
+        joint.replace("10 4", "10 18446744073709551616"),
+    ):
+        run("--joint-steering", model=bad, feedback=tied, invalid=True)
+
     run("--insurance", "--insurance", invalid=True)
     run("--bellman", "--bellman", invalid=True)
 

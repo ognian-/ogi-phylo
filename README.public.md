@@ -218,6 +218,42 @@ source bindings and the exported tree's score and actual UA. These
 checks do not reconstruct the optimizer's history or prove that one
 grammar contains another.
 
+### Forecast ordered tree responses
+
+The native temporal forecaster evaluates ordered binary trees after pure
+refinement. It reports the starting score, two predicted continuation
+scores and the range of terminal prices over tied first moves. It caches
+ordered subtree messages and completed quotes for one alignment per call.
+
+```sh
+cat >trees.txt <<'END'
+forecast1 3 3 2
+AAA
+CCC
+CAA
+ACC
+0 1 3 2
+0 1 3 2
+END
+build/larch3 joint --forecast trees.txt --deeper --work 500000000 --bytes 536870912
+```
+
+A `forecast1 TIPS SITES TREES` file begins with the reference and TIPS
+sequences of SITES uppercase IUPAC DNA letters each. Tip IDs start at
+zero. Each tree contains TIPS−1 child pairs. The pair at zero-based
+position i creates internal node TIPS+i from two earlier IDs. Use each
+node except the root exactly once as a child. Site and child order matter
+for tie resolution. The second tree in the example repeats the first to
+demonstrate reuse.
+
+The optional limits in the example are the defaults. The input mapping
+has a separate 512 MiB limit. `--deeper` widens the second search when
+the first paid move stalls. `low` and `high` report the best and worst
+terminal scores among the tied first moves. The default `terminal`
+follows the first one. Consume the output only for status 0 with
+`forecast_stop`. All quotes are advisory. A forecast alone grants
+neither grammar membership nor a proof.
+
 ### Choose a portfolio of grammar branches
 
 Use a supplied forecast to decide which branches to run and when to
@@ -288,6 +324,21 @@ An empty slot match drops the slot restriction. The `support` field is a
 bit mask, `mass` the summed weight, and `stalls` counts observations
 requiring fallback. `work` meters the policy kernel. Slot work is separate,
 as are the per-branch ledgers and the cost of constructing the model.
+
+**Steer tied decisions with proof and risk predictions.** For a
+`portfolio2` model, append two unsigned 64-bit integers to each scenario
+and action trajectory, giving the estimated proof utility and the risk
+of a poor score. Feedback uses the original format. Supply
+`--joint-steering` alongside the portfolio flags to use this advice.
+Without it, the same model can serve as a score-only control.
+
+The scheduler averages the two predictions over the remaining scenarios.
+After matching on the original score criterion and, for the Bellman
+pilot, expected calls, it prefers higher proof utility until some
+purchased branch has a checked lower bound. It then uses lower risk and
+menu order to resolve ties. A final insurance purchase still requires a
+positive rank. It orders eligible actions by higher utility, lower risk,
+smaller insurance rank and menu order. Advice never grants proof credit.
 
 ### Combine repairs within each root alternative
 
@@ -964,6 +1015,20 @@ through seven tips. For a small trial use `--panels 4 1`. The pair
 separator has a separate cap within the same overall work limit. Only a
 strictly higher verified integer bound publishes a file. On a tie keep
 the original receipt.
+
+**Target integer solutions of a previous relaxation.** Use
+`--widen-counter` with the same arguments as `--widen-conflicts` and
+append `--points FILE` last. The ASCII file begins with
+`POINTS1 COUNT SITES`, then COUNT rows of SITES unsigned 32-bit values
+in original site order. Include invariant positions. Each coordinate
+represents a candidate excess over that site's distinct-state floor.
+Supply 1–64 rows in at most 64 MiB.
+
+The separator prefers combinations of candidate inequalities violated
+by different input rows. The points can guide discovery even if they
+are infeasible or duplicated. Excluding every supplied point does not
+prove a higher lower bound. Only an independently verified integer
+improvement publishes a new file.
 
 **Link several quartet panels.** Begin with a G4 shape directory. Use a
 fresh copy so that the original ledger remains unchanged. This example

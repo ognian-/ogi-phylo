@@ -1,5 +1,6 @@
 #include "topology_certify_wide.hpp"
 #include "topology_certify_conflicts.hpp"
+#include "topology_certify_counter.hpp"
 #include "topology_certify_hybrid_dp.hpp"
 #include "topology_certify_repack.hpp"
 #include "topology_certify_shape_search.hpp"
@@ -35,6 +36,7 @@ struct search {
   buffer<topology_weight_selection> best{memory, true};
   hybrid_packing objective{memory};
   spread_bank history{memory};
+  counter_points points{memory};
   uint64_t lower{}, extra{};
 
   bool initialize(const frame& proof, const claim& old) noexcept {
@@ -272,6 +274,13 @@ struct search {
     job.duplicates += batch.duplicates;
     job.truncated += batch.truncated;
     if (!merge(batch.rows, batch.labels, hybrid_kind::incidence, job.added)) return false;
+    if (job.point_path) {
+      const auto n = rows.primitives.size();
+      if (!separate_counter(input, bank, job.primitives, opt, points, rows, job, pass, memory, work, err))
+        return false;
+      const auto delta = rows.primitives.size() - n;
+      return shift(rows.selection, n, delta, work, err) && shift(best, n, delta, work, err);
+    }
     if (job.conflicts) return conflicts(bank, opt, pass);
     return !job.shapes || shapes(opt, pass, prices);
   }
@@ -314,6 +323,11 @@ struct search {
   }
 
   bool run(const frame& proof, const claim& old) noexcept {
+    if (job.point_path) {
+      if (!points.load(job.point_path, input.sites, work, err)) return false;
+      job.point_count = points.count;
+      job.point_bytes = points.bytes;
+    }
     if (!initialize(proof, old)) return false;
     hybrid_bank bank{memory};
     size_t built{};

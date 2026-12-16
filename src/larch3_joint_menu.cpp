@@ -53,7 +53,9 @@ struct reader {
   bool parse(menu& data) noexcept {
     auto& m = data.forecast[0];
     const auto* header = token();
-    if (!header || ogi::string_view{header} != "portfolio1" ||
+    if (!header) return false;
+    data.annotated = ogi::string_view{header} == "portfolio2";
+    if ((!data.annotated && ogi::string_view{header} != "portfolio1") ||
         !size(m.actions, 64) || !size(m.donors, 64) || !size(m.stages, 9) ||
         !size(m.match, m.stages)) return false;
     for (size_t d = 0; d < m.donors; ++d)
@@ -66,8 +68,10 @@ struct reader {
     }
     for (size_t d = 0; d < m.donors; ++d)
       for (size_t i = 0; i < m.actions; ++i) {
-        if (!curve(m.values[d][i], m.stages)) return false;
-        data.actions[i].sense_slot |= m.values[d][i].slot != 0;
+        auto& t = m.values[d][i];
+        if (!curve(t, m.stages) ||
+            (data.annotated && (!number(t.proof_utility) || !number(t.risk)))) return false;
+        data.actions[i].sense_slot |= t.slot != 0;
       }
     return !token();
   }
