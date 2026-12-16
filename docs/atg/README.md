@@ -3,6 +3,10 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**Six global optima and new native proofs on d6 and d10** · [Results and next experiments](memory_results.md) · [Verified intervals](memory_intervals.tsv) · [Replay kit](../../../ogi-phylo-results/atg-memory.Vqv2L2c4/release/larch3-native-proofs.tar.gz) · [Native driver](memory_native.py) · [Recovery](memory_archive.md) · [Basis transfer](memory_carry.md) · [Growth](memory_growth.md) · [Parity](memory_parity.md)
+
+**What predicts the value of the next search?** · [Common operator and physical grammar](memory_shared.md) · [Constraint trajectories](memory_spectral.md) · [Six-tip debits](memory_debit.md) · [Temporal forecasts](memory_temporal.md) · [Held optimizer schedules](memory_panel.md)
+
 **Can the history of surviving assignments guide constraint discovery?** · [Violation spectra, pilot results and integration plan](violation_results.md) · [Rare d7 constraint](violation_d7.py) · [d8 parity](violation_d8.py)
 
 **Three more global optima and forecasting grammar changes** · [Results and next experiments](reach_results.md) · [Five verified optima](../../../ogi-phylo-results/atg-reach.AOhb4FEy/final/larch3-optima.tar.gz) · [Historical register](reach_intervals.tsv) · [Native refits](reach_diversity.md) · [d2 and d8](reach_records.md) · [d7](reach_bridge.md) · [Basis restart](reach_counter.md) · [Modular separation](reach_points.md) · [Regional and exchange search](reach_policy.md) · [Neutral parents](reach_temporal.md) · [Held decisions](reach_panel.md) · [Spectral study](reach_spectral.md)
