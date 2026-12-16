@@ -3,6 +3,10 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**d10 reaches 621 and six intervals remain closed** · [Results and next experiments](active_results.md) · [Updated register](active_intervals.tsv) · [d10 proof kit](../../../ogi-phylo-results/atg-active.yHXtlBEJ/release/larch3-d10-621.tar.gz) · [Connector pricing](active_parity.md) · [Native refits](active_native.md) · [Integer recovery](active_retention.md) · [Cold d7](active_growth.md) · [Joint separation](active_counter.md)
+
+**Which choices preserve the full objective?** · [Whole-alignment compensation](active_shared.md) · [Delayed proof value](active_spectral.md) · [Forecasts on physical grammars](active_temporal.md) · [Held decisions and producer timing](active_panel.md)
+
 **Six global optima and new native proofs on d6 and d10** · [Results and next experiments](memory_results.md) · [Verified intervals](memory_intervals.tsv) · [Replay kit](../../../ogi-phylo-results/atg-memory.Vqv2L2c4/release/larch3-native-proofs.tar.gz) · [Native driver](memory_native.py) · [Recovery](memory_archive.md) · [Basis transfer](memory_carry.md) · [Growth](memory_growth.md) · [Parity](memory_parity.md)
 
 **What predicts the value of the next search?** · [Common operator and physical grammar](memory_shared.md) · [Constraint trajectories](memory_spectral.md) · [Six-tip debits](memory_debit.md) · [Temporal forecasts](memory_temporal.md) · [Held optimizer schedules](memory_panel.md)
