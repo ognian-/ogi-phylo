@@ -3,6 +3,8 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**Resuming search and four stronger global proofs** · [Results and next experiments](resume_results.md) · [Online work](resume_policy.md) · [Active alternatives](resume_panel.md) · [Propagation](resume_temporal.md) · [Directed forecasts](resume_spectral.md) · [Sparse pricing](resume_counter.md) · [Shared projections and panel limits](resume_bridge.md) · [Rounded cuts](resume_points.md) · [Verified intervals and pair limits](resume_records.md)
+
 **Neutral edits, path timing and complementary projections** · [Results and next experiments](shift_results.md) · [Moving windows](shift_windows.md) · [Distant SPR](shift_spr.md) · [Producer timing](shift_policy.md) · [Validation](shift_confirm.md) · [Reply selection](shift_temporal.md) · [Directed forecasts](shift_spectral.md) · [Budget decisions](shift_utility.md) · [Native projection pricing](shift_counter.md) · [Minimum bundles](shift_points.md) · [Global intervals](shift_records.md)
 
 **Constructive continuations and two stronger global proofs** · [Results and next experiments](construct_results.md) · [Native paths](construct_temporal.md) · [Fresh admissions](construct_panel.md) · [Five-arm exchanges](construct_five.md) · [Survival and retention](construct_policy.md) · [Spectral forecasts](construct_spectral.md) · [Historical trees and exact windows](construct_natural.md) · [Verified intervals](construct_records.md) · [Integer replacements](construct_points.md) · [Native bank and pricing](construct_counter.md)
