@@ -54,6 +54,10 @@ class plateau_owner {
   bool adopt(object_handle prospective, plateau_admission&, error&, object_handle donor = {}) noexcept;
   bool finish(plateau_tree&, error&) noexcept;
 
+  // Session-wide credit remaining before one more atomic offer.
+  void restrict_membership(uint64_t left) noexcept {
+    if (left < limits_.membership_work) limits_.membership_work = left;
+  }
   workspace& space() const noexcept { return space_; }
   object_handle source() const noexcept { return source_; }
   uint64_t generation() const noexcept { return generation_; }

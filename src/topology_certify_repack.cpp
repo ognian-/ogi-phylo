@@ -20,7 +20,7 @@ struct decision {
   size_t first{}, count{}, basic{SIZE_MAX};
   double scale{1}, cost{}, mass{};
   uint64_t units{};
-  bool warm{}, negative{}, demand{};
+  bool warm{}, negative{}, demand{}, excluded{};
 };
 struct cell {
   size_t index{};
@@ -52,6 +52,7 @@ struct simplex {
   size_t stride{};
   uint64_t tail{};
   bool allocation_failed{};
+  double goal{};
 
   bool index() noexcept {
     if (!bank.sites || bank.sites > bank.columns)
@@ -187,7 +188,7 @@ struct simplex {
     enter = SIZE_MAX;
     for (size_t j = 0; j < rows.size(); ++j) {
       const auto& row = rows[j];
-      if (row.basic != SIZE_MAX || (warm && !row.warm)) continue;
+      if (row.basic != SIZE_MAX || row.excluded || (warm && !row.warm)) continue;
       double delta = row.cost;
       for (size_t k = 0; k < row.count; ++k) {
         const auto& a = cells[row.first + k];
@@ -318,10 +319,14 @@ struct simplex {
     return true;
   }
 
-  bool solve(hybrid_repack& result, size_t warm, size_t pivot_limit, bool converge_warm) noexcept {
-    stride = constraints.size() > max_active ? max_active : constraints.size();
-    while (stride && stride * stride * sizeof(double) > (memory.limit() - memory.current()) / 2) stride /= 2;
-    if (!active.reserve(stride, err)) return false;
+  bool solve(hybrid_repack& result, size_t warm, size_t pivot_limit, bool converge_warm,
+             bool room_for_target = false) noexcept {
+    if (!stride) {
+      stride = constraints.size() + room_for_target;
+      if (stride > max_active) stride = max_active;
+      while (stride && stride * stride * sizeof(double) > (memory.limit() - memory.current()) / 2) stride /= 2;
+      if (!active.reserve(stride, err)) return false;
+    }
     bool initial = warm != 0;
     for (;;) {
       const uint64_t p = active.size() + 1;
@@ -377,7 +382,7 @@ struct simplex {
     if (!work.take(bank.columns) || !result.dual.resize(bank.columns, err) || !work.take(bank.columns) ||
         !work.take(active.size() * active.size()))
       return false;
-    for (size_t i = 0; i < columns.size(); ++i) {
+    for (size_t i = 0; i < bank.columns; ++i) {
       if (columns[i].group == SIZE_MAX) continue;
       const auto& c = constraints[columns[i].group];
       if (c.price > 0 && __builtin_isfinite(c.price)) result.dual[i] = c.price / double(c.copies);
@@ -388,8 +393,11 @@ struct simplex {
       if (c.basic >= rows.size()) continue;
       double x{};
       const auto* z = line(c.position);
-      for (size_t t = 0; t < active.size(); ++t)
-        if (constraints[active[t]].representative < bank.sites) x += z[t];
+      for (size_t t = 0; t < active.size(); ++t) {
+        const auto col = constraints[active[t]].representative;
+        if (col < bank.sites) x += z[t];
+        if (col == bank.columns) x -= goal * z[t];
+      }
       auto& row = rows[c.basic];
       x /= row.scale;
       // Guard the advisory floating-to-integer conversions, including on
@@ -468,9 +476,135 @@ struct simplex {
     out.available = true;
     return true;
   }
+
+  // Add -rhs * x <= -goal as an initially basic slack. The original
+  // feasible basis and its inverse are unchanged. This extra constraint
+  // lives only in the solver and never reaches the proof bank.
+  bool constrain(const hybrid_target& t, bool& ready) noexcept {
+    goal = double(t.numerator) / double(t.denominator) - double(bank.base);
+    if (!work.take(active.size() + rows.size())) return false;
+    double slack = -goal;
+    for (auto i : active) {
+      const auto& c = constraints[i];
+      if (c.basic < rows.size()) slack += rows[c.basic].cost * c.value;
+    }
+    if (!__builtin_isfinite(slack) || slack < -1e-6) return true;
+    for (const auto& r : bank.rows)
+      if (r.rhs > INT64_MAX) return true;
+    column col{};
+    col.first = transpose.size();
+    col.group = constraints.size();
+    buffer<cell> augmented{memory, true};
+    if (!work.take(2 * rows.size() + cells.size() + transpose.size() + constraints.size() +
+                   columns.size()) ||
+        !augmented.reserve(cells.size() + rows.size(), err) ||
+        !transpose.reserve(transpose.size() + rows.size(), err)) return false;
+    for (size_t i = 0; i < rows.size(); ++i) {
+      auto& row = rows[i];
+      const auto old = row.first;
+      row.first = augmented.size();
+      for (size_t j = 0; j < row.count; ++j)
+        if (!augmented.push(cells[old + j], err)) return false;
+      if (!bank.rows[i].rhs) continue;
+      if (!augmented.push({col.group, -row.cost}, err) ||
+          !transpose.push({i, -int64_t(bank.rows[i].rhs)}, err)) return false;
+      ++row.count;
+      ++col.count;
+    }
+    cells = static_cast<buffer<cell>&&>(augmented);
+    if (!columns.push(col, err) ||
+        !constraints.push({bank.columns, 1, rows.size() + col.group, SIZE_MAX,
+                           (slack < 0 ? 0 : slack) + 1e-8}, err)) return false;
+    ready = true;
+    return true;
+  }
+
+  // Maximize negative added mass, first at unit penalty and then with
+  // reciprocal weights from the previous unscaled solution. Recompute
+  // the prices from B^-T before pivoting on the same feasible face.
+  bool penalize(const hybrid_target& t, bool weighted) noexcept {
+    if (!work.take(rows.size() + constraints.size() + active.size() * (active.size() + 1)))
+      return false;
+    for (size_t i = 0; i < rows.size(); ++i) {
+      auto& row = rows[i];
+      row.cost = 0;
+      if (i >= t.first && i < t.end)
+        row.cost = -1 / (row.scale * (weighted ? row.mass + 0.005 : 1));
+      row.mass = 0;
+      row.units = 0;
+    }
+    for (auto& c : constraints) c.price = 0;
+    for (auto i : active) {
+      const auto& c = constraints[i];
+      if (c.basic >= rows.size() || !rows[c.basic].cost) continue;
+      const auto* z = line(c.position);
+      for (size_t j = 0; j < active.size(); ++j)
+        constraints[active[j]].price += rows[c.basic].cost * z[j];
+    }
+    return true;
+  }
 };
 
+bool initial(simplex& lp, hybrid_repack& out, topology_weight_slate_view warm, size_t limit,
+             bool converge, bool reserve_goal, const hybrid_target* exclude = nullptr) noexcept {
+  if (!lp.index() || !lp.compress()) return false;
+  if (exclude) {
+    if (!lp.work.take(exclude->end - exclude->first)) return false;
+    for (size_t j = exclude->first; j < exclude->end; ++j) lp.rows[j].excluded = true;
+  }
+  if (warm.size) {
+    if (!check_hybrid_packing(lp.bank, warm, lp.memory, lp.work, out.packing, lp.err) ||
+        !lp.work.take(warm.size) || !out.selected.reserve(warm.size, lp.err)) return false;
+    for (size_t i = 0; i < warm.size; ++i) {
+      lp.rows[warm.data[i].row].warm = true;
+      if (!out.selected.push(warm.data[i], lp.err)) return false;
+    }
+    out.available = true;
+  }
+  return lp.solve(out, warm.size, limit, converge, reserve_goal) && lp.finish(out) && lp.work.take(0);
+}
 } // namespace
+
+bool price_hybrid_target(const hybrid_bank& bank, memory_budget& memory, topology_bound_meter& work,
+                         hybrid_target& target, error& err, topology_weight_slate_view warm,
+                         size_t pivot_limit, bool converge_warm) noexcept {
+  if (target.first > target.end || target.end > bank.rows.size() || !target.denominator)
+    return fail(err, errc::malformed, 0, "invalid target window");
+  simplex lp{bank, memory, work, err};
+  auto& full = target.full;
+  if (!initial(lp, full, warm, pivot_limit, converge_warm, target.numerator != 0)) return false;
+  if (!target.numerator || target.first == target.end || !full.converged || !full.available ||
+      __uint128_t(full.packing.numerator) * target.denominator <
+          __uint128_t(target.numerator) * full.packing.denominator) return true;
+  bool ready{};
+  if (!lp.constrain(target, ready)) return false;
+  if (!ready) return true;
+  if (!lp.penalize(target, false) || !lp.solve(target.first_pass, 0, pivot_limit, false) ||
+      !lp.finish(target.first_pass) || !work.take(0)) return false;
+  if (!target.first_pass.converged) return true;
+  if (!lp.penalize(target, true) || !lp.solve(target.second_pass, 0, pivot_limit, false) ||
+      !lp.finish(target.second_pass) || !work.take(0)) return false;
+  // A sparse optimum exactly at the requested boundary can round down
+  // during capacity repair. If it nominated the original bank alone,
+  // try to recover the margin there by maximizing charge independently.
+  // Exclude the candidate slice even from the first pricing phase.
+  bool retry{};
+  const hybrid_repack* attempts[]{&full, &target.first_pass, &target.second_pass};
+  for (const auto* p : attempts) {
+    if (!p->available || !p->converged) continue;
+    if (!work.take(p->selected.size())) return false;
+    bool added{};
+    for (const auto& pick : p->selected)
+      if (pick.row >= target.first && pick.row < target.end) added = true;
+    if (added) continue;
+    if (__uint128_t(p->packing.numerator) * target.denominator >=
+        __uint128_t(target.numerator) * p->packing.denominator) return true;
+    retry = true;
+  }
+  if (!retry) return true;
+  simplex reduced{bank, memory, work, err};
+  return initial(reduced, target.prefix, warm, pivot_limit, converge_warm, false, &target);
+}
 
 bool repack_hybrid(const hybrid_bank& bank, memory_budget& memory, topology_bound_meter& work,
                    hybrid_repack& result, error& err, topology_weight_slate_view warm, size_t pivot_limit,
@@ -482,18 +616,7 @@ bool repack_hybrid(const hybrid_bank& bank, memory_budget& memory, topology_boun
   result = hybrid_repack{memory};
   hybrid_repack out{memory};
   simplex lp{bank, memory, work, err};
-  if (!lp.index() || !lp.compress()) return false;
-  if (warm.size) {
-    if (!check_hybrid_packing(bank, warm, memory, work, out.packing, err) || !work.take(warm.size) ||
-        !out.selected.reserve(warm.size, err))
-      return false;
-    for (size_t i = 0; i < warm.size; ++i) {
-      lp.rows[warm.data[i].row].warm = true;
-      if (!out.selected.push(warm.data[i], err)) return false;
-    }
-    out.available = true;
-  }
-  if (!lp.solve(out, warm.size, pivot_limit, converge_warm) || !lp.finish(out) || !work.take(0)) return false;
+  if (!initial(lp, out, warm, pivot_limit, converge_warm, false)) return false;
   if (raw) {
     if (!work.take(lp.rows.size()) || !raw->resize(lp.rows.size(), err)) return false;
     for (size_t j = 0; j < lp.rows.size(); ++j) (*raw)[j] = lp.rows[j].mass;

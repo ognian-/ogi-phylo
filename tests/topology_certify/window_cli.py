@@ -128,7 +128,7 @@ def events(directory):
     ]
 
 
-def shared(exe, data, name, *options, clock=False, invalid=False):
+def shared(exe, data, name, *options, clock=False, invalid=False, active=False):
     src = data[0]
     target = src.parent / name
     cmd = [
@@ -162,6 +162,8 @@ def shared(exe, data, name, *options, clock=False, invalid=False):
     if clock:
         return target
     replay(exe, target, summary)
+    if active:
+        return target
     (offer,) = [r for r in events(target) if r["event"] == "construct"]
     (adopted,) = [
         r
@@ -176,6 +178,78 @@ def shared(exe, data, name, *options, clock=False, invalid=False):
         offer,
     )
     return offer
+
+
+def continuation(exe, root, region):
+    for mode, second in (
+        ("active", "propagate"),
+        ("active-band", "band"),
+        ("active-wide", "wide"),
+    ):
+        # A combined standalone proposal must give the same physical
+        # terminal as running the continuation from the saved neutral.
+        fused = donor(exe, region, mode)
+        neutral = root / "region-neutral.pb"
+        separate = donor(exe, (neutral, *region[1:]), second)
+        require(fused["terminal"] == separate["terminal"] == "69", fused)
+        require(
+            (root / f"region-{mode}.pb").read_bytes()
+            == (root / f"region-neutral-{second}.pb").read_bytes(),
+            "combined path",
+        )
+        dest = shared(exe, region, "run-" + mode, "--construct", mode, active=True)
+        initial, follow = [r for r in events(dest) if r["event"] == "construct"]
+        added, improved = [
+            r
+            for r in events(dest)
+            if r["event"] == "commit" and r["reason"] == "construct"
+        ]
+        require(
+            initial["requested"] == follow["requested"] == mode
+            and not initial["active"]
+            and initial["reason"] == "neutral"
+            and follow["active"]
+            and follow["policy"] == second
+            and follow["alternative"] == added["donor"]
+            and follow["snapshot"] == added["snapshot"],
+            follow,
+        )
+        require(
+            added["accepted"]
+            and improved["accepted"]
+            and checked(region, dest / "construct-000000.pb") == added["total"] == 75
+            and checked(region, dest / "construct-000001.pb")
+            == follow["terminal"]
+            == 69
+            and improved["total"] <= 69
+            and len(follow["moves"]) == 2
+            and initial["remaining"] - follow["work"] == follow["remaining"],
+            improved,
+        )
+        if mode != "active":
+            continue
+        # The controller can publish the tied tree independently. Leave
+        # just one unit after it, insufficient for another intake.
+        cut = shared(
+            exe,
+            region,
+            "interrupted",
+            "--construct",
+            mode,
+            "--construct-work",
+            str(initial["work"] + 1),
+            active=True,
+        )
+        first, last = [r for r in events(cut) if r["event"] == "construct"]
+        require(
+            first["reason"] == "neutral"
+            and first["remaining"] == 1
+            and last["active"]
+            and last["status"] == "limit"
+            and (cut / "construct-000000.pb").is_file()
+            and not (cut / "construct-000001.pb").exists(),
+            "lost prefix",
+        )
 
 
 def run(exe, root):
@@ -242,6 +316,14 @@ def run(exe, root):
         )
     p = shared(exe, band, "shared-band", "--construct", "band")
     require(p["terminal"] == 71 and p["reserved"] == 2 and len(p["moves"]) == 2, p)
+    propagated = donor(exe, band, "propagate")
+    require(
+        propagated["terminal"] == "71"
+        and propagated["far_checks"] == "6"
+        and propagated["local_checks"] == "15",
+        propagated,
+    )
+    continuation(exe, root, region)
 
     for position in ("0", "5", "7", "off"):
         folder = shared(

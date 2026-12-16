@@ -27,6 +27,10 @@ bool meter::take(uint64_t amount) noexcept {
     stop = "work_cap";
     return fail(problem, errc::resource_limit, spent, "plateau producer work exhausted");
   }
+  if (frontier && amount > frontier - spent) {
+    frontier = 0;
+    if (!release(checkpoint, *this)) return false;
+  }
   if (!amount || spent >= next_check || amount >= next_check - spent) {
     if (cancellation.stop_requested()) {
       stop = "cancelled";
@@ -1806,6 +1810,50 @@ bool encode(const winner& best, buffer<layout_node>& layouts, buffer<uint64_t>& 
   }
   return connectors.push({best.location.carrier, base + shape.root}, err);
 }
+// A step is a suspension of the existing index traversal. A quote never
+// reaches disk without the same independent reconstruction as the final job.
+// The graph is retired before resuming, so no search reference borrows it.
+struct path_checkpoint {
+  const tree& basis;
+  const winner& best;
+  const load_options& options;
+  memory_budget& staging;
+  fitch_options algorithm;
+  const pair_policy& policy;
+  pair_report& report;
+
+  static bool release(void* context, meter& search) noexcept {
+    auto& p = *static_cast<path_checkpoint*>(context);
+    auto& r = p.report;
+    r.step_work = search.spent;
+    if (p.best.delta < 0) {
+      auto& scratch = p.basis.memory;
+      auto& err = search.problem;
+      buffer<layout_node> layouts{scratch,true};
+      buffer<uint64_t> children{scratch,true};
+      buffer<connector> connectors{scratch,true};
+      graph checked;
+      meter pub{.limit=p.policy.publication_work, .deadline=p.policy.deadline_ns,
+                .started=search.started, .problem=err, .cancellation=search.cancellation};
+      const bool ok = encode(p.best,layouts,children,connectors,err) &&
+          publish(p.basis,layouts,children,connectors,checked,p.options,scratch,p.staging,
+                  p.algorithm,pub,r.step_total,r.step_ua);
+      r.step_publication = r.publication_work = pub.spent;
+      if (!ok) { search.stop = "step_verification_limit"; return false; }
+      r.step_gain = uint64_t(-p.best.delta);
+      if (r.step_total > p.basis.total || p.basis.total - r.step_total != r.step_gain)
+        return fail(err,errc::invalid_graph,r.step_total,"path checkpoint disagrees with quote");
+      if (!p.policy.save_step(p.policy.sink,checked,r.step_total,r.step_ua,err)) return false;
+      r.step_saved = true;
+      if (r.step_gain >= 2 || pub.spent == pub.limit) {
+        search.stop = "step_harvest";
+        return fail(err,errc::resource_limit,search.spent,"checked path prefix selected");
+      }
+    }
+    r.step_resumed = true;
+    return true;
+  }
+};
 } // namespace
 
 bool produce_pairs(const graph& witness, graph& output, const load_options& options, memory_budget& scratch,
@@ -1813,7 +1861,8 @@ bool produce_pairs(const graph& witness, graph& output, const load_options& opti
     ogi::stop_token cancellation) noexcept {
   report = pair_report{};
   err = {};
-  if (!policy.search_work || policy.search_work == none || !policy.publication_work || policy.publication_work == none ||
+  if ((policy.path_step && (!policy.paths || !policy.save_step)) ||
+      !policy.search_work || policy.search_work == none || !policy.publication_work || policy.publication_work == none ||
       (policy.portfolio && !policy.replacement) || (policy.replacement && (!policy.repair_limit || policy.repair_limit == none)) ||
       !policy.loss_rows || policy.loss_rows > 3 || (policy.skip_tiny && !policy.repair_only) ||
       (policy.paths && (policy.rung != 3 || policy.wide || !policy.repair_only)) ||
@@ -1828,6 +1877,12 @@ bool produce_pairs(const graph& witness, graph& output, const load_options& opti
   meter work{.limit = policy.search_work, .deadline = deadline, .started = start, .problem = err, .cancellation = cancellation};
   tree basis{scratch};
   winner best{};
+  path_checkpoint checkpoint{basis,best,options,staging,algorithm,policy,report};
+  if (policy.path_step && policy.path_step < policy.search_work) {
+    work.frontier = policy.path_step;
+    work.checkpoint = &checkpoint;
+    work.release = path_checkpoint::release;
+  }
   const bool initial = basis.initialize(witness, work);
   if (initial) {
     report.incumbent = basis.total;
@@ -1839,6 +1894,7 @@ bool produce_pairs(const graph& witness, graph& output, const load_options& opti
   report.work = work.spent;
   if (!searched) {
     report.stop = work.stop ? work.stop : err.code == errc::resource_limit ? "search_memory_cap" : "producer_failure";
+    if (work.stop && ogi::string_view{work.stop} == "step_verification_limit") return false;
     if (best.delta >= 0 || err.code != errc::resource_limit || cancellation.stop_requested()) return false;
     err = {};
   }
@@ -1851,10 +1907,16 @@ bool produce_pairs(const graph& witness, graph& output, const load_options& opti
   report.depth = best.rung;
   report.debit = best.debit;
   report.active_originals = best.active;
+  if (report.step_saved && uint64_t(-best.delta) == report.step_gain) {
+    report.total = report.step_total;
+    report.ua = report.step_ua;
+    report.step_reused = report.verified = true;
+    return true;
+  }
   buffer<layout_node> layouts{scratch, true};
   buffer<uint64_t> children{scratch, true};
   buffer<connector> connectors{scratch, true};
-  meter publication{.limit = policy.publication_work, .deadline = policy.deadline_ns, .started = start,
+  meter publication{.limit = policy.publication_work - report.step_publication, .deadline = policy.deadline_ns, .started = start,
                     .problem = err, .cancellation = cancellation};
   const auto encode_selection = [&]() noexcept {
     if (!report.portfolio_members) return encode(best, layouts, children, connectors, err);
@@ -1864,12 +1926,12 @@ bool produce_pairs(const graph& witness, graph& output, const load_options& opti
   };
   if (!publication.take(0) || !encode_selection() ||
       !publish(basis, layouts, children, connectors, output, options, scratch, staging, algorithm, publication, report.total, report.ua)) {
-    report.publication_work = publication.spent;
+    report.publication_work = report.step_publication + publication.spent;
     report.stop = publication.stop && ogi::string_view{publication.stop} == "search_time_cap" ? "verification_time_cap" :
         err.code == errc::resource_limit ? "verification_resource_cap" : "verification_failure";
     return false;
   }
-  report.publication_work = publication.spent;
+  report.publication_work = report.step_publication + publication.spent;
   if (uint64_t(-best.delta) > basis.total || report.total != basis.total - uint64_t(-best.delta)) {
     report.stop = "verification_failure";
     return fail(err, errc::invalid_graph, report.total, "verified pair witness differs from its exact original-column quote");

@@ -1,0 +1,150 @@
+"""Audit a path suspension, its physical prefix and metered grammar snapshots."""
+
+import argparse
+import json
+import random
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from joint_cli import check_literal, invoke, replay
+from repl import require
+from window_cli import REGION, checked, events, fixture
+
+
+def run(exe, root):
+    rng = random.Random(0)
+
+    def sequence():
+        return bytes(rng.choice(b"AC") for _ in range(36))
+
+    data = fixture(
+        root, "input", (REGION[0], sequence(), [sequence() for _ in range(9)])
+    )
+
+    def solve(name, *extra, cap=16000000, invalid=False):
+        target = root / name
+        command = [
+            exe,
+            "joint",
+            "--source",
+            data[0],
+            "--out",
+            target,
+            "--shared-grammar",
+            "--unguided",
+            "--rounds",
+            "1",
+            "--slice-jobs",
+            "1",
+            "--path-work",
+            "3000000",
+            "--proof-candidates",
+            "0",
+            "--proof-work",
+            "1000",
+            "--online-work",
+            str(cap),
+            *extra,
+        ]
+        invoke(command, root, 2 if invalid else 3)
+        if invalid:
+            require(not target.exists(), "invalid call opened a chart")
+            return
+        summary = json.loads((target / "RESULT.json").read_text())
+        replay(exe, target, summary)
+        require(
+            check_literal(target / "witness.pb", summary)[0]
+            == summary["best_checked"]["TOTAL"],
+            "witness",
+        )
+        require(
+            summary["online_used"] <= summary["online_work"] == cap, "budget exceeded"
+        )
+        (job,) = [
+            e
+            for e in events(target / "search-000000")
+            if e["event"] == "enrichment-job"
+        ]
+        require(job["work"] <= summary["settings"]["producer_limit"], job)
+        return target, summary, job
+
+    def trial(name, *extra, cap=16000000):
+        return solve(name, "--paths-after", "0", *extra, cap=cap)
+
+    _, _, base = trial("base")
+    folder, summary, job = trial("resume", "--path-step", "400000")
+    earlier = folder / "search-000000/prefix-000001.pb"
+    require(
+        0 < job["step_work"] <= 400000
+        and job["step_resumed"]
+        and job["step_saved"]
+        and not job["step_reused"]
+        and job["step_gain"] == 1,
+        job,
+    )
+    require(checked(data, earlier) == job["input_TOTAL"] - 1, "unverified first offer")
+    require(
+        job["offered_TOTAL"] == base["offered_TOTAL"] < checked(data, earlier)
+        and job["work"] == base["work"]
+        and job["publication_work"]
+        == base["publication_work"] + job["step_publication"],
+        job,
+    )
+
+    early, _, job = trial("stop", "--path-step", "800000")
+    require(
+        job["stop"] == "step_harvest"
+        and not job["step_resumed"]
+        and job["step_reused"]
+        and job["step_work"] == job["work"] <= 800000
+        and job["step_gain"] >= 2,
+        job,
+    )
+    require(
+        checked(data, early / "search-000000/prefix-000001.pb") == job["offered_TOTAL"],
+        job,
+    )
+    require(
+        not (early / "search-000000/enrichment-000001.pb").exists(),
+        "paid twice for prefix",
+    )
+    _, _, job = trial("empty", "--path-step", "1")
+    require(
+        job["step_resumed"] and not job["step_saved"] and job["work"] == base["work"],
+        job,
+    )
+    _, _, job = trial("short", cap=1000000)
+    require(job["work"] < base["work"], "ignored producer limit")
+
+    # An untrusted summary cannot change a reserve or a checkpoint charge.
+    path = folder / "RESULT.json"
+    initial = path.read_bytes()
+    summary["online_used"] -= 1
+    path.write_text(json.dumps(summary))
+    replay(exe, folder, None)
+    path.write_bytes(initial)
+    log = folder / "LEDGER.jsonl"
+    rows = list(events(folder))
+    next(r for r in rows if r["event"] == "commit")["online_used"] += 1
+    log.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    replay(exe, folder, None)
+
+    for i, opts in enumerate(
+        (
+            ("--path-step", "0"),
+            ("--path-step", "3000000"),
+            ("--path-step", "1", "--paths-after", "off"),
+            ("--construct", "neutral"),
+            ("--proof-total-work", "9000000"),
+            ("--proof-total-work", "5000000", "--verify-total-work", "5000000"),
+        )
+    ):
+        solve("bad" + str(i), *opts, invalid=True)
+    solve("zero", cap=0, invalid=True)
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser()
+    cli.add_argument("binary", type=Path)
+    with TemporaryDirectory() as temp:
+        run(cli.parse_args().binary.resolve(), Path(temp))

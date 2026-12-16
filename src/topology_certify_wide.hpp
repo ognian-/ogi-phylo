@@ -35,6 +35,11 @@ struct wide_job {
   projection_mode mode{};
   uint64_t proj_limit{}, proj_bytes{}, proj_read{}, proj_unique{}, proj_violating{}, proj_tight{};
   uint64_t proj_kept{}, proj_kept_tight{}, proj_covered{}, proj_mask{};
+  uint64_t target_n{}, target_d{}, target_solved{}, target_passes{}, target_kept{};
+  uint64_t target_full_n{}, target_full_d{}, target_reached{}, target_fallback{}, target_stage{};
+  uint64_t target_first{}, target_second{};
+  const char* round_path{};
+  uint64_t round_bytes{}, round_read{}, round_terms{};
   explicit wide_job(memory_budget& m) noexcept : candidate{m, true}, checkpoint{m, true} {}
 };
 

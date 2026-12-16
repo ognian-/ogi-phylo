@@ -25,6 +25,9 @@ struct plateau_session_limits {
   // a complete plateau on the original menu.
   uint64_t paths_after{__UINT64_MAX__};
   bool omit_paths{};
+  uint64_t path_step{};
+  // Zero producer_work preserves the unpartitioned controller.
+  uint64_t producer_work{}, publication_work{}, membership_work{}, trace_work{};
 };
 
 // One writer, one fixed workspace and deadline. Slices borrow their inputs for

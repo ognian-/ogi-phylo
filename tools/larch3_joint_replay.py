@@ -187,6 +187,82 @@ def check_snapshot(run, row):
             )
 
 
+class OnlineWork:
+    """Reconcile the optional native budget from charged events and file sizes.
+
+    These are consistency checks on reported work. Proof and literal validation
+    do not derive any mathematical conclusions from timing or work counters.
+    """
+
+    def __init__(self, settings, summary):
+        self.limit = unsigned(settings["online_work"])
+        require(self.limit == unsigned(summary["online_work"]), "online cap mismatch")
+        self.caps = {
+            "profile": self.limit // 6,
+            "chart": self.limit // 12,
+            "membership": self.limit // 24,
+            "publication": self.limit // 48,
+            "trace": self.limit // 96,
+            "proof": unsigned(settings["proof_total_work"]),
+            "verify": unsigned(settings["verify_total_work"]),
+        }
+        for kind in ("profile", "chart", "membership", "publication", "trace"):
+            key = "intake" if kind == "profile" else kind
+            require(
+                self.caps[kind] == unsigned(settings[key + "_reserve"]),
+                "changed work reserve",
+            )
+        self.caps["producer"] = unsigned(settings["producer_limit"])
+        require(
+            all(self.caps.values()) and sum(self.caps.values()) == self.limit,
+            "online work reservations do not balance",
+        )
+        self.used = dict.fromkeys(self.caps, 0)
+        self.jobs = 0
+
+    def files(self, run, name, restore=False):
+        with directory(name, run) as owner:
+            for leaf in (*COMMIT_FILES, "COMMIT.txt") if restore else COMMIT_FILES:
+                with regular(owner, leaf) as f:
+                    self.used["profile"] += os.fstat(f.fileno()).st_size
+
+    def observe(self, run, row):
+        event = row["event"]
+        if event == "restore":
+            self.files(run, "import", True)
+        elif event == "profile":
+            self.used["profile"] += unsigned(row["work"])
+        elif event == "proof":
+            self.used["proof"] += unsigned(row["work"]) + unsigned(row["guide_work"])
+            self.used["verify"] += unsigned(row["verify_work"])
+        elif event in ("commit", "pending"):
+            if event == "commit":
+                self.files(run, snapshot_fields(row)["snapshot"])
+            for part in ("producer", "publication", "chart", "membership", "trace"):
+                value = unsigned(row[part + "_work"])
+                require(value >= self.used[part], "decreasing online work")
+                self.used[part] = value
+            require(unsigned(row["jobs"]) >= self.jobs, "decreasing online job count")
+            self.jobs = row["jobs"]
+            require(
+                unsigned(row["online_used"]) == sum(self.used.values()),
+                "online checkpoint charge mismatch",
+            )
+
+    def finish(self, summary):
+        for k, v in self.used.items():
+            require(v <= self.caps[k], f"overspent {k} work")
+        for part in ("profile", "proof", "verify"):
+            key = part if part == "profile" else "fresh_" + part
+            require(
+                self.used[part] == unsigned(summary[key + "_work"]), "work mismatch"
+            )
+        require(
+            unsigned(summary["online_used"]) == sum(self.used.values()),
+            "online work mismatch",
+        )
+
+
 def records(run):
     with regular(run, "RESULT.json") as f:
         summary = metadata(f.read())
@@ -204,9 +280,19 @@ def records(run):
     snapshots = set()
     bindings = {}
     current = restored = None
+    budget = None
+    if (
+        "online_work" in settings
+        or "online_work" in summary
+        or "online_used" in summary
+    ):
+        require(shared, "online budget without shared grammar")
+        budget = OnlineWork(settings, summary)
     with regular(run, "LEDGER.jsonl") as stream:
         for line in stream:
             entry = metadata(line)
+            if budget:
+                budget.observe(run, entry)
             if entry["event"] == "restore":
                 require(
                     shared and restored is None and current is None,
@@ -295,6 +381,8 @@ def records(run):
                             )
             if entry["verified"]:
                 verified[name] = entry
+    if budget:
+        budget.finish(summary)
     if "grammar" in summary:
         require(
             snapshot_fields(summary["grammar"]) == current,

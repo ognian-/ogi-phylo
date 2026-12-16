@@ -201,6 +201,19 @@ struct widening {
          !field("point_kept", j.point_kept) || !field("point_bundles", j.point_bundles)))
       return false;
     if (j.converge && (!field("converge", 1) || !field("pivot_limit", j.pivot_limit()))) return false;
+    if (j.round_path &&
+        (!field("round_bytes", j.round_bytes) || !field("round_read", j.round_read) ||
+         !field("round_terms", j.round_terms))) return false;
+    if (j.target_d) {
+      const counter target[]{{"target_n", j.target_n}, {"target_d", j.target_d},
+                             {"target_solved", j.target_solved}, {"target_passes", j.target_passes},
+                             {"target_full_n", j.target_full_n}, {"target_full_d", j.target_full_d},
+                             {"target_first", j.target_first}, {"target_second", j.target_second},
+                             {"target_kept", j.target_kept}, {"target_stage", j.target_stage},
+                             {"target_reached", j.target_reached}, {"target_fallback", j.target_fallback}};
+      for (const auto& stat : target)
+        if (!field(stat.name, stat.value)) return false;
+    }
     if (j.projection_path) {
       const counter projections[]{{"proj_limit", j.proj_limit},
                                   {"proj_bytes", j.proj_bytes},
@@ -241,8 +254,8 @@ struct widening {
 int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnostics) noexcept {
   uint64_t width{}, groups{}, rounds{}, units{}, bytes{}, millis{}, delta{}, deadline{};
   const auto now = clock_ns();
-  const char *points{}, *bank_in{}, *bank_out{}, *projections{};
-  uint64_t projection_limit{};
+  const char *points{}, *bank_in{}, *bank_out{}, *projections{}, *rounded{};
+  uint64_t projection_limit{}, target_n{}, target_d{};
   projection_mode mode{};
   bool converge{};
   if (ogi::string_view{argv[2]} == "--widen-counter") {
@@ -253,6 +266,16 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
     if (argc >= 13 && ogi::string_view{argv[argc-1]} == "--converge") {
       converge = true;
       --argc;
+    }
+    if (argc >= 14 && ogi::string_view{argv[argc-2]} == "--rounded") {
+      rounded = argv[argc-1];
+      argc -= 2;
+    }
+    if (argc >= 15 && ogi::string_view{argv[argc-3]} == "--target") {
+      if (!ogi::parse_decimal_u64(argv[argc-2], target_n) || !positive(argv[argc-1], target_d) ||
+          (!target_n && target_d != 1))
+        return invalid(diagnostics, "expected --target N D with N,D positive or 0 1 for full support");
+      argc -= 3;
     }
     if (argc >= 16 && ogi::string_view{argv[argc - 4]} == "--projections") {
       projections = argv[argc - 3];
@@ -275,7 +298,10 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
       bank_out = argv[argc-1];
       argc -= 2;
     }
-    if ((projections && !bank_out) || (bank_in && (!*bank_in || !bank_out)) ||
+    if (target_d && !projections)
+      return invalid(diagnostics, "--target requires --projections FILE LIMIT MODE");
+    if ((rounded && (!*rounded || !bank_out)) || (projections && !bank_out) ||
+        (bank_in && (!*bank_in || !bank_out)) ||
         (bank_out && (!*bank_out || ogi::string_view{bank_out} == argv[5])))
       return invalid(diagnostics, "expected separate --bank-out FILE [--bank-in FILE] before points");
   }
@@ -310,6 +336,9 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   task.job.converge = converge;
   task.job.projection_path = projections;
   task.job.proj_limit = projection_limit;
+  task.job.target_n = target_n;
+  task.job.target_d = target_d;
+  task.job.round_path = rounded;
   task.job.mode = mode;
   task.job.bank_in = bank_in;
   task.job.bank_out = bank_out;

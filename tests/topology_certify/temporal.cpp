@@ -299,6 +299,53 @@ void band() {
     CHECK(out.sixth == 77 && out.terminal == 71 && out.selected == 3);
   }
 }
+
+void propagation() {
+  // Reduced historical miss. Both policies take three reply scans.
+  // The farther message exposes a gain-six reply instead of gain five.
+  constexpr node shape[]{{1,7},{4,0},{10,11},{5,2},{13,8},{9,3},{14,15},{6,16},{12,17}};
+  constexpr char rows[] =
+      "GCCGTGATATTTATGTAGGTGAT"
+      "TCCTCTCTACTGATGCAGTCGCT"
+      "TCCGTTAGCTTGGGTTGTGTTAT"
+      "GGTTCGAGCTCGGGGTGGTCGAC"
+      "GCTTTGATACTTATGCAGTTGAT"
+      "TGCTTTCTACCGGTTCGTTTTCC"
+      "TGTGCTAGCCCGGGTCGTGCTAC"
+      "GGTGCGCGCTTTGGGTGGGCGCT"
+      "GCCGCGCGCTCGAGGTAGGCGCC"
+      "TGTTCTAGACCTAGTCATTCTAC"
+      "GCCTTGATACCGATTCATTTTAC";
+  static_assert(sizeof(rows) == 11*23+1);
+  uint8_t input[11*23]{};
+  for (size_t i=0; i<sizeof(input); ++i) {
+    const auto c=rows[i];
+    input[i]=c=='A' ? 1 : c=='C' ? 2 : c=='G' ? 4 : 8;
+  }
+  memory_budget memory{};
+  bank b{memory};
+  construction out{memory};
+  error err{};
+  topology_bound_meter work{allowance};
+  CHECK(b.prepare(10,23,input,work,err));
+  CHECK(b.construct(shape,mode::band,false,out,work,err));
+  CHECK(out.start==82 && out.scans==3 && !out.far_checks && out.terminal==76);
+  CHECK(b.construct(shape,mode::propagate,false,out,work,err));
+  CHECK(out.scans==3 && out.reserved==2 && out.selected==4);
+  CHECK(out.local_checks==24 && out.far_checks==11);
+  CHECK(out.sixth==81 && out.terminal==75 && out.moves[1].gain==6);
+  CHECK(b.construct(shape,mode::wide,false,out,work,err));
+  CHECK(out.terminal==75 && out.scans==7 && out.selected==4);
+  for (uint64_t cap=420; cap<1900; cap+=23) {
+    work={cap};
+    CHECK(b.prepare(10,23,input,work,err));
+    if (b.construct(shape,mode::propagate,false,out,work,err)) continue;
+    CHECK(work.stop==topology_bound_stop::work_limit && out.final.empty() && !out.far_checks);
+    topology_bound_meter retry{allowance};
+    CHECK(b.construct(shape,mode::propagate,false,out,retry,err));
+    CHECK(out.terminal==75 && out.selected==4 && out.far_checks==11);
+  }
+}
 } // namespace
 
 int main() {
@@ -309,4 +356,5 @@ int main() {
   deep_tree();
   materialize();
   band();
+  propagation();
 }

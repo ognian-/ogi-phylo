@@ -29,14 +29,14 @@ struct step {
   uint64_t debit{}, gain{};
 };
 
-enum class mode { ordered, lookahead, wide, band, band_direct, band_uniform, band_only };
+enum class mode { ordered, lookahead, wide, band, band_direct, band_uniform, band_only, propagate };
 
 struct construction {
   buffer<node> first, final;
   step moves[2]{};
   uint64_t start{}, sixth{}, terminal{}, ties{}, offers{}, second_offers{}, hits{}, misses{};
   uint64_t low{}, high{}, sum{};
-  uint64_t scans{}, reserved{}, local_checks{};
+  uint64_t scans{}, reserved{}, local_checks{}, far_checks{}, stable{};
   size_t reserve_indices[2]{};
   size_t count{}, selected{};
   bool escalated{};
@@ -92,6 +92,9 @@ class bank {
   // uniform sampling. In all band modes offers and selected refer to
   // the full strict menu. low/high/sum refer only to the scans performed.
   // reserve_indices gives the original indices of the reserved scans.
+  // Propagate also prices the next edges beyond each changed directed
+  // Fitch message. far_checks is a subset of local_checks. stable counts
+  // unchanged messages that prevented pricing additional quartets.
   // With deeper enabled, an ordinary first-round stall can lead to just
   // one second-round move. The first tree is then the unchanged input.
   // Failure clears out. Outputs are proposals, never proof evidence.

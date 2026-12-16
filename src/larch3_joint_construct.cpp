@@ -8,6 +8,15 @@
 #include <ogi/parse_decimal_u64.hpp>
 
 namespace matsen::larch3::constructive {
+const char* continuation(const char* policy) noexcept {
+  if (!policy) return nullptr;
+  const ogi::string_view name{policy};
+  if (name == "active") return "propagate";
+  if (name == "active-band") return "band";
+  if (name == "active-wide") return "wide";
+  return nullptr;
+}
+
 namespace {
 using ogi::string_view;
 namespace io = ogi::io;
@@ -18,7 +27,33 @@ bool window_policy(string_view name) noexcept {
 
 bool binary(string_view name) noexcept {
   return window_policy(name) || name == "ordered" || name == "lookahead" || name == "wide" || name == "cross" ||
-         name == "band" || name == "band-only" || name == "band-direct" || name == "band-uniform";
+         name == "band" || name == "propagate" || name == "band-only" ||
+         name == "band-direct" || name == "band-uniform";
+}
+
+temporal::mode binary_mode(string_view name) noexcept {
+  if (name == "ordered") return temporal::mode::ordered;
+  if (name == "lookahead") return temporal::mode::lookahead;
+  if (name == "band") return temporal::mode::band;
+  if (name == "propagate") return temporal::mode::propagate;
+  if (name == "band-only") return temporal::mode::band_only;
+  if (name == "band-direct") return temporal::mode::band_direct;
+  if (name == "band-uniform") return temporal::mode::band_uniform;
+  return temporal::mode::wide;
+}
+
+void record(const temporal::construction& p, report& r) noexcept {
+  r.sixth = p.sixth; r.terminal = p.terminal; r.debit = 0;
+  r.offers = p.offers; r.second_offers = p.second_offers;
+  r.ties = p.ties; r.selected = p.selected; r.count = p.count;
+  r.low = p.low; r.high = p.high;
+  for (size_t j = 0; j < 2; ++j) r.moves[j] = p.moves[j];
+}
+
+void charge(const temporal::construction& p, report& r) noexcept {
+  r.scans += p.scans; r.reserved += p.reserved; r.local_checks += p.local_checks;
+  r.far_checks += p.far_checks; r.stable += p.stable;
+  r.hits += p.hits; r.misses += p.misses;
 }
 
 // Use the saved child order, never a set of leaf names as an ordering key.
@@ -45,7 +80,8 @@ bool build(const char* witness, const char* policy, const char* output, report& 
     if (degree < 2) return true;
     missing += degree-2;
   }
-  const string_view name{policy};
+  const auto* then = continuation(policy);
+  const string_view name{then ? "neutral" : policy};
   const bool refine = missing && (window_policy(name) || name == "refine" || name == "cross" || (name == "auto" && missing > 1));
   r.ternary = missing == 1 && !refine;
   if (!refine && (missing > 1 || (name != "auto" && name != "refine" &&
@@ -169,15 +205,25 @@ bool build(const char* witness, const char* policy, const char* output, report& 
       r.count=w.shifted ? 2 : w.offered;
       r.refinements=refine ? 1 : 0;
       r.neutral=mode==window::mode::neutral && w.offered && w.total==r.literal;
+      // The standalone command returns the final physical witness. The
+      // shared controller publishes the two steps separately so the
+      // neutral input remains available even if follow-up work is cut.
+      if (then && r.neutral) {
+        temporal::bank bank{memory};
+        temporal::construction p{memory};
+        if (!bank.prepare(tips,sites,masks.data(),work,err) ||
+            !bank.construct(tree.data(),binary_mode(then),false,p,work,err)) return false;
+        if (p.start!=w.total)
+          return fail(err,errc::invalid_graph,p.start,"neutral continuation price mismatch");
+        record(p,r);
+        charge(p,r);
+        r.neutral=p.terminal==r.literal;
+        tree=static_cast<buffer<temporal::node>&&>(p.final);
+      }
     } else {
       temporal::bank bank{memory};
       temporal::construction p{memory};
-      const auto mode = name == "ordered" ? temporal::mode::ordered :
-                        name == "lookahead" ? temporal::mode::lookahead :
-                        name == "band" ? temporal::mode::band :
-                        name == "band-only" ? temporal::mode::band_only :
-                        name == "band-direct" ? temporal::mode::band_direct :
-                        name == "band-uniform" ? temporal::mode::band_uniform : temporal::mode::wide;
+      const auto mode = binary_mode(name);
       if (!bank.prepare(tips, sites, masks.data(), work, err)) return false;
       buffer<temporal::node> winner{memory};
       r.refinements = refine ? 8 : 0;
@@ -185,8 +231,7 @@ bool build(const char* witness, const char* policy, const char* output, report& 
         if ((i && !encode(i)) || !bank.construct(tree.data(), mode, false, p, work, err)) return false;
         if (p.start > r.literal)
           return fail(err, errc::invalid_graph, p.start, "refinement exceeds literal score");
-        r.scans += p.scans; r.reserved += p.reserved; r.local_checks += p.local_checks;
-        r.hits += p.hits; r.misses += p.misses;
+        charge(p,r);
         buffer<temporal::node> crossed{memory};
         five::report x{};
         if (name == "cross") {
@@ -210,11 +255,7 @@ bool build(const char* witness, const char* policy, const char* output, report& 
           continue;
         }
         // For an NNI path each step carries its own debit in moves.
-        r.sixth = p.sixth; r.debit = 0;
-        r.offers = p.offers; r.second_offers = p.second_offers;
-        r.ties = p.ties; r.selected = p.selected; r.count = p.count;
-        r.low = p.low; r.high = p.high;
-        for (size_t j = 0; j < 2; ++j) r.moves[j] = p.moves[j];
+        record(p,r);
         winner = static_cast<buffer<temporal::node>&&>(p.final);
       }
       tree = static_cast<buffer<temporal::node>&&>(winner);
@@ -241,7 +282,8 @@ bool build(const char* witness, const char* policy, const char* output, report& 
 bool valid(const char* policy) noexcept {
   if (!policy) return false;
   const string_view p{policy};
-  return binary(p) || p == "auto" || p == "refine" || p == "direct" || p == "resolve" || p == "ordinary";
+  return continuation(policy) || binary(p) || p == "auto" || p == "refine" ||
+         p == "direct" || p == "resolve" || p == "ordinary";
 }
 
 bool propose(const char* witness, const char* policy, const char* output, report& r,
@@ -287,6 +329,7 @@ int cli(int argc, char** argv, io::byte_sink out, io::byte_sink diagnostics) noe
       !field(" refinements=",r.refinements) || !field(" refinement=",r.refinement) ||
       !field(" crossings=",r.crossings) || !field(" crossed=",r.crossed) ||
       !field(" scans=",r.scans) || !field(" reserved=",r.reserved) || !field(" local_checks=",r.local_checks) ||
+      !field(" far_checks=",r.far_checks) || !field(" stable=",r.stable) ||
       !field(" windows=",r.region.windows) || !field(" equal=",r.region.equal) ||
       !field(" different=",r.region.different) || !field(" kept=",r.region.kept) ||
       !field(" carried=",r.region.carried) || !field(" span=",r.region.span) ||

@@ -26,4 +26,17 @@ bool repack_hybrid(const hybrid_bank&, memory_budget&, topology_bound_meter&, hy
                    topology_weight_slate_view warm = {}, size_t pivot_limit = 4096,
                    buffer<double>* raw = nullptr, bool converge_warm = false) noexcept;
 
+// On the same simplex basis, optimize a different objective after imposing
+// a fractional score target. These extra numerical solves never supply
+// proof rows. Only the exact checked packings may be used for a restart.
+struct hybrid_target {
+  size_t first{}, end{};
+  uint64_t numerator{}, denominator{};
+  hybrid_repack full, first_pass, second_pass, prefix;
+  explicit hybrid_target(memory_budget& m) noexcept : full{m}, first_pass{m}, second_pass{m}, prefix{m} {}
+};
+
+bool price_hybrid_target(const hybrid_bank&, memory_budget&, topology_bound_meter&, hybrid_target&, error&,
+                         topology_weight_slate_view, size_t pivot_limit, bool converge_warm) noexcept;
+
 } // namespace matsen

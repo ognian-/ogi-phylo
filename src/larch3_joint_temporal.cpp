@@ -489,25 +489,25 @@ struct bank::search {
   // access to the newly formed group. Price these replies from directed
   // messages. The central edge itself could only undo the move or reach
   // the third resolution, which was already available at the start.
-  bool adjacent(move m, uint64_t& best, construction& out) noexcept {
+  bool adjacent(move m, uint64_t& best, construction& out, bool propagate) noexcept {
     const auto v = path[m.parent];
     const auto a = m.stay, x = m.swap, y = m.sibling;
-    const auto test = [&](node pair, uint32_t sibling, uint32_t outside) noexcept {
+    const auto test = [&](node pair, uint32_t sibling, uint32_t outside, bool far=false) noexcept {
       quartet q{};
       if (!price(pair,sibling,outside,q,true)) return false;
       ++out.local_checks;
+      if (far) ++out.far_checks;
       for (auto support : q.support)
         if (support > q.debit && support-q.debit > best) best = support-q.debit;
       return true;
     };
+    uint32_t d{}, group{};
     if (x > b.tips_ || y > b.tips_) {
-      uint32_t d{};
       if (!join(a,v.outside,d) ||
           (x > b.tips_ && !test(b.entries[x].children,y,d)) ||
           (y > b.tips_ && !test(b.entries[y].children,x,d))) return false;
     }
     if (a > b.tips_ || v.parent != UINT32_MAX) {
-      uint32_t group{};
       if (!join(x,y,group) ||
           (a > b.tips_ && !test(b.entries[a].children,group,v.outside))) return false;
       if (v.parent != UINT32_MAX) {
@@ -515,6 +515,59 @@ struct bank::search {
         const auto [l,r] = b.entries[parent.inside].children;
         if (!test({a,group},l == v.inside ? r : l,parent.outside)) return false;
       }
+    }
+    if (!propagate) return true;
+
+    // At distance two, all four arm partitions at a candidate edge are
+    // unchanged. Only the message pointing away from the first edit may
+    // differ. A constant change in its offset cancels in an NNI gain.
+    const auto compare = [&](uint32_t before, uint32_t after, bool& changed) noexcept {
+      for (size_t w=0; w<b.words; ++w) {
+        if (!work.take()) return false;
+        const auto& left=b.bits[before*b.words+w];
+        const auto& right=b.bits[after*b.words+w];
+        for (size_t k=0; k<4; ++k)
+          if (left.plane[k]!=right.plane[k]) { changed=true; return true; }
+      }
+      ++out.stable;
+      return true;
+    };
+    const auto descend = [&](uint32_t arm, uint32_t old_inside, uint32_t old_outside,
+                             uint32_t new_inside, uint32_t new_outside) noexcept {
+      if (arm <= b.tips_) return true;
+      const auto [l,r]=b.entries[arm].children;
+      if (l <= b.tips_ && r <= b.tips_) return true;
+      uint32_t before{}, after{};
+      bool changed{};
+      if (!join(old_outside,old_inside,before) || !join(new_outside,new_inside,after) ||
+          !compare(before,after,changed)) return false;
+      return !changed ||
+             ((l<=b.tips_ || test(b.entries[l].children,r,after,true)) &&
+              (r<=b.tips_ || test(b.entries[r].children,l,after,true)));
+    };
+    const auto original=b.entries[v.inside].children;
+    const auto old_group=original.left==y ? original.right : original.left;
+    uint32_t previous{};
+    if (((a>b.tips_ || x>b.tips_) && !join(v.outside,y,previous)) ||
+        !descend(a,x,previous,group,v.outside) ||
+        !descend(x,a,previous,y,d) ||
+        !descend(y,old_group,v.outside,x,d)) return false;
+    if (v.parent==UINT32_MAX) return true;
+    const auto parent=path[v.parent];
+    const auto [l,r]=b.entries[parent.inside].children;
+    const auto sibling=l==v.inside ? r : l;
+    if (sibling<=b.tips_ && parent.parent==UINT32_MAX) return true;
+    uint32_t updated{};
+    bool changed{};
+    if (!join(a,group,updated) || !compare(v.inside,updated,changed)) return false;
+    if (!changed) return true;
+    if (sibling>b.tips_ && !test(b.entries[sibling].children,updated,parent.outside,true))
+      return false;
+    if (parent.parent!=UINT32_MAX) {
+      const auto next=path[parent.parent];
+      const auto pair=b.entries[next.inside].children;
+      return test({updated,sibling},pair.left==parent.inside ? pair.right : pair.left,
+                  next.outside,true);
     }
     return true;
   }
@@ -559,7 +612,8 @@ struct bank::search {
         continue;
       }
       uint64_t gain{};
-      if (policy == mode::band && !adjacent(c.change,gain,out)) return false;
+      if ((policy == mode::band || policy == mode::propagate) &&
+          !adjacent(c.change,gain,out,policy == mode::propagate)) return false;
       gain += c.gain;
       if (gain > rank[0]) {
         rank[1] = rank[0]; slots[1] = slots[0];
@@ -573,7 +627,7 @@ struct bank::search {
   }
 
   bool construct(const node* nodes, mode policy, bool deeper, construction& out) noexcept {
-    const bool band = policy == mode::band || policy == mode::band_direct ||
+    const bool band = policy == mode::band || policy == mode::propagate || policy == mode::band_direct ||
                       policy == mode::band_uniform || policy == mode::band_only;
     const bool wide = band || policy == mode::wide;
     if (!wide && policy != mode::ordered && policy != mode::lookahead)

@@ -213,6 +213,47 @@ Use `--prior` or `--prior-g4` separately to bring forward proof evidence.
   build/larch3 joint --source tree.pb --out early --shared-grammar \
     --unguided --rounds 4 --slice-jobs 2 --paths-after 0 --path-work 1000000
   ```
+* `--path-step N` checks the best strict single repair just before the
+  first charge that would cross N units. Use a positive N below
+  `--path-work`. A successful check writes `prefix-000001.pb` for job 1
+  in its search directory. The job number increases across slices.
+  A gain of at least two ends the job early. A smaller gain or no offer
+  resumes the same in-memory traversal, keeping the index, profiles,
+  repair allowance and cursor. An unchanged winner reuses the saved tree.
+  This suspension lasts within a call. Restoring a grammar starts a new
+  search. A step within a 5M job shares the 5M repair allowance, so a
+  separate 1M run can visit different openings.
+* `--online-work B` reserves a single budget for an unguided shared epoch.
+  Use positive rounds and a budget between 96 and 120,000,000,000 units, with enough
+  work to bootstrap and check the initial snapshot. A typical run is
+
+  ```sh
+  build/larch3 joint --source tree.pb --out stepped --shared-grammar \
+    --unguided --rounds 8 --slice-jobs 1 --online-work 64000000 \
+    --paths-after 0 --path-step 1000000 --path-work 5000000 \
+    --proof-total-work 3000000 --verify-total-work 7000000 --proof-preflight
+  ```
+
+  Each lifetime pool is enforced before consuming the corresponding
+  metered work. Integer division reserves B/6 for intake and snapshot
+  hashes, B/12 for chart work, B/24 for membership, B/48 for checked
+  producer publication and B/96 for trace work. The default total proof
+  and verification allowances are B/16 and B/8. Explicit totals may sum
+  to at most half of B. Producers receive the remainder. Unused balances
+  stay reserved. The run can end early if less than twice the last
+  snapshot intake charge remains in that pool. A limit before a usable
+  snapshot can fail the call. Check the last durable commit.
+
+  This mode supports the ordinary shared menu through the indexed,
+  pure, paid and repair jobs. It stops before regional or exchange work
+  whose combined subjobs lack a common meter. These stops leave the
+  plateau unresolved. Use a single founder or restored grammar without
+  extra donors, prior imports, constructive or root actions, extra proof
+  candidates, SPR, G4 or detached repairs. Keep older certified receipts
+  separately. `online_used` includes the shared bootstrap, completed
+  and failed metered attempts and internal verification. Inputs acquired
+  before the call, external replay and wall time are separate. The replay
+  helper checks work arithmetic against the ledger and snapshot sizes.
 * `--request-work N` bounds a named construction and, separately, its
   conditional site query. Both are advisory. `--unguided` disables the
   named producer, grammar cut nominations and site ordering.
@@ -293,6 +334,7 @@ the earlier owner supplies a stronger lower bound.
 | `lookahead` | Compare replies across all ties for the first eligible move. |
 | `wide` | Search all paths of up to two strictly improving nearest-neighbor interchanges on a binary tree. |
 | `band` | Keep strict first moves within three points of the largest gain. Reserve two further reply scans by pricing newly adjacent interchanges. |
+| `propagate` | Extend the adjacent reply test by one edge where the conditional Fitch profile changes. |
 | `band-only`, `band-direct`, `band-uniform` | Use the same binary band with no reserve, the largest remaining first gains, or a deterministic uniform sample. |
 | `ordinary` | Resolve a single ternary in stored order, then take up to one ordered interchange. |
 | `resolve` | Try all three resolutions with that same continuation. |
@@ -301,7 +343,8 @@ the earlier owner supplies a stronger lower bound.
 | `cross` | On each layout used by refine, also exchange the outer pairs of arms across every adjacent pair of internal edges. Keep the cheaper result, favoring wide within a layout on ties. |
 | `window`, `larger` | Reconnect every five-arm or six-arm local window by exact subset search. Resolve fans once in stored comb order. |
 | `shift` | In addition to single five-arm changes, carry up to two different equal-score profiles along each directed edge and price a second disjoint five-arm window. |
-| `neutral` | Explore an equal-price five-arm donor that changes a conditional state profile. This is the only mode permitted to offer a tie. |
+| `neutral` | Explore an equal-price five-arm donor that changes a conditional state profile. |
+| `active`, `active-band`, `active-wide` | Offer a neutral tree and run propagate, band or wide on that exact tree even when the incumbent still attains the chart minimum. |
 | `auto` | Choose wide on binary input, direct for a single ternary and refine for larger or multiple fans. |
 
 To generate a donor separately, run
@@ -313,7 +356,11 @@ build/larch3 joint --construct-donor tree.pb cross proposal.pb 500000000 5368709
 The last three limits are work, bytes and milliseconds. Use a fresh
 output path. Status 0 with `status=offered` publishes a strict proposal
 or an explicitly requested equal-price donor with `reason=neutral`.
-A tie ends the pass loop unless the chart improves after admission.
+For active policies a shared pass can emit two files, one per stage.
+Both stages draw from the same construction balance. A limit during the
+second preserves the first admission. A new pass requires a strict chart
+improvement. Standalone active proposals combine the stages in memory
+and export one tree, possibly the unchanged neutral choice.
 A shape mismatch or no gain gives `status=skip` and no file. Invalid
 input or an exhausted limit returns 2. A proposal alone carries no
 grammar or certificate rights.
@@ -1095,7 +1142,7 @@ prove a higher lower bound. Only an independently verified integer
 improvement publishes a new file.
 
 To keep the full inequality bank across calls, supply
-`--bank-out NEW [--bank-in OLD] [--projections FILE LIMIT MODE] [--converge]`
+`--bank-out NEW [--bank-in OLD] [--projections FILE LIMIT MODE [--target N D]] [--rounded FILE] [--converge]`
 just before `--points FILE`.
 Use a fresh bank path separate from the proof output. With bank export,
 zero rounds are allowed for inspection or repricing. A `BANK1` file
@@ -1122,6 +1169,32 @@ prioritizes rows excluding new assignments. `combined` also admits
 rows tight on a surviving assignment, reserving a slot for a tight-only
 row after coverage when space permits. All chosen rows enter one
 packing. Use zero rounds to isolate the effect of this import.
+
+With `--target N D`, seek an unrounded total charge of at least N/D,
+including the base. Both integers must be positive, except that
+`--target 0 1` retains positive support of the full refit. The sparse
+passes penalize added rows, then reweight the penalties using the first
+fit. Larch3 checks rational charges before selecting support and keeps
+prior rows. A failed sparse fit can fall back to the full refit.
+Check `target_reached`, `target_fallback` and `target_kept`. A smaller
+bank may restrict future discovery. Save the original bank and strongest
+verified proof independently.
+
+To import rounded cuts, supply `--rounded FILE` with a regular file up
+to 64 MiB. The header followed by one pair of lines per cut has the form
+
+```text
+ROUNDED1 SITES COLUMNS BASE PRIMITIVES COUNT
+K DIVISOR N PRIMITIVE_INDEX0 MULTIPLIER0 ...
+R RHS 1 WIDTH COLUMN0 SIGNED_VALUE0 ...
+```
+
+Use 1 through 65,536 cuts. Indices are zero-based and strictly increasing
+in each line. They address the primitive order after projection selection.
+Only primitives can be combined. Each multiplier is positive and less
+than the divisor. The importer reconstructs each integer consequence
+and rejects a mismatch of its debit or any coefficient. A cut proposal
+alone makes no change to the certified interval.
 
 Use `POINTS2 COUNT COLUMNS` with the full width of the bank to include
 occurrence coordinates after the site excesses. The same row and size

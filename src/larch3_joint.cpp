@@ -54,7 +54,7 @@ constexpr size_t profile_limit(size_t rounds, bool post_request) noexcept {
 }
 // One generated literal plus the chart and writer witnesses per pass.
 constexpr size_t max_construct_passes = 16;
-constexpr size_t max_proofs = max_inputs + profile_limit(max_shared_rounds, true) + 3*max_construct_passes;
+constexpr size_t max_proofs = max_inputs + profile_limit(max_shared_rounds, true) + 6*max_construct_passes;
 constexpr uint64_t profile_bytes = 128 * mib;
 
 constexpr char usage[]{
@@ -181,6 +181,8 @@ constexpr char usage[]{
     "  --proof-keep-guide    keep pre-compaction ranking hints (requires guided --proof-compact)\n"
     "  --proof-refresh-guide reprice structural hints on each new witness (guided --proof-refresh)\n"
     "  --proof-candidates N  extra distinct profiles for proof search (0 to 6, default 1)\n"
+    "  --path-step N         publish at N path units, resume if gain below two\n"
+    "  --online-work N       partition one unguided shared epoch across native work meters\n"
     "  --path-work N         per indexed repair pass (default 500000000)\n"
     "  --seed N              initial search seed (default 799403361)\n"
     "  --diverse-proofs      prioritize site distance over score on extra proofs\n"
@@ -202,7 +204,14 @@ struct settings {
   bool metered_proofs() const noexcept {
     return proof_total_work != UINT64_MAX || verify_total_work != UINT64_MAX || proof_preflight;
   }
-  uint64_t path_work{500'000'000}, seed{799403361};
+  uint64_t path_work{500'000'000}, seed{799403361}, path_step{}, online_work{};
+  // Reserve lifetime pools before opening the chart. These actual limits
+  // also cover checkpoints that change the grammar after a failed job.
+  uint64_t intake_limit() const noexcept { return online_work/6; }
+  uint64_t producer_limit() const noexcept {
+    return online_work - intake_limit() - online_work/12 - online_work/24 -
+           online_work/48 - online_work/96 - proof_total_work - verify_total_work;
+  }
   const char* restore{};
   const char* construct{};
   uint64_t construct_work{500'000'000}, construct_passes{1};
@@ -420,6 +429,7 @@ struct settings {
                      {"--proof-total-work", proof_total_work}, {"--verify-total-work", verify_total_work},
                      {"--construct-work", construct_work}, {"--construct-passes", construct_passes},
                      {"--path-work", path_work}, {"--seed", seed},
+                     {"--path-step", path_step}, {"--online-work", online_work},
                      {"--grammar-combinations", combinations}, {"--slice-jobs", slice_jobs},
                      {"--request-work", request_work}, {"--recovery-work", recovery_work},
                      {"--contacts", contacts}, {"--bundle-trials", trials},
@@ -515,6 +525,23 @@ struct settings {
     }
     const bool standalone = repair_only || exchange_only;
     if (standalone && proof_preflight) return false;
+    for (const auto& o : options) {
+      if (!o.seen) continue;
+      if (&o.value == &path_step && (!shared || !rounds || !path_step || path_step >= path_work ||
+          (paths_position && string_view{paths_position} == "off"))) return false;
+      if (&o.value == &online_work && (online_work < 96 || online_work > 120'000'000'000)) return false;
+    }
+    if (online_work) {
+      // Only a single undisturbed menu has budgets for all its work classes.
+      if (!shared || !rounds || !unguided || standalone || donor_count || prior_count || construct ||
+          spr || shape_work || coverage_work || retain || route || access_work || root_work ||
+          joint.uphill.debit || menu.rank_work || contacts || proof_discover) return false;
+      for (const auto& o : options) if (o.seen && &o.value == &candidates && candidates) return false;
+      candidates = 0;
+      if (proof_total_work == UINT64_MAX) proof_total_work = online_work / 16;
+      if (verify_total_work == UINT64_MAX) verify_total_work = online_work / 8;
+      if (proof_total_work > online_work/2 || verify_total_work > online_work/2 - proof_total_work) return false;
+    }
     if (paths_position && (!shared || !rounds || (string_view{paths_position} != "off" &&
         (!ogi::parse_decimal_u64(paths_position, paths_after) || paths_after > 13)))) return false;
     if (construct && (!shared || !constructive::valid(construct) || !construct_work ||
@@ -875,6 +902,10 @@ struct controller {
   path root{};
   uint64_t start{}, deadline{}, proof_budget{};
   uint64_t fresh_proof_work{}, fresh_verify_work{}, proof_skips{};
+  uint64_t session_work{}, last_intake{};
+  uint64_t online_used() const noexcept {
+    return session_work + intake.used + fresh_proof_work + fresh_verify_work;
+  }
   uint64_t proof_deferrals{}, predicted_replay{};
   lower_feedback basis{};
   size_t basis_owner{SIZE_MAX};
@@ -1004,6 +1035,7 @@ struct controller {
     // Reserve a small terminal window for the summary, even on a short run.
     deadline -= smaller(second, options.seconds*second/50);
     intake.deadline_ns = deadline;
+    if (options.online_work) intake.limit = options.intake_limit();
     price_work.deadline_ns = deadline;
     proof_budget = (options.phase_mib() - 512)*mib;
     if (!io::valid_utf8_string(options.out) || io::create_directory_exclusive(options.out) ||
@@ -1018,7 +1050,8 @@ struct controller {
       error ignored{};
       return static_cast<memory_budget*>(data)->allocate(n, ignored, true);
     };
-    const size_t extra = options.construct ? 3*options.construct_passes : 0;
+    const size_t extra = options.construct ?
+      (constructive::continuation(options.construct) ? 6 : 3)*options.construct_passes : 0;
     if (!pool.try_allocate(profile_limit(options.rounds, options.post_request != nullptr) + extra,
                            {&retained, acquire, buffer_detail::release}))
       return fail(err, errc::resource_limit, 0, "joint profile allocation failed");
@@ -1420,6 +1453,13 @@ struct controller {
   bool settle(const char* dir, const char* folder, const char* role, const plateau_snapshot& s,
               size_t donor = SIZE_MAX, const grammar_commit* restored = nullptr) noexcept {
     if (!reserve()) return false;
+    const auto intake_start = intake.used;
+    if (const auto b = options.online_work) {
+      if (s.chart_work > b/12 || s.membership_work > b/24 || s.publication_work > b/48 ||
+          s.trace_work > b/96 || s.producer_work > options.producer_limit())
+        return fail(err,errc::overflow,s.jobs,"online session exceeded reserved work");
+      session_work = s.chart_work + s.membership_work + s.publication_work + s.trace_work + s.producer_work;
+    }
     if (!s.best.checked) return fail(err, errc::invalid_graph, 0, "missing shared witness");
     size_t index{};
     if (!check_tree(s.best.witness, "checked", s.best.total, s.best.ua, index)) return false;
@@ -1465,6 +1505,8 @@ struct controller {
       .field("trace_work", s.trace_work).field("trace_retained", s.trace_retained)
       .field("producer_work", s.producer_work).field("membership_work", s.membership_work)
       .field("publication_work", s.publication_work).field("reserved_bytes", session.reserved_bytes());
+    last_intake = intake.used - intake_start;
+    if (options.online_work) j.field("online_used",online_used());
     optional(j, "donor", donor != SIZE_MAX, donor);
     if (string_view{role} == "retention") j.field("retention", retentions-1);
     if (string_view{role} == "uphill") j.field("uphill_request", uphill_calls-1);
@@ -1557,9 +1599,18 @@ struct controller {
     const label dir{"grammar-", barriers++};
     path folder{};
     plateau_snapshot initial{};
+    plateau_session_limits limits{.combinations=options.combinations,.jobs_per_slice=options.slice_jobs,
+      .paths_after=options.paths_after,.omit_paths=options.paths_position && options.paths_after==UINT64_MAX,
+      .path_step=options.path_step};
+    if (const auto b = options.online_work) {
+      limits.chart_work = b/12;
+      limits.membership_work = b/24;
+      limits.publication_work = b/48;
+      limits.trace_work = b/96;
+      limits.producer_work = options.producer_limit();
+    }
     if (!join(folder, root, dir.name, err) ||
-        !session.open(config, deadline, err, {.combinations=options.combinations,.jobs_per_slice=options.slice_jobs,
-          .paths_after=options.paths_after,.omit_paths=options.paths_position && options.paths_after==UINT64_MAX}) ||
+        !session.open(config, deadline, err, limits) ||
         (options.restore && !session.verify_member(to, err)) ||
         !session.checkpoint(folder, initial, err) ||
         !settle(dir.name, folder, "bootstrap", initial, SIZE_MAX, options.restore ? &imported : nullptr))
@@ -2379,7 +2430,7 @@ struct controller {
   }
 
   bool can_repair() const noexcept {
-    return exhausted && pending && !repaired && snapshot[0] && session_best == best &&
+    return !options.online_work && exhausted && pending && !repaired && snapshot[0] && session_best == best &&
            pool[best].profile.total < committed.total;
   }
 
@@ -2455,16 +2506,23 @@ struct controller {
   // eligible. Proofs bought before admission retain their own source.
   bool construct() noexcept {
     uint64_t balance = options.construct_work;
-    for (size_t pass = 0; pass < options.construct_passes && balance && left() &&
+    const auto* follow = constructive::continuation(options.construct);
+    const auto limit = (follow ? 2 : 1) * options.construct_passes;
+    // A neutral addition may leave the old literal at the chart root. Only
+    // the immediately following local job borrows the new physical tree.
+    size_t alternative = SIZE_MAX;
+    for (size_t pass = 0; pass < limit && balance && left() &&
          !pending && !exhausted && !bounds.closed() && snapshot[0]; ++pass) {
       // A cold chart may prefer a different ordering of an equal-score tree.
       // Keep the imported ordering exactly while it still defines this epoch.
       path input{}, output{};
-      const bool imported = options.restore && barriers == 1;
+      const bool active = alternative != SIZE_MAX;
+      const auto* policy = active ? follow : follow ? "neutral" : options.construct;
+      const bool imported = !active && options.restore && barriers == 1;
       const label name{"construct-", pass, ".pb"};
       if ((imported && !join(input, root, "import/witness.pb", err)) ||
           !join(output, root, name.name, err)) return false;
-      const char* witness = imported ? input : pool[grammar_owner].file;
+      const char* witness = active ? pool[alternative].file : imported ? input : pool[grammar_owner].file;
       topology_bound_meter work{balance};
       work.deadline_ns = deadline - left()/4;
       constructive::report r{};
@@ -2473,14 +2531,19 @@ struct controller {
       bool complete{};
       {
         memory_budget scratch{proof_budget};
-        complete = constructive::propose(witness, options.construct, output, r, scratch, work, err);
+        complete = constructive::propose(witness, policy, output, r, scratch, work, err);
         peak = scratch.peak();
       }
       if (!complete && !limited(work)) return false;
       balance -= work.used;
       json_writer j{log()};
-      j.object().field("event", "construct").field("policy", options.construct)
-        .field("pass", pass).field("snapshot", snapshot).field("imported", imported)
+      j.object().field("event", "construct").field("policy", policy);
+      if (follow) {
+        j.field("requested", options.construct).field("active", active);
+        if (active) j.field("alternative", alternative);
+      }
+      if (r.far_checks || r.stable) j.field("far_checks", r.far_checks).field("stable", r.stable);
+      j.field("pass", pass).field("snapshot", snapshot).field("imported", imported)
         .field("status", complete ? r.status : "limit").field("reason", complete ? r.reason : "resource")
         .field("literal", r.literal).field("start", r.start).field("sixth", r.sixth)
         .field("terminal", r.terminal).field("count", r.count).field("ternary", r.ternary)
@@ -2505,8 +2568,9 @@ struct controller {
       j.end();
       if (!write(j)) return false;
       if (!complete || !r.offered) break;
-      if (r.literal != committed.total || r.terminal > r.literal ||
-          (r.terminal == r.literal && (!r.neutral || string_view{options.construct}!="neutral")))
+      if (r.literal != (active ? pool[alternative].profile.total : committed.total) ||
+          r.terminal > r.literal ||
+          (r.terminal == r.literal && (!r.neutral || string_view{policy}!="neutral")))
         return fail(err, errc::invalid_graph, pass, "constructive offer disagrees with snapshot");
       if (options.construct_retain && !prove(grammar_owner, "pre_construct")) return false;
       const auto before = committed.total;
@@ -2515,7 +2579,13 @@ struct controller {
       if (pool[id].profile.total != r.terminal)
         return fail(err, errc::invalid_graph, id, "constructive score changed at readback");
       if (!offer(id, "construct")) return false;
-      if (committed.total >= before) break;
+      if (follow && !active) {
+        if (!r.neutral || r.terminal != before) break;
+        alternative = id;
+      } else {
+        alternative = SIZE_MAX;
+        if (committed.total >= before) break;
+      }
     }
     return true;
   }
@@ -2531,6 +2601,10 @@ struct controller {
     if (bounds.closed() && score_only && pool[best].profile.total == bounds.upper &&
         !pool[best].probed && !prove(best, "attainment")) return false;
     while (!bounds.closed() && left() && (!exhausted || can_repair()) && searches < options.rounds) {
+      if (options.online_work && last_intake > (intake.limit - intake.used)/2) {
+        stop = "online_profile_reserve";
+        break;
+      }
       const auto before = route_work;
       // The preceding search observation is also the next initial state.
       if ((!searches && !access_stage("before", searches)) || !producers() ||
@@ -2587,6 +2661,12 @@ struct controller {
       }
       if (!access_stage("search", searches-1)) return false;
       if (s.best.qualified) { stop = "plateau"; break; }
+      if (options.online_work) {
+        const string_view why{s.best.stop};
+        if (why == "online_regional_reserve" || why == "online_exchange_reserve" ||
+            why == "online_reserve") { stop = s.best.stop; break; }
+        if (s.producer_work >= options.producer_limit()) { stop = "online_reserve"; break; }
+      }
     }
     if (exhausted) stop = "repair_exhausted";
     while (!bounds.closed() && left() && extras < options.candidates) {
@@ -2725,6 +2805,10 @@ struct controller {
       .field("retained_peak_bytes", retained.peak());
     if (options.metered_proofs()) j.field("fresh_proof_work", fresh_proof_work)
       .field("fresh_verify_work", fresh_verify_work).field("proof_skips", proof_skips);
+    if (options.online_work) {
+      if (online_used() > options.online_work) return fail(err,errc::overflow,online_used(),"online work exceeded");
+      j.field("online_work",options.online_work).field("online_used",online_used());
+    }
     if (options.proof_reserve) j.field("proof_deferrals", proof_deferrals);
     if (options.proof_refresh)
       j.field("proof_refreshes", proof_refreshes).field("verified_refreshes", verified_refreshes);
@@ -2791,6 +2875,11 @@ struct controller {
     if (options.shared) j.field("request_work", options.request_work).field("recovery_work", options.recovery_work)
       .field("grammar_combinations", options.combinations).field("slice_jobs", options.slice_jobs);
     if (options.paths_position) j.field("paths_after", options.paths_position);
+    if (options.path_step) j.field("path_step", options.path_step);
+    if (const auto b = options.online_work)
+      j.field("online_work", b).field("intake_reserve",options.intake_limit()).field("chart_reserve",b/12)
+       .field("membership_reserve",b/24).field("publication_reserve",b/48).field("trace_reserve",b/96)
+       .field("producer_limit",options.producer_limit());
     if (options.construct) j.field("construct", options.construct)
       .field("construct_work", options.construct_work).field("construct_passes", options.construct_passes)
       .field("construct_retain", options.construct_retain);

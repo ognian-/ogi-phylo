@@ -38,6 +38,7 @@ def run(
     bank_in=None,
     bank_out=None,
     projections=None,
+    price=None,
     converge=False,
     memory=MEMORY,
     invalid=False,
@@ -59,6 +60,8 @@ def run(
         panels = (*panels, "--bank-in", bank_in)
     if projections:
         panels = (*panels, "--projections", *map(str, projections))
+    if price is not None:
+        panels = (*panels, "--target", *map(str, price))
     if converge:
         panels = (*panels, "--converge")
     result = subprocess.run(
@@ -417,6 +420,71 @@ def projections(binary, owner):
         and publication["proj_kept"] == 12,
         publication,
     )
+    targets(binary, owner, search)
+
+
+def targets(binary, owner, search):
+    # All twelve offers are catalogued first. Only the positive support
+    # of an exactly checked packing may thin that new projection slice.
+    def price(name, n, d=1, **kw):
+        return search(name, "all", 12, price=(n, d), **kw)
+
+    full = price("full", 0)
+    require(
+        full["target_reached"]
+        and not full["target_passes"]
+        and not full["target_fallback"]
+        and full["target_full_n"] == 18 * full["target_full_d"]
+        and 0 < full["target_kept"] < full["proj_kept"] == 12
+        and full["bank_rows"] == 2 + full["target_kept"]
+        and full["pack_n"] == 18 * full["pack_d"]
+        and full["published"],
+        full,
+    )
+    sparse = price("fraction", 33, 2)
+    require(
+        sparse["target_passes"] == sparse["target_solved"] == 2
+        and sparse["solves"] == sparse["converged"] == 4
+        and sparse["target_reached"]
+        and not sparse["target_fallback"]
+        and 2 * sparse["pack_n"] >= 33 * sparse["pack_d"],
+        sparse,
+    )
+    missed = price("missed", 19)
+    require(
+        missed["published"]
+        and missed["target_fallback"]
+        and not missed["target_reached"]
+        and not missed["target_passes"]
+        and missed["lower"] == full["lower"],
+        missed,
+    )
+    # A proposal excluded the sample, but is unnecessary for the lower
+    # target. Its discarded violation must not retire that assignment.
+    low = price("low", 16)
+    require(
+        low["proj_covered"] == low["point_initial"] == low["point_live"] == 1
+        and not low["point_eliminated"]
+        and not low["target_kept"]
+        and low["target_stage"] == 1
+        and (owner / "low.bank").read_bytes() == (owner / "zero.bank").read_bytes(),
+        low,
+    )
+    # On a restart the paid prefix cannot be discarded by new pricing.
+    kept = price("kept", 16, base="full.bank")
+    require(
+        not kept["target_kept"]
+        and kept["published"]
+        and kept["lower"] == full["lower"]
+        and (owner / "kept.bank").read_bytes() == (owner / "full.bank").read_bytes(),
+        kept,
+    )
+    for pair in ((0, 0), (0, 2), (-1, 1), (17, 0), (1, "x"), (2**64, 1)):
+        price("bad-price", *pair, invalid=True)
+    run(
+        binary, owner, "orphan.txt", price=(17, 1), bank_out="orphan.bank", invalid=True
+    )
+    price("stop-target", 33, 2, work=sparse["discovery_work"] // 2, stop="work_limit")
 
 
 def check(binary, owner):

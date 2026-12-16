@@ -3,8 +3,10 @@
 #include "topology_certify_counter.hpp"
 #include "topology_certify_hybrid_dp.hpp"
 #include "topology_certify_repack.hpp"
+#include "topology_certify_round.hpp"
 #include "topology_certify_shape_search.hpp"
 #include "topology_certify_spread.hpp"
+#include "topology_certify_target.hpp"
 #include "topology_certify_wide_cuts.hpp"
 #include "topology_certify_wide_write.hpp"
 
@@ -351,7 +353,15 @@ struct search {
           return false;
         if (n != rows.primitives.size() &&
             (!shift(rows.selection, n, rows.primitives.size() - n, work, err) ||
-             !extend_bank(bank, n) || !points.filter(bank, job, false, work, err))) return false;
+             !extend_bank(bank, n))) return false;
+        // Defer retirement until the retained subset is known. A point
+        // excluded only by a discarded row remains viable for discovery.
+        if (job.target_d && !retain_target(bank, rows, n, job, memory, work, err)) return false;
+        if (!points.filter(bank, job, false, work, err)) return false;
+      }
+      if (!pass && job.round_path) {
+        if (!import_rounded(bank, rows, job, memory, work, err) ||
+            !points.filter(bank, job, false, work, err)) return false;
       }
       job.primitives = built = rows.primitives.size();
       if (!repack_hybrid(bank, memory, work, opt, err, {rows.selection.data(), rows.selection.size()},
@@ -364,6 +374,9 @@ struct search {
       rows.selection = static_cast<buffer<topology_weight_selection>&&>(opt.selected);
       job.pack_n = job.pack_d = job.pack_extra = job.pack_prime = 0;
       if (opt.available && !consider(bank, opt.packing)) return false;
+      if (!pass && job.target_d && opt.available)
+        job.target_reached = __uint128_t(job.pack_n) * job.target_d >=
+                             __uint128_t(job.target_n) * job.pack_d;
       if (pass >= job.rounds || (points.full && !points.viable) || (old.have_upper && lower >= old.upper)) break;
       const auto before = rows.cuts.size();
       if (!separate(bank, opt, pass + 1)) return false;

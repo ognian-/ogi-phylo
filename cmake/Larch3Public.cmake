@@ -202,6 +202,8 @@ add_library(larch3_runtime STATIC
   src/topology_certify_counter.cpp
   src/topology_certify_counter_bank.cpp
   src/topology_certify_projections.cpp
+  src/topology_certify_target.cpp
+  src/topology_certify_round.cpp
   src/topology_certify_spread.cpp
   src/larch3_joint_portfolio.cpp
   src/larch3_joint_menu.cpp
@@ -384,6 +386,12 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_CounterCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/counter_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_CounterCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_RoundCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/round_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_RoundCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_OnlineCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/online_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_OnlineCLI PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_GrammarJointCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/grammar_joint_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_GrammarJointCLI PROPERTIES TIMEOUT 120)

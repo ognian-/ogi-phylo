@@ -13,6 +13,11 @@ struct meter {
   error& problem;
   ogi::stop_token cancellation{};
   uint64_t next_check{};
+  // Suspend before the first charge crossing the frontier. Resume on the
+  // same stack with all profiles and enumeration cursors still live.
+  uint64_t frontier{};
+  void* checkpoint{};
+  bool (*release)(void*, meter&) noexcept{};
   bool take(uint64_t amount = 1) noexcept;
 };
 
@@ -61,6 +66,9 @@ struct pair_policy {
   bool portfolio{}; // Combine disjoint strict repairs after a fresh joint quote.
   uint64_t loss_rows{1}; // Resolve each of the top 1..3 weighted losses independently.
   bool skip_tiny{}; // Live repair job paired with a separate exact enumeration job.
+  uint64_t path_step{};
+  void* sink{};
+  bool (*save_step)(void*, const graph&, uint64_t, uint64_t, error&) noexcept{};
   bool paths{}; // Separate indexed 3..6-release repair job, debit <=40, width <=48.
   matsen::site_guidance guide{}; // Ordering only. Zero priority preserves the existing order.
 };
@@ -88,6 +96,8 @@ struct pair_report {
   const char* repair_stop{};
   uint64_t portfolio_members{}, portfolio_work{};
   int64_t portfolio_delta{};
+  uint64_t step_work{}, step_gain{}, step_publication{}, step_total{}, step_ua{};
+  bool step_saved{}, step_resumed{}, step_reused{};
   uint64_t path_nominated{}, path_seed_rows{}, path_joins{};
   // Inspected openings and compiled seed masks with a positive priority.
   // The first visited opening reports its highest-priority nominating site.
