@@ -3,6 +3,8 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**Prospective scheduling, temporal decisions and unified C3/G4** · [Findings and next tests](response_results.md) · [Scheduling](response_schedule.md) · [Response audit](response_audit.md) · [Interventions](response_intervene.md) · [Spectral sampling](response_intervene_probe.md) · [Choosing two trials](response_portfolio.md) · [Startmat](response_history.md) · [Shape pricing](response_shapes.md) · [Synthetic proofs](response_proof.md) · [d1–d10](response_records.md)
+
 **E4.1–E4.2 and native C3/G4** · [Results and next tests](diverge_results.md) · [Donor responses](diverge_labels.md) · [Partner geometry](diverge_spectrum.md) · [Forecast evaluation](diverge_grade.md) · [Startmat](diverge_natural.md) · [C3 widening](diverge_wide.md) · [G4 quartets](diverge_quartet.md) · [d1–d10](diverge_intervals.tsv)
 
 **E3–E4 implementation** · [Findings and d1–d10 records](flow_results.md) · [Reproduction](flow_methods.md) · [All configurations](flow_coverage.tsv) · [Natural donor histories](flow_natural.md) · [Native replication](flow_confirm_actions.md) · [Work and lineage](flow_lineage.md) · [Wider proofs](flow_bank.md) · [Shape pricing](flow_shape.md) · [Arithmetic DP](flow_modular.md)

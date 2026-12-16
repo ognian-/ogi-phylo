@@ -1,0 +1,223 @@
+"""Cross-check mixed proofs in Python on independently reconstructed observations.
+
+Run on directories containing source.pb and proof.txt. The ordinary structural
+and weighted premises require a separate native replay. This program checks
+the extra hybrid arithmetic, starting from those independently replayed
+premises. No native column prices, shape tables or LP state are inputs.
+"""
+
+import argparse
+import csv
+import sys
+from collections import Counter, defaultdict
+from fractions import Fraction
+from math import ceil, lcm
+from pathlib import Path
+
+import hybrid
+import residue
+from flow_shape_check import require, sankoff
+from incidence import check_identity, native, parse_tree, receipt
+
+
+def projected_price(obs, ref, ranks, factors, single):
+    """Enumerate all rooted trees by edge insertion and use four-state Sankoff."""
+    sites = list(factors)
+    require(4 <= len(ranks) <= 7 and 2 <= len(sites) <= 64)
+    require(sorted(set(ranks)) == ranks and 0 <= ranks[0] and ranks[-1] < len(obs))
+    require(sorted(set(sites)) == sites and 1 <= sites[0] and sites[-1] <= len(ref))
+    require(all(0 < v <= 65535 for v in factors.values()))
+    tips = [[obs[i].get(s, ref[s - 1]) for s in sites] for i in ranks]
+    fixed = [ref[s - 1] for s in sites]
+    singleton = [len(set(v)) - 1 for v in zip(*tips, fixed, strict=True)]
+    paid = sankoff(tips, fixed)
+    prices = paid - singleton
+    require(int(prices.min()) >= 0)
+    value = int((prices @ list(factors.values())).min())
+    require(value > 0)
+    # Matched conservative control on these same sites and factors.
+    # This comparison holds the selected recipe fixed, without refitting.
+    old = paid - [single.get(s, 0) for s in sites]
+    conservative = int((old.clip(min=0) @ list(factors.values())).min())
+    require(0 <= conservative <= value)
+    return value, conservative
+
+
+def circuit(labels, debit, reps):
+    """Eliminate the induced, deduplicated tuple columns over the binary field."""
+    support = dict.fromkeys(labels, 1)
+    groups = sorted({i for i, t in labels})
+    require(len(groups) >= 2 and debit and len(support) == len(labels))
+    require(all(reps[i][t] == t for i, t in support))
+    pivots = {}
+    count = 0
+    for key in set(zip(*(reps[i] for i in groups), strict=True)):
+        column = set(zip(groups, key, strict=True))
+        if not column <= support.keys():
+            continue
+        count += 1
+        while column:
+            lead = min(column)
+            if lead not in pivots:
+                pivots[lead] = column
+                break
+            column ^= pivots[lead]
+    require(count >= debit + len(pivots))
+    return support, debit
+
+
+def combine(divisor, terms, bank):
+    rhs = 0
+    coeff = Counter()
+    require(divisor > 1 and len(dict(terms)) == len(terms) > 0)
+    for i, multiple in terms:
+        a, b = bank[i]
+        require(0 < multiple < divisor)
+        scale = lcm(b.denominator, *(v.denominator for v in a.values()))
+        rhs += multiple * int(scale * b)
+        for k, v in a.items():
+            coeff[k] += multiple * int(scale * v)
+    row = {k: -(-x // divisor) for k, x in coeff.items() if -(-x // divisor)}
+    return row, -(-rhs // divisor)
+
+
+def audit(source, proof):
+    if not __debug__:
+        raise RuntimeError("Enable assertions for the historical arithmetic checker")
+    graph = native(source)
+    raw, *_ = parse_tree(graph)
+    h, rows = receipt(proof.read_text())
+    check_identity(h, raw, graph.reference, graph.reference_id)
+    obs = [{s: (1, 2, 4, 8).index(v) for s, v in row} for _, row in sorted(raw.items())]
+    ref = [b"ACGT".index(v) for v in graph.reference.upper()]
+    require(
+        len(obs) == h["leaves"] and len(ref) == h["sites"] and h["proof_version"] == 5
+    )
+    states = defaultdict(set)
+    for sample in obs:
+        for s, x in sample.items():
+            states[s].add(x)
+    single = {s: len(a | {ref[s - 1]}) - 1 for s, a in states.items()}
+    base = sum(single.values())
+    require(base == h["distinct_floor"])
+    _, weights, _, _, digest = residue.read_receipt(proof)
+    owners = defaultdict(list)
+    for r in rows["topology_certify_structural_site"]:
+        owners[r["block"]].append(r["site"])
+    reps = {}
+    surplus = {}
+    for block in rows["topology_certify_structural_block"]:
+        i = block["ordinal"]
+        first = {}
+        reps[i] = []
+        for rank, record in enumerate([*obs, {}]):
+            code = tuple(record.get(s, ref[s - 1]) for s in owners[i])
+            reps[i].append(first.setdefault(code, rank))
+        require(len(first) == block["distinct"])
+        surplus[i] = block["lower"] - sum(single.get(s, 0) for s in owners[i])
+        require(surplus[i] >= 0)
+    primitives, selected = {}, {}
+    shapes = set()
+    shape_cuts = set()
+    shape_sites = set()
+    other_sites = set()
+    splits = []
+    stronger = 0
+    for i, r in enumerate(rows["topology_certify_hybrid"]):
+        kind, index = r["kind"], r["index"]
+        require(r["ordinal"] == i)
+        n, d = r["n"], r["d"]
+        terms = (
+            [tuple(map(int, t.split(":"))) for t in r["terms"].split(",")]
+            if "terms" in r
+            else []
+        )
+        if kind == "q":
+            require(all(t == 0 for t, _ in terms[:index]))
+            ranks = [v for _, v in terms[:index]]
+            a = dict(terms[index:])
+            require(index == len(ranks) and len(terms) == len(a) + index)
+            b, old = projected_price(obs, ref, ranks, a, single)
+            stronger += int(b > old)
+            shapes.add(i)
+            splits.append((i, len(ranks), len(a), b, old))
+        elif kind == "m":
+            a, b = circuit(terms, index, reps)
+        elif kind == "w":
+            a, b = weights[index]
+        elif kind == "b":
+            a = dict.fromkeys(owners[index], 1)
+            a.update({(index, k): -1 for k in set(reps[index])})
+            b = surplus[index]
+        elif kind == "c":
+            clause = rows["topology_certify_structural_clause"][index]
+            a, b = {}, Fraction(1)
+            for side in ("left", "right"):
+                block = clause[side]
+                factor = Fraction(1, clause[side + "_debit"])
+                a.update(dict.fromkeys(owners[block], factor))
+                b += factor * surplus[block]
+        else:
+            require(kind == "g" and n)
+            a, b = combine(index, terms, primitives)
+            if any(j in shapes for j, _ in terms):
+                shape_cuts.add(i)
+        if kind != "g":
+            primitives[i] = a, b
+        if n:
+            selected[i] = a, b, Fraction(n, d)
+            if kind == "q":
+                shape_sites.update(a)
+            elif i not in shape_cuts:
+                other_sites.update(k for k in a if type(k) is int)
+    require(len(rows["topology_certify_hybrid"]) == h["hybrid_rows"])
+    total, prices, slacks, cols, target = hybrid.exact(base, selected)
+    require(total == Fraction(h["hybrid_numerator"], h["hybrid_denominator"]))
+    p = h["hybrid_prime"]
+    bonus = (
+        hybrid.mod_extra(prices, slacks, cols, target, p, cap=65536)[0]
+        if p
+        else Fraction()
+    )
+    require(
+        bonus == Fraction(h["hybrid_extra_numerator"], h["hybrid_extra_denominator"])
+    )
+    require(ceil(total + bonus) == h["hybrid_lower"])
+    require(max(h["hybrid_prior"], h["hybrid_lower"]) == h["lower_bound"])
+    return {
+        "lower": h["lower_bound"],
+        "prior": h["hybrid_prior"],
+        "total": str(total),
+        "extra": str(bonus),
+        "rows": h["hybrid_rows"],
+        "q": len(shapes),
+        "paid_q": len(shapes & selected.keys()),
+        "q_cuts": len(shape_cuts),
+        "q_stronger": stronger,
+        "paid_other": len(selected.keys() - shapes - shape_cuts),
+        "shared_sites": len(shape_sites & other_sites),
+        "q_details": ",".join("/".join(map(str, item)) for item in splits),
+        "sha256": digest,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folders", nargs="+", type=Path)
+    args = parser.parse_args()
+    writer = None
+    for folder in args.folders:
+        row = {
+            "folder": str(folder),
+            **audit(folder / "source.pb", folder / "proof.txt"),
+        }
+        if not writer:
+            writer = csv.DictWriter(
+                sys.stdout, list(row), delimiter="\t", lineterminator="\n"
+            )
+            writer.writeheader()
+        writer.writerow(row)
+
+
+if __name__ == "__main__":
+    main()
