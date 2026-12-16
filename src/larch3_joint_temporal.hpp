@@ -21,6 +21,30 @@ struct quote {
   bool reused{};                         // whole ordered tree was in the cache
 };
 
+// An NNI replaces a parent with (stay,(swap,sibling)), where stay and
+// swap were previously grouped together. IDs refer to the current tree,
+// i.e. the original input for move 0 and the emitted first tree for move 1.
+struct step {
+  uint32_t parent{}, stay{}, swap{}, sibling{};
+  uint64_t debit{}, gain{};
+};
+
+enum class mode { ordered, lookahead, wide };
+
+struct construction {
+  buffer<node> first, final;
+  step moves[2]{};
+  uint64_t start{}, sixth{}, terminal{}, ties{}, offers{}, second_offers{}, hits{}, misses{};
+  uint64_t low{}, high{}, sum{};
+  size_t count{}, selected{};
+  bool escalated{};
+  explicit construction(memory_budget& m) noexcept : first{m}, final{m}, storage{&m} {}
+
+ private:
+  friend class bank;
+  memory_budget* storage;
+};
+
 class bank {
   struct message { uint64_t plane[4]{}; };
   struct row {
@@ -56,6 +80,16 @@ class bank {
   // remain available on a retry with a fresh meter.
   bool forecast(const node* nodes, bool deeper, quote& out, topology_bound_meter&,
                 error&) noexcept;
+
+  // Emit the first and final ordered trees (tips-1 rows each). Ordered
+  // takes the earliest best first move. Lookahead optimizes the terminal
+  // price across first-move ties. Wide allows all strict NNIs at either
+  // step. selected indexes the evaluated first moves in traversal order.
+  // With deeper enabled, an ordinary first-round stall can lead to just
+  // one second-round move. The first tree is then the unchanged input.
+  // Failure clears out. Outputs are proposals, never proof evidence.
+  bool construct(const node* nodes, mode policy, bool deeper, construction& out,
+                 topology_bound_meter&, error&) noexcept;
 };
 
 } // namespace matsen::larch3::temporal

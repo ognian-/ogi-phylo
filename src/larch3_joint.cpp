@@ -13,6 +13,7 @@
 #include "larch3_joint_slots.hpp"
 #include "larch3_joint_menu.hpp"
 #include "larch3_joint_forecast.hpp"
+#include "larch3_joint_construct.hpp"
 #include "larch3_joint_guidance.hpp"
 #include "larch3_joint_profile.hpp"
 #include "larch3_joint_proof.hpp"
@@ -51,7 +52,9 @@ constexpr size_t profile_limit(size_t rounds, bool post_request) noexcept {
   const auto capacity = rounds > max_rounds ? rounds : max_rounds;
   return 16 + 6 * max_inputs + (post_request ? 25 : 19) * capacity;
 }
-constexpr size_t max_proofs = max_inputs + profile_limit(max_shared_rounds, true);
+// One generated literal plus the chart and writer witnesses per pass.
+constexpr size_t max_construct_passes = 16;
+constexpr size_t max_proofs = max_inputs + profile_limit(max_shared_rounds, true) + 3*max_construct_passes;
 constexpr uint64_t profile_bytes = 128 * mib;
 
 constexpr char usage[]{
@@ -63,6 +66,11 @@ constexpr char usage[]{
     "                        joint steering uses portfolio2 proof and risk predictions on ties\n"
     "                        1..64 calls, limits per branch, status 0 on completion\n"
     "  --shared-grammar      keep an additive TREE/DAG owner across searches (minimum 2048 MiB)\n"
+    "  larch3 joint --construct-donor TREE POLICY OUTPUT WORK BYTES MILLIS\n"
+    "  --construct POLICY    shared ordered, lookahead, wide, cross, direct, resolve, ordinary, refine or auto\n"
+    "  --construct-work N    cumulative proposal work (default 500000000)\n"
+    "  --construct-passes N  consecutive strict admissions before search (1 to 16, default 1)\n"
+    "  --construct-retain    attempt a proof before each constructive admission\n"
     "  --grammar-snapshot DIR restore a committed shared snapshot on the source basis\n"
     "  --grammar-combinations N  lifetime chart combination cap (up to 1000000)\n"
     "  --slice-jobs N        interrupt a shared search slice after N jobs\n"
@@ -144,6 +152,7 @@ constexpr char usage[]{
     "  larch3 joint --widen SOURCE RECEIPT OUTPUT WIDTH GROUPS ROUNDS WORK BYTES MILLIS [WITNESS]\n"
     "  larch3 joint --widen-shapes SOURCE RECEIPT OUTPUT WIDTH GROUPS ROUNDS WORK BYTES MILLIS\n"
     "                        [WITNESS] [--panels TIPS COUNT]   price 4..7-tip rows in the same packing\n"
+    "  --widen-counter also accepts [--bank-out PATH [--bank-in PATH]] [--converge] before --points FILE\n"
     "  larch3 joint --widen-conflicts ...   same arguments, add pair and triangle separation\n"
     "  larch3 joint --widen-counter ... --points FILE   target integer excess vectors\n"
     "  larch3 joint --verify-g4 DIR WORK BYTES MILLIS   replay one G4 receipt\n"
@@ -191,6 +200,9 @@ struct settings {
   }
   uint64_t path_work{500'000'000}, seed{799403361};
   const char* restore{};
+  const char* construct{};
+  uint64_t construct_work{500'000'000}, construct_passes{1};
+  bool construct_retain{};
   uint64_t request_work{100'000'000}, recovery_work{2'000'000'000};
   uint64_t combinations{1'000'000}, slice_jobs{UINT64_MAX};
   uint64_t contacts{}, trials{16}, shape_work{}, coverage_work{}, persistent_mib{};
@@ -400,6 +412,7 @@ struct settings {
                      {"--search-seconds", search}, {"--spr-seconds", spr}, {"--proof-work", proof_work},
                      {"--verify-work", verify_work}, {"--proof-candidates", candidates},
                      {"--proof-total-work", proof_total_work}, {"--verify-total-work", verify_total_work},
+                     {"--construct-work", construct_work}, {"--construct-passes", construct_passes},
                      {"--path-work", path_work}, {"--seed", seed},
                      {"--grammar-combinations", combinations}, {"--slice-jobs", slice_jobs},
                      {"--request-work", request_work}, {"--recovery-work", recovery_work},
@@ -445,6 +458,7 @@ struct settings {
       if (opt == "--root-repair" && !repair_only) { repair_only = true; continue; }
       if (opt == "--root-exchange" && !exchange_only) { exchange_only = true; continue; }
       if (opt == "--shared-grammar" && !shared) { shared = true; continue; }
+      if (opt == "--construct-retain" && !construct_retain) { construct_retain = true; continue; }
       if (opt == "--adaptive-profiles" && !adaptive) { adaptive = true; continue; }
       if (opt == "--preserve-clade" && !preserve) { preserve = true; continue; }
       if (opt == "--unguided" && !unguided) { unguided = true; continue; }
@@ -452,6 +466,7 @@ struct settings {
       if (++i == argc || !*argv[i]) return false;
       const auto* arg = argv[i];
       if (opt == "--source" && !source) source = arg;
+      else if (opt == "--construct" && !construct) construct = arg;
       else if (opt == "--grammar-snapshot" && !restore) restore = arg;
       else if (opt == "--out" && !out) out = arg;
       else if (opt == "--bundle-pricing" && !pricing) pricing = arg;
@@ -493,6 +508,12 @@ struct settings {
     }
     const bool standalone = repair_only || exchange_only;
     if (standalone && proof_preflight) return false;
+    if (construct && (!shared || !constructive::valid(construct) || !construct_work ||
+                      construct_work == UINT64_MAX || !construct_passes ||
+                      construct_passes > max_construct_passes)) return false;
+    if (construct_retain && !construct) return false;
+    for (const auto& o : options)
+      if (o.seen && !construct && (&o.value == &construct_work || &o.value == &construct_passes)) return false;
     if (((proof_compact || proof_refresh) && !shared) ||
         (proof_keep_guide && (!proof_compact || unguided)) ||
         (proof_refresh_guide && (!proof_refresh || unguided))) return false;
@@ -988,7 +1009,8 @@ struct controller {
       error ignored{};
       return static_cast<memory_budget*>(data)->allocate(n, ignored, true);
     };
-    if (!pool.try_allocate(profile_limit(options.rounds, options.post_request != nullptr),
+    const size_t extra = options.construct ? 3*options.construct_passes : 0;
+    if (!pool.try_allocate(profile_limit(options.rounds, options.post_request != nullptr) + extra,
                            {&retained, acquire, buffer_detail::release}))
       return fail(err, errc::resource_limit, 0, "joint profile allocation failed");
     size_t index{};
@@ -2419,10 +2441,74 @@ struct controller {
     return true;
   }
 
+  // Use one paused writer throughout. Only a checked strict decrease is
+  // eligible. Proofs bought before admission retain their own source.
+  bool construct() noexcept {
+    uint64_t balance = options.construct_work;
+    for (size_t pass = 0; pass < options.construct_passes && balance && left() &&
+         !pending && !exhausted && !bounds.closed() && snapshot[0]; ++pass) {
+      // A cold chart may prefer a different ordering of an equal-score tree.
+      // Keep the imported ordering exactly while it still defines this epoch.
+      path input{}, output{};
+      const bool imported = options.restore && barriers == 1;
+      const label name{"construct-", pass, ".pb"};
+      if ((imported && !join(input, root, "import/witness.pb", err)) ||
+          !join(output, root, name.name, err)) return false;
+      const char* witness = imported ? input : pool[grammar_owner].file;
+      topology_bound_meter work{balance};
+      work.deadline_ns = deadline - left()/4;
+      constructive::report r{};
+      const auto began = clock_ns();
+      uint64_t peak{};
+      bool complete{};
+      {
+        memory_budget scratch{proof_budget};
+        complete = constructive::propose(witness, options.construct, output, r, scratch, work, err);
+        peak = scratch.peak();
+      }
+      if (!complete && !limited(work)) return false;
+      balance -= work.used;
+      json_writer j{log()};
+      j.object().field("event", "construct").field("policy", options.construct)
+        .field("pass", pass).field("snapshot", snapshot).field("imported", imported)
+        .field("status", complete ? r.status : "limit").field("reason", complete ? r.reason : "resource")
+        .field("literal", r.literal).field("start", r.start).field("sixth", r.sixth)
+        .field("terminal", r.terminal).field("count", r.count).field("ternary", r.ternary)
+        .field("offers", r.offers).field("second_offers", r.second_offers)
+        .field("low", r.low).field("high", r.high).field("ties", r.ties).field("selected", r.selected)
+        .field("refinements", r.refinements).field("refinement", r.refinement)
+        .field("crossings", r.crossings).field("crossed", r.crossed)
+        .field("debit", r.debit).field("hits", r.hits).field("misses", r.misses)
+        .field("work", work.used).field("remaining", balance).field("peak_bytes", peak)
+        .field("elapsed_ns", clock_ns()-began).key("moves").array();
+      if (complete && !r.ternary && !r.crossed)
+        for (size_t i = 0; i < r.count; ++i) {
+          const auto& m = r.moves[i];
+          j.object().field("parent", m.parent).field("stay", m.stay).field("swap", m.swap)
+           .field("sibling", m.sibling).field("debit", m.debit).field("gain", m.gain).end();
+        }
+      j.end();
+      if (!write(j)) return false;
+      if (!complete || !r.offered) break;
+      if (r.literal != committed.total || r.terminal >= r.literal)
+        return fail(err, errc::invalid_graph, pass, "constructive offer disagrees with snapshot");
+      if (options.construct_retain && !prove(grammar_owner, "pre_construct")) return false;
+      const auto before = committed.total;
+      size_t id{};
+      if (!add(output, "construct", false, id)) return false;
+      if (pool[id].profile.total != r.terminal)
+        return fail(err, errc::invalid_graph, id, "constructive score changed at readback");
+      if (!offer(id, "construct")) return false;
+      if (committed.total >= before) break;
+    }
+    return true;
+  }
+
   bool shared_run() noexcept {
     // A prior receipt can bring a better literal on exactly this basis.
     if (best != grammar_owner && best > options.donor_count && !pending &&
         pool[best].profile.total < committed.total && !offer(best, "prior")) return false;
+    if (options.construct && !construct()) return false;
     if (!bounds.closed() && !prove(best, "incumbent")) return false;
     if (!g4(g4_method::shape, options.shape_work) || !g4(g4_method::coverage, options.coverage_work) ||
         !recover()) return false;
@@ -2688,6 +2774,9 @@ struct controller {
     if (options.proof_refresh_guide) j.field("proof_refresh_guide", true);
     if (options.shared) j.field("request_work", options.request_work).field("recovery_work", options.recovery_work)
       .field("grammar_combinations", options.combinations).field("slice_jobs", options.slice_jobs);
+    if (options.construct) j.field("construct", options.construct)
+      .field("construct_work", options.construct_work).field("construct_passes", options.construct_passes)
+      .field("construct_retain", options.construct_retain);
     if (options.contacts) j.field("contacts", options.contacts).field("bundle_trials", options.trials)
       .field("bundle_pricing", options.pricing).field("bundle_order", options.order)
       .field("preserve_clade", options.preserve);
@@ -2828,6 +2917,8 @@ bool portfolio_run(int argc, char** argv, io::byte_sink out, io::byte_sink diagn
 } // namespace
 
 int joint_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnostics) noexcept {
+  if (argc >= 3 && string_view{argv[2]} == "--construct-donor")
+    return constructive::cli(argc, argv, output, diagnostics);
   if (argc >= 3 && string_view{argv[2]} == "--forecast")
     return forecast_cli(argc, argv, output, diagnostics);
   if (argc >= 3 && (string_view{argv[2]} == "--portfolio" ||

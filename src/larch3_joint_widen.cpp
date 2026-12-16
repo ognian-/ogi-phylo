@@ -75,7 +75,7 @@ struct widening {
   error err{};
   topology_receipt_verification prior{}, checked{};
   uint64_t intake{}, discovery{}, replay{}, writing{};
-  bool published{};
+  bool published{}, bank_published{};
 
   bool run(char** argv, const char* witness_path) noexcept {
     graph source{}, tree{};
@@ -91,7 +91,7 @@ struct widening {
     if (prior.status != topology_receipt_status::verified) return false;
     if (!prior.lower_available)
       return fail(err, errc::malformed, 0, "receipt has no verified lower endpoint");
-    if (job.candidate.empty()) return true;
+    if (job.candidate.empty()) return save_bank();
 
     // No discovery row or numerical price is an input to this second pass.
     // The verifier sees the ordinary serialized frame and the same graphs.
@@ -102,12 +102,23 @@ struct widening {
     replay = work.used - before;
     if (!accepted || !work.take(0)) return false;
     if (checked.status != topology_receipt_status::verified) return false;
-    if (!checked.lower_available || checked.lower_bound < prior.lower_bound)
+    if (!checked.lower_available || checked.lower_bound < prior.lower_bound ||
+        (job.conflicts && checked.lower_bound == prior.lower_bound))
       return fail(err, errc::malformed, 0, "widening lost a verified lower endpoint");
+    if (!save_bank()) return false;
     const auto write_start = work.used;
     published = publish(argv[5], job.candidate, work, err);
-    writing = work.used - write_start;
+    writing += work.used - write_start;
     return published;
+  }
+
+  bool save_bank() noexcept {
+    if (!job.bank_out) return true;
+    if (job.checkpoint.empty()) return fail(err, errc::malformed, 0, "missing bank data");
+    const auto start = work.used;
+    bank_published = publish(job.bank_out, job.checkpoint, work, err);
+    writing += work.used - start;
+    return bank_published;
   }
 
   bool limited() const noexcept {
@@ -188,6 +199,25 @@ struct widening {
          !field("point_offers", j.point_offers) || !field("point_hits", j.point_hits) ||
          !field("point_kept", j.point_kept) || !field("point_bundles", j.point_bundles)))
       return false;
+    if (j.converge && (!field("converge", 1) || !field("pivot_limit", j.pivot_limit()))) return false;
+    if (j.bank_out) {
+      const counter checkpoint[]{{"bank_rows", j.bank_rows},
+                                 {"bank_columns", j.bank_columns},
+                                 {"bank_base", j.bank_base},
+                                 {"bank_bytes", j.checkpoint.size()},
+                                 {"bank_loaded", j.bank_loaded},
+                                 {"bank_published", bank_published},
+                                 {"point_initial", j.point_initial},
+                                 {"point_live", j.point_live},
+                                 {"point_stale", j.point_stale},
+                                 {"point_eliminated", j.point_eliminated},
+                                 {"pack_n", j.pack_n},
+                                 {"pack_d", j.pack_d},
+                                 {"pack_extra", j.pack_extra},
+                                 {"pack_prime", j.pack_prime}};
+      for (const auto& stat : checkpoint)
+        if (!field(stat.name, stat.value)) return false;
+    }
     return out.write("\n") && out.flush();
   }
 };
@@ -196,12 +226,28 @@ struct widening {
 int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnostics) noexcept {
   uint64_t width{}, groups{}, rounds{}, units{}, bytes{}, millis{}, delta{}, deadline{};
   const auto now = clock_ns();
-  const char* points{};
+  const char *points{}, *bank_in{}, *bank_out{};
+  bool converge{};
   if (ogi::string_view{argv[2]} == "--widen-counter") {
     if (argc < 14 || ogi::string_view{argv[argc-2]} != "--points" || !*argv[argc-1])
       return invalid(diagnostics, "expected --points FILE at the end of the command");
     points = argv[argc-1];
     argc -= 2;
+    if (argc >= 13 && ogi::string_view{argv[argc-1]} == "--converge") {
+      converge = true;
+      --argc;
+    }
+    if (argc >= 14 && ogi::string_view{argv[argc-2]} == "--bank-in") {
+      bank_in = argv[argc-1];
+      argc -= 2;
+    }
+    if (argc >= 14 && ogi::string_view{argv[argc-2]} == "--bank-out") {
+      bank_out = argv[argc-1];
+      argc -= 2;
+    }
+    if ((bank_in && (!*bank_in || !bank_out)) ||
+        (bank_out && (!*bank_out || ogi::string_view{bank_out} == argv[5])))
+      return invalid(diagnostics, "expected separate --bank-out FILE [--bank-in FILE] before points");
   }
   const bool conflicts = points || ogi::string_view{argv[2]} == "--widen-conflicts";
   const bool shapes = conflicts || ogi::string_view{argv[2]} == "--widen-shapes";
@@ -214,8 +260,9 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   }
   if ((argc != 12 && argc != 13) || !*argv[3] || !*argv[4] || !*argv[5] || (argc == 13 && !*argv[12]) ||
       (shapes && argc == 13 && ogi::string_view{argv[12]} == "--panels") ||
+      (points && argc == 13 && ogi::string_view{argv[12]} == "--converge") ||
       !positive(argv[6], width) || width < 2 || width > 16 || !positive(argv[7], groups) ||
-      !positive(argv[8], rounds) || rounds > 64 || !positive(argv[9], units) || !positive(argv[10], bytes) ||
+      !ogi::parse_decimal_u64(argv[8], rounds) || (!rounds && !bank_out) || rounds > 64 || !positive(argv[9], units) || !positive(argv[10], bytes) ||
       !positive(argv[11], millis) || !now || !checked_mul(millis, 1'000'000, delta) ||
       !checked_add(now, delta, deadline))
     return invalid(diagnostics,
@@ -230,6 +277,9 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   task.job.shapes = shapes;
   task.job.conflicts = conflicts;
   task.job.point_path = points;
+  task.job.converge = converge;
+  task.job.bank_in = bank_in;
+  task.job.bank_out = bank_out;
   task.job.tips = tips;
   task.job.panels = panels;
   const bool ok = task.run(argv, argc == 13 ? argv[12] : nullptr);

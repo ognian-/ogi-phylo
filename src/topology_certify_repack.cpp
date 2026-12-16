@@ -318,7 +318,7 @@ struct simplex {
     return true;
   }
 
-  bool solve(hybrid_repack& result, size_t warm, size_t pivot_limit) noexcept {
+  bool solve(hybrid_repack& result, size_t warm, size_t pivot_limit, bool converge_warm) noexcept {
     stride = constraints.size() > max_active ? max_active : constraints.size();
     while (stride && stride * stride * sizeof(double) > (memory.limit() - memory.current()) / 2) stride /= 2;
     if (!active.reserve(stride, err)) return false;
@@ -330,7 +330,9 @@ struct simplex {
       double gain{};
       if (!price(initial, enter, gain)) break;
       ++result.iterations;
-      if (initial && (enter == SIZE_MAX || result.pivots >= warm)) {
+      // A warm support can take more pivots than it has rows. Opening
+      // the full problem too soon can strand the solve below the incumbent.
+      if (initial && (enter == SIZE_MAX || (!converge_warm && result.pivots >= warm))) {
         initial = false;
         continue;
       }
@@ -472,7 +474,7 @@ struct simplex {
 
 bool repack_hybrid(const hybrid_bank& bank, memory_budget& memory, topology_bound_meter& work,
                    hybrid_repack& result, error& err, topology_weight_slate_view warm, size_t pivot_limit,
-                   buffer<double>* raw) noexcept {
+                   buffer<double>* raw, bool converge_warm) noexcept {
   if (raw) raw->clear();
   // The caller may warm-start in place. Keep that storage alive while
   // clearing publication on every failure, even a failed warm replay.
@@ -491,7 +493,7 @@ bool repack_hybrid(const hybrid_bank& bank, memory_budget& memory, topology_boun
     }
     out.available = true;
   }
-  if (!lp.solve(out, warm.size, pivot_limit) || !lp.finish(out) || !work.take(0)) return false;
+  if (!lp.solve(out, warm.size, pivot_limit, converge_warm) || !lp.finish(out) || !work.take(0)) return false;
   if (raw) {
     if (!work.take(lp.rows.size()) || !raw->resize(lp.rows.size(), err)) return false;
     for (size_t j = 0; j < lp.rows.size(); ++j) (*raw)[j] = lp.rows[j].mass;

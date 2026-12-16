@@ -20,8 +20,10 @@ struct hybrid_repack {
 // numerical search or the conversion to integer weights loses objective.
 // Stop pricing at pivot_limit even on a degenerate face. Optional raw
 // unscaled masses precede integer repair and confer no arithmetic credit.
+// In converge_warm mode price only the warm support until no improving
+// variable remains there. Both phases share the same pivot limit.
 bool repack_hybrid(const hybrid_bank&, memory_budget&, topology_bound_meter&, hybrid_repack&, error&,
                    topology_weight_slate_view warm = {}, size_t pivot_limit = 4096,
-                   buffer<double>* raw = nullptr) noexcept;
+                   buffer<double>* raw = nullptr, bool converge_warm = false) noexcept;
 
 } // namespace matsen

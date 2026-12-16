@@ -7,17 +7,26 @@ namespace matsen::larch3::topology_receipt_detail {
 
 struct wide_job;
 
-// Advisory integer site-excess vectors. No occurrence variables, topology
-// feasibility or proof claims are assumed. One instance per widening call.
+// POINTS1 provides site hints. POINTS2 also specifies occurrences and
+// is checked against every active inequality. Neither format grants proof
+// credit. "viable" is monotone as the bank grows across repacks.
 struct counter_points {
-  size_t count{}, sites{};
+  size_t count{}, sites{}, stride{};
+  bool full{};
+  uint64_t viable{};
   uint64_t bytes{}, covered{}, hits[64]{};
   buffer<uint32_t> coordinates;
   explicit counter_points(memory_budget& m) noexcept : coordinates{m, true} {}
 
+  bool filter(const hybrid_bank&, wide_job&, bool initial, topology_bound_meter&, error&) noexcept;
   bool load(const char* path, size_t columns, topology_bound_meter&, error&) noexcept;
   bool parse(ogi::string_view, size_t columns, topology_bound_meter&, error&) noexcept;
 };
+
+// Only extra recipes can be imported. Every coefficient must be
+// reconstructed from the verified source before accepting a continuation.
+bool resume_counter(const char*, wide_recipe&, wide_job&, topology_bound_meter&, error&) noexcept;
+bool snapshot_counter(const hybrid_bank&, const wide_recipe&, wide_job&, topology_bound_meter&, error&) noexcept;
 
 // Propose shared shapes, incompatible pairs and triangle cuts. Original
 // shape ordinals in [0,built) agree with the checked bank. Caller shifts

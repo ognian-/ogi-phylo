@@ -34,7 +34,8 @@ bool counter_points::load(const char* path, size_t columns, topology_bound_meter
 
 bool counter_points::parse(ogi::string_view text, size_t columns, topology_bound_meter& work,
                            error& err) noexcept {
-  count = sites = covered = 0;
+  count = sites = stride = viable = covered = 0;
+  full = false;
   bytes = text.size();
   coordinates.clear();
   for (auto& h : hits) h = 0;
@@ -42,8 +43,10 @@ bool counter_points::parse(ogi::string_view text, size_t columns, topology_bound
   if (!work.take(bytes * 2)) return false;
   tokens r{text};
   uint64_t n{}, width{};
-  if (r.next() != "POINTS1" || !r.number(n) || !r.number(width) || !n || n > 64 ||
-      !columns || width != columns || width > bytes / n)
+  const auto tag = r.next();
+  full = tag == "POINTS2";
+  if ((!full && tag != "POINTS1") || !r.number(n) || !r.number(width) || !n || n > 64 ||
+      !columns || (full ? width < columns : width != columns) || width > bytes / n)
     return fail(err, errc::malformed, 0, "invalid point header or column count");
   if (!work.take(n*width) || !coordinates.resize(n*width, err)) return false;
   for (auto& v : coordinates) {
@@ -59,6 +62,8 @@ bool counter_points::parse(ogi::string_view text, size_t columns, topology_bound
     return fail(err, errc::malformed, r.offset, "trailing point data");
   }
   sites = columns;
+  stride = size_t(width);
+  viable = UINT64_MAX >> (64 - n);
   count = size_t(n);
   return true;
 }
@@ -106,7 +111,8 @@ struct separator {
     }
     double positive{};
     for (size_t k = 0; k < points.count; ++k) {
-      const auto* x = points.coordinates.data() + k * points.sites;
+      if (points.full && !((points.viable & ~points.covered) >> k & 1)) continue;
+      const auto* x = points.coordinates.data() + k * points.stride;
       uint64_t dot{};
       for (size_t j = 0; j < p.width; ++j) dot += z[j].tip * x[z[j].block - 1];
       if (dot >= p.debit) continue;
@@ -207,21 +213,22 @@ struct separator {
   bool guide(uint64_t seed) noexcept {
     if (!work.take(points.count) || !work.take((points.count+1)*points.sites)) return false;
     const auto start = size_t(seed % points.count);
-    size_t focus = start;
+    size_t focus = points.count;
     double weights[64]{}, sum{};
     for (size_t k = 0; k < points.count; ++k) {
       const auto i = (start+k)%points.count;
-      if (points.hits[i] < points.hits[focus]) focus = i;
+      if (points.full && !((points.viable & ~points.covered) >> i & 1)) continue;
+      if (focus == points.count || points.hits[i] < points.hits[focus]) focus = i;
       weights[i] = 1. / (1. + double(points.hits[i]));
       sum += weights[i];
     }
     for (size_t j = 0; j < points.sites; ++j) {
       double mean{};
       for (size_t k = 0; k < points.count; ++k) {
-        const auto v = points.coordinates[k * points.sites + j];
+        const auto v = points.coordinates[k * points.stride + j];
         mean += weights[k] * double(v > 2 ? 2 : v);
       }
-      const auto v = points.coordinates[focus * points.sites + j];
+      const auto v = points.coordinates[focus * points.stride + j];
       prices[j] = 0.8 * double(v) + 0.2 * mean / sum;
       // A triangle with (0,0,1) violates its rounded debit of two.
       // Permit the one-valued coordinate to enter the pair sampler.
@@ -322,6 +329,7 @@ struct separator {
         if (!push(rows.inputs, {k, 1})) return false;
       ++job.cuts;
     }
+    if (points.full) p.mask &= ~points.covered;
     if (p.mask) {
       ++job.point_kept;
       points.covered |= p.mask;
@@ -335,9 +343,8 @@ struct separator {
   }
 
   bool bundle() noexcept {
-    // Weighted set cover with diminishing returns after the first hit.
-    // Separate unseen points before spending the rest of the proposal
-    // budget on redundant coverage for the eventual joint repacking.
+    // Retire checked points immediately after their first hit. Keep the
+    // old diminishing-return policy only for unverified site-only hints.
     const auto before = points.covered;
     const auto count = points.count;
     for (size_t step = 0; step < 96 && !active.empty(); ++step) {
@@ -353,10 +360,10 @@ struct separator {
         auto& p = catalog[i];
         if (p.ordinal != SIZE_MAX) continue;
         const int fresh = __builtin_popcountll(p.mask & ~points.covered);
-        if (fresh < new_hits) continue;
+        if (fresh < new_hits || (points.full && !fresh)) continue;
         if (!work.take(__builtin_popcountll(p.mask))) return false;
         double gain{};
-        for (auto z = p.mask; z; z &= z-1) gain += weights[__builtin_ctzll(z)];
+        for (auto z = points.full ? p.mask & ~points.covered : p.mask; z; z &= z-1) gain += weights[__builtin_ctzll(z)];
         gain *= p.merit;
         if (fresh > new_hits || gain > best) {
           pick = i;
@@ -381,7 +388,8 @@ bool separate_counter(topology_bound_input input, const hybrid_bank& bank, size_
                       const hybrid_repack& opt, counter_points& points, wide_recipe& rows, wide_job& job,
                       uint64_t pass, memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
   if (!input.sites || input.sites != points.sites || !points.count || points.count > 64 ||
-      points.sites > SIZE_MAX / points.count || points.coordinates.size() != points.sites * points.count ||
+      points.stride < points.sites || points.stride > SIZE_MAX / points.count ||
+      points.coordinates.size() != points.stride * points.count ||
       input.sites != bank.sites || input.sites > opt.dual.size() ||
       built > bank.rows.size() || built > rows.primitives.size())
     return fail(err, errc::invalid_graph, 0, "counter point dimensions disagree");
@@ -392,6 +400,7 @@ bool separate_counter(topology_bound_input input, const hybrid_bank& bank, size_
   for (size_t k = 0; k < points.count; ++k) hits[k] = points.hits[k];
   if (!s.index(built)) return false;
   for (unsigned wave = 0; wave < 2; ++wave) {
+    if (points.full && !(points.viable & ~points.covered)) break;
     const auto seed = (pass-1)*2 + wave;
     if (s.guide(seed) && s.pairs(seed+1) && s.projections(seed+11, wave != 0) && s.bundle() &&
         work.take(0)) continue;

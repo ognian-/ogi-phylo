@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from itertools import combinations
 from pathlib import Path
 
 from repl import bound, receipt, require
@@ -33,6 +34,10 @@ def run(
     panels=PANELS,
     witness=False,
     work=WORK,
+    rounds=3,
+    bank_in=None,
+    bank_out=None,
+    converge=False,
     memory=MEMORY,
     invalid=False,
     stop="none",
@@ -44,9 +49,15 @@ def run(
         for p in (owner / source, owner / proof, owner / "points.txt")
         if p.exists()
     }
-    args = [source, proof, target, 6, 20_000, 3, work, memory, MILLIS]
+    args = [source, proof, target, 6, 20_000, rounds, work, memory, MILLIS]
     if witness:
         args.append("witness.pb")
+    if bank_out is not None:
+        panels = (*panels, "--bank-out", bank_out)
+    if bank_in is not None:
+        panels = (*panels, "--bank-in", bank_in)
+    if converge:
+        panels = (*panels, "--converge")
     result = subprocess.run(
         [binary, "joint", MODE, *map(str, args), *panels, *points],
         cwd=owner,
@@ -79,6 +90,11 @@ def run(
         s,
     )
     require(s["stop"] == stop, s)
+    if converge:
+        require(s["converge"] == 1 and s["pivot_limit"] == 16384, s)
+        require(s["pivots"] <= s["solves"] * s["pivot_limit"], s)
+    else:
+        require("converge" not in s and "pivot_limit" not in s, s)
     if stop != "none":
         require(
             s["status"] == "unresolved"
@@ -94,9 +110,15 @@ def run(
     # The explicit tree from conflict_triangles attains twenty.
     require(s["prior"] <= s["lower"] == s["best_lower"] <= 20, s)
     require(0 <= s["point_covered"] <= s["point_count"] <= 64, s)
+    written = 0
+    if bank_out:
+        written = (owner / bank_out).stat().st_size
+        require(s["bank_published"] and written == s["bank_bytes"], s)
+        if bank_in:
+            require(s["bank_loaded"] == (owner / bank_in).stat().st_size, s)
     if s["published"]:
         require(before is None and s["lower"] > s["prior"] and s["replay_work"], s)
-        require(s["write_work"] == s["candidate_bytes"] == len(after), s)
+        require(s["write_work"] - written == s["candidate_bytes"] == len(after), s)
         # Verification gets only the observations and proof. Remove the
         # external points to detect any inadvertent dependency on them.
         saved = (owner / "points.txt").read_bytes()
@@ -109,7 +131,10 @@ def run(
         finally:
             (owner / "points.txt").write_bytes(saved)
     else:
-        require(before == after and s["lower"] == s["prior"] and not s["write_work"], s)
+        require(
+            before == after and s["lower"] == s["prior"] and s["write_work"] == written,
+            s,
+        )
     return s
 
 
@@ -147,6 +172,125 @@ def malformed(binary, owner):
     run(binary, owner, "existing.txt", proof="bad.txt", invalid=True)
 
 
+def replace_point(path, lower):
+    """Enumerate new 0/1 supports on this tiny four-triangle example."""
+    header, *rows = path.read_text().splitlines()
+    tag, *counts = header.split()
+    sites, columns, base, n, k = map(int, counts)
+    require(tag == "BANK1" and len(rows) == 2 * (n + k), header)
+    equations = []
+    for line in rows[: n + k]:
+        letter, *words = line.split()
+        h, d, count, *rest = map(int, words)
+        require(letter == "R" and d > 0 and len(rest) == 2 * count, line)
+        equations.append((h, list(zip(rest[::2], rest[1::2], strict=True))))
+    for support in combinations(range(sites), lower - base):
+        x = [int(i in support) for i in range(columns)]
+        if all(sum(w * x[i] for i, w in a) >= b for b, a in equations):
+            return x
+    raise AssertionError("no point on tiny bank")
+
+
+def checkpoint(binary, owner):
+    hints = owner / "points.txt"
+    hints.write_bytes(VALID)
+    src = "zero.bank"
+    s = run(binary, owner, "empty.txt", rounds=0, bank_out=src)
+    require(s["lower"] == 16 and not s["published"], s)
+    require(s["bank_base"] == 12 and s["bank_columns"] == 30, s)
+    start = (owner / src).read_bytes()
+    run(binary, owner, "clash.txt", bank_out=src, invalid=True)
+    require(start == (owner / src).read_bytes(), "overwrote a bank")
+    run(binary, owner, "bad.txt", rounds=0, invalid=True)
+    run(binary, owner, "bad.txt", bank_in=src, invalid=True)
+    run(binary, owner, "bad.txt", bank_out="bad.txt", invalid=True)
+    run(
+        binary,
+        owner,
+        "stop.txt",
+        rounds=0,
+        bank_out="stop.bank",
+        work=s["intake_work"] + 50,
+        stop="work_limit",
+    )
+    require(not (owner / "stop.bank").exists(), "partial bank")
+
+    def write(*points):
+        lines = [f"POINTS2 {len(points)} 30"]
+        hints.write_text("\n".join(lines + [" ".join(map(str, x)) for x in points]))
+
+    # Identical site coordinates, but one assignment violates a bridge by one.
+    live = replace_point(owner / src, 16)
+    stale = live.copy()
+    stale[12] = 1
+    write(stale, live)
+    recheck = run(
+        binary, owner, "copy.txt", rounds=0, bank_in=src, bank_out="copy.bank"
+    )
+    require(recheck["point_initial"] == recheck["point_stale"] == 1, recheck)
+    require((owner / "copy.bank").read_bytes() == start, "roundtrip mismatch")
+    write(*([stale] * 64))
+    skip = run(binary, owner, "skip.txt", bank_in=src, bank_out="skip.bank")
+    require(
+        skip["point_stale"] == 64
+        and not skip["point_offers"]
+        and skip["solves"] == 1
+        and not skip["point_eliminated"],
+        skip,
+    )
+
+    # Keep a stale sample in every round to check immediate retirement.
+    lower = 16
+    for i, expected in enumerate((16, 16, 18, 20)):
+        target = f"pass-{i}.bank"
+        current = replace_point(owner / src, lower)
+        write(current, stale)
+        r = run(binary, owner, f"pass-{i}.txt", rounds=1, bank_in=src, bank_out=target)
+        require(r["point_initial"] == r["point_stale"] == r["point_eliminated"] == 1, r)
+        require(not r["point_live"] and r["lower"] == expected, r)
+        require(r["point_kept"] == r["point_covered"] == 1, r)
+        src, stale, lower = target, current, expected
+
+    # No checkpoint or point bytes appear in a standard verifier invocation.
+    saved = (owner / src).read_bytes()
+    write(stale)
+    r = run(
+        binary, owner, "repack.txt", rounds=0, bank_in=src, bank_out="repacked.bank"
+    )
+    require(r["lower"] == 20 and r["point_stale"] == 1 and r["published"], r)
+    require((owner / "repacked.bank").read_bytes() == saved, "resume changed bank")
+    direct = run(
+        binary,
+        owner,
+        "converged.txt",
+        rounds=0,
+        bank_in=src,
+        bank_out="recovered.bank",
+        converge=True,
+    )
+    require(direct["lower"] == 20 and direct["pivots"] and direct["converged"], direct)
+    require((owner / "recovered.bank").read_bytes() == saved, "recovery changed bank")
+    for edited in (
+        saved + b"\n",
+        saved[:-3],
+        saved.replace(b"R 4 ", b"R 5 ", 1),
+        saved.replace(b"P 4 4 ", b"P 4 8 ", 1),
+        saved.replace(b"K 2 3 ", b"K 2 999 ", 1),
+    ):
+        require(edited != saved, "empty corruption")
+        (owner / "tampered.bank").write_bytes(edited)
+        run(
+            binary,
+            owner,
+            "rejected.txt",
+            rounds=0,
+            bank_in="tampered.bank",
+            bank_out="bad-output.bank",
+            invalid=True,
+        )
+        require(not (owner / "bad-output.bank").exists(), "published bad bank")
+
+
 def check(binary, owner):
     conflict_triangles(binary, owner)
     hints = owner / "points.txt"
@@ -154,6 +298,17 @@ def check(binary, owner):
     s = run(binary, owner, "directed.txt")
     require(s["point_count"] == 2 and s["point_covered"] == 1, s)
     require(s["point_offers"] >= s["point_hits"] > 0 and s["point_kept"] > 0, s)
+    solved = run(binary, owner, "solve.txt", converge=True)
+    require(solved["published"] and solved["lower"] == 20, solved)
+    run(binary, owner, "halt.txt", converge=True, work=1, stop="work_limit")
+    run(
+        binary,
+        owner,
+        "duplicate.txt",
+        converge=True,
+        panels=("--converge",),
+        invalid=True,
+    )
     repeat = run(binary, owner, "again.txt")
     require(s == repeat, "nondeterministic report")
     require(s["published"] and s["lower"] == 20, s)
@@ -179,6 +334,7 @@ def check(binary, owner):
     hints.write_bytes(b"POINTS1 64 12 " + ZERO * 64)
     low = run(binary, owner, "all-low.txt")
     require(low["point_count"] == low["point_covered"] == 64, low)
+    checkpoint(binary, owner)
     malformed(binary, owner)
     (owner / "witness.pb").write_bytes((owner / "source.pb").read_bytes())
     invoke(

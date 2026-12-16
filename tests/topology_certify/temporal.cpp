@@ -172,6 +172,86 @@ void deep_tree() {
   CHECK(b.forecast(chain,true,q,work,err) && q.reused && !q.misses);
 }
 
+void materialize() {
+  error err{};
+  memory_budget memory{};
+  bank b{memory};
+  topology_bound_meter work{allowance};
+  construction out{memory};
+  CHECK(!b.construct(balanced,mode::ordered,false,out,work,err));
+  CHECK(b.prepare(4,8,masks,work,err));
+  const mode policies[]{mode::ordered,mode::lookahead,mode::wide};
+  for (auto policy : policies) {
+    CHECK(b.construct(balanced,policy,false,out,work,err));
+    CHECK(out.start == 14 && out.first.size() == 3 && out.final.size() == 3);
+    CHECK(out.count > 0 && out.count <= 2 && !out.escalated);
+    CHECK(out.moves[0].gain == out.start-out.sixth);
+    CHECK(out.moves[1].gain == out.sixth-out.terminal);
+    if (policy != mode::wide) {
+      CHECK(out.ties == 2 && out.offers == 2 && out.sixth == 13);
+      CHECK(out.low == 12 && out.high == 13 && out.sum == 25);
+      CHECK(out.selected == size_t(policy == mode::lookahead));
+      CHECK(out.count == 1+out.selected && out.terminal == 13-out.selected);
+    } else CHECK(out.terminal <= 12);
+    quote price{};
+    CHECK(b.forecast(out.first.data(),false,price,work,err) && price.start == out.sixth);
+    CHECK(b.forecast(out.final.data(),false,price,work,err) && price.start == out.terminal);
+  }
+  CHECK(!b.construct(balanced,static_cast<mode>(99),false,out,work,err));
+  CHECK(out.first.empty() && out.final.empty() && !out.count && !out.start);
+
+  // One supported crossing, no debit. The paid policy requires an
+  // existing supporting site, whereas the unrestricted NNI accepts it.
+  constexpr uint8_t free[]{1,2,1,2};
+  CHECK(b.prepare(3,1,free,work,err));
+  CHECK(b.construct(tree,mode::ordered,true,out,work,err));
+  CHECK(out.start == 2 && out.terminal == 2 && !out.count && !out.escalated);
+  CHECK(b.construct(out.final.data(),mode::wide,false,out,work,err));
+  CHECK(out.count == 1 && out.moves[0].debit == 0 && out.terminal == 1);
+  CHECK(out.moves[0].parent == 4 && out.moves[0].stay == 1);
+  CHECK(out.moves[0].swap == 0 && out.moves[0].sibling == 2);
+  CHECK(out.first[0].left == 0 && out.first[0].right == 2);
+  CHECK(out.first[1].left == 1 && out.first[1].right == 3);
+
+  // A last-round fallback changes only the final tree.
+  uint8_t pending[4*9]{};
+  for (auto& mask : pending) mask = 1;
+  for (unsigned i = 0; i < 9; ++i) {
+    pending[9+i] = pending[(i<4 ? 18 : 27)+i] = 2;
+  }
+  CHECK(b.prepare(3,9,pending,work,err));
+  CHECK(b.construct(tree,mode::lookahead,true,out,work,err));
+  CHECK(out.count == 1 && out.escalated && out.terminal == 13 && out.sixth == 14);
+  CHECK(out.first[0].right == 1 && out.final[0].right == 2);
+  CHECK(out.moves[0].debit == 4 && out.moves[0].gain == 1);
+  CHECK(b.construct(tree,mode::wide,false,out,work,err));
+  CHECK(out.count == 1 && !out.escalated && out.sixth == 13);
+
+  // A partial search may leave valid cached joins, never a partial tree.
+  for (auto policy : policies) {
+    work = {allowance};
+    CHECK(b.prepare(4,8,masks,work,err));
+    CHECK(b.construct(balanced,policy,false,out,work,err));
+    const auto full = work.used;
+    for (uint64_t cap = 0; cap <= full; ++cap) {
+      work = {cap};
+      if (!b.prepare(4,8,masks,work,err)) continue;
+      const auto ok = b.construct(balanced,policy,false,out,work,err);
+      CHECK(ok == (cap == full));
+      if (!ok) {
+        CHECK(work.stop == topology_bound_stop::work_limit);
+        CHECK(out.first.empty() && out.final.empty() && !out.count && !out.start);
+        topology_bound_meter again{allowance};
+        CHECK(b.construct(balanced,policy,false,out,again,err) && out.terminal <= (policy == mode::ordered ? 13u : 12u));
+      }
+    }
+  }
+  memory_budget tiny{1};
+  construction denied{tiny};
+  work = {allowance};
+  CHECK(!b.construct(balanced,mode::wide,false,denied,work,err));
+  CHECK(work.stop == topology_bound_stop::memory_limit && !denied.count && !tiny.current());
+}
 } // namespace
 
 int main() {
@@ -180,4 +260,5 @@ int main() {
   ordered();
   boundaries();
   deep_tree();
+  materialize();
 }

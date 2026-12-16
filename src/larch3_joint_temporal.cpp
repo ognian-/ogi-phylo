@@ -116,6 +116,20 @@ struct bank::search {
 
   struct visit { uint32_t inside{}, outside{}, parent{}; };
   struct move { uint32_t parent{}, stay{}, swap{}, sibling{}; };
+  struct choice {
+    move change{};
+    uint64_t debit{}, gain{};
+  };
+  // Construction can retain either all first moves or just the best
+  // immediate ties. For the second move only one witness is needed.
+  struct capture {
+    buffer<choice> candidates;
+    choice best{}, fallback{};
+    uint64_t ties{}, deep_offers{};
+    bool wide{}, first{};
+    explicit capture(memory_budget& m, bool all, bool collect) noexcept
+        : candidates{m,true}, wide{all}, first{collect} {}
+  };
   struct plan {
     uint64_t gain{}, offers{}, fallback{};
     buffer<move> best;
@@ -194,7 +208,7 @@ struct bank::search {
   // pairs admit a common state and no state belongs to three arms.
   // This includes multistate and ambiguous arms. Two resolutions can
   // share a vote. Debit and both gains are exact. Nomination is heuristic.
-  bool price(node group, uint32_t sibling, uint32_t exterior, quartet& q) noexcept {
+  bool price(node group, uint32_t sibling, uint32_t exterior, quartet& q, bool wide) noexcept {
     const auto* a = b.bits.data() + group.left*b.words;
     const auto* c = b.bits.data() + sibling*b.words;
     const auto* d = b.bits.data() + exterior*b.words;
@@ -214,10 +228,11 @@ struct bank::search {
       }
       const auto old = ab & cd & ~triple;
       q.debit += __builtin_popcountll(old);
-      if (q.debit > 5) break;
+      if (!wide && q.debit > 5) break;
       const auto first = ac & bd & ~triple, second = bc & ad & ~triple;
       q.support[0] += __builtin_popcountll(first);
       q.support[1] += __builtin_popcountll(second);
+      if (wide) continue;
       auto votes = old | (q.count < 25 ? first | second : 0);
       while (votes) {
         if (!work.take()) return false;
@@ -246,37 +261,60 @@ struct bank::search {
   }
 
   bool propose(uint32_t pos, uint32_t group, uint32_t sibling, uint32_t outside,
-               plan& p, bool keep) noexcept {
+               plan& p, bool keep, capture* record) noexcept {
     const auto children = b.entries[group].children;
     quartet q{};
-    if (!price(children, sibling, outside, q)) return false;
-    if (!q.debit || q.debit > 5 || (q.support[0] <= q.debit && q.support[1] <= q.debit)) return true;
+    const bool wide = record && record->wide;
+    if (!price(children, sibling, outside, q, wide)) return false;
+    if ((!wide && (!q.debit || q.debit > 5)) ||
+        (q.support[0] <= q.debit && q.support[1] <= q.debit)) return true;
     if (!work.take(8 + q.count)) return false;
-    const auto shallow = q.debit <= 3 ? q.shallow() : 0;
+    const auto shallow = wide ? 3u : q.debit <= 3 ? q.shallow() : 0u;
     const auto deep = q.deep();
     for (unsigned i = 0; i < 2; ++i) {
       const auto which = i ^ (shallow >> 2);
       if (q.support[which] <= q.debit) continue;
       const auto gain = q.support[which] - q.debit;
-      if (((deep >> which) & 1) && gain > p.fallback) p.fallback = gain;
+      const auto stay = which ? children.left : children.right;
+      const auto swap = which ? children.right : children.left;
+      const choice offer{{pos, stay, swap, sibling}, q.debit, gain};
+      if ((deep >> which) & 1) {
+        if (record) ++record->deep_offers;
+        if (gain > p.fallback) {
+          p.fallback = gain;
+          if (record) record->fallback = offer;
+        }
+      }
       if (!((shallow >> which) & 1)) continue;
       ++p.offers;
+      if (record) {
+        if (!work.take()) return false;
+        if (gain > p.gain) {
+          record->best = offer;
+          record->ties = 0;
+          if (!wide) record->candidates.clear();
+        }
+        if (gain >= p.gain) ++record->ties;
+        if (record->first && (wide || gain >= p.gain)) {
+          auto& v = record->candidates;
+          if (!grow(v,v.size()+1,work,err) || !v.push(offer,err)) return false;
+        }
+      }
       if (gain < p.gain) continue;
       if (gain > p.gain) {
         p.gain = gain;
         p.best.clear();
       }
       if (!keep) continue;
-      const auto stay = which ? children.left : children.right;
-      const auto swap = which ? children.right : children.left;
       if (!grow(p.best, p.best.size()+1, work, err) ||
-          !p.best.push({pos, stay, swap, sibling}, err)) return false;
+          !p.best.push(offer.change, err)) return false;
     }
     return true;
   }
 
   // Preorder. Price both adjacent internal edges before descending left.
-  bool scan(uint32_t root, buffer<visit>& tree, plan& p, bool keep) noexcept {
+  bool scan(uint32_t root, buffer<visit>& tree, plan& p, bool keep,
+            capture* record = nullptr) noexcept {
     tree.clear();
     todo.clear();
     if (!work.take(1) || !tree.reserve(b.tips_-1, err) || !todo.reserve(b.tips_-1, err) ||
@@ -287,8 +325,8 @@ struct bank::search {
       todo.pop();
       const auto v = tree[pos];
       const auto [l,r] = b.entries[v.inside].children;
-      if (l > b.tips_ && !propose(pos,l,r,v.outside,p,keep)) return false;
-      if (r > b.tips_ && !propose(pos,r,l,v.outside,p,keep)) return false;
+      if (l > b.tips_ && !propose(pos,l,r,v.outside,p,keep,record)) return false;
+      if (r > b.tips_ && !propose(pos,r,l,v.outside,p,keep,record)) return false;
       const auto next = [&](uint32_t group, uint32_t sibling) noexcept {
         if (group <= b.tips_) return true;
         uint32_t outside{};
@@ -303,12 +341,12 @@ struct bank::search {
 
   // Preserve the history-dependent producer order. Only intern changed
   // nodes on the path back to the root. The other children keep their IDs.
-  bool rotate(move m, uint32_t& root) noexcept {
+  bool rotate(const buffer<visit>& tree, move m, uint32_t& root) noexcept {
     uint32_t fresh{};
     if (!join(m.swap, m.sibling, fresh) || !join(m.stay, fresh, root)) return false;
-    auto child = path[m.parent];
+    auto child = tree[m.parent];
     while (child.parent != UINT32_MAX) {
-      const auto v = path[child.parent];
+      const auto v = tree[child.parent];
       const auto [l,r] = b.entries[v.inside].children;
       if (!(l == child.inside ? join(root,r,root) : join(l,root,root))) return false;
       child = v;
@@ -346,7 +384,7 @@ struct bank::search {
       uint32_t alt{};
       uint64_t total{};
       plan second{b.memory};
-      if (!rotate(first.best[i], alt) || !score(alt, total)) return false;
+      if (!rotate(path, first.best[i], alt) || !score(alt, total)) return false;
       if (total != result.sixth)
         return fail(err, errc::invalid_graph, i, "temporal price disagrees with rerooted Fitch");
       if (!scan(alt, trial, second, false)) return false;
@@ -366,12 +404,10 @@ struct bank::search {
     return true;
   }
 
-  bool forecast(const node* nodes) noexcept {
+  bool load(const node* nodes, buffer<uint32_t>& ids, buffer<uint8_t>& seen) noexcept {
     if (!nodes || !b.ready)
       return fail(err, errc::malformed, 0, "temporal forecast needs prepared basis and tree");
     const auto n = b.tips_;
-    buffer<uint32_t> ids{b.memory,true};
-    buffer<uint8_t> seen{b.memory,true};
     if (!work.take(4*n) || !ids.resize(2*n-1, err) || !seen.resize(2*n-1, err)) return false;
     for (uint32_t i = 0; i < n; ++i) ids[i] = i;
     for (uint32_t i = n; i < 2*n-1; ++i) {
@@ -385,7 +421,142 @@ struct bank::search {
       const auto [a,c] = nodes[i-n];
       if (!join(ids[a], ids[c], ids[i])) return false;
     }
-    return compute(ids[2*n-2]);
+    return true;
+  }
+
+  bool forecast(const node* nodes) noexcept {
+    buffer<uint32_t> ids{b.memory,true};
+    buffer<uint8_t> seen{b.memory,true};
+    return load(nodes,ids,seen) && compute(ids[2*b.tips_-2]);
+  }
+
+  // Recover the caller's node numbers from the interned subtree IDs.
+  // Sibling sets are disjoint, hence all of these IDs occur exactly once.
+  bool describe(choice c, const buffer<uint32_t>& ids, step& s) noexcept {
+    if (!work.take(ids.size())) return false;
+    s = {UINT32_MAX,UINT32_MAX,UINT32_MAX,UINT32_MAX,c.debit,c.gain};
+    for (uint32_t i = 0; i < ids.size(); ++i) {
+      if (ids[i] == c.change.parent) s.parent = i;
+      if (ids[i] == c.change.stay) s.stay = i;
+      if (ids[i] == c.change.swap) s.swap = i;
+      if (ids[i] == c.change.sibling) s.sibling = i;
+    }
+    return (s.parent != UINT32_MAX && s.stay != UINT32_MAX && s.swap != UINT32_MAX &&
+            s.sibling != UINT32_MAX) ||
+           fail(err, errc::invalid_graph, 0, "temporal move has a missing subtree");
+  }
+
+  // Iterative left-first postorder. On return ids names this tree, so the
+  // second move remains replayable even for a differently numbered input.
+  bool emit(uint32_t root, buffer<node>& dest, buffer<uint32_t>& ids) noexcept {
+    const auto n = b.tips_;
+    buffer<node> stack{b.memory,true};
+    if (!work.take(n) || !dest.resize(n-1,err) || !stack.reserve(n-1,err)) return false;
+    auto active = root;
+    uint32_t used{};
+    for (;;) {
+      while (active > n) {
+        if (!work.take() || !stack.push({active,UINT32_MAX},err)) return false;
+        active = b.entries[active].children.left;
+      }
+      auto child = active;
+      while (true) {
+        if (!work.take()) return false;
+        if (stack.empty())
+          return used == n-1 || fail(err, errc::invalid_graph, used, "incomplete temporal tree");
+        auto& current = stack[stack.size()-1];
+        if (current.right == UINT32_MAX) {
+          current.right = child;
+          active = b.entries[current.left].children.right;
+          break;
+        }
+        dest[used] = {current.right,child};
+        child = n+used++;
+        ids[child] = current.left;
+        stack.pop();
+      }
+    }
+  }
+
+  bool copy(const node* nodes, buffer<node>& dest) noexcept {
+    const auto size = b.tips_-1;
+    if (!work.take(size) || !dest.resize(size,err)) return false;
+    for (size_t j = 0; j < size; ++j) dest[j] = nodes[j];
+    return true;
+  }
+
+  bool construct(const node* nodes, mode policy, bool deeper, construction& out) noexcept {
+    const bool wide = policy == mode::wide;
+    if (!wide && policy != mode::ordered && policy != mode::lookahead)
+      return fail(err, errc::malformed, 0, "unknown temporal construction policy");
+    buffer<uint32_t> ids{b.memory,true};
+    buffer<uint8_t> seen{b.memory,true};
+    if (!load(nodes,ids,seen)) return false;
+    const auto root = ids[2*b.tips_-2];
+    plan first{b.memory};
+    capture starts{b.memory,wide,true};
+    if (!score(root,out.start) || !scan(root,path,first,false,&starts)) return false;
+    out.ties = starts.ties;
+    out.offers = first.offers;
+    if (starts.candidates.empty()) {
+      if (!copy(nodes,out.first)) return false;
+      out.sixth = out.terminal = out.start;
+      if (deeper && starts.fallback.gain) {
+        auto chosen = starts.fallback;
+        uint32_t alt{};
+        if (!rotate(path,chosen.change,alt) || !score(alt,out.terminal)) return false;
+        if (out.terminal + chosen.gain != out.start)
+          return fail(err, errc::invalid_graph, 0, "incorrect temporal fallback gain");
+        chosen.change.parent = path[chosen.change.parent].inside;
+        if (!describe(chosen,ids,out.moves[0]) || !emit(alt,out.final,ids)) return false;
+        out.escalated = true;
+        out.count = 1;
+        out.second_offers = starts.deep_offers;
+      } else if (!copy(nodes,out.final)) return false;
+      out.low = out.high = out.sum = out.terminal;
+      return true;
+    }
+    // Keep only the best two roots. A strictly better terminal can
+    // override traversal order in lookahead and wide modes.
+    uint32_t first_root{}, last_root{};
+    choice chosen{}, following{};
+    for (size_t i = 0; i < starts.candidates.size(); ++i) {
+      const auto candidate = starts.candidates[i];
+      uint32_t alt{};
+      uint64_t total{};
+      plan second{b.memory};
+      capture replies{b.memory,wide,false};
+      if (!rotate(path,candidate.change,alt) || !score(alt,total)) return false;
+      if (total + candidate.gain != out.start)
+        return fail(err, errc::invalid_graph, i, "incorrect temporal first gain");
+      if (!scan(alt,trial,second,false,&replies)) return false;
+      const auto end = total - second.gain;
+      if (!checked_add(out.sum,end,out.sum))
+        return fail(err, errc::overflow, i, "temporal continuation sum overflow");
+      if (!i || end < out.low) out.low = end;
+      if (!i || end > out.high) out.high = end;
+      if (i && (policy == mode::ordered || end >= out.terminal)) continue;
+      out.selected = i;
+      out.sixth = total;
+      out.terminal = end;
+      out.second_offers = second.offers;
+      out.count = second.gain ? 2 : 1;
+      chosen = candidate;
+      chosen.change.parent = path[chosen.change.parent].inside;
+      first_root = alt;
+      if (second.gain) {
+        following = replies.best;
+        if (!rotate(trial,following.change,last_root)) return false;
+        following.change.parent = trial[following.change.parent].inside;
+      }
+    }
+    if (!describe(chosen,ids,out.moves[0]) || !emit(first_root,out.first,ids)) return false;
+    if (out.count == 1) return copy(out.first.data(),out.final);
+    uint64_t total{};
+    if (!score(last_root,total)) return false;
+    if (total != out.terminal)
+      return fail(err, errc::invalid_graph, 0, "incorrect temporal second gain");
+    return describe(following,ids,out.moves[1]) && emit(last_root,out.final,ids);
   }
 };
 
@@ -398,6 +569,21 @@ bool bank::forecast(const node* nodes, bool deeper, quote& out, topology_bound_m
   out = run.result;
   if (deeper && !out.ties)
     out.low = out.high = out.sum = out.terminal = out.sixth - out.deep_gain;
+  return true;
+}
+
+bool bank::construct(const node* nodes, mode policy, bool deeper, construction& out,
+                     topology_bound_meter& work, error& err) noexcept {
+  err = {};
+  search run{*this,work,err};
+  construction next{*out.storage};
+  if (!run.construct(nodes,policy,deeper,next) || !work.take(0)) {
+    out = construction{*out.storage};
+    return stopped(work,err);
+  }
+  next.hits = run.result.hits;
+  next.misses = run.result.misses;
+  out = static_cast<construction&&>(next);
   return true;
 }
 

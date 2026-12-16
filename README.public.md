@@ -254,6 +254,50 @@ follows the first one. Consume the output only for status 0 with
 `forecast_stop`. All quotes are advisory. A forecast alone grants
 neither grammar membership nor a proof.
 
+### Construct a tree from a forecast
+
+To try a physical rearrangement before the usual search, run
+
+```sh
+build/larch3 joint --source tree.pb --out trial --shared-grammar \
+  --construct wide --construct-passes 2 --construct-work 500000000 \
+  --construct-retain --rounds 0
+```
+
+Construction starts from the committed witness. Each pass proposes one
+tree. Larch3 assigns internal states on the original columns, writes a
+literal TREE, checks the price on readback and offers it to the shared
+chart. Further passes require a strict committed improvement. The default
+is one pass, the maximum is 16. The proposal work limit covers all passes.
+Chart repair, profiling, proof and verification have their own limits.
+`--construct-retain` requests a proof on the earlier owner before
+admission and can spend additional proof work. Keep both receipts if
+the earlier owner supplies a stronger lower bound.
+
+| Policy | First tree and continuation |
+|---|---|
+| `ordered` | On a binary tree take the earliest best eligible interchange and its best eligible reply. |
+| `lookahead` | Compare replies across all ties for the first eligible move. |
+| `wide` | Search all paths of up to two strictly improving nearest-neighbor interchanges on a binary tree. |
+| `ordinary` | Resolve a single ternary in stored order, then take up to one ordered interchange. |
+| `resolve` | Try all three resolutions with that same continuation. |
+| `direct` | With a single ternary, compare all binary completions that remove at most one existing clade, including five-arm exchanges. |
+| `refine` | Use wide on binary input. On fans try eight deterministic binary layouts, including comb and balanced reductions in stored and shuffled orders. |
+| `cross` | On each layout used by refine, also exchange the outer pairs of arms across every adjacent pair of internal edges. Keep the cheaper result, favoring wide within a layout on ties. |
+| `auto` | Choose wide on binary input, direct for a single ternary and refine for larger or multiple fans. |
+
+To generate a donor separately, run
+
+```sh
+build/larch3 joint --construct-donor tree.pb cross proposal.pb 500000000 536870912 120000
+```
+
+The last three limits are work, bytes and milliseconds. Use a fresh
+output path. Status 0 with `status=offered` publishes a strict proposal.
+A shape mismatch or no gain gives `status=skip` and no file. Invalid
+input or an exhausted limit returns 2. A proposal alone carries no
+grammar or certificate rights.
+
 ### Choose a portfolio of grammar branches
 
 Use a supplied forecast to decide which branches to run and when to
@@ -1029,6 +1073,26 @@ by different input rows. The points can guide discovery even if they
 are infeasible or duplicated. Excluding every supplied point does not
 prove a higher lower bound. Only an independently verified integer
 improvement publishes a new file.
+
+To keep the full inequality bank across calls, supply
+`--bank-out NEW [--bank-in OLD] [--converge]` just before `--points FILE`.
+Use a fresh bank path separate from the proof output. With bank export,
+zero rounds are allowed for inspection or repricing. A `BANK1` file
+contains integer rows and the recipes to regenerate them. Resume against
+the same input receipt. The loader reconstructs the rows and compares
+the entire file before use. Bank export can succeed on a tie. A bank is
+advisory and cannot replace a receipt.
+
+Use `POINTS2 COUNT COLUMNS` with the full width of the bank to include
+occurrence coordinates after the site excesses. The same row and size
+limits apply. Each widening step checks these vectors against the bank
+and excludes stale points from pricing. Inspect `point_initial`,
+`point_live` and `point_eliminated` to decide when to regenerate them.
+`--converge` continues pricing the warm support while it improves, then
+opens the full bank. It raises the numerical pivot cap per solve from
+4,096 to 16,384. Work, time and memory limits still apply. Convergence
+alone supplies no certificate. Only a checked rational packing and
+its verified integer bound count.
 
 **Link several quartet panels.** Begin with a G4 shape directory. Use a
 fresh copy so that the original ledger remains unchanged. This example

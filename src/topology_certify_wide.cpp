@@ -306,6 +306,10 @@ struct search {
     if (!checked_add(packing.numerator, bonus, total))
       return fail(err, errc::overflow, 0, "widened packing overflows");
     const auto floor = total / packing.denominator + uint64_t(total % packing.denominator != 0);
+    job.pack_n = packing.numerator;
+    job.pack_d = packing.denominator;
+    job.pack_extra = bonus;
+    job.pack_prime = prime;
     // Compare exact integral endpoints first. Prefer the latest equally
     // strong packing for restarting separation on the next invocation.
     if (floor < lower) return true;
@@ -329,25 +333,35 @@ struct search {
       job.point_bytes = points.bytes;
     }
     if (!initialize(proof, old)) return false;
+    if (job.bank_in) {
+      const auto n = rows.primitives.size();
+      if (!resume_counter(job.bank_in, rows, job, work, err) ||
+          !shift(rows.selection, n, rows.primitives.size() - n, work, err)) return false;
+    }
     hybrid_bank bank{memory};
     size_t built{};
     for (uint64_t pass = 0;; ++pass) {
       hybrid_repack opt{memory};
       if (!extend_bank(bank, built)) return false;
+      if (!pass && job.bank_in && !snapshot_counter(bank, rows, job, work, err)) return false;
+      if (!points.filter(bank, job, pass == 0, work, err)) return false;
       job.primitives = built = rows.primitives.size();
-      if (!repack_hybrid(bank, memory, work, opt, err, {rows.selection.data(), rows.selection.size()}))
+      if (!repack_hybrid(bank, memory, work, opt, err, {rows.selection.data(), rows.selection.size()},
+                         job.pivot_limit(), nullptr, job.converge))
         return false;
       ++job.solves;
       job.iterations += opt.iterations;
       job.pivots += opt.pivots;
       job.converged += opt.converged;
       rows.selection = static_cast<buffer<topology_weight_selection>&&>(opt.selected);
+      job.pack_n = job.pack_d = job.pack_extra = job.pack_prime = 0;
       if (opt.available && !consider(bank, opt.packing)) return false;
-      if (pass >= job.rounds || (old.have_upper && lower >= old.upper)) break;
+      if (pass >= job.rounds || (points.full && !points.viable) || (old.have_upper && lower >= old.upper)) break;
       const auto before = rows.cuts.size();
       if (!separate(bank, opt, pass + 1)) return false;
       if (before == rows.cuts.size() && job.primitives == rows.primitives.size()) break;
     }
+    if (job.bank_out && !snapshot_counter(bank, rows, job, work, err)) return false;
     // A changed packing on the same integer endpoint buys no certificate
     // gain. Keep the prior file exactly as supplied in conflict mode.
     if (best.empty() || (job.conflicts && lower <= old.lower)) return true;
