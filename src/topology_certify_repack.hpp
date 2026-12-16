@@ -10,6 +10,20 @@ struct hybrid_basis_index {
   size_t row{}, column{};
 };
 
+// Private numerical state for one append-only bank and its memory budget.
+// Inverse rows correspond to basic variables, columns to original constraint
+// representatives. A basic slack is encoded as rows + representative.
+// Primitives are inserted before cuts, so both ordinals may move.
+struct hybrid_carry {
+  static constexpr size_t max_active = 3072, page_rows = 128;
+  const hybrid_bank* owner{};
+  size_t sites{}, columns{}, rows{}, primitives{}, stride{};
+  buffer<hybrid_basis_index> active;
+  buffer<double> inverse[max_active / page_rows]{};
+  uint64_t restores{}, fallbacks{}, basics{}, zero{}, work{};
+  explicit hybrid_carry(memory_budget& m) noexcept : active{m, true} {}
+};
+
 // Floating-point prices are advice to the separator, never proof. A successful
 // call always supplies one such price per bank column. Only when available is
 // true is there a nonempty selection, replayed by check_hybrid_packing.
@@ -32,7 +46,8 @@ struct hybrid_repack {
 bool repack_hybrid(const hybrid_bank&, memory_budget&, topology_bound_meter&, hybrid_repack&, error&,
                    topology_weight_slate_view warm = {}, size_t pivot_limit = 4096,
                    buffer<double>* raw = nullptr, bool converge_warm = false,
-                   const buffer<hybrid_basis_index>* binding = nullptr) noexcept;
+                   const buffer<hybrid_basis_index>* binding = nullptr,
+                   hybrid_carry* carry = nullptr, size_t primitives = 0, bool use_devex = false) noexcept;
 
 // On the same simplex basis, optimize a different objective after imposing
 // a fractional score target. These extra numerical solves never supply

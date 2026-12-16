@@ -76,7 +76,7 @@ struct widening {
   error err{};
   topology_receipt_verification prior{}, checked{};
   uint64_t intake{}, discovery{}, replay{}, writing{};
-  bool published{}, bank_published{};
+  bool published{}, bank_published{}, archive_published{};
 
   bool run(char** argv, const char* witness_path) noexcept {
     graph source{}, tree{};
@@ -118,8 +118,10 @@ struct widening {
     if (job.checkpoint.empty()) return fail(err, errc::malformed, 0, "missing bank data");
     const auto start = work.used;
     bank_published = publish(job.bank_out, job.checkpoint, work, err);
+    if (bank_published && job.archive_out)
+      archive_published = publish(job.archive_out, job.archive_history, work, err);
     writing += work.used - start;
-    return bank_published;
+    return bank_published && (!job.archive_out || archive_published);
   }
 
   bool limited() const noexcept {
@@ -200,7 +202,8 @@ struct widening {
          !field("point_offers", j.point_offers) || !field("point_hits", j.point_hits) ||
          !field("point_kept", j.point_kept) || !field("point_bundles", j.point_bundles)))
       return false;
-    if (j.converge && (!field("converge", 1) || !field("pivot_limit", j.pivot_limit()))) return false;
+    if ((j.converge || j.pivot_override) &&
+        (!field("converge", j.converge) || !field("pivot_limit", j.pivot_limit()))) return false;
     if (j.round_path &&
         (!field("round_bytes", j.round_bytes) || !field("round_read", j.round_read) ||
          !field("round_terms", j.round_terms))) return false;
@@ -209,6 +212,35 @@ struct widening {
          !field("warm_basis", j.warm_basis) || !field("warm_pivots", j.warm_pivots) ||
          !field("warm_n", j.warm_n) || !field("warm_d", j.warm_d) ||
          !field("warm_used", j.warm_used) || !field("warm_restarted", j.warm_restarted))) return false;
+    if (j.devex && !field("devex", 1)) return false;
+    if (j.carry &&
+        (!field("carry_restores", j.carry_restores) || !field("carry_fallbacks", j.carry_fallbacks) ||
+         !field("carry_basics", j.carry_basics) || !field("carry_zero", j.carry_zero) ||
+         !field("carry_work", j.carry_work))) return false;
+    if (j.archive_path &&
+        (!field("archive_limit", j.archive_limit) || !field("archive_bytes", j.archive_bytes) ||
+         !field("archive_read", j.archive_read) || !field("archive_unique", j.archive_unique) ||
+         !field("archive_active", j.archive_active) || !field("archive_exact", j.archive_exact) ||
+         !field("archive_priced", j.archive_priced) || !field("archive_kept", j.archive_kept) ||
+         !field("archive_history_bytes", j.archive_history.size()) || !field("archive_work", j.archive_work) ||
+         !field("archive_published", archive_published))) return false;
+    if (j.exchange_passes &&
+        (!field("exchange_passes", j.exchange_passes) || !field("exchange_limit", j.exchange_limit) ||
+         !field("exchange_scans", j.exchange_scans) || !field("exchange_starts", j.exchange_starts) ||
+         !field("exchange_patterns", j.exchange_patterns) || !field("exchange_offered", j.exchange_offered) ||
+         !field("exchange_kept", j.exchange_kept) || !field("exchange_work", j.exchange_work)))
+      return false;
+    if (j.growth_passes &&
+        (!field("growth_passes", j.growth_passes) || !field("growth_width", j.growth_width) ||
+         !field("growth_limit", j.growth_limit) || !field("growth_seed", j.growth_seed) ||
+         !field("growth_scans", j.growth_scans) || !field("growth_patterns", j.growth_patterns) ||
+         !field("growth_starts", j.growth_starts) || !field("growth_offered", j.growth_offered) ||
+         !field("growth_kept", j.growth_kept) || !field("growth_work", j.growth_work))) return false;
+    if (j.parity_passes &&
+        (!field("parity_passes", j.parity_passes) || !field("parity_limit", j.parity_limit) ||
+         !field("parity_attempts", j.parity_attempts) || !field("parity_candidates", j.parity_candidates) ||
+         !field("parity_priced", j.parity_priced) || !field("parity_added", j.parity_added) ||
+         !field("parity_terms", j.parity_terms) || !field("parity_work", j.parity_work))) return false;
     if (j.mod_passes &&
         (!field("mod_passes", j.mod_passes) || !field("mod_limit", j.mod_limit) ||
          !field("mod_attempts", j.mod_attempts) || !field("mod_candidates", j.mod_candidates) ||
@@ -280,7 +312,11 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   uint64_t diversity_passes{}, diversity_width{}, diversity_starts{};
   uint64_t projection_limit{}, target_n{}, target_d{};
   projection_mode mode{};
-  bool converge{};
+  bool converge{}, carry{}, devex{};
+  const char *archive{}, *archive_out{};
+  uint64_t archive_limit{}, pivot_override{}, parity_passes{}, parity_limit{};
+  uint64_t exchange_passes{}, exchange_limit{};
+  uint64_t growth_passes{}, growth_width{}, growth_limit{}, growth_seed{};
   if (ogi::string_view{argv[2]} == "--widen-counter") {
     if (argc < 14 || ogi::string_view{argv[argc-2]} != "--points" || !*argv[argc-1])
       return invalid(diagnostics, "expected --points FILE at the end of the command");
@@ -289,6 +325,43 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
     if (argc >= 13 && ogi::string_view{argv[argc-1]} == "--converge") {
       converge = true;
       --argc;
+    }
+    if (argc >= 14 && ogi::string_view{argv[argc-2]} == "--pivots") {
+      if (!positive(argv[argc-1], pivot_override) || pivot_override > 131072)
+        return invalid(diagnostics, "expected --pivots COUNT in 1..131072");
+      argc -= 2;
+    }
+    if (argc >= 13 && ogi::string_view{argv[argc-1]} == "--devex") {
+      devex = true;
+      --argc;
+    }
+    if (argc >= 13 && ogi::string_view{argv[argc-1]} == "--carry") {
+      carry = true;
+      --argc;
+    }
+    if (argc >= 15 && ogi::string_view{argv[argc-3]} == "--exchange-growth") {
+      if (!positive(argv[argc-2], exchange_passes) || exchange_passes > 16 ||
+          !positive(argv[argc-1], exchange_limit) || exchange_limit > 65536)
+        return invalid(diagnostics, "expected --exchange-growth PASSES LIMIT in 1..16 and 1..65536");
+      argc -= 3;
+    }
+    if (argc >= 17 && ogi::string_view{argv[argc-5]} == "--growth") {
+      if (!positive(argv[argc-4], growth_passes) || growth_passes > 128 ||
+          !positive(argv[argc-3], growth_width) || growth_width < 2 || growth_width > 32 ||
+          !positive(argv[argc-2], growth_limit) || growth_limit > 65536 ||
+          !ogi::parse_decimal_u64(argv[argc-1], growth_seed))
+        return invalid(diagnostics, "expected --growth PASSES WIDTH STARTS SEED in 1..128, 2..32, 1..65536, u64");
+      argc -= 5;
+    }
+    if (argc >= 14 && ogi::string_view{argv[argc-2]} == "--archive-out") {
+      archive_out = argv[argc-1];
+      argc -= 2;
+    }
+    if (argc >= 15 && ogi::string_view{argv[argc-3]} == "--archive") {
+      archive = argv[argc-2];
+      if (!*archive || !ogi::parse_decimal_u64(argv[argc-1], archive_limit) || archive_limit > 65536)
+        return invalid(diagnostics, "expected --archive FILE LIMIT in 0..65536");
+      argc -= 3;
     }
     if (argc >= 16 && ogi::string_view{argv[argc-4]} == "--diversity") {
       if (!positive(argv[argc-3],diversity_passes) || diversity_passes > 32 ||
@@ -301,6 +374,12 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
       if (!positive(argv[argc-2], separation_passes) || separation_passes > 16 ||
           !positive(argv[argc-1], separate_projections) || separate_projections > 4096)
         return invalid(diagnostics, "expected --separate-projections PASSES LIMIT in 1..16 and 1..4096");
+      argc -= 3;
+    }
+    if (argc >= 15 && ogi::string_view{argv[argc-3]} == "--parity") {
+      if (!positive(argv[argc-2], parity_passes) || parity_passes > 16 ||
+          !positive(argv[argc-1], parity_limit) || parity_limit > 200)
+        return invalid(diagnostics, "expected --parity PASSES LIMIT in 1..16 and 1..200");
       argc -= 3;
     }
     if (argc >= 15 && ogi::string_view{argv[argc-3]} == "--modular") {
@@ -344,9 +423,14 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
       bank_out = argv[argc-1];
       argc -= 2;
     }
+    if (archive_out && (!archive || !*archive_out || ogi::string_view{archive_out} == argv[5] ||
+                        (bank_out && ogi::string_view{archive_out} == bank_out)))
+      return invalid(diagnostics, "expected --archive FILE LIMIT before a separate --archive-out FILE");
     if (target_d && !projections)
       return invalid(diagnostics, "--target requires --projections FILE LIMIT MODE");
-    if ((warm && (!*warm || !bank_out)) || ((mod_passes || separation_passes || diversity_passes) && !bank_out) ||
+    const bool need_bank = mod_passes || parity_passes || separation_passes || diversity_passes ||
+                           archive || growth_passes || exchange_passes || carry || devex || pivot_override;
+    if ((warm && (!*warm || !bank_out)) || (need_bank && !bank_out) ||
         (rounded && (!*rounded || !bank_out)) || (projections && !bank_out) ||
         (bank_in && (!*bank_in || !bank_out)) ||
         (bank_out && (!*bank_out || ogi::string_view{bank_out} == argv[5])))
@@ -363,7 +447,7 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   }
   if ((argc != 12 && argc != 13) || !*argv[3] || !*argv[4] || !*argv[5] || (argc == 13 && !*argv[12]) ||
       (shapes && argc == 13 && ogi::string_view{argv[12]} == "--panels") ||
-      (points && argc == 13 && ogi::string_view{argv[12]} == "--converge") ||
+      (points && argc == 13 && argv[12][0] == '-' && argv[12][1] == '-') ||
       !positive(argv[6], width) || width < 2 || width > 16 || !positive(argv[7], groups) ||
       !ogi::parse_decimal_u64(argv[8], rounds) || (!rounds && !bank_out) || rounds > 64 || !positive(argv[9], units) || !positive(argv[10], bytes) ||
       !positive(argv[11], millis) || !now || !checked_mul(millis, 1'000'000, delta) ||
@@ -380,6 +464,20 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   task.job.shapes = shapes;
   task.job.conflicts = conflicts;
   task.job.point_path = points;
+  task.job.pivot_override = pivot_override;
+  task.job.carry = carry;
+  task.job.devex = devex;
+  task.job.archive_path = archive;
+  task.job.archive_limit = archive_limit;
+  task.job.archive_out = archive_out;
+  task.job.exchange_passes = exchange_passes;
+  task.job.exchange_limit = exchange_limit;
+  task.job.growth_passes = growth_passes;
+  task.job.growth_width = growth_width;
+  task.job.growth_limit = growth_limit;
+  task.job.growth_seed = growth_seed;
+  task.job.parity_passes = parity_passes;
+  task.job.parity_limit = parity_limit;
   task.job.converge = converge;
   task.job.projection_path = projections;
   task.job.proj_limit = projection_limit;

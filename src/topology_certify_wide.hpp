@@ -17,7 +17,8 @@ struct wide_job {
   uint64_t extensions{}, glues{}, doubles{}, circuits{}, duplicates{}, truncated{}, added{}, cuts{};
   uint64_t primitives{}, selected{}, prime{}, dp_attempts{}, dp_complete{};
   bool shapes{}, conflicts{}, converge{};
-  size_t pivot_limit() const noexcept { return converge ? 16384 : 4096; }
+  size_t pivot_override{};
+  size_t pivot_limit() const noexcept { return pivot_override ? pivot_override : (converge ? 16384 : 4096); }
   const char* point_path{};
   uint64_t point_bytes{}, point_count{}, point_covered{}, point_single{};
   uint64_t point_offers{}, point_hits{}, point_kept{}, point_bundles{};
@@ -48,7 +49,22 @@ struct wide_job {
   uint64_t separated_scans{}, separated_pairs{}, separated_triples{}, separated_weighted{}, separated_kept{};
   uint64_t separated_four{};
   uint64_t diversity_passes{}, diversity_width{}, diversity_starts{}, diversity_scans{}, diversity_kept{};
-  explicit wide_job(memory_budget& m) noexcept : candidate{m, true}, checkpoint{m, true} {}
+  uint64_t archive_work{}, growth_work{}, parity_work{};
+  bool carry{}, devex{};
+  uint64_t carry_restores{}, carry_fallbacks{}, carry_basics{}, carry_zero{}, carry_work{};
+  const char* archive_path{};
+  const char* archive_out{};
+  uint64_t archive_limit{}, archive_bytes{}, archive_read{}, archive_unique{}, archive_active{};
+  uint64_t archive_exact{}, archive_priced{}, archive_kept{};
+  buffer<uint8_t> archive_history;
+  uint64_t parity_passes{}, parity_limit{}, parity_attempts{}, parity_candidates{}, parity_priced{};
+  uint64_t parity_added{}, parity_terms{};
+  uint64_t exchange_passes{}, exchange_limit{}, exchange_scans{}, exchange_starts{}, exchange_patterns{};
+  uint64_t exchange_offered{}, exchange_kept{}, exchange_work{};
+  uint64_t growth_passes{}, growth_width{}, growth_limit{}, growth_seed{}, growth_scans{};
+  uint64_t growth_patterns{}, growth_starts{}, growth_offered{}, growth_kept{};
+  explicit wide_job(memory_budget& m) noexcept
+      : candidate{m, true}, checkpoint{m, true}, archive_history{m, true} {}
 };
 
 // Replay the source before exposing its premise banks to discovery. Candidate

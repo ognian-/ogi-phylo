@@ -47,7 +47,7 @@ struct simplex {
   buffer<size_t> active{memory, true};
   // Only allocate rows that have been activated. Page growth avoids
   // transient double storage and copying a large dense prefix.
-  static constexpr size_t max_active = 3072, page_rows = 128;
+  static constexpr size_t max_active = hybrid_carry::max_active, page_rows = hybrid_carry::page_rows;
   buffer<double> inverse[max_active / page_rows]{};
   size_t stride{};
   uint64_t tail{};
@@ -182,9 +182,75 @@ struct simplex {
     return page.resize(page.size() + stride, err);
   }
 
+  // Devex treats the variables nonbasic at reset as a reference set.
+  // Square the normalized reduced cost for ranking. Neither the reduced
+  // cost used in the pivot nor the pricing stop tolerance changes.
+  struct approximation {
+    double squared{1};
+    bool reference{};
+  };
+  buffer<approximation> devex{memory, true};
+
+  bool reset_devex() noexcept {
+    const auto n = rows.size() + constraints.size();
+    if (!step(n)) return false;
+    for (size_t j = 0; j < rows.size(); ++j) devex[j] = {1, rows[j].basic == SIZE_MAX};
+    for (size_t i = 0; i < constraints.size(); ++i)
+      devex[rows.size() + i] = {1, !constraints[i].slack_basic};
+    return true;
+  }
+
+  // Reserve the entire sparse update before any inverse mutation. Once
+  // pivoting begins, a soft work stop must leave the *next* basis whole.
+  bool prepare_devex(size_t enter, double& norm) noexcept {
+    if (!step(constraints.size() + rows.size() + cells.size() + active.size() + 1)) return false;
+    norm = devex[enter].reference;
+    for (const auto& c : constraints) {
+      if (devex[c.basic].reference) norm += c.direction * c.direction;
+    }
+    const auto factor = norm / devex[enter].squared;
+    if (!(factor >= 0.001 && factor <= 1000 && __builtin_isfinite(norm))) {
+      if (!reset_devex()) return false;
+      norm = 1;
+    }
+    return true;
+  }
+
+  // With u the normalized leaving row, approximate the transformed
+  // reference norm by max(previous, entering norm * (u A_j)^2).
+  void update_devex(double norm, const constraint& out, const double* z) noexcept {
+    for (size_t j = 0; j < rows.size(); ++j) {
+      const auto& row = rows[j];
+      if (row.basic != SIZE_MAX) continue;
+      double delta{};
+      for (size_t k = 0; k < row.count; ++k) {
+        const auto& a = cells[row.first + k];
+        const auto pos = constraints[a.index].position;
+        if (pos != SIZE_MAX) delta += z[pos] * a.value;
+      }
+      const auto v = norm * delta * delta;
+      if (v > devex[j].squared) devex[j].squared = v;
+    }
+    for (auto i : active) {
+      const auto& c = constraints[i];
+      if (c.slack_basic) continue;
+      const auto v = norm * z[c.position] * z[c.position];
+      auto& slot = devex[rows.size() + i];
+      if (v > slot.squared) slot.squared = v;
+    }
+    devex[out.basic].squared = norm / (out.direction * out.direction);
+  }
+
+  double rank(size_t j, double gain) const noexcept {
+    if (devex.empty()) return gain;
+    const auto q = devex[j].squared;
+    return __builtin_isfinite(q) && q > 0 ? gain * gain / q : gain * gain;
+  }
+
   bool price(bool warm, size_t& enter, double& gain) noexcept {
     if (!step(rows.size() + cells.size() + active.size())) return false;
     gain = 1e-8;
+    double best{};
     enter = SIZE_MAX;
     for (size_t j = 0; j < rows.size(); ++j) {
       const auto& row = rows[j];
@@ -194,7 +260,10 @@ struct simplex {
         const auto& a = cells[row.first + k];
         delta -= constraints[a.index].price * a.value;
       }
-      if (delta > gain) {
+      if (delta <= 1e-8) continue;
+      const auto score = rank(j, delta);
+      if (score > best) {
+        best = score;
         gain = delta;
         enter = j;
       }
@@ -202,7 +271,10 @@ struct simplex {
     for (auto i : active) {
       if (constraints[i].slack_basic) continue;
       const double delta = -constraints[i].price;
-      if (delta > gain) {
+      if (delta <= 1e-8) continue;
+      const auto score = rank(rows.size() + i, delta);
+      if (score > best) {
+        best = score;
         gain = delta;
         enter = rows.size() + i;
       }
@@ -279,6 +351,8 @@ struct simplex {
     }
     const size_t width = p + grow;
     if (!step(constraints.size() + width * (updates + 3) + (grow ? stride + col.count : 0))) return false;
+    double norm{};
+    if (!devex.empty() && !prepare_devex(enter, norm)) return false;
     if (grow) {
       if (!add_line(p) || !active.push(leave, err)) {
         allocation_failed = true;
@@ -302,6 +376,7 @@ struct simplex {
       l[t] /= out.direction;
       constraints[active[t]].price += gain * l[t];
     }
+    if (!devex.empty()) update_devex(norm, out, l);
     for (auto i : active) {
       const auto& c = constraints[i];
       if (i == leave || c.direction == 0) continue;
@@ -377,18 +452,190 @@ struct simplex {
     return true;
   }
 
+  // The LP has gained *decisions*, not capacity constraints. Old columns
+  // compressed together can now split, however. Assign the old basis to
+  // the group containing its original representative. Each other new
+  // group starts on its own slack. Reindex cuts after inserted primitives.
+  bool remap(hybrid_carry& state, size_t primitives) noexcept {
+    const size_t p = state.active.size();
+    if (state.owner != &bank || state.sites != bank.sites || state.columns != bank.columns ||
+        primitives < state.primitives || primitives > rows.size() || state.primitives > state.rows ||
+        state.rows - state.primitives > rows.size() - primitives || !p || p > state.stride ||
+        state.stride > max_active || state.stride > active.capacity() || !work.take(2 * p)) return false;
+    for (const auto& k : state.active) {
+      if (k.column >= columns.size()) return false;
+      const auto i = columns[k.column].group;
+      if (i == SIZE_MAX || constraints[i].position != SIZE_MAX) return false;
+      constraints[i].position = active.size();
+      constraints[i].slack_basic = false;
+      if (!active.push(i, err)) return false;
+    }
+    for (size_t t = 0; t < p; ++t) {
+      const auto k = state.active[t].row;
+      auto& c = constraints[active[t]];
+      if (k < state.rows) {
+        const auto j = k < state.primitives ? k : k + (primitives - state.primitives);
+        if (rows[j].basic != SIZE_MAX) return false;
+        rows[j].basic = active[t];
+        c.basic = j;
+      } else {
+        if (k - state.rows >= columns.size()) return false;
+        const auto j = columns[k - state.rows].group;
+        if (j == SIZE_MAX || constraints[j].slack_basic) return false;
+        constraints[j].slack_basic = true;
+        // The transpose construction stamp is no longer needed.
+        columns[constraints[j].representative].stamp = t;
+        c.basic = rows.size() + j;
+      }
+    }
+    stride = state.stride;
+    for (size_t j = 0; j < p; j += page_rows) {
+      const auto count = p - j < page_rows ? p - j : page_rows;
+      auto& page = state.inverse[j / page_rows];
+      if (page.size() != count * stride) return false;
+      inverse[j / page_rows] = static_cast<buffer<double>&&>(page);
+    }
+    return true;
+  }
+
+  // Recheck Z = Bpp^-1 against the *current* sparse matrix. For each
+  // constraint accumulate one row of Bpp Z, including any reentered
+  // slack (which may occupy a different basic slot). No factorization
+  // or numerical pivot is needed, even for zero-valued basic variables.
+  bool consistent() noexcept {
+    const auto p = active.size();
+    buffer<double> residual{memory, true};
+    if (!work.take(p) || !residual.resize(p, err)) {
+      allocation_failed = true;
+      return false;
+    }
+    for (size_t t = 0; t < p; ++t) {
+      const auto& c = constraints[active[t]];
+      const auto& col = columns[c.representative];
+      if (!work.take(col.count + 3 * p)) return false;
+      for (auto& x : residual) x = 0;
+      residual[t] = -1;
+      for (size_t k = 0; k < col.count; ++k) {
+        const auto& a = transpose[col.first + k];
+        const auto& r = rows[a.column];
+        if (r.basic == SIZE_MAX) continue;
+        if (!work.take(p)) return false;
+        const auto* z = line(constraints[r.basic].position);
+        const auto scale = double(a.value) / r.scale;
+        for (size_t i = 0; i < p; ++i) residual[i] += scale * z[i];
+      }
+      if (c.slack_basic) {
+        const auto* z = line(col.stamp);
+        for (size_t i = 0; i < p; ++i) residual[i] += z[i];
+      }
+      for (auto x : residual)
+        if (!(__builtin_fabs(x) <= 1e-6)) return false;
+    }
+    return true;
+  }
+
+  bool restore(hybrid_carry& state, size_t primitives) noexcept {
+    if (!remap(state, primitives)) return false;
+    const auto p = active.size();
+    if (!work.take(p + 2 * p * p + 2 * constraints.size())) return false;
+    if (!consistent()) return false;
+    for (auto& c : constraints) c.direction = double(c.representative < bank.sites);
+    uint64_t basic{}, zero{};
+    for (auto i : active) {
+      auto& c = constraints[i];
+      const auto* z = line(c.position);
+      double x{};
+      const double cost = c.basic < rows.size() ? rows[c.basic].cost : 0;
+      for (size_t t = 0; t < p; ++t) {
+        auto& a = constraints[active[t]];
+        if (a.representative < bank.sites) x += z[t];
+        a.price += cost * z[t];
+      }
+      if (!__builtin_isfinite(x) || x < -1e-5) return false;
+      c.value = x > 0 ? x : 0;
+      if (c.basic >= rows.size()) continue;
+      ++basic;
+      zero += c.value <= 1e-9;
+      const auto& row = rows[c.basic];
+      if (!work.take(row.count)) return false;
+      for (size_t k = 0; k < row.count; ++k) {
+        const auto& a = cells[row.first + k];
+        auto& out = constraints[a.index];
+        if (out.position == SIZE_MAX) out.direction -= x * a.value;
+      }
+    }
+    for (auto& c : constraints) {
+      if (!__builtin_isfinite(c.price)) return false;
+      if (c.position == SIZE_MAX) {
+        if (!__builtin_isfinite(c.direction) || c.direction < -1e-5) return false;
+        c.value = c.direction > 0 ? c.direction : 0;
+      }
+      // Break ties at the restored point. The proof readback always
+      // starts from the original, unperturbed right-hand side.
+      c.value += 1e-10 * (1 + double(mix(c.representative + 1) & 0xfffff) / 1048576);
+    }
+    state.basics += basic;
+    state.zero += zero;
+    return true;
+  }
+
+  bool save(hybrid_carry& state, size_t primitives) noexcept {
+    const auto start = work.used;
+    if (!work.take(2 * active.size()) || !state.active.resize(active.size(), err)) return false;
+    for (auto i : active) {
+      const auto& c = constraints[i];
+      const auto k = c.basic < rows.size() ? c.basic :
+                     rows.size() + constraints[c.basic - rows.size()].representative;
+      state.active[c.position] = {k, c.representative};
+    }
+    state.owner = &bank;
+    state.sites = bank.sites;
+    state.columns = bank.columns;
+    state.rows = rows.size();
+    state.primitives = primitives;
+    state.stride = stride;
+    for (size_t j = 0; j < max_active / page_rows; ++j)
+      state.inverse[j] = static_cast<buffer<double>&&>(inverse[j]);
+    state.work += work.used - start;
+    return true;
+  }
+
   bool solve(hybrid_repack& result, size_t warm, size_t pivot_limit, bool converge_warm,
-             bool room_for_target = false, const buffer<hybrid_basis_index>* binding = nullptr) noexcept {
+             bool room_for_target = false, const buffer<hybrid_basis_index>* binding = nullptr,
+             hybrid_carry* carry = nullptr, size_t primitives = 0, bool use_devex = false) noexcept {
     if (!stride) {
-      stride = constraints.size() + room_for_target;
+      stride = carry ? bank.columns : constraints.size() + room_for_target;
       if (stride > max_active) stride = max_active;
-      while (stride && stride * stride * sizeof(double) > (memory.limit() - memory.current()) / 2) stride /= 2;
+      if (carry && carry->owner)
+        stride = carry->stride;
+      else
+        while (stride && stride * stride * sizeof(double) > (memory.limit() - memory.current()) / 2) stride /= 2;
       if (!active.reserve(stride, err)) return false;
+    }
+    bool carried{};
+    if (carry && carry->owner) {
+      const auto start = work.used;
+      carried = !binding && restore(*carry, primitives);
+      if (carried) ++carry->restores;
+      else {
+        ++carry->fallbacks;
+        for (auto& page : carry->inverse) page = buffer<double>{memory, true};
+        if (!reset_basis()) return false;
+      }
+      carry->work += work.used - start;
     }
     if (binding && warm && binding->size() >= warm &&
         binding->size() <= stride && binding->size() <= pivot_limit &&
         !install(result, *binding) && !reset_basis()) return false;
-    bool initial = warm && !result.restarted;
+    if (use_devex) {
+      if (!work.take(rows.size() + constraints.size()) || !devex.resize(rows.size() + constraints.size(), err))
+        return false;
+      if (!reset_devex()) {
+        if (work.stop != topology_bound_stop::none) return false;
+        devex.clear();
+      }
+    }
+    bool initial = warm && !result.restarted && !carried;
     for (;;) {
       const uint64_t p = active.size() + 1;
       tail = p * p + 384 * p + 12 * (bank.columns + rows.size()) + 6 * transpose.size();
@@ -608,7 +855,8 @@ struct simplex {
 
 bool initial(simplex& lp, hybrid_repack& out, topology_weight_slate_view warm, size_t limit,
              bool converge, bool reserve_goal, const hybrid_target* exclude = nullptr,
-             const buffer<hybrid_basis_index>* binding = nullptr) noexcept {
+             const buffer<hybrid_basis_index>* binding = nullptr,
+             hybrid_carry* carry = nullptr, size_t primitives = 0, bool use_devex = false) noexcept {
   if (!lp.index() || !lp.compress()) return false;
   if (exclude) {
     if (!lp.work.take(exclude->end - exclude->first)) return false;
@@ -623,7 +871,8 @@ bool initial(simplex& lp, hybrid_repack& out, topology_weight_slate_view warm, s
     }
     out.available = true;
   }
-  return lp.solve(out, warm.size, limit, converge, reserve_goal, binding) && lp.finish(out) && lp.work.take(0);
+  return lp.solve(out, warm.size, limit, converge, reserve_goal, binding, carry, primitives, use_devex) &&
+         lp.finish(out) && (!carry || lp.save(*carry, primitives)) && lp.work.take(0);
 }
 } // namespace
 
@@ -670,7 +919,8 @@ bool price_hybrid_target(const hybrid_bank& bank, memory_budget& memory, topolog
 
 bool repack_hybrid(const hybrid_bank& bank, memory_budget& memory, topology_bound_meter& work,
                    hybrid_repack& result, error& err, topology_weight_slate_view warm, size_t pivot_limit,
-                   buffer<double>* raw, bool converge_warm, const buffer<hybrid_basis_index>* binding) noexcept {
+                   buffer<double>* raw, bool converge_warm, const buffer<hybrid_basis_index>* binding,
+                   hybrid_carry* carry, size_t primitives, bool use_devex) noexcept {
   if (raw) raw->clear();
   // The caller may warm-start in place. Keep that storage alive while
   // clearing publication on every failure, even a failed warm replay.
@@ -678,7 +928,8 @@ bool repack_hybrid(const hybrid_bank& bank, memory_budget& memory, topology_boun
   result = hybrid_repack{memory};
   hybrid_repack out{memory};
   simplex lp{bank, memory, work, err};
-  if (!initial(lp, out, warm, pivot_limit, converge_warm, false, nullptr, binding)) return false;
+  if (!initial(lp, out, warm, pivot_limit, converge_warm, false, nullptr, binding, carry, primitives, use_devex))
+    return false;
   if (raw) {
     if (!work.take(lp.rows.size()) || !raw->resize(lp.rows.size(), err)) return false;
     for (size_t j = 0; j < lp.rows.size(); ++j) (*raw)[j] = lp.rows[j].mass;

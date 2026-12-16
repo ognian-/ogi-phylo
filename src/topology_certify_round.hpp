@@ -18,4 +18,10 @@ bool import_rounded(hybrid_bank&, wide_recipe&, wide_job&, memory_budget&,
 bool separate_modular(hybrid_bank&, wide_recipe&, const hybrid_repack&, wide_job&,
                       memory_budget&, topology_bound_meter&, error&) noexcept;
 
+// Eliminate positive-support coefficients over GF(2), retaining complete
+// primitive provenance, then price the exact rounded integer row.
+bool separate_parity(hybrid_bank& bank, wide_recipe& rows, const hybrid_repack& opt,
+                     wide_job& job, memory_budget& memory, topology_bound_meter& work,
+                     error& err) noexcept;
+
 } // namespace matsen::larch3::topology_receipt_detail

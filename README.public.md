@@ -1158,8 +1158,10 @@ the following options in order just before `--points FILE`.
 
 ```text
 --bank-out NEW [--bank-in OLD] [--projections FILE LIMIT MODE [--target N D]]
-[--rounded FILE] [--warm FILE] [--modular PASSES LIMIT]
-[--separate-projections PASSES LIMIT] [--diversity PASSES WIDTH STARTS] [--converge]
+[--rounded FILE] [--warm FILE] [--modular PASSES LIMIT] [--parity PASSES LIMIT]
+[--separate-projections PASSES LIMIT] [--diversity PASSES WIDTH STARTS]
+[--archive FILE LIMIT [--archive-out FILE]] [--growth PASSES WIDTH STARTS SEED]
+[--exchange-growth PASSES LIMIT] [--carry] [--devex] [--pivots COUNT] [--converge]
 ```
 
 Use a fresh bank path separate from the proof output. With bank export,
@@ -1242,6 +1244,10 @@ They require bank export and share the work and memory limits.
 
 * `--modular` takes 1–16 passes of up to 1–200 cuts each. It seeks
   sparse integer consequences modulo 2, 3, 5 and 7.
+* `--parity` takes 1–16 passes of up to 1–200 additional cuts each.
+  It tracks dependencies among primitive rows over the binary field,
+  including long combinations. Each selected consequence is rebuilt
+  from its full integer ingredients. Either cut family can run alone.
 * `--separate-projections` takes 1–16 passes of up to 1–4,096 proposals
   each. It prices pairs, weighted triples and four-site guards using
   the current fit or a surviving full point.
@@ -1253,6 +1259,19 @@ They require bank export and share the work and memory limits.
   checks that the proposed excess fits after all singleton floors.
   Proofs use ordinary v5 weight rows. No sampling information is needed
   by the verifier.
+* `--growth` uses all named leaves and the reference. Supply 1–128
+  passes, a maximum width of 2–32 and 1–65,536 starts per scan.
+  It groups equivalent columns and uses a separate random stream per
+  starting pattern. Seed zero starts in pattern order and retains the
+  strongest violated prefix. A positive unsigned 64-bit seed rotates
+  starts and can also retain shorter prefixes at widths 3 and 6.
+  A live full point adds a second scan. Empty passes can be followed by
+  later discoveries.
+* `--exchange-growth` takes 1–16 passes of up to 65,536 new proposals
+  each. It searches extensions and single-site substitutions of paid
+  all-terminal `P 5` rows. Combine it with a checkpoint containing
+  those rows, or allow multiple passes alongside growth so later fits
+  have positive-weight supports to search.
 
 Use `POINTS2 COUNT COLUMNS` with the full width of the bank to include
 occurrence coordinates after the site excesses. The same row and size
@@ -1264,6 +1283,63 @@ opens the full bank. It raises the numerical pivot cap per solve from
 4,096 to 16,384. Work, time and memory limits still apply. Convergence
 alone supplies no certificate. Only a checked rational packing and
 its verified integer bound count.
+
+With bank export, `--carry` transfers the numerical basis between
+consecutive fits in this invocation. This includes zero-mass basic
+variables. Inspect `carry_restores` and `carry_fallbacks` for successful
+and rejected transfers. A `BANK1` file retains the recipes across
+invocations. Use `--warm` for a separate checked restart. `--devex`
+enables a pivot rule that estimates squared edge lengths. `--pivots`
+overrides the per-fit cap with 1–131,072. All three are opt-in.
+
+**Recover dormant all-terminal projections.** Supply `--archive FILE LIMIT`
+to scan one regular file of up to 64 MiB after the first fit. Include
+1–1,000,000 rows with widths 2–32 and increasing one-based sites.
+
+```text
+DORMANT1 SITES COUNT
+WIDTH SITE1 ... SITElast
+```
+
+The scan rebuilds each distinct debit from the current observations.
+Active rows are flagged. For dormant rows, exact violations by surviving
+`POINTS2` vectors take precedence, ordered by count then summed deficit.
+The next key is fractional deficit. Its eligibility threshold is
+`1e-8`. A `POINTS1` file enables only fractional ranking for this scan.
+A limit of zero records diagnostics only. A positive limit up to 65,536
+admits rows and triggers a refit before the other passes. To check a
+new set of survivors on a later invocation, supply the archive again.
+
+For a signed history of that first fit, append `--archive-out FILE`.
+Choose a fresh path separate from the bank and proof. Each output
+publishes separately without replacing an existing file. Bank and
+history can exist even when no stronger receipt was produced. Check
+`bank_published`, `archive_published` and `published` independently.
+
+```text
+MARGINS1 SITES UNIQUE POINT_COUNT LIVE_MASK LP_CONVERGED
+R ORDINAL DEBIT ACTIVE SELECTED HIT_MASK LP_BITS WIDTH SITE1 ... SITElast DEFICIT0 ...
+```
+
+Each row gives the first zero-based input ordinal, reconstructed debit,
+active and selection flags, exact live hit mask, and LP deficit as the
+unsigned integer bit pattern of an IEEE binary64 value. Signed deficits
+are debit minus payment for every full point, including stale ones.
+Bit zero refers to the first point. With site-only points the count
+and masks are zero. The history is capped at 256 MiB. The reported
+`archive_work`, `growth_work`, `exchange_work`, `parity_work` and
+`carry_work` are components of discovery work. Total work also includes
+fitting, checking and writing. For example, to combine native searches
+with a previous bank and a history file, run
+
+```sh
+build/larch3 joint --widen-counter source.pb prior.txt improved.txt \
+  16 24000 0 160000000000 4294967296 440000 \
+  --bank-out next.bank --bank-in previous.bank --parity 3 16 \
+  --archive dormant.txt 64 --archive-out margins.txt \
+  --growth 12 16 180 19 --exchange-growth 4 2048 \
+  --carry --devex --pivots 65536 --converge --points points.txt
+```
 
 **Link several quartet panels.** Begin with a G4 shape directory. Use a
 fresh copy so that the original ledger remains unchanged. This example

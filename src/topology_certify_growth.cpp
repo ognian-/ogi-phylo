@@ -1,0 +1,494 @@
+#include "topology_certify_growth.hpp"
+
+namespace matsen::larch3::topology_receipt_detail {
+namespace {
+constexpr size_t max_width = topology_projected_block::capacity;
+
+// SplitMix64. Draws for a start never depend on which other starts ran.
+uint64_t mix(uint64_t x) noexcept {
+  x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+  x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+  return x ^ (x >> 31);
+}
+
+struct pattern {
+  uint64_t hash{};
+  size_t site{};
+  double excess{};
+  unsigned states{1};
+  uint8_t canonical[9]{};
+};
+
+struct cell {
+  size_t size{}, generation{}, deviations{};
+  unsigned alleles{};
+  size_t next[4]{};
+};
+
+bool literal(unsigned allele) noexcept { return allele && allele <= 8 && !(allele & (allele - 1)); }
+
+struct grow {
+  topology_bound_input input;
+  const double* prices;
+  topology_bound_meter& work;
+  wide_recipe& out;
+  error& err;
+  buffer<pattern> patterns;
+  buffer<size_t> dictionary, membership;
+  buffer<uint8_t> states;
+  buffer<cell> cells;
+  size_t count{}, generation{};
+
+  bool same(const pattern& a, const pattern& b, bool& match) noexcept {
+    const auto& left = input.columns[a.site];
+    const auto& right = input.columns[b.site];
+    match = false;
+    if (a.hash != b.hash || left.size != right.size) return true;
+    if (!work.take(left.size)) return false;
+    for (size_t j = 0; j < left.size; ++j) {
+      const auto [x, v] = left.deviations[j];
+      const auto [y, w] = right.deviations[j];
+      if (x != y || a.canonical[v] != b.canonical[w]) return true;
+    }
+    match = true;
+    return true;
+  }
+
+  bool insert(const pattern& candidate) noexcept {
+    size_t i = candidate.hash % dictionary.size();
+    while (dictionary[i]) {
+      if (!work.take()) return false;
+      auto& prior = patterns[dictionary[i] - 1];
+      bool match{};
+      if (!same(prior, candidate, match)) return false;
+      if (match) {
+        if (candidate.excess < prior.excess) prior = candidate;
+        return true;
+      }
+      if (++i == dictionary.size()) i = 0;
+    }
+    if ((patterns.size() == patterns.capacity() && !work.take(patterns.size())) ||
+        !patterns.push(candidate, err))
+      return false;
+    dictionary[i] = patterns.size();
+    return true;
+  }
+
+  bool collect() noexcept {
+    if (!work.take(input.sites * 2) || !dictionary.resize(input.sites * 2, err)) return false;
+    for (size_t i = 0; i < input.sites; ++i) {
+      if (!work.take()) return false;
+      const auto& c = input.columns[i];
+      if (!literal(c.reference_mask) || c.size > input.leaves || (c.size && !c.deviations) ||
+          !__builtin_isfinite(prices[i]))
+        return fail(err, errc::malformed, i, "invalid all-terminal column");
+      pattern p{.site = i, .excess = prices[i] > 0 ? prices[i] : 0};
+      // Canonical state zero is always the reference. The other IDs are
+      // assigned on first use in the original (named terminal) order.
+      size_t frequency[4]{size_t(input.leaves) + 1 - c.size};
+      for (size_t j = 0; j < c.size; ++j) {
+        if (!work.take()) return false;
+        const auto [tip, allele] = c.deviations[j];
+        if (!literal(allele) || allele == c.reference_mask || tip >= input.leaves ||
+            (j && tip <= c.deviations[j - 1].leaf))
+          return fail(err, errc::malformed, i, "invalid all-terminal observation");
+        if (!p.canonical[allele]) p.canonical[allele] = uint8_t(p.states++);
+        const auto label = p.canonical[allele];
+        ++frequency[label];
+        p.hash = mix((p.hash ^ mix(tip + 1)) + label);
+      }
+      size_t largest{};
+      for (auto v : frequency)
+        if (v > largest) largest = v;
+      // Within a partition, each extra class needs a tip outside the
+      // largest allele. A gain at most the singleton cost cannot pay.
+      if (input.leaves + 1 - largest <= p.states - 1) continue;
+      if (!insert(p)) return false;
+    }
+    return true;
+  }
+
+  // Count refinements from deviations only. In each touched cell, add each
+  // distinct non-reference allele once, then subtract one if no reference
+  // remains. This includes the UA in its own current cell throughout.
+  bool gain(const pattern& p, size_t& increase) noexcept {
+    const auto& c = input.columns[p.site];
+    if (!work.take(1 + c.size)) return false;
+    if (!++generation) return fail(err, errc::overflow, 0, "growth counter overflow");
+    increase = 0;
+    for (size_t j = 0; j < c.size; ++j) {
+      const auto [tip, allele] = c.deviations[j];
+      auto& x = cells[membership[tip]];
+      if (x.generation != generation) {
+        x.generation = generation;
+        x.deviations = 0;
+        x.alleles = 0;
+      }
+      increase += !(x.alleles & allele);
+      x.alleles |= allele;
+      if (++x.deviations == x.size) --increase;
+    }
+    return true;
+  }
+
+  bool split(const pattern& p) noexcept {
+    const auto& c = input.columns[p.site];
+    if (!work.take(count) || !work.take(c.size) || !work.take(membership.size())) return false;
+    for (size_t i = 0; i < count; ++i)
+      for (auto& v : cells[i].next) v = 0;
+    for (size_t i = 0; i < c.size; ++i) {
+      const auto [tip, allele] = c.deviations[i];
+      states[tip] = p.canonical[allele];
+    }
+    size_t total{};
+    for (size_t i = 0; i < membership.size(); ++i) {
+      auto& index = cells[membership[i]].next[states[i]];
+      if (!index) {
+        cells[total].size = 0;
+        index = ++total;
+      }
+      membership[i] = index - 1;
+      ++cells[index - 1].size;
+      states[i] = 0;
+    }
+    count = total;
+    return true;
+  }
+
+  bool issue(const uint64_t* path, size_t n, size_t debit) noexcept {
+    if (!work.take(n * n + n + 1)) return false;
+    uint64_t sites[max_width]{};
+    for (size_t i = 0; i < n; ++i) {
+      auto j = i;
+      while (j && sites[j - 1] > path[i]) {
+        sites[j] = sites[j - 1];
+        --j;
+      }
+      sites[j] = path[i];
+    }
+    const auto first = out.labels.size();
+    for (size_t i = 0; i < n; ++i)
+      if ((out.labels.size() == out.labels.capacity() && !work.take(out.labels.size())) ||
+          !out.labels.push({sites[i], 1}, err))
+        return false;
+    return (out.primitives.size() != out.primitives.capacity() || work.take(out.primitives.size())) &&
+           out.primitives.push({hybrid_kind::diversity, debit, first, n}, err);
+  }
+
+  bool path(size_t anchor, size_t width, uint64_t stream, bool several) noexcept {
+    if (!work.take(membership.size())) return false;
+    for (auto& i : membership) i = 0;
+    count = 1;
+    cells[0].size = membership.size();
+    uint64_t sites[max_width]{};
+    size_t winner{}, sent{}, floor{}, debit{};
+    double best = 1e-8, price{};
+    for (size_t step = 0; step < width; ++step) {
+      size_t pick = anchor;
+      if (step) {
+        pick = patterns.size();
+        double maximum = -1.05;
+        for (size_t j = 0; j < patterns.size(); ++j) {
+          size_t more{};
+          const auto& p = patterns[j];
+          if (!gain(p, more)) return false;
+          if (!more) continue;
+          stream += 0x9e3779b97f4a7c15ULL;
+          const double noise = double(mix(stream) >> 32) / 4294967296.0;
+          const double merit = double(more) - double(p.states - 1) - p.excess + 0.21 * noise;
+          if (merit > maximum) {
+            pick = j;
+            maximum = merit;
+          }
+        }
+        if (pick == patterns.size()) break;
+      }
+      const auto& p = patterns[pick];
+      if (!split(p)) return false;
+      sites[step] = p.site + 1;
+      floor += p.states - 1;
+      price += p.excess;
+      const double margin = double(count - 1) - double(floor) - price;
+      if (count - 1 > floor && margin > best) {
+        winner = step + 1;
+        best = margin;
+        debit = count - 1 - floor;
+      }
+      if (several && winner > sent && (step == 2 || step == 5)) {
+        if (!issue(sites, winner, debit)) return false;
+        sent = winner;
+      }
+      if (count == membership.size() || (step > 6 && margin < -1.5)) break;
+    }
+    return winner == sent || issue(sites, winner, debit);
+  }
+
+  bool run(uint64_t pass, size_t width, uint64_t starts, uint64_t seed, growth_report& report) noexcept {
+    if (!collect()) return false;
+    report.patterns = patterns.size();
+    if (patterns.size() < 2) return true;
+    const auto tips = size_t(input.leaves) + 1;
+    if (!work.take(tips) || !membership.resize(tips, err) || !work.take(tips) || !states.resize(tips, err) ||
+        !work.take(tips) || !cells.resize(tips, err))
+      return false;
+    const auto salt = mix(seed + pass * 0x9e3779b97f4a7c15ULL);
+    const auto offset = seed ? salt % patterns.size() : 0;
+    report.starts = starts < patterns.size() ? starts : patterns.size();
+    for (size_t j = 0; j < report.starts; ++j) {
+      const auto i = (offset + j) % patterns.size();
+      if (!path(i, width, mix(salt ^ mix(i + 1)), seed != 0)) return false;
+    }
+    return true;
+  }
+};
+} // namespace
+
+bool discover_growth(topology_bound_input input, const double* prices, size_t columns, uint64_t pass,
+                     uint64_t width, uint64_t starts, uint64_t seed, memory_budget& memory,
+                     topology_bound_meter& work, wide_recipe& out, growth_report& report,
+                     error& err) noexcept {
+  report = {};
+  if (!input.columns || !input.leaves || input.leaves >= SIZE_MAX || input.sites > SIZE_MAX / 2 || !prices ||
+      columns < input.sites || width < 2 || width > max_width || !starts)
+    return fail(err, errc::malformed, columns, "invalid all-terminal growth parameters");
+  const auto before = out.primitives.size();
+  grow g{input,
+         prices,
+         work,
+         out,
+         err,
+         buffer<pattern>{memory, true},
+         buffer<size_t>{memory, true},
+         buffer<size_t>{memory, true},
+         buffer<uint8_t>{memory, true},
+         buffer<cell>{memory, true}};
+  if (!g.run(pass, size_t(width), starts, seed, report)) return false;
+  report.offered = out.primitives.size() - before;
+  return true;
+}
+
+namespace {
+// The slot points to an existing recipe, never to an address that can be
+// invalidated by a push. An omitted index of max_width means a complete
+// recipe. Partial supports use debit zero, disjoint from all complete rows.
+struct support_slot {
+  size_t ordinal{}, omit{};
+};
+
+struct exchanges {
+  grow& g;
+  const wide_recipe& rows;
+  growth_report& report;
+  size_t limit{};
+  buffer<support_slot> seen;
+  buffer<uint64_t> words;
+  buffer<size_t> dictionary;
+
+  bool insert(const uint64_t* sites, size_t n, size_t debit, size_t id, size_t omit, bool& fresh) noexcept {
+    fresh = false;
+    if (!g.work.take(n + 1)) return false;
+    auto h = mix(debit);
+    for (size_t j = 0; j < n; ++j) h = mix(h ^ sites[j]);
+    size_t i = h % seen.size();
+    while (seen[i].ordinal) {
+      if (!g.work.take(n + 1)) return false;
+      const auto k = seen[i].ordinal - 1;
+      const auto& owner = k < rows.primitives.size() ? rows : g.out;
+      const auto& p = owner.primitives[k < rows.primitives.size() ? k : k - rows.primitives.size()];
+      const auto drop = seen[i].omit;
+      if ((drop == max_width ? p.index : 0) == debit && n + size_t(drop < p.count) == p.count) {
+        size_t j{};
+        while (j < n && owner.labels[p.first + j + size_t(j >= drop)].block == sites[j]) ++j;
+        if (j == n) return true;
+      }
+      if (++i == seen.size()) i = 0;
+    }
+    seen[i] = {id + 1, omit};
+    fresh = true;
+    return true;
+  }
+
+  // A full word needs exactly 64 bits at width 32. Clearing a pair of
+  // bits gives the partition for a deletion without packing all sites again.
+  bool partition(uint64_t mask) noexcept {
+    if (!g.work.take(dictionary.size()) || !g.work.take(words.size())) return false;
+    for (auto& index : dictionary) index = 0;
+    g.count = 0;
+    for (size_t t = 0; t < words.size(); ++t) {
+      const auto word = words[t] & mask;
+      size_t i = mix(word) % dictionary.size();
+      while (dictionary[i] && (words[dictionary[i] - 1] & mask) != word) {
+        if (!g.work.take()) return false;
+        if (++i == dictionary.size()) i = 0;
+      }
+      if (!dictionary[i]) {
+        dictionary[i] = t + 1;
+        g.cells[g.count].size = 0;
+        g.membership[t] = g.count++;
+      } else {
+        g.membership[t] = g.membership[dictionary[i] - 1];
+      }
+      ++g.cells[g.membership[t]].size;
+    }
+    return true;
+  }
+
+  bool extend(const uint64_t* retained, size_t n, size_t floor, double price) noexcept {
+    for (const auto& pattern : g.patterns) {
+      size_t increase{};
+      if (!g.gain(pattern, increase)) return false;
+      ++report.patterns;
+      const auto cost = floor + pattern.states - 1;
+      const auto changes = g.count + increase - 1;
+      if (changes <= cost || double(changes - cost) <= price + pattern.excess + 1e-6) continue;
+      const size_t debit = changes - cost;
+      if (!g.work.take(n + 1)) return false;
+      uint64_t candidate[max_width]{};
+      size_t pos{};
+      const auto site = pattern.site + 1;
+      while (pos < n && retained[pos] < site) {
+        candidate[pos] = retained[pos];
+        ++pos;
+      }
+      if (pos < n && retained[pos] == site) continue;
+      candidate[pos] = site;
+      for (size_t j = pos; j < n; ++j) candidate[j + 1] = retained[j];
+      bool fresh{};
+      const auto next = rows.primitives.size() + g.out.primitives.size();
+      if (!insert(candidate, n + 1, debit, next, max_width, fresh)) return false;
+      if (!fresh) continue;
+      if (!g.issue(candidate, n + 1, debit)) return false;
+      if (++report.offered == limit) break;
+    }
+    return true;
+  }
+
+  bool anchor(size_t id) noexcept {
+    const auto& p = rows.primitives[id];
+    if (!g.work.take(words.size())) return false;
+    for (auto& w : words) w = 0;
+    const auto* labels = rows.labels.data() + p.first;
+    unsigned floors[max_width]{};
+    for (size_t j = 0; j < p.count; ++j) {
+      const auto& c = g.input.columns[labels[j].block - 1];
+      if (!g.work.take(c.size + 1)) return false;
+      unsigned states = c.reference_mask;
+      for (size_t k = 0; k < c.size; ++k) {
+        const auto [tip, allele] = c.deviations[k];
+        states |= allele;
+        // The reference maps to zero. collect() checked literal alleles.
+        const auto v = __builtin_ctz(unsigned(allele)) ^ __builtin_ctz(unsigned(c.reference_mask));
+        words[tip] |= uint64_t(v) << (2 * j);
+      }
+      floors[j] = unsigned(__builtin_popcount(states) - 1);
+    }
+    ++report.starts;
+    for (size_t omit = 0; omit <= p.count && report.offered < limit; ++omit) {
+      // A width-32 base permits every replacement, but no pure addition.
+      if (omit == max_width) break;
+      if (!g.work.take(p.count)) return false;
+      uint64_t kept[max_width]{};
+      size_t n{}, floor{};
+      double price{};
+      for (size_t j = 0; j < p.count; ++j) {
+        if (j == omit) continue;
+        kept[n++] = labels[j].block;
+        floor += floors[j];
+        const auto x = g.prices[labels[j].block - 1];
+        if (x > 0) price += x;
+      }
+      bool fresh{};
+      if (!insert(kept, n, 0, id, omit, fresh)) return false;
+      if (!fresh) continue;
+      const uint64_t mask = omit < p.count ? ~(uint64_t{3} << (2 * omit)) : UINT64_MAX;
+      if (!partition(mask) || !extend(kept, n, floor, price)) return false;
+    }
+    return true;
+  }
+
+  bool run(uint64_t pass) noexcept {
+    // At most one context per deletion and one per addition. Size the
+    // table from paid rows only, plus the old complete supports and cap.
+    size_t contexts{};
+    if (!g.work.take(rows.selection.size())) return false;
+    for (const auto& s : rows.selection) {
+      if (!s.weight.numerator || s.row >= rows.primitives.size()) continue;
+      const auto& p = rows.primitives[s.row];
+      if (p.kind != hybrid_kind::diversity) continue;
+      if (p.count > max_width || contexts > SIZE_MAX - p.count - 1)
+        return fail(g.err, errc::overflow, s.row, "growth exchange contexts overflow");
+      contexts += p.count + 1;
+    }
+    if (!contexts) return true;
+    if (contexts > SIZE_MAX / 2 - limit || rows.primitives.size() > SIZE_MAX / 2 - limit - contexts ||
+        g.input.leaves >= SIZE_MAX / 2)
+      return fail(g.err, errc::overflow, contexts, "growth exchange index overflows");
+    const auto count = 2 * (rows.primitives.size() + limit + contexts);
+    if (!g.work.take(count) || !seen.resize(count, g.err)) return false;
+    for (size_t i = 0; i < rows.primitives.size(); ++i) {
+      if (!g.work.take()) return false;
+      const auto& p = rows.primitives[i];
+      if (p.kind != hybrid_kind::diversity) continue;
+      if (!p.index || p.count < 2 || p.count > max_width || p.first > rows.labels.size() ||
+          p.count > rows.labels.size() - p.first)
+        return fail(g.err, errc::malformed, i, "invalid growth exchange row");
+      if (!g.work.take(p.count)) return false;
+      uint64_t sites[max_width]{};
+      for (size_t j = 0; j < p.count; ++j) {
+        const auto label = rows.labels[p.first + j];
+        if (!label.block || label.block > g.input.sites || label.tip != 1 ||
+            (j && label.block <= sites[j - 1]))
+          return fail(g.err, errc::malformed, i, "invalid growth exchange site");
+        sites[j] = label.block;
+      }
+      bool fresh{};
+      if (!insert(sites, p.count, p.index, i, max_width, fresh)) return false;
+    }
+    const auto tips = size_t(g.input.leaves) + 1;
+    if (!g.collect() || !g.work.take(tips) || !words.resize(tips, g.err) || !g.work.take(2 * tips) ||
+        !dictionary.resize(2 * tips, g.err) || !g.work.take(tips) || !g.membership.resize(tips, g.err) ||
+        !g.work.take(tips) || !g.cells.resize(tips, g.err))
+      return false;
+    // Rotate the scan for a capped pass without changing per-context order.
+    size_t j = pass % rows.selection.size();
+    for (size_t i = 0; i < rows.selection.size() && report.offered < limit; ++i) {
+      if (!g.work.take()) return false;
+      const auto& s = rows.selection[j];
+      if (s.weight.numerator && s.row < rows.primitives.size() &&
+          rows.primitives[s.row].kind == hybrid_kind::diversity && !anchor(s.row))
+        return false;
+      if (++j == rows.selection.size()) j = 0;
+    }
+    return true;
+  }
+};
+} // namespace
+
+bool exchange_growth(topology_bound_input input, const double* prices, size_t columns,
+                     const wide_recipe& rows, uint64_t pass, uint64_t limit, memory_budget& memory,
+                     topology_bound_meter& work, wide_recipe& out, growth_report& report,
+                     error& err) noexcept {
+  report = {};
+  if (!input.columns || !input.leaves || input.leaves >= SIZE_MAX || input.sites > SIZE_MAX / 2 || !prices ||
+      columns < input.sites || !limit || limit > 65536 || !out.primitives.empty() || &out == &rows)
+    return fail(err, errc::malformed, columns, "invalid all-terminal exchange parameters");
+  grow g{input,
+         prices,
+         work,
+         out,
+         err,
+         buffer<pattern>{memory, true},
+         buffer<size_t>{memory, true},
+         buffer<size_t>{memory, true},
+         buffer<uint8_t>{memory, true},
+         buffer<cell>{memory, true}};
+  exchanges search{g,
+                   rows,
+                   report,
+                   size_t(limit),
+                   buffer<support_slot>{memory, true},
+                   buffer<uint64_t>{memory, true},
+                   buffer<size_t>{memory, true}};
+  return search.run(pass);
+}
+} // namespace matsen::larch3::topology_receipt_detail

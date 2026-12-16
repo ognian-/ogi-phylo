@@ -1,4 +1,6 @@
 #include "topology_certify_wide.hpp"
+#include "topology_certify_archive.hpp"
+#include "topology_certify_growth.hpp"
 #include "topology_certify_bridge.hpp"
 #include "topology_certify_diversity.hpp"
 #include "topology_certify_conflicts.hpp"
@@ -42,6 +44,7 @@ struct search {
   hybrid_packing objective{memory};
   spread_bank history{memory};
   counter_points points{memory};
+  hybrid_carry carry{memory};
   buffer<hybrid_basis_index> binding{memory, true};
   uint64_t lower{}, extra{};
 
@@ -334,9 +337,16 @@ struct search {
 
   bool refit(const hybrid_bank& bank, hybrid_repack& opt) noexcept {
     job.primitives = rows.primitives.size();
-    if (!repack_hybrid(bank, memory, work, opt, err, {rows.selection.data(), rows.selection.size()},
-                       job.pivot_limit(), nullptr, job.converge, binding.empty() ? nullptr : &binding))
-      return false;
+    const bool solved = repack_hybrid(bank, memory, work, opt, err,
+                                      {rows.selection.data(), rows.selection.size()}, job.pivot_limit(),
+                                      nullptr, job.converge, binding.empty() ? nullptr : &binding,
+                                      job.carry ? &carry : nullptr, rows.primitives.size(), job.devex);
+    job.carry_restores = carry.restores;
+    job.carry_fallbacks = carry.fallbacks;
+    job.carry_basics = carry.basics;
+    job.carry_zero = carry.zero;
+    job.carry_work = carry.work;
+    if (!solved) return false;
     if (!binding.empty()) {
       job.warm_restarted = opt.restarted;
       binding.clear();
@@ -350,6 +360,49 @@ struct search {
     return !opt.available || consider(bank, opt.packing);
   }
 
+  bool challenger(uint64_t pass, buffer<double>& point) noexcept {
+    auto live = points.viable;
+    const auto offset = pass % __builtin_popcountll(live);
+    for (uint64_t i = 0; i < offset; ++i) live &= live - 1;
+    const auto* p = points.coordinates.data() + __builtin_ctzll(live) * points.stride;
+    if (!work.take(input.sites) || !point.resize(input.sites, err)) return false;
+    for (size_t s = 0; s < input.sites; ++s) point[s] = p[s];
+    return true;
+  }
+
+  bool grow(const hybrid_repack& opt) noexcept {
+    const auto scan = [&](const double* prices, size_t columns, uint64_t seed) noexcept {
+      wide_recipe batch{memory};
+      growth_report report{};
+      if (!discover_growth(input, prices, columns, job.growth_scans, job.growth_width, job.growth_limit,
+                           seed, memory, work, batch, report, err)) return false;
+      job.growth_patterns += report.patterns;
+      job.growth_starts += report.starts;
+      job.growth_offered += report.offered;
+      return merge(batch.primitives, batch.labels, hybrid_kind::diversity, job.growth_kept);
+    };
+    if (!scan(opt.dual.data(), opt.dual.size(), job.growth_seed)) return false;
+    if (points.full && points.viable) {
+      buffer<double> point{memory, true};
+      if (!challenger(job.growth_scans, point) ||
+          !scan(point.data(), point.size(), job.growth_seed + job.growth_scans + 123)) return false;
+    }
+    ++job.growth_scans;
+    return true;
+  }
+
+  bool exchange(const hybrid_repack& opt) noexcept {
+    wide_recipe batch{memory};
+    growth_report report{};
+    if (!exchange_growth(input, opt.dual.data(), opt.dual.size(), rows, job.exchange_scans,
+                         job.exchange_limit, memory, work, batch, report, err)) return false;
+    ++job.exchange_scans;
+    job.exchange_starts += report.starts;
+    job.exchange_patterns += report.patterns;
+    job.exchange_offered += report.offered;
+    return merge(batch.primitives, batch.labels, hybrid_kind::diversity, job.exchange_kept);
+  }
+
   bool bridge(const hybrid_repack& opt) noexcept {
     buffer<double> point{memory, true};
     const auto* prices = opt.dual.data();
@@ -357,12 +410,7 @@ struct search {
     // Alternate between an exact surviving point and the fractional
     // cover. A discarded or stale point is never reused as a target.
     if (points.full && points.viable && !(job.separated_scans % 2)) {
-      auto live = points.viable;
-      const auto offset = job.separated_scans / 2 % __builtin_popcountll(live);
-      for (uint64_t i = 0; i < offset; ++i) live &= live - 1;
-      const auto* p = points.coordinates.data() + __builtin_ctzll(live) * points.stride;
-      if (!work.take(input.sites) || !point.resize(input.sites, err)) return false;
-      for (size_t s = 0; s < input.sites; ++s) point[s] = p[s];
+      if (!challenger(job.separated_scans / 2, point)) return false;
       prices = point.data();
       columns = point.size();
     }
@@ -379,15 +427,52 @@ struct search {
   }
 
   bool refine(hybrid_bank& bank, hybrid_repack& opt, const claim& old) noexcept {
-    while ((job.mod_attempts < job.mod_passes || job.separated_scans < job.separation_passes ||
-            job.diversity_scans < job.diversity_passes) &&
+    // Record the initial face even when the incumbent already closes
+    // the interval. Reprice the accepted subset before fresh discovery.
+    if (job.archive_path) {
+      const auto n = rows.primitives.size();
+      {
+        wide_recipe batch{memory};
+        const auto start = work.used;
+        const bool ok = separate_archive(input, points, opt, bank, batch, job, memory, work, err) &&
+                        merge(batch.primitives, batch.labels, hybrid_kind::diversity, job.archive_kept);
+        job.archive_work += work.used - start;
+        if (!ok) return false;
+      }
+      if (n != rows.primitives.size()) {
+        if (!extend_bank(bank, n) || !points.filter(bank, job, false, work, err)) return false;
+        opt = hybrid_repack{memory};
+        if (!refit(bank, opt)) return false;
+      }
+    }
+    while ((job.mod_attempts < job.mod_passes || job.parity_attempts < job.parity_passes ||
+            job.separated_scans < job.separation_passes || job.growth_scans < job.growth_passes ||
+            job.diversity_scans < job.diversity_passes || job.exchange_scans < job.exchange_passes) &&
            !(old.have_upper && lower >= old.upper)) {
       const auto n = rows.primitives.size(), cuts = rows.cuts.size(), scans = job.separated_scans;
-      // Price both families on the same fit. Append cuts first so their
+      // Price all families on the same fit. Append cuts first so their
       // ingredient ordinals stay fixed when the new primitives are inserted.
       if (job.mod_attempts < job.mod_passes &&
           !separate_modular(bank, rows, opt, job, memory, work, err)) return false;
+      if (job.parity_attempts < job.parity_passes) {
+        const auto start = work.used;
+        const bool ok = separate_parity(bank, rows, opt, job, memory, work, err);
+        job.parity_work += work.used - start;
+        if (!ok) return false;
+      }
+      if (job.exchange_scans < job.exchange_passes) {
+        const auto start = work.used;
+        const bool ok = exchange(opt);
+        job.exchange_work += work.used - start;
+        if (!ok) return false;
+      }
       if (scans < job.separation_passes && !bridge(opt)) return false;
+      if (job.growth_scans < job.growth_passes) {
+        const auto start = work.used;
+        const bool ok = grow(opt);
+        job.growth_work += work.used - start;
+        if (!ok) return false;
+      }
       if (job.diversity_scans < job.diversity_passes) {
         wide_recipe batch{memory};
         if (!discover_diversity(input, opt.dual.data(), opt.dual.size(), job.diversity_scans,
@@ -396,7 +481,8 @@ struct search {
         ++job.diversity_scans;
       }
       if (n == rows.primitives.size() && cuts == rows.cuts.size()) {
-        if (job.diversity_scans < job.diversity_passes) continue;
+        if (job.diversity_scans < job.diversity_passes || job.growth_scans < job.growth_passes)
+          continue;
         // A surviving integer point can satisfy every nominated row even
         // when there is a separating plane for the fractional assignment.
         if (job.separated_scans < job.separation_passes && points.full && points.viable &&
