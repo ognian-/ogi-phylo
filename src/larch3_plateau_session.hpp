@@ -25,6 +25,7 @@ struct plateau_session_limits {
   // a complete plateau on the original menu.
   uint64_t paths_after{__UINT64_MAX__};
   bool omit_paths{};
+  bool online_regions{};
   uint64_t path_step{};
   // Zero producer_work preserves the unpartitioned controller.
   uint64_t producer_work{}, publication_work{}, membership_work{}, trace_work{};
@@ -51,6 +52,8 @@ class plateau_session {
   // Whole rooted named topology membership only. The caller verifies the
   // restored literal score and actual UA independently of internal labels.
   bool verify_member(const char* restored_witness,error&) noexcept;
+  // Only for a metered session between jobs. Never erase a paid debit.
+  bool producer_limit(uint64_t,error&) noexcept;
   bool checkpoint(const char* new_dir,plateau_snapshot&,error&) noexcept;
   bool advance_slice(const plateau_options&,plateau_snapshot&,error&) noexcept;
   // One scheduled slice after terminal chart exhaustion. Check an indexed

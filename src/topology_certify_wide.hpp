@@ -40,6 +40,14 @@ struct wide_job {
   uint64_t target_first{}, target_second{};
   const char* round_path{};
   uint64_t round_bytes{}, round_read{}, round_terms{};
+  const char* warm_path{};
+  uint64_t warm_bytes{}, warm_count{}, warm_basis{}, warm_pivots{}, warm_n{}, warm_d{}, warm_used{};
+  uint64_t warm_restarted{};
+  uint64_t mod_passes{}, mod_limit{}, mod_attempts{}, mod_candidates{}, mod_priced{}, mod_added{}, mod_terms{};
+  uint64_t separation_passes{}, separate_projections{};
+  uint64_t separated_scans{}, separated_pairs{}, separated_triples{}, separated_weighted{}, separated_kept{};
+  uint64_t separated_four{};
+  uint64_t diversity_passes{}, diversity_width{}, diversity_starts{}, diversity_scans{}, diversity_kept{};
   explicit wide_job(memory_budget& m) noexcept : candidate{m, true}, checkpoint{m, true} {}
 };
 

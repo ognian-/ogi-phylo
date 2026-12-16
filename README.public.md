@@ -239,15 +239,27 @@ Use `--prior` or `--prior-g4` separately to bring forward proof evidence.
   hashes, B/12 for chart work, B/24 for membership, B/48 for checked
   producer publication and B/96 for trace work. The default total proof
   and verification allowances are B/16 and B/8. Explicit totals may sum
-  to at most half of B. Producers receive the remainder. Unused balances
-  stay reserved. The run can end early if less than twice the last
+  to at most half of B. Producers receive the remainder. By default
+  unused balances stay reserved. The run can end early if less than twice the last
   snapshot intake charge remains in that pool. A limit before a usable
   snapshot can fail the call. Check the last durable commit.
 
-  This mode supports the ordinary shared menu through the indexed,
-  pure, paid and repair jobs. It stops before regional or exchange work
-  whose combined subjobs lack a common meter. These stops leave the
-  plateau unresolved. Use a single founder or restored grammar without
+  By default the online menu stops before regional or exchange work.
+  Two optional switches require `--online-work`.
+
+  * `--online-regions` enables metered regional search and exchanges.
+    Regional jobs receive up to half the remaining producer balance.
+    Exchange jobs can draw up to 60 billion remaining units. A partial
+    sequence can retain checked offers. A budget stop leaves the
+    plateau unresolved.
+  * `--online-release` includes those jobs and can transfer unused work
+    between intake and producers at slice boundaries. It budgets for
+    the remaining slices plus one snapshot at the last measured price.
+    Intake can borrow at most half of the unspent producer balance at
+    each transfer. Paid work and both proof reserves stay fixed.
+    The replay helper checks each `online-transfer` and job allowance.
+
+  Use a single founder or restored grammar without
   extra donors, prior imports, constructive or root actions, extra proof
   candidates, SPR, G4 or detached repairs. Keep older certified receipts
   separately. `online_used` includes the shared bootstrap, completed
@@ -1142,8 +1154,14 @@ prove a higher lower bound. Only an independently verified integer
 improvement publishes a new file.
 
 To keep the full inequality bank across calls, supply
-`--bank-out NEW [--bank-in OLD] [--projections FILE LIMIT MODE [--target N D]] [--rounded FILE] [--converge]`
-just before `--points FILE`.
+the following options in order just before `--points FILE`.
+
+```text
+--bank-out NEW [--bank-in OLD] [--projections FILE LIMIT MODE [--target N D]]
+[--rounded FILE] [--warm FILE] [--modular PASSES LIMIT]
+[--separate-projections PASSES LIMIT] [--diversity PASSES WIDTH STARTS] [--converge]
+```
+
 Use a fresh bank path separate from the proof output. With bank export,
 zero rounds are allowed for inspection or repricing. A `BANK1` file
 contains integer rows and the recipes to regenerate them. Resume against
@@ -1195,6 +1213,46 @@ Only primitives can be combined. Each multiplier is positive and less
 than the divisor. The importer reconstructs each integer consequence
 and rejects a mismatch of its debit or any coefficient. A cut proposal
 alone makes no change to the certified interval.
+
+To restart the fit, supply `--warm FILE` with a regular file up to
+64 MiB referring to the bank after imports and before discovery. Choose
+one of the following headers with COUNT corresponding records.
+
+```text
+WARM1 SITES COLUMNS BASE PRIMITIVES CUTS COUNT
+M ROW NUMERATOR DENOMINATOR
+
+BASIS1 SITES COLUMNS BASE PRIMITIVES CUTS COUNT
+B ROW COLUMN
+```
+
+Indices start at zero. Rows number all primitives before all cuts.
+Give 1–65,536 strictly increasing row IDs with positive rational weights
+on the original inequalities, or 1–2,048 basis rows and columns each
+in strictly increasing order. The latter specifies two sets. The solver
+reconstructs weights by modular elimination and bounded rational
+reconstruction. Singular or out-of-range systems may need explicit
+weights. In either mode the packing and every capacity are checked
+exactly. A basis can include zero masses and must have positive support.
+The numerical fit may fall back to the checked support. Inspect
+`warm_used` and `warm_restarted` separately.
+
+The following discovery passes also run with zero ordinary rounds.
+They require bank export and share the work and memory limits.
+
+* `--modular` takes 1–16 passes of up to 1–200 cuts each. It seeks
+  sparse integer consequences modulo 2, 3, 5 and 7.
+* `--separate-projections` takes 1–16 passes of up to 1–4,096 proposals
+  each. It prices pairs, weighted triples and four-site guards using
+  the current fit or a surviving full point.
+* `--diversity` takes 1–32 passes, a maximum width of 2–32 sites
+  and 1–4,096 starts per pass. It seeks groups that separate many
+  terminal genotypes. Search uses the reference and up to 127 leaves.
+  A bank recipe `P 5 DEBIT WIDTH SITE1 1 ... SITElast 1` uses increasing
+  one-based sites. Replay recomputes the full projected count and
+  checks that the proposed excess fits after all singleton floors.
+  Proofs use ordinary v5 weight rows. No sampling information is needed
+  by the verifier.
 
 Use `POINTS2 COUNT COLUMNS` with the full width of the bank to include
 occurrence coordinates after the site excesses. The same row and size

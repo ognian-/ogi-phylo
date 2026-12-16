@@ -14,7 +14,7 @@ struct column {
 struct constraint {
   size_t representative{}, copies{}, basic{}, position{SIZE_MAX};
   double value{}, direction{}, price{};
-  bool slack_basic{true};
+  bool slack_basic{true}, binding{};
 };
 struct decision {
   size_t first{}, count{}, basic{SIZE_MAX};
@@ -244,12 +244,18 @@ struct simplex {
     return true;
   }
 
-  bool pivot(size_t enter, double gain) noexcept {
+  bool pivot(size_t enter, double gain, bool installing = false) noexcept {
     if (!direction(enter) || !step(constraints.size())) return false;
     size_t leave = SIZE_MAX;
     double theta{};
     for (size_t i = 0; i < constraints.size(); ++i) {
       const auto& c = constraints[i];
+      if (installing) {
+        if (c.binding && c.slack_basic && __builtin_fabs(c.direction) > 1e-10 &&
+            (leave == SIZE_MAX || __builtin_fabs(c.direction) > __builtin_fabs(constraints[leave].direction)))
+          leave = i;
+        continue;
+      }
       if (c.direction <= 1e-8) continue;
       const double ratio = c.value / c.direction;
       if (leave == SIZE_MAX || ratio < theta) {
@@ -319,15 +325,70 @@ struct simplex {
     return true;
   }
 
+  // Install independent named rows and tight constraints into B without
+  // solving an auxiliary LP. The largest remaining named pivot may have
+  // either sign. During installation only the inverse and prices matter.
+  // Set all primal values from the checked rational packing at the end.
+  bool install(hybrid_repack& out, const buffer<hybrid_basis_index>& keys) noexcept {
+    if (!step(keys.size())) return false;
+    for (const auto& key : keys) {
+      if (key.row >= rows.size() || key.column >= columns.size()) return false;
+      const auto i = columns[key.column].group;
+      if (i == SIZE_MAX || constraints[i].binding || out.packing.prices[key.column]) return false;
+      constraints[i].binding = true;
+    }
+    for (const auto& key : keys) {
+      const auto& row = rows[key.row];
+      if (row.basic != SIZE_MAX || !step(row.count + 1)) return false;
+      double gain = row.cost;
+      for (size_t k = 0; k < row.count; ++k) {
+        const auto& a = cells[row.first + k];
+        gain -= constraints[a.index].price * a.value;
+      }
+      if (!__builtin_isfinite(gain) || !pivot(key.row, gain, true)) return false;
+      ++out.pivots;
+    }
+    if (!step(constraints.size() + keys.size())) return false;
+    for (auto& c : constraints) {
+      if (!__builtin_isfinite(c.price)) return false;
+      c.value = double(out.packing.prices[c.representative]) / double(out.packing.denominator);
+    }
+    for (const auto& pick : out.selected) {
+      const auto& row = rows[pick.row];
+      if (row.basic == SIZE_MAX) return false;
+      constraints[row.basic].value = row.scale * double(pick.weight.numerator) /
+                                     (double(pick.weight.denominator) * double(bank.rows[pick.row].divisor));
+    }
+    out.restarted = true;
+    return true;
+  }
+
+  bool reset_basis() noexcept {
+    if (allocation_failed || !work.take(constraints.size() + rows.size() + active.size())) return false;
+    active.clear();
+    for (auto& page : inverse) page = buffer<double>{memory, true};
+    for (auto& r : rows) r.basic = SIZE_MAX;
+    for (size_t j = 0; j < constraints.size(); ++j) {
+      auto& c = constraints[j];
+      const auto i = c.representative;
+      const double perturb = 1e-8 * (1 + double(mix(i + 1) & 0xfffff) / 1048576);
+      c = {i, c.copies, rows.size() + j, SIZE_MAX, double(i < bank.sites) + perturb};
+    }
+    return true;
+  }
+
   bool solve(hybrid_repack& result, size_t warm, size_t pivot_limit, bool converge_warm,
-             bool room_for_target = false) noexcept {
+             bool room_for_target = false, const buffer<hybrid_basis_index>* binding = nullptr) noexcept {
     if (!stride) {
       stride = constraints.size() + room_for_target;
       if (stride > max_active) stride = max_active;
       while (stride && stride * stride * sizeof(double) > (memory.limit() - memory.current()) / 2) stride /= 2;
       if (!active.reserve(stride, err)) return false;
     }
-    bool initial = warm != 0;
+    if (binding && warm && binding->size() >= warm &&
+        binding->size() <= stride && binding->size() <= pivot_limit &&
+        !install(result, *binding) && !reset_basis()) return false;
+    bool initial = warm && !result.restarted;
     for (;;) {
       const uint64_t p = active.size() + 1;
       tail = p * p + 384 * p + 12 * (bank.columns + rows.size()) + 6 * transpose.size();
@@ -546,7 +607,8 @@ struct simplex {
 };
 
 bool initial(simplex& lp, hybrid_repack& out, topology_weight_slate_view warm, size_t limit,
-             bool converge, bool reserve_goal, const hybrid_target* exclude = nullptr) noexcept {
+             bool converge, bool reserve_goal, const hybrid_target* exclude = nullptr,
+             const buffer<hybrid_basis_index>* binding = nullptr) noexcept {
   if (!lp.index() || !lp.compress()) return false;
   if (exclude) {
     if (!lp.work.take(exclude->end - exclude->first)) return false;
@@ -561,7 +623,7 @@ bool initial(simplex& lp, hybrid_repack& out, topology_weight_slate_view warm, s
     }
     out.available = true;
   }
-  return lp.solve(out, warm.size, limit, converge, reserve_goal) && lp.finish(out) && lp.work.take(0);
+  return lp.solve(out, warm.size, limit, converge, reserve_goal, binding) && lp.finish(out) && lp.work.take(0);
 }
 } // namespace
 
@@ -608,7 +670,7 @@ bool price_hybrid_target(const hybrid_bank& bank, memory_budget& memory, topolog
 
 bool repack_hybrid(const hybrid_bank& bank, memory_budget& memory, topology_bound_meter& work,
                    hybrid_repack& result, error& err, topology_weight_slate_view warm, size_t pivot_limit,
-                   buffer<double>* raw, bool converge_warm) noexcept {
+                   buffer<double>* raw, bool converge_warm, const buffer<hybrid_basis_index>* binding) noexcept {
   if (raw) raw->clear();
   // The caller may warm-start in place. Keep that storage alive while
   // clearing publication on every failure, even a failed warm replay.
@@ -616,7 +678,7 @@ bool repack_hybrid(const hybrid_bank& bank, memory_budget& memory, topology_boun
   result = hybrid_repack{memory};
   hybrid_repack out{memory};
   simplex lp{bank, memory, work, err};
-  if (!initial(lp, out, warm, pivot_limit, converge_warm, false)) return false;
+  if (!initial(lp, out, warm, pivot_limit, converge_warm, false, nullptr, binding)) return false;
   if (raw) {
     if (!work.take(lp.rows.size()) || !raw->resize(lp.rows.size(), err)) return false;
     for (size_t j = 0; j < lp.rows.size(); ++j) (*raw)[j] = lp.rows[j].mass;

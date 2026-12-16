@@ -17,6 +17,8 @@ struct plateau_region_options {
   uint64_t offers{8},neutrals{1},regret{1};
   bool geometry_plan{},sparse_profiles{},adaptive_profiles{};
   matsen::site_guidance guide{};
+  // Optional aggregate for all preparations, target scans and publications.
+  uint64_t aggregate_work{};
 };
 struct plateau_region_offer {
   char path[4096]{};

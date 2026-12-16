@@ -143,8 +143,118 @@ def run(exe, root):
     solve("zero", cap=0, invalid=True)
 
 
+def regional(exe, root):
+    """Force an unfinished regional batch, a checked exchange and a capped exchange."""
+    shape = "a"
+    for i in range(1, 13):
+        shape = shape, chr(97 + i)
+
+    def case(seed, cap):
+        rng = random.Random(seed)
+
+        def sequence():
+            return bytes(rng.choice(b"AC") for _ in range(14))
+
+        name = f"regional{seed}-{cap}"
+        data = fixture(root, name, (shape, sequence(), [sequence() for _ in range(13)]))
+        out = root / name
+        invoke(
+            [
+                exe,
+                "joint",
+                "--source",
+                data[0],
+                "--out",
+                out,
+                "--shared-grammar",
+                "--unguided",
+                "--proof-work",
+                "1000",
+                "--rounds",
+                "12",
+                "--slice-jobs",
+                "4",
+                "--path-work",
+                "30000",
+                "--online-release",
+                "--online-work",
+                str(cap),
+            ],
+            root,
+            3,
+        )
+        summary = json.loads((out / "RESULT.json").read_bytes())
+        replay(exe, out, summary)
+        require(
+            summary["online_used"] <= cap
+            and checked(data, out / "witness.pb") == summary["best_checked"]["TOTAL"],
+            "budgeted witness",
+        )
+        jobs = []
+        for folder in sorted(out.glob("search-*")):
+            for e in events(folder):
+                if e["event"] == "enrichment-job":
+                    require(e["work"] <= e["allowance"], e)
+                    jobs.append(e)
+                if e["event"] == "enrichment-offer":
+                    require(checked(data, Path(e["path"])) == e["TOTAL"], e)
+        return out, jobs
+
+    out, jobs = case(0, 4000000)
+    require(
+        any(
+            j["kind"] == "regional"
+            and not j["complete"]
+            and j["offers"]
+            and j["trials"]
+            for j in jobs
+        ),
+        "lost the checked regional prefix",
+    )
+    rows = list(events(out))
+    transfer = next(r for r in rows if r["event"] == "online-transfer")
+    transfer["producer_limit"] += 1
+    transfer["intake_reserve"] -= 1
+    (out / "LEDGER.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    replay(exe, out, None)
+
+    out, jobs = case(4, 4000000)
+    require(
+        any(
+            j["kind"] == "exchange" and j["verified"] and j["exchange_inputs"] > 1
+            for j in jobs
+        ),
+        "missing real donor exchange",
+    )
+    for folder in sorted(out.glob("search-*")):
+        rows = list(events(folder))
+        job = next((r for r in rows if r.get("kind") == "exchange"), None)
+        if job:
+            job["allowance"] -= 1
+            (folder / "LEDGER.jsonl").write_text(
+                "".join(json.dumps(r) + "\n" for r in rows)
+            )
+            replay(exe, out, None)
+            break
+
+    _, jobs = case(4, 1500000)
+    require(
+        any(
+            j["kind"] == "exchange"
+            and j["work"]
+            and not j["verified"]
+            and not j["complete"]
+            and not j["offers"]
+            for j in jobs
+        ),
+        "unpaid exchange",
+    )
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("binary", type=Path)
     with TemporaryDirectory() as temp:
-        run(cli.parse_args().binary.resolve(), Path(temp))
+        exe = cli.parse_args().binary.resolve()
+        run(exe, Path(temp))
+        regional(exe, Path(temp))

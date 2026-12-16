@@ -34,6 +34,9 @@ class checked_context_session {
      error&,ogi::stop_token={}) noexcept;
  // Runs shared preparation at most once, under captured providers/limits. A
  // prior usable result is an observation; a refused attempt is never refilled.
+ void restrict_shared_work(uint64_t left) noexcept {
+   if (left < shared_limits_.max_work) shared_limits_.max_work = left;
+ }
  bool prepare_shared(error&,ogi::stop_token={}) noexcept;
  // Shared resource refusal may leave checked canonical available, usablefalse.
  bool initialize(const graph&,const load_options& canonical_output,const load_options& query,

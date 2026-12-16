@@ -204,6 +204,27 @@ struct widening {
     if (j.round_path &&
         (!field("round_bytes", j.round_bytes) || !field("round_read", j.round_read) ||
          !field("round_terms", j.round_terms))) return false;
+    if (j.warm_path &&
+        (!field("warm_bytes", j.warm_bytes) || !field("warm_count", j.warm_count) ||
+         !field("warm_basis", j.warm_basis) || !field("warm_pivots", j.warm_pivots) ||
+         !field("warm_n", j.warm_n) || !field("warm_d", j.warm_d) ||
+         !field("warm_used", j.warm_used) || !field("warm_restarted", j.warm_restarted))) return false;
+    if (j.mod_passes &&
+        (!field("mod_passes", j.mod_passes) || !field("mod_limit", j.mod_limit) ||
+         !field("mod_attempts", j.mod_attempts) || !field("mod_candidates", j.mod_candidates) ||
+         !field("mod_priced", j.mod_priced) || !field("mod_added", j.mod_added) ||
+         !field("mod_terms", j.mod_terms))) return false;
+    if (j.diversity_passes &&
+        (!field("diversity_scans",j.diversity_scans) || !field("diversity_kept",j.diversity_kept)))
+      return false;
+    if (j.separation_passes &&
+        (!field("separation_passes", j.separation_passes) ||
+         !field("separate_projections", j.separate_projections) ||
+         !field("separated_scans", j.separated_scans) || !field("separated_pairs", j.separated_pairs) ||
+         !field("separated_triples", j.separated_triples) ||
+         !field("separated_four", j.separated_four) ||
+         !field("separated_weighted", j.separated_weighted) ||
+         !field("separated_kept", j.separated_kept))) return false;
     if (j.target_d) {
       const counter target[]{{"target_n", j.target_n}, {"target_d", j.target_d},
                              {"target_solved", j.target_solved}, {"target_passes", j.target_passes},
@@ -254,7 +275,9 @@ struct widening {
 int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnostics) noexcept {
   uint64_t width{}, groups{}, rounds{}, units{}, bytes{}, millis{}, delta{}, deadline{};
   const auto now = clock_ns();
-  const char *points{}, *bank_in{}, *bank_out{}, *projections{}, *rounded{};
+  const char *points{}, *bank_in{}, *bank_out{}, *projections{}, *rounded{}, *warm{};
+  uint64_t mod_passes{}, mod_limit{}, separation_passes{}, separate_projections{};
+  uint64_t diversity_passes{}, diversity_width{}, diversity_starts{};
   uint64_t projection_limit{}, target_n{}, target_d{};
   projection_mode mode{};
   bool converge{};
@@ -266,6 +289,29 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
     if (argc >= 13 && ogi::string_view{argv[argc-1]} == "--converge") {
       converge = true;
       --argc;
+    }
+    if (argc >= 16 && ogi::string_view{argv[argc-4]} == "--diversity") {
+      if (!positive(argv[argc-3],diversity_passes) || diversity_passes > 32 ||
+          !positive(argv[argc-2],diversity_width) || diversity_width < 2 || diversity_width > 32 ||
+          !positive(argv[argc-1],diversity_starts) || diversity_starts > 4096)
+        return invalid(diagnostics, "expected --diversity PASSES WIDTH STARTS in 1..32, 2..32 and 1..4096");
+      argc -= 4;
+    }
+    if (argc >= 15 && ogi::string_view{argv[argc-3]} == "--separate-projections") {
+      if (!positive(argv[argc-2], separation_passes) || separation_passes > 16 ||
+          !positive(argv[argc-1], separate_projections) || separate_projections > 4096)
+        return invalid(diagnostics, "expected --separate-projections PASSES LIMIT in 1..16 and 1..4096");
+      argc -= 3;
+    }
+    if (argc >= 15 && ogi::string_view{argv[argc-3]} == "--modular") {
+      if (!positive(argv[argc-2], mod_passes) || mod_passes > 16 ||
+          !positive(argv[argc-1], mod_limit) || mod_limit > 200)
+        return invalid(diagnostics, "expected --modular PASSES LIMIT in 1..16 and 1..200");
+      argc -= 3;
+    }
+    if (argc >= 14 && ogi::string_view{argv[argc-2]} == "--warm") {
+      warm = argv[argc-1];
+      argc -= 2;
     }
     if (argc >= 14 && ogi::string_view{argv[argc-2]} == "--rounded") {
       rounded = argv[argc-1];
@@ -300,7 +346,8 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
     }
     if (target_d && !projections)
       return invalid(diagnostics, "--target requires --projections FILE LIMIT MODE");
-    if ((rounded && (!*rounded || !bank_out)) || (projections && !bank_out) ||
+    if ((warm && (!*warm || !bank_out)) || ((mod_passes || separation_passes || diversity_passes) && !bank_out) ||
+        (rounded && (!*rounded || !bank_out)) || (projections && !bank_out) ||
         (bank_in && (!*bank_in || !bank_out)) ||
         (bank_out && (!*bank_out || ogi::string_view{bank_out} == argv[5])))
       return invalid(diagnostics, "expected separate --bank-out FILE [--bank-in FILE] before points");
@@ -339,6 +386,14 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   task.job.target_n = target_n;
   task.job.target_d = target_d;
   task.job.round_path = rounded;
+  task.job.warm_path = warm;
+  task.job.mod_passes = mod_passes;
+  task.job.mod_limit = mod_limit;
+  task.job.diversity_passes = diversity_passes;
+  task.job.diversity_width = diversity_width;
+  task.job.diversity_starts = diversity_starts;
+  task.job.separation_passes = separation_passes;
+  task.job.separate_projections = separate_projections;
   task.job.mode = mode;
   task.job.bank_in = bank_in;
   task.job.bank_out = bank_out;

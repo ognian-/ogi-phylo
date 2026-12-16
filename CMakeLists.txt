@@ -351,6 +351,9 @@ target_sources(ogi_larch3 PRIVATE src/larch3_score_histogram.cpp)
     src/topology_certify_projections.cpp
     src/topology_certify_target.cpp
     src/topology_certify_round.cpp
+    src/topology_certify_restart.cpp
+    src/topology_certify_bridge.cpp
+    src/topology_certify_diversity.cpp
     src/topology_certify_spread.cpp
     src/larch3_joint_portfolio.cpp
     src/larch3_joint_menu.cpp
@@ -2508,7 +2511,7 @@ if(BUILD_TESTING)
   if(LARCH3_BUILD_LARCH3)
     foreach(component IN ITEMS joint_profile joint_guidance joint_condition joint_recover joint_request
                                 joint_contacts coverage shape shape_verify quartet_prices shape_search
-                                conflicts spread portfolio temporal five window counter)
+                                conflicts spread portfolio temporal five window counter bridge)
       add_executable(test_${component} tests/topology_certify/${component}.cpp)
       target_link_libraries(test_${component} PRIVATE ogi_larch3)
       add_test(NAME TopologyCertify_${component} COMMAND test_${component})
@@ -2558,6 +2561,12 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_RoundCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/round_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_RoundCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_RestartCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/restart_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_RestartCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_ModularCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/modular_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_ModularCLI PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_OnlineCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/online_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_OnlineCLI PROPERTIES TIMEOUT 120)

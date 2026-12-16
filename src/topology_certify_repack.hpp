@@ -4,6 +4,12 @@
 
 namespace matsen {
 
+// Two independent sorted lists of the same length, defining one square
+// submatrix. Degenerate basic variables may have zero packing mass.
+struct hybrid_basis_index {
+  size_t row{}, column{};
+};
+
 // Floating-point prices are advice to the separator, never proof. A successful
 // call always supplies one such price per bank column. Only when available is
 // true is there a nonempty selection, replayed by check_hybrid_packing.
@@ -13,6 +19,7 @@ struct hybrid_repack {
   hybrid_packing packing;
   uint64_t iterations{}, pivots{};
   bool available{}, converged{}; // convergence describes numerical pricing only
+  bool restarted{}; // installed the supplied row and binding-column basis
   explicit hybrid_repack(memory_budget& m) noexcept : selected{m, true}, dual{m, true}, packing{m} {}
 };
 
@@ -24,7 +31,8 @@ struct hybrid_repack {
 // variable remains there. Both phases share the same pivot limit.
 bool repack_hybrid(const hybrid_bank&, memory_budget&, topology_bound_meter&, hybrid_repack&, error&,
                    topology_weight_slate_view warm = {}, size_t pivot_limit = 4096,
-                   buffer<double>* raw = nullptr, bool converge_warm = false) noexcept;
+                   buffer<double>* raw = nullptr, bool converge_warm = false,
+                   const buffer<hybrid_basis_index>* binding = nullptr) noexcept;
 
 // On the same simplex basis, optimize a different objective after imposing
 // a fractional score target. These extra numerical solves never supply

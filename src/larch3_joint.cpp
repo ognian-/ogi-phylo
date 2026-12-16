@@ -182,6 +182,8 @@ constexpr char usage[]{
     "  --proof-refresh-guide reprice structural hints on each new witness (guided --proof-refresh)\n"
     "  --proof-candidates N  extra distinct profiles for proof search (0 to 6, default 1)\n"
     "  --path-step N         publish at N path units, resume if gain below two\n"
+    "  --online-regions      meter regional and exchange jobs under --online-work\n"
+    "  --online-release      also rebalance profile and producer reserves between slices\n"
     "  --online-work N       partition one unguided shared epoch across native work meters\n"
     "  --path-work N         per indexed repair pass (default 500000000)\n"
     "  --seed N              initial search seed (default 799403361)\n"
@@ -199,6 +201,7 @@ struct settings {
   uint64_t seconds{300}, memory{4096}, rounds{2}, search{120}, spr{};
   uint64_t proof_work{12'000'000'000}, verify_work{120'000'000'000}, candidates{1};
   uint64_t proof_total_work{UINT64_MAX}, verify_total_work{UINT64_MAX};
+  bool online_regions{}, online_release{};
   bool proof_discover{}, proof_discover_ordinary{}, proof_preflight{};
   bool proof_reserve{}, proof_compact{}, proof_refresh{}, proof_keep_guide{}, proof_refresh_guide{};
   bool metered_proofs() const noexcept {
@@ -452,6 +455,8 @@ struct settings {
     for (int i = 2; i < argc; ++i) {
       string_view opt{argv[i]};
       if (opt == "--proof-reserve" && !proof_reserve) { proof_reserve = true; continue; }
+      if (opt == "--online-regions" && !online_regions) { online_regions = true; continue; }
+      if (opt == "--online-release" && !online_release) { online_release = true; continue; }
       if (opt == "--proof-preflight" && !proof_preflight) { proof_preflight = true; continue; }
       if (opt == "--proof-compact" && !proof_compact) { proof_compact = true; continue; }
       if (opt == "--proof-refresh" && !proof_refresh) { proof_refresh = true; continue; }
@@ -531,6 +536,8 @@ struct settings {
           (paths_position && string_view{paths_position} == "off"))) return false;
       if (&o.value == &online_work && (online_work < 96 || online_work > 120'000'000'000)) return false;
     }
+    if (online_release) online_regions = true;
+    if (online_regions && !online_work) return false;
     if (online_work) {
       // Only a single undisturbed menu has budgets for all its work classes.
       if (!shared || !rounds || !unguided || standalone || donor_count || prior_count || construct ||
@@ -902,7 +909,7 @@ struct controller {
   path root{};
   uint64_t start{}, deadline{}, proof_budget{};
   uint64_t fresh_proof_work{}, fresh_verify_work{}, proof_skips{};
-  uint64_t session_work{}, last_intake{};
+  uint64_t session_work{}, last_intake{}, producer_cap{}, paid_producer{}, paid_jobs{};
   uint64_t online_used() const noexcept {
     return session_work + intake.used + fresh_proof_work + fresh_verify_work;
   }
@@ -1035,7 +1042,10 @@ struct controller {
     // Reserve a small terminal window for the summary, even on a short run.
     deadline -= smaller(second, options.seconds*second/50);
     intake.deadline_ns = deadline;
-    if (options.online_work) intake.limit = options.intake_limit();
+    if (options.online_work) {
+      intake.limit = options.intake_limit();
+      producer_cap = options.producer_limit();
+    }
     price_work.deadline_ns = deadline;
     proof_budget = (options.phase_mib() - 512)*mib;
     if (!io::valid_utf8_string(options.out) || io::create_directory_exclusive(options.out) ||
@@ -1456,8 +1466,10 @@ struct controller {
     const auto intake_start = intake.used;
     if (const auto b = options.online_work) {
       if (s.chart_work > b/12 || s.membership_work > b/24 || s.publication_work > b/48 ||
-          s.trace_work > b/96 || s.producer_work > options.producer_limit())
+          s.trace_work > b/96 || s.producer_work > producer_cap)
         return fail(err,errc::overflow,s.jobs,"online session exceeded reserved work");
+      paid_producer = s.producer_work;
+      paid_jobs = s.jobs;
       session_work = s.chart_work + s.membership_work + s.publication_work + s.trace_work + s.producer_work;
     }
     if (!s.best.checked) return fail(err, errc::invalid_graph, 0, "missing shared witness");
@@ -1607,7 +1619,8 @@ struct controller {
       limits.membership_work = b/24;
       limits.publication_work = b/48;
       limits.trace_work = b/96;
-      limits.producer_work = options.producer_limit();
+      limits.producer_work = producer_cap;
+      limits.online_regions = options.online_regions;
     }
     if (!join(folder, root, dir.name, err) ||
         !session.open(config, deadline, err, limits) ||
@@ -2590,6 +2603,25 @@ struct controller {
     return true;
   }
 
+  // Budget one more snapshot than the number of slices left, at the
+  // latest measured price. Do not recall more than half of unspent search.
+  // Neither proof balance participates. No paid work can change owners.
+  bool rebalance() noexcept {
+    const auto combined = intake.limit + producer_cap;
+    const auto available = intake.limit - intake.used + (producer_cap - paid_producer)/2;
+    const auto request = last_intake * (options.rounds - searches + 1);
+    const auto target = intake.used + smaller(available, request);
+    if (target == intake.limit) return true;
+    if (!session.producer_limit(combined-target, err)) return false;
+    producer_cap = combined-target;
+    intake.limit = target;
+    json_writer j{log()};
+    j.object().field("event","online-transfer").field("jobs",paid_jobs)
+      .field("searches",searches).field("last_intake",last_intake)
+      .field("producer_limit",producer_cap).field("intake_reserve",intake.limit);
+    return write(j);
+  }
+
   bool shared_run() noexcept {
     // A prior receipt can bring a better literal on exactly this basis.
     if (best != grammar_owner && best > options.donor_count && !pending &&
@@ -2601,6 +2633,7 @@ struct controller {
     if (bounds.closed() && score_only && pool[best].profile.total == bounds.upper &&
         !pool[best].probed && !prove(best, "attainment")) return false;
     while (!bounds.closed() && left() && (!exhausted || can_repair()) && searches < options.rounds) {
+      if (options.online_release && !rebalance()) return false;
       if (options.online_work && last_intake > (intake.limit - intake.used)/2) {
         stop = "online_profile_reserve";
         break;
@@ -2665,7 +2698,7 @@ struct controller {
         const string_view why{s.best.stop};
         if (why == "online_regional_reserve" || why == "online_exchange_reserve" ||
             why == "online_reserve") { stop = s.best.stop; break; }
-        if (s.producer_work >= options.producer_limit()) { stop = "online_reserve"; break; }
+        if (s.producer_work >= producer_cap) { stop = "online_reserve"; break; }
       }
     }
     if (exhausted) stop = "repair_exhausted";
@@ -2877,7 +2910,9 @@ struct controller {
     if (options.paths_position) j.field("paths_after", options.paths_position);
     if (options.path_step) j.field("path_step", options.path_step);
     if (const auto b = options.online_work)
-      j.field("online_work", b).field("intake_reserve",options.intake_limit()).field("chart_reserve",b/12)
+      j.field("online_work", b).field("online_regions",options.online_regions)
+       .field("online_release",options.online_release)
+       .field("intake_reserve",options.intake_limit()).field("chart_reserve",b/12)
        .field("membership_reserve",b/24).field("publication_reserve",b/48).field("trace_reserve",b/96)
        .field("producer_limit",options.producer_limit());
     if (options.construct) j.field("construct", options.construct)

@@ -218,7 +218,81 @@ class OnlineWork:
             "online work reservations do not balance",
         )
         self.used = dict.fromkeys(self.caps, 0)
-        self.jobs = 0
+        self.jobs = self.searches = 0
+        self.rounds = unsigned(settings["rounds"])
+        self.release = settings.get("online_release", False)
+        self.regions = settings.get("online_regions", False)
+        self.start = self.last_intake = None
+        self.transferred = False
+        require(
+            type(self.regions) is bool
+            and type(self.release) is bool
+            and (not self.release or self.regions),
+            "invalid regional budget policy",
+        )
+
+    def transfer(self, row):
+        require(
+            self.release
+            and not self.transferred
+            and self.start is None
+            and self.last_intake is not None
+            and self.searches < self.rounds
+            and unsigned(row["last_intake"]) == self.last_intake
+            and unsigned(row["jobs"]) == self.jobs
+            and unsigned(row["searches"]) == self.searches,
+            "unexpected work transfer",
+        )
+        pool = self.caps["profile"] + self.caps["producer"]
+        free = self.caps["producer"] - self.used["producer"]
+        next_cap = min(
+            self.caps["profile"] + free // 2,
+            self.used["profile"] + self.last_intake * (self.rounds - self.searches + 1),
+        )
+        require(
+            next_cap != self.caps["profile"]
+            and unsigned(row["intake_reserve"]) == next_cap
+            and unsigned(row["producer_limit"]) == pool - next_cap,
+            "invalid work transfer",
+        )
+        self.caps.update(profile=next_cap, producer=pool - next_cap)
+        self.transferred = True
+
+    def audit_jobs(self, run, row):
+        jobs = self.jobs
+        producer = self.used["producer"]
+        publication = self.used["publication"]
+        with (
+            directory(f"search-{self.searches:06d}", run) as owner,
+            regular(owner, "LEDGER.jsonl") as stream,
+        ):
+            for line in stream:
+                job = metadata(line)
+                if job["event"] != "enrichment-job":
+                    continue
+                remaining = self.caps["producer"] - producer
+                allowance = unsigned(job["allowance"])
+                work = unsigned(job["work"])
+                require(
+                    work <= allowance <= remaining and allowance,
+                    "producer grant exceeded",
+                )
+                if job["kind"] == "regional":
+                    require(allowance == remaining // 2, "regional grant mismatch")
+                if job["kind"] == "exchange":
+                    require(
+                        allowance == min(remaining, 60_000_000_000),
+                        "exchange grant mismatch",
+                    )
+                producer += work
+                publication += unsigned(job["publication_work"])
+                jobs += 1
+        require(
+            jobs == row["jobs"]
+            and producer == row["producer_work"]
+            and publication == row["publication_work"],
+            "online job totals mismatch",
+        )
 
     def files(self, run, name, restore=False):
         with directory(name, run) as owner:
@@ -228,9 +302,15 @@ class OnlineWork:
 
     def observe(self, run, row):
         event = row["event"]
-        if event == "restore":
+        if event == "online-transfer":
+            self.transfer(row)
+        elif event == "search":
+            self.searches += 1
+        elif event == "restore":
             self.files(run, "import", True)
         elif event == "profile":
+            if row["kind"] == "checked":
+                self.start = self.used["profile"]
             self.used["profile"] += unsigned(row["work"])
         elif event == "proof":
             self.used["proof"] += unsigned(row["work"]) + unsigned(row["guide_work"])
@@ -238,6 +318,12 @@ class OnlineWork:
         elif event in ("commit", "pending"):
             if event == "commit":
                 self.files(run, snapshot_fields(row)["snapshot"])
+            require(self.start is not None, "checkpoint without literal intake")
+            self.last_intake = self.used["profile"] - self.start
+            self.start = None
+            self.transferred = False
+            if self.regions and row["reason"] == "search":
+                self.audit_jobs(run, row)
             for part in ("producer", "publication", "chart", "membership", "trace"):
                 value = unsigned(row[part + "_work"])
                 require(value >= self.used[part], "decreasing online work")
@@ -245,7 +331,8 @@ class OnlineWork:
             require(unsigned(row["jobs"]) >= self.jobs, "decreasing online job count")
             self.jobs = row["jobs"]
             require(
-                unsigned(row["online_used"]) == sum(self.used.values()),
+                unsigned(row["online_used"]) == sum(self.used.values())
+                and all(v <= self.caps[k] for k, v in self.used.items()),
                 "online checkpoint charge mismatch",
             )
 

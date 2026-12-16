@@ -8,7 +8,7 @@ namespace {
 
 struct retained {
   topology_weight_fraction mass{};
-  size_t ordinal{}, stamp{};
+  size_t ordinal{}, stamp{}, weight{};
   bool needed{};
 };
 
@@ -49,9 +49,9 @@ bool compact(const wide_recipe& recipe, buffer<retained>& map, size_t& count, to
     map[i].ordinal = count++;
     if (i >= n) continue;
     const auto& term = recipe.primitives[i];
-    if (term.kind > hybrid_kind::shape ||
-        ((term.kind == hybrid_kind::incidence || term.kind == hybrid_kind::shape) &&
-         (!term.count || term.first > recipe.labels.size() || term.count > recipe.labels.size() - term.first)))
+    if (term.kind > hybrid_kind::diversity ||
+        ((term.kind >= hybrid_kind::incidence) && (!term.count || term.first > recipe.labels.size() ||
+                                                   term.count > recipe.labels.size() - term.first)))
       return fail(err, errc::malformed, i, "invalid widened primitive");
   }
   return true;
@@ -87,14 +87,16 @@ struct emitter {
     return text(j ? "," : " terms=") && number(key) && text(":") && number(value);
   }
   bool rows(const wide_recipe& recipe, const buffer<retained>& map) noexcept {
-    constexpr const char* kinds[]{"w", "c", "b", "m", "q"};
+    constexpr const char* kinds[]{"w", "c", "b", "m", "q", "w"};
     const auto n = recipe.primitives.size();
     for (size_t i = 0; i < map.size(); ++i) {
       if (!work.take()) return false;
       const auto& info = map[i];
       if (!info.needed) continue;
       const auto kind = i < n ? kinds[size_t(recipe.primitives[i].kind)] : "g";
-      const auto index = i < n ? recipe.primitives[i].index : recipe.cuts[i - n].divisor;
+      const auto index = i >= n                                                ? recipe.cuts[i - n].divisor
+                         : recipe.primitives[i].kind == hybrid_kind::diversity ? info.weight
+                                                                               : recipe.primitives[i].index;
       if (!field("topology_certify_hybrid S ordinal=", info.ordinal) || !text(" kind=") || !text(kind) ||
           !field(" index=", index) || !field(" n=", info.mass.numerator) ||
           !field(" d=", info.mass.denominator))
@@ -149,11 +151,35 @@ bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old
   size_t count{};
   if (!compact(recipe, map, count, work, err)) return false;
 
+  // A checkpoint can carry an unpublished projection. Preserve v5 on
+  // the wire by appending only needed projections to the premise catalog.
+  const auto original = proof.counts[size_t(row_kind::weight)][0];
+  auto weights = original;
+  if (!work.take(recipe.primitives.size())) return false;
+  for (size_t i = 0; i < recipe.primitives.size(); ++i)
+    if (map[i].needed && recipe.primitives[i].kind == hybrid_kind::diversity) map[i].weight = weights++;
   emitter out{sink, work, err};
   if (!out.text("topology_certify S")) return false;
   for (const auto& entry : h.entries) {
     if (!work.take()) return false;
     const auto k = entry.key;
+    if (weights != original) {
+      // The first weighted portfolio has an empty selection worth the
+      // singleton floor. An old dual need not cover newly added rows.
+      if (k == "weight_rows") {
+        if (!out.field(" weight_rows=", weights)) return false;
+        continue;
+      }
+      if (!original && (k == "weighted_lower" || k == "weighted_numerator" || k == "weighted_denominator")) {
+        if (!out.text(" ") || !out.text(k) || !out.field("=", k == "weighted_denominator" ? 1 : old.base))
+          return false;
+        continue;
+      }
+      if (k == "weight_dual_rows" || k == "weighted_optimal" || k == "weighted_dual_numerator") {
+        if (!out.text(" ") || !out.text(k) || !out.field("=", 0)) return false;
+        continue;
+      }
+    }
     if (k == "proof_version" || k == "lower_bound" || k == "gap" || k == "globally_optimal" ||
         k == "status" || k.starts_with("hybrid_") ||
         (old.version == 2 &&
@@ -176,7 +202,7 @@ bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old
 
   for (const auto& row : proof.rows) {
     if (!work.take()) return false;
-    if (row.kind == row_kind::hybrid) continue;
+    if (row.kind == row_kind::hybrid || (weights != original && row.kind == row_kind::dual)) continue;
     // frame::read preserves the whitespace after the source label and
     // all subsequent fields, including ordinals and coordinate domains.
     if (size_t(row.kind) >= row_kinds || row.payload.empty() || !blank(row.payload[0]))
@@ -184,6 +210,21 @@ bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old
     if (!out.text("topology_certify_") || !out.text(rules[size_t(row.kind)].suffix) || !out.text(" S") ||
         !out.text(row.payload) || !out.text("\n"))
       return false;
+  }
+  if (weights != original) {
+    for (size_t i = 0; i < recipe.primitives.size(); ++i) {
+      const auto& p = recipe.primitives[i];
+      if (!map[i].needed || p.kind != hybrid_kind::diversity) continue;
+      const auto id = map[i].weight;
+      if (!out.field("topology_certify_weight_row S ordinal=", id) || !out.field(" count=", p.count) ||
+          !out.field(" kind=0 left=0 right=0 witness=0 numerator=", p.index) || !out.text(" denominator=1\n"))
+        return false;
+      for (size_t j = 0; j < p.count; ++j)
+        if (!out.field("topology_certify_weight_site S row=", id) || !out.field(" ordinal=", j) ||
+            !out.field(" site=", recipe.labels[p.first + j].block) ||
+            !out.text(" numerator=1 denominator=1\n"))
+          return false;
+    }
   }
   return out.rows(recipe, map) && out.field("topology_certify_end S work=", seal) && out.text("\n") &&
          work.take(0);

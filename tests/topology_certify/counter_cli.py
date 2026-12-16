@@ -39,6 +39,10 @@ def run(
     bank_out=None,
     projections=None,
     price=None,
+    warm=None,
+    modular=None,
+    separation=None,
+    diversity=None,
     converge=False,
     memory=MEMORY,
     invalid=False,
@@ -62,6 +66,14 @@ def run(
         panels = (*panels, "--projections", *map(str, projections))
     if price is not None:
         panels = (*panels, "--target", *map(str, price))
+    if warm is not None:
+        panels = (*panels, "--warm", str(warm))
+    if modular is not None:
+        panels = (*panels, "--modular", *map(str, modular))
+    if separation is not None:
+        panels = (*panels, "--separate-projections", *map(str, separation))
+    if diversity is not None:
+        panels = (*panels, "--diversity", *map(str, diversity))
     if converge:
         panels = (*panels, "--converge")
     result = subprocess.run(
@@ -496,6 +508,64 @@ def check(binary, owner):
     require(s["point_offers"] >= s["point_hits"] > 0 and s["point_kept"] > 0, s)
     solved = run(binary, owner, "solve.txt", converge=True)
     require(solved["published"] and solved["lower"] == 20, solved)
+    for passes, width, starts in (
+        (0, 3, 1),
+        (33, 3, 1),
+        (1, 1, 2),
+        (1, 33, 2),
+        (2, 4, 0),
+        (2, 4, 4097),
+    ):
+        run(
+            binary,
+            owner,
+            "bad.txt",
+            bank_out="bad.bank",
+            invalid=True,
+            diversity=(passes, width, starts),
+        )
+    diverse = run(
+        binary,
+        owner,
+        "diverse.txt",
+        bank_out="diverse.bank",
+        diversity=(2, 3, 12),
+    )
+    require(
+        diverse["published"] and diverse["lower"] == 20 and diverse["diversity_scans"],
+        diverse,
+    )
+    # The premise has no weighted rows. Adding the first projections
+    # establishes an empty primary packing worth the singleton floor.
+    h, _ = receipt((owner / "diverse.txt").read_text())
+    require(h["weight_rows"] > 0 and h["weighted_lower"] == 12, h)
+    resumed = run(
+        binary,
+        owner,
+        "loaded.txt",
+        bank_in="diverse.bank",
+        bank_out="loaded.bank",
+        rounds=0,
+    )
+    require(resumed["lower"] == 20, resumed)
+    lines = (owner / "diverse.bank").read_text().splitlines()
+    n = sum(map(int, lines[0].split()[-2:]))
+    i = next(i for i, line in enumerate(lines) if line.startswith("P 5 "))
+    # Forge the row and its recipe consistently. Replay must reject
+    # the incorrect genotype count on the actual source.
+    for row, field in ((i, 2), (i - n, 1)):
+        cells = lines[row].split()
+        cells[field] = str(int(cells[field]) + 1)
+        lines[row] = " ".join(cells)
+    (owner / "false.bank").write_text("\n".join(lines) + "\n")
+    run(
+        binary,
+        owner,
+        "false.txt",
+        bank_in="false.bank",
+        bank_out="out.bank",
+        invalid=True,
+    )
     run(binary, owner, "halt.txt", converge=True, work=1, stop="work_limit")
     run(
         binary,

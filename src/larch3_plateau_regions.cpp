@@ -89,7 +89,17 @@ struct run {
   bool joined(error& err) const noexcept {
     return !interrupted()||fail(err,errc::resource_limit,0,"regional phase deadline reached");
   }
+  uint64_t remaining() const noexcept {
+    return options.aggregate_work ? options.aggregate_work-result.work : __UINT64_MAX__;
+  }
+  uint64_t grant(uint64_t cap) const noexcept {
+    return remaining()<cap?remaining():cap;
+  }
+  bool available(error& err,uint64_t minimum=1) const noexcept {
+    return remaining()>=minimum||fail(err,errc::resource_limit,result.work,"regional aggregate exhausted");
+  }
   bool add_work(uint64_t units,error& err) noexcept {
+    if(units>remaining())return fail(err,errc::overflow,result.work,"regional subjob exceeded its grant");
     return checked_add(result.work,units,result.work)||
       fail(err,errc::overflow,result.work,"regional work counter overflow");
   }
@@ -211,6 +221,19 @@ bool search_target(run& phase,const graph& baseline,const dag_witness_tension_ro
   limits.max_scan_ns=options.scan_ns;
   limits.outcomes={.max_count=phase.retain_count,.max_regret=options.regret,
     .max_bytes=phase.retain_bytes,.max_work=10000000,.max_publication_work=options.max_work};
+  if(options.aggregate_work){
+    // Four independent counters may run in one joined context search.
+    // Grant disjoint maxima. Recycle actual savings at the next target.
+    if(!phase.available(err,16))return false;
+    const auto left=phase.remaining();
+    const auto retain=left/16<limits.outcomes.max_work?left/16:limits.outcomes.max_work;
+    const auto publish=phase.grant(options.max_work)/8;
+    limits.outcomes.max_work=retain;
+    limits.outcomes.max_publication_work=2*publish;
+    limits.max_publication_work=publish;
+    const auto cap=left-3*publish-retain;
+    if(cap<limits.max_work)limits.max_work=cap;
+  }
   outcome_sink sink{phase,baseline,ordinal};
   limits.outcome_sink=&outcome_sink::receive;
   limits.outcome_context=&sink;
@@ -250,7 +273,7 @@ bool search_geometry(run& phase,const native_context_detail::checked_context_ses
     const buffer<uint64_t>& fresh_to_raw,const buffer<dag_witness_tension_row>& rows,
     const buffer<uint64_t>& selected,const graph& baseline,error& err) noexcept {
   constexpr size_t capacity=8;
-  const native_context_boundary_limits limits{.max_nodes=max_nodes,
+  native_context_boundary_limits limits{.max_nodes=max_nodes,
     .max_target_leaves=phase.options.max_leaves,.max_classes=1000000,.max_work=phase.options.max_work};
   const auto* shared=checked.shared();
   const auto* original=checked.original();
@@ -271,6 +294,8 @@ bool search_geometry(run& phase,const native_context_detail::checked_context_ses
       carriers[i]=fresh_to_raw[size_t(id)];
       views[i]=&boundaries[i];
     }
+    if(!phase.available(err))return false;
+    limits.max_work=phase.grant(phase.options.max_work);
     native_context_boundary_batch_report batch{};
     const bool ready=native_context_detail::checked_context_access::initialize_batch(*shared,
       carriers,views,count,phase.memory.chart,phase.memory.scratch,limits,
@@ -305,7 +330,8 @@ bool order_targets(run& phase,const graph& baseline,const buffer<context_target>
   // and a quadratic bound on the at-most-64-target stable insertion sort.
   // If this extra pass would exceed its allowance, use the unmodified plan.
   const uint64_t fixed=3*n+count*(count+3);
-  if(fixed>phase.options.max_work||phase.expected>phase.options.max_work-fixed)return true;
+  const auto available=phase.grant(phase.options.max_work);
+  if(fixed>available||phase.expected>available-fixed)return true;
   if(!phase.add_work(fixed+phase.expected,err))return false;
   buffer<uint64_t> burden{phase.memory.query,true};
   if(!burden.resize(n,err))return false;
@@ -370,7 +396,7 @@ bool execute(run& phase,const graph& source,const graph& witness,uint64_t expect
   const auto& basis=options.geometry_plan?witness:source;
   dag_fitch_chart chart;
   dag_fitch_chart_metrics charted{};
-  const dag_fitch_chart_limits chart_limits{.max_work=options.max_work,
+  const dag_fitch_chart_limits chart_limits{.max_work=phase.grant(options.max_work),
     .max_combinations=1000000,.max_states=1000000,.max_patterns=1000000,
     .max_nodes=max_nodes,.max_edges=max_edges,.cancellation=phase.stop,
     .sparse_profiles=options.sparse_profiles,.adaptive_profiles=options.adaptive_profiles};
@@ -406,6 +432,7 @@ bool execute(run& phase,const graph& source,const graph& witness,uint64_t expect
        !sampler.verify(raw,native(memory.scratch),err))return false;
   }
 
+  if(!phase.available(err))return false;
   native_context_detail::checked_context_session checked;
   const native_context_witness_limits witness_limits{.max_nodes=max_nodes,.max_classes=1000000,
     .max_work=options.max_work};
@@ -415,13 +442,15 @@ bool execute(run& phase,const graph& source,const graph& witness,uint64_t expect
   if(checked.receipt().assignment.score!=phase.expected||charted.best_score!=phase.expected)
     return fail(err,errc::invalid_graph,charted.best_score,"regional basis did not reproduce the agreed TOTAL");
   uint64_t map_work{};
-  if(!check_native_observations(basis,baseline,memory.query,err)||
-     !compose_native_witness_map(raw,baseline,raw_to_source,memory.maps,fresh_to_raw,fresh_to_source,
-       map_work_cap,map_work,err)||!phase.add_work(map_work,err))return false;
+  if(!check_native_observations(basis,baseline,memory.query,err))return false;
+  const bool mapped=compose_native_witness_map(raw,baseline,raw_to_source,memory.maps,fresh_to_raw,fresh_to_source,
+       phase.grant(map_work_cap),map_work,err);
+  if(!phase.add_work(map_work,err)||!mapped||!phase.available(err))return false;
 
-  const context_target_limits plan_limits{.min_leaves=options.min_leaves,.max_leaves=options.max_leaves,
+  context_target_limits plan_limits{.min_leaves=options.min_leaves,.max_leaves=options.max_leaves,
     .max_hot_carriers=options.target_count,.max_targets=options.target_count,
     .coverage_targets=options.target_count/2,.max_witness_nodes=max_nodes};
+  plan_limits.max_work=phase.grant(plan_limits.max_work);
   buffer<dag_witness_tension_row> rows{memory.observations};
   buffer<uint64_t> selected{memory.maps};
   buffer<context_target> planned{memory.maps};
@@ -432,7 +461,7 @@ bool execute(run& phase,const graph& source,const graph& witness,uint64_t expect
     if(!phase.add_work(work,err)||!formed)return false;
   }else{
     dag_witness_tension_metrics tension{};
-    const dag_witness_tension_limits limits{.max_work=options.max_work,.max_source_nodes=max_nodes,
+    const dag_witness_tension_limits limits{.max_work=phase.grant(options.max_work),.max_source_nodes=max_nodes,
       .max_source_edges=max_edges,.max_witness_nodes=max_nodes,.max_patterns=1000000,.max_rows=max_nodes};
     const bool measured=compute_dag_witness_tension(chart,basis,basis,baseline,fresh_to_source.data(),
       fresh_to_source.size(),phase.expected,memory.query,limits,rows,tension,err,phase.stop);
@@ -442,6 +471,8 @@ bool execute(run& phase,const graph& source,const graph& witness,uint64_t expect
        tension.initial_lower_bound>phase.expected||tension.tau_sum!=phase.expected-tension.initial_lower_bound)
       return fail(err,errc::invalid_graph,0,"regional tension did not close the checked chart witness gap");
 
+    if(!phase.available(err))return false;
+    plan_limits.max_work=phase.grant(plan_limits.max_work);
     context_target_report plan{};
     const bool formed=plan_context_targets(baseline,rows.data(),rows.size(),memory.query,
       plan_limits,planned,plan,err,phase.stop);
@@ -459,6 +490,8 @@ bool execute(run& phase,const graph& source,const graph& witness,uint64_t expect
   chart.reset();
   if(!phase.joined(err)||!order_targets(phase,baseline,planned,selected,err))return false;
   if(options.geometry_plan&&!selected.empty()){
+    if(!phase.available(err))return false;
+    checked.restrict_shared_work(phase.remaining());
     const bool prepared=checked.prepare_shared(err,phase.stop);
     if(!phase.add_work(checked.receipt().observations.work,err)||!prepared||
        !search_geometry(phase,checked,fresh_to_raw,rows,selected,baseline,err))return false;

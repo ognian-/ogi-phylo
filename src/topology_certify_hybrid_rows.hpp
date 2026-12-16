@@ -5,7 +5,7 @@
 
 namespace matsen {
 
-enum class hybrid_kind : uint8_t { weight, clause, bridge, incidence, shape };
+enum class hybrid_kind : uint8_t { weight, clause, bridge, incidence, shape, diversity };
 
 struct hybrid_primitive {
   hybrid_kind kind{};
@@ -14,6 +14,8 @@ struct hybrid_primitive {
   // identifies all of the charged labels in the supplied label array.
   // For a shared shape, index counts the named tips. The label span holds
   // (0, rank) for each tip followed by (one-based site, integer factor).
+  // Diversity is a checkpoint recipe with an excess and (site,1) labels.
+  // Publish it as an ordinary weighted projection after checking.
   uint64_t index{};
   size_t first{}, count{};
 };

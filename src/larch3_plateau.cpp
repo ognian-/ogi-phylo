@@ -193,7 +193,7 @@ const char* producer_name(producer_kind kind) noexcept {
 struct job_result {
   const char* stop{"unavailable"};
   uint64_t work{},publication_work{},trials{},selected{},attempted{},offers{};
-  uint64_t regional_seed{},reserve_ns{},save_ns{},bytes_written{};
+  uint64_t allowance{},regional_seed{},reserve_ns{},save_ns{},bytes_written{};
   plateau_detail::pair_report prices{};
   exchange_result exchanged{};
   uint64_t exchange_inputs{},exchange_duplicates{},tie_products{},remaining_products{};
@@ -344,7 +344,7 @@ bool offer_file(plateau_owner& owner,output_state& output,const char* path,uint6
     output.neutral_retained+=neutral;
   }
   json_writer record{output.ledger_sink()};
-  record.object().field("event","enrichment-offer").field("TOTAL",total).field("actual_UA",ua)
+  record.object().field("event","enrichment-offer").field("path",path).field("TOTAL",total).field("actual_UA",ua)
     .field("admitted",receipt.accepted).field("unchanged",receipt.unchanged).field("pending",receipt.pending)
     .field("refusal",unsigned(refusal)).field("generation",owner.generation())
     .field("start_generation",previous).field("start_TOTAL",current).field("settled",settled)
@@ -454,7 +454,8 @@ const char* region_stop(plateau_region_status value) noexcept {
 
 bool stage_regions(plateau_owner& owner,output_state& output,const graph& basis,const plateau_tree& current,
     uint64_t bytes,uint64_t producer_end,uint64_t search_end,uint64_t seed,bool deep,unsigned neutral,
-    const plateau_options& policy,job_result& job,error& err) noexcept {
+    const plateau_options& policy,job_result& job,error& err,uint64_t allowance,
+    uint64_t membership_limit) noexcept {
   const auto* source=owner.space().graph_view(owner.source(),err);if(!source)return false;
   path_buffer prefix{};
   if(!numbered_path(prefix,output.dir,"regional-",output.serial,{},err))return false;
@@ -463,15 +464,18 @@ bool stage_regions(plateau_owner& owner,output_state& output,const graph& basis,
   plateau_region_result result{};
   const plateau_region_options options{.prefix=prefix,.memory_bytes=bytes,.deadline_ns=producer_end,.seed=seed,
     .neutrals=neutral,.geometry_plan=deep,.sparse_profiles=policy.sparse_chart,
-    .adaptive_profiles=policy.adaptive_chart,.guide=policy.guide};
+    .adaptive_profiles=policy.adaptive_chart,.guide=policy.guide,.aggregate_work=allowance};
   const bool success=plateau_search_regions(*source,basis,current.total,current.ua,options,result,err,cancellation.token());
   job={.stop=region_stop(result.status),.work=result.work,.trials=result.trials,.selected=result.selected,
     .attempted=result.attempted_targets,.offers=result.offer_count,.regional_seed=seed,
-    .complete=result.registered_plan_complete,.regional_sparse=result.sparse_profiles,
+    .complete=result.registered_plan_complete&&(!allowance||result.completed_targets==result.attempted_targets),
+    .regional_sparse=result.sparse_profiles,
     .regional_adaptive=result.adaptive_profiles,.regional_chart_stop=result.chart_stop,
     .regional_chart_work=result.chart_work,.guided_targets=result.guided_targets,
     .moved_targets=result.moved_targets,.top_priority=result.top_priority};
   if(!success&&err.code!=errc::resource_limit)return false;
+  if(allowance&&!success&&result.status!=plateau_region_status::time_budget&&
+     result.status!=plateau_region_status::memory_budget)job.stop="regional_resource_limit";
   err={};
   // Selection and publication finished before any Source mutation. The old
   // numerical basis can now retire as each saved TREE reaches the owner.
@@ -481,6 +485,10 @@ bool stage_regions(plateau_owner& owner,output_state& output,const graph& basis,
   }
   for(size_t i=0;i<result.offer_count;++i){
     const auto& offer=result.offers[i];
+    if(membership_limit){
+      if(output.membership_work>=membership_limit){job.complete=false;job.stop="membership_limit";break;}
+      owner.restrict_membership(membership_limit-output.membership_work);
+    }
     if(!offer_file(owner,output,offer.path,offer.total,offer.actual_ua,search_end,job.complete,err))return false;
   }
   return true;
@@ -506,8 +514,11 @@ bool snapshot_donor(const char* from,path_buffer& path,uint64_t& copied,error& e
 
 bool stage_exchange(plateau_owner& owner,output_state& output,const plateau_tree& current,
     const plateau_options& options,uint64_t bytes,uint64_t producer_end,uint64_t search_end,
-    job_result& job,error& err) noexcept {
+    job_result& job,error& err,uint64_t allowance) noexcept {
   job.stop="exchange_incomplete";
+  const auto exchange_work=low(allowance?allowance:no_score,60'000'000'000ULL);
+  if(allowance&&options.donor_count)
+    return fail(err,errc::invalid_graph,0,"online exchange requires owned inputs");
   constexpr auto capacity=2+plateau_options::donor_capacity+spr_donor_capacity+output_state::history_capacity;
   const char* inputs[capacity]{};
   size_t count=1; // Slot zero is always a fresh exact TREE of this generation.
@@ -527,10 +538,14 @@ bool stage_exchange(plateau_owner& owner,output_state& output,const plateau_tree
   path_buffer anchor{},source{},candidate{};
   const auto save=[&](path_buffer& name,object_handle handle,const char* prefix) noexcept {
     native_save_metrics metrics{};memory_budget writer{4*mib};
-    if(!numbered_path(name,output.dir,prefix,output.serial,".pb",err)||
-       !save_checkpoint(owner.space(),handle,name,writer,metrics,err))return false;
+    const auto* graph=owner.space().graph_view(handle,err);
+    if(!graph||!numbered_path(name,output.dir,prefix,output.serial,".pb",err))return false;
+    const auto cap=allowance?exchange_work-job.work:no_score;
+    if(!cap)return fail(err,errc::resource_limit,0,"exchange snapshot allowance exhausted");
+    const bool saved=save_native_bounded_atomic(*graph,name,cap,writer,err,metrics);
     job.bytes_written+=metrics.bytes_written;
-    return true;
+    if(allowance)job.work+=metrics.bytes_written;
+    return saved;
   };
   if(clock_ns()>=producer_end){job.stop="time_budget";return true;}
   if(!save(anchor,current.handle,"exchange-basis-"))return false;
@@ -542,7 +557,6 @@ bool stage_exchange(plateau_owner& owner,output_state& output,const plateau_tree
   }
   // The explicitly requested inputs stay in the audit. Do not spend a
   // bounded history slot twice on a reserialized copy of one of them.
-  constexpr uint64_t exchange_work=60'000'000'000;
   job.work=job.bytes_written;
   const auto append=[&](const char* path) noexcept {
     for(size_t i=0;i<count;++i){
@@ -603,7 +617,10 @@ bool stage_exchange(plateau_owner& owner,output_state& output,const plateau_tree
     const auto surplus=graph->edges.size()+1-low(graph->nodes.size(),graph->edges.size()+1);
     job.tie_products=surplus*quote.width*quote.width; // At most 240001 × 4096².
     bool duplicate{};
-    if(!duplicate_file(anchor,candidate,duplicate,output.history_compare_bytes,err))return false;
+    if(allowance){
+      // A screened tie still pays for comparing the two files.
+      if(!duplicate_file(anchor,candidate,duplicate,job.work,err,exchange_work))return false;
+    }else if(!duplicate_file(anchor,candidate,duplicate,output.history_compare_bytes,err))return false;
     const char* reason=duplicate?"same_incumbent":
       output.exchange_tie_at==current.total?"exchange_tie_limit":
       job.tie_products>job.remaining_products/4?"exchange_chart_reserve":nullptr;
@@ -629,6 +646,7 @@ bool write_job(byte_sink sink,const menu_item& item,uint64_t generation,uint64_t
     .field("reserve_ns",job.reserve_ns).field("save_ns",job.save_ns).field("bytes_written",job.bytes_written)
     .field("publication_work",job.publication_work).field("trials",job.trials).field("selected",job.selected)
     .field("attempted_targets",job.attempted).field("offers",job.offers).field("wall_ns",clock_ns()-began);
+  if(job.allowance)record.field("allowance",job.allowance);
   if(item.kind==producer_kind::regional)record.field("regional_seed",job.regional_seed)
     .field("effective_sparse_chart",job.regional_sparse).field("adaptive_chart",job.regional_adaptive)
     .field("chart_stop",job.regional_chart_stop).field("chart_work",job.regional_chart_work);
@@ -680,7 +698,7 @@ bool write_job(byte_sink sink,const menu_item& item,uint64_t generation,uint64_t
 struct enrichment_cursor {
   uint64_t regional_attempt{},neutral_at{no_score},generation{},history{},opening{};
   uint64_t jobs_per_slice{no_score},paths_after{no_score};
-  bool omit_paths{};
+  bool omit_paths{},online_regions{};
   uint64_t path_step{}, producer_limit{}, publication_limit{}, membership_limit{};
   size_t next{};
   bool active{},complete{};
@@ -746,11 +764,15 @@ const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end
         if(output.producer_work>=cursor.producer_limit||
            output.publication_work>=cursor.publication_limit||
            output.membership_work>=cursor.membership_limit)return "online_reserve";
-        // Regional and exchange mix independent local meters. Never buy
-        // their aggregate out of a bounded session balance.
-        if(item.kind==producer_kind::regional)return "online_regional_reserve";
-        if(item.kind==producer_kind::exchange)return "online_exchange_reserve";
-        work=low(work,cursor.producer_limit-output.producer_work);
+        const auto balance=cursor.producer_limit-output.producer_work;
+        if(item.kind==producer_kind::regional){
+          if(!cursor.online_regions)return "online_regional_reserve";
+          if(balance<2)return "online_reserve";
+          work=balance/2;
+        }else if(item.kind==producer_kind::exchange){
+          if(!cursor.online_regions)return "online_exchange_reserve";
+          work=low(60'000'000'000ULL,balance);
+        }else work=low(work,balance);
         publication=low(publication,cursor.publication_limit-output.publication_work);
         owner.restrict_membership(cursor.membership_limit-output.membership_work);
       }
@@ -765,15 +787,25 @@ const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end
       job_result job{};
       bool okay{};
       if(item.kind==producer_kind::exchange){
-        okay=stage_exchange(owner,output,current,options,bytes,producer_end,search_end,job,err);
+        okay=stage_exchange(owner,output,current,options,bytes,producer_end,search_end,job,err,
+                            cursor.producer_limit?work:0);
+        if(!okay&&cursor.producer_limit&&err.code==errc::resource_limit&&owner.exact()){
+          err={};job.stop="exchange_resource_limit";job.complete=false;okay=true;
+        }
       }else if(item.kind==producer_kind::regional){
         const unsigned neutral=current.total==cursor.neutral_at?0:(options.clade_exchange?4:1);
         cursor.neutral_at=current.total;
         job.regional_seed=options.paired_seeds?worker_seed(options.seed,0x524547,cursor.regional_attempt++):options.seed+output.serial;
         okay=stage_regions(owner,output,*basis,current,bytes,producer_end,search_end,job.regional_seed,deep,neutral,
-          policy,job,err);
+          policy,job,err,cursor.producer_limit?work:0,cursor.membership_limit);
       }else okay=stage_pairs_or_pure(owner,output,*basis,item,bytes,work,producer_end,search_end,
         policy.guide,job,err,false,publication,cursor.path_step);
+      if(cursor.producer_limit){
+        job.allowance=work;
+        if(job.work>work||job.publication_work>publication){
+          fail(err,errc::overflow,output.serial,"online job exceeded its grant");return "ledger_failed";
+        }
+      }
       job.reserve_ns=repair_reserve;
       if(!write_job(output.ledger_sink(),item,job_generation,current.total,job,now,policy.guide,err))return "ledger_failed";
       if(!checked_add(output.producer_work,job.work,output.producer_work)||
@@ -1181,6 +1213,7 @@ struct plateau_session::state {
     cursor.paths_after=limits.paths_after;
     cursor.omit_paths=limits.omit_paths;
     cursor.path_step=limits.path_step;
+    cursor.online_regions=limits.online_regions;
     cursor.producer_limit=limits.producer_work;
     cursor.publication_limit=limits.publication_work;
     cursor.membership_limit=limits.membership_work;
@@ -1571,6 +1604,13 @@ bool plateau_session::verify_member(const char* witness,error& err) noexcept {
   err={};
   if(!state_)return fail(err,errc::invalid_graph,0,"persistent grammar is closed");
   return state_->member(witness,err);
+}
+
+bool plateau_session::producer_limit(uint64_t amount,error& err) noexcept {
+  if(!state_||!state_->limits.producer_work||!amount||amount<state_->history.producer_work)
+    return fail(err,errc::invalid_graph,amount,"invalid transfer of producer work");
+  state_->cursor.producer_limit=amount;
+  return true;
 }
 
 bool plateau_session::advance_slice(const plateau_options& p,plateau_snapshot& snap,error& err) noexcept {

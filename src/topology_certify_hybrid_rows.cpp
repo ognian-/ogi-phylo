@@ -1,4 +1,5 @@
 #include "topology_certify_hybrid_rows.hpp"
+#include "topology_certify_block_count.hpp"
 #include "topology_certify_shape_prices.hpp"
 
 #include <ogi/fallible_sort_u64.hpp>
@@ -109,6 +110,31 @@ struct row_builder {
   hybrid_bank& out;
   buffer<block_info> blocks{memory, true};
   buffer<genotype> tips{memory, true};
+
+  bool diversity(const hybrid_label* labels, size_t count, uint64_t debit,
+                 hybrid_inequality& row) noexcept {
+    uint64_t sites[topology_block_sites_max]{}, base{};
+    if (!debit || count < 2 || count > topology_block_sites_max)
+      return fail(err,errc::malformed,count,"invalid diversity projection");
+    for (size_t j=0; j<count; ++j) {
+      const auto site=labels[j].block;
+      if (!site || site>input.sites || (j && sites[j-1]>=site) || labels[j].tip!=1)
+        return fail(err,errc::malformed,j,"invalid diversity coordinate");
+      sites[j]=site;
+      const auto& c=input.columns[site-1];
+      if (!work.take(c.size+1)) return false;
+      unsigned states=c.reference_mask;
+      for (size_t k=0; k<c.size; ++k) states|=c.deviations[k].mask;
+      base+=__builtin_popcount(states)-1;
+      if (!out.coefficients.push({size_t(site-1),1},err)) return false;
+    }
+    topology_counted_block computed{memory};
+    if (!count_topology_block(input,sites,count,memory,work,computed,err)) return false;
+    if (computed.rows.size()<=base || debit>computed.rows.size()-1-base)
+      return fail(err,errc::malformed,debit,"diversity debit exceeds distinct tuple count");
+    row.rhs=debit;
+    return true;
+  }
 
   bool prepare() noexcept {
     // Reconstruct the baseline even in a structural-only receipt. This
@@ -388,7 +414,8 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
   for (size_t i = 0; i < count; ++i) {
     if (!work.take()) return false;
     const auto& term = terms[i];
-    if (term.kind != hybrid_kind::incidence && term.kind != hybrid_kind::shape && (term.first || term.count))
+    if (term.kind != hybrid_kind::incidence && term.kind != hybrid_kind::shape &&
+        term.kind != hybrid_kind::diversity && (term.first || term.count))
       return fail(err, errc::malformed, i, "unexpected labels for hybrid premise");
     hybrid_inequality row{};
     row.first = built.coefficients.size();
@@ -401,6 +428,11 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
         break;
       case hybrid_kind::bridge:
         if (!builder.bridge(term.index, row)) return false;
+        break;
+      case hybrid_kind::diversity:
+        if (!term.count || term.first > label_count || term.count > label_count - term.first)
+          return fail(err, errc::malformed, i, "invalid diversity label range");
+        if (!builder.diversity(labels + term.first, term.count, term.index, row)) return false;
         break;
       case hybrid_kind::shape:
         if (!term.count || term.first > label_count || term.count > label_count - term.first)
