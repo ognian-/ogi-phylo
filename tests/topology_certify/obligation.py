@@ -12,6 +12,7 @@ from joint_cli import invoke, joint, replay
 from joint_g4 import run
 from rank import BUDGET, fields, planted
 from repl import require
+from replay import native
 from root_expand import splitmix, write_inputs
 
 MAX = 2**64 - 1
@@ -30,10 +31,19 @@ def account(summary, events):
     for e in events:
         if e["event"] == "proof_skip":
             skipped += 1
-            require(used == production or checked == verification, e)
+            if used == production or checked == verification:
+                stop = "proof_total_work" if used == production else "verify_total_work"
+            else:
+                stop = "verify_preflight"
+                allowance = min(verification - checked, cfg["verify_work"])
+                require(
+                    cfg["proof_preflight"] and 0 < allowance < e["minimum_verify_work"],
+                    e,
+                )
+                fields(e, verify_allowance=allowance)
             fields(
                 e,
-                stop="proof_total_work" if used == production else "verify_total_work",
+                stop=stop,
                 fresh_proof_work=used,
                 fresh_verify_work=checked,
             )
@@ -57,7 +67,13 @@ def account(summary, events):
                     cfg["verify_work"], max(1, (5 * max_verified + 3) // 4)
                 )
             fields(e, production_reserve=hold, verification_reserve=verify_hold)
-            if spend < 2 * hold or replay_left < 2 * verify_hold:
+            floor = e.get("minimum_verify_work", 0)
+            if floor:
+                require(
+                    cfg["proof_preflight"] and 0 < replay_left - verify_hold < floor, e
+                )
+                fields(e, verify_allowance=replay_left - verify_hold)
+            if spend < 2 * hold or replay_left < 2 * verify_hold or floor:
                 deferred += 1
                 fields(
                     e,
@@ -115,9 +131,17 @@ def trajectory(binary, root):
     source, donor = write_inputs(root, request_fixture())
 
     def exercise(
-        name, *, production=None, verification=None, status="bounded", reserve=False
+        name,
+        *,
+        production=None,
+        verification=None,
+        status="bounded",
+        reserve=False,
+        preflight=False,
     ):
         args = ["--proof-reserve"] if reserve else []
+        if preflight:
+            args.append("--proof-preflight")
         if production is not None:
             args.extend(["--proof-total-work", str(production)])
         if verification is not None:
@@ -152,7 +176,8 @@ def trajectory(binary, root):
         require(
             cfg.get("proof_total_work") == production
             and cfg.get("verify_total_work") == verification
-            and cfg.get("proof_reserve", False) == reserve,
+            and cfg.get("proof_reserve", False) == reserve
+            and cfg.get("proof_preflight", False) == preflight,
             cfg,
         )
         if args:
@@ -193,6 +218,59 @@ def trajectory(binary, root):
         )
     first = calls[0]
     require(first["guide_work"] > 0 and first["verify_work"] > 1, first)
+    # The work floor is necessary only. Equality permits a real attempt,
+    # while one unit less prevents even the first receipt from being written.
+    floor = 257 + 6 * len(native(source).reference)
+    for budget in (floor - 1, floor):
+        run_dir, unresolved, probes = exercise(
+            f"preflight-{budget}",
+            verification=budget,
+            preflight=True,
+            status="unresolved",
+        )
+        fields(unresolved, proofs=[], lower_bound=None, upper_bound=None, searches=2)
+        require(unresolved["proof_skips"] > 0, unresolved)
+        require(len(probes) == int(budget == floor), probes)
+        require(len(list(run_dir.glob("proof-*"))) == len(probes), unresolved)
+        for event in map(
+            json.loads, (run_dir / "LEDGER.jsonl").read_bytes().splitlines()
+        ):
+            if event["event"] == "proof_skip":
+                fields(event, stop="verify_preflight", minimum_verify_work=floor)
+    # This first failed replay pays one unit to open the file. At the
+    # exact threshold only the final call can use the reserved balance.
+    _, held, attempts = exercise(
+        "preflight-reserved",
+        production=ROOM,
+        verification=floor + 1,
+        reserve=True,
+        preflight=True,
+        status="unresolved",
+    )
+    require(held["proof_deferrals"] > 0 and not held["proofs"], held)
+    require([p["reason"] for p in attempts] == ["incumbent", "final"], attempts)
+    fields(attempts[0], verify_work=1)
+    fields(attempts[1], verify_allowance=floor)
+    # A full budget must preserve verified prices, search and guidance.
+    fresh, result, probes = exercise("preflight-ample", preflight=True)
+    require(
+        (fresh / "witness.pb").read_bytes() == (out / "witness.pb").read_bytes(), result
+    )
+    fields(
+        result,
+        proof_skips=0,
+        proofs=summary["proofs"],
+        lower_bound=summary["lower_bound"],
+        upper_bound=64,
+    )
+    for probe, reference in zip(probes, calls, strict=True):
+        fields(
+            probe,
+            verified=True,
+            work=reference["work"],
+            guide_work=reference["guide_work"],
+        )
+        require(probe["verify_work"] >= floor, probe)
     # Reserve leaves the first proof untouched. Test the strict production
     # threshold one unit apart, then constrain verification independently.
     edge = first["fresh_proof_work"] + 2 * summary["settings"]["proof_work"]
@@ -266,50 +344,55 @@ def trajectory(binary, root):
         if name == "early":
             require(probes[0]["verify_work"] > 0, probes)
     # Imported receipts do their own replay outside the two fresh pools.
-    _, prior, events = run(
-        binary,
-        root,
-        source,
-        "prior",
-        "--prior",
-        out / first["dir"],
-        "--proof-total-work",
-        "1",
-        "--verify-total-work",
-        "1",
-        status="bounded",
-    )
-    account(prior, events)
-    (imported,) = [
-        e for e in events if e.get("reason") == "prior" and e["event"] == "proof"
-    ]
-    require(imported["verified"] and imported["verify_work"] > 1, imported)
-    fields(prior, proofs=[imported["dir"]])
+    for suffix, opts in (("", []), ("-preflight", ["--proof-preflight"])):
+        _, prior, events = run(
+            binary,
+            root,
+            source,
+            "prior" + suffix,
+            *opts,
+            "--prior",
+            out / first["dir"],
+            "--proof-total-work",
+            "1",
+            "--verify-total-work",
+            "1",
+            status="bounded",
+        )
+        account(prior, events)
+        (imported,) = [
+            e for e in events if e.get("reason") == "prior" and e["event"] == "proof"
+        ]
+        require(imported["verified"] and imported["verify_work"] > 1, imported)
+        fields(prior, proofs=[imported["dir"]])
 
 
 def other_paths(binary, root):
     root.mkdir()
     source, donor, _, _ = instance(root, 1)
-    _, optimal, events = run(
-        binary,
-        root,
-        donor,
-        "shape",
-        "--proof-total-work",
-        "1",
-        "--verify-total-work",
-        "1",
-        "--shape-work",
-        "100000000",
-        "--coverage-work",
-        "100000000",
-    )
-    account(optimal, events)
-    fields(optimal, lower_bound=6, upper_bound=6)
-    require(
-        len([e for e in events if e.get("format") == "g4-v1" and e["verified"]]) == 2,
-        events,
-    )
+    for suffix, opts in (("", []), ("-preflight", ["--proof-preflight"])):
+        _, optimal, events = run(
+            binary,
+            root,
+            donor,
+            "shape" + suffix,
+            *opts,
+            "--proof-total-work",
+            "1",
+            "--verify-total-work",
+            "1",
+            "--shape-work",
+            "100000000",
+            "--coverage-work",
+            "100000000",
+        )
+        account(optimal, events)
+        fields(optimal, lower_bound=6, upper_bound=6)
+        require(
+            len([e for e in events if e.get("format") == "g4-v1" and e["verified"]])
+            == 2,
+            events,
+        )
     normal, entries = joint(
         binary,
         source,
@@ -321,6 +404,23 @@ def other_paths(binary, root):
         status="optimal",
     )
     account(normal, entries)
+    # Non-shared mode, per-call cap only.
+    floor = 257 + 6 * len(native(source).reference)
+    blocked, entries = joint(
+        binary,
+        source,
+        root / "preflight",
+        "--proof-preflight",
+        "--verify-work",
+        str(floor - 1),
+        status="unresolved",
+    )
+    fields(blocked, attempts=0, fresh_proof_work=0, fresh_verify_work=0, proof_skips=1)
+    require(not account(blocked, entries), blocked)
+    fields(
+        next(e for e in entries if e["event"] == "proof_skip"),
+        minimum_verify_work=floor,
+    )
 
 
 def invalid(binary, root):
@@ -329,6 +429,8 @@ def invalid(binary, root):
     caps = ["--proof-total-work", "100", "--verify-total-work", "100"]
     reserve = ["--shared-grammar", "--proof-reserve"]
     bad = [
+        ["--proof-preflight", "--proof-preflight"],
+        ["--root-repair", "--proof-preflight"],
         ["--proof-reserve", *caps],
         [*reserve, "--rounds", "0", *caps],
         [*reserve, *caps[:2]],

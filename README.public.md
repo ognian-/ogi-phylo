@@ -578,6 +578,14 @@ with `upper_bound` in `RESULT.json` to see whether certification kept up.
 
 The shared command above also supports these experimental options.
 
+* `--proof-preflight` skips production of a fresh ordinary proof when
+  the remaining replay allowance cannot even cover the mandatory file,
+  identity, reference and census checks. The current conservative minimum
+  is 257 plus six times the number of original sites. The per-call and
+  cumulative limits both apply. The test respects any final proof reserve.
+  An allowance at or above the minimum can still run out. Every admitted
+  proof must pass the usual independent replay. Imported proofs and G4
+  keep their existing budgets.
 * `--proof-compact` asks the existing verifier to establish a sufficient
   unconditional conflict cover directly when that cover accounts for the
   entire lower bound. Eligible fresh proofs can omit unused cutoff and

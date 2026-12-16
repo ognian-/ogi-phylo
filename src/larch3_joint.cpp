@@ -148,6 +148,7 @@ constexpr char usage[]{
     "  --verify-work N       per independent verification (default 120000000000)\n"
     "  --proof-total-work N  across fresh automatic proofs including guidance (excludes G4)\n"
     "  --verify-total-work N across their replays (excludes priors and G4)\n"
+    "  --proof-preflight     skip fresh proofs below a mandatory replay work floor\n"
     "  --proof-reserve       hold work for a final shared proof (requires both totals and rounds)\n"
     "  --proof-compact       use a sufficient unconditional cover for eligible shared proofs\n"
     "  --proof-refresh       verify improved shared witnesses separately from lower discovery\n"
@@ -172,10 +173,10 @@ struct settings {
   uint64_t seconds{300}, memory{4096}, rounds{2}, search{120}, spr{};
   uint64_t proof_work{12'000'000'000}, verify_work{120'000'000'000}, candidates{1};
   uint64_t proof_total_work{UINT64_MAX}, verify_total_work{UINT64_MAX};
-  bool proof_discover{}, proof_discover_ordinary{};
+  bool proof_discover{}, proof_discover_ordinary{}, proof_preflight{};
   bool proof_reserve{}, proof_compact{}, proof_refresh{}, proof_keep_guide{}, proof_refresh_guide{};
   bool metered_proofs() const noexcept {
-    return proof_total_work != UINT64_MAX || verify_total_work != UINT64_MAX;
+    return proof_total_work != UINT64_MAX || verify_total_work != UINT64_MAX || proof_preflight;
   }
   uint64_t path_work{500'000'000}, seed{799403361};
   const char* restore{};
@@ -411,6 +412,7 @@ struct settings {
     for (int i = 2; i < argc; ++i) {
       string_view opt{argv[i]};
       if (opt == "--proof-reserve" && !proof_reserve) { proof_reserve = true; continue; }
+      if (opt == "--proof-preflight" && !proof_preflight) { proof_preflight = true; continue; }
       if (opt == "--proof-compact" && !proof_compact) { proof_compact = true; continue; }
       if (opt == "--proof-refresh" && !proof_refresh) { proof_refresh = true; continue; }
       if (opt == "--proof-discover" && !proof_discover) { proof_discover = true; continue; }
@@ -479,6 +481,7 @@ struct settings {
       }
     }
     const bool standalone = repair_only || exchange_only;
+    if (standalone && proof_preflight) return false;
     if (((proof_compact || proof_refresh) && !shared) ||
         (proof_keep_guide && (!proof_compact || unguided)) ||
         (proof_refresh_guide && (!proof_refresh || unguided))) return false;
@@ -985,6 +988,23 @@ struct controller {
     return true;
   }
 
+  // Every verified ordinary file has an identity. load_bytes charges one
+  // open plus every byte, and frame::read charges each line again. Count
+  // only the two required 64-character identity digests. collect_leaves
+  // charges one unit per reference site. census charges size+sites, then
+  // size+prefix+sites, where size >= prefix >= sites. The incumbent TREE
+  // has one score per original site on this same basis. This conservative
+  // lower limit only excludes impossible jobs. It cannot grant an endpoint.
+  uint64_t minimum_replay_work() const noexcept {
+    constexpr uint64_t fixed = 1 + 2 * 2 * 64;
+    const auto sites = pool[best].profile.scores.size();
+    return sites > (UINT64_MAX - fixed) / 6 ? UINT64_MAX : fixed + 6 * uint64_t(sites);
+  }
+
+  bool cannot_replay(uint64_t balance) const noexcept {
+    return options.proof_preflight && smaller(options.verify_work, balance) < minimum_replay_work();
+  }
+
   // Give verification its own clock window, adjusting to the most recent
   // completed replay. A bounded attempt cannot replace a sealed endpoint.
   bool prove(size_t id, const char* reason, uint64_t distance = 0, const char* prior = nullptr,
@@ -1002,14 +1022,17 @@ struct controller {
                          (!bounds.have_upper || pool[id].profile.total < bounds.upper);
     auto production_left = options.proof_total_work - fresh_proof_work;
     auto replay_left = options.verify_total_work - fresh_verify_work;
-    if (metered && (!production_left || !replay_left)) {
+    if (metered && (!production_left || !replay_left || cannot_replay(replay_left))) {
       ++proof_skips;
       last_gain = 0;
       if (id == best) guide_owner = SIZE_MAX;
       json_writer j{log()};
       j.object().field("event", "proof_skip").field("reason", reason).field("candidate", id)
-        .field("stop", !production_left ? "proof_total_work" : "verify_total_work")
+        .field("stop", !production_left ? "proof_total_work" : !replay_left ? "verify_total_work" : "verify_preflight")
         .field("fresh_proof_work", fresh_proof_work).field("fresh_verify_work", fresh_verify_work);
+      if (production_left && replay_left)
+        j.field("verify_allowance", smaller(options.verify_work, replay_left))
+         .field("minimum_verify_work", minimum_replay_work());
       if (options.proof_refresh) j.field("refresh", refresh);
       return write(j);
     }
@@ -1028,7 +1051,7 @@ struct controller {
       const bool short_replay = refresh ? replay_left <= verification_reserve ||
                                           replay_left-verification_reserve < refresh_replay :
                                           replay_left/2 < verification_reserve;
-      if (short_production || short_replay) {
+      if (short_production || short_replay || cannot_replay(replay_left - verification_reserve)) {
         ++proof_deferrals;
         last_gain = 0;
         if (id == best) guide_owner = SIZE_MAX;
@@ -1038,6 +1061,9 @@ struct controller {
           .field("production_reserve", production_reserve).field("verification_reserve", verification_reserve)
           .field("fresh_proof_work", fresh_proof_work).field("fresh_verify_work", fresh_verify_work);
         if (options.proof_refresh) j.field("refresh", refresh);
+        if (!short_production && !short_replay)
+          j.field("verify_allowance", smaller(options.verify_work, replay_left - verification_reserve))
+           .field("minimum_verify_work", minimum_replay_work());
         return write(j);
       }
       production_left -= production_reserve;
@@ -1302,7 +1328,8 @@ struct controller {
   bool probe_alternative(bool& changed) noexcept {
     changed = false;
     if (extras >= options.candidates || !left() || proof_deferrals || fresh_proof_work == options.proof_total_work ||
-        fresh_verify_work == options.verify_total_work) return true;
+        fresh_verify_work == options.verify_total_work ||
+        cannot_replay(options.verify_total_work - fresh_verify_work)) return true;
     size_t index{};
     uint64_t spread{};
     if (!alternative(index, spread) || index == SIZE_MAX) return err.code == errc::none;
@@ -2323,7 +2350,8 @@ struct controller {
       const auto verify = smaller(options.verify_work, options.verify_total_work - fresh_verify_work);
       // A smaller allowance than the last observed intake cannot reliably
       // pay even for the common witness and census. Do not retry a stop.
-      if (allowance < 2 || allowance - 1 <= basis.intake || !verify || (round && !verified_discoveries)) break;
+      if (allowance < 2 || allowance - 1 <= basis.intake || !verify || cannot_replay(verify) ||
+          (round && !verified_discoveries)) break;
       const auto began = clock_ns();
       lower_probe probe{};
       size_t id = best;
@@ -2633,6 +2661,7 @@ struct controller {
     if (options.proof_total_work != UINT64_MAX) j.field("proof_total_work", options.proof_total_work);
     if (options.verify_total_work != UINT64_MAX) j.field("verify_total_work", options.verify_total_work);
     if (options.proof_reserve) j.field("proof_reserve", true);
+    if (options.proof_preflight) j.field("proof_preflight", true);
     if (options.proof_compact) j.field("proof_compact", true);
     if (options.proof_refresh) j.field("proof_refresh", true);
     if (options.proof_discover) j.field("proof_discover", true)
