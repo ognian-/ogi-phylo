@@ -3,6 +3,10 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**D10 reaches 624 with two proof methods** · [Phase results and d1–d10](bundles_results.md) · [Verified intervals](bundles_intervals.tsv) · [Conventional proof](../../../ogi-phylo-results/atg-bundles.I7Sm4FPE/release/larch3-d10-624.tar.gz) · [Split proof](../../../ogi-phylo-results/atg-bundles.I7Sm4FPE/release/larch3-d10-624-split.tar.gz) · [Metric-guided growth](bundles_connect.md) · [Integer branching](bundles_integer.md) · [Threshold minimax](bundles_cap.md) · [Network screening](bundles_screen.md)
+
+**When should two branches stay alive?** · [Native paired donors](bundles_paired.md) · [Delayed joint pricing](bundles_probe.md) · [Paid leader and challenger](bundles_panel.md) · [Temporal and spectral forecasts](bundles_clock.md)
+
 **D10 reaches 622 and d7 is independently recovered** · [Five-stream results](foundry_results.md) · [Verified intervals](foundry_intervals.tsv) · [D10 kit](../../../ogi-phylo-results/atg-foundry.uqqJNBeF/release/larch3-d10-622.tar.gz) · [D7 optimum kit](../../../ogi-phylo-results/atg-foundry.uqqJNBeF/release/larch3-d7-4247.tar.gz) · [Joint minimax](foundry_face.md) · [Projected normals](foundry_signal.md) · [Parity proof](foundry_growth.md) · [Networks](foundry_native.md) · [Regrowth](foundry_regrowth.md) · [D10 charges](foundry_parity.md)
 
 **When should early founders receive new productions?** · [Physical label agreement](foundry_policy.md) · [Fresh founders](foundry_panel.md) · [Delayed pairs](foundry_delay.md) · [Temporal geometry](foundry_time.md) · [Live adaptive schedules](foundry_schedule.md)
