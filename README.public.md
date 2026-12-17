@@ -435,6 +435,7 @@ the earlier owner supplies a stronger lower bound.
 | `shift` | In addition to single five-arm changes, carry up to two different equal-score profiles along each directed edge and price a second disjoint five-arm window. |
 | `neutral` | Explore an equal-price five-arm donor that changes a conditional state profile. |
 | `alternatives` | Price interchanges on the current witness and transfer a selection to other derivations of the shared grammar. See below for the limits and fan options. |
+| `tbr` | Cut an edge and search for new attachment points on both components of the current witness. |
 | `active`, `active-band`, `active-wide` | Offer a neutral tree and run propagate, band or wide on that exact tree even when the incumbent still attains the chart minimum. |
 | `auto` | Choose wide on binary input, direct for a single ternary and refine for larger or multiple fans. |
 
@@ -455,6 +456,51 @@ and export one tree, possibly the unchanged neutral choice.
 A shape mismatch or no gain gives `status=skip` and no file. Invalid
 input or an exhausted limit returns 2. A proposal alone carries no
 grammar or certificate rights.
+
+### Move both ends of a connection
+
+Use tree bisection and reconnection (TBR) on the shared chart witness.
+To allow three successive offers with a cumulative work allowance, run
+
+```sh
+build/larch3 joint --source tree.pb --out trial --shared-grammar \
+  --construct tbr --tbr-positions 32 --construct-passes 3 \
+  --construct-work 500000000 --unguided --rounds 0
+```
+
+The scan resolves fans by pairing neighboring children in stored order,
+carrying an odd last child to the next level. Unary branches are ineligible.
+The fixed reference becomes a leaf for the duration of the search. Each cut
+can move either attachment, or both. Conditional Fitch masks are cached in
+both directions on every edge. A forced mismatch count can exclude a whole
+subtree of attachments. A selected tree is reassigned on the original sites
+and checked before publication. Shared runs offer only strict improvements
+over the literal, including any gain from resolving fans. A new scan follows
+a strict chart improvement.
+
+`--tbr-positions K` keeps up to K alternative positions per side, in addition
+to the original position when still useful. The default is 32. Rank by
+forced mismatches against the opposite component's observed states, then
+by cost against its old attachment and finally by directed edge order.
+Set K to zero to search for the best strict improvement without truncation.
+This covers one TBR neighborhood on the selected resolution of the witness.
+It supplies no global lower bound.
+
+To reprice a tree separately, supply a fresh output path, K, work, bytes
+and milliseconds in order.
+
+```sh
+build/larch3 joint --tbr-donor tree.pb proposal.pb 0 500000000 536870912 120000
+```
+
+Exit 0 with `status=complete` writes the best tree including a tie. A resource
+limit returns 2 with `status=limit` and publishes no tree. On a completed
+scan, `pairs` counts attachment combinations including repeated topologies.
+`pruned` counts exclusions by safe bounds, `skipped` counts combinations
+lost to the shortlist and `evaluated` counts comparisons attempted. The
+three counts sum to `pairs`. Cut and attachment ordinals refer to edges
+after resolution, with added edges numbered after the original ones.
+The maximum unsigned 64-bit value means no change.
 
 ### Search from other grammar derivations
 
@@ -1313,6 +1359,16 @@ including the reference, place a one in its three state columns and
 zeros elsewhere. The positive bonus cannot exceed the number of rows
 minus the rank over GF(2). Add the bonus once to the three excesses.
 Each site pays once per containing support, up to three times.
+
+**Combine two cycles through one projection.** Versions 5 and 6 accept
+`kind=u index=BONUS n=N d=D terms=A:B,A:C` with three distinct projection
+ordinals and `B < C`. A is the center. The verifier computes the cycle rank
+of the A–B graph and repeatedly removes vertices of degree below two. It
+withholds every remaining A state from the A–C graph before computing
+the second rank. This prevents charging a repeated center state twice.
+The verifier tries both orders. Each rank must be positive in an accepted
+order. The bonus must be at least two and at most their sum. Site
+multiplicities and premise requirements are the same as for `kind=t`.
 
 When a projected network search hits its enumeration cap, the verifier
 can also use a metered attachment chart on up to 512 distinct observed

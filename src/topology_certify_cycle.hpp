@@ -18,6 +18,13 @@ bool append_hybrid_triple(topology_bound_input, const topology_weighted_bank&,
                           topology_bound_meter&, buffer<hybrid_coefficient>&, uint64_t& rhs,
                           error&) noexcept;
 
+// A repeated center and two ordered, distinct partner IDs. The center
+// itself need not have the smallest ordinal.
+bool append_hybrid_center(topology_bound_input, const topology_weighted_bank&,
+                          hybrid_label ab, hybrid_label ac, uint64_t bonus, memory_budget&,
+                          topology_bound_meter&, buffer<hybrid_coefficient>&, uint64_t& rhs,
+                          error&) noexcept;
+
 // Internal incidence kernel. Order contains valid row IDs into the packed
 // matrix, each of ceil(width / 64) words with unused high bits zero.
 bool check_hybrid_nullity(buffer<uint64_t>& matrix, buffer<uint64_t>& order, size_t width,

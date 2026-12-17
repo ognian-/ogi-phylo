@@ -95,6 +95,111 @@ bool check_cycles(const topology_counted_block& left, const topology_counted_blo
   return bonus <= cycles || fail(err, errc::malformed, bonus, "cycle debit exceeds bipartite nullity");
 }
 
+struct core_vertex {
+  size_t degree{}, adjacent{}, parent{}, size{1}, seen{};
+};
+
+// The union-find counts cycles on DISTINCT genotype pairs. Retaining a
+// vertex of degree >= 2 after leaf peeling is a conservative test of cycle
+// membership. It can also retain bridges between cycles, which is safe
+// because all such center labels are withheld from the second arm.
+bool core_rank(const topology_counted_block& center, const topology_counted_block& arm,
+               buffer<uint8_t>& reserved, bool first, uint64_t& rank, memory_budget& memory,
+               topology_bound_meter& work, error& err) noexcept {
+  const size_t n = center.names_to_row.size(), m = center.rows.size();
+  if (!n || n != arm.names_to_row.size() || !m || !arm.rows.size() || reserved.size() != m)
+    return fail(err, errc::malformed, n, "invalid projection arm");
+  if (arm.rows.size() > SIZE_MAX - m)
+    return fail(err, errc::overflow, n, "center graph overflows");
+  const auto count = m + arm.rows.size();
+  buffer<core_vertex> vertices{memory, true};
+  buffer<size_t> heads{memory, true}, next{memory, true}, queue{memory, true};
+  if (!work.take(count) || !vertices.resize(count, err) ||
+      !work.take(m) || !heads.resize(m, err) ||
+      !work.take(n) || !next.resize(n, err)) return false;
+  for (size_t t = 0; t < n; ++t) {
+    if (!work.take()) return false;
+    auto& head = heads[center.names_to_row[t]];
+    next[t] = head;
+    head = t + 1;
+  }
+  rank = 0;
+  for (size_t i = 0; i < m; ++i) {
+    if (!work.take()) return false;
+    if (!first && reserved[i]) continue;
+    size_t root = i;
+    for (auto k = heads[i]; k; k = next[k - 1]) {
+      if (!work.take()) return false;
+      auto j = m + size_t(arm.names_to_row[k - 1]);
+      if (vertices[j].seen == i + 1) continue;
+      vertices[j].seen = i + 1;
+      ++vertices[i].degree;
+      ++vertices[j].degree;
+      vertices[i].adjacent ^= j;
+      vertices[j].adjacent ^= i;
+      while (vertices[j].parent) {
+        if (!work.take()) return false;
+        j = vertices[j].parent - 1;
+      }
+      if (root == j) {
+        ++rank;
+        continue;
+      }
+      if (vertices[root].size < vertices[j].size) {
+        const auto old = root;
+        root = j;
+        j = old;
+      }
+      vertices[j].parent = root + 1;
+      vertices[root].size += vertices[j].size;
+    }
+  }
+  if (!first || !rank) return true;
+  if (!work.take(count) || !queue.resize(count, err)) return false;
+  size_t end{};
+  for (size_t i = 0; i < count; ++i) {
+    if (!work.take()) return false;
+    if (vertices[i].degree == 1) queue[end++] = i;
+  }
+  for (size_t q = 0; q < end; ++q) {
+    if (!work.take()) return false;
+    const auto i = queue[q];
+    if (!vertices[i].degree) continue;
+    // Degrees only decrease, so each vertex enters the queue once. The
+    // XOR of its remaining neighbors is the sole neighbor at degree one.
+    auto j = vertices[i].adjacent;
+    vertices[i].degree = 0;
+    vertices[j].adjacent ^= i;
+    if (--vertices[j].degree == 1) queue[end++] = j;
+  }
+  for (size_t i = 0; i < m; ++i) {
+    if (!work.take()) return false;
+    reserved[i] = vertices[i].degree != 0;
+  }
+  return true;
+}
+
+bool append_three_sites(const side* const* parts, topology_bound_meter& work,
+                        buffer<hybrid_coefficient>& out, error& err) noexcept {
+  // Preserve the sum of all three capacity vectors, including repeated
+  // sites. Each premise is already sorted and internally duplicate-free.
+  size_t at[3]{};
+  while (at[0] < parts[0]->count || at[1] < parts[1]->count || at[2] < parts[2]->count) {
+    if (!work.take(6) || (out.size() == out.capacity() && !work.take(out.size()))) return false;
+    uint64_t site = UINT64_MAX;
+    for (unsigned j = 0; j < 3; ++j)
+      if (at[j] < parts[j]->count && parts[j]->sites[at[j]] < site) site = parts[j]->sites[at[j]];
+    int64_t factor{};
+    for (unsigned j = 0; j < 3; ++j)
+      if (at[j] < parts[j]->count && parts[j]->sites[at[j]] == site) {
+        ++at[j];
+        ++factor;
+      }
+    if (!out.push({size_t(site - 1), factor}, err)) return false;
+  }
+  return true;
+}
+
 } // namespace
 
 bool append_hybrid_cycle(topology_bound_input input, const topology_weighted_bank& bank,
@@ -178,23 +283,40 @@ bool append_hybrid_triple(topology_bound_input input, const topology_weighted_ba
   }
   if (!check_hybrid_nullity(matrix, order, width, bonus, memory, work, err)) return false;
 
-  // Preserve the sum of all three capacity vectors, including repeated
-  // sites. Each premise is already sorted and internally duplicate-free.
-  size_t at[3]{};
-  while (at[0] < a.count || at[1] < b.count || at[2] < c.count) {
-    if (!work.take(6) || (out.size() == out.capacity() && !work.take(out.size()))) return false;
-    uint64_t site = UINT64_MAX;
-    for (unsigned j = 0; j < 3; ++j)
-      if (at[j] < parts[j]->count && parts[j]->sites[at[j]] < site) site = parts[j]->sites[at[j]];
-    int64_t factor{};
-    for (unsigned j = 0; j < 3; ++j)
-      if (at[j] < parts[j]->count && parts[j]->sites[at[j]] == site) {
-        ++at[j];
-        ++factor;
-      }
-    if (!out.push({size_t(site - 1), factor}, err)) return false;
+  return append_three_sites(parts, work, out, err);
+}
+
+bool append_hybrid_center(topology_bound_input input, const topology_weighted_bank& bank,
+                          hybrid_label ab, hybrid_label ac, uint64_t bonus, memory_budget& memory,
+                          topology_bound_meter& work, buffer<hybrid_coefficient>& out,
+                          uint64_t& rhs, error& err) noexcept {
+  if (bonus < 2 || ab.block != ac.block || ab.tip >= ac.tip ||
+      ab.block == ab.tip || ac.block == ac.tip)
+    return fail(err, errc::malformed, bonus, "invalid projection center list");
+  side a{memory}, b{memory}, c{memory};
+  rhs = bonus;
+  if (!a.project(input, bank, ab.block, memory, work, rhs, err) ||
+      !b.project(input, bank, ab.tip, memory, work, rhs, err) ||
+      !c.project(input, bank, ac.tip, memory, work, rhs, err)) return false;
+  const side* parts[]{&a, &b, &c};
+  buffer<uint8_t> reserved{memory, true};
+  const auto count = a.projected.rows.size();
+  if (!work.take(count) || !reserved.resize(count, err)) return false;
+
+  // Each cycle rank forces repeated labels among the vertices used by
+  // its cycles. Removing the first arm's entire center core from the
+  // second arm makes these repetition charges disjoint. Try both orders.
+  for (size_t j = 1; j <= 2; ++j) {
+    uint64_t first{}, second{};
+    if (!core_rank(a.projected, parts[j]->projected, reserved, true, first, memory, work, err))
+      return false;
+    if (!first) break;
+    if (!core_rank(a.projected, parts[3-j]->projected, reserved, false, second, memory, work, err))
+      return false;
+    if (second && (first >= bonus || second >= bonus - first))
+      return append_three_sites(parts, work, out, err);
   }
-  return true;
+  return fail(err, errc::malformed, bonus, "insufficient disjoint cycle debit");
 }
 
 } // namespace matsen

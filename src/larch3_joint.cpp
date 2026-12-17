@@ -15,6 +15,7 @@
 #include "larch3_joint_forecast.hpp"
 #include "larch3_joint_construct.hpp"
 #include "larch3_joint_alternatives.hpp"
+#include "larch3_joint_tbr.hpp"
 #include "larch3_joint_pair.hpp"
 #include "larch3_joint_guidance.hpp"
 #include "larch3_joint_profile.hpp"
@@ -72,6 +73,9 @@ constexpr char usage[]{
     "  --cursor-policy MODE  alternate (default), race by price, or gain by projected price\n"
     "  --cursor-plan BITS    choose position 0 or 1 for each round, overriding the default\n"
     "  larch3 joint --alternative-nni GRAMMAR WITNESS OUTPUT MODE SLACK K SOURCES SEED WORK BYTES MILLIS\n"
+    "  larch3 joint --tbr-donor TREE OUTPUT K WORK BYTES MILLIS\n"
+    "  --construct tbr       reattach both sides of a cut in the current witness\n"
+    "  --tbr-positions K     alternatives per endpoint (default 32, zero for exhaustive)\n"
     "  larch3 joint --construct-donor TREE POLICY OUTPUT WORK BYTES MILLIS\n"
     "  --coordinate-donors shared|complement|priced  coordinate or generate a pair of trees\n"
     "  --coordinate-work N   limit coordinated donor construction (default 500000000)\n"
@@ -282,6 +286,8 @@ struct settings {
   const char* construct{};
   const char* nni_mode{};
   alternatives::options nni{};
+  uint64_t tbr_positions{32};
+  bool reconnect{};
   const char* coordinate{};
   uint64_t coordinate_work{500'000'000};
   uint64_t construct_work{500'000'000}, construct_passes{1};
@@ -501,7 +507,7 @@ struct settings {
                      {"--coordinate-work", coordinate_work},
                      {"--construct-work", construct_work}, {"--construct-passes", construct_passes},
                      {"--nni-slack", nni.slack}, {"--nni-positions", nni.positions},
-                     {"--nni-sources", nni.sources},
+                     {"--nni-sources", nni.sources}, {"--tbr-positions", tbr_positions},
                      {"--path-work", path_work}, {"--seed", seed},
                      {"--path-step", path_step}, {"--online-work", online_work},
                      {"--grammar-combinations", combinations}, {"--slice-jobs", slice_jobs},
@@ -669,7 +675,10 @@ struct settings {
         if (o.seen && (&o.value == &nni.slack || &o.value == &nni.positions || &o.value == &nni.sources))
           return false;
     }
-    if (construct && (!shared || (!across && !constructive::valid(construct)) || !construct_work ||
+    reconnect = construct && string_view{construct} == "tbr";
+    for (const auto& o : options)
+      if (o.seen && &o.value == &tbr_positions && !reconnect) return false;
+    if (construct && (!shared || (!across && !reconnect && !constructive::valid(construct)) || !construct_work ||
                       construct_work == UINT64_MAX || !construct_passes ||
                       construct_passes > max_construct_passes)) return false;
     if (construct_retain && !construct) return false;
@@ -2704,12 +2713,23 @@ struct controller {
       work.deadline_ns = deadline - left()/4;
       constructive::report r{};
       alternatives::report ar{};
+      tbr::report tr{};
       const auto began = clock_ns();
       uint64_t peak{};
       bool complete{};
       {
         memory_budget scratch{proof_budget};
-        if (options.nni_mode) {
+        if (options.reconnect) {
+          complete = tbr::propose(witness,output,options.tbr_positions,true,tr,scratch,work,err);
+          r.literal = tr.literal;
+          r.start = r.sixth = tr.start;
+          r.terminal = tr.best;
+          r.offers = tr.evaluated;
+          r.refinements = tr.refinements;
+          r.offered = complete && tr.available && tr.best < tr.literal;
+          if (tr.available) r.reason = r.offered ? "strict" : "no_gain";
+          if (r.offered) r.status = "offered";
+        } else if (options.nni_mode) {
           complete = alternatives::propose(grammar_source,witness,output,options.nni,true,ar,scratch,work,err);
           r.literal = ar.literal;
           r.start = r.sixth = ar.start;
@@ -2730,6 +2750,12 @@ struct controller {
       balance -= work.used;
       json_writer j{log()};
       j.object().field("event", "construct").field("policy", policy);
+      if (options.reconnect) {
+        j.field("cuts",tr.cuts).field("expanded",tr.expanded).field("pairs",tr.pairs)
+          .field("evaluated",tr.evaluated).field("pruned",tr.pruned).field("skipped",tr.skipped)
+          .field("sites",tr.sites).field("messages",tr.messages).field("positions",tr.positions)
+          .field("both",tr.both).field("cut",tr.cut).field("first",tr.first).field("second",tr.second);
+      }
       if (options.nni_mode) {
         j.field("nni_mode", options.nni_mode).field("scanned", ar.scanned).field("unique", ar.unique)
           .field("eligible", ar.eligible).field("improving", ar.improving).field("novel", ar.novel)
@@ -3134,6 +3160,7 @@ struct controller {
     if (options.cursor_count) j.field("cursors", options.cursor_count).field("cursor_policy",options.cursor_policy);
     if (options.cursor_plan) j.field("cursor_plan",options.cursor_plan);
     if (options.coordinate) j.field("coordinate_donors",options.coordinate).field("coordinate_work", options.coordinate_work);
+    if (options.reconnect) j.field("tbr_positions",options.tbr_positions);
     if (options.nni_mode) j.field("nni_mode", options.nni_mode).field("nni_slack", options.nni.slack)
       .field("nni_positions", options.nni.positions).field("nni_sources", options.nni.sources);
     if (options.construct) j.field("construct", options.construct)
@@ -3279,6 +3306,8 @@ bool portfolio_run(int argc, char** argv, io::byte_sink out, io::byte_sink diagn
 } // namespace
 
 int joint_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnostics) noexcept {
+  if (argc >= 3 && string_view{argv[2]} == "--tbr-donor")
+    return tbr::cli(argc, argv, output, diagnostics);
   if (argc >= 3 && string_view{argv[2]} == "--alternative-nni")
     return alternatives::cli(argc, argv, output, diagnostics);
   if (argc >= 3 && string_view{argv[2]} == "--construct-donor")

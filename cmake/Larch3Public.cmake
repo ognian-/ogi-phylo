@@ -219,6 +219,7 @@ add_library(larch3_runtime STATIC
   src/larch3_joint_menu.cpp
   src/larch3_joint_temporal.cpp
   src/larch3_joint_alternatives.cpp
+  src/larch3_joint_tbr.cpp
   src/larch3_joint_construct.cpp
   src/larch3_joint_pair.cpp
   src/larch3_joint_five.cpp
@@ -401,6 +402,12 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_TripleCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/triple_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_TripleCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_CenterCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/center_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_CenterCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_TbrCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/tbr_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_TbrCLI PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_CursorCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/cursor_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_CursorCLI PROPERTIES TIMEOUT 120)

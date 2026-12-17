@@ -427,6 +427,101 @@ class OnlineWork:
         )
 
 
+class Reconnections:
+    """Check proposal accounting. Only proof replay grants a global endpoint."""
+
+    def __init__(self, settings):
+        self.enabled = settings.get("construct") == "tbr"
+        require(self.enabled == ("tbr_positions" in settings), "ambiguous TBR mode")
+        if self.enabled:
+            self.work = unsigned(settings["construct_work"])
+            self.limit = unsigned(settings["construct_passes"])
+            self.width = unsigned(settings["tbr_positions"])
+            require(
+                settings["shared_grammar"] is True
+                and self.work
+                and 1 <= self.limit <= 16,
+                "invalid TBR budget",
+            )
+            self.turn = 0
+            self.previous = None
+            self.terminal = None
+
+    def observe(self, row, current):
+        if row["event"] == "profile" and row["kind"] == "construct" and self.enabled:
+            require(
+                self.terminal == unsigned(row["total"]) and row["tree"] is True,
+                "TBR owner mismatch",
+            )
+            self.terminal = None
+        if row["event"] != "construct":
+            return
+        require((row["policy"] == "tbr") == self.enabled, "unexpected TBR setting")
+        if not self.enabled:
+            return
+        require(
+            current
+            and row["snapshot"] == current["snapshot"]
+            and self.previous != row["snapshot"]
+            and self.terminal is None
+            and unsigned(row["pass"]) == self.turn < self.limit
+            and unsigned(row["remaining"]) + unsigned(row["work"]) == self.work,
+            "invalid TBR pass or work balance",
+        )
+        self.turn += 1
+        self.work = row["remaining"]
+        self.previous = row["snapshot"]
+        if row["status"] != "offered":
+            self.limit = self.turn
+        if row["status"] == "limit" or row["reason"] == "shape":
+            require(
+                (row["status"], row["reason"])
+                in (("limit", "resource"), ("skip", "shape")),
+                "invalid TBR stop",
+            )
+            return
+        cuts = unsigned(row["cuts"])
+        require(
+            cuts >= 3
+            and cuts % 2 == 1
+            and unsigned(row["messages"]) == 2 * cuts
+            and unsigned(row["expanded"]) <= cuts
+            and unsigned(row["evaluated"]) == unsigned(row["offers"])
+            and unsigned(row["pairs"])
+            == row["evaluated"] + unsigned(row["pruned"]) + unsigned(row["skipped"])
+            and (self.width or not row["skipped"]),
+            "invalid TBR scan",
+        )
+        end, start, literal = (
+            unsigned(row[k]) for k in ("terminal", "start", "literal")
+        )
+        require(
+            end <= start <= literal == current["total"]
+            and (row["status"], row["reason"])
+            == (("offered", "strict") if end < literal else ("skip", "no_gain")),
+            "invalid TBR price",
+        )
+        cut, a, b = (unsigned(row[k]) for k in ("cut", "first", "second"))
+        moved = [i for i in [a, b] if i != MAX_UINT]
+        require(
+            row["both"] is (len(moved) == 2)
+            and (
+                (end == start and cut == MAX_UINT and not moved)
+                or (
+                    end < start
+                    and moved
+                    and row["evaluated"]
+                    and cut < cuts
+                    and max(moved) < cuts
+                    and len({cut, *moved}) == len(moved) + 1
+                )
+            ),
+            "invalid TBR attachment",
+        )
+        if end < literal:
+            self.terminal = end
+
+
 class Cursors:
     """Audit the alternating producer histories without granting proof credit."""
 
@@ -592,6 +687,7 @@ def records(run):
     current = restored = None
     budget = None
     cursors = Cursors(settings)
+    reconnect = Reconnections(settings)
     if (
         "online_work" in settings
         or "online_work" in summary
@@ -603,6 +699,7 @@ def records(run):
         for line in stream:
             entry = metadata(line)
             cursors.observe(run, entry)
+            reconnect.observe(entry, current)
             if budget:
                 budget.observe(run, entry)
             if entry["event"] == "restore":
@@ -697,6 +794,8 @@ def records(run):
         len(cursors.scores) == cursors.count and cursors.profile is None,
         "missing cursor initialization",
     )
+    if reconnect.enabled:
+        require(reconnect.terminal is None, "missing TBR proposal profile")
     if budget:
         budget.finish(summary)
     if "grammar" in summary:

@@ -81,8 +81,53 @@ def projection_triple(obs, ref, weights, rows, terms, debit):
     return _projection_nullity(obs, ref, weights, rows, (a, b, c), debit)
 
 
-def _projection_nullity(obs, ref, weights, rows, keys, debit):
-    require(tuple(sorted(set(keys))) == keys and 0 <= keys[0] and keys[-1] < len(rows))
+def _core_rank(center, partner, excluded):
+    # Independent reference, including cycles outside the largest component.
+    graph = defaultdict(set)
+    for a, b in zip(center, partner, strict=True):
+        if a in excluded:
+            continue
+        graph[0, a].add((1, b))
+        graph[1, b].add((0, a))
+    leaves = [v for v in graph if len(graph[v]) == 1]
+    while leaves:
+        v = leaves.pop()
+        for u in graph.pop(v):
+            graph[u].remove(v)
+            if len(graph[u]) == 1:
+                leaves.append(u)
+    active = {a for side, a in graph if not side}
+    rank = sum(map(len, graph.values())) // 2 - len(graph)
+    while graph:
+        rank += 1
+        stack = [next(iter(graph))]
+        while stack:
+            stack.extend(graph.pop(stack.pop(), ()))
+    return rank, active
+
+
+def center_bonus(a, b, c):
+    best = 0
+    for first, last in ((b, c), (c, b)):
+        left, used = _core_rank(a, first, set())
+        right, _ = _core_rank(a, last, used)
+        if left and right:
+            best = max(best, left + right)
+    return best
+
+
+def projection_center(obs, ref, weights, rows, terms, debit):
+    """The center ID may come after one or both partner IDs."""
+    require(len(terms) == 2 and debit >= 2)
+    (a, b), (again, c) = terms
+    require(a == again and a != b and a != c and b < c)
+    load, charge, columns = _projection_parts(obs, ref, weights, rows, (a, b, c), debit)
+    require(center_bonus(*columns) >= debit, "excess center debit")
+    return load, charge
+
+
+def _projection_parts(obs, ref, weights, rows, keys, debit):
+    require(0 <= min(keys) and max(keys) < len(rows))
     load = Counter()
     charge = debit
     columns = []
@@ -98,6 +143,12 @@ def _projection_nullity(obs, ref, weights, rows, keys, debit):
         columns.append(
             [tuple(tip.get(j, ref[j - 1]) for j in coeff) for tip in [*obs, {}]]
         )
+    return dict(load), charge, columns
+
+
+def _projection_nullity(obs, ref, weights, rows, keys, debit):
+    require(tuple(sorted(set(keys))) == keys)
+    load, charge, columns = _projection_parts(obs, ref, weights, rows, keys, debit)
     edges = set(zip(*columns, strict=True))
     pivots = {}
     for edge in edges:
@@ -189,8 +240,8 @@ def audit(source, proof):
             splits.append((i, len(ranks), len(a), b, old))
         elif kind == "m":
             a, b = circuit(terms, index, reps)
-        elif kind in ("r", "t"):
-            evaluate = projection_pair if kind == "r" else projection_triple
+        elif kind in ("r", "t", "u"):
+            evaluate = {"r": projection_pair, "t": projection_triple, "u": projection_center}[kind]
             a, b = evaluate(
                 obs, ref, weights, rows["topology_certify_weight_row"], terms, index
             )

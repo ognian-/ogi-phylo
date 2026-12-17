@@ -5,7 +5,7 @@
 
 namespace matsen {
 
-enum class hybrid_kind : uint8_t { weight, clause, bridge, incidence, shape, diversity, connector, network, cycle, triple };
+enum class hybrid_kind : uint8_t { weight, clause, bridge, incidence, shape, diversity, connector, network, cycle, triple, center };
 
 constexpr bool is_projection(hybrid_kind kind) noexcept {
   return kind == hybrid_kind::diversity || kind == hybrid_kind::connector || kind == hybrid_kind::network;
@@ -24,6 +24,8 @@ struct hybrid_primitive {
   // Publish it as an ordinary weighted projection after checking.
   // Cycle adds index units of bipartite nullity to two original checked
   // weighted projections. Its single label holds their ordered ordinals.
+  // Triple and center use (a,b), (a,c), charging all shared sites with
+  // multiplicity. For a center, b < c with a distinct but unrestricted.
   uint64_t index{};
   size_t first{}, count{};
 };

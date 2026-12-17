@@ -484,7 +484,7 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
     if (potential) (*potential)[i] = 0;
     const auto& term = terms[i];
     if (term.kind != hybrid_kind::incidence && term.kind != hybrid_kind::shape && term.kind != hybrid_kind::cycle &&
-        term.kind != hybrid_kind::triple &&
+        term.kind != hybrid_kind::triple && term.kind != hybrid_kind::center &&
         !is_projection(term.kind) && (term.first || term.count))
       return fail(err, errc::malformed, i, "unexpected labels for hybrid premise");
     hybrid_inequality row{};
@@ -498,6 +498,12 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
         break;
       case hybrid_kind::bridge:
         if (!builder.bridge(term.index, row)) return false;
+        break;
+      case hybrid_kind::center:
+        if (term.count != 2 || term.first > label_count || label_count - term.first < 2)
+          return fail(err, errc::malformed, i, "center requires two ordered projection arms");
+        if (!append_hybrid_center(input, weights, labels[term.first], labels[term.first+1], term.index,
+                                  memory, work, built.coefficients, row.rhs, err)) return false;
         break;
       case hybrid_kind::triple:
         if (term.count != 2 || term.first > label_count || label_count - term.first < 2)
