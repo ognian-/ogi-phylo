@@ -358,6 +358,7 @@ target_sources(ogi_larch3 PRIVATE src/larch3_score_histogram.cpp)
     src/topology_certify_archive.cpp
     src/topology_certify_growth.cpp
     src/topology_certify_retention.cpp
+    src/topology_certify_tighten.cpp
     src/topology_certify_spread.cpp
     src/larch3_joint_portfolio.cpp
     src/larch3_joint_menu.cpp
@@ -2571,7 +2572,7 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_ModularCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/modular_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_ModularCLI PROPERTIES TIMEOUT 120)
-    foreach(feature IN ITEMS Archive Carry Growth Parity Retention Connector)
+    foreach(feature IN ITEMS Archive Carry Growth Parity Retention Connector Networks)
       string(TOLOWER "${feature}" feature_lower)
       add_test(NAME TopologyCertify_${feature}CLI COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/${feature_lower}_cli.py" "$<TARGET_FILE:larch3>")

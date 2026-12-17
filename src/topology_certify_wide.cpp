@@ -14,6 +14,7 @@
 #include "topology_certify_shape_search.hpp"
 #include "topology_certify_spread.hpp"
 #include "topology_certify_target.hpp"
+#include "topology_certify_tighten.hpp"
 #include "topology_certify_wide_cuts.hpp"
 #include "topology_certify_wide_write.hpp"
 
@@ -50,6 +51,7 @@ struct search {
   buffer<hybrid_basis_index> binding{memory, true};
   buffer<uint8_t> keep{memory, true};
   buffer<uint64_t> upgrades{memory, true};
+  buffer<uint64_t> potential{memory, true};
   size_t kept_primitives{};
   uint64_t lower{}, extra{};
 
@@ -98,7 +100,16 @@ struct search {
     }
     // Existing cuts use only earlier primitives. Only the initial
     // checkpoint can have cuts depending on a row just upgraded.
-    if (!changed || built) return true;
+    if (changed && !built && !reprice_cuts(bank, job.connector_cuts)) return false;
+    if (job.network_probes >= job.network_limit) return true;
+    const auto before = work.used, prior = job.network_raised;
+    const bool ok = tighten_networks(input, bank, rows, built, potential, points, job, memory, work, err) &&
+                    (built || prior == job.network_raised || reprice_cuts(bank, job.network_cuts));
+    job.network_work += work.used - before;
+    return ok;
+  }
+
+  bool reprice_cuts(hybrid_bank& bank, uint64_t& changed) noexcept {
     for (size_t i = 0; i < rows.cuts.size(); ++i) {
       const auto& cut = rows.cuts[i];
       if (!work.take(cut.count + 1)) return false;
@@ -112,7 +123,7 @@ struct search {
       const auto rhs = sum / cut.divisor + __uint128_t(sum % cut.divisor != 0);
       if (rhs > UINT64_MAX) return fail(err, errc::overflow, i, "connector cut debit overflow");
       auto& prior = bank.rows[rows.primitives.size() + i].rhs;
-      if (prior != rhs) ++job.connector_cuts;
+      if (prior != rhs) ++changed;
       prior = uint64_t(rhs);
     }
     return true;
@@ -132,7 +143,8 @@ struct search {
       hybrid_bank fresh{memory};
       if (!build_hybrid_rows(input, structure, weights, rows.primitives.data() + built, n - built,
                              rows.labels.data(), rows.labels.size(), memory, work, fresh, err,
-                             job.connectors ? &upgrades : nullptr))
+                             job.connectors ? &upgrades : nullptr,
+                             job.network_probes < job.network_limit ? &potential : nullptr))
         return false;
       if (!built)
         bank = static_cast<hybrid_bank&&>(fresh);
@@ -188,7 +200,7 @@ struct search {
   // Emitted labels are in projection order. Use the hash only as an
   // accelerator and compare the entire ordered label list on a hit.
   bool merge(const buffer<hybrid_primitive>& proposals, const buffer<hybrid_label>& terms,
-             hybrid_kind kind, uint64_t& added) noexcept {
+             hybrid_kind kind, uint64_t& added, bool equivalent = false) noexcept {
     if (proposals.empty()) return true;
     const auto n = rows.primitives.size();
     if (n > SIZE_MAX / 2 || proposals.size() > SIZE_MAX / 2 - n)
@@ -199,7 +211,7 @@ struct search {
     for (size_t i = 0; i < cap / 2; ++i) {
       if (!work.take()) return false;
       auto p = i < n ? rows.primitives[i] : proposals[i - n];
-      const bool all_tips = job.connectors && kind == hybrid_kind::diversity;
+      const bool all_tips = (job.connectors || equivalent) && kind == hybrid_kind::diversity;
       if (all_tips ? !is_projection(p.kind) : p.kind != kind) continue;
       const auto& source = i < n ? rows.labels : terms;
       if (!p.count || p.first > source.size() || p.count > source.size() - p.first)
@@ -512,9 +524,13 @@ struct search {
     wide_recipe batch{memory};
     growth_report report{};
     if (!exchange_growth(input, opt.dual.data(), opt.dual.size(), rows, job.exchange_scans,
-                         job.exchange_limit, memory, work, batch, report, err, job.probe_connectors))
+                         job.exchange_limit, memory, work, batch, report, err, job.probe_connectors,
+                         {job.regrow_limit, job.regrow_seed, job.regrow_reserve}))
       return false;
     job.connector_probes += report.connector_probes;
+    job.regrow_checks += report.regrow_checks;
+    job.regrow_offered += report.regrow_offered;
+    job.regrow_starts += report.regrow_starts;
     ++job.exchange_scans;
     job.exchange_starts += report.starts;
     job.exchange_patterns += report.patterns;
@@ -660,6 +676,15 @@ struct search {
       if (!pass && job.round_path) {
         if (!import_rounded(bank, rows, job, memory, work, err) ||
             !points.filter(bank, job, false, work, err)) return false;
+      }
+      if (!pass && job.equiv_limit) {
+        const auto start = work.used, n = rows.primitives.size();
+        wide_recipe batch{memory};
+        if (!substitute_equivalent(input, rows, points, job, memory, work, batch, err) ||
+            !merge(batch.primitives, batch.labels, hybrid_kind::diversity, job.equiv_kept, true) ||
+            (job.equiv_kept && (!extend_bank(bank, n) || !points.filter(bank, job, false, work, err))))
+          return false;
+        job.equiv_work = work.used - start;
       }
       if (!pass && job.warm_path) {
         hybrid_packing checked{memory};

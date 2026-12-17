@@ -51,7 +51,8 @@ struct reader {
       uint64_t kind{}, index{}, count{};
       if (!tag("P") || !number(kind) || !number(index) || !number(count) || count > text.size() ||
           (kind != unsigned(hybrid_kind::incidence) && kind != unsigned(hybrid_kind::shape) &&
-           kind != unsigned(hybrid_kind::diversity) && kind != unsigned(hybrid_kind::connector)) ||
+           kind != unsigned(hybrid_kind::diversity) && kind != unsigned(hybrid_kind::connector) &&
+           kind != unsigned(hybrid_kind::network)) ||
           !count || !add(rows.primitives, {hybrid_kind(kind), index, rows.labels.size(), size_t(count)}))
         return false;
       for (size_t j = 0; j < count; ++j) {
@@ -175,8 +176,9 @@ bool snapshot_counter(const hybrid_bank& bank, const wide_recipe& rows, wide_job
   return true;
 }
 
-bool counter_points::filter(const hybrid_bank& bank, wide_job& job, bool initial,
-                            topology_bound_meter& work, error& err) noexcept {
+bool counter_points::survivors(const hybrid_bank& bank, uint64_t& live,
+                               topology_bound_meter& work, error& err) const noexcept {
+  live = viable;
   if (!full) return true;
   if (stride != bank.columns || sites != bank.sites)
     return fail(err, errc::malformed, 0, "point dimensions differ from bank");
@@ -192,11 +194,20 @@ bool counter_points::filter(const hybrid_bank& bank, wide_job& job, bool initial
           return fail(err, errc::overflow, i, "point evaluation overflow");
       }
       if (sum < r.rhs) {
-        viable &= ~(uint64_t(1) << i);
+        live &= ~(uint64_t(1) << i);
         break;
       }
     }
   }
+  return true;
+}
+
+bool counter_points::filter(const hybrid_bank& bank, wide_job& job, bool initial,
+                            topology_bound_meter& work, error& err) noexcept {
+  if (!full) return true;
+  uint64_t live{};
+  if (!survivors(bank, live, work, err)) return false;
+  viable = live;
   job.point_live = __builtin_popcountll(viable);
   if (initial) {
     job.point_initial = job.point_live;

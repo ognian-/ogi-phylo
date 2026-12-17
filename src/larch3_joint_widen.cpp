@@ -227,11 +227,39 @@ struct widening {
          !field("archive_priced", j.archive_priced) || !field("archive_kept", j.archive_kept) ||
          !field("archive_history_bytes", j.archive_history.size()) || !field("archive_work", j.archive_work) ||
          !field("archive_published", archive_published))) return false;
+    if (j.regrow_limit &&
+        (!field("regrow_limit", j.regrow_limit) || !field("regrow_seed", j.regrow_seed) ||
+         !field("regrow_reserve", j.regrow_reserve) || !field("regrow_starts", j.regrow_starts) ||
+         !field("regrow_checks", j.regrow_checks) || !field("regrow_offered", j.regrow_offered)))
+      return false;
     if (j.connectors &&
         (!field("probe_connectors", j.probe_connectors) || !field("connector_probes", j.connector_probes) ||
          !field("connector_scans", j.connector_scans) || !field("connector_raised", j.connector_raised) ||
          !field("connector_extra", j.connector_extra) || !field("connector_cuts", j.connector_cuts)))
       return false;
+    if (j.equiv_limit &&
+        (!field("equiv_limit", j.equiv_limit) || !field("equiv_patterns", j.equiv_patterns) ||
+         !field("equiv_scans", j.equiv_scans) || !field("equiv_offered", j.equiv_offered) ||
+         !field("equiv_kept", j.equiv_kept) || !field("equiv_work", j.equiv_work))) return false;
+    if (j.network_limit) {
+      const counter network[]{{"network_width", j.network_width},
+                              {"network_limit", j.network_limit},
+                              {"network_budget", j.network_budget},
+                              {"network_eligible", j.network_eligible},
+                              {"network_probes", j.network_probes},
+                              {"network_work", j.network_work},
+                              {"network_probe_work", j.network_probe_work},
+                              {"network_stops", j.network_stops},
+                              {"network_capped", j.network_capped},
+                              {"network_raised", j.network_raised},
+                              {"network_extra", j.network_extra},
+                              {"network_hits", j.network_hits},
+                              {"network_missed", j.network_missed},
+                              {"network_mask", j.network_mask},
+                              {"network_cuts", j.network_cuts}};
+      for (const auto& stat : network)
+        if (!field(stat.name, stat.value)) return false;
+    }
     if (j.compact_out) {
       const counter active[]{{"compact_bytes", j.compact_bytes},
                              {"compact_published", compact_published},
@@ -342,6 +370,8 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   bool converge{}, carry{}, devex{}, connectors{};
   const char *archive{}, *archive_out{}, *compact_in{}, *compact_out{};
   uint64_t reactivate{}, probe_connectors{};
+  uint64_t regrow_limit{}, regrow_seed{}, regrow_reserve{};
+  uint64_t network_width{}, network_limit{}, network_budget{}, equiv_limit{};
   uint64_t archive_limit{}, pivot_override{}, parity_passes{}, parity_limit{};
   uint64_t exchange_passes{}, exchange_limit{};
   uint64_t growth_passes{}, growth_width{}, growth_limit{}, growth_seed{};
@@ -380,6 +410,25 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
       compact_out = argv[argc-1];
       carry = true;
       argc -= 2;
+    }
+    if (argc >= 14 && ogi::string_view{argv[argc-2]} == "--equiv") {
+      if (!positive(argv[argc-1], equiv_limit) || equiv_limit > 65536)
+        return invalid(diagnostics, "expected --equiv LIMIT in 1..65536");
+      argc -= 2;
+    }
+    if (argc >= 16 && ogi::string_view{argv[argc-4]} == "--networks") {
+      if (!positive(argv[argc-3], network_width) || network_width < 2 || network_width > 32 ||
+          !positive(argv[argc-2], network_limit) || network_limit > 1000000 ||
+          !positive(argv[argc-1], network_budget))
+        return invalid(diagnostics, "expected --networks WIDTH LIMIT WORK in 2..32, 1..1000000, positive u64");
+      argc -= 4;
+    }
+    if (argc >= 16 && ogi::string_view{argv[argc-4]} == "--regrow-connectors") {
+      if (!positive(argv[argc-3], regrow_limit) || regrow_limit > 1000000 ||
+          !ogi::parse_decimal_u64(argv[argc-2], regrow_seed) ||
+          !ogi::parse_decimal_u64(argv[argc-1], regrow_reserve))
+        return invalid(diagnostics, "expected --regrow-connectors CHECKS SEED RESERVED");
+      argc -= 4;
     }
     if (argc >= 14 && ogi::string_view{argv[argc-2]} == "--probe-connectors") {
       if (!positive(argv[argc-1], probe_connectors) || probe_connectors > 1000000)
@@ -477,8 +526,14 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
     if (archive_out && (!archive || !*archive_out || ogi::string_view{archive_out} == argv[5] ||
                         (bank_out && ogi::string_view{archive_out} == bank_out)))
       return invalid(diagnostics, "expected --archive FILE LIMIT before a separate --archive-out FILE");
+    if (regrow_limit && (!connectors || !exchange_passes || regrow_reserve >= exchange_limit))
+      return invalid(diagnostics, "regrowth requires connector exchange with RESERVED below LIMIT");
     if (probe_connectors && (!connectors || !exchange_passes))
       return invalid(diagnostics, "--probe-connectors requires --exchange-growth and --connectors");
+    if (network_limit && !connectors)
+      return invalid(diagnostics, "--networks requires --connectors");
+    if (equiv_limit && !bank_out)
+      return invalid(diagnostics, "--equiv requires --bank-out");
     if ((compact_in && (!*compact_in || !bank_in)) || ((compact_in || reactivate) && !compact_out) ||
         (compact_out && (!*compact_out || !bank_out || ogi::string_view{compact_out} == bank_out ||
                          ogi::string_view{compact_out} == argv[5] ||
@@ -527,6 +582,13 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   task.job.pivot_override = pivot_override;
   task.job.connectors = connectors;
   task.job.probe_connectors = probe_connectors;
+  task.job.regrow_limit = regrow_limit;
+  task.job.regrow_seed = regrow_seed;
+  task.job.regrow_reserve = regrow_reserve;
+  task.job.network_width = network_width;
+  task.job.network_limit = network_limit;
+  task.job.network_budget = network_budget;
+  task.job.equiv_limit = equiv_limit;
   task.job.compact_in = compact_in;
   task.job.compact_out = compact_out;
   task.job.reactivate = reactivate;

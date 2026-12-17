@@ -5,10 +5,10 @@
 
 namespace matsen {
 
-enum class hybrid_kind : uint8_t { weight, clause, bridge, incidence, shape, diversity, connector };
+enum class hybrid_kind : uint8_t { weight, clause, bridge, incidence, shape, diversity, connector, network };
 
 constexpr bool is_projection(hybrid_kind kind) noexcept {
-  return kind == hybrid_kind::diversity || kind == hybrid_kind::connector;
+  return kind == hybrid_kind::diversity || kind == hybrid_kind::connector || kind == hybrid_kind::network;
 }
 
 struct hybrid_primitive {
@@ -20,6 +20,7 @@ struct hybrid_primitive {
   // (0, rank) for each tip followed by (one-based site, integer factor).
   // Diversity is a checkpoint recipe with an excess and (site,1) labels.
   // Connector uses the same labels with a checked contact or metric floor.
+  // Network additionally requires a complete exclusion at every skipped floor.
   // Publish it as an ordinary weighted projection after checking.
   uint64_t index{};
   size_t first{}, count{};
@@ -31,15 +32,25 @@ struct hybrid_label {
   uint64_t block{}, tip{};
 };
 
+struct topology_counted_block;
+// The starting floor must already have been established on this block.
+// On interruption, floor includes only completely excluded levels.
+bool advance_hybrid_network(const topology_counted_block&, size_t width, uint64_t goal,
+                            memory_budget&, topology_bound_meter&, uint64_t& floor, bool& capped,
+                            error&) noexcept;
+
 // The caller must have completely replayed both premise banks on input.
 // Only unconditional structural floors may be used for bridge rows.
 // Reconstruct one integer-scaled inequality per term, in supplied order.
 // Optional upgrades receives one advisory debit per input, zero for
-// non-diversity rows. The supplied debit is still checked without it.
+// non-diversity rows, except underpriced connectors in network mode.
+// Potential receives the absolute floor for eligible network probes, zero
+// otherwise. Neither array can relax validation of the supplied debit.
 // Failure clears the output. Success confers no bound until packing replay.
 bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank& structure,
                        const topology_weighted_bank& weights, const hybrid_primitive* terms,
                        size_t count, const hybrid_label* labels, size_t label_count,
-                       memory_budget&, topology_bound_meter&, hybrid_bank&, error&, buffer<uint64_t>* upgrades = nullptr) noexcept;
+                       memory_budget&, topology_bound_meter&, hybrid_bank&, error&,
+                       buffer<uint64_t>* upgrades = nullptr, buffer<uint64_t>* potential = nullptr) noexcept;
 
 } // namespace matsen

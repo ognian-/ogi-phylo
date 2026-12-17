@@ -49,7 +49,7 @@ bool compact(const wide_recipe& recipe, buffer<retained>& map, size_t& count, to
     map[i].ordinal = count++;
     if (i >= n) continue;
     const auto& term = recipe.primitives[i];
-    if (term.kind > hybrid_kind::connector ||
+    if (term.kind > hybrid_kind::network ||
         ((term.kind >= hybrid_kind::incidence) && (!term.count || term.first > recipe.labels.size() ||
                                                    term.count > recipe.labels.size() - term.first)))
       return fail(err, errc::malformed, i, "invalid widened primitive");
@@ -87,7 +87,8 @@ struct emitter {
     return text(j ? "," : " terms=") && number(key) && text(":") && number(value);
   }
   bool rows(const wide_recipe& recipe, const buffer<retained>& map) noexcept {
-    constexpr const char* kinds[]{"w", "c", "b", "m", "q", "w", "w"};
+    constexpr const char* kinds[]{"w", "c", "b", "m", "q", "w", "w", "w"};
+    static_assert(sizeof(kinds) / sizeof(*kinds) == size_t(hybrid_kind::network) + 1);
     const auto n = recipe.primitives.size();
     for (size_t i = 0; i < map.size(); ++i) {
       if (!work.take()) return false;

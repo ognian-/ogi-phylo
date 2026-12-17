@@ -193,6 +193,7 @@ const char* producer_name(producer_kind kind) noexcept {
 struct job_result {
   const char* stop{"unavailable"};
   uint64_t work{},publication_work{},trials{},selected{},attempted{},offers{};
+  uint64_t path_position{no_score},path_ceiling{},previous_path_gain{};
   uint64_t allowance{},regional_seed{},reserve_ns{},save_ns{},bytes_written{};
   plateau_detail::pair_report prices{};
   exchange_result exchanged{};
@@ -646,6 +647,9 @@ bool write_job(byte_sink sink,const menu_item& item,uint64_t generation,uint64_t
     .field("reserve_ns",job.reserve_ns).field("save_ns",job.save_ns).field("bytes_written",job.bytes_written)
     .field("publication_work",job.publication_work).field("trials",job.trials).field("selected",job.selected)
     .field("attempted_targets",job.attempted).field("offers",job.offers).field("wall_ns",clock_ns()-began);
+  if(job.path_position!=no_score)
+    record.field("path_position",job.path_position).field("path_ceiling",job.path_ceiling)
+      .field("previous_path_gain",job.previous_path_gain);
   if(job.allowance)record.field("allowance",job.allowance);
   if(item.kind==producer_kind::regional)record.field("regional_seed",job.regional_seed)
     .field("effective_sparse_chart",job.regional_sparse).field("adaptive_chart",job.regional_adaptive)
@@ -698,7 +702,9 @@ bool write_job(byte_sink sink,const menu_item& item,uint64_t generation,uint64_t
 struct enrichment_cursor {
   uint64_t regional_attempt{},neutral_at{no_score},generation{},history{},opening{};
   uint64_t jobs_per_slice{no_score},paths_after{no_score};
-  bool omit_paths{},online_regions{};
+  bool omit_paths{},online_regions{},adaptive_paths{};
+  // Only update the schedule on a fresh menu. Decisions survive slice boundaries.
+  uint64_t path_gain{},path_streak{},menu_gain{},path_ceiling{};
   uint64_t path_step{}, producer_limit{}, publication_limit{}, membership_limit{};
   size_t next{};
   bool active{},complete{};
@@ -708,24 +714,6 @@ const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end
     bool deep,uint64_t& rounds,error& err,enrichment_cursor* retained=nullptr) noexcept {
   enrichment_cursor local{};
   auto& cursor=retained?*retained:local;
-  job_menu menu{options,deep};
-  // Keep the remaining order and the menu cursor stable across slices.
-  // A changed generation restarts the entire reordered menu.
-  if(options.path_releases&&(cursor.omit_paths||cursor.paths_after!=no_score)){
-    size_t i{};
-    while(i<menu.count&&menu.items[i].kind!=producer_kind::paths)++i;
-    if(i<menu.count){
-      const auto item=menu.items[i];
-      for(;i+1<menu.count;++i)menu.items[i]=menu.items[i+1];
-      --menu.count;
-      if(!cursor.omit_paths){
-        const auto pos=low(cursor.paths_after,menu.count);
-        for(i=menu.count;i>pos;--i)menu.items[i]=menu.items[i-1];
-        menu.items[pos]=item;
-        ++menu.count;
-      }
-    }
-  }
   const auto guided_generation=owner.generation();
   const auto initial_jobs=output.serial;
   while(clock_ns()<search_end){
@@ -738,6 +726,33 @@ const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end
       cursor.history=output.history_sequence;
       cursor.next=0;
       cursor.active=cursor.complete=true;
+      if(cursor.adaptive_paths){
+        // Exploit a multi-point repair once, with a shorter follow-up.
+        // Otherwise alternate first access with the ordinary head producer.
+        cursor.menu_gain=cursor.path_gain;
+        cursor.paths_after=cursor.path_streak==0||
+          (cursor.path_streak==1&&cursor.menu_gain>=2)?0:1;
+        cursor.path_ceiling=cursor.menu_gain<2?options.path_work:
+          high(options.path_work/5,cursor.path_step+1);
+      }
+    }
+    job_menu menu{options,deep};
+    // Keep the remaining order and the menu cursor stable across slices.
+    // A changed generation restarts the entire reordered menu.
+    if(options.path_releases&&(cursor.omit_paths||cursor.paths_after!=no_score)){
+      size_t i{};
+      while(i<menu.count&&menu.items[i].kind!=producer_kind::paths)++i;
+      if(i<menu.count){
+        const auto item=menu.items[i];
+        for(;i+1<menu.count;++i)menu.items[i]=menu.items[i+1];
+        --menu.count;
+        if(!cursor.omit_paths){
+          const auto pos=low(cursor.paths_after,menu.count);
+          for(i=menu.count;i>pos;--i)menu.items[i]=menu.items[i-1];
+          menu.items[pos]=item;
+          ++menu.count;
+        }
+      }
     }
     const auto generation=cursor.generation;
     bool& complete=cursor.complete;
@@ -757,7 +772,10 @@ const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end
       uint64_t allowance=deep?110*ns:40*ns;
       if(item.kind==producer_kind::regional)allowance=(deep?320:220)*ns;
       if((deep||item.wide)&&item.depth==3){work=120000000;allowance=205*ns;}
-      if(item.kind==producer_kind::paths){work=options.path_work;allowance=205*ns;}
+      if(item.kind==producer_kind::paths){
+        work=cursor.adaptive_paths?cursor.path_ceiling:options.path_work;
+        allowance=205*ns;
+      }
       if(item.kind==producer_kind::exchange)allowance=205*ns;
       auto publication=full_work;
       if(cursor.producer_limit){
@@ -805,6 +823,20 @@ const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end
         if(job.work>work||job.publication_work>publication){
           fail(err,errc::overflow,output.serial,"online job exceeded its grant");return "ledger_failed";
         }
+      }
+      if(cursor.adaptive_paths){
+        job.path_position=cursor.paths_after;
+        job.path_ceiling=cursor.path_ceiling;
+        job.previous_path_gain=cursor.menu_gain;
+        if(item.kind==producer_kind::paths){
+          job.allowance=work;
+          if(job.work>work){
+            fail(err,errc::overflow,output.serial,"path job exceeded its grant");return "ledger_failed";
+          }
+          ++cursor.path_streak;
+          cursor.path_gain=okay&&owner.exact()&&owner.exact_total()<current.total?
+            current.total-owner.exact_total():0;
+        }else cursor.path_streak=0;
       }
       job.reserve_ns=repair_reserve;
       if(!write_job(output.ledger_sink(),item,job_generation,current.total,job,now,policy.guide,err))return "ledger_failed";
@@ -1211,6 +1243,7 @@ struct plateau_session::state {
                   .cancellation=timer.token(),.trace=&trace}} {
     cursor.jobs_per_slice=limits.jobs_per_slice;
     cursor.paths_after=limits.paths_after;
+    cursor.adaptive_paths=limits.adaptive_paths;
     cursor.omit_paths=limits.omit_paths;
     cursor.path_step=limits.path_step;
     cursor.online_regions=limits.online_regions;

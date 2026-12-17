@@ -1,5 +1,8 @@
 #include "topology_certify_growth.hpp"
+#include "topology_certify_counter.hpp"
+#include "topology_certify_wide.hpp"
 #include "topology_certify_block_count.hpp"
+#include <ogi/fallible_sort_u64.hpp>
 
 namespace matsen::larch3::topology_receipt_detail {
 namespace {
@@ -55,7 +58,7 @@ struct grow {
     return true;
   }
 
-  bool insert(const pattern& candidate) noexcept {
+  bool insert(const pattern& candidate, size_t* classes) noexcept {
     size_t i = candidate.hash % dictionary.size();
     while (dictionary[i]) {
       if (!work.take()) return false;
@@ -63,6 +66,7 @@ struct grow {
       bool match{};
       if (!same(prior, candidate, match)) return false;
       if (match) {
+        if (classes) classes[candidate.site] = dictionary[i];
         if (candidate.excess < prior.excess) prior = candidate;
         return true;
       }
@@ -72,18 +76,19 @@ struct grow {
         !patterns.push(candidate, err))
       return false;
     dictionary[i] = patterns.size();
+    if (classes) classes[candidate.site] = dictionary[i];
     return true;
   }
 
-  bool collect(bool all = false) noexcept {
+  bool collect(bool all = false, size_t* classes = nullptr) noexcept {
     if (!work.take(input.sites * 2) || !dictionary.resize(input.sites * 2, err)) return false;
     for (size_t i = 0; i < input.sites; ++i) {
       if (!work.take()) return false;
       const auto& c = input.columns[i];
       if (!literal(c.reference_mask) || c.size > input.leaves || (c.size && !c.deviations) ||
-          !__builtin_isfinite(prices[i]))
+          (!classes && !__builtin_isfinite(prices[i])))
         return fail(err, errc::malformed, i, "invalid all-terminal column");
-      pattern p{.site = i, .excess = prices[i] > 0 ? prices[i] : 0};
+      pattern p{.site = i, .excess = !classes && prices[i] > 0 ? prices[i] : 0};
       // Canonical state zero is always the reference. The other IDs are
       // assigned on first use in the original (named terminal) order.
       size_t frequency[4]{size_t(input.leaves) + 1 - c.size};
@@ -104,7 +109,7 @@ struct grow {
       // Within a partition, each extra class needs a tip outside the
       // largest allele. A gain at most the singleton cost cannot pay.
       if (all ? p.states == 1 : input.leaves + 1 - largest <= p.states - 1) continue;
-      if (!insert(p)) return false;
+      if (!insert(p, classes)) return false;
     }
     return true;
   }
@@ -316,14 +321,18 @@ struct exchanges {
 
   // The cheap distinct-word score can be zero even on a separating
   // support. Test deletions and pure additions before filtering on it.
-  bool probe(const uint64_t* sites, size_t n, size_t floor, double price) noexcept {
-    if (n < 2 || report.offered >= limit || report.connector_probes >= probe_limit) return true;
-    ++report.connector_probes;
+  bool probe(const uint64_t* sites, size_t n, size_t floor, double price, double* margin = nullptr) noexcept {
+    if (margin) ++report.regrow_checks;
+    else {
+      if (n < 2 || report.offered >= limit || report.connector_probes >= probe_limit) return true;
+      ++report.connector_probes;
+    }
     topology_counted_block computed{memory};
     uint64_t metric{};
     if (!count_topology_block(g.input, sites, n, memory, g.work, computed, g.err) ||
         !topology_structure_detail::metric_floor(computed, n, memory, g.work, metric, g.err)) return false;
     const auto lower = metric > computed.lower ? metric : computed.lower;
+    if (margin) *margin = double(lower) - double(floor) - price;
     if (lower <= floor || double(lower - floor) <= price + 1e-6) return true;
     const auto debit = lower - floor;
     bool fresh{};
@@ -478,7 +487,68 @@ struct exchanges {
     return true;
   }
 
-  bool run(uint64_t pass) noexcept {
+  // Thin a paid support, then keep growing even across a nonviolated
+  // prefix. Every violated extension is eligible for the current batch.
+  bool regrow(const hybrid_primitive& p, uint64_t pass, uint64_t stream, uint64_t budget) noexcept {
+    if (!g.work.take(p.count + 1)) return false;
+    ++report.regrow_starts;
+    constexpr size_t fractions[]{5, 7, 9};
+    constexpr double jitter[]{0.25, 0.50, 1.05};
+    auto left = p.count * fractions[pass % 3] / 10;
+    auto random = [&]() noexcept { return mix(stream += 0x9e3779b97f4a7c15ULL); };
+    uint64_t core[max_width]{}, candidate[max_width]{};
+    size_t n{}, floor{};
+    double price{};
+    for (size_t j = 0; j < p.count && left; ++j) {
+      if (random() % (p.count - j) >= left) continue;
+      --left;
+      const auto site = rows.labels[p.first + j].block;
+      core[n++] = site;
+      const auto& c = g.input.columns[site - 1];
+      if (!g.work.take(c.size + 1)) return false;
+      unsigned states = c.reference_mask;
+      for (size_t k = 0; k < c.size; ++k) states |= c.deviations[k].mask;
+      floor += unsigned(__builtin_popcount(states) - 1);
+      const auto x = g.prices[site - 1];
+      if (x > 0) price += x;
+    }
+    while (n < max_width && report.offered < limit && report.regrow_checks < budget) {
+      const pattern* winner{};
+      double best{};
+      size_t pos{};
+      for (const auto& a : g.patterns) {
+        if (report.regrow_checks >= budget || report.offered >= limit) break;
+        if (!g.work.take(n + 1)) return false;
+        size_t k{};
+        const auto site = a.site + 1;
+        while (k < n && core[k] < site) {
+          candidate[k] = core[k];
+          ++k;
+        }
+        if (k < n && core[k] == site) continue;
+        candidate[k] = site;
+        for (size_t j = k; j < n; ++j) candidate[j + 1] = core[j];
+        double margin{};
+        if (!probe(candidate, n + 1, floor + a.states - 1, price + a.excess, &margin)) return false;
+        const auto merit = margin + jitter[pass % 3] * (double(random() >> 32) / 4294967296.0);
+        if (!winner || merit > best) {
+          winner = &a;
+          pos = k;
+          best = merit;
+        }
+      }
+      if (!winner) break;
+      if (!g.work.take(n + 1)) return false;
+      for (size_t j = n; j > pos; --j) core[j] = core[j - 1];
+      core[pos] = winner->site + 1;
+      ++n;
+      floor += winner->states - 1;
+      price += winner->excess;
+    }
+    return true;
+  }
+
+  bool run(uint64_t pass, regrowth_options options) noexcept {
     // At most one context per deletion and one per addition. Size the
     // table from paid rows only, plus the old complete supports and cap.
     size_t contexts{};
@@ -492,7 +562,7 @@ struct exchanges {
       contexts += p.count + 1;
     }
     if (!contexts) return true;
-    support_keys = probe_limit != 0;
+    support_keys = probe_limit || options.checks;
     if (contexts > SIZE_MAX / 2 - limit || rows.primitives.size() > SIZE_MAX / 2 - limit - contexts ||
         g.input.leaves >= SIZE_MAX / 2)
       return fail(g.err, errc::overflow, contexts, "growth exchange index overflows");
@@ -503,7 +573,7 @@ struct exchanges {
       const auto i = next++;
       const auto& p = rows.primitives[i];
       if (!is_projection(p.kind)) continue;
-      if (!support_keys && p.kind == hybrid_kind::connector) {
+      if (!support_keys && p.kind != hybrid_kind::diversity) {
         // A stronger debit on the same sites must still suppress a
         // duplicate. Reindex once, and only for a mixed catalog. Keep
         // the historical hash and work trace on diversity-only inputs.
@@ -529,12 +599,27 @@ struct exchanges {
       if (!insert(sites, p.count, p.index, i, max_width, fresh)) return false;
     }
     const auto tips = size_t(g.input.leaves) + 1;
-    if (!g.collect(probe_limit != 0) || !g.work.take(tips) || !words.resize(tips, g.err) || !g.work.take(2 * tips) ||
+    if (!g.collect(probe_limit || options.checks) || !g.work.take(tips) || !words.resize(tips, g.err) || !g.work.take(2 * tips) ||
         !dictionary.resize(2 * tips, g.err) || !g.work.take(tips) || !g.membership.resize(tips, g.err) ||
         !g.work.take(tips) || !g.cells.resize(tips, g.err))
       return false;
     // Rotate the scan for a capped pass without changing per-context order.
     size_t j = pass % rows.selection.size();
+    limit -= options.reserve;
+    if (options.checks) {
+      auto index = mix(options.seed ^ mix(pass)) % rows.selection.size();
+      for (size_t i = 0; i < rows.selection.size() && report.offered < limit &&
+                         report.regrow_checks < options.checks; ++i) {
+        if (!g.work.take()) return false;
+        const auto& s = rows.selection[index];
+        if (s.weight.numerator && s.row < rows.primitives.size() &&
+            is_projection(rows.primitives[s.row].kind) &&
+            !regrow(rows.primitives[s.row], pass, mix(s.row ^ mix(pass) ^ options.seed), options.checks))
+          return false;
+        if (++index == rows.selection.size()) index = 0;
+      }
+      report.regrow_offered = report.offered;
+    }
     if (probe_limit) {
       for (size_t i = 0; i < rows.selection.size() && report.offered < limit &&
                          report.connector_probes < probe_limit; ++i) {
@@ -546,6 +631,7 @@ struct exchanges {
       }
       j = pass % rows.selection.size();
     }
+    limit += options.reserve;
     for (size_t i = 0; i < rows.selection.size() && report.offered < limit; ++i) {
       if (!g.work.take()) return false;
       const auto& s = rows.selection[j];
@@ -559,13 +645,106 @@ struct exchanges {
 };
 } // namespace
 
+namespace {
+struct equiv_order {
+  topology_bound_meter& work;
+  const size_t* classes;
+  const uint32_t* point;
+  static bool compare(void* ptr, uint64_t i, uint64_t j, int& cmp) noexcept {
+    auto& x = *static_cast<equiv_order*>(ptr);
+    if (!x.work.take()) return false;
+    const auto a = x.classes[i], b = x.classes[j];
+    const auto p = x.point[i], q = x.point[j];
+    cmp = a != b ? (a < b ? -1 : 1) : p != q ? (p < q ? -1 : 1) : (i < j ? -1 : int(i != j));
+    return true;
+  }
+  static bool swap(void* ptr, ogi::u64_sort_swap_kind) noexcept {
+    return static_cast<equiv_order*>(ptr)->work.take();
+  }
+};
+} // namespace
+
+bool substitute_equivalent(topology_bound_input input, const wide_recipe& rows, const counter_points& points,
+                           wide_job& job, memory_budget& memory, topology_bound_meter& work,
+                           wide_recipe& out, error& err) noexcept {
+  if (!points.full) return fail(err, errc::malformed, 0, "equivalent substitution needs POINTS2");
+  if (!points.viable) return true;
+  const auto n = input.sites;
+  if (!input.columns || !n || n > SIZE_MAX / 2 || !input.leaves || input.leaves >= SIZE_MAX ||
+      points.sites != n || points.stride < n || &out == &rows)
+    return fail(err, errc::invalid_graph, n, "invalid substitution parameters");
+  buffer<size_t> classes{memory, true}, first{memory, true}, used{memory, true};
+  buffer<uint64_t> order{memory, true};
+  if (!work.take(n) || !classes.resize(n, err) || !work.take(n) || !order.resize(n, err)) return false;
+  {
+    grow g{input, nullptr, work, out, err, buffer<pattern>{memory, true},
+           buffer<size_t>{memory, true}, buffer<size_t>{memory, true},
+           buffer<uint8_t>{memory, true}, buffer<cell>{memory, true}};
+    if (!g.collect(true, classes.data())) return false;
+    job.equiv_patterns = g.patterns.size();
+  }
+  // Constant columns have class zero. A repeated class takes as many
+  // distinct representatives as the original support charged.
+  const auto slots = job.equiv_patterns + 1;
+  if (!work.take(slots) || !first.resize(slots, err) || !work.take(slots) || !used.resize(slots, err))
+    return false;
+  for (auto mask = points.viable; mask; mask &= mask - 1) {
+    const auto* x = points.coordinates.data() + __builtin_ctzll(mask) * points.stride;
+    equiv_order sorter{work, classes.data(), x};
+    if (!work.take(n)) return false;
+    for (size_t i = 0; i < n; ++i) order[i] = i;
+    if (!ogi::controlled_fallible_sort_u64(order.data(), n, equiv_order::compare, &sorter,
+                                          {&sorter, equiv_order::swap}) || !work.take(n)) return false;
+    for (size_t i = n; i; --i) first[classes[order[i - 1]]] = i - 1;
+    for (const auto& p : rows.primitives) {
+      if (!work.take()) return false;
+      if (!is_projection(p.kind)) continue;
+      if (!p.count || p.count > max_width || p.first > rows.labels.size() ||
+          p.count > rows.labels.size() - p.first)
+        return fail(err, errc::invalid_graph, p.first, "invalid substitution support");
+      ++job.equiv_scans;
+      uint64_t sites[max_width]{}, sum{};
+      if (!work.take(p.count * 2)) return false;
+      for (size_t j = 0; j < p.count; ++j) {
+        const auto label = rows.labels[p.first + j];
+        if (!label.block || label.block > n || label.tip != 1)
+          return fail(err, errc::invalid_graph, j, "invalid substitution coordinate");
+        const auto k = classes[label.block - 1];
+        const auto at = first[k] + used[k]++;
+        if (at >= n || classes[order[at]] != k)
+          return fail(err, errc::invalid_graph, j, "missing disjoint representative");
+        sum += x[order[at]];
+        sites[j] = order[at] + 1;
+      }
+      for (size_t j = 0; j < p.count; ++j) used[classes[sites[j] - 1]] = 0;
+      if (sum >= p.index) continue;
+      if (!work.take(p.count * p.count) || !work.take(p.count)) return false;
+      for (size_t j = 1; j < p.count; ++j) {
+        const auto v = sites[j];
+        size_t k = j;
+        while (k && sites[k - 1] > v) {
+          sites[k] = sites[k - 1];
+          --k;
+        }
+        sites[k] = v;
+      }
+      if (!out.primitives.push({p.kind, p.index, out.labels.size(), p.count}, err)) return false;
+      for (size_t j = 0; j < p.count; ++j)
+        if (!out.labels.push({sites[j], 1}, err)) return false;
+      if (++job.equiv_offered == job.equiv_limit) return true;
+    }
+  }
+  return true;
+}
+
 bool exchange_growth(topology_bound_input input, const double* prices, size_t columns,
                      const wide_recipe& rows, uint64_t pass, uint64_t limit, memory_budget& memory,
                      topology_bound_meter& work, wide_recipe& out, growth_report& report,
-                     error& err, size_t probe_limit) noexcept {
+                     error& err, size_t probe_limit, regrowth_options options) noexcept {
   report = {};
   if (!input.columns || !input.leaves || input.leaves >= SIZE_MAX || input.sites > SIZE_MAX / 2 || !prices ||
-      columns < input.sites || !limit || limit > 65536 || !out.primitives.empty() || &out == &rows)
+      columns < input.sites || !limit || limit > 65536 || options.reserve >= limit ||
+      options.checks > 1000000 || !out.primitives.empty() || &out == &rows)
     return fail(err, errc::malformed, columns, "invalid all-terminal exchange parameters");
   grow g{input,
          prices,
@@ -586,6 +765,6 @@ bool exchange_growth(topology_bound_input input, const double* prices, size_t co
                    buffer<size_t>{memory, true},
                    memory,
                    probe_limit};
-  return search.run(pass);
+  return search.run(pass, options);
 }
 } // namespace matsen::larch3::topology_receipt_detail

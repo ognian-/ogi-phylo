@@ -1,10 +1,34 @@
 #include "topology_certify_hybrid_rows.hpp"
 #include "topology_certify_block_count.hpp"
+#include "topology_certify_network.hpp"
 #include "topology_certify_shape_prices.hpp"
 
 #include <ogi/fallible_sort_u64.hpp>
 
 namespace matsen {
+
+bool advance_hybrid_network(const topology_counted_block& computed, size_t width, uint64_t goal,
+                            memory_budget& memory, topology_bound_meter& work, uint64_t& floor,
+                            bool& capped, error& err) noexcept {
+  // Match the decision path of the independent weighted verifier. The
+  // enumerator fallback there can prove more, but is unnecessary here.
+  capped = false;
+  topology_network_limits limits{};
+  limits.unseen = topology_network_arity;
+  limits.vertices = 30000;
+  while (floor < goal) {
+    topology_network_decision decision{};
+    if (!decide_topology_network_floor(computed, width, floor, memory, work, decision, err, limits))
+      return false;
+    if (!decision.complete || !decision.excluded) {
+      capped = !decision.complete;
+      break;
+    }
+    ++floor;
+  }
+  return true;
+}
+
 namespace {
 
 // Preserve the *least* common denominator of each row. Clearing a raw,
@@ -112,7 +136,7 @@ struct row_builder {
   buffer<genotype> tips{memory, true};
 
   bool diversity(const hybrid_label* labels, size_t count, uint64_t debit,
-                 hybrid_inequality& row, bool strong, uint64_t* upgrade) noexcept {
+                 hybrid_inequality& row, hybrid_kind kind, uint64_t* upgrade, uint64_t* potential) noexcept {
     uint64_t sites[topology_block_sites_max]{}, base{};
     if (!debit || count < 2 || count > topology_block_sites_max)
       return fail(err,errc::malformed,count,"invalid diversity projection");
@@ -131,15 +155,31 @@ struct row_builder {
     topology_counted_block computed{memory};
     if (!count_topology_block(input,sites,count,memory,work,computed,err)) return false;
     const auto distinct = computed.rows.size() - 1;
-    if (!strong && (distinct <= base || debit > distinct - base))
+    if (kind == hybrid_kind::diversity && (distinct <= base || debit > distinct - base))
       return fail(err, errc::malformed, debit, "diversity debit exceeds distinct tuple count");
-    if (strong || upgrade) {
+    if (kind != hybrid_kind::diversity || upgrade || potential) {
       uint64_t metric{};
       if (!topology_structure_detail::metric_floor(computed, count, memory, work, metric, err)) return false;
-      const auto floor = metric > computed.lower ? metric : computed.lower;
-      if (floor <= base || debit > floor - base)
+      uint64_t floor = metric > computed.lower ? metric : computed.lower;
+      if (kind == hybrid_kind::network) {
+        uint64_t goal{};
+        bool capped{};
+        if (!checked_add(base, debit, goal) || goal <= floor ||
+            goal - distinct > topology_network_arity + 1)
+          return fail(err, errc::malformed, debit, "invalid network projection target");
+        if (!advance_hybrid_network(computed, count, goal, memory, work, floor, capped, err)) return false;
+        if (floor < goal)
+          return fail(err, errc::malformed, debit, "network projection target not established");
+      } else if (floor <= base || debit > floor - base)
         return fail(err, errc::malformed, debit, "connector debit exceeds verified projection floor");
-      if (upgrade) *upgrade = floor - base;
+      if (upgrade && (kind == hybrid_kind::diversity ||
+                      (potential && kind == hybrid_kind::connector && debit < floor - base)))
+        *upgrade = floor - base;
+      // With two components a shortest path attains the metric floor.
+      // A larger latent budget lies outside the verifier's packed domain.
+      if (potential && computed.components >= 3 && computed.components <= topology_network_limits{}.components &&
+          floor - distinct <= topology_network_arity)
+        *potential = floor;
     }
     row.rhs=debit;
     return true;
@@ -413,17 +453,20 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
                        const topology_weighted_bank& weights, const hybrid_primitive* terms,
                        size_t count, const hybrid_label* labels, size_t label_count,
                        memory_budget& memory, topology_bound_meter& work,
-                       hybrid_bank& out, error& err, buffer<uint64_t>* upgrades) noexcept {
+                       hybrid_bank& out, error& err, buffer<uint64_t>* upgrades,
+                       buffer<uint64_t>* potential) noexcept {
   out = hybrid_bank{memory};
   if (!count || !terms || (label_count && !labels) || input.leaves >= SIZE_MAX)
     return fail(err, errc::malformed, count, "invalid hybrid premise extent");
   hybrid_bank built{memory};
   if (upgrades && (!work.take(count) || !upgrades->resize(count, err))) return false;
+  if (potential && (!work.take(count) || !potential->resize(count, err))) return false;
   row_builder builder{input, structure, weights, memory, work, err, built};
   if (!builder.prepare() || !built.rows.reserve(count, err)) return false;
   for (size_t i = 0; i < count; ++i) {
     if (!work.take()) return false;
     if (upgrades) (*upgrades)[i] = 0;
+    if (potential) (*potential)[i] = 0;
     const auto& term = terms[i];
     if (term.kind != hybrid_kind::incidence && term.kind != hybrid_kind::shape &&
         !is_projection(term.kind) && (term.first || term.count))
@@ -440,13 +483,13 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
       case hybrid_kind::bridge:
         if (!builder.bridge(term.index, row)) return false;
         break;
+      case hybrid_kind::network:
       case hybrid_kind::connector:
       case hybrid_kind::diversity:
         if (!term.count || term.first > label_count || term.count > label_count - term.first)
           return fail(err, errc::malformed, i, "invalid diversity label range");
-        if (!builder.diversity(labels + term.first, term.count, term.index, row,
-                               term.kind == hybrid_kind::connector,
-                               upgrades && term.kind == hybrid_kind::diversity ? &(*upgrades)[i] : nullptr))
+        if (!builder.diversity(labels + term.first, term.count, term.index, row, term.kind,
+                               upgrades ? &(*upgrades)[i] : nullptr, potential ? &(*potential)[i] : nullptr))
           return false;
         break;
       case hybrid_kind::shape:

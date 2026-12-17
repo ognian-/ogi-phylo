@@ -75,7 +75,7 @@ constexpr char usage[]{
     "  --construct-retain    attempt a proof before each constructive admission\n"
     "  --grammar-snapshot DIR restore a committed shared snapshot on the source basis\n"
     "  --grammar-combinations N  lifetime chart combination cap (up to 1000000)\n"
-    "  --paths-after N|off   shared menu jobs before path release (0..13), or omit it\n"
+    "  --paths-after N|off|adaptive  place paths after 0..13 jobs, omit or reschedule\n"
     "  --slice-jobs N        interrupt a shared search slice after N jobs\n"
     "  --request-work N      work per named construction (default 100000000)\n"
     "  --contacts N          enable a bounded bundle search with 1 to 4 contacts\n"
@@ -222,6 +222,7 @@ struct settings {
   uint64_t request_work{100'000'000}, recovery_work{2'000'000'000};
   const char* paths_position{};
   uint64_t paths_after{UINT64_MAX};
+  bool adaptive_paths{};
   uint64_t combinations{1'000'000}, slice_jobs{UINT64_MAX};
   uint64_t contacts{}, trials{16}, shape_work{}, coverage_work{}, persistent_mib{};
   root_detail::limits repair{}, neutral{}, joint{};
@@ -549,7 +550,8 @@ struct settings {
       if (verify_total_work == UINT64_MAX) verify_total_work = online_work / 8;
       if (proof_total_work > online_work/2 || verify_total_work > online_work/2 - proof_total_work) return false;
     }
-    if (paths_position && (!shared || !rounds || (string_view{paths_position} != "off" &&
+    adaptive_paths = paths_position && string_view{paths_position} == "adaptive";
+    if (paths_position && (!shared || !rounds || (!adaptive_paths && string_view{paths_position} != "off" &&
         (!ogi::parse_decimal_u64(paths_position, paths_after) || paths_after > 13)))) return false;
     if (construct && (!shared || !constructive::valid(construct) || !construct_work ||
                       construct_work == UINT64_MAX || !construct_passes ||
@@ -1612,7 +1614,9 @@ struct controller {
     path folder{};
     plateau_snapshot initial{};
     plateau_session_limits limits{.combinations=options.combinations,.jobs_per_slice=options.slice_jobs,
-      .paths_after=options.paths_after,.omit_paths=options.paths_position && options.paths_after==UINT64_MAX,
+      .paths_after=options.paths_after,
+      .omit_paths=options.paths_position && string_view{options.paths_position}=="off",
+      .adaptive_paths=options.adaptive_paths,
       .path_step=options.path_step};
     if (const auto b = options.online_work) {
       limits.chart_work = b/12;

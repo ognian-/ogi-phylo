@@ -85,7 +85,26 @@ def probe(owner, base, trial):
             <= {f"P 6 2 3 {i} 1 {i + 1} 1 {i + 2} 1" for i in range(1, 13, 3)},
             emitted,
         )
+    for count, reserved in ((1, 1), (1024, 23), (1024, 1)):
+        flags = (*options, "--regrow-connectors", str(count), "42", str(reserved))
+        result = trial(f"regrow-{count}-{reserved}", path.name, flags)
+        require(
+            0 < result["regrow_checks"] <= count
+            and result["regrow_starts"] > 0
+            and result["regrow_seed"] == 42
+            and result["regrow_offered"] <= 24 - reserved
+            and result["regrow_offered"] == result["exchange_kept"]
+            and not result["connector_probes"],
+            result,
+        )
+        if count == 1024:
+            require(result["lower"] == 20 and result["regrow_offered"] > 0, result)
     for args in (
+        (*options, "--regrow-connectors", "0", "42", "1"),
+        (*options, "--regrow-connectors", "1000001", "42", "1"),
+        (*options, "--regrow-connectors", "1", "42", "24"),
+        (*exchange, "--regrow-connectors", "1", "42", "1"),
+        ("--connectors", "--regrow-connectors", "1", "42", "1"),
         (*options, "--probe-connectors", "0"),
         (*options, "--probe-connectors", "1000001"),
         (*exchange, "--probe-connectors", "1"),

@@ -213,6 +213,18 @@ Use `--prior` or `--prior-g4` separately to bring forward proof evidence.
   build/larch3 joint --source tree.pb --out early --shared-grammar \
     --unguided --rounds 4 --slice-jobs 2 --paths-after 0 --path-work 1000000
   ```
+* `--paths-after adaptive` starts with a full path visit. On each new
+  producer menu a path gain of at least two allows one consecutive
+  follow-up at the front. After two path visits in a row, or immediately
+  after a weaker path result, one ordinary job gets priority. The most
+  recent settled path gain of at least two shortens the next path grant
+  to one fifth of `--path-work`, rounded down with a minimum of one unit
+  beyond the optional `--path-step`. A smaller gain restores the full
+  ceiling. Online work limits can reduce either grant. Read `path_position`,
+  `previous_path_gain` and `path_ceiling` on each job, and `allowance` on
+  paths. Slicing preserves the current order. Restoring a snapshot starts
+  with a fresh controller. For example, try `--paths-after adaptive
+  --path-work 5000000` on a shared grammar with positive rounds.
 * `--path-step N` checks the best strict single repair just before the
   first charge that would cross N units. Use a positive N below
   `--path-work`. A successful check writes `prefix-000001.pb` for job 1
@@ -1161,7 +1173,9 @@ the following options in order just before `--points FILE`.
 [--rounded FILE] [--warm FILE] [--modular PASSES LIMIT] [--parity PASSES LIMIT]
 [--separate-projections PASSES LIMIT] [--diversity PASSES WIDTH STARTS]
 [--archive FILE LIMIT [--archive-out FILE]] [--growth PASSES WIDTH STARTS SEED]
-[--exchange-growth PASSES LIMIT] [--connectors [--probe-connectors LIMIT]]
+[--exchange-growth PASSES LIMIT] [--connectors [--probe-connectors LIMIT]
+  [--regrow-connectors CHECKS SEED RESERVED] [--networks WIDTH LIMIT WORK]]
+[--equiv LIMIT]
 [--compact-out FILE [--compact-in FILE] [--reactivate LIMIT]]
 [--carry] [--devex] [--pivots COUNT] [--converge]
 ```
@@ -1271,7 +1285,7 @@ They require bank export and share the work and memory limits.
   later discoveries.
 * `--exchange-growth` takes 1–16 passes of up to 65,536 new proposals
   each. It searches extensions and single-site substitutions of paid
-  all-terminal `P 5` or `P 6` rows. Combine it with a checkpoint containing
+  all-terminal `P 5`, `P 6` or `P 7` rows. Combine it with a checkpoint containing
   those rows, or allow multiple passes alongside growth so later fits
   have positive-weight supports to search.
 
@@ -1312,6 +1326,55 @@ pass. This tries single deletions and insertions on paid projections
 before the usual exchange scan. It can find valuable rows even when
 the distinct tuple count gives no excess. Both searches share the
 exchange offer cap. The work meter includes all probes, including misses.
+
+**Regrow part of a projection.** With connector exchange, use
+`--regrow-connectors CHECKS SEED RESERVED` after any `--probe-connectors`.
+Pass 1–1,000,000 extension checks per batch and an unsigned 64-bit seed.
+Reserve 0 through LIMIT − 1 exchange offers for the ordinary substitution
+scan, where LIMIT is the second argument of `--exchange-growth`.
+A pass keeps a random subset of each paid projection, cycling through
+50%, 70% and 90% by pass. At each step it tries the cheapest representative
+of each nonconstant site pattern, offering violated rows and extending
+one promising support even across a prefix that pays nothing. The width
+limit is 32. Regrowth runs first, followed by any insertion and deletion
+probes, then ordinary substitutions. All use the same exchange cap.
+`regrow_starts`, `regrow_checks` and `regrow_offered` count the new work.
+The seed affects discovery only. Every offered debit is reconstructed.
+
+**Check small networks.** After `--connectors` and any exchange probes,
+`--networks WIDTH LIMIT WORK` tests whether the terminal components
+can all be connected with the remaining budget for unseen genotypes.
+Supply width 2–32, a total of 1–1,000,000 probes across the invocation
+and a positive per-probe work limit. The enclosing work, time and memory
+limits still apply. The initial bank is tested first. New batches can
+use any remaining probes. Each batch orders eligible supports by the
+smallest nonnegative slack on a surviving `POINTS2` vector or a
+`POINTS1` site hint, breaking ties by ordinal. With no such price the
+support goes last. Search considers 3–12 components and up to ten
+unseen genotypes. Every completed exclusion raises the floor by one.
+A cap or interrupted level contributes nothing.
+
+The `P 7` recipe keeps the same ordered sites and stores the increased
+excess. A reader must recompute the cheaper contact and distance floors
+and then establish every extra unit. Dependent rounded cuts are repriced.
+Published receipts use the ordinary v5 weighted projection verifier.
+Inspect `network_probes`, `network_probe_work`, `network_stops` (local
+work exhaustion), `network_capped` (incomplete network search),
+`network_raised`, `network_extra` and `network_cuts`. For full points,
+`network_hits` counts newly violated projection and point pairs,
+`network_missed` counts distinct excluded input ordinals and
+`network_mask` gives their bit mask. Exclusions by cuts are separate.
+
+**Substitute equivalent sites.** With `POINTS2`, add `--equiv LIMIT`
+for 1–65,536 offers across the input points before the first fit. This
+option also works without `--connectors`. It searches existing all-terminal
+projections for cheaper columns with identical state partitions on the
+named tips and reference, allowing allele renaming. A repeated pattern
+uses distinct representatives. Only substitutions that exclude a live
+point are offered. The original rows stay available. New supports pass
+ordinary recipe validation and consume their own site capacities.
+Compare `equiv_scans`, `equiv_offered`, `equiv_kept` and `point_live`.
+Place any warm restart on the resulting row ordinals.
 
 **Refit a subset while keeping the full bank.** Add `--compact-out FILE`
 to retain the latest and best paid rows, zero-mass basic decisions and

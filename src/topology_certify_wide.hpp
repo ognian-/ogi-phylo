@@ -65,7 +65,13 @@ struct wide_job {
   uint64_t growth_patterns{}, growth_starts{}, growth_offered{}, growth_kept{};
   bool connectors{};
   uint64_t probe_connectors{}, connector_probes{};
+  uint64_t regrow_limit{}, regrow_seed{}, regrow_reserve{};
+  uint64_t regrow_starts{}, regrow_checks{}, regrow_offered{};
   uint64_t connector_scans{}, connector_raised{}, connector_extra{}, connector_cuts{};
+  uint64_t network_width{}, network_limit{}, network_budget{}, network_eligible{}, network_probes{};
+  uint64_t network_work{}, network_probe_work{}, network_stops{}, network_capped{}, network_raised{};
+  uint64_t network_extra{}, network_hits{}, network_missed{}, network_mask{}, network_cuts{};
+  uint64_t equiv_limit{}, equiv_patterns{}, equiv_scans{}, equiv_offered{}, equiv_kept{}, equiv_work{};
   const char* compact_in{};
   const char* compact_out{};
   buffer<uint8_t> compact_index;

@@ -33,6 +33,7 @@ struct counter_points {
   buffer<uint32_t> coordinates;
   explicit counter_points(memory_budget& m) noexcept : coordinates{m, true} {}
 
+  bool survivors(const hybrid_bank&, uint64_t& live, topology_bound_meter&, error&) const noexcept;
   bool filter(const hybrid_bank&, wide_job&, bool initial, topology_bound_meter&, error&) noexcept;
   bool load(const char* path, size_t columns, topology_bound_meter&, error&) noexcept;
   bool parse(ogi::string_view, size_t columns, topology_bound_meter&, error&) noexcept;

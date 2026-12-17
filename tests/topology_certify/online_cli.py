@@ -116,6 +116,15 @@ def run(exe, root):
     _, _, job = trial("short", cap=1000000)
     require(job["work"] < base["work"], "ignored producer limit")
 
+    _, _, limited = solve("feedback", "--paths-after", "adaptive", cap=1000000)
+    require(
+        limited["path_position"] == 0
+        and limited["path_ceiling"] == 3000000
+        and limited["work"] <= limited["allowance"] < limited["path_ceiling"],
+        limited,
+    )
+    adaptive(exe, root, data)
+
     # An untrusted summary cannot change a reserve or a checkpoint charge.
     path = folder / "RESULT.json"
     initial = path.read_bytes()
@@ -141,6 +150,74 @@ def run(exe, root):
     ):
         solve("bad" + str(i), *opts, invalid=True)
     solve("zero", cap=0, invalid=True)
+
+
+def adaptive(exe, root, data):
+    """Keep the live order and path quotes across three slice partitions."""
+    baseline = None
+    for jobs in (1, 2, 8):
+        out = root / f"adaptive{jobs}"
+        invoke(
+            [
+                exe,
+                "joint",
+                "--source",
+                data[0],
+                "--out",
+                out,
+                "--shared-grammar",
+                "--unguided",
+                "--rounds",
+                str(8 // jobs),
+                "--slice-jobs",
+                str(jobs),
+                "--paths-after",
+                "adaptive",
+                "--path-work",
+                "3000000",
+                "--proof-candidates",
+                "0",
+                "--proof-work",
+                "1000",
+            ],
+            root,
+            3,
+        )
+        summary = json.loads((out / "RESULT.json").read_text())
+        replay(exe, out, summary)
+        require(checked(data, out / "witness.pb") == 92, "adaptive endpoint")
+        trace = []
+        for folder in sorted(out.glob("search-*")):
+            for row in events(folder):
+                if row["event"] != "enrichment-job":
+                    continue
+                if row["kind"] == "paths":
+                    require(row["work"] <= row["allowance"] == row["path_ceiling"], row)
+                trace.append(
+                    tuple(
+                        row[k]
+                        for k in (
+                            "kind",
+                            "input_TOTAL",
+                            "path_position",
+                            "path_ceiling",
+                            "previous_path_gain",
+                            "work",
+                        )
+                    )
+                )
+        require(len(trace) == 8 and (baseline is None or baseline == trace), trace)
+        require(
+            [row[:-1] for row in trace[:4]]
+            == [
+                ("paths", 97, 0, 3000000, 0),
+                ("paths", 95, 0, 600000, 2),
+                ("pure", 94, 1, 3000000, 1),
+                ("paths", 94, 1, 3000000, 1),
+            ],
+            trace,
+        )
+        baseline = trace
 
 
 def regional(exe, root):
