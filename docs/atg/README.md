@@ -3,6 +3,10 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**Native two-sided reconnection and the last d10 gap** · [Results and next experiments](repairs_results.md) · [d1–d10 register](repairs_intervals.tsv) · [New d10 proof](../../../ogi-phylo-results/atg-repairs.F9LZ0XcE/release/larch3-d10-628-centers.tar.gz) · [Surviving assignments](repairs_branch.md) · [Cycles and projection edits](repairs_growth.md) · [Disjoint repetitions](repairs_triple.md) · [Branch forecasting](repairs_dual.md)
+
+**When does early repair pay?** · [Reconnections and targeted search](repairs_signal.md) · [Shared chart and endpoint labels](repairs_rights.md) · [Proof timing](repairs_panel.md) · [Longer-horizon forecasts](repairs_race.md)
+
 **d10 reaches 628 and d4 improves to 14,227** · [Results and next experiments](turns_results.md) · [d1–d10 register](turns_intervals.tsv) · [d10 proof](../../../ogi-phylo-results/atg-turns.jvVVmx1v/release/larch3-d10-628.tar.gz) · [d4 tree and proof](../../../ogi-phylo-results/atg-turns.jvVVmx1v/release/larch3-d4-11044-14227.tar.gz) · [Excluding 627](turns_branch.md) · [Projection triples](turns_triple.md) · [Square search](turns_growth.md) · [Paid constraints and spectral selection](turns_dual.md)
 
 **When to move and when to verify** · [Reconnections on both sides](turns_signal.md) · [Adaptive turns and label repair](turns_rights.md) · [New founders and proof budgets](turns_panel.md) · [Temporal forecasts](turns_race.md)

@@ -7,15 +7,30 @@ from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import NamedTuple
 
 from construct_records import encode, history, read, require, sha, tab, table
 from directed_oracle import native, parse_tree
 from preserve_ledger import bundles_integer_audit, package, response_proof, select
 from resume_records import inventory
 
-PREVIOUS = "atg-cursors.dIplKHsI"
-INTERVALS = "bba9a2e01d96d9caab902422d6c1605b8d6f62a6aa2735a3ec15f89f2e525e70"
-RECEIPTS = "92a52ecf0204265ee1fe5620b2d84c2842b30fa655a4296c647e91ebaa29bfe5"
+
+class Baseline(NamedTuple):
+    archive: str
+    intervals: str
+    receipts: str
+    table: str
+    owners: int
+
+
+ORIGINAL = Baseline(
+    archive="atg-cursors.dIplKHsI",
+    intervals="bba9a2e01d96d9caab902422d6c1605b8d6f62a6aa2735a3ec15f89f2e525e70",
+    receipts="92a52ecf0204265ee1fe5620b2d84c2842b30fa655a4296c647e91ebaa29bfe5",
+    table="cursors_intervals.tsv",
+    owners=171,
+)
+INTERVALS = ORIGINAL.intervals
 
 
 def cached(folder, pin, evidence, out, root):
@@ -75,20 +90,23 @@ def grade_tree(folder, case, spec, verify):
     return row
 
 
-def run(study, out, jobs, extra, reuse):
+def run(study, out, jobs, extra, reuse, baseline=ORIGINAL):
     root = study.parent
     binary = study / "release/install/bin/larch3"
     pin = sha(binary.read_bytes())
-    previous = root / PREVIOUS / "release/register/grade"
-    evidence = read(previous / "receipts.tsv", RECEIPTS)
-    intervals = read(previous / "intervals.tsv", INTERVALS)
+    previous = root / baseline.archive / "release/register/grade"
+    evidence = read(previous / "receipts.tsv", baseline.receipts)
+    intervals = read(previous / "intervals.tsv", baseline.intervals)
     require(
-        intervals == read(Path(__file__).with_name("cursors_intervals.tsv"), INTERVALS),
+        intervals == read(Path(__file__).with_name(baseline.table), baseline.intervals),
         "historical table",
     )
     specs = {s["case"]: s for s in tab(intervals)}
     records = tab(evidence)
-    require(len(records) == 171 and list(specs) == history.CASES, "historical coverage")
+    require(
+        len(records) == baseline.owners and list(specs) == history.CASES,
+        "historical coverage",
+    )
     (out / "logs").mkdir(parents=True)
     (out / "verify.l3").write_text(history.SCRIPT)
 
@@ -113,7 +131,7 @@ def run(study, out, jobs, extra, reuse):
         (out / "previous.tsv").read_bytes() == evidence, "historical replay changed"
     )
     old = {r["owner"]: r for r in roster}
-    require(len(old) == 171, "duplicate owner")
+    require(len(old) == baseline.owners, "duplicate owner")
     folders = [(study / key).resolve() for key in extra]
     require(
         all(p.is_relative_to(study) and p != study for p in folders),
@@ -181,8 +199,8 @@ def run(study, out, jobs, extra, reuse):
     read(binary, pin)
     return {
         "binary": pin,
-        "prior": INTERVALS,
-        "old_receipts": RECEIPTS,
+        "prior": baseline.intervals,
+        "old_receipts": baseline.receipts,
         "extra": extra,
         **({"trees": trees} if trees else {}),
         "changes": {s["case"]: s["lower"] for s in rows if s["improvement"]},
@@ -190,8 +208,8 @@ def run(study, out, jobs, extra, reuse):
     }
 
 
-if __name__ == "__main__":
-    cli = argparse.ArgumentParser(description=__doc__)
+def main(baseline=ORIGINAL, description=__doc__):
+    cli = argparse.ArgumentParser(description=description)
     cli.add_argument("study", type=Path)
     cli.add_argument("dest", type=Path)
     cli.add_argument("--jobs", type=int, default=3)
@@ -217,7 +235,12 @@ if __name__ == "__main__":
     with TemporaryDirectory(dir=out.parent) as tmp:
         target = Path(tmp) / "trial"
         result = run(
-            args.study.resolve(), target / "grade", args.jobs, keys, args.reuse
+            args.study.resolve(),
+            target / "grade",
+            args.jobs,
+            keys,
+            args.reuse,
+            baseline,
         )
         if args.check:
             require(result == meta, "replay mismatch")
@@ -225,3 +248,7 @@ if __name__ == "__main__":
             (target / "replay.json").write_bytes(encode(result))
             target.rename(out)
     print(result["changes"])
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,121 @@
+"""Issue a v6 tree with pair, triple and disjoint-center dependencies."""
+
+import argparse
+import json
+from pathlib import Path
+from unittest.mock import patch
+
+import bundles_integer as bi
+import bundles_integer_audit as auditor
+import construct_records_bank as banks
+import numpy as np
+from construct_records import encode, require
+from repairs_branch import parse
+from scipy import sparse
+
+
+def issue(a):
+    old, study, recipes, _ = bi.problem(a.root, a.parent)
+    labels = json.loads(a.prefix.with_suffix(".extra").read_bytes())
+    d = np.load(a.prefix.with_suffix(".npz"))
+    b = banks.Bank(
+        667, 375, sparse.load_npz(a.prefix.with_suffix(".csr.npz")), d["B"], {}
+    )
+    offset = len(old.rhs)
+    require(
+        len(b.rhs) == offset + len(labels)
+        and np.array_equal(old.rhs, b.rhs[:offset])
+        and (b.rows[:offset] - old.rows).nnz == 0,
+        "solution prefix",
+    )
+    tree = json.loads(a.tree.read_bytes())
+    leaves = bi.assess(b, a.goal, tree)
+    print("checked", len(leaves), flush=True)
+    ids = bi.terms(tree)
+    keep = {i for i in ids if i < offset}
+    deps = {}
+    for i in sorted(ids - keep):
+        record = labels[i - offset]
+        sets, costs, bonus = parse(record)
+        kind = "u" if len(record) == 4 else "t" if len(sets) == 3 else "r"
+        expect = np.bincount(
+            [j for support in sets for j in support], minlength=b.columns
+        )
+        require(
+            np.array_equal(expect, b.rows[i].toarray()[0])
+            and sum(costs) + bonus == b.rhs[i],
+            "inconsistent operand",
+        )
+        require(
+            len(sets) in (2, 3)
+            and len({tuple(s) for s in sets}) == len(sets)
+            and bonus > 0,
+            "repeated or invalid rank operand",
+        )
+        deps[i] = (kind, bonus, dict(zip(map(tuple, sets), costs, strict=True)))
+    work = a.root / (a.name + "-inputs")
+    bi.compact(
+        a.root, work, old, study, recipes, [[i, 1] for i in sorted(keep)], a.goal
+    )
+    meta = json.loads((work / "mapping.json").read_bytes())
+    _, items, cuts = bi.wire.parse(work / "bank.txt")
+    orig = meta["basis"]
+    slots = len(items)
+    index = {j: i if i < slots else i + len(deps) for i, j in enumerate(orig)}
+    prior = (work / "prior.txt").read_text()
+    initial = int(prior.split(" weight_rows=")[1].split()[0])
+    added = {}
+    weights = {}
+    # Each support is independently certified as one unit projection. If
+    # several claims use the same support, the strongest requested debit
+    # suffices for all of them. The native checker establishes that debit.
+    for j in sorted(deps):
+        kind, bonus, parents = deps[j]
+        used = []
+        for support, cost in parents.items():
+            weights.setdefault(support, initial + len(weights))
+            added[support] = max(added.get(support, 0), cost)
+            used.append(weights[support])
+        index[j] = len(items)
+        order = [used[0], *sorted(used[1:])] if kind == "u" else sorted(used)
+        items.append((b"", f"R {kind} {bonus} {' '.join(map(str, order))}".encode()))
+    prior = bi.rr.attach_weights(prior, added, initial)
+    standard = bi.describe
+
+    def describe(encoded):
+        if not encoded.startswith(b"R "):
+            return standard(encoded)
+        _, kind, bonus, left, right, *tail = encoded.decode().split()
+        terms = f"{left}:{right}"
+        if tail:
+            terms += f",{left}:{tail[0]}"
+        return f"kind={kind} index={bonus} n=0 d=1 terms={terms}"
+
+    with patch.object(bi, "describe", describe):
+        proof = bi.render(prior, items, cuts, tree, index, a.goal)
+    out = a.root / a.name
+    out.mkdir(exist_ok=True)
+    source = out / "source.pb"
+    receipt = out / "proof.txt"
+    receipt.write_text(proof)
+    source.write_bytes((work / "source.pb").read_bytes())
+    print("receipt", len(items), len(cuts), len(deps), len(proof), flush=True)
+    result = auditor.replay(out, a.binary)
+    (out / "replay.json").write_bytes(encode(result))
+    require(int(result["receipt"]["lower_bound"]) == a.goal + 1, "native check")
+    print("native", result["receipt"], flush=True)
+    independent = auditor.audit(source, receipt)
+    require(independent["lower"] == a.goal + 1, "arithmetic")
+    (out / "audit.json").write_bytes(encode(independent))
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("root", type=Path)
+    cli.add_argument("parent", type=Path)
+    cli.add_argument("prefix", type=Path)
+    cli.add_argument("tree", type=Path)
+    cli.add_argument("name")
+    cli.add_argument("binary", type=Path)
+    cli.add_argument("--goal", type=int, default=627)
+    issue(cli.parse_args())

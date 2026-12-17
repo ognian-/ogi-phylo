@@ -241,7 +241,11 @@ def audit(source, proof):
         elif kind == "m":
             a, b = circuit(terms, index, reps)
         elif kind in ("r", "t", "u"):
-            evaluate = {"r": projection_pair, "t": projection_triple, "u": projection_center}[kind]
+            evaluate = {
+                "r": projection_pair,
+                "t": projection_triple,
+                "u": projection_center,
+            }[kind]
             a, b = evaluate(
                 obs, ref, weights, rows["topology_certify_weight_row"], terms, index
             )

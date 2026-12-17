@@ -30,7 +30,9 @@ def package(root, dest, row, name=None):
     }
     data["verify.l3"] = history.SCRIPT.encode()
     if b" kind=u " in data["proof.txt"]:
-        extension = " and projection-pair, triple and disjoint cycle (kind=r,t,u) support"
+        extension = (
+            " and projection-pair, triple and disjoint cycle (kind=r,t,u) support"
+        )
     elif b" kind=t " in data["proof.txt"]:
         extension = " and projection-pair and triple (kind=r,t) support"
     elif b" kind=r " in data["proof.txt"]:
