@@ -348,6 +348,150 @@ buffer<uint8_t> legacy(const buffer<uint8_t>& header, const split_plan& plan, si
   return out;
 }
 
+void revalidation() {
+  memory_budget memory;
+  topology_bound_meter work{full};
+  error err{};
+  hybrid_bank old{memory}, grown{memory};
+  triangles(old, 3);
+  split_plan original{memory}, plan{memory};
+  branch_report source{memory}, r{memory};
+  source.compact = source.save_checkpoint = true;
+  CHECK(branch_boxes(old, {}, 10, memory, work, original, source, err, 6));
+  CHECK(source.proved && source.leaves >= 4);
+  const auto splits = source.nodes - source.leaves;
+  // Insert before and between old primitives and cuts. All old
+  // coefficient offsets change. New repeats use distinct divisors.
+  grown.base = old.base;
+  grown.sites = grown.columns = old.sites;
+  size_t map[9]{};
+  for (size_t i = 0; i < old.rows.size(); ++i) {
+    if (i % 3 != 2) edge(grown, 0, 1, 13 + i);
+    map[i] = grown.rows.size();
+    const auto t = old.rows[i];
+    edge(grown, old.coefficients[t.first].column, old.coefficients[t.first + 1].column, t.divisor);
+  }
+  r.compact = r.save_checkpoint = true;
+  auto run = [&](const buffer<uint8_t>& prior, size_t count = 9) {
+    r.prior = prior.data();
+    r.prior_size = prior.size();
+    r.revalidation_rows = map;
+    r.revalidation_count = count;
+    const auto before = work.used;
+    CHECK(branch_boxes(grown, {}, 10, memory, work, plan, r, err, 10));
+    CHECK(work.stop == topology_bound_stop::none && err.code == errc::none);
+    CHECK(!r.revalidation_rows && !r.revalidation_count && r.work == work.used - before);
+    if (!r.proved) {
+      CHECK(!r.lower && plan.nodes.empty());
+      return;
+    }
+    buffer<hybrid_range> box{memory, true};
+    CHECK(box.resize(grown.columns, err));
+    for (auto& range : box) range.high = 5;
+    size_t next{};
+    audit(grown, plan, box, 5, next, memory);
+    CHECK(next == plan.nodes.size());
+  };
+  // Borrowing a map alone cannot opt in.
+  run(source.checkpoint);
+  CHECK(r.ignored_history && !r.reused_leaves && !r.revalidated_leaves && r.discarded_leaves);
+  r.revalidate = true;
+  r.nodes_limit = 1;
+  run(source.checkpoint);
+  CHECK(r.proved && !r.nodes && !r.ignored_history && r.reused_splits == splits);
+  CHECK(r.revalidated_leaves == source.leaves && r.reused_leaves == source.leaves && !r.discarded_leaves);
+  CHECK(!r.checkpoint_advanced && r.checkpoint_nodes == source.nodes);
+  CHECK(plan.terms.size() == original.terms.size());
+  for (size_t i = 0; i < original.terms.size(); ++i) {
+    CHECK(plan.terms[i].row == map[original.terms[i].row]);
+    CHECK(plan.terms[i].multiplier == original.terms[i].multiplier);
+  }
+  // The new bytes stand alone, with current ordinals and identity.
+  r.prior = r.checkpoint.data();
+  r.prior_size = r.checkpoint.size();
+  r.revalidate = false;
+  CHECK(branch_boxes(grown, {}, 10, memory, work, plan, r, err, 10));
+  CHECK(r.proved && !r.nodes && !r.ignored_history && r.reused_leaves == source.leaves);
+  CHECK(!r.revalidated_leaves && !r.discarded_leaves);
+  r.revalidate = true;
+  auto& bytes = source.checkpoint;
+  // The compact wrapper strips one or two masks before dispatch.
+  bytes[88] = 14;
+  CHECK(compact_branch_checkpoint(bytes));
+  run(bytes);
+  CHECK(r.proved && r.revalidated_leaves == source.leaves);
+  bytes[88] = 10;
+  CHECK(!compact_branch_checkpoint(bytes));
+  run(bytes);
+  CHECK(!r.proved && r.ignored_history && !r.reused_splits && !r.reused_leaves);
+  bytes[88] = 2;
+  // A short, non-monotone, out-of-range or forged map grants nothing.
+  run(bytes, 8);
+  CHECK(r.ignored_history && !r.reused_leaves && r.discarded_leaves);
+  auto replace = [&](size_t row) {
+    const auto saved = map[1];
+    map[1] = row;
+    run(bytes);
+    CHECK(r.ignored_history && !r.reused_leaves && !r.revalidated_leaves && r.discarded_leaves);
+    map[1] = saved;
+  };
+  replace(SIZE_MAX);
+  replace(map[0]);
+  replace(map[0] + 1);
+  ++grown.rows[map[2]].divisor;
+  run(bytes);
+  CHECK(r.ignored_history && !r.reused_leaves && r.discarded_leaves);
+  --grown.rows[map[2]].divisor;
+
+  // A syntactically valid but weak first leaf must be resolved. Later
+  // siblings can still replay, including after a fresh split subtree.
+  auto v1 = legacy(bytes, original, original.nodes.size(), memory);
+  size_t leaf{};
+  while (leaf < original.nodes.size() && !original.nodes[leaf].count) ++leaf;
+  CHECK(leaf < original.nodes.size());
+  for (size_t j = 0; j < original.nodes[leaf].count; ++j) {
+    auto* mass = v1.data() + 88 + (leaf + 1 + j) * 16 + 8;
+    __builtin_memset(mass, 0, 8);
+    *mass = 1;
+  }
+  run(v1);
+  CHECK(r.proved && r.ignored_history && r.reused_splits == splits && r.discarded_leaves == 1);
+  CHECK(r.revalidated_leaves + 1 == source.leaves && r.nodes == 1 && r.checkpoint_advanced == 1);
+  // Replace the entire left subtree with a single forged weak leaf.
+  // Its sibling's records must wait until the fresh subtree is closed.
+  CHECK(leaf > 1);
+  constexpr size_t after_root = 88 + 16;
+  size_t end = after_root, left_leaves{};
+  for (size_t i = 1, open = 1; open; ++i) {
+    CHECK(i < original.nodes.size());
+    const auto count = original.nodes[i].count;
+    end += 16 * (1 + count);
+    left_leaves += count != 0;
+    if (count)
+      --open;
+    else
+      ++open;
+  }
+  const auto right = v1.size() - end;
+  const auto left = 16 * (1 + original.nodes[leaf].count);
+  __builtin_memmove(v1.data() + after_root, v1.data() + 88 + 16 * leaf, left);
+  __builtin_memmove(v1.data() + after_root + left, v1.data() + end, right);
+  CHECK(v1.resize(after_root + left + right, err));
+  r.nodes_limit = 127;
+  run(v1);
+  CHECK(r.proved && r.nodes > 1 && r.discarded_leaves == 1 && r.checkpoint_advanced == r.nodes);
+  CHECK(r.revalidated_leaves + left_leaves == source.leaves);
+  // Forge the larger target in the header without changing the map,
+  // SHA or masses. Recomputed exclusions cannot hide a feasible point.
+  ++bytes[16];
+  r.prior = bytes.data();
+  r.prior_size = bytes.size();
+  r.revalidation_rows = map;
+  r.revalidation_count = 9;
+  CHECK(branch_boxes(grown, {}, 11, memory, work, plan, r, err, 10));
+  CHECK(!r.proved && r.survived && r.discarded_leaves && plan.nodes.empty() && !r.lower);
+}
+
 void codec() {
   memory_budget memory;
   hybrid_bank bank{memory};
@@ -667,6 +811,7 @@ int main() {
   reserved_time();
   basis_transfer();
   shifted_cuts();
+  revalidation();
   codec();
   untrusted();
   graph_oracle();

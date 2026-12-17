@@ -90,6 +90,8 @@ src/larch3_certificate_cli.cpp	src/larch3_certificate_cli.cpp
 src/larch3_certificate_cli.hpp	src/larch3_certificate_cli.hpp
 src/larch3_certificate_improve.cpp	src/larch3_certificate_improve.cpp
 src/larch3_certificate_improve.hpp	src/larch3_certificate_improve.hpp
+src/larch3_certificate_portfolio.cpp	src/larch3_certificate_portfolio.cpp
+src/larch3_certificate_portfolio.hpp	src/larch3_certificate_portfolio.hpp
 src/larch3_discovery.hpp	src/larch3_discovery.hpp
 src/larch3_exchange_io.hpp	src/larch3_exchange_io.hpp
 src/larch3_import.cpp	src/larch3_import.cpp
@@ -239,6 +241,8 @@ src/topology_certify_complement.cpp	src/topology_certify_complement.cpp
 src/topology_certify_complement.hpp	src/topology_certify_complement.hpp
 src/topology_certify_complement_search.cpp	src/topology_certify_complement_search.cpp
 src/topology_certify_complement_search.hpp	src/topology_certify_complement_search.hpp
+src/topology_certify_compose.cpp	src/topology_certify_compose.cpp
+src/topology_certify_compose.hpp	src/topology_certify_compose.hpp
 src/topology_certify_conflict.cpp	src/topology_certify_conflict.cpp
 src/topology_certify_conflict.hpp	src/topology_certify_conflict.hpp
 src/topology_certify_conflicts.cpp	src/topology_certify_conflicts.cpp
@@ -260,6 +264,8 @@ src/topology_certify_diversity.cpp	src/topology_certify_diversity.cpp
 src/topology_certify_diversity.hpp	src/topology_certify_diversity.hpp
 src/topology_certify_growth.cpp	src/topology_certify_growth.cpp
 src/topology_certify_growth.hpp	src/topology_certify_growth.hpp
+src/topology_certify_guards.cpp	src/topology_certify_guards.cpp
+src/topology_certify_guards.hpp	src/topology_certify_guards.hpp
 src/topology_certify_hidden.cpp	src/topology_certify_hidden.cpp
 src/topology_certify_hidden.hpp	src/topology_certify_hidden.hpp
 src/topology_certify_hybrid.cpp	src/topology_certify_hybrid.cpp
@@ -407,11 +413,14 @@ tests/topology_certify/production_branch.cmake	tests/topology_certify/production
 tests/topology_certify/production_branch.cpp	tests/topology_certify/production_branch.cpp
 tests/topology_certify/production_branch_bank.cpp	tests/topology_certify/production_branch_bank.cpp
 tests/topology_certify/production_certificate.cmake	tests/topology_certify/production_certificate.cmake
+tests/topology_certify/production_compose.cpp	tests/topology_certify/production_compose.cpp
 tests/topology_certify/production_fixture.cmake	tests/topology_certify/production_fixture.cmake
 tests/topology_certify/production_growth.cpp	tests/topology_certify/production_growth.cpp
+tests/topology_certify/production_guards.cpp	tests/topology_certify/production_guards.cpp
 tests/topology_certify/production_network.cpp	tests/topology_certify/production_network.cpp
 tests/topology_certify/production_optimize.cmake	tests/topology_certify/production_optimize.cmake
 tests/topology_certify/production_panels.cpp	tests/topology_certify/production_panels.cpp
+tests/topology_certify/production_portfolio.cmake	tests/topology_certify/production_portfolio.cmake
 tests/topology_certify/production_projection.cpp	tests/topology_certify/production_projection.cpp
 tests/topology_certify/production_solve.cmake	tests/topology_certify/production_solve.cmake
 tests/topology_certify/production_transfer.cpp	tests/topology_certify/production_transfer.cpp

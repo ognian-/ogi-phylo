@@ -4,6 +4,8 @@
 #include "topology_certify_branch.hpp"
 #include "topology_certify_branch_bank.hpp"
 #include "topology_certify_transfer.hpp"
+#include "topology_certify_compose.hpp"
+#include "topology_certify_guards.hpp"
 #include "topology_certify_complement_search.hpp"
 #include "topology_certify_discovery_state.hpp"
 #include "topology_certify_recover.hpp"
@@ -930,7 +932,8 @@ struct search {
     return shift(rows.selection, n, delta, work, err) && shift(best, n, delta, work, err);
   }
 
-  bool transfer(const claim& old, const hybrid_repack& opt, wide_recipe& batch) noexcept {
+  bool transfer(const claim& old, const hybrid_repack& opt, wide_recipe& batch,
+                transfer_session* session = nullptr, uint64_t cap = 512) noexcept {
     auto& run = *job.automatic;
     auto& audit = run.details;
     if (!run.options.donor) return true;
@@ -940,19 +943,101 @@ struct search {
     local.deadline_ns = work.deadline_ns;
     error reason{};
     transfer_report report{};
-    const auto ok = transfer_projections(input, old, run.options.donor, weights, opt, 512,
-                                         memory, local, batch, report, reason);
+    const auto ok = transfer_projections(input, old, run.options.donor, weights, opt, cap,
+                                         memory, local, batch, report, reason, session);
     work.used += local.used;
-    audit.donor_work = local.used;
-    audit.donor_supports = report.supports;
-    audit.donor_proposed = report.proposed;
-    audit.donor_violated = report.violated;
+    audit.donor_work += local.used;
+    if (report.supports) audit.donor_supports = report.supports;
+    audit.donor_proposed += report.proposed;
+    audit.donor_violated += report.violated;
+    audit.donor_cached += report.reused;
     audit.donor_status = ok ? (report.truncated ? "partial" : "priced") :
         local.stop != topology_bound_stop::none || reason.code == errc::resource_limit ? "limited" : "rejected";
     // Donors are optional. A failed parse must not lose the recipient's
     // checked proof or feed even a partial row to the packing.
     if (!ok) batch = wide_recipe{memory};
     return work.take(0);
+  }
+
+  bool guards(const hybrid_repack& opt, uint64_t pass) noexcept {
+    auto& run = *job.automatic;
+    if (!run.options.guards) return true;
+    auto& audit = run.details;
+    buffer<double> point{memory, true};
+    const bool full = points.full && points.viable;
+    if (full && !challenger(pass, point)) return false;
+    if (full) ++audit.guard_points;
+    const auto& prices = full ? point : opt.dual;
+    auto lease = (work.limit - work.used) / 10;
+    if (lease > 128'000'000) lease = 128'000'000;
+    topology_bound_meter local{lease};
+    local.cancellation = work.cancellation;
+    local.deadline_ns = work.deadline_ns;
+    wide_recipe batch{memory};
+    guard_report report{};
+    error reason{};
+    const auto ok = discover_guards(input, prices.data(), prices.size(), pass, 128, memory, local,
+                                    batch, report, reason, job.guard_counts.empty() ? nullptr :
+                                    job.guard_counts.data(), true);
+    work.used += local.used;
+    audit.guard_work += local.used;
+    if (!work.take(0)) return false;
+    if (!ok) {
+      if (local.stop == topology_bound_stop::work_limit || reason.code == errc::resource_limit) {
+        ++audit.guard_truncated;
+        return true;
+      }
+      err = reason;
+      return false;
+    }
+    audit.guard_splits += report.guards;
+    audit.guard_cores += report.cores;
+    audit.guard_hits += report.hits;
+    audit.guard_offered += report.offered;
+    audit.guard_states += report.states;
+    audit.guard_truncated += report.truncated;
+    audit.guard_anchors += report.anchors;
+    audit.guard_pairs += report.priority_pairs;
+    return merge(batch.primitives, batch.labels, hybrid_kind::diversity, audit.guard_added, true);
+  }
+
+  bool compose(const hybrid_repack& opt, uint64_t pass, compose_mode mode,
+               wide_recipe& batch, uint64_t lease) noexcept {
+    auto& details = job.automatic->details;
+    auto& audit = mode == compose_mode::unions ? details.composed : details.anchor;
+    if (lease < 10'000'000) {
+      ++audit.limited;
+      return true;
+    }
+    topology_bound_meter local{lease};
+    local.cancellation = work.cancellation;
+    local.deadline_ns = work.deadline_ns;
+    compose_report report{};
+    error reason{};
+    const auto ok = compose_growth(input, opt.dual.data(), opt.dual.size(), weights, rows, pass,
+                                   {mode, 120000, 128, pass + 1}, memory, local, batch, report, reason);
+    work.used += local.used;
+    audit.work += local.used;
+    audit.scanned += report.scanned;
+    audit.refined += report.refined;
+    audit.triples += report.triples;
+    audit.sixes += report.sixes;
+    audit.negative += report.negative;
+    audit.offered += report.offered;
+    if (!work.take(0)) return false;
+    if (ok) return true;
+    batch = wide_recipe{memory};
+    if (local.stop == topology_bound_stop::work_limit || reason.code == errc::resource_limit) {
+      ++audit.limited;
+      return true;
+    }
+    err = reason;
+    return false;
+  }
+
+  uint64_t compose_lease() const noexcept {
+    const auto share = (work.limit - work.used) / 12;
+    return share > 220'000'000 ? 220'000'000 : share;
   }
 
   bool focus(const hybrid_repack& opt, uint64_t pass, wide_recipe& batch) noexcept {
@@ -1038,6 +1123,10 @@ struct search {
         !discover_growth(input, opt.dual.data(), opt.dual.size(), job.growth_scans, widths[pass % 7],
                          192, pass + 1, memory, work, extensions, growth, err, true) ||
         !focus(opt, pass, targeted) || !transfer(old, opt, imported)) return false;
+    wide_recipe unions{memory}, anchor{memory};
+    const auto lease = compose_lease();
+    if (broad && (!compose(opt, pass, compose_mode::unions, unions, lease) ||
+                  !compose(opt, pass, compose_mode::single_anchor, anchor, lease))) return false;
     // The network generator appends in place. All other generators have
     // already finished and have yet to append a single row.
     if (!price_networks(opt, pass)) return false;
@@ -1061,6 +1150,7 @@ struct search {
     };
     if (!append_family(pairs, gen::wedges) || !append_family(direct, gen::exchange) ||
         !append_family(extensions, gen::growth) || !append_family(targeted, gen::targeted) ||
+        (broad && (!append_family(unions, gen::compose) || !append_family(anchor, gen::anchor))) ||
         (run.options.donor && !append_family(imported, gen::transfer)) ||
         !shift(rows.selection, last, rows.primitives.size() - last, work, err) ||
         !extend_bank(bank, n)) return false;
@@ -1086,12 +1176,21 @@ struct search {
     if (broad && !structural && (full || stale || pass % 2 == 0) && !price_networks(opt, pass))
       return false;
     if (broad && !structural && (full || pass % 3 == 1) && !wedges(opt, pass)) return false;
+    if (!guards(opt, pass)) return false;
     auto& run = *job.automatic;
-    if (run.options.donor && pass == start_pass) {
+    if (run.options.donor && run.options.donor_batch == UINT64_MAX && pass == start_pass) {
       wide_recipe batch{memory};
       if (!transfer(old, opt, batch) ||
           !merge(batch.primitives, batch.labels, hybrid_kind::diversity, run.details.donor_added, true) ||
           !merge(batch.primitives, batch.labels, hybrid_kind::shape, run.details.donor_added)) return false;
+    }
+    if (run.options.composition != composition_policy::off && broad) {
+      const auto grouped = run.options.composition == composition_policy::unions;
+      auto& stats = grouped ? run.details.composed : run.details.anchor;
+      wide_recipe batch{memory};
+      if (!compose(opt, pass, grouped ? compose_mode::unions : compose_mode::single_anchor, batch,
+                   compose_lease()) ||
+          !merge(batch.primitives, batch.labels, hybrid_kind::diversity, stats.added, true)) return false;
     }
     if (run.options.targeted && broad) {
       wide_recipe batch{memory};
@@ -1179,6 +1278,7 @@ struct search {
           (policy == branch_bank_policy::compact ||
            (policy == branch_bank_policy::adaptive && (was_compact != saturated)));
       report.compact = use_compact;
+      report.revalidate = use_compact && run.options.revalidate;
       auto& details = run.details;
       details.adaptive_switch |= policy == branch_bank_policy::adaptive && saturated && !run.interrupted_round;
       details.compact_branch |= use_compact;
@@ -1191,6 +1291,8 @@ struct search {
       details.branch_rows = use_compact ? subset.rows : bank.rows.size();
       details.branch_neighbors += subset.neighbors;
       details.branch_dependencies += subset.dependencies;
+      details.revalidated_leaves += report.revalidated_leaves;
+      details.discarded_leaves += report.discarded_leaves;
       details.branch_recalled += subset.recalled;
       details.branch_violations += subset.violated;
       details.branch_repairs += subset.repairs;
@@ -1226,6 +1328,7 @@ struct search {
       if (attempt + 1 == attempts) break;
       if (!complement(opt, pass) ||
           (broad && !structural && !price_networks(opt, pass)) ||
+          !guards(opt, pass) ||
           !separate(bank, opt, pass) || !grow(opt)) return false;
       if (rows.primitives.size() == n && rows.cuts.size() == cuts) break;
       if (!extend_bank(bank, n) ||
@@ -1243,7 +1346,8 @@ struct search {
   // moves, and the pricing slate and active mask can be replaced in place.
   // Keep those small pieces until the new bank has completed exact intake.
   bool leased_round(const frame& proof, const claim& old, hybrid_bank& bank, hybrid_repack& opt,
-                    uint64_t pass, uint64_t stale) noexcept {
+                    uint64_t pass, uint64_t stale, transfer_session* donor = nullptr,
+                    uint64_t batch_size = 0) noexcept {
     auto& run = *job.automatic;
     const auto n = rows.primitives.size(), cuts = rows.cuts.size();
     const auto labels = rows.labels.size(), inputs = rows.inputs.size(), cells = bank.coefficients.size();
@@ -1266,21 +1370,37 @@ struct search {
       for (size_t i = 0; i < cuts; ++i) suffix[i] = bank.rows[n + i];
       for (size_t i = 0; i < active.size(); ++i) active[i] = keep[i];
     }
+    const auto prior_added = run.details.donor_added;
     const auto cap = work.limit, end = work.deadline_ns;
     work.limit -= run.reserved_work;
     work.deadline_ns -= run.reserved_ns;
     const auto execute = [&]() noexcept {
-      if (!work.take(0) || !automatic_round(old, bank, opt, pass, stale)) return false;
+      if (!work.take(0)) return false;
+      if (donor) {
+        wide_recipe batch{memory};
+        auto& added = run.details.donor_added;
+        if (!transfer(old, opt, batch, donor, batch_size) ||
+            !merge(batch.primitives, batch.labels, hybrid_kind::diversity, added, true) ||
+            !merge(batch.primitives, batch.labels, hybrid_kind::shape, added)) return false;
+      } else if (!automatic_round(old, bank, opt, pass, stale)) return false;
       if (n == rows.primitives.size() && cuts == rows.cuts.size()) return true;
       if (!extend_bank(bank, n)) return false;
       opt = hybrid_repack{memory};
       if (!refit(bank, opt) || !remember(proof, old)) return false;
-      return !points.full || !points.viable || points.filter(bank, job, false, work, err);
+      if (points.full && points.viable && !points.filter(bank, job, false, work, err)) return false;
+      if (donor) {
+        if (!work.take(rows.selection.size())) return false;
+        for (const auto& k : rows.selection)
+          if (k.row >= n && k.row < rows.primitives.size() && k.weight.numerator)
+            ++run.details.donor_paid;
+      }
+      return true;
     };
     const auto ok = execute();
     work.limit = cap;
     work.deadline_ns = end;
     if (ok) return true;
+    run.details.donor_added = prior_added;
     if (!(run.reserved_ns && work.stop == topology_bound_stop::deadline) &&
         !(run.reserved_work && work.stop == topology_bound_stop::work_limit)) return false;
     // A private time or work limit is recoverable. All spent work remains
@@ -1308,6 +1428,45 @@ struct search {
     points = counter_points{memory};
     history = spread_bank{memory};
     run.interrupted_round = true;
+    return true;
+  }
+
+  // Give each donor batch its own refit without moving the regular
+  // generation cursor. Only completed rounds can inform the next bid.
+  bool donor_rounds(const frame& proof, const claim& old, hybrid_bank& bank, hybrid_repack& opt,
+                    uint64_t reserve) noexcept {
+    auto& run = *job.automatic;
+    auto& audit = run.details;
+    const auto request = run.options.donor_batch;
+    if (!run.options.donor || request == UINT64_MAX) return true;
+    audit.donor_batch = request;
+    transfer_session session{memory};
+    session.bind(rows);
+    const auto initial = work.limit - work.used;
+    while ((!old.have_upper || lower < old.upper) && work.limit - work.used > reserve) {
+      const auto remaining = work.limit - work.used - reserve;
+      if (audit.donor_batches && remaining < (initial - reserve) / 2) break;
+      const auto size = session.next(request, remaining);
+      if (!size) break;
+      const auto start = work.used, n = rows.primitives.size(), prev = lower;
+      const auto prior_n = job.pack_n, prior_d = job.pack_d;
+      const auto prior_paid = audit.donor_paid;
+      ++audit.donor_batches;
+      const auto ok = leased_round(proof, old, bank, opt, start_pass, stale_start, &session, size);
+      const auto complete = ok && !run.interrupted_round && rows.primitives.size() > n;
+      const auto saved = !complete || snapshot(old, bank, start_pass, stale_start, true);
+      audit.donor_refit_work += work.used - start;
+      if (!ok || !saved) return false;
+      if (!complete) break;
+      const auto paid = audit.donor_paid - prior_paid;
+      if (!audit.donor_refits++) {
+        audit.donor_first_work = work.used;
+        audit.donor_first_lower = lower;
+      }
+      audit.donor_last_lower = lower;
+      session.observe(rows.primitives.size() - n, paid, work.used - start, prev, lower,
+                      prior_n, prior_d, job.pack_n, job.pack_d);
+    }
     return true;
   }
 
@@ -1389,11 +1548,12 @@ struct search {
     job.mod_passes = job.parity_passes = 16;
     job.mod_limit = deep ? 64 : 24;
     job.parity_limit = deep ? 24 : 8;
+    if (!donor_rounds(proof, old, bank, opt, reserve)) return false;
     uint64_t stale{stale_start}, cost{}, last_n = job.pack_n, last_d = job.pack_d;
     uint64_t previous_ns{};
     // Spend more rounds while the *fractional* charge is rising. A flat
     // integer floor can hide productive steps near the next ceiling.
-    for (; run.passes < 64 && stale < 6; ++run.passes) {
+    for (; !run.interrupted_round && run.passes < 64 && stale < 6; ++run.passes) {
       if (old.have_upper && lower >= old.upper) return true;
       const auto before = work.used;
       if (work.limit - before <= reserve || work.limit - before - reserve < cost) break;
@@ -1410,6 +1570,10 @@ struct search {
         ++stale;
       }
       if (!snapshot(old, bank, start_pass + run.passes + 1, stale, true)) return false;
+      if (!run.passes) {
+        run.details.first_round_work = work.used;
+        run.details.first_round_lower = lower;
+      }
       cost = work.used - before;
       const auto ended = clock_ns();
       if (ended > began) previous_ns = ended - began;

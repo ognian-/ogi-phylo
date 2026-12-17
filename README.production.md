@@ -164,6 +164,23 @@ is early for 128 to 1,024 leaves, at least 1,536 active sites, at least
 Outside that range both short schedules fall back to classic.
 `starter_policy` records the request, or `automatic`, `plan` or `resume`.
 
+For a fresh automatic search, `--portfolio` tries classic, early and
+challenger in one process. It gives each up to one fifth of the production
+work, verification work and time. The best checked opening continues with
+the remaining allowances and a donor selected from the other openings.
+The highest lower bound wins. Ties favor a tighter checked upper bound,
+then gain per work and the last fractional packing. A failed stage
+consumes its full work allowances.
+Only the selected directory is published. Inspect `portfolio` for the
+opening scores, per-stage work and selected paths through the search.
+Use a generous budget on large inputs, for example
+
+~~~sh
+build/larch3 certify --source tree.pb --out portfolio --portfolio \
+  --work 150000000000 --verify-work 120000000000 --memory-mib 4096 --seconds 1200
+build/larch3 verify --certificate portfolio --seconds 600 --verify-work 120000000000
+~~~
+
 On resume, use `--donor OTHER_DIR` to try supports from another partition
 on the same observations and reference. The first pricing round reads
 only `OTHER_DIR/proof.txt` (up to 64 MiB), checks the frame and identity,
@@ -173,12 +190,33 @@ Inspect `discovery.donor_status` (`unused`, `rejected`, `limited`, `partial`
 or `priced`), `donor_added` and `donor_work`. Donor proposals may be
 skipped or redundant. Allow at least one pricing round for this option.
 
+For a separate refit, add `--donor-batch 32|128|512|adaptive`. The fixed
+values cap a single batch. Adaptive starts with 32 proposals and reprices
+the remaining supports between refits. It considers work, progress and
+the number of new rows receiving positive weight. It stops early to
+leave room for ordinary separation. This is the portfolio continuation
+policy. Without a batch option, donor proposals join the first ordinary
+round. Inspect `donor_refits`, `donor_paid`, `donor_first_lower` and
+`first_round_lower` to distinguish the first donor fit from the next
+ordinary round. A zero work counter means that stage did not finish.
+
+On broad inputs `--compose unions` joins triples with other triples and
+six-site groups, then tries a one-site exchange. Use `--compose anchor`
+for a single-site growth comparison. `--guards` searches for a compatible
+family of zero-priced binary sites around one or two other sites. When
+a checked literal tree is available, the difference between its site
+costs and the relaxation helps prioritize pairs. These searches only
+suggest new projections. Check `compose_*`, `anchor_*` and `guard_*` for
+work, proposals and additions.
+
 With `--targeted`, broad searches also explore the neighborhoods of
 paid projections at widths four, six and nine and try additional panels
 of five to seven tips. The `focus_*` and `panel_*` counters report the
 work and additions. For a diagnostic run, `--attribute` stops after
 the first fit and a comparison of projection generators at its prices.
-This comparison includes targeted projections and any requested donor.
+This comparison includes targeted projections, both composition strategies
+on broad inputs and any requested donor. Omit `--guards`, `--compose`,
+`--donor-batch`, `--portfolio` and `--revalidate` in this mode.
 It holds the active bank fixed, counts shared offers and refits with all
 new projections and with each family omitted. New tip panels and cuts
 are outside this comparison. Check `attribution.complete` and each fit's
@@ -211,6 +249,13 @@ the final proof in the ordinary certificate format. Inspect
 `checkpoint_nodes`, `checkpoint_bytes`, `checkpoint_advanced`,
 `checkpoint_saturated`, `branch_switched` and `branch_repairs` for progress.
 The compressed log can resume an older uncompressed log.
+
+Add `--revalidate` for adaptive or compact branching to reuse leaf
+payments across changes to the retained rows. The solver checks the
+previous matrix against the new one and recomputes each mapped payment.
+A payment that falls short reopens its box. The counts
+`revalidated_leaves` and `discarded_leaves` can include visits to the
+same box after successive repairs. The proof remains self-contained.
 
 For an open solution, use the directory named by `lower_owner` under the
 solution as the first certificate to continue. Supply the newest directory

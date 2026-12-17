@@ -68,6 +68,8 @@ bool improve_certificate(const certificate_options& staged, const topology_recei
     automatic.next_state = staged.next_state;
     automatic.branch_percent = staged.branch_percent;
     automatic.options = staged.campaign;
+    if (staged.campaign.donor_batch != UINT64_MAX)
+      automatic.details.donor_batch = staged.campaign.donor_batch;
     automatic.details.diagnostic = staged.campaign.attribute;
     wide_job job{memory};
     job.automatic = &automatic;

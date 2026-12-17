@@ -1,4 +1,5 @@
 #include "../../src/topology_certify_attribution.hpp"
+#include "../../src/topology_certify_active.hpp"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -105,8 +106,83 @@ void shared_and_stronger() {
   CHECK(t.run(tags) && charge(r.all, 48));
   CHECK(t.run(tags, 1));
   CHECK(!r.complete && r.base.limited && r.all.limited && !r.all.available);
-  for (const auto& f : r.family) CHECK(f.without.limited && f.without.work <= 1);
+  for (size_t j = 0; j < 6; ++j)
+    CHECK(r.family[j].without.limited && r.family[j].without.work <= 1);
+  CHECK(!r.family[6].without.work && !r.family[7].without.work);
   CHECK(t.work.used <= t.work.limit && t.memory.current() == bytes);
+}
+
+void compose_and_anchor() {
+  fixture t;
+  t.old = 4;
+  t.cuts = 1;
+  t.pair(0, 1, 1);
+  t.pair(2, 3, 9); // Active 9/4.
+  t.bank.coefficients[2].value = t.bank.coefficients[3].value = 4;
+  t.bank.rows[1].divisor = 4;
+  t.pair(4, 5, 1);
+  t.pair(1, 0, 1); // Equal, dormant. The active row wins the tie.
+  t.pair(3, 2, 5); // Dormant 5/2, same floor as 9/4, moves past additions.
+  t.bank.coefficients[8].value = t.bank.coefficients[9].value = 2;
+  t.bank.rows[4].divisor = 2;
+  CHECK(t.keep.resize(5, t.err));
+  t.keep[0] = t.keep[1] = t.keep[2] = 1;
+  CHECK(repack_active(t.bank, t.memory, t.work, t.frozen, t.err, {}, 256, true, nullptr,
+                      &t.carry, t.old, true, t.keep));
+  CHECK(t.frozen.available && t.frozen.converged && t.frozen.packing.numerator * 4 ==
+        177 * t.frozen.packing.denominator);
+  const auto cut = t.bank.rows[4];
+  t.bank.rows.pop();
+  t.pair(0, 1, 1); // Active old duplicate.
+  t.pair(2, 3, 2); // Old, dominated.
+  t.pair(4, 5, 3); // Unique to compose at the strongest debit.
+  t.pair(5, 4, 2); // Survives omitting compose.
+  t.pair(6, 7, 2); // Tied across two ordinals.
+  t.pair(7, 6, 2);
+  t.pair(8, 9, 1); // Both nominate the same ordinal.
+  t.n = t.bank.rows.size();
+  CHECK(t.bank.rows.push(cut, t.err));
+  t.pair(6, 7, 9); // Dependent new cut, excluded in all comparisons.
+  const attribution_range tags[]{
+      {4, 5, family::anchor}, {5, 7, family::compose}, {7, 8, family::anchor},
+      {8, 9, family::compose}, {9, 11, family::anchor}, {10, 11, family::compose}};
+  const auto bytes = t.memory.current();
+  CHECK(t.run(tags));
+  const auto& r = t.report;
+  CHECK(r.complete && r.families == 192 && r.reactivated == 1);
+  CHECK(r.unique == 3 && r.shared == 2 && r.paid == 3);
+  CHECK(charge(r.base, 89, 2) && charge(r.all, 99, 2));
+  const auto& c = r.family[6];
+  const auto& a = r.family[7];
+  CHECK(c.offered == 4 && c.unique == 1 && c.shared == 2 && c.paid == 1 && c.paid_shared == 2);
+  CHECK(a.offered == 4 && a.unique == 0 && a.shared == 2 && !a.paid && a.paid_shared == 2);
+  CHECK(charge(c.without, 97, 2) && charge(a.without, 99, 2));
+  CHECK(t.memory.current() == bytes && !t.keep[3] && !t.keep[4] && !t.carry.restores);
+  t.keep[4] = 1;
+  CHECK(t.run(tags) && !r.reactivated && charge(r.base, 89, 2) && charge(r.all, 99, 2));
+}
+
+void all_generators() {
+  fixture t;
+  t.pair(0, 1, 1);
+  t.start();
+  t.pair(1, 2, 1);
+  t.pair(0, 2, 1);
+  t.n = 3;
+  const attribution_range tags[]{
+      {1, 1, family::network}, {1, 1, family::wedges}, {1, 1, family::exchange},
+      {1, 1, family::growth}, {1, 1, family::targeted}, {1, 1, family::transfer},
+      {1, 2, family::compose}, {2, 3, family::anchor}};
+  CHECK(t.run(tags));
+  const auto& r = t.report;
+  CHECK(r.complete && r.families == 255 && !r.reactivated && r.paid == 2);
+  CHECK(charge(r.base, 41) && charge(r.all, 83, 2));
+  for (size_t i = 0; i < 6; ++i) CHECK(charge(r.family[i].without, 83, 2));
+  CHECK(charge(r.family[6].without, 41) && charge(r.family[7].without, 41));
+  const auto start = t.work.used;
+  CHECK(t.run(tags, 1) && !r.complete && r.work == t.work.used - start);
+  CHECK(r.base.limited && r.all.limited);
+  for (const auto& f : r.family) CHECK(f.without.limited && f.without.work <= 1);
 }
 
 void interaction() {
@@ -169,6 +245,8 @@ void invalid_and_exhaustion() {
 
 int main() {
   shared_and_stronger();
+  compose_and_anchor();
+  all_generators();
   interaction();
   scaled_prior();
   invalid_and_exhaustion();

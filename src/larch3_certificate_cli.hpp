@@ -2,6 +2,7 @@
 
 #include "topology_certify_verify.hpp"
 #include "topology_certify_campaign.hpp"
+#include "larch3_certificate_portfolio.hpp"
 #include <larch3/topology_certify.hpp>
 #include <ogi/io/byte_sink.hpp>
 
@@ -29,6 +30,7 @@ struct certificate_options {
   const char *source{}, *out{}, *witness{}, *plan{}, *proof{};
   uint64_t work{12'000'000'000ULL}, verify_work{24'000'000'000ULL}, memory_mib{1024}, seconds{60};
   bool improve{true};
+  bool portfolio{};
   topology_site_prices* prices{};
   // For continuation, set resume to the old receipt directory and out
   // to a fresh destination. Input files are taken from the old bundle.
@@ -51,6 +53,7 @@ struct certificate_result {
   bool improved{};
   const char* improvement_status{"skipped"};
   certificate_improvement_report discovery{};
+  certificate_portfolio_report portfolio{};
   char observations_sha256[65]{}, reference_sha256[65]{};
   char prior_proof_sha256[65]{};
 };

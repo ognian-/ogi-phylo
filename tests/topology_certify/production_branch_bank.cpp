@@ -199,6 +199,114 @@ void triangles() {
   run();
   CHECK(stats.dependencies == 3 && stats.rows == 7 && !report.seeded);
   replay();
+
+  // Interrupt after proving the cut leaf and before emission. Insert
+  // another primitive before the cut and recover the same leaf against
+  // the grown full bank with no new LP, even across a mask byte boundary.
+  report.revalidate = true;
+  report.checkpoint_limit = 256;
+  run();
+  report.work_limit = report.work - 1;
+  run();
+  CHECK(report.limited && report.checkpoint_leaves && compact_branch_checkpoint(report.checkpoint));
+  CHECK(report.checkpoint[88] & 4);
+  add(4, 6);
+  CHECK(build_hybrid_rows(input, structure.bank, weights.proof.bank, rows.primitives.data(),
+                          rows.primitives.size(), rows.labels.data(), rows.labels.size(), memory, work,
+                          bank, err));
+  CHECK(append_hybrid_cut(bank, rows.inputs.data(), 3, 2, memory, work, err));
+  rows.selection[3].row = 8;
+  report.work_limit = 100'000'000;
+  report.prior = report.checkpoint.data();
+  report.prior_size = report.checkpoint.size();
+  run(9, bank.rows.size());
+  CHECK(!report.nodes && report.revalidated_leaves && !report.ignored_history);
+  replay();
+}
+
+
+// Columns 1..5 have the split types A,B,C,C,A. The first four paid
+// pairs admit a two-site cover, reached only after excluding one box.
+// Three omitted pairs force another unit of integral cost. Their rows
+// precede the old rows so the leaf cannot reuse its original ordinals.
+void repaired_prefix() {
+  const topology_bound_deviation a[]{{0, 2}, {1, 2}}, b[]{{0, 2}, {2, 2}}, c[]{{1, 2}, {2, 2}};
+  const topology_bound_column cols[]{{a, 2, 1}, {b, 2, 1}, {c, 2, 1}, {c, 2, 1}, {a, 2, 1}};
+  const topology_bound_input input{cols, 5, 4};
+  memory_budget memory{1 << 26};
+  topology_bound_meter work{100'000'000};
+  error err{};
+  structural_check structure{memory};
+  weighted_check weights{memory};
+  structure.complete = weights.complete = true;
+  wide_recipe rows{memory};
+  const unsigned pairs[][2]{{2,3}, {2,5}, {3,5}, {1,2}, {1,3}, {1,4}, {2,4}};
+  for (const auto& pair : pairs) {
+    CHECK(rows.primitives.push({hybrid_kind::shape, 4, rows.labels.size(), 6}, err));
+    for (size_t t = 0; t < 4; ++t) CHECK(rows.labels.push({0, t}, err));
+    for (auto j : pair) CHECK(rows.labels.push({j, 1}, err));
+  }
+  for (size_t i = 3; i < 7; ++i) CHECK(rows.selection.push({i, {1, 3}}, err));
+  hybrid_bank bank{memory};
+  CHECK(build_hybrid_rows(input, structure.bank, weights.proof.bank, rows.primitives.data(),
+                          rows.primitives.size(), rows.labels.data(), rows.labels.size(), memory, work,
+                          bank, err));
+  frame start{memory};
+  claim old{};
+  old.version = 3;
+  old.have_lower = true;
+  old.lower = 7;
+  old.base = 5;
+  start.counts[size_t(row_kind::structure)][0] = 1;
+  CHECK(start.header.parse("work=1 distinct_floor=5", 0, work, err));
+  hybrid_repack fit{memory};
+  branch_bank_report stats{};
+  branch_report report{memory};
+  report.revalidate = true;
+  auto run = [&] {
+    const auto before = work.used;
+    CHECK(compact_branch_hybrid(start, old, rows, bank, 0, fit, 7, 0, memory, work, report, stats, err));
+    CHECK(report.work == work.used - before && report.work <= report.work_limit);
+    CHECK(report.revalidate && !report.revalidation_rows && !report.revalidation_count);
+    CHECK(!report.survived);
+    if (!report.proved) return;
+    frame checked{memory};
+    const string_view bytes{reinterpret_cast<const char*>(report.candidate.data()), report.candidate.size()};
+    CHECK(checked.read(bytes, "S", memory, work, err));
+    bool complete{};
+    uint64_t lower{};
+    CHECK(check_hybrid(checked, input, structure, weights, memory, work, lower, complete, err, nullptr));
+    CHECK(complete && lower == 8);
+  };
+  run();
+  CHECK(report.proved && stats.repairs && report.revalidated_leaves && report.checkpoint.empty());
+  report.nodes_limit = 3;
+  report.save_checkpoint = true;
+  // The repair spends the last node. Leave space only for the split
+  // and the two masks. The retained prefix must still report saturation.
+  const auto cap = report.checkpoint_limit;
+  report.checkpoint_limit = 89 + 2 + 18;
+  run();
+  CHECK(report.limited && stats.repairs && !report.proved);
+  CHECK(report.checkpoint_nodes == 1 && !report.checkpoint_leaves && report.checkpoint_advanced == 1);
+  CHECK(report.checkpoint_saturated && report.checkpoint_truncated &&
+        saturated_branch_checkpoint(report.checkpoint));
+  CHECK(report.checkpoint_bytes == report.checkpoint.size() &&
+        report.checkpoint_bytes == report.checkpoint_limit);
+  report.checkpoint_limit = cap;
+  run();
+  CHECK(report.limited && stats.repairs && !report.proved && report.checkpoint.size() > 107);
+  CHECK(report.checkpoint_nodes == 2 && report.checkpoint_leaves == 1 && report.checkpoint_advanced == 2);
+  CHECK(!report.checkpoint_saturated && !report.checkpoint_truncated &&
+        report.checkpoint_bytes == report.checkpoint.size());
+  CHECK((report.checkpoint[88] & 14) == 14);
+  const auto size = report.checkpoint.size();
+  CHECK(report.checkpoint[size - 18] == 120 && report.checkpoint[size - 17] != 120);
+  report.prior = report.checkpoint.data();
+  report.prior_size = size;
+  report.nodes_limit = 127;
+  run();
+  CHECK(report.proved && report.revalidated_leaves && stats.recalled);
 }
 
 // A prepaid operand and two virtual projections meet in a triple.
@@ -260,5 +368,6 @@ void virtual_operands() {
 int main() {
   triangles();
   virtual_operands();
+  repaired_prefix();
   return 0;
 }

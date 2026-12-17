@@ -34,7 +34,7 @@ struct decision {
 // A private checkpoint is just a prefix of the preorder traversal. A
 // missing record denotes the next open box. Reconstruct the path from
 // the root, never from saved ranges, simplex state or claimed endpoints.
-// The bank may have grown by appending rows after the previous run.
+// The bank may have grown by appending rows or by enlarging a subset.
 struct history {
   const hybrid_bank& bank;
   topology_bound_meter& work;
@@ -48,10 +48,10 @@ struct history {
   // The integer multipliers at the fixed 1e9 scale are lossless.
   static constexpr uint64_t legacy = 0x313030584f42334cULL, magic = 0x323030584f42334cULL;
   static constexpr size_t flags = 7 * 8 + 32, header_size = flags + 1;
-  static constexpr uint8_t saturated = 1, compact_bank = 2, row_mask = 4;
+  static constexpr uint8_t saturated = 1, compact_bank = 2, row_mask = 4, prior_mask = 8;
   static bool valid_tags(uint8_t tags) noexcept {
-    return tags <= (saturated | compact_bank | row_mask) &&
-           (!(tags & row_mask) || (tags & compact_bank));
+    return tags <= (saturated | compact_bank | row_mask | prior_mask) &&
+           (!(tags & row_mask) || (tags & compact_bank)) && (!(tags & prior_mask) || (tags & row_mask));
   }
   size_t primitives;
   uint64_t budget;
@@ -64,6 +64,11 @@ struct history {
     report.ignored_history = 1;
     offset = 0;
     return true;
+  }
+
+  bool bad_leaf() noexcept {
+    ++report.discarded_leaves;
+    return discard();
   }
 
   static void put(uint8_t*& p, uint64_t value) noexcept {
@@ -132,19 +137,31 @@ struct history {
     const auto version = read();
     packed = version == magic;
     if (packed && !work.take()) return false;
-    // The compact controller has already stripped its optional row mask.
-    // A full-bank restart must never interpret that trailer as records.
+    // The compact controller has already stripped its optional row
+    // masks. A full-bank restart must never read a trailer as records.
     if ((!packed && (version != legacy || (report.prior_size - flags) % 16)) ||
         (packed && (report.prior_size <= header_size || !valid_tags(report.prior[flags]) ||
                     ((report.prior[flags] & row_mask) && !report.compact))) ||
         read() != bank.base || read() != budget || read() != bank.sites)
       return discard();
     const auto cols = read(), rows = read(), old = read();
-    // A changed bank can still suggest legal splits. Its leaf terms
-    // are ineligible unless the original row prefix matches exactly.
+    // A changed bank can still suggest legal splits. Leaf terms require
+    // the original matrix as an exact prefix or ordered submatrix.
     bool match = cols >= bank.sites && cols <= bank.columns && rows && old <= rows && old <= primitives &&
                  rows - old <= bank.rows.size() - primitives;
-    const bank_prefix view{size_t(rows), size_t(cols), size_t(old), match ? primitives - size_t(old) : 0};
+    bank_prefix view{size_t(rows), size_t(cols), size_t(old), match ? primitives - size_t(old) : 0};
+    if (match && report.revalidate && (report.revalidation_count || report.revalidation_rows)) {
+      view.selected = report.revalidation_rows;
+      match = view.selected && report.revalidation_count == rows;
+      // Check even the identity case. A permutation must never bypass
+      // the hash shortcut for a bank with unchanged dimensions.
+      for (size_t i = 0; match && i < view.rows; ++i) {
+        if (!work.take()) return false;
+        const auto row = view.selected[i];
+        match = row < bank.rows.size() && (!i || row > view.selected[i - 1]) &&
+                ((i < view.primitives) == (row < primitives));
+      }
+    }
     auto digest = current;
     if (match) {
       // Avoid paying twice for the same over-budget identity.
@@ -172,7 +189,7 @@ struct history {
 
   // Charge serialization while work is still available. Keep only a
   // contiguous prefix of complete records on local exhaustion.
-  bool remember(const split_plan& plan) noexcept {
+  bool remember(const split_plan& plan, bool fresh) noexcept {
     if (!saving) {
       report.checkpoint_truncated = report.save_checkpoint;
       return true;
@@ -233,7 +250,7 @@ struct history {
     ++report.checkpoint_nodes;
     report.checkpoint_leaves += node.count != 0;
     report.checkpoint_bytes = end;
-    if (report.checkpoint_nodes > report.reused_leaves + report.reused_splits) ++report.checkpoint_advanced;
+    if (fresh) ++report.checkpoint_advanced;
     return true;
   }
 };
@@ -266,6 +283,7 @@ struct boxes {
   buffer<hybrid_multiplier> terms{memory, true};
   buffer<uint32_t> point{memory, true};
   history saved{bank, work, report, primitives, budget};
+  size_t repairing{SIZE_MAX};
 
   size_t mapped(size_t j) const noexcept { return j + (j >= bank.sites); }
 
@@ -396,6 +414,10 @@ struct boxes {
   }
 
   bool replay(bool& closed, size_t& column, uint64_t& cut) noexcept {
+    // A failed exclusion can require a whole new subtree. The next
+    // saved record belongs to its sibling or to an ancestor's sibling.
+    if (path.size() > repairing) return true;
+    repairing = SIZE_MAX;
     if (!saved.offset || saved.offset == report.prior_size) return true;
     uint64_t index{}, value{};
     if (!saved.unpack(index) || !saved.unpack(value))
@@ -412,18 +434,18 @@ struct boxes {
     const auto count = value;
     if (!count || count > saved.previous.rows ||
         count > (report.prior_size - saved.offset) / (saved.packed ? 2 : 16))
-      return saved.discard();
+      return saved.bad_leaf();
     terms.clear();
     size_t next{};
     for (size_t i = 0; i < count; ++i) {
       uint64_t old{}, mass{};
       if (!saved.unpack(old) || !saved.unpack(mass))
-        return work.stop == topology_bound_stop::none && saved.discard();
+        return work.stop == topology_bound_stop::none && saved.bad_leaf();
       if (saved.packed) {
-        if (old >= saved.previous.rows - next) return saved.discard();
+        if (old >= saved.previous.rows - next) return saved.bad_leaf();
         old += next;
       }
-      if (old < next || old >= saved.previous.rows || !mass) return saved.discard();
+      if (old < next || old >= saved.previous.rows || !mass) return saved.bad_leaf();
       next = size_t(old) + 1;
       const auto row = saved.previous.ordinal(size_t(old));
       if (!terms.push({row, mass}, err)) return false;
@@ -431,8 +453,17 @@ struct boxes {
     // Identity is just a filter. A resumed leaf must independently pay
     // for the very same integer exclusion as freshly rounded masses.
     if (!exclude(closed)) return false;
-    if (!closed) return saved.discard();
+    if (!closed) {
+      if (!saved.previous.selected) return saved.bad_leaf();
+      // The record is well delimited. Keep the remaining siblings
+      // available for their own independent checks.
+      ++report.discarded_leaves;
+      report.ignored_history = 1;
+      repairing = path.size();
+      return true;
+    }
     ++report.reused_leaves;
+    if (saved.previous.selected) ++report.revalidated_leaves;
     return true;
   }
 
@@ -577,15 +608,16 @@ struct boxes {
       size_t j = SIZE_MAX;
       uint64_t cut{};
       if (!replay(closed, j, cut)) return false;
-      if (!closed && j == SIZE_MAX && !solve(closed, j, cut)) return false;
+      const auto fresh = !closed && j == SIZE_MAX;
+      if (fresh && !solve(closed, j, cut)) return false;
       if (report.survived || report.limited) return true;
       if (!closed) {
         if (!path.push({j, cut, box[j], false}, err) || !plan.nodes.push({j, cut}, err) ||
-            !saved.remember(plan) || !bounds(j, {box[j].low, cut}))
+            !saved.remember(plan, fresh) || !bounds(j, {box[j].low, cut}))
           return false;
         continue;
       }
-      if (!saved.remember(plan)) return false;
+      if (!saved.remember(plan, fresh)) return false;
       while (!path.empty()) {
         auto& step = path[path.size() - 1];
         if (!step.right) {
@@ -655,12 +687,15 @@ bool branch_boxes(const hybrid_bank& bank, topology_weight_slate_view warm, uint
   fresh.work_limit = cap;
   fresh.checkpoint_limit = report.checkpoint_limit;
   fresh.compact = report.compact;
+  fresh.revalidate = report.revalidate;
   fresh.deadline_ns = report.deadline_ns;
   const auto* seed = report.seed;
   fresh.save_checkpoint = report.save_checkpoint;
   buffer<uint8_t> previous{memory, true};
   const auto* prior = report.prior;
   const auto prior_size = report.prior_size;
+  const auto* mapping = report.revalidation_rows;
+  const auto mapping_size = report.revalidation_count;
   if (prior) {
     // Keep even an interior view alive through validation.
     if (prior == report.checkpoint.data() && prior_size > report.checkpoint.size()) fresh.ignored_history = 1;
@@ -678,6 +713,8 @@ bool branch_boxes(const hybrid_bank& bank, topology_weight_slate_view warm, uint
   error reason{};
   report.prior = prior;
   report.prior_size = report.ignored_history ? 0 : prior_size;
+  report.revalidation_rows = mapping;
+  report.revalidation_count = mapping_size;
   report.seed = seed;
   if (primitives == SIZE_MAX) primitives = bank.rows.size();
   const auto ok =
@@ -687,9 +724,11 @@ bool branch_boxes(const hybrid_bank& bank, topology_weight_slate_view warm, uint
   report.seed = nullptr;
   report.prior = nullptr;
   report.prior_size = 0;
+  report.revalidation_rows = nullptr;
+  report.revalidation_count = 0;
   // A more advanced compressed prefix can be much smaller than its
-  // predecessor. A fresh LP means all prior records have replayed.
-  // Otherwise retain the original unless it actually failed validation.
+  // predecessor. With intact history a fresh LP means all prior records
+  // have replayed. Otherwise keep the original unless validation failed.
   if (report.save_checkpoint && prior_size && !report.ignored_history && (report.limited || !ok) &&
       !report.checkpoint_advanced &&
       (!report.nodes || report.checkpoint_nodes < report.reused_leaves + report.reused_splits)) {

@@ -4,7 +4,9 @@
 
 namespace matsen::larch3::topology_receipt_detail {
 
-enum class attribution_generator : uint8_t { network, wedges, exchange, growth, targeted, transfer, count };
+enum class attribution_generator : uint8_t {
+  network, wedges, exchange, growth, targeted, transfer, compose, anchor, count
+};
 
 struct attribution_range {
   size_t first{}, end{}; // Half-open current primitive ordinals
@@ -20,7 +22,7 @@ struct attribution_fit {
 
 struct attribution_family {
   // offered counts distinct admitted rows with this tag. Credit is by
-  // support at the strongest debit above any active old inequality.
+  // support at the strongest debit above any matching old inequality.
   // unique and paid exclude ties. shared and paid_shared include only
   // ties. violated is inclusive at the frozen pre-round prices.
   uint64_t offered{}, unique{}, shared{}, violated{}, paid{}, paid_shared{};
@@ -33,6 +35,7 @@ struct attribution_report {
   // families is a bit mask. Overall unique and paid count distinct
   // supports including ties. shared is a subset of unique.
   uint64_t families{}, unique{}, shared{}, paid{}, work{};
+  uint64_t reactivated{}; // extra matching dormant supports in all arms, including base
   bool complete{}; // all requested fits ran, possibly stopped at the pivot cap
 };
 
@@ -42,6 +45,11 @@ struct attribution_report {
 // past inserted primitives) and prior basic rows. keep and carry have the
 // OLD ordinals. Empty keep means all old rows. Ranges may overlap to express
 // co-nominations. Duplicates discarded upstream cannot receive credit here.
+// For each tagged support, include the strongest matching old row in
+// every arm even if dormant. This measures added constraints separately
+// from rediscovering a projection. Compositions are separately verified
+// unit projections. Removing a generator leaves independently admitted
+// rows intact, even when both were discovered from the same anchor.
 //
 // All arms use private copies of the old inverse and the same work and pivot
 // limits. The inputs are immutable. No arm supplies a production certificate.

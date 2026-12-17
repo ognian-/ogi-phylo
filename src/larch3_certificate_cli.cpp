@@ -444,10 +444,11 @@ void describe_attribution(io::json_writer& json,
         .end();
   };
   json.key("attribution").object().field("complete", a.complete).field("work", a.work)
+      .field("reactivated", a.reactivated)
       .field("unique", a.unique).field("shared", a.shared).field("paid", a.paid);
   fit("base", a.base);
   fit("all", a.all);
-  constexpr const char* names[]{"network", "wedges", "exchange", "growth", "targeted", "transfer"};
+  constexpr const char* names[]{"network", "wedges", "exchange", "growth", "targeted", "transfer", "compose", "anchor"};
   static_assert(sizeof(names) / sizeof(*names) == size_t(topology_receipt_detail::attribution_generator::count));
   for (size_t i = 0; i < sizeof(names) / sizeof(*names); ++i) {
     if (!(a.families & (1ULL << i))) continue;
@@ -501,7 +502,8 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
     const auto& d = r.discovery;
     const auto& m = d.details;
     if (m.diagnostic) describe_attribution(json, m.attribution);
-    const auto starter = r.prior_proof_sha256[0] ? "resume" :
+    if (r.portfolio.published) describe_portfolio(json, r.portfolio);
+    const auto starter = r.portfolio.published ? "portfolio" : r.prior_proof_sha256[0] ? "resume" :
                          r.plan_sha256[0] ? "plan" :
                          r.starter == topology_starter::classic ? "classic" :
                          r.starter == topology_starter::early ? "early" :
@@ -576,6 +578,46 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
         .field("donor_proposed", m.donor_proposed)
         .field("donor_violated", m.donor_violated)
         .field("donor_added", m.donor_added)
+        .field("donor_batch", m.donor_batch)
+        .field("donor_batches", m.donor_batches)
+        .field("donor_refits", m.donor_refits)
+        .field("donor_paid", m.donor_paid)
+        .field("donor_refit_work", m.donor_refit_work)
+        .field("donor_first_work", m.donor_first_work)
+        .field("donor_first_lower", m.donor_first_lower)
+        .field("donor_last_lower", m.donor_last_lower)
+        .field("donor_cached", m.donor_cached)
+        .field("first_round_work", m.first_round_work)
+        .field("first_round_lower", m.first_round_lower)
+        .field("guard_work", m.guard_work)
+        .field("guard_splits", m.guard_splits)
+        .field("guard_cores", m.guard_cores)
+        .field("guard_hits", m.guard_hits)
+        .field("guard_offered", m.guard_offered)
+        .field("guard_added", m.guard_added)
+        .field("guard_states", m.guard_states)
+        .field("guard_truncated", m.guard_truncated)
+        .field("guard_points", m.guard_points)
+        .field("guard_anchors", m.guard_anchors)
+        .field("guard_pairs", m.guard_pairs)
+        .field("compose_work", m.composed.work)
+        .field("compose_scanned", m.composed.scanned)
+        .field("compose_refined", m.composed.refined)
+        .field("compose_triples", m.composed.triples)
+        .field("compose_sixes", m.composed.sixes)
+        .field("compose_negative", m.composed.negative)
+        .field("compose_offered", m.composed.offered)
+        .field("compose_added", m.composed.added)
+        .field("compose_limited", m.composed.limited)
+        .field("anchor_work", m.anchor.work)
+        .field("anchor_scanned", m.anchor.scanned)
+        .field("anchor_refined", m.anchor.refined)
+        .field("anchor_triples", m.anchor.triples)
+        .field("anchor_sixes", m.anchor.sixes)
+        .field("anchor_negative", m.anchor.negative)
+        .field("anchor_offered", m.anchor.offered)
+        .field("anchor_added", m.anchor.added)
+        .field("anchor_limited", m.anchor.limited)
         .field("focus_work", m.focus_work)
         .field("focus_checked", m.focus_checked)
         .field("focus_probed", m.focus_probed)
@@ -612,6 +654,8 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
         .field("interrupted_round", d.interrupted_round)
         .field("reused_splits", d.reused_splits)
         .field("reused_leaves", d.reused_leaves)
+        .field("revalidated_leaves", m.revalidated_leaves)
+        .field("discarded_leaves", m.discarded_leaves)
         .field("branch_proved", d.branch_proved)
         .field("limited", d.limited)
         .end();
@@ -636,8 +680,17 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   const auto& c = options.campaign;
   using topology_receipt_detail::branch_bank_policy;
   const bool bank = c.branch_bank != branch_bank_policy::adaptive;
-  if ((c.targeted || c.donor || c.attribute || bank) && (!options.improve || options.plan))
+  const bool compose = c.composition != topology_receipt_detail::composition_policy::off;
+  if ((c.targeted || c.donor || c.attribute || bank || c.revalidate || compose || c.guards) &&
+      (!options.improve || options.plan))
     return fail(err, errc::malformed, 0, "search controls require automatic discovery");
+  if (c.attribute && (compose || c.guards))
+    return fail(err, errc::malformed, 0, "attribution uses its own fixed comparison menu");
+  if (c.donor_batch != UINT64_MAX && (!c.donor || c.attribute ||
+      (c.donor_batch && c.donor_batch != 32 && c.donor_batch != 128 && c.donor_batch != 512)))
+    return fail(err, errc::malformed, 0, "donor batches require a resumed donor search");
+  if (c.revalidate && (c.attribute || !options.branch_percent || c.branch_bank == branch_bank_policy::full))
+    return fail(err, errc::malformed, 0, "leaf revalidation requires compact or adaptive branching");
   if ((bank && !options.branch_percent) || (c.attribute && (bank ||
       (options.branch_percent != UINT64_MAX && options.branch_percent))))
     return fail(err, errc::malformed, 0, "branch policy conflicts with disabled branching or attribution");
@@ -685,6 +738,18 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
   bool seen_work{}, seen_verify{}, seen_memory{}, seen_seconds{}, seen_starter{}, seen_time{}, seen_branch{};
   for (int i = 2; i < argc; ++i) {
     const ogi::string_view key{argv[i]};
+    if (certify && key == "--guards" && !q.campaign.guards) {
+      q.campaign.guards = true;
+      continue;
+    }
+    if (certify && key == "--portfolio" && !q.portfolio) {
+      q.portfolio = true;
+      continue;
+    }
+    if (certify && key == "--revalidate" && !q.campaign.revalidate) {
+      q.campaign.revalidate = true;
+      continue;
+    }
     if (certify && key == "--no-improve" && q.improve) {
       q.improve = false;
       continue;
@@ -731,6 +796,17 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
       else return false;
     } else if (certify && key == "--donor" && !q.campaign.donor) {
       q.campaign.donor = value;
+    } else if (certify && key == "--donor-batch" && q.campaign.donor_batch == UINT64_MAX) {
+      if (ogi::string_view{value} == "adaptive") q.campaign.donor_batch = 0;
+      else if (!ogi::parse_decimal_u64(value, q.campaign.donor_batch) ||
+               (q.campaign.donor_batch != 32 && q.campaign.donor_batch != 128 && q.campaign.donor_batch != 512))
+        return false;
+    } else if (certify && key == "--compose" &&
+               q.campaign.composition == topology_receipt_detail::composition_policy::off) {
+      using topology_receipt_detail::composition_policy;
+      if (ogi::string_view{value} == "unions") q.campaign.composition = composition_policy::unions;
+      else if (ogi::string_view{value} == "anchor") q.campaign.composition = composition_policy::anchor;
+      else return false;
     } else if (certify && key == "--branch-bank" &&
                q.campaign.branch_bank == topology_receipt_detail::branch_bank_policy::adaptive) {
       using topology_receipt_detail::branch_bank_policy;
@@ -804,12 +880,16 @@ bool decode_certificate_graph(buffer<uint8_t>& raw, memory_budget& memory, topol
   return true;
 }
 
+bool write_portfolio_result(const char* path, const certificate_result& r, error& err) noexcept {
+  return create_file(path, [&](byte_sink sink) noexcept { return describe(sink, r, true); }, err);
+}
+
 bool certify_directory(const certificate_options& options, certificate_result& r, error& err) noexcept {
   r = {};
   err = {};
   if (options.prices)
     options.prices->denominator = 0;
-  if (build(options, r, err))
+  if (options.portfolio ? certify_portfolio(options, r, err) : build(options, r, err))
     return true;
   if (options.prices)
     options.prices->denominator = 0;
@@ -846,12 +926,16 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
         certify ? "larch3 certify (--source PATH [--witness PATH] [--plan PATH] | --resume DIR)\n"
                   "  --out NEW_DIR [--no-improve]\n"
                   "  [--starter-work N] [--starter-seconds N] [--branch-percent 0..100]\n"
-                  "  [--starter classic|early|challenger] [--donor DIR] [--targeted]\n"
-                  "  [--branch-bank full|compact] [--attribute]\n"
+                  "  [--starter classic|early|challenger | --portfolio] [--targeted]\n"
+                  "  [--donor DIR [--donor-batch 32|128|512|adaptive]] [--compose unions|anchor] [--guards]\n"
+                  "  [--branch-bank full|compact] [--revalidate] [--attribute]\n"
                   "  [--work N] [--verify-work N] [--memory-mib N] [--seconds N]\n"
                   "Starter caps apply only to fresh automatic proofs. Reserve up to two thirds of time.\n"
                   "Branch share applies to remaining discovery time and work after a checked fit.\n"
                   "Resume with --donor to reprice another proof's supports. --targeted adds focused projections.\n"
+                  "Fresh --portfolio runs three openings then continues the winner with an adaptive donor.\n"
+                  "--compose compares group unions with single-site growth. --guards prices compatible splits.\n"
+                  "--revalidate rechecks prior leaf payments during compact branching.\n"
                   "--attribute measures a single frozen-price round instead of continuing separation.\n"
                   "Defaults are 12000000000 work, 24000000000 verify work, 1024 MiB and 60 seconds.\n"
                 : "larch3 verify (--certificate DIR | --source PATH --proof PATH) "

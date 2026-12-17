@@ -226,6 +226,8 @@ add_library(larch3_runtime STATIC
   src/topology_certify_recover.cpp
   src/topology_certify_wedge.cpp
   src/topology_certify_transfer.cpp
+  src/topology_certify_compose.cpp
+  src/topology_certify_guards.cpp
   src/topology_certify_attribution.cpp
   src/topology_certify_branch_bank.cpp
   src/topology_certify_discovery_state.cpp
@@ -252,6 +254,7 @@ add_library(larch3_runtime STATIC
   src/larch3_joint_trace.cpp
   src/larch3_root_novelty.cpp
   src/larch3_certificate_cli.cpp
+  src/larch3_certificate_portfolio.cpp
   src/larch3_certificate_improve.cpp
   src/larch3_solve_cli.cpp
   src/larch3_solve_guidance.cpp
@@ -351,12 +354,12 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_${proof} COMMAND test_topology_certify_${proof}
       "${CMAKE_CURRENT_BINARY_DIR}/${proof}-test.bin")
   endforeach()
-  foreach(component IN ITEMS branch projection growth widen network wedge transfer attribution panels branch_bank)
+  foreach(component IN ITEMS branch projection growth widen network wedge transfer attribution panels branch_bank compose guards)
     add_executable(test_production_${component} tests/topology_certify/production_${component}.cpp)
     target_link_libraries(test_production_${component} PRIVATE larch3_runtime)
     add_test(NAME Production_kernel_${component} COMMAND test_production_${component})
   endforeach()
-  foreach(component IN ITEMS certificate optimize autonomous branch solve)
+  foreach(component IN ITEMS certificate optimize autonomous branch solve portfolio)
     add_test(NAME Production_${component} COMMAND "${CMAKE_COMMAND}"
       "-DLARCH3=$<TARGET_FILE:larch3>"
       "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/production-${component}"

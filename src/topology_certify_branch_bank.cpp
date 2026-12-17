@@ -151,12 +151,15 @@ struct subset {
   }
 
   // Test omitted integer inequalities, including signed occurrences.
-  bool separate(const buffer<uint32_t>& point, uint64_t& added) noexcept {
+  bool separate(const buffer<uint32_t>& point, uint64_t& added, uint8_t* old_mask = nullptr) noexcept {
     if (point.size() != full.columns)
       return fail(err, errc::malformed, point.size(), "incomplete split subset point");
     if (!work.take(map.size())) return false;
     for (size_t i = 0; i < map.size(); ++i) {
-      if (map[i]) continue;
+      if (map[i]) {
+        if (old_mask) old_mask[i / 8] |= uint8_t(1u << (i % 8));
+        continue;
+      }
       const auto r = full.rows[i];
       if (!work.take(r.count)) return false;
       __int128_t sum{};
@@ -310,13 +313,61 @@ struct subset {
   }
 };
 
-// Only a controller hint. The branch codec receives just its original
-// records, with the flag still set. A changed matrix must pass its usual
-// prefix identity check and every saved exclusion is recomputed.
+// The original full ordinals in this private hint are translated to
+// the current bank by inserting new primitives ahead of saved cuts.
+struct row_mask {
+  const uint8_t* bits{};
+  size_t total{}, primitives{};
+
+  bool at(size_t i) const noexcept { return bits[i / 8] & (1u << (i % 8)); }
+
+  size_t current(const subset& s, size_t i) const noexcept {
+    return i < primitives ? i : s.n + (i - primitives);
+  }
+
+  bool recall(subset& s, uint64_t& count) const noexcept {
+    if (!bits) return true;
+    if (!s.work.take(total)) return false;
+    for (size_t i = 0; i < total; ++i) {
+      if (!at(i)) continue;
+      auto& slot = s.map[current(s, i)];
+      if (!slot) {
+        slot = 1;
+        ++count;
+      }
+    }
+    return true;
+  }
+
+  // branch_hybrid verifies the old matrix in this proposed order
+  // and rechecks every integer exclusion before using a leaf.
+  bool translate(const subset& s, size_t rows, buffer<size_t>& indices, branch_report& next) const noexcept {
+    if (!bits || !rows || rows > total) return true;
+    if (!s.work.take(total) || !s.work.take(rows)) return false;
+    error ignored{};
+    if (!indices.reserve(rows, ignored)) return true;
+    for (size_t i = 0; i < total; ++i) {
+      if (!at(i)) continue;
+      const auto slot = s.map[current(s, i)];
+      if (!slot || indices.size() >= rows || !indices.push(slot - 1, ignored)) return true;
+    }
+    if (indices.size() == rows) {
+      next.revalidation_rows = indices.data();
+      next.revalidation_count = rows;
+    }
+    return true;
+  }
+};
+
+// L3BOX002 with a controller suffix. The last two little endian words
+// count the old full rows and primitives. Bit 4 marks the retained mask.
+// Bit 8 adds an earlier mask immediately before it when a lease ended
+// between adding violations and solving the next bank. Both bitmaps use
+// the old full ordinal space, low-order bit first.
 struct compact_hint {
   static constexpr size_t header = 89, limit = 8U << 20;
-  static constexpr uint8_t compact = 2, mask = 4;
-  const uint8_t* bits{};
+  static constexpr uint8_t compact = 2, mask = 4, prior_mask = 8;
+  row_mask retained{}, matrix{};
   uint64_t prior_rows{};
   size_t payload{};
 
@@ -330,57 +381,58 @@ struct compact_hint {
     for (unsigned i = 0; i < 8; ++i) p[i] = uint8_t(x >> (8 * i));
   }
 
-  static size_t extent(size_t total) noexcept {
-    return total / 8 + size_t(total % 8 != 0) + 16;
+  static size_t bytes(size_t total) noexcept {
+    return total / 8 + size_t(total % 8 != 0);
   }
 
-  bool decode(const uint8_t* prior, size_t size, const subset& s, uint64_t target) noexcept {
+  static size_t extent(size_t total, bool paired) noexcept {
+    return (paired ? 2 : 1) * bytes(total) + 16;
+  }
+
+  bool decode(const uint8_t* prior, size_t size, const subset& s, uint64_t target, bool revalidate) noexcept {
     payload = size;
     if (!prior || size <= header || size > limit) return true;
     if (!s.work.take(header)) return false;
     if (__builtin_memcmp(prior, "L3BOX002", 8) || !(prior[88] & compact)) return true;
     prior_rows = read(prior + 40);
-    const auto total = s.full.rows.size();
-    if (prior_rows > total) prior_rows = 0;
+    const auto full = s.full.rows.size();
+    if (prior_rows > full) prior_rows = 0;
     if (!(prior[88] & mask)) return true;
     payload = 0;
-    const auto tail = extent(total);
-    if (prior[88] > 7 || !prior_rows || size < header + 2 || tail > size - header - 2 ||
+    if (prior[88] > 15 || !prior_rows || size < header + 2 + 16 ||
         read(prior + 8) != s.full.base || target < s.full.base ||
         read(prior + 16) != target - s.full.base || read(prior + 24) != s.full.sites ||
         read(prior + 32) != s.full.columns) return true;
+    const auto total = read(prior + size - 16), n = read(prior + size - 8);
+    if (total > full || n > total || n > s.n || total - n > full - s.n ||
+        (!revalidate && (total != full || n != s.n))) return true;
+    const bool paired = prior[88] & prior_mask;
+    const auto tail = extent(total, paired);
+    if (tail > size - header - 2) return true;
     if (!s.work.take(tail)) return false;
-    if (read(prior + size - 16) != total || read(prior + size - 8) != s.n) return true;
-    const auto* data = prior + size - tail;
+    const auto* old = prior + size - tail;
+    const auto* data = paired ? old + bytes(total) : old;
     if (total % 8 && (data[total / 8] >> (total % 8))) return true;
     size_t count{};
-    for (size_t j = 0; j < tail - 16; ++j) count += __builtin_popcount(data[j]);
-    // A survivor can add rows to this mask after encoding the last
-    // complete prefix. Its matrix will be re-identified on the next run.
-    if (count < prior_rows) return true;
-    bits = data;
+    for (size_t j = 0; j < bytes(total); ++j) {
+      if (old[j] & ~data[j]) return true;
+      count += __builtin_popcount(old[j]);
+    }
+    // Older single-mask checkpoints may also include newly added rows.
+    // In that case the order of the pre-repair compact subset is unknown.
+    if (count < prior_rows || (paired && count != prior_rows)) return true;
+    if (count == prior_rows) matrix = {old, size_t(total), size_t(n)};
+    retained = {data, size_t(total), size_t(n)};
     payload = size - tail;
     return true;
   }
-
-  bool recall(subset& s, uint64_t& count) const noexcept {
-    if (!bits) return true;
-    if (!s.work.take(s.map.size())) return false;
-    for (size_t i = 0; i < s.map.size(); ++i)
-      if (!s.map[i] && (bits[i / 8] & (1U << (i % 8)))) {
-        s.map[i] = 1;
-        ++count;
-      }
-    return true;
-  }
-
   // The mask scan and trailer writes were charged before dispatch. If
   // space for the suffix cannot be obtained keep the ordinary prefix.
-  static bool append(branch_report& report, subset& s) noexcept {
+  static bool append(branch_report& report, subset& s, const uint8_t* previous) noexcept {
     auto& out = report.checkpoint;
-    const auto offset = out.size(), tail = extent(s.map.size());
+    const auto offset = out.size(), tail = extent(s.map.size(), previous != nullptr);
     if (!offset) return true;
-    if (offset > limit - tail || offset <= header || !(out[88] & compact) || (out[88] & mask))
+    if (tail > limit || offset > limit - tail || offset <= header || !(out[88] & compact) || (out[88] & mask))
       return true;
     if (offset + tail > out.capacity()) {
       if (s.work.stop != topology_bound_stop::none || offset > s.work.limit - s.work.used) return true;
@@ -389,11 +441,17 @@ struct compact_hint {
     error ignored{};
     if (!out.resize(offset + tail, ignored)) return true;
     auto* dst = out.data() + offset;
-    __builtin_memset(dst, 0, tail - 16);
+    const auto width = bytes(s.map.size());
+    if (previous) {
+      __builtin_memcpy(dst, previous, width);
+      dst += width;
+      out[88] |= prior_mask;
+    }
+    __builtin_memset(dst, 0, width);
     for (size_t j = 0; j < s.map.size(); ++j)
       if (s.map[j]) dst[j / 8] |= uint8_t(1U << (j % 8));
-    put(dst + tail - 16, s.map.size());
-    put(dst + tail - 8, s.n);
+    put(dst + width, s.map.size());
+    put(dst + width + 8, s.n);
     out[88] |= mask;
     report.checkpoint_bytes = out.size();
     return true;
@@ -427,6 +485,7 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
   const auto deadline = report.deadline_ns;
   const auto bytes = report.checkpoint_limit;
   const auto save = report.save_checkpoint;
+  const auto revalidate = report.revalidate;
   auto local = work;
   if (cap < local.limit - start) local.limit = start + cap;
   if (deadline && (!local.deadline_ns || deadline < local.deadline_ns)) local.deadline_ns = deadline;
@@ -440,9 +499,16 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
   error reason{};
   subset s{full, rows, weights, seed, memory, local, reason};
   const auto byte_limit = bytes < compact_hint::limit ? bytes : compact_hint::limit;
-  const auto tail = compact_hint::extent(full.rows.size());
+  const auto tail = compact_hint::extent(full.rows.size(), revalidate);
   bool prepaid{};
-  buffer<uint8_t> last_prefix{memory, true};
+  buffer<uint8_t> last_prefix{memory, true}, last_mask{memory, true};
+  // These describe the encoded prefix, which can outlive the solve
+  // that produced it if a repair runs out of nodes or work.
+  struct prefix_counts {
+    uint64_t nodes{}, leaves{}, advanced{};
+    bool saturated{}, truncated{};
+  } last_counts;
+  size_t last_rows{};
   const auto run = [&]() noexcept {
     if (!local.take(0)) return false;
     if (!cap || !nodes || !pivots) {
@@ -450,14 +516,14 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       return true;
     }
     compact_hint hint{};
-    if (!report.ignored_history && !hint.decode(prior, size, s, target)) return false;
+    if (!report.ignored_history && !hint.decode(prior, size, s, target, revalidate)) return false;
     bool pending = hint.payload != 0;
     if (size && !pending) report.ignored_history = 1;
     // Keep a recovered compact matrix stable when a different optimal
     // dual would reorder optional neighbors. Paid and basis rows remain
     // mandatory, even if the mask omits them.
-    const auto allowance = hint.bits && extra < full.rows.size() ? 0 : extra;
-    if (!s.prepare(fit, allowance, stats.neighbors) || !hint.recall(s, stats.recalled)) return false;
+    const auto allowance = hint.retained.bits && extra < full.rows.size() ? 0 : extra;
+    if (!s.prepare(fit, allowance, stats.neighbors) || !hint.retained.recall(s, stats.recalled)) return false;
     if (save && byte_limit >= tail + compact_hint::header + 2 &&
         tail + s.map.size() < (local.limit - local.used) / 4) {
       if (!local.take(tail + s.map.size())) return false;
@@ -477,15 +543,25 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       next.pivot_limit = pivots - report.pivots;
       next.work_limit = local.limit - local.used;
       next.deadline_ns = deadline;
-      next.save_checkpoint = save;
+      next.save_checkpoint = save || revalidate;
+      next.revalidate = revalidate;
       next.checkpoint_limit = prepaid ? byte_limit - tail : byte_limit;
       // Leave space to copy the prefix if growth of its byte buffer
       // is necessary. A tiny lease can still return a plain checkpoint.
       if (prepaid && next.work_limit > 16 * byte_limit) next.work_limit -= byte_limit;
       next.compact = true;
       next.seed = slim.carry.owner ? &slim.carry : nullptr;
-      if (pending && hint.prior_rows <= stats.rows) {
+      buffer<size_t> translated{memory, true};
+      if (revalidate && !last_prefix.empty() && !last_mask.empty()) {
+        // This was an ordinary in-memory compact prefix. Retain the old
+        // physical ordinals even when the new rows interleave with them.
+        const row_mask previous_rows{last_mask.data(), s.map.size(), s.n};
+        if (!previous_rows.translate(s, last_rows, translated, next)) return false;
+        next.prior = last_prefix.data();
+        next.prior_size = last_prefix.size();
+      } else if (pending && hint.prior_rows <= stats.rows) {
         pending = false;
+        if (revalidate && !hint.matrix.translate(s, hint.prior_rows, translated, next)) return false;
         next.prior = prior;
         next.prior_size = hint.payload;
       }
@@ -498,6 +574,8 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       next.ignored_history |= report.ignored_history;
       next.reused_splits += report.reused_splits;
       next.reused_leaves += report.reused_leaves;
+      next.revalidated_leaves += report.revalidated_leaves;
+      next.discarded_leaves += report.discarded_leaves;
       if (report.depth > next.depth) next.depth = report.depth;
       report = static_cast<branch_report&&>(next);
       if (!ok || !report.survived) return ok;
@@ -505,7 +583,17 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       // row before exposing a point to the full-bank pricing machinery.
       report.survived = false;
       const auto before = stats.violated;
-      if (!s.separate(report.survivor, stats.violated)) return false;
+      buffer<uint8_t> matrix{memory, true};
+      if (revalidate && !report.checkpoint.empty()) {
+        // Reuse the full integer check's membership scan to record the
+        // old basis of row IDs, before any omitted violations are added.
+        const auto width = compact_hint::bytes(s.map.size());
+        error ignored{};
+        if (!local.take(width)) return false;
+        if (!matrix.resize(width, ignored)) matrix.clear();
+      }
+      if (!s.separate(report.survivor, stats.violated, matrix.empty() ? nullptr : matrix.data()))
+        return false;
       if (stats.violated == before) {
         report.survived = true;
         return true;
@@ -515,10 +603,15 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       // Any old leaf at a shifted ordinal needs a fresh exclusion.
       ++stats.repairs;
       report.survivor.clear();
-      if (prepaid && !report.checkpoint.empty())
+      if ((prepaid || revalidate) && !report.checkpoint.empty()) {
         last_prefix = static_cast<buffer<uint8_t>&&>(report.checkpoint);
-      else
+        last_counts = {report.checkpoint_nodes, report.checkpoint_leaves, report.checkpoint_advanced,
+                       report.checkpoint_saturated, report.checkpoint_truncated};
+        last_mask = static_cast<buffer<uint8_t>&&>(matrix);
+        last_rows = slim.bank.rows.size();
+      } else {
         report.checkpoint.clear();
+      }
       report.checkpoint_nodes = report.checkpoint_leaves = report.checkpoint_bytes = 0;
       report.checkpoint_advanced = 0;
       report.checkpoint_saturated = report.checkpoint_truncated = false;
@@ -526,10 +619,29 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
   };
   bool ok = run();
   if (prepaid && !report.proved) {
-    if (report.checkpoint.empty() && !last_prefix.empty())
+    const uint8_t* old_mask{};
+    if (report.checkpoint.empty() && !last_prefix.empty()) {
       report.checkpoint = static_cast<buffer<uint8_t>&&>(last_prefix);
-    if (!compact_hint::append(report, s)) ok = false;
+      report.checkpoint_nodes = last_counts.nodes;
+      report.checkpoint_leaves = last_counts.leaves;
+      report.checkpoint_advanced = last_counts.advanced;
+      report.checkpoint_saturated = last_counts.saturated;
+      report.checkpoint_truncated = last_counts.truncated;
+      report.checkpoint_bytes = report.checkpoint.size();
+      if (!last_mask.empty()) old_mask = last_mask.data();
+    }
+    if (!compact_hint::append(report, s, old_mask)) ok = false;
   }
+  if (!save && revalidate) {
+    // The local codec runs even when external resumability is disabled.
+    report.checkpoint = buffer<uint8_t>{memory, true};
+    report.checkpoint_nodes = report.checkpoint_leaves = report.checkpoint_bytes = 0;
+    report.checkpoint_advanced = 0;
+    report.checkpoint_saturated = report.checkpoint_truncated = false;
+  }
+  report.revalidate = revalidate;
+  report.revalidation_rows = nullptr;
+  report.revalidation_count = 0;
   report.seed = nullptr;
   report.prior = nullptr;
   report.prior_size = 0;

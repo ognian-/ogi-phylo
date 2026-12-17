@@ -34,6 +34,15 @@ struct branch_report {
   size_t prior_size{};
   bool save_checkpoint{}, compact{};
   uint64_t reused_splits{}, reused_leaves{}, ignored_history{};
+  // Optional borrowed old ordinal -> current ordinal map. Each old row
+  // needs one strictly increasing new index of the same kind (primitive
+  // or cut). The view is cleared after the call. Revalidated leaves
+  // are included in reused_leaves. Discards count attempted leaves
+  // only, never unseen records past a bad boundary.
+  bool revalidate{};
+  const size_t* revalidation_rows{};
+  size_t revalidation_count{};
+  uint64_t revalidated_leaves{}, discarded_leaves{};
   // Completed records encoded this attempt. Advanced excludes replay.
   // A byte-cap refusal implies truncation, other resource limits can
   // truncate too. The writer never exceeds 8 MiB even with a larger cap.

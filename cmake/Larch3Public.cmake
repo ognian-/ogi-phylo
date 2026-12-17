@@ -205,6 +205,8 @@ add_library(larch3_runtime STATIC
   src/topology_certify_recover.cpp
   src/topology_certify_wedge.cpp
   src/topology_certify_transfer.cpp
+  src/topology_certify_compose.cpp
+  src/topology_certify_guards.cpp
   src/topology_certify_attribution.cpp
   src/topology_certify_branch_bank.cpp
   src/topology_certify_discovery_state.cpp

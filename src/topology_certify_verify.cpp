@@ -700,6 +700,27 @@ struct verification_run {
       unresolved |= !result.lower_available || result.lower_bound < expected.lower;
     if (!complete(expected,unresolved)) return false;
     if (!discovery || result.status != topology_receipt_status::verified) return true;
+    // A checked literal tree can guide the choice of two-site cores. Its
+    // charges never enter the proof or constrain a new topology.
+    if (discovery->automatic && discovery->automatic->options.guards) {
+      auto& counts = discovery->guard_counts;
+      counts.clear();
+      const auto* tree = expected.incumbent == topology_incumbent_kind::source ? &source :
+                         expected.incumbent == topology_incumbent_kind::witness ? witness : nullptr;
+      if (tree && tree->edges.size() + 1 == tree->nodes.size() &&
+          tree->mutations.size() == expected.upper) {
+        if (!work.take(input.sites) || !counts.resize(input.sites,err) ||
+            !work.take(tree->mutations.size())) return error_result();
+        for (auto& value : counts) value = 0;
+        for (const auto& m : tree->mutations) {
+          if (m.position <= 0 || size_t(m.position) > counts.size()) {
+            counts.clear();
+            break;
+          }
+          ++counts[m.position - 1];
+        }
+      }
+    }
     return extend_verified(proof,expected,input,structural.bank,weighted.proof.bank,
                            memory,work,*discovery,err) || error_result();
   }

@@ -6,6 +6,7 @@ namespace matsen::larch3::topology_receipt_detail {
 namespace {
 constexpr size_t families = size_t(attribution_generator::count);
 constexpr size_t width = topology_block_sites_max;
+static_assert(families <= 64);
 
 struct support {
   size_t sites[width]{};
@@ -14,7 +15,7 @@ struct support {
 };
 
 struct group {
-  size_t sample{}, selected{};
+  size_t sample{}, selected{}, prior{SIZE_MAX};
   uint64_t old{}, debit{}, tags{};
 };
 
@@ -176,7 +177,18 @@ struct comparison {
     const auto id = table[slot] - 1;
     auto& g = groups[id];
     if (earlier) {
-      if (a.debit > g.old) g.old = a.debit;
+      // Selecting the row to restore requires the full rational debit.
+      // Two old rows can have the same floor and differ on an LP vertex.
+      if (g.prior != SIZE_MAX) {
+        if (!work.take()) return false;
+        const auto& r = bank.rows[i];
+        const auto& prior = bank.rows[g.prior];
+        const auto lhs = __uint128_t(r.rhs) * uint64_t(bank.coefficients[prior.first].value);
+        const auto rhs = __uint128_t(prior.rhs) * uint64_t(bank.coefficients[r.first].value);
+        if (lhs < rhs || (lhs == rhs && base[i] <= base[g.prior])) return true;
+      }
+      g.prior = i;
+      g.old = a.debit;
     } else {
       auto& m = members[i - old];
       m.group_id = id;
@@ -192,8 +204,16 @@ struct comparison {
     for (size_t j = 0; j < members.size(); ++j)
       if (members[j].tags && !index(old + j, false)) return false;
     if (groups.empty()) return true;
-    for (size_t i = 0; i < base.size(); ++i) {
-      if (!work.take() || (base[i] && !index(i, true))) return false;
+    for (size_t i = 0; i < old + cuts; ++i) {
+      if (!work.take() || !index(i < old ? i : n + (i - old), true)) return false;
+    }
+    // Reactivate before any omission. Otherwise one arm could gain solely
+    // by exposing an old projection that its control did not get to use.
+    if (!work.take(groups.size())) return false;
+    for (const auto& g : groups) {
+      if (g.prior == SIZE_MAX || base[g.prior]) continue;
+      base[g.prior] = 1;
+      ++out.reactivated;
     }
     return true;
   }

@@ -31,12 +31,7 @@ bool read_donor(const char* path, buffer<uint8_t>& bytes, topology_bound_meter& 
   return !file.finish() || fail(err, errc::io, 0, "closing projection donor failed");
 }
 
-struct candidate {
-  size_t first{}, count{}, tips{};
-  uint64_t existing{}, debit{};
-  unsigned priority{};
-  double margin{};
-};
+using candidate = transfer_session::candidate;
 
 struct exchange {
   topology_bound_input input;
@@ -51,6 +46,8 @@ struct exchange {
   buffer<candidate> menu{memory, true};
   buffer<size_t> table{memory, true};
   buffer<uint64_t> order{memory, true};
+  buffer<uint64_t> queue{memory, true};
+  size_t cursor{}, eligible{};
 
   template <class T> bool add(buffer<T>& dst, const T& item) noexcept {
     return work.take() && (dst.size() < dst.capacity() || work.take(dst.size())) && dst.push(item, err);
@@ -60,7 +57,7 @@ struct exchange {
   // index for dominance checks only. They are never introduced as proposals.
   static constexpr unsigned target_only = 4;
   bool index(const hybrid_label* key, size_t count, size_t tips, unsigned priority,
-             uint64_t existing = 0) noexcept {
+             uint64_t existing = 0, bool lookup_only = false) noexcept {
     if (!work.take(count + 1)) return false;
     uint64_t hash = tips;
     for (size_t j = 0; j < count; ++j)
@@ -79,15 +76,36 @@ struct exchange {
         if (j == count) {
           if (existing > c.existing) c.existing = existing;
           if (priority < c.priority) c.priority = priority;
+          // Identical shape labels encode the same tips, sites and
+          // multipliers. There is no adjustable debit for a shape.
+          if (lookup_only && tips) c.priority = target_only;
           return true;
         }
       }
       if (++k == table.size()) k = 0;
     }
+    if (lookup_only) return true;
     if (!add(menu, {labels.size(), count, tips, existing, 0, priority})) return false;
     for (size_t j = 0; j < count; ++j)
       if (!add(labels, key[j])) return false;
     table[k] = menu.size();
+    return true;
+  }
+
+  // Probe the donor index in place. A large resident bank may contain
+  // many more supports than the donor. Avoid copying any resident terms.
+  bool screen(const wide_recipe& rows) noexcept {
+    for (const auto& p : rows.primitives) {
+      if (!work.take()) return false;
+      const bool shape = p.kind == hybrid_kind::shape;
+      if (!shape && !is_projection(p.kind)) continue;
+      if (!p.count || p.first > rows.labels.size() || p.count > rows.labels.size() - p.first)
+        return fail(err, errc::invalid_graph, p.first, "invalid target transfer operand");
+      // For P5/P6/P7, suppress only after recomputation establishes that
+      // the new candidate cannot increase the already available debit.
+      if (!index(rows.labels.data() + p.first, p.count, shape ? p.index : 0, target_only, p.index, true))
+        return false;
+    }
     return true;
   }
 
@@ -185,7 +203,7 @@ struct exchange {
     return groups(donor, false) && groups(donor, true);
   }
 
-  bool price(candidate& c) noexcept {
+  bool price(candidate& c, bool& active) noexcept {
     const auto* key = labels.data() + c.first;
     const auto width = c.count - c.tips;
     if (!work.take(c.count)) return false;
@@ -228,9 +246,10 @@ struct exchange {
         if (value < debit) debit = value;
       }
     }
-    if (debit > c.existing && debit + epsilon >= payment) {
+    if (debit > c.existing) {
       c.debit = debit;
       c.margin = debit - payment;
+      active = debit + epsilon >= payment;
     }
     return true;
   }
@@ -259,39 +278,85 @@ struct exchange {
     return ogi::controlled_fallible_sort_u64(order.data(), order.size(), less, &ctx, {&work, charge});
   }
 
-  bool issue(uint64_t cap, wide_recipe& out) noexcept {
-    if (!work.take(menu.size())) return false;
-    for (size_t i = 0; i < menu.size(); ++i)
-      if (menu[i].priority != target_only && !add(order, uint64_t(i))) return false;
-    if (!sort(false)) return false;
+  // A completed panel's target debit is independent of the fit. Refresh
+  // only its dot product, including rows that used to have positive slack.
+  bool refresh() noexcept {
+    if (!work.take(queue.size() + cursor) || !order.reserve(queue.size(), err)) return false;
+    for (size_t j = 0; j < cursor; ++j) {
+      const auto i = queue[j];
+      auto& c = menu[i];
+      if (c.issued || !c.debit) continue;
+      if (!work.take(c.count)) return false;
+      double payment{};
+      for (size_t k = c.tips; k < c.count; ++k) {
+        const auto [site, factor] = labels[c.first + k];
+        payment += opt.dual[site - 1] * factor;
+      }
+      if (!__builtin_isfinite(payment))
+        return fail(err, errc::malformed, i, "invalid target site price");
+      c.margin = c.debit - payment;
+      ++report.reused;
+      ++eligible;
+      if (c.debit + epsilon >= payment && !order.push(i, err)) return false;
+    }
+    return true;
+  }
+
+  bool issue(uint64_t cap, wide_recipe& out, bool staged, bool resume) noexcept {
+    if (!resume) {
+      if (!work.take(menu.size())) return false;
+      for (size_t i = 0; i < menu.size(); ++i)
+        if (menu[i].priority != target_only && !add(order, uint64_t(i))) return false;
+      if (!sort(false)) return false;
+      if (staged) {
+        queue = static_cast<buffer<uint64_t>&&>(order);
+        order = buffer<uint64_t>{memory, true};
+      }
+    }
+    if (staged && !refresh()) return false;
+    auto& pending = staged ? queue : order;
 
     // Leave room for sorting and publication. Only work-limit stops on
-    // this private slice are recoverable. Discard the unfinished candidate.
+    // this private slice are recoverable. Retry the unfinished candidate
+    // on a later pass, without ever issuing a partly priced projection.
     const auto limit = work.limit;
     const auto remaining = limit - work.used;
-    work.limit -= order.size() < remaining / 4 / 384 ? 384 * order.size() : remaining / 4;
+    work.limit -= pending.size() < remaining / 4 / 384 ? 384 * pending.size() : remaining / 4;
     size_t accepted{};
-    for (const auto i : order) {
+    while (cursor < pending.size()) {
+      const auto i = pending[cursor];
       auto& c = menu[i];
-      if (!price(c)) {
+      bool active{};
+      if (!price(c, active)) {
         work.limit = limit;
         if (work.stop != topology_bound_stop::work_limit || err.code != errc::none) return false;
         work.stop = topology_bound_stop::none;
         report.truncated = true;
         break;
       }
-      if (c.debit) order[accepted++] = i;
+      ++cursor;
+      ++report.priced;
+      if (!c.debit) continue;
+      ++eligible;
+      if (!active) continue;
+      if (!staged) {
+        order[accepted++] = i;
+      } else if (!order.push(i, err)) {
+        work.limit = limit;
+        return false;
+      }
     }
     work.limit = limit;
-    if (!work.take(0) || !order.resize(accepted, err) || !sort(true)) return false;
+    if (!work.take(0) || (!staged && !order.resize(accepted, err)) || !sort(true)) return false;
     for (const auto i : order) {
       if (report.proposed == cap) break;
-      const auto& c = menu[i];
+      auto& c = menu[i];
       const auto first = out.labels.size();
       for (size_t j = 0; j < c.count; ++j)
         if (!add(out.labels, labels[c.first + j])) return false;
       const auto kind = c.tips ? hybrid_kind::shape : hybrid_kind::connector;
       if (!add(out.primitives, {kind, c.tips ? c.tips : c.debit, first, c.count})) return false;
+      c.issued = true;
       ++report.proposed;
       report.shapes += c.tips != 0;
       report.violated += c.margin > epsilon;
@@ -302,19 +367,106 @@ struct exchange {
 };
 } // namespace
 
+uint64_t transfer_session::next(uint64_t requested, uint64_t remaining_work) const noexcept {
+  if (pending || done || !remaining_work) return 0;
+  if (requested)
+    return !batches && (requested == 32 || requested == 128 || requested == 512) ? requested : 0;
+  if (!batches) return 32;
+  // Charge the last completed mini-round, including the first donor
+  // decode, as the minimum cost of a repeat. Require 50% headroom and
+  // scale the projection linearly for a larger number of offers.
+  for (auto size = desired; size >= 32; size /= 4) {
+    const auto extent = size > proposed ? size : proposed;
+    if (__uint128_t(last_work) * extent * 3 <= __uint128_t(remaining_work) * proposed * 2)
+      return size;
+  }
+  return 0;
+}
+
+void transfer_session::observe(uint64_t added, uint64_t paid, uint64_t spent,
+                               uint64_t before_lower, uint64_t after_lower,
+                               uint64_t before_n, uint64_t before_d,
+                               uint64_t after_n, uint64_t after_d) noexcept {
+  if (!pending) return;
+  pending = false;
+  const auto gain = after_lower > before_lower ? after_lower - before_lower : 0;
+  const bool progress = before_d && after_d &&
+      __uint128_t(after_n) * before_d > __uint128_t(before_n) * after_d;
+  if (!spent || !paid || paid > added || added > proposed || (!gain && !progress)) {
+    done = true;
+    return;
+  }
+  // Fractional improvement can warrant another small refit. Expand by
+  // one tier only on an actual integer gain, good uptake and sustained
+  // gain per work. These are scheduling decisions, never proof credit.
+  const bool fading = last_gain && (__uint128_t(spent) * last_gain / 2 > __uint128_t(last_work) * gain);
+  desired = 32;
+  if (gain && !fading && 8 * paid >= added && 2 * added >= proposed)
+    desired = proposed >= 128 ? 512 : 128;
+  last_gain = gain;
+  last_work = spent;
+}
+
 bool transfer_projections(topology_bound_input input, const claim& old, const char* path,
                           const topology_weighted_bank& target, const hybrid_repack& opt, uint64_t cap,
                           memory_budget& memory, topology_bound_meter& work, wide_recipe& out,
-                          transfer_report& report, error& err) noexcept {
+                          transfer_report& report, error& err, transfer_session* session) noexcept {
   report = {};
+  if (session && session->prior == &out)
+    return fail(err, errc::invalid_graph, 0, "cannot overwrite the recipient with its donor");
   out = wide_recipe{memory};
   if (!input.sites || input.sites != old.sites || input.leaves != old.leaves || opt.dual.size() < input.sites)
     return fail(err, errc::invalid_graph, 0, "invalid projection transfer target");
   exchange transfer{input, target, opt, memory, work, report, err};
-  if (initialize_topology_weighted(input, transfer.basis, memory, work, err) &&
-      transfer.collect(path, old) && transfer.issue(cap, out)) return true;
-  out = wide_recipe{memory};
-  report = {};
-  return false;
+  const bool resume = session && session->batches;
+  if (session) {
+    if (session->pending || session->done || session->owner != &memory ||
+        (cap != 32 && cap != 128 && cap != 512))
+      return fail(err, errc::malformed, cap, "invalid donor batch or pending donor refit");
+    // On any subsequent error discard the session and the current batch.
+    // No continuation may pair cached labels with another target or donor.
+    session->done = true;
+    if (resume) {
+      if (!old.identity || session->weights != &target || session->columns != input.columns ||
+          session->sites != input.sites || session->leaves != input.leaves || session->donor != path ||
+          !same_digest(session->observation, old.observation) ||
+          !same_digest(session->reference, old.reference))
+        return fail(err, errc::malformed, 0, "donor transfer session identity mismatch");
+      transfer.labels = static_cast<buffer<hybrid_label>&&>(session->labels);
+      transfer.menu = static_cast<buffer<candidate>&&>(session->menu);
+      transfer.queue = static_cast<buffer<uint64_t>&&>(session->queue);
+      transfer.cursor = session->cursor;
+      report.supports = session->supports;
+    }
+  }
+  if ((!resume || transfer.cursor < transfer.queue.size()) &&
+      !initialize_topology_weighted(input, transfer.basis, memory, work, err)) return false;
+  const auto* prior = session ? session->prior : nullptr;
+  if (session) session->prior = nullptr;
+  if ((!resume && !transfer.collect(path, old)) || (prior && !transfer.screen(*prior)) ||
+      !transfer.issue(cap, out, session != nullptr, resume)) {
+    out = wide_recipe{memory};
+    report = {};
+    return false;
+  }
+  if (session) {
+    session->sites = input.sites;
+    session->leaves = input.leaves;
+    session->columns = input.columns;
+    session->weights = &target;
+    session->donor = path;
+    session->observation = old.observation;
+    session->reference = old.reference;
+    session->supports = report.supports;
+    session->proposed = report.proposed;
+    ++session->batches;
+    session->pending = report.proposed != 0;
+    session->done = !report.proposed || (!report.truncated && transfer.eligible <= report.proposed);
+    session->cursor = transfer.cursor;
+    session->labels = static_cast<buffer<hybrid_label>&&>(transfer.labels);
+    session->menu = static_cast<buffer<candidate>&&>(transfer.menu);
+    session->queue = static_cast<buffer<uint64_t>&&>(transfer.queue);
+  }
+  return true;
 }
 } // namespace matsen::larch3::topology_receipt_detail
