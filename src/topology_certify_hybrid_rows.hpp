@@ -5,7 +5,7 @@
 
 namespace matsen {
 
-enum class hybrid_kind : uint8_t { weight, clause, bridge, incidence, shape, diversity, connector, network, cycle };
+enum class hybrid_kind : uint8_t { weight, clause, bridge, incidence, shape, diversity, connector, network, cycle, triple };
 
 constexpr bool is_projection(hybrid_kind kind) noexcept {
   return kind == hybrid_kind::diversity || kind == hybrid_kind::connector || kind == hybrid_kind::network;

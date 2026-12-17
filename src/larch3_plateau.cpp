@@ -1594,8 +1594,11 @@ struct plateau_session::state {
   }
 
   bool barrier(const char* directory,const plateau_options* search,const char* external,
-               plateau_snapshot& receipt,error& err,uint64_t repair_end=0,bool detached=false) noexcept {
+               plateau_snapshot& receipt,error& err,uint64_t repair_end=0,bool detached=false,
+               size_t position=SIZE_MAX) noexcept {
     receipt={};err={};
+    if(position!=SIZE_MAX&&(!search||detached||position>=position_count))
+      return fail(err,errc::invalid_graph,position,"unknown search cursor");
     if(detached){
       if(!search||!search->path_releases||!history.have_best||!blocked||!owner.healthy()||owner.exact())
         return fail(err,errc::invalid_graph,0,"indexed literal repair needs a checked pending chart at its lifetime cap");
@@ -1629,7 +1632,9 @@ struct plateau_session::state {
     run_result result{.stop="session_checkpoint"};
     // The controller records one turn per search slice, including a slice
     // spent entirely on a pending chart. Donor and checkpoint calls don't turn.
-    const auto selected=position_count&&search&&!detached?slices++%position_count:0;
+    const bool turn=position_count&&search&&!detached;
+    const auto selected=!turn?0:position==SIZE_MAX?slices%position_count:position;
+    if(turn)++slices;
     const auto before=owner.generation();
     if(detached){
       if(!literal_pass(out,options,end,result,err))return false;
@@ -1683,6 +1688,7 @@ struct plateau_session::state {
       return false;
     }
     receipt=published;
+    if(turn)receipt.cursor_total=positions[selected].tree.total;
     return true;
   }
 };
@@ -1753,10 +1759,11 @@ bool plateau_session::producer_limit(uint64_t amount,error& err) noexcept {
   return true;
 }
 
-bool plateau_session::advance_slice(const plateau_options& p,plateau_snapshot& snap,error& err) noexcept {
+bool plateau_session::advance_slice(const plateau_options& p,plateau_snapshot& snap,error& err,
+                                    size_t position) noexcept {
   snap={};
   if(!state_)return fail(err,errc::invalid_graph,0,"persistent grammar is closed");
-  return state_->barrier(p.out,&p,nullptr,snap,err);
+  return state_->barrier(p.out,&p,nullptr,snap,err,0,false,position);
 }
 
 bool plateau_session::repair_literal(const plateau_options& p,plateau_snapshot& snap,error& err) noexcept {

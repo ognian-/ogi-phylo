@@ -12,6 +12,8 @@ struct plateau_snapshot {
   uint64_t generation{},total{},ua{},nodes{},edges{},chart_work{},combinations{},states{};
   uint64_t jobs{},rounds{},producer_work{},publication_work{},membership_work{};
   uint64_t trace_work{},trace_retained{},reserved_bytes{};
+  // Local price after a requested cursor slice. No chart or proof authority.
+  uint64_t cursor_total{};
   bool exact{},pending{},accepted{},exhausted{};
 };
 
@@ -59,7 +61,8 @@ class plateau_session {
   // Only for a metered session between jobs. Never erase a paid debit.
   bool producer_limit(uint64_t,error&) noexcept;
   bool checkpoint(const char* new_dir,plateau_snapshot&,error&) noexcept;
-  bool advance_slice(const plateau_options&,plateau_snapshot&,error&) noexcept;
+  bool advance_slice(const plateau_options&,plateau_snapshot&,error&,
+                     size_t position=SIZE_MAX) noexcept;
   // One scheduled slice after terminal chart exhaustion. Check an indexed
   // repair on the retained literal without reopening or changing the Source.
   bool repair_literal(const plateau_options&,plateau_snapshot&,error&) noexcept;

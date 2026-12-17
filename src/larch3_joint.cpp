@@ -68,7 +68,9 @@ constexpr char usage[]{
     "                        joint steering uses portfolio2 proof and risk predictions on ties\n"
     "                        1..64 calls, limits per branch, status 0 on completion\n"
     "  --shared-grammar      keep an additive TREE/DAG owner across searches (minimum 2048 MiB)\n"
-    "  --cursor TREE         start a producer on a grammar member (up to two, alternate slices)\n"
+    "  --cursor TREE         start a producer on a grammar member (up to two)\n"
+    "  --cursor-policy MODE  alternate (default), race by price, or gain by projected price\n"
+    "  --cursor-plan BITS    choose position 0 or 1 for each round, overriding the default\n"
     "  larch3 joint --alternative-nni GRAMMAR WITNESS OUTPUT MODE SLACK K SOURCES SEED WORK BYTES MILLIS\n"
     "  larch3 joint --construct-donor TREE POLICY OUTPUT WORK BYTES MILLIS\n"
     "  --coordinate-donors shared|complement|priced  coordinate or generate a pair of trees\n"
@@ -209,6 +211,21 @@ struct settings {
   const char* donors[max_inputs]{};
   const char* cursors[2]{};
   size_t cursor_count{};
+  const char* cursor_policy{};
+  const char* cursor_plan{};
+
+  size_t choose_cursor(size_t round, const uint64_t* price, const uint64_t* gain) const noexcept {
+    if (!cursor_count) return SIZE_MAX;
+    if (cursor_plan) return size_t(cursor_plan[round]-'0');
+    if (round < cursor_count || string_view{cursor_policy} == "alternate") return round%cursor_count;
+    // Predict one more slice from each position's most recent local
+    // descent. A recombined chart score does not belong to either position.
+    const bool project = string_view{cursor_policy} == "gain";
+    const auto quote = [&](size_t i) noexcept {
+      return !project ? price[i] : gain[i] < price[i] ? price[i]-gain[i] : 0;
+    };
+    return quote(1) < quote(0) ? 1 : 0;
+  }
   const char* priors[max_inputs]{};
   bool prior_g4[max_inputs]{}, prior_quartet[max_inputs]{};
   size_t donor_count{}, prior_count{};
@@ -543,6 +560,8 @@ struct settings {
       }
       else if (opt == "--donor" && donor_count < max_inputs) donors[donor_count++] = arg;
       else if (opt == "--cursor" && cursor_count < 2) cursors[cursor_count++] = arg;
+      else if (opt == "--cursor-policy" && !cursor_policy && !cursor_plan) cursor_policy = arg;
+      else if (opt == "--cursor-plan" && !cursor_policy && !cursor_plan) cursor_plan = arg;
       else if (opt == "--prior" && prior_count < max_inputs) priors[prior_count++] = arg;
       else {
         bool set{};
@@ -555,6 +574,16 @@ struct settings {
     }
     const bool standalone = repair_only || exchange_only;
     if (cursor_count && (!shared || !rounds || standalone || spr)) return false;
+    if (cursor_plan) {
+      if (cursor_count != 2 || string_view{cursor_plan}.size() != rounds) return false;
+      for (size_t j=0; j<rounds; ++j)
+        if (cursor_plan[j]!='0' && cursor_plan[j]!='1') return false;
+      cursor_policy = "plan";
+    } else if (cursor_policy) {
+      const string_view mode{cursor_policy};
+      if (!cursor_count || (mode != "alternate" && (cursor_count != 2 ||
+          (mode != "race" && mode != "gain")))) return false;
+    } else cursor_policy = "alternate";
     if (standalone && proof_preflight) return false;
     if (coordinate) {
       if (!shared || standalone || !coordinate_work || coordinate_work == UINT64_MAX) return false;
@@ -2741,6 +2770,7 @@ struct controller {
     if (best != grammar_owner && best > options.donor_count && !pending &&
         pool[best].profile.total < committed.total && !offer(best, "prior")) return false;
     if (options.construct && !construct()) return false;
+    uint64_t local_price[2]{}, last_gain[2]{};
     for (size_t i=0; i<options.cursor_count; ++i) {
       path copy{};
       size_t id{};
@@ -2749,6 +2779,7 @@ struct controller {
           !add(copy,"cursor",false,id,options.cursors[i])) return false;
       const auto& p = pool[id].profile;
       if (!session.pin_cursor(copy,p.total,p.ua,work,err)) return false;
+      local_price[i]=p.total;
       if (options.online_work) session_work += work;
       json_writer j{log()};
       j.object().field("event","cursor-init").field("index",i).field("candidate",id)
@@ -2793,6 +2824,7 @@ struct controller {
         for (size_t i = 1; i <= options.donor_count; ++i)
           if (i != grammar_owner && !pool[i].duplicate) p.donors[p.donor_count++] = pool[i].file;
       if (current != grammar_owner || pending || options.cursor_count) p.guide = {};
+      const auto turn=options.choose_cursor(searches,local_price,last_gain);
       plateau_snapshot s{};
       const auto started = clock_ns();
       if (can_repair()) {
@@ -2800,7 +2832,7 @@ struct controller {
         p.spr_seconds = 0;
         if (guide_owner == current) p.guide = guide.view();
         if (!session.repair_literal(p, s, err) || !settle(dir.name, folder, "literal_repair", s)) return false;
-      } else if (!session.advance_slice(p, s, err) || !settle(dir.name, folder, "search", s)) return false;
+      } else if (!session.advance_slice(p, s, err, turn) || !settle(dir.name, folder, "search", s)) return false;
       const bool improved = pool[best].profile.total < pool[current].profile.total;
       json_writer j{log()};
       j.object().field("event", "search").field("dir", dir.name)
@@ -2811,7 +2843,14 @@ struct controller {
         .field("epoch", epoch).field("generation", s.generation).field("qualified", s.best.qualified)
         .field("exact", s.exact).field("stop", s.best.stop).field("restart", false)
         .field("guided", p.guide.active()).field("improved", improved);
-      if (options.cursor_count && !repaired) j.field("cursor",searches%options.cursor_count);
+      if (options.cursor_count && !repaired) {
+        if (turn>=options.cursor_count || s.cursor_total>local_price[turn])
+          return fail(err,errc::invalid_graph,turn,"invalid local cursor transition");
+        last_gain[turn]=local_price[turn]-s.cursor_total;
+        j.field("cursor",turn).field("cursor_before",local_price[turn])
+          .field("cursor_after",s.cursor_total).field("cursor_gain",last_gain[turn]);
+        local_price[turn]=s.cursor_total;
+      }
       if (p.guide.active()) j.field("guide_proof", label{"proof-", guide_proof}.name);
       if (!write(j)) return false;
       ++searches;
@@ -3045,7 +3084,8 @@ struct controller {
        .field("intake_reserve",options.intake_limit()).field("chart_reserve",b/12)
        .field("membership_reserve",b/24).field("publication_reserve",b/48).field("trace_reserve",b/96)
        .field("producer_limit",options.producer_limit());
-    if (options.cursor_count) j.field("cursors", options.cursor_count);
+    if (options.cursor_count) j.field("cursors", options.cursor_count).field("cursor_policy",options.cursor_policy);
+    if (options.cursor_plan) j.field("cursor_plan",options.cursor_plan);
     if (options.coordinate) j.field("coordinate_donors",options.coordinate).field("coordinate_work", options.coordinate_work);
     if (options.nni_mode) j.field("nni_mode", options.nni_mode).field("nni_slack", options.nni.slack)
       .field("nni_positions", options.nni.positions).field("nni_sources", options.nni.sources);

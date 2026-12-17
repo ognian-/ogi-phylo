@@ -71,10 +71,12 @@ bool scaled(topology_weight_fraction value, uint64_t d, uint64_t& result, error&
   return true;
 }
 
+} // namespace
+
 // The transpose of the one-hot incidence matrix is stored as packed rows.
 // Deduplicate *before* elimination. Repeated observations of one tuple
 // supply a single column and cannot create extra dependencies.
-bool check_nullity(buffer<uint64_t>& matrix, buffer<uint64_t>& order, size_t width,
+bool check_hybrid_nullity(buffer<uint64_t>& matrix, buffer<uint64_t>& order, size_t width,
                     uint64_t debit, memory_budget& memory, topology_bound_meter& work,
                     error& err) noexcept {
   if (order.size() <= debit)
@@ -125,6 +127,8 @@ bool check_nullity(buffer<uint64_t>& matrix, buffer<uint64_t>& order, size_t wid
   }
   return fail(err, errc::malformed, debit, "hybrid incidence debit exceeds binary nullity");
 }
+
+namespace {
 
 struct block_info {
   uint64_t excess{};
@@ -454,7 +458,7 @@ struct row_builder {
       blocks[i].touched = false;
     }
     row.rhs = debit;
-    return check_nullity(matrix, order, count, debit, memory, work, err);
+    return check_hybrid_nullity(matrix, order, count, debit, memory, work, err);
   }
 };
 
@@ -480,6 +484,7 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
     if (potential) (*potential)[i] = 0;
     const auto& term = terms[i];
     if (term.kind != hybrid_kind::incidence && term.kind != hybrid_kind::shape && term.kind != hybrid_kind::cycle &&
+        term.kind != hybrid_kind::triple &&
         !is_projection(term.kind) && (term.first || term.count))
       return fail(err, errc::malformed, i, "unexpected labels for hybrid premise");
     hybrid_inequality row{};
@@ -493,6 +498,12 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
         break;
       case hybrid_kind::bridge:
         if (!builder.bridge(term.index, row)) return false;
+        break;
+      case hybrid_kind::triple:
+        if (term.count != 2 || term.first > label_count || label_count - term.first < 2)
+          return fail(err, errc::malformed, i, "triple requires two ordered projection pairs");
+        if (!append_hybrid_triple(input, weights, labels[term.first], labels[term.first+1], term.index,
+                                  memory, work, built.coefficients, row.rhs, err)) return false;
         break;
       case hybrid_kind::cycle:
         if (term.count != 1 || term.first >= label_count)

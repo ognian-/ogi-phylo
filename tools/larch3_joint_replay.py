@@ -380,11 +380,45 @@ class Cursors:
     def __init__(self, settings):
         self.count = unsigned(settings.get("cursors", 0))
         require(self.count <= 2, "too many cursors")
+        # Older ledgers always alternated and have no slice price summary.
+        self.explicit = "cursor_policy" in settings
+        self.policy = settings.get("cursor_policy", "alternate")
+        self.plan = settings.get("cursor_plan")
+        require(
+            self.policy in ("alternate", "race", "gain", "plan")
+            and (not self.explicit or self.count > 0)
+            and (self.policy == "alternate" or self.count == 2),
+            "invalid cursor policy",
+        )
+        if self.policy == "plan":
+            require(
+                isinstance(self.plan, str)
+                and len(self.plan) == unsigned(settings["rounds"])
+                and re.fullmatch("[01]+", self.plan),
+                "invalid cursor plan",
+            )
+        else:
+            require("cursor_plan" not in settings, "unexpected cursor plan")
+        self.gains = [0] * self.count
         self.scores = []
         self.paths = []
         self.profile = None
         self.revisions = [0] * self.count
         self.jobs = self.slices = 0
+
+    def choose(self):
+        if self.policy == "plan":
+            require(self.slices < len(self.plan), "cursor plan exhausted")
+            return int(self.plan[self.slices])
+        if self.policy == "alternate" or self.slices < self.count:
+            return self.slices % self.count
+        if self.policy == "race":
+            return int(self.scores[1] < self.scores[0])
+        quotes = [
+            max(0, score - gain)
+            for score, gain in zip(self.scores, self.gains, strict=True)
+        ]
+        return int(quotes[1] < quotes[0])
 
     def observe(self, run, entry):
         if entry["event"] == "profile" and entry["kind"] == "cursor":
@@ -413,11 +447,11 @@ class Cursors:
         if not self.count:
             require("cursor" not in entry, "undeclared cursor")
             return
-        i = self.slices % self.count
+        require(len(self.scores) == self.count, "missing cursor initialization")
+        i = self.choose()
         name = f"search-{self.slices:06d}"
         require(
-            len(self.scores) == self.count
-            and unsigned(entry["cursor"]) == i
+            unsigned(entry["cursor"]) == i
             and entry["dir"] == name
             and entry["qualified"] is False,
             "cursor slice mismatch",
@@ -426,6 +460,7 @@ class Cursors:
         # A local step follows the strict best admitted offer. Check the
         # paths as labels only. Never open a path taken from a job log.
         score = self.scores[i]
+        before = score
         path = self.paths[i]
         pending = False
         snapshot = False
@@ -471,6 +506,14 @@ class Cursors:
                     )
                     snapshot = True
         require(snapshot and not pending, "missing cursor transition or snapshot")
+        self.gains[i] = before - self.scores[i]
+        if self.explicit:
+            require(
+                unsigned(entry["cursor_before"]) == before
+                and unsigned(entry["cursor_after"]) == self.scores[i]
+                and unsigned(entry["cursor_gain"]) == self.gains[i],
+                "cursor slice price mismatch",
+            )
 
 
 def records(run):

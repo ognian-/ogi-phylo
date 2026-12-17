@@ -128,4 +128,73 @@ bool append_hybrid_cycle(topology_bound_input input, const topology_weighted_ban
   return true;
 }
 
+bool append_hybrid_triple(topology_bound_input input, const topology_weighted_bank& bank,
+                          hybrid_label ab, hybrid_label ac, uint64_t bonus, memory_budget& memory,
+                          topology_bound_meter& work, buffer<hybrid_coefficient>& out,
+                          uint64_t& rhs, error& err) noexcept {
+  if (!bonus || ab.block != ac.block || ab.block >= ab.tip || ab.tip >= ac.tip)
+    return fail(err, errc::malformed, bonus, "invalid triple projection list");
+  side a{memory}, b{memory}, c{memory};
+  rhs = bonus;
+  if (!a.project(input, bank, ab.block, memory, work, rhs, err) ||
+      !b.project(input, bank, ab.tip, memory, work, rhs, err) ||
+      !c.project(input, bank, ac.tip, memory, work, rhs, err)) return false;
+  const side* parts[]{&a, &b, &c};
+  const auto n = a.projected.names_to_row.size();
+  size_t width{};
+  for (const auto* p : parts) {
+    const auto& obs = p->projected;
+    if (obs.names_to_row.size() != n || bonus >= n || obs.rows.empty())
+      return fail(err, errc::malformed, bonus, "invalid triple observations");
+    if (obs.rows.size() > SIZE_MAX - width)
+      return fail(err, errc::overflow, width, "triple incidence width overflows");
+    width += obs.rows.size();
+  }
+
+  // Before identifying equal genotypes, each occupied tuple of connected
+  // regions adds a fresh column in root-to-leaf order. At its highest
+  // vertex some region begins and can occur only below this vertex.
+  // Choose one tuple per observed label triple. The resulting rows remain
+  // independent. Each identification of region columns drops rank by
+  // at most one. Each such merge saves a positive edge in its projection
+  // above the checked floor, exactly as for two supports.
+  const auto words = (width - 1) / 64 + 1;
+  uint64_t cells{};
+  if (!checked_mul(n, words, cells) || cells > SIZE_MAX)
+    return fail(err, errc::overflow, n, "triple incidence matrix overflows");
+  buffer<uint64_t> matrix{memory, true}, order{memory, true};
+  if (!work.take(cells) || !matrix.resize(size_t(cells), err) ||
+      !work.take(n) || !order.resize(n, err)) return false;
+  for (size_t t = 0; t < n; ++t) {
+    if (!work.take(4)) return false;
+    order[t] = t;
+    size_t base{};
+    for (const auto* p : parts) {
+      const auto& obs = p->projected;
+      const auto bit = base + size_t(obs.names_to_row[t]);
+      matrix[t * words + bit / 64] |= uint64_t{1} << (bit % 64);
+      base += obs.rows.size();
+    }
+  }
+  if (!check_hybrid_nullity(matrix, order, width, bonus, memory, work, err)) return false;
+
+  // Preserve the sum of all three capacity vectors, including repeated
+  // sites. Each premise is already sorted and internally duplicate-free.
+  size_t at[3]{};
+  while (at[0] < a.count || at[1] < b.count || at[2] < c.count) {
+    if (!work.take(6) || (out.size() == out.capacity() && !work.take(out.size()))) return false;
+    uint64_t site = UINT64_MAX;
+    for (unsigned j = 0; j < 3; ++j)
+      if (at[j] < parts[j]->count && parts[j]->sites[at[j]] < site) site = parts[j]->sites[at[j]];
+    int64_t factor{};
+    for (unsigned j = 0; j < 3; ++j)
+      if (at[j] < parts[j]->count && parts[j]->sites[at[j]] == site) {
+        ++at[j];
+        ++factor;
+      }
+    if (!out.push({size_t(site - 1), factor}, err)) return false;
+  }
+  return true;
+}
+
 } // namespace matsen

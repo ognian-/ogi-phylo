@@ -70,17 +70,29 @@ def projection_pair(obs, ref, weights, rows, terms, debit):
     """Reconstruct bipartite nullity by GF(2) elimination, including the UA."""
     require(len(terms) == 1 and debit > 0)
     left, right = terms[0]
-    require(0 <= left < right < len(rows))
+    return _projection_nullity(obs, ref, weights, rows, (left, right), debit)
+
+
+def projection_triple(obs, ref, weights, rows, terms, debit):
+    """Canonical ordered projection triple, with the shared first ID repeated."""
+    require(len(terms) == 2 and debit > 0)
+    (a, b), (again, c) = terms
+    require(a == again)
+    return _projection_nullity(obs, ref, weights, rows, (a, b, c), debit)
+
+
+def _projection_nullity(obs, ref, weights, rows, keys, debit):
+    require(tuple(sorted(set(keys))) == keys and 0 <= keys[0] and keys[-1] < len(rows))
     load = Counter()
     charge = debit
     columns = []
-    for key in (left, right):
+    for key in keys:
         coeff, floor = weights[key]
         require(rows[key]["ordinal"] == key and rows[key]["kind"] == 0)
         require(floor > 0 and floor.denominator == 1 and 0 < len(coeff) <= 32)
         require(list(coeff) == sorted(coeff))
         require(all(0 < j <= len(ref) and v == 1 for j, v in coeff.items()))
-        # A site in both projections consumes capacity twice.
+        # A site consumes capacity once per projection in which it occurs.
         load.update(coeff)
         charge += floor
         columns.append(
@@ -88,8 +100,8 @@ def projection_pair(obs, ref, weights, rows, terms, debit):
         )
     edges = set(zip(*columns, strict=True))
     pivots = {}
-    for u, v in edges:
-        col = {(0, u), (1, v)}
+    for edge in edges:
+        col = set(enumerate(edge))
         while col:
             p = min(col)
             if p not in pivots:
@@ -177,8 +189,9 @@ def audit(source, proof):
             splits.append((i, len(ranks), len(a), b, old))
         elif kind == "m":
             a, b = circuit(terms, index, reps)
-        elif kind == "r":
-            a, b = projection_pair(
+        elif kind in ("r", "t"):
+            evaluate = projection_pair if kind == "r" else projection_triple
+            a, b = evaluate(
                 obs, ref, weights, rows["topology_certify_weight_row"], terms, index
             )
         elif kind == "w":

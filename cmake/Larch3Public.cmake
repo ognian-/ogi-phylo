@@ -398,6 +398,9 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_CycleCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/cycle_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_CycleCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_TripleCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/triple_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_TripleCLI PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_CursorCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/cursor_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_CursorCLI PROPERTIES TIMEOUT 120)
