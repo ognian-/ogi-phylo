@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "seed": 7719466,
+  "cohorts": {"base": 64, "multi": 16},
+  "policies": ["0100", "0111", "0101", "0110", "tbr24"],
+  "primary": "base tbr24, then fixed schedule 0100 and 0111. Also report both reversal plans individually. Paired four-state controls separately. Never combine trajectories into an independent sample.",
+  "cap": 56000000,
+  "reserve": 4000000,
+  "verify": 1000000,
+  "retry": 7000000,
+  "terminal_steps": [0,1,2],
+  "comparison": "For every terminal proof request in original order hold source, witness, production allowance, prior intake, preceding proof evidence and byte ceiling fixed. Use opt-in native reduced proof with the ordinary fallback. Compare ordinary and compact at the same native verify grant within the same ceiling. Retain every absent, ambiguous, failed, fallback and tie outcome. Include original retained TBR owner in the comparison. Never switch trajectories or transfer a proof across founders.",
+  "accounting": "Report paid original, terminal counterfactual and audit-only costs separately. Charge all inherited production and replay except replaced terminal calls in the counterfactual, all replacement production/assembly and verification including unsuccessful attempts. Any separate retry starts with the entire paid original. A no-funds route keeps its earlier best owner. Preserve entire common reserve in all policy totals. Limit independent verifications to the original verification allowance per phase unless explicitly assessing the 7M retry policy.",
+  "retry_controls": "If using retries, compare same paid prefix and same per-attempt allowance. Phase 2 before phase 0, as in futures_hold_retry. Nominate unverified headers above current strongest opening or verified terminal claim, regardless of earlier TBR evidence. Charge every header inspection and all failed attempts. Original remains available on native reduction failure. Use the 1M ceiling as the primary verification test and report regular 7M as a secondary comparison when feasible.",
+  "owner": "Take maximum lower among accepted receipts for the same observations and fixed reference; retain preceding owner on ties. Require native verified acceptance, two matching endpoints and identity. Header claims and failures pay but never certify. Audit externally with the unchanged verifier; separate repeated audit work from policy totals.",
+  "outcomes": "Report per founder and policy paired book of paid work, strongest verified lower and improvement count, cap violations, verification successes, failures, emitted sizes, fallback and ambiguous handling; compare fresh result to historical projected copies separately. Keep every failure in denominators.",
+  "implementation": "Specify native transport and precise assembly charging before reading fresh outcomes. Do not select rules or thresholds from fresh live results. Use immutable F/hold only for integration checks."
+}

@@ -3,6 +3,10 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**When the better position changes** · [Results and next experiments](reversals_results.md) · [Native review and admission](reversals_steer.md) · [Two horizons](reversals_panel.md) · [Temporal spectrum](reversals_race.md) · [Compact v2 proofs](reversals_compact.md) · [Fresh replication](reversals_retry.md)
+
+**d10 at 628–629 after excluding distance three** · [d1–d10 register](reversals_intervals.tsv) · [Native proof](../../../ogi-phylo-results/atg-reversals.kWiz1OWq/release/larch3-d10-628-e4.tar.gz) · [Distance and path package](../../../ogi-phylo-results/atg-reversals.kWiz1OWq/release/larch3-d10-paths.tar.gz) · [Exhaustive enumeration](reversals_branch.md) · [Forced paths](reversals_dual.md) · [Disjunctions](reversals_growth.md) · [Physical distance](reversals_signal.md)
+
 **Forecasting profitable alternatives** · [Results and next experiments](futures_results.md) · [Native cursor forecast and independent replication](futures_tail.md) · [Buying a challenger](futures_rights.md) · [Temporal and spectral predictions](futures_race.md) · [Third opening](futures_panel.md) · [Smaller proof retries](futures_hold_retry.md)
 
 **d10 at 628–629 with three candidates at distance three** · [d1–d10 register](futures_intervals.tsv) · [Native proof](../../../ogi-phylo-results/atg-futures.nXwQj86H/release/larch3-d10-628-layers.tar.gz) · [Distance layers](futures_branch.md) · [Pair pricing](futures_dual.md) · [Convex obstruction](futures_growth.md) · [Exact payments](futures_split.md) · [Three physical edits](futures_signal.md)
