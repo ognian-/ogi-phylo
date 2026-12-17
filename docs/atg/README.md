@@ -3,6 +3,10 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**d10 reaches 627** · [Results and next experiments](cursors_results.md) · [d1–d10 register](cursors_intervals.tsv) · [Direct proof](../../../ogi-phylo-results/atg-cursors.dIplKHsI/release/larch3-d10-627.tar.gz) · [Split proof](../../../ogi-phylo-results/atg-cursors.dIplKHsI/release/larch3-d10-627-split.tar.gz) · [Cycles and replacements](cursors_branch.md) · [Attachment chart and triples](cursors_cover.md) · [Spectral diversity](cursors_dual.md) · [Projection growth](cursors_growth.md)
+
+**Two positions on one grammar** · [Paid trials and physical relabeling](cursors_rights.md) · [Nearby sources and regrafts](cursors_signal.md) · [Hard work limits and proof timing](cursors_panel.md) · [Forecasts and retries](cursors_race.md)
+
 **Searching nearby derivations and funding verification** · [Results and next experiments](alternatives_results.md) · [d1–d10 register](alternatives_intervals.tsv) · [Paid NNI](alternatives_rights.md) · [Transfer, labels and spectra](alternatives_signal.md) · [Three openings and verification](alternatives_panel.md) · [Temporal forecasts](alternatives_race.md)
 
 **Why d10 still admits 625** · [Exact replacements and incidence projection](alternatives_branch.md) · [Terminal attachments](alternatives_cover.md) · [Minimax and spectral nominations](alternatives_dual.md) · [Adaptive projections and verified charges](alternatives_growth.md)

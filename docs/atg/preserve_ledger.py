@@ -28,9 +28,14 @@ def package(root, dest, row):
         ]
     }
     data["verify.l3"] = history.SCRIPT.encode()
+    extension = (
+        " and projection-pair (kind=r) support"
+        if b" kind=r " in data["proof.txt"]
+        else ""
+    )
     data["REPLAY.md"] = f"""# Verify the Larch3 {name} certificate
 
-Use a public Larch3 binary with receipt version {row["version"]} support.
+Use a public Larch3 binary with receipt version {row["version"]} support{extension}.
 
 ~~~sh
 sha256sum --quiet -c SHA256SUMS
