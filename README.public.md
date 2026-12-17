@@ -318,6 +318,25 @@ Exhaustion stops admission. Portfolio and online work modes exclude this option.
     from the remaining intake reserve. Its `coordinate_work` appears
     separately from `profile_work` and counts once toward `online_used`.
 
+  To defer proof attempts until the best checked tree is available, set
+  `--final-proofs` to a comma-separated list of up to eight production
+  and verification work limits. For example, to try three budgets on a
+  saved winner using one grammar, run
+
+  ```sh
+  build/larch3 joint --source winner.pb --out final --shared-grammar \
+    --unguided --rounds 0 --online-work 64000000 --online-release \
+    --final-proofs 128000/1000000,256000/2000000,384000/4000000
+  ```
+
+  With positive rounds, search precedes the attempts. Each limit has
+  one to twelve decimal digits and starts with a nonzero digit. The list
+  sets both proof reserves. Its combined cost may consume at most half
+  the online budget. Omit separate per-attempt and total proof and
+  verification limits, `--proof-preflight`, `--proof-reserve` and
+  `--proof-refresh`. Each attempt has its own ledger entry. A failed
+  attempt consumes work and preserves previously verified bounds.
+
   Use a single founder or restored grammar. Extra donors require
   `--online-release`. Omit prior imports, constructive or root actions, extra proof
   candidates, SPR, G4 or detached repairs. Keep older certified receipts
@@ -513,6 +532,16 @@ proof history. Exhausting a cursor menu gives no plateau certificate.
 Inspect `cursor-init` in the main ledger and `cursor` in the search
 ledgers for literal paths and scores. On a new process, pass the desired
 trees again after restoring the grammar. Menu offsets are local to a run.
+
+The default `--cursor-policy alternate` takes turns in input order.
+With two positions, `--cursor-policy race` and `--cursor-policy gain`
+each try position 0 then position 1. For subsequent slices, `race`
+chooses the cheaper local tree. The `gain` policy subtracts each
+position's last local reduction from its current price, floors that
+prediction at zero and chooses the lower prediction. Both break ties
+in favor of position 0. For a fixed schedule, replace the policy with
+`--cursor-plan 0100`, using one digit per round. Replay checks these
+choices and each slice's `cursor_before`, `cursor_after` and `cursor_gain`.
 
 ### Choose a portfolio of grammar branches
 
@@ -1275,6 +1304,15 @@ the fixed reference. Each distinct pair contributes one edge. The positive
 bonus may be at most the graph's cycle rank, equal to edges minus vertices
 plus connected components. Add it to the two excesses. A site shared by
 both projections pays **twice** against its capacity.
+
+**Verify three projections together.** Versions 5 and 6 also accept
+`kind=t index=BONUS n=N d=D terms=A:B,A:C` with `A < B < C` under the
+same premise restrictions. Give each projection its own block of
+columns, one per observed state. For every distinct observed triple
+including the reference, place a one in its three state columns and
+zeros elsewhere. The positive bonus cannot exceed the number of rows
+minus the rank over GF(2). Add the bonus once to the three excesses.
+Each site pays once per containing support, up to three times.
 
 When a projected network search hits its enumeration cap, the verifier
 can also use a metered attachment chart on up to 512 distinct observed

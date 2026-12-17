@@ -218,6 +218,31 @@ class OnlineWork:
             "online work reservations do not balance",
         )
         self.used = dict.fromkeys(self.caps, 0)
+        self.steps = []
+        self.attempted = 0
+        if "final_proofs" in settings:
+            plan = settings["final_proofs"]
+            require(
+                isinstance(plan, str) and len(plan) <= 207, "invalid final proof list"
+            )
+            for item in plan.split(","):
+                require(
+                    re.fullmatch(r"[1-9][0-9]{0,11}/[1-9][0-9]{0,11}", item),
+                    "invalid proof step",
+                )
+                self.steps.append(tuple(map(int, item.split("/"))))
+            require(
+                len(self.steps) <= 8 and settings["unguided"] is True,
+                "invalid final proof settings",
+            )
+            for index, key in enumerate(("proof", "verify")):
+                grants = [s[index] for s in self.steps]
+                require(
+                    sum(grants) == self.caps[key]
+                    and max(grants) == unsigned(settings[key + "_work"]),
+                    "final proof cap mismatch",
+                )
+            self.winner = unsigned(summary["best_checked"]["candidate"])
         self.jobs = self.searches = 0
         self.rounds = unsigned(settings["rounds"])
         self.release = settings.get("online_release", False)
@@ -305,6 +330,8 @@ class OnlineWork:
 
     def observe(self, run, row):
         event = row["event"]
+        if self.attempted:
+            require(event == "proof", "unexpected operation after final proof")
         if event == "online-transfer":
             self.transfer(row)
         elif event == "search":
@@ -330,6 +357,23 @@ class OnlineWork:
                 self.start = self.used["profile"]
             self.used["profile"] += unsigned(row["work"])
         elif event == "proof":
+            if self.steps:
+                require(self.attempted < len(self.steps), "too many final attempts")
+                p, v = self.steps[self.attempted]
+                require(
+                    row["reason"] == "final"
+                    and unsigned(row["final_step"]) == self.attempted
+                    and unsigned(row["candidate"]) == self.winner
+                    and unsigned(row["work"]) <= unsigned(row["proof_allowance"]) == p
+                    and unsigned(row["verify_work"])
+                    <= unsigned(row["verify_allowance"])
+                    == v
+                    and unsigned(row["guide_work"]) == 0,
+                    "invalid final proof attempt",
+                )
+                self.attempted += 1
+            else:
+                require("final_step" not in row, "undeclared final attempt")
             self.used["proof"] += unsigned(row["work"]) + unsigned(row["guide_work"])
             self.used["verify"] += unsigned(row["verify_work"])
         elif event in ("commit", "pending"):
@@ -354,6 +398,15 @@ class OnlineWork:
             )
 
     def finish(self, summary):
+        if self.steps:
+            require(
+                self.attempted == unsigned(summary["attempts"])
+                and (
+                    self.attempted == len(self.steps)
+                    or summary["stop"] in ("optimum", "deadline")
+                ),
+                "incomplete final proof sequence",
+            )
         require(
             (self.coordinate is None) == (self.coordinated is None)
             and (self.coordinated or 0) == unsigned(summary.get("coordinate_work", 0)),
@@ -526,6 +579,10 @@ def records(run):
     require(len(names) == len(set(names)), "duplicate proof in RESULT.json")
     settings = summary.get("settings", {})
     require(isinstance(settings, dict), "invalid joint settings")
+    require(
+        "final_proofs" not in settings or "online_work" in settings,
+        "unmetered final proofs",
+    )
     shared = settings.get("shared_grammar", False)
     require(type(shared) is bool, "invalid shared grammar flag")
     verified = {}

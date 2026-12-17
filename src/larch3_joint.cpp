@@ -199,11 +199,16 @@ constexpr char usage[]{
     "  --online-regions      meter regional and exchange jobs under --online-work\n"
     "  --online-release      also rebalance profile and producer reserves between slices\n"
     "  --online-work N       partition one unguided shared epoch across native work meters\n"
+    "  --final-proofs LIST   defer proof to the winner with online caps P/V[,P/V...]\n"
     "  --path-work N         per indexed repair pass (default 500000000)\n"
     "  --seed N              initial search seed (default 799403361)\n"
     "  --diverse-proofs      prioritize site distance over score on extra proofs\n"
     "  --unguided            disable site guidance and default distance tie-break\n"
     "  Exit status: 0 verified optimum, 3 bounded or unresolved, 2 invalid or failed.\n"};
+
+struct proof_step {
+  uint64_t production{}, verification{};
+};
 
 struct settings {
   const char* source{};
@@ -232,6 +237,33 @@ struct settings {
   uint64_t seconds{300}, memory{4096}, rounds{2}, search{120}, spr{};
   uint64_t proof_work{12'000'000'000}, verify_work{120'000'000'000}, candidates{1};
   uint64_t proof_total_work{UINT64_MAX}, verify_total_work{UINT64_MAX};
+  const char* final_proofs{};
+  proof_step steps[8]{};
+  size_t step_count{};
+
+  bool parse_steps() noexcept {
+    if (!online_work || proof_refresh || proof_reserve || proof_preflight) return false;
+    proof_work = verify_work = proof_total_work = verify_total_work = 0;
+    const auto number = [](const char*& p, uint64_t& value, uint64_t& sum, uint64_t& peak) noexcept {
+      const auto* begin = p;
+      while ('0' <= *p && *p <= '9') ++p;
+      const auto length = size_t(p-begin);
+      if (!length || length > 12 || *begin == '0' ||
+          !ogi::parse_decimal_u64(string_view{begin,length},value)) return false;
+      sum += value; // at most eight fields of twelve digits per pool
+      if (value > peak) peak = value;
+      return true;
+    };
+    const auto* p = final_proofs;
+    for (auto& step : steps) {
+      if (!number(p,step.production,proof_total_work,proof_work) || *p++ != '/' ||
+          !number(p,step.verification,verify_total_work,verify_work)) return false;
+      ++step_count;
+      if (!*p) return true;
+      if (*p++ != ',') return false;
+    }
+    return false;
+  }
   bool online_regions{}, online_release{};
   bool proof_discover{}, proof_discover_ordinary{}, proof_preflight{};
   bool proof_reserve{}, proof_compact{}, proof_refresh{}, proof_keep_guide{}, proof_refresh_guide{};
@@ -562,6 +594,7 @@ struct settings {
       else if (opt == "--cursor" && cursor_count < 2) cursors[cursor_count++] = arg;
       else if (opt == "--cursor-policy" && !cursor_policy && !cursor_plan) cursor_policy = arg;
       else if (opt == "--cursor-plan" && !cursor_policy && !cursor_plan) cursor_plan = arg;
+      else if (opt == "--final-proofs" && !final_proofs) final_proofs = arg;
       else if (opt == "--prior" && prior_count < max_inputs) priors[prior_count++] = arg;
       else {
         bool set{};
@@ -603,6 +636,14 @@ struct settings {
     }
     if (online_release) online_regions = true;
     if (online_regions && !online_work) return false;
+    if (final_proofs) {
+      // The list defines both per-attempt and total allowances. Reject
+      // conflicting limits rather than silently discarding either budget.
+      for (const auto& o : options)
+        if (o.seen && (&o.value == &proof_work || &o.value == &verify_work ||
+            &o.value == &proof_total_work || &o.value == &verify_total_work)) return false;
+      if (!parse_steps()) return false;
+    }
     if (online_work) {
       // Donors and proof-only epochs draw from the same intake reserve.
       if (!shared || ((!rounds || donor_count) && !online_release) || !unguided || standalone || prior_count || construct ||
@@ -1214,7 +1255,7 @@ struct controller {
   // Give verification its own clock window, adjusting to the most recent
   // completed replay. A bounded attempt cannot replace a sealed endpoint.
   bool prove(size_t id, const char* reason, uint64_t distance = 0, const char* prior = nullptr,
-             const lower_probe* probe = nullptr) noexcept {
+             const lower_probe* probe = nullptr, const proof_step* step = nullptr) noexcept {
     // A scheduled probe already spent selection work. Even if the
     // deadline passed, record its debit as an unresolved attempt.
     if (!probe && !left()) return true;
@@ -1282,8 +1323,8 @@ struct controller {
     if (!join(folder, root, dir.name, err)) return false;
     joint_proof_request req{};
     req.dir = folder;
-    req.work = options.proof_work;
-    req.verify_work = options.verify_work;
+    req.work = step ? step->production : options.proof_work;
+    req.verify_work = step ? step->verification : options.verify_work;
     req.bytes = proof_budget;
     if (probe) req.method = probe->method;
     req.guide_work = probe || (refresh && !options.proof_refresh_guide) ? 0 : 2'000'000'000;
@@ -1450,6 +1491,7 @@ struct controller {
     if (metered) j.field("proof_allowance", req.work).field("verify_allowance", req.verify_work)
       .field("guide_allowance", smaller(req.guide_work, production_left - proof.production_work))
       .field("fresh_proof_work", fresh_proof_work).field("fresh_verify_work", fresh_verify_work);
+    if (step) j.field("final_step", ordinal);
     if (metered && options.proof_reserve) j.field("production_reserve", production_reserve)
       .field("verification_reserve", verification_reserve);
     if (options.proof_refresh && !prior) {
@@ -2786,7 +2828,7 @@ struct controller {
         .field("total",p.total).field("actual_ua",p.ua).field("membership_work",work);
       if (!write(j)) return false;
     }
-    if (!bounds.closed() && !prove(best, "incumbent")) return false;
+    if (!options.final_proofs && !bounds.closed() && !prove(best, "incumbent")) return false;
     if (!g4(g4_method::shape, options.shape_work) || !g4(g4_method::coverage, options.coverage_work) ||
         !recover()) return false;
     if (bounds.closed() && score_only && pool[best].profile.total == bounds.upper &&
@@ -2857,7 +2899,7 @@ struct controller {
       if (observed) observed->score[searches] = committed.total;
       // A settled expansion with the same literal can wait for the next
       // proof job. Its old guide belongs to the exact same original tree.
-      if (current != best) {
+      if (current != best && !options.final_proofs) {
         if (!prove(best, improved ? "improvement" : "grammar") || !recover()) return false;
       }
       if (!access_stage("search", searches-1)) return false;
@@ -2870,6 +2912,10 @@ struct controller {
       }
     }
     if (exhausted) stop = "repair_exhausted";
+    // Keep the search lease and winner in place. A failed or weaker
+    // receipt at a later step cannot displace either verified endpoint.
+    for (size_t i=0; i<options.step_count && left() && !bounds.closed(); ++i)
+      if (!prove(best,"final",0,nullptr,nullptr,&options.steps[i])) return false;
     while (!bounds.closed() && left() && extras < options.candidates) {
       bool tried{};
       if (!probe_alternative(tried) || !recover()) return false;
@@ -3065,6 +3111,7 @@ struct controller {
       .field("proof_work", options.proof_work).field("verify_work", options.verify_work)
       .field("path_work", options.path_work).field("shared_grammar", options.shared);
     if (options.proof_total_work != UINT64_MAX) j.field("proof_total_work", options.proof_total_work);
+    if (options.final_proofs) j.field("final_proofs",options.final_proofs);
     if (options.verify_total_work != UINT64_MAX) j.field("verify_total_work", options.verify_total_work);
     if (options.proof_reserve) j.field("proof_reserve", true);
     if (options.proof_preflight) j.field("proof_preflight", true);
