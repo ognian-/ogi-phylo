@@ -3,6 +3,10 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**d10 reaches 625 with a 126-row proof** · [Results and next experiments](preserve_results.md) · [d1–d10 register](preserve_intervals.tsv) · [Conventional proof](../../../ogi-phylo-results/atg-preserve.NpNf9xFy/release/larch3-d10-625-plain.tar.gz) · [Split proof](../../../ogi-phylo-results/atg-preserve.NpNf9xFy/release/larch3-d10-625.tar.gz) · [Branching](preserve_branch.md) · [Joint pricing](preserve_dual.md) · [Metric projections](preserve_growth.md) · [Alternative assignments](preserve_cover.md)
+
+**When should the optimizer start from another tree?** · [Paid openings](preserve_panel.md) · [Temporal forecasts](preserve_race.md) · [Live steering and proof budgets](preserve_results.md#running-the-controller-live) · [Controlling the winner](preserve_rights.md) · [Forecasts and incremental pricing](preserve_signal.md)
+
 **D10 reaches 624 with two proof methods** · [Phase results and d1–d10](bundles_results.md) · [Verified intervals](bundles_intervals.tsv) · [Conventional proof](../../../ogi-phylo-results/atg-bundles.I7Sm4FPE/release/larch3-d10-624.tar.gz) · [Split proof](../../../ogi-phylo-results/atg-bundles.I7Sm4FPE/release/larch3-d10-624-split.tar.gz) · [Metric-guided growth](bundles_connect.md) · [Integer branching](bundles_integer.md) · [Threshold minimax](bundles_cap.md) · [Network screening](bundles_screen.md)
 
 **When should two branches stay alive?** · [Native paired donors](bundles_paired.md) · [Delayed joint pricing](bundles_probe.md) · [Paid leader and challenger](bundles_panel.md) · [Temporal and spectral forecasts](bundles_clock.md)
