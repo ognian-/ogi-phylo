@@ -22,9 +22,9 @@ const char* gate_name(gate_policy g) noexcept {
 
 // Versioned fixed-point inference with one shared positive scale. No file
 // access or floating point in the controller. Reject partial models.
-bool parse_model(const char* token, temporal_model& model) noexcept {
+bool parse_coefficients(const char* token, int64_t* weights, size_t count) noexcept {
   if (!token || *token++ != 'v' || *token++ != '1') return false;
-  for (auto& coefficient : model.weights) {
+  for (size_t i = 0; i < count; ++i) {
     if (*token++ != ',') return false;
     const bool negative = *token == '-';
     if (negative) ++token;
@@ -34,9 +34,13 @@ bool parse_model(const char* token, temporal_model& model) noexcept {
       value = 10*value + (*token++ - '0');
       if (value > static_cast<int64_t>(bound)) return false;
     } while (*token >= '0' && *token <= '9');
-    coefficient = negative ? -value : value;
+    weights[i] = negative ? -value : value;
   }
   return !*token;
+}
+
+bool parse_model(const char* token, temporal_model& model) noexcept {
+  return parse_coefficients(token, model.weights, sizeof(model.weights)/sizeof(model.weights[0]));
 }
 
 // Observations for the current fork stop before publishing either alternative.

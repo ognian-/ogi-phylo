@@ -27,6 +27,7 @@ def run(exe, root):
         valid=True,
         policy=None,
         plan=None,
+        model=None,
     ):
         out = root / tag
         cmd = [
@@ -59,6 +60,8 @@ def run(exe, root):
             cmd += ["--cursor-policy", policy]
         if plan:
             cmd += ["--cursor-plan", plan]
+        if model:
+            cmd += ["--cursor-model", model]
         invoke(cmd, root, 3 if valid else 2)
         if not valid:
             require(not (out / "RESULT.json").exists(), "invalid cursor published")
@@ -70,20 +73,34 @@ def run(exe, root):
         require(summary["settings"]["cursors"] == len(positions), "cursor count")
         require(
             summary["settings"]["cursor_policy"]
-            == ("plan" if plan else policy or "alternate"),
+            == ("forecast" if model else "plan" if plan else policy or "alternate"),
             "policy",
         )
         require(summary["settings"].get("cursor_plan") == plan, "cursor plan")
+        require(summary["settings"].get("cursor_model") == model, "cursor model")
         latest = [checked(data, p) for p in positions]
         gains = [0] * len(positions)
         advances = [0] * len(positions)
         searches = [e for e in events(out) if e["event"] == "search"]
         jobs = 0
+        probes = []
         for index in range(rounds):
             folder = out / f"search-{index:06d}"
             i = index % len(positions)
             if plan:
                 i = int(plan[index])
+            elif model and index >= 2:
+                a, b = probes
+                weights = [int(x) for x in model.split(",")[1:]]
+                margin = weights[0] + sum(
+                    w * (x - y) for w, x, y in zip(weights[1:], a, b, strict=True)
+                )
+                i = int((margin or a[0] - b[0]) > 0)
+                require(
+                    searches[index]["cursor_margin"] == abs(margin)
+                    and searches[index]["cursor_negative"] is (margin < 0),
+                    "wrong margin",
+                )
             elif index >= 2 and policy in ("race", "gain"):
                 i = min(
                     range(2),
@@ -105,6 +122,24 @@ def run(exe, root):
                 advances[i] += int(step["advanced"])
                 require(step["revision"] == advances[i], step)
             gains[i] = before - latest[i]
+            if model and index < 2:
+                bids = [r for r in events(folder) if r["event"] == "enrichment-job"]
+                probes.append(
+                    [
+                        latest[i],
+                        *(s["before"] - s["after"] for s in steps),
+                        *(
+                            b.get(k, 0)
+                            for k in (
+                                "repair_strict",
+                                "repair_open",
+                                "repair_quotes",
+                                "debit",
+                            )
+                            for b in bids
+                        ),
+                    ]
+                )
             row = searches[index]
             require(
                 (
@@ -124,13 +159,18 @@ def run(exe, root):
             log = folder / "LEDGER.jsonl"
             original = log.read_bytes()
             rows = list(events(folder))
-            next(r for r in rows if r["event"] == event)[field] += 1
+            next(r for r in rows if r["event"] == event and field in r)[field] += 1
             log.write_text("".join(json.dumps(r) + "\n" for r in rows))
             replay(exe, out, None)
             log.write_bytes(original)
 
         mutate(out, "cursor-init", "candidate")
         mutate(out, "search", "cursor_gain")
+        if model:
+            mutate(out, "search", "cursor_margin")
+            mutate(out, "search", "cursor_negative")
+            if weights[4]:
+                mutate(out / "search-000001", "enrichment-job", "repair_strict")
         mutate(out / "search-000001", "cursor", "before")
         mutate(out / "search-000001", "cursor", "revision")
         mutate(out / "search-000001", "plateau-snapshot", "jobs")
@@ -140,6 +180,22 @@ def run(exe, root):
     trial("one", [first], donor=False, rounds=2)
     trial("race", [first, second], policy="race")
     trial("gain", [second, first], policy="gain")
+    forecast = "v1,-1000000,1,-2,3,-4,5,6,-7,8,9,-10,11"
+    trial("predict", [first, second], model=forecast)
+    trial("prefer-other", [first, second], model="v1,1000000000" + ",0" * 11)
+    trial("neutral", [first, second], model="v1" + ",0" * 12)
+    for i, bad in enumerate(
+        [
+            "v1",
+            forecast + ",0",
+            forecast.replace("v1", "v2"),
+            forecast.replace("-1000000", "1000000001"),
+        ]
+    ):
+        trial(f"bad-model-{i}", [first, second], model=bad, valid=False)
+    trial("single-model", [first], model=forecast, valid=False)
+    trial("short-model", [first, second], rounds=2, model=forecast, valid=False)
+    trial("conflict", [first, second], policy="gain", model=forecast, valid=False)
     trial("schedule", [second, first], plan="1100")
     trial("bad-mode", [first, second], policy="typo", valid=False)
     trial("no-position", [], policy="race", valid=False)

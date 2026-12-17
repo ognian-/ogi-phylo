@@ -633,7 +633,7 @@ class Cursors:
         self.policy = settings.get("cursor_policy", "alternate")
         self.plan = settings.get("cursor_plan")
         require(
-            self.policy in ("alternate", "race", "gain", "plan")
+            self.policy in ("alternate", "race", "gain", "plan", "forecast")
             and (not self.explicit or self.count > 0)
             and (self.policy == "alternate" or self.count == 2),
             "invalid cursor policy",
@@ -647,6 +647,22 @@ class Cursors:
             )
         else:
             require("cursor_plan" not in settings, "unexpected cursor plan")
+        self.probes = []
+        self.tail = None
+        self.margin = None
+        if self.policy == "forecast":
+            model = settings.get("cursor_model")
+            require(
+                unsigned(settings["slice_jobs"]) == 2
+                and unsigned(settings["rounds"]) >= 3
+                and isinstance(model, str)
+                and re.fullmatch(r"v1(?:,-?[0-9]+){12}", model),
+                "invalid cursor forecast",
+            )
+            self.weights = list(map(int, model.split(",")[1:]))
+            require(max(map(abs, self.weights)) <= 10**9, "cursor weight out of range")
+        else:
+            require("cursor_model" not in settings, "unexpected cursor model")
         self.gains = [0] * self.count
         self.scores = []
         self.paths = []
@@ -662,6 +678,22 @@ class Cursors:
             return self.slices % self.count
         if self.policy == "race":
             return int(self.scores[1] < self.scores[0])
+        if self.policy == "forecast":
+            if self.tail is None:
+                # First two slices only. Compare like jobs across positions,
+                # without crediting a chart recombination to a local cursor.
+                a, b = self.probes
+                self.margin = 0
+                if len(a) == len(b) == 2:
+                    diff = [self.scores[0] - self.scores[1]]
+                    for j in range(5):
+                        diff.extend(x[j] - y[j] for x, y in zip(a, b, strict=True))
+                    self.margin = self.weights[0] + sum(
+                        w * max(-(10**6), min(10**6, d))
+                        for w, d in zip(self.weights[1:], diff, strict=True)
+                    )
+                self.tail = int((self.margin or self.scores[0] - self.scores[1]) > 0)
+            return self.tail
         quotes = [
             max(0, score - gain)
             for score, gain in zip(self.scores, self.gains, strict=True)
@@ -697,6 +729,19 @@ class Cursors:
             return
         require(len(self.scores) == self.count, "missing cursor initialization")
         i = self.choose()
+        if self.margin is not None:
+            require(
+                unsigned(entry["cursor_margin"]) == abs(self.margin)
+                and entry.get("cursor_negative") is (self.margin < 0),
+                "cursor forecast mismatch",
+            )
+        else:
+            require(
+                "cursor_margin" not in entry and "cursor_negative" not in entry,
+                "unexpected cursor forecast",
+            )
+        probing = self.policy == "forecast" and self.slices < 2
+        probe = []
         name = f"search-{self.slices:06d}"
         require(
             unsigned(entry["cursor"]) == i
@@ -732,6 +777,16 @@ class Cursors:
                     )
                     self.jobs += 1
                     pending = True
+                    if probing:
+                        repair = tuple(
+                            unsigned(row.get(field, 0))
+                            for field in (
+                                "repair_strict",
+                                "repair_open",
+                                "repair_quotes",
+                                "debit",
+                            )
+                        )
                 elif row["event"] == "cursor":
                     changed = score < self.scores[i]
                     require(
@@ -745,6 +800,8 @@ class Cursors:
                         and path == row["path"],
                         "cursor transition mismatch",
                     )
+                    if probing:
+                        probe.append((self.scores[i] - score, *repair))
                     self.scores[i] = score
                     self.paths[i] = path = row["path"]
                     pending = False
@@ -754,6 +811,9 @@ class Cursors:
                     )
                     snapshot = True
         require(snapshot and not pending, "missing cursor transition or snapshot")
+        if probing:
+            require(len(probe) <= 2, "excess cursor probe jobs")
+            self.probes.append(probe)
         self.gains[i] = before - self.scores[i]
         if self.explicit:
             require(

@@ -625,6 +625,37 @@ in favor of position 0. For a fixed schedule, replace the policy with
 `--cursor-plan 0100`, using one digit per round. Replay checks these
 choices and each slice's `cursor_before`, `cursor_after` and `cursor_gain`.
 
+To decide once after observing both positions, use `--cursor-model TOKEN`
+with two cursors, `--slice-jobs 2` and at least three rounds. Omit
+`--cursor-policy` and `--cursor-plan`. The first two slices run in input
+order. The controller gives every remaining slice to the position with
+the better predicted terminal outcome. Both positions contribute to
+one grammar throughout.
+
+The token starts with `v1,`, followed by an intercept and eleven signed
+integer coefficients separated by commas. Absolute values are limited
+to one billion. Use a common positive scale. Each feature subtracts
+position 1's measurement from position 0's, then clips the difference
+to ±1,000,000. The first feature is the local tree price after the probe.
+For each of the following five measurements, use job one then job two
+within that position's probe.
+
+1. Local tree price reduction
+2. Strictly improving quotes (`repair_strict`)
+3. `repair_open`
+4. `repair_quotes`
+5. `debit`
+
+Jobs without a measurement contribute zero for that field. A positive
+linear prediction selects position 1. A negative prediction selects
+position 0. A zero prediction or incomplete probe selects the cheaper
+current local tree, favoring 0 on ties. For example,
+`--cursor-model v1,0,1,0,0,0,0,0,0,0,0,0,0` commits to the cheaper
+position after the probes. The replay helper reconstructs both probes
+from their job ledgers and checks the decision, absolute `cursor_margin`
+and `cursor_negative` sign. The forecast has no authority over tree
+verification or proof acceptance.
+
 ### Choose a portfolio of grammar branches
 
 Use a supplied forecast to decide which branches to run and when to

@@ -250,6 +250,7 @@ struct offer_history {
 // the chart's borrowed minimum without invalidating either producer.
 struct producer_position {
   plateau_tree tree{};
+  plateau_probe probe{};
   path_buffer path{};
   uint64_t index{},revision{};
   const char* name(bool next=false) const noexcept {
@@ -885,6 +886,15 @@ const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end
       job.reserve_ns=repair_reserve;
       if(!write_job(output.ledger_sink(),item,job_generation,current.total,job,now,policy.guide,err))return "ledger_failed";
       if(lane){
+        if(lane->probe.count<2){
+          const auto j=lane->probe.count++;
+          auto& v=lane->probe.values;
+          v[0][j]=current.total-lane->tree.total;
+          v[1][j]=job.prices.repair_strict;
+          v[2][j]=job.prices.repair_open;
+          v[3][j]=job.prices.repair_quotes;
+          v[4][j]=job.prices.debit;
+        }
         json_writer step{output.ledger_sink()};
         step.object().field("event","cursor").field("index",lane->index).field("job",output.serial)
           .field("before",current.total).field("after",lane->tree.total).field("path",lane->path)
@@ -1634,7 +1644,10 @@ struct plateau_session::state {
     // spent entirely on a pending chart. Donor and checkpoint calls don't turn.
     const bool turn=position_count&&search&&!detached;
     const auto selected=!turn?0:position==SIZE_MAX?slices%position_count:position;
-    if(turn)++slices;
+    if(turn){
+      ++slices;
+      positions[selected].probe={};
+    }
     const auto before=owner.generation();
     if(detached){
       if(!literal_pass(out,options,end,result,err))return false;
@@ -1688,7 +1701,10 @@ struct plateau_session::state {
       return false;
     }
     receipt=published;
-    if(turn)receipt.cursor_total=positions[selected].tree.total;
+    if(turn){
+      receipt.cursor_total=positions[selected].tree.total;
+      receipt.probe=positions[selected].probe;
+    }
     return true;
   }
 };

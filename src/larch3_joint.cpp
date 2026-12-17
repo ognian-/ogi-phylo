@@ -71,6 +71,7 @@ constexpr char usage[]{
     "  --shared-grammar      keep an additive TREE/DAG owner across searches (minimum 2048 MiB)\n"
     "  --cursor TREE         start a producer on a grammar member (up to two)\n"
     "  --cursor-policy MODE  alternate (default), race by price, or gain by projected price\n"
+    "  --cursor-model TOKEN  forecast after two two-job probes: v1,intercept,11 signed weights\n"
     "  --cursor-plan BITS    choose position 0 or 1 for each round, overriding the default\n"
     "  larch3 joint --alternative-nni GRAMMAR WITNESS OUTPUT MODE SLACK K SOURCES SEED WORK BYTES MILLIS\n"
     "  larch3 joint --tbr-donor TREE OUTPUT K WORK BYTES MILLIS\n"
@@ -212,6 +213,8 @@ constexpr char usage[]{
     "  --unguided            disable site guidance and default distance tie-break\n"
     "  Exit status: 0 verified optimum, 3 bounded or unresolved, 2 invalid or failed.\n"};
 
+uint64_t smaller(uint64_t a, uint64_t b) noexcept { return a < b ? a : b; }
+
 struct proof_step {
   uint64_t production{}, verification{};
 };
@@ -224,6 +227,23 @@ struct settings {
   size_t cursor_count{};
   const char* cursor_policy{};
   const char* cursor_plan{};
+  const char* cursor_model{};
+  int64_t cursor_weights[12]{};
+
+  // Predict terminal price on tail 0 minus terminal price on tail 1.
+  // Clip after differencing so a large common price does not hide a small
+  // difference. 11 * 10^6 * 10^9 plus the intercept fits signed 64 bits.
+  int64_t tail_margin(const uint64_t* price, const plateau_probe* probe) const noexcept {
+    if (probe[0].count != 2 || probe[1].count != 2) return 0;
+    const auto diff = [](uint64_t a, uint64_t b) noexcept {
+      return a > b ? int64_t(smaller(a-b,1'000'000)) : -int64_t(smaller(b-a,1'000'000));
+    };
+    auto score = cursor_weights[0] + cursor_weights[1]*diff(price[0], price[1]);
+    for (size_t k=0; k<5; ++k)
+      for (size_t j=0; j<2; ++j)
+        score += cursor_weights[2+2*k+j]*diff(probe[0].values[k][j],probe[1].values[k][j]);
+    return score;
+  }
 
   size_t choose_cursor(size_t round, const uint64_t* price, const uint64_t* gain) const noexcept {
     if (!cursor_count) return SIZE_MAX;
@@ -606,6 +626,7 @@ struct settings {
       else if (opt == "--cursor" && cursor_count < 2) cursors[cursor_count++] = arg;
       else if (opt == "--cursor-policy" && !cursor_policy && !cursor_plan) cursor_policy = arg;
       else if (opt == "--cursor-plan" && !cursor_policy && !cursor_plan) cursor_plan = arg;
+      else if (opt == "--cursor-model" && !cursor_model) cursor_model = arg;
       else if (opt == "--final-proofs" && !final_proofs) final_proofs = arg;
       else if (opt == "--prior" && prior_count < max_inputs) priors[prior_count++] = arg;
       else {
@@ -619,7 +640,11 @@ struct settings {
     }
     const bool standalone = repair_only || exchange_only;
     if (cursor_count && (!shared || !rounds || standalone || spr)) return false;
-    if (cursor_plan) {
+    if (cursor_model) {
+      if (cursor_plan || cursor_policy || cursor_count != 2 || rounds < 3 || slice_jobs != 2 ||
+          !root_detail::parse_coefficients(cursor_model, cursor_weights, 12)) return false;
+      cursor_policy = "forecast";
+    } else if (cursor_plan) {
       if (cursor_count != 2 || string_view{cursor_plan}.size() != rounds) return false;
       for (size_t j=0; j<rounds; ++j)
         if (cursor_plan[j]!='0' && cursor_plan[j]!='1') return false;
@@ -1034,8 +1059,6 @@ struct interval {
            fail(err, errc::invalid_graph, id, "joint certificates disagree on the pinned problem");
   }
 };
-
-uint64_t smaller(uint64_t a, uint64_t b) noexcept { return a < b ? a : b; }
 
 struct controller {
   const settings& options;
@@ -2879,6 +2902,9 @@ struct controller {
         pool[best].profile.total < committed.total && !offer(best, "prior")) return false;
     if (options.construct && !construct()) return false;
     uint64_t local_price[2]{}, last_gain[2]{};
+    plateau_probe probes[2]{};
+    size_t tail = SIZE_MAX;
+    int64_t margin{};
     for (size_t i=0; i<options.cursor_count; ++i) {
       path copy{};
       size_t id{};
@@ -2932,7 +2958,11 @@ struct controller {
         for (size_t i = 1; i <= options.donor_count; ++i)
           if (i != grammar_owner && !pool[i].duplicate) p.donors[p.donor_count++] = pool[i].file;
       if (current != grammar_owner || pending || options.cursor_count) p.guide = {};
-      const auto turn=options.choose_cursor(searches,local_price,last_gain);
+      if (options.cursor_model && searches == 2) {
+        margin = options.tail_margin(local_price,probes);
+        tail = margin ? size_t(margin > 0) : size_t(local_price[1] < local_price[0]);
+      }
+      const auto turn=tail != SIZE_MAX ? tail : options.choose_cursor(searches,local_price,last_gain);
       plateau_snapshot s{};
       const auto started = clock_ns();
       if (can_repair()) {
@@ -2957,6 +2987,11 @@ struct controller {
         last_gain[turn]=local_price[turn]-s.cursor_total;
         j.field("cursor",turn).field("cursor_before",local_price[turn])
           .field("cursor_after",s.cursor_total).field("cursor_gain",last_gain[turn]);
+        if (options.cursor_model) {
+          if (searches < 2) probes[turn] = s.probe;
+          else j.field("cursor_margin",uint64_t(margin < 0 ? -margin : margin))
+                .field("cursor_negative",margin < 0);
+        }
         local_price[turn]=s.cursor_total;
       }
       if (p.guide.active()) j.field("guide_proof", label{"proof-", guide_proof}.name);
@@ -3200,6 +3235,7 @@ struct controller {
        .field("producer_limit",options.producer_limit());
     if (options.cursor_count) j.field("cursors", options.cursor_count).field("cursor_policy",options.cursor_policy);
     if (options.cursor_plan) j.field("cursor_plan",options.cursor_plan);
+    if (options.cursor_model) j.field("cursor_model",options.cursor_model);
     if (options.coordinate) j.field("coordinate_donors",options.coordinate).field("coordinate_work", options.coordinate_work);
     if (options.reconnect) j.field("tbr_positions",options.tbr_positions);
     if (options.reconnect && options.online_release) j.field("tbr_first_intakes",3u);

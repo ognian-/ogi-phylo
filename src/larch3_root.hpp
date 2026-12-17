@@ -174,6 +174,7 @@ bool history_update(problem&, const expansion&) noexcept;
 bool history_trace(problem&, ogi::io::json_writer&) noexcept;
 bool decide(problem&, const response&, bool& accept) noexcept;
 const char* gate_name(gate_policy) noexcept;
+bool parse_coefficients(const char*, int64_t*, size_t) noexcept;
 bool parse_model(const char*, temporal_model&) noexcept;
 void temporal_fields(ogi::io::json_writer&, const limits&, const result&) noexcept;
 bool rank_expansion(problem&, expansion&) noexcept;

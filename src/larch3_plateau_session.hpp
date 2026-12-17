@@ -4,6 +4,12 @@
 
 namespace matsen::larch3 {
 
+// Only the two jobs in the current paid probe. Never substitute chart
+// improvements or previously cached jobs for this position's own progress.
+struct plateau_probe {
+  uint64_t count{}, values[5][2]{};
+};
+
 // best is an independently checked TREE, possibly better than an unsettled
 // Source. Only exact permits interpreting total and ua as the Source optimum
 // attained by witness.pb. Pending generations have no numerical authority.
@@ -14,6 +20,7 @@ struct plateau_snapshot {
   uint64_t trace_work{},trace_retained{},reserved_bytes{};
   // Local price after a requested cursor slice. No chart or proof authority.
   uint64_t cursor_total{};
+  plateau_probe probe{};
   bool exact{},pending{},accepted{},exhausted{};
 };
 
