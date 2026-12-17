@@ -1298,6 +1298,12 @@ struct plateau_session::state {
   }
 
   bool seed(const char* path,output_state* output,plateau_admission& admission,error& err) noexcept {
+    auto& work=output?output->membership_work:history.membership_work;
+    if(limits.membership_work){
+      if(work>=limits.membership_work)
+        return fail(err,errc::resource_limit,work,"session donor membership budget exhausted");
+      owner.restrict_membership(limits.membership_work-work);
+    }
     ogi::io::readonly_file_status info{};
     if(!path||!*path||ogi::io::inspect_path(path,info)||!info.regular||info.negative_size||!info.bytes)
       return fail(err,errc::io,0,"session donor needs a readable regular file");
@@ -1307,7 +1313,6 @@ struct plateau_session::state {
     if(!space.load("session_input",path,donor,err))return false;
     const auto* graph=space.graph_view(donor,err);
     const bool tree=graph&&graph->nodes.size()==graph->edges.size()+1;
-    auto& work=output?output->membership_work:history.membership_work;
     auto okay=graph&&(tree?owner.offer(&donor,1,admission,err):merge_dag(donor,admission,err));
     if(!checked_add(work,admission.membership_work,work))
       okay=fail(err,errc::overflow,0,"session membership work overflow");

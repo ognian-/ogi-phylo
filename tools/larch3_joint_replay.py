@@ -222,6 +222,9 @@ class OnlineWork:
         self.rounds = unsigned(settings["rounds"])
         self.release = settings.get("online_release", False)
         self.regions = settings.get("online_regions", False)
+        self.coordinate = settings.get("coordinate_donors")
+        self.coordinate_limit = unsigned(settings.get("coordinate_work", 0))
+        self.coordinated = None
         self.start = self.last_intake = None
         self.transferred = False
         require(
@@ -308,6 +311,18 @@ class OnlineWork:
             self.searches += 1
         elif event == "restore":
             self.files(run, "import", True)
+        elif event == "coordinate":
+            work = unsigned(row["work"])
+            require(
+                self.release
+                and self.coordinate is not None
+                and self.coordinate == row["mode"]
+                and self.coordinated is None
+                and 0 < work <= self.coordinate_limit,
+                "unexpected donor coordination",
+            )
+            self.coordinated = work
+            self.used["profile"] += work
         elif event == "profile":
             if row["kind"] == "checked":
                 self.start = self.used["profile"]
@@ -337,12 +352,19 @@ class OnlineWork:
             )
 
     def finish(self, summary):
+        require(
+            (self.coordinate is None) == (self.coordinated is None)
+            and (self.coordinated or 0) == unsigned(summary.get("coordinate_work", 0)),
+            "coordinated donor cost mismatch",
+        )
         for k, v in self.used.items():
             require(v <= self.caps[k], f"overspent {k} work")
         for part in ("profile", "proof", "verify"):
             key = part if part == "profile" else "fresh_" + part
+            extra = (self.coordinated or 0) if part == "profile" else 0
             require(
-                self.used[part] == unsigned(summary[key + "_work"]), "work mismatch"
+                self.used[part] == unsigned(summary[key + "_work"]) + extra,
+                "work mismatch",
             )
         require(
             unsigned(summary["online_used"]) == sum(self.used.values()),

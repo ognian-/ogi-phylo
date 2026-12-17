@@ -143,7 +143,9 @@ def run(exe, root):
     )
     require(mixed < min(free) and cost > sum(free), "fixture lacks complementarity")
 
-    def trial(tag, mode, *donors, cap=500_000_000, valid=True, src=source):
+    def trial(
+        tag, mode, *donors, cap=500_000_000, valid=True, src=source, online=False
+    ):
         out = root / tag
         args = [
             exe,
@@ -169,6 +171,8 @@ def run(exe, root):
             args += ["--coordinate-donors", mode]
         for file in donors:
             args += ["--donor", file]
+        if online:
+            args += ["--unguided", "--online-release", "--online-work", "16000000"]
         invoke(args, root, 3 if valid else 2)
         result = out / "RESULT.json"
         if not valid:
@@ -191,10 +195,21 @@ def run(exe, root):
         )
         require(h["grammar"]["total"] == mixed and h["lower_bound"] is None, h)
         replay(exe, out, h)
+        if online:
+            require(
+                h["profile_work"] + row["work"] <= h["online_used"] <= 16_000_000, h
+            )
+            row["work"] -= 1
+            (out / "LEDGER.jsonl").write_text(
+                "".join(json.dumps(e) + "\n" for e in events)
+            )
+            replay(exe, out, None)
         return row["work"]
 
     trial("explicit", "shared", first, second)
     used = trial("implicit", "complement", first)
+    trial("budget", "complement", first, online=True)
+    trial("short-budget", "complement", first, online=True, cap=used - 1, valid=False)
     trial("exact", "complement", first, cap=used)
     trial("short", "complement", first, cap=used - 1, valid=False)
     trial("single", "shared", first, valid=False)

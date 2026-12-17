@@ -313,8 +313,13 @@ Exhaustion stops admission. Portfolio and online work modes exclude this option.
     each transfer. Paid work and both proof reserves stay fixed.
     The replay helper checks each `online-transfer` and job allowance.
 
-  Use a single founder or restored grammar without
-  extra donors, prior imports, constructive or root actions, extra proof
+    This mode also accepts `--rounds 0` for initialization or a final
+    proof, and allows explicit or coordinated donors. Coordination draws
+    from the remaining intake reserve. Its `coordinate_work` appears
+    separately from `profile_work` and counts once toward `online_used`.
+
+  Use a single founder or restored grammar. Extra donors require
+  `--online-release`. Omit prior imports, constructive or root actions, extra proof
   candidates, SPR, G4 or detached repairs. Keep older certified receipts
   separately. `online_used` includes the shared bootstrap, completed
   and failed metered attempts and internal verification. Inputs acquired

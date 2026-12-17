@@ -570,8 +570,8 @@ struct settings {
     if (online_release) online_regions = true;
     if (online_regions && !online_work) return false;
     if (online_work) {
-      // Only a single undisturbed menu has budgets for all its work classes.
-      if (!shared || !rounds || !unguided || standalone || donor_count || prior_count || construct ||
+      // Donors and proof-only epochs draw from the same intake reserve.
+      if (!shared || ((!rounds || donor_count) && !online_release) || !unguided || standalone || prior_count || construct ||
           spr || shape_work || coverage_work || retain || route || access_work || root_work ||
           joint.uphill.debit || menu.rank_work || contacts || proof_discover) return false;
       for (const auto& o : options) if (o.seen && &o.value == &candidates && candidates) return false;
@@ -954,7 +954,7 @@ struct controller {
   uint64_t fresh_proof_work{}, fresh_verify_work{}, proof_skips{};
   uint64_t session_work{}, last_intake{}, producer_cap{}, paid_producer{}, paid_jobs{};
   uint64_t online_used() const noexcept {
-    return session_work + intake.used + fresh_proof_work + fresh_verify_work;
+    return session_work + intake.used + coordinate_used + fresh_proof_work + fresh_verify_work;
   }
   uint64_t proof_deferrals{}, predicted_replay{};
   lower_feedback basis{};
@@ -1120,7 +1120,10 @@ struct controller {
       }
       joint_pair_report report{};
       {
-        topology_bound_meter cost{options.coordinate_work};
+        const auto cap = options.online_work ? smaller(options.coordinate_work, intake.limit-intake.used)
+                                             : options.coordinate_work;
+        if (!cap) return fail(err,errc::resource_limit,0,"no coordinated donor budget left");
+        topology_bound_meter cost{cap};
         cost.deadline_ns = deadline;
         memory_budget scratch{proof_budget};
         if (!coordinate_joint_donors(original[0],options.donors[1] ? original[1] : nullptr,
@@ -1131,6 +1134,7 @@ struct controller {
           return false;
         }
         coordinate_used = cost.used;
+        if (options.online_work) intake.limit -= cost.used;
         json_writer j{log()};
         j.object().field("event","coordinate").field("mode",options.coordinate)
           .field("work",cost.used).field("peak_bytes",scratch.peak())
@@ -2723,7 +2727,7 @@ struct controller {
     json_writer j{log()};
     j.object().field("event","online-transfer").field("jobs",paid_jobs)
       .field("searches",searches).field("last_intake",last_intake)
-      .field("producer_limit",producer_cap).field("intake_reserve",intake.limit);
+      .field("producer_limit",producer_cap).field("intake_reserve",intake.limit+coordinate_used);
     return write(j);
   }
 
