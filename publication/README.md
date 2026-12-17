@@ -1,5 +1,9 @@
 # Publishing the native Larch3 sources
 
+See the [native CLI guide](../README.production.md) for user commands and the
+[qualification report](QUALIFICATION.md) for the in-tree production build,
+the independent export tests and the remaining gaps against historical results.
+
 Run these commands from the research checkout on Linux. Publication uses Bash, Git, awk and GNU command-line tools. The resulting tree builds independently using CMake 3.31 or newer, Ninja, readelf, a GCC toolchain with the C++26 reflection support required by libogi, Ckit and libogi. No Python interpreter, research archive or research checkout is needed to configure, compile, test or run that tree.
 
 ## Make a clean snapshot

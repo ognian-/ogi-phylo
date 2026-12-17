@@ -1,5 +1,9 @@
 # Larch3
 
+For the standalone optimizer and global score certifier, see the
+[native CLI guide](README.production.md) and
+[build instructions and qualification results](publication/QUALIFICATION.md).
+
 Phylogenetic DAG storage, loading and incremental merging built on libogi.
 The C++ code lives under `matsen`, with the workspace, interpreter, and
 adaptive optimizer under `matsen::larch3`. Include headers as
