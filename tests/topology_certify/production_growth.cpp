@@ -87,6 +87,9 @@ void aliases() {
   memory_budget memory{1 << 24};
   topology_bound_meter work{full};
   error err{};
+  buffer<size_t> classes{memory};
+  CHECK(canonical_projection_classes(input, memory, work, classes, err));
+  CHECK(classes.size() == 4 && classes[0] == 1 && classes[1] == 2 && classes[2] == 3 && classes[3] == 1);
   for (size_t expensive = 0; expensive <= 3; expensive += 3) {
     wide_recipe rows{memory};
     growth_report report{};
@@ -102,6 +105,62 @@ void aliases() {
     CHECK(found);
     replay(input, rows, memory);
   }
+}
+
+// Six even words on a four-dimensional cube, including the reference.
+// The paid three-site anchor is tight at prices 1/2,3/4,3/4. An extension
+// to site four costs 1.5 units without creating a new word. The full
+// network exclusion can separate this price even after metric screening.
+void networks() {
+  const topology_bound_deviation data[][3]{
+      {{0, 2}, {1, 2}, {4, 2}}, {{0, 2}, {2, 2}, {4, 2}},
+      {{1, 2}, {3, 2}, {4, 2}}, {{2, 2}, {3, 2}, {4, 2}}};
+  const topology_bound_column cols[]{{data[0], 3, 1}, {data[1], 3, 1}, {data[2], 3, 1}, {data[3], 3, 1}};
+  const topology_bound_input input{cols, 4, 5};
+  const double prices[]{0.5, 0.75, 0.75, 1.5};
+  memory_budget memory{1 << 25};
+  error err{};
+  topology_bound_meter work{full};
+  topology_weighted_bank weights{memory};
+  CHECK(initialize_topology_weighted(input, weights, memory, work, err));
+  const uint64_t support[]{1, 2, 3};
+  CHECK(price_topology_weighted_projection(input, support, 3, weights, memory, work, err));
+  CHECK(weights.rows.size() == 1 && weights.rows[0].excess.numerator == 2);
+  wide_recipe paid{memory}, direct{memory}, targeted{memory};
+  CHECK(paid.primitives.push({hybrid_kind::weight, 0}, err));
+  CHECK(paid.selection.push({0, {1, 1}}, err));
+  growth_report report{};
+  regrowth_options options{0, 1, 4, &weights, false};
+  CHECK(exchange_growth(input, prices, 4, paid, 0, 8, memory, work, direct, report, err, 0, options));
+  CHECK(direct.primitives.empty());
+  options.network_checks = 12;
+  options.network_probes = 2;
+  options.network_work = 4'000'000;
+  CHECK(exchange_growth(input, prices, 4, paid, 0, 8, memory, work, targeted, report, err, 0, options));
+  CHECK(report.network_checked == 1 && report.network_probed == 1 && report.network_offered == 1);
+  CHECK(report.network_work && report.network_work <= options.network_work);
+  CHECK(targeted.primitives.size() == 1 && targeted.primitives[0].kind == hybrid_kind::network);
+  CHECK(targeted.primitives[0].count == 4 && targeted.primitives[0].index == 4);
+  replay(input, targeted, memory);
+  // An interrupted optional probe cannot create an inequality or consume
+  // the direct exchange quota. The outer caller can still continue.
+  wide_recipe interrupted{memory};
+  options.network_work = 1;
+  CHECK(exchange_growth(input, prices, 4, paid, 0, 8, memory, work, interrupted, report, err, 0, options));
+  CHECK(report.network_work <= 1 && !report.network_offered && report.starts == 1);
+  CHECK(interrupted.primitives.empty() && work.stop == topology_bound_stop::none);
+  // A weaker diversity proof on the same four sites must not hide this
+  // network. Once it is present, exchanging the same support is redundant.
+  for (uint64_t j = 1; j <= 4; ++j) CHECK(paid.labels.push({j, 1}, err));
+  CHECK(paid.primitives.push({hybrid_kind::diversity, 1, 0, 4}, err));
+  options.network_work = 4'000'000;
+  wide_recipe upgrade{memory}, duplicate{memory};
+  CHECK(exchange_growth(input, prices, 4, paid, 0, 8, memory, work, upgrade, report, err, 0, options));
+  CHECK(report.network_offered == 1 && upgrade.primitives.size() == 1 && upgrade.primitives[0].index == 4);
+  replay(input, upgrade, memory);
+  CHECK(paid.primitives.push({hybrid_kind::network, 4, 0, 4}, err));
+  CHECK(exchange_growth(input, prices, 4, paid, 0, 8, memory, work, duplicate, report, err, 0, options));
+  CHECK(!report.network_offered && duplicate.primitives.empty());
 }
 
 // The even words of the three-cube. The added third site leaves the
@@ -165,4 +224,5 @@ int main() {
   rolling();
   aliases();
   components();
+  networks();
 }

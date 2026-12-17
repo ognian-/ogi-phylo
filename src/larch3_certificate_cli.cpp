@@ -304,6 +304,7 @@ bool produce(const certificate_options& q, const certificate_options& staged, co
   const bool strengthen = q.improve && !q.plan;
   const auto third = (budget.end - budget.start) / 3;
   intake.deadline_ns = strengthen ? budget.start + third : budget.end - third;
+  if (q.starter_seconds) intake.deadline_ns = budget.start + q.starter_seconds * 1'000'000'000ULL;
   if (!copy_input(q.source, staged.source, memory, intake, err) ||
       (q.witness && !copy_input(q.witness, staged.witness, memory, intake, err)) ||
       (q.plan && !copy_input(q.plan, staged.plan, memory, intake, err)))
@@ -334,7 +335,9 @@ bool produce(const certificate_options& q, const certificate_options& staged, co
   // verified bank. For short runs retain at least the first 100M units,
   // up to what is still available after input copying.
   auto allocation = intake.limit - intake.used;
-  if (strengthen) {
+  if (q.starter_work) {
+    if (allocation > q.starter_work) allocation = q.starter_work;
+  } else if (strengthen) {
     auto share = q.work / 5;
     if (share < 100'000'000)
       share = 100'000'000;
@@ -342,6 +345,8 @@ bool produce(const certificate_options& q, const certificate_options& staged, co
       allocation = share;
   }
   topology_bound_meter work{allocation};
+  result.starter_limit = allocation;
+  result.starter_time_ns = intake.deadline_ns - budget.start;
   topology_certify_report report{};
   topology_certify_certificate proof{scratch};
   topology_certify_combined combined{scratch};
@@ -350,6 +355,10 @@ bool produce(const certificate_options& q, const certificate_options& staged, co
                               report, err))
     return false;
   const auto& b = report.bracket;
+  if (combined.structure_sealed) {
+    result.starter_blocks = combined.structure.blocks.size();
+    result.starter_structure = combined.structure.intrinsic;
+  }
   result.certify_work = intake.used + work.used;
   peak(result, memory.peak());
   peak(result, memory.current() + scratch.peak());
@@ -469,6 +478,11 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
     if (r.plan_sha256[0])
       json.field("plan", "plan.txt");
     json.field("certify_work", r.certify_work)
+        .field("starter_work_limit", r.starter_limit)
+        .field("starter_time_ns", r.starter_time_ns)
+        .field("starter_lower", r.starter_lower)
+        .field("starter_blocks", r.starter_blocks)
+        .field("starter_intrinsic", r.starter_structure)
         .field("improvement_work", r.improvement_work)
         .field("improved", r.improved)
         .key("discovery")
@@ -510,12 +524,28 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
         .field("survivors", d.survivors)
         .field("networks", d.network_probes)
         .field("network_raised", d.network_raised)
+        .field("network_work", d.network_work)
+        .field("network_repriced", d.repriced)
+        .field("wedge_checks", d.wedge_checks)
+        .field("wedges", d.wedges)
+        .field("network_stronger", d.stronger)
+        .field("network_aliases", d.aliases)
+        .field("regrown_checked", d.regrown_checked)
+        .field("regrown_probed", d.regrown_probed)
+        .field("regrown_offered", d.regrown_offered)
         .field("last_pack_n", d.pack_n)
         .field("last_pack_d", d.pack_d)
         .field("last_residue", d.pack_extra)
         .field("branch_nodes", d.branch_nodes)
         .field("branch_leaves", d.branch_leaves)
         .field("branch_work", d.branch_work)
+        .field("branch_percent", d.branch_percent)
+        .field("branch_reserved_work", d.branch_reserved_work)
+        .field("branch_reserved_ns", d.branch_reserved_ns)
+        .field("branch_ns", d.branch_ns)
+        .field("branch_seeded", d.seeded)
+        .field("branch_timeout", d.branch_timeout)
+        .field("interrupted_round", d.interrupted_round)
         .field("reused_splits", d.reused_splits)
         .field("reused_leaves", d.reused_leaves)
         .field("branch_proved", d.branch_proved)
@@ -531,6 +561,13 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   certificate_options staged{};
   if (!budget.init(options, err))
     return false;
+  if ((options.starter_work || options.starter_seconds) &&
+      (options.resume || options.plan || options.starter_work > options.work ||
+       options.starter_seconds > options.seconds * 2 / 3))
+    return fail(err, errc::malformed, 0, "starter needs a fresh automatic proof within work and two thirds of time");
+  if (options.branch_percent != UINT64_MAX &&
+      (options.branch_percent > 100 || !options.improve || options.plan))
+    return fail(err, errc::malformed, 0, "branch percentage requires discovery and a value from 0 to 100");
   auto inputs = options;
   layout prior{};
   if (options.resume) {
@@ -544,6 +581,7 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   if (!files.start(inputs, staged, err) || !produce(inputs, staged, budget, r, err) ||
       !replay(staged, budget, r, err))
     return false;
+  if (r.verified.lower_available) r.starter_lower = r.verified.lower_bound;
   if (options.resume)
     for (size_t i = 0; i < sizeof(r.proof_sha256); ++i)
       r.prior_proof_sha256[i] = r.proof_sha256[i];
@@ -562,7 +600,7 @@ int problem(byte_sink diagnostics, const char* message) noexcept {
 }
 
 bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept {
-  bool seen_work{}, seen_verify{}, seen_memory{}, seen_seconds{};
+  bool seen_work{}, seen_verify{}, seen_memory{}, seen_seconds{}, seen_starter{}, seen_time{}, seen_branch{};
   for (int i = 2; i < argc; ++i) {
     const ogi::string_view key{argv[i]};
     if (certify && key == "--no-improve" && q.improve) {
@@ -595,6 +633,14 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
     else if (key == "--work" && certify) {
       if (!number(q.work, seen_work))
         return false;
+    } else if (certify && key == "--starter-work") {
+      if (!number(q.starter_work, seen_starter)) return false;
+    } else if (certify && key == "--starter-seconds") {
+      if (!number(q.starter_seconds, seen_time)) return false;
+    } else if (certify && key == "--branch-percent") {
+      if (seen_branch || !ogi::parse_decimal_u64(value, q.branch_percent) || q.branch_percent > 100)
+        return false;
+      seen_branch = true;
     } else if (key == "--verify-work" || (key == "--work" && !certify)) {
       if (!number(q.verify_work, seen_verify))
         return false;
@@ -694,7 +740,10 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
     const char* usage =
         certify ? "larch3 certify (--source PATH [--witness PATH] [--plan PATH] | --resume DIR)\n"
                   "  --out NEW_DIR [--no-improve]\n"
+                  "  [--starter-work N] [--starter-seconds N] [--branch-percent 0..100]\n"
                   "  [--work N] [--verify-work N] [--memory-mib N] [--seconds N]\n"
+                  "Starter caps apply only to fresh automatic proofs. Reserve up to two thirds of time.\n"
+                  "Branch share applies to remaining discovery time and work after a checked fit.\n"
                   "Defaults are 12000000000 work, 24000000000 verify work, 1024 MiB and 60 seconds.\n"
                 : "larch3 verify (--certificate DIR | --source PATH --proof PATH) "
                   "[--witness PATH] [--plan PATH]\n"

@@ -146,6 +146,26 @@ build/larch3 certify --resume proof --out extended \
 build/larch3 verify --certificate extended --seconds 180 --verify-work 120000000000
 ~~~
 
+For a fresh automatic proof, `--starter-work N` limits the first search
+after copying the inputs. `--starter-seconds N` includes intake and can use
+up to two thirds of the time limit. Both values must be positive and fit
+the outer limits. By default an improving search gives this stage one
+third of the time and one fifth of the work, with up to 100 million units
+guaranteed for a small budget. Omit these flags with `--resume` or `--plan`.
+The summary reports the checked starting bound in `starter_lower` and
+the allocations in `starter_work_limit` and `starter_time_ns`.
+
+With discovery enabled, `--branch-percent N` reserves a percentage of the
+work and time remaining after the first fit for integer separation and
+checkpointing. Set it to 0 to disable branching, or 100 to go directly
+from the first fit to integer search. The automatic policy protects 25%
+for selected small panels and 45% when they have a saved branch. Other
+panels may try branching with the resources left over. A reported
+`branch_percent` of zero means no protected share. Check `branch_work`,
+`branch_ns` and `branch_timeout` for actual use. A limit reached while
+restoring the bank or making the first fit can prevent branching entirely.
+These controls keep the overall work and time limits in force.
+
 For an open solution, use the directory named by `lower_owner` under the
 solution as the first certificate to continue. Supply the newest directory
 to the next pass even when the lower bound is unchanged. The solver

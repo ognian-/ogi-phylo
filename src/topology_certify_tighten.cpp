@@ -1,5 +1,6 @@
 #include "topology_certify_tighten.hpp"
 #include "topology_certify_block_count.hpp"
+#include "topology_certify_growth.hpp"
 #include "topology_certify_network_catalog.hpp"
 #include "topology_certify_wide.hpp"
 
@@ -363,6 +364,504 @@ bool tighten_networks(topology_bound_input input, hybrid_bank& bank, wide_recipe
                       const buffer<uint64_t>& potential, const counter_points& points, wide_job& job,
                       memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
   return search{input, bank, rows, points, job, memory, work, err}.run(first, potential);
+}
+
+namespace {
+
+// Repricing never edits the earlier bank in place. In particular a
+// previously paid operand may also be used by a cut, pair, or triple.
+struct support {
+  uint64_t sites[topology_block_sites_max]{};
+  size_t count{};
+  uint64_t debit{};
+  bool connected_floor{};
+};
+
+struct opportunity {
+  support s{};
+  double price{}, priority{};
+  uint64_t tie{}, known{}, hits{};
+  hybrid_kind kind{};
+  bool alias{};
+};
+
+uint64_t mix_key(uint64_t x) noexcept {
+  x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ULL;
+  x = (x ^ (x >> 27)) * 0x94d049bb133111ebULL;
+  return x ^ (x >> 31);
+}
+
+uint64_t key(const support& a) noexcept {
+  uint64_t h = a.count;
+  for (size_t j = 0; j < a.count; ++j)
+    h = mix_key(h ^ a.sites[j]);
+  return h;
+}
+
+bool equal(const support& a, const support& b) noexcept {
+  if (a.count != b.count)
+    return false;
+  for (size_t j = 0; j < a.count; ++j)
+    if (a.sites[j] != b.sites[j])
+      return false;
+  return true;
+}
+
+struct reprice {
+  topology_bound_input input;
+  const topology_weighted_bank& weights;
+  const hybrid_repack& fit;
+  const counter_points& points;
+  wide_recipe& rows;
+  uint64_t pass;
+  network_limits limits;
+  network_report& report;
+  memory_budget& memory;
+  topology_bound_meter& work;
+  error& err;
+  const wide_recipe* offers;
+
+  // Keep the entire canonical class, including multiplicity. Distinct
+  // occurrences of one pattern must charge distinct physical coordinates.
+  buffer<size_t> classes{memory, true}, first{memory, true}, used{memory, true};
+  buffer<uint64_t> order{memory, true};
+  const uint32_t* focal{};
+  uint64_t live{};
+
+  struct slot {
+    uint64_t hash{};
+    size_t ordinal{};
+  };
+  buffer<slot> seen{memory, true};
+  buffer<opportunity> queue{memory, true}, chosen{memory, true};
+  buffer<uint8_t> paid{memory, true};
+
+  double price(size_t col) const noexcept {
+    if (focal)
+      return focal[col];
+    const auto x = fit.dual[col];
+    return x > 0 ? x : 0;
+  }
+  static bool compare(void* ptr, uint64_t a, uint64_t b, int& cmp) noexcept {
+    auto& p = *static_cast<reprice*>(ptr);
+    if (!p.work.take())
+      return false;
+    const auto i = p.classes[a], j = p.classes[b];
+    const auto x = p.price(a), y = p.price(b);
+    cmp = i != j ? (i < j ? -1 : 1) : x != y ? (x < y ? -1 : 1) : a == b ? 0 : a < b ? -1 : 1;
+    return true;
+  }
+  static bool swap(void* ptr, ogi::u64_sort_swap_kind) noexcept {
+    return static_cast<reprice*>(ptr)->work.take();
+  }
+  bool representatives() noexcept {
+    const auto n = input.sites;
+    if (!canonical_projection_classes(input, memory, work, classes, err) || !work.take(4 * n + 2) ||
+        !order.resize(n, err) || !first.resize(n + 1, err) || !used.resize(n + 1, err))
+      return false;
+    for (size_t i = 0; i < n; ++i)
+      order[i] = i;
+    if (!ogi::controlled_fallible_sort_u64(order.data(), n, compare, this, {this, swap}))
+      return false;
+    for (size_t i = n; i; --i)
+      first[classes[order[i - 1]]] = i - 1;
+    return true;
+  }
+
+  bool read(const wide_recipe& owner, size_t i, support& s) noexcept {
+    const auto& p = owner.primitives[i];
+    s.count = 0;
+    if (p.kind == hybrid_kind::weight) {
+      if (&owner != &rows)
+        return fail(err, errc::malformed, i, "expected raw coordinate offer");
+      if (weights.basis.sites != input.sites || weights.basis.columns != input.columns ||
+          weights.basis.leaves != input.leaves)
+        return fail(err, errc::invalid_graph, i, "inconsistent repricing basis");
+      if (!projection_anchor(weights, p.index, s.sites, s.count, s.debit, work, err))
+        return false;
+      if (s.count > limits.width)
+        s.count = 0;
+      return true;
+    }
+    if (!is_projection(p.kind))
+      return true;
+    if (p.count < 2 || p.count > topology_block_sites_max || p.first > owner.labels.size() ||
+        p.count > owner.labels.size() - p.first)
+      return fail(err, errc::malformed, i, "invalid repricing width");
+    if (p.count > limits.width)
+      return true;
+    s.count = p.count;
+    s.debit = p.index;
+    s.connected_floor = p.kind == hybrid_kind::connector;
+    if (!work.take(s.count))
+      return false;
+    for (size_t j = 0; j < s.count; ++j) {
+      const auto q = owner.labels[p.first + j];
+      if (!q.block || q.block > input.sites || q.tip != 1 || (j && q.block <= s.sites[j - 1]))
+        return fail(err, errc::malformed, i, "invalid repricing coordinate");
+      s.sites[j] = q.block;
+    }
+    return true;
+  }
+
+  // Match exact site sets, never just a hash. The preceding row of
+  // highest debit is the one a fresh candidate has to improve on.
+  bool lookup(const support& s, size_t ordinal, uint64_t& best) noexcept {
+    if (!work.take(s.count))
+      return false;
+    const auto h = key(s);
+    auto pos = h % seen.size();
+    while (seen[pos].ordinal) {
+      if (!work.take())
+        return false;
+      if (seen[pos].hash == h) {
+        support old{};
+        if (!read(rows, seen[pos].ordinal - 1, old))
+          return false;
+        if (equal(s, old)) {
+          best = old.debit;
+          if (ordinal && s.debit > best)
+            seen[pos].ordinal = ordinal;
+          return true;
+        }
+      }
+      if (++pos == seen.size())
+        pos = 0;
+    }
+    if (ordinal)
+      seen[pos] = {h, ordinal};
+    best = 0;
+    return true;
+  }
+
+  bool insert(buffer<opportunity>& dst, size_t cap, const opportunity& item) noexcept {
+    size_t i = dst.size();
+    if (i == cap && item.priority < dst[i - 1].priority)
+      return true;
+    while (i) {
+      if (!work.take())
+        return false;
+      const auto& old = dst[i - 1];
+      if (old.tie == item.tie) {
+        if (!work.take(item.s.count))
+          return false;
+        if (equal(old.s, item.s))
+          return true;
+      }
+      if (old.priority > item.priority || (old.priority == item.priority && old.tie < item.tie))
+        break;
+      --i;
+    }
+    if (i == cap)
+      return true;
+    if (dst.size() < cap && !dst.push({}, err))
+      return false;
+    for (size_t k = dst.size() - 1; k > i; --k)
+      dst[k] = dst[k - 1];
+    dst[i] = item;
+    return true;
+  }
+
+  bool nominate(const support& s, bool alias, bool selected, bool fresh) noexcept {
+    opportunity item{};
+    if (!lookup(s, 0, item.known))
+      return false;
+    if (!alias && !fresh && s.debit < item.known)
+      return true;
+    if (!work.take(2 * s.count))
+      return false;
+    item.s = s;
+    item.alias = alias;
+    for (size_t j = 0; j < s.count; ++j) {
+      const auto x = fit.dual[s.sites[j] - 1];
+      if (x > 0)
+        item.price += x;
+    }
+    for (auto mask = live; mask; mask &= mask - 1) {
+      if (!work.take(s.count + 1))
+        return false;
+      const auto* x = points.coordinates.data() + size_t(__builtin_ctzll(mask)) * points.stride;
+      uint64_t value{};
+      for (size_t j = 0; j < s.count; ++j)
+        value += x[s.sites[j] - 1];
+      if (double(value) < item.price)
+        item.price = double(value);
+    }
+    ++report.candidates;
+    // A one-unit tightening can only cut a row at slack below one.
+    // Include a few further neighbors for multi-level exclusions.
+    const auto gain = double(s.debit) - item.price;
+    if (!fresh && gain <= -2.0)
+      return true;
+    item.tie = mix_key(key(s) ^ mix_key(pass));
+    // At equal slack prioritize a known component correction. A pure
+    // distinct-word row can easily have a connected terminal graph and
+    // thus no prospect of a network gain. Rotate back to all rows too.
+    const auto contact = s.connected_floor && pass % 3 != 2;
+    item.priority = gain + (fresh ? 0.25 : 0) + (selected ? 0.125 : 0) + (contact ? 0.25 : 0);
+    return insert(queue, limits.screens, item);
+  }
+
+  bool collect() noexcept {
+    const auto n = rows.primitives.size();
+    if (!work.take(3 * n + 1) || !seen.resize(n * 2 + 1, err) || !paid.resize(n, err) ||
+        !work.take(rows.selection.size()))
+      return false;
+    for (const auto& k : rows.selection)
+      if (k.weight.numerator && k.row < n)
+        paid[k.row] = 1;
+    for (size_t i = 0; i < n; ++i) {
+      support s{};
+      uint64_t old{};
+      if (!work.take() || !read(rows, i, s) || (s.count && !lookup(s, i + 1, old)))
+        return false;
+    }
+    if (n && !representatives())
+      return false;
+    for (size_t i = 0; i < n; ++i) {
+      support s{};
+      if (!work.take() || !read(rows, i, s))
+        return false;
+      if (!s.count)
+        continue;
+      if (!nominate(s, false, paid[i], false) || !work.take(2 * s.count))
+        return false;
+      support alt = s;
+      double delta{};
+      for (size_t j = 0; j < s.count; ++j) {
+        const auto col = s.sites[j] - 1, k = classes[col];
+        const auto at = first[k] + used[k]++;
+        if (at >= input.sites || classes[order[at]] != k)
+          return fail(err, errc::invalid_graph, j, "missing projection representative");
+        alt.sites[j] = order[at] + 1;
+        delta += price(col) - price(order[at]);
+      }
+      for (size_t j = 0; j < s.count; ++j)
+        used[classes[s.sites[j] - 1]] = 0;
+      if (delta <= 1e-7)
+        continue;
+      if (!work.take(s.count * s.count))
+        return false;
+      for (size_t j = 1; j < s.count; ++j) {
+        const auto site = alt.sites[j];
+        size_t k = j;
+        while (k && alt.sites[k - 1] > site) {
+          alt.sites[k] = alt.sites[k - 1];
+          --k;
+        }
+        alt.sites[k] = site;
+      }
+      if (!nominate(alt, true, paid[i], false))
+        return false;
+    }
+    if (offers) {
+      for (size_t i = 0; i < offers->primitives.size(); ++i) {
+        support s{};
+        if (!work.take() || !read(*offers, i, s) || (s.count && !nominate(s, false, false, true)))
+          return false;
+      }
+    }
+    return true;
+  }
+
+  // Reconstruct the entire floor, even when supplied an attractive price
+  // from outside the committed bank. The advisory co-occurrence screen
+  // only changes the order in which the metered exclusions are tried.
+  bool price_one(const opportunity& item, topology_bound_meter& local, cover_screen& filter, bool& nominate_probe,
+                 topology_counted_block& block, uint64_t& baseline, uint64_t& floor) noexcept {
+    const auto& s = item.s;
+    if (!count_topology_block(input, s.sites, s.count, memory, local, block, err))
+      return false;
+    for (size_t j = 0; j < s.count; ++j) {
+      const auto& c = input.columns[s.sites[j] - 1];
+      if (!local.take(c.size + 1))
+        return false;
+      unsigned states = c.reference_mask;
+      for (size_t k = 0; k < c.size; ++k)
+        states |= c.deviations[k].mask;
+      baseline += unsigned(__builtin_popcount(states) - 1);
+    }
+    uint64_t metric{};
+    if (!topology_structure_detail::metric_floor(block, s.count, memory, local, metric, err))
+      return false;
+    floor = metric > block.lower ? metric : block.lower;
+    const auto distinct = block.rows.size() - 1;
+    if (block.components < 3 || block.components > topology_network_limits{}.components ||
+        floor <= distinct + 1 || floor - distinct > topology_network_arity ||
+        item.price >= double(floor) + 2 - double(baseline) || item.known + baseline > floor)
+      return true;
+    bool skipped{};
+    return filter.price(block, floor, nominate_probe, skipped);
+  }
+
+  bool scan() noexcept {
+    // Defer uncertain screens until all strong nominations have had
+    // priority. Keep only ordinal indexes to bound memory consumption.
+    buffer<size_t> deferred{memory, true};
+    if (!deferred.reserve(queue.size(), err))
+      return false;
+    for (unsigned phase = 0; phase < 2; ++phase) {
+      const auto n = phase ? deferred.size() : queue.size();
+      for (size_t i = 0; i < n; ++i) {
+        if (!work.take())
+          return false;
+        const auto j = phase ? deferred[i] : i;
+        auto item = queue[j];
+        bool duplicate{};
+        if (!work.take(chosen.size()))
+          return false;
+        for (const auto& entry : chosen) {
+          if (item.tie != entry.tie)
+            continue;
+          if (!work.take(item.s.count))
+            return false;
+          if (equal(entry.s, item.s)) {
+            duplicate = true;
+            break;
+          }
+        }
+        if (duplicate)
+          continue;
+        if (phase && report.probes >= limits.probes)
+          break;
+        if (!phase)
+          ++report.screened;
+        topology_counted_block block{memory};
+        topology_bound_meter local{limits.probe_work};
+        const auto remaining = work.limit - work.used;
+        if (local.limit > remaining)
+          local.limit = remaining;
+        local.cancellation = work.cancellation;
+        local.deadline_ns = work.deadline_ns;
+        cover_screen filter{local, memory, err};
+        uint64_t base{}, floor{};
+        bool nominated{}, capped{};
+        bool ok = price_one(item, local, filter, nominated, block, base, floor);
+        const auto original = floor;
+        if (ok && report.probes < limits.probes && block.components >= 3 &&
+            block.components <= topology_network_limits{}.components && floor >= block.rows.size() &&
+            floor - (block.rows.size() - 1) <= topology_network_arity &&
+            item.price < double(floor) + 2 - double(base) && item.known + base <= floor) {
+          if (nominated || phase) {
+            ++report.probes;
+            // A finite next-floor request enables the same attachment
+            // fallback as a replay of a paid network claim.
+            const auto need = item.price >= double(floor) + 1 - double(base) ? 2 : 1;
+            const auto ceiling = block.rows.size() + topology_network_arity;
+            auto goal = floor + need;
+            if (goal > ceiling)
+              goal = ceiling;
+            ok = advance_hybrid_network(block, item.s.count, goal, memory, local, floor, capped, err);
+            if (floor > ceiling)
+              floor = ceiling;
+          } else if (!deferred.push(j, err))
+            return false;
+        }
+        work.used += local.used;
+        if (!work.take(0))
+          return false;
+        if (!ok) {
+          if (local.limit == remaining || local.stop != topology_bound_stop::work_limit ||
+              err.code != errc::none) {
+            if (local.stop != topology_bound_stop::none)
+              work.stop = local.stop;
+            return false;
+          }
+          ++report.capped;
+          continue;
+        }
+        if (capped)
+          ++report.capped;
+        if (floor <= base || floor - base <= item.known || double(floor - base) <= item.price + 1e-7)
+          continue;
+        item.kind = floor > original                ? hybrid_kind::network
+                    : floor > block.rows.size() - 1 ? hybrid_kind::connector
+                                                    : hybrid_kind::diversity;
+        item.s.debit = floor - base;
+        item.priority = double(item.s.debit) - item.price;
+        for (auto mask = live; mask; mask &= mask - 1) {
+          if (!work.take(item.s.count + 1))
+            return false;
+          const auto* x = points.coordinates.data() + size_t(__builtin_ctzll(mask)) * points.stride;
+          uint64_t value{};
+          for (size_t k = 0; k < item.s.count; ++k)
+            value += x[item.s.sites[k] - 1];
+          if (value >= item.known && value < item.s.debit)
+            item.hits |= mask & (~mask + 1);
+        }
+        if (item.hits)
+          item.priority += double(__builtin_popcountll(item.hits));
+        if (!insert(chosen, limits.keep, item))
+          return false;
+      }
+    }
+    return true;
+  }
+
+  bool run() noexcept {
+    const auto n = input.sites;
+    if (!input.columns || !n || n > SIZE_MAX / 4 - 1 || !input.leaves || input.leaves >= SIZE_MAX ||
+        fit.dual.size() < n || rows.primitives.size() > SIZE_MAX / 3 - 1 || offers == &rows ||
+        limits.width < 2 || limits.width > topology_block_sites_max || !limits.screens ||
+        limits.screens > 65536 || !limits.keep || limits.keep > 65536 || !limits.probe_work ||
+        points.count > 64 ||
+        (points.count && (points.stride < n || points.stride > points.coordinates.size() / points.count)))
+      return fail(err, errc::malformed, n, "invalid network repricing request");
+    if (!work.take(n))
+      return false;
+    for (size_t i = 0; i < n; ++i)
+      if (!__builtin_isfinite(fit.dual[i]))
+        return fail(err, errc::malformed, i, "invalid network price");
+    if (points.count && points.full) {
+      live = points.viable & (UINT64_MAX >> (64 - points.count));
+      if (live) {
+        auto mask = live;
+        for (uint64_t j = pass % unsigned(__builtin_popcountll(live)); j; --j)
+          mask &= mask - 1;
+        focal = points.coordinates.data() + size_t(__builtin_ctzll(mask)) * points.stride;
+      }
+    }
+    if (!queue.reserve(limits.screens, err) || !chosen.reserve(limits.keep, err) || !collect() || !scan())
+      return false;
+    if (chosen.empty())
+      return work.take(0);
+    size_t labels{};
+    for (const auto& q : chosen)
+      labels += q.s.count;
+    if (rows.primitives.size() > SIZE_MAX - chosen.size() || rows.labels.size() > SIZE_MAX - labels)
+      return fail(err, errc::overflow, labels, "repricing candidate count overflow");
+    if (!work.take(labels + chosen.size()) || !work.take(rows.labels.size()) ||
+        !work.take(rows.primitives.size()) ||
+        !rows.primitives.reserve(rows.primitives.size() + chosen.size(), err) ||
+        !rows.labels.reserve(rows.labels.size() + labels, err) || !work.take(0))
+      return false;
+    uint64_t hit{};
+    for (const auto& a : chosen) {
+      if (!rows.primitives.push({a.kind, a.s.debit, rows.labels.size(), a.s.count}, err))
+        return false;
+      for (size_t j = 0; j < a.s.count; ++j)
+        if (!rows.labels.push({a.s.sites[j], 1}, err))
+          return false;
+      ++report.added;
+      if (a.kind == hybrid_kind::network)
+        ++report.raised;
+      if (a.alias)
+        ++report.aliases;
+      hit |= a.hits;
+    }
+    report.hits = __builtin_popcountll(hit);
+    return true;
+  }
+};
+} // namespace
+
+bool reprice_networks(topology_bound_input input, const topology_weighted_bank& weights,
+                      const hybrid_repack& fit, const counter_points& points, wide_recipe& rows,
+                      uint64_t pass, network_limits limits, network_report& report, memory_budget& memory,
+                      topology_bound_meter& work, error& err, const wide_recipe* offers) noexcept {
+  report = {};
+  err = {};
+  return reprice{input, weights, fit, points, rows, pass, limits, report, memory, work, err, offers}.run();
 }
 
 } // namespace matsen::larch3::topology_receipt_detail

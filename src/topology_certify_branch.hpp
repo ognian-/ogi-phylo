@@ -2,6 +2,10 @@
 
 #include "topology_certify_wide_write.hpp"
 
+namespace matsen {
+struct hybrid_carry;
+}
+
 namespace matsen::larch3::topology_receipt_detail {
 
 struct claim;
@@ -10,6 +14,14 @@ struct claim;
 // A candidate still requires independent topology receipt verification.
 struct branch_report {
   uint64_t nodes_limit{127}, pivot_limit{4096}, work_limit{300000000};
+  // Optional monotonic deadline for this attempt including publication.
+  // Only an earlier deadline can leave the enclosing meter usable.
+  uint64_t deadline_ns{};
+  bool timed_out{};
+  // Optional in-process basis of the same, unaugmented bank. Never
+  // serialized. The borrowed view is cleared after the call.
+  const hybrid_carry* seed{};
+  bool seeded{};
   uint64_t nodes{}, leaves{}, pivots{}, lower{}, work{}, restored{}, depth{};
   bool proved{}, limited{}, survived{};
   buffer<uint8_t> candidate;

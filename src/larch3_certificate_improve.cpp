@@ -66,6 +66,7 @@ bool improve_certificate(const certificate_options& staged, const topology_recei
     automatic_widening automatic{saved, branch};
     automatic.prior_state = staged.prior_state;
     automatic.next_state = staged.next_state;
+    automatic.branch_percent = staged.branch_percent;
     wide_job job{memory};
     job.automatic = &automatic;
     job.carry = true;
@@ -117,22 +118,43 @@ bool improve_certificate(const certificate_options& staged, const topology_recei
     report.survivors = automatic.survivors;
     report.network_probes = job.network_probes;
     report.network_raised = job.network_raised;
+    report.network_work = job.network_work;
+    report.wedges = automatic.wedges;
+    report.wedge_checks = automatic.wedge_checks;
+    report.repriced = automatic.repriced;
+    report.stronger = automatic.stronger;
+    report.aliases = automatic.aliases;
+    report.regrown_checked = automatic.regrown_checked;
+    report.regrown_probed = automatic.regrown_probed;
+    report.regrown_offered = automatic.regrown_offered;
     report.pack_n = job.pack_n;
     report.pack_d = job.pack_d;
     report.pack_extra = job.pack_extra;
     report.branch_work = automatic.branch_work;
+    report.branch_percent = automatic.branch_percent == UINT64_MAX ? 0 : automatic.branch_percent;
+    report.branch_reserved_ns = automatic.reserved_ns;
+    report.branch_reserved_work = automatic.reserved_work;
+    report.branch_ns = automatic.branch_ns;
+    report.seeded = automatic.seeded;
+    report.branch_timeout = automatic.branch_timeout;
+    report.interrupted_round = automatic.interrupted_round;
     report.reused_splits = branch.reused_splits;
     report.reused_leaves = branch.reused_leaves;
     report.branch_nodes = branch.nodes;
     report.branch_leaves = branch.leaves;
     report.branch_proved = branch.proved;
-    report.limited = branch.limited || prior.status == topology_receipt_status::unresolved ||
+    report.limited = branch.limited || automatic.interrupted_round ||
+                     prior.status == topology_receipt_status::unresolved ||
                      search.stop != topology_bound_stop::none || err.code == errc::resource_limit;
   }
   // The parent meter has not advanced during the private search. Account
   // before polling its stop token, including when a deadline was reached.
   work.used += search.used;
   if (!work.take(0)) return false;
+  if (!completed && err.code != errc::none && err.code != errc::resource_limit) {
+    report.limited = false;
+    return false;
+  }
   if (!completed && !report.limited) return false;
   if (report.limited) err = {};
   if (saved.empty()) return true;

@@ -104,9 +104,82 @@ struct cube {
     return local.used;
   }
 };
+// Thirteen distinct nonzero linear forms on four bits. Every pair
+// realizes a square. Joint projections have rank at most five, hence
+// a 13-block group retains eleven independent circuits on 16 words.
+void broad() {
+  constexpr size_t width = 13;
+  memory_budget memory{1 << 24};
+  topology_bound_deviation deviations[width][8]{};
+  topology_bound_column cols[width]{};
+  topology_bound_input input{cols, width, 15};
+  topology_structure_bank structure{memory};
+  topology_weighted_bank weights{memory};
+  topology_bound_meter work{full};
+  error err{};
+  structure.available = true;
+  for (size_t j = 0; j < width; ++j) {
+    cols[j] = {deviations[j], 0, 1};
+    for (unsigned x = 1; x < 16; ++x)
+      if (__builtin_parity(x & unsigned(j + 1))) deviations[j][cols[j].size++] = {x - 1, 2};
+    topology_structure_block block{};
+    block.block.count = 1;
+    block.block.sites[0] = j + 1;
+    block.lower = 1;
+    block.distinct = 2;
+    ++structure.intrinsic;
+    CHECK(structure.blocks.push(block, err));
+    for (size_t k = 0; k < j; ++k)
+      CHECK(structure.ranks.push({k, j, 1}, err));
+  }
+  constexpr widen_limits limits{width, 64, 64, true, 4, true};
+  double prices[3 * width]{};
+  widen_batch batch{memory};
+  const auto discover = [&](topology_bound_meter& local) {
+    return discover_widen(input, structure, prices, 3 * width, nullptr, 0, nullptr, 0,
+                          limits, memory, local, batch, err);
+  };
+  CHECK(discover(work));
+  CHECK(batch.groups <= limits.groups && batch.rows.size() <= limits.emissions);
+  CHECK(batch.widest == width && batch.extensions && batch.pairs);
+  bool found{};
+  for (const auto& r : batch.rows) {
+    unsigned used{};
+    for (size_t k = 0; k < r.count; ++k) used |= 1U << batch.labels[r.first + k].block;
+    if (__builtin_popcount(used) == width && r.index == 11) found = true;
+  }
+  CHECK(found);
+  hybrid_bank replay{memory};
+  CHECK(build_hybrid_rows(input, structure, weights, batch.rows.data(), batch.rows.size(),
+                          batch.labels.data(), batch.labels.size(), memory, work, replay, err));
+  // Price out the pair circuits. Sharing still leaves broad unions cheap.
+  for (size_t j = width; j < 3 * width; ++j) prices[j] = .3;
+  CHECK(discover(work) && !batch.rows.empty());
+  for (const auto& r : batch.rows) CHECK(double(r.index) > .3 * double(r.count));
+  CHECK(build_hybrid_rows(input, structure, weights, batch.rows.data(), batch.rows.size(),
+                          batch.labels.data(), batch.labels.size(), memory, work, replay, err));
+  // One prohibitive occurrence eliminates the full union. On the
+  // eight remaining words the cheap prefix has nullity four.
+  for (auto& price : prices) price = 0;
+  prices[width] = 15;
+  CHECK(discover(work));
+  found = false;
+  for (const auto& r : batch.rows) {
+    unsigned used{};
+    for (size_t k = 0; k < r.count; ++k) used |= 1U << batch.labels[r.first + k].block;
+    if (__builtin_popcount(used) == width && r.index == 4) found = true;
+  }
+  CHECK(found);
+  CHECK(build_hybrid_rows(input, structure, weights, batch.rows.data(), batch.rows.size(),
+                          batch.labels.data(), batch.labels.size(), memory, work, replay, err));
+  topology_bound_meter short_run{work.used / 100};
+  CHECK(!discover(short_run) && short_run.stop == topology_bound_stop::work_limit);
+  CHECK(batch.rows.empty() && batch.labels.empty());
+}
 } // namespace
 
 int main() {
+  broad();
   cube first;
   first.check_batch();
   const auto cost = first.startup();

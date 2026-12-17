@@ -10,6 +10,8 @@ struct widen_limits {
   // untouched for explicit research requests.
   bool stratified{};
   uint64_t pass{};
+  // Reserve broad, connected supports within the stratified search.
+  bool broad{};
 };
 
 struct widen_batch {

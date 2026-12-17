@@ -23,6 +23,10 @@ struct automatic_widening {
   uint64_t recovered{}, components{}, component_offers{}, dormant{}, lp_restored{}, exact_restored{};
   uint64_t complements{}, triples{}, survivors_cut{}, pair_probes{}, triple_probes{}, survivors{};
   uint64_t bank_rows{}, bank_active{}, attempts{}, branch_work{};
+  uint64_t repriced{}, stronger{}, aliases{}, regrown_checked{}, regrown_probed{}, regrown_offered{};
+  uint64_t branch_percent{UINT64_MAX}, reserved_ns{}, reserved_work{}, branch_ns{}, seeded{};
+  bool branch_timeout{}, interrupted_round{};
+  uint64_t wedges{}, wedge_checks{};
 };
 
 struct wide_job {

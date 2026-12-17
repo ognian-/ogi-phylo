@@ -20,6 +20,7 @@
 #include "topology_certify_spread.hpp"
 #include "topology_certify_target.hpp"
 #include "topology_certify_tighten.hpp"
+#include "topology_certify_wedge.hpp"
 #include "topology_certify_wide_cuts.hpp"
 #include "topology_certify_wide_write.hpp"
 
@@ -60,7 +61,7 @@ struct search {
   buffer<uint8_t> prior_branch{memory, true};
   size_t kept_primitives{};
   uint64_t start_pass{}, stale_start{};
-  bool broad{}, structural{};
+  bool broad{}, structural{}, prior_growth{};
   bool compact() const noexcept { return job.compact_out || (job.automatic && job.automatic->compact); }
   uint64_t lower{}, extra{};
 
@@ -330,7 +331,10 @@ struct search {
   bool separate(const hybrid_bank& bank, const hybrid_repack& opt, uint64_t pass) noexcept {
     const auto* prices = opt.dual.data();
     wide_cuts rounding{memory};
-    if (!propose_wide_cuts(bank, rows.primitives.size(), prices, opt.dual.size(), pass, memory, work,
+    // The fitted bank still has its original cut suffix. Complements and
+    // network probes may already have appended primitives to the recipe.
+    // Only the prefix at fit time is eligible as a rounding operand.
+    if (!propose_wide_cuts(bank, job.primitives, prices, opt.dual.size(), pass, memory, work,
                            rounding, err))
       return false;
     for (const auto& cut : rounding.cuts) {
@@ -568,15 +572,24 @@ struct search {
   bool exchange(const hybrid_repack& opt) noexcept {
     wide_recipe batch{memory};
     growth_report report{};
+    const auto left = work.limit - work.used;
+    const bool screen = broad && !structural && job.regrow_limit && left >= 2'000'000'000;
+    const bool deep = screen && left >= 8'000'000'000;
     if (!exchange_growth(input, opt.dual.data(), opt.dual.size(), rows, job.exchange_scans,
                          job.exchange_limit, memory, work, batch, report, err, job.probe_connectors,
                          {job.regrow_limit, job.regrow_seed, job.regrow_reserve,
-                          broad ? &weights : nullptr, broad && job.regrow_limit != 0}))
+                          broad ? &weights : nullptr, broad && job.regrow_limit != 0,
+                          deep ? 1024u : screen ? 384u : 0u, deep ? 24u : screen ? 12u : 0u,
+                          deep ? 36'000'000u : screen ? 12'000'000u : 0u}))
       return false;
     if (job.automatic) {
       job.automatic->recovered += report.recovered;
       job.automatic->components += report.component_checks;
       job.automatic->component_offers += report.component_offered;
+      job.automatic->regrown_checked += report.network_checked;
+      job.automatic->regrown_probed += report.network_probed;
+      job.automatic->regrown_offered += report.network_offered;
+      job.network_work += report.network_work;
     }
     job.connector_probes += report.connector_probes;
     job.regrow_checks += report.regrow_checks;
@@ -718,11 +731,16 @@ struct search {
   bool remember(const frame& proof, const claim& old) noexcept {
     auto& run = *job.automatic;
     if (lower <= run.saved_lower) return true;
-    // Called immediately following the improving solve. The selection still
-    // refers to that exact bank, before any primitive or cut moves.
-    if (rows.selection.empty() || !write_widened({this, append}, proof, old, rows, objective,
-                                                 unsigned(job.prime), extra, memory, work, err))
-      return false;
+    // Dormant-row recovery can solve twice. The second packing is the
+    // next warm start, but the first can have the better modular bound.
+    // Emit the exact slate that earned the saved objective.
+    auto latest = static_cast<decltype(best)&&>(rows.selection);
+    rows.selection = static_cast<decltype(best)&&>(best);
+    const auto ok = !rows.selection.empty() &&
+        write_widened({this, append}, proof, old, rows, objective, unsigned(job.prime), extra, memory, work, err);
+    best = static_cast<decltype(best)&&>(rows.selection);
+    rows.selection = static_cast<decltype(best)&&>(latest);
+    if (!ok) return false;
     run.saved = static_cast<buffer<uint8_t>&&>(job.candidate);
     run.saved_lower = lower;
     job.candidate = buffer<uint8_t>{memory, true};
@@ -744,7 +762,7 @@ struct search {
     const auto* prices = opt.dual.data();
     const auto n = opt.dual.size();
     const bool ok = exhaustive
-        ? discover_bridge(input, prices, n, cap, pass, memory, meter, batch, report, local)
+        ? discover_bridge(input, prices, n, cap, pass, memory, meter, batch, report, local, structural)
         : discover_adaptive(input, prices, n, cap, pass, memory, meter, batch, local);
     work.used += meter.used;
     if (!work.take(0)) return false;
@@ -759,17 +777,20 @@ struct search {
 
   // A checkpoint can suggest rows and restart a numerical fit. It cannot
   // advance a floor. Snapshot only fully rebuilt banks at pass boundaries.
-  bool snapshot(const claim& old, const hybrid_bank& bank, uint64_t pass, uint64_t stale) noexcept {
+  bool snapshot(const claim& old, const hybrid_bank& bank, uint64_t pass, uint64_t stale,
+                bool protect_branch = false) noexcept {
     auto& run = *job.automatic;
     if (!run.next_state || !work.take(0)) return work.stop == topology_bound_stop::none;
     const auto left = work.limit - work.used;
-    if (left < 100'000) return true;
-    topology_bound_meter meter{left / 4};
-    meter.deadline_ns = work.deadline_ns;
+    const auto reserved = protect_branch ? run.reserved_work : 0;
+    if (left <= reserved || left - reserved < 100'000) return true;
+    topology_bound_meter meter{(left - reserved) / 4};
+    meter.deadline_ns = work.deadline_ns - (protect_branch ? run.reserved_ns : 0);
     meter.cancellation = work.cancellation;
     error local{};
     const discovery_progress progress{pass, stale, job.growth_scans, job.exchange_scans,
-                                      job.growth_kept, job.pack_n, job.pack_d};
+                                      job.growth_kept ? job.growth_kept : uint64_t(prior_growth),
+                                      job.pack_n, job.pack_d};
     const auto& branch = run.branch.checkpoint.empty() ? prior_branch : run.branch.checkpoint;
     if (save_discovery(run.next_state, old, rows, bank, carry, keep, history, points,
                        &branch, progress, memory, meter, local, weights.rows.size())) {
@@ -810,6 +831,7 @@ struct search {
     }
     stale_start = state.progress.stale < 6 ? state.progress.stale : 0;
     job.growth_scans = state.progress.growth_scans;
+    prior_growth = state.progress.growth_kept != 0;
     job.exchange_scans = state.progress.exchange_scans;
     rows = static_cast<wide_recipe&&>(state.rows);
     bank = static_cast<hybrid_bank&&>(state.bank);
@@ -853,6 +875,59 @@ struct search {
     return shift(rows.selection, n, delta, work, err) && shift(best, n, delta, work, err);
   }
 
+  bool wedges(const hybrid_repack& opt, uint64_t pass) noexcept {
+    const auto left = work.limit - work.used;
+    if (left < 250'000'000) return true;
+    topology_bound_meter meter{left / 16};
+    if (meter.limit > 120'000'000) meter.limit = 120'000'000;
+    meter.deadline_ns = work.deadline_ns;
+    meter.cancellation = work.cancellation;
+    wedge_report report{};
+    wide_recipe batch{memory};
+    error local{};
+    const auto ok = discover_wedges(input, opt.dual.data(), opt.dual.size(), rows, weights, pass,
+                                    150000, 384, memory, meter, batch, report, local);
+    work.used += meter.used;
+    job.automatic->wedge_checks += report.checked;
+    if (!work.take(0)) return false;
+    if (!ok) {
+      if (meter.stop != topology_bound_stop::none || local.code == errc::resource_limit) return true;
+      err = local;
+      return false;
+    }
+    return merge(batch.primitives, batch.labels, hybrid_kind::diversity, job.automatic->wedges);
+  }
+
+  bool price_networks(const hybrid_repack& opt, uint64_t pass) noexcept {
+    const auto left = work.limit - work.used;
+    if (left < 500'000'000) return true;
+    const auto n = rows.primitives.size();
+    topology_bound_meter meter{left / 16};
+    if (meter.limit > 150'000'000) meter.limit = 150'000'000;
+    meter.deadline_ns = work.deadline_ns;
+    meter.cancellation = work.cancellation;
+    network_report report{};
+    error local{};
+    network_limits limits{};
+    if (left > 8'000'000'000ULL) limits = {16, 192, 48, 24, 2'000'000};
+    const auto ok = reprice_networks(input, weights, opt, points, rows, pass, limits, report,
+                                     memory, meter, local);
+    work.used += meter.used;
+    job.network_work += meter.used;
+    auto& run = *job.automatic;
+    run.repriced += report.probes;
+    run.aliases += report.aliases;
+    if (!work.take(0)) return false;
+    if (!ok) {
+      if (meter.stop != topology_bound_stop::none || local.code == errc::resource_limit) return true;
+      err = local;
+      return false;
+    }
+    run.stronger += report.added;
+    const auto delta = rows.primitives.size() - n;
+    return shift(rows.selection, n, delta, work, err) && shift(best, n, delta, work, err);
+  }
+
   bool automatic_round(hybrid_bank& bank, const hybrid_repack& opt, uint64_t pass,
                        uint64_t stale) noexcept {
     // All generators see the same fit. Materialize new cuts on the old
@@ -867,6 +942,9 @@ struct search {
     // Pair/triple operands must predate this round's primitive additions.
     if ((full || (pass && pass % (structural && !stale ? 4 : 2) == 1)) && !complement(opt, pass))
       return false;
+    if (broad && !structural && (full || stale || pass % 2 == 0) && !price_networks(opt, pass))
+      return false;
+    if (broad && !structural && (full || pass % 3 == 1) && !wedges(opt, pass)) return false;
     if (incidence) {
       const auto wave = pass / 4;
       job.tips = 4 + wave % 4;
@@ -881,7 +959,7 @@ struct search {
       }
       if (!separate(bank, opt, pass + 1)) return false;
     }
-    if (pass && pass % 3 == 1 && !price_bounded(opt, pass, true)) return false;
+    if ((structural ? pass % 2 == 0 : pass % 3 == 1) && !price_bounded(opt, pass, true)) return false;
     if (pass < 3 || pass % 3 == 2 || stale) {
       if (!price_bounded(opt, pass, false)) return false;
     }
@@ -903,7 +981,7 @@ struct search {
       }
       return grow(opt);
     }
-    if (job.growth_kept && (stale || pass % 3 == 2) && !exchange(opt)) return false;
+    if ((prior_growth || job.growth_kept) && (stale || pass % 3 == 2) && !exchange(opt)) return false;
     constexpr uint64_t shorter[]{6, 12, 20, 32};
     job.growth_width = stale ? shorter[(stale - 1) % 4] : 32;
     job.growth_seed = stale ? pass + 1 : 0;
@@ -916,7 +994,7 @@ struct search {
     auto& report = run.branch;
     // A surviving integer point is evidence about this bank, not a tree.
     // Reprice successive replacements, checking each one against the enlarged bank.
-    const auto attempts = broad ? 6u : 2u;
+    const auto attempts = run.interrupted_round ? 1u : broad ? 6u : 2u;
     for (unsigned attempt = 0; attempt < attempts; ++attempt) {
       if ((old.have_upper && lower >= old.upper) || !work.take(0))
         return work.stop == topology_bound_stop::none;
@@ -932,13 +1010,23 @@ struct search {
       const auto nodes = report.nodes, leaves = report.leaves;
       const auto reused_splits = report.reused_splits, reused_leaves = report.reused_leaves;
       const auto used = work.used;
+      const auto began = clock_ns();
+      if (!began || (work.deadline_ns && began >= work.deadline_ns)) return work.take(0);
+      // Leave part of the enclosing lease for the complete preorder prefix.
+      report.deadline_ns = work.deadline_ns ? work.deadline_ns - (work.deadline_ns - began) / 12 : 0;
+      report.seed = broad ? &carry : nullptr;
       const bool ok = branch_hybrid(proof, old, rows, bank, lower, memory, work, report, err);
+      const auto ended = clock_ns();
+      if (ended > began) run.branch_ns += ended - began;
+      run.seeded += report.seeded;
+      run.branch_timeout |= report.timed_out;
       run.branch_work += work.used - used;
       report.nodes += nodes;
       report.leaves += leaves;
       report.reused_splits += reused_splits;
       report.reused_leaves += reused_leaves;
       if (!ok) return false;
+      if (report.proved || report.ignored_history) prior_branch.clear();
       if (report.proved) {
         run.saved = static_cast<buffer<uint8_t>&&>(report.candidate);
         job.best_lower = run.saved_lower = report.lower;
@@ -958,7 +1046,9 @@ struct search {
       const auto pass = start_pass + run.passes + attempt + 1;
       if (!snapshot(old, bank, pass, 0)) return false;
       if (attempt + 1 == attempts) break;
-      if (!complement(opt, pass) || !separate(bank, opt, pass) || !grow(opt)) return false;
+      if (!complement(opt, pass) ||
+          (broad && !structural && !price_networks(opt, pass)) ||
+          !separate(bank, opt, pass) || !grow(opt)) return false;
       if (rows.primitives.size() == n && rows.cuts.size() == cuts) break;
       if (!extend_bank(bank, n) ||
           (compact() && (!prepare_active() || !recover(bank, nullptr))) ||
@@ -967,6 +1057,79 @@ struct search {
       opt = hybrid_repack{memory};
       if (!refit(bank, opt) || !remember(proof, old)) return false;
     }
+    return true;
+  }
+
+  // A bounded exploratory pass may time out in the middle of a fit. The
+  // primitive and coefficient prefixes never change. Only the cut suffix
+  // moves, and the pricing slate and active mask can be replaced in place.
+  // Keep those small pieces until the new bank has completed exact intake.
+  bool leased_round(const frame& proof, const claim& old, hybrid_bank& bank, hybrid_repack& opt,
+                    uint64_t pass, uint64_t stale) noexcept {
+    auto& run = *job.automatic;
+    const auto n = rows.primitives.size(), cuts = rows.cuts.size();
+    const auto labels = rows.labels.size(), inputs = rows.inputs.size(), cells = bank.coefficients.size();
+    const auto pack_n = job.pack_n, pack_d = job.pack_d, residue = job.pack_extra;
+    const auto old_growth = job.growth_scans, old_exchange = job.exchange_scans;
+    const auto old_kept = job.growth_kept;
+    buffer<topology_weight_selection> slate{memory, true};
+    buffer<hybrid_inequality> suffix{memory, true};
+    buffer<uint8_t> active{memory, true};
+    if (run.reserved_work || run.reserved_ns) {
+      const auto backup = rows.selection.size() + 2 * cuts + keep.size();
+      if (backup >= work.limit - work.used - run.reserved_work) {
+        run.interrupted_round = true;
+        return true;
+      }
+      if (!work.take(backup) ||
+          !slate.resize(rows.selection.size(), err) || !suffix.resize(cuts, err) ||
+          !active.resize(keep.size(), err)) return false;
+      for (size_t i = 0; i < slate.size(); ++i) slate[i] = rows.selection[i];
+      for (size_t i = 0; i < cuts; ++i) suffix[i] = bank.rows[n + i];
+      for (size_t i = 0; i < active.size(); ++i) active[i] = keep[i];
+    }
+    const auto cap = work.limit, end = work.deadline_ns;
+    work.limit -= run.reserved_work;
+    work.deadline_ns -= run.reserved_ns;
+    const auto execute = [&]() noexcept {
+      if (!work.take(0) || !automatic_round(bank, opt, pass, stale)) return false;
+      if (n == rows.primitives.size() && cuts == rows.cuts.size()) return true;
+      if (!extend_bank(bank, n)) return false;
+      opt = hybrid_repack{memory};
+      if (!refit(bank, opt) || !remember(proof, old)) return false;
+      return !points.full || !points.viable || points.filter(bank, job, false, work, err);
+    };
+    const auto ok = execute();
+    work.limit = cap;
+    work.deadline_ns = end;
+    if (ok) return true;
+    if (!(run.reserved_ns && work.stop == topology_bound_stop::deadline) &&
+        !(run.reserved_work && work.stop == topology_bound_stop::work_limit)) return false;
+    // A private time or work limit is recoverable. All spent work remains
+    // billed. Never clear cancellation or a malformed-row error.
+    if (err.code != errc::none && err.code != errc::resource_limit) return false;
+    work.stop = topology_bound_stop::none;
+    err = {};
+    if (!work.take(0) || !bank.rows.resize(n + cuts, err) || !bank.coefficients.resize(cells, err) ||
+        !rows.primitives.resize(n, err) || !rows.labels.resize(labels, err) ||
+        !rows.cuts.resize(cuts, err) || !rows.inputs.resize(inputs, err)) return false;
+    for (size_t i = 0; i < cuts; ++i) bank.rows[n + i] = suffix[i];
+    rows.selection = static_cast<buffer<topology_weight_selection>&&>(slate);
+    keep = static_cast<buffer<uint8_t>&&>(active);
+    kept_primitives = keep.empty() ? 0 : n;
+    job.growth_scans = old_growth;
+    job.exchange_scans = old_exchange;
+    job.growth_kept = old_kept;
+    job.pack_n = pack_n;
+    job.pack_d = pack_d;
+    job.pack_extra = residue;
+    lower = job.best_lower = run.saved_lower;
+    // No repair or numerical seed can use the incomplete fit. The exact
+    // branch solver still sees all the last completed bank's inequalities.
+    carry = hybrid_carry{memory};
+    points = counter_points{memory};
+    history = spread_bank{memory};
+    run.interrupted_round = true;
     return true;
   }
 
@@ -986,6 +1149,7 @@ struct search {
     const bool deep = work.limit - work.used > 8'000'000'000ULL;
     job.limits = broad ? widen_limits{16, deep ? 12000ULL : 3500ULL, deep ? 1500ULL : 500ULL, true, start_pass}
                        : widen_limits{6, deep ? 2000ULL : 400ULL, deep ? 768ULL : 192ULL};
+    job.limits.broad = structural;
     // Let the first fit price every ordinary premise. Restrict subsequent
     // restarts where we already have a saved full bank and a warm basis.
     run.compact = broad && run.restored;
@@ -1013,7 +1177,23 @@ struct search {
         (points.count && !points.filter(bank, job, true, work, err))) return false;
     if (!snapshot(old, bank, start_pass, stale_start)) return false;
     const auto available = work.limit - work.used;
-    const auto reserve = available / (structural ? 12 : 6);
+    // Dense large panels benefit primarily from projection growth. Put a
+    // protected lease around the smaller integer relaxations, especially
+    // when an unfinished tree can be advanced. The ordinary policy on
+    // other panels still attempts a split with unused discovery work.
+    const bool automatic = run.branch_percent == UINT64_MAX;
+    if (automatic) {
+      run.branch_percent = broad && input.sites <= 1024 && input.leaves >= 64
+                         ? (prior_branch.empty() ? 25u : 45u) : 0u;
+    }
+    const auto now = clock_ns();
+    if (!now || (work.deadline_ns && now >= work.deadline_ns)) return work.take(0);
+    const auto share = [&](uint64_t total) noexcept {
+      return uint64_t(__uint128_t(total) * run.branch_percent / 100);
+    };
+    run.reserved_work = share(available);
+    run.reserved_ns = work.deadline_ns ? share(work.deadline_ns - now) : 0;
+    const auto reserve = run.branch_percent ? run.reserved_work : automatic ? available / (structural ? 12 : 6) : 0;
     job.separate_projections = deep ? 384 : 96;
     job.growth_limit = broad ? (deep ? 192 : 96) : (deep ? 384 : 128);
     if (broad && !structural && deep) {
@@ -1027,22 +1207,18 @@ struct search {
     job.mod_limit = deep ? 64 : 24;
     job.parity_limit = deep ? 24 : 8;
     uint64_t stale{stale_start}, cost{}, last_n = job.pack_n, last_d = job.pack_d;
+    uint64_t previous_ns{};
     // Spend more rounds while the *fractional* charge is rising. A flat
     // integer floor can hide productive steps near the next ceiling.
     for (; run.passes < 64 && stale < 6; ++run.passes) {
       if (old.have_upper && lower >= old.upper) return true;
       const auto before = work.used;
       if (work.limit - before <= reserve || work.limit - before - reserve < cost) break;
-      const auto n = rows.primitives.size(), cuts = rows.cuts.size();
-      if (!automatic_round(bank, opt, start_pass + run.passes, stale)) return false;
-      if (n != rows.primitives.size() || cuts != rows.cuts.size()) {
-        if (!extend_bank(bank, n)) return false;
-        opt = hybrid_repack{memory};
-        if (!refit(bank, opt) || !remember(proof, old)) return false;
-        // The refit recovers exclusions against the previous challenger.
-        // Retire it before choosing the next separation and growth targets.
-        if (points.full && points.viable && !points.filter(bank, job, false, work, err)) return false;
-      }
+      const auto began = clock_ns();
+      if (run.reserved_ns && (!began || began >= work.deadline_ns - run.reserved_ns ||
+          work.deadline_ns - run.reserved_ns - began <= previous_ns)) break;
+      if (!leased_round(proof, old, bank, opt, start_pass + run.passes, stale)) return false;
+      if (run.interrupted_round) break;
       if (job.pack_d && (!last_d || __uint128_t(job.pack_n) * last_d > __uint128_t(last_n) * job.pack_d)) {
         stale = 0;
         last_n = job.pack_n;
@@ -1050,10 +1226,17 @@ struct search {
       } else {
         ++stale;
       }
-      if (!snapshot(old, bank, start_pass + run.passes + 1, stale)) return false;
+      if (!snapshot(old, bank, start_pass + run.passes + 1, stale, true)) return false;
       cost = work.used - before;
+      const auto ended = clock_ns();
+      if (ended > began) previous_ns = ended - began;
     }
-    if (!split_or_repair(proof, old, bank, opt)) return false;
+    if ((automatic || run.branch_percent) && !split_or_repair(proof, old, bank, opt)) return false;
+    // A rolled-back fit discarded numerical hints. Keep the last complete
+    // snapshot unless the integer pass actually extended its search.
+    if (run.interrupted_round && run.checkpointed && !run.survivors && !run.branch.proved &&
+        !run.branch.ignored_history &&
+        run.branch.checkpoint.size() <= prior_branch.size()) return true;
     return snapshot(old, bank, start_pass + run.passes + run.survivors, stale);
   }
 

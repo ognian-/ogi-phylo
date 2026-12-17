@@ -1,4 +1,5 @@
 #include "../../src/topology_certify_branch.hpp"
+#include "../../src/topology_certify_repack.hpp"
 #include "../../src/topology_certify_verify_internal.hpp"
 #include <stdio.h>
 #include <stdlib.h>
@@ -93,6 +94,13 @@ void mixed() {
   topology_bound_meter work{full};
   branch_report report{memory};
   split_plan plan{memory};
+  hybrid_repack fit{memory};
+  hybrid_carry carry{memory};
+  CHECK(repack_hybrid(bank, memory, work, fit, err, {}, 4096, nullptr, false, nullptr, &carry,
+                      bank.rows.size(), true));
+  report.seed = &carry;
+  CHECK(branch_boxes(bank, {}, 1, memory, work, plan, report, err));
+  CHECK(report.seeded && report.proved && report.lower == 2);
   CHECK(branch_boxes(bank, {}, 2, memory, work, plan, report, err));
   CHECK(report.survived && report.survivor.size() == 4 && !report.proved && plan.nodes.empty());
   for (auto v : report.survivor) CHECK(v == 1);
@@ -168,6 +176,104 @@ void continuation() {
   size_t next{};
   audit(bank, plan, box, 5, next, memory);
   CHECK(next == count);
+}
+
+void reserved_time() {
+  memory_budget memory;
+  hybrid_bank bank{memory};
+  triangles(bank, 5);
+  split_plan plan{memory};
+  branch_report r{memory};
+  topology_bound_meter work{full};
+  error err{};
+  r.nodes_limit = 20;
+  r.save_checkpoint = true;
+  CHECK(branch_boxes(bank, {}, 14, memory, work, plan, r, err));
+  CHECK(r.limited && !r.proved && !r.checkpoint.empty());
+  const auto* original = r.checkpoint.data();
+  const auto bytes = r.checkpoint.size();
+  // An already expired private deadline must not consume the parent
+  // timer or replace the previous frontier with an empty prefix.
+  work.deadline_ns = UINT64_MAX;
+  r.deadline_ns = 1;
+  r.prior = original;
+  r.prior_size = bytes;
+  CHECK(branch_boxes(bank, {}, 14, memory, work, plan, r, err));
+  CHECK(r.timed_out && r.limited && !r.proved && !r.lower && !r.survived && !r.nodes);
+  CHECK(plan.nodes.empty() && r.candidate.empty() && !r.work && work.take(0));
+  CHECK(r.checkpoint.data() == original && r.checkpoint.size() == bytes);
+  // Interrupt a partial replay rather than a new LP solve. Saving
+  // the smaller result would roll the traversal back on every retry.
+  r.prior = original;
+  r.prior_size = bytes;
+  r.deadline_ns = 0;
+  r.work_limit = 4000;
+  CHECK(branch_boxes(bank, {}, 14, memory, work, plan, r, err));
+  CHECK(r.limited && !r.timed_out && !r.proved && !r.lower && !r.nodes);
+  CHECK(r.reused_splits && r.reused_splits + r.reused_leaves < 20 && r.work <= r.work_limit && work.take(0));
+  CHECK(r.checkpoint.data() == original && r.checkpoint.size() == bytes);
+  branch_report borrowed{memory};
+  borrowed.save_checkpoint = true;
+  borrowed.prior = original;
+  borrowed.prior_size = bytes;
+  borrowed.work_limit = r.work_limit;
+  CHECK(branch_boxes(bank, {}, 14, memory, work, plan, borrowed, err));
+  CHECK(borrowed.limited && borrowed.checkpoint.empty() && borrowed.reused_splits);
+  r.prior = original;
+  r.prior_size = bytes;
+  r.work_limit = full;
+  r.deadline_ns = UINT64_MAX - 1;
+  r.nodes_limit = 127;
+  CHECK(branch_boxes(bank, {}, 14, memory, work, plan, r, err));
+  CHECK(r.proved && !r.limited && !r.timed_out && r.reused_splits + r.reused_leaves == 20);
+  // The enclosing deadline always wins when both have elapsed.
+  work.deadline_ns = 1;
+  r.deadline_ns = 2;
+  CHECK(!branch_boxes(bank, {}, 14, memory, work, plan, r, err));
+  CHECK(work.stop == topology_bound_stop::deadline && !r.timed_out && !r.proved);
+}
+
+void basis_transfer() {
+  memory_budget memory;
+  hybrid_bank bank{memory};
+  triangles(bank, 3);
+  topology_bound_meter work{full};
+  error err{};
+  hybrid_repack fit{memory};
+  hybrid_carry source{memory};
+  CHECK(repack_hybrid(bank, memory, work, fit, err, {}, 4096, nullptr, false, nullptr, &source,
+                      bank.rows.size(), true));
+  CHECK(!source.inverse[0].empty() && source.owner == &bank);
+  const auto* inverse = source.inverse[0].data();
+  const auto entry = inverse[0];
+  const topology_weight_slate_view warm{fit.selected.data(), fit.selected.size()};
+  split_plan plan{memory};
+  branch_report r{memory};
+  CHECK(branch_boxes(bank, warm, 10, memory, work, plan, r, err));
+  CHECK(r.proved && !r.seeded);
+  const auto cold_pivots = r.pivots;
+  r.seed = &source;
+  CHECK(branch_boxes(bank, warm, 10, memory, work, plan, r, err));
+  CHECK(r.proved && r.seeded && !r.seed && r.restored && r.pivots < cold_pivots);
+  CHECK(source.owner == &bank && source.inverse[0].data() == inverse && inverse[0] == entry);
+  // Numerical state is advisory. A damaged inverse must fail B*Z=I,
+  // then fall back to a normal solve without leaking a lower claim.
+  source.inverse[0][0] += 10;
+  r.seed = &source;
+  CHECK(branch_boxes(bank, warm, 11, memory, work, plan, r, err));
+  CHECK(!r.proved && !r.seeded && r.survived && !r.lower && plan.nodes.empty());
+
+  // More than one inverse page, with the artificial site introducing
+  // a new stride and one more active representative.
+  hybrid_bank wide{memory};
+  triangles(wide, 43);
+  hybrid_carry pages{memory};
+  CHECK(repack_hybrid(wide, memory, work, fit, err, {}, 4096, nullptr, false, nullptr, &pages,
+                      wide.rows.size(), true));
+  CHECK(!pages.inverse[1].empty());
+  r.seed = &pages;
+  CHECK(branch_boxes(wide, {}, 69, memory, work, plan, r, err));
+  CHECK(r.seeded && r.proved && r.lower == 70 && !pages.inverse[1].empty());
 }
 
 void shifted_cuts() {
@@ -333,6 +439,16 @@ void graph_oracle() {
     split_plan plan{memory};
     topology_bound_meter work{full};
     error err{};
+    hybrid_repack fit{memory};
+    hybrid_carry source{memory};
+    CHECK(repack_hybrid(bank, memory, work, fit, err, {}, 4096, nullptr, false, nullptr, &source,
+                        bank.rows.size(), true));
+    report.seed = &source;
+    CHECK(branch_boxes(bank, {}, best - 1, memory, work, plan, report, err));
+    CHECK(report.proved && report.lower == best);
+    CHECK(branch_boxes(bank, {}, best, memory, work, plan, report, err));
+    CHECK(report.survived && !report.seeded && !report.proved);
+    report.seed = &source;
     CHECK(branch_boxes(bank, {}, best, memory, work, plan, report, err));
     CHECK(report.survived && !report.limited && !report.proved && report.survivor.size() == 5);
     uint64_t cost{};
@@ -450,6 +566,8 @@ int main() {
   mixed();
   limits();
   continuation();
+  reserved_time();
+  basis_transfer();
   shifted_cuts();
   untrusted();
   graph_oracle();

@@ -7,12 +7,21 @@ struct regrowth_options {
   uint64_t checks{}, seed{}, reserve{};
   const topology_weighted_bank* weights{};
   bool components{};
+  // Optional off-catalogue network search. The total work grant includes
+  // discovery, the full contact screens and all exact network decisions.
+  uint64_t network_checks{}, network_probes{}, network_work{};
 };
 struct growth_report {
   uint64_t regrow_starts{}, regrow_checks{}, regrow_offered{};
   uint64_t patterns{}, starts{}, offered{}, connector_probes{};
   uint64_t recovered{}, component_checks{}, component_offered{};
+  uint64_t network_checked{}, network_probed{}, network_offered{}, network_work{};
 };
+
+// Equal partitions on the reference and all named tips, up to renaming
+// the four states. Class IDs start at one. Zero marks constant columns.
+bool canonical_projection_classes(topology_bound_input, memory_budget&, topology_bound_meter&,
+                                  buffer<size_t>& classes, error&) noexcept;
 
 // Read the original one-based sites of an already verified unit projection.
 // The caller supplies space for topology_projected_block::capacity entries.

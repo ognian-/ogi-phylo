@@ -19,7 +19,15 @@ struct topology_width_candidates {
 // measured alternative. No pricing result is itself a certificate.
 bool select_topology_width(topology_bound_input, topology_width_candidates&,
                            uint64_t incumbent, memory_budget&, topology_bound_meter&,
-                           topology_width_candidates::entry*& selected, error&) noexcept;
+                           topology_width_candidates::entry*& selected, error&,
+                           bool include_primary = false) noexcept;
+
+// Keep the full portfolio for small instances, scale-oriented methods
+// and budgets too small to check both a metric seed and a refinement.
+constexpr bool topology_structure_starter(uint64_t leaves, uint64_t active_sites,
+                                          uint64_t work_limit) noexcept {
+  return leaves >= 128 && leaves <= 1024 && active_sites >= 1536 && work_limit >= 2'000'000'000;
+}
 
 // Every candidate is a proof over the same original basis. Keep the
 // strongest sealed candidate even when a later search exhausts its cap.
@@ -28,6 +36,7 @@ bool prove_topology_multiblock(topology_bound_input, uint64_t singleton_floor,
                               const uint64_t* scores, topology_incumbent_kind witness,
                               memory_budget&, topology_bound_meter&, topology_multiblock_certificate&,
                               topology_multiblock_report&, error&,
-                              topology_width_candidates* = nullptr, bool seal_prefix = false) noexcept;
+                              topology_width_candidates* = nullptr, bool seal_prefix = false,
+                              bool structure_first = false) noexcept;
 
 } // namespace matsen

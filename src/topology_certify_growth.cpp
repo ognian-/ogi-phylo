@@ -2,6 +2,8 @@
 #include "topology_certify_counter.hpp"
 #include "topology_certify_wide.hpp"
 #include "topology_certify_block_count.hpp"
+#include "topology_certify_network_catalog.hpp"
+#include "topology_certify_tighten.hpp"
 #include <ogi/fallible_sort_u64.hpp>
 
 namespace matsen::larch3::topology_receipt_detail {
@@ -311,6 +313,24 @@ bool projection_anchor(const topology_weighted_bank& bank, size_t row, uint64_t*
   return true;
 }
 
+bool canonical_projection_classes(topology_bound_input input, memory_budget& memory,
+                                  topology_bound_meter& work, buffer<size_t>& classes,
+                                  error& err) noexcept {
+  classes.clear();
+  if (!input.sites || input.sites > SIZE_MAX / 2 || !input.columns || !input.leaves ||
+      input.leaves >= SIZE_MAX)
+    return fail(err, errc::invalid_graph, input.sites, "invalid projection classes");
+  buffer<size_t> result{memory, true};
+  if (!work.take(input.sites) || !result.resize(input.sites, err)) return false;
+  wide_recipe empty{memory};
+  grow g{input, nullptr, work, empty, err, buffer<pattern>{memory, true},
+         buffer<size_t>{memory, true}, buffer<size_t>{memory, true},
+         buffer<uint8_t>{memory, true}, buffer<cell>{memory, true}};
+  if (!g.collect(true, result.data())) return false;
+  classes = static_cast<buffer<size_t>&&>(result);
+  return true;
+}
+
 namespace {
 // A compact v5 receipt encodes paid all-terminal projections as kind=w.
 // Build a temporary search view so that reopening the receipt can propose
@@ -373,6 +393,207 @@ struct support_slot {
   size_t ordinal{}, omit{};
 };
 
+// Ordinary addition and exchange require a strict violation from the
+// occupied words alone. Instead look for supports on which an extra site
+// breaks connections between those words. These are speculative until
+// the bounded network search and subsequent independent bank replay.
+struct network_growth {
+  static constexpr size_t width = 16, cells = 128;
+  using bits = __uint128_t;
+  struct offer {
+    uint64_t sites[width]{};
+    size_t n{};
+    double score{};
+  };
+  grow& g;
+  const wide_recipe& rows;
+  growth_report& report;
+  memory_budget& memory;
+  topology_bound_meter& work;
+  error& err;
+  buffer<offer> queue{memory, true};
+  bits adjacency[cells]{};
+  size_t frequency[cells]{};
+
+  bool prepare(const topology_counted_block& core) noexcept {
+    const auto n = core.rows.size();
+    if (!work.take(core.names_to_row.size()) || !work.take(n)) return false;
+    for (size_t i = 0; i < n; ++i) {
+      adjacency[i] = 0;
+      frequency[i] = 0;
+    }
+    for (const auto i : core.names_to_row) ++frequency[i];
+    for (size_t i = 0; i < n; ++i) {
+      if (!work.take(i)) return false;
+      for (size_t j = 0; j < i; ++j) {
+        if (topology_network_detail::hamming(core.rows[i], core.rows[j]) != 1) continue;
+        adjacency[i] |= bits{1} << j;
+        adjacency[j] |= bits{1} << i;
+      }
+    }
+    return true;
+  }
+
+  // All refinements of a single old word form a clique. Between distinct
+  // cliques, an old unit edge remains iff the allele sets intersect. Thus
+  // components of this contracted graph give the new count exactly.
+  bool score(const topology_counted_block& core, const pattern& site, double paid,
+             const uint64_t* support, size_t n) noexcept {
+    const auto count = core.rows.size();
+    const auto& c = g.input.columns[site.site];
+    if (!work.take(4 * count + 16) || !work.take(c.size)) return false;
+    ++report.network_checked;
+    size_t changed[cells]{};
+    unsigned labels[cells]{};
+    for (size_t j = 0; j < c.size; ++j) {
+      const auto [v, mask] = c.deviations[j];
+      const auto i = core.names_to_row[v];
+      ++changed[i];
+      labels[i] |= mask;
+    }
+    bits carriers[16]{};
+    size_t words{};
+    for (size_t i = 0; i < count; ++i) {
+      if (changed[i] < frequency[i]) labels[i] |= c.reference_mask;
+      words += unsigned(__builtin_popcount(labels[i]));
+      for (auto mask = labels[i]; mask; mask &= mask - 1)
+        carriers[mask & -mask] |= bits{1} << i;
+    }
+    const auto gap = paid + site.states - 1 + site.excess - double(words - 1);
+    // At most five words are already handled by the small metric chart.
+    // One unseen contact covering every component attains its floor.
+    if (words <= 5 || !(gap >= 2.0 - 1e-6 && gap < topology_network_arity + 1.0 - 1e-6))
+      return true;
+    for (unsigned k = 1; k < 16; ++k)
+      carriers[k] = carriers[k & -k] | carriers[k & (k - 1)];
+    bits unseen = (~bits{0}) >> (cells - count);
+    size_t components{};
+    while (unseen) {
+      if (++components > topology_network_limits{}.components) return true;
+      bits frontier = unseen & -unseen;
+      unseen ^= frontier;
+      while (frontier) {
+        const auto i = uint64_t(frontier) ? __builtin_ctzll(uint64_t(frontier))
+                                          : 64 + __builtin_ctzll(uint64_t(frontier >> 64));
+        const auto more = adjacency[i] & carriers[labels[i]] & unseen;
+        frontier = (frontier & (frontier - 1)) | more;
+        unseen ^= more;
+      }
+    }
+    if (components < 3) return true;
+    // Prefer a new disconnected boundary, a low unseen budget and a
+    // substantial improvement if the next integer price is certified.
+    const auto needed = size_t(gap + 1e-6) + 1;
+    const auto breaks = components - core.components;
+    const auto priority = double(needed) - gap + 0.15 * double(breaks) - 0.125 * double(needed);
+    if (queue.size() == queue.capacity() && queue[queue.size() - 1].score >= priority) return true;
+    if (!work.take(n + 1)) return false;
+    offer candidate{};
+    candidate.n = n + 1;
+    candidate.score = priority;
+    size_t k{};
+    while (k < n && support[k] < site.site + 1) {
+      candidate.sites[k] = support[k];
+      ++k;
+    }
+    candidate.sites[k] = site.site + 1;
+    for (; k < n; ++k) candidate.sites[k + 1] = support[k];
+    if (!work.take((n + 1) * queue.size())) return false;
+    for (const auto& other : queue)
+      if (other.n == candidate.n && !__builtin_memcmp(other.sites, candidate.sites, candidate.n * sizeof(uint64_t)))
+        return true;
+    if (queue.size() < queue.capacity() && !queue.push({}, err)) return false;
+    k = queue.size() - 1;
+    while (k && queue[k - 1].score < priority) {
+      queue[k] = queue[k - 1];
+      --k;
+    }
+    queue[k] = candidate;
+    return true;
+  }
+
+  bool sample(const hybrid_primitive& p, uint64_t salt, uint64_t checks) noexcept {
+    if (p.count < 3 || p.count > width || g.patterns.empty()) return true;
+    const auto skip = p.count == width || (p.count > 3 && (salt & 1)) ? mix(salt) % p.count : p.count;
+    uint64_t support[width]{};
+    size_t n{};
+    double paid{};
+    for (size_t i = 0; i < p.count; ++i) {
+      if (i == skip) continue;
+      const auto site = rows.labels[p.first + i].block;
+      const auto& c = g.input.columns[site - 1];
+      if (!work.take(c.size + 1)) return false;
+      unsigned states = c.reference_mask;
+      for (size_t j = 0; j < c.size; ++j) states |= c.deviations[j].mask;
+      const auto price = g.prices[site - 1];
+      paid += __builtin_popcount(states) - 1 + (price > 0 ? price : 0);
+      support[n++] = site;
+    }
+    topology_counted_block core{memory};
+    if (!project_topology_components(g.input, support, n, memory, work, core, err)) return false;
+    if (core.rows.size() > cells || core.components > topology_network_limits{}.components) return true;
+    if (!prepare(core)) return false;
+    const auto start = mix(salt + 1) % g.patterns.size();
+    const auto before = report.network_checked;
+    for (size_t j = 0; j < g.patterns.size() && report.network_checked < checks &&
+                       report.network_checked - before < 24; ++j) {
+      const auto& candidate = g.patterns[(start + j) % g.patterns.size()];
+      if (!work.take(n + 1)) return false;
+      size_t k{};
+      while (k < n && support[k] < candidate.site + 1) ++k;
+      if (k < n && support[k] == candidate.site + 1) continue;
+      if (!score(core, candidate, paid, support, n)) return false;
+    }
+    return true;
+  }
+
+  bool run(uint64_t pass, const regrowth_options& options, size_t limit, wide_recipe& added) noexcept {
+    const auto probes = size_t(options.network_probes);
+    const auto screens = probes >= 24 ? 96 : probes * 4;
+    if (!queue.reserve(screens, err)) return false;
+    const auto start = mix(options.seed + pass) % rows.selection.size();
+    const auto allowance = (work.limit - work.used) / 3;
+    const auto cutoff = work.used + allowance;
+    for (size_t j = 0; j < rows.selection.size() && report.network_checked < options.network_checks &&
+                       work.used < cutoff; ++j) {
+      if (!work.take()) return false;
+      const auto& s = rows.selection[(start + j) % rows.selection.size()];
+      if (!s.weight.numerator || s.row >= rows.primitives.size()) continue;
+      const auto& p = rows.primitives[s.row];
+      if (is_projection(p.kind) && !sample(p, mix(options.seed ^ mix(s.row + pass)), options.network_checks))
+        return false;
+    }
+    if (queue.empty()) return true;
+    wide_recipe offers{memory};
+    if (!offers.primitives.reserve(queue.size(), err) ||
+        !offers.labels.reserve(queue.size() * width, err)) return false;
+    for (const auto& trial : queue) {
+      if (!work.take(trial.n + 1) ||
+          !offers.primitives.push({hybrid_kind::diversity, 0, offers.labels.size(), trial.n}, err))
+        return false;
+      for (size_t j = 0; j < trial.n; ++j)
+        if (!offers.labels.push({trial.sites[j], 1}, err)) return false;
+    }
+    topology_weighted_bank empty{memory};
+    counter_points points{memory};
+    hybrid_repack fit{memory};
+    if (!work.take(g.input.sites) || !fit.dual.resize(g.input.sites, err)) return false;
+    for (size_t j = 0; j < g.input.sites; ++j) fit.dual[j] = g.prices[j];
+    network_report result{};
+    // Divide the remaining credit between the probes, leaving a share
+    // for the cheaper screens and final reconstruction of the slate.
+    const auto quota = probes < queue.size() ? probes : queue.size();
+    const auto credit = (work.limit - work.used) / (quota + 1);
+    if (!credit) return true;
+    const auto probe_work = credit < 2'000'000 ? credit : 2'000'000;
+    const bool ok = reprice_networks(g.input, empty, fit, points, added, pass,
+                                     {width, screens, probes, limit, probe_work},
+                                     result, memory, work, err, &offers);
+    report.network_probed = result.probes;
+    return ok;
+  }
+};
+
 struct exchanges {
   grow& g;
   const wide_recipe& rows;
@@ -384,6 +605,46 @@ struct exchanges {
   memory_budget& memory;
   size_t probe_limit{};
   bool support_keys{};
+
+  bool networks(uint64_t pass, const regrowth_options& options) noexcept {
+    const auto allowance = g.work.limit - g.work.used;
+    if (!options.network_checks || !options.network_probes || !options.network_work ||
+        !limit || allowance < 4) return true;
+    auto local = g.work;
+    local.limit = local.used + (options.network_work < allowance / 4 ? options.network_work : allowance / 4);
+    error reason{};
+    wide_recipe added{memory};
+    const bool success = network_growth{g, rows, report, memory, local, reason}.run(pass, options, limit, added);
+    report.network_work = local.used - g.work.used;
+    g.work.used = local.used;
+    g.work.next_clock_check = local.next_clock_check;
+    if (!success) {
+      // Discard the whole speculative slate on local exhaustion. A global
+      // cancellation or deadline must still interrupt this exchange pass.
+      if (local.stop == topology_bound_stop::work_limit && reason.code == errc::none) return g.work.take(0);
+      g.work.stop = local.stop;
+      g.err = reason;
+      return false;
+    }
+    if (!g.work.take(0)) return false;
+    for (const auto& p : added.primitives) {
+      if (report.offered >= limit) break;
+      if (!is_projection(p.kind) || !p.index || p.count < 2 || p.count > max_width ||
+          p.first > added.labels.size() || p.count > added.labels.size() - p.first)
+        return fail(g.err, errc::invalid_graph, p.index, "invalid priced network offering");
+      uint64_t sites[max_width]{};
+      if (!g.work.take(p.count)) return false;
+      for (size_t j = 0; j < p.count; ++j) sites[j] = added.labels[p.first + j].block;
+      bool fresh{};
+      const auto next = rows.primitives.size() + g.out.primitives.size();
+      if (!insert(sites, p.count, p.index, next, max_width, fresh)) return false;
+      if (!fresh) continue;
+      if (!g.issue(sites, p.count, p.index, p.kind)) return false;
+      ++report.offered;
+      ++report.network_offered;
+    }
+    return true;
+  }
 
   bool insert(const uint64_t* sites, size_t n, size_t debit, size_t id, size_t omit, bool& fresh) noexcept {
     fresh = false;
@@ -401,7 +662,16 @@ struct exchanges {
       if ((known == debit || (support_keys && known && debit)) && n + size_t(drop < p.count) == p.count) {
         size_t j{};
         while (j < n && owner.labels[p.first + j + size_t(j >= drop)].block == sites[j]) ++j;
-        if (j == n) return true;
+        if (j == n) {
+          // A projection on the same support can have a strictly stronger
+          // connector or network debit. Index the strongest one, leaving
+          // earlier rows intact for any cuts that refer to them.
+          if (debit > known) {
+            seen[i] = {id + 1, omit};
+            fresh = true;
+          }
+          return true;
+        }
       }
       if (++i == seen.size()) i = 0;
     }
@@ -722,7 +992,7 @@ struct exchanges {
       contexts += p.count + 1;
     }
     if (!contexts) return true;
-    support_keys = probe_limit || options.checks || options.weights;
+    support_keys = probe_limit || options.checks || options.weights || options.network_work;
     if (contexts > SIZE_MAX / 2 - limit || rows.primitives.size() > SIZE_MAX / 2 - limit - contexts ||
         g.input.leaves >= SIZE_MAX / 2)
       return fail(g.err, errc::overflow, contexts, "growth exchange index overflows");
@@ -768,6 +1038,7 @@ struct exchanges {
                                         : pass % rows.selection.size();
     size_t j = offset;
     limit -= options.reserve;
+    if (!networks(pass, options)) return false;
     if (options.checks) {
       auto index = mix(options.seed ^ mix(pass)) % rows.selection.size();
       for (size_t i = 0; i < rows.selection.size() && report.offered < limit &&
@@ -780,7 +1051,7 @@ struct exchanges {
           return false;
         if (++index == rows.selection.size()) index = 0;
       }
-      report.regrow_offered = report.offered;
+      report.regrow_offered = report.offered - report.network_offered;
     }
     if (probe_limit) {
       for (size_t i = 0; i < rows.selection.size() && report.offered < limit &&
@@ -906,7 +1177,8 @@ bool exchange_growth(topology_bound_input input, const double* prices, size_t co
   report = {};
   if (!input.columns || !input.leaves || input.leaves >= SIZE_MAX || input.sites > SIZE_MAX / 2 || !prices ||
       columns < input.sites || !limit || limit > 65536 || options.reserve >= limit ||
-      options.checks > 1000000 || !out.primitives.empty() || &out == &rows)
+      options.checks > 1000000 || options.network_checks > 1000000 || options.network_probes > 65536 ||
+      !out.primitives.empty() || &out == &rows)
     return fail(err, errc::malformed, columns, "invalid all-terminal exchange parameters");
   grow g{input,
          prices,

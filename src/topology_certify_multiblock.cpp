@@ -168,7 +168,8 @@ struct partition_proof {
 
 bool select_topology_width(topology_bound_input input, topology_width_candidates& widths,
                            uint64_t incumbent, memory_budget& memory, topology_bound_meter& work,
-                           topology_width_candidates::entry*& selected, error& err) noexcept {
+                           topology_width_candidates::entry*& selected, error& err,
+                           bool include_primary) noexcept {
   selected = nullptr;
   // Measure every represented width before revisiting a width. Wide
   // projections can hide the greatest number of unseen vertices.
@@ -177,7 +178,7 @@ bool select_topology_width(topology_bound_input input, topology_width_candidates
     for (size_t width = topology_projected_block::capacity; width > 1; --width) {
       if (!work.take()) return false;
       auto& other = pass ? widths.runners[width] : widths.by_width[width];
-      if (other.blocks.empty() || (!pass && width == widths.primary)) continue;
+      if (other.blocks.empty() || (!include_primary && !pass && width == widths.primary)) continue;
       topology_repartition_report price{};
       if (!refine_topology_partition(input, nullptr, memory, work, other.blocks, price, err,
                                      topology_repartition_pricing::metric_only)) return false;
@@ -194,19 +195,27 @@ bool prove_topology_multiblock(topology_bound_input input, uint64_t singleton_fl
                               const buffer<topology_projected_block>& supplied, const uint64_t* scores,
                               topology_incumbent_kind witness, memory_budget& memory, topology_bound_meter& work,
                               topology_multiblock_certificate& proof, topology_multiblock_report& report,
-                              error& err, topology_width_candidates* widths, bool seal_prefix) noexcept {
+                              error& err, topology_width_candidates* widths, bool seal_prefix,
+                              bool structure_first) noexcept {
   report = {};
   if (widths) *widths = topology_width_candidates{};
   report.witness = witness;
   const auto started = clock_ns();
-  const auto trials = !supplied.empty() ? 1u : input.leaves <= 1024 ? (input.sites <= 1024 ? 64u : 16u)
-                                                                 : input.leaves <= 4096 ? 4u : 1u;
+  // The counted and metric objectives need not rank the same seed first.
+  // Cover two support widths and their second starts before the shuffled
+  // and witness starts. The schedule depends on the work cap, never time.
+  constexpr uint64_t starters[]{5, 0, 15, 10, 9, 4};
+  constexpr auto starter_count = sizeof(starters) / sizeof(*starters);
+  const auto trials = !supplied.empty() ? 1u : structure_first ? starter_count
+                    : input.leaves <= 1024 ? (input.sites <= 1024 ? 64u : 16u)
+                    : input.leaves <= 4096 ? 4u : 1u;
   bool finished = true;
   for (uint64_t i = 0; i < trials; ++i) {
     buffer<topology_projected_block> proposed{memory, true};
     // Sample a second seed of the baseline width before spending all the
     // early rounds on alternative widths. Keep the same full portfolio.
-    const auto schedule = trials > 10 && i ? (i == 1 ? 10 : i <= 10 ? i - 1 : i) : i;
+    const auto schedule = structure_first ? starters[i]
+                          : trials > 10 && i ? (i == 1 ? 10 : i <= 10 ? i - 1 : i) : i;
     if (supplied.empty() && !propose_topology_blocks(input, schedule, scores, memory, work, proposed, err)) {
       finished = false;
       break;

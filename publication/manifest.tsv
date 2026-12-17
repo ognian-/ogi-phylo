@@ -327,6 +327,8 @@ src/topology_certify_verify.hpp	src/topology_certify_verify.hpp
 src/topology_certify_verify_banks.cpp	src/topology_certify_verify_banks.cpp
 src/topology_certify_verify_cutoff.cpp	src/topology_certify_verify_cutoff.cpp
 src/topology_certify_verify_internal.hpp	src/topology_certify_verify_internal.hpp
+src/topology_certify_wedge.cpp	src/topology_certify_wedge.cpp
+src/topology_certify_wedge.hpp	src/topology_certify_wedge.hpp
 src/topology_certify_weighted.cpp	src/topology_certify_weighted.cpp
 src/topology_certify_weighted.hpp	src/topology_certify_weighted.hpp
 src/topology_certify_weighted_congruence.cpp	src/topology_certify_weighted_congruence.cpp
@@ -377,6 +379,7 @@ tests/topology_certify/arrangement_cuts.cpp	tests/topology_certify/arrangement_c
 tests/topology_certify/arrangements.cpp	tests/topology_certify/arrangements.cpp
 tests/topology_certify/attachment.cpp	tests/topology_certify/attachment.cpp
 tests/topology_certify/backbone.cpp	tests/topology_certify/backbone.cpp
+tests/topology_certify/bridge_stream.cpp	tests/topology_certify/bridge_stream.cpp
 tests/topology_certify/carry.cpp	tests/topology_certify/carry.cpp
 tests/topology_certify/complement.cpp	tests/topology_certify/complement.cpp
 tests/topology_certify/complement_search.cpp	tests/topology_certify/complement_search.cpp
@@ -397,9 +400,11 @@ tests/topology_certify/production_branch.cpp	tests/topology_certify/production_b
 tests/topology_certify/production_certificate.cmake	tests/topology_certify/production_certificate.cmake
 tests/topology_certify/production_fixture.cmake	tests/topology_certify/production_fixture.cmake
 tests/topology_certify/production_growth.cpp	tests/topology_certify/production_growth.cpp
+tests/topology_certify/production_network.cpp	tests/topology_certify/production_network.cpp
 tests/topology_certify/production_optimize.cmake	tests/topology_certify/production_optimize.cmake
 tests/topology_certify/production_projection.cpp	tests/topology_certify/production_projection.cpp
 tests/topology_certify/production_solve.cmake	tests/topology_certify/production_solve.cmake
+tests/topology_certify/production_wedge.cpp	tests/topology_certify/production_wedge.cpp
 tests/topology_certify/production_widen.cpp	tests/topology_certify/production_widen.cpp
 tests/topology_certify/public_cli.cmake	tests/topology_certify/public_cli.cmake
 tests/topology_certify/recover.cpp	tests/topology_certify/recover.cpp

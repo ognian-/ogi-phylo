@@ -353,8 +353,52 @@ struct separator {
     return true;
   }
 
+  // Elimination processed inexpensive tuples first. A late dependent
+  // tuple can introduce enough costly labels to hide every earlier
+  // violation, even when no individual circuit is profitable. Price
+  // nested independent subfamilies with each label charged just once.
+  bool prefix_offer() noexcept {
+    size_t best{};
+    double gain = epsilon, total{};
+    for (size_t j = 0; j < deps.size(); ++j) {
+      const auto& c = deps[j];
+      if (!work.take(1 + c.count)) return false;
+      for (size_t k = 0; k < c.count; ++k) {
+        auto& v = vars[labels[c.first + k]];
+        if (!v.selected) total += v.price;
+        v.selected = true;
+      }
+      const auto margin = double(j + 1) - total;
+      if (margin > gain) {
+        gain = margin;
+        best = j + 1;
+      }
+    }
+    if (!work.take(vars.size())) return false;
+    for (auto& v : vars) v.selected = false;
+    if (best < 2 || best == deps.size()) return true;
+    const auto first = out.labels.size();
+    for (size_t j = 0; j < best; ++j) {
+      const auto& c = deps[j];
+      if (!work.take(c.count)) return false;
+      for (size_t k = 0; k < c.count; ++k) vars[labels[c.first + k]].selected = true;
+    }
+    if (!work.take(vars.size())) return false;
+    for (auto& v : vars) {
+      if (v.selected && !out.labels.push(v.label, err)) return false;
+      v.selected = false;
+    }
+    if (!out.rows.push({hybrid_kind::incidence, best, first, out.labels.size() - first}, err)) return false;
+    if (out.rows.size() == cap.emissions) out.truncated = true;
+    return true;
+  }
+
   bool offers() noexcept {
     if (deps.empty()) return true;
+    if (cap.broad && cap.stratified && lanes >= 8 && prices && deps.size() > 2) {
+      if (!prefix_offer()) return false;
+      if (out.truncated) return true;
+    }
     if (!emit(deps.size())) return false;
     if (out.truncated || deps.size() == 1) return true;
     if (cap.stratified && lanes > 2) {
@@ -521,6 +565,83 @@ struct separator {
     return true;
   }
 
+  // Uniform jumps through thousands of sparse blocks usually add no
+  // dependencies. Grow around a rank edge or paid core instead. Reward
+  // contact with several members and vary the preference for large ranks
+  // across starts. A missing edge is unknown, so keep the old jumps too.
+  bool broad_groups(size_t width, size_t roots) noexcept {
+    struct edge { size_t to{}, next{}; uint64_t rank{}; };
+    struct vertex { size_t head{}, contacts{}; uint64_t mass{}; };
+    buffer<vertex> graph{memory, true};
+    buffer<edge> arcs{memory, true};
+    buffer<size_t> frontier{memory, true};
+    const auto n = blocks.size();
+    if (!work.take(n) || !graph.resize(n, err) || !frontier.reserve(n, err)) return false;
+    const auto link = [&](size_t i, size_t j, uint64_t rank) {
+      if (!arcs.push({j, graph[i].head, rank}, err)) return false;
+      graph[i].head = arcs.size();
+      return true;
+    };
+    for (const auto& r : bank.ranks) {
+      if (!work.take(2)) return false;
+      if (r.rank && (!link(r.left, r.right, r.rank) || !link(r.right, r.left, r.rank))) return false;
+    }
+    const auto attempts = cap.groups > UINT64_MAX / 2 ? UINT64_MAX : 2 * cap.groups;
+    for (uint64_t turn = 0; turn < attempts && !out.truncated; ++turn) {
+      const auto salt = mix(cap.pass + 91 + turn * 711);
+      const auto want = 8 + (turn + cap.pass) % (width - 7);
+      if (!work.take(max_width + frontier.size())) return false;
+      for (auto id : frontier) {
+        graph[id].mass = 0;
+        graph[id].contacts = 0;
+      }
+      frontier.clear();
+      group g{};
+      if (turn % 3 && roots) {
+        const auto count = turn % 3 == 1 && out.seeds ? out.seeds : roots;
+        g = groups[salt % count];
+      } else {
+        const auto range = n < 128 ? n : size_t{128};
+        g.add(priority[(cap.pass + turn / 3) % range], width);
+      }
+      const auto visit = [&](size_t b) {
+        for (auto pos = graph[b].head; pos;) {
+          if (!work.take()) return false;
+          const auto& e = arcs[pos - 1];
+          auto& v = graph[e.to];
+          if (!v.contacts && !frontier.push(e.to, err)) return false;
+          ++v.contacts;
+          // prepare() already checked the complete incident sum.
+          v.mass += e.rank;
+          pos = e.next;
+        }
+        return true;
+      };
+      for (size_t i = 0; i < g.count; ++i)
+        if (!visit(g.blocks[i])) return false;
+      while (g.count < want && !frontier.empty()) {
+        size_t best = n;
+        double top{};
+        if (!work.take(frontier.size() * (g.count + 1))) return false;
+        for (const auto id : frontier) {
+          if (g.has(id)) continue;
+          const auto& v = graph[id];
+          const auto mass = turn % 4 ? double(v.mass) : 1.;
+          const auto score = double(v.contacts) * mass * (256 + (mix(salt + id) & 255));
+          if (score > top) {
+            top = score;
+            best = id;
+          }
+        }
+        if (best == n) break;
+        g.add(best, width);
+        if (!visit(best)) return false;
+      }
+      if (!grow(g, want, salt) || !examine(g, out.extensions)) return false;
+    }
+    return true;
+  }
+
   bool stratified(const hybrid_primitive* seeds, size_t count, const hybrid_label* src,
                   size_t labels_count) noexcept {
     const auto limits = cap;
@@ -541,6 +662,11 @@ struct separator {
     if (!out.truncated && !pairs()) return false;
     allocate(1);
     const auto roots = groups.size();
+    if (cap.broad && width >= 8 && !out.truncated) {
+      allocate(2);
+      if (!out.truncated && !broad_groups(width, roots)) return false;
+      allocate(1);
+    }
     if (roots && width > 2) {
       // Interleave shorter extensions, two-anchor unions and long
       // jumps from the beginning. Even one pass can reach width 16.

@@ -178,6 +178,42 @@ void metric_width_reversal() {
   CHECK(select_topology_width(input, widths, 249, memory, runner, selected, problem));
   CHECK(selected == &widths.runners[32]);
   CHECK(report.lower == 236 && !proof.blocks.empty() && widths.primary == 20);
+
+  // During startup the counted winner has not yet been checked through
+  // the structural path. It must compete on the same metric as the rest.
+  topology_width_candidates single{};
+  single.primary = 20;
+  single.by_width[20] = static_cast<topology_width_candidates::entry&&>(widths.by_width[20]);
+  topology_bound_meter early{100'000'000};
+  CHECK(select_topology_width(input, single, 236, memory, early, selected, problem));
+  CHECK(!selected);
+  CHECK(select_topology_width(input, single, 236, memory, early, selected, problem, true));
+  CHECK(selected == &single.by_width[20]);
+  CHECK(select_topology_width(input, single, 240, memory, early, selected, problem, true));
+  CHECK(!selected);
+
+  const auto compact = [&](uint64_t budget, uint64_t& used, bool complete) {
+    topology_bound_meter work{budget};
+    topology_width_candidates shortlist{};
+    topology_multiblock_certificate result{memory};
+    topology_multiblock_report outcome{};
+    CHECK(prove_topology_multiblock(input, sites, empty, nullptr, topology_incumbent_kind::none,
+                                    memory, work, result, outcome, problem, &shortlist, false, true) == complete);
+    CHECK(outcome.available && !result.blocks.empty() && shortlist.primary);
+    CHECK(outcome.trials <= 6 && work.used <= budget);
+    if (complete) {
+      CHECK(outcome.trials == 6 && shortlist.by_width[12].counted && shortlist.by_width[32].counted);
+      CHECK(shortlist.runners[12].counted && shortlist.runners[32].counted);
+    } else {
+      CHECK(work.stop == topology_bound_stop::work_limit && !outcome.complete);
+    }
+    used = work.used;
+    return outcome.lower;
+  };
+  uint64_t first{}, second{};
+  const auto baseline = compact(500'000'000, first, true);
+  CHECK(compact(500'000'000, second, true) == baseline && first == second);
+  CHECK(compact(first / 2, second, false) <= baseline);
 }
 
 void repartition_ownership() {
@@ -251,6 +287,11 @@ void three_block_repartition() {
 } // namespace
 
 int main() {
+  CHECK(topology_structure_starter(256, 2000, 2'000'000'000));
+  CHECK(!topology_structure_starter(256, 2000, 1'999'999'999));
+  CHECK(!topology_structure_starter(256, 512, 6'000'000'000));
+  CHECK(!topology_structure_starter(64, 2000, 6'000'000'000));
+  CHECK(!topology_structure_starter(2048, 2000, 6'000'000'000));
   exact_connector_chart();
   bridge_composition();
   full_width_projection();

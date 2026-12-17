@@ -15,6 +15,10 @@ struct certificate_improvement_report {
   uint64_t growth_starts{}, recovered{}, components{}, component_offers{}, dormant{}, lp_restored{}, exact_restored{};
   uint64_t incidence{}, widest{}, pair_probes{}, triple_probes{}, pairs{}, triples{}, survivors_cut{}, survivors{};
   uint64_t network_probes{}, network_raised{}, branch_work{}, reused_splits{}, reused_leaves{};
+  uint64_t repriced{}, stronger{}, aliases{}, regrown_checked{}, regrown_probed{}, regrown_offered{}, network_work{};
+  uint64_t branch_percent{}, branch_reserved_ns{}, branch_reserved_work{}, branch_ns{}, seeded{};
+  bool branch_timeout{}, interrupted_round{};
+  uint64_t wedges{}, wedge_checks{};
   uint64_t pack_n{}, pack_d{}, pack_extra{};
 };
 
@@ -28,6 +32,8 @@ struct certificate_options {
   const char* resume{};
   // Optional private search history. The verifier never reads these files.
   const char *prior_state{}, *next_state{};
+  // Only for the autonomous producer. UINT64_MAX selects the adaptive share.
+  uint64_t starter_work{}, starter_seconds{}, branch_percent{UINT64_MAX};
 };
 
 struct certificate_result {
@@ -35,6 +41,7 @@ struct certificate_result {
   uint64_t certify_work{}, peak_bytes{};
   char source_sha256[65]{}, proof_sha256[65]{}, witness_sha256[65]{}, plan_sha256[65]{};
   uint64_t improvement_work{}, verify_work{}, elapsed_ns{};
+  uint64_t starter_limit{}, starter_time_ns{}, starter_lower{}, starter_blocks{}, starter_structure{};
   bool improved{};
   const char* improvement_status{"skipped"};
   certificate_improvement_report discovery{};

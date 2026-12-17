@@ -108,6 +108,22 @@ struct separator {
   wide_recipe &out;
   bridge_report &report;
   error &err;
+  bool streaming;
+
+  // Separate winners per site. A seven-tip unit facet need not dominate
+  // a smaller panel or a normal with a doubled coordinate in a later fit.
+  size_t stride() const noexcept { return streaming ? 5 : 3; }
+  unsigned lane(const bid &b) const noexcept {
+    if (!streaming || b.width != 3) return b.width - 2;
+    return b.doubled ? 3 : b.tips == 7 ? 4 : 1;
+  }
+  size_t rotate(size_t rank, size_t count) const noexcept {
+    if (!streaming) return rank;
+    // Shift both dimensions together so an untruncated sweep still
+    // visits each unordered pair exactly once, even for large pass IDs.
+    const auto offset = (pass * 1009) % count;
+    return rank >= count - offset ? rank - (count - offset) : rank + offset;
+  }
 
   size_t words{};
   buffer<panel> table{memory, true};
@@ -165,9 +181,9 @@ struct separator {
         for (unsigned v = 1; v < states; ++v)
           if (count[v] >= 2 && !push(splits, {id, v})) return false;
     }
-    if (cols.size() > SIZE_MAX / 3)
+    if (cols.size() > SIZE_MAX / stride())
       return fail(err, errc::overflow, cols.size(), "bridge bidder count overflows");
-    return work.take(3 * cols.size()) && best.resize(3 * cols.size(), err);
+    return work.take(stride() * cols.size()) && best.resize(stride() * cols.size(), err);
   }
 
   const uint64_t *bits(size_t id, unsigned state = 0) const noexcept {
@@ -219,7 +235,7 @@ struct separator {
       b.ranks[j] = rank;
     }
     for (unsigned i = 0; i < b.width; ++i) {
-      auto &slot = best[3 * ids[i] + b.width - 2];
+      auto &slot = best[stride() * ids[i] + lane(b)];
       if (b.deficit > slot.deficit + eps) slot = b;
     }
     return true;
@@ -227,16 +243,19 @@ struct separator {
 
   bool pairs() noexcept {
     if (!work.take(65536) || !table.resize(65536, err)) return false;
-    for (size_t i = 0; i < cols.size(); ++i) {
+    for (size_t rank = 0; rank < cols.size(); ++rank) {
+      const auto extent = streaming ? cols.size() - 1 - rank : rank;
+      const auto i = rotate(extent, cols.size());
       const auto &x = cols[i];
-      for (size_t j = 0; j < i; ++j) {
+      for (size_t jj = 0; jj < extent; ++jj) {
+        const auto j = rotate(jj, cols.size());
         const auto &y = cols[j];
         if (!work.take()) return false;
         const auto cost = x.price + y.price;
         const double max_debit = x.states == 2 && y.states == 2 ? 1 : 3;
         const auto threshold = cost + eps;
-        if (threshold >= max_debit ||
-            (threshold + best[3 * i].deficit >= max_debit && threshold + best[3 * j].deficit >= max_debit))
+        if (threshold >= max_debit || (threshold + best[stride() * i].deficit >= max_debit &&
+                                       threshold + best[stride() * j].deficit >= max_debit))
           continue;
         unsigned occupied = 1;
         uint64_t ranks[16]{};
@@ -255,11 +274,13 @@ struct separator {
           }
         if (!price(occupied)) return false;
         const auto p = table[occupied];
-        if (threshold + best[3 * i].deficit >= p.debit && threshold + best[3 * j].deficit >= p.debit)
+        if (threshold + best[stride() * i].deficit >= p.debit &&
+            threshold + best[stride() * j].deficit >= p.debit)
           continue;
         bid b{p.debit - cost};
         b.width = 2;
-        for (unsigned m = p.cells - 1; m; m &= m - 1) b.ranks[b.tips++] = ranks[__builtin_ctz(m)];
+        for (unsigned m = p.cells - 1; m; m &= m - 1)
+          b.ranks[b.tips++] = ranks[__builtin_ctz(m)];
         const size_t ids[]{i, j};
         if (!offer(b, ids)) return false;
       }
@@ -275,7 +296,8 @@ struct separator {
   bool adjacent(size_t i) noexcept {
     neighbors.clear();
     const auto x = side(i, false), a = side(i, true);
-    for (size_t j = 0; j < splits.size(); ++j) {
+    for (size_t rank = 0; rank < splits.size(); ++rank) {
+      const auto j = rotate(rank, splits.size());
       if (!work.take()) return false;
       if (splits[i].id == splits[j].id || cost(i) + cost(j) >= 4 - eps) continue;
       const auto y = side(j, false), b = side(j, true);
@@ -303,8 +325,8 @@ struct separator {
         const auto k = neighbors[kk], r = splits[k].id;
         const auto upper = room - cost(k);
         if (v == r || upper <= eps ||
-            (upper <= best[3 * u + 1].deficit + eps && upper <= best[3 * v + 1].deficit + eps &&
-             upper <= best[3 * r + 1].deficit + eps))
+            (!streaming && upper <= best[stride() * u + 1].deficit + eps &&
+             upper <= best[stride() * v + 1].deficit + eps && upper <= best[stride() * r + 1].deficit + eps))
           continue;
         const auto z = side(k, false), c = side(k, true);
         unsigned occupied = 1;
@@ -322,8 +344,9 @@ struct separator {
         if (!f) continue;
         const size_t keys[]{i, j, k}, ids[]{u, v, r};
         const auto gap = upper - 4 + (f < 0 ? 3 - cost(keys[-f - 1]) : f);
-        if (gap <= best[3 * u + 1].deficit + eps && gap <= best[3 * v + 1].deficit + eps &&
-            gap <= best[3 * r + 1].deficit + eps)
+        const unsigned slot = !streaming ? 1 : f < 0 ? 3 : occupied == 255 ? 4 : 1;
+        if (gap <= best[stride() * u + slot].deficit + eps &&
+            gap <= best[stride() * v + slot].deficit + eps && gap <= best[stride() * r + slot].deficit + eps)
           continue;
         bid candidate{gap};
         candidate.width = 3;
@@ -365,8 +388,10 @@ struct separator {
           const size_t ids[]{splits[i].id, splits[g[j]].id, splits[g[k]].id, splits[g[l]].id};
           const auto gap = 3 - cost(i) - cost(g[j]) - cost(g[k]) - cost(g[l]);
           if (gap <= eps || ids[1] == ids[2] || ids[1] == ids[3] || ids[2] == ids[3] ||
-              (gap <= best[3 * ids[0] + 2].deficit + eps && gap <= best[3 * ids[1] + 2].deficit + eps &&
-               gap <= best[3 * ids[2] + 2].deficit + eps && gap <= best[3 * ids[3] + 2].deficit + eps))
+              (gap <= best[stride() * ids[0] + 2].deficit + eps &&
+               gap <= best[stride() * ids[1] + 2].deficit + eps &&
+               gap <= best[stride() * ids[2] + 2].deficit + eps &&
+               gap <= best[stride() * ids[3] + 2].deficit + eps))
             continue;
           bid candidate{gap};
           candidate.width = 4;
@@ -419,12 +444,41 @@ struct separator {
     if (!ogi::controlled_fallible_sort_u64(order.data(), order.size(), less, this, {&work, charge}))
       return false;
     const bid *previous = nullptr;
+    size_t quota[5]{};
+    if (streaming) {
+      size_t available[5]{}, distinct{};
+      if (!work.take(order.size())) return false;
+      for (auto i : order) {
+        const auto &b = best[i];
+        if (previous && !compare(*previous, b)) continue;
+        previous = &b;
+        ++available[lane(b)];
+        ++distinct;
+      }
+      previous = nullptr;
+      // Redistribute unused capacity immediately, preserving deficit
+      // ordering within each lane. Pairs get two turns per cycle.
+      constexpr unsigned schedule[]{0, 1, 3, 0, 4, 2};
+      size_t placed{};
+      for (size_t j = 0; placed < cap && placed < distinct; ++j) {
+        if (!work.take()) return false;
+        const auto k = schedule[j % 6];
+        if (quota[k] < available[k]) {
+          ++quota[k];
+          ++placed;
+        }
+      }
+    }
     for (auto i : order) {
       if (out.primitives.size() >= cap) break;
       if (!work.take()) return false;
       const auto &b = best[i];
       if (previous && !compare(*previous, b)) continue;
       previous = &b;
+      if (streaming) {
+        if (!quota[lane(b)]) continue;
+        --quota[lane(b)];
+      }
       const auto first = out.labels.size();
       for (unsigned k = 0; k < b.tips; ++k)
         if (!push(out.labels, {0, b.ranks[k]})) return false;
@@ -442,9 +496,56 @@ struct separator {
     return true;
   }
 
+  // Only a local work boundary may be soft. Candidates enter best[]
+  // atomically in offer(), after all selected ranks have been recovered.
+  // Never reuse interrupted memoization or a partial neighbor list.
+  template <class F> bool slice(uint64_t budget, F body) noexcept {
+    const auto limit = work.limit;
+    work.limit = work.used + budget;
+    const bool done = body();
+    work.limit = limit;
+    if (!done && work.stop == topology_bound_stop::work_limit && err.code == errc::none) {
+      report.truncated = true;
+      work.stop = topology_bound_stop::none;
+      return work.take(0);
+    }
+    return done;
+  }
+
+  bool stream() noexcept {
+    const auto remaining = work.limit - work.used;
+    const auto reserve = best.size() < remaining / 3 / 192 ? best.size() * 192 : remaining / 3;
+    const auto end = work.limit - reserve;
+    const auto room = end - work.used;
+    // Include the pair lookup table in the share before dividing search.
+    const auto pairs_budget = room > 65536 ? 65536 + (room - 65536) / 3 : room / 3;
+    if (!slice(pairs_budget, [&]() noexcept { return pairs(); })) return false;
+    const auto left = end - work.used;
+    if (!slice(left / 8, [&]() noexcept {
+          for (size_t rank = 0; rank < splits.size(); ++rank) {
+            if (!work.take()) return false;
+            const auto i = rotate(rank, splits.size());
+            if (cost(i) < .75 - eps || cost(i) >= 3 - eps) continue;
+            if (!adjacent(i) || !guards(i)) return false;
+          }
+          return true;
+        }))
+      return false;
+    if (!slice(end - work.used, [&]() noexcept {
+          for (size_t rank = 0; rank < splits.size(); ++rank) {
+            const auto i = rotate(rank, splits.size());
+            if (!adjacent(i) || !triples(i)) return false;
+          }
+          return true;
+        }))
+      return false;
+    return emit() && work.take(0);
+  }
+
   bool run() noexcept {
     if (!scan()) return false;
     if (cols.size() < 2) return true;
+    if (streaming) return stream();
     if (!pairs()) return false;
     for (size_t i = 0; i < splits.size(); ++i)
       if (!adjacent(i) || !triples(i) || !guards(i)) return false;
@@ -455,7 +556,7 @@ struct separator {
 
 bool discover_bridge(topology_bound_input input, const double *prices, size_t columns, uint64_t cap,
                      uint64_t pass, memory_budget &memory, topology_bound_meter &work, wide_recipe &out,
-                     bridge_report &report, error &err) noexcept {
+                     bridge_report &report, error &err, bool streaming) noexcept {
   out.primitives.clear();
   out.labels.clear();
   out.selection.clear();
@@ -465,7 +566,7 @@ bool discover_bridge(topology_bound_input input, const double *prices, size_t co
   if (!input.columns || !input.sites || input.leaves == UINT64_MAX || !prices || columns < input.sites)
     return fail(err, errc::malformed, columns, "invalid bridge separation request");
   if (input.leaves < 4 || !cap) return true;
-  separator s{input, prices, cap, pass, memory, work, out, report, err};
+  separator s{input, prices, cap, pass, memory, work, out, report, err, streaming};
   if (s.run()) return true;
   report = {};
   out.primitives.clear();
