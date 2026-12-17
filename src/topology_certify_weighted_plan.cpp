@@ -1,5 +1,6 @@
 #include "topology_certify_weighted_plan.hpp"
 
+#include "topology_certify_attachment.hpp"
 #include "topology_certify_network.hpp"
 #include "topology_certify_structure.hpp"
 #include "topology_certify_surplus.hpp"
@@ -67,7 +68,18 @@ bool close_to_goal(topology_bound_input input, const topology_projected_block& s
     }
     topology_network_family family{memory};
     if (!enumerate_topology_networks(computed, sites.count, result, memory, work, family, err, limits)) return false;
-    if (!family.complete || !family.cases.empty()) break;
+    if (!family.complete) {
+      // Only a capped replay reaches this independent fallback. A fully
+      // enumerated family, or even one known attainment, needs no chart.
+      if (family.cases.empty() && computed.components <= 8 && computed.rows.size() <= 512) {
+        topology_attachment_result bound{};
+        if (!topology_attachment_floor(computed.rows.data(), computed.rows.size(), sites.count,
+                                       memory, work, bound, err)) return false;
+        if (bound.lower > result) result = bound.lower;
+      }
+      break;
+    }
+    if (!family.cases.empty()) break;
     ++result;
   }
   return true;

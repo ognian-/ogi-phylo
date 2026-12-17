@@ -160,6 +160,7 @@ add_library(larch3_core STATIC
   src/topology_certify_surplus.cpp
   src/topology_certify_weighted.cpp
   src/topology_certify_weighted_congruence.cpp
+  src/topology_certify_attachment.cpp
   src/topology_certify_weighted_plan.cpp
   src/topology_certify_wide_connector.cpp
 )
@@ -351,7 +352,7 @@ if(BUILD_TESTING)
   add_executable(test_topology_bound tests/topology_bound/oracle.cpp)
   target_link_libraries(test_topology_bound PRIVATE larch3_core)
   add_test(NAME TopologyBound_Oracle COMMAND test_topology_bound)
-  foreach(proof IN ITEMS arrangement_cuts arrangements backbone complement congruence connector multiblock near_floor network
+  foreach(proof IN ITEMS attachment arrangement_cuts arrangements backbone complement congruence connector multiblock near_floor network
                         hybrid_dp hybrid_math hybrid_rows shape_prices widen wide_cuts repack carry active one_spend pivot refinement reprice shells shell_groups structure surplus weighted)
     add_executable(test_topology_certify_${proof} tests/topology_certify/${proof}.cpp)
     target_link_libraries(test_topology_certify_${proof} PRIVATE larch3_core)

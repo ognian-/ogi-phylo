@@ -1,4 +1,5 @@
 #include "topology_certify_hybrid_rows.hpp"
+#include "topology_certify_attachment.hpp"
 #include "topology_certify_block_count.hpp"
 #include "topology_certify_network.hpp"
 #include "topology_certify_shape_prices.hpp"
@@ -10,8 +11,8 @@ namespace matsen {
 bool advance_hybrid_network(const topology_counted_block& computed, size_t width, uint64_t goal,
                             memory_budget& memory, topology_bound_meter& work, uint64_t& floor,
                             bool& capped, error& err) noexcept {
-  // Match the decision path of the independent weighted verifier. The
-  // enumerator fallback there can prove more, but is unnecessary here.
+  // Match the decision path of the independent weighted verifier. Its
+  // additional enumeration fallback can still prove more.
   capped = false;
   topology_network_limits limits{};
   limits.unseen = topology_network_arity;
@@ -22,6 +23,15 @@ bool advance_hybrid_network(const topology_counted_block& computed, size_t width
       return false;
     if (!decision.complete || !decision.excluded) {
       capped = !decision.complete;
+      // A hard target from a P7 recipe may need the attachment chart.
+      // Unbounded speculative probes retain their existing work budget.
+      if (capped && goal != UINT64_MAX && computed.components <= 8 && computed.rows.size() <= 512) {
+        topology_attachment_result bound{};
+        if (!topology_attachment_floor(computed.rows.data(), computed.rows.size(), width,
+                                       memory, work, bound, err)) return false;
+        if (bound.lower > floor) floor = bound.lower;
+        if (floor >= goal) capped = false;
+      }
       break;
     }
     ++floor;
