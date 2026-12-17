@@ -3,6 +3,10 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**d10 reaches 628 and d4 improves to 14,227** · [Results and next experiments](turns_results.md) · [d1–d10 register](turns_intervals.tsv) · [d10 proof](../../../ogi-phylo-results/atg-turns.jvVVmx1v/release/larch3-d10-628.tar.gz) · [d4 tree and proof](../../../ogi-phylo-results/atg-turns.jvVVmx1v/release/larch3-d4-11044-14227.tar.gz) · [Excluding 627](turns_branch.md) · [Projection triples](turns_triple.md) · [Square search](turns_growth.md) · [Paid constraints and spectral selection](turns_dual.md)
+
+**When to move and when to verify** · [Reconnections on both sides](turns_signal.md) · [Adaptive turns and label repair](turns_rights.md) · [New founders and proof budgets](turns_panel.md) · [Temporal forecasts](turns_race.md)
+
 **d10 reaches 627** · [Results and next experiments](cursors_results.md) · [d1–d10 register](cursors_intervals.tsv) · [Direct proof](../../../ogi-phylo-results/atg-cursors.dIplKHsI/release/larch3-d10-627.tar.gz) · [Split proof](../../../ogi-phylo-results/atg-cursors.dIplKHsI/release/larch3-d10-627-split.tar.gz) · [Cycles and replacements](cursors_branch.md) · [Attachment chart and triples](cursors_cover.md) · [Spectral diversity](cursors_dual.md) · [Projection growth](cursors_growth.md)
 
 **Two positions on one grammar** · [Paid trials and physical relabeling](cursors_rights.md) · [Nearby sources and regrafts](cursors_signal.md) · [Hard work limits and proof timing](cursors_panel.md) · [Forecasts and retries](cursors_race.md)

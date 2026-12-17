@@ -17,9 +17,10 @@ INTERVALS = "3c2cbc736d606e0585da7f62e48e7f0cf8f44dd6b24d36517330edecdc2a11d5"
 RECEIPTS = "ecc007d33f7e0f18cd7fe74099307f4886dcea6b7bee08f8ebe15431a37b71a5"
 
 
-def package(root, dest, row):
+def package(root, dest, row, name=None):
     folder = root / row["owner"]
-    name = f"{row['case']}-{row['lower']}"
+    if name is None:
+        name = f"{row['case']}-{row['lower']}"
     data = {
         name: read(folder / name, row[key])
         for name, key in [
@@ -28,11 +29,12 @@ def package(root, dest, row):
         ]
     }
     data["verify.l3"] = history.SCRIPT.encode()
-    extension = (
-        " and projection-pair (kind=r) support"
-        if b" kind=r " in data["proof.txt"]
-        else ""
-    )
+    if b" kind=t " in data["proof.txt"]:
+        extension = " and projection-pair and triple (kind=r,t) support"
+    elif b" kind=r " in data["proof.txt"]:
+        extension = " and projection-pair (kind=r) support"
+    else:
+        extension = ""
     data["REPLAY.md"] = f"""# Verify the Larch3 {name} certificate
 
 Use a public Larch3 binary with receipt version {row["version"]} support{extension}.
