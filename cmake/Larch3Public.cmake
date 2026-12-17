@@ -161,6 +161,7 @@ add_library(larch3_core STATIC
   src/topology_certify_weighted.cpp
   src/topology_certify_weighted_congruence.cpp
   src/topology_certify_cycle.cpp
+  src/topology_certify_hidden.cpp
   src/topology_certify_attachment.cpp
   src/topology_certify_weighted_plan.cpp
   src/topology_certify_wide_connector.cpp
@@ -405,6 +406,12 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_CenterCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/center_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_CenterCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_FiberCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/fiber_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_FiberCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_HiddenCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/hidden_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_HiddenCLI PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_TbrCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/tbr_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_TbrCLI PROPERTIES TIMEOUT 120)

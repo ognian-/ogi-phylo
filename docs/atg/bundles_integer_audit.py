@@ -99,11 +99,13 @@ def reconstruct(source, proof):
             rhs = surplus[idx]
         elif kind == "m":
             coefficients, rhs = rp.circuit(aux, idx, reps)
-        elif kind in ("r", "t", "u"):
+        elif kind in ("r", "t", "u", "f", "h"):
             price = {
                 "r": rp.projection_pair,
                 "t": rp.projection_triple,
                 "u": rp.projection_center,
+                "f": rp.projection_fiber,
+                "h": rp.projection_hidden,
             }[kind]
             coefficients, rhs = price(
                 obs, ref, weights, data["topology_certify_weight_row"], aux, idx

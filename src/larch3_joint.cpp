@@ -76,6 +76,8 @@ constexpr char usage[]{
     "  larch3 joint --tbr-donor TREE OUTPUT K WORK BYTES MILLIS\n"
     "  --construct tbr       reattach both sides of a cut in the current witness\n"
     "  --tbr-positions K     alternatives per endpoint (default 32, zero for exhaustive)\n"
+    "  --tbr-smaller         cap only the side with fewer attachment positions\n"
+    "  --tbr-reuse           retain directed messages across TBR passes (64 MiB pool)\n"
     "  larch3 joint --construct-donor TREE POLICY OUTPUT WORK BYTES MILLIS\n"
     "  --coordinate-donors shared|complement|priced  coordinate or generate a pair of trees\n"
     "  --coordinate-work N   limit coordinated donor construction (default 500000000)\n"
@@ -287,7 +289,7 @@ struct settings {
   const char* nni_mode{};
   alternatives::options nni{};
   uint64_t tbr_positions{32};
-  bool reconnect{};
+  bool reconnect{}, tbr_smaller{}, tbr_reuse{};
   const char* coordinate{};
   uint64_t coordinate_work{500'000'000};
   uint64_t construct_work{500'000'000}, construct_passes{1};
@@ -496,7 +498,9 @@ struct settings {
   bool unguided{}, diverse{}, shared{}, preserve{}, adaptive{};
 
   // Both residents outlive the grammar writer's individual search slices.
-  uint64_t phase_mib() const noexcept { return memory - profile_bytes/mib - persistent_mib; }
+  uint64_t phase_mib() const noexcept {
+    return memory - profile_bytes/mib - persistent_mib - (tbr_reuse ? tbr::bank_mib : 0);
+  }
 
   bool parse(int argc, char** argv) noexcept {
     struct option { const char* name; uint64_t& value; bool seen{}; };
@@ -534,6 +538,8 @@ struct settings {
       if (opt == "--proof-reserve" && !proof_reserve) { proof_reserve = true; continue; }
       if (opt == "--online-regions" && !online_regions) { online_regions = true; continue; }
       if (opt == "--online-release" && !online_release) { online_release = true; continue; }
+      if (opt == "--tbr-smaller" && !tbr_smaller) { tbr_smaller = true; continue; }
+      if (opt == "--tbr-reuse" && !tbr_reuse) { tbr_reuse = true; continue; }
       if (opt == "--proof-preflight" && !proof_preflight) { proof_preflight = true; continue; }
       if (opt == "--proof-compact" && !proof_compact) { proof_compact = true; continue; }
       if (opt == "--proof-refresh" && !proof_refresh) { proof_refresh = true; continue; }
@@ -650,9 +656,11 @@ struct settings {
             &o.value == &proof_total_work || &o.value == &verify_total_work)) return false;
       if (!parse_steps()) return false;
     }
+    reconnect = construct && string_view{construct} == "tbr";
     if (online_work) {
       // Donors and proof-only epochs draw from the same intake reserve.
-      if (!shared || ((!rounds || donor_count) && !online_release) || !unguided || standalone || prior_count || construct ||
+      if (!shared || ((!rounds || donor_count) && !online_release) || !unguided || standalone || prior_count ||
+          (construct && !reconnect) ||
           spr || shape_work || coverage_work || retain || route || access_work || root_work ||
           joint.uphill.debit || menu.rank_work || contacts || proof_discover) return false;
       for (const auto& o : options) if (o.seen && &o.value == &candidates && candidates) return false;
@@ -675,13 +683,13 @@ struct settings {
         if (o.seen && (&o.value == &nni.slack || &o.value == &nni.positions || &o.value == &nni.sources))
           return false;
     }
-    reconnect = construct && string_view{construct} == "tbr";
+    if ((tbr_smaller || tbr_reuse) && !reconnect) return false;
     for (const auto& o : options)
       if (o.seen && &o.value == &tbr_positions && !reconnect) return false;
     if (construct && (!shared || (!across && !reconnect && !constructive::valid(construct)) || !construct_work ||
                       construct_work == UINT64_MAX || !construct_passes ||
                       construct_passes > max_construct_passes)) return false;
-    if (construct_retain && !construct) return false;
+    if (construct_retain && (!construct || final_proofs)) return false;
     for (const auto& o : options)
       if (o.seen && !construct && (&o.value == &construct_work || &o.value == &construct_passes)) return false;
     if (((proof_compact || proof_refresh) && !shared) ||
@@ -1036,9 +1044,9 @@ struct controller {
   path root{};
   uint64_t start{}, deadline{}, proof_budget{}, coordinate_used{};
   uint64_t fresh_proof_work{}, fresh_verify_work{}, proof_skips{};
-  uint64_t session_work{}, last_intake{}, producer_cap{}, paid_producer{}, paid_jobs{};
+  uint64_t session_work{}, last_intake{}, producer_cap{}, paid_producer{}, paid_jobs{}, construction_paid{};
   uint64_t online_used() const noexcept {
-    return session_work + intake.used + coordinate_used + fresh_proof_work + fresh_verify_work;
+    return session_work + intake.used + coordinate_used + fresh_proof_work + fresh_verify_work + construction_paid;
   }
   uint64_t proof_deferrals{}, predicted_replay{};
   lower_feedback basis{};
@@ -2692,6 +2700,7 @@ struct controller {
   // eligible. Proofs bought before admission retain their own source.
   bool construct() noexcept {
     uint64_t balance = options.construct_work;
+    tbr::bank messages;
     const auto* follow = constructive::continuation(options.construct);
     const auto limit = (follow ? 2 : 1) * options.construct_passes;
     // A neutral addition may leave the old literal at the chart root. Only
@@ -2709,7 +2718,25 @@ struct controller {
       if ((imported && !join(input, root, "import/witness.pb", err)) ||
           !join(output, root, name.name, err)) return false;
       const char* witness = active ? pool[alternative].file : imported ? input : pool[grammar_owner].file;
-      topology_bound_meter work{balance};
+      auto grant = balance;
+      if (options.online_work) {
+        // Price the possible donor and both readbacks before spending on
+        // the search. Preserve proof budgets and every paid producer job.
+        const auto free = producer_cap - paid_producer;
+        const auto need = 3 * last_intake;
+        const auto room = intake.limit - intake.used;
+        const auto delta = need > room ? need - room : 0;
+        const bool fit = (!delta || options.online_release) && delta <= free / 2 && free > delta + 1;
+        grant = fit ? smaller(balance, free - delta - 1) : 0;
+        json_writer reserve{log()};
+        reserve.object().field("event","tbr-reserve").field("pass",pass)
+          .field("transfer",fit ? delta : 0).field("grant",grant);
+        if (!write(reserve)) return false;
+        if (!grant) break;
+        intake.limit += delta;
+        producer_cap -= delta;
+      }
+      topology_bound_meter work{grant};
       work.deadline_ns = deadline - left()/4;
       constructive::report r{};
       alternatives::report ar{};
@@ -2720,7 +2747,8 @@ struct controller {
       {
         memory_budget scratch{proof_budget};
         if (options.reconnect) {
-          complete = tbr::propose(witness,output,options.tbr_positions,true,tr,scratch,work,err);
+          complete = tbr::propose(witness,output,options.tbr_positions,true,tr,scratch,work,err,
+                                  options.tbr_smaller,options.tbr_reuse ? &messages : nullptr);
           r.literal = tr.literal;
           r.start = r.sixth = tr.start;
           r.terminal = tr.best;
@@ -2748,9 +2776,17 @@ struct controller {
       }
       if (!complete && !limited(work)) return false;
       balance -= work.used;
+      if (options.online_work) {
+        producer_cap -= work.used;
+        construction_paid += work.used;
+        if (!session.producer_limit(producer_cap, err)) return false;
+      }
       json_writer j{log()};
       j.object().field("event", "construct").field("policy", policy);
       if (options.reconnect) {
+        if (options.tbr_reuse)
+          j.field("reused",tr.reused).field("bank_bytes",messages.memory.current())
+           .field("bank_hits",tr.hits).field("bank_probes",tr.probes);
         j.field("cuts",tr.cuts).field("expanded",tr.expanded).field("pairs",tr.pairs)
           .field("evaluated",tr.evaluated).field("pruned",tr.pruned).field("skipped",tr.skipped)
           .field("sites",tr.sites).field("messages",tr.messages).field("positions",tr.positions)
@@ -2820,7 +2856,11 @@ struct controller {
   bool rebalance() noexcept {
     const auto combined = intake.limit + producer_cap;
     const auto available = intake.limit - intake.used + (producer_cap - paid_producer)/2;
-    const auto request = last_intake * (options.rounds - searches + 1);
+    // A one-slice follow-up to a reconnection scan can publish both
+    // a producer winner and a different chart file, in addition to the
+    // larger DAG. Keep room for the third intake even if the scan stopped.
+    const auto slots = options.rounds - searches + 1;
+    const auto request = last_intake * (options.reconnect && !searches && slots < 3 ? 3 : slots);
     const auto target = intake.used + smaller(available, request);
     if (target == intake.limit) return true;
     if (!session.producer_limit(combined-target, err)) return false;
@@ -3080,6 +3120,7 @@ struct controller {
       .field("fresh_verify_work", fresh_verify_work).field("proof_skips", proof_skips);
     if (options.online_work) {
       if (online_used() > options.online_work) return fail(err,errc::overflow,online_used(),"online work exceeded");
+      if (options.reconnect) j.field("construction_paid",construction_paid);
       j.field("online_work",options.online_work).field("online_used",online_used());
     }
     if (options.proof_reserve) j.field("proof_deferrals", proof_deferrals);
@@ -3161,6 +3202,9 @@ struct controller {
     if (options.cursor_plan) j.field("cursor_plan",options.cursor_plan);
     if (options.coordinate) j.field("coordinate_donors",options.coordinate).field("coordinate_work", options.coordinate_work);
     if (options.reconnect) j.field("tbr_positions",options.tbr_positions);
+    if (options.reconnect && options.online_release) j.field("tbr_first_intakes",3u);
+    if (options.tbr_reuse) j.field("tbr_reuse",true);
+    if (options.tbr_smaller) j.field("tbr_smaller",true);
     if (options.nni_mode) j.field("nni_mode", options.nni_mode).field("nni_slack", options.nni.slack)
       .field("nni_positions", options.nni.positions).field("nni_sources", options.nni.sources);
     if (options.construct) j.field("construct", options.construct)

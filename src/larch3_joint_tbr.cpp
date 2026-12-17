@@ -9,15 +9,9 @@
 namespace matsen::larch3::tbr {
 namespace {
 
-// One word per state, including singleton A padding on the last block.
-struct block {
-  uint64_t plane[4]{};
-};
-
 uint64_t gap(const block& x, const block& y) noexcept {
   uint64_t common{};
-  for (size_t s = 0; s < 4; ++s)
-    common |= x.plane[s] & y.plane[s];
+  for (size_t s = 0; s < 4; ++s) common |= x.plane[s] & y.plane[s];
   return ~common;
 }
 
@@ -60,48 +54,191 @@ struct scanner {
   buffer<size_t> count, queue;
   buffer<block> fitch, possible, exterior, inserts;
   buffer<slot> left, right;
+  bool smaller{};
+  bank* reuse{};
+  bool warm{};
 
   size_t tip(size_t arc) const noexcept {
     const auto& e = edges[arc / 2];
     return arc & 1 ? e.parent : e.child;
   }
-  block* message(size_t arc) noexcept { return fitch.data() + arc * words; }
-  block* states(size_t arc) noexcept { return possible.data() + arc * words; }
+  block* message(size_t arc) noexcept {
+    return reuse ? reuse->fitch.data() + reuse->row[arc] * words : fitch.data() + arc * words;
+  }
+  block* states(size_t arc) noexcept {
+    return reuse ? reuse->possible.data() + reuse->row[arc] * words : possible.data() + arc * words;
+  }
   void children(size_t arc, size_t& a, size_t& b) const noexcept {
     const auto* edges = nodes[tip(arc)].edge;
     a = edges[edges[0] == (arc ^ 1)];
     b = edges[2 - (edges[2] == (arc ^ 1))];
   }
 
+  size_t bucket(size_t x, size_t y) const noexcept {
+    uint64_t h = (x + 1) * 0x9e3779b97f4a7c15ULL ^ (y + 1) * 0xbf58476d1ce4e5b9ULL;
+    return (h ^ (h >> 32)) % reuse->table.size();
+  }
+
+  // Every child of a live message is another directed arc of that tree.
+  // Keep the entire preceding tree and recycle only unreachable IDs.
+  bool reclaim(size_t leaves) noexcept {
+    auto& p = *reuse;
+    if (!work.take(p.row.size() + p.keys.size() + p.table.size())) return false;
+    for (auto id : p.row) p.keys[id].live = true;
+    for (auto& id : p.table) id = 0;
+    p.free = 0;
+    for (size_t id = leaves; id < p.keys.size(); ++id) {
+      auto& key = p.keys[id];
+      if (!key.live) {
+        key.a = p.free;
+        p.free = id;
+        continue;
+      }
+      key.live = false;
+      auto i = bucket(key.a, key.b);
+      while (p.table[i]) {
+        if (!work.take()) return false;
+        if (++i == p.table.size()) i = 0;
+      }
+      p.table[i] = id;
+    }
+    return true;
+  }
+
+  // The domain is the ordered list of nonconstant columns, including
+  // reference and deviations in sorted leaf rank order. Check it exactly
+  // before ever consulting a retained row. The terminal reference has its
+  // own rank. The lookup table is kept below half full.
+  bool prepare_bank(size_t arcs, size_t ua) noexcept {
+    auto& p = *reuse;
+    warm = !p.keys.empty();
+    const auto leaves = names.size() + 1;
+    if (!work.take(columns.size())) return false;
+    uint64_t length = r.sites;
+    for (const auto& c : columns)
+      if (!checked_add(length, c.size, length)) return fail(err, errc::overflow, 0, "TBR domain overflow");
+    // Reserve room for two full passes. Fall back to the ordinary
+    // workspace if the domain is too large.
+    const uint64_t budget = p.memory.limit() - 1024;
+    if (length > budget / 16 || arcs > budget / 256 ||
+        words > (budget - length * 8 - arcs * 128) / (arcs * 4 * sizeof(block))) {
+      reuse = nullptr;
+      return true;
+    }
+    if (!work.take(length) || !work.take(leaves)) return false;
+    if (!warm) {
+      p.capacity = arcs * 2;
+      if (!work.take(arcs * 5 + leaves * (1 + 2 * words)) || !p.table.resize(arcs * 4, err) ||
+          !p.row.resize(arcs, err) || !p.keys.reserve(p.capacity, err) || !p.keys.resize(leaves, err) ||
+          !p.fitch.reserve(p.capacity * words, err) || !p.fitch.resize(leaves * words, err) ||
+          !p.possible.reserve(p.capacity * words, err) || !p.possible.resize(leaves * words, err) ||
+          !p.observations.resize(length, err))
+        return false;
+    }
+    if (p.row.size() != arcs || p.observations.size() != length)
+      return fail(err, errc::invalid_graph, 0, "TBR observation domain changed");
+    size_t cursor{};
+    const auto match = [&](uint64_t token) noexcept {
+      auto& expected = p.observations[cursor++];
+      if (!warm) expected = token;
+      return token == expected || fail(err, errc::invalid_graph, cursor, "TBR observation changed");
+    };
+    for (const auto& c : columns)
+      if (c.size) {
+        if (!match(c.reference_mask)) return false;
+        for (size_t j = 0; j < c.size; ++j) {
+          const auto d = c.deviations[j];
+          if (!match(((d.leaf + 1) << 8) | d.mask)) return false;
+        }
+      }
+    if (warm && p.keys.size() + arcs - leaves > p.capacity && !reclaim(leaves)) return false;
+    p.row[ua] = names.size();
+    for (size_t i = 0; i < names.size(); ++i) p.row[nodes[names[i]].edge[0] ^ 1] = i;
+    return true;
+  }
+
+  bool intern(size_t arc, size_t a, size_t b, bool& found) noexcept {
+    auto& p = *reuse;
+    auto x = p.row[a], y = p.row[b];
+    if (y < x) {
+      const auto tmp = x;
+      x = y;
+      y = tmp;
+    }
+    auto i = bucket(x, y);
+    for (;;) {
+      if (!work.take()) return false;
+      ++r.probes;
+      auto& id = p.table[i];
+      if (!id) {
+        if (p.free) {
+          id = p.free;
+          p.free = p.keys[id].a;
+          p.keys[id] = {x, y, 0, false};
+        } else {
+          if (!work.take(words * 2 + 1)) return false;
+          id = p.keys.size();
+          if (id >= p.capacity) return fail(err, errc::overflow, id, "TBR bank capacity exceeded");
+          if (!p.keys.push({x, y, 0, false}, err) || !p.fitch.resize((id + 1) * words, err) ||
+              !p.possible.resize((id + 1) * words, err))
+            return false;
+        }
+        p.row[arc] = id;
+        return true;
+      }
+      if (p.keys[id].a == x && p.keys[id].b == y) {
+        p.row[arc] = id;
+        found = true;
+        return true;
+      }
+      if (++i == p.table.size()) i = 0;
+    }
+  }
+
   // Compute each directed message and the set of all observed states
   // once. The latter is a superset of every insertion mask on that side.
   bool cache(size_t arc, bool inside) noexcept {
-    if (!work.take(words)) return false;
     ++r.messages;
     const auto& v = nodes[tip(arc)];
     if (v.degree == 1) {
       count[arc] = 1;
-      for (size_t j = 0; j < words; ++j)
-        states(arc)[j] = message(arc)[j];
+      if (warm && reuse) {
+        ++r.reused;
+        return true;
+      }
+      if (!work.take(words)) return false;
+      for (size_t j = 0; j < words; ++j) states(arc)[j] = message(arc)[j];
       return true;
     }
     size_t a{}, b{};
     children(arc, a, b);
     count[arc] = count[a] + count[b];
+    if (reuse) {
+      bool found{};
+      if (!intern(arc, a, b, found)) return false;
+      if (found) {
+        ++r.reused;
+        ++r.hits;
+        if (inside) r.start += reuse->keys[reuse->row[arc]].loss;
+        return true;
+      }
+    }
+    if (!work.take(words)) return false;
+    uint64_t loss{};
     for (size_t j = 0; j < words; ++j) {
       const auto changed = gap(message(a)[j], message(b)[j]);
       message(arc)[j] = merge(message(a)[j], message(b)[j], changed);
-      for (size_t i = 0; i < 4; ++i)
-        states(arc)[j].plane[i] = states(a)[j].plane[i] | states(b)[j].plane[i];
-      if (inside) r.start += __builtin_popcountll(changed);
+      for (size_t i = 0; i < 4; ++i) states(arc)[j].plane[i] = states(a)[j].plane[i] | states(b)[j].plane[i];
+      if (inside || reuse) loss += __builtin_popcountll(changed);
     }
+    if (reuse) reuse->keys[reuse->row[arc]].loss = loss;
+    if (inside) r.start += loss;
     return true;
   }
 
   bool prepare() noexcept {
     if (!work.take(g.nodes.size()) || !work.take(columns.size())) return false;
-    for (const auto& c : columns)
-      r.sites += c.size != 0;
+    for (const auto& c : columns) r.sites += c.size != 0;
     // The intake bounds nodes and original positions. Use the same
     // limits here to keep every site sum and component count in range.
     if (names.size() < 2 || names.size() > UINT32_MAX || r.sites > INT32_MAX || names.size() > SIZE_MAX / 4 ||
@@ -120,8 +257,7 @@ struct scanner {
     if (!checked_mul(arcs, words, all) || all > SIZE_MAX)
       return fail(err, errc::overflow, arcs, "TBR message table size overflow");
     if (!work.take(n * 2) || !work.take(arcs) || !nodes.resize(n, err) || !count.resize(arcs, err) ||
-        !queue.resize(n, err) || !work.take(all) || !fitch.resize(all, err) || !work.take(all) ||
-        !possible.resize(all, err) || !work.take(n * words) || !exterior.resize(n * words, err) ||
+        !queue.resize(n, err) || !work.take(n * words) || !exterior.resize(n * words, err) ||
         !work.take(n * words) || !inserts.resize(n * words, err) || !work.take(n * 2) ||
         !left.reserve(n, err) || !right.reserve(n, err))
       return false;
@@ -135,8 +271,7 @@ struct scanner {
       const auto& v = g.nodes[x];
       size_t live = v.outgoing_count;
       if (live <= 2) continue;
-      for (size_t k = 0; k < live; ++k)
-        queue[k] = g.outgoing[v.outgoing_begin + k];
+      for (size_t k = 0; k < live; ++k) queue[k] = g.outgoing[v.outgoing_begin + k];
       while (live > 2) {
         if (!work.take(live)) return false;
         size_t used{}, made{};
@@ -162,38 +297,42 @@ struct scanner {
       child.edge[child.degree++] = 2 * i + 1;
     }
     const auto ua = nodes[g.root].edge[0] ^ 1;
+    if (reuse && !prepare_bank(arcs, ua)) return false;
+    if (!reuse &&
+        (!work.take(all) || !fitch.resize(all, err) || !work.take(all) || !possible.resize(all, err)))
+      return false;
+    for (size_t i = 0; i < names.size(); ++i) nodes[names[i]].rank = i;
     auto* ref = message(ua);
-    for (size_t i = 0; i < words; ++i)
-      ref[i].plane[0] = UINT64_MAX;
-    size_t at{};
-    const auto put = [](block* row, size_t j, uint8_t mask) noexcept {
-      const auto bit = uint64_t{1} << (j % 64);
-      for (unsigned s = 0; s < 4; ++s) {
-        auto& m = row[j / 64].plane[s];
-        m = mask & (1u << s) ? m | bit : m & ~bit;
-      }
-    };
-    for (const auto& c : columns)
-      if (c.size) put(ref, at++, c.reference_mask);
-    for (size_t i = 0; i < names.size(); ++i) {
-      if (!work.take(words)) return false;
-      auto& v = nodes[names[i]];
-      v.rank = i;
-      auto* dst = message(v.edge[0] ^ 1);
-      for (size_t j = 0; j < words; ++j)
-        dst[j] = ref[j];
-    }
-    at = 0;
-    if (!work.take(columns.size())) return false;
-    for (const auto& c : columns)
-      if (c.size) {
-        if (!work.take(c.size)) return false;
-        for (size_t i = 0; i < c.size; ++i) {
-          const auto d = c.deviations[i];
-          put(message(nodes[names[d.leaf]].edge[0] ^ 1), at, d.mask);
+    if (!warm || !reuse) {
+      for (size_t i = 0; i < words; ++i) ref[i].plane[0] = UINT64_MAX;
+      size_t at{};
+      const auto put = [](block* row, size_t j, uint8_t mask) noexcept {
+        const auto bit = uint64_t{1} << (j % 64);
+        for (unsigned s = 0; s < 4; ++s) {
+          auto& m = row[j / 64].plane[s];
+          m = mask & (1u << s) ? m | bit : m & ~bit;
         }
-        ++at;
+      };
+      for (const auto& c : columns)
+        if (c.size) put(ref, at++, c.reference_mask);
+      for (size_t i = 0; i < names.size(); ++i) {
+        if (!work.take(words)) return false;
+        auto& v = nodes[names[i]];
+        auto* dst = message(v.edge[0] ^ 1);
+        for (size_t j = 0; j < words; ++j) dst[j] = ref[j];
       }
+      at = 0;
+      if (!work.take(columns.size())) return false;
+      for (const auto& c : columns)
+        if (c.size) {
+          if (!work.take(c.size)) return false;
+          for (size_t i = 0; i < c.size; ++i) {
+            const auto d = c.deviations[i];
+            put(message(nodes[names[d.leaf]].edge[0] ^ 1), at, d.mask);
+          }
+          ++at;
+        }
+    }
     // Queue forward arcs in root order. The reverse pass populates
     // the inward messages, the forward pass populates the outward ones.
     queue[0] = ua ^ 1;
@@ -233,11 +372,11 @@ struct scanner {
 
   // Width is in alternative attachment positions. The original, when
   // potentially useful, has a separate place outside the shortlist.
-  bool keep(buffer<slot>& list, size_t begin, slot s) noexcept {
+  bool keep(buffer<slot>& list, size_t begin, slot s, uint64_t cap) noexcept {
     ++r.positions;
-    if (!width) return list.push(s, err);
+    if (!cap) return list.push(s, err);
     size_t end = list.size();
-    if (end - begin < width) {
+    if (end - begin < cap) {
       if (!list.push(s, err)) return false;
     } else {
       if (!work.take()) return false;
@@ -255,6 +394,8 @@ struct scanner {
 
   bool options(size_t root, uint64_t limit, buffer<slot>& list, uint64_t& eligible) noexcept {
     list.clear();
+    const auto here = slots(count[root]), other = slots(count[root ^ 1]);
+    const auto cap = smaller && (here > other || (here == other && (root & 1))) ? 0 : width;
     const auto* opposite = states(root ^ 1);
     uint64_t lower{};
     if (!distance(message(root), opposite, limit, lower)) return false;
@@ -310,8 +451,8 @@ struct scanner {
             s.lower += __builtin_popcountll(gap(row[j], opposite[j]));
           }
           if (s.lower >= limit) continue;
-          if (width && !distance(row, message(root ^ 1), UINT64_MAX, s.local)) return false;
-          if (!keep(list, begin, s)) return false;
+          if (cap && !distance(row, message(root ^ 1), UINT64_MAX, s.local)) return false;
+          if (!keep(list, begin, s, cap)) return false;
         }
       }
     }
@@ -373,8 +514,7 @@ struct scanner {
   bool traceback(buffer<joint_recovery_join>& joins) noexcept {
     if (!work.take(nodes.size() * 3) || !joins.reserve(names.size() - 1, err)) return false;
     for (auto& v : nodes)
-      for (size_t j = 0; j < v.degree; ++j)
-        v.edge[j] = tip(v.edge[j]);
+      for (size_t j = 0; j < v.degree; ++j) v.edge[j] = tip(v.edge[j]);
     const auto redirect = [&](size_t at, size_t from, size_t to) noexcept {
       auto& v = nodes[at];
       for (size_t j = 0; j < v.degree; ++j)
@@ -426,7 +566,7 @@ struct scanner {
 } // namespace
 
 bool propose(const char* witness, const char* output, uint64_t width, bool strict, report& r,
-             memory_budget& mem, topology_bound_meter& work, error& err) noexcept {
+             memory_budget& mem, topology_bound_meter& work, error& err, bool smaller, bank* reuse) noexcept {
   using namespace topology_intake;
   r = {};
   graph g;
@@ -459,7 +599,9 @@ bool propose(const char* witness, const char* output, uint64_t width, bool stric
                  buffer<block>{mem, true},
                  buffer<block>{mem, true},
                  buffer<slot>{mem, true},
-                 buffer<slot>{mem, true}};
+                 buffer<slot>{mem, true},
+                 smaller,
+                 reuse};
     if (!scan.prepare()) return false;
     if (!r.available) return true;
     if (!scan.sweep()) return false;

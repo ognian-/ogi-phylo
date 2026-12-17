@@ -338,7 +338,8 @@ Exhaustion stops admission. Portfolio and online work modes exclude this option.
   attempt consumes work and preserves previously verified bounds.
 
   Use a single founder or restored grammar. Extra donors require
-  `--online-release`. Omit prior imports, constructive or root actions, extra proof
+  `--online-release`. The online constructor is `--construct tbr`.
+  Omit prior imports, other constructors, root actions, extra proof
   candidates, SPR, G4 or detached repairs. Keep older certified receipts
   separately. `online_used` includes the shared bootstrap, completed
   and failed metered attempts and internal verification. Inputs acquired
@@ -485,6 +486,41 @@ by cost against its old attachment and finally by directed edge order.
 Set K to zero to search for the best strict improvement without truncation.
 This covers one TBR neighborhood on the selected resolution of the witness.
 It supplies no global lower bound.
+
+`--tbr-smaller` applies K only on the side with fewer attachment positions.
+Ties cap the child side. The other side keeps all positions that pass the
+safe screen. At K=0 both sides remain exhaustive.
+
+`--tbr-reuse` reserves 64 MiB from the memory budget for directed Fitch
+messages shared across passes of a single call. Reuse requires the exact
+same reference and deviation masks in leaf-rank order on the variable
+columns. Internal rows match by both child identities in either order.
+The bank reclaims obsolete rows when necessary. Large domains fall back
+to a fresh scan. The ledger reports `reused` including terminals,
+`bank_hits` for internal rows, lookup probes and allocated bank bytes.
+The extra indexing work can exceed the saving on small inputs.
+
+To share a hard work allowance between construction, continuation and
+verification, run for example
+
+```sh
+build/larch3 joint --source tree.pb --out trial --shared-grammar \
+  --unguided --rounds 4 --slice-jobs 2 --paths-after 0 --path-work 5000000 \
+  --construct tbr --tbr-positions 32 --construct-passes 3 --tbr-reuse \
+  --construct-work 80000000 --online-work 256000000 --online-release \
+  --final-proofs 3000000/12000000
+```
+
+Each `tbr-reserve` requests room for a donor and two readbacks at the
+last measured intake cost. With release enabled, intake can draw at most
+half the unused producer balance. A zero grant ends construction. A scan
+draws from the remaining construction allowance and unspent producer work,
+leaving at least one producer unit. The controller charges actual use,
+including partial scans, once as `construction_paid` inside `online_used`.
+At the first search transfer it budgets for at least three intakes, subject
+to the transfer limit. Both proof allowances stay reserved. Omit
+`--construct-retain` with `--final-proofs`. If chart repair remains pending,
+distinguish the checked literal from the most recent committed grammar.
 
 To reprice a tree separately, supply a fresh output path, K, work, bytes
 and milliseconds in order.
@@ -1369,6 +1405,26 @@ the second rank. This prevents charging a repeated center state twice.
 The verifier tries both orders. Each rank must be positive in an accepted
 order. The bonus must be at least two and at most their sum. Site
 multiplicities and premise requirements are the same as for `kind=t`.
+
+**Require a common split of a repeated projected state.** In versions 5
+and 6, `kind=f index=R n=N d=D terms=A:B,A:C` uses the ordering and unit
+premises of `kind=u`. Both arm cycle ranks must be positive, one must be
+one, and R is their sum. The verifier checks whether a single duplicated A
+state could resolve both tight pairs. Within each candidate state, observations
+sharing B or C must use the same copy. If every candidate fails, R=2
+charges each premise once with bonus two. For R>2 the multipliers are
+3, 2 and 2 respectively, and the bonus is 2R.
+
+**Check a conditional site cost.** In versions 5 and 6, a `kind=h` row
+has `index=W` and terms `A:SITE` with a common unit projection ordinal A
+and nondecreasing one-based sites from that projection, each at most twice.
+At its floor, the projected Hamming tree may have zero or one unobserved
+word. The verifier checks all possible connected completions. It counts
+forced transitions after deleting the listed edge colors, then those
+after deleting only the twice-listed colors, on the same completion.
+W must be a positive lower bound on this sum above the corresponding
+single-site floors. Multiply the premise by W, add the listed sites at
+their multiplicities, and increase the resulting excess debit by W.
 
 When a projected network search hits its enumeration cap, the verifier
 can also use a metered attachment chart on up to 512 distinct observed

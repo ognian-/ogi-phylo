@@ -218,6 +218,16 @@ class OnlineWork:
             "online work reservations do not balance",
         )
         self.used = dict.fromkeys(self.caps, 0)
+        self.tbr = settings.get("construct") == "tbr"
+        require(
+            self.tbr == ("construction_paid" in summary)
+            and (self.tbr or "construct" not in settings),
+            "unexpected online constructor",
+        )
+        self.grant = self.pass_number = 0
+        if self.tbr:
+            self.remaining = unsigned(settings["construct_work"])
+            self.caps["construction"] = self.used["construction"] = 0
         self.steps = []
         self.attempted = 0
         if "final_proofs" in settings:
@@ -246,6 +256,12 @@ class OnlineWork:
         self.jobs = self.searches = 0
         self.rounds = unsigned(settings["rounds"])
         self.release = settings.get("online_release", False)
+        self.first_intakes = unsigned(settings.get("tbr_first_intakes", 0))
+        require(
+            "tbr_first_intakes" not in settings
+            or (self.tbr and self.release and self.first_intakes == 3),
+            "invalid TBR intake reserve",
+        )
         self.regions = settings.get("online_regions", False)
         self.coordinate = settings.get("coordinate_donors")
         self.coordinate_limit = unsigned(settings.get("coordinate_work", 0))
@@ -275,7 +291,12 @@ class OnlineWork:
         free = self.caps["producer"] - self.used["producer"]
         next_cap = min(
             self.caps["profile"] + free // 2,
-            self.used["profile"] + self.last_intake * (self.rounds - self.searches + 1),
+            self.used["profile"]
+            + self.last_intake
+            * max(
+                self.rounds - self.searches + 1,
+                self.first_intakes if not self.searches else 0,
+            ),
         )
         require(
             next_cap != self.caps["profile"]
@@ -330,9 +351,53 @@ class OnlineWork:
 
     def observe(self, run, row):
         event = row["event"]
+        if self.grant:
+            require(event == "construct", "missing TBR charge")
         if self.attempted:
             require(event == "proof", "unexpected operation after final proof")
-        if event == "online-transfer":
+        if event == "tbr-reserve":
+            require(
+                self.tbr
+                and not self.searches
+                and self.last_intake is not None
+                and self.start is None
+                and unsigned(row["pass"]) == self.pass_number
+                and self.remaining,
+                "unexpected TBR reservation",
+            )
+            free = self.caps["producer"] - self.used["producer"]
+            room = self.caps["profile"] - self.used["profile"]
+            delta = max(0, 3 * self.last_intake - room)
+            fit = (
+                (not delta or self.release) and delta <= free // 2 and free > delta + 1
+            )
+            self.grant = min(self.remaining, free - delta - 1) if fit else 0
+            require(
+                unsigned(row["transfer"]) == (delta if fit else 0)
+                and unsigned(row["grant"]) == self.grant,
+                "invalid TBR reservation",
+            )
+            if fit:
+                self.caps["profile"] += delta
+                self.caps["producer"] -= delta
+            else:
+                self.remaining = 0
+        elif event == "construct":
+            work = unsigned(row["work"])
+            require(
+                self.tbr
+                and self.grant
+                and work <= self.grant
+                and row["pass"] == self.pass_number,
+                "unfunded TBR scan",
+            )
+            self.grant = 0
+            self.remaining -= work
+            self.pass_number += 1
+            self.caps["producer"] -= work
+            self.caps["construction"] += work
+            self.used["construction"] += work
+        elif event == "online-transfer":
             self.transfer(row)
         elif event == "search":
             self.searches += 1
@@ -398,6 +463,12 @@ class OnlineWork:
             )
 
     def finish(self, summary):
+        require(
+            not self.grant
+            and self.used.get("construction", 0)
+            == unsigned(summary.get("construction_paid", 0)),
+            "TBR work mismatch",
+        )
         if self.steps:
             require(
                 self.attempted == unsigned(summary["attempts"])
@@ -433,6 +504,11 @@ class Reconnections:
     def __init__(self, settings):
         self.enabled = settings.get("construct") == "tbr"
         require(self.enabled == ("tbr_positions" in settings), "ambiguous TBR mode")
+        for flag in ("tbr_reuse", "tbr_smaller"):
+            if flag in settings:
+                require(self.enabled and settings[flag] is True, "invalid TBR setting")
+        self.reuse = settings.get("tbr_reuse", False)
+        self.storage = 0
         if self.enabled:
             self.work = unsigned(settings["construct_work"])
             self.limit = unsigned(settings["construct_passes"])
@@ -460,6 +536,25 @@ class Reconnections:
         if not self.enabled:
             return
         require(
+            all(
+                (k in row) == self.reuse
+                for k in ("bank_bytes", "bank_probes", "bank_hits", "reused")
+            ),
+            "inconsistent TBR message bank",
+        )
+        if self.reuse:
+            size = unsigned(row["bank_bytes"])
+            hits = unsigned(row["bank_hits"])
+            reused = unsigned(row["reused"])
+            require(
+                self.storage <= size <= 64 * 1024**2
+                and hits <= unsigned(row["bank_probes"])
+                and hits <= reused <= unsigned(row["messages"])
+                and (not reused or (self.storage and self.turn)),
+                "invalid TBR reuse",
+            )
+            self.storage = size
+        require(
             current
             and row["snapshot"] == current["snapshot"]
             and self.previous != row["snapshot"]
@@ -481,6 +576,11 @@ class Reconnections:
             )
             return
         cuts = unsigned(row["cuts"])
+        if self.reuse and reused:
+            require(
+                reused == hits + (cuts + 3) // 2 and hits <= 2 * cuts - (cuts + 3) // 2,
+                "invalid TBR component count",
+            )
         require(
             cuts >= 3
             and cuts % 2 == 1

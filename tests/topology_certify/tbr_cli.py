@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from construct_cli import independent
 from joint_cli import invoke, replay
 from repl import load_fixture, require, score_tree
+from replay import native, parse_tree
 
 
 def detach(tree, rest):
@@ -203,6 +204,116 @@ def run(binary, folder):
         steps[0]["evaluated"] += 1
         (out / "LEDGER.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
         replay(binary, out, None)
+
+    # Recycle the bank over repeated admissions and compare each move to a cold scan.
+    names = list("abcdefghijklmnop")
+    data = {n: seq(130) for n in names}
+    tree = names[0]
+    for n in names[1:]:
+        tree = tree, n
+    src = load_fixture(folder / "deep.pb", seq(130), data, [tree])
+
+    def buy(tag, *extra):
+        root = folder / tag
+        cmd = [
+            binary,
+            "joint",
+            "--source",
+            src,
+            "--out",
+            root,
+            "--shared-grammar",
+            "--unguided",
+            "--rounds",
+            "1",
+            "--online-work",
+            "120000000",
+            "--online-release",
+            "--final-proofs",
+            "1000000/3000000",
+            "--construct",
+            "tbr",
+            "--construct-passes",
+            "10",
+            *extra,
+        ]
+        if tag == "cold":
+            invoke([*cmd, "--construct-retain"], folder, 2)
+            require(not root.exists(), "proof before a final-only schedule")
+        result = subprocess.run(cmd, capture_output=True, timeout=60, check=False)
+        require(result.returncode in (0, 3), result)
+        summary = json.loads((root / "RESULT.json").read_bytes())
+        replay(binary, root, summary)
+        log = root / "LEDGER.jsonl"
+        events = [json.loads(e) for e in log.read_text().splitlines()]
+        scans = [e for e in events if e["event"] == "construct"]
+        require(
+            0
+            < sum(e["work"] for e in scans)
+            == summary["construction_paid"]
+            <= summary["online_used"]
+            <= 120000000,
+            summary,
+        )
+        return root, scans, events
+
+    _, cold, _ = buy("cold")
+    root, warm, events = buy("warm", "--tbr-reuse")
+    keys = (
+        "literal",
+        "terminal",
+        "both",
+        "cut",
+        "first",
+        "second",
+        "pairs",
+        "evaluated",
+        "skipped",
+        "pruned",
+    )
+    require(len(warm) >= 4 and warm[0]["reused"] == 0, warm)
+
+    def components(snapshot):
+        graph = native(root / snapshot / "witness.pb")
+        _, children, ua, _, _ = parse_tree(graph, literal=True)
+
+        def subtree(v):
+            if not children[v]:
+                return graph.names[v].decode()
+            return tuple(subtree(j) for j in children[v])
+
+        def key(t):
+            return frozenset(map(key, t)) if isinstance(t, tuple) else t
+
+        shape = resolve(subtree(children[ua][0]))
+        return {key(t) for pair in detach(shape, "@") for t in pair}
+
+    retained = set()
+    previous = set()
+    for i, (a, b) in enumerate(zip(cold, warm, strict=True)):
+        require(all(a[k] == b[k] for k in keys), (a, b))
+        current = components(b["snapshot"])
+        if len(retained) + len(current) - len(names) - 1 > 2 * len(current):
+            retained = previous
+        require(b["reused"] == len(current & retained), b)
+        retained = retained | current
+        previous = current
+    require(any(b["bank_hits"] for b in warm), "no internal components reused")
+    for row, field in (
+        (next(e for e in events if e["event"] == "tbr-reserve"), "grant"),
+        (warm[1], "reused"),
+        (warm[0], "bank_hits"),
+    ):
+        row[field] += 1
+        (root / "LEDGER.jsonl").write_text(
+            "".join(json.dumps(e) + "\n" for e in events)
+        )
+        replay(binary, root, None)
+        row[field] -= 1
+    _, limited, _ = buy("budget", "--tbr-reuse", "--construct-work", "50000")
+    require(len(limited) == 1 and limited[0]["status"] == "limit", limited)
+    _, asymmetric, _ = buy("smaller", "--tbr-positions", "1", "--tbr-smaller")
+    require(any(r["skipped"] for r in asymmetric), asymmetric)
 
 
 if __name__ == "__main__":

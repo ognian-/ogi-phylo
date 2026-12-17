@@ -116,6 +116,76 @@ def center_bonus(a, b, c):
     return best
 
 
+def projection_fiber(obs, ref, weights, rows, terms, debit):
+    from stitches_triple_audit import projection_fiber as verify
+
+    return verify(obs, ref, weights, rows, terms, debit)
+
+
+def projection_hidden(obs, ref, weights, rows, terms, debit):
+    """Reconstruct every possible tight Hamming tree with up to one extra word."""
+    require(len(terms) > 0 and debit > 0)
+    key = terms[0][0]
+    chosen = Counter(site for _, site in terms)
+    require(
+        terms == [(key, site) for site in sorted(chosen.elements())]
+        and max(chosen.values()) <= 2,
+        "hidden terms",
+    )
+    coeff, floor, cols = _projection_parts(obs, ref, weights, rows, (key,), 0)
+    require(chosen.keys() <= coeff.keys(), "hidden subset")
+    words = set(cols[0])
+    require(debit <= 2 * len(words) and debit < 2**63 - 2)
+    alphabet = [len(set(v)) - 1 for v in zip(*words, strict=True)]
+    levels = [{i for i, j in enumerate(coeff) if chosen[j] >= k} for k in (1, 2)]
+    need = sum(alphabet[i] for level in levels for i in level) + debit
+    hidden = sum(alphabet) + floor + 1 - len(words)
+    require(hidden in (0, 1), "hidden word count")
+
+    def neighbors(word, omit):
+        for i, letter in enumerate(word):
+            if i not in omit:
+                for alt in range(4):
+                    if alt != letter:
+                        yield word[:i] + (alt,) + word[i + 1 :]
+
+    def components(omit):
+        ids = {}
+        n = 0
+        for v in words:
+            if v in ids:
+                continue
+            n += 1
+            ids[v] = n
+            stack = [v]
+            while stack:
+                for u in neighbors(stack.pop(), omit):
+                    if u in words and u not in ids:
+                        ids[u] = n
+                        stack.append(u)
+        return ids, n
+
+    whole, count = components(())
+    cuts = [(level, *components(level)) for level in levels if level]
+    if not hidden:
+        require(count > 1 or sum(n - 1 for _, _, n in cuts) >= need, "excess hidden bonus")
+    else:
+        require(count > 1, "connected observations")
+        # A connecting word must neighbor every component. Intersect
+        # their outer boundaries, then count restricted merges exactly.
+        boundary = [set() for _ in range(count)]
+        for v, label in whole.items():
+            boundary[label - 1].update(u for u in neighbors(v, ()) if u not in words)
+        for extra in set.intersection(*boundary):
+            # Both levels must use this very same completion.
+            value = 0
+            for level, parts, groups in cuts:
+                merged = {parts[u] for u in neighbors(extra, level) if u in words}
+                value += groups - len(merged)
+            require(value >= need, "excess hidden bonus")
+    return {j: debit + chosen[j] for j in coeff}, debit * (floor + 1)
+
+
 def projection_center(obs, ref, weights, rows, terms, debit):
     """The center ID may come after one or both partner IDs."""
     require(len(terms) == 2 and debit >= 2)
@@ -240,11 +310,13 @@ def audit(source, proof):
             splits.append((i, len(ranks), len(a), b, old))
         elif kind == "m":
             a, b = circuit(terms, index, reps)
-        elif kind in ("r", "t", "u"):
+        elif kind in ("r", "t", "u", "f", "h"):
             evaluate = {
                 "r": projection_pair,
                 "t": projection_triple,
                 "u": projection_center,
+                "f": projection_fiber,
+                "h": projection_hidden,
             }[kind]
             a, b = evaluate(
                 obs, ref, weights, rows["topology_certify_weight_row"], terms, index

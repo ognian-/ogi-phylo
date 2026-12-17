@@ -105,7 +105,8 @@ struct core_vertex {
 // because all such center labels are withheld from the second arm.
 bool core_rank(const topology_counted_block& center, const topology_counted_block& arm,
                buffer<uint8_t>& reserved, bool first, uint64_t& rank, memory_budget& memory,
-               topology_bound_meter& work, error& err) noexcept {
+               topology_bound_meter& work, error& err,
+               buffer<uint8_t>* opposite = nullptr) noexcept {
   const size_t n = center.names_to_row.size(), m = center.rows.size();
   if (!n || n != arm.names_to_row.size() || !m || !arm.rows.size() || reserved.size() != m)
     return fail(err, errc::malformed, n, "invalid projection arm");
@@ -176,11 +177,103 @@ bool core_rank(const topology_counted_block& center, const topology_counted_bloc
     if (!work.take()) return false;
     reserved[i] = vertices[i].degree != 0;
   }
+  if (opposite) {
+    if (!work.take(arm.rows.size())) return false;
+    for (size_t i = 0; i < arm.rows.size(); ++i)
+      (*opposite)[i] = vertices[m + i].degree != 0;
+  }
+  return true;
+}
+
+struct equality {
+  size_t epoch{}, parent{}, size{};
+};
+
+// In a tight pair every distinct observed edge must lift to one edge
+// between connected regions. Within a fixed center label, equal labels
+// on either arm therefore force the same copy of the center. Compute
+// those equality classes simultaneously, using one epoch per center.
+bool check_fibers(const topology_counted_block& center, const topology_counted_block& b,
+                  const topology_counted_block& c, uint64_t rank_sum, memory_budget& memory,
+                  topology_bound_meter& work, error& err) noexcept {
+  const size_t n = center.names_to_row.size(), m = center.rows.size();
+  const auto left = b.rows.size(), right = c.rows.size();
+  if (right > SIZE_MAX - left)
+    return fail(err, errc::overflow, right, "fiber graph overflows");
+  buffer<uint8_t> in_b{memory, true}, in_c{memory, true}, b_core{memory, true}, c_core{memory, true};
+  if (!work.take(m) || !in_b.resize(m, err) || !work.take(m) || !in_c.resize(m, err) ||
+      !work.take(left) || !b_core.resize(left, err) || !work.take(right) || !c_core.resize(right, err))
+    return false;
+  uint64_t p{}, q{};
+  if (!core_rank(center, b, in_b, true, p, memory, work, err, &b_core) ||
+      !core_rank(center, c, in_c, true, q, memory, work, err, &c_core))
+    return false;
+  if (!p || !q || (p != 1 && q != 1) || p >= rank_sum || q != rank_sum - p)
+    return fail(err, errc::malformed, rank_sum, "invalid fiber cycle ranks");
+
+  buffer<size_t> heads{memory, true}, next{memory, true};
+  buffer<equality> classes{memory, true};
+  if (!work.take(m) || !heads.resize(m, err) || !work.take(n) || !next.resize(n, err) ||
+      !work.take(left + right) || !classes.resize(left + right, err)) return false;
+  for (size_t t = 0; t < n; ++t) {
+    if (!work.take()) return false;
+    auto& head = heads[center.names_to_row[t]];
+    next[t] = head;
+    head = t + 1;
+  }
+  for (size_t x = 0; x < m; ++x) {
+    if (!work.take()) return false;
+    if (!in_b[x] || !in_c[x]) continue;
+    auto find_root = [&](size_t& u) noexcept {
+      if (classes[u].epoch != x + 1) classes[u] = {x + 1, u, 1};
+      while (classes[u].parent != u) {
+        if (!work.take()) return false;
+        u = classes[u].parent;
+      }
+      return true;
+    };
+    for (auto k = heads[x]; k; k = next[k - 1]) {
+      if (!work.take(4)) return false;
+      auto i = size_t(b.names_to_row[k - 1]);
+      auto j = left + size_t(c.names_to_row[k - 1]);
+      if (!find_root(i) || !find_root(j)) return false;
+      if (i == j) continue;
+      if (classes[i].size < classes[j].size) {
+        const auto old = i;
+        i = j;
+        j = old;
+      }
+      classes[j].parent = i;
+      classes[i].size += classes[j].size;
+    }
+    // A copy split can resolve a cycle only if it can separate two
+    // incident edges in the core. One component on either side suffices
+    // to rule out x. A surviving possibility means no proof by this test.
+    size_t anchor_b = SIZE_MAX, anchor_c = SIZE_MAX;
+    bool split_b{}, split_c{};
+    for (auto k = heads[x]; k; k = next[k - 1]) {
+      if (!work.take(4)) return false;
+      const auto i = size_t(b.names_to_row[k - 1]);
+      const auto j = size_t(c.names_to_row[k - 1]);
+      auto root = i;
+      if (!find_root(root)) return false;
+      if (b_core[i]) {
+        if (anchor_b != SIZE_MAX && anchor_b != root) split_b = true;
+        anchor_b = root;
+      }
+      if (c_core[j]) {
+        if (anchor_c != SIZE_MAX && anchor_c != root) split_c = true;
+        anchor_c = root;
+      }
+    }
+    if (split_b && split_c)
+      return fail(err, errc::malformed, rank_sum, "possible coherent center split");
+  }
   return true;
 }
 
 bool append_three_sites(const side* const* parts, topology_bound_meter& work,
-                        buffer<hybrid_coefficient>& out, error& err) noexcept {
+                        buffer<hybrid_coefficient>& out, error& err, bool weighted = false) noexcept {
   // Preserve the sum of all three capacity vectors, including repeated
   // sites. Each premise is already sorted and internally duplicate-free.
   size_t at[3]{};
@@ -193,7 +286,7 @@ bool append_three_sites(const side* const* parts, topology_bound_meter& work,
     for (unsigned j = 0; j < 3; ++j)
       if (at[j] < parts[j]->count && parts[j]->sites[at[j]] == site) {
         ++at[j];
-        ++factor;
+        factor += weighted ? (j ? 2 : 3) : 1;
       }
     if (!out.push({size_t(site - 1), factor}, err)) return false;
   }
@@ -317,6 +410,35 @@ bool append_hybrid_center(topology_bound_input input, const topology_weighted_ba
       return append_three_sites(parts, work, out, err);
   }
   return fail(err, errc::malformed, bonus, "insufficient disjoint cycle debit");
+}
+
+bool append_hybrid_fiber(topology_bound_input input, const topology_weighted_bank& bank,
+                         hybrid_label ab, hybrid_label ac, uint64_t rank_sum, memory_budget& memory,
+                         topology_bound_meter& work, buffer<hybrid_coefficient>& out,
+                         uint64_t& rhs, error& err) noexcept {
+  if (rank_sum < 2 || ab.block != ac.block || ab.tip >= ac.tip ||
+      ab.block == ab.tip || ac.block == ac.tip)
+    return fail(err, errc::malformed, rank_sum, "invalid fiber projection list");
+  side a{memory}, b{memory}, c{memory};
+  uint64_t center{}, partners{};
+  if (!a.project(input, bank, ab.block, memory, work, center, err) ||
+      !b.project(input, bank, ab.tip, memory, work, partners, err) ||
+      !c.project(input, bank, ac.tip, memory, work, partners, err) ||
+      !check_fibers(a.projected, b.projected, c.projected, rank_sum, memory, work, err))
+    return false;
+
+  // If both arms have rank one, the only way to spend strictly less
+  // than two is (1,0,0). For ranks (1,r), r >= 2, the only way to
+  // spend less than 2(1+r) with weights (3,2,2) is (1,0,r-1).
+  // Both would require a single coherent center split, ruled out above.
+  const bool weighted = rank_sum > 2;
+  uint64_t lhs{}, other{}, price{};
+  if (!checked_mul(center, weighted ? 3 : 1, lhs) ||
+      !checked_add(partners, rank_sum, other) ||
+      !checked_mul(other, weighted ? 2 : 1, price) || !checked_add(lhs, price, rhs))
+    return fail(err, errc::overflow, rank_sum, "fiber debit overflows");
+  const side* parts[]{&a, &b, &c};
+  return append_three_sites(parts, work, out, err, weighted);
 }
 
 } // namespace matsen

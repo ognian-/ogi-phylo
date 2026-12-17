@@ -2,6 +2,7 @@
 #include "topology_certify_attachment.hpp"
 #include "topology_certify_block_count.hpp"
 #include "topology_certify_cycle.hpp"
+#include "topology_certify_hidden.hpp"
 #include "topology_certify_network.hpp"
 #include "topology_certify_shape_prices.hpp"
 
@@ -484,8 +485,8 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
     if (potential) (*potential)[i] = 0;
     const auto& term = terms[i];
     if (term.kind != hybrid_kind::incidence && term.kind != hybrid_kind::shape && term.kind != hybrid_kind::cycle &&
-        term.kind != hybrid_kind::triple && term.kind != hybrid_kind::center &&
-        !is_projection(term.kind) && (term.first || term.count))
+        term.kind != hybrid_kind::triple && term.kind != hybrid_kind::center && term.kind != hybrid_kind::fiber &&
+        term.kind != hybrid_kind::hidden && !is_projection(term.kind) && (term.first || term.count))
       return fail(err, errc::malformed, i, "unexpected labels for hybrid premise");
     hybrid_inequality row{};
     row.first = built.coefficients.size();
@@ -498,6 +499,18 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
         break;
       case hybrid_kind::bridge:
         if (!builder.bridge(term.index, row)) return false;
+        break;
+      case hybrid_kind::hidden:
+        if (!term.count || term.first > label_count || term.count > label_count - term.first)
+          return fail(err, errc::malformed, i, "invalid hidden projection labels");
+        if (!append_hybrid_hidden(input, weights, labels + term.first, term.count, term.index,
+                                  memory, work, built.coefficients, row.rhs, err)) return false;
+        break;
+      case hybrid_kind::fiber:
+        if (term.count != 2 || term.first > label_count || label_count - term.first < 2)
+          return fail(err, errc::malformed, i, "fiber requires two ordered projection arms");
+        if (!append_hybrid_fiber(input, weights, labels[term.first], labels[term.first+1], term.index,
+                                 memory, work, built.coefficients, row.rhs, err)) return false;
         break;
       case hybrid_kind::center:
         if (term.count != 2 || term.first > label_count || label_count - term.first < 2)

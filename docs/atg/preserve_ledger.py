@@ -29,7 +29,9 @@ def package(root, dest, row, name=None):
         ]
     }
     data["verify.l3"] = history.SCRIPT.encode()
-    if b" kind=u " in data["proof.txt"]:
+    if b" kind=f " in data["proof.txt"] or b" kind=h " in data["proof.txt"]:
+        extension = " and coherent split and conditional projection (kind=f,h) support"
+    elif b" kind=u " in data["proof.txt"]:
         extension = (
             " and projection-pair, triple and disjoint cycle (kind=r,t,u) support"
         )
