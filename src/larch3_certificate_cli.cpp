@@ -148,13 +148,14 @@ struct layout {
 // Publish a complete verified directory in one no-replace rename. On failure
 // clean only entries created in this process's fresh private directory.
 struct staging : layout {
-  path destination{}, dir{}, candidate{}, result{};
+  path destination{}, dir{}, candidate{}, result{}, next_state{}, prior_state{};
   io::owned_temporary_directory temp{};
   bool published{};
   ~staging() {
     if (published || temp.descriptor() < 0)
       return;
-    const char* names[]{"source.pb", "proof.txt", "plan.txt", "witness.pb", "candidate.txt", "RESULT.json"};
+    const char* names[]{"source.pb", "proof.txt", "plan.txt", "witness.pb", "candidate.txt", "RESULT.json",
+                        "discovery.bin"};
     for (auto name : names)
       (void)io::remove_child(temp.descriptor(), name);
   }
@@ -179,6 +180,15 @@ struct staging : layout {
     staged.source = source;
     staged.out = dir;
     staged.proof = proof;
+    if (q.improve && !q.plan) {
+      if (!join(next_state, dir, "/discovery.bin", err)) return false;
+      staged.next_state = next_state;
+      if (q.resume) {
+        if (!join(prior_state, q.resume, "/discovery.bin", err)) return false;
+        struct stat info{};
+        if (!::lstat(prior_state, &info) && S_ISREG(info.st_mode)) staged.prior_state = prior_state;
+      }
+    }
     if (q.witness)
       staged.witness = witness;
     if (q.plan)
@@ -377,6 +387,7 @@ bool improve(const certificate_options& q, const staging& files, const limits& b
         residual.stop != topology_bound_stop::none || optional.code == errc::resource_limit;
   }
   r.improvement_status = r.discovery.limited ? "limited" : okay ? "unchanged" : "failed";
+  if (!okay && optional.message) r.discovery.diagnostic = optional.message;
   if (okay && produced) {
     auto proposed = q;
     proposed.proof = files.candidate;
@@ -405,6 +416,7 @@ bool improve(const certificate_options& q, const staging& files, const limits& b
       q.prices->denominator = 0;
     r.discovery.limited |= optional.code == errc::resource_limit;
     r.improvement_status = optional.code == errc::resource_limit ? "replay_limited" : "rejected";
+    if (optional.message) r.discovery.diagnostic = optional.message;
   }
   // An exhausted strengthening search never displaces a checked receipt.
   const int status = io::remove_file(files.candidate);
@@ -462,6 +474,7 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
         .key("discovery")
         .object()
         .field("status", r.improvement_status)
+        .field("diagnostic", d.diagnostic)
         .field("solves", d.solves)
         .field("pivots", d.pivots)
         .field("growth", d.growth)
@@ -470,8 +483,41 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
         .field("conflicts", d.conflicts)
         .field("cuts", d.cuts)
         .field("exchanges", d.exchanges)
+        .field("restored", d.restored)
+        .field("checkpointed", d.checkpointed)
+        .field("state_skipped", d.skipped_state)
+        .field("start_pass", d.start_pass)
+        .field("passes", d.passes)
+        .field("state_rows", d.state_rows)
+        .field("state_work", d.state_work)
+        .field("last_active", d.active)
+        .field("basis_restores", d.carry)
+        .field("zero_basics", d.zero_basic)
+        .field("growth_starts", d.growth_starts)
+        .field("recovered_anchors", d.recovered)
+        .field("component_checks", d.components)
+        .field("component_offers", d.component_offers)
+        .field("dormant_scans", d.dormant)
+        .field("price_restores", d.lp_restored)
+        .field("integer_restores", d.exact_restored)
+        .field("incidence", d.incidence)
+        .field("widest", d.widest)
+        .field("pair_probes", d.pair_probes)
+        .field("triple_probes", d.triple_probes)
+        .field("pairs", d.pairs)
+        .field("triples", d.triples)
+        .field("survivor_hits", d.survivors_cut)
+        .field("survivors", d.survivors)
+        .field("networks", d.network_probes)
+        .field("network_raised", d.network_raised)
+        .field("last_pack_n", d.pack_n)
+        .field("last_pack_d", d.pack_d)
+        .field("last_residue", d.pack_extra)
         .field("branch_nodes", d.branch_nodes)
         .field("branch_leaves", d.branch_leaves)
+        .field("branch_work", d.branch_work)
+        .field("reused_splits", d.reused_splits)
+        .field("reused_leaves", d.reused_leaves)
         .field("branch_proved", d.branch_proved)
         .field("limited", d.limited)
         .end();

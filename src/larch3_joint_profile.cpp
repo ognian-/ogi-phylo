@@ -121,6 +121,7 @@ bool inspect(const char* path, const char* basis, bool allow_dag, memory_budget&
   if (!census(input, names, columns, entries, memory, work, bracket, err)) return false;
   candidate.observations = bracket.observations_sha256;
   candidate.reference = bracket.reference_sha256;
+  candidate.leaves = names.size();
   if (!candidate.tree) return work.take(0);
   return pin_literal(input, names, memory, work, candidate.literal, err) &&
          score_topology_block_literal(input, candidate.total, memory, work, candidate.scores, err) &&
@@ -158,6 +159,7 @@ bool profile_joint_input(const char* path, const char* basis, bool allow_dag, me
   result.topology = candidate.topology;
   result.total = candidate.total;
   result.ua = candidate.ua;
+  result.leaves = candidate.leaves;
   result.tree = candidate.tree;
   return true;
 }

@@ -4,6 +4,7 @@
 #include <ogi/io/byte_sink.hpp>
 
 namespace matsen::larch3 {
+struct plateau_handoff;
 
 // Mirrors best_checked after publication, including bounded runs. The exact
 // flag describes the terminal owner chart, which may have a different score.
@@ -42,6 +43,7 @@ struct plateau_options {
   const char* donors[donor_capacity]{}; // Optional TREE or DAG paths borrowed for this call.
   matsen::site_guidance guide{}; // Borrowed for this call. Used for proposal ordering only.
   plateau_outcome* outcome{}; // Failure clears the receipt except for resource_stop.
+  plateau_handoff* handoff{}; // Optional controller-owned budget for interleaved reconnection.
 };
 
 // Argument validation. The output path must be valid UTF-8 for the JSON receipt.

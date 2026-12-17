@@ -9,7 +9,7 @@ namespace {
 struct retained {
   topology_weight_fraction mass{};
   size_t ordinal{}, stamp{}, weight{};
-  bool needed{};
+  bool needed{}, operand{};
 };
 
 // Only the masses of selected rows appear in the packed objective. A
@@ -116,7 +116,7 @@ struct emitter {
     return (!pending && terms == tree.terms.size()) ||
            fail(err, errc::malformed, ordinal, "incomplete split tree");
   }
-  bool rows(const wide_recipe& recipe, const buffer<retained>& map) noexcept {
+  bool rows(const wide_recipe& recipe, const buffer<retained>& map, size_t original) noexcept {
     constexpr const char* kinds[]{"w", "c", "b", "m", "q", "w", "w", "w", "r", "t", "u", "f", "h", "p"};
     static_assert(sizeof(kinds) / sizeof(*kinds) == size_t(hybrid_kind::paths) + 1);
     const auto n = recipe.primitives.size();
@@ -148,7 +148,13 @@ struct emitter {
                  recipe.primitives[i].kind == hybrid_kind::shape) {
         const auto& term = recipe.primitives[i];
         for (size_t j = 0; j < term.count; ++j) {
-          const auto& label = recipe.labels[term.first + j];
+          auto label = recipe.labels[term.first + j];
+          if (term.kind == hybrid_kind::cycle || term.kind == hybrid_kind::triple) {
+            // Virtual operands were marked and range-checked before the
+            // first byte of this frame was emitted.
+            if (label.block >= original) label.block = map[label.block - original].weight;
+            if (label.tip >= original) label.tip = map[label.tip - original].weight;
+          }
           if (!pair(j, label.block, label.tip)) return false;
         }
       }
@@ -164,7 +170,7 @@ bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old
                    const hybrid_packing& packing, unsigned prime, uint64_t extra, memory_budget& memory,
                    topology_bound_meter& work, error& err, const split_plan* tree) noexcept {
   if (!sink) return fail(err, errc::io, 0, "missing widened receipt sink");
-  if ((old.version != 2 && old.version != 3 && old.version != 5) || !old.have_lower ||
+  if ((old.version != 2 && old.version != 3 && old.version != 5 && old.version != 6) || !old.have_lower ||
       !proof.counts[size_t(row_kind::structure)][0] || !packing.denominator ||
       (prime ? prime != 2 && prime != 3 && prime != 5 : extra != 0) ||
       (tree && (packing.denominator != 1 || prime || extra)))
@@ -176,7 +182,7 @@ bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old
   // floor. The old hybrid endpoint cannot survive removal of its recipe.
   for (const auto& entry : h.entries)
     if (!work.take(2) || !work.take(entry.value.size())) return false;
-  if (!h.number("work", seal, err) || (old.version == 5 && !h.number("hybrid_prior", prior, err)))
+  if (!h.number("work", seal, err) || (old.version >= 5 && !h.number("hybrid_prior", prior, err)))
     return false;
   if (!checked_add(packing.numerator, extra, total))
     return fail(err, errc::overflow, 0, "widened endpoint overflows");
@@ -196,8 +202,36 @@ bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old
   const auto original = proof.counts[size_t(row_kind::weight)][0];
   auto weights = original;
   if (!work.take(recipe.primitives.size())) return false;
-  for (size_t i = 0; i < recipe.primitives.size(); ++i)
-    if (map[i].needed && is_projection(recipe.primitives[i].kind)) map[i].weight = weights++;
+  // A pair or triple can be selected by a leaf or a rounded cut even
+  // when its component projections have no payment of their own.
+  for (size_t i = 0; i < recipe.primitives.size(); ++i) {
+    if (!map[i].needed) continue;
+    const auto& term = recipe.primitives[i];
+    if (is_projection(term.kind)) map[i].operand = true;
+    if (term.kind != hybrid_kind::cycle && term.kind != hybrid_kind::triple) continue;
+    if (!work.take(term.count)) return false;
+    for (size_t j = 0; j < term.count; ++j) {
+      const auto label = recipe.labels[term.first + j];
+      const uint64_t ids[]{label.block, label.tip};
+      for (const auto id : ids) {
+        if (id < original) continue;
+        const auto row = id - original;
+        if (row >= i || !is_projection(recipe.primitives[row].kind))
+          return fail(err, errc::malformed, i, "unresolved projection operand");
+        const auto& source = recipe.primitives[row];
+        if (!source.count || source.first > recipe.labels.size() ||
+            source.count > recipe.labels.size() - source.first)
+          return fail(err, errc::malformed, row, "invalid projection operand extent");
+        map[row].operand = true;
+      }
+    }
+  }
+  if (!work.take(recipe.primitives.size())) return false;
+  for (size_t i = 0; i < recipe.primitives.size(); ++i) {
+    if (!map[i].operand) continue;
+    if (weights == SIZE_MAX) return fail(err, errc::overflow, i, "weight ordinal overflows");
+    map[i].weight = weights++;
+  }
   emitter out{sink, work, err};
   if (!out.text("topology_certify S")) return false;
   for (const auto& entry : h.entries) {
@@ -258,7 +292,7 @@ bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old
   if (weights != original) {
     for (size_t i = 0; i < recipe.primitives.size(); ++i) {
       const auto& p = recipe.primitives[i];
-      if (!map[i].needed || !is_projection(p.kind)) continue;
+      if (!map[i].operand) continue;
       const auto id = map[i].weight;
       if (!out.field("topology_certify_weight_row S ordinal=", id) || !out.field(" count=", p.count) ||
           !out.field(" kind=0 left=0 right=0 witness=0 numerator=", p.index) || !out.text(" denominator=1\n"))
@@ -270,7 +304,7 @@ bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old
           return false;
     }
   }
-  return out.rows(recipe, map) && (!tree || out.split(*tree, map, count)) &&
+  return out.rows(recipe, map, original) && (!tree || out.split(*tree, map, count)) &&
          out.field("topology_certify_end S work=", seal) && out.text("\n") && work.take(0);
 }
 

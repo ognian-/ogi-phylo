@@ -15,13 +15,13 @@ struct joint_profile {
   // literal matches the topology verifier's semantic pin. topology is an
   // unordered named-tree hash used only to compare prospective donors.
   ogi::sha256_digest observations{}, reference{}, literal{}, topology{};
-  uint64_t total{}, ua{};
+  uint64_t total{}, ua{}, leaves{};
   bool tree{};
   explicit joint_profile(memory_budget& m) noexcept : scores{m,true} {}
   void clear() noexcept {
     scores.clear();
     observations = reference = literal = topology = {};
-    total = ua = 0;
+    total = ua = leaves = 0;
     tree = false;
   }
 };

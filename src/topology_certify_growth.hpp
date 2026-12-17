@@ -5,11 +5,20 @@
 namespace matsen::larch3::topology_receipt_detail {
 struct regrowth_options {
   uint64_t checks{}, seed{}, reserve{};
+  const topology_weighted_bank* weights{};
+  bool components{};
 };
 struct growth_report {
   uint64_t regrow_starts{}, regrow_checks{}, regrow_offered{};
   uint64_t patterns{}, starts{}, offered{}, connector_probes{};
+  uint64_t recovered{}, component_checks{}, component_offered{};
 };
+
+// Read the original one-based sites of an already verified unit projection.
+// The caller supplies space for topology_projected_block::capacity entries.
+// A valid but ineligible row returns success with n = debit = 0.
+bool projection_anchor(const topology_weighted_bank&, size_t row, uint64_t* sites, size_t& n,
+                       uint64_t& debit, topology_bound_meter&, error&) noexcept;
 
 struct counter_points;
 struct wide_job;
@@ -19,11 +28,12 @@ bool substitute_equivalent(topology_bound_input, const wide_recipe&, const count
                            memory_budget&, topology_bound_meter&, wide_recipe&, error&) noexcept;
 
 // Propose full-terminal genotype diversity rows. Prices are advisory only.
-// Seed zero retains one strongest prefix. Other seeds rotate the starts and
-// also keep shorter prefixes. All debits are reconstructed on bank intake.
+// Rolling mode covers successive pattern batches and retains one violation
+// per width range. Legacy mode keeps one winner for seed zero and extra
+// prefixes for other seeds. Bank intake reconstructs every proposed debit.
 bool discover_growth(topology_bound_input, const double* prices, size_t columns, uint64_t pass,
                      uint64_t width, uint64_t starts, uint64_t seed, memory_budget&, topology_bound_meter&,
-                     wide_recipe&, growth_report&, error&) noexcept;
+                     wide_recipe&, growth_report&, error&, bool rolling = false) noexcept;
 
 // Substitute one cheapest pattern into a paid support, with and without a
 // deletion. The cap counts distinct new rows, before any caller-side merge.

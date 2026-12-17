@@ -1,0 +1,47 @@
+#pragma once
+
+#include "topology_certify_counter.hpp"
+#include "topology_certify_spread.hpp"
+
+namespace matsen::larch3::topology_receipt_detail {
+
+struct claim;
+
+// Search hints only. These counters do not extend any per-call limit.
+struct discovery_progress {
+  uint64_t pass{}, stale{}, growth_scans{}, exchange_scans{}, growth_kept{};
+  uint64_t pack_n{}, pack_d{};
+};
+
+// Full precursor pool in original ordinal order, including dormant rows.
+// Bank and packing are independently reconstructed, never read from disk.
+struct discovery_state {
+  wide_recipe rows;
+  hybrid_bank bank;
+  hybrid_packing packing;
+  buffer<uint8_t> keep;
+  buffer<hybrid_basis_index> binding;
+  spread_bank history;
+  counter_points points;
+  buffer<uint8_t> branch;
+  discovery_progress progress{};
+  explicit discovery_state(memory_budget& m) noexcept
+      : rows{m}, bank{m}, packing{m}, keep{m, true}, binding{m, true}, history{m}, points{m},
+        branch{m, true} {}
+};
+
+// The claim and both premise banks must already have been verified.
+// Failure leaves the destination unchanged. Use a private meter and error
+// for optional resumption, accounting for all work even on rejected hints.
+bool load_discovery(const char* path, const claim&, topology_bound_input, const topology_structure_bank&,
+                    const topology_weighted_bank&, discovery_state&, memory_budget&, topology_bound_meter&,
+                    error&) noexcept;
+
+// Replace the private staged checkpoint atomically. No endpoint, certificate,
+// pointer, numerical inverse or unchecked proof row is ever serialized.
+bool save_discovery(const char* path, const claim&, const wide_recipe&, const hybrid_bank&,
+                    const hybrid_carry&, const buffer<uint8_t>& keep, const spread_bank&,
+                    const counter_points&, const buffer<uint8_t>* branch, const discovery_progress&,
+                    memory_budget&, topology_bound_meter&, error&, size_t weight_count) noexcept;
+
+} // namespace matsen::larch3::topology_receipt_detail

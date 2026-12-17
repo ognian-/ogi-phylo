@@ -613,9 +613,18 @@ bool run(sampling_executor& executor,memory_budget& controller,uint64_t aggregat
       if(value>=threshold){result=value%bound;return true;}
     }
   };
+  uint64_t pulse_best=__UINT64_MAX__,last_gain_pulse{};
   const auto pulse=[&](uint64_t boundary_id) noexcept {
     invalidate_no_gain();report.completed=report.converged=report.regional_converged=false;
-    if(report.neutral_pulses_started==options.neutral_pulses){
+    // Measure a pulse only once its follow-up descent has finished. A
+    // successful descent renews patience but never replenishes an allowance.
+    if(report.score<pulse_best){
+      pulse_best=report.score;
+      last_gain_pulse=report.neutral_pulses_completed;
+    }
+    if(report.neutral_pulses_started==options.neutral_pulses||
+       (options.neutral_stagnation&&
+        report.neutral_pulses_completed-last_gain_pulse>=options.neutral_stagnation)){
       report.stop=radius_spr_optimizer_stop::neutral_pulse_limit;finished=true;return true;
     }
     if(report.neutral_pairs_considered==options.neutral_pairs){

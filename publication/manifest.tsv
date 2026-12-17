@@ -217,6 +217,7 @@ src/topology_certify_attachment.hpp	src/topology_certify_attachment.hpp
 src/topology_certify_attainment.cpp	src/topology_certify_attainment.cpp
 src/topology_certify_attainment.hpp	src/topology_certify_attainment.hpp
 src/topology_certify_backbone.cpp	src/topology_certify_backbone.cpp
+src/topology_certify_bank_pin.hpp	src/topology_certify_bank_pin.hpp
 src/topology_certify_block_count.cpp	src/topology_certify_block_count.cpp
 src/topology_certify_block_count.hpp	src/topology_certify_block_count.hpp
 src/topology_certify_block_partition.cpp	src/topology_certify_block_partition.cpp
@@ -231,6 +232,8 @@ src/topology_certify_bridge.cpp	src/topology_certify_bridge.cpp
 src/topology_certify_bridge.hpp	src/topology_certify_bridge.hpp
 src/topology_certify_complement.cpp	src/topology_certify_complement.cpp
 src/topology_certify_complement.hpp	src/topology_certify_complement.hpp
+src/topology_certify_complement_search.cpp	src/topology_certify_complement_search.cpp
+src/topology_certify_complement_search.hpp	src/topology_certify_complement_search.hpp
 src/topology_certify_conflict.cpp	src/topology_certify_conflict.cpp
 src/topology_certify_conflict.hpp	src/topology_certify_conflict.hpp
 src/topology_certify_conflicts.cpp	src/topology_certify_conflicts.cpp
@@ -246,6 +249,8 @@ src/topology_certify_counter.hpp	src/topology_certify_counter.hpp
 src/topology_certify_counter_bank.cpp	src/topology_certify_counter_bank.cpp
 src/topology_certify_cycle.cpp	src/topology_certify_cycle.cpp
 src/topology_certify_cycle.hpp	src/topology_certify_cycle.hpp
+src/topology_certify_discovery_state.cpp	src/topology_certify_discovery_state.cpp
+src/topology_certify_discovery_state.hpp	src/topology_certify_discovery_state.hpp
 src/topology_certify_diversity.cpp	src/topology_certify_diversity.cpp
 src/topology_certify_diversity.hpp	src/topology_certify_diversity.hpp
 src/topology_certify_growth.cpp	src/topology_certify_growth.cpp
@@ -285,6 +290,8 @@ src/topology_certify_projection.hpp	src/topology_certify_projection.hpp
 src/topology_certify_projection_search.cpp	src/topology_certify_projection_search.cpp
 src/topology_certify_projection_search.hpp	src/topology_certify_projection_search.hpp
 src/topology_certify_projections.cpp	src/topology_certify_projections.cpp
+src/topology_certify_recover.cpp	src/topology_certify_recover.cpp
+src/topology_certify_recover.hpp	src/topology_certify_recover.hpp
 src/topology_certify_refinement.cpp	src/topology_certify_refinement.cpp
 src/topology_certify_refinement.hpp	src/topology_certify_refinement.hpp
 src/topology_certify_repack.cpp	src/topology_certify_repack.cpp
@@ -372,8 +379,10 @@ tests/topology_certify/attachment.cpp	tests/topology_certify/attachment.cpp
 tests/topology_certify/backbone.cpp	tests/topology_certify/backbone.cpp
 tests/topology_certify/carry.cpp	tests/topology_certify/carry.cpp
 tests/topology_certify/complement.cpp	tests/topology_certify/complement.cpp
+tests/topology_certify/complement_search.cpp	tests/topology_certify/complement_search.cpp
 tests/topology_certify/congruence.cpp	tests/topology_certify/congruence.cpp
 tests/topology_certify/connector.cpp	tests/topology_certify/connector.cpp
+tests/topology_certify/discovery_state.cpp	tests/topology_certify/discovery_state.cpp
 tests/topology_certify/hybrid_dp.cpp	tests/topology_certify/hybrid_dp.cpp
 tests/topology_certify/hybrid_math.cpp	tests/topology_certify/hybrid_math.cpp
 tests/topology_certify/hybrid_rows.cpp	tests/topology_certify/hybrid_rows.cpp
@@ -387,10 +396,13 @@ tests/topology_certify/production_branch.cmake	tests/topology_certify/production
 tests/topology_certify/production_branch.cpp	tests/topology_certify/production_branch.cpp
 tests/topology_certify/production_certificate.cmake	tests/topology_certify/production_certificate.cmake
 tests/topology_certify/production_fixture.cmake	tests/topology_certify/production_fixture.cmake
+tests/topology_certify/production_growth.cpp	tests/topology_certify/production_growth.cpp
 tests/topology_certify/production_optimize.cmake	tests/topology_certify/production_optimize.cmake
 tests/topology_certify/production_projection.cpp	tests/topology_certify/production_projection.cpp
 tests/topology_certify/production_solve.cmake	tests/topology_certify/production_solve.cmake
+tests/topology_certify/production_widen.cpp	tests/topology_certify/production_widen.cpp
 tests/topology_certify/public_cli.cmake	tests/topology_certify/public_cli.cmake
+tests/topology_certify/recover.cpp	tests/topology_certify/recover.cpp
 tests/topology_certify/refinement.cpp	tests/topology_certify/refinement.cpp
 tests/topology_certify/repack.cpp	tests/topology_certify/repack.cpp
 tests/topology_certify/reprice.cpp	tests/topology_certify/reprice.cpp

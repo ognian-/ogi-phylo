@@ -136,6 +136,178 @@ void limits() {
   CHECK(run(again, memory) && report.proved && report.work == measured);
 }
 
+// Reconstruct each previous frontier with its own fresh boxes and a
+// one-LP allowance. No intermediate prefix can authorize an endpoint.
+void continuation() {
+  memory_budget memory;
+  hybrid_bank bank{memory};
+  triangles(bank, 3);
+  split_plan plan{memory};
+  branch_report report{memory};
+  report.nodes_limit = 1;
+  report.save_checkpoint = true;
+  error err{};
+  size_t count{};
+  for (;;) {
+    topology_bound_meter work{full};
+    report.prior = report.checkpoint.data();
+    report.prior_size = report.checkpoint.size();
+    CHECK(branch_boxes(bank, {}, 10, memory, work, plan, report, err));
+    CHECK(report.work == work.used && !report.ignored_history && !report.survived);
+    CHECK(report.nodes == 1 && report.reused_leaves + report.reused_splits == count);
+    CHECK(++count < 128 && !report.prior && !report.prior_size);
+    if (report.proved) break;
+    CHECK(report.limited && !report.lower && !report.checkpoint.empty());
+    CHECK(plan.nodes.empty() && plan.terms.empty() && report.candidate.empty());
+  }
+  CHECK(!report.checkpoint.empty() && !report.limited && report.lower == 11);
+  CHECK(report.reused_splits && report.reused_leaves && count == plan.nodes.size());
+  buffer<hybrid_range> box{memory, true};
+  CHECK(box.resize(bank.columns, err));
+  for (auto& r : box) r.high = 5;
+  size_t next{};
+  audit(bank, plan, box, 5, next, memory);
+  CHECK(next == count);
+}
+
+void shifted_cuts() {
+  memory_budget memory;
+  hybrid_bank old{memory};
+  triangles(old, 2);
+  split_plan plan{memory};
+  topology_bound_meter work{full};
+  branch_report r{memory};
+  r.nodes_limit = 2;
+  r.save_checkpoint = true;
+  error err{};
+  // At this layer any integer inequalities can serve as cut rows.
+  // Use the last triangle as three old cuts.
+  CHECK(branch_boxes(old, {}, 8, memory, work, plan, r, err, 3));
+  CHECK(r.leaves == 1 && !r.checkpoint.empty());
+  hybrid_bank grown{memory};
+  grown.base = old.base;
+  grown.columns = grown.sites = old.sites;
+  edge(grown, 0, 1, 3);
+  edge(grown, 0, 2, 5);
+  edge(grown, 1, 2, 7);
+  edge(grown, 0, 1, 13); // New primitive shifts cut IDs and coefficient spans.
+  edge(grown, 3, 4, 3);
+  edge(grown, 3, 5, 5);
+  edge(grown, 4, 5, 7);
+  r.prior = r.checkpoint.data();
+  r.prior_size = r.checkpoint.size();
+  r.nodes_limit = 1;
+  CHECK(branch_boxes(grown, {}, 8, memory, work, plan, r, err, 4));
+  CHECK(!r.ignored_history && r.proved && r.reused_splits && r.reused_leaves && r.nodes == 1);
+  const auto& left = plan.nodes[1];
+  bool moved{};
+  for (size_t i = 0; i < left.count; ++i) {
+    const auto row = plan.terms[left.first + i].row;
+    CHECK(row != 3);
+    moved |= row >= 4;
+  }
+  CHECK(moved);
+  buffer<hybrid_range> box{memory, true};
+  CHECK(box.resize(grown.columns, err));
+  for (auto& range : box) range.high = 3;
+  size_t next{};
+  audit(grown, plan, box, 3, next, memory);
+  CHECK(next == plan.nodes.size());
+}
+
+void untrusted() {
+  memory_budget memory;
+  hybrid_bank bank{memory};
+  triangles(bank, 2);
+  split_plan plan{memory};
+  branch_report seed{memory};
+  seed.save_checkpoint = true;
+  seed.nodes_limit = 2;
+  topology_bound_meter work{full};
+  error err{};
+  CHECK(branch_boxes(bank, {}, 8, memory, work, plan, seed, err));
+  CHECK(seed.limited && seed.leaves == 1 && !seed.proved);
+  auto& bytes = seed.checkpoint;
+  branch_report clipped{memory};
+  clipped.save_checkpoint = true;
+  clipped.work_limit = seed.work + 1;
+  CHECK(branch_boxes(bank, {}, 8, memory, work, plan, clipped, err));
+  CHECK(!clipped.proved && clipped.limited && !clipped.lower && clipped.work <= clipped.work_limit);
+  CHECK(!clipped.checkpoint.empty() && work.stop == topology_bound_stop::none);
+  clipped.prior = clipped.checkpoint.data();
+  clipped.prior_size = clipped.checkpoint.size();
+  clipped.work_limit = full;
+  CHECK(branch_boxes(bank, {}, 8, memory, work, plan, clipped, err));
+  CHECK(clipped.proved && clipped.reused_splits && !clipped.ignored_history);
+  // Header followed by split, leaf and one or more row/mass pairs.
+  constexpr size_t header = 88, record = 16;
+  CHECK(bytes.size() >= header + 3 * record);
+  branch_report r{memory};
+  auto run = [&](uint64_t target, size_t size) {
+    r.prior = bytes.data();
+    r.prior_size = size;
+    const auto before = work.used;
+    CHECK(branch_boxes(bank, {}, target, memory, work, plan, r, err));
+    CHECK(r.work == work.used - before && r.work <= r.work_limit);
+    CHECK(work.stop == topology_bound_stop::none && err.code == errc::none);
+  };
+  run(8, bytes.size());
+  CHECK(r.proved && r.reused_splits == 1 && r.reused_leaves == 1 && r.nodes == 1);
+  const auto reused_cost = r.work;
+  r.work_limit = reused_cost - 1;
+  run(8, bytes.size());
+  CHECK(!r.proved && r.limited && !r.lower && plan.nodes.empty());
+  r.work_limit = full;
+  run(9, bytes.size());
+  CHECK(r.ignored_history && !r.reused_splits && !r.reused_leaves && r.survived && !r.proved);
+  // Forge the larger target in the header as well. This defeats the
+  // target filter but cannot bypass a recomputed integer residual.
+  ++bytes[16];
+  run(9, bytes.size());
+  CHECK(r.ignored_history && r.reused_splits && !r.reused_leaves && r.survived && !r.proved);
+  --bytes[16];
+  run(8, 8 * 1024 * 1024 + 1);
+  CHECK(r.ignored_history && r.proved && !r.reused_splits);
+  run(8, bytes.size() - 1);
+  CHECK(r.ignored_history && r.proved && !r.reused_splits);
+  run(8, bytes.size() - record);
+  CHECK(r.ignored_history && r.proved && r.reused_splits && !r.reused_leaves);
+  auto exchange = [&](size_t offset, uint64_t value) {
+    uint64_t old;
+    __builtin_memcpy(&old, bytes.data() + offset, sizeof(old));
+    __builtin_memcpy(bytes.data() + offset, &value, sizeof(value));
+    return old;
+  };
+  for (size_t i = 0; i < 2; ++i) {
+    const auto pos = header + i * 8;
+    auto old = exchange(pos, UINT64_MAX);
+    run(8, bytes.size());
+    CHECK(r.proved && r.ignored_history && !r.reused_splits && !r.reused_leaves);
+    exchange(pos, old);
+  }
+  // Preserve the signature and all IDs, but supply an insufficient
+  // positive mass vector. The leaf must be solved and checked afresh.
+  buffer<uint64_t> masses{memory, true};
+  for (size_t pos = header + 2 * record + 8; pos < bytes.size(); pos += record)
+    CHECK(masses.push(exchange(pos, 1), err));
+  run(8, bytes.size());
+  CHECK(r.ignored_history && r.proved && r.reused_splits && !r.reused_leaves && r.nodes == 2);
+  for (size_t i = 0; i < masses.size(); ++i) exchange(header + (i + 2) * record + 8, masses[i]);
+  // Exact prefix extension is safe. Even changing a divisor with the
+  // very same integer numerator must invalidate old row identities.
+  edge(bank, 0, 1);
+  run(8, bytes.size());
+  CHECK(r.proved && !r.ignored_history && r.reused_leaves == 1);
+  ++bank.rows[0].divisor;
+  run(8, bytes.size());
+  CHECK(r.proved && r.ignored_history && r.reused_splits && !r.reused_leaves);
+  // Same dimensions, genuinely feasible new bank. Check that the old
+  // exclusions cannot survive as an unverified claim.
+  for (auto& row : bank.rows) row.rhs = 0;
+  run(8, bytes.size());
+  CHECK(r.ignored_history && !r.proved && !r.reused_leaves && r.survived && !r.lower);
+}
+
 void graph_oracle() {
   // Compare exact exclusions and integer challengers against all vertex
   // covers of every nonempty simple graph on five vertices.
@@ -237,6 +409,34 @@ void encode(bool cut) {
            complete && lower == 10;
   };
   CHECK(replay());
+  // Completing the boxes but running out during publication must not
+  // lose that work. The next invocation rechecks every leaf from zero.
+  branch_report emit{memory};
+  emit.save_checkpoint = true;
+  CHECK(branch_hybrid(start, old, recipe, bank, 9, memory, work, emit, err));
+  CHECK(emit.proved && emit.checkpoint.empty());
+  emit.work_limit = emit.work - 1;
+  CHECK(branch_hybrid(start, old, recipe, bank, 9, memory, work, emit, err));
+  CHECK(emit.limited && !emit.checkpoint.empty() && !emit.proved && emit.candidate.empty());
+  emit.work_limit = full;
+  emit.prior = emit.checkpoint.data();
+  emit.prior_size = emit.checkpoint.size();
+  CHECK(branch_hybrid(start, old, recipe, bank, 9, memory, work, emit, err));
+  CHECK(emit.proved && !emit.nodes && emit.reused_leaves == out.leaves);
+  CHECK(emit.candidate.size() == out.candidate.size() &&
+        !__builtin_memcmp(emit.candidate.data(), out.candidate.data(), out.candidate.size()));
+  if (!cut) {
+    out.nodes_limit = 1;
+    out.save_checkpoint = true;
+    for (size_t step = 0; step < 3; ++step) {
+      out.prior = out.checkpoint.data();
+      out.prior_size = out.checkpoint.size();
+      CHECK(branch_hybrid(start, old, recipe, bank, 9, memory, work, out, err));
+      CHECK(out.nodes == 1 && out.proved == (step == 2));
+      if (!out.proved) CHECK(out.limited && !out.lower && out.candidate.empty() && !out.checkpoint.empty());
+    }
+    CHECK(out.reused_splits == 1 && out.reused_leaves == 1 && replay());
+  }
   const string_view bytes{reinterpret_cast<const char*>(out.candidate.data()), out.candidate.size()};
   const auto field = bytes.find(" kind=leaf d=");
   CHECK(field != string_view::npos);
@@ -249,6 +449,9 @@ void encode(bool cut) {
 int main() {
   mixed();
   limits();
+  continuation();
+  shifted_cuts();
+  untrusted();
   graph_oracle();
   encode(false);
   encode(true);

@@ -92,3 +92,22 @@ string(JSON work GET "${resumed}" work)
 if(NOT parent STREQUAL prior OR floor LESS after OR work GREATER 300000000)
   message(FATAL_ERROR "Continuation lost its prior, score or work limit")
 endif()
+
+string(JSON saved GET "${full}" discovery checkpointed)
+string(JSON restored GET "${resumed}" discovery restored)
+string(JSON cursor GET "${resumed}" discovery start_pass)
+if(NOT saved OR NOT restored OR cursor LESS 1)
+  message(FATAL_ERROR "Did not continue the automatic search state\n${resumed}")
+endif()
+
+# The sidecar helps discovery only. A torn auxiliary file cannot prevent
+# replay or replace the independently checked proof on a later pass.
+file(WRITE "${run}/full/discovery.bin" "torn")
+invoke(torn_replay 0 verify --certificate full)
+invoke(fallback 3 certify --resume full --out fallback --work 300000000 --seconds 25)
+invoke(checked_fallback 0 verify --certificate fallback)
+string(JSON skipped GET "${fallback}" discovery state_skipped)
+string(JSON checked GET "${checked_fallback}" lower_bound)
+if(NOT skipped OR checked LESS after)
+  message(FATAL_ERROR "Invalid search hints interfered with proof recovery")
+endif()

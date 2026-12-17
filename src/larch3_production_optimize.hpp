@@ -11,8 +11,8 @@ struct production_optimize_options {
   plateau_options base{.memory_mib=4096, .spr_seconds=60, .seconds=360, .threads=4,
                        .paired_seeds=true, .adaptive_chart=true};
   bool refine{};
-  uint64_t tbr_passes{3}, tbr_work{500'000'000};
-  // Use 60 s for the default window, rising to 300 s with 900 s overall.
+  uint64_t tbr_passes{7}, tbr_work{500'000'000};
+  // Use three quarters of the search window, subject to clock reserves.
   // Clear this to treat base.spr_seconds as the requested cap.
   bool automatic_spr{true};
 };

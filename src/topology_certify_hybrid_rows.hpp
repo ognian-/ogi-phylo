@@ -55,11 +55,15 @@ bool advance_hybrid_network(const topology_counted_block&, size_t width, uint64_
 // non-diversity rows, except underpriced connectors in network mode.
 // Potential receives the absolute floor for eligible network probes, zero
 // otherwise. Neither array can relax validation of the supplied debit.
+// Only an append-only search may pass a previously validated prefix. A
+// generated pair/triple may cite an earlier projection using its primitive
+// ordinal plus weights.rows.size(). Wire replay never accepts that extension.
 // Failure clears the output. Success confers no bound until packing replay.
 bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank& structure,
                        const topology_weighted_bank& weights, const hybrid_primitive* terms,
                        size_t count, const hybrid_label* labels, size_t label_count,
                        memory_budget&, topology_bound_meter&, hybrid_bank&, error&,
-                       buffer<uint64_t>* upgrades = nullptr, buffer<uint64_t>* potential = nullptr) noexcept;
+                       buffer<uint64_t>* upgrades = nullptr, buffer<uint64_t>* potential = nullptr,
+                       const hybrid_primitive* prior = nullptr, size_t prior_count = 0) noexcept;
 
 } // namespace matsen

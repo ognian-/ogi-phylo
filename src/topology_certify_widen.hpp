@@ -1,11 +1,15 @@
 #pragma once
 
-#include "topology_certify_hybrid_rows.hpp"
+#include "topology_certify_wide_recipe.hpp"
 
 namespace matsen {
 
 struct widen_limits {
   uint64_t width{6}, groups{20000}, emissions{10000};
+  // Production opt-in. Keep the historical enumeration and its ordering
+  // untouched for explicit research requests.
+  bool stratified{};
+  uint64_t pass{};
 };
 
 struct widen_batch {
@@ -28,5 +32,19 @@ bool discover_widen(topology_bound_input input, const topology_structure_bank& s
                     const double* prices, size_t columns, const hybrid_primitive* seeds, size_t seed_count,
                     const hybrid_label* labels, size_t label_count, widen_limits limits, memory_budget&,
                     topology_bound_meter&, widen_batch&, error&) noexcept;
+
+namespace larch3::topology_receipt_detail {
+// A disjoint block partition pays each bridge once, supplying unit
+// occurrence budgets. Never replace a supplied incumbent.
+bool warm_structure(const hybrid_bank&, const wide_recipe&, memory_budget&, topology_bound_meter&,
+                    buffer<topology_weight_selection>&, error&) noexcept;
+
+// Optional restricted refits after warm_structure. Append checked incidence
+// rows and update the slate only after exact replay on the original bank.
+// On failure all logical lengths and the input selection are restored.
+bool warm_occurrences(topology_bound_input, const topology_structure_bank&, const topology_weighted_bank&,
+                      hybrid_bank&, wide_recipe&, widen_limits, uint64_t passes, memory_budget&,
+                      topology_bound_meter&, error&) noexcept;
+}
 
 } // namespace matsen

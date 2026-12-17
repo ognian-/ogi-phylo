@@ -4,6 +4,15 @@
 
 namespace matsen::larch3 {
 
+// Production search can invest part of its reconnection allowance before
+// enrichment. The remaining calls and work stay with the outer controller.
+struct plateau_handoff {
+  uint64_t allowance{}, work{}, opening{}, proposed{}, checked{}, evaluated{};
+  uint64_t leader_total{},leader_ua{},leader_passes{},leader_drift{},leader_escapes{};
+  uint64_t leader_stalls{},scout_stalls{},flat_waves{},donors{};
+  bool attempted{},capped{},strict{},leader_saved{};
+};
+
 // Only the two jobs in the current paid probe. Never substitute chart
 // improvements or previously cached jobs for this position's own progress.
 struct plateau_probe {

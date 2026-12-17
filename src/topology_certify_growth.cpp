@@ -182,7 +182,7 @@ struct grow {
            out.primitives.push({kind, debit, first, n}, err);
   }
 
-  bool path(size_t anchor, size_t width, uint64_t stream, bool several) noexcept {
+  bool path(size_t anchor, size_t width, uint64_t stream, bool several, bool rolling) noexcept {
     if (!work.take(membership.size())) return false;
     for (auto& i : membership) i = 0;
     count = 1;
@@ -221,7 +221,13 @@ struct grow {
         best = margin;
         debit = count - 1 - floor;
       }
-      if (several && winner > sent && (step == 2 || step == 5)) {
+      // Keep disjoint ranges. A long word with the largest violation can
+      // consume much more capacity than a smaller compatible prefix.
+      if (rolling && (step == 3 || step == 5 || step == 8 || step == 12 || step == 15)) {
+        if (winner && !issue(sites, winner, debit)) return false;
+        winner = 0;
+        best = 1e-8;
+      } else if (!rolling && several && winner > sent && (step == 2 || step == 5)) {
         if (!issue(sites, winner, debit)) return false;
         sent = winner;
       }
@@ -230,7 +236,8 @@ struct grow {
     return winner == sent || issue(sites, winner, debit);
   }
 
-  bool run(uint64_t pass, size_t width, uint64_t starts, uint64_t seed, growth_report& report) noexcept {
+  bool run(uint64_t pass, size_t width, uint64_t starts, uint64_t seed, growth_report& report,
+           bool rolling) noexcept {
     if (!collect()) return false;
     report.patterns = patterns.size();
     if (patterns.size() < 2) return true;
@@ -239,11 +246,15 @@ struct grow {
         !work.take(tips) || !cells.resize(tips, err))
       return false;
     const auto salt = mix(seed + pass * 0x9e3779b97f4a7c15ULL);
-    const auto offset = seed ? salt % patterns.size() : 0;
     report.starts = starts < patterns.size() ? starts : patterns.size();
+    // collect() preserves the order of first appearance when a cheaper
+    // representative wins. Changing the price vector or seed must not
+    // repeatedly send the same leading batch as anchors.
+    const auto offset = rolling ? size_t(__uint128_t(pass) * report.starts % patterns.size())
+                                : (seed ? salt % patterns.size() : 0);
     for (size_t j = 0; j < report.starts; ++j) {
       const auto i = (offset + j) % patterns.size();
-      if (!path(i, width, mix(salt ^ mix(i + 1)), seed != 0)) return false;
+      if (!path(i, width, mix(salt ^ mix(i + 1)), seed != 0, rolling)) return false;
     }
     return true;
   }
@@ -253,7 +264,7 @@ struct grow {
 bool discover_growth(topology_bound_input input, const double* prices, size_t columns, uint64_t pass,
                      uint64_t width, uint64_t starts, uint64_t seed, memory_budget& memory,
                      topology_bound_meter& work, wide_recipe& out, growth_report& report,
-                     error& err) noexcept {
+                     error& err, bool rolling) noexcept {
   report = {};
   if (!input.columns || !input.leaves || input.leaves >= SIZE_MAX || input.sites > SIZE_MAX / 2 || !prices ||
       columns < input.sites || width < 2 || width > max_width || !starts)
@@ -269,12 +280,92 @@ bool discover_growth(topology_bound_input input, const double* prices, size_t co
          buffer<size_t>{memory, true},
          buffer<uint8_t>{memory, true},
          buffer<cell>{memory, true}};
-  if (!g.run(pass, size_t(width), starts, seed, report)) return false;
+  if (!g.run(pass, size_t(width), starts, seed, report, rolling)) return false;
   report.offered = out.primitives.size() - before;
   return true;
 }
 
+bool projection_anchor(const topology_weighted_bank& bank, size_t row, uint64_t* sites, size_t& n,
+                       uint64_t& debit, topology_bound_meter& work, error& err) noexcept {
+  n = debit = 0;
+  if (!work.take()) return false;
+  if (!sites || !bank.initialized || row >= bank.rows.size())
+    return fail(err, errc::malformed, row, "invalid projection anchor");
+  const auto& w = bank.rows[row];
+  if (w.kind != topology_weight_kind::projection || w.count < 2 || w.count > max_width) return true;
+  if (!w.excess.denominator || w.first > bank.coordinates.size() ||
+      w.count > bank.coordinates.size() - w.first)
+    return fail(err, errc::malformed, row, "invalid projection anchor extent");
+  if (!w.excess.numerator || w.excess.numerator % w.excess.denominator) return true;
+  if (!work.take(w.count)) return false;
+  for (size_t i = 0; i < w.count; ++i) {
+    const auto& cell = bank.coordinates[w.first + i];
+    if (!cell.site || cell.site > bank.basis.sites || (i && cell.site <= sites[i - 1]) ||
+        !cell.factor.denominator || !cell.factor.numerator)
+      return fail(err, errc::malformed, row, "invalid projection anchor site");
+    if (cell.factor.numerator != cell.factor.denominator) return true;
+    sites[i] = cell.site;
+  }
+  n = w.count;
+  debit = w.excess.numerator / w.excess.denominator;
+  return true;
+}
+
 namespace {
+// A compact v5 receipt encodes paid all-terminal projections as kind=w.
+// Build a temporary search view so that reopening the receipt can propose
+// their neighbours. Never change the paid weights, labels or cut ordinals
+// in the evidence. Every generated neighbour gets its own fresh census.
+bool exchange_view(topology_bound_input input, const wide_recipe& rows, const topology_weighted_bank& weights,
+                   memory_budget& memory, topology_bound_meter& work, wide_recipe& view, growth_report& report,
+                   error& err) noexcept {
+  buffer<uint8_t> paid{memory, true};
+  if (!work.take(rows.primitives.size()) || !paid.resize(rows.primitives.size(), err) ||
+      !work.take(rows.selection.size())) return false;
+  for (const auto& pick : rows.selection) {
+    if (!pick.weight.numerator || pick.row >= paid.size()) continue;
+    paid[pick.row] = 1;
+  }
+  const auto append = [&]<class T>(buffer<T>& destination, const T& value) noexcept {
+    if (destination.size() == destination.capacity() && !work.take(destination.size())) return false;
+    return destination.push(value, err);
+  };
+  if (!work.take(rows.primitives.size())) return false;
+  for (size_t i = 0; i < rows.primitives.size(); ++i) {
+    auto p = rows.primitives[i];
+    if (p.kind == hybrid_kind::weight && paid[i]) {
+      if (weights.basis.sites != input.sites || weights.basis.leaves != input.leaves)
+        return fail(err, errc::malformed, i, "unrelated projection anchor domain");
+      uint64_t sites[max_width]{}, debit{};
+      size_t n{};
+      if (!projection_anchor(weights, p.index, sites, n, debit, work, err)) return false;
+      if (!n) continue;
+      if (!work.take(n)) return false;
+      p = {hybrid_kind::diversity, debit, view.labels.size(), n};
+      for (size_t j = 0; j < n; ++j)
+        if (!append(view.labels, hybrid_label{sites[j], 1})) return false;
+      ++report.recovered;
+    } else if (is_projection(p.kind)) {
+      // Include unpaid native projections in the duplicate index too.
+      if (!p.index || p.count < 2 || p.count > max_width || p.first > rows.labels.size() ||
+          p.count > rows.labels.size() - p.first)
+        return fail(err, errc::malformed, i, "invalid projection exchange extent");
+      const auto first = p.first;
+      p.first = view.labels.size();
+      if (!work.take(p.count)) return false;
+      for (size_t j = 0; j < p.count; ++j)
+        if (!append(view.labels, rows.labels[first + j])) return false;
+    } else {
+      continue;
+    }
+    // The local selection represents participation only, never a packing.
+    if (paid[i] && !append(view.selection, topology_weight_selection{view.primitives.size(), {1, 1}}))
+      return false;
+    if (!append(view.primitives, p)) return false;
+  }
+  return true;
+}
+
 // The slot points to an existing recipe, never to an address that can be
 // invalidated by a push. An omitted index of max_width means a complete
 // recipe. Partial supports use debit zero, disjoint from all complete rows.
@@ -487,9 +578,67 @@ struct exchanges {
     return true;
   }
 
+  // Splitting Hamming-one components can raise the connector floor even
+  // when the new site creates no additional occupied word. Use a cheap
+  // census on a rotating sample to select the next extension. Its bonus
+  // is a ranking feature only. probe() recomputes the actual lower bound.
+  bool component_step(uint64_t* core, size_t& n, size_t& floor, double& price, uint64_t stream,
+                      uint64_t budget, bool& advanced) noexcept {
+    advanced = false;
+    if (g.patterns.empty()) return true;
+    const auto offset = mix(stream) % g.patterns.size();
+    const pattern* winner{};
+    double best{};
+    size_t position{}, screened{};
+    for (size_t j = 0; j < g.patterns.size() && screened < 12; ++j) {
+      // Reserve one check for rebuilding the selected projection.
+      if (report.component_checks + report.regrow_checks + 1 >= budget) break;
+      if (!g.work.take(n + 1)) return false;
+      const auto& a = g.patterns[(offset + j) % g.patterns.size()];
+      uint64_t trial[max_width]{};
+      const auto site = a.site + 1;
+      size_t k{};
+      while (k < n && core[k] < site) {
+        trial[k] = core[k];
+        ++k;
+      }
+      if (k < n && core[k] == site) continue;
+      trial[k] = site;
+      for (size_t i = k; i < n; ++i) trial[i + 1] = core[i];
+      topology_counted_block census{memory};
+      if (!project_topology_components(g.input, trial, n + 1, memory, g.work, census, g.err)) return false;
+      ++report.component_checks;
+      ++screened;
+      // One extra connector is unavoidable when disconnected. Further
+      // fragmentation is a weaker predictor since contacts can be shared.
+      double merit = double(census.rows.size()) - double(a.states) - a.excess;
+      if (census.components > 1)
+        merit += 1.0 + 0.25 * double(63 - __builtin_clzll(census.components));
+      if (!winner || merit > best) {
+        winner = &a;
+        best = merit;
+        position = k;
+      }
+    }
+    if (!winner) return true;
+    if (!g.work.take(n + 1)) return false;
+    for (size_t j = n; j > position; --j) core[j] = core[j - 1];
+    core[position] = winner->site + 1;
+    ++n;
+    floor += winner->states - 1;
+    price += winner->excess;
+    const auto before = report.offered;
+    double margin{};
+    if (!probe(core, n, floor, price, &margin)) return false;
+    report.component_offered += report.offered - before;
+    advanced = true;
+    return true;
+  }
+
   // Thin a paid support, then keep growing even across a nonviolated
   // prefix. Every violated extension is eligible for the current batch.
-  bool regrow(const hybrid_primitive& p, uint64_t pass, uint64_t stream, uint64_t budget) noexcept {
+  bool regrow(const hybrid_primitive& p, uint64_t pass, uint64_t stream,
+              const regrowth_options& options) noexcept {
     if (!g.work.take(p.count + 1)) return false;
     ++report.regrow_starts;
     constexpr size_t fractions[]{5, 7, 9};
@@ -511,6 +660,17 @@ struct exchanges {
       floor += unsigned(__builtin_popcount(states) - 1);
       const auto x = g.prices[site - 1];
       if (x > 0) price += x;
+    }
+    const auto budget = options.checks;
+    if (options.components) {
+      // Use multiple anchors even on a small allowance. A single terminal
+      // extension can be neutral, so allow up to three consecutive steps.
+      for (unsigned step = 0; step < 3 && n < max_width && report.offered < limit; ++step) {
+        bool advanced{};
+        if (!component_step(core, n, floor, price, random(), budget, advanced)) return false;
+        if (!advanced) break;
+      }
+      return true;
     }
     while (n < max_width && report.offered < limit && report.regrow_checks < budget) {
       const pattern* winner{};
@@ -562,7 +722,7 @@ struct exchanges {
       contexts += p.count + 1;
     }
     if (!contexts) return true;
-    support_keys = probe_limit || options.checks;
+    support_keys = probe_limit || options.checks || options.weights;
     if (contexts > SIZE_MAX / 2 - limit || rows.primitives.size() > SIZE_MAX / 2 - limit - contexts ||
         g.input.leaves >= SIZE_MAX / 2)
       return fail(g.err, errc::overflow, contexts, "growth exchange index overflows");
@@ -604,17 +764,19 @@ struct exchanges {
         !g.work.take(tips) || !g.cells.resize(tips, g.err))
       return false;
     // Rotate the scan for a capped pass without changing per-context order.
-    size_t j = pass % rows.selection.size();
+    const auto offset = options.weights ? mix(pass + options.seed) % rows.selection.size()
+                                        : pass % rows.selection.size();
+    size_t j = offset;
     limit -= options.reserve;
     if (options.checks) {
       auto index = mix(options.seed ^ mix(pass)) % rows.selection.size();
       for (size_t i = 0; i < rows.selection.size() && report.offered < limit &&
-                         report.regrow_checks < options.checks; ++i) {
+                         report.regrow_checks + report.component_checks + options.components < options.checks; ++i) {
         if (!g.work.take()) return false;
         const auto& s = rows.selection[index];
         if (s.weight.numerator && s.row < rows.primitives.size() &&
             is_projection(rows.primitives[s.row].kind) &&
-            !regrow(rows.primitives[s.row], pass, mix(s.row ^ mix(pass) ^ options.seed), options.checks))
+            !regrow(rows.primitives[s.row], pass, mix(s.row ^ mix(pass) ^ options.seed), options))
           return false;
         if (++index == rows.selection.size()) index = 0;
       }
@@ -629,7 +791,7 @@ struct exchanges {
             is_projection(rows.primitives[s.row].kind) && !neighbors(rows.primitives[s.row])) return false;
         if (++j == rows.selection.size()) j = 0;
       }
-      j = pass % rows.selection.size();
+      j = offset;
     }
     limit += options.reserve;
     for (size_t i = 0; i < rows.selection.size() && report.offered < limit; ++i) {
@@ -756,8 +918,11 @@ bool exchange_growth(topology_bound_input input, const double* prices, size_t co
          buffer<size_t>{memory, true},
          buffer<uint8_t>{memory, true},
          buffer<cell>{memory, true}};
+  wide_recipe anchors{memory};
+  if (options.weights && !exchange_view(input, rows, *options.weights, memory, work, anchors, report, err))
+    return false;
   exchanges search{g,
-                   rows,
+                   options.weights ? anchors : rows,
                    report,
                    size_t(limit),
                    buffer<support_slot>{memory, true},

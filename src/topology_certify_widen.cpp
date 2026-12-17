@@ -1,4 +1,5 @@
 #include "topology_certify_widen.hpp"
+#include "topology_certify_repack.hpp"
 
 #include <ogi/fallible_sort_u64.hpp>
 
@@ -356,9 +357,20 @@ struct separator {
     if (deps.empty()) return true;
     if (!emit(deps.size())) return false;
     if (out.truncated || deps.size() == 1) return true;
-    for (const auto& c : deps) {
-      if (!work.take() || !emit(1, &c)) return false;
+    if (cap.stratified && lanes > 2) {
+      // A single wide set can generate dozens of unit circuits. Keep
+      // the union, the cheapest circuit, and the pruned union below.
+      if (!work.take(deps.size())) return false;
+      const auto* best = &deps[0];
+      for (const auto& c : deps)
+        if (c.price < best->price) best = &c;
+      if (!emit(1, best)) return false;
       if (out.truncated) return true;
+    } else {
+      for (const auto& c : deps) {
+        if (!work.take() || !emit(1, &c)) return false;
+        if (out.truncated) return true;
+      }
     }
     if (!prices) return true;
     // Remove a circuit when dropping its exclusive labels saves more
@@ -456,7 +468,10 @@ struct separator {
   }
 
   bool pairs() noexcept {
-    for (const auto& p : bank.ranks) {
+    size_t cursor = cap.stratified && !bank.ranks.empty() ? mix(cap.pass) % bank.ranks.size() : 0;
+    for (size_t j = 0; j < bank.ranks.size(); ++j) {
+      const auto& p = bank.ranks[cursor];
+      if (++cursor == bank.ranks.size()) cursor = 0;
       if (!work.take()) return false;
       if (!p.rank) continue;
       group g{};
@@ -478,6 +493,97 @@ struct separator {
         if (!examine(g, out.pairs)) return false;
         if (out.truncated) return true;
       }
+    return true;
+  }
+
+  // Repeatedly keep a priced core and perturb its support, rather than
+  // waiting for one extra coordinate per successful repack. A rank edge
+  // provides two co-occurring blocks. Also mix in high-degree blocks and
+  // low-degree satellites, including blocks absent from all rank edges.
+  bool grow(group& g, size_t width, uint64_t random) noexcept {
+    const auto n = priority.size();
+    for (size_t k = 0; k < width * 3 && g.count < width; ++k) {
+      if (!work.take(1 + 2 * g.count)) return false;
+      random = mix(random + 1);
+      if (!bank.ranks.empty() && k % 4 == 1 && g.count + 2 <= width) {
+        const auto& edge = bank.ranks[random % bank.ranks.size()];
+        g.add(edge.left, width);
+        g.add(edge.right, width);
+      } else {
+        const auto range = k % 3 || n < 32 ? n : size_t{32};
+        g.add(priority[random % range], width);
+      }
+    }
+    for (size_t j = 0; j < n && g.count < width; ++j) {
+      if (!work.take(g.count + 1)) return false;
+      g.add(priority[j], width);
+    }
+    return true;
+  }
+
+  bool stratified(const hybrid_primitive* seeds, size_t count, const hybrid_label* src,
+                  size_t labels_count) noexcept {
+    const auto limits = cap;
+    const auto width = size_t(cap.width < priority.size() ? cap.width : priority.size());
+    // Both counters need reservations. With only a group quota, emissions
+    // can still run out during the initial rank scan.
+    bool clipped = false;
+    const auto allocate = [&](uint64_t divisor) noexcept {
+      cap.groups = 1 + (limits.groups - 1) / divisor;
+      cap.emissions = 1 + (limits.emissions - 1) / divisor;
+      clipped |= out.truncated;
+      out.truncated = out.groups >= cap.groups || out.rows.size() >= cap.emissions;
+    };
+    allocate(8);
+    for (size_t j = 0; j < count && !out.truncated; ++j)
+      if (!seed(seeds[j], src, labels_count)) return false;
+    allocate(width <= 2 ? 1 : 4);
+    if (!out.truncated && !pairs()) return false;
+    allocate(1);
+    const auto roots = groups.size();
+    if (roots && width > 2) {
+      // Interleave shorter extensions, two-anchor unions and long
+      // jumps from the beginning. Even one pass can reach width 16.
+      const auto salt = mix(cap.pass + 71);
+      size_t cursor = salt % roots;
+      const auto attempts = limits.groups > UINT64_MAX / 4 ? UINT64_MAX : limits.groups * 4;
+      for (uint64_t j = 0; j < attempts && !out.truncated; ++j) {
+        if (!work.take(1 + max_width)) return false;
+        const auto random = mix(salt + j);
+        const auto i = j % 3 && out.seeds ? random % out.seeds : cursor;
+        if (++cursor == roots) cursor = 0;
+        auto g = groups[i];
+        auto* family = &out.extensions;
+        // Prefer a small change around an active seed on alternate
+        // attempts. Rotating the deleted block preserves useful cores
+        // when they have reached the maximum size.
+        if (g.count > 2 && (g.count == width || j % 5 == 4)) {
+          const auto drop = random % g.count;
+          --g.count;
+          for (size_t k = drop; k < g.count; ++k) g.blocks[k] = g.blocks[k + 1];
+        }
+        size_t target = g.count + 1;
+        switch (j % 4) {
+        case 0:
+          target = width <= 6 ? width : 7 + (random >> 8) % (width - 6);
+          break;
+        case 1:
+          target = g.count + 2;
+          family = &out.doubles;
+          break;
+        case 2: {
+          const auto& other = groups[(random >> 8) % roots];
+          if (!work.take(max_width * other.count)) return false;
+          for (size_t k = 0; k < other.count && g.count < width; ++k) g.add(other.blocks[k], width);
+          family = &out.glues;
+          break;
+        }
+        default: break;
+        }
+        if (!grow(g, target < width ? target : width, mix(random)) || !examine(g, *family)) return false;
+      }
+    }
+    out.truncated |= clipped;
     return true;
   }
 
@@ -571,13 +677,186 @@ bool discover_widen(topology_bound_input input, const topology_structure_bank& s
   else {
     separator s{input, structure, prices, limits, memory, work, built, err};
     if (!s.prepare(columns)) return false;
-    for (size_t i = 0; i < seed_count && !built.truncated; ++i)
-      if (!s.seed(seeds[i], labels, label_count)) return false;
-    if (!built.truncated && (!s.pairs() || !s.expand())) return false;
+    if (limits.stratified) {
+      if (!s.stratified(seeds, seed_count, labels, label_count)) return false;
+    } else {
+      for (size_t i = 0; i < seed_count && !built.truncated; ++i)
+        if (!s.seed(seeds[i], labels, label_count)) return false;
+      if (!built.truncated && (!s.pairs() || !s.expand())) return false;
+    }
   }
   out = static_cast<widen_batch&&>(built);
   reset.done = true;
   return true;
 }
 
+namespace larch3::topology_receipt_detail {
+bool warm_structure(const hybrid_bank& bank, const wide_recipe& recipe, memory_budget& memory,
+                    topology_bound_meter& work, buffer<topology_weight_selection>& selected,
+                    error& err) noexcept {
+  if (!selected.empty()) return true;
+  if (recipe.primitives.size() > bank.rows.size() || bank.sites > bank.columns)
+    return fail(err, errc::malformed, bank.sites, "invalid structural warm domain");
+  buffer<topology_weight_selection> warm{memory, true};
+  buffer<uint8_t> occupied{memory, true};
+  if (!work.take(bank.columns) || !occupied.resize(bank.columns, err)) return false;
+  for (size_t j = 0; j < recipe.primitives.size(); ++j) {
+    if (!work.take()) return false;
+    if (recipe.primitives[j].kind != hybrid_kind::bridge) continue;
+    const auto& r = bank.rows[j];
+    if (!r.count || r.divisor != 1 || r.first > bank.coefficients.size() ||
+        r.count > bank.coefficients.size() - r.first)
+      return fail(err, errc::malformed, j, "invalid structural warm bridge");
+    if (!work.take(r.count)) return false;
+    bool site{};
+    for (size_t k = 0; k < r.count; ++k) {
+      const auto& a = bank.coefficients[r.first + k];
+      if (a.column >= bank.columns || a.value != (a.column < bank.sites ? 1 : -1))
+        return fail(err, errc::malformed, j, "invalid structural warm coefficient");
+      if (occupied[a.column]) return true; // no disjoint partition
+      occupied[a.column] = 1;
+      site |= a.column < bank.sites;
+    }
+    if (!site) return fail(err, errc::malformed, j, "missing structural warm site");
+    if (!warm.push({j, {1, 1}}, err)) return false;
+  }
+  if (warm.empty()) return true;
+  hybrid_packing checked{memory};
+  if (!check_hybrid_packing(bank, {warm.data(), warm.size()}, memory, work, checked, err)) return false;
+  selected = static_cast<buffer<topology_weight_selection>&&>(warm);
+  return true;
+}
+
+bool warm_occurrences(topology_bound_input input, const topology_structure_bank& structure,
+                      const topology_weighted_bank& weights, hybrid_bank& bank, wide_recipe& recipe,
+                      widen_limits limits, uint64_t passes, memory_budget& memory,
+                      topology_bound_meter& work, error& err) noexcept {
+  const auto initial = recipe.primitives.size();
+  if (!passes || recipe.selection.empty() || !recipe.cuts.empty() || bank.rows.size() != initial ||
+      recipe.selection.size() != structure.blocks.size())
+    return true;
+  for (const auto& k : recipe.selection) {
+    if (!work.take()) return false;
+    if (k.row >= initial || recipe.primitives[k.row].kind != hybrid_kind::bridge ||
+        k.weight.numerator != 1 || k.weight.denominator != 1)
+      return true;
+  }
+  // For a fixed unit bridge on every block, each occurrence column
+  // has exactly one unit of capacity. The restricted LP thus consists
+  // of unsigned incidences alone. It leaves the verifier unchanged.
+  struct rollback {
+    hybrid_bank& bank;
+    wide_recipe& recipe;
+    size_t rows{bank.rows.size()}, coeff{bank.coefficients.size()}, labels{recipe.labels.size()};
+    bool done{};
+    ~rollback() {
+      if (done) return;
+      error unused{};
+      bank.rows.resize(rows, unused);
+      bank.coefficients.resize(coeff, unused);
+      recipe.primitives.resize(rows, unused);
+      recipe.labels.resize(labels, unused);
+    }
+  } guard{bank, recipe};
+  hybrid_bank restricted{memory};
+  restricted.columns = restricted.sites = bank.columns;
+  hybrid_carry carry{memory};
+  hybrid_repack fit{memory};
+  buffer<hybrid_primitive> active{memory, true};
+  for (uint64_t pass = 0; pass < passes; ++pass, ++limits.pass) {
+    widen_batch batch{memory};
+    active.clear();
+    for (const auto& k : fit.selected) {
+      if (!work.take() || !active.push(recipe.primitives[initial + k.row], err)) return false;
+    }
+    if (!discover_widen(input, structure, fit.dual.data(), fit.dual.size(), active.data(), active.size(),
+                        recipe.labels.data(), recipe.labels.size(), limits, memory, work, batch, err))
+      return false;
+    if (batch.rows.empty()) break;
+    const auto built = recipe.primitives.size();
+    // Keep an exact label index across the new batch and all prior
+    // passes. Identical subsets with different debits are distinct.
+    const auto old = built - initial;
+    if (old > SIZE_MAX / 2 || batch.rows.size() > SIZE_MAX / 2 - old)
+      return fail(err, errc::overflow, old, "structural warm index overflow");
+    const auto slots = 2 * (old + batch.rows.size());
+    buffer<size_t> seen{memory, true};
+    if (!work.take(slots) || !seen.resize(slots, err)) return false;
+    for (size_t j = 0; j < slots / 2; ++j) {
+      auto p = j < old ? recipe.primitives[initial + j] : batch.rows[j - old];
+      const auto* src = (j < old ? recipe.labels.data() : batch.labels.data()) + p.first;
+      if (!work.take(1 + p.count)) return false;
+      auto hash = p.index;
+      for (size_t t = 0; t < p.count; ++t) hash = mix(hash ^ mix(src[t].block) ^ src[t].tip);
+      auto pos = hash % slots;
+      while (seen[pos]) {
+        if (!work.take()) return false;
+        const auto& prior = recipe.primitives[seen[pos] - 1];
+        if (p.count == prior.count && p.index == prior.index) {
+          if (!work.take(p.count)) return false;
+          size_t t{};
+          for (; t < p.count; ++t) {
+            const auto v = recipe.labels[prior.first + t];
+            if (v.block != src[t].block || v.tip != src[t].tip) break;
+          }
+          if (t == p.count) break;
+        }
+        if (++pos == slots) pos = 0;
+      }
+      if (seen[pos]) continue;
+      if (j < old) {
+        seen[pos] = initial + j + 1;
+        continue;
+      }
+      if (!work.take(p.count)) return false;
+      p.first = recipe.labels.size();
+      for (size_t t = 0; t < p.count; ++t)
+        if (!recipe.labels.push(src[t], err)) return false;
+      if (!recipe.primitives.push(p, err)) return false;
+      seen[pos] = recipe.primitives.size();
+    }
+    const auto added = recipe.primitives.size() - built;
+    if (!added) break;
+    hybrid_bank fresh{memory};
+    if (!build_hybrid_rows(input, structure, weights, recipe.primitives.data() + built, added,
+                           recipe.labels.data(), recipe.labels.size(), memory, work, fresh, err))
+      return false;
+    if (fresh.columns != bank.columns || fresh.sites != bank.sites || fresh.base != bank.base)
+      return fail(err, errc::invalid_graph, built, "structural warm columns changed");
+    for (auto r : fresh.rows) {
+      if (!work.take(2) || !work.take(r.count) || !work.take(r.count)) return false;
+      const auto first = r.first;
+      r.first = bank.coefficients.size();
+      if (!bank.rows.push(r, err)) return false;
+      r.first = restricted.coefficients.size();
+      if (!restricted.rows.push(r, err)) return false;
+      for (size_t k = 0; k < r.count; ++k) {
+        const auto& c = fresh.coefficients[first + k];
+        if (!bank.coefficients.push(c, err) || !restricted.coefficients.push(c, err)) return false;
+      }
+    }
+    hybrid_repack next{memory};
+    if (!repack_hybrid(restricted, memory, work, next, err, {fit.selected.data(), fit.selected.size()},
+                       4096, nullptr, true, nullptr, &carry, restricted.rows.size(), true))
+      return false;
+    fit = static_cast<hybrid_repack&&>(next);
+  }
+  if (fit.available) {
+    buffer<topology_weight_selection> selected{memory, true};
+    if (!work.take(recipe.selection.size()) || !work.take(fit.selected.size())) return false;
+    for (const auto& k : recipe.selection)
+      if (!selected.push(k, err)) return false;
+    for (auto k : fit.selected) {
+      k.row += initial;
+      if (!selected.push(k, err)) return false;
+    }
+    hybrid_packing checked{memory};
+    if (!check_hybrid_packing(bank, {selected.data(), selected.size()}, memory, work, checked, err))
+      return false;
+    recipe.selection = static_cast<buffer<topology_weight_selection>&&>(selected);
+  }
+  guard.done = true;
+  return true;
+}
+}
 } // namespace matsen

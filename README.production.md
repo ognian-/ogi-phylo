@@ -48,6 +48,10 @@ proof can establish optimality before tree search. Otherwise verified
 site prices and remaining per-site excess can prioritize search. The
 optimizer returns unused time to certification. With a short search window
 the controller can skip SPR and work directly on the input grammar.
+For panels above 4,096 named leaves the automatic producer starts with
+a projected partition. The controller gives that producer the remaining
+proof allowance. With at least 24 billion proof units and no prior, it
+reserves at least half the remaining search time for proof and verification.
 
 The default `solve` budgets are 420 seconds, four SPR workers, 4096 MiB of
 tracked memory, 12 billion proof work units and 24 billion verification
@@ -87,8 +91,18 @@ reconnection (TBR). A chart represents alternative clade productions.
 A proposed tree must pass a whole-tree check before it can become the
 saved witness. Donors must have identical named observations and reference.
 `--refine` skips the initial SPR and plateau search. `--tbr-passes 0`
-disables reconnection. The default K32 search uses up to 32 positions per
-side, three passes and 500 million units of reconnection work.
+disables reconnection. The default K32 search considers up to 32 positions
+per side. Its seven calls share a cap of 500 million reconnection work
+units. This includes an early proposal between SPR and enrichment and
+additional probes of retained alternatives when the chart stalls.
+
+The leading SPR trajectory gets a longer run when time permits. Repeated
+neutral descents without an escape release time for independent searches.
+The optimizer can retain distinct checked donor trees from those searches
+and try them on the shared grammar. Large trees can instead exchange
+named clades and repair the resulting paths without building a full union.
+Inspect `leader`, `handoff` and `passes` in the optimizer's `RESULT.json`.
+The search ledger records the individual worker decisions.
 
 The defaults are 360 seconds, four SPR workers and 4096 MiB. The OS schedules
 the workers. `--threads` sets a cap. Use `--cpus A,B,C,D` to pin four SPR workers
@@ -125,6 +139,29 @@ for the initial method alone. The defaults are 60 seconds, 1024 MiB,
 12 billion production units and 24 billion verification units. Increase
 these together for large instances. A previous certificate can also be
 continued with `certify --resume DIR --out NEW_DIR`.
+
+~~~sh
+build/larch3 certify --resume proof --out extended \
+  --seconds 180 --memory-mib 4096 --work 60000000000 --verify-work 120000000000
+build/larch3 verify --certificate extended --seconds 180 --verify-work 120000000000
+~~~
+
+For an open solution, use the directory named by `lower_owner` under the
+solution as the first certificate to continue. Supply the newest directory
+to the next pass even when the lower bound is unchanged. The solver
+retains the independently checked proof on ties. Search can still have
+found useful new constraints.
+
+Structural searches may save an optional `discovery.bin` alongside the
+certificate. It stores active and dormant inequalities, restart data,
+earlier price and assignment information, search positions and unfinished
+integer branches. Resume reconstructs the bank against the verified inputs
+and rechecks reused leaves. Reading and writing this file consumes the
+search budget. Missing, damaged or incompatible history allows a restart
+from the proof alone. Verification ignores this file. You may omit it when
+distributing a proof. The `discovery` section in the producer's `RESULT.json`
+reports restoration, new rows, branch reuse and any limits encountered.
+Only a completely verified proof can change the reported global interval.
 
 ## Workspace and input preparation
 

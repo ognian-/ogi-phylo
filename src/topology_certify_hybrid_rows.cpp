@@ -152,6 +152,60 @@ struct row_builder {
   buffer<block_info> blocks{memory, true};
   buffer<genotype> tips{memory, true};
 
+  // Use only the referenced projections from the immutable, checked
+  // prefix. This avoids copying an entire weight bank on each extension.
+  // Both ordinary and transient operands still go through the same full
+  // incidence/nullity check. Independent replay sees ordinary IDs only.
+  bool joined(const hybrid_primitive& p, const hybrid_label* labels, size_t count,
+              const hybrid_primitive* prior, size_t prefix, uint64_t& rhs) noexcept {
+    const bool triple = p.kind == hybrid_kind::triple;
+    if (p.count != (triple ? 2u : 1u) || p.first > count || p.count > count - p.first)
+      return fail(err, errc::malformed, p.first, "invalid projection combination extent");
+    const auto ab = labels[p.first], ac = triple ? labels[p.first + 1] : ab;
+    if (ab.block >= ab.tip || (triple && (ac.block != ab.block || ab.tip >= ac.tip)))
+      return fail(err, errc::malformed, p.first, "invalid projection combination order");
+    const auto combine = [&](const topology_weighted_bank& owner, hybrid_label x, hybrid_label y) noexcept {
+      return triple ? append_hybrid_triple(input, owner, x, y, p.index, memory, work,
+                                           out.coefficients, rhs, err)
+                    : append_hybrid_cycle(input, owner, x, p.index, memory, work,
+                                          out.coefficients, rhs, err);
+    };
+    if (ac.tip < weights.rows.size() || !prior) return combine(weights, ab, ac);
+    topology_weighted_bank local{memory};
+    const uint64_t ids[]{ab.block, ab.tip, ac.tip};
+    for (size_t j = 0; j <= p.count; ++j) {
+      const auto id = ids[j];
+      topology_weight_row row{};
+      const auto start = local.coordinates.size();
+      if (id < weights.rows.size()) {
+        row = weights.rows[id];
+        if (row.first > weights.coordinates.size() || row.count > weights.coordinates.size() - row.first ||
+            row.count > topology_block_sites_max)
+          return fail(err, errc::malformed, id, "invalid original projection extent");
+        if (!work.take(row.count + 1)) return false;
+        for (size_t k = 0; k < row.count; ++k)
+          if (!local.coordinates.push(weights.coordinates[row.first + k], err)) return false;
+      } else {
+        const auto i = id - weights.rows.size();
+        if (i >= prefix || !is_projection(prior[i].kind) || !prior[i].count ||
+            prior[i].count > topology_block_sites_max || prior[i].first > count ||
+            prior[i].count > count - prior[i].first)
+          return fail(err, errc::malformed, id, "unknown earlier projection operand");
+        const auto& a = prior[i];
+        row.count = a.count;
+        row.excess = {a.index, 1};
+        if (!work.take(a.count + 1)) return false;
+        for (size_t k = 0; k < a.count; ++k) {
+          const auto term = labels[a.first + k];
+          if (!local.coordinates.push({term.block, {term.tip, 1}}, err)) return false;
+        }
+      }
+      row.first = start;
+      if (!local.rows.push(row, err)) return false;
+    }
+    return combine(local, {0, 1}, {0, 2});
+  }
+
   bool diversity(const hybrid_label* labels, size_t count, uint64_t debit,
                  hybrid_inequality& row, hybrid_kind kind, uint64_t* upgrade, uint64_t* potential) noexcept {
     uint64_t sites[topology_block_sites_max]{}, base{};
@@ -471,7 +525,7 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
                        size_t count, const hybrid_label* labels, size_t label_count,
                        memory_budget& memory, topology_bound_meter& work,
                        hybrid_bank& out, error& err, buffer<uint64_t>* upgrades,
-                       buffer<uint64_t>* potential) noexcept {
+                       buffer<uint64_t>* potential, const hybrid_primitive* prior, size_t prior_count) noexcept {
   out = hybrid_bank{memory};
   if (!count || !terms || (label_count && !labels) || input.leaves >= SIZE_MAX)
     return fail(err, errc::malformed, count, "invalid hybrid premise extent");
@@ -526,16 +580,9 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
                                   memory, work, built.coefficients, row.rhs, err)) return false;
         break;
       case hybrid_kind::triple:
-        if (term.count != 2 || term.first > label_count || label_count - term.first < 2)
-          return fail(err, errc::malformed, i, "triple requires two ordered projection pairs");
-        if (!append_hybrid_triple(input, weights, labels[term.first], labels[term.first+1], term.index,
-                                  memory, work, built.coefficients, row.rhs, err)) return false;
-        break;
       case hybrid_kind::cycle:
-        if (term.count != 1 || term.first >= label_count)
-          return fail(err, errc::malformed, i, "cycle requires one pair of weighted projections");
-        if (!append_hybrid_cycle(input, weights, labels[term.first], term.index, memory,
-                                 work, built.coefficients, row.rhs, err)) return false;
+        if (!builder.joined(term, labels, label_count, prior, prior == terms && i < prior_count ? i : prior_count,
+                            row.rhs)) return false;
         break;
       case hybrid_kind::network:
       case hybrid_kind::connector:

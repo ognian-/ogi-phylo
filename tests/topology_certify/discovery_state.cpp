@@ -1,0 +1,231 @@
+#include "../../src/topology_certify_discovery_state.hpp"
+#include "../../src/topology_certify_verify_internal.hpp"
+
+#include <stdio.h>
+#include <stdlib.h>
+
+namespace {
+using namespace matsen;
+using namespace matsen::larch3::topology_receipt_detail;
+
+void check(bool value, const char* text, int line) {
+  if (value)
+    return;
+  fprintf(stderr, "discovery state %d: %s\n", line, text);
+  exit(1);
+}
+#define CHECK(x) check(bool(x), #x, __LINE__)
+
+constexpr uint64_t full = 100000000;
+
+struct fixture {
+  const char* path;
+  memory_budget memory{1 << 24};
+  topology_bound_meter work{full};
+  error err{};
+  topology_bound_deviation deviations[4][8]{};
+  topology_bound_column cols[4]{};
+  topology_bound_input input{cols, 4, 16};
+  topology_structure_bank structure{memory};
+  topology_weighted_bank weights{memory};
+  claim old{};
+  discovery_state before{memory}, after{memory};
+  hybrid_carry carry{memory};
+
+  explicit fixture(const char* name) : path{name} {
+    // Cartesian product of two squares. Their join has bipartite
+    // nullity 9. Use one receipt weight and one transient operand.
+    for (size_t i = 0; i < 4; ++i) {
+      size_t n{};
+      for (unsigned j = 0; j < 16; ++j)
+        if ((j >> i) & 1)
+          deviations[i][n++] = {j, 2};
+      cols[i] = {deviations[i], n, 1};
+    }
+    old.identity = old.have_lower = true;
+    old.sites = old.base = 4;
+    old.leaves = 16;
+    old.lower = 6;
+    old.observation.bytes[14] = 42;
+    old.reference.bytes[22] = 57;
+    CHECK(initialize_topology_weighted(input, weights, memory, work, err));
+    CHECK(weights.rows.push({0, 2, {1, 1}}, err));
+    CHECK(weights.coordinates.push({1}, err));
+    CHECK(weights.coordinates.push({2}, err));
+    auto& r = before.rows;
+    auto& b = before.bank;
+    CHECK(r.primitives.push({hybrid_kind::weight, 0}, err));
+    CHECK(r.primitives.push({hybrid_kind::diversity, 1, 0, 2}, err));
+    CHECK(r.primitives.push({hybrid_kind::cycle, 9, 2, 1}, err));
+    CHECK(r.labels.push({3, 1}, err) && r.labels.push({4, 1}, err) && r.labels.push({0, 2}, err));
+    CHECK(build_hybrid_rows(input, structure, weights, r.primitives.data(), 3, r.labels.data(), 3, memory,
+                            work, b, err, nullptr, nullptr, r.primitives.data(), 3));
+    CHECK(b.rows[2].rhs == 11);
+    CHECK(r.inputs.push({0, 1}, err) && r.inputs.push({1, 1}, err));
+    CHECK(r.cuts.push({0, 2, 2}, err));
+    CHECK(append_hybrid_cut(b, r.inputs.data(), 2, 2, memory, work, err));
+    CHECK(r.selection.push({2, {1, 1}}, err));
+    CHECK(before.keep.resize(4, err));
+    before.keep[0] = before.keep[1] = before.keep[2] = 1;
+    // Slack in a different slot from its column.
+    carry.owner = &b;
+    carry.rows = b.rows.size();
+    carry.primitives = r.primitives.size();
+    carry.columns = b.columns;
+    CHECK(carry.active.push({carry.rows, 3}, err) && carry.active.push({2, 0}, err));
+    auto& h = before.history;
+    h.sites = 4;
+    h.cursor = 4;
+    h.count = 6;
+    CHECK(h.points.resize(24, err));
+    for (size_t i = 0; i < 24; ++i)
+      h.points[i] = double(i) / 4;
+    CHECK(before.points.parse("POINTS2 2 4 1 1 1 1 3 3 3 3", 4, work, err));
+    before.points.viable = 0; // Must be independently reevaluated.
+    CHECK(before.branch.push(0, err) && before.branch.push(42, err));
+    before.progress = {7, 1, 3, 2, 21, 15, 1};
+  }
+
+  bool save(uint64_t budget = full) {
+    err = {};
+    work = topology_bound_meter{budget};
+    return save_discovery(path, old, before.rows, before.bank, carry, before.keep, before.history,
+                          before.points, &before.branch, before.progress, memory, work, err, 1);
+  }
+  bool load(uint64_t budget = full) {
+    err = {};
+    work = topology_bound_meter{budget};
+    return load_discovery(path, old, input, structure, weights, after, memory, work, err);
+  }
+};
+
+void roundtrip(const char* path) {
+  fixture f{path};
+  CHECK(f.save());
+  const auto saved = f.work.used;
+  f.before.progress.pass = 8;
+  CHECK(!f.save(saved - 1) && f.work.stop == topology_bound_stop::work_limit);
+  CHECK(f.load());
+  const auto loaded = f.work.used;
+  auto& x = f.after;
+  CHECK(x.progress.pass == 7 && x.progress.growth_scans == 3 && x.progress.pack_n == 15);
+  CHECK(x.bank.rows.size() == 4 && x.bank.rows[2].rhs == 11 && x.bank.rows[3].rhs == 1);
+  CHECK(x.rows.selection.size() == 1 && x.packing.lower == 15 && x.packing.prices.size() == 5);
+  CHECK(x.binding.size() == 1 && x.binding[0].row == 2 && x.binding[0].column == 3);
+  CHECK(x.keep.size() == 4 && x.keep[2] && !x.keep[3]);
+  CHECK(x.history.cursor == 4 && x.history.count == 6 && x.history.reply.size() == 4 &&
+        x.history.points[23] == 5.75);
+  CHECK(x.branch.size() == 2 && !x.branch[0] && x.branch[1] == 42);
+  CHECK(x.points.viable == 3);
+  uint64_t live{};
+  CHECK(x.points.survivors(x.bank, live, f.work, f.err) && live == 2);
+  hybrid_repack fit{f.memory};
+  CHECK(repack_hybrid(x.bank, f.memory, f.work, fit, f.err, {x.rows.selection.data(), 1}, 4096, nullptr,
+                      false, &x.binding));
+  CHECK(fit.restarted && fit.packing.lower == 15);
+  CHECK(f.save());
+  CHECK(!f.load(loaded - 1) && f.work.stop == topology_bound_stop::work_limit);
+  CHECK(x.progress.pass == 7 && x.packing.lower == 15); // unchanged on interrupted replay
+  CHECK(f.load() && x.progress.pass == 8);
+  f.old.reference.bytes[1]++;
+  CHECK(!f.load());
+  f.old.reference.bytes[1]--;
+  f.old.observation.bytes[2]++;
+  CHECK(!f.load());
+  f.old.observation.bytes[2]--;
+  // The new receipt retained the ordinary row and published the projected
+  // operand too. Virtual IDs have to move without changing any coefficients.
+  CHECK(f.weights.rows.push({2, 2, {1, 1}}, f.err));
+  CHECK(f.weights.coordinates.push({3}, f.err) && f.weights.coordinates.push({4}, f.err));
+  CHECK(f.load() && x.rows.labels[2].tip == 3 && x.bank.rows[2].rhs == 11);
+  f.weights.coordinates[0].site = 3;
+  CHECK(!f.load());
+  f.weights.coordinates[0].site = 1;
+  CHECK(f.load());
+}
+
+void reject(const char* path) {
+  fixture f{path};
+  // Every save below is well-framed and carries a correct checksum.
+  // None can be used to restart a solver.
+  f.before.rows.primitives[2].index = 10;
+  CHECK(f.save() && !f.load());
+  f.before.rows.primitives[2].index = 9;
+  f.before.rows.labels[2].tip = 3;
+  CHECK(f.save() && !f.load());
+  f.before.rows.labels[2].tip = 2;
+  f.before.bank.rows[3].rhs++;
+  CHECK(f.save() && !f.load());
+  f.before.bank.rows[3].rhs--;
+  f.before.rows.inputs[0].row = 3;
+  CHECK(f.save() && !f.load());
+  f.before.rows.inputs[0].row = 0;
+  f.before.rows.selection[0].weight.numerator = 2;
+  CHECK(f.save() && !f.load());
+  f.before.rows.selection[0].weight.numerator = 1;
+  f.before.history.points[4] = __builtin_nan("");
+  CHECK(f.save() && !f.load());
+  f.before.history.points[4] = 1;
+  f.before.keep[0] = 2;
+  CHECK(f.save() && !f.load());
+  f.before.keep[0] = 1;
+  CHECK(f.save() && f.load());
+  memory_budget tiny{128};
+  error err{};
+  topology_bound_meter work{full};
+  discovery_state short_state{tiny};
+  CHECK(!load_discovery(path, f.old, f.input, f.structure, f.weights, short_state, tiny, work, err) &&
+        err.code == errc::resource_limit && tiny.current() == 0);
+  auto* file = fopen(path, "r+b");
+  CHECK(file && fseek(file, -1, SEEK_END) == 0);
+  const auto c = fgetc(file);
+  CHECK(c != EOF && fseek(file, -1, SEEK_END) == 0 && fputc(c ^ 1, file) != EOF && fclose(file) == 0);
+  CHECK(!f.load() && f.err.code == errc::malformed);
+  file = fopen(path, "wb");
+  CHECK(file && fputs("L3DISC01", file) >= 0 && fclose(file) == 0);
+  CHECK(!f.load() && f.err.code == errc::malformed);
+  CHECK(f.after.packing.lower == 15);
+}
+
+void extents(const char* path) {
+  fixture f{path};
+  f.before.keep.clear();
+  f.before.rows.selection.clear();
+  f.before.history = spread_bank{f.memory};
+  f.before.points = counter_points{f.memory};
+  f.before.branch.clear();
+  f.before.progress = {};
+  CHECK(f.save() && f.load());
+  CHECK(f.after.binding.empty() && f.after.packing.prices.empty() && f.after.keep.empty() &&
+        f.after.history.points.empty() && !f.after.points.count && f.after.branch.empty());
+
+  // Even an adversary recalculating the checksum cannot use a forged
+  // count to allocate beyond the frame, or point an operand past it.
+  constexpr size_t counts = 8 + 3 * 32 + (5 + 7) * 8;
+  constexpr size_t first_count = counts + 12 * 8 + 16;
+  uint8_t bytes[1024]{};
+  auto* file = fopen(path, "rb");
+  CHECK(file);
+  const auto n = fread(bytes, 1, sizeof(bytes), file);
+  CHECK(n > first_count + 8 + 32 && n < sizeof(bytes) && feof(file) && !ferror(file) && !fclose(file));
+  for (size_t i = 0; i < 13; ++i) {
+    const auto offset = i == 12 ? first_count : counts + 8 * i;
+    const auto saved = bytes[offset + 7];
+    bytes[offset + 7] = 0xff;
+    ogi::sha256_digest hash{};
+    CHECK(ogi::sha256({bytes, n - 32}, hash));
+    file = fopen(path, "wb");
+    CHECK(file && fwrite(bytes, 1, n - 32, file) == n - 32 && fwrite(hash.bytes, 1, 32, file) == 32 &&
+          !fclose(file));
+    CHECK(!f.load() && f.err.code == errc::malformed);
+    bytes[offset + 7] = saved;
+  }
+}
+} // namespace
+
+int main(int argc, char** argv) {
+  CHECK(argc == 2);
+  roundtrip(argv[1]);
+  reject(argv[1]);
+  extents(argv[1]);
+}

@@ -1,0 +1,116 @@
+#include "../../src/topology_certify_widen.hpp"
+#include <stdio.h>
+#include <stdlib.h>
+
+namespace {
+using namespace matsen;
+using namespace matsen::larch3::topology_receipt_detail;
+
+void check(bool value, const char* text, int line) {
+  if (value) return;
+  fprintf(stderr, "production widen %d: %s\n", line, text);
+  exit(1);
+}
+#define CHECK(x) check(bool(x), #x, __LINE__)
+
+constexpr uint64_t full = 100000000;
+constexpr size_t n = 7;
+
+struct cube {
+  memory_budget memory{1 << 24};
+  topology_bound_deviation deviations[n][64]{};
+  topology_bound_column cols[n]{};
+  topology_bound_input input{cols, n, 127};
+  topology_structure_bank structure{memory};
+  topology_weighted_bank weights{memory};
+  hybrid_bank bank{memory};
+  wide_recipe recipe{memory};
+  error err{};
+  topology_bound_meter work{full};
+
+  cube() {
+    structure.available = true;
+    for (size_t j = 0; j < n; ++j) {
+      cols[j] = {deviations[j], 0, 1};
+      for (unsigned x = 1; x < 128; ++x)
+        if ((x >> j) & 1) deviations[j][cols[j].size++] = {x - 1, 2};
+      topology_structure_block block{};
+      block.block.count = 1;
+      block.block.sites[0] = j + 1;
+      block.lower = 1;
+      block.distinct = 2;
+      ++structure.intrinsic;
+      CHECK(structure.blocks.push(block, err));
+      CHECK(recipe.primitives.push({hybrid_kind::bridge, j}, err));
+      for (size_t k = 0; k < j; ++k)
+        CHECK(structure.ranks.push({k, j, 1}, err));
+    }
+    CHECK(build_hybrid_rows(input, structure, weights, recipe.primitives.data(), n, nullptr, 0,
+                            memory, work, bank, err));
+  }
+
+  void check_batch() {
+    widen_batch batch{memory};
+    const auto generate = [&](widen_limits limits) {
+      CHECK(discover_widen(input, structure, nullptr, 0, nullptr, 0, nullptr, 0, limits, memory, work, batch, err));
+      CHECK(batch.rows.size() <= limits.emissions && batch.groups <= limits.groups);
+    };
+    generate({7, 12, 12});
+    CHECK(batch.widest == 2 && batch.pairs == 12 && batch.truncated);
+    generate({7, 12, 12, true, 0});
+    CHECK(batch.pairs == 3 && batch.widest == 7 && batch.extensions && batch.truncated);
+    const auto first = batch.labels[0].block;
+    bool different{};
+    for (uint64_t pass = 1; pass < 6; ++pass) {
+      generate({7, 12, 12, true, pass});
+      CHECK(batch.widest == 7 && batch.pairs && batch.extensions);
+      different |= first != batch.labels[0].block;
+      hybrid_bank replay{memory};
+      CHECK(build_hybrid_rows(input, structure, weights, batch.rows.data(), batch.rows.size(),
+                              batch.labels.data(), batch.labels.size(), memory, work, replay, err));
+    }
+    CHECK(different);
+    generate({7, 100, 2, true, 1});
+    CHECK(batch.pairs == 1 && batch.widest == 7 && batch.rows.size() == 2);
+    generate({2, 1, 2, true, 1});
+    CHECK(batch.pairs == 1 && batch.widest == 2 && batch.rows.size() == 1);
+  }
+
+  uint64_t startup(uint64_t allowance = full) {
+    CHECK(warm_structure(bank, recipe, memory, work, recipe.selection, err));
+    CHECK(recipe.selection.size() == n);
+    topology_bound_meter local{allowance};
+    const auto ok = warm_occurrences(input, structure, weights, bank, recipe, {7, 12, 12, true, 0},
+                                     2, memory, local, err);
+    if (allowance != full) {
+      CHECK(!ok && local.stop == topology_bound_stop::work_limit);
+      CHECK(recipe.selection.size() == n && recipe.primitives.size() == n && recipe.labels.empty());
+      CHECK(bank.rows.size() == n && bank.coefficients.size() == n * 3);
+      return local.used;
+    }
+    CHECK(ok && recipe.selection.size() == n + 1 && recipe.primitives.size() == bank.rows.size());
+    CHECK(warm_structure(bank, recipe, memory, work, recipe.selection, err));
+    CHECK(recipe.selection.size() == n + 1);
+    // The full binary cube has 128 distinct words including the reference.
+    // Its Hamming graph has a spanning path of length 127. The incidence
+    // rank is eight, so nullity 120 plus seven singleton floors is sharp.
+    hybrid_bank replay{memory};
+    CHECK(build_hybrid_rows(input, structure, weights, recipe.primitives.data(), recipe.primitives.size(),
+                            recipe.labels.data(), recipe.labels.size(), memory, work, replay, err));
+    hybrid_packing checked{memory};
+    CHECK(check_hybrid_packing(replay, {recipe.selection.data(), recipe.selection.size()}, memory, work,
+                               checked, err));
+    CHECK(checked.lower == 127);
+    return local.used;
+  }
+};
+} // namespace
+
+int main() {
+  cube first;
+  first.check_batch();
+  const auto cost = first.startup();
+  cube second;
+  CHECK(second.startup(cost / 2) < cost);
+  CHECK(second.startup() == cost);
+}

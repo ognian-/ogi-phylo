@@ -3,6 +3,8 @@
 #include "larch3_plateau_internal.hpp"
 #include "larch3_plateau_session.hpp"
 #include "larch3_joint_trace.hpp"
+#include "larch3_joint_tbr.hpp"
+#include "larch3_joint_profile.hpp"
 #include "larch3_plateau_exchange.hpp"
 #include "larch3_plateau_owner.hpp"
 #include "larch3_plateau_pairs.hpp"
@@ -1035,6 +1037,50 @@ void retain_error(error& primary,const error& secondary) noexcept {
     primary=secondary;
 }
 
+// A single early reconnection spends the outer optimizer's call and work
+// allowances. A strict offer can change all subsequent enrichment prices.
+bool interleave(plateau_owner& owner,output_state& output,plateau_handoff& h,
+    uint64_t end,uint64_t bytes,error& err) noexcept {
+  const auto now=clock_ns();
+  if(!h.allowance||!output.have_best||output.best_total!=owner.exact_total()||
+     !now||end<=now||end-now<=ns)return true;
+  path_buffer path{};
+  if(!run_path(path,output.dir,"handoff-tbr.pb",err))return false;
+  topology_bound_meter meter{h.allowance};
+  meter.deadline_ns=now+(end-now)/3;
+  tbr::report r{};
+  h.attempted=true;
+  h.opening=output.best_total;
+  uint64_t ua{};
+  {
+    memory_budget memory{bytes};
+    bool ok=tbr::propose(output.best,path,32,true,r,memory,meter,err);
+    if(ok&&r.literal!=h.opening)
+      return fail(err,errc::invalid_graph,0,"SPR handoff lost the current price");
+    h.proposed=r.best;h.evaluated=r.evaluated;
+    if(ok&&r.available&&r.best<r.literal){
+      joint_profile read{memory};
+      ok=profile_joint_input(path,output.best,false,memory,meter,read,err);
+      if(ok&&read.total!=r.best)
+        return fail(err,errc::invalid_graph,0,"reconnection price changed on readback");
+      ua=read.ua;h.strict=ok;
+    }
+    h.work=meter.used;
+    if(!ok){
+      if(err.code!=errc::resource_limit&&meter.stop==topology_bound_stop::none)return false;
+      h.capped=true;err={};
+    }
+  }
+  bool complete=true;
+  if(h.strict&&!offer_file(owner,output,path,h.proposed,ua,end,complete,err))return false;
+  h.checked=output.best_total;
+  json_writer j{output.ledger_sink()};
+  j.object().field("event","handoff-tbr").field("opening",h.opening)
+    .field("strict",h.strict).field("capped",h.capped).field("checked",h.checked)
+    .field("work",h.work).end();
+  return j.finish_line(false)||fail(err,errc::io,0,"could not log SPR reconnection");
+}
+
 void search_open_owner(workspace& space,plateau_owner& owner,output_state& output,const plateau_options& options,
     const cpu_placement& placement,uint64_t started,uint64_t search_end,uint64_t worker_bytes,ogi::stop_token cancel,
     bool deep,run_result& result,error& err,enrichment_cursor* retained=nullptr) noexcept {
@@ -1055,6 +1101,8 @@ void search_open_owner(workspace& space,plateau_owner& owner,output_state& outpu
     }
   }
   path_buffer spr_fallback{};
+  path_buffer leader{};
+  if(options.handoff&&!run_path(leader,output.dir,"spr-leader.pb",err))return;
   if(!run_path(spr_fallback,output.dir,"spr-unadmitted.pb",err))return;
   const auto& cpus=options.cpus;
   const plateau_spr_options spr_policy{.deadline_ns=spr_end,.handoff_deadline_ns=search_end,.worker_bytes=worker_bytes,
@@ -1062,11 +1110,24 @@ void search_open_owner(workspace& space,plateau_owner& owner,output_state& outpu
     .cpus={int(cpus[0]),int(cpus[1]),int(cpus[2]),int(cpus[3])},
     .pin_threads=placement.pinned,.deep=deep,.ledger=output.ledger_sink(),
     .unadmitted_witness_path=spr_fallback,.cancellation=cancel,
-    .donor_paths=options.clade_exchange?donor_paths:nullptr};
+    .donor_paths=options.clade_exchange?donor_paths:nullptr,
+    .leader_path=options.handoff?leader:nullptr};
   result.stop="spr_chart_incomplete";
   if(skip_spr)result.spr.reason=options.spr_seconds?"startup_budget":"direct_handoff";
   const bool spr_okay=skip_spr||run_plateau_spr(space,owner,spr_policy,result.spr,err);
   output.spr_count=result.spr.donor_count;
+  if(auto* h=options.handoff){
+    h->donors=output.spr_count;
+    h->leader_saved=result.spr.leader_saved;
+    h->leader_total=result.spr.leader_total;
+    h->leader_ua=result.spr.leader_ua;
+    h->leader_passes=result.spr.leader_passes;
+    h->leader_drift=result.spr.leader_drift;
+    h->leader_escapes=result.spr.leader_escapes;
+    h->leader_stalls=result.spr.leader_stalls;
+    h->scout_stalls=result.spr.scout_stalls;
+    h->flat_waves=result.spr.flat_waves;
+  }
   if(result.spr.unadmitted_published&&
      !output.remember(spr_fallback,result.spr.best_worker_total,result.spr.best_worker_ua,err))return;
   if(!spr_okay||!owner.settle(search_end,err))return;
@@ -1081,6 +1142,9 @@ void search_open_owner(workspace& space,plateau_owner& owner,output_state& outpu
   }
   if(!result.spr.checked&&!options.clade_exchange){result.stop="plateau_spr_without_checked_endpoint";return;}
   output.neutral_retained=result.spr.neutral_retained;
+  if(options.handoff&&!deep&&!interleave(owner,output,*options.handoff,search_end,worker_bytes,err)){
+    result.stop="handoff_repair_incomplete";return;
+  }
   auto menu=options;
   if(retained&&initial!=owner.generation())menu.guide={};
   result.stop=enrich(owner,output,search_end,worker_bytes,menu,deep,result.rounds,err,retained);

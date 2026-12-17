@@ -17,6 +17,12 @@ struct automatic_widening {
   buffer<uint8_t>& saved;
   branch_report& branch;
   uint64_t adaptive{}, passes{}, saved_lower{};
+  const char *prior_state{}, *next_state{};
+  bool restored{}, checkpointed{}, skipped_state{}, compact{};
+  uint64_t start_pass{}, state_rows{}, state_work{}, rounds_saved{}, rolling_starts{};
+  uint64_t recovered{}, components{}, component_offers{}, dormant{}, lp_restored{}, exact_restored{};
+  uint64_t complements{}, triples{}, survivors_cut{}, pair_probes{}, triple_probes{}, survivors{};
+  uint64_t bank_rows{}, bank_active{}, attempts{}, branch_work{};
 };
 
 struct wide_job {

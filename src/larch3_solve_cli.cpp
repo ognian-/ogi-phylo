@@ -34,7 +34,7 @@ constexpr char usage[]{"usage: larch3 solve --source TREE_OR_DAG.pb --out NEW_DI
                        "  --donor PATH      compatible TREE or DAG for exchange (up to six)\n"
                        "  --refine          start from the supplied grammar and skip SPR\n"
                        "  --tbr-work N      cumulative K32 reconnection work (500000000)\n"
-                       "  --tbr-passes N    K32 passes (3, 0 to 64)\n"
+                       "  --tbr-passes N    K32 passes including donor probes (7, 0 to 64)\n"
                        "  Exit 0 optimal or verified, 3 verified interval, 2 error.\n"};
 
 struct options {
@@ -197,7 +197,7 @@ struct solution {
   path founder{}, witness{}, evidence{}, certificate{}, optimized{}, result{}, run{}, prior_tree{};
   const char* retained{};
   uint64_t retained_total{}, intake_ns{};
-  bool extra{}, closed_early{}, searched{}, refine{}, pilot_limited{};
+  bool extra{}, closed_early{}, searched{}, refine{}, pilot_limited{}, projection_first{};
   uint64_t start{}, deadline{}, optimization_seconds{}, optimization_ns{}, guide_sites{}, guide_work{};
   uint64_t proof_spent{}, verify_spent{}, literal{}, ua{}, lower{}, upper{};
   topology_bound_meter profile{120'000'000'000ULL};
@@ -292,6 +292,9 @@ struct solution {
           (extra && !identity(input, first)))
         return false;
       intake_ns = clock_ns() - began;
+      // The projection-first producer for large panels emits a shell
+      // certificate. Hybrid repacking cannot extend that proof format.
+      projection_first = input.leaves > 4096;
       if (input.tree) {
         retained = founder;
         retained_total = input.total;
@@ -354,7 +357,8 @@ struct solution {
     const bool near = v.lower_available && v.upper_available && v.upper_bound >= v.lower_bound &&
                       v.upper_bound - v.lower_bound <= v.upper_bound / 50 + 1;
     const auto reserve = smaller(time / 2, 1 + intake_ns / (second / 8));
-    p.seconds = smaller(time - reserve, time - time / (near ? 3 : 5));
+    const bool expensive = projection_first && !opt.prior && opt.proof.work >= 24'000'000'000ULL;
+    p.seconds = smaller(time - reserve, time - time / (expensive ? 2 : near ? 3 : 5));
     job.refine |= p.seconds < 26;
     refine = job.refine;
     optimization_seconds = p.seconds;
@@ -372,6 +376,7 @@ struct solution {
     auto q = opt.proof;
     q.source = witness;
     q.out = certificate;
+    if (projection_first) q.improve = false;
     q.work -= proof_spent;
     q.verify_work -= verify_spent;
     const auto time = left();
@@ -478,6 +483,7 @@ struct solution {
         .field("prior", bool(opt.prior))
         .field("closed_early", closed_early)
         .field("pilot_limited", pilot_limited)
+        .field("projection_first", projection_first)
         .field("optimized", searched)
         .field("refine", refine)
         .field("optimization_seconds", optimization_seconds)

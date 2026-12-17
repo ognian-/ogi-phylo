@@ -6,9 +6,16 @@
 namespace matsen::larch3 {
 
 struct certificate_improvement_report {
+  const char* diagnostic{""};
   uint64_t solves{}, pivots{}, growth{}, projections{}, shapes{}, conflicts{}, cuts{}, exchanges{},
       branch_nodes{}, branch_leaves{};
   bool branch_proved{}, limited{};
+  bool restored{}, checkpointed{}, skipped_state{};
+  uint64_t start_pass{}, passes{}, state_rows{}, state_work{}, active{}, carry{}, zero_basic{};
+  uint64_t growth_starts{}, recovered{}, components{}, component_offers{}, dormant{}, lp_restored{}, exact_restored{};
+  uint64_t incidence{}, widest{}, pair_probes{}, triple_probes{}, pairs{}, triples{}, survivors_cut{}, survivors{};
+  uint64_t network_probes{}, network_raised{}, branch_work{}, reused_splits{}, reused_leaves{};
+  uint64_t pack_n{}, pack_d{}, pack_extra{};
 };
 
 struct certificate_options {
@@ -19,6 +26,8 @@ struct certificate_options {
   // For continuation, set resume to the old receipt directory and out
   // to a fresh destination. Input files are taken from the old bundle.
   const char* resume{};
+  // Optional private search history. The verifier never reads these files.
+  const char *prior_state{}, *next_state{};
 };
 
 struct certificate_result {

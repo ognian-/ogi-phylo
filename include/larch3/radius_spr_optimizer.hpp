@@ -53,6 +53,10 @@ struct radius_spr_optimizer_options {
   // Select the transaction used for the same exactly revalidated SPR move.
   // Grammar transactions use the typed production rewrite on private MAIN.
   radius_spr_edit_mode edit_mode{radius_spr_edit_mode::splice};
+  // Optional early handoff at a FULL strict plateau after this many
+  // completed neutral pulses without a score decrease. Zero disables it.
+  // The result is a capped, checked worker endpoint, never convergence.
+  uint64_t neutral_stagnation{};
 };
 struct radius_spr_optimizer_lane {
   // Read-only source searches share the immutable current index/topology.

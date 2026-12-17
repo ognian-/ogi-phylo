@@ -6,6 +6,7 @@
 #include "larch3_plateau_exchange.hpp"
 #include "larch3_plateau_pairs.hpp"
 #include "larch3_plateau_session.hpp"
+#include "larch3_plateau_spr.hpp"
 #include <larch3/save_native.hpp>
 #include <ogi/c_string_build.hpp>
 #include <ogi/coro/deadline_stop.hpp>
@@ -34,7 +35,7 @@ constexpr char usage[]{
     "  --seed N          search seed (799403361)\n"
     "  --donor PATH      exchange a compatible tree or DAG (up to six)\n"
     "  --refine          start from the supplied grammar, skip SPR and plateau search\n"
-    "  --tbr-passes N    shared-chart K32 reconnection passes (3, 0 to 64)\n"
+    "  --tbr-passes N    K32 calls including stalled-chart donor probes (7, 0 to 64)\n"
     "  --tbr-work N      cumulative reconnection work allowance (500000000)\n"
     "  Large trees with donors use compact clade exchange and indexed path repair.\n"
     "  Exit 0 completed, 3 bounded with a checked witness, 2 error.\n"};
@@ -96,9 +97,10 @@ bool join(path& output, const char* root, const char* name, error& err) noexcept
 }
 
 bool numbered(path& output, const char* root, const char* prefix,
-              uint64_t number, const char* suffix, error& err) noexcept {
+              uint64_t number, const char* suffix, error& err, unsigned padding=0) noexcept {
   char digits[20];
-  const auto n = ogi::try_format_decimal_u64(digits, sizeof(digits), number);
+  const auto n = padding ? ogi::try_format_decimal_u64_padded(digits, sizeof(digits), number, padding)
+                         : ogi::try_format_decimal_u64(digits, sizeof(digits), number);
   if (!n) return fail(err, errc::overflow, number, "invalid pass number");
   const string_view parts[]{root, "/", prefix, {digits, *n}, suffix};
   return bool(ogi::try_build_c_string(output, sizeof(output), parts, 5)) ||
@@ -131,6 +133,7 @@ void digest(io::json_writer& j, const char* name, const ogi::sha256_digest& d) n
 struct step {
   uint64_t literal{}, proposed{}, checked{}, work{}, evaluations{}, refinements{};
   bool available{}, strict{}, admitted{}, exact{};
+  uint64_t spr_donor{}, supplied_donor{}; // One-based, zero means the chart owner.
 };
 
 struct optimizer {
@@ -143,7 +146,9 @@ struct optimizer {
   step passes[pass_limit]{};
   uint64_t count{}, opening{}, spr_seconds{}, plateau_seconds{};
   bool tree{}, bounded{}, chart_exact{};
-  bool compact{};
+  bool compact{}, deep{}, small{}, literal[plateau_options::donor_capacity]{};
+  unsigned generated{};
+  plateau_handoff handoff{};
   ogi::sha256_digest observations{}, reference{};
   plateau::exchange_result exchange{};
   plateau_detail::pair_report repair{};
@@ -189,13 +194,15 @@ struct optimizer {
     finish_search = deadline - (reserve > duration/2 ? duration/2 : reserve);
     tbr_work.deadline_ns = finish_search;
     size_t sites = original.scores.size();
-    if ((p.donor_count && tree) || (!tree && p.guide.active())) {
+    if ((tree && (!opts.refine || p.donor_count)) || (!tree && p.guide.active())) {
       graph input{};
       if (!load_joint_graph(source, input, memory, intake, err)) return false;
       sites = input.reference_sequence.size;
       // Use the plateau controller's deep-tree threshold. The compact
       // exchange projects onto a checked physical tree before chart repair.
-      compact = tree && input.nodes.size() > 12'000;
+      deep = tree && input.nodes.size() > 12'000;
+      small = input.nodes.size() < 256;
+      compact = deep && p.donor_count;
     }
     if ((p.guide.values || p.guide.sites) && (!p.guide.active() || p.guide.sites != sites))
       return fail(err, errc::invalid_graph, 0, "site priorities must match the source coordinates");
@@ -206,6 +213,7 @@ struct optimizer {
           !copy_file(p.donors[i], donors[i], err) ||
           !profile_joint_input(donors[i], source, true, memory, intake, donor, err)) return false;
       if (donor.tree && !remember(donors[i], donor.total, donor.ua)) return false;
+      literal[i] = donor.tree;
       p.donors[i] = donors[i];
     }
     return true;
@@ -223,10 +231,42 @@ struct optimizer {
   // produces any witness. Exchange whole named clades in the compact DP,
   // then price short paths on its independently assigned winning tree.
   // Both files remain available even if a later chart hits its own limit.
-  bool compact_exchange() noexcept {
+  bool compact_exchange(bool internal=false) noexcept {
     const auto& p = opts.base;
-    const char* inputs[1+plateau_options::donor_capacity]{source};
-    for (unsigned i = 0; i < p.donor_count; ++i) inputs[i+1] = p.donors[i];
+    path candidates[plateau_options::donor_capacity]{};
+    const char* inputs[1+plateau_options::donor_capacity]{internal ? best.witness : source};
+    unsigned n{};
+    if (internal) {
+      // Use distinct topology profiles selected from independently seeded
+      // worker waves even if admitting the full union ran out of chart space.
+      static_assert(plateau_options::donor_capacity > plateau::spr_donor_capacity);
+      const auto append = [&]() noexcept {
+        uint8_t x[8192], y[8192];
+        for (unsigned i = 0; i <= n; ++i) {
+          if (clock_ns() >= finish_search) return true;
+          bool same{};
+          if (io::compare_regular_files(inputs[i], candidates[n], {x, sizeof(x)}, {y, sizeof(y)},
+                                        512*mib, same))
+            return fail(err, errc::io, 0, "could not compare checked SPR donors");
+          if (same) return true;
+        }
+        inputs[n+1] = candidates[n];
+        ++n;
+        return true;
+      };
+      for (unsigned i = 0; i < handoff.donors && i < plateau::spr_donor_capacity; ++i) {
+        if (!numbered(candidates[n], root, "search/spr-donor-", i, ".pb", err, 6) ||
+            !append()) return false;
+      }
+      if (handoff.leader_saved && !n &&
+          (!join(candidates[n], root, "search/spr-leader.pb", err) || !append())) return false;
+      if (!n && !handoff.leader_saved) return true;
+      generated = n;
+      compact = true;
+    } else {
+      n = p.donor_count;
+      for (unsigned i = 0; i < n; ++i) inputs[i+1] = p.donors[i];
+    }
     path combined{}, improved{};
     if (!join(combined, root, "exchange.pb", err) || !join(improved, root, "repair.pb", err)) return false;
     ogi::deadline_stop timer{};
@@ -234,20 +274,26 @@ struct optimizer {
       return fail(err, errc::resource_limit, 0, "could not start exchange deadline");
     const plateau::exchange_limits limits{.memory_bytes=bytes, .deadline_ns=finish_search,
                                            .cancellation=timer.token()};
-    if (!plateau::exchange(inputs, p.donor_count+1, combined, limits, exchange, err)) {
-      if (err.code != errc::resource_limit) return false;
+    if (!n) {
+      // The leader may itself be the final checked tree. Skip the duplicate
+      // exchange, leaving more of the window for indexed repair.
+      exchange.stop = "no_distinct_donor";
+    } else if (!plateau::exchange(inputs, n+1, combined, limits, exchange, err)) {
+      if (err.code != errc::resource_limit && !(internal && err.code == errc::unsupported))
+        return false;
       err = {};
       bounded = true;
       stop = "exchange_limit";
       return true;
     }
-    if (!exchange.verified)
+    if (n && !exchange.verified)
       return fail(err, errc::invalid_graph, 0, "clade exchange produced no verified literal");
-    if (!remember(combined, exchange.total, exchange.ua)) return false;
+    if (n && !remember(combined, exchange.total, exchange.ua)) return false;
     const auto part = (bytes-4*mib)/4;
     memory_budget original{part}, scratch{part}, staging{part}, output{part}, writer{4*mib};
     graph basis{}, candidate{};
-    if (!load_joint_graph(combined, basis, original, intake, err)) return limited("repair_intake");
+    if (!load_joint_graph(n ? combined : best.witness, basis, original, intake, err))
+      return limited("repair_intake");
     const plateau_detail::pair_policy policy{
       .deep=true, .rung=3, .search_work=p.path_work, .publication_work=600'000'000'000,
       .deadline_ns=finish_search, .replacement=true, .repair_only=true,
@@ -297,10 +343,12 @@ struct optimizer {
     // fewer than 26 whole seconds remain, only the enrichment menu fits.
     const auto left = (finish_search-now)/second;
     const auto reserve = (left > 26 ? left-26 : 0) / 3;
-    p.seconds = left - (reserve > 15 ? 15 : reserve);
+    const uint64_t cap = deep && !compact ? 100 : !small && opts.tbr_passes > 3 ? 32 : 25;
+    p.seconds = left - (reserve > cap ? cap : reserve);
     if (opts.automatic_spr) {
-      const auto seconds = opts.base.seconds;
-      p.spr_seconds = seconds <= 360 ? 60 : seconds >= 900 ? 300 : 60 + (seconds-360)*4/9;
+      const auto seconds = p.seconds*3/4;
+      const uint64_t maximum = deep ? 840 : 480;
+      p.spr_seconds = seconds < 60 ? 60 : seconds > maximum ? maximum : seconds;
     }
     if (p.seconds < 26) {
       p.spr_seconds = 0;
@@ -312,7 +360,13 @@ struct optimizer {
     plateau_seconds = p.seconds;
     p.out = dir;
     p.outcome = &plateau;
+    p.clade_exchange = true;
+    p.handoff = &handoff;
+    if (opts.tbr_passes >= 2) handoff.allowance = opts.tbr_work/3;
     const int code = optimize_plateau(p, {}, diagnostics);
+    if (handoff.work > tbr_work.limit)
+      return fail(err, errc::overflow, 0, "handoff exceeded reconnection allowance");
+    tbr_work.used = handoff.work;
     if ((code != 0 && code != 3) || !plateau.checked) {
       fail(err, plateau.resource_stop ? errc::resource_limit : errc::invalid_graph, 0,
            "plateau search did not return a checked tree");
@@ -340,7 +394,7 @@ struct optimizer {
     }
     // Preserve all physical productions of a settled SPR grammar. If the
     // chart stopped pending, its checked tree is still an admissible basis.
-    if (plateau.checked && tree) {
+    if (plateau.checked && tree && (!compact || opts.base.donor_count)) {
       if (plateau.exact) {
         if (!join(search_source, root, "search/source.pb", err)) return false;
         config.source = search_source;
@@ -359,8 +413,30 @@ struct optimizer {
     if (!snap.exact || !best.checked || snap.total != best.total) return limited("exchange_pending");
     chart_exact = true;
     opening = snap.total;
-    for (uint64_t pass = 0; pass < opts.tbr_passes; ++pass) {
-      path offered{};
+    uint64_t generated_cursor{};
+    unsigned supplied_cursor{};
+    bool stalled{};
+    for (uint64_t pass = 0; pass + uint64_t(handoff.attempted) < opts.tbr_passes; ++pass) {
+      path offered{}, donor_path{};
+      const char* basis = best.witness;
+      uint64_t spr{}, supplied{};
+      // Equal chart prices can hide different sets of legal reconnections.
+      // Probe each retained literal at most once after a stall. A successful
+      // donor returns control to the newly priced chart on the next call.
+      if (stalled) {
+        if (small && pass + uint64_t(handoff.attempted) >= 3) break;
+        if (generated_cursor < handoff.donors) {
+          if (!numbered(donor_path, root, "search/spr-donor-", generated_cursor, ".pb", err, 6))
+            return false;
+          basis = donor_path;
+          spr = ++generated_cursor;
+        } else {
+          while (supplied_cursor < opts.base.donor_count && !literal[supplied_cursor]) ++supplied_cursor;
+          if (supplied_cursor == opts.base.donor_count) break;
+          basis = donors[supplied_cursor];
+          supplied = ++supplied_cursor;
+        }
+      }
       if (!numbered(offered, root, "offer-", pass+1, ".pb", err) ||
           !numbered(folder, root, "chart-", pass+1, "", err)) return false;
       tbr::report r{};
@@ -370,18 +446,20 @@ struct optimizer {
         const auto held = session.reserved_bytes();
         if (held >= bytes || bytes-held < 64*mib) return limited("tbr_memory");
         memory_budget scratch{bytes-held-32*mib};
-        if (!tbr::propose(best.witness, offered, width, true, r, scratch, tbr_work, err)) {
+        if (!tbr::propose(basis, offered, width, true, r, scratch, tbr_work, err)) {
           if (tbr_work.stop == topology_bound_stop::none && err.code != errc::resource_limit)
             return false;
           return limited("tbr_limit");
         }
       }
-      if (r.literal != best.total)
+      if (!stalled && r.literal != best.total)
         return fail(err, errc::invalid_graph, pass, "reconnection lost the chart price");
       auto& s = passes[count++];
       s = {r.literal, r.best, best.total, tbr_work.used-before, r.evaluated, r.refinements,
-           r.available, r.available && r.best < r.literal, false, true};
-      if (!s.strict) break;
+           r.available, r.available && r.best < r.literal && r.best < best.total, false, true,
+           spr, supplied};
+      stalled = !s.strict;
+      if (stalled) continue;
       // Only a checked whole donor can enter the chart. Retain the checked
       // tree even if settlement of a larger grammar exhausts its allowance.
       chart_exact = false;
@@ -449,6 +527,18 @@ struct optimizer {
       .field("tbr_work", opts.tbr_work).end().field("plateau_ran", plateau.checked);
     if (plateau.checked) j.field("plateau_total", plateau.total).field("plateau_stop", plateau.stop)
       .field("plateau_qualified", plateau.qualified);
+    if (!opts.refine) {
+      const auto& h = handoff;
+      j.key("leader").object().field("saved",h.leader_saved).field("total",h.leader_total)
+        .field("actual_UA",h.leader_ua).field("full_passes",h.leader_passes)
+        .field("drift",h.leader_drift).field("escapes",h.leader_escapes)
+        .field("stalls",h.leader_stalls).field("scout_stalls",h.scout_stalls)
+        .field("flat_waves",h.flat_waves).end()
+        .key("handoff").object().field("donors",h.donors).field("generated",generated)
+        .field("attempted",h.attempted).field("capped",h.capped).field("strict",h.strict)
+        .field("opening",h.opening).field("proposed",h.proposed).field("checked",h.checked)
+        .field("work",h.work).field("evaluations",h.evaluated).end();
+    }
     if (compact) {
       j.key("compact_exchange").object().field("stop", exchange.stop).field("verified", exchange.verified)
         .field("work", exchange.work).field("products", exchange.products);
@@ -469,7 +559,8 @@ struct optimizer {
       j.object().field("literal", s.literal).field("available", s.available)
         .field("proposed", s.proposed).field("strict", s.strict).field("admitted", s.admitted)
         .field("checked", s.checked).field("exact", s.exact).field("work", s.work)
-        .field("evaluations", s.evaluations).field("refinements", s.refinements).end();
+        .field("evaluations", s.evaluations).field("refinements", s.refinements)
+        .field("spr_donor", s.spr_donor).field("supplied_donor", s.supplied_donor).end();
     }
     j.end().end();
     if (!j.finish_line(false) || file.finish() || file.publish_no_replace())
@@ -484,6 +575,7 @@ int production_optimize(const production_optimize_options& options, plateau_outc
   optimizer run{options};
   if (!run.initialize() || (run.compact && !run.compact_exchange()) ||
       (!options.refine && !run.plateau_stage(diagnostics)) ||
+      (run.deep && !run.compact && run.plateau.checked && !run.compact_exchange(true)) ||
       !run.polish() || !run.publish()) {
     result = {.resource_stop=run.err.code == errc::resource_limit};
     return diagnostic(diagnostics, *run.err.message ? run.err.message : "no checked publication");

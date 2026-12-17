@@ -42,7 +42,7 @@ bool improve_certificate(const certificate_options& staged, const topology_recei
   if (verified.status != topology_receipt_status::verified || !verified.lower_available)
     return fail(err, errc::malformed, 0, "missing verified starting bound");
   if (verified.globally_optimal || staged.plan || !staged.improve ||
-      (verified.proof_version != 2 && verified.proof_version != 3 && verified.proof_version != 5))
+      (verified.proof_version != 2 && verified.proof_version != 3 && verified.proof_version != 5 && verified.proof_version != 6))
     return true;
   if (!work.take(0)) return false;
 
@@ -64,6 +64,8 @@ bool improve_certificate(const certificate_options& staged, const topology_recei
     topology_receipt_verification prior{};
     branch_report branch{memory};
     automatic_widening automatic{saved, branch};
+    automatic.prior_state = staged.prior_state;
+    automatic.next_state = staged.next_state;
     wide_job job{memory};
     job.automatic = &automatic;
     job.carry = true;
@@ -88,6 +90,39 @@ bool improve_certificate(const certificate_options& staged, const topology_recei
     report.conflicts = job.conflict_pairs + job.conflict_triangles;
     report.cuts = job.cuts;
     report.exchanges = job.exchange_kept;
+    report.restored = automatic.restored;
+    report.checkpointed = automatic.checkpointed;
+    report.skipped_state = automatic.skipped_state;
+    report.start_pass = automatic.start_pass;
+    report.passes = automatic.passes;
+    report.state_rows = automatic.state_rows;
+    report.state_work = automatic.state_work;
+    report.active = automatic.bank_active;
+    report.carry = job.carry_restores;
+    report.zero_basic = job.carry_zero;
+    report.growth_starts = job.growth_starts;
+    report.recovered = automatic.recovered;
+    report.components = automatic.components;
+    report.component_offers = automatic.component_offers;
+    report.dormant = automatic.dormant;
+    report.lp_restored = automatic.lp_restored;
+    report.exact_restored = automatic.exact_restored;
+    report.incidence = job.added;
+    report.widest = job.widest;
+    report.pair_probes = automatic.pair_probes;
+    report.triple_probes = automatic.triple_probes;
+    report.pairs = automatic.complements;
+    report.triples = automatic.triples;
+    report.survivors_cut = automatic.survivors_cut;
+    report.survivors = automatic.survivors;
+    report.network_probes = job.network_probes;
+    report.network_raised = job.network_raised;
+    report.pack_n = job.pack_n;
+    report.pack_d = job.pack_d;
+    report.pack_extra = job.pack_extra;
+    report.branch_work = automatic.branch_work;
+    report.reused_splits = branch.reused_splits;
+    report.reused_leaves = branch.reused_leaves;
     report.branch_nodes = branch.nodes;
     report.branch_leaves = branch.leaves;
     report.branch_proved = branch.proved;

@@ -354,6 +354,9 @@ target_sources(ogi_larch3 PRIVATE src/larch3_score_histogram.cpp)
     src/larch3_topology_certify_grammar.cpp src/larch3_topology_certify_response.cpp
     src/topology_certify_hybrid.cpp
     src/topology_certify_wide.cpp
+    src/topology_certify_recover.cpp
+    src/topology_certify_discovery_state.cpp
+    src/topology_certify_complement_search.cpp
     src/topology_certify_projection_search.cpp src/topology_certify_branch.cpp
     src/topology_certify_shape_search.cpp
     src/topology_certify_conflicts.cpp

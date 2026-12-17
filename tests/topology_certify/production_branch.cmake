@@ -98,3 +98,20 @@ call(2 verify --source star.pb --proof incomplete.txt)
 string(REGEX REPLACE " kind=leaf d=[0-9]+" " kind=leaf d=9000000000000" weakened "${proof}")
 file(WRITE "${TEST_DIR}/weakened.txt" "${weakened}")
 call(2 verify --source star.pb --proof weakened.txt)
+
+# A split proof is also a legal starting point. Its old leaves prove
+# only the old bound. Any later increase needs an independent new proof.
+execute_process(COMMAND "${LARCH3}" certify --resume certificate --out resumed
+  --work 300000000 --seconds 45 WORKING_DIRECTORY "${TEST_DIR}"
+  RESULT_VARIABLE rc OUTPUT_VARIABLE resumed TIMEOUT 60)
+if(NOT rc MATCHES "^(0|3)$")
+  message(FATAL_ERROR "v6 resume failed\n${resumed}")
+endif()
+string(JSON restored GET "${resumed}" discovery restored)
+string(JSON lower GET "${resumed}" lower_bound)
+execute_process(COMMAND "${LARCH3}" verify --certificate resumed
+  WORKING_DIRECTORY "${TEST_DIR}" RESULT_VARIABLE checked OUTPUT_VARIABLE actual TIMEOUT 60)
+string(JSON verified GET "${actual}" lower_bound)
+if(NOT restored OR lower LESS 62 OR NOT checked EQUAL 0 OR NOT verified EQUAL lower)
+  message(FATAL_ERROR "v6 continuation lost its bank or interval\n${resumed}\n${actual}")
+endif()

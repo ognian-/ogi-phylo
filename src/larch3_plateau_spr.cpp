@@ -180,6 +180,8 @@ struct worker_job {
   ogi::stop_source stop{};
   ogi::thread thread{};
   bool done{},checked{},invalid_receipt{},donor{};
+  bool lead{};
+  uint64_t patience{};
   error problem{};
   radius_spr_optimizer_report report{};
   memory_budget profile_memory{16*mib};
@@ -219,7 +221,7 @@ struct worker_job {
         .new_graft_tail=true,.include_ancestors=true,.normalize_zero_edges=true,
         .neutral_pulses=1000,.neutral_steps=2000,.neutral_pairs=10000000000,.neutral_seed=seed,
         .max_radius=max_radius,.wide_regions=true,.neutral_cohort_reuse=true,
-        .edit_mode=radius_spr_edit_mode::grammar}};
+        .edit_mode=radius_spr_edit_mode::grammar,.neutral_stagnation=patience}};
     resident_spr_checkpoint_report receipt{};
     const bool success=private_workspace.spr_checkpoint("optimized",input_handle,plan,output_handle,receipt,problem);
     report=receipt.optimizer;
@@ -411,6 +413,10 @@ class spr_controller {
     if(!configure_slot(job.slot,err))return false;
     job.input=&artifacts_.entries[lanes_[lane].current];job.output=&artifacts_.entries[job.slot];
     job.donor=options_.donor_paths!=nullptr;
+    job.lead=lead;
+    // Let a successful chain of neutral escapes continue, but return the
+    // remaining lease to the owner after a run of unproductive descents.
+    if(options_.leader_path)job.patience=lead?12:3;
     job.memory=memory;job.seed=seed;job.radius=radius;job.scan_ns=lease-tail;
     job.started_ns=clock_ns();job.deadline_ns=job.started_ns+lease;
     job.width=job.requested_width=width;job.input_generation=owner_.generation();
@@ -515,6 +521,9 @@ class spr_controller {
         report_.completed_drift+=checked&&native.neutral_pulses_completed;
         flat&=checked&&flat_pass&&native.score==anchor_total&&native.effective_radius>=max_radius;
         drift|=checked&&native.neutral_pulses_completed;
+        const bool stalled=job.patience&&native.stop==radius_spr_optimizer_stop::neutral_pulse_limit&&
+                           native.neutral_pulses_completed<1000;
+        if(checked&&stalled)++(job.lead?report_.leader_stalls:report_.scout_stalls);
         if(options_.ledger){
           ogi::io::json_writer json{options_.ledger};
           json.object().field("event","spr-worker").field("lane",lanes_[i].logical_id)
@@ -526,8 +535,12 @@ class spr_controller {
             .field("checked",unsigned(checked)).field("capped",unsigned(capped))
             .field("censored",unsigned(censored)).field("native_stop",unsigned(native.stop))
             .field("full_passes",native.full_passes).field("drift_started",native.neutral_pulses_started)
-            .field("drift_completed",native.neutral_pulses_completed)
-            .field("problem",unsigned(job.problem.code)).field("wall_ns",job.done_ns-job.started_ns).end();
+            .field("drift_completed",native.neutral_pulses_completed);
+          if(options_.leader_path)json.field("leader",job.lead).field("scan_ns",job.scan_ns)
+            .field("neutral_stagnation",job.patience).field("stalled",stalled)
+            .field("neutral_escapes",native.neutral_escapes).field("neutral_commits",native.neutral_commits)
+            .field("pairs_considered",native.pairs_considered).field("strict_gains",native.strict_improvements);
+          json.field("problem",unsigned(job.problem.code)).field("wall_ns",job.done_ns-job.started_ns).end();
           if(!json.finish_line(false)&&result)
             result=fail(err,errc::io,i,"write plateau SPR worker ledger failed");
         }
@@ -579,7 +592,7 @@ class spr_controller {
     const auto worker_memory=options_.worker_bytes-cache_.limit();
     lanes_[0].current=anchor_;
     const auto available=lease_available(margin(1));
-    const auto fraction=options_.deep?84u:60u;
+    const auto fraction=options_.deep||(options_.leader_path&&available>=90*second)?84u:60u;
     const auto lead=smaller((options_.deep?728u:428u)*second,available/100*fraction);
     if(lead>=4*second){
       worker_job jobs[max_lanes];
@@ -587,6 +600,18 @@ class spr_controller {
           worker_width(options_.threads,worker_memory),true,err))return false;
       bool flat{},drift{};
       if(!collect(jobs,artifacts_.entries[anchor_].total,flat,drift,err))return false;
+      const auto& job=jobs[0];
+      if(options_.leader_path&&job.output&&job.output->ready){
+        // The worker slot is evictable once another wave wins. Preserve
+        // this checked literal even if subsequent grammar admissions tie.
+        if(!save_endpoint(*job.output,options_.leader_path,err))return false;
+        report_.leader_saved=true;
+        report_.leader_total=job.output->total;
+        report_.leader_ua=job.output->ua;
+        report_.leader_passes=job.report.full_passes;
+        report_.leader_drift=job.report.neutral_pulses_completed;
+        report_.leader_escapes=job.report.neutral_escapes;
+      }
     }
     const auto shared_radius=options_.deep?lanes_[0].radius:first_radius;
     uint64_t confirmed_generation=__UINT64_MAX__;
@@ -609,9 +634,15 @@ class spr_controller {
         }
       }
       const auto issue_error=err;
+      const auto previous_stalls=report_.scout_stalls;
       bool flat{},drift{};
       if(!collect(jobs,anchor_total,flat,drift,err))return false;
       if(!scheduled){err=issue_error;return false;}
+      if(options_.leader_path&&report_.scout_stalls-previous_stalls==lane_count_){
+        if(!advance(options_.deadline_ns,err))break;
+        if(owner_.exact_total()<anchor_total)report_.flat_waves=0;
+        else if(++report_.flat_waves>=2){report_.reason="spr_stagnation";break;}
+      }else report_.flat_waves=0;
       if(flat&&drift&&advance(options_.deadline_ns,err)&&owner_.generation()==generation){
         confirmed_generation=generation;break;
       }
@@ -637,13 +668,7 @@ class spr_controller {
     return true;
   }
 
-  bool preserve_best(error& err) noexcept {
-    if(best_worker_==no_slot)return true;
-    const auto& best=artifacts_.entries[best_worker_];
-    report_.best_worker_total=best.total;report_.best_worker_ua=best.ua;
-    report_.unadmitted_witness=!owner_.exact()||best.total<owner_.exact_total();
-    const auto* path=options_.unadmitted_witness_path;
-    if(!report_.unadmitted_witness||!path)return true;
+  static bool save_endpoint(const artifact& best,const char* path,error& err) noexcept {
     char temporary[4096];
     const ogi::string_view path_parts[]{path,".XXXXXX"};
     if(!ogi::try_build_c_string(temporary,sizeof(temporary),path_parts,2))
@@ -652,25 +677,39 @@ class spr_controller {
     ogi::io::prepared_output output{};
     if(output.copy_temporary_from_path(path,temporary,best.path,best.bytes,{scratch,sizeof(scratch)},0600)||
        output.publish_no_replace())
-      return fail(err,errc::io,0,"could not publish checked unadmitted SPR endpoint");
+      return fail(err,errc::io,0,"could not publish checked SPR endpoint");
+    return true;
+  }
+  bool preserve_best(error& err) noexcept {
+    if(best_worker_==no_slot)return true;
+    const auto& best=artifacts_.entries[best_worker_];
+    report_.best_worker_total=best.total;report_.best_worker_ua=best.ua;
+    report_.unadmitted_witness=!owner_.exact()||best.total<owner_.exact_total();
+    const auto* path=options_.unadmitted_witness_path;
+    if(!report_.unadmitted_witness||!path)return true;
+    if(!save_endpoint(best,path,err))return false;
     report_.unadmitted_published=true;
     return true;
   }
 
   bool preserve_donors(error& err) noexcept {
-    if(!options_.donor_paths||!owner_.exact()||anchor_==no_slot)return true;
+    if(!options_.donor_paths||anchor_==no_slot)return true;
+    // A large exchange can exhaust the owner's chart. Distances can
+    // still be measured against the independently checked best worker.
+    const bool fallback=!owner_.exact();
+    if(fallback&&(!options_.leader_path||best_worker_==no_slot))return true;
     // Export only checked endpoints. Distances are measured to the closest
     // representative already selected, starting with the last exact anchor.
     constexpr uint64_t max_distance_work=40'000'000,max_bytes=128*mib;
     uint64_t work{},nearest[artifact_count]{};
     bool skip[artifact_count]{};
-    const auto exact=owner_.exact_total();
-    const topology_profile* reference=&artifacts_.entries[anchor_].profile;
+    const auto exact=fallback?artifacts_.entries[best_worker_].total:owner_.exact_total();
+    const topology_profile* reference=&artifacts_.entries[fallback?best_worker_:anchor_].profile;
     // The final settlement may have advanced the owner after the last
     // worker wave. Avoid spending a slot on the new incumbent itself.
     memory_budget memory{32*mib};
     topology_profile handoff{};
-    if(owner_.generation()!=anchor_generation_){
+    if(!fallback&&owner_.generation()!=anchor_generation_){
       plateau_tree current{};
       if(!remaining(options_.handoff_deadline_ns)||options_.cancellation.stop_requested()||
          !owner_.checked_tree(current)||current.total!=exact){

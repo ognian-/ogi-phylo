@@ -15,13 +15,25 @@ struct branch_report {
   buffer<uint8_t> candidate;
   // An exact integer assignment of this relaxation, never a physical tree.
   buffer<uint32_t> survivor;
-  explicit branch_report(memory_budget& m) noexcept : candidate{m, true}, survivor{m, true} {}
+  // Optional borrowed, untrusted preorder prefix for the next call.
+  // Only fresh LP solves count against nodes_limit. Rechecking old
+  // nodes costs work too. The borrowed view is cleared after the call.
+  const uint8_t* prior{};
+  size_t prior_size{};
+  bool save_checkpoint{};
+  uint64_t reused_splits{}, reused_leaves{}, ignored_history{};
+  buffer<uint8_t> checkpoint;
+  explicit branch_report(memory_budget& m) noexcept
+      : candidate{m, true}, survivor{m, true}, checkpoint{m, true} {}
 };
 
 // The target includes bank.base. With proved set, plan excludes every
 // integer assignment costing <= target. Premises must be replayed separately.
+// When cuts follow the primitives, pass the primitive count so that
+// restoring after append can translate the old cut ordinals.
 bool branch_boxes(const hybrid_bank&, topology_weight_slate_view, uint64_t target, memory_budget&,
-                  topology_bound_meter&, split_plan&, branch_report&, error&) noexcept;
+                  topology_bound_meter&, split_plan&, branch_report&, error&,
+                  size_t primitives = SIZE_MAX) noexcept;
 
 bool branch_hybrid(const frame&, const claim&, const wide_recipe&, const hybrid_bank&, uint64_t target,
                    memory_budget&, topology_bound_meter&, branch_report&, error&) noexcept;
