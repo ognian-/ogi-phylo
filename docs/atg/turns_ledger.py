@@ -21,6 +21,7 @@ class Baseline(NamedTuple):
     receipts: str
     table: str
     owners: int
+    challenger_install: str = "install"
 
 
 ORIGINAL = Baseline(
@@ -132,6 +133,14 @@ def run(study, out, jobs, extra, reuse, baseline=ORIGINAL):
     )
     old = {r["owner"]: r for r in roster}
     require(len(old) == baseline.owners, "duplicate owner")
+    # A new primitive can require a newer verifier. Preserve the prior
+    # binary and byte-for-byte historical billing, pin both installations.
+    read(binary, pin)
+    if extra and baseline.challenger_install != "install":
+        binary = study / "release" / baseline.challenger_install / "bin/larch3"
+        challenger_pin = sha(binary.read_bytes())
+    else:
+        challenger_pin = pin
     folders = [(study / key).resolve() for key in extra]
     require(
         all(p.is_relative_to(study) and p != study for p in folders),
@@ -196,9 +205,10 @@ def run(study, out, jobs, extra, reuse, baseline=ORIGINAL):
         (out / "packing/selection.json").write_bytes(
             encode({"owner": top["owner"], "charge": str(charge(top))})
         )
-    read(binary, pin)
+    read(binary, challenger_pin)
     return {
         "binary": pin,
+        **({"challenger": challenger_pin} if challenger_pin != pin else {}),
         "prior": baseline.intervals,
         "old_receipts": baseline.receipts,
         "extra": extra,

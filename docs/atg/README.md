@@ -3,6 +3,10 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**Forecasting improvements and offering trees** · [Results and next experiments](horizons_results.md) · [Native horizon model](horizons_native.md) · [Paid controls](horizons_panel.md) · [Forecasts](horizons_value.md) · [Native review](horizons_dispatch.md) · [Temporal joins](horizons_race.md) · [Independent replication and grafts](horizons_guard.md)
+
+**d10 at 628–629 after excluding distance four** · [d1–d10 register](horizons_intervals.tsv) · [Native path rows](horizons_native_paths.md) · [Production](horizons_paths.md) · [Branch bounds](horizons_branch.md) · [Class proofs](horizons_growth.md) · [Tree reconstruction and structural screens](horizons_signal.md) · [Portable distance proof](../../../ogi-phylo-results/atg-horizons.MyeWrJQf/release/larch3-d10-packed.tar.gz)
+
 **When the better position changes** · [Results and next experiments](reversals_results.md) · [Native review and admission](reversals_steer.md) · [Two horizons](reversals_panel.md) · [Temporal spectrum](reversals_race.md) · [Compact v2 proofs](reversals_compact.md) · [Fresh replication](reversals_retry.md)
 
 **d10 at 628–629 after excluding distance three** · [d1–d10 register](reversals_intervals.tsv) · [Native proof](../../../ogi-phylo-results/atg-reversals.kWiz1OWq/release/larch3-d10-628-e4.tar.gz) · [Distance and path package](../../../ogi-phylo-results/atg-reversals.kWiz1OWq/release/larch3-d10-paths.tar.gz) · [Exhaustive enumeration](reversals_branch.md) · [Forced paths](reversals_dual.md) · [Disjunctions](reversals_growth.md) · [Physical distance](reversals_signal.md)
