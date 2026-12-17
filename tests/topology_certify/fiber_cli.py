@@ -90,7 +90,8 @@ def check(binary, folder, tips, supports, bonus, divisor=1):
         tree = header.replace(tag, leaf + tag)
         result = replay(binary, folder, "tree", tree)
         require(
-            result["proof_version"] == 6 and result["lower_bound"] == value["lower_bound"],
+            result["proof_version"] == 6
+            and result["lower_bound"] == value["lower_bound"],
             result,
         )
         replay(

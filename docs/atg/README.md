@@ -3,6 +3,10 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**d10 at 628–629 after excluding 861 assignments** · [Phase results and next experiments](stitches_results.md) · [d1–d10 register](stitches_intervals.tsv) · [d10 proof with finite cover](../../../ogi-phylo-results/atg-stitches.OhN7cZKH/release/larch3-d10-628-cover.tar.gz) · [Local enumeration](stitches_branch.md) · [Shared splits](stitches_triple.md) · [Hidden genotypes](stitches_growth.md) · [Adaptive pairs](stitches_dual.md)
+
+**Paying for future choices** · [Two-step search and coherent grammar](stitches_signal.md) · [Metered openings](stitches_rights.md) · [Terminal verification](stitches_panel.md) · [Paid temporal forecasting](stitches_race.md)
+
 **Native two-sided reconnection and the last d10 gap** · [Results and next experiments](repairs_results.md) · [d1–d10 register](repairs_intervals.tsv) · [New d10 proof](../../../ogi-phylo-results/atg-repairs.F9LZ0XcE/release/larch3-d10-628-centers.tar.gz) · [Surviving assignments](repairs_branch.md) · [Cycles and projection edits](repairs_growth.md) · [Disjoint repetitions](repairs_triple.md) · [Branch forecasting](repairs_dual.md)
 
 **When does early repair pay?** · [Reconnections and targeted search](repairs_signal.md) · [Shared chart and endpoint labels](repairs_rights.md) · [Proof timing](repairs_panel.md) · [Longer-horizon forecasts](repairs_race.md)

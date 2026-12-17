@@ -168,7 +168,9 @@ def projection_hidden(obs, ref, weights, rows, terms, debit):
     whole, count = components(())
     cuts = [(level, *components(level)) for level in levels if level]
     if not hidden:
-        require(count > 1 or sum(n - 1 for _, _, n in cuts) >= need, "excess hidden bonus")
+        require(
+            count > 1 or sum(n - 1 for _, _, n in cuts) >= need, "excess hidden bonus"
+        )
     else:
         require(count > 1, "connected observations")
         # A connecting word must neighbor every component. Intersect
