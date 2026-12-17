@@ -161,6 +161,7 @@ add_library(larch3_core STATIC
   src/topology_certify_weighted.cpp
   src/topology_certify_weighted_congruence.cpp
   src/topology_certify_cycle.cpp
+  src/topology_certify_paths.cpp
   src/topology_certify_hidden.cpp
   src/topology_certify_attachment.cpp
   src/topology_certify_weighted_plan.cpp
@@ -418,6 +419,12 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_CursorCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/cursor_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_CursorCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_HorizonCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/horizon_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_HorizonCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_PathPackingCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/path_packing_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_PathPackingCLI PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_PairCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/pair_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_PairCLI PROPERTIES TIMEOUT 120)

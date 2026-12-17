@@ -666,6 +666,66 @@ last paid measurements. A partial slice triggers the same cheaper-price
 fallback at review. Search records include `cursor_reassessed` so replay
 can verify the timing separately from the forecast.
 
+#### Estimate remaining gains and stop early
+
+Use `--cursor-horizon TOKEN` with two cursors, `--slice-jobs 2` and
+3–16 rounds. Choose only one of `--cursor-horizon`, `--cursor-model`,
+`--cursor-policy` and `--cursor-plan`. After the first two slices, the
+controller estimates how much each position can improve the latest
+committed grammar score over the remaining jobs. The higher expected gain
+wins. Ties favor the cheaper local tree and then position 0. Use
+`--cursor-review N` to repeat the decision on the schedule above.
+
+An optional `--cursor-stop N` ends cursor search when **both** expected
+gains are at most N millionths of a parsimony point. N is an integer from
+0 through 10¹⁸. Omitting the flag disables voluntary stopping. A missing
+commit or an incomplete two-job slice at either position forces a local
+price race and disables stopping for that decision. Early stopping leaves
+the winner and configured final proof attempts in place. It makes no
+claim about optimality or exhaustion of the search space.
+
+For example, with a fitted token stored in `model.txt`, run
+
+```sh
+build/larch3 joint --source first.pb --donor second.pb --shared-grammar \
+  --cursor first.pb --cursor second.pb --out horizon --unguided \
+  --rounds 8 --slice-jobs 2 --cursor-horizon "$(cat model.txt)" \
+  --cursor-review 3 --cursor-stop 1000000
+```
+
+The token starts with `v1,` followed by 216 comma-separated signed
+decimal integers, each with absolute value at most one billion. Its
+maximum length is 2,594 bytes. Supply four groups in the order 2, 4, 6
+and 12 remaining jobs. Each group contains 27 probability weights then
+27 conditional gain weights. Larch3 uses the largest group horizon at
+most twice the remaining rounds. For the example above the first
+decision uses 12 jobs and the second uses 6. Work and time limits
+can shorten the actual run.
+
+Each group scores both positions using the following ordered features.
+Clip each feature to ±1,000,000 after computing differences.
+
+1. A constant 1 and the position index (0 or 1).
+2. Latest committed TOTAL, then each local score minus that TOTAL, own
+   position first.
+3. Ages of the two positions, own first, in complete slices since each
+   last ran. After the opening probes the ages of positions 0 and 1 are
+   1 and 0.
+4. The most recent slice at this position, followed by the other
+   position's most recent slice. For each slice give all five fields of
+   job one, then all five of job two. In order these are local reduction,
+   `repair_strict`, `repair_open`, `repair_quotes` and `debit`.
+   An absent field contributes zero.
+
+Clamp the probability dot product to [0, 1,000,000] and the conditional
+gain dot product to at least zero. Multiply, divide by 1,000,000 and
+round down. The main ledger records both products as `return0` and
+`return1` in each `cursor-decision`, alongside their inputs and the
+decision to continue or stop. The replay helper reconstructs the
+predictions from the paid slices and prior commit. Inspect
+`cursor_stopped` and `cursor_decisions` in `RESULT.json` even if a
+subsequent proof closes the gap.
+
 ### Choose a portfolio of grammar branches
 
 Use a supplied forecast to decide which branches to run and when to
@@ -1956,6 +2016,34 @@ must exclude cost B or less. Incomplete trees, overflow and resource
 stops give no new bound. The experimental producer lives in
 [`docs/atg/bundles_integer.py`](docs/atg/bundles_integer.py).
 Widening still takes version 5 input.
+
+### Pack paths under tight projections
+
+Versions 5 and 6 also accept `kind=p` hybrid rows. Set `index` to the
+one-based site to charge. The comma-separated `terms` field has three
+parts in order.
+
+1. List the required supports in strictly increasing order of the pairs.
+   Use `0:r` for zero-based weight row r (an integral unit projection)
+   and `1:s` for a one-based singleton site s.
+2. List the paths as `(2+u):v`, writing the computed decimal integers.
+   Terminal 0 is the fixed reference and terminal i+1 is the named
+   observation of rank i. All endpoints must be distinct. Each pair
+   must differ at the charged site.
+3. Optionally add one `0:mask` for each support in order. A nonzero
+   decimal mask identifies the paths that depend on the support. Bit
+   zero means the first path. This form accepts at most 64 paths.
+   Without masks every path can use every listed support.
+
+For example, `terms=1:1,1:2,2:5,4:6,5:7,6:8,0:5,0:3` names two
+singleton supports, four paths and two masks. A tight support forces
+the path between equal terminal words to carry their word throughout.
+For each path pair, replay reconstructs chains of constant paths that
+separate them using only the supports assigned to either path. If one
+support has positive integer slack, its marked paths can be dropped.
+Replay computes the resulting inequality, including its slack charges,
+before any integer cut or leaf payment. An unused row supplies no
+increase in the reported lower bound.
 
 ## License
 

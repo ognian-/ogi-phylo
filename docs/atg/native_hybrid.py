@@ -21,6 +21,8 @@ def proposals(terms):
     """Emit primitives before cuts and reuse each ordinal across all cuts.
 
     A q index is [zero_based_tip_ranks, [[one_based_site, factor], ...]].
+    A p index is [one_based_site, weight_ids, singleton_sites, paths, masks].
+    Path terminal zero is the reference. Omit masks with an empty list.
     Preserve the supplied order. Native replay validates the domain, prices
     the shared topology and charges the original site columns.
     """
@@ -41,6 +43,14 @@ def proposals(terms):
             index = len(tips)
             pairs = tuple((0, unsigned(t)) for t in tips) + tuple(
                 (unsigned(s), unsigned(f)) for s, f in sites
+            )
+        elif kind == "p":
+            index, weights, singletons, paths, masks = index
+            pairs = (
+                tuple((0, unsigned(i)) for i in weights)
+                + tuple((1, unsigned(j)) for j in singletons)
+                + tuple((unsigned(unsigned(u) + 2), unsigned(v)) for u, v in paths)
+                + tuple((0, unsigned(m)) for m in masks)
             )
         elif kind not in ("w", "b", "c"):
             raise ValueError("expected a primitive inequality")

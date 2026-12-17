@@ -122,6 +122,12 @@ def projection_fiber(obs, ref, weights, rows, terms, debit):
     return verify(obs, ref, weights, rows, terms, debit)
 
 
+def projection_paths(obs, ref, weights, rows, terms, target):
+    from horizons_audit import projection_paths as verify
+
+    return verify(obs, ref, weights, rows, terms, target)
+
+
 def projection_hidden(obs, ref, weights, rows, terms, debit):
     """Reconstruct every possible tight Hamming tree with up to one extra word."""
     require(len(terms) > 0 and debit > 0)
@@ -312,13 +318,14 @@ def audit(source, proof):
             splits.append((i, len(ranks), len(a), b, old))
         elif kind == "m":
             a, b = circuit(terms, index, reps)
-        elif kind in ("r", "t", "u", "f", "h"):
+        elif kind in ("r", "t", "u", "f", "h", "p"):
             evaluate = {
                 "r": projection_pair,
                 "t": projection_triple,
                 "u": projection_center,
                 "f": projection_fiber,
                 "h": projection_hidden,
+                "p": projection_paths,
             }[kind]
             a, b = evaluate(
                 obs, ref, weights, rows["topology_certify_weight_row"], terms, index

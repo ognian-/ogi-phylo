@@ -633,7 +633,7 @@ class Cursors:
         self.policy = settings.get("cursor_policy", "alternate")
         self.plan = settings.get("cursor_plan")
         require(
-            self.policy in ("alternate", "race", "gain", "plan", "forecast")
+            self.policy in ("alternate", "race", "gain", "plan", "forecast", "horizon")
             and (not self.explicit or self.count > 0)
             and (self.policy == "alternate" or self.count == 2),
             "invalid cursor policy",
@@ -651,7 +651,7 @@ class Cursors:
         self.review = unsigned(settings.get("cursor_review", 0))
         if "cursor_review" in settings:
             require(
-                self.policy == "forecast"
+                self.policy in ("forecast", "horizon")
                 and 0 < self.review < unsigned(settings["rounds"]) - 2,
                 "invalid cursor review period",
             )
@@ -670,6 +670,32 @@ class Cursors:
             require(max(map(abs, self.weights)) <= 10**9, "cursor weight out of range")
         else:
             require("cursor_model" not in settings, "unexpected cursor model")
+        self.decisions = self.repairs = 0
+        self.waiting = self.stopped = self.search_commit = False
+        self.last = [0, 0]
+        self.threshold = None
+        if self.policy == "horizon":
+            model = settings["cursor_horizon"]
+            self.rounds = unsigned(settings["rounds"])
+            require(
+                settings["shared_grammar"] is True
+                and unsigned(settings["slice_jobs"]) == 2
+                and 3 <= self.rounds <= 16
+                and isinstance(model, str)
+                and len(model) <= 2 + 12 * 216
+                and re.fullmatch(r"v1(?:,-?[0-9]+){216}", model),
+                "invalid horizon model",
+            )
+            self.weights = list(map(int, model.split(",")[1:]))
+            require(max(map(abs, self.weights)) <= 10**9, "horizon weight out of range")
+            if "cursor_stop" in settings:
+                self.threshold = unsigned(settings["cursor_stop"])
+                require(self.threshold <= 10**18, "invalid cursor stop threshold")
+        else:
+            require(
+                not {"cursor_horizon", "cursor_stop"}.intersection(settings),
+                "unexpected horizon options",
+            )
         self.gains = [0] * self.count
         self.scores = []
         self.paths = []
@@ -682,6 +708,101 @@ class Cursors:
             self.review and self.slices > 2 and (self.slices - 2) % self.review == 0
         )
 
+    def forecast(self, side, total, age, bin_index):
+        scale = 10**6
+        pair = side, 1 - side
+        values = [
+            1,
+            side,
+            total,
+            *(self.scores[i] - total for i in pair),
+            *(age[i] for i in pair),
+            *(value for i in pair for job in self.probes[i] for value in job),
+        ]
+        features = [min(scale, max(-scale, value)) for value in values]
+
+        def dot(offset):
+            start = (2 * bin_index + offset) * 27
+            weights = self.weights[start : start + 27]
+            return max(0, sum(w * v for w, v in zip(weights, features, strict=True)))
+
+        probability, size = min(scale, dot(0)), dot(1)
+        return probability, size, probability * size // scale
+
+    def decision(self, entry, current):
+        require(
+            self.policy == "horizon"
+            and not self.stopped
+            and not self.waiting
+            and not self.search_commit
+            and not self.repairs
+            and (self.slices == 2 or self.reassess())
+            and self.slices < self.rounds,
+            "unexpected cursor decision",
+        )
+        total = current["total"] if current else 0
+        jobs = 2 * (self.rounds - self.slices)
+        bins = 2, 4, 6, 12
+        bucket = max(i for i, count in enumerate(bins) if count <= jobs)
+        ages = [self.slices - end for end in self.last]
+        complete = current is not None and all(len(p) == 2 for p in self.probes)
+        require(
+            unsigned(entry["searches"]) == self.slices
+            and unsigned(entry["jobs"]) == jobs
+            and unsigned(entry["horizon"]) == bins[bucket]
+            and entry["snapshot"] == (current["snapshot"] if current else "")
+            and unsigned(entry["total"]) == total
+            and entry["complete"] is complete,
+            "cursor decision basis mismatch",
+        )
+        gains = []
+        for i in range(2):
+            p, size, gain = (
+                self.forecast(i, total, ages, bucket) if complete else (0, 0, 0)
+            )
+            require(
+                unsigned(entry[f"age{i}"]) == ages[i]
+                and unsigned(entry[f"probability{i}"]) == p
+                and unsigned(entry[f"size{i}"]) == size
+                and unsigned(entry[f"return{i}"]) == gain,
+                "cursor gain prediction mismatch",
+            )
+            gains.append(gain)
+        self.tail = min(range(2), key=lambda i: (-gains[i], self.scores[i], i))
+        self.stopped = (
+            complete and self.threshold is not None and max(gains) <= self.threshold
+        )
+        require(
+            unsigned(entry["cursor"]) == self.tail and entry["stop"] is self.stopped,
+            "cursor decision mismatch",
+        )
+        self.decisions += 1
+        self.waiting = not self.stopped
+
+    def finish(self, summary):
+        if self.policy != "horizon":
+            require(
+                not {"cursor_decisions", "cursor_stopped"}.intersection(summary)
+                and summary.get("stop") != "cursor_stop",
+                "unexpected cursor stopping record",
+            )
+            return
+        require(
+            not self.waiting
+            and not self.search_commit
+            and unsigned(summary["cursor_decisions"]) == self.decisions
+            and summary["cursor_stopped"] is self.stopped
+            and unsigned(summary["searches"]) == self.slices + self.repairs
+            and (summary["stop"] != "round_limit" or summary["searches"] == self.rounds)
+            and (summary["stop"] != "optimum" or summary["globally_optimal"] is True)
+            and (
+                summary["stop"] in ("cursor_stop", "deadline", "optimum")
+                if self.stopped
+                else summary["stop"] != "cursor_stop"
+            ),
+            "inconsistent cursor stopping record",
+        )
+
     def choose(self):
         if self.policy == "plan":
             require(self.slices < len(self.plan), "cursor plan exhausted")
@@ -690,6 +811,9 @@ class Cursors:
             return self.slices % self.count
         if self.policy == "race":
             return int(self.scores[1] < self.scores[0])
+        if self.policy == "horizon":
+            require(self.tail is not None, "missing cursor forecast")
+            return self.tail
         if self.policy == "forecast":
             if self.tail is None or self.reassess():
                 # The last paid slice at each position may have a different age.
@@ -711,7 +835,39 @@ class Cursors:
         ]
         return int(quotes[1] < quotes[0])
 
-    def observe(self, run, entry):
+    def observe(self, run, entry, current=None):
+        if entry["event"] == "cursor-decision":
+            self.decision(entry, current)
+            return
+        if self.policy == "horizon":
+            if entry["event"] in ("commit", "pending") and entry["reason"] == "search":
+                require(
+                    not self.search_commit
+                    and not self.stopped
+                    and not self.repairs
+                    and self.slices < self.rounds
+                    and entry["snapshot"] == f"search-{self.slices:06d}"
+                    and self.waiting == (self.slices == 2 or self.reassess()),
+                    "missing or late cursor decision",
+                )
+                self.search_commit = True
+            if entry["event"] == "search":
+                require(
+                    not self.stopped and not self.repairs and self.slices < self.rounds,
+                    "search after cursor stop or final slice",
+                )
+                if entry["literal_repair"] is True:
+                    require(
+                        not self.waiting and not self.search_commit,
+                        "unexpected cursor repair",
+                    )
+                    self.repairs += 1
+                else:
+                    require(
+                        entry["literal_repair"] is False and self.search_commit,
+                        "missing cursor settlement",
+                    )
+                    self.search_commit = self.waiting = False
         if entry["event"] == "profile" and entry["kind"] == "cursor":
             require(
                 self.profile is None and entry["tree"] is True, "invalid cursor profile"
@@ -758,7 +914,9 @@ class Cursors:
                 "cursor_margin" not in entry and "cursor_negative" not in entry,
                 "unexpected cursor forecast",
             )
-        probing = self.policy == "forecast" and (self.slices < 2 or self.review)
+        probing = self.policy in ("forecast", "horizon") and (
+            self.slices < 2 or self.review
+        )
         probe = []
         name = f"search-{self.slices:06d}"
         require(
@@ -768,6 +926,7 @@ class Cursors:
             "cursor slice mismatch",
         )
         self.slices += 1
+        self.last[i] = self.slices
         # A local step follows the strict best admitted offer. Check the
         # paths as labels only. Never open a path taken from a job log.
         score = self.scores[i]
@@ -949,7 +1108,7 @@ def records(run):
     with regular(run, "LEDGER.jsonl") as stream:
         for line in stream:
             entry = metadata(line)
-            cursors.observe(run, entry)
+            cursors.observe(run, entry, current)
             reconnect.observe(entry, current)
             if budget:
                 budget.observe(run, entry)
@@ -1046,6 +1205,7 @@ def records(run):
         len(cursors.scores) == cursors.count and cursors.profile is None,
         "missing cursor initialization",
     )
+    cursors.finish(summary)
     if reconnect.enabled:
         require(reconnect.terminal is None, "missing TBR proposal profile")
     if budget:

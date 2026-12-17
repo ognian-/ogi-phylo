@@ -54,7 +54,8 @@ struct reader {
            kind != unsigned(hybrid_kind::diversity) && kind != unsigned(hybrid_kind::connector) &&
            kind != unsigned(hybrid_kind::network) && kind != unsigned(hybrid_kind::cycle) &&
            kind != unsigned(hybrid_kind::triple) && kind != unsigned(hybrid_kind::center) &&
-           kind != unsigned(hybrid_kind::fiber) && kind != unsigned(hybrid_kind::hidden)) ||
+           kind != unsigned(hybrid_kind::fiber) && kind != unsigned(hybrid_kind::hidden) &&
+           kind != unsigned(hybrid_kind::paths)) ||
           !count || !add(rows.primitives, {hybrid_kind(kind), index, rows.labels.size(), size_t(count)}))
         return false;
       for (size_t j = 0; j < count; ++j) {

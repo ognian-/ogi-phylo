@@ -50,7 +50,7 @@ bool wide_recipe::decode(const frame& proof, memory_budget& memory, topology_bou
         !row.number("n",n,err) || !row.number("d",d,err)) return false;
     const auto kind = row.find("kind");
     const auto terms = row.find("terms");
-    const bool many = kind == "m" || kind == "g" || kind == "q" || kind == "r" || kind == "t" || kind == "u" || kind == "f" || kind == "h";
+    const bool many = kind == "m" || kind == "g" || kind == "q" || kind == "r" || kind == "t" || kind == "u" || kind == "f" || kind == "h" || kind == "p";
     if (row.entries.size() != (many ? 6u : 5u) || many != !terms.empty() ||
         !d || (split ? (n || d != 1) : (!n && (d != 1 || kind == "g"))))
       return fail(err,errc::malformed,item.offset,"invalid mixed inequality fields");
@@ -68,13 +68,14 @@ bool wide_recipe::decode(const frame& proof, memory_budget& memory, topology_bou
     if (kind == "w") primitive.kind = hybrid_kind::weight;
     else if (kind == "c") primitive.kind = hybrid_kind::clause;
     else if (kind == "b") primitive.kind = hybrid_kind::bridge;
-    else if (kind == "m" || kind == "q" || kind == "r" || kind == "t" || kind == "u" || kind == "f" || kind == "h") {
+    else if (kind == "m" || kind == "q" || kind == "r" || kind == "t" || kind == "u" || kind == "f" || kind == "h" || kind == "p") {
       primitive.kind = kind == "q" ? hybrid_kind::shape :
                        kind == "r" ? hybrid_kind::cycle :
                        kind == "t" ? hybrid_kind::triple :
                        kind == "u" ? hybrid_kind::center :
                        kind == "f" ? hybrid_kind::fiber :
-                       kind == "h" ? hybrid_kind::hidden : hybrid_kind::incidence;
+                       kind == "h" ? hybrid_kind::hidden :
+                       kind == "p" ? hybrid_kind::paths : hybrid_kind::incidence;
       primitive.first = labels.size();
       if (!pairs(terms,false,item.offset,work,err)) return false;
       primitive.count = labels.size()-primitive.first;

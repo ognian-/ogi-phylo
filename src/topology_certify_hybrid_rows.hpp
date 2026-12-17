@@ -5,7 +5,7 @@
 
 namespace matsen {
 
-enum class hybrid_kind : uint8_t { weight, clause, bridge, incidence, shape, diversity, connector, network, cycle, triple, center, fiber, hidden };
+enum class hybrid_kind : uint8_t { weight, clause, bridge, incidence, shape, diversity, connector, network, cycle, triple, center, fiber, hidden, paths };
 
 constexpr bool is_projection(hybrid_kind kind) noexcept {
   return kind == hybrid_kind::diversity || kind == hybrid_kind::connector || kind == hybrid_kind::network;
@@ -28,6 +28,9 @@ struct hybrid_primitive {
   // multiplicity. For a center, b < c with a distinct but unrestricted.
   // Fiber uses the same labels, but index is the sum of the arm ranks.
   // Hidden terms use (projection,site), one projection and an ordered multiset (at most two copies per site).
+  // Paths uses index = one-based target, then (0,weight ordinal) and
+  // (1,singleton site) labels, followed by (2+u,v) terminal pairs.
+  // Terminal 0 is UA, terminal i+1 is the named leaf of rank i.
   uint64_t index{};
   size_t first{}, count{};
 };

@@ -72,6 +72,8 @@ constexpr char usage[]{
     "  --cursor TREE         start a producer on a grammar member (up to two)\n"
     "  --cursor-policy MODE  alternate (default), race by price, or gain by projected price\n"
     "  --cursor-model TOKEN  forecast after two two-job probes: v1,intercept,11 signed weights\n"
+    "  --cursor-horizon TOKEN  forecast remaining gains with 4 pairs of 27 coefficients\n"
+    "  --cursor-stop N       stop if both horizon gains are at most N millionths\n"
     "  --cursor-review N     renew the model decision every N subsequent slices\n"
     "  --cursor-plan BITS    choose position 0 or 1 for each round, overriding the default\n"
     "  larch3 joint --alternative-nni GRAMMAR WITNESS OUTPUT MODE SLACK K SOURCES SEED WORK BYTES MILLIS\n"
@@ -221,6 +223,49 @@ struct proof_step {
   uint64_t production{}, verification{};
 };
 
+// Estimate the gain over the latest *published* chart. The horizon counts
+// requested jobs. It makes no promise that a work cap will fund them all.
+struct cursor_horizons {
+  static constexpr size_t width = 27, count = 4;
+  static constexpr uint64_t jobs[count]{2,4,6,12};
+  static constexpr uint64_t scale = 1'000'000;
+  int64_t weights[count*2*width]{};
+
+  bool parse(const char* token) noexcept {
+    // Bound the text too, including leading zeroes, for the settings record.
+    return string_view{token}.size() <= 2+12*count*2*width &&
+           root_detail::parse_coefficients(token,weights,count*2*width);
+  }
+
+  struct prediction {
+    uint64_t probability{}, size{}, gain{};
+  };
+
+  prediction predict(size_t bin, size_t i, uint64_t total, const uint64_t* price,
+                     const uint64_t* age, const plateau_probe* probe) const noexcept {
+    const auto clip = [](uint64_t x) noexcept { return int64_t(smaller(x,scale)); };
+    const auto excess = [&](uint64_t value) noexcept {
+      return value >= total ? clip(value-total) : -clip(total-value);
+    };
+    int64_t x[width]{1,int64_t(i),clip(total),excess(price[i]),excess(price[1-i]),
+                     clip(age[i]),clip(age[1-i])};
+    // Own slice first, then the other. Each job contributes one five-tuple.
+    for (size_t side=0; side<2; ++side)
+      for (size_t j=0; j<2; ++j)
+        for (size_t k=0; k<5; ++k)
+          x[7+10*side+5*j+k] = clip(probe[i^side].values[k][j]);
+    // Each dot product is bounded by 27 * 10^6 * 10^9. Widen before
+    // multiplying two fixed-point outputs, then round down exactly once.
+    const auto dot = [&](size_t head) noexcept {
+      int64_t y{};
+      for (size_t k=0; k<width; ++k) y += weights[(2*bin+head)*width+k] * x[k];
+      return y > 0 ? uint64_t(y) : 0;
+    };
+    const auto p = smaller(scale,dot(0)), size = dot(1);
+    return {p,size,uint64_t(__uint128_t{p}*size/scale)};
+  }
+};
+
 struct settings {
   const char* source{};
   const char* out{};
@@ -230,6 +275,9 @@ struct settings {
   const char* cursor_policy{};
   const char* cursor_plan{};
   const char* cursor_model{};
+  const char* cursor_horizon{};
+  cursor_horizons horizons{};
+  uint64_t cursor_stop{UINT64_MAX};
   uint64_t cursor_review{};
   int64_t cursor_weights[12]{};
 
@@ -631,6 +679,10 @@ struct settings {
       else if (opt == "--cursor-policy" && !cursor_policy && !cursor_plan) cursor_policy = arg;
       else if (opt == "--cursor-plan" && !cursor_policy && !cursor_plan) cursor_plan = arg;
       else if (opt == "--cursor-model" && !cursor_model) cursor_model = arg;
+      else if (opt == "--cursor-horizon" && !cursor_horizon) cursor_horizon = arg;
+      else if (opt == "--cursor-stop" && cursor_stop == UINT64_MAX) {
+        if (!ogi::parse_decimal_u64(arg,cursor_stop) || cursor_stop > 1'000'000'000'000'000'000ULL) return false;
+      }
       else if (opt == "--cursor-review" && !cursor_review) {
         if (!ogi::parse_decimal_u64(arg,cursor_review) || !cursor_review) return false;
       }
@@ -647,8 +699,14 @@ struct settings {
     }
     const bool standalone = repair_only || exchange_only;
     if (cursor_count && (!shared || !rounds || standalone || spr)) return false;
-    if (cursor_review && (!cursor_model || rounds <= 3 || cursor_review >= rounds-2)) return false;
-    if (cursor_model) {
+    if (cursor_review && ((!cursor_model && !cursor_horizon) || rounds <= 3 || cursor_review >= rounds-2))
+      return false;
+    if (cursor_stop != UINT64_MAX && !cursor_horizon) return false;
+    if (cursor_horizon) {
+      if (cursor_plan || cursor_policy || cursor_model || cursor_count != 2 || rounds < 3 || slice_jobs != 2 ||
+          !horizons.parse(cursor_horizon)) return false;
+      cursor_policy = "horizon";
+    } else if (cursor_model) {
       if (cursor_plan || cursor_policy || cursor_count != 2 || rounds < 3 || slice_jobs != 2 ||
           !root_detail::parse_coefficients(cursor_model, cursor_weights, 12)) return false;
       cursor_policy = "forecast";
@@ -1076,6 +1134,8 @@ struct controller {
   uint64_t start{}, deadline{}, proof_budget{}, coordinate_used{};
   uint64_t fresh_proof_work{}, fresh_verify_work{}, proof_skips{};
   uint64_t session_work{}, last_intake{}, producer_cap{}, paid_producer{}, paid_jobs{}, construction_paid{};
+  uint64_t cursor_decisions{};
+  bool cursor_stopped{};
   uint64_t online_used() const noexcept {
     return session_work + intake.used + coordinate_used + fresh_proof_work + fresh_verify_work + construction_paid;
   }
@@ -2914,12 +2974,40 @@ struct controller {
     return write(j);
   }
 
+  bool choose_horizon(const uint64_t* price, const uint64_t* last_slice,
+                      const plateau_probe* probe, size_t& tail) noexcept {
+    const uint64_t age[2]{searches-last_slice[0],searches-last_slice[1]};
+    const auto jobs = 2*(options.rounds-searches);
+    size_t bin{};
+    while (bin+1 < cursor_horizons::count && cursor_horizons::jobs[bin+1] <= jobs) ++bin;
+    const bool complete = snapshot[0] && probe[0].count == 2 && probe[1].count == 2;
+    cursor_horizons::prediction q[2]{};
+    if (complete) {
+      for (size_t i=0; i<2; ++i)
+        q[i] = options.horizons.predict(bin,i,committed.total,price,age,probe);
+    }
+    // Equal forecasts, including missing probes, use the local price race.
+    // A missing measurement must never trigger a voluntary early stop.
+    tail = q[0].gain == q[1].gain ? size_t(price[1] < price[0]) : size_t(q[1].gain > q[0].gain);
+    cursor_stopped = complete && options.cursor_stop != UINT64_MAX && q[tail].gain <= options.cursor_stop;
+    ++cursor_decisions;
+    json_writer j{log()};
+    j.object().field("event","cursor-decision").field("searches",searches)
+      .field("jobs",jobs).field("horizon",cursor_horizons::jobs[bin])
+      .field("snapshot",snapshot).field("total",committed.total).field("complete",complete)
+      .field("age0",age[0]).field("age1",age[1])
+      .field("probability0",q[0].probability).field("size0",q[0].size).field("return0",q[0].gain)
+      .field("probability1",q[1].probability).field("size1",q[1].size).field("return1",q[1].gain)
+      .field("cursor",tail).field("stop",cursor_stopped);
+    return write(j);
+  }
+
   bool shared_run() noexcept {
     // A prior receipt can bring a better literal on exactly this basis.
     if (best != grammar_owner && best > options.donor_count && !pending &&
         pool[best].profile.total < committed.total && !offer(best, "prior")) return false;
     if (options.construct && !construct()) return false;
-    uint64_t local_price[2]{}, last_gain[2]{};
+    uint64_t local_price[2]{}, last_gain[2]{}, last_slice[2]{};
     plateau_probe probes[2]{};
     size_t tail = SIZE_MAX;
     int64_t margin{};
@@ -2984,6 +3072,10 @@ struct controller {
         margin = options.tail_margin(local_price,probes);
         tail = margin ? size_t(margin > 0) : size_t(local_price[1] < local_price[0]);
       }
+      if (options.cursor_horizon && (searches == 2 || review) && !can_repair()) {
+        if (!choose_horizon(local_price,last_slice,probes,tail)) return false;
+        if (cursor_stopped) { stop = "cursor_stop"; break; }
+      }
       const auto turn=tail != SIZE_MAX ? tail : options.choose_cursor(searches,local_price,last_gain);
       plateau_snapshot s{};
       const auto started = clock_ns();
@@ -3009,10 +3101,11 @@ struct controller {
         last_gain[turn]=local_price[turn]-s.cursor_total;
         j.field("cursor",turn).field("cursor_before",local_price[turn])
           .field("cursor_after",s.cursor_total).field("cursor_gain",last_gain[turn]);
-        if (options.cursor_model) {
+        if (options.cursor_model || options.cursor_horizon) {
           if (searches < 2 || options.cursor_review) probes[turn] = s.probe;
+          last_slice[turn] = searches+1;
           if (options.cursor_review) j.field("cursor_reassessed",review);
-          if (searches >= 2) j.field("cursor_margin",uint64_t(margin < 0 ? -margin : margin))
+          if (options.cursor_model && searches >= 2) j.field("cursor_margin",uint64_t(margin < 0 ? -margin : margin))
                 .field("cursor_negative",margin < 0);
         }
         local_price[turn]=s.cursor_total;
@@ -3181,6 +3274,8 @@ struct controller {
       if (options.reconnect) j.field("construction_paid",construction_paid);
       j.field("online_work",options.online_work).field("online_used",online_used());
     }
+    if (options.cursor_horizon)
+      j.field("cursor_decisions",cursor_decisions).field("cursor_stopped",cursor_stopped);
     if (options.proof_reserve) j.field("proof_deferrals", proof_deferrals);
     if (options.proof_refresh)
       j.field("proof_refreshes", proof_refreshes).field("verified_refreshes", verified_refreshes);
@@ -3260,6 +3355,8 @@ struct controller {
     if (options.cursor_count) j.field("cursors", options.cursor_count).field("cursor_policy",options.cursor_policy);
     if (options.cursor_plan) j.field("cursor_plan",options.cursor_plan);
     if (options.cursor_model) j.field("cursor_model",options.cursor_model);
+    if (options.cursor_horizon) j.field("cursor_horizon",options.cursor_horizon);
+    if (options.cursor_stop != UINT64_MAX) j.field("cursor_stop",options.cursor_stop);
     if (options.cursor_review) j.field("cursor_review",options.cursor_review);
     if (options.coordinate) j.field("coordinate_donors",options.coordinate).field("coordinate_work", options.coordinate_work);
     if (options.reconnect) j.field("tbr_positions",options.tbr_positions);
