@@ -1,0 +1,671 @@
+#include "larch3_certificate_cli.hpp"
+#include "larch3_certificate_improve.hpp"
+#include "larch3_topology_certify_combined.hpp"
+#include "larch3_topology_certify_response.hpp"
+#include "topology_certify_verify_internal.hpp"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <larch3/larch3_workspace.hpp>
+#include <linux/fs.h>
+#include <ogi/c_string_build.hpp>
+#include <ogi/io/file_path.hpp>
+#include <ogi/io/gzip_reader.hpp>
+#include <ogi/io/json_writer.hpp>
+#include <ogi/io/owned_temporary_directory.hpp>
+#include <ogi/io/prepared_output.hpp>
+#include <ogi/parse_decimal_u64.hpp>
+#include <sys/stat.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+
+namespace matsen::larch3 {
+namespace {
+namespace io = ogi::io;
+using io::byte_sink;
+using path = char[4096];
+using hash_text = char[65];
+
+bool positive(uint64_t n) noexcept { return n && n != UINT64_MAX; }
+bool valid(const char* p) noexcept { return p && *p && ogi::string_view{p} != "-"; }
+void peak(certificate_result& r, uint64_t bytes) noexcept {
+  if (bytes > r.peak_bytes)
+    r.peak_bytes = bytes;
+}
+
+bool join(path& out, ogi::string_view base, const char* suffix, error& err) noexcept {
+  const ogi::string_view parts[]{base, suffix};
+  return bool(ogi::try_build_c_string(out, sizeof(out), parts, 2)) ||
+         fail(err, errc::overflow, 0, "certificate path exceeds 4095 bytes");
+}
+
+bool ready(topology_bound_meter& w, error& err) noexcept {
+  if (err.code != errc::none)
+    return false;
+  return w.take(0) || fail(err, errc::resource_limit, w.used,
+                           w.stop == topology_bound_stop::deadline ? "certificate time limit reached"
+                                                                   : "certificate work limit reached");
+}
+
+struct limits {
+  uint64_t start{}, end{}, bytes{};
+  bool init(const certificate_options& q, error& err) noexcept {
+    uint64_t duration{};
+    start = clock_ns();
+    if (!positive(q.work) || !positive(q.verify_work) || !positive(q.memory_mib) || !positive(q.seconds) ||
+        !checked_mul(q.memory_mib, 1u << 20, bytes) || bytes > UINT64_MAX / 2 || bytes > SIZE_MAX || !start ||
+        !checked_mul(q.seconds, 1'000'000'000ULL, duration) || !checked_add(start, duration, end))
+      return fail(err, errc::malformed, 0, "certificate limits must be positive, finite and representable");
+    return true;
+  }
+};
+
+bool write_hash(const buffer<uint8_t>& b, hash_text& text, topology_bound_meter& w, error& err) noexcept {
+  if (!w.take(b.size()))
+    return ready(w, err);
+  ogi::sha256_digest hash{};
+  if (!ogi::sha256({b.data(), b.size()}, hash))
+    return fail(err, errc::overflow, 0, "certificate hash input too long");
+  constexpr char hex[] = "0123456789abcdef";
+  for (size_t i = 0; i < 32; ++i) {
+    text[2 * i] = hex[hash.bytes[i] >> 4];
+    text[2 * i + 1] = hex[hash.bytes[i] & 15];
+  }
+  text[64] = 0;
+  return ready(w, err);
+}
+
+bool read(const char* name, buffer<uint8_t>& b, topology_bound_meter& w, error& err) noexcept {
+  return topology_receipt_detail::load_bytes(name, b, w, err) ||
+         (err.code == errc::none && ready(w, err) && fail(err, errc::io, 0, "cannot read certificate input"));
+}
+
+template <class Writer> bool create_file(const char* name, Writer writer, error& err) noexcept {
+  uint8_t bytes[32768];
+  io::prepared_output file{};
+  if (file.open_exclusive(name, 0600) || file.bind_buffer({bytes, sizeof(bytes)}) ||
+      !writer(io::buffered_writer_sink(file)) || file.finish())
+    return err.code == errc::none ? fail(err, errc::io, 0, "cannot write certificate file") : false;
+  return true;
+}
+
+bool copy_input(const char* from, const char* to, memory_budget& memory, topology_bound_meter& work,
+                error& err) noexcept {
+  buffer<uint8_t> b{memory, true};
+  if (!read(from, b, work, err))
+    return false;
+  if (!work.take(b.size()))
+    return ready(work, err);
+  return create_file(
+      to,
+      [&](byte_sink sink) noexcept {
+        for (size_t offset = 0; offset < b.size();) {
+          size_t n = b.size() - offset;
+          if (n > 65536)
+            n = 65536;
+          if (!ready(work, err) || !sink.write({reinterpret_cast<const char*>(b.data() + offset), n}))
+            return false;
+          offset += n;
+        }
+        return true;
+      },
+      err);
+}
+
+struct layout {
+  path source{}, witness{}, plan{}, proof{};
+  bool paths(const char* dir, error& err) noexcept {
+    return join(source, dir, "/source.pb", err) && join(witness, dir, "/witness.pb", err) &&
+           join(plan, dir, "/plan.txt", err) && join(proof, dir, "/proof.txt", err);
+  }
+  static bool discover(const char* p, const char*& field, error& err) noexcept {
+    if (field)
+      return true;
+    struct stat status{};
+    if (!::lstat(p, &status)) {
+      field = p;
+      return true;
+    }
+    return errno == ENOENT || fail(err, errc::io, 0, "cannot inspect certificate directory");
+  }
+  bool resolve(certificate_options& q, error& err) noexcept {
+    if (q.out) {
+      if (!valid(q.out) || q.source || q.proof)
+        return fail(err, errc::malformed, 0, "use either a certificate directory or source and proof paths");
+      if (!paths(q.out, err) || !discover(witness, q.witness, err) || !discover(plan, q.plan, err))
+        return false;
+      q.source = source;
+      q.proof = proof;
+    }
+    return (valid(q.source) && valid(q.proof) && (!q.witness || valid(q.witness)) &&
+            (!q.plan || valid(q.plan))) ||
+           fail(err, errc::malformed, 0,
+                "verification requires a certificate directory or source and "
+                "proof paths");
+  }
+};
+
+// Publish a complete verified directory in one no-replace rename. On failure
+// clean only entries created in this process's fresh private directory.
+struct staging : layout {
+  path destination{}, dir{}, candidate{}, result{};
+  io::owned_temporary_directory temp{};
+  bool published{};
+  ~staging() {
+    if (published || temp.descriptor() < 0)
+      return;
+    const char* names[]{"source.pb", "proof.txt", "plan.txt", "witness.pb", "candidate.txt", "RESULT.json"};
+    for (auto name : names)
+      (void)io::remove_child(temp.descriptor(), name);
+  }
+  bool start(const certificate_options& q, certificate_options& staged, error& err) noexcept {
+    if (!valid(q.out) || !valid(q.source) || (q.proof && !q.resume) || (q.witness && !valid(q.witness)) ||
+        (q.plan && !valid(q.plan)))
+      return fail(err, errc::malformed, 0, "certification requires a source and a fresh output directory");
+    ogi::string_view base{q.out};
+    while (base.size() > 1 && base[base.size() - 1] == '/')
+      base = base.substr(0, base.size() - 1);
+    if (!join(destination, base, "", err) || !join(dir, base, ".tmp.XXXXXX", err))
+      return false;
+    struct stat st{};
+    if (!::lstat(destination, &st) || errno != ENOENT || temp.create(dir))
+      return fail(err, errc::io, 0,
+                  "certificate requires a new output directory with an "
+                  "existing parent");
+    if (!paths(dir, err) || !join(candidate, dir, "/candidate.txt", err) ||
+        !join(result, dir, "/RESULT.json", err))
+      return false;
+    staged = q;
+    staged.source = source;
+    staged.out = dir;
+    staged.proof = proof;
+    if (q.witness)
+      staged.witness = witness;
+    if (q.plan)
+      staged.plan = plan;
+    return true;
+  }
+  bool publish(error& err) noexcept {
+    if (::syscall(SYS_renameat2, AT_FDCWD, dir, AT_FDCWD, destination, RENAME_NOREPLACE))
+      return fail(err, errc::io, 0, "cannot publish certificate directory without replacement");
+    published = true;
+    temp.retain();
+    return true;
+  }
+};
+
+// Keep the producer and checker independent. Only read staged files in
+// production. Load and hash the same raw bytes during standalone replay.
+bool replay_graph(const char* file, graph& g, hash_text& hash, memory_budget& m, topology_bound_meter& w,
+                  error& err) noexcept {
+  buffer<uint8_t> raw{m, true};
+  if (!read(file, raw, w, err) || !write_hash(raw, hash, w, err))
+    return false;
+  if (!decode_certificate_graph(raw, m, w, err))
+    return false;
+  const load_options loader{.memory = &m, .max_native_clade_work = w.limit - w.used};
+  if (!load_native({raw.data(), raw.size()}, loader, g, err) || !w.take(g.metrics.native_clade_repair_work) ||
+      !finalize_graph(g, loader, err))
+    return false;
+  return ready(w, err);
+}
+
+// A caller-supplied plan must match an explicit receipt pin. The lower
+// endpoint itself always comes from native proof replay, including when
+// verifying archived receipts without the optional plan file.
+bool join_hash(ogi::string_view text, hash_text& dest) noexcept {
+  return text.size() == 64 && bool(ogi::try_build_c_string(dest, sizeof(dest), &text, 1));
+}
+bool pins(ogi::string_view text, const certificate_options& q, certificate_result& r, memory_budget& m,
+          topology_bound_meter& w, error& err) noexcept {
+  namespace td = topology_receipt_detail;
+  td::fields fields{m};
+  bool found{};
+  if (!w.take(text.size()))
+    return ready(w, err);
+  while (!text.empty()) {
+    size_t n = text.find('\n');
+    if (n == ogi::string_view::npos)
+      n = text.size();
+    auto line = text.substr(0, n);
+    text = text.substr(n + (n < text.size()));
+    if (td::token(line) != "topology_certify")
+      continue;
+    if (found)
+      return fail(err, errc::malformed, 0, "expected a single certification receipt");
+    found = true;
+    (void)td::token(line);
+    if (!fields.parse(line, 0, w, err))
+      return false;
+  }
+  if (!found)
+    return fail(err, errc::malformed, 0, "missing certificate header");
+  if (!join_hash(fields.find("observations_sha256"), r.observations_sha256) ||
+      !join_hash(fields.find("reference_sha256"), r.reference_sha256))
+    return fail(err, errc::malformed, 0, "missing receipt identity");
+  if (q.plan) {
+    buffer<uint8_t> raw{m, true};
+    if (!read(q.plan, raw, w, err) || !write_hash(raw, r.plan_sha256, w, err))
+      return false;
+    uint64_t bytes{};
+    if (fields.find("plan_available") != "1" || fields.find("plan_sha256") != r.plan_sha256 ||
+        !fields.number("plan_bytes", bytes, err) || bytes != raw.size())
+      return fail(err, errc::malformed, 0, "supplied plan differs from the receipt pin or has no pin");
+  }
+  if (q.witness && fields.find("witness_pin_available") != "1")
+    return fail(err, errc::malformed, 0, "supplied witness has no receipt pin");
+  return true;
+}
+
+bool verify_files(const certificate_options& q, certificate_result& r, memory_budget& m,
+                  topology_bound_meter& w, error& err) noexcept {
+  graph source{}, witness{};
+  buffer<uint8_t> raw{m, true};
+  if (!read(q.proof, raw, w, err) || !write_hash(raw, r.proof_sha256, w, err) ||
+      !pins({reinterpret_cast<const char*>(raw.data()), raw.size()}, q, r, m, w, err) ||
+      !replay_graph(q.source, source, r.source_sha256, m, w, err) ||
+      (q.witness && !replay_graph(q.witness, witness, r.witness_sha256, m, w, err)))
+    return false;
+  if (!verify_topology_receipt(source, q.witness ? &witness : nullptr, {raw.data(), raw.size()}, {}, nullptr,
+                               m, w, r.verified, err, q.prices))
+    return false;
+  if (!ready(w, err))
+    return false;
+  return (r.verified.status == topology_receipt_status::verified &&
+          (r.verified.lower_available || r.verified.upper_available)) ||
+         fail(err, errc::resource_limit, w.used, "certificate replay unresolved, check limits and witness");
+}
+
+bool replay(const certificate_options& q, const limits& budget, certificate_result& r, error& err) noexcept {
+  memory_budget memory{budget.bytes};
+  topology_bound_meter work{q.verify_work};
+  work.deadline_ns = budget.end;
+  const bool ok = verify_files(q, r, memory, work, err);
+  peak(r, memory.peak());
+  r.verify_work = work.used;
+  return ok || (err.code == errc::none && ready(work, err) &&
+                fail(err, errc::invalid_graph, 0, "certificate verification failed"));
+}
+
+bool produce(const certificate_options& q, const certificate_options& staged, const limits& budget,
+             certificate_result& result, error& err) noexcept {
+  memory_budget memory{budget.bytes};
+  topology_bound_meter intake{q.work};
+  const bool strengthen = q.improve && !q.plan;
+  const auto third = (budget.end - budget.start) / 3;
+  intake.deadline_ns = strengthen ? budget.start + third : budget.end - third;
+  if (!copy_input(q.source, staged.source, memory, intake, err) ||
+      (q.witness && !copy_input(q.witness, staged.witness, memory, intake, err)) ||
+      (q.plan && !copy_input(q.plan, staged.plan, memory, intake, err)))
+    return false;
+  // Snapshot all evidence before replay. The discovery phase can read
+  // only this staged proof and never relies on an earlier RESULT.json.
+  if (q.resume) {
+    if (!copy_input(q.proof, staged.proof, memory, intake, err))
+      return false;
+    result.certify_work = intake.used;
+    peak(result, memory.peak());
+    return true;
+  }
+  // The graph loader's temporary storage has retired when proof starts.
+  // Reserve scratch only from the difference to keep both within the cap.
+  workspace space{memory,
+                  {.input = {.max_input_bytes = budget.bytes, .max_spool_bytes = budget.bytes},
+                   .aggregate_bytes = budget.bytes * 2}};
+  object_handle s{}, w{};
+  if (!space.load("S", staged.source, s, err) || (q.witness && !space.load("W", staged.witness, w, err)))
+    return false;
+  const auto now = clock_ns();
+  if (!now || now >= intake.deadline_ns || intake.deadline_ns - now < 1'000'000 ||
+      intake.used == intake.limit || memory.current() >= budget.bytes)
+    return fail(err, errc::resource_limit, intake.used, "certificate intake exhausted its budget");
+  memory_budget scratch{budget.bytes - memory.current()};
+  // Reserve most of a large allowance for discovery on an already
+  // verified bank. For short runs retain at least the first 100M units,
+  // up to what is still available after input copying.
+  auto allocation = intake.limit - intake.used;
+  if (strengthen) {
+    auto share = q.work / 5;
+    if (share < 100'000'000)
+      share = 100'000'000;
+    if (allocation > share)
+      allocation = share;
+  }
+  topology_bound_meter work{allocation};
+  topology_certify_report report{};
+  topology_certify_certificate proof{scratch};
+  topology_certify_combined combined{scratch};
+  proof.combined = &combined;
+  if (!space.topology_certify(s, w, staged.plan, (intake.deadline_ns - now) / 1'000'000, scratch, work, proof,
+                              report, err))
+    return false;
+  const auto& b = report.bracket;
+  result.certify_work = intake.used + work.used;
+  peak(result, memory.peak());
+  peak(result, memory.current() + scratch.peak());
+  if (!b.identity_available || (!b.lower_available && !b.upper_available) ||
+      (q.witness && !report.witness_pin_available) || (q.plan && !report.plan_available))
+    return fail(err, errc::resource_limit, work.used,
+                "certificate budget ended before inputs and an endpoint were checked");
+  return create_file(
+      staged.proof,
+      [&](byte_sink sink) noexcept {
+        return write_topology_certify_response(sink, "S", q.witness ? "W" : nullptr, report, proof, true,
+                                               err);
+      },
+      err);
+}
+
+bool improve(const certificate_options& q, const staging& files, const limits& budget, certificate_result& r,
+             error& err) noexcept {
+  const auto now = clock_ns();
+  if (!q.improve || q.plan || r.verified.globally_optimal || !r.verified.lower_available || !now ||
+      now >= budget.end || r.certify_work >= q.work || r.verify_work >= q.verify_work)
+    return true;
+  topology_bound_meter residual{q.work - r.certify_work};
+  residual.deadline_ns = budget.end - (budget.end - now) / 3;
+  error optional{};
+  bool produced{};
+  bool okay{};
+  {
+    memory_budget memory{budget.bytes};
+    okay = improve_certificate(q, r.verified, files.candidate, residual, memory, produced, optional,
+                               r.discovery);
+    peak(r, memory.peak());
+    r.improvement_work = residual.used;
+    r.discovery.limited |=
+        residual.stop != topology_bound_stop::none || optional.code == errc::resource_limit;
+  }
+  r.improvement_status = r.discovery.limited ? "limited" : okay ? "unchanged" : "failed";
+  if (okay && produced) {
+    auto proposed = q;
+    proposed.proof = files.candidate;
+    proposed.verify_work -= r.verify_work;
+    auto replay_limits = budget;
+    replay_limits.end -= (budget.end - now) / 32;
+    certificate_result fresh{};
+    const auto checked = replay(proposed, replay_limits, fresh, optional);
+    peak(r, fresh.peak_bytes);
+    r.verify_work += fresh.verify_work;
+    const auto& next = fresh.verified;
+    if (checked && next.lower_available && next.lower_bound > r.verified.lower_bound &&
+        (!r.verified.upper_available ||
+         (next.upper_available && next.upper_bound <= r.verified.upper_bound))) {
+      // Both files live inside the fresh staging directory.
+      if (::syscall(SYS_renameat2, AT_FDCWD, files.candidate, AT_FDCWD, q.proof, 0))
+        return fail(err, errc::io, 0, "cannot promote verified certificate");
+      r.verified = next;
+      for (size_t i = 0; i < sizeof(r.proof_sha256); ++i)
+        r.proof_sha256[i] = fresh.proof_sha256[i];
+      r.improved = true;
+      r.improvement_status = "verified";
+      return true;
+    }
+    if (q.prices)
+      q.prices->denominator = 0;
+    r.discovery.limited |= optional.code == errc::resource_limit;
+    r.improvement_status = optional.code == errc::resource_limit ? "replay_limited" : "rejected";
+  }
+  // An exhausted strengthening search never displaces a checked receipt.
+  const int status = io::remove_file(files.candidate);
+  return !status || status == ENOENT || fail(err, errc::io, 0, "cannot discard tentative certificate");
+}
+
+bool describe(byte_sink output, const certificate_result& r, bool producing) noexcept {
+  io::json_writer json{output};
+  const auto& a = r.verified;
+  json.object()
+      .field("status", !producing           ? "verified"
+                       : a.globally_optimal ? "optimal"
+                                            : "bounded")
+      .field("verified", true)
+      .field("proof_version", a.proof_version)
+      .field("lower_available", a.lower_available)
+      .field("upper_available", a.upper_available)
+      .field("globally_optimal", a.globally_optimal)
+      .field("ua_available", a.ua_available);
+  const auto number = [&](const char* key, bool available, uint64_t value) noexcept {
+    json.key(key);
+    if (available)
+      json.number(value);
+    else
+      json.null();
+  };
+  number("lower_bound", a.lower_available, a.lower_bound);
+  number("upper_bound", a.upper_available, a.upper_bound);
+  number("actual_ua", a.ua_available, a.actual_ua);
+  number("gap", a.lower_available && a.upper_available, a.upper_bound - a.lower_bound);
+  json.field("observations_sha256", r.observations_sha256)
+      .field("reference_sha256", r.reference_sha256)
+      .field("source_sha256", r.source_sha256)
+      .field("proof_sha256", r.proof_sha256);
+  if (r.witness_sha256[0])
+    json.field("witness_sha256", r.witness_sha256);
+  if (r.plan_sha256[0])
+    json.field("plan_sha256", r.plan_sha256);
+  json.field("work", producing ? r.certify_work + r.improvement_work : r.verify_work)
+      .field("verify_work", r.verify_work)
+      .field("peak_bytes", r.peak_bytes)
+      .field("elapsed_ns", r.elapsed_ns);
+  if (producing) {
+    const auto& d = r.discovery;
+    json.field("source", "source.pb").field("proof", "proof.txt");
+    if (r.prior_proof_sha256[0])
+      json.field("prior_proof_sha256", r.prior_proof_sha256);
+    if (r.witness_sha256[0])
+      json.field("witness", "witness.pb");
+    if (r.plan_sha256[0])
+      json.field("plan", "plan.txt");
+    json.field("certify_work", r.certify_work)
+        .field("improvement_work", r.improvement_work)
+        .field("improved", r.improved)
+        .key("discovery")
+        .object()
+        .field("status", r.improvement_status)
+        .field("solves", d.solves)
+        .field("pivots", d.pivots)
+        .field("growth", d.growth)
+        .field("projections", d.projections)
+        .field("shapes", d.shapes)
+        .field("conflicts", d.conflicts)
+        .field("cuts", d.cuts)
+        .field("exchanges", d.exchanges)
+        .field("branch_nodes", d.branch_nodes)
+        .field("branch_leaves", d.branch_leaves)
+        .field("branch_proved", d.branch_proved)
+        .field("limited", d.limited)
+        .end();
+  }
+  return json.end().finish_line();
+}
+
+bool build(const certificate_options& options, certificate_result& r, error& err) noexcept {
+  limits budget{};
+  staging files{};
+  certificate_options staged{};
+  if (!budget.init(options, err))
+    return false;
+  auto inputs = options;
+  layout prior{};
+  if (options.resume) {
+    if (options.source || options.proof || options.witness || options.plan)
+      return fail(err, errc::malformed, 0, "resume requires all inputs from a single certificate directory");
+    inputs.out = options.resume;
+    if (!prior.resolve(inputs, err))
+      return false;
+    inputs.out = options.out;
+  }
+  if (!files.start(inputs, staged, err) || !produce(inputs, staged, budget, r, err) ||
+      !replay(staged, budget, r, err))
+    return false;
+  if (options.resume)
+    for (size_t i = 0; i < sizeof(r.proof_sha256); ++i)
+      r.prior_proof_sha256[i] = r.proof_sha256[i];
+  if (!improve(staged, files, budget, r, err))
+    return false;
+  r.elapsed_ns = clock_ns() - budget.start;
+  return create_file(
+             files.result, [&](byte_sink sink) noexcept { return describe(sink, r, true); }, err) &&
+         files.publish(err);
+}
+
+int problem(byte_sink diagnostics, const char* message) noexcept {
+  if (diagnostics.write("larch3: ") && diagnostics.write(message) && diagnostics.write("\n"))
+    (void)diagnostics.flush();
+  return 2;
+}
+
+bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept {
+  bool seen_work{}, seen_verify{}, seen_memory{}, seen_seconds{};
+  for (int i = 2; i < argc; ++i) {
+    const ogi::string_view key{argv[i]};
+    if (certify && key == "--no-improve" && q.improve) {
+      q.improve = false;
+      continue;
+    }
+    if (++i == argc)
+      return false;
+    const char* value = argv[i];
+    if (!value || !*value)
+      return false;
+    const auto number = [&](uint64_t& field, bool& seen) noexcept {
+      if (seen)
+        return false;
+      seen = true;
+      return ogi::parse_decimal_u64(value, field) && positive(field);
+    };
+    if (key == "--source" && !q.source)
+      q.source = value;
+    else if (certify && key == "--resume" && !q.resume)
+      q.resume = value;
+    else if (key == "--witness" && !q.witness)
+      q.witness = value;
+    else if (key == "--plan" && !q.plan)
+      q.plan = value;
+    else if (key == (certify ? "--out" : "--certificate") && !q.out)
+      q.out = value;
+    else if (!certify && key == "--proof" && !q.proof)
+      q.proof = value;
+    else if (key == "--work" && certify) {
+      if (!number(q.work, seen_work))
+        return false;
+    } else if (key == "--verify-work" || (key == "--work" && !certify)) {
+      if (!number(q.verify_work, seen_verify))
+        return false;
+    } else if (key == "--memory-mib") {
+      if (!number(q.memory_mib, seen_memory))
+        return false;
+    } else if (key == "--seconds") {
+      if (!number(q.seconds, seen_seconds))
+        return false;
+    } else
+      return false;
+  }
+  return true;
+}
+} // namespace
+
+bool decode_certificate_graph(buffer<uint8_t>& raw, memory_budget& memory, topology_bound_meter& work,
+                              error& err) noexcept {
+  if (raw.size() < 2 || raw[0] != 0x1f || raw[1] != 0x8b)
+    return true;
+  struct decoder {
+    buffer<uint8_t> decoded;
+    topology_bound_meter& meter;
+    error& problem;
+  };
+  decoder d{buffer<uint8_t>{memory, true}, work, err};
+  buffer<io::gzip_workspace> tables{memory, true};
+  if (!tables.resize(1, err))
+    return false;
+  const io::gzip_stream stream{
+      &d,
+      [](void*, ogi::span<uint8_t>, size_t& count) noexcept {
+        count = 0;
+        return true;
+      },
+      [](void* opaque, ogi::span<const uint8_t> output) noexcept {
+        auto& state = *static_cast<decoder*>(opaque);
+        if (!state.meter.take(output.size()))
+          return false;
+        for (size_t i = 0; i < output.size(); ++i)
+          if (!state.decoded.push(output[i], state.problem))
+            return false;
+        return true;
+      },
+      [](void* opaque) noexcept { return !static_cast<decoder*>(opaque)->meter.take(0); }};
+  uint8_t eof{}, chunk[16384];
+  io::gzip_metrics decoded{};
+  const auto status = io::read_gzip(stream, {raw.size(), memory.limit()}, {raw.data(), raw.size()}, {&eof, 1},
+                                    {chunk, sizeof(chunk)}, tables[0], decoded);
+  if (!ready(work, err))
+    return false;
+  if (status != io::gzip_error::none)
+    return fail(err, status == io::gzip_error::output_limit ? errc::resource_limit : errc::malformed,
+                decoded.consumed_bytes, "invalid or oversized gzip graph");
+  raw = static_cast<buffer<uint8_t>&&>(d.decoded);
+  return true;
+}
+
+bool certify_directory(const certificate_options& options, certificate_result& r, error& err) noexcept {
+  r = {};
+  err = {};
+  if (options.prices)
+    options.prices->denominator = 0;
+  if (build(options, r, err))
+    return true;
+  if (options.prices)
+    options.prices->denominator = 0;
+  r = {};
+  return false;
+}
+
+bool verify_certificate(const certificate_options& options, certificate_result& r, error& err) noexcept {
+  r = {};
+  err = {};
+  if (options.prices)
+    options.prices->denominator = 0;
+  auto files = options;
+  limits budget{};
+  layout paths{};
+  if (options.resume)
+    return fail(err, errc::malformed, 0, "resume is available for certification only");
+  if (budget.init(options, err) && paths.resolve(files, err) && replay(files, budget, r, err)) {
+    r.elapsed_ns = clock_ns() - budget.start;
+    return true;
+  }
+  if (options.prices)
+    options.prices->denominator = 0;
+  r = {.peak_bytes = r.peak_bytes, .verify_work = r.verify_work};
+  return false;
+}
+
+int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnostics) noexcept {
+  const bool certify = argc > 1 && ogi::string_view{argv[1]} == "certify";
+  if (!certify && (argc < 2 || ogi::string_view{argv[1]} != "verify"))
+    return problem(diagnostics, "expected certify or verify");
+  if (argc == 3 && ogi::string_view{argv[2]} == "--help") {
+    const char* usage =
+        certify ? "larch3 certify (--source PATH [--witness PATH] [--plan PATH] | --resume DIR)\n"
+                  "  --out NEW_DIR [--no-improve]\n"
+                  "  [--work N] [--verify-work N] [--memory-mib N] [--seconds N]\n"
+                  "Defaults are 12000000000 work, 24000000000 verify work, 1024 MiB and 60 seconds.\n"
+                : "larch3 verify (--certificate DIR | --source PATH --proof PATH) "
+                  "[--witness PATH] [--plan PATH]\n"
+                  "  [--verify-work N] [--memory-mib N] [--seconds N]\n"
+                  "larch3 verify --solution DIR [--verify-work N] [--memory-mib N] [--seconds N]\n"
+                  "Defaults are 24000000000 verify work, 1024 MiB and 60 seconds.\n";
+    return output.write(usage) && output.flush() ? 0 : 2;
+  }
+  certificate_options opts{};
+  if (!parse(argc, argv, opts, certify))
+    return problem(diagnostics, "invalid certificate option, see --help");
+  certificate_result r{};
+  error err{};
+  if (!(certify ? certify_directory(opts, r, err) : verify_certificate(opts, r, err)))
+    return problem(diagnostics, err.message && *err.message ? err.message : "certificate failed");
+  if (!describe(output, r, certify))
+    return problem(diagnostics, "cannot write certificate report");
+  return certify && !r.verified.globally_optimal ? 3 : 0;
+}
+} // namespace matsen::larch3

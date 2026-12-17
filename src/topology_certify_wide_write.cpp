@@ -15,31 +15,38 @@ struct retained {
 // Only the masses of selected rows appear in the packed objective. A
 // zero-mass primitive may still be indispensable to a selected integer cut.
 bool compact(const wide_recipe& recipe, buffer<retained>& map, size_t& count, topology_bound_meter& work,
-             error& err) noexcept {
+             error& err, const split_plan* tree) noexcept {
   const auto n = recipe.primitives.size();
-  if (!n || recipe.selection.empty() || recipe.cuts.size() > SIZE_MAX - n)
+  if (!n || (tree ? tree->terms.empty() : recipe.selection.empty()) || recipe.cuts.size() > SIZE_MAX - n)
     return fail(err, errc::malformed, n, "invalid widened recipe extent");
   if (!work.take(n + recipe.cuts.size()) || !map.resize(n + recipe.cuts.size(), err)) return false;
-  for (const auto& pick : recipe.selection) {
+  const auto entries = tree ? tree->terms.size() : recipe.selection.size();
+  for (size_t i = 0; i < entries; ++i) {
     if (!work.take()) return false;
-    if (pick.row >= map.size() || map[pick.row].mass.numerator || !pick.weight.numerator ||
-        !pick.weight.denominator)
-      return fail(err, errc::malformed, pick.row, "invalid widened row selection");
-    map[pick.row].mass = pick.weight;
-    map[pick.row].needed = true;
-    if (pick.row < n) continue;
-    const auto& cut = recipe.cuts[pick.row - n];
+    const auto row = tree ? tree->terms[i].row : recipe.selection[i].row;
+    if (row >= map.size()) return fail(err, errc::malformed, row, "invalid widened row ordinal");
+    if (tree) {
+      if (map[row].needed) continue;
+    } else {
+      const auto weight = recipe.selection[i].weight;
+      if (map[row].mass.numerator || !weight.numerator || !weight.denominator)
+        return fail(err, errc::malformed, row, "invalid widened row selection");
+      map[row].mass = weight;
+    }
+    map[row].needed = true;
+    if (row < n) continue;
+    const auto& cut = recipe.cuts[row - n];
     if (cut.divisor < 2 || !cut.count || cut.first > recipe.inputs.size() ||
         cut.count > recipe.inputs.size() - cut.first)
-      return fail(err, errc::malformed, pick.row, "invalid widened cut");
+      return fail(err, errc::malformed, row, "invalid widened cut");
     for (size_t j = 0; j < cut.count; ++j) {
       if (!work.take()) return false;
       const auto& term = recipe.inputs[cut.first + j];
       if (term.row >= n || !term.multiplier || term.multiplier >= cut.divisor ||
-          map[term.row].stamp == pick.row)
-        return fail(err, errc::malformed, pick.row, "invalid widened primitive multiplier");
+          map[term.row].stamp == row)
+        return fail(err, errc::malformed, row, "invalid widened primitive multiplier");
       map[term.row].needed = true;
-      map[term.row].stamp = pick.row;
+      map[term.row].stamp = row;
     }
   }
   count = 0;
@@ -85,6 +92,29 @@ struct emitter {
   }
   bool pair(size_t j, uint64_t key, uint64_t value) noexcept {
     return text(j ? "," : " terms=") && number(key) && text(":") && number(value);
+  }
+  bool split(const split_plan& tree, const buffer<retained>& map, size_t ordinal) noexcept {
+    size_t pending = 1, terms{};
+    for (const auto& node : tree.nodes) {
+      if (!pending) return fail(err, errc::malformed, ordinal, "trailing split node");
+      if (!field("topology_certify_hybrid S ordinal=", ordinal++)) return false;
+      if (!node.count) {
+        if (!field(" kind=split index=", node.column) || !field(" k=", node.cut)) return false;
+        ++pending;
+      } else {
+        --pending;
+        if (!node.denominator || node.first != terms || node.count > tree.terms.size() - terms)
+          return fail(err, errc::malformed, ordinal, "invalid leaf span");
+        if (!field(" kind=leaf d=", node.denominator)) return false;
+        for (size_t j = 0; j < node.count; ++j) {
+          const auto& term = tree.terms[terms++];
+          if (!pair(j, map[term.row].ordinal, term.multiplier)) return false;
+        }
+      }
+      if (!text("\n")) return false;
+    }
+    return (!pending && terms == tree.terms.size()) ||
+           fail(err, errc::malformed, ordinal, "incomplete split tree");
   }
   bool rows(const wide_recipe& recipe, const buffer<retained>& map) noexcept {
     constexpr const char* kinds[]{"w", "c", "b", "m", "q", "w", "w", "w", "r", "t", "u", "f", "h", "p"};
@@ -132,11 +162,12 @@ struct emitter {
 
 bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old, const wide_recipe& recipe,
                    const hybrid_packing& packing, unsigned prime, uint64_t extra, memory_budget& memory,
-                   topology_bound_meter& work, error& err) noexcept {
+                   topology_bound_meter& work, error& err, const split_plan* tree) noexcept {
   if (!sink) return fail(err, errc::io, 0, "missing widened receipt sink");
   if ((old.version != 2 && old.version != 3 && old.version != 5) || !old.have_lower ||
       !proof.counts[size_t(row_kind::structure)][0] || !packing.denominator ||
-      (prime ? prime != 2 && prime != 3 && prime != 5 : extra != 0))
+      (prime ? prime != 2 && prime != 3 && prime != 5 : extra != 0) ||
+      (tree && (packing.denominator != 1 || prime || extra)))
     return fail(err, errc::malformed, 0, "invalid widened receipt premises");
 
   const auto& h = proof.header;
@@ -156,7 +187,9 @@ bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old
   const bool exact = old.have_upper && lower == old.upper;
   buffer<retained> map{memory, true};
   size_t count{};
-  if (!compact(recipe, map, count, work, err)) return false;
+  if (!compact(recipe, map, count, work, err, tree)) return false;
+  const auto nodes = tree ? tree->nodes.size() : 0;
+  if (nodes > SIZE_MAX - count) return fail(err, errc::overflow, count, "too many split nodes");
 
   // A checkpoint can carry an unpublished projection. Preserve v5 on
   // the wire by appending only needed projections to the premise catalog.
@@ -197,15 +230,19 @@ bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old
   if (old.version == 2 &&
       !out.text(" complement_components_rows=0 complement_component_rows=0 continuation_rows=0"))
     return false;
-  if (!out.text(" proof_version=5") || !out.text(exact ? " status=optimal" : " status=bounded") ||
+  if (!out.text(tree ? " proof_version=6" : " proof_version=5") ||
+      !out.text(exact ? " status=optimal" : " status=bounded") ||
       !out.field(" lower_bound=", lower) || !out.field(" gap=", old.have_upper ? old.upper - lower : 0) ||
       !out.field(" globally_optimal=", exact) || !out.field(" hybrid_prior=", prior) ||
-      !out.field(" hybrid_rows=", count) || !out.field(" hybrid_prime=", prime) ||
-      !out.field(" hybrid_lower=", mixed) ||
-      !out.fraction(" hybrid_numerator=", " hybrid_denominator=", packing.numerator, packing.denominator) ||
-      !out.fraction(" hybrid_extra_numerator=", " hybrid_extra_denominator=", extra, packing.denominator) ||
-      !out.text("\n"))
+      !out.field(" hybrid_rows=", count + nodes) ||
+      !out.field(tree ? " hybrid_nodes=" : " hybrid_prime=", tree ? nodes : prime) ||
+      !out.field(" hybrid_lower=", mixed))
     return false;
+  if (!tree &&
+      (!out.fraction(" hybrid_numerator=", " hybrid_denominator=", packing.numerator, packing.denominator) ||
+       !out.fraction(" hybrid_extra_numerator=", " hybrid_extra_denominator=", extra, packing.denominator)))
+    return false;
+  if (!out.text("\n")) return false;
 
   for (const auto& row : proof.rows) {
     if (!work.take()) return false;
@@ -233,8 +270,8 @@ bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old
           return false;
     }
   }
-  return out.rows(recipe, map) && out.field("topology_certify_end S work=", seal) && out.text("\n") &&
-         work.take(0);
+  return out.rows(recipe, map) && (!tree || out.split(*tree, map, count)) &&
+         out.field("topology_certify_end S work=", seal) && out.text("\n") && work.take(0);
 }
 
 } // namespace matsen::larch3::topology_receipt_detail

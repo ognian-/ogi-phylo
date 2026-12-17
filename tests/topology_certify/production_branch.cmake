@@ -1,0 +1,100 @@
+cmake_minimum_required(VERSION 3.31)
+
+if(NOT IS_ABSOLUTE "${LARCH3}" OR NOT IS_ABSOLUTE "${TEST_DIR}")
+  message(FATAL_ERROR "Set LARCH3 and TEST_DIR to absolute paths")
+endif()
+string(RANDOM LENGTH 10 tag)
+set(TEST_DIR "${TEST_DIR}/branch-${tag}")
+file(MAKE_DIRECTORY "${TEST_DIR}")
+
+# Build a star DAG directly from the 18 observed binary columns. The
+# reference and center are C throughout, with a mutation on each G tip.
+set(tips
+  GCCCGGGGCCGCGCGGGC
+  CGCGGGCCGCGGGGCCCG
+  GGCGGGCGGGCCGCGGCG
+  CGGCGGGGGGGGGCGCGG
+  CGCCGCCCGCCCCGGCGG
+  GGGGGGGCGGCGCCGGGG
+  GCCGCCGCGGCGGGGGCG
+  GGCGCGCGGGGGGGGCCC
+  GCCCGCCCCCGGCGCCCC
+  CCCCGGGGGCCCCCGCCC
+  CGCCCGCCGCCGCGCGGG
+  GCCGGCGCCGCCCCCGGG
+  GGCCCCCCGCGCCCGCCC
+  GGGGGCGCCCCCCGCGGG
+  GCCGGGGGCCGGCCCGCG
+  GCCGCCGCCGCGCCCGGG
+  CGCGCCGCCCGCGCGCGC
+  CCGCCGCGGGCCCGCGCC)
+set(bytes 10 6 8 1 16 1 32 2)
+set(nodes 18 2 8 1 18 2 8 2)
+set(slot 0)
+foreach(seq IN LISTS tips)
+  math(EXPR label "97+${slot}")
+  math(EXPR id "${slot}+2")
+  math(EXPR child "${slot}+3")
+  list(APPEND nodes 18 5 8 ${child} 18 1 ${label})
+  set(edge 8 ${id} 16 2)
+  if(slot)
+    list(APPEND edge 24 ${slot})
+  endif()
+  list(APPEND edge 32 ${child})
+  foreach(idx RANGE 0 17)
+    string(SUBSTRING "${seq}" ${idx} 1 base)
+    if(base STREQUAL "G")
+      math(EXPR site "${idx}+1")
+      list(APPEND edge 42 7 8 ${site} 16 1 26 1 2)
+    endif()
+  endforeach()
+  list(LENGTH edge len)
+  if(len GREATER 127)
+    set(len ${len} 1)
+  endif()
+  list(APPEND bytes 10 ${len} ${edge})
+  math(EXPR slot "${slot}+1")
+endforeach()
+string(ASCII ${bytes} ${nodes} 26 1 82 34 18 wire)
+file(WRITE "${TEST_DIR}/star.pb" "${wire}CCCCCCCCCCCCCCCCCC")
+
+function(call expected)
+  execute_process(COMMAND "${LARCH3}" ${ARGN} WORKING_DIRECTORY "${TEST_DIR}"
+    TIMEOUT 60 RESULT_VARIABLE status OUTPUT_VARIABLE out ERROR_VARIABLE err)
+  if(NOT status STREQUAL "${expected}")
+    message(FATAL_ERROR "${ARGN} returned ${status}, expected ${expected}\n${out}\n${err}")
+  endif()
+  if(expected STREQUAL "2")
+    if(out MATCHES "\"verified\":true")
+      message(FATAL_ERROR "Tampered tree accepted")
+    endif()
+    return()
+  endif()
+  string(JSON verified GET "${out}" verified)
+  string(JSON version GET "${out}" proof_version)
+  string(JSON lower GET "${out}" lower_bound)
+  if(NOT verified OR NOT version EQUAL 6 OR NOT lower EQUAL 62)
+    message(FATAL_ERROR "Expected a verified v6 floor of 62\n${out}")
+  endif()
+  set(report "${out}" PARENT_SCOPE)
+endfunction()
+
+call(3 certify --source star.pb --out certificate --work 300000000 --seconds 45)
+string(JSON proved GET "${report}" discovery branch_proved)
+if(NOT proved)
+  message(FATAL_ERROR "No successful branch reported\n${report}")
+endif()
+call(0 verify --certificate certificate)
+
+# Neither sibling can be dropped, and the payment must close the entire box.
+file(READ "${TEST_DIR}/certificate/proof.txt" proof)
+string(REGEX MATCH "topology_certify_hybrid S [^\n]*kind=leaf [^\n]*\n" leaf "${proof}")
+if(NOT leaf OR NOT proof MATCHES " kind=split ")
+  message(FATAL_ERROR "Expected a nontrivial split proof")
+endif()
+string(REPLACE "${leaf}" "" incomplete "${proof}")
+file(WRITE "${TEST_DIR}/incomplete.txt" "${incomplete}")
+call(2 verify --source star.pb --proof incomplete.txt)
+string(REGEX REPLACE " kind=leaf d=[0-9]+" " kind=leaf d=9000000000000" weakened "${proof}")
+file(WRITE "${TEST_DIR}/weakened.txt" "${weakened}")
+call(2 verify --source star.pb --proof weakened.txt)

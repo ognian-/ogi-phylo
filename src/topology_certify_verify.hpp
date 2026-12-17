@@ -29,7 +29,8 @@ struct topology_receipt_verification {
 // true returns verified or unresolved with checked endpoints; false is invalid.
 bool verify_topology_receipt(const graph& source, const graph* witness, byte_view receipt,
                              ogi::string_view source_name, const char* plan_path, memory_budget&,
-                             topology_bound_meter&, topology_receipt_verification&, error&) noexcept;
+                             topology_bound_meter&, topology_receipt_verification&, error&,
+                             topology_site_prices* = nullptr) noexcept;
 bool verify_topology_receipt_file(const graph& source, const graph* witness, const char* path,
                                   ogi::string_view source_name, const char* plan_path, memory_budget&,
                                   topology_bound_meter&, topology_receipt_verification&, error&,

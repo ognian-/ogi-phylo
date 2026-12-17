@@ -750,10 +750,19 @@ bool topology_receipt_detail::discover_from_receipt(
 bool verify_topology_receipt(const graph& source, const graph* witness, byte_view receipt,
                              string_view name, const char* plan_path, memory_budget& memory,
                              topology_bound_meter& work, topology_receipt_verification& result,
-                             error& err) noexcept {
+                             error& err, topology_site_prices* prices) noexcept {
   result = {};
   err = {};
-  return verification_run{source,witness,plan_path,memory,work,result,err}.verify(receipt,name);
+  topology_site_prices pending{};
+  if (prices) {
+    prices->denominator = 0;
+    pending = *prices;
+  }
+  verification_run run{source,witness,plan_path,memory,work,result,err,prices ? &pending : nullptr};
+  const bool okay = run.verify(receipt,name);
+  if (okay && prices && result.status == topology_receipt_status::verified)
+    prices->denominator = pending.denominator;
+  return okay;
 }
 
 bool verify_topology_receipt_file(const graph& source, const graph* witness, const char* path,

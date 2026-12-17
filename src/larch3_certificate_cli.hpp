@@ -1,0 +1,48 @@
+#pragma once
+
+#include "topology_certify_verify.hpp"
+#include <ogi/io/byte_sink.hpp>
+
+namespace matsen::larch3 {
+
+struct certificate_improvement_report {
+  uint64_t solves{}, pivots{}, growth{}, projections{}, shapes{}, conflicts{}, cuts{}, exchanges{},
+      branch_nodes{}, branch_leaves{};
+  bool branch_proved{}, limited{};
+};
+
+struct certificate_options {
+  const char *source{}, *out{}, *witness{}, *plan{}, *proof{};
+  uint64_t work{12'000'000'000ULL}, verify_work{24'000'000'000ULL}, memory_mib{1024}, seconds{60};
+  bool improve{true};
+  topology_site_prices* prices{};
+  // For continuation, set resume to the old receipt directory and out
+  // to a fresh destination. Input files are taken from the old bundle.
+  const char* resume{};
+};
+
+struct certificate_result {
+  topology_receipt_verification verified{};
+  uint64_t certify_work{}, peak_bytes{};
+  char source_sha256[65]{}, proof_sha256[65]{}, witness_sha256[65]{}, plan_sha256[65]{};
+  uint64_t improvement_work{}, verify_work{}, elapsed_ns{};
+  bool improved{};
+  const char* improvement_status{"skipped"};
+  certificate_improvement_report discovery{};
+  char observations_sha256[65]{}, reference_sha256[65]{};
+  char prior_proof_sha256[65]{};
+};
+
+// Optional gzip decoding of a graph file whose original bytes are already
+// hashed. Success leaves a native protobuf for the checker or guidance.
+bool decode_certificate_graph(buffer<uint8_t>&, memory_budget&, topology_bound_meter&, error&) noexcept;
+
+// Both functions return true only on complete verification. The producer
+// requires a fresh directory. Standalone replay accepts either that directory
+// in out, or an explicit source and proof. No diagnostics go to stdout here.
+bool certify_directory(const certificate_options&, certificate_result&, error&) noexcept;
+bool verify_certificate(const certificate_options&, certificate_result&, error&) noexcept;
+int certificate_cli(int argc, char** argv, ogi::io::byte_sink output,
+                    ogi::io::byte_sink diagnostics) noexcept;
+
+} // namespace matsen::larch3

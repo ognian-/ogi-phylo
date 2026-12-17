@@ -1,4 +1,8 @@
 cmake_minimum_required(VERSION 3.31)
+option(LARCH3_PRODUCTION "Build only the native production tool and its tests" OFF)
+if(LARCH3_PRODUCTION)
+  set(LARCH3_PUBLIC_RELEASE ON)
+endif()
 option(LARCH3_PUBLIC_RELEASE "Build the public adaptive Larch3 tool" OFF)
 option(LARCH3_PRIVATE_LIBC_BUDGET "Use libc backing for private allocation-fault tests" OFF)
 if(NOT LARCH3_PUBLIC_RELEASE AND NOT DEFINED CMAKE_CXX_COMPILER AND EXISTS "/home/ogi-agent/install/gcc-trunk/bin/g++-trunk")
@@ -12,7 +16,11 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(LARCH3_SANITIZER "none" CACHE STRING "none, address, undefined, or thread")
 if(LARCH3_PUBLIC_RELEASE)
   set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
-  include(cmake/Larch3Public.cmake)
+  if(LARCH3_PRODUCTION)
+    include(cmake/Larch3Production.cmake)
+  else()
+    include(cmake/Larch3Public.cmake)
+  endif()
   return()
 endif()
 include(CTest)
@@ -346,6 +354,7 @@ target_sources(ogi_larch3 PRIVATE src/larch3_score_histogram.cpp)
     src/larch3_topology_certify_grammar.cpp src/larch3_topology_certify_response.cpp
     src/topology_certify_hybrid.cpp
     src/topology_certify_wide.cpp
+    src/topology_certify_projection_search.cpp src/topology_certify_branch.cpp
     src/topology_certify_shape_search.cpp
     src/topology_certify_conflicts.cpp
     src/topology_certify_counter.cpp

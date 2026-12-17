@@ -1,7 +1,7 @@
 #pragma once
 
 #include <larch3/larch3_plateau.hpp>
-#include <ogi/parse_decimal_u64.hpp>
+#include "larch3_affinity.hpp"
 
 namespace matsen::larch3::plateau_cli {
 using ogi::string_view;
@@ -32,19 +32,6 @@ inline constexpr char optimize_usage[]{
   "  Exit status: 0 qualified plateau, 3 checked bounded result, 2 failure.\n"
 };
 
-inline bool parse_affinity(string_view csv,unsigned (&cpus)[4]) noexcept {
-  size_t first{};
-  for (size_t i=0;i<4;++i) {
-    auto last=first;
-    while(last<csv.size()&&csv[last]!=',')++last;
-    if((i<3)!=(last<csv.size()))return false;
-    uint64_t value{};
-    if(!ogi::parse_decimal_u64({csv.data()+first,last-first},value)||value>__UINT32_MAX__)return false;
-    cpus[i]=unsigned(value);
-    first=last+1;
-  }
-  return true;
-}
 
 enum class parse_result { run, help, invalid };
 

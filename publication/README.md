@@ -1,0 +1,68 @@
+# Publishing the native Larch3 sources
+
+Run these commands from the research checkout on Linux. Publication uses Bash, Git, awk and GNU command-line tools. The resulting tree builds independently using CMake 3.31 or newer, Ninja, readelf, a GCC toolchain with the C++26 reflection support required by libogi, Ckit and libogi. No Python interpreter, research archive or research checkout is needed to configure, compile, test or run that tree.
+
+## Make a clean snapshot
+
+```bash
+stage=$(mktemp -d)
+publication/inventory.sh --check
+publication/export.sh --clean --dest "$stage/source"
+publication/export.sh --clean --dest "$stage/source" --apply
+publication/export.sh --check --dest "$stage/source"
+```
+
+By default the exporter prints a tab-separated plan with A for additions, M for modifications and D for explicit retirements. Only `--apply` writes to the destination. A clean export takes an absent or empty directory with an existing parent outside the research tree. It assembles the files in a temporary sibling directory before renaming the directory into place. A second clean export to a populated directory fails. Use `--check` to compare existing files with the current source checkout.
+
+## Qualify the standalone build
+
+```bash
+publication/qualify.sh "$stage/source" --build "$stage/qualified" \
+    --compiler /path/to/g++ --jobs 4 --fetch
+```
+
+This tests the pinned Ckit and libogi bootstrap. Use a new build path for every run. Omitting `--fetch` lets CMake try installed packages first. For an offline qualification, replace it with either `--prefix '/path/to/libogi;/path/to/ckit'` for installed packages or `--libogi /path/to/libogi --ckit /path/to/ckit` for two source checkouts.
+
+The script checks the exported files, enables native tests, builds, runs CTest, installs, checks the installed ELF imports and notices, and exercises the installed CLI and workspace. It checks the compiler database and Ninja dependencies for references to the research checkout and compares the compiled source and header paths against the manifest. The build, installed tree, logs, source hashes and binary hash stay under the requested path. The source hash list covers regular files named in the manifest. The program under test is `$stage/qualified/install/bin/larch3`.
+
+Use [benchmark.sh](benchmark.sh) separately to evaluate that executable with research inputs. Those trials need the research results archive. The benchmarks and all export scripts remain outside the exported tree.
+
+## Synchronize a review branch
+
+The [upstream pin](upstream.commit) records the exact public main commit reviewed for this release. Refresh the local `origin/main` reference before using the exporter. It checks local refs only and never contacts the remote. A freshly created Git worktree avoids overwriting work on an existing branch.
+
+```bash
+public=/path/to/larch3
+git -C "$public" fetch origin main:refs/remotes/origin/main
+git -C "$public" worktree add -b review-native-update "$stage/review" origin/main
+publication/export.sh --sync --dest "$stage/review" --dry-run
+publication/export.sh --sync --dest "$stage/review" --apply
+publication/export.sh --check --dest "$stage/review"
+git -C "$stage/review" status --short
+git -C "$stage/review" diff
+```
+
+The worktree must start clean, including ignored and untracked files. Both HEAD and `origin/main` must match the pin. The exporter rejects symlinks in managed paths, sparse or assume-unchanged entries and destinations overlapping the research checkout. It writes only changed managed paths and removes only files explicitly listed in [retired.txt](retired.txt). Other tracked files remain intact. Inspect new files separately because ordinary `git diff` omits untracked additions.
+
+A sync applies individual replacements after staging the new bytes and repeating the guard. Use an exclusively held worktree. A filesystem error during replacement can leave a partial worktree. Inspect it and restart from a fresh worktree in that case. The exporter leaves staging, commits and any external publication to the reviewer.
+
+### When upstream advances
+
+Inspect `git -C "$public" diff "$(cat publication/upstream.commit)" origin/main`. Reconcile upstream changes in the corresponding research sources before updating the pin. Review every retirement. Remove obsolete entries once the deletion has landed. Keep third-party changes and notices intact. Then record the reviewed revision with `git -C "$public" rev-parse origin/main > publication/upstream.commit`, inspect the next dry run and repeat both qualifications. Neither an unreviewed branch head nor a newer remote reference overrides the pin.
+
+## Inventory maintenance and tests
+
+[manifest.tsv](manifest.tsv) contains one research path and one export path per row, separated by a tab and sorted by export path. [assets.tsv](assets.tsv) supplies fixed mappings. They include the standalone CMake entry point, production README, dependency bootstrap, ELF audit, native workspace test, shared command fixtures and notices. The public MIT notice remains `LICENSE`. The research BSD notice ships as `LICENSE.research`.
+
+[closure.awk](closure.awk) starts from the explicit compilation roots and production CMake tests in [Larch3Production.cmake](../cmake/Larch3Production.cmake). It expands the literal `foreach(NAME IN ITEMS ...)` lists used by the tests and traverses local quoted and Larch3 includes, skipping private-only branches selected out by `LARCH3_PUBLIC_RELEASE` or `LARCH3_CHAIN_ONLY`. Other conditions retain both branches. Unrelated files in the same directories stay out. If a target begins generating sources or using new CMake syntax, extend the scanner and its tests first. The exporter compares the generated mapping to the reviewed manifest before use.
+
+```bash
+publication/inventory.sh --print > "$stage/candidate.tsv"
+diff -u publication/manifest.tsv "$stage/candidate.tsv"
+# After reviewing the additions and explicitly accounting for removals
+publication/inventory.sh --write
+publication/test.sh
+publication/test.sh --public "$public"
+```
+
+The fixture suite runs in temporary directories, tests transitive includes and dynamic test names, and exercises dry runs, drift, malformed mappings, symlinks, dirty worktrees, changed upstream references and preservation of unmanaged files. The optional integration test clones the local public main into a temporary directory, applies the incremental plan there and compares the resulting files with a clean export. It requires the public checkout's local `main` to match the reviewed pin.

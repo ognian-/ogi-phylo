@@ -36,6 +36,48 @@
 #include <ogi/parse_decimal_u64.hpp>
 #include <errno.h>
 
+namespace matsen::larch3::tbr {
+static int cli(int argc, char** argv, ogi::io::byte_sink out, ogi::io::byte_sink diagnostics) noexcept {
+  const auto bad = [&](const char* reason) noexcept {
+    if (diagnostics.write("joint --tbr-donor: ") && diagnostics.write(reason) && diagnostics.write("\n"))
+      (void)diagnostics.flush();
+    return 2;
+  };
+  uint64_t width{}, units{}, bytes{}, ms{}, deadline{};
+  const auto start = clock_ns();
+  if (argc != 9 || !*argv[4] || !ogi::parse_decimal_u64(argv[5], width) ||
+      !ogi::parse_decimal_u64(argv[6], units) || !ogi::parse_decimal_u64(argv[7], bytes) ||
+      !ogi::parse_decimal_u64(argv[8], ms) || !units || !bytes || !ms || units == UINT64_MAX ||
+      bytes == UINT64_MAX || !start || ms > UINT64_MAX / 1'000'000 ||
+      !checked_add(start, ms * 1'000'000, deadline))
+    return bad("expected TREE OUTPUT K WORK BYTES MILLIS");
+  topology_bound_meter work{units};
+  work.deadline_ns = deadline;
+  memory_budget memory{bytes};
+  error err{};
+  report r{};
+  const bool ok = propose(argv[3], argv[4], width, false, r, memory, work, err);
+  if (!ok && err.code != errc::resource_limit && work.stop == topology_bound_stop::none)
+    return bad(err.message);
+  if (ok && !r.available) return bad("expected witness with at least two tips");
+  const auto field = [&](const char* key, uint64_t value) noexcept {
+    return out.write(key) && ogi::io::decimal_u64(out, value);
+  };
+  if (!out.write("tbr status=") || !out.write(ok ? "complete" : "limit") || !field(" literal=", r.literal) ||
+      !field(" start=", r.start) || !field(" best=", r.best) || !field(" cuts=", r.cuts) ||
+      !field(" expanded=", r.expanded) || !field(" pairs=", r.pairs) || !field(" evaluated=", r.evaluated) ||
+      !field(" pruned=", r.pruned) || !field(" skipped=", r.skipped) || !field(" sites=", r.sites) ||
+      !field(" messages=", r.messages) || !field(" refinements=", r.refinements) ||
+      !field(" positions=", r.positions) || !field(" cut=", r.cut) || !field(" first=", r.first) ||
+      !field(" second=", r.second) || !field(" both=", r.both) || !field(" work=", work.used) ||
+      !field(" peak_bytes=", memory.peak()) || !field(" elapsed_ns=", clock_ns() - start) ||
+      !out.write("\n") || !out.flush())
+    return 2;
+  return ok ? 0 : 2;
+}
+
+} // namespace matsen::larch3::tbr
+
 namespace matsen::larch3 {
 namespace {
 namespace io = ogi::io;

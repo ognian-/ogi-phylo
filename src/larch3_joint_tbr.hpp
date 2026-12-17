@@ -38,6 +38,5 @@ struct report {
 // improving pair.
 bool propose(const char* witness, const char* output, uint64_t width, bool strict, report&, memory_budget&,
              topology_bound_meter&, error&, bool smaller = false, bank* reuse = nullptr) noexcept;
-int cli(int argc, char** argv, ogi::io::byte_sink, ogi::io::byte_sink) noexcept;
 
 } // namespace matsen::larch3::tbr

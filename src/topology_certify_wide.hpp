@@ -9,7 +9,18 @@ namespace matsen::larch3::topology_receipt_detail {
 
 enum class projection_mode : uint8_t { all, violating, combined };
 
+struct branch_report;
+// Optional production search. The caller owns the last *complete* serialized
+// improvement separately from the tentative writer, so interrupting a later
+// separation or refit never exposes a partially written receipt.
+struct automatic_widening {
+  buffer<uint8_t>& saved;
+  branch_report& branch;
+  uint64_t adaptive{}, passes{}, saved_lower{};
+};
+
 struct wide_job {
+  automatic_widening* automatic{};
   widen_limits limits{};
   uint64_t rounds{3};
   buffer<uint8_t> candidate;

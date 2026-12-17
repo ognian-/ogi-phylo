@@ -1,0 +1,172 @@
+# Larch3
+
+Larch3 searches for low-parsimony phylogenetic trees and proves lower bounds
+on the best possible score over **all topologies**. TOTAL counts unit changes
+with freely assigned internal states. It includes the edge from the fixed
+reference at the universal ancestor (UA). A zero verified gap proves optimality.
+
+## Build and install
+
+Use Linux x86-64, CMake 3.31 or newer, Ninja, Git and a GCC toolchain with the
+C++26 reflection support required by libogi. A standalone build uses installed
+Ckit and libogi packages when available. Otherwise it fetches pinned Ckit,
+which fetches libogi. Set `CMAKE_BUILD_PARALLEL_LEVEL` to bound nested builds.
+
+~~~sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_CXX_COMPILER=/path/to/g++ -DBUILD_TESTING=ON
+cmake --build build --parallel 4
+ctest --test-dir build --output-on-failure
+cmake --install build --prefix /path/to/larch3-install
+~~~
+
+For an offline build use `-DLARCH3_FETCH_CKIT=OFF` and set `CMAKE_PREFIX_PATH`
+to installed packages, or set both `LARCH3_LIBOGI_SOURCE` and
+`LARCH3_CKIT_SOURCE` to local checkouts. Installed libogi needs the IO and
+memory components. `LARCH3_SANITIZER` selects matching instrumentation.
+The program uses the Linux C/POSIX runtime. Build, test, search, proof
+generation and replay require neither Python nor an external solver.
+
+## Solve and check
+
+Start with a native Larch3 protobuf tree or history DAG. Use a fresh output
+directory with an existing parent. Run `larch3 COMMAND --help` for options.
+
+~~~sh
+build/larch3 solve --source founder.pb --out result
+build/larch3 verify --solution result
+~~~
+
+A successful `solve` writes `RESULT.json` and a checked literal tree in
+`witness.pb`. Exit 0 means the endpoints agree. Exit 3 preserves a verified
+interval with a gap. Exit 2 means the operation failed. A partial working
+directory without the final summary is incomplete. `verify` exits 0 on
+successful replay, including for a bounded result.
+
+The controller reserves work for independent verification. A small initial
+proof can establish optimality before tree search. Otherwise verified
+site prices and remaining per-site excess can prioritize search. The
+optimizer returns unused time to certification. With a short search window
+the controller can skip SPR and work directly on the input grammar.
+
+The default `solve` budgets are 420 seconds, four SPR workers, 4096 MiB of
+tracked memory, 12 billion proof work units and 24 billion verification
+units. `--seconds` sets an overall time allowance with cooperative deadline
+checks. File operations and cleanup can add time. `--memory-mib` controls
+tracked working storage. Thread stacks, mapped input pages and process
+overhead also contribute to RSS. Work counters use different units by
+stage. `RUN.json` records the search allocation and the separate counters.
+
+The solution contains the original `source.pb`, the checked tree,
+`certificate/` and any initial or supplied `evidence/`. Move these together
+with `RESULT.json` to replay on another machine. The verifier checks the
+proofs, the tree and its named observations against the founder. It rebuilds
+the interval and compares the saved summary, including hashes. It ignores
+search logs and timings. `lower_owner` and `upper_owner` identify which
+artifacts support each endpoint. `witness_total` and `actual_UA` describe the
+saved literal. If an independent proof supplies a tighter attainable upper
+endpoint, `upper_bound` and `upper_actual_ua` describe that endpoint instead.
+The latter can be null when the proof establishes only the total.
+
+Reuse a previous certificate for the same observations and fixed reference
+with `solve --prior DIR`. The supplied receipt is copied and replayed before
+its information can affect the search. Use `--donor PATH` to explicitly
+offer another tree or DAG to the optimizer.
+
+## Optimize a tree
+
+~~~sh
+build/larch3 optimize --source founder.pb --out search
+build/larch3 optimize --source search/witness.pb --donor sibling.pb \
+  --refine --out polished
+~~~
+
+The default search combines drift-enabled subtree pruning and regrafting
+(SPR), adaptive shared-DAG chart evaluation, and bounded tree bisection and
+reconnection (TBR). A chart represents alternative clade productions.
+A proposed tree must pass a whole-tree check before it can become the
+saved witness. Donors must have identical named observations and reference.
+`--refine` skips the initial SPR and plateau search. `--tbr-passes 0`
+disables reconnection. The default K32 search uses up to 32 positions per
+side, three passes and 500 million units of reconnection work.
+
+The defaults are 360 seconds, four SPR workers and 4096 MiB. The OS schedules
+the workers. `--threads` sets a cap. Use `--cpus A,B,C,D` to pin four SPR workers
+to distinct cores, or `--no-affinity` for the default placement. Set
+`--plateau-spr-seconds N` to limit the SPR window. Replay is deterministic,
+while time-limited search can vary with CPU availability. Exit 0 signals a
+completed search and 3 a bounded search with a checked witness. Neither
+proves global optimality. Inspect `RESULT.json` for the score, search stages
+and stop reason.
+
+## Certify or replay a score
+
+~~~sh
+build/larch3 certify --source founder.pb --witness search/witness.pb --out proof
+build/larch3 verify --certificate proof
+build/larch3 verify --source proof/source.pb --proof proof/proof.txt \
+  --witness proof/witness.pb
+~~~
+
+Omit `--witness` when certifying a single source. The optional witness must
+be a literal tree on exactly the same data. The producer saves pinned inputs,
+`proof.txt` and a verified summary. `certify` uses the same exit conventions
+as `solve`. For a single receipt check `lower_available` and `upper_available`
+before interpreting either endpoint. Supply a matching `--plan PATH` to
+certify a particular plan or to check a receipt's plan pin. An explicit plan
+keeps control of proof production.
+
+The automatic search starts from a verified structural bound. Where the
+proof supports refinement, it generates constraints on small projections,
+reprices a packing of inequalities, tries integer cuts and can split into
+integer cases. Each stronger candidate must pass separate native replay.
+An incomplete search retains the last verified proof. Use `--no-improve`
+for the initial method alone. The defaults are 60 seconds, 1024 MiB,
+12 billion production units and 24 billion verification units. Increase
+these together for large instances. A previous certificate can also be
+continued with `certify --resume DIR --out NEW_DIR`.
+
+## Workspace and input preparation
+
+Import an UShER MAT with its reference in the REPL. Both files may be gzip
+compressed.
+
+~~~text
+load_usher(founder, "tree.pb.gz", "reference.txt.gz");
+save(founder, "founder.pb");
+~~~
+
+Select a minimum-scoring tree in an existing DAG with `chart_free`.
+
+~~~text
+load(source, "source.pb");
+chart_free(founder, source);
+save(founder, "founder.pb");
+~~~
+
+Run a file with `larch3 --script PATH`. Use `--script-mode submission`
+to check the whole script before execution, and add `--check` to validate
+without executing. Named submissions support `const` paths and checked
+integer expressions. The workspace also provides the underlying `optimize`,
+`topology_certify` and `topology_verify` commands. For example, save stdout
+from the following submission as `proof.txt`.
+
+~~~text
+load(S, "source.pb");
+topology_certify(S, 12000000000, 1073741824, 40000);
+~~~
+
+Check it in a new workspace with the original source name.
+
+~~~text
+load(S, "source.pb");
+topology_verify(S, "proof.txt", 24000000000, 1073741824, 80000);
+~~~
+
+The positional limits are work, bytes and optional milliseconds. A literal
+witness may follow `S` in both commands. REPL results distinguish verified,
+unresolved and invalid evidence.
+
+## License notices
+
+See [LICENSE](LICENSE) and [LICENSE.research](LICENSE.research).

@@ -1,6 +1,8 @@
 #include "topology_certify_wide.hpp"
 #include "topology_certify_active.hpp"
 #include "topology_certify_archive.hpp"
+#include "topology_certify_branch.hpp"
+#include "topology_certify_projection_search.hpp"
 #include "topology_certify_growth.hpp"
 #include "topology_certify_bridge.hpp"
 #include "topology_certify_diversity.hpp"
@@ -344,7 +346,7 @@ struct search {
     job.duplicates += batch.duplicates;
     job.truncated += batch.truncated;
     if (!merge(batch.rows, batch.labels, hybrid_kind::incidence, job.added)) return false;
-    if (job.point_path) {
+    if (job.point_path || (job.automatic && points.count)) {
       const auto n = rows.primitives.size();
       if (!separate_counter(input, bank, job.primitives, opt, points, rows, job, pass, memory, work, err))
         return false;
@@ -640,7 +642,205 @@ struct search {
     return true;
   }
 
+  // Systematic rounding spreads the fractional part over several integer
+  // allocations, keeping each total within one of the rounded total charge.
+  // These are site-only suggestions. Even an integral price vector needs a
+  // checked occurrence lift before it can count as a full-bank survivor.
+  bool generate_points(const hybrid_repack& opt, uint64_t pass) noexcept {
+    const auto n = input.sites;
+    constexpr size_t count = 8;
+    if (!n || n > SIZE_MAX / count || opt.dual.size() < n)
+      return fail(err, errc::invalid_graph, n, "invalid autonomous price panel");
+    points = counter_points{memory};
+    if (!work.take(n * count) || !points.coordinates.resize(n * count, err)) return false;
+    points.sites = points.stride = n;
+    points.count = count;
+    points.viable = (1ULL << count) - 1;
+    for (size_t i = 0; i < count; ++i) {
+      double carry_price = (double(i) + .5) / count;
+      const auto shift = ((pass + i) % count) * n / count;
+      for (size_t k = 0; k < n; ++k) {
+        const auto j = (shift + ((pass + i) % 2 ? k : n - 1 - k)) % n;
+        const auto value = opt.dual[j] + carry_price;
+        if (!(value >= 0. && value < 4294967296.)) {
+          // A numerical outlier disables the heuristic and nothing else.
+          points.count = points.viable = 0;
+          return true;
+        }
+        const auto rounded = uint32_t(value);
+        carry_price = value - rounded;
+        points.coordinates[i * n + j] = rounded;
+      }
+    }
+    return true;
+  }
+
+  bool remember(const frame& proof, const claim& old) noexcept {
+    auto& run = *job.automatic;
+    if (lower <= run.saved_lower) return true;
+    // Called immediately following the improving solve. The selection still
+    // refers to that exact bank, before any primitive or cut moves.
+    if (rows.selection.empty() || !write_widened({this, append}, proof, old, rows, objective,
+                                                 unsigned(job.prime), extra, memory, work, err))
+      return false;
+    run.saved = static_cast<buffer<uint8_t>&&>(job.candidate);
+    run.saved_lower = lower;
+    job.candidate = buffer<uint8_t>{memory, true};
+    return true;
+  }
+
+  // The exhaustive bridge pass can be cubic. Keep that search interruptible
+  // independently of the cheaper local game and all-terminal extensions.
+  bool price_bounded(const hybrid_repack& opt, uint64_t pass, bool exhaustive) noexcept {
+    const auto left = work.limit - work.used;
+    if (left < 1'000'000) return true;
+    topology_bound_meter meter{left / (exhaustive ? 6 : 12)};
+    meter.cancellation = work.cancellation;
+    meter.deadline_ns = work.deadline_ns;
+    wide_recipe batch{memory};
+    bridge_report report{};
+    error local{};
+    const auto cap = job.separate_projections;
+    const auto* prices = opt.dual.data();
+    const auto n = opt.dual.size();
+    const bool ok = exhaustive
+        ? discover_bridge(input, prices, n, cap, pass, memory, meter, batch, report, local)
+        : discover_adaptive(input, prices, n, cap, pass, memory, meter, batch, local);
+    work.used += meter.used;
+    if (!work.take(0)) return false;
+    if (!ok) {
+      if (meter.stop == topology_bound_stop::work_limit || local.code == errc::resource_limit) return true;
+      err = local;
+      return false;
+    }
+    auto& kept = exhaustive ? job.separated_kept : job.automatic->adaptive;
+    return merge(batch.primitives, batch.labels, hybrid_kind::shape, kept);
+  }
+
+  bool automatic_round(hybrid_bank& bank, const hybrid_repack& opt, uint64_t pass,
+                       uint64_t stale) noexcept {
+    // All generators see the same fit. Materialize new cuts on the old
+    // primitives before any primitive insertion changes the cut ordinals.
+    const bool incidence = pass % 4 == 0;
+    if (!incidence && job.mod_attempts < job.mod_passes &&
+        !separate_modular(bank, rows, opt, job, memory, work, err)) return false;
+    if (pass && job.parity_attempts < job.parity_passes &&
+        !separate_parity(bank, rows, opt, job, memory, work, err)) return false;
+    if (incidence) {
+      const auto wave = pass / 4;
+      job.tips = 4 + wave % 4;
+      job.panels = 128 >> (wave % 4);
+      if (wave % 2 == 0) {
+        if (!generate_points(opt, pass)) return false;
+      } else {
+        points = counter_points{memory};
+      }
+      if (!separate(bank, opt, pass + 1)) return false;
+    }
+    if (pass && pass % 3 == 1 && !price_bounded(opt, pass, true)) return false;
+    if (pass < 3 || pass % 3 == 2 || stale) {
+      if (!price_bounded(opt, pass, false)) return false;
+    }
+    if (job.growth_kept && (stale || pass % 3 == 2) && !exchange(opt)) return false;
+    constexpr uint64_t shorter[]{6, 12, 20, 32};
+    job.growth_width = stale ? shorter[(stale - 1) % 4] : 32;
+    job.growth_seed = stale ? pass + 1 : 0;
+    return grow(opt);
+  }
+
+  bool split_or_repair(const frame& proof, const claim& old, hybrid_bank& bank,
+                       hybrid_repack& opt) noexcept {
+    auto& run = *job.automatic;
+    auto& report = run.branch;
+    // A surviving integer point is evidence about this bank, not a tree.
+    // Reprice it exactly once and test the enlarged system again if separated.
+    for (unsigned attempt = 0; attempt < 2; ++attempt) {
+      if ((old.have_upper && lower >= old.upper) || !work.take(0))
+        return work.stop == topology_bound_stop::none;
+      const auto remaining = work.limit - work.used;
+      if (remaining < 2) return true;
+      report.work_limit = remaining - remaining / 8;
+      report.nodes_limit = remaining >= 8'000'000'000ULL ? 1023 : 127;
+      report.pivot_limit = remaining >= 8'000'000'000ULL ? 65536 : 8192;
+      const auto nodes = report.nodes, leaves = report.leaves;
+      const bool ok = branch_hybrid(proof, old, rows, bank, lower, memory, work, report, err);
+      report.nodes += nodes;
+      report.leaves += leaves;
+      if (!ok) return false;
+      if (report.proved) {
+        run.saved = static_cast<buffer<uint8_t>&&>(report.candidate);
+        job.best_lower = run.saved_lower = report.lower;
+        return true;
+      }
+      if (attempt || !report.survived || report.survivor.empty()) break;
+      points = counter_points{memory};
+      points.full = true;
+      points.viable = points.count = 1;
+      points.sites = input.sites;
+      points.stride = bank.columns;
+      points.coordinates = static_cast<buffer<uint32_t>&&>(report.survivor);
+      job.point_initial = 1;
+      job.tips = 0;
+      const auto n = rows.primitives.size(), cuts = rows.cuts.size();
+      if (!separate(bank, opt, run.passes + 1) || !grow(opt)) return false;
+      if (rows.primitives.size() == n && rows.cuts.size() == cuts) break;
+      if (!extend_bank(bank, n) || !points.filter(bank, job, false, work, err)) return false;
+      if (points.viable) break;
+      opt = hybrid_repack{memory};
+      if (!refit(bank, opt) || !remember(proof, old)) return false;
+    }
+    return true;
+  }
+
+  bool autonomous(const frame& proof, const claim& old) noexcept {
+    auto& run = *job.automatic;
+    run.saved_lower = old.lower;
+    // Version 5 needs a checked nonempty structural partition. Narrow or
+    // incomplete automatic starters can legitimately have no such premise.
+    if (!structure.available || structure.blocks.empty()) return true;
+    if (!initialize(proof, old)) return false;
+    hybrid_bank bank{memory};
+    hybrid_repack opt{memory};
+    if (!extend_bank(bank, 0) || !strengthen(bank, 0) || !refit(bank, opt) || !remember(proof, old))
+      return false;
+    const auto available = work.limit - work.used;
+    const auto reserve = available / 6;
+    const bool deep = available > 8'000'000'000ULL;
+    job.limits = {6, deep ? 2000ULL : 400ULL, deep ? 768ULL : 192ULL};
+    job.separate_projections = deep ? 384 : 96;
+    job.growth_limit = deep ? 384 : 128;
+    job.exchange_limit = deep ? 2048 : 384;
+    job.mod_passes = job.parity_passes = 16;
+    job.mod_limit = deep ? 64 : 24;
+    job.parity_limit = deep ? 24 : 8;
+    uint64_t stale{}, cost{}, last_n = job.pack_n, last_d = job.pack_d;
+    // Spend more rounds while the *fractional* charge is rising. A flat
+    // integer floor can hide productive steps near the next ceiling.
+    for (; run.passes < 64 && stale < 6; ++run.passes) {
+      if (old.have_upper && lower >= old.upper) return true;
+      const auto before = work.used;
+      if (work.limit - before <= reserve || work.limit - before - reserve < cost) break;
+      const auto n = rows.primitives.size(), cuts = rows.cuts.size();
+      if (!automatic_round(bank, opt, run.passes, stale)) return false;
+      if (n != rows.primitives.size() || cuts != rows.cuts.size()) {
+        if (!extend_bank(bank, n)) return false;
+        opt = hybrid_repack{memory};
+        if (!refit(bank, opt) || !remember(proof, old)) return false;
+      }
+      if (job.pack_d && (!last_d || __uint128_t(job.pack_n) * last_d > __uint128_t(last_n) * job.pack_d)) {
+        stale = 0;
+        last_n = job.pack_n;
+        last_d = job.pack_d;
+      } else {
+        ++stale;
+      }
+      cost = work.used - before;
+    }
+    return split_or_repair(proof, old, bank, opt);
+  }
+
   bool run(const frame& proof, const claim& old) noexcept {
+    if (job.automatic) return autonomous(proof, old);
     if (job.point_path) {
       if (!points.load(job.point_path, input.sites, work, err)) return false;
       job.point_count = points.count;
