@@ -3,6 +3,10 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**D10 reaches 622 and d7 is independently recovered** · [Five-stream results](foundry_results.md) · [Verified intervals](foundry_intervals.tsv) · [D10 kit](../../../ogi-phylo-results/atg-foundry.uqqJNBeF/release/larch3-d10-622.tar.gz) · [D7 optimum kit](../../../ogi-phylo-results/atg-foundry.uqqJNBeF/release/larch3-d7-4247.tar.gz) · [Joint minimax](foundry_face.md) · [Projected normals](foundry_signal.md) · [Parity proof](foundry_growth.md) · [Networks](foundry_native.md) · [Regrowth](foundry_regrowth.md) · [D10 charges](foundry_parity.md)
+
+**When should early founders receive new productions?** · [Physical label agreement](foundry_policy.md) · [Fresh founders](foundry_panel.md) · [Delayed pairs](foundry_delay.md) · [Temporal geometry](foundry_time.md) · [Live adaptive schedules](foundry_schedule.md)
+
 **d10 reaches 621 and six intervals remain closed** · [Results and next experiments](active_results.md) · [Updated register](active_intervals.tsv) · [d10 proof kit](../../../ogi-phylo-results/atg-active.yHXtlBEJ/release/larch3-d10-621.tar.gz) · [Connector pricing](active_parity.md) · [Native refits](active_native.md) · [Integer recovery](active_retention.md) · [Cold d7](active_growth.md) · [Joint separation](active_counter.md)
 
 **Which choices preserve the full objective?** · [Whole-alignment compensation](active_shared.md) · [Delayed proof value](active_spectral.md) · [Forecasts on physical grammars](active_temporal.md) · [Held decisions and producer timing](active_panel.md)
