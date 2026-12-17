@@ -3,6 +3,10 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**Searching nearby derivations and funding verification** · [Results and next experiments](alternatives_results.md) · [d1–d10 register](alternatives_intervals.tsv) · [Paid NNI](alternatives_rights.md) · [Transfer, labels and spectra](alternatives_signal.md) · [Three openings and verification](alternatives_panel.md) · [Temporal forecasts](alternatives_race.md)
+
+**Why d10 still admits 625** · [Exact replacements and incidence projection](alternatives_branch.md) · [Terminal attachments](alternatives_cover.md) · [Minimax and spectral nominations](alternatives_dual.md) · [Adaptive projections and verified charges](alternatives_growth.md)
+
 **d10 reaches 625 with a 126-row proof** · [Results and next experiments](preserve_results.md) · [d1–d10 register](preserve_intervals.tsv) · [Conventional proof](../../../ogi-phylo-results/atg-preserve.NpNf9xFy/release/larch3-d10-625-plain.tar.gz) · [Split proof](../../../ogi-phylo-results/atg-preserve.NpNf9xFy/release/larch3-d10-625.tar.gz) · [Branching](preserve_branch.md) · [Joint pricing](preserve_dual.md) · [Metric projections](preserve_growth.md) · [Alternative assignments](preserve_cover.md)
 
 **When should the optimizer start from another tree?** · [Paid openings](preserve_panel.md) · [Temporal forecasts](preserve_race.md) · [Live steering and proof budgets](preserve_results.md#running-the-controller-live) · [Controlling the winner](preserve_rights.md) · [Forecasts and incremental pricing](preserve_signal.md)
