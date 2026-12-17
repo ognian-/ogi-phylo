@@ -3,6 +3,10 @@
 
 **Development sequence** · [Persistent shared grammar and delivery sequence](GRAMMAR-JOINT-PLAN.md) · [Global coverage and shared topology](shared-topology.md) · [D, higher-order spectral discovery](spectral-discovery.md)
 
+**Forecasting profitable alternatives** · [Results and next experiments](futures_results.md) · [Native cursor forecast and independent replication](futures_tail.md) · [Buying a challenger](futures_rights.md) · [Temporal and spectral predictions](futures_race.md) · [Third opening](futures_panel.md) · [Smaller proof retries](futures_hold_retry.md)
+
+**d10 at 628–629 with three candidates at distance three** · [d1–d10 register](futures_intervals.tsv) · [Native proof](../../../ogi-phylo-results/atg-futures.nXwQj86H/release/larch3-d10-628-layers.tar.gz) · [Distance layers](futures_branch.md) · [Pair pricing](futures_dual.md) · [Convex obstruction](futures_growth.md) · [Exact payments](futures_split.md) · [Three physical edits](futures_signal.md)
+
 **d10 at 628–629 after excluding 861 assignments** · [Phase results and next experiments](stitches_results.md) · [d1–d10 register](stitches_intervals.tsv) · [d10 proof with finite cover](../../../ogi-phylo-results/atg-stitches.OhN7cZKH/release/larch3-d10-628-cover.tar.gz) · [Local enumeration](stitches_branch.md) · [Shared splits](stitches_triple.md) · [Hidden genotypes](stitches_growth.md) · [Adaptive pairs](stitches_dual.md)
 
 **Paying for future choices** · [Two-step search and coherent grammar](stitches_signal.md) · [Metered openings](stitches_rights.md) · [Terminal verification](stitches_panel.md) · [Paid temporal forecasting](stitches_race.md)
