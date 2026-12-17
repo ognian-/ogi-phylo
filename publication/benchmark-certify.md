@@ -27,4 +27,3 @@ If a producer reports `discovery.status` as `failed` or `rejected`, the harness 
 - `plan.tsv`, `limits.tsv`, `pins.sha256` and each case's `inputs.sha256` identify the selected experiment. Failed or incomplete chains fail the run. Verified shortfalls remain visible without failing the process.
 
 Run `publication/benchmark-certify-test.sh` for synthetic checks. Adding `--binary "$L" --r5 "$R5"` exercises both inputs, both executables and short continuations on d5 and d10. These checks cover option routing, independent replay, tie retention and state lineage.
-

@@ -2,8 +2,9 @@
 
 For the standalone optimizer and global score certifier, see the
 [native CLI guide](README.production.md), the
-[initial qualification](publication/QUALIFICATION.md) and the
-[founder-only reconstruction results](publication/RECONSTRUCTION.md).
+[initial qualification](publication/QUALIFICATION.md), the
+[founder-only reconstruction results](publication/RECONSTRUCTION.md)
+and the [fixed-tree certification experiments](publication/PARTITIONS.md).
 
 Phylogenetic DAG storage, loading and incremental merging built on libogi.
 The C++ code lives under `matsen`, with the workspace, interpreter, and
