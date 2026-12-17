@@ -11,6 +11,106 @@ from joint_cli import check_literal, invoke, replay
 from repl import load_fixture, require, score_tree
 
 
+def priced(exe, root):
+    """Reprice each switch from the full tree, with no shared DP state."""
+    rng = random.Random(517)
+    triplets = [(("a", "b"), "c"), (("d", "e"), "f"), (("g", "h"), "i")]
+    ref = b"ACGT" * 7
+    reversed_count = gains = 0
+    for trial in range(5):
+        # Include uniform subtrees below non-reference parents, rare tips,
+        # fully variable sites and constant columns interleaved in one run.
+        leaves = {
+            k: bytes(
+                (b"TGCA"[pos % 4] if k in "abcdef" else base)
+                if pos % 7 == 0
+                else rng.choice(b"ACGT")
+                if rng.random() < 0.1 + 0.18 * trial
+                else base
+                for pos, base in enumerate(ref)
+            )
+            for k in "abcdefghi"
+        }
+
+        def layout(parts):
+            return ((parts[0], parts[1]), parts[2])
+
+        def price(parts):
+            return score_tree(layout(parts), leaves, ref)[0]
+
+        def rank(k, other):
+            alternative = triplets.copy()
+            alternative[k] = other
+            gain = price(triplets) - price(alternative)
+            opportunity = 0
+            for j in range(len(ref)):
+                column = {t: row[j : j + 1] for t, row in leaves.items()}
+                for state in b"ACGT":
+                    before, after = (
+                        score_tree(top, column, bytes([state]))[0]
+                        for top in (triplets[k], other)
+                    )
+                    opportunity += max(0, before - after)
+            return gain, opportunity
+
+        companion = []
+        improved = reversed_here = saved = 0
+        for i, ((x, y), z) in enumerate(triplets):
+            options = [((z, y), x), ((x, z), y)]
+            gain, _, chosen = max((*rank(i, top), k) for k, top in enumerate(options))
+            companion.append(options[chosen])
+            reversed_here += int(chosen == 0)
+            improved += int(gain > 0)
+            saved += max(0, gain)
+        reversed_count += reversed_here
+        gains += saved
+        out = root / f"priced-{trial}"
+        src = load_fixture(root / f"source-{trial}.pb", ref, leaves, [layout(triplets)])
+        invoke(
+            [
+                exe,
+                "joint",
+                "--source",
+                src,
+                "--out",
+                out,
+                "--shared-grammar",
+                "--rounds",
+                "0",
+                "--coordinate-donors",
+                "priced",
+                "--proof-work",
+                "1",
+                "--proof-total-work",
+                "1",
+                "--proof-preflight",
+            ],
+            root,
+            3,
+        )
+        h = json.loads((out / "RESULT.json").read_text())
+        (event,) = [
+            e
+            for line in (out / "LEDGER.jsonl").read_text().splitlines()
+            if (e := json.loads(line))["event"] == "coordinate"
+        ]
+        require(event["changes"] == 3 and event["reversed"] == reversed_here, event)
+        require(
+            event["improving"] == improved and event["singleton_gain"] == saved, event
+        )
+        require(
+            [event["free0"], event["free1"]] == [price(triplets), price(companion)],
+            event,
+        )
+        expected = min(
+            price(parts)
+            for parts in itertools.product(*zip(triplets, companion, strict=True))
+        )
+        require(h["grammar"]["total"] == expected, h)
+        replay(exe, out, h)
+    require(reversed_count and gains, "unproductive priced fixture")
+
+
 def run(exe, root):
     rng = random.Random(9)
     ref = b"AGTAACGT"
@@ -105,6 +205,8 @@ def run(exe, root):
     trial("foreign", "shared", first, other, valid=False)
     dag = load_fixture(root / "dag.pb", ref, leaves, [a, b])
     trial("dag", "shared", first, dag, valid=False)
+    trial("too-many", "priced", first, second, valid=False)
+    priced(exe, root)
 
 
 if __name__ == "__main__":

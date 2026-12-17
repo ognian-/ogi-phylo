@@ -203,6 +203,8 @@ build/larch3 joint --shared-grammar --source founder.pb --out paired \
   --coordinate-donors shared --donor first.pb --donor second.pb
 build/larch3 joint --shared-grammar --source founder.pb --out generated \
   --coordinate-donors complement --donor first.pb --coordinate-work 500000000
+build/larch3 joint --shared-grammar --source founder.pb --out priced \
+  --coordinate-donors priced --donor first.pb
 ```
 
 `shared` requires exactly two TREE donors with the same observations.
@@ -211,10 +213,22 @@ there is no donor. It generates a companion by exchanging the outer leaf
 of each disjoint rooted triplet with the second leaf of its cherry.
 The general source can be a DAG when the donor trees are explicit.
 
-Both modes minimize the two literal scores together subject to equal
+`priced` uses the same inputs as `complement` and prices both possible
+exchanges per rooted triplet. A pass from the leaves to the root and
+back computes the whole-tree score with just that triplet changed,
+allowing the ancestral states to adjust. Prefer the larger saving. On
+a tie, prefer more potential savings over the four possible parent
+states at each site, then the original second-leaf exchange. The ledger
+counts exchanges of the first leaf in `reversed` and strictly profitable
+single changes in `improving`. The sum of those positive improvements
+in `singleton_gain` is diagnostic. Joint savings require chart scoring.
+
+All three modes minimize the two literal scores together subject to equal
 states along the common prefix of identical child partitions. Child
 order is immaterial to matching. Below a disagreement, the subtrees are
-priced independently. The stored labels affect which productions can
+priced independently. At each site the calculation visits paths from
+nonreference tips and accounts for uniform reference subtrees in bulk.
+The stored labels affect which productions can
 combine. Subsequent chart scoring can reassign all internal states.
 The run keeps the supplied trees as `unpaired-*.pb` and reads the new
 `donor-*.pb` files through ordinary admission. Inspect the `coordinate`

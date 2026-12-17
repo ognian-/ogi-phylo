@@ -68,7 +68,7 @@ constexpr char usage[]{
     "                        1..64 calls, limits per branch, status 0 on completion\n"
     "  --shared-grammar      keep an additive TREE/DAG owner across searches (minimum 2048 MiB)\n"
     "  larch3 joint --construct-donor TREE POLICY OUTPUT WORK BYTES MILLIS\n"
-    "  --coordinate-donors shared|complement  assign two trees jointly or build a pair from one\n"
+    "  --coordinate-donors shared|complement|priced  coordinate or generate a pair of trees\n"
     "  --coordinate-work N   limit coordinated donor construction (default 500000000)\n"
     "  --construct POLICY    shared ordered, lookahead, wide, cross, direct, resolve, ordinary, refine or auto\n"
     "                        band, band-only, band-direct, band-uniform, window, larger, shift, neutral\n"
@@ -541,7 +541,7 @@ struct settings {
     if (coordinate) {
       if (!shared || standalone || !coordinate_work || coordinate_work == UINT64_MAX) return false;
       const string_view mode{coordinate};
-      if (mode == "complement") {
+      if (mode == "complement" || mode == "priced") {
         if (donor_count > 1 || (!donor_count && !source)) return false;
         if (!donor_count) donors[0] = source;
         donor_count = 2;
@@ -1100,7 +1100,8 @@ struct controller {
         cost.deadline_ns = deadline;
         memory_budget scratch{proof_budget};
         if (!coordinate_joint_donors(original[0],options.donors[1] ? original[1] : nullptr,
-                                     generated[0],generated[1],report,scratch,cost,err)) {
+                                     generated[0],generated[1],string_view{options.coordinate} == "priced",
+                                     report,scratch,cost,err)) {
           if (err.code == errc::none)
             return fail(err,errc::resource_limit,cost.used,"coordinated donor budget exhausted");
           return false;
@@ -1112,6 +1113,9 @@ struct controller {
           .field("literal0",report.literal[0]).field("literal1",report.literal[1])
           .field("free0",report.free[0]).field("free1",report.free[1])
           .field("shared",report.shared).field("changes",report.changes);
+        if (string_view{options.coordinate} == "priced")
+          j.field("reversed",report.reversed).field("improving",report.improving)
+           .field("singleton_gain",report.singleton_gain);
         if (!write(j)) return false;
       }
       for (size_t i=0; i<2; ++i) {
