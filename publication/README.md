@@ -9,7 +9,9 @@ the historical targets. The [continuation guide](benchmark-resume.md)
 and [fixed-input guide](benchmark-certify.md) explain how to repeat them.
 The [R7 results](BANKS.md) and [paired comparison guide](benchmark-banks.md)
 cover partition choice, transfer between proofs, projection attribution
-and compact integer search.
+and compact integer search. The [R8 report](ADAPTIVE.md) explains the
+native d7 optimality proof, compact leaf revalidation and the
+[adaptive donor comparison](benchmark-adaptive.md).
 
 Run these commands from the research checkout on Linux. Publication uses Bash, Git, awk and GNU command-line tools. The resulting tree builds independently using CMake 3.31 or newer, Ninja, readelf, a GCC toolchain with the C++26 reflection support required by libogi, Ckit and libogi. No Python interpreter, research archive or research checkout is needed to configure, compile, test or run that tree.
 
