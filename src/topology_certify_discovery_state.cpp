@@ -286,7 +286,7 @@ bool save_discovery(const char* path, const claim& old, const wide_recipe& rows,
 bool load_discovery(const char* path, const claim& old, topology_bound_input input,
                     const topology_structure_bank& structure, const topology_weighted_bank& weights,
                     discovery_state& out, memory_budget& memory, topology_bound_meter& work,
-                    error& err) noexcept {
+                    error& err, const char* retain_path) noexcept {
   buffer<uint8_t> bytes{memory, true};
   if (!read_file(path, bytes, work, err))
     return false;
@@ -414,7 +414,8 @@ bool load_discovery(const char* path, const claim& old, topology_bound_input inp
     __builtin_memcpy(s.branch.data(), p, z.branch);
   if (p + z.branch != bytes.data() + n - digest_size)
     return reject(err);
-  bytes = buffer<uint8_t>{memory, true};
+  if (!retain_path)
+    bytes = buffer<uint8_t>{memory, true};
 
   // End of decoding. Neither the file checksum nor the bank pin supplies
   // evidence. Reconstruct every primitive and every cut from verified inputs.
@@ -448,6 +449,10 @@ bool load_discovery(const char* path, const claim& old, topology_bound_input inp
     s.binding.clear();
   if (!work.take(0))
     return false;
+  if (retain_path && bytes.size() <= work.limit - work.used) {
+    error optional{};
+    s.retained = publish(retain_path, bytes, work, optional);
+  }
   out = static_cast<discovery_state&&>(s);
   return true;
 }

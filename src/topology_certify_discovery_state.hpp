@@ -25,6 +25,7 @@ struct discovery_state {
   counter_points points;
   buffer<uint8_t> branch;
   discovery_progress progress{};
+  bool retained{};
   explicit discovery_state(memory_budget& m) noexcept
       : rows{m}, bank{m}, packing{m}, keep{m, true}, binding{m, true}, history{m}, points{m},
         branch{m, true} {}
@@ -33,9 +34,11 @@ struct discovery_state {
 // The claim and both premise banks must already have been verified.
 // Failure leaves the destination unchanged. Use a private meter and error
 // for optional resumption, accounting for all work even on rejected hints.
+// Optionally preserve the validated frame in private staging before a
+// time-limited refit. Never reopen the original file to make this copy.
 bool load_discovery(const char* path, const claim&, topology_bound_input, const topology_structure_bank&,
                     const topology_weighted_bank&, discovery_state&, memory_budget&, topology_bound_meter&,
-                    error&) noexcept;
+                    error&, const char* retain_path = nullptr) noexcept;
 
 // Replace the private staged checkpoint atomically. No endpoint, certificate,
 // pointer, numerical inverse or unchecked proof row is ever serialized.

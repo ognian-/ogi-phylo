@@ -92,12 +92,29 @@ struct fixture {
     return save_discovery(path, old, before.rows, before.bank, carry, before.keep, before.history,
                           before.points, &before.branch, before.progress, memory, work, err, 1);
   }
-  bool load(uint64_t budget = full) {
+  bool load(uint64_t budget = full, const char* retain = nullptr) {
     err = {};
     work = topology_bound_meter{budget};
-    return load_discovery(path, old, input, structure, weights, after, memory, work, err);
+    return load_discovery(path, old, input, structure, weights, after, memory, work, err, retain);
   }
 };
+
+void retain_validated(const char* path) {
+  fixture f{path};
+  char next[4096];
+  const auto length = snprintf(next, sizeof(next), "%s.next", path);
+  CHECK(length > 0 && size_t(length) < sizeof(next));
+  CHECK(f.save() && f.load() && !f.after.retained);
+  const auto read = f.work.used;
+  CHECK(f.load(read, next) && !f.after.retained);
+  CHECK(f.load(full, next) && f.after.retained && f.work.used > read);
+  // A well-framed invalid replacement must leave the last checked state intact.
+  f.before.rows.primitives[2].index = 10;
+  CHECK(f.save() && !f.load(full, next));
+  fixture replay{next};
+  CHECK(replay.load() && replay.after.progress.pass == 7 && replay.after.branch[1] == 42);
+  CHECK(!remove(next));
+}
 
 void roundtrip(const char* path) {
   fixture f{path};
@@ -226,6 +243,7 @@ void extents(const char* path) {
 int main(int argc, char** argv) {
   CHECK(argc == 2);
   roundtrip(argv[1]);
+  retain_validated(argv[1]);
   reject(argv[1]);
   extents(argv[1]);
 }

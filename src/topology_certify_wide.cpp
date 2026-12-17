@@ -791,7 +791,7 @@ struct search {
     error local{};
     discovery_state state{memory};
     const auto ok = load_discovery(run.prior_state, old, input, structure, weights,
-                                    state, memory, meter, local);
+                                    state, memory, meter, local, run.next_state);
     run.state_work += meter.used;
     work.used += meter.used;
     if (!work.take(0)) return false;
@@ -803,6 +803,11 @@ struct search {
     run.restored = true;
     job.best_lower = lower = old.lower;
     run.start_pass = start_pass = state.progress.pass;
+    if (state.retained) {
+      run.checkpointed = true;
+      run.state_rows = state.bank.rows.size();
+      run.rounds_saved = start_pass;
+    }
     stale_start = state.progress.stale < 6 ? state.progress.stale : 0;
     job.growth_scans = state.progress.growth_scans;
     job.exchange_scans = state.progress.exchange_scans;
@@ -1034,6 +1039,9 @@ struct search {
         if (!extend_bank(bank, n)) return false;
         opt = hybrid_repack{memory};
         if (!refit(bank, opt) || !remember(proof, old)) return false;
+        // The refit recovers exclusions against the previous challenger.
+        // Retire it before choosing the next separation and growth targets.
+        if (points.full && points.viable && !points.filter(bank, job, false, work, err)) return false;
       }
       if (job.pack_d && (!last_d || __uint128_t(job.pack_n) * last_d > __uint128_t(last_n) * job.pack_d)) {
         stale = 0;
