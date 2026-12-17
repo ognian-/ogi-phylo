@@ -311,6 +311,8 @@ class OnlineWork:
             self.searches += 1
         elif event == "restore":
             self.files(run, "import", True)
+        elif event == "cursor-init":
+            self.used["membership"] += unsigned(row["membership_work"])
         elif event == "coordinate":
             work = unsigned(row["work"])
             require(
@@ -372,6 +374,105 @@ class OnlineWork:
         )
 
 
+class Cursors:
+    """Audit the alternating producer histories without granting proof credit."""
+
+    def __init__(self, settings):
+        self.count = unsigned(settings.get("cursors", 0))
+        require(self.count <= 2, "too many cursors")
+        self.scores = []
+        self.paths = []
+        self.profile = None
+        self.revisions = [0] * self.count
+        self.jobs = self.slices = 0
+
+    def observe(self, run, entry):
+        if entry["event"] == "profile" and entry["kind"] == "cursor":
+            require(
+                self.profile is None and entry["tree"] is True, "invalid cursor profile"
+            )
+            self.profile = entry
+        if entry["event"] == "cursor-init":
+            i = len(self.scores)
+            p = self.profile
+            require(
+                unsigned(entry["index"]) == i < self.count
+                and p is not None
+                and unsigned(entry["candidate"]) == p.get("duplicate", p["index"])
+                and unsigned(entry["total"]) == p["total"]
+                and unsigned(entry["actual_ua"]) == p["actual_ua"]
+                and not self.slices
+                and unsigned(entry["membership_work"]) > 0,
+                "invalid cursor initialization",
+            )
+            self.scores.append(unsigned(entry["total"]))
+            self.paths.append(p["file"])
+            self.profile = None
+        if entry["event"] != "search" or entry.get("literal_repair"):
+            return
+        if not self.count:
+            require("cursor" not in entry, "undeclared cursor")
+            return
+        i = self.slices % self.count
+        name = f"search-{self.slices:06d}"
+        require(
+            len(self.scores) == self.count
+            and unsigned(entry["cursor"]) == i
+            and entry["dir"] == name
+            and entry["qualified"] is False,
+            "cursor slice mismatch",
+        )
+        self.slices += 1
+        # A local step follows the strict best admitted offer. Check the
+        # paths as labels only. Never open a path taken from a job log.
+        score = self.scores[i]
+        path = self.paths[i]
+        pending = False
+        snapshot = False
+        with directory(name, run) as owner, regular(owner, "LEDGER.jsonl") as stream:
+            for line in stream:
+                require(not snapshot, "unexpected event after cursor snapshot")
+                row = metadata(line)
+                if row["event"] == "enrichment-offer":
+                    if (
+                        (row["admitted"] or row["unchanged"])
+                        and row["settled"]
+                        and unsigned(row["TOTAL"]) < score
+                    ):
+                        score = row["TOTAL"]
+                        path = row["path"]
+                        self.revisions[i] += 1
+                elif row["event"] == "enrichment-job":
+                    require(
+                        not pending and unsigned(row["input_TOTAL"]) == self.scores[i],
+                        "cursor input mismatch",
+                    )
+                    self.jobs += 1
+                    pending = True
+                elif row["event"] == "cursor":
+                    changed = score < self.scores[i]
+                    require(
+                        pending
+                        and unsigned(row["index"]) == i
+                        and unsigned(row["job"]) == self.jobs
+                        and unsigned(row["before"]) == self.scores[i]
+                        and unsigned(row["after"]) == score
+                        and row["advanced"] is changed
+                        and unsigned(row["revision"]) == self.revisions[i]
+                        and path == row["path"],
+                        "cursor transition mismatch",
+                    )
+                    self.scores[i] = score
+                    self.paths[i] = path = row["path"]
+                    pending = False
+                elif row["event"] == "plateau-snapshot":
+                    require(
+                        unsigned(row["jobs"]) == self.jobs, "cursor job count mismatch"
+                    )
+                    snapshot = True
+        require(snapshot and not pending, "missing cursor transition or snapshot")
+
+
 def records(run):
     with regular(run, "RESULT.json") as f:
         summary = metadata(f.read())
@@ -390,6 +491,7 @@ def records(run):
     bindings = {}
     current = restored = None
     budget = None
+    cursors = Cursors(settings)
     if (
         "online_work" in settings
         or "online_work" in summary
@@ -400,6 +502,7 @@ def records(run):
     with regular(run, "LEDGER.jsonl") as stream:
         for line in stream:
             entry = metadata(line)
+            cursors.observe(run, entry)
             if budget:
                 budget.observe(run, entry)
             if entry["event"] == "restore":
@@ -490,6 +593,10 @@ def records(run):
                             )
             if entry["verified"]:
                 verified[name] = entry
+    require(
+        len(cursors.scores) == cursors.count and cursors.profile is None,
+        "missing cursor initialization",
+    )
     if budget:
         budget.finish(summary)
     if "grammar" in summary:

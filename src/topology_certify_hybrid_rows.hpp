@@ -5,7 +5,7 @@
 
 namespace matsen {
 
-enum class hybrid_kind : uint8_t { weight, clause, bridge, incidence, shape, diversity, connector, network };
+enum class hybrid_kind : uint8_t { weight, clause, bridge, incidence, shape, diversity, connector, network, cycle };
 
 constexpr bool is_projection(hybrid_kind kind) noexcept {
   return kind == hybrid_kind::diversity || kind == hybrid_kind::connector || kind == hybrid_kind::network;
@@ -22,6 +22,8 @@ struct hybrid_primitive {
   // Connector uses the same labels with a checked contact or metric floor.
   // Network additionally requires a complete exclusion at every skipped floor.
   // Publish it as an ordinary weighted projection after checking.
+  // Cycle adds index units of bipartite nullity to two original checked
+  // weighted projections. Its single label holds their ordered ordinals.
   uint64_t index{};
   size_t first{}, count{};
 };

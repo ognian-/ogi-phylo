@@ -53,6 +53,9 @@ class plateau_session {
   // Whole rooted named topology membership only. The caller verifies the
   // restored literal score and actual UA independently of internal labels.
   bool verify_member(const char* restored_witness,error&) noexcept;
+  // Hold a checked physical tree as a producer basis independent of the
+  // chart minimum. Up to two positions take turns at slice boundaries.
+  bool pin_cursor(const char* path,uint64_t total,uint64_t ua,uint64_t& work,error&) noexcept;
   // Only for a metered session between jobs. Never erase a paid debit.
   bool producer_limit(uint64_t,error&) noexcept;
   bool checkpoint(const char* new_dir,plateau_snapshot&,error&) noexcept;

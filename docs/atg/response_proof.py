@@ -66,6 +66,40 @@ def circuit(labels, debit, reps):
     return support, debit
 
 
+def projection_pair(obs, ref, weights, rows, terms, debit):
+    """Reconstruct bipartite nullity by GF(2) elimination, including the UA."""
+    require(len(terms) == 1 and debit > 0)
+    left, right = terms[0]
+    require(0 <= left < right < len(rows))
+    load = Counter()
+    charge = debit
+    columns = []
+    for key in (left, right):
+        coeff, floor = weights[key]
+        require(rows[key]["ordinal"] == key and rows[key]["kind"] == 0)
+        require(floor > 0 and floor.denominator == 1 and 0 < len(coeff) <= 32)
+        require(list(coeff) == sorted(coeff))
+        require(all(0 < j <= len(ref) and v == 1 for j, v in coeff.items()))
+        # A site in both projections consumes capacity twice.
+        load.update(coeff)
+        charge += floor
+        columns.append(
+            [tuple(tip.get(j, ref[j - 1]) for j in coeff) for tip in [*obs, {}]]
+        )
+    edges = set(zip(*columns, strict=True))
+    pivots = {}
+    for u, v in edges:
+        col = {(0, u), (1, v)}
+        while col:
+            p = min(col)
+            if p not in pivots:
+                pivots[p] = col
+                break
+            col ^= pivots[p]
+    require(len(edges) - len(pivots) >= debit, "excess projection cycle charge")
+    return dict(load), charge
+
+
 def combine(divisor, terms, bank):
     rhs = 0
     coeff = Counter()
@@ -143,6 +177,10 @@ def audit(source, proof):
             splits.append((i, len(ranks), len(a), b, old))
         elif kind == "m":
             a, b = circuit(terms, index, reps)
+        elif kind == "r":
+            a, b = projection_pair(
+                obs, ref, weights, rows["topology_certify_weight_row"], terms, index
+            )
         elif kind == "w":
             a, b = weights[index]
         elif kind == "b":

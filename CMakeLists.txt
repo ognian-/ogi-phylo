@@ -83,7 +83,7 @@ if(NOT LARCH3_PUBLIC_RELEASE)
     src/topology_certify_wide_cuts.cpp
     src/topology_certify_shells.cpp src/topology_certify_shell_groups.cpp
     src/topology_certify_network.cpp src/topology_certify_network_catalog.cpp src/topology_certify_network_decision.cpp
-    src/topology_certify_attachment.cpp src/topology_certify_surplus.cpp src/topology_certify_weighted.cpp src/topology_certify_weighted_plan.cpp
+    src/topology_certify_cycle.cpp src/topology_certify_attachment.cpp src/topology_certify_surplus.cpp src/topology_certify_weighted.cpp src/topology_certify_weighted_plan.cpp
     src/topology_certify_weighted_congruence.cpp
     src/topology_certify_reprice.cpp src/topology_certify_refinement.cpp
     src/topology_certify_complement.cpp src/topology_certify_arrangements.cpp src/topology_certify_arrangement_cuts.cpp
@@ -2562,6 +2562,12 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_AlternativeNNICLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/alternative_nni_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_AlternativeNNICLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_CycleCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/cycle_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_CycleCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_CursorCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/cursor_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_CursorCLI PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_PairCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/pair_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_PairCLI PROPERTIES TIMEOUT 120)

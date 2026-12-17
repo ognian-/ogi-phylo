@@ -35,10 +35,10 @@ def priced(exe, root):
         def layout(parts):
             return ((parts[0], parts[1]), parts[2])
 
-        def price(parts):
+        def price(parts, leaves=leaves):
             return score_tree(layout(parts), leaves, ref)[0]
 
-        def rank(k, other):
+        def rank(k, other, leaves=leaves):
             alternative = triplets.copy()
             alternative[k] = other
             gain = price(triplets) - price(alternative)

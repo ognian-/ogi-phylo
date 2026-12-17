@@ -246,7 +246,27 @@ struct offer_history {
   bool collect_history{};
 };
 
+// A cursor owns its TREE in the session workspace. Admissions can replace
+// the chart's borrowed minimum without invalidating either producer.
+struct producer_position {
+  plateau_tree tree{};
+  path_buffer path{};
+  uint64_t index{},revision{};
+  const char* name(bool next=false) const noexcept {
+    const bool odd=(revision+next)%2;
+    return index ? (odd?"lane1b":"lane1a") : (odd?"lane0b":"lane0a");
+  }
+  bool set(const char* file,plateau_tree value,error& err) noexcept {
+    const ogi::string_view parts[]{file};
+    if(!ogi::try_build_c_string(path,sizeof(path),parts,1))
+      return fail(err,errc::overflow,index,"cursor input path too long");
+    tree=value;
+    return true;
+  }
+};
+
 struct output_state : offer_history {
+  producer_position* position{};
   const char* dir{};
   uint8_t ledger_bytes[16*1024]{};
   ogi::io::owned_buffered_fd_sink ledger{};
@@ -316,7 +336,9 @@ bool offer_file(plateau_owner& owner,output_state& output,const char* path,uint6
   const auto current=owner.exact_total();
   const auto previous=owner.generation();
   const bool neutral=total>=current;
-  if(neutral&&(total-current>4||output.neutral_retained>=16)){
+  auto* lane=output.position;
+  const bool advance=lane&&total<lane->tree.total;
+  if(neutral&&!advance&&(total-current>4||output.neutral_retained>=16)){
     json_writer record{output.ledger_sink()};
     record.object().field("event","enrichment-offer-screened").field("TOTAL",total)
       .field("reason","retention_allowance").end();
@@ -326,7 +348,14 @@ bool offer_file(plateau_owner& owner,output_state& output,const char* path,uint6
   const auto began=clock_ns();
   plateau_admission receipt{};
   const char* files[]{path};
-  const bool handled=owner.offer(files,1,receipt,err);
+  object_handle next{};
+  if(advance&&!owner.space().load(lane->name(true),path,next,err))return false;
+  const bool handled=advance?owner.offer(&next,1,receipt,err):owner.offer(files,1,receipt,err);
+  if(advance&&(!handled||!receipt.verified||(!receipt.accepted&&!receipt.unchanged))){
+    error cleanup{};
+    if(!owner.space().drop_graph(next,cleanup)){err=cleanup;return false;}
+    next={};
+  }
   if(!checked_add(output.membership_work,receipt.membership_work,output.membership_work))
     return fail(err,errc::overflow,0,"cumulative proposal membership work overflow");
   if(!handled&&(!owner.healthy()||!owner.exact()||
@@ -338,11 +367,21 @@ bool offer_file(plateau_owner& owner,output_state& output,const char* path,uint6
     return fail(err,errc::invalid_graph,total,"producer and admission checks disagree");
   const auto admitted_at=clock_ns();
   const bool settled=owner.settle(end,err);
+  if(next.owner){
+    if(settled){
+      if(!owner.space().drop_graph(lane->tree.handle,err)||
+         !lane->set(path,{next,total,ua},err))return false;
+      ++lane->revision;
+    }else{
+      error cleanup{};
+      if(!owner.space().drop_graph(next,cleanup)){err=cleanup;return false;}
+    }
+  }
   const auto ended=clock_ns();
   if(!settled)complete=false;
   if(receipt.accepted){
     output.last_chart_ns=ended-began;
-    output.neutral_retained+=neutral;
+    output.neutral_retained+=neutral&&!advance;
   }
   json_writer record{output.ledger_sink()};
   record.object().field("event","enrichment-offer").field("path",path).field("TOTAL",total).field("actual_UA",ua)
@@ -716,13 +755,16 @@ const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end
   auto& cursor=retained?*retained:local;
   const auto guided_generation=owner.generation();
   const auto initial_jobs=output.serial;
+  auto* lane=output.position;
   while(clock_ns()<search_end){
     plateau_tree opening{};
     if(!owner.exact_tree(opening,err))return "enrichment_chart_incomplete";
     if(!output.checkpoint(owner,opening,err))return "enrichment_checkpoint_failed";
-    if(!cursor.active||cursor.generation!=owner.generation()){
-      cursor.generation=owner.generation();
-      cursor.opening=opening.total;
+    // Other positions can change the grammar without changing this basis.
+    const auto revision=lane?lane->revision:owner.generation();
+    if(!cursor.active||cursor.generation!=revision){
+      cursor.generation=revision;
+      cursor.opening=lane?lane->tree.total:opening.total;
       cursor.history=output.history_sequence;
       cursor.next=0;
       cursor.active=cursor.complete=true;
@@ -754,7 +796,7 @@ const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end
         }
       }
     }
-    const auto generation=cursor.generation;
+    const auto generation=owner.generation();
     bool& complete=cursor.complete;
     for(size_t index=cursor.next;index<menu.count;++index){
       if(output.serial-initial_jobs>=cursor.jobs_per_slice)return "enrichment_slice_limit";
@@ -766,7 +808,9 @@ const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end
       if((item.kind==producer_kind::repair||item.kind==producer_kind::paths||item.kind==producer_kind::exchange)&&
          !checked_add(repair_reserve,output.last_write_ns,repair_reserve))return "enrichment_time_limit";
       if(now>=search_end||search_end-now<=repair_reserve)return "enrichment_time_limit";
-      plateau_tree current{};if(!owner.exact_tree(current,err))return "enrichment_chart_incomplete";
+      plateau_tree current{};
+      if(lane)current=lane->tree;
+      else if(!owner.exact_tree(current,err))return "enrichment_chart_incomplete";
       const auto* basis=owner.space().graph_view(current.handle,err);if(!basis)return "enrichment_chart_incomplete";
       auto work=normal_work;
       uint64_t allowance=deep?110*ns:40*ns;
@@ -834,12 +878,22 @@ const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end
             fail(err,errc::overflow,output.serial,"path job exceeded its grant");return "ledger_failed";
           }
           ++cursor.path_streak;
-          cursor.path_gain=okay&&owner.exact()&&owner.exact_total()<current.total?
-            current.total-owner.exact_total():0;
+          const auto after=lane?lane->tree.total:owner.exact()?owner.exact_total():current.total;
+          cursor.path_gain=okay&&owner.exact()&&after<current.total?current.total-after:0;
         }else cursor.path_streak=0;
       }
       job.reserve_ns=repair_reserve;
       if(!write_job(output.ledger_sink(),item,job_generation,current.total,job,now,policy.guide,err))return "ledger_failed";
+      if(lane){
+        json_writer step{output.ledger_sink()};
+        step.object().field("event","cursor").field("index",lane->index).field("job",output.serial)
+          .field("before",current.total).field("after",lane->tree.total).field("path",lane->path)
+          .field("advanced",current.total>lane->tree.total).field("revision",lane->revision)
+          .field("generation",owner.generation()).end();
+        if(!step.finish_line()){
+          fail(err,errc::io,0,"could not record cursor advance");return "ledger_failed";
+        }
+      }
       if(!checked_add(output.producer_work,job.work,output.producer_work)||
          !checked_add(output.publication_work,job.publication_work,output.publication_work)){
         fail(err,errc::overflow,0,"cumulative producer work overflow");return "ledger_failed";
@@ -847,7 +901,7 @@ const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end
       cursor.next=index+1;
       complete=complete&&job.complete;
       if(!okay||!owner.exact())return "enrichment_repair_incomplete";
-      if(owner.exact_total()<cursor.opening){complete=false;break;}
+      if((lane?lane->tree.total:owner.exact_total())<cursor.opening){complete=false;break;}
     }
     ++rounds;
     // When explicit donors ran first, a newly retained complementary tree
@@ -858,10 +912,14 @@ const char* enrich(plateau_owner& owner,output_state& output,uint64_t search_end
     json_writer record{output.ledger_sink()};
     record.object().field("event","plateau-enrichment-round").field("round",rounds)
       .field("start_generation",generation).field("end_generation",owner.generation())
-      .field("start_TOTAL",cursor.opening).field("end_TOTAL",owner.exact_total())
+      .field("start_TOTAL",cursor.opening).field("end_TOTAL",lane?lane->tree.total:owner.exact_total())
       .field("menu_complete",complete).end();
     if(!record.finish_line()){
       fail(err,errc::io,0,"could not write enrichment round receipt");return "ledger_failed";
+    }
+    if(lane){
+      if(lane->revision!=revision)continue;
+      return "cursor_menu_exhausted";
     }
     if(owner.generation()!=generation)continue;
     if(output.have_best&&output.best_total<owner.exact_total())return "enrichment_offers_pending";
@@ -1230,6 +1288,9 @@ struct plateau_session::state {
   plateau_owner owner;
   offer_history history{};
   enrichment_cursor cursor{};
+  producer_position positions[2]{};
+  enrichment_cursor menus[2]{};
+  size_t position_count{};
   uint64_t rounds{},slices{};
   bool deep{},spr_open{},blocked{},literal_used{};
 
@@ -1350,7 +1411,8 @@ struct plateau_session::state {
     return true;
   }
 
-  bool member(const char* path,error& err) noexcept {
+  bool member(const char* path,error& err,producer_position* pin=nullptr,
+              uint64_t total_score=0,uint64_t actual=0) noexcept {
     if(!available(err))return false;
     if(!owner.exact())return fail(err,errc::resource_limit,0,"cannot check a pending grammar generation");
     ogi::io::readonly_file_status info{};
@@ -1359,12 +1421,20 @@ struct plateau_session::state {
     if(info.bytes>plateau_owner_limits{}.max_snapshot_bytes)
       return fail(err,errc::resource_limit,info.bytes,"restored witness exceeds snapshot allowance");
     object_handle input{};
-    if(!space.load("session_member",path,input,err))return false;
+    if(limits.membership_work&&history.membership_work>=limits.membership_work)
+      return fail(err,errc::resource_limit,history.membership_work,"no membership budget left");
+    if(!space.load(pin?pin->name():"session_member",path,input,err))return false;
     const auto checked=[&]() noexcept {
       const auto* source=space.graph_view(owner.source(),err);
       if(!source)return false;
       const auto* witness=space.graph_view(input,err);
       if(!witness)return false;
+      if(pin){
+        uint64_t score{},ua{};
+        if(!plateau_tree_score(*witness,score,ua,err))return false;
+        if(score!=total_score||ua!=actual||score<owner.exact_total())
+          return fail(err,errc::invalid_graph,score,"cursor literal price mismatch");
+      }
       // Check one coherent derivation including the physical UA root.
       // Reassigned internal labels need not occur in the stored grammar.
       const auto map_bytes=low(32*mib,worker_bytes/8);
@@ -1376,7 +1446,7 @@ struct plateau_session::state {
       native_grammar_literal_witness_report match{};
       const native_grammar_literal_limits bounds{.max_source_nodes=source_nodes,.max_source_edges=source_edges,
         .max_literal_nodes=source_nodes,.max_literal_edges=source_edges,
-        .max_work=limits.membership_work?low(limits.membership_work,3'200'000'000):3'200'000'000};
+        .max_work=limits.membership_work?low(limits.membership_work-history.membership_work,3'200'000'000):3'200'000'000};
       const bool okay=prepared.initialize(*source,facts,query,bounds,setup,err,timer.token())&&
         prepared.capture_witness(*source,*witness,selected,query,match,err,timer.token());
       auto& work=history.membership_work;
@@ -1386,6 +1456,7 @@ struct plateau_session::state {
         selected.usable()&&selected.edge_count()==witness->edges.size())||
         fail(err,errc::invalid_graph,0,"restored witness has no complete derivation in the committed grammar"));
     }();
+    if(checked&&pin)return pin->set(path,{input,total_score,actual},err);
     error cleanup{};
     if(!space.drop_graph(input,cleanup)){retain_error(err,cleanup);return false;}
     return checked;
@@ -1467,7 +1538,10 @@ struct plateau_session::state {
       if(!ogi::try_build_c_string(previous_donors[i],sizeof(previous_donors[i]),path,1))
         return fail(err,errc::overflow,i,"persistent exchange donor path overflow");
     }
-    if(changed)cursor.active=false;
+    if(changed){
+      cursor.active=false;
+      for(auto& m:menus)m.active=false;
+    }
     last=p;
     last.source=last.out=nullptr;
     last.guide={};last.outcome=nullptr;
@@ -1553,6 +1627,9 @@ struct plateau_session::state {
     out.dir=resolved;
     if(!out.begin(err))return false;
     run_result result{.stop="session_checkpoint"};
+    // The controller records one turn per search slice, including a slice
+    // spent entirely on a pending chart. Donor and checkpoint calls don't turn.
+    const auto selected=position_count&&search&&!detached?slices++%position_count:0;
     const auto before=owner.generation();
     if(detached){
       if(!literal_pass(out,options,end,result,err))return false;
@@ -1576,6 +1653,16 @@ struct plateau_session::state {
           .field("membership_work",entry.membership_work).field("extension_work",entry.extension_work)
           .field("generation",entry.generation).field("settled",owner.exact()).end();
         if(!offer.finish_line())return fail(err,errc::io,0,"session admission ledger failed");
+      }else if(position_count){
+        const auto i=selected;
+        out.position=&positions[i];
+        out.collect_history=options.clade_exchange;
+        options.guide={};
+        result.handoff=owner.exact_total();
+        result.spr.reason="cursor";
+        menus[i].producer_limit=cursor.producer_limit;
+        result.stop=enrich(owner,out,end,worker_bytes,options,deep,result.rounds,err,&menus[i]);
+        cursor=menus[i];
       }else if(!slices++){
         search_open_owner(space,owner,out,options,{1,false},started,end,worker_bytes,timer.token(),
                           deep,result,err,&cursor);
@@ -1642,6 +1729,21 @@ bool plateau_session::verify_member(const char* witness,error& err) noexcept {
   err={};
   if(!state_)return fail(err,errc::invalid_graph,0,"persistent grammar is closed");
   return state_->member(witness,err);
+}
+
+bool plateau_session::pin_cursor(const char* path,uint64_t total,uint64_t ua,
+                                 uint64_t& work,error& err) noexcept {
+  work=0;
+  if(!state_||state_->slices||state_->position_count>=2)
+    return fail(err,errc::invalid_graph,0,"cursors must precede search and number at most two");
+  auto& s=*state_;
+  auto& lane=s.positions[s.position_count];
+  lane.index=s.position_count;
+  const auto before=s.history.membership_work;
+  if(!s.member(path,err,&lane,total,ua))return false;
+  work=s.history.membership_work-before;
+  s.menus[s.position_count++]=s.cursor;
+  return true;
 }
 
 bool plateau_session::producer_limit(uint64_t amount,error& err) noexcept {

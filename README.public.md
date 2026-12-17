@@ -487,6 +487,33 @@ Exit 0 with `status=complete` writes the repriced winner even on a tie.
 returns 2 with `status=limit` and publishes no tree. A completed search
 provides no global lower bound.
 
+### Keep two search positions in one grammar
+
+Pass `--cursor TREE` once or twice to start from specific physical trees
+on the shared grammar. For example, to admit a second tree first, then
+alternate the two positions for four slices of up to two jobs each, run
+
+```sh
+build/larch3 joint --source first.pb --donor second.pb --shared-grammar \
+  --cursor first.pb --cursor second.pb --out paired --unguided \
+  --rounds 4 --slice-jobs 2 --paths-after 0 --path-work 5000000
+```
+
+Each input must be a complete named derivation with the same observations
+and reference. Larch3 copies and prices it and checks membership in the
+opened grammar. Use `--donor` to admit a missing tree before pinning it.
+Internal states can be reassigned. Cursors require positive rounds and
+zero SPR seconds. Producer jobs on these trees run without a witness guide.
+
+Each cursor keeps its own menu and moves to a strictly cheaper local tree
+when the shared chart has settled an accepted or already represented
+offer. An improvement can be useful on one cursor even if the global
+incumbent stays cheaper. Both positions contribute to one chart and one
+proof history. Exhausting a cursor menu gives no plateau certificate.
+Inspect `cursor-init` in the main ledger and `cursor` in the search
+ledgers for literal paths and scores. On a new process, pass the desired
+trees again after restoring the grammar. Menu offsets are local to a run.
+
 ### Choose a portfolio of grammar branches
 
 Use a supplied forecast to decide which branches to run and when to
@@ -1238,6 +1265,22 @@ against the same original site capacities as the other proof rows. A
 version 5 receipt with `kind=q` requires a verifier supporting this row
 kind. Both widening commands can restart from such a receipt. Keep the
 receipt with its original source and any witness for independent replay.
+
+**Verify a pair of projections.** Hybrid versions 5 and 6 accept
+`kind=r index=BONUS n=N d=D terms=LEFT:RIGHT`. The two increasing,
+zero-based row numbers identify verified unconditional projections with
+unit site weights, at most 32 sites each and positive integral excess.
+The verifier builds a bipartite graph of their observed states, including
+the fixed reference. Each distinct pair contributes one edge. The positive
+bonus may be at most the graph's cycle rank, equal to edges minus vertices
+plus connected components. Add it to the two excesses. A site shared by
+both projections pays **twice** against its capacity.
+
+When a projected network search hits its enumeration cap, the verifier
+can also use a metered attachment chart on up to 512 distinct observed
+words in at most eight components. Its local visit cap is 30,000.
+These checks require no extra command-line flags. Use a build supporting
+both features to replay proofs that rely on them.
 
 **Search for complementary site conflicts.** Use `--widen-conflicts` with
 the same arguments as `--widen-shapes`. This mode keeps up to six price

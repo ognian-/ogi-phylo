@@ -1,6 +1,7 @@
 #include "topology_certify_hybrid_rows.hpp"
 #include "topology_certify_attachment.hpp"
 #include "topology_certify_block_count.hpp"
+#include "topology_certify_cycle.hpp"
 #include "topology_certify_network.hpp"
 #include "topology_certify_shape_prices.hpp"
 
@@ -478,7 +479,7 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
     if (upgrades) (*upgrades)[i] = 0;
     if (potential) (*potential)[i] = 0;
     const auto& term = terms[i];
-    if (term.kind != hybrid_kind::incidence && term.kind != hybrid_kind::shape &&
+    if (term.kind != hybrid_kind::incidence && term.kind != hybrid_kind::shape && term.kind != hybrid_kind::cycle &&
         !is_projection(term.kind) && (term.first || term.count))
       return fail(err, errc::malformed, i, "unexpected labels for hybrid premise");
     hybrid_inequality row{};
@@ -492,6 +493,12 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
         break;
       case hybrid_kind::bridge:
         if (!builder.bridge(term.index, row)) return false;
+        break;
+      case hybrid_kind::cycle:
+        if (term.count != 1 || term.first >= label_count)
+          return fail(err, errc::malformed, i, "cycle requires one pair of weighted projections");
+        if (!append_hybrid_cycle(input, weights, labels[term.first], term.index, memory,
+                                 work, built.coefficients, row.rhs, err)) return false;
         break;
       case hybrid_kind::network:
       case hybrid_kind::connector:

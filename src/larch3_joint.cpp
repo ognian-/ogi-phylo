@@ -68,6 +68,7 @@ constexpr char usage[]{
     "                        joint steering uses portfolio2 proof and risk predictions on ties\n"
     "                        1..64 calls, limits per branch, status 0 on completion\n"
     "  --shared-grammar      keep an additive TREE/DAG owner across searches (minimum 2048 MiB)\n"
+    "  --cursor TREE         start a producer on a grammar member (up to two, alternate slices)\n"
     "  larch3 joint --alternative-nni GRAMMAR WITNESS OUTPUT MODE SLACK K SOURCES SEED WORK BYTES MILLIS\n"
     "  larch3 joint --construct-donor TREE POLICY OUTPUT WORK BYTES MILLIS\n"
     "  --coordinate-donors shared|complement|priced  coordinate or generate a pair of trees\n"
@@ -206,6 +207,8 @@ struct settings {
   const char* source{};
   const char* out{};
   const char* donors[max_inputs]{};
+  const char* cursors[2]{};
+  size_t cursor_count{};
   const char* priors[max_inputs]{};
   bool prior_g4[max_inputs]{}, prior_quartet[max_inputs]{};
   size_t donor_count{}, prior_count{};
@@ -539,6 +542,7 @@ struct settings {
         priors[prior_count++] = arg;
       }
       else if (opt == "--donor" && donor_count < max_inputs) donors[donor_count++] = arg;
+      else if (opt == "--cursor" && cursor_count < 2) cursors[cursor_count++] = arg;
       else if (opt == "--prior" && prior_count < max_inputs) priors[prior_count++] = arg;
       else {
         bool set{};
@@ -550,6 +554,7 @@ struct settings {
       }
     }
     const bool standalone = repair_only || exchange_only;
+    if (cursor_count && (!shared || !rounds || standalone || spr)) return false;
     if (standalone && proof_preflight) return false;
     if (coordinate) {
       if (!shared || standalone || !coordinate_work || coordinate_work == UINT64_MAX) return false;
@@ -1105,7 +1110,7 @@ struct controller {
     };
     const size_t extra = options.construct ?
       (constructive::continuation(options.construct) ? 6 : 3)*options.construct_passes : 0;
-    if (!pool.try_allocate(profile_limit(options.rounds, options.post_request != nullptr) + extra,
+    if (!pool.try_allocate(profile_limit(options.rounds, options.post_request != nullptr) + extra + options.cursor_count,
                            {&retained, acquire, buffer_detail::release}))
       return fail(err, errc::resource_limit, 0, "joint profile allocation failed");
     size_t index{};
@@ -1719,7 +1724,7 @@ struct controller {
     // A broad union can consume the whole combination quota before a
     // producer runs. Use the existing deep-tree portfolio boundary. Keep
     // the frozen inputs as exchange donors and admit only materializations.
-    if (initial.nodes > 12000 && options.rounds && options.donor_count) {
+    if (initial.nodes > 12000 && options.rounds && options.donor_count && !options.cursor_count && !options.online_work) {
       deferred = true;
       json_writer j{log()};
       j.object().field("event", "defer").field("reason", "deep_exchange")
@@ -2736,6 +2741,20 @@ struct controller {
     if (best != grammar_owner && best > options.donor_count && !pending &&
         pool[best].profile.total < committed.total && !offer(best, "prior")) return false;
     if (options.construct && !construct()) return false;
+    for (size_t i=0; i<options.cursor_count; ++i) {
+      path copy{};
+      size_t id{};
+      uint64_t work{};
+      if (!join(copy,root,label{"cursor-",i,".pb"}.name,err) ||
+          !add(copy,"cursor",false,id,options.cursors[i])) return false;
+      const auto& p = pool[id].profile;
+      if (!session.pin_cursor(copy,p.total,p.ua,work,err)) return false;
+      if (options.online_work) session_work += work;
+      json_writer j{log()};
+      j.object().field("event","cursor-init").field("index",i).field("candidate",id)
+        .field("total",p.total).field("actual_ua",p.ua).field("membership_work",work);
+      if (!write(j)) return false;
+    }
     if (!bounds.closed() && !prove(best, "incumbent")) return false;
     if (!g4(g4_method::shape, options.shape_work) || !g4(g4_method::coverage, options.coverage_work) ||
         !recover()) return false;
@@ -2773,7 +2792,7 @@ struct controller {
       if (deferred)
         for (size_t i = 1; i <= options.donor_count; ++i)
           if (i != grammar_owner && !pool[i].duplicate) p.donors[p.donor_count++] = pool[i].file;
-      if (current != grammar_owner || pending) p.guide = {};
+      if (current != grammar_owner || pending || options.cursor_count) p.guide = {};
       plateau_snapshot s{};
       const auto started = clock_ns();
       if (can_repair()) {
@@ -2792,6 +2811,7 @@ struct controller {
         .field("epoch", epoch).field("generation", s.generation).field("qualified", s.best.qualified)
         .field("exact", s.exact).field("stop", s.best.stop).field("restart", false)
         .field("guided", p.guide.active()).field("improved", improved);
+      if (options.cursor_count && !repaired) j.field("cursor",searches%options.cursor_count);
       if (p.guide.active()) j.field("guide_proof", label{"proof-", guide_proof}.name);
       if (!write(j)) return false;
       ++searches;
@@ -3025,6 +3045,7 @@ struct controller {
        .field("intake_reserve",options.intake_limit()).field("chart_reserve",b/12)
        .field("membership_reserve",b/24).field("publication_reserve",b/48).field("trace_reserve",b/96)
        .field("producer_limit",options.producer_limit());
+    if (options.cursor_count) j.field("cursors", options.cursor_count);
     if (options.coordinate) j.field("coordinate_donors",options.coordinate).field("coordinate_work", options.coordinate_work);
     if (options.nni_mode) j.field("nni_mode", options.nni_mode).field("nni_slack", options.nni.slack)
       .field("nni_positions", options.nni.positions).field("nni_sources", options.nni.sources);

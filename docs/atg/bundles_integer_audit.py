@@ -99,6 +99,10 @@ def reconstruct(source, proof):
             rhs = surplus[idx]
         elif kind == "m":
             coefficients, rhs = rp.circuit(aux, idx, reps)
+        elif kind == "r":
+            coefficients, rhs = rp.projection_pair(
+                obs, ref, weights, data["topology_certify_weight_row"], aux, idx
+            )
         elif kind == "q":
             require(
                 all(v == 0 for v, j in aux[:idx])
