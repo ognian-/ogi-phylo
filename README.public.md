@@ -656,6 +656,16 @@ from their job ledgers and checks the decision, absolute `cursor_margin`
 and `cursor_negative` sign. The forecast has no authority over tree
 verification or proof acceptance.
 
+Add `--cursor-review N` to reconsider the decision every N slices after
+the initial two probes. This requires a cursor model and
+`1 ≤ N < rounds - 2`. For example, with eight rounds and
+`--cursor-review 3`, the first choice controls rounds 3–5. Before
+round 6 the controller compares the most recent two-job slice at each
+position, then assigns rounds 6–8. The displaced position keeps its
+last paid measurements. A partial slice triggers the same cheaper-price
+fallback at review. Search records include `cursor_reassessed` so replay
+can verify the timing separately from the forecast.
+
 ### Choose a portfolio of grammar branches
 
 Use a supplied forecast to decide which branches to run and when to
@@ -1116,6 +1126,14 @@ The shared command above also supports these experimental options.
   weighted evidence. This can reduce replay work and change the guide
   used for subsequent search. It leaves prior receipts alone. A failed
   replay supplies no endpoint.
+* `--compact-proofs` can shorten a fresh combined v2 proof when the
+  cheap or full-domain block evidence already supports the claimed
+  lower bound and both structural and weighted floors are strictly
+  weaker. The producer omits the unused banks and dependent cutoffs,
+  retaining the original solution for guidance. Ineligible proofs keep
+  their full evidence. The verifier and budgets are unchanged. A failed
+  verification gets no automatic retry. Check `compact_status` in the
+  proof event. Use this option separately from `--proof-compact`.
 * `--access-gate novelty` buys the singleton measurement when a new
   production introduces a root alternative or a missing contact.
   `--access-gate transfer` also requires the sum of per-site cost increases

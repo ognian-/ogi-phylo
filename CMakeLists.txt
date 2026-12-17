@@ -2614,6 +2614,9 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_FinalProofsCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/final_proofs_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_FinalProofsCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_CompactProofsCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/compact_proofs_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_CompactProofsCLI PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_GrammarJointCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/grammar_joint_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_GrammarJointCLI PROPERTIES TIMEOUT 120)

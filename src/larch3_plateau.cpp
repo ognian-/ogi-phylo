@@ -503,8 +503,13 @@ bool stage_regions(plateau_owner& owner,output_state& output,const graph& basis,
   ogi::deadline_stop cancellation;
   if(!start_deadline(cancellation,producer_end,err))return false;
   plateau_region_result result{};
+  // A local producer can be displaced by the other cursor or by chart
+  // recombination. Its regional input must still be that producer's TREE.
+  // Solving the shared Source here substitutes a different witness and
+  // makes the regional TOTAL check fail as soon as the prices diverge.
+  const bool local_geometry = deep || output.position != nullptr;
   const plateau_region_options options{.prefix=prefix,.memory_bytes=bytes,.deadline_ns=producer_end,.seed=seed,
-    .neutrals=neutral,.geometry_plan=deep,.sparse_profiles=policy.sparse_chart,
+    .neutrals=neutral,.geometry_plan=local_geometry,.sparse_profiles=policy.sparse_chart,
     .adaptive_profiles=policy.adaptive_chart,.guide=policy.guide,.aggregate_work=allowance};
   const bool success=plateau_search_regions(*source,basis,current.total,current.ua,options,result,err,cancellation.token());
   job={.stop=region_stop(result.status),.work=result.work,.trials=result.trials,.selected=result.selected,

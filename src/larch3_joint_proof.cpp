@@ -265,6 +265,52 @@ bool compact_cover(topology_certify_report& report, topology_certify_certificate
   return true;
 }
 
+// Omit the whole structural -> weighted -> cutoff dependency chain only
+// when an independent v2 prefix already establishes the exact same claim.
+// Check the numerical support as well as the producer's winning phase.
+// None of the omitted banks is an input to replay of the retained prefix.
+bool compact_banks(const topology_certify_report& report, topology_certify_certificate& proof,
+                   topology_certify_combined& direct, joint_proof_result& result) noexcept {
+  const auto& c = *proof.combined;
+  const auto& b = report.bracket;
+  if (!c.enabled || c.shell.complete || c.complement_components_sealed || !c.continuations.empty() ||
+      c.refinement_sealed || report.plan_available || !b.identity_available || !b.lower_available ||
+      !b.upper_available || !report.ua_available || !report.witness_pin_available ||
+      report.incumbent != topology_incumbent_kind::witness) return false;
+  if (report.lower_phase == topology_certify_phase::cheap) {
+    const auto pairs = proof.cheap.pairs.size();
+    const auto credit = pairs > b.cover_floor ? pairs : b.cover_floor;
+    if (__uint128_t{b.distinct_floor} + credit != b.lower_bound) return false;
+  } else if (report.lower_phase != topology_certify_phase::blocks ||
+             !report.mixed.available || report.mixed.lower != b.lower_bound) return false;
+
+  const auto structural = c.surplus_sealed ? c.surplus.report.lower :
+                          c.structure_sealed ? c.structure.intrinsic : 0;
+  const auto weighted = c.weighted_sealed ? c.weighted_report.lower : 0;
+  const auto blocks = c.structure_sealed ? c.structure.blocks.size() : 0;
+  const auto weights = c.weighted_sealed ? c.weighted.bank.rows.size() : 0;
+  if (structural >= b.lower_bound || weighted >= b.lower_bound ||
+      (!blocks && !weights && !c.cutoffs.size())) return false;
+  result.omitted_blocks = blocks;
+  result.omitted_weights = weights;
+  result.omitted_clauses = c.structure_sealed ? c.structure.clauses.size() : 0;
+  result.omitted_cutoffs = c.cutoffs.size();
+  result.omitted_structural_lower = structural;
+  result.omitted_weighted_lower = weighted;
+  // Keep the search diagnostics. Only sealed evidence and its claims
+  // disappear from the response. The production meter never gets a refund.
+  direct.enabled = true;
+  direct.grammar = c.grammar;
+  direct.structure.pairs_examined = c.structure.pairs_examined;
+  direct.structure.split_cases_examined = c.structure.split_cases_examined;
+  direct.structure.catalogues_examined = c.structure.catalogues_examined;
+  direct.surplus.report.nodes = c.surplus.report.nodes;
+  direct.surplus.report.flow_calls = c.surplus.report.flow_calls;
+  direct.partition = c.partition;
+  proof.combined = &direct;
+  return true;
+}
+
 struct proof_cycle {
   const joint_proof_request& request;
   joint_guidance* guide;
@@ -369,6 +415,8 @@ struct proof_cycle {
     const auto original_cover = report.bracket.cover_floor;
     const auto original_complete = report.bracket.cover_complete;
     const bool compacted = !request.refresh && request.compact && compact_cover(report, proof, direct, result);
+    result.compacted_banks = !request.refresh && !request.compact && request.compact_proofs &&
+                             compact_banks(report, proof, direct, result);
     if (!publish(files.receipt, [&](byte_sink out) noexcept {
           return write_topology_certify_response(out, "S", request.witness ? "W" : nullptr,
                                                   report, proof, true, err);
@@ -387,7 +435,7 @@ struct proof_cycle {
         result.production_work >= request.production_remaining)
       return true;
     const auto* tree = space.graph_view(w, err);
-    if (compacted && request.keep_guide) {
+    if (result.compacted_banks || (compacted && request.keep_guide)) {
       // The receipt and discovery sidecar are already published. Restore
       // only this producer's input to the advisory move ranker. Neither
       // replay nor price extraction has access to these omitted rows.

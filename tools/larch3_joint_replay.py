@@ -647,7 +647,14 @@ class Cursors:
             )
         else:
             require("cursor_plan" not in settings, "unexpected cursor plan")
-        self.probes = []
+        self.probes = [[], []]
+        self.review = unsigned(settings.get("cursor_review", 0))
+        if "cursor_review" in settings:
+            require(
+                self.policy == "forecast"
+                and 0 < self.review < unsigned(settings["rounds"]) - 2,
+                "invalid cursor review period",
+            )
         self.tail = None
         self.margin = None
         if self.policy == "forecast":
@@ -670,6 +677,11 @@ class Cursors:
         self.revisions = [0] * self.count
         self.jobs = self.slices = 0
 
+    def reassess(self):
+        return bool(
+            self.review and self.slices > 2 and (self.slices - 2) % self.review == 0
+        )
+
     def choose(self):
         if self.policy == "plan":
             require(self.slices < len(self.plan), "cursor plan exhausted")
@@ -679,9 +691,8 @@ class Cursors:
         if self.policy == "race":
             return int(self.scores[1] < self.scores[0])
         if self.policy == "forecast":
-            if self.tail is None:
-                # First two slices only. Compare like jobs across positions,
-                # without crediting a chart recombination to a local cursor.
+            if self.tail is None or self.reassess():
+                # The last paid slice at each position may have a different age.
                 a, b = self.probes
                 self.margin = 0
                 if len(a) == len(b) == 2:
@@ -729,6 +740,13 @@ class Cursors:
             return
         require(len(self.scores) == self.count, "missing cursor initialization")
         i = self.choose()
+        if self.review:
+            require(
+                entry.get("cursor_reassessed") is self.reassess(),
+                "cursor review mismatch",
+            )
+        else:
+            require("cursor_reassessed" not in entry, "unexpected cursor review")
         if self.margin is not None:
             require(
                 unsigned(entry["cursor_margin"]) == abs(self.margin)
@@ -740,7 +758,7 @@ class Cursors:
                 "cursor_margin" not in entry and "cursor_negative" not in entry,
                 "unexpected cursor forecast",
             )
-        probing = self.policy == "forecast" and self.slices < 2
+        probing = self.policy == "forecast" and (self.slices < 2 or self.review)
         probe = []
         name = f"search-{self.slices:06d}"
         require(
@@ -813,7 +831,7 @@ class Cursors:
         require(snapshot and not pending, "missing cursor transition or snapshot")
         if probing:
             require(len(probe) <= 2, "excess cursor probe jobs")
-            self.probes.append(probe)
+            self.probes[i] = probe
         self.gains[i] = before - self.scores[i]
         if self.explicit:
             require(
@@ -822,6 +840,73 @@ class Cursors:
                 and unsigned(entry["cursor_gain"]) == self.gains[i],
                 "cursor slice price mismatch",
             )
+
+
+def check_compaction(entry, enabled):
+    """Audit the policy flags. Only native replay can establish an endpoint."""
+    if not enabled or entry.get("format") in G4_FORMATS:
+        require(
+            not {"compact_proofs", "compact_status"}.intersection(entry),
+            "unexpected compact proof policy",
+        )
+        return
+    status = entry["compact_status"]
+    prior = entry.get("reason") == "prior"
+    refresh = entry.get("refresh", False)
+    require(
+        entry["compact_proofs"] is True
+        and status in ("prior", "refresh", "compact", "full")
+        and (status == "prior") == prior
+        and type(refresh) is bool
+        and (status == "refresh") == refresh
+        and "compact_cover" not in entry,
+        "invalid compact proof status",
+    )
+    if status != "compact":
+        require(
+            not any(key.startswith("omitted_") for key in entry),
+            "unexpected bank omissions",
+        )
+        return
+    counts = [
+        unsigned(entry["omitted_" + family])
+        for family in ("blocks", "weights", "cutoffs", "clauses")
+    ]
+    require(
+        any(counts[:3]) and (not counts[3] or counts[0]),
+        "missing omitted proof bank",
+    )
+    structural = unsigned(entry["omitted_structural_lower"])
+    weighted = unsigned(entry["omitted_weighted_lower"])
+    if entry["verified"]:
+        require(
+            unsigned(entry["version"]) == 2
+            and max(structural, weighted) < unsigned(entry["lower_bound"]),
+            "omitted bank not dominated by the independent floor",
+        )
+
+
+def check_compact_header(header):
+    require(
+        header["proof_version"] == "2"
+        and header["incumbent"] == "witness"
+        and header["witness_pin_available"] == "1"
+        and header["ua_available"] == "1"
+        and header["lower_phase"] in ("cheap", "blocks")
+        and header["plan_available"] == "0"
+        and header["refinement_rows"] == header["reprice_rows"] == "0",
+        "unsupported compact proof dependencies",
+    )
+    for key, value in header.items():
+        if key.startswith(("structural_", "weight_", "weighted_")):
+            absent = "1" if key.endswith("_denominator") else "0"
+            require(value == absent, f"compact proof still claims {key}")
+    if header["lower_phase"] == "cheap":
+        extra = max(int(header["pair_count"]), int(header["cover_floor"]))
+        require(
+            int(header["distinct_floor"]) + extra == int(header["lower_bound"]),
+            "insufficient independent cheap floor",
+        )
 
 
 def records(run):
@@ -840,6 +925,12 @@ def records(run):
     )
     shared = settings.get("shared_grammar", False)
     require(type(shared) is bool, "invalid shared grammar flag")
+    compact = settings.get("compact_proofs", False)
+    require(
+        type(compact) is bool
+        and (not compact or (shared and not settings.get("proof_compact"))),
+        "invalid compact proof settings",
+    )
     verified = {}
     attempts = set()
     snapshots = set()
@@ -903,6 +994,7 @@ def records(run):
                 type(entry["verified"]) is bool, f"invalid verified flag for {name}"
             )
             g4 = entry.get("format") in G4_FORMATS
+            check_compaction(entry, compact)
             quartet = entry.get("format") == QUARTET_FORMAT
             if quartet:
                 require(
@@ -1155,6 +1247,9 @@ def replay_proof(run, name, entry, pins, options, snapshot=None):
             details.update(replay_g4(folder, entry, pins, options))
             return details
         header = fields(folder / "proof.txt", b"topology_certify")
+        if entry.get("compact_status") == "compact":
+            require(witness is not None, "missing compact proof witness")
+            check_compact_header(header)
         require(provenance(header) == pins, f"wrong source identity in {name}")
         checked = native(folder, options, witness=witness is not None)
         require(

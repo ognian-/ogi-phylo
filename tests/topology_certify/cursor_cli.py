@@ -28,6 +28,7 @@ def run(exe, root):
         policy=None,
         plan=None,
         model=None,
+        review=None,
     ):
         out = root / tag
         cmd = [
@@ -62,6 +63,8 @@ def run(exe, root):
             cmd += ["--cursor-plan", plan]
         if model:
             cmd += ["--cursor-model", model]
+        if review is not None:
+            cmd += ["--cursor-review", str(review)]
         invoke(cmd, root, 3 if valid else 2)
         if not valid:
             require(not (out / "RESULT.json").exists(), "invalid cursor published")
@@ -78,18 +81,25 @@ def run(exe, root):
         )
         require(summary["settings"].get("cursor_plan") == plan, "cursor plan")
         require(summary["settings"].get("cursor_model") == model, "cursor model")
+        require(summary["settings"].get("cursor_review") == review, "cursor review")
         latest = [checked(data, p) for p in positions]
         gains = [0] * len(positions)
         advances = [0] * len(positions)
         searches = [e for e in events(out) if e["event"] == "search"]
         jobs = 0
-        probes = []
+        probes = [None, None]
+        current = [None, None]
         for index in range(rounds):
             folder = out / f"search-{index:06d}"
             i = index % len(positions)
+            if review:
+                due = index > 2 and (index - 2) % review == 0
+                require(searches[index]["cursor_reassessed"] is due, "review schedule")
             if plan:
                 i = int(plan[index])
             elif model and index >= 2:
+                if index == 2 or (review and due):
+                    probes = list(current)
                 a, b = probes
                 weights = [int(x) for x in model.split(",")[1:]]
                 margin = weights[0] + sum(
@@ -122,24 +132,22 @@ def run(exe, root):
                 advances[i] += int(step["advanced"])
                 require(step["revision"] == advances[i], step)
             gains[i] = before - latest[i]
-            if model and index < 2:
+            if model:
                 bids = [r for r in events(folder) if r["event"] == "enrichment-job"]
-                probes.append(
-                    [
-                        latest[i],
-                        *(s["before"] - s["after"] for s in steps),
-                        *(
-                            b.get(k, 0)
-                            for k in (
-                                "repair_strict",
-                                "repair_open",
-                                "repair_quotes",
-                                "debit",
-                            )
-                            for b in bids
-                        ),
-                    ]
-                )
+                current[i] = [
+                    latest[i],
+                    *(s["before"] - s["after"] for s in steps),
+                    *(
+                        b.get(k, 0)
+                        for k in (
+                            "repair_strict",
+                            "repair_open",
+                            "repair_quotes",
+                            "debit",
+                        )
+                        for b in bids
+                    ),
+                ]
             row = searches[index]
             require(
                 (
@@ -169,6 +177,14 @@ def run(exe, root):
         if model:
             mutate(out, "search", "cursor_margin")
             mutate(out, "search", "cursor_negative")
+            if review:
+                mutate(out, "search", "cursor_reassessed")
+                if weights[4]:
+                    mutate(
+                        out / f"search-{review + 1:06d}",
+                        "enrichment-job",
+                        "repair_strict",
+                    )
             if weights[4]:
                 mutate(out / "search-000001", "enrichment-job", "repair_strict")
         mutate(out / "search-000001", "cursor", "before")
@@ -182,6 +198,17 @@ def run(exe, root):
     trial("gain", [second, first], policy="gain")
     forecast = "v1,-1000000,1,-2,3,-4,5,6,-7,8,9,-10,11"
     trial("predict", [first, second], model=forecast)
+    trial("review", [first, second], model=forecast, review=1)
+    trial("review-period", [second, first], rounds=7, model=forecast, review=2)
+    trial("review-absent-model", [first, second], review=1, valid=False)
+    for interval in (0, 2, -1, 2**64 - 1):
+        trial(
+            f"bad-review-{interval}",
+            [first, second],
+            model=forecast,
+            review=interval,
+            valid=False,
+        )
     trial("prefer-other", [first, second], model="v1,1000000000" + ",0" * 11)
     trial("neutral", [first, second], model="v1" + ",0" * 12)
     for i, bad in enumerate(
@@ -207,6 +234,62 @@ def run(exe, root):
     trial("wrong-data", [foreign], valid=False)
     trial("too-many", [second, first, first], valid=False)
     trial("no-search", [first], rounds=0, valid=False)
+
+    # Keep producing from a displaced position long enough to reach the
+    # regional search. Its local price must be checked on its own tree.
+    out = root / "displaced"
+    invoke(
+        [
+            exe,
+            "joint",
+            "--source",
+            first,
+            "--shared-grammar",
+            "--donor",
+            second,
+            "--cursor",
+            first,
+            "--cursor",
+            second,
+            "--cursor-plan",
+            "1111",
+            "--out",
+            out,
+            "--unguided",
+            "--rounds",
+            "4",
+            "--slice-jobs",
+            "2",
+            "--proof-candidates",
+            "0",
+            "--proof-work",
+            "1000",
+            "--paths-after",
+            "0",
+            "--path-work",
+            "1",
+            "--online-release",
+            "--online-work",
+            "160000000",
+        ],
+        root,
+        3,
+    )
+    replay(exe, out, json.loads((out / "RESULT.json").read_bytes()))
+    regional = [
+        (s, job)
+        for s in events(out)
+        if s["event"] == "search"
+        for job in events(out / s["dir"])
+        if job["event"] == "enrichment-job" and job["kind"] == "regional"
+    ]
+    require(
+        any(
+            job["input_TOTAL"] > s["start_total"] and job["stop"] == "complete"
+            for s, job in regional
+        ),
+        "missing displaced regional search",
+    )
 
 
 if __name__ == "__main__":

@@ -72,6 +72,7 @@ constexpr char usage[]{
     "  --cursor TREE         start a producer on a grammar member (up to two)\n"
     "  --cursor-policy MODE  alternate (default), race by price, or gain by projected price\n"
     "  --cursor-model TOKEN  forecast after two two-job probes: v1,intercept,11 signed weights\n"
+    "  --cursor-review N     renew the model decision every N subsequent slices\n"
     "  --cursor-plan BITS    choose position 0 or 1 for each round, overriding the default\n"
     "  larch3 joint --alternative-nni GRAMMAR WITNESS OUTPUT MODE SLACK K SOURCES SEED WORK BYTES MILLIS\n"
     "  larch3 joint --tbr-donor TREE OUTPUT K WORK BYTES MILLIS\n"
@@ -196,6 +197,7 @@ constexpr char usage[]{
     "  --proof-preflight     skip fresh proofs below a mandatory replay work floor\n"
     "  --proof-reserve       hold work for a final shared proof (requires both totals and rounds)\n"
     "  --proof-compact       use a sufficient unconditional cover for eligible shared proofs\n"
+    "  --compact-proofs      omit independent v2 proof banks when a shared witness suffices\n"
     "  --proof-refresh       verify improved shared witnesses separately from lower discovery\n"
     "  --proof-discover      reinvest remaining shared work in lower proofs (refresh, both totals)\n"
     "  --proof-discover-ordinary  use the ordinary producer for discovery (control)\n"
@@ -228,6 +230,7 @@ struct settings {
   const char* cursor_policy{};
   const char* cursor_plan{};
   const char* cursor_model{};
+  uint64_t cursor_review{};
   int64_t cursor_weights[12]{};
 
   // Predict terminal price on tail 0 minus terminal price on tail 1.
@@ -292,7 +295,7 @@ struct settings {
   }
   bool online_regions{}, online_release{};
   bool proof_discover{}, proof_discover_ordinary{}, proof_preflight{};
-  bool proof_reserve{}, proof_compact{}, proof_refresh{}, proof_keep_guide{}, proof_refresh_guide{};
+  bool proof_reserve{}, proof_compact{}, compact_proofs{}, proof_refresh{}, proof_keep_guide{}, proof_refresh_guide{};
   bool metered_proofs() const noexcept {
     return proof_total_work != UINT64_MAX || verify_total_work != UINT64_MAX || proof_preflight;
   }
@@ -562,6 +565,7 @@ struct settings {
       if (opt == "--tbr-reuse" && !tbr_reuse) { tbr_reuse = true; continue; }
       if (opt == "--proof-preflight" && !proof_preflight) { proof_preflight = true; continue; }
       if (opt == "--proof-compact" && !proof_compact) { proof_compact = true; continue; }
+      if (opt == "--compact-proofs" && !compact_proofs) { compact_proofs = true; continue; }
       if (opt == "--proof-refresh" && !proof_refresh) { proof_refresh = true; continue; }
       if (opt == "--proof-discover" && !proof_discover) { proof_discover = true; continue; }
       if (opt == "--proof-discover-ordinary" && !proof_discover_ordinary) { proof_discover_ordinary = true; continue; }
@@ -627,6 +631,9 @@ struct settings {
       else if (opt == "--cursor-policy" && !cursor_policy && !cursor_plan) cursor_policy = arg;
       else if (opt == "--cursor-plan" && !cursor_policy && !cursor_plan) cursor_plan = arg;
       else if (opt == "--cursor-model" && !cursor_model) cursor_model = arg;
+      else if (opt == "--cursor-review" && !cursor_review) {
+        if (!ogi::parse_decimal_u64(arg,cursor_review) || !cursor_review) return false;
+      }
       else if (opt == "--final-proofs" && !final_proofs) final_proofs = arg;
       else if (opt == "--prior" && prior_count < max_inputs) priors[prior_count++] = arg;
       else {
@@ -640,6 +647,7 @@ struct settings {
     }
     const bool standalone = repair_only || exchange_only;
     if (cursor_count && (!shared || !rounds || standalone || spr)) return false;
+    if (cursor_review && (!cursor_model || rounds <= 3 || cursor_review >= rounds-2)) return false;
     if (cursor_model) {
       if (cursor_plan || cursor_policy || cursor_count != 2 || rounds < 3 || slice_jobs != 2 ||
           !root_detail::parse_coefficients(cursor_model, cursor_weights, 12)) return false;
@@ -717,7 +725,7 @@ struct settings {
     if (construct_retain && (!construct || final_proofs)) return false;
     for (const auto& o : options)
       if (o.seen && !construct && (&o.value == &construct_work || &o.value == &construct_passes)) return false;
-    if (((proof_compact || proof_refresh) && !shared) ||
+    if (((proof_compact || compact_proofs || proof_refresh) && !shared) || (proof_compact && compact_proofs) ||
         (proof_keep_guide && (!proof_compact || unguided)) ||
         (proof_refresh_guide && (!proof_refresh || unguided))) return false;
     if ((proof_discover_ordinary && !proof_discover) ||
@@ -1370,6 +1378,7 @@ struct controller {
     req.guide_work = probe || (refresh && !options.proof_refresh_guide) ? 0 : 2'000'000'000;
     req.refresh = refresh;
     req.compact = !prior && !refresh && options.proof_compact;
+    req.compact_proofs = !prior && !refresh && options.compact_proofs;
     req.keep_guide = req.compact && options.proof_keep_guide;
     if (metered) {
       req.production_remaining = production_left;
@@ -1555,6 +1564,15 @@ struct controller {
     if (req.compact) j.field("compact_cover", proof.cover_credit != 0).field("cover_credit", proof.cover_credit)
       .field("omitted_cutoffs", proof.omitted_cutoffs).field("omitted_clauses", proof.omitted_clauses)
       .field("omitted_weights", proof.omitted_weights);
+    if (options.compact_proofs) {
+      j.field("compact_proofs", true).field("compact_status", prior ? "prior" : refresh ? "refresh" :
+          proof.compacted_banks ? "compact" : "full");
+      if (proof.compacted_banks)
+        j.field("omitted_cutoffs", proof.omitted_cutoffs).field("omitted_clauses", proof.omitted_clauses)
+         .field("omitted_weights", proof.omitted_weights).field("omitted_blocks", proof.omitted_blocks)
+         .field("omitted_structural_lower", proof.omitted_structural_lower)
+         .field("omitted_weighted_lower", proof.omitted_weighted_lower);
+    }
     if (!prior && snapshot[0]) {
       j.field("snapshot", snapshot).field("epoch", epoch).field("generation", committed.generation)
        .field("grammar_cuts", proof.grammar_cuts).field("grammar_cases", proof.grammar_cases)
@@ -2958,7 +2976,11 @@ struct controller {
         for (size_t i = 1; i <= options.donor_count; ++i)
           if (i != grammar_owner && !pool[i].duplicate) p.donors[p.donor_count++] = pool[i].file;
       if (current != grammar_owner || pending || options.cursor_count) p.guide = {};
-      if (options.cursor_model && searches == 2) {
+      // Reconsider the displaced position using its last paid slice. The
+      // controller never borrows a new chart winner as its local observation.
+      const bool review = options.cursor_review && searches > 2 &&
+                          (searches-2)%options.cursor_review == 0;
+      if (options.cursor_model && (searches == 2 || review)) {
         margin = options.tail_margin(local_price,probes);
         tail = margin ? size_t(margin > 0) : size_t(local_price[1] < local_price[0]);
       }
@@ -2988,8 +3010,9 @@ struct controller {
         j.field("cursor",turn).field("cursor_before",local_price[turn])
           .field("cursor_after",s.cursor_total).field("cursor_gain",last_gain[turn]);
         if (options.cursor_model) {
-          if (searches < 2) probes[turn] = s.probe;
-          else j.field("cursor_margin",uint64_t(margin < 0 ? -margin : margin))
+          if (searches < 2 || options.cursor_review) probes[turn] = s.probe;
+          if (options.cursor_review) j.field("cursor_reassessed",review);
+          if (searches >= 2) j.field("cursor_margin",uint64_t(margin < 0 ? -margin : margin))
                 .field("cursor_negative",margin < 0);
         }
         local_price[turn]=s.cursor_total;
@@ -3218,6 +3241,7 @@ struct controller {
     if (options.proof_reserve) j.field("proof_reserve", true);
     if (options.proof_preflight) j.field("proof_preflight", true);
     if (options.proof_compact) j.field("proof_compact", true);
+    if (options.compact_proofs) j.field("compact_proofs", true);
     if (options.proof_refresh) j.field("proof_refresh", true);
     if (options.proof_discover) j.field("proof_discover", true)
       .field("proof_discover_ordinary", options.proof_discover_ordinary);
@@ -3236,6 +3260,7 @@ struct controller {
     if (options.cursor_count) j.field("cursors", options.cursor_count).field("cursor_policy",options.cursor_policy);
     if (options.cursor_plan) j.field("cursor_plan",options.cursor_plan);
     if (options.cursor_model) j.field("cursor_model",options.cursor_model);
+    if (options.cursor_review) j.field("cursor_review",options.cursor_review);
     if (options.coordinate) j.field("coordinate_donors",options.coordinate).field("coordinate_work", options.coordinate_work);
     if (options.reconnect) j.field("tbr_positions",options.tbr_positions);
     if (options.reconnect && options.online_release) j.field("tbr_first_intakes",3u);

@@ -51,6 +51,7 @@ struct joint_proof_request {
   uint64_t production_remaining{UINT64_MAX}; // Lifetime work available to production and guidance.
   lower_method method{lower_method::ordinary};
   bool compact{}; // Emit an independently sufficient full-domain cover when available.
+  bool compact_proofs{}; // Emit only the banks needed by independent v2 endpoints.
   bool refresh{}; // Fresh W only. Stop after the distinct floor and literal checks.
   bool keep_guide{}; // On compact full proofs, rank moves using pre-omission evidence.
   joint_guide_partition* guide_cache{};
@@ -69,6 +70,8 @@ struct joint_proof_result {
   uint64_t grammar_work{}, grammar_receipt_cases{};
   proof_priority_stats priority{};
   uint64_t cover_credit{}, omitted_cutoffs{}, omitted_clauses{}, omitted_weights{};
+  uint64_t omitted_blocks{}, omitted_structural_lower{}, omitted_weighted_lower{};
+  bool compacted_banks{};
   bool refresh{}, kept_guide{};
   bool guide_cached{}, refreshed_guide{};
   uint64_t guide_cache_work{};
