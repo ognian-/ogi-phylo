@@ -410,6 +410,7 @@ the earlier owner supplies a stronger lower bound.
 | `window`, `larger` | Reconnect every five-arm or six-arm local window by exact subset search. Resolve fans once in stored comb order. |
 | `shift` | In addition to single five-arm changes, carry up to two different equal-score profiles along each directed edge and price a second disjoint five-arm window. |
 | `neutral` | Explore an equal-price five-arm donor that changes a conditional state profile. |
+| `alternatives` | Price interchanges on the current witness and transfer a selection to other derivations of the shared grammar. See below for the limits and fan options. |
 | `active`, `active-band`, `active-wide` | Offer a neutral tree and run propagate, band or wide on that exact tree even when the incumbent still attains the chart minimum. |
 | `auto` | Choose wide on binary input, direct for a single ternary and refine for larger or multiple fans. |
 
@@ -430,6 +431,56 @@ and export one tree, possibly the unchanged neutral choice.
 A shape mismatch or no gain gives `status=skip` and no file. Invalid
 input or an exhausted limit returns 2. A proposal alone carries no
 grammar or certificate rights.
+
+### Search from other grammar derivations
+
+To try the two best witness positions on nearby source trees, run
+
+```sh
+build/larch3 joint --source tree.pb --out trial --shared-grammar \
+  --donor other.pb --construct alternatives --nni-mode ranked \
+  --nni-positions 2 --nni-slack 2 --nni-sources 128 --rounds 0
+```
+
+The constructor prices every nearest-neighbor interchange (NNI) on the
+witness. In `ranked` mode it takes the cheapest K positions, breaking
+ties by traversal order, and tries those positions on each eligible
+source. Positions use preorder in stored child order with two choices
+per internal edge. `aligned` visits the smaller child first, breaking
+ties by minimum leaf name. `random` selects K positions using `--seed`,
+`all` prices every position and `incumbent` uses only the witness.
+
+The default is `ranked` with K = 4 and slack 2. Slack limits the excess
+of each repriced source over the repriced witness. The source cap
+(default 4096) counts physical derivations in stored order before
+deduplication and filtering. Look for `truncated=true` in the
+construction event when further derivations remain. The witness is
+priced separately and counts toward `unique` and `eligible`.
+`novel` counts distinct improving NNI trees absent from the witness
+scan. A shared pass offers only a strict improvement, subject to the
+usual admission checks and cumulative `--construct-work` limit.
+
+These modes require binary trees. To include fans, use `refine`
+(aligned), `refine-incumbent` or `refine-all`. Each resolution pairs
+adjacent children in stored order, carrying an odd last child to the
+next level. This preserves existing clades and may itself improve the
+literal witness. Slack uses the resolved price. Unary branches remain
+ineligible. A shared pass skips an unsupported witness.
+
+To export the selected tree separately, use a fresh output path
+
+```sh
+build/larch3 joint --alternative-nni grammar.pb witness.pb proposal.pb \
+  aligned 2 4 4096 788039 500000000 536870912 120000
+```
+
+After the mode, supply slack, K, source cap, seed, work, bytes and
+milliseconds. The grammar and witness must agree on reference and named
+leaf observations. This command does not check witness membership.
+Exit 0 with `status=complete` writes the repriced winner even on a tie.
+`truncated=1` means the source cap limited the search. A resource limit
+returns 2 with `status=limit` and publishes no tree. A completed search
+provides no global lower bound.
 
 ### Choose a portfolio of grammar branches
 

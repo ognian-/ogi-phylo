@@ -14,6 +14,7 @@
 #include "larch3_joint_menu.hpp"
 #include "larch3_joint_forecast.hpp"
 #include "larch3_joint_construct.hpp"
+#include "larch3_joint_alternatives.hpp"
 #include "larch3_joint_pair.hpp"
 #include "larch3_joint_guidance.hpp"
 #include "larch3_joint_profile.hpp"
@@ -67,12 +68,19 @@ constexpr char usage[]{
     "                        joint steering uses portfolio2 proof and risk predictions on ties\n"
     "                        1..64 calls, limits per branch, status 0 on completion\n"
     "  --shared-grammar      keep an additive TREE/DAG owner across searches (minimum 2048 MiB)\n"
+    "  larch3 joint --alternative-nni GRAMMAR WITNESS OUTPUT MODE SLACK K SOURCES SEED WORK BYTES MILLIS\n"
     "  larch3 joint --construct-donor TREE POLICY OUTPUT WORK BYTES MILLIS\n"
     "  --coordinate-donors shared|complement|priced  coordinate or generate a pair of trees\n"
     "  --coordinate-work N   limit coordinated donor construction (default 500000000)\n"
     "  --construct POLICY    shared ordered, lookahead, wide, cross, direct, resolve, ordinary, refine or auto\n"
     "                        band, band-only, band-direct, band-uniform, window, larger, shift, neutral\n"
     "                        neutral allows one equal-price experimental offer per plateau\n"
+    "  --construct alternatives   binary NNI across the current physical grammar\n"
+    "  --nni-mode MODE       incumbent, ranked (default), aligned, random or all\n"
+    "                        refine, refine-incumbent or refine-all to resolve fans\n"
+    "  --nni-slack N         maximum alternative source excess (default 2)\n"
+    "  --nni-positions N     exchanges transferred to each alternative (default 4)\n"
+    "  --nni-sources N       physical binary derivation limit per pass (default 4096)\n"
     "  --construct-work N    cumulative proposal work (default 500000000)\n"
     "  --construct-passes N  consecutive strict admissions before search (1 to 16, default 1)\n"
     "  --construct-retain    attempt a proof before each constructive admission\n"
@@ -220,6 +228,8 @@ struct settings {
   }
   const char* restore{};
   const char* construct{};
+  const char* nni_mode{};
+  alternatives::options nni{};
   const char* coordinate{};
   uint64_t coordinate_work{500'000'000};
   uint64_t construct_work{500'000'000}, construct_passes{1};
@@ -438,6 +448,8 @@ struct settings {
                      {"--proof-total-work", proof_total_work}, {"--verify-total-work", verify_total_work},
                      {"--coordinate-work", coordinate_work},
                      {"--construct-work", construct_work}, {"--construct-passes", construct_passes},
+                     {"--nni-slack", nni.slack}, {"--nni-positions", nni.positions},
+                     {"--nni-sources", nni.sources},
                      {"--path-work", path_work}, {"--seed", seed},
                      {"--path-step", path_step}, {"--online-work", online_work},
                      {"--grammar-combinations", combinations}, {"--slice-jobs", slice_jobs},
@@ -497,6 +509,7 @@ struct settings {
       else if (opt == "--paths-after" && !paths_position) paths_position = arg;
       else if (opt == "--coordinate-donors" && !coordinate) coordinate = arg;
       else if (opt == "--construct" && !construct) construct = arg;
+      else if (opt == "--nni-mode" && !nni_mode) nni_mode = arg;
       else if (opt == "--grammar-snapshot" && !restore) restore = arg;
       else if (opt == "--out" && !out) out = arg;
       else if (opt == "--bundle-pricing" && !pricing) pricing = arg;
@@ -570,7 +583,18 @@ struct settings {
     adaptive_paths = paths_position && string_view{paths_position} == "adaptive";
     if (paths_position && (!shared || !rounds || (!adaptive_paths && string_view{paths_position} != "off" &&
         (!ogi::parse_decimal_u64(paths_position, paths_after) || paths_after > 13)))) return false;
-    if (construct && (!shared || !constructive::valid(construct) || !construct_work ||
+    const bool across = construct && string_view{construct} == "alternatives";
+    if (across) {
+      if (!nni_mode) nni_mode = "ranked";
+      if (!alternatives::parse_mode(nni_mode,nni) || !nni.positions || !nni.sources) return false;
+      nni.seed = seed;
+    } else {
+      if (nni_mode) return false;
+      for (const auto& o : options)
+        if (o.seen && (&o.value == &nni.slack || &o.value == &nni.positions || &o.value == &nni.sources))
+          return false;
+    }
+    if (construct && (!shared || (!across && !constructive::valid(construct)) || !construct_work ||
                       construct_work == UINT64_MAX || !construct_passes ||
                       construct_passes > max_construct_passes)) return false;
     if (construct_retain && !construct) return false;
@@ -2599,18 +2623,39 @@ struct controller {
       topology_bound_meter work{balance};
       work.deadline_ns = deadline - left()/4;
       constructive::report r{};
+      alternatives::report ar{};
       const auto began = clock_ns();
       uint64_t peak{};
       bool complete{};
       {
         memory_budget scratch{proof_budget};
-        complete = constructive::propose(witness, policy, output, r, scratch, work, err);
+        if (options.nni_mode) {
+          complete = alternatives::propose(grammar_source,witness,output,options.nni,true,ar,scratch,work,err);
+          r.literal = ar.literal;
+          r.start = r.sixth = ar.start;
+          r.terminal = ar.best;
+          r.offers = ar.moves;
+          r.refinements = ar.refined;
+          r.hits = ar.hits;
+          r.misses = ar.misses;
+          r.offered = complete && ar.available && ar.best < (options.nni.refine ? ar.literal : ar.start);
+          if (ar.available) r.reason = r.offered ? "strict" : "no_gain";
+          if (r.offered) r.status = "offered";
+        } else {
+          complete = constructive::propose(witness, policy, output, r, scratch, work, err);
+        }
         peak = scratch.peak();
       }
       if (!complete && !limited(work)) return false;
       balance -= work.used;
       json_writer j{log()};
       j.object().field("event", "construct").field("policy", policy);
+      if (options.nni_mode) {
+        j.field("nni_mode", options.nni_mode).field("scanned", ar.scanned).field("unique", ar.unique)
+          .field("eligible", ar.eligible).field("improving", ar.improving).field("novel", ar.novel)
+          .field("source_price", ar.source).field("truncated", ar.truncated).field("sites", ar.sites);
+        if (ar.position!=UINT64_MAX) j.field("position", ar.position);
+      }
       if (follow) {
         j.field("requested", options.construct).field("active", active);
         if (active) j.field("alternative", alternative);
@@ -2977,6 +3022,8 @@ struct controller {
        .field("membership_reserve",b/24).field("publication_reserve",b/48).field("trace_reserve",b/96)
        .field("producer_limit",options.producer_limit());
     if (options.coordinate) j.field("coordinate_donors",options.coordinate).field("coordinate_work", options.coordinate_work);
+    if (options.nni_mode) j.field("nni_mode", options.nni_mode).field("nni_slack", options.nni.slack)
+      .field("nni_positions", options.nni.positions).field("nni_sources", options.nni.sources);
     if (options.construct) j.field("construct", options.construct)
       .field("construct_work", options.construct_work).field("construct_passes", options.construct_passes)
       .field("construct_retain", options.construct_retain);
@@ -3120,6 +3167,8 @@ bool portfolio_run(int argc, char** argv, io::byte_sink out, io::byte_sink diagn
 } // namespace
 
 int joint_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnostics) noexcept {
+  if (argc >= 3 && string_view{argv[2]} == "--alternative-nni")
+    return alternatives::cli(argc, argv, output, diagnostics);
   if (argc >= 3 && string_view{argv[2]} == "--construct-donor")
     return constructive::cli(argc, argv, output, diagnostics);
   if (argc >= 3 && string_view{argv[2]} == "--forecast")
