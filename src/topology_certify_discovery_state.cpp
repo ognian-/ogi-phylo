@@ -322,7 +322,9 @@ bool load_discovery(const char* path, const claim& old, topology_bound_input inp
     if (kind > uint64_t(hybrid_kind::paths) || count > z.nl - used)
       return reject(err);
     auto& x = r.primitives[i];
-    x = {hybrid_kind(kind), index, used, size_t(count)};
+    // Unlabelled premises (e.g. a bridge following a projection in a
+    // proof-only restart) require a canonical zero offset even mid-bank.
+    x = {hybrid_kind(kind), index, count ? used : 0, size_t(count)};
     if (x.kind == hybrid_kind::weight && index >= weight_count)
       return reject(err);
     // Appending projections to a winning receipt increases the ordinary

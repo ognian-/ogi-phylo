@@ -116,6 +116,25 @@ void retain_validated(const char* path) {
   CHECK(!remove(next));
 }
 
+void interleaved_rows(const char* path) {
+  fixture f{path};
+  auto& r = f.before.rows;
+  auto& b = f.before.bank;
+  // A sparse winning recipe can already contain labelled projections
+  // before the controller appends missing ordinary premises.
+  CHECK(r.primitives.push({hybrid_kind::weight, 0}, f.err));
+  b = hybrid_bank{f.memory};
+  CHECK(build_hybrid_rows(f.input, f.structure, f.weights, r.primitives.data(), r.primitives.size(),
+                          r.labels.data(), r.labels.size(), f.memory, f.work, b, f.err, nullptr, nullptr,
+                          r.primitives.data(), r.primitives.size()));
+  CHECK(append_hybrid_cut(b, r.inputs.data(), 2, 2, f.memory, f.work, f.err));
+  f.before.keep.clear();
+  CHECK(f.save() && f.load());
+  const auto& plain = f.after.rows.primitives[3];
+  CHECK(plain.kind == hybrid_kind::weight && !plain.first && !plain.count);
+  CHECK(f.after.bank.rows.size() == 5 && f.after.packing.lower == 15);
+}
+
 void roundtrip(const char* path) {
   fixture f{path};
   CHECK(f.save());
@@ -244,6 +263,7 @@ int main(int argc, char** argv) {
   CHECK(argc == 2);
   roundtrip(argv[1]);
   retain_validated(argv[1]);
+  interleaved_rows(argv[1]);
   reject(argv[1]);
   extents(argv[1]);
 }
