@@ -1,0 +1,264 @@
+#include "../../src/topology_certify_branch_bank.hpp"
+#include "../../src/topology_certify_verify_internal.hpp"
+#include <stdio.h>
+#include <stdlib.h>
+
+namespace {
+using namespace matsen;
+using namespace matsen::larch3::topology_receipt_detail;
+
+void check(bool value, const char* text, int line) {
+  if (value) return;
+  fprintf(stderr, "production branch bank %d: %s\n", line, text);
+  exit(1);
+}
+#define CHECK(x) check(bool(x), #x, __LINE__)
+
+// Two independent triangles, with one distracting duplicate before them.
+// Each triangle has LP cost 1.5 and integer cost 2. Use real shape rows
+// and decode the emitted v6 tree independently of the selected matrix.
+void triangles() {
+  const topology_bound_deviation a[]{{0, 2}, {1, 2}}, b[]{{0, 2}, {2, 2}}, c[]{{1, 2}, {2, 2}};
+  const topology_bound_column cols[]{{a, 2, 1}, {b, 2, 1}, {c, 2, 1}, {a, 2, 1}, {b, 2, 1}, {c, 2, 1}};
+  const topology_bound_input input{cols, 6, 4};
+  memory_budget memory{1 << 26};
+  topology_bound_meter work{100'000'000};
+  error err{};
+  structural_check structure{memory};
+  weighted_check weights{memory};
+  structure.complete = weights.complete = true;
+  wide_recipe rows{memory};
+  auto add = [&](size_t i, size_t j) {
+    CHECK(rows.primitives.push({hybrid_kind::shape, 4, rows.labels.size(), 6}, err));
+    for (size_t t = 0; t < 4; ++t) CHECK(rows.labels.push({0, t}, err));
+    CHECK(rows.labels.push({i, 1}, err) && rows.labels.push({j, 1}, err));
+  };
+  add(1, 3);
+  for (size_t i = 1; i <= 4; i += 3) {
+    add(i, i + 1);
+    add(i, i + 2);
+    add(i + 1, i + 2);
+  }
+  hybrid_bank bank{memory};
+  CHECK(build_hybrid_rows(input, structure.bank, weights.proof.bank, rows.primitives.data(),
+                          rows.primitives.size(), rows.labels.data(), rows.labels.size(), memory, work,
+                          bank, err));
+  CHECK(bank.base == 6 && bank.rows.size() == 7);
+  for (size_t i = 1; i <= 6; ++i) CHECK(rows.selection.push({i, {1, 2}}, err));
+  frame start{memory};
+  claim old{};
+  old.version = 3;
+  old.have_lower = true;
+  old.lower = 9;
+  old.base = 6;
+  start.counts[size_t(row_kind::structure)][0] = 1;
+  CHECK(start.header.parse("work=1 distinct_floor=6", 0, work, err));
+  hybrid_repack fit{memory};
+  hybrid_carry carry{memory};
+  CHECK(repack_hybrid(bank, memory, work, fit, err, {}, 4096, nullptr, false, nullptr, &carry,
+                      bank.rows.size(), true));
+  CHECK(carry.owner == &bank && !carry.active.empty());
+  const auto* original = carry.inverse[0].data();
+  branch_report report{memory};
+  branch_bank_report stats{};
+  auto run = [&](uint64_t target = 9, size_t extra = 0) {
+    const auto before = work.used;
+    CHECK(compact_branch_hybrid(start, old, rows, bank, 0, fit, target, extra, memory, work, report,
+                                stats, err));
+    CHECK(work.stop == topology_bound_stop::none && err.code == errc::none);
+    CHECK(report.work == work.used - before && stats.work == report.work && report.work <= report.work_limit);
+    CHECK(!report.seed && !report.prior && !report.prior_size && report.compact);
+    CHECK(carry.owner == &bank && carry.inverse[0].data() == original);
+  };
+  auto replay = [&] {
+    CHECK(report.proved && report.lower == 10 && !report.survived);
+    frame checked{memory};
+    const string_view bytes{reinterpret_cast<const char*>(report.candidate.data()), report.candidate.size()};
+    CHECK(checked.read(bytes, "S", memory, work, err));
+    bool complete{};
+    uint64_t lower{};
+    CHECK(checked.header.find("proof_version") == "6" &&
+          check_hybrid(checked, input, structure, weights, memory, work, lower, complete, err, nullptr));
+    CHECK(complete && lower == 10);
+  };
+  report.seed = &carry;
+  run();
+  CHECK(report.seeded);
+  replay();
+  run();
+  CHECK(stats.rows == 6);
+  replay();
+  report.save_checkpoint = true;
+  report.nodes_limit = 2;
+  run();
+  CHECK(report.limited && report.checkpoint_advanced == 2 && !report.proved &&
+        compact_branch_checkpoint(report.checkpoint));
+  const auto* prior = report.checkpoint.data();
+  report.prior = prior;
+  report.prior_size = report.checkpoint.size();
+  report.work_limit = 1;
+  run();
+  CHECK(report.limited && !report.nodes && !report.proved && report.checkpoint.data() == prior);
+  report.prior = prior;
+  report.prior_size = report.checkpoint.size();
+  report.work_limit = 100'000'000;
+  run();
+  CHECK(report.reused_splits && report.reused_leaves && !report.ignored_history);
+  replay();
+  report.nodes_limit = 2;
+  run();
+  CHECK(report.checkpoint_advanced == 2);
+  report.prior = report.checkpoint.data();
+  report.prior_size = report.checkpoint.size();
+  report.nodes_limit = 127;
+  run(9, bank.rows.size());
+  CHECK(stats.rows == 7 && report.ignored_history && !report.reused_leaves);
+  replay();
+
+  // An integer point for a single triangle is not a full-bank survivor.
+  // Force re-admission, then independently check the final exclusion.
+  while (rows.selection.size() > 3) rows.selection.pop();
+  run();
+  CHECK(stats.repairs && stats.violated && !report.survived);
+  replay();
+  // Stop before the last leaf of a repaired matrix. A single extra
+  // node cannot recreate even the first repair, let alone the prefix.
+  CHECK(report.nodes > 3);
+  report.nodes_limit = report.nodes - 1;
+  run();
+  CHECK(report.limited && stats.repairs && !report.proved && report.checkpoint_leaves);
+  CHECK(report.checkpoint.size() > 89 + 17 && report.checkpoint.size() == report.checkpoint_bytes);
+  CHECK(compact_branch_checkpoint(report.checkpoint) && (report.checkpoint[88] & 4));
+  const auto repaired = stats.rows;
+  const auto size = report.checkpoint.size();
+  CHECK(report.checkpoint[size - 16] == 7 && report.checkpoint[size - 8] == 7);
+  buffer<uint8_t> saved{memory, true};
+  CHECK(saved.resize(size, err));
+  __builtin_memcpy(saved.data(), report.checkpoint.data(), size);
+  report.prior = report.checkpoint.data();
+  report.prior_size = size;
+  report.nodes_limit = 1;
+  run(9, 1);
+  CHECK(stats.recalled && !stats.repairs && stats.rows == repaired && report.nodes == 1);
+  CHECK(report.reused_leaves && !report.ignored_history);
+  replay();
+
+  // Reject malformed extents and nonzero padding. Recompute the proof
+  // from the mandatory slate without accepting an unverified leaf.
+  report.nodes_limit = 127;
+  for (size_t j = 0; j < 3; ++j) {
+    const auto at = size - (j == 0 ? 17 : j == 1 ? 16 : 8);
+    saved[at] ^= 128;
+    report.prior = saved.data();
+    report.prior_size = size;
+    run();
+    CHECK(report.ignored_history && !report.reused_leaves && !stats.recalled && stats.repairs);
+    replay();
+    saved[at] ^= 128;
+  }
+  // Legacy compact prefixes without the trailer are still valid.
+  saved[88] &= ~4u;
+  report.prior = saved.data();
+  report.prior_size = size - 17;
+  run();
+  CHECK(!stats.recalled && stats.repairs && report.reused_leaves && !report.ignored_history);
+  replay();
+  run();
+  report.work_limit = report.work - 1;
+  run();
+  CHECK(report.limited && !report.proved && report.checkpoint_leaves && compact_branch_checkpoint(report.checkpoint));
+  report.prior = report.checkpoint.data();
+  report.prior_size = report.checkpoint.size();
+  report.work_limit = 100'000'000;
+  run();
+  CHECK((stats.repairs || stats.recalled) && report.reused_leaves && !report.ignored_history);
+  replay();
+  run(9, bank.rows.size());
+  CHECK(stats.rows == bank.rows.size() && !stats.repairs);
+  replay();
+  run(10);
+  CHECK(stats.repairs && report.survived && !report.proved);
+  for (const auto& r : bank.rows) {
+    uint64_t sum{};
+    for (size_t i = 0; i < r.count; ++i) {
+      const auto a = bank.coefficients[r.first + i];
+      sum += report.survivor[a.column] * a.value;
+    }
+    CHECK(sum >= r.rhs);
+  }
+
+  // The cut pays for the first triangle while its three ingredients are
+  // unpaid. The leading duplicate disappears and all four ordinals move.
+  for (size_t i = 1; i <= 3; ++i) CHECK(rows.inputs.push({i, 1}, err));
+  CHECK(rows.cuts.push({0, 3, 2}, err));
+  CHECK(append_hybrid_cut(bank, rows.inputs.data(), 3, 2, memory, work, err));
+  rows.selection.clear();
+  for (size_t i = 4; i <= 6; ++i) CHECK(rows.selection.push({i, {1, 2}}, err));
+  CHECK(rows.selection.push({7, {1, 1}}, err));
+  report.seed = &carry; // A stale basis must not be used.
+  run();
+  CHECK(stats.dependencies == 3 && stats.rows == 7 && !report.seeded);
+  replay();
+}
+
+// A prepaid operand and two virtual projections meet in a triple.
+// The leading unpaid primitive is removed and both virtual references
+// move. A second reconstruction checks the projected recipe itself.
+void virtual_operands() {
+  topology_bound_deviation dev[4][8]{};
+  topology_bound_column cols[4]{};
+  for (size_t s = 0; s < 4; ++s) {
+    size_t count{};
+    for (size_t i = 0; i < 16; ++i)
+      if ((i >> s) & 1) dev[s][count++] = {i, 2};
+    cols[s] = {dev[s], count, 1};
+  }
+  const topology_bound_input input{cols, 4, 17};
+  memory_budget memory{1 << 24};
+  topology_bound_meter work{10'000'000};
+  error err{};
+  topology_structure_bank structure{memory};
+  topology_weighted_bank weights{memory};
+  CHECK(initialize_topology_weighted(input, weights, memory, work, err));
+  const uint64_t sites[]{1, 4};
+  CHECK(price_topology_weighted_projection(input, sites, 2, weights, memory, work, err));
+  wide_recipe rows{memory};
+  CHECK(rows.primitives.push({hybrid_kind::weight, 0}, err));
+  for (size_t j = 2; j <= 3; ++j) {
+    CHECK(rows.primitives.push({hybrid_kind::diversity, 1, rows.labels.size(), 2}, err));
+    CHECK(rows.labels.push({j, 1}, err) && rows.labels.push({4, 1}, err));
+  }
+  CHECK(rows.primitives.push({hybrid_kind::triple, 8, 4, 2}, err));
+  CHECK(rows.labels.push({0, 2}, err) && rows.labels.push({0, 3}, err));
+  CHECK(rows.selection.push({3, {1, 3}}, err));
+  auto rebuild = [&](const wide_recipe& r, hybrid_bank& bank) {
+    CHECK(build_hybrid_rows(input, structure, weights, r.primitives.data(), r.primitives.size(),
+                            r.labels.data(), r.labels.size(), memory, work, bank, err,
+                            nullptr, nullptr, r.primitives.data(), r.primitives.size()));
+  };
+  hybrid_bank bank{memory};
+  rebuild(rows, bank);
+  hybrid_repack fit{memory};
+  branch_bank out{memory};
+  CHECK(compact_branch_bank(bank, rows, 1, fit, nullptr, 0, nullptr, memory, work, out, err));
+  CHECK(out.dependencies == 2 && out.bank.rows.size() == 3 && out.rows.selection[0].row == 2);
+  CHECK(out.rows.labels[4].block == 0 && out.rows.labels[4].tip == 1 && out.rows.labels[5].tip == 2);
+  hybrid_bank replayed{memory};
+  rebuild(out.rows, replayed);
+  CHECK(replayed.rows[2].rhs == 11 && replayed.rows[2].rhs == out.bank.rows[2].rhs);
+  CHECK(replayed.coefficients.size() == out.bank.coefficients.size());
+  for (size_t i = 0; i < replayed.coefficients.size(); ++i) {
+    CHECK(replayed.coefficients[i].column == out.bank.coefficients[i].column);
+    CHECK(replayed.coefficients[i].value == out.bank.coefficients[i].value);
+  }
+  rows.labels[5].tip = 4;
+  CHECK(!compact_branch_bank(bank, rows, 1, fit, nullptr, 0, nullptr, memory, work, out, err));
+  CHECK(err.code == errc::malformed && !out.carry.owner);
+}
+} // namespace
+
+int main() {
+  triangles();
+  virtual_operands();
+  return 0;
+}

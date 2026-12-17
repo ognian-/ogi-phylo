@@ -67,6 +67,8 @@ bool improve_certificate(const certificate_options& staged, const topology_recei
     automatic.prior_state = staged.prior_state;
     automatic.next_state = staged.next_state;
     automatic.branch_percent = staged.branch_percent;
+    automatic.options = staged.campaign;
+    automatic.details.diagnostic = staged.campaign.attribute;
     wide_job job{memory};
     job.automatic = &automatic;
     job.carry = true;
@@ -143,6 +145,13 @@ bool improve_certificate(const certificate_options& staged, const topology_recei
     report.branch_nodes = branch.nodes;
     report.branch_leaves = branch.leaves;
     report.branch_proved = branch.proved;
+    report.details = automatic.details;
+    report.details.log_nodes = branch.checkpoint_nodes;
+    report.details.log_leaves = branch.checkpoint_leaves;
+    report.details.log_bytes = branch.checkpoint_bytes;
+    report.details.log_advanced = branch.checkpoint_advanced;
+    report.details.log_saturated = branch.checkpoint_saturated;
+    report.details.log_truncated = branch.checkpoint_truncated;
     report.limited = branch.limited || automatic.interrupted_round ||
                      prior.status == topology_receipt_status::unresolved ||
                      search.stop != topology_bound_stop::none || err.code == errc::resource_limit;

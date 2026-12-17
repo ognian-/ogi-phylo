@@ -1,6 +1,7 @@
 #pragma once
 
 #include "topology_certify_verify_internal.hpp"
+#include "topology_certify_campaign.hpp"
 #include "topology_certify_widen.hpp"
 
 #include <ogi/io/owned_readonly_file.hpp>
@@ -27,6 +28,8 @@ struct automatic_widening {
   uint64_t branch_percent{UINT64_MAX}, reserved_ns{}, reserved_work{}, branch_ns{}, seeded{};
   bool branch_timeout{}, interrupted_round{};
   uint64_t wedges{}, wedge_checks{};
+  campaign_options options{};
+  campaign_report details{};
 };
 
 struct wide_job {

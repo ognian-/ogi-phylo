@@ -92,6 +92,12 @@ void bridge_composition() {
   const auto& pair = proof.pairs[0];
   CHECK(pair.left == 0 && pair.right == 1);
   CHECK((pair.left_first | pair.left_second) == 1 && (pair.right_first | pair.right_second) == 1);
+
+  topology_bound_meter replay{work.used};
+  CHECK(prove_topology_multiblock({columns, sites, leaves}, 5, supplied, nullptr,
+                                  topology_incumbent_kind::none, memory, replay, proof, report, problem, &widths,
+                                  false, topology_starter::challenger));
+  CHECK(replay.used == work.used && !widths.primary && report.trials == 1 && report.lower == 6);
 }
 
 void full_width_projection() {
@@ -192,18 +198,31 @@ void metric_width_reversal() {
   CHECK(select_topology_width(input, single, 240, memory, early, selected, problem, true));
   CHECK(!selected);
 
-  const auto compact = [&](uint64_t budget, uint64_t& used, bool complete) {
+  const auto compact = [&](topology_starter policy, uint64_t budget, uint64_t& used, bool complete,
+                           uint64_t* owners, const uint64_t* scores = nullptr) {
     topology_bound_meter work{budget};
     topology_width_candidates shortlist{};
     topology_multiblock_certificate result{memory};
     topology_multiblock_report outcome{};
-    CHECK(prove_topology_multiblock(input, sites, empty, nullptr, topology_incumbent_kind::none,
-                                    memory, work, result, outcome, problem, &shortlist, false, true) == complete);
+    CHECK(prove_topology_multiblock(input, sites, empty, scores, topology_incumbent_kind::none,
+                                    memory, work, result, outcome, problem, &shortlist, false, policy) == complete);
     CHECK(outcome.available && !result.blocks.empty() && shortlist.primary);
     CHECK(outcome.trials <= 6 && work.used <= budget);
     if (complete) {
       CHECK(outcome.trials == 6 && shortlist.by_width[12].counted && shortlist.by_width[32].counted);
       CHECK(shortlist.runners[12].counted && shortlist.runners[32].counted);
+      CHECK(bool(shortlist.by_width[20].counted) == (policy == topology_starter::challenger));
+      for (const auto& entry : result.blocks) {
+        uint64_t mask{};
+        const auto& block = entry.block;
+        for (size_t j = 0; j < block.count; ++j) mask |= uint64_t{1} << (block.sites[j] - 1);
+        for (size_t j = 0; j < block.count; ++j) owners[block.sites[j] - 1] = mask;
+      }
+      if (scores) {
+        CHECK(!shortlist.by_width[24].blocks.empty());
+        for (const auto& block : shortlist.by_width[24].blocks)
+          for (size_t j = 0; j < block.count; ++j) CHECK(scores[block.sites[j] - 1] > 1);
+      }
     } else {
       CHECK(work.stop == topology_bound_stop::work_limit && !outcome.complete);
     }
@@ -211,9 +230,22 @@ void metric_width_reversal() {
     return outcome.lower;
   };
   uint64_t first{}, second{};
-  const auto baseline = compact(500'000'000, first, true);
-  CHECK(compact(500'000'000, second, true) == baseline && first == second);
-  CHECK(compact(first / 2, second, false) <= baseline);
+  uint64_t original[sites]{}, alternative[sites]{}, repeat[sites]{};
+  const auto baseline = compact(topology_starter::early, 500'000'000, first, true, original);
+  CHECK(compact(topology_starter::early, 500'000'000, second, true, original) == baseline && first == second);
+  CHECK(compact(topology_starter::early, first / 2, second, false, nullptr) <= baseline);
+  const auto alternate = compact(topology_starter::challenger, 500'000'000, first, true, alternative);
+  CHECK(compact(topology_starter::challenger, first, second, true, repeat) == alternate && first == second);
+  CHECK(compact(topology_starter::challenger, first / 2, second, false, nullptr) <= alternate);
+  bool different = false;
+  uint64_t scores[sites]{};
+  for (size_t i = 0; i < sites; ++i) {
+    CHECK(alternative[i] == repeat[i]);
+    different |= original[i] != alternative[i];
+    scores[i] = 1 + (i % 2);
+  }
+  CHECK(different);
+  compact(topology_starter::challenger, 500'000'000, first, true, repeat, scores);
 }
 
 void repartition_ownership() {
@@ -287,6 +319,14 @@ void three_block_repartition() {
 } // namespace
 
 int main() {
+  using policy = topology_starter;
+  CHECK(resolve_topology_starter(policy::automatic, true) == policy::early);
+  CHECK(resolve_topology_starter(policy::early, true) == policy::early);
+  CHECK(resolve_topology_starter(policy::classic, true) == policy::classic);
+  CHECK(resolve_topology_starter(policy::challenger, true) == policy::challenger);
+  CHECK(resolve_topology_starter(policy::automatic, false) == policy::classic);
+  CHECK(resolve_topology_starter(policy::early, false) == policy::classic);
+  CHECK(resolve_topology_starter(policy::challenger, false) == policy::classic);
   CHECK(topology_structure_starter(256, 2000, 2'000'000'000));
   CHECK(!topology_structure_starter(256, 2000, 1'999'999'999));
   CHECK(!topology_structure_starter(256, 512, 6'000'000'000));

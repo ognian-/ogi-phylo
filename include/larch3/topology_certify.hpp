@@ -91,6 +91,10 @@ enum class topology_certify_phase : uint8_t {
 };
 enum class topology_incumbent_kind : uint8_t { none, source, witness, connector, refinement };
 
+// Proposal policy for automatic structural discovery only. It never
+// selects a proof rule or changes a supplied partition.
+enum class topology_starter : uint8_t { automatic, classic, early, challenger };
+
 struct topology_multiblock_report {
   uint64_t lower{}, connector_lower{}, split_lower{}, chart_attempts{}, chart_exclusions{};
   uint64_t trials{}, elapsed_ns{};
@@ -137,6 +141,7 @@ struct topology_certify_certificate {
   topology_multiblock_certificate multiblock;
   // Borrowed from the command for its execution and response lifetime.
   larch3::topology_certify_combined* combined{};
+  topology_starter starter{topology_starter::automatic};
   explicit topology_certify_certificate(memory_budget& m) noexcept
       : cheap{m}, choices{m}, packing{m}, retained_packing{m}, complement_sites{m}, trials{m}, stages{m},
         mixed{m}, complement{m}, multiblock{m} {}

@@ -161,6 +161,110 @@ void networks() {
   CHECK(paid.primitives.push({hybrid_kind::network, 4, 0, 4}, err));
   CHECK(exchange_growth(input, prices, 4, paid, 0, 8, memory, work, duplicate, report, err, 0, options));
   CHECK(!report.network_offered && duplicate.primitives.empty());
+
+  // Along the chain {1,2}--{2,3}--{3,4}, only the middle seed sees the
+  // full support in one hop. At pass zero the first two seeds can draw
+  // two-hop samples, so two routes reach it. They still issue just once.
+  wide_recipe chain{memory};
+  for (uint64_t j = 1; j <= 4; ++j) CHECK(chain.labels.push({j, 1}, err));
+  for (size_t j = 0; j < 3; ++j) {
+    CHECK(chain.primitives.push({hybrid_kind::diversity, 1, j, 2}, err));
+    CHECK(chain.selection.push({j, {1, 1}}, err));
+  }
+  replay(input, chain, memory);
+  for (unsigned hops = 1; hops <= 2; ++hops) {
+    wide_recipe found{memory};
+    regrowth_options sample{.focus_checks = 8, .focus_probes = 1, .focus_work = 4'000'000,
+                            .focus_only = true, .focus_two_hops = hops == 2};
+    CHECK(exchange_growth(input, prices, 4, chain, 0, 8, memory, work, found, report, err, 0, sample));
+    CHECK(report.focus_checked == hops && report.focus_probed == 1 && report.focus_offered == 1);
+    CHECK(found.primitives[0].kind == hybrid_kind::network && found.primitives[0].index == 4);
+    replay(input, found, memory);
+  }
+}
+
+// Two paid projections meet on sites two and three. The union contains
+// the four-site network above, optionally padded with singleton branches
+// on the reference. Each new site contributes exactly one additional edge
+// to both the tree floor and the singleton sum, preserving the debit.
+void focused(unsigned width) {
+  const topology_bound_deviation data[][3]{
+      {{0, 2}, {1, 2}, {4, 2}}, {{0, 2}, {2, 2}, {4, 2}},
+      {{1, 2}, {3, 2}, {4, 2}}, {{2, 2}, {3, 2}, {4, 2}},
+      {{5, 2}}, {{6, 2}}, {{7, 2}}, {{8, 2}}, {{9, 2}}};
+  topology_bound_column cols[9]{};
+  for (size_t j = 0; j < width; ++j) cols[j] = {data[j], j < 4 ? 3u : 1u, 1};
+  const topology_bound_input input{cols, width, width + 1};
+  const double prices[9]{0.5, 0.75, 0.75, 1.5};
+  memory_budget memory{1 << 25};
+  error err{};
+  topology_bound_meter work{full};
+  topology_weighted_bank weights{memory};
+  CHECK(initialize_topology_weighted(input, weights, memory, work, err));
+  const uint64_t support[]{1, 2, 3, 4, 5, 6, 7, 8, 9};
+  CHECK(price_topology_weighted_projection(input, support, 3, weights, memory, work, err));
+  CHECK(price_topology_weighted_projection(input, support + 1, width - 1, weights, memory, work, err));
+  CHECK(weights.rows.size() == 2);
+  wide_recipe paid{memory}, absent{memory}, issued{memory};
+  CHECK(paid.primitives.push({hybrid_kind::weight, 0}, err));
+  CHECK(paid.primitives.push({hybrid_kind::weight, 1}, err));
+  CHECK(paid.selection.push({0, {1, 1}}, err));
+  growth_report report{};
+  regrowth_options options{.weights = &weights, .focus_checks = 64, .focus_probes = 8,
+                            .focus_work = 8'000'000, .focus_only = true};
+  CHECK(exchange_growth(input, prices, width, paid, 0, 8, memory, work, absent, report, err, 0, options));
+  CHECK(!report.focus_checked && absent.primitives.empty());
+  CHECK(paid.selection.push({1, {1, 1}}, err));
+  CHECK(exchange_growth(input, prices, width, paid, 0, 8, memory, work, issued, report, err, 0, options));
+  CHECK(!report.starts && !report.network_checked && !report.regrow_checks);
+  CHECK(report.focus_checked == 2u * ((width - 3) + (width > 5 ? width - 5 : 0) + (width > 8)));
+  CHECK(report.focus_work && report.focus_work <= options.focus_work);
+  CHECK(report.focus_probed && report.focus_probed <= options.focus_probes);
+  CHECK(report.focus_offered && report.offered == report.focus_offered && report.offered == issued.primitives.size());
+  bool matched{};
+  for (const auto& p : issued.primitives)
+    if (p.count == width && p.kind == hybrid_kind::network && p.index == 4) matched = true;
+  CHECK(matched);
+  replay(input, issued, memory);
+  options.focus_work = 1;
+  CHECK(exchange_growth(input, prices, width, paid, 0, 8, memory, work, absent, report, err, 0, options));
+  CHECK(!report.focus_offered && absent.primitives.empty() && work.stop == topology_bound_stop::none);
+}
+
+// Physical supports {1,2,3} and {4,5} do not touch. Site five is the
+// cheaper representative of the same full pattern as site two.
+void focused_alias() {
+  const topology_bound_deviation data[][3]{
+      {{0, 2}, {1, 2}, {4, 2}}, {{0, 2}, {2, 2}, {4, 2}},
+      {{1, 2}, {3, 2}, {4, 2}}, {{2, 2}, {3, 2}, {4, 2}}};
+  const topology_bound_column cols[]{{data[0], 3, 1}, {data[1], 3, 1}, {data[2], 3, 1},
+                                      {data[3], 3, 1}, {data[1], 3, 1}};
+  const topology_bound_input input{cols, 5, 5};
+  const double prices[]{0.5, 0.75, 0.75, 1.5, 0.625};
+  memory_budget memory{1 << 25};
+  error err{};
+  topology_bound_meter work{full};
+  wide_recipe paid{memory}, first{memory}, again{memory};
+  for (uint64_t j = 1; j <= 5; ++j) CHECK(paid.labels.push({j, 1}, err));
+  CHECK(paid.primitives.push({hybrid_kind::diversity, 2, 0, 3}, err));
+  CHECK(paid.primitives.push({hybrid_kind::diversity, 1, 3, 2}, err));
+  CHECK(paid.selection.push({0, {1, 1}}, err));
+  CHECK(paid.selection.push({1, {1, 1}}, err));
+  growth_report report{};
+  regrowth_options options{.focus_checks = 1, .focus_probes = 1, .focus_work = 4'000'000,
+                            .focus_only = true};
+  CHECK(exchange_growth(input, prices, 5, paid, 0, 1, memory, work, first, report, err, 0, options));
+  CHECK(report.focus_checked == 1 && report.focus_probed == 1 && report.focus_offered == 1);
+  CHECK(first.labels.size() == 4 && first.primitives[0].index == 4);
+  for (const auto label : first.labels) CHECK(label.block != 2);
+  replay(input, first, memory);
+  for (const auto label : first.labels) CHECK(paid.labels.push(label, err));
+  CHECK(paid.primitives.push({hybrid_kind::network, 4, 5, 4}, err));
+  CHECK(exchange_growth(input, prices, 5, paid, 0, 1, memory, work, again, report, err, 0, options));
+  CHECK(report.focus_checked == 1 && !report.focus_offered && again.primitives.empty());
+  options.focus_probes = 65'537;
+  CHECK(!exchange_growth(input, prices, 5, paid, 0, 1, memory, work, again, report, err, 0, options));
+  CHECK(err.code == errc::malformed && !report.focus_checked);
 }
 
 // The even words of the three-cube. The added third site leaves the
@@ -225,4 +329,8 @@ int main() {
   aliases();
   components();
   networks();
+  focused(4);
+  focused(6);
+  focused(9);
+  focused_alias();
 }

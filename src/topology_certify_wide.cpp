@@ -2,6 +2,8 @@
 #include "topology_certify_active.hpp"
 #include "topology_certify_archive.hpp"
 #include "topology_certify_branch.hpp"
+#include "topology_certify_branch_bank.hpp"
+#include "topology_certify_transfer.hpp"
 #include "topology_certify_complement_search.hpp"
 #include "topology_certify_discovery_state.hpp"
 #include "topology_certify_recover.hpp"
@@ -928,7 +930,146 @@ struct search {
     return shift(rows.selection, n, delta, work, err) && shift(best, n, delta, work, err);
   }
 
-  bool automatic_round(hybrid_bank& bank, const hybrid_repack& opt, uint64_t pass,
+  bool transfer(const claim& old, const hybrid_repack& opt, wide_recipe& batch) noexcept {
+    auto& run = *job.automatic;
+    auto& audit = run.details;
+    if (!run.options.donor) return true;
+    topology_bound_meter local{(work.limit - work.used) / 8};
+    if (local.limit > 2'000'000'000) local.limit = 2'000'000'000;
+    local.cancellation = work.cancellation;
+    local.deadline_ns = work.deadline_ns;
+    error reason{};
+    transfer_report report{};
+    const auto ok = transfer_projections(input, old, run.options.donor, weights, opt, 512,
+                                         memory, local, batch, report, reason);
+    work.used += local.used;
+    audit.donor_work = local.used;
+    audit.donor_supports = report.supports;
+    audit.donor_proposed = report.proposed;
+    audit.donor_violated = report.violated;
+    audit.donor_status = ok ? (report.truncated ? "partial" : "priced") :
+        local.stop != topology_bound_stop::none || reason.code == errc::resource_limit ? "limited" : "rejected";
+    // Donors are optional. A failed parse must not lose the recipient's
+    // checked proof or feed even a partial row to the packing.
+    if (!ok) batch = wide_recipe{memory};
+    return work.take(0);
+  }
+
+  bool focus(const hybrid_repack& opt, uint64_t pass, wide_recipe& batch) noexcept {
+    auto& audit = job.automatic->details;
+    const auto left = work.limit - work.used;
+    if (left < 250'000'000 || rows.selection.empty()) return true;
+    const bool deep = left >= 8'000'000'000ULL;
+    topology_bound_meter local{left / 8};
+    if (local.limit > 240'000'000) local.limit = 240'000'000;
+    local.cancellation = work.cancellation;
+    local.deadline_ns = work.deadline_ns;
+    growth_report report{};
+    regrowth_options options{};
+    options.weights = &weights;
+    options.seed = pass + 1;
+    options.focus_checks = deep ? 8000 : 1200;
+    options.focus_probes = deep ? 24 : 12;
+    options.focus_work = deep ? 36'000'000 : 12'000'000;
+    options.focus_only = true;
+    options.focus_two_hops = true;
+    error reason{};
+    const auto ok = exchange_growth(input, opt.dual.data(), opt.dual.size(), rows, pass, 64,
+                                    memory, local, batch, report, reason, 0, options);
+    work.used += local.used;
+    audit.focus_work += local.used;
+    audit.focus_checked += report.focus_checked;
+    audit.focus_probed += report.focus_probed;
+    audit.focus_offered += report.focus_offered;
+    if (!work.take(0)) return false;
+    if (ok) return true;
+    batch = wide_recipe{memory};
+    if (local.stop != topology_bound_stop::none || reason.code == errc::resource_limit) return true;
+    err = reason;
+    return false;
+  }
+
+  bool panels(const hybrid_repack& opt, uint64_t pass) noexcept {
+    auto& audit = job.automatic->details;
+    const size_t tips = 5 + pass % 3;
+    const auto left = work.limit - work.used;
+    if (tips > input.leaves || left < 250'000'000) return true;
+    topology_bound_meter local{left / 12};
+    if (local.limit > 350'000'000) local.limit = 350'000'000;
+    local.cancellation = work.cancellation;
+    local.deadline_ns = work.deadline_ns;
+    wide_recipe batch{memory};
+    shape_report report{};
+    error reason{};
+    const auto ok = discover_shapes(input, opt.dual.data(), input.sites, tips, 64 >> (tips - 5),
+                                     pass + 1, memory, local, batch, report, reason,
+                                     opt.available ? &opt.packing : nullptr, nullptr, true);
+    audit.panel_work += local.used;
+    work.used += local.used;
+    if (!work.take(0)) return false;
+    if (!ok) {
+      if (local.stop != topology_bound_stop::none || reason.code == errc::resource_limit) return true;
+      err = reason;
+      return false;
+    }
+    return merge(batch.primitives, batch.labels, hybrid_kind::shape, audit.panel_added);
+  }
+
+  // Collect each family against the same paid supports and dual. In
+  // diagnostic mode keep duplicate offers through row reconstruction.
+  // Attribution, including any tie, is then independent of merge order.
+  // The checked first fit was already saved. None of these trial slates
+  // can be promoted or persisted as the production bank.
+  bool attribute(const claim& old, hybrid_bank& bank, const hybrid_repack& opt) noexcept {
+    auto& run = *job.automatic;
+    const auto n = rows.primitives.size(), cuts = rows.cuts.size(), pass = start_pass;
+    using gen = attribution_generator;
+    attribution_range ranges[size_t(gen::count)]{};
+    size_t count{};
+    wide_recipe pairs{memory}, direct{memory}, extensions{memory}, targeted{memory}, imported{memory};
+    wedge_report wedges_report{};
+    growth_report direct_report{}, growth{};
+    constexpr uint64_t widths[]{16, 6, 12, 9, 13, 20, 32};
+    if (!discover_wedges(input, opt.dual.data(), opt.dual.size(), rows, weights, pass, 150000, 384,
+                         memory, work, pairs, wedges_report, err) ||
+        !exchange_growth(input, opt.dual.data(), opt.dual.size(), rows, job.exchange_scans, 2048,
+                         memory, work, direct, direct_report, err, 256,
+                         {256, pass + 1, 1536, &weights, true, 1024, 24, 36'000'000}) ||
+        !discover_growth(input, opt.dual.data(), opt.dual.size(), job.growth_scans, widths[pass % 7],
+                         192, pass + 1, memory, work, extensions, growth, err, true) ||
+        !focus(opt, pass, targeted) || !transfer(old, opt, imported)) return false;
+    // The network generator appends in place. All other generators have
+    // already finished and have yet to append a single row.
+    if (!price_networks(opt, pass)) return false;
+    size_t last = rows.primitives.size();
+    ranges[count++] = {n, last, gen::network};
+    const auto append_family = [&](const wide_recipe& batch, gen family) noexcept {
+      const auto first = rows.primitives.size();
+      if (!work.take(batch.primitives.size() + batch.labels.size())) return false;
+      for (auto p : batch.primitives) {
+        if (!is_projection(p.kind)) continue;
+        if (p.first > batch.labels.size() || p.count > batch.labels.size() - p.first)
+          return fail(err, errc::invalid_graph, p.first, "invalid projection nomination");
+        const auto offset = p.first;
+        p.first = rows.labels.size();
+        for (size_t j = 0; j < p.count; ++j)
+          if (!rows.labels.push(batch.labels[offset + j], err)) return false;
+        if (!rows.primitives.push(p, err)) return false;
+      }
+      ranges[count++] = {first, rows.primitives.size(), family};
+      return true;
+    };
+    if (!append_family(pairs, gen::wedges) || !append_family(direct, gen::exchange) ||
+        !append_family(extensions, gen::growth) || !append_family(targeted, gen::targeted) ||
+        (run.options.donor && !append_family(imported, gen::transfer)) ||
+        !shift(rows.selection, last, rows.primitives.size() - last, work, err) ||
+        !extend_bank(bank, n)) return false;
+    return attribute_projections(bank, rows.primitives.size(), n, cuts, opt,
+        {rows.selection.data(), rows.selection.size()}, carry, keep, ranges, count, 4096,
+        work.limit - work.used, run.details.attribution, memory, work, err);
+  }
+
+  bool automatic_round(const claim& old, hybrid_bank& bank, const hybrid_repack& opt, uint64_t pass,
                        uint64_t stale) noexcept {
     // All generators see the same fit. Materialize new cuts on the old
     // primitives before any primitive insertion changes the cut ordinals.
@@ -945,6 +1086,19 @@ struct search {
     if (broad && !structural && (full || stale || pass % 2 == 0) && !price_networks(opt, pass))
       return false;
     if (broad && !structural && (full || pass % 3 == 1) && !wedges(opt, pass)) return false;
+    auto& run = *job.automatic;
+    if (run.options.donor && pass == start_pass) {
+      wide_recipe batch{memory};
+      if (!transfer(old, opt, batch) ||
+          !merge(batch.primitives, batch.labels, hybrid_kind::diversity, run.details.donor_added, true) ||
+          !merge(batch.primitives, batch.labels, hybrid_kind::shape, run.details.donor_added)) return false;
+    }
+    if (run.options.targeted && broad) {
+      wide_recipe batch{memory};
+      if (!focus(opt, pass, batch) ||
+          !merge(batch.primitives, batch.labels, hybrid_kind::diversity, run.details.focus_added, true) ||
+          !panels(opt, pass)) return false;
+    }
     if (incidence) {
       const auto wave = pass / 4;
       job.tips = 4 + wave % 4;
@@ -1015,7 +1169,31 @@ struct search {
       // Leave part of the enclosing lease for the complete preorder prefix.
       report.deadline_ns = work.deadline_ns ? work.deadline_ns - (work.deadline_ns - began) / 12 : 0;
       report.seed = broad ? &carry : nullptr;
-      const bool ok = branch_hybrid(proof, old, rows, bank, lower, memory, work, report, err);
+      // Checkpoint flags guide scheduling only. A compact search excludes
+      // a relaxation of the full bank, so only a completed proof can raise
+      // the bound. Check every surviving point against omitted rows.
+      const auto policy = run.options.branch_bank;
+      const auto saturated = saturated_branch_checkpoint(prior_branch);
+      const auto was_compact = compact_branch_checkpoint(prior_branch);
+      const bool use_compact = !run.interrupted_round &&
+          (policy == branch_bank_policy::compact ||
+           (policy == branch_bank_policy::adaptive && (was_compact != saturated)));
+      report.compact = use_compact;
+      auto& details = run.details;
+      details.adaptive_switch |= policy == branch_bank_policy::adaptive && saturated && !run.interrupted_round;
+      details.compact_branch |= use_compact;
+      branch_bank_report subset{};
+      const bool ok = use_compact
+          ? compact_branch_hybrid(proof, old, rows, bank, weights.rows.size(), opt, lower,
+                                  input.sites <= 32 && bank.rows.size() <= 2048 ? bank.rows.size() : 128,
+                                  memory, work, report, subset, err)
+          : branch_hybrid(proof, old, rows, bank, lower, memory, work, report, err);
+      details.branch_rows = use_compact ? subset.rows : bank.rows.size();
+      details.branch_neighbors += subset.neighbors;
+      details.branch_dependencies += subset.dependencies;
+      details.branch_recalled += subset.recalled;
+      details.branch_violations += subset.violated;
+      details.branch_repairs += subset.repairs;
       const auto ended = clock_ns();
       if (ended > began) run.branch_ns += ended - began;
       run.seeded += report.seeded;
@@ -1092,7 +1270,7 @@ struct search {
     work.limit -= run.reserved_work;
     work.deadline_ns -= run.reserved_ns;
     const auto execute = [&]() noexcept {
-      if (!work.take(0) || !automatic_round(bank, opt, pass, stale)) return false;
+      if (!work.take(0) || !automatic_round(old, bank, opt, pass, stale)) return false;
       if (n == rows.primitives.size() && cuts == rows.cuts.size()) return true;
       if (!extend_bank(bank, n)) return false;
       opt = hybrid_repack{memory};
@@ -1176,6 +1354,7 @@ struct search {
     if (!refit(bank, opt) || !remember(proof, old) ||
         (points.count && !points.filter(bank, job, true, work, err))) return false;
     if (!snapshot(old, bank, start_pass, stale_start)) return false;
+    if (run.options.attribute) return attribute(old, bank, opt);
     const auto available = work.limit - work.used;
     // Dense large panels benefit primarily from projection growth. Put a
     // protected lease around the smaller integer relaxations, especially
@@ -1195,6 +1374,10 @@ struct search {
     run.reserved_ns = work.deadline_ns ? share(work.deadline_ns - now) : 0;
     const auto reserve = run.branch_percent ? run.reserved_work : automatic ? available / (structural ? 12 : 6) : 0;
     job.separate_projections = deep ? 384 : 96;
+    // A branch-only lease can produce a surviving integer point before
+    // automatic_round has selected a width. Seed the first repair with
+    // the same width as the first regular pricing round.
+    job.growth_width = broad ? 16 : 32;
     job.growth_limit = broad ? (deep ? 192 : 96) : (deep ? 384 : 128);
     if (broad && !structural && deep) {
       job.network_width = 16;
@@ -1235,8 +1418,8 @@ struct search {
     // A rolled-back fit discarded numerical hints. Keep the last complete
     // snapshot unless the integer pass actually extended its search.
     if (run.interrupted_round && run.checkpointed && !run.survivors && !run.branch.proved &&
-        !run.branch.ignored_history &&
-        run.branch.checkpoint.size() <= prior_branch.size()) return true;
+        !run.branch.ignored_history && !run.branch.checkpoint_advanced &&
+        !run.branch.checkpoint_saturated) return true;
     return snapshot(old, bank, start_pass + run.passes + run.survivors, stale);
   }
 

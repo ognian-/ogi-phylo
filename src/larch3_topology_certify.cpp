@@ -135,11 +135,11 @@ struct certification_run {
 
   bool multiblock(const buffer<topology_projected_block>& supplied, const uint64_t* scores,
                   topology_incumbent_kind witness, topology_width_candidates* widths,
-                  bool structure_first = false) noexcept {
+                  topology_starter starter = topology_starter::classic) noexcept {
     const auto complete = prove_topology_multiblock(input, report.bracket.distinct_floor, supplied, scores, witness,
                                                     memory, work, proof.multiblock, report.multiblock, err, widths,
                                                     proof.combined && proof.combined->method == lower_method::witness_blocks,
-                                                    structure_first);
+                                                    starter);
     if (report.multiblock.available && !seal_lower(report.multiblock.lower)) return false;
     return complete;
   }
@@ -642,8 +642,10 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
     return bracket.active_sites <= (memory.limit() - memory.current()) /
         (8 * 2 * topology_projected_block::capacity * sizeof(topology_projected_block));
   };
-  const bool structure_first = automatic && !report.plan_available && !combined->grammar &&
-      topology_structure_starter(bracket.leaves, bracket.active_sites, work.limit) && width_storage_available();
+  const auto starter = resolve_topology_starter(proof.starter,
+      automatic && !report.plan_available && !combined->grammar &&
+      topology_structure_starter(bracket.leaves, bracket.active_sites, work.limit) && width_storage_available());
+  const bool structure_first = starter != topology_starter::classic;
   const auto capped = [&](uint64_t allowance, uint64_t ceiling) noexcept {
     return structure_first && allowance > ceiling ? ceiling : allowance;
   };
@@ -754,7 +756,7 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
                        capped(run.share(projection_first ? 30 : combined ? 5 : 3), 600'000'000), [&]() noexcept {
           buffer<topology_projected_block> empty{memory, true};
           return run.multiblock(combined ? empty : plan.count_blocks, scores.data(), score_witness,
-                                compare_widths ? &widths : nullptr, structure_first);
+                                compare_widths ? &widths : nullptr, starter);
         })) return finish(false);
     if (bracket.globally_optimal) return finish_optimum();
     if (count_only) {

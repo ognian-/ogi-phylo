@@ -133,6 +133,22 @@ if(amount GREATER 300000000 OR NOT cap EQUAL 60000000 OR NOT elapsed_cap EQUAL 1
   message(FATAL_ERROR "Starter or work cap incorrect")
 endif()
 call(0 verify --certificate reserved)
+
+# With the entire post-fit budget reserved, the first integer survivor
+# must trigger growth before any normal pricing pass has chosen a width.
+# A failed repair can still return a verified starter and exit code 3.
+execute_process(COMMAND "${LARCH3}" certify --source star.pb --out branch-only
+  --branch-percent 100 --work 300000000 --seconds 45 WORKING_DIRECTORY "${TEST_DIR}"
+  RESULT_VARIABLE rc OUTPUT_VARIABLE repair TIMEOUT 60)
+foreach(key status passes survivors growth_starts solves)
+  string(JSON ${key} GET "${repair}" discovery ${key})
+endforeach()
+string(JSON verified GET "${repair}" verified)
+if(NOT rc EQUAL 3 OR NOT verified OR status STREQUAL "failed" OR NOT passes EQUAL 0
+   OR survivors LESS 1 OR growth_starts LESS 1 OR solves LESS 2)
+  message(FATAL_ERROR "Expected survivor repair before the first pricing pass\n${repair}")
+endif()
+
 execute_process(COMMAND "${LARCH3}" certify --source star.pb --out relaxed --branch-percent 0
   --work 300000000 --seconds 45 WORKING_DIRECTORY "${TEST_DIR}"
   RESULT_VARIABLE rc OUTPUT_VARIABLE relaxed TIMEOUT 60)
@@ -149,3 +165,56 @@ call(2 certify --source star.pb --out bad --branch-percent 0 --branch-percent 10
 call(2 certify --source star.pb --out bad --no-improve --branch-percent 25)
 call(2 certify --resume certificate --out bad --starter-work 5000)
 call(2 verify --certificate reserved --branch-percent 50)
+
+# Compact branching must emit an ordinary, independently replayable v6
+# receipt. The replay input carries no subset or discovery information.
+call(3 certify --source star.pb --out compact --starter classic --branch-bank compact
+     --work 300000000 --seconds 45)
+string(JSON policy GET "${report}" starter_policy)
+string(JSON compact GET "${report}" discovery branch_compact)
+string(JSON n GET "${report}" discovery branch_rows)
+if(NOT policy STREQUAL "classic" OR NOT compact OR n LESS 1)
+  message(FATAL_ERROR "Compact search not exercised\n${report}")
+endif()
+call(0 verify --source compact/source.pb --proof compact/proof.txt)
+foreach(variant early challenger)
+  call(3 certify --source star.pb --out ${variant} --starter ${variant} --branch-bank full
+       --work 300000000 --seconds 45)
+  string(JSON name GET "${report}" starter_policy)
+  if(NOT name STREQUAL variant)
+    message(FATAL_ERROR "Requested starter was lost")
+  endif()
+endforeach()
+
+# Diagnostics require their own report. The operator cannot earn or
+# serialize a production bound by emitting a counterfactual charge.
+execute_process(COMMAND "${LARCH3}" certify --resume relaxed --donor early --attribute
+  --out diagnostic --work 600000000 --seconds 45 WORKING_DIRECTORY "${TEST_DIR}"
+  RESULT_VARIABLE rc OUTPUT_VARIABLE audit TIMEOUT 60)
+if(NOT rc EQUAL 3)
+  message(FATAL_ERROR "Attribution failed\n${audit}")
+endif()
+string(JSON status GET "${audit}" discovery donor_status)
+string(JSON compared GET "${audit}" attribution complete)
+string(JSON branched GET "${audit}" discovery branch_work)
+string(JSON bound GET "${audit}" lower_bound)
+if(NOT status STREQUAL "priced" OR NOT compared OR branched OR bound GREATER 61)
+  message(FATAL_ERROR "Unexpected diagnostic\n${audit}")
+endif()
+execute_process(COMMAND "${LARCH3}" verify --certificate diagnostic
+  WORKING_DIRECTORY "${TEST_DIR}" RESULT_VARIABLE rc OUTPUT_VARIABLE checked TIMEOUT 60)
+string(JSON check_bound GET "${checked}" lower_bound)
+if(NOT rc EQUAL 0 OR NOT check_bound EQUAL bound)
+  message(FATAL_ERROR "Diagnostic changed the verified receipt")
+endif()
+call(2 certify --resume certificate --out bad --starter early)
+call(2 certify --source star.pb --out bad --starter bogus)
+call(2 certify --source star.pb --out bad --starter classic --starter early)
+call(2 certify --source star.pb --out bad --donor reserved)
+call(2 certify --resume certificate --out bad --donor missing)
+call(2 certify --resume certificate --out bad --branch-percent 100 --donor relaxed)
+call(2 certify --resume certificate --out bad --branch-bank compact --branch-percent 0)
+call(2 certify --resume certificate --out bad --attribute --branch-bank compact)
+call(2 certify --source star.pb --out bad --targeted --targeted)
+call(2 certify --source star.pb --out bad --targeted --no-improve)
+call(2 verify --certificate certificate --attribute)

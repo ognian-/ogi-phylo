@@ -1,6 +1,8 @@
 #pragma once
 
 #include "topology_certify_verify.hpp"
+#include "topology_certify_campaign.hpp"
+#include <larch3/topology_certify.hpp>
 #include <ogi/io/byte_sink.hpp>
 
 namespace matsen::larch3 {
@@ -20,6 +22,7 @@ struct certificate_improvement_report {
   bool branch_timeout{}, interrupted_round{};
   uint64_t wedges{}, wedge_checks{};
   uint64_t pack_n{}, pack_d{}, pack_extra{};
+  topology_receipt_detail::campaign_report details{};
 };
 
 struct certificate_options {
@@ -34,6 +37,8 @@ struct certificate_options {
   const char *prior_state{}, *next_state{};
   // Only for the autonomous producer. UINT64_MAX selects the adaptive share.
   uint64_t starter_work{}, starter_seconds{}, branch_percent{UINT64_MAX};
+  topology_starter starter{topology_starter::automatic};
+  topology_receipt_detail::campaign_options campaign{};
 };
 
 struct certificate_result {
@@ -42,6 +47,7 @@ struct certificate_result {
   char source_sha256[65]{}, proof_sha256[65]{}, witness_sha256[65]{}, plan_sha256[65]{};
   uint64_t improvement_work{}, verify_work{}, elapsed_ns{};
   uint64_t starter_limit{}, starter_time_ns{}, starter_lower{}, starter_blocks{}, starter_structure{};
+  topology_starter starter{topology_starter::automatic};
   bool improved{};
   const char* improvement_status{"skipped"};
   certificate_improvement_report discovery{};

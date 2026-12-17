@@ -196,7 +196,7 @@ bool prove_topology_multiblock(topology_bound_input input, uint64_t singleton_fl
                               topology_incumbent_kind witness, memory_budget& memory, topology_bound_meter& work,
                               topology_multiblock_certificate& proof, topology_multiblock_report& report,
                               error& err, topology_width_candidates* widths, bool seal_prefix,
-                              bool structure_first) noexcept {
+                              topology_starter starter) noexcept {
   report = {};
   if (widths) *widths = topology_width_candidates{};
   report.witness = witness;
@@ -204,8 +204,17 @@ bool prove_topology_multiblock(topology_bound_input input, uint64_t singleton_fl
   // The counted and metric objectives need not rank the same seed first.
   // Cover two support widths and their second starts before the shuffled
   // and witness starts. The schedule depends on the work cap, never time.
-  constexpr uint64_t starters[]{5, 0, 15, 10, 9, 4};
-  constexpr auto starter_count = sizeof(starters) / sizeof(*starters);
+  constexpr uint64_t early[]{5, 0, 15, 10, 9, 4};
+  // The challenger draws disjoint seed streams for widths 32 and 12.
+  // Narrow the second pair's shortlists to diversify greedy choices.
+  // Then try shuffled width 20 and a width-24 projection concentrating
+  // solely on witness excess when those per-site scores are available.
+  constexpr uint64_t alternate[]{25, 20, 35, 30, 27, 24};
+  static_assert(sizeof(early) == sizeof(alternate));
+  constexpr auto starter_count = sizeof(early) / sizeof(*early);
+  const bool challenger = starter == topology_starter::challenger;
+  const bool structure_first = challenger || starter == topology_starter::early;
+  const auto* starters = challenger ? alternate : early;
   const auto trials = !supplied.empty() ? 1u : structure_first ? starter_count
                     : input.leaves <= 1024 ? (input.sites <= 1024 ? 64u : 16u)
                     : input.leaves <= 4096 ? 4u : 1u;
@@ -216,9 +225,13 @@ bool prove_topology_multiblock(topology_bound_input input, uint64_t singleton_fl
     // early rounds on alternative widths. Keep the same full portfolio.
     const auto schedule = structure_first ? starters[i]
                           : trials > 10 && i ? (i == 1 ? 10 : i <= 10 ? i - 1 : i) : i;
-    if (supplied.empty() && !propose_topology_blocks(input, schedule, scores, memory, work, proposed, err)) {
-      finished = false;
-      break;
+    if (supplied.empty()) {
+      const auto shortlist = challenger && i >= 2 ? size_t{256} : size_t{0};
+      const bool excess = challenger && scores && i + 1 == starter_count;
+      finished = excess ? propose_excess_blocks(input, scores, shortlist, topology_block_schedule_width(schedule),
+                                                 memory, work, proposed, err)
+                        : propose_topology_blocks(input, schedule, scores, memory, work, proposed, err, shortlist);
+      if (!finished) break;
     }
     topology_multiblock_report candidate{};
     topology_multiblock_certificate receipt{memory};

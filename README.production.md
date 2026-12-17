@@ -155,6 +155,37 @@ guaranteed for a small budget. Omit these flags with `--resume` or `--plan`.
 The summary reports the checked starting bound in `starter_lower` and
 the allocations in `starter_work_limit` and `starter_time_ns`.
 
+Use `--starter classic|early|challenger` to compare partitions on the
+same fresh input. Classic runs the original schedule. Early reserves
+work for an initial structural partition. Challenger varies the seeds,
+shortlists and witness scoring in that schedule. The automatic choice
+is early for 128 to 1,024 leaves, at least 1,536 active sites, at least
+2 billion starter work units and enough memory for the width comparison.
+Outside that range both short schedules fall back to classic.
+`starter_policy` records the request, or `automatic`, `plan` or `resume`.
+
+On resume, use `--donor OTHER_DIR` to try supports from another partition
+on the same observations and reference. The first pricing round reads
+only `OTHER_DIR/proof.txt` (up to 64 MiB), checks the frame and identity,
+and recomputes proposed projections and tip costs on the current input.
+The recipient keeps its own proof, partition, prices and restart data.
+Inspect `discovery.donor_status` (`unused`, `rejected`, `limited`, `partial`
+or `priced`), `donor_added` and `donor_work`. Donor proposals may be
+skipped or redundant. Allow at least one pricing round for this option.
+
+With `--targeted`, broad searches also explore the neighborhoods of
+paid projections at widths four, six and nine and try additional panels
+of five to seven tips. The `focus_*` and `panel_*` counters report the
+work and additions. For a diagnostic run, `--attribute` stops after
+the first fit and a comparison of projection generators at its prices.
+This comparison includes targeted projections and any requested donor.
+It holds the active bank fixed, counts shared offers and refits with all
+new projections and with each family omitted. New tip panels and cuts
+are outside this comparison. Check `attribution.complete` and each fit's
+`converged` and `limited` flags before comparing charges. Each fit has
+a limit of 4,096 pivots and a share of the remaining work. Only the
+ordinary verified result counts toward the bound.
+
 With discovery enabled, `--branch-percent N` reserves a percentage of the
 work and time remaining after the first fit for integer separation and
 checkpointing. Set it to 0 to disable branching, or 100 to go directly
@@ -165,6 +196,21 @@ panels may try branching with the resources left over. A reported
 `branch_ns` and `branch_timeout` for actual use. A limit reached while
 restoring the bank or making the first fit can prevent branching entirely.
 These controls keep the overall work and time limits in force.
+
+The default integer search starts with the full bank. Once an unfinished
+branch log fills its 8 MiB allowance, the next search with a completed
+fit switches between full and compact banks. Select `--branch-bank full`
+or `--branch-bank compact` to fix the strategy. Compact search retains
+paid rows, basis rows, nearby constraints and their dependencies. It can
+keep every row on small inputs. Surviving assignments must satisfy the
+omitted constraints too. Violations trigger a repair. A compact checkpoint
+can remember the enlarged set of rows. On resume, `branch_recalled`
+counts rows recovered in addition to the mandatory selection.
+The verifier checks
+the final proof in the ordinary certificate format. Inspect
+`checkpoint_nodes`, `checkpoint_bytes`, `checkpoint_advanced`,
+`checkpoint_saturated`, `branch_switched` and `branch_repairs` for progress.
+The compressed log can resume an older uncompressed log.
 
 For an open solution, use the directory named by `lower_owner` under the
 solution as the first certificate to continue. Supply the newest directory

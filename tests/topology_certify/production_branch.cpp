@@ -163,6 +163,8 @@ void continuation() {
     CHECK(branch_boxes(bank, {}, 10, memory, work, plan, report, err));
     CHECK(report.work == work.used && !report.ignored_history && !report.survived);
     CHECK(report.nodes == 1 && report.reused_leaves + report.reused_splits == count);
+    CHECK(report.checkpoint_nodes == count + 1 && report.checkpoint_advanced == 1);
+    CHECK(report.checkpoint_bytes == report.checkpoint.size() && !report.checkpoint_truncated);
     CHECK(++count < 128 && !report.prior && !report.prior_size);
     if (report.proved) break;
     CHECK(report.limited && !report.lower && !report.checkpoint.empty());
@@ -181,14 +183,14 @@ void continuation() {
 void reserved_time() {
   memory_budget memory;
   hybrid_bank bank{memory};
-  triangles(bank, 5);
+  triangles(bank, 6);
   split_plan plan{memory};
   branch_report r{memory};
   topology_bound_meter work{full};
   error err{};
-  r.nodes_limit = 20;
+  r.nodes_limit = 45;
   r.save_checkpoint = true;
-  CHECK(branch_boxes(bank, {}, 14, memory, work, plan, r, err));
+  CHECK(branch_boxes(bank, {}, 16, memory, work, plan, r, err));
   CHECK(r.limited && !r.proved && !r.checkpoint.empty());
   const auto* original = r.checkpoint.data();
   const auto bytes = r.checkpoint.size();
@@ -198,7 +200,7 @@ void reserved_time() {
   r.deadline_ns = 1;
   r.prior = original;
   r.prior_size = bytes;
-  CHECK(branch_boxes(bank, {}, 14, memory, work, plan, r, err));
+  CHECK(branch_boxes(bank, {}, 16, memory, work, plan, r, err));
   CHECK(r.timed_out && r.limited && !r.proved && !r.lower && !r.survived && !r.nodes);
   CHECK(plan.nodes.empty() && r.candidate.empty() && !r.work && work.take(0));
   CHECK(r.checkpoint.data() == original && r.checkpoint.size() == bytes);
@@ -207,29 +209,29 @@ void reserved_time() {
   r.prior = original;
   r.prior_size = bytes;
   r.deadline_ns = 0;
-  r.work_limit = 4000;
-  CHECK(branch_boxes(bank, {}, 14, memory, work, plan, r, err));
+  r.work_limit = 5000;
+  CHECK(branch_boxes(bank, {}, 16, memory, work, plan, r, err));
   CHECK(r.limited && !r.timed_out && !r.proved && !r.lower && !r.nodes);
-  CHECK(r.reused_splits && r.reused_splits + r.reused_leaves < 20 && r.work <= r.work_limit && work.take(0));
+  CHECK(r.reused_splits && r.reused_splits + r.reused_leaves < 45 && r.work <= r.work_limit && work.take(0));
   CHECK(r.checkpoint.data() == original && r.checkpoint.size() == bytes);
   branch_report borrowed{memory};
   borrowed.save_checkpoint = true;
   borrowed.prior = original;
   borrowed.prior_size = bytes;
   borrowed.work_limit = r.work_limit;
-  CHECK(branch_boxes(bank, {}, 14, memory, work, plan, borrowed, err));
+  CHECK(branch_boxes(bank, {}, 16, memory, work, plan, borrowed, err));
   CHECK(borrowed.limited && borrowed.checkpoint.empty() && borrowed.reused_splits);
   r.prior = original;
   r.prior_size = bytes;
   r.work_limit = full;
   r.deadline_ns = UINT64_MAX - 1;
   r.nodes_limit = 127;
-  CHECK(branch_boxes(bank, {}, 14, memory, work, plan, r, err));
-  CHECK(r.proved && !r.limited && !r.timed_out && r.reused_splits + r.reused_leaves == 20);
+  CHECK(branch_boxes(bank, {}, 16, memory, work, plan, r, err));
+  CHECK(r.proved && !r.limited && !r.timed_out && r.reused_splits + r.reused_leaves == 45);
   // The enclosing deadline always wins when both have elapsed.
   work.deadline_ns = 1;
   r.deadline_ns = 2;
-  CHECK(!branch_boxes(bank, {}, 14, memory, work, plan, r, err));
+  CHECK(!branch_boxes(bank, {}, 16, memory, work, plan, r, err));
   CHECK(work.stop == topology_bound_stop::deadline && !r.timed_out && !r.proved);
 }
 
@@ -321,6 +323,100 @@ void shifted_cuts() {
   CHECK(next == plan.nodes.size());
 }
 
+// Reproduce a legacy fixed-width prefix independently of the new writer.
+buffer<uint8_t> legacy(const buffer<uint8_t>& header, const split_plan& plan, size_t count,
+                       memory_budget& memory) {
+  buffer<uint8_t> out{memory, true};
+  error err{};
+  CHECK(header.size() >= 89 && count <= plan.nodes.size() && out.resize(88, err));
+  __builtin_memcpy(out.data(), header.data(), out.size());
+  out[7] = '1';
+  auto word = [&](uint64_t value) {
+    for (unsigned j = 0; j < 8; ++j) CHECK(out.push(uint8_t(value >> (j * 8)), err));
+  };
+  for (size_t i = 0; i < count; ++i) {
+    const auto& node = plan.nodes[i];
+    word(node.count ? 0 : node.column + 1);
+    word(node.count ? node.count : node.cut);
+    for (size_t j = 0; j < node.count; ++j) {
+      const auto& term = plan.terms[node.first + j];
+      word(term.row);
+      word(term.multiplier);
+    }
+  }
+  CHECK(!compact_branch_checkpoint(out) && !saturated_branch_checkpoint(out));
+  return out;
+}
+
+void codec() {
+  memory_budget memory;
+  hybrid_bank bank{memory};
+  triangles(bank, 3);
+  split_plan plan{memory};
+  topology_bound_meter work{full};
+  error err{};
+  branch_report r{memory};
+  r.save_checkpoint = true;
+  auto run = [&] {
+    CHECK(branch_boxes(bank, {}, 10, memory, work, plan, r, err));
+    CHECK(work.stop == topology_bound_stop::none && err.code == errc::none);
+  };
+  run();
+  CHECK(r.proved && r.checkpoint_leaves == r.leaves);
+  CHECK(!__builtin_memcmp(r.checkpoint.data(), "L3BOX002", 8));
+  CHECK(!compact_branch_checkpoint(r.checkpoint) && !saturated_branch_checkpoint(r.checkpoint));
+  auto old = legacy(r.checkpoint, plan, 4, memory);
+  r.prior = old.data();
+  r.prior_size = old.size();
+  r.nodes_limit = 1;
+  run();
+  CHECK(r.limited && !r.proved && !r.ignored_history && r.reused_leaves && r.reused_splits);
+  CHECK(r.checkpoint_nodes == 5 && r.checkpoint_advanced == 1 && r.checkpoint_bytes < old.size());
+  CHECK(r.checkpoint_bytes == r.checkpoint.size() && !r.checkpoint_truncated);
+  // The next node cannot fit. Even equal progress must retain the
+  // explicit saturation tag. No fragment of that record may escape.
+  r.checkpoint_limit = r.checkpoint.size();
+  r.prior = r.checkpoint.data();
+  r.prior_size = r.checkpoint.size();
+  r.compact = true;
+  run();
+  CHECK(r.limited && !r.proved && !r.checkpoint_advanced && r.checkpoint_nodes == 5);
+  CHECK(r.checkpoint_saturated && r.checkpoint_truncated && r.checkpoint.size() == r.checkpoint_limit);
+  CHECK(compact_branch_checkpoint(r.checkpoint) && saturated_branch_checkpoint(r.checkpoint));
+  r.checkpoint_limit = SIZE_MAX;
+  r.prior = r.checkpoint.data();
+  r.prior_size = r.checkpoint.size();
+  r.nodes_limit = 127;
+  run();
+  CHECK(r.proved && !r.ignored_history && r.reused_leaves + r.reused_splits == 5);
+  CHECK(!r.checkpoint_truncated && !r.checkpoint_saturated && r.checkpoint_advanced);
+  CHECK(compact_branch_checkpoint(r.checkpoint) && !saturated_branch_checkpoint(r.checkpoint));
+  // Invalid, overflowed, unterminated and non-canonical varints must
+  // not grant a leaf or split. The valid header keeps the bank pin.
+  auto malformed = [&](const uint8_t* payload, size_t n, bool split) {
+    buffer<uint8_t> data{memory, true};
+    CHECK(data.resize(89 + n, err));
+    __builtin_memcpy(data.data(), r.checkpoint.data(), 89);
+    __builtin_memcpy(data.data() + 89, payload, n);
+    r.prior = data.data();
+    r.prior_size = data.size();
+    run();
+    CHECK(r.proved && r.ignored_history && !r.reused_leaves && r.reused_splits == uint64_t(split));
+  };
+  const uint8_t overlong[]{0x81, 0, 0}, unfinished[]{0x81},
+      overflow[]{255, 255, 255, 255, 255, 255, 255, 255, 255, 2, 0};
+  const uint8_t bad_gap[]{1, 0, 0, 2, 8, 1, 0, 1}, zero[]{1, 0, 0, 1, 0, 0}, fake[]{1, 0, 0, 1, 0, 1};
+  malformed(overlong, sizeof(overlong), false);
+  malformed(unfinished, sizeof(unfinished), false);
+  malformed(overflow, sizeof(overflow), false);
+  malformed(bad_gap, sizeof(bad_gap), true);
+  malformed(zero, sizeof(zero), true);
+  malformed(fake, sizeof(fake), true);
+  r.checkpoint_limit = 89;
+  run();
+  CHECK(r.checkpoint_saturated && r.checkpoint_truncated && !r.checkpoint_nodes && r.checkpoint.empty());
+}
+
 void untrusted() {
   memory_budget memory;
   hybrid_bank bank{memory};
@@ -333,7 +429,9 @@ void untrusted() {
   error err{};
   CHECK(branch_boxes(bank, {}, 8, memory, work, plan, seed, err));
   CHECK(seed.limited && seed.leaves == 1 && !seed.proved);
-  auto& bytes = seed.checkpoint;
+  branch_report complete{memory};
+  CHECK(branch_boxes(bank, {}, 8, memory, work, plan, complete, err));
+  auto bytes = legacy(seed.checkpoint, plan, 2, memory);
   branch_report clipped{memory};
   clipped.save_checkpoint = true;
   clipped.work_limit = seed.work + 1;
@@ -569,6 +667,7 @@ int main() {
   reserved_time();
   basis_transfer();
   shifted_cuts();
+  codec();
   untrusted();
   graph_oracle();
   encode(false);

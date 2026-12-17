@@ -1,0 +1,569 @@
+#include "topology_certify_branch_bank.hpp"
+
+#include <ogi/fallible_sort_u64.hpp>
+
+namespace matsen::larch3::topology_receipt_detail {
+namespace {
+
+// Advisory ordering only. Prefer violated rows, then binding rows which
+// see a fractional coordinate. Use the strongest such term as the anchor.
+struct bid {
+  double gap{}, fraction{};
+  size_t anchor{};
+  unsigned tier{};
+};
+
+struct ranking {
+  topology_bound_meter& work;
+  buffer<bid> bids;
+  static bool compare(void* raw, uint64_t i, uint64_t j, int& cmp) noexcept {
+    auto& self = *static_cast<ranking*>(raw);
+    if (!self.work.take()) return false;
+    const auto& a = self.bids[i];
+    const auto& b = self.bids[j];
+    if (a.tier != b.tier) cmp = a.tier > b.tier ? -1 : 1;
+    else if (a.gap != b.gap) cmp = a.gap > b.gap ? -1 : 1;
+    else if (a.fraction != b.fraction) cmp = a.fraction > b.fraction ? -1 : 1;
+    else cmp = i < j ? -1 : int(i != j);
+    return true;
+  }
+  static bool swap(void* raw, ogi::u64_sort_swap_kind) noexcept {
+    return static_cast<ranking*>(raw)->work.take();
+  }
+};
+
+struct subset {
+  const hybrid_bank& full;
+  const wide_recipe& recipe;
+  size_t weights;
+  const hybrid_carry* seed;
+  memory_budget& memory;
+  topology_bound_meter& work;
+  error& err;
+  size_t n{recipe.primitives.size()};
+  // Zero for an omitted row. Positive marks become 1 + compact ordinal
+  // on materialization. Refinement only sets additional positive marks.
+  buffer<size_t> map{memory, true};
+
+  bool compatible() const noexcept {
+    if (!seed || seed->owner != &full || seed->sites != full.sites || seed->columns != full.columns ||
+        seed->rows != full.rows.size() || seed->primitives != n || seed->active.empty() ||
+        seed->active.size() > seed->stride || seed->stride > hybrid_carry::max_active ||
+        seed->stride > full.columns) return false;
+    for (const auto& k : seed->active)
+      if (k.column >= full.columns || (k.row >= seed->rows && k.row - seed->rows >= full.columns))
+        return false;
+    constexpr auto page = hybrid_carry::page_rows;
+    for (size_t j = 0; j < seed->active.size(); j += page) {
+      const auto left = seed->active.size() - j;
+      if (seed->inverse[j / page].size() != (left < page ? left : page) * seed->stride) return false;
+    }
+    return true;
+  }
+
+  bool prepare(const hybrid_repack& fit, size_t extra, uint64_t& neighbors) noexcept {
+    const auto total = full.rows.size();
+    if (!full.sites || full.sites > full.columns || n > total || recipe.cuts.size() != total - n ||
+        total > SIZE_MAX - full.columns || recipe.selection.size() > total)
+      return fail(err, errc::malformed, total, "invalid split subset dimensions");
+    if (!work.take(total) || !map.resize(total, err) || !work.take(recipe.selection.size())) return false;
+    for (const auto& p : recipe.selection) {
+      if (p.row >= total || map[p.row] || !p.weight.numerator || !p.weight.denominator)
+        return fail(err, errc::malformed, p.row, "invalid split subset selection");
+      map[p.row] = 1;
+    }
+    if (seed && !work.take(2 * seed->active.size())) return false;
+    if (!compatible()) seed = nullptr;
+    if (seed)
+      for (const auto& k : seed->active)
+        if (k.row < total) map[k.row] = 1;
+
+    // Interrupted discovery may have restored the checked packing without
+    // restoring numerical prices. Use the mandatory support alone then.
+    const bool retain_all = extra >= total;
+    const bool price = !retain_all && extra && fit.dual.size() == full.columns;
+    ranking order{work, buffer<bid>{memory, true}};
+    buffer<uint64_t> ids{memory, true};
+    if (price && (!work.take(total) || !order.bids.resize(total, err) || !ids.reserve(total, err)))
+      return false;
+    for (size_t i = 0; i < total; ++i) {
+      const auto& r = full.rows[i];
+      if (retain_all && !map[i]) {
+        map[i] = 1;
+        ++neighbors;
+      }
+      if (!r.divisor || r.first > full.coefficients.size() || r.count > full.coefficients.size() - r.first)
+        return fail(err, errc::malformed, i, "invalid split subset coefficients");
+      if (!work.take(r.count + 1)) return false;
+      double gap = double(r.rhs), scale = 1, signal{};
+      size_t anchor{};
+      for (size_t j = 0; j < r.count; ++j) {
+        const auto a = full.coefficients[r.first + j];
+        if (a.column >= full.columns) return fail(err, errc::malformed, i, "invalid split subset column");
+        if (!price || map[i]) continue;
+        const double x = fit.dual[a.column], weight = __builtin_fabs(double(a.value));
+        gap -= double(a.value) * x;
+        if (scale < weight) scale = weight;
+        const double part = x > 0 && x < 0x1p52 ? x - double(uint64_t(x)) : 0;
+        const double strength = (part > .5 ? 1 - part : part) * weight;
+        if (!j || strength > signal) {
+          anchor = a.column;
+          signal = strength;
+        }
+      }
+      if (!price || map[i] || !r.count || !__builtin_isfinite(gap)) continue;
+      gap /= scale;
+      signal /= scale;
+      if (gap < -1e-8 && gap + signal < -1e-8) continue;
+      const auto tier = gap > 1e-8 ? 3u : gap >= -1e-8 ? 2u : 1u;
+      order.bids[i] = {tier == 2 ? 0.0 : gap, signal, anchor, tier};
+      if (!ids.push(i, err)) return false;
+    }
+    if (ids.empty()) return true;
+    buffer<unsigned> seen{memory, true};
+    if (!work.take(full.columns) || !seen.resize(full.columns, err) ||
+        !ogi::controlled_fallible_sort_u64(ids.data(), ids.size(), ranking::compare, &order,
+                                            {&order, ranking::swap})) return false;
+    // Give each anchor one vote before any gets a second within its tier.
+    size_t first{};
+    while (first < ids.size() && neighbors < extra) {
+      const auto tier = order.bids[ids[first]].tier;
+      size_t end = first;
+      for (; end < ids.size() && neighbors < extra; ++end) {
+        if (!work.take()) return false;
+        const auto i = ids[end];
+        const auto& b = order.bids[i];
+        if (b.tier != tier) break;
+        if (seen[b.anchor] == tier) continue;
+        seen[b.anchor] = tier;
+        map[i] = 1;
+        ++neighbors;
+      }
+      for (; first < end && neighbors < extra; ++first) {
+        if (!work.take()) return false;
+        const auto i = ids[first];
+        if (map[i]) continue;
+        map[i] = 1;
+        ++neighbors;
+      }
+    }
+    return true;
+  }
+
+  // Test omitted integer inequalities, including signed occurrences.
+  bool separate(const buffer<uint32_t>& point, uint64_t& added) noexcept {
+    if (point.size() != full.columns)
+      return fail(err, errc::malformed, point.size(), "incomplete split subset point");
+    if (!work.take(map.size())) return false;
+    for (size_t i = 0; i < map.size(); ++i) {
+      if (map[i]) continue;
+      const auto r = full.rows[i];
+      if (!work.take(r.count)) return false;
+      __int128_t sum{};
+      for (size_t j = 0; j < r.count; ++j) {
+        const auto a = full.coefficients[r.first + j];
+        if (__builtin_add_overflow(sum, __int128_t(a.value) * point[a.column], &sum))
+          return fail(err, errc::overflow, i, "split subset evaluation overflow");
+      }
+      if (sum < r.rhs) {
+        map[i] = 1;
+        ++added;
+      }
+    }
+    return true;
+  }
+
+  // A cut only references primitives. A virtual operand only references
+  // an earlier projection. One backwards traversal closes both kinds.
+  bool close(uint64_t& added) noexcept {
+    const auto mark = [&](size_t i) noexcept {
+      if (!map[i]) {
+        map[i] = 1;
+        ++added;
+      }
+    };
+    if (!work.take(map.size())) return false;
+    for (size_t end = map.size(); end; --end) {
+      const auto i = end - 1;
+      if (!map[i]) continue;
+      if (i >= n) {
+        const auto& c = recipe.cuts[i - n];
+        if (c.divisor < 2 || !c.count || c.first > recipe.inputs.size() ||
+            c.count > recipe.inputs.size() - c.first)
+          return fail(err, errc::malformed, i, "invalid split subset cut");
+        if (!work.take(c.count)) return false;
+        for (size_t j = 0; j < c.count; ++j) {
+          const auto term = recipe.inputs[c.first + j];
+          if (term.row >= n || !term.multiplier || term.multiplier >= c.divisor)
+            return fail(err, errc::malformed, i, "invalid split subset cut operand");
+          mark(term.row);
+        }
+        continue;
+      }
+      const auto& p = recipe.primitives[i];
+      if (p.kind > hybrid_kind::paths || p.first > recipe.labels.size() ||
+          p.count > recipe.labels.size() - p.first)
+        return fail(err, errc::malformed, i, "invalid split subset labels");
+      if (p.kind != hybrid_kind::cycle && p.kind != hybrid_kind::triple) continue;
+      if (!work.take(p.count)) return false;
+      for (size_t j = 0; j < p.count; ++j) {
+        const auto label = recipe.labels[p.first + j];
+        const uint64_t keys[]{label.block, label.tip};
+        for (auto k : keys) {
+          if (k < weights) continue;
+          const auto ref = k - weights;
+          if (ref >= i || !is_projection(recipe.primitives[ref].kind))
+            return fail(err, errc::malformed, i, "invalid split subset projection");
+          mark(ref);
+        }
+      }
+    }
+    return true;
+  }
+
+  template<class T>
+  bool push(buffer<T>& dst, const T& value) noexcept {
+    return (dst.size() < dst.capacity() || work.take(dst.size())) && dst.push(value, err);
+  }
+
+  bool project(branch_bank& out) noexcept {
+    if (!close(out.dependencies) || !work.take(map.size())) return false;
+    auto& bank = out.bank;
+    auto& rows = out.rows;
+    bank.base = full.base;
+    bank.sites = full.sites;
+    bank.columns = full.columns;
+    for (size_t i = 0; i < map.size(); ++i) {
+      if (!map[i]) continue;
+      map[i] = bank.rows.size() + 1;
+      auto r = full.rows[i];
+      const auto first = r.first;
+      r.first = bank.coefficients.size();
+      if (!work.take(r.count) || !push(bank.rows, r)) return false;
+      for (size_t j = 0; j < r.count; ++j)
+        if (!push(bank.coefficients, full.coefficients[first + j])) return false;
+      if (i >= n) {
+        auto cut = recipe.cuts[i - n];
+        const auto old = cut.first;
+        cut.first = rows.inputs.size();
+        if (!work.take(cut.count) || !push(rows.cuts, cut)) return false;
+        for (size_t j = 0; j < cut.count; ++j) {
+          auto t = recipe.inputs[old + j];
+          t.row = map[t.row] - 1;
+          if (!push(rows.inputs, t)) return false;
+        }
+      } else {
+        auto p = recipe.primitives[i];
+        const auto old = p.first;
+        p.first = rows.labels.size();
+        if (!work.take(p.count) || !push(rows.primitives, p)) return false;
+        for (size_t j = 0; j < p.count; ++j) {
+          auto label = recipe.labels[old + j];
+          if (p.kind == hybrid_kind::cycle || p.kind == hybrid_kind::triple) {
+            if (label.block >= weights) label.block = weights + (map[label.block - weights] - 1);
+            if (label.tip >= weights) label.tip = weights + (map[label.tip - weights] - 1);
+          }
+          if (!push(rows.labels, label)) return false;
+        }
+      }
+    }
+    if (!work.take(recipe.selection.size()) || !rows.selection.reserve(recipe.selection.size(), err))
+      return false;
+    for (const auto& pick : recipe.selection)
+      if (!rows.selection.push({map[pick.row] - 1, pick.weight}, err)) return false;
+    if (!rows.selection.empty()) {
+      hybrid_packing checked{memory};
+      if (!check_hybrid_packing(bank, {rows.selection.data(), rows.selection.size()}, memory, work,
+                                checked, err)) return false;
+    }
+    return transfer(out);
+  }
+
+  // Never attach this address to the full live basis, even temporarily.
+  // A failed copy can safely fall back to the checked packing alone.
+  bool transfer(branch_bank& out) noexcept {
+    if (!seed) return true;
+    auto& c = out.carry;
+    error ignored{};
+    if (!work.take(seed->active.size())) return false;
+    if (!c.active.reserve(seed->active.size(), ignored)) return true;
+    for (auto key : seed->active) {
+      key.row = key.row < map.size() ? map[key.row] - 1 : out.bank.rows.size() + (key.row - map.size());
+      if (!c.active.push(key, ignored)) return true;
+    }
+    constexpr auto page = hybrid_carry::page_rows;
+    for (size_t j = 0; j < seed->active.size(); j += page) {
+      const auto& from = seed->inverse[j / page];
+      auto& to = c.inverse[j / page];
+      if (!work.take(from.size())) return false;
+      to = buffer<double>{memory, true};
+      if (!to.resize(from.size(), ignored)) return true;
+      __builtin_memcpy(to.data(), from.data(), from.size() * sizeof(double));
+    }
+    c.sites = full.sites;
+    c.columns = full.columns;
+    c.rows = out.bank.rows.size();
+    c.primitives = out.rows.primitives.size();
+    c.stride = seed->stride;
+    c.owner = &out.bank;
+    return true;
+  }
+};
+
+// Only a controller hint. The branch codec receives just its original
+// records, with the flag still set. A changed matrix must pass its usual
+// prefix identity check and every saved exclusion is recomputed.
+struct compact_hint {
+  static constexpr size_t header = 89, limit = 8U << 20;
+  static constexpr uint8_t compact = 2, mask = 4;
+  const uint8_t* bits{};
+  uint64_t prior_rows{};
+  size_t payload{};
+
+  static uint64_t read(const uint8_t* p) noexcept {
+    uint64_t x{};
+    for (unsigned i = 0; i < 8; ++i) x |= uint64_t(p[i]) << (8 * i);
+    return x;
+  }
+
+  static void put(uint8_t* p, uint64_t x) noexcept {
+    for (unsigned i = 0; i < 8; ++i) p[i] = uint8_t(x >> (8 * i));
+  }
+
+  static size_t extent(size_t total) noexcept {
+    return total / 8 + size_t(total % 8 != 0) + 16;
+  }
+
+  bool decode(const uint8_t* prior, size_t size, const subset& s, uint64_t target) noexcept {
+    payload = size;
+    if (!prior || size <= header || size > limit) return true;
+    if (!s.work.take(header)) return false;
+    if (__builtin_memcmp(prior, "L3BOX002", 8) || !(prior[88] & compact)) return true;
+    prior_rows = read(prior + 40);
+    const auto total = s.full.rows.size();
+    if (prior_rows > total) prior_rows = 0;
+    if (!(prior[88] & mask)) return true;
+    payload = 0;
+    const auto tail = extent(total);
+    if (prior[88] > 7 || !prior_rows || size < header + 2 || tail > size - header - 2 ||
+        read(prior + 8) != s.full.base || target < s.full.base ||
+        read(prior + 16) != target - s.full.base || read(prior + 24) != s.full.sites ||
+        read(prior + 32) != s.full.columns) return true;
+    if (!s.work.take(tail)) return false;
+    if (read(prior + size - 16) != total || read(prior + size - 8) != s.n) return true;
+    const auto* data = prior + size - tail;
+    if (total % 8 && (data[total / 8] >> (total % 8))) return true;
+    size_t count{};
+    for (size_t j = 0; j < tail - 16; ++j) count += __builtin_popcount(data[j]);
+    // A survivor can add rows to this mask after encoding the last
+    // complete prefix. Its matrix will be re-identified on the next run.
+    if (count < prior_rows) return true;
+    bits = data;
+    payload = size - tail;
+    return true;
+  }
+
+  bool recall(subset& s, uint64_t& count) const noexcept {
+    if (!bits) return true;
+    if (!s.work.take(s.map.size())) return false;
+    for (size_t i = 0; i < s.map.size(); ++i)
+      if (!s.map[i] && (bits[i / 8] & (1U << (i % 8)))) {
+        s.map[i] = 1;
+        ++count;
+      }
+    return true;
+  }
+
+  // The mask scan and trailer writes were charged before dispatch. If
+  // space for the suffix cannot be obtained keep the ordinary prefix.
+  static bool append(branch_report& report, subset& s) noexcept {
+    auto& out = report.checkpoint;
+    const auto offset = out.size(), tail = extent(s.map.size());
+    if (!offset) return true;
+    if (offset > limit - tail || offset <= header || !(out[88] & compact) || (out[88] & mask))
+      return true;
+    if (offset + tail > out.capacity()) {
+      if (s.work.stop != topology_bound_stop::none || offset > s.work.limit - s.work.used) return true;
+      if (!s.work.take(offset)) return false;
+    }
+    error ignored{};
+    if (!out.resize(offset + tail, ignored)) return true;
+    auto* dst = out.data() + offset;
+    __builtin_memset(dst, 0, tail - 16);
+    for (size_t j = 0; j < s.map.size(); ++j)
+      if (s.map[j]) dst[j / 8] |= uint8_t(1U << (j % 8));
+    put(dst + tail - 16, s.map.size());
+    put(dst + tail - 8, s.n);
+    out[88] |= mask;
+    report.checkpoint_bytes = out.size();
+    return true;
+  }
+};
+
+} // namespace
+
+bool compact_branch_bank(const hybrid_bank& full, const wide_recipe& rows, size_t weights,
+                         const hybrid_repack& fit, const hybrid_carry* seed, size_t extra,
+                         const buffer<uint32_t>* survivor, memory_budget& memory, topology_bound_meter& work,
+                         branch_bank& out, error& err) noexcept {
+  if (&out.bank == &full || &out.rows == &rows || seed == &out.carry)
+    return fail(err, errc::malformed, 0, "aliased split subset");
+  out.bank = hybrid_bank{memory};
+  out.rows = wide_recipe{memory};
+  out.carry = hybrid_carry{memory};
+  out.neighbors = out.dependencies = out.violated = 0;
+  subset s{full, rows, weights, seed, memory, work, err};
+  return s.prepare(fit, extra, out.neighbors) &&
+         (!survivor || s.separate(*survivor, out.violated)) && s.project(out);
+}
+
+bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_recipe& rows,
+                           const hybrid_bank& full, size_t weights, const hybrid_repack& fit,
+                           uint64_t target, size_t extra, memory_budget& memory, topology_bound_meter& work,
+                           branch_report& report, branch_bank_report& stats, error& err) noexcept {
+  stats = {};
+  const auto start = work.used;
+  const auto nodes = report.nodes_limit, pivots = report.pivot_limit, cap = report.work_limit;
+  const auto deadline = report.deadline_ns;
+  const auto bytes = report.checkpoint_limit;
+  const auto save = report.save_checkpoint;
+  auto local = work;
+  if (cap < local.limit - start) local.limit = start + cap;
+  if (deadline && (!local.deadline_ns || deadline < local.deadline_ns)) local.deadline_ns = deadline;
+  const auto prior = report.prior;
+  const auto size = report.prior_size;
+  const auto seed = report.seed;
+  auto previous = static_cast<buffer<uint8_t>&&>(report.checkpoint);
+  report = branch_report{memory};
+  report.compact = true;
+  if (prior && prior == previous.data() && size > previous.size()) report.ignored_history = 1;
+  error reason{};
+  subset s{full, rows, weights, seed, memory, local, reason};
+  const auto byte_limit = bytes < compact_hint::limit ? bytes : compact_hint::limit;
+  const auto tail = compact_hint::extent(full.rows.size());
+  bool prepaid{};
+  buffer<uint8_t> last_prefix{memory, true};
+  const auto run = [&]() noexcept {
+    if (!local.take(0)) return false;
+    if (!cap || !nodes || !pivots) {
+      report.limited = true;
+      return true;
+    }
+    compact_hint hint{};
+    if (!report.ignored_history && !hint.decode(prior, size, s, target)) return false;
+    bool pending = hint.payload != 0;
+    if (size && !pending) report.ignored_history = 1;
+    // Keep a recovered compact matrix stable when a different optimal
+    // dual would reorder optional neighbors. Paid and basis rows remain
+    // mandatory, even if the mask omits them.
+    const auto allowance = hint.bits && extra < full.rows.size() ? 0 : extra;
+    if (!s.prepare(fit, allowance, stats.neighbors) || !hint.recall(s, stats.recalled)) return false;
+    if (save && byte_limit >= tail + compact_hint::header + 2 &&
+        tail + s.map.size() < (local.limit - local.used) / 4) {
+      if (!local.take(tail + s.map.size())) return false;
+      prepaid = true;
+    }
+    for (;;) {
+      if (report.nodes >= nodes || report.pivots >= pivots || local.used >= local.limit) {
+        report.limited = true;
+        return true;
+      }
+      branch_bank slim{memory};
+      if (!s.project(slim)) return false;
+      stats.rows = slim.bank.rows.size();
+      stats.dependencies += slim.dependencies;
+      branch_report next{memory};
+      next.nodes_limit = nodes - report.nodes;
+      next.pivot_limit = pivots - report.pivots;
+      next.work_limit = local.limit - local.used;
+      next.deadline_ns = deadline;
+      next.save_checkpoint = save;
+      next.checkpoint_limit = prepaid ? byte_limit - tail : byte_limit;
+      // Leave space to copy the prefix if growth of its byte buffer
+      // is necessary. A tiny lease can still return a plain checkpoint.
+      if (prepaid && next.work_limit > 16 * byte_limit) next.work_limit -= byte_limit;
+      next.compact = true;
+      next.seed = slim.carry.owner ? &slim.carry : nullptr;
+      if (pending && hint.prior_rows <= stats.rows) {
+        pending = false;
+        next.prior = prior;
+        next.prior_size = hint.payload;
+      }
+      const auto ok = branch_hybrid(proof, old, slim.rows, slim.bank, target, memory, local, next, reason);
+      next.nodes += report.nodes;
+      next.pivots += report.pivots;
+      next.leaves += report.leaves;
+      next.restored += report.restored;
+      next.seeded |= report.seeded;
+      next.ignored_history |= report.ignored_history;
+      next.reused_splits += report.reused_splits;
+      next.reused_leaves += report.reused_leaves;
+      if (report.depth > next.depth) next.depth = report.depth;
+      report = static_cast<branch_report&&>(next);
+      if (!ok || !report.survived) return ok;
+      // branch_hybrid checked all retained rows. Recheck every omitted
+      // row before exposing a point to the full-bank pricing machinery.
+      report.survived = false;
+      const auto before = stats.violated;
+      if (!s.separate(report.survivor, stats.violated)) return false;
+      if (stats.violated == before) {
+        report.survived = true;
+        return true;
+      }
+      // Restore every violation permanently in this attempt. Each retry
+      // strictly grows the relaxation, and all LP/node leases are shared.
+      // Any old leaf at a shifted ordinal needs a fresh exclusion.
+      ++stats.repairs;
+      report.survivor.clear();
+      if (prepaid && !report.checkpoint.empty())
+        last_prefix = static_cast<buffer<uint8_t>&&>(report.checkpoint);
+      else
+        report.checkpoint.clear();
+      report.checkpoint_nodes = report.checkpoint_leaves = report.checkpoint_bytes = 0;
+      report.checkpoint_advanced = 0;
+      report.checkpoint_saturated = report.checkpoint_truncated = false;
+    }
+  };
+  bool ok = run();
+  if (prepaid && !report.proved) {
+    if (report.checkpoint.empty() && !last_prefix.empty())
+      report.checkpoint = static_cast<buffer<uint8_t>&&>(last_prefix);
+    if (!compact_hint::append(report, s)) ok = false;
+  }
+  report.seed = nullptr;
+  report.prior = nullptr;
+  report.prior_size = 0;
+  report.nodes_limit = nodes;
+  report.pivot_limit = pivots;
+  report.work_limit = cap;
+  report.deadline_ns = deadline;
+  report.save_checkpoint = save;
+  report.checkpoint_limit = bytes;
+  report.work = stats.work = local.used - start;
+  work.used = local.used;
+  work.next_clock_check = local.next_clock_check;
+  if (!ok) {
+    report.proved = report.survived = false;
+    report.lower = 0;
+    report.survivor.clear();
+    report.candidate.clear();
+    report.limited = true;
+  }
+  if (report.limited && save && !report.ignored_history && report.checkpoint.empty() &&
+      prior && prior == previous.data() && size == previous.size())
+    report.checkpoint = static_cast<buffer<uint8_t>&&>(previous);
+  if (!ok) {
+    if (local.stop == topology_bound_stop::deadline && local.deadline_ns != work.deadline_ns)
+      report.timed_out = true;
+    else if (local.stop == topology_bound_stop::work_limit && local.limit < work.limit) {
+      // Only the private allowance stopped.
+    } else if (local.stop != topology_bound_stop::none ||
+               (reason.code != errc::resource_limit && reason.code != errc::overflow)) {
+      work.stop = local.stop;
+      err = reason;
+      return false;
+    }
+  }
+  return work.take(0);
+}
+} // namespace matsen::larch3::topology_receipt_detail

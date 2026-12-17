@@ -29,6 +29,13 @@ constexpr bool topology_structure_starter(uint64_t leaves, uint64_t active_sites
   return leaves >= 128 && leaves <= 1024 && active_sites >= 1536 && work_limit >= 2'000'000'000;
 }
 
+// Both short portfolios need the same space and work to compare widths.
+// Only automatic discovery without a grammar or supplied plan opts in.
+constexpr topology_starter resolve_topology_starter(topology_starter requested, bool eligible) noexcept {
+  if (!eligible || requested == topology_starter::classic) return topology_starter::classic;
+  return requested == topology_starter::challenger ? topology_starter::challenger : topology_starter::early;
+}
+
 // Every candidate is a proof over the same original basis. Keep the
 // strongest sealed candidate even when a later search exhausts its cap.
 bool prove_topology_multiblock(topology_bound_input, uint64_t singleton_floor,
@@ -37,6 +44,6 @@ bool prove_topology_multiblock(topology_bound_input, uint64_t singleton_floor,
                               memory_budget&, topology_bound_meter&, topology_multiblock_certificate&,
                               topology_multiblock_report&, error&,
                               topology_width_candidates* = nullptr, bool seal_prefix = false,
-                              bool structure_first = false) noexcept;
+                              topology_starter starter = topology_starter::classic) noexcept;
 
 } // namespace matsen

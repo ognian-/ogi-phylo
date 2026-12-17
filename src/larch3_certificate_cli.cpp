@@ -349,6 +349,7 @@ bool produce(const certificate_options& q, const certificate_options& staged, co
   result.starter_time_ns = intake.deadline_ns - budget.start;
   topology_certify_report report{};
   topology_certify_certificate proof{scratch};
+  proof.starter = result.starter = q.starter;
   topology_certify_combined combined{scratch};
   proof.combined = &combined;
   if (!space.topology_certify(s, w, staged.plan, (intake.deadline_ns - now) / 1'000'000, scratch, work, proof,
@@ -432,6 +433,34 @@ bool improve(const certificate_options& q, const staging& files, const limits& b
   return !status || status == ENOENT || fail(err, errc::io, 0, "cannot discard tentative certificate");
 }
 
+void describe_attribution(io::json_writer& json,
+                          const topology_receipt_detail::attribution_report& a) noexcept {
+  const auto fit = [&](const char* name, const topology_receipt_detail::attribution_fit& f) noexcept {
+    json.key(name).object()
+        .field("available", f.available).field("converged", f.converged)
+        .field("limited", f.limited).field("restored", f.restored)
+        .field("numerator", f.numerator).field("denominator", f.denominator)
+        .field("lower", f.lower).field("pivots", f.pivots).field("work", f.work).field("paid", f.paid)
+        .end();
+  };
+  json.key("attribution").object().field("complete", a.complete).field("work", a.work)
+      .field("unique", a.unique).field("shared", a.shared).field("paid", a.paid);
+  fit("base", a.base);
+  fit("all", a.all);
+  constexpr const char* names[]{"network", "wedges", "exchange", "growth", "targeted", "transfer"};
+  static_assert(sizeof(names) / sizeof(*names) == size_t(topology_receipt_detail::attribution_generator::count));
+  for (size_t i = 0; i < sizeof(names) / sizeof(*names); ++i) {
+    if (!(a.families & (1ULL << i))) continue;
+    const auto& g = a.family[i];
+    json.key(names[i]).object().field("offered", g.offered)
+        .field("unique", g.unique).field("shared", g.shared).field("violated", g.violated)
+        .field("paid", g.paid).field("paid_shared", g.paid_shared);
+    fit("without", g.without);
+    json.end();
+  }
+  json.end();
+}
+
 bool describe(byte_sink output, const certificate_result& r, bool producing) noexcept {
   io::json_writer json{output};
   const auto& a = r.verified;
@@ -470,6 +499,14 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
       .field("elapsed_ns", r.elapsed_ns);
   if (producing) {
     const auto& d = r.discovery;
+    const auto& m = d.details;
+    if (m.diagnostic) describe_attribution(json, m.attribution);
+    const auto starter = r.prior_proof_sha256[0] ? "resume" :
+                         r.plan_sha256[0] ? "plan" :
+                         r.starter == topology_starter::classic ? "classic" :
+                         r.starter == topology_starter::early ? "early" :
+                         r.starter == topology_starter::challenger ? "challenger" : "automatic";
+    json.field("starter_policy", starter);
     json.field("source", "source.pb").field("proof", "proof.txt");
     if (r.prior_proof_sha256[0])
       json.field("prior_proof_sha256", r.prior_proof_sha256);
@@ -533,6 +570,19 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
         .field("regrown_checked", d.regrown_checked)
         .field("regrown_probed", d.regrown_probed)
         .field("regrown_offered", d.regrown_offered)
+        .field("donor_status", m.donor_status)
+        .field("donor_work", m.donor_work)
+        .field("donor_supports", m.donor_supports)
+        .field("donor_proposed", m.donor_proposed)
+        .field("donor_violated", m.donor_violated)
+        .field("donor_added", m.donor_added)
+        .field("focus_work", m.focus_work)
+        .field("focus_checked", m.focus_checked)
+        .field("focus_probed", m.focus_probed)
+        .field("focus_offered", m.focus_offered)
+        .field("focus_added", m.focus_added)
+        .field("panel_work", m.panel_work)
+        .field("panel_added", m.panel_added)
         .field("last_pack_n", d.pack_n)
         .field("last_pack_d", d.pack_d)
         .field("last_residue", d.pack_extra)
@@ -545,6 +595,20 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
         .field("branch_ns", d.branch_ns)
         .field("branch_seeded", d.seeded)
         .field("branch_timeout", d.branch_timeout)
+        .field("branch_compact", m.compact_branch)
+        .field("branch_switched", m.adaptive_switch)
+        .field("branch_rows", m.branch_rows)
+        .field("branch_neighbors", m.branch_neighbors)
+        .field("branch_dependencies", m.branch_dependencies)
+        .field("branch_recalled", m.branch_recalled)
+        .field("branch_violations", m.branch_violations)
+        .field("branch_repairs", m.branch_repairs)
+        .field("checkpoint_nodes", m.log_nodes)
+        .field("checkpoint_leaves", m.log_leaves)
+        .field("checkpoint_bytes", m.log_bytes)
+        .field("checkpoint_advanced", m.log_advanced)
+        .field("checkpoint_saturated", m.log_saturated)
+        .field("checkpoint_truncated", m.log_truncated)
         .field("interrupted_round", d.interrupted_round)
         .field("reused_splits", d.reused_splits)
         .field("reused_leaves", d.reused_leaves)
@@ -561,7 +625,7 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   certificate_options staged{};
   if (!budget.init(options, err))
     return false;
-  if ((options.starter_work || options.starter_seconds) &&
+  if ((options.starter_work || options.starter_seconds || options.starter != topology_starter::automatic) &&
       (options.resume || options.plan || options.starter_work > options.work ||
        options.starter_seconds > options.seconds * 2 / 3))
     return fail(err, errc::malformed, 0, "starter needs a fresh automatic proof within work and two thirds of time");
@@ -569,6 +633,24 @@ bool build(const certificate_options& options, certificate_result& r, error& err
       (options.branch_percent > 100 || !options.improve || options.plan))
     return fail(err, errc::malformed, 0, "branch percentage requires discovery and a value from 0 to 100");
   auto inputs = options;
+  const auto& c = options.campaign;
+  using topology_receipt_detail::branch_bank_policy;
+  const bool bank = c.branch_bank != branch_bank_policy::adaptive;
+  if ((c.targeted || c.donor || c.attribute || bank) && (!options.improve || options.plan))
+    return fail(err, errc::malformed, 0, "search controls require automatic discovery");
+  if ((bank && !options.branch_percent) || (c.attribute && (bank ||
+      (options.branch_percent != UINT64_MAX && options.branch_percent))))
+    return fail(err, errc::malformed, 0, "branch policy conflicts with disabled branching or attribution");
+  path donor{};
+  if (c.donor) {
+    if (!options.resume || !valid(c.donor) || options.branch_percent == 100)
+      return fail(err, errc::malformed, 0, "donor requires a resumed discovery search");
+    if (!join(donor, c.donor, "/proof.txt", err)) return false;
+    struct stat status{};
+    if (::lstat(donor, &status) || !S_ISREG(status.st_mode))
+      return fail(err, errc::io, 0, "donor requires a regular proof.txt");
+    inputs.campaign.donor = donor;
+  }
   layout prior{};
   if (options.resume) {
     if (options.source || options.proof || options.witness || options.plan)
@@ -607,6 +689,14 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
       q.improve = false;
       continue;
     }
+    if (certify && key == "--targeted" && !q.campaign.targeted) {
+      q.campaign.targeted = true;
+      continue;
+    }
+    if (certify && key == "--attribute" && !q.campaign.attribute) {
+      q.campaign.attribute = true;
+      continue;
+    }
     if (++i == argc)
       return false;
     const char* value = argv[i];
@@ -633,6 +723,21 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
     else if (key == "--work" && certify) {
       if (!number(q.work, seen_work))
         return false;
+    } else if (certify && key == "--starter" && q.starter == topology_starter::automatic) {
+      const ogi::string_view mode{value};
+      if (mode == "classic") q.starter = topology_starter::classic;
+      else if (mode == "early") q.starter = topology_starter::early;
+      else if (mode == "challenger") q.starter = topology_starter::challenger;
+      else return false;
+    } else if (certify && key == "--donor" && !q.campaign.donor) {
+      q.campaign.donor = value;
+    } else if (certify && key == "--branch-bank" &&
+               q.campaign.branch_bank == topology_receipt_detail::branch_bank_policy::adaptive) {
+      using topology_receipt_detail::branch_bank_policy;
+      const ogi::string_view mode{value};
+      if (mode == "full") q.campaign.branch_bank = branch_bank_policy::full;
+      else if (mode == "compact") q.campaign.branch_bank = branch_bank_policy::compact;
+      else return false;
     } else if (certify && key == "--starter-work") {
       if (!number(q.starter_work, seen_starter)) return false;
     } else if (certify && key == "--starter-seconds") {
@@ -741,9 +846,13 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
         certify ? "larch3 certify (--source PATH [--witness PATH] [--plan PATH] | --resume DIR)\n"
                   "  --out NEW_DIR [--no-improve]\n"
                   "  [--starter-work N] [--starter-seconds N] [--branch-percent 0..100]\n"
+                  "  [--starter classic|early|challenger] [--donor DIR] [--targeted]\n"
+                  "  [--branch-bank full|compact] [--attribute]\n"
                   "  [--work N] [--verify-work N] [--memory-mib N] [--seconds N]\n"
                   "Starter caps apply only to fresh automatic proofs. Reserve up to two thirds of time.\n"
                   "Branch share applies to remaining discovery time and work after a checked fit.\n"
+                  "Resume with --donor to reprice another proof's supports. --targeted adds focused projections.\n"
+                  "--attribute measures a single frozen-price round instead of continuing separation.\n"
                   "Defaults are 12000000000 work, 24000000000 verify work, 1024 MiB and 60 seconds.\n"
                 : "larch3 verify (--certificate DIR | --source PATH --proof PATH) "
                   "[--witness PATH] [--plan PATH]\n"

@@ -88,9 +88,9 @@ struct grow {
       if (!work.take()) return false;
       const auto& c = input.columns[i];
       if (!literal(c.reference_mask) || c.size > input.leaves || (c.size && !c.deviations) ||
-          (!classes && !__builtin_isfinite(prices[i])))
+          (prices && !__builtin_isfinite(prices[i])))
         return fail(err, errc::malformed, i, "invalid all-terminal column");
-      pattern p{.site = i, .excess = !classes && prices[i] > 0 ? prices[i] : 0};
+      pattern p{.site = i, .excess = prices && prices[i] > 0 ? prices[i] : 0};
       // Canonical state zero is always the reference. The other IDs are
       // assigned on first use in the original (named terminal) order.
       size_t frequency[4]{size_t(input.leaves) + 1 - c.size};
@@ -438,7 +438,7 @@ struct network_growth {
   // cliques, an old unit edge remains iff the allele sets intersect. Thus
   // components of this contracted graph give the new count exactly.
   bool score(const topology_counted_block& core, const pattern& site, double paid,
-             const uint64_t* support, size_t n) noexcept {
+             const uint64_t* support, size_t n, bool focused = false) noexcept {
     const auto count = core.rows.size();
     const auto& c = g.input.columns[site.site];
     if (!work.take(4 * count + 16) || !work.take(c.size)) return false;
@@ -462,7 +462,10 @@ struct network_growth {
     const auto gap = paid + site.states - 1 + site.excess - double(words - 1);
     // At most five words are already handled by the small metric chart.
     // One unseen contact covering every component attains its floor.
-    if (words <= 5 || !(gap >= 2.0 - 1e-6 && gap < topology_network_arity + 1.0 - 1e-6))
+    // Intersected prefixes can also separate by an ordinary two-contact
+    // floor. Reserve some priority for the deeper network decisions.
+    const double minimum = focused ? 1.0 : 2.0;
+    if (words <= 5 || !(gap >= minimum - 1e-6 && gap < topology_network_arity + 1.0 - 1e-6))
       return true;
     for (unsigned k = 1; k < 16; ++k)
       carriers[k] = carriers[k & -k] | carriers[k & (k - 1)];
@@ -485,7 +488,8 @@ struct network_growth {
     // substantial improvement if the next integer price is certified.
     const auto needed = size_t(gap + 1e-6) + 1;
     const auto breaks = components - core.components;
-    const auto priority = double(needed) - gap + 0.15 * double(breaks) - 0.125 * double(needed);
+    const auto priority = double(needed) - gap + 0.15 * double(breaks) - 0.125 * double(needed)
+                          - (focused && needed == 2 ? 0.5 : 0.0);
     if (queue.size() == queue.capacity() && queue[queue.size() - 1].score >= priority) return true;
     if (!work.take(n + 1)) return false;
     offer candidate{};
@@ -547,14 +551,152 @@ struct network_growth {
     return true;
   }
 
-  bool run(uint64_t pass, const regrowth_options& options, size_t limit, wide_recipe& added) noexcept {
+  // Follow the incidence graph of *paid* supports. One substitution in
+  // a fixed row cannot combine two or more of its neighbours. Instead
+  // keep one or two paid sites, then refine the same partition along that
+  // neighbourhood. At three prefixes test the effect of every sampled
+  // extension on connectivity, including extensions with zero word gain.
+  struct contact {
+    size_t ordinal{}, next{};
+  };
+  bool focus(size_t start, uint64_t salt, uint64_t checks, uint64_t cutoff, bool two_hops) noexcept {
+    grow walk{g.input, g.prices, work, g.out, err, buffer<pattern>{memory, true},
+              buffer<size_t>{memory, true}, buffer<size_t>{memory, true},
+              buffer<uint8_t>{memory, true}, buffer<cell>{memory, true}};
+    buffer<size_t> classes{memory, true}, head{memory, true}, marked{memory, true};
+    buffer<contact> links{memory, true};
+    const auto tips = g.input.leaves + 1;
+    if (!work.take(g.input.sites) || !classes.resize(g.input.sites, err) ||
+        !walk.collect(true, classes.data()) || !work.take(2 * walk.patterns.size()) ||
+        !head.resize(walk.patterns.size(), err) || !marked.resize(walk.patterns.size(), err) ||
+        !work.take(tips) || !walk.membership.resize(tips, err) ||
+        !work.take(tips) || !walk.states.resize(tips, err) ||
+        !work.take(tips) || !walk.cells.resize(tips, err)) return false;
+    // Index full-column equivalence classes. An overlapping donor may
+    // use a different physical copy and a different width than the seed.
+    for (size_t i = 0; i < rows.selection.size(); ++i) {
+      if (!work.take()) return false;
+      const auto& s = rows.selection[(start + i) % rows.selection.size()];
+      if (!s.weight.numerator || s.row >= rows.primitives.size()) continue;
+      const auto& p = rows.primitives[s.row];
+      if (!is_projection(p.kind)) continue;
+      if (!work.take(p.count)) return false;
+      for (size_t j = 0; j < p.count; ++j) {
+        const auto cls = classes[rows.labels[p.first + j].block - 1];
+        if (!cls) continue;
+        auto& next = head[cls - 1];
+        if (!topology_network_detail::push(links, contact{s.row, next}, work, err)) return false;
+        next = links.size();
+      }
+    }
+    for (size_t turn = 0; turn < rows.selection.size() && report.network_checked < checks &&
+                          work.used < cutoff; ++turn) {
+      if (!work.take()) return false;
+      const auto& s = rows.selection[(start + turn) % rows.selection.size()];
+      if (!s.weight.numerator || s.row >= rows.primitives.size()) continue;
+      const auto& p = rows.primitives[s.row];
+      if (!is_projection(p.kind)) continue;
+      const auto key = mix(salt ^ mix(s.row + 1));
+      constexpr size_t capacity = 40;
+      size_t pool[capacity]{}, count{};
+      // Cycle independently through one/two forced sites and one/two
+      // incidence hops. The neighbourhood never exceeds the same cap.
+      const auto phase = turn + (salt >> 1);
+      const size_t retain = 1 + (phase & 1);
+      const bool farther = two_hops && !(phase & 2);
+      auto include = [&](const hybrid_primitive& donor, size_t stop) {
+        if (!work.take(donor.count)) return false;
+        const auto offset = key % donor.count;
+        for (size_t k = 0; k < donor.count && count < stop; ++k) {
+          const auto site = rows.labels[donor.first + (offset + k) % donor.count].block;
+          const auto cls = classes[site - 1];
+          if (!cls || marked[cls - 1] == turn + 1) continue;
+          marked[cls - 1] = turn + 1;
+          pool[count++] = cls - 1;
+        }
+        return true;
+      };
+      if (!include(p, farther ? 16 : capacity)) return false;
+      const auto seed_size = count;
+      auto extend = [&](size_t first, size_t end, size_t stop) {
+        for (size_t j = first; j < end && count < stop; ++j) {
+          auto k = head[pool[j]];
+          for (size_t seen = 0; k && seen < 6 && count < stop; ++seen) {
+            if (!work.take()) return false;
+            const auto link = links[k - 1];
+            if (link.ordinal != s.row && !include(rows.primitives[link.ordinal], stop)) return false;
+            k = link.next;
+          }
+        }
+        return true;
+      };
+      if (!extend(0, seed_size, farther ? 24 : capacity) ||
+          (farther && !extend(seed_size, count, capacity))) return false;
+      if (count < 4 || seed_size < retain) continue;
+      if (!work.take(tips)) return false;
+      for (auto& i : walk.membership) i = 0;
+      walk.count = 1;
+      walk.cells[0].size = tips;
+      uint64_t support[8]{};
+      double paid{};
+      for (size_t n = 0; n < count && n <= 8 && report.network_checked < checks &&
+                         work.used < cutoff; ++n) {
+        if ((n == 3 || n == 5 || n == 8) && walk.count <= cells) {
+          topology_counted_block core{memory};
+          if (!project_topology_components(g.input, support, n, memory, work, core, err)) return false;
+          if (core.components <= topology_network_limits{}.components) {
+            if (!prepare(core)) return false;
+            const auto offset = mix(key + n) % (count - n);
+            for (size_t j = 0; j < count - n && j < 12 && report.network_checked < checks; ++j) {
+              const auto id = pool[n + (offset + j) % (count - n)];
+              if (!score(core, walk.patterns[id], paid, support, n, true)) return false;
+            }
+          }
+        }
+        if (n == 8 || n + 1 == count || report.network_checked >= checks) break;
+        // A rotating seed keeps the search local. Thereafter favour
+        // distinct-word gain net of the candidate's actual LP price.
+        size_t pick = n;
+        if (n >= retain) {
+          double best{};
+          for (size_t k = n; k < count; ++k) {
+            const auto& a = walk.patterns[pool[k]];
+            size_t more{};
+            if (!walk.gain(a, more)) return false;
+            const auto gain = double(more) - (a.states - 1) - a.excess;
+            if (k == n || gain > best) {
+              pick = k;
+              best = gain;
+            }
+          }
+        }
+        const auto id = pool[pick];
+        pool[pick] = pool[n];
+        const auto& a = walk.patterns[id];
+        if (!walk.split(a) || !work.take(n + 1)) return false;
+        paid += a.states - 1 + a.excess;
+        size_t j = n;
+        while (j && support[j - 1] > a.site + 1) {
+          support[j] = support[j - 1];
+          --j;
+        }
+        support[j] = a.site + 1;
+      }
+    }
+    return true;
+  }
+
+  bool run(uint64_t pass, const regrowth_options& options, size_t limit, wide_recipe& added,
+           bool focused) noexcept {
     const auto probes = size_t(options.network_probes);
     const auto screens = probes >= 24 ? 96 : probes * 4;
     if (!queue.reserve(screens, err)) return false;
     const auto start = mix(options.seed + pass) % rows.selection.size();
     const auto allowance = (work.limit - work.used) / 3;
     const auto cutoff = work.used + allowance;
-    for (size_t j = 0; j < rows.selection.size() && report.network_checked < options.network_checks &&
+    if (focused && !focus(start, options.seed + pass, options.network_checks, cutoff,
+                          options.focus_two_hops)) return false;
+    for (size_t j = 0; !focused && j < rows.selection.size() && report.network_checked < options.network_checks &&
                        work.used < cutoff; ++j) {
       if (!work.take()) return false;
       const auto& s = rows.selection[(start + j) % rows.selection.size()];
@@ -606,16 +748,31 @@ struct exchanges {
   size_t probe_limit{};
   bool support_keys{};
 
-  bool networks(uint64_t pass, const regrowth_options& options) noexcept {
+  bool networks(uint64_t pass, regrowth_options options, bool focused) noexcept {
+    if (focused) {
+      options.network_checks = options.focus_checks;
+      options.network_probes = options.focus_probes;
+      options.network_work = options.focus_work;
+    }
     const auto allowance = g.work.limit - g.work.used;
     if (!options.network_checks || !options.network_probes || !options.network_work ||
-        !limit || allowance < 4) return true;
+        report.offered >= limit || allowance < 4) return true;
     auto local = g.work;
     local.limit = local.used + (options.network_work < allowance / 4 ? options.network_work : allowance / 4);
     error reason{};
     wide_recipe added{memory};
-    const bool success = network_growth{g, rows, report, memory, local, reason}.run(pass, options, limit, added);
-    report.network_work = local.used - g.work.used;
+    growth_report slate{};
+    const bool success = network_growth{g, rows, slate, memory, local, reason}.run(
+        pass, options, limit - report.offered, added, focused);
+    if (focused) {
+      report.focus_checked = slate.network_checked;
+      report.focus_probed = slate.network_probed;
+      report.focus_work = local.used - g.work.used;
+    } else {
+      report.network_checked = slate.network_checked;
+      report.network_probed = slate.network_probed;
+      report.network_work = local.used - g.work.used;
+    }
     g.work.used = local.used;
     g.work.next_clock_check = local.next_clock_check;
     if (!success) {
@@ -641,7 +798,8 @@ struct exchanges {
       if (!fresh) continue;
       if (!g.issue(sites, p.count, p.index, p.kind)) return false;
       ++report.offered;
-      ++report.network_offered;
+      if (focused) ++report.focus_offered;
+      else ++report.network_offered;
     }
     return true;
   }
@@ -992,7 +1150,7 @@ struct exchanges {
       contexts += p.count + 1;
     }
     if (!contexts) return true;
-    support_keys = probe_limit || options.checks || options.weights || options.network_work;
+    support_keys = probe_limit || options.checks || options.weights || options.network_work || options.focus_work;
     if (contexts > SIZE_MAX / 2 - limit || rows.primitives.size() > SIZE_MAX / 2 - limit - contexts ||
         g.input.leaves >= SIZE_MAX / 2)
       return fail(g.err, errc::overflow, contexts, "growth exchange index overflows");
@@ -1028,6 +1186,10 @@ struct exchanges {
       bool fresh{};
       if (!insert(sites, p.count, p.index, i, max_width, fresh)) return false;
     }
+    if (options.focus_only) {
+      limit -= options.reserve;
+      return networks(pass, options, true);
+    }
     const auto tips = size_t(g.input.leaves) + 1;
     if (!g.collect(probe_limit || options.checks) || !g.work.take(tips) || !words.resize(tips, g.err) || !g.work.take(2 * tips) ||
         !dictionary.resize(2 * tips, g.err) || !g.work.take(tips) || !g.membership.resize(tips, g.err) ||
@@ -1038,7 +1200,7 @@ struct exchanges {
                                         : pass % rows.selection.size();
     size_t j = offset;
     limit -= options.reserve;
-    if (!networks(pass, options)) return false;
+    if (!networks(pass, options, false) || !networks(pass, options, true)) return false;
     if (options.checks) {
       auto index = mix(options.seed ^ mix(pass)) % rows.selection.size();
       for (size_t i = 0; i < rows.selection.size() && report.offered < limit &&
@@ -1051,7 +1213,7 @@ struct exchanges {
           return false;
         if (++index == rows.selection.size()) index = 0;
       }
-      report.regrow_offered = report.offered - report.network_offered;
+      report.regrow_offered = report.offered - report.network_offered - report.focus_offered;
     }
     if (probe_limit) {
       for (size_t i = 0; i < rows.selection.size() && report.offered < limit &&
@@ -1178,6 +1340,7 @@ bool exchange_growth(topology_bound_input input, const double* prices, size_t co
   if (!input.columns || !input.leaves || input.leaves >= SIZE_MAX || input.sites > SIZE_MAX / 2 || !prices ||
       columns < input.sites || !limit || limit > 65536 || options.reserve >= limit ||
       options.checks > 1000000 || options.network_checks > 1000000 || options.network_probes > 65536 ||
+      options.focus_checks > 1000000 || options.focus_probes > 65536 ||
       !out.primitives.empty() || &out == &rows)
     return fail(err, errc::malformed, columns, "invalid all-terminal exchange parameters");
   grow g{input,

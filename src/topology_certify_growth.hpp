@@ -10,12 +10,20 @@ struct regrowth_options {
   // Optional off-catalogue network search. The total work grant includes
   // discovery, the full contact screens and all exact network decisions.
   uint64_t network_checks{}, network_probes{}, network_work{};
+  // Follow intersections of paid projections at widths four, six and
+  // nine. Zero in any budget disables the search. In isolation mode,
+  // issue only this group's offers so callers can reprice at fixed duals.
+  uint64_t focus_checks{}, focus_probes{}, focus_work{};
+  bool focus_only{};
+  // Reserve part of the same candidate pool for second-hop donors.
+  bool focus_two_hops{};
 };
 struct growth_report {
   uint64_t regrow_starts{}, regrow_checks{}, regrow_offered{};
   uint64_t patterns{}, starts{}, offered{}, connector_probes{};
   uint64_t recovered{}, component_checks{}, component_offered{};
   uint64_t network_checked{}, network_probed{}, network_offered{}, network_work{};
+  uint64_t focus_checked{}, focus_probed{}, focus_offered{}, focus_work{};
 };
 
 // Equal partitions on the reference and all named tips, up to renaming

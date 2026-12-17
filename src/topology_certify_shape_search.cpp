@@ -45,6 +45,7 @@ struct separator {
   wide_recipe& out;
   shape_report& report;
   error& err;
+  bool targeted;
 
   buffer<column> active{memory, true};
   buffer<uint64_t> order{memory, true};
@@ -170,7 +171,66 @@ struct separator {
     return true;
   }
 
-  bool sample(size_t& first, size_t& second) noexcept {
+  // Keep the crossing representatives. Price a third site by the
+  // additional distinct three-site cells we could witness with the
+  // remaining tips, less its singleton floor and current LP charge.
+  // The all-reference cell is already represented by the UA.
+  bool cover(size_t first, size_t second, uint64_t seed, size_t& used, size_t& third) noexcept {
+    const auto size = order.size();
+    uint64_t best[max_tips]{};
+    size_t chosen{};
+    double score{};
+    for (size_t j = 0; j < size && j < 64; ++j) {
+      // Mix cheap or slack coordinates with other, randomly rotated,
+      // sites. Each trial only scans the three sparse deviation lists.
+      const auto slot = j % 2 ? (seed % size + j / 2) % size : j / 2;
+      const auto id = order[size <= 64 ? j : slot];
+      if (id == first || id == second) continue;
+      const topology_bound_column* c[]{&input.columns[active[first].site - 1],
+                                       &input.columns[active[second].site - 1],
+                                       &input.columns[active[id].site - 1]};
+      if (!work.take(128)) return false;
+      uint64_t witness[64]{};
+      size_t next[3]{};
+      unsigned states = c[2]->reference_mask;
+      for (;;) {
+        uint64_t tip = input.leaves;
+        for (size_t i = 0; i < 3; ++i)
+          if (next[i] < c[i]->size && c[i]->deviations[next[i]].leaf < tip)
+            tip = c[i]->deviations[next[i]].leaf;
+        if (tip == input.leaves) break;
+        if (!work.take(3 + used)) return false;
+        unsigned cell{};
+        for (size_t i = 0; i < 3; ++i) {
+          const auto& col = *c[i];
+          const auto state = next[i] < col.size && col.deviations[next[i]].leaf == tip
+                               ? col.deviations[next[i]++].mask : col.reference_mask;
+          if (i == 2) states |= state;
+          cell = 4 * cell + unsigned(__builtin_ctz(unsigned(state)));
+        }
+        auto& rank = witness[cell];
+        if (!rank || (rank != UINT64_MAX && mix(seed ^ (tip + 1)) < mix(seed ^ rank))) rank = tip + 1;
+        for (size_t k = 0; k < used; ++k)
+          if (tips[k] == tip) rank = UINT64_MAX; // Already covered.
+      }
+      size_t added{};
+      uint64_t extra[max_tips]{};
+      for (size_t k = 0; k < 64 && used + added < n; ++k) {
+        const auto rank = witness[(seed + k) % 64];
+        if (rank && rank != UINT64_MAX) extra[added++] = rank - 1;
+      }
+      const auto value = double(added) - (__builtin_popcount(states) - 1) - active[id].price;
+      if (!added || (chosen && value <= score)) continue;
+      for (size_t k = 0; k < added; ++k) best[k] = extra[k];
+      score = value;
+      chosen = added;
+      third = id;
+    }
+    for (size_t k = 0; k < chosen; ++k) tips[used++] = best[k];
+    return true;
+  }
+
+  bool sample(size_t& first, size_t& second, size_t& third) noexcept {
     uint64_t seed = mix(mix(pass + 1) + report.panels);
     const auto size = order.size();
     first = order[report.panels % size];
@@ -183,6 +243,8 @@ struct separator {
       if (!crossing(first, other, seed, used)) return false;
       if (used) second = other;
     }
+    if (targeted && n >= 5 && used && used < n && report.panels % 2 == 0 &&
+        !cover(first, second, seed, used, third)) return false;
     while (used < n) {
       if (!work.take(1 + used)) return false;
       seed = mix(seed + 1);
@@ -208,7 +270,7 @@ struct separator {
   // Canonical state partition of the projection. Equal partitions have
   // identical excess vectors. For large inputs vary the representative by
   // pass and panel, so the LP can still choose different original sites.
-  bool collect(size_t first, size_t second) noexcept {
+  bool collect(size_t first, size_t second, size_t third) noexcept {
     count = 0;
     const auto cap = active.size() <= max_sites ? max_sites : size_t{24};
     for (size_t i = 0; i < active.size(); ++i) {
@@ -236,7 +298,7 @@ struct separator {
       }
       if (repeats < 2) continue;
       const double tie = double(mix(mix(i + pass) + report.panels) & 65535) / 65536;
-      const auto priority = (i == first || i == second ? -16. : 0.) + item.price - item.slack + 0.01 * tie;
+      const auto priority = (i == first || i == second || i == third ? -16. : 0.) + item.price - item.slack + 0.01 * tie;
       size_t slot = count;
       if (active.size() > max_sites) {
         if (!work.take(count)) return false;
@@ -383,6 +445,75 @@ struct separator {
     return emit(all);
   }
 
+  // The slope walk may stop at a pair even when a third site changes
+  // which trees attain its minimum. Price all triples on the preferred
+  // panel patterns. Score the unit vector and each possible extra copy
+  // together. The scan also computes the three pairwise minima, allowing
+  // us to reject triples already implied by the pairs on this panel.
+  bool triples() noexcept {
+    const size_t width = n == 5 ? 18 : n == 6 ? 12 : 9;
+    size_t chosen[max_sites]{}, used{};
+    for (size_t j = 0; j < count; ++j) {
+      if (!work.take(1 + used)) return false;
+      auto k = used;
+      while (k && pool[j].priority < pool[chosen[k - 1]].priority) {
+        chosen[k] = chosen[k - 1];
+        --k;
+      }
+      chosen[k] = j;
+      if (used < width) ++used;
+    }
+    offer plain{}, alternate{}, doubled{};
+    for (size_t i = 0; i < used; ++i)
+      for (size_t j = i + 1; j < used; ++j)
+        for (size_t k = j + 1; k < used; ++k) {
+          if (!work.take(trees + 4)) return false;
+          const size_t ids[]{chosen[i], chosen[j], chosen[k]};
+          const auto* a = table.data() + trees * ids[0];
+          const auto* b = table.data() + trees * ids[1];
+          const auto* c = table.data() + trees * ids[2];
+          unsigned pair[]{~0U, ~0U, ~0U}, extra[]{~0U, ~0U, ~0U}, unit = ~0U;
+          for (size_t t = 0; t < trees; ++t) {
+            const unsigned v[]{a[t], b[t], c[t]};
+            const unsigned sum = v[0] + v[1] + v[2];
+            if (sum < unit) unit = sum;
+            if (!unit) break;
+            for (size_t r = 0; r < 3; ++r) {
+              if (sum - v[r] < pair[r]) pair[r] = sum - v[r];
+              if (sum + v[r] < extra[r]) extra[r] = sum + v[r];
+            }
+          }
+          report.candidates += 4;
+          if (!unit) continue;
+          const unsigned total = pair[0] + pair[1] + pair[2];
+          double price{};
+          for (const auto id : ids) price += active[pool[id].id].price;
+          for (size_t r = 0; r < 4; ++r) {
+            // pair[r] omits r. The other two pairs charge r twice.
+            if (r == 3) {
+              if (2 * unit <= total || unit <= pair[0] || unit <= pair[1] || unit <= pair[2]) continue;
+            } else if (extra[r] <= unit || extra[r] <= total - pair[r]) continue;
+            const auto debit = r == 3 ? unit : extra[r];
+            const auto gain = r == 3 ? double(debit) - price
+                                     : (double(debit) - price - active[pool[ids[r]].id].price) / 2;
+            auto& target = r == 3 ? alternate : doubled;
+            if (gain <= target.gain + epsilon) continue;
+            if (!work.take(2 * max_sites)) return false;
+            target = {};
+            for (const auto id : ids) target.weights[id] = 1;
+            if (r != 3) ++target.weights[ids[r]];
+            target.debit = debit;
+            target.gain = gain;
+            if (r == 3 && target.gain > plain.gain) {
+              const auto swap = plain;
+              plain = target;
+              target = swap;
+            }
+          }
+        }
+    return emit(plain) && emit(alternate) && emit(doubled);
+  }
+
   // With the current weights, take a uniform distribution on the cheapest
   // trees. Choose a site by expected excess minus its LP price. Recompute the
   // true minimum after each addition. The slope can overestimate the gain
@@ -440,7 +571,8 @@ struct separator {
       if (now.gain > best.gain + epsilon) best = now;
       if (step < 4 && now.gain > compact.gain + epsilon) compact = now;
     }
-    return emit(compact) && emit(best);
+    return emit(compact) && emit(best) &&
+           (!targeted || n < 5 || count < 3 || saved.size() == max_rows || triples());
   }
 
   bool run() noexcept {
@@ -459,9 +591,9 @@ struct separator {
       tips[i] = i;
     while (report.panels < limit && saved.size() < max_rows) {
       if (!work.take(n)) return false;
-      size_t first = SIZE_MAX, second = SIZE_MAX;
-      if (!all && !sample(first, second)) return false;
-      if (!collect(first, second) || (count >= 2 && !price())) return false;
+      size_t first = SIZE_MAX, second = SIZE_MAX, third = SIZE_MAX;
+      if (!all && !sample(first, second, third)) return false;
+      if (!collect(first, second, third) || (count >= 2 && !price())) return false;
       ++report.panels;
       if (!all) continue;
       size_t i = n;
@@ -483,7 +615,7 @@ struct separator {
 bool discover_shapes(topology_bound_input input, const double* prices, size_t columns, size_t tips,
                      uint64_t panels, uint64_t pass, memory_budget& memory, topology_bound_meter& work,
                      wide_recipe& batch, shape_report& report, error& err,
-                     const hybrid_packing* packing, buffer<unsigned>* debits) noexcept {
+                     const hybrid_packing* packing, buffer<unsigned>* debits, bool targeted) noexcept {
   if (debits) debits->clear();
   batch = wide_recipe{memory};
   report = {};
@@ -493,7 +625,7 @@ bool discover_shapes(topology_bound_input input, const double* prices, size_t co
   if (input.leaves < tips || !panels) return true;
   wide_recipe result{memory};
   shape_report counts{};
-  separator search{input, prices, packing, tips, panels, pass, memory, work, result, counts, err};
+  separator search{input, prices, packing, tips, panels, pass, memory, work, result, counts, err, targeted};
   if (!search.run()) return false;
   if (debits) {
     if (!work.take(search.saved.size()) || !debits->resize(search.saved.size(), err)) return false;

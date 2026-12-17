@@ -40,16 +40,24 @@ struct history {
   topology_bound_meter& work;
   branch_report& report;
   static constexpr size_t limit = 8 * 1024 * 1024;
-  // Private L3BOX001 little-endian format. Each record has two words.
-  // Positive first word means (column+1, cut). Zero means (0, count)
-  // followed by count (row, multiplier) pairs at the fixed 1e9 scale.
-  static constexpr uint64_t magic = 0x313030584f42334cULL;
-  static constexpr size_t header_size = 7 * 8 + 32, pair_size = 16;
+  // Both versions have the same fixed-width little-endian header.
+  // Version 2 appends a scheduler flags byte before the first record.
+  // L3BOX001 uses 64-bit pairs. L3BOX002 uses canonical unsigned
+  // LEB128 pairs (column+1, cut) or (0, count) followed by count
+  // (skipped rows, multiplier) pairs. Gaps restart at each leaf.
+  // The integer multipliers at the fixed 1e9 scale are lossless.
+  static constexpr uint64_t legacy = 0x313030584f42334cULL, magic = 0x323030584f42334cULL;
+  static constexpr size_t flags = 7 * 8 + 32, header_size = flags + 1;
+  static constexpr uint8_t saturated = 1, compact_bank = 2, row_mask = 4;
+  static bool valid_tags(uint8_t tags) noexcept {
+    return tags <= (saturated | compact_bank | row_mask) &&
+           (!(tags & row_mask) || (tags & compact_bank));
+  }
   size_t primitives;
   uint64_t budget;
   bank_prefix previous{};
   ogi::sha256_digest current{};
-  bool saving{};
+  bool saving{}, packed{};
   size_t offset{};
 
   bool discard() noexcept {
@@ -66,6 +74,40 @@ struct history {
     uint64_t value = 0;
     for (unsigned j = 0; j < 8; ++j) value |= uint64_t(report.prior[offset++]) << (8 * j);
     return value;
+  }
+
+  static size_t width(uint64_t value) noexcept {
+    size_t n = 1;
+    while (value >= 128) {
+      value >>= 7;
+      ++n;
+    }
+    return n;
+  }
+
+  static void pack(uint8_t*& p, uint64_t value) noexcept {
+    while (value >= 128) {
+      *p++ = uint8_t(value | 128);
+      value >>= 7;
+    }
+    *p++ = uint8_t(value);
+  }
+
+  bool unpack(uint64_t& value) noexcept {
+    if (!packed) {
+      if (report.prior_size - offset < 8 || !work.take(8)) return false;
+      value = read();
+      return true;
+    }
+    value = 0;
+    for (unsigned shift = 0; shift <= 63; shift += 7) {
+      if (offset >= report.prior_size || !work.take()) return false;
+      const auto b = report.prior[offset++];
+      if (shift == 63 && b > 1) return false;
+      value |= uint64_t(b & 127) << shift;
+      if (!(b & 128)) return !shift || b;
+    }
+    return false;
   }
 
   bool identify(ogi::sha256_digest& hash, const bank_prefix* view = nullptr) noexcept {
@@ -85,11 +127,18 @@ struct history {
     saving = report.save_checkpoint && identify(current);
     if (work.stop != topology_bound_stop::none) return false;
     if (!report.prior_size) return true;
-    if (!report.prior || report.prior_size > limit || report.prior_size <= header_size ||
-        (report.prior_size - header_size) % pair_size)
+    if (!report.prior || report.prior_size > limit || report.prior_size <= flags) return discard();
+    if (!work.take(flags)) return false;
+    const auto version = read();
+    packed = version == magic;
+    if (packed && !work.take()) return false;
+    // The compact controller has already stripped its optional row mask.
+    // A full-bank restart must never interpret that trailer as records.
+    if ((!packed && (version != legacy || (report.prior_size - flags) % 16)) ||
+        (packed && (report.prior_size <= header_size || !valid_tags(report.prior[flags]) ||
+                    ((report.prior[flags] & row_mask) && !report.compact))) ||
+        read() != bank.base || read() != budget || read() != bank.sites)
       return discard();
-    if (!work.take(header_size)) return false;
-    if (read() != magic || read() != bank.base || read() != budget || read() != bank.sites) return discard();
     const auto cols = read(), rows = read(), old = read();
     // A changed bank can still suggest legal splits. Its leaf terms
     // are ineligible unless the original row prefix matches exactly.
@@ -109,35 +158,56 @@ struct history {
       previous = view;
     else
       report.ignored_history = 1;
-    offset = header_size;
+    offset = packed ? header_size : flags;
     return work.stop == topology_bound_stop::none;
+  }
+
+  bool truncate(bool full = false) noexcept {
+    saving = false;
+    report.checkpoint_truncated = true;
+    report.checkpoint_saturated = full;
+    if (full && !report.checkpoint.empty()) report.checkpoint[flags] |= saturated;
+    return true;
   }
 
   // Charge serialization while work is still available. Keep only a
   // contiguous prefix of complete records on local exhaustion.
   bool remember(const split_plan& plan) noexcept {
-    if (!saving) return true;
+    if (!saving) {
+      report.checkpoint_truncated = report.save_checkpoint;
+      return true;
+    }
     auto& out = report.checkpoint;
     const auto& node = plan.nodes[plan.nodes.size() - 1];
     const auto first = out.empty() ? header_size : out.size();
-    if (node.count >= (limit - first) / pair_size) {
-      saving = false;
-      return true;
+    const auto cap = report.checkpoint_limit < limit ? report.checkpoint_limit : limit;
+    if (first >= cap || node.count >= (cap - first) / 2) return truncate(true);
+    if (node.count + 1 > work.limit - work.used) return truncate();
+    if (!work.take(node.count + 1)) {
+      truncate();
+      return false;
     }
-    const auto end = first + (1 + node.count) * pair_size;
+    const uint64_t index = node.count ? 0 : node.column + 1;
+    const uint64_t value = node.count ? node.count : node.cut;
+    size_t end = first + width(index) + width(value);
+    size_t next{};
+    for (size_t i = 0; i < node.count; ++i) {
+      const auto& term = plan.terms[node.first + i];
+      end += width(term.row - next) + width(term.multiplier);
+      next = term.row + 1;
+    }
+    if (end > cap) return truncate(true);
     const auto grow = end > out.capacity();
     const auto cost = end - out.size() + (grow ? out.size() : 0);
-    if (cost > work.limit - work.used) {
-      saving = false;
-      return true;
+    if (cost > work.limit - work.used) return truncate();
+    if (!work.take(cost)) {
+      truncate();
+      return false;
     }
-    if (!work.take(cost)) return false;
-    const auto capacity = out.capacity() > limit / 2 ? limit : out.capacity() * 2;
+    const auto capacity = out.capacity() > cap / 2 ? cap : out.capacity() * 2;
     error local{};
-    if ((grow && !out.reserve(capacity > end ? capacity : end, local)) || !out.resize(end, local)) {
-      saving = false;
-      return true;
-    }
+    if ((grow && !out.reserve(capacity > end ? capacity : end, local)) || !out.resize(end, local))
+      return truncate();
     auto* dst = out.data() + first;
     if (first == header_size) {
       auto* p = out.data();
@@ -149,14 +219,21 @@ struct history {
       put(p, bank.rows.size());
       put(p, primitives);
       __builtin_memcpy(p, current.bytes, sizeof(current.bytes));
+      out[flags] = report.compact ? compact_bank : 0;
     }
-    put(dst, node.count ? 0 : node.column + 1);
-    put(dst, node.count ? node.count : node.cut);
+    pack(dst, index);
+    pack(dst, value);
+    next = 0;
     for (size_t i = 0; i < node.count; ++i) {
       const auto& term = plan.terms[node.first + i];
-      put(dst, term.row);
-      put(dst, term.multiplier);
+      pack(dst, term.row - next);
+      pack(dst, term.multiplier);
+      next = term.row + 1;
     }
+    ++report.checkpoint_nodes;
+    report.checkpoint_leaves += node.count != 0;
+    report.checkpoint_bytes = end;
+    if (report.checkpoint_nodes > report.reused_leaves + report.reused_splits) ++report.checkpoint_advanced;
     return true;
   }
 };
@@ -320,8 +397,9 @@ struct boxes {
 
   bool replay(bool& closed, size_t& column, uint64_t& cut) noexcept {
     if (!saved.offset || saved.offset == report.prior_size) return true;
-    if (!work.take(history::pair_size)) return false;
-    const auto index = saved.read(), value = saved.read();
+    uint64_t index{}, value{};
+    if (!saved.unpack(index) || !saved.unpack(value))
+      return work.stop == topology_bound_stop::none && saved.discard();
     if (index) {
       if (index > box.size()) return saved.discard();
       const auto j = size_t(index - 1);
@@ -333,15 +411,21 @@ struct boxes {
     }
     const auto count = value;
     if (!count || count > saved.previous.rows ||
-        count > (report.prior_size - saved.offset) / history::pair_size)
+        count > (report.prior_size - saved.offset) / (saved.packed ? 2 : 16))
       return saved.discard();
-    if (!work.take(count * history::pair_size)) return false;
     terms.clear();
+    size_t next{};
     for (size_t i = 0; i < count; ++i) {
-      const auto old = saved.read(), mass = saved.read();
-      if (old >= saved.previous.rows || !mass) return saved.discard();
+      uint64_t old{}, mass{};
+      if (!saved.unpack(old) || !saved.unpack(mass))
+        return work.stop == topology_bound_stop::none && saved.discard();
+      if (saved.packed) {
+        if (old >= saved.previous.rows - next) return saved.discard();
+        old += next;
+      }
+      if (old < next || old >= saved.previous.rows || !mass) return saved.discard();
+      next = size_t(old) + 1;
       const auto row = saved.previous.ordinal(size_t(old));
-      if (i && row <= terms[i - 1].row) return saved.discard();
       if (!terms.push({row, mass}, err)) return false;
     }
     // Identity is just a filter. A resumed leaf must independently pay
@@ -542,7 +626,23 @@ struct output {
   }
 };
 
+bool tagged(const buffer<uint8_t>& bytes, uint8_t flag) noexcept {
+  if (bytes.size() < history::header_size + 2 || bytes.size() > history::limit ||
+      __builtin_memcmp(bytes.data(), "L3BOX002", 8))
+    return false;
+  const auto tags = bytes[history::flags];
+  return history::valid_tags(tags) && (tags & flag);
+}
+
 } // namespace
+
+bool saturated_branch_checkpoint(const buffer<uint8_t>& bytes) noexcept {
+  return tagged(bytes, history::saturated);
+}
+
+bool compact_branch_checkpoint(const buffer<uint8_t>& bytes) noexcept {
+  return tagged(bytes, history::compact_bank);
+}
 
 bool branch_boxes(const hybrid_bank& bank, topology_weight_slate_view warm, uint64_t target,
                   memory_budget& memory, topology_bound_meter& work, split_plan& plan, branch_report& report,
@@ -553,6 +653,8 @@ bool branch_boxes(const hybrid_bank& bank, topology_weight_slate_view warm, uint
   fresh.nodes_limit = nodes;
   fresh.pivot_limit = pivots;
   fresh.work_limit = cap;
+  fresh.checkpoint_limit = report.checkpoint_limit;
+  fresh.compact = report.compact;
   fresh.deadline_ns = report.deadline_ns;
   const auto* seed = report.seed;
   fresh.save_checkpoint = report.save_checkpoint;
@@ -585,11 +687,12 @@ bool branch_boxes(const hybrid_bank& bank, topology_weight_slate_view warm, uint
   report.seed = nullptr;
   report.prior = nullptr;
   report.prior_size = 0;
-  // Never replace a complete prefix by the beginning of its own
-  // replay. For a borrowed prefix an empty output selects the caller's
-  // original bytes. For an owned prefix retain those bytes here.
-  if (report.save_checkpoint && !report.ignored_history && (report.limited || !ok) &&
-      report.checkpoint.size() < prior_size) {
+  // A more advanced compressed prefix can be much smaller than its
+  // predecessor. A fresh LP means all prior records have replayed.
+  // Otherwise retain the original unless it actually failed validation.
+  if (report.save_checkpoint && prior_size && !report.ignored_history && (report.limited || !ok) &&
+      !report.checkpoint_advanced &&
+      (!report.nodes || report.checkpoint_nodes < report.reused_leaves + report.reused_splits)) {
     if (previous.data() == prior && previous.size() == prior_size)
       report.checkpoint = static_cast<buffer<uint8_t>&&>(previous);
     else

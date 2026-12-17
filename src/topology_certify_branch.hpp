@@ -32,12 +32,22 @@ struct branch_report {
   // nodes costs work too. The borrowed view is cleared after the call.
   const uint8_t* prior{};
   size_t prior_size{};
-  bool save_checkpoint{};
+  bool save_checkpoint{}, compact{};
   uint64_t reused_splits{}, reused_leaves{}, ignored_history{};
+  // Completed records encoded this attempt. Advanced excludes replay.
+  // A byte-cap refusal implies truncation, other resource limits can
+  // truncate too. The writer never exceeds 8 MiB even with a larger cap.
+  size_t checkpoint_limit{8U << 20};
+  uint64_t checkpoint_nodes{}, checkpoint_leaves{}, checkpoint_bytes{}, checkpoint_advanced{};
+  bool checkpoint_saturated{}, checkpoint_truncated{};
   buffer<uint8_t> checkpoint;
   explicit branch_report(memory_budget& m) noexcept
       : candidate{m, true}, survivor{m, true}, checkpoint{m, true} {}
 };
+
+// Advisory scheduling tags only. No bytes have been trusted or replayed.
+bool saturated_branch_checkpoint(const buffer<uint8_t>&) noexcept;
+bool compact_branch_checkpoint(const buffer<uint8_t>&) noexcept;
 
 // The target includes bank.base. With proved set, plan excludes every
 // integer assignment costing <= target. Premises must be replayed separately.
