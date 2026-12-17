@@ -80,6 +80,13 @@ void exhaustive() {
       CHECK(prove_hybrid_dp(bank, slate, packing, p, 4096, memory, work, report, err));
       CHECK(report.complete && report.peak && memory.current() == saved);
       CHECK(report.extra == direct(bank, slate, packing, p));
+      if (p == 2) {
+        uint64_t bonus{};
+        CHECK(hybrid_parity_threshold(bank, slate, packing, memory, work, bonus, err));
+        CHECK(bonus <= report.extra && memory.current() == saved);
+        const auto d = packing.denominator;
+        CHECK(!bonus || bonus > (d - packing.numerator % d) % d);
+      }
     }
   }
 }
@@ -106,6 +113,25 @@ void parity() {
   hybrid_dp_report report{};
   CHECK(prove_hybrid_dp(bank, slate, packing, 2, 1, memory, work, report, err));
   CHECK(report.complete && report.extra == 2 && report.peak == 1);
+  // The span certificate sees at least one expensive slack, but does
+  // not assume the two disconnected obstructions can be added.
+  uint64_t bonus{};
+  memory_budget temp{1 << 20};
+  topology_bound_meter price{1'000'000};
+  CHECK(hybrid_parity_threshold(bank, slate, packing, temp, price, bonus, err));
+  CHECK(bonus == 1 && !temp.current());
+  for (uint64_t cap = 0; cap < price.used; ++cap) {
+    topology_bound_meter short_work{cap};
+    CHECK(!hybrid_parity_threshold(bank, slate, packing, temp, short_work, bonus, err));
+    CHECK(!bonus && !temp.current() && short_work.stop == topology_bound_stop::work_limit);
+  }
+  // A single triangle has price 3/2. Its slacks cost exactly the
+  // half-unit to the next integer and must enter the cheap span.
+  const topology_weight_slate_view single{picks, 3};
+  hybrid_packing half{memory};
+  CHECK(check_hybrid_packing(bank, single, memory, work, half, err));
+  CHECK(hybrid_parity_threshold(bank, single, half, temp, price, bonus, err));
+  CHECK(!bonus && !temp.current());
   CHECK(prove_hybrid_dp(bank, slate, packing, 3, 1, memory, work, report, err));
   CHECK(report.complete && report.extra == 0 && report.peak == 1);
 }

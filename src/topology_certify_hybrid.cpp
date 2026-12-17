@@ -119,10 +119,14 @@ bool check_hybrid(const frame& proof, topology_bound_input input, const structur
   if (prime) {
     hybrid_dp_report dp{};
     if (!prove_hybrid_dp(bank,slate,packing,unsigned(prime),4096,memory,work,dp,err)) return false;
-    // A wide trellis can exhaust the local state cap independently of
-    // the outer meters. Keep the prior receipt and leave this claim open.
-    if (!dp.complete) return true;
-    extra = dp.extra;
+    if (dp.complete) extra = dp.extra;
+    else {
+      // Only a separate, successful threshold proof can earn a charge
+      // after a local state cap. Ignore all partial trellis arithmetic.
+      if (prime != 2 || !extra_n) return true;
+      if (!hybrid_parity_threshold(bank,slate,packing,memory,work,extra,err)) return false;
+      if (!extra) return true;
+    }
   }
   uint64_t total{};
   if (!checked_add(packing.numerator,extra,total))

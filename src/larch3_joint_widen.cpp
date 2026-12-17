@@ -227,6 +227,9 @@ struct widening {
          !field("archive_priced", j.archive_priced) || !field("archive_kept", j.archive_kept) ||
          !field("archive_history_bytes", j.archive_history.size()) || !field("archive_work", j.archive_work) ||
          !field("archive_published", archive_published))) return false;
+    if (j.residue_threshold &&
+        (!field("threshold_checks", j.threshold_checks) || !field("threshold_hits", j.threshold_hits)))
+      return false;
     if (j.regrow_limit &&
         (!field("regrow_limit", j.regrow_limit) || !field("regrow_seed", j.regrow_seed) ||
          !field("regrow_reserve", j.regrow_reserve) || !field("regrow_starts", j.regrow_starts) ||
@@ -367,7 +370,7 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   uint64_t diversity_passes{}, diversity_width{}, diversity_starts{};
   uint64_t projection_limit{}, target_n{}, target_d{};
   projection_mode mode{};
-  bool converge{}, carry{}, devex{}, connectors{};
+  bool converge{}, carry{}, devex{}, connectors{}, threshold{};
   const char *archive{}, *archive_out{}, *compact_in{}, *compact_out{};
   uint64_t reactivate{}, probe_connectors{};
   uint64_t regrow_limit{}, regrow_seed{}, regrow_reserve{};
@@ -380,6 +383,10 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
       return invalid(diagnostics, "expected --points FILE at the end of the command");
     points = argv[argc-1];
     argc -= 2;
+    if (argc >= 13 && ogi::string_view{argv[argc-1]} == "--residue-threshold") {
+      threshold = true;
+      --argc;
+    }
     if (argc >= 13 && ogi::string_view{argv[argc-1]} == "--converge") {
       converge = true;
       --argc;
@@ -581,6 +588,7 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   task.job.point_path = points;
   task.job.pivot_override = pivot_override;
   task.job.connectors = connectors;
+  task.job.residue_threshold = threshold;
   task.job.probe_connectors = probe_connectors;
   task.job.regrow_limit = regrow_limit;
   task.job.regrow_seed = regrow_seed;

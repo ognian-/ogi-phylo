@@ -1177,7 +1177,7 @@ the following options in order just before `--points FILE`.
   [--regrow-connectors CHECKS SEED RESERVED] [--networks WIDTH LIMIT WORK]]
 [--equiv LIMIT]
 [--compact-out FILE [--compact-in FILE] [--reactivate LIMIT]]
-[--carry] [--devex] [--pivots COUNT] [--converge]
+[--carry] [--devex] [--pivots COUNT] [--converge] [--residue-threshold]
 ```
 
 Use a fresh bank path separate from the proof output. With bank export,
@@ -1307,6 +1307,19 @@ and rejected transfers. A `BANK1` file retains the recipes across
 invocations. Use `--warm` for a separate checked restart. `--devex`
 enables a pivot rule that estimates squared edge lengths. `--pivots`
 overrides the per-fit cap with 1–131,072. All three are opt-in.
+
+**Prove a residual cost threshold.** Put `--residue-threshold` immediately
+before `--points FILE`. If the exact binary residue search reaches its
+4,096-state cap, this option tests a separate parity obstruction. For a
+checked rational packing of value L, let g be the distance to the next
+integer, with g = 0 for integral L. Reduce the right-hand side modulo two
+against all columns with price at most g, including slack variables.
+If it lies outside their span, at least one costlier variable is required.
+The minimum price above g is then a valid additional charge. A partial
+residue search earns nothing. The counters `threshold_checks` and
+`threshold_hits` report attempts and successful obstructions.
+Current verifiers reconstruct this test from a v5 receipt. Earlier
+verifiers can leave a claim that needs this test unresolved.
 
 **Strengthen all-terminal projections.** With `--connectors`, Larch3
 prices the observed genotypes in the unit Hamming graph. It combines

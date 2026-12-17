@@ -19,4 +19,10 @@ bool prove_hybrid_dp(const hybrid_bank&, topology_weight_slate_view, const hybri
                      unsigned prime, size_t cap, memory_budget&, topology_bound_meter&,
                      hybrid_dp_report&, error&) noexcept;
 
+// For a checked packing, prove that at least one expensive variable
+// is necessary modulo two. Zero means the threshold test was inconclusive.
+// This only bounds the minimum and never marks a capped trellis complete.
+bool hybrid_parity_threshold(const hybrid_bank&, topology_weight_slate_view, const hybrid_packing&,
+                             memory_budget&, topology_bound_meter&, uint64_t& extra, error&) noexcept;
+
 } // namespace matsen

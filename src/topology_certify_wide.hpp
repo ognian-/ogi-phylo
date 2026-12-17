@@ -64,6 +64,8 @@ struct wide_job {
   uint64_t growth_passes{}, growth_width{}, growth_limit{}, growth_seed{}, growth_scans{};
   uint64_t growth_patterns{}, growth_starts{}, growth_offered{}, growth_kept{};
   bool connectors{};
+  bool residue_threshold{};
+  uint64_t threshold_checks{}, threshold_hits{};
   uint64_t probe_connectors{}, connector_probes{};
   uint64_t regrow_limit{}, regrow_seed{}, regrow_reserve{};
   uint64_t regrow_starts{}, regrow_checks{}, regrow_offered{};

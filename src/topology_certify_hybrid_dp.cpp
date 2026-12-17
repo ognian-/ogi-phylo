@@ -326,4 +326,38 @@ bool prove_hybrid_dp(const hybrid_bank& bank, topology_weight_slate_view slate, 
   return true;
 }
 
+bool hybrid_parity_threshold(const hybrid_bank& bank, topology_weight_slate_view slate,
+                             const hybrid_packing& packing, memory_budget& memory,
+                             topology_bound_meter& work, uint64_t& extra, error& err) noexcept {
+  extra = 0;
+  if (!work.take()) return false;
+  if (!packing.denominator || (slate.size && !slate.data) || slate.size > SIZE_MAX - bank.columns ||
+      packing.prices.size() != bank.columns + slate.size)
+    return fail(err, errc::invalid_graph, slate.size, "invalid parity threshold packing");
+  if (!slate.size) return true;
+  const auto d = packing.denominator;
+  const auto gap = (d - packing.numerator % d) % d;
+  // Start afresh. A capped traversal may have partially priced a component.
+  // The target is the RHS of Az - slack = b, all variables integral and
+  // nonnegative. Every solution of residual cost <= gap uses only columns
+  // priced <= gap. Span membership relaxes both multiplicities and costs.
+  priced_vectors columns{memory, work};
+  buffer<uint8_t> target{memory, true};
+  echelon cheap{memory, work, slate.size, 2};
+  if (!transpose(bank, slate, packing, 2, memory, work, columns, target, err) ||
+      !cheap.setup(err)) return false;
+  uint64_t smallest{};
+  for (size_t i = 0; i < columns.count; ++i) {
+    if (!work.take()) return false;
+    const auto price = columns.costs[i];
+    if (price <= gap) {
+      if (!cheap.insert(columns.at(i), 1)) return false;
+    } else if (!smallest || price < smallest) smallest = price;
+  }
+  size_t leading{};
+  if (!cheap.reduce(target.data(), 0, false, leading)) return false;
+  if (leading < slate.size) extra = smallest;
+  return true;
+}
+
 } // namespace matsen

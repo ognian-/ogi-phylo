@@ -364,11 +364,19 @@ struct search {
       if (!prove_hybrid_dp(bank, {rows.selection.data(), rows.selection.size()}, packing, p, 4096, memory,
                            work, dp, err))
         return false;
-      if (!dp.complete) continue;
-      ++job.dp_complete;
-      if (dp.extra > bonus) {
+      uint64_t amount{};
+      if (dp.complete) {
+        ++job.dp_complete;
+        amount = dp.extra;
+      } else if (p == 2 && job.residue_threshold) {
+        ++job.threshold_checks;
+        if (!hybrid_parity_threshold(bank, {rows.selection.data(), rows.selection.size()}, packing,
+                                     memory, work, amount, err)) return false;
+        if (amount) ++job.threshold_hits;
+      }
+      if (amount > bonus) {
         prime = p;
-        bonus = dp.extra;
+        bonus = amount;
       }
     }
     uint64_t total{};
