@@ -6,9 +6,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-from counter_cli import POINTS, run
+from connector_cli import checkpoint as triangle_checkpoint
+from counter_cli import POINTS, VALID, run
 from repl import bound, load_fixture, require
-from shape_cli import optimum
+from shape_cli import conflict_triangles, optimum
 from shell_replay import invoke, verify
 from wide_cli import MEMORY, MILLIS, WORK
 
@@ -121,6 +122,48 @@ def test_networks(binary, owner):
         0 < both["network_probe_work"] < both["network_work"] < both["discovery_work"],
         both,
     )
+    require("network_screened" not in both, "unrequested screen")
+    # Each contact in a minimum cover touches three components. Across
+    # different covers these masks overlap, yet a pair that co-occurs
+    # must be disjoint, with no unit edge between its two odd words.
+    screen = ("--screen-networks", "1000000")
+    for limit, probes in ((1, 1), (1000000, 2)):
+        tag = f"screen-{limit}"
+        result = trial(tag, (*options, screen[0], str(limit)))
+        require(
+            result["network_screened"] == result["network_nominated"] == probes
+            and result["network_probes"] == result["network_raised"] == probes
+            and result["network_screen_tight"] == 1
+            and result["network_hits"] == result["network_missed"] == 2
+            and not result["network_screen_skipped"]
+            and 0
+            < result["network_screen_work"]
+            < result["network_work"] - result["network_probe_work"]
+            and (owner / f"{tag}.bank").read_text()
+            == checkpoint(base, 6 if probes == 1 else 7, 7),
+            result,
+        )
+    limited = trial("limit", (*options[:3], "1", options[4], *screen))
+    require(
+        limited["network_screened"] == limited["network_probes"] == 1
+        and (owner / "limit.bank").read_text() == checkpoint(base, 6, 7),
+        limited,
+    )
+    capped = trial("screen-tiny", (*options[:-1], "8", *screen))
+    require(
+        capped["network_nominated"] == capped["network_stops"] == 2
+        and capped["network_probe_work"] <= 16
+        and not capped["network_raised"]
+        and (owner / "screen-tiny.bank").read_text() == weak,
+        capped,
+    )
+    for args in (
+        (*options, screen[0], "0"),
+        (*options, screen[0], "1000001"),
+        (*options, *screen, *screen),
+        (options[0], *screen),
+    ):
+        trial("bad-screen", args, invalid=True)
     for tag, flags in (("read", ()), ("again", options)):
         again = trial(tag, flags, source="both.bank")
         require(
@@ -144,6 +187,15 @@ def test_networks(binary, owner):
         stop="work_limit",
     )
     require(not (owner / "stop.bank").exists(), "published on global exhaustion")
+    trial(
+        "screen-stop",
+        (*options, *screen),
+        work=result["intake_work"]
+        + result["discovery_work"]
+        - result["network_probe_work"],
+        stop="work_limit",
+    )
+    require(not (owner / "screen-stop.bank").exists(), "published on global stop")
     # Forged coefficients and recipes agree with one another. Only
     # reconstructing the score on the observed genotypes rejects them.
     for debit in (3, 5, 18446744073709551615):
@@ -226,6 +278,95 @@ def test_networks(binary, owner):
     verify(binary, owner, name="reject", proof="false.proof", status="invalid")
 
 
+def test_connected(binary, owner):
+    # Two distinct contacts in each triple can overlap in an observed
+    # component and together span the terminal words. No probes needed.
+    conflict_triangles(binary, owner)
+    (owner / "points.txt").write_bytes(VALID)
+    run(binary, owner, "base.proof", rounds=0, bank_out="base.bank")
+    bank = triangle_checkpoint((owner / "base.bank").read_text(), True)
+    (owner / "seed.bank").write_text(bank)
+    for screened in (False, True):
+        flags = ("--connectors", "--networks", "5", "2", "1000000")
+        if screened:
+            flags += ("--screen-networks", "10")
+        result = run(
+            binary,
+            owner,
+            f"{screened}.proof",
+            rounds=0,
+            bank_in="seed.bank",
+            bank_out=f"{screened}.bank",
+            points=(*flags, *POINTS),
+        )
+        require(
+            result["network_eligible"] == 2
+            and result["network_probes"] == (0 if screened else 2)
+            and not result["network_raised"]
+            and (owner / f"{screened}.bank").read_text() == bank,
+            result,
+        )
+        if screened:
+            require(
+                result["network_screened"] == 2
+                and result["network_screen_tight"] == 0
+                and not result["network_screen_skipped"]
+                and not result["network_nominated"],
+                result,
+            )
+
+
+def test_separator(binary, owner):
+    # Four unit components, sizes 7,1,1,1. The contact cover needs
+    # three unseen words, but the metric already charges four. The
+    # distance-seven pair forces an internal observed component. No
+    # pair plus triple can connect the four using only four words.
+    leaves = {
+        str(x): bytes(65 + 2 * ((x >> i) & 1) for i in range(7))
+        for x in (1, 64, 5, 69, 8, 16, 6, 121, 102)
+    }
+    load_fixture(owner / "source.pb", b"A" * 7, leaves, [tuple(leaves)])
+    invoke(binary, owner, "certify", "topology_certify(S,12000,67108864,10000)")
+    (owner / "points.txt").write_text("POINTS1 1 7 " + "1 " * 7)
+    run(binary, owner, "base.proof", rounds=0, bank_out="base.bank")
+    header, *body = (owner / "base.bank").read_text().splitlines()
+    require(header == "BANK1 7 21 7 23 0", header)
+    (owner / "seed.bank").write_text(
+        "\n".join(
+            [
+                "BANK1 7 21 7 24 0",
+                *body[:23],
+                "R 6 1 7 0 1 1 1 2 1 3 1 4 1 5 1 6 1",
+                *body[23:],
+                "P 6 6 7 1 1 2 1 3 1 4 1 5 1 6 1 7 1",
+                "",
+            ]
+        )
+    )
+    args = ("--connectors", "--networks", "7", "1", "2000000", "--screen-networks", "1")
+    result = run(
+        binary,
+        owner,
+        "median.proof",
+        rounds=0,
+        bank_in="seed.bank",
+        bank_out="median.bank",
+        points=(*args, *POINTS),
+    )
+    require(
+        result["network_screened"]
+        == result["network_nominated"]
+        == result["network_raised"]
+        == 1
+        and result["network_extra"] == 1
+        and result["lower"] == 14
+        and (owner / "median.bank")
+        .read_text()
+        .endswith("P 7 7 7 1 1 2 1 3 1 4 1 5 1 6 1 7 1\n"),
+        result,
+    )
+
+
 def test_equiv(binary, owner):
     header, *body = fixture(binary, owner, alias=True)
     require(header == "BANK1 9 27 9 24 0", header)
@@ -278,6 +419,6 @@ def test_equiv(binary, owner):
 
 
 if __name__ == "__main__":
-    for check in (test_networks, test_equiv):
+    for check in (test_networks, test_connected, test_separator, test_equiv):
         with tempfile.TemporaryDirectory() as work:
             check(Path(sys.argv[1]).resolve(strict=True), Path(work))

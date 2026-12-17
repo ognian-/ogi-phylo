@@ -138,6 +138,36 @@ bool signed_prices() {
   return true;
 }
 
+bool split_residuals() {
+  memory_budget memory;
+  topology_bound_meter work{100000};
+  error err{};
+  hybrid_bank bank{memory};
+  bank.sites = bank.columns = 2;
+  CHECK(bank.coefficients.push({0, 1}, err));
+  CHECK(bank.rows.push({0, 1, 1, 3}, err));
+  buffer<hybrid_range> box{memory, true};
+  CHECK(box.push({0, 1}, err) && box.push({0, 1}, err));
+  // Twice the integer numerator of x/3 >= 1/3 yields 2 - x + y.
+  // Equality at (1,0) must be admitted. Either restriction excludes it.
+  hybrid_multiplier term{0, 2};
+  auto excludes = [&]() {
+    err = {};
+    return exclude_hybrid_box(bank, &term, 1, 1, box, 1, memory, work, err);
+  };
+  CHECK(!excludes() && err.code == errc::malformed);
+  box[0].high = 0;
+  CHECK(excludes());
+  box[0].high = box[1].low = 1;
+  CHECK(excludes());
+  box[1].low = 2;
+  CHECK(!excludes() && err.code == errc::malformed);
+  box[1].low = 0;
+  term.multiplier = bank.rows[0].rhs = UINT64_MAX;
+  CHECK(!excludes() && err.code == errc::overflow);
+  return true;
+}
+
 bool checked_limits() {
   memory_budget memory;
   topology_bound_meter work{100000};
@@ -193,5 +223,5 @@ bool checked_limits() {
 } // namespace
 
 int main() {
-  return two_triangles() && signed_rounding() && signed_prices() && checked_limits() ? 0 : 1;
+  return two_triangles() && signed_rounding() && signed_prices() && split_residuals() && checked_limits() ? 0 : 1;
 }

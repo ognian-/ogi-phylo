@@ -262,6 +262,13 @@ struct widening {
                               {"network_cuts", j.network_cuts}};
       for (const auto& stat : network)
         if (!field(stat.name, stat.value)) return false;
+      if (j.network_screen_limit &&
+          (!field("network_screen_limit", j.network_screen_limit) ||
+           !field("network_screened", j.network_screened) ||
+           !field("network_screen_skipped", j.network_screen_skipped) ||
+           !field("network_screen_tight", j.network_screen_tight) ||
+           !field("network_nominated", j.network_nominated) ||
+           !field("network_screen_work", j.network_screen_work))) return false;
     }
     if (j.compact_out) {
       const counter active[]{{"compact_bytes", j.compact_bytes},
@@ -374,7 +381,7 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   const char *archive{}, *archive_out{}, *compact_in{}, *compact_out{};
   uint64_t reactivate{}, probe_connectors{};
   uint64_t regrow_limit{}, regrow_seed{}, regrow_reserve{};
-  uint64_t network_width{}, network_limit{}, network_budget{}, equiv_limit{};
+  uint64_t network_width{}, network_limit{}, network_budget{}, network_screen_limit{}, equiv_limit{};
   uint64_t archive_limit{}, pivot_override{}, parity_passes{}, parity_limit{};
   uint64_t exchange_passes{}, exchange_limit{};
   uint64_t growth_passes{}, growth_width{}, growth_limit{}, growth_seed{};
@@ -421,6 +428,11 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
     if (argc >= 14 && ogi::string_view{argv[argc-2]} == "--equiv") {
       if (!positive(argv[argc-1], equiv_limit) || equiv_limit > 65536)
         return invalid(diagnostics, "expected --equiv LIMIT in 1..65536");
+      argc -= 2;
+    }
+    if (argc >= 14 && ogi::string_view{argv[argc-2]} == "--screen-networks") {
+      if (!positive(argv[argc-1], network_screen_limit) || network_screen_limit > 1000000)
+        return invalid(diagnostics, "expected --screen-networks LIMIT in 1..1000000");
       argc -= 2;
     }
     if (argc >= 16 && ogi::string_view{argv[argc-4]} == "--networks") {
@@ -537,6 +549,8 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
       return invalid(diagnostics, "regrowth requires connector exchange with RESERVED below LIMIT");
     if (probe_connectors && (!connectors || !exchange_passes))
       return invalid(diagnostics, "--probe-connectors requires --exchange-growth and --connectors");
+    if (network_screen_limit && !network_limit)
+      return invalid(diagnostics, "--screen-networks requires --networks");
     if (network_limit && !connectors)
       return invalid(diagnostics, "--networks requires --connectors");
     if (equiv_limit && !bank_out)
@@ -596,6 +610,7 @@ int widen_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnos
   task.job.network_width = network_width;
   task.job.network_limit = network_limit;
   task.job.network_budget = network_budget;
+  task.job.network_screen_limit = network_screen_limit;
   task.job.equiv_limit = equiv_limit;
   task.job.compact_in = compact_in;
   task.job.compact_out = compact_out;

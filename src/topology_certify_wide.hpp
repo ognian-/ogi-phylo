@@ -73,6 +73,8 @@ struct wide_job {
   uint64_t network_width{}, network_limit{}, network_budget{}, network_eligible{}, network_probes{};
   uint64_t network_work{}, network_probe_work{}, network_stops{}, network_capped{}, network_raised{};
   uint64_t network_extra{}, network_hits{}, network_missed{}, network_mask{}, network_cuts{};
+  uint64_t network_screen_limit{}, network_screened{}, network_nominated{}, network_screen_work{};
+  uint64_t network_screen_skipped{}, network_screen_tight{};
   uint64_t equiv_limit{}, equiv_patterns{}, equiv_scans{}, equiv_offered{}, equiv_kept{}, equiv_work{};
   const char* compact_in{};
   const char* compact_out{};

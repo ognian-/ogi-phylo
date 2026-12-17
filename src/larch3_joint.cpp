@@ -14,6 +14,7 @@
 #include "larch3_joint_menu.hpp"
 #include "larch3_joint_forecast.hpp"
 #include "larch3_joint_construct.hpp"
+#include "larch3_joint_pair.hpp"
 #include "larch3_joint_guidance.hpp"
 #include "larch3_joint_profile.hpp"
 #include "larch3_joint_proof.hpp"
@@ -67,6 +68,8 @@ constexpr char usage[]{
     "                        1..64 calls, limits per branch, status 0 on completion\n"
     "  --shared-grammar      keep an additive TREE/DAG owner across searches (minimum 2048 MiB)\n"
     "  larch3 joint --construct-donor TREE POLICY OUTPUT WORK BYTES MILLIS\n"
+    "  --coordinate-donors shared|complement  assign two trees jointly or build a pair from one\n"
+    "  --coordinate-work N   limit coordinated donor construction (default 500000000)\n"
     "  --construct POLICY    shared ordered, lookahead, wide, cross, direct, resolve, ordinary, refine or auto\n"
     "                        band, band-only, band-direct, band-uniform, window, larger, shift, neutral\n"
     "                        neutral allows one equal-price experimental offer per plateau\n"
@@ -217,6 +220,8 @@ struct settings {
   }
   const char* restore{};
   const char* construct{};
+  const char* coordinate{};
+  uint64_t coordinate_work{500'000'000};
   uint64_t construct_work{500'000'000}, construct_passes{1};
   bool construct_retain{};
   uint64_t request_work{100'000'000}, recovery_work{2'000'000'000};
@@ -431,6 +436,7 @@ struct settings {
                      {"--search-seconds", search}, {"--spr-seconds", spr}, {"--proof-work", proof_work},
                      {"--verify-work", verify_work}, {"--proof-candidates", candidates},
                      {"--proof-total-work", proof_total_work}, {"--verify-total-work", verify_total_work},
+                     {"--coordinate-work", coordinate_work},
                      {"--construct-work", construct_work}, {"--construct-passes", construct_passes},
                      {"--path-work", path_work}, {"--seed", seed},
                      {"--path-step", path_step}, {"--online-work", online_work},
@@ -489,6 +495,7 @@ struct settings {
       const auto* arg = argv[i];
       if (opt == "--source" && !source) source = arg;
       else if (opt == "--paths-after" && !paths_position) paths_position = arg;
+      else if (opt == "--coordinate-donors" && !coordinate) coordinate = arg;
       else if (opt == "--construct" && !construct) construct = arg;
       else if (opt == "--grammar-snapshot" && !restore) restore = arg;
       else if (opt == "--out" && !out) out = arg;
@@ -531,8 +538,18 @@ struct settings {
     }
     const bool standalone = repair_only || exchange_only;
     if (standalone && proof_preflight) return false;
+    if (coordinate) {
+      if (!shared || standalone || !coordinate_work || coordinate_work == UINT64_MAX) return false;
+      const string_view mode{coordinate};
+      if (mode == "complement") {
+        if (donor_count > 1 || (!donor_count && !source)) return false;
+        if (!donor_count) donors[0] = source;
+        donor_count = 2;
+      } else if (mode != "shared" || donor_count != 2) return false;
+    }
     for (const auto& o : options) {
       if (!o.seen) continue;
+      if (&o.value == &coordinate_work && !coordinate) return false;
       if (&o.value == &path_step && (!shared || !rounds || !path_step || path_step >= path_work ||
           (paths_position && string_view{paths_position} == "off"))) return false;
       if (&o.value == &online_work && (online_work < 96 || online_work > 120'000'000'000)) return false;
@@ -909,7 +926,7 @@ struct controller {
   io::byte_sink diagnostics;
   error& err;
   path root{};
-  uint64_t start{}, deadline{}, proof_budget{};
+  uint64_t start{}, deadline{}, proof_budget{}, coordinate_used{};
   uint64_t fresh_proof_work{}, fresh_verify_work{}, proof_skips{};
   uint64_t session_work{}, last_intake{}, producer_cap{}, paid_producer{}, paid_jobs{};
   uint64_t online_used() const noexcept {
@@ -1069,6 +1086,41 @@ struct controller {
       return fail(err, errc::resource_limit, 0, "joint profile allocation failed");
     size_t index{};
     if (!join(name, root, "source.pb", err) || !add(name, "founder", options.shared, index, options.source)) return false;
+    if (options.coordinate) {
+      path original[2]{}, generated[2]{};
+      for (size_t i=0; i<2; ++i) {
+        if (!join(generated[i],root,label{"donor-",i,".pb"}.name,err)) return false;
+        if (options.donors[i] &&
+            (!join(original[i],root,label{"unpaired-",i,".pb"}.name,err) ||
+             !copy_input(options.donors[i],original[i],err))) return false;
+      }
+      joint_pair_report report{};
+      {
+        topology_bound_meter cost{options.coordinate_work};
+        cost.deadline_ns = deadline;
+        memory_budget scratch{proof_budget};
+        if (!coordinate_joint_donors(original[0],options.donors[1] ? original[1] : nullptr,
+                                     generated[0],generated[1],report,scratch,cost,err)) {
+          if (err.code == errc::none)
+            return fail(err,errc::resource_limit,cost.used,"coordinated donor budget exhausted");
+          return false;
+        }
+        coordinate_used = cost.used;
+        json_writer j{log()};
+        j.object().field("event","coordinate").field("mode",options.coordinate)
+          .field("work",cost.used).field("peak_bytes",scratch.peak())
+          .field("literal0",report.literal[0]).field("literal1",report.literal[1])
+          .field("free0",report.free[0]).field("free1",report.free[1])
+          .field("shared",report.shared).field("changes",report.changes);
+        if (!write(j)) return false;
+      }
+      for (size_t i=0; i<2; ++i) {
+        if (!add(generated[i],"donor",false,index)) return false;
+        if (pool[index].profile.total != report.literal[i])
+          return fail(err,errc::invalid_graph,i,"coordinated price changed on readback");
+      }
+      return true;
+    }
     for (size_t i = 0; i < options.donor_count; ++i) {
       label donor{"donor-", i, ".pb"};
       if (!join(name, root, donor.name, err) || !add(name, "donor", true, index, options.donors[i])) return false;
@@ -2852,6 +2904,7 @@ struct controller {
     if (options.proof_discover)
       j.field("proof_discoveries", proof_discoveries).field("verified_discoveries", verified_discoveries)
        .field("discovery_gain", discovery_gain).field("discovery_work", discovery_work);
+    if (options.coordinate) j.field("coordinate_work",coordinate_used);
     if (options.proof_keep_guide) j.field("kept_guides", kept_guides);
     if (options.proof_refresh_guide) j.field("refreshed_guides", refreshed_guides);
     digest(j, "observations_sha256", pool[0].profile.observations);
@@ -2919,6 +2972,7 @@ struct controller {
        .field("intake_reserve",options.intake_limit()).field("chart_reserve",b/12)
        .field("membership_reserve",b/24).field("publication_reserve",b/48).field("trace_reserve",b/96)
        .field("producer_limit",options.producer_limit());
+    if (options.coordinate) j.field("coordinate_donors",options.coordinate).field("coordinate_work", options.coordinate_work);
     if (options.construct) j.field("construct", options.construct)
       .field("construct_work", options.construct_work).field("construct_passes", options.construct_passes)
       .field("construct_retain", options.construct_retain);
@@ -3033,7 +3087,7 @@ bool portfolio_run(int argc, char** argv, io::byte_sink out, io::byte_sink diagn
   } else {
     auto& base = live.base;
     live.arrival = argv[4];
-    if (!base.parse(argc-pos+2, argv+pos-2) || !base.shared || base.exchange_only || base.repair_only ||
+    if (!base.parse(argc-pos+2, argv+pos-2) || !base.shared || base.coordinate || base.exchange_only || base.repair_only ||
         base.rounds+1 != m.stages) return invalid();
     for (size_t i = 0; i < m.actions; ++i)
       if (base.donor_count + data.actions[i].count + 1 > max_inputs ||

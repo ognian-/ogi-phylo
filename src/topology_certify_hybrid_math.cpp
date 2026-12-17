@@ -128,6 +128,38 @@ bool append_hybrid_cut(hybrid_bank& bank, const hybrid_multiplier* terms, size_t
   return true;
 }
 
+bool exclude_hybrid_box(const hybrid_bank& bank, const hybrid_multiplier* terms, size_t count,
+                        uint64_t denominator, const buffer<hybrid_range>& box, uint64_t budget,
+                        memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
+  if (!denominator || !terms || !count || count > bank.rows.size() || box.size() != bank.columns)
+    return fail(err, errc::malformed, count, "invalid split leaf");
+  row_sum sum{memory};
+  if (!sum.initialize(bank, work, err)) return false;
+  for (size_t i = 0; i < count; ++i) {
+    if (i && terms[i-1].row >= terms[i].row)
+      return fail(err, errc::malformed, i, "unordered split multipliers");
+    if (!sum.add(bank, terms[i].row, terms[i].multiplier, work, err)) return false;
+  }
+  // D c.x >= y.b + (D c - y.A).x. A negative coordinate is safe
+  // only because we charge it at the *upper* end of the current box.
+  signed_sum bound{}, limit{};
+  if (__builtin_mul_overflow(budget, denominator, &limit) ||
+      __builtin_add_overflow(sum.rhs, 0, &bound))
+    return fail(err, errc::overflow, 0, "split objective overflows");
+  for (size_t j = 0; j < box.size(); ++j) {
+    if (!work.take()) return false;
+    const auto range = box[j];
+    if (range.low > range.high || range.high > budget)
+      return fail(err, errc::malformed, j, "invalid split interval");
+    signed_sum delta{}, charge{};
+    if (__builtin_sub_overflow(j < bank.sites ? denominator : 0, sum.columns[j].value, &delta) ||
+        __builtin_mul_overflow(delta, delta < 0 ? range.high : range.low, &charge) ||
+        __builtin_add_overflow(bound, charge, &bound))
+      return fail(err, errc::overflow, j, "split residual overflows");
+  }
+  return bound > limit || fail(err, errc::malformed, 0, "split leaf does not exclude the target");
+}
+
 bool check_hybrid_packing(const hybrid_bank& bank, topology_weight_slate_view slate, memory_budget& memory,
                           topology_bound_meter& work, hybrid_packing& result, error& err) noexcept {
   result = hybrid_packing{memory};

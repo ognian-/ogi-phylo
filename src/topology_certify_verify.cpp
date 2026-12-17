@@ -664,7 +664,7 @@ struct verification_run {
     // Cutoff transcripts were issued before any mixed packing. Replaying a
     // different target here could reopen an unfinished final attempt.
     auto prior = expected;
-    if (expected.version == 5) {
+    if (expected.version >= 5) {
       if (!proof.header.number("hybrid_prior",prior.lower,err)) return error_result();
       if (prior.lower < expected.base || prior.lower > expected.lower) {
         fail(err,errc::malformed,0,"mixed capacity prior leaves the claimed interval");
@@ -677,7 +677,7 @@ struct verification_run {
     if (expected.incumbent == topology_incumbent_kind::refinement && refinement.upper_available)
       upper(refinement.upper,0,false);
     if (!repriced) return error_result();
-    if (expected.version == 5) {
+    if (expected.version >= 5) {
       if (!structural.complete || !weighted.complete) return complete(expected,true);
       uint64_t mixed{};
       bool finished{};

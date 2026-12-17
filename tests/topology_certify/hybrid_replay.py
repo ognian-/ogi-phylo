@@ -27,7 +27,7 @@ def exercise(binary, owner):
     raw = (owner / "certify.stdout").read_text()
     proof = owner / "extended.txt"
 
-    def replay(name, data, status="verified", work=100_000_000):
+    def replay(name, data, status="verified", work=100_000_000, version=5):
         proof.write_text(data)
         v, _ = verify(
             binary,
@@ -39,7 +39,7 @@ def exercise(binary, owner):
         )
         if status == "verified":
             require(
-                v["proof_version"] == 5
+                v["proof_version"] == version
                 and v["lower_bound"] == 59
                 and v["upper_bound"] == h["upper_bound"],
                 v,
@@ -52,6 +52,31 @@ def exercise(binary, owner):
     terms = [["c", i, 1] for i in range(3)]
     cut = attach(raw, {"total": "59", "terms": [["g", [2, terms], 1, 1]]})
     replay("integer", cut)
+    lines = []
+    for line in cut.splitlines():
+        if line.startswith("topology_certify S "):
+            line = " ".join(
+                t
+                for t in line.split()
+                if not t.startswith("hybrid_")
+                or t.startswith(("hybrid_prior=", "hybrid_lower="))
+            ).replace("proof_version=5", "proof_version=6")
+            line += " hybrid_rows=7 hybrid_nodes=3"
+        elif line.startswith("topology_certify_hybrid S "):
+            line = line.replace(" n=1 d=1", " n=0 d=1")
+        elif line.startswith("topology_certify_end S "):
+            lines += [
+                "topology_certify_hybrid S ordinal=4 kind=split index=0 k=0",
+                "topology_certify_hybrid S ordinal=5 kind=leaf d=1 terms=3:1",
+                "topology_certify_hybrid S ordinal=6 kind=leaf d=1 terms=3:1",
+            ]
+        lines.append(line)
+    split = "\n".join(lines) + "\n"
+    v = replay("split", split, version=6)
+    stopped = replay("split-stop", split, "unresolved", work=v["work"] - 1)
+    require(
+        stopped["stop"] == "work_limit" and not stopped["globally_optimal"], stopped
+    )
     bridge = attach(raw, {"total": "57", "terms": [["b", i, 1, 1] for i in range(3)]})
     replay("bridges", bridge)
     # A weaker packing must preserve the separate earlier proof.
@@ -59,6 +84,20 @@ def exercise(binary, owner):
     v = replay("bounded", cut, status="unresolved", work=1000)
     require(v["stop"] == "work_limit" and not v["globally_optimal"], v)
     mutations = (
+        (split, "hybrid_nodes=3", "hybrid_nodes=1"),
+        (split, "kind=split index=0 k=0", "kind=split index=0 k=999"),
+        (split, "ordinal=5 kind=leaf d=1", "ordinal=5 kind=leaf d=2"),
+        (
+            split,
+            "ordinal=6 kind=leaf d=1 terms=3:1",
+            "ordinal=6 kind=leaf d=1 terms=3:0",
+        ),
+        (
+            split,
+            "ordinal=6 kind=leaf d=1 terms=3:1",
+            "ordinal=6 kind=split index=1 k=0",
+        ),
+        (split, "kind=g index=2 n=0", "kind=g index=2 n=1"),
         (parity, "hybrid_prime=2", "hybrid_prime=4"),
         (parity, "hybrid_extra_numerator=1", "hybrid_extra_numerator=0"),
         (parity, "hybrid_numerator=117", "hybrid_numerator=118"),

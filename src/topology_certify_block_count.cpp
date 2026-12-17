@@ -1,4 +1,5 @@
 #include "topology_certify_block_count.hpp"
+#include "topology_certify_network_catalog.hpp"
 
 #include <ogi/fallible_sort_u64.hpp>
 
@@ -362,6 +363,44 @@ bool count_topology_block(topology_bound_input input, const uint64_t* sites, siz
                           error& err) noexcept {
   return project_topology_block(input, sites, count, memory, work, out, err) &&
          count_projected(count, memory, work, out, err);
+}
+
+bool project_topology_components(topology_bound_input input, const uint64_t* sites, size_t count,
+                                 memory_budget& memory, topology_bound_meter& work, topology_counted_block& out,
+                                 error& err) noexcept {
+  if (!project_topology_block(input, sites, count, memory, work, out, err)) return false;
+  // On small projections a dense scan costs less than visiting every
+  // one-step variant and binary-searching the packed terminals for it.
+  constexpr size_t dense = 128;
+  const auto n = out.rows.size();
+  if (n > dense) return census(count, memory, work, out, err);
+  buffer<uint64_t> labels{memory, true};
+  if (!work.take(n) || !labels.resize(n, err)) return false;
+  for (auto& x : labels) x = no_component;
+  uint64_t m = 0, boundary = 3 * n * count;
+  size_t queue[dense];
+  for (size_t seed = 0; seed < n; ++seed) {
+    if (labels[seed] != no_component) continue;
+    queue[0] = seed;
+    labels[seed] = m;
+    size_t tail = 1;
+    for (size_t head = 0; head < tail; ++head) {
+      if (!work.take(n)) return false;
+      const auto a = out.rows[queue[head]];
+      for (size_t j = 0; j < n; ++j) {
+        if (topology_network_detail::hamming(a, out.rows[j]) != 1) continue;
+        --boundary;
+        if (labels[j] != no_component) continue;
+        labels[j] = m;
+        queue[tail++] = j;
+      }
+    }
+    ++m;
+  }
+  out.row_components = static_cast<buffer<uint64_t>&&>(labels);
+  out.components = m;
+  out.boundary_incidences = boundary;
+  return true;
 }
 
 bool count_topology_packed_rows(const uint64_t* rows, size_t row_count, size_t width,

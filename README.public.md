@@ -195,6 +195,34 @@ score. It starts a new epoch with the specified budgets. It does not
 resume the previous menu cursor or infer donor history from a merged DAG.
 Use `--prior` or `--prior-g4` separately to bring forward proof evidence.
 
+To coordinate the physical labels of two donor trees, use a fresh output
+directory and one of these experimental modes.
+
+```sh
+build/larch3 joint --shared-grammar --source founder.pb --out paired \
+  --coordinate-donors shared --donor first.pb --donor second.pb
+build/larch3 joint --shared-grammar --source founder.pb --out generated \
+  --coordinate-donors complement --donor first.pb --coordinate-work 500000000
+```
+
+`shared` requires exactly two TREE donors with the same observations.
+`complement` takes one TREE, or uses the source when it is a TREE and
+there is no donor. It generates a companion by exchanging the outer leaf
+of each disjoint rooted triplet with the second leaf of its cherry.
+The general source can be a DAG when the donor trees are explicit.
+
+Both modes minimize the two literal scores together subject to equal
+states along the common prefix of identical child partitions. Child
+order is immaterial to matching. Below a disagreement, the subtrees are
+priced independently. The stored labels affect which productions can
+combine. Subsequent chart scoring can reassign all internal states.
+The run keeps the supplied trees as `unpaired-*.pb` and reads the new
+`donor-*.pb` files through ordinary admission. Inspect the `coordinate`
+ledger entry for independent and paired scores, shared vertices, exchanges,
+work and peak scratch bytes. Add the summary's `coordinate_work` to other
+work charges. Its separate positive finite limit defaults to 500 million.
+Exhaustion stops admission. Portfolio and online work modes exclude this option.
+
 * The resident chart keeps cumulative work and combination counts.
   `--grammar-combinations N` lowers its one-million combination limit.
   `--slice-jobs N` yields after N producer jobs in a slice. Deep searches
@@ -1174,7 +1202,8 @@ the following options in order just before `--points FILE`.
 [--separate-projections PASSES LIMIT] [--diversity PASSES WIDTH STARTS]
 [--archive FILE LIMIT [--archive-out FILE]] [--growth PASSES WIDTH STARTS SEED]
 [--exchange-growth PASSES LIMIT] [--connectors [--probe-connectors LIMIT]
-  [--regrow-connectors CHECKS SEED RESERVED] [--networks WIDTH LIMIT WORK]]
+  [--regrow-connectors CHECKS SEED RESERVED] [--networks WIDTH LIMIT WORK
+  [--screen-networks CHECKS]]]
 [--equiv LIMIT]
 [--compact-out FILE [--compact-in FILE] [--reactivate LIMIT]]
 [--carry] [--devex] [--pivots COUNT] [--converge] [--residue-threshold]
@@ -1377,6 +1406,15 @@ work exhaustion), `network_capped` (incomplete network search),
 `network_hits` counts newly violated projection and point pairs,
 `network_missed` counts distinct excluded input ordinals and
 `network_mask` gives their bit mask. Exclusions by cuts are separate.
+
+Append `--screen-networks CHECKS` immediately after the network arguments
+to screen up to 1–1,000,000 ordered supports. The optional screen examines
+compatible pairs of hidden contacts and separated four-component networks.
+Only nominated supports consume exact probes. Screening can miss improvements.
+Every increase still requires a completed exact exclusion. Inspect
+`network_screened`, `network_nominated`, `network_screen_skipped` and
+`network_screen_tight`. Both `network_screen_work` and `network_probe_work`
+are included in `network_work`.
 
 **Substitute equivalent sites.** With `POINTS2`, add `--equiv LIMIT`
 for 1–65,536 offers across the input points before the first fit. This
@@ -1592,6 +1630,20 @@ and genotype occurrence costs, integer cuts and optional modular evidence. The s
 `topology_verify` command reconstructs these rows from checked premises,
 tests the shared capacities and recomputes the bound with exact arithmetic.
 The verifier requires only the receipt and its pinned inputs.
+
+Version 6 enables replay of a separate integer branching proof over the
+same reconstructed inequalities. For target `hybrid_lower`, a cheaper
+tree could spend at most `B = hybrid_lower - 1 - distinct_floor` excess
+units. Every site excess and every block occurrence excess lies in
+`[0,B]` by the block accounting identities. The verifier splits one
+integer range at a time and requires both children. Each leaf supplies
+a positive denominator and a sparse nonnegative combination of integer
+rows. The verifier checks the worst residual cost over the entire box,
+including any negative coefficient at its upper endpoint. Every leaf
+must exclude cost B or less. Incomplete trees, overflow and resource
+stops give no new bound. The experimental producer lives in
+[`docs/atg/bundles_integer.py`](docs/atg/bundles_integer.py).
+Widening still takes version 5 input.
 
 ## License
 

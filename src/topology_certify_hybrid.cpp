@@ -31,18 +31,28 @@ bool wide_recipe::pairs(string_view text, bool rounding, size_t offset, topology
 }
 
 bool wide_recipe::decode(const frame& proof, memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
+  uint64_t version{};
+  if (!proof.header.number("proof_version",version,err)) return false;
+  const bool split = version == 6;
+  bool tail{};
   fields row{memory};
   for (const auto& item : proof.rows) {
     if (!work.take()) return false;
     if (item.kind != row_kind::hybrid) continue;
     uint64_t index{}, n{}, d{};
-    if (!row.parse(item.payload,item.offset,work,err) || !row.number("index",index,err) ||
+    if (!row.parse(item.payload,item.offset,work,err)) return false;
+    if (split && (row.find("kind") == "split" || row.find("kind") == "leaf")) {
+      tail = true;
+      continue;
+    }
+    if (tail) return fail(err,errc::malformed,item.offset,"premise follows split proof");
+    if (!row.number("index",index,err) ||
         !row.number("n",n,err) || !row.number("d",d,err)) return false;
     const auto kind = row.find("kind");
     const auto terms = row.find("terms");
     const bool many = kind == "m" || kind == "g" || kind == "q";
     if (row.entries.size() != (many ? 6u : 5u) || many != !terms.empty() ||
-        !d || (!n && (d != 1 || kind == "g")))
+        !d || (split ? (n || d != 1) : (!n && (d != 1 || kind == "g"))))
       return fail(err,errc::malformed,item.offset,"invalid mixed inequality fields");
     const auto ordinal = primitives.size()+cuts.size();
     if (n && !selection.push({ordinal,{n,d}},err)) return false;
@@ -66,11 +76,88 @@ bool wide_recipe::decode(const frame& proof, memory_budget& memory, topology_bou
     } else return fail(err,errc::malformed,item.offset,"unknown mixed inequality kind");
     if (!primitives.push(primitive,err)) return false;
   }
-  return (!primitives.empty() && !selection.empty()) ||
+  return (!primitives.empty() && (split ? tail : !selection.empty())) ||
       fail(err,errc::malformed,0,"empty mixed capacity proof");
 }
 
 namespace {
+
+// Read an exhaustive binary partition in preorder. Recompute the boxes
+// and every leaf bound. The proof never supplies its own variable bounds.
+bool check_split_tree(const frame& proof, const hybrid_bank& bank, uint64_t claimed,
+                      memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
+  uint64_t nodes{};
+  if (!proof.header.number("hybrid_nodes",nodes,err)) return false;
+  if (!nodes || !(nodes & 1) || nodes > proof.counts[size_t(row_kind::hybrid)][0] ||
+      claimed <= bank.base)
+    return fail(err,errc::malformed,0,"invalid split proof extent or target");
+  const auto budget = claimed - 1 - bank.base;
+  // Each site excess is bounded by the total excess. For each structural
+  // block the unconditional bridge bounds the sum of its nonnegative
+  // occurrence variables by that block's site excess, even when the
+  // particular bridge row is not used in a leaf combination.
+  buffer<hybrid_range> box{memory,true};
+  if (!work.take(bank.columns) || !box.resize(bank.columns,err)) return false;
+  for (auto& range : box) range = {0,budget};
+  struct branch { size_t column; uint64_t cut; hybrid_range saved; bool right; };
+  buffer<branch> path{memory,true};
+  buffer<hybrid_multiplier> terms{memory,true};
+  fields row{memory};
+  bool done{};
+  for (const auto& item : proof.rows) {
+    if (!work.take()) return false;
+    if (item.kind != row_kind::hybrid) continue;
+    if (!row.parse(item.payload,item.offset,work,err)) return false;
+    const auto kind = row.find("kind");
+    if (kind != "split" && kind != "leaf") continue;
+    if (!nodes || done || row.entries.size() != 4)
+      return fail(err,errc::malformed,item.offset,"extraneous split proof data");
+    --nodes;
+    if (kind == "split") {
+      uint64_t index{}, cut{};
+      if (!row.number("index",index,err) || !row.number("k",cut,err)) return false;
+      if (index >= box.size() || cut < box[index].low || cut >= box[index].high)
+        return fail(err,errc::malformed,item.offset,"split leaves an empty child");
+      if (!path.push({size_t(index),cut,box[index],false},err)) return false;
+      box[index].high = cut;
+      continue;
+    }
+    uint64_t denominator{};
+    if (!row.number("d",denominator,err)) return false;
+    auto text = row.find("terms");
+    if (!work.take(text.size())) return false;
+    terms.clear();
+    while (!text.empty()) {
+      if (!work.take()) return false;
+      const auto end = text.find(',');
+      const auto pair = text.substr(0,end);
+      const auto colon = pair.find(':');
+      uint64_t id{}, mass{};
+      if (colon == string_view::npos || !ogi::parse_decimal_u64(pair.substr(0,colon),id) ||
+          id >= bank.rows.size() || !ogi::parse_decimal_u64(pair.substr(colon+1),mass))
+        return fail(err,errc::malformed,item.offset,"invalid split leaf terms");
+      if (!terms.push({size_t(id),mass},err)) return false;
+      if (end == string_view::npos) break;
+      text = text.substr(end+1);
+      if (text.empty()) return fail(err,errc::malformed,item.offset,"trailing split leaf separator");
+    }
+    if (!exclude_hybrid_box(bank,terms.data(),terms.size(),denominator,box,budget,memory,work,err))
+      return false;
+    while (!path.empty()) {
+      if (!work.take()) return false;
+      auto& top = path[path.size()-1];
+      box[top.column] = top.saved;
+      if (!top.right) {
+        top.right = true;
+        box[top.column].low = top.cut + 1;
+        break;
+      }
+      path.pop();
+    }
+    done = path.empty();
+  }
+  return (done && !nodes) || fail(err,errc::malformed,0,"unfinished split proof");
+}
 
 bool matches(uint64_t a, uint64_t b, uint64_t n, uint64_t d) noexcept {
   if (!b || !d) return false;
@@ -90,10 +177,12 @@ bool check_hybrid(const frame& proof, topology_bound_input input, const structur
   complete = false;
   const auto& h = proof.header;
   uint64_t n{}, d{}, extra_n{}, extra_d{}, prime{}, claimed{}, base{};
-  if (!h.number("hybrid_numerator",n,err) || !h.number("hybrid_denominator",d,err) ||
-      !h.number("hybrid_extra_numerator",extra_n,err) || !h.number("hybrid_extra_denominator",extra_d,err) ||
-      !h.number("hybrid_prime",prime,err) || !h.number("hybrid_lower",claimed,err) ||
+  uint64_t version{};
+  if (!h.number("proof_version",version,err) || !h.number("hybrid_lower",claimed,err) ||
       !h.number("distinct_floor",base,err)) return false;
+  if (version == 5 && (!h.number("hybrid_numerator",n,err) || !h.number("hybrid_denominator",d,err) ||
+      !h.number("hybrid_extra_numerator",extra_n,err) || !h.number("hybrid_extra_denominator",extra_d,err) ||
+      !h.number("hybrid_prime",prime,err))) return false;
   if (prime && prime != 2 && prime != 3 && prime != 5)
     return fail(err,errc::malformed,h.offset,"unsupported mixed residue prime");
   if (!structure.complete || !weighted.complete)
@@ -108,6 +197,12 @@ bool check_hybrid(const frame& proof, topology_bound_input input, const structur
   for (const auto& group : terms.cuts) {
     if (!append_hybrid_cut(bank,terms.inputs.data()+group.first,group.count,group.divisor,memory,work,err))
       return false;
+  }
+  if (version == 6) {
+    if (!check_split_tree(proof,bank,claimed,memory,work,err)) return false;
+    lower = claimed;
+    complete = true;
+    return true;
   }
   const topology_weight_slate_view slate{terms.selection.data(),terms.selection.size()};
   hybrid_packing packing{memory};

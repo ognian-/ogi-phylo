@@ -101,7 +101,8 @@ struct search {
     // Existing cuts use only earlier primitives. Only the initial
     // checkpoint can have cuts depending on a row just upgraded.
     if (changed && !built && !reprice_cuts(bank, job.connector_cuts)) return false;
-    if (job.network_probes >= job.network_limit) return true;
+    if (job.network_probes >= job.network_limit ||
+        (job.network_screen_limit && job.network_screened >= job.network_screen_limit)) return true;
     const auto before = work.used, prior = job.network_raised;
     const bool ok = tighten_networks(input, bank, rows, built, potential, points, job, memory, work, err) &&
                     (built || prior == job.network_raised || reprice_cuts(bank, job.network_cuts));

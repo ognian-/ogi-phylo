@@ -364,6 +364,7 @@ target_sources(ogi_larch3 PRIVATE src/larch3_score_histogram.cpp)
     src/larch3_joint_menu.cpp
     src/larch3_joint_temporal.cpp
     src/larch3_joint_construct.cpp
+    src/larch3_joint_pair.cpp
     src/larch3_joint_five.cpp
     src/larch3_joint_window.cpp
     src/larch3_joint_forecast.cpp
@@ -2557,6 +2558,9 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_ConstructCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/construct_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_ConstructCLI PROPERTIES TIMEOUT 120)
+    add_test(NAME TopologyCertify_PairCLI COMMAND "${Python3_EXECUTABLE}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/pair_cli.py" "$<TARGET_FILE:larch3>")
+    set_tests_properties(TopologyCertify_PairCLI PROPERTIES TIMEOUT 120)
     add_test(NAME TopologyCertify_WindowCLI COMMAND "${Python3_EXECUTABLE}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/window_cli.py" "$<TARGET_FILE:larch3>")
     set_tests_properties(TopologyCertify_WindowCLI PROPERTIES TIMEOUT 120)

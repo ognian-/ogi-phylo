@@ -35,6 +35,16 @@ struct hybrid_multiplier {
 bool append_hybrid_cut(hybrid_bank&, const hybrid_multiplier*, size_t count, uint64_t divisor,
                        memory_budget&, topology_bound_meter&, error&) noexcept;
 
+struct hybrid_range {
+  uint64_t low{}, high{};
+};
+
+// Sum the integer-scaled rows at positive masses. Prove that the
+// minimum possible residual in this box strictly exceeds the budget.
+bool exclude_hybrid_box(const hybrid_bank&, const hybrid_multiplier*, size_t count,
+                        uint64_t denominator, const buffer<hybrid_range>&, uint64_t budget,
+                        memory_budget&, topology_bound_meter&, error&) noexcept;
+
 struct hybrid_packing {
   uint64_t numerator{}, denominator{}, lower{};
   // Integer numerators with the same denominator as the objective, ordered
