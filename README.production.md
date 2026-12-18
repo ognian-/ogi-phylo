@@ -608,8 +608,10 @@ build/larch3 refit --resume proof --donor alternative --mode joint --history --o
   A rejected swap leaves `no_change` true. In that case the parent
   is the only partition, `HISTORY.tsv` covers its fits and any requested
   growth rounds continue there. With an accepted swap, `lost_rows` and
-  `lost_cuts` are predictions for the selected alternative. Compare their
-  sum with `unmapped_paid` after the actual transfer. With no change
+  `lost_cuts` are predictions for the selected alternative. The command
+  checks the protected floors in the actual opening and reconciles the
+  predictions with `unmapped_paid` and `unmapped_paid_cuts`. A mismatch
+  stops the run before publication. With no change
   these loss estimates refer to the best rejected swap, if any.
 * `--deduplicate` indexes transferred recipes after coordinate translation
   and remaps references to equivalent resident rows. It retains distinct

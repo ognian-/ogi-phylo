@@ -255,7 +255,8 @@ endif()
 invoke(checked_rotation 0 verify --certificate rotated)
 invoke(selected 0 refit --resume fixed --rotate 1 --selective --fast --history --deduplicate
        --work 800000000 --verify-work 1000000000 --seconds 25 --out selected)
-foreach(field no_change rotated intrinsic_before intrinsic_after opening_work history_sha256)
+foreach(field no_change rotated intrinsic_before intrinsic_after opening_work history_sha256
+              lost_rows lost_cuts unmapped_paid unmapped_paid_cuts)
   string(JSON ${field} GET "${selected}" ${field})
 endforeach()
 file(SHA256 "${run}/selected/HISTORY.tsv" actual_digest)
@@ -265,12 +266,16 @@ if(NOT history_sha256 STREQUAL actual_digest OR EXISTS "${run}/selected/premise"
 endif()
 if(no_change)
   if(rotated OR opening_work OR NOT intrinsic_before EQUAL intrinsic_after
-     OR EXISTS "${run}/selected/PARENT.tsv")
+     OR unmapped_paid OR unmapped_paid_cuts OR EXISTS "${run}/selected/PARENT.tsv")
     message(FATAL_ERROR "Keeping the parent unexpectedly acquired a partition")
   endif()
-elseif(NOT rotated EQUAL 1 OR NOT opening_work OR NOT EXISTS "${run}/selected/PARENT.tsv"
-       OR intrinsic_after LESS intrinsic_before)
-  message(FATAL_ERROR "Selective rotation lost a floor or skipped its opening check")
+else()
+  math(EXPR lost_paid "${lost_rows} + ${lost_cuts}")
+  if(NOT rotated EQUAL 1 OR NOT opening_work OR NOT EXISTS "${run}/selected/PARENT.tsv"
+     OR intrinsic_after LESS intrinsic_before OR NOT unmapped_paid EQUAL lost_paid
+     OR NOT unmapped_paid_cuts EQUAL lost_cuts)
+    message(FATAL_ERROR "Selective rotation lost a floor, missed a dependency or skipped its opening check")
+  endif()
 endif()
 invoke(checked_selected 0 verify --certificate selected)
 invoke(resumed_selected 0 refit --resume selected --out resumed-selected)

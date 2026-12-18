@@ -462,6 +462,9 @@ bool prepare_transfer(opening& a, const opening& b, const options& q, refit_hist
         r.transfer_unpaid_cuts += pick.row >= donor.primitives.size();
       }
     }
+    if (r.transfer_unpaid_cuts != r.rotation.lost_cuts ||
+        r.transfer_unpaid - r.transfer_unpaid_cuts != r.rotation.lost_rows)
+      return fail(err, errc::malformed, 0, "rotation transfer disagrees with paid dependency audit");
   }
   r.duplicate_primitives = merged.duplicate_primitives;
   r.duplicate_cuts = merged.duplicate_cuts;
@@ -812,6 +815,17 @@ bool acquire(rotation_stage& stage, const options& q, opening& parent, opening& 
     return false;
   if (!rotated.plan || fresh.structure.blocks.size() != v.structure.blocks.size())
     return fail(err, errc::malformed, 0, "incomplete rotated frame");
+  if (q.selective) {
+    // PLAN2 floors are targets. A constrained opening can produce a
+    // valid certificate without reaching them. Recheck the assumptions
+    // of the winning comparison before transferring its dependencies.
+    if (!work.take(fresh.structure.blocks.size())) return false;
+    for (size_t i = 0; i < fresh.structure.blocks.size(); ++i)
+      if (fresh.structure.blocks[i].lower < v.structure.blocks[i].lower)
+        return fail(err, errc::resource_limit, i, "rotated opening lost a protected block floor");
+    if (fresh.structure.intrinsic < r.rotation.after)
+      return fail(err, errc::resource_limit, 0, "rotated opening missed the selected floor");
+  }
   // The target has no saved search. Provide one independently checked
   // bridge per new block, then transfer compatible rows by original sites.
   auto& terms = rotated.data.rows.primitives;
