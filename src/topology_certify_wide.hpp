@@ -17,7 +17,13 @@ enum class depth_menu : uint8_t { all, first, direct };
 bool extend_depth(topology_bound_input, const topology_structure_bank&, const topology_weighted_bank&,
                   const hybrid_bank&, wide_recipe&, const buffer<double>& prices, uint64_t pass,
                   uint8_t sweeps, depth_menu, portfolio_search&, portfolio_report&,
-                  topology_bound_meter&, error&) noexcept;
+                  topology_bound_meter&, error&, wide_recipe* deferred = nullptr) noexcept;
+
+// Consume the disjoint deferred rows of one batch. Only positive
+// deficits on the checked prices of the smaller fit qualify.
+bool rescan_depth(topology_bound_input, const topology_structure_bank&, const topology_weighted_bank&,
+                  const hybrid_bank&, wide_recipe&, const buffer<double>& prices, wide_recipe& deferred,
+                  portfolio_search&, portfolio_report&, topology_bound_meter&, error&) noexcept;
 
 // The caller must already have checked the prefix in this exact
 // opening. Preserve old cut spans while moving their logical ordinals.

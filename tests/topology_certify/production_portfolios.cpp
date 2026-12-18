@@ -1,4 +1,5 @@
 #include "../../src/topology_certify_portfolios.hpp"
+#include "../../src/topology_certify_meter.hpp"
 #include "../../src/topology_certify_bridge.hpp"
 #include "../../src/topology_certify_counter.hpp"
 #include <stdio.h>
@@ -365,6 +366,89 @@ void delayed() {
   CHECK(rows.primitives.size() == 2 && rows.selection[0].row == 2);
 }
 
+void interrupted_lease() {
+  topology_bound_meter parent{100, 11}, lease{80, 57};
+  parent.deadline_ns = 1;
+  CHECK(!settle_lease(parent, lease));
+  CHECK(parent.stop == topology_bound_stop::deadline && parent.used == 68);
+  parent.stop = {};
+  parent.deadline_ns = 0;
+  CHECK(parent.take(32) && !parent.take());
+  CHECK(parent.stop == topology_bound_stop::work_limit && parent.used == parent.limit);
+}
+
+void neutral_release() {
+  // Every split here contains the same rank 0 and a distinct private
+  // rank. A shared-shape row on two such splits has unit debit. On three
+  // splits it costs two, since at most one split can be convex.
+  constexpr size_t n = 13;
+  topology_bound_deviation data[n][2]{};
+  topology_bound_column cols[n]{};
+  for (size_t j = 0; j < n; ++j) {
+    data[j][0] = {0, 2};
+    data[j][1] = {j + 1, 2};
+    cols[j] = {data[j], 2, 1};
+  }
+  const topology_bound_input input{cols, n, 15};
+  memory_budget memory{1 << 24};
+  topology_bound_meter work{full};
+  wide_recipe rows{memory};
+  topology_structure_bank structure{memory};
+  topology_weighted_bank weights{memory};
+  buffer<double> prices{memory, true};
+  error err{};
+  CHECK(prices.resize(n, err));
+  const auto add = [&](size_t a, size_t b, size_t c = 13) {
+    const auto first = rows.labels.size();
+    for (auto k : {size_t{0}, a + 1, b + 1, c + 1}) CHECK(rows.labels.push({0, k}, err));
+    for (auto k : {a, b, c}) if (k < n) CHECK(rows.labels.push({k + 1, 1}, err));
+    CHECK(rows.primitives.push({hybrid_kind::shape, 4, first, rows.labels.size() - first}, err));
+  };
+  add(0, 2);
+  add(1, 4);
+  add(5, 6);
+  add(7, 8);
+  add(9, 10);
+  add(2, 3);      // neutral, releases 0
+  add(6, 7);
+  add(8, 9, 10);  // together replace three paid rows and release 5
+  add(4, 5);      // relay the release at 5 to 1
+  add(11, 12);    // untouched cut moves one slot on append
+  for (size_t j = 0; j < 5; ++j) CHECK(rows.selection.push({j, {1, 1}}, err));
+  CHECK(rows.inputs.push({9, 1}, err) && rows.cuts.push({0, 1, 2}, err));
+  CHECK(rows.selection.push({10, {1, 1}}, err));
+  const auto rebuild = [&](hybrid_bank& bank, hybrid_packing& p) {
+    CHECK(build_hybrid_rows(input, structure, weights, rows.primitives.data(), rows.primitives.size(),
+                            rows.labels.data(), rows.labels.size(), memory, work, bank, err));
+    CHECK(append_hybrid_cut(bank, rows.inputs.data(), 1, 2, memory, work, err));
+    CHECK(check_hybrid_packing(bank, {rows.selection.data(), rows.selection.size()}, memory, work, p, err));
+  };
+  hybrid_bank bank{memory}, replay{memory};
+  hybrid_packing opening{memory}, closing{memory};
+  rebuild(bank, opening);
+  CHECK(opening.lower == n + 6 && bank.rows[7].rhs == 2);
+  portfolio_search search{memory};
+  portfolio_report stats{};
+  CHECK(search.release_due(opening) && !search.release_due(opening) && search.release_due(opening));
+  topology_bound_meter tiny{64};
+  CHECK(search.release(input, bank, rows, prices, stats, tiny, err));
+  CHECK(stats.release_limited == 1 && !stats.release_added && rows.primitives.size() == 10);
+  CHECK(rows.selection[5].row == 10 && !rows.selection[0].row);
+  CHECK(prices.resize(n - 1, err));
+  CHECK(!search.release(input, bank, rows, prices, stats, work, err) && err.code == errc::invalid_graph);
+  err = {};
+  CHECK(prices.resize(n, err));
+  CHECK(search.release(input, bank, rows, prices, stats, work, err));
+  CHECK(stats.release_neutral >= 3 && stats.release_added == 1 && stats.release_zero == 1);
+  CHECK(rows.primitives.size() == 11 && rows.selection.size() == 6);
+  CHECK(rows.labels[rows.primitives[10].first + 4].block == 1 &&
+        rows.labels[rows.primitives[10].first + 5].block == 2);
+  CHECK(rows.selection[0].row == 11 && rows.inputs[0].row == 9);
+  rebuild(replay, closing);
+  CHECK(closing.lower == opening.lower + 1 && !search.release_due(closing));
+  CHECK(search.observe(rows, stats, work, err) && stats.shape_paid == 1);
+}
+
 void dense_anchor() {
   // One split conflicts with all 193 copies of the other split. Only
   // that center reaches the stratified wedge cap. All pairs are exact
@@ -512,6 +596,8 @@ int main() {
   contact_residual();
   mixed_sweep();
   delayed();
+  interrupted_lease();
+  neutral_release();
   dense_anchor();
   lineage();
 }

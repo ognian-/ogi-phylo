@@ -39,7 +39,7 @@ struct options {
   string_view nominate{};
   bool cold{}, fast{}, deduplicate{}, history{}, projections{}, allow_single{};
   bool incremental{}, contacts{}, selective{}, catalog{};
-  bool mixed{}, complements{}, directional{}, portable{};
+  bool mixed{}, complements{}, directional{}, portable{}, rescan{};
 };
 
 bool parse(int argc, char** argv, options& q) noexcept {
@@ -52,7 +52,8 @@ bool parse(int argc, char** argv, options& q) noexcept {
                  k == "--incremental" ? &q.incremental : k == "--contacts" ? &q.contacts :
                  k == "--selective" ? &q.selective : k == "--catalog" ? &q.catalog :
                  k == "--mixed" ? &q.mixed : k == "--complements" ? &q.complements :
-                 k == "--directional" ? &q.directional : k == "--portable" ? &q.portable : nullptr;
+                 k == "--directional" ? &q.directional : k == "--portable" ? &q.portable :
+                 k == "--rescan" ? &q.rescan : nullptr;
     if (flag) {
       if (*flag) return false;
       *flag = true;
@@ -111,6 +112,7 @@ bool parse(int argc, char** argv, options& q) noexcept {
     if (q.nominate != "all" && q.nominate != "first" && q.nominate != "direct") return false;
     q.incremental = true;
   } else if (!q.nominate.empty()) return false;
+  if (q.rescan && (!q.sweeps || q.nominate == "all" || q.rounds > UINT64_MAX / 2)) return false;
   if ((q.append && q.bank) || ((q.append || q.catalog) && (q.donor || q.rotations))) return false;
   if ((q.mixed && (!q.projections || q.contacts)) || (q.complements && !q.mixed) ||
       (q.directional && !q.selective)) return false;
@@ -310,6 +312,7 @@ struct report {
   uint64_t initial{}, rounds{}, extra_pivots{}, extra_pricing{}, generated{}, payments{};
   uint64_t round_restarts{}, round_full{}, round_partial{}, round_priced{};
   uint64_t attempts{}, reused{}, fallback{}, reuse_work{}, reuse_basics{}, reuse_zero{}, reuse_slots{};
+  uint64_t rescans{}, scanned{}, supplemented{}, scan_work{}, scan_pricing{}, scan_pivots{}, scan_reused{};
   uint64_t transfer_unpaid{}, transfer_unpaid_cuts{};
   uint64_t sole{}, sole_floor{};
   uint64_t upper{}, version{}, final_rows{}, added_a{}, added_b{};
@@ -374,6 +377,11 @@ struct report {
           .field("depth_parents", proposals.parents).field("depth_offered", proposals.incidence_offered)
           .field("depth_pool", proposals.depth_pool).field("depth_selected", proposals.incidence_added)
           .field("depth_nomination_work", proposals.depth_nomination_work);
+    if (q.rescan)
+      j.field("rescan", true).field("rescan_calls", rescans).field("rescan_rows", scanned)
+          .field("rescan_added", supplemented).field("rescan_work", scan_work)
+          .field("rescan_pricing_work", scan_pricing).field("rescan_pivots", scan_pivots)
+          .field("rescan_reused", scan_reused);
     if (q.portable) {
       const auto write_panel = [&](const auto& p) noexcept {
         j.field("portable", true).field("portable_tested", p.portable_tested)
@@ -664,26 +672,31 @@ struct local_search {
   memory_budget& memory;
   portfolio_search search{memory};
   portfolio_report stats{};
+  wide_recipe deferred{memory};
   size_t initial{};
   bool extend(opening& o, const hybrid_repack& opt, size_t offset, uint64_t pass, size_t& added,
-              topology_bound_meter& work, error& err, const options& q) noexcept {
+              topology_bound_meter& work, error& err, const options& q, bool rescan = false) noexcept {
     auto& d = o.data;
     const auto first = d.rows.primitives.size();
-    if (!pass) initial = first;
+    if (!pass && !rescan) initial = first;
     buffer<double> local{memory, true}, empty{memory, true};
     if (!work.take(d.bank.columns) || !local.resize(d.bank.columns, err)) return false;
     if (offset > opt.dual.size() || local.size() > opt.dual.size() - offset)
       return fail(err, errc::malformed, offset, "insufficient joint prices");
     for (size_t j = 0; j < local.size(); ++j)
       local[j] = opt.dual[j < d.bank.sites ? j : j + offset];
-    if (q.sweeps) {
+    if (rescan) {
+      if (!rescan_depth(o.v.input, o.v.structure, o.v.weights, d.bank, d.rows, local, deferred,
+                        search, stats, work, err)) return false;
+    } else if (q.sweeps) {
       const auto policy = q.nominate == "direct" ? depth_menu::direct :
                           q.nominate == "first" ? depth_menu::first : depth_menu::all;
       uint64_t start{};
       if (!checked_add(d.progress.pass, stats.rounds, start))
         return fail(err, errc::overflow, pass, "separator pass overflow");
       if (!extend_depth(o.v.input, o.v.structure, o.v.weights, d.bank, d.rows, local, start,
-                        q.sweeps, policy, search, stats, work, err)) return false;
+                        q.sweeps, policy, search, stats, work, err, q.rescan ? &deferred : nullptr))
+        return false;
     } else {
       wide_recipe menu{memory};
       search.portable = q.portable && q.complements;
@@ -725,18 +738,29 @@ bool feedback(opening& a, opening& b, hybrid_bank& both, hybrid_repack& opt, hyb
   const history_part ha{a.v, a.data.rows, a.data.bank}, hb{b.v, b.data.rows, b.data.bank};
   if (history && !history->record(ha, joint ? &hb : nullptr, opt, r.fit, work, err)) return false;
   r.initial = opt.packing.lower;
-  for (uint64_t pass = 0; pass < q.rounds; ++pass) {
+  // A rescan fits only the deferred rows that violate the smaller
+  // solution. Carry the basis to both fits without reopening the bank.
+  const uint64_t stages = q.rescan ? 2 : 1;
+  for (uint64_t turn = 0; turn < q.rounds * stages; ++turn) {
+    const auto pass = turn / stages;
+    const bool rescan = turn % stages;
+    if (rescan) {
+      if (left.deferred.primitives.empty()) continue;
+      ++r.rescans;
+      r.scanned += left.deferred.primitives.size();
+    }
     const auto before = work.used;
     const auto n = d.rows.primitives.size(), m = b.data.rows.primitives.size(), split = d.bank.rows.size();
     const auto offset = d.bank.columns - d.bank.sites;
     buffer<hybrid_basis_index> keys{memory, true};
     if (!discovery_keys(bank, carry, joint ? bank.rows.size() : n, keys, memory, work, err)) return false;
     size_t x{}, y{};
-    if (!left.extend(a, opt, 0, pass, x, work, err, q) ||
+    if (!left.extend(a, opt, 0, pass, x, work, err, q, rescan) ||
         (joint && !right.extend(b, opt, offset, pass, y, work, err, q)))
       return false;
     if (!x && !y) {
       r.generated += work.used - before;
+      if (rescan) r.scan_work += work.used - before;
       // Even a duplicate-only batch advances the parent cursors. Keep
       // moving within the requested horizon without pricing unchanged rows.
       if (q.sweeps) continue;
@@ -793,6 +817,13 @@ bool feedback(opening& a, opening& b, hybrid_bank& both, hybrid_repack& opt, hyb
     r.fit.limited |= stats.limited;
     r.fit.violations += stats.violations;
     if (!left.observe(a, r, work, err) || (joint && !right.observe(b, r, work, err))) return false;
+    if (rescan) {
+      r.supplemented += x;
+      r.scan_work += work.used - before;
+      r.scan_pricing += stats.work;
+      r.scan_pivots += stats.pivots;
+      r.scan_reused += stats.reused;
+    }
   }
   r.proposals = left.stats;
   r.final_rows = bank.rows.size();
@@ -1084,7 +1115,7 @@ int certificate_refit_cli(int argc, char** argv, io::byte_sink output, io::byte_
   constexpr char usage[] =
       "usage: larch3 refit --resume DIR --out NEW [--bank BANK1 | --append BANK1] [--catalog]\n"
       "                    [--cold] [--rounds N]\n"
-      "                    [--sweeps 1|2|4 [--nominate all|first|direct]] [--portable]\n"
+      "                    [--sweeps 1|2|4 [--nominate all|first|direct [--rescan]]] [--portable]\n"
       "                    [--donor DIR [--donor-bank BANK1] [--mode shapes|transfer|joint] [--allow-single]]\n"
       "                    [--fast] [--incremental] [--history] [--deduplicate]\n"
       "                    [--projections [--contacts | --mixed [--complements]]]\n"
@@ -1095,6 +1126,7 @@ int certificate_refit_cli(int argc, char** argv, io::byte_sink output, io::byte_
       "Use --rounds N to feed common prices back to each local separator and refit.\n"
       "Use --sweeps with --rounds for incidence-only batches on one bank, implying --incremental.\n"
       "Keep all by default, or nominate the first 64 or 64 largest checked price deficits per batch.\n"
+      "With first or direct, --rescan checks omitted rows once at the smaller fit and adds violations.\n"
       "Use --fast for partial pricing with full checks and --history for HISTORY.tsv.\n"
       "Use --incremental with --rounds to try carrying the numerical basis across additions.\n"
       "Use --deduplicate during transfer. --rotate N creates a new partition from one input.\n"

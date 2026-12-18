@@ -30,7 +30,8 @@ constexpr const char* restore_name(restore_policy p) noexcept {
 }
 
 struct campaign_options {
-  bool paid_projections{}, stagger_widths{};
+  bool paid_projections{}, stagger_widths{}, release{};
+  uint64_t operand_reserve{}, mutation_cursor{UINT64_MAX}, mutation_period{};
   uint8_t depth_sweeps{};
   bool portfolios{}, operands{}, strong{};
   bool fixed_bank{}, compare_splits{}, compare_repairs{}, cumulative_trials{}, root_only{}, resolve_children{};

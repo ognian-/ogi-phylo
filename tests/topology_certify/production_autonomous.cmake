@@ -200,6 +200,12 @@ refuse(bad --rounds 1 --sweeps 4 --projections)
 refuse(bad --rounds 1 --sweeps 4 --donor fixed)
 refuse(bad --rounds 1 --sweeps 4 --rotate 1)
 refuse(bad --rounds 1 --sweeps 4 --verify-work 1)
+refuse(bad --rescan)
+refuse(bad --rounds 1 --sweeps 1 --rescan)
+refuse(bad --rounds 1 --sweeps 1 --nominate all --rescan)
+refuse(bad --rounds 1 --sweeps 2 --nominate direct --rescan --rescan)
+refuse(bad --rounds 1 --sweeps 4 --nominate first --rescan --verify-work 1)
+refuse(bad --rounds 9223372036854775808 --sweeps 2 --nominate direct --rescan)
 
 foreach(policy all first direct)
   invoke(depth 0 refit --resume fixed --fast --history --rounds 2 --sweeps 2
@@ -218,6 +224,25 @@ foreach(policy all first direct)
     message(FATAL_ERROR "Invalid incidence sweep accounting ${depth}")
   endif()
   invoke(replayed 0 verify --certificate depth-${policy})
+endforeach()
+
+foreach(policy first direct)
+  invoke(scanned 0 refit --resume fixed --fast --history --rounds 2 --sweeps 2
+         --nominate ${policy} --rescan --out rescan-${policy})
+  foreach(key rescan rescan_rows rescan_added rescan_calls rescan_work rescan_pricing_work
+              rescan_reused reused depth_calls depth_batches depth_pool added work rounds history_frames)
+    string(JSON ${key} GET "${scanned}" ${key})
+  endforeach()
+  math(EXPR extent "${added} + ${rescan_rows} - ${rescan_added}")
+  math(EXPR frames "1 + ${rounds}")
+  if(NOT rescan OR NOT depth_calls EQUAL 4 OR NOT depth_batches EQUAL 2
+     OR rescan_calls GREATER depth_batches OR rescan_added GREATER rescan_rows
+     OR rescan_added GREATER added OR rescan_reused GREATER reused OR NOT extent EQUAL depth_pool
+     OR rescan_pricing_work GREATER rescan_work OR rescan_work GREATER work
+     OR NOT history_frames EQUAL frames)
+    message(FATAL_ERROR "Invalid incidence rescan accounting ${scanned}")
+  endif()
+  invoke(replayed 0 verify --certificate rescan-${policy})
 endforeach()
 
 # A history is diagnostic only. Check it on disk, then remove it before

@@ -286,7 +286,10 @@ bool publish(const tree& source, const buffer<layout_node>& layouts, const buffe
   query.memory = &scratch;
   tree_fitch independent;
   if (!independent.initialize(raw, query, err) || !work.take(0)) return false;
-  const auto fit_cap = (work.limit - work.spent) / 3;
+  // The verifier runs once. A transition journal scatters the counted
+  // records without a second assignment DP. Keep charging observed cells.
+  const auto passes = algorithm.emission == fitch_emission::transition_journal ? 2u : 3u;
+  const auto fit_cap = (work.limit - work.spent) / passes;
   if (algorithm.max_node_site_work > fit_cap) algorithm.max_node_site_work = fit_cap;
   fitch_metrics assignment{};
   fitch_validation_metrics verified{};

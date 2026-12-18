@@ -332,6 +332,29 @@ bool canonical_projection_classes(topology_bound_input input, memory_budget& mem
   return true;
 }
 
+void operand_history::observe(size_t n) noexcept {
+  // An interrupted search can discard an uncommitted suffix.
+  while (count && end[count - 1] > n) --count;
+  if (!n || (count && end[count - 1] == n)) return;
+  if (count == capacity) {
+    for (size_t i = 1; i < count; ++i) end[i - 1] = end[i];
+    --count;
+  }
+  end[count++] = n;
+}
+
+double operand_priority(double slack, unsigned degree, unsigned cohorts, bool historical) noexcept {
+  if (!historical) return slack;
+  // Discount a frequent partner within one price unit. A batch of many
+  // variants carries less evidence than participation in successive fits.
+  return slack - 0.25 * degree / (degree + 1.0) - 0.75 * cohorts / (cohorts + 1.0);
+}
+
+uint64_t mutation_pass(uint64_t pass, const width_report* w) noexcept {
+  if (!w || w->cursor == UINT64_MAX) return pass;
+  return w->cursor + (w->period ? w->calls % w->period : w->calls);
+}
+
 bool mutate_operands(topology_bound_input input, const double* prices, const uint32_t* target,
                      const wide_recipe& parents, uint64_t pass, size_t limit, memory_budget& memory,
                      topology_bound_meter& work, wide_recipe& candidates, uint64_t& mutations,
@@ -340,6 +363,9 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
       input.leaves >= SIZE_MAX || !prices || &parents == &candidates)
     return fail(err, errc::malformed, input.sites, "invalid mutation domain");
   if (!limit || parents.primitives.empty()) return true;
+  // Advance only the mutation draw. Dual prices, the panel ranking,
+  // challenger order and all other separators follow the real pass.
+  pass = mutation_pass(pass, widths);
   const auto tips = size_t(input.leaves) + 1;
   buffer<size_t> classes{memory, true};
   grow g{input, prices, work, candidates, err, buffer<pattern>{memory, true},

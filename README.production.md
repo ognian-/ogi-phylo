@@ -84,25 +84,31 @@ larch3 solve --profile frontier --source founder.pb --out result
 larch3 verify --solution result --seconds 1200 --memory-mib 8192 --verify-work 120000000000
 ~~~
 
-`--profile frontier` starts with one input. It defaults to 1,200 seconds,
-8,192 MiB of tracked memory, four SPR workers, 256 billion proof units
+`--profile frontier` starts with one input. It defaults to 2,400 seconds,
+8,192 MiB of tracked memory, four SPR workers, 768 billion proof units
 and 120 billion verification units. Explicit limits take precedence.
 Exit 3 means the verified interval is still open. Check `witness_total`,
 `lower_bound` and `gap`. Time limits, workers and memory affect the result.
 
-The solver uses checked site guidance when available and keeps the
-standard reconnection passes on smaller panels. On a single tree above
+The solver uses checked site guidance when available. With at least
+300 seconds allocated to optimization, a single tree with at least
+256 nodes can use a longer SPR search, two waves of alternative
+founders and a bounded retry of skipped reconnections. On a tree above
 12,000 named leaves with at least 300 optimization seconds, the automatic
 profile can use sequential repair followed by one family comparison.
 Specifying a TBR budget, supplying donors or requesting `--refine`
 keeps the standard optimizer. Panels above 4,096 named leaves retain
 the projected proof path.
 
-Given sufficient time and work on smaller panels, up to eight calls
+Given sufficient time and work on smaller panels, up to sixteen calls
 share the proof and replay budgets. A wide interval favors deeper
 incidence exploration. Nearer the upper bound the controller can
 strengthen paid projections first, expand a promoted bank, add guards
-and use compact integer search. A failed stage with no counters is
+and use compact integer search. It tracks the fractional packing
+value separately from the rounded lower bound. After little progress
+it can try a capacity exchange or retain previously useful parents
+for new projection combinations. Only replayed proofs count toward
+the returned bound. A failed stage with no counters is
 charged its full allowance. If a short opening leaves no bank and no
 completed solve, the controller can retry it once with the remaining
 budget. `RUN.json` records the stages and the selected index. The
@@ -141,6 +147,9 @@ and any `evidence/` together.
   The alternative `first` and `direct` policies keep at most 64
   proposals per batch. Sweeps imply incremental growth. In automatic
   certification `--depth-sweeps 1|2|4` implies `--portfolios`.
+  Add `--release` to try freeing saturated capacity. In `refit`,
+  use `--rescan` with `first` or `direct` to check omitted rows
+  for violations after the smaller fit.
 - With `refit --rotate 1 --selective --directional`, add `--portable`
   to explore four larger support chains across blocks and test donor
   recovery on all four debit vetoes. With `--projections --mixed
@@ -150,6 +159,10 @@ and any `evidence/` together.
   paid closure of a discovery checkpoint before a full restart. Only
   replayed improvements count. Use `--operands --stagger-widths` on
   a separate growth call to vary projection widths 27 through 32.
+  `--operand-reserve 1|2|3` selects current payment, participation
+  history or near-slack priority. `--mutation-cursor N` continues a
+  width schedule from an explicit offset. `--mutation-period N`
+  sets its period.
 - `certify --resume CERT --compare-admission --out NEW` compares four
   compact repair policies with a cumulative trial cap and rechecked
   prefixes. For a single `--fixed-bank` run, `--admission` accepts

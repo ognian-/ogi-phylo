@@ -727,6 +727,10 @@ void describe_searches(io::json_writer& json, const topology_receipt_detail::cam
   if (m.requested_operands) {
     const auto& w = m.widths;
     json.key("widths").object().field("staggered", w.staggered)
+        .field("reserve", w.reserve).field("cursor_set", w.cursor != UINT64_MAX).field("period", w.period)
+        .field("cursor", w.cursor == UINT64_MAX ? 0 : w.cursor)
+        .field("reserved_parents", w.reserved_parents).field("reserve_candidates", w.reserve_candidates)
+        .field("reserve_work", w.reserve_work).field("reserve_unpaid", w.reserve_unpaid)
         .field("calls", w.calls).field("work", w.work)
         .field("checked_all", w.checked_all).field("offered_all", w.offered_all).field("kept_all", w.kept_all);
     const auto counts = [&](const char* name, const uint64_t (&values)[6]) noexcept {
@@ -771,6 +775,16 @@ void describe_searches(io::json_writer& json, const topology_receipt_detail::cam
   if (m.requested_portfolios) {
     const auto& p = m.portfolios;
     json.key("portfolios").object()
+        .field("release_calls", p.release_calls)
+        .field("release_work", p.release_work)
+        .field("release_pairs", p.release_pairs)
+        .field("release_zero", p.release_zero)
+        .field("release_neutral", p.release_neutral)
+        .field("release_gains", p.release_gains)
+        .field("release_added", p.release_added)
+        .field("release_paid", p.release_paid)
+        .field("release_limited", p.release_limited)
+        .field("release_saved", p.release_saved)
         .field("rounds", p.rounds)
         .field("refits", p.refits)
         .field("incidence_work", p.incidence_work)
@@ -1126,6 +1140,14 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   const bool searches = c.portfolios || c.operands || c.strong || fixed || c.paid_projections;
   if (c.depth_sweeps && (!c.portfolios || (c.depth_sweeps != 1 && c.depth_sweeps != 2 && c.depth_sweeps != 4)))
     return fail(err, errc::malformed, 0, "depth sweeps require a portfolio with 1, 2 or 4 sweeps");
+  if (c.release && !c.depth_sweeps)
+    return fail(err, errc::malformed, 0, "--release requires --depth-sweeps");
+  if (c.operand_reserve && (!c.operands || c.operand_reserve > 3))
+    return fail(err, errc::malformed, 0, "--operand-reserve requires --operands and a policy from 1 to 3");
+  if (c.mutation_cursor != UINT64_MAX && (!c.stagger_widths || c.mutation_cursor > UINT32_MAX))
+    return fail(err, errc::malformed, 0, "--mutation-cursor requires --stagger-widths and a 32-bit offset");
+  if (c.mutation_period && (c.mutation_cursor == UINT64_MAX || c.mutation_period > UINT32_MAX))
+    return fail(err, errc::malformed, 0, "--mutation-period requires --mutation-cursor and a 32-bit period");
   if (c.stagger_widths && !c.operands)
     return fail(err, errc::malformed, 0, "--stagger-widths requires --operands");
   if (c.paid_projections && (!options.resume || fixed || trace || c.pilot_rounds || c.stagger_widths ||
@@ -1315,6 +1337,10 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
       q.portfolio = true;
       continue;
     }
+    if (certify && key == "--release" && !q.campaign.release) {
+      q.campaign.release = true;
+      continue;
+    }
     if (certify && key == "--portfolios" && !q.campaign.portfolios) {
       q.campaign.portfolios = true;
       continue;
@@ -1400,6 +1426,15 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
       else if (mode == "diverse") q.campaign.admission = admission_policy::diverse;
       else if (mode != "all") return false;
       q.campaign.admission_set = true;
+    } else if (certify && key == "--operand-reserve" && !q.campaign.operand_reserve) {
+      auto& n = q.campaign.operand_reserve;
+      if (!ogi::parse_decimal_u64(value, n) || !n || n > 3) return false;
+    } else if (certify && key == "--mutation-cursor" && q.campaign.mutation_cursor == UINT64_MAX) {
+      auto& n = q.campaign.mutation_cursor;
+      if (!ogi::parse_decimal_u64(value, n) || n > UINT32_MAX) return false;
+    } else if (certify && key == "--mutation-period" && !q.campaign.mutation_period) {
+      auto& n = q.campaign.mutation_period;
+      if (!ogi::parse_decimal_u64(value, n) || !n || n > UINT32_MAX) return false;
     } else if (certify && key == "--depth-sweeps" && !q.campaign.depth_sweeps) {
       uint64_t n{};
       if (!ogi::parse_decimal_u64(value, n) || (n != 1 && n != 2 && n != 4)) return false;
@@ -1595,7 +1630,8 @@ bool certify_directory(const certificate_options& options, certificate_result& r
     options.prices->denominator = 0;
   const bool restart = options.restart_race || options.adaptive_restart || options.completion_restart;
   if ((restart || options.portfolio) &&
-      (options.campaign.portfolios || options.campaign.operands || options.campaign.strong ||
+      (options.campaign.release || options.campaign.operand_reserve || options.campaign.mutation_cursor != UINT64_MAX ||
+       options.campaign.mutation_period || options.campaign.portfolios || options.campaign.operands || options.campaign.strong ||
        options.campaign.fixed_bank || options.campaign.compare_splits || options.campaign.root_only ||
        options.campaign.compare_repairs || options.campaign.compare_admission || options.campaign.admission_set ||
        options.campaign.paid_projections || options.campaign.stagger_widths || options.campaign.cumulative_trials ||
@@ -1655,6 +1691,7 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
                   "  [--activation none|same|frozen|refit|integer]\n"
                   "  [--portfolios | --operands | --fixed-bank | --compare-splits | --compare-repairs | --compare-admission]\n"
                   "  [--admission all|first|light|diverse] [--stagger-widths] [--paid-projections] [--depth-sweeps 1|2|4]\n"
+                  "  [--release] [--operand-reserve 1|2|3] [--mutation-cursor OFFSET [--mutation-period N]]\n"
                   "  [--strong | --root-trials] [--resolve-children] [--split-work N]\n"
                   "  [--cumulative-trials]\n"
                   "  [--work N] [--verify-work N] [--memory-mib N] [--seconds N]\n"

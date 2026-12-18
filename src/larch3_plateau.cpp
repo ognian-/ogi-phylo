@@ -1112,7 +1112,9 @@ void search_open_owner(workspace& space,plateau_owner& owner,output_state& outpu
     .unadmitted_witness_path=spr_fallback,.cancellation=cancel,
     .donor_paths=options.clade_exchange?donor_paths:nullptr,
     .leader_path=options.handoff?leader:nullptr,
-    .founders=options.handoff&&options.handoff->founders};
+    .founders=options.handoff&&options.handoff->founders,
+    .leader_pulses=options.handoff?options.handoff->leader_pulses:0,
+    .scout_waves=options.handoff?options.handoff->scout_waves:0};
   result.stop="spr_chart_incomplete";
   if(skip_spr)result.spr.reason=options.spr_seconds?"startup_budget":"direct_handoff";
   const bool spr_okay=skip_spr||run_plateau_spr(space,owner,spr_policy,result.spr,err);

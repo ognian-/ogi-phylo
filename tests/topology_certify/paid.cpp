@@ -16,6 +16,31 @@ void check(bool result, const char* text, int line) {
 #define CHECK(x) check(bool(x), #x, __LINE__)
 
 void widths() {
+  width_report w{};
+  CHECK(mutation_pass(73, nullptr) == 73);
+  CHECK(mutation_pass(73, &w) == 73);
+  w.cursor = 3;
+  w.calls = 9;
+  CHECK(mutation_pass(73, &w) == 12);
+  w.period = 4;
+  CHECK(mutation_pass(73, &w) == 4);
+  w.cursor = 0;
+  w.calls = 8;
+  CHECK(mutation_pass(73, &w) == 0);
+  operand_history history;
+  for (size_t i = 1; i <= 80; ++i) {
+    history.observe(i);
+    history.observe(i);
+  }
+  CHECK(history.count == 31 && history.end[0] == 50 && history.end[30] == 80);
+  history.observe(53);
+  CHECK(history.count == 4 && history.end[3] == 53);
+  history.observe(0);
+  CHECK(!history.count);
+  CHECK(operand_priority(0.5, 4, 4, false) == 0.5);
+  CHECK(operand_priority(0.5, 4, 4, true) < operand_priority(0.5, 4, 1, true));
+  CHECK(operand_priority(0.5, 4, 1, true) < operand_priority(0.5, 1, 1, true));
+  CHECK(operand_priority(1.0, 15, 32, true) > 0);
   for (size_t start = 2; start < 32; ++start) {
     for (size_t w = start + 1; w <= 32; ++w)
       CHECK(mutation_probe(w, start, 4, 2, 1, false) == (w == start + 1 || !(w % 8)));

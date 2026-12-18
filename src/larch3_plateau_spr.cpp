@@ -201,7 +201,7 @@ struct worker_job {
   ogi::thread thread{};
   bool done{},checked{},invalid_receipt{},donor{};
   bool lead{},founders{};
-  uint64_t patience{};
+  uint64_t patience{},pulse_limit{1000};
   error problem{};
   radius_spr_optimizer_report report{};
   memory_budget profile_memory{16*mib};
@@ -239,7 +239,7 @@ struct worker_job {
         .max_source_visits=10000000,.max_pairs=pair_limit,.max_publication_work=pair_limit,
         .max_scan_ns=scan_budget,.changed_neighborhood=true,.event_baseline=true,
         .new_graft_tail=true,.include_ancestors=true,.normalize_zero_edges=true,
-        .neutral_pulses=1000,.neutral_steps=2000,.neutral_pairs=10000000000,.neutral_seed=seed,
+        .neutral_pulses=pulse_limit,.neutral_steps=2000,.neutral_pairs=10000000000,.neutral_seed=seed,
         .max_radius=max_radius,.wide_regions=true,.neutral_cohort_reuse=true,
         .edit_mode=radius_spr_edit_mode::grammar,.neutral_stagnation=patience}};
     resident_spr_checkpoint_report receipt{};
@@ -439,6 +439,7 @@ class spr_controller {
     // Let a successful chain of neutral escapes continue, but return the
     // remaining lease to the owner after a run of unproductive descents.
     if(options_.leader_path)job.patience=lead?(options_.founders?24:12):3;
+    if(options_.leader_pulses)job.pulse_limit=lead?options_.leader_pulses:1;
     job.memory=memory;job.seed=seed;job.radius=radius;job.scan_ns=lease-tail;
     job.started_ns=clock_ns();job.deadline_ns=job.started_ns+lease;
     job.width=job.requested_width=width;job.input_generation=owner_.generation();
@@ -519,6 +520,16 @@ class spr_controller {
     flat=live==lane_count_;drift=false;
     bool result=true;
     while(live){
+      // The order of checked offers changes the next grammar. For
+      // bounded waves, poll every lease and then admit in lane order.
+      if(options_.scout_waves && live>1){
+        bool ready=true;
+        for(auto& job:jobs)if(job.thread.joinable()&&!ogi::atomic_load(&job.done,ogi::memory_order::acquire)){
+          if(!remaining(job.deadline_ns)||options_.cancellation.stop_requested())job.stop.request_stop();
+          ready=false;
+        }
+        if(!ready){(void)ogi::sleep_for({0,20000000});continue;}
+      }
       bool joined=false;
       for(size_t i=0;i<lane_count_;++i){
         auto& job=jobs[i];if(!job.thread.joinable())continue;
@@ -544,7 +555,7 @@ class spr_controller {
         flat&=checked&&flat_pass&&native.score==anchor_total&&native.effective_radius>=max_radius;
         drift|=checked&&native.neutral_pulses_completed;
         const bool stalled=job.patience&&native.stop==radius_spr_optimizer_stop::neutral_pulse_limit&&
-                           native.neutral_pulses_completed<1000;
+                           native.neutral_pulses_completed<job.pulse_limit;
         if(checked&&stalled)++(job.lead?report_.leader_stalls:report_.scout_stalls);
         if(options_.ledger){
           ogi::io::json_writer json{options_.ledger};
@@ -559,6 +570,7 @@ class spr_controller {
             .field("full_passes",native.full_passes).field("drift_started",native.neutral_pulses_started)
             .field("drift_completed",native.neutral_pulses_completed);
           if(options_.leader_path)json.field("leader",job.lead).field("scan_ns",job.scan_ns)
+            .field("pulse_limit",job.pulse_limit)
             .field("neutral_stagnation",job.patience).field("stalled",stalled)
             .field("neutral_escapes",native.neutral_escapes).field("neutral_commits",native.neutral_commits)
             .field("pairs_considered",native.pairs_considered).field("strict_gains",native.strict_improvements);
@@ -623,7 +635,9 @@ class spr_controller {
     lanes_[0].current=anchor_;
     const auto available=lease_available(margin(1));
     const auto fraction=options_.deep||(options_.leader_path&&available>=90*second)?84u:60u;
-    const auto lead=options_.founders&&options_.deep?available/100*fraction:
+    // With a bounded drift schedule, return unused time to the owner as
+    // soon as the last follow-up descent is checked, even on a fast host.
+    const auto lead=(options_.leader_pulses||(options_.founders&&options_.deep))?available/100*fraction:
         smaller((options_.deep?728u:428u)*second,available/100*fraction);
     if(lead>=4*second){
       worker_job jobs[max_lanes];
@@ -647,8 +661,10 @@ class spr_controller {
     const auto shared_radius=options_.deep?lanes_[0].radius:first_radius;
     uint64_t confirmed_generation=__UINT64_MAX__;
     while(!options_.cancellation.stop_requested()&&advance(options_.deadline_ns,err)){
+      if(options_.scout_waves&&report_.waves>=options_.scout_waves){report_.reason="spr_wave_limit";break;}
       const auto reserve=margin(lane_count_);
-      const auto lease=smaller((options_.deep?150u:60u)*second,lease_available(reserve));
+      const auto lease=options_.scout_waves ? lease_available(reserve)/(options_.scout_waves-report_.waves) :
+          smaller((options_.deep?150u:60u)*second,lease_available(reserve));
       if(lease<4*second)break;
       if(!save_anchor(err)){report_.reason="spr_exact_witness_unavailable";return false;}
       const auto generation=owner_.generation();const auto anchor_total=artifacts_.entries[anchor_].total;

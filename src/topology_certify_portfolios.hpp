@@ -10,6 +10,8 @@ struct counter_points;
 // rows precede merge. Payments count distinct admitted primitives ever used
 // in a checked selection, directly or as ingredients of a paid cut.
 struct portfolio_report {
+  uint64_t release_calls{}, release_work{}, release_pairs{}, release_zero{}, release_neutral{};
+  uint64_t release_gains{}, release_added{}, release_paid{}, release_limited{}, release_saved{};
   uint64_t depth_pool{}, depth_batches{}, depth_empty{}, depth_nomination_work{};
   uint64_t rounds{}, refits{}, incidence_work{}, shape_work{}, parents{}, ingredients{};
   uint64_t groups{}, wide_groups{}, productive_groups{}, extensions{}, glues{}, doubles{}, circuits{};
@@ -38,9 +40,11 @@ bool extend_portfolio(wide_recipe& dst, const wide_recipe& batch, memory_budget&
 
 // Rank new incidence rows by a deficit at a repaired, checked finite-bank
 // cover. Keep at most 64 indices, in input order after breaking score ties
-// in favor of the earlier proposal. The cover confers no proof.
+// in favor of the earlier proposal. A subsequent violations-only scan
+// keeps every strict violation of the new cover. Neither confers a proof.
 bool direct_incidence(const hybrid_bank&, const buffer<double>& prices, const hybrid_bank& proposals,
-                      buffer<uint8_t>& keep, memory_budget&, topology_bound_meter&, error&) noexcept;
+                      buffer<uint8_t>& keep, memory_budget&, topology_bound_meter&, error&,
+                      bool violations_only = false) noexcept;
 
 struct portfolio_search {
   memory_budget& memory;
@@ -54,6 +58,14 @@ struct portfolio_search {
   buffer<uint32_t> inherited{memory, true};
   size_t inherited_count{};
   bool portable{};
+  uint64_t release_n{}, release_d{}, release_lower{};
+  unsigned release_quiet{};
+  // Use only after the caller has elected to switch away from repeated
+  // incidence batches. A successful switch revises the payment slate.
+  // Rebuild its appended pair and check the whole packing before credit.
+  bool release_due(const hybrid_packing&) noexcept;
+  bool release(topology_bound_input, const hybrid_bank&, wide_recipe&, const buffer<double>& prices,
+               portfolio_report&, topology_bound_meter&, error&) noexcept;
   // Current pass only. A site/factor vector absent from the ordinary
   // menu is attributable to the extra sweep, independently of tip ranks.
   struct support {

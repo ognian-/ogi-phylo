@@ -148,6 +148,31 @@ void paid_controls() {
     expect_witness(data, candidate, {4, 0}, problem);
     NC_CHECK(!scratch.current() && !staging.current());
   }
+  stage = "publication admits measured passes and rejects one cell less";
+  {
+    const auto attempt = [&](fitch_emission emission, uint64_t limit, bool accepted) {
+      auto config = algorithm;
+      config.emission = emission;
+      pair_policy arm{.deep = true, .rung = 0, .search_work = allowance, .publication_work = limit};
+      pair_report report{};
+      graph candidate;
+      error local{};
+      const bool ok = produce_pairs(witness, candidate, options(output), scratch, staging, config, arm, report, local);
+      NC_CHECK(ok == accepted && report.verified == accepted && report.publication_work <= limit);
+      if (accepted) expect_witness(data, candidate, {4, 0}, local);
+      else NC_CHECK(local.code == errc::resource_limit && !strcmp(report.stop, "verification_resource_cap"));
+      return report.publication_work;
+    };
+    uint64_t previous{};
+    const fitch_emission modes[]{fitch_emission::two_pass, fitch_emission::transition_journal};
+    for (auto mode : modes) {
+      const auto exact = attempt(mode, allowance, true);
+      NC_CHECK(exact > 1 && (!previous || previous > exact));
+      NC_CHECK(attempt(mode, exact, true) == exact);
+      attempt(mode, exact - 1, false);
+      previous = exact;
+    }
+  }
   stage = "paid-budget-cannot-assert-a-plateau";
   {
     graph absent;

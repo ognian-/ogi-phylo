@@ -28,6 +28,9 @@ struct production_optimize_options {
   // Separate post-direct allowance for screening independent families
   // and paired continuations of the nominated founder.
   uint64_t family_work{12'000'000'000}, founder_horizon{3};
+  // Automatic cold solve profile. Explicit optimizer caps take precedence
+  // at the caller and leave this off.
+  bool frontier{};
 };
 
 // Requires a fresh output directory. Checked results (0 completed, 3 bounded)

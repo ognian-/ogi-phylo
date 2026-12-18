@@ -13,6 +13,8 @@ struct plateau_handoff {
   bool attempted{},capped{},strict{},leader_saved{};
   bool founders{};
   uint64_t scout_donors{}, tied_donors{}, stalled_donors{};
+  // Optional cold profile. Zero preserves the ordinary clock policy.
+  uint64_t leader_pulses{}, scout_waves{};
 };
 
 // Only the two jobs in the current paid probe. Never substitute chart

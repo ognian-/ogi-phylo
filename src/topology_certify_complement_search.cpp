@@ -59,6 +59,71 @@ struct search {
   buffer<uint64_t> ranks{memory, true};
   size_t slots{}, stamp{}, ordinary{}, near{};
 
+  // The reserve competes for the same mutation and interaction slots as
+  // the ordinary priority queue. Keep at most one parent panel as scratch.
+  struct choice {
+    operand value;
+    double rank;
+  };
+  buffer<choice> reserve{memory, true};
+
+  bool charge_reserve(uint64_t n) noexcept {
+    const auto before = work.used;
+    const bool ok = work.take(n);
+    widths->reserve_work += work.used - before;
+    return ok;
+  }
+
+  bool nominate(const operand& a, uint8_t role, uint64_t mask, size_t count) noexcept {
+    const bool paid = role & 6;
+    const unsigned degree = role >> 4;
+    if (!charge_reserve(1)) return false;
+    if (widths->reserve == 1 ? !paid : paid || !degree) return true;
+    ++widths->reserve_candidates;
+    const auto rank = operand_priority(a.slack, degree, unsigned(__builtin_popcountll(mask)),
+                                       widths->reserve == 2);
+    size_t i = reserve.size();
+    while (i) {
+      if (!charge_reserve(1)) return false;
+      const auto& b = reserve[i - 1];
+      if (b.rank < rank || (b.rank == rank && b.value.tie <= a.tie)) break;
+      --i;
+    }
+    if (i == count) return true;
+    if (reserve.size() < count && !reserve.push({}, err)) return false;
+    if (!charge_reserve(reserve.size() - i)) return false;
+    for (auto k = reserve.size() - 1; k > i; --k) reserve[k] = reserve[k - 1];
+    reserve[i] = {a, rank};
+    return true;
+  }
+
+  bool install_reserve(size_t count) noexcept {
+    if (count > panel.size()) count = panel.size();
+    // Keep the first three quarters of the ordinary parents in place.
+    // Promote an existing operand without duplicating it in the pair
+    // menu, or evict the last ordinary entry if it was outside the menu.
+    size_t next = count - count / 4;
+    for (const auto& candidate : reserve) {
+      if (next == count) break;
+      const auto id = candidate.value.id;
+      if (!charge_reserve(next)) return false;
+      bool duplicate{};
+      for (size_t j = 0; j < next; ++j)
+        if (fingerprints[id] == fingerprints[panel[j].id]) duplicate = true;
+      // Collisions can only discard a nomination. The verifier still
+      // reconstructs every retained operand from its actual coordinates.
+      if (duplicate) continue;
+      size_t pos = next;
+      while (pos + 1 < panel.size() && panel[pos].id != id) ++pos;
+      if (!charge_reserve(2 * (pos - next + 1))) return false;
+      for (; pos > next; --pos) panel[pos] = panel[pos - 1];
+      panel[next++] = candidate.value;
+      ++widths->reserved_parents;
+      widths->reserve_unpaid += widths->reserve != 1;
+    }
+    return true;
+  }
+
   bool read(uint64_t id, uint64_t* sites, size_t& n, uint64_t& debit) noexcept {
     n = 0;
     if (id < weights.rows.size()) {
@@ -120,6 +185,9 @@ struct search {
       }
     }
     if (!work.take(4 * n)) return false;
+    const bool observe = widths && widths->reserve;
+    size_t epoch{};
+    if (observe && !charge_reserve(2 * operand_history::capacity + 1)) return false;
     for (size_t i = 0; i < n; ++i) {
       const auto& p = rows.primitives[i];
       if (is_projection(p.kind)) roles[w + i] |= paid[i] ? 3 : 1;
@@ -140,7 +208,22 @@ struct search {
       roles[ab.block] |= role;
       roles[ab.tip] |= role;
       if (triple) roles[ac.tip] |= role;
+      if (observe) {
+        if (!charge_reserve(triple ? 7 : 5)) return false;
+        const auto& history = widths->history;
+        while (epoch < history.count && i >= history.end[epoch]) ++epoch;
+        // The high nibble counts incident interactions, clipped at 15.
+        // Reuse the zeroed fingerprint cells as masks until ranking.
+        const auto mark = [&](size_t id) noexcept {
+          if (roles[id] < 240) roles[id] += 16;
+          fingerprints[id] |= uint64_t{1} << epoch;
+        };
+        mark(ab.block);
+        mark(ab.tip);
+        if (triple) mark(ac.tip);
+      }
     }
+    if (observe) widths->history.observe(n);
     return true;
   }
 
@@ -272,6 +355,8 @@ struct search {
     buffer<uint8_t> roles{memory, true};
     if ((interacting && !index_operands(paid, roles)) || !panel.reserve(interacting ? cap + cap / 2 : cap, err))
       return false;
+    const bool observe = interacting && widths && widths->reserve;
+    if (observe && (!charge_reserve(cap / 8) || !reserve.reserve(cap / 8, err))) return false;
     for (size_t i = 0; i < (interacting ? roles.size() : n); ++i) {
       if (!work.take())
         return false;
@@ -285,6 +370,12 @@ struct search {
         if (p.kind == hybrid_kind::weight && p.index >= weights.rows.size())
           return fail(err, errc::malformed, i, "unknown projection index");
         a.id = is_projection(p.kind) ? weights.rows.size() + i : p.index;
+      }
+      uint64_t mask{};
+      if (observe) {
+        if (!charge_reserve(1)) return false;
+        mask = fingerprints[i];
+        fingerprints[i] = 0;
       }
       uint64_t sites[topology_block_sites_max]{}, debit{};
       size_t width{};
@@ -304,6 +395,7 @@ struct search {
       } else if (!pass || pass % 3)
         a.priority -= paid[i] ? 0.125 : 0.0;
       a.tie = mix(a.id ^ mix(pass));
+      if (observe && !nominate(a, roles[i], mask, cap / 8)) return false;
       size_t at = panel.size();
       while (at) {
         if (!work.take())
@@ -322,6 +414,7 @@ struct search {
         panel[k] = panel[k - 1];
       panel[at] = a;
     }
+    if (observe && !install_reserve(cap / 8)) return false;
     if (interacting && !mutate(cap)) return false;
     if (panel.size() < 2)
       return true;

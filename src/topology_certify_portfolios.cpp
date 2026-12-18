@@ -3,6 +3,8 @@
 #include "topology_certify_counter.hpp"
 #include "topology_certify_block_count.hpp"
 #include "topology_certify_rotate_growth.hpp"
+#include "topology_certify_release.hpp"
+#include "topology_certify_meter.hpp"
 
 namespace matsen::larch3::topology_receipt_detail {
 namespace {
@@ -549,7 +551,7 @@ bool mix_panels(topology_bound_input input, const topology_structure_bank& struc
     complement_menu search{bank, memory, meter, stats, local};
     const bool success = search.sample(live) && search.count >= 2 &&
                          search.rank(input, structure, pool, take, order);
-    if (!work.take(meter.used)) return false;
+    if (!settle_lease(work, meter)) return false;
     if (success) {
       reranked = true;
     } else if (local_limit(meter, local)) {
@@ -664,7 +666,7 @@ bool extend_portfolio(wide_recipe& dst, const wide_recipe& batch, memory_budget&
 
 bool direct_incidence(const hybrid_bank& bank, const buffer<double>& prices, const hybrid_bank& proposals,
                       buffer<uint8_t>& keep, memory_budget& memory, topology_bound_meter& work,
-                      error& err) noexcept {
+                      error& err, bool violations_only) noexcept {
   if (bank.columns != proposals.columns || bank.sites != proposals.sites)
     return fail(err, errc::invalid_graph, proposals.columns, "incidence price layout changed");
   portfolio_report audit{};
@@ -693,6 +695,10 @@ bool direct_incidence(const hybrid_bank& bank, const buffer<double>& prices, con
         return fail(err, errc::invalid_graph, i, "invalid incidence nomination cell");
       gap -= advice.prices[column];
     }
+    if (violations_only) {
+      keep[i] = gap > 0;
+      continue;
+    }
     if (used == 64 && gap <= top[63].deficit) continue;
     size_t pos = used == 64 ? 63 : used++;
     while (pos && gap > top[pos - 1].deficit) {
@@ -703,6 +709,60 @@ bool direct_incidence(const hybrid_bank& bank, const buffer<double>& prices, con
   }
   if (!work.take(used)) return false;
   for (size_t i = 0; i < used; ++i) keep[top[i].index] = 1;
+  return true;
+}
+
+bool portfolio_search::release_due(const hybrid_packing& p) noexcept {
+  if (!p.denominator) return false;
+  const auto left = __uint128_t(p.numerator) * release_d;
+  const auto right = __uint128_t(release_n) * p.denominator;
+  // The caller has already elected to change producers. Try immediately,
+  // then wait for two fits with no new ceiling and at most 1/16 gain.
+  const bool first = !release_d;
+  if (!first && p.lower <= release_lower &&
+      (left <= right || left - right <= __uint128_t(p.denominator) * release_d / 16))
+    ++release_quiet;
+  else release_quiet = 0;
+  release_n = p.numerator;
+  release_d = p.denominator;
+  release_lower = p.lower;
+  if (!first && release_quiet < 2) return false;
+  release_quiet = 0;
+  return true;
+}
+
+bool portfolio_search::release(topology_bound_input input, const hybrid_bank& bank, wide_recipe& rows,
+                               const buffer<double>& prices, portfolio_report& stats,
+                               topology_bound_meter& work, error& err) noexcept {
+  ++stats.release_calls;
+  const auto start = work.used, room = (work.limit - work.used) / 8;
+  topology_bound_meter meter{room < 500'000'000 ? room : 500'000'000};
+  meter.cancellation = work.cancellation;
+  meter.deadline_ns = work.deadline_ns;
+  wide_recipe menu{memory};
+  buffer<topology_weight_selection> slate{memory, true};
+  error local{};
+  const bool ok = release_search{input, bank, rows, prices, stats, memory, meter, local}.run(menu, slate);
+  stats.release_work += meter.used;
+  if (!settle_lease(work, meter)) return false;
+  if (!ok) {
+    if (local_limit(meter, local)) {
+      ++stats.release_limited;
+      return true;
+    }
+    err = local;
+    return false;
+  }
+  if (menu.primitives.empty()) return true;
+  const auto first = rows.primitives.size();
+  if (!extend_portfolio(rows, menu, memory, work, err)) return false;
+  if (first < rows.primitives.size()) {
+    rows.selection = static_cast<buffer<topology_weight_selection>&&>(slate);
+    nominees.clear();
+    if (!admitted(rows, first, stats, work, err)) return false;
+    ++stats.release_added;
+  }
+  stats.release_work += work.used - start - meter.used;
   return true;
 }
 
@@ -735,8 +795,7 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
   const auto room = work.limit - work.used;
   const auto grant = [](uint64_t left, uint64_t maximum) { return left < maximum ? left : maximum; };
   const auto settle = [&](bool ok, const topology_bound_meter& meter, const error& local) noexcept {
-    work.used += meter.used;
-    if (!work.take(0)) return false;
+    if (!settle_lease(work, meter)) return false;
     if (ok) return true;
     if (local_limit(meter, local)) {
       ++stats.limited;

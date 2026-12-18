@@ -39,6 +39,11 @@ void nomination() {
   topology_bound_meter short_run{work.used - 1};
   CHECK(!direct_incidence(old, dual, candidates, keep, memory, short_run, err));
   CHECK(short_run.stop == topology_bound_stop::work_limit && err.code == errc::none);
+  CHECK(direct_incidence(old, dual, candidates, keep, memory, work, err, true));
+  for (auto k : keep) CHECK(k); // More than 64 violations.
+  dual[1] = 2;
+  CHECK(direct_incidence(old, dual, candidates, keep, memory, work, err, true));
+  for (size_t i = 0; i < 65; ++i) CHECK(keep[i] == (i == 64)); // Ties stay out.
   candidates.coefficients[0].column = 0;
   CHECK(!direct_incidence(old, dual, candidates, keep, memory, work, err));
   CHECK(err.code == errc::invalid_graph);
@@ -192,8 +197,9 @@ void broad() {
     CHECK(rows.selection.push({width, {1,1}}, err));
     buffer<double> dual{memory, true};
     CHECK(dual.resize(bank.columns, err));
+    wide_recipe deferred{memory};
     CHECK(extend_depth(input, structure, weights, bank, rows, dual, 0, 4, policy, search,
-                       report, budget, err));
+                       report, budget, err, &deferred));
     CHECK(report.rounds == 4 && report.depth_batches == 1 && search.frontier.generation == 4);
     CHECK(report.depth_pool > 64 && report.incidence_added == (policy == depth_menu::all ? report.depth_pool : 64));
     CHECK(report.incidence_offered >= report.depth_pool && !report.shape_work);
@@ -201,6 +207,25 @@ void broad() {
     CHECK(extend_checked_primitives(input, structure, weights, rows, width, memory, budget,
                                     bank, err, nullptr, nullptr));
     hybrid_packing proof{memory};
+    CHECK(check_hybrid_packing(bank, {rows.selection.data(), 1}, memory, budget, proof, err));
+    const auto first = rows.primitives.size();
+    CHECK(deferred.primitives.size() == report.depth_pool - report.incidence_added);
+    if (policy == depth_menu::first)
+      for (auto& v : dual) v = 100;
+    if (!deferred.primitives.empty()) {
+      topology_bound_meter tiny{1};
+      CHECK(!rescan_depth(input, structure, weights, bank, rows, dual, deferred,
+                          search, report, tiny, err));
+      CHECK(tiny.stop == topology_bound_stop::work_limit && first == rows.primitives.size());
+    }
+    CHECK(rescan_depth(input, structure, weights, bank, rows, dual, deferred,
+                       search, report, budget, err));
+    CHECK(deferred.primitives.empty() && deferred.labels.empty());
+    CHECK(report.incidence_added == rows.primitives.size() - width);
+    CHECK(rows.selection[0].row == rows.primitives.size() && report.rounds == 4);
+    if (policy == depth_menu::first) CHECK(first == rows.primitives.size());
+    CHECK(extend_checked_primitives(input, structure, weights, rows, first, memory, budget,
+                                    bank, err, nullptr, nullptr));
     CHECK(check_hybrid_packing(bank, {rows.selection.data(), 1}, memory, budget, proof, err));
   }
   hybrid_bank replay{memory};

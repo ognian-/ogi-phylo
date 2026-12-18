@@ -1,4 +1,5 @@
 #include "../../src/topology_certify_complement_search.hpp"
+#include "../../src/topology_certify_paid.hpp"
 #include "../../src/topology_certify_verify_internal.hpp"
 #include "../../src/topology_certify_wide_write.hpp"
 
@@ -204,6 +205,39 @@ void interactions() {
   CHECK(interrupted.rebuild(checked_rows, 0, interrupted.rows.primitives.size()));
 }
 
+void reserve() {
+  for (unsigned mode = 1; mode <= 3; ++mode) {
+    fixture f;
+    auto& r = f.rows;
+    // Include all six squares. One member of the pair sharing expensive
+    // site 1 is outside the first five parents. Its cycle rank is two.
+    for (unsigned x = 1; x <= 2; ++x)
+      for (unsigned y = x + 1; y <= 3; ++y) {
+        CHECK(r.primitives.push({hybrid_kind::diversity, 1, r.labels.size(), 2}, f.err));
+        CHECK(r.labels.push({x, 1}, f.err) && r.labels.push({y, 1}, f.err));
+      }
+    CHECK(r.primitives.push({hybrid_kind::cycle, 2, r.labels.size(), 1}, f.err));
+    CHECK(r.labels.push({0, 4}, f.err));
+    f.fit.dual[0] = 20;
+    f.fit.dual[1] = 8;
+    if (mode == 1) {
+      // Payment is indirect through the rounded cut.
+      CHECK(r.inputs.push({6, 1}, f.err) && r.cuts.push({0, 1, 2}, f.err));
+      CHECK(r.selection.push({7, {1, 1}}, f.err));
+    }
+    hybrid_bank bank{f.memory};
+    CHECK(f.rebuild(bank, 0, r.primitives.size()));
+    width_report w{};
+    w.reserve = mode;
+    CHECK(separate_complements(f.input, f.weights, f.fit, f.points, r, 0, 8, f.report, f.memory, f.work,
+                               f.err, true, &w));
+    CHECK(w.reserve_candidates == 2 && w.reserved_parents == 1);
+    CHECK(w.reserve_unpaid == (mode != 1) && w.reserve_work && w.reserve_work < f.work.used);
+    CHECK(w.history.count == 1 && w.history.end[0] == 7 && f.report.parents == 6);
+    CHECK(f.rebuild(bank, 0, r.primitives.size()));
+  }
+}
+
 void residual_center() {
   // Conditional on site 4, site 1 crosses the three states of (2,3)
   // 00,01,10. Both incident pair bonuses are two. The other pair has
@@ -327,6 +361,7 @@ int main() {
   survivors();
   limits();
   interactions();
+  reserve();
   residual_center();
   for (unsigned mask = 0; mask < 4; ++mask)
     replay(mask & 1, mask & 2);

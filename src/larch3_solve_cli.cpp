@@ -28,7 +28,7 @@ constexpr uint64_t smaller(uint64_t a, uint64_t b) noexcept {
 }
 constexpr char usage[]{"usage: larch3 solve --source TREE_OR_DAG.pb --out NEW_DIR [options]\n"
                        "       larch3 verify --solution DIR [--seconds N --verify-work N --memory-mib N]\n"
-                       "  --profile frontier  staged cold search (1200 s, 8192 MiB, 256B proof, 120B replay)\n"
+                       "  --profile frontier  staged cold search (2400 s, 8192 MiB, 768B proof, 120B replay)\n"
                        "  --resume CERT     continue a checked literal certificate under --profile frontier\n"
                        "  --seconds N       overall time budget in seconds (420, minimum 4)\n"
                        "  --memory-mib N    memory allowance (4096, minimum 1024)\n"
@@ -39,8 +39,10 @@ constexpr char usage[]{"usage: larch3 solve --source TREE_OR_DAG.pb --out NEW_DI
                        "  --prior DIR       independently verify and retain a previous certificate\n"
                        "  --donor PATH      compatible TREE or DAG for exchange (up to six)\n"
                        "  --refine          start from the supplied grammar and skip SPR\n"
-                       "  --tbr-work N      cumulative K32 reconnection work (500000000)\n"
-                       "  --tbr-passes N    K32 passes including donor probes (7, 0 to 64)\n"
+                       "  --tbr-work N      cumulative reconnection work (500000000)\n"
+                       "  --tbr-passes N    passes including donor probes (7, 0 to 64)\n"
+                       "  Automatic frontier search can use 10 passes and 1000000000 work.\n"
+                       "  Supplying either TBR option selects standard reconnection.\n"
                        "  Exit 0 optimal or verified, 3 verified interval, 2 error.\n"};
 
 struct options {
@@ -103,10 +105,10 @@ struct options {
                    numbers[4].seen || numbers[5].seen))
       return false;
     if (frontier) {
-      if (!numbers[0].seen) seconds = 1200;
+      if (!numbers[0].seen) seconds = 2400;
       if (!numbers[1].seen) p.memory_mib = 8192;
       if (!numbers[2].seen) proof.verify_work = 120'000'000'000ULL;
-      if (!numbers[3].seen) proof.work = 256'000'000'000ULL;
+      if (!numbers[3].seen) proof.work = 768'000'000'000ULL;
     }
     proof.memory_mib = p.memory_mib;
     if (!p.out || (!check && !p.source) || seconds < (check ? 1u : 4u) || p.memory_mib < 1024 ||
@@ -171,7 +173,7 @@ bool match(const ogi::sha256_digest& hash, string_view pin) noexcept {
 // The reproducible interval is kept separate from machine-specific timing.
 // A verifier reconstructs the entire small JSON record from the checked files.
 struct record {
-  char data[4096]{};
+  char data[16384]{};
   size_t size{};
   io::byte_sink sink() noexcept {
     return {this, [](void* context, string_view text) noexcept {
@@ -217,14 +219,15 @@ struct solution {
   error err{};
   path founder{}, witness{}, evidence{}, certificate{}, optimized{}, result{}, run{}, prior_tree{};
   const char* retained{};
-  uint64_t retained_total{}, intake_ns{};
+  uint64_t retained_total{}, intake_ns{}, search_total{};
   bool horizon{}, large_tree{}, resume_bank{}, retained_prior{};
   struct attempt {
     const char* policy{};
-    uint64_t lower{}, producer{}, verify{};
+    uint64_t lower{}, producer{}, verify{}, cap{}, pack_n{}, pack_d{}, rows{};
+    bool frontier_stop{};
     bool restored{}, saved{}, limited{};
   };
-  static constexpr unsigned max_steps = 8;
+  static constexpr unsigned max_steps = 16;
   attempt steps[max_steps]{};
   unsigned attempts{}, winner{};
   bool extra{}, closed_early{}, searched{}, refine{}, pilot_limited{}, projection_first{};
@@ -410,7 +413,10 @@ struct solution {
       // room for several exact restarts even if all workers run to cap.
       p.seconds = smaller(p.seconds, time - time / (near ? 2 : 3));
     }
+    if (opt.frontier && large_tree && time >= 300)
+      p.seconds = smaller(time - reserve, time - time / 3);
     job.refine |= p.seconds < 26;
+    job.frontier = opt.frontier && !job.refine && !opt.explicit_tbr && !p.donor_count;
     if (opt.frontier && large_tree && !p.donor_count && !job.refine && !opt.explicit_tbr && p.seconds >= 300) {
       job.founders = true;
       job.arm = founder_arm::horizon;
@@ -426,6 +432,7 @@ struct solution {
     if ((status != 0 && status != 3) || !tree.checked)
       return fail(err, errc::invalid_graph, 0, "optimizer returned no checked witness");
     searched = true;
+    search_total = retained ? smaller(retained_total, tree.total) : tree.total;
     return copy(retained && retained_total < tree.total ? retained : tree.witness, witness, err);
   }
 
@@ -479,15 +486,18 @@ struct solution {
         opt.proof.verify_work - verify_spent < 100'000'000)
       return prove();
     bool viable{}, bank = resume_bank;
-    unsigned flat{};
+    unsigned flat{}, quiet{}, growth_calls{};
+    bool compressed{};
+    uint64_t cursor{};
     for (unsigned i = 0; i < max_steps; ++i) {
       const auto time = proof_time();
       const auto checks = opt.proof.verify_work - verify_spent;
       remaining = opt.proof.work - proof_spent;
       const auto reserve_check = last.verify_work;
       if (i && (time < 6 || remaining < 200'000'000 || checks <= reserve_check)) break;
-      char stage[]{"step-0"};
-      stage[5] = char('0' + i);
+      char stage[8]{"step-"};
+      if (i >= 10) stage[5] = '1';
+      stage[i < 10 ? 5 : 6] = char('0' + i % 10);
       if (!join(paths[i], opt.optimizer.base.out, stage, err)) return false;
       auto q = opt.proof;
       q.out = paths[i];
@@ -501,52 +511,102 @@ struct solution {
       const bool opening = !parent;
       const auto& prior = i ? last : first;
       const auto& v = prior.verified;
-      const bool narrow = v.upper_available && v.lower_available && v.upper_bound >= v.lower_bound &&
-                          v.upper_bound - v.lower_bound <= v.upper_bound / 20 + 1;
-      // Preserve a full opening for wide gaps. For near-integral cases use a
-      // smaller seed and invest in several independent reconstruction rounds.
-      const unsigned slots = max_steps - i;
-      const bool deep = !restart && remaining >= 24 * billion && time >= 80 && slots > 1;
-      q.seconds = deep ? (opening && narrow ? time / 4 : time / 2) : time;
-      q.work = deep ? smaller(remaining / 2, opening ? (narrow ? 12 : 96) * billion : 144 * billion)
-                    : remaining;
-      q.verify_work = deep && checks >= 4 * billion ? checks / 2 : checks;
-      if (restart) q.starter_seconds = time / 2;
+      // Only a checked upper bound is useful for deciding which side of
+      // the interval needs work. The probe may still name the original
+      // founder, before tree optimization.
+      const auto ub = !opening || !search_total ? v.upper_bound :
+                      v.upper_available ? smaller(search_total, v.upper_bound) : search_total;
+      const bool known = v.lower_available && (v.upper_available || (opening && search_total)) &&
+                         ub >= v.lower_bound;
+      const auto gap = known ? ub - v.lower_bound : UINT64_MAX;
+      const bool narrow = known && gap <= ub / 20 + 1;
+      const bool intermediate = narrow && (gap > ub / 40 + 1 || (growth_calls && gap > 2));
+      const bool deep = !restart && remaining >= 24 * billion && time >= 80 && i + 1 < max_steps;
+      // Use work, rather than a succession of short wall-clock deadlines,
+      // to delimit productive phases. Reserve a final independent check.
+      q.seconds = deep ? time - time / 4 : time;
+      q.verify_work = deep && checks >= 4 * billion ? checks - checks / 4 : checks;
+      q.work = remaining;
       auto& c = q.campaign;
       auto& a = steps[attempts++];
       a.policy = restart ? "reopen" : parent ? "restore" : "opening";
+      if (restart) q.starter_seconds = time / 2;
+      if (deep && opening) {
+        const bool compact = narrow && !intermediate && prior.starter_blocks && prior.starter_blocks <= 64;
+        q.work = smaller(remaining / 2, (compact ? 64 : narrow ? 12 : 40) * billion);
+        q.starter_work = narrow ? 2'400'000'000ULL : smaller(q.work / 2, 19'200'000'000ULL);
+        q.starter_seconds = q.seconds / 2;
+        q.branch_percent = 0;
+        if (intermediate) {
+          c.probe = td::probe_policy::harvest;
+          a.policy = "harvest";
+        }
+      }
       if (bank) {
+        q.branch_percent = 0;
+        if (deep) q.work = smaller(remaining, 120 * billion);
         if (!narrow) {
-          // Revisit stalled single-block neighborhoods before another LP.
           c.portfolios = true;
           c.depth_sweeps = flat ? 4 : 2;
-          q.branch_percent = 0;
-          a.policy = flat ? "depth4" : "depth2";
-        } else if (prior.discovery.details.paid.promoted) {
-          // A paid closure is a small new bank. Vary mutation widths before
-          // giving its sparse root to the integer solver again.
+          c.release = flat && quiet;
+          if (deep) q.work = smaller(remaining, (c.release ? 96 : 44) * billion);
+          a.policy = c.release ? "release" : flat ? "depth4" : "depth2";
+        } else if (compressed || prior.discovery.details.paid.promoted) {
+          compressed = true;
           c.operands = c.stagger_widths = true;
           c.pilot_rounds = 16;
-          q.branch_percent = 0;
+          if (deep) q.work = smaller(remaining, 48 * billion);
           a.policy = "grow-paid";
+          if (growth_calls >= 3 && quiet >= 2) {
+            // Reserve a few parents which participated in interactions
+            // without appearing in the latest payment slate.
+            c.operand_reserve = 2;
+            c.mutation_cursor = cursor;
+            a.policy = "reserve";
+          }
+          ++growth_calls;
+        } else if (intermediate && (i == 1 || !flat) && !opt.resume && !growth_calls) {
+          c.operands = c.early_challenger = true;
+          c.branch_bank = td::branch_bank_policy::compact;
+          q.branch_percent = 40;
+          if (deep) q.work = smaller(remaining, 20 * billion);
+          a.policy = "operands";
+          ++growth_calls;
+        } else if (intermediate && growth_calls && i % 3 != 2) {
+          c.operands = c.stagger_widths = true;
+          c.pilot_rounds = 16;
+          if (deep) q.work = smaller(remaining, 48 * billion);
+          if (flat >= 2) c.operand_reserve = 2;
+          a.policy = "stagger";
+          ++growth_calls;
         } else if (viable && !flat) {
           c.guards = true;
-          q.branch_percent = 0;
           a.policy = "guard";
-        } else if (flat && i % 2 == 0 && i) {
-          c.operands = c.stagger_widths = true;
-          c.branch_bank = td::branch_bank_policy::compact;
-          c.revalidate = true;
-          a.policy = "stagger";
-        } else {
+        } else if (intermediate || (quiet >= 2 && i % 3 == 2) || (opt.resume && !i)) {
           c.paid_projections = true;
           c.strong = c.cumulative_trials = c.revalidate = true;
           c.branch_bank = td::branch_bank_policy::compact;
           c.admission = td::admission_policy::diverse;
           c.branch_scale = 4;
+          q.branch_percent = intermediate ? 40 : 100;
           a.policy = "price-split";
+          if (intermediate) ++growth_calls;
+        } else if (gap <= 2 || quiet) {
+          // A fractional refit can close the gap even if the integer
+          // search has yet to find a surviving assignment.
+          c.probe = td::probe_policy::refit;
+          a.policy = "refit";
+        } else {
+          // Preserve enough room for successive checked bank growth.
+          // An integer traversal on an immature bank is often wasted.
+          if (deep && i <= 2) {
+            const auto target = i == 1 ? 58 * billion : 69 * billion;
+            q.work = smaller(remaining, target);
+          }
+          a.policy = "grow";
         }
       }
+      a.cap = q.work;
       certificate_result next{};
       if (!certify_directory(q, next, err)) {
         if (err.code != errc::resource_limit) return false;
@@ -563,6 +623,10 @@ struct solution {
       }
       a.producer = next.certify_work + next.improvement_work;
       a.verify = next.verify_work;
+      a.pack_n = next.discovery.pack_n;
+      a.pack_d = next.discovery.pack_d;
+      a.rows = next.discovery.state_rows;
+      if (c.stagger_widths) cursor += next.discovery.passes;
       a.saved = next.discovery.checkpointed;
       a.restored = next.discovery.restored;
       a.limited = next.discovery.limited;
@@ -575,6 +639,16 @@ struct solution {
       a.lower = next.verified.lower_bound;
       if (restart && a.lower < v.lower_bound) break;
       flat = parent && a.lower == v.lower_bound ? flat + 1 : 0;
+      // Do not mistake a rising fractional packing for a stalled search
+      // simply because rounding kept the integer certificate unchanged.
+      const auto& d = prior.discovery;
+      using wide = __uint128_t;
+      const auto now = wide(a.pack_n) * d.pack_d;
+      const auto before = wide(d.pack_n) * a.pack_d;
+      const bool moving = d.pack_d && a.pack_d && now > before &&
+                          now - before > wide(d.pack_d) * a.pack_d / 100;
+      quiet = flat && !moving ? quiet + 1 : 0;
+      a.frontier_stop = quiet != 0;
       // On equal bounds retain the last useful checkpoint if a short
       // continuation ran out of resources before saving its own state.
       if (bank && !a.saved && flat) {
@@ -588,7 +662,8 @@ struct solution {
       last = next;
       if (last.verified.globally_optimal || (extra && first.verified.lower_available &&
           last.verified.upper_available && first.verified.lower_bound >= last.verified.upper_bound) ||
-          (!bank && (i || !deep)) || (flat >= 3 && !last.discovery.passes)) break;
+          (!bank && (i || !deep)) || (quiet >= 3 && !last.discovery.passes) ||
+          (quiet >= 5 && !narrow && c.release)) break;
     }
     // Preserve all other stage directories for restarts. Only certificate/
     // is required for verification of the winning proof.
@@ -717,7 +792,9 @@ struct solution {
       for (unsigned i = 0; i < attempts; ++i) {
         const auto& a = steps[i];
         j.object().field("stage", i).field("policy", a.policy).field("lower", a.lower)
-            .field("work", a.producer).field("verify_work", a.verify)
+            .field("work", a.producer).field("verify_work", a.verify).field("cap", a.cap)
+            .field("pack_n", a.pack_n).field("pack_d", a.pack_d).field("rows", a.rows)
+            .field("stalled", a.frontier_stop)
             .field("restored", a.restored).field("saved", a.saved).field("limited", a.limited).end();
       }
       j.end();

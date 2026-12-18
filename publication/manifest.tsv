@@ -290,6 +290,7 @@ src/topology_certify_hybrid_math.hpp	src/topology_certify_hybrid_math.hpp
 src/topology_certify_hybrid_rows.cpp	src/topology_certify_hybrid_rows.cpp
 src/topology_certify_hybrid_rows.hpp	src/topology_certify_hybrid_rows.hpp
 src/topology_certify_intake.hpp	src/topology_certify_intake.hpp
+src/topology_certify_meter.hpp	src/topology_certify_meter.hpp
 src/topology_certify_multiblock.cpp	src/topology_certify_multiblock.cpp
 src/topology_certify_multiblock.hpp	src/topology_certify_multiblock.hpp
 src/topology_certify_near_floor.cpp	src/topology_certify_near_floor.cpp
@@ -323,6 +324,7 @@ src/topology_certify_recover.cpp	src/topology_certify_recover.cpp
 src/topology_certify_recover.hpp	src/topology_certify_recover.hpp
 src/topology_certify_refinement.cpp	src/topology_certify_refinement.cpp
 src/topology_certify_refinement.hpp	src/topology_certify_refinement.hpp
+src/topology_certify_release.hpp	src/topology_certify_release.hpp
 src/topology_certify_repack.cpp	src/topology_certify_repack.cpp
 src/topology_certify_repack.hpp	src/topology_certify_repack.hpp
 src/topology_certify_reprice.cpp	src/topology_certify_reprice.cpp

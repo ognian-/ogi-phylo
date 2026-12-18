@@ -1,4 +1,5 @@
 #include "topology_certify_rotate.hpp"
+#include "topology_certify_meter.hpp"
 #include "topology_certify_block_count.hpp"
 #include "topology_certify_dependencies.hpp"
 #include "topology_certify_rotate_growth.hpp"
@@ -641,7 +642,7 @@ struct search {
     error local{};
     completed = operation(meter, local);
     (rescue ? report.rescue_work : report.return_work) += meter.used;
-    if (!work.take(meter.used) || !work.take(0)) return false;
+    if (!settle_lease(work, meter)) return false;
     if (completed) return true;
     if (meter.stop == topology_bound_stop::work_limit || local.code == errc::resource_limit) {
       ++(rescue ? report.rescue_limited : report.return_limited);

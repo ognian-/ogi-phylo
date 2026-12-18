@@ -63,6 +63,19 @@ bool exchange_growth(topology_bound_input, const double* prices, size_t columns,
 // refining the partition even across a losing edit. The optional target
 // has one excess per original site. Its prices affect nomination only.
 struct width_report;
+// Search-only observations of the append-only operand bank. Each boundary
+// separates two complement calls. Keep the latest 31 and pool older rows
+// (including a restored bank) into a single cohort.
+struct operand_history {
+  static constexpr size_t capacity = 31;
+  size_t end[capacity]{}, count{};
+  void observe(size_t rows) noexcept;
+};
+
+// Lower rank is better. Compare historical participation against the same
+// single-operand slack on the same eligible unpaid interaction endpoints.
+double operand_priority(double slack, unsigned degree, unsigned cohorts, bool historical) noexcept;
+uint64_t mutation_pass(uint64_t pass, const width_report*) noexcept;
 constexpr bool mutation_probe(size_t width, size_t start, size_t parent, size_t trial,
                               uint64_t pass, bool staggered) noexcept {
   if (width == start + 1 || width == 32) return true;

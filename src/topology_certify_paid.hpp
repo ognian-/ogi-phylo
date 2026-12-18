@@ -1,6 +1,6 @@
 #pragma once
 
-#include "topology_certify_wide_recipe.hpp"
+#include "topology_certify_growth.hpp"
 
 namespace matsen::larch3::topology_receipt_detail {
 
@@ -18,6 +18,9 @@ struct width_report {
   bool staggered{};
   uint64_t calls{}, work{}, checked_all{}, offered_all{}, kept_all{};
   uint64_t checked[6]{}, offered[6]{}, kept[6]{};
+  uint64_t reserve{}, cursor{UINT64_MAX}, period{};
+  uint64_t reserved_parents{}, reserve_candidates{}, reserve_work{}, reserve_unpaid{};
+  operand_history history{};
 };
 
 struct frame;

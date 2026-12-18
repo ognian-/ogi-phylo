@@ -38,12 +38,14 @@ bool extend_depth(topology_bound_input input, const topology_structure_bank& str
                   const topology_weighted_bank& weights, const hybrid_bank& bank,
                   wide_recipe& rows, const buffer<double>& prices, uint64_t pass,
                   uint8_t sweeps, depth_menu policy, portfolio_search& search, portfolio_report& stats,
-                  topology_bound_meter& work, error& err) noexcept {
+                  topology_bound_meter& work, error& err, wide_recipe* deferred) noexcept {
   if ((sweeps != 1 && sweeps != 2 && sweeps != 4) || pass > UINT64_MAX - sweeps ||
+      deferred == &rows ||
       prices.size() != bank.columns || rows.primitives.size() > bank.rows.size() ||
       bank.rows.size() - rows.primitives.size() != rows.cuts.size())
     return fail(err, errc::invalid_graph, sweeps, "invalid incidence batch");
   auto& memory = search.memory;
+  if (deferred) *deferred = wide_recipe{memory};
   const auto first = rows.primitives.size(), start = rows.labels.size();
   wide_recipe menu{memory};
   buffer<double> empty{memory, true};
@@ -74,9 +76,17 @@ bool extend_depth(topology_bound_input input, const topology_structure_bank& str
         !work.take(rows.selection.size())) return false;
     size_t dst = first, at = start;
     for (size_t i = 0; i < delta; ++i) {
-      if (policy == depth_menu::first ? i >= 64 : !keep[i]) continue;
       auto p = rows.primitives[first + i];
       const auto from = p.first;
+      if (policy == depth_menu::first ? i >= 64 : !keep[i]) {
+        if (deferred) {
+          p.first = deferred->labels.size();
+          if (!work.take() || !work.take(p.count) || !deferred->primitives.push(p, err)) return false;
+          for (size_t j = 0; j < p.count; ++j)
+            if (!deferred->labels.push(rows.labels[from + j], err)) return false;
+        }
+        continue;
+      }
       p.first = at;
       for (size_t j = 0; j < p.count; ++j) rows.labels[at++] = rows.labels[from + j];
       rows.primitives[dst++] = p;
@@ -88,6 +98,35 @@ bool extend_depth(topology_bound_input input, const topology_structure_bank& str
     stats.depth_nomination_work += work.used - began;
   }
   return search.admitted(rows, first, stats, work, err);
+}
+
+bool rescan_depth(topology_bound_input input, const topology_structure_bank& structure,
+                  const topology_weighted_bank& weights, const hybrid_bank& bank, wide_recipe& rows,
+                  const buffer<double>& prices, wide_recipe& deferred, portfolio_search& search,
+                  portfolio_report& stats, topology_bound_meter& work, error& err) noexcept {
+  const auto first = rows.primitives.size(), count = deferred.primitives.size();
+  if (&deferred == &rows || prices.size() != bank.columns || first > bank.rows.size() ||
+      bank.rows.size() - first != rows.cuts.size())
+    return fail(err, errc::invalid_graph, count, "invalid incidence rescan");
+  if (!count) return true;
+  auto& memory = search.memory;
+  hybrid_bank fresh{memory};
+  buffer<uint8_t> keep{memory, true};
+  if (!build_hybrid_rows(input, structure, weights, deferred.primitives.data(), count,
+                         deferred.labels.data(), deferred.labels.size(), memory, work, fresh, err) ||
+      !direct_incidence(bank, prices, fresh, keep, memory, work, err, true) ||
+      !work.take(count)) return false;
+  // Label spans need not be compact. extend_portfolio copies each
+  // retained span and shifts cut payments just once.
+  size_t used{};
+  for (size_t i = 0; i < count; ++i)
+    if (keep[i]) deferred.primitives[used++] = deferred.primitives[i];
+  if (!deferred.primitives.resize(used, err) ||
+      !extend_portfolio(rows, deferred, memory, work, err)) return false;
+  deferred = wide_recipe{memory};
+  if (rows.primitives.size() - first != used)
+    return fail(err, errc::invalid_graph, used, "duplicate deferred admission");
+  return !used || search.admitted(rows, first, stats, work, err);
 }
 
 bool extend_checked_primitives(topology_bound_input input, const topology_structure_bank& structure,
@@ -1266,6 +1305,13 @@ struct search {
     auto& report = job.automatic->details.portfolios;
     if (const auto depth = job.automatic->options.depth_sweeps) {
       const auto first = rows.primitives.size();
+      if (job.automatic->options.release && opt.available && portfolio.release_due(opt.packing)) {
+        if (!portfolio.release(input, bank, rows, opt.dual, report, work, err)) return false;
+        if (rows.primitives.size() != first) {
+          ++job.separated_kept;
+          return shift(best, first, 1, work, err);
+        }
+      }
       uint64_t offset{};
       if (!checked_add(start_pass, report.rounds, offset))
         return fail(err, errc::overflow, pass, "separator pass overflow");
@@ -1915,7 +1961,30 @@ struct search {
       if (n == rows.primitives.size() && cuts == rows.cuts.size() &&
           !(guard_only && run.options.activation == activation_policy::same)) return true;
       if (!extend_bank(bank, n)) return false;
-      if (guard_only && run.options.activation == activation_policy::frozen) {
+      const bool released = run.details.portfolios.release_added != prior_portfolios.release_added;
+      if (released) {
+        // A release changes the slate, including shifted cut ordinals.
+        // Rebuild and replay it over all columns before accepting a gain.
+        // Invalidate the old basis. Previous prices remain advice only.
+        const auto began = work.used;
+        hybrid_packing checked{memory};
+        if (!check_hybrid_packing(bank, {rows.selection.data(), rows.selection.size()}, memory,
+                                  work, checked, err)) return false;
+        if (!opt.available || !opt.packing.denominator ||
+            __uint128_t(checked.numerator) * opt.packing.denominator <=
+            __uint128_t(opt.packing.numerator) * checked.denominator)
+          return fail(err, errc::invalid_graph, n, "release did not improve checked packing");
+        carry = hybrid_carry{memory};
+        binding.clear();
+        if ((compact() || !keep.empty()) && !prepare_active()) return false;
+        opt.packing = static_cast<hybrid_packing&&>(checked);
+        opt.converged = false;
+        if (!consider(bank, opt.packing)) return false;
+        auto& p = run.details.portfolios;
+        p.release_work += work.used - began;
+        ++p.release_gains;
+        ++p.release_paid;
+      } else if (guard_only && run.options.activation == activation_policy::frozen) {
         if ((compact() && !prepare_active()) ||
             !frozen_refit(bank, rows, n, opt, memory, work, err)) return false;
         ++job.solves;
@@ -1927,7 +1996,9 @@ struct search {
       }
       if (run.options.portfolios && !donor && !guard_only &&
           !portfolio.observe(rows, run.details.portfolios, work, err)) return false;
+      const auto saved_before = run.saved_lower;
       if (!remember(proof, old)) return false;
+      if (released && run.saved_lower > saved_before) ++run.details.portfolios.release_saved;
       if (points.full && points.viable && !points.filter(bank, job, false, work, err)) return false;
       if (donor) {
         if (!work.take(rows.selection.size())) return false;
@@ -1951,6 +2022,10 @@ struct search {
       p.wide_paid = prior_portfolios.wide_paid;
       p.shape_paid = prior_portfolios.shape_paid;
       p.late_paid = prior_portfolios.late_paid;
+      p.release_added = prior_portfolios.release_added;
+      p.release_gains = prior_portfolios.release_gains;
+      p.release_paid = prior_portfolios.release_paid;
+      p.release_saved = prior_portfolios.release_saved;
       ++p.limited;
     }
     if (guard_only) run.details.guard_added = prior_guards;
@@ -2290,6 +2365,9 @@ struct search {
     if (run.options.early_challenger || run.options.probe != probe_policy::off) early_epoch = clock_ns();
     run.saved_lower = old.lower;
     run.details.widths.staggered = run.options.stagger_widths;
+    run.details.widths.reserve = run.options.operand_reserve;
+    run.details.widths.cursor = run.options.mutation_cursor;
+    run.details.widths.period = run.options.mutation_period;
     // Version 5 needs a checked nonempty structural partition. Narrow or
     // incomplete automatic starters can legitimately have no such premise.
     if (!structure.available || structure.blocks.empty()) return true;

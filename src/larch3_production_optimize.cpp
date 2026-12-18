@@ -183,6 +183,8 @@ struct step {
   uint64_t literal{}, proposed{}, checked{}, work{}, evaluations{}, refinements{};
   bool available{}, strict{}, admitted{}, exact{};
   uint64_t spr_donor{}, supplied_donor{}; // One-based, zero means the chart owner.
+  uint64_t positions{},pairs{},skipped{},continued{};
+  bool leader{};
 };
 
 enum class producer { indexed, pairs, current, wide };
@@ -226,12 +228,12 @@ struct comparison {
   } literal{}, normalized{};
   struct input {
     unsigned id{};
-    uint64_t total{}, ua{}, unique{}, novel{};
+    uint64_t total{}, ua{}, unique{}, novel{}, overlap{};
     int64_t forecast{};
     bool distinct{};
   } inputs[family_size]{};
   unsigned count{}, initial{}, direct{}, endpoint{}, nominee{}, assignment{};
-  uint64_t direct_work{}, horizon_work{}, forecast{}, screen{}, lease{}, allowance{};
+  uint64_t direct_work{}, horizon_work{}, forecast{}, screen{}, lease{}, allowance{}, direct_novel{};
   bool measured{}, activated{}, screened{};
   const char* stop{"direct_limit"};
 };
@@ -273,6 +275,10 @@ struct optimizer {
   const char* stop{"complete"};
 
   bool controlled() const noexcept { return opts.arm!=founder_arm::standard; }
+  bool long_search() const noexcept {
+    return opts.frontier && opts.automatic_spr && !opts.refine && tree && !small &&
+           !opts.base.donor_count && opts.base.seconds>=300;
+  }
   bool horizon() const noexcept { return opts.arm==founder_arm::horizon; }
   bool guarded() const noexcept { return opts.arm==founder_arm::guarded; }
   bool live() const noexcept { return opts.arm==founder_arm::live || guarded(); }
@@ -359,6 +365,12 @@ struct optimizer {
       deep = tree && input.nodes.size() > 12'000;
       small = input.nodes.size() < 256;
       compact = deep && p.donor_count && !horizon();
+    }
+    if (long_search() && !deep && !controlled()) {
+      // One interleaved probe, owner descent, an unrestricted follow-up
+      // and the retained leader/scouts all draw on a single meter.
+      opts.tbr_passes=10;
+      tbr_work.limit=opts.tbr_work=1'000'000'000;
     }
     if ((p.guide.values || p.guide.sites) && (!p.guide.active() || p.guide.sites != sites))
       return fail(err, errc::invalid_graph, 0, "site priorities must match the source coordinates");
@@ -920,11 +932,22 @@ struct optimizer {
       inputs[i]=names[i];
       scores[i]=item.total;
     }
+    // On the automatic cold path, condition on the protected direct
+    // trajectory. Include its endpoint in the census but never nominate
+    // it for another paid restart of the same search.
+    unsigned n=p.count, endpoint{};
+    if (long_search() && p.endpoint!=p.initial) {
+      if (n>=family_size) return fail(err, errc::overflow, n, "no room for direct endpoint");
+      if (!join(names[n], root, events[p.endpoint].file, err)) return false;
+      endpoint=n++;
+      inputs[endpoint]=names[endpoint];
+      scores[endpoint]=events[p.endpoint].total;
+    }
     const auto start=clock_ns();
     const plateau::exchange_limits limits{.memory_bytes=bytes, .work_limit=remaining_work(),
                                          .deadline_ns=finish_search, .cancellation=cancel};
     plateau::clade_report report{};
-    p.screened=plateau::measure_clades(inputs, p.count, scores, 0, 0, 0, limits, report, err,
+    p.screened=plateau::measure_clades(inputs, n, scores, 0, endpoint, 0, limits, report, err,
                                        true, true, true);
     p.screen=report.work;
     auto& last=events[event_count-1];
@@ -936,24 +959,40 @@ struct optimizer {
       if (err.code==errc::unsupported) err={};
       return limited(p.stop);
     }
-    // A deliberately simple signed forecast in private-rule units.
-    // Every extra starting change must earn two additional rules.
+    // Retain the warm forecast for comparison. In a two-family panel
+    // the private-count difference alone measures tree resolution.
+    p.direct_novel=report.introduced_partitions[endpoint];
+    const auto direct_gain=scores[0]-events[p.direct].total;
     unsigned chosen{};
     for (unsigned i=0; i<p.count; ++i) {
       auto& item=p.inputs[i];
       item.unique=report.private_partitions[i];
       item.novel=report.introduced_partitions[i];
+      item.overlap=report.survived_partitions[i];
       item.distinct=bool(report.different[0]&(uint64_t{1}<<i));
       const auto gain=__int128_t(scores[0])-scores[i];
       const auto value=__int128_t(item.unique)-p.inputs[0].unique+2*gain;
       if (value>INT64_MAX || value<INT64_MIN)
         return fail(err, errc::overflow, i, "unrepresentable family forecast");
       item.forecast=int64_t(value);
-      if (item.distinct && item.novel && item.forecast>p.inputs[chosen].forecast) chosen=i;
+      if (!item.distinct || !item.novel) continue;
+      if (!long_search()) {
+        if (item.forecast>p.inputs[chosen].forecast) chosen=i;
+        continue;
+      }
+      // Require some unused structural option. Do not spend a matched
+      // horizon just to erase a deficit larger than direct's measured gain.
+      if (item.novel==item.overlap || (scores[i]>scores[0] && scores[i]-scores[0]>direct_gain)) continue;
+      // Among the cheapest eligible trees, prefer Jaccard overlap with
+      // the new rules found by direct repair. Compare fractions exactly.
+      const auto& old=p.inputs[chosen];
+      const auto a=__uint128_t(item.overlap)*(p.direct_novel+old.novel-old.overlap);
+      const auto b=__uint128_t(old.overlap)*(p.direct_novel+item.novel-item.overlap);
+      if (!chosen || scores[i]<scores[chosen] || (scores[i]==scores[chosen] && a>b)) chosen=i;
     }
-    if (!chosen) { p.stop="no_positive_forecast"; return true; }
+    if (!chosen) { p.stop=long_search() ? "no_complement" : "no_positive_forecast"; return true; }
     p.nominee=p.inputs[chosen].id;
-    p.forecast=uint64_t(p.inputs[chosen].forecast);
+    if (p.inputs[chosen].forecast>0) p.forecast=uint64_t(p.inputs[chosen].forecast);
     p.stop="assignment_limit";
     if (clock_ns()>=finish_search || !remaining_work()) return limited(p.stop);
     family selected{{p.nominee},1};
@@ -1183,12 +1222,14 @@ struct optimizer {
     // Reserve a final exchange and polish window when there is room. If
     // fewer than 26 whole seconds remain, only the enrichment menu fits.
     const auto left = (finish_search-now)/second;
-    const auto reserve = (left > 26 ? left-26 : 0) / 3;
-    const uint64_t cap = opts.founders ? 720 : deep && !compact ? 100 : !small && opts.tbr_passes > 3 ? 32 : 25;
+    const auto reserve = (left > 26 ? left-26 : 0) / (long_search() && !deep ? 7 : 3);
+    const uint64_t cap = long_search() ? (opts.founders ? 1200 : 180) :
+        opts.founders ? 720 : deep && !compact ? 100 : !small && opts.tbr_passes > 3 ? 32 : 25;
     p.seconds = left - (reserve > cap ? cap : reserve);
     if (opts.automatic_spr) {
       const auto seconds = p.seconds*3/4;
-      const uint64_t maximum = opts.founders ? 900 : deep ? 840 : 480;
+      const uint64_t maximum = long_search() ? (deep ? 1800 : 1200) :
+          opts.founders ? 900 : deep ? 840 : 480;
       p.spr_seconds = seconds < 60 ? 60 : seconds > maximum ? maximum : seconds;
     }
     if (p.seconds < 26) {
@@ -1204,6 +1245,10 @@ struct optimizer {
     p.clade_exchange = true;
     p.handoff = &handoff;
     handoff.founders = opts.founders;
+    if (long_search()) {
+      handoff.leader_pulses=deep ? 16 : 30;
+      handoff.scout_waves=2;
+    }
     if (opts.tbr_passes >= 2) handoff.allowance = opts.tbr_work/3;
     const int code = optimize_plateau(p, {}, diagnostics);
     if (handoff.work > tbr_work.limit)
@@ -1257,21 +1302,31 @@ struct optimizer {
     opening = snap.total;
     uint64_t generated_cursor{};
     unsigned supplied_cursor{};
-    bool stalled{};
+    bool stalled{},expand{},probed_leader{};
+    uint64_t continuation{};
     for (uint64_t pass = 0; pass + uint64_t(handoff.attempted) < opts.tbr_passes; ++pass) {
       path offered{}, donor_path{};
       const char* basis = best.witness;
       uint64_t spr{}, supplied{};
+      bool leader{};
+      const auto positions=expand ? uint64_t{} : width;
       // Equal chart prices can hide different sets of legal reconnections.
       // Probe each retained literal at most once after a stall. A successful
       // donor returns control to the newly priced chart on the next call.
-      if (stalled) {
+      if (continuation) {
+        if (!numbered(donor_path, root, "offer-", continuation, ".pb", err)) return false;
+        basis=donor_path;
+      } else if (stalled && !expand) {
         if (small && pass + uint64_t(handoff.attempted) >= 3) break;
         if (generated_cursor < handoff.donors) {
           if (!numbered(donor_path, root, "search/spr-donor-", generated_cursor, ".pb", err, 6))
             return false;
           basis = donor_path;
           spr = ++generated_cursor;
+        } else if (long_search() && !deep && !probed_leader && handoff.leader_saved) {
+          if (!join(donor_path, root, "search/spr-leader.pb", err)) return false;
+          basis=donor_path;
+          leader=probed_leader=true;
         } else {
           while (supplied_cursor < opts.base.donor_count && !literal[supplied_cursor]) ++supplied_cursor;
           if (supplied_cursor == opts.base.donor_count) break;
@@ -1288,19 +1343,26 @@ struct optimizer {
         const auto held = session.reserved_bytes();
         if (held >= bytes || bytes-held < 64*mib) return limited("tbr_memory");
         memory_budget scratch{bytes-held-32*mib};
-        if (!tbr::propose(basis, offered, width, true, r, scratch, tbr_work, err)) {
+        if (!tbr::propose(basis, offered, positions, true, r, scratch, tbr_work, err)) {
           if (tbr_work.stop == topology_bound_stop::none && err.code != errc::resource_limit)
             return false;
           return limited("tbr_limit");
         }
       }
-      if (!stalled && r.literal != best.total)
+      const bool owner=!spr && !supplied && !leader && !continuation;
+      if ((owner || continuation) && r.literal != best.total)
         return fail(err, errc::invalid_graph, pass, "reconnection lost the chart price");
       auto& s = passes[count++];
       s = {r.literal, r.best, best.total, tbr_work.used-before, r.evaluated, r.refinements,
            r.available, r.available && r.best < r.literal && r.best < best.total, false, true,
-           spr, supplied};
+           spr, supplied, positions, r.pairs, r.skipped, continuation, leader};
       stalled = !s.strict;
+      // Relax the shortlist only if it discarded possibilities on this
+      // settled owner. A donor that caught up from behind gets one paid
+      // continuation on its own traceback before returning to the chart.
+      const bool adaptive=long_search() && !deep && stalled;
+      expand=adaptive && owner && positions && r.skipped;
+      continuation=adaptive && !owner && r.available && r.best<r.literal && r.best==best.total ? pass+1 : 0;
       if (stalled) continue;
       // Only a checked whole donor can enter the chart. Retain the checked
       // tree even if settlement of a larger grammar exhausts its allowance.
@@ -1366,7 +1428,9 @@ struct optimizer {
       .field("donors", p.donor_count).field("guide_sites", p.guide.sites)
       .field("plateau_seconds", plateau_seconds).field("spr_seconds", spr_seconds)
       .field("tbr_positions", width).field("tbr_passes", opts.tbr_passes)
-      .field("tbr_work", opts.tbr_work).end().field("plateau_ran", plateau.checked);
+      .field("tbr_work", opts.tbr_work).field("frontier_search", long_search())
+      .field("leader_pulses", handoff.leader_pulses).field("scout_waves", handoff.scout_waves)
+      .end().field("plateau_ran", plateau.checked);
     if (plateau.checked) j.field("plateau_total", plateau.total).field("plateau_stop", plateau.stop)
       .field("plateau_qualified", plateau.qualified);
     if (!opts.refine) {
@@ -1401,6 +1465,8 @@ struct optimizer {
       const auto& c=panel;
       const auto paid=c.activated ? c.direct_work : arm_work;
       j.key("family").object().field("horizon", opts.founder_horizon).field("stop", c.stop)
+        .field("selection", long_search() ? "direct_overlap" : "private_forecast")
+        .field("direct_novel", c.direct_novel)
         .field("direct_limit", opts.founder_work-opts.founder_work/5).field("direct_work", paid)
         .field("work_limit", opts.family_work).field("work", arm_work-paid)
         .field("direct_measured", c.measured).field("screened", c.screened)
@@ -1422,7 +1488,7 @@ struct optimizer {
         const auto& f=c.inputs[i];
         j.object().field("id", f.id).field("total", f.total).field("actual_UA", f.ua)
           .field("distinct", f.distinct).field("private_partitions", f.unique)
-          .field("novel_partitions", f.novel)
+          .field("novel_partitions", f.novel).field("direct_overlap", f.overlap)
           .field("forecast", f.forecast>0 ? uint64_t(f.forecast) : uint64_t{}).end();
       }
       j.end().end();
@@ -1526,7 +1592,9 @@ struct optimizer {
         .field("proposed", s.proposed).field("strict", s.strict).field("admitted", s.admitted)
         .field("checked", s.checked).field("exact", s.exact).field("work", s.work)
         .field("evaluations", s.evaluations).field("refinements", s.refinements)
-        .field("spr_donor", s.spr_donor).field("supplied_donor", s.supplied_donor).end();
+        .field("spr_donor", s.spr_donor).field("supplied_donor", s.supplied_donor)
+        .field("leader", s.leader).field("continued_offer", s.continued)
+        .field("positions", s.positions).field("attachment_pairs", s.pairs).field("skipped", s.skipped).end();
     }
     j.end().end();
     if (!j.finish_line(false) || file.finish() || file.publish_no_replace())
