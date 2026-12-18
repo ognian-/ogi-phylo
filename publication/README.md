@@ -18,9 +18,11 @@ The [R10 report](TEMPORAL.md) covers the d1 and d3 advances from
 [longer row-bank restarts](benchmark-adaptive-restarts.md),
 [temporal forecasts and immediate refits](benchmark-temporal.md)
 and [basis reuse and checkpoint saturation](benchmark-pivots.md).
-See the [current proof register](TEMPORAL.tsv) for d1–d10.
-Its [proof register](CHALLENGERS.tsv) separates each new trial maximum
-from the strongest retained native proof and the historical target.
+The [R11 report](ACTIVATION.md) compares [completion costs](benchmark-completion.md),
+[row payment forecasts](benchmark-activation.md), [survivor handoffs](benchmark-harvest.md)
+and [paired box solves and checkpoint recovery](benchmark-persistence.md).
+The [current proof register](ACTIVATION.tsv) separates the best new trial
+for each of d1–d10 from the retained native proof and the historical target.
 
 Run these commands from the research checkout on Linux. Publication uses Bash, Git, awk and GNU command-line tools. The resulting tree builds independently using CMake 3.31 or newer, Ninja, readelf, a GCC toolchain with the C++26 reflection support required by libogi, Ckit and libogi. No Python interpreter, research archive or research checkout is needed to configure, compile, test or run that tree.
 
