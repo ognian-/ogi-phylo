@@ -3,6 +3,7 @@
 #include "topology_certify_attribution.hpp"
 #include "topology_certify_branch.hpp"
 #include "topology_certify_temporal.hpp"
+#include "topology_certify_activation.hpp"
 
 namespace matsen::larch3::topology_receipt_detail {
 
@@ -11,6 +12,15 @@ namespace matsen::larch3::topology_receipt_detail {
 enum class branch_bank_policy : uint8_t { adaptive, full, compact };
 enum class composition_policy : uint8_t { off, unions, anchor };
 enum class restore_policy : uint8_t { full, proof, rows, basis };
+enum class activation_policy : uint8_t { off, none, same, frozen, refit, integer };
+enum class prefix_policy : uint8_t { standard, large, compact };
+
+struct activation_audit : activation_report {
+  activation_policy mode{};
+  bool triggered{}, intervention_complete{};
+  uint64_t trigger_pass{}, trigger_work{}, trigger_lower{}, trigger_rows{}, trigger_columns{};
+  uint64_t intervention_work{}, intervention_lower{};
+};
 
 constexpr const char* restore_name(restore_policy p) noexcept {
   return p == restore_policy::proof ? "proof" : p == restore_policy::rows ? "rows" :
@@ -18,6 +28,10 @@ constexpr const char* restore_name(restore_policy p) noexcept {
 }
 
 struct campaign_options {
+  bool completion_gate{}, completion_keep{}, root_integral{}, paired_basis{}, prefix_set{};
+  uint64_t completion_target{};
+  activation_policy activation{};
+  prefix_policy prefix{};
   const char* donor{};
   branch_bank_policy branch_bank{branch_bank_policy::adaptive};
   bool targeted{}, attribute{}, revalidate{}, guards{};
@@ -36,6 +50,13 @@ struct composition_stats {
 };
 
 struct campaign_report {
+  bool kept_live{}, root_attempted{}, root_proved{}, paired_basis{};
+  uint64_t startup_rows{}, startup_columns{}, startup_pivots{}, first_round_pivots{}, first_attempt_work{};
+  uint64_t root_target{}, root_work{}, root_pivots{}, root_nodes{}, root_pass{};
+  uint64_t checkpoint_repeats{}, checkpoint_savings{}, checkpoint_write_work{}, repeated_leaves{};
+  uint64_t initial_splits{}, initial_leaves{}, survivor_work{};
+  prefix_policy prefix{};
+  activation_audit activation{};
   uint64_t donor_work{}, donor_supports{}, donor_proposed{}, donor_violated{}, donor_added{};
   const char* donor_status{"unused"};
   uint64_t donor_batch{}, donor_batches{}, donor_refits{}, donor_paid{}, donor_refit_work{};

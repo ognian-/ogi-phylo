@@ -503,10 +503,75 @@ void describe_temporal(io::json_writer& json, const topology_receipt_detail::tem
   json.end().end();
 }
 
+void describe_activation(io::json_writer& json, const topology_receipt_detail::activation_audit& a) noexcept {
+  using policy = topology_receipt_detail::activation_policy;
+  if (a.mode == policy::off) return;
+  const auto* name = a.mode == policy::none ? "none" : a.mode == policy::same ? "same" :
+                     a.mode == policy::frozen ? "frozen" : a.mode == policy::refit ? "refit" : "integer";
+  json.key("activation").object().field("mode", name)
+      .field("triggered", a.triggered)
+      .field("trigger_pass", a.trigger_pass)
+      .field("trigger_work", a.trigger_work)
+      .field("trigger_lower", a.trigger_lower)
+      .field("trigger_rows", a.trigger_rows)
+      .field("trigger_columns", a.trigger_columns)
+      .field("intervention_work", a.intervention_work)
+      .field("intervention_lower", a.intervention_lower)
+      .field("intervention_complete", a.intervention_complete)
+      .field("frozen", a.frozen)
+      .field("observed", a.observed)
+      .field("fingerprint", a.fingerprint)
+      .field("dormant", a.dormant)
+      .field("checked", a.checked)
+      .field("rounded", a.rounded)
+      .field("violated", a.violated)
+      .field("checked_violated", a.checked_violated)
+      .field("rounded_violated", a.rounded_violated)
+      .field("top_k", a.top_k)
+      .field("overlap", a.overlap)
+      .field("direct_mean", a.direct_mean)
+      .field("residual_mean", a.residual_mean)
+      .field("spectral_share", a.spectral_share)
+      .field("evaluated", a.evaluated)
+      .field("limited", a.limited)
+      .field("work", a.work)
+      .field("activated", a.activated)
+      .field("activated_mass", a.activated_mass)
+      .field("direct_hits", a.direct_hits)
+      .field("direct_mass", a.direct_mass)
+      .field("residual_hits", a.residual_hits)
+      .field("residual_mass", a.residual_mass).end();
+}
+
 void describe_profile(io::json_writer& json, const topology_receipt_detail::campaign_report& m) noexcept {
   if (!m.profile_basis) return;
   const auto& p = m.profile;
-  json.field("basis_reuse", m.reuse_growth ? "both" : m.reuse_basis ? "siblings" : "measure")
+  using topology_receipt_detail::prefix_policy;
+  json.field("basis_reuse", m.paired_basis ? "paired" : m.reuse_growth ? "both" : m.reuse_basis ? "siblings" : "measure")
+      .field("prefix", m.prefix == prefix_policy::large ? "large" :
+                       m.prefix == prefix_policy::compact ? "compact" : "standard")
+      .field("checkpoint_open", m.log_nodes && m.log_nodes + 1 >= 2 * m.log_leaves
+                                   ? m.log_nodes + 1 - 2 * m.log_leaves : uint64_t{})
+      .field("checkpoint_repeats", m.checkpoint_repeats)
+      .field("checkpoint_savings", m.checkpoint_savings)
+      .field("checkpoint_write_work", m.checkpoint_write_work)
+      .field("repeated_leaves", m.repeated_leaves)
+      .field("initial_splits", m.initial_splits)
+      .field("initial_leaves", m.initial_leaves)
+      .field("survivor_work", m.survivor_work)
+      .field("paired_attempts", p.paired_attempts)
+      .field("paired_completed", p.paired_completed)
+      .field("paired_restored", p.paired_restored)
+      .field("paired_equal", p.paired_equal)
+      .field("paired_both_closed", p.paired_both_closed)
+      .field("paired_parent_only", p.paired_parent_only)
+      .field("paired_previous_only", p.paired_previous_only)
+      .field("paired_shadow_work", p.paired_shadow_work)
+      .field("paired_shadow_pivots", p.paired_shadow_pivots)
+      .field("paired_parent_work", p.paired_parent_work)
+      .field("paired_previous_work", p.paired_previous_work)
+      .field("paired_parent_pivots", p.paired_parent_pivots)
+      .field("paired_previous_pivots", p.paired_previous_pivots)
       .field("sibling_snapshots", p.sibling_snapshots)
       .field("sibling_restores", p.sibling_restores)
       .field("sibling_fallbacks", p.sibling_fallbacks)
@@ -573,7 +638,9 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
     const auto& m = d.details;
     if (m.diagnostic) describe_attribution(json, m.attribution);
     if (r.portfolio.published) describe_portfolio(json, r.portfolio);
-    const auto starter = r.portfolio.adaptive_restart ? "adaptive-restart" :
+    const auto starter = r.portfolio.completion_restart ?
+                         (r.portfolio.keep_incumbent ? "completion-keep" : "completion-restart") :
+                         r.portfolio.adaptive_restart ? "adaptive-restart" :
                          r.portfolio.restart_race ? "restart-race" :
                          r.portfolio.published ? "portfolio" : r.prior_proof_sha256[0] ? "resume" :
                          r.plan_sha256[0] ? "plan" :
@@ -660,6 +727,19 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
         .field("donor_last_lower", m.donor_last_lower)
         .field("donor_cached", m.donor_cached)
         .field("startup_work", m.startup_work)
+        .field("startup_rows", m.startup_rows)
+        .field("startup_columns", m.startup_columns)
+        .field("startup_pivots", m.startup_pivots)
+        .field("first_round_pivots", m.first_round_pivots)
+        .field("first_attempt_work", m.first_attempt_work)
+        .field("kept_live", m.kept_live)
+        .field("root_attempted", m.root_attempted)
+        .field("root_proved", m.root_proved)
+        .field("root_target", m.root_target)
+        .field("root_work", m.root_work)
+        .field("root_pivots", m.root_pivots)
+        .field("root_nodes", m.root_nodes)
+        .field("root_pass", m.root_pass)
         .field("snapshot_pass", m.snapshot_pass)
         .field("first_round_work", m.first_round_work)
         .field("first_round_lower", m.first_round_lower)
@@ -776,6 +856,7 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
         .field("limited", d.limited);
     describe_temporal(json, m.temporal);
     describe_profile(json, m);
+    describe_activation(json, m.activation);
     json.end();
   }
   return json.end().finish_line();
@@ -803,7 +884,9 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   const bool bank = c.branch_bank != branch_bank_policy::adaptive;
   const bool compose = c.composition != topology_receipt_detail::composition_policy::off;
   const bool selective = c.restore_set || c.restore != topology_receipt_detail::restore_policy::full;
-  const bool advanced = selective || c.pilot_rounds || c.early_challenger || c.cache_leaves ||
+  const bool activation = c.activation != topology_receipt_detail::activation_policy::off;
+  const bool advanced = activation || c.root_integral || c.prefix_set ||
+                        selective || c.pilot_rounds || c.early_challenger || c.cache_leaves ||
                         c.branch_scale != 1 || trace || c.profile_basis;
   const bool controls = c.targeted || c.donor || c.attribute || bank || c.revalidate || compose ||
                         c.guards || advanced || options.branch_percent != UINT64_MAX;
@@ -811,6 +894,19 @@ bool build(const certificate_options& options, certificate_result& r, error& err
     return fail(err, errc::malformed, 0, "search controls require automatic discovery");
   if (selective && !options.resume)
     return fail(err, errc::malformed, 0, "restore policy requires a certificate to resume");
+  if (activation) {
+    if (trace || c.guards || c.early_challenger || c.attribute || c.donor || c.pilot_rounds ||
+        c.root_integral || options.branch_percent == 100 || c.branch_bank == branch_bank_policy::full)
+      return fail(err, errc::malformed, 0, "activation supplies its own guard and probe policy");
+    inputs.campaign.probe = probe_policy::observe;
+    inputs.campaign.guards = true;
+  }
+  if (c.root_integral && (c.attribute || c.pilot_rounds || trace || c.early_challenger || c.donor ||
+                          options.branch_percent == 100))
+    return fail(err, errc::malformed, 0, "integral root check requires ordinary pricing");
+  if (c.prefix_set && (!options.branch_percent || c.attribute || c.pilot_rounds))
+    return fail(err, errc::malformed, 0, "prefix policy requires integer branching");
+  if (c.prefix_set) inputs.campaign.profile_basis = true;
   if (trace && (c.attribute || c.pilot_rounds || c.donor ||
                 (schedule && (c.guards || c.early_challenger || options.branch_percent == 100 ||
                               c.branch_bank == branch_bank_policy::full))))
@@ -880,6 +976,9 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   r.discovery.details.profile_basis = staged.campaign.profile_basis;
   r.discovery.details.reuse_basis = staged.campaign.reuse_basis;
   r.discovery.details.reuse_growth = staged.campaign.reuse_growth;
+  r.discovery.details.paired_basis = staged.campaign.paired_basis;
+  r.discovery.details.activation.mode = staged.campaign.activation;
+  r.discovery.details.prefix = staged.campaign.prefix;
   r.elapsed_ns = clock_ns() - budget.start;
   return create_file(
              files.result, [&](byte_sink sink) noexcept { return describe(sink, r, true); }, err) &&
@@ -897,6 +996,10 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
   bool seen_rounds{}, seen_scale{};
   for (int i = 2; i < argc; ++i) {
     const ogi::string_view key{argv[i]};
+    if (certify && key == "--root-integral" && !q.campaign.root_integral) {
+      q.campaign.root_integral = true;
+      continue;
+    }
     if (certify && key == "--adaptive-restart" && !q.adaptive_restart) {
       q.adaptive_restart = true;
       continue;
@@ -971,9 +1074,33 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
       else if (mode == "deferred") q.campaign.probe = probe_policy::deferred;
       else if (mode == "temporal") q.campaign.probe = probe_policy::temporal;
       else return false;
+    } else if (certify && key == "--completion-restart" && !q.completion_restart) {
+      const ogi::string_view mode{value};
+      if (mode != "keep" && mode != "restart") return false;
+      q.completion_restart = true;
+      q.keep_incumbent = mode == "keep";
+    } else if (certify && key == "--prefix" && !q.campaign.prefix_set) {
+      using topology_receipt_detail::prefix_policy;
+      const ogi::string_view mode{value};
+      if (mode == "standard") q.campaign.prefix = prefix_policy::standard;
+      else if (mode == "large") q.campaign.prefix = prefix_policy::large;
+      else if (mode == "compact") q.campaign.prefix = prefix_policy::compact;
+      else return false;
+      q.campaign.prefix_set = true;
+    } else if (certify && key == "--activation" &&
+               q.campaign.activation == topology_receipt_detail::activation_policy::off) {
+      using topology_receipt_detail::activation_policy;
+      const ogi::string_view mode{value};
+      if (mode == "none") q.campaign.activation = activation_policy::none;
+      else if (mode == "same") q.campaign.activation = activation_policy::same;
+      else if (mode == "frozen") q.campaign.activation = activation_policy::frozen;
+      else if (mode == "refit") q.campaign.activation = activation_policy::refit;
+      else if (mode == "integer") q.campaign.activation = activation_policy::integer;
+      else return false;
     } else if (certify && key == "--basis-reuse" && !q.campaign.profile_basis) {
       const ogi::string_view mode{value};
-      if (mode != "measure" && mode != "siblings" && mode != "both") return false;
+      if (mode != "measure" && mode != "siblings" && mode != "both" && mode != "paired") return false;
+      q.campaign.paired_basis = mode == "paired";
       q.campaign.profile_basis = true;
       q.campaign.reuse_basis = mode != "measure";
       q.campaign.reuse_growth = mode == "both";
@@ -1091,9 +1218,11 @@ bool certify_directory(const certificate_options& options, certificate_result& r
   err = {};
   if (options.prices)
     options.prices->denominator = 0;
-  const bool restart = options.restart_race || options.adaptive_restart;
+  const bool restart = options.restart_race || options.adaptive_restart || options.completion_restart;
   if ((restart || options.portfolio) &&
-      (options.campaign.probe != topology_receipt_detail::probe_policy::off || options.campaign.profile_basis))
+      (options.campaign.probe != topology_receipt_detail::probe_policy::off || options.campaign.profile_basis ||
+       options.campaign.root_integral || options.campaign.prefix_set ||
+       options.campaign.activation != topology_receipt_detail::activation_policy::off))
     return fail(err, errc::malformed, 0, "probe and basis controls require a single search");
   if (restart ? certify_restart_race(options, r, err) :
       options.portfolio ? certify_portfolio(options, r, err) : build(options, r, err))
@@ -1139,7 +1268,9 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
                   "  [--early-challenger] [--branch-scale 1..64] [--leaf-cache]\n"
                   "  [--restore proof|rows|basis|full] [--pilot-rounds 1..64] [--restart-race]\n"
                   "  [--adaptive-restart] [--probe observe|refit|deferred|temporal]\n"
-                  "  [--basis-reuse measure|siblings|both]\n"
+                  "  [--basis-reuse measure|siblings|both|paired] [--prefix standard|large|compact]\n"
+                  "  [--completion-restart restart|keep] [--root-integral]\n"
+                  "  [--activation none|same|frozen|refit|integer]\n"
                   "  [--work N] [--verify-work N] [--memory-mib N] [--seconds N]\n"
                   "Starter caps apply only to fresh automatic proofs. Reserve up to two thirds of time.\n"
                   "Branch share applies to remaining discovery time and work after a checked fit.\n"

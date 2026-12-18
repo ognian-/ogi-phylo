@@ -33,6 +33,8 @@ struct branch_bank_report {
   // equivalence between boxes solved independently. repair_leaves counts
   // all leaves offered for such replay, including those never reached.
   uint64_t distinct_leaves{}, duplicate_leaves{}, duplicate_work{}, repair_leaves{};
+  // Accepted from the caller only, excluding any private repair replay.
+  uint64_t initial_splits{}, initial_leaves{};
 };
 
 // Use branch_report's leases across extraction, search, full-matrix

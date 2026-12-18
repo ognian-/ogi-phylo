@@ -35,6 +35,14 @@ class branch_leaf_cache {
 struct branch_profile {
   uint64_t sibling_snapshots{}, sibling_restores{}, sibling_fallbacks{}, sibling_work{};
   uint64_t growth_restores{}, growth_fallbacks{}, growth_work{};
+  // Fixed right-child boxes. The parent fit is live and the previous
+  // fit is diagnostic only. Both shadow charges include failed attempts.
+  uint64_t paired_attempts{}, paired_completed{}, paired_restored{}, paired_equal{};
+  uint64_t paired_both_closed{}, paired_parent_only{}, paired_previous_only{};
+  uint64_t paired_shadow_work{}, paired_shadow_pivots{};
+  // Compare numerical fit costs only when both bases installed, both
+  // solvers converged and the exact checked packing objectives agree.
+  uint64_t paired_parent_work{}, paired_previous_work{}, paired_parent_pivots{}, paired_previous_pivots{};
   // Depths 0, 1, 2, 3, 4–7, 8–15, 16–31, and 32 or deeper.
   static constexpr size_t depth_bins = 8;
   branch_depth profile[depth_bins]{};
@@ -46,6 +54,19 @@ struct branch_profile {
     growth_restores += prior.growth_restores;
     growth_fallbacks += prior.growth_fallbacks;
     growth_work += prior.growth_work;
+    paired_attempts += prior.paired_attempts;
+    paired_completed += prior.paired_completed;
+    paired_restored += prior.paired_restored;
+    paired_equal += prior.paired_equal;
+    paired_both_closed += prior.paired_both_closed;
+    paired_parent_only += prior.paired_parent_only;
+    paired_previous_only += prior.paired_previous_only;
+    paired_shadow_work += prior.paired_shadow_work;
+    paired_shadow_pivots += prior.paired_shadow_pivots;
+    paired_parent_work += prior.paired_parent_work;
+    paired_previous_work += prior.paired_previous_work;
+    paired_parent_pivots += prior.paired_parent_pivots;
+    paired_previous_pivots += prior.paired_previous_pivots;
     for (size_t i = 0; i < depth_bins; ++i) {
       auto& dst = profile[i];
       const auto& src = prior.profile[i];
@@ -72,7 +93,7 @@ struct branch_report : branch_profile {
   // serialized. The borrowed view is cleared after the call.
   const hybrid_carry* seed{};
   bool seeded{};
-  bool profile_basis{}, reuse_basis{}, reuse_growth{};
+  bool profile_basis{}, reuse_basis{}, reuse_growth{}, paired_basis{};
   branch_basis* basis{};
   uint64_t nodes{}, leaves{}, pivots{}, lower{}, work{}, restored{}, depth{};
   bool proved{}, limited{}, survived{};
@@ -104,8 +125,14 @@ struct branch_report : branch_profile {
   uint64_t replayed_leaf_work{};
   // Completed records encoded this attempt. Advanced excludes replay.
   // A byte-cap refusal implies truncation, other resource limits can
-  // truncate too. The writer never exceeds 8 MiB even with a larger cap.
+  // truncate too. An incomplete traversal leaves nodes + 1 - 2*leaves
+  // disjoint open boxes, reconstructed by replaying the recorded splits.
+  static constexpr size_t large_limit = 32U << 20;
   size_t checkpoint_limit{8U << 20};
+  bool prefix_compact{};
+  // Shortened multiplier literals and bytes saved on this checkpoint,
+  // work to prepare/encode it, and accepted replay leaves with a reference.
+  uint64_t checkpoint_repeats{}, checkpoint_savings{}, checkpoint_write_work{}, repeated_leaves{};
   uint64_t checkpoint_nodes{}, checkpoint_leaves{}, checkpoint_bytes{}, checkpoint_advanced{};
   bool checkpoint_saturated{}, checkpoint_truncated{};
   buffer<uint8_t> checkpoint;

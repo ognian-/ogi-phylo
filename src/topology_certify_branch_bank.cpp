@@ -359,13 +359,13 @@ struct row_mask {
   }
 };
 
-// L3BOX002 with a controller suffix. The last two little endian words
+// L3BOX002/003 with a controller suffix. The last two little endian words
 // count the old full rows and primitives. Bit 4 marks the retained mask.
 // Bit 8 adds an earlier mask immediately before it when a lease ended
 // between adding violations and solving the next bank. Both bitmaps use
 // the old full ordinal space, low-order bit first.
 struct compact_hint {
-  static constexpr size_t header = 89, limit = 8U << 20;
+  static constexpr size_t header = 89, limit = branch_report::large_limit;
   static constexpr uint8_t compact = 2, mask = 4, prior_mask = 8;
   row_mask retained{}, matrix{};
   uint64_t prior_rows{};
@@ -393,7 +393,8 @@ struct compact_hint {
     payload = size;
     if (!prior || size <= header || size > limit) return true;
     if (!s.work.take(header)) return false;
-    if (__builtin_memcmp(prior, "L3BOX002", 8) || !(prior[88] & compact)) return true;
+    if ((__builtin_memcmp(prior, "L3BOX002", 8) && __builtin_memcmp(prior, "L3BOX003", 8)) ||
+        !(prior[88] & compact)) return true;
     prior_rows = read(prior + 40);
     const auto full = s.full.rows.size();
     if (prior_rows > full) prior_rows = 0;
@@ -484,11 +485,12 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
   const auto nodes = report.nodes_limit, pivots = report.pivot_limit, cap = report.work_limit;
   const auto deadline = report.deadline_ns;
   const auto bytes = report.checkpoint_limit;
+  const auto dictionary = report.prefix_compact, paired = report.paired_basis;
   const auto save = report.save_checkpoint;
   const auto cache_leaves = report.cache_leaves;
   const auto revalidate = report.revalidate || cache_leaves;
   const auto sibling = report.reuse_basis, growth = report.reuse_growth;
-  const auto profile = report.profile_basis || sibling || growth;
+  const auto profile = report.profile_basis || sibling || growth || paired;
   branch_basis basis{memory};
   buffer<uint8_t> growth_mask{memory, true};
   // The full bank is immutable for this call. Reuse checked exclusions
@@ -514,7 +516,7 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
   // These describe the encoded prefix, which can outlive the solve
   // that produced it if a repair runs out of nodes or work.
   struct prefix_counts {
-    uint64_t nodes{}, leaves{}, advanced{};
+    uint64_t nodes{}, leaves{}, advanced{}, repeats{}, savings{};
     bool saturated{}, truncated{};
   } last_counts;
   size_t last_rows{};
@@ -536,6 +538,7 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
     if (save && byte_limit >= tail + compact_hint::header + 2 &&
         tail + s.map.size() < (local.limit - local.used) / 4) {
       if (!local.take(tail + s.map.size())) return false;
+      report.checkpoint_write_work += tail + s.map.size();
       prepaid = true;
     }
     for (;;) {
@@ -556,6 +559,8 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       next.revalidate = revalidate;
       next.profile_basis = profile;
       next.reuse_basis = sibling;
+      next.paired_basis = paired;
+      next.prefix_compact = dictionary;
       next.reuse_growth = growth;
       next.basis = growth ? &basis : nullptr;
       next.cache_leaves = cache_leaves;
@@ -599,7 +604,12 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
         }
       }
       growth_mask = buffer<uint8_t>{memory, true};
+      const bool external = !repair && next.prior_size;
       const auto ok = branch_hybrid(proof, old, slim.rows, slim.bank, target, memory, local, next, reason);
+      if (external) {
+        stats.initial_splits = next.reused_splits;
+        stats.initial_leaves = next.reused_leaves;
+      }
       stats.distinct_leaves += next.leaves;
       if (repair) {
         stats.duplicate_leaves += next.reused_leaves;
@@ -623,6 +633,8 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       next.cached_leaves += report.cached_leaves;
       next.cached_work += report.cached_work;
       next.skipped_work += report.skipped_work;
+      next.checkpoint_write_work += report.checkpoint_write_work;
+      next.repeated_leaves += report.repeated_leaves;
       next.merge_profiles(report);
       if (report.depth > next.depth) next.depth = report.depth;
       report = static_cast<branch_report&&>(next);
@@ -642,6 +654,7 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
         if (prefix_mask || width < (local.limit - local.used) / 8) {
           if (!local.take(width)) return false;
           if (!prefix_mask) report.growth_work += width;
+          else report.checkpoint_write_work += width;
           if (!matrix.resize(width, ignored)) matrix.clear();
         }
       }
@@ -661,6 +674,7 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       if ((prepaid || revalidate) && !report.checkpoint.empty()) {
         last_prefix = static_cast<buffer<uint8_t>&&>(report.checkpoint);
         last_counts = {report.checkpoint_nodes, report.checkpoint_leaves, report.checkpoint_advanced,
+                       report.checkpoint_repeats, report.checkpoint_savings,
                        report.checkpoint_saturated, report.checkpoint_truncated};
         last_mask = static_cast<buffer<uint8_t>&&>(matrix);
         last_rows = slim.bank.rows.size();
@@ -669,6 +683,7 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       }
       report.checkpoint_nodes = report.checkpoint_leaves = report.checkpoint_bytes = 0;
       report.checkpoint_advanced = 0;
+      report.checkpoint_repeats = report.checkpoint_savings = 0;
       report.checkpoint_saturated = report.checkpoint_truncated = false;
     }
   };
@@ -680,23 +695,30 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       report.checkpoint_nodes = last_counts.nodes;
       report.checkpoint_leaves = last_counts.leaves;
       report.checkpoint_advanced = last_counts.advanced;
+      report.checkpoint_repeats = last_counts.repeats;
+      report.checkpoint_savings = last_counts.savings;
       report.checkpoint_saturated = last_counts.saturated;
       report.checkpoint_truncated = last_counts.truncated;
       report.checkpoint_bytes = report.checkpoint.size();
       if (!last_mask.empty()) old_mask = last_mask.data();
     }
+    const auto before_append = local.used;
     if (!compact_hint::append(report, s, old_mask)) ok = false;
+    report.checkpoint_write_work += local.used - before_append;
   }
   if (!save && revalidate) {
     // The local codec runs even when external resumability is disabled.
     report.checkpoint = buffer<uint8_t>{memory, true};
     report.checkpoint_nodes = report.checkpoint_leaves = report.checkpoint_bytes = 0;
     report.checkpoint_advanced = 0;
+    report.checkpoint_repeats = report.checkpoint_savings = 0;
     report.checkpoint_saturated = report.checkpoint_truncated = false;
   }
   report.revalidate = revalidate;
   report.profile_basis = profile;
   report.reuse_basis = sibling;
+  report.paired_basis = paired;
+  report.prefix_compact = dictionary;
   report.reuse_growth = growth;
   report.basis = nullptr;
   report.cache_leaves = cache_leaves;

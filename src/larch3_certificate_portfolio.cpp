@@ -19,14 +19,19 @@ using path = char[4096];
 constexpr const char* openings[]{"classic", "early", "challenger", "resume"};
 constexpr const char* restarts[]{"proof", "rows", "basis", "full", "resume"};
 constexpr const char* adaptive_stages[]{"full", "proof", "extra", "resume"};
+constexpr const char* completion_stages[]{"rows", "full", "resume"};
 constexpr topology_starter starts[]{topology_starter::classic, topology_starter::early, topology_starter::challenger};
 using topology_receipt_detail::restore_policy;
 using topology_receipt_detail::branch_bank_policy;
 constexpr restore_policy policies[]{restore_policy::proof, restore_policy::rows, restore_policy::basis, restore_policy::full};
-constexpr const char* const* stage_names(bool race, bool adaptive) noexcept {
-  return adaptive ? adaptive_stages : race ? restarts : openings;
+constexpr const char* const* stage_names(const certificate_portfolio_report& p) noexcept {
+  if (p.completion_restart) return completion_stages;
+  return p.adaptive_restart ? adaptive_stages : p.restart_race ? restarts : openings;
 }
-constexpr size_t pilots(bool race, bool adaptive) noexcept { return race && !adaptive ? 4 : 3; }
+constexpr size_t pilots(const certificate_portfolio_report& p) noexcept {
+  if (p.completion_restart) return 2;
+  return p.restart_race && !p.adaptive_restart ? 4 : 3;
+}
 constexpr uint64_t rounds = 2;
 constexpr uint64_t second = 1'000'000'000;
 
@@ -45,7 +50,7 @@ struct scratch {
   io::owned_temporary_directory temp{};
   bool owned[5]{};
 
-  scratch(bool race, bool adaptive) noexcept : names{stage_names(race, adaptive)}, count{pilots(race, adaptive) + 1} {}
+  explicit scratch(const certificate_portfolio_report& p) noexcept : names{stage_names(p)}, count{pilots(p) + 1} {}
 
   ~scratch() {
     const char* files[]{"source.pb", "witness.pb", "proof.txt", "plan.txt", "discovery.bin", "RESULT.json"};
@@ -118,7 +123,8 @@ bool valid(const certificate_options& q, error& err) noexcept {
   if (!q.source || !*q.source || !q.out || !*q.out || ogi::string_view{q.out} == "-" || !q.improve ||
       q.plan || q.resume || q.proof || q.prior_state || q.next_state || q.prices ||
       q.starter != topology_starter::automatic || q.branch_percent == 100 ||
-      q.restart_race || q.adaptive_restart || q.campaign.restore_set || q.campaign.pilot_rounds ||
+      q.restart_race || q.adaptive_restart || q.completion_restart || q.keep_incumbent ||
+      q.campaign.restore_set || q.campaign.pilot_rounds ||
       q.campaign.attribute || q.campaign.donor || q.campaign.donor_batch != UINT64_MAX)
     return fail(err, errc::malformed, 0, "portfolio needs fresh discovery with automatic starters and donor");
   if (q.work == UINT64_MAX || q.verify_work == UINT64_MAX || q.work < 5 || q.verify_work < 5 ||
@@ -139,15 +145,18 @@ struct checkpoint {
         q.starter != topology_starter::automatic || q.starter_work || q.starter_seconds || q.branch_percent == 100 ||
         q.campaign.attribute || q.campaign.donor || q.campaign.donor_batch != UINT64_MAX ||
         q.campaign.restore_set || q.campaign.pilot_rounds || q.campaign.early_challenger ||
-        (q.restart_race && q.adaptive_restart))
+        (q.restart_race && q.adaptive_restart) || (q.completion_restart && (q.restart_race || q.adaptive_restart)) ||
+        (q.keep_incumbent && !q.completion_restart))
       return fail(err, errc::malformed, 0, "restart race needs an unplanned resume without donor or pilot controls");
     const auto& c = q.campaign;
     if ((q.branch_percent != UINT64_MAX && q.branch_percent > 100) || !c.branch_scale || c.branch_scale > 64 ||
         (!q.branch_percent && (c.branch_bank != branch_bank_policy::adaptive || c.branch_scale != 1)) ||
         ((c.cache_leaves || c.revalidate) && (!q.branch_percent || c.branch_bank == branch_bank_policy::full)))
       return fail(err, errc::malformed, 0, "invalid branch controls for restart continuation");
-    if (q.work == UINT64_MAX || q.verify_work == UINT64_MAX || q.work < 8 || q.verify_work < 8 || q.seconds < 8)
-      return fail(err, errc::malformed, 0, "restart race needs eight shares of work, verification and time");
+    const uint64_t shares = q.completion_restart ? 2 : 8;
+    if (q.work == UINT64_MAX || q.verify_work == UINT64_MAX ||
+        q.work < shares || q.verify_work < shares || q.seconds < shares)
+      return fail(err, errc::malformed, 0, "restart needs a positive share of work, verification and time per pilot");
     if (!join(file, q.resume, "/plan.txt", err)) return false;
     if (!::lstat(file, &before) || errno != ENOENT)
       return fail(err, errc::malformed, 0, "restart race cannot resume a supplied plan");
@@ -187,6 +196,33 @@ void forecast(certificate_portfolio_stage& s) noexcept {
   s.projected_gain = current > prior ? current - prior : uint64_t(s.charge_rising);
 }
 
+// R10 rows pilots often needed more than two initial fits' worth of
+// work just to finish one ordinary interval. Use actual measured startup
+// and interval costs. Price further pivot growth with one row scan and
+// two column scans per extra pivot, capped at one observed interval.
+// The producer withholds 1/16 of discovery work for publication.
+void completion_forecast(certificate_portfolio_stage& s, bool limited) noexcept {
+  s.censored = !s.first_work && (s.interrupted_round || limited);
+  if (!s.first_work && !s.censored) return;
+  const auto attempt = s.first_work ? s.first_work :
+                       s.first_attempt_work ? s.first_attempt_work : s.improvement_work;
+  s.observed_work = s.certify_work + attempt;
+  // An interrupted fit only gives a lower limit. Never infer zero gain
+  // or an affordable continuation from a missing completed interval.
+  if (s.censored || !s.startup_work || attempt <= s.startup_work) return;
+  const auto interval = attempt - s.startup_work;
+  const auto growth = s.first_round_pivots > s.startup_pivots ? s.first_round_pivots - s.startup_pivots : 0;
+  const auto scans = __uint128_t{s.startup_rows} + 2 * __uint128_t{s.startup_columns};
+  const auto extra = growth && scans > interval / growth ? interval : scans * growth;
+  const auto cost = s.certify_work + ((__uint128_t{attempt} + extra) * 16 + 14) / 15;
+  s.forecast_work = cost > UINT64_MAX ? UINT64_MAX : uint64_t(cost);
+}
+
+void check_budget(certificate_portfolio_stage& s, uint64_t budget) noexcept {
+  s.forecast_budget = budget;
+  s.forecast_fits = s.forecast_work && s.forecast_work <= budget;
+}
+
 // Only the trailing route can usefully change the decision. It must
 // reach the incumbent (strictly beat it for proof-only) before another
 // round on the leader, with room in both its production and replay caps.
@@ -216,13 +252,16 @@ bool schedule(const certificate_options& options, certificate_result& result, er
   if (!start || !checked_mul(options.seconds, second, duration) || !checked_add(start, duration, deadline))
     return fail(err, errc::malformed, 0, "portfolio deadline is unrepresentable");
   const auto adaptive = options.adaptive_restart;
-  scratch files{race, adaptive};
-  if (!files.start(options.out, err)) return false;
-  const auto continuation = pilots(race, adaptive);
-  const auto* names = files.names;
+  const auto completion = options.completion_restart;
   certificate_portfolio_report report{};
   report.restart_race = race;
   report.adaptive_restart = adaptive;
+  report.completion_restart = completion;
+  report.keep_incumbent = options.keep_incumbent;
+  scratch files{report};
+  if (!files.start(options.out, err)) return false;
+  const auto continuation = pilots(report);
+  const auto* names = files.names;
   report.work_limit = options.work;
   report.verify_limit = options.verify_work;
   report.seconds = options.seconds;
@@ -240,6 +279,7 @@ bool schedule(const certificate_options& options, certificate_result& result, er
     call.portfolio = false;
     call.restart_race = false;
     call.adaptive_restart = false;
+    call.completion_restart = call.keep_incumbent = false;
     call.out = files.dirs[i];
     stage.attempted = true;
     stage.work_limit = call.work;
@@ -254,6 +294,7 @@ bool schedule(const certificate_options& options, certificate_result& result, er
       stage.verify_work = call.verify_work;
       certify += call.work;
       verify += call.verify_work;
+      if (completion && i == 1) check_budget(report.stages[0], options.work - certify - improve);
       if ((race || recipient == SIZE_MAX) && last.code != errc::resource_limit) {
         err = last;
         return false;
@@ -299,7 +340,7 @@ bool schedule(const certificate_options& options, certificate_result& result, er
     stage.certify_work = child.certify_work;
     stage.improvement_work = child.improvement_work;
     stage.verify_work = child.verify_work;
-    if (adaptive) {
+    if (adaptive || completion) {
       const auto& m = child.discovery.details;
       stage.startup_work = m.startup_work;
       stage.snapshot_pass = m.snapshot_pass;
@@ -309,12 +350,27 @@ bool schedule(const certificate_options& options, certificate_result& result, er
       stage.second_pack_n = m.second_pack_n;
       stage.second_pack_d = m.second_pack_d;
       forecast(stage);
+      if (completion) {
+        stage.startup_rows = m.startup_rows;
+        stage.startup_columns = m.startup_columns;
+        stage.startup_pivots = m.startup_pivots;
+        stage.first_round_pivots = m.first_round_pivots;
+        stage.first_attempt_work = m.first_attempt_work;
+        stage.interrupted_round = child.discovery.interrupted_round;
+        completion_forecast(stage, child.discovery.limited);
+        if (i == 1) report.kept_live = m.kept_live;
+      }
     }
     stage.elapsed_ns = child.elapsed_ns;
     for (size_t j = 0; j < sizeof(stage.proof_sha256); ++j) stage.proof_sha256[j] = child.proof_sha256[j];
     certify += child.certify_work;
     improve += child.improvement_work;
     verify += child.verify_work;
+    if (completion) {
+      const auto left = options.work - certify - improve;
+      check_budget(stage, left);
+      if (i == 1) check_budget(report.stages[0], left);
+    }
     if (peak < child.peak_bytes) peak = child.peak_bytes;
     if (race && (child.plan_sha256[0] || !child.prior_proof_sha256[0]))
       return fail(err, errc::invalid_graph, i, "restart stage needs an unplanned proof");
@@ -343,7 +399,22 @@ bool schedule(const certificate_options& options, certificate_result& result, er
         return fail(err, errc::invalid_graph, i, "restart parent changed between pilots");
       if (recipient != SIZE_MAX) {
         const auto& best = report.stages[recipient];
-        if (adaptive) {
+        if (completion) {
+          // Both policies buy the same first ordinary round on full.
+          // A checked lead is never discarded for a cheaper prediction.
+          if (!stage.lower_available || (best.lower_available && stage.lower < best.lower)) {
+            report.decision = "rows-leads";
+            return true;
+          }
+          const bool tie = best.lower_available && stage.lower == best.lower;
+          if (tie && !report.kept_live && best.forecast_fits && !stage.forecast_fits &&
+              (stage.forecast_work || stage.censored) && best.checkpointed && best.passes &&
+              best.snapshot_pass == best.start_pass + best.passes && best.lower == best.first_lower) {
+            report.decision = "rows-fits";
+            return true;
+          }
+          report.decision = report.kept_live ? "live" : tie ? "full-tie" : "full-leads";
+        } else if (adaptive) {
           // Retain full on ties, including when its extra fit catches up.
           if (!stage.lower_available || (best.lower_available &&
               (stage.lower < best.lower || (stage.lower == best.lower && extra_parent != 0)))) return true;
@@ -358,9 +429,23 @@ bool schedule(const certificate_options& options, certificate_result& result, er
 
   for (size_t i = 0; i < continuation; ++i) {
     auto call = options;
+    if (completion && i == 1) {
+      const auto& rows = report.stages[0];
+      if (rows.globally_optimal) break;
+      // The gate is inside ordinary discovery. In both arms full starts
+      // from the original directory with exactly the same residual cap.
+      call.campaign.completion_gate = true;
+      call.campaign.completion_keep = options.keep_incumbent;
+      call.campaign.completion_target = rows.lower_available ? rows.lower : 0;
+      call.work -= certify + improve;
+      call.verify_work -= verify;
+      if (!run(i, call) || !state.unchanged(err)) return false;
+      continue;
+    }
     if (race) {
-      call.campaign.restore = adaptive ? (i == 1 ? restore_policy::proof : restore_policy::full) : policies[i];
-      call.campaign.pilot_rounds = rounds;
+      call.campaign.restore = completion ? restore_policy::rows :
+          adaptive ? (i == 1 ? restore_policy::proof : restore_policy::full) : policies[i];
+      call.campaign.pilot_rounds = completion ? 1 : rounds;
       if (adaptive && i == 1 && report.stages[0].globally_optimal) {
         report.extra_reason = "closed";
         break;
@@ -377,7 +462,7 @@ bool schedule(const certificate_options& options, certificate_result& result, er
       call.campaign.branch_bank = branch_bank_policy::adaptive;
       call.campaign.branch_scale = 1;
       call.campaign.cache_leaves = call.campaign.revalidate = false;
-      const auto shares = adaptive && i == 0 ? 2 : 8;
+      const auto shares = completion || (adaptive && i == 0) ? 2 : 8;
       call.work /= shares;
       call.verify_work /= shares;
       call.seconds /= shares;
@@ -421,7 +506,16 @@ bool schedule(const certificate_options& options, certificate_result& result, er
       donor = i;
   }
   if (donor != SIZE_MAX) report.donor = names[donor];
-  if (!result.verified.globally_optimal && result.verified.lower_available) {
+  const auto& winner = report.stages[recipient];
+  const bool live = completion && report.kept_live && recipient == 1;
+  const bool censored = completion && winner.censored && winner.observed_work >= options.work - certify - improve;
+  if (completion) {
+    if (result.verified.globally_optimal) report.decision = "closed";
+    else if (live) report.decision = "live";
+    else if (censored) report.decision = "censored";
+    else if (!report.stages[0].verified || !report.stages[1].verified) report.decision = "fallback";
+  }
+  if (!live && !censored && !result.verified.globally_optimal && result.verified.lower_available) {
     auto call = options;
     call.source = call.witness = nullptr;
     call.starter_work = call.starter_seconds = 0;
@@ -465,15 +559,21 @@ bool certify_restart_race(const certificate_options& q, certificate_result& resu
 
 void describe_portfolio(io::json_writer& json, const certificate_portfolio_report& p) noexcept {
   if (!p.recipient) return;
-  const auto* names = stage_names(p.restart_race, p.adaptive_restart);
+  const auto* names = stage_names(p);
   json.key(p.restart_race ? "restart_race" : "portfolio").object().field("recipient", p.recipient);
-  if (p.restart_race) json.field("pilot_rounds", rounds);
+  if (p.restart_race) json.field("pilot_rounds", p.completion_restart ? 1 : rounds);
   else json.field("donor", p.donor ? p.donor : "none");
   if (p.adaptive_restart)
     json.field("extra_parent", p.extra_parent).field("extra_reason", p.extra_reason);
+  if (p.completion_restart) {
+    const auto& rows = p.stages[0];
+    json.field("keep_incumbent", p.keep_incumbent).field("kept_live", p.kept_live)
+        .field("decision", p.decision).field("delay_work", rows.certify_work + rows.improvement_work)
+        .field("delay_verify_work", rows.verify_work).field("delay_ns", rows.elapsed_ns);
+  }
   json.field("published", p.published).field("work_limit", p.work_limit)
       .field("verify_work_limit", p.verify_limit).field("seconds", p.seconds);
-  for (size_t i = 0; i <= pilots(p.restart_race, p.adaptive_restart); ++i) {
+  for (size_t i = 0; i <= pilots(p); ++i) {
     const auto& s = p.stages[i];
     json.key(names[i]).object().field("attempted", s.attempted).field("verified", s.verified)
         .field("charged_full", s.attempted && !s.verified)
@@ -497,12 +597,19 @@ void describe_portfolio(io::json_writer& json, const certificate_portfolio_repor
             .field("first_round_work", s.first_work).field("first_round_lower", s.first_lower)
             .field("second_round_work", s.second_work).field("second_round_lower", s.second_lower)
             .field("projected_next_work", s.projected_next_work);
-      if (p.adaptive_restart)
+      if (p.adaptive_restart || p.completion_restart)
         json.field("startup_work", s.startup_work).field("snapshot_pass", s.snapshot_pass)
             .field("restore_fit_work", s.restore_fit_work)
             .field("first_pack_n", s.first_pack_n).field("first_pack_d", s.first_pack_d)
             .field("second_pack_n", s.second_pack_n).field("second_pack_d", s.second_pack_d)
             .field("charge_rising", s.charge_rising).field("projected_gain", s.projected_gain);
+      if (p.completion_restart)
+        json.field("startup_rows", s.startup_rows).field("startup_columns", s.startup_columns)
+            .field("startup_pivots", s.startup_pivots).field("first_round_pivots", s.first_round_pivots)
+            .field("first_attempt_work", s.first_attempt_work).field("interrupted_round", s.interrupted_round)
+            .field("censored", s.censored).field("observed_work", s.observed_work)
+            .field("forecast_work", s.forecast_work).field("forecast_budget", s.forecast_budget)
+            .field("forecast_fits", s.forecast_fits);
     }
     json.end();
   }

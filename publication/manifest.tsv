@@ -206,6 +206,7 @@ src/staged_graph_output.hpp	src/staged_graph_output.hpp
 src/topology_bound.cpp	src/topology_bound.cpp
 src/topology_bound_cover.cpp	src/topology_bound_cover.cpp
 src/topology_bound_internal.hpp	src/topology_bound_internal.hpp
+src/topology_certify_activation.hpp	src/topology_certify_activation.hpp
 src/topology_certify_active.cpp	src/topology_certify_active.cpp
 src/topology_certify_active.hpp	src/topology_certify_active.hpp
 src/topology_certify_archive.cpp	src/topology_certify_archive.cpp
@@ -263,6 +264,7 @@ src/topology_certify_discovery_state.cpp	src/topology_certify_discovery_state.cp
 src/topology_certify_discovery_state.hpp	src/topology_certify_discovery_state.hpp
 src/topology_certify_diversity.cpp	src/topology_certify_diversity.cpp
 src/topology_certify_diversity.hpp	src/topology_certify_diversity.hpp
+src/topology_certify_frozen.hpp	src/topology_certify_frozen.hpp
 src/topology_certify_growth.cpp	src/topology_certify_growth.cpp
 src/topology_certify_growth.hpp	src/topology_certify_growth.hpp
 src/topology_certify_guards.cpp	src/topology_certify_guards.cpp
@@ -411,6 +413,7 @@ tests/topology_certify/near_floor.cpp	tests/topology_certify/near_floor.cpp
 tests/topology_certify/network.cpp	tests/topology_certify/network.cpp
 tests/topology_certify/one_spend.cpp	tests/topology_certify/one_spend.cpp
 tests/topology_certify/pivot.cpp	tests/topology_certify/pivot.cpp
+tests/topology_certify/production_activation.cpp	tests/topology_certify/production_activation.cpp
 tests/topology_certify/production_attribution.cpp	tests/topology_certify/production_attribution.cpp
 tests/topology_certify/production_autonomous.cmake	tests/topology_certify/production_autonomous.cmake
 tests/topology_certify/production_branch.cmake	tests/topology_certify/production_branch.cmake
@@ -420,12 +423,14 @@ tests/topology_certify/production_certificate.cmake	tests/topology_certify/produ
 tests/topology_certify/production_compose.cpp	tests/topology_certify/production_compose.cpp
 tests/topology_certify/production_features.cpp	tests/topology_certify/production_features.cpp
 tests/topology_certify/production_fixture.cmake	tests/topology_certify/production_fixture.cmake
+tests/topology_certify/production_frozen.cpp	tests/topology_certify/production_frozen.cpp
 tests/topology_certify/production_growth.cpp	tests/topology_certify/production_growth.cpp
 tests/topology_certify/production_guards.cpp	tests/topology_certify/production_guards.cpp
 tests/topology_certify/production_network.cpp	tests/topology_certify/production_network.cpp
 tests/topology_certify/production_optimize.cmake	tests/topology_certify/production_optimize.cmake
 tests/topology_certify/production_panels.cpp	tests/topology_certify/production_panels.cpp
 tests/topology_certify/production_portfolio.cmake	tests/topology_certify/production_portfolio.cmake
+tests/topology_certify/production_prefix.cpp	tests/topology_certify/production_prefix.cpp
 tests/topology_certify/production_projection.cpp	tests/topology_certify/production_projection.cpp
 tests/topology_certify/production_restore.cpp	tests/topology_certify/production_restore.cpp
 tests/topology_certify/production_solve.cmake	tests/topology_certify/production_solve.cmake

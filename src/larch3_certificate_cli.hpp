@@ -31,6 +31,7 @@ struct certificate_options {
   uint64_t work{12'000'000'000ULL}, verify_work{24'000'000'000ULL}, memory_mib{1024}, seconds{60};
   bool improve{true};
   bool portfolio{}, restart_race{}, adaptive_restart{};
+  bool completion_restart{}, keep_incumbent{};
   topology_site_prices* prices{};
   // For continuation, set resume to the old receipt directory and out
   // to a fresh destination. Input files are taken from the old bundle.

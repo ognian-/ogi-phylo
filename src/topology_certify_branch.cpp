@@ -113,14 +113,18 @@ struct history {
   const hybrid_bank& bank;
   topology_bound_meter& work;
   branch_report& report;
-  static constexpr size_t limit = 8 * 1024 * 1024;
-  // Both versions have the same fixed-width little-endian header.
+  static constexpr size_t limit = branch_report::large_limit;
+  // All versions have the same fixed-width little-endian header.
   // Version 2 appends a scheduler flags byte before the first record.
   // L3BOX001 uses 64-bit pairs. L3BOX002 uses canonical unsigned
   // LEB128 pairs (column+1, cut) or (0, count) followed by count
   // (skipped rows, multiplier) pairs. Gaps restart at each leaf.
-  // The integer multipliers at the fixed 1e9 scale are lossless.
+  // L3BOX003 replaces a repeated multiplier of at least three bytes
+  // by (0, slot). Slots hold exact literal values, never exclusions.
+  // A reference cannot refer to another reference. Both codecs retain
+  // the complete preorder including every unresolved sibling.
   static constexpr uint64_t legacy = 0x313030584f42334cULL, magic = 0x323030584f42334cULL;
+  static constexpr uint64_t dictionary = 0x333030584f42334cULL;
   static constexpr size_t flags = 7 * 8 + 32, header_size = flags + 1;
   static constexpr uint8_t saturated = 1, compact_bank = 2, row_mask = 4, prior_mask = 8;
   static bool valid_tags(uint8_t tags) noexcept {
@@ -131,8 +135,24 @@ struct history {
   uint64_t budget;
   bank_prefix previous{};
   ogi::sha256_digest current{};
-  bool saving{}, packed{};
+  bool saving{}, packed{}, references{};
   size_t offset{};
+
+  // One bounded, deterministic direct map per stream. Sizing and
+  // writing advance identical tables only over complete records. The
+  // reader follows its own input, even if a failed exclusion reopens
+  // a box and generates a new subtree in the output.
+  struct payments {
+    static constexpr size_t slots = 128;
+    uint64_t values[slots]{};
+    size_t encode(uint64_t value) noexcept {
+      if (value < 16384) return slots;
+      const auto i = size_t((value * 0x9e3779b97f4a7c15ULL) >> 57);
+      if (values[i] == value) return i;
+      values[i] = value;
+      return slots;
+    }
+  } input{}, sizing{}, output{};
 
   bool discard() noexcept {
     report.ignored_history = 1;
@@ -189,6 +209,18 @@ struct history {
     return false;
   }
 
+  bool multiplier(uint64_t& value, bool& repeated) noexcept {
+    if (!unpack(value)) return false;
+    if (!references) return value != 0;
+    if (!work.take()) return false;
+    if (value) return input.encode(value) == payments::slots;
+    uint64_t slot{};
+    if (!unpack(slot) || slot >= payments::slots || !input.values[slot]) return false;
+    value = input.values[slot];
+    repeated = true;
+    return true;
+  }
+
   bool identify(ogi::sha256_digest& hash, const bank_prefix* view = nullptr) noexcept {
     // Advice is optional. Do not spend the entire search hashing a bank.
     auto local = work;
@@ -203,13 +235,21 @@ struct history {
 
   bool start() noexcept {
     if (!report.save_checkpoint && !report.prior_size) return true;
+    const auto before = work.used;
     saving = report.save_checkpoint && identify(current);
+    if (saving && report.prefix_compact) {
+      if (2 * payments::slots > work.limit - work.used) truncate();
+      else if (!work.take(2 * payments::slots)) saving = false;
+    }
+    report.checkpoint_write_work += work.used - before;
     if (work.stop != topology_bound_stop::none) return false;
     if (!report.prior_size) return true;
     if (!report.prior || report.prior_size > limit || report.prior_size <= flags) return discard();
     if (!work.take(flags)) return false;
     const auto version = read();
-    packed = version == magic;
+    references = version == dictionary;
+    if (references && !work.take(payments::slots)) return false;
+    packed = references || version == magic;
     if (packed && !work.take()) return false;
     // The compact controller has already stripped its optional row
     // masks. A full-bank restart must never read a trailer as records.
@@ -264,6 +304,13 @@ struct history {
   // Charge serialization while work is still available. Keep only a
   // contiguous prefix of complete records on local exhaustion.
   bool remember(const split_plan& plan, bool fresh) noexcept {
+    const auto before = work.used;
+    const bool ok = encode(plan, fresh);
+    report.checkpoint_write_work += work.used - before;
+    return ok;
+  }
+
+  bool encode(const split_plan& plan, bool fresh) noexcept {
     if (!saving) {
       report.checkpoint_truncated = report.save_checkpoint;
       return true;
@@ -273,18 +320,25 @@ struct history {
     const auto first = out.empty() ? header_size : out.size();
     const auto cap = report.checkpoint_limit < limit ? report.checkpoint_limit : limit;
     if (first >= cap || node.count >= (cap - first) / 2) return truncate(true);
-    if (node.count + 1 > work.limit - work.used) return truncate();
-    if (!work.take(node.count + 1)) {
+    const auto scan = node.count * (report.prefix_compact ? 3 : 1) + 1;
+    if (scan > work.limit - work.used) return truncate();
+    if (!work.take(scan)) {
       truncate();
       return false;
     }
     const uint64_t index = node.count ? 0 : node.column + 1;
     const uint64_t value = node.count ? node.count : node.cut;
     size_t end = first + width(index) + width(value);
-    size_t next{};
+    size_t next{}, repeats{}, saved{};
     for (size_t i = 0; i < node.count; ++i) {
       const auto& term = plan.terms[node.first + i];
-      end += width(term.row - next) + width(term.multiplier);
+      const auto bytes = width(term.multiplier);
+      end += width(term.row - next);
+      if (report.prefix_compact && sizing.encode(term.multiplier) < payments::slots) {
+        ++repeats;
+        saved += bytes - 2;
+        end += 2;
+      } else end += bytes;
       next = term.row + 1;
     }
     if (end > cap) return truncate(true);
@@ -302,7 +356,7 @@ struct history {
     auto* dst = out.data() + first;
     if (first == header_size) {
       auto* p = out.data();
-      put(p, magic);
+      put(p, report.prefix_compact ? dictionary : magic);
       put(p, bank.base);
       put(p, budget);
       put(p, bank.sites);
@@ -318,10 +372,17 @@ struct history {
     for (size_t i = 0; i < node.count; ++i) {
       const auto& term = plan.terms[node.first + i];
       pack(dst, term.row - next);
-      pack(dst, term.multiplier);
+      const auto slot = report.prefix_compact ? output.encode(term.multiplier) : payments::slots;
+      if (slot == payments::slots) pack(dst, term.multiplier);
+      else {
+        *dst++ = 0;
+        *dst++ = uint8_t(slot);
+      }
       next = term.row + 1;
     }
     ++report.checkpoint_nodes;
+    report.checkpoint_repeats += repeats;
+    report.checkpoint_savings += saved;
     report.checkpoint_leaves += node.count != 0;
     report.checkpoint_bytes = end;
     if (fresh) ++report.checkpoint_advanced;
@@ -368,6 +429,7 @@ struct boxes {
                               hybrid_carry{memory}, hybrid_carry{memory}};
   size_t pending[slots]{SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX};
   bool sibling{}, projected{};
+  hybrid_carry previous{memory};
 
   branch_depth& depth() noexcept {
     const auto d = path.size();
@@ -533,16 +595,22 @@ struct boxes {
     return true;
   }
 
-  bool leaf(bool& closed) noexcept {
-    terms.clear();
-    if (!work.take(bank.rows.size())) return false;
+  bool payments(const buffer<double>& raw, buffer<hybrid_multiplier>& out,
+                topology_bound_meter& meter, error& reason) const noexcept {
+    out.clear();
+    if (!meter.take(bank.rows.size())) return false;
     for (size_t j = 0; j < bank.rows.size(); ++j) {
       // Raw masses multiply integer coefficients before any conversion
       // to recipe units. In particular do not apply the divisor twice.
-      if (!(masses[j] > 0 && masses[j] <= 1e9)) continue;
-      const auto units = uint64_t(masses[j] * double(denominator) + 0.5);
-      if (units && !terms.push({j, units}, err)) return false;
+      if (!(raw[j] > 0 && raw[j] <= 1e9)) continue;
+      const auto units = uint64_t(raw[j] * double(denominator) + 0.5);
+      if (units && !out.push({j, units}, reason)) return false;
     }
+    return true;
+  }
+
+  bool leaf(bool& closed) noexcept {
+    if (!payments(masses, terms, work, err)) return false;
     if (terms.empty()) return true;
     if (!exclude(closed)) return false;
     if (closed) ++report.leaves;
@@ -606,9 +674,10 @@ struct boxes {
       return saved.bad_leaf();
     terms.clear();
     size_t next{};
+    bool repeated{};
     for (size_t i = 0; i < count; ++i) {
       uint64_t old{}, mass{};
-      if (!saved.unpack(old) || !saved.unpack(mass))
+      if (!saved.unpack(old) || !saved.multiplier(mass, repeated))
         return work.stop == topology_bound_stop::none && saved.bad_leaf();
       if (saved.packed) {
         if (old >= saved.previous.rows - next) return saved.bad_leaf();
@@ -630,6 +699,7 @@ struct boxes {
       return true;
     }
     ++report.reused_leaves;
+    report.repeated_leaves += repeated;
     report.replayed_leaf_work += work.used - before;
     if (saved.previous.selected) ++report.revalidated_leaves;
     return true;
@@ -746,6 +816,78 @@ struct boxes {
     return true;
   }
 
+  // Pin the union of representatives so that identical-column compression
+  // creates the same LP for both fits. A failed allocation skips the pair.
+  bool prepare_pair(buffer<hybrid_basis_index>& pins) noexcept {
+    if (!sibling || !report.paired_basis || previous.owner != &lp || previous.active.empty() ||
+        report.pivot_limit - report.pivots < 2) return true;
+    const auto count = carry.active.size() + previous.active.size();
+    if (count > (work.limit - work.used) / 8) return true;
+    if (!work.take(count)) return false;
+    report.paired_shadow_work += count;
+    error ignored{};
+    if (!pins.reserve(count, ignored)) return true;
+    for (auto k : carry.active)
+      if (!pins.push(k, err)) return false;
+    for (auto k : previous.active)
+      if (!pins.push(k, err)) return false;
+    return true;
+  }
+
+  // The live parent fit has already been checked on this exact box.
+  // Refit from the preceding LP's inverse before changing any bounds.
+  // Its raw masses, exact integer check and basis stay private. Neither
+  // a shadow exclusion nor a failed shadow check can enter the proof.
+  bool compare_previous(const hybrid_repack& parent, bool restored, bool closed, uint64_t parent_work,
+                        size_t cap, const buffer<hybrid_basis_index>& pins) noexcept {
+    const auto left = work.limit - work.used;
+    if (!left) return true;
+    topology_bound_meter local{left - left / 8};
+    local.cancellation = work.cancellation;
+    local.deadline_ns = work.deadline_ns;
+    hybrid_repack fit{memory};
+    buffer<double> raw{memory, true};
+    buffer<hybrid_multiplier> witness{memory, true};
+    error reason{};
+    const auto before = previous.restores;
+    ++report.paired_attempts;
+    const bool solved = repack_hybrid(lp, memory, local, fit, reason, {}, cap, &raw, true,
+                                      nullptr, &previous, bank.rows.size(), true, &pins);
+    const auto previous_work = local.used;
+    report.paired_shadow_pivots += fit.pivots;
+    report.pivots += fit.pivots;
+    bool complete = solved && payments(raw, witness, local, reason);
+    bool excluded{};
+    if (complete && !witness.empty()) {
+      excluded = exclude_hybrid_box(bank, witness.data(), witness.size(), denominator, box,
+                                    budget, memory, local, reason);
+      complete = excluded || (local.stop == topology_bound_stop::none &&
+                              (reason.code == errc::malformed || reason.code == errc::overflow));
+    }
+    report.paired_shadow_work += local.used;
+    work.used += local.used;
+    if (!work.take(0)) return false;
+    if (!complete) return true;
+    ++report.paired_completed;
+    report.paired_both_closed += closed && excluded;
+    report.paired_parent_only += closed && !excluded;
+    report.paired_previous_only += !closed && excluded;
+    if (!restored || previous.restores == before) return true;
+    ++report.paired_restored;
+    const auto& a = parent.packing;
+    const auto& b = fit.packing;
+    if (!parent.converged || !fit.converged || !parent.available || !fit.available ||
+        !a.denominator || !b.denominator ||
+        __uint128_t(a.numerator) * b.denominator != __uint128_t(b.numerator) * a.denominator)
+      return true;
+    ++report.paired_equal;
+    report.paired_parent_work += parent_work;
+    report.paired_previous_work += previous_work;
+    report.paired_parent_pivots += parent.pivots;
+    report.paired_previous_pivots += fit.pivots;
+    return true;
+  }
+
   bool solve(bool& closed, size_t& j, uint64_t& cut) noexcept {
     if (report.nodes >= report.nodes_limit || report.pivots >= report.pivot_limit) {
       report.limited = true;
@@ -761,13 +903,21 @@ struct boxes {
       if (!ok) return false;
     }
     if (first && !projected && report.seed && !seed(*report.seed)) return false;
+    buffer<hybrid_basis_index> pins{memory, true};
+    if (!prepare_pair(pins)) return false;
+    const bool paired = !pins.empty();
+    if (!paired && previous.owner) previous = hybrid_carry{memory};
     ++report.nodes;
     hybrid_repack fit{memory};
-    const auto pivots = report.pivot_limit - report.pivots;
+    // Both fits see the same pivot allowance. Unused pivots are left
+    // for subsequent boxes. The diagnostic never creates a tree node.
+    const auto pivots = (report.pivot_limit - report.pivots) / (paired ? 2 : 1);
     const auto restores = carry.restores, cost = carry.work;
+    const auto start = work.used;
     const bool ok = repack_hybrid(lp, memory, work, fit, err, first ? warm : topology_weight_slate_view{},
                                   size_t(pivots), &masses, true, nullptr, &carry, bank.rows.size(), true,
-                                  (first || sibling) && carry.owner ? &carry.active : nullptr);
+                                  paired ? &pins : (first || sibling) && carry.owner ? &carry.active : nullptr);
+    const auto parent_work = work.used - start;
     const bool restored = carry.restores > restores;
     if (first && restored && !projected) report.seeded = true;
     report.pivots += fit.pivots;
@@ -794,6 +944,10 @@ struct boxes {
     }
     if (!ok) return false;
     if (!leaf(closed)) return false;
+    if (paired) {
+      if (!compare_previous(fit, restored, closed, parent_work, size_t(pivots), pins)) return false;
+      previous = hybrid_carry{memory};
+    }
     if (!closed) {
       if (!branch(fit, j, cut)) return false;
       if (report.survived) {
@@ -851,6 +1005,7 @@ struct boxes {
           if (!bounds(step.column, {step.cut + 1, step.previous.high})) return false;
           const auto d = path.size() - 1, i = d % slots;
           if (report.reuse_basis && pending[i] == d) {
+            if (report.paired_basis) previous = static_cast<hybrid_carry&&>(carry);
             carry = static_cast<hybrid_carry&&>(parents[i]);
             pending[i] = SIZE_MAX;
             sibling = true;
@@ -892,7 +1047,8 @@ struct output {
 
 bool tagged(const buffer<uint8_t>& bytes, uint8_t flag) noexcept {
   if (bytes.size() < history::header_size + 2 || bytes.size() > history::limit ||
-      __builtin_memcmp(bytes.data(), "L3BOX002", 8))
+      (__builtin_memcmp(bytes.data(), "L3BOX002", 8) &&
+       __builtin_memcmp(bytes.data(), "L3BOX003", 8)))
     return false;
   const auto tags = bytes[history::flags];
   return history::valid_tags(tags) && (tags & flag);
@@ -918,10 +1074,12 @@ bool branch_boxes(const hybrid_bank& bank, topology_weight_slate_view warm, uint
   fresh.pivot_limit = pivots;
   fresh.work_limit = cap;
   fresh.checkpoint_limit = report.checkpoint_limit;
+  fresh.prefix_compact = report.prefix_compact;
   fresh.compact = report.compact;
   fresh.revalidate = report.revalidate;
-  fresh.profile_basis = report.profile_basis || report.reuse_basis || report.reuse_growth;
-  fresh.reuse_basis = report.reuse_basis;
+  fresh.profile_basis = report.profile_basis || report.reuse_basis || report.reuse_growth || report.paired_basis;
+  fresh.reuse_basis = report.reuse_basis || report.paired_basis;
+  fresh.paired_basis = report.paired_basis;
   fresh.reuse_growth = report.reuse_growth;
   auto* growth = report.reuse_growth ? report.basis : nullptr;
   fresh.cache_leaves = report.cache_leaves;

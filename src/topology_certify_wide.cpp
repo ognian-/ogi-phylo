@@ -1,4 +1,5 @@
 #include "topology_certify_wide.hpp"
+#include "topology_certify_frozen.hpp"
 #include "topology_certify_active.hpp"
 #include "topology_certify_archive.hpp"
 #include "topology_certify_branch.hpp"
@@ -858,6 +859,15 @@ struct search {
     prior_branch = static_cast<buffer<uint8_t>&&>(state.branch);
     if (run.options.probe != probe_policy::off) {
       features.resume(state.progress.temporal);
+      auto& a = run.details.activation;
+      if (a.mode != activation_policy::off) {
+        topology_bound_meter meter{(work.limit - work.used) / 4};
+        meter.deadline_ns = work.deadline_ns;
+        meter.cancellation = work.cancellation;
+        tracker.seed(rows, bank, points, a, meter);
+        work.used += meter.used;
+        if (!work.take(0)) return false;
+      }
       return sample_fit(bank, nullptr, nullptr, 0);
     }
     return true;
@@ -1257,7 +1267,27 @@ struct search {
 
   uint64_t early_epoch{};
   temporal_features features{memory};
+  activation_tracker tracker{memory};
+  uint64_t trigger_solves{};
   bool scheduled_guards{}, activated{}, fractional_refit{}, priced{}, sampling_failed{};
+
+  bool sample_activation(const hybrid_bank& bank, const hybrid_repack& opt,
+                         uint64_t reserve, bool freeze = false) noexcept {
+    auto& run = *job.automatic;
+    auto& a = run.details.activation;
+    if (a.mode == activation_policy::off || a.limited || a.evaluated ||
+        (!freeze && a.triggered && trigger_solves == job.solves)) return true;
+    const auto left = work.limit - work.used;
+    topology_bound_meter meter{left > reserve ? (left - reserve) / 4 : 0};
+    meter.deadline_ns = work.deadline_ns - run.reserved_ns;
+    meter.cancellation = work.cancellation;
+    // Missing observations censor this diagnostic, never the main solver.
+    if (freeze) tracker.freeze(rows, bank, opt, a, meter);
+    else if (a.triggered) tracker.finish(rows, a, meter);
+    else tracker.observe(rows, bank, points, opt, a, meter);
+    work.used += meter.used;
+    return work.take(0);
+  }
 
   bool sample_fit(const hybrid_bank& bank, const hybrid_repack* opt, temporal_frame* frame,
                   uint64_t reserve) noexcept {
@@ -1293,12 +1323,54 @@ struct search {
     if (early_epoch && now > early_epoch) audit.early_gain_ns = now - early_epoch;
   }
 
+  // At integral charge, try a single full-bank LP before additional
+  // generation. The ordinary branch search keeps its protected lease.
+  bool integral_root(const frame& proof, const claim& old, hybrid_bank& bank,
+                     const hybrid_repack& opt, uint64_t pass, uint64_t reserve) noexcept {
+    auto& run = *job.automatic;
+    auto& audit = run.details;
+    if (audit.root_attempted || run.interrupted_round || !opt.available ||
+        (old.have_upper && lower >= old.upper) || !job.pack_d ||
+        __uint128_t(job.pack_n) + job.pack_extra != __uint128_t(lower) * job.pack_d) return true;
+    const auto left = work.limit - work.used;
+    if (left <= reserve || left - reserve < 2) return true;
+    branch_report trial{memory};
+    if (work.deadline_ns) {
+      const auto began = clock_ns();
+      const auto end = work.deadline_ns - run.reserved_ns;
+      if (!began || end <= began || end - began < 2) return work.take(0);
+      trial.deadline_ns = began + (end - began) / 2;
+    }
+    trial.work_limit = (left - reserve) / 2;
+    if (trial.work_limit > 32'000'000'000ULL) trial.work_limit = 32'000'000'000ULL;
+    trial.nodes_limit = 1;
+    trial.pivot_limit = 65536;
+    trial.seed = broad ? &carry : nullptr;
+    audit.root_attempted = true;
+    audit.root_pass = pass;
+    audit.root_target = lower;
+    const auto before = work.used;
+    const bool ok = branch_hybrid(proof, old, rows, bank, lower, memory, work, trial, err);
+    audit.root_work = work.used - before;
+    audit.root_nodes = trial.nodes;
+    audit.root_pivots = trial.pivots;
+    if (!ok) return false;
+    if (trial.proved) {
+      audit.root_proved = true;
+      run.saved = static_cast<buffer<uint8_t>&&>(trial.candidate);
+      lower = job.best_lower = run.saved_lower = trial.lower;
+      prior_branch.clear();
+    }
+    return true;
+  }
+
   // Prices used for each choice come from completed fits only. An
   // immediate refit has its own cost and leaves the ordinary cursor fixed.
   bool probe_early(const frame& proof, const claim& old, hybrid_bank& bank, hybrid_repack& opt,
                    uint64_t pass, uint64_t stale, uint64_t reserve) noexcept {
     auto& run = *job.automatic;
     const auto policy = run.options.probe;
+    if (run.options.root_integral && !integral_root(proof, old, bank, opt, pass, reserve)) return false;
     if (policy == probe_policy::off)
       return !run.options.early_challenger || integer_probe(proof, old, bank, opt, pass, stale, reserve);
     auto& trace = run.details.temporal;
@@ -1309,6 +1381,7 @@ struct search {
       f.full = points.full && points.viable;
       features.point(f.full);
       if (!sample_fit(bank, &opt, &f, reserve)) return false;
+      if (!sample_activation(bank, opt, reserve)) return false;
       if (sampling_failed && policy == probe_policy::temporal) {
         // A missing trend cannot justify spending an extra lease.
         scheduled_guards = f.full;
@@ -1327,10 +1400,38 @@ struct search {
       activated |= f.full;
       f.action = closed || room < 4 ? probe_action::stop :
           choose_probe(f, policy, run.options.guards, run.options.early_challenger, priced, activated, room);
+      auto& a = run.details.activation;
+      const bool intervene = a.mode != activation_policy::off && !a.triggered && f.near &&
+                             !closed && room >= 4;
+      if (intervene) {
+        a.triggered = true;
+        a.trigger_pass = pass;
+        a.trigger_lower = lower;
+        a.trigger_rows = bank.rows.size();
+        a.trigger_columns = bank.columns;
+        trigger_solves = job.solves;
+        if (!sample_activation(bank, opt, reserve, true)) return false;
+        // The decision becomes available only after paying for both rankings.
+        a.trigger_work = f.work = work.used;
+        switch (a.mode) {
+          case activation_policy::none:
+            a.intervention_complete = true;
+            a.intervention_lower = lower;
+            f.action = probe_action::guard;
+            break;
+          case activation_policy::same: f.action = probe_action::same; break;
+          case activation_policy::frozen: f.action = probe_action::frozen; break;
+          case activation_policy::refit: f.action = probe_action::refit; break;
+          case activation_policy::integer: f.action = probe_action::probe; break;
+          default: break;
+        }
+      }
       if (!sampling_failed) trace.append(f);
       scheduled_guards = f.action == probe_action::guard || f.action == probe_action::refit;
-      if (f.action != probe_action::refit && f.action != probe_action::probe) return true;
+      if (f.action != probe_action::refit && f.action != probe_action::probe &&
+          f.action != probe_action::same && f.action != probe_action::frozen) return true;
       priced = true;
+      const auto intervention_start = work.used;
       const auto solves = job.solves;
       if (f.action == probe_action::probe) {
         if (!integer_probe(proof, old, bank, opt, pass, stale, reserve)) return false;
@@ -1343,6 +1444,13 @@ struct search {
       }
       trace.action_work = work.used;
       trace.action_lower = lower;
+      if (intervene) {
+        a.intervention_work = work.used - intervention_start;
+        a.intervention_lower = lower;
+        a.intervention_complete = !run.interrupted_round &&
+            (f.action == probe_action::probe ? run.details.early_attempted && !run.details.early_limited
+                                            : solves != job.solves);
+      }
       if (solves == job.solves && lower == f.lower && !run.details.early_point_work) {
         // No fit or point changed. Reuse this observation without counting
         // the point twice, updating only already incurred repair costs.
@@ -1447,7 +1555,8 @@ struct search {
                     leased_round(proof, old, bank, opt, pass, stale, nullptr, 0, true);
     if (complete && !run.interrupted_round) {
       audit.early_added = audit.guard_added - added;
-      if (audit.early_added) complete = snapshot(old, bank, pass, stale, true);
+      if (audit.early_added || run.options.activation == activation_policy::same)
+        complete = snapshot(old, bank, pass, stale, true);
     }
     run.reserved_work = held;
     if (run.options.probe != probe_policy::off) audit.temporal.refit_work += work.used - before;
@@ -1500,6 +1609,9 @@ struct search {
       report.compact = use_compact;
       report.profile_basis = run.options.profile_basis;
       report.reuse_basis = run.options.reuse_basis;
+      report.paired_basis = run.options.paired_basis;
+      report.prefix_compact = run.options.prefix == prefix_policy::compact;
+      if (run.options.prefix == prefix_policy::large) report.checkpoint_limit = branch_report::large_limit;
       report.reuse_growth = use_compact && run.options.reuse_growth;
       report.cache_leaves = use_compact && run.options.cache_leaves;
       report.revalidate = use_compact && (run.options.revalidate || report.cache_leaves);
@@ -1523,6 +1635,12 @@ struct search {
       details.cached_work += report.cached_work;
       details.skipped_work += report.skipped_work;
       details.branch_pivots += report.pivots;
+      if (!attempt) {
+        details.initial_splits = use_compact ? subset.initial_splits : report.reused_splits;
+        details.initial_leaves = use_compact ? subset.initial_leaves : report.reused_leaves;
+      }
+      details.checkpoint_write_work += report.checkpoint_write_work;
+      details.repeated_leaves += report.repeated_leaves;
       if (run.options.profile_basis) details.profile.merge_profiles(report);
       details.replayed_leaf_work += report.replayed_leaf_work;
       details.distinct_leaves += use_compact ? subset.distinct_leaves : report.leaves + report.reused_leaves;
@@ -1552,6 +1670,7 @@ struct search {
       }
       if (!report.survived || report.survivor.empty()) break;
       ++run.survivors;
+      if (!details.survivor_work) details.survivor_work = work.used;
       if (run.options.probe != probe_policy::off) {
         features.point(true, true);
         if (run.options.probe != probe_policy::observe) scheduled_guards = true;
@@ -1625,12 +1744,22 @@ struct search {
             !merge(batch.primitives, batch.labels, hybrid_kind::diversity, added, true) ||
             !merge(batch.primitives, batch.labels, hybrid_kind::shape, added)) return false;
       } else if (guard_only) {
-        if (!guards(opt, pass)) return false;
+        if (run.options.activation != activation_policy::same && !guards(opt, pass)) return false;
       } else if (!automatic_round(old, bank, opt, pass, stale)) return false;
-      if (n == rows.primitives.size() && cuts == rows.cuts.size()) return true;
+      if (n == rows.primitives.size() && cuts == rows.cuts.size() &&
+          !(guard_only && run.options.activation == activation_policy::same)) return true;
       if (!extend_bank(bank, n)) return false;
-      opt = hybrid_repack{memory};
-      if (!refit(bank, opt) || !remember(proof, old)) return false;
+      if (guard_only && run.options.activation == activation_policy::frozen) {
+        if ((compact() && !prepare_active()) ||
+            !frozen_refit(bank, rows, n, opt, memory, work, err)) return false;
+        ++job.solves;
+        job.pack_n = job.pack_d = job.pack_extra = job.pack_prime = 0;
+        if (opt.available && !consider(bank, opt.packing)) return false;
+      } else {
+        opt = hybrid_repack{memory};
+        if (!refit(bank, opt)) return false;
+      }
+      if (!remember(proof, old)) return false;
       if (points.full && points.viable && !points.filter(bank, job, false, work, err)) return false;
       if (donor) {
         if (!work.take(rows.selection.size())) return false;
@@ -1807,6 +1936,9 @@ struct search {
     // Include graph and receipt replay, checkpoint intake, initial fit
     // and initial snapshot. All precede the first ordinary interval.
     run.details.startup_work = work.used;
+    run.details.startup_rows = bank.rows.size();
+    run.details.startup_columns = bank.columns;
+    run.details.startup_pivots = job.pivots;
     for (; !run.interrupted_round && run.passes < rounds && stale < 6; ++run.passes) {
       if (old.have_upper && lower >= old.upper) return true;
       const auto before = work.used;
@@ -1814,7 +1946,12 @@ struct search {
       const auto began = clock_ns();
       if (run.reserved_ns && (!began || began >= work.deadline_ns - run.reserved_ns ||
           work.deadline_ns - run.reserved_ns - began <= previous_ns)) break;
-      if (!leased_round(proof, old, bank, opt, start_pass + run.passes, stale)) return false;
+      const auto finished = leased_round(proof, old, bank, opt, start_pass + run.passes, stale);
+      if (!run.passes) {
+        run.details.first_round_pivots = job.pivots - run.details.startup_pivots;
+        run.details.first_attempt_work = work.used;
+      }
+      if (!finished) return false;
       if (run.interrupted_round) break;
       if (job.pack_d && (!last_d || __uint128_t(job.pack_n) * last_d > __uint128_t(last_n) * job.pack_d)) {
         stale = 0;
@@ -1826,9 +1963,17 @@ struct search {
       if (!snapshot(old, bank, start_pass + run.passes + 1, stale, true)) return false;
       if (!run.passes) {
         run.details.first_round_work = work.used;
+        run.details.first_attempt_work = work.used;
         run.details.first_round_lower = lower;
         run.details.first_pack_n = job.pack_n;
         run.details.first_pack_d = job.pack_d;
+        if (run.options.completion_gate) {
+          if (!run.options.completion_keep || lower < run.options.completion_target) {
+            ++run.passes;
+            return true;
+          }
+          run.details.kept_live = true;
+        }
       } else if (run.passes == 1) {
         run.details.second_round_work = work.used;
         run.details.second_round_lower = lower;
@@ -1841,6 +1986,7 @@ struct search {
       // Do not inflate the ordinary round predictor with a one-off probe.
       if (!probe_early(proof, old, bank, opt, start_pass + run.passes + 1, stale, reserve)) return false;
     }
+    if (run.options.completion_gate && !run.passes) return true;
     if ((automatic || run.branch_percent) && !split_or_repair(proof, old, bank, opt)) return false;
     // A rolled-back fit discarded numerical hints. Keep the last complete
     // snapshot unless the integer pass actually extended its search.

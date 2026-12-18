@@ -5,7 +5,7 @@
 namespace matsen::larch3::topology_receipt_detail {
 
 enum class probe_policy : uint8_t { off, refit, deferred, temporal, observe };
-enum class probe_action : uint8_t { ordinary, guard, refit, probe, stop };
+enum class probe_action : uint8_t { ordinary, guard, refit, probe, stop, same, frozen };
 
 constexpr const char* probe_name(probe_policy p) noexcept {
   return p == probe_policy::refit ? "refit" : p == probe_policy::deferred ? "deferred" :
@@ -14,6 +14,7 @@ constexpr const char* probe_name(probe_policy p) noexcept {
 
 constexpr const char* probe_action_name(probe_action a) noexcept {
   return a == probe_action::guard ? "guard" : a == probe_action::refit ? "refit" :
+         a == probe_action::same ? "same" : a == probe_action::frozen ? "frozen" :
          a == probe_action::probe ? "probe" : a == probe_action::stop ? "stop" : "ordinary";
 }
 

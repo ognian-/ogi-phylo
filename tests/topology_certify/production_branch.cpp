@@ -369,6 +369,77 @@ void sibling_basis() {
   CHECK(!r.growth_restores && r.growth_fallbacks == 1 && r.profile[0].cold);
 }
 
+void paired_basis() {
+  memory_budget memory{64 << 20};
+  hybrid_bank bank{memory};
+  triangles(bank, 4);
+  split_plan plan{memory};
+  branch_report r{memory};
+  error err{};
+  r.paired_basis = true;
+  auto run = [&](uint64_t target) {
+    topology_bound_meter work{full};
+    CHECK(branch_boxes(bank, {}, target, memory, work, plan, r, err));
+    CHECK(r.paired_basis && r.profile_basis && r.reuse_basis);
+    CHECK(r.work == work.used && r.work <= r.work_limit && r.pivots <= r.pivot_limit);
+    uint64_t count{}, pivots{};
+    for (const auto& bin : r.profile) {
+      count += bin.solves;
+      pivots += bin.pivots;
+    }
+    CHECK(count == r.nodes && pivots + r.paired_shadow_pivots == r.pivots);
+    CHECK(r.paired_attempts <= r.sibling_snapshots && r.paired_completed <= r.paired_attempts);
+    CHECK(r.paired_equal <= r.paired_restored && r.paired_restored <= r.paired_completed);
+    CHECK(r.paired_both_closed + r.paired_parent_only + r.paired_previous_only <= r.paired_completed);
+    CHECK(r.paired_parent_pivots <= pivots && r.paired_previous_pivots <= r.paired_shadow_pivots);
+    CHECK(r.paired_previous_work <= r.paired_shadow_work && r.paired_parent_work + r.paired_shadow_work <= r.work);
+    if (!r.proved) {
+      CHECK(!r.lower && plan.nodes.empty() && plan.terms.empty());
+      return;
+    }
+    CHECK(r.lower == target + 1);
+    buffer<hybrid_range> box{memory, true};
+    CHECK(box.resize(bank.columns, err));
+    for (auto& range : box) range.high = target - bank.base;
+    size_t next{};
+    audit(bank, plan, box, target - bank.base, next, memory);
+    CHECK(next == plan.nodes.size() && next == r.nodes + r.reused_splits + r.reused_leaves);
+  };
+  // Several right children, including internal and terminal boxes.
+  // Only live witnesses enter the split plan.
+  run(12);
+  CHECK(r.proved && r.paired_attempts > 1 && r.paired_equal == r.paired_attempts);
+  CHECK(r.paired_both_closed && r.paired_both_closed < r.paired_completed);
+  CHECK(r.paired_parent_work && r.paired_previous_work && r.paired_shadow_pivots);
+  CHECK(r.nodes + 1 == 2 * r.leaves && r.leaf_checks == r.nodes);
+  const auto charged = r.work;
+  const auto total = r.pivots;
+  // Neither a shadow nor its payments may cross a checkpoint boundary.
+  r.save_checkpoint = true;
+  run(12);
+  CHECK(r.proved && r.checkpoint_nodes == r.nodes && r.checkpoint_leaves == r.leaves);
+  r.prior = r.checkpoint.data();
+  r.prior_size = r.checkpoint.size();
+  run(12);
+  CHECK(r.proved && !r.nodes && !r.paired_attempts && !r.paired_shadow_work && !r.pivots);
+  r.save_checkpoint = false;
+  // Recheck every completed proof under hard pivot and work cutoffs.
+  for (uint64_t cap = 1; cap <= total; ++cap) {
+    r.pivot_limit = cap;
+    run(12);
+    CHECK(r.proved || r.limited);
+  }
+  r.pivot_limit = 4096;
+  for (uint64_t cap = 100; cap <= charged; cap += charged / 80 + 1) {
+    r.work_limit = cap;
+    run(12);
+    CHECK(r.proved || r.limited);
+  }
+  r.work_limit = full;
+  run(13);
+  CHECK(r.survived && r.survivor.size() == bank.columns && !r.proved);
+}
+
 void shifted_cuts() {
   memory_budget memory;
   hybrid_bank old{memory};
@@ -952,6 +1023,9 @@ void encode(bool cut) {
     out.reuse_basis = true;
     CHECK(branch_hybrid(start, old, recipe, bank, 9, memory, work, out, err));
     CHECK(out.proved && out.sibling_restores == 1 && replay());
+    out.paired_basis = true;
+    CHECK(branch_hybrid(start, old, recipe, bank, 9, memory, work, out, err));
+    CHECK(out.proved && out.paired_attempts == 1 && out.paired_both_closed == 1 && replay());
   }
   const string_view bytes{reinterpret_cast<const char*>(out.candidate.data()), out.candidate.size()};
   const auto field = bytes.find(" kind=leaf d=");
@@ -969,6 +1043,7 @@ int main() {
   reserved_time();
   basis_transfer();
   sibling_basis();
+  paired_basis();
   shifted_cuts();
   revalidation();
   codec();

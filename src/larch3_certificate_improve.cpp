@@ -69,6 +69,9 @@ bool improve_certificate(const certificate_options& staged, const topology_recei
     automatic.branch_percent = staged.branch_percent;
     automatic.options = staged.campaign;
     automatic.details.temporal.policy = staged.campaign.probe;
+    automatic.details.activation.mode = staged.campaign.activation;
+    automatic.details.prefix = staged.campaign.prefix;
+    automatic.details.paired_basis = staged.campaign.paired_basis;
     if (staged.campaign.donor_batch != UINT64_MAX)
       automatic.details.donor_batch = staged.campaign.donor_batch;
     automatic.details.diagnostic = staged.campaign.attribute;
@@ -150,6 +153,8 @@ bool improve_certificate(const certificate_options& staged, const topology_recei
     report.branch_proved = branch.proved;
     report.details = automatic.details;
     report.details.snapshot_pass = automatic.rounds_saved;
+    report.details.checkpoint_repeats = branch.checkpoint_repeats;
+    report.details.checkpoint_savings = branch.checkpoint_savings;
     report.details.log_nodes = branch.checkpoint_nodes;
     report.details.log_leaves = branch.checkpoint_leaves;
     report.details.log_bytes = branch.checkpoint_bytes;

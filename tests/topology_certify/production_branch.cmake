@@ -316,33 +316,125 @@ call(2 certify --resume relaxed --out bad --probe temporal --branch-percent 100)
 call(2 certify --resume relaxed --out bad --probe temporal --branch-bank full)
 call(2 verify --certificate relaxed --probe observe)
 
+# All five interventions must expose the same dormant rows and rankings
+# before acting on the restored fit. A guard pass can find no new rows.
+set(activation_modes none same frozen refit integer)
+set(actions guard same frozen refit probe)
+foreach(mode action IN ZIP_LISTS activation_modes actions)
+  set(dir activate-${mode})
+  call(3 certify --resume relaxed --out ${dir} --activation ${mode}
+    --branch-percent 0 --work 600000000 --seconds 45)
+  string(JSON audit GET "${report}" discovery activation)
+  string(JSON policy GET "${audit}" mode)
+  string(JSON decision GET "${report}" discovery temporal frames 0 action)
+  string(JSON attempted GET "${report}" discovery early_attempted)
+  string(JSON spent GET "${report}" improvement_work)
+  set(preview)
+  foreach(key trigger_pass trigger_work trigger_lower trigger_rows trigger_columns fingerprint
+              observed dormant checked rounded violated top_k overlap direct_mean residual_mean spectral_share)
+    string(JSON ${key} GET "${audit}" ${key})
+    list(APPEND preview "${${key}}")
+  endforeach()
+  foreach(key triggered frozen evaluated limited intervention_work intervention_complete
+              activated direct_hits residual_hits)
+    string(JSON ${key} GET "${audit}" ${key})
+  endforeach()
+  math(EXPR charged "${trigger_work}+${intervention_work}")
+  if(NOT policy STREQUAL mode OR NOT decision STREQUAL action OR NOT triggered OR NOT frozen
+     OR NOT evaluated OR limited OR NOT trigger_pass EQUAL 6 OR NOT trigger_lower EQUAL 61
+     OR NOT observed OR NOT dormant OR NOT top_k OR top_k GREATER dormant OR overlap GREATER top_k
+     OR direct_hits GREATER activated OR residual_hits GREATER activated OR charged GREATER spent
+     OR (mode STREQUAL "integer" AND NOT attempted) OR (NOT mode STREQUAL "integer" AND attempted))
+    message(FATAL_ERROR "Unexpected ${mode} activation or charges\n${report}")
+  endif()
+  if(mode STREQUAL "none")
+    set(baseline_preview "${preview}")
+    if(intervention_work OR NOT intervention_complete)
+      message(FATAL_ERROR "Unexpected charge for no intervention\n${audit}")
+    endif()
+  elseif(NOT preview STREQUAL baseline_preview OR NOT intervention_work)
+    message(FATAL_ERROR "Activation preview changed or intervention uncharged\n${audit}")
+  endif()
+  call(0 verify --source ${dir}/source.pb --proof ${dir}/proof.txt)
+endforeach()
+
+# The one-node root test leaves this box open. Later pricing still
+# reaches 62, with no final branch search or root proof credit.
+call(3 certify --resume relaxed --out integral --root-integral
+  --branch-percent 0 --work 600000000 --seconds 45)
+foreach(key root_attempted root_proved root_pass root_target root_nodes root_pivots root_work branch_work)
+  string(JSON ${key} GET "${report}" discovery ${key})
+endforeach()
+if(NOT root_attempted OR root_proved OR NOT root_pass EQUAL 6 OR NOT root_target EQUAL 61
+   OR NOT root_nodes EQUAL 1 OR NOT root_pivots OR NOT root_work OR branch_work)
+  message(FATAL_ERROR "Unexpected integral root report\n${report}")
+endif()
+call(0 verify --source integral/source.pb --proof integral/proof.txt)
+call(2 certify --resume relaxed --out bad --activation unknown)
+call(2 certify --resume relaxed --out bad --activation none --activation same)
+call(2 certify --resume relaxed --out bad --activation frozen --guards)
+call(2 certify --resume relaxed --out bad --activation integer --early-challenger)
+call(2 certify --resume relaxed --out bad --activation refit --probe observe)
+call(2 certify --resume relaxed --out bad --activation none --branch-percent 100)
+call(2 certify --resume relaxed --out bad --activation same --root-integral)
+call(2 certify --resume relaxed --out bad --root-integral --root-integral)
+call(2 certify --resume relaxed --out bad --root-integral --probe temporal)
+call(2 certify --resume relaxed --out bad --root-integral --branch-percent 100)
+call(2 verify --certificate relaxed --activation frozen)
+call(2 verify --certificate relaxed --root-integral)
+
 set(expected_version 6)
-# All three profiling modes must account for the entire compact search.
-# The checker receives only source and proof, including after reuse.
-foreach(mode measure siblings both)
+# Depth bins count live solves. A paired shadow fit consumes pivots and
+# work on the same box but cannot contribute another node to the proof.
+foreach(mode measure siblings both paired)
   set(dir basis-${mode})
+  set(prefix_mode standard)
+  if(mode STREQUAL "siblings")
+    set(prefix_mode large)
+  elseif(mode STREQUAL "paired")
+    set(prefix_mode compact)
+  endif()
   call(3 certify --source star.pb --out ${dir} --basis-reuse ${mode}
-    --branch-bank compact --work 300000000 --seconds 45)
-  foreach(key basis_reuse branch_compact branch_pivots sibling_restores sibling_work growth_work)
+    --prefix ${prefix_mode} --branch-bank compact --work 300000000 --seconds 45)
+  foreach(key basis_reuse branch_compact branch_pivots sibling_restores sibling_work growth_work
+              prefix checkpoint_write_work checkpoint_open checkpoint_repeats checkpoint_savings
+              paired_attempts paired_completed paired_restored paired_equal paired_shadow_pivots
+              paired_shadow_work paired_previous_work paired_parent_work)
     string(JSON ${key} GET "${report}" discovery ${key})
   endforeach()
   string(JSON profile GET "${report}" discovery depth_profile)
   string(JSON bins LENGTH "${profile}")
-  set(total 0)
+  set(total ${paired_shadow_pivots})
   foreach(i RANGE 0 7)
     string(JSON pivots GET "${profile}" ${i} pivots)
     math(EXPR total "${total}+${pivots}")
   endforeach()
   if(NOT basis_reuse STREQUAL mode OR NOT branch_compact OR NOT bins EQUAL 8 OR NOT total
-     OR NOT total EQUAL branch_pivots
+     OR NOT total EQUAL branch_pivots OR NOT prefix STREQUAL prefix_mode
+     OR NOT checkpoint_write_work OR checkpoint_open
      OR (mode STREQUAL "measure" AND (sibling_work OR sibling_restores))
      OR (NOT mode STREQUAL "measure" AND (NOT sibling_work OR NOT sibling_restores))
      OR (mode STREQUAL "both" AND NOT growth_work)
      OR (NOT mode STREQUAL "both" AND growth_work))
     message(FATAL_ERROR "Unexpected ${mode} profile or charges\n${report}")
   endif()
+  if(mode STREQUAL "paired")
+    if(NOT paired_equal OR paired_equal GREATER paired_restored OR paired_restored GREATER paired_completed
+       OR paired_completed GREATER paired_attempts OR NOT paired_parent_work OR NOT paired_previous_work
+       OR paired_previous_work GREATER paired_shadow_work OR NOT paired_shadow_pivots
+       OR NOT checkpoint_repeats OR NOT checkpoint_savings)
+      message(FATAL_ERROR "Incomplete paired comparison or compact prefix\n${report}")
+    endif()
+  elseif(paired_attempts OR paired_shadow_work OR paired_shadow_pivots OR checkpoint_savings)
+    message(FATAL_ERROR "Unexpected diagnostic work or compression in ${mode}")
+  endif()
   call(0 verify --source ${dir}/source.pb --proof ${dir}/proof.txt)
 endforeach()
+call(2 certify --source star.pb --out bad --prefix unknown)
+call(2 certify --source star.pb --out bad --prefix standard --prefix large)
+call(2 certify --source star.pb --out bad --prefix compact --branch-percent 0)
+call(2 certify --source star.pb --out bad --basis-reuse paired --branch-percent 0)
+call(2 verify --certificate compact --prefix compact)
 call(2 certify --source star.pb --out bad --basis-reuse unknown)
 call(2 certify --source star.pb --out bad --basis-reuse measure --basis-reuse siblings)
 call(2 certify --source star.pb --out bad --basis-reuse siblings --branch-percent 0)
