@@ -308,10 +308,10 @@ bool save_discovery(const char* path, const claim& old, const wide_recipe& rows,
   return publish(path, bytes, work, err);
 }
 
-bool load_discovery(const char* path, const claim& old, topology_bound_input input,
+static bool read_discovery(const char* path, const claim& old, topology_bound_input input,
                     const topology_structure_bank& structure, const topology_weighted_bank& weights,
                     discovery_state& out, memory_budget& memory, topology_bound_meter& work,
-                    error& err, const char* retain_path, bool keep_rounded_basis) noexcept {
+                    error& err, const char* retain_path, bool keep_rounded_basis, wide_recipe* menu) noexcept {
   buffer<uint8_t> bytes{memory, true};
   if (!read_file(path, bytes, work, err))
     return false;
@@ -450,6 +450,12 @@ bool load_discovery(const char* path, const claim& old, topology_bound_input inp
   if (!retain_path)
     bytes = buffer<uint8_t>{memory, true};
 
+  if (menu) {
+    if (!work.take(0)) return false;
+    *menu = static_cast<wide_recipe&&>(r);
+    return true;
+  }
+
   // End of decoding. Neither the file checksum nor the bank pin supplies
   // evidence. Reconstruct every primitive and every cut from verified inputs.
   auto& bank = s.bank;
@@ -488,6 +494,22 @@ bool load_discovery(const char* path, const claim& old, topology_bound_input inp
   }
   out = static_cast<discovery_state&&>(s);
   return true;
+}
+
+bool read_discovery_menu(const char* path, const claim& old, topology_bound_input input,
+                         const topology_structure_bank& structure, const topology_weighted_bank& weights,
+                         wide_recipe& menu, memory_budget& memory, topology_bound_meter& work,
+                         error& err) noexcept {
+  discovery_state empty{memory};
+  return read_discovery(path, old, input, structure, weights, empty, memory, work, err, nullptr, false, &menu);
+}
+
+bool load_discovery(const char* path, const claim& old, topology_bound_input input,
+                    const topology_structure_bank& structure, const topology_weighted_bank& weights,
+                    discovery_state& out, memory_budget& memory, topology_bound_meter& work,
+                    error& err, const char* retain_path, bool keep_rounded_basis) noexcept {
+  return read_discovery(path, old, input, structure, weights, out, memory, work, err,
+                        retain_path, keep_rounded_basis, nullptr);
 }
 
 } // namespace matsen::larch3::topology_receipt_detail

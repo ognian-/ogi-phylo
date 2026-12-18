@@ -62,8 +62,18 @@ bool exchange_growth(topology_bound_input, const double* prices, size_t columns,
 // Extend or substitute one site in each checked projection, then keep
 // refining the partition even across a losing edit. The optional target
 // has one excess per original site. Its prices affect nomination only.
+struct width_report;
+constexpr bool mutation_probe(size_t width, size_t start, size_t parent, size_t trial,
+                              uint64_t pass, bool staggered) noexcept {
+  if (width == start + 1 || width == 32) return true;
+  if (!staggered || width < 24) return width % 8 == 0;
+  // Rotate one late intermediate census across adjacent parents and
+  // rounds. Avoid spending this slot twice at the mandatory first edit.
+  const size_t first = start < 26 ? 27 : start + 2;
+  return first < 32 && width == first + (parent + trial + pass) % (32 - first);
+}
 bool mutate_operands(topology_bound_input, const double* prices, const uint32_t* target,
                      const wide_recipe& parents, uint64_t pass, size_t limit, memory_budget&,
                      topology_bound_meter&, wide_recipe& candidates, uint64_t& mutations,
-                     error&) noexcept;
+                     error&, width_report* = nullptr) noexcept;
 } // namespace matsen::larch3::topology_receipt_detail

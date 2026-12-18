@@ -304,6 +304,8 @@ src/topology_certify_network_catalog.hpp	src/topology_certify_network_catalog.hp
 src/topology_certify_network_decision.cpp	src/topology_certify_network_decision.cpp
 src/topology_certify_one_spend.cpp	src/topology_certify_one_spend.cpp
 src/topology_certify_one_spend.hpp	src/topology_certify_one_spend.hpp
+src/topology_certify_paid.cpp	src/topology_certify_paid.cpp
+src/topology_certify_paid.hpp	src/topology_certify_paid.hpp
 src/topology_certify_paths.cpp	src/topology_certify_paths.cpp
 src/topology_certify_paths.hpp	src/topology_certify_paths.hpp
 src/topology_certify_pivot.cpp	src/topology_certify_pivot.cpp
@@ -332,6 +334,7 @@ src/topology_certify_retention.cpp	src/topology_certify_retention.cpp
 src/topology_certify_retention.hpp	src/topology_certify_retention.hpp
 src/topology_certify_rotate.cpp	src/topology_certify_rotate.cpp
 src/topology_certify_rotate.hpp	src/topology_certify_rotate.hpp
+src/topology_certify_rotate_growth.hpp	src/topology_certify_rotate_growth.hpp
 src/topology_certify_round.cpp	src/topology_certify_round.cpp
 src/topology_certify_round.hpp	src/topology_certify_round.hpp
 src/topology_certify_shape_prices.cpp	src/topology_certify_shape_prices.cpp
@@ -431,6 +434,7 @@ tests/topology_certify/multiblock.cpp	tests/topology_certify/multiblock.cpp
 tests/topology_certify/near_floor.cpp	tests/topology_certify/near_floor.cpp
 tests/topology_certify/network.cpp	tests/topology_certify/network.cpp
 tests/topology_certify/one_spend.cpp	tests/topology_certify/one_spend.cpp
+tests/topology_certify/paid.cpp	tests/topology_certify/paid.cpp
 tests/topology_certify/pivot.cpp	tests/topology_certify/pivot.cpp
 tests/topology_certify/production_activation.cpp	tests/topology_certify/production_activation.cpp
 tests/topology_certify/production_attribution.cpp	tests/topology_certify/production_attribution.cpp

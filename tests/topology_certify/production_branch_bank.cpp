@@ -137,6 +137,47 @@ void triangles() {
   CHECK(stats.repairs && report.growth_restores && report.growth_work && !report.growth_fallbacks);
   replay();
   report.reuse_growth = report.profile_basis = false;
+  // Every admission rule sees the same first integer conflict. The
+  // unused triangle has three violated rows and only three columns, so
+  // the diverse batch stops after two rows cover every coordinate.
+  for (auto mode : split_comparison::modes) {
+    branch_fixed_audit audit{};
+    stats.fixed = &audit;
+    report.admission = mode;
+    report.revalidate = true;
+    run();
+    replay();
+    const auto& trace = audit.repairs;
+    CHECK(report.admission == mode && trace.recorded && trace.recorded == stats.repairs);
+    CHECK(trace.events[0].violations == 3 && trace.events[0].first_hit == 2);
+    CHECK(trace.events[0].admitted ==
+          (mode == admission_policy::all ? 3 : mode == admission_policy::diverse ? 2 : 1));
+    CHECK((trace.selection_work > 0) ==
+          (mode == admission_policy::light || mode == admission_policy::diverse));
+    CHECK(trace.selection_work + audit.separation_work <= report.work);
+    CHECK(trace.admitted == stats.rows - audit.initial_rows);
+    uint64_t active = audit.initial_rows;
+    for (size_t j = 0; j < trace.recorded; ++j) {
+      const auto& e = trace.events[j];
+      CHECK(e.active == active && e.admitted && e.admitted <= e.violations);
+      active += e.admitted;
+    }
+    // At a larger budget a point is publishable only after checking
+    // even the omitted hits left behind by a previous selective repair.
+    stats.fixed = nullptr;
+    run(10);
+    CHECK(report.survived && !report.proved && stats.repairs);
+    for (const auto& r : bank.rows) {
+      __int128_t sum{};
+      for (size_t j = 0; j < r.count; ++j) {
+        const auto a = bank.coefficients[r.first + j];
+        sum += __int128_t(a.value) * report.survivor[a.column];
+      }
+      CHECK(sum >= r.rhs);
+    }
+  }
+  report.admission = admission_policy::all;
+  report.revalidate = false;
   report.save_checkpoint = true;
   run();
   CHECK(stats.repairs && stats.violated && !report.survived);
@@ -219,6 +260,26 @@ void triangles() {
   CHECK(append_hybrid_cut(bank, rows.inputs.data(), 3, 2, memory, work, err));
   rows.selection.clear();
   for (size_t i = 4; i <= 6; ++i) CHECK(rows.selection.push({i, {1, 2}}, err));
+  // The cut and all its unpaid parents are violated together. Light
+  // admits the three needed shape rows one at a time. Diverse later
+  // selects the cut and must include its remaining unpaid parent.
+  constexpr admission_policy ranked[]{admission_policy::light, admission_policy::diverse};
+  for (auto mode : ranked) {
+    branch_fixed_audit audit{};
+    stats.fixed = &audit;
+    report.admission = mode;
+    report.save_checkpoint = false;
+    run();
+    replay();
+    CHECK(audit.repairs.recorded && audit.repairs.events[0].violations == 5);
+    CHECK(audit.repairs.events[0].admitted == (mode == admission_policy::light ? 1 : 2));
+    CHECK(audit.repairs.selection_work > 0);
+    CHECK(stats.dependencies == (mode == admission_policy::light ? 0 : 1));
+    CHECK(stats.rows == 3 + audit.repairs.admitted + stats.dependencies);
+  }
+  stats.fixed = nullptr;
+  report.admission = admission_policy::all;
+  report.save_checkpoint = true;
   CHECK(rows.selection.push({7, {1, 1}}, err));
   report.seed = &carry; // A stale basis must not be used.
   run();
@@ -335,6 +396,23 @@ void repaired_prefix() {
     CHECK(active == audit.repairs.active_sum && hits == audit.repairs.first_sum);
     CHECK(audit.repairs.mapping_work && audit.repairs.mapping_work <= report.work);
   }
+  for (auto mode : split_comparison::modes) {
+    report.admission = mode;
+    report.trial_limit = 512;
+    stats.fixed = nullptr;
+    run();
+    CHECK(report.proved && report.revalidated_leaves && stats.repairs);
+    CHECK(report.experiments.trial_work <= report.trial_limit);
+    const auto complete = report.work, limit = report.work_limit;
+    for (uint64_t cap = 1; cap < complete; cap += 1 + complete / 80) {
+      report.work_limit = cap;
+      run();
+      CHECK(report.limited || report.proved);
+      CHECK(report.experiments.trial_work <= report.trial_limit);
+    }
+    report.work_limit = limit;
+  }
+  report.admission = admission_policy::all;
   stats.fixed = nullptr;
   report.strong = false;
   report.trial_limit = UINT64_MAX;

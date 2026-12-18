@@ -151,13 +151,19 @@ struct subset {
     return true;
   }
 
-  // Test omitted integer inequalities, including signed occurrences.
+  struct violation {
+    size_t index{}, rows{}, terms{};
+  };
+
+  // Always test every omitted inequality, including signed occurrences.
+  // Ranking is advisory and runs only on exact integer violations.
   bool separate(const buffer<uint32_t>& point, uint64_t& added, uint8_t* old_mask = nullptr,
-                uint64_t* first_hit = nullptr) noexcept {
+                uint64_t* first_hit = nullptr, admission_policy mode = admission_policy::all,
+                buffer<violation>* offers = nullptr) noexcept {
     if (point.size() != full.columns)
       return fail(err, errc::malformed, point.size(), "incomplete split subset point");
     if (!work.take(map.size())) return false;
-    uint64_t tested{};
+    uint64_t tested{}, found{};
     for (size_t i = 0; i < map.size(); ++i) {
       if (map[i]) {
         if (old_mask) old_mask[i / 8] |= uint8_t(1u << (i % 8));
@@ -174,58 +180,137 @@ struct subset {
       }
       if (sum < r.rhs) {
         if (first_hit && !*first_hit) *first_hit = tested;
-        map[i] = 1;
-        ++added;
+        if (mode == admission_policy::all || (mode == admission_policy::first && !found)) map[i] = 1;
+        if (offers && !push(*offers, violation{i})) return false;
+        ++found;
+      }
+    }
+    added += found;
+    return true;
+  }
+
+  // Use the same edges to count prerequisites and to build the actual
+  // compact bank. A cut can reach a virtual projection via a primitive.
+  template<class Mark>
+  bool dependencies(size_t i, Mark mark) noexcept {
+    if (i >= n) {
+      const auto& c = recipe.cuts[i - n];
+      if (c.divisor < 2 || !c.count || c.first > recipe.inputs.size() ||
+          c.count > recipe.inputs.size() - c.first)
+        return fail(err, errc::malformed, i, "invalid split subset cut");
+      if (!work.take(c.count)) return false;
+      for (size_t j = 0; j < c.count; ++j) {
+        const auto term = recipe.inputs[c.first + j];
+        if (term.row >= n || !term.multiplier || term.multiplier >= c.divisor)
+          return fail(err, errc::malformed, i, "invalid split subset cut operand");
+        if (!mark(term.row)) return false;
+      }
+      return true;
+    }
+    const auto& p = recipe.primitives[i];
+    if (p.kind > hybrid_kind::paths || p.first > recipe.labels.size() ||
+        p.count > recipe.labels.size() - p.first)
+      return fail(err, errc::malformed, i, "invalid split subset labels");
+    if (p.kind != hybrid_kind::cycle && p.kind != hybrid_kind::triple) return true;
+    if (!work.take(p.count)) return false;
+    for (size_t j = 0; j < p.count; ++j) {
+      const auto label = recipe.labels[p.first + j];
+      const uint64_t keys[]{label.block, label.tip};
+      for (auto k : keys) {
+        if (k < weights) continue;
+        const auto ref = k - weights;
+        if (ref >= i || !is_projection(recipe.primitives[ref].kind))
+          return fail(err, errc::malformed, i, "invalid split subset projection");
+        if (!mark(ref)) return false;
       }
     }
     return true;
   }
 
-  // A cut only references primitives. A virtual operand only references
-  // an earlier projection. One backwards traversal closes both kinds.
   bool close(uint64_t& added) noexcept {
     const auto mark = [&](size_t i) noexcept {
       if (!map[i]) {
         map[i] = 1;
         ++added;
       }
+      return true;
     };
     if (!work.take(map.size())) return false;
-    for (size_t end = map.size(); end; --end) {
-      const auto i = end - 1;
-      if (!map[i]) continue;
-      if (i >= n) {
-        const auto& c = recipe.cuts[i - n];
-        if (c.divisor < 2 || !c.count || c.first > recipe.inputs.size() ||
-            c.count > recipe.inputs.size() - c.first)
-          return fail(err, errc::malformed, i, "invalid split subset cut");
-        if (!work.take(c.count)) return false;
-        for (size_t j = 0; j < c.count; ++j) {
-          const auto term = recipe.inputs[c.first + j];
-          if (term.row >= n || !term.multiplier || term.multiplier >= c.divisor)
-            return fail(err, errc::malformed, i, "invalid split subset cut operand");
-          mark(term.row);
-        }
-        continue;
+    for (size_t end = map.size(); end; --end)
+      if (map[end - 1] && !dependencies(end - 1, mark)) return false;
+    return true;
+  }
+
+  // Compare incremental closures relative to the same pre-repair map.
+  // Stamp each reachable row once per offer, including shared operands.
+  bool choose(buffer<violation>& offers, bool diverse, uint64_t& admitted) noexcept {
+    buffer<size_t> seen{memory, true}, pending{memory, true}, columns{memory, true};
+    if (!work.take(map.size()) || !seen.resize(map.size(), err)) return false;
+    const auto cheaper = [](const violation& a, const violation& b) noexcept {
+      if (a.rows != b.rows) return a.rows < b.rows;
+      if (a.terms != b.terms) return a.terms < b.terms;
+      return a.index < b.index;
+    };
+    auto* best = &offers[0];
+    for (auto& offer : offers) {
+      pending.clear();
+      const auto mark = [&](size_t i) noexcept {
+        if (map[i] || seen[i] == offer.index + 1) return true;
+        seen[i] = offer.index + 1;
+        return push(pending, i);
+      };
+      if (!mark(offer.index)) return false;
+      for (size_t j = 0; j < pending.size(); ++j) {
+        const auto i = pending[j];
+        if (!work.take() || !dependencies(i, mark)) return false;
+        if (__builtin_add_overflow(offer.terms, full.rows[i].count, &offer.terms))
+          return fail(err, errc::overflow, i, "compact admission cost overflow");
       }
-      const auto& p = recipe.primitives[i];
-      if (p.kind > hybrid_kind::paths || p.first > recipe.labels.size() ||
-          p.count > recipe.labels.size() - p.first)
-        return fail(err, errc::malformed, i, "invalid split subset labels");
-      if (p.kind != hybrid_kind::cycle && p.kind != hybrid_kind::triple) continue;
-      if (!work.take(p.count)) return false;
-      for (size_t j = 0; j < p.count; ++j) {
-        const auto label = recipe.labels[p.first + j];
-        const uint64_t keys[]{label.block, label.tip};
-        for (auto k : keys) {
-          if (k < weights) continue;
-          const auto ref = k - weights;
-          if (ref >= i || !is_projection(recipe.primitives[ref].kind))
-            return fail(err, errc::malformed, i, "invalid split subset projection");
-          mark(ref);
+      offer.rows = pending.size();
+      if (cheaper(offer, *best)) best = &offer;
+    }
+    // The lightest hit is mandatory. Up to three additional rows can
+    // cover new coordinates per unit of sparse closure size. Cost is
+    // measured against the original mask throughout this batch.
+    size_t chosen[4]{best->index};
+    admitted = 1;
+    if (diverse && offers.size() > 1) {
+      if (!work.take(full.columns) || !columns.resize(full.columns, err)) return false;
+      size_t stamp{};
+      while (admitted < 4 && admitted < offers.size()) {
+        const auto& covered = full.rows[chosen[admitted - 1]];
+        if (!work.take(covered.count)) return false;
+        for (size_t j = 0; j < covered.count; ++j)
+          columns[full.coefficients[covered.first + j].column] = SIZE_MAX;
+        size_t most{}, cost{};
+        for (auto& offer : offers) {
+          const auto& row = full.rows[offer.index];
+          if (!work.take(1 + row.count)) return false;
+          ++stamp;
+          size_t fresh{};
+          for (size_t j = 0; j < row.count; ++j) {
+            auto& tag = columns[full.coefficients[row.first + j].column];
+            if (tag != SIZE_MAX && tag != stamp) {
+              tag = stamp;
+              ++fresh;
+            }
+          }
+          if (!fresh) continue;
+          size_t size{};
+          if (__builtin_add_overflow(offer.rows, offer.terms, &size))
+            return fail(err, errc::overflow, offer.index, "compact admission cost overflow");
+          const auto a = __uint128_t(fresh) * cost, b = __uint128_t(most) * size;
+          if (!most || a > b || (a == b && cheaper(offer, *best))) {
+            most = fresh;
+            cost = size;
+            best = &offer;
+          }
         }
+        if (!most) break;
+        chosen[admitted++] = best->index;
       }
     }
+    for (size_t i = 0; i < admitted; ++i) map[chosen[i]] = 1;
     return true;
   }
 
@@ -494,6 +579,10 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
   const auto bytes = report.checkpoint_limit;
   const auto dictionary = report.prefix_compact, paired = report.paired_basis;
   const bool strong = report.strong;
+  const auto admission = report.admission;
+  if (admission > admission_policy::diverse)
+    return fail(err, errc::malformed, 0, "invalid split admission policy");
+  const bool rank = admission == admission_policy::light || admission == admission_policy::diverse;
   const auto trial_limit = report.trial_limit;
   const bool root_only = report.root_only, resolve = report.resolve_children;
   const auto save = report.save_checkpoint;
@@ -677,7 +766,6 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       // branch_hybrid checked all retained rows. Recheck every omitted
       // row before exposing a point to the full-bank pricing machinery.
       report.survived = false;
-      const auto before = stats.violated;
       buffer<uint8_t> matrix{memory, true};
       const bool prefix_mask = revalidate && !report.checkpoint.empty();
       const bool project_basis = growth && !basis.carry.active.empty();
@@ -695,32 +783,45 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
         }
       }
       const auto began = local.used;
-      uint64_t first_hit{};
-      const bool complete = s.separate(report.survivor, stats.violated,
-                                       matrix.empty() ? nullptr : matrix.data(), &first_hit);
+      buffer<subset::violation> offers{memory, true};
+      uint64_t first_hit{}, violations{};
+      const bool complete = s.separate(report.survivor, violations,
+                                       matrix.empty() ? nullptr : matrix.data(), &first_hit,
+                                       admission, rank ? &offers : nullptr);
       if (fixed) fixed->separation_work += local.used - began;
       if (!complete) return false;
-      if (fixed) ++fixed->separated;
-      if (stats.violated == before) {
+      if (!violations) {
+        if (fixed) ++fixed->separated;
         report.survived = true;
         return true;
       }
-      // Restore every violation permanently in this attempt. Each retry
-      // strictly grows the relaxation, and all LP/node leases are shared.
+      uint64_t admitted = admission == admission_policy::first ? 1 : violations;
+      if (rank) {
+        const auto begin = local.used;
+        const bool ok = s.choose(offers, admission == admission_policy::diverse, admitted);
+        if (fixed) fixed->repairs.selection_work += local.used - begin;
+        if (!ok) return false;
+      }
+      // Permanently admit at least one exact violation, so every retry
+      // tightens the relaxation. All LP/node leases are shared.
       // Reusing a prior exclusion requires the same box and premises.
+      stats.violated += violations;
       ++stats.repairs;
       if (fixed) {
+        ++fixed->separated;
         // This call starts with no prefix and only adds constraints. A
         // rejected assignment violates a row that every later candidate
         // must satisfy. Hence each completed rejection is distinct, even
         // after the optional cross-arm identity sample fills up.
         const auto slot = fixed->excluded++;
         auto& trace = fixed->repairs;
+        trace.admitted += admitted;
         trace.active_sum += stats.rows;
         trace.first_sum += first_hit;
         if (trace.recorded < trace.capacity)
-          trace.events[trace.recorded++] = {stats.rows, first_hit, stats.violated - before,
-              local.used - start, report.experiments.trial_work, report.leaves, report.reused_leaves};
+          trace.events[trace.recorded++] = {stats.rows, first_hit, violations,
+              local.used - start, report.experiments.trial_work, report.leaves, report.reused_leaves,
+              admitted};
         if (slot < fixed->sample_limit) {
           const auto bytes = report.survivor.size() * sizeof(uint32_t);
           if (!local.take(bytes)) return false;
@@ -782,6 +883,7 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
   report.reuse_basis = sibling;
   report.paired_basis = paired;
   report.strong = strong;
+  report.admission = admission;
   report.trial_limit = trial_limit;
   report.root_only = root_only;
   report.resolve_children = resolve;

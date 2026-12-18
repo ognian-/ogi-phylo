@@ -201,6 +201,7 @@ add_library(larch3_runtime STATIC
   src/larch3_topology_certify_response.cpp
   src/topology_certify_plan.cpp
   src/topology_certify_hybrid.cpp
+  src/topology_certify_paid.cpp
   src/topology_certify_wide.cpp
   src/topology_certify_recover.cpp
   src/topology_certify_wedge.cpp

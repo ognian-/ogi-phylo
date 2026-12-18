@@ -159,6 +159,13 @@ void controls() {
     NC_CHECK(audit.work<kept.work);
     NC_CHECK(measure_clades(cover,5,scores,0,0,0,{},audit,issue,true,true));
     NC_CHECK(audit.different[0]==14 && audit.different[4]==14 && audit.different[1]==29);
+    // At nomination time all four families still count. Repeating the
+    // first input must not make any of its four private rules shared.
+    NC_CHECK(measure_clades(cover,5,scores,0,0,0,{},audit,issue,true,true,true));
+    NC_CHECK(audit.private_partitions[0]==4 && audit.private_partitions[4]==4);
+    NC_CHECK(audit.private_partitions[1]==0 && audit.private_partitions[2]==2 &&
+             audit.private_partitions[3]==2);
+    NC_CHECK(!measure_clades(cover,5,scores,0,0,4,{},audit,issue,true,true,true));
     for (const auto& file : paths) NC_CHECK(!unlink(file));
   }
   const auto x = example(false, true), y = example(true, false), both = example(true, true);

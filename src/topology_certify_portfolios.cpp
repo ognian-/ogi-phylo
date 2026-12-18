@@ -1,6 +1,8 @@
 #include "topology_certify_portfolios.hpp"
 #include "topology_certify_bridge.hpp"
 #include "topology_certify_counter.hpp"
+#include "topology_certify_block_count.hpp"
+#include "topology_certify_rotate_growth.hpp"
 
 namespace matsen::larch3::topology_receipt_detail {
 namespace {
@@ -326,6 +328,183 @@ struct complement_menu {
   }
 };
 
+
+// An exploratory quota of 32 disjoint pairs, independent of the existing
+// pair and triple allowances. Seed one piece with three contacted sites.
+// Complete it with improving refinements drawn from the surrounding
+// structure blocks, then offer the unused coordinates as its partner.
+// Both halves are repriced from the original observations.
+struct portable_menu {
+  using wide = complement_menu::wide;
+  static constexpr auto scale = complement_menu::scale;
+  static constexpr size_t quota = 32;
+  topology_bound_input input;
+  const topology_structure_bank& structure;
+  const wide_recipe& menu;
+  complement_menu& covers;
+  memory_budget& memory;
+  topology_bound_meter& work;
+  error& err;
+  struct piece {
+    topology_projected_block block{};
+    uint64_t excess{};
+    wide gap[complement_menu::width]{};
+  };
+  struct partition { piece a{}, b{}; wide score{}, total{}; };
+  topology_weighted_bank basis{memory};
+  buffer<size_t> owner{memory, true}, seeds{memory, true};
+  buffer<partition> best{memory, true};
+  portable_growth growth{input, memory, work, err};
+  uint64_t tested{}, offered{}, widest{}, violated{};
+
+  bool assess(piece& p) noexcept {
+    auto& b = p.block;
+    ++tested;
+    if (!work.take(b.count * (b.count + covers.count + 1))) return false;
+    uint64_t base{};
+    for (size_t j = 0; j < b.count; ++j) {
+      const auto s = b.sites[j];
+      base += basis.singleton[s - 1];
+      size_t k = j;
+      while (k && b.sites[k - 1] > s) {
+        b.sites[k] = b.sites[k - 1];
+        --k;
+      }
+      b.sites[k] = s;
+    }
+    topology_counted_block computed{memory};
+    uint64_t metric{};
+    if (!count_topology_block(input, b.sites, b.count, memory, work, computed, err) ||
+        !topology_structure_detail::metric_floor(computed, b.count, memory, work, metric, err))
+      return false;
+    const auto floor = metric > computed.lower ? metric : computed.lower;
+    p.excess = floor > base ? floor - base : 0;
+    for (size_t k = 0; k < covers.count; ++k) {
+      auto gap = wide(p.excess) * scale;
+      for (size_t j = 0; j < b.count; ++j)
+        gap -= covers.samples[k * input.sites + b.sites[j] - 1];
+      p.gap[k] = gap;
+    }
+    return true;
+  }
+
+  bool propose(size_t pos) noexcept {
+    uint64_t pool[32]{};
+    size_t n{};
+    const auto add = [&](uint64_t id) noexcept {
+      for (size_t j = 0; j < n; ++j) if (pool[j] == id) return;
+      if (n < 32) pool[n++] = id;
+    };
+    const auto triple = [&](size_t i) noexcept {
+      const auto& p = menu.primitives[seeds[i]];
+      for (size_t k = 0; k < 3; ++k) add(menu.labels[p.first + p.index + k].block);
+    };
+    if (!work.take(3 * 32)) return false;
+    triple(pos);
+    if (n != 3) return fail(err, errc::invalid_graph, pos, "invalid contact anchor");
+    for (size_t k = 0; k < 3; ++k) {
+      const auto b = owner[pool[k] - 1];
+      if (!b) continue;
+      const auto& group = structure.blocks[b - 1].block;
+      if (!work.take(32 * group.count)) return false;
+      for (size_t j = 0; j < group.count; ++j) add(group.sites[j]);
+    }
+    // Unassigned sites cannot supply an owner. Include other contact
+    // triples until both sides of the partition can have width four.
+    for (size_t k = 1; n < 12 && k < seeds.size() && k <= 8; ++k) {
+      if (!work.take(3 * 32)) return false;
+      triple((pos + k) % seeds.size());
+    }
+    if (n < 8) return true;
+    partition p{};
+    wide high{};
+    const auto cost = [&](size_t id) noexcept {
+      return double(basis.singleton[id - 1]) + double(covers.samples[id - 1]) / scale;
+    };
+    const auto visit = [&](const topology_projected_block& b, size_t classes) noexcept {
+      if (!work.take(b.count * (1 + covers.count))) return false;
+      wide low{};
+      for (size_t k = 0; k < covers.count; ++k) {
+        wide gap = wide(classes - 1) * scale;
+        for (size_t j = 0; j < b.count; ++j) {
+          const auto id = b.sites[j] - 1;
+          gap -= wide(basis.singleton[id]) * scale + covers.samples[k * input.sites + id];
+        }
+        if (!k || gap < low) low = gap;
+      }
+      if (!p.a.block.count || low > high) { high = low; p.a.block = b; }
+      return true;
+    };
+    if (!growth.grow({{pool[0], pool[1], pool[2]}, 3}, pool, n, n - 4, cost, visit) ||
+        !work.take(n * (p.a.block.count + 1))) return false;
+    for (size_t j = 0; j < n; ++j) {
+      bool used{};
+      for (size_t i = 0; i < p.a.block.count; ++i) used |= p.a.block.sites[i] == pool[j];
+      if (!used) p.b.block.sites[p.b.block.count++] = pool[j];
+    }
+    if (!assess(p.a) || !assess(p.b)) return false;
+    if (!p.a.excess && !p.b.excess) return true;
+    if (!work.take(covers.count + (best.size() + 1) * 32)) return false;
+    for (size_t k = 0; k < covers.count; ++k) {
+      const auto gap = p.a.gap[k] + p.b.gap[k];
+      if (!k || gap < p.score) p.score = gap;
+      p.total += gap;
+    }
+    size_t j = best.size();
+    while (j && (best[j - 1].score < p.score ||
+                 (best[j - 1].score == p.score && best[j - 1].total < p.total))) --j;
+    if (j == quota) return true;
+    if (best.size() < quota && !best.push({}, err)) return false;
+    for (size_t i = best.size() - 1; i > j; --i) best[i] = best[i - 1];
+    best[j] = p;
+    return true;
+  }
+
+  bool run(wide_recipe& out) noexcept {
+    if (!initialize_topology_weighted(input, basis, memory, work, err) ||
+        !work.take(input.sites) || !owner.resize(input.sites, err) ||
+        !work.take(structure.blocks.size()) || !work.take(menu.primitives.size()) ||
+        !seeds.reserve(menu.primitives.size(), err) || !best.reserve(quota, err)) return false;
+    for (size_t i = 0; i < structure.blocks.size(); ++i) {
+      const auto& b = structure.blocks[i].block;
+      if (b.count > topology_projected_block::capacity)
+        return fail(err, errc::invalid_graph, i, "invalid contact block width");
+      if (!work.take(b.count)) return false;
+      for (size_t j = 0; j < b.count; ++j) {
+        const auto id = b.sites[j];
+        if (!id || id > input.sites || owner[id - 1])
+          return fail(err, errc::invalid_graph, id, "invalid contact block owner");
+        owner[id - 1] = i + 1;
+      }
+    }
+    for (size_t i = 0; i < menu.primitives.size(); ++i) {
+      const auto& p = menu.primitives[i];
+      if (p.kind == hybrid_kind::shape && p.count == p.index + 3 && !seeds.push(i, err)) return false;
+    }
+    const size_t count = seeds.size() < 128 ? seeds.size() : 128;
+    for (size_t i = 0; i < count; ++i)
+      if (!propose(i * seeds.size() / count)) return false;
+    if (!work.take(2 * quota * 33) || !out.primitives.reserve(2 * quota, err) ||
+        !out.labels.reserve(2 * quota * 32, err)) return false;
+    for (const auto& pair : best) {
+      const piece* parts[]{&pair.a, &pair.b};
+      for (auto p : parts) {
+        if (!p->excess) continue;
+        const auto& b = p->block;
+        const auto first = out.labels.size();
+        if (!out.primitives.push({hybrid_kind::connector, p->excess, first, b.count}, err)) return false;
+        for (size_t j = 0; j < b.count; ++j)
+          if (!out.labels.push({b.sites[j], 1}, err)) return false;
+        ++offered;
+        if (widest < b.count) widest = b.count;
+        bool all = true;
+        for (size_t k = 0; k < covers.count; ++k) all &= p->gap[k] > 0;
+        violated += all;
+      }
+    }
+    return true;
+  }
+};
 bool append_panel(const wide_recipe& src, size_t i, wide_recipe& dst, topology_bound_meter& work, error& err) noexcept {
   auto p = src.primitives[i];
   const auto from = p.first;
@@ -433,7 +612,8 @@ bool extend_portfolio(wide_recipe& dst, const wide_recipe& batch, memory_budget&
     if (!work.take()) return false;
     const auto& src = i < n ? dst : batch;
     auto p = src.primitives[i < n ? i : i - n];
-    if (p.kind != hybrid_kind::incidence && p.kind != hybrid_kind::shape) {
+    if (p.kind != hybrid_kind::incidence && p.kind != hybrid_kind::shape &&
+        p.kind != hybrid_kind::connector) {
       if (i < n) continue;
       return fail(err, errc::invalid_graph, i, "unsupported portfolio primitive");
     }
@@ -482,15 +662,60 @@ bool extend_portfolio(wide_recipe& dst, const wide_recipe& batch, memory_budget&
   return true;
 }
 
+bool direct_incidence(const hybrid_bank& bank, const buffer<double>& prices, const hybrid_bank& proposals,
+                      buffer<uint8_t>& keep, memory_budget& memory, topology_bound_meter& work,
+                      error& err) noexcept {
+  if (bank.columns != proposals.columns || bank.sites != proposals.sites)
+    return fail(err, errc::invalid_graph, proposals.columns, "incidence price layout changed");
+  portfolio_report audit{};
+  complement_menu advice{bank, memory, work, audit, err};
+  if (!advice.prepare(prices)) {
+    if (err.code != errc::none || work.stop != topology_bound_stop::none) return false;
+    return fail(err, errc::invalid_graph, 0, "could not check incidence nomination prices");
+  }
+  const auto n = proposals.rows.size();
+  if (!work.take(n) || !keep.resize(n, err)) return false;
+  using wide = complement_menu::wide;
+  struct score { wide deficit; size_t index; };
+  score top[64]{};
+  size_t used{};
+  for (size_t i = 0; i < n; ++i) {
+    keep[i] = 0;
+    const auto& row = proposals.rows[i];
+    if (!row.count || row.divisor != 1 || row.first > proposals.coefficients.size() ||
+        row.count > proposals.coefficients.size() - row.first)
+      return fail(err, errc::invalid_graph, i, "invalid incidence nomination");
+    if (!work.take(row.count) || !work.take(used + 1)) return false;
+    wide gap = wide(row.rhs) * complement_menu::scale;
+    for (size_t j = 0; j < row.count; ++j) {
+      const auto [column, coefficient] = proposals.coefficients[row.first + j];
+      if (column < bank.sites || column >= bank.columns || coefficient != 1)
+        return fail(err, errc::invalid_graph, i, "invalid incidence nomination cell");
+      gap -= advice.prices[column];
+    }
+    if (used == 64 && gap <= top[63].deficit) continue;
+    size_t pos = used == 64 ? 63 : used++;
+    while (pos && gap > top[pos - 1].deficit) {
+      top[pos] = top[pos - 1];
+      --pos;
+    }
+    top[pos] = {gap, i};
+  }
+  if (!work.take(used)) return false;
+  for (size_t i = 0; i < used; ++i) keep[top[i].index] = 1;
+  return true;
+}
+
 bool portfolio_search::generate(topology_bound_input input, const topology_structure_bank& structure,
                                 const hybrid_bank& bank, const wide_recipe& rows, const buffer<double>& prices,
                                 const buffer<double>& point, uint64_t pass, widen_limits limits,
                                 wide_recipe& out, portfolio_report& stats, topology_bound_meter& work,
                                 error& err, bool bootstrap, const counter_points* hints, bool contacts,
-                                bool mixed, bool complements) noexcept {
+                                bool mixed, bool complements, bool incidence_only) noexcept {
   out = wide_recipe{memory};
   nominees.clear();
-  if (((contacts || mixed) && !hints) || (contacts && mixed) || (complements && !mixed))
+  if (((contacts || mixed) && !hints) || (contacts && mixed) || (complements && !mixed) ||
+      (portable && (!complements || incidence_only)))
     return fail(err, errc::malformed, pass, "invalid projection policy");
   if (prices.size() < input.sites || (!point.empty() && point.size() < input.sites) ||
       (!previous.empty() && previous.size() != input.sites))
@@ -548,6 +773,7 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
   }
   const auto after = work.used;
   stats.incidence_work += after - start;
+  if (incidence_only) return true;
 
   // One independent menu uses the live LP. The second follows a checked
   // integer challenger when available, otherwise the previous fit. This
@@ -675,6 +901,30 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
       if (!work.take(slots)) return false;
       for (const auto& k : nominees) stats.hint_novel += k.hint;
       if (!append_shapes(out, menu, work, err)) return false;
+      if (portable && report.triples && bank.sites == input.sites) {
+        // Keep the entire mixed menu on a resource miss. A separately
+        // metered panel avoids consuming its scan allowance.
+        topology_bound_meter lease{grant((work.limit - work.used) / 8, 1'600'000'000)};
+        lease.cancellation = work.cancellation;
+        lease.deadline_ns = work.deadline_ns;
+        portfolio_report scratch{};
+        error failure{};
+        complement_menu covers{bank, memory, lease, scratch, failure};
+        portable_menu proposal{input, structure, menu, covers, memory, lease, failure};
+        wide_recipe batch{memory};
+        const auto ready = covers.sample(prices) && covers.count && proposal.run(batch);
+        stats.portable_work += lease.used;
+        stats.portable_tested += proposal.tested;
+        stats.portable_limited += !ready;
+        if (!settle(ready || (lease.stop == topology_bound_stop::none && failure.code == errc::none),
+                    lease, failure)) return false;
+        if (ready) {
+          if (!append_shapes(out, batch, work, err)) return false;
+          stats.portable_offered += proposal.offered;
+          stats.portable_violations += proposal.violated;
+          if (stats.portable_width < proposal.widest) stats.portable_width = proposal.widest;
+        }
+      }
     }
     stats.hint_work += work.used - began;
   }
@@ -693,6 +943,7 @@ bool portfolio_search::admitted(const wide_recipe& rows, size_t first, portfolio
     const auto& p = rows.primitives[i];
     auto& a = history[i];
     a = {stats.refits + 1};
+    if (portable && p.kind == hybrid_kind::connector) continue;
     if (p.kind == hybrid_kind::shape) {
       support* slot{};
       if (!support_slot(nominees, rows, p, slot, work, err)) return false;
@@ -725,6 +976,7 @@ bool portfolio_search::observe(const wide_recipe& rows, portfolio_report& stats,
     if (a.first && !a.paid) {
       stats.wide_paid += a.wide;
       stats.shape_paid += rows.primitives[i].kind == hybrid_kind::shape;
+      stats.portable_paid += portable && rows.primitives[i].kind == hybrid_kind::connector;
       stats.hint_paid += a.hint;
       stats.late_paid += a.first < stats.refits;
       a.paid = true;

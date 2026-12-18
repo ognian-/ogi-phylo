@@ -1,6 +1,7 @@
 #include "topology_certify_rotate.hpp"
 #include "topology_certify_block_count.hpp"
 #include "topology_certify_dependencies.hpp"
+#include "topology_certify_rotate_growth.hpp"
 
 #include <ogi/io/text_output.hpp>
 
@@ -101,8 +102,46 @@ struct connectors {
            out.primitives.push({hybrid_kind::connector, floor - base, first, n}, err);
   }
 
+  bool expand(const topology_projected_block& a, const topology_projected_block& b,
+              const size_t* lane, rotation_report* report) noexcept {
+    portable_growth growth{input, memory, work, err};
+    // Both entering coordinates must occur on every chain. Alternate
+    // which block gets priority on a tie. Try a retained pair as a
+    // second seed when there is freedom to cross the partition.
+    for (size_t t = 0; t < 4; ++t) {
+      if (t >= 2 && (a.count < 2 || b.count < 2)) break;
+      if (!work.take(a.count + b.count + 4)) return false;
+      uint64_t choices[2 * width]{};
+      size_t n{};
+      topology_projected_block seed{{a.sites[lane[0]], b.sites[lane[1]]}, 2};
+      for (size_t i = 0; i < 2; ++i) {
+        const auto side = (t + i) % 2;
+        const auto& group = side ? b : a;
+        const auto from = lane[side];
+        if (t >= 2) seed.sites[seed.count++] = group.sites[(from + 1 + (t % 2) * (group.count - 2)) % group.count];
+        for (size_t j = 1; j < group.count; ++j)
+          choices[n++] = group.sites[(from + j) % group.count];
+      }
+      const auto offer = [&](const topology_projected_block& p, size_t) noexcept {
+        if (p.count != 4 && p.count != 8 && p.count != 12 && p.count != 16 &&
+            p.count != 24 && p.count != 32) return true;
+        if (report) ++report->portable_tested;
+        const auto before = out.primitives.size();
+        if (!add(p)) return false;
+        if (report && before != out.primitives.size()) {
+          ++report->portable_offered;
+          if (report->portable_width < p.count) report->portable_width = p.count;
+        }
+        return true;
+      };
+      if (!offer(seed, 0) || !growth.grow(seed, choices, n, width,
+              [&](size_t id) noexcept { return double(basis.singleton[id - 1]); }, offer)) return false;
+    }
+    return true;
+  }
+
   bool make(const topology_structure_bank& original, const topology_structure_bank& fresh,
-            size_t& forward) noexcept {
+            size_t& forward, bool portable, size_t& direct, rotation_report* report = nullptr) noexcept {
     if (!original.available || !fresh.available || original.blocks.size() != fresh.blocks.size() ||
         !out.cuts.empty() || !out.inputs.empty() || !out.selection.empty())
       return fail(err, errc::malformed, 0, "rotation connectors require a fresh menu");
@@ -146,6 +185,13 @@ struct connectors {
           if (!add(drop)) return false;
         }
       }
+    }
+    direct = out.primitives.size();
+    if (portable) {
+      const auto start = work.used;
+      const auto ok = expand(fresh.blocks[index[0]].block, fresh.blocks[index[1]].block, lane, report);
+      if (report) report->portable_work += work.used - start;
+      if (!ok) return false;
     }
     forward = out.primitives.size();
     // The displaced original floors are available for recovery only.
@@ -620,7 +666,7 @@ struct search {
            dst.rows.push(row, local);
   }
 
-  bool returning(const hybrid_bank& portable, size_t forward, probe& p,
+  bool returning(const hybrid_bank& portable, size_t forward, size_t direct, probe& p,
                  topology_bound_meter& meter, error& local) noexcept {
     hybrid_bank compact{memory};
     compact.columns = bank.columns;
@@ -628,6 +674,7 @@ struct search {
     compact.base = bank.base;
     buffer<size_t> seen{memory, true};
     buffer<uint8_t> tight{memory, true};
+    size_t frontier{};
     if (!meter.take(bank.sites) || !seen.resize(bank.sites, local) ||
         !meter.take(forward) || !tight.reserve(forward, local)) return false;
     for (size_t i = 0; i < forward; ++i) {
@@ -653,8 +700,11 @@ struct search {
         }
         if (j == old.count) { known = true; break; }
       }
-      if (!known && (!copy_row(compact, portable, i, meter, local) ||
-                     !tight.push(__builtin_fabs(gap) <= epsilon * r.count, local))) return false;
+      if (known) continue;
+      if (i < direct) ++frontier;
+      else report.portable_violations += gap > epsilon * r.count;
+      if (!copy_row(compact, portable, i, meter, local) ||
+          !tight.push(__builtin_fabs(gap) <= epsilon * r.count, local)) return false;
     }
     report.return_rows += tight.size();
     if (tight.empty()) return true;
@@ -673,6 +723,7 @@ struct search {
     for (const auto& k : out.selected) {
       if (k.row >= tight.size()) continue;
       ++p.paid;
+      report.portable_paid += k.row >= frontier;
       paid_tight |= tight[k.row] != 0;
     }
     p.n = out.packing.numerator;
@@ -760,20 +811,22 @@ struct search {
     bool done{};
     if (!attempt(false, done, [&](topology_bound_meter& meter, error& local) {
           wide_recipe list{memory};
-          size_t forward{};
-          if (!connectors{input, memory, meter, local, list}.make(original, trial, forward))
+          size_t forward{}, direct{};
+          if (!connectors{input, memory, meter, local, list}.make(original, trial, forward,
+                                                                  costs->portable, direct, &report))
             return false;
           p.rows = list.primitives.size();
           if (!p.rows) return true;
           if (!build_hybrid_rows(input, original, costs->weights, list.primitives.data(), p.rows,
                                  list.labels.data(), list.labels.size(), memory, meter, portable, local))
             return false;
-          return returning(portable, forward, p, meter, local);
+          return returning(portable, forward, direct, p, meter, local);
         })) return false;
-    if (!done || !veto || report.rescue_attempts >= 2) return true;
+    if (costs->portable && !done) ++report.portable_limited;
+    if (!done || !veto || report.rescue_attempts >= (costs->portable ? 4u : 2u)) return true;
     // Reserve one exploratory rescue even if no returning improvement
     // was found. Protect the other slot for an actual paid return.
-    if (report.rescue_attempts && !p.gain && !p.tie) return true;
+    if (!costs->portable && report.rescue_attempts && !p.gain && !p.tie) return true;
     ++report.rescue_attempts;
     return attempt(true, done, [&](topology_bound_meter& meter, error& local) {
       return recover(trial, target, mapped, portable, p, meter, local);
@@ -935,10 +988,12 @@ struct search {
 
 bool append_rotation_connectors(topology_bound_input input, const topology_structure_bank& original,
                                 const topology_structure_bank& fresh, wide_recipe& out,
-                                memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
+                                memory_budget& memory, topology_bound_meter& work, error& err,
+                                bool portable) noexcept {
   const auto n = out.primitives.size(), l = out.labels.size();
-  size_t forward{};
-  if (connectors{input, memory, work, err, out}.make(original, fresh, forward)) return true;
+  size_t forward{}, direct{};
+  if (connectors{input, memory, work, err, out}.make(original, fresh, forward, portable, direct))
+    return true;
   error ignored{};
   out.primitives.resize(n, ignored);
   out.labels.resize(l, ignored);
@@ -951,7 +1006,8 @@ bool rotate_structure(topology_bound_input input, const topology_structure_bank&
                       topology_structure_bank& donor, rotation_report& report, error& err,
                       const rotation_costs* costs) noexcept {
   report = {};
-  if (!rotations || &donor == &original || (costs && rotations != 1))
+  if (!rotations || &donor == &original || (costs && (rotations != 1 ||
+      (costs->portable && !costs->directional))))
     return fail(err, errc::malformed, rotations, "invalid rotation request");
   donor = topology_structure_bank{memory};
   return search{input, original, bank, prices, seed, memory, work, report, err, costs}

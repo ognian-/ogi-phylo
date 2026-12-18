@@ -1,0 +1,40 @@
+#pragma once
+
+#include "topology_certify_wide_recipe.hpp"
+
+namespace matsen::larch3::topology_receipt_detail {
+
+struct paid_projection_report {
+  bool attempted{}, opened{}, limited{}, verified{}, promoted{};
+  uint64_t rows{}, payments{}, references{}, supports{}, charts{}, caps{};
+  uint64_t offers{}, accepted{}, rejected{};
+  uint64_t before_n{}, before_d{}, before_lower{}, after_n{}, after_d{}, after_lower{};
+  uint64_t decode_work{}, closure_work{}, chart_work{}, validation_work{}, verify_work{}, work{};
+};
+
+// Width buckets are indexed by width minus 27. Counts overlap with
+// the all-width totals. Kept means admitted by complement separation.
+struct width_report {
+  bool staggered{};
+  uint64_t calls{}, work{}, checked_all{}, offered_all{}, kept_all{};
+  uint64_t checked[6]{}, offered[6]{}, kept[6]{};
+};
+
+struct frame;
+struct claim;
+struct wide_job;
+struct wide_recipe;
+
+bool paid_closure(const wide_recipe&, size_t weights, memory_budget&, topology_bound_meter&,
+                  wide_recipe&, error&) noexcept;
+
+bool price_paid_projections(topology_bound_input, const topology_structure_bank&,
+                            const topology_weighted_bank&, wide_recipe&, memory_budget&,
+                            topology_bound_meter&, paid_projection_report&, hybrid_packing&,
+                            error&) noexcept;
+
+bool paid_before_search(const frame&, const claim&, topology_bound_input, const topology_structure_bank&,
+                        const topology_weighted_bank&, wide_job&, memory_budget&, topology_bound_meter&,
+                        error&) noexcept;
+
+} // namespace matsen::larch3::topology_receipt_detail

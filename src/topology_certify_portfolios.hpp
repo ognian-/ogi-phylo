@@ -10,6 +10,7 @@ struct counter_points;
 // rows precede merge. Payments count distinct admitted primitives ever used
 // in a checked selection, directly or as ingredients of a paid cut.
 struct portfolio_report {
+  uint64_t depth_pool{}, depth_batches{}, depth_empty{}, depth_nomination_work{};
   uint64_t rounds{}, refits{}, incidence_work{}, shape_work{}, parents{}, ingredients{};
   uint64_t groups{}, wide_groups{}, productive_groups{}, extensions{}, glues{}, doubles{}, circuits{};
   uint64_t incidence_offered{}, incidence_added{}, wide_added{}, contrasts{}, fractional_scans{};
@@ -24,14 +25,22 @@ struct portfolio_report {
   uint64_t contact_alternate{}, contact_consensus{}, contact_finalists{}, contact_emitted{}, contact_work{};
   uint64_t mixed_pair_slots{}, mixed_triple_slots{}, mixed_pool{}, mixed_vectors{}, mixed_selected{}, mixed_work{};
   uint64_t mixed_moves{}, mixed_repairs{}, mixed_changed{}, mixed_cover_n{}, mixed_cover_d{};
+  uint64_t portable_tested{}, portable_offered{}, portable_width{}, portable_work{}, portable_limited{};
+  uint64_t portable_violations{}, portable_paid{};
 };
 
-// Append only fresh incidence and shape recipes. Move the destination
+// Append only fresh incidence, shape and connector recipes. Move the destination
 // selection's cut ordinals past the additions. Existing basis keys live
 // outside the recipe and must be adjusted separately by their owner.
 // The caller still has to build and verify every new inequality.
 bool extend_portfolio(wide_recipe& dst, const wide_recipe& batch, memory_budget&,
                       topology_bound_meter&, error&) noexcept;
+
+// Rank new incidence rows by a deficit at a repaired, checked finite-bank
+// cover. Keep at most 64 indices, in input order after breaking score ties
+// in favor of the earlier proposal. The cover confers no proof.
+bool direct_incidence(const hybrid_bank&, const buffer<double>& prices, const hybrid_bank& proposals,
+                      buffer<uint8_t>& keep, memory_budget&, topology_bound_meter&, error&) noexcept;
 
 struct portfolio_search {
   memory_budget& memory;
@@ -44,6 +53,7 @@ struct portfolio_search {
   buffer<double> previous{memory, true};
   buffer<uint32_t> inherited{memory, true};
   size_t inherited_count{};
+  bool portable{};
   // Current pass only. A site/factor vector absent from the ordinary
   // menu is attributable to the extra sweep, independently of tip ranks.
   struct support {
@@ -61,7 +71,7 @@ struct portfolio_search {
                 const buffer<double>& prices, const buffer<double>& point, uint64_t pass, widen_limits,
                 wide_recipe&, portfolio_report&, topology_bound_meter&, error&, bool bootstrap = false,
                 const counter_points* hints = nullptr, bool contacts = false,
-                bool mixed = false, bool complements = false) noexcept;
+                bool mixed = false, bool complements = false, bool incidence_only = false) noexcept;
   bool admitted(const wide_recipe&, size_t first, portfolio_report&, topology_bound_meter&, error&) noexcept;
   bool observe(const wide_recipe&, portfolio_report&, topology_bound_meter&, error&) noexcept;
 };

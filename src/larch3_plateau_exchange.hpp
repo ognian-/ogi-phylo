@@ -43,6 +43,7 @@ struct clade_report {
 // parent set. The root partition counts as a rule, the UA edge does not.
 bool measure_clades(const char* const* paths, size_t count, const uint64_t* totals,
                     size_t anchor, size_t winner, unsigned keep, const exchange_limits&,
-                    clade_report&, error&, bool partitions=false, bool prune=false) noexcept;
+                    clade_report&, error&, bool partitions=false, bool prune=false,
+                    bool families=false) noexcept;
 
 } // namespace matsen::larch3::plateau

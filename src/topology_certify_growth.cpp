@@ -1,4 +1,5 @@
 #include "topology_certify_growth.hpp"
+#include "topology_certify_paid.hpp"
 #include "topology_certify_counter.hpp"
 #include "topology_certify_wide.hpp"
 #include "topology_certify_block_count.hpp"
@@ -334,7 +335,7 @@ bool canonical_projection_classes(topology_bound_input input, memory_budget& mem
 bool mutate_operands(topology_bound_input input, const double* prices, const uint32_t* target,
                      const wide_recipe& parents, uint64_t pass, size_t limit, memory_budget& memory,
                      topology_bound_meter& work, wide_recipe& candidates, uint64_t& mutations,
-                     error& err) noexcept {
+                     error& err, width_report* widths) noexcept {
   if (!input.columns || !input.sites || input.sites > SIZE_MAX / 2 || !input.leaves ||
       input.leaves >= SIZE_MAX || !prices || &parents == &candidates)
     return fail(err, errc::malformed, input.sites, "invalid mutation domain");
@@ -423,18 +424,27 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
 
         // Do not stop on a losing edit. Recompute the full contact and
         // metric debit at the edit and at progressively longer supports.
-        if (width != start + 1 && width % 8 && g.count < tips && width < g.patterns.size()) continue;
+        if (g.count < tips && width < g.patterns.size() &&
+            !mutation_probe(width, start, ordinal - 1, trial, pass, widths && widths->staggered)) continue;
         topology_counted_block computed{memory};
         uint64_t metric{};
         if (!count_topology_block(input, sites, width, memory, work, computed, err) ||
             !topology_structure_detail::metric_floor(computed, width, memory, work, metric, err))
           return false;
+        if (widths) {
+          ++widths->checked_all;
+          if (width >= 27) ++widths->checked[width - 27];
+        }
         const auto lower = metric > computed.lower ? metric : computed.lower;
         if (lower <= floor) continue;
         const auto debit = lower - floor;
         if (price > double(debit) + 1.01 && (!target || challenge > double(debit))) continue;
         const auto kind = lower > computed.rows.size() - 1 ? hybrid_kind::connector : hybrid_kind::diversity;
         if (!g.issue(sites, width, debit, kind)) return false;
+        if (widths) {
+          ++widths->offered_all;
+          if (width >= 27) ++widths->offered[width - 27];
+        }
         if (candidates.primitives.size() >= limit) return true;
       }
     }

@@ -5,6 +5,7 @@
 #include "topology_certify_portfolios.hpp"
 #include "topology_certify_temporal.hpp"
 #include "topology_certify_activation.hpp"
+#include "topology_certify_paid.hpp"
 
 namespace matsen::larch3::topology_receipt_detail {
 
@@ -29,8 +30,12 @@ constexpr const char* restore_name(restore_policy p) noexcept {
 }
 
 struct campaign_options {
+  bool paid_projections{}, stagger_widths{};
+  uint8_t depth_sweeps{};
   bool portfolios{}, operands{}, strong{};
   bool fixed_bank{}, compare_splits{}, compare_repairs{}, cumulative_trials{}, root_only{}, resolve_children{};
+  bool compare_admission{}, admission_set{};
+  admission_policy admission{};
   uint64_t split_work{};
   bool completion_gate{}, completion_keep{}, root_integral{}, paired_basis{}, prefix_set{};
   uint64_t completion_target{};
@@ -54,7 +59,10 @@ struct composition_stats {
 };
 
 struct campaign_report {
+  paid_projection_report paid{};
+  width_report widths{};
   branch_fixed_audit fixed{};
+  admission_policy selected_admission{};
   split_comparison comparison{};
   bool requested_portfolios{}, requested_operands{}, requested_strong{};
   bool cumulative_trials{};

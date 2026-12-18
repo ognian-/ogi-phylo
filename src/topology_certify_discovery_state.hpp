@@ -8,6 +8,13 @@ namespace matsen::larch3::topology_receipt_detail {
 
 struct claim;
 
+// Decode hints only. In particular this neither checks the matrix pin
+// nor restores a bank. Every retained row must be reconstructed before
+// it can be used, including the dependencies of every cut and operand.
+bool read_discovery_menu(const char*, const claim&, topology_bound_input, const topology_structure_bank&,
+                         const topology_weighted_bank&, wide_recipe&, memory_budget&, topology_bound_meter&,
+                         error&) noexcept;
+
 // Search hints only. These counters do not extend any per-call limit.
 struct discovery_progress {
   uint64_t pass{}, stale{}, growth_scans{}, exchange_scans{}, growth_kept{};

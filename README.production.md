@@ -77,6 +77,86 @@ with `solve --prior DIR`. The supplied receipt is copied and replayed before
 its information can affect the search. Use `--donor PATH` to explicitly
 offer another tree or DAG to the optimizer.
 
+### A longer automatic search
+
+~~~sh
+larch3 solve --profile frontier --source founder.pb --out result
+larch3 verify --solution result --seconds 1200 --memory-mib 8192 --verify-work 120000000000
+~~~
+
+`--profile frontier` starts with one input. It defaults to 1,200 seconds,
+8,192 MiB of tracked memory, four SPR workers, 256 billion proof units
+and 120 billion verification units. Explicit limits take precedence.
+Exit 3 means the verified interval is still open. Check `witness_total`,
+`lower_bound` and `gap`. Time limits, workers and memory affect the result.
+
+The solver uses checked site guidance when available and keeps the
+standard reconnection passes on smaller panels. On a single tree above
+12,000 named leaves with at least 300 optimization seconds, the automatic
+profile can use sequential repair followed by one family comparison.
+Specifying a TBR budget, supplying donors or requesting `--refine`
+keeps the standard optimizer. Panels above 4,096 named leaves retain
+the projected proof path.
+
+Given sufficient time and work on smaller panels, up to eight calls
+share the proof and replay budgets. A wide interval favors deeper
+incidence exploration. Nearer the upper bound the controller can
+strengthen paid projections first, expand a promoted bank, add guards
+and use compact integer search. A failed stage with no counters is
+charged its full allowance. If a short opening leaves no bank and no
+completed solve, the controller can retry it once with the remaining
+budget. `RUN.json` records the stages and the selected index. The
+winning directory becomes `certificate/`. Earlier verified
+`step-N/` directories are optional checkpoints. They can be removed
+after the final solution has been verified.
+
+To extend a certificate produced on a literal tree, use a fresh output.
+The original observations and fixed reference must match.
+
+~~~sh
+larch3 solve --profile frontier --source founder.pb --resume result/certificate --out longer
+larch3 verify --solution longer --seconds 1200 --memory-mib 8192 --verify-work 120000000000
+~~~
+
+This mode keeps the certificate's source tree and skips optimization.
+It accepts an automatic certificate with no separate plan or witness.
+It checks the previous proof even when `discovery.bin` is missing.
+If there is too little budget to continue, `retained_prior` in
+`RUN.json` records that the checked input certificate was kept as
+`certificate/`. In that case the stage index does not select a new proof.
+Use `--prior` to run a new tree search with verified evidence.
+Keep `source.pb`, `witness.pb`, `certificate/`, `RESULT.json`
+and any `evidence/` together.
+
+### Optional search controls
+
+- `optimize --founder-arm horizon` uses independent SPR founders.
+  For prepared literal trees use `--refine --donor OTHER.pb` and
+  optionally `--literal-start` to preserve checked internal assignments.
+  `--founder-horizon` sets the comparison point from 1 to 4, default 3.
+  The separate `--family-work` budget defaults to 12 billion. Check
+  completion before comparing horizon scores.
+- `refit --resume CERT --rounds 1 --sweeps 4 --nominate all --out NEW`
+  holds prices fixed across 1, 2 or 4 incidence sweeps per fit.
+  The alternative `first` and `direct` policies keep at most 64
+  proposals per batch. Sweeps imply incremental growth. In automatic
+  certification `--depth-sweeps 1|2|4` implies `--portfolios`.
+- With `refit --rotate 1 --selective --directional`, add `--portable`
+  to explore four larger support chains across blocks and test donor
+  recovery on all four debit vetoes. With `--projections --mixed
+  --complements --rounds N`, it adds up to 32 pairs of disjoint local
+  connector supports per fit.
+- `certify --resume CERT --paid-projections --out NEW` probes the
+  paid closure of a discovery checkpoint before a full restart. Only
+  replayed improvements count. Use `--operands --stagger-widths` on
+  a separate growth call to vary projection widths 27 through 32.
+- `certify --resume CERT --compare-admission --out NEW` compares four
+  compact repair policies with a cumulative trial cap and rechecked
+  prefixes. For a single `--fixed-bank` run, `--admission` accepts
+  `all`, `first`, `light` or `diverse`. The latter two consider the
+  cost of dependencies. Every surviving point must satisfy the full
+  bank. Relaxation feasibility alone does not establish a tree.
+
 ## Optimize a tree
 
 ~~~sh

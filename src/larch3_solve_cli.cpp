@@ -11,7 +11,11 @@
 #include <ogi/io/prepared_output.hpp>
 #include <ogi/io/read_fd.hpp>
 #include <ogi/parse_decimal_u64.hpp>
+#include <fcntl.h>
+#include <linux/fs.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 
 namespace matsen::larch3 {
 namespace {
@@ -24,6 +28,8 @@ constexpr uint64_t smaller(uint64_t a, uint64_t b) noexcept {
 }
 constexpr char usage[]{"usage: larch3 solve --source TREE_OR_DAG.pb --out NEW_DIR [options]\n"
                        "       larch3 verify --solution DIR [--seconds N --verify-work N --memory-mib N]\n"
+                       "  --profile frontier  staged cold search (1200 s, 8192 MiB, 256B proof, 120B replay)\n"
+                       "  --resume CERT     continue a checked literal certificate under --profile frontier\n"
                        "  --seconds N       overall time budget in seconds (420, minimum 4)\n"
                        "  --memory-mib N    memory allowance (4096, minimum 1024)\n"
                        "  --threads N       limit SPR workers (4)\n"
@@ -42,7 +48,7 @@ struct options {
   certificate_options proof{};
   const char* prior{};
   uint64_t seconds{420};
-  bool check{};
+  bool check{}, frontier{}, resume{}, explicit_tbr{};
 
   bool parse(int argc, char** argv) noexcept {
     check = string_view{argv[1]} == "verify";
@@ -72,7 +78,12 @@ struct options {
         p.out = argv[i];
       else if (!check && key == "--source" && !p.source)
         p.source = argv[i];
-      else if (!check && key == "--prior" && !prior)
+      else if (!check && key == "--profile" && !frontier && string_view{argv[i]} == "frontier")
+        frontier = true;
+      else if (!check && key == "--resume" && !prior) {
+        resume = true;
+        prior = argv[i];
+      } else if (!check && key == "--prior" && !prior)
         prior = argv[i];
       else if (!check && key == "--donor" && p.donor_count < plateau_options::donor_capacity)
         p.donors[p.donor_count++] = argv[i];
@@ -86,6 +97,16 @@ struct options {
           return false;
         target->seen = true;
       }
+    }
+    explicit_tbr = numbers[6].seen || numbers[7].seen;
+    if (resume && (!frontier || p.donor_count || optimizer.refine || explicit_tbr ||
+                   numbers[4].seen || numbers[5].seen))
+      return false;
+    if (frontier) {
+      if (!numbers[0].seen) seconds = 1200;
+      if (!numbers[1].seen) p.memory_mib = 8192;
+      if (!numbers[2].seen) proof.verify_work = 120'000'000'000ULL;
+      if (!numbers[3].seen) proof.work = 256'000'000'000ULL;
     }
     proof.memory_mib = p.memory_mib;
     if (!p.out || (!check && !p.source) || seconds < (check ? 1u : 4u) || p.memory_mib < 1024 ||
@@ -197,6 +218,15 @@ struct solution {
   path founder{}, witness{}, evidence{}, certificate{}, optimized{}, result{}, run{}, prior_tree{};
   const char* retained{};
   uint64_t retained_total{}, intake_ns{};
+  bool horizon{}, large_tree{}, resume_bank{}, retained_prior{};
+  struct attempt {
+    const char* policy{};
+    uint64_t lower{}, producer{}, verify{};
+    bool restored{}, saved{}, limited{};
+  };
+  static constexpr unsigned max_steps = 8;
+  attempt steps[max_steps]{};
+  unsigned attempts{}, winner{};
   bool extra{}, closed_early{}, searched{}, refine{}, pilot_limited{}, projection_first{};
   uint64_t start{}, deadline{}, optimization_seconds{}, optimization_ns{}, guide_sites{}, guide_work{};
   uint64_t proof_spent{}, verify_spent{}, literal{}, ua{}, lower{}, upper{};
@@ -254,7 +284,17 @@ struct solution {
   bool probe() noexcept {
     if (opt.prior) {
       extra = true;
-      return freeze_receipt(opt.prior, evidence, err) && verify(evidence, first);
+      if (!freeze_receipt(opt.prior, evidence, err) || !verify(evidence, first)) return false;
+      if (opt.resume) {
+        if (first.plan_sha256[0] || first.witness_sha256[0] || !first.verified.lower_available)
+          return fail(err, errc::malformed, 0, "resume requires an automatic literal-tree certificate");
+        path from{}, to{};
+        bool present{};
+        if (!join(from, opt.prior, "discovery.bin", err) || !exists(from, present, err) ||
+            (present && (!join(to, evidence, "discovery.bin", err) || !copy(from, to, err)))) return false;
+        resume_bank = present;
+      }
+      return true;
     }
     auto q = opt.proof;
     q.work = smaller(q.work / 8, 600'000'000);
@@ -295,6 +335,7 @@ struct solution {
       // The projection-first producer for large panels emits a shell
       // certificate. Hybrid repacking cannot extend that proof format.
       projection_first = input.leaves > 4096;
+      large_tree = input.tree && input.leaves > 12000;
       if (input.tree) {
         retained = founder;
         retained_total = input.total;
@@ -303,6 +344,11 @@ struct solution {
         if (!join(prior_tree, evidence, first.witness_sha256[0] ? "witness.pb" : "source.pb", err) ||
             !profile_joint_input(prior_tree, founder, true, memory, profile, input, err))
           return false;
+        if (opt.resume) {
+          if (!input.tree || input.total < v.lower_bound)
+            return fail(err, errc::invalid_graph, 0, "resume requires a checked literal source");
+          return copy(prior_tree, witness, err);
+        }
         if (input.tree && (!retained || input.total < retained_total)) {
           retained = prior_tree;
           retained_total = input.total;
@@ -359,7 +405,18 @@ struct solution {
     const auto reserve = smaller(time / 2, 1 + intake_ns / (second / 8));
     const bool expensive = projection_first && !opt.prior && opt.proof.work >= 24'000'000'000ULL;
     p.seconds = smaller(time - reserve, time - time / (expensive ? 2 : near ? 3 : 5));
+    if (opt.frontier && time >= 180 && !projection_first) {
+      // A cold SPR trajectory can use otherwise idle proof time. Leave
+      // room for several exact restarts even if all workers run to cap.
+      p.seconds = smaller(p.seconds, time - time / (near ? 2 : 3));
+    }
     job.refine |= p.seconds < 26;
+    if (opt.frontier && large_tree && !p.donor_count && !job.refine && !opt.explicit_tbr && p.seconds >= 300) {
+      job.founders = true;
+      job.arm = founder_arm::horizon;
+      job.tbr_passes = 0;
+      horizon = true;
+    }
     refine = job.refine;
     optimization_seconds = p.seconds;
     const auto before = clock_ns();
@@ -372,7 +429,19 @@ struct solution {
     return copy(retained && retained_total < tree.total ? retained : tree.witness, witness, err);
   }
 
+  // A checked literal already owns both endpoints on resume. Keep it
+  // restartable even when there is too little budget for another fit.
+  bool retain_prior() noexcept {
+    if (::syscall(SYS_renameat2, AT_FDCWD, evidence, AT_FDCWD, certificate, RENAME_NOREPLACE))
+      return fail(err, errc::io, 0, "cannot retain resumed frontier certificate");
+    extra = false;
+    last = first;
+    retained_prior = true;
+    return true;
+  }
+
   bool prove() noexcept {
+    if (opt.resume) return retain_prior();
     auto q = opt.proof;
     q.source = witness;
     q.out = certificate;
@@ -381,11 +450,151 @@ struct solution {
     q.verify_work -= verify_spent;
     const auto time = left();
     // Leave room to compare the exported tree to the original founder.
-    q.seconds = time - smaller(time / 4, intake_ns / (second / 3));
+    q.seconds = opt.frontier ? proof_time() : time - smaller(time / 4, intake_ns / (second / 3));
     if (!q.seconds || !q.work || !q.verify_work)
       return fail(err, errc::resource_limit, 0, "no allowance remains for the winning tree");
     return certify_directory(q, last, err) &&
            charge(last.certify_work + last.improvement_work, last.verify_work);
+  }
+
+  uint64_t proof_time() const noexcept {
+    const auto t = left();
+    // Account for hashing the founder and checking both named trees. Keep
+    // a margin for frequency changes after a fast initial profile.
+    const auto margin = 2 + smaller(opt.seconds / 16, 20) + intake_ns / (second / 6);
+    return t - smaller(t / 2, margin);
+  }
+
+  // Every checkpoint is a complete, independently verified certificate.
+  // Search history is advice only. A resumed solve must recheck the original
+  // source, witness and receipt even if no state could be recovered.
+  bool campaign() noexcept {
+    namespace td = topology_receipt_detail;
+    constexpr uint64_t billion = 1'000'000'000;
+
+    path paths[max_steps]{};
+    const char* parent = opt.resume ? evidence : nullptr;
+    auto remaining = opt.proof.work - proof_spent;
+    if (projection_first || closed_early || proof_time() < 12 || remaining < 500'000'000 ||
+        opt.proof.verify_work - verify_spent < 100'000'000)
+      return prove();
+    bool viable{}, bank = resume_bank;
+    unsigned flat{};
+    for (unsigned i = 0; i < max_steps; ++i) {
+      const auto time = proof_time();
+      const auto checks = opt.proof.verify_work - verify_spent;
+      remaining = opt.proof.work - proof_spent;
+      const auto reserve_check = last.verify_work;
+      if (i && (time < 6 || remaining < 200'000'000 || checks <= reserve_check)) break;
+      char stage[]{"step-0"};
+      stage[5] = char('0' + i);
+      if (!join(paths[i], opt.optimizer.base.out, stage, err)) return false;
+      auto q = opt.proof;
+      q.out = paths[i];
+      // An interrupted structural starter can leave a perfectly valid
+      // floor but no priced rows to resume. Retry the opening once with
+      // the remaining budget. The checked floor still owns the endpoint
+      // unless the new bank preserves it.
+      const bool restart = i == 1 && !opt.resume && !bank && !last.discovery.solves;
+      if (parent && !restart) q.resume = parent;
+      else q.source = witness;
+      const bool opening = !parent;
+      const auto& prior = i ? last : first;
+      const auto& v = prior.verified;
+      const bool narrow = v.upper_available && v.lower_available && v.upper_bound >= v.lower_bound &&
+                          v.upper_bound - v.lower_bound <= v.upper_bound / 20 + 1;
+      // Preserve a full opening for wide gaps. For near-integral cases use a
+      // smaller seed and invest in several independent reconstruction rounds.
+      const unsigned slots = max_steps - i;
+      const bool deep = !restart && remaining >= 24 * billion && time >= 80 && slots > 1;
+      q.seconds = deep ? (opening && narrow ? time / 4 : time / 2) : time;
+      q.work = deep ? smaller(remaining / 2, opening ? (narrow ? 12 : 96) * billion : 144 * billion)
+                    : remaining;
+      q.verify_work = deep && checks >= 4 * billion ? checks / 2 : checks;
+      if (restart) q.starter_seconds = time / 2;
+      auto& c = q.campaign;
+      auto& a = steps[attempts++];
+      a.policy = restart ? "reopen" : parent ? "restore" : "opening";
+      if (bank) {
+        if (!narrow) {
+          // Revisit stalled single-block neighborhoods before another LP.
+          c.portfolios = true;
+          c.depth_sweeps = flat ? 4 : 2;
+          q.branch_percent = 0;
+          a.policy = flat ? "depth4" : "depth2";
+        } else if (prior.discovery.details.paid.promoted) {
+          // A paid closure is a small new bank. Vary mutation widths before
+          // giving its sparse root to the integer solver again.
+          c.operands = c.stagger_widths = true;
+          c.pilot_rounds = 16;
+          q.branch_percent = 0;
+          a.policy = "grow-paid";
+        } else if (viable && !flat) {
+          c.guards = true;
+          q.branch_percent = 0;
+          a.policy = "guard";
+        } else if (flat && i % 2 == 0 && i) {
+          c.operands = c.stagger_widths = true;
+          c.branch_bank = td::branch_bank_policy::compact;
+          c.revalidate = true;
+          a.policy = "stagger";
+        } else {
+          c.paid_projections = true;
+          c.strong = c.cumulative_trials = c.revalidate = true;
+          c.branch_bank = td::branch_bank_policy::compact;
+          c.admission = td::admission_policy::diverse;
+          c.branch_scale = 4;
+          a.policy = "price-split";
+        }
+      }
+      certificate_result next{};
+      if (!certify_directory(q, next, err)) {
+        if (err.code != errc::resource_limit) return false;
+        // A failed call does not expose a trustworthy partial work counter.
+        a.producer = q.work;
+        a.verify = q.verify_work;
+        a.limited = true;
+        if (!charge(q.work, q.verify_work)) return false;
+        err = {};
+        if (i) break;
+        // No partial result is promoted. Retry a cheaper terminal producer
+        // only if the failed opening left room for another verified proof.
+        return prove();
+      }
+      a.producer = next.certify_work + next.improvement_work;
+      a.verify = next.verify_work;
+      a.saved = next.discovery.checkpointed;
+      a.restored = next.discovery.restored;
+      a.limited = next.discovery.limited;
+      if (!charge(a.producer, a.verify)) return false;
+      if (!next.verified.lower_available || (parent &&
+          (string_view{next.source_sha256} != prior.source_sha256 ||
+           (!restart && (string_view{next.prior_proof_sha256} != prior.proof_sha256 ||
+                         next.verified.lower_bound < v.lower_bound)))))
+        return fail(err, errc::invalid_graph, i, "continuation changed the source, parent proof or bound");
+      a.lower = next.verified.lower_bound;
+      if (restart && a.lower < v.lower_bound) break;
+      flat = parent && a.lower == v.lower_bound ? flat + 1 : 0;
+      // On equal bounds retain the last useful checkpoint if a short
+      // continuation ran out of resources before saving its own state.
+      if (bank && !a.saved && flat) {
+        if (i) break;
+        if (opt.resume) return retain_prior();
+      }
+      parent = paths[i];
+      bank = a.saved;
+      viable = next.discovery.survivors > 0;
+      winner = i;
+      last = next;
+      if (last.verified.globally_optimal || (extra && first.verified.lower_available &&
+          last.verified.upper_available && first.verified.lower_bound >= last.verified.upper_bound) ||
+          (!bank && (i || !deep)) || (flat >= 3 && !last.discovery.passes)) break;
+    }
+    // Preserve all other stage directories for restarts. Only certificate/
+    // is required for verification of the winning proof.
+    if (::syscall(SYS_renameat2, AT_FDCWD, paths[winner], AT_FDCWD, certificate, RENAME_NOREPLACE))
+      return fail(err, errc::io, winner, "cannot promote frontier certificate");
+    return true;
   }
 
   bool combine() noexcept {
@@ -415,6 +624,8 @@ struct solution {
         !equal)
       return fail(err, errc::malformed, 0, "winner differs from certificate source");
 
+    if (!profile.take(0))
+      return fail(err, errc::resource_limit, 0, "solution comparison exceeded time allowance");
     literal = upper = paid.total;
     ua = paid.ua;
     bool upper_ua_available = true;
@@ -478,6 +689,9 @@ struct solution {
     io::json_writer j{info.sink()};
     j.object()
         .field("elapsed_ns", clock_ns() - start)
+        .field("profile", opt.frontier ? "frontier" : "standard")
+        .field("resume", opt.resume)
+        .field("horizon", horizon)
         .field("seconds", opt.seconds)
         .field("memory_mib", opt.proof.memory_mib)
         .field("prior", bool(opt.prior))
@@ -496,8 +710,21 @@ struct solution {
         .field("verify_work_limit", opt.proof.verify_work)
         .field("verify_work", verify_spent)
         .field("profile_work", profile.used)
-        .field("intake_ns", intake_ns)
-        .end();
+        .field("intake_ns", intake_ns);
+    if (opt.frontier) {
+      j.field("proof_stages", attempts).field("retained_prior", retained_prior)
+          .field("winner", winner).key("campaign").array();
+      for (unsigned i = 0; i < attempts; ++i) {
+        const auto& a = steps[i];
+        j.object().field("stage", i).field("policy", a.policy).field("lower", a.lower)
+            .field("work", a.producer).field("verify_work", a.verify)
+            .field("restored", a.restored).field("saved", a.saved).field("limited", a.limited).end();
+      }
+      j.end();
+    }
+    j.end();
+    if (!profile.take(0))
+      return fail(err, errc::resource_limit, 0, "solution exceeded time allowance before publication");
     return j.finish_line() && info.publish(run, err) && summary.publish(result, err);
   }
 
@@ -507,7 +734,7 @@ struct solution {
     if (opt.check)
       return (!extra || verify(evidence, first)) && verify(certificate, last) && combine() &&
              summary.compare(result, err);
-    return probe() && search(diagnostics) && prove() && combine() && publish();
+    return probe() && search(diagnostics) && (opt.frontier ? campaign() : prove()) && combine() && publish();
   }
 };
 } // namespace

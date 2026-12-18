@@ -9,6 +9,15 @@
 namespace matsen::larch3::topology_receipt_detail {
 
 enum class projection_mode : uint8_t { all, violating, combined };
+enum class depth_menu : uint8_t { all, first, direct };
+
+// Keep prices and paid parents fixed for a batch. Only the separator
+// frontier advances. The caller must materialize the fresh primitives,
+// move any separate basis keys past them and reprice before publication.
+bool extend_depth(topology_bound_input, const topology_structure_bank&, const topology_weighted_bank&,
+                  const hybrid_bank&, wide_recipe&, const buffer<double>& prices, uint64_t pass,
+                  uint8_t sweeps, depth_menu, portfolio_search&, portfolio_report&,
+                  topology_bound_meter&, error&) noexcept;
 
 // The caller must already have checked the prefix in this exact
 // opening. Preserve old cut spans while moving their logical ordinals.

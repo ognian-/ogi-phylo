@@ -654,11 +654,11 @@ bool exchange_io::save(const tree& source, const buffer<uint64_t>& leaves,
 
 bool measure_clades(const char* const* paths, size_t count, const uint64_t* totals,
                     size_t anchor, size_t winner, unsigned keep, const exchange_limits& limits,
-                    clade_report& result, error& err, bool partitions, bool prune) noexcept {
+                    clade_report& result, error& err, bool partitions, bool prune, bool families) noexcept {
   err = {};
   result = {};
   if (!paths || !totals || !count || count>64 || anchor>=count || winner>=count || keep>64 ||
-      (prune && !partitions))
+      (prune && !partitions) || (families && (!prune || keep)))
     return invalid(err, "invalid named clade comparison");
   memory_budget memory{limits.memory_bytes};
   meter work{limits.work_limit, 0, limits.deadline_ns, clock_ns(), nullptr, err, limits.cancellation};
@@ -704,8 +704,16 @@ bool measure_clades(const char* const* paths, size_t count, const uint64_t* tota
       // Ignore internal labels, sibling order and serialization differences.
       if (!work.take(count*rules.size())) return false;
       const auto all=count==64 ? UINT64_MAX : bit(count)-1;
-      for (auto mask : rules) for (size_t i=0; i<count; ++i)
-        result.different[i] |= (mask&bit(i)) ? (all^mask) : mask;
+      for (auto mask : rules) {
+        for (size_t i=0; i<count; ++i)
+          result.different[i] |= (mask&bit(i)) ? (all^mask) : mask;
+      }
+      // Repeated serializations of one topology are one family. A rule
+      // stays private when all its owners have the same topology.
+      if (families && !work.take((count+1)*rules.size())) return false;
+      if (families) for (auto mask : rules)
+        if (mask && !(result.different[__builtin_ctzll(mask)]&mask))
+          for (size_t i=0; i<count; ++i) if (mask&bit(i)) ++result.private_partitions[i];
     }
     for (auto mask : rules) {
       if (mask&bit(anchor)) continue;

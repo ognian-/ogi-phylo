@@ -1,5 +1,6 @@
 #include "../../src/topology_certify_plan.hpp"
 #include "../../src/topology_certify_rotate.hpp"
+#include "../../src/topology_certify_rotate_growth.hpp"
 #include "../../src/topology_certify_wide_recipe.hpp"
 
 #include <stdio.h>
@@ -185,10 +186,10 @@ struct paid_fixture : fixture {
     for (auto& x : prices) x = 0;
   }
 
-  bool choose(size_t n = 1, bool directional = false) {
+  bool choose(size_t n = 1, bool directional = false, bool portable = false) {
     err = {};
     work.used = 0;
-    const rotation_costs costs{weights, rows, directional};
+    const rotation_costs costs{weights, rows, directional, portable};
     return rotate_structure(input, primary, bank, prices, n, 5, memory, work, donor, report, err, &costs);
   }
 };
@@ -379,6 +380,102 @@ void single_probe() {
   rebuild();
   CHECK(choose() && !r.rotated && !r.return_rows && !r.return_paid && r.rejected_return == 1);
 }
+
+void larger_supports() {
+  fixture f;
+  // Four independent binary columns induce sixteen words. Each of the
+  // two disjoint pair floors is three, but their union costs fifteen.
+  const topology_projected_block old[]{{{1, 3}, 2}, {{5, 7}, 2}};
+  const topology_projected_block fresh[]{{{1, 7}, 2}, {{5, 3}, 2}};
+  topology_structure_proposals p{};
+  p.automatic = false;
+  p.blocks = old;
+  p.block_count = 2;
+  CHECK(build_topology_structure(f.input, p, f.memory, f.work, f.primary, f.err));
+  p.blocks = fresh;
+  CHECK(build_topology_structure(f.input, p, f.memory, f.work, f.donor, f.err));
+  wide_recipe rows{f.memory};
+  const auto append = [&](bool portable) {
+    return append_rotation_connectors(f.input, f.primary, f.donor, rows, f.memory, f.work, f.err, portable);
+  };
+  CHECK(append(false) && rows.primitives.size() == 4);
+  const auto initial = f.work.used;
+  CHECK(append(true) && rows.primitives.size() == 5);
+  const auto required = f.work.used - initial;
+  CHECK(append(true) && rows.primitives.size() == 5);
+  const auto& c = rows.primitives[4];
+  CHECK(c.kind == hybrid_kind::connector && c.count == 4 && c.index == 11);
+  for (size_t j = 0; j < c.count; ++j) CHECK(rows.labels[c.first + j].block == 1 + j * 2);
+  topology_weighted_bank weights{f.memory};
+  const topology_weight_selection pick{4, {1, 1}};
+  for (auto* owner : {&f.primary, &f.donor}) {
+    hybrid_bank bank{f.memory};
+    hybrid_packing proof{f.memory};
+    CHECK(build_hybrid_rows(f.input, *owner, weights, rows.primitives.data(), rows.primitives.size(),
+                            rows.labels.data(), rows.labels.size(), f.memory, f.work, bank, f.err));
+    CHECK(check_hybrid_packing(bank, {&pick, 1}, f.memory, f.work, proof, f.err));
+    CHECK(proof.numerator == 18 * proof.denominator);
+  }
+  rows = wide_recipe{f.memory};
+  CHECK(append(false));
+  f.work.limit = f.work.used + required - 1;
+  CHECK(!append(true) && f.work.stop == topology_bound_stop::work_limit);
+  CHECK(rows.primitives.size() == 4 && rows.labels.size() == 8);
+
+  paid_fixture priced{true};
+  CHECK(!priced.choose(1, false, true) && priced.err.code == errc::malformed);
+  CHECK(priced.choose(1, true, true));
+  const auto& r = priced.report;
+  CHECK(r.portable_tested && r.portable_work && r.portable_work <= r.return_work);
+  CHECK(!r.portable_limited && r.rescue_attempts == r.evaluated);
+}
+
+void sparse_refinements() {
+  // Compare the incremental split count with a complete census on
+  // every subset. A class can lose its reference member when adding
+  // a column, and several deviations may agree within one class.
+  constexpr size_t n = 5, leaves = 21;
+  memory_budget memory{1 << 20};
+  topology_bound_meter work{full};
+  error err{};
+  topology_bound_column cols[n]{};
+  topology_bound_deviation entries[n][leaves]{};
+  uint64_t words[leaves + 1]{};
+  uint32_t random{};
+  for (size_t j = 0; j < n; ++j) {
+    cols[j] = {entries[j], 0, 1};
+    for (size_t k = 0; k < leaves; ++k) {
+      random = random * 1664525 + 1013904223;
+      const auto x = random >> 30;
+      words[k] |= uint64_t(x) << (2 * j);
+      if (x) entries[j][cols[j].size++] = {k, uint8_t(1u << x)};
+    }
+  }
+  topology_bound_input input{cols, n, leaves};
+  portable_growth growth{input, memory, work, err};
+  auto count = [&](unsigned subset) {
+    uint64_t mask{};
+    for (size_t j = 0; j < n; ++j) if (subset & (1u << j)) mask |= 3u << (2 * j);
+    size_t classes{};
+    for (size_t i = 0; i <= leaves; ++i) {
+      bool fresh = true;
+      for (size_t k = 0; k < i; ++k) fresh &= ((words[i] ^ words[k]) & mask) != 0;
+      classes += fresh;
+    }
+    return classes;
+  };
+  for (unsigned subset = 0; subset < (1u << n); ++subset) {
+    CHECK(growth.reset());
+    for (size_t j = 0; j < n; ++j)
+      if (subset & (1u << j)) CHECK(growth.refine(j + 1));
+    CHECK(growth.classes == count(subset));
+    for (size_t j = 0; j < n; ++j) {
+      size_t delta{};
+      CHECK(growth.score(j + 1, delta));
+      CHECK(growth.classes + delta == count(subset | (1u << j)));
+    }
+  }
+}
 } // namespace
 
 int main() {
@@ -388,4 +485,6 @@ int main() {
   scaled_payments();
   directional();
   single_probe();
+  larger_supports();
+  sparse_refinements();
 }

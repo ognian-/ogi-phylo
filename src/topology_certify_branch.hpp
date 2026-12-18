@@ -10,14 +10,21 @@ namespace matsen::larch3::topology_receipt_detail {
 struct claim;
 struct counter_points;
 
+enum class admission_policy : uint8_t { all, first, light, diverse };
+
+constexpr const char* admission_name(admission_policy p) noexcept {
+  return p == admission_policy::first ? "first" : p == admission_policy::light ? "light" :
+         p == admission_policy::diverse ? "diverse" : "all";
+}
+
 // Compact separation scans omitted rows in their physical order. The
 // first hit is a one-based count of omitted rows tested, not a row ID.
 struct repair_trace {
   struct event {
-    uint64_t active{}, first_hit{}, violations{}, work{}, trial_work{}, leaves{}, replayed{};
+    uint64_t active{}, first_hit{}, violations{}, work{}, trial_work{}, leaves{}, replayed{}, admitted{};
   };
   static constexpr size_t capacity = 16;
-  uint64_t recorded{}, active_sum{}, first_sum{}, mapping_work{};
+  uint64_t recorded{}, active_sum{}, first_sum{}, mapping_work{}, admitted{}, selection_work{};
   event events[capacity]{};
 };
 
@@ -83,8 +90,13 @@ struct split_comparison {
       "ordinary", "root_resolve", "root_reuse", "deep_resolve", "deep_reuse"};
   static constexpr const char* policies[count]{
       "ordinary", "renewed", "cumulative", "renewed_replay", "cumulative_replay"};
-  bool requested{}, repairs{};
-  const char* name(size_t i) const noexcept { return repairs ? policies[i] : names[i]; }
+  static constexpr admission_policy modes[]{
+      admission_policy::all, admission_policy::first, admission_policy::light, admission_policy::diverse};
+  bool requested{}, repairs{}, admissions{};
+  size_t size() const noexcept { return admissions ? sizeof(modes) / sizeof(*modes) : count; }
+  const char* name(size_t i) const noexcept {
+    return admissions ? admission_name(modes[i]) : repairs ? policies[i] : names[i];
+  }
   uint64_t branch_limit{}, check_limit{}, nodes_limit{}, pivot_limit{}, total{}, attempted{}, winner{count};
   uint64_t scratch_limit{}, copy_work{};
   split_observation arms[count]{};
@@ -197,6 +209,7 @@ struct branch_report : branch_profile {
   bool seeded{};
   bool profile_basis{}, reuse_basis{}, reuse_growth{}, paired_basis{};
   bool strong{}, root_only{}, resolve_children{};
+  admission_policy admission{};
   branch_experiment experiments{};
   branch_basis* basis{};
   uint64_t nodes{}, leaves{}, pivots{}, lower{}, work{}, restored{}, depth{};

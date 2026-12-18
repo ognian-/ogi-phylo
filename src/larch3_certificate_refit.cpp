@@ -35,9 +35,11 @@ struct options {
   string_view mode{};
   uint64_t units{240'000'000'000ULL}, verification{120'000'000'000ULL}, mib{4096}, seconds{1200};
   uint64_t rounds{}, rotations{}, seed{};
+  uint8_t sweeps{};
+  string_view nominate{};
   bool cold{}, fast{}, deduplicate{}, history{}, projections{}, allow_single{};
   bool incremental{}, contacts{}, selective{}, catalog{};
-  bool mixed{}, complements{}, directional{};
+  bool mixed{}, complements{}, directional{}, portable{};
 };
 
 bool parse(int argc, char** argv, options& q) noexcept {
@@ -50,7 +52,7 @@ bool parse(int argc, char** argv, options& q) noexcept {
                  k == "--incremental" ? &q.incremental : k == "--contacts" ? &q.contacts :
                  k == "--selective" ? &q.selective : k == "--catalog" ? &q.catalog :
                  k == "--mixed" ? &q.mixed : k == "--complements" ? &q.complements :
-                 k == "--directional" ? &q.directional : nullptr;
+                 k == "--directional" ? &q.directional : k == "--portable" ? &q.portable : nullptr;
     if (flag) {
       if (*flag) return false;
       *flag = true;
@@ -72,6 +74,8 @@ bool parse(int argc, char** argv, options& q) noexcept {
       q.other_bank = v;
     else if (k == "--mode" && q.mode.empty())
       q.mode = v;
+    else if (k == "--nominate" && q.nominate.empty())
+      q.nominate = v;
     else {
       uint64_t n{};
       if (!ogi::parse_decimal_u64(v, n) || !n || n == UINT64_MAX) return false;
@@ -80,6 +84,8 @@ bool parse(int argc, char** argv, options& q) noexcept {
         q.units = n;
       } else if (k == "--rounds" && !q.rounds)
         q.rounds = n;
+      else if (k == "--sweeps" && !q.sweeps && (n == 1 || n == 2 || n == 4))
+        q.sweeps = uint8_t(n);
       else if (k == "--rotate" && !q.rotations && n <= SIZE_MAX)
         q.rotations = n;
       else if (k == "--seed" && !q.seed)
@@ -98,6 +104,13 @@ bool parse(int argc, char** argv, options& q) noexcept {
     }
   }
   if (q.allow_single && q.mode != "joint") return false;
+  if (q.portable && (q.donor || q.directional == q.complements)) return false;
+  if (q.sweeps) {
+    if (!q.rounds || q.donor || q.rotations || q.projections) return false;
+    if (q.nominate.empty()) q.nominate = "all";
+    if (q.nominate != "all" && q.nominate != "first" && q.nominate != "direct") return false;
+    q.incremental = true;
+  } else if (!q.nominate.empty()) return false;
   if ((q.append && q.bank) || ((q.append || q.catalog) && (q.donor || q.rotations))) return false;
   if ((q.mixed && (!q.projections || q.contacts)) || (q.complements && !q.mixed) ||
       (q.directional && !q.selective)) return false;
@@ -353,6 +366,24 @@ struct report {
           .field("reuse_fallbacks", fallback).field("reuse_work", reuse_work)
           .field("reuse_basics", reuse_basics).field("reuse_zero", reuse_zero)
           .field("reuse_slots", reuse_slots);
+    if (q.sweeps)
+      j.field("sweeps", uint64_t(q.sweeps)).field("nominate", q.nominate)
+          .field("depth_calls", proposals.rounds).field("depth_batches", proposals.depth_batches)
+          .field("depth_empty", proposals.depth_empty).field("depth_limited", proposals.limited)
+          .field("depth_work", proposals.incidence_work).field("depth_groups", proposals.groups)
+          .field("depth_parents", proposals.parents).field("depth_offered", proposals.incidence_offered)
+          .field("depth_pool", proposals.depth_pool).field("depth_selected", proposals.incidence_added)
+          .field("depth_nomination_work", proposals.depth_nomination_work);
+    if (q.portable) {
+      const auto write_panel = [&](const auto& p) noexcept {
+        j.field("portable", true).field("portable_tested", p.portable_tested)
+            .field("portable_offered", p.portable_offered).field("portable_width", p.portable_width)
+            .field("portable_work", p.portable_work).field("portable_limited", p.portable_limited)
+            .field("portable_violations", p.portable_violations).field("portable_paid", p.portable_paid);
+      };
+      if (q.directional) write_panel(rotation);
+      else write_panel(proposals);
+    }
     if (q.directional)
       j.field("directional", true)
           .field("directional_rows", rotation.directional_rows)
@@ -645,13 +676,24 @@ struct local_search {
       return fail(err, errc::malformed, offset, "insufficient joint prices");
     for (size_t j = 0; j < local.size(); ++j)
       local[j] = opt.dual[j < d.bank.sites ? j : j + offset];
-    wide_recipe menu{memory};
-    if (!search.generate(o.v.input, o.v.structure, d.bank, d.rows, local, empty, d.progress.pass + pass,
-                         {16, 12000, 1500}, menu, stats, work, err, true, q.projections ? &d.points : nullptr,
-                         q.contacts, q.mixed, q.complements) ||
-        !extend_portfolio(d.rows, menu, memory, work, err) ||
-        !search.admitted(d.rows, first, stats, work, err))
-      return false;
+    if (q.sweeps) {
+      const auto policy = q.nominate == "direct" ? depth_menu::direct :
+                          q.nominate == "first" ? depth_menu::first : depth_menu::all;
+      uint64_t start{};
+      if (!checked_add(d.progress.pass, stats.rounds, start))
+        return fail(err, errc::overflow, pass, "separator pass overflow");
+      if (!extend_depth(o.v.input, o.v.structure, o.v.weights, d.bank, d.rows, local, start,
+                        q.sweeps, policy, search, stats, work, err)) return false;
+    } else {
+      wide_recipe menu{memory};
+      search.portable = q.portable && q.complements;
+      if (!search.generate(o.v.input, o.v.structure, d.bank, d.rows, local, empty, d.progress.pass + pass,
+                           {16, 12000, 1500}, menu, stats, work, err, true, q.projections ? &d.points : nullptr,
+                           q.contacts, q.mixed, q.complements) ||
+          !extend_portfolio(d.rows, menu, memory, work, err) ||
+          !search.admitted(d.rows, first, stats, work, err))
+        return false;
+    }
     added = d.rows.primitives.size() - first;
     if (!added) return true;
     d.points = counter_points{memory};
@@ -695,6 +737,9 @@ bool feedback(opening& a, opening& b, hybrid_bank& both, hybrid_repack& opt, hyb
       return false;
     if (!x && !y) {
       r.generated += work.used - before;
+      // Even a duplicate-only batch advances the parent cursors. Keep
+      // moving within the requested horizon without pricing unchanged rows.
+      if (q.sweeps) continue;
       break;
     }
     if (!q.incremental) carry = hybrid_carry{memory};
@@ -813,7 +858,7 @@ bool finish_fit(rotation_stage& stage, const options& q, const char* base,
     return part(a, q.target, tx.a, false, memory, work, err) &&
            part(b, q.donor, tx.b, false, memory, work, err);
   }
-  d.progress.pass += r.rounds;
+  d.progress.pass += q.sweeps ? r.proposals.rounds : r.rounds;
   r.paid = d.rows.selection.size();
   r.original = r.lower < r.before;
   if ((a.plan && !copy_input(base, "/plan.txt", tx.a, memory, work, err)) ||
@@ -859,7 +904,7 @@ bool acquire(rotation_stage& stage, const options& q, opening& parent, opening& 
     const history_part original{v, d.rows, d.bank};
     if ((q.history && !log.start(stage.tx.root, "full", original, nullptr, work, err)) ||
         !distribute(parent, rotated, opt, false, work, err)) return false;
-    const rotation_costs costs{v.weights, d.rows, q.directional};
+    const rotation_costs costs{v.weights, d.rows, q.directional, q.portable};
     if (!rotate_structure(v.input, v.structure, d.bank, opt.dual, size_t(q.rotations), q.seed,
                           memory, work, proposed, r.rotation, err, q.selective ? &costs : nullptr))
       return false;
@@ -942,7 +987,7 @@ bool acquire(rotation_stage& stage, const options& q, opening& parent, opening& 
     if (fresh.weights.rows[i].excess.numerator && !terms.push({hybrid_kind::weight, i}, err)) return false;
   if (q.directional &&
       !append_rotation_connectors(v.input, v.structure, fresh.structure, rotated.data.rows,
-                                  memory, work, err)) return false;
+                                  memory, work, err, q.portable)) return false;
   return rebuild(fresh, rotated.data.rows, rotated.data.bank, memory, work, err);
 }
 
@@ -1039,6 +1084,7 @@ int certificate_refit_cli(int argc, char** argv, io::byte_sink output, io::byte_
   constexpr char usage[] =
       "usage: larch3 refit --resume DIR --out NEW [--bank BANK1 | --append BANK1] [--catalog]\n"
       "                    [--cold] [--rounds N]\n"
+      "                    [--sweeps 1|2|4 [--nominate all|first|direct]] [--portable]\n"
       "                    [--donor DIR [--donor-bank BANK1] [--mode shapes|transfer|joint] [--allow-single]]\n"
       "                    [--fast] [--incremental] [--history] [--deduplicate]\n"
       "                    [--projections [--contacts | --mixed [--complements]]]\n"
@@ -1047,11 +1093,14 @@ int certificate_refit_cli(int argc, char** argv, io::byte_sink output, io::byte_
       "Price the complete checkpoint or receipt. With a donor, transfer checked rows by default.\n"
       "Use --catalog to save BANK1. Use --append to check an expanded catalog against a single parent.\n"
       "Use --rounds N to feed common prices back to each local separator and refit.\n"
+      "Use --sweeps with --rounds for incidence-only batches on one bank, implying --incremental.\n"
+      "Keep all by default, or nominate the first 64 or 64 largest checked price deficits per batch.\n"
       "Use --fast for partial pricing with full checks and --history for HISTORY.tsv.\n"
       "Use --incremental with --rounds to try carrying the numerical basis across additions.\n"
       "Use --deduplicate during transfer. --rotate N creates a new partition from one input.\n"
       "Use --rotate 1 --selective to keep the current partition if no swap qualifies.\n"
       "Add --directional to probe the value of rows returning to the original partition.\n"
+      "Add --portable for larger supports from alternating block partitions (--directional or --complements).\n"
       "Use --projections with --rounds on one bank to explore saved site hints.\n"
       "Add --contacts to explore rare pairs and complete them to triples.\n"
       "Use --mixed to keep pairs alongside contact triples and --complements to diversify over prices.\n"

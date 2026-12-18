@@ -34,6 +34,62 @@
 
 namespace matsen::larch3::topology_receipt_detail {
 
+bool extend_depth(topology_bound_input input, const topology_structure_bank& structure,
+                  const topology_weighted_bank& weights, const hybrid_bank& bank,
+                  wide_recipe& rows, const buffer<double>& prices, uint64_t pass,
+                  uint8_t sweeps, depth_menu policy, portfolio_search& search, portfolio_report& stats,
+                  topology_bound_meter& work, error& err) noexcept {
+  if ((sweeps != 1 && sweeps != 2 && sweeps != 4) || pass > UINT64_MAX - sweeps ||
+      prices.size() != bank.columns || rows.primitives.size() > bank.rows.size() ||
+      bank.rows.size() - rows.primitives.size() != rows.cuts.size())
+    return fail(err, errc::invalid_graph, sweeps, "invalid incidence batch");
+  auto& memory = search.memory;
+  const auto first = rows.primitives.size(), start = rows.labels.size();
+  wide_recipe menu{memory};
+  buffer<double> empty{memory, true};
+  for (uint8_t i = 0; i < sweeps; ++i) {
+    wide_recipe batch{memory};
+    if (!search.generate(input, structure, bank, rows, prices, empty, pass + i, {16,12000,1500},
+                         batch, stats, work, err, true, nullptr, false, false, false, true) ||
+        !extend_portfolio(menu, batch, memory, work, err)) return false;
+  }
+  // Deduplicate against the checked opening before applying the quota.
+  if (!extend_portfolio(rows, menu, memory, work, err)) return false;
+  const auto total = rows.primitives.size(), delta = total - first;
+  ++stats.depth_batches;
+  stats.depth_empty += !delta;
+  stats.depth_pool += delta;
+  if (policy != depth_menu::all && delta > 64) {
+    const auto began = work.used;
+    buffer<uint8_t> keep{memory, true};
+    if (policy == depth_menu::direct) {
+      // Reconstruct columns from block/tip labels. Tip rank is distinct
+      // from genotype ordinal. Only the selected rows enter the live LP.
+      hybrid_bank fresh{memory};
+      if (!build_hybrid_rows(input, structure, weights, rows.primitives.data() + first, delta,
+                             rows.labels.data(), rows.labels.size(), memory, work, fresh, err) ||
+          !direct_incidence(bank, prices, fresh, keep, memory, work, err)) return false;
+    }
+    if (!work.take(delta) || !work.take(rows.labels.size() - start) ||
+        !work.take(rows.selection.size())) return false;
+    size_t dst = first, at = start;
+    for (size_t i = 0; i < delta; ++i) {
+      if (policy == depth_menu::first ? i >= 64 : !keep[i]) continue;
+      auto p = rows.primitives[first + i];
+      const auto from = p.first;
+      p.first = at;
+      for (size_t j = 0; j < p.count; ++j) rows.labels[at++] = rows.labels[from + j];
+      rows.primitives[dst++] = p;
+    }
+    if (dst != first + 64) return fail(err, errc::invalid_graph, dst, "short incidence nomination");
+    if (!rows.primitives.resize(dst, err) || !rows.labels.resize(at, err)) return false;
+    for (auto& k : rows.selection)
+      if (k.row >= total) k.row -= total - dst;
+    stats.depth_nomination_work += work.used - began;
+  }
+  return search.admitted(rows, first, stats, work, err);
+}
+
 bool extend_checked_primitives(topology_bound_input input, const topology_structure_bank& structure,
                                const topology_weighted_bank& weights, const wide_recipe& rows, size_t built,
                                memory_budget& memory, topology_bound_meter& work, hybrid_bank& bank,
@@ -902,7 +958,8 @@ struct search {
     error local{};
     const auto ok = separate_complements(input, weights, opt, points, rows, pass,
                                          points.full && points.viable ? 256 : 96, report,
-                                         memory, meter, local, run.options.operands);
+                                         memory, meter, local, run.options.operands,
+                                         run.options.operands ? &run.details.widths : nullptr);
     work.used += meter.used;
     run.pair_probes += report.pairs;
     run.triple_probes += report.triples;
@@ -1207,6 +1264,17 @@ struct search {
 
   bool portfolio_round(const hybrid_bank& bank, const hybrid_repack& opt, uint64_t pass) noexcept {
     auto& report = job.automatic->details.portfolios;
+    if (const auto depth = job.automatic->options.depth_sweeps) {
+      const auto first = rows.primitives.size();
+      uint64_t offset{};
+      if (!checked_add(start_pass, report.rounds, offset))
+        return fail(err, errc::overflow, pass, "separator pass overflow");
+      if (!extend_depth(input, structure, weights, bank, rows, opt.dual, offset, depth,
+                        depth_menu::all, portfolio, report, work, err)) return false;
+      const auto added = rows.primitives.size() - first;
+      job.added += added;
+      return shift(best, first, added, work, err);
+    }
     buffer<double> point{memory, true};
     if (points.full && points.viable && !challenger(pass, point)) return false;
     wide_recipe batch{memory};
@@ -1224,6 +1292,7 @@ struct search {
     // primitives before any primitive insertion changes the cut ordinals.
     const bool incidence = structural ? (pass < 4 || pass % 3 == 0) : pass % 4 == 0;
     job.limits.pass = pass;
+    if (job.automatic->options.depth_sweeps) return portfolio_round(bank, opt, pass);
     const auto full = points.full && points.viable;
     if ((!incidence || job.automatic->options.portfolios) && job.mod_attempts < job.mod_passes &&
         !separate_modular(bank, rows, opt, job, memory, work, err)) return false;
@@ -1670,6 +1739,7 @@ struct search {
            (policy == branch_bank_policy::adaptive && (was_compact != saturated)));
       report.compact = use_compact;
       report.strong = run.options.strong;
+      report.admission = run.options.admission;
       report.root_only = run.options.root_only;
       report.resolve_children = run.options.resolve_children;
       report.profile_basis = run.options.profile_basis;
@@ -1992,14 +2062,15 @@ struct search {
     auto& details = run.details;
     auto& panel = details.comparison;
     const auto& options = run.options;
-    panel.repairs = options.compare_repairs;
+    panel.admissions = options.compare_admission;
+    panel.repairs = options.compare_repairs || panel.admissions;
     const bool slim = options.branch_bank == branch_bank_policy::compact;
     const auto room = work.limit - work.used;
     // Equal, nontransferable leases. Spare budget from an inexpensive
     // first policy cannot influence the later policies' trial decisions.
     // At most one extra copy per checked byte when retaining an improved
     // winner. Its cost cannot consume any later arm's lease.
-    const auto share = (room - room / 4) / panel.count;
+    const auto share = (room - room / 4) / panel.size();
     panel.scratch_limit = (memory.limit() - memory.current()) / 2;
     panel.check_limit = share / 4;
     panel.branch_limit = share - panel.check_limit;
@@ -2009,14 +2080,14 @@ struct search {
     panel.pivot_limit = (room >= 8'000'000'000ULL ? 65536 : 8192) * options.branch_scale;
     const auto begin = clock_ns();
     if (!begin || (work.deadline_ns && begin >= work.deadline_ns)) return work.take(0);
-    const auto slice = work.deadline_ns ? (work.deadline_ns - begin) / (panel.count + 1) : 0;
+    const auto slice = work.deadline_ns ? (work.deadline_ns - begin) / (panel.size() + 1) : 0;
     if (!panel.branch_limit || !panel.check_limit || (work.deadline_ns && slice < 8)) {
       run.branch.limited = true;
       return true;
     }
     const auto start = work.used;
     const auto common = details.fixed;
-    for (size_t i = 0; i < panel.count; ++i) {
+    for (size_t i = 0; i < panel.size(); ++i) {
       if (!work.take(0)) return false;
       const auto began = clock_ns(), before = work.used;
       if (!began || (work.deadline_ns && (began >= work.deadline_ns ||
@@ -2035,8 +2106,13 @@ struct search {
       branch.work_limit = panel.branch_limit;
       branch.deadline_ns = slice ? began + slice - slice / 8 : 0;
       branch.seed = broad ? &carry : nullptr;
-      branch.strong = i != 0;
-      if (panel.repairs) {
+      branch.strong = panel.admissions || i != 0;
+      if (panel.admissions) {
+        // Hold the trial and replay policy constant across admission rules.
+        branch.admission = panel.modes[i];
+        arm.cumulative = arm.revalidate = branch.revalidate = true;
+        arm.trial_limit = branch.trial_limit = panel.branch_limit / 3;
+      } else if (panel.repairs) {
         // Ordinary control followed by a 2 x 2 comparison on the same
         // compact bank. Prior receipts supply no reusable exclusions.
         arm.cumulative = i == 2 || i == 4;
@@ -2204,7 +2280,7 @@ struct search {
     run.branch_percent = 100;
     run.reserved_work = work.limit - work.used;
     audit.ready = true;
-    if (run.options.compare_splits || run.options.compare_repairs)
+    if (run.options.compare_splits || run.options.compare_repairs || run.options.compare_admission)
       return compare_splits(proof, old, bank, opt);
     return split_or_repair(proof, old, bank, opt);
   }
@@ -2213,6 +2289,7 @@ struct search {
     auto& run = *job.automatic;
     if (run.options.early_challenger || run.options.probe != probe_policy::off) early_epoch = clock_ns();
     run.saved_lower = old.lower;
+    run.details.widths.staggered = run.options.stagger_widths;
     // Version 5 needs a checked nonempty structural partition. Narrow or
     // incomplete automatic starters can legitimately have no such premise.
     if (!structure.available || structure.blocks.empty()) return true;
@@ -2222,6 +2299,10 @@ struct search {
     // Reserve the heavy occurrence solves for large, highly coupled
     // partitions. Small partitions favor rotating projection searches.
     structural = broad && structure.blocks.size() >= 96 && input.leaves > 128;
+    if (run.options.paid_projections) {
+      if (!paid_before_search(proof, old, input, structure, weights, job, memory, work, err)) return false;
+      if (run.details.paid.promoted) return true;
+    }
     if (!restore(old, bank)) return false;
     if (run.options.fixed_bank) return fixed_search(proof, old, bank, opt);
     const bool deep = work.limit - work.used > 8'000'000'000ULL;

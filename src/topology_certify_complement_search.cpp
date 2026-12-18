@@ -1,6 +1,7 @@
 #include "topology_certify_complement_search.hpp"
 #include "topology_certify_block_count.hpp"
 #include "topology_certify_growth.hpp"
+#include "topology_certify_paid.hpp"
 
 namespace matsen::larch3::topology_receipt_detail {
 namespace {
@@ -45,6 +46,7 @@ struct search {
   topology_bound_meter& work;
   error& err;
   bool interacting{};
+  width_report* widths{};
 
   size_t tips{}, live{}, challengers[max_points]{};
   wide_recipe edits{memory};
@@ -194,7 +196,11 @@ struct search {
     local.limit = local.used + (local.limit - local.used) / 3;
     const auto* target = live ? points.coordinates.data() + challengers[0] : nullptr;
     const bool ok = mutate_operands(input, opt.dual.data(), target, parents, pass, cap, memory,
-                                    local, batch, report.mutations, err);
+                                    local, batch, report.mutations, err, widths);
+    if (widths) {
+      ++widths->calls;
+      widths->work += local.used - work.used;
+    }
     work.used = local.used;
     work.next_clock_check = local.next_clock_check;
     // A local cap preserves the already completed projections. Orphan
@@ -634,6 +640,10 @@ struct search {
     for (auto p : edits.primitives) {
       p.first += start;
       if (!rows.primitives.push(p, err)) return false;
+      if (widths) {
+        ++widths->kept_all;
+        if (p.count >= 27) ++widths->kept[p.count - 27];
+      }
     }
     report.near_kept = near;
     unsigned excluded{};
@@ -663,10 +673,11 @@ struct search {
 bool separate_complements(topology_bound_input input, const topology_weighted_bank& weights,
                           const hybrid_repack& opt, const counter_points& points, wide_recipe& rows,
                           uint64_t pass, size_t limit, complement_report& report, memory_budget& memory,
-                          topology_bound_meter& work, error& err, bool interacting) noexcept {
+                          topology_bound_meter& work, error& err, bool interacting, width_report* widths) noexcept {
   report = {};
   err = {};
-  return search{input, weights, opt, points, rows, pass, limit, report, memory, work, err, interacting}.run();
+  return search{input, weights, opt, points, rows, pass, limit, report, memory, work, err, interacting,
+                widths}.run();
 }
 
 } // namespace matsen::larch3::topology_receipt_detail

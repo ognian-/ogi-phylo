@@ -608,8 +608,10 @@ void describe_profile(io::json_writer& json, const topology_receipt_detail::camp
   json.end();
 }
 
-void describe_repairs(io::json_writer& json, const topology_receipt_detail::repair_trace& trace) noexcept {
-  json.field("mapping_work", trace.mapping_work)
+void describe_repairs(io::json_writer& json, const topology_receipt_detail::repair_trace& trace,
+                      bool admissions = false) noexcept {
+  json.field("admitted", trace.admitted).field("selection_work", trace.selection_work)
+      .field("mapping_work", trace.mapping_work)
       .field("active_sum", trace.active_sum).field("first_hit_sum", trace.first_sum)
       .field("events_recorded", trace.recorded)
       .key("rejections").array();
@@ -618,7 +620,9 @@ void describe_repairs(io::json_writer& json, const topology_receipt_detail::repa
     json.object().field("active", e.active).field("first_hit", e.first_hit)
         .field("violations", e.violations).field("work", e.work)
         .field("trial_work", e.trial_work).field("leaves", e.leaves)
-        .field("replayed", e.replayed).end();
+        .field("replayed", e.replayed);
+    if (admissions) json.field("admitted", e.admitted);
+    json.end();
   }
   json.end();
 }
@@ -627,7 +631,7 @@ void describe_splits(io::json_writer& json, const topology_receipt_detail::split
   if (!panel.requested) return;
   json.key("comparison").object()
       .field("attempted", panel.attempted)
-      .field("winner", panel.winner < panel.count ? panel.name(panel.winner) : "none")
+      .field("winner", panel.winner < panel.size() ? panel.name(panel.winner) : "none")
       .field("total_work", panel.total)
       .field("copy_work", panel.copy_work).field("scratch_limit", panel.scratch_limit)
       .field("branch_limit", panel.branch_limit).field("check_limit", panel.check_limit)
@@ -662,7 +666,7 @@ void describe_splits(io::json_writer& json, const topology_receipt_detail::split
           .field("revalidated_leaves", a.revalidated).field("discarded_leaves", a.discarded)
           .field("replayed_leaf_work", a.replay_work).field("checkpoint_write_work", a.write_work)
           .field("proof_leaves", a.proof_leaves);
-      describe_repairs(json, a.trace);
+      describe_repairs(json, a.trace, panel.admissions);
     }
     if (e.root_column != UINT64_MAX)
       json.field("root_column", e.root_column).field("root_cut", e.root_cut);
@@ -689,10 +693,58 @@ void describe_splits(io::json_writer& json, const topology_receipt_detail::split
 
 void describe_searches(io::json_writer& json, const topology_receipt_detail::campaign_report& m) noexcept {
   describe_splits(json, m.comparison);
+  if (m.paid.attempted) {
+    const auto& p = m.paid;
+    json.key("paid").object()
+        .field("attempted", p.attempted)
+        .field("opened", p.opened)
+        .field("limited", p.limited)
+        .field("verified", p.verified)
+        .field("promoted", p.promoted)
+        .field("rows", p.rows)
+        .field("payments", p.payments)
+        .field("references", p.references)
+        .field("supports", p.supports)
+        .field("charts", p.charts)
+        .field("caps", p.caps)
+        .field("offers", p.offers)
+        .field("accepted", p.accepted)
+        .field("rejected", p.rejected)
+        .field("before_n", p.before_n)
+        .field("before_d", p.before_d)
+        .field("before_lower", p.before_lower)
+        .field("after_n", p.after_n)
+        .field("after_d", p.after_d)
+        .field("after_lower", p.after_lower)
+        .field("decode_work", p.decode_work)
+        .field("closure_work", p.closure_work)
+        .field("chart_work", p.chart_work)
+        .field("validation_work", p.validation_work)
+        .field("verify_work", p.verify_work)
+        .field("work", p.work)
+        .end();
+  }
+  if (m.requested_operands) {
+    const auto& w = m.widths;
+    json.key("widths").object().field("staggered", w.staggered)
+        .field("calls", w.calls).field("work", w.work)
+        .field("checked_all", w.checked_all).field("offered_all", w.offered_all).field("kept_all", w.kept_all);
+    const auto counts = [&](const char* name, const uint64_t (&values)[6]) noexcept {
+      json.key(name).array();
+      for (auto v : values) json.number(v);
+      json.end();
+    };
+    counts("checked", w.checked);
+    counts("offered", w.offered);
+    counts("kept", w.kept);
+    json.end();
+  }
   if (m.fixed.requested) {
     const auto& f = m.fixed;
     hash_text hash{};
     json.key("fixed_bank").object()
+        .field("mode", m.comparison.admissions ? "comparison" :
+                         topology_receipt_detail::admission_name(m.selected_admission))
         .field("ready", f.ready).field("started", f.started)
         .field("target", f.target).field("rows", f.rows).field("columns", f.columns)
         .field("initial_rows", f.initial_rows)
@@ -1069,9 +1121,18 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   const bool compose = c.composition != topology_receipt_detail::composition_policy::off;
   const bool selective = c.restore_set || c.restore != topology_receipt_detail::restore_policy::full;
   const bool activation = c.activation != topology_receipt_detail::activation_policy::off;
-  const bool compare = c.compare_splits || c.compare_repairs;
+  const bool compare = c.compare_splits || c.compare_repairs || c.compare_admission;
   const bool fixed = c.fixed_bank || compare;
-  const bool searches = c.portfolios || c.operands || c.strong || fixed;
+  const bool searches = c.portfolios || c.operands || c.strong || fixed || c.paid_projections;
+  if (c.depth_sweeps && (!c.portfolios || (c.depth_sweeps != 1 && c.depth_sweeps != 2 && c.depth_sweeps != 4)))
+    return fail(err, errc::malformed, 0, "depth sweeps require a portfolio with 1, 2 or 4 sweeps");
+  if (c.stagger_widths && !c.operands)
+    return fail(err, errc::malformed, 0, "--stagger-widths requires --operands");
+  if (c.paid_projections && (!options.resume || fixed || trace || c.pilot_rounds || c.stagger_widths ||
+                            c.restore != topology_receipt_detail::restore_policy::full))
+    return fail(err, errc::malformed, 0, "--paid-projections requires ordinary full checkpoint resume");
+  if (c.admission_set && (!c.fixed_bank || compare || c.branch_bank == branch_bank_policy::full))
+    return fail(err, errc::malformed, 0, "--admission requires a single compact --fixed-bank");
   const bool advanced = searches || activation || c.root_integral || c.prefix_set ||
                         selective || c.pilot_rounds || c.early_challenger || c.cache_leaves ||
                         c.branch_scale != 1 || trace || c.profile_basis;
@@ -1083,11 +1144,12 @@ bool build(const certificate_options& options, certificate_result& r, error& err
     return fail(err, errc::malformed, 0, "split experiments require a fixed bank");
   if ((c.root_only && c.strong) || (c.resolve_children && !c.root_only && !c.strong) ||
       (c.compare_splits && c.compare_repairs) ||
+      (c.compare_admission && (c.compare_splits || c.compare_repairs || c.fixed_bank)) ||
       (compare && (c.root_only || c.strong || c.resolve_children || c.cumulative_trials ||
                    c.profile_basis || c.cache_leaves || c.revalidate)))
     return fail(err, errc::malformed, 0, "conflicting split trial controls");
   if ((c.cumulative_trials && !c.strong) ||
-      ((c.cumulative_trials || c.compare_repairs) && c.branch_bank == branch_bank_policy::full))
+      ((c.cumulative_trials || c.compare_repairs || c.compare_admission) && c.branch_bank == branch_bank_policy::full))
     return fail(err, errc::malformed, 0, "repair trials require strong branching on a compact bank");
   if (c.cumulative_trials) inputs.campaign.branch_bank = branch_bank_policy::compact;
   if (fixed) {
@@ -1173,7 +1235,10 @@ bool build(const certificate_options& options, certificate_result& r, error& err
       return fail(err, errc::malformed, 0, "resume search controls require a certificate without a plan");
     inputs.out = options.out;
   }
-  if (!files.start(inputs, staged, err) || !produce(inputs, staged, budget, r, err) ||
+  if (!files.start(inputs, staged, err)) return false;
+  if (c.paid_projections && !staged.prior_state)
+    return fail(err, errc::malformed, 0, "--paid-projections requires discovery.bin");
+  if (!produce(inputs, staged, budget, r, err) ||
       !replay(staged, budget, r, err))
     return false;
   if (r.verified.lower_available) r.starter_lower = r.verified.lower_bound;
@@ -1202,7 +1267,9 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   r.discovery.details.cumulative_trials = staged.campaign.cumulative_trials;
   r.discovery.details.fixed.requested = staged.campaign.fixed_bank;
   r.discovery.details.comparison.requested = compare;
-  r.discovery.details.comparison.repairs = staged.campaign.compare_repairs;
+  r.discovery.details.comparison.repairs = staged.campaign.compare_repairs || c.compare_admission;
+  r.discovery.details.comparison.admissions = c.compare_admission;
+  r.discovery.details.selected_admission = c.admission;
   r.elapsed_ns = clock_ns() - budget.start;
   return create_file(
              files.result, [&](byte_sink sink) noexcept { return describe(sink, r, true); }, err) &&
@@ -1250,6 +1317,18 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
     }
     if (certify && key == "--portfolios" && !q.campaign.portfolios) {
       q.campaign.portfolios = true;
+      continue;
+    }
+    if (certify && key == "--compare-admission" && !q.campaign.compare_admission) {
+      q.campaign.compare_admission = true;
+      continue;
+    }
+    if (certify && key == "--paid-projections" && !q.campaign.paid_projections) {
+      q.campaign.paid_projections = true;
+      continue;
+    }
+    if (certify && key == "--stagger-widths" && !q.campaign.stagger_widths) {
+      q.campaign.stagger_widths = true;
       continue;
     }
     if (certify && key == "--operands" && !q.campaign.operands) {
@@ -1313,7 +1392,19 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
     };
     if (key == "--source" && !q.source)
       q.source = value;
-    else if (certify && key == "--resume" && !q.resume)
+    else if (certify && key == "--admission" && !q.campaign.admission_set) {
+      using topology_receipt_detail::admission_policy;
+      const ogi::string_view mode{value};
+      if (mode == "first") q.campaign.admission = admission_policy::first;
+      else if (mode == "light") q.campaign.admission = admission_policy::light;
+      else if (mode == "diverse") q.campaign.admission = admission_policy::diverse;
+      else if (mode != "all") return false;
+      q.campaign.admission_set = true;
+    } else if (certify && key == "--depth-sweeps" && !q.campaign.depth_sweeps) {
+      uint64_t n{};
+      if (!ogi::parse_decimal_u64(value, n) || (n != 1 && n != 2 && n != 4)) return false;
+      q.campaign.depth_sweeps = uint8_t(n);
+    } else if (certify && key == "--resume" && !q.resume)
       q.resume = value;
     else if (key == "--witness" && !q.witness)
       q.witness = value;
@@ -1426,6 +1517,7 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
     } else
       return false;
   }
+  if (q.campaign.depth_sweeps) q.campaign.portfolios = true;
   return true;
 }
 } // namespace
@@ -1505,7 +1597,8 @@ bool certify_directory(const certificate_options& options, certificate_result& r
   if ((restart || options.portfolio) &&
       (options.campaign.portfolios || options.campaign.operands || options.campaign.strong ||
        options.campaign.fixed_bank || options.campaign.compare_splits || options.campaign.root_only ||
-       options.campaign.compare_repairs || options.campaign.cumulative_trials ||
+       options.campaign.compare_repairs || options.campaign.compare_admission || options.campaign.admission_set ||
+       options.campaign.paid_projections || options.campaign.stagger_widths || options.campaign.cumulative_trials ||
        options.campaign.resolve_children || options.campaign.split_work))
     return fail(err, errc::malformed, 0, "experimental searches require a single search");
   if ((restart || options.portfolio) &&
@@ -1560,7 +1653,8 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
                   "  [--basis-reuse measure|siblings|both|paired] [--prefix standard|large|compact]\n"
                   "  [--completion-restart restart|keep] [--root-integral]\n"
                   "  [--activation none|same|frozen|refit|integer]\n"
-                  "  [--portfolios | --operands | --fixed-bank | --compare-splits | --compare-repairs]\n"
+                  "  [--portfolios | --operands | --fixed-bank | --compare-splits | --compare-repairs | --compare-admission]\n"
+                  "  [--admission all|first|light|diverse] [--stagger-widths] [--paid-projections] [--depth-sweeps 1|2|4]\n"
                   "  [--strong | --root-trials] [--resolve-children] [--split-work N]\n"
                   "  [--cumulative-trials]\n"
                   "  [--work N] [--verify-work N] [--memory-mib N] [--seconds N]\n"

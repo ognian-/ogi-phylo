@@ -229,6 +229,45 @@ void mixed_sweep() {
   hybrid_bank replay{memory};
   CHECK(build_hybrid_rows(input, structure, weights, menu.primitives.data(), menu.primitives.size(),
                           menu.labels.data(), menu.labels.size(), memory, work, replay, err));
+  // A separate lease preserves the entire existing contact menu. Each
+  // complementary half is checked independently in original site order.
+  {
+    portfolio_search extra{memory};
+    extra.portable = true;
+    portfolio_report counts{};
+    topology_bound_meter lease{420'000'000};
+    wide_recipe larger{memory}, merged{memory};
+    CHECK(extra.generate(input, structure, bank, rows, local, point, 0, {16, 0, 0},
+                         larger, counts, lease, err, true, &hints, false, true, true));
+    CHECK(counts.portable_work && counts.portable_work < lease.used && !counts.portable_limited);
+    CHECK(counts.portable_tested <= 256 && counts.portable_tested >= counts.portable_offered);
+    CHECK(counts.portable_offered && counts.portable_offered <= 64 && counts.portable_width >= 4);
+    CHECK(counts.portable_violations <= counts.portable_offered);
+    CHECK(larger.primitives.size() == menu.primitives.size() + counts.portable_offered);
+    for (size_t i = 0; i < menu.labels.size(); ++i)
+      CHECK(menu.labels[i].block == larger.labels[i].block && menu.labels[i].tip == larger.labels[i].tip);
+    for (size_t i = menu.primitives.size(); i < larger.primitives.size(); ++i) {
+      const auto& p = larger.primitives[i];
+      CHECK(p.kind == hybrid_kind::connector && p.count >= 4 && p.count <= 32 && p.index);
+      for (size_t j = 1; j < p.count; ++j)
+        CHECK(larger.labels[p.first + j - 1].block < larger.labels[p.first + j].block);
+    }
+    CHECK(extend_portfolio(merged, larger, memory, work, err));
+    const auto previous = merged.primitives.size();
+    CHECK(extend_portfolio(merged, larger, memory, work, err) && merged.primitives.size() == previous);
+    CHECK(extra.admitted(merged, 0, counts, work, err));
+    hybrid_bank bank2{memory};
+    CHECK(build_hybrid_rows(input, structure, weights, merged.primitives.data(), merged.primitives.size(),
+                            merged.labels.data(), merged.labels.size(), memory, work, bank2, err));
+    CHECK(merged.selection.push({previous - 1, {1, 1}}, err));
+    hybrid_packing proof{memory};
+    CHECK(check_hybrid_packing(bank2, {merged.selection.data(), 1}, memory, work, proof, err));
+    CHECK(extra.observe(merged, counts, work, err) && counts.portable_paid == 1);
+    CHECK(!extra.generate(input, structure, bank, rows, local, point, 0, {16, 0, 0},
+                          larger, counts, lease, err, true, &hints, false, true, false));
+    CHECK(err.code == errc::malformed);
+    err = {};
+  }
   // Use a lease large enough for a mixed-width projection menu but too
   // small for rebuilding the contact graph. Charge the partial scan and
   // retain all original panels, including their physical tip identities.

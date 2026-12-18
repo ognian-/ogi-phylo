@@ -11,6 +11,7 @@ struct rotation_costs {
   const topology_weighted_bank& weights;
   const wide_recipe& rows;
   bool directional{};
+  bool portable{};
 };
 
 struct rotation_report {
@@ -26,6 +27,8 @@ struct rotation_report {
   uint64_t return_rows{}, return_pivots{}, return_work{}, return_n{}, return_d{}, return_hits{};
   uint64_t return_ties{}, return_paid{}, return_limited{}, rejected_return{}, directional_rows{};
   uint64_t rescue_attempts{}, rescue_hits{}, rescue_work{}, rescue_n{}, rescue_d{}, rescue_limited{};
+  uint64_t portable_tested{}, portable_offered{}, portable_width{}, portable_work{}, portable_limited{};
+  uint64_t portable_violations{}, portable_paid{};
 };
 
 // Propose up to rotations disjoint exchanges of original site coordinates.
@@ -48,6 +51,6 @@ bool write_rotation_plan(ogi::io::byte_sink, const topology_structure_bank&,
 // blocks to a fresh primitive menu. Rebuild all recipes before pricing.
 bool append_rotation_connectors(topology_bound_input, const topology_structure_bank& original,
                                 const topology_structure_bank& fresh, wide_recipe&,
-                                memory_budget&, topology_bound_meter&, error&) noexcept;
+                                memory_budget&, topology_bound_meter&, error&, bool portable = false) noexcept;
 
 } // namespace matsen::larch3::topology_receipt_detail

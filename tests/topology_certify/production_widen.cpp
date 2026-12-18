@@ -1,4 +1,4 @@
-#include "../../src/topology_certify_widen.hpp"
+#include "../../src/topology_certify_wide.hpp"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -15,6 +15,34 @@ void check(bool value, const char* text, int line) {
 
 constexpr uint64_t full = 100000000;
 constexpr size_t n = 7;
+
+void nomination() {
+  memory_budget memory{1 << 20};
+  topology_bound_meter work{full};
+  error err{};
+  hybrid_bank old{memory}, candidates{memory};
+  old.sites = candidates.sites = 1;
+  old.columns = candidates.columns = 3;
+  // The checked repair raises coordinate 1 to 1 before pricing the
+  // proposals. The last row is then stronger than the 64 tied rows.
+  CHECK(old.coefficients.push({1,1}, err) && old.rows.push({0,1,1}, err));
+  for (size_t i = 0; i < 65; ++i) {
+    CHECK(candidates.coefficients.push({i == 64 ? 2U : 1U,1}, err));
+    CHECK(candidates.rows.push({i,1,2}, err));
+  }
+  buffer<double> dual{memory,true};
+  buffer<uint8_t> keep{memory,true};
+  CHECK(dual.resize(3, err));
+  CHECK(direct_incidence(old, dual, candidates, keep, memory, work, err));
+  CHECK(keep.size() == 65 && keep[64] && !keep[63]);
+  for (size_t i = 0; i < 63; ++i) CHECK(keep[i]);
+  topology_bound_meter short_run{work.used - 1};
+  CHECK(!direct_incidence(old, dual, candidates, keep, memory, short_run, err));
+  CHECK(short_run.stop == topology_bound_stop::work_limit && err.code == errc::none);
+  candidates.coefficients[0].column = 0;
+  CHECK(!direct_incidence(old, dual, candidates, keep, memory, work, err));
+  CHECK(err.code == errc::invalid_graph);
+}
 
 struct cube {
   memory_budget memory{1 << 24};
@@ -149,6 +177,32 @@ void broad() {
     if (__builtin_popcount(used) == width && r.index == 11) found = true;
   }
   CHECK(found);
+  for (const auto policy : {depth_menu::all, depth_menu::first, depth_menu::direct}) {
+    portfolio_search search{memory};
+    portfolio_report report{};
+    wide_recipe rows{memory};
+    for (size_t i = 0; i < width; ++i) CHECK(rows.primitives.push({hybrid_kind::bridge, i}, err));
+    hybrid_bank bank{memory};
+    topology_bound_meter budget{1'000'000'000};
+    CHECK(build_hybrid_rows(input, structure, weights, rows.primitives.data(), width, nullptr, 0,
+                            memory, budget, bank, err));
+    // A paid singleton cut must be moved past only the retained rows.
+    CHECK(rows.inputs.push({0,1}, err) && rows.cuts.push({0,1,2}, err));
+    CHECK(append_hybrid_cut(bank, rows.inputs.data(), 1, 2, memory, budget, err));
+    CHECK(rows.selection.push({width, {1,1}}, err));
+    buffer<double> dual{memory, true};
+    CHECK(dual.resize(bank.columns, err));
+    CHECK(extend_depth(input, structure, weights, bank, rows, dual, 0, 4, policy, search,
+                       report, budget, err));
+    CHECK(report.rounds == 4 && report.depth_batches == 1 && search.frontier.generation == 4);
+    CHECK(report.depth_pool > 64 && report.incidence_added == (policy == depth_menu::all ? report.depth_pool : 64));
+    CHECK(report.incidence_offered >= report.depth_pool && !report.shape_work);
+    CHECK(rows.selection[0].row == rows.primitives.size());
+    CHECK(extend_checked_primitives(input, structure, weights, rows, width, memory, budget,
+                                    bank, err, nullptr, nullptr));
+    hybrid_packing proof{memory};
+    CHECK(check_hybrid_packing(bank, {rows.selection.data(), 1}, memory, budget, proof, err));
+  }
   hybrid_bank replay{memory};
   CHECK(build_hybrid_rows(input, structure, weights, batch.rows.data(), batch.rows.size(),
                           batch.labels.data(), batch.labels.size(), memory, work, replay, err));
@@ -179,6 +233,7 @@ void broad() {
 } // namespace
 
 int main() {
+  nomination();
   broad();
   cube first;
   first.check_batch();
