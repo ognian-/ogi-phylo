@@ -1,14 +1,23 @@
 #pragma once
 
 #include "topology_certify_wide_write.hpp"
-
-namespace matsen {
-struct hybrid_carry;
-}
+#include "topology_certify_repack.hpp"
 
 namespace matsen::larch3::topology_receipt_detail {
 
 struct claim;
+
+// Numerical advice from the last surviving compact box. LP bound rows
+// follow the auxiliary penalty row. The compact wrapper owns this state.
+struct branch_basis {
+  hybrid_carry carry;
+  buffer<size_t> shadow;
+  explicit branch_basis(memory_budget& m) noexcept : carry{m}, shadow{m, true} {}
+};
+
+struct branch_depth {
+  uint64_t solves{}, pivots{}, restored{}, cold{}, changes{}, replayed{}, truncated{};
+};
 
 // Private to one compact repair sequence. Only branch search may
 // populate this from its own completed checks. No import or export.
@@ -23,9 +32,37 @@ class branch_leaf_cache {
       : checked{m, true}, costs{m, true}, repairs_only{repairs} {}
 };
 
+struct branch_profile {
+  uint64_t sibling_snapshots{}, sibling_restores{}, sibling_fallbacks{}, sibling_work{};
+  uint64_t growth_restores{}, growth_fallbacks{}, growth_work{};
+  // Depths 0, 1, 2, 3, 4–7, 8–15, 16–31, and 32 or deeper.
+  static constexpr size_t depth_bins = 8;
+  branch_depth profile[depth_bins]{};
+  void merge_profiles(const branch_profile& prior) noexcept {
+    sibling_snapshots += prior.sibling_snapshots;
+    sibling_restores += prior.sibling_restores;
+    sibling_fallbacks += prior.sibling_fallbacks;
+    sibling_work += prior.sibling_work;
+    growth_restores += prior.growth_restores;
+    growth_fallbacks += prior.growth_fallbacks;
+    growth_work += prior.growth_work;
+    for (size_t i = 0; i < depth_bins; ++i) {
+      auto& dst = profile[i];
+      const auto& src = prior.profile[i];
+      dst.solves += src.solves;
+      dst.pivots += src.pivots;
+      dst.restored += src.restored;
+      dst.cold += src.cold;
+      dst.changes += src.changes;
+      dst.replayed += src.replayed;
+      dst.truncated += src.truncated;
+    }
+  }
+};
+
 // Search limits apply across the whole tree, including tentative leaves.
 // A candidate still requires independent topology receipt verification.
-struct branch_report {
+struct branch_report : branch_profile {
   uint64_t nodes_limit{127}, pivot_limit{4096}, work_limit{300000000};
   // Optional monotonic deadline for this attempt including publication.
   // Only an earlier deadline can leave the enclosing meter usable.
@@ -35,6 +72,8 @@ struct branch_report {
   // serialized. The borrowed view is cleared after the call.
   const hybrid_carry* seed{};
   bool seeded{};
+  bool profile_basis{}, reuse_basis{}, reuse_growth{};
+  branch_basis* basis{};
   uint64_t nodes{}, leaves{}, pivots{}, lower{}, work{}, restored{}, depth{};
   bool proved{}, limited{}, survived{};
   buffer<uint8_t> candidate;

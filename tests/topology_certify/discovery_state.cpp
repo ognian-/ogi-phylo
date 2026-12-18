@@ -180,6 +180,41 @@ void roundtrip(const char* path) {
   CHECK(f.load());
 }
 
+void temporal(const char* path) {
+  fixture f{path};
+  CHECK(f.save() && f.load());
+  const auto ordinary = f.work.used;
+  CHECK(!f.after.progress.temporal.prior_repairs);
+  f.before.progress.temporal = {998, 3, 5, 1, 1};
+  CHECK(f.save() && f.load() && f.work.used > ordinary);
+  const auto& t = f.after.progress.temporal;
+  CHECK(t.prior_repair_work == 998 && t.prior_repairs == 3 && t.point_age == 5 &&
+        t.prior_point_age == 1 && t.point_live);
+  CHECK(f.after.packing.lower == 15 && f.after.points.viable == 3 && f.after.branch[1] == 42);
+  f.before.progress.temporal.point_live = 2;
+  CHECK(!f.save() && f.load() && t.point_live == 1);
+  // Recomputing a digest cannot authorize an unknown live-point flag
+  // or make a trailing history legal under the original format.
+  uint8_t bytes[2048]{};
+  auto* file = fopen(path, "rb");
+  CHECK(file);
+  const auto n = fread(bytes, 1, sizeof(bytes), file);
+  CHECK(n > 80 && n < sizeof(bytes) && feof(file) && !ferror(file) && !fclose(file));
+  CHECK(bytes[7] == '2' && bytes[n - 40] == 1);
+  for (size_t i = 0; i < 2; ++i) {
+    bytes[n - 40] = i ? 1 : 2;
+    bytes[7] = i ? '1' : '2';
+    ogi::sha256_digest hash{};
+    CHECK(ogi::sha256({bytes, n - 32}, hash));
+    file = fopen(path, "wb");
+    CHECK(file && fwrite(bytes, 1, n - 32, file) == n - 32 && fwrite(hash.bytes, 1, 32, file) == 32 &&
+          !fclose(file));
+    CHECK(!f.load() && f.err.code == errc::malformed && t.point_age == 5);
+  }
+  f.before.progress.temporal = {};
+  CHECK(f.save() && f.load() && f.work.used == ordinary && !t.prior_repairs);
+}
+
 void reject(const char* path) {
   fixture f{path};
   // Every save below is well-framed and carries a correct checksum.
@@ -264,6 +299,7 @@ int main(int argc, char** argv) {
   roundtrip(argv[1]);
   retain_validated(argv[1]);
   interleaved_rows(argv[1]);
+  temporal(argv[1]);
   reject(argv[1]);
   extents(argv[1]);
 }

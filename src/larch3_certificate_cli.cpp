@@ -462,6 +462,76 @@ void describe_attribution(io::json_writer& json,
   json.end();
 }
 
+void describe_temporal(io::json_writer& json, const topology_receipt_detail::temporal_report& t) noexcept {
+  if (t.policy == topology_receipt_detail::probe_policy::off) return;
+  json.key("temporal").object().field("policy", probe_name(t.policy))
+      .field("count", t.count).field("dropped", t.dropped)
+      .field("feature_work", t.feature_work).field("refit_work", t.refit_work)
+      .field("action_work", t.action_work).field("action_lower", t.action_lower)
+      .key("frames").array();
+  for (size_t i = 0; i < t.count; ++i) {
+    const auto& f = t.frames[i];
+    json.object()
+        .field("pass", f.pass)
+        .field("work", f.work)
+        .field("lower", f.lower)
+        .field("bonus", f.bonus)
+        .field("stale", f.stale)
+        .field("full", f.full)
+        .field("near", f.near)
+        .field("restored", f.restored)
+        .field("paid", f.paid)
+        .field("prior_paid", f.prior_paid)
+        .field("paid_added", f.paid_added)
+        .field("paid_removed", f.paid_removed)
+        .field("binding", f.binding)
+        .field("prior_binding", f.prior_binding)
+        .field("binding_added", f.binding_added)
+        .field("binding_removed", f.binding_removed)
+        .field("columns", f.columns)
+        .field("charge_n", f.charge_n)
+        .field("charge_d", f.charge_d)
+        .field("prior_charge_n", f.prior_charge_n)
+        .field("prior_charge_d", f.prior_charge_d)
+        .field("prior_repair_work", f.prior_repair_work)
+        .field("prior_repairs", f.prior_repairs)
+        .field("point_age", f.point_age)
+        .field("prior_point_age", f.prior_point_age)
+        .field("point_live", f.point_live)
+        .field("action", probe_action_name(f.action)).end();
+  }
+  json.end().end();
+}
+
+void describe_profile(io::json_writer& json, const topology_receipt_detail::campaign_report& m) noexcept {
+  if (!m.profile_basis) return;
+  const auto& p = m.profile;
+  json.field("basis_reuse", m.reuse_growth ? "both" : m.reuse_basis ? "siblings" : "measure")
+      .field("sibling_snapshots", p.sibling_snapshots)
+      .field("sibling_restores", p.sibling_restores)
+      .field("sibling_fallbacks", p.sibling_fallbacks)
+      .field("sibling_work", p.sibling_work)
+      .field("growth_restores", p.growth_restores)
+      .field("growth_fallbacks", p.growth_fallbacks)
+      .field("growth_work", p.growth_work)
+      .key("depth_profile").array();
+  constexpr uint64_t depth[]{0, 1, 2, 3, 4, 8, 16, 32};
+  static_assert(sizeof(depth) / sizeof(*depth) == topology_receipt_detail::branch_profile::depth_bins);
+  for (size_t i = 0; i < p.depth_bins; ++i) {
+    const auto& d = p.profile[i];
+    json.object().field("depth", depth[i])
+        .field("solves", d.solves)
+        .field("pivots", d.pivots)
+        .field("restored", d.restored)
+        .field("cold", d.cold)
+        .field("changes", d.changes)
+        .field("replayed", d.replayed)
+        .field("truncated", d.truncated)
+        .end();
+  }
+  json.end();
+}
+
 bool describe(byte_sink output, const certificate_result& r, bool producing) noexcept {
   io::json_writer json{output};
   const auto& a = r.verified;
@@ -503,7 +573,8 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
     const auto& m = d.details;
     if (m.diagnostic) describe_attribution(json, m.attribution);
     if (r.portfolio.published) describe_portfolio(json, r.portfolio);
-    const auto starter = r.portfolio.restart_race ? "restart-race" :
+    const auto starter = r.portfolio.adaptive_restart ? "adaptive-restart" :
+                         r.portfolio.restart_race ? "restart-race" :
                          r.portfolio.published ? "portfolio" : r.prior_proof_sha256[0] ? "resume" :
                          r.plan_sha256[0] ? "plan" :
                          r.starter == topology_starter::classic ? "classic" :
@@ -588,6 +659,8 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
         .field("donor_first_lower", m.donor_first_lower)
         .field("donor_last_lower", m.donor_last_lower)
         .field("donor_cached", m.donor_cached)
+        .field("startup_work", m.startup_work)
+        .field("snapshot_pass", m.snapshot_pass)
         .field("first_round_work", m.first_round_work)
         .field("first_round_lower", m.first_round_lower)
         .field("restore_policy", topology_receipt_detail::restore_name(m.restore))
@@ -598,6 +671,8 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
         .field("early_proved", m.early_proved)
         .field("second_round_work", m.second_round_work)
         .field("second_round_lower", m.second_round_lower)
+        .field("first_pack_n", m.first_pack_n).field("first_pack_d", m.first_pack_d)
+        .field("second_pack_n", m.second_pack_n).field("second_pack_d", m.second_pack_d)
         .field("restore_bank", m.restore_bank)
         .field("restore_active", m.restore_active)
         .field("restore_selection", m.restore_selection)
@@ -698,8 +773,10 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
         .field("revalidated_leaves", m.revalidated_leaves)
         .field("discarded_leaves", m.discarded_leaves)
         .field("branch_proved", d.branch_proved)
-        .field("limited", d.limited)
-        .end();
+        .field("limited", d.limited);
+    describe_temporal(json, m.temporal);
+    describe_profile(json, m);
+    json.end();
   }
   return json.end().finish_line();
 }
@@ -720,16 +797,28 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   auto inputs = options;
   const auto& c = options.campaign;
   using topology_receipt_detail::branch_bank_policy;
+  using topology_receipt_detail::probe_policy;
+  const bool trace = c.probe != probe_policy::off;
+  const bool schedule = trace && c.probe != probe_policy::observe;
   const bool bank = c.branch_bank != branch_bank_policy::adaptive;
   const bool compose = c.composition != topology_receipt_detail::composition_policy::off;
   const bool selective = c.restore_set || c.restore != topology_receipt_detail::restore_policy::full;
-  const bool advanced = selective || c.pilot_rounds || c.early_challenger || c.cache_leaves || c.branch_scale != 1;
+  const bool advanced = selective || c.pilot_rounds || c.early_challenger || c.cache_leaves ||
+                        c.branch_scale != 1 || trace || c.profile_basis;
   const bool controls = c.targeted || c.donor || c.attribute || bank || c.revalidate || compose ||
                         c.guards || advanced || options.branch_percent != UINT64_MAX;
   if (controls && (!options.improve || options.plan))
     return fail(err, errc::malformed, 0, "search controls require automatic discovery");
   if (selective && !options.resume)
     return fail(err, errc::malformed, 0, "restore policy requires a certificate to resume");
+  if (trace && (c.attribute || c.pilot_rounds || c.donor ||
+                (schedule && (c.guards || c.early_challenger || options.branch_percent == 100 ||
+                              c.branch_bank == branch_bank_policy::full))))
+    return fail(err, errc::malformed, 0, "probe scheduling requires ordinary pricing without donor or guard overrides");
+  if (c.profile_basis && (!options.branch_percent || c.attribute || c.pilot_rounds ||
+                          (c.reuse_growth && c.branch_bank == branch_bank_policy::full)))
+    return fail(err, errc::malformed, 0, "basis reuse requires integer search and compact repairs for growth");
+  if (c.reuse_growth) inputs.campaign.branch_bank = branch_bank_policy::compact;
   if (c.pilot_rounds && (!options.resume || c.pilot_rounds > 64 || c.attribute || c.donor || bank ||
       c.cache_leaves || c.revalidate || c.branch_scale != 1 || c.early_challenger ||
       (options.branch_percent != UINT64_MAX && options.branch_percent)))
@@ -787,6 +876,10 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   r.discovery.details.restore = staged.campaign.restore;
   r.discovery.details.pilot_rounds = staged.campaign.pilot_rounds;
   r.discovery.details.branch_scale = staged.campaign.branch_scale;
+  r.discovery.details.temporal.policy = staged.campaign.probe;
+  r.discovery.details.profile_basis = staged.campaign.profile_basis;
+  r.discovery.details.reuse_basis = staged.campaign.reuse_basis;
+  r.discovery.details.reuse_growth = staged.campaign.reuse_growth;
   r.elapsed_ns = clock_ns() - budget.start;
   return create_file(
              files.result, [&](byte_sink sink) noexcept { return describe(sink, r, true); }, err) &&
@@ -804,6 +897,10 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
   bool seen_rounds{}, seen_scale{};
   for (int i = 2; i < argc; ++i) {
     const ogi::string_view key{argv[i]};
+    if (certify && key == "--adaptive-restart" && !q.adaptive_restart) {
+      q.adaptive_restart = true;
+      continue;
+    }
     if (certify && key == "--restart-race" && !q.restart_race) {
       q.restart_race = true;
       continue;
@@ -866,6 +963,20 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
     else if (key == "--work" && certify) {
       if (!number(q.work, seen_work))
         return false;
+    } else if (certify && key == "--probe" && q.campaign.probe == topology_receipt_detail::probe_policy::off) {
+      using topology_receipt_detail::probe_policy;
+      const ogi::string_view mode{value};
+      if (mode == "observe") q.campaign.probe = probe_policy::observe;
+      else if (mode == "refit") q.campaign.probe = probe_policy::refit;
+      else if (mode == "deferred") q.campaign.probe = probe_policy::deferred;
+      else if (mode == "temporal") q.campaign.probe = probe_policy::temporal;
+      else return false;
+    } else if (certify && key == "--basis-reuse" && !q.campaign.profile_basis) {
+      const ogi::string_view mode{value};
+      if (mode != "measure" && mode != "siblings" && mode != "both") return false;
+      q.campaign.profile_basis = true;
+      q.campaign.reuse_basis = mode != "measure";
+      q.campaign.reuse_growth = mode == "both";
     } else if (certify && key == "--starter" && q.starter == topology_starter::automatic) {
       const ogi::string_view mode{value};
       if (mode == "classic") q.starter = topology_starter::classic;
@@ -980,7 +1091,11 @@ bool certify_directory(const certificate_options& options, certificate_result& r
   err = {};
   if (options.prices)
     options.prices->denominator = 0;
-  if (options.restart_race ? certify_restart_race(options, r, err) :
+  const bool restart = options.restart_race || options.adaptive_restart;
+  if ((restart || options.portfolio) &&
+      (options.campaign.probe != topology_receipt_detail::probe_policy::off || options.campaign.profile_basis))
+    return fail(err, errc::malformed, 0, "probe and basis controls require a single search");
+  if (restart ? certify_restart_race(options, r, err) :
       options.portfolio ? certify_portfolio(options, r, err) : build(options, r, err))
     return true;
   if (options.prices)
@@ -1023,6 +1138,8 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
                   "  [--branch-bank full|compact] [--revalidate] [--attribute]\n"
                   "  [--early-challenger] [--branch-scale 1..64] [--leaf-cache]\n"
                   "  [--restore proof|rows|basis|full] [--pilot-rounds 1..64] [--restart-race]\n"
+                  "  [--adaptive-restart] [--probe observe|refit|deferred|temporal]\n"
+                  "  [--basis-reuse measure|siblings|both]\n"
                   "  [--work N] [--verify-work N] [--memory-mib N] [--seconds N]\n"
                   "Starter caps apply only to fresh automatic proofs. Reserve up to two thirds of time.\n"
                   "Branch share applies to remaining discovery time and work after a checked fit.\n"
@@ -1033,6 +1150,8 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
                   "--early-challenger tries one integer probe before guard pricing.\n"
                   "--leaf-cache reuses checked leaves within a compact repair sequence.\n"
                   "--restart-race compares four restore policies on resume, then continues the winner.\n"
+                  "--adaptive-restart challenges a restored checkpoint with proof-only pricing.\n"
+                  "--probe traces fits or schedules an early refit. --basis-reuse profiles integer search.\n"
                   "--attribute measures a single frozen-price round instead of continuing separation.\n"
                   "Defaults are 12000000000 work, 24000000000 verify work, 1024 MiB and 60 seconds.\n"
                 : "larch3 verify (--certificate DIR | --source PATH --proof PATH) "

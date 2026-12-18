@@ -16,7 +16,11 @@ namespace {
 // Private L3DISC01 wire format. Every length and ordinal is an unsigned
 // little-endian 64-bit value. Prices use binary64 bits, point coordinates
 // use 32 bits and the active mask and optional branch log are byte streams.
+// L3DISC02 adds five advisory counters after the log, before the digest.
+// Ordinary searches continue to write the original format.
 constexpr uint8_t magic[]{'L', '3', 'D', 'I', 'S', 'C', '0', '1'};
+constexpr uint8_t temporal_magic[]{'L', '3', 'D', 'I', 'S', 'C', '0', '2'};
+static_assert(sizeof(temporal_magic) == sizeof(magic));
 constexpr size_t limit = 64U << 20, branch_limit = 8U << 20;
 constexpr size_t digest_size = 32, header_size = sizeof(magic) + 3 * digest_size + (5 + 7 + 12) * 8;
 
@@ -88,7 +92,7 @@ bool warm_keys(const hybrid_bank& bank, const hybrid_carry& carry, size_t primit
 // Offsets are rebuilt from lengths, never accepted from the input.
 struct extent {
   uint64_t np{}, nl{}, nc{}, ni{}, ns{}, keep{}, keys{}, history{}, cursor{}, points{}, full{}, branch{};
-  bool bytes(uint64_t sites, uint64_t columns, size_t& n) const noexcept {
+  bool bytes(uint64_t sites, uint64_t columns, size_t& n, bool temporal) const noexcept {
     if (!sites || sites > columns || !np || np > limit || nc > limit || ns > np + nc ||
         (keep && keep != np + nc) || keys > hybrid_carry::max_active || keys > columns || keys > np + nc ||
         history > spread_bank::capacity || history % 2 || cursor >= spread_bank::capacity || cursor % 2 ||
@@ -104,13 +108,19 @@ struct extent {
     };
     return add(np, 24) && add(nl, 16) && add(nc, 16) && add(ni, 16) && add(ns, 24) && add(keep, 1) &&
            add(keys, 16) && (!history || add(sites, 8 * history)) &&
-           (!points || add(full ? columns : sites, 4 * points)) && add(branch, 1);
+           (!points || add(full ? columns : sites, 4 * points)) && add(branch, 1) &&
+           (!temporal || add(5, 8));
   }
 };
 
+bool valid(const temporal_memory& t) noexcept {
+  return t.point_live <= 1 && (t.point_live || !t.point_age);
+}
+
 bool valid(const discovery_progress& d) noexcept {
   return d.pass <= UINT32_MAX && d.stale <= UINT32_MAX && d.growth_scans <= UINT32_MAX &&
-         d.exchange_scans <= UINT32_MAX && d.growth_kept <= UINT32_MAX && (!d.pack_n || d.pack_d);
+         d.exchange_scans <= UINT32_MAX && d.growth_kept <= UINT32_MAX && (!d.pack_n || d.pack_d) &&
+         valid(d.temporal);
 }
 
 bool read_file(const char* path, buffer<uint8_t>& bytes, topology_bound_meter& work, error& err) noexcept {
@@ -139,7 +149,8 @@ bool read_file(const char* path, buffer<uint8_t>& bytes, topology_bound_meter& w
   ogi::sha256_digest actual{};
   return (ogi::sha256({bytes.data(), n}, actual) &&
           !__builtin_memcmp(bytes.data() + n, actual.bytes, digest_size) &&
-          !__builtin_memcmp(bytes.data(), magic, sizeof(magic))) ||
+          (!__builtin_memcmp(bytes.data(), magic, sizeof(magic)) ||
+           !__builtin_memcmp(bytes.data(), temporal_magic, sizeof(temporal_magic)))) ||
          reject(err);
 }
 
@@ -209,7 +220,9 @@ bool save_discovery(const char* path, const claim& old, const wide_recipe& rows,
     z.ni += x.count;
   }
   size_t n{};
-  if (!z.bytes(bank.sites, bank.columns, n) || bank.rows.size() != z.np + z.nc ||
+  const auto& t = d.temporal;
+  const bool temporal = t.prior_repair_work || t.prior_repairs || t.point_live || t.prior_point_age;
+  if (!z.bytes(bank.sites, bank.columns, n, temporal) || bank.rows.size() != z.np + z.nc ||
       (z.history && (history.sites != bank.sites || history.points.size() < z.history * bank.sites)) ||
       (z.points && (points.sites != bank.sites || points.stride != (z.full ? bank.columns : bank.sites) ||
                     points.coordinates.size() != z.points * points.stride)))
@@ -224,7 +237,7 @@ bool save_discovery(const char* path, const claim& old, const wide_recipe& rows,
       __builtin_memcpy(p, src, size);
     p += size;
   };
-  copy(magic, sizeof(magic));
+  copy(temporal ? temporal_magic : magic, sizeof(magic));
   copy(old.observation.bytes, digest_size);
   copy(old.reference.bytes, digest_size);
   copy(bank_hash.bytes, digest_size);
@@ -275,6 +288,13 @@ bool save_discovery(const char* path, const claim& old, const wide_recipe& rows,
       put(p, x, 4);
   if (branch)
     copy(branch->data(), branch->size());
+  if (temporal) {
+    put(p, t.prior_repair_work);
+    put(p, t.prior_repairs);
+    put(p, t.point_age);
+    put(p, t.prior_point_age);
+    put(p, t.point_live);
+  }
   ogi::sha256_digest digest{};
   if (p != bytes.data() + n - digest_size || !work.take(0) ||
       !ogi::sha256({bytes.data(), n - digest_size}, digest))
@@ -290,6 +310,7 @@ bool load_discovery(const char* path, const claim& old, topology_bound_input inp
   buffer<uint8_t> bytes{memory, true};
   if (!read_file(path, bytes, work, err))
     return false;
+  const bool temporal = !__builtin_memcmp(bytes.data(), temporal_magic, sizeof(temporal_magic));
   const uint8_t* p = bytes.data() + sizeof(magic);
   if (!old.identity || old.sites != input.sites || old.leaves != input.leaves ||
       __builtin_memcmp(p, old.observation.bytes, digest_size) ||
@@ -305,7 +326,7 @@ bool load_discovery(const char* path, const claim& old, topology_bound_input inp
                  get(p), get(p), get(p), get(p), get(p), get(p)};
   size_t n{};
   if (p != bytes.data() + header_size || leaves != old.leaves || sites != old.sites || base != old.base ||
-      weight_count > weights.rows.size() || !valid(s.progress) || !z.bytes(sites, columns, n) ||
+      weight_count > weights.rows.size() || !valid(s.progress) || !z.bytes(sites, columns, n, temporal) ||
       n != bytes.size())
     return reject(err);
   auto& r = s.rows;
@@ -414,7 +435,12 @@ bool load_discovery(const char* path, const claim& old, topology_bound_input inp
   }
   if (z.branch)
     __builtin_memcpy(s.branch.data(), p, z.branch);
-  if (p + z.branch != bytes.data() + n - digest_size)
+  p += z.branch;
+  if (temporal) {
+    s.progress.temporal = {get(p), get(p), get(p), get(p), get(p)};
+    if (!valid(s.progress.temporal)) return reject(err);
+  }
+  if (p != bytes.data() + n - digest_size)
     return reject(err);
   if (!retain_path)
     bytes = buffer<uint8_t>{memory, true};

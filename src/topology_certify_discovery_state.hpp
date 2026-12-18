@@ -2,6 +2,7 @@
 
 #include "topology_certify_counter.hpp"
 #include "topology_certify_spread.hpp"
+#include "topology_certify_temporal_features.hpp"
 
 namespace matsen::larch3::topology_receipt_detail {
 
@@ -11,6 +12,7 @@ struct claim;
 struct discovery_progress {
   uint64_t pass{}, stale{}, growth_scans{}, exchange_scans{}, growth_kept{};
   uint64_t pack_n{}, pack_d{};
+  temporal_memory temporal{};
 };
 
 // Full precursor pool in original ordinal order, including dormant rows.

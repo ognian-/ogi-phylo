@@ -1,4 +1,5 @@
 #include "../../src/topology_certify_branch_bank.hpp"
+#include "../../src/topology_certify_branch_basis.hpp"
 #include "../../src/topology_certify_verify_internal.hpp"
 #include <stdio.h>
 #include <stdlib.h>
@@ -118,6 +119,16 @@ void triangles() {
   // An integer point for a single triangle is not a full-bank survivor.
   // Force re-admission, then independently check the final exclusion.
   while (rows.selection.size() > 3) rows.selection.pop();
+  // Numerical repair is available independently of prefix storage,
+  // row revalidation and the leaf cache.
+  report.save_checkpoint = false;
+  report.reuse_growth = true;
+  run();
+  CHECK(report.profile_basis && !report.basis && !report.revalidate && report.checkpoint.empty());
+  CHECK(stats.repairs && report.growth_restores && report.growth_work && !report.growth_fallbacks);
+  replay();
+  report.reuse_growth = report.profile_basis = false;
+  report.save_checkpoint = true;
   run();
   CHECK(stats.repairs && stats.violated && !report.survived);
   replay();
@@ -346,6 +357,65 @@ void repaired_prefix() {
   CHECK(report.proved && report.revalidated_leaves && stats.recalled);
   // Even the same report object cannot carry trusted state across calls.
   CHECK(report.reused_leaves > report.cached_leaves && report.leaf_checks && report.leaf_check_work);
+  // Share the prefix's checked ordinary row map when new primitives
+  // interleave with the previous LP. Recheck the resulting receipt.
+  report.reuse_growth = report.reuse_basis = true;
+  run();
+  CHECK(report.proved && report.profile_basis && !report.basis && stats.repairs);
+  CHECK(report.growth_restores && report.growth_work && !report.growth_fallbacks);
+  CHECK(report.cached_leaves && report.growth_work <= report.work);
+  uint64_t solves{}, pivots{}, restores{};
+  for (const auto& bin : report.profile) {
+    CHECK(bin.restored + bin.cold == bin.solves);
+    solves += bin.solves;
+    pivots += bin.pivots;
+    restores += bin.restored;
+  }
+  CHECK(solves == report.nodes && pivots == report.pivots && restores == report.restored);
+}
+
+// Exercise the index translation independently of numerical validation.
+// Physical rows grow from two to four. The order of the two lower/upper
+// pairs reverses. A slack follows the shifted end of the augmented LP.
+void projected_indices() {
+  memory_budget memory{1 << 20};
+  topology_bound_meter work{100'000};
+  error err{};
+  hybrid_bank lp{memory};
+  branch_basis prior{memory};
+  auto& basis = prior.carry;
+  basis.sites = lp.sites = 3;
+  basis.stride = basis.columns = lp.columns = 5;
+  basis.rows = 7;
+  basis.primitives = 2;
+  CHECK(lp.rows.resize(9, err));
+  buffer<size_t> shadow{memory, true};
+  CHECK(prior.shadow.resize(4, err) && shadow.resize(4, err));
+  prior.shadow[0] = 3;
+  prior.shadow[2] = shadow[2] = 5;
+  shadow[0] = 7;
+  size_t mapping[]{1, 3};
+  const size_t old[]{1, 2, 3, 6, 10}, expected[]{3, 4, 7, 6, 12};
+  for (size_t j = 0; j < 5; ++j) CHECK(basis.active.push({old[j], j}, err));
+  basis.inverse[0] = buffer<double>{memory, true};
+  auto project = [&] { return remap_branch_basis(prior, mapping, 2, lp, shadow, 4, work); };
+  CHECK(!project()); // Missing inverse page.
+  CHECK(basis.inverse[0].resize(25, err));
+  mapping[1] = 1;
+  CHECK(!project());
+  mapping[1] = 3;
+  shadow[0] = 5;
+  CHECK(!project() && prior.shadow.size() == 4 && !basis.owner);
+  shadow[0] = 0;
+  CHECK(!project());
+  shadow[0] = 7;
+  basis.active[4].row = 12;
+  CHECK(!project());
+  basis.active[4].row = 10;
+  CHECK(project() && basis.owner == &lp && basis.primitives == 4 && basis.rows == lp.rows.size());
+  for (size_t j = 0; j < 5; ++j)
+    CHECK(basis.active[j].row == expected[j] && basis.active[j].column == j);
+  CHECK(!project() && work.used && err.code == errc::none);
 }
 
 // A prepaid operand and two virtual projections meet in a triple.
@@ -408,5 +478,6 @@ int main() {
   triangles();
   virtual_operands();
   repaired_prefix();
+  projected_indices();
   return 0;
 }

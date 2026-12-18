@@ -792,9 +792,13 @@ struct search {
     meter.deadline_ns = work.deadline_ns - (protect_branch ? run.reserved_ns : 0);
     meter.cancellation = work.cancellation;
     error local{};
-    const discovery_progress progress{pass, stale, job.growth_scans, job.exchange_scans,
+    discovery_progress progress{pass, stale, job.growth_scans, job.exchange_scans,
                                       job.growth_kept ? job.growth_kept : uint64_t(prior_growth),
                                       job.pack_n, job.pack_d};
+    if (run.options.probe != probe_policy::off) {
+      features.point(points.full && points.viable);
+      progress.temporal = features.memory();
+    }
     const auto& branch = run.branch.checkpoint.empty() ? prior_branch : run.branch.checkpoint;
     if (save_discovery(run.next_state, old, rows, bank, carry, keep, history, points,
                        &branch, progress, memory, meter, local, weights.rows.size())) {
@@ -852,6 +856,10 @@ struct search {
     history = static_cast<spread_bank&&>(state.history);
     points = static_cast<counter_points&&>(state.points);
     prior_branch = static_cast<buffer<uint8_t>&&>(state.branch);
+    if (run.options.probe != probe_policy::off) {
+      features.resume(state.progress.temporal);
+      return sample_fit(bank, nullptr, nullptr, 0);
+    }
     return true;
   }
 
@@ -967,10 +975,10 @@ struct search {
 
   bool guards(const hybrid_repack& opt, uint64_t pass) noexcept {
     auto& run = *job.automatic;
-    if (!run.options.guards) return true;
+    if (!run.options.guards && !scheduled_guards) return true;
     auto& audit = run.details;
     buffer<double> point{memory, true};
-    const bool full = points.full && points.viable;
+    const bool full = !fractional_refit && points.full && points.viable;
     if (full && !challenger(pass, point)) return false;
     if (full) ++audit.guard_points;
     const auto& prices = full ? point : opt.dual;
@@ -1248,6 +1256,30 @@ struct search {
   }
 
   uint64_t early_epoch{};
+  temporal_features features{memory};
+  bool scheduled_guards{}, activated{}, fractional_refit{}, priced{}, sampling_failed{};
+
+  bool sample_fit(const hybrid_bank& bank, const hybrid_repack* opt, temporal_frame* frame,
+                  uint64_t reserve) noexcept {
+    auto& run = *job.automatic;
+    auto& trace = run.details.temporal;
+    const auto left = work.limit - work.used;
+    topology_bound_meter meter{left > reserve ? (left - reserve) / 16 : 0};
+    meter.deadline_ns = work.deadline_ns - run.reserved_ns;
+    meter.cancellation = work.cancellation;
+    error local{};
+    const auto ok = !sampling_failed && (opt ? features.observe(rows, bank, *opt, *frame, meter, local)
+                                             : features.seed(rows, bank, objective, meter, local));
+    trace.feature_work += meter.used;
+    work.used += meter.used;
+    if (!work.take(0)) return false;
+    if (!ok) {
+      // Partial observations are never compared to a later fit.
+      ++trace.dropped;
+      sampling_failed = true;
+    }
+    return true;
+  }
 
   // Record the first higher *serialized* candidate. Like any discovery
   // endpoint, it is provisional until the independent verifier succeeds.
@@ -1261,19 +1293,84 @@ struct search {
     if (early_epoch && now > early_epoch) audit.early_gain_ns = now - early_epoch;
   }
 
-  // One short, independent compact search. It neither borrows the final
-  // search's preorder prefix nor consumes that search's protected lease.
+  // Prices used for each choice come from completed fits only. An
+  // immediate refit has its own cost and leaves the ordinary cursor fixed.
   bool probe_early(const frame& proof, const claim& old, hybrid_bank& bank, hybrid_repack& opt,
                    uint64_t pass, uint64_t stale, uint64_t reserve) noexcept {
     auto& run = *job.automatic;
+    const auto policy = run.options.probe;
+    if (policy == probe_policy::off)
+      return !run.options.early_challenger || integer_probe(proof, old, bank, opt, pass, stale, reserve);
+    auto& trace = run.details.temporal;
+    trace.policy = policy;
+    for (;;) {
+      if (run.interrupted_round) return true;
+      temporal_frame f{};
+      f.full = points.full && points.viable;
+      features.point(f.full);
+      if (!sample_fit(bank, &opt, &f, reserve)) return false;
+      if (sampling_failed && policy == probe_policy::temporal) {
+        // A missing trend cannot justify spending an extra lease.
+        scheduled_guards = f.full;
+        return true;
+      }
+      f.lower = lower;
+      f.pass = pass;
+      f.work = work.used;
+      f.stale = stale;
+      f.restored = run.restored;
+      f.bonus = job.pack_extra;
+      f.near = opt.available && near_ceiling(lower, job.pack_n, job.pack_d, job.pack_extra);
+      const auto left = work.limit - work.used;
+      const auto room = left > reserve ? left - reserve : 0;
+      const bool closed = old.have_upper && lower >= old.upper;
+      activated |= f.full;
+      f.action = closed || room < 4 ? probe_action::stop :
+          choose_probe(f, policy, run.options.guards, run.options.early_challenger, priced, activated, room);
+      if (!sampling_failed) trace.append(f);
+      scheduled_guards = f.action == probe_action::guard || f.action == probe_action::refit;
+      if (f.action != probe_action::refit && f.action != probe_action::probe) return true;
+      priced = true;
+      const auto solves = job.solves;
+      if (f.action == probe_action::probe) {
+        if (!integer_probe(proof, old, bank, opt, pass, stale, reserve)) return false;
+        if (run.details.early_point_work) activated = true;
+      } else {
+        fractional_refit = true;
+        const auto ok = refit_guards(proof, old, bank, opt, pass, stale, reserve);
+        fractional_refit = false;
+        if (!ok) return false;
+      }
+      trace.action_work = work.used;
+      trace.action_lower = lower;
+      if (solves == job.solves && lower == f.lower && !run.details.early_point_work) {
+        // No fit or point changed. Reuse this observation without counting
+        // the point twice, updating only already incurred repair costs.
+        const auto past = features.memory();
+        f.prior_repairs = past.prior_repairs;
+        f.prior_repair_work = past.prior_repair_work;
+        f.work = work.used;
+        const auto available = work.limit - work.used;
+        f.action = available <= reserve ? probe_action::stop :
+            choose_probe(f, policy, run.options.guards, false, true, activated, available - reserve);
+        if (!sampling_failed && !run.interrupted_round) trace.append(f);
+        scheduled_guards = f.action == probe_action::guard;
+        return true;
+      }
+    }
+  }
+
+  // One short, independent compact search. It neither borrows the final
+  // search's preorder prefix nor consumes that search's protected lease.
+  bool integer_probe(const frame& proof, const claim& old, hybrid_bank& bank, hybrid_repack& opt,
+                     uint64_t pass, uint64_t stale, uint64_t reserve) noexcept {
+    auto& run = *job.automatic;
     auto& audit = run.details;
-    if (!run.options.early_challenger || audit.early_attempted || run.interrupted_round ||
+    if (audit.early_attempted || run.interrupted_round ||
         (old.have_upper && lower >= old.upper) || !opt.available || !job.pack_d) return true;
     // Include a modular bonus exactly as in consider(). A weaker restart
     // far below the saved endpoint cannot trigger the probe.
-    const auto ceiling = __uint128_t(lower) * job.pack_d;
-    const auto charge = __uint128_t(job.pack_n) + job.pack_extra;
-    if (charge > ceiling || ceiling - charge > job.pack_d / 4) return true;
+    if (!near_ceiling(lower, job.pack_n, job.pack_d, job.pack_extra)) return true;
     const auto left = work.limit - work.used;
     if (left <= reserve || left - reserve < 4) return true;
     const auto began = clock_ns();
@@ -1305,6 +1402,7 @@ struct search {
     audit.early_violations = subset.violated;
     audit.early_limited = trial.limited || trial.timed_out;
     if (!ok) return false;
+    if (run.options.probe != probe_policy::off) features.repair(subset.work, subset.repairs);
     if (trial.proved) {
       // Excluding even the relaxed bank is sufficient. Keep the actual
       // receipt so that later fits cannot replace it with a weaker one.
@@ -1328,6 +1426,18 @@ struct search {
     points.coordinates = static_cast<buffer<uint32_t>&&>(trial.survivor);
     job.point_initial = 1;
     job.tips = 0;
+    if (run.options.probe != probe_policy::off) {
+      features.point(true, true);
+      scheduled_guards = true;
+    }
+    return refit_guards(proof, old, bank, opt, pass, stale, reserve);
+  }
+
+  bool refit_guards(const frame& proof, const claim& old, hybrid_bank& bank, hybrid_repack& opt,
+                    uint64_t pass, uint64_t stale, uint64_t reserve) noexcept {
+    auto& run = *job.automatic;
+    auto& audit = run.details;
+    const auto before = work.used;
     // Leave the ordinary generation cursor alone. Checkpoint the point
     // before growing the bank, then commit only a fully refitted suffix.
     const auto held = run.reserved_work;
@@ -1340,6 +1450,7 @@ struct search {
       if (audit.early_added) complete = snapshot(old, bank, pass, stale, true);
     }
     run.reserved_work = held;
+    if (run.options.probe != probe_policy::off) audit.temporal.refit_work += work.used - before;
     return complete;
   }
 
@@ -1387,6 +1498,9 @@ struct search {
           (policy == branch_bank_policy::compact ||
            (policy == branch_bank_policy::adaptive && (was_compact != saturated)));
       report.compact = use_compact;
+      report.profile_basis = run.options.profile_basis;
+      report.reuse_basis = run.options.reuse_basis;
+      report.reuse_growth = use_compact && run.options.reuse_growth;
       report.cache_leaves = use_compact && run.options.cache_leaves;
       report.revalidate = use_compact && (run.options.revalidate || report.cache_leaves);
       auto& details = run.details;
@@ -1399,6 +1513,7 @@ struct search {
                                   memory, work, report, subset, err)
           : branch_hybrid(proof, old, rows, bank, lower, memory, work, report, err);
       details.branch_rows = use_compact ? subset.rows : bank.rows.size();
+      if (run.options.probe != probe_policy::off) features.repair(work.used - used, subset.repairs);
       details.branch_neighbors += subset.neighbors;
       details.branch_dependencies += subset.dependencies;
       details.revalidated_leaves += report.revalidated_leaves;
@@ -1408,6 +1523,7 @@ struct search {
       details.cached_work += report.cached_work;
       details.skipped_work += report.skipped_work;
       details.branch_pivots += report.pivots;
+      if (run.options.profile_basis) details.profile.merge_profiles(report);
       details.replayed_leaf_work += report.replayed_leaf_work;
       details.distinct_leaves += use_compact ? subset.distinct_leaves : report.leaves + report.reused_leaves;
       details.duplicate_leaves += subset.duplicate_leaves;
@@ -1436,6 +1552,10 @@ struct search {
       }
       if (!report.survived || report.survivor.empty()) break;
       ++run.survivors;
+      if (run.options.probe != probe_policy::off) {
+        features.point(true, true);
+        if (run.options.probe != probe_policy::observe) scheduled_guards = true;
+      }
       points = counter_points{memory};
       points.full = true;
       points.viable = points.count = 1;
@@ -1599,7 +1719,7 @@ struct search {
 
   bool autonomous(const frame& proof, const claim& old) noexcept {
     auto& run = *job.automatic;
-    if (run.options.early_challenger) early_epoch = clock_ns();
+    if (run.options.early_challenger || run.options.probe != probe_policy::off) early_epoch = clock_ns();
     run.saved_lower = old.lower;
     // Version 5 needs a checked nonempty structural partition. Narrow or
     // incomplete automatic starters can legitimately have no such premise.
@@ -1684,6 +1804,9 @@ struct search {
     // Spend more rounds while the *fractional* charge is rising. A flat
     // integer floor can hide productive steps near the next ceiling.
     const auto rounds = run.options.pilot_rounds ? run.options.pilot_rounds : 64;
+    // Include graph and receipt replay, checkpoint intake, initial fit
+    // and initial snapshot. All precede the first ordinary interval.
+    run.details.startup_work = work.used;
     for (; !run.interrupted_round && run.passes < rounds && stale < 6; ++run.passes) {
       if (old.have_upper && lower >= old.upper) return true;
       const auto before = work.used;
@@ -1704,9 +1827,13 @@ struct search {
       if (!run.passes) {
         run.details.first_round_work = work.used;
         run.details.first_round_lower = lower;
+        run.details.first_pack_n = job.pack_n;
+        run.details.first_pack_d = job.pack_d;
       } else if (run.passes == 1) {
         run.details.second_round_work = work.used;
         run.details.second_round_lower = lower;
+        run.details.second_pack_n = job.pack_n;
+        run.details.second_pack_d = job.pack_d;
       }
       cost = work.used - before;
       const auto ended = clock_ns();

@@ -18,11 +18,15 @@ namespace io = ogi::io;
 using path = char[4096];
 constexpr const char* openings[]{"classic", "early", "challenger", "resume"};
 constexpr const char* restarts[]{"proof", "rows", "basis", "full", "resume"};
+constexpr const char* adaptive_stages[]{"full", "proof", "extra", "resume"};
 constexpr topology_starter starts[]{topology_starter::classic, topology_starter::early, topology_starter::challenger};
 using topology_receipt_detail::restore_policy;
 using topology_receipt_detail::branch_bank_policy;
 constexpr restore_policy policies[]{restore_policy::proof, restore_policy::rows, restore_policy::basis, restore_policy::full};
-constexpr size_t pilots(bool race) noexcept { return race ? 4 : 3; }
+constexpr const char* const* stage_names(bool race, bool adaptive) noexcept {
+  return adaptive ? adaptive_stages : race ? restarts : openings;
+}
+constexpr size_t pilots(bool race, bool adaptive) noexcept { return race && !adaptive ? 4 : 3; }
 constexpr uint64_t rounds = 2;
 constexpr uint64_t second = 1'000'000'000;
 
@@ -41,7 +45,7 @@ struct scratch {
   io::owned_temporary_directory temp{};
   bool owned[5]{};
 
-  explicit scratch(bool race) noexcept : names{race ? restarts : openings}, count{pilots(race) + 1} {}
+  scratch(bool race, bool adaptive) noexcept : names{stage_names(race, adaptive)}, count{pilots(race, adaptive) + 1} {}
 
   ~scratch() {
     const char* files[]{"source.pb", "witness.pb", "proof.txt", "plan.txt", "discovery.bin", "RESULT.json"};
@@ -114,7 +118,7 @@ bool valid(const certificate_options& q, error& err) noexcept {
   if (!q.source || !*q.source || !q.out || !*q.out || ogi::string_view{q.out} == "-" || !q.improve ||
       q.plan || q.resume || q.proof || q.prior_state || q.next_state || q.prices ||
       q.starter != topology_starter::automatic || q.branch_percent == 100 ||
-      q.restart_race || q.campaign.restore_set || q.campaign.pilot_rounds ||
+      q.restart_race || q.adaptive_restart || q.campaign.restore_set || q.campaign.pilot_rounds ||
       q.campaign.attribute || q.campaign.donor || q.campaign.donor_batch != UINT64_MAX)
     return fail(err, errc::malformed, 0, "portfolio needs fresh discovery with automatic starters and donor");
   if (q.work == UINT64_MAX || q.verify_work == UINT64_MAX || q.work < 5 || q.verify_work < 5 ||
@@ -134,7 +138,8 @@ struct checkpoint {
         q.portfolio || q.source || q.witness || q.plan || q.proof || q.prior_state || q.next_state || q.prices ||
         q.starter != topology_starter::automatic || q.starter_work || q.starter_seconds || q.branch_percent == 100 ||
         q.campaign.attribute || q.campaign.donor || q.campaign.donor_batch != UINT64_MAX ||
-        q.campaign.restore_set || q.campaign.pilot_rounds || q.campaign.early_challenger)
+        q.campaign.restore_set || q.campaign.pilot_rounds || q.campaign.early_challenger ||
+        (q.restart_race && q.adaptive_restart))
       return fail(err, errc::malformed, 0, "restart race needs an unplanned resume without donor or pilot controls");
     const auto& c = q.campaign;
     if ((q.branch_percent != UINT64_MAX && q.branch_percent > 100) || !c.branch_scale || c.branch_scale > 64 ||
@@ -160,6 +165,49 @@ struct checkpoint {
   }
 };
 
+// Each restart pays for file staging plus discovery startup, including
+// graph and receipt replay, restored state, first fit and first snapshot.
+// Estimate the next ordinary round from the latest completed interval.
+// When the exact fractional charge rises, extrapolate half the observed
+// growth in interval cost. A flat but rising fractional bound gets one
+// unit of upside. Neither forecast can change a verified endpoint.
+void forecast(certificate_portfolio_stage& s) noexcept {
+  s.charge_rising = s.first_pack_d && s.second_pack_d &&
+      __uint128_t{s.second_pack_n} * s.first_pack_d > __uint128_t{s.first_pack_n} * s.second_pack_d;
+  s.projected_next_work = 0;
+  if (!s.startup_work || s.first_work <= s.startup_work) return;
+  const auto first = s.first_work - s.startup_work;
+  const bool two = s.second_work > s.first_work;
+  const auto latest = two ? s.second_work - s.first_work : first;
+  const auto trend = s.charge_rising && latest > first ? (latest - first) / 2 : 0;
+  const auto cost = __uint128_t{s.certify_work} + s.startup_work + latest + trend;
+  s.projected_next_work = cost > UINT64_MAX ? UINT64_MAX : uint64_t(cost);
+  const auto prior = two ? s.first_lower : s.starter_lower;
+  const auto current = two ? s.second_lower : s.first_lower;
+  s.projected_gain = current > prior ? current - prior : uint64_t(s.charge_rising);
+}
+
+// Only the trailing route can usefully change the decision. It must
+// reach the incumbent (strictly beat it for proof-only) before another
+// round on the leader, with room in both its production and replay caps.
+const char* extra_decision(const certificate_portfolio_report& r, size_t leader) noexcept {
+  if (leader == SIZE_MAX || !r.stages[0].verified || !r.stages[1].verified) return "unavailable";
+  const auto& a = r.stages[leader];
+  const auto& b = r.stages[1 - leader];
+  if (a.globally_optimal) return "closed";
+  if (!a.lower_available || !b.lower_available || !b.checkpointed) return "no-checkpoint";
+  if (!a.projected_next_work || !b.projected_next_work) return "no-round";
+  // A copied opening or a snapshot of an earlier round can survive a
+  // failed write. It cannot continue the trajectory just measured.
+  if (!b.passes || b.snapshot_pass != b.start_pass + b.passes) return "stale-checkpoint";
+  if (b.lower != (b.second_work ? b.second_lower : b.first_lower)) return "unchecked-milestone";
+  const auto gap = a.lower - b.lower;
+  if (b.projected_gain < gap || (leader == 0 && b.projected_gain == gap)) return "insufficient-gain";
+  if (b.projected_next_work > r.work_limit / 8 || b.verify_work > r.verify_limit / 8) return "cap";
+  if (b.projected_next_work > a.projected_next_work) return "slower";
+  return "competitive";
+}
+
 bool schedule(const certificate_options& options, certificate_result& result, error& err, bool race) noexcept {
   const auto start = clock_ns();
   uint64_t duration{}, deadline{};
@@ -167,17 +215,19 @@ bool schedule(const certificate_options& options, certificate_result& result, er
   if (!(race ? state.start(options, err) : valid(options, err))) return false;
   if (!start || !checked_mul(options.seconds, second, duration) || !checked_add(start, duration, deadline))
     return fail(err, errc::malformed, 0, "portfolio deadline is unrepresentable");
-  scratch files{race};
+  const auto adaptive = options.adaptive_restart;
+  scratch files{race, adaptive};
   if (!files.start(options.out, err)) return false;
-  const auto continuation = pilots(race);
+  const auto continuation = pilots(race, adaptive);
   const auto* names = files.names;
   certificate_portfolio_report report{};
   report.restart_race = race;
+  report.adaptive_restart = adaptive;
   report.work_limit = options.work;
   report.verify_limit = options.verify_work;
   report.seconds = options.seconds;
   uint64_t certify{}, improve{}, verify{}, peak{};
-  size_t recipient = SIZE_MAX;
+  size_t recipient = SIZE_MAX, extra_parent = SIZE_MAX;
   path source{}, witness{};
   error last{};
   const auto run = [&](size_t i, certificate_options call) noexcept {
@@ -189,6 +239,7 @@ bool schedule(const certificate_options& options, certificate_result& result, er
     if (call.starter_seconds > call.seconds * 2 / 3 || !call.work || !call.verify_work) return true;
     call.portfolio = false;
     call.restart_race = false;
+    call.adaptive_restart = false;
     call.out = files.dirs[i];
     stage.attempted = true;
     stage.work_limit = call.work;
@@ -248,6 +299,17 @@ bool schedule(const certificate_options& options, certificate_result& result, er
     stage.certify_work = child.certify_work;
     stage.improvement_work = child.improvement_work;
     stage.verify_work = child.verify_work;
+    if (adaptive) {
+      const auto& m = child.discovery.details;
+      stage.startup_work = m.startup_work;
+      stage.snapshot_pass = m.snapshot_pass;
+      stage.restore_fit_work = m.restore_fit_work;
+      stage.first_pack_n = m.first_pack_n;
+      stage.first_pack_d = m.first_pack_d;
+      stage.second_pack_n = m.second_pack_n;
+      stage.second_pack_d = m.second_pack_d;
+      forecast(stage);
+    }
     stage.elapsed_ns = child.elapsed_ns;
     for (size_t j = 0; j < sizeof(stage.proof_sha256); ++j) stage.proof_sha256[j] = child.proof_sha256[j];
     certify += child.certify_work;
@@ -270,10 +332,23 @@ bool schedule(const certificate_options& options, certificate_result& result, er
            (!child.verified.upper_available || child.verified.upper_bound > result.verified.upper_bound)))
         return fail(err, errc::invalid_graph, i, "portfolio continuation lost a checked endpoint");
     } else {
-      if (race && recipient != SIZE_MAX &&
-          ogi::string_view{result.prior_proof_sha256} != child.prior_proof_sha256)
+      if (adaptive && i == 2) {
+        const auto& parent = report.stages[extra_parent];
+        if (ogi::string_view{parent.proof_sha256} != child.prior_proof_sha256 ||
+            !stage.lower_available || stage.lower < parent.lower ||
+            (parent.upper_available && (!stage.upper_available || stage.upper > parent.upper)))
+          return fail(err, errc::invalid_graph, i, "extra pilot lost its checked parent");
+      } else if (race && recipient != SIZE_MAX &&
+                 ogi::string_view{result.prior_proof_sha256} != child.prior_proof_sha256)
         return fail(err, errc::invalid_graph, i, "restart parent changed between pilots");
-      if (recipient != SIZE_MAX && !prefer(stage, report.stages[recipient], race)) return true;
+      if (recipient != SIZE_MAX) {
+        const auto& best = report.stages[recipient];
+        if (adaptive) {
+          // Retain full on ties, including when its extra fit catches up.
+          if (!stage.lower_available || (best.lower_available &&
+              (stage.lower < best.lower || (stage.lower == best.lower && extra_parent != 0)))) return true;
+        } else if (!prefer(stage, best, race)) return true;
+      }
       recipient = i;
     }
     result = child;
@@ -284,16 +359,33 @@ bool schedule(const certificate_options& options, certificate_result& result, er
   for (size_t i = 0; i < continuation; ++i) {
     auto call = options;
     if (race) {
-      call.campaign.restore = policies[i];
+      call.campaign.restore = adaptive ? (i == 1 ? restore_policy::proof : restore_policy::full) : policies[i];
       call.campaign.pilot_rounds = rounds;
+      if (adaptive && i == 1 && report.stages[0].globally_optimal) {
+        report.extra_reason = "closed";
+        break;
+      }
+      if (adaptive && i == 2) {
+        report.extra_reason = extra_decision(report, recipient);
+        if (ogi::string_view{report.extra_reason} != "competitive") break;
+        extra_parent = 1 - recipient;
+        report.extra_parent = names[extra_parent];
+        call.resume = files.dirs[extra_parent];
+        call.campaign.pilot_rounds = 1;
+      }
       call.branch_percent = 0;
       call.campaign.branch_bank = branch_bank_policy::adaptive;
       call.campaign.branch_scale = 1;
       call.campaign.cache_leaves = call.campaign.revalidate = false;
-      call.work /= 8;
-      call.verify_work /= 8;
-      call.seconds /= 8;
+      const auto shares = adaptive && i == 0 ? 2 : 8;
+      call.work /= shares;
+      call.verify_work /= shares;
+      call.seconds /= shares;
       if (!run(i, call) || !state.unchanged(err)) return false;
+      if (adaptive && i == 2 && !report.stages[i].attempted) {
+        report.extra_reason = "deadline";
+        report.extra_parent = "none";
+      }
       continue;
     }
     if (recipient != SIZE_MAX) {
@@ -348,7 +440,7 @@ bool schedule(const certificate_options& options, certificate_result& result, er
   if (race) {
     // Externally this is one resume of the requested directory. Keep
     // the immediate internal edge in the continuation stage record.
-    const auto& chosen = report.stages[recipient];
+    const auto& chosen = report.stages[adaptive && recipient == 2 ? extra_parent : recipient];
     __builtin_memcpy(result.prior_proof_sha256, chosen.prior_proof_sha256, sizeof(result.prior_proof_sha256));
     result.starter_lower = chosen.starter_lower;
     result.improved = result.verified.lower_available && result.verified.lower_bound > result.starter_lower;
@@ -373,13 +465,15 @@ bool certify_restart_race(const certificate_options& q, certificate_result& resu
 
 void describe_portfolio(io::json_writer& json, const certificate_portfolio_report& p) noexcept {
   if (!p.recipient) return;
-  const auto* names = p.restart_race ? restarts : openings;
+  const auto* names = stage_names(p.restart_race, p.adaptive_restart);
   json.key(p.restart_race ? "restart_race" : "portfolio").object().field("recipient", p.recipient);
   if (p.restart_race) json.field("pilot_rounds", rounds);
   else json.field("donor", p.donor ? p.donor : "none");
+  if (p.adaptive_restart)
+    json.field("extra_parent", p.extra_parent).field("extra_reason", p.extra_reason);
   json.field("published", p.published).field("work_limit", p.work_limit)
       .field("verify_work_limit", p.verify_limit).field("seconds", p.seconds);
-  for (size_t i = 0; i <= pilots(p.restart_race); ++i) {
+  for (size_t i = 0; i <= pilots(p.restart_race, p.adaptive_restart); ++i) {
     const auto& s = p.stages[i];
     json.key(names[i]).object().field("attempted", s.attempted).field("verified", s.verified)
         .field("charged_full", s.attempted && !s.verified)
@@ -403,6 +497,12 @@ void describe_portfolio(io::json_writer& json, const certificate_portfolio_repor
             .field("first_round_work", s.first_work).field("first_round_lower", s.first_lower)
             .field("second_round_work", s.second_work).field("second_round_lower", s.second_lower)
             .field("projected_next_work", s.projected_next_work);
+      if (p.adaptive_restart)
+        json.field("startup_work", s.startup_work).field("snapshot_pass", s.snapshot_pass)
+            .field("restore_fit_work", s.restore_fit_work)
+            .field("first_pack_n", s.first_pack_n).field("first_pack_d", s.first_pack_d)
+            .field("second_pack_n", s.second_pack_n).field("second_pack_d", s.second_pack_d)
+            .field("charge_rising", s.charge_rising).field("projected_gain", s.projected_gain);
     }
     json.end();
   }

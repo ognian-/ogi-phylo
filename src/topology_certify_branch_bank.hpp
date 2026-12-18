@@ -38,6 +38,8 @@ struct branch_bank_report {
 // Use branch_report's leases across extraction, search, full-matrix
 // separation and any retries. A compact proof suffices, but a surviving
 // point must satisfy every full row before it can guide another pass.
+// With reuse_growth, only a survivor from this invocation can supply
+// numerical advice to the next repair. No inverse enters a checkpoint.
 bool compact_branch_hybrid(const frame&, const claim&, const wide_recipe&, const hybrid_bank&,
                            size_t weights, const hybrid_repack&, uint64_t target, size_t extra,
                            memory_budget&, topology_bound_meter&, branch_report&, branch_bank_report&,

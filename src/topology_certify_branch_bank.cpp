@@ -487,6 +487,10 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
   const auto save = report.save_checkpoint;
   const auto cache_leaves = report.cache_leaves;
   const auto revalidate = report.revalidate || cache_leaves;
+  const auto sibling = report.reuse_basis, growth = report.reuse_growth;
+  const auto profile = report.profile_basis || sibling || growth;
+  branch_basis basis{memory};
+  buffer<uint8_t> growth_mask{memory, true};
   // The full bank is immutable for this call. Reuse checked exclusions
   // only as its compact subset grows. A checkpoint supplied by the caller
   // always starts with an empty cache.
@@ -550,6 +554,10 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       next.deadline_ns = deadline;
       next.save_checkpoint = save || revalidate;
       next.revalidate = revalidate;
+      next.profile_basis = profile;
+      next.reuse_basis = sibling;
+      next.reuse_growth = growth;
+      next.basis = growth ? &basis : nullptr;
       next.cache_leaves = cache_leaves;
       next.leaf_cache = cache_leaves ? &live : nullptr;
       next.checkpoint_limit = prepaid ? byte_limit - tail : byte_limit;
@@ -574,6 +582,23 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
         next.prior = prior;
         next.prior_size = hint.payload;
       }
+      if (growth && !basis.carry.active.empty()) {
+        // Share the private prefix's physical map when both refer to
+        // the immediately preceding LP. Never adopt a caller's map or
+        // the map of a stale prefix after a truncated repair.
+        if (!next.prior && !growth_mask.empty()) {
+          const auto before = local.used;
+          const row_mask previous_rows{growth_mask.data(), s.map.size(), s.n};
+          const auto ok = s.map.size() >= (local.limit - local.used) / 8 ||
+                          previous_rows.translate(s, basis.carry.primitives, translated, next);
+          report.growth_work += local.used - before;
+          if (!ok) return false;
+        } else if (!repair || !growth_mask.empty() || basis.carry.primitives != last_rows) {
+          basis = branch_basis{memory};
+          ++report.growth_fallbacks;
+        }
+      }
+      growth_mask = buffer<uint8_t>{memory, true};
       const auto ok = branch_hybrid(proof, old, slim.rows, slim.bank, target, memory, local, next, reason);
       stats.distinct_leaves += next.leaves;
       if (repair) {
@@ -598,6 +623,7 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       next.cached_leaves += report.cached_leaves;
       next.cached_work += report.cached_work;
       next.skipped_work += report.skipped_work;
+      next.merge_profiles(report);
       if (report.depth > next.depth) next.depth = report.depth;
       report = static_cast<branch_report&&>(next);
       if (!ok || !report.survived) return ok;
@@ -606,13 +632,18 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       report.survived = false;
       const auto before = stats.violated;
       buffer<uint8_t> matrix{memory, true};
-      if (revalidate && !report.checkpoint.empty()) {
+      const bool prefix_mask = revalidate && !report.checkpoint.empty();
+      const bool project_basis = growth && !basis.carry.active.empty();
+      if (prefix_mask || project_basis) {
         // Reuse the full integer check's membership scan to record the
         // old basis of row IDs, before any omitted violations are added.
         const auto width = compact_hint::bytes(s.map.size());
         error ignored{};
-        if (!local.take(width)) return false;
-        if (!matrix.resize(width, ignored)) matrix.clear();
+        if (prefix_mask || width < (local.limit - local.used) / 8) {
+          if (!local.take(width)) return false;
+          if (!prefix_mask) report.growth_work += width;
+          if (!matrix.resize(width, ignored)) matrix.clear();
+        }
       }
       if (!s.separate(report.survivor, stats.violated, matrix.empty() ? nullptr : matrix.data()))
         return false;
@@ -625,6 +656,8 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       // Reusing a prior exclusion requires the same box and premises.
       ++stats.repairs;
       report.survivor.clear();
+      if (project_basis && !prefix_mask)
+        growth_mask = static_cast<buffer<uint8_t>&&>(matrix);
       if ((prepaid || revalidate) && !report.checkpoint.empty()) {
         last_prefix = static_cast<buffer<uint8_t>&&>(report.checkpoint);
         last_counts = {report.checkpoint_nodes, report.checkpoint_leaves, report.checkpoint_advanced,
@@ -662,6 +695,10 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
     report.checkpoint_saturated = report.checkpoint_truncated = false;
   }
   report.revalidate = revalidate;
+  report.profile_basis = profile;
+  report.reuse_basis = sibling;
+  report.reuse_growth = growth;
+  report.basis = nullptr;
   report.cache_leaves = cache_leaves;
   report.leaf_cache = nullptr;
   report.revalidation_rows = nullptr;

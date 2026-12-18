@@ -702,7 +702,10 @@ struct verification_run {
     if (!discovery || result.status != topology_receipt_status::verified) return true;
     // A checked literal tree can guide the choice of two-site cores. Its
     // charges never enter the proof or constrain a new topology.
-    if (discovery->automatic && discovery->automatic->options.guards) {
+    // Keep witness ordering and its intake cost identical for all arms
+    // of an instrumented comparison, including the ordinary control.
+    if (discovery->automatic && (discovery->automatic->options.guards ||
+                                 discovery->automatic->options.probe != probe_policy::off)) {
       auto& counts = discovery->guard_counts;
       counts.clear();
       const auto* tree = expected.incumbent == topology_incumbent_kind::source ? &source :

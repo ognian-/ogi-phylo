@@ -234,6 +234,7 @@ src/topology_certify_branch.cpp	src/topology_certify_branch.cpp
 src/topology_certify_branch.hpp	src/topology_certify_branch.hpp
 src/topology_certify_branch_bank.cpp	src/topology_certify_branch_bank.cpp
 src/topology_certify_branch_bank.hpp	src/topology_certify_branch_bank.hpp
+src/topology_certify_branch_basis.hpp	src/topology_certify_branch_basis.hpp
 src/topology_certify_bridge.cpp	src/topology_certify_bridge.cpp
 src/topology_certify_bridge.hpp	src/topology_certify_bridge.hpp
 src/topology_certify_campaign.hpp	src/topology_certify_campaign.hpp
@@ -332,6 +333,8 @@ src/topology_certify_surplus.cpp	src/topology_certify_surplus.cpp
 src/topology_certify_surplus.hpp	src/topology_certify_surplus.hpp
 src/topology_certify_target.cpp	src/topology_certify_target.cpp
 src/topology_certify_target.hpp	src/topology_certify_target.hpp
+src/topology_certify_temporal.hpp	src/topology_certify_temporal.hpp
+src/topology_certify_temporal_features.hpp	src/topology_certify_temporal_features.hpp
 src/topology_certify_tighten.cpp	src/topology_certify_tighten.cpp
 src/topology_certify_tighten.hpp	src/topology_certify_tighten.hpp
 src/topology_certify_transfer.cpp	src/topology_certify_transfer.cpp
@@ -415,6 +418,7 @@ tests/topology_certify/production_branch.cpp	tests/topology_certify/production_b
 tests/topology_certify/production_branch_bank.cpp	tests/topology_certify/production_branch_bank.cpp
 tests/topology_certify/production_certificate.cmake	tests/topology_certify/production_certificate.cmake
 tests/topology_certify/production_compose.cpp	tests/topology_certify/production_compose.cpp
+tests/topology_certify/production_features.cpp	tests/topology_certify/production_features.cpp
 tests/topology_certify/production_fixture.cmake	tests/topology_certify/production_fixture.cmake
 tests/topology_certify/production_growth.cpp	tests/topology_certify/production_growth.cpp
 tests/topology_certify/production_guards.cpp	tests/topology_certify/production_guards.cpp
@@ -425,6 +429,7 @@ tests/topology_certify/production_portfolio.cmake	tests/topology_certify/product
 tests/topology_certify/production_projection.cpp	tests/topology_certify/production_projection.cpp
 tests/topology_certify/production_restore.cpp	tests/topology_certify/production_restore.cpp
 tests/topology_certify/production_solve.cmake	tests/topology_certify/production_solve.cmake
+tests/topology_certify/production_temporal.cpp	tests/topology_certify/production_temporal.cpp
 tests/topology_certify/production_transfer.cpp	tests/topology_certify/production_transfer.cpp
 tests/topology_certify/production_wedge.cpp	tests/topology_certify/production_wedge.cpp
 tests/topology_certify/production_widen.cpp	tests/topology_certify/production_widen.cpp

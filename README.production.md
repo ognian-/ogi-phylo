@@ -200,6 +200,18 @@ continues from its own output with the remaining budget. Inspect
 Branch options apply to the continuation. Leave donor, attribution,
 early challenger and manual restart controls off during the race.
 
+For a two-route comparison, replace `--restart-race` with
+`--adaptive-restart`. The current state gets up to half the budget,
+the proof-only challenger up to an eighth. Both stop after at most
+two ordinary rounds. A trailing route can get one extra eighth when
+its latest checkpoint is current and its estimated next round can
+change the decision using at most as much work as the leader's next round.
+The estimate includes intake, discovery startup and the last
+completed round. A rising fractional charge adds half of any increase
+in round cost. A tie favors the restored route. The winner gets the
+remainder after all attempts, including verification. See
+`restart_race` in the output for the estimates and decision.
+
 To try one restart policy, use `--restore proof|rows|basis|full` on
 resume. The proof policy ignores the checkpoint. Rows retains validated
 inequalities. Basis also keeps packing and numerical support and starts
@@ -252,6 +264,25 @@ the final integer search while keeping this probe. Check
 the first survivor and first higher candidate. A zero means the event
 was not observed. Use the verified certificate for the actual bound.
 
+Use `--probe observe` for pre-action measurements with ordinary
+pricing, `--guards` or `--early-challenger`. Three experimental
+schedules select their own guard policy. Use them individually
+without guard or challenger flags.
+
+| Option | Action |
+|---|---|
+| `--probe refit` | Use guards and try an extra fractional refit at the trigger. |
+| `--probe deferred` | Keep ordinary growth until a full-bank survivor activates guards. Allow one integer probe at the trigger. |
+| `--probe temporal` | Use charge movement, paid and binding turnover, point lifetimes and repair costs to choose among ordinary growth, guards, a refit and an integer probe. |
+
+For a comparison without final branching, add `--branch-percent 0`.
+All four modes pay for collecting the same witness counts and fit
+features. `discovery.temporal.frames` records choices before the
+next action. A limit can stop that action. A second frame on the
+same pass can follow an immediate intervention. Use `count` and
+`dropped` to check coverage. Frame work starts at discovery and
+excludes `certify_work`. Frame lower bounds are provisional.
+
 With `--targeted`, broad searches also explore the neighborhoods of
 paid projections at widths four, six and nine and try additional panels
 of five to seven tips. The `focus_*` and `panel_*` counters report the
@@ -296,6 +327,16 @@ The checkpoint counters describe the last writer. Check that
 saved prefix. An interrupted attempt can keep an older prefix instead.
 The compressed log can resume an older uncompressed log.
 
+For integer search, `--basis-reuse measure` reports solves, pivots,
+restarts, solves with a pivot, replayed nodes and prefix truncation
+by depth in `discovery.depth_profile`. Depths are bin starts.
+`--basis-reuse siblings` also caches parent bases for the second
+child. `--basis-reuse both` selects compact search and also tries to
+map the basis when the row bank grows. A failed numerical check
+falls back to a fresh basis. The independent proof checks still
+apply. The counters for saving and restoring bases are included
+in the search work bill.
+
 Add `--revalidate` for adaptive or compact branching to reuse leaf
 payments across changes to the retained rows. The solver checks the
 previous matrix against the new one and recomputes each mapped payment.
@@ -329,6 +370,9 @@ from the proof alone. Verification ignores this file. You may omit it when
 distributing a proof. The `discovery` section in the producer's `RESULT.json`
 reports restoration, new rows, branch reuse and any limits encountered.
 Only a completely verified proof can change the reported global interval.
+Probe history can add optional point and repair counters to a newer
+checkpoint format. Older checkpoints remain readable. A missing
+history starts these advisory counters at zero.
 
 ## Workspace and input preparation
 

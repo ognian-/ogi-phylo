@@ -590,8 +590,11 @@ struct simplex {
   }
 
   bool save(hybrid_carry& state, size_t primitives) noexcept {
-    const auto start = work.used;
-    if (!work.take(2 * active.size()) || !state.active.resize(active.size(), err)) return false;
+    const auto cost = 2 * active.size();
+    if (!work.take(cost)) return false;
+    // The meter has already charged this copy even if allocation fails.
+    state.work += cost;
+    if (!state.active.resize(active.size(), err)) return false;
     for (auto i : active) {
       const auto& c = constraints[i];
       const auto k = c.basic < rows.size() ? c.basic :
@@ -606,7 +609,6 @@ struct simplex {
     state.stride = stride;
     for (size_t j = 0; j < max_active / page_rows; ++j)
       state.inverse[j] = static_cast<buffer<double>&&>(inverse[j]);
-    state.work += work.used - start;
     return true;
   }
 
@@ -625,14 +627,18 @@ struct simplex {
     bool carried{};
     if (carry && carry->owner) {
       const auto start = work.used;
+      bool ready = true;
       carried = !binding && restore(*carry, primitives);
       if (carried) ++carry->restores;
       else {
         ++carry->fallbacks;
         for (auto& page : carry->inverse) page = buffer<double>{memory, true};
-        if (!reset_basis()) return false;
+        ready = reset_basis();
       }
+      // Include inverse checks even when the remaining allowance cannot
+      // cover the reset after a rejected or interrupted restore.
       carry->work += work.used - start;
+      if (!ready) return false;
     }
     if (binding && warm && binding->size() >= warm &&
         binding->size() <= stride && binding->size() <= pivot_limit &&
@@ -941,10 +947,17 @@ bool repack_hybrid(const hybrid_bank& bank, memory_budget& memory, topology_boun
   hybrid_repack out{memory};
   simplex lp{bank, memory, work, err};
   if (!initial(lp, out, warm, pivot_limit, converge_warm, false, nullptr, binding, carry, primitives,
-               use_devex, pins))
+               use_devex, pins)) {
+    // Completed pivots still consume the branch allowance on a hard
+    // stop. Preserve diagnostics only, never a partial solution.
+    result.pivots = out.pivots;
     return false;
+  }
   if (raw) {
-    if (!work.take(lp.rows.size()) || !raw->resize(lp.rows.size(), err)) return false;
+    if (!work.take(lp.rows.size()) || !raw->resize(lp.rows.size(), err)) {
+      result.pivots = out.pivots;
+      return false;
+    }
     for (size_t j = 0; j < lp.rows.size(); ++j) (*raw)[j] = lp.rows[j].mass;
   }
   result = static_cast<hybrid_repack&&>(out);

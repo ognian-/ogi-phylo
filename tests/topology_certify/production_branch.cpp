@@ -278,6 +278,97 @@ void basis_transfer() {
   CHECK(r.seeded && r.proved && r.lower == 70 && !pages.inverse[1].empty());
 }
 
+void sibling_basis() {
+  memory_budget memory;
+  hybrid_bank bank{memory};
+  triangles(bank, 4);
+  split_plan plan{memory};
+  topology_bound_meter work{full};
+  branch_report r{memory};
+  error err{};
+  auto run = [&](uint64_t target) {
+    const auto start = work.used;
+    CHECK(branch_boxes(bank, {}, target, memory, work, plan, r, err));
+    CHECK(work.used - start == r.work && !r.basis && r.work <= r.work_limit);
+    uint64_t solves{}, pivots{}, restored{}, replayed{}, cold{}, changes{}, truncated{};
+    for (const auto& d : r.profile) {
+      CHECK(d.cold + d.restored == d.solves && d.changes <= d.pivots && d.changes <= d.solves);
+      solves += d.solves;
+      pivots += d.pivots;
+      restored += d.restored;
+      cold += d.cold;
+      changes += d.changes;
+      replayed += d.replayed;
+      truncated += d.truncated;
+    }
+    CHECK(solves == r.nodes && pivots == r.pivots && restored == r.restored && cold == solves - restored);
+    CHECK(replayed == r.reused_splits + r.reused_leaves && truncated == r.checkpoint_truncated);
+    CHECK(changes || !pivots);
+    CHECK(r.sibling_restores + r.sibling_fallbacks <= r.sibling_snapshots);
+    CHECK(r.sibling_work + r.growth_work <= r.work);
+    if (!r.proved) {
+      CHECK(!r.lower && plan.nodes.empty());
+      return;
+    }
+    buffer<hybrid_range> box{memory, true};
+    CHECK(box.resize(bank.columns, err));
+    const auto budget = target - bank.base;
+    for (auto& range : box) range.high = budget;
+    size_t next{};
+    audit(bank, plan, box, budget, next, memory);
+    CHECK(next == plan.nodes.size() && r.lower == target + 1);
+  };
+  r.profile_basis = true;
+  run(12);
+  CHECK(r.proved && r.profile[0].cold == 1 && r.profile[1].solves == 2 && !r.sibling_work);
+  r.reuse_basis = true;
+  run(12);
+  CHECK(r.proved && r.sibling_snapshots && r.sibling_restores && r.sibling_work);
+  CHECK(r.profile[0].cold == 1 && r.profile[1].restored == 2);
+  r.save_checkpoint = true;
+  r.checkpoint_limit = 100;
+  run(12);
+  CHECK(r.proved && r.checkpoint_saturated && r.checkpoint_truncated);
+  r.prior = r.checkpoint.data();
+  r.prior_size = r.checkpoint.size();
+  r.checkpoint_limit = 8U << 20;
+  run(12);
+  CHECK(r.proved && r.reused_splits && r.profile[0].replayed);
+  r.save_checkpoint = false;
+  r.pivot_limit = 1;
+  run(12);
+  CHECK(r.limited && r.pivots == 1 && !r.sibling_snapshots);
+  r.pivot_limit = 4096;
+  for (uint64_t cap = 300; cap < 80000; cap += 2677) {
+    r.work_limit = cap;
+    run(12);
+    CHECK(r.limited || r.proved);
+  }
+  r.work_limit = full;
+  // A surviving LP may warm a larger matrix. Damage an inverse in
+  // transit to force an ordinary cold fit on the second repair.
+  branch_basis survivor{memory};
+  r.reuse_growth = true;
+  r.basis = &survivor;
+  run(13);
+  CHECK(r.survived && !survivor.carry.active.empty() && !survivor.carry.owner);
+  size_t map[13]{};
+  for (size_t j = 0; j < 13; ++j) map[j] = j;
+  auto repair = [&] {
+    r.revalidation_rows = map;
+    r.revalidation_count = bank.rows.size();
+    edge(bank, 0, 1, 13);
+    r.basis = &survivor;
+    run(13);
+    CHECK(r.survived && r.growth_work && !survivor.carry.inverse[0].empty());
+  };
+  repair();
+  CHECK(r.growth_restores == 1 && !r.growth_fallbacks && r.profile[0].restored);
+  survivor.carry.inverse[0][0] += 10;
+  repair();
+  CHECK(!r.growth_restores && r.growth_fallbacks == 1 && r.profile[0].cold);
+}
+
 void shifted_cuts() {
   memory_budget memory;
   hybrid_bank old{memory};
@@ -857,6 +948,10 @@ void encode(bool cut) {
       if (!out.proved) CHECK(out.limited && !out.lower && out.candidate.empty() && !out.checkpoint.empty());
     }
     CHECK(out.reused_splits == 1 && out.reused_leaves == 1 && replay());
+    out.nodes_limit = 3;
+    out.reuse_basis = true;
+    CHECK(branch_hybrid(start, old, recipe, bank, 9, memory, work, out, err));
+    CHECK(out.proved && out.sibling_restores == 1 && replay());
   }
   const string_view bytes{reinterpret_cast<const char*>(out.candidate.data()), out.candidate.size()};
   const auto field = bytes.find(" kind=leaf d=");
@@ -873,6 +968,7 @@ int main() {
   continuation();
   reserved_time();
   basis_transfer();
+  sibling_basis();
   shifted_cuts();
   revalidation();
   codec();
