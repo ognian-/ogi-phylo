@@ -137,11 +137,13 @@ with its own output directory.
 build/larch3 optimize --refine --source leader.pb --founder-arm single --out serial
 build/larch3 optimize --refine --source leader.pb --founder-arm diverse --out diverse
 build/larch3 optimize --refine --source leader.pb --founder-arm all --out unfiltered
+build/larch3 optimize --refine --source leader.pb --founder-arm live --out live \
+    --ablation-work 8000000000
 ~~~
 
 Each arm starts with fixed-topology state assignment. The single arm
-advances the best checked literal after each repair. The other arms
-freeze the parent for a round. The diverse arm selects complementary
+advances the best checked literal after each repair. The diverse and
+all arms freeze the parent for a round. The diverse arm selects complementary
 clades by named leaf membership before exchange. The all arm offers
 the unfiltered menu. For a fresh SPR opening use `--founders` in place
 of `--refine`. These comparisons exclude external donors and TBR.
@@ -150,6 +152,16 @@ Use `--founder-rounds N` (1–6, default 6) and `--founder-work N`
 The work cap applies to controlled repair, selection, exchange and
 accounting. The overall time cap also covers the opening and publication.
 Compare actual work, process CPU time and completed rounds.
+
+The live arm keeps a sequential trajectory running alongside siblings
+from a frozen parent. For exchange it prioritizes trees offering different
+child partitions of the same named leaf set. Each controlled event
+records cumulative search work in `work_at` and the best checked score
+in `best_at`. Optional `--ablation-work N` gives the live arm extra
+diagnostic work under the same wall deadline. It repeats the first
+verified repair exchange once per parent, removing that parent only.
+These trials cannot change the chosen witness. Inspect `ablation.complete`
+and include `ablation.work` separately in total cost.
 
 ## Certify or replay a score
 
@@ -546,7 +558,10 @@ the checked rational packing or the retained proof determines the bound.
 
 ~~~sh
 build/larch3 refit --resume proof --fast --history --out prices
+build/larch3 refit --resume proof --fast --incremental --history --rounds 2 --out grown
 build/larch3 refit --resume proof --fast --rounds 2 --projections --out trials
+build/larch3 refit --resume proof --rounds 2 --projections --contacts --out contacts
+build/larch3 refit --resume proof --rotate 1 --selective --fast --history --out selected
 build/larch3 refit --resume proof --rotate 2 --deduplicate --rounds 1 --out alternative
 build/larch3 refit --resume proof --donor alternative --deduplicate --history --out shared
 build/larch3 refit --resume proof --donor alternative --mode joint --history --out private
@@ -560,6 +575,13 @@ build/larch3 refit --resume proof --donor alternative --mode joint --history --o
   on unchanged banks. With new rows it can also change the pivot path
   and increase work. Compare `pricing_work` and `round_pricing_work`
   separately.
+* `--incremental` requires `--rounds N`. Within this invocation it
+  tries to reuse the numerical basis inverse after adding rows on one
+  or both sides. It checks the translated basis and can fall back to
+  the ordinary pricing path. Compare `reuse_attempts`, `reused`,
+  `reuse_fallbacks` and `round_pricing_work`. Only the checked packing
+  and independently verified proof can establish a lower bound. On a
+  later invocation the restart still reconstructs the numerical basis.
 * `--history` writes `HISTORY.tsv`, with original blocks and sites,
   primitive and cut dependencies, transfer mappings, full prices, exact
   capacity remainders and sparse payments for each completed fit.
@@ -568,6 +590,8 @@ build/larch3 refit --resume proof --donor alternative --mode joint --history --o
   require them.
 * `--projections` requires one bank and `--rounds N`. It gives inherited
   site hints a separate projection menu. The hints can propose rows.
+  Add `--contacts` to reserve space for rare incident edges and test
+  completions of promising pairs to triples under different contrasts.
   Every inequality is independently rebuilt before pricing.
 * `--rotate N` takes one bank, prices it and proposes up to N disjoint
   site exchanges on a shortlist of blocks. An optional positive
@@ -578,6 +602,15 @@ build/larch3 refit --resume proof --donor alternative --mode joint --history --o
   including the opening check, counts toward `work`. With `--history`,
   the initial parent fit goes into `PARENT.tsv`. The transferred bank
   starts a separate history with its own occurrence coordinates.
+* `--rotate 1 --selective` compares a shortlist of exchanges to keeping
+  the parent. It checks the affected block floors and charges the
+  gross contribution of paid rows and dependent cuts lost in transfer.
+  A rejected swap leaves `no_change` true. In that case the parent
+  is the only partition, `HISTORY.tsv` covers its fits and any requested
+  growth rounds continue there. With an accepted swap, `lost_rows` and
+  `lost_cuts` are predictions for the selected alternative. Compare their
+  sum with `unmapped_paid` after the actual transfer. With no change
+  these loss estimates refer to the best rejected swap, if any.
 * `--deduplicate` indexes transferred recipes after coordinate translation
   and remaps references to equivalent resident rows. It retains distinct
   aliases when an ingredient needs them. Use with transfer, shapes or
@@ -610,6 +643,7 @@ To isolate the split policy on the same saved operand bank, run
 ~~~sh
 build/larch3 certify --resume edited --fixed-bank --out ordinary
 build/larch3 certify --resume edited --fixed-bank --strong --out trials-strong
+build/larch3 certify --resume edited --compare-splits --split-work 4000000000 --out comparison
 ~~~
 
 These runs require a valid checkpoint. Both ignore earlier split trees
@@ -621,6 +655,18 @@ compact search may restore omitted rows of that same bank. Use
 and starting subset hashes in `discovery.fixed_bank` along with the
 checked exclusion counts. An excluded assignment alone cannot certify
 an increase in the global lower bound.
+
+`--compare-splits` validates the bank once and compares five policies
+with independent search states and a shared initial root fit. They are
+ordinary branching plus root-only and deeper trial solves, each with
+and without reuse of successful child proofs. The optional
+`--split-work N` limits each arm within its own share of the remaining
+budget. See `discovery.comparison` for separate work, verification,
+survivor and limit counters. A new bound requires a completed proof.
+The output uses the least costly verified improvement, or retains the
+input if none verifies. For an individual policy choose `--fixed-bank`
+with `--root-trials` or `--strong`. Add `--resolve-children` to repeat
+the selected child solves instead of reusing their trial closures.
 
 Use these controls with one automatic search. They exclude explicit
 plans, restart races, activation, scheduled probes and donors.

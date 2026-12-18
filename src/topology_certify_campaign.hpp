@@ -30,7 +30,8 @@ constexpr const char* restore_name(restore_policy p) noexcept {
 
 struct campaign_options {
   bool portfolios{}, operands{}, strong{};
-  bool fixed_bank{};
+  bool fixed_bank{}, compare_splits{}, root_only{}, resolve_children{};
+  uint64_t split_work{};
   bool completion_gate{}, completion_keep{}, root_integral{}, paired_basis{}, prefix_set{};
   uint64_t completion_target{};
   activation_policy activation{};
@@ -54,6 +55,7 @@ struct composition_stats {
 
 struct campaign_report {
   branch_fixed_audit fixed{};
+  split_comparison comparison{};
   bool requested_portfolios{}, requested_operands{}, requested_strong{};
   portfolio_report portfolios{};
   branch_experiment experiments{};

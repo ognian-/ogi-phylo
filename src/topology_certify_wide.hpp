@@ -17,6 +17,8 @@ struct branch_report;
 struct automatic_widening {
   buffer<uint8_t>& saved;
   branch_report& branch;
+  // Borrowed only for independent verification of comparison receipts.
+  const graph *source{}, *witness{};
   uint64_t adaptive{}, passes{}, saved_lower{};
   const char *prior_state{}, *next_state{};
   bool restored{}, checkpointed{}, skipped_state{}, compact{};

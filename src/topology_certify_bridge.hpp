@@ -8,6 +8,7 @@ struct bridge_report {
   uint64_t pairs{}, triples{}, weighted{}, four{};
   bool truncated{};
   uint64_t contrasts{}, near{};
+  uint64_t edges{}, rare{}, anchors{}, wedges{}, facets{}, alternate{}, consensus{}, finalists{};
 };
 
 // Separate against one price vector in original site order. All recipes
@@ -18,10 +19,12 @@ struct bridge_report {
 // by binary contrast and reserve slots for tight and mildly slack offers.
 // The optional projection sweep requires a bank, focuses on strict pair
 // and triple violations and spreads the wedge budget across contrasts.
+// Supplying live site prices alongside the projection prices activates a
+// triple-only sweep with separate slots for rare and tight incident pairs.
 // It makes no claim of separation closure.
 bool discover_bridge(topology_bound_input, const double *prices, size_t columns, uint64_t cap, uint64_t pass,
                      memory_budget &, topology_bound_meter &, wide_recipe &, bridge_report &,
                      error &, bool streaming = false, const hybrid_bank* prior = nullptr,
-                     bool projections = false) noexcept;
+                     bool projections = false, const buffer<double>* live = nullptr) noexcept;
 
 } // namespace matsen::larch3::topology_receipt_detail

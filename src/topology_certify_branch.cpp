@@ -1177,10 +1177,19 @@ struct boxes {
         return true;
       }
       if (j != SIZE_MAX && !rank(fit, j, cut)) return false;
-      if (j != SIZE_MAX && report.strong) {
+      if (j != SIZE_MAX && report.strong && (!report.root_only || path.empty())) {
         const auto before = work.used;
+        const auto trials = report.experiments.trials;
+        const auto original = j;
         const bool ok = strong_split(fit, j, cut);
         report.experiments.trial_work += work.used - before;
+        if (path.empty()) {
+          report.experiments.root_trials += report.experiments.trials - trials;
+          report.experiments.root_overrides += ok && j != original;
+        }
+        // The split decision still sees all trials. In this control,
+        // neither selected child may use the trial's exclusion payment.
+        if (report.resolve_children) chosen = split_trial{memory};
         if (!ok) return false;
       }
       // A saved split may defer both children to a later call.
@@ -1210,6 +1219,10 @@ struct boxes {
       if (fresh && !closed && !solve(closed, j, cut)) return false;
       if (report.survived || report.limited) return true;
       if (!closed) {
+        if (path.empty()) {
+          report.experiments.root_column = j;
+          report.experiments.root_cut = cut;
+        }
         if (!plan.nodes.push({j, cut}, err) || !remember(fresh)) return false;
         if (fresh && report.reuse_basis && report.nodes + 1 < report.nodes_limit &&
             report.pivots < report.pivot_limit) {
@@ -1354,6 +1367,8 @@ bool branch_boxes(const hybrid_bank& bank, topology_weight_slate_view warm, uint
   fresh.reuse_basis = report.reuse_basis || report.paired_basis;
   fresh.paired_basis = report.paired_basis;
   fresh.strong = report.strong;
+  fresh.root_only = report.root_only;
+  fresh.resolve_children = report.resolve_children;
   fresh.reuse_growth = report.reuse_growth;
   auto* growth = report.reuse_growth ? report.basis : nullptr;
   fresh.cache_leaves = report.cache_leaves;

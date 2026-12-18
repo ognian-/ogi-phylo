@@ -608,7 +608,63 @@ void describe_profile(io::json_writer& json, const topology_receipt_detail::camp
   json.end();
 }
 
+void describe_splits(io::json_writer& json, const topology_receipt_detail::split_comparison& panel) noexcept {
+  if (!panel.requested) return;
+  json.key("comparison").object()
+      .field("attempted", panel.attempted)
+      .field("winner", panel.winner < panel.count ? panel.names[panel.winner] : "none")
+      .field("total_work", panel.total)
+      .field("copy_work", panel.copy_work).field("scratch_limit", panel.scratch_limit)
+      .field("branch_limit", panel.branch_limit).field("check_limit", panel.check_limit)
+      .field("nodes_limit", panel.nodes_limit).field("pivot_limit", panel.pivot_limit)
+      .key("arms").object();
+  for (size_t i = 0; i < panel.attempted; ++i) {
+    const auto& a = panel.arms[i];
+    const auto& e = a.experiment;
+    hash_text hash{};
+    json.key(panel.names[i]).object()
+        .field("started", a.started).field("limited", a.limited).field("timed_out", a.timed_out)
+        .field("initial_rows", a.initial_rows).field("rows", a.rows)
+        .field("work", a.work).field("check_work", a.check_work).field("pin_work", a.pin_work)
+        .field("elapsed_ns", a.elapsed_ns).field("peak_bytes", a.peak).field("solves", a.solves)
+        .field("tree_solves", a.solves - e.trials)
+        .field("tree_nodes", a.solves - e.trials + e.retained_closed)
+        .field("leaves", a.leaves).field("pivots", a.pivots)
+        .field("root_trials", e.root_trials).field("root_overrides", e.root_overrides)
+        .field("candidates", e.candidates).field("trials", e.trials)
+        .field("trial_work", e.trial_work).field("trial_pivots", e.trial_pivots)
+        .field("trial_closed", e.trial_closed).field("retained_closed", e.retained_closed)
+        .field("changed_splits", e.changed_splits)
+        .field("separated", a.separated).field("excluded", a.excluded)
+        .field("repairs", a.repairs).field("violations", a.violations)
+        .field("separation_work", a.separation_work).field("sampled", a.sampled)
+        .field("survived", a.survived).field("candidate", a.candidate)
+        .field("verified", a.verified).field("lower", a.lower).field("bytes", a.bytes);
+    if (e.root_column != UINT64_MAX)
+      json.field("root_column", e.root_column).field("root_cut", e.root_cut);
+    if (a.started) {
+      format_hash(a.initial, hash);
+      json.field("initial_sha256", hash);
+    }
+    if (a.sample_hashed) {
+      format_hash(a.sample, hash);
+      json.field("excluded_sha256", hash);
+    }
+    if (a.survivor_hashed) {
+      format_hash(a.survivor, hash);
+      json.field("survivor_sha256", hash);
+    }
+    if (a.verified) {
+      format_hash(a.proof, hash);
+      json.field("proof_sha256", hash);
+    }
+    json.end();
+  }
+  json.end().end();
+}
+
 void describe_searches(io::json_writer& json, const topology_receipt_detail::campaign_report& m) noexcept {
+  describe_splits(json, m.comparison);
   if (m.fixed.requested) {
     const auto& f = m.fixed;
     hash_text hash{};
@@ -987,7 +1043,8 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   const bool compose = c.composition != topology_receipt_detail::composition_policy::off;
   const bool selective = c.restore_set || c.restore != topology_receipt_detail::restore_policy::full;
   const bool activation = c.activation != topology_receipt_detail::activation_policy::off;
-  const bool searches = c.portfolios || c.operands || c.strong || c.fixed_bank;
+  const bool fixed = c.fixed_bank || c.compare_splits;
+  const bool searches = c.portfolios || c.operands || c.strong || fixed;
   const bool advanced = searches || activation || c.root_integral || c.prefix_set ||
                         selective || c.pilot_rounds || c.early_challenger || c.cache_leaves ||
                         c.branch_scale != 1 || trace || c.profile_basis;
@@ -995,13 +1052,21 @@ bool build(const certificate_options& options, certificate_result& r, error& err
                         c.guards || advanced || options.branch_percent != UINT64_MAX;
   if (controls && (!options.improve || options.plan))
     return fail(err, errc::malformed, 0, "search controls require automatic discovery");
-  if (c.fixed_bank) {
+  if (!fixed && (c.root_only || c.resolve_children || c.split_work))
+    return fail(err, errc::malformed, 0, "split experiments require a fixed bank");
+  if ((c.root_only && c.strong) || (c.resolve_children && !c.root_only && !c.strong) ||
+      (c.compare_splits && (c.root_only || c.strong || c.resolve_children ||
+                            c.profile_basis || c.cache_leaves || c.revalidate)))
+    return fail(err, errc::malformed, 0, "conflicting split trial controls");
+  if (fixed) {
     if (!options.resume || (options.branch_percent != UINT64_MAX && options.branch_percent != 100) ||
         c.operands || c.portfolios || c.targeted || compose || c.guards || c.early_challenger ||
         c.root_integral || c.pilot_rounds || c.donor || c.attribute || trace || activation ||
         c.restore != topology_receipt_detail::restore_policy::full || c.prefix_set)
       return fail(err, errc::malformed, 0, "--fixed-bank requires resume and a branch-only search");
     inputs.branch_percent = 100;
+    inputs.campaign.fixed_bank = true;
+    inputs.campaign.strong = c.strong || c.root_only;
     if (!bank) inputs.campaign.branch_bank = branch_bank_policy::compact;
   }
   if (searches && (c.attribute || activation || schedule || c.donor))
@@ -1085,7 +1150,7 @@ bool build(const certificate_options& options, certificate_result& r, error& err
       r.prior_proof_sha256[i] = r.proof_sha256[i];
   if (!improve(staged, files, budget, r, err))
     return false;
-  if (c.fixed_bank && !r.discovery.restored)
+  if (fixed && !r.discovery.restored)
     return fail(err, errc::malformed, 0, "--fixed-bank requires a replayable discovery checkpoint within budget");
   // Preserve the request even when a closed interval or exhausted
   // intake budget left discovery with no opportunity to run.
@@ -1103,6 +1168,7 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   r.discovery.details.requested_operands = staged.campaign.operands;
   r.discovery.details.requested_strong = staged.campaign.strong;
   r.discovery.details.fixed.requested = staged.campaign.fixed_bank;
+  r.discovery.details.comparison.requested = staged.campaign.compare_splits;
   r.elapsed_ns = clock_ns() - budget.start;
   return create_file(
              files.result, [&](byte_sink sink) noexcept { return describe(sink, r, true); }, err) &&
@@ -1117,7 +1183,7 @@ int problem(byte_sink diagnostics, const char* message) noexcept {
 
 bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept {
   bool seen_work{}, seen_verify{}, seen_memory{}, seen_seconds{}, seen_starter{}, seen_time{}, seen_branch{};
-  bool seen_rounds{}, seen_scale{};
+  bool seen_rounds{}, seen_scale{}, seen_split_work{};
   for (int i = 2; i < argc; ++i) {
     const ogi::string_view key{argv[i]};
     if (certify && key == "--root-integral" && !q.campaign.root_integral) {
@@ -1154,6 +1220,18 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
     }
     if (certify && key == "--operands" && !q.campaign.operands) {
       q.campaign.operands = true;
+      continue;
+    }
+    if (certify && key == "--compare-splits" && !q.campaign.compare_splits) {
+      q.campaign.compare_splits = true;
+      continue;
+    }
+    if (certify && key == "--root-trials" && !q.campaign.root_only) {
+      q.campaign.root_only = true;
+      continue;
+    }
+    if (certify && key == "--resolve-children" && !q.campaign.resolve_children) {
+      q.campaign.resolve_children = true;
       continue;
     }
     if (certify && key == "--fixed-bank" && !q.campaign.fixed_bank) {
@@ -1275,6 +1353,8 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
       q.campaign.restore_set = true;
     } else if (certify && key == "--pilot-rounds") {
       if (!number(q.campaign.pilot_rounds, seen_rounds) || q.campaign.pilot_rounds > 64) return false;
+    } else if (certify && key == "--split-work") {
+      if (!number(q.campaign.split_work, seen_split_work)) return false;
     } else if (certify && key == "--branch-scale") {
       if (!number(q.campaign.branch_scale, seen_scale) || q.campaign.branch_scale > 64) return false;
     } else if (certify && key == "--branch-bank" &&
@@ -1382,7 +1462,8 @@ bool certify_directory(const certificate_options& options, certificate_result& r
   const bool restart = options.restart_race || options.adaptive_restart || options.completion_restart;
   if ((restart || options.portfolio) &&
       (options.campaign.portfolios || options.campaign.operands || options.campaign.strong ||
-       options.campaign.fixed_bank))
+       options.campaign.fixed_bank || options.campaign.compare_splits || options.campaign.root_only ||
+       options.campaign.resolve_children || options.campaign.split_work))
     return fail(err, errc::malformed, 0, "experimental searches require a single search");
   if ((restart || options.portfolio) &&
       (options.campaign.probe != topology_receipt_detail::probe_policy::off || options.campaign.profile_basis ||
@@ -1436,7 +1517,8 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
                   "  [--basis-reuse measure|siblings|both|paired] [--prefix standard|large|compact]\n"
                   "  [--completion-restart restart|keep] [--root-integral]\n"
                   "  [--activation none|same|frozen|refit|integer]\n"
-                  "  [--portfolios | --operands | --fixed-bank] [--strong]\n"
+                  "  [--portfolios | --operands | --fixed-bank | --compare-splits]\n"
+                  "  [--strong | --root-trials] [--resolve-children] [--split-work N]\n"
                   "  [--work N] [--verify-work N] [--memory-mib N] [--seconds N]\n"
                   "Starter caps apply only to fresh automatic proofs. Reserve up to two thirds of time.\n"
                   "Branch share applies to remaining discovery time and work after a checked fit.\n"
@@ -1446,6 +1528,10 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
                   "--operands expands complementary rows and neighborhoods of surviving assignments.\n"
                   "--strong compares candidate splits by solving trial child relaxations.\n"
                   "--fixed-bank branches from a restored bank without discovery or prior splits.\n"
+                  "--compare-splits checks five independent split policies on one restored fixed bank.\n"
+                  "--root-trials tests split alternatives only at each root of a fixed search.\n"
+                  "--resolve-children solves chosen children again without retaining trial payments.\n"
+                  "--split-work caps branch work per fixed policy within the overall budget.\n"
                   "--compose compares group unions with single-site growth. --guards prices compatible splits.\n"
                   "--revalidate rechecks prior leaf payments during compact branching.\n"
                   "--early-challenger tries one integer probe before guard pricing.\n"

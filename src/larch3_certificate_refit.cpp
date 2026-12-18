@@ -36,6 +36,7 @@ struct options {
   uint64_t units{240'000'000'000ULL}, verification{120'000'000'000ULL}, mib{4096}, seconds{1200};
   uint64_t rounds{}, rotations{}, seed{};
   bool cold{}, fast{}, deduplicate{}, history{}, projections{}, allow_single{};
+  bool incremental{}, contacts{}, selective{};
 };
 
 bool parse(int argc, char** argv, options& q) noexcept {
@@ -44,7 +45,9 @@ bool parse(int argc, char** argv, options& q) noexcept {
     const string_view k{argv[i]};
     bool* flag = k == "--cold" ? &q.cold : k == "--fast" ? &q.fast :
                  k == "--history" ? &q.history : k == "--deduplicate" ? &q.deduplicate :
-                 k == "--projections" ? &q.projections : k == "--allow-single" ? &q.allow_single : nullptr;
+                 k == "--projections" ? &q.projections : k == "--allow-single" ? &q.allow_single :
+                 k == "--incremental" ? &q.incremental : k == "--contacts" ? &q.contacts :
+                 k == "--selective" ? &q.selective : nullptr;
     if (flag) {
       if (*flag) return false;
       *flag = true;
@@ -90,6 +93,8 @@ bool parse(int argc, char** argv, options& q) noexcept {
     }
   }
   if (q.allow_single && q.mode != "joint") return false;
+  if ((q.contacts && !q.projections) || (q.incremental && !q.rounds) ||
+      (q.selective && q.rotations != 1)) return false;
   if (q.rotations) {
     if (!q.mode.empty() || q.donor || q.other_bank || q.projections) return false;
     q.mode = "rotate";
@@ -281,6 +286,8 @@ struct report {
   bool original{}, from_donor{}, checkpoint{}, upper_known{};
   uint64_t initial{}, rounds{}, extra_pivots{}, extra_pricing{}, generated{}, payments{};
   uint64_t round_restarts{}, round_full{}, round_partial{}, round_priced{};
+  uint64_t attempts{}, reused{}, fallback{}, reuse_work{}, reuse_basics{}, reuse_zero{}, reuse_slots{};
+  uint64_t transfer_unpaid{}, transfer_unpaid_cuts{};
   uint64_t sole{}, sole_floor{};
   uint64_t upper{}, version{}, final_rows{}, added_a{}, added_b{};
 
@@ -308,7 +315,7 @@ struct report {
     if (q.history)
       j.field("history_frames", history.frames).field("history_bytes", history.bytes)
           .field("history_work", history.work).field("history_sha256", history.sha256);
-    if (q.history && q.rotations)
+    if (q.history && rotation.rotated)
       j.field("parent_history_frames", parent_history.frames).field("parent_history_bytes", parent_history.bytes)
           .field("parent_history_work", parent_history.work).field("parent_history_sha256", parent_history.sha256);
     if (q.rotations)
@@ -319,6 +326,27 @@ struct report {
           .field("intrinsic_before", rotation.before).field("intrinsic_after", rotation.after)
           .field("acquisition_work", acquisition_work).field("opening_work", opening_work)
           .field("opening_check", opening_check);
+    if (q.selective)
+      j.field("selective", true).field("no_change", !rotation.rotated)
+          .field("evaluated", rotation.evaluated).field("rejected_floor", rotation.rejected_floor)
+          .field("rejected_loss", rotation.rejected_loss).field("lost_rows", rotation.lost_rows)
+          .field("lost_cuts", rotation.lost_cuts).field("lost_n", rotation.lost_n)
+          .field("lost_d", rotation.lost_d).field("split_ppm", rotation.split_ppm)
+          .field("left", rotation.left).field("right", rotation.right)
+          .field("unmapped_paid", transfer_unpaid).field("unmapped_paid_cuts", transfer_unpaid_cuts);
+    if (q.incremental)
+      j.field("incremental", true).field("reuse_attempts", attempts).field("reused", reused)
+          .field("reuse_fallbacks", fallback).field("reuse_work", reuse_work)
+          .field("reuse_basics", reuse_basics).field("reuse_zero", reuse_zero)
+          .field("reuse_slots", reuse_slots);
+    if (q.contacts)
+      j.field("contacts", true).field("contact_edges", proposals.contact_edges)
+          .field("contact_rare", proposals.contact_rare).field("contact_anchors", proposals.contact_anchors)
+          .field("contact_wedges", proposals.contact_wedges).field("contact_facets", proposals.contact_facets)
+          .field("contact_alternate", proposals.contact_alternate)
+          .field("contact_consensus", proposals.contact_consensus)
+          .field("contact_finalists", proposals.contact_finalists)
+          .field("contact_emitted", proposals.contact_emitted).field("contact_work", proposals.contact_work);
     if (q.projections)
       j.field("hint_vectors", proposals.hint_vectors).field("hint_work", proposals.hint_work)
           .field("hint_scans", proposals.hint_scans).field("hint_offered", proposals.hint_offered)
@@ -421,6 +449,20 @@ bool prepare_transfer(opening& a, const opening& b, const options& q, refit_hist
                              q.mode == "shapes", q.deduplicate))
     return false;
   if (history && !history->transfer(merged, work, err)) return false;
+  if (q.selective) {
+    // Compare the predicted dependency loss with the actual transfer.
+    // A transferable row can still be priced out by the child packing.
+    const auto& donor = b.data.rows;
+    if (!work.take(donor.selection.size())) return false;
+    for (auto pick : donor.selection) {
+      if (pick.row >= merged.donor_rows.size())
+        return fail(err, errc::malformed, pick.row, "missing transfer entry for paid donor row");
+      if (merged.donor_rows[pick.row] == SIZE_MAX) {
+        ++r.transfer_unpaid;
+        r.transfer_unpaid_cuts += pick.row >= donor.primitives.size();
+      }
+    }
+  }
   r.duplicate_primitives = merged.duplicate_primitives;
   r.duplicate_cuts = merged.duplicate_cuts;
   r.retained_aliases = merged.retained_aliases;
@@ -499,7 +541,7 @@ struct local_search {
   portfolio_report stats{};
   size_t initial{};
   bool extend(opening& o, const hybrid_repack& opt, size_t offset, uint64_t pass, size_t& added,
-              topology_bound_meter& work, error& err, bool projections) noexcept {
+              topology_bound_meter& work, error& err, bool projections, bool contacts = false) noexcept {
     auto& d = o.data;
     const auto first = d.rows.primitives.size();
     if (!pass) initial = first;
@@ -511,7 +553,8 @@ struct local_search {
       local[j] = opt.dual[j < d.bank.sites ? j : j + offset];
     wide_recipe menu{memory};
     if (!search.generate(o.v.input, o.v.structure, d.bank, d.rows, local, empty, d.progress.pass + pass,
-                         {16, 12000, 1500}, menu, stats, work, err, true, projections ? &d.points : nullptr) ||
+                         {16, 12000, 1500}, menu, stats, work, err, true, projections ? &d.points : nullptr,
+                         contacts) ||
         !extend_portfolio(d.rows, menu, memory, work, err) ||
         !search.admitted(d.rows, first, stats, work, err))
       return false;
@@ -550,14 +593,14 @@ bool feedback(opening& a, opening& b, hybrid_bank& both, hybrid_repack& opt, hyb
     buffer<hybrid_basis_index> keys{memory, true};
     if (!discovery_keys(bank, carry, joint ? bank.rows.size() : n, keys, memory, work, err)) return false;
     size_t x{}, y{};
-    if (!left.extend(a, opt, 0, pass, x, work, err, q.projections) ||
+    if (!left.extend(a, opt, 0, pass, x, work, err, q.projections, q.contacts) ||
         (joint && !right.extend(b, opt, offset, pass, y, work, err, false)))
       return false;
     if (!x && !y) {
       r.generated += work.used - before;
       break;
     }
-    carry = hybrid_carry{memory};
+    if (!q.incremental) carry = hybrid_carry{memory};
     if (joint) {
       both = hybrid_bank{memory};
       if (!unite(d.bank, b.data.bank, both, work, err)) return false;
@@ -578,9 +621,10 @@ bool feedback(opening& a, opening& b, hybrid_bank& both, hybrid_repack& opt, hyb
       }
     r.generated += work.used - before;
     completion_stats stats{};
+    const completion_append extension{n, x, joint ? split + m : 0, y};
     if (!complete_refit(bank, {warm.data(), warm.size()}, keys.empty() ? nullptr : &keys,
                         joint ? bank.rows.size() : d.rows.primitives.size(), memory, work, opt, stats, err,
-                        &carry, q.fast))
+                        &carry, q.fast, q.incremental ? &extension : nullptr))
       return false;
     if (!opt.available || !opt.packing.denominator)
       return fail(err, errc::malformed, pass, "no checked packing after separator feedback");
@@ -596,6 +640,13 @@ bool feedback(opening& a, opening& b, hybrid_bank& both, hybrid_repack& opt, hyb
     r.round_full += stats.full_scans;
     r.round_partial += stats.partial_scans;
     r.round_priced += stats.priced_rows;
+    r.attempts += stats.reuse_attempted;
+    r.reused += stats.reused;
+    r.fallback += stats.reuse_fallback;
+    r.reuse_work += stats.reuse_work;
+    r.reuse_basics += stats.reuse_basics;
+    r.reuse_zero += stats.reuse_zero;
+    r.reuse_slots += stats.reuse_slots;
     r.fit.converged &= stats.converged;
     r.fit.limited |= stats.limited;
     r.fit.violations += stats.violations;
@@ -622,6 +673,60 @@ struct rotation_stage {
   ~rotation_stage() { (void)cleanup(); }
 };
 
+// A rejected rotation has already priced the full parent. Continue from
+// that very basis and price vector, including any requested growth rounds.
+bool finish_fit(rotation_stage& stage, const options& q, const char* base,
+                opening& a, opening& b, hybrid_bank& both, hybrid_repack& opt,
+                hybrid_carry& carry, refit_history* history, report& r,
+                memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
+  auto& d = a.data;
+  const auto& tx = stage.tx;
+  const bool joint = q.mode == "joint";
+  if (!feedback(a, b, both, opt, carry, q, r, history, memory, work, err) ||
+      (history && !history->finish(r.history, work, err)))
+    return false;
+  r.numerator = opt.packing.numerator;
+  r.denominator = opt.packing.denominator;
+  r.lower = opt.packing.lower;
+  if (joint) {
+    r.paid = d.rows.selection.size();
+    r.other_paid = b.data.rows.selection.size();
+    if (q.allow_single && (bool(r.paid) != bool(r.other_paid))) {
+      // A solved joint LP can still select just one partition. Publish
+      // exactly that ordinary receipt. Never manufacture a second part.
+      auto& winner = r.paid ? a : b;
+      const auto* dir = r.paid ? q.target : q.donor;
+      r.sole = r.paid ? 1 : 2;
+      r.sole_floor = winner.v.expected.lower;
+      r.original = r.lower < r.sole_floor;
+      if (::unlinkat(tx.temp.descriptor(), "part-0", AT_REMOVEDIR) ||
+          ::unlinkat(tx.temp.descriptor(), "part-1", AT_REMOVEDIR))
+        return fail(err, errc::io, 0, "cannot close empty joint staging directories");
+      return (!winner.plan || copy_input(dir, "/plan.txt", tx.root, memory, work, err)) &&
+             part(winner, dir, tx.root, r.original, memory, work, err);
+    }
+    return part(a, q.target, tx.a, false, memory, work, err) &&
+           part(b, q.donor, tx.b, false, memory, work, err);
+  }
+  d.progress.pass += r.rounds;
+  r.paid = d.rows.selection.size();
+  r.original = r.lower < r.before;
+  if ((a.plan && !copy_input(base, "/plan.txt", tx.a, memory, work, err)) ||
+      !part(a, base, tx.a, r.original, memory, work, err)) return false;
+  d.progress.pack_n = r.numerator;
+  d.progress.pack_d = r.denominator;
+  d.progress.stale = 0;
+  d.keep.clear();
+  path file{};
+  bool oversize{};
+  if (!filename(file, tx.a, "/discovery.bin", err) ||
+      !save_discovery(file, a.v.expected, d.rows, d.bank, carry, d.keep, d.history, d.points,
+                      nullptr, d.progress, memory, work, err, a.v.weights.rows.size(), &oversize))
+    return false;
+  r.checkpoint = !oversize;
+  return stage.cleanup() || fail(err, errc::io, 0, "cannot remove rotation inputs");
+}
+
 // Both the generator and the nested checker draw from the outer work
 // allowance. First price the original bank before selecting any moved sites.
 bool acquire(rotation_stage& stage, const options& q, opening& parent, opening& rotated,
@@ -635,31 +740,44 @@ bool acquire(rotation_stage& stage, const options& q, opening& parent, opening& 
       (parent.witness && !filename(witness, q.target, "/witness.pb", err))) return false;
   {
     hybrid_repack opt{memory};
+    hybrid_carry carry{memory};
     completion_stats stats{};
     topology_structure_bank proposed{memory};
     const auto* binding = q.cold || d.binding.empty() ? nullptr : &d.binding;
     if (!complete_refit(d.bank, q.cold ? topology_weight_slate_view{} : slate(d.rows), binding,
-                        d.rows.primitives.size(), memory, work, opt, stats, err, nullptr, q.fast))
+                        d.rows.primitives.size(), memory, work, opt, stats, err,
+                        q.selective ? &carry : nullptr, q.fast))
       return false;
     if (!opt.available || !opt.packing.denominator)
       return fail(err, errc::malformed, 0, "cannot rotate without a checked parent packing");
+    refit_history log{memory};
+    const history_part original{v, d.rows, d.bank};
+    if ((q.history && !log.start(stage.tx.root, "full", original, nullptr, work, err)) ||
+        !distribute(parent, rotated, opt, false, work, err)) return false;
+    const rotation_costs costs{v.weights, d.rows};
+    if (!rotate_structure(v.input, v.structure, d.bank, opt.dual, size_t(q.rotations), q.seed,
+                          memory, work, proposed, r.rotation, err, q.selective ? &costs : nullptr))
+      return false;
+    if (!r.rotation.rotated) {
+      if (!q.selective)
+        return fail(err, errc::malformed, 0, "no eligible site exchange for rotation");
+      r.acquisition_work = work.used;
+      r.before = v.expected.lower;
+      r.target_rows = d.bank.rows.size();
+      r.fit = stats;
+      hybrid_bank unused{memory};
+      return finish_fit(stage, q, q.target, parent, rotated, unused, opt, carry,
+                        q.history ? &log : nullptr, r, memory, work, err);
+    }
     if (q.history) {
       // The parent and child have different occurrence coordinates. Seal
       // the parent independently before the second history starts.
-      refit_history log{memory};
-      const history_part original{v, d.rows, d.bank};
-      if (!log.start(stage.tx.root, "full", original, nullptr, work, err) ||
-          !distribute(parent, rotated, opt, false, work, err) ||
-          !log.record(original, nullptr, opt, stats, work, err) ||
+      if (!log.record(original, nullptr, opt, stats, work, err) ||
           !log.finish(r.parent_history, work, err)) return false;
       const auto root = stage.tx.temp.descriptor();
       if (::syscall(SYS_renameat2, root, "HISTORY.tsv", root, "PARENT.tsv", RENAME_NOREPLACE))
         return fail(err, errc::io, 0, "cannot preserve rotation parent history");
     }
-    if (!rotate_structure(v.input, v.structure, d.bank, opt.dual, size_t(q.rotations), q.seed,
-                          memory, work, proposed, r.rotation, err)) return false;
-    if (!r.rotation.rotated)
-      return fail(err, errc::malformed, 0, "no eligible site exchange for rotation");
     if (!output_file(stage.tx.root, "/proposal.txt", [&](io::byte_sink sink) noexcept {
           return write_rotation_plan(sink, proposed, work, err);
         }, err)) return false;
@@ -717,6 +835,7 @@ bool price(const options& q, const transaction& tx, report& r, memory_budget& me
   if (q.rotations) {
     if (!b.read(q.target, q.bank, q.fast, memory, work, err) ||
         !acquire(stage, q, b, a, r, memory, work, err)) return false;
+    if (!r.rotation.rotated) return true;
     base = stage.pathname;
     r.acquisition_work = work.used;
   } else if (!a.read(base, q.bank, q.fast, memory, work, err)) return false;
@@ -757,50 +876,8 @@ bool price(const options& q, const transaction& tx, report& r, memory_budget& me
     return false;
   if (!opt.available || !opt.packing.denominator)
     return fail(err, errc::malformed, 0, "no checked packing available for refit");
-  if (!distribute(a, b, opt, joint, work, err) ||
-      !feedback(a, b, both, opt, carry, q, r, history, memory, work, err) ||
-      (history && !history->finish(r.history, work, err)))
-    return false;
-  r.numerator = opt.packing.numerator;
-  r.denominator = opt.packing.denominator;
-  r.lower = opt.packing.lower;
-  if (joint) {
-    r.paid = d.rows.selection.size();
-    r.other_paid = b.data.rows.selection.size();
-    if (q.allow_single && (bool(r.paid) != bool(r.other_paid))) {
-      // A solved joint LP can still select just one partition. Publish
-      // exactly that ordinary receipt. Never manufacture a second part.
-      auto& winner = r.paid ? a : b;
-      const auto* dir = r.paid ? q.target : q.donor;
-      r.sole = r.paid ? 1 : 2;
-      r.sole_floor = winner.v.expected.lower;
-      r.original = r.lower < r.sole_floor;
-      if (::unlinkat(tx.temp.descriptor(), "part-0", AT_REMOVEDIR) ||
-          ::unlinkat(tx.temp.descriptor(), "part-1", AT_REMOVEDIR))
-        return fail(err, errc::io, 0, "cannot close empty joint staging directories");
-      return (!winner.plan || copy_input(dir, "/plan.txt", tx.root, memory, work, err)) &&
-             part(winner, dir, tx.root, r.original, memory, work, err);
-    }
-    return part(a, q.target, tx.a, false, memory, work, err) &&
-           part(b, q.donor, tx.b, false, memory, work, err);
-  }
-  d.progress.pass += r.rounds;
-  r.paid = d.rows.selection.size();
-  r.original = r.lower < r.before;
-  if ((a.plan && !copy_input(base, "/plan.txt", tx.a, memory, work, err)) ||
-      !part(a, base, tx.a, r.original, memory, work, err)) return false;
-  d.progress.pack_n = r.numerator;
-  d.progress.pack_d = r.denominator;
-  d.progress.stale = 0;
-  d.keep.clear();
-  path file{};
-  bool oversize{};
-  if (!filename(file, tx.a, "/discovery.bin", err) ||
-      !save_discovery(file, a.v.expected, d.rows, d.bank, carry, d.keep, d.history, d.points,
-                      nullptr, d.progress, memory, work, err, a.v.weights.rows.size(), &oversize))
-    return false;
-  r.checkpoint = !oversize;
-  return stage.cleanup() || fail(err, errc::io, 0, "cannot remove rotation inputs");
+  return distribute(a, b, opt, joint, work, err) &&
+         finish_fit(stage, q, base, a, b, both, opt, carry, history, r, memory, work, err);
 }
 
 bool replay(const options& q, const transaction& tx, report& r, memory_budget& memory,
@@ -842,13 +919,17 @@ int certificate_refit_cli(int argc, char** argv, io::byte_sink output, io::byte_
   constexpr char usage[] =
       "usage: larch3 refit --resume DIR --out NEW [--bank BANK1] [--cold] [--rounds N]\n"
       "                    [--donor DIR [--donor-bank BANK1] [--mode shapes|transfer|joint] [--allow-single]]\n"
-      "                    [--fast] [--history] [--deduplicate] [--projections | --rotate N [--seed S]]\n"
+      "                    [--fast] [--incremental] [--history] [--deduplicate]\n"
+      "                    [--projections [--contacts] | --rotate N [--seed S] [--selective]]\n"
       "                    [--work N] [--verify-work N] [--seconds N] [--memory-mib N]\n"
       "Price the complete checkpoint or receipt. With a donor, transfer checked rows by default.\n"
       "Use --rounds N to feed common prices back to each local separator and refit.\n"
       "Use --fast for partial pricing with full checks and --history for HISTORY.tsv.\n"
+      "Use --incremental with --rounds to try carrying the numerical basis across additions.\n"
       "Use --deduplicate during transfer. --rotate N creates a new partition from one input.\n"
+      "Use --rotate 1 --selective to keep the current partition if no swap qualifies.\n"
       "Use --projections with --rounds on one bank to explore saved site hints.\n"
+      "Add --contacts to explore rare pairs and complete them to triples.\n"
       "Use --allow-single in joint mode to issue an ordinary proof if just one part pays.\n"
       "Use --cold to discard basis and payment hints. Replay joint output with verify --joint NEW.\n";
   const auto problem = [&](const char* msg) noexcept {

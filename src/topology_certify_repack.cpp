@@ -52,6 +52,7 @@ struct simplex {
   size_t stride{};
   uint64_t tail{};
   bool allocation_failed{};
+  bool ratio_failed{};
   double goal{};
   bool complete_pricing{};
   bool fast{};
@@ -464,7 +465,10 @@ struct simplex {
         leave = i;
       }
     }
-    if (leave == SIZE_MAX || !__builtin_isfinite(theta)) return false;
+    if (leave == SIZE_MAX || !__builtin_isfinite(theta)) {
+      if (complete_pricing && !installing) ratio_failed = true;
+      return false;
+    }
     if (stabilize) {
       // Harris' two-pass ratio test. On a near tie, prefer a larger
       // pivot within the relaxed step, then take its actual step.
@@ -734,7 +738,8 @@ struct simplex {
       }
       // Break ties at the restored point. The proof readback always
       // starts from the original, unperturbed right-hand side.
-      if (state) c.value += 1e-10 * (1 + double(mix(c.representative + 1) & 0xfffff) / 1048576);
+      if (state && !complete_pricing)
+        c.value += 1e-10 * (1 + double(mix(c.representative + 1) & 0xfffff) / 1048576);
     }
     if (state) {
       state->basics += basic;
@@ -772,7 +777,7 @@ struct simplex {
     if (!stride) {
       stride = carry ? bank.columns : constraints.size() + room_for_target;
       if (stride > max_active) stride = max_active;
-      if (carry && carry->owner)
+      if (carry && carry->owner && carry->stride && carry->stride <= max_active)
         stride = carry->stride;
       else
         while (stride && stride * stride * sizeof(double) > (memory.limit() - memory.current()) / 2) stride /= 2;
@@ -782,9 +787,11 @@ struct simplex {
     if (carry && carry->owner) {
       const auto start = work.used;
       bool ready = true;
-      carried = !binding && restore(*carry, primitives);
-      if (carried) ++carry->restores;
-      else {
+      carried = (complete_pricing || !binding) && restore(*carry, primitives);
+      if (carried) {
+        ++carry->restores;
+        if (complete_pricing) result.restarted = true;
+      } else {
         ++carry->fallbacks;
         for (auto& page : carry->inverse) page = buffer<double>{memory, true};
         ready = reset_basis();
@@ -795,8 +802,8 @@ struct simplex {
       if (!ready) return false;
     }
     if (fast && (!work.take(rows.size()) || !estimates.resize(rows.size(), err))) return false;
-    if (complete_pricing && !fast && !start_edges()) return false;
-    if (binding && warm && binding->size() >= warm &&
+    if (complete_pricing && !fast && !carried && !start_edges()) return false;
+    if (!carried && binding && warm && binding->size() >= warm &&
         binding->size() <= stride && binding->size() <= pivot_limit && !install(result, *binding)) {
       if (!reset_basis() || (complete_pricing && !fast && !start_edges())) return false;
     }
@@ -811,7 +818,7 @@ struct simplex {
     }
     // At a restored basis we can start a fresh Devex reference cheaply,
     // avoiding a sweep of every edge norm for each installation pivot.
-    if ((use_devex && !complete_pricing) || (fast && result.restarted)) {
+    if ((use_devex && !complete_pricing) || (complete_pricing && carried) || (fast && result.restarted)) {
       if (!work.take(rows.size() + constraints.size()) || !devex.resize(rows.size() + constraints.size(), err))
         return false;
       if (!reset_devex()) {
@@ -844,6 +851,9 @@ struct simplex {
       if (result.pivots >= pivot_limit || !pivot(enter, gain)) break;
       ++result.pivots;
     }
+    // Let the complete driver retry the ordinary solve after a failed
+    // ratio test. Budget/stride stops keep their usual partial readback.
+    if (carried && ratio_failed) ++carry->fallbacks;
     return work.stop == topology_bound_stop::none && !allocation_failed;
   }
 
@@ -1116,8 +1126,7 @@ bool repack_hybrid(const hybrid_bank& bank, memory_budget& memory, topology_boun
   // clearing publication on every failure, even a failed warm replay.
   auto prior = static_cast<hybrid_repack&&>(result);
   result = hybrid_repack{memory};
-  if (complete_pricing && carry && carry->owner)
-    return fail(err, errc::malformed, 0, "complete pricing requires an empty output basis");
+  if (complete_pricing && carry && carry->owner) pins = &carry->active;
   hybrid_repack out{memory};
   simplex lp{bank, memory, work, err};
   lp.complete_pricing = complete_pricing;

@@ -111,6 +111,7 @@ struct separator {
   bool streaming;
   const hybrid_bank* prior;
   bool projections;
+  const buffer<double>* live;
 
   // Separate winners per site. A seven-tip unit facet need not dominate
   // a smaller panel or a normal with a doubled coordinate in a later fit.
@@ -145,6 +146,7 @@ struct separator {
   buffer<uint64_t> masks{memory, true};
   buffer<bid> best{memory, true};
   buffer<size_t> neighbors{memory, true};
+  buffer<size_t> degree{memory, true};
   buffer<size_t> buckets{memory, true}, next{memory, true};
 
   template <class T> bool push(buffer<T> &dst, const T &val) noexcept {
@@ -158,7 +160,7 @@ struct separator {
       if (!work.take()) return false;
       const auto &c = input.columns[s];
       if (!valid(c.reference_mask) || c.size > input.leaves || (c.size && !c.deviations) ||
-          !__builtin_isfinite(prices[s]))
+          !__builtin_isfinite(prices[s]) || (live && !__builtin_isfinite((*live)[s])))
         return fail(err, errc::malformed, s, "invalid bridge column or price");
       uint64_t count[4]{input.leaves - c.size + 1};
       unsigned index[9]{}, states = 1, repeated = count[0] >= 2;
@@ -171,11 +173,12 @@ struct separator {
         if (!index[m]) index[m] = states++;
         if (++count[index[m]] == 2) ++repeated;
       }
-      if (repeated < 2 || prices[s] >= 4 - cutoff()) continue;
+      const auto lower = live && (*live)[s] < prices[s] ? (*live)[s] : prices[s];
+      if (repeated < 2 || lower >= 4 - cutoff()) continue;
       const auto first = masks.size(), id = cols.size();
       if (words > (SIZE_MAX - first) / states) return fail(err, errc::overflow, s, "bridge bitmap overflows");
       const auto end = first + states * words;
-      if (!push(cols, {s + 1, first, states, prices[s] > 0 ? prices[s] : 0}) || !work.take(end - first))
+      if (!push(cols, {s + 1, first, states, lower > 0 ? lower : 0}) || !work.take(end - first))
         return false;
       if (end > masks.capacity()) {
         const auto next = masks.capacity() <= SIZE_MAX / 2 ? 2 * masks.capacity() : end;
@@ -276,7 +279,8 @@ struct separator {
 
   // Sorted original sites define the price vector. Two anchors can point
   // to the same inequality via different ranks. One such witness suffices.
-  bool offer(bid &b, const size_t *ids, unsigned debit, const size_t* keys = nullptr) noexcept {
+  bool offer(bid &b, const size_t *ids, unsigned debit, const size_t* keys = nullptr,
+             bid* contact = nullptr) noexcept {
     if (!work.take(48)) return false;
     for (unsigned i = 0; i < b.width; ++i) {
       auto s = cols[ids[i]].site;
@@ -303,6 +307,11 @@ struct separator {
         --j;
       }
       b.ranks[j] = rank;
+    }
+    if (contact) {
+      report.finalists += !contact->width;
+      *contact = b;
+      return true;
     }
     for (unsigned i = 0; i < b.width; ++i) {
       const auto a = keys ? anchor(ids[i], keys[i]) : ids[i];
@@ -385,7 +394,7 @@ struct separator {
     // neighbor at a deterministic offset. Compaction never overwrites
     // an unread neighbor. The next price vector rotates the list again.
     constexpr size_t width = 192;
-    if (projections && neighbors.size() > width) {
+    if (projections && !live && neighbors.size() > width) {
       if (!work.take(width)) return false;
       size_t first{};
       const auto count = neighbors.size();
@@ -400,15 +409,81 @@ struct separator {
     return true;
   }
 
+  // Keep the conflict graph implicit. Precompute degrees, then retain
+  // ten directed edges per contrast before considering any completions.
+  // Endpoints with few possible partners get four slots. Three slots
+  // prefer nearly binding pairs in both price vectors. The remaining
+  // slots rotate through other contrasts, favoring a second alternate.
+  bool contacts(size_t i, size_t* selected, size_t& n) noexcept {
+    if (neighbors.size() < 2) return true;
+    ++report.anchors;
+    if (neighbors.size() > stride()) report.truncated = true;
+    const auto x = cols[splits[i].id].site - 1;
+    for (; n < stride() && n < neighbors.size(); ++n) {
+      if (!work.take(neighbors.size() * (n + 1))) return false;
+      size_t pick = SIZE_MAX;
+      double score{};
+      const auto start = (pass * 1009 + i * 31 + n * 127) % neighbors.size();
+      for (size_t t = 0; t < neighbors.size(); ++t) {
+        const auto j = neighbors[(start + t) % neighbors.size()];
+        size_t a{};
+        while (a < n && selected[a] != j) ++a;
+        if (a < n) continue;
+        const auto y = cols[splits[j].id].site - 1;
+        const auto priority = n < 4 ? double(degree[j]) :
+            n < 7 ? __builtin_fabs(prices[x] + prices[y] - 1) +
+                    __builtin_fabs((*live)[x] + (*live)[y] - 1) :
+                    double(splits[j].alt == 1);
+        if (pick == SIZE_MAX || priority < score) {
+          pick = j;
+          score = priority;
+        }
+      }
+      selected[n] = pick;
+      report.rare += n < 4;
+      report.alternate += splits[i].alt > 1 || splits[pick].alt > 1;
+    }
+    return true;
+  }
+
+  // Subtract the part of a candidate deficit already explained by a
+  // fractional packing of incompatible pairs on the same three sites.
+  // The maximum consists of an edge, a half triangle or (for a doubled
+  // coordinate) its two incident edges. No such pricing gives proof credit.
+  double residual(const size_t* ids, unsigned mask, int f, const double* z) const noexcept {
+    double x[3]{};
+    double gap = f < 0 ? 3 : f;
+    for (int j = 0; j < 3; ++j) {
+      const auto v = z[cols[ids[j]].site - 1];
+      x[j] = v > 0 ? v : 0;
+      gap -= x[j] * (1 + (f == -j - 1));
+    }
+    if (gap <= eps) return 0;
+    const auto edge = [&](unsigned a, unsigned b, unsigned c, unsigned j, unsigned k) {
+      const auto d = 1 - x[j] - x[k];
+      return (mask & a) && (mask & b) && (mask & c) && d > 0 ? d : 0.;
+    };
+    const double opposite[]{edge(0x0c, 0x30, 0xc0, 1, 2), edge(0x0a, 0x50, 0xa0, 0, 2),
+                            edge(0x22, 0x44, 0x88, 0, 1)};
+    const auto sum = opposite[0] + opposite[1] + opposite[2];
+    double covered = f < 0 ? sum - opposite[-f - 1] : sum / 2;
+    for (auto v : opposite) if (v > covered) covered = v;
+    return gap > covered + eps ? gap - covered : 0;
+  }
+
   bool triples(size_t i) noexcept {
     const auto x = side(i, false), a = side(i, true);
     const auto u = splits[i].id;
-    for (size_t jj = 1; jj < neighbors.size(); ++jj) {
-      const auto j = neighbors[jj], v = splits[j].id;
+    size_t selected[10]{}, n{};
+    if (live && !contacts(i, selected, n)) return false;
+    for (size_t jj = live ? 0 : 1; jj < (live ? n : neighbors.size()); ++jj) {
+      const auto j = live ? selected[jj] : neighbors[jj], v = splits[j].id;
+      auto* contact = live ? &best[stride() * anchor(u, i) + jj] : nullptr;
       const auto y = side(j, false), b = side(j, true);
       const auto room = 4 - cost(i) - cost(j);
-      if (!work.take(jj)) return false;
-      for (size_t kk = 0; kk < jj; ++kk) {
+      const auto end = live ? neighbors.size() : jj;
+      if (!work.take(end)) return false;
+      for (size_t kk = 0; kk < end; ++kk) {
         const auto k = neighbors[kk], r = splits[k].id;
         const auto upper = room - cost(k);
         if (v == r || upper <= cutoff() ||
@@ -418,6 +493,7 @@ struct separator {
         const auto z = side(k, false), c = side(k, true);
         unsigned occupied = 1;
         if (!work.take(words)) return false;
+        report.wedges += live != nullptr;
         for (size_t w = 0; w < words; ++w) {
           occupied |= unsigned((a[w] & y[w] & z[w]) != 0) << 1;
           occupied |= unsigned((x[w] & b[w] & z[w]) != 0) << 2;
@@ -430,11 +506,22 @@ struct separator {
         const int f = facet(occupied);
         if (!f) continue;
         const size_t keys[]{i, j, k}, ids[]{u, v, r};
-        const auto gap = upper - 4 + (f < 0 ? 3 - cost(keys[-f - 1]) : f);
+        auto gap = upper - 4 + (f < 0 ? 3 - cost(keys[-f - 1]) : f);
         const unsigned slot = !streaming ? 1 : f < 0 ? 3 : occupied == 255 ? 4 : 1;
-        if (!improves(anchor(u, i), slot, gap) && !improves(anchor(v, j), slot, gap) &&
-            !improves(anchor(r, k), slot, gap))
-          continue;
+        if (contact) {
+          ++report.facets;
+          if (!work.take(12)) return false;
+          const auto h = residual(ids, occupied, f, prices);
+          const auto d = residual(ids, occupied, f, live->data());
+          if (!(h || d)) continue;
+          report.consensus += h && d;
+          // Prefer simultaneous pressure on both assignments. Quantize
+          // the score to coalesce permutations before coverage selection.
+          const auto score = (h < d ? h : d) + (h + d) / 4;
+          gap = double(uint64_t(score * 1e7 + .5)) * 1e-7;
+          if (gap <= contact->deficit + eps) continue;
+        } else if (!improves(anchor(u, i), slot, gap) && !improves(anchor(v, j), slot, gap) &&
+                   !improves(anchor(r, k), slot, gap)) continue;
         bid candidate{gap};
         candidate.width = 3;
         if (f < 0) candidate.doubled = cols[ids[-f - 1]].site;
@@ -450,7 +537,7 @@ struct separator {
             }
           }
         }
-        if (!offer(candidate, ids, f < 0 ? 3 : unsigned(f), keys)) return false;
+        if (!offer(candidate, ids, f < 0 ? 3 : unsigned(f), keys, contact)) return false;
       }
     }
     return true;
@@ -640,7 +727,15 @@ struct separator {
     const auto room = end - work.used;
     // Include the pair lookup table in the share before dividing search.
     const auto pairs_budget = room > 65536 ? 65536 + (room - 65536) / 3 : room / 3;
-    if (!slice(pairs_budget, [&]() noexcept { return pairs(); })) return false;
+    if (live) {
+      if (!work.take(splits.size()) || !degree.resize(splits.size(), err)) return false;
+      for (size_t i = 0; i < splits.size(); ++i) {
+        if (!work.take() || !adjacent(i)) return false;
+        degree[i] = neighbors.size();
+        report.edges += degree[i];
+      }
+    } else if (!slice(pairs_budget, [&]() noexcept { return pairs(); })) return false;
+    if (live && work.used >= end) { report.truncated = true; return true; }
     const auto left = end - work.used;
     if (!projections && !slice(left / 8, [&]() noexcept {
           for (size_t rank = 0; rank < splits.size(); ++rank) {
@@ -679,7 +774,7 @@ struct separator {
 bool discover_bridge(topology_bound_input input, const double *prices, size_t columns, uint64_t cap,
                      uint64_t pass, memory_budget &memory, topology_bound_meter &work, wide_recipe &out,
                      bridge_report &report, error &err, bool streaming, const hybrid_bank* prior,
-                     bool projections) noexcept {
+                     bool projections, const buffer<double>* live) noexcept {
   out.primitives.clear();
   out.labels.clear();
   out.selection.clear();
@@ -687,10 +782,10 @@ bool discover_bridge(topology_bound_input input, const double *prices, size_t co
   out.cuts.clear();
   report = {};
   if (!input.columns || !input.sites || input.leaves == UINT64_MAX || !prices || columns < input.sites ||
-      (projections && !prior))
+      (projections && !prior) || (live && (!projections || live->size() < input.sites)))
     return fail(err, errc::malformed, columns, "invalid bridge separation request");
   if (input.leaves < 4 || !cap) return true;
-  separator s{input, prices, cap, pass, memory, work, out, report, err, streaming || prior, prior, projections};
+  separator s{input, prices, cap, pass, memory, work, out, report, err, streaming || prior, prior, projections, live};
   if (s.run()) return true;
   report = {};
   out.primitives.clear();

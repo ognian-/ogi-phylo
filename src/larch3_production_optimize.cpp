@@ -36,10 +36,11 @@ constexpr char usage[]{
     "  --seed N          search seed (799403361)\n"
     "  --founders        grow an independent donor portfolio from one TREE\n"
     "                    (defaults 2400 s, 16384 MiB, SPR up to 900 s, TBR off)\n"
-    "  --founder-arm single|diverse|all  controlled repairs on one TREE, with\n"
+    "  --founder-arm single|diverse|all|live  controlled repairs on one TREE, with\n"
     "                    --refine for a fixed start or --founders for fresh SPR\n"
     "  --founder-work N  repair, selection, exchange and audit cap (30000000000)\n"
     "  --founder-rounds N  controlled repair rounds (1 to 6, default 6)\n"
+    "  --ablation-work N  extra work for live's first frozen exchange omissions\n"
     "  --donor PATH      exchange a compatible tree or DAG (up to six)\n"
     "  --refine          start from the supplied grammar, skip SPR and plateau search\n"
     "  --tbr-passes N    K32 calls including stalled-chart donor probes (7, 0 to 64)\n"
@@ -60,7 +61,8 @@ bool parse(int argc, char** argv, production_optimize_options& opts) noexcept {
                      {"--threads", &p.threads}, {"--seed", &p.seed},
                      {"--tbr-passes", &opts.tbr_passes}, {"--tbr-work", &opts.tbr_work},
                      {"--plateau-spr-seconds", &p.spr_seconds},
-                     {"--founder-work", &opts.founder_work}, {"--founder-rounds", &opts.founder_rounds}};
+                     {"--founder-work", &opts.founder_work}, {"--founder-rounds", &opts.founder_rounds},
+                     {"--ablation-work", &opts.ablation_work}};
   for (int i = 2; i < argc; ++i) {
     const string_view key{argv[i]};
     if (key == "--founders") {
@@ -83,6 +85,7 @@ bool parse(int argc, char** argv, production_optimize_options& opts) noexcept {
       if (string_view{argv[i]}=="single") opts.arm=founder_arm::single;
       else if (string_view{argv[i]}=="diverse") opts.arm=founder_arm::diverse;
       else if (string_view{argv[i]}=="all") opts.arm=founder_arm::all;
+      else if (string_view{argv[i]}=="live") opts.arm=founder_arm::live;
       else return false;
     }
     else if (key == "--source" && !p.source) p.source = argv[i];
@@ -102,6 +105,7 @@ bool parse(int argc, char** argv, production_optimize_options& opts) noexcept {
     }
   }
   if (!p.source || !p.out || !p.threads) return false;
+  if (numbers[9].seen && (!opts.ablation_work || opts.arm!=founder_arm::live)) return false;
   if (opts.arm!=founder_arm::standard) {
     if (opts.refine==opts.founders || p.donor_count || (numbers[4].seen && opts.tbr_passes))
       return false;
@@ -167,12 +171,16 @@ struct step {
 };
 
 enum class producer { indexed, pairs, current, wide };
+const char* producer_name(producer kind) noexcept {
+  return kind==producer::indexed ? "indexed" : kind==producer::pairs ? "pairs" :
+         kind==producer::wide ? "wide" : "current";
+}
 constexpr producer menu[]{producer::indexed, producer::pairs, producer::current, producer::wide};
 constexpr unsigned side_paths=2, founders_rounds=6;
-constexpr unsigned family_size=1+sizeof(menu)/sizeof(menu[0])+side_paths;
+constexpr unsigned menu_size=sizeof(menu)/sizeof(menu[0]), family_size=1+menu_size+side_paths;
 // One plateau owner, an assignment, its checked SPR literals and a first exchange, then
-// at most one full menu, two independent continuations and a join per round.
-constexpr unsigned event_limit=4+plateau::spr_donor_capacity+founders_rounds*family_size;
+// at most two full menus (direct and frozen) and a join per round.
+constexpr unsigned event_limit=4+plateau::spr_donor_capacity+founders_rounds*(2*menu_size+1);
 struct family {
   unsigned ids[family_size]{}, count{};
 };
@@ -184,9 +192,16 @@ struct founder_event {
   unsigned round{};
   uint64_t total{}, ua{}, work{}, publication{}, products{}, quotes{}, members{}, carrier{}, elapsed{};
   uint64_t introduced{}, survived{}, selection_work{}, marginal{};
-  unsigned considered{};
+  uint64_t introduced_partitions{}, survived_partitions{}, marginal_partitions{}, alternatives{};
+  unsigned considered{}, canonical{}, direct{};
   int32_t first{}, second{};
   bool verified{}, indexed{}, explored{}, duplicate{}, side{};
+};
+struct omission {
+  unsigned parent{};
+  uint64_t elapsed{};
+  plateau::exchange_result result{};
+  char file[128]{};
 };
 
 struct optimizer {
@@ -208,10 +223,15 @@ struct optimizer {
   founder_event events[event_limit]{};
   unsigned event_count{}, round{};
   uint64_t cpu_start{}, arm_work{}, audit_work{}, novel{}, productive{}, retained{};
+  uint64_t novel_partitions{}, productive_partitions{}, retained_partitions{};
+  omission omissions[family_size]{};
+  unsigned frozen_exchange{}, attempts{};
+  uint64_t omitted_work{};
   bool audited{}, capped{};
   const char* stop{"complete"};
 
   bool controlled() const noexcept { return opts.arm!=founder_arm::standard; }
+  bool live() const noexcept { return opts.arm==founder_arm::live; }
   static uint64_t cpu_ns() noexcept { return uint64_t(ogi::now(ogi::clock_id::process_cpu).to_ns()); }
   uint64_t remaining_work() const noexcept {
     // Keep an independent fraction for comparing the observed lineages.
@@ -227,6 +247,8 @@ struct optimizer {
 
   bool initialize() noexcept {
     auto& p = opts.base;
+    if (opts.ablation_work && (!live() || opts.ablation_work==UINT64_MAX))
+      return fail(err, errc::invalid_graph, 0, "ablation requires a live arm and finite work");
     if (controlled()) {
       cpu_start=cpu_ns();
       if (opts.refine==opts.founders || p.donor_count || opts.tbr_passes ||
@@ -431,6 +453,11 @@ struct optimizer {
         return fail(err, errc::io, id, "could not compare checked founders");
       if (same) { e.duplicate = true; id = i; break; }
     }
+    e.canonical=id;
+    return include(f, id);
+  }
+
+  bool include(family& f, unsigned id) noexcept {
     for (unsigned i=0; i<f.count; ++i) if (f.ids[i]==id) return true;
     if (f.count>=family_size) return fail(err, errc::overflow, id, "founder family too large");
     // Exchange always starts with the strongest literal and also serves
@@ -467,10 +494,10 @@ struct optimizer {
     plateau::exchange_limits limits{.memory_bytes=bytes, .deadline_ns=finish_search,
                                     .cancellation=cancel};
     if (assign || opts.arm==founder_arm::all) limits.work_limit=remaining_work();
-    else if (opts.arm==founder_arm::diverse) {
+    else if (opts.arm==founder_arm::diverse || live()) {
       plateau::clade_report report{};
       limits.work_limit=remaining_work();
-      const bool measured=plateau::measure_clades(inputs, f.count, scores, base, 0, 4, limits, report, err);
+      const bool measured=plateau::measure_clades(inputs, f.count, scores, base, 0, 4, limits, report, err, live());
       e.selection_work=report.work;
       e.elapsed=clock_ns()-start;
       if (!charge(report.work)) return false;
@@ -484,9 +511,11 @@ struct optimizer {
       for (unsigned i=0; i<f.count; ++i) if (report.selected&(uint64_t{1}<<i)) {
         inputs[e.parents.count]=names[i];
         events[f.ids[i]].marginal=report.marginal[i];
+        e.marginal_partitions+=report.marginal_partitions[i];
+        e.alternatives+=report.alternatives[i];
         e.parents.ids[e.parents.count++]=f.ids[i];
       }
-      if (e.parents.count==1) { e.stop="no_new_clades"; return true; }
+      if (e.parents.count==1) { e.stop=live() ? "no_new_partitions" : "no_new_clades"; return true; }
       limits.work_limit=remaining_work();
     }
     plateau::exchange_result result{};
@@ -523,8 +552,7 @@ struct optimizer {
     e.parents = {{parent},1};
     e.round = round;
     e.side = side;
-    e.kind = kind==producer::indexed ? "indexed" : kind==producer::pairs ? "pairs" :
-             kind==producer::wide ? "wide" : "current";
+    e.kind = producer_name(kind);
     path from{}, improved{};
     plateau_detail::pair_report result{};
     if (!join(from, root, origin.file, err) ||
@@ -570,6 +598,101 @@ struct optimizer {
     return best_id;
   }
 
+  // The direct chain and the frozen family can require exactly the same
+  // producer on the same literal. Share the completed job (including a
+  // flat result) by byte-canonical event id. Never share by score.
+  bool live_repair(family& f, unsigned parent, producer kind, bool side,
+                   ogi::stop_token cancel) noexcept {
+    for (unsigned i=0; i<event_count; ++i) {
+      const auto& e=events[i];
+      if (e.parents.count==1 && e.parents.ids[0]==parent && string_view{e.kind}==producer_name(kind))
+        return !e.verified || include(f, e.canonical);
+    }
+    return grow(f, parent, kind, side, cancel);
+  }
+
+  bool live_founders(unsigned direct, unsigned branch, ogi::stop_token cancel) noexcept {
+    while (round<opts.founder_rounds && !capped) {
+      ++round;
+      const auto origin=direct, anchor=branch;
+      // Take gains immediately. A better exchange may win publication,
+      // but it must never displace this continuing sequential trajectory.
+      for (auto k : menu) {
+        if (clock_ns()>=finish_search) return limited("founder_window");
+        family next{{direct},1};
+        if (!live_repair(next, direct, k, false, cancel)) return false;
+        if (capped) return true;
+        direct=next.ids[0];
+      }
+      family siblings{{direct},1};
+      if (!include(siblings, anchor)) return false;
+      for (auto k : menu) {
+        if (clock_ns()>=finish_search) return limited("founder_window");
+        if (!live_repair(siblings, anchor, k, true, cancel)) return false;
+        if (capped) return true;
+      }
+      const auto id=event_count;
+      if (!join_family(siblings, branch, cancel, anchor)) return false;
+      if (event_count>id) {
+        events[id].direct=direct;
+        if (events[id].verified && !frozen_exchange) frozen_exchange=id;
+      }
+      if (capped) return true;
+      if (clock_ns()>=finish_search) return limited("founder_window");
+      if (direct==origin && branch==anchor) return true;
+    }
+    return capped || limited("founder_limit");
+  }
+
+  // Reprice exactly the first selected family minus one literal at a
+  // time. No selection, replacement, continuation or promotion is allowed.
+  // Diagnostic work is explicit and shares the original wall deadline.
+  bool ablate() noexcept {
+    if (!opts.ablation_work || !frozen_exchange) return true;
+    const auto& e=events[frozen_exchange];
+    if (clock_ns()>=finish_search) return limited("ablation_limit");
+    ogi::deadline_stop timer{};
+    if (timer.start({int64_t(finish_search/second), int32_t(finish_search%second)}))
+      return fail(err, errc::resource_limit, 0, "could not start ablation deadline");
+    path names[family_size]{};
+    for (unsigned i=0; i<e.parents.count; ++i)
+      if (!join(names[i], root, events[e.parents.ids[i]].file, err)) return false;
+    for (unsigned i=0; i<e.parents.count; ++i) {
+      const auto start=clock_ns();
+      if (start>=finish_search || omitted_work>=opts.ablation_work) return limited("ablation_limit");
+      auto& o=omissions[attempts++];
+      o.parent=e.parents.ids[i];
+      unsigned count{};
+      uint64_t minimum=UINT64_MAX;
+      const char* inputs[family_size]{};
+      for (unsigned j=0; j<e.parents.count; ++j) if (j!=i) {
+        inputs[count++]=names[j];
+        const auto total=events[e.parents.ids[j]].total;
+        if (total<minimum) minimum=total;
+      }
+      path output{};
+      if (!numbered(output, root, "omit-", o.parent, ".pb", err)) return false;
+      const plateau::exchange_limits limits{.memory_bytes=bytes, .work_limit=opts.ablation_work-omitted_work,
+          .deadline_ns=finish_search, .cancellation=timer.token()};
+      auto& r=o.result;
+      const bool ok=plateau::exchange(inputs, count, output, limits, r, err);
+      o.elapsed=clock_ns()-start;
+      if (r.work>limits.work_limit)
+        return fail(err, errc::overflow, i, "ablation exceeded its work cap");
+      omitted_work+=r.work;
+      if (!ok) {
+        if (err.code==errc::unsupported) err={};
+        return limited("ablation_limit");
+      }
+      if (!r.verified || r.total<e.total || r.total>minimum)
+        return fail(err, errc::invalid_graph, i, "inconsistent frozen exchange ablation");
+      const string_view parts[]{output+string_view{root}.size()+1};
+      if (!ogi::try_build_c_string(o.file, sizeof(o.file), parts, 1))
+        return fail(err, errc::overflow, i, "ablation name too long");
+    }
+    return true;
+  }
+
   bool founders() noexcept {
     if (clock_ns()>=finish_search) return limited("founder_window");
     compact = true;
@@ -613,6 +736,7 @@ struct optimizer {
       }
       return limited("founder_limit");
     }
+    const auto direct=seeds.ids[0];
     if (handoff.donors>plateau::spr_donor_capacity)
       return fail(err, errc::invalid_graph, 0, "too many SPR donors");
     for (unsigned i=0; i<handoff.donors+unsigned(handoff.leader_saved); ++i) {
@@ -638,6 +762,7 @@ struct optimizer {
     generated = seeds.count-1;
     unsigned main{};
     if (!join_family(seeds, main, cancel)) return false;
+    if (live()) return live_founders(direct, main, cancel);
     // Freeze the common parent for all four independent jobs. Committing
     // each strict win immediately as the next input would lose siblings.
     while (round<opts.founder_rounds && !capped) {
@@ -696,7 +821,7 @@ struct optimizer {
     const plateau::exchange_limits limits{.memory_bytes=bytes, .work_limit=opts.founder_work/5,
                                          .deadline_ns=finish_search, .cancellation=timer.token()};
     plateau::clade_report report{};
-    audited=plateau::measure_clades(inputs, n, scores, 0, winner, 0, limits, report, err);
+    audited=plateau::measure_clades(inputs, n, scores, 0, winner, 0, limits, report, err, live());
     audit_work=report.work;
     if (!audited) {
       if (err.code==errc::unsupported) err={};
@@ -705,9 +830,14 @@ struct optimizer {
     novel=report.novel;
     productive=report.productive;
     retained=report.retained;
+    novel_partitions=report.novel_partitions;
+    productive_partitions=report.productive_partitions;
+    retained_partitions=report.retained_partitions;
     for (unsigned i=0; i<n; ++i) {
       events[ids[i]].introduced=report.introduced[i];
       events[ids[i]].survived=report.survived[i];
+      events[ids[i]].introduced_partitions=report.introduced_partitions[i];
+      events[ids[i]].survived_partitions=report.survived_partitions[i];
     }
     return true;
   }
@@ -942,18 +1072,37 @@ struct optimizer {
     if (controlled()) {
       j.key("trajectory").object()
         .field("arm", opts.arm==founder_arm::single ? "single" :
-                      opts.arm==founder_arm::diverse ? "diverse" : "all")
+                      opts.arm==founder_arm::diverse ? "diverse" : live() ? "live" : "all")
         .field("work_limit", opts.founder_work).field("work", arm_work).field("audit_work", audit_work)
         .field("process_cpu_ns", cpu_ns()-cpu_start).field("drift_eligible", !opts.refine)
         .field("leader_drift", handoff.leader_drift).field("audited", audited);
       if (audited) j.field("novel_clades", novel).field("productive_clades", productive)
                     .field("retained_clades", retained);
+      if (live() && audited) j.field("novel_partitions", novel_partitions)
+          .field("productive_partitions", productive_partitions).field("retained_partitions", retained_partitions);
+      j.end();
+    }
+    if (opts.ablation_work) {
+      const auto required=frozen_exchange ? events[frozen_exchange].parents.count : 0u;
+      const bool complete=required && attempts==required && omissions[attempts-1].result.verified;
+      j.key("ablation").object().field("work_limit", opts.ablation_work).field("work", omitted_work)
+        .field("exchange", frozen_exchange).field("complete", complete).key("steps").array();
+      for (unsigned i=0; i<attempts; ++i) {
+        const auto& o=omissions[i];
+        const auto& r=o.result;
+        j.object().field("omitted", o.parent).field("verified", r.verified).field("stop", r.stop)
+          .field("work", r.work).field("wall_ns", o.elapsed);
+        if (r.verified) j.field("path", o.file).field("total", r.total).field("actual_UA", r.ua);
+        j.end();
+      }
+      j.end();
       j.end();
     }
     if (opts.founders || controlled()) {
       j.key("founders").object().field("rounds", round).field("round_limit", opts.founder_rounds)
         .field("scouts", handoff.scout_donors).field("tied_scouts", handoff.tied_donors)
         .field("stalled_scouts", handoff.stalled_donors).key("events").array();
+      uint64_t cumulative{}, cheapest=UINT64_MAX;
       for (unsigned i=0; i<event_count; ++i) {
         const auto& e = events[i];
         j.object().field("id", i).field("round", e.round).field("kind", e.kind)
@@ -965,10 +1114,19 @@ struct optimizer {
         for (unsigned p=0; p<e.parents.count; ++p) j.number(e.parents.ids[p]);
         j.end();
         if (controlled()) {
+          cumulative+=e.work+e.publication+e.selection_work;
+          if (e.verified && e.total<cheapest) cheapest=e.total;
           j.field("selection_work", e.selection_work).field("considered", e.considered)
-            .field("marginal_clades", e.marginal);
+            .field("marginal_clades", e.marginal).field("work_at", cumulative).field("best_at", cheapest);
           if (audited && e.verified) j.field("introduced_clades", e.introduced)
                                      .field("surviving_clades", e.survived);
+          if (live()) {
+            j.field("marginal_partitions", e.marginal_partitions)
+              .field("alternative_partitions", e.alternatives);
+            if (e.round && string_view{e.kind}=="exchange") j.field("direct", e.direct);
+            if (audited && e.verified) j.field("introduced_partitions", e.introduced_partitions)
+              .field("surviving_partitions", e.survived_partitions);
+          }
         }
         if (e.verified) j.field("path", e.file).field("duplicate", e.duplicate)
           .field("total", e.total).field("actual_UA", e.ua);
@@ -1013,7 +1171,7 @@ int production_optimize(const production_optimize_options& options, plateau_outc
       (!options.refine && !run.plateau_stage(diagnostics)) ||
       (run.controlled() ? !run.compare_founders() : options.founders ? !run.founders() :
           (run.deep && !run.compact && run.plateau.checked && !run.compact_exchange(true))) ||
-      (!run.controlled() && !run.polish()) || !run.publish()) {
+      (!run.controlled() && !run.polish()) || !run.ablate() || !run.publish()) {
     result = {.resource_stop=run.err.code == errc::resource_limit};
     return diagnostic(diagnostics, *run.err.message ? run.err.message : "no checked publication");
   }

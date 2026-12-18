@@ -163,9 +163,10 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
                                 const hybrid_bank& bank, const wide_recipe& rows, const buffer<double>& prices,
                                 const buffer<double>& point, uint64_t pass, widen_limits limits,
                                 wide_recipe& out, portfolio_report& stats, topology_bound_meter& work,
-                                error& err, bool bootstrap, const counter_points* hints) noexcept {
+                                error& err, bool bootstrap, const counter_points* hints, bool contacts) noexcept {
   out = wide_recipe{memory};
   nominees.clear();
+  if (contacts && !hints) return fail(err, errc::malformed, pass, "contacts require projection sweep");
   if (prices.size() < input.sites || (!point.empty() && point.size() < input.sites) ||
       (!previous.empty() && previous.size() != input.sites))
     return fail(err, errc::malformed, prices.size(), "missing portfolio prices");
@@ -294,8 +295,20 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
     bridge_report report{};
     error local{};
     const auto ok = discover_bridge(input, forecast.data(), n, 4 * cap, pass + 79, memory, meter, menu,
-                                    report, local, true, &bank, true);
+                                    report, local, true, &bank, true, contacts ? &prices : nullptr);
     if (!settle(ok, meter, local)) return false;
+    if (contacts) {
+      stats.contact_work += meter.used;
+      stats.contact_edges += report.edges;
+      stats.contact_rare += report.rare;
+      stats.contact_anchors += report.anchors;
+      stats.contact_wedges += report.wedges;
+      stats.contact_facets += report.facets;
+      stats.contact_alternate += report.alternate;
+      stats.contact_consensus += report.consensus;
+      stats.contact_finalists += report.finalists;
+      stats.contact_emitted += report.triples;
+    }
     stats.hint_limited += !ok || report.truncated;
     if (ok) {
       ++stats.hint_scans;

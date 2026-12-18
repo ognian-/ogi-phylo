@@ -25,8 +25,15 @@ struct branch_experiment {
   // closures count only complete witnesses admitted to the traversal.
   uint64_t candidates{}, trials{}, trial_pivots{}, trial_work{}, trial_closed{}, retained_closed{};
   uint64_t changed_splits{}, challengers{}, neighbor_attempts{}, neighbors{}, repaired{}, neighborhood_work{};
+  uint64_t root_column{UINT64_MAX}, root_cut{}, root_trials{}, root_overrides{};
 
   void add(const branch_experiment& other) noexcept {
+    if (other.root_column != UINT64_MAX) {
+      root_column = other.root_column;
+      root_cut = other.root_cut;
+    }
+    root_trials += other.root_trials;
+    root_overrides += other.root_overrides;
     candidates += other.candidates;
     trials += other.trials;
     trial_pivots += other.trial_pivots;
@@ -40,6 +47,28 @@ struct branch_experiment {
     repaired += other.repaired;
     neighborhood_work += other.neighborhood_work;
   }
+};
+
+// Each arm owns only observations after its traversal. LP state, pending
+// child witnesses, compact row maps and row-repair history are never shared.
+struct split_observation {
+  branch_experiment experiment{};
+  uint64_t work{}, check_work{}, pin_work{}, elapsed_ns{}, solves{}, pivots{}, leaves{};
+  uint64_t rows{}, initial_rows{}, repairs{}, violations{}, separated{}, excluded{}, separation_work{};
+  uint64_t sampled{}, bytes{}, lower{}, peak{};
+  bool started{}, survived{}, candidate{}, verified{}, limited{}, timed_out{};
+  bool sample_hashed{}, survivor_hashed{};
+  ogi::sha256_digest initial{}, sample{}, survivor{}, proof{};
+};
+
+struct split_comparison {
+  static constexpr size_t count = 5;
+  static constexpr const char* names[count]{
+      "ordinary", "root_resolve", "root_reuse", "deep_resolve", "deep_reuse"};
+  bool requested{};
+  uint64_t branch_limit{}, check_limit{}, nodes_limit{}, pivot_limit{}, total{}, attempted{}, winner{count};
+  uint64_t scratch_limit{}, copy_work{};
+  split_observation arms[count]{};
 };
 
 // Merge a fresh checked branch survivor with still viable assignments
@@ -145,7 +174,7 @@ struct branch_report : branch_profile {
   const hybrid_carry* seed{};
   bool seeded{};
   bool profile_basis{}, reuse_basis{}, reuse_growth{}, paired_basis{};
-  bool strong{};
+  bool strong{}, root_only{}, resolve_children{};
   branch_experiment experiments{};
   branch_basis* basis{};
   uint64_t nodes{}, leaves{}, pivots{}, lower{}, work{}, restored{}, depth{};

@@ -1,5 +1,6 @@
 #include "topology_certify_rotate.hpp"
 #include "topology_certify_block_count.hpp"
+#include "topology_certify_dependencies.hpp"
 
 #include <ogi/io/text_output.hpp>
 
@@ -8,6 +9,8 @@ namespace {
 constexpr size_t panel_size = 24, choices = 4;
 constexpr size_t width = topology_projected_block::capacity;
 constexpr double epsilon = 1e-7;
+constexpr uint64_t scale = 1'000'000;
+static_assert(panel_size <= 32);
 
 uint64_t mix(uint64_t a) noexcept {
   a ^= a >> 30;
@@ -32,6 +35,8 @@ struct candidate {
 struct swap_offer {
   size_t a{}, b{}, left{}, right{};
   double split{}, value{};
+  uint64_t debit{};
+  bool preserves{};
 };
 
 struct slot {
@@ -49,6 +54,7 @@ struct search {
   topology_bound_meter& work;
   rotation_report& report;
   error& err;
+  const rotation_costs* costs;
   size_t names{}, epoch{}, count{};
   candidate panel[panel_size]{};
   buffer<double> site{memory, true};
@@ -126,7 +132,7 @@ struct search {
     }
     if (off != bank.columns)
       return fail(err, errc::malformed, off, "rotation occurrence count differs");
-    if (count < 2)
+    if (count < 2 && !costs)
       return fail(err, errc::unsupported, count, "rotation requires two blocks");
     if (names > SIZE_MAX / count || names > (SIZE_MAX - 1) / 2)
       return fail(err, errc::overflow, names, "rotation labels overflow");
@@ -241,7 +247,8 @@ struct search {
             // bottleneck despite conserving total capacity.
             const auto value = da + db + 0.5 * ((ga > 0 ? ga : 0) + (gb > 0 ? gb : 0)) +
                                (sa + sb) / (1 + sa + sb) + 0.35 * tie(mix(u) ^ v);
-            if (!offers.push({i, j, x.lane, y.lane, sa + sb, value}, err)) return false;
+            if (!offers.push({i, j, x.lane, y.lane, sa + sb, value, 0, da >= 0 && db >= 0}, err))
+              return false;
           }
         }
       }
@@ -314,16 +321,12 @@ struct search {
     return report.rotated || fail(err, errc::unsupported, 0, "no nontrivial site rotations");
   }
 
-  bool run(size_t requested, topology_structure_bank& donor) noexcept {
-    if (!collect() || !select_sites() || !screen()) return false;
+  bool rebuild(const buffer<topology_projected_block>& blocks,
+               topology_structure_bank& donor) noexcept {
     const auto n = original.blocks.size();
-    buffer<topology_projected_block> blocks{memory, true};
     buffer<uint64_t> goals{memory, true};
-    if (!work.take(n) || !blocks.reserve(n, err) || !work.take(n) || !goals.resize(n, err))
+    if (!work.take(n) || !goals.resize(n, err) || !work.take(n))
       return false;
-    for (const auto& r : original.blocks)
-      if (!blocks.push(r.block, err)) return false;
-    if (!select(requested, blocks) || !work.take(n)) return false;
     for (size_t i = 0; i < n; ++i) {
       const auto& prior = original.blocks[i];
       if (!work.take(prior.block.count)) return false;
@@ -343,9 +346,238 @@ struct search {
     if (!build_topology_structure(input, proposals, memory, work, checked, err)) return false;
     if (!checked.available || checked.blocks.size() != n)
       return fail(err, errc::invalid_graph, n, "incomplete rotated partition");
-    report.before = original.intrinsic;
-    report.after = checked.intrinsic;
     donor = static_cast<topology_structure_bank&&>(checked);
+    return true;
+  }
+
+  // For screening only, index mandatory losses of block-dependent
+  // primitives. A paid cut inherits the union of ALL its ingredients,
+  // even if none is paid by itself. Full transfer below can lose more.
+  struct exposure {
+    uint32_t mask{};
+    uint64_t payment{};
+  };
+
+  bool exposures(buffer<exposure>& paid) noexcept {
+    const auto& rows = costs->rows;
+    const auto n = rows.primitives.size();
+    if (n > bank.rows.size() || rows.cuts.size() != bank.rows.size() - n)
+      return fail(err, errc::malformed, n, "rotation recipe and bank differ");
+    const auto& picks = rows.selection;
+    hybrid_packing checked{memory};
+    if (!check_hybrid_packing(bank, {picks.data(), picks.size()}, memory, work, checked, err))
+      return false;
+    report.lost_d = checked.denominator;
+    buffer<uint32_t> masks{memory, true};
+    if (!work.take(original.blocks.size()) || !masks.resize(original.blocks.size(), err) ||
+        !work.take(count) || !work.take(picks.size()) || !paid.resize(picks.size(), err))
+      return false;
+    for (size_t i = 0; i < count; ++i) masks[panel[i].block] = uint32_t{1} << i;
+    for (size_t i = 0; i < picks.size(); ++i) {
+      const auto id = picks[i].row;
+      auto& x = paid[i];
+      // The replay price already incorporates the row divisor.
+      if (!checked_mul(bank.rows[id].rhs, checked.prices[bank.columns + i], x.payment))
+        return fail(err, errc::overflow, id, "rotation payment overflows");
+      const auto mark = [&](uint64_t block) {
+        if (block >= masks.size()) return fail(err, errc::malformed, id, "unknown rotation block");
+        x.mask |= masks[block];
+        return true;
+      };
+      const auto visit = [&](size_t j) {
+        if (j >= n) return fail(err, errc::malformed, id, "unknown rotation ingredient");
+        const auto& p = rows.primitives[j];
+        if (p.kind == hybrid_kind::bridge) return mark(p.index);
+        if (p.kind == hybrid_kind::clause) {
+          if (p.index >= original.clauses.size())
+            return fail(err, errc::malformed, id, "unknown rotation clause");
+          const auto& c = original.clauses[p.index];
+          return mark(c.left) && mark(c.right);
+        }
+        if (p.kind != hybrid_kind::incidence) return true;
+        if (p.first > rows.labels.size() || p.count > rows.labels.size() - p.first)
+          return fail(err, errc::malformed, id, "invalid rotation incidence");
+        if (!work.take(p.count)) return false;
+        for (size_t k = 0; k < p.count; ++k)
+          if (!mark(rows.labels[p.first + k].block)) return false;
+        return true;
+      };
+      if (id < n) {
+        if (!visit(id)) return false;
+      } else {
+        const auto& cut = rows.cuts[id - n];
+        if (cut.first > rows.inputs.size() || cut.count > rows.inputs.size() - cut.first)
+          return fail(err, errc::malformed, id, "invalid rotation cut");
+        if (!work.take(cut.count)) return false;
+        for (size_t j = 0; j < cut.count; ++j)
+          if (!visit(rows.inputs[cut.first + j].row)) return false;
+      }
+    }
+    return true;
+  }
+
+  // Recreate the rotation PLAN2 weight catalogue, including the bridge
+  // crossings checked even without automatic discovery. Ask the mapper which
+  // parent rows would actually be available. No pricing or proof credit.
+  bool loss(const topology_structure_bank& trial, const buffer<exposure>& paid,
+            uint64_t& lost, uint64_t& primitives, uint64_t& cuts) noexcept {
+    topology_weighted_bank target{memory};
+    if (!initialize_topology_weighted(input, target, memory, work, err) ||
+        !work.take(trial.blocks.size()) || !work.take(trial.ranks.size()) ||
+        !work.take(trial.clauses.size())) return false;
+    for (size_t i = 0; i < trial.blocks.size(); ++i) {
+      const auto& r = trial.blocks[i];
+      if (!append_topology_weighted_block(target, r.block.sites, r.block.count, r.lower,
+                                          topology_weight_kind::intrinsic, i, work, err))
+        return false;
+    }
+    for (const auto& r : trial.ranks) {
+      const auto& a = trial.blocks[r.left];
+      const auto& b = trial.blocks[r.right];
+      if (!append_topology_weighted_rank(target, a.block, a.lower, b.block, b.lower,
+                                        r.rank, r.left, r.right, work, err)) return false;
+    }
+    for (size_t i = 0; i < trial.clauses.size(); ++i) {
+      const auto& c = trial.clauses[i];
+      const auto& a = trial.blocks[c.left];
+      const auto* b = c.right_debit ? &trial.blocks[c.right] : nullptr;
+      if (!append_topology_weighted_threshold(target, a.block, a.lower, c.left_debit,
+                                               b ? &b->block : nullptr, b ? b->lower : 0,
+                                               c.right_debit, c.left, c.right, work, err, i))
+        return false;
+    }
+    wide_recipe empty{memory};
+    dependency_transfer mapped{memory};
+    const auto& rows = costs->rows;
+    if (!transfer_dependencies(input, {trial, target, empty}, {original, costs->weights, rows},
+                               nullptr, memory, work, mapped, err) || !work.take(paid.size()))
+      return false;
+    for (size_t i = 0; i < paid.size(); ++i) {
+      const auto id = rows.selection[i].row;
+      if (mapped.donor_rows[id] != SIZE_MAX) continue;
+      if (!checked_add(lost, paid[i].payment, lost))
+        return fail(err, errc::overflow, id, "rotation loss overflows");
+      if (id < rows.primitives.size()) ++primitives;
+      else ++cuts;
+    }
+    return true;
+  }
+
+  // Rank floor-preserving candidates first, breaking ties by input order.
+  template<size_t N>
+  struct shortlist {
+    size_t top[N]{}, used{};
+    bool insert(const buffer<swap_offer>& list, size_t rank, topology_bound_meter& meter) noexcept {
+      if (!meter.take(used + 1)) return false;
+      const auto& o = list[rank];
+      size_t k = used;
+      while (k) {
+        const auto& prev = list[top[k - 1]];
+        if (prev.preserves != o.preserves ? prev.preserves : prev.value >= o.value) break;
+        --k;
+      }
+      if (k == N) return true;
+      if (used < N) ++used;
+      for (size_t j = used - 1; j > k; --j) top[j] = top[j - 1];
+      top[k] = rank;
+      return true;
+    }
+  };
+
+  bool choose(buffer<topology_projected_block>& blocks, topology_structure_bank& donor) noexcept {
+    report.before = report.after = original.intrinsic;
+    buffer<exposure> paid{memory, true};
+    if (!exposures(paid)) return false;
+    shortlist<48> local{};
+    for (size_t i = 0; i < offers.size(); ++i) {
+      auto& o = offers[i];
+      const auto touched = (uint32_t{1} << o.a) | (uint32_t{1} << o.b);
+      if (!work.take(paid.size())) return false;
+      // A subset of the nonnegative total already checked by packing.
+      for (const auto& x : paid) if (x.mask & touched) o.debit += x.payment;
+      o.value -= double(o.debit) / double(report.lost_d);
+      if (!local.insert(offers, i, work)) return false;
+    }
+    shortlist<4> full{};
+    for (size_t k = 0; k < local.used; ++k) {
+      auto& o = offers[local.top[k]];
+      const auto& a = row(o.a);
+      const auto& b = row(o.b);
+      auto x = a.block, y = b.block;
+      exchange(x, y, o.left, o.right);
+      double na{}, nb{};
+      if (!price(x, na) || !price(y, nb)) return false;
+      ++report.scored;
+      o.preserves = na >= double(a.lower) && nb >= double(b.lower);
+      o.value = na + nb - double(a.lower) - double(b.lower) +
+                o.split / (1 + o.split) - double(o.debit) / double(report.lost_d);
+      if (!o.preserves) ++report.rejected_floor;
+      if (!full.insert(offers, local.top[k], work)) return false;
+    }
+
+    // Keep the zero-change option. If every screen lost a floor, still
+    // fully measure one exchange to give a comparable rejection record.
+    topology_structure_bank winner{memory};
+    __int128_t best{};
+    bool best_preserves{};
+    for (size_t k = 0; k < full.used; ++k) {
+      const auto& o = offers[full.top[k]];
+      if (k && !o.preserves) break;
+      auto& a = blocks[panel[o.a].block];
+      auto& b = blocks[panel[o.b].block];
+      exchange(a, b, o.left, o.right);
+      topology_structure_bank trial{memory};
+      if (!rebuild(blocks, trial)) return false;
+      exchange(a, b, o.left, o.right);
+      uint64_t lost{}, primitives{}, cuts{};
+      if (!loss(trial, paid, lost, primitives, cuts) || !work.take(blocks.size())) return false;
+      bool preserves = true;
+      for (size_t i = 0; i < blocks.size(); ++i)
+        if (trial.blocks[i].lower < original.blocks[i].lower) preserves = false;
+      if (!o.preserves) --report.rejected_floor;
+      const auto ppm = uint64_t(double(scale) * (o.split / (1 + o.split)));
+      const auto change = __int128_t(trial.intrinsic) - __int128_t(report.before);
+      // Score * D * scale. Quantize only the capped split signal.
+      __int128_t score{};
+      if (__builtin_mul_overflow(change, scale, &score) ||
+          __builtin_add_overflow(score, ppm, &score) ||
+          __builtin_mul_overflow(score, report.lost_d, &score) ||
+          __builtin_sub_overflow(score, __int128_t(lost) * scale, &score))
+        return fail(err, errc::overflow, k, "rotation comparison overflows");
+      ++report.evaluated;
+      if (!preserves) ++report.rejected_floor;
+      else if (score <= 0) ++report.rejected_loss;
+      if (k && (preserves != best_preserves ? best_preserves : score <= best)) continue;
+      best = score;
+      best_preserves = preserves;
+      report.left = a.sites[o.left];
+      report.right = b.sites[o.right];
+      report.split_ppm = ppm;
+      report.lost_rows = primitives;
+      report.lost_cuts = cuts;
+      report.lost_n = lost;
+      if (preserves && score > 0) winner = static_cast<topology_structure_bank&&>(trial);
+    }
+    if (winner.available) {
+      report.rotated = 1;
+      report.changed = 2;
+      report.after = winner.intrinsic;
+      donor = static_cast<topology_structure_bank&&>(winner);
+    }
+    return true;
+  }
+
+  bool run(size_t requested, topology_structure_bank& donor) noexcept {
+    if (!collect() || !select_sites() || !screen()) return false;
+    const auto n = original.blocks.size();
+    buffer<topology_projected_block> blocks{memory, true};
+    if (!work.take(n) || !blocks.reserve(n, err)) return false;
+    for (const auto& r : original.blocks)
+      if (!blocks.push(r.block, err)) return false;
+    if (costs) return choose(blocks, donor);
+    if (!select(requested, blocks) || !rebuild(blocks, donor)) return false;
+    report.before = original.intrinsic;
+    report.after = donor.intrinsic;
     return true;
   }
 };
@@ -354,12 +586,14 @@ struct search {
 bool rotate_structure(topology_bound_input input, const topology_structure_bank& original,
                       const hybrid_bank& bank, const buffer<double>& prices, size_t rotations,
                       uint64_t seed, memory_budget& memory, topology_bound_meter& work,
-                      topology_structure_bank& donor, rotation_report& report, error& err) noexcept {
+                      topology_structure_bank& donor, rotation_report& report, error& err,
+                      const rotation_costs* costs) noexcept {
   report = {};
-  if (!rotations || &donor == &original)
+  if (!rotations || &donor == &original || (costs && rotations != 1))
     return fail(err, errc::malformed, rotations, "invalid rotation request");
   donor = topology_structure_bank{memory};
-  return search{input, original, bank, prices, seed, memory, work, report, err}.run(rotations, donor);
+  return search{input, original, bank, prices, seed, memory, work, report, err, costs}
+      .run(rotations, donor);
 }
 
 bool write_rotation_plan(ogi::io::byte_sink sink, const topology_structure_bank& donor,

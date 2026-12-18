@@ -1,5 +1,6 @@
 #include "../../src/topology_certify_plan.hpp"
 #include "../../src/topology_certify_rotate.hpp"
+#include "../../src/topology_certify_wide_recipe.hpp"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -142,9 +143,143 @@ void controls() {
   invalid.primary.blocks[0].block.sites[0] = 3;
   CHECK(!invalid.rotate() && invalid.err.code == errc::malformed);
 }
+
+struct paid_fixture : fixture {
+  topology_weighted_bank weights{memory};
+  wide_recipe rows{memory};
+
+  explicit paid_fixture(bool crossed = false, size_t pairs = 3) {
+    if (pairs < 3) {
+      const topology_projected_block blocks[]{{{1, 2}, 2}, {{3, 4}, 2}};
+      topology_structure_proposals p{};
+      p.automatic = false;
+      p.blocks = blocks;
+      p.block_count = pairs;
+      CHECK(build_topology_structure(input, p, memory, work, primary, err));
+      CHECK(primary.intrinsic == 7 && !primary.clauses.empty());
+    }
+    if (crossed) {
+      // Three disjoint pairs, each spanning two independent binary
+      // coordinates. Every swap preserves or loses a block floor.
+      input.sites = 6;
+      const topology_projected_block blocks[]{{{1, 3}, 2}, {{2, 5}, 2}, {{4, 6}, 2}};
+      topology_structure_proposals p{};
+      p.automatic = false;
+      p.blocks = blocks;
+      p.block_count = 3;
+      CHECK(build_topology_structure(input, p, memory, work, primary, err));
+      CHECK(primary.intrinsic == 9);
+    }
+    CHECK(initialize_topology_weighted(input, weights, memory, work, err));
+    for (size_t i = 0; i < primary.blocks.size(); ++i) {
+      CHECK(rows.primitives.push({hybrid_kind::bridge, i}, err));
+      CHECK(rows.selection.push({i, {1, 2}}, err));
+      CHECK(rows.inputs.push({i, 1}, err));
+    }
+    CHECK(build_hybrid_rows(input, primary, weights, rows.primitives.data(), rows.primitives.size(),
+                            nullptr, 0, memory, work, bank, err));
+    CHECK(rows.cuts.push({0, rows.inputs.size(), 2}, err));
+    CHECK(rows.selection.push({rows.primitives.size(), {1, 2}}, err));
+    CHECK(append_hybrid_cut(bank, rows.inputs.data(), rows.inputs.size(), 2, memory, work, err));
+    CHECK(prices.resize(bank.columns, err));
+    for (auto& x : prices) x = 0;
+  }
+
+  bool choose(size_t n = 1) {
+    err = {};
+    work.used = 0;
+    const rotation_costs costs{weights, rows};
+    return rotate_structure(input, primary, bank, prices, n, 5, memory, work, donor, report, err, &costs);
+  }
+};
+
+void selective() {
+  paid_fixture fresh;
+  CHECK(fresh.choose());
+  const auto& r = fresh.report;
+  CHECK(r.rotated == 1 && r.changed == 2 && fresh.donor.available);
+  CHECK(r.before == 7 && r.after == 9 && r.split_ppm == 0 && r.evaluated == 4);
+  CHECK(r.left && r.right && r.left != r.right);
+  CHECK(r.lost_rows == 2 && r.lost_cuts == 1 && !r.lost_n && r.lost_d == 2);
+  // Exhaustion on the last finalist must not publish the first.
+  fresh.work.limit = fresh.work.used - 1;
+  CHECK(!fresh.choose() && fresh.work.stop == topology_bound_stop::work_limit);
+  CHECK(!fresh.donor.available && fresh.donor.blocks.empty());
+
+  paid_fixture f{true};
+  CHECK(f.choose());
+  const auto& c = f.report;
+  CHECK(!c.rotated && !c.changed && c.before == 9 && c.after == 9 && !f.donor.available);
+  CHECK(c.scored == 12 && c.rejected_floor && c.evaluated == 4 && c.rejected_loss == 4);
+  // Two unit bridges and ceil(3/2) at half mass, the cut counted
+  // exactly once despite losing two prerequisites.
+  CHECK(c.lost_rows == 2 && c.lost_cuts == 1 && c.lost_n == 4 && c.lost_d == 2);
+  f.rows.selection.clear();
+  CHECK(f.rows.selection.push({3, {1, 3}}, f.err));
+  CHECK(f.choose() && !c.rotated && !c.lost_rows && c.lost_cuts == 1);
+  CHECK(c.lost_n == 2 && c.lost_d == 3);
+  // A protected bridge can be left alone. No charge, no split and
+  // equal floors is a tie. A split can justify a neutral exchange.
+  f.rows.selection[0] = {0, {1, 1}};
+  CHECK(f.choose() && !c.rotated && !c.lost_n && !c.split_ppm);
+  for (size_t i = f.bank.sites; i < f.bank.columns; ++i) f.prices[i] = 0.25;
+  CHECK(f.choose() && c.rotated && !c.lost_rows && !c.lost_cuts && c.split_ppm);
+  CHECK(f.donor.available && c.before == c.after);
+  CHECK(c.left != 1 && c.left != 3 && c.right != 1 && c.right != 3);
+  CHECK(!f.choose(2) && f.err.code == errc::malformed);
+  f.rows.selection[0] = {3, {1, 1}};
+  f.rows.inputs[0].row = 3;
+  CHECK(!f.choose() && f.err.code == errc::malformed && !f.donor.available);
+  f.rows.selection.clear();
+  CHECK(!f.choose() && f.err.code == errc::malformed);
+
+  // Two of the three singleton splits cross even with discovery off.
+  // The chosen exchange of the other blocks retains their paid clause.
+  paid_fixture crossing{false, 2};
+  auto& terms = crossing.rows;
+  terms.primitives.clear();
+  terms.inputs.clear();
+  terms.cuts.clear();
+  terms.selection.clear();
+  CHECK(terms.primitives.push({hybrid_kind::clause, 0}, crossing.err));
+  CHECK(terms.selection.push({0, {1, 1}}, crossing.err));
+  CHECK(build_hybrid_rows(crossing.input, crossing.primary, crossing.weights, terms.primitives.data(),
+                          1, nullptr, 0, crossing.memory, crossing.work, crossing.bank, crossing.err));
+  CHECK(crossing.choose() && crossing.report.rotated && !crossing.report.lost_rows);
+  CHECK(!crossing.donor.clauses.empty() && crossing.report.after == 9);
+  paid_fixture singletons{false, 0};
+  CHECK(singletons.choose() && !singletons.donor.available);
+  CHECK(!singletons.report.rotated && !singletons.report.evaluated && !singletons.report.left);
+}
+
+void scaled_payments() {
+  paid_fixture f{true};
+  auto& r = f.rows;
+  r.primitives.clear();
+  r.inputs.clear();
+  r.cuts.clear();
+  r.selection.clear();
+  // Two equivalent bounds from the four combinations of binary alleles.
+  // Only the unit-factor one admits the mapper's two-site connector
+  // recovery. Both rows are paid at 1/3 mass. The other costs 1/6.
+  for (uint64_t divisor = 1; divisor <= 2; ++divisor) {
+    const topology_weight_coordinate cells[]{{1, {1, divisor}}, {3, {1, divisor}}};
+    CHECK(append_topology_weighted(f.weights, cells, 2, {1, divisor}, topology_weight_kind::projection,
+                                  0, 0, 0, f.work, f.err));
+    CHECK(r.primitives.push({hybrid_kind::weight, divisor - 1}, f.err));
+    CHECK(r.selection.push({divisor - 1, {1, 3}}, f.err));
+  }
+  CHECK(build_hybrid_rows(f.input, f.primary, f.weights, r.primitives.data(), 2,
+                          nullptr, 0, f.memory, f.work, f.bank, f.err));
+  CHECK(f.bank.rows[0].divisor == 1 && f.bank.rows[1].divisor == 2);
+  CHECK(f.choose() && !f.report.rotated && f.report.lost_rows == 1);
+  CHECK(f.report.lost_n == 1 && f.report.lost_d == 6);
+}
 } // namespace
 
 int main() {
   checked_plan();
   controls();
+  selective();
+  scaled_payments();
 }

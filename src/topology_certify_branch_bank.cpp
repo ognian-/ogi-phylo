@@ -490,6 +490,7 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
   const auto bytes = report.checkpoint_limit;
   const auto dictionary = report.prefix_compact, paired = report.paired_basis;
   const bool strong = report.strong;
+  const bool root_only = report.root_only, resolve = report.resolve_children;
   const auto save = report.save_checkpoint;
   const auto cache_leaves = report.cache_leaves;
   const auto revalidate = report.revalidate || cache_leaves;
@@ -572,6 +573,8 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       next.reuse_basis = sibling;
       next.paired_basis = paired;
       next.strong = strong;
+      next.root_only = root_only;
+      next.resolve_children = resolve;
       next.prefix_compact = dictionary;
       next.reuse_growth = growth;
       next.basis = growth ? &basis : nullptr;
@@ -755,6 +758,8 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
   report.reuse_basis = sibling;
   report.paired_basis = paired;
   report.strong = strong;
+  report.root_only = root_only;
+  report.resolve_children = resolve;
   report.prefix_compact = dictionary;
   report.reuse_growth = growth;
   report.basis = nullptr;

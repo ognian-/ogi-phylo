@@ -86,6 +86,24 @@ void contrasts() {
   portfolio_report stats{};
   wide_recipe rows{memory};
   bank = hybrid_bank{memory};
+  {
+    portfolio_search contacts{memory};
+    portfolio_report counts{};
+    CHECK(!contacts.generate(input, structure, bank, rows, local, point, 0, {16, 0, 0},
+                             menu, counts, work, err, true, nullptr, true));
+    CHECK(err.code == errc::malformed);
+    err = {};
+    CHECK(contacts.generate(input, structure, bank, rows, local, point, 0, {16, 0, 0},
+                            menu, counts, work, err, true, &hints, true));
+    CHECK(counts.contact_edges && counts.contact_anchors && counts.contact_rare && counts.contact_alternate);
+    CHECK(counts.contact_wedges >= counts.contact_facets && counts.contact_facets >= counts.contact_finalists);
+    CHECK(counts.contact_finalists >= counts.contact_emitted && counts.contact_emitted && !counts.contact_consensus);
+    CHECK(counts.contact_work && counts.contact_work < counts.hint_work && !counts.hint_pairs &&
+          counts.contact_emitted == counts.hint_triples && counts.hint_triples == menu.primitives.size());
+    CHECK(build_hybrid_rows(input, structure, weights, menu.primitives.data(), menu.primitives.size(),
+                            menu.labels.data(), menu.labels.size(), memory, work, replay, err));
+    for (const auto& row : replay.rows) CHECK(row.count == 3 && row.rhs >= 2 && row.rhs <= 4);
+  }
   CHECK(search.generate(input, structure, bank, rows, local, point, 0, {16, 0, 0},
                         menu, stats, work, err, true, &hints));
   CHECK(stats.hint_vectors == 2 && stats.hint_scans == 1 && stats.hint_triples &&
@@ -118,6 +136,36 @@ void contrasts() {
   CHECK(!fresh.generate(input, structure, bank, rows, local, point, 1, {16, 0, 0},
                         menu, no_points, work, err, true, &hints));
   CHECK(err.code == errc::invalid_graph);
+}
+
+void contact_residual() {
+  // Occupied 000, 011, 101, 110. All pairs conflict. Fractional pair
+  // packing explains 1.5 of the all-zero deficit 2. At (1.25, 0, 0)
+  // the single unpaid pair already explains all of the deficit .75.
+  topology_bound_deviation a[]{{0, 2}, {1, 2}}, b[]{{0, 2}, {2, 2}}, c[]{{1, 2}, {2, 2}};
+  const topology_bound_column cols[]{{a, 2, 1}, {b, 2, 1}, {c, 2, 1}};
+  const topology_bound_input input{cols, 3, 4};
+  memory_budget memory{1 << 24};
+  topology_bound_meter work{full};
+  error err{};
+  hybrid_bank bank{memory};
+  wide_recipe menu{memory};
+  bridge_report report{};
+  buffer<double> live{memory, true};
+  const double cheap[]{0, 0, 0}, covered[]{1.25, 0, 0};
+  CHECK(!discover_bridge(input, cheap, 3, 16, 0, memory, work, menu, report, err, true, &bank, true, &live));
+  CHECK(err.code == errc::malformed);
+  err = {};
+  CHECK(live.resize(3, err));
+  for (auto& x : live) x = .5;
+  CHECK(discover_bridge(input, cheap, 3, 16, 0, memory, work, menu, report, err, true, &bank, true, &live));
+  CHECK(report.edges == 6 && report.rare == 6 && !report.alternate && report.anchors == 3 && report.wedges == 6 &&
+        report.facets == 6 && report.consensus == 6 && report.finalists == 6 && report.triples == 1);
+  CHECK(discover_bridge(input, covered, 3, 16, 0, memory, work, menu, report, err, true, &bank, true, &live));
+  CHECK(!report.consensus && report.triples == 1);
+  for (size_t i = 0; i < 3; ++i) live[i] = covered[i];
+  CHECK(discover_bridge(input, covered, 3, 16, 0, memory, work, menu, report, err, true, &bank, true, &live));
+  CHECK(report.facets == 6 && !report.finalists && menu.primitives.empty());
 }
 
 void delayed() {
@@ -207,6 +255,11 @@ void dense_anchor() {
   CHECK(build_hybrid_rows(input, structure, weights, menu.primitives.data(), menu.primitives.size(),
                           menu.labels.data(), menu.labels.size(), memory, work, bank, err));
   for (auto r : bank.rows) CHECK(r.rhs == 1 && r.count == 2);
+  buffer<double> live{memory, true};
+  CHECK(live.resize(n, err));
+  CHECK(discover_bridge(input, prices, n, 64, 1, memory, work, menu, report, err, true, &bank, true, &live));
+  CHECK(report.truncated && report.anchors == 1 && report.rare == 4 && report.edges == 386 &&
+        report.wedges == 10 * 192 && !report.facets && menu.primitives.empty());
 }
 
 void lineage() {
@@ -320,6 +373,7 @@ void lineage() {
 
 int main() {
   contrasts();
+  contact_residual();
   delayed();
   dense_anchor();
   lineage();

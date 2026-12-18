@@ -152,7 +152,7 @@ struct grammar {
     return true;
   }
 
-  bool insert(uint64_t id, const buffer<uint64_t>& parts) noexcept {
+  bool insert(uint64_t id, const buffer<uint64_t>& parts, uint64_t& index) noexcept {
     auto& head = sets[id].first;
     for (auto k = head; k != none; k = rules[k].next) {
       if (!work.take()) return false;
@@ -161,16 +161,18 @@ struct grammar {
       if (!work.take(parts.size())) return false;
       size_t i = 0;
       while (i < parts.size() && slots[prior.begin + i] == parts[i]) ++i;
-      if (i == parts.size()) return true;
+      if (i == parts.size()) { index=k; return true; }
     }
     if (!rules.push({{slots.size(), parts.size()}, head}, err)) return false;
     head = rules.size() - 1;
+    index = head;
     for (auto v : parts) if (!slots.push(v, err)) return false;
     return true;
   }
 
   bool add(const graph& g, const buffer<uint64_t>& leaves,
-           buffer<uint64_t>* incidence=nullptr, uint64_t bit=0) noexcept {
+           buffer<uint64_t>* incidence=nullptr, uint64_t bit=0,
+           buffer<uint64_t>* partitions=nullptr) noexcept {
     buffer<uint64_t> mapped{memory, true}, parts{memory, true}, key{memory, true};
     if (!mapped.resize(g.nodes.size(), err)) return false;
     for (size_t i = 0; i < leaves.size(); ++i) {
@@ -210,7 +212,13 @@ struct grammar {
       for (size_t i = 1; i < key.size(); ++i)
         if (key[i - 1] == key[i]) return invalid(err, "overlapping exchange child covers");
       ogi::sort(parts.begin(), parts.end(), [](auto a, auto b) { return a < b; });
-      if (!intern(key, mapped[u]) || !insert(mapped[u], parts)) return false;
+      uint64_t rule{};
+      if (!intern(key, mapped[u]) || !insert(mapped[u], parts, rule)) return false;
+      if (partitions) {
+        if (!work.take() || (partitions->size()<rules.size() && !partitions->resize(rules.size(), err)))
+          return false;
+        (*partitions)[rule] |= bit;
+      }
       if (incidence && key.size()<leaves.size()) {
         if (incidence->size()<sets.size() && !incidence->resize(sets.size(), err)) return false;
         (*incidence)[mapped[u]] |= bit;
@@ -646,7 +654,7 @@ bool exchange_io::save(const tree& source, const buffer<uint64_t>& leaves,
 
 bool measure_clades(const char* const* paths, size_t count, const uint64_t* totals,
                     size_t anchor, size_t winner, unsigned keep, const exchange_limits& limits,
-                    clade_report& result, error& err) noexcept {
+                    clade_report& result, error& err, bool partitions) noexcept {
   err = {};
   result = {};
   if (!paths || !totals || !count || count>64 || anchor>=count || winner>=count || keep>64)
@@ -660,7 +668,7 @@ bool measure_clades(const char* const* paths, size_t count, const uint64_t* tota
   } charge{work, result};
   grammar lang{memory, work, err};
   graph basis{};
-  buffer<uint64_t> names{memory,true}, incidence{memory,true};
+  buffer<uint64_t> names{memory,true}, incidence{memory,true}, rules{memory,true};
   if (!read(paths[0], basis, memory, work) || !ranked(basis, names, work)) return false;
   uint64_t paid{};
   const auto bit = [](size_t i) noexcept { return uint64_t{1}<<i; };
@@ -672,7 +680,7 @@ bool measure_clades(const char* const* paths, size_t count, const uint64_t* tota
     const graph& g = i ? donor : basis;
     if (g.edges.size()+1!=g.nodes.size())
       return invalid(err, "clade comparison requires literal trees");
-    if (!lang.add(g, i ? ids : names, &incidence, bit(i))) return false;
+    if (!lang.add(g, i ? ids : names, &incidence, bit(i), partitions ? &rules : nullptr)) return false;
     if (totals[i]<totals[anchor]) paid |= bit(i);
   }
   // The interning dictionary compares sorted leaf ranks after hash
@@ -688,21 +696,56 @@ bool measure_clades(const char* const* paths, size_t count, const uint64_t* tota
       if (mask&bit(winner)) ++result.survived[i];
     }
   }
-  // Keep the strongest literal, then greedily cover genuinely new
-  // clades. A candidate adding no clades consumes no exchange slot.
+  if (partitions) {
+    if (!work.take((count+1)*rules.size())) return false;
+    for (auto mask : rules) {
+      if (mask&bit(anchor)) continue;
+      ++result.novel_partitions;
+      if (mask&paid) ++result.productive_partitions;
+      if ((mask&paid) && (mask&bit(winner))) ++result.retained_partitions;
+      for (size_t i=0; i<count; ++i) if (mask&bit(i)) {
+        ++result.introduced_partitions[i];
+        if (mask&bit(winner)) ++result.survived_partitions[i];
+      }
+    }
+  }
+  // Keep the strongest literal. Partition mode gives priority to a new
+  // production at a named leaf set already reached by a selected tree.
+  // New subtrees below those contacts break ties. Count the root as a
+  // contact even though it is excluded from the proper-clade census.
   if (keep) result.selected=bit(winner);
   for (unsigned n=1; n<keep && n<count; ++n) {
     if (!work.take((count+1)*incidence.size())) return false;
     uint64_t gain[64]{};
     for (auto mask : incidence) if (!(mask&result.selected))
       for (size_t i=0; i<count; ++i) gain[i]+=bool(mask&bit(i));
+    uint64_t alternatives[64]{}, added[64]{};
+    if (partitions) {
+      if (!work.take(lang.sets.size()) || !work.take((count+1)*rules.size())) return false;
+      for (size_t j=0; j<lang.sets.size(); ++j) {
+        const bool shared=j==lang.root || (j<incidence.size() && (incidence[j]&result.selected));
+        for (auto k=lang.sets[j].first; k!=none; k=lang.rules[k].next) {
+          if (rules[k]&result.selected) continue;
+          for (size_t i=0; i<count; ++i) if (rules[k]&bit(i)) {
+            ++added[i];
+            if (shared) ++alternatives[i];
+          }
+        }
+      }
+    }
     size_t pick=count;
-    for (size_t i=0; i<count; ++i)
-      if (gain[i] && (pick==count || gain[i]>gain[pick] ||
-          (gain[i]==gain[pick] && totals[i]<totals[pick]))) pick=i;
+    const auto* coverage=partitions ? added : gain;
+    for (size_t i=0; i<count; ++i) {
+      if (!coverage[i]) continue;
+      if (pick==count || alternatives[i]>alternatives[pick] ||
+          (alternatives[i]==alternatives[pick] && (coverage[i]>coverage[pick] ||
+           (coverage[i]==coverage[pick] && totals[i]<totals[pick])))) pick=i;
+    }
     if (pick==count) break;
     result.selected |= bit(pick);
     result.marginal[pick]=gain[pick];
+    result.marginal_partitions[pick]=added[pick];
+    result.alternatives[pick]=alternatives[pick];
   }
   return work.take(0);
 }

@@ -64,6 +64,8 @@ bool improve_certificate(const certificate_options& staged, const topology_recei
     topology_receipt_verification prior{};
     branch_report branch{memory};
     automatic_widening automatic{saved, branch};
+    automatic.source = &source;
+    automatic.witness = witness;
     automatic.prior_state = staged.prior_state;
     automatic.next_state = staged.next_state;
     automatic.branch_percent = staged.branch_percent;

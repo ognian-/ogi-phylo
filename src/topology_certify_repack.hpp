@@ -34,7 +34,7 @@ struct hybrid_repack {
   uint64_t iterations{}, pivots{};
   uint64_t full_scans{}, partial_scans{}, priced_rows{};
   bool available{}, converged{}; // convergence describes numerical pricing only
-  bool restarted{}; // installed the supplied row and binding-column basis
+  bool restarted{}; // installed a named basis or restored a checked complete basis
   explicit hybrid_repack(memory_budget& m) noexcept : selected{m, true}, dual{m, true}, packing{m} {}
 };
 
@@ -44,8 +44,9 @@ struct hybrid_repack {
 // unscaled masses precede integer repair and confer no arithmetic credit.
 // In converge_warm mode price only the warm support until no improving
 // variable remains there. Both phases share the same pivot limit.
-// Complete pricing starts from slack or a named basis, breaks ties at
-// installation and tracks full steepest-edge weights through each pivot.
+// Complete pricing starts from slack, named keys or an explicitly
+// translated carry. Checked restores use fresh Devex weights and take
+// precedence over the fallback keys. Fast mode enables partial pricing.
 bool repack_hybrid(const hybrid_bank&, memory_budget&, topology_bound_meter&, hybrid_repack&, error&,
                    topology_weight_slate_view warm = {}, size_t pivot_limit = 4096,
                    buffer<double>* raw = nullptr, bool converge_warm = false,
