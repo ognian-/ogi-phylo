@@ -1,0 +1,120 @@
+# R16 aggregation with two independent, exactly matched attempts per case.
+# The strict score requires both endpoints in each replayed solution.
+BEGIN {FS=OFS="\t"; OFMT=CONVFMT="%.17g"}
+function bad(why) {print "release: " why >"/dev/stderr"; invalid=1; exit 1}
+function affinity(list,    n,j,k,x,span,count){
+    n=split(list,x,",")
+    for(j=1;j<=n;++j){
+        k=split(x[j],span,"-")
+        count += k==1 ? 1 : span[2]-span[1]+1
+    }
+    return count
+}
+function note(group,metric,value,    k) {
+    if (value=="-") return
+    k=group SUBSEP metric
+    if (!n[k] || value+0<lo[k]) lo[k]=value+0
+    if (!n[k] || value+0>hi[k]) hi[k]=value+0
+    ++n[k]
+}
+function range(group,metric,    k) {
+    k=group SUBSEP metric
+    return (n[k] ? lo[k] OFS hi[k] : "-" OFS "-")
+}
+function pass(c,v) {return count[c] ? (v==count[c] ? "PASS" : "FAIL") : "MISSING"}
+function pairing(c) {
+    if(count[c]==0)return "MISSING"
+    if(count[c]==1)return "SINGLE"
+    if(count[c]>2)return "EXTRA"
+    return settings[c]==1 ? "MATCH" : "MISMATCH"
+}
+FILENAME==ARGV[1] {
+    if(FNR==1)next
+    cases[++nc]=$1
+    target[$1]=$6; lower[$1]=$7; native[$1]=$8
+    settings[$1]=count[$1]=verified[$1]=closed[$1]=0
+    tree[$1]=bound[$1]=native_hits[$1]=together[$1]=0
+    next
+}
+FNR==1 {
+    for(j=1;j<=NF;j++) col[$j]=j
+    width=NF
+    if($1!="case"||$15!="status"||$26!="both"||$60!="seed"||width!=60)bad("wrong launch schema")
+    next
+}
+{
+    c=$1
+    if(NF!=width || !(c in target) || seen[$2]++)bad("malformed, duplicated or unknown run " $2)
+    if($12!=target[c]||$13!=lower[c]||$14!=native[c])bad("different performance target")
+    if(!bins[$3]++)++binaries
+    ++count[c]; ++attempts
+    spec=$3 OFS $4 OFS $5 OFS $6 OFS $7 OFS $8 OFS affinity($9)
+    # Keep seed and CPU IDs as text so even adjacent large 64-bit seeds
+    # and equal-sized, disjoint affinity masks are separate groups.
+    g=c OFS spec OFS $9 OFS $60
+    if(!trials[g]++){
+        groups[++ng]=g; ++settings[c]
+        prefix[g]=c OFS spec
+        suffix[g]=$9 OFS $60
+    }
+    ok=($15=="bounded" || $15=="optimal")
+    if(ok){
+        ++verified[c]; ++valid[g]; ++verified_count
+        tree[c]+=($23=="PASS"); bound[c]+=($24=="PASS")
+        native_hits[c]+=($25=="PASS")
+        together[c]+=($26=="PASS")
+        if($15=="optimal")++closed[c]
+        if($26=="PASS")++passed[g]
+        if(!trees[g,$(col["witness_sha256"])]++)++tree_kinds[g]
+        if(!proofs[g,$(col["proof_sha256"]),$(col["evidence_sha256"])]++)++proof_kinds[g]
+        if(c=="Startmat"){
+            cold+=($16<=59483); warm+=($16<=59475); historical+=($16<=59422)
+        }
+        note(c,"tree",$16); note(c,"lower",$18)
+        note(g,"tree",$16); note(g,"lower",$18)
+        note(g,"upper",$19); note(g,"gap",$20)
+    }
+    for(j=1;j<=6;j++){
+        metric=(j==1 ? "solve_wall_ns" : j==2 ? "replay_wall_ns" : j==3 ? "solve_rss_kib" : j==4 ? "replay_rss_kib" : j==5 ? "work" : "verify_work")
+        note(g,metric,$(col[metric]))
+    }
+    if($(col["work"])!="-") {
+        ++metered
+        work+=$(col["work"]); check+=$(col["verify_work"])
+    }
+    sw+=$(col["solve_wall_ns"]); rw+=$(col["replay_wall_ns"])
+    su+=$(col["solve_user_us"])+$(col["solve_system_us"])
+    ru+=$(col["replay_user_us"])+$(col["replay_system_us"])
+    if($(col["replay_rc"])!="-")++replays
+    if($(col["solve_wall_ns"])>1000000000*$4)++late
+}
+END {
+    if(invalid)exit 1
+    if(!attempts || nc!=11)bad("empty run set or incorrect number of targets")
+    print "case","tree_target","lower_target","native_target","attempts","verified","optimal","tree_min","tree_max","lower_min","lower_max","tree_hits","lower_hits","native_hits","both_hits","tree_gate","lower_gate","native_gate","both","failed","settings","pairing","strict" >"gates.tsv"
+    for(i=1;i<=nc;i++){
+        c=cases[i]
+        if(count[c])++present
+        pair=pairing(c)
+        if(pair=="MATCH")++matched
+        if(pair=="SINGLE"||pair=="MISSING")++short
+        if(pair=="EXTRA"||pair=="MISMATCH")++unmatched
+        success=(pair=="MATCH" && verified[c]==2 && together[c]==2)
+        if(success)++qualified
+        if(pass(c,tree[c])=="PASS")++trees_passed
+        if(pass(c,bound[c])=="PASS")++bounds_passed
+        if(pass(c,native_hits[c])=="PASS")++native_passed
+        if(pass(c,together[c])=="PASS")++all_passed
+        print c,target[c],lower[c],native[c],count[c],verified[c],closed[c],range(c,"tree"),range(c,"lower"),tree[c],bound[c],native_hits[c],together[c],pass(c,tree[c]),pass(c,bound[c]),pass(c,native_hits[c]),pass(c,together[c]),count[c]-verified[c],settings[c],pair,(success?"PASS":"FAIL") >"gates.tsv"
+    }
+    print "case","binary_sha256","seconds","threads","memory_mib","work_limit","verify_limit","affinity_size","attempts","verified","both_hits","witness_hashes","proof_pairs","tree_min","tree_max","lower_min","lower_max","upper_min","upper_max","gap_min","gap_max","work_min","work_max","verify_work_min","verify_work_max","solve_wall_ns_min","solve_wall_ns_max","replay_wall_ns_min","replay_wall_ns_max","solve_rss_kib_min","solve_rss_kib_max","replay_rss_kib_min","replay_rss_kib_max","cpus","seed","failed" >"variation.tsv"
+    for(i=1;i<=ng;i++){
+        g=groups[i]
+        print prefix[g],trials[g],valid[g]+0,passed[g]+0,tree_kinds[g]+0,proof_kinds[g]+0,range(g,"tree"),range(g,"lower"),range(g,"upper"),range(g,"gap"),range(g,"work"),range(g,"verify_work"),range(g,"solve_wall_ns"),range(g,"replay_wall_ns"),range(g,"solve_rss_kib"),range(g,"replay_rss_kib"),suffix[g],trials[g]-valid[g] >"variation.tsv"
+    }
+    print "attempts","verified","cold_59483_hits","warm_59475_hits","historical_59422_hits","prepared_59406_hits","lower_52783_hits" >"startmat.tsv"
+    print count["Startmat"]+0,verified["Startmat"]+0,cold+0,warm+0,historical+0,tree["Startmat"]+0,bound["Startmat"]+0 >"startmat.tsv"
+    status=(binaries!=1 ? "MIXED" : unmatched ? "UNMATCHED" : short ? "INCOMPLETE" : qualified==nc ? "PASS" : "FAIL")
+    print "suite","cases","attempts","verified","binaries","tree_cases","lower_cases","native_cases","both_cases","replays","metered","known_work","known_verify_work","solve_wall_ns_sum","replay_wall_ns_sum","solve_cpu_us","replay_cpu_us","solve_wall_over_seconds","failed","paired_cases","qualified_cases" >"summary.tsv"
+    print status,present,attempts,verified_count+0,binaries,trees_passed+0,bounds_passed+0,native_passed+0,all_passed+0,replays+0,metered+0,work+0,check+0,sw+0,rw+0,su+0,ru+0,late+0,attempts-verified_count,matched+0,qualified+0 >"summary.tsv"
+}

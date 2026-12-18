@@ -61,6 +61,12 @@ includes native and assisted endpoints. Use the independent
 recovery. The publication gate requires both targets in each
 independently verified run.
 
+The [R17 study](R17.md) reports paired trials from each founder,
+with [matched caps and seeds](R17-gate.md), [default invocations](R17-defaults.tsv)
+and [additional follow-ups](R17-post.md). See the [paired gate](R17-gates.tsv)
+for release readiness and the [register](R17.tsv) for checked records.
+The official checkout has not been updated.
+
 Run these commands from the research checkout on Linux. Publication uses Bash, Git, awk and GNU command-line tools. The resulting tree builds independently using CMake 3.31 or newer, Ninja, readelf, a GCC toolchain with the C++26 reflection support required by libogi, Ckit and libogi. No Python interpreter, research archive or research checkout is needed to configure, compile, test or run that tree.
 
 ## Make a clean snapshot

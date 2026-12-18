@@ -1,0 +1,9 @@
+arm	all	paid	unpaid_interacting	converted	new	new_paid	shared_plain	paid_shared_plain	historical	paid627	critical_present	critical_paid	delayed_paid
+plain	7896	202	403	22	1612	33	7896	202	1	0	3	3	1
+history	8380	195	403	14	2096	28	6680	119	1	0	3	3	1
+slack	7587	193	403	16	1303	27	6670	115	1	0	3	3	1
+paid	7187	193	403	10	903	37	6427	111	1	0	3	3	1
+periodic	7814	179	403	15	1530	32	7493	127	1	0	3	2	0
+split	7027	188	403	17	743	16	7027	137	1	0	3	2	0
+carry	7513	197	403	16	1229	23	7176	146	1	0	3	3	1
+reset	7473	186	403	12	1189	36	7173	125	1	0	3	2	0

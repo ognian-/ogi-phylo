@@ -1,0 +1,12 @@
+cohort	size	pass64_bank	pass80_bank	paid619	dormant619	decisive619
+pass64	8881	8881	8881	87	8	5
+pass80	10116	8881	10116	95	8	5
+r16_direct_operands	93	0	0	0	0	0
+r16_trigger	6	0	0	0	0	0
+r16_dormant	16	0	0	0	0	0
+r16_decisive	11	0	0	0	0	0
+r17_step7_bank	5062	5062	5062	59	5	4
+r17_direct_operands	98	98	98	35	2	1
+r17_dormant	19	19	19	1	0	0
+r17_decisive	5	5	5	0	0	0
+r17_direct_groups	75	-	-	8	-	-
