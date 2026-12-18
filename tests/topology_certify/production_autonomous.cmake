@@ -279,6 +279,24 @@ else()
 endif()
 invoke(checked_selected 0 verify --certificate selected)
 invoke(resumed_selected 0 refit --resume selected --out resumed-selected)
+# The default selection can decline every offer. Give it a parent with
+# a recoverable structural loss as well. This exercises the actual PLAN2
+# opening and the dependency reconciliation after an accepted swap.
+invoke(debit 0 refit --resume fixed --rotate 1 --seed 1 --fast --history --deduplicate
+       --work 800000000 --verify-work 1000000000 --seconds 25 --out debit)
+invoke(recover 0 refit --resume debit --rotate 1 --seed 1 --selective --fast --history
+       --deduplicate --work 800000000 --verify-work 1000000000 --seconds 25 --out recover)
+foreach(field no_change rotated intrinsic_before intrinsic_after lost_rows lost_cuts
+              unmapped_paid unmapped_paid_cuts)
+  string(JSON ${field} GET "${recover}" ${field})
+endforeach()
+math(EXPR lost_paid "${lost_rows} + ${lost_cuts}")
+if(no_change OR NOT rotated EQUAL 1 OR NOT intrinsic_after GREATER intrinsic_before
+   OR NOT unmapped_paid EQUAL lost_paid OR NOT unmapped_paid_cuts EQUAL lost_cuts
+   OR NOT EXISTS "${run}/recover/PARENT.tsv" OR NOT EXISTS "${run}/recover/plan.txt")
+  message(FATAL_ERROR "Failed to recover the structural floor through a checked swap")
+endif()
+invoke(checked_recovery 0 verify --certificate recover)
 file(APPEND "${run}/rotated/plan.txt" "\n")
 refuse(bad --donor rotated)
 file(MAKE_DIRECTORY "${run}/invalid")
