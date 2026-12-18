@@ -1,4 +1,5 @@
 #include "../../src/topology_certify_branch.hpp"
+#include "../../src/topology_certify_counter.hpp"
 #include "../../src/topology_certify_repack.hpp"
 #include "../../src/topology_certify_verify_internal.hpp"
 #include <stdio.h>
@@ -367,6 +368,132 @@ void sibling_basis() {
   survivor.carry.inverse[0][0] += 10;
   repair();
   CHECK(!r.growth_restores && r.growth_fallbacks == 1 && r.profile[0].cold);
+}
+
+void strong_branching() {
+  memory_budget memory{64 << 20};
+  hybrid_bank bank{memory};
+  triangles(bank, 4);
+  split_plan plan{memory};
+  branch_report r{memory};
+  error err{};
+  r.strong = r.profile_basis = r.save_checkpoint = true;
+  auto run = [&](uint64_t target) {
+    topology_bound_meter work{full};
+    CHECK(branch_boxes(bank, {}, target, memory, work, plan, r, err));
+    const auto& x = r.experiments;
+    CHECK(r.strong && r.work == work.used && r.work <= r.work_limit);
+    CHECK(x.trials <= r.nodes && r.nodes <= r.nodes_limit && r.pivots <= r.pivot_limit);
+    CHECK(x.trial_work <= r.work && x.trial_pivots <= r.pivots && x.trial_closed <= x.trials);
+    CHECK(x.retained_closed <= x.trial_closed && x.retained_closed <= r.leaves);
+    uint64_t count{}, pivots{};
+    for (const auto& bin : r.profile) {
+      count += bin.solves;
+      pivots += bin.pivots;
+    }
+    CHECK(count == r.nodes && pivots == r.pivots);
+    if (!r.proved) {
+      CHECK(!r.lower && plan.nodes.empty());
+      return;
+    }
+    buffer<hybrid_range> box{memory, true};
+    CHECK(box.resize(bank.columns, err));
+    for (auto& range : box) range.high = target - bank.base;
+    size_t next{};
+    audit(bank, plan, box, target - bank.base, next, memory);
+    CHECK(next == plan.nodes.size() && r.lower == target + 1);
+  };
+  run(12);
+  CHECK(r.proved && r.experiments.candidates > 1 && r.experiments.retained_closed);
+  const auto leaves = r.leaves;
+  r.prior = r.checkpoint.data();
+  r.prior_size = r.checkpoint.size();
+  run(12);
+  CHECK(r.proved && !r.nodes && !r.experiments.trials && r.reused_leaves == leaves);
+  r.reuse_basis = true;
+  r.nodes_limit = 10;
+  run(12);
+  CHECK(r.limited && r.checkpoint_nodes && !r.proved);
+  r.nodes_limit = 127;
+  r.prior = r.checkpoint.data();
+  r.prior_size = r.checkpoint.size();
+  run(12);
+  CHECK(r.proved && r.reused_splits);
+  run(13);
+  CHECK(r.survived && !r.proved);
+  for (uint64_t cap = 300; cap < 200000; cap += 2677) {
+    r.work_limit = cap;
+    run(12);
+    CHECK(r.limited || r.proved);
+  }
+}
+
+void challengers() {
+  memory_budget memory;
+  topology_bound_meter work{full};
+  error err{};
+  hybrid_bank bank{memory};
+  triangles(bank, 2);
+  counter_points points{memory};
+  buffer<uint32_t> seed{memory, true};
+  CHECK(seed.resize(bank.columns, err));
+  seed[0] = seed[1] = seed[3] = seed[4] = 1;
+  branch_experiment stats{};
+  auto run = [&] {
+    CHECK(expand_challengers(bank, 9, points, seed, memory, work, stats, err));
+    CHECK(seed.empty() && points.full && points.count && points.coordinates.size() == points.count * 6);
+    CHECK(stats.neighborhood_work <= work.used && points.count <= 16);
+    uint64_t live{};
+    CHECK(points.survivors(bank, live, work, err));
+    CHECK(live == points.viable && live == (uint64_t{1} << points.count) - 1);
+    for (size_t i = 0; i < points.count; ++i) {
+      const auto* x = points.coordinates.data() + 6 * i;
+      uint64_t charge{};
+      for (size_t j = 0; j < 6; ++j) charge += x[j];
+      CHECK(charge == 4);
+      for (size_t k = 0; k < i; ++k)
+        CHECK(__builtin_memcmp(points.coordinates.data() + k * 6, x, 6 * sizeof(uint32_t)));
+    }
+  };
+  run();
+  CHECK(points.count > 1 && stats.neighbors && stats.neighbor_attempts);
+  // Keep the defeated center only. A unit transfer must restore the
+  // missing third site without exceeding the objective budget.
+  points.count = 1;
+  points.viable = 0;
+  CHECK(points.coordinates.resize(6, err));
+  CHECK(bank.rows.push({bank.coefficients.size(), 1, 1, 1}, err));
+  CHECK(bank.coefficients.push({2, 1}, err));
+  run();
+  CHECK(stats.repaired && points.coordinates[2] == 1);
+
+  // Signed occurrence rows must be updated for both ends of a
+  // transfer. Neither increasing nor decreasing the occurrence alone
+  // is feasible, and a site swap preserves the two tight rows.
+  hybrid_bank signed_bank{memory};
+  signed_bank.sites = 2;
+  signed_bank.columns = 3;
+  CHECK(signed_bank.rows.push({0, 3, 0, 1}, err));
+  CHECK(signed_bank.rows.push({3, 1, 1, 1}, err));
+  CHECK(signed_bank.coefficients.push({0, 1}, err));
+  CHECK(signed_bank.coefficients.push({1, 1}, err));
+  CHECK(signed_bank.coefficients.push({2, -1}, err));
+  CHECK(signed_bank.coefficients.push({2, 1}, err));
+  CHECK(seed.resize(3, err));
+  seed[0] = seed[2] = 1;
+  CHECK(expand_challengers(signed_bank, 1, points, seed, memory, work, stats, err));
+  uint64_t live{};
+  CHECK(points.count == 2 && points.survivors(signed_bank, live, work, err) && live == 3);
+  CHECK(points.coordinates[0] != points.coordinates[3] && points.coordinates[5] == 1);
+  // A tiny optional lease cannot discard the already certified primary.
+  CHECK(seed.resize(3, err));
+  seed[1] = seed[2] = 1;
+  topology_bound_meter tiny{8};
+  CHECK(expand_challengers(signed_bank, 1, points, seed, memory, tiny, stats, err));
+  CHECK(points.count == 1 && points.coordinates[1] == 1 && points.viable == 1);
+  CHECK(seed.resize(3, err));
+  CHECK(!expand_challengers(signed_bank, 1, points, seed, memory, work, stats, err));
+  CHECK(err.code == errc::malformed && points.count == 1);
 }
 
 void paired_basis() {
@@ -918,6 +1045,9 @@ void graph_oracle() {
     report.seed = &source;
     CHECK(branch_boxes(bank, {}, best - 1, memory, work, plan, report, err));
     CHECK(report.proved && report.lower == best);
+    report.strong = true;
+    CHECK(branch_boxes(bank, {}, best - 1, memory, work, plan, report, err));
+    CHECK(report.proved && report.lower == best);
     CHECK(branch_boxes(bank, {}, best, memory, work, plan, report, err));
     CHECK(report.survived && !report.seeded && !report.proved);
     report.seed = &source;
@@ -1031,6 +1161,11 @@ void encode(bool cut) {
     out.paired_basis = true;
     CHECK(branch_hybrid(start, old, recipe, bank, 9, memory, work, out, err));
     CHECK(out.proved && out.paired_attempts == 1 && out.paired_both_closed == 1 && replay());
+    out.paired_basis = false;
+    out.strong = true;
+    out.nodes_limit = 8;
+    CHECK(branch_hybrid(start, old, recipe, bank, 9, memory, work, out, err));
+    CHECK(out.proved && out.experiments.retained_closed == 2 && replay());
   }
   const string_view bytes{reinterpret_cast<const char*>(out.candidate.data()), out.candidate.size()};
   const auto field = bytes.find(" kind=leaf d=");
@@ -1049,6 +1184,8 @@ int main() {
   basis_transfer();
   sibling_basis();
   paired_basis();
+  strong_branching();
+  challengers();
   shifted_cuts();
   revalidation();
   codec();

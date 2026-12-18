@@ -8,6 +8,13 @@
 
 namespace matsen::larch3 {
 
+namespace topology_receipt_detail { struct verified_opening; }
+
+// Use the same input paths, optional pin checks and bounded graph reader as
+// standalone replay. Preserve the verified rows for subsequent refitting.
+bool open_refit_input(const char* root, topology_receipt_detail::verified_opening&,
+                      bool& witness, bool& plan, memory_budget&, topology_bound_meter&, error&) noexcept;
+
 struct certificate_improvement_report {
   const char* diagnostic{""};
   uint64_t solves{}, pivots{}, growth{}, projections{}, shapes{}, conflicts{}, cuts{}, exchanges{},

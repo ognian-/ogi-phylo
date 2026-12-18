@@ -42,11 +42,19 @@ bool load_discovery(const char* path, const claim&, topology_bound_input, const 
                     const topology_weighted_bank&, discovery_state&, memory_budget&, topology_bound_meter&,
                     error&, const char* retain_path = nullptr) noexcept;
 
+// Save only named constraints before a bank extension. The caller must
+// translate all displaced row ordinals before attempting a warm restart.
+bool discovery_keys(const hybrid_bank&, const hybrid_carry&, size_t primitives,
+                    buffer<hybrid_basis_index>&, memory_budget&, topology_bound_meter&, error&) noexcept;
+
 // Replace the private staged checkpoint atomically. No endpoint, certificate,
 // pointer, numerical inverse or unchecked proof row is ever serialized.
+// If oversize is supplied, a valid extent that would exceed the 64 MiB
+// sidecar limit is reported separately so a proof can still be issued.
 bool save_discovery(const char* path, const claim&, const wide_recipe&, const hybrid_bank&,
                     const hybrid_carry&, const buffer<uint8_t>& keep, const spread_bank&,
                     const counter_points&, const buffer<uint8_t>* branch, const discovery_progress&,
-                    memory_budget&, topology_bound_meter&, error&, size_t weight_count) noexcept;
+                    memory_budget&, topology_bound_meter&, error&, size_t weight_count,
+                    bool* oversize = nullptr) noexcept;
 
 } // namespace matsen::larch3::topology_receipt_detail

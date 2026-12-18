@@ -19,6 +19,7 @@ struct plateau_spr_options {
   // Optional caller-owned array of spr_donor_capacity fresh output paths.
   const char* const* donor_paths{};
   const char* leader_path{}; // Enables progress-sensitive leader and scout scheduling.
+  bool founders{}; // Retain distinct neutral clades as independent repair parents.
 };
 
 struct plateau_spr_report {
@@ -34,6 +35,7 @@ struct plateau_spr_report {
   bool leader_saved{};
   uint64_t leader_total{},leader_ua{},leader_passes{},leader_drift{},leader_escapes{};
   uint64_t leader_stalls{},scout_stalls{},flat_waves{};
+  uint64_t scout_donors{},tied_donors{},stalled_donors{};
 };
 
 bool run_plateau_spr(workspace&, plateau_owner&, const plateau_spr_options&,

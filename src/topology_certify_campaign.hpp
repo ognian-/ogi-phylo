@@ -2,6 +2,7 @@
 
 #include "topology_certify_attribution.hpp"
 #include "topology_certify_branch.hpp"
+#include "topology_certify_portfolios.hpp"
 #include "topology_certify_temporal.hpp"
 #include "topology_certify_activation.hpp"
 
@@ -28,6 +29,7 @@ constexpr const char* restore_name(restore_policy p) noexcept {
 }
 
 struct campaign_options {
+  bool portfolios{}, operands{}, strong{};
   bool completion_gate{}, completion_keep{}, root_integral{}, paired_basis{}, prefix_set{};
   uint64_t completion_target{};
   activation_policy activation{};
@@ -50,6 +52,10 @@ struct composition_stats {
 };
 
 struct campaign_report {
+  bool requested_portfolios{}, requested_operands{}, requested_strong{};
+  portfolio_report portfolios{};
+  branch_experiment experiments{};
+  uint64_t parents{}, mutations{}, near_kept{}, survivor_wedges{}, integer_kept{}, edited_pairs{};
   bool kept_live{}, root_attempted{}, root_proved{}, paired_basis{};
   uint64_t startup_rows{}, startup_columns{}, startup_pivots{}, first_round_pivots{}, first_attempt_work{};
   uint64_t root_target{}, root_work{}, root_pivots{}, root_nodes{}, root_pass{};

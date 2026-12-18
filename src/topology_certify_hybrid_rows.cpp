@@ -157,7 +157,8 @@ struct row_builder {
   // Both ordinary and transient operands still go through the same full
   // incidence/nullity check. Independent replay sees ordinary IDs only.
   bool joined(const hybrid_primitive& p, const hybrid_label* labels, size_t count,
-              const hybrid_primitive* prior, size_t prefix, uint64_t& rhs) noexcept {
+              const hybrid_primitive* prior, size_t prefix, uint64_t& rhs,
+              const hybrid_primitive* tail, size_t checked) noexcept {
     const bool triple = p.kind == hybrid_kind::triple;
     if (p.count != (triple ? 2u : 1u) || p.first > count || p.count > count - p.first)
       return fail(err, errc::malformed, p.first, "invalid projection combination extent");
@@ -187,11 +188,12 @@ struct row_builder {
           if (!local.coordinates.push(weights.coordinates[row.first + k], err)) return false;
       } else {
         const auto i = id - weights.rows.size();
-        if (i >= prefix || !is_projection(prior[i].kind) || !prior[i].count ||
-            prior[i].count > topology_block_sites_max || prior[i].first > count ||
-            prior[i].count > count - prior[i].first)
+        if (i >= prefix && i - prefix >= checked)
           return fail(err, errc::malformed, id, "unknown earlier projection operand");
-        const auto& a = prior[i];
+        const auto& a = i < prefix ? prior[i] : tail[i - prefix];
+        if (!is_projection(a.kind) || !a.count || a.count > topology_block_sites_max ||
+            a.first > count || a.count > count - a.first)
+          return fail(err, errc::malformed, id, "invalid earlier projection operand");
         row.count = a.count;
         row.excess = {a.index, 1};
         if (!work.take(a.count + 1)) return false;
@@ -580,10 +582,27 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
                                   memory, work, built.coefficients, row.rhs, err)) return false;
         break;
       case hybrid_kind::triple:
-      case hybrid_kind::cycle:
-        if (!builder.joined(term, labels, label_count, prior, prior == terms && i < prior_count ? i : prior_count,
-                            row.rhs)) return false;
+      case hybrid_kind::cycle: {
+        // A contiguous append can refer to an operand checked earlier in
+        // this very batch. Never expose the current row or a future one.
+        const auto prefix = prior == terms && i < prior_count ? i : prior_count;
+        const auto checked = prior && prior_count && terms == prior + prior_count ? i : 0;
+        if (!builder.joined(term, labels, label_count, prior, prefix, row.rhs, terms, checked)) return false;
+        if (checked && (upgrades || potential)) {
+          // Keep the exact prices just used by this composition. Raising
+          // an ingredient afterwards would change its consumer on restart.
+          const auto freeze = [&](uint64_t id) {
+            if (id < weights.rows.size() || id - weights.rows.size() < prefix) return;
+            const auto j = id - weights.rows.size() - prefix;
+            if (upgrades) (*upgrades)[j] = 0;
+            if (potential) (*potential)[j] = 0;
+          };
+          if (!work.take(term.count + 1)) return false;
+          freeze(labels[term.first].block);
+          for (size_t j = 0; j < term.count; ++j) freeze(labels[term.first + j].tip);
+        }
         break;
+      }
       case hybrid_kind::network:
       case hybrid_kind::connector:
       case hybrid_kind::diversity:

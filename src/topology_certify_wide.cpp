@@ -59,6 +59,7 @@ struct search {
   hybrid_packing objective{memory};
   spread_bank history{memory};
   counter_points points{memory};
+  portfolio_search portfolio{memory};
   hybrid_carry carry{memory};
   buffer<hybrid_basis_index> binding{memory, true};
   buffer<uint8_t> keep{memory, true};
@@ -844,7 +845,7 @@ struct search {
       run.state_rows = state.bank.rows.size();
       run.rounds_saved = start_pass;
     }
-    stale_start = state.progress.stale < 6 ? state.progress.stale : 0;
+    stale_start = state.progress.stale < (run.options.portfolios ? 16u : 6u) ? state.progress.stale : 0;
     job.growth_scans = state.progress.growth_scans;
     prior_growth = state.progress.growth_kept != 0;
     job.exchange_scans = state.progress.exchange_scans;
@@ -875,7 +876,7 @@ struct search {
 
   bool complement(const hybrid_repack& opt, uint64_t pass) noexcept {
     const auto left = work.limit - work.used;
-    if (!broad || left < 40'000'000) return true;
+    if ((!broad && !job.automatic->options.operands) || left < 40'000'000) return true;
     const auto n = rows.primitives.size();
     auto& run = *job.automatic;
     topology_bound_meter meter{left / (points.full && points.viable ? 4 : 12)};
@@ -886,7 +887,7 @@ struct search {
     error local{};
     const auto ok = separate_complements(input, weights, opt, points, rows, pass,
                                          points.full && points.viable ? 256 : 96, report,
-                                         memory, meter, local);
+                                         memory, meter, local, run.options.operands);
     work.used += meter.used;
     run.pair_probes += report.pairs;
     run.triple_probes += report.triples;
@@ -896,6 +897,12 @@ struct search {
       err = local;
       return false;
     }
+    run.details.parents += report.parents;
+    run.details.mutations += report.mutations;
+    run.details.near_kept += report.near_kept;
+    run.details.survivor_wedges += report.survivor_wedges;
+    run.details.integer_kept += report.integer_kept;
+    run.details.edited_pairs += report.edited_pairs;
     run.complements += report.cycles_kept;
     run.triples += report.triples_kept;
     run.survivors_cut += report.survivor_hits;
@@ -1183,6 +1190,19 @@ struct search {
         work.limit - work.used, run.details.attribution, memory, work, err);
   }
 
+  bool portfolio_round(const hybrid_bank& bank, const hybrid_repack& opt, uint64_t pass) noexcept {
+    auto& report = job.automatic->details.portfolios;
+    buffer<double> point{memory, true};
+    if (points.full && points.viable && !challenger(pass, point)) return false;
+    wide_recipe batch{memory};
+    const auto first = rows.primitives.size();
+    if (!portfolio.generate(input, structure, bank, rows, opt.dual, point, pass, job.limits,
+                            batch, report, work, err) ||
+        !merge(batch.primitives, batch.labels, hybrid_kind::incidence, job.added) ||
+        !merge(batch.primitives, batch.labels, hybrid_kind::shape, job.separated_kept)) return false;
+    return portfolio.admitted(rows, first, report, work, err);
+  }
+
   bool automatic_round(const claim& old, hybrid_bank& bank, const hybrid_repack& opt, uint64_t pass,
                        uint64_t stale) noexcept {
     // All generators see the same fit. Materialize new cuts on the old
@@ -1190,12 +1210,14 @@ struct search {
     const bool incidence = structural ? (pass < 4 || pass % 3 == 0) : pass % 4 == 0;
     job.limits.pass = pass;
     const auto full = points.full && points.viable;
-    if (!incidence && job.mod_attempts < job.mod_passes &&
+    if ((!incidence || job.automatic->options.portfolios) && job.mod_attempts < job.mod_passes &&
         !separate_modular(bank, rows, opt, job, memory, work, err)) return false;
     if (pass && job.parity_attempts < job.parity_passes &&
         !separate_parity(bank, rows, opt, job, memory, work, err)) return false;
-    // Pair/triple operands must predate this round's primitive additions.
-    if ((full || (pass && pass % (structural && !stale ? 4 : 2) == 1)) && !complement(opt, pass))
+    if (job.automatic->options.portfolios) return portfolio_round(bank, opt, pass);
+    // Appended operands must precede every composite that uses them.
+    if ((job.automatic->options.operands || full || (pass && pass % (structural && !stale ? 4 : 2) == 1)) &&
+        !complement(opt, pass))
       return false;
     if (broad && !structural && (full || stale || pass % 2 == 0) && !price_networks(opt, pass))
       return false;
@@ -1504,6 +1526,7 @@ struct search {
     trial.nodes_limit = 127;
     trial.pivot_limit = trial.work_limit >= 8'000'000'000ULL ? 65536 : 8192;
     trial.seed = broad ? &carry : nullptr;
+    trial.strong = run.options.strong;
     audit.early_attempted = true;
     audit.early_pass = pass;
     audit.early_target = lower;
@@ -1513,6 +1536,7 @@ struct search {
                                          memory, work, trial, subset, err);
     const auto ended = clock_ns();
     if (ended > began) audit.early_ns = ended - began;
+    audit.experiments.add(trial.experiments);
     audit.early_work = subset.work;
     audit.early_nodes = trial.nodes;
     audit.early_rows = subset.rows;
@@ -1536,13 +1560,19 @@ struct search {
     if (!trial.survived || trial.survivor.empty()) return true;
     audit.early_point_work = work.used;
     if (early_epoch && ended > early_epoch) audit.early_point_ns = ended - early_epoch;
-    points = counter_points{memory};
-    points.full = true;
-    points.viable = points.count = 1;
-    points.sites = input.sites;
-    points.stride = bank.columns;
-    points.coordinates = static_cast<buffer<uint32_t>&&>(trial.survivor);
-    job.point_initial = 1;
+    if (run.options.operands) {
+      if (!expand_challengers(bank, lower, points, trial.survivor, memory, work,
+                              run.details.experiments, err)) return false;
+      job.point_initial = __builtin_popcountll(points.viable);
+    } else {
+      points = counter_points{memory};
+      points.full = true;
+      points.viable = points.count = 1;
+      points.sites = input.sites;
+      points.stride = bank.columns;
+      points.coordinates = static_cast<buffer<uint32_t>&&>(trial.survivor);
+      job.point_initial = 1;
+    }
     job.tips = 0;
     if (run.options.probe != probe_policy::off) {
       features.point(true, true);
@@ -1620,6 +1650,7 @@ struct search {
           (policy == branch_bank_policy::compact ||
            (policy == branch_bank_policy::adaptive && (was_compact != saturated)));
       report.compact = use_compact;
+      report.strong = run.options.strong;
       report.profile_basis = run.options.profile_basis;
       report.reuse_basis = run.options.reuse_basis;
       report.paired_basis = run.options.paired_basis;
@@ -1637,6 +1668,7 @@ struct search {
                                   input.sites <= 32 && bank.rows.size() <= 2048 ? bank.rows.size() : 128,
                                   memory, work, report, subset, err)
           : branch_hybrid(proof, old, rows, bank, lower, memory, work, report, err);
+      details.experiments.add(report.experiments);
       details.branch_rows = use_compact ? subset.rows : bank.rows.size();
       if (run.options.probe != probe_policy::off) features.repair(work.used - used, subset.repairs);
       details.branch_neighbors += subset.neighbors;
@@ -1688,13 +1720,19 @@ struct search {
         features.point(true, true);
         if (run.options.probe != probe_policy::observe) scheduled_guards = true;
       }
-      points = counter_points{memory};
-      points.full = true;
-      points.viable = points.count = 1;
-      points.sites = input.sites;
-      points.stride = bank.columns;
-      points.coordinates = static_cast<buffer<uint32_t>&&>(report.survivor);
-      job.point_initial = 1;
+      if (run.options.operands) {
+        if (!expand_challengers(bank, lower, points, report.survivor, memory, work,
+                                run.details.experiments, err)) return false;
+        job.point_initial = __builtin_popcountll(points.viable);
+      } else {
+        points = counter_points{memory};
+        points.full = true;
+        points.viable = points.count = 1;
+        points.sites = input.sites;
+        points.stride = bank.columns;
+        points.coordinates = static_cast<buffer<uint32_t>&&>(report.survivor);
+        job.point_initial = 1;
+      }
       job.tips = 0;
       const auto n = rows.primitives.size(), cuts = rows.cuts.size();
       const auto pass = start_pass + run.passes + attempt + 1;
@@ -1708,7 +1746,12 @@ struct search {
       if (!extend_bank(bank, n) ||
           (compact() && (!prepare_active() || !recover(bank, nullptr))) ||
           !points.filter(bank, job, false, work, err)) return false;
-      if (points.viable) break;
+      if (run.options.operands && points.full) {
+        buffer<uint32_t> empty{memory, true};
+        if (!expand_challengers(bank, lower, points, empty, memory, work, details.experiments, err)) return false;
+        job.point_initial = __builtin_popcountll(points.viable);
+      }
+      if (points.viable && !run.options.operands) break;
       opt = hybrid_repack{memory};
       if (!refit(bank, opt) || !remember(proof, old)) return false;
     }
@@ -1744,6 +1787,7 @@ struct search {
       for (size_t i = 0; i < cuts; ++i) suffix[i] = bank.rows[n + i];
       for (size_t i = 0; i < active.size(); ++i) active[i] = keep[i];
     }
+    const auto prior_portfolios = run.details.portfolios;
     const auto prior_added = run.details.donor_added, prior_guards = run.details.guard_added;
     const auto cap = work.limit, end = work.deadline_ns;
     work.limit -= run.reserved_work;
@@ -1772,6 +1816,8 @@ struct search {
         opt = hybrid_repack{memory};
         if (!refit(bank, opt)) return false;
       }
+      if (run.options.portfolios && !donor && !guard_only &&
+          !portfolio.observe(rows, run.details.portfolios, work, err)) return false;
       if (!remember(proof, old)) return false;
       if (points.full && points.viable && !points.filter(bank, job, false, work, err)) return false;
       if (donor) {
@@ -1787,6 +1833,17 @@ struct search {
     work.deadline_ns = end;
     if (ok) return true;
     run.details.donor_added = prior_added;
+    if (run.options.portfolios) {
+      auto& p = run.details.portfolios;
+      p.refits = prior_portfolios.refits;
+      p.shape_added = prior_portfolios.shape_added;
+      p.incidence_added = prior_portfolios.incidence_added;
+      p.wide_added = prior_portfolios.wide_added;
+      p.wide_paid = prior_portfolios.wide_paid;
+      p.shape_paid = prior_portfolios.shape_paid;
+      p.late_paid = prior_portfolios.late_paid;
+      ++p.limited;
+    }
     if (guard_only) run.details.guard_added = prior_guards;
     if (!(run.reserved_ns && work.stop == topology_bound_stop::deadline) &&
         !(run.reserved_work && work.stop == topology_bound_stop::work_limit)) return false;
@@ -1953,7 +2010,7 @@ struct search {
     run.details.startup_rows = bank.rows.size();
     run.details.startup_columns = bank.columns;
     run.details.startup_pivots = job.pivots;
-    for (; !run.interrupted_round && run.passes < rounds && stale < 6; ++run.passes) {
+    for (; !run.interrupted_round && run.passes < rounds && stale < (run.options.portfolios ? 16u : 6u); ++run.passes) {
       if (old.have_upper && lower >= old.upper) return true;
       const auto before = work.used;
       if (work.limit - before <= reserve || work.limit - before - reserve < cost) break;

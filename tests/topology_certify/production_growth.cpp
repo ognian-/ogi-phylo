@@ -77,6 +77,37 @@ void rolling() {
   CHECK(capped.stop == topology_bound_stop::work_limit && original.primitives.size() == 1);
 }
 
+// The initial pair is tight. Any first insertion loses 13.5, yet a
+// 32-site continuation over the same pair eventually becomes profitable.
+void losing_edits() {
+  constexpr unsigned sites = 34;
+  topology_bound_column columns[sites]{};
+  topology_bound_deviation observations[sites][sites - 1]{};
+  double prices[sites]{};
+  unsigned tips{};
+  for (unsigned i = 0; i < sites; ++i) {
+    columns[i].deviations = observations[i];
+    columns[i].reference_mask = 1;
+    prices[i] = i < 2 ? 0.5 : 15.5;
+    for (unsigned j = i + 1; j < sites; ++j) {
+      observations[i][columns[i].size++] = {tips, 2};
+      observations[j][columns[j].size++] = {tips++, 2};
+    }
+  }
+  const topology_bound_input input{columns, sites, tips};
+  memory_budget memory{1 << 26};
+  error err{};
+  topology_bound_meter work{full};
+  wide_recipe seed{memory}, candidates{memory};
+  CHECK(seed.primitives.push({hybrid_kind::diversity, 1, 0, 2}, err));
+  CHECK(seed.labels.push({1, 1}, err) && seed.labels.push({2, 1}, err));
+  uint64_t mutations{};
+  CHECK(mutate_operands(input, prices, nullptr, seed, 0, 1, memory, work, candidates, mutations, err));
+  CHECK(mutations >= 30 * sites && candidates.primitives.size() == 1);
+  CHECK(candidates.primitives[0].count == 32 && candidates.primitives[0].index == 496);
+  replay(input, candidates, memory);
+}
+
 // Changing representatives must keep all pattern classes reachable. Sites
 // one and four differ only by a permutation of the reference and alternate.
 void aliases() {
@@ -325,6 +356,7 @@ void components() {
 } // namespace
 
 int main() {
+  losing_edits();
   rolling();
   aliases();
   components();

@@ -11,6 +11,8 @@ struct plateau_handoff {
   uint64_t leader_total{},leader_ua{},leader_passes{},leader_drift{},leader_escapes{};
   uint64_t leader_stalls{},scout_stalls{},flat_waves{},donors{};
   bool attempted{},capped{},strict{},leader_saved{};
+  bool founders{};
+  uint64_t scout_donors{}, tied_donors{}, stalled_donors{};
 };
 
 // Only the two jobs in the current paid probe. Never substitute chart

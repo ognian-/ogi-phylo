@@ -226,6 +226,7 @@ add_library(larch3_runtime STATIC
   src/topology_certify_recover.cpp
   src/topology_certify_wedge.cpp
   src/topology_certify_transfer.cpp
+  src/topology_certify_portfolios.cpp
   src/topology_certify_compose.cpp
   src/topology_certify_guards.cpp
   src/topology_certify_attribution.cpp
@@ -254,6 +255,10 @@ add_library(larch3_runtime STATIC
   src/larch3_joint_trace.cpp
   src/larch3_root_novelty.cpp
   src/larch3_certificate_cli.cpp
+  src/larch3_certificate_join.cpp
+  src/larch3_certificate_refit.cpp
+  src/topology_certify_dependencies.cpp
+  src/topology_certify_complete.cpp
   src/larch3_certificate_portfolio.cpp
   src/larch3_certificate_improve.cpp
   src/larch3_solve_cli.cpp
@@ -348,13 +353,13 @@ if(BUILD_TESTING)
     "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/topology-certify-public"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/public_cli.cmake")
 
-  foreach(proof IN ITEMS complement_search recover discovery_state bridge_stream)
+  foreach(proof IN ITEMS complement_search recover discovery_state bridge_stream complete dependencies join)
     add_executable(test_topology_certify_${proof} tests/topology_certify/${proof}.cpp)
     target_link_libraries(test_topology_certify_${proof} PRIVATE larch3_runtime)
     add_test(NAME TopologyCertify_${proof} COMMAND test_topology_certify_${proof}
       "${CMAKE_CURRENT_BINARY_DIR}/${proof}-test.bin")
   endforeach()
-  foreach(component IN ITEMS branch projection growth widen network wedge transfer attribution panels branch_bank compose guards restore features temporal activation frozen prefix)
+  foreach(component IN ITEMS branch projection growth widen network wedge transfer attribution panels branch_bank compose guards restore features temporal activation frozen prefix portfolios)
     add_executable(test_production_${component} tests/topology_certify/production_${component}.cpp)
     target_link_libraries(test_production_${component} PRIVATE larch3_runtime)
     add_test(NAME Production_kernel_${component} COMMAND test_production_${component})

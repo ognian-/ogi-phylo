@@ -40,59 +40,12 @@ bool reject(error& err) noexcept {
   return fail(err, errc::malformed, 0, "invalid or incompatible discovery state");
 }
 
-// Convert a process-local basis into the two independent sorted lists
-// accepted by repack_hybrid. Remove *the column of the slack*, not the
-// column currently occupying its basis slot. The next solver still checks
-// tightness and independence and can decline an ill-conditioned restart.
-bool warm_keys(const hybrid_bank& bank, const hybrid_carry& carry, size_t primitives,
-               buffer<hybrid_basis_index>& out, memory_budget& memory, topology_bound_meter& work,
-               error& err) noexcept {
-  if (carry.owner != &bank || carry.active.empty() || carry.rows != bank.rows.size() ||
-      carry.columns != bank.columns || carry.primitives != primitives)
-    return true;
-  if (carry.active.size() > hybrid_carry::max_active)
-    return reject(err);
-  buffer<uint8_t> rows{memory, true}, cols{memory, true};
-  if (!work.take(carry.rows) || !work.take(carry.columns) || !work.take(2 * carry.active.size()) ||
-      !rows.resize(carry.rows, err) || !cols.resize(carry.columns, err))
-    return false;
-  for (const auto& k : carry.active) {
-    if (k.column >= carry.columns || cols[k.column])
-      return reject(err);
-    cols[k.column] = 1;
-  }
-  size_t count{};
-  for (const auto& k : carry.active) {
-    if (k.row < carry.rows) {
-      if (rows[k.row])
-        return reject(err);
-      rows[k.row] = 1;
-      ++count;
-    } else {
-      const auto slack = k.row - carry.rows;
-      if (slack >= carry.columns || !cols[slack])
-        return reject(err);
-      cols[slack] = 0;
-    }
-  }
-  if (!work.take(carry.rows) || !work.take(carry.columns) || !out.resize(count, err))
-    return false;
-  size_t a{}, b{};
-  for (size_t i = 0; i < rows.size(); ++i)
-    if (rows[i])
-      out[a++].row = i;
-  for (size_t i = 0; i < cols.size(); ++i)
-    if (cols[i])
-      out[b++].column = i;
-  return true;
-}
-
 // The same size calculation guards writer and reader, including every
 // allocation on the read path. Terms and cuts own flat, disjoint slices.
 // Offsets are rebuilt from lengths, never accepted from the input.
 struct extent {
   uint64_t np{}, nl{}, nc{}, ni{}, ns{}, keep{}, keys{}, history{}, cursor{}, points{}, full{}, branch{};
-  bool bytes(uint64_t sites, uint64_t columns, size_t& n, bool temporal) const noexcept {
+  bool bytes(uint64_t sites, uint64_t columns, size_t& n, bool temporal, bool* oversize = nullptr) const noexcept {
     if (!sites || sites > columns || !np || np > limit || nc > limit || ns > np + nc ||
         (keep && keep != np + nc) || keys > hybrid_carry::max_active || keys > columns || keys > np + nc ||
         history > spread_bank::capacity || history % 2 || cursor >= spread_bank::capacity || cursor % 2 ||
@@ -101,8 +54,10 @@ struct extent {
       return false;
     n = header_size + digest_size;
     const auto add = [&](uint64_t count, size_t width) noexcept {
-      if (count > (limit - n) / width)
+      if (count > (limit - n) / width) {
+        if (oversize) *oversize = true;
         return false;
+      }
       n += size_t(count) * width;
       return true;
     };
@@ -185,15 +140,63 @@ bool publish(const char* path, const buffer<uint8_t>& bytes, topology_bound_mete
 
 } // namespace
 
+// Convert a process-local basis into the two independent sorted lists
+// accepted by repack_hybrid. Remove *the column of the slack*, not the
+// column currently occupying its basis slot. The next solver still checks
+// tightness and independence and can decline an ill-conditioned restart.
+bool discovery_keys(const hybrid_bank& bank, const hybrid_carry& carry, size_t primitives,
+               buffer<hybrid_basis_index>& out, memory_budget& memory, topology_bound_meter& work,
+               error& err) noexcept {
+  if (carry.owner != &bank || carry.active.empty() || carry.rows != bank.rows.size() ||
+      carry.columns != bank.columns || carry.primitives != primitives)
+    return true;
+  if (carry.active.size() > hybrid_carry::max_active)
+    return reject(err);
+  buffer<uint8_t> rows{memory, true}, cols{memory, true};
+  if (!work.take(carry.rows) || !work.take(carry.columns) || !work.take(2 * carry.active.size()) ||
+      !rows.resize(carry.rows, err) || !cols.resize(carry.columns, err))
+    return false;
+  for (const auto& k : carry.active) {
+    if (k.column >= carry.columns || cols[k.column])
+      return reject(err);
+    cols[k.column] = 1;
+  }
+  size_t count{};
+  for (const auto& k : carry.active) {
+    if (k.row < carry.rows) {
+      if (rows[k.row])
+        return reject(err);
+      rows[k.row] = 1;
+      ++count;
+    } else {
+      const auto slack = k.row - carry.rows;
+      if (slack >= carry.columns || !cols[slack])
+        return reject(err);
+      cols[slack] = 0;
+    }
+  }
+  if (!work.take(carry.rows) || !work.take(carry.columns) || !out.resize(count, err))
+    return false;
+  size_t a{}, b{};
+  for (size_t i = 0; i < rows.size(); ++i)
+    if (rows[i])
+      out[a++].row = i;
+  for (size_t i = 0; i < cols.size(); ++i)
+    if (cols[i])
+      out[b++].column = i;
+  return true;
+}
+
 bool save_discovery(const char* path, const claim& old, const wide_recipe& rows, const hybrid_bank& bank,
                     const hybrid_carry& carry, const buffer<uint8_t>& keep, const spread_bank& history,
                     const counter_points& points, const buffer<uint8_t>* branch, const discovery_progress& d,
                     memory_budget& memory, topology_bound_meter& work, error& err,
-                    size_t weight_count) noexcept {
+                    size_t weight_count, bool* oversize) noexcept {
+  if (oversize) *oversize = false;
   if (!path || !*path || !old.identity || old.sites != bank.sites || old.base != bank.base || !valid(d))
     return reject(err);
   buffer<hybrid_basis_index> keys{memory, true};
-  if (!warm_keys(bank, carry, rows.primitives.size(), keys, memory, work, err))
+  if (!discovery_keys(bank, carry, rows.primitives.size(), keys, memory, work, err))
     return false;
   extent z{rows.primitives.size(),
            0,
@@ -222,11 +225,13 @@ bool save_discovery(const char* path, const claim& old, const wide_recipe& rows,
   size_t n{};
   const auto& t = d.temporal;
   const bool temporal = t.prior_repair_work || t.prior_repairs || t.point_live || t.prior_point_age;
-  if (!z.bytes(bank.sites, bank.columns, n, temporal) || bank.rows.size() != z.np + z.nc ||
+  if (bank.rows.size() != z.np + z.nc ||
       (z.history && (history.sites != bank.sites || history.points.size() < z.history * bank.sites)) ||
       (z.points && (points.sites != bank.sites || points.stride != (z.full ? bank.columns : bank.sites) ||
                     points.coordinates.size() != z.points * points.stride)))
     return reject(err);
+  if (!z.bytes(bank.sites, bank.columns, n, temporal, oversize))
+    return (oversize && *oversize) || reject(err);
   buffer<uint8_t> bytes{memory, true};
   ogi::sha256_digest bank_hash{};
   if (!work.take(2 * n) || !bytes.resize(n, err) || !bank_pin(bank, bank_hash, work, err))

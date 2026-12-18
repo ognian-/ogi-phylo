@@ -33,11 +33,11 @@ struct fixture {
   counter_points points{memory};
   complement_report report{};
 
-  fixture() {
+  explicit fixture(bool wedge = false) {
     for (unsigned s = 0; s < 4; ++s) {
       size_t used{};
       for (unsigned t = 0; t < 16; ++t)
-        if ((t >> s) & 1)
+        if (((t >> s) & 1) && !(wedge && (t & 6) == 6))
           dev[s][used++] = {t, 2};
       cols[s] = {dev[s], used, 1};
     }
@@ -58,8 +58,9 @@ struct fixture {
       CHECK(fit.dual.push(i == 3 ? 0.0 : 1.25, err));
   }
 
-  bool search(size_t limit = 8) {
-    return separate_complements(input, weights, fit, points, rows, 0, limit, report, memory, work, err);
+  bool search(size_t limit = 8, bool interacting = false) {
+    return separate_complements(input, weights, fit, points, rows, 0, limit, report, memory, work, err,
+                                interacting);
   }
 
   bool rebuild(hybrid_bank& bank, size_t first, size_t prior) {
@@ -136,6 +137,114 @@ void limits() {
   g.work = topology_bound_meter{full};
   g.fit.dual[0] = __builtin_nan("");
   CHECK(!g.search() && g.err.code == errc::malformed);
+}
+
+void interactions() {
+  fixture f;
+  for (auto& x : f.fit.dual) x = 0.25;
+  CHECK(f.search(32, true));
+  CHECK(f.report.parents == 3 && f.report.mutations && f.report.edited_pairs);
+  auto& r = f.rows;
+  const auto original = 3u;
+  CHECK(is_projection(r.primitives[original].kind));
+  hybrid_bank bank{f.memory};
+  // The incremental path checks each new operand before using it. A
+  // virtual ID for a later row or the composition itself must fail.
+  CHECK(f.rebuild(bank, original, original));
+  bool checked{};
+  for (size_t i = original; i < r.primitives.size(); ++i) {
+    const auto& p = r.primitives[i];
+    if (p.kind != hybrid_kind::cycle || r.labels[p.first].tip < original + 1) continue;
+    const auto saved = r.labels[p.first].tip;
+    for (auto bad : {i + 1, i + 2}) {
+      r.labels[p.first].tip = bad;
+      CHECK(!f.rebuild(bank, original, original) && bank.rows.empty());
+    }
+    r.labels[p.first].tip = saved;
+    checked = true;
+    break;
+  }
+  CHECK(checked && f.rebuild(bank, 0, r.primitives.size()));
+  // Further rounds can mutate new parents. At a fixed point there can
+  // be no further duplicate projections or repeated compositions.
+  bool stable{};
+  for (size_t j = 0; j < 12 && !stable; ++j) {
+    const auto size = r.primitives.size();
+    CHECK(f.search(32, true));
+    stable = r.primitives.size() == size;
+  }
+  CHECK(stable);
+
+  fixture g;
+  for (auto& x : g.fit.dual) x = 0.25;
+  g.work.limit = f.report.parents; // Fail before forming the local slate.
+  CHECK(!g.search(32, true) && g.work.stop == topology_bound_stop::work_limit);
+  CHECK(g.rows.primitives.size() == original && g.rows.labels.size() == 4);
+
+  // The full four-site projection costs 11.2 at this LP and earns 11.
+  // Keep the near-tight operand even with no profitable interaction yet.
+  fixture h;
+  for (auto& x : h.fit.dual) x = 2.8;
+  CHECK(h.search(8, true));
+  CHECK(h.report.near_kept == 1 && h.rows.primitives.size() == original + 1);
+  CHECK(h.rows.primitives[original].count == 4 && h.rows.primitives[original].index == 11);
+  fixture interrupted;
+  for (auto& x : interrupted.fit.dual) x = 2.8;
+  interrupted.work.limit = h.work.used - 1;
+  // The local mutation lease stops early. The remaining work can still
+  // price the original panel without emitting a partial projection.
+  CHECK(interrupted.search(8, true));
+  CHECK(interrupted.work.stop == topology_bound_stop::none);
+  CHECK(interrupted.report.mutations < h.report.mutations);
+  const auto retained = interrupted.report.near_kept;
+  CHECK(retained <= 1 && interrupted.rows.primitives.size() == original + retained);
+  CHECK(interrupted.rows.labels.size() == 4 + 4 * retained);
+  hybrid_bank checked_rows{interrupted.memory};
+  interrupted.work = topology_bound_meter{full};
+  CHECK(interrupted.rebuild(checked_rows, 0, interrupted.rows.primitives.size()));
+}
+
+void residual_center() {
+  // Conditional on site 4, site 1 crosses the three states of (2,3)
+  // 00,01,10. Both incident pair bonuses are two. The other pair has
+  // no cycle, and the full triple has nullity four.
+  fixture f{true};
+  auto& r = f.rows;
+  for (auto& x : f.fit.dual) x = 20;
+  // Remove the physical weight from the standalone panel. Only two
+  // checked pair ingredients of a paid cut now identify that center.
+  r.primitives[0] = r.primitives[1];
+  r.primitives[1] = r.primitives[2];
+  r.primitives.pop();
+  for (size_t j = 1; j <= 2; ++j) {
+    CHECK(r.inputs.push({r.primitives.size(), 1}, f.err));
+    CHECK(r.primitives.push({hybrid_kind::cycle, 2, r.labels.size(), 1}, f.err));
+    CHECK(r.labels.push({0, j}, f.err));
+  }
+  CHECK(r.cuts.push({0, 2, 2}, f.err));
+  CHECK(r.selection.push({4, {1, 1}}, f.err));
+  CHECK(f.points.parse("POINTS2 2 4 20 20 20 20 3 1 1 0", 4, f.work, f.err));
+  CHECK(f.search(24, true));
+  CHECK(f.report.parents == 3 && f.report.survivor_wedges && f.report.survivor_hits == 1);
+  CHECK(f.report.integer_kept && f.report.triples_kept);
+  bool found{};
+  for (const auto& p : r.primitives) {
+    if (p.kind == hybrid_kind::triple && r.labels[p.first].block == 0 &&
+        r.labels[p.first].tip == 1 && r.labels[p.first+1].tip == 2) {
+      CHECK(p.index == 4);
+      found = true;
+    }
+  }
+  hybrid_bank bank{f.memory};
+  CHECK(found && f.rebuild(bank, 0, r.primitives.size()));
+
+  // Only the first ordinary pair attacks this assignment. A stronger
+  // fractional-only competitor must not fill a one-slot integer quota.
+  fixture q;
+  q.fit.dual[0] = q.fit.dual[1] = 2;
+  q.fit.dual[2] = 1;
+  CHECK(q.points.parse("POINTS2 1 4 1 1 20 0", 4, q.work, q.err));
+  CHECK(q.search(1, true) && q.report.integer_kept == 1 && q.report.survivor_hits == 1);
 }
 
 bool append(void* dst, ogi::string_view text) noexcept {
@@ -217,6 +326,8 @@ int main() {
   kernel();
   survivors();
   limits();
+  interactions();
+  residual_center();
   for (unsigned mask = 0; mask < 4; ++mask)
     replay(mask & 1, mask & 2);
 }

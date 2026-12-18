@@ -39,9 +39,10 @@ struct counter_points {
   bool parse(ogi::string_view, size_t columns, topology_bound_meter&, error&) noexcept;
 };
 
-// Only extra recipes can be imported. Every coefficient must be
-// reconstructed from the verified source before accepting a continuation.
-bool resume_counter(const char*, wide_recipe&, wide_job&, topology_bound_meter&, error&) noexcept;
+// In standalone mode also import the primitive catalog. Both modes require
+// snapshot_counter to compare every byte with the reconstructed matrix.
+bool resume_counter(const char*, wide_recipe&, wide_job&, topology_bound_meter&, error&,
+                    bool standalone = false) noexcept;
 bool snapshot_counter(const hybrid_bank&, const wide_recipe&, wide_job&, topology_bound_meter&, error&) noexcept;
 
 // Evaluate every historical projection against the observations before

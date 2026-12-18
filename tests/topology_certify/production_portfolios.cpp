@@ -1,0 +1,245 @@
+#include "../../src/topology_certify_portfolios.hpp"
+#include "../../src/topology_certify_bridge.hpp"
+#include <stdio.h>
+#include <stdlib.h>
+
+namespace {
+using namespace matsen;
+using namespace matsen::larch3::topology_receipt_detail;
+
+void check(bool value, const char* text, int line) {
+  if (value) return;
+  fprintf(stderr, "portfolio discovery %d: %s\n", line, text);
+  exit(1);
+}
+#define CHECK(x) check(bool(x), #x, __LINE__)
+
+constexpr uint64_t full = 1'000'000'000;
+
+void contrasts() {
+  // Nine ternary characters expose eighteen reference-polarized contrasts.
+  // Site winners hide several valid triples, including doubled normals.
+  constexpr size_t n = 9, tips = 31;
+  topology_bound_deviation data[n][tips]{};
+  topology_bound_column cols[n]{};
+  double prices[n]{};
+  uint32_t random{};
+  for (size_t i = 0; i < n; ++i) {
+    auto& c = cols[i];
+    c = {data[i], 0, 1};
+    for (unsigned j = 0; j < tips; ++j) {
+      random = random * 1664525 + 1013904223;
+      const auto y = (random >> 12) % 3;
+      if (y) data[i][c.size++] = {j, uint8_t(1u << y)};
+    }
+  }
+  memory_budget memory{1 << 25};
+  topology_bound_meter work{full};
+  topology_bound_input input{cols, n, tips};
+  error err{};
+  wide_recipe menu{memory}, other{memory};
+  hybrid_bank bank{memory};
+  topology_structure_bank structure{memory};
+  topology_weighted_bank weights{memory};
+  bridge_report a{}, b{};
+  CHECK(discover_bridge(input, prices, n, 1000, 0, memory, work, menu, a, err, true));
+  CHECK(discover_bridge(input, prices, n, 1000, 0, memory, work, other, b, err, true, &bank));
+  CHECK(b.contrasts == 18 && b.triples > a.triples && b.weighted > a.weighted && b.four && !b.near);
+  CHECK(build_hybrid_rows(input, structure, weights, other.primitives.data(), other.primitives.size(),
+                          other.labels.data(), other.labels.size(), memory, work, bank, err));
+  for (const auto& r : bank.rows) CHECK(r.rhs && r.divisor == 1);
+
+  // The same scan can now nominate alternatives outside the previous
+  // witness panel. None is dominated by a row already in the fitted bank.
+  CHECK(discover_bridge(input, prices, n, 1000, 0, memory, work, menu, a, err, true, &bank));
+  CHECK(a.triples);
+  hybrid_bank replay{memory};
+  CHECK(build_hybrid_rows(input, structure, weights, menu.primitives.data(), menu.primitives.size(),
+                          menu.labels.data(), menu.labels.size(), memory, work, replay, err));
+  for (const auto& row : replay.rows)
+    for (const auto& old : bank.rows) {
+      if (old.count != row.count || old.rhs < row.rhs) continue;
+      bool same = true;
+      for (size_t j = 0; j < old.count; ++j) {
+        const auto x = replay.coefficients[row.first + j], y = bank.coefficients[old.first + j];
+        same &= x.column == y.column && x.value == y.value;
+      }
+      CHECK(!same);
+    }
+}
+
+void delayed() {
+  topology_bound_deviation a[]{{0, 2}, {2, 2}, {4, 2}, {6, 2}}, b[]{{1, 2}, {2, 2}},
+      c[]{{3, 2}, {4, 2}}, d[]{{5, 2}, {6, 2}};
+  const topology_bound_column cols[]{{a, 4, 1}, {b, 2, 1}, {c, 2, 1}, {d, 2, 1}};
+  const topology_bound_input input{cols, 4, 7};
+  memory_budget memory{1 << 24};
+  topology_bound_meter work{full};
+  wide_recipe rows{memory};
+  hybrid_bank bank{memory};
+  topology_structure_bank structure{memory};
+  topology_weighted_bank weights{memory};
+  bridge_report report{};
+  portfolio_search search{memory};
+  portfolio_report stats{};
+  error err{};
+  for (double p : {3., 3.25, 3.75}) {
+    const double prices[]{p, 0, 0, 0};
+    CHECK(discover_bridge(input, prices, 4, 8, 1, memory, work, rows, report, err, true, &bank));
+    CHECK(report.four == (p <= 3.5) && report.near == report.four);
+    if (!report.four) continue;
+    CHECK(build_hybrid_rows(input, structure, weights, rows.primitives.data(), rows.primitives.size(),
+                            rows.labels.data(), rows.labels.size(), memory, work, bank, err));
+    CHECK(bank.rows[0].rhs == 3);
+    bank = hybrid_bank{memory};
+  }
+  const double prices[]{3.25, 0, 0, 0};
+  CHECK(discover_bridge(input, prices, 4, 8, 1, memory, work, rows, report, err, true, &bank));
+  CHECK(search.admitted(rows, 0, stats, work, err));
+  CHECK(search.observe(rows, stats, work, err));
+  CHECK(stats.shape_added == 1 && !stats.shape_paid);
+  // A later paid cut uses a zero-mass ingredient. Verify its exact packing
+  // and count this support once, even if it stays paid on the next refit.
+  CHECK(rows.inputs.push({0, 1}, err) && rows.cuts.push({0, 1, 2}, err));
+  CHECK(rows.selection.push({1, {1, 1}}, err));
+  CHECK(build_hybrid_rows(input, structure, weights, rows.primitives.data(), rows.primitives.size(),
+                          rows.labels.data(), rows.labels.size(), memory, work, bank, err));
+  CHECK(append_hybrid_cut(bank, rows.inputs.data(), 1, 2, memory, work, err));
+  hybrid_packing proof{memory};
+  CHECK(check_hybrid_packing(bank, {rows.selection.data(), 1}, memory, work, proof, err));
+  CHECK(search.observe(rows, stats, work, err) && search.observe(rows, stats, work, err));
+  CHECK(stats.shape_paid == 1 && stats.late_paid == 1 && stats.refits == 3);
+
+  // A repeated recipe is ignored. A malformed second candidate must
+  // roll back a preceding append and leave cut ordinals untouched.
+  wide_recipe menu{memory};
+  for (auto v : rows.labels) CHECK(menu.labels.push(v, err));
+  CHECK(menu.primitives.push(rows.primitives[0], err));
+  CHECK(extend_portfolio(rows, menu, memory, work, err));
+  CHECK(rows.primitives.size() == 1 && rows.selection[0].row == 1);
+  menu.labels[7].tip = 2;
+  CHECK(menu.primitives.push({hybrid_kind::shape, 7, SIZE_MAX, 11}, err));
+  CHECK(!extend_portfolio(rows, menu, memory, work, err));
+  CHECK(err.code == errc::invalid_graph && rows.primitives.size() == 1 && rows.labels.size() == 11);
+  CHECK(rows.selection[0].row == 1);
+  err = {};
+  CHECK(menu.primitives.resize(1, err) && extend_portfolio(rows, menu, memory, work, err));
+  CHECK(rows.primitives.size() == 2 && rows.selection[0].row == 2 && rows.inputs[0].row == 0);
+  CHECK(extend_portfolio(rows, menu, memory, work, err));
+  CHECK(rows.primitives.size() == 2 && rows.selection[0].row == 2);
+}
+
+void lineage() {
+  // Linear forms on four bits. Overlapping paid parents first join into a
+  // three-block support and later take wider extensions. A temporarily
+  // unpaid group stays on the frontier under a changed price vector.
+  constexpr size_t width = 12;
+  memory_budget memory{1 << 25};
+  topology_bound_deviation deviations[width][8]{};
+  topology_bound_column cols[width]{};
+  topology_bound_input input{cols, width, 15};
+  topology_structure_bank structure{memory};
+  topology_weighted_bank weights{memory};
+  topology_bound_meter work{full};
+  error err{};
+  structure.available = true;
+  wide_recipe rows{memory};
+  for (size_t j = 0; j < width; ++j) {
+    cols[j] = {deviations[j], 0, 1};
+    for (unsigned x = 1; x < 16; ++x)
+      if (__builtin_parity(x & unsigned(j + 1))) deviations[j][cols[j].size++] = {x - 1, 2};
+    topology_structure_block block{};
+    block.block.count = 1;
+    block.block.sites[0] = j + 1;
+    block.lower = 1;
+    block.distinct = 2;
+    ++structure.intrinsic;
+    CHECK(structure.blocks.push(block, err));
+    CHECK(rows.primitives.push({hybrid_kind::bridge, j}, err));
+    CHECK(rows.selection.push({j, {1, 1}}, err));
+    for (size_t k = 0; k < j; ++k)
+      CHECK(structure.ranks.push({k, j, 1}, err));
+  }
+  for (size_t i : {size_t{0}, size_t{3}}) {
+    const auto first = rows.labels.size();
+    for (size_t j : {i, size_t{1}}) {
+      unsigned rank{};
+      for (unsigned v = 1; v < 16; ++v)
+        if (__builtin_parity(v & unsigned(j + 1)) != int((j + 1) & 1)) {
+          rank = v - 1;
+          break;
+        }
+      CHECK(rows.labels.push({j, 0}, err) && rows.labels.push({j, rank}, err));
+    }
+    CHECK(rows.primitives.push({hybrid_kind::incidence, 1, first, 4}, err));
+  }
+  CHECK(rows.inputs.push({width, 1}, err) && rows.inputs.push({width + 1, 1}, err));
+  CHECK(rows.cuts.push({0, 2, 2}, err) && rows.selection.push({width + 2, {1, 1}}, err));
+  hybrid_bank bank{memory};
+  CHECK(build_hybrid_rows(input, structure, weights, rows.primitives.data(), rows.primitives.size(),
+                          rows.labels.data(), rows.labels.size(), memory, work, bank, err));
+  CHECK(append_hybrid_cut(bank, rows.inputs.data(), 2, 2, memory, work, err));
+  hybrid_packing proof{memory};
+  CHECK(check_hybrid_packing(bank, {rows.selection.data(), rows.selection.size()}, memory, work, proof, err));
+  portfolio_search search{memory};
+  portfolio_report stats{};
+  buffer<double> prices{memory, true}, point{memory, true};
+  CHECK(prices.resize(bank.columns, err));
+  for (size_t pass = 0; pass < 3; ++pass) {
+    wide_recipe menu{memory};
+    if (pass == 1) {
+      CHECK(rows.selection.resize(width, err));
+      prices[prices.size() - 1] = .2;
+    }
+    CHECK(search.generate(input, structure, bank, rows, prices, point, pass, {16, 128, 128},
+                          menu, stats, work, err));
+    CHECK(stats.parents == 2 && stats.ingredients == 2 && stats.extensions && stats.glues && stats.doubles);
+    CHECK(stats.contrasts && stats.incidence_offered && stats.shape_offered && !stats.challenger_scans);
+    CHECK((pass == 2) == bool(stats.wide_groups));
+    hybrid_bank replay{memory};
+    CHECK(build_hybrid_rows(input, structure, weights, menu.primitives.data(), menu.primitives.size(),
+                            menu.labels.data(), menu.labels.size(), memory, work, replay, err));
+  }
+  CHECK(stats.rounds == 3 && stats.fractional_scans == 5 && stats.circuits && stats.productive_groups);
+  CHECK(stats.incidence_work && stats.shape_work && stats.incidence_work + stats.shape_work < work.used);
+  for (size_t paid : {6u, 7u, 10u}) {
+    wide_recipe seed{memory};
+    for (size_t j = 0; j < paid; ++j) {
+      unsigned rank{};
+      while (__builtin_parity((rank + 1) & unsigned(j + 1)) == int((j + 1) & 1)) ++rank;
+      CHECK(seed.labels.push({j, 0}, err) && seed.labels.push({j, rank}, err));
+    }
+    CHECK(seed.primitives.push({hybrid_kind::incidence, 1, 0, seed.labels.size()}, err));
+    hybrid_bank replay{memory};
+    CHECK(build_hybrid_rows(input, structure, weights, seed.primitives.data(), 1, seed.labels.data(),
+                            seed.labels.size(), memory, work, replay, err));
+    // In a bootstrapped refit a width-seven paid support skips the narrow
+    // stages. A width-ten support also unlocks the broadest stage.
+    for (bool bootstrap : {false, true}) {
+      widen_frontier frontier{memory};
+      frontier.bootstrap = bootstrap;
+      widen_batch batch{memory};
+      CHECK(discover_widen(input, structure, prices.data(), prices.size(), seed.primitives.data(), 1,
+                           seed.labels.data(), seed.labels.size(), {16, 48, 256, true, 5, true},
+                           memory, work, batch, err, &frontier));
+      const auto offset = !bootstrap || paid <= 6 ? 0u : paid >= 10 ? 4u : 2u;
+      CHECK(frontier.initial_stage == offset && frontier.parents.size() == 1);
+      if (!offset) CHECK(batch.widest <= 4 && !batch.wide_groups);
+      else CHECK(batch.wide_groups && batch.widest >= 8 && batch.widest <= (offset == 4 ? 16u : 10u));
+      CHECK(build_hybrid_rows(input, structure, weights, batch.rows.data(), batch.rows.size(),
+                              batch.labels.data(), batch.labels.size(), memory, work, replay, err));
+    }
+  }
+  topology_bound_meter exhausted{0};
+  wide_recipe menu{memory};
+  CHECK(!search.generate(input, structure, bank, rows, prices, point, 0, {16, 128, 128},
+                         menu, stats, exhausted, err));
+  CHECK(exhausted.stop == topology_bound_stop::work_limit && menu.primitives.empty());
+}
+} // namespace
+
+int main() {
+  contrasts();
+  delayed();
+  lineage();
+}

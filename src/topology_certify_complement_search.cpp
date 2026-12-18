@@ -23,6 +23,8 @@ struct operand {
   double slack{}, priority{};
   uint64_t residual[max_points]{};
   size_t classes{};
+  bool violated{};
+  unsigned negative{};
 };
 struct proposal {
   uint64_t a{}, b{}, c{UINT64_MAX}, bonus{};
@@ -42,15 +44,18 @@ struct search {
   memory_budget& memory;
   topology_bound_meter& work;
   error& err;
+  bool interacting{};
 
   size_t tips{}, live{}, challengers[max_points]{};
+  wide_recipe edits{memory};
+  buffer<uint64_t> fingerprints{memory, true};
   buffer<operand> panel{memory, true};
   buffer<proposal> winners{memory, true};
   buffer<uint32_t> colors{memory, true}, forest{memory, true};
   buffer<uint64_t> seen{memory, true}, matrix{memory, true};
   buffer<uint32_t> pivot{memory, true};
   buffer<uint64_t> ranks{memory, true};
-  size_t slots{}, stamp{};
+  size_t slots{}, stamp{}, ordinary{}, near{};
 
   bool read(uint64_t id, uint64_t* sites, size_t& n, uint64_t& debit) noexcept {
     n = 0;
@@ -68,21 +73,168 @@ struct search {
           n = 0;
       return true;
     }
-    const auto& p = rows.primitives[id - weights.rows.size()];
+    const auto k = id - weights.rows.size();
+    const auto& owner = k < rows.primitives.size() ? rows : edits;
+    const auto j = k < rows.primitives.size() ? k : k - rows.primitives.size();
+    if (j >= owner.primitives.size() || !is_projection(owner.primitives[j].kind))
+      return fail(err, errc::malformed, id, "unknown projection operand");
+    const auto& p = owner.primitives[j];
     n = p.count;
     debit = p.index;
-    if (!debit || n < 2 || n > topology_block_sites_max || p.first > rows.labels.size() ||
-        n > rows.labels.size() - p.first)
+    if (!debit || n < 2 || n > topology_block_sites_max || p.first > owner.labels.size() ||
+        n > owner.labels.size() - p.first)
       return fail(err, errc::malformed, id, "invalid projection operand extent");
     if (!work.take(n))
       return false;
     for (size_t j = 0; j < n; ++j) {
-      const auto c = rows.labels[p.first + j];
+      const auto c = owner.labels[p.first + j];
       if (!c.block || c.block > input.sites || (j && c.block <= sites[j - 1]) || c.tip != 1)
         return fail(err, errc::malformed, id, "invalid projection operand site");
       sites[j] = c.block;
     }
     return true;
+  }
+
+  // Recover the dependencies of paid cuts and compositions even when
+  // an operand is absent from the standalone search rows. IDs address
+  // either the checked weight catalogue or an earlier native projection.
+  bool index_operands(buffer<uint8_t>& paid, buffer<uint8_t>& roles) noexcept {
+    const auto n = rows.primitives.size(), w = weights.rows.size();
+    if (!work.take(n + w) || !roles.resize(n + w, err) ||
+        !work.take(n + w) || !fingerprints.resize(n + w, err)) return false;
+    for (const auto& s : rows.selection) {
+      if (!work.take()) return false;
+      if (s.row < n || !s.weight.numerator) continue;
+      if (s.row - n >= rows.cuts.size())
+        return fail(err, errc::malformed, s.row, "unknown composition cut");
+      const auto& c = rows.cuts[s.row - n];
+      if (c.first > rows.inputs.size() || c.count > rows.inputs.size() - c.first)
+        return fail(err, errc::malformed, s.row, "invalid composition cut");
+      if (!work.take(c.count)) return false;
+      for (size_t j = 0; j < c.count; ++j) {
+        const auto id = rows.inputs[c.first+j].row;
+        if (id >= n) return fail(err, errc::malformed, id, "invalid composition ingredient");
+        paid[id] = 1;
+      }
+    }
+    if (!work.take(4 * n)) return false;
+    for (size_t i = 0; i < n; ++i) {
+      const auto& p = rows.primitives[i];
+      if (is_projection(p.kind)) roles[w + i] |= paid[i] ? 3 : 1;
+      if (p.kind == hybrid_kind::weight) {
+        if (p.index >= w) return fail(err, errc::malformed, i, "unknown projection index");
+        roles[p.index] |= paid[i] ? 3 : 1;
+      }
+      if (p.kind != hybrid_kind::cycle && p.kind != hybrid_kind::triple) continue;
+      const bool triple = p.kind == hybrid_kind::triple;
+      if (p.count != 1 + size_t(triple) || p.first > rows.labels.size() ||
+          p.count > rows.labels.size() - p.first)
+        return fail(err, errc::malformed, i, "bad operand labels");
+      const auto ab = rows.labels[p.first], ac = triple ? rows.labels[p.first+1] : ab;
+      if (ab.block >= ab.tip || (triple && (ac.block != ab.block || ab.tip >= ac.tip)) ||
+          ac.tip >= w + i)
+        return fail(err, errc::malformed, i, "bad operand references");
+      const auto role = uint8_t(1 | (paid[i] ? 4 : 0) | (live && !triple ? 8 : 0));
+      roles[ab.block] |= role;
+      roles[ab.tip] |= role;
+      if (triple) roles[ac.tip] |= role;
+    }
+    return true;
+  }
+
+  static uint64_t fingerprint(const uint64_t* sites, size_t width) noexcept {
+    auto key = mix(width);
+    for (size_t i = 0; i < width; ++i) key = mix(key ^ sites[i]);
+    return key | 1;
+  }
+
+  bool evaluate(operand& a, const uint64_t* sites, size_t width, uint64_t debit) noexcept {
+    a.slack = -double(debit);
+    if (!work.take(width * (1 + live))) return false;
+    for (size_t j = 0; j < width; ++j) {
+      const auto col = sites[j] - 1;
+      if (col >= input.sites)
+        return fail(err, errc::malformed, a.id, "invalid projection coordinate");
+      if (opt.dual[col] > 0) a.slack += opt.dual[col];
+      for (size_t h = 0; h < live; ++h)
+        a.residual[h] += points.coordinates[challengers[h] + col];
+    }
+    // A violated projection can separate on its own. Score only the
+    // additional gain of the interaction above those single violations.
+    a.violated = a.slack < -epsilon;
+    if (a.slack < 0) a.slack = 0;
+    a.priority = a.slack;
+    for (size_t h = 0; h < live; ++h) {
+      auto& value = a.residual[h];
+      if (value < debit) a.negative |= 1U << h;
+      value = value > debit ? value - debit : 0;
+      if (double(value) < a.priority) a.priority = double(value);
+    }
+    return true;
+  }
+
+  bool mutate(size_t cap) noexcept {
+    const auto count = panel.size() < cap / 8 ? panel.size() : cap / 8;
+    if (!count) return true;
+    wide_recipe parents{memory}, batch{memory};
+    if (!work.take(count * (1 + topology_block_sites_max)) ||
+        !parents.primitives.reserve(count, err) ||
+        !parents.labels.reserve(count * topology_block_sites_max, err)) return false;
+    for (size_t i = 0; i < count; ++i) {
+      uint64_t sites[topology_block_sites_max]{}, debit{};
+      size_t width{};
+      if (!read(panel[i].id, sites, width, debit) ||
+          !parents.primitives.push({hybrid_kind::diversity, debit, parents.labels.size(), width}, err))
+        return false;
+      for (size_t j = 0; j < width; ++j)
+        if (!parents.labels.push({sites[j], 1}, err)) return false;
+    }
+    report.parents = count;
+    auto local = work;
+    local.limit = local.used + (local.limit - local.used) / 3;
+    const auto* target = live ? points.coordinates.data() + challengers[0] : nullptr;
+    const bool ok = mutate_operands(input, opt.dual.data(), target, parents, pass, cap, memory,
+                                    local, batch, report.mutations, err);
+    work.used = local.used;
+    work.next_clock_check = local.next_clock_check;
+    // A local cap preserves the already completed projections. Orphan
+    // labels of an interrupted candidate are never inspected.
+    if (!ok && (local.stop != topology_bound_stop::work_limit || err.code != errc::none)) {
+      work.stop = local.stop;
+      return false;
+    }
+    const auto base = fingerprints.size();
+    const auto keep = cap / 2;
+    if (base > SIZE_MAX - keep)
+      return fail(err, errc::overflow, base, "mutation index overflow");
+    if (!work.take(base + keep) || !fingerprints.reserve(base + keep, err) ||
+        !edits.primitives.reserve(keep, err) || !edits.labels.reserve(keep * topology_block_sites_max, err))
+      return false;
+    for (const auto& p : batch.primitives) {
+      uint64_t sites[topology_block_sites_max]{};
+      if (!work.take(3 * p.count + fingerprints.size())) return false;
+      for (size_t j = 0; j < p.count; ++j) sites[j] = batch.labels[p.first + j].block;
+      const auto hash = fingerprint(sites, p.count);
+      bool duplicate{};
+      for (size_t j = 0; j < fingerprints.size() && !duplicate; ++j) {
+        if (hash != fingerprints[j]) continue;
+        uint64_t prior[topology_block_sites_max]{}, debit{};
+        size_t width{};
+        if (!read(j, prior, width, debit) || !work.take(width)) return false;
+        duplicate = width == p.count && debit >= p.index &&
+                    !__builtin_memcmp(sites, prior, width * sizeof(uint64_t));
+      }
+      if (duplicate) continue;
+      operand candidate{.id = fingerprints.size()};
+      if (!evaluate(candidate, sites, p.count, p.index) ||
+          !panel.push(candidate, err) || !fingerprints.push(hash, err) ||
+          !edits.primitives.push({p.kind, p.index, edits.labels.size(), p.count}, err)) return false;
+      near += !candidate.violated;
+      for (size_t j = 0; j < p.count; ++j)
+        if (!edits.labels.push({sites[j], 1}, err)) return false;
+      if (edits.primitives.size() == keep) break;
+    }
+    return work.take(0);
   }
 
   bool collect() noexcept {
@@ -111,48 +263,39 @@ struct search {
       if (s.row < n && s.weight.numerator)
         paid[s.row] = 1;
     const auto cap = tips > 1024 ? 40 : tips > 512 ? 80 : max_panel;
-    if (!panel.reserve(cap, err))
+    buffer<uint8_t> roles{memory, true};
+    if ((interacting && !index_operands(paid, roles)) || !panel.reserve(interacting ? cap + cap / 2 : cap, err))
       return false;
-    for (size_t i = 0; i < n; ++i) {
+    for (size_t i = 0; i < (interacting ? roles.size() : n); ++i) {
       if (!work.take())
         return false;
-      const auto& p = rows.primitives[i];
-      if (p.kind != hybrid_kind::weight && !is_projection(p.kind))
-        continue;
-      if (p.kind == hybrid_kind::weight && p.index >= weights.rows.size())
-        return fail(err, errc::malformed, i, "unknown projection index");
       operand a{};
-      a.id = is_projection(p.kind) ? weights.rows.size() + i : p.index;
+      if (interacting) {
+        if (!roles[i]) continue;
+        a.id = i;
+      } else {
+        const auto& p = rows.primitives[i];
+        if (p.kind != hybrid_kind::weight && !is_projection(p.kind)) continue;
+        if (p.kind == hybrid_kind::weight && p.index >= weights.rows.size())
+          return fail(err, errc::malformed, i, "unknown projection index");
+        a.id = is_projection(p.kind) ? weights.rows.size() + i : p.index;
+      }
       uint64_t sites[topology_block_sites_max]{}, debit{};
       size_t width{};
       if (!read(a.id, sites, width, debit))
         return false;
       if (!width)
         continue;
-      a.slack = -double(debit);
-      if (!work.take(width * (1 + live)))
-        return false;
-      for (size_t j = 0; j < width; ++j) {
-        const auto col = sites[j] - 1;
-        if (col >= input.sites)
-          return fail(err, errc::malformed, i, "invalid projection coordinate");
-        if (opt.dual[col] > 0)
-          a.slack += opt.dual[col];
-        for (size_t h = 0; h < live; ++h)
-          a.residual[h] += points.coordinates[challengers[h] + col];
-      }
-      // Never prioritize a union simply because a component is already
-      // violated. Single projections have their own admission mechanism.
-      if (a.slack < 0)
-        a.slack = 0;
-      a.priority = a.slack;
-      for (size_t h = 0; h < live; ++h) {
-        auto& value = a.residual[h];
-        value = value > debit ? value - debit : 0;
-        if (double(value) < a.priority)
-          a.priority = double(value);
-      }
-      if (!pass || pass % 3)
+      if (!evaluate(a, sites, width, debit)) return false;
+      if (interacting) {
+        if (!work.take(width)) return false;
+        fingerprints[i] = fingerprint(sites, width);
+        // Paid interactions supply mutation seeds even when one member
+        // alone has slack. Rotate the fringe as prices and points change.
+        a.priority -= (roles[i] & 4) ? 1.25 : (roles[i] & 2) ? 0.25 : 0.0;
+        if (roles[i] & 8) a.priority -= 0.5;
+        a.priority -= double(width) * (pass % 3 ? 0.012 : 0.002);
+      } else if (!pass || pass % 3)
         a.priority -= paid[i] ? 0.125 : 0.0;
       a.tie = mix(a.id ^ mix(pass));
       size_t at = panel.size();
@@ -168,10 +311,12 @@ struct search {
         continue;
       if (panel.size() < cap && !panel.push({}, err))
         return false;
+      if (interacting && !work.take(panel.size() - 1 - at)) return false;
       for (auto k = panel.size() - 1; k > at; --k)
         panel[k] = panel[k - 1];
       panel[at] = a;
     }
+    if (interacting && !mutate(cap)) return false;
     if (panel.size() < 2)
       return true;
     if (!work.take(panel.size() * tips) || !colors.resize(panel.size() * tips, err))
@@ -351,6 +496,24 @@ struct search {
     for (const auto& old : winners)
       if (old.a == item.a && old.b == item.b && old.c == item.c)
         return true;
+    if (interacting && points.full && live && at == limit) {
+      // Protect at least a third of a full slate for attacks on actual
+      // assignments. Unused places go back to fractional separation.
+      const auto quota = (limit + 2) / 3;
+      if (!work.take(at * 2)) return false;
+      size_t hits{};
+      for (const auto& old : winners) hits += old.mask != 0;
+      size_t victim = at - 1;
+      const bool fill = item.mask && hits < quota;
+      if (fill || (!item.mask && hits <= quota)) {
+        while (victim && winners[victim].mask) --victim;
+        if (winners[victim].mask) return true;
+      }
+      if (!fill && item.merit <= winners[victim].merit) return true;
+      for (size_t r = victim + 1; r < at; ++r) winners[r - 1] = winners[r];
+      winners.pop();
+      --at;
+    }
     while (at && winners[at - 1].merit < item.merit)
       --at;
     if (at == limit)
@@ -363,6 +526,43 @@ struct search {
     return true;
   }
 
+  bool wedges(uint64_t stop, size_t tries) noexcept {
+    if (!live || !points.full) return true;
+    const auto n = panel.size();
+    buffer<size_t> leaves{memory, true};
+    if (!leaves.reserve(n, err)) return false;
+    const auto rank = [&](size_t i, size_t j) {
+      return ranks[i > j ? i * n + j : j * n + i];
+    };
+    // Both positive cycle rows exhaust the same residual at their
+    // center. A larger triple debit can exclude the point even if no
+    // individual row or pair separates. Check the actual binary nullity.
+    for (size_t h = 0; h < live; ++h) {
+      for (size_t i = 0; i < n; ++i) {
+        if (report.triples >= tries || work.used >= stop) return true;
+        if (!work.take()) return false;
+        const auto cost = panel[i].residual[h];
+        if (!cost) continue;
+        leaves.clear();
+        if (!work.take(n)) return false;
+        for (size_t j = 0; j < n; ++j) {
+          if (i == j || panel[j].residual[h] || (panel[j].negative & (1U << h)) ||
+              rank(i, j) != cost) continue;
+          for (auto k : leaves) {
+            if (report.triples >= tries || work.used >= stop) return true;
+            if (!work.take()) return false;
+            if (rank(j, k)) continue; // already excluded by the other pair
+            ++report.survivor_wedges;
+            uint64_t bonus{};
+            if (!triple(i, j, k, bonus) || (bonus > cost && !offer(i, j, k, bonus))) return false;
+          }
+          if (!leaves.push(j, err)) return false;
+        }
+      }
+    }
+    return true;
+  }
+
   bool run() noexcept {
     if (!work.take(0))
       return false;
@@ -371,12 +571,12 @@ struct search {
     if (input.leaves >= max_tips || !input.leaves)
       return true;
     tips = size_t(input.leaves) + 1;
+    ordinary = weights.rows.size() + rows.primitives.size();
     if (!collect())
       return false;
     const auto n = panel.size();
     report.operands = n;
-    if (n < 2)
-      return true;
+    if (n < 2) return publish();
     slots = 1;
     while (slots < 2 * tips)
       slots *= 2;
@@ -396,6 +596,7 @@ struct search {
       }
     // Include a complete head and a rotating fringe in addition to wedges.
     const auto tries = tips > 1024 ? 128u : 2048u;
+    if (interacting && !wedges(triple_end, tries / 2)) return false;
     for (size_t k = 2; k < n && report.triples < tries && work.used < triple_end; ++k)
       for (size_t j = 1; j < k && report.triples < tries && work.used < triple_end; ++j)
         for (size_t i = 0; i < j && report.triples < tries && work.used < triple_end; ++i) {
@@ -410,16 +611,31 @@ struct search {
           if (rank > ab && rank > ac && rank > bc && !offer(i, j, k, rank))
             return false;
         }
-    if (winners.empty())
+    return publish();
+  }
+
+  bool publish() noexcept {
+    if (winners.empty() && edits.primitives.empty())
       return work.take(0);
-    if (rows.primitives.size() > SIZE_MAX - winners.size() ||
-        rows.labels.size() > SIZE_MAX - 2 * winners.size())
+    const auto added = edits.primitives.size() + winners.size();
+    const auto labels = edits.labels.size() + 2 * winners.size();
+    if (rows.primitives.size() > SIZE_MAX - added || rows.labels.size() > SIZE_MAX - labels)
       return fail(err, errc::overflow, winners.size(), "complementary proposal count overflow");
     if (!work.take(rows.primitives.size()) || !work.take(rows.labels.size()) ||
-        !work.take(3 * winners.size()) ||
-        !rows.primitives.reserve(rows.primitives.size() + winners.size(), err) ||
-        !rows.labels.reserve(rows.labels.size() + 2 * winners.size(), err) || !work.take(0))
+        !work.take(added + labels) ||
+        !rows.primitives.reserve(rows.primitives.size() + added, err) ||
+        !rows.labels.reserve(rows.labels.size() + labels, err) || !work.take(0))
       return false;
+    // Install validated projection recipes before any of their consumers.
+    // No deferred mutation survives a failed reservation or work check.
+    const auto start = rows.labels.size();
+    for (auto label : edits.labels)
+      if (!rows.labels.push(label, err)) return false;
+    for (auto p : edits.primitives) {
+      p.first += start;
+      if (!rows.primitives.push(p, err)) return false;
+    }
+    report.near_kept = near;
     unsigned excluded{};
     for (const auto& p : winners) {
       const auto first = rows.labels.size();
@@ -430,8 +646,11 @@ struct search {
         return false;
       if (three)
         ++report.triples_kept;
-      else
+      else {
         ++report.cycles_kept;
+        if (p.b >= ordinary) ++report.edited_pairs;
+      }
+      if (points.full && p.mask) ++report.integer_kept;
       excluded |= p.mask;
     }
     if (points.full)
@@ -444,10 +663,10 @@ struct search {
 bool separate_complements(topology_bound_input input, const topology_weighted_bank& weights,
                           const hybrid_repack& opt, const counter_points& points, wide_recipe& rows,
                           uint64_t pass, size_t limit, complement_report& report, memory_budget& memory,
-                          topology_bound_meter& work, error& err) noexcept {
+                          topology_bound_meter& work, error& err, bool interacting) noexcept {
   report = {};
   err = {};
-  return search{input, weights, opt, points, rows, pass, limit, report, memory, work, err}.run();
+  return search{input, weights, opt, points, rows, pass, limit, report, memory, work, err, interacting}.run();
 }
 
 } // namespace matsen::larch3::topology_receipt_detail

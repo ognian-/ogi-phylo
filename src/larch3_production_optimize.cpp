@@ -33,6 +33,8 @@ constexpr char usage[]{
     "  --no-affinity     leave CPU selection to the OS (default)\n"
     "  --plateau-spr-seconds N   upper limit on SPR time within the search window\n"
     "  --seed N          search seed (799403361)\n"
+    "  --founders        grow an independent donor portfolio from one TREE\n"
+    "                    (defaults 2400 s, 16384 MiB, SPR up to 900 s, TBR off)\n"
     "  --donor PATH      exchange a compatible tree or DAG (up to six)\n"
     "  --refine          start from the supplied grammar, skip SPR and plateau search\n"
     "  --tbr-passes N    K32 calls including stalled-chart donor probes (7, 0 to 64)\n"
@@ -55,6 +57,11 @@ bool parse(int argc, char** argv, production_optimize_options& opts) noexcept {
                      {"--plateau-spr-seconds", &p.spr_seconds}};
   for (int i = 2; i < argc; ++i) {
     const string_view key{argv[i]};
+    if (key == "--founders") {
+      if (opts.founders) return false;
+      opts.founders = true;
+      continue;
+    }
     if (key == "--no-affinity") {
       if (p.disable_affinity) return false;
       p.disable_affinity=true;
@@ -83,6 +90,12 @@ bool parse(int argc, char** argv, production_optimize_options& opts) noexcept {
     }
   }
   if (!p.source || !p.out || !p.threads) return false;
+  if (opts.founders) {
+    if (opts.refine || p.donor_count) return false;
+    if (!numbers[0].seen) p.seconds = 2400;
+    if (!numbers[1].seen) p.memory_mib = 16384;
+    if (!numbers[4].seen) opts.tbr_passes = 0;
+  }
   if (p.explicit_cpu_list) {
     if (opts.refine || p.disable_affinity || numbers[2].seen) return false;
     p.threads=0;
@@ -136,6 +149,27 @@ struct step {
   uint64_t spr_donor{}, supplied_donor{}; // One-based, zero means the chart owner.
 };
 
+enum class producer { indexed, pairs, current, wide };
+constexpr producer menu[]{producer::indexed, producer::pairs, producer::current, producer::wide};
+constexpr unsigned side_paths=2, founders_rounds=6;
+constexpr unsigned family_size=1+sizeof(menu)/sizeof(menu[0])+side_paths;
+// One plateau owner, its checked SPR literals and a first exchange, then
+// at most one full menu, two independent continuations and a join per round.
+constexpr unsigned event_limit=3+plateau::spr_donor_capacity+founders_rounds*family_size;
+struct family {
+  unsigned ids[family_size]{}, count{};
+};
+struct founder_event {
+  const char* kind{};
+  const char* stop{"checked"};
+  family parents{};
+  char file[128]{};
+  unsigned round{};
+  uint64_t total{}, ua{}, work{}, publication{}, products{}, quotes{}, members{}, carrier{}, elapsed{};
+  int32_t first{}, second{};
+  bool verified{}, indexed{}, explored{}, duplicate{}, side{};
+};
+
 struct optimizer {
   production_optimize_options opts;
   error err{};
@@ -152,10 +186,14 @@ struct optimizer {
   ogi::sha256_digest observations{}, reference{};
   plateau::exchange_result exchange{};
   plateau_detail::pair_report repair{};
+  founder_event events[event_limit]{};
+  unsigned event_count{}, round{};
   const char* stop{"complete"};
 
   bool initialize() noexcept {
     auto& p = opts.base;
+    if (opts.founders && (opts.refine || p.donor_count))
+      return fail(err, errc::invalid_graph, 0, "founder search requires a single source and SPR");
     p.clade_exchange |= p.donor_count != 0;
     // Validate all non-clock fields with an admissible plateau window. The
     // actual window is derived after intake and checked again by the search.
@@ -183,6 +221,8 @@ struct optimizer {
     joint_profile original{memory};
     if (!profile_joint_input(source, nullptr, true, memory, intake, original, err)) return false;
     tree = original.tree;
+    if (opts.founders && !tree)
+      return fail(err, errc::invalid_graph, 0, "founder search requires one literal TREE");
     observations = original.observations;
     reference = original.reference;
     if (tree && !remember(source, original.total, original.ua)) return false;
@@ -289,28 +329,230 @@ struct optimizer {
     if (n && !exchange.verified)
       return fail(err, errc::invalid_graph, 0, "clade exchange produced no verified literal");
     if (n && !remember(combined, exchange.total, exchange.ua)) return false;
+    return repair_literal(n ? combined : best.witness, improved, producer::indexed, repair, timer.token());
+  }
+
+  bool repair_literal(const char* from, const char* improved, producer kind,
+                      plateau_detail::pair_report& result, ogi::stop_token cancel) noexcept {
+    const auto& p = opts.base;
     const auto part = (bytes-4*mib)/4;
     memory_budget original{part}, scratch{part}, staging{part}, output{part}, writer{4*mib};
     graph basis{}, candidate{};
-    if (!load_joint_graph(n ? combined : best.witness, basis, original, intake, err))
+    if (!load_joint_graph(from, basis, original, intake, err))
       return limited("repair_intake");
+    const bool paths = kind == producer::indexed, replace = kind != producer::pairs;
     const plateau_detail::pair_policy policy{
       .deep=true, .rung=3, .search_work=p.path_work, .publication_work=600'000'000'000,
-      .deadline_ns=finish_search, .replacement=true, .repair_only=true,
-      .repair_limit=p.path_work-p.path_work/5, .portfolio=true, .loss_rows=3,
-      .paths=true, .guide=p.guide};
+      .deadline_ns=finish_search, .replacement=replace, .wide=kind==producer::wide,
+      .repair_only=replace, .repair_limit=paths ? p.path_work-p.path_work/5 : 20'000'000,
+      .portfolio=replace, .loss_rows=paths ? 3u : 1u, .paths=paths, .guide=p.guide};
     const fitch_options algorithm{
       .tile_sites=64, .max_active_sites=30000, .max_node_site_work=policy.publication_work,
       .genome_access=fitch_genome_access::stream_bulk, .emission=fitch_emission::transition_journal,
       .max_journal_entries=10'000'000};
     const load_options loader{.memory=&output, .max_nodes=120000, .max_edges=240000};
     if (!plateau_detail::produce_pairs(basis, candidate, loader, scratch, staging, algorithm,
-                                       policy, repair, err, timer.token()))
+                                       policy, result, err, cancel))
       return limited("repair_limit");
-    if (!repair.verified) return true;
+    if (!result.verified) return true;
     native_save_metrics saved{};
     return save_native_bounded_atomic(candidate, improved, 512*mib, writer, err, saved) &&
-           remember(improved, repair.total, repair.ua);
+           remember(improved, result.total, result.ua);
+  }
+
+  bool add_to_family(family& f, unsigned id, const char* path) noexcept {
+    auto& e = events[id];
+    const auto offset = string_view{root}.size()+1;
+    if (string_view{path}.size() <= offset)
+      return fail(err, errc::invalid_graph, id, "founder escaped the output directory");
+    const string_view parts[]{path+offset};
+    if (!ogi::try_build_c_string(e.file, sizeof(e.file), parts, 1))
+      return fail(err, errc::overflow, id, "founder name too long");
+    // Ties are useful. Collapse only identical checked bytes, never a
+    // matching score, a clade hash, or a repeated repair signature.
+    for (unsigned i=0; i<id && clock_ns()<finish_search; ++i) {
+      const auto& old = events[i];
+      if (!old.verified || old.duplicate || old.total!=e.total || old.ua!=e.ua) continue;
+      char previous[4096];
+      if (!join(previous, root, old.file, err)) return false;
+      uint8_t x[8192], y[8192];
+      bool same{};
+      if (io::compare_regular_files(path, previous, {x, sizeof(x)}, {y, sizeof(y)}, 512*mib, same))
+        return fail(err, errc::io, id, "could not compare checked founders");
+      if (same) { e.duplicate = true; id = i; break; }
+    }
+    for (unsigned i=0; i<f.count; ++i) if (f.ids[i]==id) return true;
+    if (f.count>=family_size) return fail(err, errc::overflow, id, "founder family too large");
+    // Exchange always starts with the strongest literal and also serves
+    // as a neutral tie-break when a new realization costs the same.
+    if (f.count && events[id].total<events[f.ids[0]].total) {
+      f.ids[f.count++] = f.ids[0];
+      f.ids[0] = id;
+    } else f.ids[f.count++] = id;
+    return true;
+  }
+
+  bool join_family(family& f, unsigned& winner, ogi::stop_token cancel) noexcept {
+    winner = f.ids[0];
+    if (f.count<2 || clock_ns()>=finish_search) return true;
+    const auto start = clock_ns();
+    const unsigned id = event_count++;
+    auto& e = events[id];
+    e.kind = "exchange";
+    e.round = round;
+    e.parents = f;
+    path names[family_size]{}, combined{};
+    const char* inputs[family_size]{};
+    for (unsigned i=0; i<f.count; ++i) {
+      if (!join(names[i], root, events[f.ids[i]].file, err)) return false;
+      inputs[i] = names[i];
+    }
+    if (!numbered(combined, root, "founder-", id, ".pb", err)) return false;
+    const plateau::exchange_limits limits{.memory_bytes=bytes, .deadline_ns=finish_search,
+                                          .cancellation=cancel};
+    plateau::exchange_result result{};
+    const bool success = plateau::exchange(inputs, f.count, combined, limits, result, err);
+    e.elapsed = clock_ns()-start;
+    e.work = result.work;
+    e.stop = result.stop;
+    e.products = result.products;
+    if (!success) {
+      if (err.code==errc::unsupported) err = {};
+      return limited("founder_exchange_limit");
+    }
+    if (!result.verified || result.total>events[winner].total)
+      return fail(err, errc::invalid_graph, id, "founder exchange lost its checked parent");
+    e.verified = true;
+    e.total = result.total;
+    e.ua = result.ua;
+    family selected{};
+    if (!remember(combined, e.total, e.ua) || !add_to_family(selected, id, combined)) return false;
+    winner = selected.ids[0];
+    return true;
+  }
+
+  bool grow(family& f, unsigned parent, producer kind, bool side, ogi::stop_token cancel) noexcept {
+    auto& origin = events[parent];
+    if (kind==producer::indexed && origin.indexed) return true;
+    if (kind==producer::indexed) origin.indexed = true;
+    const auto start = clock_ns();
+    const unsigned id = event_count++;
+    auto& e = events[id];
+    e.parents = {{parent},1};
+    e.round = round;
+    e.side = side;
+    e.kind = kind==producer::indexed ? "indexed" : kind==producer::pairs ? "pairs" :
+             kind==producer::wide ? "wide" : "current";
+    path from{}, improved{};
+    plateau_detail::pair_report result{};
+    if (!join(from, root, origin.file, err) ||
+        !numbered(improved, root, "founder-", id, ".pb", err) ||
+        !repair_literal(from, improved, kind, result, cancel)) return false;
+    e.elapsed = clock_ns()-start;
+    e.work = result.work;
+    e.publication = result.publication_work;
+    e.quotes = result.repair_quotes;
+    for (size_t i=0; i<result.depth_count; ++i) e.quotes += result.depths[i].pair_quotes;
+    e.members = result.portfolio_members;
+    e.carrier = result.carrier;
+    e.first = result.first_original;
+    e.second = result.second_original;
+    e.stop = result.stop;
+    if (!result.verified) return true;
+    if (result.incumbent!=origin.total || result.total>=origin.total)
+      return fail(err, errc::invalid_graph, id, "founder repair changed its parent score");
+    e.verified = true;
+    e.total = result.total;
+    e.ua = result.ua;
+    return add_to_family(f, id, improved);
+  }
+
+  // Rank later side continuations by distinct repair coverage. Node numbers
+  // are local to each parent, so compare carriers only for siblings.
+  unsigned side_parent(unsigned end, unsigned main) const noexcept {
+    const auto& owner = events[main];
+    const auto complementary = [&](const founder_event& x) noexcept {
+      return (x.first && x.first!=owner.first && x.first!=owner.second) ||
+             (x.second && x.second!=owner.first && x.second!=owner.second) ||
+             (x.parents.count==1 && owner.parents.count==1 && x.parents.ids[0]==owner.parents.ids[0] &&
+              x.carrier!=owner.carrier);
+    };
+    unsigned best_id = end;
+    for (unsigned i=0; i<end; ++i) {
+      const auto& x = events[i];
+      if (!x.verified || x.duplicate || x.indexed || i==main) continue;
+      if (best_id==end || x.total<events[best_id].total ||
+          (x.total==events[best_id].total && complementary(x) && !complementary(events[best_id])))
+        best_id=i;
+    }
+    return best_id;
+  }
+
+  bool founders() noexcept {
+    if (clock_ns()>=finish_search) return limited("founder_window");
+    compact = true;
+    ogi::deadline_stop timer{};
+    if (timer.start({int64_t(finish_search/second), int32_t(finish_search%second)}))
+      return fail(err, errc::resource_limit, 0, "could not start founder deadline");
+    const auto cancel = timer.token();
+    family seeds{};
+    auto& start = events[event_count++];
+    start.kind = "incumbent";
+    start.total = best.total;
+    start.ua = best.ua;
+    start.verified = true;
+    if (!add_to_family(seeds, 0, best.witness)) return false;
+    if (handoff.donors>plateau::spr_donor_capacity)
+      return fail(err, errc::invalid_graph, 0, "too many SPR donors");
+    for (unsigned i=0; i<handoff.donors+unsigned(handoff.leader_saved); ++i) {
+      if (clock_ns()>=finish_search) return limited("founder_intake");
+      const auto began = clock_ns();
+      const bool leader = i==handoff.donors;
+      path file{};
+      if (leader ? !join(file, root, "search/spr-leader.pb", err) :
+          !numbered(file, root, "search/spr-donor-", i, ".pb", err, 6)) return false;
+      memory_budget memory{bytes};
+      joint_profile donor{memory};
+      if (!profile_joint_input(file, source, false, memory, intake, donor, err))
+        return limited("founder_intake");
+      const unsigned id = event_count++;
+      auto& e = events[id];
+      e.kind = leader ? "leader" : "spr";
+      e.total = donor.total;
+      e.ua = donor.ua;
+      e.verified = true;
+      e.elapsed = clock_ns()-began;
+      if (!remember(file, e.total, e.ua) || !add_to_family(seeds, id, file)) return false;
+    }
+    generated = seeds.count-1;
+    unsigned main{};
+    if (!join_family(seeds, main, cancel)) return false;
+    // Freeze the common parent for all four independent jobs. Committing
+    // each strict win immediately as the next input would lose siblings.
+    while (round<founders_rounds) {
+      if (clock_ns()>=finish_search) return limited("founder_window");
+      const unsigned end = event_count;
+      if (events[main].explored && side_parent(end, main)==end) break;
+      ++round;
+      family next{{main},1};
+      if (!events[main].explored) {
+        for (auto k : menu) {
+          if (clock_ns()>=finish_search) return limited("founder_window");
+          if (!grow(next, main, k, false, cancel)) return false;
+        }
+        events[main].explored = true;
+      }
+      for (unsigned i=0; i<side_paths; ++i) {
+        const auto side = side_parent(end, main);
+        if (side==end) break;
+        if (clock_ns()>=finish_search) return limited("founder_window");
+        if (!grow(next, side, producer::indexed, true, cancel)) return false;
+      }
+      if (!join_family(next, main, cancel)) return false;
+    }
+    if (clock_ns()>=finish_search || !events[main].explored || side_parent(event_count, main)!=event_count)
+      return limited("founder_limit");
+    return true;
   }
 
   bool plateau_stage(io::byte_sink diagnostics) noexcept {
@@ -343,11 +585,11 @@ struct optimizer {
     // fewer than 26 whole seconds remain, only the enrichment menu fits.
     const auto left = (finish_search-now)/second;
     const auto reserve = (left > 26 ? left-26 : 0) / 3;
-    const uint64_t cap = deep && !compact ? 100 : !small && opts.tbr_passes > 3 ? 32 : 25;
+    const uint64_t cap = opts.founders ? 720 : deep && !compact ? 100 : !small && opts.tbr_passes > 3 ? 32 : 25;
     p.seconds = left - (reserve > cap ? cap : reserve);
     if (opts.automatic_spr) {
       const auto seconds = p.seconds*3/4;
-      const uint64_t maximum = deep ? 840 : 480;
+      const uint64_t maximum = opts.founders ? 900 : deep ? 840 : 480;
       p.spr_seconds = seconds < 60 ? 60 : seconds > maximum ? maximum : seconds;
     }
     if (p.seconds < 26) {
@@ -362,6 +604,7 @@ struct optimizer {
     p.outcome = &plateau;
     p.clade_exchange = true;
     p.handoff = &handoff;
+    handoff.founders = opts.founders;
     if (opts.tbr_passes >= 2) handoff.allowance = opts.tbr_work/3;
     const int code = optimize_plateau(p, {}, diagnostics);
     if (handoff.work > tbr_work.limit)
@@ -539,7 +782,26 @@ struct optimizer {
         .field("opening",h.opening).field("proposed",h.proposed).field("checked",h.checked)
         .field("work",h.work).field("evaluations",h.evaluated).end();
     }
-    if (compact) {
+    if (opts.founders) {
+      j.key("founders").object().field("rounds", round).field("round_limit", founders_rounds)
+        .field("scouts", handoff.scout_donors).field("tied_scouts", handoff.tied_donors)
+        .field("stalled_scouts", handoff.stalled_donors).key("events").array();
+      for (unsigned i=0; i<event_count; ++i) {
+        const auto& e = events[i];
+        j.object().field("id", i).field("round", e.round).field("kind", e.kind)
+          .field("side", e.side).field("stop", e.stop).field("verified", e.verified)
+          .field("work", e.work).field("publication_work", e.publication).field("wall_ns", e.elapsed)
+          .field("quotes", e.quotes).field("products", e.products).field("portfolio_members", e.members)
+          .field("carrier", e.carrier).field("first_site", unsigned(e.first)).field("second_site", unsigned(e.second))
+          .key("parents").array();
+        for (unsigned p=0; p<e.parents.count; ++p) j.number(e.parents.ids[p]);
+        j.end();
+        if (e.verified) j.field("path", e.file).field("duplicate", e.duplicate)
+          .field("total", e.total).field("actual_UA", e.ua);
+        j.end();
+      }
+      j.end().end();
+    } else if (compact) {
       j.key("compact_exchange").object().field("stop", exchange.stop).field("verified", exchange.verified)
         .field("work", exchange.work).field("products", exchange.products);
       if (exchange.verified) j.field("total", exchange.total).field("actual_UA", exchange.ua);
@@ -575,7 +837,8 @@ int production_optimize(const production_optimize_options& options, plateau_outc
   optimizer run{options};
   if (!run.initialize() || (run.compact && !run.compact_exchange()) ||
       (!options.refine && !run.plateau_stage(diagnostics)) ||
-      (run.deep && !run.compact && run.plateau.checked && !run.compact_exchange(true)) ||
+      (options.founders ? !run.founders() :
+          (run.deep && !run.compact && run.plateau.checked && !run.compact_exchange(true))) ||
       !run.polish() || !run.publish()) {
     result = {.resource_stop=run.err.code == errc::resource_limit};
     return diagnostic(diagnostics, *run.err.message ? run.err.message : "no checked publication");

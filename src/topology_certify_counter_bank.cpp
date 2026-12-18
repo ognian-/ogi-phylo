@@ -35,7 +35,7 @@ struct reader {
     return (dst.size() < dst.capacity() || work.take(dst.size())) && dst.push(v, err);
   }
 
-  bool decode(wide_recipe& rows) noexcept {
+  bool decode(wide_recipe& rows, bool standalone) noexcept {
     uint64_t sites{}, columns{}, base{}, np{}, nc{};
     if (!tag("BANK1") || !number(sites) || !number(columns) || !number(base) ||
         !number(np) || !number(nc, '\n') || np < rows.primitives.size() || nc < rows.cuts.size() ||
@@ -49,7 +49,14 @@ struct reader {
         continue;
       }
       uint64_t kind{}, index{}, count{};
-      if (!tag("P") || !number(kind) || !number(index) || !number(count) || count > text.size() ||
+      if (!tag("P") || !number(kind) || !number(index)) return false;
+      const bool basic = standalone && kind <= unsigned(hybrid_kind::bridge);
+      if (!number(count, basic ? '\n' : ' ') || count > text.size()) return false;
+      if (basic) {
+        if (count || !add(rows.primitives, {hybrid_kind(kind), index, 0, 0})) return false;
+        continue;
+      }
+      if (
           (kind != unsigned(hybrid_kind::incidence) && kind != unsigned(hybrid_kind::shape) &&
            kind != unsigned(hybrid_kind::diversity) && kind != unsigned(hybrid_kind::connector) &&
            kind != unsigned(hybrid_kind::network) && kind != unsigned(hybrid_kind::cycle) &&
@@ -144,7 +151,7 @@ struct encoder {
 } // namespace
 
 bool resume_counter(const char* path, wide_recipe& rows, wide_job& job, topology_bound_meter& work,
-                    error& err) noexcept {
+                    error& err, bool standalone) noexcept {
   auto& input = job.imported;
   ogi::io::readonly_file_status s{};
   if (input.open_readonly(path, true) || input.inspect(s) || !s.regular || s.negative_size ||
@@ -153,7 +160,7 @@ bool resume_counter(const char* path, wide_recipe& rows, wide_job& job, topology
   if (!work.take(s.bytes * 2)) return false;
   const auto* data = reinterpret_cast<const char*>(input.view().data);
   reader read{{data, size_t(s.bytes)}, work, err};
-  if (!read.decode(rows)) {
+  if (!read.decode(rows, standalone)) {
     if (err.code != errc::none || work.stop != topology_bound_stop::none) return false;
     return fail(err, errc::malformed, read.offset, "invalid bank recipe");
   }

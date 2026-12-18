@@ -604,6 +604,70 @@ void describe_profile(io::json_writer& json, const topology_receipt_detail::camp
   json.end();
 }
 
+void describe_searches(io::json_writer& json, const topology_receipt_detail::campaign_report& m) noexcept {
+  if (m.requested_portfolios) {
+    const auto& p = m.portfolios;
+    json.key("portfolios").object()
+        .field("rounds", p.rounds)
+        .field("refits", p.refits)
+        .field("incidence_work", p.incidence_work)
+        .field("shape_work", p.shape_work)
+        .field("parents", p.parents)
+        .field("ingredients", p.ingredients)
+        .field("groups", p.groups)
+        .field("wide_groups", p.wide_groups)
+        .field("productive_groups", p.productive_groups)
+        .field("extensions", p.extensions)
+        .field("glues", p.glues)
+        .field("doubles", p.doubles)
+        .field("circuits", p.circuits)
+        .field("incidence_offered", p.incidence_offered)
+        .field("incidence_added", p.incidence_added)
+        .field("wide_added", p.wide_added)
+        .field("contrasts", p.contrasts)
+        .field("fractional_scans", p.fractional_scans)
+        .field("challenger_scans", p.challenger_scans)
+        .field("shape_offered", p.shape_offered)
+        .field("shape_added", p.shape_added)
+        .field("triples", p.triples)
+        .field("weighted", p.weighted)
+        .field("four", p.four)
+        .field("near", p.near)
+        .field("wide_paid", p.wide_paid)
+        .field("shape_paid", p.shape_paid)
+        .field("late_paid", p.late_paid)
+        .field("limited", p.limited)
+        .end();
+  }
+  const auto& e = m.experiments;
+  if (m.requested_operands) {
+    json.key("operands").object()
+        .field("parents", m.parents)
+        .field("mutations", m.mutations)
+        .field("near_kept", m.near_kept)
+        .field("survivor_wedges", m.survivor_wedges)
+        .field("integer_kept", m.integer_kept)
+        .field("edited_pairs", m.edited_pairs)
+        .field("challengers", e.challengers)
+        .field("neighbor_attempts", e.neighbor_attempts)
+        .field("neighbors", e.neighbors)
+        .field("repaired", e.repaired)
+        .field("neighborhood_work", e.neighborhood_work)
+        .end();
+  }
+  if (m.requested_strong) {
+    json.key("strong").object()
+        .field("candidates", e.candidates)
+        .field("trials", e.trials)
+        .field("trial_pivots", e.trial_pivots)
+        .field("trial_work", e.trial_work)
+        .field("trial_closed", e.trial_closed)
+        .field("retained_closed", e.retained_closed)
+        .field("changed_splits", e.changed_splits)
+        .end();
+  }
+}
+
 bool describe(byte_sink output, const certificate_result& r, bool producing) noexcept {
   io::json_writer json{output};
   const auto& a = r.verified;
@@ -864,6 +928,7 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
     describe_temporal(json, m.temporal);
     describe_profile(json, m);
     describe_activation(json, m.activation);
+    describe_searches(json, m);
     json.end();
   }
   return json.end().finish_line();
@@ -892,13 +957,20 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   const bool compose = c.composition != topology_receipt_detail::composition_policy::off;
   const bool selective = c.restore_set || c.restore != topology_receipt_detail::restore_policy::full;
   const bool activation = c.activation != topology_receipt_detail::activation_policy::off;
-  const bool advanced = activation || c.root_integral || c.prefix_set ||
+  const bool searches = c.portfolios || c.operands || c.strong;
+  const bool advanced = searches || activation || c.root_integral || c.prefix_set ||
                         selective || c.pilot_rounds || c.early_challenger || c.cache_leaves ||
                         c.branch_scale != 1 || trace || c.profile_basis;
   const bool controls = c.targeted || c.donor || c.attribute || bank || c.revalidate || compose ||
                         c.guards || advanced || options.branch_percent != UINT64_MAX;
   if (controls && (!options.improve || options.plan))
     return fail(err, errc::malformed, 0, "search controls require automatic discovery");
+  if (searches && (c.attribute || activation || schedule || c.donor))
+    return fail(err, errc::malformed, 0, "experimental searches require ordinary discovery without a donor or schedule");
+  if (c.portfolios && (c.operands || compose || c.targeted))
+    return fail(err, errc::malformed, 0, "--portfolios conflicts with --compose, --targeted and --operands");
+  if (c.strong && (!options.branch_percent || c.pilot_rounds))
+    return fail(err, errc::malformed, 0, "strong branching requires integer search");
   if (selective && !options.resume)
     return fail(err, errc::malformed, 0, "restore policy requires a certificate to resume");
   if (activation) {
@@ -986,6 +1058,9 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   r.discovery.details.paired_basis = staged.campaign.paired_basis;
   r.discovery.details.activation.mode = staged.campaign.activation;
   r.discovery.details.prefix = staged.campaign.prefix;
+  r.discovery.details.requested_portfolios = staged.campaign.portfolios;
+  r.discovery.details.requested_operands = staged.campaign.operands;
+  r.discovery.details.requested_strong = staged.campaign.strong;
   r.elapsed_ns = clock_ns() - budget.start;
   return create_file(
              files.result, [&](byte_sink sink) noexcept { return describe(sink, r, true); }, err) &&
@@ -1029,6 +1104,18 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
     }
     if (certify && key == "--portfolio" && !q.portfolio) {
       q.portfolio = true;
+      continue;
+    }
+    if (certify && key == "--portfolios" && !q.campaign.portfolios) {
+      q.campaign.portfolios = true;
+      continue;
+    }
+    if (certify && key == "--operands" && !q.campaign.operands) {
+      q.campaign.operands = true;
+      continue;
+    }
+    if (certify && key == "--strong" && !q.campaign.strong) {
+      q.campaign.strong = true;
       continue;
     }
     if (certify && key == "--revalidate" && !q.campaign.revalidate) {
@@ -1175,6 +1262,26 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
 }
 } // namespace
 
+bool open_refit_input(const char* root, topology_receipt_detail::verified_opening& out,
+                      bool& witness, bool& plan, memory_budget& memory,
+                      topology_bound_meter& work, error& err) noexcept {
+  layout files{};
+  certificate_options q{};
+  certificate_result r{};
+  q.out = root;
+  graph source{}, tree{};
+  if (!files.resolve(q, err) ||
+      !replay_graph(q.source, source, r.source_sha256, memory, work, err) ||
+      (q.witness && !replay_graph(q.witness, tree, r.witness_sha256, memory, work, err)) ||
+      !topology_receipt_detail::capture_opening(source, q.witness ? &tree : nullptr, q.proof,
+                                               memory, work, out, err) ||
+      !pins({reinterpret_cast<const char*>(out.receipt.data()), out.receipt.size()}, q, r, memory, work, err))
+    return false;
+  witness = q.witness != nullptr;
+  plan = q.plan != nullptr;
+  return true;
+}
+
 bool decode_certificate_graph(buffer<uint8_t>& raw, memory_budget& memory, topology_bound_meter& work,
                               error& err) noexcept {
   if (raw.size() < 2 || raw[0] != 0x1f || raw[1] != 0x8b)
@@ -1228,6 +1335,9 @@ bool certify_directory(const certificate_options& options, certificate_result& r
     options.prices->denominator = 0;
   const bool restart = options.restart_race || options.adaptive_restart || options.completion_restart;
   if ((restart || options.portfolio) &&
+      (options.campaign.portfolios || options.campaign.operands || options.campaign.strong))
+    return fail(err, errc::malformed, 0, "portfolios, operands and strong branching require a single search");
+  if ((restart || options.portfolio) &&
       (options.campaign.probe != topology_receipt_detail::probe_policy::off || options.campaign.profile_basis ||
        options.campaign.root_integral || options.campaign.prefix_set ||
        options.campaign.activation != topology_receipt_detail::activation_policy::off))
@@ -1279,11 +1389,15 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
                   "  [--basis-reuse measure|siblings|both|paired] [--prefix standard|large|compact]\n"
                   "  [--completion-restart restart|keep] [--root-integral]\n"
                   "  [--activation none|same|frozen|refit|integer]\n"
+                  "  [--portfolios | --operands] [--strong]\n"
                   "  [--work N] [--verify-work N] [--memory-mib N] [--seconds N]\n"
                   "Starter caps apply only to fresh automatic proofs. Reserve up to two thirds of time.\n"
                   "Branch share applies to remaining discovery time and work after a checked fit.\n"
                   "Resume with --donor to reprice another proof's supports. --targeted adds focused projections.\n"
                   "Fresh --portfolio runs three openings then continues the winner with an adaptive donor.\n"
+                  "--portfolios prices incidence and shared-topology projections in one automatic search.\n"
+                  "--operands expands complementary rows and neighborhoods of surviving assignments.\n"
+                  "--strong compares candidate splits by solving trial child relaxations.\n"
                   "--compose compares group unions with single-site growth. --guards prices compatible splits.\n"
                   "--revalidate rechecks prior leaf payments during compact branching.\n"
                   "--early-challenger tries one integer probe before guard pricing.\n"
@@ -1297,6 +1411,7 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
                   "[--witness PATH] [--plan PATH]\n"
                   "  [--verify-work N] [--memory-mib N] [--seconds N]\n"
                   "larch3 verify --solution DIR [--verify-work N] [--memory-mib N] [--seconds N]\n"
+                  "larch3 verify --joint DIR [--verify-work N] [--memory-mib N] [--seconds N]\n"
                   "Defaults are 24000000000 verify work, 1024 MiB and 60 seconds.\n";
     return output.write(usage) && output.flush() ? 0 : 2;
   }

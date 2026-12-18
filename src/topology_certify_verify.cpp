@@ -407,6 +407,7 @@ struct verification_run {
   error& err;
   topology_site_prices* prices{};
   wide_job* discovery{};
+  verified_opening* opening{};
 
   bool error_result() noexcept {
     if (err.code == errc::resource_limit && work.stop == topology_bound_stop::none) {
@@ -699,6 +700,16 @@ struct verification_run {
     if ((legacy.lower < expected.lower && !legacy.complete) || other_legacy_open)
       unresolved |= !result.lower_available || result.lower_bound < expected.lower;
     if (!complete(expected,unresolved)) return false;
+    if (opening && result.status == topology_receipt_status::verified && expected.have_lower &&
+        structural.complete && weighted.complete) {
+      opening->expected = expected;
+      opening->proof = static_cast<frame&&>(proof);
+      opening->columns = static_cast<buffer<topology_bound_column>&&>(columns);
+      opening->deviations = static_cast<buffer<topology_bound_deviation>&&>(deviations);
+      opening->structure = static_cast<topology_structure_bank&&>(structural.bank);
+      opening->weights = static_cast<topology_weighted_bank&&>(weighted.proof.bank);
+      opening->input = input;
+    }
     if (!discovery || result.status != topology_receipt_status::verified) return true;
     // A checked literal tree can guide the choice of two-site cores. Its
     // charges never enter the proof or constrain a new topology.
@@ -756,6 +767,18 @@ struct verification_run {
 };
 
 } // namespace
+
+bool topology_receipt_detail::capture_opening(const graph& source, const graph* witness, const char* path,
+                                             memory_budget& memory, topology_bound_meter& work,
+                                             verified_opening& out, error& err) noexcept {
+  topology_receipt_verification result{};
+  verification_run run{source, witness, nullptr, memory, work, result, err, nullptr, nullptr, &out};
+  out.input = {};
+  if (!run.finite_limits() || !load_bytes(path, out.receipt, work, err) ||
+      !run.verify({out.receipt.data(), out.receipt.size()}, {})) return false;
+  return (result.status == topology_receipt_status::verified && out.input.columns) ||
+         fail(err, errc::malformed, 0, "refit requires a fully verified receipt with structural and weighted premises");
+}
 
 bool topology_receipt_detail::discover_from_receipt(
     const graph& source, const graph* witness, const char* path, memory_budget& memory,

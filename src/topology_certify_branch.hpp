@@ -6,6 +6,34 @@
 namespace matsen::larch3::topology_receipt_detail {
 
 struct claim;
+struct counter_points;
+
+struct branch_experiment {
+  // Trials are LP solves, including unsuccessful attempts. Retained
+  // closures count only complete witnesses admitted to the traversal.
+  uint64_t candidates{}, trials{}, trial_pivots{}, trial_work{}, trial_closed{}, retained_closed{};
+  uint64_t changed_splits{}, challengers{}, neighbor_attempts{}, neighbors{}, repaired{}, neighborhood_work{};
+
+  void add(const branch_experiment& other) noexcept {
+    candidates += other.candidates;
+    trials += other.trials;
+    trial_pivots += other.trial_pivots;
+    trial_work += other.trial_work;
+    trial_closed += other.trial_closed;
+    retained_closed += other.retained_closed;
+    changed_splits += other.changed_splits;
+    challengers += other.challengers;
+    neighbor_attempts += other.neighbor_attempts;
+    neighbors += other.neighbors;
+    repaired += other.repaired;
+    neighborhood_work += other.neighborhood_work;
+  }
+};
+
+// Merge a fresh checked branch survivor with still viable assignments
+// and local repairs. An empty survivor requests only the latter two.
+bool expand_challengers(const hybrid_bank&, uint64_t target, counter_points&, buffer<uint32_t>& survivor,
+                        memory_budget&, topology_bound_meter&, branch_experiment&, error&) noexcept;
 
 // Numerical advice from the last surviving compact box. LP bound rows
 // follow the auxiliary penalty row. The compact wrapper owns this state.
@@ -105,6 +133,8 @@ struct branch_report : branch_profile {
   const hybrid_carry* seed{};
   bool seeded{};
   bool profile_basis{}, reuse_basis{}, reuse_growth{}, paired_basis{};
+  bool strong{};
+  branch_experiment experiments{};
   branch_basis* basis{};
   uint64_t nodes{}, leaves{}, pivots{}, lower{}, work{}, restored{}, depth{};
   bool proved{}, limited{}, survived{};

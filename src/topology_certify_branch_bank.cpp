@@ -486,6 +486,7 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
   const auto deadline = report.deadline_ns;
   const auto bytes = report.checkpoint_limit;
   const auto dictionary = report.prefix_compact, paired = report.paired_basis;
+  const bool strong = report.strong;
   const auto save = report.save_checkpoint;
   const auto cache_leaves = report.cache_leaves;
   const auto revalidate = report.revalidate || cache_leaves;
@@ -559,6 +560,7 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       next.profile_basis = profile;
       next.reuse_basis = sibling;
       next.paired_basis = paired;
+      next.strong = strong;
       next.prefix_compact = dictionary;
       next.reuse_growth = growth;
       next.basis = growth ? &basis : nullptr;
@@ -639,6 +641,7 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       next.checkpoint_write_work += report.checkpoint_write_work;
       next.repeated_leaves += report.repeated_leaves;
       next.merge_profiles(report);
+      next.experiments.add(report.experiments);
       if (report.depth > next.depth) next.depth = report.depth;
       report = static_cast<branch_report&&>(next);
       if (!ok || !report.survived) return ok;
@@ -721,6 +724,7 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
   report.profile_basis = profile;
   report.reuse_basis = sibling;
   report.paired_basis = paired;
+  report.strong = strong;
   report.prefix_compact = dictionary;
   report.reuse_growth = growth;
   report.basis = nullptr;

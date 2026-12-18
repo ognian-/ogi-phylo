@@ -113,6 +113,23 @@ completed search and 3 a bounded search with a checked witness. Neither
 proves global optimality. Inspect `RESULT.json` for the score, search stages
 and stop reason.
 
+To search for donors from one literal founder, run
+
+~~~sh
+build/larch3 optimize --founders --source tree.pb --out family
+~~~
+
+This mode reserves a longer SPR window and keeps distinct checked trees,
+including tied or stalled workers. Each round tries four repairs from
+the same frozen parent and up to two continuations from other parents.
+Named clades are recombined and the resulting literal is independently
+checked. The `founders` section in `RESULT.json` records lineage,
+producer, score, elapsed time and exchange outcomes. Defaults are 2,400
+seconds, up to 900 seconds for SPR, 16,384 MiB and zero TBR passes.
+Use `--seconds`, `--plateau-spr-seconds`, `--memory-mib` and
+`--tbr-passes` to change them. This path excludes `--refine` and
+`--donor`.
+
 ## Certify or replay a score
 
 ~~~sh
@@ -448,6 +465,82 @@ Only a completely verified proof can change the reported global interval.
 Probe history can add optional point and repair counters to a newer
 checkpoint format. Older checkpoints remain readable. A missing
 history starts these advisory counters at zero.
+
+### Reprice a saved bank or combine two partitions
+
+~~~sh
+build/larch3 refit --resume proof --out fixed
+build/larch3 verify --certificate fixed
+build/larch3 refit --resume fixed --donor other --mode transfer --out merged
+build/larch3 refit --resume fixed --donor other --mode joint --rounds 1 --out joint
+build/larch3 verify --joint joint --verify-work 120000000000 --seconds 1200
+~~~
+
+Each input directory must contain a complete certificate with structural
+and weighted premises, its source and any pinned witness. Use two ordinary
+certificates from separate searches on identical named observations and
+reference. Source trees may differ. All output directories must be new.
+
+* With one input, `refit` rebuilds the entire `discovery.bin` bank, including
+  dormant rows. Without a checkpoint it uses just the v5 or v6 proof recipes.
+  Explicit `--bank FILE` or `--donor-bank FILE` replaces the corresponding
+  checkpoint with a canonical BANK1 catalog. Every coefficient must match a
+  fresh reconstruction. Inputs with invalid checkpoints fail. Use `--cold`
+  to drop the initial basis and payment hints while keeping the rows.
+* `transfer` is the default with a donor. It translates matching structural
+  blocks by original sites and observed tip classes, checks weight and cut
+  dependencies and rebuilds all usable inequalities on the first input.
+  `shapes` restricts the additions to shape projections. Inspect the dropped
+  counts in `RESULT.json`. A single-bank output retains the original proof
+  if its lower bound is stronger. The bank is saved for continuation when
+  it fits the 64 MiB checkpoint limit. Check `saved_state` before resuming.
+* `joint` shares site capacity once and keeps the two sets of occurrence
+  variables independent. It requires positive payments from both banks.
+  The output contains two v5 receipts and a versioned `JOIN.txt`. Verify
+  the directory as a whole. Separate ceilings or independently certified
+  lower bounds cannot be added. The joint verifier checks every raw site
+  debit, counts the fixed floor once and rounds the total once. It accepts
+  two or more parts. The producer currently combines two at a time.
+* `--rounds N` requests up to N extra rounds of incidence and shape
+  separation. Each local search receives the shared site prices and its
+  own occurrence prices. Every round rebuilds the new rows and refits the
+  full bank. Reported active, dormant, awakened and basis counts describe
+  the first fit. `round_pivots` and `round_pricing_work` count further
+  fits. `new_paid` counts directly paid new primitives on the final slate.
+
+Defaults for `refit` are 240 billion work units, 120 billion verification
+units, 4,096 MiB and 1,200 seconds. Override them with `--work`,
+`--verify-work`, `--memory-mib` and `--seconds`. Exit 0 means the final
+proof replayed. A failed operation exits 2 and leaves no new proof
+directory. Numerical convergence is a diagnostic on this bank. Only
+the checked rational packing or the retained proof determines the bound.
+
+### Optional automatic searches
+
+~~~sh
+build/larch3 certify --resume proof --out wide --portfolios --branch-percent 0 \
+  --work 80000000000 --verify-work 120000000000 --memory-mib 4096 --seconds 1200
+build/larch3 certify --resume proof --out edited --operands --early-challenger \
+  --branch-bank compact --branch-percent 40 --work 48000000000 --seconds 1200
+~~~
+
+`--portfolios` explores overlapping incidence groups that earned payment
+directly or through cuts. A second generator searches for projections
+across distinct state contrasts. Both retain new rows across refits.
+`discovery.portfolios` distinguishes offers, admissions and later payments.
+The existing singular `--portfolio` runs a race between initial partitions.
+
+`--operands` extends or edits projections used in paid combinations,
+retains some nearly tight inequalities, and checks repairs around integer
+assignments. `--strong` spends part of an enabled branching budget on
+trial child solves. A trial can influence the split, but only checked
+child proofs can close a branch. Inspect `discovery.operands` and
+`discovery.strong` for work and outcomes.
+
+Use these controls with one automatic search. They exclude explicit
+plans, restart races, activation, scheduled probes and donors.
+`--portfolios` also excludes `--operands`, targeted search and composition.
+Existing policies are unchanged when these options are omitted.
 
 ## Workspace and input preparation
 

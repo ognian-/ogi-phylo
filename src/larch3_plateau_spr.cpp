@@ -38,7 +38,7 @@ uint32_t worker_width(uint32_t requested,uint64_t memory) noexcept {
 }
 
 struct topology_profile {
-  buffer<uint64_t> partitions{};
+  buffer<uint64_t> partitions{},clades{};
   uint64_t identity{},full_identity{},raw_work{};
 };
 
@@ -46,7 +46,7 @@ struct topology_profile {
 // keys are a scheduling fingerprint; whole-tree verification and merge check
 // actual named observations and never use these keys as evidence.
 bool topology(const graph& tree,uint64_t total,uint64_t ua,memory_budget& memory,
-              topology_profile& out,error& err,bool donor=false) noexcept {
+              topology_profile& out,error& err,bool donor=false,bool founders=false) noexcept {
   struct row {uint64_t parent{},into{},cover{},partition{},identity{},children{};};
   buffer<row> nodes{memory,true};buffer<uint64_t> partitions{memory};
   if(!tree.finalized||!tree.nodes.size()||tree.edges.size()!=tree.nodes.size()-1||
@@ -101,31 +101,50 @@ bool topology(const graph& tree,uint64_t total,uint64_t ua,memory_budget& memory
   if(donor){
     // Keep neutral resolutions distinct for clade exchange. The contracted
     // partition distance still controls steering. Neither key proves equality.
-    for(size_t i=0;i<nodes.size();++i)nodes[i].children=nodes[i].partition=0;
+    if(founders){
+      out.clades=buffer<uint64_t>{memory};
+      if(!out.clades.reserve(size_t(tree.nodes.size()),err))return false;
+    }
+    for(size_t i=0;i<nodes.size();++i){
+      nodes[i].children=nodes[i].partition=0;
+      if(tree.nodes[i].kind!=node_kind::leaf)nodes[i].cover=0;
+    }
     for(uint64_t index=tree.topological.size();index;--index){
       const auto id=tree.topological[index-1];auto& row=nodes[size_t(id)];
       const auto& node=tree.nodes[id];
       row.identity=node.kind==node_kind::leaf?row.cover:mix(row.partition^mix(row.children));
+      // Raw named clades include neutral resolutions hidden by the
+      // contracted steering profile. Use these only for donor selection.
+      if(founders&&row.children>1&&!out.clades.push(row.cover,err))return false;
       if(id!=tree.root){
         const auto parent=tree.edges[tree.incoming[node.incoming_begin]].parent;
         auto& next=nodes[size_t(parent)];++next.children;next.partition+=row.identity;
+        if(founders)next.cover^=row.cover;
       }
     }
     out.full_identity=nodes[size_t(tree.root)].identity;
     out.raw_work=2*nodes.size();
+    if(founders){
+      (void)ogi::fallible_sort_u64(out.clades.data(),out.clades.size(),
+        [](void*,uint64_t a,uint64_t b,int& order) noexcept {order=a<b?-1:a>b?1:0;return true;},nullptr);
+      out.raw_work+=out.clades.size();
+    }
   }
   return true;
 }
 
-uint64_t distance(const topology_profile& a,const topology_profile& b) noexcept {
+uint64_t difference(const buffer<uint64_t>& a,const buffer<uint64_t>& b) noexcept {
   size_t i{},j{},shared{};
-  while(i<a.partitions.size()&&j<b.partitions.size()){
-    const auto x=a.partitions[i],y=b.partitions[j];
+  while(i<a.size()&&j<b.size()){
+    const auto x=a[i],y=b[j];
     if(x==y){++i;++j;++shared;}
     else if(x<y)++i;
     else ++j;
   }
-  return a.partitions.size()+b.partitions.size()-2*shared;
+  return a.size()+b.size()-2*shared;
+}
+uint64_t distance(const topology_profile& a,const topology_profile& b) noexcept {
+  return difference(a.partitions,b.partitions);
 }
 
 struct artifact {
@@ -135,6 +154,7 @@ struct artifact {
   topology_profile profile{};
   uint64_t total{},ua{},uses{},ordinal{},bytes{};
   bool published{},ready{},retained{},queued{};
+  bool scout{},tied{},stalled{};
   void clear() noexcept {
     if(published)(void)ogi::io::remove_child(directory,filename);
     *this=artifact{};
@@ -180,7 +200,7 @@ struct worker_job {
   ogi::stop_source stop{};
   ogi::thread thread{};
   bool done{},checked{},invalid_receipt{},donor{};
-  bool lead{};
+  bool lead{},founders{};
   uint64_t patience{};
   error problem{};
   radius_spr_optimizer_report report{};
@@ -235,7 +255,7 @@ struct worker_job {
       return;
     }
     const auto* value=private_workspace.graph_view(output_handle,problem);
-    if(!value||!topology(*value,receipt.score,receipt.ua_score,profile_memory,profile,problem,donor)){
+    if(!value||!topology(*value,receipt.score,receipt.ua_score,profile_memory,profile,problem,donor,founders)){
       invalid_receipt=problem.code==errc::invalid_graph;
       return;
     }
@@ -286,7 +306,7 @@ class spr_controller {
     for(size_t i=0;i<artifact_count;++i){
       const auto& candidate=artifacts_.entries[i];
       if(active(i)||!candidate.ready)continue;
-      if(!candidate.retained)return i;
+      if(!candidate.retained&&!candidate.scout)return i;
       if(worst==no_slot||candidate.total>artifacts_.entries[worst].total||
          (candidate.total==artifacts_.entries[worst].total&&candidate.ordinal<artifacts_.entries[worst].ordinal))worst=i;
     }
@@ -316,7 +336,8 @@ class spr_controller {
     size_t slot{};
     if(!configure_slot(slot,err))return false;
     auto& tree=artifacts_.entries[slot];tree.total=anchor.total;tree.ua=anchor.ua;
-    while(!topology(*graph,tree.total,tree.ua,cache_,tree.profile,err,options_.donor_paths!=nullptr)){
+    while(!topology(*graph,tree.total,tree.ua,cache_,tree.profile,err,options_.donor_paths!=nullptr,
+                    options_.founders)){
       if(!release_profile(err)){tree.clear();return false;}
     }
     report_.donor_work+=tree.profile.raw_work;
@@ -413,10 +434,11 @@ class spr_controller {
     if(!configure_slot(job.slot,err))return false;
     job.input=&artifacts_.entries[lanes_[lane].current];job.output=&artifacts_.entries[job.slot];
     job.donor=options_.donor_paths!=nullptr;
+    job.founders=options_.founders;
     job.lead=lead;
     // Let a successful chain of neutral escapes continue, but return the
     // remaining lease to the owner after a run of unproductive descents.
-    if(options_.leader_path)job.patience=lead?12:3;
+    if(options_.leader_path)job.patience=lead?(options_.founders?24:12):3;
     job.memory=memory;job.seed=seed;job.radius=radius;job.scan_ns=lease-tail;
     job.started_ns=clock_ns();job.deadline_ns=job.started_ns+lease;
     job.width=job.requested_width=width;job.input_generation=owner_.generation();
@@ -552,16 +574,24 @@ class spr_controller {
         output.profile.full_identity=job.profile.full_identity;
         report_.donor_work+=job.profile.raw_work;
         output.profile.partitions=buffer<uint64_t>{cache_};
+        output.profile.clades=buffer<uint64_t>{cache_};
         // The representative cache may retire a passive seed when active
         // lanes or the latest exact witness need the space.
-        while(!output.profile.partitions.resize(job.profile.partitions.size(),err)){
+        while(!output.profile.partitions.resize(job.profile.partitions.size(),err)||
+              !output.profile.clades.resize(job.profile.clades.size(),err)){
           if(!release_profile(err)){output.clear();result=false;break;}
         }
         if(!result)continue;
         if(job.profile.partitions.size())
           ogi::span<uint64_t>{output.profile.partitions.data(),output.profile.partitions.size()}.copy_from(
             ogi::span<const uint64_t>{job.profile.partitions.data(),job.profile.partitions.size()});
+        if(job.profile.clades.size())
+          ogi::span<uint64_t>{output.profile.clades.data(),output.profile.clades.size()}.copy_from(
+            ogi::span<const uint64_t>{job.profile.clades.data(),job.profile.clades.size()});
         const bool improved=native.score<job.input->total;
+        output.scout=options_.founders&&!job.lead;
+        output.tied=output.scout&&!improved;
+        output.stalled=output.scout&&stalled;
         output.ready=true;
         lanes_[i].current=job.slot;lanes_[i].radius=smaller(max_radius,larger(lanes_[i].radius,native.effective_radius));
         if(best_worker_==no_slot||output.total<artifacts_.entries[best_worker_].total)best_worker_=job.slot;
@@ -593,7 +623,8 @@ class spr_controller {
     lanes_[0].current=anchor_;
     const auto available=lease_available(margin(1));
     const auto fraction=options_.deep||(options_.leader_path&&available>=90*second)?84u:60u;
-    const auto lead=smaller((options_.deep?728u:428u)*second,available/100*fraction);
+    const auto lead=options_.founders&&options_.deep?available/100*fraction:
+        smaller((options_.deep?728u:428u)*second,available/100*fraction);
     if(lead>=4*second){
       worker_job jobs[max_lanes];
       if(!issue(jobs[0],0,first_radius,lead_seed,lead,worker_memory,
@@ -716,7 +747,7 @@ class spr_controller {
         report_.donor_open=true;return true;
       }
       const auto* graph=workspace_.graph_view(current.handle,err);
-      if(!graph||!topology(*graph,current.total,current.ua,memory,handoff,err,true))return false;
+      if(!graph||!topology(*graph,current.total,current.ua,memory,handoff,err,true,options_.founders))return false;
       report_.donor_work+=handoff.raw_work;
       reference=&handoff;
     }
@@ -725,16 +756,30 @@ class spr_controller {
       for(size_t i=0;i<artifact_count;++i){
         const auto& candidate=artifacts_.entries[i];
         if(skip[i]||!candidate.ready||!candidate.published||
-           (candidate.total>exact&&candidate.total-exact>4))continue;
+           (candidate.total>exact&&candidate.total-exact>(candidate.scout?16u:4u)))continue;
         if(candidate.profile.full_identity==reference->full_identity){skip[i]=true;continue;}
-        const auto charge=1+reference->partitions.size()+candidate.profile.partitions.size();
+        const auto charge=1+reference->partitions.size()+candidate.profile.partitions.size()+
+            reference->clades.size()+candidate.profile.clades.size();
         if(charge>max_distance_work-work||options_.cancellation.stop_requested()||
            !remaining(options_.handoff_deadline_ns)){
           report_.donor_open=true;return true;
         }
         work+=charge;report_.donor_work+=charge;
-        const auto d=distance(*reference,candidate.profile);
+        const auto d=distance(*reference,candidate.profile)+difference(reference->clades,candidate.profile.clades);
         nearest[i]=n?smaller(nearest[i],d):d;
+        // Keep one close parent, then prioritize complementary coverage
+        // among the checked scouts, including tied or stalled workers.
+        if(options_.founders&&pick!=no_slot){
+          const auto& old=artifacts_.entries[pick];
+          if(candidate.scout!=old.scout){
+            if(candidate.scout)pick=i;
+            continue;
+          }
+          if(n&&nearest[i]!=nearest[pick]){
+            if(nearest[i]>nearest[pick])pick=i;
+            continue;
+          }
+        }
         if(pick==no_slot||candidate.total<artifacts_.entries[pick].total||
            (candidate.total==artifacts_.entries[pick].total&&nearest[i]>nearest[pick]))pick=i;
       }
@@ -752,11 +797,17 @@ class spr_controller {
          file.publish_no_replace())
         return fail(err,errc::io,n,"could not preserve SPR exchange donor");
       ++report_.donor_count;report_.donor_bytes+=candidate.bytes;
+      report_.scout_donors+=candidate.scout;
+      report_.tied_donors+=candidate.tied;
+      report_.stalled_donors+=candidate.stalled;
       if(options_.ledger){
         ogi::io::json_writer record{options_.ledger};
         record.object().field("event","spr-donor").field("path",path)
           .field("TOTAL",candidate.total).field("actual_UA",candidate.ua)
-          .field("nearest_partitions",nearest[pick]).field("bytes",candidate.bytes).end();
+          .field("nearest_partitions",nearest[pick]).field("bytes",candidate.bytes);
+        if(options_.founders)record.field("scout",candidate.scout).field("tied",candidate.tied)
+          .field("stalled",candidate.stalled).field("raw_clades",candidate.profile.clades.size());
+        record.end();
         if(!record.finish_line(false))return fail(err,errc::io,n,"could not write SPR donor ledger");
       }
       reference=&candidate.profile;

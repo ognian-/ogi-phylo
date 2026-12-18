@@ -43,12 +43,14 @@ struct hybrid_repack {
 // unscaled masses precede integer repair and confer no arithmetic credit.
 // In converge_warm mode price only the warm support until no improving
 // variable remains there. Both phases share the same pivot limit.
+// Complete pricing starts from slack or a named basis, breaks ties at
+// installation and tracks full steepest-edge weights through each pivot.
 bool repack_hybrid(const hybrid_bank&, memory_budget&, topology_bound_meter&, hybrid_repack&, error&,
                    topology_weight_slate_view warm = {}, size_t pivot_limit = 4096,
                    buffer<double>* raw = nullptr, bool converge_warm = false,
                    const buffer<hybrid_basis_index>* binding = nullptr,
                    hybrid_carry* carry = nullptr, size_t primitives = 0, bool use_devex = false,
-                   const buffer<hybrid_basis_index>* pins = nullptr) noexcept;
+                   const buffer<hybrid_basis_index>* pins = nullptr, bool complete_pricing = false) noexcept;
 
 // On the same simplex basis, optimize a different objective after imposing
 // a fractional score target. These extra numerical solves never supply

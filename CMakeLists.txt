@@ -357,6 +357,7 @@ target_sources(ogi_larch3 PRIVATE src/larch3_score_histogram.cpp)
     src/topology_certify_recover.cpp
     src/topology_certify_wedge.cpp
     src/topology_certify_transfer.cpp
+    src/topology_certify_portfolios.cpp
     src/topology_certify_compose.cpp
     src/topology_certify_guards.cpp
     src/topology_certify_attribution.cpp

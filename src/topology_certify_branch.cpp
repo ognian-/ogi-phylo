@@ -1,5 +1,6 @@
 #include "topology_certify_branch.hpp"
 #include "topology_certify_branch_basis.hpp"
+#include "topology_certify_challengers.hpp"
 #include "topology_certify_bank_pin.hpp"
 #include "topology_certify_repack.hpp"
 #include "topology_certify_verify_internal.hpp"
@@ -103,6 +104,7 @@ struct decision {
   uint64_t cut;
   hybrid_range previous;
   bool right;
+  size_t first{}, left_count{}, right_count{};
 };
 
 // A private checkpoint is just a prefix of the preorder traversal. A
@@ -434,31 +436,26 @@ struct boxes {
   bool sibling{}, projected{};
   hybrid_carry previous{memory};
 
-  branch_depth& depth() noexcept {
-    const auto d = path.size();
+  branch_depth& depth(size_t extra = 0) noexcept {
+    const auto d = path.size() + extra;
     return report.profile[d < 4 ? d : d < 8 ? 4 : d < 16 ? 5 : d < 32 ? 6 : 7];
   }
 
   // The LP gains bound rows only at the end. Store only active pages,
   // retaining capacity for the last partially filled page. Charge both
   // initialization and copy before touching the payload.
-  bool snapshot() noexcept {
+  bool copy_basis(hybrid_carry& dst, topology_bound_meter& meter) noexcept {
     constexpr auto page = hybrid_carry::page_rows;
-    const auto d = path.size(), i = d % slots;
-    if (!work.take()) return false;
-    pending[i] = SIZE_MAX;
-    parents[i] = hybrid_carry{memory};
-    hybrid_carry dst{memory};
     const auto p = carry.active.size(), stride = carry.stride;
     if (!p || p > stride || stride > hybrid_carry::max_active || carry.owner != &lp) return true;
     const auto rows = ((p + page - 1) / page) * page;
     const auto bytes = (rows < stride ? rows : stride) * stride * sizeof(double) +
                        p * sizeof(hybrid_basis_index);
     const auto cost = p * (2 + stride + p);
-    if (cost > (work.limit - work.used) / 8 || bytes > (memory.limit() - memory.current()) / 8)
+    if (cost > (meter.limit - meter.used) / 8 || bytes > (memory.limit() - memory.current()) / 8)
       return true;
     error ignored{};
-    if (!work.take(2 * p)) return false;
+    if (!meter.take(2 * p)) return false;
     if (!dst.active.resize(p, ignored)) return true;
     __builtin_memcpy(dst.active.data(), carry.active.data(), p * sizeof(hybrid_basis_index));
     for (size_t j = 0; j < p; j += page) {
@@ -468,7 +465,7 @@ struct boxes {
       if (from.size() != n * stride) return true;
       auto& to = dst.inverse[j / page];
       to = buffer<double>{memory, true};
-      if (!work.take(n * (stride + p))) return false;
+      if (!meter.take(n * (stride + p))) return false;
       if (!to.reserve(capacity * stride, ignored) || !to.resize(n * stride, ignored)) return true;
       for (size_t k = 0; k < n; ++k)
         __builtin_memcpy(to.data() + k * stride, from.data() + k * stride, p * sizeof(double));
@@ -479,6 +476,17 @@ struct boxes {
     dst.rows = carry.rows;
     dst.primitives = carry.primitives;
     dst.stride = stride;
+    return true;
+  }
+
+  bool snapshot() noexcept {
+    const auto d = path.size(), i = d % slots;
+    if (!work.take()) return false;
+    pending[i] = SIZE_MAX;
+    parents[i] = hybrid_carry{memory};
+    hybrid_carry dst{memory};
+    if (!copy_basis(dst, work)) return false;
+    if (!dst.owner) return true;
     parents[i] = static_cast<hybrid_carry&&>(dst);
     pending[i] = d;
     ++report.sibling_snapshots;
@@ -900,6 +908,189 @@ struct boxes {
     return true;
   }
 
+  struct child_trial {
+    buffer<hybrid_multiplier> witness;
+    double charge{};
+    bool complete{};
+    explicit child_trial(memory_budget& m) noexcept : witness{m, true} {}
+  };
+  struct split_trial {
+    child_trial left, right;
+    explicit split_trial(memory_budget& m) noexcept : left{m}, right{m} {}
+    unsigned closed() const noexcept {
+      return unsigned(!left.witness.empty()) + unsigned(!right.witness.empty());
+    }
+    double score() const noexcept {
+      // Maximize the weaker measured bound, then prefer progress on
+      // the left child which comes first in the preorder checkpoint.
+      const double lo = left.charge < right.charge ? left.charge : right.charge;
+      return lo + 0.05 * left.charge;
+    }
+  };
+  split_trial chosen{memory};
+  buffer<hybrid_multiplier> retained{memory, true};
+
+  bool trial(child_trial& out, size_t j, hybrid_range range, size_t cap) noexcept {
+    auto& exp = report.experiments;
+    const auto left = work.limit - work.used;
+    if (left < 128) return true;
+    topology_bound_meter local{left / 8};
+    local.cancellation = work.cancellation;
+    local.deadline_ns = work.deadline_ns;
+    hybrid_carry copy{memory};
+    hybrid_repack fit{memory};
+    buffer<double> raw{memory, true};
+    error reason{};
+    const auto old = box[j];
+    const bool ready = copy_basis(copy, local) && copy.owner;
+    if (ready) {
+      if (!bounds(j, range)) {
+        work.used += local.used;
+        return false;
+      }
+      ++report.nodes;
+      ++exp.trials;
+      const bool solved = repack_hybrid(lp, memory, local, fit, reason, {}, cap, &raw, true,
+                                        nullptr, &copy, bank.rows.size(), true, &copy.active);
+      report.pivots += fit.pivots;
+      exp.trial_pivots += fit.pivots;
+      report.restored += copy.restores;
+      if (report.profile_basis) {
+        auto& stats = depth(1);
+        ++stats.solves;
+        stats.pivots += fit.pivots;
+        stats.restored += copy.restores;
+        stats.cold += !copy.restores;
+        stats.changes += fit.pivots != 0;
+      }
+      if (solved && payments(raw, out.witness, local, reason)) {
+        // The extra penalty site's minimum payment is common to both
+        // children. Its LP value is useful only for split selection.
+        if (fit.available && fit.packing.denominator)
+          out.charge = double(fit.packing.numerator) / double(fit.packing.denominator) -
+                       double(penalty * budget);
+        out.complete = true;
+        if (!out.witness.empty()) {
+          ++report.leaf_checks;
+          const auto start = local.used;
+          const bool valid = exclude_hybrid_box(bank, out.witness.data(), out.witness.size(),
+                                                denominator, box, budget, memory, local, reason);
+          report.leaf_check_work += local.used - start;
+          if (valid) {
+            ++exp.trial_closed;
+            out.charge = double(budget + 1);
+          } else {
+            out.witness.clear();
+            out.complete = local.stop == topology_bound_stop::none &&
+                           (reason.code == errc::malformed || reason.code == errc::overflow);
+          }
+        }
+      }
+    }
+    work.used += local.used;
+    return (!ready || bounds(j, old)) && work.take(0);
+  }
+
+  bool strong_split(const hybrid_repack& fit, size_t& column, uint64_t& cut) noexcept {
+    auto& exp = report.experiments;
+    const auto start = work.used;
+    const auto original = column;
+    if (!fit.converged || !carry.owner || exp.trial_work >= report.work_limit / 3 ||
+        bank.columns > (work.limit - start) / 32 ||
+        report.nodes_limit - report.nodes < 4 || report.pivot_limit - report.pivots < 4) return true;
+    // Include the ordinary choice. Challenge it with at most two other
+    // fractional columns, preferring sites over occurrence variables.
+    size_t cols[]{column, SIZE_MAX, SIZE_MAX};
+    uint64_t cuts[]{cut, 0, 0};
+    double scores[]{0, 1e-8, 1e-8};
+    if (!work.take(3 * bank.columns)) return false;
+    for (size_t j = 0; j < bank.columns; ++j) {
+      const auto x = fit.dual[mapped(j)];
+      if (j == column || !(x > box[j].low && x < box[j].high)) continue;
+      const auto floor = uint64_t(x);
+      const auto fraction = x - double(floor);
+      const auto score = (fraction < .5 ? fraction : 1 - fraction) * (j < bank.sites ? 2 : 1);
+      if (score <= scores[2]) continue;
+      const auto pos = score > scores[1] ? 1 : 2;
+      if (pos == 1) {
+        scores[2] = scores[1];
+        cols[2] = cols[1];
+        cuts[2] = cuts[1];
+      }
+      scores[pos] = score;
+      cols[pos] = j;
+      cuts[pos] = floor;
+    }
+    bool have{};
+    for (unsigned i = 0; i < 3 && cols[i] != SIZE_MAX; ++i) {
+      if (report.nodes_limit - report.nodes < 4 || report.pivot_limit - report.pivots < 4 ||
+          exp.trial_work + (work.used - start) >= report.work_limit / 3) break;
+      const auto cap = (report.pivot_limit - report.pivots - 2) / 2;
+      const auto pivots = cap < 128 ? cap : 128;
+      const auto j = cols[i], k = cuts[i];
+      split_trial test{memory};
+      ++exp.candidates;
+      if (!trial(test.left, j, {box[j].low, k}, pivots) ||
+          (test.left.complete && !trial(test.right, j, {k + 1, box[j].high}, pivots))) return false;
+      if (!test.left.complete || !test.right.complete) break;
+      if (!have || test.closed() > chosen.closed() ||
+          (test.closed() == chosen.closed() && test.score() > chosen.score() + 1e-8)) {
+        have = true;
+        column = j;
+        cut = k;
+        chosen = static_cast<split_trial&&>(test);
+        if (chosen.closed() == 2) break;
+      }
+    }
+    exp.changed_splits += column != original;
+    return true;
+  }
+
+  // Keep the selected children's original multipliers on the live path,
+  // including pending right siblings. Discarding this optional buffer
+  // always leaves a normal two-child split in the traversal.
+  bool deposit(decision& step) noexcept {
+    step.first = retained.size();
+    const auto n = chosen.left.witness.size(), m = chosen.right.witness.size();
+    if (!n && !m) return true;
+    const auto need = step.first + n + m;
+    if (need <= (8U << 20) / sizeof(hybrid_multiplier)) {
+      const auto cost = n + m + (need > retained.capacity() ? step.first : 0);
+      if (cost < (work.limit - work.used) / 8) {
+        if (!work.take(cost)) return false;
+        error ignored{};
+        if (retained.reserve(need, ignored)) {
+          for (auto v : chosen.left.witness) if (!retained.push(v, err)) return false;
+          for (auto v : chosen.right.witness) if (!retained.push(v, err)) return false;
+          step.left_count = n;
+          step.right_count = m;
+        }
+      }
+    }
+    chosen = split_trial{memory};
+    return true;
+  }
+
+  bool read_trial(bool& closed) noexcept {
+    if (path.empty()) return true;
+    const auto& step = path[path.size() - 1];
+    const auto count = step.right ? step.right_count : step.left_count;
+    if (!count) return true;
+    const auto first = step.first + (step.right ? step.left_count : 0);
+    if (!work.take(count)) return false;
+    terms.clear();
+    for (size_t i = 0; i < count; ++i)
+      if (!terms.push(retained[first + i], err)) return false;
+    // No LP claim or inherited box can close a child. Recheck using
+    // its actual path and append all terms for independent receipt replay.
+    if (!exclude(closed)) return false;
+    if (closed) {
+      ++report.experiments.retained_closed;
+      ++report.leaves;
+    }
+    return true;
+  }
+
   bool solve(bool& closed, size_t& j, uint64_t& cut) noexcept {
     if (report.nodes >= report.nodes_limit || report.pivots >= report.pivot_limit) {
       report.limited = true;
@@ -971,6 +1162,12 @@ struct boxes {
         return true;
       }
       if (j != SIZE_MAX && !rank(fit, j, cut)) return false;
+      if (j != SIZE_MAX && report.strong) {
+        const auto before = work.used;
+        const bool ok = strong_split(fit, j, cut);
+        report.experiments.trial_work += work.used - before;
+        if (!ok) return false;
+      }
       // A saved split may defer both children to a later call.
       if (j == SIZE_MAX || (!saved.saving && report.nodes_limit - report.nodes < 2)) report.limited = true;
     }
@@ -994,7 +1191,8 @@ struct boxes {
       if (!replay(closed, j, cut)) return false;
       const auto fresh = !closed && j == SIZE_MAX;
       if (report.profile_basis && !fresh) ++depth().replayed;
-      if (fresh && !solve(closed, j, cut)) return false;
+      if (fresh && report.strong && !read_trial(closed)) return false;
+      if (fresh && !closed && !solve(closed, j, cut)) return false;
       if (report.survived || report.limited) return true;
       if (!closed) {
         if (!plan.nodes.push({j, cut}, err) || !remember(fresh)) return false;
@@ -1005,7 +1203,9 @@ struct boxes {
           report.sibling_work += work.used - before;
           if (!ok) return false;
         }
-        if (!path.push({j, cut, box[j], false}, err) || !bounds(j, {box[j].low, cut}))
+        decision next{j, cut, box[j], false};
+        if (report.strong && !deposit(next)) return false;
+        if (!path.push(next, err) || !bounds(j, {box[j].low, cut}))
           return false;
         continue;
       }
@@ -1017,14 +1217,19 @@ struct boxes {
           if (!bounds(step.column, {step.cut + 1, step.previous.high})) return false;
           const auto d = path.size() - 1, i = d % slots;
           if (report.reuse_basis && pending[i] == d) {
-            if (report.paired_basis) previous = static_cast<hybrid_carry&&>(carry);
-            carry = static_cast<hybrid_carry&&>(parents[i]);
+            if (step.right_count) {
+              parents[i] = hybrid_carry{memory};
+            } else {
+              if (report.paired_basis) previous = static_cast<hybrid_carry&&>(carry);
+              carry = static_cast<hybrid_carry&&>(parents[i]);
+              sibling = true;
+            }
             pending[i] = SIZE_MAX;
-            sibling = true;
           }
           break;
         }
         if (!bounds(step.column, step.previous)) return false;
+        if (report.strong && !retained.resize(step.first, err)) return false;
         path.pop();
       }
       if (path.empty()) {
@@ -1076,6 +1281,46 @@ bool compact_branch_checkpoint(const buffer<uint8_t>& bytes) noexcept {
   return tagged(bytes, history::compact_bank);
 }
 
+bool expand_challengers(const hybrid_bank& bank, uint64_t target, counter_points& points,
+                        buffer<uint32_t>& survivor, memory_budget& memory, topology_bound_meter& work,
+                        branch_experiment& stats, error& err) noexcept {
+  if (!work.take(0)) return false;
+  if (target < bank.base || target - bank.base > 10000000 ||
+      (!survivor.empty() && survivor.size() != bank.columns))
+    return fail(err, errc::malformed, target, "invalid challenger extent or target");
+  if (survivor.empty() && (!points.full || !points.count)) return true;
+  const auto left = (work.limit - work.used) / 8;
+  topology_bound_meter local{left < 200'000'000 ? left : 200'000'000};
+  local.deadline_ns = work.deadline_ns;
+  local.cancellation = work.cancellation;
+  branch_experiment attempt{};
+  challenger_detail::neighborhood query{bank, target - bank.base, memory, local, attempt};
+  const bool complete = query.search(points, survivor);
+  work.used += local.used;
+  stats.neighborhood_work += local.used;
+  stats.neighbor_attempts += attempt.neighbor_attempts;
+  if (!work.take(0)) return false;
+  if (query.invalid_primary)
+    return fail(err, errc::malformed, target, "branch challenger did not survive the full bank");
+  if (query.pool.count && (complete || !survivor.empty() || !points.viable)) {
+    points = static_cast<counter_points&&>(query.pool);
+    stats.neighbors += attempt.neighbors;
+    stats.repaired += attempt.repaired;
+    survivor.clear();
+  } else if (!survivor.empty()) {
+    // The branch controller already checked this full-bank point.
+    // Failure of optional exploration cannot suppress its admission.
+    points = counter_points{memory};
+    points.full = true;
+    points.count = points.viable = 1;
+    points.sites = bank.sites;
+    points.stride = bank.columns;
+    points.coordinates = static_cast<buffer<uint32_t>&&>(survivor);
+  }
+  stats.challengers += __builtin_popcountll(points.viable);
+  return true;
+}
+
 bool branch_boxes(const hybrid_bank& bank, topology_weight_slate_view warm, uint64_t target,
                   memory_budget& memory, topology_bound_meter& work, split_plan& plan, branch_report& report,
                   error& err, size_t primitives) noexcept {
@@ -1093,6 +1338,7 @@ bool branch_boxes(const hybrid_bank& bank, topology_weight_slate_view warm, uint
   fresh.profile_basis = report.profile_basis || report.reuse_basis || report.reuse_growth || report.paired_basis;
   fresh.reuse_basis = report.reuse_basis || report.paired_basis;
   fresh.paired_basis = report.paired_basis;
+  fresh.strong = report.strong;
   fresh.reuse_growth = report.reuse_growth;
   auto* growth = report.reuse_growth ? report.basis : nullptr;
   fresh.cache_leaves = report.cache_leaves;

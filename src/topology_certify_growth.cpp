@@ -331,6 +331,117 @@ bool canonical_projection_classes(topology_bound_input input, memory_budget& mem
   return true;
 }
 
+bool mutate_operands(topology_bound_input input, const double* prices, const uint32_t* target,
+                     const wide_recipe& parents, uint64_t pass, size_t limit, memory_budget& memory,
+                     topology_bound_meter& work, wide_recipe& candidates, uint64_t& mutations,
+                     error& err) noexcept {
+  if (!input.columns || !input.sites || input.sites > SIZE_MAX / 2 || !input.leaves ||
+      input.leaves >= SIZE_MAX || !prices || &parents == &candidates)
+    return fail(err, errc::malformed, input.sites, "invalid mutation domain");
+  if (!limit || parents.primitives.empty()) return true;
+  const auto tips = size_t(input.leaves) + 1;
+  buffer<size_t> classes{memory, true};
+  grow g{input, prices, work, candidates, err, buffer<pattern>{memory, true},
+         buffer<size_t>{memory, true}, buffer<size_t>{memory, true},
+         buffer<uint8_t>{memory, true}, buffer<cell>{memory, true}};
+  if (!work.take(input.sites) || !classes.resize(input.sites, err) ||
+      !g.collect(true, classes.data()) || !work.take(tips) || !g.membership.resize(tips, err) ||
+      !work.take(tips) || !g.states.resize(tips, err) || !work.take(tips) ||
+      !g.cells.resize(tips, err)) return false;
+
+  // Try the intact parent, then up to three different one-site deletions.
+  // A full sweep of parents precedes each new deletion position.
+  for (size_t trial = 0; trial < 4; ++trial) {
+    size_t ordinal{};
+    for (const auto& parent : parents.primitives) {
+      if (!work.take()) return false;
+      if (!is_projection(parent.kind) || parent.count < 2 || parent.count > max_width ||
+          parent.first > parents.labels.size() || parent.count > parents.labels.size() - parent.first)
+        return fail(err, errc::malformed, parent.first, "invalid mutation parent");
+      const auto salt = mix(++ordinal ^ mix(pass));
+      if ((!trial && parent.count == max_width) || trial > parent.count) continue;
+      const auto drop = trial ? (salt % parent.count + trial - 1) % parent.count : parent.count;
+      const bool guided = target && ((ordinal + trial + pass) % 2);
+      if (!work.take(tips) || !work.take(parent.count)) return false;
+      for (auto& i : g.membership) i = 0;
+      g.count = 1;
+      g.cells[0].size = tips;
+      uint64_t sites[max_width]{}, omitted{};
+      size_t width{}, floor{};
+      double price{}, challenge{};
+      for (size_t i = 0; i < parent.count; ++i) {
+        const auto label = parents.labels[parent.first + i];
+        const auto j = label.block;
+        if (!j || j > input.sites || label.tip != 1 ||
+            (i && j <= parents.labels[parent.first + i - 1].block))
+          return fail(err, errc::malformed, j, "invalid mutation site");
+        if (i == drop) {
+          omitted = j;
+          continue;
+        }
+        // A representative has the same partition on the reference and
+        // every named tip. Keep the actual physical cost and site label.
+        if (const auto id = classes[j - 1]) {
+          const auto& p = g.patterns[id - 1];
+          if (!g.split(p)) return false;
+          floor += p.states - 1;
+        }
+        sites[width++] = j;
+        if (prices[j - 1] > 0) price += prices[j - 1];
+        if (target) challenge += target[j - 1];
+      }
+
+      const auto start = width;
+      while (width < max_width && g.count < tips) {
+        const pattern* winner{};
+        double best{};
+        for (const auto& p : g.patterns) {
+          size_t more{};
+          if (!g.gain(p, more)) return false;
+          ++mutations;
+          if (!more || (width == start && p.site + 1 == omitted)) continue;
+          const auto cost = guided ? 0.75 * target[p.site] + 0.25 * p.excess : p.excess;
+          const auto draw = mix(salt ^ mix(trial * max_width + width) ^ mix(p.site));
+          const auto value = double(more) - (p.states - 1) - cost + double(draw >> 32) / 8589934592.0;
+          if (!winner || value > best) {
+            winner = &p;
+            best = value;
+          }
+        }
+        if (!winner) break;
+        if (!g.split(*winner) || !work.take(width + 1)) return false;
+        const auto next = winner->site + 1;
+        size_t pos = width++;
+        while (pos && sites[pos - 1] > next) {
+          sites[pos] = sites[pos - 1];
+          --pos;
+        }
+        sites[pos] = next;
+        price += winner->excess;
+        if (target) challenge += target[winner->site];
+        floor += winner->states - 1;
+
+        // Do not stop on a losing edit. Recompute the full contact and
+        // metric debit at the edit and at progressively longer supports.
+        if (width != start + 1 && width % 8 && g.count < tips && width < g.patterns.size()) continue;
+        topology_counted_block computed{memory};
+        uint64_t metric{};
+        if (!count_topology_block(input, sites, width, memory, work, computed, err) ||
+            !topology_structure_detail::metric_floor(computed, width, memory, work, metric, err))
+          return false;
+        const auto lower = metric > computed.lower ? metric : computed.lower;
+        if (lower <= floor) continue;
+        const auto debit = lower - floor;
+        if (price > double(debit) + 1.01 && (!target || challenge > double(debit))) continue;
+        const auto kind = lower > computed.rows.size() - 1 ? hybrid_kind::connector : hybrid_kind::diversity;
+        if (!g.issue(sites, width, debit, kind)) return false;
+        if (candidates.primitives.size() >= limit) return true;
+      }
+    }
+  }
+  return true;
+}
+
 namespace {
 // A compact v5 receipt encodes paid all-terminal projections as kind=w.
 // Build a temporary search view so that reopening the receipt can propose

@@ -1111,7 +1111,8 @@ void search_open_owner(workspace& space,plateau_owner& owner,output_state& outpu
     .pin_threads=placement.pinned,.deep=deep,.ledger=output.ledger_sink(),
     .unadmitted_witness_path=spr_fallback,.cancellation=cancel,
     .donor_paths=options.clade_exchange?donor_paths:nullptr,
-    .leader_path=options.handoff?leader:nullptr};
+    .leader_path=options.handoff?leader:nullptr,
+    .founders=options.handoff&&options.handoff->founders};
   result.stop="spr_chart_incomplete";
   if(skip_spr)result.spr.reason=options.spr_seconds?"startup_budget":"direct_handoff";
   const bool spr_okay=skip_spr||run_plateau_spr(space,owner,spr_policy,result.spr,err);
@@ -1127,6 +1128,9 @@ void search_open_owner(workspace& space,plateau_owner& owner,output_state& outpu
     h->leader_stalls=result.spr.leader_stalls;
     h->scout_stalls=result.spr.scout_stalls;
     h->flat_waves=result.spr.flat_waves;
+    h->scout_donors=result.spr.scout_donors;
+    h->tied_donors=result.spr.tied_donors;
+    h->stalled_donors=result.spr.stalled_donors;
   }
   if(result.spr.unadmitted_published&&
      !output.remember(spr_fallback,result.spr.best_worker_total,result.spr.best_worker_ua,err))return;

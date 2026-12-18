@@ -101,7 +101,7 @@ cmp "$src/LICENSE.research" "$prefix/share/larch3/LICENSE.research"
 cmp "$src/README.md" "$prefix/share/doc/Larch3/README.md"
 if [[ -n $(find "$prefix" -iname '*.py*' -print -quit) ]]; then die 'unexpected Python payload'; fi
 "$bin" --help > "$work/help.txt"
-for command in optimize certify verify solve; do
+for command in optimize certify verify refit solve; do
     "$bin" "$command" --help > "$work/$command-help.txt"
     [[ -s $work/$command-help.txt ]] || die "empty $command help"
 done

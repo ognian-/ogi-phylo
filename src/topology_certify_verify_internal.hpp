@@ -350,6 +350,24 @@ struct weighted_check {
   explicit weighted_check(memory_budget& m) noexcept : proof{m} {}
 };
 
+// A refit owns every byte backing the parsed frame and observation views.
+// The verifier moves these buffers out only after a complete replay.
+struct verified_opening {
+  buffer<uint8_t> receipt;
+  frame proof;
+  claim expected{};
+  buffer<topology_bound_column> columns;
+  buffer<topology_bound_deviation> deviations;
+  topology_structure_bank structure;
+  topology_weighted_bank weights;
+  topology_bound_input input{};
+  explicit verified_opening(memory_budget& m) noexcept
+      : receipt{m, true}, proof{m}, columns{m, true}, deviations{m, true}, structure{m}, weights{m} {}
+};
+
+bool capture_opening(const graph&, const graph*, const char*, memory_budget&, topology_bound_meter&,
+                     verified_opening&, error&) noexcept;
+
 struct legacy_scope {
   buffer<uint64_t> required;
   uint64_t lower{}, target{};

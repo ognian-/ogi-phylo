@@ -58,4 +58,12 @@ bool exchange_growth(topology_bound_input, const double* prices, size_t columns,
                      uint64_t pass, uint64_t limit, memory_budget&, topology_bound_meter&, wide_recipe&,
                      growth_report&, error&, size_t probe_limit = 0,
                      regrowth_options regrow = {}) noexcept;
+
+// Extend or substitute one site in each checked projection, then keep
+// refining the partition even across a losing edit. The optional target
+// has one excess per original site. Its prices affect nomination only.
+bool mutate_operands(topology_bound_input, const double* prices, const uint32_t* target,
+                     const wide_recipe& parents, uint64_t pass, size_t limit, memory_budget&,
+                     topology_bound_meter&, wide_recipe& candidates, uint64_t& mutations,
+                     error&) noexcept;
 } // namespace matsen::larch3::topology_receipt_detail

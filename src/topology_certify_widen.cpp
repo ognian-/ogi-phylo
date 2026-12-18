@@ -89,6 +89,8 @@ struct separator {
   buffer<uint64_t> matrix{memory, true};
   buffer<circuit> deps{memory, true};
   size_t lanes{};
+  bool portfolio{};
+  size_t dormant{};
 
   bool prepare(size_t columns) noexcept {
     if (!input.columns || !input.sites || input.leaves >= (SIZE_MAX - 1) / 2 || !bank.available)
@@ -341,14 +343,17 @@ struct separator {
       }
     }
     const auto first = out.labels.size();
+    const bool retain = portfolio && !one && lanes >= 3 && dormant < cap.emissions / 5 &&
+                        sum >= double(debit) - epsilon && sum <= double(debit) + .125;
     if (!work.take(vars.size())) return false;
     for (auto& v : vars) {
       if (!v.selected) continue;
       v.selected = false;
-      if (sum < double(debit) - epsilon && !out.labels.push(v.label, err)) return false;
+      if ((retain || sum < double(debit) - epsilon) && !out.labels.push(v.label, err)) return false;
     }
     if (out.labels.size() == first) return true;
     if (!out.rows.push({hybrid_kind::incidence, debit, first, out.labels.size() - first}, err)) return false;
+    dormant += retain;
     if (out.rows.size() == cap.emissions) out.truncated = true;
     return true;
   }
@@ -484,7 +489,10 @@ struct separator {
     bool fresh{};
     if (!remember(g, fresh)) return false;
     if (!fresh) return true;
+    const auto before = out.rows.size();
     if (!observations(g) || (order.size() >= 4 && (!eliminate() || !offers()))) return false;
+    out.productive_groups += before != out.rows.size();
+    out.wide_groups += g.count >= 8;
     ++family;
     ++out.groups;
     if (out.widest < g.count) out.widest = g.count;
@@ -776,6 +784,156 @@ struct separator {
     }
     return true;
   }
+
+  static group support(const widen_parent& parent) noexcept {
+    group g{parent.count};
+    for (size_t j = 0; j < g.count; ++j) g.blocks[j] = parent.blocks[j];
+    return g;
+  }
+
+  bool enqueue(widen_frontier& queue, const group& g) noexcept {
+    auto& parents = queue.parents;
+    auto& index = queue.index;
+    if (parents.size() >= index.size() / 2) {
+      if (index.size() > SIZE_MAX / 2)
+        return fail(err, errc::overflow, parents.size(), "widening frontier overflow");
+      const auto n = index.empty() ? 32 : 2 * index.size();
+      if (!work.take(n)) return false;
+      buffer<size_t> next{memory, true};
+      if (!next.resize(n, err)) return false;
+      for (size_t i = 0; i < parents.size(); ++i) {
+        if (!work.take(1 + parents[i].count)) return false;
+        size_t k = support(parents[i]).hash() % n;
+        while (next[k]) {
+          if (!work.take()) return false;
+          k = (k + 1) % n;
+        }
+        next[k] = i + 1;
+      }
+      index = static_cast<buffer<size_t>&&>(next);
+    }
+    auto k = g.hash() % index.size();
+    while (index[k]) {
+      if (!work.take(1 + max_width)) return false;
+      auto& p = parents[index[k] - 1];
+      if (support(p).same(g)) {
+        p.seen = queue.generation;
+        return true;
+      }
+      k = (k + 1) % index.size();
+    }
+    widen_parent p{g.count};
+    for (size_t j = 0; j < g.count; ++j) p.blocks[j] = g.blocks[j];
+    p.seen = queue.generation;
+    if (!work.take(g.count + 1) || !parents.push(p, err)) return false;
+    index[k] = parents.size();
+    return true;
+  }
+
+  // Carry an independent position in the one-block, high-degree pair and
+  // overlapping-parent menus. A temporary loss of payment slows a parent
+  // without resetting its position. Revisit old supports under new prices.
+  bool lineage(widen_frontier& queue, const hybrid_primitive* seeds, size_t count,
+               const hybrid_label* src, size_t labels_count) noexcept {
+    if (priority.size() < 2) return true;
+    portfolio = true;
+    ++queue.generation;
+    size_t widest{};
+    for (size_t i = 0; i < count; ++i) {
+      const auto& p = seeds[i];
+      if (!work.take()) return false;
+      if (p.kind != hybrid_kind::incidence) continue;
+      if (p.first > labels_count || p.count > labels_count - p.first)
+        return fail(err, errc::malformed, i, "short incidence parent");
+      group g{};
+      bool fits = true;
+      for (size_t j = 0; j < p.count; ++j) {
+        const auto& v = src[p.first + j];
+        if (!work.take(1 + g.count)) return false;
+        if (v.block >= priority.size() || v.tip >= tips)
+          return fail(err, errc::malformed, i, "foreign incidence parent");
+        fits &= g.add(v.block, max_width);
+      }
+      if (!fits) continue;
+      if (g.count < 2) return fail(err, errc::malformed, i, "short incidence parent");
+      if (g.count > widest) widest = g.count;
+      if (!enqueue(queue, g)) return false;
+    }
+    // A resumed selection may already have outgrown the opening widths.
+    // Use payment, including paid cut operands, as the evidence to skip
+    // stages. Neither the checkpoint age alone nor an unpaid row suffices.
+    if (queue.generation == 1 && queue.bootstrap)
+      queue.initial_stage = widest >= 10 ? 4 : widest > 6 ? 2 : 0;
+    const auto stage = queue.initial_stage + queue.generation;
+    const auto limit = stage == 1 ? 4u : stage == 2 ? 6u : stage < 5 || widest < 6 ? 10u : 16u;
+    if (cap.width > limit) cap.width = limit;
+    if (cap.width > priority.size()) cap.width = priority.size();
+    if (queue.parents.empty()) return stratified(nullptr, 0, nullptr, 0);
+    const auto count_parents = queue.parents.size();
+    const auto top = priority.size() < 25 ? priority.size() : size_t{25};
+    const auto attempts = cap.groups > UINT64_MAX / 8 ? UINT64_MAX : 8 * cap.groups;
+    const auto cap_group = cap.groups;
+    const auto cap_emit = cap.emissions;
+    // Reserve room for new rank pairs and a small set of connected jumps
+    // even if all active parents have reached the current width.
+    cap.groups -= cap.groups / 8;
+    cap.emissions -= cap.emissions / 8;
+    for (uint64_t turn = 0; turn < attempts && !out.truncated; ++turn) {
+      if (!work.take(1 + max_width)) return false;
+      auto& p = queue.parents[queue.cursor];
+      if (++queue.cursor == count_parents) queue.cursor = 0;
+      if (p.count > cap.width || (p.seen < queue.generation && (turn / count_parents) % 4)) continue;
+      const auto core = support(p);
+      if (turn < count_parents && !examine(core, out.seeds)) return false;
+      if (out.truncated || p.count == cap.width) continue;
+      auto g = core;
+      for (size_t j = 0; j < priority.size(); ++j) {
+        if (!work.take(1 + g.count)) return false;
+        const auto id = priority[p.single];
+        if (++p.single == priority.size()) p.single = 0;
+        if (g.has(id)) continue;
+        g.add(id, cap.width);
+        if (!examine(g, out.extensions)) return false;
+        break;
+      }
+      if (out.truncated) break;
+      const auto probes = count_parents < 16 ? count_parents : size_t{16};
+      for (size_t j = 0; j < probes; ++j) {
+        const auto& q = queue.parents[p.partner];
+        if (++p.partner == count_parents) p.partner = 0;
+        if (!work.take(1 + max_width * q.count)) return false;
+        if (q.count >= cap.width || &p == &q) continue;
+        g = core;
+        bool shared{}, fits = true;
+        for (size_t k = 0; k < q.count; ++k) {
+          shared |= g.has(q.blocks[k]);
+          fits &= g.add(q.blocks[k], cap.width);
+        }
+        if (!fits || !shared || g.count == core.count || g.count == q.count) continue;
+        if (!examine(g, out.glues)) return false;
+        break;
+      }
+      if (out.truncated || core.count + 2 > cap.width) continue;
+      // Enumerate the triangular prefix of high-conflict additions.
+      for (size_t j = 0; j < top; ++j) {
+        if (!work.take(1 + top + 2 * core.count)) return false;
+        size_t a = p.pair, b = 1;
+        if (++p.pair == top * (top - 1) / 2) p.pair = 0;
+        while (a >= b) a -= b++;
+        if (core.has(priority[a]) || core.has(priority[b])) continue;
+        g = core;
+        g.add(priority[a], cap.width);
+        g.add(priority[b], cap.width);
+        if (!examine(g, out.doubles)) return false;
+        break;
+      }
+    }
+    cap.groups = cap_group;
+    cap.emissions = cap_emit;
+    out.truncated = out.groups >= cap.groups || out.rows.size() >= cap.emissions;
+    if (!out.truncated && cap.width >= 8 && !broad_groups(cap.width, groups.size())) return false;
+    return out.truncated || pairs();
+  }
 };
 
 } // namespace
@@ -784,7 +942,7 @@ bool discover_widen(topology_bound_input input, const topology_structure_bank& s
                     const double* prices, size_t columns, const hybrid_primitive* seeds, size_t seed_count,
                     const hybrid_label* labels, size_t label_count, widen_limits limits,
                     memory_budget& memory, topology_bound_meter& work, widen_batch& out,
-                    error& err) noexcept {
+                    error& err, widen_frontier* frontier) noexcept {
   // The caller can seed a round from the previous contents of out. Never
   // invalidate those seed pointers before reading the whole batch.
   struct reset_on_failure {
@@ -803,7 +961,19 @@ bool discover_widen(topology_bound_input input, const topology_structure_bank& s
   else {
     separator s{input, structure, prices, limits, memory, work, built, err};
     if (!s.prepare(columns)) return false;
-    if (limits.stratified) {
+    if (frontier) {
+      if (!s.lineage(*frontier, seeds, seed_count, labels, label_count)) {
+        // The frontier runs under a private discovery lease. Only complete
+        // recipes may cross its boundary. All other errors remain fatal.
+        if (work.stop != topology_bound_stop::work_limit || err.code != errc::none || built.rows.empty())
+          return false;
+        const auto& last = built.rows[built.rows.size() - 1];
+        if (!built.labels.resize(last.first + last.count, err)) return false;
+        built.truncated = true;
+        work.stop = topology_bound_stop::none;
+        if (!work.take(0)) return false;
+      }
+    } else if (limits.stratified) {
       if (!s.stratified(seeds, seed_count, labels, label_count)) return false;
     } else {
       for (size_t i = 0; i < seed_count && !built.truncated; ++i)

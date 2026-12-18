@@ -53,6 +53,7 @@ struct simplex {
   uint64_t tail{};
   bool allocation_failed{};
   double goal{};
+  bool complete_pricing{};
 
   bool index() noexcept {
     if (!bank.sites || bank.sites > bank.columns)
@@ -200,6 +201,7 @@ struct simplex {
     bool reference{};
   };
   buffer<approximation> devex{memory, true};
+  buffer<double> projected{memory, true}, adjoint{memory, true};
 
   bool reset_devex() noexcept {
     const auto n = rows.size() + constraints.size();
@@ -210,9 +212,97 @@ struct simplex {
     return true;
   }
 
+  // The initial all-slack basis is the identity. Track 1 + ||B^-1 A_j||^2
+  // for every nonbasic decision, including through named installation.
+  // An unsuccessful install must discard the partial norms too.
+  bool start_edges() noexcept {
+    const auto n = constraints.size();
+    if (!work.take(rows.size() + 3 * n) || !devex.resize(rows.size() + n, err) ||
+        !projected.resize(n, err) || !adjoint.resize(n, err) ||
+        !work.take(rows.size() + cells.size() + 2 * n)) return false;
+    for (size_t j = 0; j < rows.size(); ++j) {
+      const auto& row = rows[j];
+      double squared = 1;
+      for (size_t k = 0; k < row.count; ++k) {
+        const auto v = cells[row.first + k].value;
+        squared += v * v;
+      }
+      devex[j].squared = squared;
+    }
+    for (size_t i = 0; i < n; ++i) {
+      devex[rows.size() + i].squared = 1;
+      projected[i] = 0;
+    }
+    return true;
+  }
+
+  // For entering direction u, compute w=B^-T u before modifying the
+  // inverse. With P the active slots and I the remaining slacks,
+  // w_I=u_I and w_P=Z^T (u_P - B_IP^T u_I). Accumulate in slot order.
+  bool prepare_edges(double& norm) noexcept {
+    const auto p = active.size();
+    if (!step(constraints.size() + 3 * p) ||
+        !step(rows.size() + 2 * cells.size() + 2 * (p + 1))) return false;
+    norm = 1;
+    for (size_t i = 0; i < constraints.size(); ++i) {
+      const auto& c = constraints[i];
+      norm += c.direction * c.direction;
+      adjoint[i] = c.position == SIZE_MAX ? c.direction : 0;
+    }
+    for (size_t t = 0; t < p; ++t) projected[t] = 0;
+    for (size_t r = 0; r < p; ++r) {
+      const auto& c = constraints[active[r]];
+      double w = c.direction;
+      if (c.basic < rows.size()) {
+        const auto& row = rows[c.basic];
+        if (!step(row.count)) return false;
+        for (size_t k = 0; k < row.count; ++k) {
+          const auto& a = cells[row.first + k];
+          if (constraints[a.index].position == SIZE_MAX)
+            w -= a.value * constraints[a.index].direction;
+        }
+      }
+      if (!w) continue;
+      if (!step(p)) return false;
+      const auto* z = line(r);
+      for (size_t t = 0; t < p; ++t) projected[t] += w * z[t];
+    }
+    for (size_t t = 0; t < p; ++t) {
+      adjoint[active[t]] = projected[t];
+      projected[t] = 0;
+    }
+    return __builtin_isfinite(norm);
+  }
+
+  // For normalized pivot row z and a nonbasic column a, the change in
+  // squared edge length is (z a)^2 (1+u^T u) - 2 (z a) (w^T a).
+  void update_edges(double norm, const constraint& out, const double* z) noexcept {
+    for (auto i : active) projected[i] = z[constraints[i].position];
+    const auto adjust = [&](size_t j, double delta, double dot) noexcept {
+      auto& squared = devex[j].squared;
+      const auto next = squared + delta * (norm * delta - 2 * dot);
+      squared = next > 1 ? next : 1;
+    };
+    for (size_t j = 0; j < rows.size(); ++j) {
+      const auto& row = rows[j];
+      if (row.basic != SIZE_MAX) continue;
+      double delta{}, dot{};
+      for (size_t k = 0; k < row.count; ++k) {
+        const auto& a = cells[row.first + k];
+        delta += projected[a.index] * a.value;
+        dot += adjoint[a.index] * a.value;
+      }
+      adjust(j, delta, dot);
+    }
+    for (auto i : active)
+      if (!constraints[i].slack_basic) adjust(rows.size() + i, projected[i], adjoint[i]);
+    devex[out.basic].squared = norm / (out.direction * out.direction);
+  }
+
   // Reserve the entire sparse update before any inverse mutation. Once
   // pivoting begins, a soft work stop must leave the *next* basis whole.
   bool prepare_devex(size_t enter, double& norm) noexcept {
+    if (!projected.empty()) return prepare_edges(norm);
     if (!step(constraints.size() + rows.size() + cells.size() + active.size() + 1)) return false;
     norm = devex[enter].reference;
     for (const auto& c : constraints) {
@@ -229,6 +319,7 @@ struct simplex {
   // With u the normalized leaving row, approximate the transformed
   // reference norm by max(previous, entering norm * (u A_j)^2).
   void update_devex(double norm, const constraint& out, const double* z) noexcept {
+    if (!projected.empty()) return update_edges(norm, out, z);
     for (size_t j = 0; j < rows.size(); ++j) {
       const auto& row = rows[j];
       if (row.basic != SIZE_MAX) continue;
@@ -328,6 +419,8 @@ struct simplex {
 
   bool pivot(size_t enter, double gain, bool installing = false) noexcept {
     if (!direction(enter) || !step(constraints.size())) return false;
+    const bool stabilize = complete_pricing && !installing;
+    const double threshold = stabilize ? 1e-9 : 1e-8;
     size_t leave = SIZE_MAX;
     double theta{};
     for (size_t i = 0; i < constraints.size(); ++i) {
@@ -338,14 +431,31 @@ struct simplex {
           leave = i;
         continue;
       }
-      if (c.direction <= 1e-8) continue;
-      const double ratio = c.value / c.direction;
+      if (c.direction <= threshold) continue;
+      const double ratio = stabilize ? (c.value + 1e-11) / c.direction : c.value / c.direction;
       if (leave == SIZE_MAX || ratio < theta) {
         theta = ratio;
         leave = i;
       }
     }
     if (leave == SIZE_MAX || !__builtin_isfinite(theta)) return false;
+    if (stabilize) {
+      // Harris' two-pass ratio test. On a near tie, prefer a larger
+      // pivot within the relaxed step, then take its actual step.
+      // Long runs on zero-budget occurrences can otherwise amplify
+      // roundoff in the inverse. Skip updates from numerical zeros.
+      if (!step(constraints.size())) return false;
+      double largest{};
+      for (size_t i = 0; i < constraints.size(); ++i) {
+        auto& c = constraints[i];
+        if (__builtin_fabs(c.direction) < 1e-12) c.direction = 0;
+        if (c.direction > largest && c.direction > threshold && c.value <= theta * c.direction) {
+          largest = c.direction;
+          leave = i;
+        }
+      }
+      theta = constraints[leave].value / constraints[leave].direction;
+    }
     auto& out = constraints[leave];
     const auto p = active.size();
     const bool grow = out.position == SIZE_MAX;
@@ -640,10 +750,20 @@ struct simplex {
       carry->work += work.used - start;
       if (!ready) return false;
     }
+    if (complete_pricing && !start_edges()) return false;
     if (binding && warm && binding->size() >= warm &&
-        binding->size() <= stride && binding->size() <= pivot_limit &&
-        !install(result, *binding) && !reset_basis()) return false;
-    if (use_devex) {
+        binding->size() <= stride && binding->size() <= pivot_limit && !install(result, *binding)) {
+      if (!reset_basis() || (complete_pricing && !start_edges())) return false;
+    }
+    if (complete_pricing && result.restarted) {
+      // Hundreds of installed zero basics can otherwise cycle for many
+      // thousands of pivots. Perturb *basic* values, keeping this starting
+      // dictionary feasible. readback() still uses the original budgets.
+      if (!work.take(constraints.size())) return false;
+      for (size_t i = 0; i < constraints.size(); ++i)
+        constraints[i].value += 1e-8 * (1 + double(mix(i + 1) & 0xfffff) / 1048576);
+    }
+    if (use_devex && !complete_pricing) {
       if (!work.take(rows.size() + constraints.size()) || !devex.resize(rows.size() + constraints.size(), err))
         return false;
       if (!reset_devex()) {
@@ -938,14 +1058,17 @@ bool repack_hybrid(const hybrid_bank& bank, memory_budget& memory, topology_boun
                    hybrid_repack& result, error& err, topology_weight_slate_view warm, size_t pivot_limit,
                    buffer<double>* raw, bool converge_warm, const buffer<hybrid_basis_index>* binding,
                    hybrid_carry* carry, size_t primitives, bool use_devex,
-                   const buffer<hybrid_basis_index>* pins) noexcept {
+                   const buffer<hybrid_basis_index>* pins, bool complete_pricing) noexcept {
   if (raw) raw->clear();
   // The caller may warm-start in place. Keep that storage alive while
   // clearing publication on every failure, even a failed warm replay.
   auto prior = static_cast<hybrid_repack&&>(result);
   result = hybrid_repack{memory};
+  if (complete_pricing && carry && carry->owner)
+    return fail(err, errc::malformed, 0, "complete pricing requires an empty output basis");
   hybrid_repack out{memory};
   simplex lp{bank, memory, work, err};
+  lp.complete_pricing = complete_pricing;
   if (!initial(lp, out, warm, pivot_limit, converge_warm, false, nullptr, binding, carry, primitives,
                use_devex, pins)) {
     // Completed pivots still consume the branch allowance on a hard

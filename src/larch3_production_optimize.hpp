@@ -15,6 +15,8 @@ struct production_optimize_options {
   // Use three quarters of the search window, subject to clock reserves.
   // Clear this to treat base.spr_seconds as the requested cap.
   bool automatic_spr{true};
+  // Produce and recombine independent repair trajectories from one TREE.
+  bool founders{};
 };
 
 // Requires a fresh output directory. Checked results (0 completed, 3 bounded)

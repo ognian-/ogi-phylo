@@ -7,6 +7,9 @@ namespace matsen::larch3::topology_receipt_detail {
 struct complement_report {
   // survivor_hits counts distinct viable full assignments hit this pass.
   uint64_t operands{}, pairs{}, triples{}, cycles_kept{}, triples_kept{}, survivor_hits{};
+  // Counts in the optional long-operand search. Mutations count candidate
+  // insertions. near_kept counts new projections without a root violation.
+  uint64_t parents{}, mutations{}, near_kept{}, survivor_wedges{}, integer_kept{}, edited_pairs{};
 };
 
 // Price observed pairs and triples against fractional site prices and any
@@ -17,6 +20,7 @@ struct complement_report {
 // Failure leaves both recipe lengths unchanged. The caller shifts cut picks.
 bool separate_complements(topology_bound_input, const topology_weighted_bank&, const hybrid_repack&,
                           const counter_points&, wide_recipe&, uint64_t pass, size_t limit,
-                          complement_report&, memory_budget&, topology_bound_meter&, error&) noexcept;
+                          complement_report&, memory_budget&, topology_bound_meter&, error&,
+                          bool interacting = false) noexcept;
 
 } // namespace matsen::larch3::topology_receipt_detail
