@@ -28,6 +28,11 @@ bool compact_branch_bank(const hybrid_bank&, const wide_recipe&, size_t weights,
 
 struct branch_bank_report {
   uint64_t rows{}, neighbors{}, dependencies{}, violated{}, repairs{}, work{}, recalled{};
+  // Count a closure once on first solve or external replay. A duplicate
+  // is a successful replay from a private repair prefix, not an inferred
+  // equivalence between boxes solved independently. repair_leaves counts
+  // all leaves offered for such replay, including those never reached.
+  uint64_t distinct_leaves{}, duplicate_leaves{}, duplicate_work{}, repair_leaves{};
 };
 
 // Use branch_report's leases across extraction, search, full-matrix

@@ -10,6 +10,19 @@ namespace matsen::larch3::topology_receipt_detail {
 
 struct claim;
 
+// Private to one compact repair sequence. Only branch search may
+// populate this from its own completed checks. No import or export.
+class branch_leaf_cache {
+  friend struct branch_leaf_session;
+  buffer<uint8_t> checked;
+  buffer<uint64_t> costs;
+  const bool repairs_only;
+
+ public:
+  explicit branch_leaf_cache(memory_budget& m, bool repairs = false) noexcept
+      : checked{m, true}, costs{m, true}, repairs_only{repairs} {}
+};
+
 // Search limits apply across the whole tree, including tentative leaves.
 // A candidate still requires independent topology receipt verification.
 struct branch_report {
@@ -43,6 +56,13 @@ struct branch_report {
   const size_t* revalidation_rows{};
   size_t revalidation_count{};
   uint64_t revalidated_leaves{}, discarded_leaves{};
+  // Borrowed for this call only. A hit saves the integer arithmetic.
+  // Every split and multiplier is still decoded and emitted.
+  bool cache_leaves{};
+  branch_leaf_cache* leaf_cache{};
+  uint64_t leaf_checks{}, leaf_check_work{}, cached_leaves{}, cached_work{}, skipped_work{};
+  // Decode, exclusion and plan insertion for accepted replay leaves.
+  uint64_t replayed_leaf_work{};
   // Completed records encoded this attempt. Advanced excludes replay.
   // A byte-cap refusal implies truncation, other resource limits can
   // truncate too. The writer never exceeds 8 MiB even with a larger cap.

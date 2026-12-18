@@ -406,6 +406,69 @@ void revalidation() {
     CHECK(plan.terms[i].row == map[original.terms[i].row]);
     CHECK(plan.terms[i].multiplier == original.terms[i].multiplier);
   }
+  // Stop one leaf short and repair with interleaved rows. A cold cache
+  // must check even genuine bytes. Only the live producer can hit.
+  branch_leaf_cache live{memory}, cold{memory};
+  branch_report partial{memory};
+  partial.compact = partial.save_checkpoint = partial.revalidate = partial.cache_leaves = true;
+  partial.nodes_limit = source.nodes - 1;
+  auto seed = [&] {
+    partial.leaf_cache = &live;
+    CHECK(branch_boxes(old, {}, 10, memory, work, plan, partial, err, 6));
+    CHECK(partial.limited && partial.checkpoint_leaves + 1 == source.leaves);
+    CHECK(!partial.leaf_cache && !partial.cached_leaves && partial.cached_work);
+  };
+  seed();
+  r.cache_leaves = true;
+  r.leaf_cache = &cold;
+  run(partial.checkpoint);
+  CHECK(r.proved && r.reused_leaves == partial.leaves && r.leaf_checks == source.leaves);
+  CHECK(!r.cached_leaves && !r.skipped_work && r.replayed_leaf_work);
+  const auto direct = r.leaf_check_work, replayed = r.replayed_leaf_work;
+  r.leaf_cache = &live;
+  run(partial.checkpoint);
+  CHECK(r.proved && r.leaf_checks == 1 && r.cached_leaves == partial.leaves);
+  CHECK(!r.leaf_cache && r.cached_work && r.skipped_work && r.replayed_leaf_work < replayed);
+  CHECK(r.leaf_check_work + r.skipped_work == direct);
+  // Reusing the address of a checked prefix cannot authorize a different
+  // split or altered matrix. A genuine prefix must still pass bank_pin.
+  seed();
+  partial.checkpoint[90] ^= 1;
+  r.leaf_cache = &live;
+  run(partial.checkpoint);
+  CHECK(!r.cached_leaves && !r.skipped_work);
+  seed();
+  ++grown.rows[map[2]].rhs;
+  r.leaf_cache = &live;
+  run(partial.checkpoint);
+  CHECK(r.ignored_history && !r.cached_leaves && !r.reused_leaves);
+  --grown.rows[map[2]].rhs;
+  seed();
+  ++grown.columns;
+  r.leaf_cache = &live;
+  run(partial.checkpoint);
+  CHECK(r.proved && r.reused_leaves == partial.leaves && !r.cached_leaves);
+  --grown.columns;
+  seed();
+  ++partial.checkpoint[16];
+  r.prior = partial.checkpoint.data();
+  r.prior_size = partial.checkpoint.size();
+  r.revalidation_rows = map;
+  r.revalidation_count = 9;
+  r.leaf_cache = &live;
+  r.nodes_limit = 127;
+  CHECK(branch_boxes(grown, {}, 11, memory, work, plan, r, err, 10));
+  CHECK(!r.proved && r.survived && !r.cached_leaves && r.discarded_leaves && !r.lower);
+  // Optional cache space may be denied without denying the ordinary
+  // arithmetic check or the complete independently audited proof.
+  memory_budget tiny{1};
+  branch_leaf_cache denied{tiny};
+  r.leaf_cache = &denied;
+  run(source.checkpoint);
+  CHECK(r.proved && !r.cached_leaves && r.leaf_checks == source.leaves && !tiny.current());
+  r.cache_leaves = false;
+  r.nodes_limit = 1;
+  run(source.checkpoint);
   // The new bytes stand alone, with current ordinals and identity.
   r.prior = r.checkpoint.data();
   r.prior_size = r.checkpoint.size();

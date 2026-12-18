@@ -16,9 +16,14 @@ namespace matsen::larch3 {
 namespace {
 namespace io = ogi::io;
 using path = char[4096];
-constexpr const char* names[]{"classic", "early", "challenger", "resume"};
+constexpr const char* openings[]{"classic", "early", "challenger", "resume"};
+constexpr const char* restarts[]{"proof", "rows", "basis", "full", "resume"};
 constexpr topology_starter starts[]{topology_starter::classic, topology_starter::early, topology_starter::challenger};
-constexpr size_t continuation = 3;
+using topology_receipt_detail::restore_policy;
+using topology_receipt_detail::branch_bank_policy;
+constexpr restore_policy policies[]{restore_policy::proof, restore_policy::rows, restore_policy::basis, restore_policy::full};
+constexpr size_t pilots(bool race) noexcept { return race ? 4 : 3; }
+constexpr uint64_t rounds = 2;
 constexpr uint64_t second = 1'000'000'000;
 
 bool join(path& out, ogi::string_view base, const char* suffix, error& err) noexcept {
@@ -30,13 +35,17 @@ bool join(path& out, ogi::string_view base, const char* suffix, error& err) noex
 // Keep every verified bundle private until the final no-replace rename.
 // Only completed child runs create directories inside this scratch area.
 struct scratch {
-  path destination{}, root{}, dirs[4]{};
+  const char* const* names;
+  size_t count;
+  path destination{}, root{}, dirs[5]{};
   io::owned_temporary_directory temp{};
-  bool owned[4]{};
+  bool owned[5]{};
+
+  explicit scratch(bool race) noexcept : names{race ? restarts : openings}, count{pilots(race) + 1} {}
 
   ~scratch() {
-    const char* files[]{"source.pb", "witness.pb", "proof.txt", "discovery.bin", "RESULT.json"};
-    for (size_t i = 0; i < 4; ++i) {
+    const char* files[]{"source.pb", "witness.pb", "proof.txt", "plan.txt", "discovery.bin", "RESULT.json"};
+    for (size_t i = 0; i < count; ++i) {
       if (!owned[i]) continue;
       io::owned_readonly_file dir{};
       if (dir.adopt(int(::syscall(SYS_openat, temp.descriptor(), names[i],
@@ -54,7 +63,7 @@ struct scratch {
     struct stat status{};
     if (!::lstat(destination, &status) || errno != ENOENT || temp.create(root))
       return fail(err, errc::io, 0, "portfolio requires a fresh directory with an existing parent");
-    for (size_t i = 0; i < 4; ++i) {
+    for (size_t i = 0; i < count; ++i) {
       const ogi::string_view parts[]{root, "/", names[i]};
       if (!ogi::try_build_c_string(dirs[i], sizeof(path), parts, 3))
         return fail(err, errc::overflow, 0, "portfolio stage path exceeds 4095 bytes");
@@ -83,7 +92,8 @@ uint64_t gain(const certificate_portfolio_stage& s) noexcept {
 // keeps an exact result ahead of any open tie. Then compare the checked
 // end gain per complete production cost and the last charge.
 // Equal ratios keep the first policy. Use exact 64-by-64 products.
-bool prefer(const certificate_portfolio_stage& a, const certificate_portfolio_stage& b) noexcept {
+bool prefer(const certificate_portfolio_stage& a, const certificate_portfolio_stage& b,
+            bool race = false) noexcept {
   if (a.lower_available != b.lower_available) return a.lower_available;
   if (a.lower != b.lower) return a.lower > b.lower;
   if (a.globally_optimal != b.globally_optimal) return a.globally_optimal;
@@ -92,6 +102,10 @@ bool prefer(const certificate_portfolio_stage& a, const certificate_portfolio_st
   const auto left = __uint128_t{gain(a)} * (b.certify_work + b.improvement_work);
   const auto right = __uint128_t{gain(b)} * (a.certify_work + a.improvement_work);
   if (left != right) return left > right;
+  // With equal verified returns, favor the cheaper observed marginal
+  // round. A zero estimate means no completed sample, never free work.
+  if (race && a.projected_next_work != b.projected_next_work)
+    return a.projected_next_work && (!b.projected_next_work || a.projected_next_work < b.projected_next_work);
   return __uint128_t{a.pack_d ? a.pack_n : 0} * (b.pack_d ? b.pack_d : 1) >
          __uint128_t{b.pack_d ? b.pack_n : 0} * (a.pack_d ? a.pack_d : 1);
 }
@@ -100,6 +114,7 @@ bool valid(const certificate_options& q, error& err) noexcept {
   if (!q.source || !*q.source || !q.out || !*q.out || ogi::string_view{q.out} == "-" || !q.improve ||
       q.plan || q.resume || q.proof || q.prior_state || q.next_state || q.prices ||
       q.starter != topology_starter::automatic || q.branch_percent == 100 ||
+      q.restart_race || q.campaign.restore_set || q.campaign.pilot_rounds ||
       q.campaign.attribute || q.campaign.donor || q.campaign.donor_batch != UINT64_MAX)
     return fail(err, errc::malformed, 0, "portfolio needs fresh discovery with automatic starters and donor");
   if (q.work == UINT64_MAX || q.verify_work == UINT64_MAX || q.work < 5 || q.verify_work < 5 ||
@@ -107,17 +122,57 @@ bool valid(const certificate_options& q, error& err) noexcept {
     return fail(err, errc::malformed, 0, "portfolio needs five shares with each starter inside one share");
   return true;
 }
-} // namespace
 
-bool certify_portfolio(const certificate_options& options, certificate_result& result, error& err) noexcept {
+// The proof and observations are checked independently by every pilot.
+// The optional search history must also stay fixed across a comparison.
+// Its file identity is an experiment guard only. No proof relies on it.
+struct checkpoint {
+  path file{};
+  struct stat before{};
+  bool start(const certificate_options& q, error& err) noexcept {
+    if (!q.resume || !*q.resume || !q.out || !*q.out || ogi::string_view{q.out} == "-" || !q.improve ||
+        q.portfolio || q.source || q.witness || q.plan || q.proof || q.prior_state || q.next_state || q.prices ||
+        q.starter != topology_starter::automatic || q.starter_work || q.starter_seconds || q.branch_percent == 100 ||
+        q.campaign.attribute || q.campaign.donor || q.campaign.donor_batch != UINT64_MAX ||
+        q.campaign.restore_set || q.campaign.pilot_rounds || q.campaign.early_challenger)
+      return fail(err, errc::malformed, 0, "restart race needs an unplanned resume without donor or pilot controls");
+    const auto& c = q.campaign;
+    if ((q.branch_percent != UINT64_MAX && q.branch_percent > 100) || !c.branch_scale || c.branch_scale > 64 ||
+        (!q.branch_percent && (c.branch_bank != branch_bank_policy::adaptive || c.branch_scale != 1)) ||
+        ((c.cache_leaves || c.revalidate) && (!q.branch_percent || c.branch_bank == branch_bank_policy::full)))
+      return fail(err, errc::malformed, 0, "invalid branch controls for restart continuation");
+    if (q.work == UINT64_MAX || q.verify_work == UINT64_MAX || q.work < 8 || q.verify_work < 8 || q.seconds < 8)
+      return fail(err, errc::malformed, 0, "restart race needs eight shares of work, verification and time");
+    if (!join(file, q.resume, "/plan.txt", err)) return false;
+    if (!::lstat(file, &before) || errno != ENOENT)
+      return fail(err, errc::malformed, 0, "restart race cannot resume a supplied plan");
+    if (!join(file, q.resume, "/discovery.bin", err)) return false;
+    if (::lstat(file, &before) || !S_ISREG(before.st_mode) || before.st_size <= 0)
+      return fail(err, errc::io, 0, "restart race requires a regular discovery.bin");
+    return true;
+  }
+  bool unchanged(error& err) const noexcept {
+    struct stat now{};
+    return (!::lstat(file, &now) && now.st_dev == before.st_dev && now.st_ino == before.st_ino &&
+            now.st_size == before.st_size && now.st_ctim.tv_sec == before.st_ctim.tv_sec &&
+            now.st_ctim.tv_nsec == before.st_ctim.tv_nsec) ||
+           fail(err, errc::io, 0, "restart checkpoint changed between pilots");
+  }
+};
+
+bool schedule(const certificate_options& options, certificate_result& result, error& err, bool race) noexcept {
   const auto start = clock_ns();
   uint64_t duration{}, deadline{};
-  if (!valid(options, err)) return false;
+  checkpoint state{};
+  if (!(race ? state.start(options, err) : valid(options, err))) return false;
   if (!start || !checked_mul(options.seconds, second, duration) || !checked_add(start, duration, deadline))
     return fail(err, errc::malformed, 0, "portfolio deadline is unrepresentable");
-  scratch files{};
+  scratch files{race};
   if (!files.start(options.out, err)) return false;
+  const auto continuation = pilots(race);
+  const auto* names = files.names;
   certificate_portfolio_report report{};
+  report.restart_race = race;
   report.work_limit = options.work;
   report.verify_limit = options.verify_work;
   report.seconds = options.seconds;
@@ -133,6 +188,7 @@ bool certify_portfolio(const certificate_options& options, certificate_result& r
     if (call.seconds > remaining) call.seconds = remaining;
     if (call.starter_seconds > call.seconds * 2 / 3 || !call.work || !call.verify_work) return true;
     call.portfolio = false;
+    call.restart_race = false;
     call.out = files.dirs[i];
     stage.attempted = true;
     stage.work_limit = call.work;
@@ -147,7 +203,7 @@ bool certify_portfolio(const certificate_options& options, certificate_result& r
       stage.verify_work = call.verify_work;
       certify += call.work;
       verify += call.verify_work;
-      if (recipient == SIZE_MAX && last.code != errc::resource_limit) {
+      if ((race || recipient == SIZE_MAX) && last.code != errc::resource_limit) {
         err = last;
         return false;
       }
@@ -170,6 +226,25 @@ bool certify_portfolio(const certificate_options& options, certificate_result& r
     stage.starter_lower = child.starter_lower;
     stage.pack_n = child.discovery.pack_n;
     stage.pack_d = child.discovery.pack_d;
+    if (race) {
+      const auto& d = child.discovery;
+      stage.status = child.improvement_status;
+      stage.start_pass = d.start_pass;
+      stage.passes = d.passes;
+      stage.restored = d.restored;
+      stage.checkpointed = d.checkpointed;
+      stage.skipped_state = d.skipped_state;
+      stage.first_work = d.details.first_round_work;
+      stage.first_lower = d.details.first_round_lower;
+      stage.second_work = d.details.second_round_work;
+      stage.second_lower = d.details.second_round_lower;
+      // Round one includes initial restoration. When two rounds
+      // complete, use their difference for the next-round estimate.
+      if (stage.first_work)
+        stage.projected_next_work = stage.second_work > stage.first_work
+            ? stage.second_work - stage.first_work : stage.first_work;
+      __builtin_memcpy(stage.prior_proof_sha256, child.prior_proof_sha256, sizeof(stage.prior_proof_sha256));
+    }
     stage.certify_work = child.certify_work;
     stage.improvement_work = child.improvement_work;
     stage.verify_work = child.verify_work;
@@ -179,6 +254,8 @@ bool certify_portfolio(const certificate_options& options, certificate_result& r
     improve += child.improvement_work;
     verify += child.verify_work;
     if (peak < child.peak_bytes) peak = child.peak_bytes;
+    if (race && (child.plan_sha256[0] || !child.prior_proof_sha256[0]))
+      return fail(err, errc::invalid_graph, i, "restart stage needs an unplanned proof");
     if (recipient == SIZE_MAX) {
       // Subsequent independent starts read the first checked snapshot.
       if (!join(source, call.out, "/source.pb", err) ||
@@ -193,7 +270,10 @@ bool certify_portfolio(const certificate_options& options, certificate_result& r
            (!child.verified.upper_available || child.verified.upper_bound > result.verified.upper_bound)))
         return fail(err, errc::invalid_graph, i, "portfolio continuation lost a checked endpoint");
     } else {
-      if (recipient != SIZE_MAX && !prefer(stage, report.stages[recipient])) return true;
+      if (race && recipient != SIZE_MAX &&
+          ogi::string_view{result.prior_proof_sha256} != child.prior_proof_sha256)
+        return fail(err, errc::invalid_graph, i, "restart parent changed between pilots");
+      if (recipient != SIZE_MAX && !prefer(stage, report.stages[recipient], race)) return true;
       recipient = i;
     }
     result = child;
@@ -203,6 +283,19 @@ bool certify_portfolio(const certificate_options& options, certificate_result& r
 
   for (size_t i = 0; i < continuation; ++i) {
     auto call = options;
+    if (race) {
+      call.campaign.restore = policies[i];
+      call.campaign.pilot_rounds = rounds;
+      call.branch_percent = 0;
+      call.campaign.branch_bank = branch_bank_policy::adaptive;
+      call.campaign.branch_scale = 1;
+      call.campaign.cache_leaves = call.campaign.revalidate = false;
+      call.work /= 8;
+      call.verify_work /= 8;
+      call.seconds /= 8;
+      if (!run(i, call) || !state.unchanged(err)) return false;
+      continue;
+    }
     if (recipient != SIZE_MAX) {
       call.source = source;
       if (options.witness) call.witness = witness;
@@ -226,7 +319,7 @@ bool certify_portfolio(const certificate_options& options, certificate_result& r
   }
   report.recipient = names[recipient];
   size_t donor = SIZE_MAX;
-  for (size_t i = 0; i < continuation; ++i) {
+  for (size_t i = 0; !race && i < continuation; ++i) {
     const auto& stage = report.stages[i];
     if (i == recipient || !stage.verified || !stage.lower_available) continue;
     const auto same = [&](size_t j) noexcept {
@@ -241,6 +334,9 @@ bool certify_portfolio(const certificate_options& options, certificate_result& r
     call.source = call.witness = nullptr;
     call.starter_work = call.starter_seconds = 0;
     call.resume = files.dirs[recipient];
+    // Continue the selected pilot's own output. Even a proof-only
+    // start can have produced a useful new checkpoint.
+    if (race) call.campaign.restore = restore_policy::full;
     if (donor != SIZE_MAX) {
       call.campaign.donor = files.dirs[donor];
       call.campaign.donor_batch = 0;
@@ -248,6 +344,14 @@ bool certify_portfolio(const certificate_options& options, certificate_result& r
     call.work -= certify + improve;
     call.verify_work -= verify;
     if (!run(continuation, call)) return false;
+  }
+  if (race) {
+    // Externally this is one resume of the requested directory. Keep
+    // the immediate internal edge in the continuation stage record.
+    const auto& chosen = report.stages[recipient];
+    __builtin_memcpy(result.prior_proof_sha256, chosen.prior_proof_sha256, sizeof(result.prior_proof_sha256));
+    result.starter_lower = chosen.starter_lower;
+    result.improved = result.verified.lower_available && result.verified.lower_bound > result.starter_lower;
   }
   result.portfolio = report;
   result.certify_work = certify;
@@ -257,14 +361,25 @@ bool certify_portfolio(const certificate_options& options, certificate_result& r
   result.elapsed_ns = clock_ns() - start;
   return files.publish(report.stages[continuation].verified ? continuation : recipient, result, err);
 }
+} // namespace
+
+bool certify_portfolio(const certificate_options& q, certificate_result& result, error& err) noexcept {
+  return schedule(q, result, err, false);
+}
+
+bool certify_restart_race(const certificate_options& q, certificate_result& result, error& err) noexcept {
+  return schedule(q, result, err, true);
+}
 
 void describe_portfolio(io::json_writer& json, const certificate_portfolio_report& p) noexcept {
   if (!p.recipient) return;
-  json.key("portfolio").object()
-      .field("recipient", p.recipient).field("donor", p.donor ? p.donor : "none")
-      .field("published", p.published).field("work_limit", p.work_limit)
+  const auto* names = p.restart_race ? restarts : openings;
+  json.key(p.restart_race ? "restart_race" : "portfolio").object().field("recipient", p.recipient);
+  if (p.restart_race) json.field("pilot_rounds", rounds);
+  else json.field("donor", p.donor ? p.donor : "none");
+  json.field("published", p.published).field("work_limit", p.work_limit)
       .field("verify_work_limit", p.verify_limit).field("seconds", p.seconds);
-  for (size_t i = 0; i < 4; ++i) {
+  for (size_t i = 0; i <= pilots(p.restart_race); ++i) {
     const auto& s = p.stages[i];
     json.key(names[i]).object().field("attempted", s.attempted).field("verified", s.verified)
         .field("charged_full", s.attempted && !s.verified)
@@ -281,6 +396,13 @@ void describe_portfolio(io::json_writer& json, const certificate_portfolio_repor
       if (s.lower_available) json.field("lower_bound", s.lower).field("gain", gain(s));
       if (s.upper_available) json.field("upper_bound", s.upper);
       json.field("globally_optimal", s.globally_optimal);
+      if (p.restart_race)
+        json.field("prior_proof_sha256", s.prior_proof_sha256).field("status", s.status)
+            .field("restored", s.restored).field("checkpointed", s.checkpointed)
+            .field("state_skipped", s.skipped_state).field("start_pass", s.start_pass).field("passes", s.passes)
+            .field("first_round_work", s.first_work).field("first_round_lower", s.first_lower)
+            .field("second_round_work", s.second_work).field("second_round_lower", s.second_lower)
+            .field("projected_next_work", s.projected_next_work);
     }
     json.end();
   }

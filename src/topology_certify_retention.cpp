@@ -274,6 +274,17 @@ bool close_retention(const wide_recipe& rows, buffer<uint8_t>& keep, wide_job& j
   return s.valid() && s.close();
 }
 
+bool protect_restart(const wide_recipe& rows, const buffer<hybrid_basis_index>& binding,
+                     buffer<uint8_t>& keep, wide_job& job, topology_bound_meter& work, error& err) noexcept {
+  state s{rows, keep, job, work, err};
+  if (!s.valid()) return false;
+  for (const auto& k : binding)
+    if (!s.include(k.row, job.compact_forced)) return false;
+  for (const auto& p : rows.selection)
+    if (!s.include(p.row, job.compact_forced)) return false;
+  return s.close();
+}
+
 bool retain_rows(const wide_recipe& rows, const hybrid_carry& carry,
                  const buffer<topology_weight_selection>& best, buffer<uint8_t>& keep, wide_job& job,
                  topology_bound_meter& work, error& err) noexcept {

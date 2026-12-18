@@ -311,6 +311,7 @@ src/topology_certify_reprice.cpp	src/topology_certify_reprice.cpp
 src/topology_certify_reprice.hpp	src/topology_certify_reprice.hpp
 src/topology_certify_restart.cpp	src/topology_certify_restart.cpp
 src/topology_certify_restart.hpp	src/topology_certify_restart.hpp
+src/topology_certify_restore.hpp	src/topology_certify_restore.hpp
 src/topology_certify_retention.cpp	src/topology_certify_retention.cpp
 src/topology_certify_retention.hpp	src/topology_certify_retention.hpp
 src/topology_certify_round.cpp	src/topology_certify_round.cpp
@@ -422,6 +423,7 @@ tests/topology_certify/production_optimize.cmake	tests/topology_certify/producti
 tests/topology_certify/production_panels.cpp	tests/topology_certify/production_panels.cpp
 tests/topology_certify/production_portfolio.cmake	tests/topology_certify/production_portfolio.cmake
 tests/topology_certify/production_projection.cpp	tests/topology_certify/production_projection.cpp
+tests/topology_certify/production_restore.cpp	tests/topology_certify/production_restore.cpp
 tests/topology_certify/production_solve.cmake	tests/topology_certify/production_solve.cmake
 tests/topology_certify/production_transfer.cpp	tests/topology_certify/production_transfer.cpp
 tests/topology_certify/production_wedge.cpp	tests/topology_certify/production_wedge.cpp

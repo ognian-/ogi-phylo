@@ -162,7 +162,8 @@ shortlists and witness scoring in that schedule. The automatic choice
 is early for 128 to 1,024 leaves, at least 1,536 active sites, at least
 2 billion starter work units and enough memory for the width comparison.
 Outside that range both short schedules fall back to classic.
-`starter_policy` records the request, or `automatic`, `plan` or `resume`.
+`starter_policy` records the request, including `portfolio` and
+`restart-race`, or `automatic`, `plan` or `resume`.
 
 For a fresh automatic search, `--portfolio` tries classic, early and
 challenger in one process. It gives each up to one fifth of the production
@@ -180,6 +181,36 @@ build/larch3 certify --source tree.pb --out portfolio --portfolio \
   --work 150000000000 --verify-work 120000000000 --memory-mib 4096 --seconds 1200
 build/larch3 verify --certificate portfolio --seconds 600 --verify-work 120000000000
 ~~~
+
+To compare restart strategies on an automatic certificate with a
+`discovery.bin`, use
+
+~~~sh
+build/larch3 certify --resume previous --out continued --restart-race \
+  --work 128000000000 --verify-work 120000000000 --memory-mib 4096 --seconds 4800
+build/larch3 verify --certificate continued --seconds 600 --verify-work 120000000000
+~~~
+
+Each of four pilots gets up to two ordinary pricing rounds and one
+eighth of each work and time allowance. The best checked interval wins.
+Ties favor gain per work, lower estimated next-round cost and then the
+last fractional charge. Every pilot counts toward the total. The winner
+continues from its own output with the remaining budget. Inspect
+`restart_race` for the individual stages and the published proof.
+Branch options apply to the continuation. Leave donor, attribution,
+early challenger and manual restart controls off during the race.
+
+To try one restart policy, use `--restore proof|rows|basis|full` on
+resume. The proof policy ignores the checkpoint. Rows retains validated
+inequalities. Basis also keeps packing and numerical support and starts
+from a smaller active set when possible. Full is the existing default.
+Check `discovery.restored` to see whether a checkpoint was used.
+The `restore_keys` count reports available binding columns. A nonzero
+`restore_restarted` means the first fit installed that basis. The
+solver can reuse a checked packing even without a usable basis.
+Add `--pilot-rounds N` (1 to 64) to stop after at most N ordinary
+rounds without a final integer search. Pilot runs can finish earlier
+if the search stalls, closes the gap or runs short of resources.
 
 On resume, use `--donor OTHER_DIR` to try supports from another partition
 on the same observations and reference. The first pricing round reads
@@ -208,6 +239,18 @@ a checked literal tree is available, the difference between its site
 costs and the relaxation helps prioritize pairs. These searches only
 suggest new projections. Check `compose_*`, `anchor_*` and `guard_*` for
 work, proposals and additions.
+
+`--early-challenger` enables guards and tries one compact integer
+search when a checked charge first comes within a quarter point of
+the current bound from below, including equality. It uses up to a
+quarter of unreserved work and time, at most 24 billion work units
+and 127 nodes. A survivor must satisfy even the omitted constraints
+before it can guide a guard refit. Use `--branch-percent 0` to omit
+the final integer search while keeping this probe. Check
+`early_attempted`, `early_limited`, `early_point_work` and
+`early_gain_work`. These last two counters measure discovery work to
+the first survivor and first higher candidate. A zero means the event
+was not observed. Use the verified certificate for the actual bound.
 
 With `--targeted`, broad searches also explore the neighborhoods of
 paid projections at widths four, six and nine and try additional panels
@@ -248,6 +291,9 @@ The verifier checks
 the final proof in the ordinary certificate format. Inspect
 `checkpoint_nodes`, `checkpoint_bytes`, `checkpoint_advanced`,
 `checkpoint_saturated`, `branch_switched` and `branch_repairs` for progress.
+The checkpoint counters describe the last writer. Check that
+`checkpoint_current` is true before using them as the size of the
+saved prefix. An interrupted attempt can keep an older prefix instead.
 The compressed log can resume an older uncompressed log.
 
 Add `--revalidate` for adaptive or compact branching to reuse leaf
@@ -256,6 +302,16 @@ previous matrix against the new one and recomputes each mapped payment.
 A payment that falls short reopens its box. The counts
 `revalidated_leaves` and `discarded_leaves` can include visits to the
 same box after successive repairs. The proof remains self-contained.
+
+For long integer searches, `--branch-scale N` (1 to 64) multiplies the
+ordinary node and pivot limits within the same overall budgets. Use
+`--leaf-cache` to enable revalidation and cache checked payments during
+compact repairs in a single process. This can cost more than it saves.
+Compare `skipped_work` with `cached_work`. The latter includes storage
+and validation. `duplicate_leaves` counts confirmed revisits during a
+repair. `distinct_leaves` includes the initial prefix and fresh closures
+of each search, so summing it across resumes can count the same box
+more than once. No cache travels with a checkpoint or proof.
 
 For an open solution, use the directory named by `lower_owner` under the
 solution as the first certificate to continue. Supply the newest directory

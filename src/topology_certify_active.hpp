@@ -13,10 +13,12 @@ namespace matsen {
 // On success the selection, replayed packing and carry name the full
 // bank. The numerical dual covers the original column domain but only
 // prices the active inequalities. Convergence is local to this subset.
+// pin_binding retains named columns during compression of a deliberately
+// reduced restart. Other callers keep their existing compression policy.
 bool repack_active(const hybrid_bank&, memory_budget&, topology_bound_meter&, hybrid_repack&, error&,
                    topology_weight_slate_view warm, size_t limit, bool converge,
                    const buffer<hybrid_basis_index>* binding, hybrid_carry* carry, size_t primitives,
                    bool devex, buffer<uint8_t>& keep, uint64_t* forced = nullptr,
-                   uint64_t* projection_work = nullptr) noexcept;
+                   uint64_t* projection_work = nullptr, bool pin_binding = false) noexcept;
 
 } // namespace matsen

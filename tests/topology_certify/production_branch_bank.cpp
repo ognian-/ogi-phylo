@@ -219,8 +219,12 @@ void triangles() {
   report.work_limit = 100'000'000;
   report.prior = report.checkpoint.data();
   report.prior_size = report.checkpoint.size();
+  report.cache_leaves = true;
   run(9, bank.rows.size());
   CHECK(!report.nodes && report.revalidated_leaves && !report.ignored_history);
+  CHECK(report.leaf_checks == report.reused_leaves && report.leaf_check_work);
+  CHECK(stats.distinct_leaves == report.reused_leaves && !stats.duplicate_leaves && !stats.repair_leaves);
+  CHECK(!report.cached_leaves && !report.skipped_work && !report.leaf_cache);
   replay();
 }
 
@@ -268,6 +272,10 @@ void repaired_prefix() {
     CHECK(compact_branch_hybrid(start, old, rows, bank, 0, fit, 7, 0, memory, work, report, stats, err));
     CHECK(report.work == work.used - before && report.work <= report.work_limit);
     CHECK(report.revalidate && !report.revalidation_rows && !report.revalidation_count);
+    CHECK(!report.leaf_cache && report.cached_leaves <= stats.duplicate_leaves);
+    CHECK(stats.distinct_leaves + stats.duplicate_leaves == report.leaves + report.reused_leaves);
+    CHECK(stats.duplicate_leaves <= stats.repair_leaves);
+    CHECK(stats.duplicate_work <= report.replayed_leaf_work && report.replayed_leaf_work <= report.work);
     CHECK(!report.survived);
     if (!report.proved) return;
     frame checked{memory};
@@ -280,6 +288,34 @@ void repaired_prefix() {
   };
   run();
   CHECK(report.proved && stats.repairs && report.revalidated_leaves && report.checkpoint.empty());
+  CHECK(stats.distinct_leaves && stats.duplicate_leaves && stats.duplicate_leaves == stats.repair_leaves);
+  CHECK(stats.duplicate_work && !report.cached_leaves && !report.skipped_work);
+  const auto baseline = stats;
+  const auto checks = report.leaf_checks, checked_work = report.leaf_check_work;
+  auto proof = static_cast<buffer<uint8_t>&&>(report.candidate);
+  // Enabling reuse also enables the private codec, even without a
+  // request to save a checkpoint. Only the repeated check can disappear.
+  report.cache_leaves = true;
+  report.revalidate = false;
+  run();
+  CHECK(report.cache_leaves && report.proved && report.checkpoint.empty());
+  CHECK(stats.distinct_leaves == baseline.distinct_leaves &&
+        stats.duplicate_leaves == baseline.duplicate_leaves);
+  CHECK(report.cached_leaves == stats.duplicate_leaves &&
+        report.leaf_checks + report.cached_leaves == checks);
+  CHECK(report.cached_work && report.skipped_work && report.candidate.size() == proof.size());
+  CHECK(report.leaf_check_work + report.skipped_work == checked_work);
+  CHECK(report.work + report.skipped_work == baseline.work + report.cached_work);
+  CHECK(!__builtin_memcmp(report.candidate.data(), proof.data(), proof.size()));
+  // Interrupt at different stages, including while encoding and
+  // reloading the prefix. Recheck any complete proof independently.
+  const auto metered = report.work, original_limit = report.work_limit;
+  for (uint64_t budget = 1; budget < metered; budget += 1 + metered / 32) {
+    report.work_limit = budget;
+    run();
+    CHECK(report.proved || report.limited);
+  }
+  report.work_limit = original_limit;
   report.nodes_limit = 3;
   report.save_checkpoint = true;
   // The repair spends the last node. Leave space only for the split
@@ -296,6 +332,7 @@ void repaired_prefix() {
   report.checkpoint_limit = cap;
   run();
   CHECK(report.limited && stats.repairs && !report.proved && report.checkpoint.size() > 107);
+  CHECK(!stats.repair_leaves && !stats.duplicate_leaves && !report.cached_leaves);
   CHECK(report.checkpoint_nodes == 2 && report.checkpoint_leaves == 1 && report.checkpoint_advanced == 2);
   CHECK(!report.checkpoint_saturated && !report.checkpoint_truncated &&
         report.checkpoint_bytes == report.checkpoint.size());
@@ -307,6 +344,8 @@ void repaired_prefix() {
   report.nodes_limit = 127;
   run();
   CHECK(report.proved && report.revalidated_leaves && stats.recalled);
+  // Even the same report object cannot carry trusted state across calls.
+  CHECK(report.reused_leaves > report.cached_leaves && report.leaf_checks && report.leaf_check_work);
 }
 
 // A prepaid operand and two virtual projections meet in a triple.

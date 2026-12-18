@@ -4,6 +4,79 @@
 #include "topology_certify_verify_internal.hpp"
 
 namespace matsen::larch3::topology_receipt_detail {
+
+// Only an exact copy of our own last checked traversal may save work.
+// The header binds target, dimensions and bank pin. The entire preorder
+// fixes the path to every box as well as every integer multiplier. Compare
+// only after history::start has reconstructed and pinned the ordered old
+// matrix. A changed column extent requires a new residual calculation.
+struct branch_leaf_session {
+  branch_leaf_cache* cache;
+  topology_bound_meter& work;
+  branch_report& report;
+  size_t hits{};
+
+  bool charge(size_t n) noexcept {
+    // Drop optional storage before exhausting the search lease.
+    if (n > (work.limit - work.used) / 4) {
+      cache = nullptr;
+      return false;
+    }
+    if (!work.take(n)) return false;
+    report.cached_work += n;
+    return true;
+  }
+
+  bool start(const bank_prefix& previous, size_t columns) noexcept {
+    if (!cache) return true;
+    auto& bytes = cache->checked;
+    const auto n = bytes.size();
+    if (previous.selected && previous.columns == columns && n && n == report.prior_size) {
+      if (!charge(n)) return work.stop == topology_bound_stop::none;
+      if (!__builtin_memcmp(bytes.data(), report.prior, n)) hits = cache->costs.size();
+    }
+    // Invalidate before any updates to the parallel costs array, even
+    // when an interruption aborts this repair.
+    bytes.clear();
+    if (!hits) cache->costs.clear();
+    return true;
+  }
+
+  bool record(uint64_t cost) noexcept {
+    if (!cache) return true;
+    auto& costs = cache->costs;
+    if (!charge(1 + (costs.size() == costs.capacity() ? costs.size() : 0)))
+      return work.stop == topology_bound_stop::none;
+    error ignored{};
+    if (!costs.push(cost, ignored)) cache = nullptr;
+    return true;
+  }
+
+  void reuse(size_t index, size_t rows) noexcept {
+    ++report.cached_leaves;
+    // row_sum::initialize would clear one flag per current row.
+    report.skipped_work += cache->costs[index] + rows;
+  }
+
+  bool finish() noexcept {
+    if (!cache || report.proved || !report.checkpoint_leaves) return true;
+    // The compact controller can request another traversal only after
+    // a survivor. Do not copy the final prefix on a node or pivot stop.
+    if (cache->repairs_only && !report.survived) return true;
+    auto& costs = cache->costs;
+    auto& bytes = cache->checked;
+    const auto n = report.checkpoint.size();
+    error ignored{};
+    // Only the writer's contiguous prefix is eligible. A later fallback
+    // to the caller's older checkpoint must never endorse unchecked bytes.
+    if (report.checkpoint_leaves > costs.size() || !costs.resize(report.checkpoint_leaves, ignored))
+      return true;
+    if (!charge(2 * n)) return work.stop == topology_bound_stop::none;
+    if (bytes.resize(n, ignored)) __builtin_memcpy(bytes.data(), report.checkpoint.data(), n);
+    return true;
+  }
+};
+
 namespace {
 
 topology_bound_meter allowance(const topology_bound_meter& work, const branch_report& report) noexcept {
@@ -271,6 +344,7 @@ struct boxes {
   branch_report& report;
   error& err;
   size_t primitives;
+  branch_leaf_session& session;
 
   static constexpr uint64_t penalty = 128;
   static constexpr uint64_t denominator = 1000000000;
@@ -394,21 +468,34 @@ struct boxes {
     return true;
   }
 
-  bool exclude(bool& closed) noexcept {
+  bool exclude(bool& closed, bool replaying = false) noexcept {
     error local{};
-    if (!exclude_hybrid_box(bank, terms.data(), terms.size(), denominator, box, budget, memory, work,
-                            local)) {
-      if (work.stop != topology_bound_stop::none) return false;
-      // Rounded advice can fail a strict inequality. Never admit such a leaf.
-      if (local.code == errc::malformed || local.code == errc::overflow) return true;
-      err = local;
-      return false;
+    const bool hit = replaying && report.reused_leaves < session.hits;
+    if (hit) {
+      if (!work.take()) return false;
+      ++report.cached_work;
+    } else {
+      session.hits = 0;
+      const auto before = work.used;
+      ++report.leaf_checks;
+      const bool valid = exclude_hybrid_box(bank, terms.data(), terms.size(), denominator, box,
+                                            budget, memory, work, local);
+      report.leaf_check_work += work.used - before;
+      if (!valid) {
+        if (work.stop != topology_bound_stop::none) return false;
+        // Rounded advice can fail a strict inequality. Never admit such a leaf.
+        if (local.code == errc::malformed || local.code == errc::overflow) return true;
+        err = local;
+        return false;
+      }
+      if (saved.saving && !session.record(work.used - before - bank.rows.size())) return false;
     }
     if (!work.take(terms.size()) ||
         !plan.nodes.push({0, 0, plan.terms.size(), terms.size(), denominator}, err))
       return false;
     for (const auto& term : terms)
       if (!plan.terms.push(term, err)) return false;
+    if (hit) session.reuse(report.reused_leaves, bank.rows.size());
     closed = true;
     return true;
   }
@@ -419,6 +506,7 @@ struct boxes {
     if (path.size() > repairing) return true;
     repairing = SIZE_MAX;
     if (!saved.offset || saved.offset == report.prior_size) return true;
+    const auto before = work.used;
     uint64_t index{}, value{};
     if (!saved.unpack(index) || !saved.unpack(value))
       return work.stop == topology_bound_stop::none && saved.discard();
@@ -450,9 +538,7 @@ struct boxes {
       const auto row = saved.previous.ordinal(size_t(old));
       if (!terms.push({row, mass}, err)) return false;
     }
-    // Identity is just a filter. A resumed leaf must independently pay
-    // for the very same integer exclusion as freshly rounded masses.
-    if (!exclude(closed)) return false;
+    if (!exclude(closed, true)) return false;
     if (!closed) {
       if (!saved.previous.selected) return saved.bad_leaf();
       // The record is well delimited. Keep the remaining siblings
@@ -463,6 +549,7 @@ struct boxes {
       return true;
     }
     ++report.reused_leaves;
+    report.replayed_leaf_work += work.used - before;
     if (saved.previous.selected) ++report.revalidated_leaves;
     return true;
   }
@@ -601,7 +688,7 @@ struct boxes {
   }
 
   bool run() noexcept {
-    if (!prepare() || !saved.start()) return false;
+    if (!prepare() || !saved.start() || !session.start(saved.previous, bank.columns)) return false;
     for (;;) {
       if (path.size() > report.depth) report.depth = path.size();
       bool closed{};
@@ -688,6 +775,10 @@ bool branch_boxes(const hybrid_bank& bank, topology_weight_slate_view warm, uint
   fresh.checkpoint_limit = report.checkpoint_limit;
   fresh.compact = report.compact;
   fresh.revalidate = report.revalidate;
+  fresh.cache_leaves = report.cache_leaves;
+  auto* cache = report.compact && report.revalidate && report.cache_leaves && report.save_checkpoint
+                    ? report.leaf_cache
+                    : nullptr;
   fresh.deadline_ns = report.deadline_ns;
   const auto* seed = report.seed;
   fresh.save_checkpoint = report.save_checkpoint;
@@ -717,10 +808,11 @@ bool branch_boxes(const hybrid_bank& bank, topology_weight_slate_view warm, uint
   report.revalidation_count = mapping_size;
   report.seed = seed;
   if (primitives == SIZE_MAX) primitives = bank.rows.size();
+  branch_leaf_session session{cache, local, report};
   const auto ok =
       local.take(0) &&
-      boxes{bank, warm, target - bank.base, memory, local, plan, report, reason, primitives}.run() &&
-      local.take(0);
+      boxes{bank, warm, target - bank.base, memory, local, plan, report, reason, primitives, session}.run() &&
+      session.finish() && local.take(0);
   report.seed = nullptr;
   report.prior = nullptr;
   report.prior_size = 0;

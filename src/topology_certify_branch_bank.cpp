@@ -485,7 +485,12 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
   const auto deadline = report.deadline_ns;
   const auto bytes = report.checkpoint_limit;
   const auto save = report.save_checkpoint;
-  const auto revalidate = report.revalidate;
+  const auto cache_leaves = report.cache_leaves;
+  const auto revalidate = report.revalidate || cache_leaves;
+  // The full bank is immutable for this call. Reuse checked exclusions
+  // only as its compact subset grows. A checkpoint supplied by the caller
+  // always starts with an empty cache.
+  branch_leaf_cache live{memory, true};
   auto local = work;
   if (cap < local.limit - start) local.limit = start + cap;
   if (deadline && (!local.deadline_ns || deadline < local.deadline_ns)) local.deadline_ns = deadline;
@@ -545,6 +550,8 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       next.deadline_ns = deadline;
       next.save_checkpoint = save || revalidate;
       next.revalidate = revalidate;
+      next.cache_leaves = cache_leaves;
+      next.leaf_cache = cache_leaves ? &live : nullptr;
       next.checkpoint_limit = prepaid ? byte_limit - tail : byte_limit;
       // Leave space to copy the prefix if growth of its byte buffer
       // is necessary. A tiny lease can still return a plain checkpoint.
@@ -552,13 +559,15 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       next.compact = true;
       next.seed = slim.carry.owner ? &slim.carry : nullptr;
       buffer<size_t> translated{memory, true};
-      if (revalidate && !last_prefix.empty() && !last_mask.empty()) {
+      const bool repair = revalidate && !last_prefix.empty() && !last_mask.empty();
+      if (repair) {
         // This was an ordinary in-memory compact prefix. Retain the old
         // physical ordinals even when the new rows interleave with them.
         const row_mask previous_rows{last_mask.data(), s.map.size(), s.n};
         if (!previous_rows.translate(s, last_rows, translated, next)) return false;
         next.prior = last_prefix.data();
         next.prior_size = last_prefix.size();
+        stats.repair_leaves += last_counts.leaves;
       } else if (pending && hint.prior_rows <= stats.rows) {
         pending = false;
         if (revalidate && !hint.matrix.translate(s, hint.prior_rows, translated, next)) return false;
@@ -566,6 +575,13 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
         next.prior_size = hint.payload;
       }
       const auto ok = branch_hybrid(proof, old, slim.rows, slim.bank, target, memory, local, next, reason);
+      stats.distinct_leaves += next.leaves;
+      if (repair) {
+        stats.duplicate_leaves += next.reused_leaves;
+        stats.duplicate_work += next.replayed_leaf_work;
+      } else {
+        stats.distinct_leaves += next.reused_leaves;
+      }
       next.nodes += report.nodes;
       next.pivots += report.pivots;
       next.leaves += report.leaves;
@@ -576,6 +592,12 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       next.reused_leaves += report.reused_leaves;
       next.revalidated_leaves += report.revalidated_leaves;
       next.discarded_leaves += report.discarded_leaves;
+      next.leaf_checks += report.leaf_checks;
+      next.leaf_check_work += report.leaf_check_work;
+      next.replayed_leaf_work += report.replayed_leaf_work;
+      next.cached_leaves += report.cached_leaves;
+      next.cached_work += report.cached_work;
+      next.skipped_work += report.skipped_work;
       if (report.depth > next.depth) next.depth = report.depth;
       report = static_cast<branch_report&&>(next);
       if (!ok || !report.survived) return ok;
@@ -600,7 +622,7 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       }
       // Restore every violation permanently in this attempt. Each retry
       // strictly grows the relaxation, and all LP/node leases are shared.
-      // Any old leaf at a shifted ordinal needs a fresh exclusion.
+      // Reusing a prior exclusion requires the same box and premises.
       ++stats.repairs;
       report.survivor.clear();
       if ((prepaid || revalidate) && !report.checkpoint.empty()) {
@@ -640,6 +662,8 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
     report.checkpoint_saturated = report.checkpoint_truncated = false;
   }
   report.revalidate = revalidate;
+  report.cache_leaves = cache_leaves;
+  report.leaf_cache = nullptr;
   report.revalidation_rows = nullptr;
   report.revalidation_count = 0;
   report.seed = nullptr;

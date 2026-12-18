@@ -354,7 +354,7 @@ if(BUILD_TESTING)
     add_test(NAME TopologyCertify_${proof} COMMAND test_topology_certify_${proof}
       "${CMAKE_CURRENT_BINARY_DIR}/${proof}-test.bin")
   endforeach()
-  foreach(component IN ITEMS branch projection growth widen network wedge transfer attribution panels branch_bank compose guards)
+  foreach(component IN ITEMS branch projection growth widen network wedge transfer attribution panels branch_bank compose guards restore)
     add_executable(test_production_${component} tests/topology_certify/production_${component}.cpp)
     target_link_libraries(test_production_${component} PRIVATE larch3_runtime)
     add_test(NAME Production_kernel_${component} COMMAND test_production_${component})

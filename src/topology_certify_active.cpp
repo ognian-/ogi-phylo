@@ -168,7 +168,7 @@ bool repack_active(const hybrid_bank& full, memory_budget& memory, topology_boun
                    hybrid_repack& result, error& err, topology_weight_slate_view warm, size_t limit,
                    bool converge, const buffer<hybrid_basis_index>* binding, hybrid_carry* carry,
                    size_t primitives, bool devex, buffer<uint8_t>& keep, uint64_t* forced,
-                   uint64_t* projection_work) noexcept {
+                   uint64_t* projection_work, bool pin_binding) noexcept {
   // The incoming selection may alias result.selected. Release it once
   // projected. A failed operation never leaves a local owner in the cache.
   auto prior = static_cast<hybrid_repack&&>(result);
@@ -182,9 +182,13 @@ bool repack_active(const hybrid_bank& full, memory_budget& memory, topology_boun
   prior = hybrid_repack{memory};
   hybrid_repack out{memory};
   const auto prepared = work.used - start;
+  // Restricting the rows can hide every positive coefficient of a
+  // binding column. Preserve each requested slot through compression
+  // just as we do when reusing an inverse from a previous fit.
+  const auto* pins = binding && pin_binding ? &p.keys : carry && carry->owner ? &carry->active : nullptr;
   const auto solved = repack_hybrid(p.local, memory, work, out, err, {p.weights.data(), p.weights.size()},
                                     limit, nullptr, converge, binding ? &p.keys : nullptr, carry,
-                                    p.local_primitives, devex, carry && carry->owner ? &carry->active : nullptr);
+                                    p.local_primitives, devex, pins);
   const auto fitted = work.used;
   const auto lifted = solved && p.lift(out, carry);
   const bool counted = !projection_work ||

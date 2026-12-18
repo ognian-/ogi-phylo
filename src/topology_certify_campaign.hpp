@@ -8,11 +8,20 @@ namespace matsen::larch3::topology_receipt_detail {
 // projection generator. No state or asserted bound is imported.
 enum class branch_bank_policy : uint8_t { adaptive, full, compact };
 enum class composition_policy : uint8_t { off, unions, anchor };
+enum class restore_policy : uint8_t { full, proof, rows, basis };
+
+constexpr const char* restore_name(restore_policy p) noexcept {
+  return p == restore_policy::proof ? "proof" : p == restore_policy::rows ? "rows" :
+         p == restore_policy::basis ? "basis" : "full";
+}
 
 struct campaign_options {
   const char* donor{};
   branch_bank_policy branch_bank{branch_bank_policy::adaptive};
   bool targeted{}, attribute{}, revalidate{}, guards{};
+  bool early_challenger{}, cache_leaves{}, restore_set{};
+  restore_policy restore{restore_policy::full};
+  uint64_t pilot_rounds{}, branch_scale{1};
   composition_policy composition{composition_policy::off};
   // Legacy transfer joins the first round. Zero requests adaptive batches.
   uint64_t donor_batch{UINT64_MAX};
@@ -28,6 +37,16 @@ struct campaign_report {
   uint64_t donor_batch{}, donor_batches{}, donor_refits{}, donor_paid{}, donor_refit_work{};
   uint64_t donor_first_work{}, donor_first_lower{}, donor_last_lower{}, donor_cached{};
   uint64_t first_round_work{}, first_round_lower{};
+  restore_policy restore{restore_policy::full};
+  uint64_t pilot_rounds{}, branch_scale{1};
+  bool early_attempted{}, early_limited{}, early_proved{};
+  uint64_t branch_pivots{}, replayed_leaf_work{};
+  uint64_t second_round_work{}, second_round_lower{};
+  uint64_t restore_bank{}, restore_active{}, restore_selection{}, restore_keys{}, restore_restarted{}, restore_fit_work{};
+  uint64_t early_pass{}, early_target{}, early_work{}, early_ns{}, early_nodes{}, early_rows{}, early_repairs{};
+  uint64_t early_violations{}, early_added{}, early_point_work{}, early_point_ns{}, early_gain_work{}, early_gain_ns{}, early_gain_lower{};
+  uint64_t leaf_checks{}, leaf_check_work{}, cached_leaves{}, cached_work{}, skipped_work{};
+  uint64_t distinct_leaves{}, duplicate_leaves{}, duplicate_work{}, repair_leaves{};
   composition_stats composed{}, anchor{};
   uint64_t guard_work{}, guard_splits{}, guard_cores{}, guard_hits{}, guard_offered{}, guard_added{};
   uint64_t guard_states{}, guard_truncated{}, guard_points{}, guard_anchors{}, guard_pairs{};
@@ -37,7 +56,7 @@ struct campaign_report {
   uint64_t branch_rows{}, branch_neighbors{}, branch_dependencies{}, branch_violations{}, branch_repairs{};
   uint64_t branch_recalled{};
   uint64_t log_nodes{}, log_leaves{}, log_bytes{}, log_advanced{};
-  bool log_saturated{}, log_truncated{}, adaptive_switch{}, compact_branch{};
+  bool log_saturated{}, log_truncated{}, log_current{}, adaptive_switch{}, compact_branch{};
   bool diagnostic{};
   attribution_report attribution{};
 };
