@@ -29,9 +29,15 @@ research proof of 11,048. Neither new proof came from a cold campaign.
 
 The [R12 study](R12.md) covers full pricing, transfer, joint receipts,
 feedback, operand search and single-founder optimization. The
-[current register](R12.tsv) separates native continuations from
+[R12 register](R12.tsv) separates native continuations from
 donor-assisted results. The [forecast audit](R12-forecast.md) tracks
 the effect of missing occurrence histories.
+
+The [R13 study](R13.md) covers automatic donor construction, fast
+repricing, projection recovery, fixed-bank branching and founder repair.
+Its [proof register](R13.tsv) retains the strongest checked endpoints
+across d1–d10. The [forecast study](R13-forecast.md) separates an old
+payment returning from an inequality paying for the first time.
 
 Run these commands from the research checkout on Linux. Publication uses Bash, Git, awk and GNU command-line tools. The resulting tree builds independently using CMake 3.31 or newer, Ninja, readelf, a GCC toolchain with the C++26 reflection support required by libogi, Ckit and libogi. No Python interpreter, research archive or research checkout is needed to configure, compile, test or run that tree.
 

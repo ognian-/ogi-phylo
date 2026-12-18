@@ -1,0 +1,41 @@
+group	stage	score	wall_s	observed_cpu_s	cpu_scope	work_or_count	evidence
+H	convert	59946	0.515607203	0.460467000	conversion	NA	startmat-matoptimize-plateau.vovZicRi/baseline/verify/convert.json
+H	serial-lead	59422	1322.890638055	NA	NA	job.publication_work=4140907895;job.work=84538709840	native-plateau-port.V9eldLOr/startmat-serial-native/RESULT.json|native-plateau-port.V9eldLOr/startmat-serial-native/LEDGER.jsonl
+H	constructor-prep	NA	23.572236744	NA	NA	distance_one_edges=17820	startmat-hamming-one.js9vnYuf/constructor-prep/SPLIT.json
+H	control-prep	NA	9.277504981	NA	NA	distance_one_edges=17820	startmat-hamming-one.js9vnYuf/control-prep/SPLIT.json
+H	paired-de-novo-1-assign	27518	7.078249828	NA	NA	NA	startmat-hamming-one.js9vnYuf/paired-de-novo-1-assign/ASSIGN.json|startmat-hamming-one.js9vnYuf/paired-search/PLAN.json
+H	paired-search	25392	993.870000616	1970.769075000	process	job.publication_work=0;job.work=19836963140	startmat-hamming-one.js9vnYuf/paired-search/run/RESULT.json|startmat-hamming-one.js9vnYuf/paired-search/run/LEDGER.jsonl|startmat-hamming-one.js9vnYuf/paired-search/PROCESS.json
+H	remainder-induced-assign	42157	3.838395557	NA	NA	NA	startmat-hamming-one.js9vnYuf/remainder-induced-assign/ASSIGN.json|startmat-hamming-one.js9vnYuf/remainder-search/PLAN.json
+H	remainder-search	41583	1085.641402655	2526.608145000	process	job.publication_work=488819693;job.work=42949781581	startmat-hamming-one.js9vnYuf/remainder-search/run/RESULT.json|startmat-hamming-one.js9vnYuf/remainder-search/run/LEDGER.jsonl|startmat-hamming-one.js9vnYuf/remainder-search/PROCESS.json
+H	graft-seam	66974	NA	4.246851485	seam only	profile=833853;directions=1245194,899294	startmat-hamming-one.js9vnYuf/best-halves-graft.json
+H	best-halves-graft-assign	66974	20.379009143	NA	NA	NA	startmat-hamming-one.js9vnYuf/best-halves-graft-assign/ASSIGN.json|startmat-hamming-one.js9vnYuf/full-graft-search/PLAN.json
+H	full-graft-search	59426	1601.340196954	3424.684347000	process	job.publication_work=8129527850;job.work=122456106110	startmat-hamming-one.js9vnYuf/full-graft-search/run/RESULT.json|startmat-hamming-one.js9vnYuf/full-graft-search/run/LEDGER.jsonl|startmat-hamming-one.js9vnYuf/full-graft-search/PROCESS.json
+H	graft-union	59420	60.801785210	60.785181000	process	native_chart=26348688106	startmat-hamming-one.js9vnYuf/historical-best-graft-source-union/PLAN.json|startmat-hamming-one.js9vnYuf/historical-best-graft-source-union/FINAL.json|startmat-hamming-one.js9vnYuf/historical-best-graft-source-union/PROCESS.json
+B	feedback	59446	122.446287455	NA	NA	NA	chart-propagation.ftoctmia/startmat-feedback-R1/RESULTS.json|chart-propagation.ftoctmia/startmat-feedback-R1/load.l3|startmat-grammar-continuation.upkc5qpo/INPUTS.json
+B	source-only-late	NA	46.296491259	NA	NA	NA	startmat-grammar-research.OHZkAW3t/exterior/source-only-late/RESULTS.json
+B	strict-source-only	59445	59.148644073	NA	NA	last_chart_advance=17254226938	startmat-grammar-research.OHZkAW3t/native/strict-source-only/native-plan.json|startmat-grammar-research.OHZkAW3t/native/strict-source-only/native-retained-proof.json
+B	retained-second-expansion	NA	60.945328607	NA	NA	NA	startmat-grammar-research.OHZkAW3t/exterior/retained-second-expansion/RESULTS.json
+B	strict-second-canonical	59443	51.202963452	NA	NA	last_chart_advance=17242151620	startmat-grammar-research.OHZkAW3t/native/strict-second-canonical/native-plan.json|startmat-grammar-research.OHZkAW3t/native/strict-second-canonical/native-retained-proof.json
+B	late-wide-discovery	NA	NA	NA	NA	NA	masked-pair-first/startmat/late-wide/PAID.json|masked-pair-first/startmat/late-wide/HANDOFF.json
+B	late-wide-validation	59442	10.814185007	10.792903623	verification only	NA	masked-pair-first/startmat/late-wide/verified/RESULT.json
+B	wide-repairs	59441	97.106552010	19.914219000	child verification only	host=45975092	atg-native.BSPHH5Oj/host/wide-repairs/PRODUCER.json|atg-native.BSPHH5Oj/host/wide-repairs/verify/RESULT.json
+B	low-repairs	59441	128.593626908	15.310044000	child verification only	host=62713279	atg-native.BSPHH5Oj/host/low-repairs/PRODUCER.json|atg-native.BSPHH5Oj/host/low-repairs/verify/RESULT.json
+B	both-combined	59434	63.694001199	28.676871000	child verification only	host=1792605	atg-native.BSPHH5Oj/donors/both-combined/COMBINATION.json|atg-native.BSPHH5Oj/donors/both-combined/RESULT.json
+F	record-low	59419	167.925829342	26.925409000	child verification only	host=60507489	atg-native.BSPHH5Oj/host/record-low/PRODUCER.json|atg-native.BSPHH5Oj/host/record-low/verify/RESULT.json
+F	record-combined	59418	41.798994619	29.929985000	child verification only	host=1758355	atg-native.BSPHH5Oj/host/record-combined/COMBINATION.json|atg-native.BSPHH5Oj/host/record-combined/verify/RESULT.json
+F	record-paths	NA	265.050189345	NA	NA	host=70458009	atg-native.BSPHH5Oj/host/record-paths/PRODUCER.json
+F	record-far	59416	103.808901303	56.959129000	child verification only	host=1764257	atg-native.BSPHH5Oj/host/record-far/COMBINATION.json|atg-native.BSPHH5Oj/host/record-far/verify/RESULT.json
+second	record-far-nested	59416	94.721528886	52.379702000	child verification only	host=1763929	atg-native.BSPHH5Oj/host/record-far-nested/COMBINATION.json|atg-native.BSPHH5Oj/host/record-far-nested/verify/RESULT.json
+second	low-archive	59441	231.289539298	30.300014000	child verification only	host=62713279	atg-native.BSPHH5Oj/host/low-archive/PRODUCER.json|atg-native.BSPHH5Oj/host/low-archive/verify/RESULT.json
+second	combined-all	59432	46.101798129	30.312396000	child verification only	host=1798855	atg-native.BSPHH5Oj/donors/combined-all/COMBINATION.json|atg-native.BSPHH5Oj/donors/combined-all/RESULT.json
+second	low-combined-all	59435	120.858018187	71.126468000	child verification only	host=1780369	atg-native.BSPHH5Oj/donors/low-combined-all/COMBINATION.json|atg-native.BSPHH5Oj/donors/low-combined-all/RESULT.json
+second	union-transfer	59418	351.423321511	261.679308000	process	native_chart=28786929453	atg-native.BSPHH5Oj/donors/union-transfer/PLAN.json|atg-native.BSPHH5Oj/donors/union-transfer/FINAL.json|atg-native.BSPHH5Oj/donors/union-transfer/PROCESS.json
+second	clade-search	59412	NA	NA	NA	clade_products=47026	atg-native.BSPHH5Oj/donors/clade-all/trace.log
+second	clade-validation	59412	16.442685489	16.441796000	process	NA	atg-native.BSPHH5Oj/donors/clade-all/verify/RESULT.json
+second	current-pairs	59411	10.604018469	NA	NA	search=55524175;repair=0;joint=0;publication=1368931557	atg-native.BSPHH5Oj/alternate/round-1/current-pairs.log
+second	current-portfolio	59410	10.551099937	NA	NA	search=51002843;repair=7105193;joint=143029;publication=1369444295	atg-native.BSPHH5Oj/alternate/round-1/current-portfolio.log
+second	wide-portfolio	59410	10.093531820	NA	NA	search=41572160;repair=5276281;joint=143209;publication=1369293490	atg-native.BSPHH5Oj/alternate/round-1/wide-portfolio.log
+first	s1-final	59408	196.286122169	NA	NA	job.portfolio_work=96528;job.publication_work=5823282949;job.repair_work=107349311;job.work=15364127220;offer.chart_work=724359979;offer.extension_work=157324528;offer.membership_work=153315421	atg-ab.AcpRA1PF/live/s1-final/run/RESULT.json|atg-ab.AcpRA1PF/live/s1-final/run/LEDGER.jsonl
+second	s2-release	59408	238.265711687	NA	NA	job.chart_work=30445899;job.portfolio_work=0;job.publication_work=1370379333;job.repair_work=1073762;job.work=26142770856;offer.chart_work=435661071;offer.extension_work=84817115;offer.membership_work=113811952	atg-ab.AcpRA1PF/live/s2-release/run/RESULT.json|atg-ab.AcpRA1PF/live/s2-release/run/LEDGER.jsonl
+guard	s2-guard	59408	89.111702496	NA	NA	job.portfolio_work=0;job.publication_work=1370379333;job.repair_work=146889260;job.work=8836790348;offer.chart_work=435661071;offer.extension_work=84817115;offer.membership_work=113811952	atg-ab.AcpRA1PF/live/s2-guard/run/RESULT.json|atg-ab.AcpRA1PF/live/s2-guard/run/LEDGER.jsonl
+after	production-refine	59406	86.946288240	NA	NA	exchange=1464165010;repair=108429907	larch3-production.sDVamcbc/donors/RESULT.json|larch3-production.sDVamcbc/reproduce-donors.sh
