@@ -1,0 +1,7 @@
+arm	group	rows	new_to_union	cuts_opening	cuts_union	cuts_both	paid	paid_union_hits
+control	all	2514	2513	2335	2046	2007	1	1
+control	shared	2514	2513	2335	2046	2007	1	1
+control	exclusive	0	0	0	0	0	0	0
+portable	all	2578	2577	2366	2078	2038	NA	NA
+portable	shared	2514	2513	2335	2046	2007	NA	NA
+portable	exclusive	64	64	31	32	31	NA	NA

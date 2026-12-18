@@ -1,0 +1,2 @@
+resident_rows	donor_rows	final_rows	payments	numerator	denominator	work	verify_work	paid_resident	paid_shared	paid_imported	paid_other	proof_sha256
+21702	21543	39810	168	61709647463	100000000	33035716788	201133449	73	49	46	0	96bb16f770d358980587ad075fd7d1c725906c9addf21d91e33d73779a13c5d3

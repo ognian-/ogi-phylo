@@ -53,6 +53,14 @@ founders. The [register](R15.tsv) and [proof replays](R15-replay.tsv)
 retain each strongest checked interval. The [forecast study](R15-forecast.md)
 compares direct and spectral shortlists against exact price covers.
 
+The [R16 study](R16.md) introduces `solve --profile frontier` and
+the [cold release test](R16-gate.md). The [register](R16.tsv)
+includes native and assisted endpoints. Use the independent
+[proof replays](R16-replay.tsv) to check those records and the
+[final founder runs](R16-repeat-runs.tsv) to assess single-command
+recovery. The publication gate requires both targets in each
+independently verified run.
+
 Run these commands from the research checkout on Linux. Publication uses Bash, Git, awk and GNU command-line tools. The resulting tree builds independently using CMake 3.31 or newer, Ninja, readelf, a GCC toolchain with the C++26 reflection support required by libogi, Ckit and libogi. No Python interpreter, research archive or research checkout is needed to configure, compile, test or run that tree.
 
 ## Make a clean snapshot

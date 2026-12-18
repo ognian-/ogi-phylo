@@ -1,0 +1,5 @@
+case	arm	omitted	missed_payees	violated	violated_payees	max_deficit_ticks	scale	needed_for_ceiling	needed_for_charge	threshold_hits	possible_solo	solo_full_paid	old_8	new_8	old_16	new_16	old_32	new_32	old_64	new_64
+d3	4-direct	300	13	26	9	85783388352	100000000000	1	1	25	24	8	1	4	1	6	2	9	5	11
+d3	4-first	300	30	41	22	155741387776	100000000000	2	2	34	0	0	4	5	9	11	16	18	21	23
+d4	4-direct	448	13	158	11	110368301001	100000000000	0	1	-1	-1	-1	0	2	3	2	3	2	3	2
+d4	4-first	448	20	79	16	100000000000	100000000000	1	2	67	47	10	0	5	1	6	2	8	8	14
