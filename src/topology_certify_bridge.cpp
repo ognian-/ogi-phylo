@@ -110,11 +110,12 @@ struct separator {
   error &err;
   bool streaming;
   const hybrid_bank* prior;
+  bool projections;
 
   // Separate winners per site. A seven-tip unit facet need not dominate
   // a smaller panel or a normal with a doubled coordinate in a later fit.
   size_t stride() const noexcept { return prior ? 10 : streaming ? 5 : 3; }
-  double cutoff() const noexcept { return prior ? -.5 - eps : eps; }
+  double cutoff() const noexcept { return prior && !projections ? -.5 - eps : eps; }
   unsigned lane(const bid &b) const noexcept {
     const unsigned base = prior && b.deficit <= eps ? 5 : 0;
     if (!streaming || b.width != 3) return base + b.width - 2;
@@ -379,6 +380,23 @@ struct separator {
       }
       if (r && s && t && !push(neighbors, j)) return false;
     }
+    // In a dense conflict graph one early hub can consume a whole pass.
+    // Stratify its rotated list instead. For each interval sample one
+    // neighbor at a deterministic offset. Compaction never overwrites
+    // an unread neighbor. The next price vector rotates the list again.
+    constexpr size_t width = 192;
+    if (projections && neighbors.size() > width) {
+      if (!work.take(width)) return false;
+      size_t first{};
+      const auto count = neighbors.size();
+      for (size_t j = 0; j < width; ++j) {
+        const auto n = count / width + (j < count % width);
+        neighbors[j] = neighbors[first + (pass * 1009 + i * 31 + j * 97) % n];
+        first += n;
+      }
+      report.truncated = true;
+      if (!neighbors.resize(width, err)) return false;
+    }
     return true;
   }
 
@@ -512,8 +530,41 @@ struct separator {
     if (!ogi::controlled_fallible_sort_u64(order.data(), order.size(), less, this, {&work, charge}))
       return false;
     const bid *previous = nullptr;
+    if (projections) {
+      // Reward coverage before spending more slots on another edge of
+      // an already covered clique. Require at least one new site for a
+      // pair and two for a triple, then relax the degree limit gradually.
+      // Concentrated families can still fill spare slots at the end.
+      buffer<size_t> seen{memory, true};
+      if (!work.take(input.sites) || !seen.resize(input.sites, err)) return false;
+      size_t distinct{};
+      if (!work.take(order.size())) return false;
+      for (auto k : order) {
+        const auto& b = best[k];
+        if (previous && !compare(*previous, b)) continue;
+        previous = &b;
+        order[distinct++] = k;
+      }
+      if (!order.resize(distinct, err)) return false;
+      size_t placed{};
+      for (size_t degree = 1; placed < cap && placed < distinct;) {
+        if (!work.take(distinct)) return false;
+        for (size_t j = placed; j < distinct && placed < cap; ++j) {
+          const auto& b = best[order[j]];
+          unsigned full{};
+          for (unsigned s = 0; s < b.width; ++s) full += seen[b.sites[s] - 1] >= degree;
+          if (full > 1) continue;
+          for (unsigned s = 0; s < b.width; ++s) ++seen[b.sites[s] - 1];
+          const auto tmp = order[placed];
+          order[placed++] = order[j];
+          order[j] = tmp;
+        }
+        degree = degree > distinct / 2 ? distinct : degree * 2;
+      }
+      previous = nullptr;
+    }
     size_t quota[10]{};
-    if (streaming) {
+    if (streaming && !projections) {
       size_t available[10]{}, distinct{};
       if (!work.take(order.size())) return false;
       for (auto i : order) {
@@ -544,7 +595,7 @@ struct separator {
       const auto &b = best[i];
       if (previous && !compare(*previous, b)) continue;
       previous = &b;
-      if (streaming) {
+      if (streaming && !projections) {
         if (!quota[lane(b)]) continue;
         --quota[lane(b)];
       }
@@ -591,7 +642,7 @@ struct separator {
     const auto pairs_budget = room > 65536 ? 65536 + (room - 65536) / 3 : room / 3;
     if (!slice(pairs_budget, [&]() noexcept { return pairs(); })) return false;
     const auto left = end - work.used;
-    if (!slice(left / 8, [&]() noexcept {
+    if (!projections && !slice(left / 8, [&]() noexcept {
           for (size_t rank = 0; rank < splits.size(); ++rank) {
             if (!work.take()) return false;
             const auto i = rotate(rank, splits.size());
@@ -627,17 +678,19 @@ struct separator {
 
 bool discover_bridge(topology_bound_input input, const double *prices, size_t columns, uint64_t cap,
                      uint64_t pass, memory_budget &memory, topology_bound_meter &work, wide_recipe &out,
-                     bridge_report &report, error &err, bool streaming, const hybrid_bank* prior) noexcept {
+                     bridge_report &report, error &err, bool streaming, const hybrid_bank* prior,
+                     bool projections) noexcept {
   out.primitives.clear();
   out.labels.clear();
   out.selection.clear();
   out.inputs.clear();
   out.cuts.clear();
   report = {};
-  if (!input.columns || !input.sites || input.leaves == UINT64_MAX || !prices || columns < input.sites)
+  if (!input.columns || !input.sites || input.leaves == UINT64_MAX || !prices || columns < input.sites ||
+      (projections && !prior))
     return fail(err, errc::malformed, columns, "invalid bridge separation request");
   if (input.leaves < 4 || !cap) return true;
-  separator s{input, prices, cap, pass, memory, work, out, report, err, streaming || prior, prior};
+  separator s{input, prices, cap, pass, memory, work, out, report, err, streaming || prior, prior, projections};
   if (s.run()) return true;
   report = {};
   out.primitives.clear();

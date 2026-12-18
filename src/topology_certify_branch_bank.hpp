@@ -27,6 +27,7 @@ bool compact_branch_bank(const hybrid_bank&, const wide_recipe&, size_t weights,
                          memory_budget&, topology_bound_meter&, branch_bank&, error&) noexcept;
 
 struct branch_bank_report {
+  branch_fixed_audit* fixed{};
   uint64_t rows{}, neighbors{}, dependencies{}, violated{}, repairs{}, work{}, recalled{};
   // Count a closure once on first solve or external replay. A duplicate
   // is a successful replay from a private repair prefix, not an inferred

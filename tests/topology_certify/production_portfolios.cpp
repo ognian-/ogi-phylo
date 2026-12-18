@@ -1,5 +1,6 @@
 #include "../../src/topology_certify_portfolios.hpp"
 #include "../../src/topology_certify_bridge.hpp"
+#include "../../src/topology_certify_counter.hpp"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -66,6 +67,57 @@ void contrasts() {
       }
       CHECK(!same);
     }
+
+  // The live dual is deliberately too expensive to admit any shape.
+  // The inherited site coordinates stay cheap. Trailing occurrence
+  // prices from the original partition must not enter the forecast.
+  buffer<double> local{memory, true}, point{memory, true};
+  CHECK(local.resize(n, err));
+  for (auto& x : local) x = 9.;
+  counter_points hints{memory};
+  hints.count = 2;
+  hints.sites = n;
+  hints.stride = n + 4;
+  hints.full = true;
+  CHECK(hints.coordinates.resize(hints.stride * hints.count, err));
+  for (size_t i = 0; i < hints.count; ++i)
+    for (size_t j = n; j < hints.stride; ++j) hints.coordinates[i * hints.stride + j] = UINT32_MAX;
+  portfolio_search search{memory};
+  portfolio_report stats{};
+  wide_recipe rows{memory};
+  bank = hybrid_bank{memory};
+  CHECK(search.generate(input, structure, bank, rows, local, point, 0, {16, 0, 0},
+                        menu, stats, work, err, true, &hints));
+  CHECK(stats.hint_vectors == 2 && stats.hint_scans == 1 && stats.hint_triples &&
+        stats.hint_weighted && stats.hint_pairs && stats.hint_work &&
+        stats.hint_offered == stats.hint_pairs + stats.hint_triples &&
+        stats.hint_novel && stats.hint_novel <= stats.hint_offered && stats.hint_offered == menu.primitives.size());
+  CHECK(extend_portfolio(rows, menu, memory, work, err) && search.admitted(rows, 0, stats, work, err));
+  CHECK(build_hybrid_rows(input, structure, weights, rows.primitives.data(), rows.primitives.size(),
+                          rows.labels.data(), rows.labels.size(), memory, work, bank, err));
+  CHECK(rows.selection.push({0, {1, 2}}, err));
+  hybrid_packing proof{memory};
+  CHECK(check_hybrid_packing(bank, {rows.selection.data(), 1}, memory, work, proof, err));
+  CHECK(search.observe(rows, stats, work, err) && search.observe(rows, stats, work, err));
+  CHECK(stats.hint_paid == 1 && stats.shape_paid == 1);
+  hints = counter_points{memory};
+  const auto initial = stats.hint_offered;
+  CHECK(search.generate(input, structure, bank, rows, local, point, 1, {16, 0, 0},
+                        menu, stats, work, err, true, &hints));
+  CHECK(stats.hint_vectors == 2 && stats.hint_scans == 2 && stats.hint_offered > initial);
+  CHECK(build_hybrid_rows(input, structure, weights, menu.primitives.data(), menu.primitives.size(),
+                          menu.labels.data(), menu.labels.size(), memory, work, replay, err));
+
+  // A fresh run without inherited hints has only these high prices.
+  portfolio_search fresh{memory};
+  portfolio_report no_points{};
+  CHECK(fresh.generate(input, structure, bank, rows, local, point, 0, {16, 0, 0},
+                       menu, no_points, work, err, true, &hints));
+  CHECK(!no_points.hint_vectors && !no_points.hint_offered && no_points.hint_scans == 1);
+  hints.count = 1;
+  CHECK(!fresh.generate(input, structure, bank, rows, local, point, 1, {16, 0, 0},
+                        menu, no_points, work, err, true, &hints));
+  CHECK(err.code == errc::invalid_graph);
 }
 
 void delayed() {
@@ -127,6 +179,34 @@ void delayed() {
   CHECK(rows.primitives.size() == 2 && rows.selection[0].row == 2 && rows.inputs[0].row == 0);
   CHECK(extend_portfolio(rows, menu, memory, work, err));
   CHECK(rows.primitives.size() == 2 && rows.selection[0].row == 2);
+}
+
+void dense_anchor() {
+  // One split conflicts with all 193 copies of the other split. Only
+  // that center reaches the stratified wedge cap. All pairs are exact
+  // unit witnesses, and duplicating a split cannot add a triple facet.
+  constexpr size_t n = 194;
+  topology_bound_deviation a[]{{0, 2}, {2, 2}}, b[]{{1, 2}, {2, 2}};
+  topology_bound_column cols[n]{};
+  double prices[n]{};
+  for (size_t j = 0; j < n; ++j) cols[j] = {j ? b : a, 2, 1};
+  const topology_bound_input input{cols, n, 4};
+  memory_budget memory{1 << 24};
+  topology_bound_meter work{full};
+  error err{};
+  hybrid_bank bank{memory};
+  wide_recipe menu{memory};
+  bridge_report report{};
+  CHECK(!discover_bridge(input, prices, n, 64, 1, memory, work, menu, report, err, true, nullptr, true));
+  CHECK(err.code == errc::malformed);
+  err = {};
+  CHECK(discover_bridge(input, prices, n, 64, 1, memory, work, menu, report, err, true, &bank, true));
+  CHECK(report.truncated && report.pairs == 64 && !report.triples && !report.four && report.contrasts == n);
+  topology_structure_bank structure{memory};
+  topology_weighted_bank weights{memory};
+  CHECK(build_hybrid_rows(input, structure, weights, menu.primitives.data(), menu.primitives.size(),
+                          menu.labels.data(), menu.labels.size(), memory, work, bank, err));
+  for (auto r : bank.rows) CHECK(r.rhs == 1 && r.count == 2);
 }
 
 void lineage() {
@@ -241,5 +321,6 @@ void lineage() {
 int main() {
   contrasts();
   delayed();
+  dense_anchor();
   lineage();
 }

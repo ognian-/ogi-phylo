@@ -4,6 +4,7 @@
 #include "topology_certify_archive.hpp"
 #include "topology_certify_branch.hpp"
 #include "topology_certify_branch_bank.hpp"
+#include "topology_certify_bank_pin.hpp"
 #include "topology_certify_transfer.hpp"
 #include "topology_certify_compose.hpp"
 #include "topology_certify_guards.hpp"
@@ -1612,7 +1613,7 @@ struct search {
     auto& report = run.branch;
     // A surviving integer point is evidence about this bank, not a tree.
     // Reprice successive replacements, checking each one against the enlarged bank.
-    const auto attempts = run.interrupted_round ? 1u : broad ? 6u : 2u;
+    const auto attempts = run.interrupted_round || run.options.fixed_bank ? 1u : broad ? 6u : 2u;
     for (unsigned attempt = 0; attempt < attempts; ++attempt) {
       if ((old.have_upper && lower >= old.upper) || !work.take(0))
         return work.stop == topology_bound_stop::none;
@@ -1631,7 +1632,7 @@ struct search {
       if (!report.checkpoint.empty()) prior_branch = static_cast<buffer<uint8_t>&&>(report.checkpoint);
       report.prior = prior_branch.data();
       report.prior_size = prior_branch.size();
-      report.save_checkpoint = run.next_state != nullptr;
+      report.save_checkpoint = run.next_state != nullptr && !run.options.fixed_bank;
       const auto nodes = report.nodes, leaves = report.leaves;
       const auto reused_splits = report.reused_splits, reused_leaves = report.reused_leaves;
       const auto used = work.used;
@@ -1663,6 +1664,15 @@ struct search {
       details.adaptive_switch |= policy == branch_bank_policy::adaptive && saturated && !run.interrupted_round;
       details.compact_branch |= use_compact;
       branch_bank_report subset{};
+      if (run.options.fixed_bank) {
+        auto& frozen = details.fixed;
+        if (use_compact) subset.fixed = &frozen;
+        else {
+          frozen.initial = frozen.full;
+          frozen.initial_rows = frozen.rows;
+          frozen.started = true;
+        }
+      }
       const bool ok = use_compact
           ? compact_branch_hybrid(proof, old, rows, bank, weights.rows.size(), opt, lower,
                                   input.sites <= 32 && bank.rows.size() <= 2048 ? bank.rows.size() : 128,
@@ -1716,6 +1726,7 @@ struct search {
       if (!report.survived || report.survivor.empty()) break;
       ++run.survivors;
       if (!details.survivor_work) details.survivor_work = work.used;
+      if (run.options.fixed_bank) return true;
       if (run.options.probe != probe_policy::off) {
         features.point(true, true);
         if (run.options.probe != probe_policy::observe) scheduled_guards = true;
@@ -1916,6 +1927,40 @@ struct search {
     return true;
   }
 
+  // Compare split policies against the very same checkpoint. Rebuilding
+  // the root basis supplies numerical advice only. Neither its objective,
+  // the checkpoint's prefix nor a subsequent pricing round can certify a
+  // gain here. A compact search may restore rows of this immutable matrix.
+  bool fixed_search(const frame& proof, const claim& old, hybrid_bank& bank,
+                    hybrid_repack& opt) noexcept {
+    auto& run = *job.automatic;
+    auto& details = run.details;
+    auto& audit = details.fixed;
+    if (!run.restored)
+      return fail(err, errc::malformed, 0, "fixed search needs a valid discovery checkpoint");
+    audit.target = old.lower;
+    audit.rows = bank.rows.size();
+    audit.columns = bank.columns;
+    audit.discarded_prefix_bytes = prior_branch.size();
+    prior_branch.clear();
+    const auto start = work.used;
+    if (!bank_pin(bank, audit.full, work, err)) return false;
+    audit.pin_work = work.used - start;
+    run.compact = broad;
+    const auto began = work.used;
+    if ((compact() && !prepare_active()) || !fit_once(bank, opt)) return false;
+    details.restore_fit_work = work.used - began;
+    details.startup_rows = bank.rows.size();
+    details.startup_columns = bank.columns;
+    details.startup_pivots = job.pivots;
+    details.startup_work = work.used;
+    job.best_lower = lower = old.lower;
+    run.branch_percent = 100;
+    run.reserved_work = work.limit - work.used;
+    audit.ready = true;
+    return split_or_repair(proof, old, bank, opt);
+  }
+
   bool autonomous(const frame& proof, const claim& old) noexcept {
     auto& run = *job.automatic;
     if (run.options.early_challenger || run.options.probe != probe_policy::off) early_epoch = clock_ns();
@@ -1930,6 +1975,7 @@ struct search {
     // partitions. Small partitions favor rotating projection searches.
     structural = broad && structure.blocks.size() >= 96 && input.leaves > 128;
     if (!restore(old, bank)) return false;
+    if (run.options.fixed_bank) return fixed_search(proof, old, bank, opt);
     const bool deep = work.limit - work.used > 8'000'000'000ULL;
     job.limits = broad ? widen_limits{16, deep ? 12000ULL : 3500ULL, deep ? 1500ULL : 500ULL, true, start_pass}
                        : widen_limits{6, deep ? 2000ULL : 400ULL, deep ? 768ULL : 192ULL};

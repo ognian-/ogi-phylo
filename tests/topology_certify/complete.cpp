@@ -47,22 +47,24 @@ struct fixture {
     if (b.value) CHECK(bank.coefficients.push(b, err));
   }
 
-  bool run(bool binding = true) {
+  bool run(bool binding = true, bool fast = false) {
     return complete_refit(bank, {out.selected.data(), out.selected.size()}, binding ? &keys : nullptr,
-                          6, memory, work, out, stats, err, &carry);
+                          6, memory, work, out, stats, err, &carry, fast);
   }
 };
 
-void full_bank() {
+void full_bank(bool fast) {
   for (int mode = 0; mode < 3; ++mode) {
     fixture f;
     if (!mode) f.out.selected.clear();
-    CHECK(f.run(mode == 2));
+    CHECK(f.run(mode == 2, fast));
     const auto& s = f.stats;
     CHECK(s.rows == 7 && s.columns == 6 && s.warm_rows == size_t(mode != 0));
     CHECK(s.basis_used == (mode == 2) && s.zero_basics == size_t(mode == 2));
     CHECK(s.active == size_t(mode) && s.dormant == 7 - s.active && s.awakened == 5);
     CHECK(s.work == f.work.used && s.pivots && s.scans && !s.limited);
+    CHECK(s.fast == fast && s.full_scans && s.priced_rows);
+    CHECK(s.scans == s.full_scans + s.partial_scans);
     CHECK(s.converged && !s.violations && s.max_violation < 1e-7);
     CHECK(f.out.available && f.out.converged && f.out.dual.size() == 6);
     CHECK(f.carry.owner == &f.bank && f.carry.rows == 7 && f.carry.primitives == 6);
@@ -76,6 +78,37 @@ void full_bank() {
     for (size_t j = 0; j < 6; ++j) CHECK(!checked.prices[j]);
     CHECK(f.out.selected[4].weight.numerator == 3 && f.out.selected[4].weight.denominator == 2);
   }
+}
+
+void rounded_restart() {
+  // The checked payments leave slack on nominally binding columns.
+  // Only an independent solve of the named basis can justify its use.
+  fixture slow, fast;
+  slow.out.selected[0].weight = fast.out.selected[0].weight = {99'999'999, 100'000'000};
+  CHECK(slow.run() && !slow.stats.basis_used);
+  CHECK(fast.run(true, true) && fast.stats.basis_used && fast.stats.zero_basics == 1);
+  CHECK(fast.out.packing.lower == 110 && fast.stats.converged);
+  fixture invalid;
+  invalid.keys[1].column = 2; // at the proposed basis site 1 has load two
+  CHECK(invalid.run(true, true) && !invalid.stats.basis_used && invalid.out.packing.lower == 110);
+  fixture excess;
+  excess.out.selected[0].weight = {100'000'001, 100'000'000};
+  CHECK(!excess.run(true, true) && !excess.out.available && excess.err.code == errc::malformed);
+}
+
+void periodic_pricing() {
+  fixture f;
+  f.bank = hybrid_bank{f.memory};
+  f.bank.sites = f.bank.columns = 96;
+  f.out.selected.clear();
+  for (size_t j = 0; j < f.bank.sites; ++j) f.row(96 - j, {j, 1});
+  f.work.limit = 20'000'000;
+  CHECK(f.run(false, true) && f.stats.converged && f.out.packing.lower == 96 * 97 / 2);
+  CHECK(f.stats.full_scans >= 4 && f.stats.partial_scans > 64);
+  CHECK(f.stats.priced_rows < 96 * 97 / 4 && f.stats.violations == 0);
+  // Hard interruptions during a new call cannot publish the old slate.
+  f.work.limit = f.work.used + 1;
+  CHECK(!f.run(false, true) && f.stats.limited && !f.stats.converged && !f.out.available);
 }
 
 void safeguards() {
@@ -105,6 +138,9 @@ void safeguards() {
 } // namespace
 
 int main() {
-  full_bank();
+  full_bank(false);
+  full_bank(true);
+  rounded_restart();
+  periodic_pricing();
   safeguards();
 }

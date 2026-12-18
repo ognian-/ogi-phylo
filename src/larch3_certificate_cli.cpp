@@ -60,18 +60,22 @@ struct limits {
   }
 };
 
-bool write_hash(const buffer<uint8_t>& b, hash_text& text, topology_bound_meter& w, error& err) noexcept {
-  if (!w.take(b.size()))
-    return ready(w, err);
-  ogi::sha256_digest hash{};
-  if (!ogi::sha256({b.data(), b.size()}, hash))
-    return fail(err, errc::overflow, 0, "certificate hash input too long");
+void format_hash(const ogi::sha256_digest& hash, hash_text& text) noexcept {
   constexpr char hex[] = "0123456789abcdef";
   for (size_t i = 0; i < 32; ++i) {
     text[2 * i] = hex[hash.bytes[i] >> 4];
     text[2 * i + 1] = hex[hash.bytes[i] & 15];
   }
   text[64] = 0;
+}
+
+bool write_hash(const buffer<uint8_t>& b, hash_text& text, topology_bound_meter& w, error& err) noexcept {
+  if (!w.take(b.size()))
+    return ready(w, err);
+  ogi::sha256_digest hash{};
+  if (!ogi::sha256({b.data(), b.size()}, hash))
+    return fail(err, errc::overflow, 0, "certificate hash input too long");
+  format_hash(hash, text);
   return ready(w, err);
 }
 
@@ -605,6 +609,32 @@ void describe_profile(io::json_writer& json, const topology_receipt_detail::camp
 }
 
 void describe_searches(io::json_writer& json, const topology_receipt_detail::campaign_report& m) noexcept {
+  if (m.fixed.requested) {
+    const auto& f = m.fixed;
+    hash_text hash{};
+    json.key("fixed_bank").object()
+        .field("ready", f.ready).field("started", f.started)
+        .field("target", f.target).field("rows", f.rows).field("columns", f.columns)
+        .field("initial_rows", f.initial_rows)
+        .field("discarded_prefix_bytes", f.discarded_prefix_bytes)
+        .field("separated", f.separated).field("excluded", f.excluded)
+        .field("separation_work", f.separation_work).field("pin_work", f.pin_work)
+        .field("sampled", f.sampled);
+    if (f.ready) {
+      format_hash(f.full, hash);
+      json.field("full_sha256", hash);
+    }
+    if (f.started) {
+      format_hash(f.initial, hash);
+      json.field("initial_sha256", hash);
+    }
+    json.key("excluded_sha256").array();
+    for (size_t i = 0; i < f.sampled; ++i) {
+      format_hash(f.sample[i], hash);
+      json.string(hash);
+    }
+    json.end().end();
+  }
   if (m.requested_portfolios) {
     const auto& p = m.portfolios;
     json.key("portfolios").object()
@@ -957,7 +987,7 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   const bool compose = c.composition != topology_receipt_detail::composition_policy::off;
   const bool selective = c.restore_set || c.restore != topology_receipt_detail::restore_policy::full;
   const bool activation = c.activation != topology_receipt_detail::activation_policy::off;
-  const bool searches = c.portfolios || c.operands || c.strong;
+  const bool searches = c.portfolios || c.operands || c.strong || c.fixed_bank;
   const bool advanced = searches || activation || c.root_integral || c.prefix_set ||
                         selective || c.pilot_rounds || c.early_challenger || c.cache_leaves ||
                         c.branch_scale != 1 || trace || c.profile_basis;
@@ -965,6 +995,15 @@ bool build(const certificate_options& options, certificate_result& r, error& err
                         c.guards || advanced || options.branch_percent != UINT64_MAX;
   if (controls && (!options.improve || options.plan))
     return fail(err, errc::malformed, 0, "search controls require automatic discovery");
+  if (c.fixed_bank) {
+    if (!options.resume || (options.branch_percent != UINT64_MAX && options.branch_percent != 100) ||
+        c.operands || c.portfolios || c.targeted || compose || c.guards || c.early_challenger ||
+        c.root_integral || c.pilot_rounds || c.donor || c.attribute || trace || activation ||
+        c.restore != topology_receipt_detail::restore_policy::full || c.prefix_set)
+      return fail(err, errc::malformed, 0, "--fixed-bank requires resume and a branch-only search");
+    inputs.branch_percent = 100;
+    if (!bank) inputs.campaign.branch_bank = branch_bank_policy::compact;
+  }
   if (searches && (c.attribute || activation || schedule || c.donor))
     return fail(err, errc::malformed, 0, "experimental searches require ordinary discovery without a donor or schedule");
   if (c.portfolios && (c.operands || compose || c.targeted))
@@ -1046,6 +1085,8 @@ bool build(const certificate_options& options, certificate_result& r, error& err
       r.prior_proof_sha256[i] = r.proof_sha256[i];
   if (!improve(staged, files, budget, r, err))
     return false;
+  if (c.fixed_bank && !r.discovery.restored)
+    return fail(err, errc::malformed, 0, "--fixed-bank requires a replayable discovery checkpoint within budget");
   // Preserve the request even when a closed interval or exhausted
   // intake budget left discovery with no opportunity to run.
   r.discovery.details.restore = staged.campaign.restore;
@@ -1061,6 +1102,7 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   r.discovery.details.requested_portfolios = staged.campaign.portfolios;
   r.discovery.details.requested_operands = staged.campaign.operands;
   r.discovery.details.requested_strong = staged.campaign.strong;
+  r.discovery.details.fixed.requested = staged.campaign.fixed_bank;
   r.elapsed_ns = clock_ns() - budget.start;
   return create_file(
              files.result, [&](byte_sink sink) noexcept { return describe(sink, r, true); }, err) &&
@@ -1112,6 +1154,10 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
     }
     if (certify && key == "--operands" && !q.campaign.operands) {
       q.campaign.operands = true;
+      continue;
+    }
+    if (certify && key == "--fixed-bank" && !q.campaign.fixed_bank) {
+      q.campaign.fixed_bank = true;
       continue;
     }
     if (certify && key == "--strong" && !q.campaign.strong) {
@@ -1335,8 +1381,9 @@ bool certify_directory(const certificate_options& options, certificate_result& r
     options.prices->denominator = 0;
   const bool restart = options.restart_race || options.adaptive_restart || options.completion_restart;
   if ((restart || options.portfolio) &&
-      (options.campaign.portfolios || options.campaign.operands || options.campaign.strong))
-    return fail(err, errc::malformed, 0, "portfolios, operands and strong branching require a single search");
+      (options.campaign.portfolios || options.campaign.operands || options.campaign.strong ||
+       options.campaign.fixed_bank))
+    return fail(err, errc::malformed, 0, "experimental searches require a single search");
   if ((restart || options.portfolio) &&
       (options.campaign.probe != topology_receipt_detail::probe_policy::off || options.campaign.profile_basis ||
        options.campaign.root_integral || options.campaign.prefix_set ||
@@ -1389,7 +1436,7 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
                   "  [--basis-reuse measure|siblings|both|paired] [--prefix standard|large|compact]\n"
                   "  [--completion-restart restart|keep] [--root-integral]\n"
                   "  [--activation none|same|frozen|refit|integer]\n"
-                  "  [--portfolios | --operands] [--strong]\n"
+                  "  [--portfolios | --operands | --fixed-bank] [--strong]\n"
                   "  [--work N] [--verify-work N] [--memory-mib N] [--seconds N]\n"
                   "Starter caps apply only to fresh automatic proofs. Reserve up to two thirds of time.\n"
                   "Branch share applies to remaining discovery time and work after a checked fit.\n"
@@ -1398,6 +1445,7 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
                   "--portfolios prices incidence and shared-topology projections in one automatic search.\n"
                   "--operands expands complementary rows and neighborhoods of surviving assignments.\n"
                   "--strong compares candidate splits by solving trial child relaxations.\n"
+                  "--fixed-bank branches from a restored bank without discovery or prior splits.\n"
                   "--compose compares group unions with single-site growth. --guards prices compatible splits.\n"
                   "--revalidate rechecks prior leaf payments during compact branching.\n"
                   "--early-challenger tries one integer probe before guard pricing.\n"

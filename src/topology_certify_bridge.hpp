@@ -16,9 +16,12 @@ struct bridge_report {
 // Streaming reserves work for emission and may return complete proposals
 // from truncated, rotating sweeps. With an existing bank, split the winners
 // by binary contrast and reserve slots for tight and mildly slack offers.
+// The optional projection sweep requires a bank, focuses on strict pair
+// and triple violations and spreads the wedge budget across contrasts.
 // It makes no claim of separation closure.
 bool discover_bridge(topology_bound_input, const double *prices, size_t columns, uint64_t cap, uint64_t pass,
                      memory_budget &, topology_bound_meter &, wide_recipe &, bridge_report &,
-                     error &, bool streaming = false, const hybrid_bank* prior = nullptr) noexcept;
+                     error &, bool streaming = false, const hybrid_bank* prior = nullptr,
+                     bool projections = false) noexcept;
 
 } // namespace matsen::larch3::topology_receipt_detail

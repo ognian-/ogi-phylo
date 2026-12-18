@@ -130,6 +130,27 @@ Use `--seconds`, `--plateau-spr-seconds`, `--memory-mib` and
 `--tbr-passes` to change them. This path excludes `--refine` and
 `--donor`.
 
+To compare parent selection on an identical checked tree, run each arm
+with its own output directory.
+
+~~~sh
+build/larch3 optimize --refine --source leader.pb --founder-arm single --out serial
+build/larch3 optimize --refine --source leader.pb --founder-arm diverse --out diverse
+build/larch3 optimize --refine --source leader.pb --founder-arm all --out unfiltered
+~~~
+
+Each arm starts with fixed-topology state assignment. The single arm
+advances the best checked literal after each repair. The other arms
+freeze the parent for a round. The diverse arm selects complementary
+clades by named leaf membership before exchange. The all arm offers
+the unfiltered menu. For a fresh SPR opening use `--founders` in place
+of `--refine`. These comparisons exclude external donors and TBR.
+Use `--founder-rounds N` (1–6, default 6) and `--founder-work N`
+(default 30 billion, with one fifth reserved for the clade audit).
+The work cap applies to controlled repair, selection, exchange and
+accounting. The overall time cap also covers the opening and publication.
+Compare actual work, process CPU time and completed rounds.
+
 ## Certify or replay a score
 
 ~~~sh
@@ -501,6 +522,12 @@ reference. Source trees may differ. All output directories must be new.
   lower bounds cannot be added. The joint verifier checks every raw site
   debit, counts the fixed floor once and rounds the total once. It accepts
   two or more parts. The producer currently combines two at a time.
+  Add `--allow-single` to retain an outcome when only one partition
+  earns payment. In that case the result is an ordinary proof, with
+  `sole_part` equal to 0 for the first input or 1 for the donor. Use
+  `verify --certificate` for this output. A requested joint history
+  still includes both partitions. Without this option, zero payment
+  on either side stops the joint request.
 * `--rounds N` requests up to N extra rounds of incidence and shape
   separation. Each local search receives the shared site prices and its
   own occurrence prices. Every round rebuilds the new rows and refits the
@@ -514,6 +541,47 @@ units, 4,096 MiB and 1,200 seconds. Override them with `--work`,
 proof replayed. A failed operation exits 2 and leaves no new proof
 directory. Numerical convergence is a diagnostic on this bank. Only
 the checked rational packing or the retained proof determines the bound.
+
+### Price histories, rotation and reuse
+
+~~~sh
+build/larch3 refit --resume proof --fast --history --out prices
+build/larch3 refit --resume proof --fast --rounds 2 --projections --out trials
+build/larch3 refit --resume proof --rotate 2 --deduplicate --rounds 1 --out alternative
+build/larch3 refit --resume proof --donor alternative --deduplicate --history --out shared
+build/larch3 refit --resume proof --donor alternative --mode joint --history --out private
+~~~
+
+* `--fast` tries a numerical restart even when rounding the exact
+  payments left a little slack on a formerly binding column. The solver
+  checks the reconstructed basis and falls back on failure. Cached reduced
+  costs screen decisions between exhaustive scans. A separate residual
+  check tests all original inequalities. This can save substantial work
+  on unchanged banks. With new rows it can also change the pivot path
+  and increase work. Compare `pricing_work` and `round_pricing_work`
+  separately.
+* `--history` writes `HISTORY.tsv`, with original blocks and sites,
+  primitive and cut dependencies, transfer mappings, full prices, exact
+  capacity remainders and sparse payments for each completed fit.
+  `RESULT.json` includes the frame count, work, bytes and SHA-256.
+  Histories are for analysis only. Verification and continuation do not
+  require them.
+* `--projections` requires one bank and `--rounds N`. It gives inherited
+  site hints a separate projection menu. The hints can propose rows.
+  Every inequality is independently rebuilt before pricing.
+* `--rotate N` takes one bank, prices it and proposes up to N disjoint
+  site exchanges on a shortlist of blocks. An optional positive
+  `--seed S` varies the shortlist. A fresh certification checks the
+  proposed partition, then compatible rows transfer from the original.
+  This builds a donor and can return a weaker bound. Preserve the parent.
+  Its score is `donor_prior`, and `prior` is the new opening. Acquisition,
+  including the opening check, counts toward `work`. With `--history`,
+  the initial parent fit goes into `PARENT.tsv`. The transferred bank
+  starts a separate history with its own occurrence coordinates.
+* `--deduplicate` indexes transferred recipes after coordinate translation
+  and remaps references to equivalent resident rows. It retains distinct
+  aliases when an ingredient needs them. Use with transfer, shapes or
+  rotation. The joint solver keeps separate occurrence coordinates.
 
 ### Optional automatic searches
 
@@ -536,6 +604,21 @@ assignments. `--strong` spends part of an enabled branching budget on
 trial child solves. A trial can influence the split, but only checked
 child proofs can close a branch. Inspect `discovery.operands` and
 `discovery.strong` for work and outcomes.
+
+To isolate the split policy on the same saved operand bank, run
+
+~~~sh
+build/larch3 certify --resume edited --fixed-bank --out ordinary
+build/larch3 certify --resume edited --fixed-bank --strong --out trials-strong
+~~~
+
+These runs require a valid checkpoint. Both discard earlier split trees,
+recompute root advice and reserve the search for branching. The default
+compact search may restore omitted rows of that same bank. Use
+`--branch-bank full` to start with every row. Compare the full matrix
+and starting subset hashes in `discovery.fixed_bank` along with the
+checked exclusion counts. An excluded assignment alone cannot certify
+an increase in the global lower bound.
 
 Use these controls with one automatic search. They exclude explicit
 plans, restart races, activation, scheduled probes and donors.

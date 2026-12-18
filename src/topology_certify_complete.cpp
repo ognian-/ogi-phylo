@@ -43,7 +43,7 @@ bool run(const hybrid_bank& bank, topology_weight_slate_view warm,
   // back to pricing warm support first, then the entire bank. The solver
   // replays the slate and keeps it if exact rounding loses objective.
   if (!repack_hybrid(bank, memory, work, out, err, warm, SIZE_MAX, nullptr, true, binding,
-                     carry, primitives, true, binding, true)) return false;
+                     carry, primitives, true, binding, true, stats.fast)) return false;
   stats.basis_used = out.restarted;
   if (!work.take(out.selected.size())) return false;
   for (const auto& pick : out.selected)
@@ -76,10 +76,11 @@ bool run(const hybrid_bank& bank, topology_weight_slate_view warm,
 bool complete_refit(const hybrid_bank& bank, topology_weight_slate_view warm,
                     const buffer<hybrid_basis_index>* binding, size_t primitives,
                     memory_budget& memory, topology_bound_meter& work, hybrid_repack& out,
-                    completion_stats& stats, error& err, hybrid_carry* final_basis) noexcept {
+                    completion_stats& stats, error& err, hybrid_carry* final_basis, bool fast) noexcept {
   // The input slate may alias out.selected. Publish only once all checks
   // have succeeded and never reuse a caller's old inverse on a new bank.
   stats = {};
+  stats.fast = fast;
   const auto start = work.used;
   hybrid_repack result{memory};
   hybrid_carry carry{memory};
@@ -88,6 +89,9 @@ bool complete_refit(const hybrid_bank& bank, topology_weight_slate_view warm,
   stats.work = work.used - start;
   stats.pivots = result.pivots;
   stats.scans = result.iterations;
+  stats.full_scans = result.full_scans;
+  stats.partial_scans = result.partial_scans;
+  stats.priced_rows = result.priced_rows;
   if (!ok) {
     stats.limited = work.stop != topology_bound_stop::none;
     stats.converged = false;

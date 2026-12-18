@@ -32,6 +32,7 @@ struct hybrid_repack {
   buffer<double> dual;
   hybrid_packing packing;
   uint64_t iterations{}, pivots{};
+  uint64_t full_scans{}, partial_scans{}, priced_rows{};
   bool available{}, converged{}; // convergence describes numerical pricing only
   bool restarted{}; // installed the supplied row and binding-column basis
   explicit hybrid_repack(memory_budget& m) noexcept : selected{m, true}, dual{m, true}, packing{m} {}
@@ -50,7 +51,8 @@ bool repack_hybrid(const hybrid_bank&, memory_budget&, topology_bound_meter&, hy
                    buffer<double>* raw = nullptr, bool converge_warm = false,
                    const buffer<hybrid_basis_index>* binding = nullptr,
                    hybrid_carry* carry = nullptr, size_t primitives = 0, bool use_devex = false,
-                   const buffer<hybrid_basis_index>* pins = nullptr, bool complete_pricing = false) noexcept;
+                   const buffer<hybrid_basis_index>* pins = nullptr, bool complete_pricing = false,
+                   bool fast = false) noexcept;
 
 // On the same simplex basis, optimize a different objective after imposing
 // a fractional score target. These extra numerical solves never supply

@@ -9,14 +9,163 @@ bool equal(topology_weight_fraction a, topology_weight_fraction b) noexcept {
          __uint128_t(a.numerator) * b.denominator == __uint128_t(b.numerator) * a.denominator;
 }
 
+// Index only remapped recipes. Hashes choose buckets. Full equality includes
+// the kind, debit or premise ordinal, and every operand and multiplier.
+struct recipe_index {
+  topology_bound_meter& work;
+  error& err;
+  dependency_transfer& out;
+  buffer<size_t> table, scratch;
+  buffer<uint8_t> required, claimed;
+
+  recipe_index(memory_budget& m, topology_bound_meter& w, error& e, dependency_transfer& result) noexcept
+      : work{w}, err{e}, out{result}, table{m,true}, scratch{m,true},
+        required{m,true}, claimed{m,true} {}
+
+  bool initialize(const wide_recipe& a, const wide_recipe& b, size_t weights, bool shapes) noexcept {
+    const auto start = work.used;
+    const auto primitives = a.primitives.size() + b.primitives.size();
+    const auto total = primitives + a.cuts.size() + b.cuts.size();
+    if (total > (SIZE_MAX - 1) / 2)
+      return fail(err, errc::overflow, total, "dependency index extent overflows");
+    if (!work.take(2*total + 1) || !table.resize(2*total + 1, err) ||
+        !work.take(primitives) || !claimed.resize(primitives, err) ||
+        !work.take(b.primitives.size()) || !required.resize(b.primitives.size(), err)) return false;
+    // Keep an injection on donor operands. This deliberately overprotects
+    // aliases in disjoint cuts, avoiding a quadratic conflict graph. Each
+    // original cut remains representable without combining multipliers,
+    // which could exceed its divisor. The ordinary pass checks all extents.
+    if (!shapes) {
+      if (!work.take(b.inputs.size()) || !work.take(b.primitives.size())) return false;
+      for (const auto& x : b.inputs) if (x.row < required.size()) required[x.row] = 1;
+      const auto protect = [&](uint64_t id) noexcept {
+        if (id >= weights && id - weights < required.size()) required[id - weights] = 1;
+      };
+      for (const auto& p : b.primitives) {
+        if (p.kind != hybrid_kind::cycle && p.kind != hybrid_kind::triple) continue;
+        if (p.first > b.labels.size() || p.count > b.labels.size() - p.first || p.count > 2)
+          return fail(err, errc::malformed, p.first, "invalid dependency operand extent");
+        if (!work.take(p.count)) return false;
+        for (size_t j = 0; j < p.count; ++j) {
+          protect(b.labels[p.first+j].block);
+          protect(b.labels[p.first+j].tip);
+        }
+      }
+    }
+    out.dedup_work += work.used - start;
+    return true;
+  }
+
+  struct key {
+    uint64_t kind, index;
+    size_t first, count;
+  };
+  static constexpr uint64_t cut_kind = uint64_t(hybrid_kind::paths) + 1;
+  static key describe(hybrid_primitive p) noexcept {
+    return {uint64_t(p.kind), p.index, p.first, p.count};
+  }
+  static key describe(recipe_cut c) noexcept { return {cut_kind, c.divisor, c.first, c.count}; }
+  key resident(size_t id) const noexcept {
+    const auto& r = out.rows;
+    return id < r.primitives.size() ? describe(r.primitives[id]) :
+                                      describe(r.cuts[id-r.primitives.size()]);
+  }
+  hybrid_label item(key k, size_t j) const noexcept {
+    if (k.kind != cut_kind) return out.rows.labels[k.first+j];
+    const auto x = out.rows.inputs[k.first+j];
+    return {x.row, x.multiplier};
+  }
+  static uint64_t hash(hybrid_label x) noexcept {
+    auto v = (x.block * 1000037 + x.tip) * 0x9e3779b97f4a7c15ULL;
+    v ^= v >> 27;
+    v *= 0x94d049bb133111ebULL;
+    return v ^ (v >> 31);
+  }
+  static bool equal_item(hybrid_label x, hybrid_label y) noexcept {
+    return x.block == y.block && x.tip == y.tip;
+  }
+
+  bool match(key a, key b, bool& same) noexcept {
+    if (a.kind != b.kind || a.index != b.index || a.count != b.count) return true;
+    if (!work.take(a.count)) return false;
+    size_t i{};
+    while (i < a.count && equal_item(item(a,i), item(b,i))) ++i;
+    if (i == a.count) { same = true; return true; }
+    if (a.kind != cut_kind && a.kind != uint64_t(hybrid_kind::incidence)) return true;
+    // Only incidence labels and cut ingredients admit arbitrary permutations.
+    // Consume occurrences one by one so multiplicity is preserved even on
+    // malformed inputs. SIZE_MAX is a consumed entry in the probe sequence.
+    scratch.clear();
+    const size_t n = a.count * 2 + 1;
+    if (!work.take(n) || !scratch.resize(n, err)) return false;
+    for (size_t j = 0; j < a.count; ++j) {
+      auto slot = hash(item(a,j)) % n;
+      while (scratch[slot]) {
+        if (!work.take()) return false;
+        slot = (slot+1) % n;
+      }
+      scratch[slot] = j+1;
+    }
+    for (size_t j = 0; j < b.count; ++j) {
+      const auto x = item(b,j);
+      auto slot = hash(x) % n;
+      for (;;) {
+        if (!work.take()) return false;
+        const auto id = scratch[slot];
+        if (!id) return true;
+        if (id != SIZE_MAX && equal_item(item(a,id-1), x)) break;
+        slot = (slot+1) % n;
+      }
+      scratch[slot] = SIZE_MAX;
+    }
+    same = true;
+    return true;
+  }
+
+  // id enters as the next merged ordinal. Change it only on an exact hit.
+  bool intern(key k, bool importing, size_t original, size_t& id) noexcept {
+    const auto start = work.used;
+    const bool protect = importing && k.kind != cut_kind && required[original];
+    if (!work.take(k.count + 1)) return false;
+    uint64_t h = hash({k.kind, k.index}) + k.count;
+    for (size_t j = 0; j < k.count; ++j) h += hash(item(k,j));
+    auto slot = h % table.size();
+    bool blocked{};
+    while (table[slot]) {
+      if (!work.take()) return false;
+      const size_t other = table[slot]-1;
+      bool same{};
+      if (importing && !match(k, resident(other), same)) return false;
+      if (same) {
+        if (!protect || !claimed[other]) {
+          id = other;
+          if (k.kind == cut_kind) ++out.duplicate_cuts;
+          else ++out.duplicate_primitives;
+          break;
+        }
+        blocked = true;
+      }
+      slot = (slot+1) % table.size();
+    }
+    if (!table[slot]) {
+      table[slot] = id+1;
+      if (blocked) ++out.retained_aliases;
+    }
+    if (protect) claimed[id] = 1;
+    out.dedup_work += work.used - start;
+    return true;
+  }
+};
+
 struct merger {
   topology_bound_input input;
   dependency_source target, donor;
   memory_budget& memory;
   topology_bound_meter& work;
   error& err;
-  bool shapes_only;
+  bool shapes_only, deduplicate;
   dependency_transfer out{memory};
+  recipe_index index{memory, work, err, out};
   buffer<size_t> weights{memory, true}, clauses{memory, true};
   size_t columns{input.sites};
 
@@ -290,7 +439,10 @@ struct merger {
       }
       if (!p.count) p.first = 0;
       map[i] = out.rows.primitives.size();
-      if (!add(out.rows.primitives, p)) return false;
+      if (deduplicate && !index.intern(index.describe(p), importing, i, map[i])) return false;
+      if (map[i] != out.rows.primitives.size()) {
+        if (!out.rows.labels.resize(first, err)) return false;
+      } else if (!add(out.rows.primitives, p)) return false;
     }
     return true;
   }
@@ -318,11 +470,19 @@ struct merger {
         ++out.dropped_cuts;
         continue;
       }
-      map[n + i] = out.rows.primitives.size() + out.rows.cuts.size();
-      if (!add(out.rows.cuts, {out.rows.inputs.size(), cut.count, cut.divisor})) return false;
+      const auto next = out.rows.primitives.size() + out.rows.cuts.size();
+      map[n + i] = next;
+      const recipe_cut mapped{out.rows.inputs.size(), cut.count, cut.divisor};
+      if (!deduplicate && !add(out.rows.cuts, mapped)) return false;
       for (size_t j = 0; j < cut.count; ++j) {
         const auto x = src.inputs[cut.first + j];
         if (!add(out.rows.inputs, {map[x.row], x.multiplier})) return false;
+      }
+      if (deduplicate) {
+        if (!index.intern(index.describe(mapped), importing, i, map[n+i])) return false;
+        if (map[n+i] == next) {
+          if (!add(out.rows.cuts, mapped)) return false;
+        } else if (!out.rows.inputs.resize(mapped.first, err)) return false;
       }
     }
     return true;
@@ -330,6 +490,7 @@ struct merger {
 
   bool run(const buffer<hybrid_basis_index>* binding) noexcept {
     if (!partition() || (!shapes_only && (!index_weights() || !index_clauses())) ||
+        (deduplicate && !index.initialize(target.rows, donor.rows, donor.weights.rows.size(), shapes_only)) ||
         !primitives(target.rows, out.target_rows, false) || !primitives(donor.rows, out.donor_rows, true) ||
         !cuts(target.rows, out.target_rows, false) || !cuts(donor.rows, out.donor_rows, true)) return false;
     for (const auto& x : target.rows.selection) {
@@ -352,8 +513,8 @@ struct merger {
 bool transfer_dependencies(topology_bound_input input, dependency_source target, dependency_source donor,
                            const buffer<hybrid_basis_index>* target_binding, memory_budget& memory,
                            topology_bound_meter& work, dependency_transfer& result, error& err,
-                           bool shapes_only) noexcept {
-  merger merge{input, target, donor, memory, work, err, shapes_only};
+                           bool shapes_only, bool deduplicate) noexcept {
+  merger merge{input, target, donor, memory, work, err, shapes_only, deduplicate};
   if (!merge.run(target_binding)) return false;
   result = static_cast<dependency_transfer&&>(merge.out);
   return true;

@@ -123,7 +123,16 @@ void triangles() {
   // row revalidation and the leaf cache.
   report.save_checkpoint = false;
   report.reuse_growth = true;
+  branch_fixed_audit fixed{};
+  stats.fixed = &fixed;
   run();
+  CHECK(fixed.started && fixed.initial_rows == 3 && fixed.excluded == stats.repairs);
+  CHECK(fixed.excluded && fixed.excluded == fixed.sampled && fixed.excluded == fixed.separated);
+  CHECK(fixed.separation_work && fixed.pin_work && fixed.separation_work + fixed.pin_work < stats.work);
+  for (size_t i = 0; i < fixed.sampled; ++i)
+    for (size_t j = 0; j < i; ++j)
+      CHECK(__builtin_memcmp(fixed.sample[i].bytes, fixed.sample[j].bytes, sizeof(fixed.sample[i].bytes)));
+  stats.fixed = nullptr;
   CHECK(report.profile_basis && !report.basis && !report.revalidate && report.checkpoint.empty());
   CHECK(stats.repairs && report.growth_restores && report.growth_work && !report.growth_fallbacks);
   replay();
@@ -187,7 +196,12 @@ void triangles() {
   run(9, bank.rows.size());
   CHECK(stats.rows == bank.rows.size() && !stats.repairs);
   replay();
+  branch_fixed_audit open{};
+  stats.fixed = &open;
   run(10);
+  CHECK(open.separated == open.excluded + 1 && open.excluded == stats.repairs);
+  CHECK(!__builtin_memcmp(open.initial.bytes, fixed.initial.bytes, sizeof(fixed.initial.bytes)));
+  stats.fixed = nullptr;
   CHECK(stats.repairs && report.survived && !report.proved);
   for (const auto& r : bank.rows) {
     uint64_t sum{};

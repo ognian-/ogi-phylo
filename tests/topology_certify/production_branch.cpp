@@ -419,8 +419,21 @@ void strong_branching() {
   r.prior_size = r.checkpoint.size();
   run(12);
   CHECK(r.proved && r.reused_splits);
+  branch_basis survivor{memory};
+  r.reuse_growth = true;
+  r.basis = &survivor;
   run(13);
   CHECK(r.survived && !r.proved);
+  // A nonselected trial must not leave a dormant bound in the LP.
+  // Every shadow column on the survivor's basis must be accounted for
+  // by a real split. The last nontrial LP produced the survivor itself.
+  size_t committed_columns{};
+  for (const auto row : survivor.shadow) committed_columns += row != 0;
+  CHECK(!survivor.shadow.empty() && r.experiments.trials && !r.reused_splits);
+  CHECK(committed_columns + r.experiments.trials + r.leaves + 1 <=
+        r.nodes + r.experiments.retained_closed);
+  r.reuse_growth = false;
+  r.basis = nullptr;
   for (uint64_t cap = 300; cap < 200000; cap += 2677) {
     r.work_limit = cap;
     run(12);

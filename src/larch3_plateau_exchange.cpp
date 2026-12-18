@@ -169,7 +169,8 @@ struct grammar {
     return true;
   }
 
-  bool add(const graph& g, const buffer<uint64_t>& leaves) noexcept {
+  bool add(const graph& g, const buffer<uint64_t>& leaves,
+           buffer<uint64_t>* incidence=nullptr, uint64_t bit=0) noexcept {
     buffer<uint64_t> mapped{memory, true}, parts{memory, true}, key{memory, true};
     if (!mapped.resize(g.nodes.size(), err)) return false;
     for (size_t i = 0; i < leaves.size(); ++i) {
@@ -210,6 +211,10 @@ struct grammar {
         if (key[i - 1] == key[i]) return invalid(err, "overlapping exchange child covers");
       ogi::sort(parts.begin(), parts.end(), [](auto a, auto b) { return a < b; });
       if (!intern(key, mapped[u]) || !insert(mapped[u], parts)) return false;
+      if (incidence && key.size()<leaves.size()) {
+        if (incidence->size()<sets.size() && !incidence->resize(sets.size(), err)) return false;
+        (*incidence)[mapped[u]] |= bit;
+      }
     }
     return true;
   }
@@ -637,6 +642,69 @@ bool exchange_io::save(const tree& source, const buffer<uint64_t>& leaves,
   result.verified = true;
   result.stop = "verified";
   return true;
+}
+
+bool measure_clades(const char* const* paths, size_t count, const uint64_t* totals,
+                    size_t anchor, size_t winner, unsigned keep, const exchange_limits& limits,
+                    clade_report& result, error& err) noexcept {
+  err = {};
+  result = {};
+  if (!paths || !totals || !count || count>64 || anchor>=count || winner>=count || keep>64)
+    return invalid(err, "invalid named clade comparison");
+  memory_budget memory{limits.memory_bytes};
+  meter work{limits.work_limit, 0, limits.deadline_ns, clock_ns(), nullptr, err, limits.cancellation};
+  struct receipt {
+    meter& paid;
+    clade_report& output;
+    ~receipt() { output.work=paid.spent; }
+  } charge{work, result};
+  grammar lang{memory, work, err};
+  graph basis{};
+  buffer<uint64_t> names{memory,true}, incidence{memory,true};
+  if (!read(paths[0], basis, memory, work) || !ranked(basis, names, work)) return false;
+  uint64_t paid{};
+  const auto bit = [](size_t i) noexcept { return uint64_t{1}<<i; };
+  for (size_t i=0; i<count; ++i) {
+    graph donor{};
+    buffer<uint64_t> ids{memory,true};
+    if (i && (!read(paths[i], donor, memory, work) ||
+              !matching(basis, names, donor, ids, memory, work))) return false;
+    const graph& g = i ? donor : basis;
+    if (g.edges.size()+1!=g.nodes.size())
+      return invalid(err, "clade comparison requires literal trees");
+    if (!lang.add(g, i ? ids : names, &incidence, bit(i))) return false;
+    if (totals[i]<totals[anchor]) paid |= bit(i);
+  }
+  // The interning dictionary compares sorted leaf ranks after hash
+  // lookup. Leaf aliases and observed genomes have already been matched.
+  if (!work.take((count+1)*incidence.size())) return false;
+  for (auto mask : incidence) {
+    if (!mask || (mask&bit(anchor))) continue;
+    ++result.novel;
+    if (mask&paid) ++result.productive;
+    if ((mask&paid) && (mask&bit(winner))) ++result.retained;
+    for (size_t i=0; i<count; ++i) if (mask&bit(i)) {
+      ++result.introduced[i];
+      if (mask&bit(winner)) ++result.survived[i];
+    }
+  }
+  // Keep the strongest literal, then greedily cover genuinely new
+  // clades. A candidate adding no clades consumes no exchange slot.
+  if (keep) result.selected=bit(winner);
+  for (unsigned n=1; n<keep && n<count; ++n) {
+    if (!work.take((count+1)*incidence.size())) return false;
+    uint64_t gain[64]{};
+    for (auto mask : incidence) if (!(mask&result.selected))
+      for (size_t i=0; i<count; ++i) gain[i]+=bool(mask&bit(i));
+    size_t pick=count;
+    for (size_t i=0; i<count; ++i)
+      if (gain[i] && (pick==count || gain[i]>gain[pick] ||
+          (gain[i]==gain[pick] && totals[i]<totals[pick]))) pick=i;
+    if (pick==count) break;
+    result.selected |= bit(pick);
+    result.marginal[pick]=gain[pick];
+  }
+  return work.take(0);
 }
 
 bool exchange(const char* const* paths, size_t count, const char* output,

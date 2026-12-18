@@ -38,9 +38,11 @@ struct discovery_state {
 // for optional resumption, accounting for all work even on rejected hints.
 // Optionally preserve the validated frame in private staging before a
 // time-limited refit. Never reopen the original file to make this copy.
+// Only retain rounded keys for a caller that reconstructs and tests the
+// numerical basis independently of the already checked positive slate.
 bool load_discovery(const char* path, const claim&, topology_bound_input, const topology_structure_bank&,
                     const topology_weighted_bank&, discovery_state&, memory_budget&, topology_bound_meter&,
-                    error&, const char* retain_path = nullptr) noexcept;
+                    error&, const char* retain_path = nullptr, bool keep_rounded_basis = false) noexcept;
 
 // Save only named constraints before a bank extension. The caller must
 // translate all displaced row ordinals before attempting a warm restart.

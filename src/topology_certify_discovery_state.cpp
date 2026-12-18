@@ -311,7 +311,7 @@ bool save_discovery(const char* path, const claim& old, const wide_recipe& rows,
 bool load_discovery(const char* path, const claim& old, topology_bound_input input,
                     const topology_structure_bank& structure, const topology_weighted_bank& weights,
                     discovery_state& out, memory_budget& memory, topology_bound_meter& work,
-                    error& err, const char* retain_path) noexcept {
+                    error& err, const char* retain_path, bool keep_rounded_basis) noexcept {
   buffer<uint8_t> bytes{memory, true};
   if (!read_file(path, bytes, work, err))
     return false;
@@ -478,7 +478,7 @@ bool load_discovery(const char* path, const claim& old, topology_bound_input inp
       tight = false;
       break;
     }
-  if (!tight)
+  if (!tight && !keep_rounded_basis)
     s.binding.clear();
   if (!work.take(0))
     return false;

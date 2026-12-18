@@ -27,4 +27,15 @@ struct exchange_result {
 bool exchange(const char* const* paths, size_t count, const char* output,
     const exchange_limits&, exchange_result&, error&) noexcept;
 
+// Exact named clade incidence over a checked set of TREEs. A productive
+// clade is absent from the anchor and occurs on at least one tree with
+// a strictly lower checked score. This is coverage, not causal credit.
+struct clade_report {
+  uint64_t work{}, selected{}, novel{}, productive{}, retained{};
+  uint64_t introduced[64]{}, survived[64]{}, marginal[64]{};
+};
+bool measure_clades(const char* const* paths, size_t count, const uint64_t* totals,
+                    size_t anchor, size_t winner, unsigned keep, const exchange_limits&,
+                    clade_report&, error&) noexcept;
+
 } // namespace matsen::larch3::plateau

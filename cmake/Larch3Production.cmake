@@ -259,6 +259,8 @@ add_library(larch3_runtime STATIC
   src/larch3_certificate_refit.cpp
   src/topology_certify_dependencies.cpp
   src/topology_certify_complete.cpp
+  src/topology_certify_history.cpp
+  src/topology_certify_rotate.cpp
   src/larch3_certificate_portfolio.cpp
   src/larch3_certificate_improve.cpp
   src/larch3_solve_cli.cpp
@@ -353,7 +355,7 @@ if(BUILD_TESTING)
     "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/topology-certify-public"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/public_cli.cmake")
 
-  foreach(proof IN ITEMS complement_search recover discovery_state bridge_stream complete dependencies join)
+  foreach(proof IN ITEMS complement_search recover discovery_state bridge_stream complete dependencies join history rotate)
     add_executable(test_topology_certify_${proof} tests/topology_certify/${proof}.cpp)
     target_link_libraries(test_topology_certify_${proof} PRIVATE larch3_runtime)
     add_test(NAME TopologyCertify_${proof} COMMAND test_topology_certify_${proof}

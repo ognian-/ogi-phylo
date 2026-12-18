@@ -54,6 +54,10 @@ struct simplex {
   bool allocation_failed{};
   double goal{};
   bool complete_pricing{};
+  bool fast{};
+  buffer<double> estimates{memory, true};
+  unsigned age{};
+  double last_gain{};
 
   bool index() noexcept {
     if (!bank.sites || bank.sites > bank.columns)
@@ -292,6 +296,7 @@ struct simplex {
         delta += projected[a.index] * a.value;
         dot += adjoint[a.index] * a.value;
       }
+      if (age) estimates[j] -= last_gain * delta;
       adjust(j, delta, dot);
     }
     for (auto i : active)
@@ -330,6 +335,7 @@ struct simplex {
         if (pos != SIZE_MAX) delta += z[pos] * a.value;
       }
       const auto v = norm * delta * delta;
+      if (age) estimates[j] -= last_gain * delta;
       if (v > devex[j].squared) devex[j].squared = v;
     }
     for (auto i : active) {
@@ -348,19 +354,32 @@ struct simplex {
     return __builtin_isfinite(q) && q > 0 ? gain * gain / q : gain * gain;
   }
 
-  bool price(bool warm, size_t& enter, double& gain) noexcept {
-    if (!step(rows.size() + cells.size() + active.size())) return false;
+  // Cached reduced costs screen candidates between exhaustive scans.
+  // Re-evaluate the exact sparse dot product for every potential winner.
+  // Neither a stale estimate nor a warm-only scan can end full pricing.
+  bool price(bool warm, size_t& enter, double& gain, hybrid_repack& result) noexcept {
+    if (age >= 32) age = 0;
+    const bool screen = age != 0;
+    if (!step(rows.size() + active.size() + (screen ? 0 : cells.size()))) return false;
     gain = 1e-8;
     double best{};
     enter = SIZE_MAX;
+    uint64_t priced{};
     for (size_t j = 0; j < rows.size(); ++j) {
       const auto& row = rows[j];
       if (row.basic != SIZE_MAX || row.excluded || (warm && !row.warm)) continue;
+      if (screen) {
+        const auto candidate = estimates[j] + 1e-7;
+        if (candidate <= 1e-8 || rank(j, candidate) <= best) continue;
+        if (!step(row.count)) return false;
+      }
+      ++priced;
       double delta = row.cost;
       for (size_t k = 0; k < row.count; ++k) {
         const auto& a = cells[row.first + k];
         delta -= constraints[a.index].price * a.value;
       }
+      if (fast && !warm) estimates[j] = delta;
       if (delta <= 1e-8) continue;
       const auto score = rank(j, delta);
       if (score > best) {
@@ -380,6 +399,10 @@ struct simplex {
         enter = rows.size() + i;
       }
     }
+    result.priced_rows += priced;
+    if (warm || screen) ++result.partial_scans;
+    else ++result.full_scans;
+    if (fast && !warm) ++age;
     return true;
   }
 
@@ -472,6 +495,7 @@ struct simplex {
     const size_t width = p + grow;
     if (!step(constraints.size() + width * (updates + 3) + (grow ? stride + col.count : 0))) return false;
     double norm{};
+    if (age && !step(rows.size() + 1)) return false;
     if (!devex.empty() && !prepare_devex(enter, norm)) return false;
     if (grow) {
       if (!add_line(p) || !active.push(leave, err)) {
@@ -496,7 +520,9 @@ struct simplex {
       l[t] /= out.direction;
       constraints[active[t]].price += gain * l[t];
     }
+    last_gain = gain;
     if (!devex.empty()) update_devex(norm, out, l);
+    if (age && out.basic < rows.size()) estimates[out.basic] = -gain / out.direction;
     for (auto i : active) {
       const auto& c = constraints[i];
       if (i == leave || c.direction == 0) continue;
@@ -529,7 +555,7 @@ struct simplex {
     for (const auto& key : keys) {
       if (key.row >= rows.size() || key.column >= columns.size()) return false;
       const auto i = columns[key.column].group;
-      if (i == SIZE_MAX || constraints[i].binding || out.packing.prices[key.column]) return false;
+      if (i == SIZE_MAX || constraints[i].binding || (!fast && out.packing.prices[key.column])) return false;
       constraints[i].binding = true;
     }
     for (const auto& key : keys) {
@@ -542,6 +568,13 @@ struct simplex {
       }
       if (!__builtin_isfinite(gain) || !pivot(key.row, gain, true)) return false;
       ++out.pivots;
+    }
+    if (fast) {
+      // The exact payment grid need not make all named capacities tight.
+      // Solve from the original RHS, independently of those payments.
+      if (!recover(nullptr)) return false;
+      out.restarted = true;
+      return true;
     }
     if (!step(constraints.size() + keys.size())) return false;
     for (auto& c : constraints) {
@@ -655,11 +688,17 @@ struct simplex {
   }
 
   bool restore(hybrid_carry& state, size_t primitives) noexcept {
-    if (!remap(state, primitives)) return false;
+    return remap(state, primitives) && recover(&state);
+  }
+
+  bool recover(hybrid_carry* state) noexcept {
     const auto p = active.size();
     if (!work.take(p + 2 * p * p + 2 * constraints.size())) return false;
     if (!consistent()) return false;
-    for (auto& c : constraints) c.direction = double(c.representative < bank.sites);
+    for (auto& c : constraints) {
+      c.direction = double(c.representative < bank.sites);
+      c.price = 0;
+    }
     uint64_t basic{}, zero{};
     for (auto i : active) {
       auto& c = constraints[i];
@@ -692,10 +731,12 @@ struct simplex {
       }
       // Break ties at the restored point. The proof readback always
       // starts from the original, unperturbed right-hand side.
-      c.value += 1e-10 * (1 + double(mix(c.representative + 1) & 0xfffff) / 1048576);
+      if (state) c.value += 1e-10 * (1 + double(mix(c.representative + 1) & 0xfffff) / 1048576);
     }
-    state.basics += basic;
-    state.zero += zero;
+    if (state) {
+      state->basics += basic;
+      state->zero += zero;
+    }
     return true;
   }
 
@@ -750,11 +791,13 @@ struct simplex {
       carry->work += work.used - start;
       if (!ready) return false;
     }
-    if (complete_pricing && !start_edges()) return false;
+    if (fast && (!work.take(rows.size()) || !estimates.resize(rows.size(), err))) return false;
+    if (complete_pricing && !fast && !start_edges()) return false;
     if (binding && warm && binding->size() >= warm &&
         binding->size() <= stride && binding->size() <= pivot_limit && !install(result, *binding)) {
-      if (!reset_basis() || (complete_pricing && !start_edges())) return false;
+      if (!reset_basis() || (complete_pricing && !fast && !start_edges())) return false;
     }
+    if (fast && !result.restarted && !start_edges()) return false;
     if (complete_pricing && result.restarted) {
       // Hundreds of installed zero basics can otherwise cycle for many
       // thousands of pivots. Perturb *basic* values, keeping this starting
@@ -763,7 +806,9 @@ struct simplex {
       for (size_t i = 0; i < constraints.size(); ++i)
         constraints[i].value += 1e-8 * (1 + double(mix(i + 1) & 0xfffff) / 1048576);
     }
-    if (use_devex && !complete_pricing) {
+    // At a restored basis we can start a fresh Devex reference cheaply,
+    // avoiding a sweep of every edge norm for each installation pivot.
+    if ((use_devex && !complete_pricing) || (fast && result.restarted)) {
       if (!work.take(rows.size() + constraints.size()) || !devex.resize(rows.size() + constraints.size(), err))
         return false;
       if (!reset_devex()) {
@@ -777,7 +822,7 @@ struct simplex {
       tail = p * p + 384 * p + 12 * (bank.columns + rows.size()) + 6 * transpose.size();
       size_t enter{};
       double gain{};
-      if (!price(initial, enter, gain)) break;
+      if (!price(initial, enter, gain, result)) break;
       ++result.iterations;
       // A warm support can take more pivots than it has rows. Opening
       // the full problem too soon can strand the solve below the incumbent.
@@ -786,6 +831,10 @@ struct simplex {
         continue;
       }
       if (enter == SIZE_MAX) {
+        if (age > 1) {
+          age = 0;
+          continue;
+        }
         result.converged = true;
         break;
       }
@@ -1058,7 +1107,7 @@ bool repack_hybrid(const hybrid_bank& bank, memory_budget& memory, topology_boun
                    hybrid_repack& result, error& err, topology_weight_slate_view warm, size_t pivot_limit,
                    buffer<double>* raw, bool converge_warm, const buffer<hybrid_basis_index>* binding,
                    hybrid_carry* carry, size_t primitives, bool use_devex,
-                   const buffer<hybrid_basis_index>* pins, bool complete_pricing) noexcept {
+                   const buffer<hybrid_basis_index>* pins, bool complete_pricing, bool fast) noexcept {
   if (raw) raw->clear();
   // The caller may warm-start in place. Keep that storage alive while
   // clearing publication on every failure, even a failed warm replay.
@@ -1069,6 +1118,7 @@ bool repack_hybrid(const hybrid_bank& bank, memory_budget& memory, topology_boun
   hybrid_repack out{memory};
   simplex lp{bank, memory, work, err};
   lp.complete_pricing = complete_pricing;
+  lp.fast = fast && complete_pricing;
   if (!initial(lp, out, warm, pivot_limit, converge_warm, false, nullptr, binding, carry, primitives,
                use_devex, pins)) {
     // Completed pivots still consume the branch allowance on a hard

@@ -280,6 +280,8 @@ src/topology_certify_guards.cpp	src/topology_certify_guards.cpp
 src/topology_certify_guards.hpp	src/topology_certify_guards.hpp
 src/topology_certify_hidden.cpp	src/topology_certify_hidden.cpp
 src/topology_certify_hidden.hpp	src/topology_certify_hidden.hpp
+src/topology_certify_history.cpp	src/topology_certify_history.cpp
+src/topology_certify_history.hpp	src/topology_certify_history.hpp
 src/topology_certify_hybrid.cpp	src/topology_certify_hybrid.cpp
 src/topology_certify_hybrid_dp.cpp	src/topology_certify_hybrid_dp.cpp
 src/topology_certify_hybrid_dp.hpp	src/topology_certify_hybrid_dp.hpp
@@ -328,6 +330,8 @@ src/topology_certify_restart.hpp	src/topology_certify_restart.hpp
 src/topology_certify_restore.hpp	src/topology_certify_restore.hpp
 src/topology_certify_retention.cpp	src/topology_certify_retention.cpp
 src/topology_certify_retention.hpp	src/topology_certify_retention.hpp
+src/topology_certify_rotate.cpp	src/topology_certify_rotate.cpp
+src/topology_certify_rotate.hpp	src/topology_certify_rotate.hpp
 src/topology_certify_round.cpp	src/topology_certify_round.cpp
 src/topology_certify_round.hpp	src/topology_certify_round.hpp
 src/topology_certify_shape_prices.cpp	src/topology_certify_shape_prices.cpp
@@ -418,6 +422,7 @@ tests/topology_certify/congruence.cpp	tests/topology_certify/congruence.cpp
 tests/topology_certify/connector.cpp	tests/topology_certify/connector.cpp
 tests/topology_certify/dependencies.cpp	tests/topology_certify/dependencies.cpp
 tests/topology_certify/discovery_state.cpp	tests/topology_certify/discovery_state.cpp
+tests/topology_certify/history.cpp	tests/topology_certify/history.cpp
 tests/topology_certify/hybrid_dp.cpp	tests/topology_certify/hybrid_dp.cpp
 tests/topology_certify/hybrid_math.cpp	tests/topology_certify/hybrid_math.cpp
 tests/topology_certify/hybrid_rows.cpp	tests/topology_certify/hybrid_rows.cpp
@@ -458,6 +463,7 @@ tests/topology_certify/recover.cpp	tests/topology_certify/recover.cpp
 tests/topology_certify/refinement.cpp	tests/topology_certify/refinement.cpp
 tests/topology_certify/repack.cpp	tests/topology_certify/repack.cpp
 tests/topology_certify/reprice.cpp	tests/topology_certify/reprice.cpp
+tests/topology_certify/rotate.cpp	tests/topology_certify/rotate.cpp
 tests/topology_certify/shape_prices.cpp	tests/topology_certify/shape_prices.cpp
 tests/topology_certify/shell_groups.cpp	tests/topology_certify/shell_groups.cpp
 tests/topology_certify/shells.cpp	tests/topology_certify/shells.cpp

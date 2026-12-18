@@ -3,10 +3,22 @@
 #include "topology_certify_wide_write.hpp"
 #include "topology_certify_repack.hpp"
 
+#include <ogi/sha256.hpp>
+
 namespace matsen::larch3::topology_receipt_detail {
 
 struct claim;
 struct counter_points;
+
+// Diagnostics for a single frozen search. Hashes identify a matrix or a
+// point for the experiment only. Neither can replace integer verification.
+struct branch_fixed_audit {
+  static constexpr size_t sample_limit = 64;
+  bool requested{}, ready{}, started{};
+  uint64_t target{}, rows{}, columns{}, initial_rows{}, discarded_prefix_bytes{};
+  uint64_t excluded{}, sampled{}, separated{}, separation_work{}, pin_work{};
+  ogi::sha256_digest full{}, initial{}, sample[sample_limit]{};
+};
 
 struct branch_experiment {
   // Trials are LP solves, including unsuccessful attempts. Retained

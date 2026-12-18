@@ -1,4 +1,5 @@
 #include "topology_certify_branch_bank.hpp"
+#include "topology_certify_bank_pin.hpp"
 
 #include <ogi/fallible_sort_u64.hpp>
 
@@ -480,7 +481,9 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
                            const hybrid_bank& full, size_t weights, const hybrid_repack& fit,
                            uint64_t target, size_t extra, memory_budget& memory, topology_bound_meter& work,
                            branch_report& report, branch_bank_report& stats, error& err) noexcept {
+  auto* fixed = stats.fixed;
   stats = {};
+  stats.fixed = fixed;
   const auto start = work.used;
   const auto nodes = report.nodes_limit, pivots = report.pivot_limit, cap = report.work_limit;
   const auto deadline = report.deadline_ns;
@@ -549,6 +552,14 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       }
       branch_bank slim{memory};
       if (!s.project(slim)) return false;
+      if (fixed && !fixed->started) {
+        const auto began = local.used;
+        const bool ok = bank_pin(slim.bank, fixed->initial, local, reason);
+        fixed->pin_work += local.used - began;
+        if (!ok) return false;
+        fixed->initial_rows = slim.bank.rows.size();
+        fixed->started = true;
+      }
       stats.rows = slim.bank.rows.size();
       stats.dependencies += slim.dependencies;
       branch_report next{memory};
@@ -664,8 +675,11 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
           if (!matrix.resize(width, ignored)) matrix.clear();
         }
       }
-      if (!s.separate(report.survivor, stats.violated, matrix.empty() ? nullptr : matrix.data()))
-        return false;
+      const auto began = local.used;
+      const bool complete = s.separate(report.survivor, stats.violated, matrix.empty() ? nullptr : matrix.data());
+      if (fixed) fixed->separation_work += local.used - began;
+      if (!complete) return false;
+      if (fixed) ++fixed->separated;
       if (stats.violated == before) {
         report.survived = true;
         return true;
@@ -674,6 +688,22 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       // strictly grows the relaxation, and all LP/node leases are shared.
       // Reusing a prior exclusion requires the same box and premises.
       ++stats.repairs;
+      if (fixed) {
+        // This call starts with no prefix and only adds constraints. A
+        // rejected assignment violates a row that every later candidate
+        // must satisfy. Hence each completed rejection is distinct, even
+        // after the optional cross-arm identity sample fills up.
+        const auto slot = fixed->excluded++;
+        if (slot < fixed->sample_limit) {
+          const auto bytes = report.survivor.size() * sizeof(uint32_t);
+          if (!local.take(bytes)) return false;
+          fixed->pin_work += bytes;
+          if (!ogi::sha256({reinterpret_cast<const uint8_t*>(report.survivor.data()), bytes},
+                           fixed->sample[slot]))
+            return fail(reason, errc::overflow, bytes, "invalid split survivor size");
+          ++fixed->sampled;
+        }
+      }
       report.survivor.clear();
       if (project_basis && !prefix_mask)
         growth_mask = static_cast<buffer<uint8_t>&&>(matrix);

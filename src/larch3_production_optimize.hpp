@@ -3,6 +3,7 @@
 #include <larch3/larch3_plateau.hpp>
 
 namespace matsen::larch3 {
+enum class founder_arm { standard, single, diverse, all };
 
 // Paths and any verified, original-coordinate site priorities in base.guide
 // are borrowed for this call. Only tree search uses the priorities. The
@@ -17,6 +18,8 @@ struct production_optimize_options {
   bool automatic_spr{true};
   // Produce and recombine independent repair trajectories from one TREE.
   bool founders{};
+  founder_arm arm{};
+  uint64_t founder_work{30'000'000'000}, founder_rounds{6};
 };
 
 // Requires a fresh output directory. Checked results (0 completed, 3 bounded)

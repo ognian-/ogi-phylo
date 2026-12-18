@@ -942,6 +942,7 @@ struct boxes {
     buffer<double> raw{memory, true};
     error reason{};
     const auto old = box[j];
+    const auto prior = shadow[j];
     const bool ready = copy_basis(copy, local) && copy.owner;
     if (ready) {
       if (!bounds(j, range)) {
@@ -988,7 +989,21 @@ struct boxes {
       }
     }
     work.used += local.used;
-    return (!ready || bounds(j, old)) && work.take(0);
+    if (ready && !prior) {
+      // Only a committed split may extend the live LP. A trial on a
+      // fresh column appended two temporary bound rows. Keeping even
+      // their inactive forms changes the simplex tie order, and can
+      // change the next integer point without changing the split.
+      if (!work.take(8)) return false;
+      box[j] = old;
+      shadow[j] = 0;
+      lp.rows.pop();
+      lp.rows.pop();
+      lp.coefficients.pop();
+      lp.coefficients.pop();
+      lp.coefficients.pop();
+    } else if (ready && !bounds(j, old)) return false;
+    return work.take(0);
   }
 
   bool strong_split(const hybrid_repack& fit, size_t& column, uint64_t& cut) noexcept {

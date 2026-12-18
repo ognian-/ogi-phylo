@@ -97,11 +97,12 @@ struct fixture {
     CHECK(y.selection.push({5,{1,1}}, err)); // Do not add two independently checked slates.
   }
 
-  bool run(uint64_t budget = full, bool shapes = false, memory_budget* storage = nullptr) {
+  bool run(uint64_t budget = full, bool shapes = false, memory_budget* storage = nullptr,
+           bool deduplicate = false) {
     work = topology_bound_meter{budget};
     err = {};
     return transfer_dependencies(input, {a,wa,x}, {b,wb,y}, &binding, storage ? *storage : memory,
-                                 work, result, err, shapes);
+                                 work, result, err, shapes, deduplicate);
   }
 
   bool replay(hybrid_bank& bank) {
@@ -174,6 +175,84 @@ void clauses_and_missing_operands() {
   CHECK(r.donor_rows[8] == SIZE_MAX && r.donor_rows[6] != SIZE_MAX);
   CHECK(r.donor_rows[11] != SIZE_MAX && r.rows.primitives[r.donor_rows[11]].index == 1);
   CHECK(r.donor_rows[12] == SIZE_MAX && r.donor_rows[13] == SIZE_MAX);
+  hybrid_bank bank{f.memory};
+  CHECK(f.replay(bank));
+}
+
+void deduplicated() {
+  fixture f;
+  const auto& r = f.result;
+  auto& y = f.y;
+  // Match a permuted incidence term and shape, and retain two aliases
+  // of a weight where combining their masses would reach the divisor.
+  CHECK(y.primitives.push({hybrid_kind::incidence,3,y.labels.size(),6}, f.err));
+  for (size_t j = 6; j; --j) CHECK(y.labels.push(y.labels[j-1], f.err));
+  CHECK(y.primitives.push(y.primitives[6], f.err));
+  CHECK(y.primitives.push(y.primitives[4], f.err));
+  const hybrid_multiplier terms[]{{0,1},{2,1},{5,1}, {6,1}, {6,1},{12,1}, {0,1},{2,1},{5,2}};
+  for (const auto& x : terms) CHECK(y.inputs.push(x, f.err));
+  CHECK(y.cuts.push({8,3,2}, f.err));  // permuted donor cut
+  CHECK(y.cuts.push({11,1,2}, f.err)); // target cut
+  CHECK(y.cuts.push({12,2,2}, f.err)); // needs both aliases
+  CHECK(y.cuts.push({14,3,3}, f.err)); // distinct divisor and multiplier
+  CHECK(f.run());
+  CHECK(!r.duplicate_primitives && !r.duplicate_cuts && !r.retained_aliases && !r.dedup_work);
+  CHECK(r.rows.primitives.size() == 13 && r.rows.cuts.size() == 6);
+  CHECK(f.run(full, false, nullptr, true));
+  const auto needed = f.work.used;
+  CHECK(r.dedup_work && r.dedup_work < needed);
+  CHECK(r.duplicate_primitives == 3 && r.duplicate_cuts == 2 && r.retained_aliases == 1);
+  CHECK(r.rows.primitives.size() == 10 && r.rows.cuts.size() == 4 && r.rows.inputs.size() == 9);
+  CHECK(r.donor_rows[6] == 1 && r.donor_rows[12] != 1);
+  CHECK(r.donor_rows[11] == r.donor_rows[2] && r.donor_rows[13] == r.donor_rows[4]);
+  CHECK(r.donor_rows[18] == r.donor_rows[14] && r.donor_rows[19] == r.target_rows[2]);
+  CHECK(r.donor_rows[21] != r.donor_rows[18]);
+  CHECK(r.target_rows[2] == 10 && r.rows.selection[0].row == 10 && r.binding[1].row == 10);
+  const auto cycle = r.rows.labels[r.rows.primitives[r.donor_rows[8]].first];
+  CHECK(cycle.tip == f.wa.rows.size() + r.donor_rows[7]);
+  hybrid_bank bank{f.memory};
+  CHECK(f.replay(bank));
+  // Reusing the same donor must leave all indices of the target fixed.
+  dependency_transfer again{f.memory};
+  CHECK(transfer_dependencies(f.input, {f.a,f.wa,r.rows}, {f.b,f.wb,y}, &r.binding, f.memory, f.work,
+                              again, f.err, false, true));
+  CHECK(again.duplicate_primitives == 11 && again.duplicate_cuts == 5 && !again.retained_aliases);
+  for (size_t j = 0; j < again.target_rows.size(); ++j) CHECK(again.target_rows[j] == j);
+  for (size_t j = 0; j < again.donor_rows.size(); ++j) CHECK(again.donor_rows[j] == r.donor_rows[j]);
+  const auto* original = r.rows.primitives.data();
+  CHECK(!f.run(needed-1, false, nullptr, true) && f.work.stop == topology_bound_stop::work_limit);
+  memory_budget tiny{128};
+  CHECK(!f.run(full, false, &tiny, true) && f.err.code == errc::resource_limit);
+  y.inputs[8].row = 2;
+  CHECK(!f.run(full, false, nullptr, true) && f.err.code == errc::malformed);
+  y.inputs[8].row = 0;
+  y.primitives[8].first = SIZE_MAX;
+  CHECK(!f.run(full, false, nullptr, true) && f.err.code == errc::malformed);
+  CHECK(original == r.rows.primitives.data());
+  y.primitives[8].first = 18;
+  CHECK(f.run(full, true, nullptr, true));
+  CHECK(r.duplicate_primitives == 1 && !r.duplicate_cuts && !r.retained_aliases);
+  CHECK(r.donor_rows[13] == r.donor_rows[4] && r.rows.primitives.size() == 3 && f.replay(bank));
+}
+
+void protected_operands() {
+  fixture f;
+  auto& y = f.y;
+  // Both generated projections feed later cycles. Keep their virtual
+  // operands distinct without consulting the target weight catalogue.
+  CHECK(y.primitives.push(y.primitives[7], f.err));
+  CHECK(y.primitives.push({hybrid_kind::cycle,9,y.labels.size(),1}, f.err));
+  CHECK(y.labels.push({1,f.wb.rows.size() + 11}, f.err));
+  // Deliberate hash collision after mapping. Row 1 with multiplier
+  // 1000038 and row 2 with multiplier 1 must remain different cuts.
+  CHECK(y.inputs.push({6,1000038}, f.err) && y.inputs.push({0,1}, f.err));
+  CHECK(y.cuts.push({8,1,1000039}, f.err) && y.cuts.push({9,1,1000039}, f.err));
+  CHECK(f.run(full, false, nullptr, true));
+  const auto& r = f.result;
+  CHECK(r.retained_aliases == 1 && r.donor_rows[11] != r.donor_rows[7]);
+  CHECK(r.donor_rows[8] != r.donor_rows[12] && r.donor_rows[12] != SIZE_MAX);
+  CHECK(r.donor_rows[6] == 1 && r.donor_rows[0] == 2);
+  CHECK(!r.duplicate_cuts && r.donor_rows[17] != r.donor_rows[18]);
   hybrid_bank bank{f.memory};
   CHECK(f.replay(bank));
 }
@@ -266,6 +345,8 @@ void warm() {
 
 int main() {
   common();
+  deduplicated();
+  protected_operands();
   clauses_and_missing_operands();
   rejection();
   warm();
