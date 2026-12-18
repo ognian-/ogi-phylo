@@ -4,7 +4,7 @@
 
 namespace matsen::larch3::topology_receipt_detail {
 
-enum class probe_policy : uint8_t { off, refit, deferred, temporal, observe };
+enum class probe_policy : uint8_t { off, refit, deferred, temporal, observe, harvest };
 enum class probe_action : uint8_t { ordinary, guard, refit, probe, stop, same, frozen };
 
 // Keep half the unreserved work for pricing only if another round
@@ -20,6 +20,7 @@ constexpr uint64_t integral_root_allowance(uint64_t left, uint64_t reserve,
 
 constexpr const char* probe_name(probe_policy p) noexcept {
   return p == probe_policy::refit ? "refit" : p == probe_policy::deferred ? "deferred" :
+         p == probe_policy::harvest ? "harvest" :
          p == probe_policy::temporal ? "temporal" : p == probe_policy::observe ? "observe" : "off";
 }
 
@@ -69,6 +70,7 @@ constexpr probe_action choose_probe(const temporal_frame& f, probe_policy policy
                                     bool activated, uint64_t room) noexcept {
   using a = probe_action;
   const bool trigger = f.near && !attempted;
+  if (policy == probe_policy::harvest) return trigger ? a::probe : a::guard;
   if (policy == probe_policy::observe || policy == probe_policy::off)
     return trigger && integer ? a::probe : guards ? a::guard : a::ordinary;
   if (policy == probe_policy::refit) return trigger ? a::refit : a::guard;

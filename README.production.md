@@ -328,6 +328,16 @@ millionths. If `evaluated` is false the next payment slate was unavailable.
 If `intervention_complete` is false, any observed slate can come from
 a later ordinary round, for example when no new guard was accepted.
 
+To collect an earlier assignment, run `--probe harvest --branch-percent 0`
+on the parent in a separate invocation. It tries an integer search at
+the first qualifying fit. On finding a full-bank survivor it attempts
+to checkpoint the assignment and stops before adding guards. Resume
+that output with `--activation`. A live assignment must pass a fresh
+check at intake. The experiment then waits through at least one ordinary
+fit so new rows can disagree with the old assignment. Check
+`early_point_work` on the parent and `checked` on the child. An early
+limit can leave no assignment to compare.
+
 With `--targeted`, broad searches also explore the neighborhoods of
 paid projections at widths four, six and nine and try additional panels
 of five to seven tips. The `focus_*` and `panel_*` counters report the

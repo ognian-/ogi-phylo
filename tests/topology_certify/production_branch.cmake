@@ -261,6 +261,36 @@ if(NOT floor EQUAL 61 OR NOT gain EQUAL 62 OR branch)
 endif()
 call(0 verify --source challenge/source.pb --proof challenge/proof.txt)
 
+# Stop before the guards remove the assignment. The next process must
+# check it on intake and only then price a new generation of rows.
+execute_process(COMMAND "${LARCH3}" certify --resume relaxed --out harvested
+  --probe harvest --branch-percent 0 --work 600000000 --seconds 45
+  WORKING_DIRECTORY "${TEST_DIR}" TIMEOUT 60 RESULT_VARIABLE status OUTPUT_VARIABLE parent)
+foreach(key early_point_work early_added branch_work checkpointed)
+  string(JSON ${key} GET "${parent}" discovery ${key})
+endforeach()
+if(NOT status EQUAL 3 OR NOT early_point_work OR early_added OR branch_work OR NOT checkpointed)
+  message(FATAL_ERROR "Failed to isolate a surviving assignment\n${parent}")
+endif()
+execute_process(COMMAND "${LARCH3}" verify --source harvested/source.pb --proof harvested/proof.txt
+  WORKING_DIRECTORY "${TEST_DIR}" TIMEOUT 60 RESULT_VARIABLE status OUTPUT_VARIABLE checked)
+string(JSON lower GET "${checked}" lower_bound)
+if(NOT status EQUAL 0 OR NOT lower EQUAL 61)
+  message(FATAL_ERROR "Unexpected early handoff endpoint\n${checked}")
+endif()
+call(3 certify --resume harvested --out resumed-point --activation none
+  --branch-percent 0 --work 600000000 --seconds 45)
+string(JSON full GET "${report}" discovery temporal frames 0 full)
+string(JSON first_action GET "${report}" discovery temporal frames 0 action)
+string(JSON observation GET "${report}" discovery activation)
+string(JSON observed GET "${observation}" observed)
+string(JSON trigger GET "${observation}" triggered)
+string(JSON assignments GET "${observation}" checked)
+if(NOT full OR NOT first_action STREQUAL "guard" OR observed LESS 2 OR (trigger AND NOT assignments))
+  message(FATAL_ERROR "Lost the restored assignment or triggered too early\n${report}")
+endif()
+call(0 verify --source resumed-point/source.pb --proof resumed-point/proof.txt)
+
 # The restored fit is observable before each policy spends work. In
 # particular, no after-probe repair charge can leak into the first frame.
 foreach(mode observe refit deferred temporal)

@@ -1077,6 +1077,7 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
       using topology_receipt_detail::probe_policy;
       const ogi::string_view mode{value};
       if (mode == "observe") q.campaign.probe = probe_policy::observe;
+      else if (mode == "harvest") q.campaign.probe = probe_policy::harvest;
       else if (mode == "refit") q.campaign.probe = probe_policy::refit;
       else if (mode == "deferred") q.campaign.probe = probe_policy::deferred;
       else if (mode == "temporal") q.campaign.probe = probe_policy::temporal;
@@ -1274,7 +1275,7 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
                   "  [--branch-bank full|compact] [--revalidate] [--attribute]\n"
                   "  [--early-challenger] [--branch-scale 1..64] [--leaf-cache]\n"
                   "  [--restore proof|rows|basis|full] [--pilot-rounds 1..64] [--restart-race]\n"
-                  "  [--adaptive-restart] [--probe observe|refit|deferred|temporal]\n"
+                  "  [--adaptive-restart] [--probe observe|refit|deferred|temporal|harvest]\n"
                   "  [--basis-reuse measure|siblings|both|paired] [--prefix standard|large|compact]\n"
                   "  [--completion-restart restart|keep] [--root-integral]\n"
                   "  [--activation none|same|frozen|refit|integer]\n"

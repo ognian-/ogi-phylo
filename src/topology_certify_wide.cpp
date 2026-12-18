@@ -1402,7 +1402,10 @@ struct search {
       f.action = closed || room < 4 ? probe_action::stop :
           choose_probe(f, policy, run.options.guards, run.options.early_challenger, priced, activated, room);
       auto& a = run.details.activation;
-      const bool intervene = a.mode != activation_policy::off && !a.triggered && f.near &&
+      // At intake, a checked assignment has zero violation by construction.
+      // Give one ordinary fit a chance to change the bank before scoring it.
+      const bool fresh_point = f.full && run.restored && a.observed == 1;
+      const bool intervene = a.mode != activation_policy::off && !fresh_point && !a.triggered && f.near &&
                              !closed && room >= 4;
       if (intervene) {
         a.triggered = true;
@@ -1445,6 +1448,7 @@ struct search {
       }
       trace.action_work = work.used;
       trace.action_lower = lower;
+      if (harvested()) return true;
       if (intervene) {
         a.intervention_work = work.used - intervention_start;
         a.intervention_lower = lower;
@@ -1467,6 +1471,11 @@ struct search {
         return true;
       }
     }
+  }
+
+  bool harvested() const noexcept {
+    const auto& run = *job.automatic;
+    return run.options.probe == probe_policy::harvest && run.details.early_point_work;
   }
 
   // One short, independent compact search. It neither borrows the final
@@ -1539,6 +1548,9 @@ struct search {
       features.point(true, true);
       scheduled_guards = true;
     }
+    // Preserve the full assignment on exactly the bank that it survived.
+    // A continuation rechecks it before recording a historical observation.
+    if (harvested()) return snapshot(old, bank, pass, stale);
     return refit_guards(proof, old, bank, opt, pass, stale, reserve);
   }
 
@@ -1928,6 +1940,7 @@ struct search {
     job.mod_limit = deep ? 64 : 24;
     job.parity_limit = deep ? 24 : 8;
     if (!probe_early(proof, old, bank, opt, start_pass, stale_start, reserve)) return false;
+    if (harvested()) return true;
     if (!run.interrupted_round && !donor_rounds(proof, old, bank, opt, reserve)) return false;
     uint64_t stale{stale_start}, cost{}, last_n = job.pack_n, last_d = job.pack_d;
     uint64_t previous_ns{};
@@ -1987,6 +2000,10 @@ struct search {
       // Do not inflate the ordinary round predictor with a one-off probe.
       if (!probe_early(proof, old, bank, opt, start_pass + run.passes + 1, stale, reserve, cost))
         return false;
+      if (harvested()) {
+        ++run.passes;
+        return true;
+      }
     }
     if (run.options.completion_gate && !run.passes) return true;
     if ((automatic || run.branch_percent) && !split_or_repair(proof, old, bank, opt)) return false;
