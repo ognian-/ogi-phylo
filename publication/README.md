@@ -14,6 +14,11 @@ native d7 optimality proof, compact leaf revalidation and the
 [adaptive donor comparison](benchmark-adaptive.md).
 The [R9 report](CHALLENGERS.md) compares [early integer probes](benchmark-challengers.md),
 [checkpoint restoration](benchmark-restarts.md) and [compact repair costs](benchmark-exclusions.md).
+The [R10 report](TEMPORAL.md) covers the d1 and d3 advances from
+[longer row-bank restarts](benchmark-adaptive-restarts.md),
+[temporal forecasts and immediate refits](benchmark-temporal.md)
+and [basis reuse and checkpoint saturation](benchmark-pivots.md).
+See the [current proof register](TEMPORAL.tsv) for d1–d10.
 Its [proof register](CHALLENGERS.tsv) separates each new trial maximum
 from the strongest retained native proof and the historical target.
 
