@@ -35,14 +35,19 @@ menu() {
 }
 
 binary= banks= out= cases=d1,d3,d4 arms=proof,rows,basis,full,control,race
+suite=r9 archive=
+# The R10 driver supplies its comparison, archive and prediction helpers.
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then suite=r10; arms=adaptive,rows,control,race; fi
 work=128000000000 seconds=4800 internal=120000000000 memory=4096
 external=120000000000 replay_seconds=600 cpus=() cpulist= jobs=
 while (($#)); do
-    case "$1" in -h|--help) usage; exit 0;; esac
+    case "$1" in -h|--help) if [[ $suite == r10 ]]; then adaptive_usage; else usage; fi; exit 0;; esac
     (($#>=2)) && [[ -n $2 ]] || die "missing value for $1"
     case "$1" in
         --binary) binary=$(realpath -e -- "$2") ;;
         --r7) banks=$(realpath -e -- "$2/banks") ;;
+        --r9) [[ $suite == r10 ]] || die 'use benchmark-adaptive-restarts.sh for --r9'
+              archive=$(realpath -e -- "$2") ;;
         --out) out=$(realpath -m -- "$2") ;;
         --cases) cases=$2 ;;
         --arms) arms=$2 ;;
@@ -67,7 +72,8 @@ while (($#)); do
 done
 [[ -x $binary && -f $binary && -d $banks && -n $out ]] || die 'supply --binary, --r7 and --out'
 menu "$cases" '^d[134]$'
-menu "$arms" '^(proof|rows|basis|full|control|race)$'
+if [[ $suite == r10 ]]; then menu "$arms" '^(adaptive|rows|control|race)$'
+else menu "$arms" '^(proof|rows|basis|full|control|race)$'; fi
 ((work>=8 && seconds>=8 && internal>=8)) || die "pilots require positive allowances"
 if [[ -n $cpulist ]]; then
     jobs=${jobs:-${#cpus[@]}}
@@ -128,6 +134,7 @@ for arm in "${policies[@]}"; do
     done
 done
 sha256sum -- "$out"/{order,plan,limits}.tsv >> "$out/pins.sha256"
+if [[ $suite == r10 ]]; then adaptive_init; fi
 read_case() {
     base=$out/$id
     read -r _ parent start upper historical r8 opening prefix prefix_verify obs ref source_sha parent_sha state_sha \
@@ -187,23 +194,38 @@ tab case stage attempted verified work_cap verify_cap work verify_work lower_bou
     second_round_lower projected_next_work > "$out/race.tsv"
 audit_race() {
     local stage entered checked charged limit vlimit used billed part_i part_d lower digest prior stage_status details
+    local stages=(proof rows basis full resume) choices='^(proof|rows|basis|full)$'
+    local extra_parent=none extra_reason=- parent_digest parent_bound max_rounds divisor
+    local -A digests=() bounds=()
+    if [[ $arm == adaptive ]]; then stages=(full proof extra resume); choices='^(proof|full|extra)$'; fi
     local config row winner_sha= winner_lower= sum=0 sum_v=0 owner_sha= owner_lower= best=$start
     object certify.json restart_race > race.json
     config=$(fields race.json 'recipient published pilot_rounds work_limit verify_work_limit seconds')
     read -r recipient published rounds total_w total_v total_s <<< "$config"
-    [[ $recipient =~ ^(proof|rows|basis|full)$ && ( $published == "$recipient" || $published == resume ) &&
+    [[ $recipient =~ $choices && ( $published == "$recipient" || $published == resume ) &&
         $rounds == 2 && $total_w == "$cap" && $total_v == "$vcap" && $total_s == "$deadline" ]] || die "$id invalid race caps"
-    for stage in proof rows basis full resume; do
+    if [[ $arm == adaptive ]]; then
+        config=$(fields race.json 'extra_parent extra_reason')
+        read -r extra_parent extra_reason <<< "$config"
+        [[ $extra_parent =~ ^(proof|full|none)$ ]] || die "$id invalid extra parent"
+    fi
+    for stage in "${stages[@]}"; do
         object race.json "$stage" > "$stage.json"
         row=$(fields "$stage.json" 'attempted verified charged_full work_limit verify_work_limit work verify_work certify_work improvement_work')
         read -r entered checked charged limit vlimit used billed part_i part_d <<< "$row"
         ((used==part_i+part_d && used<=limit && billed<=vlimit)) || die "$id/$stage inconsistent charge"
+        divisor=8 max_rounds=2 parent_digest=$parent_sha parent_bound=$start
+        if [[ $arm == adaptive && $stage == full ]]; then divisor=2; fi
+        if [[ $stage == extra && $entered == true ]]; then
+            parent_digest=${digests[$extra_parent]:-} parent_bound=${bounds[$extra_parent]:-} max_rounds=1
+            [[ -n $parent_digest ]] || die "$id extra pilot needs verified parent"
+        fi
         if [[ $stage == resume ]]; then
             [[ -n $winner_sha && $winner_lower == "$best" ]] || die "$id lost best pilot"
             pilot_work=$sum pilot_verify=$sum_v
             ((limit<=cap-sum && vlimit<=vcap-sum_v)) || die "$id exceeded remaining cap"
         elif [[ $entered == true ]]; then
-            ((limit==cap/8 && vlimit==vcap/8)) || die "$id unequal pilot allowances"
+            ((limit==cap/divisor && vlimit==vcap/divisor)) || die "$id invalid pilot allowances"
         fi
         sum=$((sum+used)); sum_v=$((sum_v+billed))
         lower=- digest=- prior=- stage_status=- details=$(tab - - - - - - -)
@@ -219,8 +241,9 @@ audit_race() {
                 [[ $prior == "$winner_sha" && $parent_lower == "$winner_lower" && $published == resume ]] ||
                     die "$id continuation parent mismatch"
             else
-                [[ $prior == "$parent_sha" && $parent_lower == "$start" && $stage_passes -le 2 &&
+                [[ $prior == "$parent_digest" && $parent_lower == "$parent_bound" && $stage_passes -le $max_rounds &&
                    ( $stage != proof || $restored_stage == false ) ]] || die "$id/$stage invalid pilot"
+                digests[$stage]=$digest bounds[$stage]=$lower
                 if ((lower>best)); then best=$lower; fi
             fi
             if [[ $stage == "$recipient" ]]; then winner_sha=$digest winner_lower=$lower; fi
@@ -232,6 +255,7 @@ audit_race() {
         fi
         tab "$id" "$stage" "$entered" "$checked" "$limit" "$vlimit" "$used" "$billed" "$lower" "$digest" \
             "$prior" "$stage_status" "$details" >> race.tsv
+        if [[ $arm == adaptive ]]; then adaptive_stage; fi
     done
     [[ $sum == "$production" && $sum_v == "$verified_work" && $owner_sha == "$proof" && $owner_lower == "$low" ]] ||
         die "$id race ledger disagrees with published result"
@@ -248,13 +272,21 @@ trial() (
     read_case
     mkdir "$base/$arm"; cd "$base/$arm"
     case "$arm" in
+        adaptive) args=(--adaptive-restart); policy=adaptive-restart ;;
         race) args=(--restart-race); policy=restart-race ;;
         control) ;;
-        *) args=(--restore "$arm" --pilot-rounds 2)
-           cap=$((work/8)); deadline=$((seconds/8)); vcap=$((internal/8)) ;;
+        *) args=(--restore "$arm")
+           if [[ $suite == r9 ]]; then
+               args+=(--pilot-rounds 2)
+               cap=$((work/8)); deadline=$((seconds/8)); vcap=$((internal/8))
+           fi ;;
     esac
-    native certify certify --resume "$base/parent" --out "$PWD/run" --work "$cap" --seconds "$deadline" \
-        --verify-work "$vcap" --memory-mib "$memory" "${args[@]}"
+    if [[ -n $archive && ( $arm == control || $arm == race ) ]]; then
+        archived_arm
+    else
+        native certify certify --resume "$base/parent" --out "$PWD/run" --work "$cap" --seconds "$deadline" \
+            --verify-work "$vcap" --memory-mib "$memory" "${args[@]}"
+    fi
     cmp -- certify.json run/RESULT.json
     replay run certify.json
     meta=$(fields certify.json 'starter_policy prior_proof_sha256 starter_lower work certify_work improvement_work verify_work peak_bytes')
@@ -265,8 +297,11 @@ trial() (
     info=$(fields discovery.json 'restore_policy restored checkpointed status passes first_round_work first_round_lower second_round_work second_round_lower')
     read -r mode restored saved status passes _ <<< "$info"
     [[ $status != failed && $status != rejected ]] || die "$id/$arm discovery $status"
-    if [[ $arm == race ]]; then
+    if [[ $arm == race || $arm == adaptive ]]; then
         audit_race
+    elif [[ $suite == r10 ]]; then
+        [[ $(fields discovery.json pilot_rounds) == 0 &&
+           ( ( $arm == control && $mode == full ) || ( $arm == rows && $mode == rows ) ) ]] || die "$id/$arm expected unrestricted run"
     elif [[ $arm == control ]]; then
         [[ $mode == full ]] || die "$id unexpected default restore"
     else
@@ -306,7 +341,9 @@ while read -r slot cpu id arm; do
     cat "$dest/result.tsv" >> "$out/results.tsv"
     cat "$dest/timing.tsv" >> "$out/timing.tsv"
     if [[ $arm == race ]]; then cat "$dest/race.tsv" >> "$out/race.tsv"; fi
+    if [[ $arm == adaptive ]]; then cat "$dest/adaptive.tsv" >> "$out/adaptive.tsv"; fi
 done < "$out/order.tsv"
+if [[ $suite == r10 ]]; then adaptive_summary; return; fi
 awk -F '\t' -v arms="$arms" -v labels="$cases" '
     BEGIN{OFS=FS; n=split(arms,a,","); m=split(labels,c,",")}
     NR==1 {next}
