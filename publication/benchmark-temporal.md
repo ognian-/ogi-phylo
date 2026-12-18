@@ -72,7 +72,9 @@ publication/benchmark-forecast.test.sh
 ~~~
 
 [The scorer](benchmark-forecast.awk) validates matched starts and identical
-initial pre-action observations. The only predictor input is the first
+initial pre-action state variables. Each arm keeps its actual work
+timestamps. The earliest and latest initial stamps appear in
+`coverage.tsv`. The only predictor input is the first
 frame of the plain arm. It uses no upper endpoint, later action, later
 frame or treatment value from a held-out case. Feature construction is
 independent of forecast horizon. A fold withholds every parent from

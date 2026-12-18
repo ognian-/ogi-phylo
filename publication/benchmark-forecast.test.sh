@@ -26,13 +26,15 @@ for n in a b c d; do
         echo "{\"verified\":true,\"lower_bound\":$lb,\"upper_bound\":150,\"source_sha256\":\"s\",\"proof_sha256\":\"h\"}" >"$dir/checked.json"
         # Q1 has only the starter. Q2 sees the first fit. Q3 must clamp
         # the later, overoptimistic candidate at its checked final value.
-        echo "{\"frames\":[$(frame 20 100),$(frame 60 120)]}" >"$dir/temporal.json"
+        initial=20
+        [[ $a != guards ]] || initial=21
+        echo "{\"frames\":[$(frame "$initial" 100),$(frame 60 120)]}" >"$dir/temporal.json"
         sha256sum "$tmp/$dir"/*.{json,tsv} >"$dir/trial.sha256"
     done
 done
 sha256sum "$tmp/data/results.tsv" >data/pins.sha256
 "$here/benchmark-forecast.sh" scored data >/dev/null
-awk '$3==1 && !$5 && $6=="before-fit" {seen++}
+awk '$3==1 && !$5 && $6=="before-fit" && $7==30 && $8==31 {seen++}
     END{exit seen!=4}' scored/coverage.tsv
 if grep -q $'^a\td1\t1\t' scored/predictions.tsv; then exit 1; fi
 awk '$3=="guards" && $1=="a" && $7==99 && $8==100 && $9==103 && $10==103 {seen++}

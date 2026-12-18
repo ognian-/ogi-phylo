@@ -59,7 +59,7 @@ BEGIN {
     policies=split("plain guards early refit deferred temporal train_best static history hindsight oracle",pol," ")
     print "name","case","work","ceiling","restored","full","no_fit","no_pair","movement","paid_churn","binding_churn","repair_cost","repairs","age","prior_age","stale" >"features.tsv"
     print "name","case","arm","cap","work","starter","q1","q2","q3","final","frames","dropped" >"horizons.tsv"
-    print "name","case","quarter","ready","eligible","reason" >"coverage.tsv"
+    print "name","case","quarter","ready","eligible","reason","earliest_fit","latest_fit" >"coverage.tsv"
     print "name","case","quarter","policy","arm","lower","vs_plain","vs_train_best","regret","predicted_guards","predicted_early" >"predictions.tsv"
     print "quarter","policy","case","n","vs_plain","vs_train_best","regret","best_or_tied","plain","guards","early" >"means.tsv"
     print "quarter","policy","n","datasets","informative","vs_plain","vs_train_best","regret","best_or_tied","plain","guards","early" >"summary.tsv"
@@ -101,9 +101,12 @@ FILENAME==ARGV[1] {
     if (!(b in total) || ++frames[b]!=f || t<last[b] || t>total[b]) fail(n "/" a " inconsistent frame work")
     last[b]=t
     if (f==1) {
-        # The complete pre-action record must match on every arm.
+        # Match every state variable. Work is an observation timestamp,
+        # not a feature. Preserve each arm's own charges for alignment.
+        if (!(n in earliest) || t<earliest[n]) earliest[n]=t
+        if (t>latest[n]) latest[n]=t
         initial[b]=$4
-        for(i=5;i<NF;i++) initial[b]=initial[b] FS $i
+        for(i=6;i<NF;i++) initial[b]=initial[b] FS $i
         if(a=="plain") first(n)
     }
     for(q=1;q<=4;q++)
@@ -130,7 +133,7 @@ END {
             if (!reason && ready[n]>cap[n]*q/4) reason="before-fit"
             if (entry[n]>cap[n]*q/4) reason="before-starter"
             eligible[n,q]=reason==""
-            print n,group[n],q,ready[n],eligible[n,q],reason ? reason : "-" >"coverage.tsv"
+            print n,group[n],q,ready[n],eligible[n,q],reason ? reason : "-",earliest[n],latest[n] >"coverage.tsv"
             if (eligible[n,q]) {
                 if (!weight[group[n]]++) folds[++G]=group[n]
                 ++parents
