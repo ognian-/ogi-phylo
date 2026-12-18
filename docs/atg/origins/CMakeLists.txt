@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.31)
+project(Larch3Origins LANGUAGES CXX)
+
+# Keep the research checker outside the production targets and install.
+set(LARCH3_PRODUCTION ON CACHE BOOL "" FORCE)
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+set(root "${CMAKE_CURRENT_SOURCE_DIR}/../../..")
+add_subdirectory("${root}" larch EXCLUDE_FROM_ALL)
+add_executable(origins-join join.cpp)
+target_compile_features(origins-join PRIVATE cxx_std_26)
+set_target_properties(origins-join PROPERTIES CXX_EXTENSIONS OFF)
+target_include_directories(origins-join PRIVATE "${root}/src")
+target_link_libraries(origins-join PRIVATE larch3_runtime)
+target_compile_options(origins-join PRIVATE -Wall -Wextra -Wpedantic)

@@ -23,6 +23,9 @@ The [R11 report](ACTIVATION.md) compares [completion costs](benchmark-completion
 and [paired box solves and checkpoint recovery](benchmark-persistence.md).
 The [current proof register](ACTIVATION.tsv) separates the best new trial
 for each of d1–d10 from the retained native proof and the historical target.
+The [historical reconstruction study](ORIGINS.md) documents the remaining
+automation gaps, the single-receipt d4 result of 11,047 and the two-part
+research proof of 11,048. Neither new proof came from a cold campaign.
 
 Run these commands from the research checkout on Linux. Publication uses Bash, Git, awk and GNU command-line tools. The resulting tree builds independently using CMake 3.31 or newer, Ninja, readelf, a GCC toolchain with the C++26 reflection support required by libogi, Ckit and libogi. No Python interpreter, research archive or research checkout is needed to configure, compile, test or run that tree.
 
