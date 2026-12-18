@@ -5,6 +5,12 @@
 namespace matsen::larch3::topology_receipt_detail {
 namespace {
 
+bool local_limit(const topology_bound_meter& work, const error& err) noexcept {
+  if (work.stop != topology_bound_stop::none && work.stop != topology_bound_stop::work_limit) return false;
+  if (err.code != errc::none && err.code != errc::resource_limit) return false;
+  return work.stop == topology_bound_stop::work_limit || err.code == errc::resource_limit;
+}
+
 // Primitive ordinals are stable across appends. Cut ordinals move, so
 // dereference them only on the current checked slate.
 template <class Visit>
@@ -78,6 +84,323 @@ bool support_slot(buffer<portfolio_search::support>& table, const wide_recipe& r
     k = (k + 1) % table.size();
   }
   return fail(err, errc::invalid_graph, table.size(), "projection table full");
+}
+
+// Rational covers are advice for this finite bank only. All occurrence
+// coordinates remain private to the bank. Every accepted vector passes a
+// full margin check at the same exact charge as the repaired opening.
+struct complement_menu {
+  using wide = __int128_t;
+  static constexpr uint64_t scale = 100'000'000'000;
+  static constexpr size_t width = 8;
+  const hybrid_bank& bank;
+  memory_budget& memory;
+  topology_bound_meter& work;
+  portfolio_report& stats;
+  error& err;
+  struct link { size_t row{}, next{}; };
+  buffer<link> links{memory, true};
+  buffer<size_t> heads{memory, true};
+  buffer<wide> slack{memory, true};
+  buffer<uint64_t> prices{memory, true}, samples{memory, true};
+  buffer<uint8_t> touched{memory, true};
+  size_t count{};
+  uint64_t charge{};
+
+  bool margin(size_t i) noexcept {
+    const auto& row = bank.rows[i];
+    if (!work.take(row.count + 1)) return false;
+    wide value = -wide(row.rhs) * scale;
+    for (size_t j = row.first; j < row.first + row.count; ++j) {
+      auto [column, coefficient] = bank.coefficients[j];
+      if (__builtin_add_overflow(value, wide(coefficient) * prices[column], &value)) return false;
+    }
+    slack[i] = value;
+    return true;
+  }
+
+  bool check() noexcept {
+    for (size_t i = 0; i < bank.rows.size(); ++i)
+      if (!margin(i) || slack[i] < 0) return false;
+    if (!work.take(bank.sites)) return false;
+    wide amount = wide(bank.base) * scale;
+    for (size_t i = 0; i < bank.sites; ++i) amount += prices[i];
+    if (amount > INT64_MAX || (count && amount != charge)) return false;
+    charge = uint64_t(amount);
+    return true;
+  }
+
+  bool prepare(const buffer<double>& live) noexcept {
+    if (!bank.sites || bank.sites > bank.columns || bank.columns > live.size() ||
+        bank.sites > SIZE_MAX / width || bank.rows.empty()) return false;
+    if (!work.take(bank.columns) || !prices.resize(bank.columns, err) ||
+        !work.take(bank.sites * width) || !samples.resize(bank.sites * width, err) ||
+        !work.take(bank.sites * 2) || !heads.resize(bank.sites, err) || !touched.resize(bank.sites, err) ||
+        !work.take(bank.rows.size()) || !slack.resize(bank.rows.size(), err) ||
+        !work.take(bank.coefficients.size()) || !links.resize(bank.coefficients.size(), err)) return false;
+    for (size_t i = 0; i < bank.columns; ++i) {
+      if (!__builtin_isfinite(live[i]) || live[i] < -1e-5 || live[i] >= 1e6) return false;
+      prices[i] = live[i] > 0 ? uint64_t(live[i] * scale + .5) : 0;
+    }
+    // Repair occurrence-only rows first. Increasing a positive site
+    // coefficient in the second pass cannot invalidate an earlier row.
+    for (int pass = 0; pass < 2; ++pass) {
+      for (size_t i = 0; i < bank.rows.size(); ++i) {
+        const auto& row = bank.rows[i];
+        if (row.first > bank.coefficients.size() || row.count > bank.coefficients.size() - row.first ||
+            !work.take(row.count + 1)) return false;
+        int64_t best{};
+        size_t target{};
+        bool has_site{};
+        for (size_t j = row.first; j < row.first + row.count; ++j) {
+          auto [column, coefficient] = bank.coefficients[j];
+          if (column >= bank.columns) return false;
+          if (column < bank.sites) {
+            has_site = true;
+            if (coefficient <= 0) return false;
+            if (!pass) {
+              if (links[j].row || (heads[column] && links[heads[column] - 1].row == i + 1)) return false;
+              links[j] = {i + 1, heads[column]};
+              heads[column] = j + 1;
+            }
+          }
+          if ((column < bank.sites) == bool(pass) && coefficient > best) {
+            best = coefficient;
+            target = column;
+          }
+        }
+        if (has_site != bool(pass)) continue;
+        if (!margin(i)) return false;
+        if (slack[i] >= 0) continue;
+        if (!best || slack[i] < -wide(INT64_MAX) * best) return false;
+        const wide gap = -slack[i];
+        const wide z = prices[target] + gap / best + (gap % best != 0);
+        if (z > INT64_MAX) return false;
+        prices[target] = uint64_t(z);
+        ++stats.mixed_repairs;
+      }
+    }
+    return check();
+  }
+
+  bool adjust(size_t site, wide amount) noexcept {
+    for (auto k = heads[site]; k; k = links[k - 1].next) {
+      if (!work.take()) return false;
+      auto& v = slack[links[k - 1].row - 1];
+      if (__builtin_add_overflow(v, amount * bank.coefficients[k - 1].value, &v)) return false;
+    }
+    return true;
+  }
+
+  // Every transfer preserves the objective. A binding row containing
+  // the source site must also contain the destination. Enumerate up to
+  // four alternatives from a shortest binding row and clip the transfer
+  // by every affected inequality. Touch a site only once per sweep.
+  bool exchange(size_t i, size_t turn) noexcept {
+    constexpr uint64_t minimum = scale / 4096;
+    if (prices[i] < minimum || touched[i]) return true;
+    const hybrid_inequality* anchor{};
+    for (auto k = heads[i]; k; k = links[k - 1].next) {
+      if (!work.take()) return false;
+      const auto r = links[k - 1].row - 1;
+      if (slack[r] < wide(minimum) * bank.coefficients[k - 1].value &&
+          (!anchor || bank.rows[r].count < anchor->count)) anchor = &bank.rows[r];
+    }
+    if (!anchor) return true;
+    unsigned tried{};
+    for (size_t t = 0; t < anchor->count && tried < 4; ++t) {
+      if (!work.take()) return false;
+      const auto j = bank.coefficients[anchor->first + (t + turn * 37 + i) % anchor->count].column;
+      if (j == i || j >= bank.sites || touched[j]) continue;
+      ++tried;
+      wide amount = prices[i];
+      for (auto k = heads[i]; k && amount >= minimum; k = links[k - 1].next) {
+        const auto r = links[k - 1].row - 1;
+        const auto& row = bank.rows[r];
+        auto loss = bank.coefficients[k - 1].value;
+        if (!work.take(row.count + 1)) return false;
+        if (amount * loss <= slack[r]) continue;
+        for (size_t a = row.first; a < row.first + row.count; ++a)
+          if (bank.coefficients[a].column == j) loss -= bank.coefficients[a].value;
+        if (loss > 0 && amount * loss > slack[r]) amount = slack[r] / loss;
+      }
+      if (amount < minimum) continue;
+      if (!adjust(i, -amount) || !adjust(j, amount)) return false;
+      prices[i] -= uint64_t(amount);
+      prices[j] += uint64_t(amount);
+      touched[i] = touched[j] = 1;
+      ++stats.mixed_moves;
+      break;
+    }
+    return true;
+  }
+
+  bool sample(const buffer<double>& live) noexcept {
+    if (!prepare(live)) return false;
+    const auto n = bank.sites;
+    stats.mixed_cover_n = charge;
+    stats.mixed_cover_d = scale;
+    for (size_t turn = 0; turn < width; ++turn) {
+      if (!work.take(3 * n)) return false;
+      if (turn) {
+        for (size_t i = 0; i < n; ++i) {
+          prices[i] = samples[i];
+          touched[i] = 0;
+        }
+        if (!check()) return false;
+        for (size_t t = 0; t < n; ++t) {
+          const auto i = (t + turn * 1009) % n;
+          if (!exchange(turn % 2 ? i : n - i - 1, turn)) return false;
+        }
+        if (!check()) return false;
+      }
+      bool unique = true;
+      for (size_t k = 0; k < count && unique; ++k) {
+        if (!work.take(n)) return false;
+        unique = false;
+        for (size_t i = 0; i < n; ++i)
+          if (samples[k * n + i] != prices[i]) { unique = true; break; }
+      }
+      if (!unique) continue;
+      for (size_t i = 0; i < n; ++i) samples[count * n + i] = prices[i];
+      ++count;
+      ++stats.mixed_vectors;
+    }
+    return true;
+  }
+
+  // Equal-weight, signed bundle deficit over the same checked covers.
+  // Keep the first half in the R14 order. Grow the rest by maximizing
+  // the weakest accumulated margin, with mean margin as a tie break.
+  bool rank(topology_bound_input input, const topology_structure_bank& structure,
+            const wide_recipe& pool, size_t slots, buffer<size_t>& order) noexcept {
+    const auto n = pool.primitives.size();
+    if (count < 2 || n <= slots || !slots) return true;
+    topology_weighted_bank empty{memory};
+    hybrid_bank rows{memory};
+    if (!build_hybrid_rows(input, structure, empty, pool.primitives.data(), n,
+                           pool.labels.data(), pool.labels.size(), memory, work, rows, err)) return false;
+    buffer<wide> gaps{memory, true};
+    buffer<uint8_t> seen{memory, true};
+    if (!work.take(n * (count + 1)) || !gaps.resize(n * count, err) || !seen.resize(n, err)) return false;
+    for (size_t i = 0; i < n; ++i) {
+      const auto& r = rows.rows[i];
+      if (r.count != 3 || r.divisor != 1 || !work.take(3 * count)) return false;
+      for (size_t k = 0; k < count; ++k) {
+        wide gap = wide(r.rhs) * scale;
+        for (size_t j = r.first; j < r.first + 3; ++j) {
+          const auto c = rows.coefficients[j];
+          if (c.column >= bank.sites || (c.value != 1 && c.value != 2)) return false;
+          gap -= wide(c.value) * samples[k * bank.sites + c.column];
+        }
+        gaps[i * count + k] = gap;
+      }
+    }
+    wide total[width]{};
+    for (size_t a = 0; a < slots; ++a) {
+      size_t pick = a;
+      if (a >= slots / 2) {
+        if (!work.take(n * (count + 1))) return false;
+        wide best{}, sum{};
+        pick = SIZE_MAX;
+        for (size_t i = slots / 2; i < n; ++i) {
+          if (seen[i]) continue;
+          wide low{}, value{};
+          for (size_t k = 0; k < count; ++k) {
+            const auto v = total[k] + gaps[i * count + k];
+            if (!k || v < low) low = v;
+            value += v;
+          }
+          if (pick == SIZE_MAX || low > best || (low == best && value > sum)) {
+            pick = i;
+            best = low;
+            sum = value;
+          }
+        }
+      }
+      seen[pick] = 1;
+      order[a] = pick;
+      for (size_t k = 0; k < count; ++k) total[k] += gaps[pick * count + k];
+    }
+    return true;
+  }
+};
+
+bool append_panel(const wide_recipe& src, size_t i, wide_recipe& dst, topology_bound_meter& work, error& err) noexcept {
+  auto p = src.primitives[i];
+  const auto from = p.first;
+  p.first = dst.labels.size();
+  if (!work.take(p.count + 1)) return false;
+  for (size_t j = 0; j < p.count; ++j)
+    if (!dst.labels.push(src.labels[from + j], err)) return false;
+  return dst.primitives.push(p, err);
+}
+
+bool mix_panels(topology_bound_input input, const topology_structure_bank& structure, const hybrid_bank& bank,
+                const buffer<double>& live, const buffer<double>& forecast, size_t cap, uint64_t turn,
+                bool complements, wide_recipe& menu, bridge_report& report, bridge_report& contacts,
+                portfolio_report& stats, memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
+  // Keep the entire earlier pair slate, including its order. Replace only
+  // triple slots, with the historical projection allowance as a ceiling.
+  wide_recipe selected{memory}, pool{memory};
+  for (size_t i = 0; i < menu.primitives.size(); ++i) {
+    if (!work.take()) return false;
+    const auto& p = menu.primitives[i];
+    if (p.count == p.index + 2 && !append_panel(menu, i, selected, work, err)) return false;
+  }
+  const auto pairs = selected.primitives.size();
+  const auto slots = cap - pairs < 688 ? cap - pairs : 688;
+  const auto before = work.used;
+  const bool scanned = discover_bridge(input, forecast.data(), input.sites, complements && slots ? cap : slots,
+                                       turn, memory, work, pool, contacts, err, true, &bank, true, &live);
+  stats.contact_work += work.used - before;
+  if (!scanned) return false;
+  const auto n = pool.primitives.size();
+  const auto take = n < slots ? n : slots;
+  buffer<size_t> order{memory, true};
+  if (!work.take(take) || !order.resize(take, err)) return false;
+  bool reranked{};
+  if (complements && take && n > take && bank.sites == input.sites) {
+    // A speculative numerical action cannot consume the merge reserve.
+    // If the opening cannot be repaired, prefer the direct prefix.
+    topology_bound_meter meter{(work.limit - work.used) / 8 * 7};
+    meter.cancellation = work.cancellation;
+    meter.deadline_ns = work.deadline_ns;
+    error local{};
+    complement_menu search{bank, memory, meter, stats, local};
+    const bool success = search.sample(live) && search.count >= 2 &&
+                         search.rank(input, structure, pool, take, order);
+    if (!work.take(meter.used)) return false;
+    if (success) {
+      reranked = true;
+    } else if (local_limit(meter, local)) {
+      report.truncated = true;
+    } else if (meter.stop != topology_bound_stop::none || local.code != errc::none) {
+      work.stop = meter.stop;
+      err = local;
+      return false;
+    }
+  }
+  report.triples = take;
+  report.weighted = 0;
+  uint64_t changed{};
+  for (size_t i = 0; i < take; ++i) {
+    const auto j = reranked ? order[i] : i;
+    if (!append_panel(pool, j, selected, work, err)) return false;
+    const auto& p = pool.primitives[j];
+    for (size_t k = p.index; k < p.count; ++k)
+      report.weighted += pool.labels[p.first + k].tip == 2;
+    changed += j >= take;
+  }
+  stats.mixed_changed += changed;
+  if (reranked) stats.mixed_selected += take - take / 2;
+  stats.mixed_pair_slots += pairs;
+  stats.mixed_triple_slots += slots;
+  stats.mixed_pool += n;
+  report.truncated |= contacts.truncated;
+  report.contrasts += contacts.contrasts;
+  menu = static_cast<wide_recipe&&>(selected);
+  return true;
 }
 } // namespace
 
@@ -163,10 +486,12 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
                                 const hybrid_bank& bank, const wide_recipe& rows, const buffer<double>& prices,
                                 const buffer<double>& point, uint64_t pass, widen_limits limits,
                                 wide_recipe& out, portfolio_report& stats, topology_bound_meter& work,
-                                error& err, bool bootstrap, const counter_points* hints, bool contacts) noexcept {
+                                error& err, bool bootstrap, const counter_points* hints, bool contacts,
+                                bool mixed, bool complements) noexcept {
   out = wide_recipe{memory};
   nominees.clear();
-  if (contacts && !hints) return fail(err, errc::malformed, pass, "contacts require projection sweep");
+  if (((contacts || mixed) && !hints) || (contacts && mixed) || (complements && !mixed))
+    return fail(err, errc::malformed, pass, "invalid projection policy");
   if (prices.size() < input.sites || (!point.empty() && point.size() < input.sites) ||
       (!previous.empty() && previous.size() != input.sites))
     return fail(err, errc::malformed, prices.size(), "missing portfolio prices");
@@ -188,7 +513,7 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
     work.used += meter.used;
     if (!work.take(0)) return false;
     if (ok) return true;
-    if (meter.stop == topology_bound_stop::work_limit || local.code == errc::resource_limit) {
+    if (local_limit(meter, local)) {
       ++stats.limited;
       return true;
     }
@@ -294,20 +619,37 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
     wide_recipe menu{memory};
     bridge_report report{};
     error local{};
-    const auto ok = discover_bridge(input, forecast.data(), n, 4 * cap, pass + 79, memory, meter, menu,
-                                    report, local, true, &bank, true, contacts ? &prices : nullptr);
+    auto ok = discover_bridge(input, forecast.data(), n, 4 * cap, pass + 79, memory, meter, menu,
+                              report, local, true, &bank, true, contacts ? &prices : nullptr);
+    bridge_report extra{};
+    if (mixed && ok) {
+      const auto before = meter.used;
+      const auto original = report;
+      ok = mix_panels(input, structure, bank, prices, forecast, 4 * cap, pass + 79, complements,
+                      menu, report, extra, stats, memory, meter, local);
+      stats.mixed_work += meter.used - before;
+      // The mixed sweep stages its replacements separately. A local
+      // exhaustion can safely fall back to the entire original menu.
+      if (!ok && local_limit(meter, local)) {
+        report = original;
+        report.truncated = true;
+        stats.mixed_pair_slots += original.pairs;
+        ok = true;
+      }
+    }
     if (!settle(ok, meter, local)) return false;
-    if (contacts) {
-      stats.contact_work += meter.used;
-      stats.contact_edges += report.edges;
-      stats.contact_rare += report.rare;
-      stats.contact_anchors += report.anchors;
-      stats.contact_wedges += report.wedges;
-      stats.contact_facets += report.facets;
-      stats.contact_alternate += report.alternate;
-      stats.contact_consensus += report.consensus;
-      stats.contact_finalists += report.finalists;
-      stats.contact_emitted += report.triples;
+    if (contacts || mixed) {
+      const auto& scan = contacts ? report : extra;
+      if (contacts) stats.contact_work += meter.used;
+      stats.contact_edges += scan.edges;
+      stats.contact_rare += scan.rare;
+      stats.contact_anchors += scan.anchors;
+      stats.contact_wedges += scan.wedges;
+      stats.contact_facets += scan.facets;
+      stats.contact_alternate += scan.alternate;
+      stats.contact_consensus += scan.consensus;
+      stats.contact_finalists += scan.finalists;
+      stats.contact_emitted += scan.triples;
     }
     stats.hint_limited += !ok || report.truncated;
     if (ok) {

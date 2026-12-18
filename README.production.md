@@ -139,6 +139,8 @@ build/larch3 optimize --refine --source leader.pb --founder-arm diverse --out di
 build/larch3 optimize --refine --source leader.pb --founder-arm all --out unfiltered
 build/larch3 optimize --refine --source leader.pb --founder-arm live --out live \
     --ablation-work 8000000000
+build/larch3 optimize --refine --source leader.pb --founder-arm protected --out guarded
+build/larch3 optimize --refine --source tie.pb --founder-arm single --literal-start --out continued
 ~~~
 
 Each arm starts with fixed-topology state assignment. The single arm
@@ -157,7 +159,14 @@ The live arm keeps a sequential trajectory running alongside siblings
 from a frozen parent. For exchange it prioritizes trees offering different
 child partitions of the same named leaf set. Each controlled event
 records cumulative search work in `work_at` and the best checked score
-in `best_at`. Optional `--ablation-work N` gives the live arm extra
+in `best_at`. The protected arm additionally reserves up to the largest
+observed direct round's work and elapsed time for the next round.
+It prunes redundant exchange parents by named child partitions.
+The reserve is an estimate. A more expensive round can still stop early.
+With `--refine --founder-arm single`, add `--literal-start` to continue
+from the supplied tree and its internal labels in input order. The
+opening still checks that this assignment attains the best score on the
+input topology. Optional `--ablation-work N` gives live or protected extra
 diagnostic work under the same wall deadline. It repeats the first
 verified repair exchange once per parent, removing that parent only.
 These trials cannot change the chosen witness. Inspect `ablation.complete`
@@ -520,6 +529,19 @@ reference. Source trees may differ. All output directories must be new.
   checkpoint with a canonical BANK1 catalog. Every coefficient must match a
   fresh reconstruction. Inputs with invalid checkpoints fail. Use `--cold`
   to drop the initial basis and payment hints while keeping the rows.
+* `--catalog` writes the final canonical matrix and recipes to `NEW/BANK1`.
+  To test a batch against a frozen parent, pass its expanded catalog with
+  `--append FILE`. Supply the entire BANK1 file. The old primitives and
+  cuts must prefix their respective sections in original order. At least
+  one additional row is required. The command reconstructs all rows,
+  checks the complete encoding, moves old cut payments and saved basis
+  keys past inserted primitives and checks the carried packing.
+  `--append` excludes `--bank`. Both `--catalog` and `--append` require
+  a single partition without rotation. Pair the catalog with the
+  original `--resume` parent. Its projection ordinals refer to that
+  parent's weight catalog, which can grow when a new proof is written.
+  Use the new directory's checkpoint for subsequent continuations.
+  Catalogs are optional search data.
 * `transfer` is the default with a donor. It translates matching structural
   blocks by original sites and observed tip classes, checks weight and cut
   dependencies and rebuilds all usable inequalities on the first input.
@@ -561,6 +583,9 @@ build/larch3 refit --resume proof --fast --history --out prices
 build/larch3 refit --resume proof --fast --incremental --history --rounds 2 --out grown
 build/larch3 refit --resume proof --fast --rounds 2 --projections --out trials
 build/larch3 refit --resume proof --rounds 2 --projections --contacts --out contacts
+build/larch3 refit --resume proof --rounds 1 --projections --mixed --complements --catalog --out mixed
+build/larch3 refit --resume proof --append mixed/BANK1 --fast --history --out repriced
+build/larch3 refit --resume proof --rotate 1 --selective --directional --fast --out screened
 build/larch3 refit --resume proof --rotate 1 --selective --fast --history --out selected
 build/larch3 refit --resume proof --rotate 2 --deduplicate --rounds 1 --out alternative
 build/larch3 refit --resume proof --donor alternative --deduplicate --history --out shared
@@ -575,7 +600,8 @@ build/larch3 refit --resume proof --donor alternative --mode joint --history --o
   on unchanged banks. With new rows it can also change the pivot path
   and increase work. Compare `pricing_work` and `round_pricing_work`
   separately.
-* `--incremental` requires `--rounds N`. Within this invocation it
+* `--incremental` requires `--rounds N`. Only new rows need construction
+  after each extension of a checked bank. Within this invocation it
   tries to reuse the numerical basis inverse after adding rows on one
   or both sides. It checks the translated basis and can fall back to
   the ordinary pricing path. Compare `reuse_attempts`, `reused`,
@@ -592,6 +618,11 @@ build/larch3 refit --resume proof --donor alternative --mode joint --history --o
   site hints a separate projection menu. The hints can propose rows.
   Add `--contacts` to reserve space for rare incident edges and test
   completions of promising pairs to triples under different contrasts.
+  Alternatively use `--mixed` to keep the pair offers and fill available
+  triple slots with contact completions. Add `--complements` to diversify
+  the latter half of the shortlist over several feasible price vectors.
+  Inspect `mixed_vectors`, `mixed_changed` and `hint_limited` to see how
+  much work the extra search performed.
   Every inequality is independently rebuilt before pricing.
 * `--rotate N` takes one bank, prices it and proposes up to N disjoint
   site exchanges on a shortlist of blocks. An optional positive
@@ -613,6 +644,14 @@ build/larch3 refit --resume proof --donor alternative --mode joint --history --o
   predictions with `unmapped_paid` and `unmapped_paid_cuts`. A mismatch
   stops the run before publication. With no change
   these loss estimates refer to the best rejected swap, if any.
+* Add `--directional` to `--rotate 1 --selective` to test portable
+  inequalities in the original partition before acquiring a donor.
+  Limited probes check gains or paid substitutes. A candidate with
+  excessive lost payment must also recover the original charge in
+  a smaller solve on the proposed partition. Compare `return_work`,
+  `rescue_work`, `return_hits`, `return_ties` and `no_change`. The
+  reported probe charges are diagnostics. Only a verified certificate
+  establishes the output bound.
 * `--deduplicate` indexes transferred recipes after coordinate translation
   and remaps references to equivalent resident rows. It retains distinct
   aliases when an ingredient needs them. Use with transfer, shapes or
@@ -669,6 +708,16 @@ The output uses the least costly verified improvement, or retains the
 input if none verifies. For an individual policy choose `--fixed-bank`
 with `--root-trials` or `--strong`. Add `--resolve-children` to repeat
 the selected child solves instead of reusing their trial closures.
+
+`--compare-repairs` uses five independent compact searches to compare
+ordinary branching against strong branching with a renewed or cumulative
+trial budget, each with and without revalidating a saved prefix after
+the working bank grows. Use `--split-work N` to cap each arm. For a
+single compact policy use `--fixed-bank --strong` with
+`--cumulative-trials`, `--revalidate` or both. The cumulative limit
+holds all trial solves across repairs to one third of the original
+branch work allowance. Revalidation checks the prefix against the
+enlarged bank before any certified exclusion is retained.
 
 Use these controls with one automatic search. They exclude explicit
 plans, restart races, activation, scheduled probes and donors.

@@ -168,6 +168,103 @@ void contact_residual() {
   CHECK(report.facets == 6 && !report.finalists && menu.primitives.empty());
 }
 
+void mixed_sweep() {
+  // Disjoint unit pairs give many exact charge-preserving transfers.
+  // Repair one occurrence first, then its signed bridge. No sampled
+  // transfer is allowed to lower either margin below zero.
+  constexpr size_t n = 108, tips = 31;
+  topology_bound_deviation data[n][tips]{};
+  topology_bound_column cols[n]{};
+  uint32_t random{};
+  for (size_t i = 0; i < n; ++i) {
+    auto& c = cols[i];
+    c = {data[i], 0, 1};
+    for (unsigned j = 0; j < tips; ++j) {
+      random = random * 1664525 + 1013904223;
+      if (random >> 31) data[i][c.size++] = {j, 2};
+    }
+  }
+  topology_bound_input input{cols, n, tips};
+  memory_budget memory{1 << 26};
+  error err{};
+  topology_structure_bank structure{memory};
+  hybrid_bank bank{memory};
+  bank.sites = n;
+  bank.columns = n + 1;
+  bank.base = 9;
+  for (size_t i = 0; i < n; i += 2) {
+    CHECK(bank.rows.push({bank.coefficients.size(), 2 + size_t(!i), 1, 1}, err));
+    CHECK(bank.coefficients.push({i, 1}, err) && bank.coefficients.push({i + 1, 1}, err));
+    if (!i) CHECK(bank.coefficients.push({n, -1}, err));
+  }
+  CHECK(bank.rows.push({bank.coefficients.size(), 1, 1, 1}, err) && bank.coefficients.push({n, 1}, err));
+  counter_points hints{memory};
+  hints.count = 1;
+  hints.sites = hints.stride = n;
+  CHECK(hints.coordinates.resize(n, err));
+  buffer<double> local{memory, true}, point{memory, true};
+  CHECK(local.resize(n + 1, err));
+  for (size_t i = 0; i < n; ++i) local[i] = .5;
+  wide_recipe rows{memory}, menu{memory};
+  portfolio_report direct{}, mixed{}, complements{};
+  const auto sweep = [&](bool blend, bool bundle, portfolio_report& stats) {
+    portfolio_search search{memory};
+    topology_bound_meter work{420'000'000};
+    CHECK(search.generate(input, structure, bank, rows, local, point, 0, {16, 0, 0},
+                          menu, stats, work, err, true, &hints, false, blend, bundle));
+    CHECK(stats.hint_pairs && stats.hint_triples && stats.hint_offered <= 192);
+    CHECK(stats.hint_work < work.used && stats.mixed_work <= stats.hint_work);
+  };
+  sweep(false, false, direct);
+  sweep(true, false, mixed);
+  sweep(true, true, complements);
+  CHECK(direct.hint_pairs == mixed.hint_pairs && mixed.hint_pairs == complements.hint_pairs);
+  CHECK(complements.mixed_pair_slots == direct.hint_pairs && complements.mixed_triple_slots <= 688);
+  CHECK(complements.hint_triples == mixed.hint_triples && !mixed.mixed_vectors && !mixed.mixed_changed);
+  CHECK(complements.mixed_repairs == 2 && complements.mixed_moves && complements.mixed_vectors > 1);
+  CHECK(complements.mixed_cover_d && complements.mixed_cover_n == (n / 2 + 10) * complements.mixed_cover_d);
+  CHECK(complements.mixed_pool > mixed.mixed_pool && complements.mixed_selected && complements.mixed_changed);
+  topology_bound_meter work{full};
+  topology_weighted_bank weights{memory};
+  hybrid_bank replay{memory};
+  CHECK(build_hybrid_rows(input, structure, weights, menu.primitives.data(), menu.primitives.size(),
+                          menu.labels.data(), menu.labels.size(), memory, work, replay, err));
+  // Use a lease large enough for a mixed-width projection menu but too
+  // small for rebuilding the contact graph. Charge the partial scan and
+  // retain all original panels, including their physical tip identities.
+  {
+    constexpr uint64_t cap = 1'000'000;
+    topology_bound_meter small{cap};
+    portfolio_search limited{memory};
+    portfolio_report counts{};
+    CHECK(limited.generate(input, structure, bank, rows, local, point, 0, {16, 0, 0},
+                           menu, counts, small, err, true, &hints, false, true));
+    CHECK(counts.hint_pairs && counts.hint_triples && counts.contact_work && !counts.contact_edges);
+    CHECK(counts.mixed_pair_slots == counts.hint_pairs && counts.hint_limited && counts.hint_scans == 1);
+    CHECK(counts.contact_work <= counts.mixed_work && counts.mixed_work <= counts.hint_work);
+    topology_bound_meter same{cap};
+    portfolio_search plain{memory};
+    portfolio_report initial{};
+    wide_recipe control{memory};
+    CHECK(plain.generate(input, structure, bank, rows, local, point, 0, {16, 0, 0},
+                         control, initial, same, err, true, &hints));
+    CHECK(initial.hint_pairs == counts.hint_pairs && initial.hint_triples == counts.hint_triples);
+    CHECK(small.used == same.used + counts.mixed_work && small.used <= cap);
+    CHECK(control.primitives.size() == menu.primitives.size() && control.labels.size() == menu.labels.size());
+    for (size_t j = 0; j < menu.labels.size(); ++j)
+      CHECK(menu.labels[j].block == control.labels[j].block && menu.labels[j].tip == control.labels[j].tip);
+  }
+  // With no safe full cover the direct contact prefix is still usable.
+  local[n] = -1.;
+  portfolio_report fallback{};
+  sweep(true, true, fallback);
+  CHECK(!fallback.mixed_selected && !fallback.mixed_vectors && fallback.hint_offered == mixed.hint_offered);
+  portfolio_search bad{memory};
+  CHECK(!bad.generate(input, structure, bank, rows, local, point, 0, {}, menu, fallback, work, err,
+                      true, &hints, false, false, true));
+  CHECK(err.code == errc::malformed);
+}
+
 void delayed() {
   topology_bound_deviation a[]{{0, 2}, {2, 2}, {4, 2}, {6, 2}}, b[]{{1, 2}, {2, 2}},
       c[]{{3, 2}, {4, 2}}, d[]{{5, 2}, {6, 2}};
@@ -374,6 +471,7 @@ void lineage() {
 int main() {
   contrasts();
   contact_residual();
+  mixed_sweep();
   delayed();
   dense_anchor();
   lineage();

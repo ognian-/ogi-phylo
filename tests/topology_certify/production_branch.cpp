@@ -410,6 +410,17 @@ void strong_branching() {
   const auto closed = r.experiments.retained_closed;
   const auto first = r.experiments.root_column;
   CHECK(r.experiments.root_trials && r.experiments.root_trials < r.experiments.trials);
+  // Stop anywhere in column scans, trial solves or exact payments.
+  // No incomplete trial may change the live box or lend a payment.
+  const auto nominal = r.experiments.trial_work;
+  for (uint64_t cap = 0; cap <= nominal; cap += 1 + nominal / 64) {
+    r.trial_limit = cap;
+    run(12);
+    CHECK(r.trial_limit == cap && r.experiments.trial_work <= cap);
+    CHECK(r.proved || r.limited);
+    if (!cap) CHECK(!r.experiments.candidates && !r.experiments.trials);
+  }
+  r.trial_limit = UINT64_MAX;
   r.resolve_children = true;
   run(12);
   CHECK(r.proved && r.resolve_children && !r.experiments.retained_closed);

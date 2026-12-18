@@ -152,15 +152,18 @@ struct subset {
   }
 
   // Test omitted integer inequalities, including signed occurrences.
-  bool separate(const buffer<uint32_t>& point, uint64_t& added, uint8_t* old_mask = nullptr) noexcept {
+  bool separate(const buffer<uint32_t>& point, uint64_t& added, uint8_t* old_mask = nullptr,
+                uint64_t* first_hit = nullptr) noexcept {
     if (point.size() != full.columns)
       return fail(err, errc::malformed, point.size(), "incomplete split subset point");
     if (!work.take(map.size())) return false;
+    uint64_t tested{};
     for (size_t i = 0; i < map.size(); ++i) {
       if (map[i]) {
         if (old_mask) old_mask[i / 8] |= uint8_t(1u << (i % 8));
         continue;
       }
+      ++tested;
       const auto r = full.rows[i];
       if (!work.take(r.count)) return false;
       __int128_t sum{};
@@ -170,6 +173,7 @@ struct subset {
           return fail(err, errc::overflow, i, "split subset evaluation overflow");
       }
       if (sum < r.rhs) {
+        if (first_hit && !*first_hit) *first_hit = tested;
         map[i] = 1;
         ++added;
       }
@@ -490,6 +494,7 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
   const auto bytes = report.checkpoint_limit;
   const auto dictionary = report.prefix_compact, paired = report.paired_basis;
   const bool strong = report.strong;
+  const auto trial_limit = report.trial_limit;
   const bool root_only = report.root_only, resolve = report.resolve_children;
   const auto save = report.save_checkpoint;
   const auto cache_leaves = report.cache_leaves;
@@ -573,6 +578,11 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       next.reuse_basis = sibling;
       next.paired_basis = paired;
       next.strong = strong;
+      if (trial_limit != UINT64_MAX) {
+        if (report.experiments.trial_work > trial_limit)
+          return fail(reason, errc::invalid_graph, 0, "compact trial allowance exceeded");
+        next.trial_limit = trial_limit - report.experiments.trial_work;
+      }
       next.root_only = root_only;
       next.resolve_children = resolve;
       next.prefix_compact = dictionary;
@@ -592,7 +602,10 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
         // This was an ordinary in-memory compact prefix. Retain the old
         // physical ordinals even when the new rows interleave with them.
         const row_mask previous_rows{last_mask.data(), s.map.size(), s.n};
-        if (!previous_rows.translate(s, last_rows, translated, next)) return false;
+        const auto began = local.used;
+        const bool ok = previous_rows.translate(s, last_rows, translated, next);
+        if (fixed) fixed->repairs.mapping_work += local.used - began;
+        if (!ok) return false;
         next.prior = last_prefix.data();
         next.prior_size = last_prefix.size();
         stats.repair_leaves += last_counts.leaves;
@@ -656,6 +669,8 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       next.repeated_leaves += report.repeated_leaves;
       next.merge_profiles(report);
       next.experiments.add(report.experiments);
+      if (trial_limit != UINT64_MAX && next.experiments.trial_work > trial_limit)
+        return fail(reason, errc::invalid_graph, 0, "compact trial allowance exceeded");
       if (report.depth > next.depth) next.depth = report.depth;
       report = static_cast<branch_report&&>(next);
       if (!ok || !report.survived) return ok;
@@ -673,13 +688,16 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
         error ignored{};
         if (prefix_mask || width < (local.limit - local.used) / 8) {
           if (!local.take(width)) return false;
+          if (fixed && prefix_mask) fixed->repairs.mapping_work += width;
           if (!prefix_mask) report.growth_work += width;
           else report.checkpoint_write_work += width;
           if (!matrix.resize(width, ignored)) matrix.clear();
         }
       }
       const auto began = local.used;
-      const bool complete = s.separate(report.survivor, stats.violated, matrix.empty() ? nullptr : matrix.data());
+      uint64_t first_hit{};
+      const bool complete = s.separate(report.survivor, stats.violated,
+                                       matrix.empty() ? nullptr : matrix.data(), &first_hit);
       if (fixed) fixed->separation_work += local.used - began;
       if (!complete) return false;
       if (fixed) ++fixed->separated;
@@ -697,6 +715,12 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
         // must satisfy. Hence each completed rejection is distinct, even
         // after the optional cross-arm identity sample fills up.
         const auto slot = fixed->excluded++;
+        auto& trace = fixed->repairs;
+        trace.active_sum += stats.rows;
+        trace.first_sum += first_hit;
+        if (trace.recorded < trace.capacity)
+          trace.events[trace.recorded++] = {stats.rows, first_hit, stats.violated - before,
+              local.used - start, report.experiments.trial_work, report.leaves, report.reused_leaves};
         if (slot < fixed->sample_limit) {
           const auto bytes = report.survivor.size() * sizeof(uint32_t);
           if (!local.take(bytes)) return false;
@@ -758,6 +782,7 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
   report.reuse_basis = sibling;
   report.paired_basis = paired;
   report.strong = strong;
+  report.trial_limit = trial_limit;
   report.root_only = root_only;
   report.resolve_children = resolve;
   report.prefix_compact = dictionary;

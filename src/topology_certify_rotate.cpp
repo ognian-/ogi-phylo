@@ -44,6 +44,124 @@ struct slot {
   size_t epoch{};
 };
 
+// Site-only inequalities survive transfer in both directions. Use just
+// the observations to derive the debit. Neither a bridge nor a historical
+// occurrence index from the other partition is a legitimate substitute.
+struct connectors {
+  topology_bound_input input;
+  memory_budget& memory;
+  topology_bound_meter& work;
+  error& err;
+  wide_recipe& out;
+  topology_weighted_bank basis{memory};
+
+  bool add(topology_projected_block block) noexcept {
+    const auto n = block.count;
+    if (n < 2) return true;
+    if (!work.take(n * n + n)) return false;
+    uint64_t base{};
+    for (size_t j = 0; j < n; ++j) {
+      const auto s = block.sites[j];
+      if (!s || s > input.sites)
+        return fail(err, errc::malformed, s, "unknown connector site");
+      base += basis.singleton[s - 1];
+      auto k = j;
+      while (k && block.sites[k - 1] > s) {
+        block.sites[k] = block.sites[k - 1];
+        --k;
+      }
+      if (k && block.sites[k - 1] == s)
+        return fail(err, errc::malformed, s, "repeated connector site");
+      block.sites[k] = s;
+    }
+    topology_counted_block computed{memory};
+    uint64_t metric{};
+    if (!count_topology_block(input, block.sites, n, memory, work, computed, err) ||
+        !topology_structure_detail::metric_floor(computed, n, memory, work, metric, err))
+      return false;
+    const auto floor = metric > computed.lower ? metric : computed.lower;
+    if (floor <= base) return true;
+    if (!work.take(out.primitives.size())) return false;
+    for (const auto& p : out.primitives) {
+      if (!is_projection(p.kind) || p.count != n || p.index < floor - base) continue;
+      if (p.first > out.labels.size() || p.count > out.labels.size() - p.first)
+        return fail(err, errc::malformed, p.first, "invalid connector labels");
+      if (!work.take(n)) return false;
+      size_t j{};
+      while (j < n && out.labels[p.first + j].block == block.sites[j] &&
+             out.labels[p.first + j].tip == 1) ++j;
+      if (j == n) return true;
+    }
+    const auto first = out.labels.size();
+    if (!work.take(n + 1)) return false;
+    for (size_t k = 0; k < n; ++k)
+      if ((out.labels.size() == out.labels.capacity() && !work.take(out.labels.size())) ||
+          !out.labels.push({block.sites[k], 1}, err)) return false;
+    return (out.primitives.size() < out.primitives.capacity() || work.take(out.primitives.size())) &&
+           out.primitives.push({hybrid_kind::connector, floor - base, first, n}, err);
+  }
+
+  bool make(const topology_structure_bank& original, const topology_structure_bank& fresh,
+            size_t& forward) noexcept {
+    if (!original.available || !fresh.available || original.blocks.size() != fresh.blocks.size() ||
+        !out.cuts.empty() || !out.inputs.empty() || !out.selection.empty())
+      return fail(err, errc::malformed, 0, "rotation connectors require a fresh menu");
+    size_t index[2]{}, lane[2]{}, changed{};
+    if (!work.take(original.blocks.size())) return false;
+    for (size_t i = 0; i < original.blocks.size(); ++i) {
+      const auto& a = original.blocks[i].block;
+      const auto& b = fresh.blocks[i].block;
+      if (!a.count || a.count > width || a.count != b.count)
+        return fail(err, errc::malformed, i, "rotation connector width changed");
+      if (!work.take(a.count)) return false;
+      for (size_t j = 0; j < a.count; ++j) {
+        if (a.sites[j] == b.sites[j]) continue;
+        if (changed >= 2 || (changed && index[0] == i))
+          return fail(err, errc::malformed, i, "rotation is not a single exchange");
+        index[changed] = i;
+        lane[changed++] = j;
+      }
+    }
+    if (changed != 2 || original.blocks[index[0]].block.sites[lane[0]] !=
+                            fresh.blocks[index[1]].block.sites[lane[1]] ||
+        original.blocks[index[1]].block.sites[lane[1]] != fresh.blocks[index[0]].block.sites[lane[0]])
+      return fail(err, errc::malformed, changed, "missing exchanged connector sites");
+    if (!initialize_topology_weighted(input, basis, memory, work, err)) return false;
+    for (size_t t = 0; t < 2; ++t) {
+      const auto& b = fresh.blocks[index[t]].block;
+      if (!add(b) || !work.take(b.count)) return false;
+      // Each incoming lane induces pairs and a cyclic sequence of triples
+      // with retained lanes. Large blocks also offer four near-full rows.
+      const auto entering = b.sites[lane[t]];
+      for (size_t j = 1; j < b.count; ++j) {
+        const auto k = (lane[t] + j) % b.count;
+        if (b.count > 2 && !add({{entering, b.sites[k]}, 2})) return false;
+        if (b.count > 3) {
+          const auto l = (lane[t] + j % (b.count - 1) + 1) % b.count;
+          if (!add({{entering, b.sites[k], b.sites[l]}, 3})) return false;
+        }
+        if (b.count > 4 && j <= 4) {
+          auto drop = b;
+          drop.sites[k] = drop.sites[--drop.count];
+          if (!add(drop)) return false;
+        }
+      }
+    }
+    forward = out.primitives.size();
+    // The displaced original floors are available for recovery only.
+    return add(original.blocks[index[0]].block) && add(original.blocks[index[1]].block);
+  }
+};
+
+struct probe {
+  uint64_t rows{}, paid{}, n{}, d{}, rescue_n{}, rescue_d{};
+  bool gain{}, tie{}, recovered{};
+};
+
+bool at_least(uint64_t a, uint64_t b, uint64_t c, uint64_t d) noexcept {
+  return __uint128_t(a) * d >= __uint128_t(c) * b;
+}
+
 struct search {
   topology_bound_input input;
   const topology_structure_bank& original;
@@ -56,6 +174,7 @@ struct search {
   error& err;
   const rotation_costs* costs;
   size_t names{}, epoch{}, count{};
+  uint64_t parent_n{};
   candidate panel[panel_size]{};
   buffer<double> site{memory, true};
   buffer<uint64_t> words{memory, true};
@@ -368,6 +487,7 @@ struct search {
     if (!check_hybrid_packing(bank, {picks.data(), picks.size()}, memory, work, checked, err))
       return false;
     report.lost_d = checked.denominator;
+    parent_n = checked.numerator;
     buffer<uint32_t> masks{memory, true};
     if (!work.take(original.blocks.size()) || !masks.resize(original.blocks.size(), err) ||
         !work.take(count) || !work.take(picks.size()) || !paid.resize(picks.size(), err))
@@ -420,8 +540,8 @@ struct search {
   // crossings checked even without automatic discovery. Ask the mapper which
   // parent rows would actually be available. No pricing or proof credit.
   bool loss(const topology_structure_bank& trial, const buffer<exposure>& paid,
+            topology_weighted_bank& target, dependency_transfer& mapped,
             uint64_t& lost, uint64_t& primitives, uint64_t& cuts) noexcept {
-    topology_weighted_bank target{memory};
     if (!initialize_topology_weighted(input, target, memory, work, err) ||
         !work.take(trial.blocks.size()) || !work.take(trial.ranks.size()) ||
         !work.take(trial.clauses.size())) return false;
@@ -447,7 +567,6 @@ struct search {
         return false;
     }
     wide_recipe empty{memory};
-    dependency_transfer mapped{memory};
     const auto& rows = costs->rows;
     if (!transfer_dependencies(input, {trial, target, empty}, {original, costs->weights, rows},
                                nullptr, memory, work, mapped, err) || !work.take(paid.size()))
@@ -461,6 +580,204 @@ struct search {
       else ++cuts;
     }
     return true;
+  }
+
+  // A local allowance cannot buy an unfinished probe. Release scratch and
+  // keep the incumbent on local exhaustion. Propagate global stops and
+  // invalid premises, including malformed transfer recipes.
+  template<class Operation>
+  bool attempt(bool rescue, bool& completed, Operation operation) noexcept {
+    const auto cap = rescue ? 2'000'000'000ULL : 1'000'000'000ULL;
+    const auto left = (work.limit - work.used) / 8;
+    topology_bound_meter meter{left < cap ? left : cap};
+    meter.deadline_ns = work.deadline_ns;
+    meter.cancellation = work.cancellation;
+    error local{};
+    completed = operation(meter, local);
+    (rescue ? report.rescue_work : report.return_work) += meter.used;
+    if (!work.take(meter.used) || !work.take(0)) return false;
+    if (completed) return true;
+    if (meter.stop == topology_bound_stop::work_limit || local.code == errc::resource_limit) {
+      ++(rescue ? report.rescue_limited : report.return_limited);
+      return true;
+    }
+    err = local;
+    return false;
+  }
+
+  // The return bank is the checked positive support on the original
+  // partition, plus novel projected rows. Keep original column ordinals.
+  static bool copy_row(hybrid_bank& dst, const hybrid_bank& src, size_t i,
+                       topology_bound_meter& meter, error& local) noexcept {
+    auto row = src.rows[i];
+    if (!meter.take(row.count + 1)) return false;
+    const auto first = dst.coefficients.size();
+    for (size_t j = 0; j < row.count; ++j)
+      if ((dst.coefficients.size() == dst.coefficients.capacity() && !meter.take(dst.coefficients.size())) ||
+          !dst.coefficients.push(src.coefficients[row.first + j], local)) return false;
+    row.first = first;
+    return (dst.rows.size() < dst.rows.capacity() || meter.take(dst.rows.size())) &&
+           dst.rows.push(row, local);
+  }
+
+  bool returning(const hybrid_bank& portable, size_t forward, probe& p,
+                 topology_bound_meter& meter, error& local) noexcept {
+    hybrid_bank compact{memory};
+    compact.columns = bank.columns;
+    compact.sites = bank.sites;
+    compact.base = bank.base;
+    buffer<size_t> seen{memory, true};
+    buffer<uint8_t> tight{memory, true};
+    if (!meter.take(bank.sites) || !seen.resize(bank.sites, local) ||
+        !meter.take(forward) || !tight.reserve(forward, local)) return false;
+    for (size_t i = 0; i < forward; ++i) {
+      const auto& r = portable.rows[i];
+      if (!meter.take(r.count) || !meter.take(bank.rows.size())) return false;
+      double gap = double(r.rhs);
+      for (size_t j = 0; j < r.count; ++j) {
+        const auto col = portable.coefficients[r.first + j].column;
+        seen[col] = i + 1;
+        gap -= prices[col] > 0 ? prices[col] : 0;
+      }
+      bool known{};
+      // Include multiples, differing row divisors and permuted supports.
+      for (const auto& old : bank.rows) {
+        if (old.count != r.count) continue;
+        const auto v = bank.coefficients[old.first].value;
+        if (v <= 0 || __uint128_t(v) * r.rhs > old.rhs) continue;
+        if (!meter.take(old.count)) return false;
+        size_t j{};
+        for (; j < old.count; ++j) {
+          const auto& c = bank.coefficients[old.first + j];
+          if (c.column >= seen.size() || c.value != v || seen[c.column] != i + 1) break;
+        }
+        if (j == old.count) { known = true; break; }
+      }
+      if (!known && (!copy_row(compact, portable, i, meter, local) ||
+                     !tight.push(__builtin_fabs(gap) <= epsilon * r.count, local))) return false;
+    }
+    report.return_rows += tight.size();
+    if (tight.empty()) return true;
+    for (const auto& k : costs->rows.selection)
+      if (!copy_row(compact, bank, k.row, meter, local)) return false;
+    // Cold start with novel rows first. A warm incumbent would suppress
+    // a distinct solution on the exact same face. Repack verifies every
+    // selected rational mass before publishing an available result.
+    hybrid_repack out{memory};
+    const auto ok = repack_hybrid(compact, memory, meter, out, local, {}, 2048, nullptr,
+                                  false, nullptr, nullptr, 0, true);
+    report.return_pivots += out.pivots;
+    if (!ok || !out.available) return ok;
+    if (!meter.take(out.selected.size())) return false;
+    bool paid_tight{};
+    for (const auto& k : out.selected) {
+      if (k.row >= tight.size()) continue;
+      ++p.paid;
+      paid_tight |= tight[k.row] != 0;
+    }
+    p.n = out.packing.numerator;
+    p.d = out.packing.denominator;
+    p.gain = p.paid && !at_least(parent_n, report.lost_d, p.n, p.d);
+    p.tie = !p.gain && paid_tight && at_least(p.n, p.d, parent_n, report.lost_d);
+    report.return_hits += p.gain;
+    report.return_ties += p.tie;
+    return true;
+  }
+
+  // Reconstruct only retained paid rows and their integer-cut ingredients
+  // in the new occurrence domain. Omit cycle/triple recipes which may
+  // depend on a wider transient prefix. A failed search is inconclusive.
+  bool recover(const topology_structure_bank& trial, const topology_weighted_bank& target,
+               const dependency_transfer& mapped, const hybrid_bank& portable, probe& p,
+               topology_bound_meter& meter, error& local) noexcept {
+    const auto& rows = mapped.rows;
+    const auto n = rows.primitives.size();
+    buffer<size_t> ids{memory, true};
+    buffer<hybrid_primitive> terms{memory, true};
+    if (!meter.take(n) || !ids.resize(n, local) || !terms.reserve(n + 2, local)) return false;
+    const auto add = [&](size_t i) {
+      if (ids[i]) return true;
+      const auto& term = rows.primitives[i];
+      if (term.kind == hybrid_kind::cycle || term.kind == hybrid_kind::triple) return true;
+      if (!terms.push(term, local)) return false;
+      ids[i] = terms.size();
+      return true;
+    };
+    if (!meter.take(costs->rows.selection.size())) return false;
+    for (const auto& k : costs->rows.selection) {
+      const auto i = mapped.donor_rows[k.row];
+      if (i == SIZE_MAX) continue;
+      if (i < n) {
+        if (!add(i)) return false;
+      } else {
+        const auto& cut = rows.cuts[i - n];
+        if (!meter.take(cut.count)) return false;
+        for (size_t j = 0; j < cut.count; ++j)
+          if (!add(rows.inputs[cut.first + j].row)) return false;
+      }
+    }
+    if (!meter.take(mapped.blocks.size())) return false;
+    for (size_t i = 0; i < mapped.blocks.size(); ++i)
+      if (mapped.blocks[i] == SIZE_MAX && !terms.push({hybrid_kind::bridge, i}, local)) return false;
+    hybrid_bank compact{memory};
+    if (!build_hybrid_rows(input, trial, target, terms.data(), terms.size(), rows.labels.data(),
+                           rows.labels.size(), memory, meter, compact, local)) return false;
+    buffer<hybrid_multiplier> inputs{memory, true};
+    if (!meter.take(costs->rows.selection.size())) return false;
+    for (const auto& k : costs->rows.selection) {
+      const auto i = mapped.donor_rows[k.row];
+      if (i == SIZE_MAX || i < n) continue;
+      const auto& cut = rows.cuts[i - n];
+      inputs.clear();
+      if (!meter.take(cut.count) || !inputs.reserve(cut.count, local)) return false;
+      for (size_t j = 0; j < cut.count; ++j) {
+        auto term = rows.inputs[cut.first + j];
+        if (!ids[term.row]) break;
+        term.row = ids[term.row] - 1;
+        if (!inputs.push(term, local)) return false;
+      }
+      if (inputs.size() == cut.count &&
+          !append_hybrid_cut(compact, inputs.data(), inputs.size(), cut.divisor, memory, meter, local))
+        return false;
+    }
+    // Only the site-only projections can be copied without remapping.
+    for (size_t i = 0; i < portable.rows.size(); ++i)
+      if (!copy_row(compact, portable, i, meter, local)) return false;
+    hybrid_repack out{memory};
+    if (!repack_hybrid(compact, memory, meter, out, local, {}, 2048, nullptr,
+                       false, nullptr, nullptr, 0, true)) return false;
+    if (!out.available) return true;
+    p.rescue_n = out.packing.numerator;
+    p.rescue_d = out.packing.denominator;
+    p.recovered = at_least(p.rescue_n, p.rescue_d, parent_n, report.lost_d);
+    report.rescue_hits += p.recovered;
+    return true;
+  }
+
+  bool assess(const topology_structure_bank& trial, const topology_weighted_bank& target,
+              const dependency_transfer& mapped, bool veto, probe& p) noexcept {
+    hybrid_bank portable{memory};
+    bool done{};
+    if (!attempt(false, done, [&](topology_bound_meter& meter, error& local) {
+          wide_recipe list{memory};
+          size_t forward{};
+          if (!connectors{input, memory, meter, local, list}.make(original, trial, forward))
+            return false;
+          p.rows = list.primitives.size();
+          if (!p.rows) return true;
+          if (!build_hybrid_rows(input, original, costs->weights, list.primitives.data(), p.rows,
+                                 list.labels.data(), list.labels.size(), memory, meter, portable, local))
+            return false;
+          return returning(portable, forward, p, meter, local);
+        })) return false;
+    if (!done || !veto || report.rescue_attempts >= 2) return true;
+    // Reserve one exploratory rescue even if no returning improvement
+    // was found. Protect the other slot for an actual paid return.
+    if (report.rescue_attempts && !p.gain && !p.tie) return true;
+    ++report.rescue_attempts;
+    return attempt(true, done, [&](topology_bound_meter& meter, error& local) {
+      return recover(trial, target, mapped, portable, p, meter, local);
+    });
   }
 
   // Rank floor-preserving candidates first, breaking ties by input order.
@@ -495,7 +812,7 @@ struct search {
       if (!work.take(paid.size())) return false;
       // A subset of the nonnegative total already checked by packing.
       for (const auto& x : paid) if (x.mask & touched) o.debit += x.payment;
-      o.value -= double(o.debit) / double(report.lost_d);
+      if (!costs->directional) o.value -= double(o.debit) / double(report.lost_d);
       if (!local.insert(offers, i, work)) return false;
     }
     shortlist<4> full{};
@@ -511,6 +828,13 @@ struct search {
       o.preserves = na >= double(a.lower) && nb >= double(b.lower);
       o.value = na + nb - double(a.lower) - double(b.lower) +
                 o.split / (1 + o.split) - double(o.debit) / double(report.lost_d);
+      if (costs->directional) {
+        const auto delta = site[a.block.sites[o.left] - 1] - site[b.block.sites[o.right] - 1];
+        const auto ga = na - panel[o.a].paid + delta, gb = nb - panel[o.b].paid - delta;
+        // Evaluate the proposed site-only floors at the PARENT point.
+        // Large outgoing exposure no longer vetoes a promising return.
+        o.value = (ga > gb ? ga : gb) + o.split / (1 + o.split);
+      }
       if (!o.preserves) ++report.rejected_floor;
       if (!full.insert(offers, local.top[k], work)) return false;
     }
@@ -520,6 +844,7 @@ struct search {
     topology_structure_bank winner{memory};
     __int128_t best{};
     bool best_preserves{};
+    unsigned best_class{};
     for (size_t k = 0; k < full.used; ++k) {
       const auto& o = offers[full.top[k]];
       if (k && !o.preserves) break;
@@ -530,7 +855,10 @@ struct search {
       if (!rebuild(blocks, trial)) return false;
       exchange(a, b, o.left, o.right);
       uint64_t lost{}, primitives{}, cuts{};
-      if (!loss(trial, paid, lost, primitives, cuts) || !work.take(blocks.size())) return false;
+      topology_weighted_bank target{memory};
+      dependency_transfer mapped{memory};
+      if (!loss(trial, paid, target, mapped, lost, primitives, cuts) || !work.take(blocks.size()))
+        return false;
       bool preserves = true;
       for (size_t i = 0; i < blocks.size(); ++i)
         if (trial.blocks[i].lower < original.blocks[i].lower) preserves = false;
@@ -545,18 +873,40 @@ struct search {
           __builtin_sub_overflow(score, __int128_t(lost) * scale, &score))
         return fail(err, errc::overflow, k, "rotation comparison overflows");
       ++report.evaluated;
+      probe p{};
+      if (costs->directional && preserves && !assess(trial, target, mapped, score <= 0, p))
+        return false;
+      const bool contributes = !costs->directional || p.gain || p.tie;
+      const bool qualifies = preserves && contributes && (score > 0 || p.recovered);
       if (!preserves) ++report.rejected_floor;
-      else if (score <= 0) ++report.rejected_loss;
-      if (k && (preserves != best_preserves ? best_preserves : score <= best)) continue;
+      else if (!contributes) ++report.rejected_return;
+      else if (!qualifies) ++report.rejected_loss;
+      // Prioritize accepted strict gains, then accepted tight substitutes.
+      // Keep the most informative rejection for a no-change outcome.
+      const unsigned category = (qualifies ? 4u : 0u) + (p.gain ? 2u : p.tie ? 1u : 0u);
+      if (k) {
+        if (preserves != best_preserves) { if (best_preserves) continue; }
+        else if (category != best_class) { if (category < best_class) continue; }
+        else if (p.gain && __uint128_t(p.n) * report.return_d != __uint128_t(report.return_n) * p.d) {
+          if (!at_least(p.n, p.d, report.return_n, report.return_d)) continue;
+        } else if (score <= best) continue;
+      }
       best = score;
       best_preserves = preserves;
+      best_class = category;
       report.left = a.sites[o.left];
       report.right = b.sites[o.right];
       report.split_ppm = ppm;
       report.lost_rows = primitives;
       report.lost_cuts = cuts;
       report.lost_n = lost;
-      if (preserves && score > 0) winner = static_cast<topology_structure_bank&&>(trial);
+      report.directional_rows = p.rows;
+      report.return_paid = p.paid;
+      report.return_n = p.n;
+      report.return_d = p.d;
+      report.rescue_n = p.rescue_n;
+      report.rescue_d = p.rescue_d;
+      if (qualifies) winner = static_cast<topology_structure_bank&&>(trial);
     }
     if (winner.available) {
       report.rotated = 1;
@@ -582,6 +932,18 @@ struct search {
   }
 };
 } // namespace
+
+bool append_rotation_connectors(topology_bound_input input, const topology_structure_bank& original,
+                                const topology_structure_bank& fresh, wide_recipe& out,
+                                memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
+  const auto n = out.primitives.size(), l = out.labels.size();
+  size_t forward{};
+  if (connectors{input, memory, work, err, out}.make(original, fresh, forward)) return true;
+  error ignored{};
+  out.primitives.resize(n, ignored);
+  out.labels.resize(l, ignored);
+  return false;
+}
 
 bool rotate_structure(topology_bound_input input, const topology_structure_bank& original,
                       const hybrid_bank& bank, const buffer<double>& prices, size_t rotations,

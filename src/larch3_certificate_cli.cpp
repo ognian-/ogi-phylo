@@ -608,11 +608,26 @@ void describe_profile(io::json_writer& json, const topology_receipt_detail::camp
   json.end();
 }
 
+void describe_repairs(io::json_writer& json, const topology_receipt_detail::repair_trace& trace) noexcept {
+  json.field("mapping_work", trace.mapping_work)
+      .field("active_sum", trace.active_sum).field("first_hit_sum", trace.first_sum)
+      .field("events_recorded", trace.recorded)
+      .key("rejections").array();
+  for (size_t i = 0; i < trace.recorded; ++i) {
+    const auto& e = trace.events[i];
+    json.object().field("active", e.active).field("first_hit", e.first_hit)
+        .field("violations", e.violations).field("work", e.work)
+        .field("trial_work", e.trial_work).field("leaves", e.leaves)
+        .field("replayed", e.replayed).end();
+  }
+  json.end();
+}
+
 void describe_splits(io::json_writer& json, const topology_receipt_detail::split_comparison& panel) noexcept {
   if (!panel.requested) return;
   json.key("comparison").object()
       .field("attempted", panel.attempted)
-      .field("winner", panel.winner < panel.count ? panel.names[panel.winner] : "none")
+      .field("winner", panel.winner < panel.count ? panel.name(panel.winner) : "none")
       .field("total_work", panel.total)
       .field("copy_work", panel.copy_work).field("scratch_limit", panel.scratch_limit)
       .field("branch_limit", panel.branch_limit).field("check_limit", panel.check_limit)
@@ -622,7 +637,7 @@ void describe_splits(io::json_writer& json, const topology_receipt_detail::split
     const auto& a = panel.arms[i];
     const auto& e = a.experiment;
     hash_text hash{};
-    json.key(panel.names[i]).object()
+    json.key(panel.name(i)).object()
         .field("started", a.started).field("limited", a.limited).field("timed_out", a.timed_out)
         .field("initial_rows", a.initial_rows).field("rows", a.rows)
         .field("work", a.work).field("check_work", a.check_work).field("pin_work", a.pin_work)
@@ -640,6 +655,15 @@ void describe_splits(io::json_writer& json, const topology_receipt_detail::split
         .field("separation_work", a.separation_work).field("sampled", a.sampled)
         .field("survived", a.survived).field("candidate", a.candidate)
         .field("verified", a.verified).field("lower", a.lower).field("bytes", a.bytes);
+    if (panel.repairs) {
+      json.field("cumulative_trials", a.cumulative).field("trial_limit", a.trial_limit)
+          .field("revalidate", a.revalidate).field("offered", a.offered)
+          .field("reused_splits", a.reused_splits).field("reused_leaves", a.reused_leaves)
+          .field("revalidated_leaves", a.revalidated).field("discarded_leaves", a.discarded)
+          .field("replayed_leaf_work", a.replay_work).field("checkpoint_write_work", a.write_work)
+          .field("proof_leaves", a.proof_leaves);
+      describe_repairs(json, a.trace);
+    }
     if (e.root_column != UINT64_MAX)
       json.field("root_column", e.root_column).field("root_cut", e.root_cut);
     if (a.started) {
@@ -676,6 +700,7 @@ void describe_searches(io::json_writer& json, const topology_receipt_detail::cam
         .field("separated", f.separated).field("excluded", f.excluded)
         .field("separation_work", f.separation_work).field("pin_work", f.pin_work)
         .field("sampled", f.sampled);
+    if (!m.comparison.requested) describe_repairs(json, f.repairs);
     if (f.ready) {
       format_hash(f.full, hash);
       json.field("full_sha256", hash);
@@ -742,8 +767,9 @@ void describe_searches(io::json_writer& json, const topology_receipt_detail::cam
         .end();
   }
   if (m.requested_strong) {
-    json.key("strong").object()
-        .field("candidates", e.candidates)
+    json.key("strong").object();
+    if (m.cumulative_trials) json.field("cumulative_trials", true).field("trial_limit", m.trial_budget);
+    json.field("candidates", e.candidates)
         .field("trials", e.trials)
         .field("trial_pivots", e.trial_pivots)
         .field("trial_work", e.trial_work)
@@ -1043,7 +1069,8 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   const bool compose = c.composition != topology_receipt_detail::composition_policy::off;
   const bool selective = c.restore_set || c.restore != topology_receipt_detail::restore_policy::full;
   const bool activation = c.activation != topology_receipt_detail::activation_policy::off;
-  const bool fixed = c.fixed_bank || c.compare_splits;
+  const bool compare = c.compare_splits || c.compare_repairs;
+  const bool fixed = c.fixed_bank || compare;
   const bool searches = c.portfolios || c.operands || c.strong || fixed;
   const bool advanced = searches || activation || c.root_integral || c.prefix_set ||
                         selective || c.pilot_rounds || c.early_challenger || c.cache_leaves ||
@@ -1055,9 +1082,14 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   if (!fixed && (c.root_only || c.resolve_children || c.split_work))
     return fail(err, errc::malformed, 0, "split experiments require a fixed bank");
   if ((c.root_only && c.strong) || (c.resolve_children && !c.root_only && !c.strong) ||
-      (c.compare_splits && (c.root_only || c.strong || c.resolve_children ||
-                            c.profile_basis || c.cache_leaves || c.revalidate)))
+      (c.compare_splits && c.compare_repairs) ||
+      (compare && (c.root_only || c.strong || c.resolve_children || c.cumulative_trials ||
+                   c.profile_basis || c.cache_leaves || c.revalidate)))
     return fail(err, errc::malformed, 0, "conflicting split trial controls");
+  if ((c.cumulative_trials && !c.strong) ||
+      ((c.cumulative_trials || c.compare_repairs) && c.branch_bank == branch_bank_policy::full))
+    return fail(err, errc::malformed, 0, "repair trials require strong branching on a compact bank");
+  if (c.cumulative_trials) inputs.campaign.branch_bank = branch_bank_policy::compact;
   if (fixed) {
     if (!options.resume || (options.branch_percent != UINT64_MAX && options.branch_percent != 100) ||
         c.operands || c.portfolios || c.targeted || compose || c.guards || c.early_challenger ||
@@ -1167,8 +1199,10 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   r.discovery.details.requested_portfolios = staged.campaign.portfolios;
   r.discovery.details.requested_operands = staged.campaign.operands;
   r.discovery.details.requested_strong = staged.campaign.strong;
+  r.discovery.details.cumulative_trials = staged.campaign.cumulative_trials;
   r.discovery.details.fixed.requested = staged.campaign.fixed_bank;
-  r.discovery.details.comparison.requested = staged.campaign.compare_splits;
+  r.discovery.details.comparison.requested = compare;
+  r.discovery.details.comparison.repairs = staged.campaign.compare_repairs;
   r.elapsed_ns = clock_ns() - budget.start;
   return create_file(
              files.result, [&](byte_sink sink) noexcept { return describe(sink, r, true); }, err) &&
@@ -1224,6 +1258,14 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
     }
     if (certify && key == "--compare-splits" && !q.campaign.compare_splits) {
       q.campaign.compare_splits = true;
+      continue;
+    }
+    if (certify && key == "--compare-repairs" && !q.campaign.compare_repairs) {
+      q.campaign.compare_repairs = true;
+      continue;
+    }
+    if (certify && key == "--cumulative-trials" && !q.campaign.cumulative_trials) {
+      q.campaign.cumulative_trials = true;
       continue;
     }
     if (certify && key == "--root-trials" && !q.campaign.root_only) {
@@ -1463,6 +1505,7 @@ bool certify_directory(const certificate_options& options, certificate_result& r
   if ((restart || options.portfolio) &&
       (options.campaign.portfolios || options.campaign.operands || options.campaign.strong ||
        options.campaign.fixed_bank || options.campaign.compare_splits || options.campaign.root_only ||
+       options.campaign.compare_repairs || options.campaign.cumulative_trials ||
        options.campaign.resolve_children || options.campaign.split_work))
     return fail(err, errc::malformed, 0, "experimental searches require a single search");
   if ((restart || options.portfolio) &&
@@ -1517,8 +1560,9 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
                   "  [--basis-reuse measure|siblings|both|paired] [--prefix standard|large|compact]\n"
                   "  [--completion-restart restart|keep] [--root-integral]\n"
                   "  [--activation none|same|frozen|refit|integer]\n"
-                  "  [--portfolios | --operands | --fixed-bank | --compare-splits]\n"
+                  "  [--portfolios | --operands | --fixed-bank | --compare-splits | --compare-repairs]\n"
                   "  [--strong | --root-trials] [--resolve-children] [--split-work N]\n"
+                  "  [--cumulative-trials]\n"
                   "  [--work N] [--verify-work N] [--memory-mib N] [--seconds N]\n"
                   "Starter caps apply only to fresh automatic proofs. Reserve up to two thirds of time.\n"
                   "Branch share applies to remaining discovery time and work after a checked fit.\n"
@@ -1529,6 +1573,8 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
                   "--strong compares candidate splits by solving trial child relaxations.\n"
                   "--fixed-bank branches from a restored bank without discovery or prior splits.\n"
                   "--compare-splits checks five independent split policies on one restored fixed bank.\n"
+                  "--compare-repairs compares cumulative trials and revalidation on one compact bank.\n"
+                  "--cumulative-trials shares a hard third of compact branch work across --strong repairs.\n"
                   "--root-trials tests split alternatives only at each root of a fixed search.\n"
                   "--resolve-children solves chosen children again without retaining trial payments.\n"
                   "--split-work caps branch work per fixed policy within the overall budget.\n"

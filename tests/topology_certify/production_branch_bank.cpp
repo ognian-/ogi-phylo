@@ -311,6 +311,33 @@ void repaired_prefix() {
     CHECK(check_hybrid(checked, input, structure, weights, memory, work, lower, complete, err, nullptr));
     CHECK(complete && lower == 8);
   };
+  // No work can move out of the parent trial lease after another row
+  // is restored. Replaying a checked leaf still requires a fresh check
+  // of its mapped terms, and each emitted tree must replay as a whole.
+  report.strong = true;
+  for (uint64_t cap = 0; cap <= 6000; cap += 53) {
+    branch_fixed_audit audit{};
+    stats.fixed = &audit;
+    report.trial_limit = cap;
+    run();
+    CHECK(report.proved && report.proof_leaves && stats.repairs);
+    CHECK(report.trial_limit == cap && report.experiments.trial_work <= cap);
+    CHECK(audit.repairs.recorded == stats.repairs && audit.excluded == stats.repairs);
+    uint64_t active{}, hits{}, trial{};
+    for (size_t i = 0; i < audit.repairs.recorded; ++i) {
+      const auto& event = audit.repairs.events[i];
+      CHECK(event.active && event.first_hit && event.active + event.first_hit <= bank.rows.size());
+      CHECK(event.violations && event.trial_work >= trial && event.trial_work <= cap);
+      active += event.active;
+      hits += event.first_hit;
+      trial = event.trial_work;
+    }
+    CHECK(active == audit.repairs.active_sum && hits == audit.repairs.first_sum);
+    CHECK(audit.repairs.mapping_work && audit.repairs.mapping_work <= report.work);
+  }
+  stats.fixed = nullptr;
+  report.strong = false;
+  report.trial_limit = UINT64_MAX;
   run();
   CHECK(report.proved && stats.repairs && report.revalidated_leaves && report.checkpoint.empty());
   CHECK(stats.distinct_leaves && stats.duplicate_leaves && stats.duplicate_leaves == stats.repair_leaves);

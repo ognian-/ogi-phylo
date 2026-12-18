@@ -185,10 +185,10 @@ struct paid_fixture : fixture {
     for (auto& x : prices) x = 0;
   }
 
-  bool choose(size_t n = 1) {
+  bool choose(size_t n = 1, bool directional = false) {
     err = {};
     work.used = 0;
-    const rotation_costs costs{weights, rows};
+    const rotation_costs costs{weights, rows, directional};
     return rotate_structure(input, primary, bank, prices, n, 5, memory, work, donor, report, err, &costs);
   }
 };
@@ -275,6 +275,110 @@ void scaled_payments() {
   CHECK(f.choose() && !f.report.rotated && f.report.lost_rows == 1);
   CHECK(f.report.lost_n == 1 && f.report.lost_d == 6);
 }
+
+void directional() {
+  paid_fixture f;
+  CHECK(f.choose(1, true));
+  const auto& r = f.report;
+  CHECK(r.rotated == 1 && r.return_hits && r.return_rows && r.return_pivots && !r.return_limited);
+  CHECK(r.return_paid == 2 && r.return_n == 9 * r.return_d && r.return_work <= f.work.used);
+  CHECK(r.directional_rows == 2 && !r.rescue_attempts && r.before == 7 && r.after == 9);
+  wide_recipe portable{f.memory};
+  const auto append = [&](const topology_structure_bank& donor) {
+    return append_rotation_connectors(f.input, f.primary, donor, portable, f.memory, f.work, f.err);
+  };
+  CHECK(append(f.donor) && append(f.donor));
+  CHECK(portable.primitives.size() == 2 && portable.labels.size() == 4);
+  // Both projections are valid on the parent columns without using any
+  // reassigned occurrence ordinals, and together attain the claimed total.
+  hybrid_bank checked{f.memory};
+  CHECK(build_hybrid_rows(f.input, f.primary, f.weights, portable.primitives.data(), 2,
+                          portable.labels.data(), 4, f.memory, f.work, checked, f.err));
+  const topology_weight_selection picks[]{{0, {1, 1}}, {1, {1, 1}}};
+  hybrid_packing proof{f.memory};
+  CHECK(check_hybrid_packing(checked, {picks, 2}, f.memory, f.work, proof, f.err));
+  CHECK(proof.numerator * r.return_d == proof.denominator * r.return_n);
+  CHECK(!append(f.primary) && f.err.code == errc::malformed && portable.primitives.size() == 2);
+  f.err = {};
+  portable = wide_recipe{f.memory};
+  const auto before = f.work.used;
+  CHECK(append(f.donor));
+  const auto cost = f.work.used - before;
+  portable = wide_recipe{f.memory};
+  f.work.limit = f.work.used + cost - 1;
+  CHECK(!append(f.donor) && f.work.stop == topology_bound_stop::work_limit);
+  CHECK(portable.primitives.empty() && portable.labels.empty());
+
+  paid_fixture veto{true};
+  CHECK(veto.choose(1, true));
+  const auto& v = veto.report;
+  CHECK(v.rotated && v.return_hits && v.lost_n == 4 && v.lost_d == 2);
+  CHECK(v.rescue_attempts == 2 && v.rescue_hits == 2 && !v.rescue_limited);
+  CHECK(v.rescue_n == 9 * v.rescue_d && v.rescue_d && v.rescue_work);
+  CHECK(v.return_work + v.rescue_work <= veto.work.used);
+  // At equal charge require an actual paid substitute tight at the old
+  // point. A rolled-out alternative that merely exists cannot qualify.
+  veto.rows.selection.clear();
+  for (size_t i = 0; i < 3; ++i) CHECK(veto.rows.selection.push({i, {1, 1}}, veto.err));
+  CHECK(veto.choose(1, true) && !v.rotated && v.rejected_return && !v.return_ties);
+  for (size_t i = 0; i < veto.input.sites; ++i) veto.prices[i] = 0.5;
+  CHECK(veto.choose(1, true) && v.rotated && v.return_ties && !v.return_hits);
+  CHECK(v.return_paid && v.rescue_hits && v.return_n == 9 * v.return_d);
+
+  // A hard stop is distinct from an exhausted advisory slice.
+  paid_fixture stopped;
+  stopped.work.limit = 1;
+  CHECK(!stopped.choose(1, true) && stopped.work.stop == topology_bound_stop::work_limit);
+  CHECK(!stopped.donor.available);
+}
+
+void single_probe() {
+  // The only safe exchange replaces A with the other copy of A in
+  // block AB. Replacing B with A would decrease that block's floor.
+  fixture f;
+  f.input.sites = 3;
+  const topology_projected_block block{{1, 3}, 2};
+  topology_structure_proposals p{};
+  p.blocks = &block;
+  p.block_count = 1;
+  p.automatic = false;
+  CHECK(build_topology_structure(f.input, p, f.memory, f.work, f.primary, f.err));
+  topology_weighted_bank weights{f.memory};
+  CHECK(initialize_topology_weighted(f.input, weights, f.memory, f.work, f.err));
+  wide_recipe rows{f.memory};
+  CHECK(rows.primitives.push({hybrid_kind::bridge, 0}, f.err));
+  CHECK(rows.selection.push({0, {1, 1}}, f.err));
+  const auto rebuild = [&]() {
+    CHECK(build_hybrid_rows(f.input, f.primary, weights, rows.primitives.data(), rows.primitives.size(),
+                            rows.labels.data(), rows.labels.size(), f.memory, f.work, f.bank, f.err));
+    CHECK(f.prices.resize(f.bank.columns, f.err));
+    for (size_t j = 0; j < f.prices.size(); ++j) f.prices[j] = j < 3 ? 0.5 : 0;
+  };
+  rebuild();
+  const rotation_costs costs{weights, rows, true};
+  const auto choose = [&]() {
+    f.work.used = 0;
+    return rotate_structure(f.input, f.primary, f.bank, f.prices, 1, 5, f.memory, f.work,
+                            f.donor, f.report, f.err, &costs);
+  };
+  const auto& r = f.report;
+  CHECK(choose() && r.evaluated == 1 && r.rotated && r.return_ties == 1 && r.rescue_hits == 1);
+  const auto outside = f.work.used - r.return_work - r.rescue_work;
+  CHECK(8 * r.return_work <= f.work.limit - outside);
+  CHECK(8 * r.rescue_work <= f.work.limit - outside - r.return_work);
+  wide_recipe projections{f.memory};
+  CHECK(append_rotation_connectors(f.input, f.primary, f.donor, projections, f.memory, f.work, f.err));
+  f.work.limit = outside + 8;
+  CHECK(choose() && r.return_limited == 1 && !r.rotated && !r.return_ties && !r.rescue_attempts);
+  CHECK(f.work.stop == topology_bound_stop::none && f.err.code == errc::none);
+  f.work.limit = full;
+  // Once the parent already has the proposed site-only inequality, its
+  // payment no longer represents a new way to earn the same charge.
+  CHECK(rows.primitives.push(projections.primitives[0], f.err));
+  rows.labels = static_cast<buffer<hybrid_label>&&>(projections.labels);
+  rebuild();
+  CHECK(choose() && !r.rotated && !r.return_rows && !r.return_paid && r.rejected_return == 1);
+}
 } // namespace
 
 int main() {
@@ -282,4 +386,6 @@ int main() {
   controls();
   selective();
   scaled_payments();
+  directional();
+  single_probe();
 }

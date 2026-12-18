@@ -10,6 +10,17 @@ namespace matsen::larch3::topology_receipt_detail {
 struct claim;
 struct counter_points;
 
+// Compact separation scans omitted rows in their physical order. The
+// first hit is a one-based count of omitted rows tested, not a row ID.
+struct repair_trace {
+  struct event {
+    uint64_t active{}, first_hit{}, violations{}, work{}, trial_work{}, leaves{}, replayed{};
+  };
+  static constexpr size_t capacity = 16;
+  uint64_t recorded{}, active_sum{}, first_sum{}, mapping_work{};
+  event events[capacity]{};
+};
+
 // Diagnostics for a single frozen search. Hashes identify a matrix or a
 // point for the experiment only. Neither can replace integer verification.
 struct branch_fixed_audit {
@@ -18,6 +29,7 @@ struct branch_fixed_audit {
   uint64_t target{}, rows{}, columns{}, initial_rows{}, discarded_prefix_bytes{};
   uint64_t excluded{}, sampled{}, separated{}, separation_work{}, pin_work{};
   ogi::sha256_digest full{}, initial{}, sample[sample_limit]{};
+  repair_trace repairs{};
 };
 
 struct branch_experiment {
@@ -56,6 +68,10 @@ struct split_observation {
   uint64_t work{}, check_work{}, pin_work{}, elapsed_ns{}, solves{}, pivots{}, leaves{};
   uint64_t rows{}, initial_rows{}, repairs{}, violations{}, separated{}, excluded{}, separation_work{};
   uint64_t sampled{}, bytes{}, lower{}, peak{};
+  uint64_t trial_limit{}, proof_leaves{}, reused_splits{}, reused_leaves{}, revalidated{}, discarded{};
+  uint64_t replay_work{}, write_work{}, offered{};
+  bool cumulative{}, revalidate{};
+  repair_trace trace{};
   bool started{}, survived{}, candidate{}, verified{}, limited{}, timed_out{};
   bool sample_hashed{}, survivor_hashed{};
   ogi::sha256_digest initial{}, sample{}, survivor{}, proof{};
@@ -65,7 +81,10 @@ struct split_comparison {
   static constexpr size_t count = 5;
   static constexpr const char* names[count]{
       "ordinary", "root_resolve", "root_reuse", "deep_resolve", "deep_reuse"};
-  bool requested{};
+  static constexpr const char* policies[count]{
+      "ordinary", "renewed", "cumulative", "renewed_replay", "cumulative_replay"};
+  bool requested{}, repairs{};
+  const char* name(size_t i) const noexcept { return repairs ? policies[i] : names[i]; }
   uint64_t branch_limit{}, check_limit{}, nodes_limit{}, pivot_limit{}, total{}, attempted{}, winner{count};
   uint64_t scratch_limit{}, copy_work{};
   split_observation arms[count]{};
@@ -165,6 +184,9 @@ struct branch_profile {
 // A candidate still requires independent topology receipt verification.
 struct branch_report : branch_profile {
   uint64_t nodes_limit{127}, pivot_limit{4096}, work_limit{300000000};
+  // UINT64_MAX preserves the legacy per-traversal stopping rule. A
+  // finite cap covers the entire compact call, including all repairs.
+  uint64_t trial_limit{UINT64_MAX}, proof_leaves{};
   // Optional monotonic deadline for this attempt including publication.
   // Only an earlier deadline can leave the enclosing meter usable.
   uint64_t deadline_ns{};

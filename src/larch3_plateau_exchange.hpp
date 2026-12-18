@@ -36,11 +36,13 @@ struct clade_report {
   uint64_t novel_partitions{}, productive_partitions{}, retained_partitions{};
   uint64_t introduced_partitions[64]{}, survived_partitions[64]{};
   uint64_t marginal_partitions[64]{}, alternatives[64]{};
+  // Bit j in different[i] witnesses a different named partition in i and j.
+  uint64_t different[64]{}, pruned{}, private_partitions[64]{};
 };
 // In partition mode prefer previously unseen rules for an already covered
 // parent set. The root partition counts as a rule, the UA edge does not.
 bool measure_clades(const char* const* paths, size_t count, const uint64_t* totals,
                     size_t anchor, size_t winner, unsigned keep, const exchange_limits&,
-                    clade_report&, error&, bool partitions=false) noexcept;
+                    clade_report&, error&, bool partitions=false, bool prune=false) noexcept;
 
 } // namespace matsen::larch3::plateau

@@ -10,6 +10,13 @@ namespace matsen::larch3::topology_receipt_detail {
 
 enum class projection_mode : uint8_t { all, violating, combined };
 
+// The caller must already have checked the prefix in this exact
+// opening. Preserve old cut spans while moving their logical ordinals.
+bool extend_checked_primitives(topology_bound_input input, const topology_structure_bank& structure,
+                               const topology_weighted_bank& weights, const wide_recipe& rows, size_t built,
+                               memory_budget& memory, topology_bound_meter& work, hybrid_bank& bank,
+                               error& err, buffer<uint64_t>* upgrades, buffer<uint64_t>* potential) noexcept;
+
 struct branch_report;
 // Optional production search. The caller owns the last *complete* serialized
 // improvement separately from the tentative writer, so interrupting a later

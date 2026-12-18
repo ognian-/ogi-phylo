@@ -654,10 +654,11 @@ bool exchange_io::save(const tree& source, const buffer<uint64_t>& leaves,
 
 bool measure_clades(const char* const* paths, size_t count, const uint64_t* totals,
                     size_t anchor, size_t winner, unsigned keep, const exchange_limits& limits,
-                    clade_report& result, error& err, bool partitions) noexcept {
+                    clade_report& result, error& err, bool partitions, bool prune) noexcept {
   err = {};
   result = {};
-  if (!paths || !totals || !count || count>64 || anchor>=count || winner>=count || keep>64)
+  if (!paths || !totals || !count || count>64 || anchor>=count || winner>=count || keep>64 ||
+      (prune && !partitions))
     return invalid(err, "invalid named clade comparison");
   memory_budget memory{limits.memory_bytes};
   meter work{limits.work_limit, 0, limits.deadline_ns, clock_ns(), nullptr, err, limits.cancellation};
@@ -698,6 +699,14 @@ bool measure_clades(const char* const* paths, size_t count, const uint64_t* tota
   }
   if (partitions) {
     if (!work.take((count+1)*rules.size())) return false;
+    if (prune && !keep) {
+      // Exact topology comparisons for subsequent matched continuations.
+      // Ignore internal labels, sibling order and serialization differences.
+      if (!work.take(count*rules.size())) return false;
+      const auto all=count==64 ? UINT64_MAX : bit(count)-1;
+      for (auto mask : rules) for (size_t i=0; i<count; ++i)
+        result.different[i] |= (mask&bit(i)) ? (all^mask) : mask;
+    }
     for (auto mask : rules) {
       if (mask&bit(anchor)) continue;
       ++result.novel_partitions;
@@ -714,6 +723,7 @@ bool measure_clades(const char* const* paths, size_t count, const uint64_t* tota
   // New subtrees below those contacts break ties. Count the root as a
   // contact even though it is excluded from the proper-clade census.
   if (keep) result.selected=bit(winner);
+  size_t order[64]{winner}, used=1;
   for (unsigned n=1; n<keep && n<count; ++n) {
     if (!work.take((count+1)*incidence.size())) return false;
     uint64_t gain[64]{};
@@ -742,10 +752,50 @@ bool measure_clades(const char* const* paths, size_t count, const uint64_t* tota
            (coverage[i]==coverage[pick] && totals[i]<totals[pick])))) pick=i;
     }
     if (pick==count) break;
+    order[used++]=pick;
     result.selected |= bit(pick);
     result.marginal[pick]=gain[pick];
     result.marginal_partitions[pick]=added[pick];
     result.alternatives[pick]=alternatives[pick];
+  }
+  if (prune && keep) {
+    // Drop one parent at a time in reverse order. A simultaneous test
+    // could remove every owner of a shared production. Keep the strongest
+    // literal even when its topology is reproducible from the others.
+    for (size_t n=used; n>1; --n) {
+      const auto x=bit(order[n-1]);
+      if (!work.take(rules.size())) return false;
+      bool redundant=true;
+      for (auto mask : rules)
+        if ((mask&result.selected)==x) { redundant=false; break; }
+      if (redundant) {
+        result.selected^=x;
+        result.pruned|=x;
+      }
+    }
+    // Reattribute coverage in surviving order. In particular, a contact
+    // may now be first reached by a different parent.
+    uint64_t covered=bit(winner);
+    for (size_t n=0; n<used; ++n) {
+      const auto i=order[n];
+      const auto x=bit(i);
+      result.marginal[i]=result.marginal_partitions[i]=result.alternatives[i]=0;
+      if (!(result.selected&x)) continue;
+      if (!work.take(incidence.size()) || !work.take(lang.sets.size()) || !work.take(rules.size()))
+        return false;
+      for (auto mask : incidence) if ((mask&x) && !(mask&covered)) ++result.marginal[i];
+      for (size_t j=0; j<lang.sets.size(); ++j) {
+        const bool shared=j==lang.root || (j<incidence.size() && (incidence[j]&covered));
+        for (auto k=lang.sets[j].first; k!=none; k=lang.rules[k].next) {
+          if ((rules[k]&result.selected)==x) ++result.private_partitions[i];
+          if ((rules[k]&x) && !(rules[k]&covered)) {
+            ++result.marginal_partitions[i];
+            if (shared) ++result.alternatives[i];
+          }
+        }
+      }
+      covered|=x;
+    }
   }
   return work.take(0);
 }

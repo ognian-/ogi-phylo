@@ -36,11 +36,12 @@ constexpr char usage[]{
     "  --seed N          search seed (799403361)\n"
     "  --founders        grow an independent donor portfolio from one TREE\n"
     "                    (defaults 2400 s, 16384 MiB, SPR up to 900 s, TBR off)\n"
-    "  --founder-arm single|diverse|all|live  controlled repairs on one TREE, with\n"
+    "  --founder-arm single|diverse|all|live|protected  controlled repairs on one TREE, with\n"
     "                    --refine for a fixed start or --founders for fresh SPR\n"
     "  --founder-work N  repair, selection, exchange and audit cap (30000000000)\n"
     "  --founder-rounds N  controlled repair rounds (1 to 6, default 6)\n"
-    "  --ablation-work N  extra work for live's first frozen exchange omissions\n"
+    "  --ablation-work N  extra first-exchange omission work for live or protected\n"
+    "  --literal-start   keep a checked tie in input order (single --refine only)\n"
     "  --donor PATH      exchange a compatible tree or DAG (up to six)\n"
     "  --refine          start from the supplied grammar, skip SPR and plateau search\n"
     "  --tbr-passes N    K32 calls including stalled-chart donor probes (7, 0 to 64)\n"
@@ -65,6 +66,11 @@ bool parse(int argc, char** argv, production_optimize_options& opts) noexcept {
                      {"--ablation-work", &opts.ablation_work}};
   for (int i = 2; i < argc; ++i) {
     const string_view key{argv[i]};
+    if (key == "--literal-start") {
+      if (opts.literal_start) return false;
+      opts.literal_start = true;
+      continue;
+    }
     if (key == "--founders") {
       if (opts.founders) return false;
       opts.founders = true;
@@ -86,6 +92,7 @@ bool parse(int argc, char** argv, production_optimize_options& opts) noexcept {
       else if (string_view{argv[i]}=="diverse") opts.arm=founder_arm::diverse;
       else if (string_view{argv[i]}=="all") opts.arm=founder_arm::all;
       else if (string_view{argv[i]}=="live") opts.arm=founder_arm::live;
+      else if (string_view{argv[i]}=="protected") opts.arm=founder_arm::guarded;
       else return false;
     }
     else if (key == "--source" && !p.source) p.source = argv[i];
@@ -105,7 +112,8 @@ bool parse(int argc, char** argv, production_optimize_options& opts) noexcept {
     }
   }
   if (!p.source || !p.out || !p.threads) return false;
-  if (numbers[9].seen && (!opts.ablation_work || opts.arm!=founder_arm::live)) return false;
+  if (numbers[9].seen && (!opts.ablation_work ||
+      (opts.arm!=founder_arm::live && opts.arm!=founder_arm::guarded))) return false;
   if (opts.arm!=founder_arm::standard) {
     if (opts.refine==opts.founders || p.donor_count || (numbers[4].seen && opts.tbr_passes))
       return false;
@@ -187,7 +195,8 @@ struct family {
 struct founder_event {
   const char* kind{};
   const char* stop{"checked"};
-  family parents{};
+  family parents{}, pruned{};
+  uint64_t private_partitions[family_size]{};
   char file[128]{};
   unsigned round{};
   uint64_t total{}, ua{}, work{}, publication{}, products{}, quotes{}, members{}, carrier{}, elapsed{};
@@ -195,7 +204,12 @@ struct founder_event {
   uint64_t introduced_partitions{}, survived_partitions{}, marginal_partitions{}, alternatives{};
   unsigned considered{}, canonical{}, direct{};
   int32_t first{}, second{};
-  bool verified{}, indexed{}, explored{}, duplicate{}, side{};
+  bool verified{}, indexed{}, explored{}, duplicate{}, side{}, interrupted{}, different{};
+};
+struct direct_checkpoint {
+  unsigned direct{};
+  uint64_t measured{}, elapsed{}, reserve{}, reserved_ns{}, at{}, side_work{};
+  const char* disposition{"complete"};
 };
 struct omission {
   unsigned parent{};
@@ -226,16 +240,20 @@ struct optimizer {
   uint64_t novel_partitions{}, productive_partitions{}, retained_partitions{};
   omission omissions[family_size]{};
   unsigned frozen_exchange{}, attempts{};
+  direct_checkpoint checkpoints[founders_rounds]{};
+  unsigned checkpoint_count{};
+  uint64_t withheld{}, peak_direct{}, peak_direct_ns{};
   uint64_t omitted_work{};
   bool audited{}, capped{};
   const char* stop{"complete"};
 
   bool controlled() const noexcept { return opts.arm!=founder_arm::standard; }
-  bool live() const noexcept { return opts.arm==founder_arm::live; }
+  bool guarded() const noexcept { return opts.arm==founder_arm::guarded; }
+  bool live() const noexcept { return opts.arm==founder_arm::live || guarded(); }
   static uint64_t cpu_ns() noexcept { return uint64_t(ogi::now(ogi::clock_id::process_cpu).to_ns()); }
   uint64_t remaining_work() const noexcept {
     // Keep an independent fraction for comparing the observed lineages.
-    return opts.founder_work-opts.founder_work/5-arm_work;
+    return opts.founder_work-opts.founder_work/5-arm_work-withheld;
   }
   bool charge(uint64_t amount) noexcept {
     if (!controlled()) return true;
@@ -247,6 +265,8 @@ struct optimizer {
 
   bool initialize() noexcept {
     auto& p = opts.base;
+    if (opts.literal_start && (!opts.refine || opts.arm!=founder_arm::single))
+      return fail(err, errc::invalid_graph, 0, "literal start requires single --refine");
     if (opts.ablation_work && (!live() || opts.ablation_work==UINT64_MAX))
       return fail(err, errc::invalid_graph, 0, "ablation requires a live arm and finite work");
     if (controlled()) {
@@ -497,7 +517,8 @@ struct optimizer {
     else if (opts.arm==founder_arm::diverse || live()) {
       plateau::clade_report report{};
       limits.work_limit=remaining_work();
-      const bool measured=plateau::measure_clades(inputs, f.count, scores, base, 0, 4, limits, report, err, live());
+      const bool measured=plateau::measure_clades(inputs, f.count, scores, base, 0, 4, limits, report, err,
+                                                   live(), guarded());
       e.selection_work=report.work;
       e.elapsed=clock_ns()-start;
       if (!charge(report.work)) return false;
@@ -508,8 +529,11 @@ struct optimizer {
         return limited(e.stop);
       }
       e.parents.count=0;
+      for (unsigned i=0; i<f.count; ++i) if (report.pruned&(uint64_t{1}<<i))
+        e.pruned.ids[e.pruned.count++]=f.ids[i];
       for (unsigned i=0; i<f.count; ++i) if (report.selected&(uint64_t{1}<<i)) {
         inputs[e.parents.count]=names[i];
+        e.private_partitions[e.parents.count]=report.private_partitions[i];
         events[f.ids[i]].marginal=report.marginal[i];
         e.marginal_partitions+=report.marginal_partitions[i];
         e.alternatives+=report.alternatives[i];
@@ -544,7 +568,7 @@ struct optimizer {
   bool grow(family& f, unsigned parent, producer kind, bool side, ogi::stop_token cancel) noexcept {
     if (capped) return true;
     auto& origin = events[parent];
-    if (kind==producer::indexed && origin.indexed) return true;
+    if (kind==producer::indexed && origin.indexed && !guarded()) return true;
     if (kind==producer::indexed) origin.indexed = true;
     const auto start = clock_ns();
     const unsigned id = event_count++;
@@ -568,6 +592,10 @@ struct optimizer {
     e.first = result.first_original;
     e.second = result.second_original;
     e.stop = result.stop;
+    // A shortened sibling allowance may defer local scopes even when
+    // the producer returns successfully. Leave those scopes open for
+    // a later direct call with the original allowance.
+    e.interrupted = capped || (guarded() && side && !result.verified && !result.completed_menu);
     if (!result.verified) return true;
     if (result.incumbent!=origin.total || result.total>=origin.total)
       return fail(err, errc::invalid_graph, id, "founder repair changed its parent score");
@@ -605,16 +633,98 @@ struct optimizer {
                    ogi::stop_token cancel) noexcept {
     for (unsigned i=0; i<event_count; ++i) {
       const auto& e=events[i];
-      if (e.parents.count==1 && e.parents.ids[0]==parent && string_view{e.kind}==producer_name(kind))
+      if (!e.interrupted && e.parents.count==1 && e.parents.ids[0]==parent && string_view{e.kind}==producer_name(kind))
         return !e.verified || include(f, e.canonical);
     }
     return grow(f, parent, kind, side, cancel);
+  }
+
+  bool frozen_jobs(unsigned direct, unsigned& branch, ogi::stop_token cancel,
+                   direct_checkpoint* checkpoint=nullptr) noexcept {
+    const auto anchor=branch;
+    family siblings{{direct},1};
+    if (!include(siblings, anchor)) return false;
+    // Do not start a fresh repair when even its observed publication
+    // is unlikely to fit the three-quarter publication allowance.
+    uint64_t publication{}, exchange_cost{};
+    if (checkpoint) for (unsigned i=0; i<event_count; ++i) {
+      const auto& e=events[i];
+      if (e.publication>publication) publication=e.publication;
+      if (e.verified && (string_view{e.kind}=="assignment" || string_view{e.kind}=="exchange") &&
+          e.work+e.selection_work>exchange_cost) exchange_cost=e.work+e.selection_work;
+    }
+    for (auto k : menu) {
+      if (clock_ns()>=finish_search) {
+        if (!checkpoint) return limited("founder_window");
+        checkpoint->disposition="time_reserve";
+        return true;
+      }
+      if (checkpoint && (remaining_work()<4 || remaining_work()-remaining_work()/4<publication)) {
+        checkpoint->disposition="repair_deferred";
+        break;
+      }
+      if (!live_repair(siblings, anchor, k, true, cancel)) return false;
+      if (capped) return true;
+    }
+    if (checkpoint && (!remaining_work() || remaining_work()<exchange_cost ||
+                       clock_ns()>=finish_search)) {
+      checkpoint->disposition="exchange_deferred";
+      return true;
+    }
+    const auto id=event_count;
+    if (!join_family(siblings, branch, cancel, anchor)) return false;
+    if (event_count>id) {
+      events[id].direct=direct;
+      if (events[id].verified && !frozen_exchange) frozen_exchange=id;
+    }
+    return true;
+  }
+
+  bool guarded_jobs(unsigned direct, unsigned& branch, bool advancing,
+                    uint64_t started, uint64_t before) noexcept {
+    const auto now=clock_ns();
+    auto& c=checkpoints[checkpoint_count++];
+    c.direct=direct;
+    c.at=arm_work;
+    c.measured=arm_work-before;
+    c.elapsed=now-started;
+    if (peak_direct<c.measured) peak_direct=c.measured;
+    if (peak_direct_ns<c.elapsed) peak_direct_ns=c.elapsed;
+    if (advancing && round<opts.founder_rounds) {
+      c.reserve=peak_direct;
+      c.reserved_ns=peak_direct_ns;
+    }
+    if (remaining_work()<=c.reserve || now>=finish_search || finish_search-now<=c.reserved_ns) {
+      c.disposition="reserve";
+      return true;
+    }
+    // The branch has its own wall cancellation, as well as work limits
+    // on every producer. Always release both holds before resuming direct.
+    const auto deadline=finish_search-c.reserved_ns;
+    ogi::deadline_stop timer{};
+    if (timer.start({int64_t(deadline/second), int32_t(deadline%second)}))
+      return fail(err, errc::resource_limit, 0, "could not start sibling deadline");
+    const auto saved=finish_search;
+    finish_search=deadline;
+    withheld=c.reserve;
+    const bool success=frozen_jobs(direct, branch, timer.token(), &c);
+    withheld=0;
+    finish_search=saved;
+    c.side_work=arm_work-c.at;
+    if (capped) {
+      c.disposition="side_limit";
+      // Retain bounded status and actual charges. A partial producer
+      // cannot serve as evidence of a flat result on the direct chain.
+      capped=false;
+    }
+    return success;
   }
 
   bool live_founders(unsigned direct, unsigned branch, ogi::stop_token cancel) noexcept {
     while (round<opts.founder_rounds && !capped) {
       ++round;
       const auto origin=direct, anchor=branch;
+      const auto started=clock_ns(), before=arm_work;
       // Take gains immediately. A better exchange may win publication,
       // but it must never displace this continuing sequential trajectory.
       for (auto k : menu) {
@@ -624,19 +734,9 @@ struct optimizer {
         if (capped) return true;
         direct=next.ids[0];
       }
-      family siblings{{direct},1};
-      if (!include(siblings, anchor)) return false;
-      for (auto k : menu) {
-        if (clock_ns()>=finish_search) return limited("founder_window");
-        if (!live_repair(siblings, anchor, k, true, cancel)) return false;
-        if (capped) return true;
-      }
-      const auto id=event_count;
-      if (!join_family(siblings, branch, cancel, anchor)) return false;
-      if (event_count>id) {
-        events[id].direct=direct;
-        if (events[id].verified && !frozen_exchange) frozen_exchange=id;
-      }
+      if (guarded()) {
+        if (!guarded_jobs(direct, branch, direct!=origin, started, before)) return false;
+      } else if (!frozen_jobs(direct, branch, cancel)) return false;
       if (capped) return true;
       if (clock_ns()>=finish_search) return limited("founder_window");
       if (direct==origin && branch==anchor) return true;
@@ -713,7 +813,12 @@ struct optimizer {
       unsigned assigned{};
       if (!join_family(seeds, assigned, cancel, 0, true)) return false;
       if (capped) return true;
-      if (assigned) {
+      if (opts.literal_start) {
+        // This is a matched restart experiment. Pay for the identical
+        // chart and readback, changing only which tied input is resumed.
+        if (events[assigned].total!=start.total)
+          return fail(err, errc::invalid_graph, 0, "literal start requires an optimal assignment on the input tree");
+      } else if (assigned) {
         start.indexed=start.explored=true;
         seeds.ids[0]=assigned;
       }
@@ -821,7 +926,7 @@ struct optimizer {
     const plateau::exchange_limits limits{.memory_bytes=bytes, .work_limit=opts.founder_work/5,
                                          .deadline_ns=finish_search, .cancellation=timer.token()};
     plateau::clade_report report{};
-    audited=plateau::measure_clades(inputs, n, scores, 0, winner, 0, limits, report, err, live());
+    audited=plateau::measure_clades(inputs, n, scores, 0, winner, 0, limits, report, err, live(), guarded());
     audit_work=report.work;
     if (!audited) {
       if (err.code==errc::unsupported) err={};
@@ -834,6 +939,12 @@ struct optimizer {
     productive_partitions=report.productive_partitions;
     retained_partitions=report.retained_partitions;
     for (unsigned i=0; i<n; ++i) {
+      if (guarded()) {
+        auto& e=events[ids[i]];
+        if (e.round && string_view{e.kind}=="exchange")
+          for (unsigned k=0; k<i; ++k)
+            if (ids[k]==e.direct) e.different=bool(report.different[i]&(uint64_t{1}<<k));
+      }
       events[ids[i]].introduced=report.introduced[i];
       events[ids[i]].survived=report.survived[i];
       events[ids[i]].introduced_partitions=report.introduced_partitions[i];
@@ -1072,14 +1183,27 @@ struct optimizer {
     if (controlled()) {
       j.key("trajectory").object()
         .field("arm", opts.arm==founder_arm::single ? "single" :
-                      opts.arm==founder_arm::diverse ? "diverse" : live() ? "live" : "all")
+                      opts.arm==founder_arm::diverse ? "diverse" : guarded() ? "protected" :
+                      live() ? "live" : "all")
         .field("work_limit", opts.founder_work).field("work", arm_work).field("audit_work", audit_work)
         .field("process_cpu_ns", cpu_ns()-cpu_start).field("drift_eligible", !opts.refine)
         .field("leader_drift", handoff.leader_drift).field("audited", audited);
+      if (opts.literal_start) j.field("literal_start", true);
       if (audited) j.field("novel_clades", novel).field("productive_clades", productive)
                     .field("retained_clades", retained);
       if (live() && audited) j.field("novel_partitions", novel_partitions)
           .field("productive_partitions", productive_partitions).field("retained_partitions", retained_partitions);
+      j.end();
+    }
+    if (guarded()) {
+      j.key("protected_rounds").array();
+      for (unsigned i=0; i<checkpoint_count; ++i) {
+        const auto& c=checkpoints[i];
+        j.object().field("round", i+1).field("direct", c.direct).field("work_at", c.at)
+          .field("direct_measured_work", c.measured).field("direct_measured_ns", c.elapsed)
+          .field("direct_reserve_work", c.reserve).field("direct_reserve_ns", c.reserved_ns)
+          .field("side_work", c.side_work).field("disposition", c.disposition).end();
+      }
       j.end();
     }
     if (opts.ablation_work) {
@@ -1124,6 +1248,22 @@ struct optimizer {
             j.field("marginal_partitions", e.marginal_partitions)
               .field("alternative_partitions", e.alternatives);
             if (e.round && string_view{e.kind}=="exchange") j.field("direct", e.direct);
+            if (guarded() && e.round && (e.side || string_view{e.kind}=="exchange")) {
+              const auto& c=checkpoints[e.round-1];
+              j.field("direct_measured_work", c.measured).field("direct_reserve_work", c.reserve)
+                .field("direct_reserve_ns", c.reserved_ns);
+            }
+            if (guarded() && string_view{e.kind}=="exchange") {
+              j.key("pruned").array();
+              for (unsigned p=0; p<e.pruned.count; ++p) j.number(e.pruned.ids[p]);
+              j.end().key("private_partitions").array();
+              for (unsigned p=0; p<e.parents.count; ++p) j.number(e.private_partitions[p]);
+              j.end();
+              if (e.round && e.verified) {
+                j.field("tied_direct", e.total==events[e.direct].total);
+                if (audited) j.field("different_topology", e.different);
+              }
+            }
             if (audited && e.verified) j.field("introduced_partitions", e.introduced_partitions)
               .field("surviving_partitions", e.survived_partitions);
           }

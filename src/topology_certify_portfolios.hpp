@@ -22,6 +22,8 @@ struct portfolio_report {
   uint64_t hint_pairs{}, hint_novel{}, hint_limited{}, hint_paid{};
   uint64_t contact_edges{}, contact_rare{}, contact_anchors{}, contact_wedges{}, contact_facets{};
   uint64_t contact_alternate{}, contact_consensus{}, contact_finalists{}, contact_emitted{}, contact_work{};
+  uint64_t mixed_pair_slots{}, mixed_triple_slots{}, mixed_pool{}, mixed_vectors{}, mixed_selected{}, mixed_work{};
+  uint64_t mixed_moves{}, mixed_repairs{}, mixed_changed{}, mixed_cover_n{}, mixed_cover_d{};
 };
 
 // Append only fresh incidence and shape recipes. Move the destination
@@ -58,7 +60,8 @@ struct portfolio_search {
   bool generate(topology_bound_input, const topology_structure_bank&, const hybrid_bank&, const wide_recipe&,
                 const buffer<double>& prices, const buffer<double>& point, uint64_t pass, widen_limits,
                 wide_recipe&, portfolio_report&, topology_bound_meter&, error&, bool bootstrap = false,
-                const counter_points* hints = nullptr, bool contacts = false) noexcept;
+                const counter_points* hints = nullptr, bool contacts = false,
+                bool mixed = false, bool complements = false) noexcept;
   bool admitted(const wide_recipe&, size_t first, portfolio_report&, topology_bound_meter&, error&) noexcept;
   bool observe(const wide_recipe&, portfolio_report&, topology_bound_meter&, error&) noexcept;
 };

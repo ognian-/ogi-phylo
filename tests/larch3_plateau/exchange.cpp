@@ -44,6 +44,27 @@ void write_fixture(const fixture& f, const char* path, bool other_id = false) {
   NC_CHECK(save_native(g, path, memory, err));
 }
 
+// Two three-tip clades. Each admits three different cherry choices.
+fixture twin(size_t left, size_t right) {
+  fixture f{"cover", "A", 12};
+  add(f, 0, 1, 0);
+  const char* names[]{"A","B","C","D","E","F"};
+  for (size_t side=0; side<2; ++side) {
+    const auto offset=6+3*side;
+    const auto tip=side ? right : left;
+    add(f, 1, 2+side, side);
+    add(f, 2+side, 4+side, 0);
+    add(f, 2+side, offset+tip, 1);
+    add(f, 4+side, offset+(tip+1)%3, 0);
+    add(f, 4+side, offset+(tip+2)%3, 1);
+    for (size_t i=0; i<3; ++i) {
+      f.names[offset+i]=names[side*3+i];
+      f.states[offset+i]=i ? "C" : "A";
+    }
+  }
+  return f;
+}
+
 // Eight slots each admit two equal-cost, incomparable replies. Under the
 // first grouping the two original masks are AC,C. Under the second they
 // are C,AC. An extra C,C tip forces C on both sites across all 256 tuples.
@@ -117,6 +138,29 @@ void controls() {
   for (unsigned i = 0; i < 4; ++i)
     NC_CHECK(snprintf(paths[i], sizeof(paths[i]), "%s/%u.pb", directory, i) > 0);
   const char* inputs[]{paths[0], paths[1]};
+  stage = "reverse-delete-partitions";
+  {
+    write_fixture(twin(0,0), paths[0]);
+    write_fixture(twin(1,1), paths[1]);
+    write_fixture(twin(1,2), paths[2]);
+    write_fixture(twin(2,1), paths[3]);
+    const char* cover[]{paths[0],paths[1],paths[2],paths[3],paths[0]};
+    const uint64_t scores[]{4,4,4,4,4};
+    error issue{};
+    clade_report plain{}, kept{}, audit{};
+    NC_CHECK(measure_clades(cover,5,scores,0,0,4,{},plain,issue,true));
+    NC_CHECK(plain.selected==15);
+    NC_CHECK(measure_clades(cover,5,scores,0,0,4,{},kept,issue,true,true));
+    NC_CHECK(kept.selected==13 && kept.pruned==2 && kept.work>plain.work);
+    NC_CHECK(!kept.private_partitions[1] && !kept.marginal_partitions[1]);
+    for (unsigned i=0; i<4; ++i) if (i!=1) NC_CHECK(kept.private_partitions[i]==4);
+    NC_CHECK(kept.marginal_partitions[2]==4 && kept.marginal_partitions[3]==4);
+    NC_CHECK(!measure_clades(cover,5,scores,0,0,4,{.work_limit=kept.work-1},audit,issue,true,true));
+    NC_CHECK(audit.work<kept.work);
+    NC_CHECK(measure_clades(cover,5,scores,0,0,0,{},audit,issue,true,true));
+    NC_CHECK(audit.different[0]==14 && audit.different[4]==14 && audit.different[1]==29);
+    for (const auto& file : paths) NC_CHECK(!unlink(file));
+  }
   const auto x = example(false, true), y = example(true, false), both = example(true, true);
   NC_CHECK(exhaustive(x).minimum == 4 && exhaustive(y).minimum == 4 && exhaustive(both).minimum == 3);
   write_fixture(x, inputs[0]);

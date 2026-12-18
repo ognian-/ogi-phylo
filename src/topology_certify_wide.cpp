@@ -33,6 +33,45 @@
 #include "topology_certify_wide_write.hpp"
 
 namespace matsen::larch3::topology_receipt_detail {
+
+bool extend_checked_primitives(topology_bound_input input, const topology_structure_bank& structure,
+                               const topology_weighted_bank& weights, const wide_recipe& rows, size_t built,
+                               memory_budget& memory, topology_bound_meter& work, hybrid_bank& bank,
+                               error& err, buffer<uint64_t>* upgrades, buffer<uint64_t>* potential) noexcept {
+  const auto n = rows.primitives.size();
+  if (built > n || built > bank.rows.size() || n > SIZE_MAX - rows.cuts.size())
+    return fail(err, errc::overflow, built, "invalid incremental bank extent");
+  const auto cuts = bank.rows.size() - built;
+  if (cuts > rows.cuts.size()) return fail(err, errc::invalid_graph, cuts, "lost widening cut");
+  if (n != built) {
+    hybrid_bank fresh{memory};
+    if (!build_hybrid_rows(input, structure, weights, rows.primitives.data() + built, n - built,
+                           rows.labels.data(), rows.labels.size(), memory, work, fresh, err,
+                           upgrades, potential,
+                           rows.primitives.data(), built))
+      return false;
+    if (!built)
+      bank = static_cast<hybrid_bank&&>(fresh);
+    else {
+      const auto first = bank.coefficients.size();
+      if (bank.sites != fresh.sites || bank.columns != fresh.columns || bank.base != fresh.base ||
+          fresh.coefficients.size() > SIZE_MAX - first)
+        return fail(err, errc::invalid_graph, built, "widening column layout changed");
+      if (!work.take(n + cuts) || !bank.rows.resize(n + cuts, err)) return false;
+      for (size_t i = cuts; i; --i) bank.rows[n + i - 1] = bank.rows[built + i - 1];
+      for (size_t i = 0; i < fresh.rows.size(); ++i) {
+        auto& r = bank.rows[built + i];
+        r = fresh.rows[i];
+        r.first += first;
+      }
+      if (!work.take(fresh.coefficients.size())) return false;
+      for (const auto& cell : fresh.coefficients)
+        if (!bank.coefficients.push(cell, err)) return false;
+    }
+  }
+  return true;
+}
+
 namespace {
 
 // Primitives are append-only. Every insertion moves the *ordinals* of old
@@ -158,38 +197,12 @@ struct search {
   // This cache never crosses receipts and the verifier never consults it.
   bool extend_bank(hybrid_bank& bank, size_t built) noexcept {
     const auto n = rows.primitives.size();
-    if (built > n || built > bank.rows.size() || n > SIZE_MAX - rows.cuts.size())
-      return fail(err, errc::overflow, built, "invalid incremental bank extent");
-    const auto cuts = bank.rows.size() - built;
-    if (cuts > rows.cuts.size()) return fail(err, errc::invalid_graph, cuts, "lost widening cut");
-    if (n != built) {
-      hybrid_bank fresh{memory};
-      if (!build_hybrid_rows(input, structure, weights, rows.primitives.data() + built, n - built,
-                             rows.labels.data(), rows.labels.size(), memory, work, fresh, err,
-                             job.connectors ? &upgrades : nullptr,
-                             job.network_probes < job.network_limit ? &potential : nullptr,
-                             rows.primitives.data(), built))
-        return false;
-      if (!built)
-        bank = static_cast<hybrid_bank&&>(fresh);
-      else {
-        const auto first = bank.coefficients.size();
-        if (bank.sites != fresh.sites || bank.columns != fresh.columns || bank.base != fresh.base ||
-            fresh.coefficients.size() > SIZE_MAX - first)
-          return fail(err, errc::invalid_graph, built, "widening column layout changed");
-        if (!work.take(n + cuts) || !bank.rows.resize(n + cuts, err)) return false;
-        for (size_t i = cuts; i; --i) bank.rows[n + i - 1] = bank.rows[built + i - 1];
-        for (size_t i = 0; i < fresh.rows.size(); ++i) {
-          auto& r = bank.rows[built + i];
-          r = fresh.rows[i];
-          r.first += first;
-        }
-        if (!work.take(fresh.coefficients.size())) return false;
-        for (const auto& cell : fresh.coefficients)
-          if (!bank.coefficients.push(cell, err)) return false;
-      }
-      if (built && job.connectors && !strengthen(bank, built)) return false;
-    }
+    if (!extend_checked_primitives(input, structure, weights, rows, built, memory, work, bank, err,
+                                   job.connectors ? &upgrades : nullptr,
+                                   job.network_probes < job.network_limit ? &potential : nullptr))
+      return false;
+    const auto cuts = bank.rows.size() - n;
+    if (built && n != built && job.connectors && !strengthen(bank, built)) return false;
     for (size_t i = cuts; i < rows.cuts.size(); ++i) {
       const auto& cut = rows.cuts[i];
       if (!work.take() ||
@@ -1529,6 +1542,8 @@ struct search {
     trial.pivot_limit = trial.work_limit >= 8'000'000'000ULL ? 65536 : 8192;
     trial.seed = broad ? &carry : nullptr;
     trial.strong = run.options.strong;
+    if (run.options.cumulative_trials)
+      trial.trial_limit = audit.trial_budget = trial.work_limit / 3;
     audit.early_attempted = true;
     audit.early_pass = pass;
     audit.early_target = lower;
@@ -1666,6 +1681,14 @@ struct search {
       report.cache_leaves = use_compact && run.options.cache_leaves;
       report.revalidate = use_compact && (run.options.revalidate || report.cache_leaves);
       auto& details = run.details;
+      if (run.options.cumulative_trials) {
+        // Consume a single trial allowance even if an earlier probe
+        // spent some of it, or a full survivor initiates another fit.
+        if (!attempt && details.trial_budget < report.work_limit / 3)
+          details.trial_budget = report.work_limit / 3;
+        const auto spent = details.experiments.trial_work;
+        report.trial_limit = spent < details.trial_budget ? details.trial_budget - spent : 0;
+      }
       details.adaptive_switch |= policy == branch_bank_policy::adaptive && saturated && !run.interrupted_round;
       details.compact_branch |= use_compact;
       branch_bank_report subset{};
@@ -1969,6 +1992,7 @@ struct search {
     auto& details = run.details;
     auto& panel = details.comparison;
     const auto& options = run.options;
+    panel.repairs = options.compare_repairs;
     const bool slim = options.branch_bank == branch_bank_policy::compact;
     const auto room = work.limit - work.used;
     // Equal, nontransferable leases. Spare budget from an inexpensive
@@ -2012,8 +2036,16 @@ struct search {
       branch.deadline_ns = slice ? began + slice - slice / 8 : 0;
       branch.seed = broad ? &carry : nullptr;
       branch.strong = i != 0;
-      branch.root_only = i == 1 || i == 2;
-      branch.resolve_children = i == 1 || i == 3;
+      if (panel.repairs) {
+        // Ordinary control followed by a 2 x 2 comparison on the same
+        // compact bank. Prior receipts supply no reusable exclusions.
+        arm.cumulative = i == 2 || i == 4;
+        arm.revalidate = branch.revalidate = i == 3 || i == 4;
+        if (arm.cumulative) arm.trial_limit = branch.trial_limit = panel.branch_limit / 3;
+      } else {
+        branch.root_only = i == 1 || i == 2;
+        branch.resolve_children = i == 1 || i == 3;
+      }
       branch.compact = slim;
       auto audit = common;
       branch_bank_report subset{};
@@ -2046,6 +2078,15 @@ struct search {
       arm.separated = audit.separated;
       arm.excluded = audit.excluded;
       arm.sampled = audit.sampled;
+      arm.trace = audit.repairs;
+      arm.proof_leaves = branch.proof_leaves;
+      arm.reused_splits = branch.reused_splits;
+      arm.reused_leaves = branch.reused_leaves;
+      arm.revalidated = branch.revalidated_leaves;
+      arm.discarded = branch.discarded_leaves;
+      arm.replay_work = branch.replayed_leaf_work;
+      arm.write_work = branch.checkpoint_write_work;
+      arm.offered = subset.repair_leaves;
       arm.separation_work = audit.separation_work;
       arm.pin_work = audit.pin_work - common.pin_work;
       arm.experiment = branch.experiments;
@@ -2105,6 +2146,13 @@ struct search {
         details.branch_violations = arm.violations;
         details.branch_neighbors = subset.neighbors;
         details.branch_dependencies = subset.dependencies;
+        details.revalidated_leaves = arm.revalidated;
+        details.discarded_leaves = arm.discarded;
+        details.replayed_leaf_work = arm.replay_work;
+        details.checkpoint_write_work = arm.write_work;
+        details.duplicate_leaves = subset.duplicate_leaves;
+        details.duplicate_work = subset.duplicate_work;
+        details.repair_leaves = arm.offered;
         details.leaf_checks = branch.leaf_checks;
         details.leaf_check_work = branch.leaf_check_work;
         details.distinct_leaves = slim ? subset.distinct_leaves : branch.leaves;
@@ -2156,7 +2204,8 @@ struct search {
     run.branch_percent = 100;
     run.reserved_work = work.limit - work.used;
     audit.ready = true;
-    if (run.options.compare_splits) return compare_splits(proof, old, bank, opt);
+    if (run.options.compare_splits || run.options.compare_repairs)
+      return compare_splits(proof, old, bank, opt);
     return split_or_repair(proof, old, bank, opt);
   }
 

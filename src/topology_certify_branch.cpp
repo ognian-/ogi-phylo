@@ -930,11 +930,20 @@ struct boxes {
   split_trial chosen{memory};
   buffer<hybrid_multiplier> retained{memory, true};
 
-  bool trial(child_trial& out, size_t j, hybrid_range range, size_t cap) noexcept {
+  bool trial(child_trial& out, size_t j, hybrid_range range, size_t cap, uint64_t start) noexcept {
     auto& exp = report.experiments;
     const auto left = work.limit - work.used;
     if (left < 128) return true;
     topology_bound_meter local{left / 8};
+    if (report.trial_limit != UINT64_MAX) {
+      // The LP and the exact payment test use local. Installing and
+      // undoing the temporary bounds each cost eight on the parent.
+      const auto remaining = report.trial_limit - exp.trial_work;
+      const auto used = work.used - start;
+      if (used >= remaining || remaining - used <= 16) return true;
+      const auto allowance = remaining - used - 16;
+      if (local.limit > allowance) local.limit = allowance;
+    }
     local.cancellation = work.cancellation;
     local.deadline_ns = work.deadline_ns;
     hybrid_carry copy{memory};
@@ -1010,7 +1019,10 @@ struct boxes {
     auto& exp = report.experiments;
     const auto start = work.used;
     const auto original = column;
-    if (!fit.converged || !carry.owner || exp.trial_work >= report.work_limit / 3 ||
+    const bool pooled = report.trial_limit != UINT64_MAX;
+    const auto limit = pooled ? report.trial_limit : report.work_limit / 3;
+    if (!fit.converged || !carry.owner || exp.trial_work >= limit ||
+        (pooled && bank.columns > (limit - exp.trial_work) / 3) ||
         bank.columns > (work.limit - start) / 32 ||
         report.nodes_limit - report.nodes < 4 || report.pivot_limit - report.pivots < 4) return true;
     // Include the ordinary choice. Challenge it with at most two other
@@ -1039,14 +1051,14 @@ struct boxes {
     bool have{};
     for (unsigned i = 0; i < 3 && cols[i] != SIZE_MAX; ++i) {
       if (report.nodes_limit - report.nodes < 4 || report.pivot_limit - report.pivots < 4 ||
-          exp.trial_work + (work.used - start) >= report.work_limit / 3) break;
+          exp.trial_work + (work.used - start) >= limit) break;
       const auto cap = (report.pivot_limit - report.pivots - 2) / 2;
       const auto pivots = cap < 128 ? cap : 128;
       const auto j = cols[i], k = cuts[i];
       split_trial test{memory};
       ++exp.candidates;
-      if (!trial(test.left, j, {box[j].low, k}, pivots) ||
-          (test.left.complete && !trial(test.right, j, {k + 1, box[j].high}, pivots))) return false;
+      if (!trial(test.left, j, {box[j].low, k}, pivots, start) ||
+          (test.left.complete && !trial(test.right, j, {k + 1, box[j].high}, pivots, start))) return false;
       if (!test.left.complete || !test.right.complete) break;
       if (!have || test.closed() > chosen.closed() ||
           (test.closed() == chosen.closed() && test.score() > chosen.score() + 1e-8)) {
@@ -1358,6 +1370,7 @@ bool branch_boxes(const hybrid_bank& bank, topology_weight_slate_view warm, uint
   fresh.nodes_limit = nodes;
   fresh.pivot_limit = pivots;
   fresh.work_limit = cap;
+  fresh.trial_limit = report.trial_limit;
   fresh.checkpoint_limit = report.checkpoint_limit;
   fresh.checkpoint_tail = report.checkpoint_tail;
   fresh.prefix_compact = report.prefix_compact;
@@ -1471,7 +1484,10 @@ bool branch_hybrid(const frame& proof, const claim& old, const wide_recipe& reci
                   write_widened({&dst, output::append}, proof, old, recipe, endpoint, 0, 0, memory, local,
                                 reason, &plan) &&
                   local.take(0);
-  if (ok) report.checkpoint = buffer<uint8_t>{memory, true};
+  if (ok) {
+    report.checkpoint = buffer<uint8_t>{memory, true};
+    report.proof_leaves = plan.nodes.size() / 2 + 1;
+  }
   report.work += local.used - work.used;
   work.used = local.used;
   work.next_clock_check = local.next_clock_check;
