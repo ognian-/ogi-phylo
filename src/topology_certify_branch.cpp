@@ -874,6 +874,15 @@ struct boxes {
     report.paired_previous_only += !closed && excluded;
     if (!restored || previous.restores == before) return true;
     ++report.paired_restored;
+    if (closed && excluded) {
+      ++report.paired_exclusions;
+      report.closed_parent_work += parent_work;
+      report.closed_previous_work += previous_work;
+      report.closed_parent_pivots += parent.pivots;
+      report.closed_previous_pivots += fit.pivots;
+      report.closed_parent_cheaper += parent_work < previous_work;
+      report.closed_work_ties += parent_work == previous_work;
+    }
     const auto& a = parent.packing;
     const auto& b = fit.packing;
     if (!parent.converged || !fit.converged || !parent.available || !fit.available ||

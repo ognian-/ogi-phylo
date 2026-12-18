@@ -43,6 +43,10 @@ struct branch_profile {
   // Compare numerical fit costs only when both bases installed, both
   // solvers converged and the exact checked packing objectives agree.
   uint64_t paired_parent_work{}, paired_previous_work{}, paired_parent_pivots{}, paired_previous_pivots{};
+  // Two independently verified exclusions of the same box suffice to
+  // compare the cost of closing it. The multipliers need not coincide.
+  uint64_t paired_exclusions{}, closed_parent_work{}, closed_previous_work{};
+  uint64_t closed_parent_pivots{}, closed_previous_pivots{}, closed_parent_cheaper{}, closed_work_ties{};
   // Depths 0, 1, 2, 3, 4–7, 8–15, 16–31, and 32 or deeper.
   static constexpr size_t depth_bins = 8;
   branch_depth profile[depth_bins]{};
@@ -67,6 +71,13 @@ struct branch_profile {
     paired_previous_work += prior.paired_previous_work;
     paired_parent_pivots += prior.paired_parent_pivots;
     paired_previous_pivots += prior.paired_previous_pivots;
+    paired_exclusions += prior.paired_exclusions;
+    closed_parent_work += prior.closed_parent_work;
+    closed_previous_work += prior.closed_previous_work;
+    closed_parent_pivots += prior.closed_parent_pivots;
+    closed_previous_pivots += prior.closed_previous_pivots;
+    closed_parent_cheaper += prior.closed_parent_cheaper;
+    closed_work_ties += prior.closed_work_ties;
     for (size_t i = 0; i < depth_bins; ++i) {
       auto& dst = profile[i];
       const auto& src = prior.profile[i];

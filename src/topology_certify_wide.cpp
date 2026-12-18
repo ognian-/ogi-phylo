@@ -1326,7 +1326,8 @@ struct search {
   // At integral charge, try a single full-bank LP before additional
   // generation. The ordinary branch search keeps its protected lease.
   bool integral_root(const frame& proof, const claim& old, hybrid_bank& bank,
-                     const hybrid_repack& opt, uint64_t pass, uint64_t reserve) noexcept {
+                     const hybrid_repack& opt, uint64_t pass, uint64_t reserve,
+                     uint64_t previous_round) noexcept {
     auto& run = *job.automatic;
     auto& audit = run.details;
     if (audit.root_attempted || run.interrupted_round || !opt.available ||
@@ -1341,8 +1342,7 @@ struct search {
       if (!began || end <= began || end - began < 2) return work.take(0);
       trial.deadline_ns = began + (end - began) / 2;
     }
-    trial.work_limit = (left - reserve) / 2;
-    if (trial.work_limit > 32'000'000'000ULL) trial.work_limit = 32'000'000'000ULL;
+    trial.work_limit = integral_root_allowance(left, reserve, previous_round);
     trial.nodes_limit = 1;
     trial.pivot_limit = 65536;
     trial.seed = broad ? &carry : nullptr;
@@ -1367,10 +1367,11 @@ struct search {
   // Prices used for each choice come from completed fits only. An
   // immediate refit has its own cost and leaves the ordinary cursor fixed.
   bool probe_early(const frame& proof, const claim& old, hybrid_bank& bank, hybrid_repack& opt,
-                   uint64_t pass, uint64_t stale, uint64_t reserve) noexcept {
+                   uint64_t pass, uint64_t stale, uint64_t reserve, uint64_t previous_round = 0) noexcept {
     auto& run = *job.automatic;
     const auto policy = run.options.probe;
-    if (run.options.root_integral && !integral_root(proof, old, bank, opt, pass, reserve)) return false;
+    if (run.options.root_integral &&
+        !integral_root(proof, old, bank, opt, pass, reserve, previous_round)) return false;
     if (policy == probe_policy::off)
       return !run.options.early_challenger || integer_probe(proof, old, bank, opt, pass, stale, reserve);
     auto& trace = run.details.temporal;
@@ -1984,7 +1985,8 @@ struct search {
       const auto ended = clock_ns();
       if (ended > began) previous_ns = ended - began;
       // Do not inflate the ordinary round predictor with a one-off probe.
-      if (!probe_early(proof, old, bank, opt, start_pass + run.passes + 1, stale, reserve)) return false;
+      if (!probe_early(proof, old, bank, opt, start_pass + run.passes + 1, stale, reserve, cost))
+        return false;
     }
     if (run.options.completion_gate && !run.passes) return true;
     if ((automatic || run.branch_percent) && !split_or_repair(proof, old, bank, opt)) return false;

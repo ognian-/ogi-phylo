@@ -8,6 +8,12 @@ using namespace matsen::larch3::topology_receipt_detail;
 using a = probe_action;
 using p = probe_policy;
 
+static_assert(integral_root_allowance(6, 8, 1) == 0);
+static_assert(integral_root_allowance(33, 9, 0) == 12);
+static_assert(integral_root_allowance(33, 9, 24) == 12);
+static_assert(integral_root_allowance(33, 9, 25) == 24);
+static_assert(integral_root_allowance(UINT64_MAX, 0, UINT64_MAX) == 32'000'000'000ULL);
+
 constexpr bool schedule() {
   temporal_frame f{};
   f.lower = 8;

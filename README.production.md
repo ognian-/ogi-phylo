@@ -212,6 +212,26 @@ in round cost. A tie favors the restored route. The winner gets the
 remainder after all attempts, including verification. See
 `restart_race` in the output for the estimates and decision.
 
+Use `--completion-restart restart` or `--completion-restart keep`
+to test a more expensive rows-only pilot. It gets up to half of each
+budget and stops after one ordinary round. Full restoration starts
+from the original input with the remaining budget. After its first
+round, `keep` lets it continue in place if its bound at least matches
+the rows pilot. Otherwise the best checked result can restart from
+its own checkpoint. The `restart` mode always stops at that decision
+point. Its tie breaker uses estimated startup and pivot costs.
+An interrupted first round gives a cost floor with no observed gain.
+All pilot work counts toward the command limits.
+
+For a single search, `--root-integral` tries one full-bank root
+exclusion when the fractional charge including any checked modular
+bonus exactly reaches the current integer bound. The attempt costs
+at most 32 billion work units. It normally uses up to half the
+unreserved work. If the last pricing round already cost more than
+the remaining unreserved work, it can use that whole remainder.
+Inspect `discovery.root_work` and `root_proved` separately from
+the final branch search. Only the verified endpoint has standing.
+
 To try one restart policy, use `--restore proof|rows|basis|full` on
 resume. The proof policy ignores the checkpoint. Rows retains validated
 inequalities. Basis also keeps packing and numerical support and starts
@@ -283,6 +303,31 @@ same pass can follow an immediate intervention. Use `count` and
 `dropped` to check coverage. Frame work starts at discovery and
 excludes `certify_work`. Frame lower bounds are provisional.
 
+For a controlled experiment, use `--activation MODE --branch-percent 0`
+on the same input with the same limits for each mode. This includes
+ordinary guards and observation logging. Omit other probe and guard
+controls. At the first qualifying fit, the search ranks previously
+unpaid rows before taking one action.
+
+| Mode | Additional action |
+|---|---|
+| `none` | Continue ordinary pricing. |
+| `same` | Refit the unchanged bank. |
+| `frozen` | Insert fractional guards and spend only the capacity left by existing payments. |
+| `refit` | Insert fractional guards and reprice the extended bank. |
+| `integer` | Try a short integer search and use a fully checked surviving assignment for repair. |
+
+`discovery.activation` counts up to four previously checked assignments
+and four rounded hints separately. The direct ranking sums violations.
+The residual ranking removes support size, slack and age effects and
+uses the leading mode across assignments. Both are advisory. The
+fingerprint covers the pre-action bank, assignments and prices.
+`trigger_work` includes the preview. Costs and hits are reported for
+the top 64 rows of each ranking. Mass, means and spectral share use
+millionths. If `evaluated` is false the next payment slate was unavailable.
+If `intervention_complete` is false, any observed slate can come from
+a later ordinary round, for example when no new guard was accepted.
+
 With `--targeted`, broad searches also explore the neighborhoods of
 paid projections at widths four, six and nine and try additional panels
 of five to seven tips. The `focus_*` and `panel_*` counters report the
@@ -336,6 +381,26 @@ map the basis when the row bank grows. A failed numerical check
 falls back to a fresh basis. The independent proof checks still
 apply. The counters for saving and restoring bases are included
 in the search work bill.
+
+`--basis-reuse paired` solves eligible right children twice with one
+common set of column representatives. The parent basis drives the
+search. The preceding basis supplies an independently checked comparison.
+Both solves count toward the work and pivot limits. Compare
+`paired_parent_work` with `paired_previous_work` only over
+`paired_equal`, where both bases installed and both converged to the
+same checked objective. The `paired_exclusions` subset instead measures
+the cost of two successful exclusion checks on the same box after
+both bases installed. `closed_parent_work` and `closed_previous_work`
+measure numerical fit work for that subset. Neither comparison gives
+proof credit to the second solve.
+
+`--prefix standard` keeps the usual 8 MiB search log. `--prefix large`
+allows 32 MiB. `--prefix compact` shares repeated multiplier values
+within an 8 MiB log. Each setting enables the depth profile. Saved
+splits describe the remaining open boxes and every exclusion must
+pass replay. All log formats share the 64 MiB checkpoint allowance
+with other hints. Older readers may skip newer hints. Standalone
+proofs require no checkpoint.
 
 Add `--revalidate` for adaptive or compact branching to reuse leaf
 payments across changes to the retained rows. The solver checks the

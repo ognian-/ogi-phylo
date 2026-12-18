@@ -390,6 +390,10 @@ void paired_basis() {
     CHECK(count == r.nodes && pivots + r.paired_shadow_pivots == r.pivots);
     CHECK(r.paired_attempts <= r.sibling_snapshots && r.paired_completed <= r.paired_attempts);
     CHECK(r.paired_equal <= r.paired_restored && r.paired_restored <= r.paired_completed);
+    CHECK(r.paired_exclusions <= r.paired_restored && r.paired_exclusions <= r.paired_both_closed);
+    CHECK(r.closed_parent_cheaper + r.closed_work_ties <= r.paired_exclusions);
+    CHECK(r.closed_parent_pivots <= pivots && r.closed_previous_pivots <= r.paired_shadow_pivots);
+    CHECK(r.closed_previous_work <= r.paired_shadow_work && r.closed_parent_work + r.paired_shadow_work <= r.work);
     CHECK(r.paired_both_closed + r.paired_parent_only + r.paired_previous_only <= r.paired_completed);
     CHECK(r.paired_parent_pivots <= pivots && r.paired_previous_pivots <= r.paired_shadow_pivots);
     CHECK(r.paired_previous_work <= r.paired_shadow_work && r.paired_parent_work + r.paired_shadow_work <= r.work);
@@ -410,6 +414,7 @@ void paired_basis() {
   run(12);
   CHECK(r.proved && r.paired_attempts > 1 && r.paired_equal == r.paired_attempts);
   CHECK(r.paired_both_closed && r.paired_both_closed < r.paired_completed);
+  CHECK(r.paired_exclusions == r.paired_both_closed && r.closed_parent_work && r.closed_previous_work);
   CHECK(r.paired_parent_work && r.paired_previous_work && r.paired_shadow_pivots);
   CHECK(r.nodes + 1 == 2 * r.leaves && r.leaf_checks == r.nodes);
   const auto charged = r.work;

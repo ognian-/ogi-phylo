@@ -7,6 +7,17 @@ namespace matsen::larch3::topology_receipt_detail {
 enum class probe_policy : uint8_t { off, refit, deferred, temporal, observe };
 enum class probe_action : uint8_t { ordinary, guard, refit, probe, stop, same, frozen };
 
+// Keep half the unreserved work for pricing only if another round
+// at the last measured cost could actually start. Otherwise avoid two
+// consecutive attempts that each fall short of finishing the root.
+constexpr uint64_t integral_root_allowance(uint64_t left, uint64_t reserve,
+                                           uint64_t previous_round) noexcept {
+  if (left <= reserve) return 0;
+  const auto room = left - reserve;
+  const auto amount = previous_round > room ? room : room / 2;
+  return amount > 32'000'000'000ULL ? 32'000'000'000ULL : amount;
+}
+
 constexpr const char* probe_name(probe_policy p) noexcept {
   return p == probe_policy::refit ? "refit" : p == probe_policy::deferred ? "deferred" :
          p == probe_policy::temporal ? "temporal" : p == probe_policy::observe ? "observe" : "off";
