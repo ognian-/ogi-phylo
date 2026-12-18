@@ -21,11 +21,17 @@ and [basis reuse and checkpoint saturation](benchmark-pivots.md).
 The [R11 report](ACTIVATION.md) compares [completion costs](benchmark-completion.md),
 [row payment forecasts](benchmark-activation.md), [survivor handoffs](benchmark-harvest.md)
 and [paired box solves and checkpoint recovery](benchmark-persistence.md).
-The [current proof register](ACTIVATION.tsv) separates the best new trial
+The [R11 proof register](ACTIVATION.tsv) separates the best new trial
 for each of d1–d10 from the retained native proof and the historical target.
 The [historical reconstruction study](ORIGINS.md) documents the remaining
 automation gaps, the single-receipt d4 result of 11,047 and the two-part
 research proof of 11,048. Neither new proof came from a cold campaign.
+
+The [R12 study](R12.md) covers full pricing, transfer, joint receipts,
+feedback, operand search and single-founder optimization. The
+[current register](R12.tsv) separates native continuations from
+donor-assisted results. The [forecast audit](R12-forecast.md) tracks
+the effect of missing occurrence histories.
 
 Run these commands from the research checkout on Linux. Publication uses Bash, Git, awk and GNU command-line tools. The resulting tree builds independently using CMake 3.31 or newer, Ninja, readelf, a GCC toolchain with the C++26 reflection support required by libogi, Ckit and libogi. No Python interpreter, research archive or research checkout is needed to configure, compile, test or run that tree.
 

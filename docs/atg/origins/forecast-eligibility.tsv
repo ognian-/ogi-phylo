@@ -1,0 +1,5 @@
+name	case	old_activated	old_site	new_paid_rows	new_paid_site	new_paid_incidence	new_paid_cuts
+future_d1_portfolios	d1	20	4	8	1	6	2
+future_d1_control	d1	12	4	2	1	1	1
+future_d3_portfolios	d3	25	4	69	1	67	1
+future_d3_control	d3	23	5	17	1	16	0

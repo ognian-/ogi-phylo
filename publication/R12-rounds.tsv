@@ -1,0 +1,7 @@
+round	owner	main_arms	side_arms	best_input	exchange	exchange_gain	best_so_far
+1	59520	indexed=59511,pairs=59519,current=59512,wide=59513	indexed=59511,indexed=59522	59511	59497	14	59497
+2	59497	indexed=59490,pairs=59496,current=59490,wide=-	indexed=59503,indexed=59503	59490	59484	6	59484
+3	59484	indexed=59483,pairs=-,current=-,wide=-	indexed=59489,indexed=59484	59483	59483	0	59483
+4	59483	indexed=-,pairs=-,current=-,wide=-	indexed=-,indexed=59483	59483	59483	0	59483
+5	59483	indexed=-,pairs=-,current=-,wide=-	indexed=-,indexed=-	59483	-	0	59483
+6	59483	-	indexed=59490,indexed=59497	59483	59483	0	59483

@@ -1,0 +1,9 @@
+case	source	policy	pass	pack	m_new	m_active	m_used	m_wide_new	m_wide_used	q_new	q_active	q_used	q_3_new	q_3_used	q_3_bare	q_exact	q_weighted	q_bare
+d1	retained	portfolios	5	10998.750000000	1284	59	7	5	0	2044	381	0	1279	0	0	0	0	0
+d1	retained	control	3	10997.000000000	211	18	1	11	0	895	240	0	197	0	0	0	0	0
+d1	early	portfolios	8	10994.000000000	1327	62	6	28	0	4334	868	0	2716	0	0	0	0	0
+d1	early	control	5	10993.000000000	74	16	1	1	0	1610	501	0	394	0	0	1	1	1
+d3	retained	portfolios	5	7927.344905050	995	95	67	0	0	1276	367	1	796	0	0	0	1	1
+d3	retained	control	4	7918.860824742	232	45	16	9	1	561	341	1	0	0	0	1	1	1
+d3	early	portfolios	5	7883.631042300	1935	145	66	8	1	2036	598	0	1270	0	0	0	0	0
+d3	early	control	3	7859.068306011	264	67	37	12	0	1018	396	0	212	0	0	0	0	0
