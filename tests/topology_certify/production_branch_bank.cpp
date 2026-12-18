@@ -372,6 +372,40 @@ void repaired_prefix() {
     restores += bin.restored;
   }
   CHECK(solves == report.nodes && pivots == report.pivots && restores == report.restored);
+
+  // Keep the paid LP small while making its row map large enough that
+  // translating it consumes more than the trailer allowance. The last
+  // repair cannot afford another copy of a saturated payload.
+  const auto duplicate = rows.primitives[3];
+  for (size_t i = 0; i < 128; ++i) CHECK(rows.primitives.push(duplicate, err));
+  CHECK(build_hybrid_rows(input, structure.bank, weights.proof.bank, rows.primitives.data(),
+                          rows.primitives.size(), rows.labels.data(), rows.labels.size(), memory, work,
+                          bank, err));
+  report.reuse_growth = report.reuse_basis = report.cache_leaves = false;
+  report.prefix_compact = true;
+  report.nodes_limit = 3;
+  run();
+  CHECK(report.limited && report.checkpoint_leaves == 1 && report.checkpoint.size() > 89);
+  CHECK((report.checkpoint[88] & 14) == 14);
+  // Fit just one split and its left payment, with room for both masks.
+  report.checkpoint_limit = report.checkpoint.size();
+  report.nodes_limit = 127;
+  run();
+  CHECK(report.proved && stats.repairs);
+  report.work_limit = report.work - 1;
+  run();
+  CHECK(report.limited && stats.repairs && report.checkpoint_saturated);
+  CHECK(report.checkpoint_nodes == 2 && report.checkpoint_leaves == 1);
+  CHECK(report.checkpoint.size() > 89 && report.checkpoint.size() <= report.checkpoint_limit);
+  CHECK(!__builtin_memcmp(report.checkpoint.data(), "L3BOX003", 8));
+  CHECK((report.checkpoint[88] & 7) == 7);
+  report.prior = report.checkpoint.data();
+  report.prior_size = report.checkpoint.size();
+  report.work_limit = original_limit;
+  report.checkpoint_limit = cap;
+  run();
+  CHECK(report.proved && stats.recalled && !report.ignored_history);
+  CHECK(stats.initial_splits == 1 && stats.initial_leaves == 1 && report.repeated_leaves);
 }
 
 // Exercise the index translation independently of numerical validation.

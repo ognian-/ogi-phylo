@@ -342,16 +342,19 @@ struct history {
       next = term.row + 1;
     }
     if (end > cap) return truncate(true);
-    const auto grow = end > out.capacity();
+    const auto tail = report.checkpoint_tail;
+    if (tail > limit - cap) return truncate();
+    const auto usable = out.capacity() > tail ? out.capacity() - tail : 0;
+    const auto grow = end > usable;
     const auto cost = end - out.size() + (grow ? out.size() : 0);
     if (cost > work.limit - work.used) return truncate();
     if (!work.take(cost)) {
       truncate();
       return false;
     }
-    const auto capacity = out.capacity() > cap / 2 ? cap : out.capacity() * 2;
+    const auto capacity = usable > cap / 2 ? cap : usable * 2;
     error local{};
-    if ((grow && !out.reserve(capacity > end ? capacity : end, local)) || !out.resize(end, local))
+    if ((grow && !out.reserve((capacity > end ? capacity : end) + tail, local)) || !out.resize(end, local))
       return truncate();
     auto* dst = out.data() + first;
     if (first == header_size) {
@@ -1083,6 +1086,7 @@ bool branch_boxes(const hybrid_bank& bank, topology_weight_slate_view warm, uint
   fresh.pivot_limit = pivots;
   fresh.work_limit = cap;
   fresh.checkpoint_limit = report.checkpoint_limit;
+  fresh.checkpoint_tail = report.checkpoint_tail;
   fresh.prefix_compact = report.prefix_compact;
   fresh.compact = report.compact;
   fresh.revalidate = report.revalidate;

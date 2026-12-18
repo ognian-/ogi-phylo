@@ -140,6 +140,9 @@ struct branch_report : branch_profile {
   // disjoint open boxes, reconstructed by replaying the recorded splits.
   static constexpr size_t large_limit = 32U << 20;
   size_t checkpoint_limit{8U << 20};
+  // Prepaid compact row masks. Keep this much additional capacity
+  // beyond the payload even if the last solve spends its entire lease.
+  size_t checkpoint_tail{};
   bool prefix_compact{};
   // Shortened multiplier literals and bytes saved on this checkpoint,
   // work to prepare/encode it, and accepted replay leaves with a reference.

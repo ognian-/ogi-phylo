@@ -553,7 +553,6 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       branch_report next{memory};
       next.nodes_limit = nodes - report.nodes;
       next.pivot_limit = pivots - report.pivots;
-      next.work_limit = local.limit - local.used;
       next.deadline_ns = deadline;
       next.save_checkpoint = save || revalidate;
       next.revalidate = revalidate;
@@ -566,9 +565,9 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       next.cache_leaves = cache_leaves;
       next.leaf_cache = cache_leaves ? &live : nullptr;
       next.checkpoint_limit = prepaid ? byte_limit - tail : byte_limit;
-      // Leave space to copy the prefix if growth of its byte buffer
-      // is necessary. A tiny lease can still return a plain checkpoint.
-      if (prepaid && next.work_limit > 16 * byte_limit) next.work_limit -= byte_limit;
+      // Reserving only the payload can strand its row mask if the solve
+      // finishes with less work left than copying the entire prefix.
+      next.checkpoint_tail = prepaid ? tail : 0;
       next.compact = true;
       next.seed = slim.carry.owner ? &slim.carry : nullptr;
       buffer<size_t> translated{memory, true};
@@ -605,6 +604,10 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       }
       growth_mask = buffer<uint8_t>{memory, true};
       const bool external = !repair && next.prior_size;
+      // Mapping rows above is charged to the same lease. Preserve the
+      // copy allowance for a prior prefix returned without a new writer.
+      next.work_limit = local.limit - local.used;
+      if (prepaid && next.work_limit > 16 * byte_limit) next.work_limit -= byte_limit;
       const auto ok = branch_hybrid(proof, old, slim.rows, slim.bank, target, memory, local, next, reason);
       if (external) {
         stats.initial_splits = next.reused_splits;
@@ -734,6 +737,7 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
   report.deadline_ns = deadline;
   report.save_checkpoint = save;
   report.checkpoint_limit = bytes;
+  report.checkpoint_tail = 0;
   report.work = stats.work = local.used - start;
   work.used = local.used;
   work.next_clock_check = local.next_clock_check;
