@@ -108,6 +108,22 @@ bool filename(path& p, string_view base, const char* tail, error& err) noexcept 
          fail(err, errc::overflow, 0, "refit path too long");
 }
 
+// A refit owns a private temporary directory. Resolve child names against
+// its pinned descriptor even if an ancestor is moved during a long fit.
+void clear_part(int fd) noexcept {
+  const char* names[]{"source.pb", "proof.txt", "witness.pb", "plan.txt", "discovery.bin", "RESULT.json"};
+  for (auto name : names) (void)io::remove_child(fd, name);
+}
+
+bool remove_part(int parent, const char* name) noexcept {
+  const auto fd = ::openat(parent, name, O_DIRECTORY | O_NOFOLLOW | O_RDONLY | O_CLOEXEC);
+  if (fd < 0) return errno == ENOENT;
+  clear_part(fd);
+  (void)::close(fd);
+  // This also checks that no unexpected or unremovable files remain.
+  return !::unlinkat(parent, name, AT_REMOVEDIR);
+}
+
 struct transaction {
   path root{}, a{}, b{};
   io::owned_temporary_directory temp{};
@@ -118,15 +134,18 @@ struct transaction {
         temp.create(root))
       return fail(err, errc::io, 0, "refit requires a fresh output directory");
     if (q.mode == "joint") {
-      if (!filename(a, root, "/part-0", err) || !filename(b, root, "/part-1", err) || ::mkdir(a, 0700) ||
-          ::mkdir(b, 0700))
+      if (!filename(a, root, "/part-0", err) || !filename(b, root, "/part-1", err) ||
+          ::mkdirat(temp.descriptor(), "part-0", 0700) || ::mkdirat(temp.descriptor(), "part-1", 0700))
         return fail(err, errc::io, 0, "cannot stage joint parts");
     } else if (!filename(a, root, "", err))
       return false;
     return true;
   }
   bool publish(const char* dest, error& err) noexcept {
-    if (::syscall(SYS_renameat2, AT_FDCWD, root, AT_FDCWD, dest, RENAME_NOREPLACE))
+    struct stat expected{}, current{};
+    if (::fstat(temp.descriptor(), &expected) || ::lstat(root, &current) ||
+        expected.st_dev != current.st_dev || expected.st_ino != current.st_ino ||
+        ::syscall(SYS_renameat2, AT_FDCWD, root, AT_FDCWD, dest, RENAME_NOREPLACE))
       return fail(err, errc::io, 0, "cannot publish refit directory");
     temp.retain();
     done = true;
@@ -134,21 +153,14 @@ struct transaction {
   }
   ~transaction() {
     if (done || temp.descriptor() < 0) return;
-    const char* dirs[]{a, b, *b ? root : ""};
-    for (auto dir : dirs) {
-      if (!*dir) continue;
-      const int fd = ::open(dir, O_DIRECTORY | O_NOFOLLOW | O_RDONLY | O_CLOEXEC);
-      if (fd < 0) continue;
-      const char* names[]{"source.pb", "proof.txt", "witness.pb", "plan.txt", "discovery.bin"};
-      for (auto f : names)
-        (void)io::remove_child(fd, f);
-      (void)::close(fd);
-      if (*b && dir != root) (void)::rmdir(dir);
+    if (*b) {
+      (void)remove_part(temp.descriptor(), "part-0");
+      (void)remove_part(temp.descriptor(), "part-1");
     }
+    clear_part(temp.descriptor());
     (void)io::remove_child(temp.descriptor(), "JOIN.txt");
     (void)io::remove_child(temp.descriptor(), "HISTORY.tsv");
     (void)io::remove_child(temp.descriptor(), "PARENT.tsv");
-    (void)io::remove_child(temp.descriptor(), "RESULT.json");
   }
 };
 
@@ -599,16 +611,15 @@ bool feedback(opening& a, opening& b, hybrid_bank& both, hybrid_repack& opt, hyb
 struct rotation_stage {
   const transaction& tx;
   path pathname{};
-  ~rotation_stage() {
-    if (!*pathname) return;
-    (void)io::remove_child(tx.temp.descriptor(), "proposal.txt");
-    const auto fd = ::open(pathname, O_DIRECTORY | O_NOFOLLOW | O_RDONLY | O_CLOEXEC);
-    if (fd < 0) return;
-    const char* names[]{"source.pb", "proof.txt", "witness.pb", "plan.txt", "RESULT.json"};
-    for (auto name : names) (void)io::remove_child(fd, name);
-    (void)::close(fd);
-    (void)::rmdir(pathname);
+  bool cleanup() noexcept {
+    if (!*pathname) return true;
+    const auto fd = tx.temp.descriptor();
+    const auto status = io::remove_child(fd, "proposal.txt");
+    if (!remove_part(fd, "premise") || (status && status != ENOENT)) return false;
+    *pathname = 0;
+    return true;
   }
+  ~rotation_stage() { (void)cleanup(); }
 };
 
 // Both the generator and the nested checker draw from the outer work
@@ -764,7 +775,8 @@ bool price(const options& q, const transaction& tx, report& r, memory_budget& me
       r.sole = r.paid ? 1 : 2;
       r.sole_floor = winner.v.expected.lower;
       r.original = r.lower < r.sole_floor;
-      if (::rmdir(tx.a) || ::rmdir(tx.b))
+      if (::unlinkat(tx.temp.descriptor(), "part-0", AT_REMOVEDIR) ||
+          ::unlinkat(tx.temp.descriptor(), "part-1", AT_REMOVEDIR))
         return fail(err, errc::io, 0, "cannot close empty joint staging directories");
       return (!winner.plan || copy_input(dir, "/plan.txt", tx.root, memory, work, err)) &&
              part(winner, dir, tx.root, r.original, memory, work, err);
@@ -788,7 +800,7 @@ bool price(const options& q, const transaction& tx, report& r, memory_budget& me
                       nullptr, d.progress, memory, work, err, a.v.weights.rows.size(), &oversize))
     return false;
   r.checkpoint = !oversize;
-  return true;
+  return stage.cleanup() || fail(err, errc::io, 0, "cannot remove rotation inputs");
 }
 
 bool replay(const options& q, const transaction& tx, report& r, memory_budget& memory,

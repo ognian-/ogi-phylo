@@ -20,12 +20,13 @@ foreach(dependency IN LISTS dependencies)
 endforeach()
 
 # The Linux baseline keeps the C startup ABI, compiler byte operations and
-# libogi's platform adapters. The product has no heap or FILE stream import.
+# libogi's platform adapters. openat and mkdirat keep refit staging relative
+# to the owned directory. The product has no heap or FILE stream import.
 set(platform_symbols
   __errno_location __libc_start_main
   clock_gettime close fchmod fcntl fstat isatty link lstat madvise
-  memcmp memcpy memmove memset mkdir mkdtemp mkostemp mkstemp mmap munmap
-  nanosleep open pthread_attr_destroy pthread_attr_init pthread_attr_setaffinity_np
+  memcmp memcpy memmove memset mkdir mkdirat mkdtemp mkostemp mkstemp mmap munmap
+  nanosleep open openat pthread_attr_destroy pthread_attr_init pthread_attr_setaffinity_np
   pthread_attr_setstack pthread_attr_setstacksize pthread_cond_destroy pthread_cond_init
   pthread_cond_signal pthread_cond_timedwait pthread_condattr_destroy
   pthread_condattr_init pthread_condattr_setclock pthread_create

@@ -371,7 +371,10 @@ struct simplex {
       if (screen) {
         const auto candidate = estimates[j] + 1e-7;
         if (candidate <= 1e-8 || rank(j, candidate) <= best) continue;
-        if (!step(row.count)) return false;
+        if (!step(row.count)) {
+          result.priced_rows += priced;
+          return false;
+        }
       }
       ++priced;
       double delta = row.cost;

@@ -612,8 +612,10 @@ build/larch3 certify --resume edited --fixed-bank --out ordinary
 build/larch3 certify --resume edited --fixed-bank --strong --out trials-strong
 ~~~
 
-These runs require a valid checkpoint. Both discard earlier split trees,
-recompute root advice and reserve the search for branching. The default
+These runs require a valid checkpoint. Both ignore earlier split trees
+for this comparison, recompute root advice and reserve the search for
+branching. An output that carries the original checkpoint still has its
+original split history for a later ordinary resume. The default
 compact search may restore omitted rows of that same bank. Use
 `--branch-bank full` to start with every row. Compare the full matrix
 and starting subset hashes in `discovery.fixed_bank` along with the
