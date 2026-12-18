@@ -1,0 +1,10 @@
+run	round	direct	direct_tree	measured	reserve	work_at	side_work	disposition	exchange_id	selected	pruned	private_rules	tie	distinct	exchange_tree
+founders-protected	1	5	59506	5995182927	5995182927	7369885753	5738616588	complete	9	5,7,8	1	118,36,34	1	1	59506
+founders-protected	2	12	59489	4323717184	5995182927	17432219525	0	exchange_deferred	-	-	-	-	-	-	-
+founders-protected	3	14	59487	1590513806	5995182927	19022733331	0	reserve	-	-	-	-	-	-	-
+founders-protected	4	14	59487	74136847	0	19096870178	2921114895	side_limit	-	-	-	-	-	-	-
+control-protected	1	5	59496	5997131543	5997131543	7372024310	5740262105	complete	9	5,7,8	1	160,34,53	1	1	59496
+control-protected	2	12	59479	4322107453	5997131543	17434393868	0	exchange_deferred	-	-	-	-	-	-	-
+control-protected	3	14	59476	1592420915	5997131543	19026814783	0	reserve	-	-	-	-	-	-	-
+control-protected	4	18	59475	1586678253	5997131543	20613493036	0	reserve	-	-	-	-	-	-	-
+control-protected	5	18	59475	72871191	0	20686364227	1506805622	side_limit	-	-	-	-	-	-	-

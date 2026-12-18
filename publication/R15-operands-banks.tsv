@@ -1,0 +1,6 @@
+case	lower	rows	columns	shared_blocks	eligible_ids	supports	width50	width90	width_ge_28	pairs	triples	operands	interaction_width50	interaction_width90	operand_width_ge_28	normalized_site_rows
+held	601	2163	1440	187	301	301	2	5	0	0	0	0	0	0	0	470
+prefix	613	3835	1440	187	1391	1292	9	15	15	160	154	109	13	20	7	1977
+compact-repeat	615	59952	1440	187	37422	36705	12	25	2513	2278	1549	1096	16	32	365	54605
+compact-new	615	61574	1440	187	38512	37795	12	25	2595	2400	1619	1138	16	32	385	56226
+historical	628	2835	1441	189	2798	2779	28	32	1469	1671	246	1620	30	32	1084	2835

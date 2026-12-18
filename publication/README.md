@@ -46,6 +46,13 @@ policies and sequential founders. The [proof register](R14.tsv) and
 separately. The [forecast study](R14-forecast.md) tests first payments
 across pricing paths.
 
+The [R15 study](R15.md) separates gains from longer searches and
+the cost of reusing checked inequalities. It tests complementary
+projections, directional exchange, shared branch budgets and protected
+founders. The [register](R15.tsv) and [proof replays](R15-replay.tsv)
+retain each strongest checked interval. The [forecast study](R15-forecast.md)
+compares direct and spectral shortlists against exact price covers.
+
 Run these commands from the research checkout on Linux. Publication uses Bash, Git, awk and GNU command-line tools. The resulting tree builds independently using CMake 3.31 or newer, Ninja, readelf, a GCC toolchain with the C++26 reflection support required by libogi, Ckit and libogi. No Python interpreter, research archive or research checkout is needed to configure, compile, test or run that tree.
 
 ## Make a clean snapshot
