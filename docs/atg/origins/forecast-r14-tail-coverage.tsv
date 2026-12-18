@@ -1,0 +1,5 @@
+dataset	epoch	arm	step	old_rows	added_rows	old_unique	unique_added	first_eligible	first	returns_eligible	returns	prior_cut	continuing	paid_on_arrival	novel_paid_supports	alias_only_hits	lower_before	lower_after	first_seen_birth	first_after_one_batch
+d3	r14	growth	12	35477	723	34952	723	33785	38	549	35	1	496	18	18	0	7959	7960	16	5
+d3	r14	growth	13	36200	852	35675	852	34452	30	599	16	0	538	10	10	0	7960	7961	14	4
+d4	r14	growth	10	49844	591	49338	591	48658	18	282	8	0	328	6	6	0	11046	11047	7	1
+d4	r14	growth	11	50435	848	49929	848	49225	2	327	0	0	355	2	2	0	11047	11047	2	0

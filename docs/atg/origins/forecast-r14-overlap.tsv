@@ -1,0 +1,17 @@
+dataset	target	eligible	base	reuse	intersection	union
+d3	arrival	847	10	10	8	12
+d3	continuing	511	451	447	439	459
+d3	first	29939	38	43	23	58
+d3	first_seen_birth	4369	19	20	12	27
+d3	normalized	31658	535	531	487	579
+d3	ordinal	32183	535	531	487	579
+d3	prior_cut	33	1	0	0	1
+d3	return	328	35	31	17	49
+d4	arrival	871	13	11	9	15
+d4	continuing	358	307	309	302	314
+d4	first	44798	27	32	15	44
+d4	first_seen_birth	3853	5	8	3	10
+d4	normalized	46196	359	364	333	390
+d4	ordinal	46702	359	364	333	390
+d4	prior_cut	18	1	0	0	1
+d4	return	151	11	12	7	16

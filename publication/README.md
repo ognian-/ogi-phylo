@@ -39,6 +39,13 @@ Its [proof register](R13.tsv) retains the strongest checked endpoints
 across d1–d10. The [forecast study](R13-forecast.md) separates an old
 payment returning from an inequality paying for the first time.
 
+The [R14 study](R14.md) compares basis reuse during growth, withholding
+batches, selective partition exchange, rare contacts, matched split
+policies and sequential founders. The [proof register](R14.tsv) and
+[replays](R14-replay.tsv) track the native and strongest verified bounds
+separately. The [forecast study](R14-forecast.md) tests first payments
+across pricing paths.
+
 Run these commands from the research checkout on Linux. Publication uses Bash, Git, awk and GNU command-line tools. The resulting tree builds independently using CMake 3.31 or newer, Ninja, readelf, a GCC toolchain with the C++26 reflection support required by libogi, Ckit and libogi. No Python interpreter, research archive or research checkout is needed to configure, compile, test or run that tree.
 
 ## Make a clean snapshot

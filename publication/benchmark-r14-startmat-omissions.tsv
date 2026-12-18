@@ -1,0 +1,5 @@
+omitted	parent_total	remaining_best	full_exchange	verified	omission_total	loss	ua	work	wall_ns	stop	kind	side	private_clades	private_rules	private_shared_rules	used_clades	used_rules	used_shared_rules	coverage_work
+5	59506	59522	59506	1	59514	8	2	1414475012	131146243836	verified	wide	0	99	118	19	70	83	13	273099241
+1	59531	59506	59506	1	59506	0	1	1417642858	38503511205	verified	assignment	0	0	0	0	0	0	0	275734616
+7	59523	59506	59506	1	59506	0	1	1416414468	35262734540	verified	current	1	11	12	1	11	12	1	273282290
+8	59522	59506	59506	1	59506	0	1	1417589774	37525857244	verified	wide	1	8	11	3	7	9	2	275632504
