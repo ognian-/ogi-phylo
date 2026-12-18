@@ -2,6 +2,7 @@
 #include "topology_certify_block_count.hpp"
 #include "topology_certify_growth.hpp"
 #include "topology_certify_paid.hpp"
+#include <ogi/fallible_sort_u64.hpp>
 
 namespace matsen::larch3::topology_receipt_detail {
 namespace {
@@ -47,6 +48,8 @@ struct search {
   error& err;
   bool interacting{};
   width_report* widths{};
+  buffer<uint64_t>* retained{};
+  buffer<uint64_t> next_retained{memory, true};
 
   size_t tips{}, live{}, challengers[max_points]{};
   wide_recipe edits{memory};
@@ -70,7 +73,8 @@ struct search {
   bool charge_reserve(uint64_t n) noexcept {
     const auto before = work.used;
     const bool ok = work.take(n);
-    widths->reserve_work += work.used - before;
+    if (widths->bundle_slots) widths->bundle_work += work.used - before;
+    else widths->reserve_work += work.used - before;
     return ok;
   }
 
@@ -185,7 +189,7 @@ struct search {
       }
     }
     if (!work.take(4 * n)) return false;
-    const bool observe = widths && widths->reserve;
+    const bool observe = widths && (widths->reserve || widths->bundle_slots);
     size_t epoch{};
     if (observe && !charge_reserve(2 * operand_history::capacity + 1)) return false;
     for (size_t i = 0; i < n; ++i) {
@@ -194,6 +198,27 @@ struct search {
       if (p.kind == hybrid_kind::weight) {
         if (p.index >= w) return fail(err, errc::malformed, i, "unknown projection index");
         roles[p.index] |= paid[i] ? 3 : 1;
+      }
+      if (widths && widths->bundle_slots && paid[i] &&
+          (p.kind == hybrid_kind::center || p.kind == hybrid_kind::fiber ||
+           p.kind == hybrid_kind::hidden || p.kind == hybrid_kind::paths)) {
+        // The extra proof formats refer to immutable weights only.
+        // Paths can append masks after their first terminal pair.
+        if (!p.count || p.first > rows.labels.size() || p.count > rows.labels.size() - p.first)
+          return fail(err, errc::malformed, i, "invalid paid bundle dependencies");
+        if (!charge_reserve(p.count)) return false;
+        const auto mark = [&](uint64_t id) noexcept {
+          if (id >= w) return fail(err, errc::malformed, i, "unknown paid operand");
+          roles[id] |= 5;
+          return true;
+        };
+        for (size_t j = 0; j < p.count; ++j) {
+          const auto x = rows.labels[p.first + j];
+          if (p.kind == hybrid_kind::paths) {
+            if (x.block >= 2) break;
+            if (!x.block && !mark(x.tip)) return false;
+          } else if (!mark(x.block) || (p.kind != hybrid_kind::hidden && !mark(x.tip))) return false;
+        }
       }
       if (p.kind != hybrid_kind::cycle && p.kind != hybrid_kind::triple) continue;
       const bool triple = p.kind == hybrid_kind::triple;
@@ -231,6 +256,187 @@ struct search {
     auto key = mix(width);
     for (size_t i = 0; i < width; ++i) key = mix(key ^ sites[i]);
     return key | 1;
+  }
+
+  // Select a bounded working set of physical supports. The verified bank
+  // and its current payments stay intact. Aliases cost one slot only after
+  // exact site comparison, including the mandatory dependencies of cuts.
+  bool bundles(buffer<uint8_t>& roles, buffer<uint8_t>& allow, size_t cap) noexcept {
+    struct support {
+      uint64_t id{}, debit{}, epochs{};
+      double slack{};
+      unsigned degree{}, paid{};
+      bool selected{}, prior{};
+    };
+    struct item {
+      size_t id[3]{}, count{};
+      double cost{};
+    };
+    auto& w = *widths;
+    const auto n = roles.size();
+    if (n > (SIZE_MAX - 1) / 2 || !w.bundle_slots || w.bundle_slots > 4096 || w.reserve)
+      return fail(err, errc::malformed, n, "invalid interaction retention settings");
+    const size_t count = 2 * n + 1;
+    buffer<size_t> table{memory, true}, owners{memory, true};
+    buffer<support> group{memory, true};
+    if (!work.take(count) || !table.resize(count, err) ||
+        !work.take(n) || !owners.resize(n, err) ||
+        !work.take(n) || !group.reserve(n, err)) return false;
+    for (size_t i = 0; i < n; ++i) {
+      if (!work.take()) return false;
+      if (!roles[i]) continue;
+      uint64_t sites[topology_block_sites_max]{}, debit{};
+      size_t width{};
+      if (!read(i, sites, width, debit)) return false;
+      if (!width) continue;
+      if (!work.take(2 * width)) return false;
+      auto slot = fingerprint(sites, width) % count;
+      while (table[slot]) {
+        uint64_t other[topology_block_sites_max]{}, ignored{};
+        size_t length{};
+        if (!work.take(width + 1) || !read(group[table[slot] - 1].id, other, length, ignored))
+          return false;
+        if (width == length && !__builtin_memcmp(sites, other, width * sizeof(uint64_t))) break;
+        if (++slot == count) slot = 0;
+      }
+      if (!table[slot]) {
+        if (!group.push({}, err)) return false;
+        table[slot] = group.size();
+      }
+      owners[i] = table[slot];
+      auto& g = group[table[slot] - 1];
+      g.paid |= roles[i] & 6;
+      g.epochs |= fingerprints[i];
+      if (g.degree < 15) g.degree += roles[i] >> 4;
+      if (g.degree > 15) g.degree = 15;
+      if (g.debit >= debit) continue;
+      g.id = i;
+      g.debit = debit;
+      double price{};
+      for (size_t j = 0; j < width; ++j) {
+        const auto d = opt.dual[sites[j] - 1];
+        if (d > 0) price += d;
+      }
+      g.slack = price > double(debit) ? price - double(debit) : 0;
+    }
+    if (retained) {
+      if (!work.take(retained->size())) return false;
+      for (auto id : *retained)
+        if (id < n && owners[id]) group[owners[id] - 1].prior = true;
+    }
+    size_t mandatory{};
+    if (!work.take(group.size())) return false;
+    for (auto& g : group) mandatory += g.paid != 0;
+    if (mandatory > w.bundle_paid_peak) w.bundle_paid_peak = mandatory;
+    if (mandatory > w.bundle_slots) {
+      // Never truncate the paid closure. Decline the entire advisory
+      // restriction and run ordinary discovery on the same input.
+      ++w.bundle_overfull;
+      return true;
+    }
+    if (!work.take(n) || !allow.resize(n, err) ||
+        !work.take(w.bundle_slots) || !next_retained.reserve(w.bundle_slots, err)) return false;
+    size_t reused{}, pairs{}, triples{}, singles{};
+    const auto keep = [&](support& g) noexcept {
+      if (g.selected) return true;
+      g.selected = true;
+      reused += g.prior;
+      allow[g.id] = 1;
+      roles[g.id] |= uint8_t(g.paid);
+      return next_retained.push(g.id, err);
+    };
+    if (!work.take(group.size())) return false;
+    for (auto& g : group)
+      if (g.paid && !keep(g)) return false;
+
+    // Rank whole interactions by joint slack after crediting their
+    // checked bonus. Condition on repeated participation and continuity
+    // across calls. Keep part of the free budget for unseen partners.
+    buffer<item> items{memory, true};
+    buffer<uint64_t> order{memory, true};
+    const auto capacity = rows.primitives.size() + group.size();
+    if (!work.take(capacity) || !items.reserve(capacity, err) ||
+        !work.take(capacity) || !order.reserve(capacity, err)) return false;
+    const auto propose = [&](item a, double bonus) noexcept {
+      double slack{}, credit{};
+      bool dormant{};
+      if (!work.take(2 * a.count + 1)) return false;
+      for (size_t j = 0; j < a.count; ++j) {
+        if (!a.id[j]) return true;
+        const auto& g = group[--a.id[j]];
+        if (!g.paid) dormant = true;
+        slack += g.slack;
+        credit -= operand_priority(0, g.degree, unsigned(__builtin_popcountll(g.epochs)), true);
+        if (g.prior) credit += 0.125;
+      }
+      if (!dormant) return true;
+      a.cost = (slack - bonus - 0.25 * credit) / double(a.count);
+      return order.push(items.size(), err) && items.push(a, err);
+    };
+    if (!work.take(rows.primitives.size())) return false;
+    for (const auto& p : rows.primitives) {
+      if (p.kind != hybrid_kind::cycle && p.kind != hybrid_kind::triple) continue;
+      // index_operands has already validated type, extent and ordinals.
+      const auto a = rows.labels[p.first];
+      const auto third = p.count == 2 ? owners[rows.labels[p.first + 1].tip] : 0;
+      if (!propose({{owners[a.block], owners[a.tip], third}, p.count + 1}, double(p.index))) return false;
+    }
+    for (size_t i = 0; i < group.size(); ++i)
+      if (!propose({{i + 1}, 1}, 0)) return false;
+    struct ranking {
+      topology_bound_meter& work;
+      const item* data;
+    } state{work, items.data()};
+    const auto less = [](void* ptr, uint64_t i, uint64_t j, int& cmp) noexcept {
+      auto& s = *static_cast<ranking*>(ptr);
+      if (!s.work.take()) return false;
+      const auto& a = s.data[i];
+      const auto& b = s.data[j];
+      const bool single = a.count == 1;
+      if (single != (b.count == 1)) cmp = single ? 1 : -1;
+      else if (a.cost != b.cost) cmp = a.cost < b.cost ? -1 : 1;
+      else cmp = i < j ? -1 : int(i != j);
+      return true;
+    };
+    const auto swap = [](void* p, ogi::u64_sort_swap_kind) noexcept {
+      return static_cast<topology_bound_meter*>(p)->take();
+    };
+    if (order.size() > 1 && !ogi::controlled_fallible_sort_u64(
+          order.data(), order.size(), less, &state, {&work, swap})) return false;
+    const size_t bundle_end = w.bundle_slots - (w.bundle_slots - mandatory) / 4;
+    size_t lead = cap / 32;
+    for (auto index : order) {
+      if (next_retained.size() == w.bundle_slots) break;
+      const auto& a = items[index];
+      if (!work.take(4 * a.count + 1)) return false;
+      size_t extra{};
+      for (size_t j = 0; j < a.count; ++j) {
+        bool fresh = !group[a.id[j]].selected;
+        for (size_t k = 0; k < j; ++k)
+          if (a.id[k] == a.id[j]) fresh = false;
+        extra += fresh;
+      }
+      if (!extra || (a.count > 1 && next_retained.size() + extra > bundle_end)) continue;
+      const bool promote = a.count > 1 && a.count <= lead;
+      for (size_t j = 0; j < a.count; ++j) {
+        auto& g = group[a.id[j]];
+        if (!keep(g)) return false;
+        if (promote) allow[g.id] = 2;
+      }
+      if (promote) lead -= a.count;
+      if (a.count == 1) ++singles;
+      else if (a.count == 2) ++pairs;
+      else ++triples;
+    }
+    ++w.bundle_rounds;
+    w.bundle_paid += mandatory;
+    w.bundle_kept += next_retained.size();
+    if (w.bundle_peak < next_retained.size()) w.bundle_peak = next_retained.size();
+    w.bundle_reused += reused;
+    w.bundle_pairs += pairs;
+    w.bundle_triples += triples;
+    w.bundle_singles += singles;
+    return true;
   }
 
   bool evaluate(operand& a, const uint64_t* sites, size_t width, uint64_t debit) noexcept {
@@ -356,6 +562,14 @@ struct search {
     if ((interacting && !index_operands(paid, roles)) || !panel.reserve(interacting ? cap + cap / 2 : cap, err))
       return false;
     const bool observe = interacting && widths && widths->reserve;
+    const bool restricted = interacting && widths && widths->bundle_slots;
+    buffer<uint8_t> allow{memory, true};
+    if (restricted) {
+      const auto before = work.used;
+      const bool ok = bundles(roles, allow, cap);
+      widths->bundle_work += work.used - before;
+      if (!ok) return false;
+    }
     if (observe && (!charge_reserve(cap / 8) || !reserve.reserve(cap / 8, err))) return false;
     for (size_t i = 0; i < (interacting ? roles.size() : n); ++i) {
       if (!work.take())
@@ -372,7 +586,7 @@ struct search {
         a.id = is_projection(p.kind) ? weights.rows.size() + i : p.index;
       }
       uint64_t mask{};
-      if (observe) {
+      if (observe || restricted) {
         if (!charge_reserve(1)) return false;
         mask = fingerprints[i];
         fingerprints[i] = 0;
@@ -383,15 +597,21 @@ struct search {
         return false;
       if (!width)
         continue;
-      if (!evaluate(a, sites, width, debit)) return false;
       if (interacting) {
         if (!work.take(width)) return false;
         fingerprints[i] = fingerprint(sites, width);
+        // Existing rows outside the advisory reserve still participate
+        // in exact duplicate checking and in every full-bank LP.
+        if (!allow.empty() && !allow[i]) continue;
+      }
+      if (!evaluate(a, sites, width, debit)) return false;
+      if (interacting) {
         // Paid interactions supply mutation seeds even when one member
         // alone has slack. Rotate the fringe as prices and points change.
         a.priority -= (roles[i] & 4) ? 1.25 : (roles[i] & 2) ? 0.25 : 0.0;
         if (roles[i] & 8) a.priority -= 0.5;
         a.priority -= double(width) * (pass % 3 ? 0.012 : 0.002);
+        if (!allow.empty() && allow[i] == 2) a.priority = -4;
       } else if (!pass || pass % 3)
         a.priority -= paid[i] ? 0.125 : 0.0;
       a.tie = mix(a.id ^ mix(pass));
@@ -667,6 +887,10 @@ struct search {
       return false;
     if (!input.columns || !input.sites || opt.dual.size() < input.sites || !limit || limit > 4096)
       return fail(err, errc::malformed, limit, "invalid complementary search request");
+    // Imported projections are checked against the catalogue's site count.
+    // Their coordinates must also index the current dual during bundle pricing.
+    if (!weights.rows.empty() && weights.basis.sites != input.sites)
+      return fail(err, errc::malformed, input.sites, "inconsistent complementary projection basis");
     if (input.leaves >= max_tips || !input.leaves)
       return true;
     tips = size_t(input.leaves) + 1;
@@ -766,11 +990,16 @@ struct search {
 bool separate_complements(topology_bound_input input, const topology_weighted_bank& weights,
                           const hybrid_repack& opt, const counter_points& points, wide_recipe& rows,
                           uint64_t pass, size_t limit, complement_report& report, memory_budget& memory,
-                          topology_bound_meter& work, error& err, bool interacting, width_report* widths) noexcept {
+                          topology_bound_meter& work, error& err, bool interacting, width_report* widths,
+                          buffer<uint64_t>* retained) noexcept {
   report = {};
   err = {};
-  return search{input, weights, opt, points, rows, pass, limit, report, memory, work, err, interacting,
-                widths}.run();
+  search s{input, weights, opt, points, rows, pass, limit, report, memory, work, err, interacting,
+           widths, retained};
+  if (!s.run()) return false;
+  if (retained && interacting && widths && widths->bundle_slots)
+    *retained = static_cast<buffer<uint64_t>&&>(s.next_retained);
+  return true;
 }
 
 } // namespace matsen::larch3::topology_receipt_detail

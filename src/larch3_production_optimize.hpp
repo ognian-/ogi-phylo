@@ -31,6 +31,10 @@ struct production_optimize_options {
   // Automatic cold solve profile. Explicit optimizer caps take precedence
   // at the caller and leave this off.
   bool frontier{};
+  // Opt-in --founders schedule. Zero pulses leaves the current policy.
+  uint64_t leader_seconds{}, leader_pulses{}, scout_waves{2};
+  // Warm horizon intervention. Rank is one based, zero leaves it disabled.
+  uint64_t replace_rule{};
 };
 
 // Requires a fresh output directory. Checked results (0 completed, 3 bounded)

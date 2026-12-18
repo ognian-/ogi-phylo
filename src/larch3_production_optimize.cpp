@@ -36,6 +36,10 @@ constexpr char usage[]{
     "  --seed N          search seed (799403361)\n"
     "  --founders        grow an independent donor portfolio from one TREE\n"
     "                    (defaults 2400 s, 16384 MiB, SPR up to 900 s, TBR off)\n"
+    "  Optional --founders schedule (any override enables 16 pulses and two waves)\n"
+    "  --leader-seconds N  requested leader lease inside SPR including checks (>=4)\n"
+    "  --leader-pulses N   neutral pulses before the last descent (1..1000)\n"
+    "  --scout-waves N     follow-up waves, 0..8 (zero skips scouts)\n"
     "  --founder-arm single|diverse|all|live|protected|horizon  controlled repairs, with\n"
     "                    --refine for a fixed start or --founders for fresh SPR\n"
     "  --founder-work N  repair, selection, exchange and audit cap (30000000000)\n"
@@ -44,6 +48,8 @@ constexpr char usage[]{
     "  --literal-start   keep a checked tie in input order (single or horizon --refine)\n"
     "  --family-work N   extra screening and paired repairs for horizon (12000000000)\n"
     "  --founder-horizon N  compare the first N producers, 1..4 (default 3)\n"
+    "  --replace-rule N  force one shared partition alternative (1-based), horizon\n"
+    "                    with --refine and one donor, contracted differences first\n"
     "  horizon uses independent SPR founders, or --refine plus --donor TREE(s)\n"
     "  --donor PATH      exchange a compatible tree or DAG (up to six)\n"
     "  --refine          start from the supplied grammar, skip SPR and plateau search\n"
@@ -67,7 +73,9 @@ bool parse(int argc, char** argv, production_optimize_options& opts) noexcept {
                      {"--plateau-spr-seconds", &p.spr_seconds},
                      {"--founder-work", &opts.founder_work}, {"--founder-rounds", &opts.founder_rounds},
                      {"--ablation-work", &opts.ablation_work}, {"--family-work", &opts.family_work},
-                     {"--founder-horizon", &opts.founder_horizon}};
+                     {"--founder-horizon", &opts.founder_horizon},
+                     {"--leader-seconds", &opts.leader_seconds}, {"--leader-pulses", &opts.leader_pulses},
+                     {"--scout-waves", &opts.scout_waves}, {"--replace-rule", &opts.replace_rule}};
   for (int i = 2; i < argc; ++i) {
     const string_view key{argv[i]};
     if (key == "--literal-start") {
@@ -120,6 +128,12 @@ bool parse(int argc, char** argv, production_optimize_options& opts) noexcept {
   if (numbers[9].seen && (!opts.ablation_work ||
       (opts.arm!=founder_arm::live && opts.arm!=founder_arm::guarded))) return false;
   if ((numbers[10].seen || numbers[11].seen) && opts.arm!=founder_arm::horizon) return false;
+  if (numbers[15].seen && !opts.replace_rule) return false;
+  if (numbers[12].seen || numbers[13].seen || numbers[14].seen) {
+    if (!opts.founders || (numbers[12].seen && opts.leader_seconds<4)) return false;
+    if (!numbers[13].seen) opts.leader_pulses=16;
+    if (!opts.leader_pulses) return false;
+  }
   if (opts.arm!=founder_arm::standard) {
     if (opts.refine==opts.founders || (p.donor_count && opts.arm!=founder_arm::horizon) ||
         (numbers[4].seen && opts.tbr_passes))
@@ -235,6 +249,7 @@ struct comparison {
   unsigned count{}, initial{}, direct{}, endpoint{}, nominee{}, assignment{};
   uint64_t direct_work{}, horizon_work{}, forecast{}, screen{}, lease{}, allowance{}, direct_novel{};
   bool measured{}, activated{}, screened{};
+  plateau::replacement_report replacement{};
   const char* stop{"direct_limit"};
 };
 struct omission {
@@ -298,6 +313,13 @@ struct optimizer {
 
   bool initialize() noexcept {
     auto& p = opts.base;
+    if (opts.replace_rule && (!horizon() || !opts.refine || p.donor_count!=1))
+      return fail(err, errc::invalid_graph, 0, "rule replacement requires warm horizon and one donor");
+    if ((opts.leader_seconds || opts.leader_pulses || opts.scout_waves!=2) &&
+        (!opts.founders || !opts.leader_pulses || opts.leader_pulses>1000 || opts.scout_waves>8 ||
+         (opts.leader_seconds && (opts.leader_seconds<4 || opts.leader_seconds>=p.seconds ||
+          (!opts.automatic_spr && opts.leader_seconds>p.spr_seconds)))))
+      return fail(err, errc::invalid_graph, 0, "invalid leader or scout schedule");
     if (opts.literal_start && (!opts.refine || (opts.arm!=founder_arm::single && !horizon())))
       return fail(err, errc::invalid_graph, 0, "literal start requires single or horizon --refine");
     if (horizon() && ((!p.donor_count && opts.refine) || !opts.family_work ||
@@ -538,13 +560,14 @@ struct optimizer {
   }
 
   bool join_family(family& f, unsigned& winner, ogi::stop_token cancel, unsigned anchor=0,
-                   bool assign=false) noexcept {
+                   bool assign=false, bool replace=false) noexcept {
     winner = f.ids[0];
     if ((!assign && f.count<2) || clock_ns()>=finish_search || capped) return true;
     const auto start = clock_ns();
     const unsigned id = event_count++;
     auto& e = events[id];
-    e.kind = assign ? "assignment" : "exchange";
+    e.kind = replace ? "replacement" : assign ? "assignment" : "exchange";
+    e.side = replace;
     e.round = round;
     e.parents = f;
     e.considered = f.count;
@@ -561,7 +584,8 @@ struct optimizer {
     if (!numbered(combined, root, "founder-", id, ".pb", err)) return false;
     plateau::exchange_limits limits{.memory_bytes=bytes, .deadline_ns=finish_search,
                                     .cancellation=cancel};
-    if (assign || opts.arm==founder_arm::all) limits.work_limit=remaining_work();
+    if (replace) limits.replace_rule=opts.replace_rule;
+    if (replace || assign || opts.arm==founder_arm::all) limits.work_limit=remaining_work();
     else if (opts.arm==founder_arm::diverse || live()) {
       plateau::clade_report report{};
       limits.work_limit=remaining_work();
@@ -592,6 +616,7 @@ struct optimizer {
     }
     plateau::exchange_result result{};
     const bool success = plateau::exchange(inputs, e.parents.count, combined, limits, result, err);
+    if (replace) panel.replacement=result.replacement;
     e.elapsed = clock_ns()-start;
     e.work = result.work;
     e.stop = result.stop;
@@ -599,10 +624,15 @@ struct optimizer {
     if (!charge(result.work)) return false;
     if (!success) {
       if (controlled()) capped=true;
+      if (replace && err.code==errc::unsupported && result.replacement.alternatives<opts.replace_rule) {
+        err={};
+        panel.stop="missing_rule";
+        return limited(panel.stop);
+      }
       if (err.code==errc::unsupported) err = {};
       return limited("founder_exchange_limit");
     }
-    if (!result.verified || result.total>events[winner].total)
+    if (!result.verified || (!replace && result.total>events[winner].total))
       return fail(err, errc::invalid_graph, id, "founder exchange lost its checked parent");
     e.verified = true;
     e.total = result.total;
@@ -990,9 +1020,24 @@ struct optimizer {
       const auto b=__uint128_t(old.overlap)*(p.direct_novel+item.novel-item.overlap);
       if (!chosen || scores[i]<scores[chosen] || (scores[i]==scores[chosen] && a>b)) chosen=i;
     }
-    if (!chosen) { p.stop=long_search() ? "no_complement" : "no_positive_forecast"; return true; }
-    p.nominee=p.inputs[chosen].id;
-    if (p.inputs[chosen].forecast>0) p.forecast=uint64_t(p.inputs[chosen].forecast);
+    if (opts.replace_rule) {
+      // The order matters here. Keep the protected start's rules even if
+      // the donor has a lower total. Save the independently checked result
+      // of this intervention even when it loses to both original trees.
+      p.stop="replacement_limit";
+      if (clock_ns()>=finish_search || !remaining_work()) return limited(p.stop);
+      family parents{{p.initial,p.inputs[1].id},2};
+      const auto id=event_count;
+      unsigned candidate{};
+      if (!join_family(parents,candidate,cancel,p.initial,false,true)) return false;
+      if (capped) return true;
+      if (event_count==id) return limited(p.stop);
+      p.nominee=id;
+    } else {
+      if (!chosen) { p.stop=long_search() ? "no_complement" : "no_positive_forecast"; return true; }
+      p.nominee=p.inputs[chosen].id;
+      if (p.inputs[chosen].forecast>0) p.forecast=uint64_t(p.inputs[chosen].forecast);
+    }
     p.stop="assignment_limit";
     if (clock_ns()>=finish_search || !remaining_work()) return limited(p.stop);
     family selected{{p.nominee},1};
@@ -1222,7 +1267,11 @@ struct optimizer {
     // Reserve a final exchange and polish window when there is room. If
     // fewer than 26 whole seconds remain, only the enrichment menu fits.
     const auto left = (finish_search-now)/second;
-    const auto reserve = (left > 26 ? left-26 : 0) / (long_search() && !deep ? 7 : 3);
+    auto reserve = (left > 26 ? left-26 : 0) / (long_search() && !deep ? 7 : 3);
+    // On a large founder, give extra time to leader descent and scouts
+    // once the direct repair and family comparison have a full window.
+    if (long_search() && deep && opts.founders && reserve > 420)
+      reserve = left / 5 > 420 ? left / 5 : 420;
     const uint64_t cap = long_search() ? (opts.founders ? 1200 : 180) :
         opts.founders ? 720 : deep && !compact ? 100 : !small && opts.tbr_passes > 3 ? 32 : 25;
     p.seconds = left - (reserve > cap ? cap : reserve);
@@ -1245,7 +1294,11 @@ struct optimizer {
     p.clade_exchange = true;
     p.handoff = &handoff;
     handoff.founders = opts.founders;
-    if (long_search()) {
+    if (opts.leader_pulses) {
+      handoff.leader_seconds=opts.leader_seconds;
+      handoff.leader_pulses=opts.leader_pulses;
+      handoff.scout_waves=opts.scout_waves;
+    } else if (long_search()) {
       handoff.leader_pulses=deep ? 16 : 30;
       handoff.scout_waves=2;
     }
@@ -1429,6 +1482,7 @@ struct optimizer {
       .field("plateau_seconds", plateau_seconds).field("spr_seconds", spr_seconds)
       .field("tbr_positions", width).field("tbr_passes", opts.tbr_passes)
       .field("tbr_work", opts.tbr_work).field("frontier_search", long_search())
+      .field("leader_seconds", handoff.leader_seconds)
       .field("leader_pulses", handoff.leader_pulses).field("scout_waves", handoff.scout_waves)
       .end().field("plateau_ran", plateau.checked);
     if (plateau.checked) j.field("plateau_total", plateau.total).field("plateau_stop", plateau.stop)
@@ -1465,7 +1519,7 @@ struct optimizer {
       const auto& c=panel;
       const auto paid=c.activated ? c.direct_work : arm_work;
       j.key("family").object().field("horizon", opts.founder_horizon).field("stop", c.stop)
-        .field("selection", long_search() ? "direct_overlap" : "private_forecast")
+        .field("selection", opts.replace_rule ? "replace_rule" : long_search() ? "direct_overlap" : "private_forecast")
         .field("direct_novel", c.direct_novel)
         .field("direct_limit", opts.founder_work-opts.founder_work/5).field("direct_work", paid)
         .field("work_limit", opts.family_work).field("work", arm_work-paid)
@@ -1475,6 +1529,15 @@ struct optimizer {
       if (c.measured) j.field("direct_start", c.initial).field("direct", c.direct)
         .field("direct_total", events[c.direct].total).field("direct_horizon_work", c.horizon_work);
       if (c.activated) j.field("endpoint", c.endpoint).field("endpoint_total", events[c.endpoint].total);
+      if (opts.replace_rule) {
+        const auto& r=c.replacement;
+        j.key("replacement").object().field("rank",opts.replace_rule)
+          .field("alternatives",r.alternatives).field("contracted_changes",r.contracted_changes)
+          .field("contracted_change",r.contracted_change).field("leaves",r.leaves)
+          .field("cover_hash",r.cover_hash).field("original_arity",r.original_arity)
+          .field("donor_arity",r.donor_arity).field("original_contracted",r.original_contracted)
+          .field("donor_contracted",r.donor_contracted).end();
+      }
       const auto trace=[&](const char* name, const comparison::path& run) {
         j.key(name).object().field("complete", run.complete).field("calls", run.calls).field("work", run.work);
         if (run.first) j.field("start", run.start).field("first", run.first)

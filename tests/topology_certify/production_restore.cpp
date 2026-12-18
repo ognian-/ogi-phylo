@@ -18,6 +18,50 @@ void check(bool value, const char* text, int line) {
 }
 #define CHECK(x) check(bool(x), #x, __LINE__)
 
+void fractions() {
+  // Charge 20 to intake first. Only the 101 unspent units may be shared.
+  struct sample { uint64_t percent, expected; };
+  constexpr sample cases[]{{0, 33}, {1, 1}, {33, 33}, {50, 50}, {99, 99}, {100, 101}};
+  for (const auto& test : cases) {
+    topology_bound_meter parent{121, 20};
+    campaign_report report{};
+    error err{};
+    restore_budget budget{};
+    CHECK(budget.start(test.percent, parent, report, err));
+    CHECK(report.restore_percent == test.percent && report.restore_remaining == 101 &&
+          report.restore_limit == test.expected && budget.meter.limit == test.expected);
+    CHECK(budget.meter.take(test.expected - 1));
+    CHECK(!budget.meter.take(2));
+    CHECK(budget.settle(parent, report));
+    CHECK(report.restore_limited && report.restore_work == test.expected - 1);
+    CHECK(parent.used == 20 + report.restore_work && parent.take(101 - report.restore_work));
+    CHECK(!parent.take());
+  }
+  // The legacy fraction remains exact, including at the largest limits.
+  for (uint64_t percent = 0; percent <= 100; ++percent) {
+    topology_bound_meter parent{UINT64_MAX, 5};
+    const uint64_t left = parent.limit - parent.used;
+    campaign_report report{};
+    error err{};
+    restore_budget budget{};
+    CHECK(budget.start(percent, parent, report, err));
+    const auto expected = percent ? (left / 100) * percent + (left % 100) * percent / 100 : left / 3;
+    CHECK(budget.meter.limit == expected && budget.meter.take(expected));
+    CHECK(budget.settle(parent, report) && parent.used == expected + 5);
+    CHECK(!report.restore_limited && report.restore_work == expected);
+  }
+  {
+    topology_bound_meter parent{12, 12};
+    campaign_report report{};
+    error err{};
+    restore_budget budget{};
+    CHECK(!budget.start(101, parent, report, err) && err.code == errc::malformed);
+    err = {};
+    CHECK(budget.start(100, parent, report, err) && !budget.meter.take());
+    CHECK(budget.settle(parent, report) && parent.used == 12 && !report.restore_work && report.restore_limited);
+  }
+}
+
 struct fixture {
   memory_budget memory{1 << 24};
   discovery_state state{memory};
@@ -160,6 +204,7 @@ void reduced_basis() {
 } // namespace
 
 int main() {
+  fractions();
   policies();
   dormant_improvement();
   reduced_basis();

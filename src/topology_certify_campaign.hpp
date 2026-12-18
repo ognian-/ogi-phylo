@@ -31,7 +31,7 @@ constexpr const char* restore_name(restore_policy p) noexcept {
 
 struct campaign_options {
   bool paid_projections{}, stagger_widths{}, release{};
-  uint64_t operand_reserve{}, mutation_cursor{UINT64_MAX}, mutation_period{};
+  uint64_t operand_reserve{}, mutation_cursor{UINT64_MAX}, mutation_period{}, bundle_slots{};
   uint8_t depth_sweeps{};
   bool portfolios{}, operands{}, strong{};
   bool fixed_bank{}, compare_splits{}, compare_repairs{}, cumulative_trials{}, root_only{}, resolve_children{};
@@ -49,6 +49,8 @@ struct campaign_options {
   bool profile_basis{}, reuse_basis{}, reuse_growth{};
   probe_policy probe{};
   restore_policy restore{restore_policy::full};
+  // Zero preserves the exact legacy one-third share.
+  uint64_t restore_percent{};
   uint64_t pilot_rounds{}, branch_scale{1};
   composition_policy composition{composition_policy::off};
   // Legacy transfer joins the first round. Zero requests adaptive batches.
@@ -92,6 +94,8 @@ struct campaign_report {
   bool early_attempted{}, early_limited{}, early_proved{};
   uint64_t branch_pivots{}, replayed_leaf_work{};
   uint64_t second_round_work{}, second_round_lower{};
+  uint64_t restore_percent{}, restore_remaining{}, restore_limit{}, restore_work{}, restore_ns{};
+  bool restore_limited{};
   uint64_t restore_bank{}, restore_active{}, restore_selection{}, restore_keys{}, restore_restarted{}, restore_fit_work{};
   uint64_t early_pass{}, early_target{}, early_work{}, early_ns{}, early_nodes{}, early_rows{}, early_repairs{};
   uint64_t early_violations{}, early_added{}, early_point_work{}, early_point_ns{}, early_gain_work{}, early_gain_ns{}, early_gain_lower{};

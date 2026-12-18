@@ -202,6 +202,13 @@ struct worker_job {
   bool done{},checked{},invalid_receipt{},donor{};
   bool lead{},founders{};
   uint64_t patience{},pulse_limit{1000};
+  // Width halves on resource failure, at most 64 -> 32 -> 16 -> 8 -> 4.
+  // Keep failed work separate from the trajectory actually published.
+  static_assert(spr_checkpoint_max_workers<=64);
+  struct retry {
+    uint64_t width, wall, pairs, moves, passes, pulses;
+  } retries[4]{};
+  unsigned retry_count{};
   error problem{};
   radius_spr_optimizer_report report{};
   memory_budget profile_memory{16*mib};
@@ -267,6 +274,7 @@ struct worker_job {
 
   void search() noexcept {
     auto scan_budget=scan_ns;
+    auto start=started_ns;
     for(;;){
       search_attempt(scan_budget);
       if(width<=4||checked||invalid_receipt||problem.code!=errc::resource_limit||
@@ -275,6 +283,10 @@ struct worker_job {
       if(scan_budget<second)return;
       // The founder and seed stay fixed. Retry a resource-limited worker
       // with fewer scorers inside the original scan window.
+      const auto now=clock_ns();
+      retries[retry_count++]={width,now-start,report.pairs_considered,
+          report.strict_improvements,report.full_passes,report.neutral_pulses_completed};
+      start=now;
       width=uint32_t(larger(4,width/2));
       problem={};report={};
     }
@@ -574,7 +586,21 @@ class spr_controller {
             .field("neutral_stagnation",job.patience).field("stalled",stalled)
             .field("neutral_escapes",native.neutral_escapes).field("neutral_commits",native.neutral_commits)
             .field("pairs_considered",native.pairs_considered).field("strict_gains",native.strict_improvements);
-          json.field("problem",unsigned(job.problem.code)).field("wall_ns",job.done_ns-job.started_ns).end();
+          auto last=job.done_ns-job.started_ns;
+          json.field("lease_ns",job.deadline_ns-job.started_ns).field("width_retries",job.retry_count);
+          if(job.retry_count){
+            json.key("retry_attempts").array();
+            for(unsigned k=0;k<job.retry_count;++k){
+              const auto& r=job.retries[k];
+              last-=r.wall;
+              json.object().field("width",r.width).field("wall_ns",r.wall)
+                  .field("pairs_considered",r.pairs).field("strict_gains",r.moves)
+                  .field("full_passes",r.passes).field("drift_completed",r.pulses).end();
+            }
+            json.end();
+          }
+          json.field("final_attempt_ns",last).field("problem",unsigned(job.problem.code))
+              .field("wall_ns",job.done_ns-job.started_ns).end();
           if(!json.finish_line(false)&&result)
             result=fail(err,errc::io,i,"write plateau SPR worker ledger failed");
         }
@@ -637,7 +663,8 @@ class spr_controller {
     const auto fraction=options_.deep||(options_.leader_path&&available>=90*second)?84u:60u;
     // With a bounded drift schedule, return unused time to the owner as
     // soon as the last follow-up descent is checked, even on a fast host.
-    const auto lead=(options_.leader_pulses||(options_.founders&&options_.deep))?available/100*fraction:
+    const auto lead=options_.leader_seconds ? smaller(available,options_.leader_seconds*second) :
+        (options_.leader_pulses||(options_.founders&&options_.deep))?available/100*fraction:
         smaller((options_.deep?728u:428u)*second,available/100*fraction);
     if(lead>=4*second){
       worker_job jobs[max_lanes];
@@ -661,7 +688,9 @@ class spr_controller {
     const auto shared_radius=options_.deep?lanes_[0].radius:first_radius;
     uint64_t confirmed_generation=__UINT64_MAX__;
     while(!options_.cancellation.stop_requested()&&advance(options_.deadline_ns,err)){
-      if(options_.scout_waves&&report_.waves>=options_.scout_waves){report_.reason="spr_wave_limit";break;}
+      if((options_.leader_pulses||options_.scout_waves)&&report_.waves>=options_.scout_waves){
+        report_.reason="spr_wave_limit";break;
+      }
       const auto reserve=margin(lane_count_);
       const auto lease=options_.scout_waves ? lease_available(reserve)/(options_.scout_waves-report_.waves) :
           smaller((options_.deep?150u:60u)*second,lease_available(reserve));

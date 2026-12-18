@@ -202,6 +202,7 @@ struct search {
   buffer<uint64_t> upgrades{memory, true};
   buffer<uint64_t> potential{memory, true};
   buffer<uint8_t> prior_branch{memory, true};
+  buffer<uint64_t> bundle_retained{memory, true};
   size_t kept_primitives{};
   uint64_t start_pass{}, stale_start{};
   bool broad{}, structural{}, prior_growth{};
@@ -927,9 +928,9 @@ struct search {
   bool restore(const claim& old, hybrid_bank& bank) noexcept {
     auto& run = *job.automatic;
     if (!run.prior_state || run.options.restore == restore_policy::proof) return true;
-    topology_bound_meter meter{(work.limit - work.used) / 3};
-    meter.deadline_ns = work.deadline_ns;
-    meter.cancellation = work.cancellation;
+    restore_budget budget{};
+    if (!budget.start(run.options.restore_percent, work, run.details, err)) return false;
+    auto& meter = budget.meter;
     error local{};
     discovery_state state{memory};
     // A partial restart must never copy the discarded hints into a new
@@ -940,8 +941,7 @@ struct search {
                                    mode == restore_policy::full ? run.next_state : nullptr) &&
                     select_restore(state, mode, run.details, memory, meter, local);
     run.state_work += meter.used;
-    work.used += meter.used;
-    if (!work.take(0)) return false;
+    if (!budget.settle(work, run.details)) return false;
     if (!ok || state.progress.pass > UINT32_MAX || state.progress.growth_scans > UINT32_MAX ||
         state.progress.exchange_scans > UINT32_MAX) {
       run.skipped_state = true;
@@ -998,7 +998,8 @@ struct search {
     const auto ok = separate_complements(input, weights, opt, points, rows, pass,
                                          points.full && points.viable ? 256 : 96, report,
                                          memory, meter, local, run.options.operands,
-                                         run.options.operands ? &run.details.widths : nullptr);
+                                         run.options.operands ? &run.details.widths : nullptr,
+                                         run.options.bundle_slots ? &bundle_retained : nullptr);
     work.used += meter.used;
     run.pair_probes += report.pairs;
     run.triple_probes += report.triples;
@@ -2366,6 +2367,7 @@ struct search {
     run.saved_lower = old.lower;
     run.details.widths.staggered = run.options.stagger_widths;
     run.details.widths.reserve = run.options.operand_reserve;
+    run.details.widths.bundle_slots = run.options.bundle_slots;
     run.details.widths.cursor = run.options.mutation_cursor;
     run.details.widths.period = run.options.mutation_period;
     // Version 5 needs a checked nonempty structural partition. Narrow or

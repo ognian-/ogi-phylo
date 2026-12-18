@@ -100,6 +100,11 @@ Specifying a TBR budget, supplying donors or requesting `--refine`
 keeps the standard optimizer. Panels above 4,096 named leaves retain
 the projected proof path.
 
+On a large founder the controller can extend the SPR window once
+the remaining time can cover at least 420 seconds of direct repair
+and family comparison. The actual lease is limited by the time left
+after input and by the overall optimization deadline.
+
 Given sufficient time and work on smaller panels, up to sixteen calls
 share the proof and replay budgets. A wide interval favors deeper
 incidence exploration. Nearer the upper bound the controller can
@@ -115,6 +120,29 @@ budget. `RUN.json` records the stages and the selected index. The
 winning directory becomes `certificate/`. Earlier verified
 `step-N/` directories are optional checkpoints. They can be removed
 after the final solution has been verified.
+
+For a wide gap on a tree with 128 to 1,024 leaves, a cold frontier
+solve can compare the early and challenger partitions on the same
+optimized witness. Both trials share the solve budget. Inspect
+`early_floor`, `challenger_floor`, `screen_work`, `screen_verify`
+and `screen_ns` in `RUN.json`. The chosen search starts afresh on
+the witness. A challenger with a gap between roughly 5% and 10%
+can reprice the validated rows once without the old active set.
+After a wide interval stalls, the controller can switch to ordinary
+portfolio pricing and then use four-sweep refits while the fractional
+packing or verified lower bound advances.
+
+The `winner` index identifies the selected campaign proof.
+`checkpoint` identifies the last bank accepted for continuation.
+If the two differ, find the latter in `step-N/`. When they agree,
+use `certificate/`. Each stage records its `parent`, whether the bank
+was `restored` or `saved`, and whether a load hit its work limit
+(`restore_limited`). A repeated checkpoint can end a search without
+replacing a useful earlier bank. `repeated_from` identifies a matching
+earlier stage when available. Missing indices are JSON null. A match
+to the input bank can set `repeated` with no earlier stage.
+The controller uses the stored digest only for detecting repeats.
+Reusing a checkpoint still requires reconstructing its contents.
 
 To extend a certificate produced on a literal tree, use a fresh output.
 The original observations and fixed reference must match.
@@ -163,6 +191,14 @@ and any `evidence/` together.
   history or near-slack priority. `--mutation-cursor N` continues a
   width schedule from an explicit offset. `--mutation-period N`
   sets its period.
+- With `certify --operands`, use `--bundle-slots N` (1 to 4,096)
+  to prioritize interacting pairs and triples for new projections.
+  The limit counts distinct supports per round. Supports needed by
+  current payments take priority. If those alone exceed the cap, the
+  search keeps ordinary ranking for that round. The underlying bank
+  remains intact. Inspect `discovery.widths.bundle_peak`,
+  `bundle_overfull` and `bundle_work`. This option excludes
+  `--operand-reserve` and `--paid-projections`.
 - `certify --resume CERT --compare-admission --out NEW` compares four
   compact repair policies with a cumulative trial cap and rechecked
   prefixes. For a single `--fixed-bank` run, `--admission` accepts
@@ -222,6 +258,29 @@ seconds, up to 900 seconds for SPR, 16,384 MiB and zero TBR passes.
 Use `--seconds`, `--plateau-spr-seconds`, `--memory-mib` and
 `--tbr-passes` to change them. This path excludes `--refine` and
 `--donor`.
+
+To control the initial descent, `--leader-seconds N` requests at least
+four seconds and must fit inside the requested SPR window and below the
+overall limit. The granted time can be shorter. `--leader-pulses N`
+allows 1 to 1,000 neutral pulses and `--scout-waves N` allows 0 to 8
+follow-up waves. Zero skips the scouts. Setting any of these options
+enables the bounded schedule with defaults of 16 pulses and two waves
+for omitted counts. The worker ledger records the lease and the cost
+of each retry at a smaller width.
+
+To test a specific child partition from a second literal tree, use
+
+~~~sh
+build/larch3 optimize --refine --founder-arm horizon --source leader.pb \
+    --donor scout.pb --replace-rule 1 --founder-horizon 3 --out replacement
+~~~
+
+`--replace-rule N` selects a one-based rank among the differing partitions
+of shared leaf sets. Differences surviving zero-change contraction come
+first, then smaller leaf sets. This comparison requires one donor.
+Only the selected shared partition switches to the donor. Direct repair
+remains eligible to win. Inspect `family.replacement` for the chosen
+partition and compare the two paths at the same completed horizon.
 
 To compare parent selection on an identical checked tree, run each arm
 with its own output directory.
@@ -392,6 +451,16 @@ Check `discovery.restored` to see whether a checkpoint was used.
 The `restore_keys` count reports available binding columns. A nonzero
 `restore_restarted` means the first fit installed that basis. The
 solver can reuse a checked packing even without a usable basis.
+For a single checkpoint restart, `--restore-percent N` allows 1 to 100
+percent of remaining discovery work for loading and selecting state.
+The default is one third, represented by zero in the report. This
+option excludes proof-only restarts and restart races. A failed
+load charges actual work. Unspent work returns to discovery.
+`restore_remaining`, `restore_limit`, `restore_work` and `restore_ns`
+describe the load. The subsequent fit has its own `restore_fit_work`.
+These counters overlap total work. The frontier controller can use
+half the remaining discovery work on a promoted bank and retry once
+with a three-quarter share after a work-limited load.
 Add `--pilot-rounds N` (1 to 64) to stop after at most N ordinary
 rounds without a final integer search. Pilot runs can finish earlier
 if the search stalls, closes the gap or runs short of resources.

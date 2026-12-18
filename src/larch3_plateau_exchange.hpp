@@ -13,12 +13,22 @@ struct exchange_limits {
   uint64_t max_products{1'000'000}, max_rows{1'000'000}, max_width{4096};
   ogi::stop_token cancellation{};
   root_detail::novelty_bank* novelty{};
+  // Two TREEs only. Force this one-based shared partition alternative on
+  // the first tree, retaining its choices at every other shared cover.
+  uint64_t replace_rule{};
+};
+
+struct replacement_report {
+  uint64_t alternatives{}, contracted_changes{}, leaves{}, cover_hash{};
+  uint64_t original_arity{}, donor_arity{}, original_contracted{}, donor_contracted{};
+  bool contracted_change{};
 };
 
 struct exchange_result {
   const char* stop{"unresolved"};
   bool verified{};
   uint64_t total{}, ua{}, work{}, products{}, rows{}, width{}, peak_bytes{};
+  replacement_report replacement{};
 };
 
 // First input is a literal TREE providing the observed leaf identities.

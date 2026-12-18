@@ -55,7 +55,7 @@ struct certificate_result {
   topology_receipt_verification verified{};
   uint64_t certify_work{}, peak_bytes{};
   char source_sha256[65]{}, proof_sha256[65]{}, witness_sha256[65]{}, plan_sha256[65]{};
-  uint64_t improvement_work{}, verify_work{}, elapsed_ns{};
+  uint64_t improvement_work{}, verify_work{}, elapsed_ns{}, replay_ns{};
   uint64_t starter_limit{}, starter_time_ns{}, starter_lower{}, starter_blocks{}, starter_structure{};
   topology_starter starter{topology_starter::automatic};
   bool improved{};

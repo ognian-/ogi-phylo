@@ -82,6 +82,24 @@ foreach(key source_sha256 observations_sha256 proof_sha256 proof_version lower_b
   endif()
 endforeach()
 
+# A long but valid output path leaves room for proof files while the
+# optional discovery snapshot's temporary name exceeds the path limit.
+# Stage 1 must extend stage 0's improved receipt even without a bank.
+string(REPEAT "./" 2028 padding)
+invoke(proof_only 3 solve --profile frontier --source source.pb --resume base
+       --seconds 120 --work 24000000000 --verify-work 500000000 --out "${padding}out")
+invoke(proof_check 0 verify --solution out)
+file(READ "${run}/out/RUN.json" path_log)
+string(JSON bank_type TYPE "${path_log}" checkpoint)
+string(JSON first_lower GET "${path_log}" campaign 0 lower)
+string(JSON next_parent GET "${path_log}" campaign 1 parent)
+string(JSON last_lower GET "${proof_check}" lower_bound)
+if(NOT bank_type STREQUAL "NULL" OR NOT first_lower GREATER before OR
+   NOT next_parent STREQUAL "0" OR last_lower LESS first_lower OR
+   NOT proof_check STREQUAL proof_only)
+  message(FATAL_ERROR "Proof-only continuation lost its parent or its improved lower bound")
+endif()
+
 # Resume a generated bank with a separate replay allowance.
 invoke(resumed 3 certify --resume full --out resumed --work 300000000 --seconds 25)
 invoke(rechecked 0 verify --certificate resumed)

@@ -20,7 +20,7 @@ struct plateau_spr_options {
   const char* const* donor_paths{};
   const char* leader_path{}; // Enables progress-sensitive leader and scout scheduling.
   bool founders{}; // Retain distinct neutral clades as independent repair parents.
-  uint64_t leader_pulses{}, scout_waves{};
+  uint64_t leader_pulses{}, scout_waves{}, leader_seconds{};
 };
 
 struct plateau_spr_report {

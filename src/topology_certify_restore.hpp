@@ -5,6 +5,37 @@
 
 namespace matsen::larch3::topology_receipt_detail {
 
+// A load can run out of work and still leave a usable cold search. Isolate
+// its stop reason, but debit the parent even on rejection or cancellation.
+struct restore_budget {
+  topology_bound_meter meter{};
+  uint64_t started{};
+
+  bool start(uint64_t percent, topology_bound_meter& work, campaign_report& report, error& err) noexcept {
+    if (percent > 100)
+      return fail(err, errc::malformed, 0, "invalid discovery restore percentage");
+    if (!work.take(0)) return false;
+    const uint64_t left = work.limit - work.used;
+    meter.limit = percent ? uint64_t(__uint128_t{left} * percent / 100) : left / 3;
+    meter.deadline_ns = work.deadline_ns;
+    meter.cancellation = work.cancellation;
+    report.restore_percent = percent;
+    report.restore_remaining = left;
+    report.restore_limit = meter.limit;
+    started = clock_ns();
+    return true;
+  }
+
+  bool settle(topology_bound_meter& work, campaign_report& report) const noexcept {
+    const auto now = clock_ns();
+    report.restore_ns = started && now >= started ? now - started : 0;
+    report.restore_work = meter.used;
+    report.restore_limited = meter.stop == topology_bound_stop::work_limit;
+    work.used += meter.used;
+    return work.take(0);
+  }
+};
+
 // Called only after replay of the entire checkpoint against the verified
 // proof. Keep ordinals stable even for rows absent from the first simplex.
 // Proof-only runs bypass the loader altogether.

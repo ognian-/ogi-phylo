@@ -1,5 +1,6 @@
 #include "larch3_solve_cli.hpp"
 
+#include "larch3_certificate_refit.hpp"
 #include "larch3_joint_profile.hpp"
 #include "larch3_production_optimize.hpp"
 #include "larch3_solve_guidance.hpp"
@@ -8,6 +9,7 @@
 #include <ogi/c_string_build.hpp>
 #include <ogi/io/file_path.hpp>
 #include <ogi/io/json_writer.hpp>
+#include <ogi/io/owned_readonly_file.hpp>
 #include <ogi/io/prepared_output.hpp>
 #include <ogi/io/read_fd.hpp>
 #include <ogi/parse_decimal_u64.hpp>
@@ -173,7 +175,7 @@ bool match(const ogi::sha256_digest& hash, string_view pin) noexcept {
 // The reproducible interval is kept separate from machine-specific timing.
 // A verifier reconstructs the entire small JSON record from the checked files.
 struct record {
-  char data[16384]{};
+  char data[24576]{};
   size_t size{};
   io::byte_sink sink() noexcept {
     return {this, [](void* context, string_view text) noexcept {
@@ -221,9 +223,16 @@ struct solution {
   const char* retained{};
   uint64_t retained_total{}, intake_ns{}, search_total{};
   bool horizon{}, large_tree{}, resume_bank{}, retained_prior{};
+  uint64_t leaves{}, screen_work{}, screen_verify{}, screen_ns{}, screen_low[2]{};
+  int checkpoint{-1};
   struct attempt {
     const char* policy{};
     uint64_t lower{}, producer{}, verify{}, cap{}, pack_n{}, pack_d{}, rows{};
+    uint64_t load_ns{}, replay_ns{}, elapsed_ns{}, end_ns{}, startup_work{}, restore_work{};
+    int parent{-1}, repeated_from{-1};
+    unsigned refit_rounds{};
+    bool repeated{}, productive{}, restore_limited{};
+    ogi::sha256_digest key{};
     bool frontier_stop{};
     bool restored{}, saved{}, limited{};
   };
@@ -335,6 +344,7 @@ struct solution {
           (extra && !identity(input, first)))
         return false;
       intake_ns = clock_ns() - began;
+      leaves = input.leaves;
       // The projection-first producer for large panels emits a shell
       // certificate. Hybrid repacking cannot extend that proof format.
       projection_first = input.leaves > 4096;
@@ -472,6 +482,56 @@ struct solution {
     return t - smaller(t / 2, margin);
   }
 
+  // The discovery writer terminates each state with the SHA-256 of
+  // its payload. Use it only to detect cycles. A restore still validates
+  // the complete payload and every receipt is replayed independently.
+  bool state_key(const char* root, ogi::sha256_digest& key) noexcept {
+    path file{};
+    io::owned_readonly_file fd;
+    io::readonly_file_status s{};
+    constexpr auto count = sizeof(key.bytes);
+    if (!profile.take(count) || !join(file, root, "discovery.bin", err) ||
+        fd.open_readonly(file, true) || fd.inspect(s) || !s.regular || s.negative_size ||
+        s.bytes < count || s.bytes > 64 * mib || fd.map_readonly(s.bytes))
+      return false;
+    __builtin_memcpy(key.bytes, fd.view().data + (s.bytes - count), count);
+    return !fd.finish();
+  }
+
+  // Compare sealed structural floors on exactly the optimized literal.
+  // The pilot on the original founder is not a comparable partition.
+  bool screen(topology_starter& selected) noexcept {
+    const auto began = clock_ns();
+    for (unsigned j = 0; j < 2; ++j) {
+      path out{};
+      if (!join(out, opt.optimizer.base.out, j ? "challenger" : "early", err)) return false;
+      auto q = opt.proof;
+      q.source = witness;
+      q.out = out;
+      q.improve = false;
+      q.work = 6'100'000'000;
+      q.starter_work = 6'000'000'000;
+      q.seconds = smaller(proof_time() / 6, 90);
+      q.verify_work = smaller((opt.proof.verify_work - verify_spent) / 8, 2'000'000'000);
+      q.starter = j ? topology_starter::challenger : topology_starter::early;
+      certificate_result candidate{};
+      if (!certify_directory(q, candidate, err)) {
+        if (err.code != errc::resource_limit) return false;
+        err = {};
+        screen_work += q.work;
+        screen_verify += q.verify_work;
+      } else {
+        screen_work += candidate.certify_work;
+        screen_verify += candidate.verify_work;
+        if (candidate.verified.lower_available && candidate.starter_blocks)
+          screen_low[j] = candidate.verified.lower_bound;
+      }
+    }
+    screen_ns = clock_ns() - began;
+    if (screen_low[1] > screen_low[0]) selected = topology_starter::challenger;
+    return charge(screen_work, screen_verify);
+  }
+
   // Every checkpoint is a complete, independently verified certificate.
   // Search history is advice only. A resumed solve must recheck the original
   // source, witness and receipt even if no state could be recovered.
@@ -481,14 +541,26 @@ struct solution {
 
     path paths[max_steps]{};
     const char* parent = opt.resume ? evidence : nullptr;
+    // A checked receipt can advance even when no discovery state fits.
+    // Track its lineage independently of the optional bank.
+    int parent_stage = -1;
     auto remaining = opt.proof.work - proof_spent;
     if (projection_first || closed_early || proof_time() < 12 || remaining < 500'000'000 ||
         opt.proof.verify_work - verify_spent < 100'000'000)
       return prove();
+    topology_starter selected = topology_starter::automatic;
+    const bool wide_probe = !first.verified.lower_available ||
+        (search_total && first.verified.lower_bound + search_total / 20 + 1 < search_total);
+    if (!opt.resume && wide_probe && leaves >= 128 && leaves <= 1024 &&
+        remaining >= 100 * billion && proof_time() >= 180 &&
+        opt.proof.verify_work - verify_spent >= 4 * billion && !screen(selected)) return false;
     bool viable{}, bank = resume_bank;
     unsigned flat{}, quiet{}, growth_calls{};
-    bool compressed{};
-    uint64_t cursor{};
+    bool compressed{}, switched{}, retry_restore{};
+    unsigned fit_rounds{};
+    ogi::sha256_digest prior_key{};
+    const bool tracked_prior = resume_bank && state_key(evidence, prior_key);
+    uint64_t bundle_cursor{};
     for (unsigned i = 0; i < max_steps; ++i) {
       const auto time = proof_time();
       const auto checks = opt.proof.verify_work - verify_spent;
@@ -509,7 +581,7 @@ struct solution {
       if (parent && !restart) q.resume = parent;
       else q.source = witness;
       const bool opening = !parent;
-      const auto& prior = i ? last : first;
+      const auto& prior = parent_stage >= 0 ? last : first;
       const auto& v = prior.verified;
       // Only a checked upper bound is useful for deciding which side of
       // the interval needs work. The probe may still name the original
@@ -529,14 +601,17 @@ struct solution {
       q.work = remaining;
       auto& c = q.campaign;
       auto& a = steps[attempts++];
+      a.parent = restart ? -1 : parent_stage;
       a.policy = restart ? "reopen" : parent ? "restore" : "opening";
       if (restart) q.starter_seconds = time / 2;
       if (deep && opening) {
+        q.starter = selected;
         const bool compact = narrow && !intermediate && prior.starter_blocks && prior.starter_blocks <= 64;
         q.work = smaller(remaining / 2, (compact ? 64 : narrow ? 12 : 40) * billion);
         q.starter_work = narrow ? 2'400'000'000ULL : smaller(q.work / 2, 19'200'000'000ULL);
         q.starter_seconds = q.seconds / 2;
         q.branch_percent = 0;
+        if (selected == topology_starter::challenger) a.policy = "challenger";
         if (intermediate) {
           c.probe = td::probe_policy::harvest;
           a.policy = "harvest";
@@ -545,7 +620,28 @@ struct solution {
       if (bank) {
         q.branch_percent = 0;
         if (deep) q.work = smaller(remaining, 120 * billion);
-        if (!narrow) {
+        if (deep && i == 1 && selected == topology_starter::challenger &&
+            known && !narrow && gap <= ub / 10) {
+          // Reprice an intermediate-gap challenger once without its
+          // active set. Preserve the full bank on wider, growing paths.
+          c.restore = td::restore_policy::rows;
+          c.portfolios = true;
+          c.depth_sweeps = 2;
+          c.pilot_rounds = 1;
+          q.work = 24 * billion;
+          a.policy = "rows-depth";
+        } else if (!narrow && fit_rounds && remaining >= 15 * billion && time >= 25) {
+          // A warm price scan can be much cheaper than the first one.
+          // Leave room for complete four-sweep batches on a thin tail.
+          a.refit_rounds = fit_rounds == 3 && remaining < 26 * billion ? 2 : fit_rounds;
+          q.work = smaller(remaining, (fit_rounds == 1 ? 48 : 32) * billion);
+          a.policy = "full-refit";
+        } else if (!narrow && !switched && flat && remaining >= 24 * billion) {
+          switched = true;
+          c.portfolios = true;
+          q.work = smaller(remaining, 125 * billion);
+          a.policy = "portfolios";
+        } else if (!narrow) {
           c.portfolios = true;
           c.depth_sweeps = flat ? 4 : 2;
           c.release = flat && quiet;
@@ -557,12 +653,15 @@ struct solution {
           c.pilot_rounds = 16;
           if (deep) q.work = smaller(remaining, 48 * billion);
           a.policy = "grow-paid";
-          if (growth_calls >= 3 && quiet >= 2) {
-            // Reserve a few parents which participated in interactions
-            // without appearing in the latest payment slate.
-            c.operand_reserve = 2;
-            c.mutation_cursor = cursor;
-            a.policy = "reserve";
+          c.restore_percent = retry_restore ? 75 : 50;
+          if (growth_calls >= 3 && flat >= 2) {
+            // A fractional gain can still leave the same integer bound
+            // twice. Try complementary supports while growth is productive.
+            // Start the bundle schedule at its default width, independent
+            // of the number of earlier ordinary passes.
+            c.bundle_slots = 384;
+            if (bundle_cursor) c.mutation_cursor = bundle_cursor;
+            a.policy = "bundles";
           }
           ++growth_calls;
         } else if (intermediate && (i == 1 || !flat) && !opt.resume && !growth_calls) {
@@ -608,7 +707,13 @@ struct solution {
       }
       a.cap = q.work;
       certificate_result next{};
-      if (!certify_directory(q, next, err)) {
+      const auto began = clock_ns();
+      const bool ok = a.refit_rounds ? frontier_refit(q, a.refit_rounds, next, err)
+                                     : certify_directory(q, next, err);
+      const auto end = clock_ns();
+      a.elapsed_ns = end - began;
+      a.end_ns = end - start;
+      if (!ok) {
         if (err.code != errc::resource_limit) return false;
         // A failed call does not expose a trustworthy partial work counter.
         a.producer = q.work;
@@ -616,6 +721,7 @@ struct solution {
         a.limited = true;
         if (!charge(q.work, q.verify_work)) return false;
         err = {};
+        if (opt.resume && parent_stage < 0) return retain_prior();
         if (i) break;
         // No partial result is promoted. Retry a cheaper terminal producer
         // only if the failed opening left room for another verified proof.
@@ -626,7 +732,12 @@ struct solution {
       a.pack_n = next.discovery.pack_n;
       a.pack_d = next.discovery.pack_d;
       a.rows = next.discovery.state_rows;
-      if (c.stagger_widths) cursor += next.discovery.passes;
+      const auto& stats = next.discovery.details;
+      a.restore_limited = stats.restore_limited;
+      a.restore_work = stats.restore_work;
+      a.startup_work = stats.startup_work;
+      a.load_ns = stats.restore_ns;
+      a.replay_ns = next.replay_ns;
       a.saved = next.discovery.checkpointed;
       a.restored = next.discovery.restored;
       a.limited = next.discovery.limited;
@@ -638,6 +749,17 @@ struct solution {
         return fail(err, errc::invalid_graph, i, "continuation changed the source, parent proof or bound");
       a.lower = next.verified.lower_bound;
       if (restart && a.lower < v.lower_bound) break;
+      if (a.saved) {
+        if (!state_key(paths[i], a.key))
+          return fail(err, errc::io, i, "cannot identify new campaign checkpoint");
+        if (tracked_prior && td::same_digest(prior_key, a.key)) a.repeated = true;
+        for (unsigned j = 0; j < i; ++j)
+          if (steps[j].saved && td::same_digest(steps[j].key, a.key)) {
+            a.repeated = true;
+            a.repeated_from = int(j);
+            break;
+          }
+      }
       flat = parent && a.lower == v.lower_bound ? flat + 1 : 0;
       // Do not mistake a rising fractional packing for a stalled search
       // simply because rounding kept the integer certificate unchanged.
@@ -649,14 +771,34 @@ struct solution {
                           now - before > wide(d.pack_d) * a.pack_d / 100;
       quiet = flat && !moving ? quiet + 1 : 0;
       a.frontier_stop = quiet != 0;
-      // On equal bounds retain the last useful checkpoint if a short
-      // continuation ran out of resources before saving its own state.
-      if (bank && !a.saved && flat) {
-        if (i) break;
-        if (opt.resume) return retain_prior();
+      // The best proof and a productive bank need not belong to the
+      // same call. Keep the previous bank after a failed restore or a
+      // cycle. At most one larger load lease can retry that parent.
+      if (bank && (!a.saved || a.repeated || (!a.restored && a.restore_limited))) {
+        if (!flat) {
+          winner = i;
+          last = next;
+          break;
+        }
+        if (a.restore_limited && compressed && !retry_restore && deep) {
+          retry_restore = true;
+          continue;
+        }
+        if (opt.resume && parent_stage < 0) return retain_prior();
+        break;
+      }
+      retry_restore = false;
+      if (c.bundle_slots) bundle_cursor += next.discovery.passes;
+      fit_rounds = 0;
+      if (a.saved && (moving || (parent && !flat)) && !narrow) {
+        if (string_view{a.policy} == "portfolios") fit_rounds = 1;
+        if (a.refit_rounds) fit_rounds = 3;
       }
       parent = paths[i];
+      parent_stage = int(i);
       bank = a.saved;
+      a.productive = bank;
+      if (bank) checkpoint = int(i);
       viable = next.discovery.survivors > 0;
       winner = i;
       last = next;
@@ -787,15 +929,34 @@ struct solution {
         .field("profile_work", profile.used)
         .field("intake_ns", intake_ns);
     if (opt.frontier) {
+      // The writer accepts unsigned numbers. A missing stage is distinct
+      // from stage zero, including when a prior came from another run.
+      const auto stage_index = [&](string_view key, int index) noexcept {
+        j.key(key);
+        if (index < 0) j.null();
+        else j.number(unsigned(index));
+      };
       j.field("proof_stages", attempts).field("retained_prior", retained_prior)
-          .field("winner", winner).key("campaign").array();
+          .field("screen_work", screen_work).field("screen_verify", screen_verify)
+          .field("screen_ns", screen_ns).field("early_floor", screen_low[0])
+          .field("challenger_floor", screen_low[1]);
+      stage_index("checkpoint", checkpoint);
+      j.field("winner", winner).key("campaign").array();
       for (unsigned i = 0; i < attempts; ++i) {
         const auto& a = steps[i];
         j.object().field("stage", i).field("policy", a.policy).field("lower", a.lower)
             .field("work", a.producer).field("verify_work", a.verify).field("cap", a.cap)
             .field("pack_n", a.pack_n).field("pack_d", a.pack_d).field("rows", a.rows)
-            .field("stalled", a.frontier_stop)
-            .field("restored", a.restored).field("saved", a.saved).field("limited", a.limited).end();
+            .field("stalled", a.frontier_stop);
+        stage_index("parent", a.parent);
+        j.field("refit_rounds", a.refit_rounds)
+            .field("restore_work", a.restore_work).field("startup_work", a.startup_work)
+            .field("load_ns", a.load_ns).field("replay_ns", a.replay_ns)
+            .field("elapsed_ns", a.elapsed_ns).field("end_ns", a.end_ns)
+            .field("restore_limited", a.restore_limited).field("productive", a.productive)
+            .field("repeated", a.repeated);
+        stage_index("repeated_from", a.repeated_from);
+        j.field("restored", a.restored).field("saved", a.saved).field("limited", a.limited).end();
       }
       j.end();
     }

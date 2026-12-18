@@ -297,6 +297,9 @@ bool unite(const hybrid_bank& a, const hybrid_bank& b, hybrid_bank& dst, topolog
 }
 
 struct report {
+  // Only the single-bank campaign needs the identity of the actual
+  // bytes opened here. Never infer it from a parent's RESULT.json.
+  certificate_result* campaign{};
   completion_stats fit{};
   history_report history{}, parent_history{};
   rotation_report rotation{};
@@ -1034,6 +1037,20 @@ bool price(const options& q, const transaction& tx, report& r, memory_budget& me
     base = stage.pathname;
     r.acquisition_work = work.used;
   } else if (!a.read(base, q.bank, q.fast, memory, work, err)) return false;
+  if (r.campaign) {
+    auto& d = r.campaign->discovery;
+    d.details.restore_ns = clock_ns() - r.campaign->elapsed_ns;
+    d.details.restore_work = work.used;
+    d.start_pass = a.data.progress.pass;
+    ogi::sha256_digest hash{};
+    if (!work.take(a.v.receipt.size()) ||
+        !ogi::sha256({a.v.receipt.data(), a.v.receipt.size()}, hash)) return false;
+    constexpr char hex[] = "0123456789abcdef";
+    for (size_t i = 0; i < sizeof(hash.bytes); ++i) {
+      r.campaign->prior_proof_sha256[2*i] = hex[hash.bytes[i] >> 4];
+      r.campaign->prior_proof_sha256[2*i+1] = hex[hash.bytes[i] & 15];
+    }
+  }
   const bool paired = q.donor || q.rotations;
   if (q.donor && !b.read(q.donor, q.other_bank, q.fast, memory, work, err)) return false;
   auto& d = a.data;
@@ -1072,6 +1089,7 @@ bool price(const options& q, const transaction& tx, report& r, memory_budget& me
     return false;
   if (!opt.available || !opt.packing.denominator)
     return fail(err, errc::malformed, 0, "no checked packing available for refit");
+  if (r.campaign) r.campaign->discovery.details.startup_work = work.used;
   return distribute(a, b, opt, joint, work, err) &&
          finish_fit(stage, q, base, a, b, both, opt, carry, history, r, memory, work, err);
 }
@@ -1099,6 +1117,16 @@ bool replay(const options& q, const transaction& tx, report& r, memory_budget& m
   checked.seconds = 1 + (work.deadline_ns - now - 1) / 1'000'000'000;
   checked.memory_mib = q.mib;
   if (!verify_certificate(checked, proof, err)) return false;
+  if (r.campaign) {
+    auto& c = *r.campaign;
+    c.verified = proof.verified;
+    c.verify_work = proof.verify_work;
+    c.replay_ns = proof.replay_ns;
+    __builtin_memcpy(c.source_sha256, proof.source_sha256, sizeof(c.source_sha256));
+    __builtin_memcpy(c.proof_sha256, proof.proof_sha256, sizeof(c.proof_sha256));
+    __builtin_memcpy(c.observations_sha256, proof.observations_sha256, sizeof(c.observations_sha256));
+    __builtin_memcpy(c.reference_sha256, proof.reference_sha256, sizeof(c.reference_sha256));
+  }
   r.verification = proof.verify_work;
   if (proof.peak_bytes > r.peak) r.peak = proof.peak_bytes;
   r.verified = proof.verified.lower_bound;
@@ -1110,6 +1138,59 @@ bool replay(const options& q, const transaction& tx, report& r, memory_budget& m
          fail(err, errc::malformed, 0, "standalone proof disagrees with refit");
 }
 } // namespace
+
+bool frontier_refit(const certificate_options& in, unsigned rounds, certificate_result& out, error& err) noexcept {
+  out = {};
+  options q{};
+  q.target = in.resume;
+  q.out = in.out;
+  q.mode = "full";
+  q.fast = q.incremental = true;
+  q.nominate = "all";
+  q.sweeps = 4;
+  q.rounds = rounds;
+  q.units = in.work;
+  q.verification = in.verify_work;
+  q.mib = in.memory_mib;
+  q.seconds = in.seconds;
+  topology_bound_meter work{q.units}, verify{q.verification};
+  const auto start = clock_ns();
+  uint64_t bytes{}, duration{};
+  if (!q.target || !q.out || !rounds || !start || !checked_mul(q.mib, 1ULL << 20, bytes) ||
+      bytes > SIZE_MAX || bytes > UINT64_MAX / 2 || !checked_mul(q.seconds, 1'000'000'000, duration) ||
+      !checked_add(start, duration, work.deadline_ns))
+    return fail(err, errc::malformed, 0, "invalid frontier refit");
+  verify.deadline_ns = work.deadline_ns;
+  memory_budget memory{bytes};
+  transaction tx{};
+  report r{};
+  r.campaign = &out;
+  out.elapsed_ns = start;
+  if (!tx.start(q, err) || !price(q, tx, r, memory, work, err) || !work.take(0) ||
+      !replay(q, tx, r, memory, verify, err) || !work.take(0)) {
+    if (err.code == errc::none || work.stop != topology_bound_stop::none)
+      return fail(err, errc::resource_limit, work.used, "insufficient frontier refit budget");
+    return false;
+  }
+  out.elapsed_ns = clock_ns() - start;
+  out.peak_bytes = memory.peak() > r.peak ? memory.peak() : r.peak;
+  out.starter_lower = r.before;
+  out.improvement_work = work.used;
+  out.improved = r.verified > r.before;
+  out.improvement_status = out.improved ? "verified" : "unchanged";
+  auto& d = out.discovery;
+  d.restored = true;
+  d.checkpointed = r.checkpoint;
+  d.state_rows = r.final_rows;
+  d.pack_n = r.numerator;
+  d.pack_d = r.denominator;
+  d.passes = r.proposals.rounds;
+  d.solves = 1 + r.rounds;
+  d.details.portfolios = r.proposals;
+  path file{};
+  return filename(file, tx.root, "/RESULT.json", err) &&
+         write_portfolio_result(file, out, err) && tx.publish(q.out, err);
+}
 
 int certificate_refit_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnostics) noexcept {
   constexpr char usage[] =

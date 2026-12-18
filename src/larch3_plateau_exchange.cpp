@@ -110,6 +110,7 @@ struct cover {
   uint64_t hash{}, next{none}, first{none};
 };
 struct production { row_span parts{}; uint64_t next{none}; };
+struct binding { uint64_t rule{none}; bool visible{}; };
 
 // All slots refer to complete named leaf sets. The hash is an index only.
 // A distinct production is one entire partition of its parent's names.
@@ -172,7 +173,13 @@ struct grammar {
 
   bool add(const graph& g, const buffer<uint64_t>& leaves,
            buffer<uint64_t>* incidence=nullptr, uint64_t bit=0,
-           buffer<uint64_t>* partitions=nullptr) noexcept {
+           buffer<uint64_t>* partitions=nullptr, buffer<binding>* trace=nullptr) noexcept {
+    if (trace) {
+      if (g.edges.size()+1!=g.nodes.size())
+        return invalid(err, "partition replacement requires literal TREEs");
+      const auto size=sets.size()+g.nodes.size();
+      if (!work.take(size) || !trace->resize(size,err)) return false;
+    }
     buffer<uint64_t> mapped{memory, true}, parts{memory, true}, key{memory, true};
     if (!mapped.resize(g.nodes.size(), err)) return false;
     for (size_t i = 0; i < leaves.size(); ++i) {
@@ -214,6 +221,13 @@ struct grammar {
       ogi::sort(parts.begin(), parts.end(), [](auto a, auto b) { return a < b; });
       uint64_t rule{};
       if (!intern(key, mapped[u]) || !insert(mapped[u], parts, rule)) return false;
+      if (trace) {
+        const auto above=g.edges[g.incoming[parent.incoming_begin]].parent;
+        int cmp{};
+        if (above!=g.root && (!work.take(1+parent.genome.count+g.nodes[above].genome.count) ||
+            !g.genome_storage.compare(parent.genome,g.nodes[above].genome,cmp,err))) return false;
+        (*trace)[mapped[u]]={rule,above==g.root || cmp!=0};
+      }
       if (partitions) {
         if (!work.take() || (partitions->size()<rules.size() && !partitions->resize(rules.size(), err)))
           return false;
@@ -227,6 +241,77 @@ struct grammar {
     return true;
   }
 };
+
+// A zero-change edge is invisible only for ranking. Compare the exact
+// child covers reached after expanding all neutral descendants. A cover
+// that itself disappeared receives no contracted partition.
+bool contracted(grammar& lang, const buffer<binding>& trace, uint64_t cover_id,
+                buffer<uint64_t>& pending, buffer<uint64_t>& out) noexcept {
+  out.clear();
+  if (!trace[cover_id].visible) return true;
+  pending.clear();
+  if (!pending.push(cover_id,lang.err)) return false;
+  for (size_t i=0;i<pending.size();++i) {
+    const auto parts=lang.rules[trace[pending[i]].rule].parts;
+    if (!lang.work.take(parts.count+1)) return false;
+    for (size_t j=0;j<parts.count;++j) {
+      const auto child=lang.slots[parts.begin+j];
+      auto& queue=lang.sets[child].leaves.count==1 || trace[child].visible ? out : pending;
+      if (!queue.push(child,lang.err)) return false;
+    }
+  }
+  if (!lang.work.take(20*out.size())) return false;
+  ogi::sort(out.begin(),out.end(),[](auto a,auto b) {return a<b;});
+  return true;
+}
+
+bool replace_partition(grammar& lang, const buffer<binding>& base, const buffer<binding>& donor,
+                       uint64_t rank, replacement_report& receipt) noexcept {
+  struct choice { uint64_t id{}, a{}, b{}; bool change{}; };
+  buffer<choice> options{lang.memory,true};
+  buffer<uint64_t> queue{lang.memory,true},a{lang.memory,true},b{lang.memory,true};
+  if (!lang.work.take(2*lang.sets.size())) return false;
+  for (size_t i=0;i<lang.sets.size() && i<base.size();++i) {
+    if (base[i].rule==none || donor[i].rule==none || base[i].rule==donor[i].rule) continue;
+    if (!contracted(lang,base,i,queue,a) || !contracted(lang,donor,i,queue,b)) return false;
+    bool change=false;
+    if (!a.empty() && !b.empty()) {
+      change=a.size()!=b.size();
+      for (size_t j=0;!change && j<a.size();++j) change=a[j]!=b[j];
+    }
+    receipt.contracted_changes+=change;
+    if (!options.push({i,a.size(),b.size(),change},lang.err)) return false;
+  }
+  receipt.alternatives=options.size();
+  if (rank>options.size())
+    return fail(lang.err,errc::unsupported,rank,"no such shared partition alternative");
+  if (!lang.work.take(20*options.size())) return false;
+  ogi::sort(options.begin(),options.end(),[&](choice x,choice y) {
+    if (x.change!=y.change) return x.change;
+    const auto& left=lang.sets[x.id];
+    const auto& right=lang.sets[y.id];
+    if (left.leaves.count!=right.leaves.count) return left.leaves.count<right.leaves.count;
+    return left.hash!=right.hash ? left.hash<right.hash : x.id<y.id;
+  });
+  const auto picked=options[rank-1];
+  const auto& parent=lang.sets[picked.id];
+  receipt.leaves=parent.leaves.count;
+  receipt.cover_hash=parent.hash;
+  receipt.original_arity=lang.rules[base[picked.id].rule].parts.count;
+  receipt.donor_arity=lang.rules[donor[picked.id].rule].parts.count;
+  receipt.original_contracted=picked.a;
+  receipt.donor_contracted=picked.b;
+  receipt.contracted_change=picked.change;
+  // All ancestors keep the base choice, so this cover cannot be bypassed.
+  // Donor-only descendants fill gaps until a shared cover is reached.
+  for (const auto& option:options) {
+    const auto id=option.id;
+    const auto rule=id==picked.id ? donor[id].rule : base[id].rule;
+    lang.sets[id].first=rule;
+    lang.rules[rule].next=none;
+  }
+  return true;
+}
 
 struct row {
   uint64_t cost{}, atom{none};
@@ -512,7 +597,8 @@ struct chart {
       }
       if (price < value) { value = price; winner = top.begin + i; }
     }
-    if (value > source.total) return invalid(err, "exchange lost its incumbent derivation");
+    if (!limits.replace_rule && value > source.total)
+      return invalid(err, "exchange lost its incumbent derivation");
     return true;
   }
 
@@ -579,6 +665,8 @@ bool run(const char* const* paths, size_t count, const char* output, const excha
   auto& err = work.problem;
   if (!paths || !count || count > 64 || !output || !*output)
     return invalid(err, "exchange requires 1..64 inputs and a new output path");
+  if (limits.replace_rule && (count!=2 || limits.novelty))
+    return invalid(err, "partition replacement needs two trees and a private chart");
   graph incumbent;
   tree source{original};
   buffer<uint64_t> leaves{scratch, true}, children{scratch, true};
@@ -594,13 +682,17 @@ bool run(const char* const* paths, size_t count, const char* output, const excha
   {
     const auto prior = scratch.current();
     grammar lang{scratch, work, err};
-    if (!lang.add(incumbent, leaves)) return false;
+    buffer<binding> base{scratch,true}, alternative{scratch,true};
+    if (!lang.add(incumbent, leaves,nullptr,0,nullptr,limits.replace_rule ? &base : nullptr)) return false;
     for (size_t i = 1; i < count; ++i) {
       graph donor;
       buffer<uint64_t> ranks{scratch, true};
       if (!read(paths[i], donor, scratch, work) ||
-          !matching(incumbent, leaves, donor, ranks, scratch, work) || !lang.add(donor, ranks)) return false;
+          !matching(incumbent, leaves, donor, ranks, scratch, work) ||
+          !lang.add(donor,ranks,nullptr,0,nullptr,limits.replace_rule ? &alternative : nullptr)) return false;
     }
+    if (limits.replace_rule &&
+        !replace_partition(lang,base,alternative,limits.replace_rule,result.replacement)) return false;
     const auto held = scratch.current()-prior;
     {
       uint64_t winner{};

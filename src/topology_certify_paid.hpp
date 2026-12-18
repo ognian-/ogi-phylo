@@ -20,6 +20,9 @@ struct width_report {
   uint64_t checked[6]{}, offered[6]{}, kept[6]{};
   uint64_t reserve{}, cursor{UINT64_MAX}, period{};
   uint64_t reserved_parents{}, reserve_candidates{}, reserve_work{}, reserve_unpaid{};
+  uint64_t bundle_slots{}, bundle_rounds{}, bundle_overfull{}, bundle_work{};
+  uint64_t bundle_paid{}, bundle_paid_peak{}, bundle_kept{}, bundle_peak{}, bundle_reused{};
+  uint64_t bundle_pairs{}, bundle_triples{}, bundle_singles{};
   operand_history history{};
 };
 

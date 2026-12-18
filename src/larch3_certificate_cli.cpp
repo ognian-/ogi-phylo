@@ -294,7 +294,10 @@ bool replay(const certificate_options& q, const limits& budget, certificate_resu
   memory_budget memory{budget.bytes};
   topology_bound_meter work{q.verify_work};
   work.deadline_ns = budget.end;
+  const auto start = clock_ns();
   const bool ok = verify_files(q, r, memory, work, err);
+  const auto finish = clock_ns();
+  if (start && finish >= start) r.replay_ns += finish - start;
   peak(r, memory.peak());
   r.verify_work = work.used;
   return ok || (err.code == errc::none && ready(work, err) &&
@@ -410,6 +413,7 @@ bool improve(const certificate_options& q, const staging& files, const limits& b
     replay_limits.end -= (budget.end - now) / 32;
     certificate_result fresh{};
     const auto checked = replay(proposed, replay_limits, fresh, optional);
+    r.replay_ns += fresh.replay_ns;
     peak(r, fresh.peak_bytes);
     r.verify_work += fresh.verify_work;
     const auto& next = fresh.verified;
@@ -731,6 +735,12 @@ void describe_searches(io::json_writer& json, const topology_receipt_detail::cam
         .field("cursor", w.cursor == UINT64_MAX ? 0 : w.cursor)
         .field("reserved_parents", w.reserved_parents).field("reserve_candidates", w.reserve_candidates)
         .field("reserve_work", w.reserve_work).field("reserve_unpaid", w.reserve_unpaid)
+        .field("bundle_slots", w.bundle_slots).field("bundle_rounds", w.bundle_rounds)
+        .field("bundle_overfull", w.bundle_overfull).field("bundle_work", w.bundle_work)
+        .field("bundle_paid", w.bundle_paid).field("bundle_paid_peak", w.bundle_paid_peak)
+        .field("bundle_kept", w.bundle_kept).field("bundle_peak", w.bundle_peak)
+        .field("bundle_reused", w.bundle_reused).field("bundle_pairs", w.bundle_pairs)
+        .field("bundle_triples", w.bundle_triples).field("bundle_singles", w.bundle_singles)
         .field("calls", w.calls).field("work", w.work)
         .field("checked_all", w.checked_all).field("offered_all", w.offered_all).field("kept_all", w.kept_all);
     const auto counts = [&](const char* name, const uint64_t (&values)[6]) noexcept {
@@ -993,6 +1003,12 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
         .field("first_round_work", m.first_round_work)
         .field("first_round_lower", m.first_round_lower)
         .field("restore_policy", topology_receipt_detail::restore_name(m.restore))
+        .field("restore_percent", m.restore_percent)
+        .field("restore_remaining", m.restore_remaining)
+        .field("restore_limit", m.restore_limit)
+        .field("restore_work", m.restore_work)
+        .field("restore_ns", m.restore_ns)
+        .field("restore_limited", m.restore_limited)
         .field("pilot_rounds", m.pilot_rounds)
         .field("branch_scale", m.branch_scale)
         .field("early_attempted", m.early_attempted)
@@ -1133,7 +1149,9 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   const bool schedule = trace && c.probe != probe_policy::observe;
   const bool bank = c.branch_bank != branch_bank_policy::adaptive;
   const bool compose = c.composition != topology_receipt_detail::composition_policy::off;
-  const bool selective = c.restore_set || c.restore != topology_receipt_detail::restore_policy::full;
+  const bool selective = c.restore_set || c.restore_percent || c.restore != topology_receipt_detail::restore_policy::full;
+  if (c.restore_percent > 100 || (c.restore_percent && c.restore == topology_receipt_detail::restore_policy::proof))
+    return fail(err, errc::malformed, 0, "--restore-percent requires a checkpoint policy and a value from 1 to 100");
   const bool activation = c.activation != topology_receipt_detail::activation_policy::off;
   const bool compare = c.compare_splits || c.compare_repairs || c.compare_admission;
   const bool fixed = c.fixed_bank || compare;
@@ -1144,6 +1162,8 @@ bool build(const certificate_options& options, certificate_result& r, error& err
     return fail(err, errc::malformed, 0, "--release requires --depth-sweeps");
   if (c.operand_reserve && (!c.operands || c.operand_reserve > 3))
     return fail(err, errc::malformed, 0, "--operand-reserve requires --operands and a policy from 1 to 3");
+  if (c.bundle_slots && (!c.operands || c.operand_reserve || c.bundle_slots > 4096 || c.paid_projections))
+    return fail(err, errc::malformed, 0, "--bundle-slots needs --operands, 1..4096 slots and no other reserve or paid preflight");
   if (c.mutation_cursor != UINT64_MAX && (!c.stagger_widths || c.mutation_cursor > UINT32_MAX))
     return fail(err, errc::malformed, 0, "--mutation-cursor requires --stagger-widths and a 32-bit offset");
   if (c.mutation_period && (c.mutation_cursor == UINT64_MAX || c.mutation_period > UINT32_MAX))
@@ -1274,6 +1294,7 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   // Preserve the request even when a closed interval or exhausted
   // intake budget left discovery with no opportunity to run.
   r.discovery.details.restore = staged.campaign.restore;
+  r.discovery.details.restore_percent = staged.campaign.restore_percent;
   r.discovery.details.pilot_rounds = staged.campaign.pilot_rounds;
   r.discovery.details.branch_scale = staged.campaign.branch_scale;
   r.discovery.details.temporal.policy = staged.campaign.probe;
@@ -1429,6 +1450,9 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
     } else if (certify && key == "--operand-reserve" && !q.campaign.operand_reserve) {
       auto& n = q.campaign.operand_reserve;
       if (!ogi::parse_decimal_u64(value, n) || !n || n > 3) return false;
+    } else if (certify && key == "--bundle-slots" && !q.campaign.bundle_slots) {
+      auto& n = q.campaign.bundle_slots;
+      if (!ogi::parse_decimal_u64(value, n) || !n || n > 4096) return false;
     } else if (certify && key == "--mutation-cursor" && q.campaign.mutation_cursor == UINT64_MAX) {
       auto& n = q.campaign.mutation_cursor;
       if (!ogi::parse_decimal_u64(value, n) || n > UINT32_MAX) return false;
@@ -1519,6 +1543,9 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
       else if (mode == "full") q.campaign.restore = restore_policy::full;
       else return false;
       q.campaign.restore_set = true;
+    } else if (certify && key == "--restore-percent" && !q.campaign.restore_percent) {
+      if (!ogi::parse_decimal_u64(value, q.campaign.restore_percent) ||
+          !q.campaign.restore_percent || q.campaign.restore_percent > 100) return false;
     } else if (certify && key == "--pilot-rounds") {
       if (!number(q.campaign.pilot_rounds, seen_rounds) || q.campaign.pilot_rounds > 64) return false;
     } else if (certify && key == "--split-work") {
@@ -1630,7 +1657,8 @@ bool certify_directory(const certificate_options& options, certificate_result& r
     options.prices->denominator = 0;
   const bool restart = options.restart_race || options.adaptive_restart || options.completion_restart;
   if ((restart || options.portfolio) &&
-      (options.campaign.release || options.campaign.operand_reserve || options.campaign.mutation_cursor != UINT64_MAX ||
+      (options.campaign.release || options.campaign.operand_reserve || options.campaign.bundle_slots ||
+       options.campaign.mutation_cursor != UINT64_MAX ||
        options.campaign.mutation_period || options.campaign.portfolios || options.campaign.operands || options.campaign.strong ||
        options.campaign.fixed_bank || options.campaign.compare_splits || options.campaign.root_only ||
        options.campaign.compare_repairs || options.campaign.compare_admission || options.campaign.admission_set ||
@@ -1638,10 +1666,11 @@ bool certify_directory(const certificate_options& options, certificate_result& r
        options.campaign.resolve_children || options.campaign.split_work))
     return fail(err, errc::malformed, 0, "experimental searches require a single search");
   if ((restart || options.portfolio) &&
-      (options.campaign.probe != topology_receipt_detail::probe_policy::off || options.campaign.profile_basis ||
+      (options.campaign.restore_percent ||
+       options.campaign.probe != topology_receipt_detail::probe_policy::off || options.campaign.profile_basis ||
        options.campaign.root_integral || options.campaign.prefix_set ||
        options.campaign.activation != topology_receipt_detail::activation_policy::off))
-    return fail(err, errc::malformed, 0, "probe and basis controls require a single search");
+    return fail(err, errc::malformed, 0, "probe, basis and restore controls require a single search");
   if (restart ? certify_restart_race(options, r, err) :
       options.portfolio ? certify_portfolio(options, r, err) : build(options, r, err))
     return true;
@@ -1684,19 +1713,21 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
                   "  [--donor DIR [--donor-batch 32|128|512|adaptive]] [--compose unions|anchor] [--guards]\n"
                   "  [--branch-bank full|compact] [--revalidate] [--attribute]\n"
                   "  [--early-challenger] [--branch-scale 1..64] [--leaf-cache]\n"
-                  "  [--restore proof|rows|basis|full] [--pilot-rounds 1..64] [--restart-race]\n"
+                  "  [--restore proof|rows|basis|full] [--restore-percent 1..100]\n"
+                  "  [--pilot-rounds 1..64] [--restart-race]\n"
                   "  [--adaptive-restart] [--probe observe|refit|deferred|temporal|harvest]\n"
                   "  [--basis-reuse measure|siblings|both|paired] [--prefix standard|large|compact]\n"
                   "  [--completion-restart restart|keep] [--root-integral]\n"
                   "  [--activation none|same|frozen|refit|integer]\n"
                   "  [--portfolios | --operands | --fixed-bank | --compare-splits | --compare-repairs | --compare-admission]\n"
                   "  [--admission all|first|light|diverse] [--stagger-widths] [--paid-projections] [--depth-sweeps 1|2|4]\n"
-                  "  [--release] [--operand-reserve 1|2|3] [--mutation-cursor OFFSET [--mutation-period N]]\n"
+                  "  [--release] [--operand-reserve 1|2|3 | --bundle-slots N] [--mutation-cursor OFFSET [--mutation-period N]]\n"
                   "  [--strong | --root-trials] [--resolve-children] [--split-work N]\n"
                   "  [--cumulative-trials]\n"
                   "  [--work N] [--verify-work N] [--memory-mib N] [--seconds N]\n"
                   "Starter caps apply only to fresh automatic proofs. Reserve up to two thirds of time.\n"
                   "Branch share applies to remaining discovery time and work after a checked fit.\n"
+                  "--restore-percent caps resumed checkpoint loading within remaining discovery work (default one third).\n"
                   "Resume with --donor to reprice another proof's supports. --targeted adds focused projections.\n"
                   "Fresh --portfolio runs three openings then continues the winner with an adaptive donor.\n"
                   "--portfolios prices incidence and shared-topology projections in one automatic search.\n"

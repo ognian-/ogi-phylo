@@ -22,6 +22,7 @@ struct width_report;
 bool separate_complements(topology_bound_input, const topology_weighted_bank&, const hybrid_repack&,
                           const counter_points&, wide_recipe&, uint64_t pass, size_t limit,
                           complement_report&, memory_budget&, topology_bound_meter&, error&,
-                          bool interacting = false, width_report* = nullptr) noexcept;
+                          bool interacting = false, width_report* = nullptr,
+                          buffer<uint64_t>* retained = nullptr) noexcept;
 
 } // namespace matsen::larch3::topology_receipt_detail

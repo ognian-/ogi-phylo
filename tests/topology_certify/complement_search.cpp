@@ -238,6 +238,61 @@ void reserve() {
   }
 }
 
+void bundles() {
+  // The imported operand names site 4. Reject a shorter input before
+  // reading its price or modifying the retained slate.
+  fixture shorter;
+  shorter.input.sites = 3;
+  CHECK(shorter.fit.dual.resize(3, shorter.err));
+  width_report invalid{};
+  invalid.bundle_slots = 2;
+  CHECK(!separate_complements(shorter.input, shorter.weights, shorter.fit, shorter.points,
+                              shorter.rows, 0, 8, shorter.report, shorter.memory, shorter.work,
+                              shorter.err, true, &invalid));
+  CHECK(shorter.err.code == errc::malformed && !invalid.bundle_work);
+
+  fixture f;
+  auto& r = f.rows;
+  CHECK(f.search() && r.primitives.size() == 7);
+  for (auto& x : f.fit.dual) x = 100;
+  buffer<uint64_t> retained{f.memory, true};
+  width_report w{};
+  const auto attempt = [&](size_t slots) {
+    w.bundle_slots = slots;
+    return separate_complements(f.input, f.weights, f.fit, f.points, r, 0, 8, f.report, f.memory, f.work,
+                                f.err, true, &w, &retained);
+  };
+  // The best triple cannot fit in two slots. An intact pair can.
+  CHECK(attempt(2) && retained.size() == 2 && f.report.parents == 2);
+  CHECK(w.bundle_pairs == 1 && !w.bundle_triples && !w.bundle_singles);
+  CHECK(w.bundle_peak == 2 && !w.bundle_paid && w.bundle_work);
+  CHECK(attempt(3) && retained.size() == 3 && w.bundle_reused == 2);
+  CHECK(w.bundle_triples == 1 && w.bundle_kept == 5 && w.bundle_rounds == 2);
+  CHECK(r.primitives.size() == 7);
+  // A selected cut references the whole triple. A separately paid alias
+  // of its first operand must not consume a fourth physical support slot.
+  CHECK(r.primitives.push({hybrid_kind::diversity, 1, r.labels.size(), 2}, f.err));
+  CHECK(r.labels.push({1, 1}, f.err) && r.labels.push({4, 1}, f.err));
+  CHECK(r.inputs.push({3, 1}, f.err) && r.cuts.push({0, 1, 2}, f.err));
+  CHECK(r.selection.push({8, {1, 4}}, f.err) && r.selection.push({7, {1, 4}}, f.err));
+  CHECK(attempt(3) && w.bundle_paid == 3 && w.bundle_paid_peak == 3);
+  CHECK(w.bundle_rounds == 3 && retained.size() == 3 && w.bundle_reused == 5);
+  CHECK(retained[0] == 0 && retained[1] == 2 && retained[2] == 3);
+  // A tight work limit preserves the previous slate and original recipe.
+  f.work = topology_bound_meter{8};
+  CHECK(!attempt(2) && f.work.stop == topology_bound_stop::work_limit && retained.size() == 3);
+  f.work = topology_bound_meter{full};
+  CHECK(attempt(2) && w.bundle_overfull == 1 && retained.empty());
+  CHECK(w.bundle_rounds == 3 && f.report.parents == 4 && r.primitives.size() == 8);
+  CHECK(r.selection.size() == 2 && r.selection[0].row == 8 && r.selection[1].row == 7);
+  hybrid_bank bank{f.memory};
+  CHECK(f.rebuild(bank, 0, r.primitives.size()));
+  CHECK(append_hybrid_cut(bank, r.inputs.data(), 1, 2, f.memory, f.work, f.err));
+  hybrid_packing packing{f.memory};
+  CHECK(check_hybrid_packing(bank, {r.selection.data(), r.selection.size()},
+                             f.memory, f.work, packing, f.err));
+}
+
 void residual_center() {
   // Conditional on site 4, site 1 crosses the three states of (2,3)
   // 00,01,10. Both incident pair bonuses are two. The other pair has
@@ -362,6 +417,7 @@ int main() {
   limits();
   interactions();
   reserve();
+  bundles();
   residual_center();
   for (unsigned mask = 0; mask < 4; ++mask)
     replay(mask & 1, mask & 2);

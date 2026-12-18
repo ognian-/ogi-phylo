@@ -195,6 +195,29 @@ void controls() {
     NC_CHECK(!report.verified && err.code != errc::none && access(paths[2], F_OK) != 0);
     NC_CHECK(report.peak_bytes <= limits.memory_bytes && report.work <= limits.work_limit);
   };
+  // The inputs disagree at the ABC and ABCDEF covers. Depending on which
+  // rule we force, the result must keep both cherries or lose both. It
+  // must never use the unrestricted union to rescue a losing intervention.
+  stage = "one-shared-partition";
+  const auto neither=example(false,false);
+  NC_CHECK(exhaustive(neither).minimum==5);
+  bool seen[2]{};
+  for (uint64_t rank=1;rank<=2;++rank) {
+    NC_CHECK(exchange(inputs,2,paths[2],{.replace_rule=rank},report,err));
+    const auto& rule=report.replacement;
+    NC_CHECK(report.verified && rule.alternatives==2 && (rule.leaves==3 || rule.leaves==6));
+    const bool abc=rule.leaves==3;
+    NC_CHECK(!seen[abc] && report.total==(abc ? 3u : 5u));
+    NC_CHECK(rule.original_arity==3 && rule.donor_arity==(abc ? 2u : 4u));
+    NC_CHECK(rule.contracted_change==(rank<=rule.contracted_changes));
+    seen[abc]=true;
+    const auto limit=report.work;
+    NC_CHECK(!unlink(paths[2]));
+    reject({.work_limit=limit-1,.replace_rule=rank});
+  }
+  reject({.replace_rule=3});
+  NC_CHECK(report.replacement.alternatives==2 && err.code==errc::unsupported);
+  NC_CHECK(!exchange(inputs,1,paths[2],{.replace_rule=1},report,err) && !report.verified);
   stage = "caps-never-publish";
   reject({.work_limit = 1});
   {
