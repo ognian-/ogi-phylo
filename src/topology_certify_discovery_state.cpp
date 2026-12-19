@@ -1,5 +1,6 @@
 #include "topology_certify_discovery_state.hpp"
 #include "topology_certify_bank_pin.hpp"
+#include "topology_certify_paid.hpp"
 #include "topology_certify_verify_internal.hpp"
 
 #include <fcntl.h>
@@ -187,17 +188,13 @@ bool discovery_keys(const hybrid_bank& bank, const hybrid_carry& carry, size_t p
   return true;
 }
 
-bool save_discovery(const char* path, const claim& old, const wide_recipe& rows, const hybrid_bank& bank,
-                    const hybrid_carry& carry, const buffer<uint8_t>& keep, const spread_bank& history,
-                    const counter_points& points, const buffer<uint8_t>* branch, const discovery_progress& d,
-                    memory_budget& memory, topology_bound_meter& work, error& err,
-                    size_t weight_count, bool* oversize) noexcept {
-  if (oversize) *oversize = false;
-  if (!path || !*path || !old.identity || old.sites != bank.sites || old.base != bank.base || !valid(d))
-    return reject(err);
-  buffer<hybrid_basis_index> keys{memory, true};
-  if (!discovery_keys(bank, carry, rows.primitives.size(), keys, memory, work, err))
-    return false;
+static bool write_discovery(const char* path, const claim& old, const wide_recipe& rows,
+                            const hybrid_bank& bank, const bank_prefix& view,
+                            const buffer<hybrid_basis_index>& keys, const buffer<uint8_t>& keep,
+                            const spread_bank& history, const counter_points& points,
+                            const buffer<uint8_t>* branch, const discovery_progress& d,
+                            memory_budget& memory, topology_bound_meter& work, error& err,
+                            size_t weight_count, bool* oversize) noexcept {
   extent z{rows.primitives.size(),
            0,
            rows.cuts.size(),
@@ -225,7 +222,7 @@ bool save_discovery(const char* path, const claim& old, const wide_recipe& rows,
   size_t n{};
   const auto& t = d.temporal;
   const bool temporal = t.prior_repair_work || t.prior_repairs || t.point_live || t.prior_point_age;
-  if (bank.rows.size() != z.np + z.nc ||
+  if (view.rows != z.np + z.nc ||
       (z.history && (history.sites != bank.sites || history.points.size() < z.history * bank.sites)) ||
       (z.points && (points.sites != bank.sites || points.stride != (z.full ? bank.columns : bank.sites) ||
                     points.coordinates.size() != z.points * points.stride)))
@@ -234,7 +231,7 @@ bool save_discovery(const char* path, const claim& old, const wide_recipe& rows,
     return (oversize && *oversize) || reject(err);
   buffer<uint8_t> bytes{memory, true};
   ogi::sha256_digest bank_hash{};
-  if (!work.take(2 * n) || !bytes.resize(n, err) || !bank_pin(bank, bank_hash, work, err))
+  if (!work.take(2 * n) || !bytes.resize(n, err) || !bank_pin(bank, bank_hash, work, err, &view))
     return false;
   auto* p = bytes.data();
   const auto copy = [&](const uint8_t* src, size_t size) noexcept {
@@ -306,6 +303,68 @@ bool save_discovery(const char* path, const claim& old, const wide_recipe& rows,
     return false;
   copy(digest.bytes, digest_size);
   return publish(path, bytes, work, err);
+}
+
+bool save_discovery(const char* path, const claim& old, const wide_recipe& rows, const hybrid_bank& bank,
+                    const hybrid_carry& carry, const buffer<uint8_t>& keep, const spread_bank& history,
+                    const counter_points& points, const buffer<uint8_t>* branch, const discovery_progress& d,
+                    memory_budget& memory, topology_bound_meter& work, error& err,
+                    size_t weight_count, bool* oversize) noexcept {
+  if (oversize) *oversize = false;
+  if (!path || !*path || !old.identity || old.sites != bank.sites || old.base != bank.base || !valid(d))
+    return reject(err);
+  buffer<hybrid_basis_index> keys{memory, true};
+  if (!discovery_keys(bank, carry, rows.primitives.size(), keys, memory, work, err))
+    return false;
+  const bank_prefix view{bank.rows.size(), bank.columns, rows.primitives.size(), 0};
+  return write_discovery(path, old, rows, bank, view, keys, keep, history, points, branch, d,
+                         memory, work, err, weight_count, oversize);
+}
+
+bool save_active_discovery(const char* path, const claim& old, const wide_recipe& rows,
+                           const hybrid_bank& bank, const hybrid_carry& carry, const buffer<uint8_t>& keep,
+                           const spread_bank& history, const counter_points& points, const discovery_progress& d,
+                           memory_budget& memory, topology_bound_meter& work, error& err,
+                           size_t weight_count, size_t& saved_rows) noexcept {
+  const size_t total = bank.rows.size();
+  if (!path || !*path || !old.identity || old.sites != bank.sites || old.base != bank.base || !valid(d) ||
+      keep.size() != total || rows.primitives.size() > total || rows.cuts.size() != total - rows.primitives.size())
+    return reject(err);
+  hybrid_packing checked{memory};
+  if (!check_hybrid_packing(bank, {rows.selection.data(), rows.selection.size()}, memory, work, checked, err))
+    return false;
+  if (checked.numerator != d.pack_n || checked.denominator != d.pack_d) return reject(err);
+
+  // Named basis rows can have zero payment. Preserve their original
+  // active bits separately from the additional dependency closure.
+  buffer<hybrid_basis_index> keys{memory, true};
+  buffer<uint8_t> extra{memory, true}, active{memory, true};
+  if (!discovery_keys(bank, carry, rows.primitives.size(), keys, memory, work, err) ||
+      !work.take(total) || !extra.resize(total, err) || !work.take(keys.size())) return false;
+  for (size_t i = 0; i < total; ++i) {
+    if (keep[i] > 1) return reject(err);
+    extra[i] = keep[i];
+  }
+  for (auto k : keys) extra[k.row] = 1;
+  wide_recipe compact{memory};
+  buffer<size_t> map{memory, true}, selected{memory, true};
+  if (!retained_closure(rows, weight_count, extra, memory, work, compact, map, err)) return false;
+
+  // The pin traverses the original checked matrix in retained order.
+  // Restart must reconstruct exactly these rows from the remapped recipe.
+  const size_t count = compact.primitives.size() + compact.cuts.size();
+  if (!work.take(total) || !work.take(count) || !work.take(keys.size()) ||
+      !selected.resize(count, err) || !active.resize(count, err)) return false;
+  for (size_t i = 0; i < total; ++i) if (map[i]) {
+    selected[map[i] - 1] = i;
+    active[map[i] - 1] = keep[i];
+  }
+  for (auto& k : keys) k.row = map[k.row] - 1;
+  const bank_prefix view{count, bank.columns, compact.primitives.size(), 0, selected.data()};
+  if (!write_discovery(path, old, compact, bank, view, keys, active, history, points, nullptr, d,
+                       memory, work, err, weight_count, nullptr)) return false;
+  saved_rows = count;
+  return true;
 }
 
 static bool read_discovery(const char* path, const claim& old, topology_bound_input input,

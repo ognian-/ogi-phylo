@@ -135,6 +135,70 @@ void interleaved_rows(const char* path) {
   CHECK(f.after.bank.rows.size() == 5 && f.after.packing.lower == 15);
 }
 
+void active_snapshot(const char* path) {
+  fixture f{path};
+  auto& r = f.before.rows;
+  auto& b = f.before.bank;
+  auto& keep = f.before.keep;
+  // Drop the first primitive. The virtual projection must follow it
+  // down one slot. Keep a second ordinary row only for the basis, and
+  // retain a cut whose active bit is the sole reason to preserve it.
+  CHECK(r.primitives.push({hybrid_kind::weight, 0}, f.err));
+  r.inputs[0].row = 2;
+  b = hybrid_bank{f.memory};
+  CHECK(build_hybrid_rows(f.input, f.structure, f.weights, r.primitives.data(), 4, r.labels.data(), 3,
+                          f.memory, f.work, b, f.err, nullptr, nullptr, r.primitives.data(), 4));
+  CHECK(append_hybrid_cut(b, r.inputs.data(), 2, 2, f.memory, f.work, f.err));
+  f.carry.rows = 5;
+  f.carry.primitives = 4;
+  f.carry.active[0].row = 5;
+  CHECK(f.carry.active.push({3, 2}, f.err));
+  CHECK(keep.resize(5, f.err));
+  for (auto& bit : keep) bit = 0;
+  keep[4] = 1;
+  f.before.branch.clear();
+  f.before.progress.temporal = {51, 2, 1, 0, 1};
+  size_t saved{};
+  const auto save = [&](uint64_t budget = full) {
+    f.err = {};
+    f.work = topology_bound_meter{budget};
+    return save_active_discovery(path, f.old, r, b, f.carry, keep, f.before.history, f.before.points,
+                                 f.before.progress, f.memory, f.work, f.err, 1, saved);
+  };
+  CHECK(save() && saved == 4);
+  const auto used = f.work.used;
+  f.before.progress.pass = 8;
+  saved = 0;
+  CHECK(!save(used - 1) && f.work.stop == topology_bound_stop::work_limit && !saved);
+  CHECK(f.load());
+  const auto& x = f.after;
+  CHECK(x.progress.pass == 7 && x.progress.temporal.prior_repairs == 2 && x.branch.empty());
+  CHECK(x.points.viable == 3 && x.history.count == 6 && x.history.points[23] == 5.75);
+  CHECK(x.keep.size() == 4 && !x.keep[0] && !x.keep[1] && !x.keep[2] && x.keep[3]);
+  CHECK(x.rows.primitives.size() == 3 && x.rows.labels[2].tip == 1 && x.bank.rows[1].rhs == 11);
+  CHECK(x.rows.inputs.size() == 2 && x.rows.inputs[0].row == 1 && !x.rows.inputs[1].row);
+  CHECK(x.binding.size() == 2 && x.binding[0].row == 1 && x.binding[0].column == 2 &&
+        x.binding[1].row == 2 && x.binding[1].column == 3);
+  CHECK(x.packing.numerator == 15 && x.packing.denominator == 1 && x.rows.selection[0].row == 1);
+  // A sparse snapshot must leave the working bank untouched. A failed
+  // arithmetic replay or malformed mask cannot replace the last save.
+  CHECK(r.labels[2].tip == 2 && r.inputs[0].row == 2 && r.selection[0].row == 2 && b.rows.size() == 5);
+  keep[3] = 2;
+  CHECK(!save() && f.err.code == errc::malformed && !saved);
+  keep[3] = 0;
+  ++f.before.progress.pack_n;
+  CHECK(!save() && f.err.code == errc::malformed && !saved);
+  CHECK(f.load() && x.progress.pass == 7);
+  --f.before.progress.pack_n;
+  // With no named rows or active cuts only the paid cycle and its
+  // earlier projection remain. A full restore still checks both.
+  f.carry.active.clear();
+  keep[4] = 0;
+  CHECK(save() && saved == 2 && f.load());
+  CHECK(x.progress.pass == 8 && x.packing.lower == 15 && x.binding.empty() && x.rows.cuts.empty());
+  CHECK(x.rows.selection[0].row == 1 && x.rows.labels[2].tip == 1);
+}
+
 void roundtrip(const char* path) {
   fixture f{path};
   CHECK(f.save());
@@ -361,6 +425,7 @@ int main(int argc, char** argv) {
   roundtrip(argv[1]);
   retain_validated(argv[1]);
   interleaved_rows(argv[1]);
+  active_snapshot(argv[1]);
   temporal(argv[1]);
   reject(argv[1]);
   many_cuts(argv[1]);

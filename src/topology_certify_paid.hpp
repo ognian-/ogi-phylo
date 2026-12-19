@@ -45,6 +45,12 @@ struct wide_recipe;
 bool paid_closure(const wide_recipe&, size_t weights, memory_budget&, topology_bound_meter&,
                   wide_recipe&, error&) noexcept;
 
+// Include the indicated rows as well as positive payments. Return the new
+// one-based ordinal of each old row, or zero when it was dropped.
+bool retained_closure(const wide_recipe&, size_t weights, const buffer<uint8_t>& extra,
+                      memory_budget&, topology_bound_meter&, wide_recipe&, buffer<size_t>&,
+                      error&) noexcept;
+
 bool price_paid_projections(topology_bound_input, const topology_structure_bank&,
                             const topology_weighted_bank&, wide_recipe&, memory_budget&,
                             topology_bound_meter&, paid_projection_report&, hybrid_packing&,

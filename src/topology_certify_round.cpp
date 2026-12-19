@@ -139,6 +139,8 @@ struct parity_batch : cut_batch {
   buffer<priority> schedule{memory, true};
   buffer<uint64_t> order{memory, true}, scratch{memory, true}, matrix{memory, true};
   buffer<size_t> rank{memory, true}, pivot{memory, true};
+  buffer<size_t> source{memory, true};
+  buffer<uint64_t> restored{memory, true};
   buffer<int64_t> image{memory, true};
   size_t provenance{}, stride{}, used{};
 
@@ -206,11 +208,18 @@ struct parity_batch : cut_batch {
     if (order.size() > 1 &&
         !ogi::controlled_fallible_sort_u64(order.data(), order.size(), compare, this, {&work, swap}))
       return false;
-    // Store provenance by original row number. RHS is bit zero of
-    // the following block, support bits 1..width are pivoted high first.
-    provenance = n / 64 + (n % 64 != 0);
-    stride = provenance + 1 + width / 64;
+    // A later reduction can cite only rows which installed pivots. On a
+    // wide edit bank keep one slot per pivot and reuse the next slot for
+    // each new candidate. Re-expand by original ID only at pricing time.
     const auto max_rank = width < order.size() ? width : order.size();
+    provenance = n / 64 + (n % 64 != 0);
+    if (job.automatic && job.automatic->options.wide_edits && max_rank / 64 + 1 < provenance) {
+      if (!work.take(max_rank + 1) || !source.resize(max_rank + 1, err) ||
+          !work.take(provenance) || !restored.resize(provenance, err)) return false;
+      provenance = max_rank / 64 + 1;
+    }
+    // RHS is bit zero of the following block. Pivot high support bits first.
+    stride = provenance + 1 + width / 64;
     if (max_rank > SIZE_MAX / stride)
       return fail(err, errc::overflow, max_rank, "parity basis too large");
     return work.take(width) && pivot.resize(width, err) && work.take(stride) &&
@@ -252,9 +261,23 @@ struct parity_batch : cut_batch {
     ++job.parity_priced;
     const auto first = rows.inputs.size();
     double cost{};
-    for (size_t k = 0; k < provenance; ++k) {
+    // Preserve both the floating-point summation order and the increasing
+    // original ordinals in the cut, regardless of pivot order.
+    if (!source.empty()) {
+      if (!work.take(provenance)) return false;
+      for (size_t k = 0; k < provenance; ++k)
+        for (auto bits = scratch[k]; bits; bits &= bits - 1) {
+          if (!work.take()) return false;
+          const auto id = source[k * 64 + unsigned(__builtin_ctzll(bits))];
+          restored[id / 64] |= uint64_t{1} << (id % 64);
+        }
+    }
+    const auto words = source.empty() ? provenance : restored.size();
+    for (size_t k = 0; k < words; ++k) {
       if (!work.take()) return false;
-      for (auto bits = scratch[k]; bits; bits &= bits - 1) {
+      auto bits = source.empty() ? scratch[k] : restored[k];
+      if (!source.empty()) restored[k] = 0;
+      for (; bits; bits &= bits - 1) {
         const auto id = k * 64 + unsigned(__builtin_ctzll(bits));
         if (!push(rows.inputs, {id, 1})) return false;
         cost += schedule[id].slack;
@@ -263,7 +286,7 @@ struct parity_batch : cut_batch {
     if (cost >= .999999) return rows.inputs.resize(first, err);
     const auto size = rows.inputs.size() - first;
     const auto begin = bank.coefficients.size();
-    if (!append_hybrid_cut(bank, rows.inputs.data() + first, size, 2, memory, work, err))
+    if (!append_hybrid_cut(bank, rows.inputs.data() + first, size, 2, memory, work, err, !source.empty()))
       return false;
     const auto& last = bank.rows[bank.rows.size() - 1];
     double gap = double(last.rhs);
@@ -285,7 +308,9 @@ struct parity_batch : cut_batch {
   bool reduce(size_t id, const hybrid_repack& opt) noexcept {
     if (!work.take(stride)) return false;
     for (auto& bits : scratch) bits = 0;
-    scratch[id / 64] = uint64_t{1} << (id % 64);
+    const auto slot = source.empty() ? id : used;
+    if (!source.empty()) source[slot] = id;
+    scratch[slot / 64] = uint64_t{1} << (slot % 64);
     const auto& r = bank.rows[id];
     scratch[provenance] = r.rhs & 1;
     for (size_t j = 0; j < r.count; ++j) {

@@ -71,4 +71,12 @@ bool save_discovery(const char* path, const claim&, const wide_recipe&, const hy
                     memory_budget&, topology_bound_meter&, error&, size_t weight_count,
                     bool* oversize = nullptr) noexcept;
 
+// Final continuation snapshot only. The caller must have no live branch
+// log, since it names the original bank. Preserve active, paid and basic
+// rows and their dependencies. The issued proof is independent of this file.
+bool save_active_discovery(const char* path, const claim&, const wide_recipe&, const hybrid_bank&,
+                           const hybrid_carry&, const buffer<uint8_t>& keep, const spread_bank&,
+                           const counter_points&, const discovery_progress&, memory_budget&,
+                           topology_bound_meter&, error&, size_t weight_count, size_t& saved_rows) noexcept;
+
 } // namespace matsen::larch3::topology_receipt_detail

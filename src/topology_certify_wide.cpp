@@ -810,7 +810,7 @@ struct search {
   // A checkpoint can suggest rows and restart a numerical fit. It cannot
   // advance a floor. Snapshot only fully rebuilt banks at pass boundaries.
   bool snapshot(const claim& old, const hybrid_bank& bank, uint64_t pass, uint64_t stale,
-                bool protect_branch = false) noexcept {
+                bool protect_branch = false, bool final = false) noexcept {
     auto& run = *job.automatic;
     if (!run.next_state || !work.take(0)) return work.stop == topology_bound_stop::none;
     const auto left = work.limit - work.used;
@@ -828,11 +828,21 @@ struct search {
       progress.temporal = features.memory();
     }
     const auto& branch = run.branch.checkpoint.empty() ? prior_branch : run.branch.checkpoint;
-    if (save_discovery(run.next_state, old, rows, bank, carry, keep, history, points,
-                       &branch, progress, memory, meter, local, weights.rows.size())) {
+    // Keep the entire search bank available throughout a stage. Only its
+    // final handoff may discard dormant rows. A split log binds its own
+    // original ordinals and always travels with the full bank.
+    const bool trim = final && run.options.wide_edits && run.passes && !run.interrupted_round &&
+                      branch.empty() && !keep.empty() && !rows.selection.empty();
+    size_t saved_rows = bank.rows.size();
+    const bool saved = trim
+        ? save_active_discovery(run.next_state, old, rows, bank, carry, keep, history, points,
+                                progress, memory, meter, local, weights.rows.size(), saved_rows)
+        : save_discovery(run.next_state, old, rows, bank, carry, keep, history, points,
+                         &branch, progress, memory, meter, local, weights.rows.size());
+    if (saved) {
       run.checkpointed = true;
       run.details.log_current = !run.branch.checkpoint.empty();
-      run.state_rows = bank.rows.size();
+      run.state_rows = saved_rows;
       run.rounds_saved = pass;
     }
     run.state_work += meter.used;
@@ -2195,10 +2205,13 @@ struct search {
       } else {
         ++stale;
       }
-      // A late interrupted round suppresses the closing probe. In a long
-      // batch also try once as the fractional packing comes within 1/16
-      // of the current integer ceiling. Keep the final probe funded.
-      if (widths.refresh_challengers && rounds > 32 && run.passes + 1 < rounds &&
+      // An interior split can change which rows the next fit retains
+      // and clear its rounded hints. During wide edits keep both boundary probes,
+      // deferring extra probes until within two of the checked upper.
+      // Try once per ceiling, within 1/16, preserving closing work.
+      const bool near_upper = !old.have_upper || old.upper <= lower || old.upper - lower <= 2;
+      if (widths.refresh_challengers && (!widths.wide_edits || near_upper) &&
+          rounds > 32 && run.passes + 1 < rounds &&
           job.pack_d && lower > probed_floor && work.limit - work.used >= 8'000'000'000ULL) {
         const auto target = __uint128_t(lower) * job.pack_d;
         if (target >= job.pack_n && target - job.pack_n <= job.pack_d / 16) {
@@ -2251,7 +2264,7 @@ struct search {
     if (run.interrupted_round && run.checkpointed && !run.survivors && !run.branch.proved &&
         !run.branch.ignored_history && !run.branch.checkpoint_advanced &&
         !run.branch.checkpoint_saturated) return true;
-    return snapshot(old, bank, start_pass + run.passes + run.survivors, stale);
+    return snapshot(old, bank, start_pass + run.passes + run.survivors, stale, false, true);
   }
 
 #ifdef LARCH3_RESEARCH_CONTROLS

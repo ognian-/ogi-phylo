@@ -25,11 +25,18 @@ bool append(buffer<T>& dst, const T& value, topology_bound_meter& work, error& e
 
 } // namespace
 
-// Keep just paid rows and all their dependencies, in original order.
-// A cut uses only primitives. Each virtual operand refers to an earlier
-// primitive. The input is untrusted even after checkpoint decoding.
 bool paid_closure(const wide_recipe& source, size_t weights, memory_budget& memory,
                   topology_bound_meter& work, wide_recipe& out, error& err) noexcept {
+  buffer<size_t> discarded{memory, true};
+  return retained_closure(source, weights, {}, memory, work, out, discarded, err);
+}
+
+// Keep paid and explicitly requested rows with their dependencies in
+// original order. A cut uses only primitives. Each virtual operand refers
+// to an earlier primitive. Decoding a checkpoint does not validate it.
+bool retained_closure(const wide_recipe& source, size_t weights, const buffer<uint8_t>& extra,
+                      memory_budget& memory, topology_bound_meter& work, wide_recipe& out,
+                      buffer<size_t>& ordinals, error& err) noexcept {
   const size_t n = source.primitives.size();
   if (weights > SIZE_MAX - n || source.cuts.size() > SIZE_MAX - n) return bad(err);
   const size_t total = n + source.cuts.size();
@@ -39,6 +46,14 @@ bool paid_closure(const wide_recipe& source, size_t weights, memory_budget& memo
   for (auto s : source.selection) {
     if (s.row >= total || map[s.row] || !s.weight.numerator || !s.weight.denominator) return bad(err);
     map[s.row] = 1;
+  }
+  if (!extra.empty()) {
+    if (extra.size() != total) return bad(err);
+    if (!work.take(total)) return false;
+    for (size_t i = 0; i < total; ++i) {
+      if (extra[i] > 1) return bad(err);
+      if (extra[i]) map[i] = 1;
+    }
   }
   if (!work.take(total)) return false;
   for (size_t end = total; end; --end) {
@@ -105,6 +120,7 @@ bool paid_closure(const wide_recipe& source, size_t weights, memory_budget& memo
   for (auto s : source.selection)
     if (!rows.selection.push({map[s.row] - 1, s.weight}, err)) return false;
   out = static_cast<wide_recipe&&>(rows);
+  ordinals = static_cast<buffer<size_t>&&>(map);
   return true;
 }
 

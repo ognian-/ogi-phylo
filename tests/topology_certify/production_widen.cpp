@@ -1,4 +1,5 @@
 #include "../../src/topology_certify_wide.hpp"
+#include "../../src/topology_certify_round.hpp"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -15,6 +16,58 @@ void check(bool value, const char* text, int line) {
 
 constexpr uint64_t full = 100000000;
 constexpr size_t n = 7;
+
+// Two disjoint odd cycles, after a long prefix of slack rows. The larger
+// dependency spans two words. A paid edge in its middle is pivoted first.
+uint64_t parity_cycles(bool wide, uint64_t limit = full) {
+  memory_budget memory{1 << 24};
+  error err{};
+  hybrid_bank bank{memory};
+  wide_recipe rows{memory};
+  hybrid_repack fit{memory};
+  constexpr size_t prefix = 2048, first = 65, second = 3;
+  bank.columns = bank.sites = first + second;
+  for (size_t j = 0; j < bank.columns; ++j) CHECK(fit.dual.push(.5, err));
+  for (size_t i = 0; i < prefix; ++i) {
+    CHECK(bank.rows.push({i, 1, 0}, err));
+    CHECK(bank.coefficients.push({0, 2}, err));
+  }
+  for (size_t j = 0; j < bank.columns; ++j) {
+    const auto next = j + 1 == first ? 0 : j + 1 == bank.columns ? first : j + 1;
+    CHECK(bank.rows.push({bank.coefficients.size(), 2, 1}, err));
+    CHECK(bank.coefficients.push({j, 1}, err) && bank.coefficients.push({next, 1}, err));
+  }
+  CHECK(rows.primitives.resize(bank.rows.size(), err));
+  CHECK(rows.selection.push({prefix + 31, {1, 2}}, err));
+  topology_bound_meter prep{full};
+  CHECK(check_hybrid_packing(bank, {rows.selection.data(), 1}, memory, prep, fit.packing, err));
+  fit.available = true;
+  buffer<uint8_t> saved{memory, true};
+  branch_report branch{memory};
+  automatic_widening run{saved, branch};
+  run.options.wide_edits = wide;
+  wide_job job{memory};
+  job.automatic = &run;
+  job.parity_passes = 1;
+  job.parity_limit = 2;
+  topology_bound_meter work{limit};
+  const bool ok = separate_parity(bank, rows, fit, job, memory, work, err);
+  if (limit != full) {
+    CHECK(!ok && work.stop == topology_bound_stop::work_limit && err.code == errc::none);
+    CHECK(rows.inputs.empty() && rows.cuts.empty() && bank.rows.size() == prefix + bank.columns);
+    CHECK(bank.coefficients.size() == prefix + 2 * bank.columns);
+    return work.used;
+  }
+  CHECK(ok && rows.cuts.size() == 2 && rows.inputs.size() == bank.columns);
+  CHECK(rows.cuts[0].count == first && rows.cuts[1].first == first && rows.cuts[1].count == second);
+  for (size_t j = 0; j < bank.columns; ++j) {
+    CHECK(rows.inputs[j].row == prefix + j && rows.inputs[j].multiplier == 1);
+    const auto cell = bank.coefficients[prefix + 2 * bank.columns + j];
+    CHECK(cell.column == j && cell.value == 1);
+  }
+  CHECK(bank.rows[prefix + bank.columns].rhs == 33 && bank.rows[prefix + bank.columns + 1].rhs == 2);
+  return work.used;
+}
 
 void nomination() {
   memory_budget memory{1 << 20};
@@ -326,6 +379,9 @@ void broad() {
 } // namespace
 
 int main() {
+  const auto compressed = parity_cycles(true);
+  CHECK(compressed < parity_cycles(false));
+  parity_cycles(true, compressed - 1);
   nomination();
   broad();
   cube first;
