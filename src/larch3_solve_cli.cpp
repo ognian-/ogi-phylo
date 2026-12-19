@@ -217,6 +217,27 @@ struct record {
   }
 };
 
+// A costly restore can double the normal pricing grant. Use the same
+// estimate when deciding whether a closing traversal can wait one step.
+struct partner_budget {
+  static constexpr uint64_t billion = 1'000'000'000;
+  static constexpr uint64_t traversal = 240 * billion;
+  uint64_t pricing;
+
+  constexpr partner_budget(bool paired, uint64_t short_grant, uint64_t load) noexcept
+      : pricing(short_grant ? short_grant : !paired ? 64 * billion :
+                load <= 40 * billion ? 160 * billion : 4 * smaller(load, 80 * billion)) {}
+
+  constexpr bool can_defer(unsigned steps_left, uint64_t time, uint64_t work) const noexcept {
+    return steps_left >= 2 && time >= 1000 && work >= pricing + traversal;
+  }
+};
+
+static_assert(partner_budget{true, 0, 0}.can_defer(2, 1000, 400'000'000'000));
+static_assert(!partner_budget{true, 0, UINT64_MAX}.can_defer(2, 1000, 559'999'999'999));
+static_assert(partner_budget{true, 0, UINT64_MAX}.can_defer(2, 1000, 560'000'000'000));
+static_assert(!partner_budget{true, 72'000'000'000, 0}.can_defer(1, 1000, UINT64_MAX));
+
 struct solution {
   options opt{};
   error err{};
@@ -657,6 +678,10 @@ struct solution {
         }
       }
       if (bank && !alternative) {
+        const bool extended = time >= 120 && i + 1 != initial_steps;
+        const auto short_grant = (deep ? 48 : 72) * billion;
+        const partner_budget budget{partner_batches != 0, extended ? 0 : short_grant,
+                                    prior.discovery.details.restore_work};
         q.branch_percent = 0;
         if (deep) q.work = smaller(remaining, 120 * billion);
         if (sibling) {
@@ -786,11 +811,11 @@ struct solution {
           if (deep) q.work = smaller(remaining, (c.release ? 96 : 44) * billion);
           a.policy = c.release ? "release" : flat ? "depth4" : "depth2";
         } else if (partner_batches && previous == "partners" && gap <= 2 &&
-                   (quiet || remaining < 400 * billion || time < 1000) &&
+                   (quiet || !budget.can_defer(max_steps - i, time, remaining)) &&
                    !prior.discovery.survivors && !prior.discovery.details.widths.refresh_after &&
                    remaining >= 24 * billion && time >= 60) {
           // A capped probe gives no infeasibility evidence. While the
-          // price is rising and there is room for both another 160B
+          // price is rising and there is room for both another
           // pricing call and a 240B traversal, keep growing the bank.
           // Retain trial children when the time comes to split.
           c.operands = true;
@@ -799,14 +824,14 @@ struct solution {
           c.admission = td::admission_policy::diverse;
           c.branch_scale = 16;
           c.restore_percent = 75;
-          q.work = smaller(remaining, 240 * billion);
+          q.work = smaller(remaining, budget.traversal);
           q.branch_percent = 100;
           a.policy = "close";
         } else if (compressed || prior.discovery.details.paid.promoted) {
           compressed = true;
           c.operands = c.stagger_widths = true;
           c.pilot_rounds = 16;
-          q.work = smaller(remaining, (deep ? 48 : 72) * billion);
+          q.work = smaller(remaining, short_grant);
           a.policy = "grow-paid";
           const bool paired = partner_batches != 0;
           if (paired || (growth_calls >= 3 && flat >= 2)) {
@@ -818,16 +843,8 @@ struct solution {
             c.edits = !paired ? td::edit_phase::unit :
                       partner_batches == 1 ? td::edit_phase::distance : td::edit_phase::metric;
             c.leaf_operands = v.proof_version == 6;
-            if (time >= 120 && i + 1 != initial_steps) {
-              c.pilot_rounds = partner_batches < 2 ? 32 : 64;
-              // Restoring long pair and triple operands can be more
-              // expensive than generating a fresh cycle. Scale the next
-              // lease with the last measured load, within the shared cap.
-              const auto load = smaller(prior.discovery.details.restore_work, 80 * billion);
-              const auto grant = !paired ? 64 * billion :
-                  load > 40 * billion ? 4 * load : 160 * billion;
-              q.work = smaller(remaining, grant);
-            }
+            if (extended) c.pilot_rounds = partner_batches < 2 ? 32 : 64;
+            q.work = smaller(remaining, budget.pricing);
             a.policy = "partners";
           }
           // A restore already costing a third of this grant has little
