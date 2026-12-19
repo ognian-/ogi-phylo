@@ -1,5 +1,10 @@
 # Publishing the native Larch3 sources
 
+The [R20 release scope](R20-plan.md) targets the strongest verified
+lower bound and tree score for each of d1–d10 from one automatic
+command. [Rescoring R19](R20-baseline.tsv) leaves three lower bounds
+to recover. Startmat moves to the following release.
+
 See the [native CLI guide](../README.production.md) for user commands, the
 [initial qualification](QUALIFICATION.md) for the production build and the
 [R0–R5 reconstruction report](RECONSTRUCTION.md) for the founder lineages.
