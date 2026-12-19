@@ -2,8 +2,10 @@
 
 The [R20 release scope](R20-plan.md) targets the strongest verified
 lower bound and tree score for each of d1–d10 from one automatic
-command. [Rescoring R19](R20-baseline.tsv) leaves three lower bounds
-to recover. Startmat moves to the following release.
+command. [Rescoring R19](R20-baseline.tsv) left three lower bounds
+to recover. Startmat moves to the following release. See the
+[source review](R20-source.md), [two paired tests](R20-gate.md)
+and [offline proof and solution checks](R20-replay.md).
 
 See the [native CLI guide](../README.production.md) for user commands, the
 [initial qualification](QUALIFICATION.md) for the production build and the
@@ -138,7 +140,7 @@ Inspect `git -C "$public" diff "$(cat publication/upstream.commit)" origin/main`
 
 [manifest.tsv](manifest.tsv) contains one research path and one export path per row, separated by a tab and sorted by export path. [assets.tsv](assets.tsv) supplies fixed mappings. They include the standalone CMake entry point, production README, dependency bootstrap, ELF audit, native workspace test, shared command fixtures and notices. The public MIT notice remains `LICENSE`. The research BSD notice ships as `LICENSE.research`.
 
-[closure.awk](closure.awk) starts from the explicit compilation roots and production CMake tests in [Larch3Production.cmake](../cmake/Larch3Production.cmake). It expands the literal `foreach(NAME IN ITEMS ...)` lists used by the tests and traverses local quoted and Larch3 includes, skipping private-only branches selected out by `LARCH3_PUBLIC_RELEASE` or `LARCH3_CHAIN_ONLY`. Other conditions retain both branches. Unrelated files in the same directories stay out. If a target begins generating sources or using new CMake syntax, extend the scanner and its tests first. The exporter compares the generated mapping to the reviewed manifest before use.
+[closure.awk](closure.awk) starts from the explicit compilation roots and production CMake tests in [Larch3Production.cmake](../cmake/Larch3Production.cmake). It expands the literal `foreach(NAME IN ITEMS ...)` lists used by the tests and traverses local quoted and Larch3 includes. It follows the release settings for `LARCH3_PUBLIC_RELEASE`, `LARCH3_CHAIN_ONLY` and `LARCH3_RESEARCH_CONTROLS`. Other conditions retain both branches. [Larch3Research.cmake](../cmake/Larch3Research.cmake) and the guarded research includes stay in this checkout. Because the exporter copies whole files, keep manual implementations in separate source files. If a target begins generating sources or using new CMake syntax, extend the scanner and its tests first. The exporter compares the generated mapping to the reviewed manifest before use.
 
 ```bash
 publication/inventory.sh --print > "$stage/candidate.tsv"
