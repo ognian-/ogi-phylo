@@ -265,19 +265,20 @@ struct grow {
   }
 };
 
-// Price the connectivity effect of every possible insertion into the
-// same partial projection. Each old class splits into a connected clique
-// along the new coordinate. Two old Hamming-one neighbors remain adjacent
-// after contracting those cliques iff some allele occurs on both sides.
-// The component count is exact, its contribution to the ranking is only
-// advice. A full contact/metric/attachment check still prices each offer.
+// Rank insertions by how far they separate projected words. For
+// each distance d, contract the alleles of an old word into a clique.
+// Old edges of length < d survive. An edge of length d survives iff
+// its endpoints share an allele. Count components after contraction
+// using the same masks for every insertion on this core. Only the
+// subsequent contact, metric and attachment checks can earn a debit.
 struct insertion_graph {
   using mask = __uint128_t;
   static constexpr size_t capacity = 128;
-  mask neighbors[capacity], all;
-  unsigned components{};
+  static constexpr unsigned levels = 5;
+  mask neighbors[levels + 1][capacity], all;
+  unsigned parts[levels + 1]{}, last{};
 
-  unsigned count(const mask* states = nullptr) const noexcept {
+  unsigned count(unsigned level, const mask* states = nullptr) const noexcept {
     auto unseen = all;
     unsigned total{};
     while (unseen) {
@@ -288,12 +289,12 @@ struct insertion_graph {
         const auto v = queue & -queue;
         const auto index = uint64_t(v) ? __builtin_ctzll(uint64_t(v)) :
                                          64 + __builtin_ctzll(uint64_t(v >> 64));
-        auto next = neighbors[index] & unseen;
+        auto next = neighbors[level][index] & unseen;
         if (next && states) {
           mask shared{};
           for (size_t j = 0; j < 4; ++j)
             if (states[j] & v) shared |= states[j];
-          next &= shared;
+          next &= shared | neighbors[level - 1][index];
         }
         queue = (queue ^ v) | next;
         unseen ^= next;
@@ -304,11 +305,11 @@ struct insertion_graph {
 
   bool prepare(grow& g, const uint64_t* sites, size_t width) noexcept {
     const auto n = g.count;
-    if (!g.work.take(n * n + 4 * n + width)) return false;
+    if (!g.work.take(n * n + (4 + 4 * levels) * n + width)) return false;
     all = ~mask{0} >> (capacity - n);
     uint64_t words[capacity];
     for (size_t i = 0; i < n; ++i) {
-      neighbors[i] = 0;
+      for (auto& level : neighbors) level[i] = 0;
       words[i] = 0;
     }
     for (size_t i = 0; i < width; ++i) {
@@ -324,11 +325,17 @@ struct insertion_graph {
       for (size_t j = 0; j < i; ++j) {
         const auto diff = words[i] ^ words[j];
         const auto changed = (diff | (diff >> 1)) & 0x5555555555555555ULL;
-        if (!changed || (changed & (changed - 1))) continue;
-        neighbors[i] |= mask{1} << j;
-        neighbors[j] |= mask{1} << i;
+        const auto d = unsigned(__builtin_popcountll(changed));
+        if (d > levels || !d) continue;
+        neighbors[d][i] |= mask{1} << j;
+        neighbors[d][j] |= mask{1} << i;
       }
-    components = count();
+    for (unsigned d = 1; d <= levels; ++d) {
+      for (size_t i = 0; i < n; ++i) neighbors[d][i] |= neighbors[d - 1][i];
+      last = d;
+      parts[d] = count(d);
+      if (parts[d] == 1) break;
+    }
     return true;
   }
 
@@ -336,7 +343,7 @@ struct insertion_graph {
   // touched class for the current candidate.
   bool score(grow& g, const pattern& p, double& value) const noexcept {
     const auto& c = g.input.columns[p.site];
-    if (!g.work.take(1 + c.size + 2 * g.count)) return false;
+    if (!g.work.take(1 + c.size + 2 * last * g.count)) return false;
     mask states[4]{};
     auto& reference = states[__builtin_ctz(unsigned(c.reference_mask))];
     reference = all;
@@ -347,9 +354,14 @@ struct insertion_graph {
       states[__builtin_ctz(unsigned(allele))] |= bit;
       if (g.cells[i].deviations == g.cells[i].size) reference &= ~bit;
     }
-    const auto after = count(states);
-    if (after > components)
-      value = (components == 1 ? 0.6 : 0.0) + 0.4 * double(after - components);
+    const auto after = count(1, states);
+    value = double(after - parts[1]);
+    // The new count at threshold d lies between the old counts
+    // at d and d-1. Equal counts therefore need no second flood.
+    for (unsigned d = 2; d <= last; ++d) {
+      if (parts[d] == parts[d - 1]) continue;
+      value += 0.94 * double(count(d, states) - parts[d]);
+    }
     return true;
   }
 };
@@ -459,13 +471,17 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
   // Advance only the mutation draw. Dual prices, the panel ranking,
   // challenger order and all other separators follow the real pass.
   pass = mutation_pass(pass, widths);
+  // A column with only singleton exceptions cannot split a partition
+  // by more than its own site floor. In wide sweeps spend those slots
+  // on informative representatives. This changes nomination only.
+  const bool wide = widths && widths->wide_edits;
   const auto tips = size_t(input.leaves) + 1;
   buffer<size_t> classes{memory, true};
   grow g{input, prices, work, candidates, err, buffer<pattern>{memory, true},
          buffer<size_t>{memory, true}, buffer<size_t>{memory, true},
          buffer<uint8_t>{memory, true}, buffer<cell>{memory, true}};
   if (!work.take(input.sites) || !classes.resize(input.sites, err) ||
-      !g.collect(true, classes.data()) || !work.take(tips) || !g.membership.resize(tips, err) ||
+      !g.collect(!wide, classes.data()) || !work.take(tips) || !g.membership.resize(tips, err) ||
       !work.take(tips) || !g.states.resize(tips, err) || !work.take(tips) ||
       !g.cells.resize(tips, err)) return false;
   // Maintain the partition induced by the union with the other endpoint.
@@ -480,9 +496,9 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
 
   // Every alternative has to earn its own integer debit before it can
   // be paired. Joint split counts only rank the finite candidate menu.
-  const bool wide = widths && widths->wide_edits;
   const auto probe = [&](const uint64_t* sites, size_t width, size_t floor, double price,
                          double challenge, bool paired) noexcept {
+    if (wide && width < 2) return true;
     if (wide) ++widths->wide_probes;
     topology_counted_block computed{memory};
     uint64_t metric{};
@@ -585,6 +601,7 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
         if (!j || j > input.sites || label.tip != 1 ||
             (i && j <= parents.labels[parent.first + i - 1].block))
           return fail(err, errc::malformed, j, "invalid mutation site");
+        if (wide && !classes[j - 1]) continue;
         if (regrow ? erase[i] : drop < parent.count && (i + parent.count - drop) % parent.count < remove) {
           omitted = j;
           continue;
@@ -633,7 +650,11 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
           size_t edges{};
           if (paired && !joint.gain(p, edges)) return false;
           const auto benefit = paired ? 0.25 * double(more) + 0.75 * double(edges) : double(more);
-          const auto value = benefit + fragmentation - (p.states - 1) - cost + double(draw >> 32) / 8589934592.0;
+          // A joint refinement can leave the individual operand weak.
+          // Favor additional observed words and separated components
+          // before repricing both sides on their actual coordinates.
+          const auto predicted = wide ? benefit + 0.06 * double(more) + 1.08 * fragmentation : benefit;
+          const auto value = predicted - (p.states - 1) - cost + double(draw >> 32) / 8589934592.0;
           if (fork && !work.take(breadth)) return false;
           size_t pos{};
           while (pos < breadth && shortlist[pos] && scores[pos] >= value) ++pos;

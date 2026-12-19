@@ -78,13 +78,19 @@ void operand_restore() {
     return build_hybrid_rows(input, structure, empty, terms, 2, labels, 8, memory, work, bank, err,
                              nullptr, nullptr, terms, 2, fast);
   };
-  topology_bound_meter ordinary{full}, fast{full};
+  // The chart fits in this grant for a fresh proposal. Enumerating
+  // all smaller networks first would exceed it.
+  topology_bound_meter ordinary{10'000}, fast{full};
   CHECK(build(false, ordinary) && bank.rows[1].rhs == 4);
+  topology_bound_meter fresh_limit{ordinary.used - 1};
+  CHECK(!build(false, fresh_limit) && fresh_limit.stop == topology_bound_stop::work_limit && bank.rows.empty());
   CHECK(build(true, fast) && fast.used < ordinary.used);
   CHECK(bank.rows[0].rhs == 2 && bank.rows[1].rhs == 4 && bank.coefficients.size() == 11);
   topology_bound_meter short_work{fast.used - 1};
   CHECK(!build(true, short_work) && short_work.stop == topology_bound_stop::work_limit && bank.rows.empty());
   terms[1].index = 5;
+  topology_bound_meter retry{full};
+  CHECK(!build(false, retry) && err.code == errc::malformed && bank.rows.empty());
   CHECK(!build(true, fast) && err.code == errc::malformed && bank.rows.empty());
   terms[1].index = 4;
   labels[4].block = 4;

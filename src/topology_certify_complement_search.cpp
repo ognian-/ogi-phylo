@@ -622,9 +622,9 @@ struct search {
 
   bool mutate(size_t cap) noexcept {
     const bool wide = widths && widths->wide_edits;
-    // Keep both sides of the paired seeds, then spend the extra wide
-    // parent slots on projections with individual payments.
-    const auto room = cap / (wide ? 4 : 8);
+    // Retain both ends of the paired seeds. Include more of the paid
+    // singles and interaction operands in wide replacement sweeps.
+    const auto room = wide ? cap * 2 / 3 : cap / 8;
     const auto count = panel.size() < room ? panel.size() : room;
     if (!count) return true;
     if (partners.size() > count)
@@ -660,7 +660,7 @@ struct search {
     auto local = work;
     local.limit = local.used + (local.limit - local.used) / 3;
     const auto* target = live ? points.coordinates.data() + challengers[0] : nullptr;
-    const bool ok = mutate_operands(input, opt.dual.data(), target, parents, pass, wide ? 4 * cap : cap, memory,
+    const bool ok = mutate_operands(input, opt.dual.data(), target, parents, pass, wide ? 12 * cap : cap, memory,
                                     local, batch, report.mutations, err, widths, partners.size() / 2);
     if (widths) {
       ++widths->calls;
@@ -708,14 +708,18 @@ struct search {
         if (!evaluate(a, sites, p.count, p.index) || !project(a, sites, p.count, count)) return false;
         order[i] = i;
         const auto jitter = double(mix(i ^ mix(pass)) >> 32) / 17179869184.0;
-        cost[i] = a.priority + jitter - 0.007 * double(p.count) - (a.violated ? 1.0 : 0.0);
+        // Prefer a proved excess over raw width. Both menu scores
+        // use the same debit. Only an actual pair violation can win
+        // additional credit for a larger cycle rank.
+        const auto credit = 0.012 * double(p.index);
+        cost[i] = a.priority + jitter - credit - (a.violated ? 1.0 : 0.0);
         for (size_t j = 0; j < count; ++j) {
           uint64_t rank{};
           if (!pair(j, count, rank, a.classes)) return false;
           if (!rank) continue;
           const auto gain = double(rank) - a.slack - panel[j].slack;
           if (gain <= epsilon) continue;
-          const auto paired = -0.5 - gain + jitter;
+          const auto paired = -0.5 - gain + jitter - credit - 0.05 * double(rank);
           if (paired < cost[i]) cost[i] = paired;
         }
       }
@@ -844,7 +848,10 @@ struct search {
         a.priority -= (roles[i] & 4) ? 1.25 : (roles[i] & 2) ? 0.25 : 0.0;
         if (roles[i] & 8) a.priority -= 0.5;
         a.priority -= double(width) * (pass % 3 ? 0.012 : 0.002);
-        if (widths && widths->wide_edits && (roles[i] & 2)) a.priority = -3;
+        // Include endpoints paid only through interactions or cuts.
+        // Debit breaks the tie even between equal-width projections.
+        if (widths && widths->wide_edits && (roles[i] & 6))
+          a.priority = -3 - 0.02 * double(debit);
         if (!allow.empty() && allow[i] == 2) a.priority = -4;
         if (!allow.empty() && allow[i] == 3) a.priority = -5;
       } else if (!pass || pass % 3)
@@ -911,6 +918,38 @@ struct search {
     ++report.pairs;
     const auto m = panel[i].classes;
     const auto width = m + (candidate_classes ? candidate_classes : panel[j].classes);
+    // Small alphabets fit the distinct neighbors of each left word
+    // into two masks. Contract a single edge at every nonempty left
+    // vertex. A remaining edge closes a cycle iff its right endpoints
+    // are already in the same contracted component.
+    if (widths && widths->wide_edits && m <= 128 && width - m <= 128) {
+      if (!work.take(width + m + tips)) return false;
+      uint64_t edges[128][2];
+      for (size_t r = 0; r < m; ++r) edges[r][0] = edges[r][1] = 0;
+      for (size_t r = 0; r < width - m; ++r) forest[r] = uint32_t(r);
+      for (size_t t = 0; t < tips; ++t) {
+        const auto a = colors[i * tips + t], b = colors[j * tips + t];
+        edges[a][b >> 6] |= uint64_t{1} << (b & 63);
+      }
+      size_t charge{};
+      for (size_t r = 0; r < m; ++r) {
+        auto root = UINT32_MAX;
+        for (unsigned w = 0; w < 2; ++w) {
+          for (auto bits = edges[r][w]; bits; bits &= bits - 1) {
+            ++charge;
+            auto next = 64 * w + unsigned(__builtin_ctzll(bits));
+            while (next != forest[next]) {
+              ++charge;
+              next = forest[next] = forest[forest[next]];
+            }
+            if (root == UINT32_MAX) root = next;
+            else if (root == next) ++bonus;
+            else forest[next] = root;
+          }
+        }
+      }
+      return work.take(charge);
+    }
     if (!work.take(width + tips))
       return false;
     for (size_t r = 0; r < width; ++r)

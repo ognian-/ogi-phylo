@@ -247,11 +247,10 @@ struct row_builder {
         if (!checked_add(base, debit, goal) || goal <= floor ||
             goal - distinct > topology_network_arity + 1)
           return fail(err, errc::malformed, debit, "invalid network projection target");
-        // Paired edits can earn this debit directly from the attachment
-        // chart. Recompute it from the observed words before constructing
-        // the latent catalog. A shortfall leaves the original floor intact.
-        if (operand_restore && computed.components >= 3 && computed.components <= 8 &&
-            computed.rows.size() <= 512) {
+        // Fresh edits and restored operands can earn the requested debit
+        // directly from the observed words. A shortfall leaves the original
+        // floor intact for network enumeration.
+        if (computed.components >= 3 && computed.components <= 8 && computed.rows.size() <= 512) {
           topology_attachment_result bound{};
           if (!topology_attachment_floor(computed.rows.data(), computed.rows.size(), count,
                                          memory, work, bound, err)) return false;

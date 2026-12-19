@@ -134,6 +134,65 @@ void losing_edits() {
   CHECK(err.code == errc::malformed);
 }
 
+// The first two sites cost their singleton floors. One has a private
+// change and the other has the reference as the only exceptional tip.
+// The remaining three are informative. A wide parent can lose even its
+// entire core and still regrow a valid projection.
+void informative_edits() {
+  const topology_bound_deviation data[][3]{
+      {{0, 2}}, {{0, 2}, {1, 2}, {2, 2}}, {{0, 2}, {1, 2}},
+      {{0, 2}, {2, 2}}, {{1, 2}, {2, 2}}};
+  const topology_bound_column cols[]{{data[0], 1, 1}, {data[1], 3, 1}, {data[2], 2, 1},
+                                     {data[3], 2, 1}, {data[4], 2, 1}};
+  const topology_bound_input input{cols, 5, 3};
+  memory_budget memory{1 << 24};
+  error err{};
+  topology_bound_meter work{full};
+  wide_recipe parents{memory}, edited{memory};
+  for (size_t n = 2; n <= 4; n += 2) {
+    CHECK(parents.primitives.push({hybrid_kind::diversity, 1, parents.labels.size(), n}, err));
+    for (size_t k = 1; k <= n; ++k) CHECK(parents.labels.push({k, 1}, err));
+  }
+  width_report wide{};
+  wide.wide_edits = wide.edited_partners = true;
+  uint64_t mutations{};
+  double prices[5]{};
+  CHECK(mutate_operands(input, prices, nullptr, parents, 0, 64, memory, work, edited,
+                        mutations, err, &wide, 1));
+  CHECK(wide.wide_offers && edited.primitives.size() == wide.wide_offers);
+  for (const auto& label : edited.labels) CHECK(label.block >= 3 && label.block <= 5);
+  replay(input, edited, memory);
+  CHECK(parents.labels.size() == 6 && parents.labels[0].block == 1);
+}
+
+// Two squares separated by two copies of the same coordinate.
+// Inserting the cheaper third copy changes neither the observed
+// partition nor the unit components. It breaks every length-two
+// connection between the squares and the metric pays one more.
+void distant_edits() {
+  const topology_bound_deviation x[]{{0, 2}, {2, 2}, {4, 2}, {6, 2}};
+  const topology_bound_deviation y[]{{1, 2}, {2, 2}, {5, 2}, {6, 2}};
+  const topology_bound_deviation z[]{{3, 2}, {4, 2}, {5, 2}, {6, 2}};
+  const topology_bound_column cols[]{{x, 4, 1}, {y, 4, 1}, {z, 4, 1}, {z, 4, 1}, {z, 4, 1}};
+  const topology_bound_input input{cols, 5, 7};
+  memory_budget memory{1 << 24};
+  error err{};
+  topology_bound_meter work{full};
+  wide_recipe parent{memory}, edited{memory};
+  CHECK(parent.primitives.push({hybrid_kind::connector, 4, 0, 4}, err));
+  for (size_t j = 1; j <= 4; ++j) CHECK(parent.labels.push({j, 1}, err));
+  replay(input, parent, memory);
+  width_report wide{};
+  wide.wide_edits = true;
+  uint64_t mutations{};
+  double prices[]{0, 0, 0.125, 0.125, 0};
+  CHECK(mutate_operands(input, prices, nullptr, parent, 0, 32, memory, work, edited,
+                        mutations, err, &wide));
+  CHECK(edited.primitives.size() && edited.primitives[0].count == 5);
+  CHECK(edited.primitives[0].index == 4 && edited.primitives[0].kind == hybrid_kind::connector);
+  replay(input, edited, memory);
+}
+
 // Changing representatives must keep all pattern classes reachable. Sites
 // one and four differ only by a permutation of the reference and alternate.
 void aliases() {
@@ -444,6 +503,8 @@ void edited_contacts() {
 } // namespace
 
 int main() {
+  informative_edits();
+  distant_edits();
   edited_contacts();
   losing_edits();
   rolling();

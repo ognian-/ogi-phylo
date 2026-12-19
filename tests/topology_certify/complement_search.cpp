@@ -102,6 +102,58 @@ void kernel() {
   CHECK(!f.rebuild(bank, 0, 7) && bank.rows.empty());
 }
 
+// A ring on two sets of k labels, with one chord and duplicates of
+// the reference and chord. Test both mask boundaries and the fallback.
+void long_cycles(unsigned k) {
+  topology_bound_deviation dev[16][264]{};
+  topology_bound_column cols[16]{};
+  for (unsigned j = 0; j < 16; ++j) cols[j] = {dev[j], 0, 1};
+  size_t tips{};
+  const auto edge = [&](unsigned a, unsigned b) {
+    const auto word = a | (b << 8);
+    for (unsigned j = 0; j < 16; ++j)
+      if ((word >> j) & 1) dev[j][cols[j].size++] = {tips, 2};
+    ++tips;
+  };
+  for (unsigned i = 0; i < k; ++i) {
+    edge(i, i);
+    edge(i, (i + 1) % k);
+  }
+  edge(0, k - 1);
+  edge(0, k - 1);
+  const topology_bound_input input{cols, 16, tips};
+  for (unsigned wide = 0; wide < 2; ++wide) {
+    memory_budget memory{1 << 25};
+    topology_bound_meter work{full};
+    error err{};
+    topology_weighted_bank weights{memory};
+    topology_structure_bank structure{memory};
+    wide_recipe rows{memory};
+    hybrid_repack fit{memory};
+    counter_points points{memory};
+    complement_report report{};
+    width_report widths{};
+    widths.wide_edits = wide;
+    CHECK(initialize_topology_weighted(input, weights, memory, work, err));
+    for (unsigned i = 0; i < 2; ++i) {
+      CHECK(rows.primitives.push({hybrid_kind::diversity, k - 9, rows.labels.size(), 8}, err));
+      for (unsigned j = 1; j <= 8; ++j) {
+        CHECK(rows.labels.push({8 * i + j, 1}, err));
+        CHECK(fit.dual.push(0, err));
+      }
+    }
+    CHECK(separate_complements(input, weights, fit, points, rows, 0, 1, report, memory, work,
+                               err, false, &widths));
+    CHECK(report.pairs == 1 && report.cycles_kept == 1 && rows.primitives.size() == 3);
+    CHECK(rows.primitives[2].index == 2);
+    hybrid_bank bank{memory};
+    CHECK(build_hybrid_rows(input, structure, weights, rows.primitives.data() + 2, 1,
+                            rows.labels.data(), rows.labels.size(), memory, work, bank, err,
+                            nullptr, nullptr, rows.primitives.data(), 2));
+    CHECK(bank.rows[0].rhs == 2 * (k - 9) + 2);
+  }
+}
+
 void survivors() {
   fixture f;
   for (auto& x : f.fit.dual)
@@ -469,6 +521,8 @@ void replay(bool cut, bool split) {
 
 } // namespace
 int main() {
+  constexpr unsigned sizes[]{63, 64, 65, 127, 128, 129};
+  for (auto k : sizes) long_cycles(k);
   kernel();
   survivors();
   limits();
