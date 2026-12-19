@@ -1,0 +1,2 @@
+suite	cases	attempts	verified	binaries	tree_cases	lower_cases	native_cases	both_cases	replays	metered	known_work	known_verify_work	solve_wall_ns_sum	replay_wall_ns_sum	solve_cpu_us	replay_cpu_us	solve_wall_over_seconds	failed	paired_cases	qualified_cases
+FAIL	11	22	22	1	10	8	10	7	22	22	4010597815675	83140354406	22183566465761	97048878964	29387713138	97026514	0	0	11	7

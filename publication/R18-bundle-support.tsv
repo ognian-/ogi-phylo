@@ -1,0 +1,3 @@
+arm	prior_bank	prior_active	final_bank	final_active	shared_bank	shared_active	charge_n	margin_n	direct	prior_paid	prior_dormant	prior_dormant_interacting	fresh	shared_direct	shared_dormant	dormant_bonus_n	decisive	denominator
+ordinary	8881	270	10116	259	8906	135	61801461577	1461577	95	79	8	8	8	59	2	16437738	5	100000000
+bundle	8881	270	10337	230	8906	135	61804612660	4612660	99	82	8	8	9	59	2	35805358	2	100000000
