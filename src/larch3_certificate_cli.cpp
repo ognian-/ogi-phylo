@@ -553,6 +553,11 @@ void describe_searches(io::json_writer& json, const topology_receipt_detail::cam
             .field("leaf_kept", w.leaf_kept).field("leaf_parents", w.leaf_parents)
             .field("wide_probes", w.wide_probes).field("wide_offers", w.wide_offers)
             .field("wide_kept", w.wide_kept);
+      if (w.wide_edits) {
+        using topology_receipt_detail::edit_phase;
+        json.field("edit_phase", w.phase == edit_phase::unit ? "unit" :
+                                 w.phase == edit_phase::metric ? "metric" : "distance");
+      }
     }
     const auto counts = [&](const char* name, const uint64_t (&values)[6]) noexcept {
       json.key(name).array();

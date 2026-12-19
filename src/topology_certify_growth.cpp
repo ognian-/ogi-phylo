@@ -294,7 +294,7 @@ struct insertion_graph {
           mask shared{};
           for (size_t j = 0; j < 4; ++j)
             if (states[j] & v) shared |= states[j];
-          next &= shared | neighbors[level - 1][index];
+          next &= level == 1 ? shared : shared | neighbors[level - 1][index];
         }
         queue = (queue ^ v) | next;
         unseen ^= next;
@@ -303,13 +303,14 @@ struct insertion_graph {
     return total;
   }
 
-  bool prepare(grow& g, const uint64_t* sites, size_t width) noexcept {
+  bool prepare(grow& g, const uint64_t* sites, size_t width, bool unit) noexcept {
     const auto n = g.count;
-    if (!g.work.take(n * n + (4 + 4 * levels) * n + width)) return false;
+    const unsigned end = unit ? 1 : levels;
+    if (!g.work.take(n * n + (unit ? 4 : 4 + 4 * levels) * n + width)) return false;
     all = ~mask{0} >> (capacity - n);
     uint64_t words[capacity];
     for (size_t i = 0; i < n; ++i) {
-      for (auto& level : neighbors) level[i] = 0;
+      for (unsigned d = 1; d <= end; ++d) neighbors[d][i] = 0;
       words[i] = 0;
     }
     for (size_t i = 0; i < width; ++i) {
@@ -326,12 +327,13 @@ struct insertion_graph {
         const auto diff = words[i] ^ words[j];
         const auto changed = (diff | (diff >> 1)) & 0x5555555555555555ULL;
         const auto d = unsigned(__builtin_popcountll(changed));
-        if (d > levels || !d) continue;
+        if (d > end || !d) continue;
         neighbors[d][i] |= mask{1} << j;
         neighbors[d][j] |= mask{1} << i;
       }
-    for (unsigned d = 1; d <= levels; ++d) {
-      for (size_t i = 0; i < n; ++i) neighbors[d][i] |= neighbors[d - 1][i];
+    for (unsigned d = 1; d <= end; ++d) {
+      if (d > 1)
+        for (size_t i = 0; i < n; ++i) neighbors[d][i] |= neighbors[d - 1][i];
       last = d;
       parts[d] = count(d);
       if (parts[d] == 1) break;
@@ -475,6 +477,8 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
   // by more than its own site floor. In wide sweeps spend those slots
   // on informative representatives. This changes nomination only.
   const bool wide = widths && widths->wide_edits;
+  const bool unit = wide && widths->phase == edit_phase::unit;
+  const bool metric_first = wide && widths->phase == edit_phase::metric;
   const auto tips = size_t(input.leaves) + 1;
   buffer<size_t> classes{memory, true};
   grow g{input, prices, work, candidates, err, buffer<pattern>{memory, true},
@@ -502,10 +506,20 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
     if (wide) ++widths->wide_probes;
     topology_counted_block computed{memory};
     uint64_t metric{};
-    const auto price_block = wide ? count_topology_edit : count_topology_block;
+    const auto price_block = metric_first ? project_topology_components :
+                             wide ? count_topology_edit : count_topology_block;
     if (!price_block(input, sites, width, memory, work, computed, err) ||
         !topology_structure_detail::metric_floor(computed, width, memory, work, metric, err))
       return false;
+    // Every component of a disconnected unit graph has a boundary.
+    // Choosing one contact per component bounds the minimum cover
+    // from above. Skip the cover only when it cannot beat the metric.
+    if (metric_first && computed.components > 1 &&
+        metric < computed.rows.size() - 1 + computed.components) {
+      topology_counted_block charged{memory};
+      if (!count_topology_edit(input, sites, width, memory, work, charged, err)) return false;
+      computed.lower = charged.lower;
+    }
     if (widths) {
       ++widths->checked_all;
       if (width >= 27) ++widths->checked[width - 27];
@@ -627,7 +641,7 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
         const bool connect = wide && g.count <= insertion_graph::capacity;
         if (!connect && g.count == tips) break;
         insertion_graph graph;
-        if (connect && !graph.prepare(g, sites, width)) return false;
+        if (connect && !graph.prepare(g, sites, width, unit)) return false;
         const size_t breadth = fork ? 4 : 1;
         const pattern* shortlist[4]{};
         double scores[4]{};
@@ -638,6 +652,8 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
           if (width == start && p.site + 1 == omitted) continue;
           double fragmentation{};
           if (connect && !graph.score(g, p, fragmentation)) return false;
+          if (unit && fragmentation)
+            fragmentation = (graph.parts[1] == 1 ? 0.6 : 0.0) + 0.4 * fragmentation;
           if (!more) {
             if (!fragmentation) continue;
             if (!work.take(width)) return false;
@@ -653,7 +669,8 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
           // A joint refinement can leave the individual operand weak.
           // Favor additional observed words and separated components
           // before repricing both sides on their actual coordinates.
-          const auto predicted = wide ? benefit + 0.06 * double(more) + 1.08 * fragmentation : benefit;
+          const auto predicted = unit ? benefit + 0.10 * double(more) + 1.15 * fragmentation :
+                                 wide ? benefit + 0.06 * double(more) + 1.08 * fragmentation : benefit;
           const auto value = predicted - (p.states - 1) - cost + double(draw >> 32) / 8589934592.0;
           if (fork && !work.take(breadth)) return false;
           size_t pos{};

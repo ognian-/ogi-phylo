@@ -831,7 +831,8 @@ struct search {
     // Keep the entire search bank available throughout a stage. Only its
     // final handoff may discard dormant rows. A split log binds its own
     // original ordinals and always travels with the full bank.
-    const bool trim = final && run.options.wide_edits && run.passes && !run.interrupted_round &&
+    const bool trim = final && run.options.wide_edits && run.options.edits != edit_phase::unit &&
+                      run.passes && !run.interrupted_round &&
                       branch.empty() && !keep.empty() && !rows.selection.empty();
     size_t saved_rows = bank.rows.size();
     const bool saved = trim
@@ -2070,6 +2071,7 @@ struct search {
     run.details.widths.refresh_challengers = run.options.refresh_challengers;
     run.details.widths.leaf_operands = run.options.leaf_operands;
     run.details.widths.wide_edits = run.options.wide_edits;
+    run.details.widths.phase = run.options.edits;
     if (run.options.leaf_operands &&
         !leaf_operand_ids(proof, weights.rows.size(), memory, work, leaf_ids, run.details.widths, err))
       return false;

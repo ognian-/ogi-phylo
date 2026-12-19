@@ -178,7 +178,7 @@ void distant_edits() {
   memory_budget memory{1 << 24};
   error err{};
   topology_bound_meter work{full};
-  wide_recipe parent{memory}, edited{memory};
+  wide_recipe parent{memory};
   CHECK(parent.primitives.push({hybrid_kind::connector, 4, 0, 4}, err));
   for (size_t j = 1; j <= 4; ++j) CHECK(parent.labels.push({j, 1}, err));
   replay(input, parent, memory);
@@ -186,11 +186,20 @@ void distant_edits() {
   wide.wide_edits = true;
   uint64_t mutations{};
   double prices[]{0, 0, 0.125, 0.125, 0};
-  CHECK(mutate_operands(input, prices, nullptr, parent, 0, 32, memory, work, edited,
-                        mutations, err, &wide));
-  CHECK(edited.primitives.size() && edited.primitives[0].count == 5);
-  CHECK(edited.primitives[0].index == 4 && edited.primitives[0].kind == hybrid_kind::connector);
-  replay(input, edited, memory);
+  constexpr edit_phase modes[]{edit_phase::unit, edit_phase::distance, edit_phase::metric};
+  for (auto mode : modes) {
+    wide_recipe edited{memory};
+    wide.phase = mode;
+    CHECK(mutate_operands(input, prices, nullptr, parent, 0, 32, memory, work, edited,
+                          mutations, err, &wide));
+    if (mode == edit_phase::unit) {
+      for (auto p : edited.primitives) CHECK(p.count < 5);
+      continue;
+    }
+    CHECK(edited.primitives.size() && edited.primitives[0].count == 5);
+    CHECK(edited.primitives[0].index == 4 && edited.primitives[0].kind == hybrid_kind::connector);
+    replay(input, edited, memory);
+  }
 }
 
 // Changing representatives must keep all pattern classes reachable. Sites

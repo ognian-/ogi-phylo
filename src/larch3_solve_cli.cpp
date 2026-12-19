@@ -586,7 +586,7 @@ struct solution {
     certificate_result fork_parent{};
     ogi::sha256_digest prior_key{};
     const bool tracked_prior = resume_bank && state_key(evidence, prior_key);
-    bool paired{};
+    unsigned partner_batches{};
     for (unsigned i = 0; i < max_steps; ++i) {
       if (i >= initial_steps && (!compressed || !bank)) break;
       const auto time = proof_time();
@@ -785,13 +785,14 @@ struct solution {
           c.release = flat && quiet;
           if (deep) q.work = smaller(remaining, (c.release ? 96 : 44) * billion);
           a.policy = c.release ? "release" : flat ? "depth4" : "depth2";
-        } else if (paired && previous == "partners" && gap <= 2 &&
+        } else if (partner_batches && previous == "partners" && gap <= 2 &&
+                   (quiet || remaining < 400 * billion || time < 1000) &&
                    !prior.discovery.survivors && !prior.discovery.details.widths.refresh_after &&
                    remaining >= 24 * billion && time >= 60) {
-          // A capped integer probe gives no infeasibility evidence. If
-          // it left no checked assignment for further pricing, spend a
-          // full traversal on the current rows, retaining trial children.
-          // Let another operand cycle deal with any new survivor.
+          // A capped probe gives no infeasibility evidence. While the
+          // price is rising and there is room for both another 160B
+          // pricing call and a 240B traversal, keep growing the bank.
+          // Retain trial children when the time comes to split.
           c.operands = true;
           c.branch_bank = td::branch_bank_policy::compact;
           c.strong = c.revalidate = c.cumulative_trials = true;
@@ -807,16 +808,18 @@ struct solution {
           c.pilot_rounds = 16;
           q.work = smaller(remaining, (deep ? 48 : 72) * billion);
           a.policy = "grow-paid";
+          const bool paired = partner_batches != 0;
           if (paired || (growth_calls >= 3 && flat >= 2)) {
-            // After two level batches, keep both partners live through
-            // substitutions. Use the restored pass number for the width
-            // schedule. The first cycle is shorter so the next call can
-            // refresh the integer challengers against the new operands.
+            // Form the first partner pool from broken unit contacts.
+            // Let the next batch revisit that whole pool at increasing
+            // distances before trimming inactive rows between calls.
             c.bundle_slots = 384;
             c.edited_partners = c.refresh_challengers = c.wide_edits = true;
+            c.edits = !paired ? td::edit_phase::unit :
+                      partner_batches == 1 ? td::edit_phase::distance : td::edit_phase::metric;
             c.leaf_operands = v.proof_version == 6;
             if (time >= 120 && i + 1 != initial_steps) {
-              c.pilot_rounds = paired ? 64 : 32;
+              c.pilot_rounds = partner_batches < 2 ? 32 : 64;
               // Restoring long pair and triple operands can be more
               // expensive than generating a fresh cycle. Scale the next
               // lease with the last measured load, within the shared cap.
@@ -980,7 +983,7 @@ struct solution {
         break;
       }
       retry_restore = false;
-      if (c.bundle_slots && next.discovery.passes) paired = true;
+      if (c.bundle_slots && next.discovery.passes) ++partner_batches;
       fit_rounds = 0;
       if (a.saved && (moving || (parent && !flat)) && !narrow) {
         if (string_view{a.policy} == "portfolios") fit_rounds = 1;

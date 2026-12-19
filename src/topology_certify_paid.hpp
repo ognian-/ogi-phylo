@@ -12,6 +12,11 @@ struct paid_projection_report {
   uint64_t decode_work{}, closure_work{}, chart_work{}, validation_work{}, verify_work{}, work{};
 };
 
+// The first stage rewards broken unit contacts, the second also
+// rewards longer separations. Later searches can price the metric
+// before enumerating contacts on an already separated projection.
+enum class edit_phase : uint8_t { distance, unit, metric };
+
 // Width buckets are indexed by width minus 27. Counts overlap with
 // the all-width totals. Kept means admitted by complement separation.
 struct width_report {
@@ -27,6 +32,7 @@ struct width_report {
   // between two new operands. Refresh counts are local to this invocation.
   bool edited_partners{}, refresh_challengers{};
   bool leaf_operands{}, wide_edits{};
+  edit_phase phase{};
   uint64_t leaf_rows{}, leaf_supports{}, leaf_kept{}, leaf_parents{};
   uint64_t wide_probes{}, wide_offers{}, wide_kept{};
   uint64_t partner_seeds{}, partner_checks{}, partner_kept{}, partner_prefixes{};

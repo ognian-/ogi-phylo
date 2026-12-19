@@ -36,6 +36,7 @@ struct campaign_options {
   bool dual_shapes{}, star_shapes{}, edited_partners{}, refresh_challengers{};
   bool fresh_feedback{}, cold{};
   bool compact{}, repeated{}, weighted{}, round_cuts{}, leaf_operands{}, wide_edits{};
+  edit_phase edits{};
   uint64_t operand_reserve{}, mutation_cursor{UINT64_MAX}, mutation_period{}, bundle_slots{};
   uint8_t depth_sweeps{};
   bool portfolios{}, operands{}, strong{};
