@@ -1,0 +1,3 @@
+trial	call	stage	start	operation	options	binary_sha256	exit	prior_work	grant	diagnostic
+full-mix	0	7	full	refit	--rounds 1 --fast --incremental --compact --repeated --history	e3eebf689450cd7a78dff41d01438635c3f6c8ef4df2d6baab4e52fa345834b6	2	0	16000000000	larch3: refit or verification limit reached
+release	0	7	proof	certify	--portfolios --release --pilot-rounds 3 --branch-percent 0	21415e4d94072777ca9c51514c73a587b22a203ca97eee1f9ad70d48091a9c55	2	0	16000000000	larch3: --release requires --depth-sweeps
