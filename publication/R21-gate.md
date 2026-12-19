@@ -89,3 +89,53 @@ Run [the test](benchmark-r21-d10-gate.test.sh) with
 `R20_ARCHIVE NEW_DIR` to replay the archived public pair and exercise
 synthetic scoring cases without solving a founder. Both archived launches
 must reproduce the verified interval [624, 629] and miss the new gate.
+
+## Full public check on the same candidate
+
+The [scope](R21-plan.md) separates experiments on d10 from qualification
+of all ten founders. For that second decision run each of d1 through
+d9 under the [same public schedule](R20-gate.md) and include the two
+sealed d10 directories exactly once in the full report. Reuse the
+frozen program and installed binary from the d10 check. The release
+runner owns both the CPU masks and the split into cold and repeat.
+The commands below show the serial form. Independent CPU groups may
+overlap. The [measured schedule](../../ogi-phylo-results/larch3-r21.e5SIe8JE/candidate/panels/validation.sh)
+kept each CPU group serial.
+
+~~~bash
+set -euo pipefail
+runner=$root/program/benchmark-r20-release.sh
+validation=$(mktemp -d)
+trials=()
+for panel in cold repeat; do
+    mkdir "$validation/$panel"
+    for id in d{1..9}; do
+        dir=$validation/$panel/$id
+        "$runner" run public "$bin" "$id" "$panel" "$dir"
+        trials+=("$dir")
+    done
+    trials+=("$root/$panel/d10")
+done
+"$root/program/benchmark-r20-release-banks.pl" "${trials[@]}" >"$validation/banks.tsv"
+"$runner" strict public "$validation/report" "${trials[@]}"
+~~~
+
+Use the [proof extraction script](benchmark-r21-proofs.py) with
+Python 3.11 or later to replay each launch in isolation. For this
+extra check use the earlier R20 installed binary as `checker`.
+The archived report records the original absolute paths of the sealed
+trials. The extracted proofs themselves are portable.
+
+~~~bash
+python3 publication/benchmark-r21-proofs.py "$checker" "$validation/report" "$validation/proofs"
+(cd "$validation/proofs" && sha256sum --quiet -c SHA256SUMS)
+"$bin" verify --certificate "$validation/proofs/cold/d10" \
+    --seconds 1200 --memory-mib 8192 --verify-work 120000000000
+~~~
+
+Each isolated directory holds only `proof.txt` and `source.pb`.
+The extractor requires the solution's lower bound to come from the
+certificate and the upper from the literal. It compares the tree
+digest with the witness digest and checks both bounds, UA,
+observations, reference and proof identity. The strict public report
+owns the decision about whether both launches met each record.
