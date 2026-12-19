@@ -1,13 +1,20 @@
 # Publishing the native Larch3 sources
 
-**[R20](R20.md) recovered nine of ten d-series records twice from
-the original inputs.** All 20 solutions from the installed public
-command verified. Both d10 runs reached 624–629 against the required
-628–629. The release remains on hold. The
-[fixed-budget comparison](R20-comparison-gates.tsv) passed the same
-nine pairs. Startmat stays with the following release.
+**[R21](R21.md) recovered all ten d-series records twice from the
+original founders.** The same installed frontier command passed
+[all 20 launches](R21-public-gates.tsv). Both d10 runs now prove
+628 against a 629 tree. The [review patch](../../ogi-phylo-results/larch3-r21.e5SIe8JE/candidate/larch3-r21-review.patch)
+and [standalone sources](../../ogi-phylo-results/larch3-r21.e5SIe8JE/candidate/larch3-r21-source.tar.gz)
+are ready for upstream review. Nothing has been pushed. Startmat
+stays with the following release.
 
-See the [scope](R20-plan.md), [source review](R20-source.md),
+See the [build checks and artifact hashes](R21-qualification.md),
+[reproduction instructions](R21-gate.md), [proof register](R21-replay.tsv)
+and [d10 pricing study](R21-pricing.md). The [R20 baseline](R20.md)
+reached 624–629 on d10 and passed the other nine pairs in both its
+public and [fixed-budget](R20-comparison-gates.tsv) tests.
+
+For R20 see the [scope](R20-plan.md), [source review](R20-source.md),
 [standalone and review builds](R20-qualification.md),
 [paired tests](R20-gate.md), [record register](R20.tsv) and
 [offline checks](R20-replay.md). The [d1](R20-d1.md),

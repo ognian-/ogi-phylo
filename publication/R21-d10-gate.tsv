@@ -1,0 +1,2 @@
+strict	case	mode	attempts	verified	tree_target	lower_target	tree_hits	lower_hits	both_hits	cold_trial	cold_tree	cold_lower	repeat_trial	repeat_tree	repeat_lower	binary_sha256
+PASS	d10	public	2	2	629	628	2	2	2	051c475f-caee-4b5e-a4e9-241e5d93e63a	629	628	08ab383b-542c-4af8-8430-8c376968d5d2	629	628	a6a3b9773bec9f15e8e4f666dd80c53f96a345d70ad5bd587da043015c5c60c1
