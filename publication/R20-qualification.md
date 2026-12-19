@@ -89,3 +89,8 @@ and both source hash lists compared byte for byte. The frozen launcher
 compares its private copy with the original installation before each
 panel. Research measurement tools were committed at `9cf09ccd` before
 the first scored run. The native source remained unchanged.
+
+I also extracted the source archive and compared it recursively with
+the qualified snapshot. Applying the patch to an independent Git index
+at the upstream pin recreated all 458 paths and the exact staged tree
+`ad5a0299f75593b5be0e9a012aaa160a039e5c41`.

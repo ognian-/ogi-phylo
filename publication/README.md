@@ -1,11 +1,18 @@
 # Publishing the native Larch3 sources
 
-The [R20 release scope](R20-plan.md) targets the strongest verified
-lower bound and tree score for each of d1–d10 from one automatic
-command. [Rescoring R19](R20-baseline.tsv) left three lower bounds
-to recover. Startmat moves to the following release. See the
-[source review](R20-source.md), [two paired tests](R20-gate.md)
-and [offline proof and solution checks](R20-replay.md).
+**[R20](R20.md) recovered nine of ten d-series records twice from
+the original inputs.** All 20 solutions from the installed public
+command verified. Both d10 runs reached 624–629 against the required
+628–629. The release remains on hold. The
+[fixed-budget comparison](R20-comparison-gates.tsv) passed the same
+nine pairs. Startmat stays with the following release.
+
+See the [scope](R20-plan.md), [source review](R20-source.md),
+[standalone and review builds](R20-qualification.md),
+[paired tests](R20-gate.md), [record register](R20.tsv) and
+[offline checks](R20-replay.md). The [d1](R20-d1.md),
+[d4](R20-d4.md), [projection](R20-shapes.md) and [d10](R20-d10.md)
+studies separate development trials from the scored command.
 
 See the [native CLI guide](../README.production.md) for user commands, the
 [initial qualification](QUALIFICATION.md) for the production build and the
